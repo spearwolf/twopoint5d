@@ -60,12 +60,12 @@ function secondEntry(data = {}) {
 describe('checkCatalog', () => {
   it('knows the guide files', () => {
     assert.deepEqual(GUIDE_FILES, [
+      'display.md',
+      'stages.md',
       'sprites.md',
+      'textures.md',
       'text.md',
       'map2d.md',
-      'display.md',
-      'textures.md',
-      'stages.md',
       'stage-art.md',
       'resource-lifecycle.md',
     ]);

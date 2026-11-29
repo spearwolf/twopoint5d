@@ -3,19 +3,11 @@
 // sources and hands them in as `input`.
 import path from 'node:path';
 import semver from 'semver';
+import {GUIDE_FILES} from '../shared/guideFiles.mjs';
 import {markdownLinkTargets} from './markdown.mjs';
 
-/** The guides of `packages/twopoint5d/docs/` an entry may point into. */
-export const GUIDE_FILES = [
-  'sprites.md',
-  'text.md',
-  'map2d.md',
-  'display.md',
-  'textures.md',
-  'stages.md',
-  'stage-art.md',
-  'resource-lifecycle.md',
-];
+// the guides of `packages/twopoint5d/docs/` an entry may point into
+export {GUIDE_FILES};
 
 export const BODY_SECTIONS = ['Good for', 'Not for', 'Saves you from'];
 
