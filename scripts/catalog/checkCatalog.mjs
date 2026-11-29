@@ -38,7 +38,10 @@ function shapeOffences(data, file) {
   /** @type {string[]} */
   const offences = [];
   for (const field of STRING_FIELDS) if (!isString(data[field])) offences.push(`${file}: ${field} must be a string`);
+  if (!isStringList(data['exports'])) offences.push(`${file}: exports must be a list of strings`);
+  else if (data['exports'].length === 0) offences.push(`${file}: exports must name at least one export`);
   for (const field of LIST_FIELDS) {
+    if (field === 'exports') continue;
     if (data[field] !== undefined && !isStringList(data[field])) offences.push(`${file}: ${field} must be a list of strings`);
   }
   const {combinesWith, variants} = data;

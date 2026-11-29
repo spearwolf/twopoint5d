@@ -47,7 +47,7 @@ function secondEntry(data = {}) {
   return {
     file: 'display/other.md',
     dir: 'display',
-    data: {id: 'other', title: 'Other', topic: 'display', since: '0.25.0', ...data},
+    data: {id: 'other', title: 'Other', topic: 'display', since: '0.25.0', exports: ['Other'], ...data},
     lead: 'Another.',
     sections: [...BODY_SECTIONS],
   };
@@ -74,6 +74,20 @@ describe('checkCatalog', () => {
     first(input).data.exports = 'Display';
     input.pendingModules = new Set(['display']);
     assert.deepEqual(checkCatalog(input), [`${FILE}: exports must be a list of strings`]);
+  });
+
+  it('reports a missing exports as a type offence', () => {
+    const input = validInput();
+    delete first(input).data.exports;
+    input.pendingModules = new Set(['display']);
+    assert.deepEqual(checkCatalog(input), [`${FILE}: exports must be a list of strings`]);
+  });
+
+  it('reports an empty exports list', () => {
+    const input = validInput();
+    first(input).data.exports = [];
+    input.pendingModules = new Set(['display']);
+    assert.deepEqual(checkCatalog(input), [`${FILE}: exports must name at least one export`]);
   });
 
   it('reports a combinesWith and a variants shape offence', () => {
@@ -116,6 +130,7 @@ describe('checkCatalog', () => {
 
   it('reports an id used twice', () => {
     const input = validInput();
+    input.exported.push({name: 'Other', module: 'display'});
     input.entries.push({...secondEntry(), file: 'display/dup.md', data: {...secondEntry().data, id: 'display'}});
     assert.deepEqual(checkCatalog(input), [
       `display/dup.md: id display is also used by ${FILE}`,
@@ -196,6 +211,7 @@ describe('checkCatalog', () => {
       {id: 'display', why: 'x'},
       {id: 'other', why: ' '},
     ];
+    input.exported.push({name: 'Other', module: 'display'});
     input.entries.push(secondEntry());
     assert.deepEqual(checkCatalog(input), [
       `${FILE}: combinesWith ghost is no entry`,
