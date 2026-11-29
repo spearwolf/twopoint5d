@@ -287,7 +287,7 @@ describe('checkCatalog', () => {
     input.exported.push({name: 'Other', module: 'display'});
     input.entries.push(secondEntry());
     first(input).data.combinesWith = [{id: 'other', why: 'Together.'}];
-    assert.deepEqual(checkCatalog(input), [`${FILE}: combinesWith other has no way back from other`]);
+    assert.deepEqual(checkCatalog(input), [`${FILE}: combinesWith other has no way back`]);
   });
 
   it('accepts a combinesWith named from both entries', () => {

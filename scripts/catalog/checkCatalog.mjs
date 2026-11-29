@@ -246,7 +246,7 @@ export function checkCatalog(input) {
     for (const {id, why} of data.combinesWith ?? []) {
       if (id === data.id) offences.push(`${file}: combinesWith names itself`);
       else if (!entryIds.has(id)) offences.push(`${file}: combinesWith ${id} is no entry`);
-      else if (!combinedWith.get(id)?.has(data.id)) offences.push(`${file}: combinesWith ${id} has no way back from ${id}`);
+      else if (!combinedWith.get(id)?.has(data.id)) offences.push(`${file}: combinesWith ${id} has no way back`);
       if (why.trim() === '') offences.push(`${file}: combinesWith ${id} has no why`);
     }
 
