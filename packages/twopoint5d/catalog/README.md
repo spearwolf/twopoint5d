@@ -83,7 +83,8 @@ would be empty.
 - **The lead**, before the first heading: two or three sentences on what the feature is.
 - **Good for**: concrete situations — a game, a scene, a problem — not qualities.
 - **Not for**: what looks like a fit and is not, each with the entry to use instead as a relative
-  link (`tint.md`, `../textures/texture-store.md`).
+  link (`tint.md`, `../textures/texture-store.md`) — or, where the library has none, name what to
+  use instead, without a link.
 - **Saves you from**: what a developer would otherwise write by hand.
 
 These three `##` sections, in this order, and no others. No internals, tests, proposals or history:

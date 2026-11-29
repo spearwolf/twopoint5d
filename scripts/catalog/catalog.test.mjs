@@ -21,7 +21,6 @@ const changelogFile = fileURLToPath(new URL('../../packages/twopoint5d/CHANGELOG
  */
 const PENDING_MODULES = new Set([
   'controls',
-  'display',
   'events',
   'map2d',
   'sprites',

@@ -1,1 +1,10 @@
-[]
+- name: Chronometer
+  reason: The clock inside `Display` and `Canvas2DStage`. Every frame of a display carries `now`, `deltaTime` and `rawDeltaTime`, and the display pauses the clock with itself, so a decider reads time off the frame.
+- name: Stylesheets
+  reason: The helper `Display` and `PanControl2D` install their few CSS rules with. Where the rules go is the `styleSheetRoot` option of the display.
+- name: getContentAreaSize
+  reason: The measurement of an element's content box behind the size source of `Display`. A decider picks the size source — `resize-to`, `resizeToElement`, `resizeTo` —, not the measurement.
+- name: isWebGLRenderer
+  reason: A type guard for three's classic `WebGLRenderer`, which the display and the stage layer refuse. Whether a display draws through WebGL 2 is `Display#isWebGLBackend`.
+- name: isWebGPURenderer
+  reason: A type guard for three's `WebGPURenderer`. A display always draws with one, and `Display#isWebGPUBackend` tells its backend.
