@@ -70,7 +70,7 @@ to every subscriber, and releases them all with `dispose()`.
 - The art of a game in one json: plain images, grid sheets, TexturePacker and Aseprite atlases with
   their animations, each named once and read as its item says.
 - Levels or rooms that come and go: the textures of those left behind released by `clearUnused()`,
-  or by a catalog parsed again that no longer names them.
+  or by a catalog parsed again with `evictMissing: true`.
 - Art swapped while the game runs — a recoloured sheet, a reloaded image — reaching every material
   that follows the item.
 - Images on their way while the renderer is still being set up: the store loads, cuts and parses
@@ -83,9 +83,9 @@ to every subscriber, and releases them all with `dispose()`.
   own](texture-resource.md).
 - Images that exist only at run time — labels, counters, an avatar from a url: [Atlases built at
   run time](dynamic-atlas.md).
-- A catalog out of a source you do not trust: a `frameNameQuery` is compiled into a `RegExp`, and
-  one that backtracks stalls the page — build those animations in code with [Frame-based
-  animations](../animation/frame-based-animations.md).
+- Animations named by a pattern out of a source you do not trust: a `frameNameQuery` is compiled
+  into a `RegExp`, and one that backtracks stalls the page — build those animations in code with
+  [Frame-based animations](../animation/frame-based-animations.md).
 
 ## Saves you from
 

@@ -21,7 +21,7 @@ guide:
   - sprites.md#frames-out-of-a-table-tableframe
 combinesWith:
   - id: texture-classes
-    why: "`mag-nearest` with mipmaps keeps a frame pixel-sharp up close and calm far away; the sample takes explicit gradients, so a repeated frame shows no seam."
+    why: "In an atlas whose packer pads or extrudes its frames, `mag-nearest` with mipmaps keeps a frame pixel-sharp up close and calm far away; the sample takes explicit gradients, so a repeated frame shows no seam."
 variants:
   - name: A frame repeated across a surface
     description: "`wrap: 'repeat'` with an `inset`, so the lookup never reaches the frame beside it in the atlas."

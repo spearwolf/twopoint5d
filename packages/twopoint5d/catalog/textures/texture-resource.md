@@ -25,8 +25,6 @@ variants:
     description: "`TextureResource.fromImage()`, `fromTileSet()` or `fromAtlas()`, a renderer, `activate()`, and the values arrive as retained events."
   - name: A placeholder filled later
     description: A tile set item without an `imageUrl` is built all the same, and the `imageUrl` written to its resource starts the load.
-  - name: Another image for the same atlas
-    description: "`overrideImageUrl` on an atlas resource loads a recoloured copy of the same layout."
 ---
 
 A `TextureResource` turns one image, tile set or atlas into a texture and whatever its shape brings
@@ -40,11 +38,12 @@ A store builds one per item; on its own it serves the one texture that is no cat
   texture by itself.
 - An item of a store sent to another image while the game runs: a level's tile set whose image is
   written once the level is picked.
-- A recoloured copy of an atlas, drawn from the same json through `overrideImageUrl`.
 
 ## Not for
 
 - Many images shared, counted and released together: [The texture store](texture-store.md).
+- A TexturePacker or Aseprite atlas, a recoloured copy of one included: an atlas item of [the
+  texture store](texture-store.md), with an `overrideImageUrl` for the copy.
 - A texture you build and dispose yourself, with nothing to follow: [The texture
   factory](texture-factory.md).
 

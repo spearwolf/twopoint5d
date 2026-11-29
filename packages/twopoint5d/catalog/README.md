@@ -111,11 +111,18 @@ frame rate it holds, the bound it applies — and the single option or call that
 with its value where the value is the switch (`maxPixelRatio: 0`). It states no ranges, limits,
 tuning numbers or lists of options.
 
+**Links across tasks.** A link an earlier report recorded is written to the entry it names. Where
+it goes to another entry, the report says which and why; a link that cannot be written yet is
+carried forward in the report, by name.
+
 ## Which entry owns an export
 
 - An event and its listener interface belong to the entry of the feature that raises it, even
   where it goes out on another object.
 - An options type and a result type belong to the entry of the call that takes or returns them.
+- A feature is written by the task of the module its exports live in, even where the plan names it
+  under another task's topic. Its entry carries the topic that fits the decider, and the report says
+  so; the other task writes no second entry and adds the links in both directions.
 - `plumbing.yaml` is only for exports no decider ever picks — none with a use outside the
   library's own classes. A public class one can construct, with TSDoc of its own, gets at least a
   thin entry. Each plumbing export carries its reason:

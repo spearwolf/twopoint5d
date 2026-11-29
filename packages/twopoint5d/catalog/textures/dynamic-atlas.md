@@ -44,6 +44,8 @@ never moves, and one that does not fit throws instead of growing the atlas.
 ## Good for
 
 - Hit points and mana of a party, redrawn on every hit without touching the sprites that show them.
+- Names and damage numbers over the units of a strategy map, every one a frame of one atlas, all of
+  them in one draw call.
 - Names and portraits that arrive while the game runs, drawn beside each other in one mesh.
 - Labels set in a bitmap font, drawn once into a frame and shown as one sprite however long they
   are.

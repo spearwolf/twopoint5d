@@ -38,8 +38,9 @@ them, animations — is registered under a name and brings another packer into t
 
 ## Not for
 
-- A TexturePacker, free-tex-packer or Aseprite json: the built-in adapters read them, picked by
-  `meta.app` — [TexturePacker atlases](texturepacker-atlas.md), [Aseprite sheets](aseprite-sheets.md).
+- Writing an adapter for a TexturePacker, free-tex-packer or Aseprite json: the built-in adapters
+  read them, picked by `meta.app` — [TexturePacker atlases](texturepacker-atlas.md), [Aseprite
+  sheets](aseprite-sheets.md).
 - A json of another shape: the resource reads `meta.image` and `meta.size` before any adapter runs,
   so convert the format to the envelope first.
 - An atlas read outside a store: call `TexturePackerJson.parse()` or `AsepriteJson.parse()`

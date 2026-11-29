@@ -17,7 +17,7 @@ combinesWith:
   - id: texture-store
     why: "A catalog names the classes per item behind its `defaultTextureClasses`, so the json that names an image also says how it is read."
   - id: atlas-frames-on-meshes
-    why: "`mag-nearest` with mipmaps keeps a frame pixel-sharp up close and calm far away, and `sampleAtlasFrame()` takes explicit gradients so a repeated frame shows no seam."
+    why: "In an atlas whose packer pads or extrudes its frames, `mag-nearest` with mipmaps keeps a frame pixel-sharp up close and calm far away, and `sampleAtlasFrame()` takes explicit gradients so a repeated frame shows no seam."
 variants:
   - name: Pixel art
     description: "`nearest` and `srgb` for every image of the art."
