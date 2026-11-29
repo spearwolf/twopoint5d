@@ -73,12 +73,12 @@ All from the repo root. Node `^24.16.0 || >=26.3.0` (no 25.x), pnpm `>=10.22.0` 
   demo metadata to the library's exports, one that holds the feature catalog under
   `packages/twopoint5d/catalog/` to the library's exports, the lookbook demos, the guides
   and the changelog, one that holds the preview images of the lookbook to its demos, ids
-  and card size, one that holds the view-transition names of
-  the lookbook's navbar to its two pages and the stylesheets to those names, one that asks
-  Nx whether every tracked Markdown file is an input of the docs' type check, one that
-  asks Nx whether every tracked file under the library's `src/` is an input of its Vitest
-  targets, and one that holds the publish script to Node's built-ins; the Nx project
-  `scripts` has no `test` target, so `pnpm test` leaves them out
+  and card size, one that holds the view-transition names of the lookbook's navbar to its
+  two pages and the stylesheets to those names, one that asks Nx whether every tracked
+  Markdown file is an input of the docs' type check, one that asks Nx whether every
+  tracked file under the library's `src/` is an input of its Vitest targets, and one that
+  holds the publish script to Node's built-ins; the Nx project `scripts` has no `test`
+  target, so `pnpm test` leaves them out
 - one Vitest file: `pnpm nx test twopoint5d -- src/path/to/file.spec.ts`, in the lookbook
   `pnpm nx test lookbook -- src/demos/utils/checkJson.spec.ts`
 - `pnpm typecheck` — the library *including* its specs, which `pnpm build` skips, plus

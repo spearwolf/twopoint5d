@@ -33,10 +33,10 @@ trimmed frames included. Every bake is a texture the caller owns.
 
 ## Good for
 
-- A tile, a card, a digit or a pose the game picks on the CPU: one number per sprite, written when
-  it changes.
-- The eight-direction sprites of a boomer shooter: the frames of each view in a row, and the shader
-  picks the view the camera sees.
+- A deck, a set of digits or the poses of a character laid out by name: `/^card_/` over the atlas,
+  or a list of names in an order of one's own, and `indexOf(name)` for the number a sprite stores.
+- The views of an eight-direction enemy, laid out as its json lists them, or reordered by their
+  names where a sheet counts its views clockwise.
 - Thousands of frames in one table, where a uniform array stops at a few hundred.
 
 ## Not for

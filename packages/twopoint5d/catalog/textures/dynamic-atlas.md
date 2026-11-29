@@ -20,7 +20,7 @@ guide:
   - text.md#a-sine-scroller
 combinesWith:
   - id: frame-table
-    why: "The frames of a run-time atlas are frames as any other: a table of them picks a label or an icon by number, and a frame `remove()` let go of is left out."
+    why: "The frames of a run-time atlas are frames as any other: a set drawn once — icons, portraits — bakes into a table a sprite picks from by number, and a frame `remove()` let go of is left out."
   - id: feature-sprites
     why: "The `texture` of the atlas is the `colorMap` of one `FeatureSprites`: every label, portrait and counter of the atlas in one mesh and one draw call."
   - id: stage-2d

@@ -43,8 +43,8 @@ the view the camera sees the sprite from, by the sprite's `Yaw`.
 ## Not for
 
 - An animation that plays by itself, without a write per frame: [Animated frames](animated-frames.md).
-- A set of frames that keeps changing after the bake — labels added to a run-time atlas: a bake
-  holds the frames as they were, and a change reaches the sprites only with the next one — [Frames
+- Frames that arrive after the bake — labels added to a run-time atlas while the game runs: a bake
+  holds the frames it was given, and a new one reaches the sprites only with the next bake — [Frames
   out of an atlas](atlas-frame.md), which writes the frame into the sprite.
 
 ## Saves you from

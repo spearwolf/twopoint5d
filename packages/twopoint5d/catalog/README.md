@@ -88,7 +88,9 @@ would be empty.
   and never name a call the demo does not make.
 - **`guide`.** Every variant, and every precondition a "Not for" bullet states, has its anchor in
   `guide` where the guide has a section for it. An entry whose feature has no guide section leaves
-  the field out, and the report of the task names the gap.
+  the field out.
+- **`combinesWith`.** It goes both ways: when one entry names another, the other names it back,
+  each with a `why` of its own — what the pair gives, seen from that entry.
 
 ## The body
 
@@ -96,19 +98,18 @@ would be empty.
 - **Good for**: concrete situations — a game, a scene, a problem — not qualities.
 - **Not for**: what looks like a fit and is not, each with the entry to use instead as a relative
   link (`tint.md`, `../textures/texture-store.md`) — or, where the library has none, name what to
-  use instead, without a link. That escape is only for alternatives outside the library. An
-  alternative whose entry belongs to a topic not written yet is named without a link as well, and
-  the task report records it; the task that writes the other entry adds the link in both
-  directions. An alternative that is one option on the same feature's mesh — a placement swap, a
-  flag — is no "Not for" but a variant. The same holds for a precondition or a piece of tuning of
-  the feature itself — a flag such as `transparent: true`, a brightness kept below white: such a
-  remedy is a variant, or it is left to the guide, never a "Not for" bullet.
+  use instead, without a link. That escape is only for alternatives outside the library: one the
+  library has is always linked to its entry. An alternative that is one option on the same feature's
+  mesh — a placement swap, a flag — is no "Not for" but a variant. The same holds for a precondition
+  or a piece of tuning of the feature itself — a flag such as `transparent: true`, a brightness kept
+  below white: such a remedy is a variant, or it is left to the guide, never a "Not for" bullet.
 - **Saves you from**: what a developer would otherwise write by hand — one or two sentences, at most
   about five pieces of work, each named as the code a developer would write (a `ResizeObserver`
   with a bound on the pixel ratio, not "resize handling").
 
 These three `##` sections, in this order, and no others. No internals, tests, proposals or history:
-the code as it is. No option tables and no signatures — the `guide` section owns them.
+the code as it is. No option tables and no signatures — the `guide` section owns them, and the links
+to the guides go only there: a body links to other entries alone.
 
 **Defaults and values.** An entry may state a default that defines what the feature does — the
 frame rate it holds, the bound it applies — and the single option or call that turns a variant on,
@@ -118,26 +119,17 @@ tuning numbers or lists of options.
 **Claims about a set.** A `why` or a lead that says "every …" of a set of methods names the methods,
 or holds for every one of them.
 
-**Links across tasks.** A link an earlier report recorded is written to the entry it names. Where
-it goes to another entry, the report says which and why; a link that cannot be written yet is
-carried forward in the report, by name. A task that inherits a carry-forward it cannot write
-either lists it again in its own report, by source entry and target, so the next task reads one
-report, not every earlier one.
-
 ## Which entry owns an export
 
-- An event and its listener interface belong to the entry of the feature that raises it, even
-  where it goes out on another object. An event several classes raise goes to the entry where a
-  decider has to act on it — the contract a class of one's own must emit, or the one class that
-  raises it in practice; the other entries name it without claiming it, and the report names every
-  emitter. An entry that claims an event names it once in its body, in the lead or in the variant
-  that acts on it.
+- An event and its listener interface belong to the entry of the feature that raises it, even where
+  it goes out on another object. An event several classes raise goes to the entry where a decider
+  has to act on it — the contract a class of one's own must emit, or the one class that raises it in
+  practice; the other entries name it without claiming it. An entry that claims an event names it
+  once in its body, in the lead or in the variant that acts on it.
 - An options type and a result type belong to the entry of the call that takes or returns them. A
   type that the calls of several features take goes to one of their entries, whose lead names the
   other features as well, so a search for the type does not read as specific to one feature.
-- A feature is written by the task of the module its exports live in, even where the plan names it
-  under another task's topic. Its entry carries the topic that fits the decider, and the report says
-  so; the other task writes no second entry and adds the links in both directions.
+- An entry lives in the topic that fits the decider, whatever module its exports come from.
 - `plumbing.yaml` is only for exports no decider ever picks — none with a use outside the
   library's own classes. A public class one can construct, with TSDoc of its own, gets at least a
   thin entry. A generic helper with no job specific to the library — power-of-two math, an object

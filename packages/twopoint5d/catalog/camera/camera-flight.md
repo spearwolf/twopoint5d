@@ -31,8 +31,7 @@ variants:
 `CameraRig.across(transition)` flies the camera through a transition of a `StageDirector`, from one
 stage into the next: as the pictures blend, one shared shot travels from the view of the first stage
 to a target in the second, carried between their worlds by two anchors, where the worlds differ.
-Each stage draws its own
-scene from that shot, and the director blends the two pictures.
+Each stage draws its own scene from that shot, and the director blends the two pictures.
 
 ## Good for
 

@@ -32,10 +32,10 @@ variants:
 `artTrack()` builds a timeline of poses: keys at a time in seconds with any fields of a pose, which
 blend between two keys at the eased share of the stretch — `x`, `y`, `depth`, `deg`, the scales and
 `opacity` — or change at their key — `frame`, `visible` and `order`. `sample()` writes the pose the
-track shows at a time, so a slider, a replay and a test show the same
-picture for the same time. `rampAt()` answers the share of a single ramp that needs no track. An
-`Easing` is a name or a function of the progress — the type the easing of a move of the camera rig,
-of a flight, of a transition and of the stage director takes as well.
+track shows at a time, so a slider, a replay and a test show the same picture for the same time, and
+`rampAt()` answers the share of a single ramp that needs no track. An `Easing` is a name or a
+function of the progress — the type the easing of a move of the camera rig, of a flight, of a
+transition and of the stage director takes as well.
 
 ## Good for
 
