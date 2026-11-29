@@ -7,6 +7,7 @@
 
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
+import fs from 'node:fs';
 import {createRequire} from 'node:module';
 import path from 'node:path';
 import {it} from 'node:test';
@@ -24,21 +25,56 @@ const tracked = execFileSync(
   .split('\0')
   .filter(Boolean);
 
+/** @param {string} target @returns {string[]} the files `nx show target inputs` lists for it */
+const targetInputs = (target) =>
+  JSON.parse(
+    execFileSync(process.execPath, [nxBin, 'show', 'target', 'inputs', target, '--json'], {
+      cwd: repoRoot,
+      encoding: 'utf8',
+      // a spec starts no background daemon
+      env: {...process.env, NX_DAEMON: 'false'},
+    }),
+  ).files;
+
 for (const target of ['build', 'typecheck']) {
   it(`every tracked file of the guides and the catalog is an input of lookbook:${target}`, () => {
-    const {files} = JSON.parse(
-      execFileSync(process.execPath, [nxBin, 'show', 'target', 'inputs', `lookbook:${target}`, '--json'], {
-        cwd: repoRoot,
-        encoding: 'utf8',
-        // a spec starts no background daemon
-        env: {...process.env, NX_DAEMON: 'false'},
-      }),
-    );
-    const inputs = new Set(files);
+    const inputs = new Set(targetInputs(`lookbook:${target}`));
     assert.deepEqual(
       tracked.filter((file) => !inputs.has(file)),
       [],
       `these files are read by the site but are no input of lookbook:${target}, so a change to them leaves an old site in the Nx cache; widen the inputs of the target in apps/lookbook/project.json`,
+    );
+  });
+}
+
+// The modules in `src/site/` import the guide list and the catalog vocabulary from outside the
+// app. The specs of the app replay from the Nx cache as long as their inputs hash the same, so
+// a changed guides.json or vocabulary file has to be an input of `test` and `coverage` too.
+const appDir = path.join(repoRoot, 'apps/lookbook');
+const siteDir = path.join(appDir, 'src/site');
+
+/** @returns {string[]} workspace-relative files outside the app that the modules of src/site/ import */
+const importedFromOutsideTheApp = () => {
+  const found = new Set();
+  for (const name of fs.readdirSync(siteDir).filter((file) => file.endsWith('.ts'))) {
+    const source = fs.readFileSync(path.join(siteDir, name), 'utf8');
+    for (const [, specifier = ''] of source.matchAll(/^\s*import\b[^'"]*?from\s+'(\.{1,2}\/[^']+)'/gm)) {
+      const resolved = path.resolve(siteDir, specifier.replace(/\?raw$/, ''));
+      if (!resolved.startsWith(appDir + path.sep)) found.add(path.relative(repoRoot, resolved).split(path.sep).join('/'));
+    }
+  }
+  return [...found].sort();
+};
+
+for (const target of ['test', 'coverage']) {
+  it(`every file the site modules import from outside the app is an input of lookbook:${target}`, () => {
+    const imported = importedFromOutsideTheApp();
+    assert.ok(imported.length > 0, 'the import resolver found nothing, so it is broken');
+    const inputs = new Set(targetInputs(`lookbook:${target}`));
+    assert.deepEqual(
+      imported.filter((file) => !inputs.has(file)),
+      [],
+      `the specs read these files but they are no input of lookbook:${target}, so a change to them replays an old spec run from the Nx cache; add them to the inputs of the target in apps/lookbook/project.json`,
     );
   });
 }

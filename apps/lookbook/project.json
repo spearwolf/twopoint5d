@@ -45,6 +45,9 @@
         "vitestDefaults",
         "{projectRoot}/vitest.config.ts",
         "{projectRoot}/src/**/*",
+        "{workspaceRoot}/packages/twopoint5d/docs/guides.json",
+        "{workspaceRoot}/packages/twopoint5d/catalog/kinds.yaml",
+        "{workspaceRoot}/packages/twopoint5d/catalog/topics.yaml",
         {"dependentTasksOutputFiles": "**/*", "transitive": true}
       ]
     },
@@ -55,6 +58,9 @@
         "vitestDefaults",
         "{projectRoot}/vitest.config.ts",
         "{projectRoot}/src/**/*",
+        "{workspaceRoot}/packages/twopoint5d/docs/guides.json",
+        "{workspaceRoot}/packages/twopoint5d/catalog/kinds.yaml",
+        "{workspaceRoot}/packages/twopoint5d/catalog/topics.yaml",
         {"dependentTasksOutputFiles": "**/*", "transitive": true}
       ],
       "outputs": ["{projectRoot}/coverage"]

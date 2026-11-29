@@ -22,6 +22,24 @@ const sourceFiles = (dir) =>
     return /\.(astro|ts)$/.test(entry.name) ? [full] : [];
   });
 
+/** @param {string} source @returns {boolean} whether it reads BASE_URL from import.meta.env, however it spells that */
+const readsEnvBaseUrl = (source) =>
+  source.includes('import.meta.env.BASE_URL') ||
+  /\{[^}]*\bBASE_URL\b[^}]*\}\s*=\s*import\.meta\.env\b/.test(source) ||
+  /import\.meta\.env\[\s*['"`]BASE_URL['"`]\s*\]/.test(source);
+
+describe('the BASE_URL matcher', () => {
+  it('flags a property read, a destructuring and a bracket read of import.meta.env', () => {
+    assert.ok(readsEnvBaseUrl('const base = import.meta.env.BASE_URL'));
+    assert.ok(readsEnvBaseUrl('const {BASE_URL} = import.meta.env'));
+    assert.ok(readsEnvBaseUrl("import.meta.env['BASE_URL']"));
+  });
+
+  it('leaves a local BASE_URL alone', () => {
+    assert.ok(!readsEnvBaseUrl("const BASE_URL = assetsUrl('x/')"));
+  });
+});
+
 describe('the base of the lookbook site', () => {
   it('serves the site from the root', () => {
     assert.match(config, /^\s*base:\s*'\/',?\s*$/m);
@@ -48,7 +66,7 @@ describe('the base of the lookbook site', () => {
       if (file === makeUrlFile) continue;
       const source = fs.readFileSync(file, 'utf8');
       const rel = path.relative(srcDir, file);
-      if (source.includes('import.meta.env.BASE_URL')) offenders.push(`${rel}: import.meta.env.BASE_URL`);
+      if (readsEnvBaseUrl(source)) offenders.push(`${rel}: import.meta.env.BASE_URL`);
       if (/['"`]\/lookbook\b/.test(source)) offenders.push(`${rel}: a /lookbook path written out`);
     }
     assert.deepEqual(offenders, [], 'build these URLs with makeUrl() or lookbookUrl from demos/utils/makeUrl.ts');
