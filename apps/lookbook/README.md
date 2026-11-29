@@ -42,10 +42,15 @@ demo and runs the demo live on a click, one at a time.
 - `pages/lookbook/index.astro` — the overview page, the only page using `Layout.astro`
 - `pages/lookbook/demos/<name>.astro` — 49 demo pages, all built on `VanillaDemo.astro`
 - `pages/lookbook/demos/_<name>.json` — 49 metadata files, one per demo page
+- `pages/docs/` — the guides of the library under `/docs/`
+- `pages/atlas/` — the feature catalog under `/atlas/`
 - `demos/` — the demo code itself, TypeScript, grouped by demo; the three map2d demos
   share `map2d/`
 - `components/` — the lookbook UI: the card grid, the tag cloud, search, and
   `TexturePreview`, the texture preview of the demo pages
+- `components/site/` — the cards and badges of the atlas
+- `content.config.ts` — the two collections read from `packages/twopoint5d/`
+- `site/` — the link mapping and the helpers of the two sections
 - `layouts/`
 - `data/tag-categories.json` — the ordering of the tag cloud
 - `images/`
@@ -162,7 +167,7 @@ On Windows start the lookbook yourself and pass its URL with `--url`.
 | Flag | Effect |
 | --- | --- |
 | `--only=<name>,<name>` | only these demos |
-| `--url=<base>` | use a running lookbook, e.g. `http://localhost:4321/lookbook` from `pnpm lookbook`, instead of starting one |
+| `--url=<lookbook-url>` | use a running lookbook — the URL of its `/lookbook` page, e.g. `http://localhost:4321/lookbook` from `pnpm lookbook` — instead of starting one |
 | `--headed` | show the browser window |
 | `--timeout=<ms>` | how long a demo may take to signal, 30000 by default |
 | `--strict` | a demo that logs a console error fails as well |
