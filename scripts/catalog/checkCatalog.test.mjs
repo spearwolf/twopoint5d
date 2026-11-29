@@ -320,6 +320,18 @@ describe('checkCatalog', () => {
     assert.deepEqual(checkCatalog(input), []);
   });
 
+  it('reports a body link whose text wraps over two lines', () => {
+    const input = validInput();
+    first(input).body = 'Use [the\n  projection](../stages/missing.md) here.\n';
+    assert.deepEqual(checkCatalog(input), [`${FILE}: link ../stages/missing.md is no catalog file`]);
+  });
+
+  it('ignores a link inside an inline code span', () => {
+    const input = validInput();
+    first(input).body = 'Write `[x](missing.md)` to link, or [`code`](missing.md).\n';
+    assert.deepEqual(checkCatalog(input), [`${FILE}: link missing.md is no catalog file`]);
+  });
+
   it('lets sinceIgnore skip a name an older section uses for something else', () => {
     const input = validInput();
     input.releases.versions = ['0.26.0', '0.25.0'];

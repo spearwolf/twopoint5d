@@ -90,16 +90,17 @@ export function changelogReleases(markdown) {
 }
 
 /**
- * The targets of the inline links `[text](target)` outside fenced code blocks, as written
- * (an optional title after the target is dropped).
+ * The targets of the inline links `[text](target)` outside fenced code blocks and inline
+ * code spans, as written (an optional title after the target is dropped). The text of a link
+ * may wrap over lines.
  * @param {string} markdown
  * @returns {string[]}
  */
 export function markdownLinkTargets(markdown) {
   /** @type {string[]} */
-  const targets = [];
-  forEachLineOutsideFences(markdown, (line) => {
-    for (const match of line.matchAll(/\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)/g)) targets.push(match[1]);
-  });
-  return targets;
+  const lines = [];
+  forEachLineOutsideFences(markdown, (line) => lines.push(line.replace(/`[^`]*`/g, '')));
+  return [...lines.join('\n').matchAll(/\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)/g)].map(
+    (match) => match[1] ?? '',
+  );
 }
