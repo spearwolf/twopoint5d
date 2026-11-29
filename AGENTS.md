@@ -14,7 +14,7 @@ them.
 | --- | --- |
 | `packages/twopoint5d` | the published library `@spearwolf/twopoint5d` — almost all work happens here |
 | `packages/twopoint5d-testing` | browser integration tests, each file that renders under WebGPU and under WebGL 2, kept out of the library so it stays Vitest-only, and the type check of the docs' marked code blocks |
-| `apps/lookbook` | Astro showcase and de-facto live documentation |
+| `apps/lookbook` | the Astro site — lookbook, atlas and docs — and the de-facto live documentation |
 | `scripts` | the Node scripts — publish pipeline, CI cache server, the checks of the repo; as an Nx project only their type check |
 
 Nx tags select projects in the root scripts: `twopoint5d` (library + browser harness),
@@ -71,10 +71,11 @@ All from the repo root. Node `^24.16.0 || >=26.3.0` (no 25.x), pnpm `>=10.22.0` 
   `auditInstalledDependencies.mjs` as child processes, one that checks the lookbook's
   vendored `rainbow-line` script, one that holds the tags and routes of the lookbook's
   demo metadata to the library's exports, one that holds the lookbook's pages and URLs to a
-  site served from the root, one that holds the feature catalog under
-  `packages/twopoint5d/catalog/` to the library's exports, the lookbook demos, the guides
-  and the changelog, one that holds the preview images of the lookbook to its demos, ids
-  and card size, one that holds the view-transition names of the lookbook's navbar to its
+  site served from the root, one that holds the links of the guides, one that asks Nx
+  whether the site's build sees every guide and catalog file it reads, one that holds the
+  feature catalog under `packages/twopoint5d/catalog/` to the library's exports, the
+  lookbook demos, the guides and the changelog, one that holds the preview images of the
+  lookbook to its demos, ids and card size, one that holds the view-transition names of the lookbook's navbar to its
   two pages and the stylesheets to those names, one that asks Nx whether every tracked
   Markdown file is an input of the docs' type check, one that asks Nx whether every
   tracked file under the library's `src/` is an input of its Vitest targets, and one that

@@ -18,6 +18,9 @@ the library as it is, and nothing else.
 the library's exports, the lookbook demos, the guide headings and the changelog. When it fails, fix
 the entry.
 
+The site renders each entry at `/atlas/<topic>/<id>/`, and a body link to another entry becomes a
+link to that page.
+
 ## An entry
 
 ```md

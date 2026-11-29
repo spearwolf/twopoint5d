@@ -1,5 +1,6 @@
 ---
 import RainbowLine from '@spearwolf/astro-rainbow-line';
+import {makeUrl} from '~demos/utils/makeUrl';
 import {RAINBOW_COLORS} from './rainbowColors';
 import lookbook from '../images/20221122-lookbook-white-fat.svg?url';
 import twopoint5d from '../images/twopoint5d-logo.svg?url';
@@ -11,7 +12,13 @@ import SearchLookbook from './SearchLookbook.astro';
     <img class="primary" src={twopoint5d} alt="twopoint5d" />
     <img class="secondary" src={lookbook} alt="lookbook" />
 
-    <div class="flex-1 flex justify-end items-center">
+    <div class="flex-1 flex justify-end items-center gap-1 sm:gap-2">
+      <!-- the other sections of the site; no view-transition-name, so they crossfade with the page.
+           A phone has no room beside the logo and the wordmark, so they start at sm -->
+      <nav aria-label="site" class="site-links hidden sm:flex items-center text-sm font-semibold">
+        <a class="rounded-md px-2.5 py-1" href={makeUrl('atlas/')}>atlas</a>
+        <a class="rounded-md px-2.5 py-1" href={makeUrl('docs/')}>docs</a>
+      </nav>
       <SearchLookbook />
     </div>
 
@@ -42,6 +49,15 @@ import SearchLookbook from './SearchLookbook.astro';
     height: var(--rainbow-line-height);
     pointer-events: none;
     view-transition-name: lb-rainbow;
+  }
+
+  .site-links a {
+    color: var(--color-primary);
+  }
+
+  .site-links a:hover {
+    color: var(--color-primary-highlight);
+    background-color: var(--color-background-light);
   }
 
   .lookbook-header img.primary {

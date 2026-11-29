@@ -1,0 +1,147 @@
+---
+import {getCollection} from 'astro:content';
+import {makeUrl} from '~demos/utils/makeUrl';
+import SiteLayout from '~layouts/SiteLayout.astro';
+import {featureUrl, groupByKind, groupByTopic, inlineMarkdown, isUnreleased} from '../../site/atlas';
+import {assetKinds, buildKinds, topics} from '../../site/catalogVocabulary';
+
+const entries = await getCollection('catalog');
+
+// the first sentence of an entry's lead, the text before its first `## `
+const leadOf = (body: string | undefined): string => {
+  const lead = (body ?? '').split(/^## /m)[0]?.replace(/\s+/g, ' ').trim() ?? '';
+  const end = lead.indexOf('. ');
+  return end < 0 ? lead : lead.slice(0, end + 1);
+};
+
+const features = entries.map((entry) => ({
+  ...entry,
+  href: featureUrl(entry.id),
+  lead: inlineMarkdown(leadOf(entry.body)),
+  unreleased: isUnreleased(entry.data.since),
+}));
+
+const views = [
+  {
+    id: 'by-topic',
+    title: 'By topic',
+    intro: 'The parts of the library, in the order a scene meets them.',
+    groups: groupByTopic(features, topics).map(({topic, entries: inGroup}) => ({
+      id: `topic-${topic.id}`,
+      title: topic.title,
+      description: undefined,
+      entries: inGroup,
+    })),
+  },
+  {
+    id: 'i-have',
+    title: 'I have …',
+    intro: 'The art you bring, and what takes it as it is.',
+    groups: groupByKind(features, assetKinds, 'assets').map(({kind, entries: ofKind}) => ({
+      id: `i-have-${kind.id}`,
+      title: kind.title,
+      description: kind.description,
+      entries: ofKind,
+    })),
+  },
+  {
+    id: 'i-build',
+    title: 'I build …',
+    intro: 'What you are making, and the features that are a reason to pick the library for it.',
+    groups: groupByKind(features, buildKinds, 'builds').map(({kind, entries: ofKind}) => ({
+      id: `i-build-${kind.id}`,
+      title: kind.title,
+      description: kind.description,
+      entries: ofKind,
+    })),
+  },
+];
+---
+
+<SiteLayout
+  title="Atlas"
+  description="Every feature of twopoint5d: what it is for, when to reach for it, and what it combines with."
+  section="atlas"
+>
+  <header class="mb-8 max-w-3xl">
+    <h1 class="text-4xl font-bold text-white">Atlas</h1>
+    <p class="mt-3 text-lg text-slate-300">
+      Every feature of the library: what it is for, when not to use it, and what it combines with. How to use one is in the
+      <a class="text-[#e5e500] underline" href={makeUrl('docs/')}>docs</a>.
+    </p>
+  </header>
+
+  <nav aria-label="ways into the atlas" class="atlas-views sticky top-14 z-40 -mx-4 mb-10 flex gap-2 px-4 py-3 lg:-mx-8 lg:px-8">
+    {views.map((view) => (
+      <a class="atlas-view rounded-full px-4 py-1.5 text-sm font-semibold" href={`#${view.id}`}>
+        {view.title}
+      </a>
+    ))}
+  </nav>
+
+  {views.map((view) => (
+    <section class="mb-20">
+      <h2 id={view.id} class="atlas-anchor text-3xl font-bold text-white">
+        {view.title}
+      </h2>
+      <p class="mt-2 text-slate-400">{view.intro}</p>
+      <div class="mt-8 grid gap-10 xl:grid-cols-2">
+        {view.groups.map((group) => (
+          <div>
+            <h3 id={group.id} class="atlas-anchor text-xl font-bold text-white">
+              {group.title}
+            </h3>
+            {group.description && <p class="mt-1 text-sm text-slate-400">{group.description}</p>}
+            <ul class="mt-4 space-y-3">
+              {group.entries.map((feature) => (
+                <li>
+                  <a class="font-semibold text-[#e5e500] hover:underline" href={feature.href}>
+                    {feature.data.title}
+                  </a>
+                  {feature.unreleased && (
+                    <span class="atlas-unreleased ms-2 rounded-full px-2 text-xs font-semibold">unreleased</span>
+                  )}
+                  <p class="atlas-inline mt-0.5 text-sm text-slate-300" set:html={feature.lead} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </section>
+  ))}
+</SiteLayout>
+
+<style>
+  .atlas-views {
+    background-color: var(--color-header-background);
+    backdrop-filter: blur(4px);
+  }
+
+  .atlas-view {
+    color: var(--color-primary-highlight);
+    background-color: var(--color-background-light);
+  }
+
+  .atlas-view:hover {
+    background-color: var(--color-background-lighter);
+  }
+
+  /* clear of the sticky header and the row of views when a link jumps here */
+  .atlas-anchor {
+    scroll-margin-top: 8rem;
+  }
+
+  .atlas-unreleased {
+    color: rgb(20 20 0);
+    background-color: #e5e500;
+  }
+
+  .atlas-inline :global(code) {
+    font-size: 0.9em;
+    padding: 0.05em 0.3em;
+    border-radius: 0.25rem;
+    color: rgb(236 237 240);
+    background-color: var(--color-background-light);
+  }
+</style>

@@ -15,6 +15,28 @@ lookbook at `/lookbook/`; the demos lie at `/lookbook/demos/<name>/`. `base` in
 `makeUrl()`; `scripts/lookbook/siteBase.test.mjs` (`pnpm test:scripts`) fails on a path written
 out by hand. For installing dependencies, see the repo-root `README.md`.
 
+## The site
+
+The app is the whole site, not only the lookbook:
+
+| route | what |
+| --- | --- |
+| `/` | redirects to `/lookbook/` until the landing page exists |
+| `/lookbook/`, `/lookbook/demos/<name>/` | the explorer and the demos |
+| `/docs/`, `/docs/<guide>/` | the guides of the library |
+| `/atlas/`, `/atlas/<topic>/<id>/` | the feature catalog: the index by topic, "I have …" and "I build …", and a page per feature |
+
+These URLs are a contract: skills, articles and agents link to them. The docs and the atlas are
+read at build time from outside the app, through the content collections of
+`src/content.config.ts`: the guides `packages/twopoint5d/docs/guides.json` lists, and the entries of
+`packages/twopoint5d/catalog/`. Both link to each other as files; `src/site/siteLinks.ts` rewrites
+every such link while the Markdown is rendered — to a page of the site, or to the file on GitHub at
+`main`. The Nx inputs of `build` and `typecheck` in `project.json` name every file the site reads
+from there, which `scripts/nxInputs/lookbookSiteInputs.test.mjs` (`pnpm test:scripts`) checks;
+without them Nx would replay an old site after a guide or an entry changed. The docs and the
+atlas share `layouts/SiteLayout.astro`; a variant of an atlas page shows the preview image of its
+demo and runs the demo live on a click, one at a time.
+
 ## What's in `src/`
 
 - `pages/lookbook/index.astro` — the overview page, the only page using `Layout.astro`
