@@ -1,0 +1,58 @@
+---
+import {getCollection, render} from 'astro:content';
+import {makeUrl} from '~demos/utils/makeUrl';
+import SiteLayout from '~layouts/SiteLayout.astro';
+import {GUIDES} from '../../site/guides';
+
+const entries = await getCollection('guides');
+const guides = await Promise.all(
+  GUIDES.map(async ({id}) => {
+    const entry = entries.find((candidate) => candidate.id === id);
+    if (!entry) throw new Error(`docs: the guide ${id} is listed in guides.json but was not loaded`);
+    const {headings} = await render(entry);
+    return {
+      href: makeUrl(`docs/${id}/`),
+      title: headings.find(({depth}) => depth === 1)?.text ?? id,
+      sections: headings.filter(({depth}) => depth === 2),
+    };
+  }),
+);
+---
+
+<SiteLayout title="Docs" description="The guides of twopoint5d: how each part of the library is used." section="docs">
+  <header class="mb-10 max-w-3xl">
+    <h1 class="text-4xl font-bold text-white">Docs</h1>
+    <p class="mt-3 text-lg text-slate-300">
+      The guides of the library: how each part is used, its options and its limits. What a feature is for, and when to reach for
+      it, is in the <a class="text-[#e5e500] underline" href={makeUrl('atlas/')}>atlas</a>.
+    </p>
+  </header>
+
+  <ul class="grid gap-6 md:grid-cols-2">
+    {guides.map((guide) => (
+      <li class="docs-card rounded-xl p-6">
+        <h2 class="text-xl font-bold">
+          <a class="text-white hover:text-[#e5e500]" href={guide.href}>
+            {guide.title}
+          </a>
+        </h2>
+        <ul class="mt-3 space-y-1 text-sm">
+          {guide.sections.slice(0, 8).map(({slug, text}) => (
+            <li>
+              <a class="text-slate-300 hover:text-white" href={`${guide.href}#${slug}`}>
+                {text}
+              </a>
+            </li>
+          ))}
+          {guide.sections.length > 8 && <li class="text-slate-400">and {guide.sections.length - 8} more sections</li>}
+        </ul>
+      </li>
+    ))}
+  </ul>
+</SiteLayout>
+
+<style>
+  .docs-card {
+    background-color: var(--color-background-light);
+  }
+</style>

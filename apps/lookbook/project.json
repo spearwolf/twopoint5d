@@ -23,11 +23,22 @@
         "{projectRoot}/astro.config.mjs",
         "{projectRoot}/package.json",
         "sharedTsconfigs",
+        "{workspaceRoot}/packages/twopoint5d/docs/*.md",
+        "{workspaceRoot}/packages/twopoint5d/docs/guides.json",
+        "{workspaceRoot}/packages/twopoint5d/docs/images/**/*",
+        "{workspaceRoot}/packages/twopoint5d/catalog/**/*",
         {"dependentTasksOutputFiles": "**/*", "transitive": true}
       ]
     },
     "build": {
-      "inputs": ["default", {"dependentTasksOutputFiles": "**/*", "transitive": true}]
+      "inputs": [
+        "default",
+        "{workspaceRoot}/packages/twopoint5d/docs/*.md",
+        "{workspaceRoot}/packages/twopoint5d/docs/guides.json",
+        "{workspaceRoot}/packages/twopoint5d/docs/images/**/*",
+        "{workspaceRoot}/packages/twopoint5d/catalog/**/*",
+        {"dependentTasksOutputFiles": "**/*", "transitive": true}
+      ]
     },
     "test": {
       "inputs": [

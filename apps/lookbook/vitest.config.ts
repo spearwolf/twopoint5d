@@ -32,6 +32,7 @@ export default defineConfig({
         'src/demos/stage-masks/helpers.ts',
         'src/demos/stage-masks/SeanceClock.ts',
         'src/demos/stage-masks/TransitionCycler.ts',
+        'src/site/siteLinks.ts',
       ],
       reporter: ['text-summary'],
       // two points under the level measured when they were set — the measured percentage rounded

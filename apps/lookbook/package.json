@@ -17,6 +17,7 @@
     "astro": "pnpm exec astro"
   },
   "dependencies": {
+    "@astrojs/markdown-satteri": "^0.4.10",
     "@spearwolf/astro-rainbow-line": "^2.1.0",
     "@spearwolf/eventize": "catalog:",
     "@spearwolf/signalize": "catalog:",
@@ -26,7 +27,8 @@
     "lil-gui": "^0.21.0",
     "marked": "^18.2.1",
     "tailwindcss": "^4.3.5",
-    "three": "catalog:"
+    "three": "catalog:",
+    "yaml": "catalog:"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",

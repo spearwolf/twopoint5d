@@ -1,0 +1,137 @@
+/* The rendered Markdown of the guides and of the catalog entries. A wide table or code block
+   scrolls inside itself, so a long guide never pushes the page wider than the screen. */
+.site-prose {
+  --prose-text: rgb(203 206 214);
+  --prose-muted: rgb(150 153 162);
+  --prose-heading: rgb(236 237 240);
+  --prose-link: #e5e500;
+  --prose-rule: rgb(52 55 63);
+
+  color: var(--prose-text);
+  font-size: 1rem;
+  line-height: 1.7;
+  overflow-wrap: break-word;
+}
+
+.site-prose > :first-child {
+  margin-top: 0;
+}
+
+.site-prose :is(h1, h2, h3, h4) {
+  color: var(--prose-heading);
+  font-weight: 700;
+  line-height: 1.25;
+  /* clear of the sticky header when a link jumps to the heading */
+  scroll-margin-top: 5rem;
+}
+
+.site-prose h1 {
+  font-size: 2.25rem;
+  margin: 0 0 1.5rem;
+}
+
+.site-prose h2 {
+  font-size: 1.6rem;
+  margin: 3rem 0 1rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--prose-rule);
+}
+
+.site-prose h3 {
+  font-size: 1.25rem;
+  margin: 2.25rem 0 0.75rem;
+}
+
+.site-prose h4 {
+  font-size: 1.05rem;
+  margin: 1.75rem 0 0.5rem;
+}
+
+.site-prose :is(p, ul, ol, blockquote, pre, table, figure) {
+  margin: 0 0 1.1rem;
+}
+
+.site-prose :is(ul, ol) {
+  padding-left: 1.5rem;
+}
+
+.site-prose ul {
+  list-style: disc;
+}
+
+.site-prose ol {
+  list-style: decimal;
+}
+
+.site-prose li + li {
+  margin-top: 0.35rem;
+}
+
+.site-prose a {
+  color: var(--prose-link);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--prose-link) 40%, transparent);
+  text-underline-offset: 0.2em;
+}
+
+.site-prose a:hover {
+  text-decoration-color: var(--prose-link);
+}
+
+.site-prose strong {
+  color: var(--prose-heading);
+  font-weight: 650;
+}
+
+.site-prose :not(pre) > code {
+  font-size: 0.875em;
+  padding: 0.1em 0.35em;
+  border-radius: 0.3rem;
+  background-color: var(--color-background-light);
+  color: var(--prose-heading);
+}
+
+.site-prose pre {
+  overflow-x: auto;
+  padding: 1rem 1.1rem;
+  border-radius: 0.6rem;
+  font-size: 0.85rem;
+  line-height: 1.55;
+}
+
+.site-prose blockquote {
+  padding: 0.25rem 0 0.25rem 1rem;
+  border-left: 3px solid var(--prose-rule);
+  color: var(--prose-muted);
+}
+
+.site-prose table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.site-prose :is(th, td) {
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--prose-rule);
+  text-align: left;
+  vertical-align: top;
+}
+
+.site-prose th {
+  color: var(--prose-heading);
+  background-color: var(--color-background-light);
+}
+
+.site-prose img {
+  max-width: 100%;
+  height: auto;
+}
+
+.site-prose hr {
+  margin: 2.5rem 0;
+  border: 0;
+  border-top: 1px solid var(--prose-rule);
+}

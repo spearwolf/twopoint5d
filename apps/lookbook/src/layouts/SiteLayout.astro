@@ -1,0 +1,104 @@
+---
+// The layout of the reading sections of the site, the docs and the atlas: a header with the way
+// to every section, the text, and beside it from lg on what the `aside` slot holds — a page's
+// contents. It takes part in no view transition of the lookbook's navbar and names none.
+import RainbowLine from '@spearwolf/astro-rainbow-line';
+import {RAINBOW_COLORS} from '~components/rainbowColors';
+import {lookbookUrl, makeUrl} from '~demos/utils/makeUrl';
+import twopoint5d from '../images/twopoint5d-logo.svg?url';
+import '../styles/global.css';
+import '../styles/theme.css';
+import '../styles/prose.css';
+
+export interface Props {
+  title: string;
+  description?: string;
+  section: 'docs' | 'atlas';
+}
+
+const {title, description, section} = Astro.props;
+
+const links = [
+  {section: 'atlas', label: 'Atlas', href: makeUrl('atlas/')},
+  {section: 'docs', label: 'Docs', href: makeUrl('docs/')},
+  {section: 'lookbook', label: 'Lookbook', href: lookbookUrl},
+];
+
+const hasAside = Astro.slots.has('aside');
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href={makeUrl('favicon.svg')} />
+    <meta name="generator" content={Astro.generator} />
+    <title>{title} • twopoint5d</title>
+    {description && <meta name="description" content={description} />}
+  </head>
+  <body class="antialiased">
+    <header class="site-header sticky top-0 z-50 backdrop-blur-xs">
+      <div class="flex items-center gap-3 sm:gap-6 h-14 px-4 lg:px-8">
+        <a href={makeUrl('')} class="shrink-0">
+          <img class="h-8" src={twopoint5d} alt="twopoint5d" />
+        </a>
+        <nav aria-label="site" class="flex items-center gap-1 text-sm font-semibold">
+          {links.map((link) => (
+            <a
+              class="site-nav-link rounded-md px-2.5 py-1"
+              href={link.href}
+              aria-current={link.section === section ? 'page' : undefined}
+            >
+              {link.label}
+            </a>
+          ))}
+        </nav>
+      </div>
+      <div class="site-rainbow">
+        <RainbowLine shadow colorSliceWidth={32} cycleColors={RAINBOW_COLORS} />
+      </div>
+    </header>
+
+    <div class:list={['mx-auto max-w-7xl px-4 lg:px-8', hasAside && 'lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-12']}>
+      {hasAside && (
+        <aside class="pt-6 lg:pt-10">
+          <slot name="aside" />
+        </aside>
+      )}
+      <main class="min-w-0 pt-6 pb-24 lg:pt-10">
+        <slot />
+      </main>
+    </div>
+  </body>
+</html>
+
+<style>
+  .site-header {
+    background-color: var(--color-header-background);
+    box-shadow: 0 0 20px #4c4c42;
+  }
+
+  .site-rainbow {
+    --rainbow-line-height: 4px;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    width: 100%;
+    height: var(--rainbow-line-height);
+    pointer-events: none;
+  }
+
+  .site-nav-link {
+    color: var(--color-primary);
+  }
+
+  .site-nav-link:hover {
+    color: var(--color-primary-highlight);
+    background-color: var(--color-background-light);
+  }
+
+  .site-nav-link[aria-current='page'] {
+    color: #e5e500;
+  }
+</style>
