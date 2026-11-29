@@ -1,0 +1,14 @@
+- {id: display, title: Display}
+- {id: stages, title: Stages and projections}
+- {id: camera, title: Camera rig}
+- {id: director, title: Director and transitions}
+- {id: masks-and-post-process, title: Masks and post-processing}
+- {id: sprites, title: Sprites}
+- {id: sprite-features, title: Sprite features}
+- {id: textures, title: Textures and atlases}
+- {id: animation, title: Animation}
+- {id: text, title: Text}
+- {id: tile-maps, title: Tile maps}
+- {id: stage-art, title: Stage art}
+- {id: vertex-objects, title: Vertex objects}
+- {id: controls, title: Controls}

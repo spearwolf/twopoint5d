@@ -1,0 +1,50 @@
+assets:
+  - id: single-image
+    title: Single image
+    description: One PNG or JPEG that is used as it is
+  - id: sprite-sheet-grid
+    title: Grid sprite sheet
+    description: One PNG with frames of equal size in rows and columns
+  - id: aseprite-export
+    title: Aseprite export
+    description: A sheet and a JSON file from Aseprite, with frame names and animation tags
+  - id: texturepacker-atlas
+    title: TexturePacker atlas
+    description: A packed atlas with a JSON file that names every frame and its rectangle
+  - id: layered-art
+    title: Layered art
+    description: A scene cut into layers of its own, each one a separate image
+  - id: eight-direction-renders
+    title: Eight-direction renders
+    description: A prerendered object or character seen from eight sides
+  - id: gltf-model
+    title: glTF model
+    description: A 3D model in glTF or GLB format
+  - id: bitmap-font
+    title: Bitmap font
+    description: A font as an atlas of glyph images with its metrics
+builds:
+  - id: demo-effects
+    title: Demo effects
+    description: Visual effects and demoscene-style experiments
+  - id: endless-2d-map
+    title: Endless 2D map
+    description: A tile map that scrolls without an end
+  - id: parallax-scroller
+    title: Parallax scroller
+    description: Layers that move at different speeds behind the action
+  - id: strategy-2-5d
+    title: 2.5D strategy game
+    description: A strategy or simulation game on a tilted map
+  - id: boomer-shooter
+    title: Boomer shooter
+    description: A fast first-person shooter with billboard enemies
+  - id: racer-2-5d
+    title: 2.5D racer
+    description: A racing game in pseudo-3D
+  - id: adventure-escape-room
+    title: Adventure or escape room
+    description: A point-and-click adventure or escape room with scenes and hotspots
+  - id: website-visual
+    title: Website visual
+    description: A visual or an interactive effect on a web page
