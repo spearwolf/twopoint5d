@@ -1,0 +1,279 @@
+import assert from 'node:assert/strict';
+import {describe, it} from 'node:test';
+import {BODY_SECTIONS, checkCatalog, GUIDE_FILES} from './checkCatalog.mjs';
+
+const FILE = 'display/display.md';
+
+/** A catalog that holds; each test breaks one thing. */
+function validInput() {
+  return {
+    entries: [
+      {
+        file: FILE,
+        dir: 'display',
+        data: /** @type {any} */ ({
+          id: 'display',
+          title: 'Display',
+          topic: 'display',
+          since: '0.25.0',
+          exports: ['Display'],
+          assets: ['single-image'],
+          builds: ['demo-effects'],
+          demos: ['display-minimal'],
+          guide: ['display.md#the-display'],
+          combinesWith: [],
+          variants: [],
+        }),
+        lead: 'Renders a scene.',
+        sections: [...BODY_SECTIONS],
+      },
+    ],
+    topics: [{id: 'display', title: 'Display'}],
+    kinds: {assets: [{id: 'single-image'}], builds: [{id: 'demo-effects'}]},
+    plumbing: /** @type {{name: string, reason: string}[]} */ ([]),
+    exported: [{name: 'Display', module: 'display'}],
+    demos: new Set(['display-minimal']),
+    guides: new Map([['display.md', new Set(['the-display'])]]),
+    releases: {versions: ['0.25.0'], firstMention: new Map([['Display', '0.25.0']])},
+    pendingModules: /** @type {Set<string>} */ (new Set()),
+  };
+}
+
+/** @param {{entries: any[]}} input */
+const first = (input) => input.entries[0];
+
+/** A second entry, for the rules between entries. */
+function secondEntry(data = {}) {
+  return {
+    file: 'display/other.md',
+    dir: 'display',
+    data: {id: 'other', title: 'Other', topic: 'display', since: '0.25.0', ...data},
+    lead: 'Another.',
+    sections: [...BODY_SECTIONS],
+  };
+}
+
+describe('checkCatalog', () => {
+  it('knows the guide files', () => {
+    assert.equal(GUIDE_FILES.length, 8);
+  });
+
+  it('returns [] for a valid catalog', () => {
+    assert.deepEqual(checkCatalog(validInput()), []);
+  });
+
+  it('reports since: 1.0 as a type offence', () => {
+    const input = validInput();
+    first(input).data.since = 1;
+    input.pendingModules = new Set(['display']);
+    assert.deepEqual(checkCatalog(input), [`${FILE}: since must be a string`]);
+  });
+
+  it('reports exports: Display as a type offence', () => {
+    const input = validInput();
+    first(input).data.exports = 'Display';
+    input.pendingModules = new Set(['display']);
+    assert.deepEqual(checkCatalog(input), [`${FILE}: exports must be a list of strings`]);
+  });
+
+  it('reports a combinesWith and a variants shape offence', () => {
+    const input = validInput();
+    first(input).data.combinesWith = [{id: 'x'}];
+    first(input).data.variants = [{name: 'a', description: 'b', demo: 3}];
+    input.pendingModules = new Set(['display']);
+    assert.deepEqual(checkCatalog(input), [
+      `${FILE}: combinesWith must be a list of {id, why}`,
+      `${FILE}: variants must be a list of {name, description, demo?}`,
+    ]);
+  });
+
+  it('reports an unknown field and applies no further rule to such an entry', () => {
+    const input = validInput();
+    first(input).data.colour = 'red';
+    first(input).data.topic = 'nowhere';
+    input.pendingModules = new Set(['display']);
+    assert.deepEqual(checkCatalog(input), [`${FILE}: unknown field colour`]);
+  });
+
+  it('reports an id that is not the file name', () => {
+    const input = validInput();
+    first(input).data.id = 'screen';
+    assert.deepEqual(checkCatalog(input), [`${FILE}: id screen is not the file name`]);
+  });
+
+  it('reports a topic that is not its directory', () => {
+    const input = validInput();
+    input.topics.push({id: 'text', title: 'Text'});
+    first(input).data.topic = 'text';
+    assert.deepEqual(checkCatalog(input), [`${FILE}: topic text is not its directory`]);
+  });
+
+  it('reports an unknown topic', () => {
+    const input = validInput();
+    input.topics = [];
+    assert.deepEqual(checkCatalog(input), [`${FILE}: unknown topic display`]);
+  });
+
+  it('reports an id used twice', () => {
+    const input = validInput();
+    input.entries.push({...secondEntry(), file: 'display/dup.md', data: {...secondEntry().data, id: 'display'}});
+    assert.deepEqual(checkCatalog(input), [
+      `display/dup.md: id display is also used by ${FILE}`,
+      'display/dup.md: id display is not the file name',
+    ]);
+  });
+
+  it('reports an export the library does not publish', () => {
+    const input = validInput();
+    first(input).data.exports.push('Ghost');
+    assert.deepEqual(checkCatalog(input), [`${FILE}: export Ghost is not published by index.ts`]);
+  });
+
+  it('reports an export claimed by two entries', () => {
+    const input = validInput();
+    input.entries.push(secondEntry({exports: ['Display']}));
+    assert.deepEqual(checkCatalog(input), [`display/other.md: export Display is also claimed by ${FILE}`]);
+  });
+
+  it('reports a published export that belongs to no entry', () => {
+    const input = validInput();
+    input.exported.push({name: 'Stray', module: 'events'});
+    assert.deepEqual(checkCatalog(input), ['index.ts: export Stray (events) belongs to no catalog entry']);
+  });
+
+  it('skips the coverage of a pending module', () => {
+    const input = validInput();
+    input.exported.push({name: 'Stray', module: 'events'});
+    input.pendingModules = new Set(['events']);
+    assert.deepEqual(checkCatalog(input), []);
+  });
+
+  it('accepts an export covered by plumbing', () => {
+    const input = validInput();
+    input.exported.push({name: 'Stray', module: 'events'});
+    input.plumbing.push({name: 'Stray', reason: 'internal glue'});
+    assert.deepEqual(checkCatalog(input), []);
+  });
+
+  it('reports plumbing that is unpublished, claimed or without reason', () => {
+    const input = validInput();
+    input.plumbing.push({name: 'Ghost', reason: 'x'}, {name: 'Display', reason: 'x'});
+    input.exported.push({name: 'Quiet', module: 'events'});
+    input.plumbing.push({name: 'Quiet', reason: '  '});
+    assert.deepEqual(checkCatalog(input), [
+      `plumbing.yaml: Display is also claimed by ${FILE}`,
+      'plumbing.yaml: Ghost is not published by index.ts',
+      'plumbing.yaml: Quiet has no reason',
+    ]);
+  });
+
+  it('reports an unknown demo, also of a variant', () => {
+    const input = validInput();
+    first(input).data.demos = ['nope'];
+    first(input).data.variants = [{name: 'a', description: 'b', demo: 'gone'}];
+    assert.deepEqual(checkCatalog(input), [`${FILE}: unknown demo gone`, `${FILE}: unknown demo nope`]);
+  });
+
+  it('reports a guide that is not one of the guides', () => {
+    const input = validInput();
+    first(input).data.guide = ['notes.md#a', 'display.md'];
+    assert.deepEqual(checkCatalog(input), [
+      `${FILE}: guide display.md is not one of the guides`,
+      `${FILE}: guide notes.md#a is not one of the guides`,
+    ]);
+  });
+
+  it('reports a guide anchor that does not exist', () => {
+    const input = validInput();
+    first(input).data.guide = ['display.md#missing'];
+    assert.deepEqual(checkCatalog(input), [`${FILE}: guide display.md#missing has no such heading`]);
+  });
+
+  it('reports combinesWith to no entry, to itself and without why', () => {
+    const input = validInput();
+    first(input).data.combinesWith = [
+      {id: 'ghost', why: 'x'},
+      {id: 'display', why: 'x'},
+      {id: 'other', why: ' '},
+    ];
+    input.entries.push(secondEntry());
+    assert.deepEqual(checkCatalog(input), [
+      `${FILE}: combinesWith ghost is no entry`,
+      `${FILE}: combinesWith names itself`,
+      `${FILE}: combinesWith other has no why`,
+    ]);
+  });
+
+  it('reports an unknown assets and builds kind', () => {
+    const input = validInput();
+    first(input).data.assets.push('hologram');
+    first(input).data.builds.push('moonbase');
+    assert.deepEqual(checkCatalog(input), [`${FILE}: unknown assets kind hologram`, `${FILE}: unknown builds kind moonbase`]);
+  });
+
+  it('reports a kind no entry uses, unless a module is pending', () => {
+    const input = validInput();
+    input.kinds.assets.push({id: 'gltf-model'});
+    input.kinds.builds.push({id: 'racer-2-5d'});
+    assert.deepEqual(checkCatalog(input), [
+      'kinds.yaml: assets kind gltf-model is used by no entry',
+      'kinds.yaml: builds kind racer-2-5d is used by no entry',
+    ]);
+    input.pendingModules = new Set(['events']);
+    assert.deepEqual(checkCatalog(input), []);
+  });
+
+  it('reports a since that is no released version', () => {
+    const input = validInput();
+    first(input).data.since = '9.9.9';
+    assert.deepEqual(checkCatalog(input), [`${FILE}: since 9.9.9 is no released version`]);
+  });
+
+  it('reports a since later than the first mention of an export', () => {
+    const input = validInput();
+    input.releases.versions = ['0.26.0', '0.25.0'];
+    first(input).data.since = '0.26.0';
+    assert.deepEqual(checkCatalog(input), [`${FILE}: since 0.26.0 is later than 0.25.0, where the changelog names Display`]);
+  });
+
+  it('accepts a since earlier than the first mention', () => {
+    const input = validInput();
+    input.releases.versions = ['0.26.0', '0.25.0'];
+    input.releases.firstMention.set('Display', '0.26.0');
+    assert.deepEqual(checkCatalog(input), []);
+  });
+
+  it('reports since unreleased for an export the changelog names in a release', () => {
+    const input = validInput();
+    first(input).data.since = 'unreleased';
+    assert.deepEqual(checkCatalog(input), [`${FILE}: since unreleased, but the changelog names Display in 0.25.0`]);
+  });
+
+  it('accepts since unreleased when the changelog names the export only as unreleased', () => {
+    const input = validInput();
+    first(input).data.since = 'unreleased';
+    input.releases.firstMention.set('Display', 'unreleased');
+    assert.deepEqual(checkCatalog(input), []);
+  });
+
+  it('reports a missing lead paragraph', () => {
+    const input = validInput();
+    first(input).lead = '';
+    assert.deepEqual(checkCatalog(input), [`${FILE}: no lead paragraph`]);
+  });
+
+  it('reports body sections that are not exactly the three', () => {
+    const input = validInput();
+    first(input).sections = ['Good for', 'Saves you from', 'Not for'];
+    assert.deepEqual(checkCatalog(input), [`${FILE}: sections must be Good for, Not for, Saves you from`]);
+  });
+
+  it('returns the offences sorted', () => {
+    const input = validInput();
+    first(input).lead = '';
+    first(input).data.topic = 'nowhere';
+    const offences = checkCatalog(input);
+    assert.deepEqual(offences, [...offences].sort());
+    assert.equal(offences.length, 3);
+  });
+});
