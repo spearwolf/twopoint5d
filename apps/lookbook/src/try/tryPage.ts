@@ -7,7 +7,7 @@ import type {WebGPURenderer} from 'three/webgpu';
 import assetsUrl from '~demos/utils/assetsUrl';
 import {classifyDrop, type DroppedImage, type TryInput} from './classifyDrop.js';
 import {type GridGuess, guessGrid} from './guessGrid.js';
-import {type DropAssets, readDrop} from './readDrop.js';
+import {type DropAssets, filesOfDrop, readDrop, readImagePixels} from './readDrop.js';
 import {billboardScene} from './scenes/billboardScene.js';
 import {parallaxScene} from './scenes/parallaxScene.js';
 import {spriteScene} from './scenes/spriteScene.js';
@@ -16,8 +16,8 @@ import type {TryScene, TrySceneBuilder} from './scenes/types.js';
 import {defaultSettings, type TrySettings, type TryView, viewsFor} from './settings.js';
 import {CLEAR_COLOR, PALETTE_ROWS, spriteChoice, spriteReach, tryCode} from './tryCode.js';
 
-/** The views the page can draw so far; `viewsFor()` is filtered by them. */
-const BUILDERS: Partial<Record<TryView, TrySceneBuilder>> = {
+/** The scene of each view. */
+const BUILDERS: Record<TryView, TrySceneBuilder> = {
   sprite: spriteScene,
   billboard: billboardScene,
   parallax: parallaxScene,
@@ -129,6 +129,9 @@ export function mountTryPage(root: HTMLElement): void {
     // a notice may depend on the size: it follows a resize, and goes once the scene needs none
     const notice = shown.scene.notice;
     if (notice === sceneNotice) return;
+    // a message of something else — the refusal of a drop the visitor has not dismissed — stays; the
+    // notice follows with the next resize after it is gone
+    if (!alertEl.hidden && alertText.textContent !== sceneNotice) return;
     if (notice !== undefined) showAlert(notice);
     else if (alertText.textContent === sceneNotice) hideAlert();
     sceneNotice = notice;
@@ -238,7 +241,7 @@ export function mountTryPage(root: HTMLElement): void {
     const builder = BUILDERS[settings.view];
     await ready;
     const renderer = display.renderer;
-    if (!builder || !renderer || display.isDisposed) return;
+    if (!renderer || display.isDisposed) return;
     let scene: TryScene;
     try {
       scene = await builder({
@@ -486,11 +489,14 @@ export function mountTryPage(root: HTMLElement): void {
 
   let dropNo = 0;
 
-  async function take(files: File[]): Promise<void> {
-    if (files.length === 0) return;
+  /** Takes the files of a drop, or of a dropped folder once its files are read. */
+  async function take(dropped: File[] | Promise<File[]>): Promise<void> {
+    if (Array.isArray(dropped) && dropped.length === 0) return;
     const no = ++dropNo;
     let read: Awaited<ReturnType<typeof readDrop>>;
     try {
+      const files = await dropped;
+      if (no !== dropNo || files.length === 0) return;
       read = await readDrop(files);
     } catch (error) {
       if (no === dropNo) showAlert(messageOf(error));
@@ -502,11 +508,7 @@ export function mountTryPage(root: HTMLElement): void {
       showAlert(result.message);
       return;
     }
-    const views = viewsFor(result).filter((view) => BUILDERS[view] !== undefined);
-    if (views.length === 0) {
-      showAlert(`This is ${KIND_LABELS[result.kind]}, which the page cannot show yet.`);
-      return;
-    }
+    const views = viewsFor(result);
     await ready;
     const max = display.renderer ? maxTextureSizeOf(display.renderer) : PORTABLE_TEXTURE_SIZE;
     const tooLarge = imagesOf(result).find((i) => i.width > max || i.height > max);
@@ -517,11 +519,13 @@ export function mountTryPage(root: HTMLElement): void {
       return;
     }
 
+    // the pixels of one image are read: the one a grid is guessed and a palette taken from
     const firstImage = imagesOf(result)[0];
-    const pixels = firstImage ? read.pixels.get(firstImage.name) : undefined;
+    const firstFile = firstImage ? read.assets.files.get(firstImage.name) : undefined;
+    const pixels = firstFile ? await readImagePixels(firstFile) : undefined;
+    if (no !== dropNo) return;
     const guess = result.kind === 'image' ? guessGrid({...result.image, ...pixels}) : undefined;
     const settings = defaultSettings(result, guess);
-    if (!views.includes(settings.view)) settings.view = views[0] as TryView;
     fitZoom(result, settings);
     const drop: Drop = {input: result, assets: read.assets, palette: pixels?.palette, guess, views, settings};
     const before = latest;
@@ -543,7 +547,8 @@ export function mountTryPage(root: HTMLElement): void {
   window.addEventListener('drop', (event) => {
     event.preventDefault();
     delete stageEl.dataset['dragging'];
-    void take([...(event.dataTransfer?.files ?? [])]);
+    // the files of a dropped folder are read from its entries, which the drop holds only until it is over
+    if (event.dataTransfer) void take(filesOfDrop(event.dataTransfer));
   });
 
   for (const input of root.querySelectorAll<HTMLInputElement>('input[type="file"]')) {
@@ -556,11 +561,6 @@ export function mountTryPage(root: HTMLElement): void {
 
   // the samples are the page's own files: fetched from the site, then read like a drop
   for (const button of root.querySelectorAll<HTMLButtonElement>('[data-try-sample]')) {
-    const view = button.dataset['view'] as TryView | undefined;
-    if (view && BUILDERS[view] === undefined) {
-      button.hidden = true;
-      continue;
-    }
     button.addEventListener('click', async () => {
       const paths = JSON.parse(button.dataset['files'] ?? '[]') as string[];
       try {

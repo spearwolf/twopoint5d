@@ -46,7 +46,11 @@ export function viewsFor(input: TryInput): TryView[] {
   }
 }
 
-/** The settings a drop starts with: its first view, and the grid, the tag, the sequence or the frame it holds first. */
+/**
+ * The settings a drop starts with: its first view, and the grid, the tag, the sequence or the frame it
+ * holds first. An image is cut into the grid of a guess that read it off the file name, the gutters or
+ * a strip; a guess of a common size alone leaves it whole.
+ */
 export function defaultSettings(input: TryInput, guess?: GridGuess): TrySettings {
   const view = viewsFor(input)[0] as TryView;
   const settings: TrySettings = {
@@ -62,7 +66,9 @@ export function defaultSettings(input: TryInput, guess?: GridGuess): TrySettings
   };
   switch (input.kind) {
     case 'image':
-      if (guess && guess.source !== 'whole') {
+      // a common tile size is no evidence of a grid — every image whose sides it divides has one —:
+      // such an image opens whole, the GUI holds the guess for one tick of "cut into tiles"
+      if (guess && guess.source !== 'whole' && guess.source !== 'common-size') {
         const {tileWidth, tileHeight, margin, spacing} = guess;
         settings.grid = {tileWidth, tileHeight, margin, spacing};
       }

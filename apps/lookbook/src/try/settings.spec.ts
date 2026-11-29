@@ -59,6 +59,19 @@ describe('defaultSettings', () => {
     expect(settings).not.toHaveProperty('grid.source');
   });
 
+  it('cuts an image into the grid of a guess by its name, its gutters or a strip', () => {
+    for (const source of ['file-name', 'gutters', 'strip'] as const) {
+      const guess: GridGuess = {tileWidth: 32, tileHeight: 32, margin: 0, spacing: 2, source};
+      expect(defaultSettings(image, guess).grid).toEqual({tileWidth: 32, tileHeight: 32, margin: 0, spacing: 2});
+    }
+  });
+
+  it('shows an image as a whole when the guess is only a common size its sides divide', () => {
+    const opaque: TryInput = {kind: 'image', image: img('photo.png', 512, 512)};
+    const guess: GridGuess = {tileWidth: 128, tileHeight: 128, margin: 0, spacing: 0, source: 'common-size'};
+    expect(defaultSettings(opaque, guess)).toEqual({...common, view: 'sprite'});
+  });
+
   it('shows an image as a whole when the guess is the whole image, or there is none', () => {
     const whole: GridGuess = {tileWidth: 322, tileHeight: 66, margin: 0, spacing: 0, source: 'whole'};
     expect(defaultSettings(image, whole)).toEqual({...common, view: 'sprite'});

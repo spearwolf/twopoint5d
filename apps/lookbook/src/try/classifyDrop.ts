@@ -38,6 +38,9 @@ export interface TryRefusal {
 export const READS =
   'This page reads a sprite sheet or a single image (one PNG), an Aseprite export (JSON and PNG, also split by layers), a TexturePacker atlas (JSON and PNG) and layered art (several full-canvas PNGs).';
 
+/** The answer to a dropped folder the page cannot look into. */
+export const FOLDER = 'Drop the files inside the folder, not the folder itself.';
+
 const refuse = (message: string): TryRefusal => ({kind: 'refused', message});
 
 const extensionOf = (name: string): string => {
@@ -88,6 +91,39 @@ const splitLayersOf = (frameNames: string[], layerNames: string[]): string[] => 
   }
   // group layers have no frames of their own; the list keeps the order of meta.layers
   return layerNames.filter((n) => used.has(n));
+};
+
+/** The layers of `meta.layers` that hold cels: every one no other layer names as its group. */
+const imageLayersOf = (list: unknown): string[] => {
+  const groups = new Set(Array.isArray(list) ? list.map((layer) => get(layer, 'group')) : []);
+  return names(list).filter((name) => !groups.has(name));
+};
+
+const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Whether an Aseprite export looks split by layers under frame names other than `<layer>#<n>`: two
+ * image layers or more, a frame count that is a multiple of theirs, and names that either repeat —
+ * a name format without `{layer}` — or each name one layer, every layer as often as the others —
+ * Aseprite's default `{title} ({layer}) {frame}`. A sheet of the layers merged, whose names are its
+ * frames alone, does not.
+ */
+const isSplitWithoutLayerNames = (frameNames: string[], imageLayers: string[]): boolean => {
+  const count = imageLayers.length;
+  if (count < 2 || frameNames.length === 0 || frameNames.length % count !== 0) return false;
+  if (new Set(frameNames).size < frameNames.length) return true;
+  // a layer is named as a word of its own; of two that match, the longer name wins (`sky glow` over `sky`)
+  const words = imageLayers.map((layer) => ({
+    layer,
+    word: new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(layer)}(?![\\p{L}\\p{N}])`, 'u'),
+  }));
+  const named = new Map<string, number>();
+  for (const frameName of frameNames) {
+    const match = words.filter(({word}) => word.test(frameName)).sort((a, b) => b.layer.length - a.layer.length)[0];
+    if (!match) return false;
+    named.set(match.layer, (named.get(match.layer) ?? 0) + 1);
+  }
+  return imageLayers.every((layer) => named.get(layer) === frameNames.length / count);
 };
 
 /**
@@ -187,6 +223,11 @@ const classifyAtlas = (
     const json = data as unknown as AsepriteJsonData;
     const layers = splitLayersOf(frames, names(meta['layers']));
     if (layers.length > 0) return {kind: 'aseprite-layers', image, jsonName: fileName, json, layers};
+    if (isSplitWithoutLayerNames(frames, imageLayersOf(meta['layers']))) {
+      return refuse(
+        `${fileName} holds its layers split, but its frame names do not say which layer they belong to; export with --split-layers and --filename-format '{layer}#{frame}'.`,
+      );
+    }
     return {kind: 'aseprite', image, jsonName: fileName, json, tags: names(meta['frameTags'])};
   }
   const json = data as unknown as TexturePackerJsonData;

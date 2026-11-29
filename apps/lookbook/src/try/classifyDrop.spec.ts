@@ -99,6 +99,54 @@ describe('classifyDrop', () => {
     expect(classifyDrop([json('d.json', layeredJson(['nolayer#0'])), pic('drowned-platform.png')]).kind).toBe('aseprite');
   });
 
+  describe('an Aseprite export split by layers under other frame names', () => {
+    // two image layers in a group, as in layeredJson(), and the frames of an export without
+    // --filename-format '{layer}#{frame}'
+    const splitJson = (frameNames: string[], asHash = false) => ({
+      ...layeredJson(),
+      frames: asHash
+        ? Object.fromEntries(frameNames.map((n) => [n, frame]))
+        : frameNames.map((filename) => ({filename, ...frame})),
+    });
+    const refusal = {
+      kind: 'refused',
+      message:
+        "d.json holds its layers split, but its frame names do not say which layer they belong to; export with --split-layers and --filename-format '{layer}#{frame}'.",
+    };
+
+    it("refuses Aseprite's default names, which name the layer in parentheses", () => {
+      const names = [
+        'scene (ground) 0.aseprite',
+        'scene (ground) 1.aseprite',
+        'scene (sky) 0.aseprite',
+        'scene (sky) 1.aseprite',
+      ];
+      expect(classifyDrop([json('d.json', splitJson(names, true)), pic('drowned-platform.png')])).toEqual(refusal);
+    });
+
+    it('refuses names that repeat, of a name format without the layer', () => {
+      const names = ['scene 0.aseprite', 'scene 1.aseprite', 'scene 0.aseprite', 'scene 1.aseprite'];
+      expect(classifyDrop([json('d.json', splitJson(names)), pic('drowned-platform.png')])).toEqual(refusal);
+    });
+
+    it('keeps a sheet of the layers merged plain, its frame count a multiple of the layers or not', () => {
+      for (const names of [
+        ['scene 0.aseprite', 'scene 1.aseprite'],
+        ['scene 0.aseprite', 'scene 1.aseprite', 'scene 2.aseprite'],
+      ]) {
+        expect(classifyDrop([json('d.json', splitJson(names, true)), pic('drowned-platform.png')]).kind).toBe('aseprite');
+      }
+    });
+
+    it('keeps a sheet of one layer plain', () => {
+      const data = {
+        ...asepriteJson(),
+        meta: {...asepriteJson().meta, layers: [{name: 'Layer 1', opacity: 255, blendMode: 'normal'}]},
+      };
+      expect(classifyDrop([json('fighter.json', data), pic('fighter.png')]).kind).toBe('aseprite');
+    });
+  });
+
   it('reads a hash without meta.app as TexturePacker', () => {
     const data = hashJson();
     expect(classifyDrop([json('tiles.json', data), pic('tiles.png')])).toEqual({
@@ -131,6 +179,13 @@ describe('classifyDrop', () => {
     });
   });
 
+  it('refuses a JSON that names no image when not exactly one image is dropped with it', () => {
+    const data = {frames: {a: frame}, meta: {size: {w: 8, h: 8}}};
+    const refusal = {kind: 'refused', message: 'a.json names no image; drop it together with exactly one image.'};
+    expect(classifyDrop([json('a.json', data), pic('one.png'), pic('two.png')])).toEqual(refusal);
+    expect(classifyDrop([json('a.json', data)])).toEqual(refusal);
+  });
+
   it('keeps the name of the JSON, which need not follow the name of its image', () => {
     const data = hashJson(['a'], 'hero-sheet.png');
     expect(classifyDrop([json('hero.json', data), pic('hero-sheet.png')])).toMatchObject({
@@ -155,11 +210,10 @@ describe('classifyDrop', () => {
     expect(['ship', 'ship-a', 'ship-1-x'].some((name) => suffix.test(name))).toBe(false);
   });
 
-  it('refuses a JSON without frames', () => {
-    expect(classifyDrop([json('a.json', {hello: 1})])).toEqual({
-      kind: 'refused',
-      message: `a.json is no Aseprite or TexturePacker JSON. ${READS}`,
-    });
+  it('refuses a JSON without frames, or with frames and no meta', () => {
+    const refusal = {kind: 'refused', message: `a.json is no Aseprite or TexturePacker JSON. ${READS}`};
+    expect(classifyDrop([json('a.json', {hello: 1})])).toEqual(refusal);
+    expect(classifyDrop([json('a.json', {frames: {a: frame}}), pic('a.png')])).toEqual(refusal);
   });
 
   it('takes one image alone as an image', () => {

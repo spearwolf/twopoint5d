@@ -33,24 +33,21 @@ const SHELF = [
   'tag.pivot',
 ].map((name) => `stage-art-layer-files/${name}.png`);
 
-// the page's own files, one set per kind of drop: fetched from the site, then read like a drop.
-// `view` names the view a set is shown in, so the page hides a set whose view it cannot draw yet
+// the page's own files, one set per kind of drop: fetched from the site, then read like a drop
 const samples = [
-  {label: 'Fighter', note: 'Aseprite', files: ['platformer/fighter.json', 'platformer/fighter.png'], view: 'sprite'},
-  {label: 'Nobinger', note: 'sprite sheet', files: ['nobinger-anim-sheet.png'], view: 'sprite'},
-  {label: 'Glass orbs', note: 'TexturePacker', files: ['glaskugeln.json', 'glaskugeln-2-256x.png'], view: 'sprite'},
-  {label: 'Splotches', note: 'one image', files: ['splotchs-256x.png'], view: 'sprite'},
+  {label: 'Fighter', note: 'Aseprite', files: ['platformer/fighter.json', 'platformer/fighter.png']},
+  {label: 'Nobinger', note: 'sprite sheet', files: ['nobinger-anim-sheet.png']},
+  {label: 'Glass orbs', note: 'TexturePacker', files: ['glaskugeln.json', 'glaskugeln-2-256x.png']},
+  {label: 'Splotches', note: 'one image', files: ['splotchs-256x.png']},
   {
     label: 'Drowned platform',
     note: 'Aseprite layers',
     files: ['stage-art-depth/drowned-platform.json', 'stage-art-depth/drowned-platform.png'],
-    view: 'parallax',
   },
   {
     label: 'Specimen shelf',
     note: 'layer files',
     files: SHELF,
-    view: 'parallax',
   },
 ];
 
@@ -92,13 +89,7 @@ const ACCEPT = '.png,.webp,.jpg,.jpeg,.json,.tmx,.tmj,.ldtk';
           <p class="mt-5 text-sm text-slate-400">or try one of ours</p>
           <div class="try-samples mt-2">
             {samples.map((sample) => (
-              <button
-                type="button"
-                class="try-chip"
-                data-try-sample
-                data-view={sample.view}
-                data-files={JSON.stringify(sample.files)}
-              >
+              <button type="button" class="try-chip" data-try-sample data-files={JSON.stringify(sample.files)}>
                 {sample.label}
                 <span>{sample.note}</span>
               </button>
@@ -122,13 +113,7 @@ const ACCEPT = '.png,.webp,.jpg,.jpeg,.json,.tmx,.tmj,.ldtk';
             Other files
           </label>
           {samples.map((sample) => (
-            <button
-              type="button"
-              class="try-chip"
-              data-try-sample
-              data-view={sample.view}
-              data-files={JSON.stringify(sample.files)}
-            >
+            <button type="button" class="try-chip" data-try-sample data-files={JSON.stringify(sample.files)}>
               {sample.label}
             </button>
           ))}
