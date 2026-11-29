@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {describe, it} from 'node:test';
 import {fileURLToPath} from 'node:url';
-import ts from '@typescript/typescript6';
+import {libraryExports} from '../shared/libraryExports.mjs';
 import {listDemoPages, listLookbookDemos} from './lookbookDemos.mjs';
 
 // Every tag of a lookbook demo that starts with a capital letter advertises a class, a
@@ -11,22 +11,7 @@ import {listDemoPages, listLookbookDemos} from './lookbookDemos.mjs';
 // reads the JSON files of the lookbook, so it also keeps each demo page paired with its
 // metadata file and its route.
 const tagCategoriesFile = fileURLToPath(new URL('../../apps/lookbook/src/data/tag-categories.json', import.meta.url));
-const entry = fileURLToPath(new URL('../../packages/twopoint5d/src/index.ts', import.meta.url));
-
-// the sources are read and not `dist`, so the spec runs without a build, and type exports
-// such as `VO` count as well
-const program = ts.createProgram([entry], {
-  target: ts.ScriptTarget.ESNext,
-  module: ts.ModuleKind.NodeNext,
-  moduleResolution: ts.ModuleResolutionKind.NodeNext,
-  skipLibCheck: true,
-  strict: true,
-});
-const checker = program.getTypeChecker();
-const entrySymbol = /** @type {ts.Symbol} */ (
-  checker.getSymbolAtLocation(/** @type {ts.SourceFile} */ (program.getSourceFile(entry)))
-);
-const exported = new Set(checker.getExportsOfModule(entrySymbol).map((sym) => sym.getName()));
+const exported = new Set(libraryExports().map(({name}) => name));
 
 const FROM_THREE = new Map([
   [
