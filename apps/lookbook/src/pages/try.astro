@@ -1,0 +1,347 @@
+---
+// The Probierstube: the visitor drops their own art and sees the library draw it, beside the code
+// that builds the same scene. The route /try/ is a contract of the site. Everything that runs is
+// in src/try/; this page lays it out and hands it the links of the catalog, read at build time.
+import {getCollection} from 'astro:content';
+import SiteLayout from '~layouts/SiteLayout.astro';
+import {featureUrl} from '../site/atlas';
+import {READS} from '../try/classifyDrop';
+import {CATALOG_REFS} from '../try/tryCode';
+
+const entries = await getCollection('catalog');
+const catalog = Object.fromEntries(
+  CATALOG_REFS.map((ref) => {
+    const entry = entries.find(({id}) => id === ref);
+    // a dead link under the code panel fails the build instead of shipping
+    if (!entry) throw new Error(`try: CATALOG_REFS names ${ref}, which the catalog does not have`);
+    return [ref, {href: featureUrl(entry.id), title: entry.data.title}];
+  }),
+);
+
+// the page's own files, one set per kind of drop: fetched from the site, then read like a drop.
+// `view` names the view a set is shown in, so the page hides a set whose view it cannot draw yet
+const samples = [
+  {label: 'Fighter', note: 'Aseprite', files: ['platformer/fighter.json', 'platformer/fighter.png'], view: 'sprite'},
+  {label: 'Nobinger', note: 'sprite sheet', files: ['nobinger-anim-sheet.png'], view: 'sprite'},
+  {label: 'Glass orbs', note: 'TexturePacker', files: ['glaskugeln.json', 'glaskugeln-2-256x.png'], view: 'sprite'},
+  {label: 'Splotches', note: 'one image', files: ['splotchs-256x.png'], view: 'sprite'},
+  {
+    label: 'Drowned platform',
+    note: 'Aseprite layers',
+    files: ['stage-art-depth/drowned-platform.json', 'stage-art-depth/drowned-platform.png'],
+    view: 'parallax',
+  },
+  {
+    label: 'Specimen shelf',
+    note: 'layer files',
+    files: ['stage-art-layer-files/wall@240.png', 'stage-art-layer-files/coral.png', 'stage-art-layer-files/coral.pivot.png'],
+    view: 'parallax',
+  },
+];
+
+const ACCEPT = '.png,.webp,.jpg,.jpeg,.json,.tmx,.tmj,.ldtk';
+---
+
+<SiteLayout
+  title="Probierstube"
+  description="Drop your own sprite sheet, atlas or layered art, see twopoint5d draw it, and copy the code that does."
+  section="try"
+>
+  <header class="mb-8 max-w-3xl">
+    <h1 class="text-4xl font-bold text-white">Probierstube</h1>
+    <p class="mt-3 text-lg text-slate-300">
+      Drop your own sprite sheet, atlas or layered art and watch twopoint5d draw it, beside the code that does — your files stay
+      in this browser and are never uploaded.
+    </p>
+  </header>
+
+  <div
+    data-try
+    data-state="empty"
+    data-catalog={JSON.stringify(catalog)}
+    class="try grid gap-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]"
+  >
+    <section aria-label="stage" class="min-w-0">
+      <div data-try-stage class="try-stage">
+        <!-- the box is the size source: a canvas that measures itself keeps the size the display
+             wrote into it and would not shrink with the box -->
+        <canvas resize-to="[data-try-stage]"></canvas>
+
+        <div data-try-zone class="try-zone">
+          <p class="text-xl font-semibold text-white">Drop your sprite sheet, atlas or layers here</p>
+          <label class="try-button try-button--primary mt-4">
+            <input class="sr-only" type="file" multiple accept={ACCEPT} />
+            Choose files
+          </label>
+          <p class="try-reads mt-4">{READS}</p>
+          <p class="mt-5 text-sm text-slate-400">or try one of ours</p>
+          <div class="try-samples mt-2">
+            {samples.map((sample) => (
+              <button
+                type="button"
+                class="try-chip"
+                data-try-sample
+                data-view={sample.view}
+                data-files={JSON.stringify(sample.files)}
+              >
+                {sample.label}
+                <span>{sample.note}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div data-try-gui class="try-gui"></div>
+
+        <div data-try-alert class="try-alert" role="alert" hidden>
+          <p data-try-alert-text></p>
+          <button type="button" data-try-alert-close aria-label="Dismiss the message">×</button>
+        </div>
+      </div>
+
+      <div class="try-bar mt-3">
+        <p data-try-summary class="try-summary"></p>
+        <div class="try-bar-actions">
+          <label class="try-button">
+            <input class="sr-only" type="file" multiple accept={ACCEPT} />
+            Other files
+          </label>
+          {samples.map((sample) => (
+            <button
+              type="button"
+              class="try-chip"
+              data-try-sample
+              data-view={sample.view}
+              data-files={JSON.stringify(sample.files)}
+            >
+              {sample.label}
+            </button>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="try-code-title" class="try-code min-w-0">
+      <div class="flex items-center justify-between gap-4">
+        <h2 id="try-code-title" class="text-xl font-bold text-white">The code</h2>
+        <button type="button" data-try-copy class="try-button">Copy</button>
+      </div>
+      <pre class="try-pre mt-3"><code data-try-code>// the TypeScript that draws
+// your drop appears here</code></pre>
+      <h3 class="try-links-title mt-6 text-sm font-semibold uppercase tracking-wide text-slate-400">The features it uses</h3>
+      <ul data-try-links class="try-links mt-2"></ul>
+    </section>
+  </div>
+</SiteLayout>
+
+<script>
+  import {mountTryPage} from '../try/tryPage';
+
+  mountTryPage(document.querySelector<HTMLElement>('[data-try]')!);
+</script>
+
+<style>
+  /* a grid, so the drop zone in it fills the 16:10 box; clipped, not hidden, so the box stays no
+     scroll container and grows past 16:10 where the zone needs more room — on a phone */
+  .try-stage {
+    position: relative;
+    display: grid;
+    aspect-ratio: 16 / 10;
+    overflow: clip;
+    border: 1px solid var(--color-background-lighter);
+    border-radius: 0.75rem;
+    /* the clear colour of the stages (CLEAR_COLOR in tryCode.ts): the strip a pixel zoom leaves goes unseen */
+    background-color: #0a0c11;
+  }
+
+  .try-stage canvas {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .try-stage[data-dragging] {
+    outline: 2px solid #e5e500;
+    outline-offset: 2px;
+  }
+
+  .try-zone {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+    text-align: center;
+    background: radial-gradient(ellipse at 50% 40%, rgb(229 229 0 / 6%), transparent 60%), var(--color-background-dark);
+    box-shadow: inset 0 0 0 2px var(--color-background-light);
+    border-radius: inherit;
+  }
+
+  .try-stage[data-dragging] .try-zone {
+    box-shadow: inset 0 0 0 2px #e5e500;
+  }
+
+  .try[data-state='shown'] .try-zone {
+    display: none;
+  }
+
+  .try:not([data-state='shown']) :is(.try-bar, .try-links-title) {
+    display: none;
+  }
+
+  .try-reads {
+    max-width: 36rem;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--color-primary);
+  }
+
+  .try-samples,
+  .try-bar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .try-samples {
+    justify-content: center;
+  }
+
+  .try-button {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 0.5rem;
+    padding: 0.375rem 0.875rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--color-primary-highlight);
+    background-color: var(--color-background-light);
+    cursor: pointer;
+  }
+
+  .try-button:hover {
+    background-color: var(--color-background-lighter);
+  }
+
+  .try-button:focus-within,
+  .try-chip:focus-visible {
+    outline: 2px solid #e5e500;
+    outline-offset: 2px;
+  }
+
+  .try-button--primary {
+    padding: 0.5rem 1.25rem;
+    font-size: 1rem;
+    color: #15171c;
+    background-color: #e5e500;
+  }
+
+  .try-button--primary:hover {
+    background-color: #f2f25a;
+  }
+
+  .try-chip {
+    border-radius: 999px;
+    padding: 0.25rem 0.75rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--color-primary-highlight);
+    border: 1px solid var(--color-background-lighter);
+  }
+
+  .try-chip:hover {
+    border-color: var(--color-primary-darker);
+    background-color: var(--color-background-light);
+  }
+
+  .try-chip span {
+    margin-left: 0.375rem;
+    font-weight: 400;
+    color: var(--color-primary-darker);
+  }
+
+  .try-gui {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    z-index: 2;
+    max-height: calc(100% - 1rem);
+    overflow: auto;
+  }
+
+  .try-gui :global(.lil-gui) {
+    color-scheme: dark;
+  }
+
+  .try-alert {
+    position: absolute;
+    left: 0.75rem;
+    bottom: 0.75rem;
+    z-index: 3;
+    display: flex;
+    gap: 0.75rem;
+    align-items: flex-start;
+    max-width: min(36rem, calc(100% - 1.5rem));
+    padding: 0.625rem 0.875rem;
+    border-radius: 0.5rem;
+    background: rgb(20 8 8 / 88%);
+    border: 1px solid rgb(255 120 100 / 40%);
+    color: #ffc4b8;
+    font-size: 0.875rem;
+    line-height: 1.45;
+  }
+
+  .try-alert[hidden] {
+    display: none;
+  }
+
+  .try-alert button {
+    font-size: 1.125rem;
+    line-height: 1;
+    color: inherit;
+  }
+
+  .try-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.5rem;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .try-summary {
+    font-size: 0.875rem;
+    color: var(--color-primary);
+    overflow-wrap: anywhere;
+  }
+
+  .try-pre {
+    max-height: 70vh;
+    overflow: auto;
+    padding: 1rem 1.125rem;
+    border-radius: 0.75rem;
+    border: 1px solid var(--color-background-light);
+    background-color: var(--color-background-dark);
+    font-size: 0.8125rem;
+    line-height: 1.55;
+    color: rgb(203 206 214);
+    tab-size: 2;
+  }
+
+  .try-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem 1rem;
+    font-size: 0.875rem;
+  }
+
+  .try-links a {
+    color: #e5e500;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+</style>

@@ -1,9 +1,9 @@
 ---
-// The layout of the reading sections of the site, the docs and the atlas: a header with the way
-// to every section, the text, and beside it from lg on what the `aside` slot holds — a page's
-// contents. It opts in to the site's cross-document view transitions, so a switch to or from the
-// lookbook crossfades; it names no element, so the navbar's morph stays between the explorer and
-// the demos.
+// The layout of the sections of the site beside the lookbook — the docs, the atlas and the
+// Probierstube: a header with the way to every section, the text, and beside it from lg on what
+// the `aside` slot holds — a page's contents. It opts in to the site's cross-document view
+// transitions, so a switch to or from the lookbook crossfades; it names no element, so the
+// navbar's morph stays between the explorer and the demos.
 import RainbowLine from '@spearwolf/astro-rainbow-line';
 import {RAINBOW_COLORS} from '~components/rainbowColors';
 import {lookbookUrl, makeUrl} from '~demos/utils/makeUrl';
@@ -16,12 +16,13 @@ import '../styles/view-transitions.css';
 export interface Props {
   title: string;
   description?: string;
-  section: 'docs' | 'atlas';
+  section: 'docs' | 'atlas' | 'try';
 }
 
 const {title, description, section} = Astro.props;
 
 const links = [
+  {section: 'try', label: 'Try', href: makeUrl('try/')},
   {section: 'atlas', label: 'Atlas', href: makeUrl('atlas/')},
   {section: 'docs', label: 'Docs', href: makeUrl('docs/')},
   {section: 'lookbook', label: 'Lookbook', href: lookbookUrl},
@@ -44,12 +45,12 @@ const hasAside = Astro.slots.has('aside');
     <header class="site-header sticky top-0 z-50 backdrop-blur-xs">
       <div class="flex items-center gap-2 sm:gap-6 h-14 px-4 lg:px-8">
         <a href={makeUrl('')} class="shrink-0">
-          <img class="h-8" src={twopoint5d} alt="twopoint5d" />
+          <img class="h-7 sm:h-8" src={twopoint5d} alt="twopoint5d" />
         </a>
-        <nav aria-label="site" class="flex items-center gap-1 text-sm font-semibold">
+        <nav aria-label="site" class="flex items-center gap-0.5 sm:gap-1 text-sm font-semibold">
           {links.map((link) => (
             <a
-              class="site-nav-link rounded-md px-2 sm:px-2.5 py-1"
+              class="site-nav-link rounded-md px-1.5 sm:px-2.5 py-1"
               href={link.href}
               aria-current={link.section === section ? 'page' : undefined}
             >

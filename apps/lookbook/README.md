@@ -25,6 +25,7 @@ The app is the whole site, not only the lookbook:
 | `/lookbook/`, `/lookbook/demos/<name>/` | the explorer and the demos |
 | `/docs/`, `/docs/<guide>/` | the guides of the library |
 | `/atlas/`, `/atlas/<topic>/<id>/` | the feature catalog: the index by topic, "I have …" and "I build …", and a page per feature |
+| `/try/` | the Probierstube: a drop of the visitor's own art, drawn live beside the code that builds the same scene |
 
 These URLs are a contract: skills, articles and agents link to them. The docs and the atlas are
 read at build time from outside the app, through the content collections of
@@ -33,8 +34,8 @@ read at build time from outside the app, through the content collections of
 every such link while the Markdown is rendered — to a page of the site, or to the file on GitHub at
 `main`. The Nx inputs of `build` and `typecheck` in `project.json` name every file the site reads
 from there, which `scripts/nxInputs/lookbookSiteInputs.test.mjs` (`pnpm test:scripts`) checks;
-without them Nx would replay an old site after a guide or an entry changed. The docs and the
-atlas share `layouts/SiteLayout.astro`; a variant of an atlas page shows the preview image of its
+without them Nx would replay an old site after a guide or an entry changed. The docs, the atlas
+and the Probierstube share `layouts/SiteLayout.astro`; a variant of an atlas page shows the preview image of its
 demo and runs the demo live on a click, one at a time.
 
 ## What's in `src/`
@@ -44,6 +45,13 @@ demo and runs the demo live on a click, one at a time.
 - `pages/lookbook/demos/_<name>.json` — 49 metadata files, one per demo page
 - `pages/docs/` — the guides of the library under `/docs/`
 - `pages/atlas/` — the feature catalog under `/atlas/`
+- `pages/try.astro` — the Probierstube under `/try/`; it maps the catalog refs of the code panel to
+  their atlas pages at build time and fails the build on a ref the catalog lacks
+- `try/` — the Probierstube itself: `classifyDrop`, `guessGrid`, `palette`, `settings` and
+  `tryCode` — the logic, each with its Vitest spec, and `code-samples/`, the code `tryCode` writes for
+  the fixtures, compared byte for byte —, and the browser modules without specs: `readDrop` (every
+  file read in the page, nothing uploaded), `tryPage` (the one display, the lil-gui panel, the code
+  panel) and `scenes/`, one builder per view behind the `TrySceneBuilder` of `scenes/types.ts`
 - `demos/` — the demo code itself, TypeScript, grouped by demo; the three map2d demos
   share `map2d/`
 - `components/` — the lookbook UI: the card grid, the tag cloud, search, and

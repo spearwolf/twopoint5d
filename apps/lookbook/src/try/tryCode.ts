@@ -26,10 +26,20 @@ export const CATALOG_REFS: readonly string[] = Object.freeze([
 const LINE_WIDTH = 130;
 
 // the frame rate of an animation the files name no durations for: a grid sheet, a TexturePacker sequence
-const FRAME_RATE = 10;
+export const FRAME_RATE = 10;
+
+/** The colour a stage clears the canvas with: the darkest background of the site. */
+export const CLEAR_COLOR = '#0a0c11';
+
+// the renderer of a stage draws without a clear of its own unless it is given one, and three keeps
+// the picture of the frame before: every frame would draw over the last
+const CLEAR_NOTE = '// the stage clears the canvas every frame, or the frames would pile up';
 
 // the gap between the sprites of a row or a crowd, in pixels of the art
 const GAP = 16;
+
+/** The distance from one sprite of a row or a crowd to the next, for sprites `size` pixels of the art wide or high. */
+export const stepOf = (size: number): number => size + GAP + (size % 2);
 
 // the order Biome's organizer and the guides keep the names of an import in: by letters, case aside
 const byName = (a: string, b: string): number => {
@@ -40,7 +50,7 @@ const byName = (a: string, b: string): number => {
 };
 
 // the frame order of FrameBasedAnimations#add() out of an atlas
-const FRAME_NAME_ORDER = new Intl.Collator('en', {numeric: true});
+export const FRAME_NAME_ORDER = new Intl.Collator('en', {numeric: true});
 
 /** A string literal in the quotes Biome picks: single, double where that saves escaping a quote. */
 const str = (value: string): string => {
@@ -80,13 +90,14 @@ const filled = (head: string, items: readonly string[], tail: string): string[] 
 };
 
 /** A frame of an atlas json, as far as the code reads it. */
-interface JsonFrame {
+export interface JsonFrame {
   frame?: {w?: number; h?: number};
   sourceSize?: {w?: number; h?: number};
   duration?: number;
 }
 
-const framesOf = (json: unknown): [name: string, frame: JsonFrame][] => {
+/** The frames of an atlas json with their names, in file order. */
+export const framesOf = (json: unknown): [name: string, frame: JsonFrame][] => {
   const frames = (json as {frames?: unknown}).frames;
   if (Array.isArray(frames)) {
     return frames.map((frame: JsonFrame & {filename?: string}) => [frame.filename ?? '', frame]);
@@ -95,7 +106,7 @@ const framesOf = (json: unknown): [name: string, frame: JsonFrame][] => {
 };
 
 /** The size a frame of an atlas json stands for: its `sourceSize`, else the measures of its `frame`. */
-const sizeOf = (frame: JsonFrame | undefined): [number, number] => [
+export const sizeOf = (frame: JsonFrame | undefined): [number, number] => [
   frame?.sourceSize?.w ?? frame?.frame?.w ?? 0,
   frame?.sourceSize?.h ?? frame?.frame?.h ?? 0,
 ];
@@ -187,9 +198,8 @@ function spriteSource(input: TryInput, settings: TrySettings): SpriteSource {
       const sequence =
         settings.animation !== undefined && input.sequences.includes(settings.animation) ? settings.animation : undefined;
       if (sequence !== undefined) {
-        const query = new RegExp(`^${regexEscape(sequence)}${FRAME_NUMBER_SUFFIX}`);
-        const first = frames.filter(([name]) => query.test(name)).sort(([a], [b]) => FRAME_NAME_ORDER.compare(a, b))[0];
-        const [width, height] = sizeOf(first?.[1]);
+        const query = sequenceQuery(sequence);
+        const [width, height] = sizeOf(firstOfSequence(frames, query)?.[1]);
         return {
           animated: true,
           width,
@@ -226,26 +236,37 @@ function spriteSource(input: TryInput, settings: TrySettings): SpriteSource {
   }
 }
 
+/** The frame query of a TexturePacker sequence: its stem, then the number of the frame. */
+export const sequenceQuery = (sequence: string): RegExp => new RegExp(`^${regexEscape(sequence)}${FRAME_NUMBER_SUFFIX}`);
+
+/** The frame a sequence starts with, in the order `FrameBasedAnimations#add()` plays the frames: its size is the quad's. */
+export const firstOfSequence = (frames: [string, JsonFrame][], query: RegExp): [string, JsonFrame] | undefined =>
+  frames.filter(([name]) => query.test(name)).sort(([a], [b]) => FRAME_NAME_ORDER.compare(a, b))[0];
+
 /** A name for the animation of every frame that no tag of the sheet carries already. */
-const freeName = (tags: readonly string[]): string => {
+export const freeName = (tags: readonly string[]): string => {
   let name = 'frames';
   for (let n = 2; tags.includes(name); n++) name = `frames ${n}`;
   return name;
 };
 
+/**
+ * The timing of the animation of every frame of an Aseprite sheet: one duration for the whole cycle
+ * where every frame lasts as long, else the seconds of each frame, in the order `add()` plays them.
+ */
+export const everyFrameTiming = (frames: [string, JsonFrame][]): {duration: number} | {durations: number[]} => {
+  const ms = [...frames].sort(([a], [b]) => FRAME_NAME_ORDER.compare(a, b)).map(([, frame]) => frame.duration ?? 100);
+  if (ms.every((duration) => duration === ms[0])) return {duration: (ms.length * (ms[0] ?? 100)) / 1000};
+  return {durations: ms.map((duration) => duration / 1000)};
+};
+
 /** The animation of every frame of an Aseprite sheet, its durations in the order `add()` plays the frames. */
 const everyFrame = (frames: [string, JsonFrame][], tags: readonly string[]): string[] => {
   const name = str(freeName(tags));
-  const ms = [...frames].sort(([a], [b]) => FRAME_NAME_ORDER.compare(a, b)).map(([, frame]) => frame.duration ?? 100);
-  if (ms.every((duration) => duration === ms[0])) {
-    return [`const anim = animations.add(${name}, {duration: ${(ms.length * (ms[0] ?? 100)) / 1000}}, atlas);`];
-  }
+  const timing = everyFrameTiming(frames);
+  if ('duration' in timing) return [`const anim = animations.add(${name}, {duration: ${timing.duration}}, atlas);`];
   return [
-    ...filled(
-      'const durations = [',
-      ms.map((duration) => String(duration / 1000)),
-      '];',
-    ),
+    ...filled('const durations = [', timing.durations.map(String), '];'),
     `const anim = animations.add(${name}, {durations}, atlas);`,
   ];
 };
@@ -263,7 +284,8 @@ const tileSetLines = (width: number, height: number, grid: NonNullable<TrySettin
 /** `now`, scaled by the speed of the settings. */
 const timeOf = (settings: TrySettings): string => (settings.speed === 1 ? 'now' : `now * ${settings.speed}`);
 
-const PLACEMENTS = {one: 1, row: 5, crowd: 24} as const;
+/** How many sprites each placement lays out. */
+export const PLACEMENTS = {one: 1, row: 5, crowd: 24} as const;
 
 /** The lines that create the sprites and lay them out. */
 function spriteLines(source: SpriteSource, settings: TrySettings, paletteRow: number | undefined): string[] {
@@ -278,8 +300,8 @@ function spriteLines(source: SpriteSource, settings: TrySettings, paletteRow: nu
     if (paletteRow !== undefined) lines.push(`sprite.paletteRow = ${paletteRow};`);
     return lines;
   }
-  const step = width + GAP + (width % 2);
-  const rise = height + GAP + (height % 2);
+  const step = stepOf(width);
+  const rise = stepOf(height);
   let position: string;
   if (count === 5) {
     lines.push(`// five sprites in a row${animated ? ', their animations spread over one cycle' : ''}`);
@@ -305,7 +327,7 @@ function spriteLines(source: SpriteSource, settings: TrySettings, paletteRow: nu
 
 /** How far the sprites of a placement reach, in pixels of the art: what the billboard camera frames. */
 const reachOf = (source: SpriteSource, settings: TrySettings): number => {
-  const step = source.width + GAP + (source.width % 2);
+  const step = stepOf(source.width);
   const across = {one: 0, row: 4, crowd: 5}[settings.placement] * step + source.width;
   return Math.max(across, source.height);
 };
@@ -648,11 +670,20 @@ export function tryCode(input: TryInput, settings: TrySettings, palette?: readon
   if (scene.eventize) lines.push("import {on} from '@spearwolf/eventize';");
   lines.push(...importLine(scene.lib, '@spearwolf/twopoint5d'));
   if (scene.orbit) lines.push("import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';");
-  if (scene.three.length > 0) lines.push(...importLine(scene.three, 'three/webgpu'));
+  // a stage clears the canvas with a colour of three
+  const three = scene.stage.length > 0 ? [...scene.three, 'Color'] : scene.three;
+  if (three.length > 0) lines.push(...importLine(three, 'three/webgpu'));
   lines.push('', ...urlLines(input), ...scene.head, '');
   lines.push("const display = new Display(document.querySelector('canvas')!);");
   if (settings.pixelZoom > 0) lines.push(`display.pixelZoom = ${settings.pixelZoom};`);
-  if (scene.stage.length > 0) lines.push('', ...scene.stage, 'new StageRenderer(display).add(stage);');
+  if (scene.stage.length > 0) {
+    lines.push(
+      '',
+      ...scene.stage,
+      CLEAR_NOTE,
+      `new StageRenderer(display).setClearColor(new Color('${CLEAR_COLOR}'), 1).add(stage);`,
+    );
+  }
   lines.push(...scene.body, '', 'display.start();', '');
 
   const refs = [...new Set(['display/display', ...scene.refs])];

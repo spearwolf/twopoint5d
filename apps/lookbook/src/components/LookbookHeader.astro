@@ -16,6 +16,7 @@ import SearchLookbook from './SearchLookbook.astro';
       <!-- the other sections of the site; no view-transition-name, so they crossfade with the page.
            A phone has no room beside the logo and the wordmark, so they start at sm -->
       <nav aria-label="site" class="site-links hidden sm:flex items-center text-sm font-semibold">
+        <a class="rounded-md px-2.5 py-1" href={makeUrl('try/')}>try</a>
         <a class="rounded-md px-2.5 py-1" href={makeUrl('atlas/')}>atlas</a>
         <a class="rounded-md px-2.5 py-1" href={makeUrl('docs/')}>docs</a>
       </nav>

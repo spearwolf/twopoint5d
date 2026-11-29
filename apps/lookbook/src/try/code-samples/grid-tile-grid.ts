@@ -18,6 +18,7 @@ import {
   TileSpritesGeometry,
   TileSpritesMaterial,
 } from '@spearwolf/twopoint5d';
+import {Color} from 'three/webgpu';
 
 // serve your files at these paths, next to the page
 const IMAGE_URL = '/assets/nobinger-anim-sheet.png';
@@ -27,7 +28,8 @@ display.pixelZoom = 2;
 
 // the map lies on the XZ plane: a view from above, one unit one pixel of the art
 const stage = new Stage2D(new OrthographicProjection('xz|top-left', {pixelZoom: 1, pixelSnap: true}));
-new StageRenderer(display).add(stage);
+// the stage clears the canvas every frame, or the frames would pile up
+new StageRenderer(display).setClearColor(new Color('#0a0c11'), 1).add(stage);
 
 const textures = new TextureFactory(display.renderer!, ['nearest', 'srgb']);
 const colorMap = await textures.loadAsync(IMAGE_URL);
