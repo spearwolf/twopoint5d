@@ -7,15 +7,19 @@ own source, searchable by tags.
 
 From the repo root, `pnpm lookbook` (an alias for `pnpm nx dev lookbook`, which depends on
 `^build` and therefore builds the library first). From `apps/lookbook/` itself,
-`pnpm dev`. Both serve at `http://localhost:4321/lookbook` — the path comes from `base` in
-`astro.config.mjs`; without it the root URL 404s. For installing dependencies, see the
-repo-root `README.md`.
+`pnpm dev`. Both serve the site at `http://localhost:4321/`, whose root redirects to the
+lookbook at `/lookbook/`; the demos lie at `/lookbook/demos/<name>/`. `base` in
+`astro.config.mjs` is `/`, so `public/` is served from the root (`/assets/…`,
+`/images/demo-preview/…`). Every URL the lookbook builds goes through
+`src/demos/utils/makeUrl.ts` — `makeUrl()`, `lookbookUrl`, and `assetsUrl()`, which is built on
+`makeUrl()`; `scripts/lookbook/siteBase.test.mjs` (`pnpm test:scripts`) fails on a path written
+out by hand. For installing dependencies, see the repo-root `README.md`.
 
 ## What's in `src/`
 
-- `pages/index.astro` — the overview page, the only page using `Layout.astro`
-- `pages/demos/<name>.astro` — 49 demo pages, all built on `VanillaDemo.astro`
-- `pages/demos/_<name>.json` — 49 metadata files, one per demo page
+- `pages/lookbook/index.astro` — the overview page, the only page using `Layout.astro`
+- `pages/lookbook/demos/<name>.astro` — 49 demo pages, all built on `VanillaDemo.astro`
+- `pages/lookbook/demos/_<name>.json` — 49 metadata files, one per demo page
 - `demos/` — the demo code itself, TypeScript, grouped by demo; the three map2d demos
   share `map2d/`
 - `components/` — the lookbook UI: the card grid, the tag cloud, search, and
@@ -54,7 +58,7 @@ together.
 1. Put the reusable classes under `src/demos/<name>/`. The wiring lives in the page's
    `<script>` block instead — every demo page has one, and all of them import from
    `~demos/…` there.
-2. Add `src/pages/demos/<name>.astro`, using the `VanillaDemo.astro` layout. Existing
+2. Add `src/pages/lookbook/demos/<name>.astro`, using the `VanillaDemo.astro` layout. Existing
    pages import it under the local name `Layout`, e.g. `first-sprite.astro`. With
    `fullscreenCanvas` the layout writes a canvas that fills the window, and
    `getFullscreenCanvas()` from `src/demos/utils/fullscreenCanvas.ts` hands it to the
@@ -103,10 +107,11 @@ together.
    `display.isDisposed` before it builds on, and frees what the `await` handed it; a `then`
    that touches the page asks first as well. `stage-masks-frozen.astro` shows the pattern,
    and `PerspectiveOrbitDemo` frees its orbit controls itself.
-3. Add `src/pages/demos/_<name>.json` next to it. The leading underscore keeps Astro from
-   turning it into a route, while `import.meta.glob('../../pages/demos/*.json')` in
+3. Add `src/pages/lookbook/demos/_<name>.json` next to it. The leading underscore keeps Astro
+   from turning it into a route, while `import.meta.glob('../../pages/lookbook/demos/*.json')` in
    `src/demos/utils/loadMetadataForDemos.ts` still picks it up. `title` and `url` are
-   required — `url` must match the page's route, since the card links to it.
+   required — `url` must match the page's route, `/lookbook/demos/<name>`, since the card links
+   to it.
    `shortDescription` (the text of the card), `description` (Markdown, the dialog of the
    demo page, and the card when there is no `shortDescription`), `order` (the position
    among the cards, ascending, 0 when missing) and `tags` are optional, per the `IDemo`

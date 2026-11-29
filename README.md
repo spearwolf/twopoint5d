@@ -153,7 +153,7 @@ await display.start();
 `#canvas` is a `<canvas>` on the page, or an element the display puts a canvas into. The
 same sprite, with a frame of a texture atlas in place of the whole image, is the first
 demo of the [lookbook](apps/lookbook/) — [its
-source](apps/lookbook/src/pages/demos/first-sprite.astro); in a clone of this
+source](apps/lookbook/src/pages/lookbook/demos/first-sprite.astro); in a clone of this
 repository, `pnpm lookbook` serves it at
 <http://localhost:4321/lookbook/demos/first-sprite>. `TexturedSpriteKind` is one of the
 sprite presets; [Sprites](packages/twopoint5d/docs/sprites.md) shows how to compose a

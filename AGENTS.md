@@ -70,7 +70,8 @@ All from the repo root. Node `^24.16.0 || >=26.3.0` (no 25.x), pnpm `>=10.22.0` 
   `checkNameableTypes.mjs`, `nxCacheServer.mjs`, `runExclusive.mjs` and
   `auditInstalledDependencies.mjs` as child processes, one that checks the lookbook's
   vendored `rainbow-line` script, one that holds the tags and routes of the lookbook's
-  demo metadata to the library's exports, one that holds the feature catalog under
+  demo metadata to the library's exports, one that holds the lookbook's pages and URLs to a
+  site served from the root, one that holds the feature catalog under
   `packages/twopoint5d/catalog/` to the library's exports, the lookbook demos, the guides
   and the changelog, one that holds the preview images of the lookbook to its demos, ids
   and card size, one that holds the view-transition names of the lookbook's navbar to its
@@ -85,8 +86,9 @@ All from the repo root. Node `^24.16.0 || >=26.3.0` (no 25.x), pnpm `>=10.22.0` 
   the lookbook's `.ts` and `.astro` files, the browser tests, the scripts under
   `scripts/` as JavaScript (`checkJs`), and every code block marked `ts check` in the
   Markdown files; the tests and the blocks are checked against the built library
-- `pnpm lookbook` — Astro dev server at <http://localhost:4321/lookbook> and on every
-  network interface (`server.host: true`). Run it once and pass on every URL it prints,
+- `pnpm lookbook` — Astro dev server of the site at <http://localhost:4321/> (the root
+  redirects to the lookbook at `/lookbook/`) and on every network interface
+  (`server.host: true`). Run it once and pass on every URL it prints,
   the network ones included — they change with the network, so none is written down here.
   No port check before, no polling or probe after. Started by an agent, Astro moves the
   server into the background by itself, prints its URLs and the command returns while the

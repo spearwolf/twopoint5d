@@ -673,7 +673,7 @@ git and the file system.
 
 ## 7. Lookbook
 
-Astro app, and the de-facto live documentation. `astro.config.mjs` sets `base` to
-`/lookbook`, so the dev server serves it at <http://localhost:4321/lookbook>, not at the
-root. It builds against the compiled library, so a library change needs a rebuild
+Astro app, and the de-facto live documentation. It is the site: `astro.config.mjs` sets
+`base` to `/`, so `public/` is served from the root, and the lookbook lives below
+`/lookbook/` (`src/pages/lookbook/`), where the dev server's root redirects to. It builds against the compiled library, so a library change needs a rebuild
 (`dependsOn: ["^build"]` on `dev`/`start` handles that for the Nx targets).

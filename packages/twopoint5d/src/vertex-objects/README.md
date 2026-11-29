@@ -336,14 +336,14 @@ createDot();
 
 - The lookbook demos, from the smallest up:
   - `first-sprite` — one sprite of `FeatureSprites` with `TexturedSpriteKind`:
-    [`first-sprite.astro`](../../../../apps/lookbook/src/pages/demos/first-sprite.astro)
+    [`first-sprite.astro`](../../../../apps/lookbook/src/pages/lookbook/demos/first-sprite.astro)
   - `crosses` — a description of its own, a cross of twelve vertices:
     [`Crosses.ts`](../../../../apps/lookbook/src/demos/crosses/Crosses.ts)
   - `instanced-quads` — the base and instance pair of this page, twenty thousand times:
     [`InstancedQuadsGeometry.ts`](../../../../apps/lookbook/src/demos/instanced-quads/InstancedQuadsGeometry.ts)
     and
-    [`instanced-quads.astro`](../../../../apps/lookbook/src/pages/demos/instanced-quads.astro)
+    [`instanced-quads.astro`](../../../../apps/lookbook/src/pages/lookbook/demos/instanced-quads.astro)
   - `textured-quads` — the same geometry with texture coordinates:
-    [`textured-quads.astro`](../../../../apps/lookbook/src/pages/demos/textured-quads.astro)
+    [`textured-quads.astro`](../../../../apps/lookbook/src/pages/lookbook/demos/textured-quads.astro)
 - [Resource lifecycle](../../docs/resource-lifecycle.md) — what `dispose()` of a pool, a
   geometry and a mesh releases, and what stays yours.
