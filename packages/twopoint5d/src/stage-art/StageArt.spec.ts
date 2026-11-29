@@ -230,10 +230,13 @@ describe('new StageArt()', () => {
         {files: 'a.png'},
         {files: ['a.png'], baseUrl: 5},
         {files: ['a.png'], layers: []},
+        {files: [new Blob([''])]},
+        {files: ['a.png', 5]},
       ]) {
         expect(() => new StageArt(source as never)).toThrow(TypeError);
       }
       expect(() => new StageArt({} as never)).toThrow(/^new StageArt\(\): the source must be /);
+      expect(() => new StageArt({files: [new Blob([''])]} as never)).toThrow(/ or File/);
     });
 
     test('options that are no object, and a key that is no option', () => {
@@ -1669,6 +1672,54 @@ describe('a files source', () => {
     expect(art.layer('lamp').pivot).toEqual([64.5, 18.5]);
     expect(art.layer('lamp').sprite.rotation).toBeCloseTo(-Math.PI / 2, 6);
     expect(art.takeChanged()).toBe(true);
+  });
+
+  describe('with File entries', () => {
+    const fileOf = (name: string) => new File([name], name);
+
+    test('accepts a list of Files and a list that mixes urls and Files', async () => {
+      serve(sceneFiles());
+      const onlyFiles = new StageArt({files: [fileOf('back@50.png'), fileOf('box.png')]});
+      expect(onlyFiles.names).toEqual(['back', 'box']);
+      const mixed = new StageArt({files: ['back@50.png', fileOf('box.png')], baseUrl: BASE});
+      expect(mixed.names).toEqual(['back', 'box']);
+      await Promise.all([onlyFiles.loaded, mixed.loaded]);
+      expect(onlyFiles.problems).toEqual([]);
+      expect(mixed.problems).toEqual([]);
+    });
+
+    test('reads a File without a request, and names the layer, its depth and its pivot by file.name', async () => {
+      const {requests} = serve(sceneFiles());
+      const art = new StageArt({
+        files: [fileOf('back@50.png'), fileOf('box.png'), fileOf('box-open.png'), fileOf('lamp.png'), fileOf('lamp.pivot.png')],
+        baseUrl: BASE,
+      });
+      await art.loaded;
+
+      expect(requests).toEqual([]);
+      expect(art.problems).toEqual([]);
+      expect(art.names).toEqual(['back', 'box', 'lamp']);
+      expect(art.layer('back').sprite.z).toBe(-50);
+      expect(art.layer('box').frameCount).toBe(2);
+      expect(art.layer('lamp').pivot).toEqual([64.5, 18.5]);
+    });
+
+    test('fetches the strings of a mixed list under baseUrl and nothing else', async () => {
+      const {requests} = serve(sceneFiles());
+      const art = new StageArt({files: ['back@50.png', fileOf('box.png')], baseUrl: BASE});
+      await art.loaded;
+      expect(requests.map(({url}) => url)).toEqual([`${BASE}back@50.png`]);
+      expect(art.problems).toEqual([]);
+    });
+
+    test('names a File that cannot be decoded by its name', async () => {
+      serve({'broken.png': {width: 1, height: 1, boxes: [], undecodable: new Error('no image')}});
+      const art = new StageArt({files: [fileOf('broken.png')]});
+      await art.loaded;
+      expect(art.problems.map(({reason}) => reason)).toEqual([
+        expect.stringContaining('the file "broken.png" could not be decoded as an image: no image'),
+      ]);
+    });
   });
 
   test('one request per file, side by side, each url the file under baseUrl with a # written %23', async () => {

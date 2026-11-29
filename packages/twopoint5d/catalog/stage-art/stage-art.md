@@ -66,6 +66,8 @@ variants:
   - name: Layer PNGs
     description: "`{files, baseUrl}`, bottom first: the names give a depth (`wall@240.png`), a pivot (`coral.pivot.png`) and frames (`motes-1.png`), and the art packs the files into an atlas of its own."
     demo: stage-art-layer-files
+  - name: Dropped files
+    description: "`{files: [...event.dataTransfer.files]}`: a drop zone hands the `File`s of a drop to the art, which names each layer by `file.name` and decodes it in the browser — no server, no request."
   - name: A packed atlas
     description: "`{store, id}` of a trimmed atlas, its stack named in `only` and what the picture cannot say in `layers`."
     demo: stage-art-machine

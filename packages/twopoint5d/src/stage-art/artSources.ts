@@ -766,6 +766,9 @@ export function frameNameOfFile(file: string): string {
   return dot > 0 ? base.slice(0, dot) : base;
 }
 
+/** The name of an entry of a files source: a string as it is, a `File` by its `name` — the name carries the layer's name, depth, frame and pivot. */
+export const layerFileName = (entry: string | File): string => (typeof entry === 'string' ? entry : entry.name);
+
 interface NamedLayer {
   name: string;
   // the index in the source of its first frame: its place in the stack

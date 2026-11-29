@@ -52,6 +52,7 @@ import {
   type ArtLayerSpec,
   prepareLayerFrame,
   readAtlasSource,
+  layerFileName,
   readLayerFiles,
   readLooseLayers,
   type StageArtProblem,
@@ -753,7 +754,7 @@ export class StageArt<Features extends SpriteFeature = never> extends Group {
       return;
     }
     const {only, layers} = this.#options;
-    const read = readLayerFiles(this.#subject, files, outcome.results, outcome.canvas, {only, layers});
+    const read = readLayerFiles(this.#subject, files.map(layerFileName), outcome.results, outcome.canvas, {only, layers});
     if (outcome.refusal !== undefined) {
       this.#problems.push(...read.problems);
       this.#fail(outcome.refusal);

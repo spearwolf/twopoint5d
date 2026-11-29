@@ -151,6 +151,29 @@ split the files between two arts, each with a `renderOrder` of its own (`docs/sp
 meshes"). `only` and `layers` work on the layers of the files as on those of an atlas, and a
 `frames` override names files by their names without the extension.
 
+#### Files from a drop zone
+
+A `File` is an entry of the list as well, so a page where a visitor drops the exported PNGs needs no
+server: the art decodes each `File` through `createImageBitmap()`, never fetches it, and reads its
+`name` as it reads a file name — `wall@240.png`, `motes-1.png` and `coral.pivot.png` keep their
+meaning. The order is the order of the list, so sort what the drop hands you. `baseUrl` applies to
+the strings of the list alone, and a message names a `File` by its `name`.
+
+```ts check
+import {StageArt} from '@spearwolf/twopoint5d';
+
+declare const dropZone: HTMLElement;
+
+dropZone.addEventListener('dragover', (event) => event.preventDefault());
+dropZone.addEventListener('drop', (event) => {
+  event.preventDefault();
+  const files = [...(event.dataTransfer?.files ?? [])].sort((a, b) => a.name.localeCompare(b.name));
+  const art = new StageArt({files}, {name: 'dropped'});
+  art.names; // named by file.name at once, as for urls
+  void art.loaded;
+});
+```
+
 ### A scene out of a packed atlas
 
 A paint tool exports one PNG of the whole canvas per layer; a packer with trimming — TexturePacker,
@@ -831,7 +854,7 @@ its anchor in its box, so a turn and a scale act about it.
 | `{store, id}` | loads the atlas and the texture of the item through `store.acquireAsync(id, ['atlas', 'texture'])`, then follows the item with `store.on()` until it is disposed: a sheet parsed again under the id reaches the running art ([reloading a sheet](#reloading-a-sheet-while-the-page-runs)), and `clearUnused()` leaves the item standing while an art draws it. Two arts on one item hold it once each |
 | `{atlas, texture}` | reads the atlas at once; both stay yours |
 | either with `layers: [...]` | reads loose layers: each `{name, frames?, pivot?, at?, depth?, order?, rest?, pxPerUnit?}` |
-| `{files, baseUrl?}` | fetches each file under `baseUrl` — a `#` in its name sent as `%23`, which a server has to decode: the Vite dev server answers such a name with 404, so name a strip `steam.png`, `steam-1.png`, … there —, trims it and packs it into a `DynamicAtlas` of its own, with padding 2 and extrude 1, which it owns and disposes |
+| `{files, baseUrl?}` | takes a `File` as it is, decoded without a request and named by its `name` — a list may mix urls and `File`s, and `baseUrl` is for the urls —, and fetches each url under `baseUrl` — a `#` in its name sent as `%23`, which a server has to decode: the Vite dev server answers such a name with 404, so name a strip `steam.png`, `steam-1.png`, … there —, trims it and packs it into a `DynamicAtlas` of its own, with padding 2 and extrude 1, which it owns and disposes |
 | a promise of one | waits for it; a promise that rejects is a problem of the source |
 
 An atlas that `AsepriteJson.parse()` filled — the store's `'aseprite'` adapter calls it — is read as

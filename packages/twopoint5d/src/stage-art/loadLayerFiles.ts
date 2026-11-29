@@ -5,7 +5,7 @@ import {readMaxTextureSize} from '../texture/readMaxTextureSize.js';
 import {resolveRelativeUrl} from '../texture/resolveRelativeUrl.js';
 import {describeValue} from '../utils/describeValue.js';
 import type {LayerBox} from './artLayout.js';
-import {frameNameOfFile, type LayerFileResult, parseLayerFileName} from './artSources.js';
+import {frameNameOfFile, type LayerFileResult, layerFileName, parseLayerFileName} from './artSources.js';
 import {trimLayerImage} from './trimLayerImage.js';
 
 /** The clear texels around each picture in the atlas of a files source (stage-art-layers.md §5.1). */
@@ -79,11 +79,12 @@ export class LayerFilesLoad {
    * `refusal`, and nothing is packed.
    */
   async run(
-    files: readonly string[],
+    files: readonly (string | File)[],
     baseUrl: string | undefined,
     renderer: WebGPURenderer | undefined,
   ): Promise<LayerFilesOutcome | undefined> {
-    const urls = files.map((file) => urlOfLayerFile(file, baseUrl));
+    // a File is not fetched, so it has no url: its name stands in for it in the results
+    const urls = files.map((file) => (typeof file === 'string' ? urlOfLayerFile(file, baseUrl) : file.name));
     const decoded = await Promise.all(files.map((file, index) => this.#decode(file, urls[index]!)));
     if (this.#dropped) return undefined;
     try {
@@ -95,14 +96,19 @@ export class LayerFilesLoad {
   }
 
   // the file fetched, decoded, trimmed and its picture cropped out, or the problem that kept it out
-  async #decode(file: string, url: string): Promise<Decoded | string> {
+  async #decode(entry: string | File, url: string): Promise<Decoded | string> {
+    const file = layerFileName(entry);
     let blob: Blob;
-    try {
-      const response = await fetch(url, {signal: this.#abort.signal});
-      if (!response.ok) return `the file ${describeValue(file)} did not load: the server answered ${response.status}`;
-      blob = await response.blob();
-    } catch (error) {
-      return `the file ${describeValue(file)} did not load: ${messageOf(error)}`;
+    if (typeof entry === 'string') {
+      try {
+        const response = await fetch(url, {signal: this.#abort.signal});
+        if (!response.ok) return `the file ${describeValue(file)} did not load: the server answered ${response.status}`;
+        blob = await response.blob();
+      } catch (error) {
+        return `the file ${describeValue(file)} did not load: ${messageOf(error)}`;
+      }
+    } else {
+      blob = entry;
     }
     let bitmap: ImageBitmap;
     try {
@@ -142,7 +148,7 @@ export class LayerFilesLoad {
   }
 
   #pack(
-    files: readonly string[],
+    files: readonly (string | File)[],
     urls: readonly string[],
     decoded: readonly (Decoded | string)[],
     renderer: WebGPURenderer | undefined,
@@ -155,7 +161,7 @@ export class LayerFilesLoad {
     const names = new Set<string>();
     decoded.forEach((entry, index) => {
       const url = urls[index]!;
-      const file = files[index]!;
+      const file = layerFileName(files[index]!);
       if (typeof entry === 'string') {
         results.push({url, problem: entry});
         return;
