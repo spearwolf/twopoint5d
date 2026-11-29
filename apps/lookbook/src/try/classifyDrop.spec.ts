@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {classifyDrop, type DroppedFile, type DroppedImage, READS} from './classifyDrop.js';
+import {classifyDrop, type DroppedFile, type DroppedImage, FRAME_NUMBER_SUFFIX, READS} from './classifyDrop.js';
 
 const img = (name: string, width = 64, height = 64): DroppedImage => ({name, width, height});
 const pic = (name: string, width = 64, height = 64): DroppedFile => ({name, image: img(name, width, height)});
@@ -75,6 +75,7 @@ describe('classifyDrop', () => {
     expect(classifyDrop([json('fighter.json', data), pic('fighter.png')])).toEqual({
       kind: 'aseprite',
       image: img('fighter.png'),
+      jsonName: 'fighter.json',
       json: data,
       tags: ['idle', 'run'],
     });
@@ -85,6 +86,7 @@ describe('classifyDrop', () => {
     expect(classifyDrop([json('d.json', data), pic('drowned-platform.png')])).toEqual({
       kind: 'aseprite-layers',
       image: img('drowned-platform.png'),
+      jsonName: 'd.json',
       json: data,
       layers: ['ground', 'sky'],
     });
@@ -102,6 +104,7 @@ describe('classifyDrop', () => {
     expect(classifyDrop([json('tiles.json', data), pic('tiles.png')])).toEqual({
       kind: 'texturepacker',
       image: img('tiles.png'),
+      jsonName: 'tiles.json',
       json: data,
       sequences: [],
       frames: ['ground-top', 'ground-top-left'],
@@ -128,6 +131,15 @@ describe('classifyDrop', () => {
     });
   });
 
+  it('keeps the name of the JSON, which need not follow the name of its image', () => {
+    const data = hashJson(['a'], 'hero-sheet.png');
+    expect(classifyDrop([json('hero.json', data), pic('hero-sheet.png')])).toMatchObject({
+      kind: 'texturepacker',
+      jsonName: 'hero.json',
+      image: img('hero-sheet.png'),
+    });
+  });
+
   it('lists the sequences of numbered frame names', () => {
     const data = hashJson(['ship-1', 'ship-2', 'boom']);
     expect(classifyDrop([json('t.json', data), pic('tiles.png')])).toMatchObject({
@@ -135,6 +147,12 @@ describe('classifyDrop', () => {
       sequences: ['ship'],
       frames: ['ship-1', 'ship-2', 'boom'],
     });
+  });
+
+  it('reads a frame number after a separator and before an extension', () => {
+    const suffix = new RegExp(`^ship${FRAME_NUMBER_SUFFIX}`);
+    expect(['ship-1', 'ship_02', 'ship 3', 'ship4', 'ship-5.png'].every((name) => suffix.test(name))).toBe(true);
+    expect(['ship', 'ship-a', 'ship-1-x'].some((name) => suffix.test(name))).toBe(false);
   });
 
   it('refuses a JSON without frames', () => {

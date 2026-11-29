@@ -17,9 +17,16 @@ export interface DroppedFile {
 
 export type TryInput =
   | {kind: 'image'; image: DroppedImage}
-  | {kind: 'aseprite'; image: DroppedImage; json: AsepriteJsonData; tags: string[]}
-  | {kind: 'aseprite-layers'; image: DroppedImage; json: AsepriteJsonData; layers: string[]}
-  | {kind: 'texturepacker'; image: DroppedImage; json: TexturePackerJsonData; sequences: string[]; frames: string[]}
+  | {kind: 'aseprite'; image: DroppedImage; jsonName: string; json: AsepriteJsonData; tags: string[]}
+  | {kind: 'aseprite-layers'; image: DroppedImage; jsonName: string; json: AsepriteJsonData; layers: string[]}
+  | {
+      kind: 'texturepacker';
+      image: DroppedImage;
+      jsonName: string;
+      json: TexturePackerJsonData;
+      sequences: string[];
+      frames: string[];
+    }
   | {kind: 'layer-files'; images: DroppedImage[]};
 
 export interface TryRefusal {
@@ -83,11 +90,20 @@ const splitLayersOf = (frameNames: string[], layerNames: string[]): string[] => 
   return layerNames.filter((n) => used.has(n));
 };
 
+/**
+ * What follows the stem in the name of a numbered frame — a separator, the number, an extension —, as
+ * the source of a `RegExp` that ends the name: `run-1`, `run_02`, `run 3.png`. The stems of
+ * {@link classifyDrop} and the frame query the code panel writes are built from it.
+ */
+export const FRAME_NUMBER_SUFFIX = '[-_ ]?\\d+(?:\\.\\w+)?$';
+
+const SEQUENCE_FRAME = new RegExp(`^(.*?)${FRAME_NUMBER_SUFFIX}`);
+
 /** The stems of the frame names with two or more numbers (`run-1`, `run-2` give `run`), first seen first. */
 const sequencesOf = (frameNames: string[]): string[] => {
   const counts = new Map<string, number>();
   for (const name of frameNames) {
-    const stem = /^(.*?)[-_ ]?\d+(?:\.\w+)?$/.exec(name)?.[1];
+    const stem = SEQUENCE_FRAME.exec(name)?.[1];
     if (stem) counts.set(stem, (counts.get(stem) ?? 0) + 1);
   }
   return [...counts].filter(([, n]) => n >= 2).map(([stem]) => stem);
@@ -116,10 +132,11 @@ const classifyAtlas = (
   if (typeof app === 'string' && /aseprite/i.test(app)) {
     const json = data as unknown as AsepriteJsonData;
     const layers = splitLayersOf(frames, names(meta['layers']));
-    if (layers.length > 0) return {kind: 'aseprite-layers', image, json, layers};
-    return {kind: 'aseprite', image, json, tags: names(meta['frameTags'])};
+    if (layers.length > 0) return {kind: 'aseprite-layers', image, jsonName: fileName, json, layers};
+    return {kind: 'aseprite', image, jsonName: fileName, json, tags: names(meta['frameTags'])};
   }
-  return {kind: 'texturepacker', image, json: data as unknown as TexturePackerJsonData, sequences: sequencesOf(frames), frames};
+  const json = data as unknown as TexturePackerJsonData;
+  return {kind: 'texturepacker', image, jsonName: fileName, json, sequences: sequencesOf(frames), frames};
 };
 
 /** Tells what a drop on the Probierstube holds, or why the page cannot read it. */

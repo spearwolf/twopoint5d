@@ -1,3 +1,5 @@
+import {Color, SRGBColorSpace} from 'three/webgpu';
+
 /**
  * The colours of an RGBA image as 0xRRGGBB, in the order they first appear, fully transparent pixels
  * skipped. `undefined` when there are more than `maxColors`: such art has no palette to swap.
@@ -12,45 +14,24 @@ export function extractPalette(rgba: Uint8ClampedArray, maxColors = 64): number[
   return [...colors];
 }
 
-/** One channel of the colour with hue `hue` (degrees), at the saturation and lightness given. */
-const channel = (n: number, hue: number, saturation: number, lightness: number): number => {
-  const k = (n + hue / 30) % 12;
-  const a = saturation * Math.min(lightness, 1 - lightness);
-  return lightness - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
-};
-
-const turnHue = (color: number, degrees: number): [number, number, number] => {
-  const r = ((color >> 16) & 255) / 255;
-  const g = ((color >> 8) & 255) / 255;
-  const b = (color & 255) / 255;
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const lightness = (max + min) / 2;
-  const delta = max - min;
-  const saturation = delta === 0 ? 0 : delta / (1 - Math.abs(2 * lightness - 1));
-  let hue = 0;
-  if (delta !== 0) {
-    if (max === r) hue = 60 * (((g - b) / delta + 6) % 6);
-    else if (max === g) hue = 60 * ((b - r) / delta + 2);
-    else hue = 60 * ((r - g) / delta + 4);
-  }
-  const turned = (((hue + degrees) % 360) + 360) % 360;
-  return [0, 8, 4].map((n) => Math.round(255 * channel(n, turned, saturation, lightness))) as [number, number, number];
-};
-
 /**
- * An RGBA image of `colors.length` × `rows + 1` pixels: row 0 holds the colours, row k the same
- * colours with their hue turned by k · 360 / (rows + 1) degrees, saturation and lightness kept.
+ * An RGBA image of `colors.length` × `rows + 1` pixels: row 0 the colours as they are, which a palette
+ * swap matches exactly; row k the same colours with their hue turned by k · 360 / (rows + 1) degrees,
+ * saturation and lightness kept, in the HSL of sRGB as three's `Color` reads it. The code panel writes
+ * the same loop (`PALETTE_LINES` in tryCode.ts), so the scene and the code agree byte for byte.
  */
 export function paletteRows(colors: readonly number[], rows: number): {width: number; height: number; data: Uint8ClampedArray} {
   const width = colors.length;
   const height = rows + 1;
   const data = new Uint8ClampedArray(width * height * 4);
+  const color = new Color();
+  const hsl = {h: 0, s: 0, l: 0};
   for (let row = 0; row < height; row++) {
-    const degrees = (row * 360) / height;
-    colors.forEach((color, x) => {
-      const [r, g, b] = turnHue(color, degrees);
-      data.set([r, g, b, 255], (row * width + x) * 4);
+    colors.forEach((hex, x) => {
+      color.setHex(hex).getHSL(hsl, SRGBColorSpace);
+      color.setHSL((hsl.h + row / height) % 1, hsl.s, hsl.l, SRGBColorSpace);
+      const rgb = row === 0 ? hex : color.getHex();
+      data.set([rgb >> 16, (rgb >> 8) & 255, rgb & 255, 255], (row * width + x) * 4);
     });
   }
   return {width, height, data};

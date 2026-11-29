@@ -9,15 +9,28 @@ const asepriteJson = {frames: {}, meta: {}} as unknown as AsepriteJsonData;
 const atlasJson = {frames: {}, meta: {}} as unknown as TexturePackerJsonData;
 
 const image: TryInput = {kind: 'image', image: img('sheet.png', 322, 66)};
-const aseprite = (tags: string[]): TryInput => ({kind: 'aseprite', image: img('fighter.png'), json: asepriteJson, tags});
+const aseprite = (tags: string[]): TryInput => ({
+  kind: 'aseprite',
+  image: img('fighter.png'),
+  jsonName: 'fighter.json',
+  json: asepriteJson,
+  tags,
+});
 const texturepacker = (sequences: string[], frames: string[]): TryInput => ({
   kind: 'texturepacker',
   image: img('atlas.png'),
+  jsonName: 'atlas.json',
   json: atlasJson,
   sequences,
   frames,
 });
-const layers: TryInput = {kind: 'aseprite-layers', image: img('scene.png'), json: asepriteJson, layers: ['sky', 'ground']};
+const layers: TryInput = {
+  kind: 'aseprite-layers',
+  image: img('scene.png'),
+  jsonName: 'scene.json',
+  json: asepriteJson,
+  layers: ['sky', 'ground'],
+};
 const files: TryInput = {kind: 'layer-files', images: [img('wall@240.png'), img('coral.png')]};
 
 const common = {pixelZoom: 2, speed: 1, placement: 'one', paletteRow: 0, sway: 48, scroll: 32};

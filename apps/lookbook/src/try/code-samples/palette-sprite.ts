@@ -44,7 +44,8 @@ const [, , animations] = AsepriteJson.parse(await (await fetch(JSON_URL)).json()
 const anim = animations.animId('idle');
 const animsMap = animations.bakeDataTexture();
 
-// row 0 the colours as painted, rows 1 to 3 the same colours with their hue turned by 90°, 180° and 270°
+// row 0 the colours as painted, which the swap matches exactly; rows 1 to 3 the same colours with their hue
+// turned by 90°, 180° and 270°
 const ROWS = 4;
 const data = new Uint8Array(PALETTE.length * ROWS * 4);
 const color = new Color();
@@ -52,7 +53,8 @@ const hsl = {h: 0, s: 0, l: 0};
 for (let row = 0; row < ROWS; row++) {
   PALETTE.forEach((hex, x) => {
     color.setHex(hex).getHSL(hsl, SRGBColorSpace);
-    const rgb = color.setHSL((hsl.h + row / ROWS) % 1, hsl.s, hsl.l, SRGBColorSpace).getHex();
+    color.setHSL((hsl.h + row / ROWS) % 1, hsl.s, hsl.l, SRGBColorSpace);
+    const rgb = row === 0 ? hex : color.getHex();
     data.set([rgb >> 16, (rgb >> 8) & 255, rgb & 255, 255], (row * PALETTE.length + x) * 4);
   });
 }

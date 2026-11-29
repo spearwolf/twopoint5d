@@ -2,8 +2,10 @@ import {readFileSync} from 'node:fs';
 import {describe, expect, it} from 'vitest';
 import {classifyDrop, type DroppedFile, type TryInput} from './classifyDrop.js';
 import type {GridGuess} from './guessGrid.js';
+import {paletteRows} from './palette.js';
 import {defaultSettings, type TrySettings} from './settings.js';
 import {CATALOG_REFS, tryCode} from './tryCode.js';
+import {Color, SRGBColorSpace} from 'three/webgpu';
 
 const asset = (path: string): unknown =>
   JSON.parse(readFileSync(new URL(`../../public/assets/${path}`, import.meta.url), 'utf8'));
@@ -29,8 +31,8 @@ const drowned = input([
 const ballPatterns = input([json('ball-patterns.json', 'ball-patterns.json'), pic('ball-patterns.png', 256, 256)]);
 const layerFiles = input([pic('wall@240.png', 1280, 800), pic('coral.png', 1280, 800), pic('coral.pivot.png', 1280, 800)]);
 
-// the layout of nobinger-anim-sheet.png (textures.json, "nobingerTiles"), as guessGrid() answers it for
-// a sheet of 322 × 66 whose outer columns and rows are empty
+// the layout of nobinger-anim-sheet.png (textures.json, "nobingerTiles"), as guessGrid() answers it from
+// the empty columns and rows of its pixels (guessGrid.spec.ts)
 const NOBINGER_GRID: GridGuess = {tileWidth: 64, tileHeight: 64, margin: 1, spacing: 0, source: 'strip'};
 
 // extractPalette() of the pixels of public/assets/platformer/fighter.png
@@ -88,6 +90,19 @@ const SAMPLES: Sample[] = [
     ],
   },
   {
+    name: 'aseprite-sprite-crowd',
+    input: fighter,
+    settings: with_(defaultSettings(fighter), {placement: 'crowd', speed: 0.5}),
+    refs: [
+      'display/display',
+      'textures/texture-factory',
+      'sprites/feature-sprites',
+      'textures/aseprite-sheets',
+      'animation/frame-based-animations',
+      'sprite-features/animated-frames',
+    ],
+  },
+  {
     name: 'aseprite-billboard',
     input: fighter,
     settings: with_(defaultSettings(fighter), {view: 'billboard'}),
@@ -134,7 +149,14 @@ const SAMPLES: Sample[] = [
     name: 'aseprite-layers-parallax',
     input: drowned,
     settings: defaultSettings(drowned),
-    refs: ['display/display', 'textures/texture-factory', 'stage-art/stage-art', 'stages/projections', 'stages/stage-2d'],
+    refs: [
+      'display/display',
+      'textures/texture-factory',
+      'textures/aseprite-sheets',
+      'stage-art/stage-art',
+      'stages/projections',
+      'stages/stage-2d',
+    ],
   },
   {
     name: 'layer-files-parallax',
@@ -168,6 +190,20 @@ describe('tryCode', () => {
     const named = new Set(SAMPLES.flatMap(({input, settings, palette}) => tryCode(input, settings, palette).refs));
     for (const ref of tryCode(ballPatterns, defaultSettings(ballPatterns)).refs) named.add(ref);
     expect([...named].sort()).toEqual([...CATALOG_REFS].sort());
+  });
+
+  it('writes the palette rows paletteRows() builds for the scene, byte for byte', () => {
+    // the loop of the sample, run as it is written: from `const ROWS` up to the texture
+    const code = sample('palette-sprite');
+    const loop = code.slice(code.indexOf('const ROWS = 4;'), code.indexOf('const palette = '));
+    const rowsOf = new Function('PALETTE', 'Color', 'SRGBColorSpace', `${loop}\nreturn data;`);
+    const written = rowsOf(FIGHTER_PALETTE, Color, SRGBColorSpace) as Uint8Array;
+    const {width, height, data} = paletteRows(FIGHTER_PALETTE, 3);
+    expect([width, height]).toEqual([FIGHTER_PALETTE.length, 4]);
+    expect(Array.from(written)).toEqual(Array.from(data));
+    // row 0 is the art as painted: the colours the swap compares with
+    const row0 = FIGHTER_PALETTE.map((_, x) => (data[x * 4]! << 16) | (data[x * 4 + 1]! << 8) | data[x * 4 + 2]!);
+    expect(row0).toEqual(FIGHTER_PALETTE);
   });
 
   it('writes no /lookbook path and no BASE_URL', () => {
@@ -312,6 +348,18 @@ describe('tryCode', () => {
         'sprite-features/atlas-frame',
       ]);
     });
+  });
+
+  it('fetches the json by its own name, not by the name of its image', () => {
+    const hero = input([
+      {
+        name: 'hero.json',
+        json: {frames: {a: {frame: {x: 0, y: 0, w: 8, h: 8}}}, meta: {image: 'hero-sheet.png', size: {w: 8, h: 8}}},
+      },
+      pic('hero-sheet.png', 8, 8),
+    ]);
+    const {code} = tryCode(hero, defaultSettings(hero));
+    expect(code).toContain("const JSON_URL = '/assets/hero.json';\nconst IMAGE_URL = '/assets/hero-sheet.png';");
   });
 
   it('writes a name with quotes as a string the module can read, in the quotes Biome would pick', () => {

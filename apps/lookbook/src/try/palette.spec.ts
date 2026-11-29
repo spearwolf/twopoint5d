@@ -27,6 +27,12 @@ describe('paletteRows', () => {
     expect(Array.from(data.slice(8, 12))).toEqual([0, 255, 255, 255]);
   });
 
+  it('copies the colours into row 0 as they are', () => {
+    const colors = [0x140c14, 0x010203, 0xfefdfc];
+    const {data} = paletteRows(colors, 2);
+    expect(Array.from(data.slice(0, 12))).toEqual([0x14, 0x0c, 0x14, 255, 1, 2, 3, 255, 0xfe, 0xfd, 0xfc, 255]);
+  });
+
   it('keeps grey and the order of the colours', () => {
     const {width, data} = paletteRows([0x808080, 0x00ff00], 1);
     expect(width).toBe(2);

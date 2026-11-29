@@ -26,6 +26,30 @@ describe('guessGrid', () => {
     ).toEqual({tileWidth: 64, tileHeight: 64, margin: 1, spacing: 0, source: 'strip'});
   });
 
+  it('finds the margin of nobinger-anim-sheet.png, whose art leaves 6 columns empty on the left and 12 on the right', () => {
+    // the empty and the filled columns and rows of public/assets/nobinger-anim-sheet.png, as sharp decodes it
+    const runs = (...lengths: number[]): boolean[] => lengths.flatMap((length, i) => Array<boolean>(length).fill(i % 2 === 0));
+    expect(
+      guessGrid({
+        name: 'nobinger-anim-sheet.png',
+        width: 322,
+        height: 66,
+        emptyColumns: runs(6, 55, 11, 50, 16, 46, 20, 42, 24, 40, 12),
+        emptyRows: runs(3, 61, 2),
+      }),
+    ).toEqual({tileWidth: 64, tileHeight: 64, margin: 1, spacing: 0, source: 'strip'});
+  });
+
+  it('finds the gutters inside a margin, not around it', () => {
+    // a margin of 2, tiles of 16 with gutters of 4: 3 across (2 + 16 + 4 + 16 + 4 + 16 + 2), 2 down; no
+    // strip and no common size fits it whole, so the margins are tried
+    const across = (i: number) => i < 2 || (i >= 18 && i < 22) || (i >= 38 && i < 42) || i >= 58;
+    const down = (i: number) => i < 2 || (i >= 18 && i < 22) || i >= 38;
+    expect(
+      guessGrid({name: 'sheet.png', width: 60, height: 40, emptyColumns: flags(60, across), emptyRows: flags(40, down)}),
+    ).toEqual({tileWidth: 16, tileHeight: 16, margin: 2, spacing: 4, source: 'gutters'});
+  });
+
   it('finds the tiles and the spacing between them from the gutters', () => {
     expect(guessGrid({name: 'sheet.png', width: 70, height: 16, emptyColumns: flags(70, (i) => i % 18 >= 16)})).toEqual({
       tileWidth: 16,

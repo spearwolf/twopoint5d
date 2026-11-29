@@ -1,4 +1,4 @@
-import type {TryInput} from './classifyDrop.js';
+import {FRAME_NUMBER_SUFFIX, type TryInput} from './classifyDrop.js';
 import type {TrySettings} from './settings.js';
 
 /** Every catalog entry `tryCode()` can name, as `<topic>/<id>` under `packages/twopoint5d/catalog/`. */
@@ -187,7 +187,7 @@ function spriteSource(input: TryInput, settings: TrySettings): SpriteSource {
       const sequence =
         settings.animation !== undefined && input.sequences.includes(settings.animation) ? settings.animation : undefined;
       if (sequence !== undefined) {
-        const query = new RegExp(`^${regexEscape(sequence)}[-_ ]?\\d+(?:\\.\\w+)?$`);
+        const query = new RegExp(`^${regexEscape(sequence)}${FRAME_NUMBER_SUFFIX}`);
         const first = frames.filter(([name]) => query.test(name)).sort(([a], [b]) => FRAME_NAME_ORDER.compare(a, b))[0];
         const [width, height] = sizeOf(first?.[1]);
         return {
@@ -310,8 +310,10 @@ const reachOf = (source: SpriteSource, settings: TrySettings): number => {
   return Math.max(across, source.height);
 };
 
+// the loop of paletteRows() in palette.ts, which builds the palette of the scene: the two agree byte for byte
 const PALETTE_LINES = [
-  '// row 0 the colours as painted, rows 1 to 3 the same colours with their hue turned by 90°, 180° and 270°',
+  '// row 0 the colours as painted, which the swap matches exactly; rows 1 to 3 the same colours with their hue',
+  '// turned by 90°, 180° and 270°',
   'const ROWS = 4;',
   'const data = new Uint8Array(PALETTE.length * ROWS * 4);',
   'const color = new Color();',
@@ -319,7 +321,8 @@ const PALETTE_LINES = [
   'for (let row = 0; row < ROWS; row++) {',
   '  PALETTE.forEach((hex, x) => {',
   '    color.setHex(hex).getHSL(hsl, SRGBColorSpace);',
-  '    const rgb = color.setHSL((hsl.h + row / ROWS) % 1, hsl.s, hsl.l, SRGBColorSpace).getHex();',
+  '    color.setHSL((hsl.h + row / ROWS) % 1, hsl.s, hsl.l, SRGBColorSpace);',
+  '    const rgb = row === 0 ? hex : color.getHex();',
   '    data.set([rgb >> 16, (rgb >> 8) & 255, rgb & 255, 255], (row * PALETTE.length + x) * 4);',
   '  });',
   '}',
@@ -455,7 +458,7 @@ function parallaxScene(input: TryInput, settings: TrySettings): Scene {
   if (input.kind === 'aseprite-layers') {
     [width, height] = sizeOf(framesOf(input.json)[0]?.[1]);
     lib.push('AsepriteJson', 'TextureFactory');
-    refs.push('textures/texture-factory');
+    refs.push('textures/texture-factory', 'textures/aseprite-sheets');
     body.push(
       "const textures = new TextureFactory(display.renderer!, ['nearest', 'srgb']);",
       'const texture = await textures.loadAsync(IMAGE_URL);',
@@ -603,8 +606,7 @@ const urlLines = (input: TryInput): string[] => {
     case 'aseprite':
     case 'aseprite-layers':
     case 'texturepacker':
-      // the json is named after its image, as the exports of Aseprite and TexturePacker are
-      lines.push(`const JSON_URL = ${url(`${input.image.name.replace(/\.[^.]*$/, '')}.json`)};`);
+      lines.push(`const JSON_URL = ${url(input.jsonName)};`);
       lines.push(`const IMAGE_URL = ${url(input.image.name)};`);
       break;
     case 'layer-files':
