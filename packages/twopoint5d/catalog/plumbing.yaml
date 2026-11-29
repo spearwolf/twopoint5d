@@ -8,3 +8,11 @@
   reason: A type guard for three's `WebGPURenderer`. A display always draws with one, and `Display#isWebGPUBackend` tells its backend.
 - name: FrameBasedAnimDef
   reason: The record a `FrameBasedAnimations` keeps of each animation; no public call takes or answers it. A caller reads an animation through `animation(nameOrId)`, which answers a `FrameBasedAnimationInfo`.
+- name: findRootNode
+  reason: The walk up the parents of a three.js node, by which the visibility helpers of a tile map find the root they put their world-space nodes into. A decider picks the helpers (the tile map entry), not the walk, and `node.parent` up to `null` is all it does.
+- name: findNextPowerOf2
+  reason: Power-of-two arithmetic behind the data texture `FrameBasedAnimations` bakes, which sizes the texture itself. No public call of the library takes its answer, and no feature is chosen by it.
+- name: isPowerOf2
+  reason: A number test of plain JavaScript that no call of the library takes or answers, and that nothing in the library calls; no feature is chosen by it.
+- name: unpick
+  reason: A shallow copy of a plain object without some of its keys, a helper of plain JavaScript that no feature of the library is built on or takes; an object rest (`const {a, ...rest} = o`) is the same choice for a decider.

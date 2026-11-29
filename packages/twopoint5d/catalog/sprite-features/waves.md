@@ -20,6 +20,8 @@ combinesWith:
     why: "`time` is shared: one `setUniform('time', t)` moves the wave and plays the animation."
   - id: flip
     why: "Under `flipY` the image hangs upside down and the bottom of the quad sways: a vine hanging from a ceiling."
+  - id: bitmap-text
+    why: "A text written once by `writeText()` into a kind with `wave({weight: 'uniform'})` rides the sine glyph by glyph: the sine scroller."
 variants:
   - name: Sway
     description: "`wave({weight: 'top'})`: the top moves, the foot stays — grass, reeds, flowers."

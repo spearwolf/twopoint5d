@@ -58,7 +58,9 @@ variants:
 ---
 
 A `StageRenderer` draws a list of stages — `Stage2D`s, clears, nested renderers, stages of your
-own — one after another into the canvas or into a render target. Handed a display, it passes the
+own — one after another into the canvas or into a render target, and announces a stage that joins
+or leaves it as `OnStageAdded` and `OnStageRemoved`, its own arrival at a host or a parent renderer
+and its leaving as `OnAddToParent` and `OnRemoveFromParent`. Handed a display, it passes the
 size and the pixel ratio of the display on to every stage and updates and draws them on every
 frame. Its own clear — once `setClearColor()` turns it on — runs once, before the first stage, and
 it takes a post-processing pipeline where the picture needs one.

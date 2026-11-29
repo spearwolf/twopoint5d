@@ -64,8 +64,10 @@ variants:
 
 A `Stage2D` holds a `THREE.Scene` and the camera its projection builds and places for the size of
 the container — the canvas, in CSS pixels. A resize, a new projection or a changed fit places the
-camera again by itself, and the events of the stage tell code of your own when the view changed,
-when the camera was placed and when a frame is about to be drawn.
+camera again by itself, and the events of the stage tell code of your own when the view changed
+(`OnStageResize`), when another camera or scene took over (`OnStageAfterCameraChanged`,
+`OnStageAfterSceneChanged`), when the camera was placed and when a frame is about to be drawn —
+`OnStageFirstFrame` once, kept for a late listener.
 
 ## Good for
 

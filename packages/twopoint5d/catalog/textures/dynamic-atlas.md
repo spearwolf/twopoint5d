@@ -27,6 +27,8 @@ combinesWith:
     why: "`upload(renderer)` in the `OnStageUpdateFrame` of the stage copies the changed cells of the atlas before the frame draws them."
   - id: atlas-frame
     why: "A frame of the atlas goes onto a sprite with `setFrame()` as any other, and a `redraw()` in place writes no sprite."
+  - id: bitmap-text
+    why: "`layoutText()` places the glyphs of a label drawn into a frame: a label set in a bitmap font, one sprite however long it is."
 variants:
   - name: Labels redrawn in place
     description: "`redraw(name, source)` draws a counter anew at its size; the sprite that shows it is not written to."
@@ -61,8 +63,8 @@ never moves, and one that does not fit throws instead of growing the atlas.
 
 - Art that is known before the game ships: pack it with TexturePacker and read it as [a
   TexturePacker atlas](texturepacker-atlas.md).
-- Text whose glyphs move apart, as in a sine scroller: the text of a bitmap font, written one
-  sprite per glyph.
+- Text whose glyphs move apart, as in a sine scroller: [Bitmap text](../text/bitmap-text.md),
+  written one sprite per glyph.
 - A set of frames of unknown size that keeps growing: a frame that does not fit throws, naming the
   size of the atlas — size it for the most it will hold.
 

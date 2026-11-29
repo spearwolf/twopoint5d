@@ -6,6 +6,8 @@ since: 0.22.0
 exports: [vertexByInstancePosition, billboardVertexByInstancePosition, colorFromTextureByTexCoords, texCoordsFromIndex]
 demos: [instanced-quads, textured-quads, textured-quads-from-texture-atlas, textured-quads-from-tileset]
 combinesWith:
+  - id: vertex-object-meshes
+    why: "The nodes make the material of an `InstancedVertexObjectGeometry` of one's own in a `VertexObjects` mesh: `positionNode` and `colorNode` over its instance attributes."
   - id: texture-atlas
     why: "The `getTexCoords()` of a frame and its diagonal flip, written per instance, are what `colorFromTextureByTexCoords()` samples — turned TexturePacker frames included."
 variants:

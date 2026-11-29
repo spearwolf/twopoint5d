@@ -69,8 +69,8 @@ animations of the item.
 
 - A sheet exported with "Split Layers" or "Split Tags" for a sprite: the frame indices of its tags
   are positions in the frame list, and the tags point at the wrong entries.
-- A scene painted in Aseprite, one layer per moving part: stage art, which reads the sheet split
-  by layers.
+- A scene painted in Aseprite, one layer per moving part: [Stage art](../stage-art/stage-art.md),
+  which reads the sheet split by layers.
 - A TexturePacker or free-tex-packer pack: [TexturePacker atlases](texturepacker-atlas.md).
 
 ## Saves you from

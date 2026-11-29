@@ -14,6 +14,8 @@ combinesWith:
     why: "`animation(id)` hands the timing of a registered animation, and its `frames` the frame the answer is the index of."
   - id: aseprite-sheets
     why: "The frame a tag shows at a time carries its slices: the hit box of the kick the GPU draws right now, read through `isAsepriteFrameData()`."
+  - id: stage-art
+    why: "A strip out of a packed atlas or of layer files, which carries no tag, steps a layer through its frames by a `set({frame})` with the answer."
 variants:
   - name: An animation of the library
     description: "`animationFrameAt(animations.animation(id), seconds)`, the index into its `frames`."
@@ -30,14 +32,15 @@ one of its own, and allocates nothing, so it runs in every frame.
 ## Good for
 
 - A hit box, or the key frame of a strike, in step with the frame the GPU shows.
-- A layer of stage art stepping through a strip that carries no tag.
+- A layer of [stage art](../stage-art/stage-art.md) stepping through a strip that carries no tag.
 - An icon on a canvas, or a sprite not drawn through the animsMap, that plays an animation.
 
 ## Not for
 
 - Sprites that animate by themselves: [Frame-based animations](frame-based-animations.md), whose
   frame the shader picks.
-- A tag of a layer of stage art: the layer's own `frameAt(tag, seconds)`.
+- A tag of a layer of stage art: the layer's own `frameAt(tag, seconds)` ([Stage
+  art](../stage-art/stage-art.md)).
 
 ## Saves you from
 

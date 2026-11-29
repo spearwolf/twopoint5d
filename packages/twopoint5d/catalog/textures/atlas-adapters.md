@@ -12,6 +12,8 @@ guide:
 combinesWith:
   - id: frame-based-animations
     why: "An adapter that answers `animations` beside the atlas brings the animations of its format to the item, as the Aseprite adapter does with the tags."
+  - id: stage-art
+    why: "`atlasAdapter: 'aseprite'` on the item of a sheet split by layers hands stage art an atlas `AsepriteJson.parse()` filled, out of which it reads the layers, the stack, the pivots and the tags."
 variants:
   - name: Picked by the json
     description: "Without an `atlasAdapter` the store picks the adapter whose `app` matches `meta.app`, else `'texturepacker'`."

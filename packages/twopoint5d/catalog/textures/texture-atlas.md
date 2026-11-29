@@ -42,8 +42,8 @@ variants:
 A `TextureAtlas` holds the frames of one image, each reachable by its id and, if it has one, by its
 name: a `TextureCoords` — a rectangle in pixels inside its parent, with the flip bits for all eight
 orientations — and the data the packer wrote for it. Every reader of the library hands out one: a
-TexturePacker or Aseprite json, a `TileSet`, a `DynamicAtlas`, a bitmap font; so code that draws a
-frame draws the frame of any of them.
+TexturePacker or Aseprite json, a `TileSet`, a `DynamicAtlas`, [a bitmap
+font](../text/bitmap-fonts.md); so code that draws a frame draws the frame of any of them.
 
 ## Good for
 

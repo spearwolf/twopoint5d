@@ -35,6 +35,8 @@ combinesWith:
     why: "A track is a mode of the rig: a `look()` lies on top of the whole track, and a `moveTo()` starts from the shot the track shows."
   - id: camera-flight
     why: "Each stage of a flight needs a rig of its own; on arrival the rig of the second stage holds the target, and the rig of the first goes back to the state it had."
+  - id: stage-art
+    why: "On a `ParallaxProjection` under a rig a `StageArt` is a multiplane camera: at the rest the painting, and once the rig moves the camera the planes part — the drowned platform."
   - id: stage-director
     why: "`StageDirector#precompile()` with the stage in `layers` compiles for the kind of camera the stage draws with now, `rig.precompile()` the other kind: await one, then the other, and neither the first transition nor a lens change hitches."
 variants:

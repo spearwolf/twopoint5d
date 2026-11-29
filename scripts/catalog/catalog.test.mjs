@@ -19,7 +19,7 @@ const changelogFile = fileURLToPath(new URL('../../packages/twopoint5d/CHANGELOG
  * The modules whose exports have no entries yet: their exports may stay unclaimed. A module
  * leaves the set with the commit that writes its entries.
  */
-const PENDING_MODULES = new Set(['controls', 'events', 'map2d', 'stage-art', 'text', 'utils', 'vertex-objects']);
+const PENDING_MODULES = /** @type {Set<string>} */ (new Set());
 
 it('holds the feature catalog to the library, the lookbook, the guides and the changelog', () => {
   const catalog = readCatalog(catalogDir);

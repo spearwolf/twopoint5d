@@ -39,7 +39,8 @@ variants:
 one that hides the address bar and the navigation bar of Android — and the display measures it, so
 the drawing buffer takes the size of the screen while HTML beside the canvas stays on it. It can
 enter fullscreen when a phone turns sideways, lock the screen there, and fall back to a box of CSS
-over the page where the browser offers no fullscreen for elements.
+over the page where the browser offers no fullscreen for elements; `OnDisplayFullscreenChange`
+tells every change, retained for a button attached later.
 
 ## Good for
 

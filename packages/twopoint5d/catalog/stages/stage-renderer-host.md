@@ -16,6 +16,8 @@ combinesWith:
     why: "A renderer without a host draws in the frames `shouldDraw()` answers `true`, from the frame handler that updates it."
   - id: clock
     why: "A `Chronometer` ticked from the loop of the app gives a host of your own the `now` and `deltaTime` it hands on, paused with the game."
+  - id: stage-art
+    why: "A renderer without a host draws a painted scene in the frames a `FramePacer` asks for, `art.update()` after `sr.updateFrame()` and before `renderTo()`."
 variants:
   - name: No host
     description: "`new StageRenderer()`, and a frame handler that calls `resize()`, `updateFrame()` and `renderTo()` — with logic of your own between them, or a draw only when a `FramePacer` asks for one."

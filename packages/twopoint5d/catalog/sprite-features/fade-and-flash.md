@@ -20,6 +20,8 @@ combinesWith:
     why: A tint multiplies and so only darkens or colours; a flash mixes towards its colour, so a hit turns white whatever the tint.
   - id: bloom
     why: "A flash towards a colour above white blooms under `threshold: 1`: a hit flash, or sabers that flare on the beat."
+  - id: stage-art
+    why: "`features: [Flash]` on a `StageArt` adds a flash to every layer, written through `layer.sprite`: the layer under the pointer lights up."
 variants:
   - name: Spawn and death
     description: "`fade` from 0 to 1 and back: the new ones fade in, the dead fade out."

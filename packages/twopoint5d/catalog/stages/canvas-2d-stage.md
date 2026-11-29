@@ -30,7 +30,8 @@ variants:
 A `Canvas2DStage` shows a 2D canvas on a sprite in a stage of its own, fitted `'contain'` or
 `'cover'` into the container. You draw with the Canvas 2D API in `OnCanvas2DStageRender` and set
 `needsUpdate`; the canvas goes up as a texture with `nearest` filtering, and `render()` drives a
-`StageRenderer` the stage builds for itself.
+`StageRenderer` the stage builds for itself. `OnCanvas2DStageResize` announces a canvas of a new
+size, `OnCanvas2DStageDispose` the end of the stage.
 
 ## Good for
 
@@ -44,6 +45,8 @@ A `Canvas2DStage` shows a 2D canvas on a sprite in a stage of its own, fitted `'
 - Labels, counters and portraits among sprites: [Atlases built at run
   time](../textures/dynamic-atlas.md) — many drawings in one texture and one draw call, and only the
   changed cells uploaded.
+- Text among the sprites of a scene — a score, a dialog box — in a bitmap font: [Bitmap
+  text](../text/bitmap-text.md).
 - A HUD of buttons and text the player clicks: HTML over the canvas.
 
 ## Saves you from

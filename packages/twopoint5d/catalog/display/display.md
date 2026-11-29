@@ -69,9 +69,11 @@ variants:
 
 A `Display` takes a canvas, an element to build one in, or a `WebGPURenderer`, and from then on
 owns the renderer: it keeps the drawing buffer at the size of its element and sends every
-animation frame with its time and size. It also decides how many pixels a frame has — at most two
-device pixels per CSS pixel by default, every device pixel, a budget of pixels, or pixel art at its
-own resolution.
+animation frame with its time and size as `OnDisplayRenderFrame`, each change of size as
+`OnDisplayResize`, and the steps of its life as `OnDisplayInit`, `OnDisplayStart`, `OnDisplayPause`,
+`OnDisplayRestart`, `OnDisplayError` and `OnDisplayDispose`. It also decides how many pixels a frame
+has — at most two device pixels per CSS pixel by default, every device pixel, a budget of pixels, or
+pixel art at its own resolution.
 
 ## Good for
 

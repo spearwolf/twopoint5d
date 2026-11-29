@@ -17,6 +17,8 @@ combinesWith:
     why: "The pick names the sprite under the click, and a `setFlash()` on it shows the hit."
   - id: visibility
     why: "A sprite hidden by `Visible` is never picked: the click lands on what lies behind it."
+  - id: stage-art
+    why: "`art.mesh` goes to the picker as it is, and `art.layerOf(hit.sprite)` names the layer of a painted scene under the pointer."
 variants:
   - name: A click that hits
     description: A pick on the click, and the enemy the GPU drew under the pointer flashes; a click beside its body hits nothing.
@@ -44,7 +46,8 @@ shows it, and a click into a transparent texel falls through to what lies behind
 ## Not for
 
 - Many queries a frame — collisions, the hit of every bullet: each pick draws the listed meshes;
-  a spatial test of one's own on the CPU.
+  a test on the CPU over the candidates [a spatial hash grid](../tile-maps/spatial-hash-grid.md)
+  finds.
 - A shadow or a reflection as a target: a pick draws the sprites, not their passes.
 - Meshes of three.js beside the sprites: three's `Raycaster`.
 

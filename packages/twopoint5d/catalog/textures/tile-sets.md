@@ -18,6 +18,8 @@ combinesWith:
     why: "An item with a `tileSet` builds the tile set, the atlas of its tiles and the texture from one image, with animations over its tiles beside them."
   - id: atlas-frame
     why: "`setFrame(tileSet.frame(tileId))` puts a tile on a sprite: the copper bars of the sine scroller."
+  - id: tile-map
+    why: "`TileSpritesFactory` takes the tile set: the id the data gives every cell of the map is a tile of the sheet."
 variants:
   - name: In a catalog
     description: "An item with `tileSet: {tileWidth, tileHeight}` hands out `tileSet` and `texture`."
@@ -33,7 +35,8 @@ variants:
 A `TileSet` cuts an image into a grid of tiles of one size — with a margin around the grid, spacing
 between the tiles and padding inside each cell — and numbers them row by row from the top left,
 starting at `firstId`, 1 unless told otherwise. Every tile is a frame of its atlas, so a sprite or an
-animation reads it as any other frame, and a tile map looks it up by its id.
+animation reads it as any other frame, and [a tile map](../tile-maps/tile-map.md) looks it up by its
+id.
 
 ## Good for
 

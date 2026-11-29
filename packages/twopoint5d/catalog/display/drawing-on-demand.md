@@ -29,6 +29,8 @@ combinesWith:
     why: "`wave()` moves by the same uniform `time`: a meadow in the wind is a step that answers `'steady'`."
   - id: stage-director
     why: "`live: (stage) => !director.isFrozen(stage)` on the pacer: the torches of a level frozen under the pause menu ask for no frames."
+  - id: stage-art
+    why: "`art.takeChanged()` is a frame step as it stands: a painted room that stands still costs no draw, and its strip of steam at 8 frames a second draws 8 frames a second."
 variants:
   - name: A scene that stands still
     description: Nothing is drawn until a change outside the frame loop says so through `invalidate()` — in the demo, a new stage plane picked in the panel.
