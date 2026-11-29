@@ -44,6 +44,8 @@ combinesWith:
     why: An Aseprite json named as an atlas item is read by its `meta.app`, and its frame tags arrive as the animations of the item without a word of configuration.
   - id: frame-based-animations
     why: "The `frameBasedAnimations` of an item build animations over the tiles of a tile set or the frames of an atlas, and a catalog parsed again rebuilds them."
+  - id: sprite-presets
+    why: "`getAsync(id, ['atlas', 'texture'])` hands out the frames for `setFrame()` of a `TexturedSpriteKind` and the `colorMap` of its mesh."
 variants:
   - name: A catalog next to its images
     description: "`store.loadAsync(url)` fetches the json and resolves the urls of its items against it."

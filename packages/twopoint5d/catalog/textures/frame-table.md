@@ -14,6 +14,8 @@ guide:
 combinesWith:
   - id: texture-atlas
     why: "A pattern over the names of an atlas is the table as it stands: `FrameTable.fromAtlas(atlas, /^card_/)`, with `indexOf(name)` for the number of a frame."
+  - id: axis-billboards
+    why: "With `Yaw` and an axis billboard, `tableFrame({views: 8})` shows the side of an enemy the camera sees while the enemy stands upright at any pitch."
 variants:
   - name: A set of frames by name
     description: "`FrameTable.fromAtlas(atlas, pattern)` takes the frames a pattern matches, in the order of the json."

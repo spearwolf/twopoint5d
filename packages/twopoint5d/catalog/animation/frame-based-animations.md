@@ -28,6 +28,8 @@ combinesWith:
     why: "`animationFrameAt(animation(id), seconds)` answers on the CPU the frame the shader shows: the hit box of the frame on screen."
   - id: drawing-on-demand
     why: "The animations play on the GPU by the uniform `time`: the frame step that writes it answers `'steady'`, and a scene of looping fires is drawn at the steady rate."
+  - id: sprite-presets
+    why: "`AnimatedSpriteKind` plays the baked animsMap as it stands: an `animId` and an `animOffset` per sprite, and the `time` uniform of the mesh."
 variants:
   - name: A loop
     description: The default playback, over a list of tile ids at one duration.

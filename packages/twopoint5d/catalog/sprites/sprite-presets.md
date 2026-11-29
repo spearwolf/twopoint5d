@@ -1,0 +1,60 @@
+---
+id: sprite-presets
+title: Presets — textured and animated sprites, ready-made
+topic: sprites
+since: 0.22.0
+exports: [TexturedSpriteKind, AnimatedSpriteKind, TexturedSprite, AnimatedSprite]
+assets: [single-image, sprite-sheet-grid, texturepacker-atlas, aseprite-export]
+demos: [first-sprite, textured-sprites, animated-sprites, animated-billboards]
+guide:
+  - sprites.md#presets
+  - sprites.md#flat-sprites-and-billboards
+  - sprites.md#migrating-from-texturedsprites-and-animatedsprites
+combinesWith:
+  - id: texture-store
+    why: "`getAsync(id, ['atlas', 'texture'])` hands out the frames for `setFrame()` and the `colorMap` of the mesh, and an item's `frameBasedAnimations` feed the animated preset."
+  - id: frame-based-animations
+    why: "`AnimatedSpriteKind` plays the animsMap a `FrameBasedAnimations` bakes: a sprite holds an `animId` and an `animOffset`, and the `time` uniform moves them all."
+  - id: sprite-kinds
+    why: The presets are two kinds of `defineSprite()`, so a sprite with one feature more is their list with it added.
+variants:
+  - name: Textured sprites
+    description: "`TexturedSpriteKind`: a frame of an atlas each, sized, turned and tinted."
+    demo: first-sprite
+  - name: Animated sprites
+    description: "`AnimatedSpriteKind`: an animation each out of the animsMap, without a tint."
+    demo: animated-sprites
+  - name: As billboards
+    description: "`placement: BillboardPlacement` on the mesh, and the preset faces the camera."
+    demo: animated-billboards
+  - name: Flat and billboard, swapped
+    description: "`sprites.placement = BillboardPlacement` or `FlatPlacement` on the live mesh."
+    demo: textured-sprites
+---
+
+Two kinds ship ready-made on the quad: `TexturedSpriteKind` — a position, a size, a rotation, a frame
+of an atlas and a tint — and `AnimatedSpriteKind`, which plays a frame-based animation in place of
+the frame and has no tint. They keep the attribute and method names of the textured and animated
+sprites of earlier versions.
+
+## Good for
+
+- The first sprite on the screen: a texture, a frame and `new FeatureSprites(TexturedSpriteKind, …)`.
+- Props, particles and tiles that show a frame of an atlas each, tinted, or faded through the alpha
+  of the tint.
+- A crowd of animated sprites, each at its own offset into its animation.
+- Code written against `TexturedSprites` or `AnimatedSprites`, moved over with the names of its
+  sprite handles kept.
+
+## Not for
+
+- A sprite with one feature more — a flash, a palette swap, a nine-slice border, or a tint on an
+  animated sprite: a kind of one's own ([Sprite kinds](sprite-kinds.md)), the preset's list with the
+  feature added.
+- Characters that are to stand upright under a camera that looks down: the presets lie flat, or
+  lean back with the camera as billboards — [Axis billboards](axis-billboards.md).
+
+## Saves you from
+
+The list of features of the two most common sprites, and new names for the sprite handles of code
+written against the `TexturedSprites` and `AnimatedSprites` of earlier versions.

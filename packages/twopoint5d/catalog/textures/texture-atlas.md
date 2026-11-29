@@ -23,6 +23,8 @@ combinesWith:
     why: "`FrameTable.fromAtlas(atlas, /^card_/)` turns the frames a pattern matches into a table a sprite picks from by one number."
   - id: atlas-frames-on-meshes
     why: The frames of any atlas, picked by a list of names or a pattern, repeat on a mesh of one's own.
+  - id: instanced-quad-nodes
+    why: "The `getTexCoords()` of a frame and its diagonal flip, written per instance, are what `colorFromTextureByTexCoords()` samples in a material of one's own."
 variants:
   - name: Frames by a pattern
     description: "`frameNames(/numbers32/)` answers every name the pattern matches, in the order of the json."

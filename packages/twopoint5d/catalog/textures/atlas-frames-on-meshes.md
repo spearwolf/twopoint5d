@@ -48,6 +48,8 @@ number or a node, so a vertex attribute can pick the frame of every face.
 ## Not for
 
 - Sprites: the frame of a sprite is written per sprite, through the `AtlasFrame` feature.
+- A rope or a chain whose frame repeats along it: a segment sprite with `RepeatingTextureColor`,
+  the same sample — [Segments](../sprites/segments.md).
 - A surface that repeats one image of its own: that image as a texture with `repeat` — [Texture
   classes](texture-classes.md).
 - More than a few hundred frames in one table: split them into several tables, or pick frames for

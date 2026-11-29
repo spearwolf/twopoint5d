@@ -1,0 +1,88 @@
+---
+id: shadows-and-reflections
+title: Shadows and reflections — passes over the sprites
+topic: sprites
+since: 0.23.0
+exports:
+  - ShadowPass
+  - SegmentShadowPass
+  - ReflectionPass
+  - BillboardReflectionPass
+  - shadowFallsOnPlane
+  - definePass
+  - SpritePass
+  - FeatureSpritesPass
+  - LightFacingPlacement
+  - PlanarShadow
+  - ShadowMask
+  - MirrorAtPlane
+  - MirroredBillboardPlacement
+  - Darken
+builds: [boomer-shooter, strategy-2-5d]
+demos: [animated-billboards, swaying-grass, boomer-shooter-corridor, sprite-reflection, vector-balls]
+guide:
+  - sprites.md#passes-shadows-and-reflections
+  - sprites.md#binding-uniforms-to-the-scene-graph
+  - sprites.md#segments-ropes-chains-lasers
+combinesWith:
+  - id: uniform-bindings
+    why: "`planeOf(ground)` and `lightOf(sun)` write `groundPlane`, `mirrorPlane` and `shadowLight` every frame, wherever the ground, the light and the sprites move."
+  - id: flat-sprites-and-billboards
+    why: "Each placement has its pass: `ShadowPass` for standing sprites and billboards, `SegmentShadowPass` for decals, `ReflectionPass` for flat sprites, `BillboardReflectionPass` for billboards."
+  - id: axis-billboards
+    why: "`ShadowPass` throws the shadow of an upright billboard as of any sprite, and `ReflectionPass` mirrors it into an upright quad that meets it at its foot."
+  - id: segments
+    why: "`SegmentShadowPass` projects each segment as it lies, and `ReflectionPass` mirrors it in the plane; the other two refuse a kind of segments."
+  - id: draw-order
+    why: A pass draws the slots of the sprites in their sorted order, so one sort before `update()` serves the sprites and their shadow.
+variants:
+  - name: A shadow turned to the light
+    description: "`passes: [ShadowPass]`: every sprite turned to face the light, then projected onto the ground, so its shadow never thins to a line."
+    demo: animated-billboards
+  - name: The shadow of a decal or a segment
+    description: "`SegmentShadowPass` projects the sprite as it lies, not turned to the light."
+  - name: A reflection of flat sprites
+    description: "`ReflectionPass` mirrors the placed vertex at `mirrorPlane`, darkened by `reflectionColor`."
+    demo: sprite-reflection
+  - name: A reflection of billboards
+    description: "`BillboardReflectionPass` keeps the mirror image facing the camera, as large as the sprite on screen."
+    demo: vector-balls
+  - name: A second light
+    description: "`definePass({...ShadowPass, name, uniformNames})`: a copy of the pass whose uniforms have other names."
+  - name: A pass left out for a frame
+    description: "A `visible` hook, as `shadowFallsOnPlane` leaves the shadow out while the light is below the ground."
+  - name: A pass of one's own
+    description: "`definePass()` over features of one's own that bring no data and draw the sprites of the kind."
+---
+
+A pass is another way to draw the sprites of a kind: a child mesh over the same pool and geometry,
+with a material of its own that projects or mirrors the placed vertex and recolours the sprite.
+Four ship — a shadow turned to the light, a shadow as the sprite lies, a reflection of flat sprites
+and one of billboards. The sprite data goes up once a frame for all of them, each pass costs one
+draw call, and the shadow of an animated sprite shows the frame the sprite shows.
+
+## Good for
+
+- Shadows under characters, trees and enemies, thrown by a sun that circles the scene or a lamp
+  that glides along a ceiling.
+- Grass whose shadows sway with it: the pass draws the mesh stages of the kind, the wind included.
+- A waterline or a glossy floor that mirrors the sprites above it.
+- Shadows of a moon and a lamp at once, each through a renamed copy of the pass.
+
+## Not for
+
+- A shadow on a bounded ground — an island, a table, a platform: `groundPlane` is an infinite plane,
+  and a shadow beyond the edge of the ground mesh hangs in the air; keep the sprites back from the
+  edge, or let the ground reach past every shadow.
+- Overlapping shadows that darken only once, or a light per sprite: two transparent shadows darken
+  each other, and a uniform holds for the whole mesh — shadows drawn into a render target of one's
+  own, sprites under different lights in different meshes.
+- A kind of segments under `ShadowPass` or `BillboardReflectionPass`: both refuse it —
+  `SegmentShadowPass` and `ReflectionPass` draw it.
+
+## Saves you from
+
+A second mesh over the same instanced buffers with a shader of its own, a planar projection that
+stays finite under a point light, each sprite turned to the light before it is projected, the
+mirror image of a billboard that still faces the camera, and the `DoubleSide` and polygon offset
+without which the shadow is culled or fights the ground.
