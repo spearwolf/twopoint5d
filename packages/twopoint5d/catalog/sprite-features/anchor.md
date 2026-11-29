@@ -15,11 +15,11 @@ combinesWith:
   - id: aseprite-sheets
     why: "`setAnchorFromPivot()` reads the pivot of an Aseprite slice: a figure whose pivot marks the pixel under its feet stands on its position."
   - id: segments
-    why: "`setAnchor(0.5, 1)` lays the foot of the image onto the segment: a plank on its rope."
+    why: "`setAnchor(0.5, 1)` lays the foot of the image onto the segment: the planks of a rope bridge lie on their rope."
   - id: animated-frames
     why: "Taken from the pivot of a frame when the animation starts, the anchor keeps the feet on the position through trimmed frames of every measure."
   - id: flip
-    why: The anchor mirrors with the image, so a figure whose pivot lies off its middle keeps its body on its position when it turns.
+    why: "The anchor mirrors with the image, so a figure whose pivot lies off its middle keeps its body on its position when it turns."
   - id: rotation-and-shear
     why: "A sprite turns about its anchor: a door about its hinge, a pendulum about its top."
 variants:

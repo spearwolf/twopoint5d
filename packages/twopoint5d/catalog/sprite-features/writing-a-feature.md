@@ -33,7 +33,7 @@ combinesWith:
   - id: shadows-and-reflections
     why: "`definePass()` takes features without data — a mesh stage, a colour stage in `ColorOrder.Pass`, a placement —, so a shadow or a mirror image of one's own is a pass over features of one's own."
   - id: tint
-    why: "A colour stage in the gap before `ColorOrder.Tint` is coloured by the tint: a statue turned grey, tinted blue."
+    why: "A colour stage of one's own in the gap before `ColorOrder.Tint` is coloured by the tint: a statue turned grey, tinted blue."
 variants:
   - name: A colour stage with an attribute
     description: "A value per sprite and a colour stage in a band of `ColorOrder`: the plain cardboard back of a printed cut-out."

@@ -15,7 +15,7 @@ combinesWith:
   - id: atlas-frame
     why: "`TextureColor` samples the `colorMap` inside the frame `AtlasFrame` answers; without a frame feature it draws the whole image."
   - id: sprite-material
-    why: "The `colorMap` is a texture of the material: another image of the same kind takes its place without a rebuild."
+    why: "The `colorMap` that `TextureColor` samples is a texture of the material: another image of the same kind takes its place without a rebuild."
 variants:
   - name: The whole image
     description: A kind without a frame feature draws the whole `colorMap`, a backdrop without an atlas.

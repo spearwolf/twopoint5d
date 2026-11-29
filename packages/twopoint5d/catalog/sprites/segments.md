@@ -12,7 +12,7 @@ guide:
   - sprites.md#atlas-frames-on-meshes-of-ones-own
 combinesWith:
   - id: shadows-and-reflections
-    why: "`SegmentShadowPass` projects every segment onto the ground as it lies, and `ReflectionPass` mirrors it in the plane."
+    why: "`SegmentShadowPass` projects every segment onto the ground as it lies, and `ReflectionPass` mirrors it in the plane; the other two passes refuse a kind of segments."
   - id: grid-base
     why: "On `gridBase({columns: n, rows: 1})` every column line lies at its own point of the segment: a strip that a mesh stage of one's own bends into a lightning bolt."
   - id: anchor

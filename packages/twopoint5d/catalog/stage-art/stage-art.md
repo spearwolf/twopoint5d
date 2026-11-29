@@ -42,23 +42,23 @@ combinesWith:
   - id: art-tracks
     why: "`art.apply()` samples a timeline of poses into a layer, and the same time shows the same picture — under a slider as in a replay."
   - id: atlas-adapters
-    why: "`atlasAdapter: 'aseprite'` on the item of a sheet split by layers hands the art an atlas `AsepriteJson.parse()` filled, and the art reads the layers, the stack, the pivots, the depths and the tags out of it."
+    why: "`atlasAdapter: 'aseprite'` on the item of a sheet split by layers hands stage art an atlas `AsepriteJson.parse()` filled, out of which a `StageArt` reads the layers, the stack, the pivots, the depths and the tags."
   - id: texture-store
     why: "A `{store, id}` source follows its item: the sheet parsed again under the id reaches the running art, every pose kept."
   - id: animation-frame-at
-    why: "A strip out of a packed atlas or of layer files, which carries no tag, steps through its frames by `animationFrameAt()` and a `set()` of the frame."
+    why: "A strip out of a packed atlas or of layer files, which carries no tag, steps a layer through its frames by `animationFrameAt()` and a `set()` that writes the answer as the frame."
   - id: projections
-    why: "Handed `stage.projection`, the art lies in the plane of the projection, and under a `ParallaxProjection` it reads `distanceToProjectionPlane` and draws every depth as painted at the rest of the camera."
+    why: "Handed `stage.projection`, a `StageArt` lies in the plane of the projection, and under a `ParallaxProjection` it reads `distanceToProjectionPlane` and draws every depth as painted at the rest of the camera."
   - id: camera-rig
-    why: "On a `ParallaxProjection` under a rig the art is a multiplane camera: at the rest the painting, and once the rig moves the camera the planes part — the drowned platform."
+    why: "On a `ParallaxProjection` under a rig a `StageArt` is a multiplane camera: at the rest the painting, and once the rig moves the camera the planes part — the drowned platform."
   - id: drawing-on-demand
-    why: "`art.takeChanged()` is the frame step of a `FramePacer` as it stands: a still scene costs no draw, and a strip of steam at 8 frames a second draws 8 frames a second."
+    why: "`art.takeChanged()` is the frame step of a `FramePacer` as it stands: a painted room that stands still costs no draw, and its strip of steam at 8 frames a second draws 8 frames a second."
   - id: stage-renderer-host
-    why: "A renderer without a host draws the art in the frames a `FramePacer` asks for, with `art.update()` after `sr.updateFrame()` and before `renderTo()`."
+    why: "A renderer without a host draws a `StageArt` in the frames a `FramePacer` asks for, with `art.update()` after `sr.updateFrame()` and before `renderTo()`."
   - id: sprite-picking
     why: "`art.mesh` goes to a `SpritePicker` as it is, and `art.layerOf()` of the hit sprite names the layer under the pointer, pixel-exact through the clear parts of a layer."
   - id: fade-and-flash
-    why: "`features: [Flash]` adds a flash to every layer, written through `layer.sprite`: the layer under the pointer lights up."
+    why: "`features: [Flash]` on a `StageArt` adds a flash to every layer, written through `layer.sprite`: the layer under the pointer lights up."
 variants:
   - name: One Aseprite file
     description: "`{store, id}` of an item with `atlasAdapter: 'aseprite'`, the sheet exported split by layers: no layer named in the code."

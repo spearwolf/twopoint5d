@@ -18,7 +18,7 @@ combinesWith:
   - id: visibility
     why: "A sprite hidden by `Visible` is never picked: the click lands on what lies behind it."
   - id: stage-art
-    why: "`art.mesh` goes to the picker as it is, and `art.layerOf()` of the hit sprite names the layer of a painted scene under the pointer."
+    why: "`art.mesh` goes to a `SpritePicker` as it is, and `art.layerOf()` of the hit sprite names the layer under the pointer, pixel-exact through the clear parts of a layer."
 variants:
   - name: A click that hits
     description: A pick on the click, and the enemy the GPU drew under the pointer flashes; a click beside its body hits nothing.

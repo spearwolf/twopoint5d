@@ -15,7 +15,7 @@ combinesWith:
   - id: dynamic-atlas
     why: "The `texture` of a run-time atlas as the `colorMap`: labels, portraits and counters of every size in one mesh and one draw call, and a `redraw()` writes no sprite."
   - id: texture-classes
-    why: "`nearest` and `srgb` on the `colorMap`, and no `flipy`: every atlas of the library is read with `flipY = false`, and a colour map with `flipy` reads every frame from the wrong place."
+    why: "A `colorMap` of the sprites takes `nearest` and `srgb` and leaves `flipy` out: every atlas of the library is read with `flipY = false`, and with `flipy` every frame is read from the wrong place."
   - id: sprite-material
     why: "`textures`, `uniforms` and `placement` on the mesh go to the material it builds, and `setTexture()`, `setUniform()` and `touchTexture()` pass through to it."
 variants:

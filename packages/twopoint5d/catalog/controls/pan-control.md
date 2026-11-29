@@ -19,7 +19,7 @@ builds: [endless-2d-map]
 demos: [map2d-cam-visi, map2d-rect-visi]
 combinesWith:
   - id: tile-map
-    why: "`panControl.update()`, then `map2d.centerX` and `centerY` set from `panView`, every frame: the map scrolls under WASD."
+    why: "`panControl.update()`, then `map2d.centerX` and `centerY` set from `panControl.panView`, every frame: the map scrolls under WASD."
 variants:
   - name: Keys only
     description: "`disablePointer: true`: WASD pans, the mouse stays free for the orbit controls of the camera."

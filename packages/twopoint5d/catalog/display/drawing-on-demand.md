@@ -22,15 +22,15 @@ combinesWith:
   - id: camera-rig
     why: "`rig.step()` is a frame step as it stands: it answers `true` in the frames the camera moved, the end pose of a move included, so a camera that stands costs no draw."
   - id: frame-based-animations
-    why: "Animated frames play on the GPU by the uniform `time`: the step that writes it answers `'steady'`, and a room of looping fires is drawn at the steady rate rather than in every frame."
+    why: "The animations play on the GPU by the uniform `time`: the frame step that writes it answers `'steady'`, and a scene of looping fires is drawn at the steady rate."
   - id: animated-frames
-    why: "The sprite feature picks its frame by the uniform `time`: the step that writes `time` answers `'steady'`, and the torches of a room are drawn at the steady rate."
+    why: "`AnimatedFrames` picks its frame by the uniform `time`: the frame step that writes it answers `'steady'`, and a room of looping torches is drawn at the steady rate."
   - id: waves
-    why: "`wave()` moves by the same uniform `time`: a meadow in the wind is a step that answers `'steady'`."
+    why: "The wave moves by the uniform `time`: the frame step that writes it answers `'steady'`, and a meadow in the wind is drawn at the steady rate."
   - id: stage-director
     why: "`live: (stage) => !director.isFrozen(stage)` on the pacer: the torches of a level frozen under the pause menu ask for no frames."
   - id: stage-art
-    why: "`art.takeChanged()` is a frame step as it stands: a painted room that stands still costs no draw, and its strip of steam at 8 frames a second draws 8 frames a second."
+    why: "`art.takeChanged()` is the frame step of a `FramePacer` as it stands: a painted room that stands still costs no draw, and its strip of steam at 8 frames a second draws 8 frames a second."
 variants:
   - name: A scene that stands still
     description: Nothing is drawn until a change outside the frame loop says so through `invalidate()` — in the demo, a new stage plane picked in the panel.

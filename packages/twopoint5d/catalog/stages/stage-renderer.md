@@ -36,7 +36,7 @@ combinesWith:
   - id: stage-2d
     why: "The renderer hands each stage its size and pixel ratio, and the projection of the stage turns them into a view and a camera."
   - id: clear-stage
-    why: "A clear between two stages of the renderer — the depth by default —, so a HUD lies on top of the world whatever its depth."
+    why: "A `ClearStage` between two stages of the renderer clears what it names — the depth by default —, so a HUD lies on top of the world whatever its depth."
   - id: stages-of-your-own
     why: "Anything with a `name`, a `resize()`, an `updateFrame()` and a `renderTo()` is sized, ticked, ordered and drawn beside the stages of the library."
   - id: post-processing

@@ -32,11 +32,11 @@ combinesWith:
   - id: texture-store
     why: "An atlas item is enough: the store knows the json by its `meta.app`, and the item's own `frameBasedAnimations` are added beside the tags."
   - id: animation-frame-at
-    why: "The frame a tag shows at a time, read on the CPU, carries the slices of that frame: the hit box of the kick the GPU draws right now."
+    why: "The frame a tag shows at a time, answered on the CPU, carries its slices through `isAsepriteFrameData()`: the hit box of the kick the GPU draws right now."
   - id: anchor
-    why: "`setAnchorFromPivot()` stands a sprite on the pivot of its slice: the feet on the position."
+    why: "`setAnchorFromPivot()` reads the pivot of an Aseprite slice: a figure whose pivot marks the pixel under its feet stands on its position."
   - id: nine-slice
-    why: "`setSliceFrame()` with the name of a slice takes a panel and its border out of the center of a slice: a UI kit on one canvas, every panel by name."
+    why: "`setSliceFrame(frame, 'panel-stone')` takes a panel and its border out of the center of an Aseprite slice: a UI kit drawn on one canvas gives every panel by name."
 variants:
   - name: In a catalog
     description: An atlas item whose json Aseprite wrote; its tags become the animations of the item.

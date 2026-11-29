@@ -12,7 +12,7 @@ guide:
   - sprites.md#fade-and-flash
 combinesWith:
   - id: sprite-picking
-    why: "A hidden sprite is never picked: a click lands on what lies behind it."
+    why: "A sprite hidden by `Visible` is never picked: the click lands on what lies behind it."
   - id: nine-slice
     why: A closed window hides with its size and its border kept, and comes back as it was.
 variants:

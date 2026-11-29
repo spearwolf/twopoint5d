@@ -27,9 +27,9 @@ combinesWith:
   - id: grid-base
     why: "`gridBase()` in place of `QuadBase` gives the stages of a kind grid lines to move: a flag that waves, grass that bends."
   - id: writing-a-feature
-    why: "A feature of one's own goes into the list beside the built-in ones, and `defineSprite()` checks it against them."
+    why: "A feature of one's own is listed beside the built-in ones, and `defineSprite()` checks it against them: names, `requires`, the slots of one."
   - id: vertex-object-descriptions
-    why: "A base of one's own carries a vertex object description with `position` and `uv` and a `make()` on its `basePrototype`."
+    why: "A base of one's own carries a vertex object description with `position` and `uv` and a `make()` on its `basePrototype`, in place of `QuadBase`."
 variants:
   - name: Several kinds side by side
     description: One kind per sort of sprite, each with the data it needs — props turned by a quaternion, walkers by a yaw, footprints on the ground —, one mesh each.

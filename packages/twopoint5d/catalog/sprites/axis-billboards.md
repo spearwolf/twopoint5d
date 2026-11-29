@@ -14,11 +14,11 @@ combinesWith:
   - id: flat-sprites-and-billboards
     why: "It stands in for `BillboardPlacement` and every flat placement on a live material: one write shows the spherical billboards lean back where the axis billboards stay upright."
   - id: table-frame
-    why: "With `Yaw` and `tableFrame({views: 8})` reading a `FrameTable`, an enemy rendered from eight directions shows the side the camera sees while it stands upright."
+    why: "With `Yaw` and `tableFrame({views: 8})` reading a `FrameTable`, an enemy rendered from eight directions stands upright under an axis billboard and shows the side the camera sees."
   - id: shadows-and-reflections
-    why: "`ShadowPass` turns it to the light as any sprite, and `ReflectionPass` mirrors it across the ground into an upright quad that meets the sprite at its foot."
+    why: "`ShadowPass` throws the shadow of an upright billboard as of any sprite, and `ReflectionPass` mirrors it into an upright quad that meets it at its foot."
   - id: grid-base
-    why: "On `gridBase({columns: 1, rows: n})` under a `wave()`, plants stand upright towards the camera and bend in the wind."
+    why: "Under an axis billboard, plants on `gridBase({columns: 1, rows: n})` stand upright towards the camera and bend in the wind under a `wave()`."
 variants:
   - name: Upright along +Y
     description: "`AxisBillboardPlacement`, for a ground in XZ."

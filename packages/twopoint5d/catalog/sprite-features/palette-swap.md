@@ -16,9 +16,9 @@ combinesWith:
   - id: tint
     why: The swap runs before the tint, so a tint shades the swapped colours — and lifted above white, the chrome of a font blooms as its colours cycle.
   - id: texture-classes
-    why: "`nearest` keeps every texel of the art at its exact colour for the match, and the palette is a texture of data, read texel for texel."
+    why: "A palette swap matches exact colours: `nearest` on the art and on the palette, a texture of data, keeps every texel at its colour."
   - id: bitmap-text
-    why: "The glyphs of a text written into a kind with `PaletteSwap` cycle the colours of the font through the letters: the chrome of the sine scroller."
+    why: "`PaletteSwap` on the kind a text is written into cycles the colours of the font through the letters: the chrome of the sine scroller."
 variants:
   - name: Palette rows
     description: "Every sprite draws its art in a set of colours of its own, by its `paletteRow`."

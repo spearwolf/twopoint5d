@@ -13,7 +13,7 @@ guide:
   - sprites.md#showing-and-hiding-sprites
 combinesWith:
   - id: sprite-picking
-    why: A pick on the click names the sprite under the pointer, and its flash shows the hit.
+    why: "The pick names the sprite under the click, and a `setFlash()` on it shows the hit."
   - id: palette-swap
     why: A fade and a flash act on the swapped colours, so a hit flashes alike in every team colour.
   - id: tint

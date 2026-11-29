@@ -13,7 +13,7 @@ combinesWith:
   - id: animated-frames
     why: Every frame the shader picks mirrors alike, in every playback, so one sheet drawn facing right walks both ways.
   - id: anchor
-    why: The anchor mirrors with the image, so a fighter whose pivot lies off his middle keeps his body on his position when he turns.
+    why: "The anchor mirrors with the image, so a figure whose pivot lies off its middle keeps its body on its position when it turns."
   - id: waves
     why: "Under `flipY` the image hangs upside down and the bottom of the quad sways: a vine hanging from a ceiling."
 variants:

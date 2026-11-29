@@ -42,7 +42,7 @@ combinesWith:
   - id: drawing-on-demand
     why: "`live: (stage) => !director.isFrozen(stage)` on the pacer: the torches of a level frozen under the pause menu ask for no frames."
   - id: camera-rig
-    why: "`precompile()` with the stage in `layers` compiles for the kind of camera the stage draws with now, `rig.precompile()` the other kind: await one, then the other, and neither the first transition nor a lens change hitches."
+    why: "`StageDirector#precompile()` with the stage in `layers` compiles for the kind of camera the stage draws with now, `rig.precompile()` the other kind: await one, then the other, and neither the first transition nor a lens change hitches."
 variants:
   - name: From the menu into the game
     description: "`director.replace()` called with the title and the level puts the level into the slot of the title and leaves the other slots alone: a starfield in the bottom slot stays from the first frame to the last."

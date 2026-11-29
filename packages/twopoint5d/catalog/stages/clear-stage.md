@@ -11,7 +11,7 @@ guide:
   - stages.md#pitfalls
 combinesWith:
   - id: stage-renderer
-    why: "Between two stages of the renderer it clears what it names — the depth by default —, so a HUD lies on top of the world whatever its depth."
+    why: "A `ClearStage` between two stages of the renderer clears what it names — the depth by default —, so a HUD lies on top of the world whatever its depth."
 variants:
   - name: The depth alone
     description: "`new ClearStage()`: the stages after it lie on top of the ones before, and the picture of those stays."

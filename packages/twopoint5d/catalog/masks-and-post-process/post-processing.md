@@ -27,9 +27,9 @@ combinesWith:
   - id: stages-of-your-own
     why: "Under a composing pipeline a stage of your own takes part through `asPassNode()`; one without it is refused with a `TypeError` that names it."
   - id: stage-post-process
-    why: "A `Stage2D` with a `postProcess` hands the composing renderer the node of its look as its pass, so a look per stage and one effect over all of them go together."
+    why: "A `Stage2D` with a `postProcess` hands the composing renderer the node of its look as its pass, so one stage etched and a bloom over all of them go together."
   - id: stage-director
-    why: "A `StageRenderer` with a pipeline of its own goes into the stack as a layer, and the director composes its output like any other — a bloom of the level alone."
+    why: "A `StageRenderer` as a layer keeps its own pipeline — a bloom of the level alone —, composed by the director like any other layer."
   - id: stage-masks
     why: "`createMaskNode()` in a `buildOutputNode` of your own shows one pass only where another draws."
   - id: transition-effects-of-your-own

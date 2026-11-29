@@ -19,7 +19,7 @@ combinesWith:
   - id: atlas-frame
     why: "`setFrame()` with `tileSet.frame()` of a tile id puts a tile on a sprite: the copper bars of the sine scroller."
   - id: tile-map
-    why: "`TileSpritesFactory` takes the tile set: the id the data gives every cell of the map is a tile of the sheet."
+    why: "`TileSpritesFactory` takes a `TileSet`: the id the data gives a cell picks the tile of that id out of a grid sheet."
 variants:
   - name: In a catalog
     description: "An item with `tileSet: {tileWidth, tileHeight}` hands out `tileSet` and `texture`."

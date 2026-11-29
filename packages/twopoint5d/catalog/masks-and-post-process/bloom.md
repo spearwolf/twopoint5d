@@ -18,7 +18,7 @@ combinesWith:
   - id: tint
     why: "With `threshold: 1` only what is brighter than white blooms: a tint above 1 makes a neon sign or a saber glow, and everything at or below white stays sharp."
   - id: fade-and-flash
-    why: "A flash towards a color above white blooms under `threshold: 1`: a hit flash, or sabers that flare on the beat."
+    why: "A flash towards a colour above white blooms under `threshold: 1`: a hit flash, or sabers that flare on the beat."
   - id: post-processing
     why: "The builder is a `buildOutputNode` as it stands: on a `RenderPipeline` of the root it blooms everything, on the pipeline of a nested renderer one layer alone."
 variants:

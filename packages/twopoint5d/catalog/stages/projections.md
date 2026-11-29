@@ -31,11 +31,11 @@ combinesWith:
   - id: stage-2d
     why: "The projection builds the camera of the stage on the first resize with an area and places it on every resize; a new fit takes effect after `stage.needsUpdate = true`."
   - id: display
-    why: "Under a display `pixelZoom` the container counts pixels of the art, and `pixelSnap` makes every unit a whole number of them on top: the cheapest pixel-exact setup."
+    why: "Under a display `pixelZoom` the container counts pixels of the art, and `pixelSnap` on the projection makes every unit a whole number of them on top: the cheapest pixel-exact setup."
   - id: camera-rig
     why: "A viewpoint of the rig is given in the frame of the projection — `x` and `y` on the plane, then the distance —, so a resize or a new fit re-frames every pose by itself."
   - id: stage-art
-    why: "Handed `stage.projection`, a `StageArt` lies in its plane, and under a `ParallaxProjection` it reads `distanceToProjectionPlane` and draws every depth as painted at the rest of the camera."
+    why: "Handed `stage.projection`, a `StageArt` lies in the plane of the projection, and under a `ParallaxProjection` it reads `distanceToProjectionPlane` and draws every depth as painted at the rest of the camera."
 variants:
   - name: Orthographic
     description: "`OrthographicProjection`: everything as large as on the plane, and as fast — UI, tile maps, pixel art."

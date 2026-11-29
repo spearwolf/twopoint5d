@@ -52,7 +52,7 @@ combinesWith:
   - id: living-matte
     why: "Where a still gray texture is not enough, `matte()` takes a stage that moves as the gradient — ink that spreads, a noise that boils."
   - id: transition-effects-of-your-own
-    why: "An effect of your own goes into the same `effect` option and has the same handle, durations, easings and `precompile()`."
+    why: "An effect of your own takes the place of a built-in one in the `effect` option, with the same handle, durations, easings, events and `precompile()`."
 variants:
   - name: Crossfade and dip to a color
     description: "`crossfade()` for a pause menu that comes from nothing and goes into nothing, `dipToColor()` through black on the way back to the title."

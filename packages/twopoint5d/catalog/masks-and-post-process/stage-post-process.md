@@ -29,7 +29,7 @@ combinesWith:
   - id: stage-director
     why: "A layer with a look of its own, below a caption without one, and a transition that mixes two processed pictures; a frozen layer takes a new look without an update."
   - id: post-processing
-    why: "Under a composing renderer the stage hands in the node of its look as its pass, so one stage etched and a bloom over all of them go together."
+    why: "A `Stage2D` with a `postProcess` hands the composing renderer the node of its look as its pass, so one stage etched and a bloom over all of them go together."
 variants:
   - name: A layer with a look of its own
     description: "`build()` answers the node the stage draws instead of its scene pass — an etching, a night vision —, and the caption above keeps its colors."

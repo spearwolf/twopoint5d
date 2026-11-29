@@ -32,11 +32,11 @@ combinesWith:
   - id: axis-billboards
     why: "`ShadowPass` throws the shadow of an upright billboard as of any sprite, and `ReflectionPass` mirrors it into an upright quad that meets it at its foot."
   - id: segments
-    why: "`SegmentShadowPass` projects each segment as it lies, and `ReflectionPass` mirrors it in the plane; the other two refuse a kind of segments."
+    why: "`SegmentShadowPass` projects every segment onto the ground as it lies, and `ReflectionPass` mirrors it in the plane; the other two passes refuse a kind of segments."
   - id: draw-order
     why: A pass draws the slots of the sprites in their sorted order, so one sort before `update()` serves the sprites and their shadow.
   - id: writing-a-feature
-    why: "A pass of one's own is `definePass()` over features of one's own that bring no data: a mesh stage, a colour stage in `ColorOrder.Pass`, a placement."
+    why: "`definePass()` takes features without data — a mesh stage, a colour stage in `ColorOrder.Pass`, a placement —, so a shadow or a mirror image of one's own is a pass over features of one's own."
 variants:
   - name: A shadow turned to the light
     description: "`passes: [ShadowPass]`: every sprite turned to face the light, then projected onto the ground, so its shadow never thins to a line."

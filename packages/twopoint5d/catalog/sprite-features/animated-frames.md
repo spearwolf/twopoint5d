@@ -15,7 +15,7 @@ combinesWith:
   - id: frame-based-animations
     why: "The animsMap a `FrameBasedAnimations` bakes is the texture `AnimatedFrames` reads: a sprite holds the id `add()` answers and an `animOffset`."
   - id: drawing-on-demand
-    why: "The frames play by the uniform `time`: the frame step that writes it answers `'steady'`, and a room of looping torches is drawn at the steady rate."
+    why: "`AnimatedFrames` picks its frame by the uniform `time`: the frame step that writes it answers `'steady'`, and a room of looping torches is drawn at the steady rate."
   - id: flip
     why: Every frame the shader picks mirrors alike, in every playback, so one sheet drawn facing right walks both ways.
   - id: anchor

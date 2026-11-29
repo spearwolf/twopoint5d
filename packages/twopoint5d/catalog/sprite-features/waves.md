@@ -13,11 +13,11 @@ guide:
   - sprites.md#writing-a-feature
 combinesWith:
   - id: grid-base
-    why: "On `gridBase({columns: 1, rows: n})` every row line moves by its own weight, and the stem bends where on the quad it would only shear."
+    why: "Under `wave({weight: 'top'})` every row line of `gridBase({columns: 1, rows: n})` moves by its own weight: the stem bends where the quad would only shear."
   - id: drawing-on-demand
     why: "The wave moves by the uniform `time`: the frame step that writes it answers `'steady'`, and a meadow in the wind is drawn at the steady rate."
   - id: animated-frames
-    why: "`time` is shared: one `setUniform()` moves the wave and plays the animation."
+    why: "`time` is shared: one `setUniform()` plays the animation and moves the wave."
   - id: flip
     why: "Under `flipY` the image hangs upside down and the bottom of the quad sways: a vine hanging from a ceiling."
   - id: bitmap-text

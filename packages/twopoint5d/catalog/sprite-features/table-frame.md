@@ -16,7 +16,7 @@ combinesWith:
   - id: frame-table
     why: "The table is the `frameTable` texture a `FrameTable` bakes: `FrameTable.fromAtlas(atlas, /^card_/)` lays out the frames, and `indexOf()` answers the number to write."
   - id: axis-billboards
-    why: "With `Yaw` and `tableFrame({views: 8})`, an enemy rendered from eight directions stands upright under an axis billboard and shows the side the camera sees."
+    why: "With `Yaw` and `tableFrame({views: 8})` reading a `FrameTable`, an enemy rendered from eight directions stands upright under an axis billboard and shows the side the camera sees."
 variants:
   - name: A frame by number
     description: "`TableFrame` and `frameIndex`: a tile, a card, a digit the game picks."

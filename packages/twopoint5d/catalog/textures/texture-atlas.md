@@ -24,7 +24,7 @@ combinesWith:
   - id: atlas-frames-on-meshes
     why: The frames of any atlas, picked by a list of names or a pattern, repeat on a mesh of one's own.
   - id: instanced-quad-nodes
-    why: "The `getTexCoords()` of a frame and its diagonal flip, written per instance, are what `colorFromTextureByTexCoords()` samples in a material of one's own."
+    why: "The `getTexCoords()` of a frame and its diagonal flip, written per instance, are what `colorFromTextureByTexCoords()` samples in a material of one's own — turned TexturePacker frames included."
   - id: atlas-frame
     why: "`setFrame()` draws a frame of any atlas on a sprite, its turn and its trim margins included."
 variants:

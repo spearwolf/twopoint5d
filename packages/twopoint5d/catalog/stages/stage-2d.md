@@ -45,7 +45,7 @@ combinesWith:
   - id: stage-post-process
     why: "`stage.postProcess = look` gives the stage an effect of its own, drawn wherever the stage is drawn — as a layer of a director, under a composing renderer, as the stage of a mask."
   - id: stage-masks
-    why: "`StageMask.inWorldOf()` draws a mask scene through the camera of the stage at each draw: a flashlight cone that stays on the level while the camera moves."
+    why: "`StageMask.inWorldOf()` draws a scene of the mask through the camera of the `Stage2D` at each draw, so a flashlight cone stays on the joists of the level while the camera moves."
 variants:
   - name: A scene through a projection
     description: "`new Stage2D(projection)`: the projection builds the camera for the size of the container and places it again whenever that changes."

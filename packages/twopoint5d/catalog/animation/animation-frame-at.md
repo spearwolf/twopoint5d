@@ -13,9 +13,9 @@ combinesWith:
   - id: frame-based-animations
     why: "`animation()` hands the timing of a registered animation, and its `frames` the frame the answer is the index of."
   - id: aseprite-sheets
-    why: "The frame a tag shows at a time carries its slices: the hit box of the kick the GPU draws right now, read through `isAsepriteFrameData()`."
+    why: "The frame a tag shows at a time, answered on the CPU, carries its slices through `isAsepriteFrameData()`: the hit box of the kick the GPU draws right now."
   - id: stage-art
-    why: "A strip out of a packed atlas or of layer files, which carries no tag, steps a layer through its frames by a `set()` that writes the answer as the frame."
+    why: "A strip out of a packed atlas or of layer files, which carries no tag, steps a layer through its frames by `animationFrameAt()` and a `set()` that writes the answer as the frame."
 variants:
   - name: An animation of the library
     description: "`animationFrameAt(animations.animation(id), seconds)`, the index into its `frames`."

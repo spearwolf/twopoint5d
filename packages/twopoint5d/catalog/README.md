@@ -93,7 +93,10 @@ would be empty.
   `guide` where the guide has a section for it. An entry whose feature has no guide section leaves
   the field out.
 - **`combinesWith`.** It goes both ways: when one entry names another, the other names it back,
-  each with a `why` of its own — what the pair gives, seen from that entry.
+  each with a `why` — what the pair gives. One sentence that reads true from both entries may
+  stand on both sides. What may not is a mirror: the same point reworded only so that the two
+  sides differ. Write either the one shared sentence or two that each say what the pair gives
+  seen from their own entry.
 
 ## The body
 

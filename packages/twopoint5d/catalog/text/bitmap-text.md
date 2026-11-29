@@ -20,7 +20,7 @@ combinesWith:
   - id: waves
     why: "`wave({weight: 'uniform'})` on the kind of the glyphs bends a text written once on a sine: the sine scroller, the CPU writing one x per glyph."
   - id: palette-swap
-    why: "`PaletteSwap` on the kind of the glyphs cycles the colours of the font through the letters: the chrome of the sine scroller."
+    why: "`PaletteSwap` on the kind a text is written into cycles the colours of the font through the letters: the chrome of the sine scroller."
   - id: dynamic-atlas
     why: "`layoutText()` places the glyphs of a label drawn into a frame of a run-time atlas: a label of any length as one sprite, redrawn in place."
 variants:

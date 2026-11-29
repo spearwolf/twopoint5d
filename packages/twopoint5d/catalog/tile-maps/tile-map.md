@@ -41,7 +41,7 @@ combinesWith:
   - id: texture-store
     why: "`store.getAsync(id, ['tileSet', 'texture'])` hands out the tile set of a catalog item and the image that is the `colorMap` of the tile sprites."
   - id: pan-control
-    why: "`panControl.update()`, then `centerX` and `centerY` of the map set from its `panView`, every frame: the map scrolls under WASD."
+    why: "`panControl.update()`, then `map2d.centerX` and `centerY` set from `panControl.panView`, every frame: the map scrolls under WASD."
   - id: tile-map-parts-of-your-own
     why: "A data provider, a tile factory or a visibilitor of one's own takes the place of a built-in part, and the streaming around it stays."
   - id: spatial-hash-grid
