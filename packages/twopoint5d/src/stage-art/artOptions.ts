@@ -26,8 +26,9 @@ import {
  * split layers or a trimmed atlas —, or the same, already loaded, as an atlas and its texture. An
  * art of a store item follows it: a sheet parsed again under the id reaches the running art. With
  * `layers` the layers are loose: each takes the frames and the place its definition gives it.
- * `files` lists full-canvas PNGs of a paint tool, one per layer, bottom first, under `baseUrl`, or `File`s —
- * dropped on a page, named by their `name` and never fetched —: the art loads, trims and packs them itself. The art may be handed a promise of a source as well.
+ * `files` lists full-canvas PNGs of a paint tool, one per layer, bottom first, under `baseUrl`, or
+ * `File`s — dropped on a page, named by their `name` and never fetched —: the art loads, trims and
+ * packs them itself. The art may be handed a promise of a source as well.
  */
 export type StageArtSource =
   | {readonly store: TextureStore; readonly id: string; readonly layers?: readonly ArtLayerDef[]}

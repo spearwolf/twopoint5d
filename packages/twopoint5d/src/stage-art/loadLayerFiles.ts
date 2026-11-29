@@ -47,12 +47,12 @@ interface Decoded {
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : describeValue(error));
 
 /**
- * One load of the files of a files source (stage-art-layers.md §4.2): each file fetched — one request
- * per file, side by side —, decoded through `createImageBitmap()` and trimmed to its alpha box as it
- * lands, the picture in the box cropped out and the bitmap of the whole file closed at once — a file
- * without a pixel and a pivot marker keep nothing but their box —; once every file has landed or
- * failed, the pictures are packed into a `DynamicAtlas` of the next power of two that holds them and
- * closed. {@link drop} gives the load up.
+ * One load of the files of a files source (stage-art-layers.md §4.2): each url fetched — one request
+ * per file, side by side — and each `File` taken as it is, never fetched; each decoded through
+ * `createImageBitmap()` and trimmed to its alpha box as it lands, the picture in the box cropped out
+ * and the bitmap of the whole file closed at once — a file without a pixel and a pivot marker keep
+ * nothing but their box —; once every file has landed or failed, the pictures are packed into a
+ * `DynamicAtlas` of the next power of two that holds them and closed. {@link drop} gives the load up.
  */
 export class LayerFilesLoad {
   readonly #abort = new AbortController();
@@ -73,8 +73,8 @@ export class LayerFilesLoad {
   }
 
   /**
-   * Loads `files` under `baseUrl` and packs them — the atlas up to the limit of the device of
-   * `renderer`, 4096 while it is not known. Answers `undefined` once dropped. A file that fails is a
+   * Loads `files`, a url under `baseUrl` and a `File` as it is, and packs them: the atlas up to the
+   * limit of the device of `renderer`, 4096 while it is not known. Answers `undefined` once dropped. A file that fails is a
    * problem in its result; a set of pictures that does not fit into the largest atlas allowed is a
    * `refusal`, and nothing is packed.
    */
@@ -95,7 +95,8 @@ export class LayerFilesLoad {
     }
   }
 
-  // the file fetched, decoded, trimmed and its picture cropped out, or the problem that kept it out
+  // the file — fetched from its url, or the File itself — decoded, trimmed and its picture cropped out,
+  // or the problem that kept it out
   async #decode(entry: string | File, url: string): Promise<Decoded | string> {
     const file = layerFileName(entry);
     let blob: Blob;
