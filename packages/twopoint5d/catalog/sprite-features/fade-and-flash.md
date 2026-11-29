@@ -1,0 +1,58 @@
+---
+id: fade-and-flash
+title: Fade and flash
+topic: sprite-features
+since: 0.24.0
+exports: [Fade, FadeApi, Flash, FlashApi]
+builds: [boomer-shooter]
+demos: [platformer, boomer-shooter-corridor, ui-panels, sine-scroller]
+guide:
+  - sprites.md#fade-and-flash
+  - sprites.md#glow-emissive-sprites-with-bloom
+  - sprites.md#showing-and-hiding-sprites
+combinesWith:
+  - id: sprite-picking
+    why: A pick on the click names the sprite under the pointer, and its flash shows the hit.
+  - id: palette-swap
+    why: A fade and a flash act on the swapped colours, so a hit flashes alike in every team colour.
+  - id: tint
+    why: A tint multiplies and so only darkens or colours; a flash mixes towards its colour, so a hit turns white whatever the tint.
+variants:
+  - name: Spawn and death
+    description: "`fade` from 0 to 1 and back: the new ones fade in, the dead fade out."
+    demo: platformer
+  - name: A hit flash
+    description: "`setFlash(1, 1, 1, 1)` on the hit, and `flashAmount` fading back to 0 over a few frames."
+    demo: boomer-shooter-corridor
+  - name: A coloured flash
+    description: "`setFlash(r, g, b, amount)` in red for a wound, in green for a heal."
+    demo: ui-panels
+  - name: A flash that blooms
+    description: A flash towards a colour above white glows under a bloom — the light sabers of the demo, on the beat.
+    demo: sine-scroller
+---
+
+`Fade` multiplies the alpha of a sprite by its `fade`: spawning, dying, fog of war. `Flash` mixes its
+colour towards a flash colour by `flashAmount`, its alpha kept: a hit flash, a freeze, a damage
+blink — what a tint, which only multiplies, cannot do. Both are dynamic attributes, written per
+sprite and uploaded with every `update()`.
+
+## Good for
+
+- Enemies that flash white when hit and fade out when they die, in a shooter or a platformer.
+- Pickups and units that fade in where they spawn; fog of war over a map.
+- The portraits of a party that flash red for a wound and green for a heal.
+- Shadows that fade with their sprites: the masks of the passes run after both.
+
+## Not for
+
+- Hiding a sprite and showing it again: [Showing and hiding sprites](visibility.md), which draws no
+  fragment and writes no depth under any alpha test, on an opaque mesh as well.
+- A colour that shades the whole sprite: [Tint](tint.md).
+- A fade on an opaque mesh: a fade between 0 and 1 blends only with `transparent: true`, and sprites
+  that blend want an order — [Draw order](../sprites/draw-order.md).
+
+## Saves you from
+
+An alpha factor and a mix towards a colour written into a shader of one's own, white copies of the
+frames swapped in for a hit, and shadows that have to fade along.

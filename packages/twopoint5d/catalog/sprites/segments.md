@@ -15,6 +15,8 @@ combinesWith:
     why: "`SegmentShadowPass` projects every segment onto the ground as it lies, and `ReflectionPass` mirrors it in the plane."
   - id: grid-base
     why: "On `gridBase({columns: n, rows: 1})` every column line lies at its own point of the segment: a strip that a mesh stage of one's own bends into a lightning bolt."
+  - id: anchor
+    why: "`setAnchor(0.5, 1)` lays the foot of the image onto the segment: the planks of a rope bridge lie on their rope."
 variants:
   - name: In the plane
     description: "`SegmentPlacement`, or `segmentPlacement({facing: 'plane'})`, lays each segment into XY, its thickness to the left of its direction: the ropes of a 2D scene."
@@ -48,8 +50,9 @@ on the CPU.
 
 ## Not for
 
-- A bar with ends of a fixed size: `NineSlice` is refused next to a segment placement — a nine-slice
-  panel with `FlatPlacement`, turned by `Rotation`, or the ends drawn as sprites of their own.
+- A bar with ends of a fixed size: `NineSlice` is refused next to a segment placement — a [nine-slice
+  panel](../sprite-features/nine-slice.md) with `FlatPlacement`, turned by
+  [Rotation](../sprite-features/rotation-and-shear.md), or the ends drawn as sprites of their own.
 - A ribbon without a gap at its bends: two segments meet in a gap or an overlap on the outside of a
   bend — a mitred ribbon is a mesh of its own.
 - A frame repeated across a surface that is no segment — a road, a facade: [Atlas frames on

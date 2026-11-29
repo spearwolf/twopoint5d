@@ -13,6 +13,10 @@ guide:
 combinesWith:
   - id: draw-order
     why: "A `sortBy()` or a `sortByViewDepth()` between the draw and the read back changes nothing about the answer: the pick resolves the slot as it stood at the draw."
+  - id: fade-and-flash
+    why: "The pick names the sprite under the click, and a `setFlash()` on it shows the hit."
+  - id: visibility
+    why: "A sprite hidden by `Visible` is never picked: the click lands on what lies behind it."
 variants:
   - name: A click that hits
     description: A pick on the click, and the enemy the GPU drew under the pointer flashes; a click beside its body hits nothing.

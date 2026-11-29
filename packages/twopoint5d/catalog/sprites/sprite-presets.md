@@ -51,9 +51,10 @@ sprites of earlier versions.
 
 ## Not for
 
-- A sprite with one feature more — a flash, a palette swap, a nine-slice border, or a tint on an
-  animated sprite: a kind of one's own ([Sprite kinds](sprite-kinds.md)), the preset's list with the
-  feature added.
+- A sprite with one feature more — a [flash](../sprite-features/fade-and-flash.md), a [palette
+  swap](../sprite-features/palette-swap.md), a [nine-slice border](../sprite-features/nine-slice.md),
+  or a [tint](../sprite-features/tint.md) on an animated sprite: a kind of one's own ([Sprite
+  kinds](sprite-kinds.md)), the preset's list with the feature added.
 
 ## Saves you from
 

@@ -1,0 +1,57 @@
+---
+id: waves
+title: Waves — sway and sine scroller
+topic: sprite-features
+since: 0.24.0
+exports: [wave, WaveOptions]
+builds: [demo-effects]
+demos: [swaying-grass, sine-scroller]
+guide:
+  - sprites.md#waves-sway-and-scroller
+  - sprites.md#a-grid-base
+  - sprites.md#flip
+  - sprites.md#writing-a-feature
+combinesWith:
+  - id: grid-base
+    why: "On `gridBase({columns: 1, rows: n})` every row line moves by its own weight, and the stem bends where on the quad it would only shear."
+  - id: drawing-on-demand
+    why: "The wave moves by the uniform `time`: the frame step that writes it answers `'steady'`, and a meadow in the wind is drawn at the steady rate."
+  - id: animated-frames
+    why: "`time` is shared: one `setUniform('time', t)` moves the wave and plays the animation."
+  - id: flip
+    why: "Under `flipY` the image hangs upside down and the bottom of the quad sways: a vine hanging from a ceiling."
+variants:
+  - name: Sway
+    description: "`wave({weight: 'top'})`: the top moves, the foot stays — grass, reeds, flowers."
+    demo: swaying-grass
+  - name: Sine scroller
+    description: "`wave({weight: 'uniform'})` moves every glyph whole along y."
+    demo: sine-scroller
+  - name: Another axis
+    description: "`wave({weight: 'top', axis: 'z'})` moves the vertices along another axis of the mesh."
+---
+
+`wave()` moves the placed vertices of a sprite along an axis of the mesh by a sine of the time and of
+the sprite's instance position: one mesh stage, two looks. `wave({weight: 'top'})` sways grass,
+flags and seaweed, the top moving and the foot standing; `wave({weight: 'uniform'})` moves the whole
+sprite, the glyphs of a sine scroller. Amplitude, frequency and speed are uniforms of the mesh, and
+the CPU writes nothing per sprite.
+
+## Good for
+
+- A meadow, reeds or a kelp forest of hundreds of plants in one draw call, swaying out of step
+  across the field.
+- The sine scroller of a demo; a row of coins that bob.
+- Gusts of wind: the amplitude swelled now and then, one uniform for the whole field.
+- Plants whose shadows sway with them: a pass draws the mesh stages of the kind.
+
+## Not for
+
+- A phase or an amplitude per sprite, or a second motion beside the first: a kind takes one wave — a
+  mesh stage of one's own ([Writing a feature](writing-a-feature.md)).
+
+## Saves you from
+
+A position per sprite written by the CPU every frame, a phase from the position so the field does
+not sway in lockstep, a weight that keeps the foot on the ground and bends a grid, and shadows moved
+along with their plants.

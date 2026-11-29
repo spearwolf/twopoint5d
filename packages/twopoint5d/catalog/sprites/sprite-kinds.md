@@ -26,6 +26,8 @@ combinesWith:
     why: A preset is a kind as `defineSprite()` builds one, so a sprite with one feature more — a `Flash`, a palette — is the preset's list with that feature added.
   - id: grid-base
     why: "`gridBase({columns, rows})` in place of `QuadBase` gives the stages of a kind grid lines to move: a flag that waves, grass that bends."
+  - id: writing-a-feature
+    why: "A feature of one's own goes into the list beside the built-in ones, and `defineSprite()` checks it against them."
 variants:
   - name: Several kinds side by side
     description: One kind per sort of sprite, each with the data it needs — props turned by a quaternion, walkers by a yaw, footprints on the ground —, one mesh each.
@@ -61,7 +63,8 @@ sprite with one feature more is a sprite of another kind.
   billboards](flat-sprites-and-billboards.md)).
 - One hot loop over the sprites of many kinds: every kind brings a prototype of its own, and a
   loop over more than four of them turns megamorphic — keep a hot loop to the sprites of one kind.
-- A look no built-in feature draws: a feature of one's own, written with `defineFeature()`.
+- A look no built-in feature draws: a feature of one's own, written with `defineFeature()` —
+  [Writing a feature](../sprite-features/writing-a-feature.md).
 - A shape that is no quad and no grid of quads — a mitred ribbon, a terrain: a mesh of its own.
 
 ## Saves you from

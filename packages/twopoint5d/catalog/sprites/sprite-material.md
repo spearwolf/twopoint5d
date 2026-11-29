@@ -14,6 +14,8 @@ combinesWith:
     why: "The mesh builds the material from its `textures`, `uniforms` and `placement`, or takes one handed in as `material`, which then stays the page's."
   - id: frame-based-animations
     why: "The `animsMap` a `FrameBasedAnimations` bakes is a texture of the material, and one `setUniform('time', now)` a frame plays every animation of the mesh — a write that builds nothing."
+  - id: texture-color
+    why: "The `colorMap` that `TextureColor` samples is a texture of the material: another image of the same kind takes its place without a rebuild."
 variants:
   - name: Built by the mesh
     description: "`textures` and `uniforms` on `new FeatureSprites()`; the mesh passes `setTexture()` and `setUniform()` on."
@@ -43,8 +45,8 @@ anew.
 
 - Textures of different kinds alternated every frame — a nearest one, then a linear one: each
   change builds the graphs anew; two meshes, one per kind of texture.
-- A value per sprite: a uniform holds for every sprite of the material — an attribute, as `Tint` or
-  `Fade` bring one.
+- A value per sprite: a uniform holds for every sprite of the material — an attribute, as
+  [Tint](../sprite-features/tint.md) or [Fade](../sprite-features/fade-and-flash.md) bring one.
 
 ## Saves you from
 

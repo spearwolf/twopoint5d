@@ -18,6 +18,10 @@ combinesWith:
     why: "On `gridBase({columns: n, rows: 1})` every column line lies at its own point of the segment: a strip that a mesh stage of one's own bends into a lightning bolt."
   - id: axis-billboards
     why: "Under an axis billboard, plants on `gridBase({columns: 1, rows: n})` stand upright towards the camera and bend in the wind under a `wave()`."
+  - id: waves
+    why: "Under `wave({weight: 'top'})` every row line of `gridBase({columns: 1, rows: n})` moves by its own weight: the stem bends where the quad would only shear."
+  - id: nine-slice
+    why: "`NineSlice` moves the inner lines of `gridBase({columns: 3, rows: 3})` to the border of the frame: a panel whose border keeps its pixels."
 variants:
   - name: Grass that bends
     description: "`gridBase({columns: 1, rows: 8})` under a `wave()`: every row line moves by its own weight, and the stem curves where on the quad it would only shear."

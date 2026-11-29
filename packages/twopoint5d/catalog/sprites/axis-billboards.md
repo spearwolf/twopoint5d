@@ -13,7 +13,7 @@ guide:
 combinesWith:
   - id: flat-sprites-and-billboards
     why: "It stands in for `BillboardPlacement` and every flat placement on a live material: one write shows the spherical billboards lean back where the axis billboards stay upright."
-  - id: frame-table
+  - id: table-frame
     why: "With `Yaw` and `tableFrame({views: 8})` reading a `FrameTable`, an enemy rendered from eight directions shows the side the camera sees while it stands upright."
   - id: shadows-and-reflections
     why: "`ShadowPass` turns it to the light as any sprite, and `ReflectionPass` mirrors it across the ground into an upright quad that meets the sprite at its foot."

@@ -32,6 +32,8 @@ combinesWith:
     why: "`AnimatedSpriteKind` plays the baked animsMap as it stands: an `animId` and an `animOffset` per sprite, and the `time` uniform of the mesh."
   - id: sprite-material
     why: "The baked animsMap is a texture of the sprite material, and one `setUniform('time', now)` a frame plays every animation of the mesh without building anything."
+  - id: animated-frames
+    why: "`AnimatedFrames` reads the baked animsMap in a kind of one's own: an `animId` and an `animOffset` per sprite, beside a `Flip`, an `Anchor` or a palette."
 variants:
   - name: A loop
     description: The default playback, over a list of tile ids at one duration.

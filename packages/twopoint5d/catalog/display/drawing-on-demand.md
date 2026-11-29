@@ -19,6 +19,10 @@ guide:
 combinesWith:
   - id: frame-based-animations
     why: "Animated frames play on the GPU by the uniform `time`: the step that writes it answers `'steady'`, and a room of looping fires is drawn at the steady rate rather than in every frame."
+  - id: animated-frames
+    why: "The sprite feature picks its frame by the uniform `time`: the step that writes `time` answers `'steady'`, and the torches of a room are drawn at the steady rate."
+  - id: waves
+    why: "`wave()` moves by the same uniform `time`: a meadow in the wind is a step that answers `'steady'`."
 variants:
   - name: A scene that stands still
     description: Nothing is drawn until a change outside the frame loop says so through `invalidate()` — in the demo, a new stage plane picked in the panel.

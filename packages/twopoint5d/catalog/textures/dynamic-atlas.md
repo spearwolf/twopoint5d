@@ -23,6 +23,8 @@ combinesWith:
     why: "The frames of a run-time atlas are frames as any other: a table of them picks a label or an icon by number, and a frame `remove()` let go of is left out."
   - id: feature-sprites
     why: "The `texture` of the atlas is the `colorMap` of one `FeatureSprites`: every label, portrait and counter of the atlas in one mesh and one draw call."
+  - id: atlas-frame
+    why: "A frame of the atlas goes onto a sprite with `setFrame(frame)` as any other, and a `redraw()` in place writes no sprite."
 variants:
   - name: Labels redrawn in place
     description: "`redraw(name, source)` draws a counter anew at its size; the sprite that shows it is not written to."

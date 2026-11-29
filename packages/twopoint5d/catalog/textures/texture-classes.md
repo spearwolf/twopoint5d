@@ -20,6 +20,8 @@ combinesWith:
     why: "In an atlas whose packer pads or extrudes its frames, `mag-nearest` with mipmaps keeps a frame pixel-sharp up close and calm far away, and `sampleAtlasFrame()` takes explicit gradients so a repeated frame shows no seam."
   - id: feature-sprites
     why: "A `colorMap` of the sprites takes `nearest` and `srgb` and leaves `flipy` out: every atlas of the library is read with `flipY = false`, and with `flipy` every frame is read from the wrong place."
+  - id: palette-swap
+    why: "A palette swap matches exact colours: `nearest` on the art and on the palette, a texture of data, keeps every texel at its colour."
 variants:
   - name: Pixel art
     description: "`nearest` and `srgb` for every image of the art."
