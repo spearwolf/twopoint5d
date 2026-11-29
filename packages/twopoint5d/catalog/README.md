@@ -123,7 +123,10 @@ report, not every earlier one.
 ## Which entry owns an export
 
 - An event and its listener interface belong to the entry of the feature that raises it, even
-  where it goes out on another object.
+  where it goes out on another object. An event several classes raise goes to the entry where a
+  decider has to act on it — the contract a class of one's own must emit, or the one class that
+  raises it in practice; the other entries name it without claiming it, and the report names every
+  emitter.
 - An options type and a result type belong to the entry of the call that takes or returns them.
 - A feature is written by the task of the module its exports live in, even where the plan names it
   under another task's topic. Its entry carries the topic that fits the decider, and the report says

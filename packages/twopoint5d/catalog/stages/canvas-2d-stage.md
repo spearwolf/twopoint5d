@@ -19,7 +19,7 @@ guide:
   - stages.md#who-disposes-what
 variants:
   - name: A canvas of its own
-    description: "`new Canvas2DStage(renderer, width, height)` builds the canvas, and `dispose()` releases it."
+    description: "`new Canvas2DStage(renderer, width, height)` builds the canvas; `dispose()` releases what the stage built on it."
     demo: quadtree-playground
   - name: A canvas you hand in
     description: "`new Canvas2DStage(renderer, canvas)` shows a canvas that stays yours."
@@ -41,8 +41,9 @@ A `Canvas2DStage` shows a 2D canvas on a sprite in a stage of its own, fitted `'
 
 ## Not for
 
-- Labels, counters and portraits among sprites: [Atlases built at run time](../textures/dynamic-atlas.md)
-  — many drawings in one texture and one draw call, and only the changed cells uploaded.
+- Labels, counters and portraits among sprites: [Atlases built at run
+  time](../textures/dynamic-atlas.md) — many drawings in one texture and one draw call, and only the
+  changed cells uploaded.
 - A HUD of buttons and text the player clicks: HTML over the canvas.
 
 ## Saves you from

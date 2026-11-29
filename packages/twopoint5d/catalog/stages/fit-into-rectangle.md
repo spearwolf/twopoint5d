@@ -23,7 +23,7 @@ variants:
 `fitIntoRectangle()` answers how large a view is that fits into a container by the rules of the
 projections — `fill`, a `pixelZoom`, `contain` or `cover`, bounded by `minPixelZoom` and
 `maxPixelZoom`, rounded by `pixelSnap` —, and `calculateAnchorOffset()` places that view in the
-container by an anchor such as `'top center'`. Neither builds or touches a camera.
+container by an anchor such as `'top center'`. Neither builds nor touches a camera.
 
 ## Good for
 

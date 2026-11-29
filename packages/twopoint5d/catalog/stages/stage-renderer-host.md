@@ -40,11 +40,13 @@ as it does into a display's.
 
 ## Not for
 
-- A plain scene on a display: `new StageRenderer(display)` ([The stage renderer](stage-renderer.md));
-  a renderer with a host that a frame handler also draws draws every frame twice.
+- A plain scene on [a display](../display/display.md): `new StageRenderer(display)` ([The stage
+  renderer](stage-renderer.md)); a renderer with a host that a frame handler also draws draws every
+  frame twice.
 
 ## Saves you from
 
-A fork of the renderer that knows only `Display`, and an adapter that turns the frame loop of
-another app into resize and frame events with the props of a display, each subscription given back
-once the renderer leaves it.
+A frame handler in the loop of the other app that calls `renderer.render()` for every scene, and a
+resize hook there that sizes each camera — or, for a host, an adapter that turns that loop into
+resize and frame events with the props of a display, each subscription given back once the renderer
+leaves it.

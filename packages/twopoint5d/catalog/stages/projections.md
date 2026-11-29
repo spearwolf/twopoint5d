@@ -70,8 +70,10 @@ the parallax one larger in front of it and smaller behind.
   more of the world along the longer side.
 - A side-scroller whose backdrop layers scroll slower behind and faster in front by their depth
   alone, under a `ParallaxProjection`.
-- Pixel art beside smooth text, gradients or 3D, crisp at a fractional `devicePixelRatio` through
-  `pixelSnap` — the rope bridge and the platformer.
+- Pixel art crisp at a fractional `devicePixelRatio` through `pixelSnap`, drawn at the full pixel
+  ratio — the platformer.
+- Pixel art beside smooth text, gradients or a glow, the same way — the rope bridge under its
+  bloom.
 - Tile maps, UI and anything flat under an `OrthographicProjection`.
 - A room, a diorama or a level shown whole from one side by `framing()`, on a container of any
   shape.

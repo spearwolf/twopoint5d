@@ -41,7 +41,7 @@ combinesWith:
     why: "Anything with a `name`, a `resize()`, an `updateFrame()` and a `renderTo()` is sized, ticked, ordered and drawn beside the stages of the library."
 variants:
   - name: Layers in one frame
-    description: "`add(background).add(world).add(ui)`: one clear before the first stage, each stage drawn over the ones before it, all of them sharing the depth buffer."
+    description: "`setClearColor(…).add(background).add(world).add(ui)`: one clear before the first stage, each stage drawn over the ones before it, all of them sharing the depth buffer."
   - name: An order by name
     description: "`renderOrder = 'background,world,*,ui'` sorts the stages by their `name`, whatever the order of `add()`."
   - name: Nested renderers
@@ -56,8 +56,8 @@ variants:
 A `StageRenderer` draws a list of stages — `Stage2D`s, clears, nested renderers, stages of your
 own — one after another into the canvas or into a render target. Handed a display, it passes the
 size and the pixel ratio of the display on to every stage and updates and draws them on every
-frame; it clears the target once, before the first stage, and takes a post-processing pipeline
-where the picture needs one.
+frame. Its own clear — once `setClearColor()` turns it on — runs once, before the first stage, and
+it takes a post-processing pipeline where the picture needs one.
 
 ## Good for
 

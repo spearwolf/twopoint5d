@@ -50,6 +50,6 @@ authored for into the container. The source is read, never written.
 
 ## Saves you from
 
-Copying the world pose, the field of view or the zoom, near and far of a camera of the asset into the
-camera of the stage in every frame it changed, a fit of the authored aspect into a container of
+Copying the world pose, the field of view or the zoom, near and far of a camera of the asset into
+the camera of the stage in every frame it changed, a fit of the authored aspect into a container of
 another shape, and a new camera when the source changes its kind.

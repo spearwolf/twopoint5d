@@ -17,8 +17,9 @@ its own.
 
 ## Good for
 
-- The `now`, `deltaTime` and `rawDeltaTime` [a host of your own](../stages/stage-renderer-host.md) hands a `StageRenderer`, ticked from
-  the frame loop of an app you do not own.
+- The `now`, `deltaTime` and `rawDeltaTime` [a host of your
+  own](../stages/stage-renderer-host.md) hands a `StageRenderer`, ticked from the frame loop of an
+  app you do not own.
 - Game time that stops under a pause menu while the display keeps drawing the menu.
 - A simulation stepped outside the display, from timestamps you hand it.
 
