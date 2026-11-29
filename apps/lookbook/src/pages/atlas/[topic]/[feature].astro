@@ -176,6 +176,8 @@ const guideSections = await Promise.all(
       frame.title = media.dataset['liveTitle'] ?? 'demo';
       (event.currentTarget as HTMLButtonElement).hidden = true;
       media.append(frame);
+      // the button was focused and is hidden now; the demo the user asked for takes the keys
+      frame.focus();
       live = media;
     });
   }
