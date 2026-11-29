@@ -14,7 +14,10 @@ exports:
 builds: [boomer-shooter, parallax-scroller, racer-2-5d]
 demos: [platformer, boomer-shooter-corridor]
 guide:
-  - display.md#fullscreen
+  - display.md#a-fullscreen-button
+  - display.md#fullscreen-when-the-phone-turns-sideways
+  - display.md#without-native-fullscreen-the-pseudo-fallback
+  - display.md#which-element-goes-fullscreen
   - display.md#the-fullscreen
 combinesWith:
   - id: display
@@ -26,9 +29,9 @@ variants:
     description: "`onLandscape` enters on the turn and leaves on the turn back, or waits for the next tap where the browser wants one."
     demo: platformer
   - name: Sideways only
-    description: A landscape lock once in fullscreen, where the browser grants it.
+    description: "`orientationLock: 'landscape'` locks the screen once in fullscreen, where the browser grants it."
   - name: The pseudo fallback
-    description: Where the browser has no fullscreen for elements — the iPhone, an iframe without `allow="fullscreen"` — the target covers the viewport through CSS.
+    description: "`fallback: 'pseudo'` — where the browser has no fullscreen for elements, the iPhone or an iframe without `allow=\"fullscreen\"`, the target covers the viewport through CSS."
     demo: boomer-shooter-corridor
 ---
 
@@ -56,8 +59,7 @@ over the page where the browser offers no fullscreen for elements.
 
 ## Saves you from
 
-The user gesture the Fullscreen API demands, the race of a request and an exit the browser has not
-answered yet, Escape and the back gesture as changes of state, `screen.orientation.lock()` where it
-exists, the tap a turn of the phone has to wait for where the browser does not count the turn as a
-gesture, a fixed-position fallback that keeps the page from scrolling, and leaving all of it again
-in `dispose()`.
+A `fullscreenchange` listener that brings Escape and the back gesture to the button, the race of a
+request and an exit the browser has not answered yet, `screen.orientation.lock()` where it exists,
+a refused request reported once on the console — and, for `onLandscape`, the wait for the next
+tap —, and a fixed-position fallback that keeps the page from scrolling.

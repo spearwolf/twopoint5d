@@ -1,5 +1,3 @@
-- name: Chronometer
-  reason: The clock inside `Display` and `Canvas2DStage`. Every frame of a display carries `now`, `deltaTime` and `rawDeltaTime`, and the display pauses the clock with itself, so a decider reads time off the frame.
 - name: Stylesheets
   reason: The helper `Display` and `PanControl2D` install their few CSS rules with. Where the rules go is the `styleSheetRoot` option of the display.
 - name: getContentAreaSize

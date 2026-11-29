@@ -33,17 +33,21 @@ demos: [display-minimal, display-multi, sine-scroller]
 guide:
   - display.md#which-setup
   - display.md#pixel-art
+  - display.md#pixel-art-through-a-projection-pixelsnap
   - display.md#a-premium-display-every-device-pixel
   - display.md#the-settings-of-the-display
   - display.md#the-pixel-ratio-put-together
+  - display.md#the-defaults
+  - display.md#a-budget-of-pixels
   - display.md#the-canvas-after-dispose
   - stages.md#driving-the-frame-loop-yourself
+  - stages.md#a-host-of-your-own
 variants:
   - name: Pixel art at the resolution of the art
     description: "`pixelZoom` puts one pixel of the art into one pixel of the buffer, each a whole number of device pixels large, and the browser scales the canvas up."
     demo: sine-scroller
   - name: Every device pixel
-    description: "`maxPixelRatio: 0` lifts the bound of 2 and draws at the full ratio of the screen; a `resolutionScale` above 1 supersamples."
+    description: "`maxPixelRatio: 0` lifts the default bound of 2 and draws at the full ratio of the screen."
     demo: swaying-grass
   - name: A budget of pixels
     description: "`maxPixels` caps the drawing buffer whatever the screen, so a 4K monitor costs no more than a laptop."
@@ -51,7 +55,7 @@ variants:
     description: "`resize-to=\"window\"` on the canvas makes the window the size source."
     demo: display-minimal
   - name: Several displays on one page
-    description: Each display measures its own element — a canvas, or a container it builds its canvas in, padding and borders included.
+    description: Each display measures its own element — a canvas, or a container it builds its canvas in — inside its padding and borders, under either `box-sizing`.
     demo: display-multi
 ---
 
@@ -63,13 +67,13 @@ own resolution.
 
 ## Good for
 
-- Every scene of the library: a `StageRenderer` handed the display draws on its frames, with no
-  frame handler to write.
+- Every scene of the library runs through a display: a `StageRenderer` handed the display draws
+  on its frames, with no frame handler to write.
 - A canvas that fills the window, a panel of the page, or one cell of a grid of several displays.
 - Pixel art drawn at 320 × 180 and scaled up by the browser in whole device pixels — the cheapest
   frame there is.
-- Phones with a device pixel ratio of 3, where the default bound of 2 shades less than half the
-  pixels.
+- Phones with a device pixel ratio of 3, whose extra pixels the default bound of 2 does not pay
+  for.
 - A visual on a page that scrolls: no frames while the tab is hidden, and with
   `pauseOutsideViewport` none while the canvas is out of view.
 
@@ -82,15 +86,15 @@ own resolution.
   loop](fixed-timestep-loop.md).
 - A title screen or a room that stands still for minutes: [Drawing on demand](drawing-on-demand.md);
   the display alone draws every frame.
-- An app that keeps its own renderer — a classic `WebGLRenderer`, or a `WebGPURenderer` other code
-  still needs: the display refuses the first and adopts and disposes the second; drive a
-  `StageRenderer` from your own loop through a host of your own.
+- A `WebGPURenderer` that other code still needs: the display adopts and disposes the renderer it
+  is handed; drive a `StageRenderer` from your own loop through a host of your own.
+- An app on the classic `WebGLRenderer`: nothing in the library draws through one; `forceWebGL` on
+  the display gives WebGL 2 through a `WebGPURenderer`.
 
 ## Saves you from
 
-A `ResizeObserver` on the device-pixel content box, a media query on `devicePixelRatio` and the
-window's `resize`, with the bound of the ratio and the size of the drawing buffer worked out from
-them; a `requestAnimationFrame` loop with a frame cap that does not drift, a delta time without the
-pauses and cut against spikes, and a pause on `visibilitychange`; the async init of the renderer
-with its failure as an event; and handing the canvas to the next display after `dispose()`, its
-WebGL context brought back.
+A `ResizeObserver` on the device-pixel content box and a media query on `devicePixelRatio`, with
+the bound of the ratio and the size of the drawing buffer worked out from them; a
+`requestAnimationFrame` loop with a frame cap that does not drift and a delta time cut against
+spikes; a pause on `visibilitychange`; and handing the canvas to the next display after
+`dispose()`.

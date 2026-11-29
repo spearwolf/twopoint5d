@@ -8,13 +8,20 @@ builds: [adventure-escape-room, strategy-2-5d, website-visual]
 demos: [stage-art-aseprite, stage-art-depth, stage-art-machine]
 guide:
   - display.md#drawing-on-demand
+  - display.md#a-scene-that-stands-still
+  - display.md#a-motion-that-ends
+  - display.md#an-animation-that-never-ends
+  - display.md#a-layer-behind-an-overlay
+  - display.md#pitfalls-of-drawing-on-demand
   - display.md#the-steady-stride
+  - stages.md#driving-the-frame-loop-yourself
+  - stage-art.md#drawing-on-demand
 variants:
   - name: A scene that stands still
-    description: Nothing is drawn until an `invalidate()` after a change outside the frame loop — a click, a texture that arrived.
+    description: Nothing is drawn until a change outside the frame loop says so through `invalidate()` — in the demo, a new stage plane picked in the panel.
     demo: stage-art-aseprite
   - name: A motion that ends
-    description: A frame step answers whether it moved, and `untilSettled()` draws the frame of its end pose as well.
+    description: A frame step answers whether it moved, and the frame of the end pose is drawn as well.
     demo: stage-art-machine
   - name: An animation that never ends
     description: A step that answers `'steady'` is drawn at 30 frames a second, on a 60 Hz screen as on a 240 Hz one.
@@ -31,7 +38,7 @@ canvas keeps the picture of the frame before. Code that changes the picture says
 
 - A title screen, a menu or a room of a point-and-click game that stands still between clicks: no
   frame is drawn.
-- A room in which only a fire burns: drawn at 30 frames a second instead of every frame.
+- A room in which only a fire burns: drawn at the steady rate, not in every frame.
 - A door, a camera flight or a painted layer that moves now and then: every frame of the motion is
   drawn, the end pose included.
 - A page visual or a game on a laptop on battery, where every frame not drawn spares the CPU and
@@ -48,7 +55,7 @@ canvas keeps the picture of the frame before. Code that changes the picture says
 
 ## Saves you from
 
-A dirty flag every part of the app has to remember to set, a list of per-frame animations that each
-say whether they moved, the one frame more that draws the end pose of a motion, the redraw a resize
-or a tab coming back needs, and a stride for a 30-frame animation worked out from the measured rate
-of the screen.
+A dirty flag every part of the app has to remember to set, a list of per-frame animations that
+each answer whether they moved, the one frame more for the end pose of a motion, the redraw after a
+resize or a hidden tab, and a frame stride for a steady animation worked out from the measured
+refresh rate.

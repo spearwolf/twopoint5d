@@ -2,7 +2,7 @@
 
 The catalog is written for **deciders** — a developer or a coding agent choosing what to use: what
 a feature is for, when to reach for it and when not. It is no guide: how a feature is used, its
-options, defaults and limits stay in the guide section an entry links. Like a guide it describes
+options, limits and tuning stay in the guide section an entry links. Like a guide it describes
 the library as it is, and nothing else.
 
 ## Layout
@@ -78,23 +78,47 @@ A sheet per colour variant, or a shader of your own that looks each texel up in 
 `id`, `title`, `topic`, `since` and `exports` are required; leave out every other field that
 would be empty.
 
+- **`builds` and `assets`.** List a build only where the feature is a reason to pick it for that
+  build, not where the build merely uses it. A foundational entry — one every scene runs through —
+  lists the builds where one of its settings is the answer, and says in its first "Good for" bullet
+  that every scene runs through it. A feature that takes no art has no `assets`.
+- **`demos`.** Cite a demo whose source visibly uses the feature, not one that only carries its
+  export in the tags of its json. Check the wording of a variant against the source of its demo,
+  and never name a call the demo does not make.
+- **`guide`.** Every variant, and every precondition a "Not for" bullet states, has its anchor in
+  `guide` where the guide has a section for it. An entry whose feature has no guide section leaves
+  the field out, and the report of the task names the gap.
+
 ## The body
 
 - **The lead**, before the first heading: two or three sentences on what the feature is.
 - **Good for**: concrete situations — a game, a scene, a problem — not qualities.
 - **Not for**: what looks like a fit and is not, each with the entry to use instead as a relative
   link (`tint.md`, `../textures/texture-store.md`) — or, where the library has none, name what to
-  use instead, without a link.
-- **Saves you from**: what a developer would otherwise write by hand.
+  use instead, without a link. That escape is only for alternatives outside the library. An
+  alternative whose entry belongs to a topic not written yet is named without a link as well, and
+  the task report records it; the task that writes the other entry adds the link in both
+  directions.
+- **Saves you from**: what a developer would otherwise write by hand — one or two sentences, at most
+  about five pieces of work, each named as the code a developer would write (a `ResizeObserver`
+  with a bound on the pixel ratio, not "resize handling").
 
 These three `##` sections, in this order, and no others. No internals, tests, proposals or history:
-the code as it is. No option tables, signatures or defaults — the `guide` section owns them.
+the code as it is. No option tables and no signatures — the `guide` section owns them.
+
+**Defaults and values.** An entry may state a default that defines what the feature does — the
+frame rate it holds, the bound it applies — and the single option or call that turns a variant on,
+with its value where the value is the switch (`maxPixelRatio: 0`). It states no ranges, limits,
+tuning numbers or lists of options.
 
 ## Which entry owns an export
 
-- An event and its listener interface belong to the entry of the object that emits it.
+- An event and its listener interface belong to the entry of the feature that raises it, even
+  where it goes out on another object.
 - An options type and a result type belong to the entry of the call that takes or returns them.
-- `plumbing.yaml` is only for exports no decider ever picks, each with its reason:
+- `plumbing.yaml` is only for exports no decider ever picks — none with a use outside the
+  library's own classes. A public class one can construct, with TSDoc of its own, gets at least a
+  thin entry. Each plumbing export carries its reason:
 
   ```yaml
   - name: <export>
