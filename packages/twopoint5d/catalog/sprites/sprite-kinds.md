@@ -38,7 +38,7 @@ variants:
     description: "`SpriteOf<typeof Kind>` is the sprite handle, `FeatureSpritesOf<typeof Kind>` the type of a field that holds the mesh."
     demo: boomer-shooter-corridor
   - name: A base of one's own
-    description: "A `SpriteBase` — a vertex object description with `position` and `uv` and a `make()` that lays them out — in place of `QuadBase`."
+    description: "A `SpriteBase` — it carries a vertex object description with `position` and `uv` and a `make()` that lays them out — in place of `QuadBase`."
 ---
 
 `defineSprite()` merges a base — the geometry every sprite is drawn from, the quad by default — and

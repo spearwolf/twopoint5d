@@ -2,7 +2,8 @@
 id: stage-transitions
 title: Stage transitions — fades, wipes, irises and dissolves
 topic: director
-since: 0.24.0
+since: 0.25.0
+sinceIgnore: [fade]
 exports:
   - StageTransition
   - StageTransitionState

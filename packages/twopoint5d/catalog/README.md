@@ -67,6 +67,7 @@ A sheet per colour variant, or a shader of your own that looks each texel up in 
 | `title` | the feature in the words a decider uses |
 | `topic` | the directory of the file |
 | `since` | the first published version with the feature, or `unreleased` — see below |
+| `sinceIgnore` | names among `exports` that the changelog uses for something else in an older release, so `since` skips them — only for such a name, never to move a date one does not like |
 | `exports` | required, at least one: the exports of `src/index.ts` that make up the feature |
 | `assets` | the art a decider has that the feature takes: ids of `assets` in `kinds.yaml` |
 | `builds` | what a decider builds that the feature serves: ids of `builds` in `kinds.yaml` |
