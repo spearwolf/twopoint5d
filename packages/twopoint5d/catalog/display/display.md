@@ -42,6 +42,10 @@ guide:
   - display.md#the-canvas-after-dispose
   - stages.md#driving-the-frame-loop-yourself
   - stages.md#a-host-of-your-own
+  - display.md#what-keeps-pixel-art-crisp
+combinesWith:
+  - id: texture-classes
+    why: "Under a `pixelZoom`, `nearest` on every texture of the art keeps each texel a block of whole device pixels, where a linear filter would blur it into its neighbours."
 variants:
   - name: Pixel art at the resolution of the art
     description: "`pixelZoom` puts one pixel of the art into one pixel of the buffer, each a whole number of device pixels large, and the browser scales the canvas up."

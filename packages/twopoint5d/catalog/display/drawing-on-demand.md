@@ -16,6 +16,9 @@ guide:
   - display.md#the-steady-stride
   - stages.md#driving-the-frame-loop-yourself
   - stage-art.md#drawing-on-demand
+combinesWith:
+  - id: frame-based-animations
+    why: "Animated frames play on the GPU by the uniform `time`: the step that writes it answers `'steady'`, and a room of looping fires is drawn at the steady rate rather than in every frame."
 variants:
   - name: A scene that stands still
     description: Nothing is drawn until a change outside the frame loop says so through `invalidate()` — in the demo, a new stage plane picked in the panel.

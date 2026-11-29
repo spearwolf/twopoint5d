@@ -27,7 +27,6 @@ const PENDING_MODULES = new Set([
   'stage',
   'stage-art',
   'text',
-  'texture',
   'utils',
   'vertex-objects',
 ]);

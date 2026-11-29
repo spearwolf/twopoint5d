@@ -6,3 +6,5 @@
   reason: A type guard for three's classic `WebGLRenderer`, which the display and the stage layer refuse. Whether a display draws through WebGL 2 is `Display#isWebGLBackend`.
 - name: isWebGPURenderer
   reason: A type guard for three's `WebGPURenderer`. A display always draws with one, and `Display#isWebGPUBackend` tells its backend.
+- name: FrameBasedAnimDef
+  reason: The record a `FrameBasedAnimations` keeps of each animation; no public call takes or answers it. A caller reads an animation through `animation(nameOrId)`, which answers a `FrameBasedAnimationInfo`.
