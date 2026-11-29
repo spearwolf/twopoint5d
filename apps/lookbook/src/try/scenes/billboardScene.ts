@@ -5,7 +5,7 @@
 import {AxisBillboardPlacement, FeatureSprites} from '@spearwolf/twopoint5d';
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import {GridHelper, PerspectiveCamera, Scene} from 'three/webgpu';
-import {billboardReach, PLACEMENTS} from '../tryCode.js';
+import {billboardCamera, billboardReach, GROUND_COLORS, PLACEMENTS} from '../tryCode.js';
 import {createSprites, loadSpriteSetup} from './spriteSetup.js';
 import type {TryScene, TrySceneBuilder} from './types.js';
 
@@ -26,7 +26,7 @@ export const billboardScene: TrySceneBuilder = async ({renderer, input, assets, 
     owned.push(sprites);
 
     const reach = billboardReach(source, settings);
-    const grid = new GridHelper(4 * reach, 8);
+    const grid = new GridHelper(2 * reach, 8, Number(GROUND_COLORS[0]), Number(GROUND_COLORS[1]));
     owned.push({
       dispose() {
         grid.geometry.dispose();
@@ -42,11 +42,12 @@ export const billboardScene: TrySceneBuilder = async ({renderer, input, assets, 
     );
 
     const camera = new PerspectiveCamera(50, width / height || 1, 1, 40 * reach);
-    camera.position.set(0, source.height, Math.round(2.5 * reach));
+    const {position, target} = billboardCamera(source, settings);
+    camera.position.set(...position);
     const controls = new OrbitControls(camera, renderer.domElement);
     // the controls hold DOM listeners on the canvas: released with everything else
     owned.push(controls);
-    controls.target.set(0, Math.round(source.height / 2), 0);
+    controls.target.set(...target);
 
     const {speed} = settings;
     const tryScene: TryScene = {

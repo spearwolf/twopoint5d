@@ -265,6 +265,18 @@ describe('tryCode', () => {
       expect(code).toContain('sprite.setPosition(((i % 6) - 2.5) * 80, 0, (Math.floor(i / 6) - 1.5) * 80);');
     });
 
+    it('frames a row and a crowd of billboards from above, a single one level', () => {
+      const one = tryCode(fighter, with_(aseprite, {view: 'billboard'})).code;
+      expect(one).toContain('camera.position.set(0, 64, 160);');
+      expect(one).toContain('controls.target.set(0, 32, 0);');
+      const row = tryCode(fighter, with_(aseprite, {view: 'billboard', placement: 'row'})).code;
+      expect(row).toContain('camera.position.set(0, 147, 326);');
+      expect(row).toContain('new GridHelper(768, 8,');
+      expect(tryCode(fighter, with_(aseprite, {view: 'billboard', placement: 'crowd'})).code).toContain(
+        'camera.position.set(0, 231, 514);',
+      );
+    });
+
     it('lays out still sprites without animation offsets', () => {
       const {code} = tryCode(splotchs, with_(defaultSettings(splotchs), {placement: 'row'}));
       expect(code).toContain('sprite.setTexCoords(0, 0, 1, 1);');

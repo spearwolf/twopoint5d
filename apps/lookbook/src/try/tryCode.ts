@@ -376,6 +376,29 @@ function spriteLines(source: SpriteSource, settings: TrySettings, paletteRow: nu
 export const billboardReach = (source: {width: number; height: number}, settings: TrySettings): number =>
   Math.max(spriteReach(source, settings.placement).width, source.height);
 
+/** The dim colours of the ground grid of a billboard view: its centre lines, then the others. */
+export const GROUND_COLORS = ['0x39414f', '0x222833'] as const;
+
+/**
+ * Where the camera of a billboard view stands and looks. One sprite is framed at 2.5 times its larger
+ * side, level with its top; a row or a crowd is seen from above onto the ground, from as far as its
+ * width needs to fill about a stage of 16:10 (the quad of a 64 px art then stands 21 % of the stage high in
+ * a row, 13 % in a crowd) and the camera looks at the centre of the layout.
+ */
+export const billboardCamera = (
+  source: {width: number; height: number},
+  settings: TrySettings,
+): {position: [x: number, y: number, z: number]; target: [x: number, y: number, z: number]} => {
+  const target: [number, number, number] = [0, Math.round(source.height / 2), 0];
+  if (settings.placement === 'one') {
+    return {position: [0, source.height, Math.round(2.5 * Math.max(source.width, source.height))], target};
+  }
+  // the front row of a crowd stands 1.5 steps nearer than the centre, and looks that much wider
+  const nearer = settings.placement === 'crowd' ? 1.5 * stepOf(source.width) : 0;
+  const distance = Math.max(2.5 * source.height, 0.85 * spriteReach(source, settings.placement).width + nearer);
+  return {position: [0, Math.max(source.height, Math.round(0.45 * distance)), Math.round(distance)], target};
+};
+
 /** The rows of the palette of a swap: row 0 the art as painted, every row below with its hue turned further. */
 export const PALETTE_ROWS = 4;
 
@@ -468,15 +491,20 @@ function spriteScene(input: TryInput, settings: TrySettings, palette: readonly n
       '});',
     );
     const reach = billboardReach(source, settings);
-    body.push('', 'const scene = new Scene();', `scene.add(new GridHelper(${4 * reach}, 8), sprites);`);
+    const camera = billboardCamera(source, settings);
+    body.push(
+      '',
+      'const scene = new Scene();',
+      `scene.add(new GridHelper(${2 * reach}, 8, ${GROUND_COLORS[0]}, ${GROUND_COLORS[1]}), sprites);`,
+    );
     body.push(...spriteLines(source, settings, swaps ? settings.paletteRow : undefined));
     body.push(
       '',
       '// a camera to drag around the sprites',
       `const camera = new PerspectiveCamera(50, 1, 1, ${40 * reach});`,
-      `camera.position.set(0, ${source.height}, ${Math.round(2.5 * reach)});`,
+      `camera.position.set(${camera.position.join(', ')});`,
       'const controls = new OrbitControls(camera, display.canvas);',
-      `controls.target.set(0, ${Math.round(source.height / 2)}, 0);`,
+      `controls.target.set(${camera.target.join(', ')});`,
       '',
       'display.onResize(({width, height}) => {',
       '  camera.aspect = width / height;',

@@ -102,7 +102,7 @@ export async function loadSpriteSetup(
   owned: {dispose(): void}[],
 ): Promise<SpriteSetup> {
   if (input.kind === 'aseprite-layers' || input.kind === 'layer-files') {
-    throw new Error('spriteScene: layered art is shown as parallax, not as sprites');
+    throw new Error('The sprite and billboard views show no layered art; it is shown as parallax.');
   }
   const textures = new TextureFactory(renderer, ['nearest', 'srgb']);
   const colorMap = await textures.loadAsync(assets.urlOf(input.image.name));

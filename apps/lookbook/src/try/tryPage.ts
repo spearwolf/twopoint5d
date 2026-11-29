@@ -296,10 +296,17 @@ export function mountTryPage(root: HTMLElement): void {
     // the pixel zoom, and in the sprite view the fit: one control, as the two exclude each other
     const zoomOf = () => (s.fit ? 'fit' : String(s.pixelZoom));
     const zoom = {value: zoomOf()};
-    const zoomOptions: Record<string, string> = {off: '0', '1×': '1', '2×': '2', '3×': '3', '4×': '4'};
-    if (drop.views.includes('sprite')) zoomOptions['fit to the stage'] = 'fit';
-    const zoomControl = panel
-      .add(zoom, 'value', zoomOptions)
+    // the fit belongs to the sprite view: the billboard view has no stage to fit
+    const zoomOptions = (): Record<string, string> => ({
+      off: '0',
+      '1×': '1',
+      '2×': '2',
+      '3×': '3',
+      '4×': '4',
+      ...(s.view === 'sprite' ? {'fit to the stage': 'fit'} : {}),
+    });
+    let zoomControl = panel
+      .add(zoom, 'value', zoomOptions())
       .name('pixel zoom')
       .onChange((value: string) => {
         if (value === 'fit') {
@@ -313,7 +320,18 @@ export function mountTryPage(root: HTMLElement): void {
       });
     // what the sprites reach changed — another placement, frame, sequence or grid: the zoom follows
     let reach = JSON.stringify(reachOf(input, s));
+    let fitOffered = s.view === 'sprite';
     visibility.push(() => {
+      if ((s.view === 'sprite') !== fitOffered) {
+        fitOffered = s.view === 'sprite';
+        if (!fitOffered && s.fit) {
+          // a fit does not follow into a view without a stage to fit: the zoom the page opens with
+          delete s.fit;
+          s.pixelZoom = 2;
+        }
+        zoom.value = zoomOf();
+        zoomControl = zoomControl.options(zoomOptions());
+      }
       const next = JSON.stringify(reachOf(input, s));
       if (next === reach) return;
       reach = next;

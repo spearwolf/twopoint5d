@@ -34,7 +34,7 @@ const sprites = new FeatureSprites(AnimatedSpriteKind, {
 });
 
 const scene = new Scene();
-scene.add(new GridHelper(256, 8), sprites);
+scene.add(new GridHelper(128, 8, 0x39414f, 0x222833), sprites);
 
 // the quad is the untrimmed frame: the sourceSize of the sheet
 const sprite = sprites.createSprite()!;
