@@ -204,8 +204,8 @@ export function checkCatalog(input) {
     }
   }
 
-  // Every file a body link may reach: the entries and the README of the catalog.
-  const catalogFiles = new Set(['README.md', ...entries.map((entry) => entry.file)]);
+  // Every file a body link may reach: the entries of the catalog, and nothing else.
+  const catalogFiles = new Set(entries.map((entry) => entry.file));
 
   for (const {file, dir, data, lead, sections, body} of valid) {
     const fileName = file.slice(file.lastIndexOf('/') + 1);

@@ -391,11 +391,11 @@ describe('checkCatalog', () => {
     assert.deepEqual(checkCatalog(input), [`${FILE}: sections must be Good for, Not for, Saves you from`]);
   });
 
-  it('accepts a body link to a sibling entry, a README and a link with an anchor', () => {
+  it('accepts a body link to a sibling entry and a link with an anchor', () => {
     const input = validInput();
     input.exported.push({name: 'Other', module: 'display'});
     input.entries.push(secondEntry());
-    first(input).body = 'See [other](other.md), [again](other.md#part) and [the style](../README.md).\n';
+    first(input).body = 'See [other](other.md), [again](other.md#part).\n';
     assert.deepEqual(checkCatalog(input), []);
   });
 
@@ -409,7 +409,15 @@ describe('checkCatalog', () => {
   });
 
   it('refuses a body link that leaves the catalog', () => {
-    for (const target of ['../../docs/sprites.md', 'https://example.com', '/atlas/', '#good-for', 'image.png', 'README.md']) {
+    for (const target of [
+      '../../docs/sprites.md',
+      'https://example.com',
+      '/atlas/',
+      '#good-for',
+      'image.png',
+      'README.md',
+      '../README.md',
+    ]) {
       const input = validInput();
       first(input).body = `Lead [a](${target}).\n`;
       assert.deepEqual(checkCatalog(input), [`${FILE}: link ${target} is no catalog file`], target);
@@ -433,8 +441,7 @@ describe('checkCatalog', () => {
         dir: 'textures',
       },
     );
-    first(input).body =
-      'Lead [a](tint.md) [b](./tint.md) [c](../textures/texture-store.md) [d](tint.md#good-for) [e](../README.md).\n';
+    first(input).body = 'Lead [a](tint.md) [b](./tint.md) [c](../textures/texture-store.md) [d](tint.md#good-for).\n';
     assert.deepEqual(
       checkCatalog(input).filter((offence) => offence.includes(': link ')),
       [],

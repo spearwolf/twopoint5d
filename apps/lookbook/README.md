@@ -147,8 +147,9 @@ together.
    on GitHub; `DemoNavBar.astro` builds that link from the route, so the JSON carries
    none. A tag that starts with a capital letter names an export of
    `@spearwolf/twopoint5d`. `scripts/lookbook/demoMetadata.test.mjs` (`pnpm test:scripts`)
-   checks the tags, the tags of `data/tag-categories.json` and that `url` is the page's
-   route; a class from three.js needs an entry with its reason there.
+   checks the tags, the tags of `data/tag-categories.json`, that `url` is the page's
+   route and that a page which constructs a Display, a fullscreen Display or an
+   AdaptiveResolution carries the tag `Display`, `DisplayFullscreen` or `AdaptiveResolution`; a class from three.js needs an entry with its reason there.
    `_textured-sprites.json` shows the full pattern.
 4. Generate its card image: `pnpm lookbook:generate-previews --only=<name>` writes
    `public/images/demo-preview/<name>.webp`; see [Preview images](#preview-images).

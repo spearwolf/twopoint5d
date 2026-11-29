@@ -35,7 +35,7 @@ variants:
     description: "The labels and portraits of a `DynamicAtlas`, each shown with `setFrame()`."
     demo: ui-panels
   - name: Tiles of a grid sheet
-    description: "`setFrame(tileSet.frame(id))` shows a tile of a `TileSet`: the copper bars of the demo."
+    description: "`setFrame()` with `tileSet.frame()` of a tile id shows a tile of a `TileSet`: the copper bars of the demo."
     demo: sine-scroller
 ---
 

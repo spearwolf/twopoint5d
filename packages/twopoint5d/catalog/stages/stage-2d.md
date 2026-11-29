@@ -58,7 +58,7 @@ variants:
   - name: A rest at an angle
     description: "A listener of `OnStageCameraPlaced` turns the camera after every placement, so the tilt holds through every resize."
   - name: Per-frame code of the scene
-    description: "A listener of the stage for `OnStageUpdateFrame`, added with `on()`, runs once per frame with a camera, before the stage is drawn."
+    description: "`on(stage, OnStageUpdateFrame, …)` runs once per frame with a camera, before the stage is drawn."
     demo: ui-panels
 ---
 

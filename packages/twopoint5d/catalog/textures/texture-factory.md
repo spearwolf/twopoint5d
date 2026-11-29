@@ -19,7 +19,7 @@ variants:
     description: "`load()` of a url hands back an empty texture at once, which fills itself in; `loadAsync()` resolves with the texture or rejects."
     demo: display-minimal
   - name: A canvas, an image or a video at hand
-    description: "`create()` builds the texture of it, with the classes."
+    description: "`create()` builds the texture of it, with the classes it is given."
   - name: Classes on a texture there is
     description: "`update()` applies the classes and answers the texture."
 ---

@@ -17,7 +17,7 @@ combinesWith:
   - id: texture-store
     why: "An item with a `tileSet` builds the tile set, the atlas of its tiles and the texture from one image, with animations over its tiles beside them."
   - id: atlas-frame
-    why: "`setFrame(tileSet.frame(tileId))` puts a tile on a sprite: the copper bars of the sine scroller."
+    why: "`setFrame()` with `tileSet.frame()` of a tile id puts a tile on a sprite: the copper bars of the sine scroller."
   - id: tile-map
     why: "`TileSpritesFactory` takes the tile set: the id the data gives every cell of the map is a tile of the sheet."
 variants:

@@ -53,6 +53,7 @@ for (const target of ['build', 'typecheck']) {
 const appDir = path.join(repoRoot, 'apps/lookbook');
 const siteDir = path.join(appDir, 'src/site');
 
+// Limit of the resolver: it reads single-quoted `import … from` lines in the top-level `src/site/*.ts` only (biome enforces single quotes).
 /** @returns {string[]} workspace-relative files outside the app that the modules of src/site/ import */
 const importedFromOutsideTheApp = () => {
   const found = new Set();

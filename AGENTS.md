@@ -70,9 +70,9 @@ All from the repo root. Node `^24.16.0 || >=26.3.0` (no 25.x), pnpm `>=10.22.0` 
   `checkNameableTypes.mjs`, `nxCacheServer.mjs`, `runExclusive.mjs` and
   `auditInstalledDependencies.mjs` as child processes, one that checks the lookbook's
   vendored `rainbow-line` script, one that holds the tags and routes of the lookbook's
-  demo metadata to the library's exports, one that holds the lookbook's pages and URLs to a
+  demo metadata to the library's exports and the tags of what a page constructs, one that holds the lookbook's pages and URLs to a
   site served from the root, one that holds the links and tables of the guides, one that asks Nx
-  whether the site's build sees every guide and catalog file it reads, one that holds the
+  whether the site's build sees every guide and catalog file it reads and whether the lookbook's test and coverage targets see the out-of-app files its site modules import, one that holds the
   feature catalog under `packages/twopoint5d/catalog/` to the library's exports, the
   lookbook demos, the guides and the changelog, one that holds the preview images of the
   lookbook to its demos, ids and card size, one that holds the view-transition names of the lookbook's navbar to its

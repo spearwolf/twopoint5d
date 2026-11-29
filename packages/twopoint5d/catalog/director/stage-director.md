@@ -45,7 +45,7 @@ combinesWith:
     why: "`precompile()` with the stage in `layers` compiles for the kind of camera the stage draws with now, `rig.precompile()` the other kind: await one, then the other, and neither the first transition nor a lens change hitches."
 variants:
   - name: From the menu into the game
-    description: "`director.replace()` called with the title changes the slot of the title alone: a starfield in the bottom slot stays from the first frame to the last."
+    description: "`director.replace()` called with the title and the level puts the level into the slot of the title and leaves the other slots alone: a starfield in the bottom slot stays from the first frame to the last."
     demo: stage-transitions-game-menu
   - name: A pause menu over the frozen game
     description: "`push(menu, {below: 'freeze'})` stops the level on its last picture, at no cost, and `pop()` runs it on from the frame it stopped at."

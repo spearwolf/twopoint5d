@@ -50,7 +50,7 @@ variants:
     description: "`BillboardReflectionPass` keeps the mirror image facing the camera, as large as the sprite on screen."
     demo: vector-balls
   - name: A second light
-    description: "`definePass()` with `ShadowPass` spread in and other `uniformNames`: a copy of the pass whose uniforms have other names."
+    description: "`definePass()` with `ShadowPass` spread in, a `name` and `uniformNames` of its own: a copy of the pass whose uniforms have other names."
   - name: A pass left out for a frame
     description: "A `visible` hook, as `shadowFallsOnPlane` leaves the shadow out while the light is below the ground."
   - name: A pass of one's own

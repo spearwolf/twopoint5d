@@ -112,8 +112,8 @@ would be empty.
 
 These three `##` sections, in this order, and no others. No internals, tests, proposals or history:
 the code as it is. No option tables and no signatures — the `guide` section owns them, and the links
-to the guides go only there: a body links to other entries alone, and the check refuses any other
-target — a URL, an absolute path, a bare `#anchor`, a guide, an image. Links are written inline,
+to the guides go only there: a body links to other entries alone, and the check refuses every inline
+link whose target is not an entry — an absolute path, a bare `#anchor`, a guide, an image, a URL. Links are written inline,
 `[text](target)`; a reference-style definition (`[label]: target`) is refused, because the site maps
 inline links only.
 
