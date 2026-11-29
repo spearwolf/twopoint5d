@@ -99,6 +99,22 @@ export const FRAME_NUMBER_SUFFIX = '[-_ ]?\\d+(?:\\.\\w+)?$';
 
 const SEQUENCE_FRAME = new RegExp(`^(.*?)${FRAME_NUMBER_SUFFIX}`);
 
+// the natural order of names the library sorts frames by (numericOrder in stage-art/artSources.ts)
+const NUMERIC_ORDER = new Intl.Collator('en', {numeric: true});
+
+const stemOf = (name: string): string => {
+  const dot = name.lastIndexOf('.');
+  return dot < 0 ? name : name.slice(0, dot);
+};
+
+/**
+ * The order layer files go to the art in. A drop carries no paint order — the browser hands the files
+ * over as it likes —, and the art reads `<layer>-<n>` as a frame of `<layer>` only after the file of
+ * `<layer>` in the list: by name without the extension, numbers by value, so `motes` comes before
+ * `motes-1` and `motes-2` before `motes-10`, a layer before its `.pivot` marker.
+ */
+const byLayerName = (a: DroppedImage, b: DroppedImage): number => NUMERIC_ORDER.compare(stemOf(a.name), stemOf(b.name));
+
 /** The stems of the frame names with two or more numbers (`run-1`, `run-2` give `run`), first seen first. */
 const sequencesOf = (frameNames: string[]): string[] => {
   const counts = new Map<string, number>();
@@ -178,5 +194,5 @@ export function classifyDrop(files: readonly DroppedFile[]): TryInput | TryRefus
       `Layered art wants full-canvas images of one size: ${first.name} is ${first.width}×${first.height}, ${other.name} is ${other.width}×${other.height}.`,
     );
   }
-  return {kind: 'layer-files', images};
+  return {kind: 'layer-files', images: [...images].sort(byLayerName)};
 }

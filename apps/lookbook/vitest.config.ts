@@ -37,6 +37,7 @@ export default defineConfig({
         'src/try/classifyDrop.ts',
         'src/try/guessGrid.ts',
         'src/try/palette.ts',
+        'src/try/scenes/notice.ts',
         'src/try/settings.ts',
         'src/try/tryCode.ts',
       ],

@@ -156,18 +156,26 @@ meshes"). `only` and `layers` work on the layers of the files as on those of an 
 A `File` is an entry of the list as well, so a page where a visitor drops the exported PNGs needs no
 server: the art decodes each `File` through `createImageBitmap()`, never fetches it, and reads its
 `name` as it reads a file name — `wall@240.png`, `motes-1.png` and `coral.pivot.png` keep their
-meaning. The order is the order of the list, so sort what the drop hands you. `baseUrl` applies to
-the strings of the list alone, and a message names a `File` by its `name`.
+meaning. The order is the order of the list, and a drop carries none of its own, so sort what it
+hands you: by the name without the extension, numbers by value — `motes.png` before `motes-1.png`,
+which is a frame of `motes` only after it, and `motes-2.png` before `motes-10.png`. A plain
+`localeCompare()` of the names puts `motes-1.png` first and makes it a layer of its own. The stack
+of such a list is the order of the names; a page that knows the paint order lists the files in it.
+`baseUrl` applies to the strings of the list alone, and a message names a `File` by its `name`.
 
 ```ts check
 import {StageArt} from '@spearwolf/twopoint5d';
 
 declare const dropZone: HTMLElement;
 
+// by the name without the extension, numbers by value: a layer before its frames and its marker
+const byName = new Intl.Collator('en', {numeric: true});
+const stem = (file: File): string => file.name.replace(/\.[^.]*$/, '');
+
 dropZone.addEventListener('dragover', (event) => event.preventDefault());
 dropZone.addEventListener('drop', (event) => {
   event.preventDefault();
-  const files = [...(event.dataTransfer?.files ?? [])].sort((a, b) => a.name.localeCompare(b.name));
+  const files = [...(event.dataTransfer?.files ?? [])].sort((a, b) => byName.compare(stem(a), stem(b)));
   const art = new StageArt({files}, {name: 'dropped'});
   art.names; // named by file.name at once, as for urls
   void art.loaded;

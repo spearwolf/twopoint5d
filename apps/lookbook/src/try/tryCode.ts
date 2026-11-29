@@ -583,6 +583,25 @@ export function layeredCanvas(input: TryInput): {width: number; height: number} 
   }
 }
 
+/**
+ * The part of the canvas of layered art the parallax view fits into the stage: the canvas less the
+ * sway at either side, the height scaled with it, so that at depth 0 the camera never sways past an
+ * edge of the canvas. At most a quarter of the width goes at either side; a sway beyond that shows
+ * the edge.
+ */
+export function parallaxView(input: TryInput, sway: number): {width: number; height: number} {
+  const canvas = layeredCanvas(input);
+  const width = canvas.width - 2 * Math.min(sway, canvas.width / 4);
+  return {width, height: canvas.width > 0 ? Math.round((canvas.height * width) / canvas.width) : canvas.height};
+}
+
+/**
+ * The texture classes of an Aseprite sheet in the parallax view: fitted into the stage at any scale,
+ * the art is filtered linearly, as painted art is (textures guide). Layer files are packed into an
+ * atlas of the art's own, which filters linearly as well.
+ */
+export const LAYERED_TEXTURE = ['linear', 'srgb'] as const;
+
 /** How fast the camera of the parallax view sways: the factor of the seconds in its sine. */
 export const SWAY_RATE = 0.5;
 
@@ -596,7 +615,8 @@ export const stripFrameAt = (seconds: number, frameCount: number): number => Mat
 function parallaxScene(input: TryInput, settings: TrySettings): Scene {
   const lib = ['Display', 'OnStageUpdateFrame', 'ParallaxProjection', 'Stage2D', 'StageArt', 'StageRenderer'];
   const refs: string[] = [];
-  const {width, height} = layeredCanvas(input);
+  const canvas = layeredCanvas(input);
+  const {width, height} = parallaxView(input, settings.sway);
   const body: string[] = [''];
   // what the frame handler does besides the sway and the update
   const frame: string[] = [];
@@ -604,7 +624,8 @@ function parallaxScene(input: TryInput, settings: TrySettings): Scene {
     lib.push('AsepriteJson', 'TextureFactory');
     refs.push('textures/texture-factory', 'textures/aseprite-sheets');
     body.push(
-      "const textures = new TextureFactory(display.renderer!, ['nearest', 'srgb']);",
+      '// painted art, drawn at whatever scale the stage takes: filtered linearly',
+      `const textures = new TextureFactory(display.renderer!, [${LAYERED_TEXTURE.map(str).join(', ')}]);`,
       'const texture = await textures.loadAsync(IMAGE_URL);',
       'const [atlas] = AsepriteJson.parse(await (await fetch(JSON_URL)).json());',
       '',
@@ -614,7 +635,8 @@ function parallaxScene(input: TryInput, settings: TrySettings): Scene {
     );
   } else {
     body.push(
-      '// a layer per file, bottom first, named and placed in depth by its file name',
+      '// a layer per file, named and placed in depth by its file name. A drop keeps no paint order, so FILES runs',
+      '// by name, bottom first: reorder it to restack the layers (motes-1.png stays after motes.png)',
       'const art = new StageArt({files: FILES}, {projection: stage.projection, renderer: display.renderer});',
       'stage.scene.add(art);',
       '',
@@ -636,7 +658,9 @@ function parallaxScene(input: TryInput, settings: TrySettings): Scene {
   return {
     head: [],
     stage: [
-      '// the canvas of the art in view, one unit one artwork pixel',
+      width === canvas.width
+        ? '// the canvas of the art in view, one unit one artwork pixel'
+        : `// the canvas of the art, ${canvas.width} × ${canvas.height}, less the sway at either side: its edges stay out of view`,
       `const stage = new Stage2D(new ParallaxProjection('xy|bottom-left', {fit: 'contain', width: ${width}, height: ${height}}));`,
     ],
     body,

@@ -17,12 +17,13 @@ const IMAGE_URL = '/assets/drowned-platform.png';
 
 const display = new Display(document.querySelector('canvas')!);
 
-// the canvas of the art in view, one unit one artwork pixel
-const stage = new Stage2D(new ParallaxProjection('xy|bottom-left', {fit: 'contain', width: 960, height: 540}));
+// the canvas of the art, 960 × 540, less the sway at either side: its edges stay out of view
+const stage = new Stage2D(new ParallaxProjection('xy|bottom-left', {fit: 'contain', width: 864, height: 486}));
 // the stage clears the canvas every frame, or the frames would pile up
 new StageRenderer(display).setClearColor(new Color('#0a0c11'), 1).add(stage);
 
-const textures = new TextureFactory(display.renderer!, ['nearest', 'srgb']);
+// painted art, drawn at whatever scale the stage takes: filtered linearly
+const textures = new TextureFactory(display.renderer!, ['linear', 'srgb']);
 const texture = await textures.loadAsync(IMAGE_URL);
 const [atlas] = AsepriteJson.parse(await (await fetch(JSON_URL)).json());
 

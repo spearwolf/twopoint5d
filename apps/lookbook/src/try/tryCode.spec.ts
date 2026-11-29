@@ -4,7 +4,7 @@ import {classifyDrop, type DroppedFile, type TryInput} from './classifyDrop.js';
 import type {GridGuess} from './guessGrid.js';
 import {paletteRows} from './palette.js';
 import {defaultSettings, type TrySettings} from './settings.js';
-import {CATALOG_REFS, PALETTE_ROWS, spriteChoice, spriteReach, tryCode} from './tryCode.js';
+import {CATALOG_REFS, layeredCanvas, PALETTE_ROWS, parallaxView, spriteChoice, spriteReach, tryCode} from './tryCode.js';
 import {Color, SRGBColorSpace} from 'three/webgpu';
 
 const asset = (path: string): unknown =>
@@ -417,6 +417,41 @@ describe('spriteChoice', () => {
 
   it('refuses layered art, which shows no sprites', () => {
     expect(() => spriteChoice(drowned, defaultSettings(drowned))).toThrow(/shows no sprites/);
+  });
+});
+
+describe('layeredCanvas', () => {
+  it('reads the canvas of an Aseprite sheet split by layers from the sourceSize of its frames, not the sheet', () => {
+    // meta.size of drowned-platform.json is the packed sheet, 2868 × 772
+    expect(layeredCanvas(drowned)).toEqual({width: 960, height: 540});
+  });
+
+  it('takes the size of the files for layer files', () => {
+    expect(layeredCanvas(layerFiles)).toEqual({width: 1280, height: 800});
+  });
+
+  it('refuses art without layers', () => {
+    expect(() => layeredCanvas(fighter)).toThrow(/holds no layered art/);
+  });
+});
+
+describe('parallaxView', () => {
+  it('leaves the sway out at either side, the height scaled with the width', () => {
+    expect(parallaxView(drowned, 48)).toEqual({width: 864, height: 486});
+    expect(parallaxView(layerFiles, 0)).toEqual({width: 1280, height: 800});
+  });
+
+  it('keeps at least half the width, and writes that into the code', () => {
+    expect(parallaxView(drowned, 400)).toEqual({width: 480, height: 270});
+    const {code} = tryCode(drowned, with_(defaultSettings(drowned), {sway: 400}));
+    expect(code).toContain("{fit: 'contain', width: 480, height: 270}");
+  });
+
+  it('writes the plain canvas comment where nothing sways', () => {
+    const {code} = tryCode(layerFiles, with_(defaultSettings(layerFiles), {sway: 0}));
+    expect(code).toContain(
+      "// the canvas of the art in view, one unit one artwork pixel\nconst stage = new Stage2D(new ParallaxProjection('xy|bottom-left', {fit: 'contain', width: 1280, height: 800}));",
+    );
   });
 });
 

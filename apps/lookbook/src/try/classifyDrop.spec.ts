@@ -170,6 +170,36 @@ describe('classifyDrop', () => {
     expect(classifyDrop([pic('a.png'), pic('b.webp')])).toEqual({kind: 'layer-files', images: [img('a.png'), img('b.webp')]});
   });
 
+  it('puts layer files in the order the art reads frames and markers in, whatever order the drop has', () => {
+    const dropped = [
+      'wall@240.png',
+      'motes-10.png',
+      'tag.pivot.png',
+      'motes-2.png',
+      'coral.pivot.png',
+      'motes-1.png',
+      'tag.png',
+      'motes.png',
+      'coral-empty.png',
+      'coral.png',
+    ];
+    const result = classifyDrop(dropped.map((name) => pic(name)));
+    if (result.kind !== 'layer-files') throw new Error(`expected layer files, got ${result.kind}`);
+    // a layer before its -n frames and its .pivot marker, the numbers by value
+    expect(result.images.map(({name}) => name)).toEqual([
+      'coral.png',
+      'coral-empty.png',
+      'coral.pivot.png',
+      'motes.png',
+      'motes-1.png',
+      'motes-2.png',
+      'motes-10.png',
+      'tag.png',
+      'tag.pivot.png',
+      'wall@240.png',
+    ]);
+  });
+
   it('refuses images of different sizes', () => {
     expect(classifyDrop([pic('a.png', 64, 32), pic('b.png', 16, 16)])).toEqual({
       kind: 'refused',

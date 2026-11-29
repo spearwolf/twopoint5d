@@ -18,8 +18,8 @@ const catalog = Object.fromEntries(
   }),
 );
 
-// every file of the specimen shelf, bottom first: the order of the list is the stacking order, the one
-// thing a folder of PNGs does not keep (the demo stage-art-layer-files lists them the same way)
+// every file of the specimen shelf. The page stacks layer files by name, as it does a visitor's drop,
+// which carries no paint order (classifyDrop.ts); the code panel's FILES can be reordered to restack
 const SHELF = [
   'wall@240',
   'sunlight',
