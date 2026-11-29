@@ -6,6 +6,7 @@
   "tags": [
     "StageMask",
     "StageDirector",
+    "Display",
     "Stage2D",
     "ParallaxProjection",
     "OrthographicProjection",

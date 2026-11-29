@@ -7,6 +7,8 @@
     "FeatureSprites",
     "AnimatedFrames",
     "AsepriteJson",
+    "Display",
+    "DisplayFullscreen",
     "TextureStore",
     "FrameBasedAnimations",
     "Flip",

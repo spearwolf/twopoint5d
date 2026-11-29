@@ -6,6 +6,7 @@
   "tags": [
     "StageDirector",
     "StageTransition",
+    "Display",
     "Stage2D",
     "crossfade",
     "dipToColor",

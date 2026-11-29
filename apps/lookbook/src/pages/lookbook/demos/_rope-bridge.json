@@ -13,6 +13,7 @@
     "Anchor",
     "Tint",
     "createBloomOutputNodeBuilder",
+    "Display",
     "Stage2D",
     "OrthographicProjection",
     "TextureStore",

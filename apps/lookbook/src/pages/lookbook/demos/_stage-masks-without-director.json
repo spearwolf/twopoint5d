@@ -6,6 +6,7 @@
   "tags": [
     "createMaskNode",
     "StageRenderer",
+    "Display",
     "Stage2D",
     "FeatureSprites",
     "TexturedSpriteKind",

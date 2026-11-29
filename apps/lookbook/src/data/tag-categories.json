@@ -110,6 +110,8 @@
       "tagId": "display-stage-projections",
       "includeTags": [
         "Display",
+        "DisplayFullscreen",
+        "AdaptiveResolution",
         "OrthographicProjection",
         "ParallaxProjection",
         "CameraProjection",

@@ -8,6 +8,7 @@
     "matte",
     "StageDirector",
     "StageTransition",
+    "Display",
     "Stage2D",
     "StageRenderer",
     "masks",

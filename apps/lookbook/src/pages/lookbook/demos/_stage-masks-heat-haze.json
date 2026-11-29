@@ -9,6 +9,7 @@
     "StageDirector",
     "StageTransition",
     "StageTransitionEffect",
+    "Display",
     "Stage2D",
     "masks",
     "transitions",

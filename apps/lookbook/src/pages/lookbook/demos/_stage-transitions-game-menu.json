@@ -6,6 +6,7 @@
   "tags": [
     "StageDirector",
     "StageRenderer",
+    "Display",
     "Stage2D",
     "OrthographicProjection",
     "crossfade",

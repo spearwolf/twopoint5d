@@ -16,6 +16,8 @@
     "TexturePackerJson",
     "TextureStore",
     "texture-atlas",
+    "Display",
+    "AdaptiveResolution",
     "Stage2D",
     "StageRenderer",
     "createBloomOutputNodeBuilder",

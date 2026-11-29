@@ -18,6 +18,8 @@
     "Fade",
     "Tint",
     "createBloomOutputNodeBuilder",
+    "Display",
+    "DisplayFullscreen",
     "Stage2D",
     "StageRenderer",
     "TextureStore",

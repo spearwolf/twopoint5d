@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import path from 'node:path';
 import {describe, it} from 'node:test';
 import {fileURLToPath} from 'node:url';
 import {libraryExports} from '../shared/libraryExports.mjs';
-import {listDemoPages, listLookbookDemos} from './lookbookDemos.mjs';
+import {demosDir, listDemoPages, listLookbookDemos} from './lookbookDemos.mjs';
 
 // Every tag of a lookbook demo that starts with a capital letter advertises a class, a
 // function or a type of the library, and a reader will search for that name. This spec
@@ -19,6 +20,17 @@ const FROM_THREE = new Map([
     'the three.js class the post-processing demos build their pipeline from; the library extends it as RootRenderPipeline',
   ],
 ]);
+
+// What a demo page constructs, and the tag a reader searching for it expects on the demo.
+const CONSTRUCTED = [
+  {pattern: /\bnew Display\(/, what: 'a Display', tag: 'Display'},
+  {
+    pattern: /\bnew AdaptiveResolution\(|\bnew Display\([^;]*\badaptiveResolution:/s,
+    what: 'an AdaptiveResolution',
+    tag: 'AdaptiveResolution',
+  },
+  {pattern: /\bnew Display\([^;]*\bfullscreen:/s, what: 'a fullscreen Display', tag: 'DisplayFullscreen'},
+];
 
 const isNamed = (tag) => exported.has(tag) || FROM_THREE.has(tag);
 const isCapitalised = (tag) => /^[A-Z]/.test(tag);
@@ -69,5 +81,23 @@ describe('the metadata of the lookbook demos', () => {
     }
 
     assert.deepEqual(offenders, [], 'every tag is listed in one category once, and a capitalised one names an export');
+  });
+
+  it('tags what the page constructs', () => {
+    const offenders = [];
+
+    for (const {id, json} of metadata) {
+      const source = fs.readFileSync(path.join(demosDir, `${id}.astro`), 'utf8');
+      for (const {pattern, what, tag} of CONSTRUCTED) {
+        if (pattern.test(source) && !(json.tags ?? []).includes(tag))
+          offenders.push(`${id}: constructs ${what}, tag ${tag} missing`);
+      }
+    }
+
+    assert.deepEqual(
+      offenders,
+      [],
+      'a demo that constructs a Display, its fullscreen or an AdaptiveResolution carries the tag of it',
+    );
   });
 });

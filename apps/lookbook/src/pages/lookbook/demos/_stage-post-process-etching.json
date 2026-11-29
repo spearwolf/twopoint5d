@@ -5,6 +5,7 @@
   "url": "/lookbook/demos/stage-post-process-etching",
   "tags": [
     "StagePostProcess",
+    "Display",
     "Stage2D",
     "StageDirector",
     "StageTransition",

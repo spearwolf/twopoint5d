@@ -17,6 +17,7 @@
     "TexturedSpriteKind",
     "AsepriteJson",
     "TextureStore",
+    "Display",
     "Stage2D",
     "OrthographicProjection",
     "texture-atlas",
