@@ -90,8 +90,8 @@ describe('defaultSettings', () => {
     expect(settings.animation).toBeUndefined();
   });
 
-  it('shows layered art as parallax', () => {
-    expect(defaultSettings(layers)).toEqual({...common, view: 'parallax'});
-    expect(defaultSettings(files)).toEqual({...common, view: 'parallax'});
+  it('shows layered art as parallax, fitted into the stage without a pixel zoom', () => {
+    expect(defaultSettings(layers)).toEqual({...common, view: 'parallax', pixelZoom: 0});
+    expect(defaultSettings(files)).toEqual({...common, view: 'parallax', pixelZoom: 0});
   });
 });

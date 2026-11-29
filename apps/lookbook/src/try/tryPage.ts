@@ -9,13 +9,18 @@ import {classifyDrop, type DroppedImage, type TryInput} from './classifyDrop.js'
 import {type GridGuess, guessGrid} from './guessGrid.js';
 import {type DropAssets, readDrop} from './readDrop.js';
 import {billboardScene} from './scenes/billboardScene.js';
+import {parallaxScene} from './scenes/parallaxScene.js';
 import {spriteScene} from './scenes/spriteScene.js';
 import type {TryScene, TrySceneBuilder} from './scenes/types.js';
 import {defaultSettings, type TrySettings, type TryView, viewsFor} from './settings.js';
 import {CLEAR_COLOR, PALETTE_ROWS, spriteChoice, spriteReach, tryCode} from './tryCode.js';
 
 /** The views the page can draw so far; `viewsFor()` is filtered by them. */
-const BUILDERS: Partial<Record<TryView, TrySceneBuilder>> = {sprite: spriteScene, billboard: billboardScene};
+const BUILDERS: Partial<Record<TryView, TrySceneBuilder>> = {
+  sprite: spriteScene,
+  billboard: billboardScene,
+  parallax: parallaxScene,
+};
 
 // how long the settings rest before the scene is built anew, in ms
 const DEBOUNCE = 150;
@@ -34,6 +39,9 @@ const KIND_LABELS: Record<TryInput['kind'], string> = {
   texturepacker: 'a TexturePacker atlas',
   'layer-files': 'layered art',
 };
+
+// the most files the summary under the stage names one by one
+const SUMMARY_NAMES = 4;
 
 // the option of the animation picker that stands for no tag or sequence: every frame, or one frame
 const NO_ANIMATION = '\u0000';
@@ -188,7 +196,10 @@ export function mountTryPage(root: HTMLElement): void {
     );
     const names = imagesOf(drop.input).map((image) => image.name);
     if ('jsonName' in drop.input) names.unshift(drop.input.jsonName);
-    summaryEl.textContent = `${names.join(' + ')} — ${KIND_LABELS[drop.input.kind]}, shown as ${VIEW_LABELS[settings.view]}`;
+    // a drop of many layer files names its first and last file; the code panel lists them all
+    const files =
+      names.length > SUMMARY_NAMES ? `${names.length} files, ${names[0]} … ${names[names.length - 1]}` : names.join(' + ');
+    summaryEl.textContent = `${files} — ${KIND_LABELS[drop.input.kind]}, shown as ${VIEW_LABELS[settings.view]}`;
   };
 
   copyButton.addEventListener('click', () => {
@@ -250,7 +261,9 @@ export function mountTryPage(root: HTMLElement): void {
     if (previous && previous.drop !== drop) releaseUnused(previous.drop);
     if (previous?.drop !== drop) buildGui(drop);
     writeCode(drop, settings);
-    hideAlert(started);
+    // what the scene left out of the drop stays in the message line while the scene is shown
+    if (scene.notice !== undefined) showAlert(scene.notice);
+    else hideAlert(started);
     root.dataset['state'] = 'shown';
   }
 
@@ -322,6 +335,9 @@ export function mountTryPage(root: HTMLElement): void {
     let reach = JSON.stringify(reachOf(input, s));
     let fitOffered = s.view === 'sprite';
     visibility.push(() => {
+      // the parallax view fits the art into the stage at whatever scale that takes: a zoom there would
+      // only lower the resolution, so it offers none
+      zoomControl.show(s.view !== 'parallax');
       if ((s.view === 'sprite') !== fitOffered) {
         fitOffered = s.view === 'sprite';
         if (!fitOffered && s.fit) {
@@ -464,7 +480,7 @@ export function mountTryPage(root: HTMLElement): void {
     }
     const views = viewsFor(result).filter((view) => BUILDERS[view] !== undefined);
     if (views.length === 0) {
-      showAlert(`This is ${KIND_LABELS[result.kind]}, which the page shows as parallax; that view is not on the page yet.`);
+      showAlert(`This is ${KIND_LABELS[result.kind]}, which the page cannot show yet.`);
       return;
     }
     await ready;

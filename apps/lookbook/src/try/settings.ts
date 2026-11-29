@@ -48,9 +48,12 @@ export function viewsFor(input: TryInput): TryView[] {
 
 /** The settings a drop starts with: its first view, and the grid, the tag, the sequence or the frame it holds first. */
 export function defaultSettings(input: TryInput, guess?: GridGuess): TrySettings {
+  const view = viewsFor(input)[0] as TryView;
   const settings: TrySettings = {
-    view: viewsFor(input)[0] as TryView,
-    pixelZoom: 2,
+    view,
+    // the parallax view fits the canvas of the art into the stage, at whatever scale that takes: a
+    // pixel zoom would only draw it at a lower resolution
+    pixelZoom: view === 'parallax' ? 0 : 2,
     speed: 1,
     placement: 'one',
     paletteRow: 0,

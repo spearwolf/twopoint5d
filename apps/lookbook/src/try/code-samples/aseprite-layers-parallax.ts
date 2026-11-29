@@ -16,7 +16,6 @@ const JSON_URL = '/assets/drowned-platform.json';
 const IMAGE_URL = '/assets/drowned-platform.png';
 
 const display = new Display(document.querySelector('canvas')!);
-display.pixelZoom = 2;
 
 // the canvas of the art in view, one unit one artwork pixel
 const stage = new Stage2D(new ParallaxProjection('xy|bottom-left', {fit: 'contain', width: 960, height: 540}));

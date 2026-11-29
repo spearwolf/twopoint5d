@@ -19,6 +19,11 @@ export interface TryScene {
   renderFrame(renderer: WebGPURenderer, seconds: number, deltaTime: number): void;
   /** Releases everything the builder built. Called once, after the next scene has been swapped in. */
   dispose(): void;
+  /**
+   * What the scene could not draw of the drop, worded for the visitor — parts of the art it left out —;
+   * the page shows it in its message line once the scene is swapped in. `undefined` where all is drawn.
+   */
+  readonly notice?: string;
 }
 
 /**

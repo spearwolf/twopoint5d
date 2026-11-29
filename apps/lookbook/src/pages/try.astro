@@ -18,6 +18,20 @@ const catalog = Object.fromEntries(
   }),
 );
 
+// every file of the specimen shelf, bottom first: the order of the list is the stacking order, the one
+// thing a folder of PNGs does not keep (the demo stage-art-layer-files lists them the same way)
+const SHELF = [
+  'wall@240',
+  'sunlight',
+  'motes',
+  ...Array.from({length: 7}, (_, i) => `motes-${i + 1}`),
+  'shelf',
+  ...['coral', 'octopus', 'urchin', 'nautilus', 'starfish'].flatMap((jar) => [jar, `${jar}.pivot`]),
+  'rail',
+  'tag',
+  'tag.pivot',
+].map((name) => `stage-art-layer-files/${name}.png`);
+
 // the page's own files, one set per kind of drop: fetched from the site, then read like a drop.
 // `view` names the view a set is shown in, so the page hides a set whose view it cannot draw yet
 const samples = [
@@ -34,7 +48,7 @@ const samples = [
   {
     label: 'Specimen shelf',
     note: 'layer files',
-    files: ['stage-art-layer-files/wall@240.png', 'stage-art-layer-files/coral.png', 'stage-art-layer-files/coral.pivot.png'],
+    files: SHELF,
     view: 'parallax',
   },
 ];

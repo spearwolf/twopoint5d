@@ -565,15 +565,42 @@ function spriteScene(input: TryInput, settings: TrySettings, palette: readonly n
   };
 }
 
+/**
+ * The canvas of layered art, in artwork pixels: the `sourceSize` of the frames of an Aseprite sheet
+ * split by layers — its `meta.size` is the sheet the layers are packed into —, the size of the files
+ * of layer files. The parallax view fits it into the stage whole.
+ */
+export function layeredCanvas(input: TryInput): {width: number; height: number} {
+  switch (input.kind) {
+    case 'aseprite-layers': {
+      const [width, height] = sizeOf(framesOf(input.json)[0]?.[1]);
+      return {width, height};
+    }
+    case 'layer-files':
+      return {width: input.images[0]?.width ?? 0, height: input.images[0]?.height ?? 0};
+    default:
+      throw new Error(`tryCode: a drop of kind ${str(input.kind)} holds no layered art`);
+  }
+}
+
+/** How fast the camera of the parallax view sways: the factor of the seconds in its sine. */
+export const SWAY_RATE = 0.5;
+
+/** Where the camera of the parallax view stands on x, `seconds` in, for a sway of `sway` artwork pixels to either side. */
+export const swayAt = (seconds: number, sway: number): number => Math.sin(seconds * SWAY_RATE) * sway;
+
+/** The frame a layer of `frameCount` layer files shows `seconds` in: {@link FRAME_RATE} a second, round and round. */
+export const stripFrameAt = (seconds: number, frameCount: number): number => Math.floor(seconds * FRAME_RATE) % frameCount;
+
 /** The code of a parallax view of layered art. */
 function parallaxScene(input: TryInput, settings: TrySettings): Scene {
   const lib = ['Display', 'OnStageUpdateFrame', 'ParallaxProjection', 'Stage2D', 'StageArt', 'StageRenderer'];
   const refs: string[] = [];
-  let width: number;
-  let height: number;
+  const {width, height} = layeredCanvas(input);
   const body: string[] = [''];
+  // what the frame handler does besides the sway and the update
+  const frame: string[] = [];
   if (input.kind === 'aseprite-layers') {
-    [width, height] = sizeOf(framesOf(input.json)[0]?.[1]);
     lib.push('AsepriteJson', 'TextureFactory');
     refs.push('textures/texture-factory', 'textures/aseprite-sheets');
     body.push(
@@ -583,23 +610,26 @@ function parallaxScene(input: TryInput, settings: TrySettings): Scene {
       '',
       '// a layer per layer of the file, at the depth its user data names, drawn as painted while the camera rests',
       'const art = new StageArt({atlas, texture}, {projection: stage.projection, renderer: display.renderer});',
+      'stage.scene.add(art);',
     );
-  } else if (input.kind === 'layer-files') {
-    width = input.images[0]?.width ?? 0;
-    height = input.images[0]?.height ?? 0;
+  } else {
     body.push(
       '// a layer per file, bottom first, named and placed in depth by its file name',
       'const art = new StageArt({files: FILES}, {projection: stage.projection, renderer: display.renderer});',
+      'stage.scene.add(art);',
+      '',
+      `// a layer of several files — motes.png, motes-1.png, … — plays them, ${FRAME_RATE} frames a second`,
+      'await art.loaded;',
+      'const strips = art.names.map((name) => art.layer(name)).filter((layer) => layer.frameCount > 1);',
     );
-  } else {
-    throw new Error(`tryCode: a drop of kind ${str(input.kind)} holds no layered art`);
+    frame.push(`  for (const layer of strips) layer.set({frame: Math.floor(now * ${FRAME_RATE}) % layer.frameCount});`);
   }
   body.push(
-    'stage.scene.add(art);',
     '',
     `// the camera sways ${settings.sway} artwork pixels to either side, and the layers part by their depth`,
     'on(stage, OnStageUpdateFrame, ({now}) => {',
-    `  stage.camera!.position.x = Math.sin(now * 0.5) * ${settings.sway};`,
+    `  stage.camera!.position.x = Math.sin(now * ${SWAY_RATE}) * ${settings.sway};`,
+    ...frame,
     '  art.update();',
     '});',
   );
