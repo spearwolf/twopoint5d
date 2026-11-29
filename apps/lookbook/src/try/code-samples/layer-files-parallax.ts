@@ -1,0 +1,24 @@
+import {on} from '@spearwolf/eventize';
+import {Display, OnStageUpdateFrame, ParallaxProjection, Stage2D, StageArt, StageRenderer} from '@spearwolf/twopoint5d';
+
+// serve your files at these paths, next to the page
+const FILES = ['/assets/wall@240.png', '/assets/coral.png', '/assets/coral.pivot.png'];
+
+const display = new Display(document.querySelector('canvas')!);
+display.pixelZoom = 2;
+
+// the canvas of the art in view, one unit one artwork pixel
+const stage = new Stage2D(new ParallaxProjection('xy|bottom-left', {fit: 'contain', width: 1280, height: 800}));
+new StageRenderer(display).add(stage);
+
+// a layer per file, bottom first, named and placed in depth by its file name
+const art = new StageArt({files: FILES}, {projection: stage.projection, renderer: display.renderer});
+stage.scene.add(art);
+
+// the camera sways 48 artwork pixels to either side, and the layers part by their depth
+on(stage, OnStageUpdateFrame, ({now}) => {
+  stage.camera!.position.x = Math.sin(now * 0.5) * 48;
+  art.update();
+});
+
+display.start();

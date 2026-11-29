@@ -1,0 +1,658 @@
+import type {TryInput} from './classifyDrop.js';
+import type {TrySettings} from './settings.js';
+
+/** Every catalog entry `tryCode()` can name, as `<topic>/<id>` under `packages/twopoint5d/catalog/`. */
+export const CATALOG_REFS: readonly string[] = Object.freeze([
+  'display/display',
+  'textures/texture-factory',
+  'sprites/feature-sprites',
+  'sprites/axis-billboards',
+  'textures/tile-sets',
+  'animation/frame-based-animations',
+  'textures/aseprite-sheets',
+  'sprite-features/animated-frames',
+  'textures/texturepacker-atlas',
+  'sprite-features/atlas-frame',
+  'sprite-features/palette-swap',
+  'sprites/sprite-kinds',
+  'stage-art/stage-art',
+  'stages/projections',
+  'stages/stage-2d',
+  'tile-maps/tile-map',
+]);
+
+// Biome's line width (biome.jsonc): the code is written as Biome formats it, so a reader who pastes it
+// into a project of the same settings finds nothing to reformat
+const LINE_WIDTH = 130;
+
+// the frame rate of an animation the files name no durations for: a grid sheet, a TexturePacker sequence
+const FRAME_RATE = 10;
+
+// the gap between the sprites of a row or a crowd, in pixels of the art
+const GAP = 16;
+
+// the order Biome's organizer and the guides keep the names of an import in: by letters, case aside
+const byName = (a: string, b: string): number => {
+  const la = a.toLowerCase();
+  const lb = b.toLowerCase();
+  if (la !== lb) return la < lb ? -1 : 1;
+  return a < b ? -1 : a > b ? 1 : 0;
+};
+
+// the frame order of FrameBasedAnimations#add() out of an atlas
+const FRAME_NAME_ORDER = new Intl.Collator('en', {numeric: true});
+
+/** A string literal in the quotes Biome picks: single, double where that saves escaping a quote. */
+const str = (value: string): string => {
+  const escaped = value.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/\r/g, '\\r');
+  if (value.includes("'") && !value.includes('"')) return `"${escaped}"`;
+  return `'${escaped.replace(/'/g, "\\'")}'`;
+};
+
+const regexEscape = (value: string): string => value.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+
+const hex = (color: number): string => `0x${color.toString(16).padStart(6, '0')}`;
+
+/** A list written on one line where it fits, else one item a line. */
+const list = (head: string, items: readonly string[], tail: string): string[] => {
+  const line = `${head}${items.join(', ')}${tail}`;
+  if (line.length <= LINE_WIDTH) return [line];
+  return [head, ...items.map((item) => `  ${item},`), tail];
+};
+
+/** A list of numbers written as Biome fills it: on one line where it fits, else as many a line as fit. */
+const filled = (head: string, items: readonly string[], tail: string): string[] => {
+  const line = `${head}${items.join(', ')}${tail}`;
+  if (line.length <= LINE_WIDTH) return [line];
+  const lines: string[] = [head];
+  let current = '';
+  for (const item of items) {
+    const next = current === '' ? `  ${item},` : `${current} ${item},`;
+    if (next.length > LINE_WIDTH && current !== '') {
+      lines.push(current);
+      current = `  ${item},`;
+    } else {
+      current = next;
+    }
+  }
+  lines.push(current, tail);
+  return lines;
+};
+
+/** A frame of an atlas json, as far as the code reads it. */
+interface JsonFrame {
+  frame?: {w?: number; h?: number};
+  sourceSize?: {w?: number; h?: number};
+  duration?: number;
+}
+
+const framesOf = (json: unknown): [name: string, frame: JsonFrame][] => {
+  const frames = (json as {frames?: unknown}).frames;
+  if (Array.isArray(frames)) {
+    return frames.map((frame: JsonFrame & {filename?: string}) => [frame.filename ?? '', frame]);
+  }
+  return Object.entries((frames ?? {}) as Record<string, JsonFrame>);
+};
+
+/** The size a frame of an atlas json stands for: its `sourceSize`, else the measures of its `frame`. */
+const sizeOf = (frame: JsonFrame | undefined): [number, number] => [
+  frame?.sourceSize?.w ?? frame?.frame?.w ?? 0,
+  frame?.sourceSize?.h ?? frame?.frame?.h ?? 0,
+];
+
+/** What the sprites of a sprite or billboard view show. */
+interface SpriteSource {
+  /** whether the frames come out of an `animsMap`: `AnimatedFrames`, else `AtlasFrame` */
+  animated: boolean;
+  width: number;
+  height: number;
+  /** the lines that load the frames, after the texture */
+  load: string[];
+  /** the comment above the sprites, where their size wants one */
+  sizeNote?: string;
+  /** the line that gives a sprite its frame */
+  frameLine: string;
+  imports: string[];
+  refs: string[];
+}
+
+const SEQUENCE_NOTE = '// the numbered frames of a name, in the order of their numbers';
+
+function spriteSource(input: TryInput, settings: TrySettings): SpriteSource {
+  switch (input.kind) {
+    case 'image': {
+      const {grid} = settings;
+      if (grid === undefined) {
+        return {
+          animated: false,
+          width: input.image.width,
+          height: input.image.height,
+          load: [],
+          frameLine: 'sprite.setTexCoords(0, 0, 1, 1);',
+          imports: [],
+          refs: [],
+        };
+      }
+      return {
+        animated: true,
+        width: grid.tileWidth,
+        height: grid.tileHeight,
+        load: [
+          '',
+          ...tileSetLines(input.image.width, input.image.height, grid),
+          '',
+          '// every tile of the sheet, one after the other',
+          'const animations = new FrameBasedAnimations();',
+          `const anim = animations.add('frames', {frameRate: ${FRAME_RATE}}, tileSet);`,
+          'const animsMap = animations.bakeDataTexture();',
+        ],
+        frameLine: 'sprite.animId = anim;',
+        imports: ['FrameBasedAnimations', 'TextureCoords', 'TileSet'],
+        refs: ['textures/tile-sets', 'animation/frame-based-animations'],
+      };
+    }
+    case 'aseprite': {
+      const frames = framesOf(input.json);
+      const [width, height] = sizeOf(frames[0]?.[1]);
+      const tag = settings.animation !== undefined && input.tags.includes(settings.animation) ? settings.animation : undefined;
+      const parse = (names: string) => `const [${names}] = AsepriteJson.parse(await (await fetch(JSON_URL)).json());`;
+      const load =
+        tag === undefined
+          ? [
+              '',
+              '// every frame of the sheet, each for its own duration',
+              parse('atlas, , animations'),
+              ...everyFrame(frames, input.tags),
+            ]
+          : [
+              '',
+              '// one animation per frame tag of the sheet',
+              parse(', , animations'),
+              `const anim = animations.animId(${str(tag)});`,
+            ];
+      return {
+        animated: true,
+        width,
+        height,
+        load: [...load, 'const animsMap = animations.bakeDataTexture();'],
+        sizeNote: '// the quad is the untrimmed frame: the sourceSize of the sheet',
+        frameLine: 'sprite.animId = anim;',
+        imports: ['AsepriteJson'],
+        refs: ['textures/aseprite-sheets', 'animation/frame-based-animations', 'sprite-features/animated-frames'],
+      };
+    }
+    case 'texturepacker': {
+      const frames = framesOf(input.json);
+      const parse = 'const [atlas] = TexturePackerJson.parse(await (await fetch(JSON_URL)).json());';
+      const sequence =
+        settings.animation !== undefined && input.sequences.includes(settings.animation) ? settings.animation : undefined;
+      if (sequence !== undefined) {
+        const query = new RegExp(`^${regexEscape(sequence)}[-_ ]?\\d+(?:\\.\\w+)?$`);
+        const first = frames.filter(([name]) => query.test(name)).sort(([a], [b]) => FRAME_NAME_ORDER.compare(a, b))[0];
+        const [width, height] = sizeOf(first?.[1]);
+        return {
+          animated: true,
+          width,
+          height,
+          load: [
+            parse,
+            '',
+            SEQUENCE_NOTE,
+            'const animations = new FrameBasedAnimations();',
+            `const anim = animations.add(${str(sequence)}, {frameRate: ${FRAME_RATE}}, atlas, /${query.source}/);`,
+            'const animsMap = animations.bakeDataTexture();',
+          ],
+          sizeNote: '// the quad is the untrimmed frame: the sourceSize of the first frame',
+          frameLine: 'sprite.animId = anim;',
+          imports: ['FrameBasedAnimations', 'TexturePackerJson'],
+          refs: ['textures/texturepacker-atlas', 'animation/frame-based-animations', 'sprite-features/animated-frames'],
+        };
+      }
+      const name = settings.frame !== undefined && input.frames.includes(settings.frame) ? settings.frame : input.frames[0];
+      const [width, height] = sizeOf(frames.find(([frameName]) => frameName === name)?.[1]);
+      return {
+        animated: false,
+        width,
+        height,
+        load: [parse],
+        sizeNote: '// the quad is the untrimmed frame: the sourceSize of the frame',
+        frameLine: `sprite.setFrame(atlas.frame(${str(name ?? '')})!);`,
+        imports: ['TexturePackerJson'],
+        refs: ['textures/texturepacker-atlas', 'sprite-features/atlas-frame'],
+      };
+    }
+    default:
+      throw new Error(`tryCode: a drop of kind ${str(input.kind)} shows no sprites`);
+  }
+}
+
+/** A name for the animation of every frame that no tag of the sheet carries already. */
+const freeName = (tags: readonly string[]): string => {
+  let name = 'frames';
+  for (let n = 2; tags.includes(name); n++) name = `frames ${n}`;
+  return name;
+};
+
+/** The animation of every frame of an Aseprite sheet, its durations in the order `add()` plays the frames. */
+const everyFrame = (frames: [string, JsonFrame][], tags: readonly string[]): string[] => {
+  const name = str(freeName(tags));
+  const ms = [...frames].sort(([a], [b]) => FRAME_NAME_ORDER.compare(a, b)).map(([, frame]) => frame.duration ?? 100);
+  if (ms.every((duration) => duration === ms[0])) {
+    return [`const anim = animations.add(${name}, {duration: ${(ms.length * (ms[0] ?? 100)) / 1000}}, atlas);`];
+  }
+  return [
+    ...filled(
+      'const durations = [',
+      ms.map((duration) => String(duration / 1000)),
+      '];',
+    ),
+    `const anim = animations.add(${name}, {durations}, atlas);`,
+  ];
+};
+
+const tileSetLines = (width: number, height: number, grid: NonNullable<TrySettings['grid']>): string[] => {
+  const options = [`tileWidth: ${grid.tileWidth}`, `tileHeight: ${grid.tileHeight}`];
+  if (grid.margin !== 0) options.push(`margin: ${grid.margin}`);
+  if (grid.spacing !== 0) options.push(`spacing: ${grid.spacing}`);
+  return [
+    '// the sheet cut into tiles, numbered from 1, row by row',
+    `const tileSet = new TileSet(new TextureCoords(0, 0, ${width}, ${height}), {${options.join(', ')}});`,
+  ];
+};
+
+/** `now`, scaled by the speed of the settings. */
+const timeOf = (settings: TrySettings): string => (settings.speed === 1 ? 'now' : `now * ${settings.speed}`);
+
+const PLACEMENTS = {one: 1, row: 5, crowd: 24} as const;
+
+/** The lines that create the sprites and lay them out. */
+function spriteLines(source: SpriteSource, settings: TrySettings, paletteRow: number | undefined): string[] {
+  const {width, height, animated} = source;
+  const count = PLACEMENTS[settings.placement];
+  const billboard = settings.view === 'billboard';
+  const each = [`sprite.setSize(${width}, ${height});`, source.frameLine];
+  const lines = [''];
+  if (source.sizeNote) lines.push(source.sizeNote);
+  if (count === 1) {
+    lines.push('const sprite = sprites.createSprite()!;', ...each);
+    if (paletteRow !== undefined) lines.push(`sprite.paletteRow = ${paletteRow};`);
+    return lines;
+  }
+  const step = width + GAP + (width % 2);
+  const rise = height + GAP + (height % 2);
+  let position: string;
+  if (count === 5) {
+    lines.push(`// five sprites in a row${animated ? ', their animations spread over one cycle' : ''}`);
+    position = `(i - 2) * ${step}, 0, 0`;
+  } else {
+    lines.push(`// 24 sprites in 4 rows of 6${animated ? ', their animations spread over one cycle' : ''}`);
+    position = billboard
+      ? `((i % 6) - 2.5) * ${step}, 0, (Math.floor(i / 6) - 1.5) * ${step}`
+      : `((i % 6) - 2.5) * ${step}, (1.5 - Math.floor(i / 6)) * ${rise}, 0`;
+  }
+  if (animated) lines.push('const cycle = animations.animation(anim).cycleDuration;');
+  lines.push(
+    `for (let i = 0; i < ${count}; i++) {`,
+    '  const sprite = sprites.createSprite()!;',
+    `  sprite.setPosition(${position});`,
+  );
+  lines.push(...each.map((line) => `  ${line}`));
+  if (animated) lines.push(`  sprite.animOffset = (i / ${count}) * cycle;`);
+  if (paletteRow !== undefined) lines.push(`  sprite.paletteRow = ${paletteRow};`);
+  lines.push('}');
+  return lines;
+}
+
+/** How far the sprites of a placement reach, in pixels of the art: what the billboard camera frames. */
+const reachOf = (source: SpriteSource, settings: TrySettings): number => {
+  const step = source.width + GAP + (source.width % 2);
+  const across = {one: 0, row: 4, crowd: 5}[settings.placement] * step + source.width;
+  return Math.max(across, source.height);
+};
+
+const PALETTE_LINES = [
+  '// row 0 the colours as painted, rows 1 to 3 the same colours with their hue turned by 90°, 180° and 270°',
+  'const ROWS = 4;',
+  'const data = new Uint8Array(PALETTE.length * ROWS * 4);',
+  'const color = new Color();',
+  'const hsl = {h: 0, s: 0, l: 0};',
+  'for (let row = 0; row < ROWS; row++) {',
+  '  PALETTE.forEach((hex, x) => {',
+  '    color.setHex(hex).getHSL(hsl, SRGBColorSpace);',
+  '    const rgb = color.setHSL((hsl.h + row / ROWS) % 1, hsl.s, hsl.l, SRGBColorSpace).getHex();',
+  '    data.set([rgb >> 16, (rgb >> 8) & 255, rgb & 255, 255], (row * PALETTE.length + x) * 4);',
+  '  });',
+  '}',
+  "const palette = textures.update(new DataTexture(data, PALETTE.length, ROWS), 'no-mipmaps');",
+];
+
+/** The code of a sprite or a billboard view. */
+function spriteScene(input: TryInput, settings: TrySettings, palette: readonly number[] | undefined): Scene {
+  const source = spriteSource(input, settings);
+  const billboard = settings.view === 'billboard';
+  const swaps = palette !== undefined && palette.length > 0 && settings.paletteRow > 0;
+  const lib = ['Display', 'FeatureSprites', 'TextureFactory', ...source.imports];
+  const three: string[] = [];
+  const refs = [
+    'textures/texture-factory',
+    'sprites/feature-sprites',
+    ...(billboard ? ['sprites/axis-billboards'] : []),
+    ...source.refs,
+  ];
+
+  const head: string[] = [];
+  if (swaps) {
+    head.push(
+      '',
+      '// the colours of the art, in the order they first appear',
+      ...filled('const PALETTE = [', palette.map(hex), '];'),
+    );
+  }
+
+  const body = ['', "const textures = new TextureFactory(display.renderer!, ['nearest', 'srgb']);"];
+  body.push('const colorMap = await textures.loadAsync(IMAGE_URL);', ...source.load);
+
+  let kind: string;
+  const textures = ['colorMap'];
+  if (source.animated) textures.push('animsMap');
+  if (swaps) {
+    kind = 'PaletteSprite';
+    textures.push('palette');
+    const frame = source.animated ? 'AnimatedFrames' : 'AtlasFrame';
+    lib.push('defineSprite', 'FlatPlacement', 'InstancePosition', 'paletteSwap', 'QuadBase', 'QuadSize', 'TextureColor', frame);
+    three.push('Color', 'DataTexture', 'SRGBColorSpace');
+    refs.push('sprite-features/palette-swap', 'sprites/sprite-kinds');
+    body.push(
+      '',
+      ...PALETTE_LINES,
+      '',
+      'const PaletteSprite = defineSprite({',
+      '  base: QuadBase,',
+      `  features: [InstancePosition, FlatPlacement, QuadSize, ${frame}, TextureColor, paletteSwap({colors: PALETTE.length})],`,
+      '});',
+    );
+  } else {
+    kind = source.animated ? 'AnimatedSpriteKind' : 'TexturedSpriteKind';
+    lib.push(kind);
+  }
+
+  const count = PLACEMENTS[settings.placement];
+  const texturesOption = `textures: {${textures.join(', ')}}`;
+  if (billboard) {
+    lib.push('AxisBillboardPlacement');
+    three.push('GridHelper', 'PerspectiveCamera', 'Scene');
+    body.push(
+      '',
+      '// upright on the ground, turned about +Y towards the camera, the pivot at the bottom edge',
+      `const sprites = new FeatureSprites(${kind}, {`,
+      `  capacity: ${count},`,
+      `  ${texturesOption},`,
+      '  placement: AxisBillboardPlacement,',
+      '  baseArgs: [0.5, 0.5, 0, 0.5],',
+      '  transparent: true,',
+      '});',
+    );
+    const reach = reachOf(source, settings);
+    body.push('', 'const scene = new Scene();', `scene.add(new GridHelper(${4 * reach}, 8), sprites);`);
+    body.push(...spriteLines(source, settings, swaps ? settings.paletteRow : undefined));
+    body.push(
+      '',
+      '// a camera to drag around the sprites',
+      `const camera = new PerspectiveCamera(50, 1, 1, ${40 * reach});`,
+      `camera.position.set(0, ${source.height}, ${Math.round(2.5 * reach)});`,
+      'const controls = new OrbitControls(camera, display.canvas);',
+      `controls.target.set(0, ${Math.round(source.height / 2)}, 0);`,
+      '',
+      'display.onResize(({width, height}) => {',
+      '  camera.aspect = width / height;',
+      '  camera.updateProjectionMatrix();',
+      '});',
+      '',
+      `display.onRenderFrame(({${source.animated ? 'renderer, now' : 'renderer'}}) => {`,
+      '  controls.update();',
+      ...(source.animated ? [`  sprites.setUniform('time', ${timeOf(settings)});`] : []),
+      '  sprites.update();',
+      '  renderer.render(scene, camera);',
+      '});',
+    );
+    return {head, stage: [], body, lib, three, orbit: true, eventize: false, refs};
+  }
+
+  lib.push('OnStageUpdateFrame', 'OrthographicProjection', 'Stage2D', 'StageRenderer');
+  body.push(
+    '',
+    `const sprites = new FeatureSprites(${kind}, {capacity: ${count}, ${texturesOption}, transparent: true});`,
+    'stage.scene.add(sprites);',
+    ...spriteLines(source, settings, swaps ? settings.paletteRow : undefined),
+    '',
+    `on(stage, OnStageUpdateFrame, (${source.animated ? '{now}' : ''}) => {`,
+    ...(source.animated ? [`  sprites.setUniform('time', ${timeOf(settings)});`] : []),
+    '  sprites.update();',
+    '});',
+  );
+  return {
+    head,
+    stage: [
+      '// one unit of the stage is one pixel of the art',
+      "const stage = new Stage2D(new OrthographicProjection('xy|bottom-left', {pixelZoom: 1, pixelSnap: true}));",
+    ],
+    body,
+    lib,
+    three,
+    orbit: false,
+    eventize: true,
+    refs,
+  };
+}
+
+/** The code of a parallax view of layered art. */
+function parallaxScene(input: TryInput, settings: TrySettings): Scene {
+  const lib = ['Display', 'OnStageUpdateFrame', 'ParallaxProjection', 'Stage2D', 'StageArt', 'StageRenderer'];
+  const refs: string[] = [];
+  let width: number;
+  let height: number;
+  const body: string[] = [''];
+  if (input.kind === 'aseprite-layers') {
+    [width, height] = sizeOf(framesOf(input.json)[0]?.[1]);
+    lib.push('AsepriteJson', 'TextureFactory');
+    refs.push('textures/texture-factory');
+    body.push(
+      "const textures = new TextureFactory(display.renderer!, ['nearest', 'srgb']);",
+      'const texture = await textures.loadAsync(IMAGE_URL);',
+      'const [atlas] = AsepriteJson.parse(await (await fetch(JSON_URL)).json());',
+      '',
+      '// a layer per layer of the file, at the depth its user data names, drawn as painted while the camera rests',
+      'const art = new StageArt({atlas, texture}, {projection: stage.projection, renderer: display.renderer});',
+    );
+  } else if (input.kind === 'layer-files') {
+    width = input.images[0]?.width ?? 0;
+    height = input.images[0]?.height ?? 0;
+    body.push(
+      '// a layer per file, bottom first, named and placed in depth by its file name',
+      'const art = new StageArt({files: FILES}, {projection: stage.projection, renderer: display.renderer});',
+    );
+  } else {
+    throw new Error(`tryCode: a drop of kind ${str(input.kind)} holds no layered art`);
+  }
+  body.push(
+    'stage.scene.add(art);',
+    '',
+    `// the camera sways ${settings.sway} artwork pixels to either side, and the layers part by their depth`,
+    'on(stage, OnStageUpdateFrame, ({now}) => {',
+    `  stage.camera!.position.x = Math.sin(now * 0.5) * ${settings.sway};`,
+    '  art.update();',
+    '});',
+  );
+  return {
+    head: [],
+    stage: [
+      '// the canvas of the art in view, one unit one artwork pixel',
+      `const stage = new Stage2D(new ParallaxProjection('xy|bottom-left', {fit: 'contain', width: ${width}, height: ${height}}));`,
+    ],
+    body,
+    lib,
+    three: [],
+    orbit: false,
+    eventize: true,
+    refs: [...refs, 'stage-art/stage-art', 'stages/projections', 'stages/stage-2d'],
+  };
+}
+
+/** The code of a tile grid: the tiles of an image as an endless map. */
+function tileGridScene(input: TryInput, settings: TrySettings): Scene {
+  if (input.kind !== 'image') throw new Error(`tryCode: a drop of kind ${str(input.kind)} lays out no tile grid`);
+  const {width, height} = input.image;
+  const grid = settings.grid ?? {tileWidth: width, tileHeight: height, margin: 0, spacing: 0};
+  const columns = Math.max(1, Math.floor((width - 2 * grid.margin + grid.spacing) / (grid.tileWidth + grid.spacing)));
+  const rows = Math.max(1, Math.floor((height - 2 * grid.margin + grid.spacing) / (grid.tileHeight + grid.spacing)));
+  return {
+    head: [],
+    stage: [
+      '// the map lies on the XZ plane: a view from above, one unit one pixel of the art',
+      "const stage = new Stage2D(new OrthographicProjection('xz|top-left', {pixelZoom: 1, pixelSnap: true}));",
+    ],
+    body: [
+      '',
+      "const textures = new TextureFactory(display.renderer!, ['nearest', 'srgb']);",
+      'const colorMap = await textures.loadAsync(IMAGE_URL);',
+      '',
+      ...tileSetLines(width, height, grid),
+      '',
+      `// the tiles as the sheet lays them out, ${columns} × ${rows}, repeated in every direction`,
+      `const pattern = Array.from({length: ${rows}}, (_, row) => Array.from({length: ${columns}}, (_, column) => 1 + row * ${columns} + column));`,
+      '',
+      'const map2d = new Map2D();',
+      `map2d.tileWidth = ${grid.tileWidth};`,
+      `map2d.tileHeight = ${grid.tileHeight};`,
+      'const area = new RectangularVisibilityArea();',
+      "area.atLimit = 'cap';",
+      'map2d.visibilitor = area;',
+      'stage.scene.add(map2d);',
+      '',
+      '// room for every tile the area keeps: its maxVisibleTiles',
+      'const tileSprites = new TileSprites(new TileSpritesGeometry(10_000), new TileSpritesMaterial({colorMap}));',
+      'map2d.addTileRenderer(new Map2DTileRenderer(new TileSpritesFactory(tileSprites, tileSet, new RepeatingTilesProvider(pattern))));',
+      '',
+      '// the area covers the view',
+      'on(stage, OnStageResize, ({width, height}) => {',
+      '  area.width = width;',
+      '  area.height = height;',
+      '});',
+      '',
+      `// the map scrolls ${settings.scroll} pixels a second`,
+      'on(stage, OnStageUpdateFrame, ({now}) => {',
+      `  map2d.centerX = now * ${settings.scroll};`,
+      '  map2d.update();',
+      '});',
+    ],
+    lib: [
+      'Display',
+      'Map2D',
+      'Map2DTileRenderer',
+      'OnStageResize',
+      'OnStageUpdateFrame',
+      'OrthographicProjection',
+      'RectangularVisibilityArea',
+      'RepeatingTilesProvider',
+      'Stage2D',
+      'StageRenderer',
+      'TextureCoords',
+      'TextureFactory',
+      'TileSet',
+      'TileSprites',
+      'TileSpritesFactory',
+      'TileSpritesGeometry',
+      'TileSpritesMaterial',
+    ],
+    three: [],
+    orbit: false,
+    eventize: true,
+    refs: ['textures/texture-factory', 'tile-maps/tile-map', 'textures/tile-sets'],
+  };
+}
+
+/** The parts of a module a view writes, put together by `tryCode()`. */
+interface Scene {
+  /** the constants after the urls */
+  head: string[];
+  /** the lines that build the stage, before the renderer is hooked up; none without a stage */
+  stage: string[];
+  /** everything after the display and the stage, up to the start */
+  body: string[];
+  /** the names imported from `@spearwolf/twopoint5d` */
+  lib: string[];
+  /** the names imported from `three/webgpu` */
+  three: string[];
+  /** whether it imports the `OrbitControls` of three */
+  orbit: boolean;
+  /** whether it imports `on` from `@spearwolf/eventize` */
+  eventize: boolean;
+  refs: string[];
+}
+
+const importLine = (names: readonly string[], from: string): string[] =>
+  list('import {', [...new Set(names)].sort(byName), `} from '${from}';`);
+
+const urlLines = (input: TryInput): string[] => {
+  const url = (name: string) => str(`/assets/${name}`);
+  const lines = ['// serve your files at these paths, next to the page'];
+  switch (input.kind) {
+    case 'image':
+      lines.push(`const IMAGE_URL = ${url(input.image.name)};`);
+      break;
+    case 'aseprite':
+    case 'aseprite-layers':
+    case 'texturepacker':
+      // the json is named after its image, as the exports of Aseprite and TexturePacker are
+      lines.push(`const JSON_URL = ${url(`${input.image.name.replace(/\.[^.]*$/, '')}.json`)};`);
+      lines.push(`const IMAGE_URL = ${url(input.image.name)};`);
+      break;
+    case 'layer-files':
+      lines.push(
+        ...list(
+          'const FILES = [',
+          input.images.map((image) => url(image.name)),
+          '];',
+        ),
+      );
+      break;
+  }
+  return lines;
+};
+
+/**
+ * The TypeScript module that builds the scene of the settings out of the files of the drop, as the
+ * Probierstube shows it: the files served under `/assets/`, fetched where the page reads the dropped
+ * `File`s. `refs` names the catalog entries of the features it uses, each once, all of them in
+ * {@link CATALOG_REFS}. `palette` is the palette of the art, as `extractPalette()` reads it; without one,
+ * `paletteRow` is not written.
+ */
+export function tryCode(input: TryInput, settings: TrySettings, palette?: readonly number[]): {code: string; refs: string[]} {
+  let scene: Scene;
+  switch (settings.view) {
+    case 'sprite':
+    case 'billboard':
+      scene = spriteScene(input, settings, palette);
+      break;
+    case 'parallax':
+      scene = parallaxScene(input, settings);
+      break;
+    case 'tile-grid':
+      scene = tileGridScene(input, settings);
+      break;
+  }
+
+  const lines: string[] = [];
+  if (scene.eventize) lines.push("import {on} from '@spearwolf/eventize';");
+  lines.push(...importLine(scene.lib, '@spearwolf/twopoint5d'));
+  if (scene.orbit) lines.push("import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';");
+  if (scene.three.length > 0) lines.push(...importLine(scene.three, 'three/webgpu'));
+  lines.push('', ...urlLines(input), ...scene.head, '');
+  lines.push("const display = new Display(document.querySelector('canvas')!);");
+  if (settings.pixelZoom > 0) lines.push(`display.pixelZoom = ${settings.pixelZoom};`);
+  if (scene.stage.length > 0) lines.push('', ...scene.stage, 'new StageRenderer(display).add(stage);');
+  lines.push(...scene.body, '', 'display.start();', '');
+
+  const refs = [...new Set(['display/display', ...scene.refs])];
+  return {code: lines.join('\n'), refs};
+}

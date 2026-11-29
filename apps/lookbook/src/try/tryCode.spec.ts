@@ -1,0 +1,324 @@
+import {readFileSync} from 'node:fs';
+import {describe, expect, it} from 'vitest';
+import {classifyDrop, type DroppedFile, type TryInput} from './classifyDrop.js';
+import type {GridGuess} from './guessGrid.js';
+import {defaultSettings, type TrySettings} from './settings.js';
+import {CATALOG_REFS, tryCode} from './tryCode.js';
+
+const asset = (path: string): unknown =>
+  JSON.parse(readFileSync(new URL(`../../public/assets/${path}`, import.meta.url), 'utf8'));
+const sample = (name: string): string => readFileSync(new URL(`./code-samples/${name}.ts`, import.meta.url), 'utf8');
+const pic = (name: string, width: number, height: number): DroppedFile => ({name, image: {name, width, height}});
+const json = (name: string, path: string): DroppedFile => ({name, json: asset(path)});
+
+const input = (files: DroppedFile[]): TryInput => {
+  const classified = classifyDrop(files);
+  if (classified.kind === 'refused') throw new Error(classified.message);
+  return classified;
+};
+
+const fighter = input([json('fighter.json', 'platformer/fighter.json'), pic('fighter.png', 256, 256)]);
+const spaceships = input([json('spaceships.json', 'spaceships.json'), pic('spaceships.png', 1313, 1313)]);
+const nobinger = input([pic('nobinger-anim-sheet.png', 322, 66)]);
+const splotchs = input([pic('splotchs-256x.png', 774, 819)]);
+const drowned = input([
+  json('drowned-platform.json', 'stage-art-depth/drowned-platform.json'),
+  pic('drowned-platform.png', 2868, 772),
+]);
+// TexturePacker frames without numbers: the frame mode
+const ballPatterns = input([json('ball-patterns.json', 'ball-patterns.json'), pic('ball-patterns.png', 256, 256)]);
+const layerFiles = input([pic('wall@240.png', 1280, 800), pic('coral.png', 1280, 800), pic('coral.pivot.png', 1280, 800)]);
+
+// the layout of nobinger-anim-sheet.png (textures.json, "nobingerTiles"), as guessGrid() answers it for
+// a sheet of 322 × 66 whose outer columns and rows are empty
+const NOBINGER_GRID: GridGuess = {tileWidth: 64, tileHeight: 64, margin: 1, spacing: 0, source: 'strip'};
+
+// extractPalette() of the pixels of public/assets/platformer/fighter.png
+const FIGHTER_PALETTE = [
+  0x140c14, 0x3c3252, 0x18121e, 0xf6c08c, 0xd88c5c, 0x9a5634, 0xf4c020, 0xfff060, 0xb8800c, 0x1c1620, 0x7c5208, 0x4a4458,
+  0x26222e, 0x6e3a24,
+];
+
+const with_ = (base: TrySettings, changes: Partial<TrySettings>): TrySettings => ({...base, ...changes});
+
+interface Sample {
+  name: string;
+  input: TryInput;
+  settings: TrySettings;
+  palette?: readonly number[];
+  refs: string[];
+}
+
+const SAMPLES: Sample[] = [
+  {
+    name: 'image-sprite',
+    input: splotchs,
+    settings: defaultSettings(splotchs),
+    refs: ['display/display', 'textures/texture-factory', 'sprites/feature-sprites'],
+  },
+  {
+    name: 'grid-sprite',
+    input: nobinger,
+    settings: defaultSettings(nobinger, NOBINGER_GRID),
+    refs: [
+      'display/display',
+      'textures/texture-factory',
+      'sprites/feature-sprites',
+      'textures/tile-sets',
+      'animation/frame-based-animations',
+    ],
+  },
+  {
+    name: 'grid-tile-grid',
+    input: nobinger,
+    settings: with_(defaultSettings(nobinger, NOBINGER_GRID), {view: 'tile-grid'}),
+    refs: ['display/display', 'textures/texture-factory', 'tile-maps/tile-map', 'textures/tile-sets'],
+  },
+  {
+    name: 'aseprite-sprite',
+    input: fighter,
+    settings: defaultSettings(fighter),
+    refs: [
+      'display/display',
+      'textures/texture-factory',
+      'sprites/feature-sprites',
+      'textures/aseprite-sheets',
+      'animation/frame-based-animations',
+      'sprite-features/animated-frames',
+    ],
+  },
+  {
+    name: 'aseprite-billboard',
+    input: fighter,
+    settings: with_(defaultSettings(fighter), {view: 'billboard'}),
+    refs: [
+      'display/display',
+      'textures/texture-factory',
+      'sprites/feature-sprites',
+      'sprites/axis-billboards',
+      'textures/aseprite-sheets',
+      'animation/frame-based-animations',
+      'sprite-features/animated-frames',
+    ],
+  },
+  {
+    name: 'texturepacker-sprite',
+    input: spaceships,
+    settings: defaultSettings(spaceships),
+    refs: [
+      'display/display',
+      'textures/texture-factory',
+      'sprites/feature-sprites',
+      'textures/texturepacker-atlas',
+      'animation/frame-based-animations',
+      'sprite-features/animated-frames',
+    ],
+  },
+  {
+    name: 'palette-sprite',
+    input: fighter,
+    settings: with_(defaultSettings(fighter), {paletteRow: 1}),
+    palette: FIGHTER_PALETTE,
+    refs: [
+      'display/display',
+      'textures/texture-factory',
+      'sprites/feature-sprites',
+      'textures/aseprite-sheets',
+      'animation/frame-based-animations',
+      'sprite-features/animated-frames',
+      'sprite-features/palette-swap',
+      'sprites/sprite-kinds',
+    ],
+  },
+  {
+    name: 'aseprite-layers-parallax',
+    input: drowned,
+    settings: defaultSettings(drowned),
+    refs: ['display/display', 'textures/texture-factory', 'stage-art/stage-art', 'stages/projections', 'stages/stage-2d'],
+  },
+  {
+    name: 'layer-files-parallax',
+    input: layerFiles,
+    settings: defaultSettings(layerFiles),
+    refs: ['display/display', 'stage-art/stage-art', 'stages/projections', 'stages/stage-2d'],
+  },
+];
+
+describe('tryCode', () => {
+  describe.each(SAMPLES)('$name', ({name, input, settings, palette, refs}) => {
+    it('writes the code of its sample', () => {
+      expect(tryCode(input, settings, palette).code).toBe(sample(name));
+    });
+
+    it('names the catalog entries of the features it uses', () => {
+      expect(tryCode(input, settings, palette).refs).toEqual(refs);
+    });
+  });
+
+  it('names only refs of CATALOG_REFS, each once', () => {
+    for (const {input, settings, palette} of SAMPLES) {
+      const {refs} = tryCode(input, settings, palette);
+      expect(new Set(refs).size).toBe(refs.length);
+      for (const ref of refs) expect(CATALOG_REFS).toContain(ref);
+    }
+  });
+
+  it('lists every ref once in CATALOG_REFS, each of them named by a sample or by the frame of an atlas', () => {
+    expect(new Set(CATALOG_REFS).size).toBe(CATALOG_REFS.length);
+    const named = new Set(SAMPLES.flatMap(({input, settings, palette}) => tryCode(input, settings, palette).refs));
+    for (const ref of tryCode(ballPatterns, defaultSettings(ballPatterns)).refs) named.add(ref);
+    expect([...named].sort()).toEqual([...CATALOG_REFS].sort());
+  });
+
+  it('writes no /lookbook path and no BASE_URL', () => {
+    for (const {input, settings, palette} of SAMPLES) {
+      const {code} = tryCode(input, settings, palette);
+      expect(code).not.toMatch(/['"`]\/lookbook\b/);
+      expect(code).not.toContain('BASE_URL');
+    }
+  });
+
+  describe('the settings, written in', () => {
+    const aseprite = defaultSettings(fighter);
+
+    it('leaves the display zoom out when it is off', () => {
+      expect(tryCode(fighter, with_(aseprite, {pixelZoom: 0})).code).not.toContain('pixelZoom = ');
+      expect(tryCode(fighter, with_(aseprite, {pixelZoom: 4})).code).toContain('display.pixelZoom = 4;\n');
+    });
+
+    it('scales the time of the animations by the speed', () => {
+      expect(tryCode(fighter, with_(aseprite, {speed: 0.25})).code).toContain("sprites.setUniform('time', now * 0.25);");
+      expect(tryCode(fighter, aseprite).code).toContain("sprites.setUniform('time', now);");
+    });
+
+    it('plays the tag it names', () => {
+      expect(tryCode(fighter, with_(aseprite, {animation: 'walk'})).code).toContain("animations.animId('walk')");
+    });
+
+    it('lays out five sprites in a row, their animations spread over one cycle', () => {
+      const {code} = tryCode(fighter, with_(aseprite, {placement: 'row'}));
+      expect(code).toContain('capacity: 5,');
+      expect(code).toContain('for (let i = 0; i < 5; i++) {');
+      expect(code).toContain('sprite.setPosition((i - 2) * 80, 0, 0);');
+      expect(code).toContain('sprite.animOffset = (i / 5) * cycle;');
+      expect(code).toContain('const cycle = animations.animation(anim).cycleDuration;');
+    });
+
+    it('lays out 24 sprites in 4 rows of 6', () => {
+      const {code} = tryCode(fighter, with_(aseprite, {placement: 'crowd'}));
+      expect(code).toContain('capacity: 24,');
+      expect(code).toContain('sprite.setPosition(((i % 6) - 2.5) * 80, (1.5 - Math.floor(i / 6)) * 80, 0);');
+    });
+
+    it('stands the billboards of a crowd on the ground', () => {
+      const {code} = tryCode(fighter, with_(aseprite, {view: 'billboard', placement: 'crowd'}));
+      expect(code).toContain('sprite.setPosition(((i % 6) - 2.5) * 80, 0, (Math.floor(i / 6) - 1.5) * 80);');
+    });
+
+    it('lays out still sprites without animation offsets', () => {
+      const {code} = tryCode(splotchs, with_(defaultSettings(splotchs), {placement: 'row'}));
+      expect(code).toContain('sprite.setTexCoords(0, 0, 1, 1);');
+      expect(code).not.toContain('animOffset');
+      expect(code).not.toContain("'time'");
+    });
+
+    it('writes the sway of the camera and the scroll of the map', () => {
+      expect(tryCode(drowned, with_(defaultSettings(drowned), {sway: 120})).code).toContain('Math.sin(now * 0.5) * 120;');
+      const tiles = with_(defaultSettings(nobinger, NOBINGER_GRID), {view: 'tile-grid', scroll: 64});
+      expect(tryCode(nobinger, tiles).code).toContain('map2d.centerX = now * 64;');
+    });
+
+    it('cuts the grid it is given, spacing included', () => {
+      const grid = {tileWidth: 32, tileHeight: 16, margin: 0, spacing: 2};
+      const {code} = tryCode(nobinger, with_(defaultSettings(nobinger), {grid}));
+      expect(code).toContain('new TileSet(new TextureCoords(0, 0, 322, 66), {tileWidth: 32, tileHeight: 16, spacing: 2});');
+      expect(code).toContain('sprite.setSize(32, 16);');
+    });
+
+    it('lays a whole image out as a map of one tile', () => {
+      const {code} = tryCode(splotchs, with_(defaultSettings(splotchs), {view: 'tile-grid'}));
+      expect(code).toContain('new TileSet(new TextureCoords(0, 0, 774, 819), {tileWidth: 774, tileHeight: 819});');
+      expect(code).toContain(
+        'Array.from({length: 1}, (_, row) => Array.from({length: 1}, (_, column) => 1 + row * 1 + column));',
+      );
+    });
+
+    it('ignores a palette row in a view without sprites, or without a palette', () => {
+      const tiles = with_(defaultSettings(nobinger, NOBINGER_GRID), {view: 'tile-grid', paletteRow: 1});
+      expect(tryCode(nobinger, tiles, [0xff0000]).code).not.toContain('paletteSwap');
+      expect(tryCode(fighter, with_(aseprite, {paletteRow: 1})).code).not.toContain('paletteSwap');
+    });
+
+    it('swaps the palette of billboards', () => {
+      const {code, refs} = tryCode(fighter, with_(aseprite, {view: 'billboard', paletteRow: 2}), FIGHTER_PALETTE);
+      expect(code).toContain('paletteSwap({colors: PALETTE.length})');
+      expect(code).toContain('placement: AxisBillboardPlacement,');
+      expect(code).toContain('sprite.paletteRow = 2;');
+      expect(refs).toContain('sprite-features/palette-swap');
+    });
+  });
+
+  describe('an atlas without animations', () => {
+    const untagged = {
+      frames: {
+        'blob 0.aseprite': {frame: {x: 0, y: 0, w: 16, h: 16}, sourceSize: {w: 16, h: 16}, duration: 100},
+        'blob 1.aseprite': {frame: {x: 16, y: 0, w: 16, h: 16}, sourceSize: {w: 16, h: 16}, duration: 100},
+      },
+      meta: {app: 'https://www.aseprite.org/', image: 'blob.png', size: {w: 32, h: 16}, frameTags: []},
+    };
+
+    it('plays every frame of an Aseprite sheet without tags', () => {
+      const blob = input([{name: 'blob.json', json: untagged}, pic('blob.png', 32, 16)]);
+      const {code} = tryCode(blob, defaultSettings(blob));
+      expect(code).toContain("const anim = animations.add('frames', {duration: 0.2}, atlas);");
+      expect(code).toContain('const [atlas, , animations] = AsepriteJson.parse(');
+    });
+
+    it('names the animation of every frame after no tag of the sheet', () => {
+      const tagged = input([json('fighter.json', 'platformer/fighter.json'), pic('fighter.png', 256, 256)]);
+      if (tagged.kind !== 'aseprite') throw new Error('fighter.json is no Aseprite sheet');
+      const sheet = {...tagged, tags: ['frames', 'frames 2']};
+      expect(tryCode(sheet, with_(defaultSettings(sheet), {animation: undefined})).code).toContain("animations.add('frames 3', ");
+    });
+
+    it('refuses a view that does not fit the drop', () => {
+      expect(() => tryCode(fighter, with_(defaultSettings(fighter), {view: 'parallax'}))).toThrow(/holds no layered art/);
+      expect(() => tryCode(fighter, with_(defaultSettings(fighter), {view: 'tile-grid'}))).toThrow(/lays out no tile grid/);
+      expect(() => tryCode(drowned, with_(defaultSettings(drowned), {view: 'sprite'}))).toThrow(/shows no sprites/);
+    });
+
+    it('holds each frame of an Aseprite sheet without tags for its own duration', () => {
+      const uneven = structuredClone(untagged);
+      uneven.frames['blob 1.aseprite'].duration = 300;
+      const blob = input([{name: 'blob.json', json: uneven}, pic('blob.png', 32, 16)]);
+      const {code} = tryCode(blob, defaultSettings(blob));
+      expect(code).toContain('const durations = [0.1, 0.3];\n');
+      expect(code).toContain("const anim = animations.add('frames', {durations}, atlas);");
+    });
+
+    it('shows the frame of a TexturePacker atlas without numbered frames', () => {
+      const atlas = ballPatterns;
+      if (atlas.kind !== 'texturepacker') throw new Error('ball-patterns.json is no TexturePacker atlas');
+      const frame = atlas.frames[1] as string;
+      const {code, refs} = tryCode(atlas, with_(defaultSettings(atlas), {frame}));
+      expect(code).toContain(`sprite.setFrame(atlas.frame('${frame}')!);`);
+      expect(code).toContain('TexturedSpriteKind');
+      expect(code).not.toContain('FrameBasedAnimations');
+      expect(refs).toEqual([
+        'display/display',
+        'textures/texture-factory',
+        'sprites/feature-sprites',
+        'textures/texturepacker-atlas',
+        'sprite-features/atlas-frame',
+      ]);
+    });
+  });
+
+  it('writes a name with quotes as a string the module can read, in the quotes Biome would pick', () => {
+    const image = (name: string): TryInput => ({kind: 'image', image: {name, width: 16, height: 16}});
+    const code = (name: string): string => tryCode(image(name), defaultSettings(image(name))).code;
+    expect(code("bob's sheet.png")).toContain(`const IMAGE_URL = "/assets/bob's sheet.png";`);
+    expect(code(`"bob's" sheet.png`)).toContain(`const IMAGE_URL = '/assets/"bob\\'s" sheet.png';`);
+    expect(code('back\\slash.png')).toContain(`const IMAGE_URL = '/assets/back\\\\slash.png';`);
+  });
+});

@@ -37,6 +37,8 @@ export default defineConfig({
         'src/try/classifyDrop.ts',
         'src/try/guessGrid.ts',
         'src/try/palette.ts',
+        'src/try/settings.ts',
+        'src/try/tryCode.ts',
       ],
       reporter: ['text-summary'],
       // two points under the level measured when they were set — the measured percentage rounded
