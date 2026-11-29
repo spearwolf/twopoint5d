@@ -10,6 +10,8 @@ combinesWith:
     why: "The nodes make the material of an `InstancedVertexObjectGeometry` of one's own in a `VertexObjects` mesh: `positionNode` and `colorNode` over its instance attributes."
   - id: texture-atlas
     why: "The `getTexCoords()` of a frame and its diagonal flip, written per instance, are what `colorFromTextureByTexCoords()` samples — turned TexturePacker frames included."
+  - id: vertex-object-descriptions
+    why: "A base description of the quad, drawn once, and an instance description with `vertexCount: 1` make the instanced geometry the nodes read: the `position` of the base, moved and sized by each instance."
 variants:
   - name: Quads at their positions
     description: "`material.positionNode = vertexByInstancePosition({scale})`: the base quad scaled and moved per instance."

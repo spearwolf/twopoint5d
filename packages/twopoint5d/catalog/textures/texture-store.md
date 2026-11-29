@@ -46,6 +46,16 @@ combinesWith:
     why: "The `frameBasedAnimations` of an item build animations over the tiles of a tile set or the frames of an atlas, and a catalog parsed again rebuilds them."
   - id: sprite-presets
     why: "`getAsync(id, ['atlas', 'texture'])` hands out the frames for `setFrame()` of a `TexturedSpriteKind` and the `colorMap` of its mesh."
+  - id: stage-art
+    why: "An art on a `{store, id}` source holds its item through `acquireAsync()`: `clearUnused()` leaves the sheet standing while the art draws it, and the art's `dispose()` lets go of it."
+  - id: texture-resource
+    why: "A tile set item without an `imageUrl` is a placeholder the store builds all the same: a `getAsync(id, 'tileSet')` waits until the image is written to its resource — the tiles of a level picked at run time."
+  - id: texturepacker-atlas
+    why: "A TexturePacker json carries no animations; on its atlas item `frameBasedAnimations` name them by a `frameNameQuery` over the frame names, and `overrideImageUrl` loads a recoloured copy of the same pack."
+  - id: tile-sets
+    why: "A grid sheet without a json is an item with a `tileSet` — `tileWidth`, `tileHeight`, margin and spacing —, and its `frameBasedAnimations` name a walk cycle by `firstTileId` and `tileCount`."
+  - id: tile-map
+    why: "The texture of a map's tile set belongs to the store that loaded it: the map, its renderer and its mesh release their own parts, and the store's `dispose()` releases the sheet."
 variants:
   - name: A catalog next to its images
     description: "`store.loadAsync(url)` fetches the json and resolves the urls of its items against it."

@@ -34,6 +34,8 @@ combinesWith:
     why: "The baked animsMap is a texture of the sprite material, and one `setUniform('time', now)` a frame plays every animation of the mesh without building anything."
   - id: animated-frames
     why: "`AnimatedFrames` reads the baked animsMap in a kind of one's own: an `animId` and an `animOffset` per sprite, beside a `Flip`, an `Anchor` or a palette."
+  - id: atlas-adapters
+    why: "The `playback` of an atlas item reaches the adapter of its format, which sets the playback of each animation it reads by name — a kick `'once'`, as the Aseprite adapter does with a tag."
 variants:
   - name: A loop
     description: The default playback, over a list of tile ids at one duration.

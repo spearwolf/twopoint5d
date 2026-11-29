@@ -12,6 +12,8 @@ guide:
 combinesWith:
   - id: texture-classes
     why: "The default classes of the factory line up ahead of the classes of each call: `new TextureFactory(renderer, ['nearest', 'srgb'])` and one `'linear'` for the canvas that is to read smoothly."
+  - id: bitmap-fonts
+    why: "A bitmap font is plain data and leaves its page to the caller: one `loadAsync()` with `nearest` and `srgb` and without `flipy`, as every atlas of the library is read upright, is the texture to own and dispose."
 variants:
   - name: An image from a url
     description: "`load(url, ...classes)` hands back an empty texture at once, which fills itself in; `loadAsync(url, classes)` resolves with the texture or rejects."

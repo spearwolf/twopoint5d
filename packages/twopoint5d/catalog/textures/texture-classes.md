@@ -22,6 +22,8 @@ combinesWith:
     why: "A `colorMap` of the sprites takes `nearest` and `srgb` and leaves `flipy` out: every atlas of the library is read with `flipY = false`, and with `flipy` every frame is read from the wrong place."
   - id: palette-swap
     why: "A palette swap matches exact colours: `nearest` on the art and on the palette, a texture of data, keeps every texel at its colour."
+  - id: texture-factory
+    why: "`getOptions(classes)` of a factory answers the `TextureOptions` a set of classes adds up to without building anything; a factory without defaults of its own reads every texture `nearest`."
 variants:
   - name: Pixel art
     description: "`nearest` and `srgb` for every image of the art."

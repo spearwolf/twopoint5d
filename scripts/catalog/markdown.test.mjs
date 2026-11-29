@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {describe, it} from 'node:test';
-import {changelogReleases, githubSlug, markdownAnchors} from './markdown.mjs';
+import {changelogReleases, githubSlug, markdownAnchors, markdownLinkTargets} from './markdown.mjs';
 
 describe('githubSlug', () => {
   it('drops punctuation and turns spaces into hyphens', () => {
@@ -77,5 +77,17 @@ describe('changelogReleases', () => {
     assert.equal(firstMention.get('pixelZoom'), '0.25.0');
     assert.equal(firstMention.has('DisplayEvent'), false);
     assert.equal(firstMention.has('InFence'), false);
+  });
+});
+
+describe('markdownLinkTargets', () => {
+  it('drops a code span that wraps over a line, and keeps the link beside it', () => {
+    const markdown = 'Write `[x](\nmissing.md)` to link, and see [y](gone.md).\n';
+    assert.deepEqual(markdownLinkTargets(markdown), ['gone.md']);
+  });
+
+  it('lets no code span reach across a blank line', () => {
+    const markdown = 'A lone ` backtick.\n\nSee [y](gone.md), and another ` one.\n';
+    assert.deepEqual(markdownLinkTargets(markdown), ['gone.md']);
   });
 });

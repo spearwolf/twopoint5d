@@ -44,6 +44,8 @@ combinesWith:
     why: "`panControl.update(deltaTime)`, then `centerX` and `centerY` of the map set from its `panView`, every frame: the map scrolls under WASD."
   - id: tile-map-parts-of-your-own
     why: "A data provider, a tile factory or a visibilitor of one's own takes the place of a built-in part, and the streaming around it stays."
+  - id: spatial-hash-grid
+    why: "What stands on the ground goes into a grid by its `aabb`: `findWithin()` with the rectangle of the view answers the pickups to draw this frame, each once, and `clear()` lets go of a level for the next."
 variants:
   - name: Under a camera
     description: "`map2d.visibilitor = new CameraBasedVisibility(camera)`: the tiles the frustum reaches, nearest first, out to the horizon of a tilted view."

@@ -29,6 +29,8 @@ combinesWith:
     why: "A geometry hands the buffers of its pool to three.js, and every `update()` uploads what the pool marked."
   - id: draw-order
     why: "`sortBy()` and `sortByViewDepth()` of a sprite mesh sort the pool behind it, and so the draw order of its sprites."
+  - id: vertex-object-descriptions
+    why: "The description a pool is built on decides how its buffers go up: the `usage` of an attribute is the draw usage of its buffer, and `autoTouch` whether every `update()` uploads it or only a `touchVO()` does."
 variants:
   - name: Sorted by a key
     description: "`pool.sortBy('y')` by a value property read straight from the buffer, a key function, or `sortByKeys(keys)`: a stable order, the slots that moved marked for upload."

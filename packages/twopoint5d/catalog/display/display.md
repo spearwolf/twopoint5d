@@ -50,6 +50,10 @@ combinesWith:
     why: "Under a display `pixelZoom` the container counts pixels of the art, and `pixelSnap` on the projection makes every unit a whole number of them on top: the cheapest pixel-exact setup."
   - id: texture-classes
     why: "Under a `pixelZoom`, `nearest` on every texture of the art keeps each texel a block of whole device pixels, where a linear filter would blur it into its neighbours."
+  - id: adaptive-resolution
+    why: "`adaptiveResolution: true` builds the controller on the display, which turns its `resolutionScale` by the cost of every frame toward 60 frames a second or the `maxFps`; under a `pixelZoom` it holds still, and pixel art keeps its size."
+  - id: fullscreen
+    why: "`display.fullscreen` takes the element the display was built in into the browser's fullscreen, and the display measures it: the drawing buffer takes the size of the screen, and HTML beside the canvas stays on it."
 variants:
   - name: Pixel art at the resolution of the art
     description: "`pixelZoom` puts one pixel of the art into one pixel of the buffer, each a whole number of device pixels large, and the browser scales the canvas up."

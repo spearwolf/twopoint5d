@@ -73,8 +73,14 @@ describe('readCatalog', () => {
     assert.deepEqual(catalog.plumbing, []);
   });
 
+  it('hands on a vocabulary file of the wrong shape as it is', () => {
+    const catalog = readCatalog(makeCatalog({'kinds.yaml': '- single-image\n', 'plumbing.yaml': 'Stray\n'}));
+    assert.deepEqual(catalog.kinds, ['single-image']);
+    assert.equal(catalog.plumbing, 'Stray');
+  });
+
   it('reads the real vocabulary', () => {
-    const {topics, kinds} = readCatalog();
+    const {topics, kinds} = /** @type {any} */ (readCatalog());
     assert.equal(topics.length, 14);
     assert.equal(kinds.assets.length, 8);
     assert.equal(kinds.builds.length, 8);

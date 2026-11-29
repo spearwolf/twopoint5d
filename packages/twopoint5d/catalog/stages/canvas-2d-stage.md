@@ -17,6 +17,9 @@ guide:
   - stages.md#a-2d-canvas-as-a-stage-canvas2dstage
   - stages.md#events
   - stages.md#who-disposes-what
+combinesWith:
+  - id: chunk-quad-tree
+    why: "A tree made visible in a few calls: the chunks of each node filled with `fillRect()` — leaves red, inner nodes yellow —, the split lines stroked, and `needsUpdate` once the walk is done."
 variants:
   - name: A canvas of its own
     description: "`new Canvas2DStage(renderer, width, height)` builds the canvas; `dispose()` releases what the stage built on it."

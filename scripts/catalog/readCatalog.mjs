@@ -1,7 +1,7 @@
 // The feature catalog as the checks see it: one Markdown file per feature at
 // `catalog/<topic>/<id>.md` with YAML frontmatter, plus the vocabulary files `topics.yaml`,
 // `kinds.yaml` and `plumbing.yaml` at the catalog root. This module only reads; what the
-// frontmatter has to hold is the business of the validation.
+// frontmatter and the vocabulary files have to hold is the business of the validation.
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -16,8 +16,6 @@ export const catalogDir = fileURLToPath(new URL('../../packages/twopoint5d/catal
  * heading, `sections` the `## ` headings in order, `body` the text after the frontmatter.
  */
 
-/** @typedef {{id: string, title: string, description: string}} Kind */
-
 /**
  * @param {string} message
  * @param {unknown} [cause]
@@ -30,7 +28,7 @@ function fail(message, cause) {
  * @param {string} dir
  * @param {string} name
  * @param {unknown} empty what a missing file stands for
- * @returns {any}
+ * @returns {unknown}
  */
 function readVocabulary(dir, name, empty) {
   const full = path.join(dir, name);
@@ -68,13 +66,10 @@ function parseEntry(full, text) {
 }
 
 /**
+ * The vocabulary files come as parsed, whatever their shape; a missing or empty file stands
+ * for an empty list (`kinds.yaml`: two empty lists).
  * @param {string} [dir] the catalog directory; a spec hands in one of its own
- * @returns {{
- *   entries: CatalogEntry[],
- *   topics: {id: string, title: string}[],
- *   kinds: {assets: Kind[], builds: Kind[]},
- *   plumbing: {name: string, reason: string}[],
- * }}
+ * @returns {{entries: CatalogEntry[], topics: unknown, kinds: unknown, plumbing: unknown}}
  */
 export function readCatalog(dir = catalogDir) {
   /** @type {CatalogEntry[]} */
@@ -96,11 +91,10 @@ export function readCatalog(dir = catalogDir) {
     }
   }
 
-  const kinds = readVocabulary(dir, 'kinds.yaml', {});
   return {
     entries,
     topics: readVocabulary(dir, 'topics.yaml', []),
-    kinds: {assets: kinds.assets ?? [], builds: kinds.builds ?? []},
+    kinds: readVocabulary(dir, 'kinds.yaml', {assets: [], builds: []}),
     plumbing: readVocabulary(dir, 'plumbing.yaml', []),
   };
 }

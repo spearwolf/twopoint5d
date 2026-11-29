@@ -4,6 +4,9 @@ import {BODY_SECTIONS, checkCatalog, GUIDE_FILES} from './checkCatalog.mjs';
 
 const FILE = 'display/display.md';
 
+/** @param {string} id a kind as `kinds.yaml` lists it */
+const kind = (id) => ({id, title: id, description: `The kind ${id}`});
+
 /** A catalog that holds; each test breaks one thing. */
 function validInput() {
   return {
@@ -30,7 +33,7 @@ function validInput() {
       },
     ],
     topics: [{id: 'display', title: 'Display'}],
-    kinds: {assets: [{id: 'single-image'}], builds: [{id: 'demo-effects'}]},
+    kinds: {assets: [kind('single-image')], builds: [kind('demo-effects')]},
     plumbing: /** @type {{name: string, reason: string}[]} */ ([]),
     exported: [{name: 'Display', module: 'display'}],
     demos: new Set(['display-minimal']),
@@ -56,7 +59,16 @@ function secondEntry(data = {}) {
 
 describe('checkCatalog', () => {
   it('knows the guide files', () => {
-    assert.equal(GUIDE_FILES.length, 8);
+    assert.deepEqual(GUIDE_FILES, [
+      'sprites.md',
+      'text.md',
+      'map2d.md',
+      'display.md',
+      'textures.md',
+      'stages.md',
+      'stage-art.md',
+      'resource-lifecycle.md',
+    ]);
   });
 
   it('returns [] for a valid catalog', () => {
@@ -94,6 +106,38 @@ describe('checkCatalog', () => {
       `${FILE}: exports must name at least one export`,
       'index.ts: export Display (display) belongs to no catalog entry',
     ]);
+  });
+
+  it('reports frontmatter that is no mapping', () => {
+    const input = validInput();
+    first(input).data = ['id', 'display'];
+    assert.deepEqual(checkCatalog(input), [
+      `${FILE}: frontmatter must be a mapping`,
+      'index.ts: export Display (display) belongs to no catalog entry',
+      'kinds.yaml: assets kind single-image is used by no entry',
+      'kinds.yaml: builds kind demo-effects is used by no entry',
+    ]);
+  });
+
+  it('reports an optional list of the wrong type', () => {
+    const input = validInput();
+    first(input).data.demos = 'x';
+    assert.deepEqual(checkCatalog(input), [`${FILE}: demos must be a list of strings`]);
+  });
+
+  it('reports an export listed twice in one entry', () => {
+    const input = validInput();
+    first(input).data.exports.push('Display');
+    assert.deepEqual(checkCatalog(input), [`${FILE}: export Display is listed twice`]);
+  });
+
+  it('counts the kinds and the id of a shape-broken entry', () => {
+    const input = validInput();
+    input.kinds.assets.push(kind('gltf-model'));
+    input.exported.push({name: 'Other', module: 'display'});
+    input.entries.push(secondEntry({since: 1, assets: ['gltf-model'], combinesWith: [{id: 'display', why: 'Back.'}]}));
+    first(input).data.combinesWith = [{id: 'other', why: 'There.'}];
+    assert.deepEqual(checkCatalog(input), ['display/other.md: since must be a string']);
   });
 
   it('reports a combinesWith and a variants shape offence', () => {
@@ -200,10 +244,19 @@ describe('checkCatalog', () => {
 
   it('reports a guide that is not one of the guides', () => {
     const input = validInput();
-    first(input).data.guide = ['notes.md#a', 'display.md'];
+    first(input).data.guide = ['notes.md#a', 'notes.md'];
     assert.deepEqual(checkCatalog(input), [
-      `${FILE}: guide display.md is not one of the guides`,
+      `${FILE}: guide notes.md is not one of the guides`,
       `${FILE}: guide notes.md#a is not one of the guides`,
+    ]);
+  });
+
+  it('reports a guide without an anchor', () => {
+    const input = validInput();
+    first(input).data.guide = ['display.md', 'display.md#'];
+    assert.deepEqual(checkCatalog(input), [
+      `${FILE}: guide display.md needs an anchor`,
+      `${FILE}: guide display.md# needs an anchor`,
     ]);
   });
 
@@ -221,12 +274,28 @@ describe('checkCatalog', () => {
       {id: 'other', why: ' '},
     ];
     input.exported.push({name: 'Other', module: 'display'});
-    input.entries.push(secondEntry());
+    input.entries.push(secondEntry({combinesWith: [{id: 'display', why: 'Back.'}]}));
     assert.deepEqual(checkCatalog(input), [
       `${FILE}: combinesWith ghost is no entry`,
       `${FILE}: combinesWith names itself`,
       `${FILE}: combinesWith other has no why`,
     ]);
+  });
+
+  it('reports a combinesWith that has no way back', () => {
+    const input = validInput();
+    input.exported.push({name: 'Other', module: 'display'});
+    input.entries.push(secondEntry());
+    first(input).data.combinesWith = [{id: 'other', why: 'Together.'}];
+    assert.deepEqual(checkCatalog(input), [`${FILE}: combinesWith other has no way back from other`]);
+  });
+
+  it('accepts a combinesWith named from both entries', () => {
+    const input = validInput();
+    input.exported.push({name: 'Other', module: 'display'});
+    input.entries.push(secondEntry({combinesWith: [{id: 'display', why: 'Back.'}]}));
+    first(input).data.combinesWith = [{id: 'other', why: 'There.'}];
+    assert.deepEqual(checkCatalog(input), []);
   });
 
   it('reports an unknown assets and builds kind', () => {
@@ -238,8 +307,8 @@ describe('checkCatalog', () => {
 
   it('reports a kind no entry uses', () => {
     const input = validInput();
-    input.kinds.assets.push({id: 'gltf-model'});
-    input.kinds.builds.push({id: 'racer-2-5d'});
+    input.kinds.assets.push(kind('gltf-model'));
+    input.kinds.builds.push(kind('racer-2-5d'));
     assert.deepEqual(checkCatalog(input), [
       'kinds.yaml: assets kind gltf-model is used by no entry',
       'kinds.yaml: builds kind racer-2-5d is used by no entry',
@@ -259,10 +328,41 @@ describe('checkCatalog', () => {
     assert.deepEqual(checkCatalog(input), [`${FILE}: since 0.26.0 is later than 0.25.0, where the changelog names Display`]);
   });
 
-  it('accepts a since earlier than the first mention', () => {
+  it('reports a since earlier than the first mention', () => {
     const input = validInput();
     input.releases.versions = ['0.26.0', '0.25.0'];
     input.releases.firstMention.set('Display', '0.26.0');
+    assert.deepEqual(checkCatalog(input), [
+      `${FILE}: since 0.25.0 is earlier than 0.26.0, where the changelog first names Display`,
+    ]);
+  });
+
+  it('holds since to the oldest mention among several exports', () => {
+    const input = validInput();
+    input.releases.versions = ['0.27.0', '0.26.0', '0.25.0'];
+    input.exported.push({name: 'DisplayEvent', module: 'display'});
+    first(input).data.exports.push('DisplayEvent');
+    first(input).data.since = '0.25.0';
+    input.releases.firstMention.set('Display', '0.27.0');
+    input.releases.firstMention.set('DisplayEvent', '0.26.0');
+    assert.deepEqual(checkCatalog(input), [
+      `${FILE}: since 0.25.0 is earlier than 0.26.0, where the changelog first names DisplayEvent`,
+    ]);
+    first(input).data.since = '0.26.0';
+    assert.deepEqual(checkCatalog(input), []);
+  });
+
+  it('reports a released since whose exports the changelog names only under Unreleased', () => {
+    const input = validInput();
+    input.releases.firstMention.set('Display', 'unreleased');
+    assert.deepEqual(checkCatalog(input), [`${FILE}: since 0.25.0, but the changelog names its exports only under Unreleased`]);
+  });
+
+  it('leaves since unchecked for exports the changelog never names', () => {
+    const input = validInput();
+    input.releases.versions = ['0.26.0', '0.25.0'];
+    input.releases.firstMention.clear();
+    first(input).data.since = '0.26.0';
     assert.deepEqual(checkCatalog(input), []);
   });
 
@@ -330,6 +430,44 @@ describe('checkCatalog', () => {
     const input = validInput();
     first(input).body = 'Write `[x](missing.md)` to link, or [`code`](missing.md).\n';
     assert.deepEqual(checkCatalog(input), [`${FILE}: link missing.md is no catalog file`]);
+  });
+
+  it('reports vocabulary files of the wrong shape, without throwing', () => {
+    const input = /** @type {any} */ (validInput());
+    input.topics = {display: 'Display'};
+    input.kinds = ['single-image'];
+    input.plumbing = 'Stray';
+    assert.deepEqual(checkCatalog(input), [
+      `${FILE}: unknown assets kind single-image`,
+      `${FILE}: unknown builds kind demo-effects`,
+      `${FILE}: unknown topic display`,
+      'kinds.yaml: must be {assets, builds}',
+      'plumbing.yaml: must be a list of {name, reason}',
+      'topics.yaml: must be a list of {id, title}',
+    ]);
+  });
+
+  it('reports vocabulary items of the wrong shape', () => {
+    const input = /** @type {any} */ (validInput());
+    input.topics = [{id: 'display', title: 'Display'}, {id: 3}];
+    input.kinds = {assets: [{id: 'single-image', title: 'Single image', description: 'One image'}, 'x'], builds: 'demo-effects'};
+    input.exported.push({name: 'Stray', module: 'events'});
+    input.plumbing = [{name: 'Stray'}, 'Ghost'];
+    assert.deepEqual(checkCatalog(input), [
+      `${FILE}: unknown builds kind demo-effects`,
+      'kinds.yaml: assets item 2 must be {id, title, description}',
+      'kinds.yaml: builds must be a list of {id, title, description}',
+      'plumbing.yaml: item 1 must be {name, reason}',
+      'plumbing.yaml: item 2 must be {name, reason}',
+      'topics.yaml: item 2 must be {id, title}',
+    ]);
+  });
+
+  it('reports a name listed twice in plumbing', () => {
+    const input = validInput();
+    input.exported.push({name: 'Stray', module: 'events'});
+    input.plumbing.push({name: 'Stray', reason: 'glue'}, {name: 'Stray', reason: 'glue again'});
+    assert.deepEqual(checkCatalog(input), ['plumbing.yaml: Stray is listed twice']);
   });
 
   it('lets sinceIgnore skip a name an older section uses for something else', () => {

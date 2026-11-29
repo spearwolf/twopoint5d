@@ -16,6 +16,8 @@ combinesWith:
     why: "A pattern over the names of an atlas is the table as it stands: `FrameTable.fromAtlas(atlas, /^card_/)`, with `indexOf(name)` for the number of a frame."
   - id: table-frame
     why: "The baked table is the `frameTable` texture of the `tableFrame()` feature: one number per sprite picks its frame, and with `views` the view the camera sees."
+  - id: dynamic-atlas
+    why: "A table of every frame of a run-time atlas — `frameTable(atlas)` — holds them as they were at the bake: a `redraw()` in place shows without a new bake, a frame added afterwards only with the next one."
 variants:
   - name: A set of frames by name
     description: "`FrameTable.fromAtlas(atlas, pattern)` takes the frames a pattern matches, in the order of the json."

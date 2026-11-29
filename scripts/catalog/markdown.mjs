@@ -92,15 +92,14 @@ export function changelogReleases(markdown) {
 /**
  * The targets of the inline links `[text](target)` outside fenced code blocks and inline
  * code spans, as written (an optional title after the target is dropped). The text of a link
- * may wrap over lines.
+ * and a code span may wrap over lines; a code span ends at a blank line, as its paragraph does.
  * @param {string} markdown
  * @returns {string[]}
  */
 export function markdownLinkTargets(markdown) {
   /** @type {string[]} */
   const lines = [];
-  forEachLineOutsideFences(markdown, (line) => lines.push(line.replace(/`[^`]*`/g, '')));
-  return [...lines.join('\n').matchAll(/\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)/g)].map(
-    (match) => match[1] ?? '',
-  );
+  forEachLineOutsideFences(markdown, (line) => lines.push(line));
+  const text = lines.join('\n').replace(/`(?:[^`\n]|\n(?![ \t]*\n))*`/g, '');
+  return [...text.matchAll(/\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)/g)].map((match) => match[1] ?? '');
 }

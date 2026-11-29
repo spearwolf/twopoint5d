@@ -73,6 +73,34 @@ function shapeOffences(data, file) {
 }
 
 /**
+ * The items of a vocabulary file that are records with string fields of the given names. A
+ * file or an item of another shape is an offence; an item with its first field a string still
+ * counts by it in `named`, so one broken title reports no entry that uses its id.
+ * @param {unknown} list
+ * @param {string} label the file, or the file and its key
+ * @param {string[]} fields the first is the name the item is known by
+ * @param {string[]} offences
+ * @returns {{valid: any[], named: string[]}} `valid` holds records with every field a string
+ */
+function vocabularyItems(list, label, fields, offences) {
+  const shape = `{${fields.join(', ')}}`;
+  if (!Array.isArray(list)) {
+    offences.push(`${label} must be a list of ${shape}`);
+    return {valid: [], named: []};
+  }
+  /** @type {any[]} */
+  const valid = [];
+  /** @type {string[]} */
+  const named = [];
+  list.forEach((item, index) => {
+    if (isRecord(item) && isString(item[fields[0] ?? ''])) named.push(item[fields[0] ?? '']);
+    if (isRecord(item) && fields.every((field) => isString(item[field]))) valid.push(item);
+    else offences.push(`${label} item ${index + 1} must be ${shape}`);
+  });
+  return {valid, named};
+}
+
+/**
  * @typedef {{
  *   id: string, title: string, topic: string, since: string,
  *   exports?: string[], sinceIgnore?: string[], assets?: string[], builds?: string[], demos?: string[], guide?: string[],
@@ -82,11 +110,45 @@ function shapeOffences(data, file) {
  */
 
 /**
+ * `since` held to the changelog: where it names at least one of the exports outside
+ * `sinceIgnore`, `since` is the oldest section that does — `unreleased` when every mention is
+ * under Unreleased. An entry whose exports the changelog never names is not checked.
+ * @param {string} file
+ * @param {EntryData} data
+ * @param {Map<string, string>} firstMention
+ * @returns {string[]}
+ */
+function sinceOffences(file, data, firstMention) {
+  const ignored = new Set(data.sinceIgnore ?? []);
+  /** @type {{name: string, mention: string}[]} */
+  const mentions = [];
+  for (const name of data.exports ?? []) {
+    const mention = ignored.has(name) ? undefined : firstMention.get(name);
+    if (mention !== undefined) mentions.push({name, mention});
+  }
+  const released = mentions.filter(({mention}) => mention !== 'unreleased');
+  if (data.since === 'unreleased') {
+    return released.map(({name, mention}) => `${file}: since unreleased, but the changelog names ${name} in ${mention}`);
+  }
+  if (mentions.length === 0) return [];
+  if (released.length === 0) return [`${file}: since ${data.since}, but the changelog names its exports only under Unreleased`];
+
+  const later = released
+    .filter(({mention}) => semver.gt(data.since, mention))
+    .map(({name, mention}) => `${file}: since ${data.since} is later than ${mention}, where the changelog names ${name}`);
+  if (later.length > 0) return later;
+  const oldest = released.reduce((a, b) => (semver.lt(b.mention, a.mention) ? b : a));
+  return semver.lt(data.since, oldest.mention)
+    ? [`${file}: since ${data.since} is earlier than ${oldest.mention}, where the changelog first names ${oldest.name}`]
+    : [];
+}
+
+/**
  * @param {{
  *   entries: import('./readCatalog.mjs').CatalogEntry[],
- *   topics: {id: string}[],
- *   kinds: {assets: {id: string}[], builds: {id: string}[]},
- *   plumbing: {name: string, reason: string}[],
+ *   topics: unknown,
+ *   kinds: unknown,
+ *   plumbing: unknown,
  *   exported: {name: string, module: string}[],
  *   demos: Set<string>,
  *   guides: Map<string, Set<string>>,
@@ -99,7 +161,15 @@ export function checkCatalog(input) {
   /** @type {string[]} */
   const offences = [];
   const publishedNames = new Set(exported.map((item) => item.name));
-  const topicIds = new Set(topics.map((topic) => topic.id));
+  const topicIds = new Set(vocabularyItems(topics, 'topics.yaml:', ['id', 'title'], offences).named);
+  /** @type {{assets: string[], builds: string[]}} kind ids per key, as `kinds.yaml` lists them */
+  const kindIds = {assets: [], builds: []};
+  if (!isRecord(kinds)) offences.push('kinds.yaml: must be {assets, builds}');
+  else {
+    for (const key of /** @type {const} */ (['assets', 'builds'])) {
+      kindIds[key] = vocabularyItems(kinds[key], `kinds.yaml: ${key}`, ['id', 'title', 'description'], offences).named;
+    }
+  }
   const entryIds = new Set();
 
   /** @type {{file: string, dir: string, data: EntryData, lead: string, sections: string[], body: string}[]} */
@@ -115,6 +185,8 @@ export function checkCatalog(input) {
   const idOwner = new Map();
   /** @type {Set<string>} */
   const usedKinds = new Set();
+  /** @type {Map<string, Set<string>>} the ids each entry id names in its combinesWith */
+  const combinedWith = new Map();
 
   // Every entry counts with the fields that are well-formed in themselves, also one whose
   // other fields break the shape: its own rules are skipped, what it claims is not.
@@ -127,6 +199,11 @@ export function checkCatalog(input) {
     if (isStringList(data['exports'])) for (const name of data['exports']) if (!claimedBy.has(name)) claimedBy.set(name, file);
     for (const key of ['assets', 'builds']) {
       if (isStringList(data[key])) for (const kind of data[key]) usedKinds.add(`${key} ${kind}`);
+    }
+    if (isString(data['id']) && Array.isArray(data['combinesWith'])) {
+      const named = combinedWith.get(data['id']) ?? new Set();
+      for (const item of data['combinesWith']) if (isRecord(item) && isString(item.id)) named.add(item.id);
+      combinedWith.set(data['id'], named);
     }
   }
 
@@ -142,58 +219,51 @@ export function checkCatalog(input) {
     const otherId = idOwner.get(data.id);
     if (otherId !== undefined && otherId !== file) offences.push(`${file}: id ${data.id} is also used by ${otherId}`);
 
-    for (const name of data.exports ?? []) {
+    const exports = data.exports ?? [];
+    exports.forEach((name, index) => {
       if (!publishedNames.has(name)) offences.push(`${file}: export ${name} is not published by index.ts`);
       const other = claimedBy.get(name);
       if (other !== undefined && other !== file) offences.push(`${file}: export ${name} is also claimed by ${other}`);
-    }
+      if (exports.indexOf(name) !== index) offences.push(`${file}: export ${name} is listed twice`);
+    });
 
     const demoRefs = [
       ...(data.demos ?? []),
       ...(data.variants ?? []).flatMap((variant) => (variant.demo === undefined ? [] : [variant.demo])),
     ];
-    for (const name of data.sinceIgnore ?? []) {
-      if (!(data.exports ?? []).includes(name)) offences.push(`${file}: sinceIgnore ${name} is not one of its exports`);
-    }
-
     for (const demo of demoRefs) if (!demos.has(demo)) offences.push(`${file}: unknown demo ${demo}`);
 
     for (const ref of data.guide ?? []) {
       const hash = ref.indexOf('#');
       const guideFile = hash < 0 ? ref : ref.slice(0, hash);
       const anchor = hash < 0 ? '' : ref.slice(hash + 1);
-      const anchors = hash < 0 || !GUIDE_FILES.includes(guideFile) ? undefined : guides.get(guideFile);
+      const anchors = GUIDE_FILES.includes(guideFile) ? guides.get(guideFile) : undefined;
       if (!anchors) offences.push(`${file}: guide ${ref} is not one of the guides`);
+      else if (anchor === '') offences.push(`${file}: guide ${ref} needs an anchor`);
       else if (!anchors.has(anchor)) offences.push(`${file}: guide ${ref} has no such heading`);
     }
 
     for (const {id, why} of data.combinesWith ?? []) {
       if (id === data.id) offences.push(`${file}: combinesWith names itself`);
       else if (!entryIds.has(id)) offences.push(`${file}: combinesWith ${id} is no entry`);
+      else if (!combinedWith.get(id)?.has(data.id)) offences.push(`${file}: combinesWith ${id} has no way back from ${id}`);
       if (why.trim() === '') offences.push(`${file}: combinesWith ${id} has no why`);
     }
 
     for (const key of /** @type {const} */ (['assets', 'builds'])) {
-      const known = new Set(kinds[key].map((kind) => kind.id));
+      const known = new Set(kindIds[key]);
       for (const kind of data[key] ?? []) {
         if (!known.has(kind)) offences.push(`${file}: unknown ${key} kind ${kind}`);
       }
     }
 
+    for (const name of data.sinceIgnore ?? []) {
+      if (!exports.includes(name)) offences.push(`${file}: sinceIgnore ${name} is not one of its exports`);
+    }
     if (data.since !== 'unreleased' && !releases.versions.includes(data.since)) {
       offences.push(`${file}: since ${data.since} is no released version`);
     } else {
-      const ignored = new Set(data.sinceIgnore ?? []);
-      for (const name of data.exports ?? []) {
-        if (ignored.has(name)) continue;
-        const mention = releases.firstMention.get(name);
-        if (mention === undefined) continue;
-        if (data.since === 'unreleased') {
-          if (mention !== 'unreleased') offences.push(`${file}: since unreleased, but the changelog names ${name} in ${mention}`);
-        } else if (mention !== 'unreleased' && semver.gt(data.since, mention)) {
-          offences.push(`${file}: since ${data.since} is later than ${mention}, where the changelog names ${name}`);
-        }
-      }
+      offences.push(...sinceOffences(file, data, releases.firstMention));
     }
 
     for (const target of markdownLinkTargets(body)) {
@@ -211,13 +281,17 @@ export function checkCatalog(input) {
     }
   }
 
-  const plumbingNames = new Set();
-  for (const {name, reason} of plumbing) {
-    plumbingNames.add(name);
+  const plumbingItems = vocabularyItems(plumbing, 'plumbing.yaml:', ['name', 'reason'], offences);
+  const plumbingNames = new Set(plumbingItems.named);
+  /** @type {Set<string>} */
+  const listed = new Set();
+  for (const {name, reason} of /** @type {{name: string, reason: string}[]} */ (plumbingItems.valid)) {
+    if (listed.has(name)) offences.push(`plumbing.yaml: ${name} is listed twice`);
+    listed.add(name);
     if (!publishedNames.has(name)) offences.push(`plumbing.yaml: ${name} is not published by index.ts`);
     const claimer = claimedBy.get(name);
     if (claimer !== undefined) offences.push(`plumbing.yaml: ${name} is also claimed by ${claimer}`);
-    if (typeof reason !== 'string' || reason.trim() === '') offences.push(`plumbing.yaml: ${name} has no reason`);
+    if (reason.trim() === '') offences.push(`plumbing.yaml: ${name} has no reason`);
   }
 
   for (const {name, module} of exported) {
@@ -227,8 +301,8 @@ export function checkCatalog(input) {
   }
 
   for (const key of /** @type {const} */ (['assets', 'builds'])) {
-    for (const kind of kinds[key]) {
-      if (!usedKinds.has(`${key} ${kind.id}`)) offences.push(`kinds.yaml: ${key} kind ${kind.id} is used by no entry`);
+    for (const id of kindIds[key]) {
+      if (!usedKinds.has(`${key} ${id}`)) offences.push(`kinds.yaml: ${key} kind ${id} is used by no entry`);
     }
   }
 

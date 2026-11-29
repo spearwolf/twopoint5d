@@ -14,6 +14,8 @@ combinesWith:
     why: "A pass draws the slots of the sprites, so one sort orders the sprites and their shadow; in a mirror the depth runs the other way, which an additive reflection hides."
   - id: sprite-picking
     why: "A pick resolves a slot as it stood at the draw, so a mesh sorted every frame still answers the sprite that was under the pointer."
+  - id: vertex-object-pools
+    why: "The sort of a sprite mesh is the sort of its pool, and any pool sorts alike: `sortBy()` by a value read straight from the buffer or a key function, `sortByKeys()` with keys worked out in bulk, stable in every case."
 variants:
   - name: By a value of the sprite
     description: "`sortBy('y', {descending: true})`: the lower sprite of a top-down or isometric scene in front."

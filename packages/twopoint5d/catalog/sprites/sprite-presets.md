@@ -18,6 +18,8 @@ combinesWith:
     why: "`AnimatedSpriteKind` plays the animsMap a `FrameBasedAnimations` bakes: a sprite holds an `animId` and an `animOffset`, and the `time` uniform moves them all."
   - id: sprite-kinds
     why: The presets are two kinds of `defineSprite()`, so a sprite with one feature more is their list with it added.
+  - id: bitmap-text
+    why: "`writeText()` writes a string into a `FeatureSprites` of `TexturedSpriteKind`, one sprite per glyph with its frame of the font, and the page of the font is the `colorMap`."
 variants:
   - name: Textured sprites
     description: "`TexturedSpriteKind`: a frame of an atlas each, sized, turned and tinted."
