@@ -53,7 +53,7 @@ variants:
     description: "`rig.moveTo(camera)` carries position, orientation and lens to a camera of the scene and locks on: an animated camera is followed frame by frame."
     demo: camera-rig-two-rooms
   - name: Following a player
-    description: "`rig.moveTo(player)` locks on to any `Object3D` and trails it, critically damped."
+    description: "`rig.moveTo(player)` with a `smooth` locks on to any `Object3D` and trails it, critically damped."
     demo: camera-rig-into-the-map
   - name: Perspective into orthographic
     description: "`rig.moveTo(projection)` to a projection of the other kind runs as a dolly zoom: the plane keeps its size while the depth of the scene flattens out."

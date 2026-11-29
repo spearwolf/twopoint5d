@@ -54,7 +54,7 @@ variants:
     description: A `StageRenderer` of the world and the HUD is one layer, with a bloom of its own.
     demo: stage-transitions-game-menu
   - name: No hitch on the first transition
-    description: "`precompile()` builds the shaders of the shapes the stack will take, and draws the layers that wait once off screen, while the title runs."
+    description: "`precompile()` builds the shaders of the shapes the stack will take, and draws the layers named in `layers` once off screen, while the title runs."
     demo: stage-transitions-game-menu
   - name: One scene into another, as a whole
     description: An inner director per scene, changed by an outer director, so one effect runs over the whole composed picture.

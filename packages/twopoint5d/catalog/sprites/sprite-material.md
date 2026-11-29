@@ -20,7 +20,7 @@ variants:
   - name: Built by the mesh
     description: "`textures` and `uniforms` on `new FeatureSprites()`; the mesh passes `setTexture()` and `setUniform()` on."
   - name: A material handed in
-    description: "`new FeatureSpritesMaterial(kind, {textures, …})` handed to the mesh as `material`, its `time` written by the page."
+    description: "`new FeatureSpritesMaterial()` handed to the mesh as `material`, its `time` written by the page."
     demo: animated-sprites
   - name: Resources shared
     description: "`resources` builds a material on the uniforms and textures of another, as the picker builds its pick material."

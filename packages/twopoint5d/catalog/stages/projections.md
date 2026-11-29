@@ -54,7 +54,7 @@ variants:
   - name: The floor from above
     description: "An `'xz|…'` plane looks at the floor of a world whose `y` is up."
   - name: A plane of your own
-    description: "`new ProjectionPlane(plane, up)` from a `THREE.Plane` and the up vector of the camera."
+    description: "`new ProjectionPlane()` from a `THREE.Plane` and the up vector of the camera."
   - name: A fit that changes while it runs
     description: "A write to the specs and `stage.needsUpdate = true`; one specs object can serve several projections."
     demo: stage-projections

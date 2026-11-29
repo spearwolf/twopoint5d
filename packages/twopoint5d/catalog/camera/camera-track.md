@@ -22,7 +22,7 @@ variants:
     description: "A key with a `clip` maps its stretch onto the clip of a camera animated in Blender, forward and back."
     demo: camera-rig-two-rooms
   - name: From one shot to another
-    description: "`rig.track()` with two keys, at 0 and at 1."
+    description: "`rig.track()` with two shots builds a track of two keys, at 0 and at 1."
 ---
 
 `rig.track()` lays shots of a `CameraRig` along a progress from 0 to 1 — poses, cameras,

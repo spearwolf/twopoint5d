@@ -51,7 +51,7 @@ variants:
     description: "`map2d.visibilitor = new CameraBasedVisibility(camera)`: the tiles the frustum reaches, nearest first, out to the horizon of a tilted view."
     demo: map2d-cam-visi
   - name: In a rectangle
-    description: "`new RectangularVisibilityArea(width, height)`: the tiles a rectangle around the view center covers, wherever the camera looks."
+    description: "`new RectangularVisibilityArea()`: the tiles a rectangle around the view center covers, wherever the camera looks."
     demo: map2d-rect-visi
   - name: A pattern without an end
     description: "`new RepeatingTilesProvider(rows)` repeats a pattern of tile ids from `(0, 0)` in both directions; the id `0` is a hole."
