@@ -14,7 +14,7 @@ them.
 | --- | --- |
 | `packages/twopoint5d` | the published library `@spearwolf/twopoint5d` — almost all work happens here |
 | `packages/twopoint5d-testing` | browser integration tests, each file that renders under WebGPU and under WebGL 2, kept out of the library so it stays Vitest-only, and the type check of the docs' marked code blocks |
-| `apps/lookbook` | the Astro site — lookbook, atlas and docs — and the de-facto live documentation |
+| `apps/lookbook` | the Astro site — lookbook, atlas, docs and the Probierstube (`/try/`, a drop of the visitor's own art drawn beside its code) — and the de-facto live documentation |
 | `scripts` | the Node scripts — publish pipeline, CI cache server, the checks of the repo; as an Nx project only their type check |
 
 Nx tags select projects in the root scripts: `twopoint5d` (library + browser harness),

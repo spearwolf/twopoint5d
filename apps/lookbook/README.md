@@ -245,6 +245,44 @@ row here and a place in both choreographies, or stays part of the root's crossfa
 Under `prefers-reduced-motion: reduce`, and in a browser without cross-document view
 transitions, navigation is a plain page switch.
 
+## The Probierstube
+
+`/try/` (`pages/try.astro`) takes the art a visitor drops — or picks through the file button of the drop zone —
+and draws it live beside the TypeScript that builds the same scene. No file leaves the browser, and nothing is
+stored: files are read through `File.text()`, `createImageBitmap()` and `URL.createObjectURL()`, and every object
+URL is revoked when its drop is replaced. The page owns one `Display` on one `<canvas>`, created once; a drop or a
+setting rebuilds the scene, never the display. `?debug=1` exposes `window.__try` with the renderer's info.
+
+The modules of `src/try/`:
+
+- `classifyDrop.ts` — which of the five formats a drop is (single image or sprite sheet, Aseprite, Aseprite split by
+  layers, TexturePacker, layer files), or the refusal, whose copy is fixed there; Tiled and LDtk are named as coming
+- `guessGrid.ts` — the tile grid of an image from its empty columns and rows
+- `palette.ts` — the colours of an image and the palette rows of a palette swap
+- `settings.ts` — the settings of the GUI per format, and the views that fit it (`viewsFor()`)
+- `tryCode.ts` — the code panel's TypeScript, from the input and the settings, with the catalog refs it links
+- `readDrop.ts` — reads the dropped files in the page into the `DroppedFile`s `classifyDrop()` takes, plus their pixels
+- `tryPage.ts` — the display, the lil-gui panel and the code panel
+- `scenes/` — one builder per view behind `TrySceneBuilder` of `scenes/types.ts`; `notice.ts` words the problems of a
+  `StageArt` as the one line the visitor reads
+
+The logic modules and `scenes/notice.ts` have Vitest specs (`pnpm nx test lookbook`); the browser modules do not.
+
+### Code samples as golden files
+
+`src/try/code-samples/*.ts` hold the code `tryCode()` writes for a fixture, one file per case. `tryCode.spec.ts`
+compares each byte for byte, and `astro check` type-checks them against the built library, so the code panel never
+shows a program that does not compile. A change to the generated code changes its sample in the same commit.
+
+### Adding a format
+
+1. A branch of `TryInput` and its recognition, with the refusal copy, in `classifyDrop.ts`, with specs.
+2. Its views in `viewsFor()` and its defaults in `settings.ts`.
+3. Its code in `tryCode.ts`, with a golden file in `code-samples/` and a case in `tryCode.spec.ts`; a feature the code
+   uses joins `CATALOG_REFS`.
+4. Its scene in the builders of `scenes/`, its label in `KIND_LABELS` and its GUI controls in `tryPage.ts`.
+5. A line in the refusal copy `READS`, so the page tells what it reads.
+
 ## Checks
 
 `pnpm nx typecheck lookbook` runs `astro check` over the `.astro` and `.ts` files of the
