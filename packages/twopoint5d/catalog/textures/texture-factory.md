@@ -16,12 +16,12 @@ combinesWith:
     why: "A bitmap font is plain data and leaves its page to the caller: one `loadAsync()` with `nearest` and `srgb` and without `flipy`, as every atlas of the library is read upright, is the texture to own and dispose."
 variants:
   - name: An image from a url
-    description: "`load(url, ...classes)` hands back an empty texture at once, which fills itself in; `loadAsync(url, classes)` resolves with the texture or rejects."
+    description: "`load()` of a url hands back an empty texture at once, which fills itself in; `loadAsync()` resolves with the texture or rejects."
     demo: display-minimal
   - name: A canvas, an image or a video at hand
-    description: "`create(source, ...classes)` builds the texture of it."
+    description: "`create()` builds the texture of it, with the classes."
   - name: Classes on a texture there is
-    description: "`update(texture, ...classes)` applies them and answers the texture."
+    description: "`update()` applies the classes and answers the texture."
 ---
 
 A `TextureFactory` builds three.js textures one at a time — of an image, a canvas or a video, or

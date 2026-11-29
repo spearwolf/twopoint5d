@@ -50,7 +50,7 @@ variants:
     description: "`pixelSnap: true` beside the fit: a zoom of whole pixels of the drawing buffer, the edges of the view on whole units."
     demo: rope-bridge
   - name: Framing a box
-    description: "`ParallaxProjection.framing(box, {side})`: the face of the box toward the camera, fitted `'contain'` and pixel-exact on that face."
+    description: "`ParallaxProjection.framing()` with a `side`: the face of the box toward the camera, fitted `'contain'` and pixel-exact on that face."
   - name: The floor from above
     description: "An `'xz|…'` plane looks at the floor of a world whose `y` is up."
   - name: A plane of your own

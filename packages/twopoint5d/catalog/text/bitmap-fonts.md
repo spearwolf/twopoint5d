@@ -23,10 +23,10 @@ combinesWith:
     why: "The page is loaded on its own — `loadAsync(url, ['nearest', 'srgb'])` for a pixel font, the url resolved against the font file — and stays yours."
 variants:
   - name: Text, XML or JSON
-    description: "`BitmapFont.parse(source)` tells the three spellings of BMFont apart by the source itself."
+    description: "`BitmapFont.parse()` tells the three spellings of BMFont apart by the source itself."
     demo: sine-scroller
   - name: A page packed into a larger image
-    description: "`BitmapFont.parse(source, {parentCoords})` reads the glyphs at those coords of the image."
+    description: "`BitmapFont.parse()` with `parentCoords` reads the glyphs at those coords of the image."
   - name: The glyphs as an atlas
     description: "The second answer of `parse()`, a `TextureAtlas` of one frame per char named by the char: `atlas.frame('A')`."
 ---

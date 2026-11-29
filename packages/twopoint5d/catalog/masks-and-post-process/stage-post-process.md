@@ -32,7 +32,7 @@ combinesWith:
     why: "Under a composing renderer the stage hands in the node of its look as its pass, so one stage etched and a bloom over all of them go together."
 variants:
   - name: A layer with a look of its own
-    description: "`build({pass})` answers the node the stage draws instead of its scene pass — an etching, a night vision —, and the caption above keeps its colors."
+    description: "`build()` answers the node the stage draws instead of its scene pass — an etching, a night vision —, and the caption above keeps its colors."
     demo: stage-post-process-etching
   - name: A blur behind a menu
     description: "`game.postProcess = blurred` as the menu is pushed, `undefined` once it has gone: the frozen game blurs all the same."

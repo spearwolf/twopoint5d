@@ -29,7 +29,7 @@ variants:
     demo: stage-masks-matte-3d
 ---
 
-`matte({mask})` is a transition effect whose switch is a stage that lives: a `StageMask` over a
+`matte()` is a transition effect whose switch is a stage that lives: a `StageMask` over a
 stage that draws ink blots, a hand that wipes, flames that eat the picture. In its default mode the
 coverage of that stage is the share of the incoming picture, and the effect holds both ends itself;
 in `'threshold'` mode the coverage says when each pixel switches. The director draws the mask stage

@@ -21,7 +21,7 @@ combinesWith:
   - id: anchor
     why: "Taken from the pivot of a frame when the animation starts, the anchor keeps the feet on the position through trimmed frames of every measure."
   - id: waves
-    why: "`time` is shared: one `setUniform('time', t)` plays the animation and moves the wave."
+    why: "`time` is shared: one `setUniform()` plays the animation and moves the wave."
 variants:
   - name: A one-shot that starts now
     description: "`animOffset = -now`, the attribute `anim` marked: the animation runs from its first frame and holds its last."

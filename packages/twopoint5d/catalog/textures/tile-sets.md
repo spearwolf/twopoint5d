@@ -25,7 +25,7 @@ variants:
     description: "An item with `tileSet: {tileWidth, tileHeight}` hands out `tileSet` and `texture`."
     demo: sine-scroller
   - name: A tile by its id
-    description: "`tileSet.frame(tileId)`; the ids run row by row from the top left, from `firstId`, 1 by default."
+    description: "`tileSet.frame()` takes a tile id; the ids run row by row from the top left, from `firstId`, 1 by default."
     demo: sine-scroller
   - name: Animated tiles
     description: An animation over tile ids, baked for the sprites.

@@ -17,11 +17,11 @@ variants:
   - name: A stage of your own
     description: "`name`, `resize()`, `updateFrame()` and `renderTo()`: it draws with the renderer into the current target, in its place in `renderOrder`."
   - name: Under a composing pipeline
-    description: "`asPassNode(renderer)` answers the node that stands for the stage in the composition; the node belongs to the stage."
+    description: "`asPassNode()` answers the node that stands for the stage in the composition; the node belongs to the stage."
   - name: A stage that announces its end
     description: "An eventized stage that emits `OnStageDispose` in its `dispose()` leaves every renderer that holds it, as a `Stage2D` does."
   - name: A projection of your own
-    description: "`IProjection` gives a `Stage2D` a view and a camera of your making; `needsPlacement(camera)` for one that follows something that moves."
+    description: "`IProjection` gives a `Stage2D` a view and a camera of your making; `needsPlacement()` for one that follows something that moves."
   - name: A renderer of your own
     description: "A subclass of `StageRenderer` overrides `renderToCurrentTarget()`, `shouldRenderPass()` or `resizeStage()`."
 ---

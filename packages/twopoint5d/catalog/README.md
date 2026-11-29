@@ -122,6 +122,11 @@ frame rate it holds, the bound it applies — and the single option or call that
 with its value where the value is the switch (`maxPixelRatio: 0`). It states no ranges, limits,
 tuning numbers or lists of options.
 
+A call is written with empty parentheses, `setFrame()`. It carries arguments only where their
+values are the point: the switch of a variant (`wave({weight: 'uniform'})`), the value a sentence is
+about (`setAnchor(0.5, 1)`), or a literal the reader copies (`getAsync(id, ['atlas', 'texture'])`).
+Arguments that only name the parameters of a signature are dropped.
+
 **Claims about a set.** A `why` or a lead that says "every …" of a set of methods names the methods,
 or holds for every one of them.
 

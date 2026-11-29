@@ -31,7 +31,7 @@ combinesWith:
   - id: sprite-presets
     why: "`AnimatedSpriteKind` plays the baked animsMap as it stands: an `animId` and an `animOffset` per sprite, and the `time` uniform of the mesh."
   - id: sprite-material
-    why: "The baked animsMap is a texture of the sprite material, and one `setUniform('time', now)` a frame plays every animation of the mesh without building anything."
+    why: "The baked animsMap is a texture of the sprite material, and one `setUniform()` of `time` a frame plays every animation of the mesh without building anything."
   - id: animated-frames
     why: "`AnimatedFrames` reads the baked animsMap in a kind of one's own: an `animId` and an `animOffset` per sprite, beside a `Flip`, an `Anchor` or a palette."
   - id: atlas-adapters

@@ -10,7 +10,7 @@ guide:
   - sprites.md#passes-shadows-and-reflections
 combinesWith:
   - id: shadows-and-reflections
-    why: "The planes and the light of the passes are the uniforms a binding writes: `planeOf(floor)` for `groundPlane` or `mirrorPlane`, `lightOf(lamp)` for `shadowLight`, and the hook of `ShadowPass` judges what they wrote in the same frame."
+    why: "The planes and the light of the passes are the uniforms a binding writes: `planeOf()` of a floor for `groundPlane` or `mirrorPlane`, `lightOf()` of a lamp for `shadowLight`, and the hook of `ShadowPass` judges what they wrote in the same frame."
 variants:
   - name: A ground mesh
     description: "`bindUniform('groundPlane', planeOf(ground))`: the local XY plane of the node, the plane a `PlaneGeometry` lies in."
@@ -19,13 +19,13 @@ variants:
     description: "`bindUniform('mirrorPlane', planeOf(waterline))`, the node read where it is in each frame."
     demo: sprite-reflection
   - name: A sun or a lamp
-    description: "`lightOf(node)`: a `DirectionalLight` as the direction towards it from its target, any other node as a point light."
+    description: "`lightOf()`: a `DirectionalLight` as the direction towards it from its target, any other node as a point light."
     demo: boomer-shooter-corridor
   - name: A source of one's own
-    description: "A `SpriteUniformSource`, a `type` and a `write(out, worldToSprites)` that allocates nothing."
+    description: "A `SpriteUniformSource`, a `type` and a `write()` that allocates nothing."
 ---
 
-`bindUniform(name, source)` on the sprites hands a uniform to a source that works it out of the
+`bindUniform()` on the sprites hands a uniform to a source that works it out of the
 scene graph in every `update()`: `planeOf()` the plane of a ground or a mirror node, `lightOf()` a
 sun or a lamp — each in the local space of the sprites, wherever the node, its parents or the
 sprites have moved. A bound uniform reaches the sprites and every pass that reads it.

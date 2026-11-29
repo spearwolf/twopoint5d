@@ -20,7 +20,7 @@ variants:
   - name: By a value of the sprite
     description: "`sortBy('y', {descending: true})`: the lower sprite of a top-down or isometric scene in front."
   - name: Back to front from the camera
-    description: "`sortByViewDepth(camera)` every frame, before `update()`, for blended billboards under an orbiting camera."
+    description: "`sortByViewDepth()` every frame, before `update()`, for blended billboards under an orbiting camera."
     demo: vector-balls
   - name: By a key of one's own
     description: "`sortBy((sprite) => key)`: UI sprites in a layer order of their own."

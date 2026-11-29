@@ -14,11 +14,11 @@ combinesWith:
     why: "The map draws the ground, the grid finds what stands on it: the pickups in the rectangle of the view, drawn as sprites of their own."
 variants:
   - name: A query per frame
-    description: "`grid.findWithin(view, target)` fills an array kept across frames with what lies in the cells of the rectangle, each renderable once."
+    description: "`grid.findWithin()` fills an array kept across frames with what lies in the cells of the rectangle, each renderable once."
   - name: A renderable that moves
-    description: "A new `aabb`, and `grid.add(renderable)` again: the grid moves it into the cells it reaches now."
+    description: "A new `aabb`, and `grid.add()` again: the grid moves it into the cells it reaches now."
   - name: A whole level at once
-    description: "`grid.add(list)` with one array — a spread runs into the argument limit of the engine."
+    description: "`grid.add()` with one array — a spread runs into the argument limit of the engine."
   - name: The next level
     description: "`grid.clear()` lets go of every renderable and takes the table of the cells back to the size it started with."
 ---

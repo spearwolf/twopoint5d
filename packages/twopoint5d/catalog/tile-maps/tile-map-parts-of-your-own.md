@@ -54,7 +54,7 @@ variants:
 The parts of a `Map2D` are contracts, and each can be one's own: a data provider that answers the
 tile id of a cell, a tile factory that builds the tile of a cell and takes it back, a tile renderer
 that holds the tiles of one factory, and a visibilitor that decides which cells are in view. Their
-currency is `Map2DTileCoords` — a cell, its key `tileKey(x, y)` and the rectangle it covers —, and
+currency is `Map2DTileCoords` — a cell, its key from `tileKey()` and the rectangle it covers —, and
 `Dependencies`, the guard the built-in visibilitors recompute behind, tells whether the values a
 result was worked out from have changed.
 
@@ -67,8 +67,8 @@ result was worked out from have changed.
 - A view of one's own: the cells in a radius around the player, or those the fog of war has lifted.
 - A visibilitor or a layout of one's own that recomputes only when its inputs changed —
   `Dependencies`, as the built-in visibilitors do.
-- A `Map` or a `Set` keyed by tile: `tileKey(x, y)` for the key a `Map2DTileCoords` carries,
-  `packTileCoords(x, y)` for a number on a hot path.
+- A `Map` or a `Set` keyed by tile: `tileKey()` for the key a `Map2DTileCoords` carries,
+  `packTileCoords()` for a number on a hot path.
 
 ## Not for
 

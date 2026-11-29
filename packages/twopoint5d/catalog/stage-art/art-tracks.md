@@ -11,10 +11,10 @@ guide:
   - stage-art.md#a-pestle-in-a-circle
 combinesWith:
   - id: stage-art
-    why: "`art.apply(name, track, seconds)` samples the track into a layer through a pose of the art's own, allocating nothing, and a `set()` after it writes the fields it names over the track."
+    why: "`art.apply()` samples the track into a layer through a pose of the art's own, allocating nothing, and a `set()` after it writes the fields it names over the track."
 variants:
   - name: A scrubber
-    description: "`track.sample(seconds, pose)` depends on the time alone: a slider runs the machine forward and back."
+    description: "`track.sample()` depends on the time alone: a slider runs the machine forward and back."
     demo: stage-art-machine
   - name: A track from a click
     description: "The time since the click handed to `apply()`; a second click overtakes the first by starting anew from the pose the layer has now."
@@ -48,7 +48,7 @@ transition and of the stage director takes as well.
 ## Not for
 
 - A camera that moves along a timeline: [Camera tracks](../camera/camera-track.md).
-- The frames of an Aseprite tag on a layer: the layer's own `frameAt(tag, seconds)` ([Stage
+- The frames of an Aseprite tag on a layer: the layer's own `frameAt()` ([Stage
   art](stage-art.md)), or [the frame of an animation at a time](../animation/animation-frame-at.md)
   for a strip without a tag.
 

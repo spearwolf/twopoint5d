@@ -40,7 +40,7 @@ variants:
   - name: Chunks that arrive later
     description: "`appendChunk()`, then `subdivide()` on the root, which splits the leaves filled since."
   - name: A flatter tree
-    description: "`subdivide(maxChunkNodes)` keeps more chunks in a leaf before it splits."
+    description: "`subdivide()` with `maxChunkNodes` keeps more chunks in a leaf before it splits."
     demo: quadtree-playground
 ---
 

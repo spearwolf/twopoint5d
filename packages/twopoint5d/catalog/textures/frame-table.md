@@ -13,14 +13,14 @@ guide:
   - sprites.md#atlas-frames-on-meshes-of-ones-own
 combinesWith:
   - id: texture-atlas
-    why: "A pattern over the names of an atlas is the table as it stands: `FrameTable.fromAtlas(atlas, /^card_/)`, with `indexOf(name)` for the number of a frame."
+    why: "A pattern over the names of an atlas is the table as it stands: `FrameTable.fromAtlas(atlas, /^card_/)`, with `indexOf()` for the number of a frame."
   - id: table-frame
     why: "The baked table is the `frameTable` texture of the `tableFrame()` feature: one number per sprite picks its frame, and with `views` the view the camera sees."
   - id: dynamic-atlas
-    why: "A table of every frame of a run-time atlas — `frameTable(atlas)` — holds them as they were at the bake: a `redraw()` in place shows without a new bake, a frame added afterwards only with the next one."
+    why: "A table of every frame of a run-time atlas — `frameTable()` — holds them as they were at the bake: a `redraw()` in place shows without a new bake, a frame added afterwards only with the next one."
 variants:
   - name: A set of frames by name
-    description: "`FrameTable.fromAtlas(atlas, pattern)` takes the frames a pattern matches, in the order of the json."
+    description: "`FrameTable.fromAtlas()` takes the frames a pattern matches, in the order of the json."
   - name: Eight views per frame
     description: "A json that lists every frame's views in a row is the table of `tableFrame({views: 8})` as it stands."
     demo: boomer-shooter-corridor
@@ -34,7 +34,7 @@ trimmed frames included. Every bake is a texture the caller owns.
 ## Good for
 
 - A deck, a set of digits or the poses of a character laid out by name: `/^card_/` over the atlas,
-  or a list of names in an order of one's own, and `indexOf(name)` for the number a sprite stores.
+  or a list of names in an order of one's own, and `indexOf()` for the number a sprite stores.
 - The views of an eight-direction enemy, laid out as its json lists them, or reordered by their
   names where a sheet counts its views clockwise.
 - Thousands of frames in one table, where a uniform array stops at a few hundred.

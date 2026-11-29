@@ -41,22 +41,22 @@ combinesWith:
     why: "`StageDirector#precompile()` with the stage in `layers` compiles for the kind of camera the stage draws with now, `rig.precompile()` the other kind: await one, then the other, and neither the first transition nor a lens change hitches."
 variants:
   - name: Viewpoints
-    description: "`rig.moveTo(pose, seconds)` eases to a pose in the frame of the projection — a place on the plane, a distance, a zoom, a look —; `rig.jump(pose)` goes there at once."
+    description: "`rig.moveTo(pose)` eases to a pose in the frame of the projection — a place on the plane, a distance, a zoom, a look —; `rig.jump()` goes there at once."
     demo: stage-art-depth
   - name: Looking around
-    description: "`rig.look({yaw, pitch})` turns the camera on top of the current viewpoint: a drag-look."
+    description: "`rig.look()` turns the camera on top of the current viewpoint: a drag-look."
     demo: camera-rig-two-rooms
   - name: A picture lifted over a dialog
-    description: "`rig.reframe({lift}, seconds)` moves the picture up through the view offset of the camera, without turning it, and holds through every move."
+    description: "`rig.reframe()` with a `lift` moves the picture up through the view offset of the camera, without turning it, and holds through every move."
     demo: camera-rig-two-rooms
   - name: A walk to another camera
-    description: "`rig.moveTo(camera, seconds)` carries position, orientation and lens to a camera of the scene and locks on: an animated camera is followed frame by frame."
+    description: "`rig.moveTo(camera)` carries position, orientation and lens to a camera of the scene and locks on: an animated camera is followed frame by frame."
     demo: camera-rig-two-rooms
   - name: Following a player
-    description: "`rig.moveTo(player, seconds, {smooth})` locks on to any `Object3D` and trails it, critically damped."
+    description: "`rig.moveTo(player)` locks on to any `Object3D` and trails it, critically damped."
     demo: camera-rig-into-the-map
   - name: Perspective into orthographic
-    description: "`rig.moveTo(projection, seconds)` to a projection of the other kind runs as a dolly zoom: the plane keeps its size while the depth of the scene flattens out."
+    description: "`rig.moveTo(projection)` to a projection of the other kind runs as a dolly zoom: the plane keeps its size while the depth of the scene flattens out."
   - name: A camera shake
     description: "A listener of `OnStageUpdateFrame` moves `rig.camera` for the draw of that frame alone."
 ---

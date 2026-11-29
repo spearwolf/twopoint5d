@@ -31,14 +31,14 @@ combinesWith:
   - id: stage-director
     why: "A `StageRenderer` with a pipeline of its own goes into the stack as a layer, and the director composes its output like any other — a bloom of the level alone."
   - id: stage-masks
-    why: "`createMaskNode(content, mask)` in a `buildOutputNode` of your own shows one pass only where another draws."
+    why: "`createMaskNode()` in a `buildOutputNode` of your own shows one pass only where another draws."
   - id: transition-effects-of-your-own
-    why: "`createTransitionNode(effect, a, b)` in a `buildOutputNode` of your own blends two passes by a progress uniform you drive."
+    why: "`createTransitionNode()` in a `buildOutputNode` of your own blends two passes by a progress uniform you drive."
 variants:
   - name: An effect on the whole picture
     description: "`sr.pipeline = new RenderPipeline(renderer)` and no `buildOutputNode`: the stages draw into one internal target, and the pipeline works on its texture — no TSL needed."
   - name: Composed, one pass per stage
-    description: "`buildOutputNode(stagePasses)` gets the pass node of every stage in the render order and answers the output node of the pipeline."
+    description: "`buildOutputNode()` gets the pass node of every stage in the render order and answers the output node of the pipeline."
     demo: stage-postprocessing
   - name: Adding up layers
     description: "A `RootRenderPipeline` instead of a `RenderPipeline` composes the passes additively, without a callback."

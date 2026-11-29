@@ -23,7 +23,7 @@ combinesWith:
     why: "The builder is a `buildOutputNode` as it stands: on a `RenderPipeline` of the root it blooms everything, on the pipeline of a nested renderer one layer alone."
 variants:
   - name: Everything blooms
-    description: "`createBloomOutputNodeBuilder({strength, radius})`: with `threshold` at its default of 0, every pixel of every stage goes into the bloom by its brightness."
+    description: "`createBloomOutputNodeBuilder()`: with `threshold` at its default of 0, every pixel of every stage goes into the bloom by its brightness."
     demo: stage-postprocessing
   - name: Only what is brighter than white
     description: "`threshold: 1` lets only colors above white into the bloom — the neon signs of the corridor, tinted above 1, glow, and the rest of the scene stays sharp."

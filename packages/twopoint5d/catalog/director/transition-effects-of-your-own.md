@@ -24,7 +24,7 @@ combinesWith:
   - id: stage-masks
     why: "An effect that names masks in `masks` reads their pictures through `input.mask()`, and the director draws their stages while the transition runs."
   - id: post-processing
-    why: "`createTransitionNode(effect, a, b)` puts an effect between two passes of a composing renderer, its progress a uniform you drive."
+    why: "`createTransitionNode()` puts an effect between two passes of a composing renderer, its progress a uniform you drive."
 variants:
   - name: An effect of your own
     description: "`{name, build({from, to, progress, uv})}` answers a premultiplied color, `from` at progress 0 and `to` at 1 — in the demo, a wobble of the uv."
@@ -33,7 +33,7 @@ variants:
     description: "`masks: [mask]` and `input.mask(mask).coverage(uv)`: heat rising from a vent bends both pictures where a living stage draws."
     demo: stage-masks-heat-haze
   - name: Without a director
-    description: "`createTransitionNode(effect, from, to)` builds the node of an effect for a `buildOutputNode` of your own and answers its progress uniform."
+    description: "`createTransitionNode()` builds the node of an effect for a `buildOutputNode` of your own and answers its progress uniform."
 ---
 
 An effect is one TSL function from two sources and a progress to a premultiplied color: it samples
@@ -60,5 +60,5 @@ node for a pipeline of your own, without a director.
 
 A full-screen pass of your own per transition with two render targets bound, the sources masked to
 transparent black outside the picture, a progress uniform written every frame, and the bookkeeping
-of when the nodes of the effect release their GPU memory — the director calls its `dispose(node)`
+of when the nodes of the effect release their GPU memory — the director calls its `dispose()`
 as it lets go of a shape.

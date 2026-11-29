@@ -45,7 +45,7 @@ combinesWith:
     why: "`precompile()` with the stage in `layers` compiles for the kind of camera the stage draws with now, `rig.precompile()` the other kind: await one, then the other, and neither the first transition nor a lens change hitches."
 variants:
   - name: From the menu into the game
-    description: "`director.replace(title, level, {effect})` changes the slot of the title alone: a starfield in the bottom slot stays from the first frame to the last."
+    description: "`director.replace()` called with the title changes the slot of the title alone: a starfield in the bottom slot stays from the first frame to the last."
     demo: stage-transitions-game-menu
   - name: A pause menu over the frozen game
     description: "`push(menu, {below: 'freeze'})` stops the level on its last picture, at no cost, and `pop()` runs it on from the frame it stopped at."
@@ -54,12 +54,12 @@ variants:
     description: A `StageRenderer` of the world and the HUD is one layer, with a bloom of its own.
     demo: stage-transitions-game-menu
   - name: No hitch on the first transition
-    description: "`precompile(renderer, shapes, {layers})` builds the shaders of the shapes the stack will take, and draws the layers that wait once off screen, while the title runs."
+    description: "`precompile()` builds the shaders of the shapes the stack will take, and draws the layers that wait once off screen, while the title runs."
     demo: stage-transitions-game-menu
   - name: One scene into another, as a whole
     description: An inner director per scene, changed by an outer director, so one effect runs over the whole composed picture.
   - name: Frozen by hand
-    description: "`freeze(stage)` and `run(stage)` keep a layer on its last picture until you let it go on."
+    description: "`freeze()` and `run()` keep a layer on its last picture until you let it go on."
 ---
 
 A `StageDirector` is a stage renderer that holds a stack of layers and composes it, bottom to top,

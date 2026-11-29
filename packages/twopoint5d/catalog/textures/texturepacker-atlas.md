@@ -23,7 +23,7 @@ variants:
     description: "An item with an `atlasUrl`, free-tex-packer's json in the demo; `getAsync(id, ['atlas', 'texture'])` hands out both."
     demo: swaying-grass
   - name: By hand
-    description: "`TexturePackerJson.parse(json, parentCoords)` fills an atlas from a json already at hand."
+    description: "`TexturePackerJson.parse()` fills an atlas from a json already at hand."
 ---
 
 `TexturePackerJson.parse()` reads the "JSON Hash" and "JSON Array" exports of TexturePacker and of

@@ -26,7 +26,7 @@ guide:
   - sprites.md#segments-ropes-chains-lasers
 combinesWith:
   - id: uniform-bindings
-    why: "`planeOf(ground)` and `lightOf(sun)` write `groundPlane`, `mirrorPlane` and `shadowLight` every frame, wherever the ground, the light and the sprites move."
+    why: "`planeOf()` and `lightOf()` write `groundPlane`, `mirrorPlane` and `shadowLight` every frame, wherever the ground, the light and the sprites move."
   - id: flat-sprites-and-billboards
     why: "Each placement has its pass: `ShadowPass` for standing sprites and billboards, `SegmentShadowPass` for decals, `ReflectionPass` for flat sprites, `BillboardReflectionPass` for billboards."
   - id: axis-billboards
@@ -50,7 +50,7 @@ variants:
     description: "`BillboardReflectionPass` keeps the mirror image facing the camera, as large as the sprite on screen."
     demo: vector-balls
   - name: A second light
-    description: "`definePass({...ShadowPass, name, uniformNames})`: a copy of the pass whose uniforms have other names."
+    description: "`definePass()` with `ShadowPass` spread in and other `uniformNames`: a copy of the pass whose uniforms have other names."
   - name: A pass left out for a frame
     description: "A `visible` hook, as `shadowFallsOnPlane` leaves the shadow out while the light is below the ground."
   - name: A pass of one's own

@@ -19,7 +19,7 @@ builds: [endless-2d-map]
 demos: [map2d-cam-visi, map2d-rect-visi]
 combinesWith:
   - id: tile-map
-    why: "`panControl.update(deltaTime)`, then `map2d.centerX` and `centerY` set from `panView`, every frame: the map scrolls under WASD."
+    why: "`panControl.update()`, then `map2d.centerX` and `centerY` set from `panView`, every frame: the map scrolls under WASD."
 variants:
   - name: Keys only
     description: "`disablePointer: true`: WASD pans, the mouse stays free for the orbit controls of the camera."
@@ -39,7 +39,7 @@ variants:
 
 A `PanControl2D` moves a 2D view state — `x` and `y` — by four keys at a speed in pixels per second
 and by a drag with a mouse button, a finger or a pen, and writes the result into its `panView` on
-every `update(deltaTime)`. It announces each move through `OnPanControl2DUpdate`. A key typed into
+every `update()`. It announces each move through `OnPanControl2DUpdate`. A key typed into
 an input, one pressed with Ctrl, Meta or Alt, and a press on a button start no pan, and every key
 held down is let go when the window loses focus or the page is hidden.
 

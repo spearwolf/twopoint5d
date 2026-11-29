@@ -22,7 +22,7 @@ variants:
     description: "`atlasAdapter: 'aseprite'` on the item reads the json with that adapter, whatever its `meta.app`."
     demo: stage-art-aseprite
   - name: A reader of one's own
-    description: "`store.registerAtlasAdapter(name, adapter, {app})` before the catalog that names it is parsed."
+    description: "`store.registerAtlasAdapter()` before the catalog that names it is parsed."
 ---
 
 A `TextureStore` reads the json of an atlas item through an atlas adapter: the one the item names,

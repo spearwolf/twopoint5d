@@ -13,7 +13,7 @@ combinesWith:
   - id: feature-sprites
     why: "The mesh builds the material from its `textures`, `uniforms` and `placement`, or takes one handed in as `material`, which then stays the page's."
   - id: frame-based-animations
-    why: "The `animsMap` a `FrameBasedAnimations` bakes is a texture of the material, and one `setUniform('time', now)` a frame plays every animation of the mesh — a write that builds nothing."
+    why: "The `animsMap` a `FrameBasedAnimations` bakes is a texture of the material, and one `setUniform()` of `time` a frame plays every animation of the mesh — a write that builds nothing."
   - id: texture-color
     why: "The `colorMap` that `TextureColor` samples is a texture of the material: another image of the same kind takes its place without a rebuild."
 variants:

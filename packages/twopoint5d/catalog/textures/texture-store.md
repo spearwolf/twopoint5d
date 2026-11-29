@@ -58,17 +58,17 @@ combinesWith:
     why: "The texture of a map's tile set belongs to the store that loaded it: the map, its renderer and its mesh release their own parts, and the store's `dispose()` releases the sheet."
 variants:
   - name: A catalog next to its images
-    description: "`store.loadAsync(url)` fetches the json and resolves the urls of its items against it."
+    description: "`store.loadAsync()` fetches the json and resolves the urls of its items against it."
     demo: first-sprite
   - name: A catalog in the code
-    description: "`store.parse(data, {baseUrl})` takes a catalog bundled with the code, the urls resolved against `baseUrl`."
+    description: "`store.parse()` takes a catalog bundled with the code, the urls resolved against a `baseUrl`."
     demo: platformer
   - name: A strict load
-    description: "The static `TextureStore.loadAsync(url)` rejects on every problem of the catalog — a typo fails at the load, not at the first `getAsync()`."
+    description: "The static `TextureStore.loadAsync()` rejects on every problem of the catalog — a typo fails at the load, not at the first `getAsync()`."
   - name: Following a value
-    description: "`store.on(id, subtypes, callback)` hears the current values and every new one: a new renderer, other texture classes, another image."
+    description: "`store.on()` hears the current values and every new one: a new renderer, other texture classes, another image."
   - name: Holding and releasing
-    description: "`acquireAsync()` holds a resource by a lease; `clearUnused()`, or `parse(data, {evictMissing: true})`, releases what nobody holds."
+    description: "`acquireAsync()` holds a resource by a lease; `clearUnused()`, or `parse()` with `evictMissing: true`, releases what nobody holds."
 ---
 
 A `TextureStore` reads a catalog — a json of named items, each an image, a tile set or a texture

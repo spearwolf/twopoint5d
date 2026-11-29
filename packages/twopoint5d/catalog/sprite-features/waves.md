@@ -17,7 +17,7 @@ combinesWith:
   - id: drawing-on-demand
     why: "The wave moves by the uniform `time`: the frame step that writes it answers `'steady'`, and a meadow in the wind is drawn at the steady rate."
   - id: animated-frames
-    why: "`time` is shared: one `setUniform('time', t)` moves the wave and plays the animation."
+    why: "`time` is shared: one `setUniform()` moves the wave and plays the animation."
   - id: flip
     why: "Under `flipY` the image hangs upside down and the bottom of the quad sways: a vine hanging from a ceiling."
   - id: bitmap-text

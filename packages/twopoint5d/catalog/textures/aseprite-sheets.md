@@ -44,10 +44,10 @@ variants:
   - name: The playback from code
     description: "`playback: {kick: 'once'}` on the item, or on `AsepriteJson.parse()`, for a sheet exported without Aseprite's Repeat."
   - name: Slices of a frame
-    description: "`isAsepriteFrameData(frame.data)` narrows the data of a frame and reads its slices — a hit box, a pivot, the centre of a panel."
+    description: "`isAsepriteFrameData()` narrows the data of a frame and reads its slices — a hit box, a pivot, the centre of a panel."
     demo: platformer
   - name: By hand
-    description: "`AsepriteJson.parse(json)` answers the atlas, the `meta` and the animations."
+    description: "`AsepriteJson.parse()` answers the atlas, the `meta` and the animations."
 ---
 
 `AsepriteJson.parse()` reads the json of Aseprite's "Export Sprite Sheet", layout "Hash" or "Array",

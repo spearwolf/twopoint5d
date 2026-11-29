@@ -24,20 +24,20 @@ combinesWith:
   - id: feature-sprites
     why: "The `texture` of the atlas is the `colorMap` of one `FeatureSprites`: every label, portrait and counter of the atlas in one mesh and one draw call."
   - id: stage-2d
-    why: "`upload(renderer)` in the `OnStageUpdateFrame` of the stage copies the changed cells of the atlas before the frame draws them."
+    why: "`upload()` in the `OnStageUpdateFrame` of the stage copies the changed cells of the atlas before the frame draws them."
   - id: atlas-frame
     why: "A frame of the atlas goes onto a sprite with `setFrame()` as any other, and a `redraw()` in place writes no sprite."
   - id: bitmap-text
     why: "`layoutText()` places the glyphs of a label drawn into a frame: a label set in a bitmap font, one sprite however long it is."
 variants:
   - name: Labels redrawn in place
-    description: "`redraw(name, source)` draws a counter anew at its size; the sprite that shows it is not written to."
+    description: "`redraw()` draws a counter anew at its size; the sprite that shows it is not written to."
     demo: ui-panels
   - name: Pixel-art labels
     description: "`filter: 'nearest'` on the atlas."
     demo: ui-panels
   - name: Uploads of the changed cells
-    description: "`upload(renderer)` once per frame before the render copies the changed cells alone, not the whole canvas."
+    description: "`upload()` once per frame before the render copies the changed cells alone, not the whole canvas."
     demo: ui-panels
   - name: Two filters out of one canvas
     description: "`textureFor('linear')` beside a `nearest` atlas: smooth portraits and pixel labels, each in a mesh of its own."

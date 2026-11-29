@@ -47,7 +47,7 @@ variants:
   - name: A slot filled on creation
     description: "A method under the symbol `voInitialize` on the `basePrototype` fills every slot `createVO()` hands out."
   - name: A description of the library at another rate
-    description: "`cloneVertexObjectDescription(source, {dynamic: [...]})` copies a description with other usage types for some of its attributes."
+    description: "`cloneVertexObjectDescription()` with `dynamic` copies a description with other usage types for some of its attributes."
 ---
 
 A vertex object description declares the shape of a plain JavaScript object whose properties read and

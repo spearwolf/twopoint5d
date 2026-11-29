@@ -33,7 +33,7 @@ variants:
     description: "`gridBase({columns: n, rows: 1})` under a segment placement, one point of the segment per column line."
 ---
 
-`gridBase({columns, rows})` is the quad of a sprite cut into a grid of cells, laid out as `QuadBase`
+`gridBase()` is the quad of a sprite cut into a grid of cells, laid out as `QuadBase`
 lays out its four corners, so a stage can move each grid line on its own and the image follows. One
 grid size is one shared base, recognised by identity, and kept for as long as a kind built on it
 lives.

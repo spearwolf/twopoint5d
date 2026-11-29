@@ -48,7 +48,7 @@ combinesWith:
   - id: stage-director
     why: "`show()`, `hide()`, `replace()`, `push()` and `pop()` each answer a `StageTransition`, the instant ones included, and the slots the change leaves alone stay as they are."
   - id: camera-flight
-    why: "`CameraRig.across(transition)` flies one camera from the first stage into the second while the transition blends their pictures, and follows its `reverse()` and a `progress` set by hand."
+    why: "`CameraRig.across()` flies one camera from the first stage into the second while the transition blends their pictures, and follows its `reverse()` and a `progress` set by hand."
   - id: living-matte
     why: "Where a still gray texture is not enough, `matte()` takes a stage that moves as the gradient — ink that spreads, a noise that boils."
   - id: transition-effects-of-your-own
@@ -61,13 +61,13 @@ variants:
     description: "A moving edge, a picture that pushes, covers or reveals the other, a circle that opens on the next one."
     demo: stage-transitions-gallery
   - name: An iris at a point
-    description: "`iris({center})` opens the circle where something in the picture is — the mirror of a room, onto the world behind the glass."
+    description: "`iris()` with a `center` opens the circle where something in the picture is — the mirror of a room, onto the world behind the glass."
     demo: stage-post-process-etching
   - name: Dissolve and pixelate
     description: "A noise per cell of `scale` pixels, a pixel dissolve at `1`, or blocks that grow to the middle and shrink again."
     demo: stage-transitions-gallery
   - name: A gradient mask
-    description: "`lumaMask({mask})` switches each pixel by the luminance of a gray texture, dark ones first: the transition masks of 2D games."
+    description: "`lumaMask()` switches each pixel by the luminance of a gray texture, dark ones first: the transition masks of 2D games."
     demo: stage-transitions-gallery
   - name: Scrubbed by hand
     description: "`manual: true`, and the caller writes `progress` — a slider, the fraction a loader reports."

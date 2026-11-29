@@ -40,13 +40,13 @@ guide:
   - stage-art.md#loaded-and-problems
 combinesWith:
   - id: art-tracks
-    why: "`art.apply(name, track, seconds)` samples a timeline of poses into a layer, and the same time shows the same picture — under a slider as in a replay."
+    why: "`art.apply()` samples a timeline of poses into a layer, and the same time shows the same picture — under a slider as in a replay."
   - id: atlas-adapters
     why: "`atlasAdapter: 'aseprite'` on the item of a sheet split by layers hands the art an atlas `AsepriteJson.parse()` filled, and the art reads the layers, the stack, the pivots, the depths and the tags out of it."
   - id: texture-store
     why: "A `{store, id}` source follows its item: the sheet parsed again under the id reaches the running art, every pose kept."
   - id: animation-frame-at
-    why: "A strip out of a packed atlas or of layer files, which carries no tag, steps through its frames by `animationFrameAt()` and a `set({frame})`."
+    why: "A strip out of a packed atlas or of layer files, which carries no tag, steps through its frames by `animationFrameAt()` and a `set()` of the frame."
   - id: projections
     why: "Handed `stage.projection`, the art lies in the plane of the projection, and under a `ParallaxProjection` it reads `distanceToProjectionPlane` and draws every depth as painted at the rest of the camera."
   - id: camera-rig
@@ -56,7 +56,7 @@ combinesWith:
   - id: stage-renderer-host
     why: "A renderer without a host draws the art in the frames a `FramePacer` asks for, with `art.update()` after `sr.updateFrame()` and before `renderTo()`."
   - id: sprite-picking
-    why: "`art.mesh` goes to a `SpritePicker` as it is, and `art.layerOf(hit.sprite)` names the layer under the pointer, pixel-exact through the clear parts of a layer."
+    why: "`art.mesh` goes to a `SpritePicker` as it is, and `art.layerOf()` of the hit sprite names the layer under the pointer, pixel-exact through the clear parts of a layer."
   - id: fade-and-flash
     why: "`features: [Flash]` adds a flash to every layer, written through `layer.sprite`: the layer under the pointer lights up."
 variants:

@@ -11,11 +11,11 @@ guide:
   - stage-art.md#a-strip-of-steam
 combinesWith:
   - id: frame-based-animations
-    why: "`animation(id)` hands the timing of a registered animation, and its `frames` the frame the answer is the index of."
+    why: "`animation()` hands the timing of a registered animation, and its `frames` the frame the answer is the index of."
   - id: aseprite-sheets
     why: "The frame a tag shows at a time carries its slices: the hit box of the kick the GPU draws right now, read through `isAsepriteFrameData()`."
   - id: stage-art
-    why: "A strip out of a packed atlas or of layer files, which carries no tag, steps a layer through its frames by a `set({frame})` with the answer."
+    why: "A strip out of a packed atlas or of layer files, which carries no tag, steps a layer through its frames by a `set()` that writes the answer as the frame."
 variants:
   - name: An animation of the library
     description: "`animationFrameAt(animations.animation(id), seconds)`, the index into its `frames`."
@@ -39,7 +39,7 @@ one of its own, and allocates nothing, so it runs in every frame.
 
 - Sprites that animate by themselves: [Frame-based animations](frame-based-animations.md), whose
   frame the shader picks.
-- A tag of a layer of stage art: the layer's own `frameAt(tag, seconds)` ([Stage
+- A tag of a layer of stage art: the layer's own `frameAt()` ([Stage
   art](../stage-art/stage-art.md)).
 
 ## Saves you from

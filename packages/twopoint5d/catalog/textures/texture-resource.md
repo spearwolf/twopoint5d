@@ -19,7 +19,7 @@ guide:
   - textures.md#errors
 combinesWith:
   - id: texture-store
-    why: "The store builds one resource per item and hands it out by `whenResource(id)`: a setter of the resource sends a live item to another image, and every subscriber of the store follows."
+    why: "The store builds one resource per item and hands it out by its id through `whenResource()`: a setter of the resource sends a live item to another image, and every subscriber of the store follows."
 variants:
   - name: A resource without a store
     description: "`TextureResource.fromImage()`, `fromTileSet()` or `fromAtlas()`, a renderer, `activate()`, and the values arrive as retained events."

@@ -33,11 +33,11 @@ combinesWith:
     why: "The description a pool is built on decides how its buffers go up: the `usage` of an attribute is the draw usage of its buffer, and `autoTouch` whether every `update()` uploads it or only a `touchVO()` does."
 variants:
   - name: Sorted by a key
-    description: "`pool.sortBy('y')` by a value property read straight from the buffer, a key function, or `sortByKeys(keys)`: a stable order, the slots that moved marked for upload."
+    description: "`pool.sortBy()` by a value property read straight from the buffer, a key function, or `sortByKeys()`: a stable order, the slots that moved marked for upload."
   - name: Grown into a new geometry
-    description: "A pool of twice the capacity on the same descriptor and `adoptVOs(old)`: every object keeps its identity, its values and its slot."
+    description: "A pool of twice the capacity on the same descriptor and `adoptVOs()`: every object keeps its identity, its values and its slot."
   - name: Filled in bulk
-    description: "`createFromAttributes({position, …})` writes the next free slots from arrays, without an object per slot."
+    description: "`createFromAttributes()` writes the next free slots from arrays, without an object per slot."
   - name: Across a worker
     description: "`toBuffersData({copy: true})` hands out the typed arrays for a transfer, and a pool of the same capacity takes them in."
   - name: Without objects

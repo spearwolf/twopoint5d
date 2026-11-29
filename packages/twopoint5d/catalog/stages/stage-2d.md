@@ -41,11 +41,11 @@ combinesWith:
   - id: camera-rig
     why: "`OnStageCameraPlaced` gives the rig a tilted rest to compose over, and `OnStageUpdateFrame` a shake for the draw of one frame; the rig never reads its camera back."
   - id: dynamic-atlas
-    why: "`upload(renderer)` in the `OnStageUpdateFrame` of the stage copies the changed cells of the atlas before the frame draws them."
+    why: "`upload()` in the `OnStageUpdateFrame` of the stage copies the changed cells of the atlas before the frame draws them."
   - id: stage-post-process
     why: "`stage.postProcess = look` gives the stage an effect of its own, drawn wherever the stage is drawn — as a layer of a director, under a composing renderer, as the stage of a mask."
   - id: stage-masks
-    why: "`StageMask.inWorldOf(stage, scene)` draws a mask scene through the camera of the stage at each draw: a flashlight cone that stays on the level while the camera moves."
+    why: "`StageMask.inWorldOf()` draws a mask scene through the camera of the stage at each draw: a flashlight cone that stays on the level while the camera moves."
 variants:
   - name: A scene through a projection
     description: "`new Stage2D(projection)`: the projection builds the camera for the size of the container and places it again whenever that changes."
@@ -58,7 +58,7 @@ variants:
   - name: A rest at an angle
     description: "A listener of `OnStageCameraPlaced` turns the camera after every placement, so the tilt holds through every resize."
   - name: Per-frame code of the scene
-    description: "`on(stage, OnStageUpdateFrame, …)` runs once per frame with a camera, before the stage is drawn."
+    description: "A listener of the stage for `OnStageUpdateFrame`, added with `on()`, runs once per frame with a camera, before the stage is drawn."
     demo: ui-panels
 ---
 

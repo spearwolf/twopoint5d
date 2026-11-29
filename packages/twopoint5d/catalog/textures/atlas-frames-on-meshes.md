@@ -22,7 +22,7 @@ combinesWith:
   - id: texture-classes
     why: "A frame repeated on a surface reads seamless with the mipmapped classes of a padded atlas, because `sampleAtlasFrame()` takes explicit gradients from the uv before the wrap."
   - id: texture-atlas
-    why: "`atlasFrameTable(atlas)` takes every frame of an atlas, a list of its names or the names a `RegExp` matches, and `indexOf(name)` answers the index a material picks — of a packed json, a tile set or a run-time atlas alike."
+    why: "`atlasFrameTable()` takes every frame of an atlas, a list of its names or the names a `RegExp` matches, and `indexOf()` answers the index a material picks — of a packed json, a tile set or a run-time atlas alike."
 variants:
   - name: A frame repeated across a surface
     description: "`wrap: 'repeat'` with an `inset`, so the lookup never reaches the frame beside it in the atlas."

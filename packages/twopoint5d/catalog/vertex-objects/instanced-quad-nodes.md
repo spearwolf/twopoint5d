@@ -17,7 +17,7 @@ variants:
     description: "`material.positionNode = vertexByInstancePosition({scale})`: the base quad scaled and moved per instance."
     demo: instanced-quads
   - name: A frame per quad
-    description: "`colorFromTextureByTexCoords(texture, {flipDiagonal})` samples the `texCoords` of each instance."
+    description: "`colorFromTextureByTexCoords()` with `flipDiagonal` samples the `texCoords` of each instance."
     demo: textured-quads-from-texture-atlas
   - name: Quads that face the camera
     description: "`billboardVertexByInstancePosition()` turns each quad about its position towards the camera."

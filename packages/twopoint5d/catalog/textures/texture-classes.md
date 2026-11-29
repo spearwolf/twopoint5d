@@ -23,7 +23,7 @@ combinesWith:
   - id: palette-swap
     why: "A palette swap matches exact colours: `nearest` on the art and on the palette, a texture of data, keeps every texel at its colour."
   - id: texture-factory
-    why: "`getOptions(classes)` of a factory answers the `TextureOptions` a set of classes adds up to without building anything; the default of a factory is `nearest`, and a class of the call, `linear` for example, overrules it."
+    why: "`getOptions()` of a factory answers the `TextureOptions` a set of classes adds up to without building anything; the default of a factory is `nearest`, and a class of the call, `linear` for example, overrules it."
 variants:
   - name: Pixel art
     description: "`nearest` and `srgb` for every image of the art."

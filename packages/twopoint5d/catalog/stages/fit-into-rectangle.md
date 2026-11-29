@@ -15,9 +15,9 @@ guide:
   - stages.md#fitting-the-view
 variants:
   - name: The size of the view
-    description: "`fitIntoRectangle(container, specs)` answers the view a container of that size shows, by the fits of the projections."
+    description: "`fitIntoRectangle()` answers the view a container of that size shows, by the fits of the projections."
   - name: Anchored to a side
-    description: "`calculateAnchorOffset(container, view, 'top center')` answers where that view lies in the container."
+    description: "`calculateAnchorOffset()` answers where that view lies in the container, by an anchor such as `'top center'`."
 ---
 
 `fitIntoRectangle()` answers how large a view is that fits into a container by the rules of the

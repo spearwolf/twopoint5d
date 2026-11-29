@@ -25,7 +25,7 @@ combinesWith:
   - id: sprite-presets
     why: A preset is a kind as `defineSprite()` builds one, so a sprite with one feature more — a `Flash`, a palette — is the preset's list with that feature added.
   - id: grid-base
-    why: "`gridBase({columns, rows})` in place of `QuadBase` gives the stages of a kind grid lines to move: a flag that waves, grass that bends."
+    why: "`gridBase()` in place of `QuadBase` gives the stages of a kind grid lines to move: a flag that waves, grass that bends."
   - id: writing-a-feature
     why: "A feature of one's own goes into the list beside the built-in ones, and `defineSprite()` checks it against them."
   - id: vertex-object-descriptions

@@ -16,17 +16,17 @@ combinesWith:
     why: "A track is a mode of the rig: a `look()` lies on top of the whole track, and a `moveTo()` starts from the shot the track shows."
 variants:
   - name: A glide over the ticks of a wheel
-    description: "`rig.lerp(t, {smooth})` approaches the new progress, critically damped, and `step()` answers `false` once it has settled."
+    description: "`rig.lerp()` with `smooth` approaches the new progress, critically damped, and `step()` answers `false` once it has settled."
     demo: camera-rig-two-rooms
   - name: An animated camera, scrubbed
     description: "A key with a `clip` maps its stretch onto the clip of a camera animated in Blender, forward and back."
     demo: camera-rig-two-rooms
   - name: From one shot to another
-    description: "`rig.track(from, to)`: a track of two keys, at 0 and at 1."
+    description: "`rig.track()` with two keys, at 0 and at 1."
 ---
 
-`rig.track(keys)` lays shots of a `CameraRig` along a progress from 0 to 1 — poses, cameras,
-objects, projections —, and `rig.lerp(t)` sets where the camera stands on it: inside a key the
+`rig.track()` lays shots of a `CameraRig` along a progress from 0 to 1 — poses, cameras,
+objects, projections —, and `rig.lerp()` sets where the camera stands on it: inside a key the
 camera holds its shot, between two keys it blends from one to the next. A key on an animated camera
 scrubs the clip of that camera with the progress.
 

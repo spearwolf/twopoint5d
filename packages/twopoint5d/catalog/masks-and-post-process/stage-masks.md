@@ -35,15 +35,15 @@ guide:
   - stages.md#pitfalls
 combinesWith:
   - id: stage-director
-    why: "`setMask(level, mask)` masks the slot, not the layer: `replace(level, nextLevel)` keeps the fog and changes the view behind it, and a transition in the slot runs inside the mask."
+    why: "`setMask()` masks the slot, not the layer: `replace()` keeps the fog and changes the view behind it, and a transition in the slot runs inside the mask."
   - id: living-matte
     why: "The same `StageMask` drives a transition through `matte()`, and its `progress` hands the eased progress of that transition to the stage."
   - id: transition-effects-of-your-own
     why: "An effect that names the mask in `masks` reads its coverage through `input.mask()`: a heat haze that bends the picture where the stage draws."
   - id: stage-2d
-    why: "`StageMask.inWorldOf(level, scene)` draws a scene of the mask through the camera of the `Stage2D` at each draw, so a flashlight cone stays on the joists of the level while the camera moves."
+    why: "`StageMask.inWorldOf()` draws a scene of the mask through the camera of the `Stage2D` at each draw, so a flashlight cone stays on the joists of the level while the camera moves."
   - id: post-processing
-    why: "`createMaskNode(content, mask)` masks one pass by another in a `buildOutputNode` of your own, under a composing renderer without a director."
+    why: "`createMaskNode()` masks one pass by another in a `buildOutputNode` of your own, under a composing renderer without a director."
 variants:
   - name: A fog of war
     description: "A stage of soft white blobs on transparent black masks the slot of the level: the level shows inside them, the director's clear or the slots below it outside."
@@ -52,7 +52,7 @@ variants:
     description: "The mask on the upper of two layers lets the second world show where a stage draws; the same stage under `invert: true` cuts the first world out."
     demo: stage-masks-rift
   - name: A flashlight in the world
-    description: "`StageMask.inWorldOf(level, scene)`: a cone placed in the coordinates of the level, drawn through its camera, whatever that camera does."
+    description: "`StageMask.inWorldOf()`: a cone placed in the coordinates of the level, drawn through its camera, whatever that camera does."
     demo: stage-masks-flashlight
   - name: A portal
     description: "A mask in the world of the hallway on the slot of the moor: the painting at the end of the hall stays on its wall, and the moor shows through it."
@@ -61,13 +61,13 @@ variants:
     description: One mask stage drawn once and sampled by every slot it lies on — an ink vignette over the level and the HUD alike.
     demo: stage-masks-shared
   - name: A frozen mask
-    description: "`director.freeze(maskStage)` draws it once and samples that picture from then on; three masks read its `'alpha'`, `'red'` and `'blue'`."
+    description: "`director.freeze()` on the mask stage draws it once and samples that picture from then on; three masks read its `'alpha'`, `'red'` and `'blue'`."
     demo: stage-masks-frozen
   - name: A mask at a share of the resolution
     description: "`scale: 0.5` draws the mask stage at a quarter of the memory; a soft fog looks the same, a hard edge shows the grid."
     demo: stage-masks-resolution
   - name: Without a director
-    description: "`createMaskNode(content, mask, {source, invert})` in a `buildOutputNode` of your own: a haunted wallpaper that shows only where the candles glow."
+    description: "`createMaskNode()` with `source` and `invert` in a `buildOutputNode` of your own: a haunted wallpaper that shows only where the candles glow."
     demo: stage-masks-without-director
 ---
 
