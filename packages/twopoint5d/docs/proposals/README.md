@@ -31,6 +31,11 @@ The two are written for different readers, and neither takes on the other's:
 - **Neither describes code that no longer exists.** git keeps what was; a proposal keeps only the
   list of where the build left its first draft (see below).
 
+The [feature catalog](../../catalog/README.md) is a third kind of text, for **deciders** — a
+developer or a coding agent choosing what to use: one entry per feature, what it is for and when to
+reach for it. It follows the rules of a guide on internals and history, and it states no API detail
+a guide owns; it links to the guide section instead.
+
 ## Before you build a feature
 
 Look here for a proposal that covers it. A change that adds or changes what a user of the library

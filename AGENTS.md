@@ -70,8 +70,10 @@ All from the repo root. Node `^24.16.0 || >=26.3.0` (no 25.x), pnpm `>=10.22.0` 
   `checkNameableTypes.mjs`, `nxCacheServer.mjs`, `runExclusive.mjs` and
   `auditInstalledDependencies.mjs` as child processes, one that checks the lookbook's
   vendored `rainbow-line` script, one that holds the tags and routes of the lookbook's
-  demo metadata to the library's exports, one that holds the preview images of the
-  lookbook to its demos, ids and card size, one that holds the view-transition names of
+  demo metadata to the library's exports, one that holds the feature catalog under
+  `packages/twopoint5d/catalog/` to the library's exports, the lookbook demos, the guides
+  and the changelog, one that holds the preview images of the lookbook to its demos, ids
+  and card size, one that holds the view-transition names of
   the lookbook's navbar to its two pages and the stylesheets to those names, one that asks
   Nx whether every tracked Markdown file is an input of the docs' type check, one that
   asks Nx whether every tracked file under the library's `src/` is an input of its Vitest
@@ -313,7 +315,11 @@ libraries.
   [stages](packages/twopoint5d/docs/stages.md), [stage
   art](packages/twopoint5d/docs/stage-art.md) — written for the users of the library;
   they describe the code as it is, with no internals and no history, and a new or changed
-  feature changes its guide section in the same commit
+  feature changes its guide section and its catalog entry in the same commit
+- [Feature catalog](packages/twopoint5d/catalog/README.md) — written for deciders, human
+  and agent: one entry per feature, what it is for and when to reach for it, linking its
+  guide sections; every public export belongs to one entry or to its `plumbing.yaml`. The
+  README says how an entry is written
 - [Proposals](packages/twopoint5d/docs/proposals/README.md) — written for the developers
   of the library: the idea of each feature, its inner workings and the basis of its build;
   no tutorial for users. They may lag behind the code, and where one disagrees with a
