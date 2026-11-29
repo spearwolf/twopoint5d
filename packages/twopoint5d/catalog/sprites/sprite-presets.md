@@ -9,6 +9,7 @@ demos: [first-sprite, textured-sprites, animated-sprites, animated-billboards]
 guide:
   - sprites.md#presets
   - sprites.md#flat-sprites-and-billboards
+  - sprites.md#axis-billboards
   - sprites.md#migrating-from-texturedsprites-and-animatedsprites
 combinesWith:
   - id: texture-store
@@ -27,6 +28,8 @@ variants:
   - name: As billboards
     description: "`placement: BillboardPlacement` on the mesh, and the preset faces the camera."
     demo: animated-billboards
+  - name: Upright billboards
+    description: "`placement: AxisBillboardPlacement` on the mesh, and the preset stands upright towards the camera."
   - name: Flat and billboard, swapped
     description: "`sprites.placement = BillboardPlacement` or `FlatPlacement` on the live mesh."
     demo: textured-sprites
@@ -51,8 +54,6 @@ sprites of earlier versions.
 - A sprite with one feature more — a flash, a palette swap, a nine-slice border, or a tint on an
   animated sprite: a kind of one's own ([Sprite kinds](sprite-kinds.md)), the preset's list with the
   feature added.
-- Characters that are to stand upright under a camera that looks down: the presets lie flat, or
-  lean back with the camera as billboards — [Axis billboards](axis-billboards.md).
 
 ## Saves you from
 

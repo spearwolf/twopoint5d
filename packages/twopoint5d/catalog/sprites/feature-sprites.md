@@ -35,7 +35,8 @@ variants:
 `FeatureSprites` is the mesh of a kind: it builds the instanced geometry and the material of the
 kind, hands out the sprites of one pool, and draws all of them — and every pass over them — in one
 draw call each. `update()` once a frame uploads what changed: position, rotation, shear, fade,
-flash and segment ends with every call, every other value once it is written or marked.
+flash and segment ends with every call, every other value with the sprite's first `update()`, and
+later only once it is marked.
 
 ## Good for
 

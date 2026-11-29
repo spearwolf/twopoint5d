@@ -45,8 +45,8 @@ sprite with one feature more is a sprite of another kind.
 
 ## Good for
 
-- Every sprite of the library is a sprite of a kind: the presets are two of them, and the mesh,
-  the picker and the passes each take one.
+- Every sprite of `FeatureSprites` is a sprite of a kind: the presets are two of them, the mesh and
+  every pass are built for one, and the picker picks from the meshes of any kinds.
 - A sprite that carries exactly the data it needs: a decal with a position, a size and a rotation,
   a stalker with a heading and a frame number, and nothing more uploaded per sprite.
 - Frame, colour, placement and effects combined without a shader of one's own, the order of the

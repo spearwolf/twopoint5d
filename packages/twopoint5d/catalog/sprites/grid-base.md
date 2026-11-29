@@ -16,6 +16,8 @@ combinesWith:
     why: "The grid is the `base` of a kind, and everything that works on the quad — placements, passes, frames, the trim — works on it unchanged."
   - id: segments
     why: "On `gridBase({columns: n, rows: 1})` every column line lies at its own point of the segment: a strip that a mesh stage of one's own bends into a lightning bolt."
+  - id: axis-billboards
+    why: "Under an axis billboard, plants on `gridBase({columns: 1, rows: n})` stand upright towards the camera and bend in the wind under a `wave()`."
 variants:
   - name: Grass that bends
     description: "`gridBase({columns: 1, rows: 8})` under a `wave()`: every row line moves by its own weight, and the stem curves where on the quad it would only shear."

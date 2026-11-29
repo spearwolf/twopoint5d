@@ -30,6 +30,8 @@ combinesWith:
     why: "The animations play on the GPU by the uniform `time`: the frame step that writes it answers `'steady'`, and a scene of looping fires is drawn at the steady rate."
   - id: sprite-presets
     why: "`AnimatedSpriteKind` plays the baked animsMap as it stands: an `animId` and an `animOffset` per sprite, and the `time` uniform of the mesh."
+  - id: sprite-material
+    why: "The baked animsMap is a texture of the sprite material, and one `setUniform('time', now)` a frame plays every animation of the mesh without building anything."
 variants:
   - name: A loop
     description: The default playback, over a list of tile ids at one duration.

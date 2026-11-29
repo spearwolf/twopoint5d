@@ -98,7 +98,8 @@ would be empty.
   use instead, without a link. That escape is only for alternatives outside the library. An
   alternative whose entry belongs to a topic not written yet is named without a link as well, and
   the task report records it; the task that writes the other entry adds the link in both
-  directions.
+  directions. An alternative that is one option on the same feature's mesh — a placement swap, a
+  flag — is no "Not for" but a variant.
 - **Saves you from**: what a developer would otherwise write by hand — one or two sentences, at most
   about five pieces of work, each named as the code a developer would write (a `ResizeObserver`
   with a bound on the pixel ratio, not "resize handling").
@@ -113,7 +114,9 @@ tuning numbers or lists of options.
 
 **Links across tasks.** A link an earlier report recorded is written to the entry it names. Where
 it goes to another entry, the report says which and why; a link that cannot be written yet is
-carried forward in the report, by name.
+carried forward in the report, by name. A task that inherits a carry-forward it cannot write
+either lists it again in its own report, by source entry and target, so the next task reads one
+report, not every earlier one.
 
 ## Which entry owns an export
 

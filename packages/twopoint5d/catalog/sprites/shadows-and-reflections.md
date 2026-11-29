@@ -77,6 +77,8 @@ draw call, and the shadow of an animated sprite shows the frame the sprite shows
 - Overlapping shadows that darken only once, or a light per sprite: two transparent shadows darken
   each other, and a uniform holds for the whole mesh — shadows drawn into a render target of one's
   own, sprites under different lights in different meshes.
+- Sprites below the plane: the projection still draws a shadow for them, since only a vertex knows
+  its side — keep the sprites on the side the normal of the plane points to.
 - A kind of segments under `ShadowPass` or `BillboardReflectionPass`: both refuse it —
   `SegmentShadowPass` and `ReflectionPass` draw it.
 

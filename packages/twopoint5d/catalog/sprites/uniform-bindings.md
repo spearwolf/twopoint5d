@@ -35,12 +35,11 @@ sprites have moved. A bound uniform reaches the sprites and every pass that read
 - A shadow on a floor that tilts or a platform that rises, under a sun that circles the scene.
 - Shadows thrown by a lamp that glides along a ceiling.
 - A mirror at a waterline whose height is a node, not a number worked out by hand.
-- A light that follows a player: a source of one's own over any node.
+- A lamp that hovers above a player: a source of one's own, which writes the light at an offset from
+  a node.
 
 ## Not for
 
-- Sprites below the plane: the projection still draws a shadow for them — only a vertex knows its
-  side.
 - A light per sprite: a binding writes one uniform for the whole mesh; sprites under different
   lights are sprites in different meshes.
 - A value that comes from no node — a time, a wind: `setUniform()` ([The sprite
