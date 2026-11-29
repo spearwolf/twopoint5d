@@ -170,34 +170,69 @@ describe('classifyDrop', () => {
     expect(classifyDrop([pic('a.png'), pic('b.webp')])).toEqual({kind: 'layer-files', images: [img('a.png'), img('b.webp')]});
   });
 
-  it('puts layer files in the order the art reads frames and markers in, whatever order the drop has', () => {
-    const dropped = [
-      'wall@240.png',
-      'motes-10.png',
-      'tag.pivot.png',
-      'motes-2.png',
-      'coral.pivot.png',
-      'motes-1.png',
-      'tag.png',
-      'motes.png',
-      'coral-empty.png',
-      'coral.png',
-    ];
-    const result = classifyDrop(dropped.map((name) => pic(name)));
-    if (result.kind !== 'layer-files') throw new Error(`expected layer files, got ${result.kind}`);
-    // a layer before its -n frames and its .pivot marker, the numbers by value
-    expect(result.images.map(({name}) => name)).toEqual([
-      'coral.png',
-      'coral-empty.png',
-      'coral.pivot.png',
-      'motes.png',
-      'motes-1.png',
-      'motes-2.png',
-      'motes-10.png',
-      'tag.png',
-      'tag.pivot.png',
-      'wall@240.png',
-    ]);
+  describe('the order of layer files', () => {
+    const order = (names: string[]): string[] => {
+      const result = classifyDrop(names.map((name) => pic(name)));
+      if (result.kind !== 'layer-files') throw new Error(`expected layer files, got ${result.kind}`);
+      return result.images.map(({name}) => name);
+    };
+
+    it('moves a layer before its frames in a drop by name, and leaves everything else in place', () => {
+      // a folder as a file browser lists it: `-` sorts before `.`, and 10 before 2
+      const byName = [
+        'coral-empty.png',
+        'coral.pivot.png',
+        'coral.png',
+        'motes-1.png',
+        'motes-10.png',
+        'motes-2.png',
+        'motes.png',
+        'tag.pivot.png',
+        'tag.png',
+        'wall@240.png',
+      ];
+      expect(order(byName)).toEqual([
+        'coral.png',
+        'coral-empty.png',
+        'coral.pivot.png',
+        'motes.png',
+        'motes-1.png',
+        'motes-2.png',
+        'motes-10.png',
+        'tag.pivot.png',
+        'tag.png',
+        'wall@240.png',
+      ]);
+    });
+
+    it('keeps a drop in paint order as it is', () => {
+      // the specimen shelf, bottom first, as the demo stage-art-layer-files lists it
+      const painted = [
+        'wall@240.png',
+        'sunlight.png',
+        'motes.png',
+        ...Array.from({length: 7}, (_, i) => `motes-${i + 1}.png`),
+        'shelf.png',
+        'coral.png',
+        'coral.pivot.png',
+        'octopus.png',
+        'octopus.pivot.png',
+        'rail.png',
+        'tag.png',
+        'tag.pivot.png',
+      ];
+      expect(order(painted)).toEqual(painted);
+    });
+
+    it('gathers the frames of a layer behind it, numbers by value, # frames as well', () => {
+      expect(order(['steam.png', 'steam#2.png', 'shelf.png', 'steam#10.png', 'steam#1.png'])).toEqual([
+        'steam.png',
+        'steam#1.png',
+        'steam#2.png',
+        'steam#10.png',
+        'shelf.png',
+      ]);
+    });
   });
 
   it('refuses images of different sizes', () => {

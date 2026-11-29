@@ -635,8 +635,8 @@ function parallaxScene(input: TryInput, settings: TrySettings): Scene {
     );
   } else {
     body.push(
-      '// a layer per file, named and placed in depth by its file name. A drop keeps no paint order, so FILES runs',
-      '// by name, bottom first: reorder it to restack the layers (motes-1.png stays after motes.png)',
+      '// a layer per file, bottom first, named and placed in depth by its file name. FILES keeps the order of the drop —',
+      '// a folder dropped by name stacks by name —, each layer before its -1, -2, … frames: reorder it to restack',
       'const art = new StageArt({files: FILES}, {projection: stage.projection, renderer: display.renderer});',
       'stage.scene.add(art);',
       '',

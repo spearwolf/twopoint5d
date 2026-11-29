@@ -3,7 +3,7 @@ import {Display, OnStageUpdateFrame, ParallaxProjection, Stage2D, StageArt, Stag
 import {Color} from 'three/webgpu';
 
 // serve your files at these paths, next to the page
-const FILES = ['/assets/coral.png', '/assets/coral.pivot.png', '/assets/wall@240.png'];
+const FILES = ['/assets/wall@240.png', '/assets/coral.png', '/assets/coral.pivot.png'];
 
 const display = new Display(document.querySelector('canvas')!);
 
@@ -12,8 +12,8 @@ const stage = new Stage2D(new ParallaxProjection('xy|bottom-left', {fit: 'contai
 // the stage clears the canvas every frame, or the frames would pile up
 new StageRenderer(display).setClearColor(new Color('#0a0c11'), 1).add(stage);
 
-// a layer per file, named and placed in depth by its file name. A drop keeps no paint order, so FILES runs
-// by name, bottom first: reorder it to restack the layers (motes-1.png stays after motes.png)
+// a layer per file, bottom first, named and placed in depth by its file name. FILES keeps the order of the drop —
+// a folder dropped by name stacks by name —, each layer before its -1, -2, … frames: reorder it to restack
 const art = new StageArt({files: FILES}, {projection: stage.projection, renderer: display.renderer});
 stage.scene.add(art);
 

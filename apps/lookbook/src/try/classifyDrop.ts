@@ -108,12 +108,50 @@ const stemOf = (name: string): string => {
 };
 
 /**
- * The order layer files go to the art in. A drop carries no paint order — the browser hands the files
- * over as it likes —, and the art reads `<layer>-<n>` as a frame of `<layer>` only after the file of
- * `<layer>` in the list: by name without the extension, numbers by value, so `motes` comes before
- * `motes-1` and `motes-2` before `motes-10`, a layer before its `.pivot` marker.
+ * The order layer files go to the art in: the order of the drop — the stack, bottom first —, except that
+ * the art reads `<layer>-<suffix>` (and `<layer>#<n>`) as a frame of `<layer>` only after the file of
+ * `<layer>` in the list. Where a frame comes before the file of its layer, as in a folder dropped by name
+ * (`motes-1.png` sorts before `motes.png`), or the frames are out of order, the layer and its frames move
+ * together to the place of the first of them, the frames by name with numbers by value (`motes-2` before
+ * `motes-10`). Everything else keeps its place, `.pivot` markers included: they match by name.
  */
-const byLayerName = (a: DroppedImage, b: DroppedImage): number => NUMERIC_ORDER.compare(stemOf(a.name), stemOf(b.name));
+function orderLayerFiles(images: readonly DroppedImage[]): DroppedImage[] {
+  const stems = images.map(({name}) => stemOf(name));
+  const present = new Set(stems);
+  // the layer a file is a frame of: the longest stem in the drop before a `-` or a `#` of its own
+  const layerOf = (stem: string): string | undefined => {
+    if (stem.endsWith('.pivot')) return undefined;
+    let layer: string | undefined;
+    for (let i = 1; i < stem.length; i++) {
+      if ((stem[i] === '-' || stem[i] === '#') && present.has(stem.slice(0, i))) layer = stem.slice(0, i);
+    }
+    return layer;
+  };
+  const frames = new Map<string, number[]>();
+  stems.forEach((stem, i) => {
+    const layer = layerOf(stem);
+    if (layer !== undefined) frames.set(layer, [...(frames.get(layer) ?? []), i]);
+  });
+
+  // the blocks that move, by the index they take the place of; the indices they leave
+  const blocks = new Map<number, number[]>();
+  const moved = new Set<number>();
+  for (const [layer, indices] of frames) {
+    const own = stems.indexOf(layer);
+    const sorted = [...indices].sort((a, b) => NUMERIC_ORDER.compare(stems[a] as string, stems[b] as string));
+    const inOrder = indices.every((i, k) => i > own && i === sorted[k]);
+    // a layer that is itself a frame of another moves with that one
+    if (inOrder || moved.has(own) || indices.some((i) => moved.has(i))) continue;
+    const block = [own, ...sorted];
+    blocks.set(Math.min(own, indices[0] as number), block);
+    for (const i of block) moved.add(i);
+  }
+  return images.flatMap((image, i) => {
+    const block = blocks.get(i);
+    if (block) return block.map((k) => images[k] as DroppedImage);
+    return moved.has(i) ? [] : [image];
+  });
+}
 
 /** The stems of the frame names with two or more numbers (`run-1`, `run-2` give `run`), first seen first. */
 const sequencesOf = (frameNames: string[]): string[] => {
@@ -194,5 +232,5 @@ export function classifyDrop(files: readonly DroppedFile[]): TryInput | TryRefus
       `Layered art wants full-canvas images of one size: ${first.name} is ${first.width}×${first.height}, ${other.name} is ${other.width}×${other.height}.`,
     );
   }
-  return {kind: 'layer-files', images: [...images].sort(byLayerName)};
+  return {kind: 'layer-files', images: orderLayerFiles(images)};
 }

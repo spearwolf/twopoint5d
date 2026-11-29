@@ -43,9 +43,9 @@ export const parallaxScene: TrySceneBuilder = async ({renderer, input, assets, s
       // a layer per layer of the file, at the depth its user data names, drawn as painted while the camera rests
       art = new StageArt({atlas, texture}, {projection: stage.projection, renderer});
     } else {
-      // a layer per file, bottom first in the order classifyDrop() gives — by name, which the code
-      // panel lists —, named and placed in depth by its file name; each File decoded in the browser,
-      // never fetched
+      // a layer per file, bottom first in the order classifyDrop() gives — the drop's, each layer
+      // before its frames, as the code panel lists it —, named and placed in depth by its file name;
+      // each File decoded in the browser, never fetched
       const files = input.images.flatMap(({name}) => {
         const file = assets.files.get(name);
         return file ? [file] : [];
