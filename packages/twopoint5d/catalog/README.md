@@ -9,9 +9,9 @@ the library as it is, and nothing else.
 
 - `<topic>/<id>.md` — one file per feature, the unit a decider thinks in ("palette swap", "the
   texture store"), not one per export. The directory is the topic, an id of `topics.yaml`.
-- `topics.yaml` — the topics, in the order a reader meets them.
+- `topics.yaml` — the topics, in the order a reader meets them. A topic id is kebab-case.
 - `kinds.yaml` — the closed lists of `assets` ("I have …") and `builds` ("I build …"). An entry
-  names only kinds listed there; a new kind is a change to this file.
+  names only kinds listed there; a new kind is a change to this file. A kind id is kebab-case.
 - `plumbing.yaml` — exports that need no entry, each with its reason.
 
 `node --test scripts/catalog/catalog.test.mjs` (part of `pnpm test:scripts`) holds every entry to
@@ -66,7 +66,7 @@ A sheet per colour variant, or a shader of your own that looks each texel up in 
 
 | field | holds |
 | --- | --- |
-| `id` | the file name without `.md`; unique in the catalog |
+| `id` | the file name without `.md`, kebab-case; unique in the catalog |
 | `title` | the feature in the words a decider uses |
 | `topic` | the directory of the file |
 | `since` | the first published version with the feature, or `unreleased` — see below |
@@ -112,7 +112,7 @@ would be empty.
 
 These three `##` sections, in this order, and no others. No internals, tests, proposals or history:
 the code as it is. No option tables and no signatures — the `guide` section owns them, and the links
-to the guides go only there: a body links to other entries alone.
+to the guides go only there: a body links to other entries alone, and the check refuses any other target: a URL, an absolute path, a bare `#anchor`, a guide, an image.
 
 **Defaults and values.** An entry may state a default that defines what the feature does — the
 frame rate it holds, the bound it applies — and the single option or call that turns a variant on,

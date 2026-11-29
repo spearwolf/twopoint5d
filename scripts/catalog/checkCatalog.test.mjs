@@ -408,10 +408,53 @@ describe('checkCatalog', () => {
     ]);
   });
 
-  it('ignores absolute URLs, guide links and links that are no Markdown', () => {
+  it('refuses a body link that leaves the catalog', () => {
+    for (const target of ['../../docs/sprites.md', 'https://example.com', '/atlas/', '#good-for', 'image.png']) {
+      const input = validInput();
+      first(input).body = `Lead [a](${target}).\n`;
+      assert.deepEqual(checkCatalog(input), [`${FILE}: link ${target} is no catalog file`], target);
+    }
+  });
+
+  it('keeps a body link to an entry in every spelling', () => {
     const input = validInput();
-    first(input).body = '[a](https://example.com/x.md) [b](../../docs/stages.md#x) [c](../img/a.png) [d](#here)\n';
-    assert.deepEqual(checkCatalog(input), []);
+    input.exported.push({name: 'Tint', module: 'display'}, {name: 'TextureStore', module: 'textures'});
+    input.entries.push(
+      {...secondEntry({id: 'tint', exports: ['Tint']}), file: 'display/tint.md'},
+      {
+        ...secondEntry({id: 'texture-store', topic: 'textures', exports: ['TextureStore']}),
+        file: 'textures/texture-store.md',
+        dir: 'textures',
+      },
+    );
+    first(input).body =
+      'Lead [a](tint.md) [b](./tint.md) [c](../textures/texture-store.md) [d](tint.md#good-for) [e](../README.md).\n';
+    assert.deepEqual(
+      checkCatalog(input).filter((offence) => offence.includes(': link ')),
+      [],
+    );
+  });
+
+  it('holds ids, topics and kinds to kebab-case', () => {
+    for (const id of ['fooBar', 'foo_bar', '-foo', 'foo-', 'foo--bar']) {
+      const input = validInput();
+      first(input).data.id = id;
+      input.topics.push({id, title: id});
+      input.kinds.assets.push(kind(id));
+      const offences = checkCatalog(input);
+      assert.ok(offences.includes(`${FILE}: id ${id} is not kebab-case`), id);
+      assert.ok(offences.includes(`topics.yaml: id ${id} is not kebab-case`), id);
+      assert.ok(offences.includes(`kinds.yaml: assets kind ${id} is not kebab-case`), id);
+    }
+    const input = validInput();
+    first(input).data.id = 'strategy-2-5d';
+    first(input).file = 'display/strategy-2-5d.md';
+    input.topics.push({id: 'strategy-2-5d', title: 'Strategy'});
+    input.kinds.builds.push(kind('display'));
+    assert.deepEqual(
+      checkCatalog(input).filter((offence) => offence.includes('kebab-case')),
+      [],
+    );
   });
 
   it('ignores a link inside a fenced code block', () => {

@@ -15,6 +15,9 @@ const STRING_FIELDS = ['id', 'title', 'topic', 'since'];
 const LIST_FIELDS = ['exports', 'assets', 'builds', 'demos', 'guide'];
 const KNOWN_FIELDS = new Set([...STRING_FIELDS, ...LIST_FIELDS, 'combinesWith', 'variants', 'sinceIgnore']);
 
+// An id the atlas routes serve as it is written: Astro slugs the entry id, so `fooBar` would be served at `foobar`.
+const KEBAB_CASE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
 /** @param {unknown} value @returns {value is any} */
 const isRecord = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 /** @param {unknown} value @returns {value is string} */
@@ -154,12 +157,14 @@ export function checkCatalog(input) {
   const offences = [];
   const publishedNames = new Set(exported.map((item) => item.name));
   const topicIds = new Set(vocabularyItems(topics, 'topics.yaml:', ['id', 'title'], offences).named);
+  for (const id of topicIds) if (!KEBAB_CASE.test(id)) offences.push(`topics.yaml: id ${id} is not kebab-case`);
   /** @type {{assets: string[], builds: string[]}} kind ids per key, as `kinds.yaml` lists them */
   const kindIds = {assets: [], builds: []};
   if (!isRecord(kinds)) offences.push('kinds.yaml: must be {assets, builds}');
   else {
     for (const key of /** @type {const} */ (['assets', 'builds'])) {
       kindIds[key] = vocabularyItems(kinds[key], `kinds.yaml: ${key}`, ['id', 'title', 'description'], offences).named;
+      for (const id of kindIds[key]) if (!KEBAB_CASE.test(id)) offences.push(`kinds.yaml: ${key} kind ${id} is not kebab-case`);
     }
   }
   const entryIds = new Set();
@@ -205,6 +210,7 @@ export function checkCatalog(input) {
   for (const {file, dir, data, lead, sections, body} of valid) {
     const fileName = file.slice(file.lastIndexOf('/') + 1);
     if (data.id !== fileName.replace(/\.md$/, '')) offences.push(`${file}: id ${data.id} is not the file name`);
+    if (!KEBAB_CASE.test(data.id)) offences.push(`${file}: id ${data.id} is not kebab-case`);
     if (data.topic !== dir) offences.push(`${file}: topic ${data.topic} is not its directory`);
     if (!topicIds.has(data.topic)) offences.push(`${file}: unknown topic ${data.topic}`);
 
@@ -258,13 +264,12 @@ export function checkCatalog(input) {
       offences.push(...sinceOffences(file, data, releases.firstMention));
     }
 
+    // A body links to other entries alone: every target, whatever its spelling, must resolve to a catalog file.
     for (const target of markdownLinkTargets(body)) {
-      if (/^(?:[a-z][a-z0-9+.-]*:|[#/])/i.test(target)) continue;
       const withoutAnchor = target.split('#')[0] ?? '';
-      if (!withoutAnchor.endsWith('.md')) continue;
-      const resolved = path.posix.normalize(path.posix.join(dir, withoutAnchor));
-      if (resolved.startsWith('../')) continue; // leaves the catalog: the guides, not this rule's business
-      if (!catalogFiles.has(resolved)) offences.push(`${file}: link ${target} is no catalog file`);
+      const reachable = !/^(?:[a-z][a-z0-9+.-]*:|\/)/i.test(withoutAnchor) && withoutAnchor !== '';
+      const resolved = reachable ? path.posix.normalize(path.posix.join(dir, withoutAnchor)) : undefined;
+      if (resolved === undefined || !catalogFiles.has(resolved)) offences.push(`${file}: link ${target} is no catalog file`);
     }
 
     if (lead === '') offences.push(`${file}: no lead paragraph`);
