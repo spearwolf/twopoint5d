@@ -121,7 +121,18 @@ export function mountTryPage(root: HTMLElement): void {
   // the drop read last; its assets stay until another one takes its place
   let latest: Drop | undefined;
 
-  display.onResize(({width, height}) => shown?.scene.resize(width, height));
+  // the notice of the shown scene that the message line holds, if it does
+  let sceneNotice: string | undefined;
+  display.onResize(({width, height}) => {
+    if (!shown) return;
+    shown.scene.resize(width, height);
+    // a notice may depend on the size: it follows a resize, and goes once the scene needs none
+    const notice = shown.scene.notice;
+    if (notice === sceneNotice) return;
+    if (notice !== undefined) showAlert(notice);
+    else if (alertText.textContent === sceneNotice) hideAlert();
+    sceneNotice = notice;
+  });
   /**
    * The zoom a drop opens with, or a placement changes to: the largest of {@link OPENING_ZOOMS} at which
    * every sprite is in view, else no zoom — one pixel of the art per pixel of the buffer —, and where
@@ -264,6 +275,7 @@ export function mountTryPage(root: HTMLElement): void {
     if (previous?.drop !== drop) buildGui(drop);
     writeCode(drop, settings);
     // what the scene left out of the drop stays in the message line while the scene is shown
+    sceneNotice = scene.notice;
     if (scene.notice !== undefined) showAlert(scene.notice);
     else hideAlert(started);
     root.dataset['state'] = 'shown';

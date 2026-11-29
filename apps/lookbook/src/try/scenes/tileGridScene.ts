@@ -22,7 +22,7 @@ import {
   TileSpritesMaterial,
 } from '@spearwolf/twopoint5d';
 import {Color} from 'three/webgpu';
-import {CLEAR_COLOR, gridCells, gridPattern, TILE_CAPACITY} from '../tryCode.js';
+import {CLEAR_COLOR, gridCells, gridPattern, TILE_CAPACITY, tilesNeeded} from '../tryCode.js';
 import type {TryScene, TrySceneBuilder} from './types.js';
 
 export const tileGridScene: TrySceneBuilder = async ({
@@ -61,6 +61,8 @@ export const tileGridScene: TrySceneBuilder = async ({
     area.atLimit = 'cap';
     map2d.visibilitor = area;
     stage.scene.add(map2d);
+    // released after its tile renderer, which is pushed below
+    owned.push(map2d);
 
     const tileSprites = new TileSprites(new TileSpritesGeometry(TILE_CAPACITY), new TileSpritesMaterial({colorMap}));
     const tileRenderer = new Map2DTileRenderer(
@@ -92,9 +94,17 @@ export const tileGridScene: TrySceneBuilder = async ({
       map2d.update();
     });
 
+    // more tiles than the area may keep, and the map is cut off in its middle: the visitor is told
+    const noticeFor = (w: number, h: number): string | undefined =>
+      tilesNeeded(w, h, grid.tileWidth, grid.tileHeight) > TILE_CAPACITY
+        ? 'These tiles are too small to fill the stage; pick a larger tile size or a higher pixel zoom.'
+        : undefined;
     let size = {width: displayWidth, height: displayHeight};
     let frameNo = 0;
     const scene: TryScene = {
+      get notice() {
+        return noticeFor(size.width, size.height);
+      },
       resize(w, h) {
         size = {width: w, height: h};
       },

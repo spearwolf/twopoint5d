@@ -672,7 +672,12 @@ function parallaxScene(input: TryInput, settings: TrySettings): Scene {
   };
 }
 
+/** How many tiles a map of `tileWidth` × `tileHeight` needs to fill a stage of `width` × `height` pixels while it scrolls. */
+export const tilesNeeded = (width: number, height: number, tileWidth: number, tileHeight: number): number =>
+  (Math.ceil(width / tileWidth) + 1) * (Math.ceil(height / tileHeight) + 1);
+
 /** How many tiles a `TileSet` cuts a sheet of `width` × `height` pixels into, per row and per column. */
+// must match TileSet's cell count (`#cellsAlong` in packages/twopoint5d/src/texture/TileSet.ts, padding 0)
 export const gridCells = (
   width: number,
   height: number,
@@ -720,7 +725,7 @@ function tileGridScene(input: TryInput, settings: TrySettings): Scene {
       'stage.scene.add(map2d);',
       '',
       '// room for every tile the area keeps: its maxVisibleTiles',
-      `const tileSprites = new TileSprites(new TileSpritesGeometry(${String(TILE_CAPACITY).replace(/(\d)(?=(\d{3})+$)/g, '$1_')}), new TileSpritesMaterial({colorMap}));`,
+      `const tileSprites = new TileSprites(new TileSpritesGeometry(${TILE_CAPACITY.toLocaleString('en').replaceAll(',', '_')}), new TileSpritesMaterial({colorMap}));`,
       'map2d.addTileRenderer(new Map2DTileRenderer(new TileSpritesFactory(tileSprites, tileSet, new RepeatingTilesProvider(pattern))));',
       '',
       '// the area covers the view',
