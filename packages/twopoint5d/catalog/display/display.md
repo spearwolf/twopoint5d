@@ -44,6 +44,10 @@ guide:
   - stages.md#a-host-of-your-own
   - display.md#what-keeps-pixel-art-crisp
 combinesWith:
+  - id: stage-renderer
+    why: "`new StageRenderer(display)` hooks into the frame loop of the display: every resize reaches the stages with the pixel ratio, every frame updates and draws them."
+  - id: projections
+    why: "Under a display `pixelZoom` the container counts pixels of the art, and `pixelSnap` on the projection makes every unit a whole number of them on top: the cheapest pixel-exact setup."
   - id: texture-classes
     why: "Under a `pixelZoom`, `nearest` on every texture of the art keeps each texel a block of whole device pixels, where a linear filter would blur it into its neighbours."
 variants:
@@ -71,7 +75,7 @@ own resolution.
 
 ## Good for
 
-- Every scene of the library runs through a display: a `StageRenderer` handed the display draws
+- Every scene of the library runs through a display: a [`StageRenderer`](../stages/stage-renderer.md) handed the display draws
   on its frames, with no frame handler to write.
 - A canvas that fills the window, a panel of the page, or one cell of a grid of several displays.
 - Pixel art drawn at 320 × 180 and scaled up by the browser in whole device pixels — the cheapest
@@ -83,7 +87,7 @@ own resolution.
 
 ## Not for
 
-- Pixel art beside smooth text, gradients or 3D: `pixelSnap` on the projection, over a buffer at
+- Pixel art beside smooth text, gradients or 3D: `pixelSnap` on [the projection](../stages/projections.md), over a buffer at
   the full pixel ratio.
 - A frame rate that drops on a heavy scene: [Adaptive resolution](adaptive-resolution.md).
 - Game logic that must step alike at every frame rate: [Fixed-timestep simulation
@@ -91,7 +95,7 @@ own resolution.
 - A title screen or a room that stands still for minutes: [Drawing on demand](drawing-on-demand.md);
   the display alone draws every frame.
 - A `WebGPURenderer` that other code still needs: the display adopts and disposes the renderer it
-  is handed; drive a `StageRenderer` from your own loop through a host of your own.
+  is handed; drive a `StageRenderer` from your own loop through [a host of your own](../stages/stage-renderer-host.md).
 - An app on the classic `WebGLRenderer`: nothing in the library draws through one; `forceWebGL` on
   the display gives WebGL 2 through a `WebGPURenderer`.
 

@@ -43,7 +43,8 @@ sprites on one row never swap back and forth.
 - Opaque sprites, or sprites cut out by an alpha test: the depth test sorts them per pixel, and a
   sort only adds the upload of every sprite it moved.
 - The order of whole meshes — a backdrop, the actors, a UI layer: the sort has no say across meshes;
-  `transparent: true` on every mesh and a `renderOrder` per layer.
+  `transparent: true` on every mesh and a `renderOrder` per layer, or each layer a stage of its own
+  that [the stage renderer](../stages/stage-renderer.md) draws in order.
 
 ## Saves you from
 

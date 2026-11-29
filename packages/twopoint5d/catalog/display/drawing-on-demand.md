@@ -17,6 +17,10 @@ guide:
   - stages.md#driving-the-frame-loop-yourself
   - stage-art.md#drawing-on-demand
 combinesWith:
+  - id: stage-renderer-host
+    why: "A renderer without a host draws in the frames `shouldDraw()` answers `true`, from the frame handler that updates it."
+  - id: camera-rig
+    why: "`rig.step()` is a frame step as it stands: it answers `true` in the frames the camera moved, the end pose of a move included, so a camera that stands costs no draw."
   - id: frame-based-animations
     why: "Animated frames play on the GPU by the uniform `time`: the step that writes it answers `'steady'`, and a room of looping fires is drawn at the steady rate rather than in every frame."
   - id: animated-frames
@@ -54,7 +58,7 @@ canvas keeps the picture of the frame before. Code that changes the picture says
 ## Not for
 
 - A `StageRenderer` handed the display: it draws every frame by itself and asks no pacer; drive it
-  from a frame handler of your own.
+  from [a frame loop of your own](../stages/stage-renderer-host.md).
 - A heavy scene that drops frames while it moves: [Adaptive resolution](adaptive-resolution.md) —
   but not beside a pacer, which leaves it frames with no cost to measure.
 - A post-process that reads the frame before — temporal anti-aliasing, a feedback, a motion blur:

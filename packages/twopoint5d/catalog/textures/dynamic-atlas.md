@@ -23,6 +23,8 @@ combinesWith:
     why: "The frames of a run-time atlas are frames as any other: a table of them picks a label or an icon by number, and a frame `remove()` let go of is left out."
   - id: feature-sprites
     why: "The `texture` of the atlas is the `colorMap` of one `FeatureSprites`: every label, portrait and counter of the atlas in one mesh and one draw call."
+  - id: stage-2d
+    why: "`upload(renderer)` in the `OnStageUpdateFrame` of the stage copies the changed cells of the atlas before the frame draws them."
   - id: atlas-frame
     why: "A frame of the atlas goes onto a sprite with `setFrame()` as any other, and a `redraw()` in place writes no sprite."
 variants:
