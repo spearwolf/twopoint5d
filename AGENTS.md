@@ -71,7 +71,7 @@ All from the repo root. Node `^24.16.0 || >=26.3.0` (no 25.x), pnpm `>=10.22.0` 
   `auditInstalledDependencies.mjs` as child processes, one that checks the lookbook's
   vendored `rainbow-line` script, one that holds the tags and routes of the lookbook's
   demo metadata to the library's exports, one that holds the lookbook's pages and URLs to a
-  site served from the root, one that holds the links of the guides, one that asks Nx
+  site served from the root, one that holds the links and tables of the guides, one that asks Nx
   whether the site's build sees every guide and catalog file it reads, one that holds the
   feature catalog under `packages/twopoint5d/catalog/` to the library's exports, the
   lookbook demos, the guides and the changelog, one that holds the preview images of the

@@ -28,10 +28,19 @@ export const liveDemoUrl = (demoHref: string): string => `${demoHref}?ui=0`;
 
 const escapeHtml = (text: string): string => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
-// the one-line texts of the frontmatter are Markdown, but no place for markup of their own
-const inline = new Marked({renderer: {html: ({text}) => escapeHtml(text)}});
+// the one-line texts of the frontmatter and the leads on the index are Markdown, but no place for
+// markup of their own; a link of theirs is written as its text, since its target is a file of the
+// catalog the site serves elsewhere, and the title beside a lead already links the entry
+const inline = new Marked({
+  renderer: {
+    html: ({text}) => escapeHtml(text),
+    link(token) {
+      return this.parser.parseInline(token.tokens);
+    },
+  },
+});
 
-/** A `why` or a variant's `description` as HTML: code spans and emphasis, no paragraph, no raw markup. */
+/** A `why`, a variant's `description` or a lead as HTML: code spans and emphasis, no paragraph, no link, no raw markup. */
 export const inlineMarkdown = (text: string): string => inline.parseInline(text, {async: false});
 
 /** Whether a feature is in `main` but on no published version yet. */

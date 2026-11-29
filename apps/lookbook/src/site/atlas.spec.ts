@@ -26,6 +26,12 @@ describe('inlineMarkdown()', () => {
     expect(inlineMarkdown('`paletteCycle` names a *range*')).toBe('<code>paletteCycle</code> names a <em>range</em>');
   });
 
+  it('writes a link as its text: the one-liners and the leads it renders link no file of their own', () => {
+    expect(inlineMarkdown('drawn from [an atlas](../textures/texture-atlas.md) and `fonts`')).toBe(
+      'drawn from an atlas and <code>fonts</code>',
+    );
+  });
+
   it('escapes what would be markup', () => {
     expect(inlineMarkdown('a <b> & c')).toBe('a &lt;b&gt; &amp; c');
   });

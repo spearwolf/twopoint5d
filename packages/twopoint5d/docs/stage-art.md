@@ -734,7 +734,7 @@ Every field is optional; a pose writes what it is given. The rest is the pose of
 | `origin` | the middle of the canvas; `[0, 0]` for loose layers | the point of the canvas on the origin of the art |
 | `focus` | `origin` | the point of the canvas the camera looks at in its rest; counts only for the depth under a `ParallaxProjection` |
 | `projection` | — | `stage.projection`: the art lies in its plane, and a `ParallaxProjection` compensates depth |
-| `plane` | `'xy|bottom-left'` | the plane where the projection has none, or without one; beside a projection with a plane it is ignored, with a warning |
+| `plane` | `'xy\|bottom-left'` | the plane where the projection has none, or without one; beside a projection with a plane it is ignored, with a warning |
 | `compensateDepth` | `true` | whether layers at a depth are drawn as painted at the rest of a parallax camera; `false` for far layers drawn small |
 | `only` | every layer, in the order of the source | the layers to take, bottom first; a name the source lacks is a hidden layer. Not with loose layers |
 | `layers` | — | by name: what the picture cannot say ([the options of a layer](#the-options-of-a-layer)). Not with loose layers |
@@ -956,10 +956,10 @@ art turns its mesh so that `+z` of the art faces the camera and `y` is up on the
 
 | plane | `+z` of the art | up on the screen |
 | --- | --- | --- |
-| `'xy|bottom-left'` | world `+z` | world `+y` |
-| `'xy|top-left'` | world `−z` | world `−y` |
-| `'xz|bottom-left'` | world `−y` | world `+z` |
-| `'xz|top-left'` | world `+y` | world `−z` |
+| `'xy\|bottom-left'` | world `+z` | world `+y` |
+| `'xy\|top-left'` | world `−z` | world `−y` |
+| `'xz\|bottom-left'` | world `−y` | world `+z` |
+| `'xz\|top-left'` | world `+y` | world `−z` |
 | a `ProjectionPlane` of your own | its normal | its `up` |
 
 `art.projection = …` and `art.plane = …` swap them; the mesh turns to another plane in the next
