@@ -35,6 +35,8 @@ export default defineConfig({
         'src/site/atlas.ts',
         'src/site/siteLinks.ts',
         'src/try/classifyDrop.ts',
+        'src/try/guessGrid.ts',
+        'src/try/palette.ts',
       ],
       reporter: ['text-summary'],
       // two points under the level measured when they were set — the measured percentage rounded
