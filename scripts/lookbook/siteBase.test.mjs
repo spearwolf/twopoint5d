@@ -53,4 +53,21 @@ describe('the base of the lookbook site', () => {
     }
     assert.deepEqual(offenders, [], 'build these URLs with makeUrl() or lookbookUrl from demos/utils/makeUrl.ts');
   });
+
+  it('writes no /lookbook path into the JSON files under public/', () => {
+    // a texture catalog names its images relative to its own URL, and the TextureStore
+    // resolves them there; a path from the root still pointing below /lookbook 404s
+    /** @param {string} dir @returns {string[]} */
+    const jsonFiles = (dir) =>
+      fs.readdirSync(dir, {withFileTypes: true}).flatMap((entry) => {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) return jsonFiles(full);
+        return entry.name.endsWith('.json') ? [full] : [];
+      });
+    const publicDir = path.join(lookbookDir, 'public');
+    const offenders = jsonFiles(publicDir)
+      .filter((file) => /"\/lookbook\b/.test(fs.readFileSync(file, 'utf8')))
+      .map((file) => path.relative(publicDir, file));
+    assert.deepEqual(offenders, [], 'name the files relative to the JSON file instead');
+  });
 });

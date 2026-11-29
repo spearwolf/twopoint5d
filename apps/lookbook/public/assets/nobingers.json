@@ -1,7 +1,7 @@
 {
   "items": {
     "nobingers": {
-      "imageUrl": "/lookbook/assets/nobinger-anim-sheet.png",
+      "imageUrl": "nobinger-anim-sheet.png",
       "texture": ["srgb"],
       "tileSet": {
         "tileWidth": 64,
