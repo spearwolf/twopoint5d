@@ -40,6 +40,7 @@ describe('readCatalog', () => {
     assert.deepEqual(entry?.data, {id: 'display', title: 'Display'});
     assert.deepEqual(entry?.sections, ['Good for', 'Not for', 'Saves you from']);
     assert.equal(entry?.lead, 'The lead paragraph.');
+    assert.equal(entry?.body.trim(), entryText.slice(entryText.indexOf('The lead')).trim());
   });
 
   it('skips README.md, the yaml files and Markdown outside a topic directory', () => {

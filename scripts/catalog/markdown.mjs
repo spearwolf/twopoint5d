@@ -21,7 +21,7 @@ export function githubSlug(heading) {
  * @param {string} markdown
  * @param {(line: string) => void} visit
  */
-function forEachLineOutsideFences(markdown, visit) {
+export function forEachLineOutsideFences(markdown, visit) {
   /** @type {string | undefined} */
   let fence;
   for (const line of markdown.split(/\r?\n/)) {
@@ -87,4 +87,19 @@ export function changelogReleases(markdown) {
     }
   });
   return {versions, firstMention};
+}
+
+/**
+ * The targets of the inline links `[text](target)` outside fenced code blocks, as written
+ * (an optional title after the target is dropped).
+ * @param {string} markdown
+ * @returns {string[]}
+ */
+export function markdownLinkTargets(markdown) {
+  /** @type {string[]} */
+  const targets = [];
+  forEachLineOutsideFences(markdown, (line) => {
+    for (const match of line.matchAll(/\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)/g)) targets.push(match[1]);
+  });
+  return targets;
 }

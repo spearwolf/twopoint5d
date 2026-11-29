@@ -1,7 +1,9 @@
 // The rules of the feature catalog: every offence of the entries against the vocabulary, the
 // library's exports, the demos, the guides and the changelog. Pure — the caller reads the
 // sources and hands them in as `input`.
+import path from 'node:path';
 import semver from 'semver';
+import {markdownLinkTargets} from './markdown.mjs';
 
 /** The guides of `packages/twopoint5d/docs/` an entry may point into. */
 export const GUIDE_FILES = [
@@ -19,7 +21,7 @@ export const BODY_SECTIONS = ['Good for', 'Not for', 'Saves you from'];
 
 const STRING_FIELDS = ['id', 'title', 'topic', 'since'];
 const LIST_FIELDS = ['exports', 'assets', 'builds', 'demos', 'guide'];
-const KNOWN_FIELDS = new Set([...STRING_FIELDS, ...LIST_FIELDS, 'combinesWith', 'variants']);
+const KNOWN_FIELDS = new Set([...STRING_FIELDS, ...LIST_FIELDS, 'combinesWith', 'variants', 'sinceIgnore']);
 
 /** @param {unknown} value @returns {value is any} */
 const isRecord = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -43,6 +45,9 @@ function shapeOffences(data, file) {
   for (const field of LIST_FIELDS) {
     if (field === 'exports') continue;
     if (data[field] !== undefined && !isStringList(data[field])) offences.push(`${file}: ${field} must be a list of strings`);
+  }
+  if (data['sinceIgnore'] !== undefined && !isStringList(data['sinceIgnore'])) {
+    offences.push(`${file}: sinceIgnore must be a list of strings`);
   }
   const {combinesWith, variants} = data;
   if (
@@ -70,7 +75,7 @@ function shapeOffences(data, file) {
 /**
  * @typedef {{
  *   id: string, title: string, topic: string, since: string,
- *   exports?: string[], assets?: string[], builds?: string[], demos?: string[], guide?: string[],
+ *   exports?: string[], sinceIgnore?: string[], assets?: string[], builds?: string[], demos?: string[], guide?: string[],
  *   combinesWith?: {id: string, why: string}[],
  *   variants?: {name: string, description: string, demo?: string}[],
  * }} EntryData
@@ -86,19 +91,18 @@ function shapeOffences(data, file) {
  *   demos: Set<string>,
  *   guides: Map<string, Set<string>>,
  *   releases: {versions: string[], firstMention: Map<string, string>},
- *   pendingModules: Set<string>,
  * }} input
  * @returns {string[]} every offence, sorted; empty when the catalog holds
  */
 export function checkCatalog(input) {
-  const {entries, topics, kinds, plumbing, exported, demos, guides, releases, pendingModules} = input;
+  const {entries, topics, kinds, plumbing, exported, demos, guides, releases} = input;
   /** @type {string[]} */
   const offences = [];
   const publishedNames = new Set(exported.map((item) => item.name));
   const topicIds = new Set(topics.map((topic) => topic.id));
   const entryIds = new Set();
 
-  /** @type {{file: string, dir: string, data: EntryData, lead: string, sections: string[]}[]} */
+  /** @type {{file: string, dir: string, data: EntryData, lead: string, sections: string[], body: string}[]} */
   const valid = [];
   for (const entry of entries) {
     const shape = shapeOffences(entry.data, entry.file);
@@ -126,7 +130,10 @@ export function checkCatalog(input) {
     }
   }
 
-  for (const {file, dir, data, lead, sections} of valid) {
+  // Every file a body link may reach: the entries and the README of the catalog.
+  const catalogFiles = new Set(['README.md', ...entries.map((entry) => entry.file)]);
+
+  for (const {file, dir, data, lead, sections, body} of valid) {
     const fileName = file.slice(file.lastIndexOf('/') + 1);
     if (data.id !== fileName.replace(/\.md$/, '')) offences.push(`${file}: id ${data.id} is not the file name`);
     if (data.topic !== dir) offences.push(`${file}: topic ${data.topic} is not its directory`);
@@ -145,6 +152,10 @@ export function checkCatalog(input) {
       ...(data.demos ?? []),
       ...(data.variants ?? []).flatMap((variant) => (variant.demo === undefined ? [] : [variant.demo])),
     ];
+    for (const name of data.sinceIgnore ?? []) {
+      if (!(data.exports ?? []).includes(name)) offences.push(`${file}: sinceIgnore ${name} is not one of its exports`);
+    }
+
     for (const demo of demoRefs) if (!demos.has(demo)) offences.push(`${file}: unknown demo ${demo}`);
 
     for (const ref of data.guide ?? []) {
@@ -172,7 +183,9 @@ export function checkCatalog(input) {
     if (data.since !== 'unreleased' && !releases.versions.includes(data.since)) {
       offences.push(`${file}: since ${data.since} is no released version`);
     } else {
+      const ignored = new Set(data.sinceIgnore ?? []);
       for (const name of data.exports ?? []) {
+        if (ignored.has(name)) continue;
         const mention = releases.firstMention.get(name);
         if (mention === undefined) continue;
         if (data.since === 'unreleased') {
@@ -181,6 +194,15 @@ export function checkCatalog(input) {
           offences.push(`${file}: since ${data.since} is later than ${mention}, where the changelog names ${name}`);
         }
       }
+    }
+
+    for (const target of markdownLinkTargets(body)) {
+      if (/^(?:[a-z][a-z0-9+.-]*:|[#/])/i.test(target)) continue;
+      const withoutAnchor = target.split('#')[0] ?? '';
+      if (!withoutAnchor.endsWith('.md')) continue;
+      const resolved = path.posix.normalize(path.posix.join(dir, withoutAnchor));
+      if (resolved.startsWith('../')) continue; // leaves the catalog: the guides, not this rule's business
+      if (!catalogFiles.has(resolved)) offences.push(`${file}: link ${target} is no catalog file`);
     }
 
     if (lead === '') offences.push(`${file}: no lead paragraph`);
@@ -199,16 +221,14 @@ export function checkCatalog(input) {
   }
 
   for (const {name, module} of exported) {
-    if (!claimedBy.has(name) && !plumbingNames.has(name) && !pendingModules.has(module)) {
+    if (!claimedBy.has(name) && !plumbingNames.has(name)) {
       offences.push(`index.ts: export ${name} (${module}) belongs to no catalog entry`);
     }
   }
 
-  if (pendingModules.size === 0) {
-    for (const key of /** @type {const} */ (['assets', 'builds'])) {
-      for (const kind of kinds[key]) {
-        if (!usedKinds.has(`${key} ${kind.id}`)) offences.push(`kinds.yaml: ${key} kind ${kind.id} is used by no entry`);
-      }
+  for (const key of /** @type {const} */ (['assets', 'builds'])) {
+    for (const kind of kinds[key]) {
+      if (!usedKinds.has(`${key} ${kind.id}`)) offences.push(`kinds.yaml: ${key} kind ${kind.id} is used by no entry`);
     }
   }
 

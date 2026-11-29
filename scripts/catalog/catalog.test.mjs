@@ -15,12 +15,6 @@ import {catalogDir, readCatalog} from './readCatalog.mjs';
 const docsDir = fileURLToPath(new URL('../../packages/twopoint5d/docs/', import.meta.url));
 const changelogFile = fileURLToPath(new URL('../../packages/twopoint5d/CHANGELOG.md', import.meta.url));
 
-/**
- * The modules whose exports have no entries yet: their exports may stay unclaimed. A module
- * leaves the set with the commit that writes its entries.
- */
-const PENDING_MODULES = /** @type {Set<string>} */ (new Set());
-
 it('holds the feature catalog to the library, the lookbook, the guides and the changelog', () => {
   const catalog = readCatalog(catalogDir);
   const guides = new Map(GUIDE_FILES.map((file) => [file, markdownAnchors(fs.readFileSync(path.join(docsDir, file), 'utf8'))]));
@@ -31,7 +25,6 @@ it('holds the feature catalog to the library, the lookbook, the guides and the c
     demos: new Set(listLookbookDemos().map(({id}) => id)),
     guides,
     releases: changelogReleases(fs.readFileSync(changelogFile, 'utf8')),
-    pendingModules: PENDING_MODULES,
   });
 
   assert.deepEqual(

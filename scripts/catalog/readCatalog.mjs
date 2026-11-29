@@ -10,10 +10,10 @@ import {parse} from 'yaml';
 export const catalogDir = fileURLToPath(new URL('../../packages/twopoint5d/catalog/', import.meta.url));
 
 /**
- * @typedef {{file: string, dir: string, data: unknown, lead: string, sections: string[]}} CatalogEntry
+ * @typedef {{file: string, dir: string, data: unknown, lead: string, sections: string[], body: string}} CatalogEntry
  * `file` is relative to the catalog in POSIX form, `dir` the name of its topic directory,
  * `data` the parsed frontmatter as it is, `lead` the trimmed text before the first `## `
- * heading, `sections` the `## ` headings in order.
+ * heading, `sections` the `## ` headings in order, `body` the text after the frontmatter.
  */
 
 /** @typedef {{id: string, title: string, description: string}} Kind */
@@ -45,7 +45,7 @@ function readVocabulary(dir, name, empty) {
 /**
  * @param {string} full absolute path, for the messages
  * @param {string} text
- * @returns {{data: unknown, lead: string, sections: string[]}}
+ * @returns {{data: unknown, lead: string, sections: string[], body: string}}
  */
 function parseEntry(full, text) {
   const lines = text.split(/\r?\n/);
@@ -64,7 +64,7 @@ function parseEntry(full, text) {
   const firstSection = body.findIndex((line) => line.startsWith('## '));
   const leadLines = firstSection < 0 ? body : body.slice(0, firstSection);
   const sections = body.filter((line) => line.startsWith('## ')).map((line) => line.slice(3).trim());
-  return {data, lead: leadLines.join('\n').trim(), sections};
+  return {data, lead: leadLines.join('\n').trim(), sections, body: body.join('\n')};
 }
 
 /**

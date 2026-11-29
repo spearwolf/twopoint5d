@@ -25,6 +25,7 @@ function validInput() {
           variants: [],
         }),
         lead: 'Renders a scene.',
+        body: 'Renders a scene.\n',
         sections: [...BODY_SECTIONS],
       },
     ],
@@ -35,7 +36,6 @@ function validInput() {
     demos: new Set(['display-minimal']),
     guides: new Map([['display.md', new Set(['the-display'])]]),
     releases: {versions: ['0.25.0'], firstMention: new Map([['Display', '0.25.0']])},
-    pendingModules: /** @type {Set<string>} */ (new Set()),
   };
 }
 
@@ -49,6 +49,7 @@ function secondEntry(data = {}) {
     dir: 'display',
     data: {id: 'other', title: 'Other', topic: 'display', since: '0.25.0', exports: ['Other'], ...data},
     lead: 'Another.',
+    body: 'Another.\n',
     sections: [...BODY_SECTIONS],
   };
 }
@@ -171,13 +172,6 @@ describe('checkCatalog', () => {
     assert.deepEqual(checkCatalog(input), ['index.ts: export Stray (events) belongs to no catalog entry']);
   });
 
-  it('skips the coverage of a pending module', () => {
-    const input = validInput();
-    input.exported.push({name: 'Stray', module: 'events'});
-    input.pendingModules = new Set(['events']);
-    assert.deepEqual(checkCatalog(input), []);
-  });
-
   it('accepts an export covered by plumbing', () => {
     const input = validInput();
     input.exported.push({name: 'Stray', module: 'events'});
@@ -242,7 +236,7 @@ describe('checkCatalog', () => {
     assert.deepEqual(checkCatalog(input), [`${FILE}: unknown assets kind hologram`, `${FILE}: unknown builds kind moonbase`]);
   });
 
-  it('reports a kind no entry uses, unless a module is pending', () => {
+  it('reports a kind no entry uses', () => {
     const input = validInput();
     input.kinds.assets.push({id: 'gltf-model'});
     input.kinds.builds.push({id: 'racer-2-5d'});
@@ -250,8 +244,6 @@ describe('checkCatalog', () => {
       'kinds.yaml: assets kind gltf-model is used by no entry',
       'kinds.yaml: builds kind racer-2-5d is used by no entry',
     ]);
-    input.pendingModules = new Set(['events']);
-    assert.deepEqual(checkCatalog(input), []);
   });
 
   it('reports a since that is no released version', () => {
@@ -297,6 +289,64 @@ describe('checkCatalog', () => {
     const input = validInput();
     first(input).sections = ['Good for', 'Saves you from', 'Not for'];
     assert.deepEqual(checkCatalog(input), [`${FILE}: sections must be Good for, Not for, Saves you from`]);
+  });
+
+  it('accepts a body link to a sibling entry, a README and a link with an anchor', () => {
+    const input = validInput();
+    input.exported.push({name: 'Other', module: 'display'});
+    input.entries.push(secondEntry());
+    first(input).body = 'See [other](other.md), [again](other.md#part) and [the style](../README.md).\n';
+    assert.deepEqual(checkCatalog(input), []);
+  });
+
+  it('reports a body link to no catalog file', () => {
+    const input = validInput();
+    first(input).body = 'Use [textures](../textures/missing.md) or [here](gone.md#x).\n';
+    assert.deepEqual(checkCatalog(input), [
+      `${FILE}: link ../textures/missing.md is no catalog file`,
+      `${FILE}: link gone.md#x is no catalog file`,
+    ]);
+  });
+
+  it('ignores absolute URLs, guide links and links that are no Markdown', () => {
+    const input = validInput();
+    first(input).body = '[a](https://example.com/x.md) [b](../../docs/stages.md#x) [c](../img/a.png) [d](#here)\n';
+    assert.deepEqual(checkCatalog(input), []);
+  });
+
+  it('ignores a link inside a fenced code block', () => {
+    const input = validInput();
+    first(input).body = 'Lead.\n\n```md\n[x](missing.md)\n```\n';
+    assert.deepEqual(checkCatalog(input), []);
+  });
+
+  it('lets sinceIgnore skip a name an older section uses for something else', () => {
+    const input = validInput();
+    input.releases.versions = ['0.26.0', '0.25.0'];
+    input.releases.firstMention.set('Display', '0.25.0');
+    first(input).data.since = '0.26.0';
+    assert.equal(checkCatalog(input).length, 1);
+    first(input).data.sinceIgnore = ['Display'];
+    assert.deepEqual(checkCatalog(input), []);
+  });
+
+  it('lets sinceIgnore skip a name for since unreleased', () => {
+    const input = validInput();
+    first(input).data.since = 'unreleased';
+    first(input).data.sinceIgnore = ['Display'];
+    assert.deepEqual(checkCatalog(input), []);
+  });
+
+  it('reports a sinceIgnore name that is not an export', () => {
+    const input = validInput();
+    first(input).data.sinceIgnore = ['Ghost'];
+    assert.deepEqual(checkCatalog(input), [`${FILE}: sinceIgnore Ghost is not one of its exports`]);
+  });
+
+  it('reports a sinceIgnore that is not a list of strings', () => {
+    const input = validInput();
+    first(input).data.sinceIgnore = 'Display';
+    assert.deepEqual(checkCatalog(input), [`${FILE}: sinceIgnore must be a list of strings`]);
   });
 
   it('returns the offences sorted', () => {
