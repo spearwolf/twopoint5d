@@ -11,7 +11,7 @@ import {type DropAssets, readDrop} from './readDrop.js';
 import {spriteScene} from './scenes/spriteScene.js';
 import type {TryScene, TrySceneBuilder} from './scenes/types.js';
 import {defaultSettings, type TrySettings, type TryView, viewsFor} from './settings.js';
-import {tryCode} from './tryCode.js';
+import {CLEAR_COLOR, PALETTE_ROWS, spriteChoice, spriteReach, tryCode} from './tryCode.js';
 
 /** The views the page can draw so far; `viewsFor()` is filtered by them. */
 const BUILDERS: Partial<Record<TryView, TrySceneBuilder>> = {sprite: spriteScene};
@@ -68,6 +68,13 @@ const maxTextureSizeOf = (renderer: WebGPURenderer): number => {
   return typeof limit === 'number' && limit > 0 ? Math.min(limit, PORTABLE_TEXTURE_SIZE) : PORTABLE_TEXTURE_SIZE;
 };
 
+// the zooms a drop opens with, the largest first: the art at its own pixels, as large as it fits
+const OPENING_ZOOMS = [2, 1] as const;
+
+/** How far the sprites of the settings reach, in pixels of the art; `undefined` in a view without them. */
+const reachOf = (input: TryInput, settings: TrySettings): {width: number; height: number} | undefined =>
+  settings.view === 'sprite' ? spriteReach(spriteChoice(input, settings), settings.placement) : undefined;
+
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 const query = <E extends Element>(root: ParentNode, selector: string): E => {
@@ -89,17 +96,48 @@ export function mountTryPage(root: HTMLElement): void {
   const summaryEl = query<HTMLElement>(root, '[data-try-summary]');
   const catalog = JSON.parse(root.dataset['catalog'] ?? '{}') as Record<string, CatalogLink>;
 
+  // the page behind the canvas in the clear colour of the stages: the strip a pixel zoom leaves goes unseen
+  stageEl.style.setProperty('--try-clear', CLEAR_COLOR);
+
   // --- the one display ------------------------------------------------------------------------
 
   const display = new Display(canvas);
   const ready = display.start();
 
-  // `since` is the time of the display when the scene was swapped in: the scene's time starts there
-  let shown: {drop: Drop; scene: TryScene; since: number} | undefined;
+  // `since` is the time of the display when the scene was swapped in: the scene's time starts there;
+  // `settings` the settings it was built with, which a failed rebuild goes back to
+  let shown: {drop: Drop; scene: TryScene; since: number; settings: TrySettings} | undefined;
   // the drop read last; its assets stay until another one takes its place
   let latest: Drop | undefined;
 
   display.onResize(({width, height}) => shown?.scene.resize(width, height));
+  /**
+   * The zoom a drop opens with, or a placement changes to: the largest of {@link OPENING_ZOOMS} at which
+   * every sprite is in view, else no zoom — one pixel of the art per pixel of the buffer —, and where
+   * even that is too small, the view fitted to the sprites.
+   */
+  const fitZoom = (input: TryInput, settings: TrySettings): void => {
+    const reach = reachOf(input, settings);
+    if (!reach) return;
+    delete settings.fit;
+    // the stage at 16:10, as it is once something is shown: the empty one is taller on a phone
+    const width = stageEl.clientWidth;
+    const height = (width * 10) / 16;
+    const zoom = OPENING_ZOOMS.find((z) => reach.width * z <= width && reach.height * z <= height);
+    if (zoom !== undefined) {
+      settings.pixelZoom = zoom;
+      return;
+    }
+    settings.pixelZoom = 0;
+    // without a zoom the buffer has min(devicePixelRatio, maxPixelRatio) pixels per CSS pixel, and the
+    // projection's pixelSnap rounds its one CSS pixel per unit down to whole pixels of the buffer, never
+    // below 1 (display guide, "pixelSnap"): a unit is that many buffer pixels, and the stage holds
+    // ratio / units as many pixels of the art per CSS pixel
+    const ratio = Math.min(window.devicePixelRatio || 1, display.maxPixelRatio > 0 ? display.maxPixelRatio : Infinity);
+    const perCssPixel = ratio / Math.max(1, Math.floor(ratio));
+    if (reach.width > width * perCssPixel || reach.height > height * perCssPixel) settings.fit = true;
+  };
+
   display.onRenderFrame(({renderer, now, deltaTime}) => {
     if (!shown) return;
     if (Number.isNaN(shown.since)) shown.since = now;
@@ -108,15 +146,21 @@ export function mountTryPage(root: HTMLElement): void {
 
   // --- messages -------------------------------------------------------------------------------
 
+  // every drop and every build takes the next number; a message carries the number of what raised it, so
+  // a build clears only a message raised before it started, never the refusal of a later drop
+  let stamp = 0;
+  let alertStamp = 0;
   const showAlert = (message: string) => {
+    alertStamp = ++stamp;
     alertText.textContent = message;
     alertEl.hidden = false;
   };
-  const hideAlert = () => {
+  const hideAlert = (raisedBefore = Infinity) => {
+    if (alertStamp > raisedBefore) return;
     alertEl.hidden = true;
     alertText.textContent = '';
   };
-  query<HTMLButtonElement>(alertEl, '[data-try-alert-close]').addEventListener('click', hideAlert);
+  query<HTMLButtonElement>(alertEl, '[data-try-alert-close]').addEventListener('click', () => hideAlert());
 
   /** Revokes the object URLs of a drop that is neither shown nor the one read last. */
   const releaseUnused = (drop: Drop) => {
@@ -128,6 +172,7 @@ export function mountTryPage(root: HTMLElement): void {
   const writeCode = (drop: Drop, settings: TrySettings) => {
     const {code, refs} = tryCode(drop.input, settings, drop.palette);
     codeEl.textContent = code;
+    copyButton.disabled = false;
     linksEl.replaceChildren(
       ...refs.flatMap((ref) => {
         const link = catalog[ref];
@@ -163,6 +208,7 @@ export function mountTryPage(root: HTMLElement): void {
 
   async function build(drop: Drop): Promise<void> {
     const no = ++buildNo;
+    const started = ++stamp;
     const settings = structuredClone(drop.settings);
     const builder = BUILDERS[settings.view];
     await ready;
@@ -183,6 +229,8 @@ export function mountTryPage(root: HTMLElement): void {
       if (no === buildNo) {
         showAlert(`The page could not draw this drop: ${messageOf(error)}`);
         if (drop === latest && drop !== shown?.drop) latest = shown?.drop;
+        // a change of the settings that does not build: back to what the stage shows, panel included
+        if (shown && drop === shown.drop) restoreSettings(shown.drop, shown.settings);
       }
       releaseUnused(drop);
       return;
@@ -196,20 +244,29 @@ export function mountTryPage(root: HTMLElement): void {
     const previous = shown;
     display.pixelZoom = settings.pixelZoom;
     scene.resize(display.width, display.height);
-    shown = {drop, scene, since: Number.NaN};
+    shown = {drop, scene, since: Number.NaN, settings};
     previous?.scene.dispose();
     if (previous && previous.drop !== drop) releaseUnused(previous.drop);
     if (previous?.drop !== drop) buildGui(drop);
     writeCode(drop, settings);
-    hideAlert();
+    hideAlert(started);
     root.dataset['state'] = 'shown';
+  }
+
+  /** Puts `settings` back into the settings the panel edits, and builds the panel anew to show them. */
+  function restoreSettings(drop: Drop, settings: TrySettings): void {
+    const target = drop.settings as unknown as Record<string, unknown>;
+    for (const key of Object.keys(target)) delete target[key];
+    Object.assign(target, structuredClone(settings));
+    buildGui(drop);
   }
 
   let debounce: ReturnType<typeof setTimeout> | undefined;
   const rebuildSoon = () => {
     clearTimeout(debounce);
     debounce = setTimeout(() => {
-      if (shown) void build(shown.drop);
+      // a newer drop is on its way: it replaces what the settings would rebuild
+      if (shown && latest === shown.drop) void build(shown.drop);
     }, DEBOUNCE);
   };
 
@@ -235,7 +292,34 @@ export function mountTryPage(root: HTMLElement): void {
         .name('view')
         .onChange(changed);
     }
-    panel.add(s, 'pixelZoom', {off: 0, '1×': 1, '2×': 2, '3×': 3, '4×': 4}).name('pixel zoom').onChange(changed);
+    // the pixel zoom, and in the sprite view the fit: one control, as the two exclude each other
+    const zoomOf = () => (s.fit ? 'fit' : String(s.pixelZoom));
+    const zoom = {value: zoomOf()};
+    const zoomOptions: Record<string, string> = {off: '0', '1×': '1', '2×': '2', '3×': '3', '4×': '4'};
+    if (drop.views.includes('sprite')) zoomOptions['fit to the stage'] = 'fit';
+    const zoomControl = panel
+      .add(zoom, 'value', zoomOptions)
+      .name('pixel zoom')
+      .onChange((value: string) => {
+        if (value === 'fit') {
+          s.pixelZoom = 0;
+          s.fit = true;
+        } else {
+          s.pixelZoom = Number(value) as TrySettings['pixelZoom'];
+          delete s.fit;
+        }
+        changed();
+      });
+    // what the sprites reach changed — another placement, frame, sequence or grid: the zoom follows
+    let reach = JSON.stringify(reachOf(input, s));
+    visibility.push(() => {
+      const next = JSON.stringify(reachOf(input, s));
+      if (next === reach) return;
+      reach = next;
+      fitZoom(input, s);
+      zoom.value = zoomOf();
+      zoomControl.updateDisplay();
+    });
 
     const sprites = () => s.view === 'sprite' || s.view === 'billboard';
     const animated = (): boolean => {
@@ -279,7 +363,16 @@ export function mountTryPage(root: HTMLElement): void {
 
     if (drop.palette) {
       const row = panel
-        .add(s, 'paletteRow', {'as painted': 0, 'hue +90°': 1, 'hue +180°': 2, 'hue +270°': 3})
+        .add(
+          s,
+          'paletteRow',
+          Object.fromEntries(
+            Array.from({length: PALETTE_ROWS}, (_, row) => [
+              row === 0 ? 'as painted' : `hue +${(row * 360) / PALETTE_ROWS}°`,
+              row,
+            ]),
+          ),
+        )
         .name('palette')
         .onChange(changed);
       visibility.push(() => row.show(sprites()));
@@ -370,10 +463,13 @@ export function mountTryPage(root: HTMLElement): void {
     const guess = result.kind === 'image' ? guessGrid({...result.image, ...pixels}) : undefined;
     const settings = defaultSettings(result, guess);
     if (!views.includes(settings.view)) settings.view = views[0] as TryView;
+    fitZoom(result, settings);
     const drop: Drop = {input: result, assets: read.assets, palette: pixels?.palette, guess, views, settings};
     const before = latest;
     latest = drop;
     if (before) releaseUnused(before);
+    // a rebuild of the settings still waiting would build the drop this one replaces
+    clearTimeout(debounce);
     await build(drop);
   }
 

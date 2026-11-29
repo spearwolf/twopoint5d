@@ -124,7 +124,7 @@ const ACCEPT = '.png,.webp,.jpg,.jpeg,.json,.tmx,.tmj,.ldtk';
     <section aria-labelledby="try-code-title" class="try-code min-w-0">
       <div class="flex items-center justify-between gap-4">
         <h2 id="try-code-title" class="text-xl font-bold text-white">The code</h2>
-        <button type="button" data-try-copy class="try-button">Copy</button>
+        <button type="button" data-try-copy class="try-button" disabled>Copy</button>
       </div>
       <pre class="try-pre mt-3"><code data-try-code>// the TypeScript that draws
 // your drop appears here</code></pre>
@@ -150,8 +150,8 @@ const ACCEPT = '.png,.webp,.jpg,.jpeg,.json,.tmx,.tmj,.ldtk';
     overflow: clip;
     border: 1px solid var(--color-background-lighter);
     border-radius: 0.75rem;
-    /* the clear colour of the stages (CLEAR_COLOR in tryCode.ts): the strip a pixel zoom leaves goes unseen */
-    background-color: #0a0c11;
+    /* --try-clear is the clear colour of the stages, which tryPage.ts sets from CLEAR_COLOR */
+    background-color: var(--try-clear, var(--color-background-dark));
   }
 
   .try-stage canvas {
@@ -223,7 +223,12 @@ const ACCEPT = '.png,.webp,.jpg,.jpeg,.json,.tmx,.tmj,.ldtk';
     cursor: pointer;
   }
 
-  .try-button:hover {
+  .try-button:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  .try-button:not(:disabled):hover {
     background-color: var(--color-background-lighter);
   }
 

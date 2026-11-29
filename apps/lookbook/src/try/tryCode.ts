@@ -111,7 +111,68 @@ export const sizeOf = (frame: JsonFrame | undefined): [number, number] => [
   frame?.sourceSize?.h ?? frame?.frame?.h ?? 0,
 ];
 
-/** What the sprites of a sprite or billboard view show. */
+/**
+ * What the sprites of a sprite or billboard view play or show, and the size of their quad — the
+ * untrimmed frame. The code panel writes it out and the scene of the page builds it, so both pick the
+ * same tag, sequence or frame by the same rules.
+ */
+export type SpriteChoice = {width: number; height: number} & (
+  | {kind: 'whole'}
+  | {kind: 'grid'; grid: NonNullable<TrySettings['grid']>}
+  | {kind: 'tag'; tag: string}
+  | {kind: 'every-frame'; name: string; timing: {duration: number} | {durations: number[]}}
+  | {kind: 'sequence'; sequence: string; query: RegExp}
+  | {kind: 'frame'; frame: string}
+);
+
+/** What the sprites of `input` show under `settings`: an animation where one applies, else a frame. */
+export function spriteChoice(input: TryInput, settings: TrySettings): SpriteChoice {
+  switch (input.kind) {
+    case 'image': {
+      const {grid} = settings;
+      if (grid === undefined) return {kind: 'whole', width: input.image.width, height: input.image.height};
+      return {kind: 'grid', grid, width: grid.tileWidth, height: grid.tileHeight};
+    }
+    case 'aseprite': {
+      const frames = framesOf(input.json);
+      const [width, height] = sizeOf(frames[0]?.[1]);
+      const tag = settings.animation !== undefined && input.tags.includes(settings.animation) ? settings.animation : undefined;
+      if (tag !== undefined) return {kind: 'tag', tag, width, height};
+      return {kind: 'every-frame', name: freeName(input.tags), timing: everyFrameTiming(frames), width, height};
+    }
+    case 'texturepacker': {
+      const frames = framesOf(input.json);
+      const sequence =
+        settings.animation !== undefined && input.sequences.includes(settings.animation) ? settings.animation : undefined;
+      if (sequence !== undefined) {
+        const query = sequenceQuery(sequence);
+        const [width, height] = sizeOf(firstOfSequence(frames, query)?.[1]);
+        return {kind: 'sequence', sequence, query, width, height};
+      }
+      const frame =
+        (settings.frame !== undefined && input.frames.includes(settings.frame) ? settings.frame : input.frames[0]) ?? '';
+      const [width, height] = sizeOf(frames.find(([frameName]) => frameName === frame)?.[1]);
+      return {kind: 'frame', frame, width, height};
+    }
+    default:
+      throw new Error(`tryCode: a drop of kind ${str(input.kind)} shows no sprites`);
+  }
+}
+
+/**
+ * How far the sprites of a placement reach in the plane of a sprite view, in pixels of the art: from
+ * the left edge of the first column to the right edge of the last, and from the top of the first row to
+ * the bottom of the last. A view has to hold this much to show all of them.
+ */
+export const spriteReach = (
+  size: {width: number; height: number},
+  placement: TrySettings['placement'],
+): {width: number; height: number} => ({
+  width: {one: 0, row: 4, crowd: 5}[placement] * stepOf(size.width) + size.width,
+  height: (placement === 'crowd' ? 3 * stepOf(size.height) : 0) + size.height,
+});
+
+/** What the sprites of a sprite or billboard view show, written out. */
 interface SpriteSource {
   /** whether the frames come out of an `animsMap`: `AnimatedFrames`, else `AtlasFrame` */
   animated: boolean;
@@ -129,28 +190,30 @@ interface SpriteSource {
 
 const SEQUENCE_NOTE = '// the numbered frames of a name, in the order of their numbers';
 
-function spriteSource(input: TryInput, settings: TrySettings): SpriteSource {
-  switch (input.kind) {
-    case 'image': {
-      const {grid} = settings;
-      if (grid === undefined) {
-        return {
-          animated: false,
-          width: input.image.width,
-          height: input.image.height,
-          load: [],
-          frameLine: 'sprite.setTexCoords(0, 0, 1, 1);',
-          imports: [],
-          refs: [],
-        };
-      }
+function spriteSource(input: TryInput, choice: SpriteChoice): SpriteSource {
+  const {width, height} = choice;
+  const asepriteParse = (names: string) => `const [${names}] = AsepriteJson.parse(await (await fetch(JSON_URL)).json());`;
+  const packerParse = 'const [atlas] = TexturePackerJson.parse(await (await fetch(JSON_URL)).json());';
+  switch (choice.kind) {
+    case 'whole':
+      return {
+        animated: false,
+        width,
+        height,
+        load: [],
+        frameLine: 'sprite.setTexCoords(0, 0, 1, 1);',
+        imports: [],
+        refs: [],
+      };
+    case 'grid': {
+      const sheet = input.kind === 'image' ? input.image : {width: 0, height: 0};
       return {
         animated: true,
-        width: grid.tileWidth,
-        height: grid.tileHeight,
+        width,
+        height,
         load: [
           '',
-          ...tileSetLines(input.image.width, input.image.height, grid),
+          ...tileSetLines(sheet.width, sheet.height, choice.grid),
           '',
           '// every tile of the sheet, one after the other',
           'const animations = new FrameBasedAnimations();',
@@ -162,24 +225,21 @@ function spriteSource(input: TryInput, settings: TrySettings): SpriteSource {
         refs: ['textures/tile-sets', 'animation/frame-based-animations'],
       };
     }
-    case 'aseprite': {
-      const frames = framesOf(input.json);
-      const [width, height] = sizeOf(frames[0]?.[1]);
-      const tag = settings.animation !== undefined && input.tags.includes(settings.animation) ? settings.animation : undefined;
-      const parse = (names: string) => `const [${names}] = AsepriteJson.parse(await (await fetch(JSON_URL)).json());`;
+    case 'tag':
+    case 'every-frame': {
       const load =
-        tag === undefined
+        choice.kind === 'every-frame'
           ? [
               '',
               '// every frame of the sheet, each for its own duration',
-              parse('atlas, , animations'),
-              ...everyFrame(frames, input.tags),
+              asepriteParse('atlas, , animations'),
+              ...everyFrame(choice.name, choice.timing),
             ]
           : [
               '',
               '// one animation per frame tag of the sheet',
-              parse(', , animations'),
-              `const anim = animations.animId(${str(tag)});`,
+              asepriteParse(', , animations'),
+              `const anim = animations.animId(${str(choice.tag)});`,
             ];
       return {
         animated: true,
@@ -192,47 +252,35 @@ function spriteSource(input: TryInput, settings: TrySettings): SpriteSource {
         refs: ['textures/aseprite-sheets', 'animation/frame-based-animations', 'sprite-features/animated-frames'],
       };
     }
-    case 'texturepacker': {
-      const frames = framesOf(input.json);
-      const parse = 'const [atlas] = TexturePackerJson.parse(await (await fetch(JSON_URL)).json());';
-      const sequence =
-        settings.animation !== undefined && input.sequences.includes(settings.animation) ? settings.animation : undefined;
-      if (sequence !== undefined) {
-        const query = sequenceQuery(sequence);
-        const [width, height] = sizeOf(firstOfSequence(frames, query)?.[1]);
-        return {
-          animated: true,
-          width,
-          height,
-          load: [
-            parse,
-            '',
-            SEQUENCE_NOTE,
-            'const animations = new FrameBasedAnimations();',
-            `const anim = animations.add(${str(sequence)}, {frameRate: ${FRAME_RATE}}, atlas, /${query.source}/);`,
-            'const animsMap = animations.bakeDataTexture();',
-          ],
-          sizeNote: '// the quad is the untrimmed frame: the sourceSize of the first frame',
-          frameLine: 'sprite.animId = anim;',
-          imports: ['FrameBasedAnimations', 'TexturePackerJson'],
-          refs: ['textures/texturepacker-atlas', 'animation/frame-based-animations', 'sprite-features/animated-frames'],
-        };
-      }
-      const name = settings.frame !== undefined && input.frames.includes(settings.frame) ? settings.frame : input.frames[0];
-      const [width, height] = sizeOf(frames.find(([frameName]) => frameName === name)?.[1]);
+    case 'sequence':
+      return {
+        animated: true,
+        width,
+        height,
+        load: [
+          packerParse,
+          '',
+          SEQUENCE_NOTE,
+          'const animations = new FrameBasedAnimations();',
+          `const anim = animations.add(${str(choice.sequence)}, {frameRate: ${FRAME_RATE}}, atlas, /${choice.query.source}/);`,
+          'const animsMap = animations.bakeDataTexture();',
+        ],
+        sizeNote: '// the quad is the untrimmed frame: the sourceSize of the first frame',
+        frameLine: 'sprite.animId = anim;',
+        imports: ['FrameBasedAnimations', 'TexturePackerJson'],
+        refs: ['textures/texturepacker-atlas', 'animation/frame-based-animations', 'sprite-features/animated-frames'],
+      };
+    case 'frame':
       return {
         animated: false,
         width,
         height,
-        load: [parse],
+        load: [packerParse],
         sizeNote: '// the quad is the untrimmed frame: the sourceSize of the frame',
-        frameLine: `sprite.setFrame(atlas.frame(${str(name ?? '')})!);`,
+        frameLine: `sprite.setFrame(atlas.frame(${str(choice.frame)})!);`,
         imports: ['TexturePackerJson'],
         refs: ['textures/texturepacker-atlas', 'sprite-features/atlas-frame'],
       };
-    }
-    default:
-      throw new Error(`tryCode: a drop of kind ${str(input.kind)} shows no sprites`);
   }
 }
 
@@ -261,9 +309,8 @@ export const everyFrameTiming = (frames: [string, JsonFrame][]): {duration: numb
 };
 
 /** The animation of every frame of an Aseprite sheet, its durations in the order `add()` plays the frames. */
-const everyFrame = (frames: [string, JsonFrame][], tags: readonly string[]): string[] => {
-  const name = str(freeName(tags));
-  const timing = everyFrameTiming(frames);
+const everyFrame = (animName: string, timing: {duration: number} | {durations: number[]}): string[] => {
+  const name = str(animName);
   if ('duration' in timing) return [`const anim = animations.add(${name}, {duration: ${timing.duration}}, atlas);`];
   return [
     ...filled('const durations = [', timing.durations.map(String), '];'),
@@ -326,17 +373,20 @@ function spriteLines(source: SpriteSource, settings: TrySettings, paletteRow: nu
 }
 
 /** How far the sprites of a placement reach, in pixels of the art: what the billboard camera frames. */
-const reachOf = (source: SpriteSource, settings: TrySettings): number => {
-  const step = stepOf(source.width);
-  const across = {one: 0, row: 4, crowd: 5}[settings.placement] * step + source.width;
-  return Math.max(across, source.height);
-};
+const reachOf = (source: SpriteSource, settings: TrySettings): number =>
+  Math.max(spriteReach(source, settings.placement).width, source.height);
+
+/** The rows of the palette of a swap: row 0 the art as painted, every row below with its hue turned further. */
+export const PALETTE_ROWS = 4;
+
+// the turns of the hue of the rows below row 0: 90°, 180° and 270° for four rows
+const PALETTE_TURNS = Array.from({length: PALETTE_ROWS - 1}, (_, k) => `${((k + 1) * 360) / PALETTE_ROWS}°`);
 
 // the loop of paletteRows() in palette.ts, which builds the palette of the scene: the two agree byte for byte
 const PALETTE_LINES = [
-  '// row 0 the colours as painted, which the swap matches exactly; rows 1 to 3 the same colours with their hue',
-  '// turned by 90°, 180° and 270°',
-  'const ROWS = 4;',
+  `// row 0 the colours as painted, which the swap matches exactly; rows 1 to ${PALETTE_ROWS - 1} the same colours with their hue`,
+  `// turned by ${PALETTE_TURNS.slice(0, -1).join(', ')} and ${PALETTE_TURNS.at(-1)}`,
+  `const ROWS = ${PALETTE_ROWS};`,
   'const data = new Uint8Array(PALETTE.length * ROWS * 4);',
   'const color = new Color();',
   'const hsl = {h: 0, s: 0, l: 0};',
@@ -353,7 +403,7 @@ const PALETTE_LINES = [
 
 /** The code of a sprite or a billboard view. */
 function spriteScene(input: TryInput, settings: TrySettings, palette: readonly number[] | undefined): Scene {
-  const source = spriteSource(input, settings);
+  const source = spriteSource(input, spriteChoice(input, settings));
   const billboard = settings.view === 'billboard';
   const swaps = palette !== undefined && palette.length > 0 && settings.paletteRow > 0;
   const lib = ['Display', 'FeatureSprites', 'TextureFactory', ...source.imports];
@@ -455,6 +505,23 @@ function spriteScene(input: TryInput, settings: TrySettings, palette: readonly n
     '  sprites.update();',
     '});',
   );
+  if (settings.fit) {
+    refs.push('stages/projections');
+    const reach = spriteReach(source, settings.placement);
+    return {
+      head,
+      stage: [
+        '// every sprite in view: the canvas holds all of them, scaled down where it is smaller',
+        `const stage = new Stage2D(new OrthographicProjection('xy|bottom-left', {fit: 'contain', width: ${reach.width}, height: ${reach.height}}));`,
+      ],
+      body,
+      lib,
+      three,
+      orbit: false,
+      eventize: true,
+      refs,
+    };
+  }
   return {
     head,
     stage: [

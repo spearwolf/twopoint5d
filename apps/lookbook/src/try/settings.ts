@@ -9,6 +9,11 @@ export interface TrySettings {
   view: TryView;
   /** `display.pixelZoom`; 0 = off */
   pixelZoom: 0 | 1 | 2 | 3 | 4;
+  /**
+   * The sprite view, with `pixelZoom` 0: the view holds every sprite of the placement, scaled down where
+   * the canvas is smaller, in place of one unit per pixel. For art too large for the canvas at any zoom.
+   */
+  fit?: boolean;
   /** the animation speed factor, 0.25 … 4, default 1 */
   speed: number;
   /** the tag or the sequence played; `undefined` = every frame */

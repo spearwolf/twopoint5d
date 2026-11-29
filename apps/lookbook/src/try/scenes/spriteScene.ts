@@ -6,6 +6,7 @@ import {
   AnimatedFrames,
   AnimatedSpriteKind,
   AsepriteJson,
+  type AsepriteJsonData,
   AtlasFrame,
   defineSprite,
   FeatureSprites,
@@ -25,23 +26,13 @@ import {
   TextureCoords,
   TextureFactory,
   TexturePackerJson,
+  type TexturePackerJsonData,
   TileSet,
   TexturedSpriteKind,
 } from '@spearwolf/twopoint5d';
 import {Color, DataTexture, type Texture} from 'three/webgpu';
 import {paletteRows} from '../palette.js';
-import {
-  CLEAR_COLOR,
-  everyFrameTiming,
-  FRAME_RATE,
-  firstOfSequence,
-  framesOf,
-  freeName,
-  PLACEMENTS,
-  sequenceQuery,
-  sizeOf,
-  stepOf,
-} from '../tryCode.js';
+import {CLEAR_COLOR, FRAME_RATE, PALETTE_ROWS, PLACEMENTS, spriteChoice, spriteReach, stepOf} from '../tryCode.js';
 import type {TryScene, TrySceneBuilder} from './types.js';
 
 /** The setters the builder calls, whichever kind the sprites are of. */
@@ -64,9 +55,6 @@ interface Source {
   /** sets the frame of a sprite that shows no animation */
   frame?(sprite: SpriteHandle): void;
 }
-
-// the rows of the palette below row 0, the art as painted: three turns of the hue
-const PALETTE_ROWS = 3;
 
 // one kind per number of colours, so a rebuild with the same palette builds no new kind
 const paletteKinds = new Map<string, SpriteKind>();
@@ -101,48 +89,40 @@ export const spriteScene: TrySceneBuilder = async ({renderer, input, assets, set
     const colorMap = await textures.loadAsync(assets.urlOf(input.image.name));
     owned.push(colorMap);
 
+    // the tag, the sequence or the frame the code panel writes, by the same rules
+    const choice = spriteChoice(input, settings);
+    const json: unknown = 'json' in input ? input.json : undefined;
     let source: Source;
-    switch (input.kind) {
-      case 'image': {
-        const {grid} = settings;
-        if (grid === undefined) {
-          source = {width: input.image.width, height: input.image.height, frame: (sprite) => sprite.setTexCoords?.(0, 0, 1, 1)};
-        } else {
-          const tileSet = new TileSet(new TextureCoords(0, 0, input.image.width, input.image.height), grid);
-          const animations = new FrameBasedAnimations();
-          const anim = animations.add('frames', {frameRate: FRAME_RATE}, tileSet);
-          source = {width: grid.tileWidth, height: grid.tileHeight, animations, anim};
-        }
+    switch (choice.kind) {
+      case 'whole':
+        source = {width: choice.width, height: choice.height, frame: (sprite) => sprite.setTexCoords?.(0, 0, 1, 1)};
+        break;
+      case 'grid': {
+        const tileSet = new TileSet(new TextureCoords(0, 0, input.image.width, input.image.height), choice.grid);
+        const animations = new FrameBasedAnimations();
+        const anim = animations.add('frames', {frameRate: FRAME_RATE}, tileSet);
+        source = {width: choice.width, height: choice.height, animations, anim};
         break;
       }
-      case 'aseprite': {
-        const frames = framesOf(input.json);
-        const [w, h] = sizeOf(frames[0]?.[1]);
-        const [atlas, , animations] = AsepriteJson.parse(input.json);
-        const tag = settings.animation !== undefined && input.tags.includes(settings.animation) ? settings.animation : undefined;
-        const anim =
-          tag === undefined ? animations.add(freeName(input.tags), everyFrameTiming(frames), atlas) : animations.animId(tag);
-        source = {width: w, height: h, animations, anim};
+      case 'tag':
+      case 'every-frame': {
+        const [atlas, , animations] = AsepriteJson.parse(json as AsepriteJsonData);
+        const anim = choice.kind === 'tag' ? animations.animId(choice.tag) : animations.add(choice.name, choice.timing, atlas);
+        source = {width: choice.width, height: choice.height, animations, anim};
         break;
       }
-      case 'texturepacker': {
-        const frames = framesOf(input.json);
-        const [atlas] = TexturePackerJson.parse(input.json);
-        const sequence =
-          settings.animation !== undefined && input.sequences.includes(settings.animation) ? settings.animation : undefined;
-        if (sequence !== undefined) {
-          const query = sequenceQuery(sequence);
-          const [w, h] = sizeOf(firstOfSequence(frames, query)?.[1]);
-          const animations = new FrameBasedAnimations();
-          const anim = animations.add(sequence, {frameRate: FRAME_RATE}, atlas, query);
-          source = {width: w, height: h, animations, anim};
-        } else {
-          const name = settings.frame !== undefined && input.frames.includes(settings.frame) ? settings.frame : input.frames[0];
-          const [w, h] = sizeOf(frames.find(([frameName]) => frameName === name)?.[1]);
-          const frame = atlas.frame(name ?? '');
-          if (!frame) throw new Error(`${input.jsonName} has no frame ${name}.`);
-          source = {width: w, height: h, frame: (sprite) => sprite.setFrame?.(frame)};
-        }
+      case 'sequence': {
+        const [atlas] = TexturePackerJson.parse(json as TexturePackerJsonData);
+        const animations = new FrameBasedAnimations();
+        const anim = animations.add(choice.sequence, {frameRate: FRAME_RATE}, atlas, choice.query);
+        source = {width: choice.width, height: choice.height, animations, anim};
+        break;
+      }
+      case 'frame': {
+        const [atlas] = TexturePackerJson.parse(json as TexturePackerJsonData);
+        const frame = atlas.frame(choice.frame);
+        if (!frame) throw new Error(`The atlas has no frame ${choice.frame}.`);
+        source = {width: choice.width, height: choice.height, frame: (sprite) => sprite.setFrame?.(frame)};
         break;
       }
     }
@@ -160,7 +140,7 @@ export const spriteScene: TrySceneBuilder = async ({renderer, input, assets, set
     if (animsMap) spriteTextures['animsMap'] = animsMap;
     if (swaps) {
       // row 0 the colours as painted, which the swap matches exactly; the rows below with the hue turned
-      const rows = paletteRows(palette, PALETTE_ROWS);
+      const rows = paletteRows(palette, PALETTE_ROWS - 1);
       const paletteMap = textures.update(
         new DataTexture(new Uint8Array(rows.data.buffer), rows.width, rows.height),
         'no-mipmaps',
@@ -172,8 +152,14 @@ export const spriteScene: TrySceneBuilder = async ({renderer, input, assets, set
       kind = (animated ? AnimatedSpriteKind : TexturedSpriteKind) as SpriteKind;
     }
 
-    // one unit of the stage is one pixel of the art
-    const stage = new Stage2D(new OrthographicProjection('xy|bottom-left', {pixelZoom: 1, pixelSnap: true}));
+    const reach = spriteReach(source, settings.placement);
+    const stage = new Stage2D(
+      settings.fit
+        ? // every sprite in view: the canvas holds all of them, scaled down where it is smaller
+          new OrthographicProjection('xy|bottom-left', {fit: 'contain', width: reach.width, height: reach.height})
+        : // one unit of the stage is one pixel of the art
+          new OrthographicProjection('xy|bottom-left', {pixelZoom: 1, pixelSnap: true}),
+    );
     owned.push(stage);
     // the stage clears the canvas every frame, or the frames would pile up
     const stageRenderer = new StageRenderer().setClearColor(new Color(CLEAR_COLOR), 1).add(stage);

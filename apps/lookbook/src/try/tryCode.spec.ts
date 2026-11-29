@@ -4,7 +4,7 @@ import {classifyDrop, type DroppedFile, type TryInput} from './classifyDrop.js';
 import type {GridGuess} from './guessGrid.js';
 import {paletteRows} from './palette.js';
 import {defaultSettings, type TrySettings} from './settings.js';
-import {CATALOG_REFS, tryCode} from './tryCode.js';
+import {CATALOG_REFS, PALETTE_ROWS, spriteChoice, spriteReach, tryCode} from './tryCode.js';
 import {Color, SRGBColorSpace} from 'three/webgpu';
 
 const asset = (path: string): unknown =>
@@ -57,6 +57,13 @@ const SAMPLES: Sample[] = [
     input: splotchs,
     settings: defaultSettings(splotchs),
     refs: ['display/display', 'textures/texture-factory', 'sprites/feature-sprites'],
+  },
+  {
+    // too large for the stage at any zoom: the view fits the image in
+    name: 'image-sprite-fit',
+    input: splotchs,
+    settings: with_(defaultSettings(splotchs), {pixelZoom: 0, fit: true}),
+    refs: ['display/display', 'textures/texture-factory', 'sprites/feature-sprites', 'stages/projections'],
   },
   {
     name: 'grid-sprite',
@@ -227,6 +234,13 @@ describe('tryCode', () => {
       expect(tryCode(fighter, aseprite).code).toContain("sprites.setUniform('time', now);");
     });
 
+    it('fits the reach of a crowd into the view, and only in the sprite view', () => {
+      const crowd = with_(aseprite, {pixelZoom: 0, fit: true, placement: 'crowd'});
+      // 6 columns and 4 rows of 64 × 64 at a step of 80
+      expect(tryCode(fighter, crowd).code).toContain("{fit: 'contain', width: 464, height: 304}");
+      expect(tryCode(fighter, with_(crowd, {view: 'billboard'})).code).not.toContain("fit: 'contain'");
+    });
+
     it('plays the tag it names', () => {
       expect(tryCode(fighter, with_(aseprite, {animation: 'walk'})).code).toContain("animations.animId('walk')");
     });
@@ -368,5 +382,43 @@ describe('tryCode', () => {
     expect(code("bob's sheet.png")).toContain(`const IMAGE_URL = "/assets/bob's sheet.png";`);
     expect(code(`"bob's" sheet.png`)).toContain(`const IMAGE_URL = '/assets/"bob\\'s" sheet.png';`);
     expect(code('back\\slash.png')).toContain(`const IMAGE_URL = '/assets/back\\\\slash.png';`);
+  });
+});
+
+describe('spriteChoice', () => {
+  it('picks what the code panel writes, with the size of its quad', () => {
+    expect(spriteChoice(splotchs, defaultSettings(splotchs))).toEqual({kind: 'whole', width: 774, height: 819});
+    expect(spriteChoice(nobinger, defaultSettings(nobinger, NOBINGER_GRID))).toMatchObject({kind: 'grid', width: 64, height: 64});
+    expect(spriteChoice(fighter, defaultSettings(fighter))).toEqual({kind: 'tag', tag: 'idle', width: 64, height: 64});
+    expect(spriteChoice(fighter, with_(defaultSettings(fighter), {animation: undefined}))).toMatchObject({
+      kind: 'every-frame',
+      name: 'frames',
+    });
+    expect(spriteChoice(spaceships, defaultSettings(spaceships))).toMatchObject({kind: 'sequence', sequence: 'ship', width: 468});
+    expect(spriteChoice(ballPatterns, defaultSettings(ballPatterns))).toEqual({
+      kind: 'frame',
+      frame: 'ball-pattern-blau',
+      width: 128,
+      height: 128,
+    });
+  });
+
+  it('refuses layered art, which shows no sprites', () => {
+    expect(() => spriteChoice(drowned, defaultSettings(drowned))).toThrow(/shows no sprites/);
+  });
+});
+
+describe('spriteReach', () => {
+  it('spans the columns and the rows of a placement', () => {
+    expect(spriteReach({width: 64, height: 64}, 'one')).toEqual({width: 64, height: 64});
+    expect(spriteReach({width: 64, height: 64}, 'row')).toEqual({width: 4 * 80 + 64, height: 64});
+    // an odd size steps one pixel further, so every sprite starts on a whole pixel
+    expect(spriteReach({width: 63, height: 31}, 'crowd')).toEqual({width: 5 * 80 + 63, height: 3 * 48 + 31});
+  });
+
+  it('counts the rows of the palette from one constant', () => {
+    expect(tryCode(fighter, with_(defaultSettings(fighter), {paletteRow: 1}), FIGHTER_PALETTE).code).toContain(
+      `const ROWS = ${PALETTE_ROWS};`,
+    );
   });
 });
