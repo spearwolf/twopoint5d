@@ -1,0 +1,26 @@
+---
+import {isUnreleased} from '../../site/atlas';
+
+export interface Props {
+  since: string;
+}
+
+const {since} = Astro.props;
+const unreleased = isUnreleased(since);
+---
+
+<span class:list={['since-badge inline-block rounded-full px-3 py-0.5 text-xs font-semibold', unreleased && 'unreleased']}>
+  {unreleased ? 'unreleased — in main, not on npm yet' : `since ${since}`}
+</span>
+
+<style>
+  .since-badge {
+    color: var(--color-primary-highlight);
+    background-color: var(--color-background-lighter);
+  }
+
+  .since-badge.unreleased {
+    color: rgb(20 20 0);
+    background-color: #e5e500;
+  }
+</style>

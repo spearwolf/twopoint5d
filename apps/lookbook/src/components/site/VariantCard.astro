@@ -1,0 +1,71 @@
+---
+// A variant of a feature. With a demo it shows the demo's preview image, which a click turns into
+// the demo running live; the script of the atlas page keeps one card live at a time.
+import demoPreviewImageUrl from '~demos/utils/demoPreviewImageUrl';
+import {inlineMarkdown, liveDemoUrl} from '../../site/atlas';
+
+export interface Props {
+  name: string;
+  description: string;
+  demo?: {title: string; href: string; previewImage: string};
+}
+
+const {name, description, demo} = Astro.props;
+---
+
+<li class="variant-card flex flex-col overflow-hidden rounded-xl">
+  {demo && (
+    <div class="variant-media relative aspect-10/7" data-live-src={liveDemoUrl(demo.href)} data-live-title={demo.title}>
+      <button type="button" class="variant-start group absolute inset-0 w-full" aria-label={`run the demo ${demo.title} here`}>
+        <img class="size-full object-cover" src={demoPreviewImageUrl(demo.previewImage)} alt="" loading="lazy" />
+        <span class="variant-play absolute right-3 bottom-3 rounded-full px-3 py-1 text-xs font-semibold">run live</span>
+      </button>
+    </div>
+  )}
+  <div class="flex flex-1 flex-col gap-2 p-4">
+    <h3 class="font-bold text-white">{name}</h3>
+    <p class="atlas-inline text-sm text-slate-300" set:html={inlineMarkdown(description)} />
+    {demo && (
+      <a class="mt-auto pt-2 text-sm text-[#e5e500] hover:underline" href={demo.href}>
+        {demo.title} — open the demo
+      </a>
+    )}
+  </div>
+</li>
+
+<style>
+  .atlas-inline :global(code) {
+    font-size: 0.9em;
+    padding: 0.05em 0.3em;
+    border-radius: 0.25rem;
+    color: rgb(236 237 240);
+    background-color: var(--color-background-lighter);
+  }
+
+  .variant-card {
+    background-color: var(--color-background-light);
+  }
+
+  .variant-media {
+    background-color: var(--color-background-dark);
+  }
+
+  .variant-media :global(iframe) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+
+  .variant-play {
+    color: rgb(20 20 0);
+    background-color: #e5e500;
+    opacity: 0.9;
+  }
+
+  .variant-start:hover .variant-play,
+  .variant-start:focus-visible .variant-play {
+    opacity: 1;
+  }
+</style>

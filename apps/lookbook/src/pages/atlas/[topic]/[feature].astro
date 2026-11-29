@@ -1,0 +1,182 @@
+---
+import {getCollection, render} from 'astro:content';
+import SinceBadge from '~components/site/SinceBadge.astro';
+import VariantCard from '~components/site/VariantCard.astro';
+import {loadMetadataForDemos} from '~demos/utils/loadMetadataForDemos';
+import {makeUrl} from '~demos/utils/makeUrl';
+import SiteLayout from '~layouts/SiteLayout.astro';
+import {featureUrl, guideRefUrl, inlineMarkdown} from '../../../site/atlas';
+import {topics} from '../../../site/catalogVocabulary';
+import {guideHeadingText} from '../../../site/guideHeadings';
+
+export async function getStaticPaths() {
+  const entries = await getCollection('catalog');
+  return entries.map((entry) => {
+    const [topic, feature] = entry.id.split('/');
+    return {params: {topic, feature}, props: {entry}};
+  });
+}
+
+const {entry} = Astro.props;
+const {data} = entry;
+const {Content} = await render(entry);
+
+const all = await getCollection('catalog');
+const titleOf = (id: string) => all.find((other) => other.data.id === id);
+const topic = topics.find(({id}) => id === data.topic);
+
+// the metadata of a demo is keyed by its JSON file, `_<name>`
+const {demos: demoList} = loadMetadataForDemos();
+const demoById = (id: string) => {
+  const demo = demoList.find((candidate) => candidate.id === `_${id}`);
+  if (!demo) throw new Error(`atlas: ${entry.id} names the demo ${id}, which the lookbook does not have`);
+  return demo;
+};
+
+const variants = (data.variants ?? []).map((variant) => ({...variant, demo: variant.demo ? demoById(variant.demo) : undefined}));
+const combinations = (data.combinesWith ?? []).map(({id, why}) => {
+  const other = titleOf(id);
+  if (!other) throw new Error(`atlas: ${entry.id} combines with ${id}, which the catalog does not have`);
+  return {href: featureUrl(other.id), title: other.data.title, why};
+});
+const demos = (data.demos ?? []).map(demoById);
+const guideSections = await Promise.all(
+  (data.guide ?? []).map(async (ref) => ({
+    href: guideRefUrl(ref),
+    text: await guideHeadingText(ref),
+    guide: ref.split('.md')[0],
+  })),
+);
+---
+
+<SiteLayout title={data.title} section="atlas">
+  <article class="max-w-5xl">
+    <header class="mb-8">
+      <p class="text-sm font-semibold">
+        <a class="text-slate-400 hover:text-white" href={makeUrl(`atlas/#topic-${data.topic}`)}>{topic?.title ?? data.topic}</a>
+      </p>
+      <h1 class="mt-1 text-4xl font-bold text-white">{data.title}</h1>
+      <div class="mt-3"><SinceBadge since={data.since} /></div>
+    </header>
+
+    <div class="site-prose max-w-3xl">
+      <Content />
+    </div>
+
+    {variants.length > 0 && (
+      <section class="mt-14">
+        <h2 class="atlas-heading">Variants</h2>
+        <ul class="mt-5 grid gap-5 grid-cols-[repeat(auto-fill,minmax(16rem,1fr))]">
+          {variants.map((variant) => (
+            <VariantCard name={variant.name} description={variant.description} demo={variant.demo} />
+          ))}
+        </ul>
+      </section>
+    )}
+
+    {combinations.length > 0 && (
+      <section class="mt-14 max-w-3xl">
+        <h2 class="atlas-heading">Combines with</h2>
+        <ul class="mt-4 space-y-3">
+          {combinations.map((combination) => (
+            <li>
+              <a class="font-semibold text-[#e5e500] hover:underline" href={combination.href}>
+                {combination.title}
+              </a>
+              <span class="atlas-inline text-slate-300" set:html={` — ${inlineMarkdown(combination.why)}`} />
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+
+    {demos.length > 0 && (
+      <section class="mt-14 max-w-3xl">
+        <h2 class="atlas-heading">Demos</h2>
+        <ul class="mt-4 space-y-2">
+          {demos.map((demo) => (
+            <li>
+              <a class="text-[#e5e500] hover:underline" href={demo.href}>
+                {demo.title}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+
+    {guideSections.length > 0 && (
+      <section class="mt-14 max-w-3xl">
+        <h2 class="atlas-heading">In the guides</h2>
+        <ul class="mt-4 space-y-2">
+          {guideSections.map((section) => (
+            <li>
+              <a class="text-[#e5e500] hover:underline" href={section.href}>
+                {section.text}
+              </a>
+              <span class="text-sm text-slate-400"> — {section.guide}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+
+    <section class="mt-14 max-w-3xl">
+      <h2 class="atlas-heading">Exports</h2>
+      <ul class="mt-4 flex flex-wrap gap-2">
+        {data.exports.map((name) => (
+          <li>
+            <code class="atlas-export rounded px-2 py-0.5 text-sm">{name}</code>
+          </li>
+        ))}
+      </ul>
+    </section>
+  </article>
+</SiteLayout>
+
+<style>
+  .atlas-heading {
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: rgb(236 237 240);
+    padding-top: 1.5rem;
+    border-top: 1px solid rgb(52 55 63);
+  }
+
+  .atlas-inline :global(code) {
+    font-size: 0.9em;
+    padding: 0.05em 0.3em;
+    border-radius: 0.25rem;
+    color: rgb(236 237 240);
+    background-color: var(--color-background-light);
+  }
+
+  .atlas-export {
+    color: rgb(236 237 240);
+    background-color: var(--color-background-light);
+  }
+</style>
+
+<script>
+  // one variant runs live at a time: a GPU context per live demo is scarce, and a click on the
+  // next card puts the image of the last one back
+  let live: HTMLElement | undefined;
+
+  const stop = (media: HTMLElement) => {
+    media.querySelector('iframe')?.remove();
+    const start = media.querySelector<HTMLButtonElement>('.variant-start');
+    if (start) start.hidden = false;
+  };
+
+  for (const media of document.querySelectorAll<HTMLElement>('.variant-media')) {
+    media.querySelector('.variant-start')?.addEventListener('click', (event) => {
+      if (live && live !== media) stop(live);
+      const frame = document.createElement('iframe');
+      frame.src = media.dataset['liveSrc'] ?? '';
+      frame.title = media.dataset['liveTitle'] ?? 'demo';
+      (event.currentTarget as HTMLButtonElement).hidden = true;
+      media.append(frame);
+      live = media;
+    });
+  }
+</script>
