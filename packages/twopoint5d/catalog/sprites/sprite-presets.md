@@ -13,7 +13,7 @@ guide:
   - sprites.md#migrating-from-texturedsprites-and-animatedsprites
 combinesWith:
   - id: texture-store
-    why: "`getAsync(id, ['atlas', 'texture'])` hands out the frames for `setFrame()` and the `colorMap` of the mesh, and an item's `frameBasedAnimations` feed the animated preset."
+    why: "A preset takes the frames of an item for `setFrame()` and its texture as the `colorMap`; the animated preset plays the `frameBasedAnimations` of the item, baked into its `animsMap`."
   - id: frame-based-animations
     why: "`AnimatedSpriteKind` plays the animsMap a `FrameBasedAnimations` bakes: a sprite holds an `animId` and an `animOffset`, and the `time` uniform moves them all."
   - id: sprite-kinds

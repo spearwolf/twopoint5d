@@ -39,9 +39,6 @@ builds:
   - id: boomer-shooter
     title: Boomer shooter
     description: A fast first-person shooter with billboard enemies
-  - id: racer-2-5d
-    title: 2.5D racer
-    description: A racing game in pseudo-3D
   - id: adventure-escape-room
     title: Adventure or escape room
     description: A point-and-click adventure or escape room with scenes and hotspots

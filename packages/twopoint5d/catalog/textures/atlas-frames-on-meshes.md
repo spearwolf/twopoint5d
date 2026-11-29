@@ -12,7 +12,6 @@ exports:
   - AtlasFrameTableEntry
   - AtlasFrameTableSelection
 assets: [texturepacker-atlas]
-builds: [racer-2-5d]
 demos: [atlas-frames-on-meshes]
 guide:
   - sprites.md#atlas-frames-on-meshes-of-ones-own
@@ -21,7 +20,7 @@ guide:
   - sprites.md#frames-out-of-a-table-tableframe
 combinesWith:
   - id: texture-classes
-    why: "In an atlas whose packer pads or extrudes its frames, `mag-nearest` with mipmaps keeps a frame pixel-sharp up close and calm far away; the sample takes explicit gradients, so a repeated frame shows no seam."
+    why: "A frame repeated on a surface reads seamless with the mipmapped classes of a padded atlas, because `sampleAtlasFrame()` takes explicit gradients from the uv before the wrap."
   - id: texture-atlas
     why: "`atlasFrameTable(atlas)` takes every frame of an atlas, a list of its names or the names a `RegExp` matches, and `indexOf(name)` answers the index a material picks — of a packed json, a tile set or a run-time atlas alike."
 variants:

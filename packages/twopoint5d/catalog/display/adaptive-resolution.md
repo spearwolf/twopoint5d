@@ -4,7 +4,7 @@ title: Adaptive resolution
 topic: display
 since: 0.24.0
 exports: [AdaptiveResolution, AdaptiveResolutionOptions, AdaptiveResolutionMethod]
-builds: [boomer-shooter, racer-2-5d, strategy-2-5d, website-visual]
+builds: [boomer-shooter, strategy-2-5d, website-visual]
 demos: [swaying-grass]
 guide:
   - display.md#a-fast-display-adaptive-resolution

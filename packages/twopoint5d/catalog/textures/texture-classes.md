@@ -4,7 +4,7 @@ title: Texture classes — how a texture is read
 topic: textures
 since: 0.22.0
 exports: [TextureOptionClasses, isTextureOptionClass]
-builds: [boomer-shooter, racer-2-5d]
+builds: [boomer-shooter]
 demos: [platformer, display-minimal]
 guide:
   - textures.md#texture-classes
@@ -17,13 +17,13 @@ combinesWith:
   - id: texture-store
     why: "A catalog names the classes per item behind its `defaultTextureClasses`, so the json that names an image also says how it is read."
   - id: atlas-frames-on-meshes
-    why: "In an atlas whose packer pads or extrudes its frames, `mag-nearest` with mipmaps keeps a frame pixel-sharp up close and calm far away, and `sampleAtlasFrame()` takes explicit gradients so a repeated frame shows no seam."
+    why: "In an atlas whose packer pads or extrudes its frames, `mag-nearest` with mipmaps keeps a frame pixel-sharp up close and calm far away."
   - id: feature-sprites
     why: "A `colorMap` of the sprites takes `nearest` and `srgb` and leaves `flipy` out: every atlas of the library is read with `flipY = false`, and with `flipy` every frame is read from the wrong place."
   - id: palette-swap
     why: "A palette swap matches exact colours: `nearest` on the art and on the palette, a texture of data, keeps every texel at its colour."
   - id: texture-factory
-    why: "`getOptions(classes)` of a factory answers the `TextureOptions` a set of classes adds up to without building anything; a factory without defaults of its own reads every texture `nearest`."
+    why: "`getOptions(classes)` of a factory answers the `TextureOptions` a set of classes adds up to without building anything; the default of a factory is `nearest`, and a class of the call, `linear` for example, overrules it."
 variants:
   - name: Pixel art
     description: "`nearest` and `srgb` for every image of the art."

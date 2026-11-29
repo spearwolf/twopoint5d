@@ -4,7 +4,7 @@ title: Fixed-timestep simulation loop
 topic: display
 since: 0.21.0
 exports: [FixedFrameLoop, FixedFrameLoopTickProps, FixedFrameLoopRenderProps]
-builds: [boomer-shooter, parallax-scroller, racer-2-5d]
+builds: [boomer-shooter, parallax-scroller]
 ---
 
 A `FixedFrameLoop` runs a simulation in steps of a fixed length on the frames of a display, as many
