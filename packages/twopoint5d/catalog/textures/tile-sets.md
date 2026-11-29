@@ -16,6 +16,8 @@ combinesWith:
     why: "Tile ids pick the frames of an animation — a list of ids handed to `add()`, or in a catalog `tileIds` or a range from `firstTileId` —, and the tiles play on the GPU."
   - id: texture-store
     why: "An item with a `tileSet` builds the tile set, the atlas of its tiles and the texture from one image, with animations over its tiles beside them."
+  - id: atlas-frame
+    why: "`setFrame(tileSet.frame(tileId))` puts a tile on a sprite: the copper bars of the sine scroller."
 variants:
   - name: In a catalog
     description: "An item with `tileSet: {tileWidth, tileHeight}` hands out `tileSet` and `texture`."

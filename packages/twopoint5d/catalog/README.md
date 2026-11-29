@@ -99,7 +99,9 @@ would be empty.
   alternative whose entry belongs to a topic not written yet is named without a link as well, and
   the task report records it; the task that writes the other entry adds the link in both
   directions. An alternative that is one option on the same feature's mesh — a placement swap, a
-  flag — is no "Not for" but a variant.
+  flag — is no "Not for" but a variant. The same holds for a precondition or a piece of tuning of
+  the feature itself — a flag such as `transparent: true`, a brightness kept below white: such a
+  remedy is a variant, or it is left to the guide, never a "Not for" bullet.
 - **Saves you from**: what a developer would otherwise write by hand — one or two sentences, at most
   about five pieces of work, each named as the code a developer would write (a `ResizeObserver`
   with a bound on the pixel ratio, not "resize handling").

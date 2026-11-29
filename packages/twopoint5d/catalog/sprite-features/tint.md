@@ -28,7 +28,7 @@ variants:
     description: "`attributeUsage: {dynamic: ['color']}` uploads the colour with every `update()`, nothing to mark."
     demo: vector-balls
   - name: Glow
-    description: "A tint above 1 under `createBloomOutputNodeBuilder({threshold: 1})`: neon signs, glowing flowers, light sabers bloom, and everything at or below white stays out of it."
+    description: "A tint above 1 under `createBloomOutputNodeBuilder({threshold: 1})`: neon signs, glowing flowers, light sabers bloom, and everything at or below white stays out of it; what glows is kept small, as a wide strip above white fogs the whole screen."
     demo: boomer-shooter-corridor
 ---
 
@@ -48,8 +48,6 @@ starts with, leaves it as it is. It works on the linear colour, and nothing clam
 - A sprite turned white or brighter than its art for a hit: a tint only multiplies — [Fade and
   flash](fade-and-flash.md).
 - Colours swapped one for one, as team colours on coloured art: [Palette swap](palette-swap.md).
-- A wide strip that glows — a laser across the screen, a bright floor: above white it fogs the whole
-  screen under the bloom — draw it at or below white, and give a thin core of it the tint above.
 - Glow out of an emission map, or without the sprite itself getting brighter: a material with an
   emissive output and a bloom that reads it alone.
 

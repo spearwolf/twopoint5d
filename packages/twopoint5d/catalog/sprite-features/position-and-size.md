@@ -18,17 +18,17 @@ combinesWith:
     why: The size scales the unit quad before the shear and the turn, so a rectangle stays a rectangle when it turns.
 variants:
   - name: A size once
-    description: "`setSize(width, height)` before the first `update()`: the size goes up with the sprite."
+    description: "`setSize()` before the first `update()`: the size goes up with the sprite."
     demo: first-sprite
   - name: A size every frame
     description: "`attributeUsage: {dynamic: ['size']}` uploads the size with every `update()`, as the position is."
     demo: vector-balls
   - name: A position in the plane
-    description: "`setPosition(x, y)` without a `z` keeps the `z` the sprite has."
+    description: "`setPosition()` without a `z` keeps the `z` the sprite has."
 ---
 
 `InstancePosition` holds where a sprite stands, in the local space of its mesh, and `QuadSize` how
-large its quad is: `setPosition(x, y, z?)` and `setSize(width, height)`. The position is data that
+large its quad is, written with `setPosition()` and `setSize()`. The position is data that
 every placement reads, uploaded with every `update()`; the size scales the unit quad before shear
 and rotation, and a later change of it goes up once it is marked.
 
@@ -43,8 +43,9 @@ and rotation, and a later change of it goes up once it is marked.
 
 - A sprite between two points — a rope, a laser: [Segments](../sprites/segments.md), a second point
   in place of a size along the segment and a turn.
-- Many sprites that move as one — a formation, a scrolling layer: move the mesh, an `Object3D` of
-  three.js, and leave the sprites where they stand in it.
+- Many sprites that move as one — a formation, a scrolling layer: move the mesh, which is an
+  `Object3D` ([FeatureSprites](../sprites/feature-sprites.md)), and leave the sprites where they
+  stand in it.
 
 ## Saves you from
 

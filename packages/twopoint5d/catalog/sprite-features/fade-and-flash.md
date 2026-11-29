@@ -9,6 +9,7 @@ demos: [platformer, boomer-shooter-corridor, ui-panels, sine-scroller]
 guide:
   - sprites.md#fade-and-flash
   - sprites.md#glow-emissive-sprites-with-bloom
+  - sprites.md#draw-order-sorting-the-sprites
   - sprites.md#showing-and-hiding-sprites
 combinesWith:
   - id: sprite-picking
@@ -25,8 +26,11 @@ variants:
     description: "`setFlash(1, 1, 1, 1)` on the hit, and `flashAmount` fading back to 0 over a few frames."
     demo: boomer-shooter-corridor
   - name: A coloured flash
-    description: "`setFlash(r, g, b, amount)` in red for a wound, in green for a heal."
+    description: "`setFlash()` towards red for a wound, towards green for a heal."
     demo: ui-panels
+  - name: A fade that blends
+    description: "`transparent: true` on the mesh, and its sprites sorted back to front with `sortByViewDepth()`: a body that fades out over the floor."
+    demo: boomer-shooter-corridor
   - name: A flash that blooms
     description: A flash towards a colour above white glows under a bloom — the light sabers of the demo, on the beat.
     demo: sine-scroller
@@ -49,8 +53,6 @@ sprite and uploaded with every `update()`.
 - Hiding a sprite and showing it again: [Showing and hiding sprites](visibility.md), which draws no
   fragment and writes no depth under any alpha test, on an opaque mesh as well.
 - A colour that shades the whole sprite: [Tint](tint.md).
-- A fade on an opaque mesh: a fade between 0 and 1 blends only with `transparent: true`, and sprites
-  that blend want an order — [Draw order](../sprites/draw-order.md).
 
 ## Saves you from
 

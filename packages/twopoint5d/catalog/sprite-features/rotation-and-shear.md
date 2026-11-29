@@ -14,7 +14,7 @@ combinesWith:
   - id: anchor
     why: "A sprite turns about its anchor: a door about its hinge, a pendulum about its top."
   - id: nine-slice
-    why: "A panel turned by `Rotation` and stretched with `setSize(length, thickness)` is a bar with ends of a fixed size between two points."
+    why: "A panel turned by `Rotation` and stretched along its length with `setSize()` is a bar with ends of a fixed size between two points."
   - id: position-and-size
     why: The size scales the unit quad before the shear and the turn, so a rectangle stays a rectangle when it turns.
 variants:

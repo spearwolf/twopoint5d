@@ -26,7 +26,7 @@ combinesWith:
   - id: instanced-quad-nodes
     why: "The `getTexCoords()` of a frame and its diagonal flip, written per instance, are what `colorFromTextureByTexCoords()` samples in a material of one's own."
   - id: atlas-frame
-    why: "`setFrame(frame)` draws a frame of any atlas on a sprite, its turn and its trim margins included."
+    why: "`setFrame()` draws a frame of any atlas on a sprite, its turn and its trim margins included."
 variants:
   - name: Frames by a pattern
     description: "`frameNames(/numbers32/)` answers every name the pattern matches, in the order of the json."

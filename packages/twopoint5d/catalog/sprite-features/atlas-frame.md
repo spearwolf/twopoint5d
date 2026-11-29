@@ -17,17 +17,19 @@ combinesWith:
   - id: texture-atlas
     why: "`setFrame(atlas.frame('hero-idle-0'))` draws a frame of any atlas — a TexturePacker or Aseprite json, a tile set, a bitmap font —, turned and trimmed frames included."
   - id: dynamic-atlas
-    why: "A label or a portrait packed at run time is a frame as any other: `setFrame(label)` shows it, and a `redraw()` of the label writes no sprite."
+    why: "A label or a portrait packed at run time is a frame as any other: `setFrame()` shows it, and a `redraw()` of the label writes no sprite."
   - id: texture-color
     why: "`TextureColor` samples the `colorMap` inside the frame `AtlasFrame` answers; without a frame feature it draws the whole image."
+  - id: tile-sets
+    why: "A tile of a grid sheet is a frame as any other: `setFrame()` with the frame of its tile id."
   - id: position-and-size
     why: "The quad stands for the untrimmed sprite: sized by the `sourceSize` of its frames, a trimmed frame lies where the artist drew it."
 variants:
   - name: A frame of any atlas
-    description: "`setFrame(frame)` writes the tex coords, the diagonal flip and the trim margins in one call."
+    description: "`setFrame()` writes the tex coords, the diagonal flip and the trim margins in one call."
     demo: swaying-grass
   - name: Prepared frames
-    description: "`prepareSpriteFrame(frame)` once per atlas frame and `setPreparedFrame(prepared)` per sprite: nine numbers copied, nothing worked out."
+    description: "`prepareSpriteFrame()` once per atlas frame and `setPreparedFrame()` per sprite: nine numbers copied, nothing worked out."
     demo: vector-balls
   - name: Frames of a run-time atlas
     description: "The labels and portraits of a `DynamicAtlas`, each shown with `setFrame()`."
@@ -39,7 +41,7 @@ variants:
 
 `AtlasFrame` stores the frame a sprite shows in the sprite itself: its tex coords, a diagonal flip
 for a frame the packer turned by 90°, and the trim margins of a frame the packer cut down.
-`setFrame(frame)` writes all three for a frame of any atlas, and a trimmed frame lies in the quad
+`setFrame()` writes all three for a frame of any atlas, and a trimmed frame lies in the quad
 where the untrimmed sprite has it.
 
 ## Good for

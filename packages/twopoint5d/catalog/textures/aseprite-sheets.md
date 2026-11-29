@@ -34,9 +34,9 @@ combinesWith:
   - id: animation-frame-at
     why: "The frame a tag shows at a time, read on the CPU, carries the slices of that frame: the hit box of the kick the GPU draws right now."
   - id: anchor
-    why: "`setAnchorFromPivot(frame)` stands a sprite on the pivot of its slice: the feet on the position."
+    why: "`setAnchorFromPivot()` stands a sprite on the pivot of its slice: the feet on the position."
   - id: nine-slice
-    why: "`setSliceFrame(frame, slice)` takes a panel and its border out of the center of a slice: a UI kit on one canvas, every panel by name."
+    why: "`setSliceFrame()` with the name of a slice takes a panel and its border out of the center of a slice: a UI kit on one canvas, every panel by name."
 variants:
   - name: In a catalog
     description: An atlas item whose json Aseprite wrote; its tags become the animations of the item.

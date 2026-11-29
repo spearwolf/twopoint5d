@@ -13,7 +13,7 @@ guide:
   - sprites.md#uploads-static-and-dynamic-attributes
 combinesWith:
   - id: aseprite-sheets
-    why: "`setAnchorFromPivot(frame)` reads the pivot of an Aseprite slice: a figure whose pivot marks the pixel under its feet stands on its position."
+    why: "`setAnchorFromPivot()` reads the pivot of an Aseprite slice: a figure whose pivot marks the pixel under its feet stands on its position."
   - id: segments
     why: "`setAnchor(0.5, 1)` lays the foot of the image onto the segment: a plank on its rope."
   - id: animated-frames
@@ -24,7 +24,7 @@ combinesWith:
     why: "A sprite turns about its anchor: a door about its hinge, a pendulum about its top."
 variants:
   - name: On its feet, from the pivot
-    description: "`setAnchorFromPivot(frame)` with the pivot slice Aseprite writes."
+    description: "`setAnchorFromPivot()` with the pivot slice Aseprite writes."
     demo: platformer
   - name: By a corner
     description: "`setAnchor(0, 0)` places a panel or a picture by its top left corner."

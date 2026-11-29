@@ -17,12 +17,12 @@ combinesWith:
   - id: aseprite-sheets
     why: "`setSliceFrame(frame, 'panel-stone')` takes a panel and its border out of the center of an Aseprite slice: a UI kit drawn on one canvas gives every panel by name."
   - id: rotation-and-shear
-    why: "A panel turned by `Rotation` and stretched with `setSize(length, thickness)` is a bar with ends of a fixed size between two points."
+    why: "A panel turned by `Rotation` and stretched along its length with `setSize()` is a bar with ends of a fixed size between two points."
   - id: visibility
     why: A closed window hides with its size and its border kept, and comes back as it was.
 variants:
   - name: Out of an Aseprite slice
-    description: "`setSliceFrame(frame, slice)` writes the frame the slice covers and the insets of its center."
+    description: "`setSliceFrame()` with the name of a slice writes the frame the slice covers and the insets of its center."
     demo: ui-panels
   - name: Insets handed in
     description: "`setSliceFrame(frame, [8, 8, 8, 8])`, for a packer with an insets file of its own."

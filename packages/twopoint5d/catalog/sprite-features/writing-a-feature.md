@@ -45,14 +45,15 @@ variants:
   - name: Frame and uv stages
     description: "A frame stage changes the frame of every frame feature, a uv stage where the colour source samples: a digit stepped along a strip, a magnifier."
   - name: A check of the kind
-    description: "`checkKind(kind)` refuses a kind the feature cannot work in, with a message that names the fix."
+    description: "`checkKind` refuses a kind the feature cannot work in, with a message that names the fix."
 ---
 
 A feature is a plain object handed to `defineFeature()`: attributes per sprite and the methods of the
 sprite handle that write them, uniforms and textures for the material, and at most one shader stage
-per slot of the pipeline — frame, frame stage, local, placement, mesh, uv, colour source, colour —,
-the stages of a slot ordered by numbers in the bands of the built-in ones. `defineFeature()` checks it and freezes it, and
-`defineSprite()` checks it against the other features of a kind.
+per slot of the pipeline — frame, frame stage, local, placement, mesh, uv, colour source, colour.
+The stages of the frame-stage, local, mesh, uv and colour slots are ordered by numbers in the bands
+of the built-in ones. `defineFeature()` checks a feature and freezes it, and `defineSprite()` checks
+it against the other features of a kind.
 
 ## Good for
 
@@ -62,7 +63,7 @@ the stages of a slot ordered by numbers in the bands of the built-in ones. `defi
   uniforms other features hold.
 - The frame or the uv of every frame feature changed at once: a digit stepped along a strip, a
   magnifier.
-- A value per sprite, uploaded in the one buffer of the kind with every other.
+- A value per sprite, in the one vertex layout and pool of the kind with every other.
 
 ## Not for
 

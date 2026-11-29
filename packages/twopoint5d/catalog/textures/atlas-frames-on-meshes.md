@@ -54,7 +54,7 @@ number or a node, so a vertex attribute can pick the frame of every face.
 - A surface that repeats one image of its own: that image as a texture with `repeat` — [Texture
   classes](texture-classes.md).
 - More than a few hundred frames in one table: split them into several tables, or pick frames for
-  sprites through [a frame table](frame-table.md).
+  sprites through a frame table — [Frames out of a table](../sprite-features/table-frame.md).
 
 ## Saves you from
 
