@@ -1,11 +1,11 @@
-// The demos of the lookbook as the scripts see them: one page `pages/demos/<id>.astro` and
-// one metadata file `pages/demos/_<id>.json` per demo, and one preview image
+// The demos of the lookbook as the scripts see them: one page `pages/lookbook/demos/<id>.astro`
+// and one metadata file `pages/lookbook/demos/_<id>.json` per demo, and one preview image
 // `public/images/demo-preview/<id>.webp`.
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-export const demosDir = fileURLToPath(new URL('../../apps/lookbook/src/pages/demos/', import.meta.url));
+export const demosDir = fileURLToPath(new URL('../../apps/lookbook/src/pages/lookbook/demos/', import.meta.url));
 export const previewDir = fileURLToPath(new URL('../../apps/lookbook/public/images/demo-preview/', import.meta.url));
 
 /**

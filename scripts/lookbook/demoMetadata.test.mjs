@@ -37,7 +37,7 @@ describe('the metadata of the lookbook demos', () => {
     for (const {file, json} of metadata) {
       const page = file.slice(1, -'.json'.length);
       if (!pages.includes(page)) offenders.push(`${file}: no ${page}.astro`);
-      if (json.url !== `/demos/${page}`) offenders.push(`${file}: url ${json.url} is not /demos/${page}`);
+      if (json.url !== `/lookbook/demos/${page}`) offenders.push(`${file}: url ${json.url} is not /lookbook/demos/${page}`);
     }
 
     assert.deepEqual(offenders, [], 'every demo page has a JSON file of its own, and its url is the route of the page');

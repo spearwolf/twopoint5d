@@ -16,4 +16,7 @@ function makeUrl(url: string, pathPrefix = ''): string {
   return `${baseUrl}${path}`;
 }
 
-export {baseUrl, makeUrl};
+/** The URL of the lookbook's explorer; the demo pages lie below it, at `demos/<name>/`. */
+const lookbookUrl = makeUrl('lookbook/');
+
+export {baseUrl, lookbookUrl, makeUrl};

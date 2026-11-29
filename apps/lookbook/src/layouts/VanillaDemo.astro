@@ -1,6 +1,7 @@
 ---
 import DemoNavBar from '~components/DemoNavBar.astro';
 import {FULLSCREEN_CANVAS_ID} from '~demos/utils/fullscreenCanvas';
+import {makeUrl} from '~demos/utils/makeUrl';
 import '../styles/global.css';
 import '../styles/view-transitions.css';
 // the choreography of a view transition that ends on a demo: in from the explorer
@@ -27,7 +28,7 @@ const {title, description, fullscreenCanvas = false} = Astro.props;
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" type="image/svg+xml" href="/lookbook/favicon.svg" />
+    <link rel="icon" type="image/svg+xml" href={makeUrl('favicon.svg')} />
     <meta name="generator" content={Astro.generator} />
     <title>2.5d lookbook &#x2022; {title} demo</title>
     <!-- the view transition from the explorer takes its snapshot of this page once the navbar is parsed -->

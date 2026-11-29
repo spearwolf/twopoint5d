@@ -31,7 +31,7 @@ const lateHandle: PreviewHandle = {ready() {}};
 function fire(trigger: LookBookGeneratePreviewEventDetail['trigger']): void {
   if (fired) return;
   fired = true;
-  // every demo page is served at <base>/demos/<id>/, as DemoNavBar.astro reads it as well
+  // every demo page is served at /lookbook/demos/<id>/, as DemoNavBar.astro reads it as well
   const demoId = location.pathname.split('/').filter(Boolean).at(-1) ?? '';
   document.dispatchEvent(new CustomEvent(EVENT_GENERATE_PREVIEW, {detail: {demoId, trigger}}));
 }

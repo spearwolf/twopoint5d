@@ -5,7 +5,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {fileURLToPath} from 'node:url';
 
 const lookbookDir = fileURLToPath(new URL('../../apps/lookbook/', import.meta.url));
-// `base` in apps/lookbook/astro.config.mjs
+// the route of the lookbook below the site root, apps/lookbook/src/pages/lookbook/
 const BASE_PATH = '/lookbook';
 const STARTUP_TIMEOUT_MS = 30_000;
 // one probe of the server may take this long; a connection that hangs is given up and retried

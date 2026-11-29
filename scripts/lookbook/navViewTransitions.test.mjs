@@ -88,7 +88,7 @@ describe('the navbar view transitions', () => {
   }
 
   it('renders each component that carries names once per page', () => {
-    assert.equal(count(src('pages/index.astro'), '<LookbookHeader'), 1);
+    assert.equal(count(src('pages/lookbook/index.astro'), '<LookbookHeader'), 1);
     assert.equal(count(src('components/LookbookHeader.astro'), '<SearchLookbook'), 1);
     assert.equal(count(src('layouts/VanillaDemo.astro'), '<DemoNavBar'), 1);
   });

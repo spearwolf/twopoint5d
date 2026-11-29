@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import {describe, it} from 'node:test';
+import {fileURLToPath} from 'node:url';
+import {demosDir} from './lookbookDemos.mjs';
+
+// The lookbook app is the site: Astro serves it from the root, and the lookbook itself lives
+// below /lookbook/, so its demo URLs are the ones it had while `base` was /lookbook. Neither
+// the build nor `astro check` notices a page that moved one level too deep or a path written
+// out by hand, which keeps working in the dev server of one base and breaks under another.
+const lookbookDir = fileURLToPath(new URL('../../apps/lookbook/', import.meta.url));
+const srcDir = path.join(lookbookDir, 'src');
+const config = fs.readFileSync(path.join(lookbookDir, 'astro.config.mjs'), 'utf8');
+
+/** @param {string} dir @returns {string[]} the `.astro` and `.ts` files below it, specs left out */
+const sourceFiles = (dir) =>
+  fs.readdirSync(dir, {withFileTypes: true}).flatMap((entry) => {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) return sourceFiles(full);
+    if (entry.name.endsWith('.spec.ts')) return [];
+    return /\.(astro|ts)$/.test(entry.name) ? [full] : [];
+  });
+
+describe('the base of the lookbook site', () => {
+  it('serves the site from the root', () => {
+    assert.match(config, /^\s*base:\s*'\/',?\s*$/m);
+  });
+
+  it('sends the root to the lookbook until the landing page exists', () => {
+    assert.match(config, /redirects:\s*\{\s*'\/':\s*'\/lookbook\/',?\s*\}/);
+  });
+
+  it('keeps the explorer and the demo pages below pages/lookbook/', () => {
+    assert.ok(fs.existsSync(path.join(srcDir, 'pages/lookbook/index.astro')), 'pages/lookbook/index.astro is missing');
+    assert.ok(!fs.existsSync(path.join(srcDir, 'pages/index.astro')), 'pages/index.astro is still there');
+    assert.ok(!fs.existsSync(path.join(srcDir, 'pages/demos')), 'pages/demos/ is still there');
+    assert.ok(
+      demosDir.endsWith(`${path.sep}src${path.sep}pages${path.sep}lookbook${path.sep}demos${path.sep}`),
+      `demosDir is ${demosDir}`,
+    );
+  });
+
+  it('builds every URL of the lookbook through makeUrl.ts', () => {
+    const makeUrlFile = path.join(srcDir, 'demos/utils/makeUrl.ts');
+    const offenders = [];
+    for (const file of sourceFiles(srcDir)) {
+      if (file === makeUrlFile) continue;
+      const source = fs.readFileSync(file, 'utf8');
+      const rel = path.relative(srcDir, file);
+      if (source.includes('import.meta.env.BASE_URL')) offenders.push(`${rel}: import.meta.env.BASE_URL`);
+      if (/['"`]\/lookbook\b/.test(source)) offenders.push(`${rel}: a /lookbook path written out`);
+    }
+    assert.deepEqual(offenders, [], 'build these URLs with makeUrl() or lookbookUrl from demos/utils/makeUrl.ts');
+  });
+});
