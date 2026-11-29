@@ -31,7 +31,7 @@ combinesWith:
   - id: vertex-object-pools
     why: "A pool built on a description hands out objects with the accessors it generates, all of them writing into the buffers of that one pool."
   - id: sprite-kinds
-    why: "A base of one's own is a description with `position` and `uv` and a `make()` on its `basePrototype`, in place of `QuadBase`."
+    why: "A base of one's own carries a vertex object description with `position` and `uv` and a `make()` on its `basePrototype`, in place of `QuadBase`."
   - id: instanced-quad-nodes
     why: "Instance attributes named `instancePosition`, `quadSize` and `texCoords` are what the nodes read without a word of configuration."
 variants:
@@ -42,8 +42,10 @@ variants:
     description: "`vertexCount` 1: the components carry no index — `width`, `height`, `x`, `y`, `z` —, the instance half of an instanced pair."
     demo: instanced-quads
   - name: Methods of one's own
-    description: "`basePrototype` carries them, as `make()` on a base quad; a method under `voInitialize` fills every slot `createVO()` hands out."
+    description: "`basePrototype` carries them, as `make()` on a base quad."
     demo: instanced-quads
+  - name: A slot filled on creation
+    description: "A method under the symbol `voInitialize` on the `basePrototype` fills every slot `createVO()` hands out."
   - name: A description of the library at another rate
     description: "`cloneVertexObjectDescription(source, {dynamic: [...]})` copies a description with other usage types for some of its attributes."
 ---

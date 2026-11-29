@@ -131,13 +131,18 @@ report, not every earlier one.
   raises it in practice; the other entries name it without claiming it, and the report names every
   emitter. An entry that claims an event names it once in its body, in the lead or in the variant
   that acts on it.
-- An options type and a result type belong to the entry of the call that takes or returns them.
+- An options type and a result type belong to the entry of the call that takes or returns them. A
+  type that the calls of several features take goes to one of their entries, whose lead names the
+  other features as well, so a search for the type does not read as specific to one feature.
 - A feature is written by the task of the module its exports live in, even where the plan names it
   under another task's topic. Its entry carries the topic that fits the decider, and the report says
   so; the other task writes no second entry and adds the links in both directions.
 - `plumbing.yaml` is only for exports no decider ever picks — none with a use outside the
   library's own classes. A public class one can construct, with TSDoc of its own, gets at least a
-  thin entry. Each plumbing export carries its reason:
+  thin entry. A generic helper with no job specific to the library — power-of-two math, an object
+  copied without some of its keys, the root of a scene graph — goes to `plumbing.yaml` as well, even
+  where a caller could use it: no one picks the library for it. Each plumbing export carries its
+  reason:
 
   ```yaml
   - name: <export>

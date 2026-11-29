@@ -33,8 +33,10 @@ variants:
   - name: The chunks of an infinite Tiled layer
     description: "A `DataIdsChunk2D` per `{x, y, width, height, data}` of the layer, the ids in base64, decoded on the first read."
   - name: A value per chunk
-    description: "`NumberDataChunk2D` and `StringDataChunk2D` carry a number or a string, `DataChunk2D` nothing but its rectangle."
+    description: "`NumberDataChunk2D` carries a number per chunk — the chunks of the playground."
     demo: quadtree-playground
+  - name: A name per chunk, or none
+    description: "`StringDataChunk2D` carries a string, `DataChunk2D` nothing but its rectangle."
   - name: Chunks that arrive later
     description: "`appendChunk()`, then `subdivide()` on the root, which splits the leaves filled since."
   - name: A flatter tree
@@ -57,7 +59,7 @@ infinite layer of a Tiled map writes them.
 ## Not for
 
 - Objects that move: [A spatial hash grid](spatial-hash-grid.md), where a second `add()` moves a
-  renderable — the tree is split once, after it is filled.
+  renderable — a chunk stays in the node it was filed into.
 - Drawing the tiles of the chunks: the tree only finds them — [a tile map](tile-map.md) draws them
   through a data provider over the tree ([Parts of a tile map of one's
   own](tile-map-parts-of-your-own.md)).

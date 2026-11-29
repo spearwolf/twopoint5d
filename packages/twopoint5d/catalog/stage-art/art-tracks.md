@@ -25,17 +25,17 @@ variants:
     description: "`{playback: 'loop'}` or `{playback: 'pingpong'}` runs a track on past its last key: a flywheel, a swinging needle."
     demo: stage-art-machine
   - name: A ramp
-    description: "`rampAt(seconds, start, duration, ease)` answers the eased share of one ramp, from 0 to 1: a lamp that warms up after the pull."
+    description: "`rampAt()` answers the eased share of one ramp, from 0 to 1: a lamp that warms up after the pull."
     demo: stage-art-machine
 ---
 
-`artTrack(keys, options?)` builds a timeline of poses: keys at a time in seconds with any fields of a
-pose, which blend between two keys at the eased share of the stretch — `x`, `y`, `depth`, `deg`, the
-scales and `opacity` — or change at their key — `frame`, `visible` and `order`. `sample(seconds,
-pose)` writes the pose the track shows at that time, so a slider, a replay and a test show the same
+`artTrack()` builds a timeline of poses: keys at a time in seconds with any fields of a pose, which
+blend between two keys at the eased share of the stretch — `x`, `y`, `depth`, `deg`, the scales and
+`opacity` — or change at their key — `frame`, `visible` and `order`. `sample()` writes the pose the
+track shows at a time, so a slider, a replay and a test show the same
 picture for the same time. `rampAt()` answers the share of a single ramp that needs no track. An
-`Easing` is a name — `'linear'`, `'ease-in'`, `'ease-out'`, `'ease-in-out'` — or a function of the
-progress.
+`Easing` is a name or a function of the progress — the type the easing of a move of the camera rig,
+of a flight, of a transition and of the stage director takes as well.
 
 ## Good for
 

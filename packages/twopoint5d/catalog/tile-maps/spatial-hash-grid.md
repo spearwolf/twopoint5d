@@ -18,7 +18,7 @@ variants:
   - name: A renderable that moves
     description: "A new `aabb`, and `grid.add(renderable)` again: the grid moves it into the cells it reaches now."
   - name: A whole level at once
-    description: "`grid.add(list)` with one array — a spread runs into the argument limit of the engine at a few hundred thousand."
+    description: "`grid.add(list)` with one array — a spread runs into the argument limit of the engine."
   - name: The next level
     description: "`grid.clear()` lets go of every renderable and takes the table of the cells back to the size it started with."
 ---

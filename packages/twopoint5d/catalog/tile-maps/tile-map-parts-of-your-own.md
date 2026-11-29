@@ -39,7 +39,7 @@ combinesWith:
     why: "`getTileIdAt()` of a data provider answered out of the chunks of a Tiled layer: `findChunksAt(x, y, target)[0]?.readDataIdAt(x, y)`."
 variants:
   - name: Tile data of one's own
-    description: "An object with `getTileIdAt(col, row)` and `getTileIdsWithin(left, top, width, height, target?)`, handed to a `TileSpritesFactory` as its data."
+    description: "An object with `getTileIdAt()` and `getTileIdsWithin()`, handed to a `TileSpritesFactory` as its data."
   - name: Tiles laid out by hand
     description: "A `Map2DTileRenderer` without a map: `beginUpdatingTiles()`, an `addTile(new Map2DTileCoords(x, y, aabb))` per tile, `endUpdatingTiles()`."
     demo: map2d-tile-sprites
@@ -65,6 +65,8 @@ result was worked out from have changed.
 - Something other than a sprite per cell — a mesh of its own, a chunk of terrain — that comes and
   goes with the view.
 - A view of one's own: the cells in a radius around the player, or those the fog of war has lifted.
+- A visibilitor or a layout of one's own that recomputes only when its inputs changed —
+  `Dependencies`, as the built-in visibilitors do.
 - A `Map` or a `Set` keyed by tile: `tileKey(x, y)` for the key a `Map2DTileCoords` carries,
   `packTileCoords(x, y)` for a number on a hot path.
 

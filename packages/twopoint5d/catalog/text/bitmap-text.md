@@ -28,7 +28,7 @@ variants:
     description: "`writeText()` lays the scroll text out once; a wave bends it and the CPU moves each glyph along x."
     demo: sine-scroller
   - name: A text that changes
-    description: "`rewriteText(sprites, glyphs, font, next, options)` writes the next text into the glyphs of the last, creating and freeing only the difference."
+    description: "`rewriteText()` writes the next text into the glyphs of the last, creating and freeing only the difference."
     demo: ui-panels
   - name: Word wrap
     description: "`maxWidth` breaks a line before the word that would make it wider, at a space or before an ideograph or a kana."
@@ -37,7 +37,7 @@ variants:
     description: "`align: 'center'` puts the middle of every line on `x`."
     demo: stage-transitions-game-menu
   - name: Measuring without writing
-    description: "`layoutText(font, text, options)` answers the boxes of the glyphs, the number of lines and the size: a tooltip as wide as its text."
+    description: "`layoutText()` answers the boxes of the glyphs, the number of lines and the size: a tooltip as wide as its text."
     demo: ui-panels
 ---
 
@@ -45,7 +45,7 @@ variants:
 one sprite per visible glyph, answered in reading order and drawn in one draw call with the rest of
 that mesh. `rewriteText()` writes the next text into the sprites of the last, and `layoutText()` is
 the half that writes nothing — the boxes and the size of the text. Lines, alignment, word wrap and a
-fallback char are all of the layout; there is no hyphenation and no rich text.
+fallback char are all of the layout; there is no hyphenation.
 
 ## Good for
 
@@ -64,6 +64,6 @@ fallback char are all of the layout; there is no hyphenation and no rich text.
 ## Saves you from
 
 The pen, the kerning, the line breaks and the alignment worked out glyph by glyph; a sprite per glyph
-created and freed as a text changes, freed from the last so no other sprite of the pool moves; the
-extent of the base read out of the geometry so each glyph lands in its box; and the upload of reused
-glyphs marked without a `touchVO()`.
+created and freed as a text changes, freed from the last so a text at the end of its pool is popped
+and no other sprite moves; the extent of the base read out of the geometry so each glyph lands in its
+box; and the upload of reused glyphs marked without a `touchVO()`.

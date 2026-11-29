@@ -29,7 +29,7 @@ combinesWith:
   - id: writing-a-feature
     why: "A feature of one's own goes into the list beside the built-in ones, and `defineSprite()` checks it against them."
   - id: vertex-object-descriptions
-    why: "A base of one's own is a vertex object description with `position` and `uv` and a `make()` on its `basePrototype`."
+    why: "A base of one's own carries a vertex object description with `position` and `uv` and a `make()` on its `basePrototype`."
 variants:
   - name: Several kinds side by side
     description: One kind per sort of sprite, each with the data it needs — props turned by a quaternion, walkers by a yaw, footprints on the ground —, one mesh each.

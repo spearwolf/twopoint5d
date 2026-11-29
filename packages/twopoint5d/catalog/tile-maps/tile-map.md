@@ -58,9 +58,11 @@ variants:
     description: "`new RepeatingTilesProvider(rows, 'horizontal')` repeats the pattern along x alone, and every cell outside its rows is a hole."
   - name: A rectangle that keeps its middle
     description: "`area.atLimit = 'cap'`: a rectangle over the tile limit lays out the tiles in its middle and warns once, instead of throwing."
-  - name: What the visibility decided
-    description: "`RectangularVisibilityAreaHelpers` with `show = true` draws the rectangle into the scene, `CameraBasedVisibilityHelpers` the box of every visible tile and where the frustum met the map plane."
+  - name: The rectangle in the scene
+    description: "`RectangularVisibilityAreaHelpers` with `show = true` draws the rectangle of the area into the scene, so tiles can be watched coming and going at its edge."
     demo: map2d-rect-visi
+  - name: What the camera saw
+    description: "`CameraBasedVisibilityHelpers` with `show = true` draws the box of every visible tile and where the rays of the frustum met the map plane."
 ---
 
 A `Map2D` lays an endless grid of tiles out on the XZ plane of its node and builds only the tiles

@@ -24,16 +24,16 @@ combinesWith:
     why: "`material.positionNode = vertexByInstancePosition()` and `colorFromTextureByTexCoords()` make the node material of an instanced geometry of one's own."
 variants:
   - name: Many vertices per object
-    description: "`new VertexObjectGeometry(description, capacity)` draws every object of its pool with the indices of the description: three hundred crosses of twelve vertices, one draw call."
+    description: "A `VertexObjectGeometry` draws every object of its pool with the indices of the description: three hundred crosses of twelve vertices, one draw call."
     demo: crosses
   - name: Instanced
-    description: "`new InstancedVertexObjectGeometry(instanceDescription, capacity, baseDescription)`: one base quad, made once through `basePool`, drawn per object of `instancedPool`."
+    description: "An `InstancedVertexObjectGeometry` of an instance and a base description: one base quad, made once through `basePool`, drawn per object of `instancedPool`."
     demo: instanced-quads
   - name: A frame per quad
     description: "An instance attribute `texCoords` written from the frames of an atlas or a tile set, sampled by the material."
     demo: textured-quads-from-texture-atlas
   - name: Attributes out of several pools
-    description: "`attachInstancedPool(name, pool)` adds the attributes of another pool to an instanced geometry; `{autoDispose: false}` leaves a pool shared with other geometries to its owner."
+    description: "`attachInstancedPool()` adds the attributes of another pool to an instanced geometry; `{autoDispose: false}` leaves a pool shared with other geometries to its owner."
   - name: Buffer indices without objects
     description: "`VOBufferGeometry` and `InstancedVOBufferGeometry` over a `VOBufferPool`: the same geometry for code that writes the typed arrays itself."
 ---
