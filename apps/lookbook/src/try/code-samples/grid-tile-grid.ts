@@ -58,9 +58,10 @@ on(stage, OnStageResize, ({width, height}) => {
   area.height = height;
 });
 
-// the map scrolls 32 pixels a second
+// the map scrolls diagonally, 32 pixels a second along either axis
 on(stage, OnStageUpdateFrame, ({now}) => {
   map2d.centerX = now * 32;
+  map2d.centerY = now * 32;
   map2d.update();
 });
 

@@ -672,13 +672,29 @@ function parallaxScene(input: TryInput, settings: TrySettings): Scene {
   };
 }
 
+/** How many tiles a `TileSet` cuts a sheet of `width` × `height` pixels into, per row and per column. */
+export const gridCells = (
+  width: number,
+  height: number,
+  grid: NonNullable<TrySettings['grid']>,
+): {columns: number; rows: number} => ({
+  columns: Math.max(1, Math.floor((width - 2 * grid.margin + grid.spacing) / (grid.tileWidth + grid.spacing))),
+  rows: Math.max(1, Math.floor((height - 2 * grid.margin + grid.spacing) / (grid.tileHeight + grid.spacing))),
+});
+
+/** The tiles of the sheet as it lays them out, row by row from 1: the pattern the tile-grid view repeats. */
+export const gridPattern = (columns: number, rows: number): number[][] =>
+  Array.from({length: rows}, (_, row) => Array.from({length: columns}, (_, column) => 1 + row * columns + column));
+
+/** The room of the tile sprites of the tile-grid view: the `maxVisibleTiles` of its visibility area. */
+export const TILE_CAPACITY = 10_000;
+
 /** The code of a tile grid: the tiles of an image as an endless map. */
 function tileGridScene(input: TryInput, settings: TrySettings): Scene {
   if (input.kind !== 'image') throw new Error(`tryCode: a drop of kind ${str(input.kind)} lays out no tile grid`);
   const {width, height} = input.image;
   const grid = settings.grid ?? {tileWidth: width, tileHeight: height, margin: 0, spacing: 0};
-  const columns = Math.max(1, Math.floor((width - 2 * grid.margin + grid.spacing) / (grid.tileWidth + grid.spacing)));
-  const rows = Math.max(1, Math.floor((height - 2 * grid.margin + grid.spacing) / (grid.tileHeight + grid.spacing)));
+  const {columns, rows} = gridCells(width, height, grid);
   return {
     head: [],
     stage: [
@@ -704,7 +720,7 @@ function tileGridScene(input: TryInput, settings: TrySettings): Scene {
       'stage.scene.add(map2d);',
       '',
       '// room for every tile the area keeps: its maxVisibleTiles',
-      'const tileSprites = new TileSprites(new TileSpritesGeometry(10_000), new TileSpritesMaterial({colorMap}));',
+      `const tileSprites = new TileSprites(new TileSpritesGeometry(${String(TILE_CAPACITY).replace(/(\d)(?=(\d{3})+$)/g, '$1_')}), new TileSpritesMaterial({colorMap}));`,
       'map2d.addTileRenderer(new Map2DTileRenderer(new TileSpritesFactory(tileSprites, tileSet, new RepeatingTilesProvider(pattern))));',
       '',
       '// the area covers the view',
@@ -713,9 +729,10 @@ function tileGridScene(input: TryInput, settings: TrySettings): Scene {
       '  area.height = height;',
       '});',
       '',
-      `// the map scrolls ${settings.scroll} pixels a second`,
+      `// the map scrolls diagonally, ${settings.scroll} pixels a second along either axis`,
       'on(stage, OnStageUpdateFrame, ({now}) => {',
       `  map2d.centerX = now * ${settings.scroll};`,
+      `  map2d.centerY = now * ${settings.scroll};`,
       '  map2d.update();',
       '});',
     ],

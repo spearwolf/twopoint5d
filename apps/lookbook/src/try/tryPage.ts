@@ -11,6 +11,7 @@ import {type DropAssets, readDrop} from './readDrop.js';
 import {billboardScene} from './scenes/billboardScene.js';
 import {parallaxScene} from './scenes/parallaxScene.js';
 import {spriteScene} from './scenes/spriteScene.js';
+import {tileGridScene} from './scenes/tileGridScene.js';
 import type {TryScene, TrySceneBuilder} from './scenes/types.js';
 import {defaultSettings, type TrySettings, type TryView, viewsFor} from './settings.js';
 import {CLEAR_COLOR, PALETTE_ROWS, spriteChoice, spriteReach, tryCode} from './tryCode.js';
@@ -20,6 +21,7 @@ const BUILDERS: Partial<Record<TryView, TrySceneBuilder>> = {
   sprite: spriteScene,
   billboard: billboardScene,
   parallax: parallaxScene,
+  'tile-grid': tileGridScene,
 };
 
 // how long the settings rest before the scene is built anew, in ms
@@ -300,16 +302,24 @@ export function mountTryPage(root: HTMLElement): void {
       rebuildSoon();
     };
 
-    if (drop.views.length > 1) {
-      panel
-        .add(s, 'view', Object.fromEntries(drop.views.map((view) => [VIEW_LABELS[view], view])))
-        .name('view')
-        .onChange(changed);
-    }
+    // the tile grid is cut from a grid: an image without one is not offered it
+    const viewOptions = (): Record<string, TryView> =>
+      Object.fromEntries(
+        drop.views.filter((view) => view !== 'tile-grid' || s.grid !== undefined).map((view) => [VIEW_LABELS[view], view]),
+      );
+    let viewControl = drop.views.length > 1 ? panel.add(s, 'view', viewOptions()).name('view').onChange(changed) : undefined;
+    let viewsOffered = Object.keys(viewOptions()).length;
+    visibility.push(() => {
+      const offered = Object.keys(viewOptions()).length;
+      if (!viewControl || offered === viewsOffered) return;
+      viewsOffered = offered;
+      viewControl = viewControl.options(viewOptions());
+      viewControl.updateDisplay();
+    });
     // the pixel zoom, and in the sprite view the fit: one control, as the two exclude each other
     const zoomOf = () => (s.fit ? 'fit' : String(s.pixelZoom));
     const zoom = {value: zoomOf()};
-    // the fit belongs to the sprite view: the billboard view has no stage to fit
+    // the fit belongs to the sprite view: the billboard and the tile-grid view have no stage to fit
     const zoomOptions = (): Record<string, string> => ({
       off: '0',
       '1×': '1',
@@ -432,6 +442,8 @@ export function mountTryPage(root: HTMLElement): void {
           s.grid = {tileWidth, tileHeight, margin, spacing};
         } else {
           delete s.grid;
+          // without a grid there is no tile grid to show: back to the first view that fits
+          if (s.view === 'tile-grid') s.view = drop.views[0] as TryView;
         }
         changed();
       };
