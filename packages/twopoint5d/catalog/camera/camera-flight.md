@@ -13,6 +13,8 @@ guide:
 combinesWith:
   - id: camera-rig
     why: "Each stage of a flight needs a rig of its own; on arrival the rig of the second stage holds the target, and the rig of the first goes back to the state it had."
+  - id: stage-transitions
+    why: "The flight follows the transition it is handed: its duration and easing, its `reverse()`, and a `progress` written by hand while it is `manual`."
 variants:
   - name: Through a marker
     description: "`anchors: [marker, origin]` — the same place in two worlds — carry the position, the orientation and the scale of the shot from one world into the other."
@@ -42,8 +44,8 @@ scene from that shot, and the director blends the two pictures.
 ## Not for
 
 - A move inside one stage: `moveTo()` of [the camera rig](camera-rig.md).
-- A change of stages without a camera move — a fade, a wipe, an iris: the transitions of the stage
-  director alone.
+- A change of stages without a camera move — a fade, a wipe, an iris: [Stage
+  transitions](../director/stage-transitions.md) alone.
 
 ## Saves you from
 

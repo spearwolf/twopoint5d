@@ -1,0 +1,94 @@
+---
+id: stage-director
+title: The stage director — a stack of layers
+topic: director
+since: 0.25.0
+exports:
+  - StageDirector
+  - StageDirectorLayer
+  - StageLayerMode
+  - StageTransitionOptions
+  - StageShowOptions
+  - StagePushOptions
+  - StageDirectorShape
+  - StageDirectorShapeSlot
+  - StagePrecompileOptions
+builds: [adventure-escape-room]
+demos: [stage-transitions-game-menu, stage-post-process-etching, camera-rig-into-the-map]
+guide:
+  - stages.md#stage-transitions
+  - stages.md#from-the-menu-into-the-game
+  - stages.md#a-pause-menu-over-the-frozen-game
+  - stages.md#no-hitch-on-the-first-transition
+  - stages.md#one-scene-into-another-as-a-whole
+  - stages.md#the-stack-and-its-slots
+  - stages.md#layers-1
+  - stages.md#run-and-freeze
+  - stages.md#what-a-transition-costs
+  - stages.md#who-disposes-what
+  - stages.md#pitfalls
+  - display.md#a-layer-behind-an-overlay
+combinesWith:
+  - id: stage-renderer
+    why: "The director is a stage renderer — handed a display, it draws on its frames —, and a `StageRenderer` of the world and the HUD is one of its layers, its order, clear and pipeline kept."
+  - id: stage-transitions
+    why: "Every change of the stack but `setStack()` runs as a transition in one slot — a dissolve from the title into the level, a fade of the pause menu — while the slots below it stay as they are."
+  - id: stage-masks
+    why: "`setMask()` masks a slot by a stage that lives — a fog of war, a flashlight —, and a transition in that slot runs inside the mask."
+  - id: stage-post-process
+    why: "A `Stage2D` with a `postProcess` brings its look into the stack as a layer, and a transition mixes the processed picture."
+  - id: post-processing
+    why: "A `StageRenderer` as a layer keeps its own pipeline — a bloom of the level alone —, composed by the director like any other layer."
+  - id: drawing-on-demand
+    why: "`live: (stage) => !director.isFrozen(stage)` on the pacer: the torches of a level frozen under the pause menu ask for no frames."
+  - id: camera-rig
+    why: "`precompile()` with the stage in `layers` builds the camera the stage draws with now, `rig.precompile()` the other kind: await one, then the other, and neither the first transition nor a lens change hitches."
+variants:
+  - name: From the menu into the game
+    description: "`director.replace(title, level, {effect})` changes the slot of the title alone: a starfield in the bottom slot stays from the first frame to the last."
+    demo: stage-transitions-game-menu
+  - name: A pause menu over the frozen game
+    description: "`push(menu, {below: 'freeze'})` stops the level on its last picture, at no cost, and `pop()` runs it on from the frame it stopped at."
+    demo: stage-transitions-game-menu
+  - name: A level of several stages
+    description: A `StageRenderer` of the world and the HUD is one layer, with a bloom of its own.
+    demo: stage-transitions-game-menu
+  - name: No hitch on the first transition
+    description: "`precompile(renderer, shapes, {layers})` builds the shaders of the shapes the stack will take, and draws the layers that wait once off screen, while the title runs."
+    demo: stage-transitions-game-menu
+  - name: One scene into another, as a whole
+    description: An inner director per scene, changed by an outer director, so one effect runs over the whole composed picture.
+  - name: Frozen by hand
+    description: "`freeze(stage)` and `run(stage)` keep a layer on its last picture until you let it go on."
+---
+
+A `StageDirector` is a stage renderer that holds a stack of layers and composes it, bottom to top,
+over its clear color: each layer — a `Stage2D`, a `StageRenderer` with stages of its own, a stage of
+your own — draws into a target of its own. `show()`, `hide()`, `replace()`, `push()` and `pop()`
+change one slot of the stack through a transition, and a layer under a pause menu can be frozen:
+it is neither updated nor drawn, and the director samples its last picture.
+
+## Good for
+
+- A game of screens — the title, the level, a pause menu, game over — on one canvas, each screen a
+  layer that comes and goes.
+- A pause menu over the level that stands still beneath it and runs on from the same frame.
+- The rooms of a point-and-click adventure, changed through a fade or a dip to black.
+- A backdrop in the bottom slot that every change of the screens above leaves alone.
+
+## Not for
+
+- Layers that always draw in the same order, with no change between them: [the stage
+  renderer](../stages/stage-renderer.md), which draws them straight into the canvas.
+- A dialog box or a prop that fades in within a scene: [Fade and
+  flash](../sprite-features/fade-and-flash.md) on its sprites; every layer costs a target the size
+  of the drawing buffer.
+- A transition between two stages inside a `buildOutputNode` of your own: [Transition effects of
+  your own](transition-effects-of-your-own.md) and its `createTransitionNode()`.
+
+## Saves you from
+
+A render target per screen, a TSL graph that composes them with premultiplied alpha and is rebuilt
+for each combination of screens, a flag per screen that skips its update and draw under a menu, and
+a warm-up draw of each screen so that its shaders do not build in the frame the player pressed
+Start.

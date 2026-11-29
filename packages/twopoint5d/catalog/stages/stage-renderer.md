@@ -39,6 +39,10 @@ combinesWith:
     why: "A clear between two stages of the renderer — the depth by default —, so a HUD lies on top of the world whatever its depth."
   - id: stages-of-your-own
     why: "Anything with a `name`, a `resize()`, an `updateFrame()` and a `renderTo()` is sized, ticked, ordered and drawn beside the stages of the library."
+  - id: post-processing
+    why: "A `pipeline` on the renderer works on the whole picture, with a `buildOutputNode` on a pass per stage, and nested renderers with a pipeline each give an effect per layer, composed once at the top."
+  - id: stage-director
+    why: "A renderer of the world and the HUD goes into the stack of a director as one layer, with its order, its clear and its pipeline kept."
 variants:
   - name: Layers in one frame
     description: "`setClearColor(…).add(background).add(world).add(ui)`: one clear before the first stage, each stage drawn over the ones before it, all of them sharing the depth buffer."
@@ -61,8 +65,8 @@ it takes a post-processing pipeline where the picture needs one.
 
 ## Good for
 
-- Every stage reaches the canvas through a renderer or a director: `new
-  StageRenderer(display).add(stage)` is the whole frame loop.
+- Every stage reaches the canvas through a renderer or [a director](../director/stage-director.md):
+  `new StageRenderer(display).add(stage)` is the whole frame loop.
 - A backdrop, the world and a HUD as stages of their own, each with its own projection, drawn in a
   fixed order.
 - A group of stages that come and go together — the HUD — as one nested renderer.
@@ -71,8 +75,8 @@ it takes a post-processing pipeline where the picture needs one.
 
 ## Not for
 
-- Layers that change through fades, wipes and a pause menu over a frozen game: the stage director
-  and its transitions.
+- Layers that change through fades, wipes and a pause menu over a frozen game: [The stage
+  director](../director/stage-director.md) and its transitions.
 - An app that keeps its own frame loop or its own `WebGPURenderer`: [A frame loop of your
   own](stage-renderer-host.md).
 - A scene that mostly stands still: a renderer handed the display draws every frame — drive it

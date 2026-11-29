@@ -38,7 +38,8 @@ nothing but a smaller drawing buffer.
 
 - Smooth images and 3D on screens from a phone to a 4K monitor: the picture gets softer on the
   slow one, and the frame rate holds.
-- A heavy scene under a bloom or other passes, each of which shades every pixel of the buffer.
+- A heavy scene under [a bloom](../masks-and-post-process/bloom.md) or other passes, each of which
+  shades every pixel of the buffer.
 - A phone that is to last: 30 frames a second held by the resolution.
 - A product view or a page visual that is to stay sharp on a fast machine without stalling a slow
   one.

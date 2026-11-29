@@ -18,6 +18,8 @@ combinesWith:
     why: A fade and a flash act on the swapped colours, so a hit flashes alike in every team colour.
   - id: tint
     why: A tint multiplies and so only darkens or colours; a flash mixes towards its colour, so a hit turns white whatever the tint.
+  - id: bloom
+    why: "A flash towards a colour above white blooms under `threshold: 1`: a hit flash, or sabers that flare on the beat."
 variants:
   - name: Spawn and death
     description: "`fade` from 0 to 1 and back: the new ones fade in, the dead fade out."

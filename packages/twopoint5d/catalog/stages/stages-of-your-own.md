@@ -11,6 +11,8 @@ guide:
 combinesWith:
   - id: stage-renderer
     why: "Anything with a `name`, a `resize()`, an `updateFrame()` and a `renderTo()` is sized, ticked, ordered and drawn beside the stages of the library."
+  - id: post-processing
+    why: "Under a composing pipeline a stage of your own takes part through `asPassNode()`; one without it is refused with a `TypeError` that names it."
 variants:
   - name: A stage of your own
     description: "`name`, `resize()`, `updateFrame()` and `renderTo()`: it draws with the renderer into the current target, in its place in `renderOrder`."

@@ -42,6 +42,10 @@ combinesWith:
     why: "`OnStageCameraPlaced` gives the rig a tilted rest to compose over, and `OnStageUpdateFrame` a shake for the draw of one frame; the rig never reads its camera back."
   - id: dynamic-atlas
     why: "`upload(renderer)` in the `OnStageUpdateFrame` of the stage copies the changed cells of the atlas before the frame draws them."
+  - id: stage-post-process
+    why: "`stage.postProcess = look` gives the stage an effect of its own, drawn wherever the stage is drawn — as a layer of a director, under a composing renderer, as the stage of a mask."
+  - id: stage-masks
+    why: "`StageMask.inWorldOf(stage, scene)` draws a mask scene through the camera of the stage at each draw: a flashlight cone that stays on the level while the camera moves."
 variants:
   - name: A scene through a projection
     description: "`new Stage2D(projection)`: the projection builds the camera for the size of the container and places it again whenever that changes."
@@ -65,8 +69,9 @@ when the camera was placed and when a frame is about to be drawn.
 
 ## Good for
 
-- Every scene of the library is drawn as a stage: a stage renderer, a director and a mask each take
-  one.
+- Every scene of the library is drawn as a stage: a stage renderer, [a
+  director](../director/stage-director.md) and [a mask](../masks-and-post-process/stage-masks.md)
+  each take one.
 - A level of 640 × 360 units that keeps its view on any canvas, without a resize handler for the
   camera.
 - A first-person camera the game moves itself, on a stage without a projection — the corridor of

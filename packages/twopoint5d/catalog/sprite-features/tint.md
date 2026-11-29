@@ -18,6 +18,8 @@ combinesWith:
     why: The swap runs before the tint, so a tint shades the swapped colours — and lifted above white, the chrome of a font blooms as its colours cycle.
   - id: writing-a-feature
     why: "A colour stage of one's own in the gap before `ColorOrder.Tint` is coloured by the tint: a statue turned grey, tinted blue."
+  - id: bloom
+    why: "With `threshold: 1` only what is brighter than white blooms: a tint above 1 makes a neon sign or a saber glow, and everything at or below white stays sharp."
 variants:
   - name: Shaded in the dark
     description: "`setColorValues()` below 1 shades the art by the light of the scene."
@@ -41,7 +43,8 @@ starts with, leaves it as it is. It works on the linear colour, and nothing clam
 - Props and characters shaded by the light of a dark scene, one sheet for day and night.
 - A colour per sprite: coloured particles, team colours over grey art, the glowing flowers of a
   meadow.
-- Neon signs, lasers, sabers and sparks that glow under a bloom.
+- Neon signs, lasers, sabers and sparks that glow under [a
+  bloom](../masks-and-post-process/bloom.md).
 
 ## Not for
 

@@ -30,8 +30,9 @@ buffer, so without it a stage drawn later still loses against the depth of an ea
 
 ## Not for
 
-- Stages under a composing pipeline — a `RootRenderPipeline` or a `buildOutputNode`: refused there,
-  since every stage draws with a depth buffer of its own and nothing needs a clear.
+- Stages under a composing pipeline — a `RootRenderPipeline` or a `buildOutputNode`, see
+  [Post-processing pipelines](../masks-and-post-process/post-processing.md): refused there, since
+  every stage draws with a depth buffer of its own and nothing needs a clear.
 - The clear of the whole frame: the own clear of [the stage renderer](stage-renderer.md), which runs
   once before its first stage.
 

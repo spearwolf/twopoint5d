@@ -27,6 +27,8 @@ combinesWith:
     why: "The sprite feature picks its frame by the uniform `time`: the step that writes `time` answers `'steady'`, and the torches of a room are drawn at the steady rate."
   - id: waves
     why: "`wave()` moves by the same uniform `time`: a meadow in the wind is a step that answers `'steady'`."
+  - id: stage-director
+    why: "`live: (stage) => !director.isFrozen(stage)` on the pacer: the torches of a level frozen under the pause menu ask for no frames."
 variants:
   - name: A scene that stands still
     description: Nothing is drawn until a change outside the frame loop says so through `invalidate()` — in the demo, a new stage plane picked in the panel.
