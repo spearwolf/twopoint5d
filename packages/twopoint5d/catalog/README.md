@@ -112,7 +112,10 @@ would be empty.
 
 These three `##` sections, in this order, and no others. No internals, tests, proposals or history:
 the code as it is. No option tables and no signatures — the `guide` section owns them, and the links
-to the guides go only there: a body links to other entries alone, and the check refuses any other target: a URL, an absolute path, a bare `#anchor`, a guide, an image.
+to the guides go only there: a body links to other entries alone, and the check refuses any other
+target — a URL, an absolute path, a bare `#anchor`, a guide, an image. Links are written inline,
+`[text](target)`; a reference-style definition (`[label]: target`) is refused, because the site maps
+inline links only.
 
 **Defaults and values.** An entry may state a default that defines what the feature does — the
 frame rate it holds, the bound it applies — and the single option or call that turns a variant on,

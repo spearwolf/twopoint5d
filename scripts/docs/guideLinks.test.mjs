@@ -13,6 +13,10 @@ const check = (files, existing = []) =>
   checkGuideLinks({guides: new Map(files), exists: (/** @type {string} */ file) => existing.includes(file)});
 
 describe('checkGuideLinks()', () => {
+  it('refuses a reference-style link', () => {
+    assert.deepEqual(check([['a.md', '# A\n\nSee [b][r].\n\n[r]: b.md\n']]), ['a.md: reference-style link [r], write it inline']);
+  });
+
   it("accepts an in-page anchor, a link to another guide's heading, a file under ../src/, an image and an absolute URL", () => {
     const a = [
       '# A',

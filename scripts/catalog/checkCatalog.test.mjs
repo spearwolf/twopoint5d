@@ -409,11 +409,17 @@ describe('checkCatalog', () => {
   });
 
   it('refuses a body link that leaves the catalog', () => {
-    for (const target of ['../../docs/sprites.md', 'https://example.com', '/atlas/', '#good-for', 'image.png']) {
+    for (const target of ['../../docs/sprites.md', 'https://example.com', '/atlas/', '#good-for', 'image.png', 'README.md']) {
       const input = validInput();
       first(input).body = `Lead [a](${target}).\n`;
       assert.deepEqual(checkCatalog(input), [`${FILE}: link ${target} is no catalog file`], target);
     }
+  });
+
+  it('refuses a reference-style link in a body', () => {
+    const input = validInput();
+    first(input).body = 'Lead [a][r].\n\n[r]: tint.md\n';
+    assert.deepEqual(checkCatalog(input), [`${FILE}: reference-style link [r], write it inline`]);
   });
 
   it('keeps a body link to an entry in every spelling', () => {
@@ -441,10 +447,12 @@ describe('checkCatalog', () => {
       first(input).data.id = id;
       input.topics.push({id, title: id});
       input.kinds.assets.push(kind(id));
+      input.kinds.builds.push(kind(id));
       const offences = checkCatalog(input);
       assert.ok(offences.includes(`${FILE}: id ${id} is not kebab-case`), id);
       assert.ok(offences.includes(`topics.yaml: id ${id} is not kebab-case`), id);
       assert.ok(offences.includes(`kinds.yaml: assets kind ${id} is not kebab-case`), id);
+      assert.ok(offences.includes(`kinds.yaml: builds kind ${id} is not kebab-case`), id);
     }
     const input = validInput();
     first(input).data.id = 'strategy-2-5d';

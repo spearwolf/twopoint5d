@@ -4,7 +4,7 @@
 import path from 'node:path';
 import semver from 'semver';
 import {GUIDE_FILES} from '../shared/guideFiles.mjs';
-import {markdownLinkTargets} from './markdown.mjs';
+import {markdownLinkTargets, markdownReferenceDefinitions} from './markdown.mjs';
 
 // the guides of `packages/twopoint5d/docs/` an entry may point into
 export {GUIDE_FILES};
@@ -271,6 +271,10 @@ export function checkCatalog(input) {
       const resolved = reachable ? path.posix.normalize(path.posix.join(dir, withoutAnchor)) : undefined;
       if (resolved === undefined || !catalogFiles.has(resolved)) offences.push(`${file}: link ${target} is no catalog file`);
     }
+
+    // The site maps inline links only, so a reference-style link would reach it unmapped.
+    for (const label of markdownReferenceDefinitions(body))
+      offences.push(`${file}: reference-style link [${label}], write it inline`);
 
     if (lead === '') offences.push(`${file}: no lead paragraph`);
     if (sections.length !== BODY_SECTIONS.length || sections.some((section, index) => section !== BODY_SECTIONS[index])) {

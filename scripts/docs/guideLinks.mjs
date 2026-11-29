@@ -3,7 +3,7 @@
 // its own. A link has to land on a heading that exists, a file that exists, or a URL. Pure — the
 // caller reads the guides and answers whether a file exists.
 import path from 'node:path';
-import {markdownAnchors, markdownLinkTargets} from '../catalog/markdown.mjs';
+import {markdownAnchors, markdownLinkTargets, markdownReferenceDefinitions} from '../catalog/markdown.mjs';
 
 /** where the guides lie, relative to the repo root */
 const DOCS_DIR = 'packages/twopoint5d/docs';
@@ -19,6 +19,9 @@ export function checkGuideLinks({guides, exists}) {
   const offences = [];
 
   for (const [file, markdown] of guides) {
+    // The site maps inline links only, so a reference-style link would reach it unmapped.
+    for (const label of markdownReferenceDefinitions(markdown))
+      offences.push(`${file}: reference-style link [${label}], write it inline`);
     for (const target of markdownLinkTargets(markdown)) {
       if (/^[a-z][a-z0-9+.-]*:/i.test(target)) continue;
       const hash = target.indexOf('#');

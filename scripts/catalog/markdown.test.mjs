@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {describe, it} from 'node:test';
-import {changelogReleases, githubSlug, markdownAnchors, markdownLinkTargets} from './markdown.mjs';
+import {changelogReleases, githubSlug, markdownAnchors, markdownLinkTargets, markdownReferenceDefinitions} from './markdown.mjs';
 
 describe('githubSlug', () => {
   it('drops punctuation and turns spaces into hyphens', () => {
@@ -89,5 +89,20 @@ describe('markdownLinkTargets', () => {
   it('lets no code span reach across a blank line', () => {
     const markdown = 'A lone ` backtick.\n\nSee [y](gone.md), and another ` one.\n';
     assert.deepEqual(markdownLinkTargets(markdown), ['gone.md']);
+  });
+});
+
+describe('markdownReferenceDefinitions', () => {
+  it('returns the label of a link reference and of a footnote definition', () => {
+    assert.deepEqual(markdownReferenceDefinitions('[a]: x.md'), ['a']);
+    assert.deepEqual(markdownReferenceDefinitions('   [b]: https://x'), ['b']);
+    assert.deepEqual(markdownReferenceDefinitions('[^1]: note'), ['^1']);
+  });
+
+  it('ignores a definition inside a fence or indented as code, and an inline link', () => {
+    assert.deepEqual(markdownReferenceDefinitions('```md\n[a]: x.md\n```\n'), []);
+    assert.deepEqual(markdownReferenceDefinitions('~~~\n[a]: x.md\n~~~\n'), []);
+    assert.deepEqual(markdownReferenceDefinitions('    [a]: x.md'), []);
+    assert.deepEqual(markdownReferenceDefinitions('see [a](x.md)'), []);
   });
 });

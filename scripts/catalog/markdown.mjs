@@ -103,3 +103,19 @@ export function markdownLinkTargets(markdown) {
   const text = lines.join('\n').replace(/`(?:[^`\n]|\n(?![ \t]*\n))*`/g, '');
   return [...text.matchAll(/\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)/g)].map((match) => match[1] ?? '');
 }
+
+/**
+ * The label of every link reference or footnote definition (`[label]: target`, `[^1]: note`)
+ * on a line outside fenced code blocks, indented at most three columns.
+ * @param {string} markdown
+ * @returns {string[]}
+ */
+export function markdownReferenceDefinitions(markdown) {
+  /** @type {string[]} */
+  const labels = [];
+  forEachLineOutsideFences(markdown, (line) => {
+    const label = /^ {0,3}\[((?:[^\]\\]|\\.)+)\]:/.exec(line)?.[1];
+    if (label !== undefined) labels.push(label);
+  });
+  return labels;
+}
