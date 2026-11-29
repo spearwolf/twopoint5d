@@ -373,7 +373,7 @@ function spriteLines(source: SpriteSource, settings: TrySettings, paletteRow: nu
 }
 
 /** How far the sprites of a placement reach, in pixels of the art: what the billboard camera frames. */
-const reachOf = (source: SpriteSource, settings: TrySettings): number =>
+export const billboardReach = (source: {width: number; height: number}, settings: TrySettings): number =>
   Math.max(spriteReach(source, settings.placement).width, source.height);
 
 /** The rows of the palette of a swap: row 0 the art as painted, every row below with its hue turned further. */
@@ -467,7 +467,7 @@ function spriteScene(input: TryInput, settings: TrySettings, palette: readonly n
       '  transparent: true,',
       '});',
     );
-    const reach = reachOf(source, settings);
+    const reach = billboardReach(source, settings);
     body.push('', 'const scene = new Scene();', `scene.add(new GridHelper(${4 * reach}, 8), sprites);`);
     body.push(...spriteLines(source, settings, swaps ? settings.paletteRow : undefined));
     body.push(

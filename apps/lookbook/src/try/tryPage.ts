@@ -8,13 +8,14 @@ import assetsUrl from '~demos/utils/assetsUrl';
 import {classifyDrop, type DroppedImage, type TryInput} from './classifyDrop.js';
 import {type GridGuess, guessGrid} from './guessGrid.js';
 import {type DropAssets, readDrop} from './readDrop.js';
+import {billboardScene} from './scenes/billboardScene.js';
 import {spriteScene} from './scenes/spriteScene.js';
 import type {TryScene, TrySceneBuilder} from './scenes/types.js';
 import {defaultSettings, type TrySettings, type TryView, viewsFor} from './settings.js';
 import {CLEAR_COLOR, PALETTE_ROWS, spriteChoice, spriteReach, tryCode} from './tryCode.js';
 
 /** The views the page can draw so far; `viewsFor()` is filtered by them. */
-const BUILDERS: Partial<Record<TryView, TrySceneBuilder>> = {sprite: spriteScene};
+const BUILDERS: Partial<Record<TryView, TrySceneBuilder>> = {sprite: spriteScene, billboard: billboardScene};
 
 // how long the settings rest before the scene is built anew, in ms
 const DEBOUNCE = 150;
