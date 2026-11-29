@@ -65,36 +65,40 @@ describe('checkCatalog', () => {
   it('reports since: 1.0 as a type offence', () => {
     const input = validInput();
     first(input).data.since = 1;
-    input.pendingModules = new Set(['display']);
     assert.deepEqual(checkCatalog(input), [`${FILE}: since must be a string`]);
   });
 
   it('reports exports: Display as a type offence', () => {
     const input = validInput();
     first(input).data.exports = 'Display';
-    input.pendingModules = new Set(['display']);
-    assert.deepEqual(checkCatalog(input), [`${FILE}: exports must be a list of strings`]);
+    assert.deepEqual(checkCatalog(input), [
+      `${FILE}: exports must be a list of strings`,
+      'index.ts: export Display (display) belongs to no catalog entry',
+    ]);
   });
 
   it('reports a missing exports as a type offence', () => {
     const input = validInput();
     delete first(input).data.exports;
-    input.pendingModules = new Set(['display']);
-    assert.deepEqual(checkCatalog(input), [`${FILE}: exports must be a list of strings`]);
+    assert.deepEqual(checkCatalog(input), [
+      `${FILE}: exports must be a list of strings`,
+      'index.ts: export Display (display) belongs to no catalog entry',
+    ]);
   });
 
   it('reports an empty exports list', () => {
     const input = validInput();
     first(input).data.exports = [];
-    input.pendingModules = new Set(['display']);
-    assert.deepEqual(checkCatalog(input), [`${FILE}: exports must name at least one export`]);
+    assert.deepEqual(checkCatalog(input), [
+      `${FILE}: exports must name at least one export`,
+      'index.ts: export Display (display) belongs to no catalog entry',
+    ]);
   });
 
   it('reports a combinesWith and a variants shape offence', () => {
     const input = validInput();
     first(input).data.combinesWith = [{id: 'x'}];
     first(input).data.variants = [{name: 'a', description: 'b', demo: 3}];
-    input.pendingModules = new Set(['display']);
     assert.deepEqual(checkCatalog(input), [
       `${FILE}: combinesWith must be a list of {id, why}`,
       `${FILE}: variants must be a list of {name, description, demo?}`,
@@ -105,7 +109,6 @@ describe('checkCatalog', () => {
     const input = validInput();
     first(input).data.colour = 'red';
     first(input).data.topic = 'nowhere';
-    input.pendingModules = new Set(['display']);
     assert.deepEqual(checkCatalog(input), [`${FILE}: unknown field colour`]);
   });
 
@@ -142,6 +145,18 @@ describe('checkCatalog', () => {
     const input = validInput();
     first(input).data.exports.push('Ghost');
     assert.deepEqual(checkCatalog(input), [`${FILE}: export Ghost is not published by index.ts`]);
+  });
+
+  it('reports an export a valid entry shares with a shape-broken one', () => {
+    const input = validInput();
+    input.entries.unshift({
+      ...secondEntry({exports: ['Display']}),
+      data: {...secondEntry().data, exports: ['Display'], since: 1},
+    });
+    assert.deepEqual(checkCatalog(input), [
+      `${FILE}: export Display is also claimed by display/other.md`,
+      'display/other.md: since must be a string',
+    ]);
   });
 
   it('reports an export claimed by two entries', () => {

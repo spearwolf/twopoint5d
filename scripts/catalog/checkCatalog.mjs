@@ -105,14 +105,26 @@ export function checkCatalog(input) {
     if (shape.length > 0) offences.push(...shape);
     else valid.push(/** @type {any} */ (entry));
   }
-  for (const {data} of valid) entryIds.add(data.id);
-
   /** @type {Map<string, string>} first claimer per export / per id */
   const claimedBy = new Map();
   /** @type {Map<string, string>} */
   const idOwner = new Map();
   /** @type {Set<string>} */
   const usedKinds = new Set();
+
+  // Every entry counts with the fields that are well-formed in themselves, also one whose
+  // other fields break the shape: its own rules are skipped, what it claims is not.
+  for (const {file, data} of entries) {
+    if (!isRecord(data)) continue;
+    if (isString(data['id'])) {
+      entryIds.add(data['id']);
+      if (!idOwner.has(data['id'])) idOwner.set(data['id'], file);
+    }
+    if (isStringList(data['exports'])) for (const name of data['exports']) if (!claimedBy.has(name)) claimedBy.set(name, file);
+    for (const key of ['assets', 'builds']) {
+      if (isStringList(data[key])) for (const kind of data[key]) usedKinds.add(`${key} ${kind}`);
+    }
+  }
 
   for (const {file, dir, data, lead, sections} of valid) {
     const fileName = file.slice(file.lastIndexOf('/') + 1);
@@ -121,14 +133,12 @@ export function checkCatalog(input) {
     if (!topicIds.has(data.topic)) offences.push(`${file}: unknown topic ${data.topic}`);
 
     const otherId = idOwner.get(data.id);
-    if (otherId === undefined) idOwner.set(data.id, file);
-    else offences.push(`${file}: id ${data.id} is also used by ${otherId}`);
+    if (otherId !== undefined && otherId !== file) offences.push(`${file}: id ${data.id} is also used by ${otherId}`);
 
     for (const name of data.exports ?? []) {
       if (!publishedNames.has(name)) offences.push(`${file}: export ${name} is not published by index.ts`);
       const other = claimedBy.get(name);
-      if (other === undefined) claimedBy.set(name, file);
-      else if (other !== file) offences.push(`${file}: export ${name} is also claimed by ${other}`);
+      if (other !== undefined && other !== file) offences.push(`${file}: export ${name} is also claimed by ${other}`);
     }
 
     const demoRefs = [
@@ -155,7 +165,6 @@ export function checkCatalog(input) {
     for (const key of /** @type {const} */ (['assets', 'builds'])) {
       const known = new Set(kinds[key].map((kind) => kind.id));
       for (const kind of data[key] ?? []) {
-        usedKinds.add(`${key} ${kind}`);
         if (!known.has(kind)) offences.push(`${file}: unknown ${key} kind ${kind}`);
       }
     }
