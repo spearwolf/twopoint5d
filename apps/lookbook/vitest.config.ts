@@ -34,6 +34,7 @@ export default defineConfig({
         'src/demos/stage-masks/TransitionCycler.ts',
         'src/site/atlas.ts',
         'src/site/siteLinks.ts',
+        'src/try/classifyDrop.ts',
       ],
       reporter: ['text-summary'],
       // two points under the level measured when they were set — the measured percentage rounded
