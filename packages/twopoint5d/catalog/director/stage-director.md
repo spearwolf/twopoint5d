@@ -32,7 +32,7 @@ combinesWith:
   - id: stage-renderer
     why: "The director is a stage renderer — handed a display, it draws on its frames —, and a `StageRenderer` of the world and the HUD is one of its layers, its order, clear and pipeline kept."
   - id: stage-transitions
-    why: "Every change of the stack but `setStack()` runs as a transition in one slot — a dissolve from the title into the level, a fade of the pause menu — while the slots below it stay as they are."
+    why: "`show()`, `hide()`, `replace()`, `push()` and `pop()` each run as a transition in one slot — a dissolve from the title into the level, a fade of the pause menu — while the slots below it stay as they are."
   - id: stage-masks
     why: "`setMask()` masks a slot by a stage that lives — a fog of war, a flashlight —, and a transition in that slot runs inside the mask."
   - id: stage-post-process
@@ -42,7 +42,7 @@ combinesWith:
   - id: drawing-on-demand
     why: "`live: (stage) => !director.isFrozen(stage)` on the pacer: the torches of a level frozen under the pause menu ask for no frames."
   - id: camera-rig
-    why: "`precompile()` with the stage in `layers` builds the camera the stage draws with now, `rig.precompile()` the other kind: await one, then the other, and neither the first transition nor a lens change hitches."
+    why: "`precompile()` with the stage in `layers` compiles for the kind of camera the stage draws with now, `rig.precompile()` the other kind: await one, then the other, and neither the first transition nor a lens change hitches."
 variants:
   - name: From the menu into the game
     description: "`director.replace(title, level, {effect})` changes the slot of the title alone: a starfield in the bottom slot stays from the first frame to the last."
@@ -74,7 +74,7 @@ it is neither updated nor drawn, and the director samples its last picture.
   layer that comes and goes.
 - A pause menu over the level that stands still beneath it and runs on from the same frame.
 - The rooms of a point-and-click adventure, changed through a fade or a dip to black.
-- A backdrop in the bottom slot that every change of the screens above leaves alone.
+- A backdrop in the bottom slot that the transitions of the screens above leave alone.
 
 ## Not for
 

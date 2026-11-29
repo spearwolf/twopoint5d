@@ -45,7 +45,7 @@ guide:
   - stages.md#pitfalls
 combinesWith:
   - id: stage-director
-    why: "Every change of the stack answers a `StageTransition` — the instant ones included —, and the slots the change leaves alone stay as they are."
+    why: "`show()`, `hide()`, `replace()`, `push()` and `pop()` each answer a `StageTransition`, the instant ones included, and the slots the change leaves alone stay as they are."
   - id: camera-flight
     why: "`CameraRig.across(transition)` flies one camera from the first stage into the second while the transition blends their pictures, and follows its `reverse()` and a `progress` set by hand."
   - id: living-matte
@@ -80,9 +80,10 @@ variants:
 
 A `StageTransition` is one change of a slot of a `StageDirector`: from a layer or from nothing, to a
 layer or to nothing, through an effect, over a duration and an easing. A change without an `effect`
-lands at once; one with an effect runs half a second by default, eased in and out, and its handle
-says where it stands, can complete, cancel or reverse it, and resolves `finished` at its end. An
-effect is a description: made once, it serves every transition of every director.
+and a `duration` lands at once; one with an effect runs half a second by default, eased in and out,
+and its handle says where it stands, can complete, cancel or reverse it, and resolves `finished` at
+its end, as the director sends `OnStageTransitionStart` and `OnStageTransitionEnd`. An effect is a
+description: made once, it serves every transition of every director.
 
 ## Good for
 
@@ -91,7 +92,8 @@ effect is a description: made once, it serves every transition of every director
 - A pause menu that fades in and out over the game — `fade()` from nothing and into nothing.
 - A loading screen whose transition follows the loader, the fraction it reports driving the
   progress.
-- The room changes of an adventure through the gradient masks that come with 2D asset packs.
+- The room changes of an adventure through a gradient mask, the gradient-mask transition of 2D
+  games.
 - A demo that changes its parts through wipes, irises and pixelation.
 
 ## Not for

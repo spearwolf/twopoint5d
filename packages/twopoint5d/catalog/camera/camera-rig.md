@@ -36,7 +36,7 @@ combinesWith:
   - id: camera-flight
     why: "Each stage of a flight needs a rig of its own; on arrival the rig of the second stage holds the target, and the rig of the first goes back to the state it had."
   - id: stage-director
-    why: "`StageDirector#precompile()` with the stage in `layers` builds the camera the stage draws with now, `rig.precompile()` the other kind: await one, then the other, and neither the first transition nor a lens change hitches."
+    why: "`StageDirector#precompile()` with the stage in `layers` compiles for the kind of camera the stage draws with now, `rig.precompile()` the other kind: await one, then the other, and neither the first transition nor a lens change hitches."
 variants:
   - name: Viewpoints
     description: "`rig.moveTo(pose, seconds)` eases to a pose in the frame of the projection — a place on the plane, a distance, a zoom, a look —; `rig.jump(pose)` goes there at once."

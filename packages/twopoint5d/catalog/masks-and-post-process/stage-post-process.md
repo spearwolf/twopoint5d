@@ -45,8 +45,9 @@ variants:
 
 A `Stage2D` takes a post-process of its own as `postProcess`: a function from the scene pass of the
 stage to the picture the stage draws, in TSL. The look then belongs to the stage, wherever it is
-drawn and whatever holds it, and comes and goes with an assignment; what a build made on the GPU is
-released through the `onDispose()` it registered, as soon as the stage lets go of it.
+drawn and whatever holds it, and comes and goes with an assignment, which
+`OnStageAfterPostProcessChanged` announces; what a build made on the GPU is released through the
+`onDispose()` it registered, as soon as the stage lets go of it.
 
 ## Good for
 
@@ -54,14 +55,16 @@ released through the `onDispose()` it registered, as soon as the stage lets go o
   untouched.
 - The game blurred while a pause menu lies over it, and sharp again once the menu has gone.
 - An outline from the normals of a scene, through an MRT of the scene pass.
-- One look shared by several rooms of an adventure, assigned once per stage.
+- One look shared by several rooms, assigned once per stage.
 
 ## Not for
 
 - One effect over the whole canvas, every stage under it: a pipeline of the root renderer,
   [Post-processing pipelines](post-processing.md).
-- One of several stages of a renderer without a pipeline: a stage with a `postProcess` writes past
-  the others there — make them layers of [a stage director](../director/stage-director.md).
+- One of several stages of a renderer without a pipeline, or with one on the whole picture: the
+  stage with a `postProcess` covers what the others drew — compose them with a `RootRenderPipeline`
+  ([Post-processing pipelines](post-processing.md)), or make them layers of [a stage
+  director](../director/stage-director.md).
 
 ## Saves you from
 

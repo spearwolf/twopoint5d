@@ -114,6 +114,9 @@ frame rate it holds, the bound it applies — and the single option or call that
 with its value where the value is the switch (`maxPixelRatio: 0`). It states no ranges, limits,
 tuning numbers or lists of options.
 
+**Claims about a set.** A `why` or a lead that says "every …" of a set of methods names the methods,
+or holds for every one of them.
+
 **Links across tasks.** A link an earlier report recorded is written to the entry it names. Where
 it goes to another entry, the report says which and why; a link that cannot be written yet is
 carried forward in the report, by name. A task that inherits a carry-forward it cannot write
@@ -126,7 +129,8 @@ report, not every earlier one.
   where it goes out on another object. An event several classes raise goes to the entry where a
   decider has to act on it — the contract a class of one's own must emit, or the one class that
   raises it in practice; the other entries name it without claiming it, and the report names every
-  emitter.
+  emitter. An entry that claims an event names it once in its body, in the lead or in the variant
+  that acts on it.
 - An options type and a result type belong to the entry of the call that takes or returns them.
 - A feature is written by the task of the module its exports live in, even where the plan names it
   under another task's topic. Its entry carries the topic that fits the decider, and the report says
