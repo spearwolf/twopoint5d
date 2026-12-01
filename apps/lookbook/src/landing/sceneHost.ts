@@ -140,10 +140,15 @@ async function mountScene(key: string, box: HTMLElement, load: () => Promise<Sce
       // env.fail() came while mount() still ran: what it built goes now
       handle = built;
       teardown();
+      // and what it showed meanwhile (hidden still, canvas) goes with it
+      if (key !== HORDE) showStill(box);
     } else {
       handle = built;
     }
   } catch (error) {
+    // a mount that rejected after env.fail() may have hidden the still or added a canvas since
+    const failedBefore = failed;
     fail(error);
+    if (failedBefore && key !== HORDE) showStill(box);
   }
 }

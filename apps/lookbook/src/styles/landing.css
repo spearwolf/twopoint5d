@@ -228,6 +228,11 @@ ul {
   image-rendering: pixelated;
 }
 
+/* the display above would beat the hidden attribute a running scene sets on its still */
+.scene-box > img[hidden] {
+  display: none;
+}
+
 /* room for a 320 × 216 plane, turned in perspective, with its label above it */
 .stack-box {
   position: absolute;

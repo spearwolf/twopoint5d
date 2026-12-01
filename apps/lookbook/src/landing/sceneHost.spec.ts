@@ -199,12 +199,16 @@ describe('startScenes()', () => {
     startScenes({
       'layer-stack': scene(async (_box, env) => {
         env.fail(new Error('device lost'));
+        // the scene goes on building after the failure: it hides the still and adds its canvas
+        stack.img.hidden = true;
+        stack.canvas.remove.mockClear();
         return {dispose};
       }),
     });
     await vi.runAllTimersAsync();
     expect(dispose).toHaveBeenCalledOnce();
     expect(stack.img.hidden).toBe(false);
+    expect(stack.canvas.remove).toHaveBeenCalledOnce();
   });
 
   it('lets a failed horde simply go, without a still', async () => {
