@@ -1,0 +1,401 @@
+# Recipes: what to combine for a build
+
+One section per build of the catalog (`catalog/kinds.yaml`, "I build …" in `CAPABILITIES.md`). Each
+lists the entries to combine **in the order they are set up**, with their atlas pages, and the code
+of one guide section that shows the core of it. The code is copied from the guides and compiles
+against the version this skill ships with.
+
+Most recipes start from the same frame — a `Display`, a `StageRenderer` handed that display (a
+`StageDirector` where layers change), a `Stage2D` with a projection, a `TextureStore` for the art
+(see "A first sprite on a stage" in `SKILL.md`). Some code below shows a part on its own, with a
+`Scene` or a renderer of its own; in an app the scene is `stage.scene` and the renderer
+`display.renderer`:
+
+- [The display](https://twopoint5d.dev/atlas/display/display/) — canvas, size, frame loop, pixel ratio.
+- [The stage renderer](https://twopoint5d.dev/atlas/stages/stage-renderer/) — several stages in one frame, in order, on the frames of the display.
+- [A stage](https://twopoint5d.dev/atlas/stages/stage-2d/) and its [projection](https://twopoint5d.dev/atlas/stages/projections/) — a `Scene` seen through a camera fitted to the canvas.
+- [The texture store](https://twopoint5d.dev/atlas/textures/texture-store/) — one json catalog for every image, tile set and atlas.
+
+## Endless 2D map
+
+A tile map that scrolls without an end.
+
+1. [Tile sets](https://twopoint5d.dev/atlas/textures/tile-sets/) — the grid sheet, as a `tileSet` item of the store; tile ids run row by row from the top left, from 1.
+2. [Tile maps](https://twopoint5d.dev/atlas/tile-maps/tile-map/) — `Map2D` with a visibilitor (`CameraBasedVisibility` under a camera that looks down, `RectangularVisibilityArea` for a rectangle without a camera), a `TileSprites` mesh, a `Map2DTileRenderer` and a data provider.
+3. [Orthographic and parallax projections](https://twopoint5d.dev/atlas/stages/projections/) — the view of the stage the map lies in.
+4. [The pan control](https://twopoint5d.dev/atlas/controls/pan-control/) — the view moved by keys and a drag.
+5. [Chunks of a map, found by a quad tree](https://twopoint5d.dev/atlas/tile-maps/chunk-quad-tree/) — the chunks of a Tiled infinite layer, tile ids out of base64.
+6. [Renderables in a spatial hash grid](https://twopoint5d.dev/atlas/tile-maps/spatial-hash-grid/) — the things on the map, found by a rectangle.
+7. [Parts of a tile map of one's own](https://twopoint5d.dev/atlas/tile-maps/tile-map-parts-of-your-own/) — a data provider, a tile factory or a visibilitor of your own.
+
+- `map2d.update()` runs once per frame, before the scene is drawn; a view that stands still costs no pass over the tiles.
+- The tile id `0` is a hole: no sprite.
+- `TileSpritesGeometry` holds `100` tiles by default — build it for the most tiles the view shows at once, or the map has holes and the renderer warns.
+- Whoever changes `fov`, `aspect`, `near`, `far` or `zoom` of the camera calls `camera.updateProjectionMatrix()` before the next `update()`.
+
+Guide: [tile maps](https://twopoint5d.dev/docs/map2d/#a-map-under-a-camera), [defaults](https://twopoint5d.dev/docs/map2d/#defaults-and-how-they-play-together).
+
+```ts check
+import {
+  CameraBasedVisibility,
+  Map2D,
+  Map2DTileRenderer,
+  RepeatingTilesProvider,
+  TileSprites,
+  TileSpritesFactory,
+  TileSpritesGeometry,
+  TileSpritesMaterial,
+  type TileSet,
+} from '@spearwolf/twopoint5d';
+import {PerspectiveCamera, Scene, type Texture} from 'three/webgpu';
+
+declare const tileSet: TileSet<unknown>; // the tiles of the map, out of a TextureStore
+declare const texture: Texture; // the image of that tile set
+
+const scene = new Scene();
+const camera = new PerspectiveCamera(60, 16 / 9, 0.1, 4000);
+camera.position.set(0, 350, 500);
+camera.lookAt(0, 0, 0);
+
+const map2d = new Map2D();
+// tiles of 256 × 256, the grid centred on the origin of the map node
+map2d.tileWidth = 256;
+map2d.tileHeight = 256;
+map2d.xOffset = -128;
+map2d.yOffset = -128;
+map2d.visibilitor = new CameraBasedVisibility(camera);
+
+// repeated in both directions from (0, 0) on; the 0 in the middle is a hole
+const tileData = new RepeatingTilesProvider([
+  [1, 2, 1],
+  [2, 0, 2],
+  [1, 2, 1],
+]);
+
+// room for the most tiles the view shows at once
+const tileSprites = new TileSprites(new TileSpritesGeometry(2000), new TileSpritesMaterial({colorMap: texture}));
+const tileRenderer = new Map2DTileRenderer(new TileSpritesFactory(tileSprites, tileSet, tileData));
+map2d.addTileRenderer(tileRenderer);
+
+scene.add(map2d);
+
+export function frame() {
+  map2d.update();
+  // … and render the scene with the camera
+}
+
+export {tileRenderer, tileSprites};
+```
+
+## Parallax scroller
+
+Layers that move at different speeds behind the action.
+
+1. [The display](https://twopoint5d.dev/atlas/display/display/) and [fullscreen](https://twopoint5d.dev/atlas/display/fullscreen/).
+2. [Orthographic and parallax projections](https://twopoint5d.dev/atlas/stages/projections/) — a `ParallaxProjection`: what lies in front of the plane appears larger and moves faster, what lies behind smaller and slower; `getScaleFactor(d)` and `getParallaxFactor(d)` answer by how much.
+3. [Stage art](https://twopoint5d.dev/atlas/stage-art/stage-art/) — the layers of a painted scene, each with a `depth`; at the rest of the camera the scene shows as painted, and once the camera moves the layers part.
+4. [The camera rig](https://twopoint5d.dev/atlas/camera/camera-rig/) — moves the camera over that rest.
+5. [Fixed-timestep simulation loop](https://twopoint5d.dev/atlas/display/fixed-timestep-loop/) — game logic that steps alike at every frame rate.
+
+- `art.update()` runs after the stage's frame and before the draw — in a listener of `OnStageUpdateFrame`.
+- `depth` counts artwork pixels behind the plane, below 0 in front of it.
+
+Guide: [depth under a parallax projection](https://twopoint5d.dev/docs/stages/#depth-under-a-parallax-projection), [a painted scene made deep](https://twopoint5d.dev/docs/stage-art/#a-painted-scene-made-deep).
+
+```ts check
+import {on} from '@spearwolf/eventize';
+import {
+  CameraRig,
+  Display,
+  OnStageUpdateFrame,
+  ParallaxProjection,
+  Stage2D,
+  StageArt,
+  StageRenderer,
+  TextureStore,
+} from '@spearwolf/twopoint5d';
+
+const canvas = document.querySelector('canvas')!;
+const display = new Display(canvas);
+const stage = new Stage2D(new ParallaxProjection('xy|bottom-left', {fit: 'contain', width: 640, height: 360}));
+const store = new TextureStore(display.renderer);
+store.parse({items: {kitchen: {atlasUrl: '/assets/kitchen.json', atlasAdapter: 'aseprite'}}});
+const art = new StageArt(
+  {store, id: 'kitchen'},
+  {
+    projection: stage.projection,
+    only: ['wall', 'window', 'table', 'carafe5', 'ladle', 'steam'],
+    // far behind the plane, still where it was painted at rest; the table stays on the plane
+    layers: {wall: {depth: 900}, window: {depth: 600}},
+  },
+);
+stage.scene.add(art);
+art.set('steam', {depth: -80}); // in front of the plane
+
+const rig = new CameraRig(stage);
+display.onRenderFrame(({deltaTime}) => rig.step(deltaTime));
+// in the frame of the stage, after its projection placed the camera and before the draw: reads
+// the distance of the camera, then sorts and uploads
+on(stage, OnStageUpdateFrame, () => art.update());
+new StageRenderer(display).add(stage);
+
+// the camera walks along the plane: the wall drifts, the steam passes in front
+canvas.addEventListener('click', () => void rig.moveTo({position: [120, 0]}, 1.5));
+
+display.start();
+```
+
+## 2.5D strategy game
+
+A strategy or simulation game on a tilted map.
+
+1. [The display](https://twopoint5d.dev/atlas/display/display/) with [adaptive resolution](https://twopoint5d.dev/atlas/display/adaptive-resolution/) — a steady frame rate on a heavy scene.
+2. [Tile maps](https://twopoint5d.dev/atlas/tile-maps/tile-map/) — the ground under a camera that looks down at it.
+3. [Flat sprites and billboards](https://twopoint5d.dev/atlas/sprites/flat-sprites-and-billboards/) and [axis billboards](https://twopoint5d.dev/atlas/sprites/axis-billboards/) — units that stand upright and face the camera.
+4. [Draw order](https://twopoint5d.dev/atlas/sprites/draw-order/) — `sortByViewDepth()` for sprites that blend.
+5. [Shadows and reflections](https://twopoint5d.dev/atlas/sprites/shadows-and-reflections/) — a pass over the same sprites, one draw call each.
+6. [Picking](https://twopoint5d.dev/atlas/sprites/sprite-picking/) — which unit is under the pointer.
+7. [Atlases built at run time](https://twopoint5d.dev/atlas/textures/dynamic-atlas/) — labels and names packed into one texture.
+8. [A clear between two stages](https://twopoint5d.dev/atlas/stages/clear-stage/) — the HUD drawn over the world, not behind its depth.
+9. [Stage masks](https://twopoint5d.dev/atlas/masks-and-post-process/stage-masks/) — a fog of war over the level.
+10. [The camera rig](https://twopoint5d.dev/atlas/camera/camera-rig/) and [flights across a transition](https://twopoint5d.dev/atlas/camera/camera-flight/).
+11. [Drawing on demand](https://twopoint5d.dev/atlas/display/drawing-on-demand/) — no draw while the scene stands still.
+
+Guide: [picking](https://twopoint5d.dev/docs/sprites/#picking-which-sprite-is-under-the-pointer), [a fog of war](https://twopoint5d.dev/docs/stages/#a-fog-of-war-over-a-level).
+
+```ts check
+import {AxisBillboardPlacement, defineSprite, FeatureSprites, Flash, InstancePosition, QuadBase, QuadSize, SpritePicker, TextureColor} from '@spearwolf/twopoint5d';
+import {PerspectiveCamera, Texture, WebGPURenderer} from 'three/webgpu';
+
+const Enemy = defineSprite({base: QuadBase, features: [InstancePosition, AxisBillboardPlacement, QuadSize, TextureColor, Flash]});
+const enemies = new FeatureSprites(Enemy, {capacity: 64, textures: {colorMap: new Texture()}});
+
+const renderer = new WebGPURenderer();
+const camera = new PerspectiveCamera(60, 16 / 9, 0.1, 1000);
+const picker = new SpritePicker(renderer);
+
+renderer.domElement.addEventListener('pointerdown', async (event) => {
+  const rect = renderer.domElement.getBoundingClientRect();
+  const pointer = {
+    x: ((event.clientX - rect.left) / rect.width) * 2 - 1,
+    y: -((event.clientY - rect.top) / rect.height) * 2 + 1,
+  };
+  const hit = await picker.pick(camera, pointer, [enemies]);
+  hit?.sprite.setFlash(1, 1, 1, 1); // the enemy under the pointer, or nothing
+});
+```
+
+## Boomer shooter
+
+A fast first-person shooter with billboard enemies.
+
+1. [The display](https://twopoint5d.dev/atlas/display/display/), [fullscreen](https://twopoint5d.dev/atlas/display/fullscreen/), [adaptive resolution](https://twopoint5d.dev/atlas/display/adaptive-resolution/).
+2. [A stage](https://twopoint5d.dev/atlas/stages/stage-2d/) for the level.
+3. [Fixed-timestep simulation loop](https://twopoint5d.dev/atlas/display/fixed-timestep-loop/).
+4. [Axis billboards](https://twopoint5d.dev/atlas/sprites/axis-billboards/) — enemies that stay upright while they face the camera.
+5. [Frame tables](https://twopoint5d.dev/atlas/textures/frame-table/) and [frames out of a table](https://twopoint5d.dev/atlas/sprite-features/table-frame/) — `tableFrame({views: 8})` picks the view the camera sees the enemy from.
+6. [Texture classes](https://twopoint5d.dev/atlas/textures/texture-classes/) — `nearest` for pixel-art enemies.
+7. [Tint](https://twopoint5d.dev/atlas/sprite-features/tint/) and [fade and flash](https://twopoint5d.dev/atlas/sprite-features/fade-and-flash/) — a hit flash, a glow.
+8. [Segments](https://twopoint5d.dev/atlas/sprites/segments/) — lasers and beams.
+9. [Shadows and reflections](https://twopoint5d.dev/atlas/sprites/shadows-and-reflections/).
+10. [Picking](https://twopoint5d.dev/atlas/sprites/sprite-picking/) — which enemy is under the pointer.
+11. [A clear between two stages](https://twopoint5d.dev/atlas/stages/clear-stage/) — the HUD over the level.
+12. [Bloom](https://twopoint5d.dev/atlas/masks-and-post-process/bloom/).
+
+Guide: [directional frames](https://twopoint5d.dev/docs/sprites/#frames-out-of-a-table-tableframe), [axis billboards](https://twopoint5d.dev/docs/sprites/#axis-billboards).
+
+```ts check
+import {
+  axisBillboardPlacement,
+  defineSprite,
+  FeatureSprites,
+  FrameTable,
+  InstancePosition,
+  QuadBase,
+  QuadSize,
+  tableFrame,
+  type TextureAtlas,
+  TextureColor,
+  Yaw,
+} from '@spearwolf/twopoint5d';
+import type {Texture} from 'three/webgpu';
+
+declare const atlas: TextureAtlas; // stalker.json: stalker_<anim>_<view>_<frame>
+declare const colorMap: Texture; // stalker.png, nearest
+
+const Stalker = defineSprite({
+  base: QuadBase,
+  features: [InstancePosition, axisBillboardPlacement(), QuadSize, Yaw, tableFrame({views: 8}), TextureColor],
+});
+
+const walk = FrameTable.fromAtlas(atlas, /^stalker_walk_/);
+const stalkers = new FeatureSprites(Stalker, {
+  capacity: 16,
+  textures: {colorMap, frameTable: walk.bakeDataTexture()},
+  attributeUsage: {dynamic: ['frameIndex', 'yaw']},
+});
+
+const stalker = stalkers.createSprite()!;
+stalker.setSize(2, 2);
+stalker.yaw = Math.PI / 2; // facing +x
+
+export function frame(time: number) {
+  stalker.frameIndex = Math.floor(time / 0.15) % 4; // walk frame 0 … 3
+  stalkers.update();
+}
+```
+
+## Adventure or escape room
+
+A point-and-click adventure or escape room with scenes and hotspots.
+
+1. [The texture store](https://twopoint5d.dev/atlas/textures/texture-store/).
+2. [Stage art](https://twopoint5d.dev/atlas/stage-art/stage-art/) — painted rooms out of an Aseprite file, layer PNGs or a packed atlas, each layer posed in artwork pixels.
+3. [Orthographic and parallax projections](https://twopoint5d.dev/atlas/stages/projections/) — the room fitted to the canvas.
+4. [Picking](https://twopoint5d.dev/atlas/sprites/sprite-picking/) — the hotspot under a click; a click into a transparent texel falls through.
+5. [Showing and hiding sprites](https://twopoint5d.dev/atlas/sprite-features/visibility/) — an item taken, a door opened.
+6. [The stage director](https://twopoint5d.dev/atlas/director/stage-director/) and [stage transitions](https://twopoint5d.dev/atlas/director/stage-transitions/) — rooms, title, pause menu over the frozen game.
+7. [The camera rig](https://twopoint5d.dev/atlas/camera/camera-rig/) and [looking through a camera](https://twopoint5d.dev/atlas/stages/camera-projection/) — the viewpoints of a `.glb`.
+8. [Drawing on demand](https://twopoint5d.dev/atlas/display/drawing-on-demand/) — a room that stands still draws nothing.
+
+- Make each transition effect once and reuse it: the director keeps one graph per effect.
+
+Guide: [stage transitions](https://twopoint5d.dev/docs/stages/#stage-transitions), [a click on a layer](https://twopoint5d.dev/docs/stage-art/#a-click-on-a-layer).
+
+```ts check
+import {Display, OrthographicProjection, Stage2D, StageDirector, StageRenderer, dissolve} from '@spearwolf/twopoint5d';
+import {Color} from 'three/webgpu';
+
+const display = new Display(document.querySelector('canvas')!);
+const view = {width: 640, height: 360, fit: 'contain'} as const;
+
+const stars = new Stage2D(new OrthographicProjection('xy|bottom-left', view));
+const title = new Stage2D(new OrthographicProjection('xy|bottom-left', view));
+// a level of two stages, the world and its HUD — one layer for the director
+const level = new StageRenderer()
+  .add(new Stage2D(new OrthographicProjection('xy|bottom-left', view)))
+  .add(new Stage2D(new OrthographicProjection('xy|bottom-left', view)));
+
+// the director is the renderer of the display: it composes the stack in one pipeline
+const director = new StageDirector(display).setClearColor(new Color('#05060d'));
+director.setStack([stars, title]); // bottom to top
+
+// made once and reused: the director keeps one graph per effect
+const effect = dissolve({scale: 4});
+
+window.addEventListener('keydown', async (event) => {
+  if (event.code !== 'Enter' || !director.has(title)) return;
+  // only the slot of the title changes: the stars below stay as they are
+  const transition = director.replace(title, level, {effect, duration: 0.8, easing: 'ease-in-out'});
+  await transition.finished; // the stack is [stars, level]
+});
+
+display.start();
+```
+
+## Demo effects
+
+Visual effects and demoscene-style experiments.
+
+1. [The display](https://twopoint5d.dev/atlas/display/display/).
+2. [FeatureSprites](https://twopoint5d.dev/atlas/sprites/feature-sprites/) and [flat sprites and billboards](https://twopoint5d.dev/atlas/sprites/flat-sprites-and-billboards/).
+3. [Waves](https://twopoint5d.dev/atlas/sprite-features/waves/) and [bitmap text](https://twopoint5d.dev/atlas/text/bitmap-text/) — a sine scroller.
+4. [Tint](https://twopoint5d.dev/atlas/sprite-features/tint/) and [palette swap and colour cycling](https://twopoint5d.dev/atlas/sprite-features/palette-swap/).
+5. [A grid base](https://twopoint5d.dev/atlas/sprites/grid-base/) and [segments](https://twopoint5d.dev/atlas/sprites/segments/) — sprites that bend, ropes and lasers.
+6. [Draw order](https://twopoint5d.dev/atlas/sprites/draw-order/).
+7. [Bloom](https://twopoint5d.dev/atlas/masks-and-post-process/bloom/), [post-processing pipelines](https://twopoint5d.dev/atlas/masks-and-post-process/post-processing/), [an effect on one stage](https://twopoint5d.dev/atlas/masks-and-post-process/stage-post-process/).
+8. [Stage transitions](https://twopoint5d.dev/atlas/director/stage-transitions/), [a transition through a living matte](https://twopoint5d.dev/atlas/director/living-matte/), [transition effects of your own](https://twopoint5d.dev/atlas/director/transition-effects-of-your-own/), [stage masks](https://twopoint5d.dev/atlas/masks-and-post-process/stage-masks/).
+9. [Geometries and meshes of vertex objects](https://twopoint5d.dev/atlas/vertex-objects/vertex-object-meshes/) — objects of your own over shared buffers.
+
+- A sprite glows when its tint is above white and the bloom's `threshold` is `1`; the threshold compares luminance, so a saturated red or blue needs a larger factor.
+
+Guide: [glow](https://twopoint5d.dev/docs/sprites/#glow-emissive-sprites-with-bloom), [a sine scroller](https://twopoint5d.dev/docs/text/#a-sine-scroller).
+
+```ts check
+import {
+  createBloomOutputNodeBuilder,
+  type Display,
+  FeatureSprites,
+  OrthographicProjection,
+  Stage2D,
+  StageRenderer,
+  TexturedSpriteKind,
+} from '@spearwolf/twopoint5d';
+import {RenderPipeline} from 'three/webgpu';
+
+declare const display: Display;
+
+const stage = new Stage2D(new OrthographicProjection('xy|bottom-left'));
+const stageRenderer = new StageRenderer(display).add(stage);
+const pipeline = new RenderPipeline(display.renderer!);
+const withGlow = createBloomOutputNodeBuilder({strength: 1.2, radius: 0.4, threshold: 1});
+stageRenderer.pipeline = pipeline;
+stageRenderer.buildOutputNode = withGlow;
+
+const sprites = new FeatureSprites(TexturedSpriteKind, {capacity: 100});
+stage.scene.add(sprites);
+
+const neon = sprites.createSprite();
+if (neon != null) {
+  neon.setSize(64, 16);
+  // four times as bright as the color map: a luminance of 3.07, far above the threshold
+  neon.setColorValues(4, 3, 1, 1);
+}
+const plain = sprites.createSprite();
+if (plain != null) {
+  plain.setSize(64, 16);
+  plain.setPosition(0, -32);
+  // at most white: no glow
+  plain.setColorValues(1, 1, 1, 1);
+}
+sprites.update();
+
+// teardown: the renderer lets go first, then the builder and the pipeline go
+stageRenderer.dispose();
+withGlow.dispose();
+pipeline.dispose();
+sprites.dispose();
+```
+
+## Website visual
+
+A visual or an interactive effect on a web page.
+
+1. [The display](https://twopoint5d.dev/atlas/display/display/) — a panel of the page; `pauseOutsideViewport` stops the frames while the canvas is out of view.
+2. [The stage renderer](https://twopoint5d.dev/atlas/stages/stage-renderer/).
+3. [A frame loop of your own](https://twopoint5d.dev/atlas/stages/stage-renderer-host/) — when the page already runs a loop, or a renderer without a host.
+4. [Drawing on demand](https://twopoint5d.dev/atlas/display/drawing-on-demand/) — a `FramePacer` draws only when the picture changed.
+5. [Adaptive resolution](https://twopoint5d.dev/atlas/display/adaptive-resolution/).
+6. [Looking through a camera](https://twopoint5d.dev/atlas/stages/camera-projection/), [camera tracks](https://twopoint5d.dev/atlas/camera/camera-track/) (a page that scrolls through a scene), [the camera rig](https://twopoint5d.dev/atlas/camera/camera-rig/), [flights across a transition](https://twopoint5d.dev/atlas/camera/camera-flight/).
+
+- A `FramePacer` serves a renderer you draw yourself, from a frame handler; a renderer with a host draws every frame and asks no pacer.
+- `FramePacer` does not go with `adaptiveResolution`: the controller measures every frame as a drawn one.
+
+Guide: [drawing on demand](https://twopoint5d.dev/docs/display/#drawing-on-demand), [a page that scrolls through a scene](https://twopoint5d.dev/docs/stages/#a-page-that-scrolls-through-a-scene).
+
+```ts check
+import {Display, FramePacer, OrthographicProjection, Stage2D, StageRenderer} from '@spearwolf/twopoint5d';
+import {Color} from 'three/webgpu';
+
+const display = new Display(document.querySelector('canvas')!);
+const stage = new Stage2D(new OrthographicProjection('xy|bottom-left'));
+const sr = new StageRenderer().setClearColor(new Color('#102030')).add(stage); // no host
+
+const frames = new FramePacer(display);
+
+display.onRenderFrame((frame) => {
+  sr.resize(frame.width, frame.height, frame.pixelRatio);
+  sr.updateFrame(frame.now, frame.deltaTime, frame.frameNo); // every frame
+  if (frames.shouldDraw(frame)) sr.renderTo(frame.renderer); // only when the picture changed
+});
+
+// something changed the picture outside the frame loop: the next frame draws
+document.querySelector('#next-room')!.addEventListener('click', () => {
+  // … swap a texture, move a sprite, show another scene …
+  frames.invalidate();
+});
+
+display.start();
+
+export {display, frames, stage};
+```

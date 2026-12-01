@@ -1,6 +1,136 @@
 ---
 name: using-twopoint5d
-description: Placeholder until the skill for using @spearwolf/twopoint5d is written.
+description: Write, review or plan code that uses `@spearwolf/twopoint5d`, the 2.5D feature set for three.js. Use when a file imports `@spearwolf/twopoint5d`; when the user wants sprites, billboards, a tile map, bitmap-font text, pixel art, a painted parallax scene, stage transitions or masks, or anything 2.5D in a three.js project; and when the user says "I have this asset pack" — a sprite sheet, an Aseprite or TexturePacker export, layered art, a BMFont, eight-direction renders, a .glb. Before hand-rolling a resize loop, an instanced sprite shader, a sheet or font parser, a fixed timestep, picking, fades, masks or bloom, check what the library already ships. Recipes per kind of game, the asset formats and the pitfalls load on demand.
 ---
 
-# Using twopoint5d
+# Using @spearwolf/twopoint5d
+
+A feature set for an existing three.js project, not a wrapper around it. It adds sprites
+(instanced quads, one draw call per mesh, assembled from features), stages with projections, texture
+catalogs and atlas readers, tile maps, bitmap text and painted layers; three.js stays in view, and
+meshes of your own sit in the same `Scene`. It renders through the `WebGPURenderer` of
+`three/webgpu`, with WebGL 2 as the fallback; a `WebGLRenderer` is not supported. ESM only.
+
+```sh
+npm install @spearwolf/twopoint5d three @spearwolf/eventize @spearwolf/signalize
+```
+
+Peers: `three` on a tilde range (one 0.x minor at a time), `@spearwolf/eventize`,
+`@spearwolf/signalize`; `@types/three` is the optional peer of a TypeScript project.
+`npm view @spearwolf/twopoint5d peerDependencies` prints the ranges.
+
+## Where the depth lives
+
+Read in this order and stop once the question is answered:
+
+1. `node_modules/@spearwolf/twopoint5d/CAPABILITIES.md` — **read it first.** Every feature in one
+   line, grouped by "I have …" (art), "I build …" and topic, with its catalog file and exports.
+2. `node_modules/@spearwolf/twopoint5d/catalog/<topic>/<id>.md` — one entry per feature: Good for,
+   Not for (with the entry to use instead), Saves you from, and what it combines with.
+3. `node_modules/@spearwolf/twopoint5d/docs/<guide>.md` — the guides: `display`, `stages`,
+   `sprites`, `textures`, `text`, `map2d`, `stage-art`, `resource-lifecycle`. They are long:
+   `grep -n '^#'` the file, then read the one section.
+4. Online, the same texts: `https://twopoint5d.dev/atlas/<topic>/<id>/` and
+   `https://twopoint5d.dev/docs/<guide>/`. The site may show features newer than the installed
+   version — see "A feature in the atlas may not be in the installed version" in
+   [references/pitfalls.md](references/pitfalls.md).
+
+## Before you write this yourself, check …
+
+| you are about to write … | check |
+| --- | --- |
+| a `ResizeObserver` on the device-pixel box, a bound on `devicePixelRatio`, a `requestAnimationFrame` loop with a frame cap and a pause on `visibilitychange` | [The display — canvas, size and frame loop](https://twopoint5d.dev/atlas/display/display/) |
+| a pixel-perfect zoom: a frustum worked out from the canvas for a `contain`/`cover` fit, the zoom clamped and rounded to whole buffer pixels | [Orthographic and parallax projections](https://twopoint5d.dev/atlas/stages/projections/); the bare arithmetic: [The fit of a rectangle](https://twopoint5d.dev/atlas/stages/fit-into-rectangle/) |
+| an instanced quad shader: an `InstancedBufferGeometry`, a pool of sprite handles, a vertex layout merged by hand, a setter per value | [FeatureSprites](https://twopoint5d.dev/atlas/sprites/feature-sprites/), [Sprite kinds](https://twopoint5d.dev/atlas/sprites/sprite-kinds/) |
+| a sprite-sheet cutter: rows, columns, margin, spacing, padding, tile ids | [Tile sets](https://twopoint5d.dev/atlas/textures/tile-sets/) |
+| an Aseprite json parser: tags into animations with direction, ping-pong, Repeat and per-frame durations, slices | [Aseprite sheets](https://twopoint5d.dev/atlas/textures/aseprite-sheets/) |
+| a TexturePacker or free-tex-packer json parser: rotated frames, trim margins | [TexturePacker and free-tex-packer atlases](https://twopoint5d.dev/atlas/textures/texturepacker-atlas/) |
+| a frame-animation shader: a data texture of frames, the frame picked per playback on the GPU | [Frame-based animations played on the GPU](https://twopoint5d.dev/atlas/animation/frame-based-animations/) |
+| a BMFont parser, and pen, kerning, line breaks and alignment glyph by glyph | [Bitmap fonts](https://twopoint5d.dev/atlas/text/bitmap-fonts/), [Bitmap text](https://twopoint5d.dev/atlas/text/bitmap-text/) |
+| a chunked endless map: the cells the camera frustum reaches, tile sprites handed from leaving cells to entering ones | [Tile maps](https://twopoint5d.dev/atlas/tile-maps/tile-map/) |
+| parallax layers: a field of view derived from the distance so the plane keeps its size; a painted scene's layers placed by pixel and scaled per depth so the camera sees them as painted | [Stage art](https://twopoint5d.dev/atlas/stage-art/stage-art/), [projections](https://twopoint5d.dev/atlas/stages/projections/) |
+| scene fades: a shader that blends two render targets, a progress eased per frame, a promise for the end | [Stage transitions](https://twopoint5d.dev/atlas/director/stage-transitions/) |
+| a fixed timestep: the accumulator, an `alpha` to interpolate, a cap against the spiral of death | [Fixed-timestep simulation loop](https://twopoint5d.dev/atlas/display/fixed-timestep-loop/) |
+| a pausable clock: pauses subtracted from `performance.now()`, a delta capped after a breakpoint | [A pausable clock](https://twopoint5d.dev/atlas/display/clock/) |
+| draw-only-on-change: a dirty flag, per-animation "did it move", one more frame for the end pose | [Drawing on demand](https://twopoint5d.dev/atlas/display/drawing-on-demand/) |
+| picking: a pick pass writing an id per sprite into a 1 × 1 target and reading it back — a raycaster cannot hit shader-placed sprites | [Picking](https://twopoint5d.dev/atlas/sprites/sprite-picking/) |
+| a palette swap: a sheet per colour variant, or a palette-lookup shader with colour cycling | [Palette swap and colour cycling](https://twopoint5d.dev/atlas/sprite-features/palette-swap/) |
+| nine-slice UI: nine sprites per panel kept in step, borders that keep their size | [Nine-slice panels](https://twopoint5d.dev/atlas/sprite-features/nine-slice/) |
+| camera moves: tweens of position, quaternion and field of view, a damped follow, a dolly zoom | [The camera rig](https://twopoint5d.dev/atlas/camera/camera-rig/) |
+| masks: a render target per mask and a graph multiplying a layer by its coverage — fog of war, portals | [Stage masks](https://twopoint5d.dev/atlas/masks-and-post-process/stage-masks/) |
+| bloom: the pass nodes added up, `bloom()` over them, the old bloom node released on every rebuild | [Bloom](https://twopoint5d.dev/atlas/masks-and-post-process/bloom/) |
+
+Not in the table: look it up in `CAPABILITIES.md` before writing it.
+
+## The combinations every game meets
+
+- `Display` owns the canvas, the `WebGPURenderer` and the frame loop — pixel ratio, pixel-art zoom, fullscreen.
+- `new StageRenderer(display)` hooks into that loop: every resize reaches its stages, every frame updates and draws them.
+- `Stage2D` is a `Scene` plus the camera its projection builds: `OrthographicProjection` (flat, UI, tile maps, pixel art) or `ParallaxProjection` (depth, layers, billboards), fitted `fill`, `contain`, `cover` or by `pixelZoom`.
+- `TextureStore` reads one json catalog of images, tile sets and atlases and hands out textures, atlases, tile sets and animations by id through `getAsync()`.
+- `FeatureSprites` of a preset kind — `TexturedSpriteKind`, `AnimatedSpriteKind` — or of a kind of your own from `defineSprite({base, features})`; features add picking, palette swap, nine-slice, billboards, shadows.
+- Over several stages: `StageDirector` for transitions and masks, `CameraRig` for camera moves.
+
+The order of set-up per kind of game, with code: [references/recipes.md](references/recipes.md).
+
+## Five pitfalls
+
+1. three.js comes from `three/webgpu` (shader nodes from `three/tsl`); `forceWebGL` on the display gives WebGL 2 through the same renderer.
+2. A `FeatureSprites` draws nothing before its first `update()` — call it once per frame; a static value changed later needs `spritePool.touchVO(sprite, name)`.
+3. What you hand in stays yours: `dispose()` releases only what an object built; textures from `TextureFactory` and `bakeDataTexture()` are yours to dispose.
+4. Invalid input throws, its message starting with the class or call; only the layout measures of `Display` and of the fit fall back.
+5. Pixel art takes `nearest` textures and a display `pixelZoom` or `pixelSnap: true`; `pixelSnap` does not go with `adaptiveResolution`.
+
+The rules behind them, and more: [references/pitfalls.md](references/pitfalls.md).
+
+## A first sprite on a stage
+
+```ts check
+import {on} from '@spearwolf/eventize';
+import {
+  Display,
+  FeatureSprites,
+  OnStageUpdateFrame,
+  OrthographicProjection,
+  Stage2D,
+  StageRenderer,
+  TextureFactory,
+  TexturedSpriteKind,
+} from '@spearwolf/twopoint5d';
+
+// the display owns the renderer and drives the frame loop
+const display = new Display(document.getElementById('canvas')!);
+
+// at least 800 × 600 units around the origin of the xy plane, y up
+const stage = new Stage2D(new OrthographicProjection('xy|bottom-left', {fit: 'contain', width: 800, height: 600}));
+new StageRenderer(display).add(stage);
+
+display.onInit(async ({renderer}) => {
+  const colorMap = await new TextureFactory(renderer).loadAsync('sprite.png');
+  const sprites = new FeatureSprites(TexturedSpriteKind, {capacity: 100, textures: {colorMap}, transparent: true});
+  stage.scene.add(sprites);
+
+  const sprite = sprites.createSprite(); // undefined once the pool is full
+  sprite?.setSize(256, 256);
+  sprite?.setTexCoords(0, 0, 1, 1); // s, t, u, v: the whole image
+
+  // once per frame, before the draw: uploads what the sprites wrote
+  on(stage, OnStageUpdateFrame, () => sprites.update());
+});
+
+await display.start();
+```
+
+## Reference files
+
+| file | read it when |
+| --- | --- |
+| [references/recipes.md](references/recipes.md) | the user builds a map, a scroller, a strategy game, a shooter, an adventure, a demo effect or a website visual — the entries to combine, in order, with code |
+| [references/assets.md](references/assets.md) | the user has art — which loader reads it, which features take it, what to ask about it |
+| [references/pitfalls.md](references/pitfalls.md) | something renders nothing, throws, leaks or blurs, or before reviewing code |
+
+## Judgement
+
+Prefer the user's conventions. The library leaves three.js visible: a mesh of your own next to the
+sprites is fine, a `WebGLRenderer` app is not a fit. Where an entry's "Not for" names another entry,
+follow it. Where the catalog has nothing, say so and write the code — but look first.
