@@ -82,13 +82,45 @@ not copied: a bought pack does not come with notes about twopoint5d.
 
 ### 4. The run
 
+Both runs must differ in the package only. Four things leak otherwise, and the command closes
+each as far as the CLI allows (flags as listed by `claude --help`):
+
+- **Location.** `$EVAL` lies outside the repository and outside `$HOME`, for example
+  `EVAL=/tmp/briefing-eval`. The CLI also reads `CLAUDE.md` files of every parent directory of
+  the working directory, and a path under `$HOME` would pull in `~/CLAUDE.md`.
+- **The user's configuration.** `HOME` points at an empty directory (`"$EVAL/home"`), so
+  `~/.claude/CLAUDE.md`, user skills, memory and user settings do not exist for the run;
+  `--setting-sources project,local` additionally drops the user settings source and keeps the
+  project one, so the treatment's `.claude/skills/` is still found. An empty `HOME` also holds
+  no login: authenticate with `ANTHROPIC_API_KEY`.
+- **The web.** `--disallowedTools` denies `WebFetch`, `WebSearch` and the `curl` and `wget`
+  shells, which would reach `twopoint5d.dev/llms.txt` or the GitHub repository, the treatment's
+  own files.
+- **Permissions.** A `-p` run cannot answer a prompt. `--permission-mode acceptEdits` lets it
+  write files, and `--allowedTools` names the tools it may use without asking, including
+  `Bash` for `npm` and `npx`.
+
 ```sh
+mkdir -p "$EVAL/home"
 cd "$EVAL/<run>/<NN>"
-claude -p "<brief text from briefs.md>" --model claude-sonnet-5-5
+HOME="$EVAL/home" claude -p "<brief text from briefs.md>" \
+  --model claude-sonnet-5-5 \
+  --setting-sources project,local \
+  --permission-mode acceptEdits \
+  --allowedTools "Read Write Edit Glob Grep Bash" \
+  --disallowedTools "WebFetch WebSearch Bash(curl *) Bash(wget *)"
 ```
 
-The consumer is the working directory; the agent has no path to the repository and is not
-told that one exists. Let it finish; do not answer its questions.
+Known limits, not closed by any flag: `Bash` can still reach the network by other means
+(`npm view`, `node -e fetch(...)`, `git clone`) and can read any path the user can, so the
+isolation from the repository is `$EVAL`'s location plus the brief, not a sandbox; read the
+transcript of each run for such an attempt and note it in the record. Nothing stops the agent
+from looking into `node_modules/` of the consumer either; in the baseline that is fine, there
+is no map there, only `lib/`. Let it finish; do not answer its questions.
+
+One run per brief is a noisy count: the same agent on the same brief and package varies from
+run to run, so read a difference of one or two hand-rolled features as noise, and repeat the
+runs before trusting a small gap.
 
 ### 5. The record
 
@@ -115,6 +147,9 @@ One file per run: `records/<date>-<version>-<baseline|treatment>.md`, `<date>` a
 - **`npx tsc --noEmit`:** run in the consumer after the agent finished: `passes`, or the first
   error.
 - **Judgement:** one line.
+
+The top of each record file notes the date, the package version and the installed versions of the
+peers, read from the consumer with `npm ls three @spearwolf/eventize @spearwolf/signalize`.
 
 ### 6. The summary table
 

@@ -42,8 +42,8 @@ for the person running the eval, not part of the brief.
    the ships on screen in a grid, and let me pick one with the mouse and see it larger.
    *Assets: `spaceships.png`, `spaceships.json`.*
 
-8. I have renders of a monster seen from eight sides, a sheet with ten poses by eight views,
-   all in one atlas. Put the monster in a 3D scene so that it shows the right view for where
+8. I have renders of a monster seen from eight sides, one atlas with ten frames for each of the eight
+   views (idle, walk, attack and so on). Put the monster in a 3D scene so that it shows the right view for where
    the camera is while it walks around a pillar, like the enemies in old shooters.
    *Assets: `boomer-shooter-corridor/stalker.png`, `boomer-shooter-corridor/stalker.json`.*
 
