@@ -1,0 +1,38 @@
+---
+// The layout of the landing page at the root: the document and its head, the self-hosted faces of
+// the page and its stylesheet. It has none of the site header of `SiteLayout.astro` — the page
+// brings its own navigation — and loads none of the site's global styles.
+import '@fontsource/allerta-stencil/latin-400.css';
+import '@fontsource/anton/latin-400.css';
+import '@fontsource/bangers/latin-400.css';
+import '@fontsource/ibm-plex-mono/latin-500.css';
+import '@fontsource/ibm-plex-mono/latin-700.css';
+import '@fontsource/permanent-marker/latin-400.css';
+import '@fontsource/rubik-wet-paint/latin-400.css';
+import '@fontsource/special-elite/latin-400.css';
+import {makeUrl} from '~demos/utils/makeUrl';
+import '../styles/landing.css';
+
+export interface Props {
+  title: string;
+  description: string;
+}
+
+const {title, description} = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href={makeUrl('favicon.svg')} />
+    <meta name="generator" content={Astro.generator} />
+    <meta name="theme-color" content="#1c1c21" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>

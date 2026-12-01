@@ -675,7 +675,7 @@ git and the file system.
 
 Astro app, and the de-facto live documentation. It is the site: `astro.config.mjs`
 sets `base` to `/`, so `public/` is served from the root, and the lookbook lives below
-`/lookbook/` (`src/pages/lookbook/`), where the dev server's root redirects to. Beside
+`/lookbook/` (`src/pages/lookbook/`); the root is the landing page. Beside
 it live the docs (`/docs/`, the guides of the library) and the atlas (`/atlas/`, the
 feature catalog), both read at build time from `packages/twopoint5d/`; the inputs of
 the app's `build` and `typecheck` name those files. It builds against the compiled

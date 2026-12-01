@@ -7,8 +7,8 @@ own source, searchable by tags.
 
 From the repo root, `pnpm lookbook` (an alias for `pnpm nx dev lookbook`, which depends on
 `^build` and therefore builds the library first). From `apps/lookbook/` itself,
-`pnpm dev`. Both serve the site at `http://localhost:4321/`, whose root redirects to the
-lookbook at `/lookbook/`; the demos lie at `/lookbook/demos/<name>/`. `base` in
+`pnpm dev`. Both serve the site at `http://localhost:4321/`, whose root is the landing page;
+the lookbook lives at `/lookbook/`, the demos lie at `/lookbook/demos/<name>/`. `base` in
 `astro.config.mjs` is `/`, so `public/` is served from the root (`/assets/…`,
 `/images/demo-preview/…`). Every URL the lookbook builds goes through
 `src/demos/utils/makeUrl.ts` — `makeUrl()`, `lookbookUrl`, and `assetsUrl()`, which is built on
@@ -21,7 +21,7 @@ The app is the whole site, not only the lookbook:
 
 | route | what |
 | --- | --- |
-| `/` | redirects to `/lookbook/` until the landing page exists |
+| `/` | the landing page (`src/pages/index.astro`, its own layout `LandingLayout.astro`) |
 | `/lookbook/`, `/lookbook/demos/<name>/` | the explorer and the demos |
 | `/docs/`, `/docs/<guide>/` | the guides of the library |
 | `/atlas/`, `/atlas/<topic>/<id>/` | the feature catalog: the index by topic, "I have …" and "I build …", and a page per feature |

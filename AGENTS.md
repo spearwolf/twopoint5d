@@ -99,7 +99,7 @@ All from the repo root. Node `^24.16.0 || >=26.3.0` (no 25.x), pnpm `>=10.22.0` 
   `scripts/` as JavaScript (`checkJs`), and every code block marked `ts check` in the
   Markdown files; the tests and the blocks are checked against the built library
 - `pnpm lookbook` — Astro dev server of the site at <http://localhost:4321/> (the root
-  redirects to the lookbook at `/lookbook/`) and on every network interface
+  is the landing page, the lookbook lives at `/lookbook/`) and on every network interface
   (`server.host: true`). Run it once and pass on every URL it prints,
   the network ones included — they change with the network, so none is written down here.
   No port check before, no polling or probe after. Started by an agent, Astro moves the

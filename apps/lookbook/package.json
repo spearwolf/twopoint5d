@@ -18,6 +18,13 @@
   },
   "dependencies": {
     "@astrojs/markdown-satteri": "^0.4.10",
+    "@fontsource/allerta-stencil": "^5.3.0",
+    "@fontsource/anton": "^5.3.0",
+    "@fontsource/bangers": "^5.3.0",
+    "@fontsource/ibm-plex-mono": "^5.3.0",
+    "@fontsource/permanent-marker": "^5.3.0",
+    "@fontsource/rubik-wet-paint": "^5.3.0",
+    "@fontsource/special-elite": "^5.3.0",
     "@spearwolf/astro-rainbow-line": "^2.1.0",
     "@spearwolf/eventize": "catalog:",
     "@spearwolf/signalize": "catalog:",

@@ -14,13 +14,17 @@ const lookbookDir = fileURLToPath(new URL('../../apps/lookbook/', import.meta.ur
 const srcDir = path.join(lookbookDir, 'src');
 const config = fs.readFileSync(path.join(lookbookDir, 'astro.config.mjs'), 'utf8');
 
-/** @param {string} dir @returns {string[]} the `.astro` and `.ts` files below it, specs left out */
-const sourceFiles = (dir) =>
+/**
+ * @param {string} dir
+ * @param {RegExp} [names] the file names to keep
+ * @returns {string[]} the `.astro` and `.ts` files below it — or those `names` matches —, specs left out
+ */
+const sourceFiles = (dir, names = /\.(astro|ts)$/) =>
   fs.readdirSync(dir, {withFileTypes: true}).flatMap((entry) => {
     const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) return sourceFiles(full);
+    if (entry.isDirectory()) return sourceFiles(full, names);
     if (entry.name.endsWith('.spec.ts')) return [];
-    return /\.(astro|ts)$/.test(entry.name) ? [full] : [];
+    return names.test(entry.name) ? [full] : [];
   });
 
 /** @param {string} source @returns {boolean} whether it reads BASE_URL from import.meta.env, however it spells that */
@@ -50,13 +54,21 @@ describe('the base of the lookbook site', () => {
     assert.match(config, new RegExp(`^\\s*site:\\s*'${SITE_ORIGIN.replace(/[.]/g, '\\.')}',?\\s*$`, 'm'));
   });
 
-  it('sends the root to the lookbook until the landing page exists', () => {
-    assert.match(config, /redirects:\s*\{\s*'\/':\s*'\/lookbook\/',?\s*\}/);
+  it('serves the landing page at the root', () => {
+    assert.doesNotMatch(config, /redirects:/);
+    assert.ok(fs.existsSync(path.join(srcDir, 'pages/index.astro')), 'pages/index.astro is missing');
+  });
+
+  it('loads no font from a third-party host', () => {
+    // a German site that embeds Google Fonts from Google's servers hands the visitor's IP
+    // address to a third party without consent; the faces are self-hosted through @fontsource
+    for (const file of sourceFiles(srcDir, /\.(astro|ts|css)$/)) {
+      assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /fonts\.(googleapis|gstatic)\.com/, file);
+    }
   });
 
   it('keeps the explorer and the demo pages below pages/lookbook/', () => {
     assert.ok(fs.existsSync(path.join(srcDir, 'pages/lookbook/index.astro')), 'pages/lookbook/index.astro is missing');
-    assert.ok(!fs.existsSync(path.join(srcDir, 'pages/index.astro')), 'pages/index.astro is still there');
     assert.ok(!fs.existsSync(path.join(srcDir, 'pages/demos')), 'pages/demos/ is still there');
     assert.ok(
       demosDir.endsWith(`${path.sep}src${path.sep}pages${path.sep}lookbook${path.sep}demos${path.sep}`),

@@ -1,0 +1,1118 @@
+/*
+ * The landing page at the root ("D · Beton-Zine", boards D and E of
+ * docs/superpowers/plans/2026-12-01-landing-page/): a brutalist zine — things bleed off the edge,
+ * overlap and sit at angles. Mobile first; the desktop layout from 1024px. The page never scrolls
+ * sideways: `.wall` clips what bleeds, and only the lookbook strip scrolls inside itself.
+ */
+
+:root {
+  --ground: #1c1c21;
+  --paper: #f5f5f0;
+  --green: #b6ff3b;
+  --pink: #ff3d8b;
+  --yellow: #ffd400;
+  --ink: #000;
+  --xerox: #e4e1da;
+  --night: #2a1440;
+  --muted: #a9a9a2;
+  --soft: #d8d8d2;
+
+  --face-poster: 'Anton', 'Impact', sans-serif;
+  --face-stencil: 'Allerta Stencil', sans-serif;
+  --face-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --face-marker: 'Permanent Marker', cursive;
+  --face-drip: 'Rubik Wet Paint', cursive;
+  --face-xerox: 'Special Elite', 'Courier New', monospace;
+  --face-comic: 'Bangers', cursive;
+
+  /* where the text starts beside the logo on the left edge */
+  --edge: 112px;
+
+  color-scheme: dark;
+  background-color: var(--ground);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background-color: var(--ground);
+  color: var(--paper);
+  font-family: var(--face-xerox);
+  -webkit-font-smoothing: antialiased;
+}
+
+img {
+  max-width: 100%;
+}
+
+a {
+  color: var(--green);
+}
+
+a:hover {
+  color: var(--pink);
+}
+
+a:focus-visible {
+  outline: 3px solid var(--yellow);
+  outline-offset: 3px;
+}
+
+p,
+h1,
+h2,
+ul,
+figure {
+  margin: 0;
+}
+
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+.marker {
+  font-family: var(--face-marker);
+}
+
+/* concrete: two dot grids over the ground */
+.wall {
+  position: relative;
+  overflow-x: clip;
+  background-color: var(--ground);
+  background-image:
+    radial-gradient(circle at center, rgb(255 255 255 / 5%) 0.9px, transparent 1.4px),
+    radial-gradient(circle at center, rgb(0 0 0 / 35%) 1px, transparent 1.6px);
+  background-size:
+    6px 6px,
+    11px 11px;
+  background-position:
+    0 0,
+    3px 5px;
+}
+
+/* ---- the masthead: navigation, the logo along the left edge ------------------------------- */
+
+.site-nav {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 5;
+  display: flex;
+  background: var(--ink);
+  font-family: var(--face-mono);
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.site-nav a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 9px;
+  text-decoration: none;
+}
+
+.site-nav a.site-nav-try {
+  padding: 0 10px;
+  background: var(--pink);
+  color: var(--ink);
+}
+
+.site-nav a.site-nav-try:hover {
+  background: var(--green);
+}
+
+/* the navbar logo, turned −90° so it reads upwards along the left edge */
+.edge-logo {
+  --logo-w: 440px;
+  --logo-h: 105px;
+  position: absolute;
+  top: 82px;
+  left: 0;
+  z-index: 3;
+  display: block;
+  width: var(--logo-w);
+  height: var(--logo-h);
+  transform-origin: 0 0;
+  transform: translateY(var(--logo-w)) rotate(-90deg);
+}
+
+.edge-logo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+}
+
+.edge-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 6px;
+  height: 560px;
+  background: var(--green);
+}
+
+/* ---- hero ------------------------------------------------------------------------------- */
+
+.hero-head {
+  position: relative;
+  z-index: 2;
+  padding: 64px 0 0 var(--edge);
+}
+
+.kicker {
+  margin-bottom: 6px;
+  font-family: var(--face-mono);
+  font-weight: 500;
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: var(--green);
+}
+
+.headline {
+  font-family: var(--face-poster);
+  font-weight: 400;
+  font-size: 112px;
+  line-height: 0.86;
+  letter-spacing: -1px;
+  white-space: nowrap;
+}
+
+.headline span {
+  display: block;
+}
+
+.headline-deep {
+  color: transparent;
+  -webkit-text-stroke: 3px var(--pink);
+}
+
+.headline-space {
+  color: var(--pink);
+}
+
+/* the older logo as a free sticker with a hard shadow */
+.sticker {
+  display: block;
+  width: 250px;
+  height: auto;
+  /* bleeds off the right edge by about 10px on every phone, as on the board */
+  margin: -12px 0 0 min(38px, calc(100% - 240px));
+  transform: rotate(9deg);
+  filter: drop-shadow(4px 5px 0 var(--ink));
+  position: relative;
+  z-index: 4;
+}
+
+.stack {
+  position: relative;
+  height: 400px;
+  margin-top: 70px;
+  touch-action: pan-y;
+}
+
+.scene-box {
+  position: relative;
+  overflow: hidden;
+}
+
+.scene-box > img {
+  display: block;
+  image-rendering: pixelated;
+}
+
+/* room for a 320 × 216 plane, turned in perspective, with its label above it */
+.stack-box {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.stack-caption {
+  position: absolute;
+  top: 4px;
+  right: 12px;
+  z-index: 2;
+  font-family: var(--face-mono);
+  font-weight: 500;
+  font-size: 10px;
+  line-height: 1.45;
+  color: var(--muted);
+  text-align: right;
+  pointer-events: none;
+}
+
+.stack-caption span {
+  color: var(--green);
+}
+
+.stack-note {
+  position: absolute;
+  bottom: 8px;
+  left: 18px;
+  z-index: 2;
+  max-width: 250px;
+  font-size: 18px;
+  line-height: 1.2;
+  color: var(--green);
+  transform: rotate(-3deg);
+  pointer-events: none;
+}
+
+/* ---- the scroller band ------------------------------------------------------------------- */
+
+.scroller-band {
+  height: 84px;
+  margin: 10px -40px 0;
+  background: var(--ink);
+  transform: rotate(-4deg);
+}
+
+.scroller-band > img {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  max-width: none;
+  transform: translateY(-50%);
+}
+
+/* ---- the xerox scrap, "got assets?" and the chips ---------------------------------------- */
+
+.scrap {
+  margin: 16px -20px 0 46px;
+  padding: 26px 20px 30px;
+  background-color: var(--xerox);
+  background-image: radial-gradient(circle at center, rgb(17 17 17 / 18%) 0.8px, transparent 1.3px);
+  background-size: 5px 5px;
+  color: #111;
+  font-size: 16px;
+  line-height: 1.55;
+  transform: rotate(1.5deg);
+  clip-path: polygon(
+    0 4%,
+    7% 0,
+    15% 3%,
+    24% 0,
+    33% 4%,
+    44% 1%,
+    55% 4%,
+    66% 0,
+    77% 3%,
+    88% 0,
+    100% 3%,
+    98% 95%,
+    90% 100%,
+    79% 96%,
+    68% 100%,
+    56% 97%,
+    44% 100%,
+    33% 96%,
+    21% 100%,
+    10% 96%,
+    0 100%
+  );
+}
+
+.scrap-npm {
+  display: inline-block;
+  margin-top: 14px;
+  padding: 8px 10px;
+  background: #111;
+  color: var(--paper);
+  font-family: var(--face-mono);
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+.scrap-npm span {
+  color: var(--pink);
+}
+
+.assets {
+  position: relative;
+  margin-top: 64px;
+  padding: 0 0 0 0;
+}
+
+.assets-got {
+  position: relative;
+  z-index: 1;
+  margin-left: 18px;
+  font-size: 24px;
+  color: var(--pink);
+  transform: rotate(-4deg);
+  transform-origin: left center;
+  width: fit-content;
+}
+
+.assets-drip {
+  position: relative;
+  z-index: 1;
+  margin: 2px 0 0 -6px;
+  padding-right: 24px;
+  font-family: var(--face-drip);
+  font-weight: 400;
+  font-size: 44px;
+  line-height: 1;
+  color: var(--green);
+  transform: rotate(-6deg);
+}
+
+.panel {
+  position: relative;
+  width: 300px;
+  height: 250px;
+  margin: 24px 0 0 16px;
+  border: 4px solid var(--ink);
+  outline: 4px solid var(--paper);
+  background: var(--night);
+  overflow: hidden;
+  transform: rotate(2deg);
+}
+
+.panel-halftone {
+  position: absolute;
+  right: -40px;
+  bottom: -40px;
+  width: 170px;
+  height: 170px;
+  border-radius: 50%;
+  background-image: radial-gradient(circle at center, rgb(255 61 139 / 50%) 1.2px, transparent 1.8px);
+  background-size: 7px 7px;
+}
+
+.panel-ground {
+  --ground-h: 40px;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: var(--ground-h);
+  background: var(--pink);
+}
+
+/* the critter's place in the panel: it stands on the ground line, its shadow 6px below its feet */
+.comic-box {
+  position: absolute;
+  bottom: 34px;
+  left: 16px;
+  width: 96px;
+  height: 76px;
+}
+
+.bubble {
+  position: absolute;
+  top: 30px;
+  left: 132px;
+  max-width: 140px;
+  padding: 9px 11px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  border-radius: 50% / 40%;
+  font-family: var(--face-comic);
+  font-size: 18px;
+  line-height: 1.1;
+  text-align: center;
+}
+
+.bubble-tail {
+  position: absolute;
+  bottom: -14px;
+  left: 30px;
+  width: 22px;
+  height: 22px;
+  background: var(--paper);
+  border-right: 3px solid var(--ink);
+  border-bottom: 3px solid var(--ink);
+  transform: rotate(35deg) skewX(10deg);
+}
+
+a.cta {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  min-height: 64px;
+  margin: -44px -8px 0 auto;
+  padding: 0 22px;
+  background: var(--green);
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  text-decoration: none;
+  font-family: var(--face-stencil);
+  font-size: 24px;
+  transform: rotate(-3deg);
+  box-shadow: -6px 6px 0 var(--pink);
+}
+
+a.cta:hover {
+  background: var(--pink);
+  color: var(--ink);
+  box-shadow: -6px 6px 0 var(--green);
+}
+
+.assets-note {
+  max-width: 280px;
+  margin: 26px 0 0 18px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--soft);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 56px 14px 0;
+}
+
+.chips a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 10px;
+  text-decoration: none;
+}
+
+.chips li:nth-child(1) a {
+  background: var(--xerox);
+  color: #111;
+  transform: rotate(-2deg);
+}
+.chips li:nth-child(2) a {
+  background: var(--pink);
+  color: var(--ink);
+  transform: rotate(2deg);
+}
+.chips li:nth-child(3) a {
+  border: 2px solid var(--paper);
+  color: var(--paper);
+  transform: rotate(-1deg);
+}
+.chips li:nth-child(4) a {
+  background: var(--ink);
+  color: var(--green);
+  transform: rotate(1.5deg);
+}
+.chips li:nth-child(5) a {
+  background: var(--xerox);
+  color: #111;
+  transform: rotate(-2.5deg);
+}
+.chips li:nth-child(6) a {
+  border: 2px solid var(--paper);
+  color: var(--paper);
+  transform: rotate(1deg);
+}
+.chips li:nth-child(7) a {
+  background: var(--green);
+  color: var(--ink);
+  transform: rotate(-1.5deg);
+}
+
+.chips a:hover {
+  outline: 3px solid var(--pink);
+}
+
+/* ---- the horde label and the lookbook strip ---------------------------------------------- */
+
+.horde-label {
+  position: relative;
+  z-index: 8;
+  width: fit-content;
+  margin: 72px 14px -8px auto;
+  padding: 4px 8px;
+  background: var(--ink);
+  font-family: var(--face-marker);
+  font-size: 15px;
+  color: var(--yellow);
+  transform: rotate(3deg);
+}
+
+.strip-head {
+  position: relative;
+}
+
+.strip-heading {
+  margin-left: 18px;
+  font-family: var(--face-poster);
+  font-weight: 400;
+  font-size: 64px;
+  line-height: 1;
+  color: transparent;
+  -webkit-text-stroke: 2px var(--paper);
+}
+
+.strip-count {
+  position: absolute;
+  top: 50px;
+  left: 200px;
+  font-size: 20px;
+  color: var(--green);
+  transform: rotate(-5deg);
+}
+
+.thumbs {
+  display: flex;
+  gap: 14px;
+  overflow-x: auto;
+  padding: 22px 18px 18px;
+  scrollbar-color: var(--paper) transparent;
+}
+
+.thumbs li {
+  flex: 0 0 auto;
+  display: flex;
+}
+
+.thumb {
+  display: block;
+  width: 200px;
+  border: 4px solid var(--ink);
+  background: var(--ink);
+  text-decoration: none;
+}
+
+.thumb img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 10 / 7;
+  object-fit: cover;
+}
+
+.thumb span {
+  display: block;
+  padding: 6px 8px;
+  font-family: var(--face-mono);
+  font-weight: 500;
+  font-size: 11px;
+  color: var(--paper);
+}
+
+.thumbs li:nth-child(1) .thumb {
+  transform: rotate(-2deg);
+}
+.thumbs li:nth-child(2) .thumb {
+  background: var(--pink);
+  transform: rotate(1.5deg);
+}
+.thumbs li:nth-child(3) .thumb {
+  transform: rotate(-1deg);
+}
+.thumbs li:nth-child(4) .thumb {
+  background: var(--green);
+  transform: rotate(2deg);
+}
+.thumbs li:nth-child(5) .thumb {
+  transform: rotate(-1.5deg);
+}
+.thumbs li:nth-child(2) .thumb span,
+.thumbs li:nth-child(4) .thumb span {
+  color: var(--ink);
+}
+
+.thumb:hover {
+  border-color: var(--pink);
+}
+
+.thumb-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 150px;
+  border: 4px dashed var(--paper);
+  color: var(--paper);
+  text-decoration: none;
+  font-family: var(--face-poster);
+  font-size: 26px;
+  line-height: 1.1;
+  text-align: center;
+}
+
+/* ---- 01 / 02 / 03 ------------------------------------------------------------------------ */
+
+.rows {
+  margin-top: 40px;
+  border-bottom: 4px solid var(--paper);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 110px;
+  border-top: 4px solid var(--paper);
+  color: var(--paper);
+  text-decoration: none;
+}
+
+.row-number {
+  font-family: var(--face-poster);
+  font-size: 96px;
+  line-height: 1;
+  color: transparent;
+}
+
+.row-title {
+  display: block;
+  font-family: var(--face-poster);
+  font-size: 30px;
+}
+
+.row-line {
+  display: block;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--soft);
+}
+
+.row-atlas {
+  padding-left: 0;
+}
+.row-atlas .row-number {
+  -webkit-text-stroke: 2px var(--pink);
+}
+
+.row-lookbook {
+  flex-direction: row-reverse;
+  justify-content: flex-start;
+  padding-right: 18px;
+  background: var(--paper);
+  color: var(--ink);
+  text-align: right;
+}
+.row-lookbook .row-number {
+  color: var(--pink);
+}
+.row-lookbook .row-line {
+  color: var(--ink);
+}
+
+.row-docs {
+  padding-left: 40px;
+}
+.row-docs .row-number {
+  -webkit-text-stroke: 2px var(--green);
+}
+
+.row:hover .row-title {
+  color: var(--pink);
+}
+.row-lookbook:hover {
+  color: var(--ink);
+}
+
+/* ---- the jab ----------------------------------------------------------------------------- */
+
+.jab {
+  margin: 60px -10px 0;
+  padding: 24px 30px 26px;
+  background: var(--pink);
+  color: var(--ink);
+  transform: rotate(2deg);
+}
+
+.jab-heading {
+  font-family: var(--face-poster);
+  font-weight: 400;
+  font-size: 58px;
+  line-height: 0.92;
+}
+
+.jab p {
+  max-width: 320px;
+  margin-top: 12px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* ---- footer ------------------------------------------------------------------------------ */
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 76px;
+  margin-top: 30px;
+  padding: 0 16px;
+  font-family: var(--face-mono);
+  font-weight: 500;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.footer p {
+  max-width: 11.5em;
+}
+
+a.github {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  background: var(--ink);
+  color: var(--paper);
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 12px;
+}
+
+a.github:hover {
+  color: var(--pink);
+}
+
+/* ---- desktop: the stack beside the headline, the Probierstube beside the scrap ----------- */
+
+@media (min-width: 1024px) {
+  :root {
+    --edge: clamp(170px, 13.2vw, 190px);
+  }
+
+  .site-nav {
+    font-size: 15px;
+  }
+
+  .site-nav a {
+    min-height: 52px;
+    padding: 0 16px;
+  }
+
+  .site-nav a.site-nav-try {
+    padding: 0 20px;
+  }
+
+  /* the logo keeps to the height of the hero, which shrinks with the headline */
+  .edge-logo {
+    --logo-w: clamp(480px, 44.4vw, 640px);
+    --logo-h: calc(var(--logo-w) * 556 / 2325);
+    top: 86px;
+  }
+
+  .edge-bar {
+    width: 8px;
+    height: clamp(600px, 52.8vw, 760px);
+  }
+
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(440px, 40vw, 600px);
+    align-items: start;
+  }
+
+  .hero-head {
+    padding-top: 70px;
+  }
+
+  .kicker {
+    margin-bottom: 10px;
+    font-size: 15px;
+    letter-spacing: 2px;
+  }
+
+  .headline {
+    font-size: clamp(120px, 11.67vw, 168px);
+    letter-spacing: -2px;
+  }
+
+  .headline .headline-flat,
+  .headline .headline-art {
+    display: inline;
+  }
+
+  .headline-deep {
+    -webkit-text-stroke-width: 4px;
+  }
+
+  .sticker {
+    /* clear of the stack's column from 1024px on */
+    width: clamp(260px, 25vw, 360px);
+    margin: -14px 0 0 clamp(100px, calc(46vw - 330px), 330px);
+    filter: drop-shadow(6px 7px 0 var(--ink));
+  }
+
+  .stack {
+    z-index: 3;
+    height: clamp(480px, 42vw, 620px);
+    margin: 70px 0 0 0;
+  }
+
+  .stack-caption {
+    top: 40px;
+    right: 24px;
+    font-size: 13px;
+  }
+
+  .stack-note {
+    bottom: 30px;
+    left: 20px;
+    max-width: 360px;
+    font-size: 24px;
+  }
+
+  .scroller-band {
+    height: 120px;
+    margin: 30px -60px 0;
+    transform: rotate(-3deg);
+  }
+
+  .middle {
+    display: grid;
+    grid-template-columns: minmax(0, 560px) minmax(0, 680px);
+    grid-template-areas:
+      'scrap assets'
+      'chips assets';
+    grid-template-rows: auto 1fr;
+    justify-content: space-between;
+    column-gap: 40px;
+    padding: 80px 40px 0 clamp(60px, 7.6vw, 110px);
+  }
+
+  .scrap {
+    grid-area: scrap;
+    max-width: 500px;
+    margin: 0 0 0 30px;
+    padding: 34px 30px 38px;
+    font-size: 21px;
+  }
+
+  .scrap-npm {
+    margin-top: 18px;
+    padding: 10px 14px;
+    font-size: 17px;
+  }
+
+  .chips {
+    grid-area: chips;
+    align-content: start;
+    gap: 12px;
+    margin: 50px 0 0;
+  }
+
+  .chips a {
+    min-height: 52px;
+    padding: 0 16px;
+    font-size: 18px;
+  }
+
+  .assets {
+    grid-area: assets;
+    margin-top: 0;
+  }
+
+  .assets-got {
+    margin-left: 30px;
+    font-size: 34px;
+  }
+
+  .assets-drip {
+    margin: 0;
+    font-size: clamp(48px, 4.5vw, 66px);
+    transform: rotate(-5deg);
+  }
+
+  .panel {
+    width: min(440px, 100%);
+    height: 300px;
+    margin: 36px 0 0 max(0px, min(40px, calc(100% - 440px)));
+    border-width: 5px;
+    outline-width: 5px;
+  }
+
+  .panel-halftone {
+    right: -50px;
+    bottom: -50px;
+    width: 220px;
+    height: 220px;
+    background-size: 9px 9px;
+  }
+
+  .panel-ground {
+    --ground-h: 50px;
+  }
+
+  .comic-box {
+    bottom: 44px;
+    left: 30px;
+  }
+
+  .bubble {
+    top: 36px;
+    left: 200px;
+    max-width: 200px;
+    padding: 12px 14px;
+    font-size: 24px;
+  }
+
+  .bubble-tail {
+    bottom: -18px;
+    left: 40px;
+    width: 28px;
+    height: 28px;
+  }
+
+  a.cta {
+    min-height: 76px;
+    margin: -56px 0 0 auto;
+    padding: 0 30px;
+    font-size: 32px;
+    box-shadow: -8px 8px 0 var(--pink);
+  }
+
+  a.cta:hover {
+    box-shadow: -8px 8px 0 var(--green);
+  }
+
+  .assets-note {
+    max-width: 360px;
+    margin: 24px 0 0 60px;
+    font-size: 17px;
+  }
+
+  .horde-label {
+    margin: 50px 60px -10px auto;
+    padding: 6px 12px;
+    font-size: 20px;
+  }
+
+  .strip-heading {
+    margin-left: clamp(60px, 7.6vw, 110px);
+    font-size: 120px;
+    -webkit-text-stroke-width: 3px;
+  }
+
+  .strip-count {
+    top: 64px;
+    left: clamp(560px, 41.6vw, 600px);
+    font-size: 30px;
+  }
+
+  .thumbs {
+    gap: 18px;
+    padding: 26px 40px 22px clamp(60px, 7.6vw, 110px);
+  }
+
+  .thumb {
+    width: 236px;
+  }
+
+  .thumb span {
+    padding: 7px 10px;
+    font-size: 12px;
+  }
+
+  .thumb-more {
+    width: 170px;
+    font-size: 34px;
+  }
+
+  .rows {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-top: 40px;
+    border-top: 5px solid var(--paper);
+    border-bottom: 5px solid var(--paper);
+  }
+
+  .row {
+    gap: 18px;
+    height: 170px;
+    border-top: 0;
+  }
+
+  .row-number {
+    font-size: clamp(110px, 10.4vw, 150px);
+  }
+
+  .row-atlas .row-number,
+  .row-docs .row-number {
+    -webkit-text-stroke-width: 3px;
+  }
+
+  .row-title {
+    font-size: 40px;
+  }
+
+  .row-line {
+    font-size: 16px;
+  }
+
+  .row-atlas {
+    padding-left: clamp(60px, 7.6vw, 110px);
+  }
+
+  .row-lookbook {
+    flex-direction: row;
+    justify-content: center;
+    padding-right: 0;
+    text-align: left;
+  }
+
+  .row-docs {
+    padding-left: clamp(30px, 4.2vw, 60px);
+  }
+
+  .jab {
+    display: flex;
+    align-items: center;
+    gap: 40px;
+    max-width: 1000px;
+    margin: 60px auto 0;
+    padding: 34px 50px 38px;
+    transform: rotate(1.5deg);
+  }
+
+  .jab-heading {
+    flex: 0 0 auto;
+    font-size: 96px;
+    line-height: 0.9;
+  }
+
+  .jab-heading span {
+    display: block;
+  }
+
+  .jab p {
+    max-width: none;
+    margin-top: 0;
+    font-size: 19px;
+  }
+
+  .footer {
+    min-height: 90px;
+    margin-top: 40px;
+    padding: 0 60px 0 clamp(60px, 7.6vw, 110px);
+    font-size: 14px;
+  }
+
+  .footer p {
+    max-width: none;
+  }
+
+  a.github {
+    gap: 10px;
+    min-height: 52px;
+    padding: 0 18px;
+    font-size: 15px;
+  }
+
+  a.github svg {
+    width: 22px;
+    height: 22px;
+  }
+}

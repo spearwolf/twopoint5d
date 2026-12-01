@@ -1,0 +1,188 @@
+---
+// The landing page of twopoint5d.dev (docs/superpowers/specs/2026-12-01-landing-page-design.md):
+// the one page of the site that shows rather than documents. Everything a visitor reads or follows
+// is HTML here; the three boxes marked `data-scene` hold a still of their scene, which the scene
+// modules replace by a canvas while they run.
+import {Image} from 'astro:assets';
+import demoPreviewImageUrl from '~demos/utils/demoPreviewImageUrl';
+import {loadMetadataForDemos} from '~demos/utils/loadMetadataForDemos';
+import {lookbookUrl, makeUrl} from '~demos/utils/makeUrl';
+import LandingLayout from '~layouts/LandingLayout.astro';
+import twopoint5dLogo from '../images/twopoint5d-logo.svg?url';
+import stickerLogo from '../images/twopoint5d-logo.png';
+import {assetChips, lookbookStrip} from '../landing/landingData';
+
+const {demos} = loadMetadataForDemos();
+const strip = lookbookStrip(demos);
+const chips = assetChips();
+
+const tryUrl = makeUrl('try/');
+const atlasUrl = makeUrl('atlas/');
+const docsUrl = makeUrl('docs/');
+
+const description =
+  'twopoint5d sets flat art into a real three.js scene: sprites, billboards, parallax layers, and cameras that move through them. 2.5D, staged, not faked.';
+---
+
+<LandingLayout title="twopoint5d — flat art, deep space" description={description}>
+  <div class="wall">
+    <header class="masthead">
+      <nav class="site-nav" aria-label="site">
+        <a href={atlasUrl}>[atlas]</a>
+        <a href={lookbookUrl}>[lookbook]</a>
+        <a href={docsUrl}>[docs]</a>
+        <a class="site-nav-try" href={tryUrl}>[try]</a>
+      </nav>
+      <a class="edge-logo" href={makeUrl('')}>
+        <img src={twopoint5dLogo} alt="twopoint5d" width="2325" height="556" />
+      </a>
+      <div class="edge-bar" aria-hidden="true"></div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-head">
+          <p class="kicker">// 2.5D ON THREE.JS</p>
+          <h1 class="headline">
+            <span class="headline-flat">FLAT</span>
+            <span class="headline-art">ART.</span>
+            <span class="headline-deep">DEEP</span>
+            <span class="headline-space">SPACE.</span>
+          </h1>
+          <Image
+            class="sticker"
+            src={stickerLogo}
+            alt="Two Point 5D .js, the older logo"
+            widths={[250, 360, 500, 720]}
+            sizes="(min-width: 1024px) 360px, 250px"
+          />
+        </div>
+
+        <figure class="stack">
+          <div class="scene-box stack-box" data-scene="layer-stack">
+            <img
+              src={makeUrl('images/landing/layer-stack.webp')}
+              width="320"
+              height="216"
+              alt="The layer stack: a night sky with a green moon (sky.png, z −210), a far violet city (city-far.png, z −120), a near black city (city-near.png, z −30) and the one-eyed critter on a roof (critter.aseprite, z 70), four flat layers in one scene."
+            />
+          </div>
+          <figcaption class="stack-caption">
+            fig. 1 — one scene,<br />four PNGs, one camera<br /><span>↔ hover or swipe to turn</span>
+          </figcaption>
+          <p class="marker stack-note">← flat layers, real depth. the camera moves, the art stays art.</p>
+        </figure>
+      </section>
+
+      <div class="scene-box scroller-band" data-scene="scroller">
+        <img
+          src={makeUrl('images/landing/scroller.webp')}
+          width="1440"
+          height="84"
+          alt="2D art → 3D space → three.js → no pipeline →"
+        />
+      </div>
+
+      <div class="middle">
+        <section class="scrap">
+          <p>
+            twopoint5d sets flat art into a real three.js scene: sprites, billboards, parallax layers, and cameras that move
+            through them. 2.5D, staged, not faked.
+          </p>
+          <p class="scrap-npm"><span>$ </span>npm i @spearwolf/twopoint5d</p>
+        </section>
+
+        <section class="assets" id="try" aria-labelledby="assets-heading">
+          <p class="marker assets-got">got assets?</p>
+          <h2 class="assets-drip" id="assets-heading">bring them to life.</h2>
+          <div class="panel">
+            <div class="panel-halftone" aria-hidden="true"></div>
+            <div class="panel-ground" aria-hidden="true"></div>
+            <div class="scene-box comic-box" data-scene="comic">
+              <img
+                src={makeUrl('images/landing/comic.webp')}
+                width="96"
+                height="76"
+                alt="The one-eyed critter stands in the comic panel."
+              />
+            </div>
+            <p class="bubble">drop your sprites here, human.<span class="bubble-tail" aria-hidden="true"></span></p>
+          </div>
+          <a class="cta" href={tryUrl}>DROP YOUR FILES →</a>
+          <p class="assets-note">The Probierstube runs them on the spot. Nothing leaves your browser.</p>
+        </section>
+
+        <ul class="chips" aria-label="I have …">
+          {chips.map((chip) => (
+            <li>
+              <a href={chip.href}>{chip.label}</a>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <p class="horde-label" aria-hidden="true">one sprite sheet, a whole horde →</p>
+
+      <section class="strip" aria-labelledby="strip-heading">
+        <div class="strip-head">
+          <h2 class="strip-heading" id="strip-heading">LOOKBOOK</h2>
+          <p class="marker strip-count">{strip.count} demos. live.</p>
+        </div>
+        <ul class="thumbs">
+          {strip.shown.map((demo) => (
+            <li>
+              <a class="thumb" href={demo.href}>
+                <img
+                  src={demoPreviewImageUrl(demo.previewImage)}
+                  width="1000"
+                  height="700"
+                  loading="lazy"
+                  alt={`the ${demo.title} demo`}
+                />
+                <span>{demo.previewImage.replace(/\.webp$/, '')}</span>
+              </a>
+            </li>
+          ))}
+          <li>
+            <a class="thumb-more" href={lookbookUrl}>+{strip.more}<br />more →</a>
+          </li>
+        </ul>
+      </section>
+
+      <div class="rows">
+        <a class="row row-atlas" href={atlasUrl}>
+          <span class="row-number" aria-hidden="true">01</span>
+          <span class="row-text"
+            ><span class="row-title">ATLAS</span><span class="row-line">every feature, what it is for</span></span
+          >
+        </a>
+        <a class="row row-lookbook" href={lookbookUrl}>
+          <span class="row-number" aria-hidden="true">02</span>
+          <span class="row-text"><span class="row-title">LOOKBOOK</span><span class="row-line">the demos, live</span></span>
+        </a>
+        <a class="row row-docs" href={docsUrl}>
+          <span class="row-number" aria-hidden="true">03</span>
+          <span class="row-text"><span class="row-title">DOCS</span><span class="row-line">the guides</span></span>
+        </a>
+      </div>
+
+      <section class="jab" aria-labelledby="jab-heading">
+        <h2 class="jab-heading" id="jab-heading">NO SPLASH <span>SCREEN.</span></h2>
+        <p>No editor to install. No launcher, no seat license, no export button. Your game is a web page — and so is this one.</p>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p>this page is rendered with twopoint5d.</p>
+      <a class="github" href="https://github.com/spearwolf/twopoint5d" aria-label="twopoint5d on GitHub">
+        <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true">
+          <path
+            fill="currentColor"
+            d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"
+          ></path>
+        </svg
+        >GitHub
+      </a>
+    </footer>
+  </div>
+</LandingLayout>
