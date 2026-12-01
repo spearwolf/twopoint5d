@@ -42,10 +42,12 @@ import {
   Mesh,
   MeshBasicMaterial,
   NearestFilter,
+  PerspectiveCamera,
   Quaternion,
   RGBAFormat,
   SRGBColorSpace,
   UnsignedByteType,
+  Vector3,
 } from 'three/webgpu';
 import assetsUrl from '~demos/utils/assetsUrl';
 import {DemoParts} from '~demos/utils/demoParts';
@@ -90,7 +92,7 @@ const WOBBLES = 5;
 // the labels: black text on a plate in the colour of its plane, at the top left corner above the
 // plane. The font is drawn at half an artwork pixel per pixel of the font — zoom 1 on the front
 // plane —, so the longest label stays within the width of a plane
-const LABEL = {scale: 0.5, gap: 2, padX: 2, height: 6, lift: 0.25} as const;
+const LABEL = {scale: 0.5, gap: 2, padX: 2, height: 6} as const;
 const PLATES: Record<string, string> = {
   'sky.png': '#f5f5f0',
   'city-far.png': '#b6ff3b',
@@ -106,9 +108,11 @@ const LabelKind = defineSprite({
   features: [InstancePosition, FlatPlacement, QuadSize, AtlasFrame, TextureColor, paletteSwap({colors: 2})],
 });
 
-// the sprites of every art and label: pixels opaque or clear, cut by the alpha test and written to
-// the depth buffer, so the planes and their labels hide each other correctly at every turn
+// the sprites of the art: pixels opaque or clear, cut by the alpha test and written to the depth
+// buffer, so the planes hide each other correctly at every turn
 const CUT_OUT = {transparent: true, depthWrite: true, alphaTest: 0.5} as const;
+// the plates and texts of the labels: drawn after everything else, in their renderOrder, over the art
+const ON_TOP = {transparent: true, depthTest: false, depthWrite: false, alphaTest: 0.5} as const;
 
 const labelText = (file: string, z: number): string => `${file} · z ${z < 0 ? `−${-z}` : z}`;
 
@@ -166,6 +170,56 @@ function quadsGeometry(quads: readonly Quad[]): BufferGeometry {
   geometry.setAttribute('color', new BufferAttribute(colors, 3));
   geometry.setIndex(index);
   return geometry;
+}
+
+const turn = new Euler(0, 0, 0, 'XYZ');
+
+/**
+ * Places a camera for `pose`: it orbits the point z 0 of the labels at CAMERA_DISTANCE, by the inverse
+ * of the turn the pose gives the stack, as CSS `rotateX(rx) rotateY(ry)` turned the planes of the board.
+ */
+function orbitCamera(pose: StackPose, position: Vector3, quaternion: Quaternion): void {
+  turn.set(-pose.rx * DEG, pose.ry * DEG, 0);
+  quaternion.setFromEuler(turn).invert();
+  position.set(0, 0, CAMERA_DISTANCE).applyQuaternion(quaternion);
+  position.z -= FRONT_Z;
+}
+
+const seenAt = new Vector3();
+const seenFrom = new Quaternion();
+
+/**
+ * How far right of the middle of the canvas, in CSS pixels, `point` shows under `pose`: the same at
+ * every size of the box, as the projection draws the front plane at a fixed zoom. Allocates nothing.
+ */
+function cssOffsetX(point: Vector3, pose: StackPose): number {
+  orbitCamera(pose, seenAt, seenFrom);
+  seenAt.subVectors(point, seenAt).applyQuaternion(seenFrom.invert());
+  return (ZOOM * (CAMERA_DISTANCE - FRONT_Z) * seenAt.x) / -seenAt.z;
+}
+
+// The framing of a narrow box. The turned stack is wider than a phone: in the middle pose of the
+// sway it spans about 530 CSS pixels, and with the picture centred on the point the camera turns
+// about, the back planes bleed off the right edge, the moon with them. On a box too narrow for the
+// middle pose to show the moon, the picture pans left by as much as brings the right edge of the
+// moon's disc (column 129 of sky.png, its centre on row 31) into the box, but never so far that the
+// critter's left edge leaves it — the critter leans furthest left in its first wobble frame, opaque
+// from column 1 of its canvas. The pan follows the pose, so the moon stays in view as far as the
+// critter allows over the whole sway. A box that shows the moon in the middle pose, the desktop's, is
+// not panned.
+const MOON_EDGE = new Vector3(130 - PLANE.width / 2, PLANE.height / 2 - 31.5, LAYERS[0]!.z - FRONT_Z);
+const CRITTER_EDGE = new Vector3(CRITTER_FEET[0] - 16 + 1 - PLANE.width / 2, PLANE.height / 2 - (CRITTER_FEET[1] - 16), 0);
+const MOON_EDGE_MIDDLE = cssOffsetX(MOON_EDGE, swayAt(0));
+// CSS pixels kept between either edge and the edge of the canvas
+const FRAMING_MARGIN = 4;
+
+/** How far the picture pans left under `pose` on a box `width` CSS pixels wide, in whole CSS pixels. */
+function framingShift(width: number, pose: StackPose): number {
+  const half = width / 2 - FRAMING_MARGIN;
+  if (MOON_EDGE_MIDDLE <= half) return 0;
+  const need = cssOffsetX(MOON_EDGE, pose) - half;
+  const room = half + cssOffsetX(CRITTER_EDGE, pose);
+  return Math.round(Math.max(0, Math.min(need, room)));
 }
 
 function labelPalette(): DataTexture {
@@ -263,7 +317,7 @@ export async function mount(box: HTMLElement, env: SceneEnv): Promise<SceneHandl
       pixelZoom: ZOOM,
       distanceToProjectionPlane: CAMERA_DISTANCE - FRONT_Z,
       // the stack lies within 300 artwork pixels of the point the camera turns about: a narrow range
-      // of depth, fine enough for a label a quarter pixel in front of its plate
+      // of depth, fine enough for the ground a quarter pixel behind the critter
       near: 100,
       far: 4000,
     });
@@ -319,8 +373,7 @@ export async function mount(box: HTMLElement, env: SceneEnv): Promise<SceneHandl
     );
     stage.scene.add(critter);
 
-    // the flat colour of the scene — the frames of the planes, the plates of the labels and the pink
-    // ground —, collected as quads and drawn as one mesh once the labels have measured their plates
+    // the flat colour of the scene — the frames of the planes and the pink ground —, one mesh
     const quads: Quad[] = [];
     const left = -PLANE.width / 2;
     const bottom = -PLANE.height / 2;
@@ -330,7 +383,7 @@ export async function mount(box: HTMLElement, env: SceneEnv): Promise<SceneHandl
       planeFrame(quads, z - FRONT_Z, i === 0 ? FRAME.sky : FRAME.color, i === 0 ? 0 : FRAME.dash);
     });
     // a hair behind the critter's plane, so that the two never fight over a pixel
-    quads.push({color: GROUND.color, x0: left, y0: bottom, x1: -left, y1: bottom + GROUND.height, z: -LABEL.lift});
+    quads.push({color: GROUND.color, x0: left, y0: bottom, x1: -left, y1: bottom + GROUND.height, z: -0.25});
 
     const palette = labelPalette();
     parts.onDispose(() => palette.dispose());
@@ -359,29 +412,46 @@ export async function mount(box: HTMLElement, env: SceneEnv): Promise<SceneHandl
 
     // --- the labels -------------------------------------------------------------------------------
 
-    const labels = parts.keep(new FeatureSprites(LabelKind, {capacity: 96, textures: {colorMap: fontPage, palette}, ...CUT_OUT}));
-    stage.scene.add(labels);
+    // In the sway the camera looks at the stack from below (rx above 0 tilts its top away), so a back
+    // plane's top edge, and the label above it, sinks behind the planes in front; no gap above the
+    // planes clears them over the whole sway. So the labels lie on their planes and turn with them,
+    // and are drawn after the scene without the depth test: each plate, then its text, back to front.
+    // Two plates never cover each other over the sway and the four corners of the hover — only
+    // face-on, in passing, where the nearer label is drawn over the farther one
+    const plateMaterial = new MeshBasicMaterial({vertexColors: true, ...ON_TOP});
+    parts.onDispose(() => plateMaterial.dispose());
     const plateBottom = PLANE.height / 2 + LABEL.gap;
     LAYERS.forEach(({file, z}, i) => {
       const text = labelText(file, z);
       const planeZ = z - FRONT_Z;
       const {width} = layoutText(font, text, {scale: LABEL.scale});
       const plateWidth = width + 2 * LABEL.padX;
-      quads.push({
+      const plateQuad = {
         color: PLATES[file]!,
         x0: left,
         y0: plateBottom,
         x1: left + plateWidth,
         y1: plateBottom + LABEL.height,
         z: planeZ,
-      });
+      };
+      const plate = new Mesh(quadsGeometry([plateQuad]), plateMaterial);
+      plate.renderOrder = 1 + 2 * i;
+      stage.scene.add(plate);
+      parts.onDispose(() => plate.geometry.dispose());
+
+      const glyphs = parts.keep(
+        new FeatureSprites(LabelKind, {capacity: text.length, textures: {colorMap: fontPage, palette}, ...ON_TOP}),
+      );
+      glyphs.renderOrder = 2 + 2 * i;
+      stage.scene.add(glyphs);
       // the line box of the font is 10 pixels of the font high, the letters with their descenders in
       // its rows 0 … 7: the box one pixel of the font below the top of the plate centres them on it
       const top = plateBottom + LABEL.height - LABEL.scale;
-      const glyphs = writeText(labels, font, text, {x: left + LABEL.padX, y: top, z: planeZ + LABEL.lift, scale: LABEL.scale});
-      for (const glyph of glyphs) glyph.paletteRow = i + 1;
+      for (const glyph of writeText(glyphs, font, text, {x: left + LABEL.padX, y: top, z: planeZ, scale: LABEL.scale})) {
+        glyph.paletteRow = i + 1;
+      }
+      glyphs.update();
     });
-    labels.update();
 
     const flat = new Mesh(quadsGeometry(quads), new MeshBasicMaterial({vertexColors: true}));
     stage.scene.add(flat);
@@ -419,25 +489,27 @@ export async function mount(box: HTMLElement, env: SceneEnv): Promise<SceneHandl
       return layers.takeChanged() || critterChanged;
     });
 
-    // the camera orbits the point z 0 of the labels at CAMERA_DISTANCE: the inverse of the turn the
-    // pose gives the stack, as CSS rotateX(rx) rotateY(ry) turned the planes of the board
-    const turn = new Euler(0, 0, 0, 'XYZ');
-    const orbit = new Quaternion();
-    const placeCamera = () => {
+    const placeCamera = (width: number, height: number) => {
       const camera = stage.camera;
       if (camera === undefined) return;
-      turn.set(-pose.rx * DEG, pose.ry * DEG, 0);
-      orbit.setFromEuler(turn).invert();
-      camera.position.set(0, 0, CAMERA_DISTANCE).applyQuaternion(orbit);
-      camera.position.z -= FRONT_Z;
-      camera.quaternion.copy(orbit);
+      orbitCamera(pose, camera.position, camera.quaternion);
+      // the framing of a narrow box: the whole picture shifted, the perspective left as it is
+      const shift = framingShift(width, pose);
+      if (camera instanceof PerspectiveCamera) {
+        const view = camera.view;
+        if (shift === 0) {
+          if (view?.enabled) camera.clearViewOffset();
+        } else if (!view?.enabled || view.offsetX !== shift || view.fullWidth !== width || view.fullHeight !== height) {
+          camera.setViewOffset(width, height, shift, 0, width, height);
+        }
+      }
     };
 
     let shown = false;
     display.onRenderFrame((frame) => {
       sr.resize(frame.width, frame.height, frame.pixelRatio);
       sr.updateFrame(frame.now, frame.deltaTime, frame.frameNo);
-      placeCamera();
+      placeCamera(frame.width, frame.height);
       if (frames!.shouldDraw(frame)) {
         layers.update();
         critter.update();
