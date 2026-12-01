@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {describe, it} from 'node:test';
 import {fileURLToPath} from 'node:url';
+import {SITE_ORIGIN} from '../agentPackage/siteOrigin.mjs';
 import {demosDir} from './lookbookDemos.mjs';
 
 // The lookbook app is the site: Astro serves it from the root, and the lookbook itself lives
@@ -43,6 +44,10 @@ describe('the BASE_URL matcher', () => {
 describe('the base of the lookbook site', () => {
   it('serves the site from the root', () => {
     assert.match(config, /^\s*base:\s*'\/',?\s*$/m);
+  });
+
+  it('the site origin of the config is the origin the package links', () => {
+    assert.match(config, new RegExp(`^\\s*site:\\s*'${SITE_ORIGIN.replace(/[.]/g, '\\.')}',?\\s*$`, 'm'));
   });
 
   it('sends the root to the lookbook until the landing page exists', () => {

@@ -15,6 +15,8 @@ const siteRoots = {
 
 // https://astro.build/config
 export default defineConfig({
+  // the origin the agent package links its pages from (`scripts/agentPackage/siteOrigin.mjs`)
+  site: 'https://twopoint5d.dev',
   base: '/',
   // holds the root until the landing page takes it over
   redirects: {'/': '/lookbook/'},
