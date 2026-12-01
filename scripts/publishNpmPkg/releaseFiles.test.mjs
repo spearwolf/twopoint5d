@@ -19,6 +19,7 @@ describe('releaseFiles', () => {
     for (const d of [ws, project, dist]) {
       fs.mkdirSync(d);
     }
+    agentFiles();
   });
 
   afterEach(() => {
@@ -27,6 +28,21 @@ describe('releaseFiles', () => {
 
   function touch(...segments) {
     fs.writeFileSync(path.join(...segments), '');
+  }
+
+  /** Writes the agent files of a complete package root, plus the `guides.json` that lists its guides. */
+  function agentFiles(guides = ['display.md', 'sprites.md']) {
+    fs.mkdirSync(path.join(project, 'docs'), {recursive: true});
+    fs.writeFileSync(path.join(project, 'docs', 'guides.json'), JSON.stringify(guides));
+    fs.mkdirSync(path.join(dist, 'catalog'), {recursive: true});
+    fs.mkdirSync(path.join(dist, 'docs'), {recursive: true});
+    fs.mkdirSync(path.join(dist, 'skills', 'using-twopoint5d'), {recursive: true});
+    touch(dist, 'CAPABILITIES.md');
+    touch(dist, 'catalog', 'topics.yaml');
+    touch(dist, 'skills', 'using-twopoint5d', 'SKILL.md');
+    for (const guide of guides) {
+      touch(dist, 'docs', guide);
+    }
   }
 
   function files() {
@@ -80,6 +96,25 @@ describe('releaseFiles', () => {
   it('every missing file is named in one message', () => {
     assert.throws(files, {
       message: `${path.join(ws, 'LICENSE')}, ${path.join(project, 'CHANGELOG.md')}, ${path.join(project, 'README.md')} do not exist`,
+    });
+  });
+
+  it('a package without CAPABILITIES.md is refused', () => {
+    touch(ws, 'LICENSE');
+    touch(project, 'CHANGELOG.md');
+    touch(project, 'README.md');
+    fs.rmSync(path.join(dist, 'CAPABILITIES.md'));
+    assert.throws(files, {message: `${path.join(dist, 'CAPABILITIES.md')} does not exist`});
+  });
+
+  it('every missing guide is named', () => {
+    touch(ws, 'LICENSE');
+    touch(project, 'CHANGELOG.md');
+    touch(project, 'README.md');
+    fs.rmSync(path.join(dist, 'docs', 'display.md'));
+    fs.rmSync(path.join(dist, 'docs', 'sprites.md'));
+    assert.throws(files, {
+      message: `${path.join(dist, 'docs', 'display.md')}, ${path.join(dist, 'docs', 'sprites.md')} do not exist`,
     });
   });
 });

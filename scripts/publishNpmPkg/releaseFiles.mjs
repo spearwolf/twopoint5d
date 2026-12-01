@@ -6,9 +6,11 @@ import path from 'node:path';
  * each as `{src, dst}`: the license from the workspace root, the changelog and the
  * readme from the project directory — `README-pkg.md` if there is one, `README.md`
  * otherwise — and a workspace `.npmrc` if there is one, first. Throws with every
- * missing source path when the license, the changelog or the readme is absent: a
- * published version is immutable on npm, so a release without them cannot be repaired
- * by anything but a new version.
+ * missing path when the license, the changelog or the readme is absent, or when the
+ * package root lacks an agent file: `CAPABILITIES.md`, `catalog/topics.yaml`,
+ * `skills/using-twopoint5d/SKILL.md` or a `docs/<guide>` for each name in the
+ * project's `docs/guides.json`. A published version is immutable on npm, so a release
+ * without them cannot be repaired by anything but a new version.
  */
 export function releaseFiles({workspaceRoot, projectRoot, packageRoot}) {
   const readmePkg = path.resolve(projectRoot, 'README-pkg.md');
@@ -20,7 +22,18 @@ export function releaseFiles({workspaceRoot, projectRoot, packageRoot}) {
     {src: readme, dst: path.resolve(packageRoot, 'README.md')},
   ];
 
-  const missing = required.filter(({src}) => !fs.existsSync(src)).map(({src}) => src);
+  const guidesJson = path.resolve(projectRoot, 'docs', 'guides.json');
+  const guides = fs.existsSync(guidesJson) ? JSON.parse(fs.readFileSync(guidesJson, 'utf8')) : [];
+  const agentFiles = [
+    path.resolve(packageRoot, 'CAPABILITIES.md'),
+    path.resolve(packageRoot, 'skills', 'using-twopoint5d', 'SKILL.md'),
+    path.resolve(packageRoot, 'catalog', 'topics.yaml'),
+    ...guides.map((guide) => path.resolve(packageRoot, 'docs', guide)),
+  ];
+
+  const missing = [...required.map(({src}) => src), ...(fs.existsSync(guidesJson) ? [] : [guidesJson]), ...agentFiles].filter(
+    (file) => !fs.existsSync(file),
+  );
   if (missing.length > 0) {
     throw new Error(`${missing.join(', ')} ${missing.length === 1 ? 'does' : 'do'} not exist`);
   }
