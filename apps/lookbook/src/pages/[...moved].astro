@@ -1,0 +1,14 @@
+---
+// The old URL of a page that moved: GitHub Pages serves no redirects, so each entry of
+// movedPages.json leaves a static stub at its `from` that sends the visitor on to its `to`.
+import movedPages from '../site/movedPages.json';
+import {type Moved, movedStubs, stubHtml} from '../site/urlContract';
+
+export function getStaticPaths() {
+  return movedStubs(movedPages as Moved[]);
+}
+
+const {to} = Astro.props;
+---
+
+<Fragment set:html={stubHtml(to)} />

@@ -34,6 +34,7 @@ export default defineConfig({
         'src/demos/stage-masks/TransitionCycler.ts',
         'src/site/atlas.ts',
         'src/site/siteLinks.ts',
+        'src/site/urlContract.ts',
         'src/try/classifyDrop.ts',
         'src/try/guessGrid.ts',
         'src/try/palette.ts',

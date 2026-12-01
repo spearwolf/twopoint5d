@@ -3,6 +3,7 @@ import {satteri} from '@astrojs/markdown-satteri';
 import tailwindcss from '@tailwindcss/vite';
 import {defineConfig} from 'astro/config';
 import {siteLinks} from './src/site/siteLinks.js';
+import {urlContract} from './src/site/urlContractIntegration.js';
 
 process.env.ASTRO_TELEMETRY_DISABLED = '1';
 
@@ -20,6 +21,8 @@ export default defineConfig({
   base: '/',
   // holds the root until the landing page takes it over
   redirects: {'/': '/lookbook/'},
+  // every URL a published package linked to stays a page of the site (src/site/urlContract.ts)
+  integrations: [urlContract()],
   markdown: {
     // the guides and the catalog link each other as files; the site serves them as pages
     processor: satteri({mdastPlugins: [siteLinks(siteRoots)]}),

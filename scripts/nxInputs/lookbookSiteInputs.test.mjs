@@ -47,6 +47,17 @@ for (const target of ['build', 'typecheck']) {
   });
 }
 
+// The URL contract of the site (`apps/lookbook/src/site/urlContractIntegration.ts`) reads the
+// README the library publishes, for the site URLs it links to; the rest of what it reads of the
+// library is its dist/, which reaches the build through `dependentTasksOutputFiles`.
+it('the README the URL contract reads is an input of lookbook:build', () => {
+  const inputs = new Set(targetInputs('lookbook:build'));
+  assert.ok(
+    inputs.has('packages/twopoint5d/README-pkg.md'),
+    'the URL contract reads packages/twopoint5d/README-pkg.md, but it is no input of lookbook:build, so a new link in it leaves an old verdict in the Nx cache; add it to the inputs of the target in apps/lookbook/project.json',
+  );
+});
+
 // The modules in `src/site/` import the guide list and the catalog vocabulary from outside the
 // app. The specs of the app replay from the Nx cache as long as their inputs hash the same, so
 // a changed guides.json or vocabulary file has to be an input of `test` and `coverage` too.
