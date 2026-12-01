@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>twopoint5d — Beton-Zine desktop</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&amp;family=Rubik+Wet+Paint&amp;family=Bangers&amp;family=Allerta+Stencil&amp;family=Special+Elite&amp;family=Permanent+Marker&amp;family=IBM+Plex+Mono:wght@500;700&amp;display=swap">
+<style>
+body{margin:0;background:#1c1c21}
+a{color:#b6ff3b}a:hover{color:#ff3d8b}
+.wall{background-image:radial-gradient(circle at center,rgba(255,255,255,.05) .9px,transparent 1.4px),radial-gradient(circle at center,rgba(0,0,0,.35) 1px,transparent 1.6px);background-size:6px 6px,11px 11px;background-position:0 0,3px 5px}
+.xerox{background-image:radial-gradient(circle at center,rgba(17,17,17,.18) .8px,transparent 1.3px);background-size:5px 5px}
+.torn{clip-path:polygon(0 4%,7% 0,15% 3%,24% 0,33% 4%,44% 1%,55% 4%,66% 0,77% 3%,88% 0,100% 3%,98% 95%,90% 100%,79% 96%,68% 100%,56% 97%,44% 100%,33% 96%,21% 100%,10% 96%,0 100%)}
+.ht{background-image:radial-gradient(circle at center,rgba(255,61,139,.5) 1.2px,transparent 1.8px);background-size:9px 9px}
+.tail{position:absolute;left:40px;bottom:-18px;width:28px;height:28px;background:#f5f5f0;border-right:3px solid #000;border-bottom:3px solid #000;transform:rotate(35deg) skewX(10deg)}
+@keyframes scroller{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@keyframes sine{0%,100%{transform:translateY(-22px)}50%{transform:translateY(22px)}}
+.track{display:inline-flex;white-space:nowrap;animation:scroller 22s linear infinite}
+.sl{display:inline-block;animation:sine 1.4s ease-in-out infinite}
+.stage{touch-action:pan-y;cursor:grab}
+.chip{display:inline-flex;align-items:center;min-height:52px;padding:0 16px;text-decoration:none;font-size:18px}
+.thumb{flex:0 0 auto;display:block;width:236px;border:4px solid #000;text-decoration:none}
+.thumb img{display:block;width:236px;height:165px;object-fit:cover}
+.thumb span{display:block;padding:7px 10px;font-family:'IBM Plex Mono',monospace;font-size:12px}
+.lbl{position:absolute;left:-2px;top:-26px;padding:3px 8px;color:#000;font-family:'IBM Plex Mono',monospace;font-size:12px;white-space:nowrap}
+</style>
+</helmet>
+<div class="wall" style="width: 1440px; height: 2560px; box-sizing: border-box; background-color: #1c1c21; color: #f5f5f0; font-family: 'Special Elite', monospace; position: relative; overflow: hidden">
+
+<nav aria-label="site" style="position: absolute; right: 0; top: 0; z-index: 5; display: flex; background: #000; font-family: 'IBM Plex Mono', monospace; font-weight: 700; font-size: 15px">
+<a href="#atlas" style="display: flex; align-items: center; min-height: 52px; padding: 0 16px; text-decoration: none">[atlas]</a>
+<a href="#lookbook" style="display: flex; align-items: center; min-height: 52px; padding: 0 16px; text-decoration: none">[lookbook]</a>
+<a href="#docs" style="display: flex; align-items: center; min-height: 52px; padding: 0 16px; text-decoration: none">[docs]</a>
+<a href="#try" style="display: flex; align-items: center; min-height: 52px; padding: 0 20px; background: #ff3d8b; color: #000; text-decoration: none">[try]</a>
+</nav>
+
+<a href="#top" style="position: absolute; left: -262px; top: 330px; width: 640px; height: 153px; transform: rotate(-90deg); z-index: 3; display: block"><img src="/_blob/fe55d8ebbdbb551919cd0dd1baf3dd6d" alt="twopoint5d" style="display: block; width: 640px; height: 153px"></a>
+<div style="position: absolute; left: 0; top: 0; width: 8px; height: 760px; background: #b6ff3b" aria-hidden="true"></div>
+
+<section style="position: absolute; left: 190px; top: 70px; width: 720px">
+<p style="margin: 0 0 10px; font-family: 'IBM Plex Mono', monospace; font-size: 15px; letter-spacing: 2px; color: #b6ff3b">// 2.5D ON THREE.JS</p>
+<h1 style="margin: 0; font-family: 'Anton', sans-serif; font-weight: 400; font-size: 168px; line-height: .86; letter-spacing: -2px">
+<span style="display: block; color: #f5f5f0">FLAT ART.</span>
+<span style="display: block; color: transparent; -webkit-text-stroke: 4px #ff3d8b">DEEP</span>
+<span style="display: block; color: #ff3d8b">SPACE.</span>
+</h1>
+</section>
+
+<div style="position: absolute; left: 520px; top: 560px; z-index: 4; transform: rotate(9deg)">
+<img src="/_blob/3f0036771b9fb60d0214c9ef436986ce" alt="Two Point 5D .js" style="display: block; width: 360px; height: 76px; filter: drop-shadow(6px 7px 0 #000)">
+</div>
+
+<section class="stage" onPointerMove="{{ turn }}" onPointerLeave="{{ release }}" onPointerCancel="{{ release }}" style="position: absolute; left: 820px; top: 70px; width: 620px; height: 620px; perspective: 1300px">
+<div style="position: absolute; left: 110px; top: 150px; width: 400px; height: 272px; transform-style: preserve-3d; transform: {{ stageTransform }}">
+<div style="position: absolute; inset: 0; transform: translateZ(-320px); background: #2a1440; border: 2px solid #f5f5f0">
+<svg viewBox="0 0 50 34" width="396" height="268" shape-rendering="crispEdges" aria-hidden="true" style="display: block"><rect x="36" y="5" width="6" height="6" fill="#b6ff3b"></rect><rect x="35" y="6" width="8" height="4" fill="#b6ff3b"></rect><rect x="38" y="6" width="2" height="2" fill="#6fae1a"></rect><rect x="6" y="8" width="1" height="1" fill="#f5f5f0"></rect><rect x="18" y="4" width="1" height="1" fill="#f5f5f0"></rect><rect x="27" y="12" width="1" height="1" fill="#ff3d8b"></rect></svg>
+<span class="lbl" style="background: #f5f5f0">sky.png · z −210</span>
+</div>
+<div style="position: absolute; inset: 0; transform: translateZ(-185px); border: 2px dashed rgba(245,245,240,.55)">
+<svg viewBox="0 0 50 34" width="396" height="268" shape-rendering="crispEdges" aria-hidden="true" style="display: block"><rect x="0" y="18" width="8" height="16" fill="#4a2672"></rect><rect x="8" y="13" width="5" height="21" fill="#4a2672"></rect><rect x="13" y="20" width="9" height="14" fill="#4a2672"></rect><rect x="30" y="16" width="6" height="18" fill="#4a2672"></rect><rect x="36" y="11" width="6" height="23" fill="#4a2672"></rect><rect x="42" y="19" width="8" height="15" fill="#4a2672"></rect></svg>
+<span class="lbl" style="background: #b6ff3b">city-far.png · z −120</span>
+</div>
+<div style="position: absolute; inset: 0; transform: translateZ(-46px); border: 2px dashed rgba(245,245,240,.55)">
+<svg viewBox="0 0 50 34" width="396" height="268" shape-rendering="crispEdges" aria-hidden="true" style="display: block"><rect x="0" y="22" width="11" height="12" fill="#0a0a0a"></rect><rect x="11" y="17" width="5" height="17" fill="#0a0a0a"></rect><rect x="26" y="20" width="10" height="14" fill="#0a0a0a"></rect><rect x="40" y="15" width="10" height="19" fill="#0a0a0a"></rect><rect x="3" y="25" width="1" height="1" fill="#ff3d8b"></rect><rect x="13" y="20" width="1" height="1" fill="#b6ff3b"></rect><rect x="43" y="19" width="1" height="1" fill="#ff3d8b"></rect><rect x="46" y="24" width="1" height="1" fill="#ffd400"></rect></svg>
+<span class="lbl" style="background: #ff3d8b">city-near.png · z −30</span>
+</div>
+<div style="position: absolute; inset: 0; transform: translateZ(108px); border: 2px dashed rgba(245,245,240,.55)">
+<div style="position: absolute; left: 0; right: 0; bottom: 0; height: 40px; background: #ff3d8b"></div>
+<div style="position: absolute; left: 120px; top: 50px">
+<dc-import name="Critter" size="128" frame="{{ frame }}" blink="{{ blink }}" o="#000000" b="#b6ff3b" h="#e6ffb8" w="#f5f5f0" p="#ff3d8b" hint-size="160px,160px"></dc-import>
+</div>
+<span class="lbl" style="background: #ffd400">critter.aseprite · z 70</span>
+</div>
+</div>
+<p style="position: absolute; left: 20px; bottom: 30px; margin: 0; max-width: 360px; font-family: 'Permanent Marker', cursive; font-size: 24px; line-height: 1.2; color: #b6ff3b; transform: rotate(-3deg)">← flat layers, real depth. the camera moves, the art stays art.</p>
+<p style="position: absolute; right: 24px; top: 70px; margin: 0; font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: #a9a9a2; text-align: right">fig. 1 — one scene,<br>four PNGs, one camera<br><span style="color: #b6ff3b">↔ hover to turn</span></p>
+</section>
+
+<div style="position: absolute; left: -60px; top: 760px; width: 1560px; height: 120px; overflow: hidden; background: #000; transform: rotate(-3deg); font-family: 'Anton', sans-serif; font-size: 46px; letter-spacing: 2px; color: #f5f5f0" role="img" aria-label="2D art, 3D space, three.js, no pipeline">
+<div class="track" style="position: absolute; left: 0; top: 30px">
+<sc-for list="{{ letters }}" as="l" hint-placeholder-count="120"><span class="sl" style="animation-delay: {{ l.delay }}; color: {{ l.color }}">{{ l.ch }}</span></sc-for>
+</div>
+</div>
+
+<div aria-hidden="true" style="position: absolute; left: 1210px; top: 682px; z-index: 6; transform: rotate(-3deg)">
+<div style="position: absolute; left: 22px; top: 76px; width: 50px; height: 8px; border-radius: 50%; background: rgba(255,255,255,.18)"></div>
+<dc-import name="Critter" size="64" frame="{{ frame }}" o="#000000" b="#ffd400" h="#fff2a8" w="#f5f5f0" p="#ff3d8b" hint-size="96px,96px"></dc-import>
+</div>
+
+<section class="torn xerox" style="position: absolute; left: 140px; top: 960px; width: 500px; box-sizing: border-box; padding: 34px 30px 38px; background-color: #e4e1da; color: #111; transform: rotate(1.5deg)">
+<p style="margin: 0; font-size: 21px; line-height: 1.55">twopoint5d sets flat art into a real three.js scene: sprites, billboards, parallax layers, and cameras that move through them. 2.5D, staged, not faked.</p>
+<p style="margin: 18px 0 0; font-family: 'IBM Plex Mono', monospace; font-weight: 700; font-size: 17px; background: #111; color: #f5f5f0; display: inline-block; padding: 10px 14px"><span style="color: #ff3d8b">$ </span>npm i @spearwolf/twopoint5d</p>
+</section>
+
+<section style="position: absolute; left: 110px; top: 1250px; width: 560px; display: flex; flex-wrap: wrap; gap: 12px">
+<a class="chip" href="#have-grid" style="background: #e4e1da; color: #111; transform: rotate(-2deg)">grid sheet</a>
+<a class="chip" href="#have-aseprite" style="background: #ff3d8b; color: #000; transform: rotate(2deg)">Aseprite</a>
+<a class="chip" href="#have-atlas" style="border: 2px solid #f5f5f0; color: #f5f5f0; transform: rotate(-1deg)">TexturePacker</a>
+<a class="chip" href="#have-layers" style="background: #000; color: #b6ff3b; transform: rotate(1.5deg)">layered art</a>
+<a class="chip" href="#have-8dir" style="background: #e4e1da; color: #111; transform: rotate(-2.5deg)">8 directions</a>
+<a class="chip" href="#have-glb" style="border: 2px solid #f5f5f0; color: #f5f5f0; transform: rotate(1deg)">GLB</a>
+<a class="chip" href="#have-font" style="background: #b6ff3b; color: #000; transform: rotate(-1.5deg)">bitmap font</a>
+</section>
+
+<section id="try" style="position: absolute; left: 720px; top: 960px; width: 680px; height: 520px">
+<p style="position: absolute; left: 30px; top: 0; margin: 0; font-family: 'Permanent Marker', cursive; font-size: 34px; color: #ff3d8b; transform: rotate(-4deg)">got assets?</p>
+<h2 style="position: absolute; left: 0; top: 42px; margin: 0; font-family: 'Rubik Wet Paint', cursive; font-weight: 400; font-size: 76px; line-height: 1; color: #b6ff3b; transform: rotate(-5deg); white-space: nowrap">bring them to life.</h2>
+<div style="position: absolute; left: 40px; top: 160px; width: 440px; height: 300px; border: 5px solid #000; outline: 5px solid #f5f5f0; background: #2a1440; overflow: hidden; transform: rotate(2deg)">
+<div class="ht" style="position: absolute; right: -50px; bottom: -50px; width: 220px; height: 220px; border-radius: 50%" aria-hidden="true"></div>
+<div style="position: absolute; left: 0; right: 0; bottom: 0; height: 50px; background: #ff3d8b"></div>
+<div style="position: absolute; left: 30px; top: 100px">
+<dc-import name="Critter" size="128" frame="{{ frame }}" blink="{{ blink }}" o="#000000" b="#b6ff3b" h="#e6ffb8" w="#f5f5f0" p="#ff3d8b" hint-size="160px,160px"></dc-import>
+</div>
+<div style="position: absolute; left: 200px; top: 36px; max-width: 200px; padding: 12px 14px; background: #f5f5f0; color: #000; border: 3px solid #000; border-radius: 50% / 40%; font-family: 'Bangers', cursive; font-size: 24px; line-height: 1.1; text-align: center">drop your sprites here, human.<span class="tail" aria-hidden="true"></span></div>
+</div>
+<a href="#try" style="position: absolute; right: 0; top: 400px; display: flex; align-items: center; gap: 12px; min-height: 76px; padding: 0 30px; background: #b6ff3b; color: #000; border: 3px solid #000; text-decoration: none; font-family: 'Allerta Stencil', sans-serif; font-size: 32px; transform: rotate(-3deg); box-shadow: -8px 8px 0 #ff3d8b">DROP YOUR FILES →</a>
+<p style="position: absolute; left: 60px; top: 500px; margin: 0; max-width: 360px; font-size: 17px; line-height: 1.5; color: #d8d8d2">The Probierstube runs them on the spot. Nothing leaves your browser.</p>
+</section>
+
+<p aria-hidden="true" style="position: absolute; right: 60px; top: 1530px; z-index: 8; margin: 0; padding: 6px 12px; background: #000; font-family: 'Permanent Marker', cursive; font-size: 20px; color: #ffd400; transform: rotate(3deg)">one sprite sheet, a whole horde →</p>
+
+<section id="lookbook-strip" style="position: absolute; left: 0; top: 1620px; width: 1440px">
+<h2 style="margin: 0 0 0 110px; font-family: 'Anton', sans-serif; font-weight: 400; font-size: 120px; line-height: 1; color: transparent; -webkit-text-stroke: 3px #f5f5f0">LOOKBOOK</h2>
+<p style="position: absolute; left: 600px; top: 64px; margin: 0; font-family: 'Permanent Marker', cursive; font-size: 30px; color: #b6ff3b; transform: rotate(-5deg)">49 demos. live.</p>
+<div style="display: flex; gap: 18px; overflow-x: auto; padding: 26px 40px 22px 110px">
+<a class="thumb" href="#demo-stage-art-machine" style="background: #000; transform: rotate(-2deg)"><img src="/_blob/3a182ba8e411ec727040b0fc501bcde5" alt="stage-art-machine demo"><span style="color: #f5f5f0">stage-art-machine</span></a>
+<a class="thumb" href="#demo-boomer-shooter-corridor" style="background: #ff3d8b; transform: rotate(1.5deg)"><img src="/_blob/63332499317afb969993e74868b3639f" alt="boomer-shooter-corridor demo"><span style="color: #000">boomer-shooter-corridor</span></a>
+<a class="thumb" href="#demo-cardboard-parade" style="background: #000; transform: rotate(-1deg)"><img src="/_blob/c4104faa7c77693176f83ec5983eebe0" alt="cardboard-parade demo"><span style="color: #f5f5f0">cardboard-parade</span></a>
+<a class="thumb" href="#demo-stage-masks-heat-haze" style="background: #b6ff3b; transform: rotate(2deg)"><img src="/_blob/a450199d764420d9ab11b6fe11d46a3c" alt="stage-masks-heat-haze demo"><span style="color: #000">stage-masks-heat-haze</span></a>
+<a class="thumb" href="#demo-platformer" style="background: #000; transform: rotate(-1.5deg)"><img src="/_blob/38709aa6305ff5e6ac6dfc183fa92e2a" alt="platformer demo"><span style="color: #f5f5f0">platformer</span></a>
+<a href="#lookbook" style="flex: 0 0 auto; display: flex; align-items: center; justify-content: center; width: 170px; border: 4px dashed #f5f5f0; color: #f5f5f0; text-decoration: none; font-family: 'Anton', sans-serif; font-size: 34px; text-align: center; line-height: 1.1">+44<br>more →</a>
+</div>
+</section>
+
+<section style="position: absolute; left: 0; top: 2020px; width: 1440px; display: grid; grid-template-columns: 1fr 1fr 1fr; border-top: 5px solid #f5f5f0; border-bottom: 5px solid #f5f5f0">
+<a id="atlas" href="#atlas" style="display: flex; align-items: center; gap: 18px; height: 170px; padding-left: 110px; text-decoration: none; color: #f5f5f0"><span style="font-family: 'Anton', sans-serif; font-size: 150px; line-height: 1; color: transparent; -webkit-text-stroke: 3px #ff3d8b">01</span><span><span style="display: block; font-family: 'Anton', sans-serif; font-size: 40px">ATLAS</span><span style="display: block; font-size: 16px; line-height: 1.4; color: #d8d8d2">every feature, what it is for</span></span></a>
+<a id="lookbook" href="#lookbook" style="display: flex; align-items: center; justify-content: center; gap: 18px; height: 170px; background: #f5f5f0; color: #000; text-decoration: none"><span style="font-family: 'Anton', sans-serif; font-size: 150px; line-height: 1; color: #ff3d8b">02</span><span><span style="display: block; font-family: 'Anton', sans-serif; font-size: 40px">LOOKBOOK</span><span style="display: block; font-size: 16px; line-height: 1.4">the demos, live</span></span></a>
+<a id="docs" href="#docs" style="display: flex; align-items: center; gap: 18px; height: 170px; padding-left: 60px; text-decoration: none; color: #f5f5f0"><span style="font-family: 'Anton', sans-serif; font-size: 150px; line-height: 1; color: transparent; -webkit-text-stroke: 3px #b6ff3b">03</span><span><span style="display: block; font-family: 'Anton', sans-serif; font-size: 40px">DOCS</span><span style="display: block; font-size: 16px; line-height: 1.4; color: #d8d8d2">the guides</span></span></a>
+</section>
+
+<section style="position: absolute; left: 240px; top: 2250px; width: 1000px; box-sizing: border-box; padding: 34px 50px 38px; background: #ff3d8b; color: #000; transform: rotate(1.5deg); display: flex; align-items: center; gap: 40px">
+<p style="margin: 0; flex: 0 0 auto; font-family: 'Anton', sans-serif; font-size: 96px; line-height: .9">NO SPLASH<br>SCREEN.</p>
+<p style="margin: 0; font-size: 19px; line-height: 1.5">No editor to install. No launcher, no seat license, no export button. Your game is a web page — and so is this one.</p>
+</section>
+
+<footer style="position: absolute; left: 0; bottom: 0; width: 1440px; height: 90px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 60px 0 110px; box-sizing: border-box; font-family: 'IBM Plex Mono', monospace; font-size: 14px; line-height: 1.4; color: #a9a9a2">
+<span>this page is rendered with twopoint5d.</span>
+<a href="#github" aria-label="twopoint5d on GitHub" style="display: inline-flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 18px; background: #000; color: #f5f5f0; text-decoration: none; font-weight: 700; font-size: 15px"><svg width="22" height="22" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.290 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.130-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.870 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"></path></svg>GitHub</a>
+</footer>
+
+<svg aria-hidden="true" width="1440" height="2560" viewBox="0 0 1440 2560" shape-rendering="crispEdges" style="position: absolute; left: 0; top: 0; z-index: 7; pointer-events: none"><defs><g id="hc"><rect x="5" y="0" width="6" height="1" fill="#000"></rect><rect x="3" y="1" width="2" height="1" fill="#000"></rect><rect x="5" y="1" width="6" height="1" fill="currentColor"></rect><rect x="11" y="1" width="2" height="1" fill="#000"></rect><rect x="2" y="2" width="1" height="1" fill="#000"></rect><rect x="3" y="2" width="1" height="1" fill="currentColor"></rect><rect x="4" y="2" width="2" height="1" fill="currentColor"></rect><rect x="4" y="2" width="2" height="1" fill="#fff" fill-opacity=".55"></rect><rect x="6" y="2" width="7" height="1" fill="currentColor"></rect><rect x="13" y="2" width="1" height="1" fill="#000"></rect><rect x="1" y="3" width="1" height="1" fill="#000"></rect><rect x="2" y="3" width="1" height="1" fill="currentColor"></rect><rect x="3" y="3" width="1" height="1" fill="currentColor"></rect><rect x="3" y="3" width="1" height="1" fill="#fff" fill-opacity=".55"></rect><rect x="4" y="3" width="1" height="1" fill="currentColor"></rect><rect x="5" y="3" width="6" height="1" fill="#f5f5f0"></rect><rect x="11" y="3" width="3" height="1" fill="currentColor"></rect><rect x="14" y="3" width="1" height="1" fill="#000"></rect><rect x="1" y="4" width="1" height="1" fill="#000"></rect><rect x="2" y="4" width="2" height="1" fill="currentColor"></rect><rect x="4" y="4" width="8" height="1" fill="#f5f5f0"></rect><rect x="12" y="4" width="2" height="1" fill="currentColor"></rect><rect x="14" y="4" width="1" height="1" fill="#000"></rect><rect x="0" y="5" width="1" height="1" fill="#000"></rect><rect x="1" y="5" width="2" height="1" fill="currentColor"></rect><rect x="3" y="5" width="4" height="1" fill="#f5f5f0"></rect><rect x="7" y="5" width="2" height="1" fill="#000"></rect><rect x="9" y="5" width="4" height="1" fill="#f5f5f0"></rect><rect x="13" y="5" width="2" height="1" fill="currentColor"></rect><rect x="15" y="5" width="1" height="1" fill="#000"></rect><rect x="0" y="6" width="1" height="1" fill="#000"></rect><rect x="1" y="6" width="2" height="1" fill="currentColor"></rect><rect x="3" y="6" width="4" height="1" fill="#f5f5f0"></rect><rect x="7" y="6" width="2" height="1" fill="#000"></rect><rect x="9" y="6" width="4" height="1" fill="#f5f5f0"></rect><rect x="13" y="6" width="2" height="1" fill="currentColor"></rect><rect x="15" y="6" width="1" height="1" fill="#000"></rect><rect x="0" y="7" width="1" height="1" fill="#000"></rect><rect x="1" y="7" width="3" height="1" fill="currentColor"></rect><rect x="4" y="7" width="8" height="1" fill="#f5f5f0"></rect><rect x="12" y="7" width="3" height="1" fill="currentColor"></rect><rect x="15" y="7" width="1" height="1" fill="#000"></rect><rect x="0" y="8" width="1" height="1" fill="#000"></rect><rect x="1" y="8" width="4" height="1" fill="currentColor"></rect><rect x="5" y="8" width="6" height="1" fill="#f5f5f0"></rect><rect x="11" y="8" width="4" height="1" fill="currentColor"></rect><rect x="15" y="8" width="1" height="1" fill="#000"></rect><rect x="0" y="9" width="1" height="1" fill="#000"></rect><rect x="1" y="9" width="14" height="1" fill="currentColor"></rect><rect x="15" y="9" width="1" height="1" fill="#000"></rect><rect x="0" y="10" width="1" height="1" fill="#000"></rect><rect x="1" y="10" width="2" height="1" fill="currentColor"></rect><rect x="3" y="10" width="10" height="1" fill="#000"></rect><rect x="13" y="10" width="2" height="1" fill="currentColor"></rect><rect x="15" y="10" width="1" height="1" fill="#000"></rect><rect x="0" y="11" width="1" height="1" fill="#000"></rect><rect x="1" y="11" width="1" height="1" fill="currentColor"></rect><rect x="2" y="11" width="1" height="1" fill="#000"></rect><rect x="3" y="11" width="2" height="1" fill="#f5f5f0"></rect><rect x="5" y="11" width="1" height="1" fill="#000"></rect><rect x="6" y="11" width="2" height="1" fill="#f5f5f0"></rect><rect x="8" y="11" width="1" height="1" fill="#000"></rect><rect x="9" y="11" width="2" height="1" fill="#f5f5f0"></rect><rect x="11" y="11" width="1" height="1" fill="#000"></rect><rect x="12" y="11" width="1" height="1" fill="#f5f5f0"></rect><rect x="13" y="11" width="1" height="1" fill="#000"></rect><rect x="14" y="11" width="1" height="1" fill="currentColor"></rect><rect x="15" y="11" width="1" height="1" fill="#000"></rect><rect x="0" y="12" width="1" height="1" fill="#000"></rect><rect x="1" y="12" width="2" height="1" fill="currentColor"></rect><rect x="3" y="12" width="10" height="1" fill="#000"></rect><rect x="13" y="12" width="2" height="1" fill="currentColor"></rect><rect x="15" y="12" width="1" height="1" fill="#000"></rect><rect x="1" y="13" width="1" height="1" fill="#000"></rect><rect x="2" y="13" width="2" height="1" fill="currentColor"></rect><rect x="4" y="13" width="1" height="1" fill="#000"></rect><rect x="6" y="13" width="1" height="1" fill="#000"></rect><rect x="7" y="13" width="2" height="1" fill="currentColor"></rect><rect x="9" y="13" width="1" height="1" fill="#000"></rect><rect x="11" y="13" width="1" height="1" fill="#000"></rect><rect x="12" y="13" width="2" height="1" fill="currentColor"></rect><rect x="14" y="13" width="1" height="1" fill="#000"></rect><rect x="1" y="14" width="1" height="1" fill="#000"></rect><rect x="2" y="14" width="1" height="1" fill="currentColor"></rect><rect x="3" y="14" width="1" height="1" fill="#000"></rect><rect x="6" y="14" width="1" height="1" fill="#000"></rect><rect x="7" y="14" width="1" height="1" fill="currentColor"></rect><rect x="8" y="14" width="1" height="1" fill="#000"></rect><rect x="11" y="14" width="1" height="1" fill="#000"></rect><rect x="12" y="14" width="1" height="1" fill="currentColor"></rect><rect x="13" y="14" width="1" height="1" fill="#000"></rect><rect x="2" y="15" width="1" height="1" fill="#000"></rect><rect x="7" y="15" width="1" height="1" fill="#000"></rect><rect x="12" y="15" width="1" height="1" fill="#000"></rect></g></defs><path d="M1480 860 Q 1405 748 1330 900 Q 1255 788 1180 950 Q 1105 838 1030 990 Q 955 878 880 1030 Q 805 918 730 1075 Q 655 963 580 1110 Q 505 998 430 1150 Q 355 1038 280 1185 Q 205 1073 130 1215 Q 45 1103 -40 1250" fill="none" stroke="#f5f5f0" stroke-opacity=".3" stroke-width="2" stroke-dasharray="3 7" shape-rendering="auto"></path><path d="M-40 1500 Q 45 1278 130 1470 Q 215 1278 300 1505 Q 385 1268 470 1460 Q 555 1268 640 1500 Q 725 1273 810 1465 Q 895 1273 980 1505 Q 1065 1278 1150 1470 Q 1235 1278 1320 1500 Q 1400 1288 1480 1480" fill="none" stroke="#f5f5f0" stroke-opacity=".3" stroke-width="2" stroke-dasharray="3 7" shape-rendering="auto"></path><path d="M-40 1585 Q 25 1433 90 1590 Q 155 1428 220 1580 Q 285 1428 350 1592 Q 415 1431 480 1583 Q 545 1431 610 1590 Q 675 1430 740 1582 Q 805 1430 870 1591 Q 935 1432 1000 1584 Q 1065 1432 1130 1590 Q 1195 1431 1260 1583 Q 1325 1431 1390 1588 Q 1445 1433 1500 1585" fill="none" stroke="#f5f5f0" stroke-opacity=".3" stroke-width="2" stroke-dasharray="3 7" shape-rendering="auto"></path><path d="M1480 1660 Q 1385 1436 1290 1730 Q 1195 1506 1100 1790 Q 1005 1566 910 1850 Q 815 1626 720 1905 Q 625 1681 530 1950 Q 435 1726 340 1990 Q 245 1766 150 2020 Q 55 1796 -40 2045" fill="none" stroke="#f5f5f0" stroke-opacity=".3" stroke-width="2" stroke-dasharray="3 7" shape-rendering="auto"></path><ellipse cx="1432.9" cy="874.6" rx="9.5" ry="2.1" fill="#000" fill-opacity="0.29"></ellipse><ellipse cx="1332.0" cy="901.5" rx="9.7" ry="2.2" fill="#000" fill-opacity="0.53"></ellipse><ellipse cx="1179.3" cy="952.2" rx="15.8" ry="3.5" fill="#000" fill-opacity="0.54"></ellipse><ellipse cx="1067.5" cy="982.0" rx="8.2" ry="2.0" fill="#000" fill-opacity="0.33"></ellipse><ellipse cx="955.1" cy="1012.0" rx="6.3" ry="2.0" fill="#000" fill-opacity="0.25"></ellipse><ellipse cx="831.1" cy="1046.7" rx="6.2" ry="2.0" fill="#000" fill-opacity="0.29"></ellipse><ellipse cx="656.1" cy="1094.3" rx="4.5" ry="2.0" fill="#000" fill-opacity="0.25"></ellipse><ellipse cx="535.8" cy="1123.8" rx="6.5" ry="2.0" fill="#000" fill-opacity="0.30"></ellipse><ellipse cx="457.2" cy="1144.8" rx="8.8" ry="2.0" fill="#000" fill-opacity="0.37"></ellipse><ellipse cx="299.6" cy="1182.4" rx="12.0" ry="2.7" fill="#000" fill-opacity="0.41"></ellipse><ellipse cx="184.3" cy="1206.1" rx="5.9" ry="2.0" fill="#000" fill-opacity="0.27"></ellipse><ellipse cx="70.2" cy="1229.3" rx="6.0" ry="2.0" fill="#000" fill-opacity="0.28"></ellipse><ellipse cx="22.8" cy="1490.9" rx="4.9" ry="2.0" fill="#000" fill-opacity="0.27"></ellipse><ellipse cx="196.4" cy="1485.7" rx="6.7" ry="2.0" fill="#000" fill-opacity="0.26"></ellipse><ellipse cx="361.8" cy="1490.6" rx="6.4" ry="2.0" fill="#000" fill-opacity="0.27"></ellipse><ellipse cx="491.8" cy="1467.1" rx="9.8" ry="2.2" fill="#000" fill-opacity="0.42"></ellipse><ellipse cx="627.1" cy="1499.0" rx="15.2" ry="3.4" fill="#000" fill-opacity="0.47"></ellipse><ellipse cx="831.5" cy="1472.1" rx="9.8" ry="2.2" fill="#000" fill-opacity="0.42"></ellipse><ellipse cx="957.2" cy="1501.6" rx="13.4" ry="3.0" fill="#000" fill-opacity="0.41"></ellipse><ellipse cx="1102.0" cy="1481.9" rx="5.5" ry="2.0" fill="#000" fill-opacity="0.31"></ellipse><ellipse cx="1219.6" cy="1484.3" rx="6.1" ry="2.0" fill="#000" fill-opacity="0.26"></ellipse><ellipse cx="1372.9" cy="1495.4" rx="5.1" ry="2.0" fill="#000" fill-opacity="0.28"></ellipse><ellipse cx="40.3" cy="1590.1" rx="7.7" ry="2.0" fill="#000" fill-opacity="0.27"></ellipse><ellipse cx="111.2" cy="1590.4" rx="9.1" ry="2.0" fill="#000" fill-opacity="0.39"></ellipse><ellipse cx="192.8" cy="1584.1" rx="8.9" ry="2.0" fill="#000" fill-opacity="0.35"></ellipse><ellipse cx="306.7" cy="1590.0" rx="5.1" ry="2.0" fill="#000" fill-opacity="0.28"></ellipse><ellipse cx="429.1" cy="1588.5" rx="8.6" ry="2.0" fill="#000" fill-opacity="0.26"></ellipse><ellipse cx="466.6" cy="1585.9" rx="10.3" ry="2.3" fill="#000" fill-opacity="0.44"></ellipse><ellipse cx="603.8" cy="1591.7" rx="12.6" ry="2.8" fill="#000" fill-opacity="0.50"></ellipse><ellipse cx="676.5" cy="1587.9" rx="8.1" ry="2.0" fill="#000" fill-opacity="0.25"></ellipse><ellipse cx="778.3" cy="1586.7" rx="7.1" ry="2.0" fill="#000" fill-opacity="0.30"></ellipse><ellipse cx="863.6" cy="1592.6" rx="9.0" ry="2.0" fill="#000" fill-opacity="0.49"></ellipse><ellipse cx="964.5" cy="1587.9" rx="10.1" ry="2.3" fill="#000" fill-opacity="0.31"></ellipse><ellipse cx="1064.0" cy="1589.0" rx="6.3" ry="2.0" fill="#000" fill-opacity="0.25"></ellipse><ellipse cx="1150.1" cy="1590.9" rx="11.4" ry="2.5" fill="#000" fill-opacity="0.39"></ellipse><ellipse cx="1261.1" cy="1585.0" rx="13.7" ry="3.1" fill="#000" fill-opacity="0.54"></ellipse><ellipse cx="1397.3" cy="1589.8" rx="12.1" ry="2.7" fill="#000" fill-opacity="0.48"></ellipse><ellipse cx="1486.8" cy="1587.4" rx="10.8" ry="2.4" fill="#000" fill-opacity="0.42"></ellipse><ellipse cx="1376.1" cy="1700.3" rx="5.5" ry="2.0" fill="#000" fill-opacity="0.25"></ellipse><ellipse cx="1320.9" cy="1720.6" rx="7.0" ry="2.0" fill="#000" fill-opacity="0.39"></ellipse><ellipse cx="1164.7" cy="1771.6" rx="6.6" ry="2.0" fill="#000" fill-opacity="0.28"></ellipse><ellipse cx="1056.0" cy="1805.9" rx="9.7" ry="2.2" fill="#000" fill-opacity="0.34"></ellipse><ellipse cx="921.6" cy="1848.3" rx="10.5" ry="2.3" fill="#000" fill-opacity="0.48"></ellipse><ellipse cx="766.4" cy="1893.6" rx="9.5" ry="2.1" fill="#000" fill-opacity="0.33"></ellipse><ellipse cx="642.9" cy="1925.3" rx="6.6" ry="2.0" fill="#000" fill-opacity="0.26"></ellipse><ellipse cx="494.6" cy="1959.5" rx="12.0" ry="2.7" fill="#000" fill-opacity="0.37"></ellipse><ellipse cx="376.9" cy="1984.2" rx="9.2" ry="2.0" fill="#000" fill-opacity="0.36"></ellipse><ellipse cx="286.1" cy="2000.5" rx="7.7" ry="2.0" fill="#000" fill-opacity="0.31"></ellipse><ellipse cx="188.8" cy="2015.9" rx="7.7" ry="2.0" fill="#000" fill-opacity="0.35"></ellipse><ellipse cx="28.6" cy="2038.0" rx="7.9" ry="2.0" fill="#000" fill-opacity="0.27"></ellipse><use href="#hc" color="#b6ff3b" transform="translate(1450.9 790.3) scale(-2.250 2.250)"></use><use href="#hc" color="#ff3d8b" transform="translate(1342.0 875.5) scale(-1.250 1.250)"></use><use href="#hc" color="#ffd400" transform="translate(1195.3 917.2) scale(-2.000 2.000)"></use><use href="#hc" color="#ff4a1c" transform="translate(1081.5 913.3) scale(-1.750 1.750)"></use><use href="#hc" color="#9b3dff" transform="translate(969.1 930.1) scale(-1.750 1.750)"></use><use href="#hc" color="#b6ff3b" transform="translate(843.1 961.9) scale(-1.500 1.500)"></use><use href="#hc" color="#ff3d8b" transform="translate(666.1 1004.9) scale(-1.250 1.250)"></use><use href="#hc" color="#ffd400" transform="translate(547.8 1046.6) scale(-1.500 1.500)"></use><use href="#hc" color="#ff4a1c" transform="translate(470.2 1071.6) scale(-1.625 1.625)"></use><use href="#hc" color="#9b3dff" transform="translate(315.6 1118.5) scale(-2.000 2.000)"></use><use href="#hc" color="#b6ff3b" transform="translate(196.3 1111.2) scale(-1.500 1.500)"></use><use href="#hc" color="#ff3d8b" transform="translate(82.2 1142.2) scale(-1.500 1.500)"></use><use href="#hc" color="#ffd400" transform="translate(12.8 1363.1) scale(1.250)"></use><use href="#hc" color="#ff4a1c" transform="translate(182.4 1343.9) scale(1.750)"></use><use href="#hc" color="#9b3dff" transform="translate(348.8 1363.5) scale(1.625)"></use><use href="#hc" color="#b6ff3b" transform="translate(478.8 1379.2) scale(1.625)"></use><use href="#hc" color="#ff3d8b" transform="translate(609.1 1425.2) scale(2.250)"></use><use href="#hc" color="#ffd400" transform="translate(818.5 1405.0) scale(1.625)"></use><use href="#hc" color="#ff4a1c" transform="translate(939.2 1402.7) scale(2.250)"></use><use href="#hc" color="#9b3dff" transform="translate(1092.0 1365.2) scale(1.250)"></use><use href="#hc" color="#b6ff3b" transform="translate(1206.6 1353.2) scale(1.625)"></use><use href="#hc" color="#ff3d8b" transform="translate(1362.9 1375.6) scale(1.250)"></use><use href="#hc" color="#ffd400" transform="translate(24.3 1490.1) scale(2.000)"></use><use href="#hc" color="#ff4a1c" transform="translate(98.2 1505.6) scale(1.625)"></use><use href="#hc" color="#9b3dff" transform="translate(178.8 1500.2) scale(1.750)"></use><use href="#hc" color="#b6ff3b" transform="translate(296.7 1491.6) scale(1.250)"></use><use href="#hc" color="#ff3d8b" transform="translate(411.1 1467.8) scale(2.250)"></use><use href="#hc" color="#ffd400" transform="translate(453.6 1521.7) scale(1.625)"></use><use href="#hc" color="#ff4a1c" transform="translate(589.8 1541.8) scale(1.750)"></use><use href="#hc" color="#9b3dff" transform="translate(658.5 1467.0) scale(2.250)"></use><use href="#hc" color="#b6ff3b" transform="translate(765.3 1469.9) scale(1.625)"></use><use href="#hc" color="#ff3d8b" transform="translate(853.6 1557.2) scale(1.250)"></use><use href="#hc" color="#ffd400" transform="translate(946.5 1487.4) scale(2.250)"></use><use href="#hc" color="#ff4a1c" transform="translate(1050.0 1475.8) scale(1.750)"></use><use href="#hc" color="#9b3dff" transform="translate(1134.1 1512.1) scale(2.000)"></use><use href="#hc" color="#b6ff3b" transform="translate(1247.1 1552.6) scale(1.750)"></use><use href="#hc" color="#ff3d8b" transform="translate(1383.3 1540.4) scale(1.750)"></use><use href="#hc" color="#ffd400" transform="translate(1472.8 1517.1) scale(1.750)"></use><use href="#hc" color="#ff4a1c" transform="translate(1388.1 1567.7) scale(-1.500 1.500)"></use><use href="#hc" color="#9b3dff" transform="translate(1330.9 1622.6) scale(-1.250 1.250)"></use><use href="#hc" color="#b6ff3b" transform="translate(1177.7 1622.2) scale(-1.625 1.625)"></use><use href="#hc" color="#ff3d8b" transform="translate(1072.0 1695.6) scale(-2.000 2.000)"></use><use href="#hc" color="#ffd400" transform="translate(933.6 1791.7) scale(-1.500 1.500)"></use><use href="#hc" color="#ff4a1c" transform="translate(782.4 1763.2) scale(-2.000 2.000)"></use><use href="#hc" color="#9b3dff" transform="translate(656.9 1755.8) scale(-1.750 1.750)"></use><use href="#hc" color="#b6ff3b" transform="translate(512.6 1832.2) scale(-2.250 2.250)"></use><use href="#hc" color="#ff3d8b" transform="translate(390.9 1877.4) scale(-1.750 1.750)"></use><use href="#hc" color="#ffd400" transform="translate(300.1 1866.1) scale(-1.750 1.750)"></use><use href="#hc" color="#ff4a1c" transform="translate(200.8 1923.4) scale(-1.500 1.500)"></use><use href="#hc" color="#9b3dff" transform="translate(44.6 1907.2) scale(-2.000 2.000)"></use></svg>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2560}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { rx: 8, ry: -42, frame: 0, blink: false };
+this.hovering = false;
+}
+componentDidMount() {
+const t0 = performance.now();
+let last = 0;
+const seq = [0, 1, 0, 2];
+const loop = (now) => {
+this.raf = requestAnimationFrame(loop);
+if (now - last < 33) return;
+last = now;
+const t = (now - t0) / 1000;
+const next = { frame: seq[Math.floor(t * 6) % 4], blink: (t % 3.4) < 0.14 };
+if (!this.hovering) {
+next.ry = -38 + Math.sin(t * 0.7) * 24;
+next.rx = 8 + Math.sin(t * 0.45) * 6;
+}
+this.setState(next);
+};
+this.raf = requestAnimationFrame(loop);
+}
+componentWillUnmount() {
+cancelAnimationFrame(this.raf);
+}
+renderVals() {
+const text = '2D ART → 3D SPACE → THREE.JS → NO PIPELINE → ';
+const letters = [];
+const doubled = text + text;
+for (let i = 0; i < doubled.length; i++) {
+const ch = doubled[i];
+const pos = i % text.length;
+const inSpace = pos >= 9 && pos < 17;
+letters.push({
+ch: ch === ' ' ? ' ' : ch,
+delay: (-(i * 0.07)).toFixed(2) + 's',
+color: ch === '→' ? '#ff3d8b' : (inSpace ? '#b6ff3b' : '#f5f5f0')
+});
+}
+return {
+letters: letters,
+stageTransform: 'rotateX(' + this.state.rx.toFixed(1) + 'deg) rotateY(' + this.state.ry.toFixed(1) + 'deg)',
+frame: this.state.frame,
+blink: this.state.blink,
+turn: (e) => {
+const r = e.currentTarget.getBoundingClientRect();
+const px = (e.clientX - r.left) / r.width;
+const py = (e.clientY - r.top) / r.height;
+this.hovering = true;
+this.setState({ ry: -85 + px * 95, rx: 28 - py * 40 });
+},
+release: () => {
+this.hovering = false;
+}
+};
+}
+}
+</script>
+</body>
+</html>
