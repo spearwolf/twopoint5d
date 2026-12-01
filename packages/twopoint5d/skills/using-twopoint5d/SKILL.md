@@ -68,7 +68,7 @@ Not in the table: look it up in `CAPABILITIES.md` before writing it.
 - `new StageRenderer(display)` hooks into that loop: every resize reaches its stages, every frame updates and draws them.
 - `Stage2D` is a `Scene` plus the camera its projection builds: `OrthographicProjection` (flat, UI, tile maps, pixel art) or `ParallaxProjection` (depth, layers, billboards), fitted `fill`, `contain`, `cover` or by `pixelZoom`.
 - `TextureStore` reads one json catalog of images, tile sets and atlases and hands out textures, atlases, tile sets and animations by id through `getAsync()`.
-- `FeatureSprites` of a preset kind — `TexturedSpriteKind`, `AnimatedSpriteKind` — or of a kind of your own from `defineSprite({base, features})`; features add picking, palette swap, nine-slice, billboards, shadows.
+- `FeatureSprites` of a preset kind — `TexturedSpriteKind`, `AnimatedSpriteKind` — or of a kind of your own from `defineSprite({base, features})`. Features add palette swap, nine-slice, billboards, tint, animation; `passes` on the mesh draw shadows and reflections; a `SpritePicker` finds the sprite under the pointer.
 - Over several stages: `StageDirector` for transitions and masks, `CameraRig` for camera moves.
 
 The order of set-up per kind of game, with code: [references/recipes.md](references/recipes.md).
@@ -106,7 +106,8 @@ const stage = new Stage2D(new OrthographicProjection('xy|bottom-left', {fit: 'co
 new StageRenderer(display).add(stage);
 
 display.onInit(async ({renderer}) => {
-  const colorMap = await new TextureFactory(renderer).loadAsync('sprite.png');
+  // a colour map names srgb; without it the colours come out too bright
+  const colorMap = await new TextureFactory(renderer, ['nearest', 'srgb']).loadAsync('sprite.png');
   const sprites = new FeatureSprites(TexturedSpriteKind, {capacity: 100, textures: {colorMap}, transparent: true});
   stage.scene.add(sprites);
 
