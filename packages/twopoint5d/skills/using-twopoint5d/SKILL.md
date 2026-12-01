@@ -64,7 +64,7 @@ Not in the table: look it up in `CAPABILITIES.md` before writing it.
 
 ## The combinations every game meets
 
-- `Display` owns the canvas, the `WebGPURenderer` and the frame loop — pixel ratio, pixel-art zoom, fullscreen.
+- `Display` drives the canvas, owns the `WebGPURenderer` it creates (or takes over the one handed in) and runs the frame loop — pixel ratio, pixel-art zoom, fullscreen.
 - `new StageRenderer(display)` hooks into that loop: every resize reaches its stages, every frame updates and draws them.
 - `Stage2D` is a `Scene` plus the camera its projection builds: `OrthographicProjection` (flat, UI, tile maps, pixel art) or `ParallaxProjection` (depth, layers, billboards), fitted `fill`, `contain`, `cover` or by `pixelZoom`.
 - `TextureStore` reads one json catalog of images, tile sets and atlases and hands out textures, atlases, tile sets and animations by id through `getAsync()`.

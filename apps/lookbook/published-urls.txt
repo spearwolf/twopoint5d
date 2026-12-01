@@ -120,6 +120,7 @@
 /docs/stages/#clearing
 /docs/stages/#depth-under-a-parallax-projection
 /docs/stages/#fitting-the-view
+/docs/stages/#layers
 /docs/stages/#pitfalls
 /docs/stages/#stage-transitions
 /docs/stages/#when-the-stage-draws-nothing

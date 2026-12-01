@@ -38,6 +38,7 @@
         "{workspaceRoot}/packages/twopoint5d/docs/images/**/*",
         "{workspaceRoot}/packages/twopoint5d/catalog/**/*",
         "{workspaceRoot}/packages/twopoint5d/README-pkg.md",
+        "{workspaceRoot}/packages/twopoint5d/CHANGELOG.md",
         {"dependentTasksOutputFiles": "**/*", "transitive": true}
       ]
     },

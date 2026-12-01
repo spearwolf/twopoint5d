@@ -18,9 +18,9 @@ const filesBelow = (dir: string): string[] =>
 
 // The files that carry the package's links into the site. A dist/ built without the agent package
 // would hand over none of its links, and the check of the record would pass without them.
-const PACKAGE_FILES = ['README-pkg.md', 'dist/CAPABILITIES.md', 'dist/skills/using-twopoint5d/SKILL.md'];
+const PACKAGE_FILES = ['README-pkg.md', 'CHANGELOG.md', 'dist/CAPABILITIES.md', 'dist/skills/using-twopoint5d/SKILL.md'];
 
-/** @returns the texts of the package that may link the site: its README and every Markdown file of its dist/ */
+/** @returns the texts of the package that may link the site: its README, its changelog and every Markdown file of its dist/ */
 const packageTexts = (packageDir: string): string[] => {
   for (const file of PACKAGE_FILES) {
     const full = path.join(packageDir, file);
@@ -33,6 +33,7 @@ const packageTexts = (packageDir: string): string[] => {
   const dist = path.join(packageDir, 'dist');
   return [
     path.join(packageDir, 'README-pkg.md'),
+    path.join(packageDir, 'CHANGELOG.md'),
     ...filesBelow(dist)
       .filter((file) => file.endsWith('.md'))
       .map((file) => path.join(dist, file)),

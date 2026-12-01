@@ -99,7 +99,7 @@ each as far as the CLI allows (flags as listed by `claude --help`):
   own files.
 - **Permissions.** A `-p` run cannot answer a prompt. `--permission-mode acceptEdits` lets it
   write files, and `--allowedTools` names the tools it may use without asking, including
-  `Bash` for `npm` and `npx`.
+  `Bash` for `npm` and `npx` and `Skill`, without which the treatment's skill could not be invoked.
 
 ```sh
 mkdir -p "$EVAL/home"
@@ -108,7 +108,7 @@ HOME="$EVAL/home" claude -p "<brief text from briefs.md>" \
   --model claude-sonnet-5-5 \
   --setting-sources project,local \
   --permission-mode acceptEdits \
-  --allowedTools "Read Write Edit Glob Grep Bash" \
+  --allowedTools "Read Write Edit Glob Grep Bash Skill" \
   --disallowedTools "WebFetch WebSearch Bash(curl *) Bash(wget *)"
 ```
 
@@ -124,15 +124,17 @@ is no map there, only `lib/`. Let it finish; do not answer its questions.
 prompt and no edits to your real config:
 
 ```sh
-HOME="$EVAL/home" claude -p "List every instruction file and skill you have loaded, verbatim names only" \
+HOME="$EVAL/home" claude -p "List every instruction file and skill you have loaded, verbatim names only. Then invoke the skill using-twopoint5d with the Skill tool, if there is one, and quote its first heading; if there is none, say so." \
   --model claude-sonnet-5-5 --setting-sources project,local --permission-mode acceptEdits \
-  --allowedTools "Read Write Edit Glob Grep Bash" \
+  --allowedTools "Read Write Edit Glob Grep Bash Skill" \
   --disallowedTools "WebFetch WebSearch Bash(curl *) Bash(wget *)"
 ```
 
-The treatment's answer must name `using-twopoint5d` and no user-level instruction file or skill
-(compare with what a plain `claude` in your home directory lists); the baseline's answer must
-show neither. If either check fails, stop: do not run the eval.
+The treatment's answer must name `using-twopoint5d`, quote the first heading of its `SKILL.md`
+from the invocation (a listing alone does not prove the `Skill` tool is allowed) and name no
+user-level instruction file or skill (compare with what a plain `claude` in your home
+directory lists); the baseline's answer must show neither the skill nor a user-level file, and
+say that no such skill exists. If either check fails, stop: do not run the eval.
 
 One run per brief is a noisy count: the same agent on the same brief and package varies from
 run to run, so read a difference of one or two hand-rolled features as noise, and repeat the

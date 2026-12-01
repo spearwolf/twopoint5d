@@ -75,16 +75,17 @@ All from the repo root. Node `^24.16.0 || >=26.3.0` (no 25.x), pnpm `>=10.22.0` 
   `auditInstalledDependencies.mjs` as child processes, one that checks the lookbook's
   vendored `rainbow-line` script, one that holds the tags and routes of the lookbook's
   demo metadata to the library's exports and the tags of what a page constructs, one that holds the lookbook's pages and URLs to a
-  site served from the root, one that holds the links and tables of the guides, one that asks Nx
-  whether the site's build sees every guide and catalog file it reads and whether the lookbook's test and coverage targets see the out-of-app files its site modules import, one that holds the
+  site served from the root and the origin of the site's config to the one the package links
+  (`siteBase.test.mjs`), one that holds the links and tables of the guides, one
+  that asks Nx whether the site's build sees every guide and catalog file it reads, one that asks
+  Nx whether the lookbook's test and coverage targets see the out-of-app files its site modules import, one that holds the
   feature catalog under `packages/twopoint5d/catalog/` to the library's exports, the
   lookbook demos, the guides and the changelog, one that builds the capability map from the
   catalog, one that rewrites the links of the guides that leave the shipped set, one that
   writes the agent package into a directory, one that holds the skill's links to its folder,
   the site's absolute URLs and the catalog, one that asks Nx whether the library's build sees
-  every file the agent package is made of, whether the lookbook's build sees the README the
-  URL contract reads, and whether the origin of the site's config is the one the package
-  links, one that holds the preview images of the
+  every file the agent package is made of, one that asks Nx whether the site's build sees the
+  README and the changelog the URL contract reads, one that holds the preview images of the
   lookbook to its demos, ids and card size, one that holds the view-transition names of the lookbook's navbar to its
   two pages and the stylesheets to those names, one that asks Nx whether every tracked
   Markdown file is an input of the docs' type check, one that asks Nx whether every
@@ -223,10 +224,13 @@ explicit instruction.
   `packages/twopoint5d/skills/using-twopoint5d/` and is installed as a folder of its own, so
   its links are absolute (`https://twopoint5d.dev/…`) or stay inside that folder, never
   `../`; `skill.test.mjs` fails otherwise. The capability map, the skill and
-  `README-pkg.md` link pages of `twopoint5d.dev`, and an agent follows such a link long after
+  `README-pkg.md` link pages of `twopoint5d.dev` — so does `CHANGELOG.md`, which the publish copies into every package, and the contract scans it too — and an agent follows such a link long after
   the release: `apps/lookbook/published-urls.txt` records every one, is append-only and is
   never pruned, and `astro build` fails when a URL a package file links is missing there or
-  a URL of the record or an internal link of the site is no page or no anchor. A page that
+  a URL of the record or an internal link of the site is no page or no anchor. A recorded anchor
+  freezes the id of its heading: a stub page carries no ids, and the build fails when the
+  heading of a recorded `…/#anchor` is renamed, so keep the heading text as it is. A new URL the
+  build asks for is appended to the record, which stays sorted. A page that
   moves keeps its old URL as a stub: add `{from, to}` to
   `apps/lookbook/src/site/movedPages.json`, which `src/pages/[...moved].astro` renders.
   `scripts/publishNpmPkg/releaseFiles.mjs` refuses a package without the agent files.

@@ -73,7 +73,8 @@ A browser grants a page only so many live GPU contexts, and a page with many liv
 some of them. Each `Display` holds one renderer and its context: build one per canvas you really
 draw, and `dispose()` a display whose canvas leaves the page. Under WebGL a canvas has one context
 for good — the release leaves it lost but restorable, and only a new `Display` on that canvas brings
-it back; a `WebGPURenderer` or `getContext('webgl2')` of your own on it gets the lost context
+it back; a `WebGPURenderer` or `getContext('webgl2')` of your own on it, without a display around it,
+gets the lost context
 ([the canvas after `dispose()`](https://twopoint5d.dev/docs/display/#the-canvas-after-dispose)).
 
 ## Pixel art: `maxPixelZoom` and pixel snapping
@@ -124,7 +125,7 @@ guides name, assume the installed version lacks — check its exports before cal
 - **Two frame loops.** A renderer with a host that you also call `renderTo()` on draws every frame
   twice ([stage pitfalls](https://twopoint5d.dev/docs/stages/#pitfalls)).
 - **A HUD lost behind the world.** The stages of a renderer share one depth buffer; a `ClearStage`
-  between them clears it ([clearing](https://twopoint5d.dev/docs/stages/#clearing)).
+  between them clears it ([clearing](https://twopoint5d.dev/docs/stages/#layers)).
 - **Colours too bright, frames read from the wrong place.** A colour map needs `srgb`; a texture
   for sprites or an atlas leaves `flipy` out — with `flipY = true` every frame of an atlas is read
   from the wrong place, and nothing reports it
