@@ -16,10 +16,21 @@ const filesBelow = (dir: string): string[] =>
       entry.isFile() ? [path.relative(dir, path.join(entry.parentPath, entry.name)).split(path.sep).join('/')] : [],
     );
 
+// The files that carry the package's links into the site. A dist/ built without the agent package
+// would hand over none of its links, and the check of the record would pass without them.
+const PACKAGE_FILES = ['README-pkg.md', 'dist/CAPABILITIES.md', 'dist/skills/using-twopoint5d/SKILL.md'];
+
 /** @returns the texts of the package that may link the site: its README and every Markdown file of its dist/ */
 const packageTexts = (packageDir: string): string[] => {
+  for (const file of PACKAGE_FILES) {
+    const full = path.join(packageDir, file);
+    if (!fs.existsSync(full)) {
+      throw new Error(
+        `urlContract: ${full} is missing, so the links of the package would go unchecked — build the library before the site (pnpm build:twopoint5d)`,
+      );
+    }
+  }
   const dist = path.join(packageDir, 'dist');
-  if (!fs.existsSync(dist)) throw new Error(`urlContract: ${dist} is missing — build the library before the site`);
   return [
     path.join(packageDir, 'README-pkg.md'),
     ...filesBelow(dist)
