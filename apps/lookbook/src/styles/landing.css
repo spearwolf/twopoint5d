@@ -284,11 +284,26 @@ ul {
 
 /* ---- the scroller band ------------------------------------------------------------------- */
 
+/* The critter of the running scene sits on the band's top edge, in the canvas of the band, which
+   reaches 64 px above it (scrollerBand.ts): the clip keeps the still within the band and leaves
+   the room above it to the canvas */
 .scroller-band {
   height: 84px;
   margin: 10px -40px 0;
+  overflow: visible;
   background: var(--ink);
   transform: rotate(-4deg);
+  clip-path: polygon(0 -64px, 100% -64px, 100% 100%, 0 100%);
+}
+
+/* nothing to touch on the band: a touch goes through the canvas to the page, which scrolls. Two
+   classes: a Display gives its canvas a class rule of its own, touch-action: none */
+.scroller-band > .scroller-canvas {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  display: block;
+  pointer-events: none;
 }
 
 .scroller-band > img {
