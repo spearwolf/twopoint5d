@@ -38,6 +38,7 @@ import assetsUrl from '~demos/utils/assetsUrl';
 import {DemoParts} from '~demos/utils/demoParts';
 import {fetchText} from '~demos/utils/fetchAsset';
 import type {SceneEnv, SceneHandle} from './sceneHost.js';
+import {openSceneShell} from './sceneShell.js';
 import {critterInset, glyphColors, loopCopies, loopPeriod, SCROLLER_TEXT, waveAmplitude} from './scrollerText.js';
 
 export {SCROLLER_TEXT} from './scrollerText.js';
@@ -101,52 +102,20 @@ function bleedOf(box: HTMLElement): number {
  * when the display cannot start or an asset does not load.
  */
 export async function mount(box: HTMLElement, env: SceneEnv): Promise<SceneHandle> {
-  const still = box.querySelector('img');
-  const canvas = document.createElement('canvas');
-  canvas.className = 'scroller-canvas';
-  box.append(canvas);
-
-  let display: Display | undefined;
-  let disposed = false;
-
-  const listeners = new AbortController();
-  const {signal} = listeners;
-  // read by the frame steps, which take a change up in their next frame
-  let motion = env.motion;
-  const offMotion = env.onMotionChange((allowed) => {
-    motion = allowed;
-  });
-  const dispose = () => {
-    if (disposed) return;
-    disposed = true;
-    // first the listeners: the release of the renderer loses the WebGL context of the canvas on purpose
-    listeners.abort();
-    offMotion();
-    try {
-      display?.dispose();
-    } finally {
-      canvas.remove();
-      if (still) still.hidden = false;
-    }
-  };
-  const lost = (reason: unknown) => {
-    if (!disposed) env.fail(reason);
-  };
+  // the motion is read by the frame steps, which take a change up in their next frame
+  const shell = openSceneShell({subject: SUBJECT, env, box, className: 'scroller-canvas', still: box.querySelector('img')});
+  const {canvas, dispose} = shell;
 
   try {
-    display = new Display(canvas, {
-      pauseOutsideViewport: true,
-      // the band and the room above it. Measured by its layout, not by its box on the screen: the band
-      // is turned, and the bounding box of a turned element is larger than the element
-      resizeTo: () => [box.clientWidth, box.clientHeight + ROOM_ABOVE],
-    });
+    const display = shell.adopt(
+      new Display(canvas, {
+        pauseOutsideViewport: true,
+        // the band and the room above it. Measured by its layout, not by its box on the screen: the band
+        // is turned, and the bounding box of a turned element is larger than the element
+        resizeTo: () => [box.clientWidth, box.clientHeight + ROOM_ABOVE],
+      }),
+    );
     const renderer = display.renderer!;
-    const deviceLost = renderer.onDeviceLost;
-    renderer.onDeviceLost = (info) => {
-      deviceLost.call(renderer, info);
-      lost(new Error(`${SUBJECT}: the ${info.api} device was lost: ${info.message}`));
-    };
-    canvas.addEventListener('webglcontextlost', () => lost(new Error(`${SUBJECT}: the WebGL context was lost`)), {signal});
 
     // what is built from here goes with the display, the last kept first
     const parts = new DemoParts(display);
@@ -175,7 +144,7 @@ export async function mount(box: HTMLElement, env: SceneEnv): Promise<SceneHandl
       store.getAsync('palette', 'texture'),
       display.start(),
     ]);
-    if (disposed) return {dispose};
+    if (shell.isDisposed) return {dispose};
     if (font === undefined) throw new Error(`${SUBJECT}: landing-8.fnt holds no font`);
 
     // --- the text ---------------------------------------------------------------------------------
@@ -275,8 +244,8 @@ export async function mount(box: HTMLElement, env: SceneEnv): Promise<SceneHandl
       // the left edge of the view and the middle of the band, on whole pixels of the art above the
       // bottom edge, so that the edges of every glyph lie on the pixel grid of the canvas
       glyphs.position.set(-width / 2, -height / 2 + Math.round(band / 2), 0);
-      glyphs.setUniform('waveAmplitude', motion ? waveAmplitude(band) : 0);
-      place(motion ? Math.round(scrolled) : undefined);
+      glyphs.setUniform('waveAmplitude', shell.motion ? waveAmplitude(band) : 0);
+      place(shell.motion ? Math.round(scrolled) : undefined);
       glyphs.update();
 
       critters.position.set(-width / 2 + Math.round(width - bleed - critterInset(visible)), -height / 2 + band, 1);
@@ -285,10 +254,10 @@ export async function mount(box: HTMLElement, env: SceneEnv): Promise<SceneHandl
     // --- the frame loop ---------------------------------------------------------------------------
 
     const frames = parts.keep(new FramePacer(display));
-    let movedLast = motion;
+    let movedLast = shell.motion;
     frames.onFrame(({deltaTime}) => {
       if (copies === 0) return;
-      if (!motion) {
+      if (!shell.motion) {
         if (!movedLast) return;
         // the text stops and stands on its first words, unwaved
         movedLast = false;
@@ -314,7 +283,7 @@ export async function mount(box: HTMLElement, env: SceneEnv): Promise<SceneHandl
     });
     frames.onFrame(({now}) => {
       // with motion it wobbles on and on; without, it only blinks
-      const tag = motion ? wobble : blink;
+      const tag = shell.motion ? wobble : blink;
       const frame = tag.frames[animationFrameAt(tag, now)]!;
       if (frame === critterFrame) return;
       critterFrame = frame;
@@ -325,7 +294,6 @@ export async function mount(box: HTMLElement, env: SceneEnv): Promise<SceneHandl
       return true;
     });
 
-    let shown = false;
     display.onRenderFrame((frame) => {
       sr.resize(frame.width, frame.height, frame.pixelRatio);
       sr.updateFrame(frame.now, frame.deltaTime, frame.frameNo);
@@ -336,11 +304,8 @@ export async function mount(box: HTMLElement, env: SceneEnv): Promise<SceneHandl
       }
       if (frames.shouldDraw(frame)) {
         sr.renderTo(frame.renderer);
-        if (!shown) {
-          // the first frame is on the canvas: the still goes in the same frame
-          shown = true;
-          if (still) still.hidden = true;
-        }
+        // the first frame is on the canvas: the still goes in the same frame
+        shell.shown();
       }
     });
 

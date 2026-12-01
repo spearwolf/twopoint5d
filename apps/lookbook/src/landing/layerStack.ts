@@ -53,6 +53,7 @@ import assetsUrl from '~demos/utils/assetsUrl';
 import {DemoParts} from '~demos/utils/demoParts';
 import {fetchText} from '~demos/utils/fetchAsset';
 import type {SceneEnv, SceneHandle} from './sceneHost.js';
+import {openSceneShell} from './sceneShell.js';
 import {LAYERS, poseFromPointer, type StackPose, swayAt, swipeTurns} from './stackPose.js';
 
 const SUBJECT = 'layerStack';
@@ -267,48 +268,20 @@ function critterTimeline(wobble: FrameBasedAnimationInfo, blink: FrameBasedAnima
  * down what it built — when the display cannot start or an asset does not load.
  */
 export async function mount(box: HTMLElement, env: SceneEnv): Promise<SceneHandle> {
-  const still = box.querySelector('img');
-  const canvas = document.createElement('canvas');
-  canvas.className = 'stack-canvas';
-  box.append(canvas);
-
-  let display: Display | undefined;
   let frames: FramePacer | undefined;
-  let disposed = false;
-
-  const listeners = new AbortController();
-  const {signal} = listeners;
-  let motion = env.motion;
-  const offMotion = env.onMotionChange((allowed) => {
-    motion = allowed;
-    frames?.invalidate();
+  const shell = openSceneShell({
+    subject: SUBJECT,
+    env,
+    box,
+    className: 'stack-canvas',
+    still: box.querySelector('img'),
+    onMotionChange: () => frames?.invalidate(),
   });
-  const dispose = () => {
-    if (disposed) return;
-    disposed = true;
-    // first the listeners: the release of the renderer loses the WebGL context of the canvas on purpose
-    listeners.abort();
-    offMotion();
-    try {
-      display?.dispose();
-    } finally {
-      canvas.remove();
-      if (still) still.hidden = false;
-    }
-  };
-  const lost = (reason: unknown) => {
-    if (!disposed) env.fail(reason);
-  };
+  const {canvas, signal, dispose} = shell;
 
   try {
-    display = new Display(canvas, {pauseOutsideViewport: true, resizeToElement: box});
+    const display = shell.adopt(new Display(canvas, {pauseOutsideViewport: true, resizeToElement: box}));
     const renderer = display.renderer!;
-    const deviceLost = renderer.onDeviceLost;
-    renderer.onDeviceLost = (info) => {
-      deviceLost.call(renderer, info);
-      lost(new Error(`${SUBJECT}: the ${info.api} device was lost: ${info.message}`));
-    };
-    canvas.addEventListener('webglcontextlost', () => lost(new Error(`${SUBJECT}: the WebGL context was lost`)), {signal});
 
     // what is built from here goes with the display, the last kept first
     const parts = new DemoParts(display);
@@ -396,7 +369,7 @@ export async function mount(box: HTMLElement, env: SceneEnv): Promise<SceneHandl
       critter.loaded,
       display.start(),
     ]);
-    if (disposed) return {dispose};
+    if (shell.isDisposed) return {dispose};
     const problems = [...layers.problems, ...critter.problems];
     if (problems.length > 0) {
       throw new Error(`${SUBJECT}: the art did not load: ${problems.map(({reason}) => reason).join('; ')}`);
@@ -473,7 +446,7 @@ export async function mount(box: HTMLElement, env: SceneEnv): Promise<SceneHandl
 
     frames = parts.keep(new FramePacer(display));
     frames.onFrame(({now, deltaTime}) => {
-      const swaying = motion && now - lastInput >= IDLE;
+      const swaying = shell.motion && now - lastInput >= IDLE;
       if (swaying) Object.assign(target, swayAt(now));
       const share = 1 - Math.exp(-deltaTime / (swaying ? SWAY_EASE : FOLLOW));
       pose.ry += (target.ry - pose.ry) * share;
@@ -483,7 +456,7 @@ export async function mount(box: HTMLElement, env: SceneEnv): Promise<SceneHandl
       return swaying ? 'steady' : settled(moving);
     });
     frames.onFrame(({now}) => {
-      critterPose.frame = critterFrameAt(now, motion);
+      critterPose.frame = critterFrameAt(now, shell.motion);
       critterLayer.set(critterPose);
       const critterChanged = critter.takeChanged();
       return layers.takeChanged() || critterChanged;
@@ -505,7 +478,6 @@ export async function mount(box: HTMLElement, env: SceneEnv): Promise<SceneHandl
       }
     };
 
-    let shown = false;
     display.onRenderFrame((frame) => {
       sr.resize(frame.width, frame.height, frame.pixelRatio);
       sr.updateFrame(frame.now, frame.deltaTime, frame.frameNo);
@@ -514,11 +486,8 @@ export async function mount(box: HTMLElement, env: SceneEnv): Promise<SceneHandl
         layers.update();
         critter.update();
         sr.renderTo(frame.renderer);
-        if (!shown) {
-          // the first frame of the whole scene is on the canvas: the still goes in the same frame
-          shown = true;
-          if (still) still.hidden = true;
-        }
+        // the first frame of the whole scene is on the canvas: the still goes in the same frame
+        shell.shown();
       }
     });
 
@@ -539,7 +508,7 @@ export async function mount(box: HTMLElement, env: SceneEnv): Promise<SceneHandl
               clamp((event.clientY - rect.top) / rect.height, 0, 1),
             ),
           );
-          lastInput = display!.now;
+          lastInput = display.now;
           return;
         }
         if (swipe?.id !== event.pointerId) return;
@@ -547,7 +516,7 @@ export async function mount(box: HTMLElement, env: SceneEnv): Promise<SceneHandl
         swipe.turning ||= swipeTurns(dx, event.clientY - swipe.y);
         if (!swipe.turning) return;
         target.ry = clamp(swipe.ry + (dx / rect.width) * SWIPE_TURN, RY_RANGE[0], RY_RANGE[1]);
-        lastInput = display!.now;
+        lastInput = display.now;
       },
       {signal},
     );

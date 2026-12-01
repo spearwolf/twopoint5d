@@ -34,6 +34,7 @@ export default defineConfig({
         'src/demos/stage-masks/TransitionCycler.ts',
         'src/landing/landingData.ts',
         'src/landing/sceneHost.ts',
+        'src/landing/sceneShell.ts',
         'src/landing/scrollerText.ts',
         'src/landing/stackPose.ts',
         'src/site/atlas.ts',
