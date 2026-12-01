@@ -16,6 +16,7 @@ Version 1.0.0.
 `;
 
 const output = llmsTxt({
+  summary: 'A summary of the library',
   capabilities,
   guides: [
     {id: 'sprites', title: 'Sprites'},
@@ -28,7 +29,7 @@ describe('llmsTxt()', () => {
   it('starts with the title and the summary', () => {
     const lines = output.split('\n');
     expect(lines[0]).toBe('# twopoint5d');
-    expect(lines[2]).toMatch(/^> Create 2\.5D realtime graphics/);
+    expect(lines[2]).toMatch(/^> A summary of the library$/);
     expect(output).toContain('npm install @spearwolf/twopoint5d');
     expect(output).toContain('a feature set for an existing three.js project');
   });

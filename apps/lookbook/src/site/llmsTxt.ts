@@ -1,10 +1,9 @@
 // The /llms.txt of the site, in the layout of llmstxt.org: a title, a summary, a few lines of
 // detail and sections of links. The capability map of the library is its last section.
 
-// the `description` of packages/twopoint5d/package.json
-const SUMMARY = 'Create 2.5D realtime graphics and pixelart with three.js and WebGPU';
-
 export interface LlmsTxtInput {
+  /** The one-line summary of the library: the `description` of its package.json. */
+  summary: string;
   /** The text of `dist/CAPABILITIES.md` of the library. */
   capabilities: string;
   /** The guides in reading order, each with the H1 of its page. */
@@ -30,12 +29,12 @@ const embedCapabilities = (capabilities: string): string => {
 };
 
 /** @returns the text served at /llms.txt */
-export function llmsTxt({capabilities, guides, site}: LlmsTxtInput): string {
+export function llmsTxt({summary, capabilities, guides, site}: LlmsTxtInput): string {
   const url = (path: string) => new URL(path, site).href;
   return [
     '# twopoint5d',
     '',
-    `> ${SUMMARY}`,
+    `> ${summary}`,
     '',
     'Install it with `npm install @spearwolf/twopoint5d three @spearwolf/eventize @spearwolf/signalize`. twopoint5d is a feature set for an existing three.js project, not a three.js wrapper: lots of 2D sprites and billboards in a 3D scene.',
     '',
