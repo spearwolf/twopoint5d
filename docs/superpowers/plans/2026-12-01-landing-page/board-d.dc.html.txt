@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>twopoint5d — Beton-Zine</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&amp;family=Rubik+Wet+Paint&amp;family=Bangers&amp;family=Allerta+Stencil&amp;family=Special+Elite&amp;family=Permanent+Marker&amp;family=IBM+Plex+Mono:wght@500;700&amp;display=swap">
+<style>
+body{margin:0;background:#1c1c21}
+a{color:#b6ff3b}a:hover{color:#ff3d8b}
+.wall{background-image:radial-gradient(circle at center,rgba(255,255,255,.05) .9px,transparent 1.4px),radial-gradient(circle at center,rgba(0,0,0,.35) 1px,transparent 1.6px);background-size:6px 6px,11px 11px;background-position:0 0,3px 5px}
+.xerox{background-image:radial-gradient(circle at center,rgba(17,17,17,.18) .8px,transparent 1.3px);background-size:5px 5px}
+.torn{clip-path:polygon(0 4%,7% 0,15% 3%,24% 0,33% 4%,44% 1%,55% 4%,66% 0,77% 3%,88% 0,100% 3%,98% 95%,90% 100%,79% 96%,68% 100%,56% 97%,44% 100%,33% 96%,21% 100%,10% 96%,0 100%)}
+.ht{background-image:radial-gradient(circle at center,rgba(255,61,139,.5) 1.2px,transparent 1.8px);background-size:7px 7px}
+.tail{position:absolute;left:30px;bottom:-14px;width:22px;height:22px;background:#f5f5f0;border-right:3px solid #000;border-bottom:3px solid #000;transform:rotate(35deg) skewX(10deg)}
+@keyframes scroller{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@keyframes sine{0%,100%{transform:translateY(-15px)}50%{transform:translateY(15px)}}
+.track{display:inline-flex;white-space:nowrap;animation:scroller 14s linear infinite}
+.sl{display:inline-block;animation:sine 1.4s ease-in-out infinite}
+.stage{touch-action:pan-y;cursor:grab}
+</style>
+</helmet>
+<div class="wall" style="width: 390px; height: 3120px; box-sizing: border-box; background-color: #1c1c21; color: #f5f5f0; font-family: 'Special Elite', monospace; position: relative; overflow: hidden">
+
+<nav aria-label="site" style="position: absolute; right: 0; top: 0; z-index: 5; display: flex; background: #000; font-family: 'IBM Plex Mono', monospace; font-weight: 700; font-size: 12px">
+<a href="#atlas" style="display: flex; align-items: center; min-height: 44px; padding: 0 9px; text-decoration: none">[atlas]</a>
+<a href="#lookbook" style="display: flex; align-items: center; min-height: 44px; padding: 0 9px; text-decoration: none">[lookbook]</a>
+<a href="#docs" style="display: flex; align-items: center; min-height: 44px; padding: 0 9px; text-decoration: none">[docs]</a>
+<a href="#try" style="display: flex; align-items: center; min-height: 44px; padding: 0 10px; background: #ff3d8b; color: #000; text-decoration: none">[try]</a>
+</nav>
+
+<a href="#top" style="position: absolute; left: -168px; top: 250px; width: 440px; height: 105px; transform: rotate(-90deg); z-index: 3; display: block"><img src="/_blob/fe55d8ebbdbb551919cd0dd1baf3dd6d" alt="twopoint5d" style="display: block; width: 440px; height: 105px"></a>
+<div style="position: absolute; left: 0; top: 0; width: 6px; height: 560px; background: #b6ff3b" aria-hidden="true"></div>
+
+<section style="position: absolute; left: 112px; top: 64px; width: 420px">
+<p style="margin: 0 0 6px; font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 1px; color: #b6ff3b">// 2.5D ON THREE.JS</p>
+<h1 style="margin: 0; font-family: 'Anton', sans-serif; font-weight: 400; font-size: 112px; line-height: .86; letter-spacing: -1px">
+<span style="display: block; color: #f5f5f0">FLAT</span>
+<span style="display: block; color: #f5f5f0">ART.</span>
+<span style="display: block; color: transparent; -webkit-text-stroke: 3px #ff3d8b">DEEP</span>
+<span style="display: block; color: #ff3d8b">SPACE.</span>
+</h1>
+</section>
+
+<div style="position: absolute; left: 150px; top: 458px; z-index: 4; transform: rotate(9deg)">
+<img src="/_blob/3f0036771b9fb60d0214c9ef436986ce" alt="Two Point 5D .js" style="display: block; width: 250px; height: 53px; filter: drop-shadow(4px 5px 0 #000)">
+</div>
+
+<section class="stage" onPointerMove="{{ turn }}" onPointerLeave="{{ release }}" onPointerCancel="{{ release }}" style="position: absolute; left: 0; top: 600px; width: 390px; height: 400px; perspective: 900px">
+<div style="position: absolute; left: 70px; top: 70px; width: 250px; height: 170px; transform-style: preserve-3d; transform: {{ stageTransform }}">
+<div style="position: absolute; inset: 0; transform: translateZ(-210px); background: #2a1440; border: 2px solid #f5f5f0">
+<svg viewBox="0 0 50 34" width="246" height="166" shape-rendering="crispEdges" aria-hidden="true" style="display: block"><rect x="36" y="5" width="6" height="6" fill="#b6ff3b"></rect><rect x="35" y="6" width="8" height="4" fill="#b6ff3b"></rect><rect x="38" y="6" width="2" height="2" fill="#6fae1a"></rect><rect x="6" y="8" width="1" height="1" fill="#f5f5f0"></rect><rect x="18" y="4" width="1" height="1" fill="#f5f5f0"></rect><rect x="27" y="12" width="1" height="1" fill="#ff3d8b"></rect></svg>
+<span style="position: absolute; left: -2px; top: -22px; padding: 2px 6px; background: #f5f5f0; color: #000; font-family: 'IBM Plex Mono', monospace; font-size: 10px; white-space: nowrap">sky.png · z −210</span>
+</div>
+<div style="position: absolute; inset: 0; transform: translateZ(-120px); border: 2px dashed rgba(245,245,240,.55)">
+<svg viewBox="0 0 50 34" width="246" height="166" shape-rendering="crispEdges" aria-hidden="true" style="display: block"><rect x="0" y="18" width="8" height="16" fill="#4a2672"></rect><rect x="8" y="13" width="5" height="21" fill="#4a2672"></rect><rect x="13" y="20" width="9" height="14" fill="#4a2672"></rect><rect x="30" y="16" width="6" height="18" fill="#4a2672"></rect><rect x="36" y="11" width="6" height="23" fill="#4a2672"></rect><rect x="42" y="19" width="8" height="15" fill="#4a2672"></rect></svg>
+<span style="position: absolute; left: -2px; top: -22px; padding: 2px 6px; background: #b6ff3b; color: #000; font-family: 'IBM Plex Mono', monospace; font-size: 10px; white-space: nowrap">city-far.png · z −120</span>
+</div>
+<div style="position: absolute; inset: 0; transform: translateZ(-30px); border: 2px dashed rgba(245,245,240,.55)">
+<svg viewBox="0 0 50 34" width="246" height="166" shape-rendering="crispEdges" aria-hidden="true" style="display: block"><rect x="0" y="22" width="11" height="12" fill="#0a0a0a"></rect><rect x="11" y="17" width="5" height="17" fill="#0a0a0a"></rect><rect x="26" y="20" width="10" height="14" fill="#0a0a0a"></rect><rect x="40" y="15" width="10" height="19" fill="#0a0a0a"></rect><rect x="3" y="25" width="1" height="1" fill="#ff3d8b"></rect><rect x="13" y="20" width="1" height="1" fill="#b6ff3b"></rect><rect x="43" y="19" width="1" height="1" fill="#ff3d8b"></rect><rect x="46" y="24" width="1" height="1" fill="#ffd400"></rect></svg>
+<span style="position: absolute; left: -2px; top: -22px; padding: 2px 6px; background: #ff3d8b; color: #000; font-family: 'IBM Plex Mono', monospace; font-size: 10px; white-space: nowrap">city-near.png · z −30</span>
+</div>
+<div style="position: absolute; inset: 0; transform: translateZ(70px); border: 2px dashed rgba(245,245,240,.55)">
+<div style="position: absolute; left: 0; right: 0; bottom: 0; height: 26px; background: #ff3d8b"></div>
+<div style="position: absolute; left: 70px; top: 30px">
+<dc-import name="Critter" size="88" frame="{{ frame }}" blink="{{ blink }}" o="#000000" b="#b6ff3b" h="#e6ffb8" w="#f5f5f0" p="#ff3d8b" hint-size="120px,120px"></dc-import>
+</div>
+<span style="position: absolute; left: -2px; top: -22px; padding: 2px 6px; background: #ffd400; color: #000; font-family: 'IBM Plex Mono', monospace; font-size: 10px; white-space: nowrap">critter.aseprite · z 70</span>
+</div>
+</div>
+<p style="position: absolute; left: 18px; bottom: 8px; margin: 0; max-width: 250px; font-family: 'Permanent Marker', cursive; font-size: 18px; line-height: 1.2; color: #b6ff3b; transform: rotate(-3deg)">← flat layers, real depth. the camera moves, the art stays art.</p>
+<p style="position: absolute; right: 12px; top: 4px; margin: 0; font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: #a9a9a2; text-align: right">fig. 1 — one scene,<br>four PNGs, one camera<br><span style="color: #b6ff3b">↔ hover or swipe to turn</span></p>
+</section>
+
+<div style="position: absolute; left: -30px; top: 1010px; width: 460px; height: 84px; overflow: hidden; background: #000; transform: rotate(-4deg); font-family: 'Anton', sans-serif; font-size: 30px; letter-spacing: 1px; color: #f5f5f0" role="img" aria-label="2D art, 3D space, three.js, no pipeline">
+<div class="track" style="position: absolute; left: 0; top: 22px">
+<sc-for list="{{ letters }}" as="l" hint-placeholder-count="40"><span class="sl" style="animation-delay: {{ l.delay }}; color: {{ l.color }}">{{ l.ch }}</span></sc-for>
+</div>
+</div>
+
+<div aria-hidden="true" style="position: absolute; left: 276px; top: 941px; z-index: 6; transform: rotate(-4deg)">
+<div style="position: absolute; left: 20px; top: 62px; width: 40px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.18)"></div>
+<dc-import name="Critter" size="48" frame="{{ frame }}" o="#000000" b="#ffd400" h="#fff2a8" w="#f5f5f0" p="#ff3d8b" hint-size="80px,80px"></dc-import>
+</div>
+
+<section class="torn xerox" style="position: absolute; left: 46px; top: 1110px; width: 330px; padding: 26px 20px 30px; background-color: #e4e1da; color: #111; transform: rotate(1.5deg)">
+<p style="margin: 0; font-size: 16px; line-height: 1.55">twopoint5d sets flat art into a real three.js scene: sprites, billboards, parallax layers, and cameras that move through them. 2.5D, staged, not faked.</p>
+<p style="margin: 14px 0 0; font-family: 'IBM Plex Mono', monospace; font-weight: 700; font-size: 14px; background: #111; color: #f5f5f0; display: inline-block; padding: 8px 10px"><span style="color: #ff3d8b">$ </span>npm i @spearwolf/twopoint5d</p>
+</section>
+
+<section id="try" style="position: absolute; left: 0; top: 1370px; width: 390px">
+<p style="position: absolute; left: 18px; top: -30px; margin: 0; font-family: 'Permanent Marker', cursive; font-size: 24px; color: #ff3d8b; transform: rotate(-4deg)">got assets?</p>
+<h2 style="position: absolute; left: -6px; top: 0; margin: 0; font-family: 'Rubik Wet Paint', cursive; font-weight: 400; font-size: 44px; line-height: 1; color: #b6ff3b; transform: rotate(-6deg)">bring them to life.</h2>
+<div style="position: absolute; left: 16px; top: 76px; width: 300px; height: 250px; border: 4px solid #000; outline: 4px solid #f5f5f0; background: #2a1440; overflow: hidden; transform: rotate(2deg)">
+<div class="ht" style="position: absolute; right: -40px; bottom: -40px; width: 170px; height: 170px; border-radius: 50%" aria-hidden="true"></div>
+<div style="position: absolute; left: 0; right: 0; bottom: 0; height: 40px; background: #ff3d8b"></div>
+<div style="position: absolute; left: 16px; top: 84px">
+<dc-import name="Critter" size="104" frame="{{ frame }}" blink="{{ blink }}" o="#000000" b="#b6ff3b" h="#e6ffb8" w="#f5f5f0" p="#ff3d8b" hint-size="136px,136px"></dc-import>
+</div>
+<div style="position: absolute; left: 132px; top: 30px; max-width: 140px; padding: 9px 11px; background: #f5f5f0; color: #000; border: 3px solid #000; border-radius: 50% / 40%; font-family: 'Bangers', cursive; font-size: 18px; line-height: 1.1; text-align: center">drop your sprites here, human.<span class="tail" aria-hidden="true"></span></div>
+</div>
+<a href="#try" style="position: absolute; right: -8px; top: 290px; display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 0 22px; background: #b6ff3b; color: #000; border: 3px solid #000; text-decoration: none; font-family: 'Allerta Stencil', sans-serif; font-size: 24px; transform: rotate(-3deg); box-shadow: -6px 6px 0 #ff3d8b">DROP YOUR FILES →</a>
+<p style="position: absolute; left: 18px; top: 380px; margin: 0; max-width: 280px; font-size: 14px; line-height: 1.5; color: #d8d8d2">The Probierstube runs them on the spot. Nothing leaves your browser.</p>
+</section>
+
+<section style="position: absolute; left: 14px; top: 1820px; width: 362px; display: flex; flex-wrap: wrap; gap: 8px">
+<a href="#have-grid" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; background: #e4e1da; color: #111; text-decoration: none; transform: rotate(-2deg)">grid sheet</a>
+<a href="#have-aseprite" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; background: #ff3d8b; color: #000; text-decoration: none; transform: rotate(2deg)">Aseprite</a>
+<a href="#have-atlas" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; border: 2px solid #f5f5f0; color: #f5f5f0; text-decoration: none; transform: rotate(-1deg)">TexturePacker</a>
+<a href="#have-layers" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; background: #000; color: #b6ff3b; text-decoration: none; transform: rotate(1.5deg)">layered art</a>
+<a href="#have-8dir" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; background: #e4e1da; color: #111; text-decoration: none; transform: rotate(-2.5deg)">8 directions</a>
+<a href="#have-glb" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; border: 2px solid #f5f5f0; color: #f5f5f0; text-decoration: none; transform: rotate(1deg)">GLB</a>
+<a href="#have-font" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; background: #b6ff3b; color: #000; text-decoration: none; transform: rotate(-1.5deg)">bitmap font</a>
+</section>
+
+<p aria-hidden="true" style="position: absolute; right: 14px; top: 2066px; z-index: 8; margin: 0; padding: 4px 8px; background: #000; font-family: 'Permanent Marker', cursive; font-size: 15px; color: #ffd400; transform: rotate(3deg)">one sprite sheet, a whole horde →</p>
+
+<section id="lookbook-strip" style="position: absolute; left: 0; top: 2090px; width: 390px">
+<h2 style="margin: 0 0 0 18px; font-family: 'Anton', sans-serif; font-weight: 400; font-size: 64px; line-height: 1; color: transparent; -webkit-text-stroke: 2px #f5f5f0">LOOKBOOK</h2>
+<p style="position: absolute; left: 200px; top: 50px; margin: 0; font-family: 'Permanent Marker', cursive; font-size: 20px; color: #b6ff3b; transform: rotate(-5deg)">49 demos. live.</p>
+<div style="display: flex; gap: 14px; overflow-x: auto; padding: 22px 18px 18px">
+<a href="#demo-stage-art-machine" style="flex: 0 0 auto; display: block; width: 200px; border: 4px solid #000; background: #000; text-decoration: none; transform: rotate(-2deg)"><img src="/_blob/3a182ba8e411ec727040b0fc501bcde5" alt="stage-art-machine demo" style="display: block; width: 200px; height: 140px; object-fit: cover"><span style="display: block; padding: 6px 8px; font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #f5f5f0">stage-art-machine</span></a>
+<a href="#demo-boomer-shooter-corridor" style="flex: 0 0 auto; display: block; width: 200px; border: 4px solid #000; background: #ff3d8b; text-decoration: none; transform: rotate(1.5deg)"><img src="/_blob/63332499317afb969993e74868b3639f" alt="boomer-shooter-corridor demo" style="display: block; width: 200px; height: 140px; object-fit: cover"><span style="display: block; padding: 6px 8px; font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #000">boomer-shooter-corridor</span></a>
+<a href="#demo-cardboard-parade" style="flex: 0 0 auto; display: block; width: 200px; border: 4px solid #000; background: #000; text-decoration: none; transform: rotate(-1deg)"><img src="/_blob/c4104faa7c77693176f83ec5983eebe0" alt="cardboard-parade demo" style="display: block; width: 200px; height: 140px; object-fit: cover"><span style="display: block; padding: 6px 8px; font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #f5f5f0">cardboard-parade</span></a>
+<a href="#demo-stage-masks-heat-haze" style="flex: 0 0 auto; display: block; width: 200px; border: 4px solid #000; background: #b6ff3b; text-decoration: none; transform: rotate(2deg)"><img src="/_blob/a450199d764420d9ab11b6fe11d46a3c" alt="stage-masks-heat-haze demo" style="display: block; width: 200px; height: 140px; object-fit: cover"><span style="display: block; padding: 6px 8px; font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #000">stage-masks-heat-haze</span></a>
+<a href="#demo-platformer" style="flex: 0 0 auto; display: block; width: 200px; border: 4px solid #000; background: #000; text-decoration: none; transform: rotate(-1.5deg)"><img src="/_blob/38709aa6305ff5e6ac6dfc183fa92e2a" alt="platformer demo" style="display: block; width: 200px; height: 140px; object-fit: cover"><span style="display: block; padding: 6px 8px; font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #f5f5f0">platformer</span></a>
+<a href="#lookbook" style="flex: 0 0 auto; display: flex; align-items: center; justify-content: center; width: 150px; border: 4px dashed #f5f5f0; color: #f5f5f0; text-decoration: none; font-family: 'Anton', sans-serif; font-size: 26px; text-align: center; line-height: 1.1">+44<br>more →</a>
+</div>
+</section>
+
+<section style="position: absolute; left: 0; top: 2420px; width: 390px">
+<a id="atlas" href="#atlas" style="position: relative; display: flex; align-items: center; gap: 14px; height: 110px; margin-left: -24px; padding-left: 24px; border-top: 4px solid #f5f5f0; text-decoration: none; color: #f5f5f0"><span style="font-family: 'Anton', sans-serif; font-size: 96px; line-height: 1; color: transparent; -webkit-text-stroke: 2px #ff3d8b">01</span><span><span style="display: block; font-family: 'Anton', sans-serif; font-size: 30px">ATLAS</span><span style="display: block; font-size: 13px; line-height: 1.4; color: #d8d8d2">every feature, what it is for</span></span></a>
+<a id="lookbook" href="#lookbook" style="position: relative; display: flex; align-items: center; justify-content: flex-end; gap: 14px; height: 110px; padding-right: 18px; border-top: 4px solid #f5f5f0; background: #f5f5f0; color: #000; text-decoration: none; text-align: right"><span><span style="display: block; font-family: 'Anton', sans-serif; font-size: 30px">LOOKBOOK</span><span style="display: block; font-size: 13px; line-height: 1.4">the demos, live</span></span><span style="font-family: 'Anton', sans-serif; font-size: 96px; line-height: 1; color: #ff3d8b">02</span></a>
+<a id="docs" href="#docs" style="position: relative; display: flex; align-items: center; gap: 14px; height: 110px; padding-left: 40px; border-top: 4px solid #f5f5f0; border-bottom: 4px solid #f5f5f0; text-decoration: none; color: #f5f5f0"><span style="font-family: 'Anton', sans-serif; font-size: 96px; line-height: 1; color: transparent; -webkit-text-stroke: 2px #b6ff3b">03</span><span><span style="display: block; font-family: 'Anton', sans-serif; font-size: 30px">DOCS</span><span style="display: block; font-size: 13px; line-height: 1.4; color: #d8d8d2">the guides</span></span></a>
+</section>
+
+<section style="position: absolute; left: -10px; top: 2796px; width: 410px; box-sizing: border-box; padding: 24px 30px 26px; background: #ff3d8b; color: #000; transform: rotate(2deg)">
+<p style="margin: 0; font-family: 'Anton', sans-serif; font-size: 58px; line-height: .92">NO SPLASH SCREEN.</p>
+<p style="margin: 12px 0 0; max-width: 320px; font-size: 15px; line-height: 1.5">No editor to install. No launcher, no seat license, no export button. Your game is a web page — and so is this one.</p>
+</section>
+
+<footer style="position: absolute; left: 0; bottom: 0; width: 390px; height: 76px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 16px; box-sizing: border-box; font-family: 'IBM Plex Mono', monospace; font-size: 11px; line-height: 1.4; color: #a9a9a2">
+<span>this page is rendered<br>with twopoint5d.</span>
+<a href="#github" aria-label="twopoint5d on GitHub" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; background: #000; color: #f5f5f0; text-decoration: none; font-weight: 700; font-size: 12px"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"></path></svg>GitHub</a>
+</footer>
+
+<svg aria-hidden="true" width="390" height="3120" viewBox="0 0 390 3120" shape-rendering="crispEdges" style="position: absolute; left: 0; top: 0; z-index: 7; pointer-events: none"><defs><g id="hc"><rect x="5" y="0" width="6" height="1" fill="#000"></rect><rect x="3" y="1" width="2" height="1" fill="#000"></rect><rect x="5" y="1" width="6" height="1" fill="currentColor"></rect><rect x="11" y="1" width="2" height="1" fill="#000"></rect><rect x="2" y="2" width="1" height="1" fill="#000"></rect><rect x="3" y="2" width="1" height="1" fill="currentColor"></rect><rect x="4" y="2" width="2" height="1" fill="currentColor"></rect><rect x="4" y="2" width="2" height="1" fill="#fff" fill-opacity=".55"></rect><rect x="6" y="2" width="7" height="1" fill="currentColor"></rect><rect x="13" y="2" width="1" height="1" fill="#000"></rect><rect x="1" y="3" width="1" height="1" fill="#000"></rect><rect x="2" y="3" width="1" height="1" fill="currentColor"></rect><rect x="3" y="3" width="1" height="1" fill="currentColor"></rect><rect x="3" y="3" width="1" height="1" fill="#fff" fill-opacity=".55"></rect><rect x="4" y="3" width="1" height="1" fill="currentColor"></rect><rect x="5" y="3" width="6" height="1" fill="#f5f5f0"></rect><rect x="11" y="3" width="3" height="1" fill="currentColor"></rect><rect x="14" y="3" width="1" height="1" fill="#000"></rect><rect x="1" y="4" width="1" height="1" fill="#000"></rect><rect x="2" y="4" width="2" height="1" fill="currentColor"></rect><rect x="4" y="4" width="8" height="1" fill="#f5f5f0"></rect><rect x="12" y="4" width="2" height="1" fill="currentColor"></rect><rect x="14" y="4" width="1" height="1" fill="#000"></rect><rect x="0" y="5" width="1" height="1" fill="#000"></rect><rect x="1" y="5" width="2" height="1" fill="currentColor"></rect><rect x="3" y="5" width="4" height="1" fill="#f5f5f0"></rect><rect x="7" y="5" width="2" height="1" fill="#000"></rect><rect x="9" y="5" width="4" height="1" fill="#f5f5f0"></rect><rect x="13" y="5" width="2" height="1" fill="currentColor"></rect><rect x="15" y="5" width="1" height="1" fill="#000"></rect><rect x="0" y="6" width="1" height="1" fill="#000"></rect><rect x="1" y="6" width="2" height="1" fill="currentColor"></rect><rect x="3" y="6" width="4" height="1" fill="#f5f5f0"></rect><rect x="7" y="6" width="2" height="1" fill="#000"></rect><rect x="9" y="6" width="4" height="1" fill="#f5f5f0"></rect><rect x="13" y="6" width="2" height="1" fill="currentColor"></rect><rect x="15" y="6" width="1" height="1" fill="#000"></rect><rect x="0" y="7" width="1" height="1" fill="#000"></rect><rect x="1" y="7" width="3" height="1" fill="currentColor"></rect><rect x="4" y="7" width="8" height="1" fill="#f5f5f0"></rect><rect x="12" y="7" width="3" height="1" fill="currentColor"></rect><rect x="15" y="7" width="1" height="1" fill="#000"></rect><rect x="0" y="8" width="1" height="1" fill="#000"></rect><rect x="1" y="8" width="4" height="1" fill="currentColor"></rect><rect x="5" y="8" width="6" height="1" fill="#f5f5f0"></rect><rect x="11" y="8" width="4" height="1" fill="currentColor"></rect><rect x="15" y="8" width="1" height="1" fill="#000"></rect><rect x="0" y="9" width="1" height="1" fill="#000"></rect><rect x="1" y="9" width="14" height="1" fill="currentColor"></rect><rect x="15" y="9" width="1" height="1" fill="#000"></rect><rect x="0" y="10" width="1" height="1" fill="#000"></rect><rect x="1" y="10" width="2" height="1" fill="currentColor"></rect><rect x="3" y="10" width="10" height="1" fill="#000"></rect><rect x="13" y="10" width="2" height="1" fill="currentColor"></rect><rect x="15" y="10" width="1" height="1" fill="#000"></rect><rect x="0" y="11" width="1" height="1" fill="#000"></rect><rect x="1" y="11" width="1" height="1" fill="currentColor"></rect><rect x="2" y="11" width="1" height="1" fill="#000"></rect><rect x="3" y="11" width="2" height="1" fill="#f5f5f0"></rect><rect x="5" y="11" width="1" height="1" fill="#000"></rect><rect x="6" y="11" width="2" height="1" fill="#f5f5f0"></rect><rect x="8" y="11" width="1" height="1" fill="#000"></rect><rect x="9" y="11" width="2" height="1" fill="#f5f5f0"></rect><rect x="11" y="11" width="1" height="1" fill="#000"></rect><rect x="12" y="11" width="1" height="1" fill="#f5f5f0"></rect><rect x="13" y="11" width="1" height="1" fill="#000"></rect><rect x="14" y="11" width="1" height="1" fill="currentColor"></rect><rect x="15" y="11" width="1" height="1" fill="#000"></rect><rect x="0" y="12" width="1" height="1" fill="#000"></rect><rect x="1" y="12" width="2" height="1" fill="currentColor"></rect><rect x="3" y="12" width="10" height="1" fill="#000"></rect><rect x="13" y="12" width="2" height="1" fill="currentColor"></rect><rect x="15" y="12" width="1" height="1" fill="#000"></rect><rect x="1" y="13" width="1" height="1" fill="#000"></rect><rect x="2" y="13" width="2" height="1" fill="currentColor"></rect><rect x="4" y="13" width="1" height="1" fill="#000"></rect><rect x="6" y="13" width="1" height="1" fill="#000"></rect><rect x="7" y="13" width="2" height="1" fill="currentColor"></rect><rect x="9" y="13" width="1" height="1" fill="#000"></rect><rect x="11" y="13" width="1" height="1" fill="#000"></rect><rect x="12" y="13" width="2" height="1" fill="currentColor"></rect><rect x="14" y="13" width="1" height="1" fill="#000"></rect><rect x="1" y="14" width="1" height="1" fill="#000"></rect><rect x="2" y="14" width="1" height="1" fill="currentColor"></rect><rect x="3" y="14" width="1" height="1" fill="#000"></rect><rect x="6" y="14" width="1" height="1" fill="#000"></rect><rect x="7" y="14" width="1" height="1" fill="currentColor"></rect><rect x="8" y="14" width="1" height="1" fill="#000"></rect><rect x="11" y="14" width="1" height="1" fill="#000"></rect><rect x="12" y="14" width="1" height="1" fill="currentColor"></rect><rect x="13" y="14" width="1" height="1" fill="#000"></rect><rect x="2" y="15" width="1" height="1" fill="#000"></rect><rect x="7" y="15" width="1" height="1" fill="#000"></rect><rect x="12" y="15" width="1" height="1" fill="#000"></rect></g></defs><path d="M400 1100 Q 365 1004 330 1150 Q 296 1054 262 1185 Q 226 1089 190 1240 Q 154 1144 118 1275 Q 83 1179 48 1320 Q 9 1224 -30 1350" fill="none" stroke="#f5f5f0" stroke-opacity=".3" stroke-width="2" stroke-dasharray="3 7" shape-rendering="auto"></path><path d="M-30 1590 Q 15 1384 60 1560 Q 105 1384 150 1590 Q 195 1374 240 1550 Q 285 1374 330 1600 Q 375 1404 420 1580" fill="none" stroke="#f5f5f0" stroke-opacity=".3" stroke-width="2" stroke-dasharray="3 7" shape-rendering="auto"></path><path d="M-30 2050 Q 10 1898 50 2055 Q 90 1893 130 2045 Q 170 1893 210 2058 Q 250 1896 290 2048 Q 330 1896 370 2056 Q 410 1898 450 2050" fill="none" stroke="#f5f5f0" stroke-opacity=".3" stroke-width="2" stroke-dasharray="3 7" shape-rendering="auto"></path><path d="M420 2130 Q 375 1938 330 2200 Q 285 2008 240 2250 Q 195 2058 150 2330 Q 105 2138 60 2380 Q 15 2188 -30 2420" fill="none" stroke="#f5f5f0" stroke-opacity=".3" stroke-width="2" stroke-dasharray="3 7" shape-rendering="auto"></path><ellipse cx="386.8" cy="1111.4" rx="11.9" ry="2.7" fill="#000" fill-opacity="0.37"></ellipse><ellipse cx="358.6" cy="1131.6" rx="4.7" ry="2.0" fill="#000" fill-opacity="0.26"></ellipse><ellipse cx="316.2" cy="1159.1" rx="10.3" ry="2.3" fill="#000" fill-opacity="0.36"></ellipse><ellipse cx="285.8" cy="1174.8" rx="7.0" ry="2.0" fill="#000" fill-opacity="0.28"></ellipse><ellipse cx="254.8" cy="1192.5" rx="11.2" ry="2.5" fill="#000" fill-opacity="0.44"></ellipse><ellipse cx="219.1" cy="1219.8" rx="5.6" ry="2.0" fill="#000" fill-opacity="0.26"></ellipse><ellipse cx="168.7" cy="1252.4" rx="5.4" ry="2.0" fill="#000" fill-opacity="0.30"></ellipse><ellipse cx="134.1" cy="1269.2" rx="7.4" ry="2.0" fill="#000" fill-opacity="0.34"></ellipse><ellipse cx="111.6" cy="1281.1" rx="10.6" ry="2.4" fill="#000" fill-opacity="0.45"></ellipse><ellipse cx="67.5" cy="1309.5" rx="8.9" ry="2.0" fill="#000" fill-opacity="0.31"></ellipse><ellipse cx="33.7" cy="1327.5" rx="8.1" ry="2.0" fill="#000" fill-opacity="0.37"></ellipse><ellipse cx="0.3" cy="1340.3" rx="5.7" ry="2.0" fill="#000" fill-opacity="0.26"></ellipse><ellipse cx="-11.5" cy="1585.8" rx="6.4" ry="2.0" fill="#000" fill-opacity="0.35"></ellipse><ellipse cx="39.5" cy="1568.8" rx="8.6" ry="2.0" fill="#000" fill-opacity="0.34"></ellipse><ellipse cx="88.2" cy="1571.4" rx="6.8" ry="2.0" fill="#000" fill-opacity="0.29"></ellipse><ellipse cx="126.4" cy="1584.1" rx="7.5" ry="2.0" fill="#000" fill-opacity="0.32"></ellipse><ellipse cx="166.2" cy="1584.8" rx="12.2" ry="2.7" fill="#000" fill-opacity="0.37"></ellipse><ellipse cx="226.3" cy="1558.1" rx="9.3" ry="2.1" fill="#000" fill-opacity="0.40"></ellipse><ellipse cx="263.3" cy="1564.9" rx="10.4" ry="2.3" fill="#000" fill-opacity="0.32"></ellipse><ellipse cx="305.9" cy="1588.6" rx="5.7" ry="2.0" fill="#000" fill-opacity="0.31"></ellipse><ellipse cx="340.5" cy="1599.7" rx="10.1" ry="2.2" fill="#000" fill-opacity="0.43"></ellipse><ellipse cx="386.5" cy="1589.4" rx="4.9" ry="2.0" fill="#000" fill-opacity="0.27"></ellipse><ellipse cx="-5.3" cy="2053.5" rx="8.5" ry="2.0" fill="#000" fill-opacity="0.29"></ellipse><ellipse cx="16.5" cy="2054.9" rx="6.0" ry="2.0" fill="#000" fill-opacity="0.26"></ellipse><ellipse cx="41.6" cy="2056.5" rx="11.1" ry="2.5" fill="#000" fill-opacity="0.44"></ellipse><ellipse cx="76.7" cy="2053.7" rx="5.1" ry="2.0" fill="#000" fill-opacity="0.28"></ellipse><ellipse cx="114.3" cy="2049.0" rx="11.8" ry="2.6" fill="#000" fill-opacity="0.36"></ellipse><ellipse cx="125.9" cy="2047.5" rx="11.6" ry="2.6" fill="#000" fill-opacity="0.49"></ellipse><ellipse cx="168.1" cy="2053.2" rx="6.3" ry="2.0" fill="#000" fill-opacity="0.25"></ellipse><ellipse cx="190.5" cy="2056.8" rx="10.7" ry="2.4" fill="#000" fill-opacity="0.33"></ellipse><ellipse cx="221.8" cy="2058.5" rx="9.4" ry="2.1" fill="#000" fill-opacity="0.40"></ellipse><ellipse cx="248.0" cy="2055.2" rx="4.5" ry="2.0" fill="#000" fill-opacity="0.25"></ellipse><ellipse cx="279.1" cy="2051.4" rx="13.3" ry="3.0" fill="#000" fill-opacity="0.41"></ellipse><ellipse cx="309.7" cy="2052.0" rx="8.3" ry="2.0" fill="#000" fill-opacity="0.33"></ellipse><ellipse cx="336.2" cy="2054.6" rx="7.4" ry="2.0" fill="#000" fill-opacity="0.26"></ellipse><ellipse cx="370.3" cy="2058.0" rx="13.9" ry="3.1" fill="#000" fill-opacity="0.55"></ellipse><ellipse cx="412.6" cy="2054.8" rx="6.3" ry="2.0" fill="#000" fill-opacity="0.25"></ellipse><ellipse cx="445.2" cy="2052.4" rx="12.3" ry="2.7" fill="#000" fill-opacity="0.48"></ellipse><ellipse cx="389.2" cy="2155.9" rx="6.1" ry="2.0" fill="#000" fill-opacity="0.28"></ellipse><ellipse cx="372.9" cy="2168.6" rx="4.5" ry="2.0" fill="#000" fill-opacity="0.25"></ellipse><ellipse cx="326.6" cy="2203.9" rx="12.0" ry="2.7" fill="#000" fill-opacity="0.51"></ellipse><ellipse cx="294.5" cy="2221.7" rx="7.6" ry="2.0" fill="#000" fill-opacity="0.26"></ellipse><ellipse cx="254.7" cy="2243.8" rx="8.4" ry="2.0" fill="#000" fill-opacity="0.39"></ellipse><ellipse cx="208.7" cy="2279.8" rx="8.0" ry="2.0" fill="#000" fill-opacity="0.28"></ellipse><ellipse cx="172.2" cy="2312.3" rx="8.3" ry="2.0" fill="#000" fill-opacity="0.33"></ellipse><ellipse cx="128.3" cy="2344.1" rx="10.7" ry="2.4" fill="#000" fill-opacity="0.33"></ellipse><ellipse cx="93.4" cy="2363.4" rx="6.8" ry="2.0" fill="#000" fill-opacity="0.27"></ellipse><ellipse cx="66.5" cy="2378.4" rx="11.9" ry="2.7" fill="#000" fill-opacity="0.47"></ellipse><ellipse cx="37.7" cy="2391.9" rx="7.1" ry="2.0" fill="#000" fill-opacity="0.33"></ellipse><ellipse cx="-9.7" cy="2413.0" rx="9.8" ry="2.2" fill="#000" fill-opacity="0.34"></ellipse><use href="#hc" color="#b6ff3b" transform="translate(404.8 1045.2) scale(-2.250 2.250)"></use><use href="#hc" color="#ff3d8b" transform="translate(368.6 1047.6) scale(-1.250 1.250)"></use><use href="#hc" color="#ffd400" transform="translate(332.2 1096.9) scale(-2.000 2.000)"></use><use href="#hc" color="#ff4a1c" transform="translate(299.8 1104.4) scale(-1.750 1.750)"></use><use href="#hc" color="#9b3dff" transform="translate(268.8 1146.5) scale(-1.750 1.750)"></use><use href="#hc" color="#b6ff3b" transform="translate(231.1 1138.6) scale(-1.500 1.500)"></use><use href="#hc" color="#ff3d8b" transform="translate(178.7 1182.2) scale(-1.250 1.250)"></use><use href="#hc" color="#ffd400" transform="translate(146.1 1206.7) scale(-1.500 1.500)"></use><use href="#hc" color="#ff4a1c" transform="translate(124.6 1231.5) scale(-1.625 1.625)"></use><use href="#hc" color="#9b3dff" transform="translate(83.5 1230.0) scale(-2.000 2.000)"></use><use href="#hc" color="#b6ff3b" transform="translate(45.7 1263.2) scale(-1.500 1.500)"></use><use href="#hc" color="#ff3d8b" transform="translate(12.3 1259.7) scale(-1.500 1.500)"></use><use href="#hc" color="#ffd400" transform="translate(-21.5 1495.9) scale(1.250)"></use><use href="#hc" color="#ff4a1c" transform="translate(25.5 1463.2) scale(1.750)"></use><use href="#hc" color="#9b3dff" transform="translate(75.2 1458.9) scale(1.625)"></use><use href="#hc" color="#b6ff3b" transform="translate(113.4 1461.2) scale(1.625)"></use><use href="#hc" color="#ff3d8b" transform="translate(148.2 1478.2) scale(2.250)"></use><use href="#hc" color="#ffd400" transform="translate(213.3 1488.3) scale(1.625)"></use><use href="#hc" color="#ff4a1c" transform="translate(245.3 1434.6) scale(2.250)"></use><use href="#hc" color="#9b3dff" transform="translate(295.9 1482.5) scale(1.250)"></use><use href="#hc" color="#b6ff3b" transform="translate(327.5 1531.5) scale(1.625)"></use><use href="#hc" color="#ff3d8b" transform="translate(376.5 1472.9) scale(1.250)"></use><use href="#hc" color="#ffd400" transform="translate(-21.3 1959.9) scale(2.000)"></use><use href="#hc" color="#ff4a1c" transform="translate(3.5 1925.8) scale(1.625)"></use><use href="#hc" color="#9b3dff" transform="translate(27.6 1996.0) scale(1.750)"></use><use href="#hc" color="#b6ff3b" transform="translate(66.7 1955.2) scale(1.250)"></use><use href="#hc" color="#ff3d8b" transform="translate(96.3 1956.3) scale(2.250)"></use><use href="#hc" color="#ffd400" transform="translate(112.9 2000.4) scale(1.625)"></use><use href="#hc" color="#ff4a1c" transform="translate(154.1 1914.5) scale(1.750)"></use><use href="#hc" color="#9b3dff" transform="translate(172.5 1957.6) scale(2.250)"></use><use href="#hc" color="#b6ff3b" transform="translate(208.8 1976.9) scale(1.625)"></use><use href="#hc" color="#ff3d8b" transform="translate(238.0 1961.9) scale(1.250)"></use><use href="#hc" color="#ffd400" transform="translate(261.1 1976.2) scale(2.250)"></use><use href="#hc" color="#ff4a1c" transform="translate(295.7 1960.2) scale(1.750)"></use><use href="#hc" color="#9b3dff" transform="translate(320.2 1937.0) scale(2.000)"></use><use href="#hc" color="#b6ff3b" transform="translate(356.3 2026.8) scale(1.750)"></use><use href="#hc" color="#ff3d8b" transform="translate(398.6 1946.7) scale(1.750)"></use><use href="#hc" color="#ffd400" transform="translate(431.2 2000.8) scale(1.750)"></use><use href="#hc" color="#ff4a1c" transform="translate(401.2 2047.0) scale(-1.500 1.500)"></use><use href="#hc" color="#9b3dff" transform="translate(382.9 2027.3) scale(-1.250 1.250)"></use><use href="#hc" color="#b6ff3b" transform="translate(339.6 2159.2) scale(-1.625 1.625)"></use><use href="#hc" color="#ff3d8b" transform="translate(310.5 2099.9) scale(-2.000 2.000)"></use><use href="#hc" color="#ffd400" transform="translate(266.7 2155.3) scale(-1.500 1.500)"></use><use href="#hc" color="#ff4a1c" transform="translate(224.7 2144.4) scale(-2.000 2.000)"></use><use href="#hc" color="#9b3dff" transform="translate(186.2 2190.2) scale(-1.750 1.750)"></use><use href="#hc" color="#b6ff3b" transform="translate(146.3 2213.7) scale(-2.250 2.250)"></use><use href="#hc" color="#ff3d8b" transform="translate(107.4 2235.2) scale(-1.750 1.750)"></use><use href="#hc" color="#ffd400" transform="translate(80.5 2318.8) scale(-1.750 1.750)"></use><use href="#hc" color="#ff4a1c" transform="translate(49.7 2300.6) scale(-1.500 1.500)"></use><use href="#hc" color="#9b3dff" transform="translate(6.3 2316.1) scale(-2.000 2.000)"></use></svg>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":3120}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { rx: 8, ry: -42, frame: 0, blink: false };
+this.hovering = false;
+}
+componentDidMount() {
+const t0 = performance.now();
+let last = 0;
+const seq = [0, 1, 0, 2];
+const loop = (now) => {
+this.raf = requestAnimationFrame(loop);
+if (now - last < 33) return;
+last = now;
+const t = (now - t0) / 1000;
+const next = { frame: seq[Math.floor(t * 6) % 4], blink: (t % 3.4) < 0.14 };
+if (!this.hovering) {
+next.ry = -38 + Math.sin(t * 0.7) * 24;
+next.rx = 8 + Math.sin(t * 0.45) * 6;
+}
+this.setState(next);
+};
+this.raf = requestAnimationFrame(loop);
+}
+componentWillUnmount() {
+cancelAnimationFrame(this.raf);
+}
+renderVals() {
+const text = '2D ART → 3D SPACE → THREE.JS → NO PIPELINE → ';
+const letters = [];
+const doubled = text + text;
+for (let i = 0; i < doubled.length; i++) {
+const ch = doubled[i];
+const pos = i % text.length;
+const inSpace = pos >= 9 && pos < 17;
+letters.push({
+ch: ch === ' ' ? ' ' : ch,
+delay: (-(i * 0.07)).toFixed(2) + 's',
+color: ch === '→' ? '#ff3d8b' : (inSpace ? '#b6ff3b' : '#f5f5f0')
+});
+}
+return {
+letters: letters,
+stageTransform: 'rotateX(' + this.state.rx.toFixed(1) + 'deg) rotateY(' + this.state.ry.toFixed(1) + 'deg)',
+frame: this.state.frame,
+blink: this.state.blink,
+turn: (e) => {
+const r = e.currentTarget.getBoundingClientRect();
+const px = (e.clientX - r.left) / r.width;
+const py = (e.clientY - r.top) / r.height;
+this.hovering = true;
+this.setState({ ry: -85 + px * 95, rx: 28 - py * 40 });
+},
+release: () => {
+this.hovering = false;
+}
+};
+}
+}
+</script>
+</body>
+</html>
