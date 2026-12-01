@@ -93,7 +93,8 @@ each as far as the CLI allows (flags as listed by `claude --help`):
   one. The intent is that no `~/.claude/CLAUDE.md`, user skill, memory or user setting reaches
   the run and that the treatment's `.claude/skills/` is still found. Neither is documented in
   the CLI help; both are verified by the pre-flight check below, not by documentation. An empty
-  `HOME` also holds no login: authenticate with `ANTHROPIC_API_KEY`.
+  `HOME` also holds no login: authenticate with `ANTHROPIC_API_KEY`, or for a subscription with
+  the token `claude setup-token` prints (its variable name is the one that command names).
 - **The web.** `--disallowedTools` denies `WebFetch`, `WebSearch` and the `curl` and `wget`
   shells, which would reach `twopoint5d.dev/llms.txt` or the GitHub repository, the treatment's
   own files.

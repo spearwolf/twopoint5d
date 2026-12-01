@@ -268,6 +268,11 @@ page the site builds. A feature that is renamed, merged or removed leaves a stub
 URL that points to where it went (static stubs work on any host; real redirects are not
 required).
 
+*As built (part 5):* the record is `apps/lookbook/published-urls.txt`, and the release does not
+append to it. The site build protects it instead: `astro build` fails when a URL that a package
+file links is missing from the record, and when a recorded URL is no page or no anchor. A
+contributor adds the URL in the same commit that adds the link. The build never removes a line.
+
 **Version drift.** The site shows `main`; the latest npm version may lag behind it. Each catalog
 entry carries `since` — the first published version that has the feature, or `unreleased` — and
 the atlas, the code panel of the Probierstube and the capability map mark a feature that is not
@@ -307,6 +312,12 @@ repository) works on each; the record notes which features it used and what it w
 that the library offers. Run once on today's package and once on the package with the agent
 files; the difference is the measure of goal 3. Manual, not part of CI. The briefs and the
 records live in the repository.
+
+*Open (2026-12-01):* the briefs and the procedure are in `docs/briefing-eval/` (part 5). The
+first run of the 24 runs has not happened yet; the maintainer postponed it. Because a run starts
+`claude -p` with an empty `HOME`, it needs its own login: `ANTHROPIC_API_KEY`, or a token from
+`claude setup-token` for a subscription. It must happen before the 0.x release that ships the
+skill (section 7, step 1).
 
 ### 7. The launch plan
 
