@@ -239,7 +239,7 @@ ul {
 .stack-caption {
   position: absolute;
   top: 4px;
-  right: 12px;
+  right: 16px;
   z-index: 2;
   font-family: var(--face-mono);
   font-weight: 500;
@@ -357,7 +357,8 @@ ul {
 .assets-drip {
   position: relative;
   z-index: 1;
-  margin: 2px 0 0 -6px;
+  /* turned about its left end, so neither line loses a letter to the left edge */
+  margin: 2px 0 0 10px;
   padding-right: 24px;
   font-family: var(--face-drip);
   font-weight: 400;
@@ -365,6 +366,7 @@ ul {
   line-height: 1;
   color: var(--green);
   transform: rotate(-6deg);
+  transform-origin: left center;
 }
 
 .panel {
@@ -842,7 +844,8 @@ a.github:hover {
   .sticker {
     /* clear of the stack's column from 1024px on */
     width: clamp(260px, 25vw, 360px);
-    margin: -14px 0 0 clamp(100px, calc(46vw - 330px), 330px);
+    /* low enough that its raised left end leaves the period of SPACE. free */
+    margin: 12px 0 0 clamp(100px, calc(46vw - 330px), 330px);
     filter: drop-shadow(6px 7px 0 var(--ink));
   }
 

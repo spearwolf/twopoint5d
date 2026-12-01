@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
-import type {IDemo} from '~demos/utils/loadMetadataForDemos';
+import {type IDemo, loadMetadataForDemos} from '~demos/utils/loadMetadataForDemos';
 import {assetKinds} from '../site/catalogVocabulary.js';
-import {assetChips, lookbookStrip} from './landingData.js';
+import {assetChips, lookbookStrip, SHOWCASE_DEMOS} from './landingData.js';
 
 describe('the asset chips of the landing page', () => {
   it('lists the seven asset chips in the order of the page', () => {
@@ -29,18 +29,30 @@ describe('the asset chips of the landing page', () => {
 });
 
 describe('the lookbook strip of the landing page', () => {
-  it('counts the demos and shows five', () => {
-    const demos = Array.from({length: 49}, (_, i) => ({id: `d${i}`, order: 49 - i}) as IDemo);
-    const strip = lookbookStrip(demos);
+  const demosNamed = (...names: string[]) => names.map((name) => ({id: `_${name}`}) as IDemo);
+
+  it('counts the demos and shows the showcase in its own order', () => {
+    const demos = demosNamed(...Array.from({length: 49}, (_, i) => `d${i}`));
+    const strip = lookbookStrip(demos, ['d7', 'd3', 'd41', 'd0', 'd12']);
     expect(strip).toMatchObject({count: 49, more: 44});
-    expect(strip.shown.map((d) => d.id)).toEqual(['d48', 'd47', 'd46', 'd45', 'd44']);
+    expect(strip.shown.map((d) => d.id)).toEqual(['_d7', '_d3', '_d41', '_d0', '_d12']);
   });
 
-  it('keeps the order of the list for demos without an order, and leaves the list as it was', () => {
-    const demos = [{id: 'b'}, {id: 'a', order: -1}, {id: 'c'}] as IDemo[];
+  it('refuses a showcase id that is no demo', () => {
+    expect(() => lookbookStrip(demosNamed('a', 'b'), ['a', 'gone'])).toThrow(/^lookbookStrip: .*"gone"/);
+  });
+
+  it('shows the five demos of the showcase, all of which the lookbook has', () => {
+    const {demos} = loadMetadataForDemos();
+    expect(SHOWCASE_DEMOS).toEqual([
+      'stage-art-machine',
+      'boomer-shooter-corridor',
+      'cardboard-parade',
+      'stage-masks-heat-haze',
+      'platformer',
+    ]);
     const strip = lookbookStrip(demos);
-    expect(strip.shown.map((d) => d.id)).toEqual(['a', 'b', 'c']);
-    expect(strip.more).toBe(0);
-    expect(demos.map((d) => d.id)).toEqual(['b', 'a', 'c']);
+    expect(strip.shown.map((d) => d.previewImage)).toEqual(SHOWCASE_DEMOS.map((name) => `${name}.webp`));
+    expect(strip.more).toBe(demos.length - 5);
   });
 });

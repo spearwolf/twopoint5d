@@ -11,14 +11,23 @@ export interface AssetChip {
 export interface LookbookStrip {
   /** all demos of the lookbook */
   count: number;
-  /** the first demos by `order`, the ones the strip shows */
+  /** the demos of the showcase, in its order */
   shown: IDemo[];
   /** how many the strip leaves to the lookbook itself */
   more: number;
 }
 
-/** How many demos the strip shows before its "more" tile. */
-const SHOWN_DEMOS = 5;
+/**
+ * The demos the strip shows before its "more" tile, by the name of their demo page (the name of
+ * its preview image too), in the order of the strip: the showiest of the lookbook.
+ */
+export const SHOWCASE_DEMOS: readonly string[] = [
+  'stage-art-machine',
+  'boomer-shooter-corridor',
+  'cardboard-parade',
+  'stage-masks-heat-haze',
+  'platformer',
+];
 
 /**
  * The page's word for each kind of art, in the order of the page, beside the id of that kind in
@@ -37,9 +46,18 @@ const CHIPS: readonly (readonly [label: string, kind: string])[] = [
 /** The asset chips of the page, each linked to its "I have …" view of the atlas. */
 export const assetChips = (): AssetChip[] => CHIPS.map(([label, kind]) => ({label, href: `${makeUrl('atlas/')}#i-have-${kind}`}));
 
-/** The demos the lookbook strip shows — the first five by `order` — and how many it leaves out. */
-export const lookbookStrip = (demos: readonly IDemo[]): LookbookStrip => {
-  // sort() is stable: demos of the same order keep the order of the list
-  const shown = [...demos].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).slice(0, SHOWN_DEMOS);
+/**
+ * The demos the lookbook strip shows — those of `showcase`, in its order — and how many it leaves
+ * to the lookbook. A showcase name that is no demo throws: a renamed demo must not drop out of the
+ * strip unnoticed.
+ */
+export const lookbookStrip = (demos: readonly IDemo[], showcase: readonly string[] = SHOWCASE_DEMOS): LookbookStrip => {
+  // the id of a demo is its metadata file's name, `_<name>`
+  const byName = new Map(demos.map((demo) => [demo.id.replace(/^_/, ''), demo]));
+  const shown = showcase.map((name) => {
+    const demo = byName.get(name);
+    if (!demo) throw new Error(`lookbookStrip: the showcase names ${JSON.stringify(name)}, which is no demo of the lookbook`);
+    return demo;
+  });
   return {count: demos.length, shown, more: Math.max(0, demos.length - shown.length)};
 };
