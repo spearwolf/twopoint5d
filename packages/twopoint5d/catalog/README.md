@@ -163,3 +163,11 @@ Every export belongs to exactly one entry or to `plumbing.yaml`.
 The oldest section of `packages/twopoint5d/CHANGELOG.md` that names one of the entry's exports in
 a code span; if that is `[Unreleased]`, the entry is `unreleased`. For a feature the changelog
 never names, the oldest released version in it.
+
+## What is generated from the catalog
+
+`pnpm build` writes `CAPABILITIES.md` into the package, and the site serves `/llms.txt`; both are
+generated from the entries, so a change to an entry is a change to them. The site build holds every
+`twopoint5d.dev` URL a package file links to the record `apps/lookbook/published-urls.txt`: when a
+new entry's atlas URL is missing there, the build says so, and the URL is appended — the record is
+never pruned.

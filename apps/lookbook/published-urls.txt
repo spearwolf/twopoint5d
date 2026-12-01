@@ -132,3 +132,4 @@
 /docs/textures/#texture-classes
 /docs/textures/#the-catalog
 /docs/textures/#who-owns-the-texture
+/llms.txt

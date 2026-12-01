@@ -40,7 +40,11 @@ All from the repo root. Node `^24.16.0 || >=26.3.0` (no 25.x), pnpm `>=10.22.0` 
   nothing written, and a warning fails it as an error does; `pnpm format` writes the
   formatting and the safe lint fixes (`biome check --write`). Config in `biome.jsonc`; a
   suppression is `// biome-ignore <rule>: <reason>`, and the reason is required
-- `pnpm build` — everything; `pnpm build:twopoint5d` — the library only
+- `pnpm build` — everything; `pnpm build:twopoint5d` — the library only, which compiles,
+  writes the `package.json` and then the agent files into `dist/`: `CAPABILITIES.md` from
+  the catalog, `catalog/`, `docs/` with the guides and their images, and
+  `skills/using-twopoint5d/` (`scripts/makeAgentPackage.mjs`). `astro build` of the lookbook
+  fails on a broken URL contract, see "The agent package and the URL contract" below
 - `pnpm test` — everything; `pnpm test:ci` — Vitest only, no browser;
   `pnpm test:browser` — Playwright only; `pnpm test:affected` — Nx affected graph
 - `pnpm test:coverage` — the library's Vitest suite once with coverage, held to the
@@ -74,7 +78,13 @@ All from the repo root. Node `^24.16.0 || >=26.3.0` (no 25.x), pnpm `>=10.22.0` 
   site served from the root, one that holds the links and tables of the guides, one that asks Nx
   whether the site's build sees every guide and catalog file it reads and whether the lookbook's test and coverage targets see the out-of-app files its site modules import, one that holds the
   feature catalog under `packages/twopoint5d/catalog/` to the library's exports, the
-  lookbook demos, the guides and the changelog, one that holds the preview images of the
+  lookbook demos, the guides and the changelog, one that builds the capability map from the
+  catalog, one that rewrites the links of the guides that leave the shipped set, one that
+  writes the agent package into a directory, one that holds the skill's links to its folder,
+  the site's absolute URLs and the catalog, one that asks Nx whether the library's build sees
+  every file the agent package is made of, whether the lookbook's build sees the README the
+  URL contract reads, and whether the origin of the site's config is the one the package
+  links, one that holds the preview images of the
   lookbook to its demos, ids and card size, one that holds the view-transition names of the lookbook's navbar to its
   two pages and the stylesheets to those names, one that asks Nx whether every tracked
   Markdown file is an input of the docs' type check, one that asks Nx whether every
@@ -209,6 +219,17 @@ explicit instruction.
   that lands in the repo stays reproducible: its generator goes under
   `apps/lookbook/assets-src/`, its output is documented in that directory's `README.md`,
   and both are committed together, as `pnpm lookbook:assets` above describes.
+- **The agent package and the URL contract.** The skill lives in
+  `packages/twopoint5d/skills/using-twopoint5d/` and is installed as a folder of its own, so
+  its links are absolute (`https://twopoint5d.dev/…`) or stay inside that folder, never
+  `../`; `skill.test.mjs` fails otherwise. The capability map, the skill and
+  `README-pkg.md` link pages of `twopoint5d.dev`, and an agent follows such a link long after
+  the release: `apps/lookbook/published-urls.txt` records every one, is append-only and is
+  never pruned, and `astro build` fails when a URL a package file links is missing there or
+  a URL of the record or an internal link of the site is no page or no anchor. A page that
+  moves keeps its old URL as a stub: add `{from, to}` to
+  `apps/lookbook/src/site/movedPages.json`, which `src/pages/[...moved].astro` renders.
+  `scripts/publishNpmPkg/releaseFiles.mjs` refuses a package without the agent files.
 - **Publishing** happens from the generated `dist/`, never from `packages/twopoint5d/`.
   `scripts/` is the publish pipeline — changes there can break the published package.
   `scripts/ci/` and `scripts/checkDocSnippets*` are the exceptions: the Nx cache server

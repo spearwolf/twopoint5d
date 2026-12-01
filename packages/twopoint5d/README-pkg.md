@@ -14,6 +14,19 @@ TypeScript project adds `@types/three` as well. The library renders through the
 `npm view @spearwolf/twopoint5d peerDependencies` prints the peer ranges of a release; a
 first sprite and the docs are under [Usage](https://github.com/spearwolf/twopoint5d#usage).
 
+## For coding agents
+
+The package ships what an agent needs to pick the right feature before it writes one by hand:
+
+- `CAPABILITIES.md` — the capability map: every feature in one line, by topic, with its entry and its
+  exports. Read it first.
+- `skills/using-twopoint5d/` — a skill for Claude Code and other agents; its `README.md` has the
+  install line (`cp -r node_modules/@spearwolf/twopoint5d/skills/using-twopoint5d .claude/skills/`).
+- `catalog/` — one file per feature: what it is for and when to reach for it.
+- `docs/` — the guides, in the version you installed.
+
+The same map is served at <https://twopoint5d.dev/llms.txt>.
+
 please see :octocat: [spearwolf/twopoint5d](https://github.com/spearwolf/twopoint5d) for
 full project details
 
