@@ -241,6 +241,16 @@ ul {
   place-items: center;
 }
 
+/* the canvas of the running scene over the still; a vertical swipe stays the page's scroll. Two
+   classes: a Display gives its canvas a class rule of its own, touch-action: none */
+.stack-box > .stack-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  touch-action: pan-y;
+}
+
 .stack-caption {
   position: absolute;
   top: 4px;

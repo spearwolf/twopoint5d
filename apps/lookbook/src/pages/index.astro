@@ -188,9 +188,11 @@ const description =
 </LandingLayout>
 
 <script>
-  // the scene host: after the first paint it mounts the live scenes into their boxes; later tasks
-  // add their loaders to this map, and none is imported yet
+  // the scene host: after the first paint it mounts the live scenes into their boxes, each scene's
+  // code imported only then
   import {startScenes} from '../landing/sceneHost';
 
-  startScenes({});
+  startScenes({
+    'layer-stack': () => import('../landing/layerStack'),
+  });
 </script>
