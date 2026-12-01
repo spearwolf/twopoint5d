@@ -2,7 +2,8 @@
 // The landing page of twopoint5d.dev (docs/superpowers/specs/2026-12-01-landing-page-design.md):
 // the one page of the site that shows rather than documents. Everything a visitor reads or follows
 // is HTML here; the three boxes marked `data-scene` hold a still of their scene, which the scene
-// modules replace by a canvas while they run.
+// modules replace by a canvas while they run. The horde hops over the sections marked
+// `data-track-anchor`, on tracks laid out from where those sections are (landing/hordeTracks.ts).
 import {Image} from 'astro:assets';
 import demoPreviewImageUrl from '~demos/utils/demoPreviewImageUrl';
 import {loadMetadataForDemos} from '~demos/utils/loadMetadataForDemos';
@@ -74,7 +75,7 @@ const description =
         </figure>
       </section>
 
-      <div class="scene-box scroller-band" data-scene="scroller">
+      <div class="scene-box scroller-band" data-scene="scroller" data-track-anchor="scroller">
         <img
           src={makeUrl('images/landing/scroller.webp')}
           width="1440"
@@ -95,7 +96,7 @@ const description =
         <section class="assets" id="try" aria-labelledby="assets-heading">
           <p class="marker assets-got">got assets?</p>
           <h2 class="assets-drip" id="assets-heading">bring them to life.</h2>
-          <div class="panel">
+          <div class="panel" data-track-anchor="panel">
             <div class="panel-halftone" aria-hidden="true"></div>
             <div class="panel-ground" aria-hidden="true"></div>
             <div class="scene-box comic-box" data-scene="comic">
@@ -112,7 +113,7 @@ const description =
           <p class="assets-note">The Probierstube runs them on the spot. Nothing leaves your browser.</p>
         </section>
 
-        <ul class="chips" aria-label="I have …">
+        <ul class="chips" aria-label="I have …" data-track-anchor="chips">
           {chips.map((chip) => (
             <li>
               <a href={chip.href}>{chip.label}</a>
@@ -121,9 +122,9 @@ const description =
         </ul>
       </div>
 
-      <p class="horde-label" aria-hidden="true">one sprite sheet, a whole horde →</p>
+      <p class="horde-label" aria-hidden="true" data-track-anchor="horde-label">one sprite sheet, a whole horde →</p>
 
-      <section class="strip" aria-labelledby="strip-heading">
+      <section class="strip" aria-labelledby="strip-heading" data-track-anchor="strip">
         <div class="strip-head">
           <h2 class="strip-heading" id="strip-heading">LOOKBOOK</h2>
           <p class="marker strip-count">{strip.count} demos. live.</p>
@@ -149,7 +150,7 @@ const description =
         </ul>
       </section>
 
-      <div class="rows">
+      <div class="rows" data-track-anchor="rows">
         <a class="row row-atlas" href={atlasUrl}>
           <span class="row-number" aria-hidden="true">01</span>
           <span class="row-text"
@@ -195,5 +196,6 @@ const description =
   startScenes({
     'layer-stack': () => import('../landing/layerStack'),
     scroller: () => import('../landing/scrollerBand'),
+    horde: () => import('../landing/horde'),
   });
 </script>

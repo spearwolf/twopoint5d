@@ -38,7 +38,9 @@
   box-sizing: border-box;
 }
 
+/* positioned: the layer of the horde covers the whole page and clips its canvas to it */
 body {
+  position: relative;
   margin: 0;
   background-color: var(--ground);
   color: var(--paper);
@@ -555,6 +557,27 @@ a.cta:hover {
 
 .chips a:hover {
   outline: 3px solid var(--pink);
+}
+
+/* ---- the horde (horde.ts) ------------------------------------------------------------------- */
+
+/* A layer over the whole page, above everything on it, that no pointer ever hits: every link under a
+   critter stays clickable. Its canvas sits in the page — the script sets its top as the view moves —
+   so it scrolls with the content; the layer clips it to the page, so it never makes the page longer */
+.horde-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  overflow: clip;
+  pointer-events: none;
+}
+
+/* two classes: a Display gives its canvas a class rule of its own */
+.horde-layer > .horde-canvas {
+  position: absolute;
+  left: 0;
+  display: block;
+  pointer-events: none;
 }
 
 /* ---- the horde label and the lookbook strip ---------------------------------------------- */

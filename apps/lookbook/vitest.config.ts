@@ -32,6 +32,7 @@ export default defineConfig({
         'src/demos/stage-masks/helpers.ts',
         'src/demos/stage-masks/SeanceClock.ts',
         'src/demos/stage-masks/TransitionCycler.ts',
+        'src/landing/hordeTracks.ts',
         'src/landing/landingData.ts',
         'src/landing/sceneHost.ts',
         'src/landing/sceneShell.ts',

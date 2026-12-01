@@ -8,7 +8,8 @@
  * hides it with `img.hidden = true` (the `hidden` attribute) once its canvas shows a frame, and
  * appends its `<canvas>` as a child of the box. {@link showStill} undoes both. A scene builds its
  * `Display` with `{pauseOutsideViewport: true}` — the host observes no intersections itself — and
- * calls `env.fail()` on `webglcontextlost` or a lost WebGPU device.
+ * calls `env.fail()` on `webglcontextlost` or a lost WebGPU device. The horde, whose canvas follows
+ * the view, pauses by the sections its tracks cross instead (`horde.ts`).
  */
 
 /** What a scene module's `mount()` answers: the handle that tears the scene down. */

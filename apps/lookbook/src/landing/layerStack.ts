@@ -10,7 +10,6 @@
 // about the plane of their CSS box.
 import {
   AtlasFrame,
-  animationFrameAt,
   BitmapFont,
   defineSprite,
   Display,
@@ -52,6 +51,7 @@ import {
 import assetsUrl from '~demos/utils/assetsUrl';
 import {DemoParts} from '~demos/utils/demoParts';
 import {fetchText} from '~demos/utils/fetchAsset';
+import {critterTimeline} from './critterTimeline.js';
 import type {SceneEnv, SceneHandle} from './sceneHost.js';
 import {openSceneShell} from './sceneShell.js';
 import {LAYERS, poseFromPointer, type StackPose, swayAt, swipeTurns} from './stackPose.js';
@@ -87,8 +87,6 @@ const DEG = Math.PI / 180;
 // of the pink ground along the bottom of the plane (board D: a quarter of the plane's height)
 const GROUND = {height: 16, color: '#ff3d8b'};
 const CRITTER_FEET = [72, PLANE.height - GROUND.height] as const;
-// wobble this many times, then blink once
-const WOBBLES = 5;
 
 // the labels: black text on a plate in the colour of its plane, at the top left corner above the
 // plane. The font is drawn at half an artwork pixel per pixel of the font — zoom 1 on the front
@@ -243,23 +241,6 @@ function sheetFrames(tag: FrameBasedAnimationInfo): number[] {
     if (!isAsepriteFrameData(data)) throw new Error(`${SUBJECT}: critter.json is no Aseprite sheet`);
     return data.index;
   });
-}
-
-/**
- * The frame of the critter `seconds` in: with motion it wobbles {@link WOBBLES} times and then blinks
- * — the blink tag without its long open frame, the rest pose —; without, it only blinks.
- */
-function critterTimeline(wobble: FrameBasedAnimationInfo, blink: FrameBasedAnimationInfo) {
-  const wobbleFrames = sheetFrames(wobble);
-  const blinkFrames = sheetFrames(blink);
-  const rest = blink.durations?.[0] ?? blink.duration / blink.frameCount;
-  const wobbling = WOBBLES * wobble.duration;
-  const cycle = wobbling + blink.duration - rest;
-  return (seconds: number, motion: boolean): number => {
-    if (!motion) return blinkFrames[animationFrameAt(blink, seconds)]!;
-    const t = seconds - cycle * Math.floor(seconds / cycle);
-    return t < wobbling ? wobbleFrames[animationFrameAt(wobble, t)]! : blinkFrames[animationFrameAt(blink, rest + t - wobbling)]!;
-  };
 }
 
 /**
@@ -436,7 +417,7 @@ export async function mount(box: HTMLElement, env: SceneEnv): Promise<SceneHandl
     // --- the frame loop ---------------------------------------------------------------------------
 
     const critterLayer = critter.layer('critter');
-    const critterFrameAt = critterTimeline(animations.animation('wobble'), animations.animation('blink'));
+    const critterFrameAt = critterTimeline(animations.animation('wobble'), animations.animation('blink'), sheetFrames);
     const critterPose = {frame: 0};
 
     const pose: StackPose = swayAt(0);
