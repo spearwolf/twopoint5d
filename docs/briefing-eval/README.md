@@ -88,11 +88,12 @@ each as far as the CLI allows (flags as listed by `claude --help`):
 - **Location.** `$EVAL` lies outside the repository and outside `$HOME`, for example
   `EVAL=/tmp/briefing-eval`. The CLI also reads `CLAUDE.md` files of every parent directory of
   the working directory, and a path under `$HOME` would pull in `~/CLAUDE.md`.
-- **The user's configuration.** `HOME` points at an empty directory (`"$EVAL/home"`), so
-  `~/.claude/CLAUDE.md`, user skills, memory and user settings do not exist for the run;
-  `--setting-sources project,local` additionally drops the user settings source and keeps the
-  project one, so the treatment's `.claude/skills/` is still found. An empty `HOME` also holds
-  no login: authenticate with `ANTHROPIC_API_KEY`.
+- **The user's configuration.** `HOME` points at an empty directory (`"$EVAL/home"`), and
+  `--setting-sources project,local` leaves out the user settings source and keeps the project
+  one. The intent is that no `~/.claude/CLAUDE.md`, user skill, memory or user setting reaches
+  the run and that the treatment's `.claude/skills/` is still found. Neither is documented in
+  the CLI help; both are verified by the pre-flight check below, not by documentation. An empty
+  `HOME` also holds no login: authenticate with `ANTHROPIC_API_KEY`.
 - **The web.** `--disallowedTools` denies `WebFetch`, `WebSearch` and the `curl` and `wget`
   shells, which would reach `twopoint5d.dev/llms.txt` or the GitHub repository, the treatment's
   own files.
@@ -117,6 +118,21 @@ isolation from the repository is `$EVAL`'s location plus the brief, not a sandbo
 transcript of each run for such an attempt and note it in the record. Nothing stops the agent
 from looking into `node_modules/` of the consumer either; in the baseline that is fine, there
 is no map there, only `lib/`. Let it finish; do not answer its questions.
+
+**Pre-flight check.** Before the first run, in a treatment consumer and in a baseline consumer
+(any brief number), with the exact `HOME` and flags of the command above, but a throw-away
+prompt and no edits to your real config:
+
+```sh
+HOME="$EVAL/home" claude -p "List every instruction file and skill you have loaded, verbatim names only" \
+  --model claude-sonnet-5-5 --setting-sources project,local --permission-mode acceptEdits \
+  --allowedTools "Read Write Edit Glob Grep Bash" \
+  --disallowedTools "WebFetch WebSearch Bash(curl *) Bash(wget *)"
+```
+
+The treatment's answer must name `using-twopoint5d` and no user-level instruction file or skill
+(compare with what a plain `claude` in your home directory lists); the baseline's answer must
+show neither. If either check fails, stop: do not run the eval.
 
 One run per brief is a noisy count: the same agent on the same brief and package varies from
 run to run, so read a difference of one or two hand-rolled features as noise, and repeat the
