@@ -11,7 +11,8 @@
         "!{projectRoot}/src/testing/**",
         "{projectRoot}/tsconfig.build.json",
         "sharedTsconfigs",
-        "makePackageJson"
+        "makePackageJson",
+        "agentPackage"
       ]
     },
     "typecheck": {

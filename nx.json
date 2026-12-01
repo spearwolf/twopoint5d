@@ -66,6 +66,19 @@
       "{workspaceRoot}/scripts/publishNpmPkg/findUnpublishableSpecifiers.mjs",
       "{workspaceRoot}/pnpm-workspace.yaml"
     ],
+    "agentPackage": [
+      "{projectRoot}/catalog/**/*",
+      "{projectRoot}/docs/*.md",
+      "{projectRoot}/docs/guides.json",
+      "{projectRoot}/docs/images/**/*",
+      "{projectRoot}/skills/**/*",
+      "{workspaceRoot}/scripts/makeAgentPackage.mjs",
+      "{workspaceRoot}/scripts/agentPackage/*.mjs",
+      "!{workspaceRoot}/scripts/agentPackage/*.test.mjs",
+      "{workspaceRoot}/scripts/catalog/readCatalog.mjs",
+      "{workspaceRoot}/scripts/catalog/markdown.mjs",
+      "{workspaceRoot}/scripts/shared/guideFiles.mjs"
+    ],
     "vitestDefaults": [
       "{projectRoot}/vite.config.js",
       "{projectRoot}/vite.config.ts",
