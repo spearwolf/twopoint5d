@@ -27,8 +27,8 @@ the same bytes, and their sections say by how much.
 Requirements: Node (the repo's), `sharp` (a devDependency of the lookbook) to decode the
 committed raw images and to resize, and for `boomer-shooter-corridor`, `stage-masks` (its
 `matte-3d`), `camera-rig-two-rooms`, `camera-rig-into-the-map`, `stage-art-machine`, `stage-art-depth` and `stage-art-layer-files` Blender on the PATH (tested with 5.2 LTS and 5.3, falls
-back to `/usr/bin/blender`), run headless with `-b --factory-startup`; for `stage-art-aseprite` and
-`stage-art-depth` Aseprite — the binary `ASEPRITE` names, else `aseprite` on the PATH (tested with 1.3.17.2), run
+back to `/usr/bin/blender`), run headless with `-b --factory-startup`; for `stage-art-aseprite`,
+`stage-art-depth` and `landing` Aseprite — the binary `ASEPRITE` names, else `aseprite` on the PATH (tested with 1.3.17.2), run
 headless with `-b`. No
 network, no ComfyUI: images painted with ComfyUI are curated sources committed under
 `<demo>/raw/` next to a `source.json` that records prompt, seed, workflow and settings.
@@ -1063,3 +1063,70 @@ marker is a full canvas, clear but for a dot of 2 × 2 white pixels: the middle 
 between pixels, is the pivot of its layer — for a jar the middle of the front of its foot on the
 shelf, the point it rocks about. `wall`, `sunlight`, `motes`, `shelf` and `rail` have no marker and
 turn about the middle of their boxes.
+
+## landing
+
+The art of the landing page of twopoint5d.dev, from `landing/generate.mjs`, `critter.mjs` and
+`critter.lua`.
+
+**The critter**, the page's mascot: a one-eyed, tentacled blob, 16-bit arcade HD with a touch of
+horror art — a black outline, a hue-shifted ramp of its body colour lit from the upper left with a
+white-ish highlight, one big off-white eye with a black pupil, a glint and a few red veins, a lid
+that blinks, a dark mouth band with off-white teeth grinning up at its ends, three stubby tentacles
+that curl. `critter.mjs` paints every frame by code from a pose — the stretch of the body, its
+lean, the lid, where the pupil looks, the angle, curl and length of each tentacle — in exactly the
+colours of palette row 0. `critter.lua` lays the frames out in Aseprite through its Lua API — one
+layer, the durations, a tag per animation, a slice `pivot` — and the generator exports the file:
+
+```sh
+aseprite -b critter.aseprite --sheet critter.png --sheet-type packed --shape-padding 2 \
+  --merge-duplicates --data critter.json --format json-hash --list-tags --list-slices
+```
+
+The `.aseprite` file itself stays in a temporary directory; it is not an output. The output is the
+same byte for byte on every run with the same Aseprite.
+
+| file | size | what |
+| --- | --- | --- |
+| `critter.png` | 134 × 134 | the sheet: 13 frames of 32 × 32, untrimmed, two pixels apart; opaque or clear, in palette row 0 colours |
+| `critter.json` | | Aseprite's json-hash, frame keys `"critter 0.aseprite"` … `"critter 12.aseprite"` in frame order, each with its `duration` (ms), with `meta.frameTags` and `meta.slices` |
+| `critter-palette.png` | 10 × 5 | the palette: row 0 the green source colours, rows 1–4 the pink, yellow, orange and violet critter |
+
+Load the sheet with `atlasAdapter: 'aseprite'` (or `AsepriteJson.parse()`) and
+`["nearest", "srgb"]`, the palette as well with `nearest`, and draw at pixel zoom 1 or 2 only. The
+critter faces **right** — its pupil looks that way; mirror it with `Flip`. Slice `pivot`: one key
+at frame 0, bounds the whole canvas `{x: 0, y: 0, w: 32, h: 32}`, `pivot {x: 16, y: 31}` — the
+pixel it stands on, the middle of the bottom row; as an anchor, (0.5, 1).
+
+| tag | frames | direction | durations (ms) | what |
+| --- | --- | --- | --- | --- |
+| `hop` | 0–5 | `forward` | 80, 70, 110, 140, 110, 90 | crouch (squashed, the eye narrowed, the tentacles splayed), take-off (stretched, the tentacles pushed straight down), rise (the tentacles trailing), the top (the tentacles spread), fall (the eye wide, the tentacles reaching down), land (squashed flat) |
+| `wobble` | 6–9 | `forward` | 150 each | the body leans left, upright, right, upright, the tentacles swaying a beat behind it and the pupil following |
+| `blink` | 10–12 | `forward` | 2400, 60, 130 | open (the rest pose), half shut, shut — a seam with three lashes |
+
+The hop squashes and stretches in place: the lift of a hop is the scene's to give. Every frame
+stands with its lowest pixel on row 31 but frames 2–4, in the air, where the tentacles draw up
+and the critter rises by 1, 2 and 1 pixels within its canvas. No tag repeats: a frame tag without
+`repeat` loops.
+
+**Colour variants by palette swap.** The five critters are one sheet drawn through `PaletteSwap`,
+`paletteRow` 0 to 4. A tint was the other choice and loses: it multiplies everything, the eye,
+the teeth and the outline included, and one grey ramp multiplied cannot give five ramps whose
+shadows shift in hue. `critter-palette.png` has 10 entries, so `paletteSwap({colors: 10})`
+compares exactly them; the default `PaletteSwap` (16) works as well and reads six texels more per
+fragment. Entries 1–6 change from row to row; 0 and 7–9 are the same in every row. Every pixel of
+`critter.png` is exactly one of the row-0 colours (checked by the generator). Entry 3 is the body
+colour of the page's palette.
+
+| entry | paints | row 0, green (source) | row 1, pink | row 2, yellow | row 3, orange | row 4, violet |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0 | outline, pupil, lid rim | `#000000` | = | = | = | = |
+| 1 | body highlight | `#f2ffd2` | `#ffe0ec` | `#fffbe0` | `#ffe4d2` | `#f0e2ff` |
+| 2 | body light | `#d8ff86` | `#ff8cb9` | `#fff071` | `#ff9a5c` | `#c68cff` |
+| 3 | body | `#b6ff3b` | `#ff3d8b` | `#ffd400` | `#ff4a1c` | `#9b3dff` |
+| 4 | body shadow | `#4fba3e` | `#c41f74` | `#e08600` | `#bf2216` | `#6424c8` |
+| 5 | body deep shadow | `#1d6a4c` | `#6a1258` | `#8f3d12` | `#6b1226` | `#33157a` |
+| 6 | mouth | `#0e2a26` | `#2a0822` | `#2e1206` | `#2a0610` | `#140828` |
+| 7 | off-white: eye, teeth, glint | `#f5f5f0` | = | = | = | = |
+| 8 | eye and teeth shade | `#bdb8cc` | = | = | = | = |
+| 9 | veins | `#e0445c` | = | = | = | = |
