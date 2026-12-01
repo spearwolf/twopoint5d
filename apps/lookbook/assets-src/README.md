@@ -1066,8 +1066,9 @@ turn about the middle of their boxes.
 
 ## landing
 
-The art of the landing page of twopoint5d.dev, from `landing/generate.mjs`, `critter.mjs` and
-`critter.lua`.
+The art of the landing page of twopoint5d.dev, from `landing/generate.mjs`, `critter.mjs`,
+`critter.lua` and `layers.mjs`: the critter, the three layers behind it in the layer stack, and the
+bitmap font of the scroller and the labels.
 
 **The critter**, the page's mascot: a one-eyed, tentacled blob, 16-bit arcade HD with a touch of
 horror art — a black outline, a hue-shifted ramp of its body colour lit from the upper left with a
@@ -1130,3 +1131,48 @@ colour of the page's palette.
 | 7 | off-white: eye, teeth, glint | `#f5f5f0` | = | = | = | = |
 | 8 | eye and teeth shade | `#bdb8cc` | = | = | = | = |
 | 9 | veins | `#e0445c` | = | = | = | = |
+
+**The layers** of the layer stack, behind the critter's plane: a night sky with a sick green moon,
+a far city of muted violet silhouettes, a near city in black. 16-bit arcade HD like the critter —
+hard pixels, a handful of colours per layer, gradients and the moon's glow in 4 × 4 ordered
+dither, the edges of both cities lit on the side that faces the moon. `layers.mjs` paints them by
+code, no Aseprite; every pixel is opaque or clear and one of its layer's palette (checked by the
+generator).
+
+| file | size | z | what |
+| --- | --- | --- | --- |
+| `sky.png` | 160 × 108 | −210 | opaque: a violet night sky darkening upwards, 17 stars (four with a cross of light), the moon at (116, 31) with radius 14 — pale sick green, lit from the upper left, seas and six craters — in a ring of glow, and two thin streaks of cloud, one across the moon's lower third |
+| `city-far.png` | 160 × 108 | −120 | clear above the skyline, opaque below it: blocks, an office tower, a construction crane with its hook, a water tower, a radio mast with a dish; a few dim and warm windows, hot-pink blink lights on the crane and the two masts; the foot of the city sinks into a darker violet |
+| `city-near.png` | 160 × 108 | −30 | clear above the skyline, opaque below it: black blocks with dark window grids, eleven windows lit in yellow or pink, a fire escape, a mast, an air conditioner, a rooftop sign `NO SIGNAL` in pink neon bleeding off the right edge with its I dead, a tag `2.5D` in acid green outlined in pink and dripping, power cables sagging across |
+
+The three are the same size, so the planes line up: at pixel zoom 2 a layer is 320 × 216 CSS px,
+which fits the stack's box on a 390 px phone and on the desktop. Load them with
+`["nearest", "srgb"]` and draw at pixel zoom 1 or 2 only. Each city is clear along its top row and
+opaque along its bottom row. The flat roof of the near city in its middle has its top row at
+y = 80 and is free from x = 40 to 73: a critter of 32 × 32 standing there has its pivot on row 79,
+its canvas between x = 40 and 73 — the preview stood it with its pivot at (57, 79).
+
+| layer | palette |
+| --- | --- |
+| `sky.png` | night `#0b0614`, `#160b26`, `#2a1440`, `#3a1a55` (top to horizon); glow `#3a2f48`, inner glow `#4e5544`; stars `#8a7fa6`, `#f5f5f0`; moon `#55703a`, `#7f9c46`, `#adc962`, `#d0e888`, `#effcc0` (dark to light); cloud `#2c1a42`, its edge lit on the moon `#6a5f78` |
+| `city-far.png` | shadow side and haze `#3b1d5d`, body `#4a2672`, lit edge `#62388f`, windows `#6c4398` and warm `#9b5c8f`, blink `#ff3d8b` |
+| `city-near.png` | body `#0a0a0a`, details and dark windows `#17141d`, lit edge `#2a2036`; windows `#ffd400` / sill `#a67f00` and `#ff3d8b` / sill `#9c2258`; neon `#ff3d8b`, dead neon `#40142c`, its glow `#2a0d1f`; tag `#b6ff3b`, drips `#4fba3e`, outline `#ff3d8b` |
+
+**The font** of the scroller and the labels:
+
+| file | format | what |
+| --- | --- | --- |
+| `landing-8.fnt`, `landing-8.json`, `landing-8.png` (128 × 128) | BMFont | Press Start 2P at 8 px, white with a black outline: ASCII 32–126, `·` U+00B7, `←` U+2190, `→` U+2192, `−` U+2212 |
+| `OFL.txt` | text | the licence of the font |
+
+**`landing-8`** — face `landing 8`, `size=8 lineHeight=10 base=7`, 99 chars, every glyph advances
+8 pixels. The capitals stand on the baseline at y = 7, descenders reach y = 8. The glyphs are white
+`#ffffff` with a one-pixel black outline (8-neighbourhood), so `Tint` colours the letters and
+leaves the outline black, and a glyph's box reaches one pixel beyond its cell: `xoffset` and
+`yoffset` go down to −1. The arrows fill their cell up to column 7, so their outline reaches into
+the next cell — a space after an arrow, as in `2D ART → 3D SPACE → …`, keeps it clear.
+
+Press Start 2P has no minus sign. The generator draws U+2212 as 8 × 8 pixel art: the bar of the
+font's `+` without its stem, row 3, columns 1–6 — the same pixels as its hyphen, as the plus is as
+wide as the hyphen in this font; the generator checks it against the `+`. Write the labels with it
+(`sky.png · z −210`), not with a hyphen, so the text stays the same in the page's HTML.

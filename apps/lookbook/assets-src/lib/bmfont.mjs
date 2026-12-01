@@ -18,7 +18,8 @@ import {pack} from './pack.mjs';
 
 /**
  * @param {object} opts
- * @param {TrueTypeFont} opts.font
+ * @param {Pick<TrueTypeFont, 'rasterize'>} opts.font the source of the glyphs — a TrueType font, or
+ *   one that draws some glyphs itself and asks the font for the others
  * @param {number} opts.pixelsPerEm the native size of the pixel font
  * @param {number} opts.scale integer upscale
  * @param {string} opts.face the face name written into the font (not the source font's reserved name)

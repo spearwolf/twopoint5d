@@ -1,7 +1,9 @@
 // landing: the art of the landing page of twopoint5d.dev. The critter, its mascot, is painted by
 // `critter.mjs` frame by frame; `critter.lua` lays the frames out in Aseprite with their durations,
 // a tag per animation and a pivot slice, and Aseprite exports the file as an Aseprite json-hash
-// sheet. The palette that turns the green critter into the other four is written beside it.
+// sheet. The palette that turns the green critter into the other four is written beside it. The
+// three layers behind it in the layer stack are painted by `layers.mjs`; the bitmap font of the
+// scroller and the labels is built from Press Start 2P, with the one glyph it lacks drawn here.
 // README.md documents the files.
 //
 // Needs the Aseprite binary: the one ASEPRITE names, else `aseprite` on the PATH.
@@ -9,10 +11,14 @@ import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import {ASCII, buildBitmapFont} from '../lib/bmfont.mjs';
 import {hex, Img, toHex} from '../lib/image.mjs';
 import {ASSETS_SRC, check} from '../lib/output.mjs';
 import {decodeImage, encodePng} from '../lib/png.mjs';
+import {TrueTypeFont} from '../lib/ttf.mjs';
+import {FONT_DIR} from '../sine-scroller/generate.mjs';
 import {ANIMATIONS, drawCritter, ENTRIES, PIVOT, SIZE, VARIANTS} from './critter.mjs';
+import {FAR, HEIGHT, NEAR, paintFarCity, paintNearCity, paintSky, SKY, WIDTH} from './layers.mjs';
 
 /** @typedef {import('../lib/output.mjs').Output} Output */
 
@@ -148,6 +154,81 @@ function critter(out) {
 }
 
 /**
+ * The three layers: the sky opaque, the two cities clear above their skyline and opaque below it,
+ * each in exactly the colours of its palette.
+ * @param {Output} out
+ */
+function layers(out) {
+  /** @type {[string, Img, Record<string, string>][]} */
+  const all = [
+    ['sky.png', paintSky(), SKY],
+    ['city-far.png', paintFarCity(), FAR],
+    ['city-near.png', paintNearCity(), NEAR],
+  ];
+  for (const [name, img, palette] of all) {
+    check(img.width === WIDTH && img.height === HEIGHT, `${name} is ${WIDTH} × ${HEIGHT}`);
+    const colours = new Set(Object.values(palette).map((c) => toHex(hex(c))));
+    check(colours.size === Object.keys(palette).length, `the colours of the ${name} palette are distinct`);
+    for (const c of img.opaqueColours()) check(colours.has(c), `${name} colour ${c} is in its palette`);
+    const opaqueRow = (/** @type {number} */ y) => Array.from({length: WIDTH}, (_, x) => img.alpha(x, y)).every((a) => a === 255);
+    const clearRow = (/** @type {number} */ y) => Array.from({length: WIDTH}, (_, x) => img.alpha(x, y)).every((a) => a === 0);
+    if (name === 'sky.png') check(Array.from({length: HEIGHT}, (_, y) => y).every(opaqueRow), 'sky.png is opaque');
+    else check(clearRow(0) && opaqueRow(HEIGHT - 1), `${name} is clear along its top row and opaque along its bottom row`);
+    out.png(name, img);
+  }
+}
+
+/** The one glyph Press Start 2P lacks: U+2212 MINUS SIGN, the bar of its plus without the stem. */
+const MINUS = ['........', '........', '........', '.######.', '........', '........', '........', '........'];
+
+/** The code points of the font: printable ASCII, the middle dot, the minus sign and the arrows. */
+const FONT_CODE_POINTS = [...ASCII, 0xb7, 0x2190, 0x2192, 0x2212];
+
+/**
+ * The bitmap font of the scroller and the labels: Press Start 2P at its native 8 px, white with a
+ * black outline, so a tint colours the letters and leaves the outline black.
+ * @param {Output} out
+ */
+function font(out) {
+  const ttf = new TrueTypeFont(path.join(FONT_DIR, 'PressStart2P-Regular.ttf'));
+  const plus = ttf.rasterize(0x2b, 8);
+  check(plus && plus.width === 8 && plus.height === 8, 'Press Start 2P draws its glyphs in 8 × 8 cells');
+  check(!ttf.rasterize(0x2212, 8), 'Press Start 2P has no minus sign, so the generator draws it');
+  const minusMask = Uint8Array.from(MINUS.join(''), (ch) => (ch === '#' ? 1 : 0));
+  // the plus without its stem: the rows of the plus with more than its two stem pixels
+  const rowOfPlus = (/** @type {number} */ y) => plus.mask.subarray(y * 8, y * 8 + 8);
+  const bar = plus.mask.map((on, i) => (rowOfPlus(Math.floor(i / 8)).reduce((a, b) => a + b, 0) > 2 ? on : 0));
+  check(
+    bar.every((on, i) => on === minusMask[i]),
+    'the minus sign is the bar of the plus',
+  );
+  const source = {
+    /** @type {TrueTypeFont['rasterize']} */
+    rasterize: (codePoint, pixelsPerEm) =>
+      codePoint === 0x2212 ? {...plus, mask: minusMask} : ttf.rasterize(codePoint, pixelsPerEm),
+  };
+  const built = buildBitmapFont({
+    font: source,
+    pixelsPerEm: 8,
+    scale: 1,
+    face: 'landing 8',
+    page: 'landing-8.png',
+    codePoints: FONT_CODE_POINTS,
+    style: {fill: () => [255, 255, 255, 255], outline: [0, 0, 0, 255], outlineWidth: 1},
+    lineHeight: 10,
+    base: 7,
+  });
+  const ids = new Set(built.doc.chars.filter((ch) => ch.width > 0 || ch.id === 0x20).map((ch) => ch.id));
+  for (const cp of FONT_CODE_POINTS) check(ids.has(cp), `landing-8 draws U+${cp.toString(16).padStart(4, '0')}`);
+  const colours = built.sheet.opaqueColours();
+  check(colours.size === 2 && colours.has('#ffffff') && colours.has('#000000'), 'landing-8 is white and black');
+  out.png('landing-8.png', built.sheet);
+  out.text('landing-8.fnt', built.text);
+  out.json('landing-8.json', built.json);
+  out.copy('OFL.txt', path.join(FONT_DIR, 'OFL.txt'));
+}
+
+/**
  * @param {Output} out
  */
 export async function generate(out) {
@@ -161,4 +242,7 @@ export async function generate(out) {
   const colours = new Img(sheet.width, sheet.height, sheet.data).opaqueColours();
   const source = new Set(VARIANTS[0].colours.map((c) => toHex(hex(c))));
   for (const c of colours) check(source.has(c), `critter.png colour ${c} is in palette row 0`);
+
+  layers(out);
+  font(out);
 }
