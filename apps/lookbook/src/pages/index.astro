@@ -186,3 +186,11 @@ const description =
     </footer>
   </div>
 </LandingLayout>
+
+<script>
+  // the scene host: after the first paint it mounts the live scenes into their boxes; later tasks
+  // add their loaders to this map, and none is imported yet
+  import {startScenes} from '../landing/sceneHost';
+
+  startScenes({});
+</script>
