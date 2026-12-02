@@ -181,7 +181,9 @@ ul {
 .headline {
   font-family: var(--face-poster);
   font-weight: 400;
-  font-size: 112px;
+  /* 112px from 390px on, where SPACE. (276px wide at 112px) ends 2px short of the right edge;
+     narrower phones scale it down, so that its period stays on the page */
+  font-size: min(112px, calc((100vw - var(--edge) - 2px) * 112 / 276));
   line-height: 0.86;
   letter-spacing: -1px;
   white-space: nowrap;
@@ -241,6 +243,18 @@ ul {
   inset: 0;
   display: grid;
   place-items: center;
+}
+
+/* The still: the middle pose of the sway, with the point the camera turns about in the middle of
+   the image. It stands where the scene draws that pose: in the middle of the box, and on a box too
+   narrow for the moon panned left as the scene pans (stackFraming.ts, STILL_FRAMING, whose spec holds
+   these two numbers to it) */
+.stack-box > img {
+  position: absolute;
+  top: 50%;
+  left: calc(50% - clamp(0px, 280px - 50%, 79px));
+  max-width: none;
+  translate: -50% -50%;
 }
 
 /* the canvas of the running scene over the still; a vertical swipe stays the page's scroll. Two
@@ -308,10 +322,11 @@ ul {
   pointer-events: none;
 }
 
+/* the still: the text from the visible left edge of the band on, past its bleed */
 .scroller-band > img {
   position: absolute;
   top: 50%;
-  left: 0;
+  left: 40px;
   max-width: none;
   transform: translateY(-50%);
 }
@@ -320,7 +335,8 @@ ul {
 
 .scrap {
   margin: 16px -20px 0 46px;
-  padding: 26px 20px 30px;
+  /* the scrap bleeds 20px off the right edge; its text keeps 12px clear of it */
+  padding: 26px 32px 30px 20px;
   background-color: var(--xerox);
   background-image: radial-gradient(circle at center, rgb(17 17 17 / 18%) 0.8px, transparent 1.3px);
   background-size: 5px 5px;
@@ -441,6 +457,11 @@ ul {
   left: 16px;
   width: 96px;
   height: 76px;
+}
+
+/* the still stands upright in the turned panel, as the critter of the running scene does */
+.comic-box > img {
+  rotate: -2deg;
 }
 
 .bubble {
@@ -898,7 +919,7 @@ a.github:hover {
     /* clear of the stack's column from 1024px on */
     width: clamp(260px, 25vw, 360px);
     /* low enough that its raised left end leaves the period of SPACE. free */
-    margin: 12px 0 0 clamp(100px, calc(46vw - 330px), 330px);
+    margin: 24px 0 0 clamp(100px, calc(46vw - 330px), 330px);
     filter: drop-shadow(6px 7px 0 var(--ink));
   }
 
@@ -925,6 +946,10 @@ a.github:hover {
     height: 120px;
     margin: 30px -60px 0;
     transform: rotate(-3deg);
+  }
+
+  .scroller-band > img {
+    left: 60px;
   }
 
   .middle {

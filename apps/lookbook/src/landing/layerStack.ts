@@ -37,16 +37,13 @@ import {
   BufferGeometry,
   Color,
   DataTexture,
-  Euler,
   Mesh,
   MeshBasicMaterial,
   NearestFilter,
   PerspectiveCamera,
-  Quaternion,
   RGBAFormat,
   SRGBColorSpace,
   UnsignedByteType,
-  Vector3,
 } from 'three/webgpu';
 import assetsUrl from '~demos/utils/assetsUrl';
 import {DemoParts} from '~demos/utils/demoParts';
@@ -54,21 +51,11 @@ import {fetchText} from '~demos/utils/fetchAsset';
 import {critterTimeline} from './critterTimeline.js';
 import type {SceneEnv, SceneHandle} from './sceneHost.js';
 import {openSceneShell} from './sceneShell.js';
+import {CAMERA_DISTANCE, CRITTER_FEET, FRONT_Z, framingShift, GROUND, orbitCamera, PLANE, ZOOM} from './stackFraming.js';
 import {LAYERS, poseFromPointer, type StackPose, swayAt, swipeTurns} from './stackPose.js';
 
 const SUBJECT = 'layerStack';
 const BASE_URL = assetsUrl('landing/');
-
-// every layer is 160 × 108 artwork pixels (apps/lookbook/assets-src/README.md, landing)
-const PLANE = {width: 160, height: 108};
-// the critter's plane, the front one: the plane of the projection
-const FRONT_Z = LAYERS[LAYERS.length - 1]!.z;
-// art pixel per CSS pixel on the front plane seen face-on; everything behind it shows smaller
-const ZOOM = 2;
-// from the camera to the point it turns about, z 0 of the labels, in artwork pixels. 1000 keeps the
-// size of the sky against the front plane, face-on, at 0.77 — board D's 900 px on 250-px planes made
-// 0.75 —, and keeps the camera in front of the critter's plane at the far turn of 85° tilted by 28°
-const CAMERA_DISTANCE = 1000;
 
 // how fast the stack follows the pointer: it closes 1 − 1/e of the way in this many seconds, about
 // 95 % of it in three times that
@@ -81,12 +68,6 @@ const IDLE = 2;
 // a swipe across the whole box turns the stack this far, within the range of the hover
 const SWIPE_TURN = 95;
 const RY_RANGE = [poseFromPointer(0, 0).ry, poseFromPointer(1, 0).ry] as const;
-const DEG = Math.PI / 180;
-
-// the critter on the front plane: where its feet stand, in pixels of the plane, y down, on the top
-// of the pink ground along the bottom of the plane (board D: a quarter of the plane's height)
-const GROUND = {height: 16, color: '#ff3d8b'};
-const CRITTER_FEET = [72, PLANE.height - GROUND.height] as const;
 
 // the labels: black text on a plate in the colour of its plane, at the top left corner above the
 // plane. The font is drawn at half an artwork pixel per pixel of the font — zoom 1 on the front
@@ -169,56 +150,6 @@ function quadsGeometry(quads: readonly Quad[]): BufferGeometry {
   geometry.setAttribute('color', new BufferAttribute(colors, 3));
   geometry.setIndex(index);
   return geometry;
-}
-
-const turn = new Euler(0, 0, 0, 'XYZ');
-
-/**
- * Places a camera for `pose`: it orbits the point z 0 of the labels at CAMERA_DISTANCE, by the inverse
- * of the turn the pose gives the stack, as CSS `rotateX(rx) rotateY(ry)` turned the planes of the board.
- */
-function orbitCamera(pose: StackPose, position: Vector3, quaternion: Quaternion): void {
-  turn.set(-pose.rx * DEG, pose.ry * DEG, 0);
-  quaternion.setFromEuler(turn).invert();
-  position.set(0, 0, CAMERA_DISTANCE).applyQuaternion(quaternion);
-  position.z -= FRONT_Z;
-}
-
-const seenAt = new Vector3();
-const seenFrom = new Quaternion();
-
-/**
- * How far right of the middle of the canvas, in CSS pixels, `point` shows under `pose`: the same at
- * every size of the box, as the projection draws the front plane at a fixed zoom. Allocates nothing.
- */
-function cssOffsetX(point: Vector3, pose: StackPose): number {
-  orbitCamera(pose, seenAt, seenFrom);
-  seenAt.subVectors(point, seenAt).applyQuaternion(seenFrom.invert());
-  return (ZOOM * (CAMERA_DISTANCE - FRONT_Z) * seenAt.x) / -seenAt.z;
-}
-
-// The framing of a narrow box. The turned stack is wider than a phone: in the middle pose of the
-// sway it spans about 530 CSS pixels, and with the picture centred on the point the camera turns
-// about, the back planes bleed off the right edge, the moon with them. On a box too narrow for the
-// middle pose to show the moon, the picture pans left by as much as brings the right edge of the
-// moon's disc (column 129 of sky.png, its centre on row 31) into the box, but never so far that the
-// critter's left edge leaves it — the critter leans furthest left in its first wobble frame, opaque
-// from column 1 of its canvas. The pan follows the pose, so the moon stays in view as far as the
-// critter allows over the whole sway. A box that shows the moon in the middle pose, the desktop's, is
-// not panned.
-const MOON_EDGE = new Vector3(130 - PLANE.width / 2, PLANE.height / 2 - 31.5, LAYERS[0]!.z - FRONT_Z);
-const CRITTER_EDGE = new Vector3(CRITTER_FEET[0] - 16 + 1 - PLANE.width / 2, PLANE.height / 2 - (CRITTER_FEET[1] - 16), 0);
-const MOON_EDGE_MIDDLE = cssOffsetX(MOON_EDGE, swayAt(0));
-// CSS pixels kept between either edge and the edge of the canvas
-const FRAMING_MARGIN = 4;
-
-/** How far the picture pans left under `pose` on a box `width` CSS pixels wide, in whole CSS pixels. */
-function framingShift(width: number, pose: StackPose): number {
-  const half = width / 2 - FRAMING_MARGIN;
-  if (MOON_EDGE_MIDDLE <= half) return 0;
-  const need = cssOffsetX(MOON_EDGE, pose) - half;
-  const room = half + cssOffsetX(CRITTER_EDGE, pose);
-  return Math.round(Math.max(0, Math.min(need, room)));
 }
 
 function labelPalette(): DataTexture {

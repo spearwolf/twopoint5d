@@ -37,7 +37,8 @@
     "cbt": "pnpm run ci",
     "lookbook": "pnpm nx dev lookbook",
     "lookbook:assets": "node apps/lookbook/assets-src/build.mjs",
-    "lookbook:generate-previews": "pnpm nx run lookbook:build && node scripts/lookbook/generateDemoPreviews.mjs"
+    "lookbook:generate-previews": "pnpm nx run lookbook:build && node scripts/lookbook/generateDemoPreviews.mjs",
+    "lookbook:generate-landing-stills": "pnpm nx run lookbook:build && node scripts/lookbook/generateLandingStills.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",

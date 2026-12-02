@@ -37,6 +37,7 @@ export default defineConfig({
         'src/landing/sceneHost.ts',
         'src/landing/sceneShell.ts',
         'src/landing/scrollerText.ts',
+        'src/landing/stackFraming.ts',
         'src/landing/stackPose.ts',
         'src/site/atlas.ts',
         'src/site/siteLinks.ts',

@@ -44,10 +44,11 @@ const description =
       <section class="hero">
         <div class="hero-head">
           <p class="kicker">// 2.5D ON THREE.JS</p>
+          {/* the spaces between the words are expressions: the compressed HTML drops whitespace between tags, and the desktop sets FLAT ART. on one line */}
           <h1 class="headline">
-            <span class="headline-flat">FLAT</span>
-            <span class="headline-art">ART.</span>
-            <span class="headline-deep">DEEP</span>
+            <span class="headline-flat">FLAT</span>{' '}
+            <span class="headline-art">ART.</span>{' '}
+            <span class="headline-deep">DEEP</span>{' '}
             <span class="headline-space">SPACE.</span>
           </h1>
           <Image
@@ -63,9 +64,9 @@ const description =
           <div class="scene-box stack-box" data-scene="layer-stack">
             <img
               src={makeUrl('images/landing/layer-stack.webp')}
-              width="320"
-              height="216"
-              alt="The layer stack: a night sky with a green moon (sky.png, z −210), a far violet city (city-far.png, z −120), a near black city (city-near.png, z −30) and the one-eyed critter on a roof (critter.aseprite, z 70), four flat layers in one scene."
+              width="652"
+              height="286"
+              alt="The layer stack, turned to one side: one scene of four flat PNG layers set one behind the other in depth — the night sky with its green moon at the back (sky.png, z −210), a far city and a near city (city-far.png, z −120; city-near.png, z −30), and the one-eyed critter in front, on its pink ground (critter.aseprite, z 70)."
             />
           </div>
           <figcaption class="stack-caption">
@@ -78,8 +79,8 @@ const description =
       <div class="scene-box scroller-band" data-scene="scroller" data-track-anchor="scroller">
         <img
           src={makeUrl('images/landing/scroller.webp')}
-          width="1440"
-          height="84"
+          width="1920"
+          height="120"
           alt="2D art → 3D space → three.js → no pipeline →"
         />
       </div>

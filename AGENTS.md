@@ -86,7 +86,8 @@ All from the repo root. Node `^24.16.0 || >=26.3.0` (no 25.x), pnpm `>=10.22.0` 
   the site's absolute URLs and the catalog, one that asks Nx whether the library's build sees
   every file the agent package is made of, one that asks Nx whether the site's build sees the
   README and the changelog the URL contract reads, one that holds the preview images of the
-  lookbook to its demos, ids and card size, one that holds the view-transition names of the lookbook's navbar to its
+  lookbook to its demos, ids and card size, one that holds the stills of the landing page to the size of their
+  `<img>`, one that holds the view-transition names of the lookbook's navbar to its
   two pages and the stylesheets to those names, one that asks Nx whether every tracked
   Markdown file is an input of the docs' type check, one that asks Nx whether every
   tracked file under the library's `src/` is an input of its Vitest targets, and one that
@@ -116,6 +117,10 @@ All from the repo root. Node `^24.16.0 || >=26.3.0` (no 25.x), pnpm `>=10.22.0` 
   Playwright's Chromium against `astro preview`; `--only=<name>,…` for some. Not part of
   `pnpm run ci`: it needs a browser and writes binary files. The protocol is in
   `apps/lookbook/README.md`, "Preview images"
+- `pnpm lookbook:generate-landing-stills` — the stills of the landing page's live scenes, which
+  stand in their boxes while a scene loads or cannot run, through Playwright's Chromium against
+  `astro preview`; `--only=<name>,…` for some. Not part of `pnpm run ci`, for the same reasons. The
+  protocol is in `apps/lookbook/README.md`, "Landing page stills"
 - `pnpm run ci` (alias `pnpm cbt`) — the full gate: clean, then `ci:checks` (lint,
   build, typecheck, checkPkgTypes, checkNameableTypes, lintPkg, test:scripts), then
   test:coverage, test:allocations, test:browser. Run it before committing. CI runs the

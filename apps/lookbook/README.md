@@ -212,6 +212,37 @@ example.
 `?preview=1` is the URL the generator opens: it hides the navbar like `?ui=0` and the
 `<demo-ui>` layer as well, so the image shows what the demo draws.
 
+## Landing page stills
+
+Each live scene of the landing page (`src/pages/index.astro`) has a still in its box:
+`public/images/landing/layer-stack.webp`, `scroller.webp` and `comic.webp`. A visitor sees it while
+the scene loads, and in its place for good without JavaScript, without WebGL 2, or after a lost
+context. `pnpm lookbook:generate-landing-stills` (from the repo root) takes them from the running
+scenes: it builds the lookbook, starts `astro preview`, opens the landing page in Playwright's
+Chromium at a device pixel ratio of 2, hides everything but the canvas of the scene, and saves what
+it draws as a lossless WebP on a clear ground — the page around the box shows through it, as around
+the canvas.
+
+| Still | How it is taken |
+| --- | --- |
+| `layer-stack` | under reduced motion, which holds the stack in the middle pose of its sway; in a box made large enough for the scene to frame the whole stack unpanned. The still is centred on the point the camera turns about; `landing.css` places and pans it as the scene frames that pose (`stackFraming.ts`, whose spec holds the two numbers of the stylesheet to it) |
+| `scroller` | in motion, at 1920 px, the band unturned: the text mid-wave, from the visible left edge of the band; a wider band shows black past it. The critter on the band sits outside the band's box and is left out |
+| `comic` | under reduced motion, at 1440 px, where no critter of the horde stands near the panel; the box unturned around the middle of the turned one, and `landing.css` turns the still back upright |
+
+A critter blinks now and then: the stack and the comic critter are taken nine times, 0.3 s
+apart, and the capture that came out most often — the open eye — is kept. A still is written only
+when its scene drew; one that fails keeps its old file, and the run exits with 1.
+`scripts/lookbook/landingStills.test.mjs` (`pnpm test:scripts`) fails when a still has no
+`<img>` on the page, or its size is not twice the `width` and `height` of its `<img>`: after a new
+still, set the tag to half the size the run prints.
+
+| Flag | Effect |
+| --- | --- |
+| `--only=<name>,<name>` | only these stills |
+| `--url=<site-url>` | use a running site — the root, e.g. `http://localhost:4321` from `pnpm lookbook` — instead of starting one |
+| `--headed` | show the browser window |
+| `--timeout=<ms>` | how long a scene may take to draw, 30000 by default |
+
 ## Navbar view transitions
 
 Going from the explorer to a demo and back morphs the navbar through cross-document view
