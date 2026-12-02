@@ -12,6 +12,9 @@ const fakeCanvas = () => {
     setAttribute(name: string, value: string) {
       this.attributes[name] = value;
     },
+    removeAttribute(name: string) {
+      delete this.attributes[name];
+    },
     listeners,
     remove: vi.fn(),
     append: vi.fn(),
@@ -67,7 +70,9 @@ const asDisplay = (display: ReturnType<typeof fakeDisplay>) => display as unknow
 const asEnv = (env: ReturnType<typeof fakeEnv>['env']) => env as unknown as SceneEnv;
 const asBox = (box: {append: unknown}) => box as unknown as HTMLElement;
 
-const open = (options: {still?: {hidden: boolean} | null; container?: FakeCanvas; motion?: boolean} = {}) => {
+const open = (
+  options: {still?: {hidden: boolean} | null; container?: FakeCanvas; describedBy?: FakeCanvas; motion?: boolean} = {},
+) => {
   const canvas = stubCanvas();
   const box = {append: vi.fn()};
   const still = options.still === undefined ? {hidden: false} : options.still;
@@ -80,6 +85,7 @@ const open = (options: {still?: {hidden: boolean} | null; container?: FakeCanvas
     className: 'a-canvas',
     still: still as HTMLImageElement | null,
     container: options.container as unknown as HTMLElement | undefined,
+    describedBy: options.describedBy as unknown as HTMLElement | undefined,
     onMotionChange,
   });
   return {shell, canvas, box, still, env, onMotionChange};
@@ -129,6 +135,27 @@ describe('openSceneShell()', () => {
   it('leaves the canvas of a scene in its own container unnamed: that layer is hidden from assistive technology', () => {
     const {shell, canvas} = open({container: fakeCanvas(), still: {hidden: false, alt: 'A comic critter'} as {hidden: boolean}});
     shell.shown();
+    expect(canvas.attributes).toEqual({});
+  });
+
+  it('names the panel instead while the scene draws in a layer of its own, and gives the name up as it goes', () => {
+    const panel = fakeCanvas();
+    const {shell, canvas} = open({
+      container: fakeCanvas(),
+      describedBy: panel,
+      still: {hidden: false, alt: 'A comic critter'} as {hidden: boolean},
+    });
+    shell.shown();
+    expect(panel.attributes).toEqual({role: 'img', 'aria-label': 'A comic critter'});
+    expect(canvas.attributes).toEqual({});
+    shell.dispose();
+    expect(panel.attributes).toEqual({});
+  });
+
+  it('takes the name of the canvas back as the scene goes', () => {
+    const {shell, canvas} = open({still: {hidden: false, alt: 'x'} as {hidden: boolean}});
+    shell.shown();
+    shell.dispose();
     expect(canvas.attributes).toEqual({});
   });
 

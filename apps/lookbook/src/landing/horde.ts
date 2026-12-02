@@ -150,6 +150,7 @@ export async function mount(body: HTMLElement, env: SceneEnv): Promise<SceneHand
     container: layer,
     className: 'horde-canvas',
     still: comicBox?.querySelector('img') ?? null,
+    describedBy: comicBox ?? undefined,
     onMotionChange: () => frames?.invalidate(),
   });
   const {canvas, signal, dispose} = shell;

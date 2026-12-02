@@ -23,6 +23,12 @@ export interface SceneShellOptions {
   still: HTMLImageElement | null;
   /** an element of the scene's own around the canvas: appended to `box` and removed with the canvas in it */
   container?: HTMLElement;
+  /**
+   * the element that carries the still's alt while the scene is shown, as `role="img"` with an
+   * `aria-label`, and gives it up as the scene goes; the canvas itself when there is no `container`,
+   * and nothing when neither is given
+   */
+  describedBy?: HTMLElement;
   /** hears every change of the motion preference, after {@link SceneShell.motion} has taken it */
   onMotionChange?: (motion: boolean) => void;
 }
@@ -51,7 +57,16 @@ export interface SceneShell {
 }
 
 /** Creates the canvas of a scene in its box and answers the shell around it. */
-export function openSceneShell({subject, env, box, className, still, container, onMotionChange}: SceneShellOptions): SceneShell {
+export function openSceneShell({
+  subject,
+  env,
+  box,
+  className,
+  still,
+  container,
+  describedBy,
+  onMotionChange,
+}: SceneShellOptions): SceneShell {
   const canvas = document.createElement('canvas');
   canvas.className = className;
   if (container) {
@@ -71,6 +86,8 @@ export function openSceneShell({subject, env, box, className, still, container, 
     motion = allowed;
     onMotionChange?.(allowed);
   });
+
+  const describer = describedBy ?? (container ? undefined : canvas);
 
   const lost = (reason: unknown) => {
     if (!disposed) env.fail(reason);
@@ -102,12 +119,10 @@ export function openSceneShell({subject, env, box, className, still, container, 
       if (shown) return;
       shown = true;
       if (still) {
-        // the hidden still leaves the accessibility tree with its alt, so the canvas takes it over — unless
-        // the scene brings a container of its own, which is hidden from assistive technology on purpose
-        if (!container) {
-          canvas.setAttribute('role', 'img');
-          canvas.setAttribute('aria-label', still.alt);
-        }
+        // the hidden still leaves the accessibility tree with its alt, so the describer takes it over — a
+        // container of the scene's own is hidden from assistive technology on purpose and is none
+        describer?.setAttribute('role', 'img');
+        describer?.setAttribute('aria-label', still.alt);
         still.hidden = true;
       }
     },
@@ -121,6 +136,9 @@ export function openSceneShell({subject, env, box, className, still, container, 
         display?.dispose();
       } finally {
         (container ?? canvas).remove();
+        // the still is its own name again: no second announcement
+        describer?.removeAttribute('role');
+        describer?.removeAttribute('aria-label');
         if (still) still.hidden = false;
       }
     },
