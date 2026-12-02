@@ -10,14 +10,14 @@ packages:
 catalog:
   '@spearwolf/eventize': ^6.3.0
   '@spearwolf/signalize': ^1.0.0
-  '@types/node': ^24.19.2
+  '@types/node': ^24.19.4
   '@types/three': ~0.187.0
-  '@vitest/coverage-v8': ^5.1.0
+  '@vitest/coverage-v8': ^5.1.2
   playwright: ^1.65.1
   rimraf: ^6.1.4
   three: ~0.187.0
   typescript: ^7.0.2
-  vitest: ^5.1.0
+  vitest: ^5.1.2
   yaml: ^2.9.1
 
 # pnpm resolves no version published less than a day ago: a compromised release is
