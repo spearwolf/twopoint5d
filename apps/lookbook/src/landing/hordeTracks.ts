@@ -39,8 +39,8 @@ type TrackPlan = {from: AnchorRef; to?: AnchorRef; points: readonly (readonly [n
 
 type Board = {width: number; tracks: readonly TrackPlan[]};
 
-// The tracks of board D (docs/superpowers/plans/2026-12-01-landing-page/board-d-horde.py), a
-// page 390 px wide. The first track starts at 420 rather than the board's 400, so that a critter
+// The tracks of the phone board (design §3.3, docs/superpowers/specs/2026-12-01-landing-page-design.md),
+// a page 390 px wide. The first track starts at 420 rather than the board's 400, so that a critter
 // that re-enters there does so with all of its 32 px beyond the right edge
 const PHONE: Board = {
   width: 390,
@@ -108,7 +108,7 @@ const PHONE: Board = {
   ],
 };
 
-// The tracks of board E (board-e-horde.py), a page 1440 px wide
+// The tracks of the desktop board, a page 1440 px wide
 const DESKTOP: Board = {
   width: 1440,
   tracks: [

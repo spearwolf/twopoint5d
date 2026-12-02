@@ -208,6 +208,14 @@ and the maintainer signs the mockups off. It is the one page that is a showcase 
 documentation, so its plan has two deliverables: the mockups, then — after sign-off — the
 page.
 
+*As built (part 6):* the landing page took `/` (`src/pages/index.astro`, with the layout
+`LandingLayout.astro`, and the redirect to `/lookbook/` is gone). Three `Display`s draw it with the
+library itself — the layer stack, the sine scroller and the horde together with the comic critter —;
+a box that cannot run its scene shows a still instead (`public/images/landing/`, made by
+`pnpm lookbook:generate-landing-stills`). Its own design is
+`docs/superpowers/specs/2026-12-01-landing-page-design.md`; where its code lives is in
+`apps/lookbook/README.md`, "The landing page".
+
 ### 3. The Probierstube (`/try`)
 
 A visitor drops asset files onto the page and sees them running. Everything happens in the

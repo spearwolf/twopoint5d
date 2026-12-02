@@ -1,6 +1,6 @@
 /*
- * The landing page at the root ("D · Beton-Zine", boards D and E of
- * docs/superpowers/plans/2026-12-01-landing-page/): a brutalist zine — things bleed off the edge,
+ * The landing page at the root ("D · Beton-Zine", the phone and desktop
+ * boards of the design round, docs/superpowers/specs/2026-12-01-landing-page-design.md): a brutalist zine — things bleed off the edge,
  * overlap and sit at angles. Mobile first; the desktop layout from 1024px. The page never scrolls
  * sideways: `.wall` clips what bleeds, and only the lookbook strip scrolls inside itself.
  */
