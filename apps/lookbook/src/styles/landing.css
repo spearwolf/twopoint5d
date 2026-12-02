@@ -1,7 +1,7 @@
 /*
- * The landing page at the root ("D · Beton-Zine", the phone and desktop
- * boards of the design round, docs/superpowers/specs/2026-12-01-landing-page-design.md): a brutalist zine — things bleed off the edge,
- * overlap and sit at angles. Mobile first; the desktop layout from 1024px. The page never scrolls
+ * The landing page at the root ("D · Beton-Zine", see
+ * docs/superpowers/specs/2026-12-01-landing-page-design.md): a brutalist zine — things bleed off the
+ * edge, overlap and sit at angles. Mobile first; the desktop layout from 1024px. The page never scrolls
  * sideways: `.wall` clips what bleeds, and only the lookbook strip scrolls inside itself.
  */
 
@@ -85,6 +85,8 @@ ul {
 /* concrete: two dot grids over the ground */
 .wall {
   position: relative;
+  /* Safari 15 has no clip */
+  overflow-x: hidden;
   overflow-x: clip;
   background-color: var(--ground);
   background-image:
@@ -589,7 +591,7 @@ a.cta:hover {
   position: absolute;
   inset: 0;
   z-index: 20;
-  overflow: clip;
+  overflow: hidden;
   pointer-events: none;
 }
 

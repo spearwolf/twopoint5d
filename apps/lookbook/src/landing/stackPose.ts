@@ -44,3 +44,12 @@ export function swayAt(t: number): StackPose {
 export function swipeTurns(dx: number, dy: number): boolean {
   return Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy);
 }
+
+/**
+ * Whether the idle sway drives the stack at `now`: not while a mouse hovers the canvas — it holds
+ * the hover pose however long it rests — and otherwise once `idle` seconds have passed since
+ * `lastInput`. A touch has no hover: it hovers nothing, and its last input counts as before.
+ */
+export function swayTakesOver(now: number, lastInput: number, hovering: boolean, idle: number): boolean {
+  return !hovering && now - lastInput >= idle;
+}

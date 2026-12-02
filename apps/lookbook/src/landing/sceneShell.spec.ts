@@ -8,6 +8,10 @@ const fakeCanvas = () => {
   const listeners = new Map<string, {cb: Listener; signal?: AbortSignal}>();
   return {
     className: '',
+    attributes: {} as Record<string, string>,
+    setAttribute(name: string, value: string) {
+      this.attributes[name] = value;
+    },
     listeners,
     remove: vi.fn(),
     append: vi.fn(),
@@ -104,6 +108,28 @@ describe('openSceneShell()', () => {
     still!.hidden = false;
     shell.shown();
     expect(still?.hidden).toBe(false);
+  });
+
+  it('names the canvas after the alt of the still once it is shown, so the scene keeps its text alternative', () => {
+    const {shell, canvas, still} = open({still: {hidden: false, alt: 'Four layers of a city'} as {hidden: boolean}});
+    expect(canvas.attributes).toEqual({});
+    shell.shown();
+    expect(canvas.attributes).toEqual({role: 'img', 'aria-label': 'Four layers of a city'});
+    expect(still?.hidden).toBe(true);
+  });
+
+  it('reads the alt at the moment the scene is shown', () => {
+    const still = {hidden: false, alt: 'before'};
+    const {shell, canvas} = open({still: still as {hidden: boolean}});
+    still.alt = 'after';
+    shell.shown();
+    expect(canvas.attributes['aria-label']).toBe('after');
+  });
+
+  it('leaves the canvas of a scene in its own container unnamed: that layer is hidden from assistive technology', () => {
+    const {shell, canvas} = open({container: fakeCanvas(), still: {hidden: false, alt: 'A comic critter'} as {hidden: boolean}});
+    shell.shown();
+    expect(canvas.attributes).toEqual({});
   });
 
   it('copes with a scene without a still', () => {

@@ -1,7 +1,7 @@
 /**
  * The shell every live scene of the landing page runs in (the contract of `sceneHost.ts`): its
  * canvas, its listeners, the motion preference, the wiring of a lost context to `env.fail()`, the
- * still hidden once the first frame is drawn, and a `dispose()` that takes all of it down again in
+ * still hidden once the first frame is drawn (its alt handed to the canvas), and a `dispose()` that takes all of it down again in
  * the one order that works. A scene builds its `Display` on {@link SceneShell.canvas}, hands it to
  * {@link SceneShell.adopt} and calls {@link SceneShell.shown} from its first drawn frame.
  */
@@ -101,7 +101,15 @@ export function openSceneShell({subject, env, box, className, still, container, 
     shown() {
       if (shown) return;
       shown = true;
-      if (still) still.hidden = true;
+      if (still) {
+        // the hidden still leaves the accessibility tree with its alt, so the canvas takes it over — unless
+        // the scene brings a container of its own, which is hidden from assistive technology on purpose
+        if (!container) {
+          canvas.setAttribute('role', 'img');
+          canvas.setAttribute('aria-label', still.alt);
+        }
+        still.hidden = true;
+      }
     },
     dispose() {
       if (disposed) return;

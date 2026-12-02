@@ -52,7 +52,7 @@ import {critterTimeline} from './critterTimeline.js';
 import type {SceneEnv, SceneHandle} from './sceneHost.js';
 import {openSceneShell} from './sceneShell.js';
 import {CAMERA_DISTANCE, CRITTER_FEET, FRONT_Z, framingShift, GROUND, orbitCamera, PLANE, ZOOM} from './stackFraming.js';
-import {LAYERS, poseFromPointer, type StackPose, swayAt, swipeTurns} from './stackPose.js';
+import {LAYERS, poseFromPointer, type StackPose, swayAt, swayTakesOver, swipeTurns} from './stackPose.js';
 
 const SUBJECT = 'layerStack';
 const BASE_URL = assetsUrl('landing/');
@@ -63,7 +63,7 @@ const FOLLOW = 0.12;
 // the same for the sway, gentler: a sway that takes over from a hover pose glides into it, and the
 // sway itself keeps 94 % of its swing
 const SWAY_EASE = 0.5;
-// the sway takes over this many seconds after the last pointer input
+// the sway takes over this many seconds after the last pointer input — or after a mouse leaves
 const IDLE = 2;
 // a swipe across the whole box turns the stack this far, within the range of the hover
 const SWIPE_TURN = 95;
@@ -354,11 +354,13 @@ export async function mount(box: HTMLElement, env: SceneEnv): Promise<SceneHandl
     const pose: StackPose = swayAt(0);
     const target: StackPose = {...pose};
     let lastInput = Number.NEGATIVE_INFINITY;
+    // a mouse over the canvas holds the hover pose while it rests; a touch has no hover
+    let hovering = false;
     const settled = untilSettled();
 
     frames = parts.keep(new FramePacer(display));
     frames.onFrame(({now, deltaTime}) => {
-      const swaying = shell.motion && now - lastInput >= IDLE;
+      const swaying = shell.motion && swayTakesOver(now, lastInput, hovering, IDLE);
       if (swaying) Object.assign(target, swayAt(now));
       const share = 1 - Math.exp(-deltaTime / (swaying ? SWAY_EASE : FOLLOW));
       pose.ry += (target.ry - pose.ry) * share;
@@ -408,6 +410,22 @@ export async function mount(box: HTMLElement, env: SceneEnv): Promise<SceneHandl
     const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
     let swipe: {id: number; x: number; y: number; ry: number; turning: boolean} | undefined;
 
+    canvas.addEventListener(
+      'pointerenter',
+      (event) => {
+        if (event.pointerType !== 'touch') hovering = true;
+      },
+      {signal},
+    );
+    canvas.addEventListener(
+      'pointerleave',
+      (event) => {
+        if (event.pointerType === 'touch' || !hovering) return;
+        hovering = false;
+        lastInput = display.now;
+      },
+      {signal},
+    );
     canvas.addEventListener(
       'pointermove',
       (event) => {

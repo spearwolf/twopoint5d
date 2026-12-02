@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {LAYERS, poseFromPointer, swayAt, swipeTurns} from './stackPose.js';
+import {LAYERS, poseFromPointer, swayAt, swayTakesOver, swipeTurns} from './stackPose.js';
 
 describe('the pose of the layer stack under the pointer', () => {
   it('turns the stack furthest away at the top left of the box', () => {
@@ -56,5 +56,20 @@ describe('the layers of the stack', () => {
 
   it('lists them strictly back to front', () => {
     for (let i = 1; i < LAYERS.length; i++) expect(LAYERS[i]!.z).toBeGreaterThan(LAYERS[i - 1]!.z);
+  });
+});
+
+describe('when the sway takes over', () => {
+  it('waits for the idle time after the last input', () => {
+    expect(swayTakesOver(11.9, 10, false, 2)).toBe(false);
+    expect(swayTakesOver(12, 10, false, 2)).toBe(true);
+  });
+
+  it('never takes over while a mouse hovers the canvas, however long it rests', () => {
+    expect(swayTakesOver(1000, 10, true, 2)).toBe(false);
+  });
+
+  it('starts swaying at once when nothing was ever touched', () => {
+    expect(swayTakesOver(0, Number.NEGATIVE_INFINITY, false, 2)).toBe(true);
   });
 });
