@@ -32,7 +32,7 @@
     "@tailwindcss/vite": "^4.3.5",
     "astro": "^7.4.12",
     "lil-gui": "^0.21.0",
-    "marked": "^18.2.1",
+    "marked": "^18.4.0",
     "tailwindcss": "^4.3.5",
     "three": "catalog:",
     "yaml": "catalog:"
@@ -42,7 +42,7 @@
     "@types/node": "catalog:",
     "@types/three": "catalog:",
     "@vitest/coverage-v8": "catalog:",
-    "sharp": "^0.35.5",
+    "sharp": "^0.35.6",
     "typescript": "^6.0.3",
     "vitest": "catalog:"
   }
