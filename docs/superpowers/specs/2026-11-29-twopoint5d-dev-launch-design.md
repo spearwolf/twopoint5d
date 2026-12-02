@@ -210,7 +210,7 @@ page.
 
 *As built (part 6):* the landing page took `/` (`src/pages/index.astro`, with the layout
 `LandingLayout.astro`, and the redirect to `/lookbook/` is gone). Three `Display`s draw it with the
-library itself — the layer stack, the sine scroller and the horde together with the comic critter —;
+library itself — the layer stack, the sine scroller and the horde together with the comic critter;
 a box that cannot run its scene shows a still instead (`public/images/landing/`, made by
 `pnpm lookbook:generate-landing-stills`). Its own design is
 `docs/superpowers/specs/2026-12-01-landing-page-design.md`; where its code lives is in

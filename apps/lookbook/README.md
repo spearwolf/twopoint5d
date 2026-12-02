@@ -226,7 +226,8 @@ them to read. The design is `docs/superpowers/specs/2026-12-01-landing-page-desi
 | horde and comic critter | `src/landing/horde.ts`, with `hordeTracks.ts` and `critterTimeline.ts` | 50 critters hopping on four tracks across the page, and the one in the comic panel, on a click-through canvas that scrolls with the page |
 
 `sceneHost.ts` is the lifecycle: it loads the scene code after the first paint, mounts each scene
-into its `[data-scene]` box, and puts the still back when a scene fails. `sceneShell.ts` is what
+into its `[data-scene]` box (the horde alone mounts on `document.body`, as a click-through layer
+over the page), and puts the still back when a scene fails. `sceneShell.ts` is what
 all three scenes share: canvas, listeners, motion preference, lost-context wiring
 and `dispose()`. `landingData.ts` computes the asset chips and the cut of the demo list for the
 lookbook strip, so the demo count is never typed in. Under `prefers-reduced-motion: reduce` nothing
