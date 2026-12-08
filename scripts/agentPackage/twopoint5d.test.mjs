@@ -142,6 +142,22 @@ describe('twopoint5d check', () => {
     assert.equal(stderr, 'twopoint5d check: nothing to check — give paths, or run it where src/ or index.html is\n');
   });
 
+  it('refuses a src/ that holds no source file', () => {
+    writeFiles(project, {'src/App.vue': '<template></template>\n'});
+    const {status, stdout, stderr} = run(['check']);
+    assert.equal(status, 2);
+    assert.equal(stdout, '');
+    assert.equal(stderr, 'twopoint5d check: nothing to check — no .ts, .tsx, .mts, .cts, .js, .jsx, .mjs or .html file in src\n');
+  });
+
+  it('reads .jsx, .mts and .cts files', () => {
+    const line = 'x.requestFullscreen();\n';
+    writeFiles(project, {'src/a.jsx': line, 'src/b.mts': line, 'src/c.cts': line});
+    const {status, stdout} = run(['check']);
+    assert.equal(status, 0);
+    assert.match(stdout, /3 hints in 3 of 3 files/);
+  });
+
   it('refuses an unknown flag', () => {
     writeFiles(project, {'src/main.ts': 'x();\n'});
     const {status, stderr} = run(['check', '--strict']);

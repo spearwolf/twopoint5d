@@ -28,11 +28,6 @@ variants:
     description: "`new Canvas2DStage(renderer, canvas)` shows a canvas that stays yours."
   - name: The container covered
     description: "The fit `'cover'` instead of the default `'contain'` fills the container and cuts the canvas where it sticks out."
-handRolled:
-  - pattern: '\bnew\s+CanvasTexture\b'
-    says: a 2D canvas put on a mesh by hand
-    hit: 'this.texture = new CanvasTexture(canvas);'
-    miss: 'const overlay = new Canvas2DStage(display.renderer!, 320, 200, ''contain'');'
 ---
 
 A `Canvas2DStage` shows a 2D canvas on a sprite in a stage of its own, fitted `'contain'` or

@@ -80,7 +80,8 @@ All from the repo root. Node `^24.16.0 || >=26.3.0` (no 25.x), pnpm `>=10.22.0` 
   that asks Nx whether the site's build sees every guide and catalog file it reads, one that asks
   Nx whether the lookbook's test and coverage targets see the out-of-app files its site modules import, one that holds the
   feature catalog under `packages/twopoint5d/catalog/` to the library's exports, the
-  lookbook demos, the guides and the changelog, one that builds the capability map from the
+  lookbook demos, the guides and the changelog, one that holds its hand-rolled patterns off
+  the code of the guides, one that builds the capability map from the
   catalog, one that rewrites the links of the guides that leave the shipped set, one that
   writes the agent package into a directory, one that holds the skill's links to its folder,
   the site's absolute URLs and the catalog, one that asks Nx whether the library's build sees

@@ -14,7 +14,7 @@ Commands:
                   without paths it reads src/ and index.html of the working directory
 `;
 
-const EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.mjs', '.html']);
+const EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.html'];
 const SKIPPED_DIRS = new Set(['node_modules', 'dist']);
 const SHORT_CATALOG = 'node_modules/@spearwolf/twopoint5d/catalog';
 
@@ -27,7 +27,7 @@ function walk(dir, files) {
     const full = path.join(dir, item.name);
     if (item.isDirectory()) {
       if (!SKIPPED_DIRS.has(item.name) && !item.name.startsWith('.')) walk(full, files);
-    } else if (item.isFile() && EXTENSIONS.has(path.extname(item.name))) files.push(full);
+    } else if (item.isFile() && EXTENSIONS.includes(path.extname(item.name))) files.push(full);
   }
 }
 
@@ -41,6 +41,10 @@ function sourceFiles(paths) {
     if (!fs.existsSync(root)) throw new Error(`${root} does not exist`);
     if (fs.statSync(root).isDirectory()) walk(path.resolve(root), files);
     else files.push(path.resolve(root));
+  }
+  if (files.length === 0) {
+    const kinds = `${EXTENSIONS.slice(0, -1).join(', ')} or ${EXTENSIONS.at(-1)}`;
+    throw new Error(`nothing to check — no ${kinds} file in ${roots.join(', ')}`);
   }
   return [...new Set(files)];
 }

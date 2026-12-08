@@ -49,27 +49,29 @@ The patterns come from the eval's records and were run over the code of its 36 r
 | written by hand | entry |
 | --- | --- |
 | `requestFullscreen()`, `exitFullscreen()`, `fullscreenchange` | `display/fullscreen` |
-| `requestAnimationFrame()`, `new ResizeObserver`, `devicePixelRatio` | `display/display` |
+| `requestAnimationFrame()`, `new ResizeObserver`, a bare or `window.` `devicePixelRatio` | `display/display` |
 | `while (acc… >=` — an accumulator of fixed steps | `display/fixed-timestep-loop` |
 | `= RepeatWrapping`, `.colorSpace =`, `.magFilter =`, `.minFilter =` | `textures/texture-classes` |
 | `new TextureLoader` | `textures/texture-factory` |
-| `new CanvasTexture` | `stages/canvas-2d-stage` |
-| `.setXY()`, `getAttribute('uv')` | `sprite-features/atlas-frame` |
+| `uv.setXY()`, `getAttribute('uv')` | `sprite-features/atlas-frame` |
 | `new InstancedBufferGeometry` | `sprites/feature-sprites` |
 | `new Raycaster` | `sprites/sprite-picking` |
-| `Math.min()` of a container's width and height over the art's — a `contain` fit | `stages/projections` |
+| `Math.min()` of a container's width and height over the art's — a `contain` fit — unless it goes into `pixelZoom` | `stages/projections` |
 
 A pattern is a hint, not a verdict: `devicePixelRatio` in an app that drives its own renderer is
 fine. The check therefore never fails a build, and a pattern that fires mostly where nothing was
 hand-rolled is narrowed or removed. A pointer normalised by hand (`/ width * 2 - 1`) has no pattern
 for that reason: `SpritePicker#pick()` takes normalized device coordinates, and the library has no
-shorter path to them yet ([`shorter-library-paths.md`](shorter-library-paths.md) §3).
+shorter path to them yet ([`shorter-library-paths.md`](shorter-library-paths.md) §3). And no
+pattern hits the code of a guide: what a guide recommends — `display.devicePixelRatio`, a
+`pixelZoom` set from the window, a `CanvasTexture` for a texture drawn once — is no hand-roll.
 
 ## 4. The command
 
 - `twopoint5d` alone or with `--help` prints the commands; an unknown command is refused.
 - Input of `check`: the paths given, or `src/` and `index.html` of the working directory, whichever
-  exist. A directory is walked for `.ts`, `.tsx`, `.js`, `.mjs` and `.html`, skipping
+  exist. A directory is walked for `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs` and
+  `.html`, skipping
   `node_modules/`, `dist/` and directories whose name starts with a dot; a file given by path is
   read whatever its extension.
 - Output, one line per hit, sorted by file and line, then a summary:
@@ -81,12 +83,14 @@ shorter path to them yet ([`shorter-library-paths.md`](shorter-library-paths.md)
 
   The entry path is the one below `node_modules/` where the package lies there, so the agent reads
   it at once; otherwise it is absolute.
-- Exit code `0`, with or without hits; `2` for a path that does not exist, for nothing to check,
-  for an unknown option and for an unknown command, with one line `twopoint5d check: …` or
+- Exit code `0`, with or without hits; `2` for a path that does not exist, for nothing to check —
+  no `src/` and no `index.html`, or not one file of those kinds in them —, for an unknown option
+  and for an unknown command, with one line `twopoint5d check: …` or
   `twopoint5d: …` on stderr.
-- A line is passed over when it, or the line above it, carries `twopoint5d check: ignore` — in any
-  comment form, `//`, `/* */` or `<!-- -->` —, so that an agent that answered a hint with "not
-  here, because …" does not see it again.
+- A line is passed over when it carries `twopoint5d check: ignore`, or when the line above it is a
+  comment and nothing else — `//`, `/*`, `*` or `<!--` — that carries it; a marker at the end of a
+  line of code covers that line alone. An agent that answered a hint with "not here, because …"
+  does not see it again.
 - No dependency: Node's built-ins only.
 
 ## 5. The skill
@@ -112,8 +116,10 @@ the ignore comment with a reason.
 
 - The catalog check (`scripts/catalog/`) compiles every `pattern`, refuses an empty `says`, and
   holds each pattern to its `hit` and `miss`.
+- `scripts/catalog/handRolledGuides.test.mjs` runs every pattern over the code blocks of the guides
+  and requires no hit: a pattern that flags what a guide recommends is narrowed.
 - `scripts/agentPackage/handRolledCheck.test.mjs` holds the scanner: the order of hits, the ignore
-  marker, lines of a CRLF file.
+  marker on a line and on a comment line above, lines of a CRLF file.
 - `scripts/agentPackage/twopoint5d.test.mjs` runs the command from a package laid out as in
   `dist/` — behind a link in `node_modules/` as pnpm lays it out, too — and holds its output and
   exit codes.

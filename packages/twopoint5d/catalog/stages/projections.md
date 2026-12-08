@@ -59,10 +59,10 @@ variants:
     description: "A write to the specs and `stage.needsUpdate = true`; one specs object can serve several projections."
     demo: stage-projections
 handRolled:
-  - pattern: 'Math\.min\(\s*\(?[\w.]*(clientWidth|innerWidth|offsetWidth|rect\.width)\b[^,]*\/[^,]*,\s*\(?[\w.]*(clientHeight|innerHeight|offsetHeight|rect\.height)\b'
+  - pattern: '(?<!pixelZoom\s*=\s*)Math\.min\(\s*\(?[\w.]*(clientWidth|innerWidth|offsetWidth|rect\.width)\b[^,]*\/[^,]*,\s*\(?[\w.]*(clientHeight|innerHeight|offsetHeight|rect\.height)\b'
     says: a 'contain' fit of the view worked out by hand
     hit: 'const scale = Math.min(canvas.clientWidth / WIDTH, canvas.clientHeight / HEIGHT);'
-    miss: 'const scale = Math.min(boxWidth / w, boxHeight / h);'
+    miss: 'display.pixelZoom = Math.min(window.innerWidth / 400, window.innerHeight / 240);'
 ---
 
 An `OrthographicProjection` or a `ParallaxProjection` turns the size of the canvas into a view in

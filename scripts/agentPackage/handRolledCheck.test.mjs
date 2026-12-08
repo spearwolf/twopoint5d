@@ -48,6 +48,16 @@ describe('findHandRolled', () => {
     assert.deepEqual(findHandRolled([{file: 'a.ts', text}], [FULLSCREEN]), [hit('a.ts', 3)]);
   });
 
+  it('lets a marker at the end of a line silence that line alone', () => {
+    const text = 'x.requestFullscreen(); // twopoint5d check: ignore — a kiosk page\nx.requestFullscreen();';
+    assert.deepEqual(findHandRolled([{file: 'a.ts', text}], [FULLSCREEN]), [hit('a.ts', 2)]);
+  });
+
+  it('takes the marker on a line above in a block comment', () => {
+    const text = '/* twopoint5d check: ignore — the host page asks for it */\nx.requestFullscreen();';
+    assert.deepEqual(findHandRolled([{file: 'a.ts', text}], [FULLSCREEN]), []);
+  });
+
   it('takes the marker in an HTML comment', () => {
     const text = '<!-- twopoint5d check: ignore -->\n<button onclick="document.body.requestFullscreen()">';
     assert.deepEqual(findHandRolled([{file: 'index.html', text}], [FULLSCREEN]), []);

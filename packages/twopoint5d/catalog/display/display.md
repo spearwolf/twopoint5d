@@ -78,10 +78,10 @@ handRolled:
     says: the canvas sized by hand
     hit: 'const observer = new ResizeObserver(resize);'
     miss: 'display.on(''resize'', resize);'
-  - pattern: '\bdevicePixelRatio\b'
+  - pattern: '(?:^|[^.\w$])devicePixelRatio\b|\b(?:window|globalThis|self)\.devicePixelRatio\b'
     says: the pixel ratio handled by hand
     hit: 'renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));'
-    miss: 'new Display(canvas, {maxPixelRatio: 2});'
+    miss: 'const x = event.offsetX * display.devicePixelRatio;'
 ---
 
 A `Display` takes a canvas, an element to build one in, or a `WebGPURenderer`, and from then on

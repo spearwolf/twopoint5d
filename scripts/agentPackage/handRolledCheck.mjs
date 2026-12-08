@@ -2,8 +2,11 @@
 // feature catalog (`handRolled` of an entry). Shipped as it is into `bin/` of the npm package,
 // so it imports nothing at all.
 
-/** A line that carries this, or sits below a line that does, is not reported. */
+/** A line that carries this, or sits below a comment line that does, is not reported. */
 export const IGNORE_MARKER = 'twopoint5d check: ignore';
+
+/** @param {string | undefined} line @returns {boolean} a line that holds a comment and nothing else carries the marker */
+const markerAbove = (line = '') => /^\s*(\/\/|\/\*|\*|<!--)/.test(line) && line.includes(IGNORE_MARKER);
 
 /**
  * @typedef {{entry: string, title: string, pattern: string, says: string}} HandRolledPattern
@@ -28,7 +31,7 @@ export function findHandRolled(sources, patterns) {
   for (const {file, text} of [...sources].sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0))) {
     const lines = text.split(/\r?\n/);
     lines.forEach((line, index) => {
-      if (line.includes(IGNORE_MARKER) || (lines[index - 1] ?? '').includes(IGNORE_MARKER)) return;
+      if (line.includes(IGNORE_MARKER) || markerAbove(lines[index - 1])) return;
       for (const {regex, says, entry, title} of compiled) {
         if (regex.test(line)) hits.push({file, line: index + 1, says, entry, title});
       }

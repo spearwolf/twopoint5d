@@ -38,10 +38,10 @@ variants:
     description: "`setFrame()` with `tileSet.frame()` of a tile id shows a tile of a `TileSet`: the copper bars of the demo."
     demo: sine-scroller
 handRolled:
-  - pattern: '\.setXY\s*\(|getAttribute\(\s*[''"]uv[''"]'
+  - pattern: '\buv\w*\.setXY\s*\(|getAttribute\(\s*[''"]uv[''"]'
     says: an atlas frame written into the uvs by hand
-    hit: 'const uv = plane.geometry.getAttribute(''uv'');'
-    miss: 'const position = geometry.getAttribute(''position'');'
+    hit: 'uv.setXY(i, coords.s + uv.getX(i) * coords.u, coords.t + uv.getY(i) * coords.v);'
+    miss: 'position.setXY(i, x, y);'
 ---
 
 `AtlasFrame` stores the frame a sprite shows in the sprite itself: its tex coords, a diagonal flip
