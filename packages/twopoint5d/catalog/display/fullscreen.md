@@ -33,6 +33,15 @@ variants:
   - name: The pseudo fallback
     description: "`fallback: 'pseudo'` — where the browser has no fullscreen for elements, the iPhone or an iframe without `allow=\"fullscreen\"`, the target covers the viewport through CSS."
     demo: boomer-shooter-corridor
+handRolled:
+  - pattern: '\b(requestFullscreen|exitFullscreen)\s*\('
+    says: a fullscreen toggle of your own
+    hit: 'document.documentElement.requestFullscreen();'
+    miss: 'fullscreen.toggle();'
+  - pattern: 'fullscreenchange'
+    says: the fullscreen state kept in step by hand
+    hit: 'document.addEventListener(''fullscreenchange'', updateLabel);'
+    miss: 'display.on(OnDisplayFullscreenChange, updateLabel);'
 ---
 
 `display.fullscreen` puts the element around the canvas into the browser's own fullscreen — the

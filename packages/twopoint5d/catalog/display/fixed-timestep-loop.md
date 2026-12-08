@@ -5,6 +5,11 @@ topic: display
 since: 0.21.0
 exports: [FixedFrameLoop, FixedFrameLoopTickProps, FixedFrameLoopRenderProps]
 builds: [boomer-shooter, parallax-scroller]
+handRolled:
+  - pattern: '\bwhile\s*\(\s*\w*acc\w*\s*>='
+    says: a fixed-timestep accumulator of your own
+    hit: 'while (accumulator >= STEP) {'
+    miss: 'while (queue.length > 0) {'
 ---
 
 A `FixedFrameLoop` runs a simulation in steps of a fixed length on the frames of a display, as many

@@ -22,6 +22,11 @@ variants:
     description: "`create()` builds the texture of it, with the classes it is given."
   - name: Classes on a texture there is
     description: "`update()` applies the classes and answers the texture."
+handRolled:
+  - pattern: '\bnew\s+(TextureLoader|CanvasTexture)\b'
+    says: textures loaded by hand
+    hit: 'const loader = new TextureLoader();'
+    miss: 'const factory = new TextureFactory(renderer, [''nearest'']);'
 ---
 
 A `TextureFactory` builds three.js textures one at a time — of an image, a canvas or a video, or

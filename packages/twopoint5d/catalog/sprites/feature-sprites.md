@@ -30,6 +30,11 @@ variants:
   - name: A geometry handed in
     description: "`geometry` takes a `FeatureSpritesGeometry` the page builds and fills through its pool; the mesh leaves it to the page."
     demo: animated-billboards
+handRolled:
+  - pattern: '\bnew\s+InstancedBufferGeometry\b'
+    says: instanced sprites of your own
+    hit: 'const geometry = new InstancedBufferGeometry();'
+    miss: 'const geometry = new PlaneGeometry(1, 1);'
 ---
 
 `FeatureSprites` is the mesh of a kind: it builds the instanced geometry and the material of the

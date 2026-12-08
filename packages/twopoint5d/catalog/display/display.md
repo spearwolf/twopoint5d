@@ -69,6 +69,19 @@ variants:
   - name: Several displays on one page
     description: Each display measures its own element — a canvas, or a container it builds its canvas in — inside its padding and borders, under either `box-sizing`.
     demo: display-multi
+handRolled:
+  - pattern: '\brequestAnimationFrame\s*\('
+    says: a frame loop of your own
+    hit: 'requestAnimationFrame(tick);'
+    miss: 'display.start();'
+  - pattern: '\bnew\s+ResizeObserver\b'
+    says: the canvas sized by hand
+    hit: 'const observer = new ResizeObserver(resize);'
+    miss: 'display.on(''resize'', resize);'
+  - pattern: '\bdevicePixelRatio\b'
+    says: the pixel ratio handled by hand
+    hit: 'renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));'
+    miss: 'new Display(canvas, {maxPixelRatio: 2});'
 ---
 
 A `Display` takes a canvas, an element to build one in, or a `WebGPURenderer`, and from then on

@@ -29,6 +29,11 @@ variants:
   - name: Hover over a painted scene
     description: "A pick on every pointer move, and `art.layerOf()` of the hit sprite names the layer of stage art to light up."
     demo: stage-art-aseprite
+handRolled:
+  - pattern: '\bnew\s+Raycaster\b'
+    says: picking by a raycast of your own
+    hit: 'const raycaster = new Raycaster();'
+    miss: 'const hit = picker.pick(camera, pointer, sprites);'
 ---
 
 `SpritePicker` asks the GPU which sprite lies under the pointer: it draws the listed meshes into the

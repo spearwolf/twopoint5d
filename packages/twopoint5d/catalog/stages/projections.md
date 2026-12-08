@@ -58,6 +58,11 @@ variants:
   - name: A fit that changes while it runs
     description: "A write to the specs and `stage.needsUpdate = true`; one specs object can serve several projections."
     demo: stage-projections
+handRolled:
+  - pattern: '\b(clientWidth|clientHeight|offsetWidth|offsetHeight|innerWidth|innerHeight)\b.*-\s*0?\.5\b'
+    says: the view size worked out again from the canvas
+    hit: 'const x = (event.clientX / canvas.clientWidth - 0.5) * viewWidth;'
+    miss: 'layout.width = container.clientWidth - 16;'
 ---
 
 An `OrthographicProjection` or a `ParallaxProjection` turns the size of the canvas into a view in
