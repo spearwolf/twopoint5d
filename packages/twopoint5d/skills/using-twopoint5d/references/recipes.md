@@ -192,15 +192,16 @@ A fast first-person shooter with billboard enemies.
 1. [The display](https://twopoint5d.dev/atlas/display/display/), [fullscreen](https://twopoint5d.dev/atlas/display/fullscreen/), [adaptive resolution](https://twopoint5d.dev/atlas/display/adaptive-resolution/).
 2. [A stage](https://twopoint5d.dev/atlas/stages/stage-2d/) for the level.
 3. [Fixed-timestep simulation loop](https://twopoint5d.dev/atlas/display/fixed-timestep-loop/).
-4. [Axis billboards](https://twopoint5d.dev/atlas/sprites/axis-billboards/) — enemies that stay upright while they face the camera.
-5. [Frame tables](https://twopoint5d.dev/atlas/textures/frame-table/) and [frames out of a table](https://twopoint5d.dev/atlas/sprite-features/table-frame/) — `tableFrame({views: 8})` picks the view the camera sees the enemy from.
-6. [Texture classes](https://twopoint5d.dev/atlas/textures/texture-classes/) — `nearest` for pixel-art enemies.
-7. [Tint](https://twopoint5d.dev/atlas/sprite-features/tint/) and [fade and flash](https://twopoint5d.dev/atlas/sprite-features/fade-and-flash/) — a hit flash, a glow.
-8. [Segments](https://twopoint5d.dev/atlas/sprites/segments/) — lasers and beams.
-9. [Shadows and reflections](https://twopoint5d.dev/atlas/sprites/shadows-and-reflections/).
-10. [Picking](https://twopoint5d.dev/atlas/sprites/sprite-picking/) — which enemy is under the pointer.
-11. [A clear between two stages](https://twopoint5d.dev/atlas/stages/clear-stage/) — the HUD over the level.
-12. [Bloom](https://twopoint5d.dev/atlas/masks-and-post-process/bloom/).
+4. [Texture classes](https://twopoint5d.dev/atlas/textures/texture-classes/) — `nearest` for pixel art, `repeat` for the textures of walls, floor and ceiling tiled across their planes.
+5. [Axis billboards](https://twopoint5d.dev/atlas/sprites/axis-billboards/) — enemies that stay upright while they face the camera.
+6. [Frame tables](https://twopoint5d.dev/atlas/textures/frame-table/) and [frames out of a table](https://twopoint5d.dev/atlas/sprite-features/table-frame/) — `tableFrame({views: 8})` picks the view the camera sees the enemy from.
+7. [Flat sprites and billboards](https://twopoint5d.dev/atlas/sprites/flat-sprites-and-billboards/) and [frames out of an atlas](https://twopoint5d.dev/atlas/sprite-features/atlas-frame/) — signs, posters and decals flat on a wall, turned by `Yaw`, a frame of the atlas each, in one draw call.
+8. [Tint](https://twopoint5d.dev/atlas/sprite-features/tint/) and [fade and flash](https://twopoint5d.dev/atlas/sprite-features/fade-and-flash/) — a hit flash, a glow.
+9. [Segments](https://twopoint5d.dev/atlas/sprites/segments/) — lasers and beams.
+10. [Shadows and reflections](https://twopoint5d.dev/atlas/sprites/shadows-and-reflections/).
+11. [Picking](https://twopoint5d.dev/atlas/sprites/sprite-picking/) — which enemy is under the pointer.
+12. [A clear between two stages](https://twopoint5d.dev/atlas/stages/clear-stage/) — the HUD over the level.
+13. [Bloom](https://twopoint5d.dev/atlas/masks-and-post-process/bloom/).
 
 Guide: [directional frames](https://twopoint5d.dev/docs/sprites/#frames-out-of-a-table-tableframe), [axis billboards](https://twopoint5d.dev/docs/sprites/#axis-billboards).
 
