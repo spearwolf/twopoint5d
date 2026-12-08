@@ -321,11 +321,12 @@ that the library offers. Run once on today's package and once on the package wit
 files; the difference is the measure of goal 3. Manual, not part of CI. The briefs and the
 records live in the repository.
 
-*Open (2026-12-01):* the briefs and the procedure are in `docs/briefing-eval/` (part 5). The
-first run of the 24 runs has not happened yet; the maintainer postponed it. Because a run starts
-`claude -p` with an empty `HOME`, it needs its own login: `ANTHROPIC_API_KEY`, or a token from
-`claude setup-token` for a subscription. It must happen before the 0.x release that ships the
-skill (section 7, step 1).
+*Run (2026-12-08):* the briefs and the procedure are in `docs/briefing-eval/` (part 5). The first
+run of the 24 runs, on the package built from `main` at fc3b97c6, is recorded in
+`docs/briefing-eval/records/2026-12-08-0.25.0-baseline.md` and `…-treatment.md`: 16 hand-rolled
+features without the agent files, 5 with them; the treatment invoked the skill in all 12 briefs.
+Skill wording fixes the records suggest must land before the 0.x release that ships the skill
+(section 7, step 1).
 
 ### 7. The launch plan
 
