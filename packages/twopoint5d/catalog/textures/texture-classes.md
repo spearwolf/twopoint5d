@@ -36,10 +36,10 @@ variants:
   - name: A texture of data
     description: "`nearest` and `no-mipmaps` for ids, a palette or a lookup table."
 handRolled:
-  - pattern: '\bRepeatWrapping\b|\.(colorSpace|magFilter|minFilter)\s*=[^=]'
+  - pattern: '=\s*RepeatWrapping\b|\.(colorSpace|magFilter|minFilter)\s*=[^=]'
     says: texture options set by hand
-    hit: 'texture.magFilter = NearestFilter;'
-    miss: 'if (texture.colorSpace === SRGBColorSpace) {'
+    hit: 'map.wrapS = map.wrapT = RepeatWrapping;'
+    miss: 'import {RepeatWrapping, SRGBColorSpace} from ''three'';'
 ---
 
 A texture class is the name of a setting of a three.js texture — `nearest`, `linear`, `srgb`,
