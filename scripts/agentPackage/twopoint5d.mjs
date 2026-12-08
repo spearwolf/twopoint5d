@@ -12,11 +12,15 @@ const USAGE = `Usage: twopoint5d <command>
 Commands:
   check [paths…]  names, per line of your code, the catalog entry for what it builds by hand;
                   without paths it reads src/ and index.html of the working directory
+
+Options:
+  -h, --help      prints this
 `;
 
 const EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.html'];
 const SKIPPED_DIRS = new Set(['node_modules', 'dist']);
-const SHORT_CATALOG = 'node_modules/@spearwolf/twopoint5d/catalog';
+const PACKAGE_ROOT = fileURLToPath(new URL('..', import.meta.url));
+const HELP = ['-h', '--help'];
 
 /** @param {string} file @returns {string} relative to the working directory, in POSIX form */
 const shown = (file) => path.relative(process.cwd(), file).split(path.sep).join('/');
@@ -50,21 +54,26 @@ function sourceFiles(paths) {
 }
 
 /**
- * @param {string} entry relative to the catalog
- * @returns {string} the path an agent opens: below `node_modules/` where the package lies there, else absolute
+ * @returns {string | undefined} the nearest `node_modules/@spearwolf/twopoint5d` in the working directory or
+ *   above it that is this very package — behind pnpm's links, too —, so that its path stays short
  */
-function entryPath(entry) {
-  const short = `${SHORT_CATALOG}/${entry}`;
-  if (fs.existsSync(short)) return short;
-  return fileURLToPath(new URL(`../catalog/${entry}`, import.meta.url));
+function installedRoot() {
+  const own = fs.realpathSync(PACKAGE_ROOT);
+  for (let dir = process.cwd(); ; dir = path.dirname(dir)) {
+    const candidate = path.join(dir, 'node_modules', '@spearwolf', 'twopoint5d');
+    if (fs.existsSync(candidate) && fs.realpathSync(candidate) === own) return candidate;
+    if (path.dirname(dir) === dir) return undefined;
+  }
 }
 
 /** @param {string[]} args */
 function check(args) {
-  const option = args.find((arg) => arg.startsWith('-'));
+  // what follows `--` is a path, even where it starts with a dash
+  const end = args.includes('--') ? args.indexOf('--') : args.length;
+  const option = args.slice(0, end).find((arg) => arg.startsWith('-'));
   if (option !== undefined) throw new Error(`unknown option ${option}`);
 
-  const files = sourceFiles(args);
+  const files = sourceFiles([...args.slice(0, end), ...args.slice(end + 1)]);
   /** @type {import('./handRolledCheck.mjs').HandRolledPattern[]} */
   const patterns = JSON.parse(fs.readFileSync(new URL('./hand-rolled.json', import.meta.url), 'utf8'));
   const hits = findHandRolled(
@@ -72,7 +81,12 @@ function check(args) {
     patterns,
   );
 
-  for (const {file, line, says, title, entry} of hits) console.log(`${file}:${line}  ${says} → ${title} (${entryPath(entry)})`);
+  const root = installedRoot();
+  for (const {file, line, endLine, says, title, entry} of hits) {
+    const lines = endLine > line ? `${line}-${endLine}` : `${line}`;
+    const entryPath = root === undefined ? path.join(PACKAGE_ROOT, 'catalog', entry) : shown(path.join(root, 'catalog', entry));
+    console.log(`${file}:${lines}  ${says} → ${title} (${entryPath})`);
+  }
   const hitFiles = new Set(hits.map(({file}) => file)).size;
   const counted = `${hits.length} ${hits.length === 1 ? 'hint' : 'hints'} in ${hitFiles} of ${files.length} ${files.length === 1 ? 'file' : 'files'}`;
   const advice =
@@ -81,7 +95,8 @@ function check(args) {
 }
 
 const [command, ...args] = process.argv.slice(2);
-if (command === undefined || command === '--help' || args.includes('--help')) {
+const options = args.includes('--') ? args.slice(0, args.indexOf('--')) : args;
+if (command === undefined || HELP.includes(command) || options.some((arg) => HELP.includes(arg))) {
   process.stdout.write(USAGE);
 } else if (command === 'check') {
   try {

@@ -26,9 +26,9 @@ function writeFiles(dir, files) {
   }
 }
 
-/** @param {string[]} args @param {{bin?: string}} [options] */
-function run(args, {bin = path.join(pkg, 'bin', 'twopoint5d.mjs')} = {}) {
-  const {status, stdout, stderr} = spawnSync(process.execPath, [bin, ...args], {cwd: project, encoding: 'utf8'});
+/** @param {string[]} args @param {{bin?: string, cwd?: string}} [options] */
+function run(args, {bin = path.join(pkg, 'bin', 'twopoint5d.mjs'), cwd = project} = {}) {
+  const {status, stdout, stderr} = spawnSync(process.execPath, [bin, ...args], {cwd, encoding: 'utf8'});
   return {status, stdout, stderr};
 }
 
@@ -60,7 +60,7 @@ afterEach(() => {
 
 describe('twopoint5d', () => {
   it('lists the commands for no argument and for --help', () => {
-    for (const args of [[], ['--help'], ['check', '--help']]) {
+    for (const args of [[], ['--help'], ['-h'], ['check', '--help'], ['check', '-h']]) {
       const {status, stdout, stderr} = run(args);
       assert.equal(status, 0, `${args}: ${stderr}`);
       assert.match(stdout, /^Usage: twopoint5d <command>\n/);
@@ -87,6 +87,43 @@ describe('twopoint5d check', () => {
       `src/main.ts:3  a fullscreen toggle of your own → Fullscreen (${path.join(pkg, 'catalog/display/fullscreen.md')})\n` +
         `twopoint5d check: 1 hint in 1 of 2 files${SUMMARY_TAIL}\n`,
     );
+  });
+
+  it('prints one line with the range of lines for a pattern that hits consecutive lines', () => {
+    writeFiles(project, {'src/main.ts': 'x();\na.requestFullscreen();\nb.requestFullscreen();\n'});
+    const {status, stdout} = run(['check']);
+    assert.equal(status, 0);
+    assert.match(stdout, /^src\/main\.ts:2-3 {2}a fullscreen toggle of your own → /);
+    assert.match(stdout, /\ntwopoint5d check: 1 hint in 1 of 1 file — /);
+  });
+
+  it('prints the entry path under the node_modules of a parent directory', () => {
+    writeFiles(project, {'src/main.ts': 'x.requestFullscreen();\n'});
+    fs.mkdirSync(path.join(project, 'node_modules', '@spearwolf'), {recursive: true});
+    fs.symlinkSync(pkg, path.join(project, 'node_modules', '@spearwolf', 'twopoint5d'), 'dir');
+    const {status, stdout} = run(['check', '.'], {
+      bin: path.join(project, 'node_modules/@spearwolf/twopoint5d/bin/twopoint5d.mjs'),
+      cwd: path.join(project, 'src'),
+    });
+    assert.equal(status, 0);
+    assert.match(stdout, /^main\.ts:1 {2}.* \(\.\.\/node_modules\/@spearwolf\/twopoint5d\/catalog\/display\/fullscreen\.md\)\n/);
+  });
+
+  it('prints the absolute entry path when node_modules holds another copy of the package', () => {
+    writeFiles(project, {
+      'src/main.ts': 'x.requestFullscreen();\n',
+      'node_modules/@spearwolf/twopoint5d/catalog/display/fullscreen.md': '---\nid: fullscreen\n---\n',
+    });
+    const {status, stdout} = run(['check']);
+    assert.equal(status, 0);
+    assert.ok(stdout.includes(`(${path.join(pkg, 'catalog/display/fullscreen.md')})`), stdout);
+  });
+
+  it('reads a path after -- even where it starts with a dash', () => {
+    writeFiles(project, {'-main.ts': 'x.requestFullscreen();\n'});
+    const {status, stdout, stderr} = run(['check', '--', '-main.ts']);
+    assert.equal(status, 0, stderr);
+    assert.match(stdout, /^-main\.ts:1 {2}/);
   });
 
   it('prints no hint lines and exit 0 for clean code', () => {

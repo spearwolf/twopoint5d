@@ -71,8 +71,8 @@ Not in the table: look it up in `CAPABILITIES.md` before writing it.
 
 Run `npx --no twopoint5d check` (or name the paths) beside your type check. It prints, per line of
 your code that builds by hand what the library has, the catalog entry to read. Read each entry, then
-replace the code, or leave `// twopoint5d check: ignore — <why>` at the end of the line or as a
-comment line above it.
+replace the code, or leave `// twopoint5d check: ignore — <why>` at the end of the line or in a
+comment right above it.
 `--no` keeps npx from installing anything: the command comes with the package.
 
 ## The combinations every game meets

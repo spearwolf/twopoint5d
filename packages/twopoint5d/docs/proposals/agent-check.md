@@ -68,34 +68,38 @@ pattern hits the code of a guide: what a guide recommends — `display.devicePix
 
 ## 4. The command
 
-- `twopoint5d` alone or with `--help` prints the commands; an unknown command is refused.
+- `twopoint5d` alone or with `-h` or `--help` prints the commands; an unknown command is refused.
 - Input of `check`: the paths given, or `src/` and `index.html` of the working directory, whichever
-  exist. A directory is walked for `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs` and
-  `.html`, skipping
-  `node_modules/`, `dist/` and directories whose name starts with a dot; a file given by path is
-  read whatever its extension.
-- Output, one line per hit, sorted by file and line, then a summary:
+  exist; after `--` an argument is a path even where it starts with a dash. A directory is walked
+  for `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs` and `.html`, skipping `node_modules/`,
+  `dist/` and directories whose name starts with a dot; a file given by path is read whatever its
+  extension.
+- Output, one line per hit, sorted by file and line, then a summary. The hits of one pattern on
+  consecutive lines are one hit, written with its range of lines (`src/main.ts:65-67`):
 
   ```text
   src/main.ts:42  a fullscreen toggle of your own → Fullscreen (node_modules/@spearwolf/twopoint5d/catalog/display/fullscreen.md)
   twopoint5d check: 1 hint in 1 of 3 files — read each entry, then replace the code or mark the line "twopoint5d check: ignore" with a reason
   ```
 
-  The entry path is the one below `node_modules/` where the package lies there, so the agent reads
-  it at once; otherwise it is absolute.
+  The entry path is the one below the nearest `node_modules/@spearwolf/twopoint5d` in the working
+  directory or above it, where that is the very package that runs — behind pnpm's links, too —, so
+  the agent reads it at once; otherwise it is absolute.
 - Exit code `0`, with or without hits; `2` for a path that does not exist, for nothing to check —
   no `src/` and no `index.html`, or not one file of those kinds in them —, for an unknown option
   and for an unknown command, with one line `twopoint5d check: …` or
   `twopoint5d: …` on stderr.
-- A line is passed over when it carries `twopoint5d check: ignore`, or when the line above it is a
-  comment and nothing else — `//`, `/*`, `*` or `<!--` — that carries it; a marker at the end of a
-  line of code covers that line alone. An agent that answered a hint with "not here, because …"
+- A line is passed over when it carries `twopoint5d check: ignore`, or when it is the first line
+  of code below a comment that carries it — a comment of one line or of several, `//`, `/* */` or
+  `<!-- -->`, with no empty line in between; a marker at the end of a line of code covers that line
+  alone. An agent that answered a hint with "not here, because …"
   does not see it again.
 - No dependency: Node's built-ins only.
 
 ## 5. The skill
 
-`SKILL.md` has a section after "Before you write this yourself": run `npx --no twopoint5d check`
+`CAPABILITIES.md` names the command below its head. `SKILL.md` has a section after "Before you
+write this yourself": run `npx --no twopoint5d check`
 beside the type check, read each entry it names, and for each hint either replace the code or leave
 the ignore comment with a reason.
 
@@ -119,7 +123,8 @@ the ignore comment with a reason.
 - `scripts/catalog/handRolledGuides.test.mjs` runs every pattern over the code blocks of the guides
   and requires no hit: a pattern that flags what a guide recommends is narrowed.
 - `scripts/agentPackage/handRolledCheck.test.mjs` holds the scanner: the order of hits, the ignore
-  marker on a line and on a comment line above, lines of a CRLF file.
+  marker on a line and in a comment of one or several lines above, the folding of consecutive
+  hits, lines of a CRLF file.
 - `scripts/agentPackage/twopoint5d.test.mjs` runs the command from a package laid out as in
   `dist/` — behind a link in `node_modules/` as pnpm lays it out, too — and holds its output and
   exit codes.
