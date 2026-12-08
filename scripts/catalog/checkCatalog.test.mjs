@@ -150,6 +150,51 @@ describe('checkCatalog', () => {
     ]);
   });
 
+  it('accepts a handRolled list whose patterns hit and miss their samples', () => {
+    const input = validInput();
+    first(input).data.handRolled = [
+      {
+        pattern: '\\brequestFullscreen\\s*\\(',
+        says: 'a fullscreen toggle of your own',
+        hit: 'el.requestFullscreen();',
+        miss: 'fullscreen.toggle();',
+      },
+    ];
+    assert.deepEqual(checkCatalog(input), []);
+  });
+
+  it('reports a handRolled item without a sample as a shape offence', () => {
+    const input = validInput();
+    first(input).data.handRolled = [{pattern: 'x', says: 'y', hit: 'x'}];
+    assert.deepEqual(checkCatalog(input), [`${FILE}: handRolled must be a list of {pattern, says, hit, miss}`]);
+  });
+
+  it('reports a handRolled pattern that does not compile', () => {
+    const input = validInput();
+    first(input).data.handRolled = [{pattern: '(', says: 'y', hit: '(', miss: 'z'}];
+    const [offence, ...rest] = checkCatalog(input);
+    assert.deepEqual(rest, []);
+    assert.match(offence ?? '', /^display\/display\.md: handRolled pattern \( does not compile: /);
+  });
+
+  it('reports a handRolled pattern without says', () => {
+    const input = validInput();
+    first(input).data.handRolled = [{pattern: 'x', says: '  ', hit: 'x', miss: 'y'}];
+    assert.deepEqual(checkCatalog(input), [`${FILE}: handRolled pattern x has no says`]);
+  });
+
+  it('reports a handRolled pattern that does not hit its sample', () => {
+    const input = validInput();
+    first(input).data.handRolled = [{pattern: 'x', says: 'y', hit: 'a', miss: 'b'}];
+    assert.deepEqual(checkCatalog(input), [`${FILE}: handRolled pattern x does not hit its sample`]);
+  });
+
+  it('reports a handRolled pattern that hits its miss sample', () => {
+    const input = validInput();
+    first(input).data.handRolled = [{pattern: 'x', says: 'y', hit: 'x', miss: 'xx'}];
+    assert.deepEqual(checkCatalog(input), [`${FILE}: handRolled pattern x hits its miss sample`]);
+  });
+
   it('reports an unknown field and applies no further rule to such an entry', () => {
     const input = validInput();
     first(input).data.colour = 'red';

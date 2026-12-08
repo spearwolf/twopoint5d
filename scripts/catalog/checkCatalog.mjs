@@ -13,7 +13,7 @@ export const BODY_SECTIONS = ['Good for', 'Not for', 'Saves you from'];
 
 const STRING_FIELDS = ['id', 'title', 'topic', 'since'];
 const LIST_FIELDS = ['exports', 'assets', 'builds', 'demos', 'guide'];
-const KNOWN_FIELDS = new Set([...STRING_FIELDS, ...LIST_FIELDS, 'combinesWith', 'variants', 'sinceIgnore']);
+const KNOWN_FIELDS = new Set([...STRING_FIELDS, ...LIST_FIELDS, 'combinesWith', 'variants', 'sinceIgnore', 'handRolled']);
 
 // An id the atlas routes serve as it is written: Astro slugs the entry id, so `fooBar` would be served at `foobar`.
 const KEBAB_CASE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -63,6 +63,16 @@ function shapeOffences(data, file) {
   ) {
     offences.push(`${file}: variants must be a list of {name, description, demo?}`);
   }
+  const {handRolled} = data;
+  if (
+    handRolled !== undefined &&
+    !(
+      Array.isArray(handRolled) &&
+      handRolled.every((item) => isRecord(item) && ['pattern', 'says', 'hit', 'miss'].every((key) => isString(item[key])))
+    )
+  ) {
+    offences.push(`${file}: handRolled must be a list of {pattern, says, hit, miss}`);
+  }
   for (const key of Object.keys(data)) if (!KNOWN_FIELDS.has(key)) offences.push(`${file}: unknown field ${key}`);
   return offences;
 }
@@ -101,6 +111,7 @@ function vocabularyItems(list, label, fields, offences) {
  *   exports?: string[], sinceIgnore?: string[], assets?: string[], builds?: string[], demos?: string[], guide?: string[],
  *   combinesWith?: {id: string, why: string}[],
  *   variants?: {name: string, description: string, demo?: string}[],
+ *   handRolled?: {pattern: string, says: string, hit: string, miss: string}[],
  * }} EntryData
  */
 
@@ -246,6 +257,22 @@ export function checkCatalog(input) {
       else if (!entryIds.has(id)) offences.push(`${file}: combinesWith ${id} is no entry`);
       else if (!combinedWith.get(id)?.has(data.id)) offences.push(`${file}: combinesWith ${id} has no way back`);
       if (why.trim() === '') offences.push(`${file}: combinesWith ${id} has no why`);
+    }
+
+    // what `twopoint5d check` matches, one line of source at a time
+    for (const {pattern, says, hit, miss} of data.handRolled ?? []) {
+      let regex;
+      try {
+        regex = new RegExp(pattern);
+      } catch (error) {
+        offences.push(
+          `${file}: handRolled pattern ${pattern} does not compile: ${error instanceof Error ? error.message : String(error)}`,
+        );
+        continue;
+      }
+      if (says.trim() === '') offences.push(`${file}: handRolled pattern ${pattern} has no says`);
+      if (!regex.test(hit)) offences.push(`${file}: handRolled pattern ${pattern} does not hit its sample`);
+      if (regex.test(miss)) offences.push(`${file}: handRolled pattern ${pattern} hits its miss sample`);
     }
 
     for (const key of /** @type {const} */ (['assets', 'builds'])) {
