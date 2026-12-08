@@ -118,7 +118,7 @@ scheduled, and each item would get a proposal of its own before it is built.
 | [`pool-groups.md`](pool-groups.md) | instanced pools that move in lockstep |
 | [`texture-dx-gaps.md`](texture-dx-gaps.md) | wrap classes, the frames of an animation, `isAsepriteFrameData()`, a second filter of a `DynamicAtlas`, `playback` per tag in a catalog |
 | [`pixel-exact-projection-fit.md`](pixel-exact-projection-fit.md) | `pixelSnap` — a projection fit at a whole number of buffer pixels per unit, and a frustum aligned to whole units |
-| [`agent-check.md`](agent-check.md) | `twopoint5d-check` — a command in the package that names the entry for code an agent wrote by hand |
+| [`agent-check.md`](agent-check.md) | `twopoint5d check` — a command in the package that names the entry for code an agent wrote by hand |
 | [`shorter-library-paths.md`](shorter-library-paths.md) | when a helper is added because agents rebuild a long path; the pointer helpers of a stage |
 | [`tsdoc-see-also.md`](tsdoc-see-also.md) | `@see` hints to catalog entries in the declarations agents read |
 | [`sprite-visibility.md`](sprite-visibility.md) | `Visible` — a flag per sprite that collapses its vertices in the last mesh stage |

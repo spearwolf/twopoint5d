@@ -1,105 +1,132 @@
-# Proposal: a check for hand-rolled features — `twopoint5d-check`
+# Proposal: a check for hand-rolled features — `twopoint5d check`
 
-Status: **design sketch**
+Status: **built** — the command, its patterns and the skill's step are in place; whether it lowers
+the count of the briefing eval (§8) is not measured yet.
 
 ## 1. Goal
 
 A coding agent with the agent package still writes by hand what the library offers. The briefing
 eval (`docs/briefing-eval/records/2026-12-08-0.25.0-*.md`) counted 16 such features over twelve
 briefs without the agent files (19 when judged again) and 5 with them, in each of two treatment
-runs; the skill was invoked in every treatment run. What is left are short pieces — a `contain` fit worked out again, a frame floored on
-the CPU, a scroll factor per layer —: too short for an agent to look up before it writes them.
+runs; the skill was invoked in every treatment run. What is left are short pieces — a `contain`
+fit worked out again, a frame floored on the CPU, a scroll factor per layer —: too short for an
+agent to look up before it writes them.
 
 An agent runs tools reliably, though: the runs of the eval checked their own work with `tsc` and a
-headless browser without being asked. So the package ships a check that reads the agent's code and names, per place,
-the entry that covers it. The skill tells the agent to run it after writing and to answer each
-hint: replace the code, or say why not.
+headless browser without being asked. So the package ships a check that reads the agent's code and
+names, per place, the entry that covers it. The skill tells the agent to run it after writing and
+to answer each hint: replace the code, or say why not.
 
 ## 2. A command, not an MCP server
 
-The check is a `bin` of the npm package, run as `npx twopoint5d-check [paths…]`. An MCP server
-would reach the same code, but it has to be registered per project or per user before an agent
-sees it, and an agent that has a shell has `npx` without any set-up. The skill names the command;
-nothing else has to be installed. An MCP server around the same patterns stays possible later
-(§9).
+The package has a `bin`, `twopoint5d`, and the check is its command `check`:
+`npx --no twopoint5d check [paths…]`. The command is the place for what else the package may run
+later. An MCP server would reach the same code, but it has to be registered per project or per user
+before an agent sees it, and an agent that has a shell has `npx` without any set-up. `--no` keeps
+npx from installing a package of that name from the registry where the library is not installed;
+no unscoped `twopoint5d` exists on npm.
 
 ## 3. Where the patterns live
 
-In the catalog, beside the feature they point to: a new frontmatter field `handRolled` of an entry
+In the catalog, beside the feature they point to: the frontmatter field `handRolled` of an entry
 lists what an agent writes instead of using it.
 
 ```yaml
 handRolled:
-  - pattern: "\\b(requestFullscreen|exitFullscreen)\\s*\\("
-    says: "a fullscreen toggle of your own"
-  - pattern: "fullscreenchange"
-    says: "the button state kept in step by hand"
+  - pattern: '\b(requestFullscreen|exitFullscreen)\s*\('
+    says: a fullscreen toggle of your own
+    hit: 'document.documentElement.requestFullscreen();'
+    miss: 'fullscreen.toggle();'
 ```
 
-`pattern` is a JavaScript regular expression over one line of source; `says` is the hint, written
-from the reader's side. The catalog stays the one source: the check, the capability map and the
-site read the same entries, and an entry that moves or is renamed takes its patterns with it.
+`pattern` is a JavaScript regular expression over one line of source, without flags; `says` is the
+hint, written from the reader's side; `hit` and `miss` are a line the pattern must match and one it
+must not. The catalog stays the one source: the check, the capability map and the site read the
+same entries, and an entry that moves or is renamed takes its patterns with it.
 
-The first patterns come from the eval's records, each with the entry it points to:
+The patterns come from the eval's records and were run over the code of its 36 runs:
 
 | written by hand | entry |
 | --- | --- |
-| `requestFullscreen`, `exitFullscreen`, `fullscreenchange` | `display/fullscreen` |
-| `requestAnimationFrame`, `new ResizeObserver`, `devicePixelRatio` | `display/display` |
-| an accumulator loop of fixed steps | `display/fixed-timestep-loop` |
-| `RepeatWrapping`, `.colorSpace =`, `.magFilter =`, `.minFilter =` | `textures/texture-classes` |
-| `new TextureLoader`, `new CanvasTexture` | `textures/texture-factory` |
-| `uv.setXY`, `getAttribute('uv')` on a plane | `sprite-features/atlas-frame` |
+| `requestFullscreen()`, `exitFullscreen()`, `fullscreenchange` | `display/fullscreen` |
+| `requestAnimationFrame()`, `new ResizeObserver`, `devicePixelRatio` | `display/display` |
+| `while (acc… >=` — an accumulator of fixed steps | `display/fixed-timestep-loop` |
+| `= RepeatWrapping`, `.colorSpace =`, `.magFilter =`, `.minFilter =` | `textures/texture-classes` |
+| `new TextureLoader` | `textures/texture-factory` |
+| `new CanvasTexture` | `stages/canvas-2d-stage` |
+| `.setXY()`, `getAttribute('uv')` | `sprite-features/atlas-frame` |
 | `new InstancedBufferGeometry` | `sprites/feature-sprites` |
-| `new Raycaster` beside a `FeatureSprites` | `sprites/sprite-picking` |
-| `clientWidth … - 0.5` to map a pointer | `stages/projections` (`getViewRect()`) |
+| `new Raycaster` | `sprites/sprite-picking` |
+| `Math.min()` of a container's width and height over the art's — a `contain` fit | `stages/projections` |
 
 A pattern is a hint, not a verdict: `devicePixelRatio` in an app that drives its own renderer is
-fine. The check therefore never fails a build by default (§4), and a pattern that the eval shows
-firing where nothing was hand-rolled is narrowed or removed.
+fine. The check therefore never fails a build, and a pattern that fires mostly where nothing was
+hand-rolled is narrowed or removed. A pointer normalised by hand (`/ width * 2 - 1`) has no pattern
+for that reason: `SpritePicker#pick()` takes normalized device coordinates, and the library has no
+shorter path to them yet ([`shorter-library-paths.md`](shorter-library-paths.md) §3).
 
 ## 4. The command
 
-- Input: the paths given, or `src/` and `index.html` of the working directory; `.ts`, `.tsx`,
-  `.js`, `.mjs`, `.html`. `node_modules/` and `dist/` are skipped.
-- Output, one line per hit, sorted by file and line:
-  `src/main.ts:42  a fullscreen toggle of your own → Fullscreen (node_modules/@spearwolf/twopoint5d/catalog/display/fullscreen.md)`.
-  The path of the entry is the one inside the installed package, so the agent reads it at once.
-- Exit code `0`, with or without hits; `--strict` exits with `1` on a hit, for a project that wants
-  it in its own CI.
-- A line can be silenced with a comment `twopoint5d-check: ignore` on it or above it, so that an
-  agent that answered a hint with "not here, because …" does not see it again.
-- No dependency: Node's built-ins only, like the publish pipeline.
+- `twopoint5d` alone or with `--help` prints the commands; an unknown command is refused.
+- Input of `check`: the paths given, or `src/` and `index.html` of the working directory, whichever
+  exist. A directory is walked for `.ts`, `.tsx`, `.js`, `.mjs` and `.html`, skipping
+  `node_modules/`, `dist/` and directories whose name starts with a dot; a file given by path is
+  read whatever its extension.
+- Output, one line per hit, sorted by file and line, then a summary:
+
+  ```text
+  src/main.ts:42  a fullscreen toggle of your own → Fullscreen (node_modules/@spearwolf/twopoint5d/catalog/display/fullscreen.md)
+  twopoint5d check: 1 hint in 1 of 3 files — read each entry, then replace the code or mark the line "twopoint5d check: ignore" with a reason
+  ```
+
+  The entry path is the one below `node_modules/` where the package lies there, so the agent reads
+  it at once; otherwise it is absolute.
+- Exit code `0`, with or without hits; `2` for a path that does not exist, for nothing to check,
+  for an unknown option and for an unknown command, with one line `twopoint5d check: …` or
+  `twopoint5d: …` on stderr.
+- A line is passed over when it, or the line above it, carries `twopoint5d check: ignore` — in any
+  comment form, `//`, `/* */` or `<!-- -->` —, so that an agent that answered a hint with "not
+  here, because …" does not see it again.
+- No dependency: Node's built-ins only.
 
 ## 5. The skill
 
-`SKILL.md` gets a short section after "Before you write this yourself": run
-`npx twopoint5d-check` once the code stands, read each entry it names, and for each hint either
-replace the code or leave the ignore comment with a reason. The step sits beside the agent's own
-type check, where the eval saw every run already working.
+`SKILL.md` has a section after "Before you write this yourself": run `npx --no twopoint5d check`
+beside the type check, read each entry it names, and for each hint either replace the code or leave
+the ignore comment with a reason.
 
 ## 6. Build and package
 
-- `scripts/makeAgentPackage.mjs` writes `bin/twopoint5d-check.mjs` and the patterns, collected from
-  the catalog, as `bin/hand-rolled.json` into `dist/`.
-- `scripts/makePackageJson.mjs` adds `"bin": {"twopoint5d-check": "bin/twopoint5d-check.mjs"}`.
-- `scripts/publishNpmPkg/releaseFiles.mjs` refuses a package without the two files, as it refuses
-  one without the other agent files.
+- `scripts/agentPackage/writeAgentPackage.mjs` writes `bin/` into `dist/`: the command
+  (`scripts/agentPackage/twopoint5d.mjs`), its scanner (`handRolledCheck.mjs`) and
+  `hand-rolled.json`, the patterns collected from the catalog without their samples.
+- `packages/twopoint5d/package.override.json` names the bin:
+  `"bin": {"twopoint5d": "bin/twopoint5d.mjs"}`.
+- `scripts/publishNpmPkg/releaseFiles.mjs` refuses a package without the three files, as it
+  refuses one without the other agent files.
+- `scripts/checkPeerDependenciesOnly.mjs` lets the files below `bin/` import Node's built-ins,
+  which npm installs nothing for, and refuses them everywhere else, where the library runs in the
+  browser.
 
 ## 7. Tests
 
-- The catalog check (`scripts/catalog/`) compiles every `pattern`, refuses an empty `says` and a
-  pattern without a sample.
-- Every pattern carries a sample line that must hit and one that must not, in the entry
-  (`hit:`/`miss:`) or in a fixture beside the check; `node --test` runs them.
-- A spec runs the built `bin` against a fixture directory and holds its output and exit codes.
+- The catalog check (`scripts/catalog/`) compiles every `pattern`, refuses an empty `says`, and
+  holds each pattern to its `hit` and `miss`.
+- `scripts/agentPackage/handRolledCheck.test.mjs` holds the scanner: the order of hits, the ignore
+  marker, lines of a CRLF file.
+- `scripts/agentPackage/twopoint5d.test.mjs` runs the command from a package laid out as in
+  `dist/` — behind a link in `node_modules/` as pnpm lays it out, too — and holds its output and
+  exit codes.
+- `scripts/agentPackage/shippedBinBuiltinsOnly.test.mjs` holds the two shipped modules to Node's
+  built-ins and each other.
 
 ## 8. Measuring
 
 The check counts as working when the eval, run three times per brief, shows fewer hand-rolled
 features in the treatment than without it; one run per brief is below the noise of the judges
 (about three items over twelve briefs, `…-treatment-2.md`). The procedure gets one more line for
-the treatment: the check is part of the package, nothing else changes.
+the treatment: the check is part of the package, nothing else changes. Open: the run needs a
+release that carries the command.
 
 ## 9. Left out
 
@@ -107,10 +134,8 @@ the treatment: the check is part of the package, nothing else changes.
   eval found, and they cost no dependency.
 - Rewriting the code: the check names the entry; the agent writes the change.
 - An MCP server: possible over the same `hand-rolled.json` once a user asks for one.
+- An option that fails on a hit: nobody has asked for the check in a CI.
 
 ## 10. Open questions
 
-- The name: `twopoint5d-check`, or a subcommand of a `twopoint5d` command that might do more later.
-- Whether the patterns live in the entries' frontmatter or in one file beside the catalog — the
-  frontmatter keeps them with their feature, one file is easier to review as a whole.
-- Whether `--strict` is needed at all before anyone asks for it.
+- None for the build; the measuring of §8 is open.
