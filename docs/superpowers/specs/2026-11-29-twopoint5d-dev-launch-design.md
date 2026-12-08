@@ -325,6 +325,9 @@ records live in the repository.
 run of the 24 runs, on the package built from `main` at fc3b97c6, is recorded in
 `docs/briefing-eval/records/2026-12-08-0.25.0-baseline.md` and `…-treatment.md`: 16 hand-rolled
 features without the agent files, 5 with them; the treatment invoked the skill in all 12 briefs.
+A second treatment run after the skill took in those findings (`…-treatment-2.md`) counted 5
+against 19 for the baseline judged again: the four gaps it was changed for were gone, others took
+their place, and the judges alone differ by about three.
 Skill wording fixes the records suggest must land before the 0.x release that ships the skill
 (section 7, step 1).
 
