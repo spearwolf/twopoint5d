@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {after, before, describe, it} from 'node:test';
+import {readCatalog} from '../catalog/readCatalog.mjs';
 import {writeAgentPackage} from './writeAgentPackage.mjs';
 
 const repoRoot = path.resolve(import.meta.dirname, '../..');
@@ -19,6 +20,8 @@ describe('writeAgentPackage()', () => {
     // a leftover of an earlier build has to go
     fs.mkdirSync(path.join(packageRoot, 'skills'));
     fs.writeFileSync(path.join(packageRoot, 'skills/stale.md'), 'old');
+    fs.mkdirSync(path.join(packageRoot, 'bin'));
+    fs.writeFileSync(path.join(packageRoot, 'bin/stale.mjs'), 'old');
     written = writeAgentPackage({repoRoot, projectRoot, packageRoot, version: '9.9.9'});
   });
 
@@ -59,8 +62,24 @@ describe('writeAgentPackage()', () => {
     assert.ok(fs.existsSync(path.join(packageRoot, 'skills/using-twopoint5d/SKILL.md')));
   });
 
-  it('removes what an earlier run left in its four directories', () => {
+  it('removes what an earlier run left in its directories', () => {
     assert.ok(!fs.existsSync(path.join(packageRoot, 'skills/stale.md')));
+    assert.ok(!fs.existsSync(path.join(packageRoot, 'bin/stale.mjs')));
+  });
+
+  it('writes the command and its two modules into bin/', () => {
+    for (const file of ['bin/twopoint5d.mjs', 'bin/handRolledCheck.mjs', 'bin/hand-rolled.json'])
+      assert.ok(written.includes(file), file);
+    assert.equal(read('bin/twopoint5d.mjs'), fs.readFileSync(path.join(import.meta.dirname, 'twopoint5d.mjs'), 'utf8'));
+  });
+
+  it('collects every handRolled pattern of the catalog into bin/hand-rolled.json, without the samples', () => {
+    const expected = readCatalog(path.join(projectRoot, 'catalog')).entries.flatMap(({file, data}) => {
+      const {title, handRolled = []} = /** @type {{title: string, handRolled?: {pattern: string, says: string}[]}} */ (data);
+      return handRolled.map(({pattern, says}) => ({entry: file, title, pattern, says}));
+    });
+    assert.ok(expected.length > 0);
+    assert.deepEqual(JSON.parse(read('bin/hand-rolled.json')), expected);
   });
 
   it('answers the written files, sorted, without the maintainers docs', () => {

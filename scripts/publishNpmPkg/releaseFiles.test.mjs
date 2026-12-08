@@ -40,6 +40,8 @@ describe('releaseFiles', () => {
     touch(dist, 'CAPABILITIES.md');
     touch(dist, 'catalog', 'topics.yaml');
     touch(dist, 'skills', 'using-twopoint5d', 'SKILL.md');
+    fs.mkdirSync(path.join(dist, 'bin'), {recursive: true});
+    for (const file of ['twopoint5d.mjs', 'handRolledCheck.mjs', 'hand-rolled.json']) touch(dist, 'bin', file);
     for (const guide of guides) {
       touch(dist, 'docs', guide);
     }
@@ -105,6 +107,14 @@ describe('releaseFiles', () => {
     touch(project, 'README.md');
     fs.rmSync(path.join(dist, 'CAPABILITIES.md'));
     assert.throws(files, {message: `${path.join(dist, 'CAPABILITIES.md')} does not exist`});
+  });
+
+  it('a package without the patterns of its command is refused', () => {
+    touch(ws, 'LICENSE');
+    touch(project, 'CHANGELOG.md');
+    touch(project, 'README.md');
+    fs.rmSync(path.join(dist, 'bin', 'hand-rolled.json'));
+    assert.throws(files, {message: `${path.join(dist, 'bin', 'hand-rolled.json')} does not exist`});
   });
 
   it('every missing guide is named', () => {

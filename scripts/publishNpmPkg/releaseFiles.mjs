@@ -8,8 +8,8 @@ import path from 'node:path';
  * otherwise — and a workspace `.npmrc` if there is one, first. Throws with every
  * missing path when the license, the changelog or the readme is absent, or when the
  * package root lacks an agent file: `CAPABILITIES.md`, `catalog/topics.yaml`,
- * `skills/using-twopoint5d/SKILL.md` or a `docs/<guide>` for each name in the
- * project's `docs/guides.json`. A published version is immutable on npm, so a release
+ * `skills/using-twopoint5d/SKILL.md`, a `docs/<guide>` for each name in the
+ * project's `docs/guides.json`, or a file of the command `twopoint5d` in `bin/`. A published version is immutable on npm, so a release
  * without them cannot be repaired by anything but a new version.
  */
 export function releaseFiles({workspaceRoot, projectRoot, packageRoot}) {
@@ -28,6 +28,7 @@ export function releaseFiles({workspaceRoot, projectRoot, packageRoot}) {
     path.resolve(packageRoot, 'CAPABILITIES.md'),
     path.resolve(packageRoot, 'skills', 'using-twopoint5d', 'SKILL.md'),
     path.resolve(packageRoot, 'catalog', 'topics.yaml'),
+    ...['twopoint5d.mjs', 'handRolledCheck.mjs', 'hand-rolled.json'].map((file) => path.resolve(packageRoot, 'bin', file)),
     ...guides.map((guide) => path.resolve(packageRoot, 'docs', guide)),
   ];
 

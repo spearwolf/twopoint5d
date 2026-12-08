@@ -73,6 +73,29 @@ describe('checkPeerDependenciesOnly.mjs', () => {
     assert.equal(stderr, '');
   });
 
+  it("passes Node's built-ins in bin/, the command of the package, which npm installs nothing for", () => {
+    const {status, stderr} = run(JSON.stringify({peerDependencies: {three: '~0.185.1'}}), {
+      'bin/twopoint5d.mjs': "import fs from 'node:fs';\nimport {x} from './handRolledCheck.mjs';\n",
+    });
+    assert.equal(status, 0, stderr);
+  });
+
+  it("refuses Node's built-ins outside bin/, where the library runs in the browser", () => {
+    const {status, stderr} = run(JSON.stringify({peerDependencies: {three: '~0.185.1'}}), {
+      'lib/a.js': "import fs from 'node:fs';\n",
+    });
+    assert.equal(status, 1);
+    assert.match(stderr, /lib\/a\.js imports node:fs; the library ships with peer dependencies only/);
+  });
+
+  it('refuses a package import in bin/ all the same', () => {
+    const {status, stderr} = run(JSON.stringify({peerDependencies: {three: '~0.185.1'}}), {
+      'bin/twopoint5d.mjs': "import YAML from 'yaml';\n",
+    });
+    assert.equal(status, 1);
+    assert.match(stderr, /bin\/twopoint5d\.mjs imports yaml/);
+  });
+
   it('skips files below node_modules', () => {
     const {status, stderr} = run(JSON.stringify({peerDependencies: {three: '~0.185.1'}}), {
       'node_modules/x/index.js': "import _ from 'lodash';\n",

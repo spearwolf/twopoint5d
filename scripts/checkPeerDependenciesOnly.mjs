@@ -3,6 +3,9 @@
 // package that declares anything npm would install along with it (`dependencies`,
 // `optionalDependencies`, bundled dependencies), or whose `.js`, `.cjs`, `.mjs`, `.d.ts`,
 // `.d.cts` or `.d.mts` files import a package that is not one of its `peerDependencies`.
+// The files below `bin/`, the command of the package, may import Node's built-ins (`node:`),
+// which npm installs nothing for; everywhere else a built-in is refused, as the library runs
+// in the browser.
 //
 //   node scripts/checkPeerDependenciesOnly.mjs <package-dir>
 //
@@ -57,7 +60,10 @@ const sources = fs
     }
   });
 
-const undeclared = findUndeclaredImports(sources, manifest.peerDependencies);
+const inBin = (/** @type {string} */ file) => file.split(path.sep)[0] === 'bin';
+const undeclared = findUndeclaredImports(sources, manifest.peerDependencies).filter(
+  ({file, specifier}) => !(inBin(file) && specifier.startsWith('node:')),
+);
 for (const {file, specifier} of undeclared) {
   console.error(
     `checkPeerDependenciesOnly: ${path.join(packageDir, file)} imports ${specifier}; the library ships with peer dependencies only`,

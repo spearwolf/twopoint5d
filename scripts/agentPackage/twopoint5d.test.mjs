@@ -84,7 +84,7 @@ describe('twopoint5d check', () => {
     assert.equal(status, 0);
     assert.equal(
       stdout,
-      'src/main.ts:3  a fullscreen toggle of your own → Fullscreen (../pkg/catalog/display/fullscreen.md)\n' +
+      `src/main.ts:3  a fullscreen toggle of your own → Fullscreen (${path.join(pkg, 'catalog/display/fullscreen.md')})\n` +
         `twopoint5d check: 1 hint in 1 of 2 files${SUMMARY_TAIL}\n`,
     );
   });

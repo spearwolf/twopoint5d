@@ -45,11 +45,14 @@ function sourceFiles(paths) {
   return [...new Set(files)];
 }
 
-/** @param {string} entry relative to the catalog @returns {string} the path an agent opens */
+/**
+ * @param {string} entry relative to the catalog
+ * @returns {string} the path an agent opens: below `node_modules/` where the package lies there, else absolute
+ */
 function entryPath(entry) {
   const short = `${SHORT_CATALOG}/${entry}`;
   if (fs.existsSync(short)) return short;
-  return shown(fileURLToPath(new URL(`../catalog/${entry}`, import.meta.url)));
+  return fileURLToPath(new URL(`../catalog/${entry}`, import.meta.url));
 }
 
 /** @param {string[]} args */
