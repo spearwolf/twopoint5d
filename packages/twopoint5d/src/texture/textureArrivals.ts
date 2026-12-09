@@ -25,3 +25,8 @@ export function onTextureArrival(listener: () => void): () => void {
     listeners.delete(listener);
   };
 }
+
+/** How many listeners hear the arrivals; for the specs, which hold a director to its subscription. */
+export function textureArrivalListenerCount(): number {
+  return listeners.size;
+}

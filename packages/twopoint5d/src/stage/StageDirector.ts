@@ -292,8 +292,10 @@ export class StageDirector extends StageRenderer {
   // the verify mode: built only with `verify: true`, which takes drawing on demand
   readonly #verify: DirectorVerify | undefined;
 
-  // a texture the library loads shows up in the next frame; harmless on a continuous director
-  #unsubscribeArrivals: (() => void) | undefined = onTextureArrival(() => this.frames.invalidate());
+  // a texture the library loads shows up in the next frame. Subscribed only while the director draws
+  // on demand on a host: the broadcast is a module global, and a listener taken in the constructor
+  // would pin a director whose host refused it, or one nobody disposed, for the life of the page
+  #unsubscribeArrivals: (() => void) | undefined = undefined;
 
   // the renderer the director drew with last: the first frame under another one draws
   #drawnRenderer: unknown = undefined;
@@ -417,7 +419,12 @@ export class StageDirector extends StageRenderer {
     // the canvas of another host has never shown this director
     this.#drawnRenderer = undefined;
     this.#loopFrameNo = 0;
-    if (host && !this.frames.isDisposed) this.#unlinkHost = linkPacer(host, this.frames);
+    this.#unsubscribeArrivals?.();
+    this.#unsubscribeArrivals = undefined;
+    if (host && !this.frames.isDisposed) {
+      this.#unlinkHost = linkPacer(host, this.frames);
+      if (this.#drawing === 'on-demand') this.#unsubscribeArrivals = onTextureArrival(() => this.frames.invalidate());
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -1376,7 +1383,8 @@ export class StageDirector extends StageRenderer {
     }
     for (const layer of [...this.#layers.values()]) this.#release(layer);
     this.#shapeCache.dispose(errors);
-    // the host has let go of the director in super.dispose(); the unlink is idempotent
+    // the host has let go of the director in super.dispose(), and with it the arrivals; both are
+    // given up here again for a dispose() that super.dispose() did not get through
     this.#unlinkHost?.();
     this.#unlinkHost = undefined;
     this.#unsubscribeArrivals?.();

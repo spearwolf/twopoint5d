@@ -3,7 +3,7 @@ import {Color, PerspectiveCamera} from 'three/webgpu';
 import {afterEach, beforeEach, describe, expect, it, type MockInstance, vi} from 'vitest';
 import {OnStageUpdateFrame} from '../events.js';
 import {createRendererMock, type FakeStage, fakeHost, fakeStage} from '../testing/stageFixtures.js';
-import {announceTextureArrival} from '../texture/textureArrivals.js';
+import {announceTextureArrival, textureArrivalListenerCount} from '../texture/textureArrivals.js';
 import {CameraProjection} from './CameraProjection.js';
 import {ParallaxProjection} from './ParallaxProjection.js';
 import {Stage2D} from './Stage2D.js';
@@ -379,6 +379,41 @@ describe('StageDirector drawing on demand', () => {
     const invalidate = vi.spyOn(director.frames, 'invalidate');
     announceTextureArrival();
     expect(invalidate).not.toHaveBeenCalled();
+  });
+
+  it('a constructor that throws on its host leaves no arrival listener', () => {
+    const before = textureArrivalListenerCount();
+    const refusing = Object.assign(fakeHost(), {
+      onRestart() {
+        throw new Error('no restarts here');
+      },
+    });
+    expect(() => new StageDirector(refusing, {drawing: 'on-demand'})).toThrow('no restarts here');
+    const disposed = Object.assign(fakeHost(), {isDisposed: true});
+    expect(() => new StageDirector(disposed, {drawing: 'on-demand'})).toThrow('that host has been disposed');
+    expect(textureArrivalListenerCount()).toBe(before);
+  });
+
+  it('a continuous director holds no arrival listener', () => {
+    const before = textureArrivalListenerCount();
+    director = new StageDirector(host);
+    expect(textureArrivalListenerCount()).toBe(before);
+  });
+
+  it('an unhosted on-demand director holds no arrival listener; joining a host subscribes, leaving unsubscribes', () => {
+    const before = textureArrivalListenerCount();
+    director = new StageDirector(undefined, {drawing: 'on-demand'});
+    expect(textureArrivalListenerCount()).toBe(before);
+    director.attach(host);
+    expect(textureArrivalListenerCount()).toBe(before + 1);
+    // moved straight to another host: still one listener
+    director.parent = fakeHost();
+    expect(textureArrivalListenerCount()).toBe(before + 1);
+    director.detach();
+    expect(textureArrivalListenerCount()).toBe(before);
+    director.attach(host);
+    director.dispose();
+    expect(textureArrivalListenerCount()).toBe(before);
   });
 
   it('dispose() disposes frames', () => {
