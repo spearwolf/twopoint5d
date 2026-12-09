@@ -140,6 +140,13 @@ export class ParticleEmitter extends Group {
   // the draw order of a step with a camera: the view z of each particle, and the particles by it
   readonly #keys: Float64Array;
   readonly #order: Uint32Array;
+  // the order of the last step is the start of the sort of this one: #ordered entries of #order, carried
+  // through the passes that keep the living — the index of each particle after #ageAndMove() in #remap,
+  // after #land() in #landMap, -1 for one that went; 0 where the last step was not sorted
+  #ordered = 0;
+  readonly #remap: Int32Array;
+  readonly #landMap: Int32Array;
+  readonly #seen: Uint8Array;
   readonly #view = new Matrix4();
 
   // the point particles of a step are born at, in the local space of the emitter
@@ -185,6 +192,9 @@ export class ParticleEmitter extends Group {
     this.#landed = new Float64Array(n * 3);
     this.#keys = new Float64Array(n);
     this.#order = new Uint32Array(n);
+    this.#remap = new Int32Array(n);
+    this.#landMap = new Int32Array(n);
+    this.#seen = new Uint8Array(n);
 
     const frames = framesOf(checked, opts.atlas, where);
     this.#particleFrames = frames.particleFrames;
@@ -294,6 +304,7 @@ export class ParticleEmitter extends Group {
     if (this.#disposed) return;
     if (this.#count > 0) this.#cleared = true;
     this.#count = 0;
+    this.#ordered = 0;
     this.#burstLeft = 0;
   }
 
@@ -369,10 +380,15 @@ export class ParticleEmitter extends Group {
     const life = this.#life;
     const angle = this.#angle;
     const spin = this.#spin;
+    const remap = this.#remap;
     let kept = 0;
     for (let i = 0; i < this.#count; i++) {
       const a = age[i]! + dt;
-      if (a >= life[i]!) continue;
+      if (a >= life[i]!) {
+        remap[i] = -1;
+        continue;
+      }
+      remap[i] = kept;
       if (kept !== i) this.#move(i, kept);
       age[kept] = a;
       this.#advance(kept);
@@ -402,6 +418,7 @@ export class ParticleEmitter extends Group {
     const pos = this.#pos;
     const born = this.#born;
     const landed = this.#landed;
+    const landMap = this.#landMap;
     let landings = 0;
     let kept = 0;
     for (let i = 0; i < this.#count; i++) {
@@ -409,13 +426,17 @@ export class ParticleEmitter extends Group {
       if (this.#droplet[i] === 0) {
         const fallen = (pos[j]! - born[j]!) * ux + (pos[j + 1]! - born[j + 1]!) * uy + (pos[j + 2]! - born[j + 2]!) * uz;
         if (fallen >= splash.drop) {
+          // where it crossed its drop: back along the gravity by what the step carried it past
+          const over = fallen - splash.drop;
           const l = landings++ * 3;
-          landed[l] = pos[j]!;
-          landed[l + 1] = pos[j + 1]!;
-          landed[l + 2] = pos[j + 2]!;
+          landed[l] = pos[j]! - ux * over;
+          landed[l + 1] = pos[j + 1]! - uy * over;
+          landed[l + 2] = pos[j + 2]! - uz * over;
+          landMap[i] = -1;
           continue;
         }
       }
+      landMap[i] = kept;
       if (kept !== i) this.#move(i, kept);
       kept++;
     }
@@ -626,6 +647,11 @@ export class ParticleEmitter extends Group {
     born[j + 1] = pos[j + 1]!;
     born[j + 2] = pos[j + 2]!;
     this.#life[i] = def.lifeMin + (def.lifeMax - def.lifeMin) * d[6]!;
+    if (age >= this.#life[i]!) {
+      // born so early in a long step that its own life is over: the slot goes back, the draws stay drawn
+      this.#count--;
+      return;
+    }
     this.#size[i] = def.sizeMin + (def.sizeMax - def.sizeMin) * d[7]!;
     const spin = def.spin * (2 * d[8]! - 1);
     this.#spin[i] = spin;
@@ -649,18 +675,33 @@ export class ParticleEmitter extends Group {
       const j = i * 3;
       // the view z: the farther from the camera, the lower
       keys[i] = e[2]! * pos[j]! + e[6]! * pos[j + 1]! + e[10]! * pos[j + 2]! + e[14]!;
-      order[i] = i;
     }
+    // the order of the last step, carried through the passes of this one, then the newborn
+    const remap = this.#remap;
+    const landMap = this.#landMap;
+    const seen = this.#seen;
+    const splash = this.#def.splash !== undefined;
+    seen.fill(0, 0, n);
+    let k = 0;
+    for (let o = 0; o < this.#ordered; o++) {
+      let at = remap[order[o]!]!;
+      if (at >= 0 && splash) at = landMap[at]!;
+      if (at < 0) continue;
+      order[k++] = at;
+      seen[at] = 1;
+    }
+    for (let i = 0; i < n; i++) if (seen[i] === 0) order[k++] = i;
+    this.#ordered = n;
     // an insertion sort, stable: the order of a step is nearly that of the step before
     for (let i = 1; i < n; i++) {
       const at = order[i]!;
       const key = keys[at]!;
-      let k = i - 1;
-      while (k >= 0 && keys[order[k]!]! > key) {
-        order[k + 1] = order[k]!;
-        k--;
+      let m = i - 1;
+      while (m >= 0 && keys[order[m]!]! > key) {
+        order[m + 1] = order[m]!;
+        m--;
       }
-      order[k + 1] = at;
+      order[m + 1] = at;
     }
   }
 
@@ -710,6 +751,7 @@ export class ParticleEmitter extends Group {
     const aspects = this.#aspects;
     const sorted = camera !== undefined;
     if (sorted) this.#sort(camera);
+    else this.#ordered = 0;
     const order = this.#order;
     const grow = def.grow - 1;
     const fadeIn = def.fadeIn;

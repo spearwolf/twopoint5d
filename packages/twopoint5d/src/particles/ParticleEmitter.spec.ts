@@ -556,4 +556,58 @@ describe('ParticleEmitter', () => {
       expect(record(one)).toEqual(record(two));
     }
   });
+
+  describe('found in review', () => {
+    test('a long step births no particle past its own life', () => {
+      const emitter = make({rate: 50, life: [0.2, 2], size: 1, grow: 3});
+      emitter.hold(true);
+      emitter.step(100);
+      for (let slot = 0; slot < emitter.alive; slot++) {
+        expect(read(emitter, 'quadSize', slot, 1)).toBeLessThan(3);
+      }
+    });
+
+    test('a droplet is born where the particle crossed its drop, whatever the size of the step', () => {
+      const def: ParticleDef = {
+        burst: {count: 1},
+        life: 10,
+        size: 1,
+        gravity: -600,
+        splash: {drop: 100, count: 1, size: 0.5, life: 10, speed: 0},
+      };
+      for (const dt of [1 / 60, 1 / 30, 0.07]) {
+        const emitter = make(def);
+        emitter.fire();
+        // until the particle has turned into its droplet, which is half its size
+        for (let i = 0; i < 1000 && !(emitter.alive === 1 && read(emitter, 'quadSize', 0, 1) === 0.5); i++) {
+          emitter.step(dt);
+        }
+        expect(read(emitter, 'quadSize', 0, 1)).toBe(0.5);
+        expect(read(emitter, 'instancePosition', 0, 1)).toBeCloseTo(-100, 3);
+      }
+    });
+
+    test('sorts particles that fly at the camera as fast as particles that fly away from it', () => {
+      const camera = new PerspectiveCamera();
+      camera.position.z = 100;
+      camera.updateMatrixWorld();
+      const timeOf = (vz: number) => {
+        const emitter = make({burst: {count: 3000, seconds: 1}, life: 100, size: 1, velocity: [0, 0, vz]}, {capacity: 3000});
+        emitter.fire();
+        emitter.step(1, camera);
+        const times: number[] = [];
+        for (let round = 0; round < 15; round++) {
+          const start = performance.now();
+          emitter.step(1 / 60, camera);
+          times.push(performance.now() - start);
+        }
+        times.sort((p, q) => p - q);
+        return times[7]!;
+      };
+      timeOf(1);
+      const toward = timeOf(1);
+      const away = timeOf(-1);
+      expect(toward).toBeLessThan(away * 4 + 0.5);
+    });
+  });
 });
