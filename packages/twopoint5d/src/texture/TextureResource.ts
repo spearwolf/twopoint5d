@@ -25,6 +25,7 @@ import {TextureAtlas} from './TextureAtlas.js';
 import {TextureCoords} from './TextureCoords.js';
 import {TextureFactory, type TextureOptionClasses} from './TextureFactory.js';
 import type {TexturePackerJsonData} from './TexturePackerJson.js';
+import {announceTextureArrival} from './textureArrivals.js';
 import {TileSet, type TileSetOptions} from './TileSet.js';
 import type {FrameBasedAnimationsData, FrameBasedAnimationsDataMap} from './types.js';
 
@@ -1023,6 +1024,8 @@ export abstract class TextureResource {
       // back, and whether this run was cut short in the meantime changes nothing
       publishError = {error};
     }
+    // a director that draws on demand draws the texture that has arrived
+    announceTextureArrival();
     const releaseError = disposeCaught(previous);
     // in the order the two arose, each an event of its own
     if (publishError) {

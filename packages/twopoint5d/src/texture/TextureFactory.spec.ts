@@ -11,6 +11,7 @@ import {
   type WebGPURenderer,
 } from 'three/webgpu';
 import {describe, expect, test, vi} from 'vitest';
+import {onTextureArrival} from './textureArrivals.js';
 import {isTextureOptionClass, TextureFactory, type TextureOptionClasses} from './TextureFactory.js';
 
 // the factory asks a renderer for exactly one thing, so a stub that answers it is a renderer enough
@@ -184,6 +185,32 @@ describe('TextureFactory', () => {
       expect(texture.magFilter).toBe(NearestFilter);
 
       load.mockRestore();
+    });
+  });
+
+  describe('a texture that arrives is announced', () => {
+    test('TextureFactory announces load() and loadAsync()', async () => {
+      const arrived = vi.fn();
+      const off = onTextureArrival(arrived);
+      const load = vi.spyOn(TextureLoader.prototype, 'load').mockImplementation((_url, onLoad) => {
+        const texture = new Texture<HTMLImageElement>();
+        onLoad?.(texture);
+        return texture;
+      });
+      const loadAsync = vi.spyOn(TextureLoader.prototype, 'loadAsync').mockResolvedValue(new Texture());
+      const factory = new TextureFactory(16, []);
+
+      factory.load('a.png');
+      expect(arrived).toHaveBeenCalledTimes(1);
+
+      const pending = factory.loadAsync('b.png');
+      expect(arrived).toHaveBeenCalledTimes(1);
+      await pending;
+      expect(arrived).toHaveBeenCalledTimes(2);
+
+      off();
+      load.mockRestore();
+      loadAsync.mockRestore();
     });
   });
 

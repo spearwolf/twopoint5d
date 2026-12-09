@@ -4,6 +4,7 @@ import {afterEach, beforeEach, describe, expect, it, type MockInstance, vi} from
 import type {DisplayEventProps} from '../display/types.js';
 import {OnStageUpdateFrame} from '../events.js';
 import {createRendererMock, type FakeStage, fakeStage} from '../testing/stageFixtures.js';
+import {announceTextureArrival} from '../texture/textureArrivals.js';
 import {CameraProjection} from './CameraProjection.js';
 import {ParallaxProjection} from './ParallaxProjection.js';
 import {Stage2D} from './Stage2D.js';
@@ -404,6 +405,21 @@ describe('StageDirector drawing on demand', () => {
       expect(director.parent).toBe(parent);
       parent.dispose();
     });
+  });
+
+  it('a texture arrival draws the next frame', () => {
+    idle();
+    announceTextureArrival();
+    expect(drawsIn(1)).toBe(1);
+    expect(drawsIn(3)).toBe(0);
+  });
+
+  it('a disposed director hears no arrivals', () => {
+    idle();
+    director.dispose();
+    const invalidate = vi.spyOn(director.frames, 'invalidate');
+    announceTextureArrival();
+    expect(invalidate).not.toHaveBeenCalled();
   });
 
   it('dispose() disposes frames', () => {

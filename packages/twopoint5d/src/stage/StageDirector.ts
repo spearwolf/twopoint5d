@@ -11,6 +11,7 @@ import {
   OnStageTransitionStart,
   type StageTransitionProps,
 } from '../events.js';
+import {onTextureArrival} from '../texture/textureArrivals.js';
 import {assertFiniteAtLeast} from '../utils/assertFiniteAtLeast.js';
 import {assertWholeNumber} from '../utils/assertWholeNumber.js';
 import {describeValue} from '../utils/describeValue.js';
@@ -286,6 +287,9 @@ export class StageDirector extends StageRenderer {
   readonly frames: FramePacer<IStage> = new FramePacer(this.#pacerSource, {live: (stage: IStage) => !this.isFrozen(stage)});
 
   readonly #drawing: StageDirectorDrawing;
+
+  // a texture the library loads shows up in the next frame; harmless on a continuous director
+  #unsubscribeArrivals: (() => void) | undefined = onTextureArrival(() => this.frames.invalidate());
 
   // the renderer the director drew with last: the first frame under another one draws
   #drawnRenderer: unknown = undefined;
@@ -1351,6 +1355,8 @@ export class StageDirector extends StageRenderer {
     // the host has let go of the director in super.dispose(); the unlink is idempotent
     this.#unlinkHost?.();
     this.#unlinkHost = undefined;
+    this.#unsubscribeArrivals?.();
+    this.#unsubscribeArrivals = undefined;
     this.#drawnRenderer = undefined;
     try {
       this.frames.dispose();

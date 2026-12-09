@@ -14,6 +14,7 @@ import {
   type Wrapping,
 } from 'three/webgpu';
 
+import {announceTextureArrival} from './textureArrivals.js';
 import type {TextureSource} from './types.js';
 
 /** How a {@link TextureFactory.load} reports a load that failed. */
@@ -355,6 +356,7 @@ export class TextureFactory {
       url,
       (texture) => {
         this.update(texture, ...classNames);
+        announceTextureArrival();
       },
       // the third parameter of the three.js loader is a progress callback that a texture load
       // never calls — `TextureLoader` hands it to `ImageLoader`, which has no progress to
@@ -373,6 +375,10 @@ export class TextureFactory {
    * disposes it.
    */
   loadAsync(url: string, textureClasses?: Array<TextureOptionClasses>): Promise<Texture> {
-    return this.textureLoader.loadAsync(url).then((texture) => this.update(texture, ...(textureClasses ?? [])));
+    return this.textureLoader.loadAsync(url).then((texture) => {
+      const updated = this.update(texture, ...(textureClasses ?? []));
+      announceTextureArrival();
+      return updated;
+    });
   }
 }

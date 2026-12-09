@@ -7,6 +7,7 @@ import {afterEach, describe, expect, expectTypeOf, test, vi} from 'vitest';
 import {asepriteAtlasAdapter} from './atlasAdapters.js';
 import {FrameBasedAnimations} from './FrameBasedAnimations.js';
 import type {TextureOptionClasses} from './TextureFactory.js';
+import {onTextureArrival} from './textureArrivals.js';
 import {atlasAdapterPicker, loadFailureFor} from './internals.js';
 import {
   type AnyTextureResource,
@@ -140,6 +141,23 @@ describe('TextureResource', () => {
       vi
         .spyOn(ImageLoader.prototype, 'loadAsync')
         .mockImplementation(async (url: string) => ({width: 8, height: 8, tag: url}) as unknown as HTMLImageElement);
+
+    test('TextureResource announces a loaded image', async () => {
+      stubImagesByUrl();
+      const {factory} = makeTextureFactory();
+      const arrived = vi.fn();
+      const off = onTextureArrival(arrived);
+
+      const resource = TextureResource.fromImage('rx', 'a.png');
+      resource.activate();
+      resource.textureFactory = factory;
+      await flushMicrotasks();
+
+      expect(arrived).toHaveBeenCalledTimes(1);
+
+      off();
+      resource.dispose();
+    });
 
     test('a subscriber of the texture that throws leaves the texture to the resource', async () => {
       stubImagesByUrl();
