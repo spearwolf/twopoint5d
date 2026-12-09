@@ -4,7 +4,7 @@ title: Showing and hiding sprites
 topic: sprite-features
 since: 0.25.0
 exports: [Visible, VisibleApi]
-builds: [character-in-a-level, adventure-escape-room]
+builds: [character-in-a-level, adventure-escape-room, menus-and-screens]
 demos: [ui-panels]
 guide:
   - sprites.md#showing-and-hiding-sprites
@@ -27,6 +27,10 @@ handRolled:
     says: a sprite hidden by a size of zero
     hit: 'sprite.setSize(0, 0);'
     miss: 'sprite.setSize(16, 16);'
+  - pattern: '\.setSize\([^)]*\?[^)]*:\s*0\s*[,)]'
+    says: a sprite hidden by a size of zero
+    hit: 'h.s.setSize(h.on ? 32 : 0, h.on ? 32 : 0);'
+    miss: 'sprite.setSize(big ? 64 : 32, 32);'
 ---
 
 `Visible` hides a sprite and shows it again without freeing it and without touching any of its

@@ -96,6 +96,10 @@ the parallax one larger in front of it and smaller behind.
   rectangle](fit-into-rectangle.md).
 - Pixel art that turns and scrolls in pixels of the art, at the lowest cost: a display `pixelZoom`
   ([The display](../display/display.md)), which draws at the resolution of the art.
+- Parallax layers of pixel art: `pixelSnap` holds only the projection plane to whole pixels, and a
+  layer at another depth is drawn at a fractional zoom. Layers on the plane of an
+  `OrthographicProjection`, each moved by its own share of the camera in whole pixels, stay crisp —
+  the backdrop of the lookbook demo `platformer`.
 
 ## Saves you from
 

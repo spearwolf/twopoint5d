@@ -1836,6 +1836,99 @@ A bloom keeps the alpha of the layer only when its builder keeps it:
 alpha of the layer as well, and the level hides the stars below it. A builder of your own adds the
 glow to the color alone — see [pitfalls](#pitfalls).
 
+### The buttons of a menu
+
+The buttons of the title are sprites, their labels frames of one `DynamicAtlas`: one canvas, one
+texture and one draw call for every button, a label drawn anew in place when the focus moves. The
+keys move the focus, and the pointer finds its button through a `SpritePicker`, pixel-exact,
+whatever the fit of the view.
+
+```ts check
+import {on} from '@spearwolf/eventize';
+import {
+  type Display,
+  DynamicAtlas,
+  FeatureSprites,
+  OnStageUpdateFrame,
+  SpritePicker,
+  type Stage2D,
+  TexturedSpriteKind,
+} from '@spearwolf/twopoint5d';
+
+declare const display: Display; // started: its renderer exists
+declare const title: Stage2D; // an OrthographicProjection, 'contain' 640 × 360 around the origin, y up
+declare const choose: (choice: string) => void; // e.g. director.replace(title, level, {effect, duration: 0.8})
+
+const choices = ['Start', 'Options', 'Quit'];
+const labels = new DynamicAtlas({width: 512, height: 256, padding: 2});
+const draw = (text: string, focused: boolean) => (ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, w: number, h: number) => {
+  ctx.fillStyle = focused ? '#ffd23f' : '#2a2f45';
+  ctx.fillRect(0, 0, w, h);
+  ctx.font = 'bold 28px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = focused ? '#111' : '#fff';
+  ctx.fillText(text, w / 2, h - 14);
+};
+
+const buttons = new FeatureSprites(TexturedSpriteKind, {capacity: choices.length, textures: {colorMap: labels.texture}, transparent: true});
+title.scene.add(buttons);
+const sprites = choices.map((text, i) => {
+  const sprite = buttons.createSprite()!;
+  sprite.setFrame(labels.add(text, draw(text, i === 0), {width: 200, height: 48}));
+  sprite.setSize(200, 48);
+  sprite.setPosition(0, 64 - i * 64);
+  return sprite;
+});
+
+let focus = 0;
+const setFocus = (next: number) => {
+  if (next === focus) return;
+  labels.redraw(choices[focus]!, draw(choices[focus]!, false)); // in place: no sprite is written to
+  labels.redraw(choices[next]!, draw(choices[next]!, true));
+  focus = next;
+};
+
+window.addEventListener('keydown', (event) => {
+  if (event.code === 'ArrowDown') setFocus((focus + 1) % choices.length);
+  if (event.code === 'ArrowUp') setFocus((focus + choices.length - 1) % choices.length);
+  if (event.code === 'Enter') choose(choices[focus]!);
+});
+
+// the button under the pointer, asked of the gpu: no hit test against positions and sizes
+const picker = new SpritePicker(display.renderer!);
+const canvas = display.renderer!.domElement;
+const buttonAt = async (event: PointerEvent) => {
+  const pointer = {x: (event.offsetX / canvas.clientWidth) * 2 - 1, y: 1 - (event.offsetY / canvas.clientHeight) * 2};
+  const hit = await picker.pick(title.camera!, pointer, [buttons]);
+  return hit === undefined ? -1 : sprites.indexOf(hit.sprite);
+};
+canvas.addEventListener('pointermove', async (event) => {
+  const i = await buttonAt(event);
+  if (i >= 0) setFocus(i);
+});
+canvas.addEventListener('pointerdown', async (event) => {
+  const i = await buttonAt(event);
+  if (i >= 0) choose(choices[i]!);
+});
+
+on(title, OnStageUpdateFrame, () => {
+  buttons.update();
+  labels.upload(display.renderer!); // the changed cells alone, before the draw
+});
+```
+
+- **One atlas, not a canvas per label.** A `CanvasTexture` per button is a texture and a draw call
+  per button, and a redraw uploads the whole canvas; `labels.upload()` copies the changed cells.
+- **The pointer** goes to the picker in normalized device coordinates of the canvas, which the
+  camera's view fills under every fit: no `contain` fit worked out again. A sprite hidden by
+  `Visible` or faded to 0 is never picked.
+- **Text in a pixel font** instead of a canvas font: `writeText()` of a `BitmapFont` into sprites
+  (`docs/text.md`), or a label set in it once and drawn into a frame of the atlas.
+- **HTML over the canvas** is the other way, as good for a menu of a few buttons: the director
+  fades the stages behind it, and the browser brings focus, keys and screen readers.
+- **Fullscreen** is `display.fullscreen` (`docs/display.md`): `toggle()` in the click handler, and
+  `display.onFullscreenChange()` keeps a button in step when Escape ends it.
+
 ### A pause menu over the frozen game
 
 ```ts

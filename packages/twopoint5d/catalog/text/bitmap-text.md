@@ -5,7 +5,7 @@ topic: text
 since: 0.24.0
 exports: [writeText, rewriteText, WriteTextOptions, TextSpriteApi, layoutText, TextLayout, TextLayoutGlyph, TextLayoutOptions]
 assets: [bitmap-font]
-builds: [demo-effects]
+builds: [demo-effects, menus-and-screens]
 demos: [sine-scroller, ui-panels, stage-transitions-game-menu]
 guide:
   - text.md#text

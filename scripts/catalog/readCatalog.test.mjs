@@ -83,6 +83,6 @@ describe('readCatalog', () => {
     const {topics, kinds} = /** @type {any} */ (readCatalog());
     assert.equal(topics.length, 14);
     assert.equal(kinds.assets.length, 8);
-    assert.equal(kinds.builds.length, 8);
+    assert.equal(kinds.builds.length, 9);
   });
 });

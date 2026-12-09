@@ -12,10 +12,11 @@ exports:
   - DynamicAtlasContext
   - DynamicAtlasSize
   - DynamicAtlasFilter
-builds: [strategy-2-5d]
+builds: [strategy-2-5d, menus-and-screens]
 demos: [ui-panels]
 guide:
   - sprites.md#atlases-built-at-run-time-dynamicatlas
+  - stages.md#the-buttons-of-a-menu
   - text.md#writing-text-into-sprites
   - text.md#a-sine-scroller
 combinesWith:

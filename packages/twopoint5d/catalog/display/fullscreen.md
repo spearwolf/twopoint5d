@@ -11,7 +11,7 @@ exports:
   - FullscreenMode
   - OnDisplayFullscreenChange
   - IOnDisplayFullscreenChange
-builds: [boomer-shooter, parallax-scroller]
+builds: [boomer-shooter, parallax-scroller, menus-and-screens]
 demos: [platformer, boomer-shooter-corridor]
 guide:
   - display.md#a-fullscreen-button

@@ -99,6 +99,7 @@ Layers that move at different speeds behind the action.
 
 - `art.update()` runs after the stage's frame and before the draw — in a listener of `OnStageUpdateFrame`.
 - `depth` counts artwork pixels behind the plane, below 0 in front of it.
+- Pixel art scrolls on the plane instead: `pixelSnap` holds only the projection plane to whole pixels, so each layer lies on the plane of an `OrthographicProjection` and moves by its own share of the camera, rounded to whole pixels.
 
 Guide: [depth under a parallax projection](https://twopoint5d.dev/docs/stages/#depth-under-a-parallax-projection), [a painted scene made deep](https://twopoint5d.dev/docs/stage-art/#a-painted-scene-made-deep).
 
@@ -237,6 +238,98 @@ export function hide(hidden: boolean) {
   hero.visible = hidden ? 0 : 1;
   heroes.spritePool?.touchVO(hero, 'visible');
 }
+```
+
+## Menus and screens
+
+A title menu, an options screen and a HUD, with transitions from one to the next.
+
+1. [The stage director](https://twopoint5d.dev/atlas/director/stage-director/) — every screen a stage in a stack: `replace()` the title by the level, `push()` a pause menu over the frozen game, `pop()` it.
+2. [Stage transitions](https://twopoint5d.dev/atlas/director/stage-transitions/) — fade, slide, dissolve, iris, a dip through a colour; `precompile()` the shapes ahead, so the first transition does not hitch.
+3. [Atlases built at run time](https://twopoint5d.dev/atlas/textures/dynamic-atlas/) — the labels of every button in one canvas and one texture, a label redrawn in place when the focus moves.
+4. [Picking](https://twopoint5d.dev/atlas/sprites/sprite-picking/) — the button under the pointer, asked of the GPU, under every fit of the view.
+5. [Showing and hiding sprites](https://twopoint5d.dev/atlas/sprite-features/visibility/) — a closed window or an empty slot, size and frame kept.
+6. [Nine-slice panels](https://twopoint5d.dev/atlas/sprite-features/nine-slice/) and [bitmap text](https://twopoint5d.dev/atlas/text/bitmap-text/) — panels whose borders keep their size, text in a pixel font.
+7. [Fullscreen](https://twopoint5d.dev/atlas/display/fullscreen/) — `display.fullscreen.toggle()` in the click handler.
+
+- One `DynamicAtlas` for every label, not a `CanvasTexture` per button: one texture, one draw call, and `upload(renderer)` in the frame copies the changed cells alone.
+- A click into the world rather than onto a sprite maps the pointer through `projection.getViewRect()` ("From the pointer to the plane" in the stages guide), never through a `contain` fit worked out again.
+- HTML over the canvas is as good for a menu of a few buttons: the director fades the stages behind it, the browser brings focus, keys and screen readers.
+
+Guide: [the buttons of a menu](https://twopoint5d.dev/docs/stages/#the-buttons-of-a-menu), [from the menu into the game](https://twopoint5d.dev/docs/stages/#from-the-menu-into-the-game), [no hitch on the first transition](https://twopoint5d.dev/docs/stages/#no-hitch-on-the-first-transition).
+
+```ts check
+import {on} from '@spearwolf/eventize';
+import {
+  type Display,
+  DynamicAtlas,
+  FeatureSprites,
+  OnStageUpdateFrame,
+  SpritePicker,
+  type Stage2D,
+  TexturedSpriteKind,
+} from '@spearwolf/twopoint5d';
+
+declare const display: Display; // started: its renderer exists
+declare const title: Stage2D; // an OrthographicProjection, 'contain' 640 × 360 around the origin, y up
+declare const choose: (choice: string) => void; // e.g. director.replace(title, level, {effect, duration: 0.8})
+
+const choices = ['Start', 'Options', 'Quit'];
+const labels = new DynamicAtlas({width: 512, height: 256, padding: 2});
+const draw = (text: string, focused: boolean) => (ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, w: number, h: number) => {
+  ctx.fillStyle = focused ? '#ffd23f' : '#2a2f45';
+  ctx.fillRect(0, 0, w, h);
+  ctx.font = 'bold 28px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = focused ? '#111' : '#fff';
+  ctx.fillText(text, w / 2, h - 14);
+};
+
+const buttons = new FeatureSprites(TexturedSpriteKind, {capacity: choices.length, textures: {colorMap: labels.texture}, transparent: true});
+title.scene.add(buttons);
+const sprites = choices.map((text, i) => {
+  const sprite = buttons.createSprite()!;
+  sprite.setFrame(labels.add(text, draw(text, i === 0), {width: 200, height: 48}));
+  sprite.setSize(200, 48);
+  sprite.setPosition(0, 64 - i * 64);
+  return sprite;
+});
+
+let focus = 0;
+const setFocus = (next: number) => {
+  if (next === focus) return;
+  labels.redraw(choices[focus]!, draw(choices[focus]!, false)); // in place: no sprite is written to
+  labels.redraw(choices[next]!, draw(choices[next]!, true));
+  focus = next;
+};
+
+window.addEventListener('keydown', (event) => {
+  if (event.code === 'ArrowDown') setFocus((focus + 1) % choices.length);
+  if (event.code === 'ArrowUp') setFocus((focus + choices.length - 1) % choices.length);
+  if (event.code === 'Enter') choose(choices[focus]!);
+});
+
+// the button under the pointer, asked of the gpu: no hit test against positions and sizes
+const picker = new SpritePicker(display.renderer!);
+const canvas = display.renderer!.domElement;
+const buttonAt = async (event: PointerEvent) => {
+  const pointer = {x: (event.offsetX / canvas.clientWidth) * 2 - 1, y: 1 - (event.offsetY / canvas.clientHeight) * 2};
+  const hit = await picker.pick(title.camera!, pointer, [buttons]);
+  return hit === undefined ? -1 : sprites.indexOf(hit.sprite);
+};
+canvas.addEventListener('pointermove', async (event) => {
+  const i = await buttonAt(event);
+  if (i >= 0) setFocus(i);
+});
+canvas.addEventListener('pointerdown', async (event) => {
+  const i = await buttonAt(event);
+  if (i >= 0) choose(choices[i]!);
+});
+
+on(title, OnStageUpdateFrame, () => {
+  buttons.update();
+  labels.upload(display.renderer!); // the changed cells alone, before the draw
+});
 ```
 
 ## 2.5D strategy game

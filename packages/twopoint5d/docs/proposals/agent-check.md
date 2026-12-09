@@ -56,7 +56,7 @@ The patterns come from the eval's records and were run over the code of its 36 r
 | `uv.setXY()`, `getAttribute('uv')` | `sprite-features/atlas-frame` |
 | `new InstancedBufferGeometry` | `sprites/feature-sprites` |
 | `new Raycaster` | `sprites/sprite-picking` |
-| `.setSize(0, 0)` — a sprite hidden by its size | `sprite-features/visibility` |
+| `.setSize(0, 0)`, or a size of `0` behind a condition — a sprite hidden by its size | `sprite-features/visibility` |
 | `Math.min()` of a container's width and height over the art's — a `contain` fit — unless it goes into `pixelZoom` | `stages/projections` |
 
 The delta time and the hidden sprite came out of the 72 runs of the check ablation, where they hit 19
@@ -175,6 +175,14 @@ check and three without it, the same morning, one blind pass. With the check 9, 
 9, 10 and 14, the baseline 23 — about two features fewer per run, inside the judges' noise, and the
 same direction as the check's own count over the final code (2 hints against 7). Of the 59 items
 the judges counted, the agent had opened the entry that covers it in 9.
+
+The recipe for a character in a level and the two patterns that came out of that reading — a delta
+time of its own, `setSize(0, 0)` — ran on 2026-12-09 with the package of 85193c93
+(`docs/briefing-eval/records/2026-12-09-0.25.0-character-recipe.md`): 2, 4 and 5 against 9, 8 and 10
+for the ablation's runs with the check, in one blind pass, the baseline 21. The anchor offsets, delta
+times, CPU walk cycles and negative widths the recipe shows are gone; the check reports 2 hints over
+the final code of the three runs. A size of zero behind a condition (`setSize(on ? s : 0, …)`) passed
+the pattern; a second one reads it.
 
 ## 9. Left out
 

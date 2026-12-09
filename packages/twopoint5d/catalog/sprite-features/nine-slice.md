@@ -5,6 +5,7 @@ topic: sprite-features
 since: 0.24.0
 exports: [NineSlice, NineSliceApi, SliceInsets]
 assets: [aseprite-export, texturepacker-atlas]
+builds: [menus-and-screens]
 demos: [ui-panels]
 guide:
   - sprites.md#nine-slice-panels

@@ -4,10 +4,11 @@ title: Picking — which sprite is under the pointer
 topic: sprites
 since: 0.24.0
 exports: [SpritePicker, SpritePick, SpritePickOf, PickPointer]
-builds: [boomer-shooter, strategy-2-5d, adventure-escape-room]
+builds: [boomer-shooter, strategy-2-5d, adventure-escape-room, menus-and-screens]
 demos: [boomer-shooter-corridor, vector-balls, stage-art-aseprite]
 guide:
   - sprites.md#picking-which-sprite-is-under-the-pointer
+  - stages.md#the-buttons-of-a-menu
   - stage-art.md#picking-and-more-features
   - sprites.md#performance
 combinesWith:

@@ -36,6 +36,9 @@ builds:
   - id: character-in-a-level
     title: Platformer or top-down game
     description: A figure that walks, turns and plays its animations through a level
+  - id: menus-and-screens
+    title: Menus and screens
+    description: A title menu, an options screen and a HUD, with transitions from one to the next
   - id: strategy-2-5d
     title: 2.5D strategy game
     description: A strategy or simulation game on a tilted map

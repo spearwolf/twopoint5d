@@ -13,11 +13,12 @@ exports:
   - StageDirectorShape
   - StageDirectorShapeSlot
   - StagePrecompileOptions
-builds: [adventure-escape-room]
+builds: [adventure-escape-room, menus-and-screens]
 demos: [stage-transitions-game-menu, stage-post-process-etching, camera-rig-into-the-map]
 guide:
   - stages.md#stage-transitions
   - stages.md#from-the-menu-into-the-game
+  - stages.md#the-buttons-of-a-menu
   - stages.md#a-pause-menu-over-the-frozen-game
   - stages.md#no-hitch-on-the-first-transition
   - stages.md#one-scene-into-another-as-a-whole

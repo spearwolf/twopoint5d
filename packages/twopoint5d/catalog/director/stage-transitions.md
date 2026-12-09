@@ -32,7 +32,7 @@ exports:
   - pixelate
   - PixelateOptions
 assets: [single-image]
-builds: [adventure-escape-room, demo-effects]
+builds: [adventure-escape-room, demo-effects, menus-and-screens]
 demos: [stage-transitions-gallery, stage-transitions-game-menu, stage-post-process-etching]
 guide:
   - stages.md#stage-transitions
