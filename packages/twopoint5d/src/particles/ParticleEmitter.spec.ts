@@ -7,17 +7,8 @@ import {capacityOf} from './capacityOf.js';
 import {ParticleEmitter, type ParticleEmitterOptions} from './ParticleEmitter.js';
 import type {ParticleDef} from './particleDef.js';
 
-/** A small linear congruential generator: the same seed, the same sequence. */
-export const seeded = (seed: number) => {
-  let state = seed >>> 0;
-  return () => {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-    return state / 2 ** 32;
-  };
-};
-
 const make = (def: ParticleDef, options: Partial<ParticleEmitterOptions> = {}) =>
-  new ParticleEmitter(def, {texture: new Texture(), random: seeded(1), ...options});
+  new ParticleEmitter(def, {texture: new Texture(), seed: 1, ...options});
 
 /** The value of `component` of the attribute `name` in the slot `slot` of the mesh. */
 export const read = (emitter: ParticleEmitter, name: string, slot: number, component = 0): number => {
@@ -302,7 +293,7 @@ describe('ParticleEmitter', () => {
       expect(() => make(def, {capacity: 0})).toThrow(
         /^new ParticleEmitter\(\): capacity must be a whole number of 1 or more, got 0/,
       );
-      expect(() => make(def, {random: 3 as never})).toThrow(/^new ParticleEmitter\(\): random must be a function, got 3/);
+      expect(() => make(def, {seed: 1.5})).toThrow(/^new ParticleEmitter\(\): seed must be a whole number, got 1\.5/);
       expect(() => make(def, {colour: 1} as never)).toThrow(/^new ParticleEmitter\(\): options have no field "colour"/);
       expect(() => make(def, {material: {textures: {}} as never})).toThrow(
         /^new ParticleEmitter\(\): material\.textures is the emitter's own/,
@@ -548,8 +539,8 @@ describe('ParticleEmitter', () => {
       fade: [0.2, 0.3],
       splash: {drop: 0.2, count: 2, size: 0.05, life: 0.3, speed: 1},
     };
-    const one = make(def, {random: seeded(7)});
-    const two = make(def, {random: seeded(7)});
+    const one = make(def, {seed: 7});
+    const two = make(def, {seed: 7});
     one.hold(true);
     two.hold(true);
     for (let i = 0; i < 30; i++) {

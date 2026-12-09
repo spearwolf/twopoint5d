@@ -27,8 +27,11 @@ export interface ParticleEmitterOptions {
   capacity?: number;
   /** Where particles are born; default the origin of the emitter. */
   origin?: Object3D;
-  /** A number in `[0, 1)` per call; default `Math.random`. Seed it for tests and replays. */
-  random?: () => number;
+  /**
+   * The seed of the random draws, a whole number: two emitters of one def and one seed, stepped alike,
+   * draw the same particles — for tests and replays. Default: a seed drawn from `Math.random()`.
+   */
+  seed?: number;
   /**
    * The parameters of the material of the mesh — `transparent` (default `true`), `depthWrite`
    * (default `false`), `blending` and the rest. The textures, the placement, the capacity, the
@@ -37,7 +40,7 @@ export interface ParticleEmitterOptions {
   material?: Omit<FeatureSpritesMaterialParameters, 'textures' | 'placement' | 'resources' | 'pass'>;
 }
 
-const OPTION_KEYS: readonly string[] = ['texture', 'atlas', 'name', 'capacity', 'origin', 'random', 'material'];
+const OPTION_KEYS: readonly string[] = ['texture', 'atlas', 'name', 'capacity', 'origin', 'seed', 'material'];
 
 // the keys of FeatureSprites that are no material parameter, and the material parameters the emitter sets itself
 const OWN_MATERIAL_KEYS: readonly string[] = [
@@ -53,6 +56,15 @@ const OWN_MATERIAL_KEYS: readonly string[] = [
   'resources',
   'pass',
 ];
+
+// the slots of the scratch of an emitter: fractions handed from one method to the next travel through
+// it, never as arguments or answers — V8 boxes a fraction handed to a call it leaves un-inlined
+const S_DT = 0; // the seconds of the step
+const S_ADVANCE = 1; // the seconds #advance() moves a particle on
+const S_AGE = 2; // the age #birth() gives a particle
+const S_UX = 3; // the unit vector of the gravity, which a splash needs
+const S_UY = 4;
+const S_UZ = 5;
 
 const HOLD_UNKNOWN = -1;
 const HOLD_OFF = 0;
@@ -82,7 +94,11 @@ export class ParticleEmitter extends Group {
 
   readonly #def: CheckedParticleDef;
   readonly #name: string | undefined;
-  readonly #random: () => number;
+  // the state of the xorshift32 generator of the draws: integer arithmetic on a typed array, where a call
+  // of Math.random() or of a function of the caller answers a heap number with each draw
+  readonly #rng = new Uint32Array(1);
+  // the draws of one birth, made in one go by #draw()
+  readonly #d = new Float64Array(10);
   #origin: Object3D | undefined;
   #share = 1;
   #disposed = false;
@@ -128,6 +144,7 @@ export class ParticleEmitter extends Group {
 
   // the point particles of a step are born at, in the local space of the emitter
   readonly #at = new Vector3();
+  readonly #s = new Float64Array(6);
 
   readonly #position: Attribute;
   readonly #quadSize: Attribute;
@@ -149,7 +166,8 @@ export class ParticleEmitter extends Group {
     this.#def = checked;
     this.def = checked.def;
     this.#name = opts.name;
-    this.#random = opts.random ?? Math.random;
+    // xorshift32 never leaves a state of 0, nor reaches one
+    this.#rng[0] = (opts.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0 || 0x9e3779b9;
     this.#origin = opts.origin;
     this.#texture = opts.texture;
     this.capacity = opts.capacity ?? capacityOfChecked(checked);
@@ -298,8 +316,9 @@ export class ParticleEmitter extends Group {
     }
     if (this.#disposed) return false;
 
-    this.#ageAndMove(deltaSeconds);
-    this.#emit(deltaSeconds);
+    this.#s[S_DT] = deltaSeconds;
+    this.#ageAndMove();
+    this.#emit();
     this.#land();
     this.#write(camera);
 
@@ -343,11 +362,9 @@ export class ParticleEmitter extends Group {
   }
 
   // ages and moves every particle, and keeps the living in the order they were born
-  #ageAndMove(dt: number): void {
-    const def = this.#def;
-    const gx = def.gravity[0];
-    const gy = def.gravity[1];
-    const gz = def.gravity[2];
+  #ageAndMove(): void {
+    const dt = this.#s[S_DT]!;
+    this.#s[S_ADVANCE] = dt;
     const age = this.#age;
     const life = this.#life;
     const angle = this.#angle;
@@ -358,7 +375,7 @@ export class ParticleEmitter extends Group {
       if (a >= life[i]!) continue;
       if (kept !== i) this.#move(i, kept);
       age[kept] = a;
-      this.#advance(kept, dt, gx, gy, gz);
+      this.#advance(kept);
       angle[kept] = angle[kept]! + spin[kept]! * dt;
       kept++;
     }
@@ -375,10 +392,13 @@ export class ParticleEmitter extends Group {
     const gy = gravity[1];
     const gz = gravity[2];
     // the unit vector of the gravity, along which a particle falls its drop; a splash has a gravity
-    const gl = Math.hypot(gx, gy, gz);
+    const gl = Math.sqrt(gx * gx + gy * gy + gz * gz);
     const ux = gx / gl;
     const uy = gy / gl;
     const uz = gz / gl;
+    this.#s[S_UX] = ux;
+    this.#s[S_UY] = uy;
+    this.#s[S_UZ] = uz;
     const pos = this.#pos;
     const born = this.#born;
     const landed = this.#landed;
@@ -403,12 +423,18 @@ export class ParticleEmitter extends Group {
     const count = this.#thinned(splash.count);
     for (let k = 0; k < landings; k++) {
       const l = k * 3;
-      for (let d = 0; d < count; d++) this.#birthDroplet(landed[l]!, landed[l + 1]!, landed[l + 2]!, ux, uy, uz);
+      for (let d = 0; d < count; d++) this.#birthDroplet(l);
     }
   }
 
-  // moves position and velocity of particle i on by dt under the gravity, exactly for a constant gravity
-  #advance(i: number, dt: number, gx: number, gy: number, gz: number): void {
+  // moves position and velocity of particle i on by the seconds in S_ADVANCE under the gravity, exactly
+  // for a constant gravity
+  #advance(i: number): void {
+    const dt = this.#s[S_ADVANCE]!;
+    const gravity = this.#def.gravity;
+    const gx = gravity[0];
+    const gy = gravity[1];
+    const gz = gravity[2];
     const pos = this.#pos;
     const vel = this.#vel;
     const j = i * 3;
@@ -438,7 +464,9 @@ export class ParticleEmitter extends Group {
   }
 
   // births what the hold, the puffs and a burst ask for in this step, each aged by the rest of the step
-  #emit(dt: number): void {
+  #emit(): void {
+    const dt = this.#s[S_DT]!;
+    const s = this.#s;
     const def = this.#def;
     const lifeMax = def.lifeMax;
     this.#bornAt();
@@ -451,7 +479,10 @@ export class ParticleEmitter extends Group {
       const births = Math.floor(total);
       // the k-th birth falls at (k − carry) / rate into the step; one older than the longest life is dead already
       const first = Math.max(1, Math.floor(carry + rate * (dt - lifeMax)) + 1);
-      for (let k = first; k <= births; k++) this.#birth(dt - (k - carry) / rate);
+      for (let k = first; k <= births; k++) {
+        s[S_AGE] = dt - (k - carry) / rate;
+        this.#birth();
+      }
       this.#rateCarry = total - births;
     } else if (def.mode === 'puffs') {
       if (this.#hold !== HOLD_ON) return;
@@ -460,9 +491,11 @@ export class ParticleEmitter extends Group {
         const age = -this.#nextPuff;
         if (age < lifeMax) {
           const count = this.#thinned(def.count);
-          for (let k = 0; k < count; k++) this.#birth(age);
+          s[S_AGE] = age;
+          for (let k = 0; k < count; k++) this.#birth();
         }
-        this.#nextPuff += this.#between(def.everyMin, def.everyMax);
+        this.#draw(1);
+        this.#nextPuff += def.everyMin + (def.everyMax - def.everyMin) * this.#d[0]!;
       }
     } else if (this.#burstLeft > 0) {
       const from = this.#burstClock;
@@ -475,7 +508,10 @@ export class ParticleEmitter extends Group {
         if (!(at < to)) break;
         this.#burstLeft--;
         const age = to - at;
-        if (age < lifeMax) this.#birth(age);
+        if (age < lifeMax) {
+          s[S_AGE] = age;
+          this.#birth();
+        }
       }
     }
   }
@@ -492,8 +528,18 @@ export class ParticleEmitter extends Group {
     this.worldToLocal(at);
   }
 
-  #between(min: number, max: number): number {
-    return min + (max - min) * this.#random();
+  // draws `count` numbers in [0, 1) into #d
+  #draw(count: number): void {
+    const d = this.#d;
+    const rng = this.#rng;
+    for (let k = 0; k < count; k++) {
+      let x = rng[0]!;
+      x ^= x << 13;
+      x ^= x >>> 17;
+      x ^= x << 5;
+      rng[0] = x;
+      d[k] = rng[0]! / 4294967296;
+    }
   }
 
   // the slot of a new particle, or -1 where the capacity is full — said once
@@ -509,17 +555,26 @@ export class ParticleEmitter extends Group {
     return -1;
   }
 
-  // births a droplet where a particle landed, leaving in a random direction against the gravity (ux, uy, uz)
-  #birthDroplet(x: number, y: number, z: number, ux: number, uy: number, uz: number): void {
+  // births a droplet where the particle of the landing `l` (an index into #landed) came down, leaving in a
+  // random direction against the gravity
+  #birthDroplet(l: number): void {
     const i = this.#claim();
     if (i < 0) return;
+    const landed = this.#landed;
+    const x = landed[l]!;
+    const y = landed[l + 1]!;
+    const z = landed[l + 2]!;
+    const ux = this.#s[S_UX]!;
+    const uy = this.#s[S_UY]!;
+    const uz = this.#s[S_UZ]!;
     const def = this.#def;
     const splash = def.splash!;
-    const random = this.#random;
-    let dx = 2 * random() - 1;
-    let dy = 2 * random() - 1;
-    let dz = 2 * random() - 1;
-    let length = Math.hypot(dx, dy, dz);
+    this.#draw(7);
+    const d = this.#d;
+    let dx = 2 * d[0]! - 1;
+    let dy = 2 * d[1]! - 1;
+    let dz = 2 * d[2]! - 1;
+    let length = Math.sqrt(dx * dx + dy * dy + dz * dz);
     if (length === 0) {
       dx = -ux;
       dy = -uy;
@@ -539,43 +594,46 @@ export class ParticleEmitter extends Group {
     this.#vel[j] = dx * speed;
     this.#vel[j + 1] = dy * speed;
     this.#vel[j + 2] = dz * speed;
-    this.#life[i] = this.#between(splash.lifeMin, splash.lifeMax);
-    this.#size[i] = this.#between(splash.sizeMin, splash.sizeMax);
-    const spin = def.spin * (2 * random() - 1);
+    this.#life[i] = splash.lifeMin + (splash.lifeMax - splash.lifeMin) * d[3]!;
+    this.#size[i] = splash.sizeMin + (splash.sizeMax - splash.sizeMin) * d[4]!;
+    const spin = def.spin * (2 * d[5]! - 1);
     this.#spin[i] = spin;
-    this.#angle[i] = def.spin > 0 ? random() * 2 * Math.PI : 0;
+    this.#angle[i] = def.spin > 0 ? d[6]! * 2 * Math.PI : 0;
     this.#age[i] = 0;
     this.#droplet[i] = 1;
   }
 
-  // births a particle at the origin of the step, aged `age` already
-  #birth(age: number): void {
+  // births a particle at the origin of the step, aged the seconds in S_AGE already
+  #birth(): void {
     const i = this.#claim();
     if (i < 0) return;
+    const age = this.#s[S_AGE]!;
     const def = this.#def;
     const j = i * 3;
-    const random = this.#random;
+    this.#draw(10);
+    const d = this.#d;
     const pos = this.#pos;
     const vel = this.#vel;
     const born = this.#born;
     const at = this.#at;
-    pos[j] = at.x + def.area[0] * (2 * random() - 1);
-    pos[j + 1] = at.y + def.area[1] * (2 * random() - 1);
-    pos[j + 2] = at.z + def.area[2] * (2 * random() - 1);
-    vel[j] = def.velocity[0] + def.spread[0] * (2 * random() - 1);
-    vel[j + 1] = def.velocity[1] + def.spread[1] * (2 * random() - 1);
-    vel[j + 2] = def.velocity[2] + def.spread[2] * (2 * random() - 1);
+    pos[j] = at.x + def.area[0] * (2 * d[0]! - 1);
+    pos[j + 1] = at.y + def.area[1] * (2 * d[1]! - 1);
+    pos[j + 2] = at.z + def.area[2] * (2 * d[2]! - 1);
+    vel[j] = def.velocity[0] + def.spread[0] * (2 * d[3]! - 1);
+    vel[j + 1] = def.velocity[1] + def.spread[1] * (2 * d[4]! - 1);
+    vel[j + 2] = def.velocity[2] + def.spread[2] * (2 * d[5]! - 1);
     born[j] = pos[j]!;
     born[j + 1] = pos[j + 1]!;
     born[j + 2] = pos[j + 2]!;
-    this.#life[i] = this.#between(def.lifeMin, def.lifeMax);
-    this.#size[i] = this.#between(def.sizeMin, def.sizeMax);
-    const spin = def.spin * (2 * random() - 1);
+    this.#life[i] = def.lifeMin + (def.lifeMax - def.lifeMin) * d[6]!;
+    this.#size[i] = def.sizeMin + (def.sizeMax - def.sizeMin) * d[7]!;
+    const spin = def.spin * (2 * d[8]! - 1);
     this.#spin[i] = spin;
-    this.#angle[i] = def.spin > 0 ? random() * 2 * Math.PI + spin * age : 0;
+    this.#angle[i] = def.spin > 0 ? d[9]! * 2 * Math.PI + spin * age : 0;
     this.#age[i] = age;
     this.#droplet[i] = 0;
-    this.#advance(i, age, def.gravity[0], def.gravity[1], def.gravity[2]);
+    this.#s[S_ADVANCE] = age;
+    this.#advance(i);
   }
 
   // the particles in the order to draw them, back to front as `camera` sees them, into #order
@@ -606,14 +664,14 @@ export class ParticleEmitter extends Group {
     }
   }
 
-  // the frame particle i shows at its share t of its life
-  #frameOf(i: number, t: number): number {
+  // the frame particle i shows at its age
+  #frameOf(i: number): number {
     if (this.#droplet[i] === 1) return this.#dropletFrame;
     const frames = this.#particleFrames;
     if (frames <= 1) return 0;
     const fps = this.#def.fps;
     if (fps > 0) return Math.floor(this.#age[i]! * fps) % frames;
-    return Math.min(frames - 1, Math.floor(t * frames));
+    return Math.min(frames - 1, Math.floor((this.#age[i]! / this.#life[i]!) * frames));
   }
 
   // writes the living particles into the slots 0 … n − 1 of the mesh and updates it
@@ -664,7 +722,7 @@ export class ParticleEmitter extends Group {
     for (let slot = 0; slot < n; slot++) {
       const i = sorted ? order[slot]! : slot;
       const t = Math.min(1, this.#age[i]! / this.#life[i]!);
-      const frame = this.#frameOf(i, t);
+      const frame = this.#frameOf(i);
       const frameAspect = aspects[frame]!;
       const aspect = Number.isNaN(frameAspect) ? imageAspect : frameAspect;
       const f = frame * 9;
@@ -779,7 +837,7 @@ interface CheckedOptions {
   readonly name: string | undefined;
   readonly capacity: number | undefined;
   readonly origin: Object3D | undefined;
-  readonly random: (() => number) | undefined;
+  readonly seed: number | undefined;
   readonly material: ParticleEmitterOptions['material'];
 }
 
@@ -788,7 +846,7 @@ function checkOptions(options: unknown, where: string): CheckedOptions {
   for (const key of Object.keys(options)) {
     if (!OPTION_KEYS.includes(key)) throw new TypeError(`${where}: options have no field ${describeValue(key)}`);
   }
-  const {texture, atlas, name, capacity, origin, random, material} = options as Partial<
+  const {texture, atlas, name, capacity, origin, seed, material} = options as Partial<
     Record<keyof ParticleEmitterOptions, unknown>
   >;
   if ((texture as {isTexture?: unknown} | undefined)?.isTexture !== true) {
@@ -804,9 +862,7 @@ function checkOptions(options: unknown, where: string): CheckedOptions {
   if (origin !== undefined && !isObject3D(origin)) {
     throw new TypeError(`${where}: origin must be an Object3D, got ${describeValue(origin)}`);
   }
-  if (random !== undefined && typeof random !== 'function') {
-    throw new TypeError(`${where}: random must be a function, got ${describeValue(random)}`);
-  }
+  if (seed !== undefined) assertWholeNumber(seed, where, 'seed');
   if (material !== undefined) {
     if (!isRecord(material)) throw new TypeError(`${where}: material must be an object, got ${describeValue(material)}`);
     for (const key of OWN_MATERIAL_KEYS) {
@@ -823,7 +879,7 @@ function checkOptions(options: unknown, where: string): CheckedOptions {
     name: name as string | undefined,
     capacity: capacity as number | undefined,
     origin: origin as Object3D | undefined,
-    random: random as (() => number) | undefined,
+    seed: seed as number | undefined,
     material: material as ParticleEmitterOptions['material'],
   };
 }
