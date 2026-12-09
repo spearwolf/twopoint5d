@@ -165,6 +165,13 @@ eleven ignore markers were left, nine of them with a wrong reason: the agent too
 the entry the texture-options pattern names, to be for loaded images, while `TextureFactory#create()`
 takes a canvas.
 
+The comparison the day lacked ran on 2026-12-09 with the package of 45f26fcb
+(`docs/briefing-eval/records/2026-12-09-0.25.0-check-ablation.md`): three runs per brief with the
+check and three without it, the same morning, one blind pass. With the check 9, 7 and 10, without it
+9, 10 and 14, the baseline 23 — about two features fewer per run, inside the judges' noise, and the
+same direction as the check's own count over the final code (2 hints against 7). Of the 59 items
+the judges counted, the agent had opened the entry that covers it in 9.
+
 ## 9. Left out
 
 - An analysis of the syntax tree: regular expressions over lines are enough for the patterns the
