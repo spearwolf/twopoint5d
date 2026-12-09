@@ -30,11 +30,18 @@ export const StageRendererInternals: {
    * holder — with `undefined`. One watcher per renderer; the watcher must not throw.
    */
   watchHost(renderer: StageRenderer, watcher: (host: IStageRendererHost | undefined) => void): void;
+  /**
+   * Has `guard` asked before `renderer` becomes the child of a parent renderer — through `add()` of
+   * the parent, and so through `parent =` and `attach()` as well —, before anything moves. A guard
+   * that throws refuses the parent, and nothing changes. One guard per renderer.
+   */
+  guardParent(renderer: StageRenderer, guard: (parent: StageRenderer) => void): void;
 } = {
   setPassTargetScale: unfilledInternal('StageRendererInternals.setPassTargetScale()'),
   frameFromHost: unfilledInternal('StageRendererInternals.frameFromHost()'),
   restartFromHost: unfilledInternal('StageRendererInternals.restartFromHost()'),
   watchHost: unfilledInternal('StageRendererInternals.watchHost()'),
+  guardParent: unfilledInternal('StageRendererInternals.guardParent()'),
 };
 
 export class StageRendererTargets {

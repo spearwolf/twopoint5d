@@ -376,28 +376,21 @@ export class StageDirector extends StageRenderer {
     this.#drawing = drawing;
     this.name = 'StageDirector';
     StageRendererInternals.watchHost(this, (host) => this.#hostChanged(host));
+    // `parent =`, `attach()` and add() of a parent renderer all come through here
+    StageRendererInternals.guardParent(this, () => {
+      if (this.#drawing === 'on-demand') throw new Error(ON_DEMAND_NEEDS_HOST);
+    });
     if (parent) this.parent = parent;
   }
 
-  /** How the director draws, as the constructor took it. */
+  /**
+   * How the director draws, as the constructor took it. A director that draws on demand refuses a
+   * parent `StageRenderer` — in the constructor, through `parent =` and `attach()`, and in `add()` of
+   * the parent — with an error, and keeps its holder: the parent would draw it every frame, and its
+   * frame steps would never run.
+   */
   get drawing(): StageDirectorDrawing {
     return this.#drawing;
-  }
-
-  /**
-   * The host or the `StageRenderer` that holds the director, as for every `StageRenderer`. A
-   * director that draws on demand refuses a parent `StageRenderer` with an error and keeps its
-   * holder: the parent would draw it every frame, and its frame steps would never run.
-   */
-  override get parent(): StageRendererParentType | undefined {
-    return super.parent;
-  }
-
-  override set parent(parent: StageRendererParentType | undefined) {
-    if (this.#drawing === 'on-demand' && parent instanceof StageRenderer && !this.isDisposed) {
-      throw new Error(ON_DEMAND_NEEDS_HOST);
-    }
-    super.parent = parent;
   }
 
   #hostChanged(host: IStageRendererHost | undefined): void {

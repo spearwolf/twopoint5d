@@ -137,6 +137,8 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
 
   /** The holder of this renderer and the subscriptions at a host that holds it. */
   readonly #hostLink = new StageRendererHostLink(this);
+  /** Asked by `add()` of a parent before this renderer moves; see `StageRendererInternals.guardParent()`. */
+  #parentGuard?: (parent: StageRenderer) => void;
 
   #width = 0;
   #height = 0;
@@ -819,6 +821,9 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
     StageRendererInternals.watchHost = (renderer, watcher) => {
       renderer.#hostLink.watcher = watcher;
     };
+    StageRendererInternals.guardParent = (renderer, guard) => {
+      renderer.#parentGuard = guard;
+    };
     StageRendererDrawInternals.renderStage = (owner, stageItem, renderer) => owner.renderStage(stageItem, renderer);
     StageRendererDrawInternals.shouldRenderPass = (owner, child) => owner.shouldRenderPass(child);
     StageRendererDrawInternals.renderToCurrentTarget = (child, renderer) => child.renderToCurrentTarget(renderer);
@@ -1202,6 +1207,8 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
           );
         }
       }
+      // a renderer that takes no parent renderer refuses here, before it leaves its holder
+      stage.#parentGuard?.(this);
     }
 
     // every stage of a composing renderer hands in its pass node: refused here, the stage would

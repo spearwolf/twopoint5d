@@ -6,6 +6,8 @@ since: 0.25.0
 exports:
   - StageDirector
   - StageDirectorLayer
+  - StageDirectorDrawing
+  - StageDirectorOptions
   - StageLayerMode
   - StageTransitionOptions
   - StageShowOptions

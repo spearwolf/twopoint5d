@@ -26,13 +26,14 @@ function fakeHost(renderer: unknown = createRendererMock()) {
   const restarts = new Set<Listener>();
   let width = 64;
   let height = 64;
+  let pixelRatio = 1;
   const props = (r: unknown = renderer): DisplayEventProps =>
     ({
       display,
       renderer: r,
       width,
       height,
-      pixelRatio: 1,
+      pixelRatio,
       now: display.frameNo * 16,
       deltaTime: 0.016,
       rawDeltaTime: 0.016,
@@ -61,9 +62,10 @@ function fakeHost(renderer: unknown = createRendererMock()) {
       const p = props(r);
       for (const listener of [...frames]) listener(p);
     },
-    resize(w: number, h: number) {
+    resize(w: number, h: number, ratio = pixelRatio) {
       width = w;
       height = h;
+      pixelRatio = ratio;
       for (const listener of [...resizes]) listener(props());
     },
     restart() {
@@ -200,6 +202,15 @@ describe('StageDirector drawing on demand', () => {
     expect(drawsIn(1)).toBe(1);
     // the same size is no change
     host.resize(80, 60);
+    expect(drawsIn(1)).toBe(0);
+  });
+
+  it('a change of the pixel ratio alone draws', () => {
+    idle((d) => d.show(a));
+    // the way Display#resolutionScale reaches a host: OnDisplayResize with the size as it was
+    host.resize(64, 64, 1.5);
+    expect(director.pixelRatio).toBe(1.5);
+    expect(drawsIn(1)).toBe(1);
     expect(drawsIn(1)).toBe(0);
   });
 
@@ -358,6 +369,33 @@ describe('StageDirector drawing on demand', () => {
       host.frame();
       expect(step).toHaveBeenCalledTimes(1);
       parent.dispose();
+    });
+
+    it("a parent renderer's add() refuses an on-demand director and changes nothing", () => {
+      director = onDemand();
+      const parent = new StageRenderer();
+      const other = fakeStage('other');
+      parent.add(other);
+      expect(() => parent.add(director)).toThrow(new Error(needsHost));
+      expect(director.parent).toBe(host);
+      expect(parent.stages.map((item) => item.stage)).toEqual([other]);
+      const step = vi.fn();
+      director.frames.onFrame(step);
+      host.frame();
+      expect(step).toHaveBeenCalledTimes(1);
+      parent.dispose();
+    });
+
+    it('a director refuses an on-demand director as a layer and changes nothing', () => {
+      director = onDemand();
+      const outer = new StageDirector();
+      outer.show(a);
+      expect(() => outer.show(director)).toThrow(new Error(needsHost));
+      expect(() => outer.add(director)).toThrow(new Error(needsHost));
+      expect(outer.stack).toEqual([a]);
+      expect(outer.stages).toHaveLength(1);
+      expect(director.parent).toBe(host);
+      outer.dispose();
     });
 
     it('a continuous director takes a parent StageRenderer', () => {
