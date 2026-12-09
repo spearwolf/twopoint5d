@@ -24,22 +24,21 @@ never `../`, because the folder is installed on its own. Install the whole folde
 
 ## Installation
 
-Per project, copied out of the installed package:
+`npm install` puts the skill into `node_modules`, where no agent looks for skills. Link it into
+your project once, from the project root:
 
 ```sh
 mkdir -p .claude/skills
-cp -r node_modules/@spearwolf/twopoint5d/skills/using-twopoint5d .claude/skills/
+ln -s ../../node_modules/@spearwolf/twopoint5d/skills/using-twopoint5d .claude/skills/using-twopoint5d
 ```
 
-Or as a symlink, which an `npm install` of a new version refreshes:
+The link is relative, so it holds in every clone of the project, and it follows every upgrade of
+the library: the skill always describes the version you have installed. It works with npm and
+with pnpm, whose `node_modules/@spearwolf/twopoint5d` is a link itself. Commit the link if your
+team works with agents, and keep `node_modules` out of git as usual.
 
-```sh
-mkdir -p .claude/skills
-ln -s "$(pwd)/node_modules/@spearwolf/twopoint5d/skills/using-twopoint5d" .claude/skills/using-twopoint5d
-```
-
-For every project of a user, copy it to `~/.claude/skills/` instead. A copy does not follow a new
-version of the library: copy it again after an upgrade, so the skill describes the version you have.
+A copy works too (`cp -r` instead of `ln -s`), also into `~/.claude/skills/` for every project of
+a user, but it does not follow a new version of the library: copy it again after an upgrade.
 
 ## Verifying it loaded
 

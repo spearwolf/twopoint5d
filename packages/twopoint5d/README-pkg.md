@@ -36,7 +36,8 @@ ln -s ../../node_modules/@spearwolf/twopoint5d/skills/using-twopoint5d .claude/s
 ```
 
 The link is relative, so it holds in every clone of the project, and it follows every upgrade of
-the library: the skill always describes the version you have installed. Commit the link if your
+the library: the skill always describes the version you have installed. It works with npm and
+with pnpm, whose `node_modules/@spearwolf/twopoint5d` is a link itself. Commit the link if your
 team works with agents, and keep `node_modules` out of git as usual. A copy (`cp -r` instead of
 `ln -s`) works too, but does not follow an upgrade.
 
