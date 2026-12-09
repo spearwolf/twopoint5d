@@ -21,12 +21,12 @@ build or check of the repo runs the generators, so a change to an asset is a com
 generator and its output together. The output is the same, byte for byte, on every run with the
 same versions of Node, sharp, Blender and Aseprite — save where Cycles renders or bakes on a GPU, which
 schedules its samples a little differently each time: `matte-3d` of `stage-masks`, the two
-`camera-rig-*` scenes, `stage-art-machine`, `stage-art-depth`, `stage-art-layer-files` and `particles` come out the same picture, not
+`camera-rig-*` scenes, `stage-art-machine`, `stage-art-depth`, `stage-art-layer-files`, `particles` and `pick-targets` come out the same picture, not
 the same bytes, and their sections say by how much.
 
 Requirements: Node (the repo's), `sharp` (a devDependency of the lookbook) to decode the
 committed raw images and to resize, and for `boomer-shooter-corridor`, `stage-masks` (its
-`matte-3d`), `camera-rig-two-rooms`, `camera-rig-into-the-map`, `stage-art-machine`, `stage-art-depth`, `stage-art-layer-files` and `particles` Blender on the PATH (tested with 5.2 LTS and 5.3, falls
+`matte-3d`), `camera-rig-two-rooms`, `camera-rig-into-the-map`, `stage-art-machine`, `stage-art-depth`, `stage-art-layer-files`, `particles` and `pick-targets` Blender on the PATH (tested with 5.2 LTS and 5.3, falls
 back to `/usr/bin/blender`), run headless with `-b --factory-startup`; for `stage-art-aseprite`,
 `stage-art-depth` and `landing` Aseprite — the binary `ASEPRITE` names, else `aseprite` on the PATH (tested with 1.3.17.2), run
 headless with `-b`. No
@@ -1096,6 +1096,38 @@ particles with `["linear", "srgb"]`.
 | `droplet` | 10 × 10 | a small soft bead of water |
 | `spark` | 24 × 24 | a white-hot core in an orange glow, made for an additive blend |
 | `flake` | 24 × 24 | a snowflake of six arms in a faint glow |
+
+## pick-targets
+
+"The specimen room after hours", the art of the demo `pick-targets`, from `pick-targets/generate.mjs`
+and `blender_room.py`: the back room of a natural history collection at night — shelves of specimen
+jars in formalin and brine along a green plaster wall, a large jar with a pale octopus and a label,
+a slim vial of blue liquid, a paper tag on a string, a bird skull on the top shelf, a beetle pinned in
+a glass frame, a desk with an open ledger, a green glass lamp, a brass key and a magnifying glass, a
+high window in moonlight, and a tall walnut cabinet with a glass door in the foreground on the left,
+which hides the skull. Blender builds it from primitives and procedural materials and renders it with
+Cycles through one perspective camera, 1280 × 800 pixels, AgX (Medium High Contrast), denoised by
+OpenImageDenoise, with a fixed seed, on a GPU when Cycles finds one and on the CPU otherwise (`--cpu`
+forces it) — twice: the room without the cabinet, and the cabinet alone over transparency, lit in the
+room while everything else holds out. A moth is rendered from above in a scene of its own, twice. As
+with the other renders on a GPU, two runs give the same picture, not the same bytes. The renders land
+in `pick-targets/.render-cache/` (ignored by git) with `points.json`, and `--skip-render` reuses them.
+
+| file | size | what |
+| --- | --- | --- |
+| `room.webp` | 1280 × 800 | the room without the cabinet, opaque, quality 90 |
+| `cabinet.webp` | 1280 × 800 | the cabinet alone, straight alpha, quality 92, lossless alpha |
+| `room.json` | | `canvas` (`[1280, 800]`) and, for each of `jar`, `skull`, `vial`, `tag`, `beetle`, `frame`, `lamp`, `key`, `lens` and `cabinet`, in canvas pixels from the top left, `anchor` — the middle of its bounding box — and `box`, `[left, top, right, bottom]` of its bounding box on the canvas — worked out by Blender from the objects of the scene, so they move with it |
+| `moth.png` | | the frames below, straight alpha, packed 2 pixels apart (`lib/pack.mjs`) |
+| `moth.json` | | TexturePacker "JSON (Hash)", untrimmed |
+
+Load `room` and `cabinet` with `["flipy", "linear", "srgb"]` — they are drawn on planes of three —
+and the moth with `["linear", "srgb"]`.
+
+| frame | size | what |
+| --- | --- | --- |
+| `moth-0` | 48 × 48 | a dusty brown moth from above, its wings out, rendered at 96 and scaled down |
+| `moth-1` | 48 × 48 | the same moth, its wings raised in a beat |
 
 ## landing
 

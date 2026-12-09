@@ -30,6 +30,7 @@ const DEMOS = [
   'stage-art-depth',
   'stage-art-layer-files',
   'particles',
+  'pick-targets',
   'landing',
 ];
 

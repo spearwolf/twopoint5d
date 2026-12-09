@@ -1,0 +1,19 @@
+{
+  "title": "pick targets: the specimen room after hours",
+  "shortDescription": "The back room of a natural history collection at night: click or tap a jar, a pinned beetle, a key, a moth round the lamp — a PickRegistry answers with a ray, a 44 px touch tolerance that never reaches behind the cabinet, and the GPU for the moth",
+  "description": "The back room of a natural history collection at night, rendered in Blender as two layers — the room, and a cabinet in its foreground — and a moth that circles the desk lamp. Every thing a visitor can point at is a target of one `PickRegistry` ([Pointing at things](https://github.com/spearwolf/twopoint5d/blob/main/packages/twopoint5d/docs/stages.md#pointing-at-things)):\n\n- **click or tap** a thing: `pickAsync()` answers with a ray against invisible hit boxes first (`'ray'`), and otherwise with the nearest anchor within 44 × 44 CSS px the camera can see (`'tolerance'`) — tap beside the tiny paper tag, the key or the blue vial;\n- **the cabinet** is an occluder: a tap on it picks the cabinet, whose anchor is a child of its box, and the bird skull on the shelf behind it is never picked, not even by the tolerance — and it gets no marker;\n- **the moth** is a sprite: the `SpritePicker` of the registry draws it under the pointer (`'sprite'`); switch it off and its `enabled()` takes it out of every pick;\n- **the markers** are DOM buttons placed every frame by `project()`, which answers from its cache while nothing moves; **Tab** walks them in the focus order of the targets, and **Enter** picks; the panel shows the **tolerance squares** around them.",
+  "url": "/lookbook/demos/pick-targets",
+  "tags": [
+    "PickRegistry",
+    "SpritePicker",
+    "FeatureSprites",
+    "TexturedSpriteKind",
+    "TextureStore",
+    "OrthographicProjection",
+    "Stage2D",
+    "StageRenderer",
+    "Display",
+    "vanilla",
+    "demo"
+  ]
+}

@@ -1,0 +1,374 @@
+---
+import Layout from '~layouts/VanillaDemo.astro';
+import {description, title} from './_pick-targets.json';
+---
+
+<Layout title={title} description={description} fullscreenCanvas>
+  <div class="overlay" data-overlay aria-label="things in the room"></div>
+  <demo-ui>
+    <div class="hud fixed bottom-4 left-4">
+      <p class="help">click or tap a thing · Tab through the markers, Enter picks</p>
+      <p class="picked" aria-live="polite">
+        <span>picked</span>
+        <b data-picked>nothing yet</b>
+        <i data-via></i>
+      </p>
+    </div>
+  </demo-ui>
+</Layout>
+
+<style>
+  body {
+    background: #04070b;
+    color: #c9d4e6;
+  }
+  .overlay {
+    position: fixed;
+    z-index: 5;
+    pointer-events: none;
+  }
+  .overlay :global(.square),
+  .overlay :global(.marker),
+  .overlay :global(.ring) {
+    position: absolute;
+    left: 0;
+    top: 0;
+  }
+  .overlay :global(.square) {
+    width: 44px;
+    height: 44px;
+    margin: -22px 0 0 -22px;
+    border: 1px dashed rgba(255 210 120 / 70%);
+    border-radius: 3px;
+  }
+  .overlay :global(.marker) {
+    width: 14px;
+    height: 14px;
+    margin: -7px 0 0 -7px;
+    padding: 0;
+    border: 2px solid rgba(255 220 150 / 85%);
+    border-radius: 50%;
+    background: rgba(20 14 6 / 45%);
+    pointer-events: auto;
+    cursor: pointer;
+  }
+  .overlay :global(.marker:focus-visible) {
+    outline: 2px solid #ffd27a;
+    outline-offset: 3px;
+  }
+  .overlay :global(.ring) {
+    border: 2px solid #ffd27a;
+    border-radius: 4px;
+    box-shadow: 0 0 12px rgba(255 200 110 / 55%);
+    transition: opacity 0.6s;
+  }
+  .overlay :global(.ring.gone) {
+    opacity: 0;
+  }
+  .overlay[hidden-markers] :global(.marker),
+  .overlay[hidden-squares] :global(.square) {
+    display: none;
+  }
+  .hud {
+    font-family: monospace;
+    font-size: 95%;
+    pointer-events: none;
+  }
+  .hud p {
+    width: fit-content;
+    padding: 0.35em 0.7em;
+    margin-top: 0.4em;
+    background: rgba(6 10 16 / 75%);
+    border: 1px solid rgba(255 200 110 / 30%);
+    border-radius: 4px;
+  }
+  .hud span {
+    color: #ffc46a;
+    margin-right: 0.6em;
+  }
+  .hud b {
+    color: #eef3fb;
+    font-weight: normal;
+  }
+  .hud i {
+    margin-left: 0.6em;
+    font-style: normal;
+    color: #8fa3c0;
+  }
+</style>
+
+<script>
+  import {
+    Display,
+    FeatureSprites,
+    OrthographicProjection,
+    PickRegistry,
+    type PickHit,
+    type PickTarget,
+    SpritePicker,
+    Stage2D,
+    StageRenderer,
+    TexturedSpriteKind,
+    TextureStore,
+  } from '@spearwolf/twopoint5d';
+  import GUI from 'lil-gui';
+  import {BoxGeometry, Color, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry} from 'three/webgpu';
+  import assetsUrl from '~demos/utils/assetsUrl';
+  import {atlasFrame} from '~demos/utils/atlasFrame';
+  import {DemoParts} from '~demos/utils/demoParts';
+  import {deferPreview} from '~demos/utils/demoPreview';
+  import {getDemoUi} from '~demos/utils/demoUi';
+  import {getFullscreenCanvas} from '~demos/utils/fullscreenCanvas';
+
+  // the canvas of the render, in pixels; the stage counts in them (apps/lookbook/assets-src/README.md, pick-targets)
+  const CANVAS = {width: 1280, height: 800};
+  // the depths on the stage, in front of the camera at 100: the room, the things in front of it, the
+  // moth, the cabinet in the foreground
+  const Z = {room: 0, things: 10, moth: 50, cabinet: 80};
+
+  const isPreview = new URLSearchParams(location.search).get('preview') === '1';
+  const preview = deferPreview();
+  const canvas = getFullscreenCanvas();
+  const display = new Display(canvas);
+  const parts = new DemoParts(display);
+
+  const stage = parts.keep(
+    new Stage2D(
+      new OrthographicProjection('xy|bottom-left', {fit: 'contain', width: CANVAS.width, height: CANVAS.height, maxPixelZoom: 2}),
+    ),
+  );
+  const sr = parts.keep(new StageRenderer().setClearColor(new Color('#04070b'), 1).add(stage));
+
+  const store = parts.keep(new TextureStore(display.renderer));
+  store.parse({
+    items: {
+      room: {imageUrl: assetsUrl('pick-targets/room.webp'), texture: ['flipy', 'linear', 'srgb']},
+      cabinet: {imageUrl: assetsUrl('pick-targets/cabinet.webp'), texture: ['flipy', 'linear', 'srgb']},
+      moth: {atlasUrl: assetsUrl('pick-targets/moth.json'), texture: ['linear', 'srgb']},
+    },
+  });
+
+  type Thing = {anchor: [number, number]; box: [number, number, number, number]};
+  // where the things are, written by the render: canvas pixels, y down
+  const room: Record<'jar' | 'skull' | 'vial' | 'tag' | 'beetle' | 'lamp' | 'key' | 'lens' | 'cabinet', Thing> = await (
+    await fetch(assetsUrl('pick-targets/room.json'))
+  ).json();
+  // a canvas pixel on the stage: the middle of the canvas is the origin, y up
+  const onStage = ([x, y]: [number, number]): [number, number] => [x - CANVAS.width / 2, CANVAS.height / 2 - y];
+
+  const [roomTexture, cabinetTexture, [mothAtlas, mothSheet]] = await Promise.all([
+    store.getAsync('room', 'texture'),
+    store.getAsync('cabinet', 'texture'),
+    store.getAsync('moth', ['atlas', 'texture']),
+  ]);
+
+  const plane = parts.keep(new PlaneGeometry(CANVAS.width, CANVAS.height));
+  const backdrop = new Mesh(plane, parts.keep(new MeshBasicMaterial({map: roomTexture})));
+  backdrop.position.z = Z.room;
+  // the cabinet as a layer of its own in the foreground; its clear parts hide nothing
+  const cabinetLayer = new Mesh(plane, parts.keep(new MeshBasicMaterial({map: cabinetTexture, transparent: true})));
+  cabinetLayer.position.z = Z.cabinet;
+  cabinetLayer.userData['seeThrough'] = true;
+  stage.scene.add(backdrop, cabinetLayer);
+
+  // --- the targets ------------------------------------------------------------------------------
+
+  // a box over a canvas box at a depth: drawn, so that it occludes, but writes nothing
+  const unseen = parts.keep(new MeshBasicMaterial({colorWrite: false, depthWrite: false}));
+  const boxOver = ([left, top, right, bottom]: Thing['box'], z: number, depth: number, visible = true): Mesh => {
+    const box = new Mesh(parts.keep(new BoxGeometry(right - left, bottom - top, depth)), unseen);
+    box.position.set(...onStage([(left + right) / 2, (top + bottom) / 2]), z);
+    box.visible = visible;
+    stage.scene.add(box);
+    return box;
+  };
+  const anchorAt = (point: [number, number], z: number, parent = stage.scene): Object3D => {
+    const anchor = new Object3D();
+    anchor.position.set(...onStage(point), z);
+    parent.add(anchor);
+    return anchor;
+  };
+
+  const picks = parts.keep(new PickRegistry({picker: parts.keep(new SpritePicker(display.renderer!))}));
+
+  // the cabinet: the box of its silhouette is an occluder, and its anchor a child of that box, so a
+  // click on the cabinet picks the cabinet and nothing behind it
+  const cabinetBox = boxOver(room.cabinet.box, Z.cabinet, 4);
+  cabinetBox.updateMatrixWorld();
+  const cabinetAnchor = new Object3D();
+  cabinetBox.add(cabinetAnchor);
+  picks.registerOccluders(stage, [cabinetBox, cabinetLayer]);
+
+  const things: [id: keyof typeof room, label: string, order: number][] = [
+    ['cabinet', 'Cabinet', 0],
+    ['skull', 'Bird skull', 1],
+    ['vial', 'Blue vial', 2],
+    ['jar', 'Specimen jar', 3],
+    ['tag', 'Paper tag', 4],
+    ['beetle', 'Pinned beetle', 5],
+    ['lens', 'Magnifying glass', 6],
+    ['key', 'Key', 7],
+    ['lamp', 'Desk lamp', 8],
+  ];
+  for (const [id, label, order] of things) {
+    if (id === 'cabinet') {
+      picks.register({id, label, order, stage, anchor: cabinetAnchor});
+      continue;
+    }
+    const {anchor, box} = room[id];
+    picks.register({id, label, order, stage, anchor: anchorAt(anchor, Z.things), hitObjects: [boxOver(box, Z.things, 4, false)]});
+  }
+
+  // the moth: one sprite that circles the lamp, picked on the GPU
+  const moths = parts.keep(
+    new FeatureSprites(TexturedSpriteKind, {
+      capacity: 1,
+      textures: {colorMap: mothSheet},
+      transparent: true,
+      attributeUsage: {dynamic: ['texCoords']},
+    }),
+  );
+  moths.position.z = Z.moth;
+  stage.scene.add(moths);
+  const wings = [atlasFrame(mothAtlas, 'pick-targets', 'moth-0'), atlasFrame(mothAtlas, 'pick-targets', 'moth-1')];
+  const moth = moths.createSprite()!;
+  moth.setSize(40, 40);
+  moth.setFrame(wings[0]!);
+  const mothAnchor = new Object3D();
+  moths.add(mothAnchor);
+  const settings = {markers: true, squares: false, moth: true};
+  picks.register({
+    id: 'moth',
+    label: 'Moth',
+    order: 9,
+    stage,
+    anchor: mothAnchor,
+    sprites: moths,
+    sprite: moth,
+    enabled: () => settings.moth,
+  });
+
+  const [lampX, lampY] = onStage(room.lamp.anchor);
+  const flyMoth = (t: number) => {
+    const x = lampX - 70 + Math.cos(t * 0.9) * 90 + Math.sin(t * 2.3) * 14;
+    const y = lampY + 60 + Math.sin(t * 1.3) * 45 + Math.cos(t * 3.1) * 10;
+    moth.setPosition(x, y, 0);
+    moth.rotation = Math.sin(t * 1.7) * 0.6;
+    moth.setFrame(wings[Math.floor(t * 14) % 2]!);
+    mothAnchor.position.set(x, y, 0);
+    moths.visible = settings.moth;
+    moths.update();
+  };
+
+  // --- the overlay: markers, tolerance squares and the ring of the last pick ----------------------
+
+  const overlay = document.querySelector<HTMLElement>('[data-overlay]')!;
+  const pickedOut = document.querySelector('[data-picked]')!;
+  const viaOut = document.querySelector('[data-via]')!;
+  const view = () => canvas.getBoundingClientRect();
+
+  const element = (className: string, tag = 'div') => {
+    const el = document.createElement(tag);
+    el.className = className;
+    overlay.append(el);
+    return el;
+  };
+  // one marker and one square per target, in focus order: the DOM order is the order of Tab
+  const markers = new Map<string, {marker: HTMLButtonElement; square: HTMLElement}>();
+  for (const target of picks.targets(stage)) {
+    const marker = element('marker', 'button') as HTMLButtonElement;
+    marker.type = 'button';
+    marker.ariaLabel = target.label;
+    marker.title = target.label;
+    marker.addEventListener('click', () => show({target, via: 'ray', point: target.anchor.position}, 'keyboard'));
+    markers.set(target.id, {marker, square: element('square')});
+  }
+  const ring = element('ring gone');
+
+  let ringFor: PickTarget | undefined;
+  const show = (hit: PickHit | undefined, how: string) => {
+    ringFor = hit?.target;
+    pickedOut.textContent = hit ? hit.target.label : 'nothing';
+    viaOut.textContent = hit ? `via ${how === 'keyboard' ? 'the keys' : `'${hit.via}'`}` : '';
+    ring.classList.toggle('gone', hit === undefined);
+  };
+
+  const placeOverlay = () => {
+    const rect = view();
+    overlay.style.left = `${rect.left}px`;
+    overlay.style.top = `${rect.top}px`;
+    overlay.style.width = `${rect.width}px`;
+    overlay.style.height = `${rect.height}px`;
+    for (const {marker, square} of markers.values()) {
+      marker.hidden = true;
+      square.hidden = true;
+    }
+    // the targets the camera sees, cached by the registry: nothing is computed while nothing moves
+    // but the moth
+    for (const {target, x, y} of picks.project(stage, rect)) {
+      const {marker, square} = markers.get(target.id)!;
+      marker.hidden = false;
+      square.hidden = false;
+      marker.style.translate = square.style.translate = `${x}px ${y}px`;
+    }
+    const bounds = ringFor && picks.screenBounds(ringFor.id, rect);
+    if (bounds) {
+      ring.style.translate = `${bounds.left - 4}px ${bounds.top - 4}px`;
+      ring.style.width = `${bounds.width + 8}px`;
+      ring.style.height = `${bounds.height + 8}px`;
+    }
+  };
+
+  const applySettings = () => {
+    overlay.toggleAttribute('hidden-markers', !settings.markers);
+    overlay.toggleAttribute('hidden-squares', !settings.squares);
+  };
+  applySettings();
+
+  // --- the pointer --------------------------------------------------------------------------------
+
+  const listeners = new AbortController();
+  parts.onDispose(() => listeners.abort());
+  canvas.addEventListener(
+    'pointerdown',
+    async (event) => {
+      const hit = await picks.pickAsync(stage, {x: event.offsetX, y: event.offsetY}, view());
+      show(hit, 'pointer');
+    },
+    {signal: listeners.signal},
+  );
+  // hover asks the CPU alone: the ray and the tolerance, the moth by its anchor
+  canvas.addEventListener(
+    'pointermove',
+    (event) => {
+      canvas.style.cursor = picks.pick(stage, {x: event.offsetX, y: event.offsetY}, view()) ? 'pointer' : 'default';
+    },
+    {signal: listeners.signal},
+  );
+
+  const gui = new GUI({container: getDemoUi(), title: 'pick targets'});
+  parts.onDispose(() => gui.destroy());
+  gui.add(settings, 'markers').name('markers (project)').onChange(applySettings);
+  gui.add(settings, 'squares').name('tolerance squares (44 px)').onChange(applySettings);
+  gui.add(settings, 'moth').name('the moth flies (enabled)');
+
+  if (isPreview) {
+    settings.squares = true;
+    applySettings();
+    show({target: picks.get('vial')!, via: 'tolerance', point: new Object3D().position}, 'pointer');
+  }
+
+  display.onRenderFrame((frame) => {
+    flyMoth(isPreview ? 2.2 : frame.now);
+    sr.resize(frame.width, frame.height, frame.pixelRatio);
+    sr.updateFrame(frame.now, frame.deltaTime, frame.frameNo);
+    sr.renderTo(frame.renderer);
+    placeOverlay();
+  });
+
+  preview.ready(display);
+
+  await display.start();
+
+  Object.assign(window, {display, stage, picks});
+</script>
