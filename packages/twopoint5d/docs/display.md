@@ -701,6 +701,7 @@ document.querySelector('#lamp')!.addEventListener('click', () => {
 // a transition draws every one of its frames, the one it ends in included
 const fade = crossfade();
 document.querySelector('#stairs')!.addEventListener('click', () => {
+  if (!director.has(hall)) return;
   director.replace(hall, cellar, {effect: fade, duration: 0.6});
 });
 
@@ -718,13 +719,14 @@ It draws by itself:
 - **a change of the stack and of its layers** — `show()`, `hide()`, `replace()`, `push()`, `pop()`,
   `setStack()`, `add()`, `remove()` —, of a mask, of a freeze or a `run()`;
 - **every frame of a running transition**, and the frame it ends in;
-- **a new clear color, pipeline, `renderOrder` or `outputRenderTarget`** of the director or of a
-  `StageRenderer` among its layers, and a new camera, scene or `postProcess` of a stage;
+- **a new clear color or `outputRenderTarget`** of the director, a new clear color, pipeline,
+  `renderOrder` or `outputRenderTarget` of a `StageRenderer` among its layers, and a new camera,
+  scene or `postProcess` of a stage;
 - **a texture the library loads** — through a `TextureStore`, a `TextureResource` or the
   `load()` and `loadAsync()` of a `TextureFactory` — in the frame after it arrived;
 - **a frame you render yourself** with `display.renderFrame()`, for a screenshot: it always draws.
 
-[Drawing on demand](stages.md#drawing-on-demand-1) in the guide of stages has the whole list.
+[A director that draws on demand](stages.md#a-director-that-draws-on-demand) in the guide of stages has the whole list.
 Everything else that changes the picture is yours to report: a mesh you add, move or hide, a
 material you change, a model your own loader brought. Code that moves something over several frames
 answers as a frame step, `director.frames.onFrame(step, stage)`; a single change calls

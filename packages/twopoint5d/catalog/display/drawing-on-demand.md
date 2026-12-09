@@ -18,7 +18,7 @@ guide:
   - display.md#checking-it-the-verify-mode
   - display.md#the-steady-stride
   - display.md#adaptive-resolution-in-detail
-  - stages.md#drawing-on-demand-1
+  - stages.md#a-director-that-draws-on-demand
   - stages.md#driving-the-frame-loop-yourself
   - stage-art.md#drawing-on-demand
 combinesWith:

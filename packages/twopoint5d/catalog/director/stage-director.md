@@ -30,7 +30,7 @@ guide:
   - stages.md#what-a-transition-costs
   - stages.md#who-disposes-what
   - stages.md#pitfalls
-  - stages.md#drawing-on-demand-1
+  - stages.md#a-director-that-draws-on-demand
   - display.md#on-a-stagedirector
   - display.md#a-layer-behind-an-overlay
   - display.md#checking-it-the-verify-mode

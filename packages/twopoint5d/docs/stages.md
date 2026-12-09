@@ -2105,7 +2105,7 @@ left the stack — `hide()` at the end of its transition.
 A state set by hand is yours: the end of a transition with the layer as a source, and the `pop()`
 or `setStack()` that ends a `push()` with `below: 'freeze'`, leave it as it is.
 
-A director that [draws on demand](#drawing-on-demand-1) draws the frame of a freeze and of a `run()`
+A director that [draws on demand](#a-director-that-draws-on-demand) draws the frame of a freeze and of a `run()`
 by itself, and a frame step registered with a frozen layer asks for no frames.
 
 ### The transition
@@ -2256,7 +2256,7 @@ an older one builds again on its next visit, and a draw or a `precompile()` with
 builds them all again. A transition without an `effect` takes the shared crossfade, so that all of
 them share one shape.
 
-### Drawing on demand
+### A director that draws on demand
 
 A director draws every frame of its host, also the ten thousandth frame of a title screen on which
 nothing moves. With `drawing: 'on-demand'` it draws a frame only when the picture changed, and the
@@ -2285,7 +2285,7 @@ window.addEventListener('keydown', (event) => {
 display.start();
 ```
 
-The layers update in every frame, as before; only the draw waits for a reason. The director knows
+The layers update in every frame, as in continuous mode; only the draw waits for a reason. The director knows
 these by itself:
 
 | what changes | draws |
@@ -2294,7 +2294,8 @@ these by itself:
 | a running transition | every frame of it, the one it ends in included |
 | `setMask()` and every change of a mask | the next frame |
 | `freeze()`, `run()`, and the freezes of `push()` and of a transition | the next frame |
-| `setClearColor()`, a new `clearColor`, `pipeline`, `buildOutputNode`, `invalidateOutputNode()`, `outputRenderTarget`, `renderOrder` | the next frame |
+| `setClearColor()`, a new `clearColor` or `outputRenderTarget` of the director | the next frame |
+| a new `clearColor`, `pipeline`, `buildOutputNode`, `renderOrder` or `outputRenderTarget` of a `StageRenderer` among the layers, and its `invalidateOutputNode()` | the next frame |
 | a `resize()` to another size | the next frame |
 | a new camera, scene or `postProcess` of a stage, and the placement of a `CameraProjection` | the next frame |
 | any of the above inside a `StageRenderer` that is a layer | the next frame: the renderer passes it up to the director |
@@ -3461,7 +3462,7 @@ every frame twice.
 A frame handler of your own is also where a scene that mostly stands still stops drawing the same
 picture again: a `FramePacer` tells it which frames to draw — see
 [drawing on demand](display.md#drawing-on-demand). A `StageDirector` with a host does that without
-a frame handler, with [`drawing: 'on-demand'`](#drawing-on-demand-1).
+a frame handler, with [`drawing: 'on-demand'`](#a-director-that-draws-on-demand).
 
 ### A host of your own
 
