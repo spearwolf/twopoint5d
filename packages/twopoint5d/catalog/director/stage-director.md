@@ -30,6 +30,8 @@ guide:
   - stages.md#pitfalls
   - display.md#a-layer-behind-an-overlay
 combinesWith:
+  - id: pick-targets
+    why: "`PickRegistry#pick(director, …)` picks on the top layer that has targets, passing over frozen layers and layers in a transition."
   - id: stage-renderer
     why: "The director is a stage renderer — handed a display, it draws on its frames —, and a `StageRenderer` of the world and the HUD is one of its layers, its order, clear and pipeline kept."
   - id: stage-transitions

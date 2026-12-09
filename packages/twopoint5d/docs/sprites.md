@@ -2126,6 +2126,10 @@ renderer.domElement.addEventListener('pointerdown', async (event) => {
   `TypeError` that names the fix, and so is a mesh whose material slot holds a material the picker
   cannot draw from — none, one of another kind, one built for a pass.
 
+A sprite that stands for a thing — a key, a lever, an enemy to tap — is also a pick target of a
+`PickRegistry`: its `pickAsync()` draws the sprite through a `SpritePicker` and merges the hit with
+hit boxes, walls and a touch tolerance — see [Pointing at things](stages.md#pointing-at-things).
+
 ## Particles
 
 A breath in the cold air, a drainpipe that drips into a puddle, sparks when a lever is pulled, snow:

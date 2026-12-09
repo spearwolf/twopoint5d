@@ -62,6 +62,7 @@
 /atlas/stages/canvas-2d-stage/
 /atlas/stages/clear-stage/
 /atlas/stages/fit-into-rectangle/
+/atlas/stages/pick-targets/
 /atlas/stages/projections/
 /atlas/stages/stage-2d/
 /atlas/stages/stage-renderer-host/

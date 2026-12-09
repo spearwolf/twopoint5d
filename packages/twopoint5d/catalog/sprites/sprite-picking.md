@@ -12,6 +12,8 @@ guide:
   - stage-art.md#picking-and-more-features
   - sprites.md#performance
 combinesWith:
+  - id: pick-targets
+    why: "A `PickRegistry` built with a picker draws its sprite targets through it in `pickAsync()` and merges the sprite under the pointer with hit boxes, walls and a touch tolerance."
   - id: draw-order
     why: "A `sortBy()` or a `sortByViewDepth()` between the draw and the read back changes nothing about the answer: the pick resolves the slot as it stood at the draw."
   - id: fade-and-flash

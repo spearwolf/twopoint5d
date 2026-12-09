@@ -46,6 +46,7 @@ Contents:
 - [Post-processing](#post-processing)
 - [Stage transitions](#stage-transitions)
 - [A 2D canvas as a stage: `Canvas2DStage`](#a-2d-canvas-as-a-stage-canvas2dstage)
+- [Pointing at things](#pointing-at-things)
 - [Stages of your own](#stages-of-your-own)
 - [Driving the frame loop yourself](#driving-the-frame-loop-yourself)
 - [Events](#events)
@@ -3048,6 +3049,225 @@ display.start();
 Do not hang `overlay.stageRenderer` on a host as well: `render()` drives it, and a host would
 update and draw it a second time in every frame.
 
+## Pointing at things
+
+A click wants the thing under the pointer, and a tap wants more: a finger is about ten millimetres
+wide, and a small or a far thing is a target of six pixels. A `PickRegistry` holds the **pick
+targets** of your stages — a drawer, a key, a dial, each with an id, a label and a place in the
+keyboard order — and answers "what is under this point of the screen?" in two steps:
+
+1. **The ray first.** A ray from the camera of the stage through the point, against the hit objects
+   of the targets and against the stage's **occluders** — walls, furniture, the scene itself. A
+   target counts when its hit object is the first thing the ray meets.
+2. **The tolerance second.** Without a hit, the nearest **anchor** within a square of 44 × 44 CSS
+   pixels wins — the size the platform guidelines give a touch target —, but only an anchor the
+   camera can see: one behind a wall is passed over for the next.
+
+The same targets feed DOM markers, a focus ring, a keyboard cycle and the labels of a screen reader.
+For "which sprite", pixel-exact on the GPU, see [Picking: which sprite is under the
+pointer](sprites.md#picking-which-sprite-is-under-the-pointer); the registry draws sprite targets
+through it in `pickAsync()`.
+
+### A room with things to tap
+
+```ts check
+import {Display, OrthographicProjection, PickRegistry, Stage2D, StageRenderer} from '@spearwolf/twopoint5d';
+import {BoxGeometry, Mesh, MeshBasicNodeMaterial, Object3D} from 'three/webgpu';
+
+const canvas = document.querySelector('canvas')!;
+const display = new Display(canvas);
+const room = new Stage2D(new OrthographicProjection('xy|bottom-left', {fit: 'contain', width: 640, height: 360}));
+new StageRenderer(display).add(room);
+
+// the art: a cupboard whose drawer is a mesh of its own, a wall that hides what stands behind it
+const drawer = new Mesh(new BoxGeometry(60, 20, 30), new MeshBasicNodeMaterial({color: '#7a5230'}));
+drawer.position.set(-120, -40, 0);
+const wall = new Mesh(new BoxGeometry(200, 360, 4), new MeshBasicNodeMaterial({color: '#3a3f4b'}));
+wall.position.set(200, 0, 40);
+room.scene.add(drawer, wall);
+
+// the anchor marks the drawer; a child of the visible mesh, so a tap on the mesh picks it
+const drawerAnchor = new Object3D();
+drawer.add(drawerAnchor);
+// a hit box larger than the drawer's handle, never drawn
+const handle = new Mesh(new BoxGeometry(24, 12, 4), new MeshBasicNodeMaterial());
+handle.visible = false;
+handle.position.set(-120, -40, 16);
+room.scene.add(handle);
+
+let open = false;
+const picks = new PickRegistry();
+picks.register({id: 'drawer', label: 'Drawer', stage: room, anchor: drawerAnchor, hitObjects: [handle], order: 3, enabled: () => !open});
+picks.registerOccluders(room, [room.scene]);
+
+canvas.addEventListener('pointerdown', (event) => {
+  const hit = picks.pick(room, {x: event.offsetX, y: event.offsetY}, canvas.getBoundingClientRect());
+  if (hit?.target.id === 'drawer') open = true; // hit.via: 'ray' or 'tolerance'
+});
+
+display.start();
+```
+
+- **The point and the view** are in CSS pixels: `offsetX` and `offsetY` of the event, and the size
+  of the canvas — its rect, or the `Display` while its `pixelZoom` is 0. The view is the whole
+  picture of the stage. The camera is read from the stage at every call, so a `CameraRig`, a fit or a
+  camera of your own need nothing of the registry; a stage without a camera picks nothing.
+- **The ray** tests the hit objects of the enabled targets with their children, visible or not — a
+  hit box is usually invisible —, and the occluders. The nearest wins: a hit object picks its target
+  (`via: 'ray'`, `point` where the ray met it); an occluder that holds the anchor of a target among
+  its children — or is the anchor, or lies under it — picks that target, so a tap on the drawer
+  itself picks the drawer; any other occluder hides what lies behind it.
+- **Occluders follow the picture.** An object that is not visible, or under a parent that is not,
+  occludes nothing, nor does one with `userData.seeThrough = true` — a light shaft, a pane of glass —
+  or anything below it, nor a `FeatureSprites` mesh, whose vertices the shader places. Registering
+  the whole scene is fine: the hit objects of the targets never occlude, and neither do the
+  meshes that belong to a target's own anchor.
+- **The tolerance** projects the anchors of the enabled targets; those inside the view, in front of
+  the camera and within the square around the point are tried nearest first, and the first one the
+  camera sees wins (`via: 'tolerance'`, `point` its anchor). `new PickRegistry({tolerancePx: 48})`
+  sets the side of the square.
+- **`enabled()`** is asked at every pick: a drawer that is open, a door that is locked, a target of a
+  scene that is not loaded yet takes no pick and leaves the tolerance to the targets beside it.
+
+### Sprites as targets
+
+A sprite has no geometry a ray could meet. A target with `sprites` names a `FeatureSprites` mesh —
+and with `sprite` one handle of it —, and `pickAsync()` draws it through the registry's
+`SpritePicker`:
+
+```ts check
+import {type Display, FeatureSprites, PickRegistry, SpritePicker, type Stage2D, TexturedSpriteKind} from '@spearwolf/twopoint5d';
+import {Object3D, Texture} from 'three/webgpu';
+
+declare const display: Display; // started: its renderer exists
+declare const room: Stage2D;
+
+const items = new FeatureSprites(TexturedSpriteKind, {capacity: 8, textures: {colorMap: new Texture()}});
+room.scene.add(items);
+const key = items.createSprite()!;
+key.setSize(16, 16);
+key.setPosition(40, -60, 0);
+const keyAnchor = new Object3D();
+keyAnchor.position.set(40, -60, 0);
+room.scene.add(keyAnchor);
+
+const picks = new PickRegistry({picker: new SpritePicker(display.renderer!)});
+picks.register({id: 'key', label: 'Key', stage: room, anchor: keyAnchor, sprites: items, sprite: key});
+
+display.canvas.addEventListener('pointerdown', async (event) => {
+  const hit = await picks.pickAsync(room, {x: event.offsetX, y: event.offsetY}, display.canvas.getBoundingClientRect());
+  if (hit?.via === 'sprite') hit.sprite!.sprite; // the handle the GPU drew under the pointer
+});
+```
+
+A sprite hit counts at the depth of its target's anchor: an occluder in front of that depth hides
+it, and a hit object nearer to the camera wins against it. Without a sprite hit the ray and the
+tolerance decide as in `pick()`, sprite targets among them by their anchors. `pick()` draws nothing:
+in it a sprite target is a target of the tolerance alone. A registry without a picker refuses a
+sprite target; the picker stays yours. The answer comes a frame later, as every pick of the GPU.
+
+### Through a director
+
+`picks.pick(director, point, view)` — and `pickAsync()` — pick on the layer of a `StageDirector`
+that takes the pick, from the top of the stack down:
+
+- a layer without an enabled target is passed over: a backdrop or a picture over the game takes no
+  pick;
+- a frozen layer and a layer a running transition brings or takes are passed over;
+- otherwise the layer is picked. A hit is the answer; without one, a layer with a mask lets the walk
+  go on to the layer below, and one without a mask ends it — it covers the view.
+
+So a pause menu over the frozen game picks its buttons and nothing of the game, a menu that fades in
+takes no click until it is there, and a HUD of a few targets over a running level hands every tap
+beside them through to the level — if its slot is masked.
+
+### Markers, focus and screen readers
+
+```ts check
+import type {PickRegistry, Stage2D} from '@spearwolf/twopoint5d';
+
+declare const picks: PickRegistry;
+declare const room: Stage2D;
+declare const canvas: HTMLCanvasElement;
+declare const markers: Map<string, HTMLButtonElement>; // one button per target, over the canvas
+
+// every frame: place a button over each target the player can see
+const placeMarkers = () => {
+  for (const button of markers.values()) button.hidden = true;
+  for (const {target, x, y} of picks.project(room, canvas.getBoundingClientRect())) {
+    const button = markers.get(target.id)!;
+    button.hidden = false;
+    button.style.translate = `${x}px ${y}px`;
+    button.ariaLabel = target.label;
+  }
+};
+
+// Tab and the arrow keys: the enabled targets in their order
+const cycle = picks.focusOrder(room);
+
+// a focus ring around one of them
+const ring = picks.screenBounds('drawer', canvas.getBoundingClientRect());
+```
+
+- **`project(stage, view)`** answers the enabled targets that are inside the view, in front of the
+  camera and not occluded, with the screen position of their anchors, in focus order. It is cached:
+  while the camera, its matrices, the view, the enabled set, the positions of the anchors and the
+  registry stay as they are, it answers the same array and allocates nothing — call it every frame.
+  The array and its entries are the registry's and are rewritten by the next call that computes:
+  read them before it. What the registry cannot see — occluders that moved, a `visible` that changed
+  — needs `picks.invalidate()`.
+- **`focusOrder(stage)`** answers the enabled targets sorted by `order`, ties by registration;
+  `targets(stage)` all of them. Both are new arrays.
+- **`screenBounds(id, view, out?)`** answers the box of the hit objects on the screen in CSS pixels,
+  `{left, top, width, height}`, or the square of the tolerance around an anchor without hit objects;
+  `undefined` while the target lies outside the camera's range of depth. It does not ask whether a wall hides it.
+
+### Dragging in stage units
+
+```ts check
+import type {PickRegistry, Stage2D} from '@spearwolf/twopoint5d';
+import {Vector3} from 'three/webgpu';
+
+declare const picks: PickRegistry;
+declare const room: Stage2D;
+declare const canvas: HTMLCanvasElement;
+declare const dial: {rotation: {z: number}; position: Vector3};
+
+const point = new Vector3();
+canvas.addEventListener('pointermove', (event) => {
+  if (!picks.get('dial')?.draggable() || event.buttons === 0) return;
+  // the pointer on the plane through the dial's anchor, facing the camera, in world units
+  if (picks.stagePoint('dial', {x: event.offsetX, y: event.offsetY}, canvas.getBoundingClientRect(), point)) {
+    dial.rotation.z = Math.atan2(point.y - dial.position.y, point.x - dial.position.x);
+  }
+});
+```
+
+`stagePoint()` works under any camera, tilted or perspective, at the depth of the thing dragged. It
+follows a drag beyond the edge of the canvas, and answers `undefined` when the plane lies behind the
+camera or parallel to the ray.
+
+### Reference
+
+- `register(options)` answers a function that unregisters the target, once; `unregister(id)` does
+  the same by id and answers whether there was one. `registerOccluders(stage, objects)` answers a
+  function that takes the objects out again. Each change emits `OnPickTargetsChanged` with the
+  registry.
+- `get(id)` answers the target with its defaults filled in: `label` the id, `order` 0, `hitObjects`
+  none, `enabled` always, `draggable` never.
+- **Refused**, with the registry unchanged: an id that is empty or registered already, a stage that
+  is no object, an anchor that is no `Object3D`, hit objects or occluders that are no array of
+  `Object3D`, `sprites` that is no `FeatureSprites` or a sprite target without a picker, `sprite`
+  without `sprites`, a `label` that is no string, an `order` that is no finite number, an `enabled`
+  or a `draggable` that is no function, a `tolerancePx` that is no finite number above 0; a point
+  whose `x` or `y` is no finite number and a view whose `width` or `height` is negative or no finite
+  number. A view of 0 × 0 — a page still laying out — picks and projects nothing.
+- **Ownership.** The registry owns nothing it is handed: stages, anchors, hit objects, occluders,
+  meshes and the picker stay yours. It brings the world matrices of what it tests up to date, as a
+  render would. `dispose()` forgets every target and occluder and takes its listeners off; after it
+  `register()` throws, the picks answer `undefined` — a `pickAsync()` in flight too — and the lists
+  are empty.
+
 ## Stages of your own
 
 Anything that implements `IStage` and `IRenderable` goes into a `StageRenderer`:
@@ -3225,6 +3445,7 @@ no event of another kind. The one exception: `OnStageDispose` and `OnCanvas2DSta
 | `Canvas2DStage` | `OnCanvas2DStageResize` | from `render()`, when the canvas has a new size, the first `render()` included |
 | `Canvas2DStage` | `OnCanvas2DStageRender` | from every `render()`, before the upload: draw here |
 | `Canvas2DStage` | `OnCanvas2DStageDispose` | once, from `dispose()` |
+| `PickRegistry` | `OnPickTargetsChanged` | with the registry, after every change of its targets or occluders — see [Pointing at things](#pointing-at-things) |
 
 `OnStageUpdateFrame` hands every frame the same props object, rewritten: copy what you need to
 keep. So does `OnStageCameraPlaced` for every placement.
@@ -3294,6 +3515,7 @@ releases. The general rules are in [resource lifecycle](resource-lifecycle.md).
 | `Display` | its `WebGPURenderer` | a canvas handed in |
 | `CameraRig` | detaches from the stage, which takes back its camera; ends a running move, whose promise resolves, and a lock-on, keeping no reference to its target; ends a flight, whose other rig goes back to its state | the stage, which a disposed rig leaves undisposed — and a disposed stage disposes no rig —, a camera or an `Object3D` it moved to or followed, and the transition and the anchors of a flight |
 | `CameraProjection` | nothing; it has no `dispose()` | its source camera |
+| `PickRegistry` | forgets its targets and occluders, takes its listeners off | the stages, anchors, hit objects, occluders, meshes and the `SpritePicker` |
 
 The order of a teardown: the renderer first, then what it used.
 

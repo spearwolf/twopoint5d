@@ -312,3 +312,13 @@ export interface IPanControl2DHideCursor {
 export interface IPanControl2DRestoreCursor {
   [OnPanControl2DRestoreCursor](control: PanControl2D): void;
 }
+
+// ------------------------------------------------------------
+
+/**
+ * Emitted by a `PickRegistry`, with the registry, after every change of its targets or occluders:
+ * `register()`, `unregister()`, `registerOccluders()` and the functions both give back. Every
+ * listener hears it; the change is made by then, and the errors of listeners reach the caller of
+ * the change afterwards.
+ */
+export const OnPickTargetsChanged = 'pickTargetsChanged';
