@@ -1,6 +1,8 @@
 import {mix} from 'three/tsl';
 import {type Node, PerspectiveCamera, RenderPipeline, Scene} from 'three/webgpu';
 import {describe, expect, test} from 'vitest';
+import type {FrameStep} from '../display/FramePacer.js';
+import type {DisplayEventProps} from '../display/types.js';
 import {measureSettledBytes} from '../testing/measureSettledBytes.js';
 import {createPlainRenderer, plainStage} from '../testing/stageFixtures.js';
 import type {IRenderable} from './IRenderable.js';
@@ -151,5 +153,114 @@ describe('StageDirector on the hot path', () => {
     expect(flashlight.progress).toBe(0.25);
     expect(director.orderedStages).toHaveLength(5);
     director.dispose();
+  });
+
+  describe('a hosted director that draws on demand', () => {
+    /**
+     * A director on a host that keeps the frame listener, and a `frame()` that drives it as a display
+     * does: the loop counts whole numbers, and one prebuilt props object comes again with a new
+     * `frameNo` — the pacer tells frames apart by both. A round hands its calls no fraction it works
+     * out; `rawDeltaTime`, which only the pacer reads, is the one fraction, set once, here. The
+     * `deltaTime` that `updateFrame()` takes on is a whole number: V8 boxes a fraction at that call
+     * in a frame that draws (AGENTS.md). A props object copied by spread keeps its doubles in
+     * mutable boxes that every read hands on as a new one.
+     */
+    const hosted = () => {
+      const renderer = createPlainRenderer();
+      const frameLoop = {frameNo: 0};
+      const props = {
+        display: {frameLoop, frameNo: 0},
+        renderer,
+        width: 64,
+        height: 64,
+        pixelRatio: 1,
+        now: 0,
+        deltaTime: 1,
+        rawDeltaTime: 1 / 60,
+        frameNo: 0,
+      } as unknown as DisplayEventProps;
+      let listener: (frame: DisplayEventProps) => unknown = () => {};
+      const host = {
+        onResize(l: (frame: DisplayEventProps) => unknown) {
+          l(props);
+          return () => {};
+        },
+        onRenderFrame(l: (frame: DisplayEventProps) => unknown) {
+          listener = l;
+          return () => {};
+        },
+        onRestart: () => () => {},
+      };
+      const director = new StageDirector(host as any, {drawing: 'on-demand'});
+      director.setStack([plainStage('below'), plainStage('level')]);
+      const frame = () => {
+        frameLoop.frameNo += 1;
+        props.frameNo += 1;
+        listener(props);
+      };
+      return {director, frame};
+    };
+
+    /** The bytes per frame of `frame()`, after two frames that build the order and the first draw. */
+    async function bytesPerHostFrame(frame: () => void): Promise<number> {
+      const render = RenderPipeline.prototype.render;
+      RenderPipeline.prototype.render = function () {};
+      try {
+        frame();
+        frame();
+        const bytesPerRound = await measureSettledBytes(() => {
+          for (let i = 0; i < CALLS; i++) frame();
+        });
+        return bytesPerRound / CALLS;
+      } finally {
+        RenderPipeline.prototype.render = render;
+      }
+    }
+
+    test('an idle frame, which skips its draw, allocates nothing', async () => {
+      const {director, frame} = hosted();
+
+      const bytesPerCall = await bytesPerHostFrame(frame);
+
+      expect(director.frames.draws, 'only the first frame drew').toBe(1);
+      expect(bytesPerCall, `${bytesPerCall.toFixed(2)} bytes per frame`).toBeLessThan(BYTES_PER_CALL_LIMIT);
+      director.dispose();
+    });
+
+    test('a frame whose step answers true, and draws, allocates nothing', async () => {
+      const {director, frame} = hosted();
+      const step: FrameStep = () => true;
+      director.frames.onFrame(step);
+
+      const bytesPerCall = await bytesPerHostFrame(frame);
+
+      expect(director.frames.draws, 'every frame drew').toBe(director.frames.frames);
+      expect(bytesPerCall, `${bytesPerCall.toFixed(2)} bytes per frame`).toBeLessThan(BYTES_PER_CALL_LIMIT);
+      director.dispose();
+    });
+
+    test("a frame whose step answers 'steady' allocates nothing", async () => {
+      const {director, frame} = hosted();
+      const step: FrameStep = () => 'steady';
+      director.frames.onFrame(step);
+
+      const bytesPerCall = await bytesPerHostFrame(frame);
+
+      // every 2. frame at 60 Hz
+      expect(director.frames.draws / director.frames.frames).toBeCloseTo(0.5, 2);
+      expect(bytesPerCall, `${bytesPerCall.toFixed(2)} bytes per frame`).toBeLessThan(BYTES_PER_CALL_LIMIT);
+      director.dispose();
+    });
+
+    test('a frame under hold() allocates nothing', async () => {
+      const {director, frame} = hosted();
+      director.frames.hold();
+
+      const bytesPerCall = await bytesPerHostFrame(frame);
+
+      expect(director.frames.draws, 'every frame drew').toBe(director.frames.frames);
+      expect(bytesPerCall, `${bytesPerCall.toFixed(2)} bytes per frame`).toBeLessThan(BYTES_PER_CALL_LIMIT);
+      director.dispose();
+    });
   });
 });
