@@ -1,13 +1,18 @@
 # Proposal: drawing on demand — a `FramePacer` that draws a frame only when the picture changed
 
-Status: **phase A implemented, phases B to D specified** — see [`docs/display.md`](../display.md),
-"Drawing on demand", the cheat sheet "Drawing on demand" and the reference "The steady stride"; the
-Vitest specs `src/display/FramePacer.spec.ts`, `src/display/untilSettled.spec.ts` and
-`src/display/hot-path-allocations.frame-pacer.spec.ts`, the browser test
-`packages/twopoint5d-testing/test/display-drawing-on-demand.test.js`. Phases B to D (§7 to §9) are
-the binding spec of the work on [issue #59](https://github.com/spearwolf/twopoint5d/issues/59); the
-tests they are held by are listed in §11.4 to §11.6. Open on devices: Safari on macOS and iOS (§2,
-§14). From
+Status: **phases A to D implemented** — see [`docs/display.md`](../display.md), "Drawing on
+demand", the cheat sheet "Drawing on demand" and the reference "The steady stride", and
+[`docs/stages.md`](../stages.md), "Drawing on demand" in the director section; the lookbook demo
+`drawing-on-demand`; the Vitest specs `src/display/FramePacer.spec.ts`,
+`src/display/untilSettled.spec.ts`, `src/display/hot-path-allocations.frame-pacer.spec.ts`,
+`src/stage/StageDirector.onDemand.spec.ts`, `src/stage/StageDirector.verify.spec.ts`,
+`src/texture/textureArrivals.spec.ts`, `src/display/AdaptiveResolution.spec.ts`,
+`src/display/pacedDisplays.spec.ts` and `src/stage/hot-path-allocations.director.spec.ts`; the
+browser tests `packages/twopoint5d-testing/test/display-drawing-on-demand.test.js` and
+`packages/twopoint5d-testing/test/stage-director-drawing-on-demand.test.js`. Phases B to D (§7 to
+§9) were the binding spec of the work on [issue #59](https://github.com/spearwolf/twopoint5d/issues/59);
+the tests that hold them are listed in §11.4 to §11.6. Open on devices: Safari on macOS and iOS
+(§2, §14), and Firefox and WebKit under WebGPU. From
 [issue #52](https://github.com/spearwolf/twopoint5d/issues/52), which splits into
 [#58](https://github.com/spearwolf/twopoint5d/issues/58) (phase A) and
 [#59](https://github.com/spearwolf/twopoint5d/issues/59) (phases B to D).
