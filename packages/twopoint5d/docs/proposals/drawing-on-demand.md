@@ -1,12 +1,13 @@
 # Proposal: drawing on demand — a `FramePacer` that draws a frame only when the picture changed
 
-Status: **phase A implemented** — see [`docs/display.md`](../display.md), "Drawing on demand", the
-cheat sheet "Drawing on demand" and the reference "The steady stride"; the Vitest specs
-`src/display/FramePacer.spec.ts`, `src/display/untilSettled.spec.ts` and
+Status: **phase A implemented, phases B to D specified** — see [`docs/display.md`](../display.md),
+"Drawing on demand", the cheat sheet "Drawing on demand" and the reference "The steady stride"; the
+Vitest specs `src/display/FramePacer.spec.ts`, `src/display/untilSettled.spec.ts` and
 `src/display/hot-path-allocations.frame-pacer.spec.ts`, the browser test
-`packages/twopoint5d-testing/test/display-drawing-on-demand.test.js`. Phases B to D are proposed
-and wait for the building blocks they are written against (§10). Open on devices: Safari on macOS
-and iOS (§2, §14). From
+`packages/twopoint5d-testing/test/display-drawing-on-demand.test.js`. Phases B to D (§7 to §9) are
+the binding spec of the work on [issue #59](https://github.com/spearwolf/twopoint5d/issues/59); the
+tests they are held by are listed in §11.4 to §11.6. Open on devices: Safari on macOS and iOS (§2,
+§14). From
 [issue #52](https://github.com/spearwolf/twopoint5d/issues/52), which splits into
 [#58](https://github.com/spearwolf/twopoint5d/issues/58) (phase A) and
 [#59](https://github.com/spearwolf/twopoint5d/issues/59) (phases B to D).
@@ -33,9 +34,9 @@ stays the default of the library.
 | a building block that moves something — a camera rig, a particle emitter, animated layers | one vocabulary to answer in: a `FrameStep` that returns a `Motion` | 3 | A |
 | an animation that never ends — a fire, a pendulum | `'steady'`: drawn at 30 frames per second on every screen, as long as nothing else moves | 5.3 | A |
 | a test or a debug HUD | the counters `frames` and `draws` | 4.1 | A |
-| an app on a `StageDirector` | `drawing: 'on-demand'`: the director owns a pacer and invalidates for everything it knows about | 7 | B |
-| an app with `AdaptiveResolution`, `maxFps`, shader animations or temporal post-processing | rules for how each of them goes together with frames that are not drawn | 8 | C |
-| every user of the feature | a verify mode that tells when a skipped frame would have changed the picture | 9 | D |
+| an app on a `StageDirector` | `drawing: 'on-demand'`: the director owns a pacer (`director.frames`, `hold()`) and invalidates for everything it knows about | 7 | B |
+| an app with `AdaptiveResolution`, `maxFps`, shader animations or temporal post-processing | `AdaptiveResolution` that judges drawn frames only; the guide's rules for `time` and temporal post-processing | 8 | C |
+| every user of the feature | `verify: true`: a warning, naming the layer, when a skipped frame would have changed the picture | 9 | D |
 
 ## 2. The premise: a canvas keeps its picture
 
@@ -283,8 +284,8 @@ The consumer of issue #52 migrates onto this API (phase B); what differs from it
 | a stride that follows the average of the frame gaps directly | the same stride, moved only by a pick that lasts 30 frames | §5.3: at 144 Hz the ratio lies 1 % from the edge between two strides |
 | — | `dispose()`, `isDisposed`, the refusals of §4.4 | the rules of the library |
 
-`hold()`, the ref-counted busy of the consumer's wish list, comes with the director in phase B;
-by hand, `busy` is an argument.
+`hold()`, the ref-counted busy of the consumer's wish list, comes in phase B, on the pacer (§7.5);
+in phase A, `busy` is an argument.
 
 ## 5. How the pacer decides
 
@@ -409,7 +410,7 @@ app. The resize and the restart are the pacer's (§4.2).
 
 ## 7. Phase B — the director integration
 
-An option of the hosted renderer:
+An option of the hosted renderer, and a pacer every director owns:
 
 ```ts
 const director = new StageDirector(display, {drawing: 'on-demand'}); // default 'continuous'
@@ -418,66 +419,256 @@ director.frames.invalidate();
 const release = director.frames.hold(); // busy until released
 ```
 
-- `updateFrame()` runs every frame as today; `renderTo()` only when the pacer asks.
-- **The director invalidates by itself** for everything it knows about: a running transition
-  (busy, the frame it ends in included), `show`/`hide`/`replace`/`push`/`pop`/`setStack`,
-  `setMask` and a change of a mask, `freeze`/`run`, `add`/`remove`, `setClearColor`, a change of
-  the pipeline, of `buildOutputNode` or of the post-process of a stage
-  (`OnStageAfterPostProcessChanged`, see [`stage-post-process.md`](stage-post-process.md) §3.3),
-  `resize`, the restart of the display, a new renderer.
-- **`live(stage)` is the freeze state**: a step registered for a frozen layer draws nothing.
-- **`hold()`** on the pacer, ref-counted, returns its release: the busy phases of the app — a
-  camera move, a stage being prepared — without a flag threaded into the frame handler.
-- **The placement of a `CameraProjection`** (see [`camera-rig.md`](camera-rig.md) §3.6)
-  is a source of invalidation. A source camera that is animated moves the stage camera without a
-  rig, in the frame in which `IProjection#needsPlacement()` answers `true` (§3.8 there), and
-  nothing reports that to a pacer. The director integration invalidates for such a placement of the
-  stages it draws, as it does for a rig's `step()` answering `true` through the frame step.
-- **Texture loading of the library** (`TextureStore`, `TextureFactory`) invalidates on load.
-- **`OnStageUpdateFrame`** listeners change the scene and cannot report today. Open (§14).
+### 7.1 API
+
+Module `stage`, exported through `src/stage/public-api.ts`:
+
+```ts
+export type StageDirectorDrawing = 'continuous' | 'on-demand';
+
+export interface StageDirectorOptions {
+  /** `'continuous'` draws every frame, as always; `'on-demand'` asks the pacer. Default `'continuous'`. */
+  drawing?: StageDirectorDrawing;
+  /** The verify mode of §9. Only with `drawing: 'on-demand'`. Default `false`. */
+  verify?: boolean;
+}
+
+new StageDirector(parent?: StageRendererParentType, options?: StageDirectorOptions);
+
+director.frames: FramePacer<IStage>; // live: (stage) => !director.isFrozen(stage)
+director.drawing: StageDirectorDrawing;
+```
+
+- **`director.frames` always exists.** Every director owns its pacer, in `'continuous'` mode too;
+  `drawing` only decides whether the director asks it. A building block registers its frame step the
+  same way in both modes, and an app can switch the option without touching a block. `live(stage)`
+  is the freeze state: a step registered for a frozen layer draws nothing (§5.4).
+- **`FramePacer#hold(): () => void`** and **`FramePacer#holds`** come with this phase (§7.5).
+- Both options are read once, by the constructor. The pacer is disposed with the director.
+- **Refusals**, in the message format of the library:
+  - `new StageDirector(): drawing must be 'continuous' or 'on-demand', got …` — a `TypeError`;
+  - `new StageDirector(): verify must be a boolean, got …` — a `TypeError`;
+  - `new StageDirector(): verify takes drawing: 'on-demand'` — an `Error`: a director that draws
+    every frame has no skipped frame to verify;
+  - the host requirement of §7.2.
+
+A refusal comes before the director holds anything, and the object keeps what it held.
+
+### 7.2 On demand needs a host
+
+A director with `drawing: 'on-demand'` refuses a parent `StageRenderer`, in the constructor and in
+the `parent` setter: the parent draws its children every frame anyway, and the steps of the
+director would never run. The message is
+
+`StageDirector: a director that draws on demand needs a host such as a Display, not a parent StageRenderer`
+
+and the director keeps its holder. A `Display`, or any `IStageRendererHost`, is the host. Without
+any holder the director draws whenever `renderTo()` is called — it is the by-hand setup of §6, with
+a `FramePacer` of the app's own.
+
+### 7.3 The frame of a hosted director
+
+The host link hands every frame of its host to the director (`StageRenderer#frameFromHost()`,
+protected, whose default is `updateFrame()` and then `renderTo(frame.renderer)`). The director
+overrides it:
+
+```text
+busy = a transition runs
+    or frame.renderer is not the renderer drawn last
+    or frame was not emitted by frame.display.frameLoop     // an app's Display#renderFrame()
+updateFrame(now, deltaTime, frameNo)                         // always, as in continuous mode
+the steps of the pacer run                                   // the pacer's own listener
+if drawing === 'continuous' or frames.shouldDraw(frame, busy):
+    renderTo(frame.renderer); remember the renderer
+```
+
+- **`busy` is read before `updateFrame()`**: the frame a transition ends in still draws, the edge
+  `untilSettled()` closes for a step (§3.4, §6). The same read makes the first frame under a new
+  renderer draw — the canvas of a renderer that has not drawn yet is empty.
+- **A frame the loop did not emit** is `Display#renderFrame()`, called by the app for a screenshot
+  or a capture. It draws, whatever the pacer says: whoever asks for a frame by hand wants to see
+  one. The director tells the two apart by the props: a frame of the loop has the `frameNo` of
+  `frame.display.frameLoop`. `precompile()` and `SpritePicker#pick()` are no frames (§8.7).
+- **The steps run before the ask** (§3.3), so what a step moves in frame N is on the canvas with
+  frame N. `updateFrame()` runs before both, so a report from one of its listeners counts for the
+  same frame (§7.6).
+- **A continuous director never asks `shouldDraw()`**, so its counters stay at 0; its steps run all
+  the same: the pacer is there for the blocks, and the draw is not its business.
+- **The pacer follows the host.** The pacer's source is an internal adapter the director feeds from
+  `frameFromHost()`. A director that moves from one display to another runs its steps from the
+  frames of the new one, and the old display no longer sees the pacer (§8.1).
+
+### 7.4 What invalidates by itself
+
+The director invalidates for everything it knows about. The mechanism is the same for the whole
+tree of renderers: `StageRenderer` has a protected `pictureChanged()` that every source below calls;
+by default it forwards to a parent `StageRenderer`, so a nested renderer reaches the director at the
+top, and the director's override is `frames.invalidate()`.
+
+| source | mechanism |
+| --- | --- |
+| a change of the stack — `show`, `hide`, `replace`, `push`, `pop`, `setStack` — and of the layers — `add`, `remove` | `#slotsChanged()` of the director; `add()` and `remove()` of the base call `pictureChanged()` as well |
+| `setMask` and every change of a mask | `#slotsChanged()` where the path ends in it, an explicit `frames.invalidate()` in every path of `DirectorMasks` that does not |
+| `freeze`, `run` | `#setFrozen()`: a layer that runs again, or that freezes, changes what the frame shows |
+| `setClearColor()` and `clearColor` | `pictureChanged()` of the base |
+| `pipeline`, `buildOutputNode`, `invalidateOutputNode()` | `pictureChanged()` of the base |
+| `outputRenderTarget` | `pictureChanged()` of the base |
+| `renderOrder` | `pictureChanged()` of the base |
+| `resize()` to a new size; `resolutionScale` of the display, as far as it reaches the director as a resize | `pictureChanged()` of the base; the same size is no change. A resize clears the canvas (§2) |
+| a stage's `OnStageAfterCameraChanged`, `OnStageAfterSceneChanged`, `OnStageAfterPostProcessChanged` | the base listens, as it does for its stages today, and calls `pictureChanged()`; the director's own listener of the post-process event stays |
+| a stage's `OnStageCameraPlaced` | the base listens: the placement of a `CameraProjection` (§7.6) |
+| a running transition | `busy` (§7.3) — every frame, the one it ends in included |
+| the restart of the host | the host link subscribes `onRestart` where the host has one and calls `restartFromHost()` (protected, a no-op by default); the director invalidates. A host without `onRestart` is taken. The link gives the subscription back when the director leaves the host |
+| a new renderer | `busy` (§7.3) |
+| a frame the loop did not emit | `busy` (§7.3) |
+| a texture of the library that arrives | the internal broadcast of §7.7 |
+| the answer of a frame step | `frames.onFrame()` (§3.2) |
+
+A change that no row names is the app's: a state change of its logic, the loader of its own, the
+scene it edits outside a step. It calls `frames.invalidate()` (§13).
+
+### 7.5 `hold()`
+
+```ts
+class FramePacer {
+  /** A hold keeps every frame drawing until released. Ref-counted: the holds add up. */
+  hold(): () => void;
+  /** The holds that are not released yet. */
+  readonly holds: number;
+}
+```
+
+`hold()` is the ref-counted `busy` of the consumer's wish list (§4.6): the busy phases of an app — a
+camera move, a stage being prepared — without a flag threaded into the frame handler. `shouldDraw()`
+takes `holds > 0` as `busy`, and a draw it forces takes the pending reports as any draw does. It
+lives on `FramePacer` and not on the director, so the by-hand setup of §6 has it too.
+
+The release is idempotent: called twice, it counts once; called after `dispose()` of the pacer, it
+does nothing and throws nothing. `hold()` on a disposed pacer hands out a release that does
+nothing, and `holds` answers what it held (§4.5).
+
+### 7.6 `OnStageUpdateFrame` and the placement of a projection
+
+- **`OnStageUpdateFrame` gets no new API.** Its listeners change the scene and cannot report by the
+  event. `updateFrame()` runs before the director asks the pacer (§7.3), so a listener that moves
+  something calls `director.frames.invalidate()` — or `report()` — and that very frame draws. A
+  frame step is the preferred form, because it answers in the vocabulary of §3.1 and, with a
+  `stage`, is silent while the layer is frozen; the guide says so.
+- **The placement of a `CameraProjection`** (see [`camera-rig.md`](camera-rig.md) §3.6) is a source
+  of invalidation. A source camera that is animated moves the stage camera without a rig, in the
+  frame in which `IProjection#needsPlacement()` answers `true` (§3.8 there), and nothing reports that
+  to a pacer. `Stage2D` announces such a placement with `OnStageCameraPlaced`, and the base turns it
+  into `pictureChanged()` (§7.4), so the director invalidates for the placement of the stages it
+  draws, as it does for a rig's `step()` answering `true` through the frame step.
+
+### 7.7 Texture loading
+
+The loads of the library invalidate through an internal broadcast: `TextureResource` announces a
+texture that arrived and `TextureFactory` the result of `load()` and `loadAsync()`; the director
+subscribes in its constructor and gives the subscription back in `dispose()`. The broadcast is
+internal (`src/texture/textureArrivals.ts`), not in any `public-api.ts`; a listener that throws does
+not keep the others from hearing the arrival, and its error goes to `console.error`, not to the
+loader.
+
+**There is no chaining into `DefaultLoadingManager`.** Hooking `onProgress` of a three.js global is
+a side effect the library does not take. The loaders of the app — a `GLTFLoader`, a
+`TextureLoader` of its own — call `frames.invalidate()` when their result reaches the scene.
+
+### 7.8 After `dispose()`
+
+`dispose()` of the director disposes `director.frames`: its subscriptions are given back, an
+outstanding release of a `hold()` does nothing, and the link that records what each frame drew
+(§8.1) is cut. The rest follows [`resource-lifecycle.md`](../resource-lifecycle.md).
 
 ## 8. Phase C — interactions
 
 1. **`AdaptiveResolution`** assumes every frame is drawn: `gpu-time` resolves a timestamp per
    frame, and a frame that drew has none; `frame-pacing` reads the pace of the frames, and frames
-   that draw nothing are cheap and would push the scale up. The controller samples drawn frames
-   only and holds still while the pacer is idle or only steady.
+   that draw nothing are cheap and would push the scale up. The rule:
+   - **A skipped frame is no sample.** It neither counts toward a window nor resets one: the
+     controller returns before it looks at the frame.
+   - **`gpu-time`** samples every frame a pacer drew. The GPU time of a drawn frame is valid at any
+     stride, a steady animation's every second frame included; a skipped frame has no timestamp
+     and counts no silent frame.
+   - **`frame-pacing`** samples only a frame drawn right after a drawn frame. The interval to a
+     frame after a skip is the length of a silence, not of a frame: a draw after 100 skipped frames
+     is not a late frame.
+   - **A display without a pacer behaves as today.** A display, a director, a pacer — the controller
+     learns what a frame drew from an internal per-display record the pacers write into (the
+     pacer of a source links itself to it, `dispose()` and the director that leaves the display cut
+     the link), and reads it once per frame by the `frameNo` of the loop. Two pacers on one display
+     count as drawn when either drew; a pacer that was not asked in this frame counts as no pacer.
+     The record is internal; it is not an API.
 2. **`maxFps`** throttles the loop, the stride throttles draws. The stride is measured on the gaps
    of the frames the loop emits (§5.3), so under `maxFps: 30` a steady animation draws every
    frame. Held by a spec of phase A already.
 3. **The shader uniform `time`** (`AnimatedFrames`, `wave()`): an animation that runs on the GPU
    alone changes the picture without a step on the CPU, and under drawing on demand it freezes
-   without a word unless something reports `'steady'`. Either a sprite feature that reads `time`
-   registers as steady while its pool has sprites, or the guide rules that a `time` that runs goes
-   with a report. The guide of phase A names the pitfall first of all.
+   without a word unless something reports `'steady'`. **The guide rules, the library does not
+   register.** The code that writes `time` is the app's frame step, and it answers `'steady'`; a
+   sprite feature does not report for it. The reasons: whether a `time` runs is the app's
+   decision, and a feature that cannot tell a visible animation from a hidden one would keep a
+   screen at 30 frames per second for nothing. The verify mode (§9) catches the case that was
+   forgotten. The guide of phase A names the pitfall first of all.
 4. **Temporal post-processing** in a `RenderPipeline` — anything that reads the frame before —
-   does not go with skipped frames: counted as steady, or refused with a message.
+   does not go with skipped frames, and the guide rules that too. A stage with such a
+   post-process gets a frame step answering `'steady'`, or a `hold()` while the effect settles.
+   `StagePostProcess` carries no marker, and the library refuses nothing: it cannot see inside a
+   node graph whether it reads the previous frame.
 5. **Canvas retention** on the engines §2 leaves open.
-6. **A lost and restored context** invalidates, as the restart does.
-7. `Display#renderFrame()` calls of the app, `SpritePicker#pick()` and `precompile()` are not
-   paced.
+6. **A lost and restored context.** The library emits no event for it — `Display` handles the
+   context only when it hands a canvas over (`src/display/canvasHandover.ts`) — so there is
+   nothing for the pacer to subscribe to. An app that listens for `webglcontextrestored` calls
+   `invalidate()`, as it does for any other source it owns (§13). Not part of phases B to D.
+7. **Calls that are not frames.** `Display#renderFrame()` calls of the app *do* draw under a hosted
+   director (§7.3, a frame the loop did not emit); `SpritePicker#pick()` and `precompile()` are no
+   frames and not paced.
 
 ## 9. Phase D — a safety net
 
 The risk of the feature is a silent one: a building block that forgets to report throws nothing,
-its part of the picture just stands still. So phase B does not ship without:
+its part of the picture just stands still. So phase B does not ship without a **verify mode**, for
+development. A frame the pacer would skip is drawn, layer by layer, into a small off-screen target
+and compared with what the same layer drew last; a difference warns once, naming the layer:
 
-- **a verify mode**, for development: a frame the pacer would skip is drawn into a small
-  off-screen target and compared with the one drawn last; a difference warns once, naming the
-  layer (`StageDirector: on-demand drawing skipped a frame although layer "…" changed; report it
-  from a frame step or call invalidate()`);
-- optionally an overlay that flashes drawn against skipped frames.
+`StageDirector: on-demand drawing skipped a frame although layer "<name>" changed; report it from a frame step or call invalidate()`
 
-The counters of phase A are the part of it that exists.
+It is the constructor option `verify: true`, and only with `drawing: 'on-demand'` (§7.1). The rules:
+
+- **The target** is 128 px on the long side, the aspect of the director's size: 1280 × 720 is
+  128 × 72. One target per live layer, created lazily and resized with the director; drawn through
+  the director's own off-screen draw of a stage (`#drawOffScreen()`), the one it draws a frozen
+  layer's picture with.
+- **A drawn frame** captures a reference per live layer — an asynchronous read-back of the target,
+  tagged with an epoch. **A skipped frame** compares: the layer is drawn anew and read back, and a
+  difference above 2 per colour channel in any pixel counts as a change. The threshold swallows
+  the rounding of the read-back and the noise of a dither; it is no tolerance for a moving layer.
+- **One verification in flight.** A second skipped frame while a read-back is pending starts none.
+  **A draw while a verification is pending discards its result**: the reference it compares with
+  is stale, and a warning from a stale comparison would blame a layer that was reported.
+- **Each layer warns once per director**, by name. A second difference of the same layer warns
+  nothing; a different layer warns.
+- **Frozen layers and mask stages are not checked.** A frozen layer shows its picture from memory
+  by design, and a mask stage draws into the mask, not into the picture.
+- **A director that draws continuously builds no verify**: there is no skipped frame, and no
+  off-screen draw happens. `dispose()` releases the targets and drops pending results.
+
+What it cannot catch: a layer that changed and was reported in the same frame is a drawn frame and
+needs no verification; a change below the threshold; and a change the 128 px target loses (a thin
+line, a small detail). It is a net for the forgotten report, not a pixel-exact comparison — that is
+what the browser tests do (§11.3).
+
+**The overlay** that flashes drawn against skipped frames stays left out (§13). The counters of
+phase A (`frames`, `draws`) are the part of it that exists.
 
 ## 10. Phases
 
 | phase | what | waits for |
 | --- | --- | --- |
 | A | `FramePacer`, `untilSettled()`, the frame-step contract, the browser test of §2, the guide section | — |
-| B | `drawing: 'on-demand'` on `StageDirector`, `director.frames`, `hold()` | a stage that carries its own post-process (issue #53), and the building blocks that answer in frame steps (issues #54, #56, #57), which the integration is tested against |
-| C | the interactions of §8 | B |
-| D | the verify mode | B; B does not ship without it |
+| B | `drawing: 'on-demand'` on `StageDirector`, `director.frames`, `hold()`, the texture arrivals | a stage that carries its own post-process (issue #53), and the building blocks that answer in frame steps (issues #54, #56, #57), which the integration is tested against |
+| C | the interactions of §8: `AdaptiveResolution` judges drawn frames only; the rules of the guide | B |
+| D | the verify mode of §9 | B; B does not ship without it |
 
 ## 11. Tests
 
@@ -532,6 +723,98 @@ Under WebGPU and WebGL 2, with screenshots of the page: `pageScreenshot()` in
   frame;
 - after a resize the canvas shows the picture again, without a report of the test.
 
+### 11.4 Vitest of phases B to D
+
+The tests are named here, not written out; each name is a case of the spec file named with it.
+
+`src/display/FramePacer.spec.ts`, `describe('hold()')`:
+
+- `a hold draws every frame until released`, `holds count`, `a release is idempotent`,
+  `a hold takes the pending reports`, `after dispose() hold() hands out a release that does nothing`.
+
+`src/display/pacedDisplays.spec.ts` (the internal record of §8.1):
+
+- `a source without a pacer is unpaced`; `a pacer built on a source is linked to it`; `two draws in a
+  row read drawn-in-a-row, the first after a skip reads drawn`; `any of two pacers that drew counts`;
+  `a pacer not asked in this frameNo counts as unpaced`; `dispose() unlinks`; `the returned unlink
+  unlinks`.
+
+`src/stage/StageRenderer.spec.ts`, `describe('picture changes')`, with a subclass that counts
+`pictureChanged()`:
+
+- one case per source of §7.4 that the base owns: `setClearColor()`, `clearColor =`, `pipeline =`,
+  `buildOutputNode =`, `outputRenderTarget =`, `renderOrder =`, `add()`, `remove()`, `resize()` with a
+  new size, `invalidateOutputNode()`, and a stage that emits `OnStageAfterCameraChanged`,
+  `OnStageAfterSceneChanged`, `OnStageAfterPostProcessChanged` or `OnStageCameraPlaced`;
+- `resize() to the same size is no change`; `a nested renderer's change reaches its parent`;
+- `a host frame goes through frameFromHost()`; `a host with onRestart reaches restartFromHost()`;
+  `a host without onRestart is taken`; `leaving the host gives the restart subscription back`.
+
+`src/stage/StageDirector.onDemand.spec.ts`, against a fake host that hands out fresh props:
+
+- `continuous draws every frame and still runs the steps`; `on-demand draws the first frame and then
+  nothing while nothing changes`;
+- `a step answering true draws its own frame`; `a step of a frozen layer draws nothing`;
+- `a running transition draws every frame, the frame it ends in included`;
+- one case per call of §7.4 that draws the next frame: `show`, `hide`, `replace`, `push`, `pop`,
+  `setStack`, `add`, `remove`, `setMask`, `freeze`, `run`, `setClearColor`;
+- `a resize while idle draws` — and a change of `resolutionScale`, which has to reach the director as
+  a resize; if the display does not emit `OnDisplayResize` for it, that is a finding, not a case to
+  patch around; `a restart of the host draws`; `a new renderer in the props draws`;
+- `a frame the loop did not emit draws`; `a report from OnStageUpdateFrame draws the same frame`;
+  `a layer's camera placed by its projection draws`;
+- `the pacer follows the host`: the steps run from the frames of the second host only;
+- the refusals of §7.1 and §7.2, for the constructor and for the `parent` setter, the director
+  keeping its holder;
+- `dispose() disposes frames`, an outstanding release does nothing;
+- `a texture arrival draws the next frame`; `a disposed director hears no arrivals`.
+
+`src/texture/textureArrivals.spec.ts`:
+
+- `a listener hears an arrival`; `an unsubscribed listener hears nothing`; `a listener that throws
+  does not keep the others from hearing it`; `TextureResource announces a loaded image`;
+  `TextureFactory announces load() and loadAsync()`.
+
+`src/display/AdaptiveResolution.spec.ts`, `describe('with a FramePacer on the display')`:
+
+- `frame-pacing: frames a pacer skipped do not raise the scale`; `frame-pacing: the first draw after
+  a silence is not late`; `frame-pacing: draws in a row are judged as today`;
+- `gpu-time: skipped frames count no silent frame`; `gpu-time: steady draws are sampled`;
+- `a display without a pacer behaves as before`; `a director that left the display paces it no more`.
+
+`src/stage/StageDirector.verify.spec.ts`, with a renderer stub whose read-back resolves the bytes the
+test chooses per layer:
+
+- `a skipped frame whose layers are unchanged warns nothing`;
+- `a changed layer warns once, naming it`, with the exact text of §9; a different layer still warns;
+- `a difference of 2 per channel is no change; 3 is`;
+- `one verification at a time`; `a draw while a verification is pending discards its result`;
+- `frozen layers and mask stages are not checked`; `the target is 128 px on the long side`;
+- `dispose() releases the targets and drops pending results`; `continuous mode builds no verify`.
+
+### 11.5 Allocations of phases B to D
+
+- `src/display/hot-path-allocations.frame-pacer.spec.ts`: `shouldDraw()` with a hold active, and the
+  read of the record of §8.1 over two linked pacers: nothing per call.
+- `src/display/hot-path-allocations.adaptive-resolution*.spec.ts`: the frame of the controller with
+  a pacer on the display stays free of allocations.
+- `src/stage/hot-path-allocations.director.spec.ts`: a hosted on-demand director with two layers —
+  an idle frame, a frame with a step answering `true`, one with `'steady'`, one under `hold()`:
+  nothing per frame.
+
+### 11.6 Browser tests of phases B to D (`packages/twopoint5d-testing/test/stage-director-drawing-on-demand.test.js`)
+
+Under WebGPU and WebGL 2, with screenshots of the page as in §11.3:
+
+- `a director that stands still draws nothing after its first frame` — `frames.draws` is 1 after 40
+  frames and the canvas still shows the picture;
+- `after show(), setClearColor() and freeze() the canvas equals a director that draws every frame`,
+  one case each;
+- `a transition draws its end frame`;
+- `a resize shows the picture again without a report`;
+- `verify mode warns when a layer changed without a report` — a material colour changed without
+  `invalidate()`, the warning names the layer.
+
 ## 12. Docs and CHANGELOG
 
 - [`docs/display.md`](../display.md): "Drawing on demand" — the recipes (a scene that stands
@@ -541,6 +824,21 @@ Under WebGPU and WebGL 2, with screenshots of the page: `pageScreenshot()` in
   [`docs/stages.md`](../stages.md).
 - [`docs/architecture.md`](../architecture.md): the pacer in the paragraph of `display/`.
 - `CHANGELOG.md`: "Added" under `## [Unreleased]`.
+
+Phases B to D add to it:
+
+- [`docs/display.md`](../display.md), "Drawing on demand": a recipe "On a StageDirector" first; the
+  pitfalls of `OnStageUpdateFrame` (§7.6), the `time` uniform (§8.3) and temporal post-processing
+  (§8.4); `hold()` (§7.5); "Checking it: the verify mode" (§9); the cheat sheet block; and in the
+  reference of `AdaptiveResolution` the rule that it judges drawn frames only (§8.1).
+- [`docs/stages.md`](../stages.md): a pointer in "Run and freeze" and in "Driving the frame loop
+  yourself"; a section "Drawing on demand" under "Stage transitions" with what invalidates by itself
+  (§7.4).
+- The catalog entry `catalog/display/drawing-on-demand.md` (exports, variants, guide anchors), the
+  entry of the stage director and the rows and recipes of `skills/using-twopoint5d/` that show the
+  by-hand wiring; `docs/architecture.md` (the pacer registry, the pacer of the director);
+  `CHANGELOG.md`, "Added".
+- `apps/lookbook/published-urls.txt` for every new anchor the URL contract asks for.
 
 ## 13. Left out
 
@@ -552,13 +850,13 @@ Under WebGPU and WebGL 2, with screenshots of the page: `pageScreenshot()` in
   lets a building block register a step without the frame handler knowing of it.
 - **A lookbook demo** in phase A: the demo of the feature is the director option of phase B, with
   one steady element, a move on a click and the counters on screen.
+- **An overlay** that flashes drawn against skipped frames. The verify mode (§9) and the counters
+  say what it would say.
+- **A marker on `StagePostProcess`** for a temporal effect, and a sprite feature that registers
+  `time` as steady (§8.3, §8.4): the guide rules, the library does not guess.
+- **Chaining into `DefaultLoadingManager`** for the loaders of the app (§7.7).
 
 ## 14. Open questions
 
 - **Safari.** Canvas retention on macOS and iOS Safari is not checked on a device (§2).
 - **Firefox and WebKit under WebGPU**, once a launcher of the browser tests offers them.
-- **`OnStageUpdateFrame` (phase B).** A `report` in the props of the event, or a
-  `stage.invalidate()` that bubbles to the renderer.
-- **Loaders of the app (phase B).** Whether the pacer should chain into three's
-  `DefaultLoadingManager.onProgress` for textures the library did not load.
-- **The `time` uniform (phase C)**: registered by the feature, or ruled by the guide (§8.3).
