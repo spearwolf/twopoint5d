@@ -1074,4 +1074,72 @@ describe('FramePacer', () => {
       });
     });
   });
+
+  describe('hold()', () => {
+    test('a hold draws every frame until released', () => {
+      const {pacer} = makeSettledPacer();
+      const drawsBefore = pacer.draws;
+
+      const release = pacer.hold();
+      for (let i = 0; i < 3; i++) expect(pacer.shouldDraw(FRAME)).toBe(true);
+      expect(pacer.draws).toBe(drawsBefore + 3);
+
+      release();
+      expect(pacer.shouldDraw(FRAME)).toBe(false);
+    });
+
+    test('holds count', () => {
+      const {pacer} = makeSettledPacer();
+
+      const first = pacer.hold();
+      pacer.hold();
+      expect(pacer.holds).toBe(2);
+
+      first();
+      expect(pacer.holds).toBe(1);
+      expect(pacer.shouldDraw(FRAME)).toBe(true);
+    });
+
+    test('a release is idempotent', () => {
+      const {pacer} = makeSettledPacer();
+
+      const first = pacer.hold();
+      const second = pacer.hold();
+      first();
+      first();
+      second();
+      expect(pacer.holds).toBe(0);
+
+      pacer.hold();
+      expect(pacer.holds, 'a later hold counts').toBe(1);
+    });
+
+    test('a hold takes the pending reports', () => {
+      const {pacer} = makeSettledPacer();
+
+      pacer.report('steady');
+      const release = pacer.hold();
+      expect(pacer.shouldDraw(FRAME)).toBe(true);
+      release();
+
+      // the draw reset the steady report: nothing is left to draw
+      for (let i = 0; i < 4; i++) expect(pacer.shouldDraw(FRAME)).toBe(false);
+    });
+
+    test('after dispose() hold() hands out a release that does nothing', () => {
+      const {pacer} = makeSettledPacer();
+      const release = pacer.hold();
+      pacer.hold();
+      release();
+      pacer.dispose();
+
+      let late: () => void = () => {};
+      expect(() => {
+        late = pacer.hold();
+        late();
+        release();
+      }).not.toThrow();
+      expect(pacer.holds, 'what it held at dispose').toBe(1);
+    });
+  });
 });

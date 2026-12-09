@@ -1,6 +1,7 @@
 import {assertPositiveFinite} from '../utils/assertPositiveFinite.js';
 import {describeValue} from '../utils/describeValue.js';
 import {throwCollected} from '../utils/throwCollected.js';
+import {FramePacerInternals, linkPacer} from './pacedDisplays.js';
 import type {DisplayEventProps} from './types.js';
 
 /**
@@ -139,6 +140,15 @@ export class FramePacer<TStage extends object = object> {
   #frames = 0;
   #draws = 0;
 
+  // the holds not released yet; kept as they were at dispose()
+  #holds = 0;
+
+  // The record of the last shouldDraw(), read by pacedFrameOf(): the frameNo it was asked for,
+  // whether it answered true, and whether the one before did
+  #askedFrameNo: number | undefined = undefined;
+  #drewAsked = false;
+  #drewBefore = false;
+
   #disposed = false;
 
   /**
@@ -172,6 +182,7 @@ export class FramePacer<TStage extends object = object> {
       this.#unsubscribes.push(source.onRenderFrame(this.#onRenderFrame));
       if (typeof source.onResize === 'function') this.#unsubscribes.push(source.onResize(this.#onInvalidate));
       if (typeof source.onRestart === 'function') this.#unsubscribes.push(source.onRestart(this.#onInvalidate));
+      this.#unsubscribes.push(linkPacer(source, this));
     } catch (error) {
       // a source that throws here holds nothing of the pacer
       this.#disposed = true;
@@ -202,6 +213,14 @@ export class FramePacer<TStage extends object = object> {
    */
   get draws(): number {
     return this.#draws;
+  }
+
+  /**
+   * The holds of {@link hold} that are not released yet. Answers what it held after
+   * {@link dispose}.
+   */
+  get holds(): number {
+    return this.#holds;
   }
 
   /** `true` once {@link dispose} has run. */
@@ -275,6 +294,28 @@ export class FramePacer<TStage extends object = object> {
   }
 
   /**
+   * Keeps every frame drawing until released: {@link shouldDraw} takes a pacer with a hold as
+   * `busy`, and the draw takes the pending reports as any draw does. For the busy phases of an app
+   * — a camera move, a stage being prepared — without a flag threaded into the frame handler. The
+   * holds add up: the frames draw until every one of them is released.
+   *
+   * @returns the release of this hold. Called twice, it counts once; after {@link dispose} it does
+   *   nothing. On a disposed pacer `hold()` hands out a release that does nothing, and
+   *   {@link holds} answers what it held at {@link dispose}.
+   */
+  hold(): () => void {
+    if (this.#disposed) return () => {};
+    this.#holds += 1;
+
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      if (!this.#disposed) this.#holds -= 1;
+    };
+  }
+
+  /**
    * Whether this frame has to be drawn. The frame handler asks once per frame, before it draws,
    * with the props of the frame, and draws on `true`.
    *
@@ -286,8 +327,8 @@ export class FramePacer<TStage extends object = object> {
    *
    * It answers `true` when a report is pending — at once for `true`, at the stride of
    * {@link steadyFps} for `'steady'` — or when `busy` is `true`, which is for what the caller
-   * knows without a step: a transition that runs, a stage being prepared. A frame that draws takes
-   * every pending report with it.
+   * knows without a step: a transition that runs, a stage being prepared; a {@link hold} is such a
+   * `busy` that lasts. A frame that draws takes every pending report with it.
    *
    * The stride of `'steady'` follows the screen: the pacer measures the gap between the frames by
    * `frame.rawDeltaTime` — by `deltaTime` in props without it — and draws every n-th frame, every
@@ -318,13 +359,16 @@ export class FramePacer<TStage extends object = object> {
 
     // a stride of 0 — no gap measured yet — lets 'steady' draw every frame rather than guess a
     // screen
-    const draw = busy || this.#full || (this.#steady && this.#sinceDraw >= this.#stride);
+    const draw = busy || this.#holds > 0 || this.#full || (this.#steady && this.#sinceDraw >= this.#stride);
     if (draw) {
       this.#full = false;
       this.#steady = false;
       this.#sinceDraw = 0;
       this.#draws += 1;
     }
+    this.#askedFrameNo = frame.frameNo;
+    this.#drewBefore = this.#drewAsked;
+    this.#drewAsked = draw;
     return draw;
   }
 
@@ -384,6 +428,12 @@ export class FramePacer<TStage extends object = object> {
       this.#stride = picked;
       this.#strideDoubt = 0;
     }
+  }
+
+  static {
+    FramePacerInternals.askedFrameNoOf = (pacer) => pacer.#askedFrameNo;
+    FramePacerInternals.drewAskedOf = (pacer) => pacer.#drewAsked;
+    FramePacerInternals.drewBeforeOf = (pacer) => pacer.#drewBefore;
   }
 
   readonly #onInvalidate = (): void => {

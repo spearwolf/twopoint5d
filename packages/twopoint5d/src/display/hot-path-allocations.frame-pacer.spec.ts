@@ -2,6 +2,7 @@ import {describe, expect, test} from 'vitest';
 
 import {measureSettledBytes} from '../testing/measureSettledBytes.js';
 import {FramePacer, type FrameStep, type Motion} from './FramePacer.js';
+import {pacedFrameOf} from './pacedDisplays.js';
 import type {DisplayEventProps} from './types.js';
 
 // a call that allocates anything costs 16 B at least; the allocation-free paths below
@@ -67,6 +68,39 @@ describe('FramePacer on the hot path', () => {
     });
 
     expect(pacer.draws).toBe(pacer.frames);
+    expect(bytes, `${bytes.toFixed(2)} bytes per call`).toBeLessThan(BYTES_PER_CALL_LIMIT);
+  });
+
+  test('shouldDraw() with a hold active allocates nothing', async () => {
+    const {pacer} = makePacer();
+    pacer.hold();
+    pacer.hold();
+
+    const bytes = await bytesPerCall(() => {
+      for (let i = 0; i < CALLS; i++) pacer.shouldDraw(FRAME);
+    });
+
+    expect(pacer.draws).toBe(pacer.frames);
+    expect(bytes, `${bytes.toFixed(2)} bytes per call`).toBeLessThan(BYTES_PER_CALL_LIMIT);
+  });
+
+  test('pacedFrameOf() over two linked pacers allocates nothing', async () => {
+    const source = {onRenderFrame: () => () => {}};
+    const first = new FramePacer(source);
+    const second = new FramePacer(source);
+    const frame = {rawDeltaTime: 1 / 60, deltaTime: 1 / 60, frameNo: 0} as DisplayEventProps;
+    let drawn = 0;
+
+    const bytes = await bytesPerCall(() => {
+      for (let i = 0; i < CALLS; i++) {
+        frame.frameNo += 1;
+        first.shouldDraw(frame);
+        second.shouldDraw(frame, true);
+        if (pacedFrameOf(source, frame.frameNo) !== 'unpaced') drawn += 1;
+      }
+    });
+
+    expect(drawn, 'both pacers were read in every frame').toBe(first.frames);
     expect(bytes, `${bytes.toFixed(2)} bytes per call`).toBeLessThan(BYTES_PER_CALL_LIMIT);
   });
 
