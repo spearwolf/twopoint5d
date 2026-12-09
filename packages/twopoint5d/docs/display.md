@@ -1156,6 +1156,10 @@ Name your layers (`stage.name = 'level'`) and the warning points at the culprit.
 - **One check at a time.** A skipped frame starts a check only while none is on its way, and only
   for layers with a reference from the last drawn frame. A frame that draws drops a check still on
   its way: its reference is stale.
+- **No check while a steady animation runs.** The frames between two draws of `'steady'` are
+  skipped by design while the steps move the picture, so no check runs while a `'steady'` report is
+  pending: a change no one reported during a steady phase is checked only once the steady phase
+  ends.
 - **Each layer warns once per director.** A second change of the same layer stays silent; another
   layer warns.
 - **Not checked:** frozen layers, which show their last picture by design; mask stages, which draw

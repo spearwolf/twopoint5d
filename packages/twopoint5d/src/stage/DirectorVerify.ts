@@ -44,6 +44,8 @@ export interface DirectorVerifyHost {
   drawOffScreen(renderer: WebGPURenderer, stage: StageDirectorLayer, target: RenderTarget): void;
   /** The size of the director, for the aspect of the targets. */
   size(): {readonly width: number; readonly height: number};
+  /** Whether a `'steady'` report waits for its stride: the frames in between skip by design. */
+  steadyPending(): boolean;
 }
 
 /** @internal */
@@ -89,10 +91,11 @@ export class DirectorVerify {
 
   /**
    * A frame the pacer skipped: every live layer with a reference that has not warned is drawn anew
-   * and compared with it — unless a capture or a verification is still on its way.
+   * and compared with it — unless a capture or a verification is still on its way, or a `'steady'`
+   * report waits for its stride: a steady animation moves its layers in the frames it skips.
    */
   afterSkip(renderer: WebGPURenderer): void {
-    if (this.#disposed || this.#pending > 0 || !this.#fitTargets()) return;
+    if (this.#disposed || this.#pending > 0 || this.#host.steadyPending() || !this.#fitTargets()) return;
     for (const stage of this.#host.liveLayers()) {
       const reference = this.#references.get(stage);
       if (reference === undefined || this.#warned.has(stage)) continue;

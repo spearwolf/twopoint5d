@@ -119,6 +119,25 @@ describe('StageDirector verify mode', () => {
     expect(warn).toHaveBeenLastCalledWith(warning('hud'));
   });
 
+  it("a layer that moves under a 'steady' step warns nothing", async () => {
+    // a screen at 120 Hz: 'steady' at 30 fps draws every 4th frame
+    const onRenderFrame = host.onRenderFrame;
+    host.onRenderFrame = (listener) => onRenderFrame((props) => listener({...props, rawDeltaTime: 1 / 120}));
+    verifying();
+    let value = 0;
+    director.frames.onFrame(() => {
+      gpu.value.set('level', (value += 10) % 250);
+      return 'steady';
+    }, level);
+    let draws = 0;
+    for (let i = 0; i < 16; i++) {
+      if (frame()) draws += 1;
+      await gpu.settle();
+    }
+    expect(draws, 'the steady stride skips frames').toBeLessThanOrEqual(5);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   it('a difference of 2 per channel is no change; 3 is', async () => {
     gpu.value.set('level', 10);
     verifying();

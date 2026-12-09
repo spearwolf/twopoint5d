@@ -1,6 +1,7 @@
 // The record of which pacers pace a source — a `Display`, a host of a `StageRenderer` — and what
 // each of them drew in the frame it was asked about last. `AdaptiveResolution` reads it to tell a
-// frame that drew from one that did not. This module is not in `public-api.ts`: only `FramePacer`
+// frame that drew from one that did not; the verify mode of a `StageDirector` reads whether a
+// 'steady' report is pending. This module is not in `public-api.ts`: only `FramePacer`
 // reaches it, and through `FramePacerInternals` the classes next to it.
 
 import {unfilledInternal} from '../utils/unfilledInternal.js';
@@ -24,10 +25,13 @@ export const FramePacerInternals: {
   drewAskedOf(pacer: AnyFramePacer): boolean;
   /** Whether the `shouldDraw()` before the last one answered `true`. */
   drewBeforeOf(pacer: AnyFramePacer): boolean;
+  /** Whether a `'steady'` report of `pacer` waits for its stride: no draw has taken it yet. */
+  steadyPendingOf(pacer: AnyFramePacer): boolean;
 } = {
   askedFrameNoOf: unfilledInternal('FramePacerInternals.askedFrameNoOf()'),
   drewAskedOf: unfilledInternal('FramePacerInternals.drewAskedOf()'),
   drewBeforeOf: unfilledInternal('FramePacerInternals.drewBeforeOf()'),
+  steadyPendingOf: unfilledInternal('FramePacerInternals.steadyPendingOf()'),
 };
 
 /** What the pacers of a source did in one frame: no pacer asked, none drew, one drew, one drew after a draw. */

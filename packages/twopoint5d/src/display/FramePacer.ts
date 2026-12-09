@@ -434,6 +434,7 @@ export class FramePacer<TStage extends object = object> {
     FramePacerInternals.askedFrameNoOf = (pacer) => pacer.#askedFrameNo;
     FramePacerInternals.drewAskedOf = (pacer) => pacer.#drewAsked;
     FramePacerInternals.drewBeforeOf = (pacer) => pacer.#drewBefore;
+    FramePacerInternals.steadyPendingOf = (pacer) => pacer.#steady;
   }
 
   readonly #onInvalidate = (): void => {

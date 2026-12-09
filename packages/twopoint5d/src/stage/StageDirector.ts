@@ -2,7 +2,7 @@ import {emitStrict, isEventized, on} from '@spearwolf/eventize';
 import {RenderTarget, type RenderPipeline, type WebGPURenderer} from 'three/webgpu';
 import {FramePacer, type FramePacerSource} from '../display/FramePacer.js';
 import {isWebGLRenderer} from '../display/isWebGLRenderer.js';
-import {linkPacer} from '../display/pacedDisplays.js';
+import {FramePacerInternals, linkPacer} from '../display/pacedDisplays.js';
 import type {DisplayEventProps} from '../display/types.js';
 import {
   OnStageAfterPostProcessChanged,
@@ -392,6 +392,7 @@ export class StageDirector extends StageRenderer {
           },
           drawOffScreen: (renderer, stage, target) => this.#drawOffScreen(renderer, stage, target),
           size: () => this,
+          steadyPending: () => FramePacerInternals.steadyPendingOf(this.frames),
         })
       : undefined;
     this.name = 'StageDirector';

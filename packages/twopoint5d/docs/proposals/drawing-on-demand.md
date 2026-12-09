@@ -671,6 +671,11 @@ It is the constructor option `verify: true`, and only with `drawing: 'on-demand'
   tagged with an epoch. **A skipped frame** compares: the layer is drawn anew and read back, and a
   difference above 2 per colour channel in any pixel counts as a change. The threshold swallows
   the rounding of the read-back and the noise of a dither; it is no tolerance for a moving layer.
+- **No check while a steady animation is pending.** A frame between two strides of `'steady'`
+  (§5.3) is skipped by design while the steps move the picture, so a skipped frame starts no check
+  while a `'steady'` report waits for its stride; the director reads that flag of its pacer
+  through `FramePacerInternals`. A change no one reported during a steady phase is checked only
+  once the steady phase ends.
 - **One verification in flight.** A second skipped frame while a read-back is pending starts none.
   **A draw while a verification is pending discards its result**: the reference it compares with
   is stale, and a warning from a stale comparison would blame a layer that was reported. The
