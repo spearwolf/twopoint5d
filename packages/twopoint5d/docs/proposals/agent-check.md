@@ -184,6 +184,13 @@ times, CPU walk cycles and negative widths the recipe shows are gone; the check 
 the final code of the three runs. A size of zero behind a condition (`setSize(on ? s : 0, …)`) passed
 the pattern; a second one reads it.
 
+The recipe for menus and screens ran on 2026-12-09 with the package of e5176d32
+(`docs/briefing-eval/records/2026-12-09-0.25.0-menus-recipe.md`): 3, 5 and 3 against 4, 6 and 4 for
+the character recipe's runs in one blind pass, the baseline 23. In the menu brief all three runs hold
+their labels in a `DynamicAtlas`, pick through a `SpritePicker` and toggle `display.fullscreen`; the
+six items the character recipe's runs had there are gone. The check ran in 24 of 36 runs, against 34
+the pass before.
+
 ## 9. Left out
 
 - An analysis of the syntax tree: regular expressions over lines are enough for the patterns the
