@@ -1,7 +1,7 @@
 # Proposal: a check for hand-rolled features — `twopoint5d check`
 
 Status: **built** — the command, its patterns and the skill's step are in place; the briefing eval
-(§8) does not show it lowering the count.
+(§8) does not show it lowering the count beyond the judges' noise.
 
 ## 1. Goal
 
@@ -144,11 +144,26 @@ Measured 2026-12-09 (`docs/briefing-eval/records/2026-12-09-0.25.0-treatment-che
 22 in the baseline, judged in one blind pass. The criterion is not met. Two briefs (9 and 11) account
 for 6 to 7 per run: there the agent wrote a single `index.html` without looking at the project, so
 neither skill nor check came into play. In the other ten briefs the check ran in 26 of 30 runs; it
-led to two fixes (the pixel ratio by hand, a fullscreen toggle of its own) and to four ignore markers
-with a sound reason (texture options on a `CanvasTexture`, a `pixelZoom` from the window's ratios).
+led to two fixes (the pixel ratio by hand, a fullscreen toggle of its own) and four runs left ignore markers:
+one with a sound reason (a `pixelZoom` from the window's ratios), three with a wrong one (texture
+options on a `CanvasTexture`, which `TextureFactory#create()` builds too).
 What the judges still counted there lies outside the patterns: scroll factors per layer, a hand-set
 anchor offset, a flip by a negative width, the pointer mapped by redoing the fit, a delta time of
 its own, WASD panning.
+
+The two briefs were no fault of the check: on 2026-12-09 the agent wrote them at once in 19 of 20
+runs, with the CLI and package of 2026-12-08 too. A second sentence in the skill's description —
+use it before the first line of any canvas, WebGL, game, sprite, animation or visual-effect code in a
+project that depends on the library — brought them back
+(`docs/briefing-eval/records/2026-12-09-0.25.0-treatment-description.md`): skill in 35 of 36 runs,
+check in 33, and in a second blind pass over all eight solution sets 6, 10 and 9 against 9, 14 and 14
+for the check alone, 4 for the treatment of 2026-12-08 and 20 for the baseline. Over the ten other
+briefs the runs with the check stay at 4 to 10 against 3, a single run from the day before the agent
+changed; no run of that day without the check exists to compare with. Over both records, five
+hints led to a fix (the pixel ratio, a fullscreen toggle, a frame loop, texture options twice) and
+eleven ignore markers were left, nine of them with a wrong reason: the agent took `texture-classes.md`,
+the entry the texture-options pattern names, to be for loaded images, while `TextureFactory#create()`
+takes a canvas.
 
 ## 9. Left out
 
