@@ -1,0 +1,19 @@
+{
+  "title": "drawing on demand: the night shift",
+  "shortDescription": "A StageDirector with drawing: 'on-demand' in the abandoned observatory: its counters stand still while nothing moves, run with every frame while a click walks the camera to the other room, and count 30 draws a second while snow falls through the slit of the dome",
+  "description": "`new StageDirector(display, {drawing: 'on-demand'})` draws a frame of the display only when the picture changed; the frame loop runs on, and the canvas keeps the picture of the frame before ([On a StageDirector](https://github.com/spearwolf/twopoint5d/blob/main/packages/twopoint5d/docs/display.md#on-a-stagedirector), [A director that draws on demand](https://github.com/spearwolf/twopoint5d/blob/main/packages/twopoint5d/docs/stages.md#a-director-that-draws-on-demand)). The scene is the `.glb` of the observatory from *camera rig: two rooms*, seen through its cameras, with the snowflakes of *particles: a cold night* falling through the slit of the dome.\n\nThe counters at the bottom are the director's own pacer, `director.frames`: `frames` the frames it was asked about, `draws` the frames it drew, and the draws of the last second. Two frame steps make all of its draws but the first:\n\n- `director.frames.onFrame(({deltaTime}) => rig.step(deltaTime), stage)` — the `CameraRig` answers `true` in every frame its camera moves, the arrival included. **A click** walks the camera to the other room (`rig.moveTo(camera, 1.8)`), **a drag** looks around: every frame is drawn.\n- `director.frames.onFrame(({deltaTime}) => flakes.step(deltaTime, stage.camera), stage)` — the `ParticleEmitter` answers `'steady'` while flakes live, and is drawn at 30 frames a second. It snows while the camera is in the dome (`flakes.hold(true)`); walk back, and the last flakes fall out.\n\nIn the control room, once the camera has arrived and the snow is gone, nothing answers: the draws stand still while the frames count on. The counters are written by a third step that answers nothing, so they never ask for a draw themselves.",
+  "url": "/lookbook/demos/drawing-on-demand",
+  "tags": [
+    "StageDirector",
+    "FramePacer",
+    "CameraRig",
+    "CameraProjection",
+    "ParticleEmitter",
+    "ParticleDef",
+    "TextureStore",
+    "Stage2D",
+    "Display",
+    "vanilla",
+    "demo"
+  ]
+}

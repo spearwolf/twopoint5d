@@ -5,7 +5,7 @@ topic: display
 since: 0.26.0
 exports: [FramePacer, FramePacerOptions, FramePacerSource, FrameStep, Motion, untilSettled]
 builds: [adventure-escape-room, strategy-2-5d, website-visual]
-demos: [stage-art-aseprite, stage-art-depth, stage-art-machine]
+demos: [drawing-on-demand, stage-art-aseprite, stage-art-depth, stage-art-machine]
 guide:
   - display.md#drawing-on-demand
   - display.md#on-a-stagedirector
@@ -43,6 +43,7 @@ combinesWith:
 variants:
   - name: On a stage director
     description: "`drawing: 'on-demand'` on a director handed the display: it owns the pacer, `director.frames`, and draws by itself for the changes it knows of — the stack, a transition, a freeze, a texture the library loads."
+    demo: drawing-on-demand
   - name: A scene that stands still
     description: Nothing is drawn until a change outside the frame loop says so through `invalidate()` — in the demo, a new stage plane picked in the panel.
     demo: stage-art-aseprite
@@ -51,6 +52,7 @@ variants:
     demo: stage-art-machine
   - name: An animation that never ends
     description: A step that answers `'steady'` is drawn at 30 frames a second, on a 60 Hz screen as on a 240 Hz one.
+    demo: drawing-on-demand
   - name: A layer behind an overlay
     description: A step registered with its stage counts only while the stage is drawn live, so the torches under a pause menu ask for no frames.
   - name: Busy for a while

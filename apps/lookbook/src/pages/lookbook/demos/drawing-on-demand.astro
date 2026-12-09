@@ -1,0 +1,260 @@
+---
+import Layout from '~layouts/VanillaDemo.astro';
+import {description, title} from './_drawing-on-demand.json';
+---
+
+<Layout title={title} description={description} fullscreenCanvas>
+  <demo-ui>
+    <div class="hud fixed bottom-4 left-4">
+      <p class="caption">
+        Watch <em>draws</em>. In the control room nothing moves: they stand still. A click walks the camera to the other room, and
+        every frame is drawn. In the dome snow falls through the slit: 30 draws a second.
+      </p>
+      <p class="help">click, space: the other room · drag: look</p>
+      <p class="pacer" aria-live="off">
+        <span>director.frames</span>
+        frames <b data-frames>0</b> · draws <b data-draws>0</b> · draws/s <b data-rate>0</b>
+      </p>
+    </div>
+  </demo-ui>
+</Layout>
+
+<style>
+  body {
+    background: #05070d;
+    color: #c9d6c8;
+  }
+  canvas {
+    cursor: grab;
+    touch-action: none;
+  }
+  canvas:active {
+    cursor: grabbing;
+  }
+  .hud {
+    font-family: monospace;
+    font-size: 95%;
+    pointer-events: none;
+  }
+  .hud p {
+    width: fit-content;
+    max-width: min(38rem, 100vw - 2rem);
+    padding: 0.35em 0.7em;
+    margin-top: 0.4em;
+    background: rgba(5 7 13 / 72%);
+    border: 1px solid rgba(110 255 150 / 30%);
+    border-radius: 4px;
+  }
+  .hud em {
+    font-style: normal;
+    color: #8dffb0;
+  }
+  .hud span {
+    color: #ff5a3a;
+    margin-right: 0.6em;
+  }
+  .hud b {
+    color: #eef3fb;
+    font-weight: normal;
+    display: inline-block;
+    min-width: 4ch;
+    text-align: right;
+  }
+</style>
+
+<script>
+  import {
+    CameraProjection,
+    CameraRig,
+    Display,
+    ParticleEmitter,
+    type ParticleDef,
+    Stage2D,
+    StageDirector,
+    TextureStore,
+  } from '@spearwolf/twopoint5d';
+  import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+  import {Color, Mesh, PerspectiveCamera, type Texture} from 'three/webgpu';
+  import assetsUrl from '~demos/utils/assetsUrl';
+  import {onDemoInit} from '~demos/utils/demoInit';
+  import {ignoredKey} from '~demos/utils/demoKeys';
+  import {DemoParts} from '~demos/utils/demoParts';
+  import {deferPreview} from '~demos/utils/demoPreview';
+  import {getFullscreenCanvas} from '~demos/utils/fullscreenCanvas';
+
+  // the time of the walk from one room to the other, in seconds
+  const TRAVEL = 1.8;
+  // a drag of more pixels than this is a look, not a click
+  const CLICK_SLOP = 6;
+  const LOOK_SPEED = 0.004;
+
+  // snow through the slit of the dome, in metres, y up: the slit runs from the zenith down to the south
+  // (+z) over the axis of the dome at x = 4, and the flakes drift north-west with the moonlight into
+  // the room (apps/lookbook/assets-src/README.md, camera-rig-two-rooms)
+  const snow: ParticleDef = {
+    rate: 90,
+    life: [5, 5.8],
+    size: [0.025, 0.04],
+    area: [0.6, 0.3, 1.3],
+    velocity: [-0.15, -0.9, -0.6],
+    spread: [0.15, 0.1, 0.15],
+    spin: 1,
+    opacity: 0.85,
+    fade: [0.1, 0.2],
+    frame: 'flake',
+  };
+
+  const isPreview = new URLSearchParams(location.search).get('preview') === '1';
+  const preview = deferPreview();
+  const canvas = getFullscreenCanvas();
+  const display = new Display(canvas, {antialias: true});
+
+  onDemoInit(display, 'drawing-on-demand', async () => {
+    const store = new TextureStore(display.renderer);
+    store.parse({
+      items: {particles: {atlasUrl: assetsUrl('particles/particles.json'), texture: ['linear', 'srgb']}},
+    });
+    const [gltf, [atlas, sheet]] = await Promise.all([
+      new GLTFLoader().loadAsync(assetsUrl('camera-rig-two-rooms/two-rooms.glb')),
+      store.getAsync('particles', ['atlas', 'texture']),
+    ]).catch((error: unknown) => {
+      store.dispose();
+      throw error;
+    });
+    // the light of the rooms is baked into their texture: the material is unlit
+    const freeAsset = () =>
+      gltf.scene.traverse((object) => {
+        if (!(object instanceof Mesh)) return;
+        object.geometry.dispose();
+        for (const material of [object.material].flat()) {
+          (material.map as Texture | null)?.dispose();
+          material.dispose();
+        }
+      });
+    if (display.isDisposed) {
+      freeAsset();
+      store.dispose();
+      return;
+    }
+
+    const parts = new DemoParts(display);
+    parts.keep(store);
+    parts.onDispose(freeAsset);
+
+    const camera = (name: string) => {
+      const found = gltf.scene.getObjectByName(name);
+      if (!(found instanceof PerspectiveCamera)) throw new Error(`two-rooms.glb has no perspective camera named ${name}`);
+      return found;
+    };
+    const rooms = [camera('camera_control_room'), camera('camera_dome')];
+    // the preview shows the dome in the snow; the page opens in the still control room
+    let room = isPreview ? 1 : 0;
+
+    const stage = parts.keep(new Stage2D(new CameraProjection(rooms[room]!)));
+    stage.scene.add(gltf.scene);
+
+    const flakes = parts.keep(new ParticleEmitter(snow, {texture: sheet, atlas, name: 'snow'}));
+    flakes.position.set(4, 4.8, 1.6);
+    flakes.share = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.35 : 1;
+    stage.scene.add(flakes);
+
+    // the director draws only the frames that change, and draws the stack it is shown by itself
+    const director = parts.keep(new StageDirector(display, {drawing: 'on-demand'}).setClearColor(new Color('#05070d'), 1));
+    director.show(stage);
+
+    // the frame steps: the camera answers true while it moves, the snow 'steady' while flakes live
+    const rig = parts.keep(new CameraRig(stage));
+    director.frames.onFrame(({deltaTime}) => rig.step(deltaTime), stage);
+    director.frames.onFrame(({deltaTime}) => flakes.step(deltaTime, stage.camera), stage);
+
+    // the counters: a step that answers nothing, so it reads the pacer without asking for a draw
+    const framesOut = document.querySelector('[data-frames]')!;
+    const drawsOut = document.querySelector('[data-draws]')!;
+    const rateOut = document.querySelector('[data-rate]')!;
+    let rateSince = Number.NEGATIVE_INFINITY;
+    let drawsSince = 0;
+    director.frames.onFrame(({now}) => {
+      const {frames, draws} = director.frames;
+      framesOut.textContent = String(frames);
+      drawsOut.textContent = String(draws);
+      if (now - rateSince >= 1) {
+        if (rateSince > Number.NEGATIVE_INFINITY)
+          rateOut.textContent = String(Math.round((draws - drawsSince) / (now - rateSince)));
+        rateSince = now;
+        drawsSince = draws;
+      }
+    });
+
+    // it snows in the dome only: from the click that walks there to the click that walks away; the
+    // flakes alive then fall out
+    flakes.hold(room === 1);
+    if (isPreview) {
+      for (let i = 0; i < 200; i++) flakes.step(1 / 30, stage.camera);
+    }
+
+    let yaw = 0;
+    let pitch = 0;
+    const travel = () => {
+      room = 1 - room;
+      yaw = 0;
+      pitch = 0;
+      flakes.hold(room === 1);
+      void rig.moveTo(rooms[room]!, TRAVEL);
+    };
+
+    const listeners = new AbortController();
+    parts.onDispose(() => listeners.abort());
+    const {signal} = listeners;
+
+    let down: {x: number; y: number; moved: boolean} | undefined;
+    canvas.addEventListener(
+      'pointerdown',
+      (event: PointerEvent) => {
+        if (event.button !== 0) return;
+        down = {x: event.clientX, y: event.clientY, moved: false};
+        canvas.setPointerCapture(event.pointerId);
+      },
+      {signal},
+    );
+    canvas.addEventListener(
+      'pointermove',
+      (event: PointerEvent) => {
+        if (down === undefined) return;
+        if (!down.moved && Math.hypot(event.clientX - down.x, event.clientY - down.y) < CLICK_SLOP) return;
+        down.moved = true;
+        yaw -= event.movementX * LOOK_SPEED;
+        pitch = Math.max(-1.2, Math.min(1.2, pitch - event.movementY * LOOK_SPEED));
+        rig.look({yaw, pitch});
+      },
+      {signal},
+    );
+    canvas.addEventListener(
+      'pointerup',
+      () => {
+        if (down !== undefined && !down.moved) travel();
+        down = undefined;
+      },
+      {signal},
+    );
+    canvas.addEventListener('pointercancel', () => (down = undefined), {signal});
+    window.addEventListener(
+      'keydown',
+      (event: KeyboardEvent) => {
+        if (ignoredKey(event) || event.repeat) return;
+        if (event.code === 'Space' || event.code === 'Enter') {
+          travel();
+          event.preventDefault();
+        }
+      },
+      {signal},
+    );
+
+    preview.ready(display);
+
+    Object.assign(window, {director, rig, flakes});
+  });
+
+  await display.start();
+
+  Object.assign(window, {display});
+</script>

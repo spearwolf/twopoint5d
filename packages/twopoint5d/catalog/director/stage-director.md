@@ -16,7 +16,7 @@ exports:
   - StageDirectorShapeSlot
   - StagePrecompileOptions
 builds: [adventure-escape-room, menus-and-screens]
-demos: [stage-transitions-game-menu, stage-post-process-etching, camera-rig-into-the-map]
+demos: [stage-transitions-game-menu, stage-post-process-etching, camera-rig-into-the-map, drawing-on-demand]
 guide:
   - stages.md#stage-transitions
   - stages.md#from-the-menu-into-the-game
