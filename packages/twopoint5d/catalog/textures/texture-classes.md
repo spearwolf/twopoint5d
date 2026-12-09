@@ -37,7 +37,7 @@ variants:
     description: "`nearest` and `no-mipmaps` for ids, a palette or a lookup table."
 handRolled:
   - pattern: '=\s*RepeatWrapping\b|\.(colorSpace|magFilter|minFilter)\s*=[^=]'
-    says: texture options set by hand
+    says: texture options set by hand — a canvas texture takes the classes too
     hit: 'map.wrapS = map.wrapT = RepeatWrapping;'
     miss: 'import {RepeatWrapping, SRGBColorSpace} from ''three'';'
 ---
@@ -54,6 +54,8 @@ the same option, the narrower one has the last word.
   colour space otherwise.
 - A floor or a road tiled along both axes and sharp at a grazing angle.
 - A palette or a lookup table read texel for texel, without mip levels that only take memory.
+- A canvas drawn at run time — a font page, a HUD, a gradient —: `TextureFactory#create()` takes an
+  image, a canvas or a video, and the classes of the call apply to each alike.
 
 ## Not for
 
