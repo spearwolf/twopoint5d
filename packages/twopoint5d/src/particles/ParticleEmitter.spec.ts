@@ -1,4 +1,7 @@
-import {Group, Object3D, Texture} from 'three/webgpu';
+import {Group, Object3D, PerspectiveCamera, Texture} from 'three/webgpu';
+import {prepareSpriteFrame} from '../sprites/features/AtlasFrame.js';
+import {TextureAtlas} from '../texture/TextureAtlas.js';
+import {TextureCoords} from '../texture/TextureCoords.js';
 import {afterEach, describe, expect, test, vi} from 'vitest';
 import {capacityOf} from './capacityOf.js';
 import {ParticleEmitter, type ParticleEmitterOptions} from './ParticleEmitter.js';
@@ -349,5 +352,217 @@ describe('ParticleEmitter', () => {
       emitter.origin = 3 as never;
     }).toThrow(/^ParticleEmitter: origin must be an Object3D, got 3/);
     expect(emitter.origin).toBe(origin);
+  });
+
+  describe('a splash', () => {
+    const def: ParticleDef = {
+      burst: {count: 1},
+      life: 10,
+      size: 0.1,
+      gravity: -1,
+      splash: {drop: 0.5, count: 3, size: 0.05, life: 1, speed: 1},
+    };
+
+    test('a particle that has fallen its drop turns into droplets where it landed', () => {
+      const emitter = make(def);
+      emitter.fire();
+      emitter.step(0.9); // fallen ½·1·0.81 = 0.405
+      expect(emitter.alive).toBe(1);
+      emitter.step(0.1); // fallen 0.5
+      expect(emitter.alive).toBe(3);
+      for (let slot = 0; slot < 3; slot++) {
+        expect(read(emitter, 'instancePosition', slot, 1)).toBeCloseTo(-0.5, 5);
+      }
+    });
+
+    test('droplets leave against the gravity, and never splash again', () => {
+      const emitter = make(def);
+      emitter.fire();
+      emitter.step(1);
+      const y0 = [0, 1, 2].map((slot) => read(emitter, 'instancePosition', slot, 1));
+      const dt = 0.01;
+      emitter.step(dt);
+      for (let slot = 0; slot < 3; slot++) {
+        // the rise of a droplet, the fall of the gravity taken out
+        const rise = read(emitter, 'instancePosition', slot, 1) - y0[slot]! + 0.5 * dt * dt;
+        expect(rise).toBeGreaterThanOrEqual(-1e-6);
+      }
+      let most = 0;
+      for (let i = 0; i < 200; i++) {
+        emitter.step(0.01);
+        most = Math.max(most, emitter.alive);
+      }
+      expect(most).toBe(3);
+      expect(emitter.alive).toBe(0);
+    });
+
+    test('thinned by share, never to none', () => {
+      const emitter = make(def);
+      emitter.share = 0.1;
+      emitter.fire();
+      emitter.step(1);
+      expect(emitter.alive).toBe(1);
+    });
+  });
+
+  describe('origin', () => {
+    test('a particle is born at the world position of the origin, in the space of the emitter, and stays there', () => {
+      const scene = new Group();
+      const emitter = make({rate: 1, life: 10, size: 1});
+      emitter.position.x = 1;
+      const origin = new Object3D();
+      origin.position.x = 5;
+      scene.add(emitter, origin);
+      emitter.origin = origin;
+      emitter.hold(true);
+      emitter.step(1);
+      expect(read(emitter, 'instancePosition', 0, 0)).toBeCloseTo(4, 6);
+      origin.position.x = 9;
+      emitter.step(1);
+      expect(read(emitter, 'instancePosition', 0, 0)).toBeCloseTo(4, 6);
+      expect(read(emitter, 'instancePosition', 1, 0)).toBeCloseTo(8, 6);
+    });
+  });
+
+  describe('frames', () => {
+    const atlas = new TextureAtlas<unknown>();
+    const root = new TextureCoords(0, 0, 64, 64);
+    atlas.add('a', new TextureCoords(root, 0, 0, 16, 16));
+    // trimmed by the packer: 16 × 16 of a picture of 16 × 32
+    atlas.add('b', new TextureCoords(root, 16, 0, 16, 16), {
+      spriteSourceSize: {x: 0, y: 8, w: 16, h: 16},
+      sourceSize: {w: 16, h: 32},
+    });
+    const coordsOf = (name: string) => prepareSpriteFrame(atlas.frame(name)!).texCoords;
+    const texCoordsAt = (emitter: ParticleEmitter, slot: number) => [0, 1, 2, 3].map((c) => read(emitter, 'texCoords', slot, c));
+    const near = (values: number[], expected: readonly number[]) =>
+      values.forEach((value, i) => {
+        expect(value).toBeCloseTo(expected[i]!, 6);
+      });
+
+    test('steps through its frames at fps, in a loop', () => {
+      const emitter = make({burst: {count: 1}, life: 10, size: 1, frames: ['a', 'b'], fps: 1}, {atlas});
+      emitter.fire();
+      emitter.step(0.5);
+      near(texCoordsAt(emitter, 0), coordsOf('a'));
+      emitter.step(1);
+      near(texCoordsAt(emitter, 0), coordsOf('b'));
+      emitter.step(1);
+      near(texCoordsAt(emitter, 0), coordsOf('a'));
+    });
+
+    test('spreads its frames once over the life without fps', () => {
+      const emitter = make({burst: {count: 1}, life: 2, size: 1, frames: ['a', 'b']}, {atlas});
+      emitter.fire();
+      emitter.step(0.9);
+      near(texCoordsAt(emitter, 0), coordsOf('a'));
+      emitter.step(0.2);
+      near(texCoordsAt(emitter, 0), coordsOf('b'));
+    });
+
+    test('keeps the aspect of the untrimmed picture, and writes its trim', () => {
+      const emitter = make({burst: {count: 1}, life: 1, size: 1, frame: 'b'}, {atlas});
+      emitter.fire();
+      emitter.step(0.1);
+      expect(read(emitter, 'quadSize', 0, 0)).toBeCloseTo(0.5, 6);
+      expect(read(emitter, 'quadSize', 0, 1)).toBeCloseTo(1, 6);
+      near(
+        [0, 1, 2, 3].map((c) => read(emitter, 'texTrim', 0, c)),
+        prepareSpriteFrame(atlas.frame('b')!).texTrim,
+      );
+    });
+
+    test('shows the first frame of the atlas without frame or frames', () => {
+      const emitter = make({burst: {count: 1}, life: 1, size: 1}, {atlas});
+      emitter.fire();
+      emitter.step(0.1);
+      near(texCoordsAt(emitter, 0), coordsOf('a'));
+    });
+
+    test('a droplet shows the frame of the splash', () => {
+      const emitter = make(
+        {
+          burst: {count: 1},
+          life: 10,
+          size: 1,
+          frame: 'a',
+          gravity: -1,
+          splash: {drop: 0.5, count: 1, size: 1, life: 1, speed: 0, frame: 'b'},
+        },
+        {atlas},
+      );
+      emitter.fire();
+      emitter.step(1);
+      expect(emitter.alive).toBe(1);
+      near(texCoordsAt(emitter, 0), coordsOf('b'));
+    });
+
+    test('refuses a frame the atlas does not have, and frames without an atlas', () => {
+      expect(() => make({rate: 1, life: 1, size: 1, frame: 'nope'}, {atlas})).toThrow(
+        /^new ParticleEmitter\(\): frame "nope" is no frame of the atlas, its frames are: "a", "b"/,
+      );
+      expect(() => make({rate: 1, life: 1, size: 1, frames: ['a']})).toThrow(
+        /^new ParticleEmitter\(\): frames name frames of an atlas, and the options have no atlas/,
+      );
+    });
+  });
+
+  describe('the draw order', () => {
+    // older particles have flown farther along +z
+    const def: ParticleDef = {rate: 10, life: 10, size: 1, velocity: [0, 0, 1]};
+    const zs = (emitter: ParticleEmitter) =>
+      Array.from({length: emitter.alive}, (_, slot) => read(emitter, 'instancePosition', slot, 2));
+
+    test('without a camera, in the order they were born, the newest last', () => {
+      const emitter = make(def);
+      emitter.hold(true);
+      steps(emitter, 5, 0.1);
+      const z = zs(emitter);
+      expect(z.length).toBe(5);
+      expect([...z].sort((p, q) => q - p)).toEqual(z);
+    });
+
+    test('with a camera, back to front as it sees them', () => {
+      const emitter = make(def);
+      const camera = new PerspectiveCamera();
+      camera.position.z = 10;
+      camera.updateMatrixWorld();
+      emitter.hold(true);
+      for (let i = 0; i < 5; i++) emitter.step(0.1, camera);
+      const z = zs(emitter);
+      expect([...z].sort((p, q) => p - q)).toEqual(z);
+    });
+  });
+
+  test('two emitters of one seed write the same buffers', () => {
+    const def: ParticleDef = {
+      rate: 20,
+      life: [0.5, 1],
+      size: [0.1, 0.3],
+      grow: 2,
+      area: [1, 1, 1],
+      velocity: [0, 1, 0],
+      spread: [0.5, 0.5, 0.5],
+      gravity: -2,
+      spin: 1,
+      fade: [0.2, 0.3],
+      splash: {drop: 0.2, count: 2, size: 0.05, life: 0.3, speed: 1},
+    };
+    const one = make(def, {random: seeded(7)});
+    const two = make(def, {random: seeded(7)});
+    one.hold(true);
+    two.hold(true);
+    for (let i = 0; i < 30; i++) {
+      one.step(1 / 30);
+      two.step(1 / 30);
+    }
+    expect(one.alive).toBeGreaterThan(0);
+    for (const name of ['instancePosition', 'quadSize', 'rotation', 'fade']) {
+      const record = (emitter: ParticleEmitter) => {
+        const buffer = emitter.mesh.spritePool!.buffer;
+        return buffer.buffers.get(buffer.bufferAttributes.get(name)!.bufferName)!.typedArray;
+      };
+      expect(record(one)).toEqual(record(two));
+    }
   });
 });

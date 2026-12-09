@@ -1,10 +1,13 @@
-import {type Camera, Group, type Object3D, type Texture, Vector3} from 'three/webgpu';
+import {type Camera, Group, Matrix4, type Object3D, type Texture, Vector3} from 'three/webgpu';
 import type {Motion} from '../display/FramePacer.js';
 import {FeatureSprites} from '../sprites/FeatureSprites/FeatureSprites.js';
+import {prepareSpriteFrame} from '../sprites/features/AtlasFrame.js';
 import type {FeatureSpritesMaterialParameters} from '../sprites/FeatureSprites/FeatureSpritesMaterial.js';
-import {TextureAtlas} from '../texture/TextureAtlas.js';
+import {TextureAtlas, type TextureAtlasFrame} from '../texture/TextureAtlas.js';
 import {assertWholeNumber} from '../utils/assertWholeNumber.js';
 import {describeValue} from '../utils/describeValue.js';
+import {isFiniteNumber} from '../utils/isFiniteNumber.js';
+import {isObject} from '../utils/isObject.js';
 import {isObject3D} from '../utils/isObject3D.js';
 import {isRecord} from '../utils/isRecord.js';
 import type {AttributeBuffer} from '../vertex-objects/VertexObjectBuffer.js';
@@ -17,7 +20,7 @@ export interface ParticleEmitterOptions {
   /** The texture the particles are drawn from: the `colorMap` of the mesh. It stays the caller's. */
   texture: Texture;
   /** The frames `frame`, `frames` and `splash.frame` of the def name. It stays the caller's. */
-  atlas?: TextureAtlas;
+  atlas?: TextureAtlas<unknown>;
   /** Names the emitter in messages: `ParticleEmitter "breath": …`. */
   name?: string;
   /** The most particles alive at once, a whole number of 1 or more; default `capacityOf(def)`. */
@@ -105,6 +108,23 @@ export class ParticleEmitter extends Group {
   readonly #size: Float64Array;
   readonly #angle: Float64Array;
   readonly #spin: Float64Array;
+  readonly #droplet: Uint8Array;
+
+  // where the particles of a step landed, to be turned into droplets once the living are kept
+  readonly #landed: Float64Array;
+
+  // the frames, prepared once: tex coords, diagonal flip and trim, nine numbers a frame; the aspect of
+  // each untrimmed picture, NaN for the whole texture, whose picture may arrive later
+  readonly #frames: Float64Array;
+  readonly #aspects: Float64Array;
+  // the frames of a particle are 0 … #particleFrames − 1; a droplet shows #dropletFrame
+  readonly #particleFrames: number;
+  readonly #dropletFrame: number;
+
+  // the draw order of a step with a camera: the view z of each particle, and the particles by it
+  readonly #keys: Float64Array;
+  readonly #order: Uint32Array;
+  readonly #view = new Matrix4();
 
   // the point particles of a step are born at, in the local space of the emitter
   readonly #at = new Vector3();
@@ -143,6 +163,16 @@ export class ParticleEmitter extends Group {
     this.#size = new Float64Array(n);
     this.#angle = new Float64Array(n);
     this.#spin = new Float64Array(n);
+    this.#droplet = new Uint8Array(n);
+    this.#landed = new Float64Array(n * 3);
+    this.#keys = new Float64Array(n);
+    this.#order = new Uint32Array(n);
+
+    const frames = framesOf(checked, opts.atlas, where);
+    this.#particleFrames = frames.particleFrames;
+    this.#dropletFrame = frames.dropletFrame;
+    this.#frames = frames.prepared;
+    this.#aspects = frames.aspects;
 
     const material = opts.material;
     this.mesh = new FeatureSprites(ParticleKind, {
@@ -270,7 +300,8 @@ export class ParticleEmitter extends Group {
 
     this.#ageAndMove(deltaSeconds);
     this.#emit(deltaSeconds);
-    this.#write();
+    this.#land();
+    this.#write(camera);
 
     const drawnBefore = this.#drawn;
     const cleared = this.#cleared;
@@ -334,6 +365,48 @@ export class ParticleEmitter extends Group {
     this.#count = kept;
   }
 
+  // takes every particle that has fallen its drop — the newborn of this step among them — and births
+  // the droplets where it landed, after the living, so the order of birth holds
+  #land(): void {
+    const splash = this.#def.splash;
+    if (splash === undefined) return;
+    const gravity = this.#def.gravity;
+    const gx = gravity[0];
+    const gy = gravity[1];
+    const gz = gravity[2];
+    // the unit vector of the gravity, along which a particle falls its drop; a splash has a gravity
+    const gl = Math.hypot(gx, gy, gz);
+    const ux = gx / gl;
+    const uy = gy / gl;
+    const uz = gz / gl;
+    const pos = this.#pos;
+    const born = this.#born;
+    const landed = this.#landed;
+    let landings = 0;
+    let kept = 0;
+    for (let i = 0; i < this.#count; i++) {
+      const j = i * 3;
+      if (this.#droplet[i] === 0) {
+        const fallen = (pos[j]! - born[j]!) * ux + (pos[j + 1]! - born[j + 1]!) * uy + (pos[j + 2]! - born[j + 2]!) * uz;
+        if (fallen >= splash.drop) {
+          const l = landings++ * 3;
+          landed[l] = pos[j]!;
+          landed[l + 1] = pos[j + 1]!;
+          landed[l + 2] = pos[j + 2]!;
+          continue;
+        }
+      }
+      if (kept !== i) this.#move(i, kept);
+      kept++;
+    }
+    this.#count = kept;
+    const count = this.#thinned(splash.count);
+    for (let k = 0; k < landings; k++) {
+      const l = k * 3;
+      for (let d = 0; d < count; d++) this.#birthDroplet(landed[l]!, landed[l + 1]!, landed[l + 2]!, ux, uy, uz);
+    }
+  }
+
   // moves position and velocity of particle i on by dt under the gravity, exactly for a constant gravity
   #advance(i: number, dt: number, gx: number, gy: number, gz: number): void {
     const pos = this.#pos;
@@ -361,6 +434,7 @@ export class ParticleEmitter extends Group {
     this.#size[to] = this.#size[from]!;
     this.#angle[to] = this.#angle[from]!;
     this.#spin[to] = this.#spin[from]!;
+    this.#droplet[to] = this.#droplet[from]!;
   }
 
   // births what the hold, the puffs and a burst ask for in this step, each aged by the rest of the step
@@ -422,20 +496,63 @@ export class ParticleEmitter extends Group {
     return min + (max - min) * this.#random();
   }
 
+  // the slot of a new particle, or -1 where the capacity is full — said once
+  #claim(): number {
+    if (this.#count < this.capacity) return this.#count++;
+    if (!this.#warnedFull) {
+      this.#warnedFull = true;
+      // biome-ignore lint/suspicious/noConsole: the warning to the developer is the point
+      console.warn(
+        `${this.#subject()}: a particle found no room in the capacity of ${this.capacity} and was dropped — give the option capacity a larger number`,
+      );
+    }
+    return -1;
+  }
+
+  // births a droplet where a particle landed, leaving in a random direction against the gravity (ux, uy, uz)
+  #birthDroplet(x: number, y: number, z: number, ux: number, uy: number, uz: number): void {
+    const i = this.#claim();
+    if (i < 0) return;
+    const def = this.#def;
+    const splash = def.splash!;
+    const random = this.#random;
+    let dx = 2 * random() - 1;
+    let dy = 2 * random() - 1;
+    let dz = 2 * random() - 1;
+    let length = Math.hypot(dx, dy, dz);
+    if (length === 0) {
+      dx = -ux;
+      dy = -uy;
+      dz = -uz;
+      length = 1;
+    }
+    // into the half space against the gravity
+    const side = dx * ux + dy * uy + dz * uz > 0 ? -1 : 1;
+    const speed = (splash.speed * side) / length;
+    const j = i * 3;
+    this.#pos[j] = x;
+    this.#pos[j + 1] = y;
+    this.#pos[j + 2] = z;
+    this.#born[j] = x;
+    this.#born[j + 1] = y;
+    this.#born[j + 2] = z;
+    this.#vel[j] = dx * speed;
+    this.#vel[j + 1] = dy * speed;
+    this.#vel[j + 2] = dz * speed;
+    this.#life[i] = this.#between(splash.lifeMin, splash.lifeMax);
+    this.#size[i] = this.#between(splash.sizeMin, splash.sizeMax);
+    const spin = def.spin * (2 * random() - 1);
+    this.#spin[i] = spin;
+    this.#angle[i] = def.spin > 0 ? random() * 2 * Math.PI : 0;
+    this.#age[i] = 0;
+    this.#droplet[i] = 1;
+  }
+
   // births a particle at the origin of the step, aged `age` already
   #birth(age: number): void {
-    if (this.#count >= this.capacity) {
-      if (!this.#warnedFull) {
-        this.#warnedFull = true;
-        // biome-ignore lint/suspicious/noConsole: the warning to the developer is the point
-        console.warn(
-          `${this.#subject()}: a particle found no room in the capacity of ${this.capacity} and was dropped — give the option capacity a larger number`,
-        );
-      }
-      return;
-    }
+    const i = this.#claim();
+    if (i < 0) return;
     const def = this.#def;
-    const i = this.#count++;
     const j = i * 3;
     const random = this.#random;
     const pos = this.#pos;
@@ -457,11 +574,50 @@ export class ParticleEmitter extends Group {
     this.#spin[i] = spin;
     this.#angle[i] = def.spin > 0 ? random() * 2 * Math.PI + spin * age : 0;
     this.#age[i] = age;
+    this.#droplet[i] = 0;
     this.#advance(i, age, def.gravity[0], def.gravity[1], def.gravity[2]);
   }
 
+  // the particles in the order to draw them, back to front as `camera` sees them, into #order
+  #sort(camera: Camera): void {
+    const n = this.#count;
+    const keys = this.#keys;
+    const order = this.#order;
+    const pos = this.#pos;
+    camera.updateMatrixWorld();
+    this.mesh.updateWorldMatrix(true, false);
+    const e = this.#view.multiplyMatrices(camera.matrixWorldInverse, this.mesh.matrixWorld).elements;
+    for (let i = 0; i < n; i++) {
+      const j = i * 3;
+      // the view z: the farther from the camera, the lower
+      keys[i] = e[2]! * pos[j]! + e[6]! * pos[j + 1]! + e[10]! * pos[j + 2]! + e[14]!;
+      order[i] = i;
+    }
+    // an insertion sort, stable: the order of a step is nearly that of the step before
+    for (let i = 1; i < n; i++) {
+      const at = order[i]!;
+      const key = keys[at]!;
+      let k = i - 1;
+      while (k >= 0 && keys[order[k]!]! > key) {
+        order[k + 1] = order[k]!;
+        k--;
+      }
+      order[k + 1] = at;
+    }
+  }
+
+  // the frame particle i shows at its share t of its life
+  #frameOf(i: number, t: number): number {
+    if (this.#droplet[i] === 1) return this.#dropletFrame;
+    const frames = this.#particleFrames;
+    if (frames <= 1) return 0;
+    const fps = this.#def.fps;
+    if (fps > 0) return Math.floor(this.#age[i]! * fps) % frames;
+    return Math.min(frames - 1, Math.floor(t * frames));
+  }
+
   // writes the living particles into the slots 0 … n − 1 of the mesh and updates it
-  #write(): void {
+  #write(camera: Camera | undefined): void {
     const def = this.#def;
     const pool = this.mesh.spritePool!;
     const n = this.#count;
@@ -491,7 +647,12 @@ export class ParticleEmitter extends Group {
     const faOff = this.#fade.offset;
 
     const image = this.#texture.image as {width?: number; height?: number} | null | undefined;
-    const aspect = image != null && (image.height ?? 0) > 0 ? (image.width ?? 0) / image.height! : 1;
+    const imageAspect = image != null && (image.height ?? 0) > 0 ? (image.width ?? 0) / image.height! : 1;
+    const frames = this.#frames;
+    const aspects = this.#aspects;
+    const sorted = camera !== undefined;
+    if (sorted) this.#sort(camera);
+    const order = this.#order;
     const grow = def.grow - 1;
     const fadeIn = def.fadeIn;
     const fadeOut = def.fadeOut;
@@ -501,8 +662,12 @@ export class ParticleEmitter extends Group {
     const b = def.tint[2];
 
     for (let slot = 0; slot < n; slot++) {
-      const i = slot;
+      const i = sorted ? order[slot]! : slot;
       const t = Math.min(1, this.#age[i]! / this.#life[i]!);
+      const frame = this.#frameOf(i, t);
+      const frameAspect = aspects[frame]!;
+      const aspect = Number.isNaN(frameAspect) ? imageAspect : frameAspect;
+      const f = frame * 9;
       const h = this.#size[i]! * (1 + grow * t);
       let alpha = opacity;
       if (fadeIn > 0 && t < fadeIn) alpha *= t / fadeIn;
@@ -518,16 +683,16 @@ export class ParticleEmitter extends Group {
       size[s + 1] = h;
       rot[slot * rStride + rOff] = this.#angle[i]!;
       const tc = slot * tStride + tOff;
-      tex[tc] = 0;
-      tex[tc + 1] = 0;
-      tex[tc + 2] = 1;
-      tex[tc + 3] = 1;
-      flip[slot * fStride + fOff] = 0;
+      tex[tc] = frames[f]!;
+      tex[tc + 1] = frames[f + 1]!;
+      tex[tc + 2] = frames[f + 2]!;
+      tex[tc + 3] = frames[f + 3]!;
+      flip[slot * fStride + fOff] = frames[f + 4]!;
       const tr = slot * trStride + trOff;
-      trim[tr] = 0;
-      trim[tr + 1] = 0;
-      trim[tr + 2] = 0;
-      trim[tr + 3] = 0;
+      trim[tr] = frames[f + 5]!;
+      trim[tr + 1] = frames[f + 6]!;
+      trim[tr + 2] = frames[f + 7]!;
+      trim[tr + 3] = frames[f + 8]!;
       const c = slot * cStride + cOff;
       color[c] = r;
       color[c + 1] = g;
@@ -542,9 +707,75 @@ export class ParticleEmitter extends Group {
   }
 }
 
+interface Frames {
+  readonly prepared: Float64Array;
+  readonly aspects: Float64Array;
+  readonly particleFrames: number;
+  readonly dropletFrame: number;
+}
+
+// the aspect of the untrimmed picture of a frame: its source size where a packer trimmed it, else its area
+function aspectOf(frame: TextureAtlasFrame<unknown>): number {
+  const data = frame.data;
+  const source = isObject(data) ? data['sourceSize'] : undefined;
+  const w = isObject(source) ? source['w'] : undefined;
+  const h = isObject(source) ? source['h'] : undefined;
+  if (isFiniteNumber(w) && isFiniteNumber(h) && w > 0 && h > 0) return w / h;
+  const {width, height} = frame.coords;
+  if (!(width > 0 && height > 0)) return 1;
+  return frame.coords.flipD ? height / width : width / height;
+}
+
+// the frames the particles and the droplets show, each looked up in the atlas and prepared once
+function framesOf(def: CheckedParticleDef, atlas: TextureAtlas<unknown> | undefined, where: string): Frames {
+  const splashFrame = def.splash?.frame;
+  if (atlas === undefined) {
+    const named =
+      def.def.frame !== undefined ? 'frame names a frame' : def.def.frames !== undefined ? 'frames name frames' : undefined;
+    if (named !== undefined || splashFrame !== undefined) {
+      throw new TypeError(`${where}: ${named ?? 'splash.frame names a frame'} of an atlas, and the options have no atlas`);
+    }
+    // the whole texture, at the aspect of its picture
+    return {
+      prepared: Float64Array.of(0, 0, 1, 1, 0, 0, 0, 0, 0),
+      aspects: Float64Array.of(Number.NaN),
+      particleFrames: 1,
+      dropletFrame: 0,
+    };
+  }
+
+  const lookUp = (name: string, field: string): TextureAtlasFrame<unknown> => {
+    const frame = atlas.frame(name);
+    if (frame !== undefined) return frame;
+    const known = atlas.frameNames().slice(0, 10).map(describeValue).join(', ');
+    throw new RangeError(`${where}: ${field} ${describeValue(name)} is no frame of the atlas, its frames are: ${known}`);
+  };
+  const list: TextureAtlasFrame<unknown>[] = [];
+  if (def.def.frame !== undefined) list.push(lookUp(def.def.frame, 'frame'));
+  else if (def.def.frames !== undefined) def.def.frames.forEach((name, i) => list.push(lookUp(name, `frames[${i}]`)));
+  else {
+    const first = atlas.get(0);
+    if (first === undefined) throw new RangeError(`${where}: the atlas has no frame to show`);
+    list.push(first);
+  }
+  const particleFrames = list.length;
+  if (splashFrame !== undefined) list.push(lookUp(splashFrame, 'splash.frame'));
+
+  const prepared = new Float64Array(list.length * 9);
+  const aspects = new Float64Array(list.length);
+  list.forEach((frame, k) => {
+    const {texCoords, texFlipDiagonal, texTrim} = prepareSpriteFrame(frame);
+    prepared.set(texCoords, k * 9);
+    prepared[k * 9 + 4] = texFlipDiagonal;
+    prepared.set(texTrim, k * 9 + 5);
+    aspects[k] = aspectOf(frame);
+  });
+  return {prepared, aspects, particleFrames, dropletFrame: splashFrame === undefined ? 0 : particleFrames};
+}
+
 interface CheckedOptions {
   readonly texture: Texture;
-  readonly atlas: TextureAtlas | undefined;
+  readonly atlas: TextureAtlas<unknown> | undefined;
   readonly name: string | undefined;
   readonly capacity: number | undefined;
   readonly origin: Object3D | undefined;
@@ -588,7 +819,7 @@ function checkOptions(options: unknown, where: string): CheckedOptions {
   }
   return {
     texture: texture as Texture,
-    atlas: atlas as TextureAtlas | undefined,
+    atlas: atlas as TextureAtlas<unknown> | undefined,
     name: name as string | undefined,
     capacity: capacity as number | undefined,
     origin: origin as Object3D | undefined,
