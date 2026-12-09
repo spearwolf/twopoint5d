@@ -6,6 +6,7 @@
 
 import type {IStageRendererHost, StageRendererHostUnsubscribe} from './IStageRendererHost.js';
 import type {StageRenderer, StageRendererParentType} from './StageRenderer.js';
+import {StageRendererInternals} from './StageRendererTargets.js';
 
 /** @internal */
 export class StageRendererHostLink {
@@ -31,7 +32,7 @@ export class StageRendererHostLink {
 
   /**
    * Makes `host` the holder and subscribes to its resize and frame; answers whether the host took
-   * both subscriptions. What the host or a stage that refuses its size throws goes into `errors`.
+   * its subscriptions. What the host or a stage that refuses its size throws goes into `errors`.
    */
   joinHost(host: IStageRendererHost, errors: unknown[]): boolean {
     this.#holder = host;
@@ -82,7 +83,7 @@ export class StageRendererHostLink {
   // each handle is booked as soon as the host hands it out. A host that throws on
   // either subscription gets back what it handed out and holds nothing of this
   // renderer; its error waits for the caller, and so does the error of a stage that refuses
-  // the size the host handed in while it subscribed. Answers whether the host took both
+  // the size the host handed in while it subscribed. Answers whether the host took them all
   #addToHost(host: IStageRendererHost, errors: unknown[]): boolean {
     // plain locals, no object: nothing is allocated per resize of the host
     let joining = true;
@@ -109,11 +110,17 @@ export class StageRendererHostLink {
         }),
       );
       this.#hostSubscriptions.push(
-        host.onRenderFrame(({renderer, now, deltaTime, frameNo}) => {
-          this.#owner.updateFrame(now, deltaTime, frameNo);
-          this.#owner.renderTo(renderer);
+        host.onRenderFrame((frame) => {
+          StageRendererInternals.frameFromHost(this.#owner, frame);
         }),
       );
+      if (host.onRestart) {
+        this.#hostSubscriptions.push(
+          host.onRestart(() => {
+            StageRendererInternals.restartFromHost(this.#owner);
+          }),
+        );
+      }
     } catch (error) {
       // the size a host handed in goes with the handles: the renderer holds nothing of that host
       errors.push(error);

@@ -27,6 +27,7 @@ import {
   OnStageDispose,
   OnStageRemoved,
 } from '../events.js';
+import type {DisplayEventProps} from '../display/types.js';
 import type {IRenderable} from './IRenderable.js';
 import type {IStage} from './IStage.js';
 import type {IStageRendererHost, StageRendererHostUnsubscribe} from './IStageRendererHost.js';
@@ -4516,5 +4517,120 @@ describe('StageRenderer', () => {
     // internalTargetPool' covers the return. The renderer takes no tile from a factory. The
     // stages arrive through add() and stay the caller's; the render targets it builds are its
     // own, and case (a) covers them.
+  });
+
+  describe('picture changes', () => {
+    class Probe extends StageRenderer {
+      changes = 0;
+      frames = 0;
+      restarts = 0;
+      protected override pictureChanged(): void {
+        this.changes += 1;
+        super.pictureChanged();
+      }
+      protected override frameFromHost(frame: DisplayEventProps): void {
+        this.frames += 1;
+        super.frameFromHost(frame);
+      }
+      protected override restartFromHost(): void {
+        this.restarts += 1;
+      }
+    }
+
+    // reports through a call and answers how often pictureChanged() ran in it
+    function changesIn(probe: Probe, call: () => unknown): number {
+      const before = probe.changes;
+      call();
+      return probe.changes - before;
+    }
+
+    function eventedStage(name: string) {
+      return eventize({name, resize: vi.fn(), updateFrame: vi.fn(), renderTo: vi.fn()});
+    }
+
+    it.each([
+      ['setClearColor()', (p: Probe) => p.setClearColor(new Color(0x123456))],
+      ['clearColor =', (p: Probe) => (p.clearColor = new Color(0x123456))],
+      ['pipeline =', (p: Probe) => (p.pipeline = makePipelineMock() as unknown as RenderPipeline)],
+      ['buildOutputNode =', (p: Probe) => (p.buildOutputNode = () => ({}) as Node)],
+      ['outputRenderTarget =', (p: Probe) => (p.outputRenderTarget = new RenderTarget(4, 4))],
+      ['renderOrder =', (p: Probe) => (p.renderOrder = 'b,a')],
+      ['add()', (p: Probe) => p.add(fakeStage('a'))],
+      ['resize() with a new size', (p: Probe) => p.resize(40, 30)],
+      ['invalidateOutputNode()', (p: Probe) => p.invalidateOutputNode()],
+    ])('%s reports a change', (_name, write) => {
+      const probe = new Probe();
+      expect(changesIn(probe, () => write(probe))).toBeGreaterThanOrEqual(1);
+    });
+
+    it('remove() reports a change', () => {
+      const probe = new Probe();
+      const stage = fakeStage('a');
+      probe.add(stage);
+      expect(changesIn(probe, () => probe.remove(stage))).toBeGreaterThanOrEqual(1);
+    });
+
+    it.each([OnStageAfterCameraChanged, OnStageAfterSceneChanged, 'stageAfterPostProcessChanged', 'stageCameraPlaced'])(
+      'a stage emitting %s reports a change',
+      (event) => {
+        const probe = new Probe();
+        const stage = eventedStage('a');
+        probe.add(stage);
+        expect(changesIn(probe, () => emit(stage, event))).toBeGreaterThanOrEqual(1);
+      },
+    );
+
+    it('resize() to the same size is no change', () => {
+      const probe = new Probe();
+      probe.resize(40, 30, 2);
+      expect(changesIn(probe, () => probe.resize(40, 30, 2))).toBe(0);
+    });
+
+    it("a nested renderer's change reaches its parent", () => {
+      const parent = new Probe();
+      const child = new Probe();
+      parent.add(child);
+      const before = parent.changes;
+      child.setClearColor(new Color(0x654321));
+      expect(parent.changes).toBeGreaterThan(before);
+    });
+
+    it('a host frame goes through frameFromHost()', () => {
+      const host = makeHost();
+      const probe = new Probe(host);
+      const stage = fakeStage('a');
+      probe.add(stage);
+      host._emitFrame(1, 0.5, 3);
+      expect(probe.frames).toBe(1);
+      expect(stage.updateFrame).toHaveBeenCalledWith(1, 0.5, 3);
+      expect(stage.renderTo).toHaveBeenCalledTimes(1);
+    });
+
+    it('a host with onRestart reaches restartFromHost()', () => {
+      let restart: ((props: any) => unknown) | undefined;
+      const host = {
+        ...makeHost(),
+        onRestart: (h: (props: any) => unknown) => {
+          restart = h;
+          return () => {};
+        },
+      };
+      const probe = new Probe(host as IStageRendererHost);
+      restart?.({});
+      expect(probe.restarts).toBe(1);
+    });
+
+    it('a host without onRestart is taken', () => {
+      const probe = new Probe(makeHost());
+      expect(probe.parent).toBeDefined();
+    });
+
+    it('leaving the host gives the restart subscription back', () => {
+      let given = 0;
+      const host = {...makeHost(), onRestart: () => () => void (given += 1)};
+      const probe = new Probe(host as IStageRendererHost);
+      probe.parent = undefined;
+      expect(given).toBe(1);
+    });
   });
 });

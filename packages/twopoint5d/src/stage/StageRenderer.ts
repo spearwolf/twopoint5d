@@ -3,6 +3,7 @@ import {emitStrict, type EventizedObject, eventize, isEventized, off, on} from '
 import {texture} from 'three/tsl';
 import type {Color, Node, RenderPipeline, RenderTarget, WebGPURenderer} from 'three/webgpu';
 import {isWebGLRenderer} from '../display/isWebGLRenderer.js';
+import type {DisplayEventProps} from '../display/types.js';
 import {
   OnAddToParent,
   OnRemoveFromParent,
@@ -10,6 +11,7 @@ import {
   OnStageAfterCameraChanged,
   OnStageAfterPostProcessChanged,
   OnStageAfterSceneChanged,
+  OnStageCameraPlaced,
   OnStageDispose,
   OnStageRemoved,
   type StageAddedProps,
@@ -187,11 +189,15 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
   }
 
   set clearColor(color: Color | null | undefined) {
+    const previous = this.#clearColor;
+    const wasClearing = this.clear;
     if (color == null) {
       this.#clearColor = null;
+      if (previous !== null) this.pictureChanged();
     } else {
       this.#clearColor = color;
       this.clear = true;
+      if (previous !== color || !wasClearing) this.pictureChanged();
     }
   }
 
@@ -235,6 +241,7 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
     this.#clearColor = color;
     this.clearAlpha = alpha;
     this.clear = true;
+    this.pictureChanged();
     return this;
   }
 
@@ -270,6 +277,7 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
    */
   set renderOrder(order: string | undefined) {
     if (this.#order.set(order)) {
+      this.pictureChanged();
       this.#composition.markOutputDirty();
       this.#draw.pipelineChildrenChanged();
       this.#order.warnAboutSharedNames(
@@ -488,6 +496,7 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
     this.#width = width;
     this.#height = height;
     this.#pixelRatio = ratio;
+    if (prevWidth !== width || prevHeight !== height || prevPixelRatio !== ratio) this.pictureChanged();
 
     const refusedByRenderTarget: unknown[] = [];
 
@@ -622,6 +631,7 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
       }
       const previousMode = this.#renderMode();
       this.#pipeline = pipeline;
+      this.pictureChanged();
       // a pipeline arrives with an outputNode of its own; the next render writes this renderer's into it
       this.#modeInputChanged(previousMode);
     }
@@ -650,6 +660,7 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
   }
 
   set outputRenderTarget(target: RenderTarget | undefined) {
+    if (this.#outputRenderTarget !== target) this.pictureChanged();
     this.#outputRenderTarget = target;
     // a nested renderer with a pipeline and without a target of its own covers what its parent drew
     this.#pipelineChildChanged();
@@ -708,6 +719,7 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
       }
       const previousMode = this.#renderMode();
       this.#buildOutputNode = buildOutputNode;
+      this.pictureChanged();
       this.#modeInputChanged(previousMode);
     }
   }
@@ -802,6 +814,8 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
     StageRendererInternals.setPassTargetScale = (renderer, scale) => {
       renderer.#targets.scale = scale;
     };
+    StageRendererInternals.frameFromHost = (renderer, frame) => renderer.frameFromHost(frame);
+    StageRendererInternals.restartFromHost = (renderer) => renderer.restartFromHost();
     StageRendererDrawInternals.renderStage = (owner, stageItem, renderer) => owner.renderStage(stageItem, renderer);
     StageRendererDrawInternals.shouldRenderPass = (owner, child) => owner.shouldRenderPass(child);
     StageRendererDrawInternals.renderToCurrentTarget = (child, renderer) => child.renderToCurrentTarget(renderer);
@@ -812,8 +826,33 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
     StageRendererDrawInternals.clearColorOf = (owner) => owner.#clearColor;
   }
 
+  /**
+   * The host's frame: `updateFrame()`, then `renderTo()` into the renderer the host hands in. A
+   * subclass that decides whether a frame draws overrides it. Not part of the public API; the
+   * host link of a renderer calls it.
+   */
+  protected frameFromHost(frame: DisplayEventProps): void {
+    this.updateFrame(frame.now, frame.deltaTime, frame.frameNo);
+    this.renderTo(frame.renderer);
+  }
+
+  /** The host's restart — it resumes after a pause, say. Does nothing by default. Not part of the public API. */
+  protected restartFromHost(): void {}
+
+  /**
+   * Called wherever the picture of this renderer changes: a write to a property that shapes it,
+   * a stage that comes or goes or announces a new camera, scene, post-process or camera placement,
+   * a resize to another size. Forwards to the renderer that holds this one, and does nothing
+   * without one. Not part of the public API; it can run on every frame and allocates nothing.
+   */
+  protected pictureChanged(): void {
+    const parent = this.#hostLink.holder;
+    if (parent instanceof StageRenderer) parent.pictureChanged();
+  }
+
   /** Invalidate the cached `pipeline.outputNode`; the next render rebuilds it, in either pipeline mode. */
   invalidateOutputNode(): void {
+    this.pictureChanged();
     this.#composition.markOutputDirty();
     this.#wholePicture.forgetOutputNode();
   }
@@ -1189,6 +1228,7 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
     }
 
     this.#stages.push(item);
+    this.pictureChanged();
     this.#order.warnAboutSharedNames(this.#stages, [stage.name]);
     this.#order.invalidate();
     this.#composition.markOutputDirty();
@@ -1203,17 +1243,22 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
         stage,
         [OnStageAfterCameraChanged, OnStageAfterSceneChanged, OnStageAfterPostProcessChanged],
         () => {
+          this.pictureChanged();
           this.#composition.checkPasses();
           // a new post-process of a Stage2D comes through here; a new camera or scene checks once as well
           this.#draw.pipelineChildrenChanged();
         },
       );
       // a disposed stage has no pass node left to give: the renderer lets go of it on the spot
+      // a camera placed anew moves the picture without a new camera; nothing else is asked of it, as it
+      // can come with every frame
+      const unsubscribePlaced = on(stage, OnStageCameraPlaced, () => this.pictureChanged());
       const unsubscribeDispose = on(stage, OnStageDispose, () => {
         this.remove(stage);
       });
       this.#stageSubscriptions.set(stage, () => {
         unsubscribeChanges();
+        unsubscribePlaced();
         unsubscribeDispose();
       });
     }
@@ -1262,6 +1307,7 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
     const index = this.#getIndex(stage);
     if (index !== -1) {
       this.#stages.splice(index, 1);
+      this.pictureChanged();
       this.#stageSubscriptions.get(stage)?.();
       this.#stageSubscriptions.delete(stage);
       this.#order.invalidate();

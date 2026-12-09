@@ -27,6 +27,12 @@ export interface IStageRendererHost {
   onResize: StageRendererHostEventHandler;
   onRenderFrame: StageRendererHostEventHandler;
   /**
+   * Optional: the host's restart — the moment it resumes after a pause, say. A renderer that
+   * finds the member subscribes to it like to the other two and gives the subscription up
+   * with them; a host without it is taken as it is.
+   */
+  onRestart?: StageRendererHostEventHandler;
+  /**
    * `true` once the host has been disposed, as `Display#isDisposed` answers. A `StageRenderer`
    * refuses a host that answers `true` here; a host without the member counts as alive.
    */

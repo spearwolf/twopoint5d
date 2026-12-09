@@ -7,6 +7,7 @@
 // classes of the stage module.
 
 import {RenderTarget, type WebGPURenderer} from 'three/webgpu';
+import type {DisplayEventProps} from '../display/types.js';
 import {unfilledInternal} from '../utils/unfilledInternal.js';
 import type {StageRenderer} from './StageRenderer.js';
 import type {StageRenderTargetPool} from './StageRenderTargetPool.js';
@@ -19,8 +20,14 @@ import type {StageRenderTargetPool} from './StageRenderTargetPool.js';
 export const StageRendererInternals: {
   /** Sets the {@link StageRendererTargets.scale} of the pass target of `renderer`; the caller checks the value. */
   setPassTargetScale(renderer: StageRenderer, scale: number): void;
+  /** Hands the frame of the host to `StageRenderer#frameFromHost()`. */
+  frameFromHost(renderer: StageRenderer, frame: DisplayEventProps): void;
+  /** Hands the restart of the host to `StageRenderer#restartFromHost()`. */
+  restartFromHost(renderer: StageRenderer): void;
 } = {
   setPassTargetScale: unfilledInternal('StageRendererInternals.setPassTargetScale()'),
+  frameFromHost: unfilledInternal('StageRendererInternals.frameFromHost()'),
+  restartFromHost: unfilledInternal('StageRendererInternals.restartFromHost()'),
 };
 
 export class StageRendererTargets {
