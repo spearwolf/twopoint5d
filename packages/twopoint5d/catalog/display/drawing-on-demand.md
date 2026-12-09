@@ -2,7 +2,7 @@
 id: drawing-on-demand
 title: Drawing on demand
 topic: display
-since: unreleased
+since: 0.26.0
 exports: [FramePacer, FramePacerOptions, FramePacerSource, FrameStep, Motion, untilSettled]
 builds: [adventure-escape-room, strategy-2-5d, website-visual]
 demos: [stage-art-aseprite, stage-art-depth, stage-art-machine]

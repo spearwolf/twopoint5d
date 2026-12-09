@@ -2,7 +2,7 @@
 id: camera-flight
 title: Flights across a transition — one camera through two worlds
 topic: camera
-since: unreleased
+since: 0.26.0
 exports: [CameraFlight, CameraFlightOptions]
 builds: [strategy-2-5d, website-visual]
 demos: [camera-rig-into-the-map]

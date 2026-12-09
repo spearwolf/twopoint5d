@@ -2,7 +2,7 @@
 id: camera-projection
 title: Looking through a camera — the cameras of a .glb
 topic: stages
-since: unreleased
+since: 0.26.0
 exports: [CameraProjection, CameraProjectionFit, CameraProjectionSpecs]
 assets: [gltf-model]
 builds: [adventure-escape-room, website-visual]

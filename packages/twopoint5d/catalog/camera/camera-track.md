@@ -2,7 +2,7 @@
 id: camera-track
 title: Camera tracks — a camera set by a progress from 0 to 1
 topic: camera
-since: unreleased
+since: 0.26.0
 exports: [CameraTrackKey, CameraLerpOptions]
 assets: [gltf-model]
 builds: [website-visual]

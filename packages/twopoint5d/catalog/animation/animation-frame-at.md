@@ -2,7 +2,7 @@
 id: animation-frame-at
 title: The frame of an animation at a time
 topic: animation
-since: unreleased
+since: 0.26.0
 exports: [animationFrameAt, AnimationTiming]
 builds: [character-in-a-level]
 demos: [stage-art-machine, stage-art-layer-files]

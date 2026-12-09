@@ -2,7 +2,7 @@
 id: stage-post-process
 title: An effect on one stage — a look of its own
 topic: masks-and-post-process
-since: unreleased
+since: 0.26.0
 exports:
   - StagePostProcess
   - StagePostProcessInput

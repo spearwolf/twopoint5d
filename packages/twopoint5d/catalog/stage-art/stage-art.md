@@ -2,7 +2,7 @@
 id: stage-art
 title: Stage art — a painted scene, layer by layer, on a stage
 topic: stage-art
-since: unreleased
+since: 0.26.0
 exports:
   - StageArt
   - StageArtOptions

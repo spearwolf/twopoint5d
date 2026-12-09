@@ -2,7 +2,7 @@
 id: camera-rig
 title: The camera rig — viewpoints, moves and lock-ons
 topic: camera
-since: unreleased
+since: 0.26.0
 exports: [CameraRig, CameraRigOptions, CameraMoveOptions, CameraTarget, CameraPose]
 assets: [gltf-model]
 builds: [adventure-escape-room, strategy-2-5d, parallax-scroller, website-visual]

@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-09
+
+This release ships an agent package inside the npm package — `CAPABILITIES.md`, the feature
+catalog, the guides and the skill `using-twopoint5d` for coding agents —, and brings `CameraRig`,
+which moves the camera of a `Stage2D` through poses, tracks and flights across a transition of a
+`StageDirector`, `CameraProjection` for a camera of one's own, `StageArt`, the layers of a painted
+scene on a stage with its art tracks, `Stage2D#postProcess`, an effect on one stage, `FramePacer`,
+which draws on demand, and `animationFrameAt()`. Many calls refuse input they took silently before,
+and the deprecated names and loaders are gone; the Migration Guide at the end of this section walks
+a project through every break.
+
 ### Added
 
 - add the agent package to the files `pnpm build` writes into the npm package: `CAPABILITIES.md`, the capability map generated from the catalog, with one line per feature and its entry and exports; `catalog/`, the entries with `topics.yaml` and `kinds.yaml`; `docs/`, the guides with their images, their links outside the package pointing at GitHub at the tag of the version; and `skills/using-twopoint5d/`, a skill for coding agents whose `README.md` holds the install line. The README of the package has a section "For coding agents" that names them, and the site serves the same map at `https://twopoint5d.dev/llms.txt`

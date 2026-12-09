@@ -2,7 +2,7 @@
 id: art-tracks
 title: Tracks — timelines of poses, and a ramp
 topic: stage-art
-since: unreleased
+since: 0.26.0
 exports: [artTrack, ArtTrack, ArtTrackOptions, ArtKey, rampAt, Easing]
 demos: [stage-art-machine, stage-art-aseprite, stage-art-depth, stage-art-layer-files]
 guide:
