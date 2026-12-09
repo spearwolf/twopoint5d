@@ -442,10 +442,15 @@ director.drawing: StageDirectorDrawing;
 - **`director.frames` always exists.** Every director owns its pacer, in `'continuous'` mode too;
   `drawing` only decides whether the director asks it. A building block registers its frame step the
   same way in both modes, and an app can switch the option without touching a block. `live(stage)`
-  is the freeze state: a step registered for a frozen layer draws nothing (§5.4).
+  is the freeze state: a step registered for a frozen layer draws nothing (§5.4). The steps run from
+  the frames of a host (§7.3): a continuous director under a parent `StageRenderer` is drawn by the
+  parent's `updateFrame()` and `renderTo()`, gets no frame of a host and runs no steps — an app
+  registers them on the director at the top.
 - **`FramePacer#hold(): () => void`** and **`FramePacer#holds`** come with this phase (§7.5).
 - Both options are read once, by the constructor. The pacer is disposed with the director.
 - **Refusals**, in the message format of the library:
+  - `new StageDirector(): the options must be an object, got …` — a `TypeError`, for options that
+    are given and are no object;
   - `new StageDirector(): drawing must be 'continuous' or 'on-demand', got …` — a `TypeError`;
   - `new StageDirector(): verify must be a boolean, got …` — a `TypeError`;
   - `new StageDirector(): verify takes drawing: 'on-demand'` — an `Error`: a director that draws
@@ -456,9 +461,11 @@ A refusal comes before the director holds anything, and the object keeps what it
 
 ### 7.2 On demand needs a host
 
-A director with `drawing: 'on-demand'` refuses a parent `StageRenderer`, in the constructor and in
-the `parent` setter: the parent draws its children every frame anyway, and the steps of the
-director would never run. The message is
+A director with `drawing: 'on-demand'` refuses a parent `StageRenderer`, in the constructor, in the
+`parent` setter and `attach()`, and in `StageRenderer#add()` of the parent — so also as a layer of
+another director: the parent draws its children every frame anyway, and the steps of the director
+would never run. `add()` asks an internal parent guard the director installs on itself
+(`StageRendererInternals.guardParent()`) before the child leaves its holder. The message is
 
 `StageDirector: a director that draws on demand needs a host such as a Display, not a parent StageRenderer`
 
@@ -468,14 +475,17 @@ a `FramePacer` of the app's own.
 
 ### 7.3 The frame of a hosted director
 
-The host link hands every frame of its host to the director (`StageRenderer#frameFromHost()`,
-protected, whose default is `updateFrame()` and then `renderTo(frame.renderer)`). The director
-overrides it:
+The host link hands every frame of its host to the director through `StageRenderer#frameFromHost()`,
+a protected hook phase B adds to the base, whose default is `updateFrame()` and then
+`renderTo(frame.renderer)`. Phase B adds two more protected hooks beside it: `restartFromHost()`
+(§7.4) and `pictureChanged()` (§7.4). None of the three is public API. The director overrides
+`frameFromHost()`:
 
 ```text
 busy = a transition runs
     or frame.renderer is not the renderer drawn last
-    or frame was not emitted by frame.display.frameLoop     // an app's Display#renderFrame()
+    or frame.display.frameLoop.frameNo has not moved         // an app's Display#renderFrame()
+       since the director's last frame
 updateFrame(now, deltaTime, frameNo)                         // always, as in continuous mode
 the steps of the pacer run                                   // the pacer's own listener
 if drawing === 'continuous' or frames.shouldDraw(frame, busy):
@@ -487,8 +497,13 @@ if drawing === 'continuous' or frames.shouldDraw(frame, busy):
   renderer draw — the canvas of a renderer that has not drawn yet is empty.
 - **A frame the loop did not emit** is `Display#renderFrame()`, called by the app for a screenshot
   or a capture. It draws, whatever the pacer says: whoever asks for a frame by hand wants to see
-  one. The director tells the two apart by the props: a frame of the loop has the `frameNo` of
-  `frame.display.frameLoop`. `precompile()` and `SpritePicker#pick()` are no frames (§8.7).
+  one. The director tells the two apart by the loop: a frame the loop emitted has moved
+  `frame.display.frameLoop.frameNo` since the director's last frame, and one in which it has not
+  moved is the app's. The director does not compare `frame.frameNo` with the loop's: `Display`
+  counts its `renderFrame()` calls in its own `frameNo` as well, so after the first screenshot the
+  two would stay apart for good. Props that carry no display with a `frameLoop` — a host of the
+  app's own — count every frame as one of the loop. `precompile()` and `SpritePicker#pick()` are no
+  frames (§8.7).
 - **The steps run before the ask** (§3.3), so what a step moves in frame N is on the canvas with
   frame N. `updateFrame()` runs before both, so a report from one of its listeners counts for the
   same frame (§7.6).
@@ -501,7 +516,8 @@ if drawing === 'continuous' or frames.shouldDraw(frame, busy):
 ### 7.4 What invalidates by itself
 
 The director invalidates for everything it knows about. The mechanism is the same for the whole
-tree of renderers: `StageRenderer` has a protected `pictureChanged()` that every source below calls;
+tree of renderers: `StageRenderer` has a protected `pictureChanged()`, added in phase B, that every
+source below calls;
 by default it forwards to a parent `StageRenderer`, so a nested renderer reaches the director at the
 top, and the director's override is `frames.invalidate()`.
 
@@ -583,8 +599,8 @@ outstanding release of a `hold()` does nothing, and the link that records what e
 ## 8. Phase C — interactions
 
 1. **`AdaptiveResolution`** assumes every frame is drawn: `gpu-time` resolves a timestamp per
-   frame, and a frame that drew has none; `frame-pacing` reads the pace of the frames, and frames
-   that draw nothing are cheap and would push the scale up. The rule:
+   frame, and a frame that drew nothing has none; `frame-pacing` reads the pace of the frames, and
+   frames that draw nothing are cheap and would push the scale up. The rule:
    - **A skipped frame is no sample.** It neither counts toward a window nor resets one: the
      controller returns before it looks at the frame.
    - **`gpu-time`** samples every frame a pacer drew. The GPU time of a drawn frame is valid at any
@@ -596,9 +612,14 @@ outstanding release of a `hold()` does nothing, and the link that records what e
    - **A display without a pacer behaves as today.** A display, a director, a pacer — the controller
      learns what a frame drew from an internal per-display record the pacers write into (the
      pacer of a source links itself to it, `dispose()` and the director that leaves the display cut
-     the link), and reads it once per frame by the `frameNo` of the loop. Two pacers on one display
-     count as drawn when either drew; a pacer that was not asked in this frame counts as no pacer.
-     The record is internal; it is not an API.
+     the link), and reads it once per frame with the `frameNo` of the props of the frame, the one
+     each pacer recorded with its last `shouldDraw()`. Two pacers on one display count as drawn when
+     either drew; a pacer that was not asked in this frame counts as no pacer. The record is
+     internal; it is not an API.
+   - **`frame-pacing` still probes the GPU time.** On a frame drawn after a skip it returns before
+     it judges the pace, but first asks the renderer for a GPU time as on every judged frame: a
+     controller that fell back from `gpu-time` (a renderer that resolved no time for a while) comes
+     back to it with the first valid measurement, the drawn frame of a steady animation included.
 2. **`maxFps`** throttles the loop, the stride throttles draws. The stride is measured on the gaps
    of the frames the loop emits (§5.3), so under `maxFps: 30` a steady animation draws every
    frame. Held by a spec of phase A already.
@@ -645,7 +666,13 @@ It is the constructor option `verify: true`, and only with `drawing: 'on-demand'
   the rounding of the read-back and the noise of a dither; it is no tolerance for a moving layer.
 - **One verification in flight.** A second skipped frame while a read-back is pending starts none.
   **A draw while a verification is pending discards its result**: the reference it compares with
-  is stale, and a warning from a stale comparison would blame a layer that was reported.
+  is stale, and a warning from a stale comparison would blame a layer that was reported. The
+  mechanism is an epoch: every drawn frame, every new size of the targets and `dispose()` bump it,
+  every read-back is tagged with the epoch it started in, and a result of an older epoch is
+  dropped. Every drawn frame captures the references anew, so a skip after a draw whose capture has
+  not resolved finds the read-back pending and starts nothing; a layer with no reference yet is not
+  compared. Before each off-screen draw the target is cleared to transparent black, so the layer
+  draws over nothing, as into its pass target.
 - **Each layer warns once per director**, by name. A second difference of the same layer warns
   nothing; a different layer warns.
 - **Frozen layers and mask stages are not checked.** A frozen layer shows its picture from memory

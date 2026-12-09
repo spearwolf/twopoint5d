@@ -2105,6 +2105,9 @@ left the stack — `hide()` at the end of its transition.
 A state set by hand is yours: the end of a transition with the layer as a source, and the `pop()`
 or `setStack()` that ends a `push()` with `below: 'freeze'`, leave it as it is.
 
+A director that [draws on demand](#drawing-on-demand-1) draws the frame of a freeze and of a `run()`
+by itself, and a frame step registered with a frozen layer asks for no frames.
+
 ### The transition
 
 Every method but `setStack()` answers a `StageTransition`, the instant ones included:
@@ -2252,6 +2255,68 @@ build to the start. The director keeps the shapes `precompile()` compiled and th
 an older one builds again on its next visit, and a draw or a `precompile()` with another renderer
 builds them all again. A transition without an `effect` takes the shared crossfade, so that all of
 them share one shape.
+
+### Drawing on demand
+
+A director draws every frame of its host, also the ten thousandth frame of a title screen on which
+nothing moves. With `drawing: 'on-demand'` it draws a frame only when the picture changed, and the
+canvas keeps the picture of the frame before:
+
+```ts check
+import {Display, OrthographicProjection, Stage2D, StageDirector} from '@spearwolf/twopoint5d';
+
+const display = new Display(document.querySelector('canvas')!);
+const title = new Stage2D(new OrthographicProjection('xy|bottom-left'));
+const level = new Stage2D(new OrthographicProjection('xy|bottom-left'));
+level.name = 'level';
+
+const director = new StageDirector(display, {drawing: 'on-demand'});
+director.show(title);
+
+// the torches of the level answer as a frame step: 30 frames a second while the level runs
+director.frames.onFrame(() => 'steady', level);
+
+window.addEventListener('keydown', (event) => {
+  if (event.code !== 'Enter' || !director.has(title)) return;
+  director.replace(title, level, {duration: 0.8}); // every frame of the fade draws
+});
+
+display.start();
+```
+
+The layers update in every frame, as before; only the draw waits for a reason. The director knows
+these by itself:
+
+| what changes | draws |
+| --- | --- |
+| the stack: `show()`, `hide()`, `replace()`, `push()`, `pop()`, `setStack()`, `add()`, `remove()` | the next frame |
+| a running transition | every frame of it, the one it ends in included |
+| `setMask()` and every change of a mask | the next frame |
+| `freeze()`, `run()`, and the freezes of `push()` and of a transition | the next frame |
+| `setClearColor()`, a new `clearColor`, `pipeline`, `buildOutputNode`, `invalidateOutputNode()`, `outputRenderTarget`, `renderOrder` | the next frame |
+| a `resize()` to another size | the next frame |
+| a new camera, scene or `postProcess` of a stage, and the placement of a `CameraProjection` | the next frame |
+| any of the above inside a `StageRenderer` that is a layer | the next frame: the renderer passes it up to the director |
+| the restart of the host after a pause, a new renderer | that frame |
+| a texture the library loads — `TextureStore`, `TextureResource`, `TextureFactory#load()` and `loadAsync()` | the frame after it arrived |
+| `display.renderFrame()` of your own, for a screenshot | that frame |
+| a frame step that answers `true` or `'steady'`, `frames.invalidate()`, `frames.report()`, a `frames.hold()` | that frame, or the next |
+
+What no row names is yours: a mesh you add, move or hide, a material, a uniform such as `time`, a
+model your own loader brought, a clear color changed in place. Register a frame step for what moves
+over several frames, call `director.frames.invalidate()` for a single change — from a listener of
+`OnStageUpdateFrame` as well, which runs before the director asks, so the frame draws at once.
+
+Every director owns its pacer, `director.frames`, in `'continuous'` mode as well; a step registered
+with a layer counts only while the layer is not frozen. A director that draws on demand needs a
+host — a `Display` or [one of your own](#a-host-of-your-own) — and refuses a parent `StageRenderer`:
+in the constructor, through `parent =` and `attach()`, in the `add()` of the parent and as a layer
+of another director, since the parent would draw it every frame. A director that draws continuously
+under a parent renderer runs no frame steps; register them on the director at the top.
+
+[Drawing on demand](display.md#drawing-on-demand) in the guide of the display has the recipes —
+frame steps, an animation that never ends, `hold()` —, the pitfalls, and the verify mode that warns
+when a skipped frame changed a layer.
 
 ## Stage masks
 
@@ -3394,7 +3459,8 @@ every frame twice.
 
 A frame handler of your own is also where a scene that mostly stands still stops drawing the same
 picture again: a `FramePacer` tells it which frames to draw — see
-[drawing on demand](display.md#drawing-on-demand).
+[drawing on demand](display.md#drawing-on-demand). A `StageDirector` with a host does that without
+a frame handler, with [`drawing: 'on-demand'`](#drawing-on-demand-1).
 
 ### A host of your own
 
@@ -3413,7 +3479,9 @@ new StageRenderer(host).add(stage);
 ```
 
 Each of the two subscribes a handler that receives `DisplayEventProps` and returns its
-unsubscribe; the renderer calls each unsubscribe once, when it leaves the host. A host may answer
+unsubscribe; the renderer calls each unsubscribe once, when it leaves the host. A host may also
+offer `onRestart`, of the same shape, for the moment it resumes after a pause: the renderer
+subscribes to it as well, and a director that draws on demand draws the next frame. A host may answer
 `isDisposed`; one that answers `true` is refused by `new StageRenderer(host)`, `attach(host)` and
 a write to `parent`. A host that throws while the renderer subscribes holds nothing of it: the
 renderer gives back what it got and joins no holder.
@@ -3625,7 +3693,7 @@ pipeline.dispose();
 | `RootRenderPipeline` | a `RenderPipeline` that adds up the passes of the stages |
 | `StageRenderTargetPool` | one internal target for several renderers in the whole-picture mode |
 | `createBloomOutputNodeBuilder()` | a ready-made `buildOutputNode`: the sum of the passes with a bloom on top |
-| `StageDirector` | a stack of layers, changed through transitions — `show`, `hide`, `replace`, `push`, `pop`; `setMask()` masks a slot by a stage; `precompile()` builds the shaders of its shapes and draws layers once ahead |
+| `StageDirector` | a stack of layers, changed through transitions — `show`, `hide`, `replace`, `push`, `pop`; `setMask()` masks a slot by a stage; `precompile()` builds the shaders of its shapes and draws layers once ahead; `{drawing: 'on-demand'}` draws only the frames that change, through its pacer `frames` |
 | `StageTransition` | one change of the stack: `state`, `progress`, `finished`, `complete()`, `cancel()`, `reverse()` |
 | `crossfade()`, `fade()`, `dipToColor()`, `wipe()`, `slide()`, `iris()`, `dissolve()`, `lumaMask()`, `pixelate()`, `matte()` | the transition effects; `matte()` is the one through a stage that lives |
 | `createTransitionNode()` | the node of an effect, for a `buildOutputNode` of your own |
@@ -3641,7 +3709,7 @@ pipeline.dispose();
 | `IRenderable` | `renderTo(renderer)` | anything a `StageRenderer` draws |
 | `IPassProvider` | `asPassNode(renderer)` | a stage under a composing pipeline |
 | `IProjection` | `updateViewRect(w, h, pixelRatio?)`, `getViewRect()` with `offsetX` and `offsetY`, `projectionPlane`, `getScaleFactor()`, `createCamera()`, `updateCamera()`, `needsPlacement?(camera)` | a projection of your own for a `Stage2D` |
-| `IStageRendererHost` | `onResize`, `onRenderFrame`, `isDisposed?` | the frame loop that drives a `StageRenderer` |
+| `IStageRendererHost` | `onResize`, `onRenderFrame`, `onRestart?`, `isDisposed?` | the frame loop that drives a `StageRenderer` |
 
 ### The modes
 
@@ -3676,3 +3744,4 @@ pipeline.dispose();
 | `matte()` | `mode: 'coverage'`, `softness: 0.05` (`'threshold'` only) |
 | a transition of `StageDirector` | one shared `crossfade()`, `0.5` s with an effect and `0` without, `'ease-in-out'`, no delay |
 | `outgoing`, `incoming`, `below` | `'run'` |
+| `StageDirector` options | `drawing: 'continuous'`, `verify: false` |

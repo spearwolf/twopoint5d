@@ -14,6 +14,8 @@ guide:
   - display.md#what-goes-together
   - display.md#adaptive-resolution-in-detail
 combinesWith:
+  - id: drawing-on-demand
+    why: "The controller judges only the frames the pacer drew, so a still screen does not push the scale up and the first draw after a silence is not a late frame."
   - id: display
     why: "With `maxPixelRatio: 0`, `maxPixels` and a `maxScale` above 1, it supersamples while frames are cheap and falls back toward `minScale` where they are not — a sharp picture on a fast machine, a steady one on a slow one."
 variants:
@@ -49,8 +51,6 @@ nothing but a smaller drawing buffer.
 - Pixel art: a display `pixelZoom` ([The display](display.md)), under which the controller holds
   still. Beside `pixelSnap` every step would change how much of the world is visible.
 - A quality setting the player picks: `resolutionScale` set by hand on [the display](display.md).
-- A renderer that draws on demand: the controller takes every frame for a drawn one, so leave it
-  off beside [Drawing on demand](drawing-on-demand.md).
 - Stutter from per-frame JavaScript — physics, animation curves: [Fixed-timestep simulation
   loop](fixed-timestep-loop.md); fewer pixels make no script faster.
 

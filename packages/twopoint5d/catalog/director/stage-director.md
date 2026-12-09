@@ -30,7 +30,10 @@ guide:
   - stages.md#what-a-transition-costs
   - stages.md#who-disposes-what
   - stages.md#pitfalls
+  - stages.md#drawing-on-demand-1
+  - display.md#on-a-stagedirector
   - display.md#a-layer-behind-an-overlay
+  - display.md#checking-it-the-verify-mode
 combinesWith:
   - id: pick-targets
     why: "`PickRegistry#pick(director, …)` picks on the top layer that has targets, passing over frozen layers and layers in a transition."
@@ -45,7 +48,7 @@ combinesWith:
   - id: post-processing
     why: "A `StageRenderer` as a layer keeps its own pipeline — a bloom of the level alone —, composed by the director like any other layer."
   - id: drawing-on-demand
-    why: "`live: (stage) => !director.isFrozen(stage)` on the pacer: the torches of a level frozen under the pause menu ask for no frames."
+    why: "`new StageDirector(display, {drawing: 'on-demand'})` draws only the frames that change and draws by itself for a change of the stack, a transition and a freeze; a step registered with a layer on `director.frames` asks for no frames while the layer is frozen under a pause menu."
   - id: camera-rig
     why: "`StageDirector#precompile()` with the stage in `layers` compiles for the kind of camera the stage draws with now, `rig.precompile()` the other kind: await one, then the other, and neither the first transition nor a lens change hitches."
 variants:
@@ -65,13 +68,16 @@ variants:
     description: An inner director per scene, changed by an outer director, so one effect runs over the whole composed picture.
   - name: Frozen by hand
     description: "`freeze()` and `run()` keep a layer on its last picture until you let it go on."
+  - name: Drawing on demand
+    description: "`new StageDirector(display, {drawing: 'on-demand'})` draws a frame only when the picture changed — a title screen that stands still draws nothing; `verify: true` checks the skipped frames in development."
 ---
 
 A `StageDirector` is a stage renderer that holds a stack of layers and composes it, bottom to top,
 over its clear color: each layer — a `Stage2D`, a `StageRenderer` with stages of its own, a stage of
 your own — draws into a target of its own. `show()`, `hide()`, `replace()`, `push()` and `pop()`
 change one slot of the stack through a transition, and a layer under a pause menu can be frozen:
-it is neither updated nor drawn, and the director samples its last picture.
+it is neither updated nor drawn, and the director samples its last picture. With
+`drawing: 'on-demand'` it draws a frame only when the picture changed.
 
 ## Good for
 
@@ -80,6 +86,7 @@ it is neither updated nor drawn, and the director samples its last picture.
 - A pause menu over the level that stands still beneath it and runs on from the same frame.
 - The rooms of a point-and-click adventure, changed through a fade or a dip to black.
 - A backdrop in the bottom slot that the transitions of the screens above leave alone.
+- A title screen or a room that stands still between clicks, drawn only when something changes.
 
 ## Not for
 

@@ -81,9 +81,10 @@ it takes a post-processing pipeline where the picture needs one.
   director](../director/stage-director.md) and its transitions.
 - An app that keeps its own frame loop or its own `WebGPURenderer`: [A frame loop of your
   own](stage-renderer-host.md).
-- A scene that mostly stands still: a renderer handed the display draws every frame — drive it
-  from [a frame loop of your own](stage-renderer-host.md) under [Drawing on
-  demand](../display/drawing-on-demand.md).
+- A scene that mostly stands still: a renderer handed the display draws every frame — make it a
+  layer of [the stage director](../director/stage-director.md) under [Drawing on
+  demand](../display/drawing-on-demand.md), or drive it from [a frame loop of your
+  own](stage-renderer-host.md).
 - The order of the sprites within one mesh: [Draw order](../sprites/draw-order.md).
 
 ## Saves you from

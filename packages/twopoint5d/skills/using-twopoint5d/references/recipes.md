@@ -444,7 +444,7 @@ A point-and-click adventure or escape room with scenes and hotspots.
 5. [Showing and hiding sprites](https://twopoint5d.dev/atlas/sprite-features/visibility/) — an item taken, a door opened.
 6. [The stage director](https://twopoint5d.dev/atlas/director/stage-director/) and [stage transitions](https://twopoint5d.dev/atlas/director/stage-transitions/) — rooms, title, pause menu over the frozen game.
 7. [The camera rig](https://twopoint5d.dev/atlas/camera/camera-rig/) and [looking through a camera](https://twopoint5d.dev/atlas/stages/camera-projection/) — the viewpoints of a `.glb`.
-8. [Drawing on demand](https://twopoint5d.dev/atlas/display/drawing-on-demand/) — a room that stands still draws nothing.
+8. [Drawing on demand](https://twopoint5d.dev/atlas/display/drawing-on-demand/) — `drawing: 'on-demand'` on the director: a room that stands still draws nothing.
 
 - Make each transition effect once and reuse it: the director keeps one graph per effect.
 
@@ -464,8 +464,9 @@ const level = new StageRenderer()
   .add(new Stage2D(new OrthographicProjection('xy|bottom-left', view)))
   .add(new Stage2D(new OrthographicProjection('xy|bottom-left', view)));
 
-// the director is the renderer of the display: it composes the stack in one pipeline
-const director = new StageDirector(display).setClearColor(new Color('#05060d'));
+// the director is the renderer of the display: it composes the stack in one pipeline, and draws
+// a frame only when the picture changed — the stack, a transition, a texture of the store
+const director = new StageDirector(display, {drawing: 'on-demand'}).setClearColor(new Color('#05060d'));
 director.setStack([stars, title]); // bottom to top
 
 // made once and reused: the director keeps one graph per effect
@@ -550,40 +551,34 @@ sprites.dispose();
 A visual or an interactive effect on a web page.
 
 1. [The display](https://twopoint5d.dev/atlas/display/display/) — a panel of the page; `pauseOutsideViewport` stops the frames while the canvas is out of view.
-2. [The stage renderer](https://twopoint5d.dev/atlas/stages/stage-renderer/).
-3. [A frame loop of your own](https://twopoint5d.dev/atlas/stages/stage-renderer-host/) — when the page already runs a loop, or a renderer without a host.
-4. [Drawing on demand](https://twopoint5d.dev/atlas/display/drawing-on-demand/) — a `FramePacer` draws only when the picture changed.
-5. [Adaptive resolution](https://twopoint5d.dev/atlas/display/adaptive-resolution/).
-6. [Looking through a camera](https://twopoint5d.dev/atlas/stages/camera-projection/), [camera tracks](https://twopoint5d.dev/atlas/camera/camera-track/) (a page that scrolls through a scene), [the camera rig](https://twopoint5d.dev/atlas/camera/camera-rig/), [flights across a transition](https://twopoint5d.dev/atlas/camera/camera-flight/).
+2. [The stage director](https://twopoint5d.dev/atlas/director/stage-director/) with [drawing on demand](https://twopoint5d.dev/atlas/display/drawing-on-demand/) — `drawing: 'on-demand'` draws only when the picture changed.
+3. [The stage renderer](https://twopoint5d.dev/atlas/stages/stage-renderer/) and [a frame loop of your own](https://twopoint5d.dev/atlas/stages/stage-renderer-host/) — when the page already runs a loop: a `FramePacer` beside the renderer you draw.
+4. [Adaptive resolution](https://twopoint5d.dev/atlas/display/adaptive-resolution/) — beside drawing on demand it judges only the frames that drew.
+5. [Looking through a camera](https://twopoint5d.dev/atlas/stages/camera-projection/), [camera tracks](https://twopoint5d.dev/atlas/camera/camera-track/) (a page that scrolls through a scene), [the camera rig](https://twopoint5d.dev/atlas/camera/camera-rig/), [flights across a transition](https://twopoint5d.dev/atlas/camera/camera-flight/).
 
-- A `FramePacer` serves a renderer you draw yourself, from a frame handler; a renderer with a host draws every frame and asks no pacer.
-- `FramePacer` does not go with `adaptiveResolution`: the controller measures every frame as a drawn one.
+- A `StageRenderer` handed the display draws every frame and asks no pacer: put the stages under a director with `drawing: 'on-demand'`, or draw the renderer from a frame handler with a `FramePacer`.
+- What the director cannot see — a mesh moved outside a frame step, a model of your own loader — calls `director.frames.invalidate()`; the step that writes the uniform `time` answers `'steady'`.
 
 Guide: [drawing on demand](https://twopoint5d.dev/docs/display/#drawing-on-demand), [a page that scrolls through a scene](https://twopoint5d.dev/docs/stages/#a-page-that-scrolls-through-a-scene).
 
 ```ts check
-import {Display, FramePacer, OrthographicProjection, Stage2D, StageRenderer} from '@spearwolf/twopoint5d';
+import {Display, OrthographicProjection, Stage2D, StageDirector} from '@spearwolf/twopoint5d';
 import {Color} from 'three/webgpu';
 
-const display = new Display(document.querySelector('canvas')!);
+const display = new Display(document.querySelector('canvas')!, {pauseOutsideViewport: true, adaptiveResolution: true});
 const stage = new Stage2D(new OrthographicProjection('xy|bottom-left'));
-const sr = new StageRenderer().setClearColor(new Color('#102030')).add(stage); // no host
 
-const frames = new FramePacer(display);
+// draws a frame only when the picture changed: the first frame, a resize, a change of the stack
+const director = new StageDirector(display, {drawing: 'on-demand'}).setClearColor(new Color('#102030'));
+director.show(stage);
 
-display.onRenderFrame((frame) => {
-  sr.resize(frame.width, frame.height, frame.pixelRatio);
-  sr.updateFrame(frame.now, frame.deltaTime, frame.frameNo); // every frame
-  if (frames.shouldDraw(frame)) sr.renderTo(frame.renderer); // only when the picture changed
-});
-
-// something changed the picture outside the frame loop: the next frame draws
+// something changed the picture that the director cannot see: the next frame draws
 document.querySelector('#next-room')!.addEventListener('click', () => {
-  // … swap a texture, move a sprite, show another scene …
-  frames.invalidate();
+  // … swap a texture, move a sprite …
+  director.frames.invalidate();
 });
 
 display.start();
 
-export {display, frames, stage};
+export {director, display, stage};
 ```

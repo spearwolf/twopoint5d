@@ -187,8 +187,12 @@ and a pseudo fullscreen through CSS as the opt-in `fallback`; `Display#dispose()
 fullscreen the display entered before it lets go of the renderer. A `FramePacer` decides frame by
 frame whether a renderer driven by hand has to draw: it runs frame steps on the frames of a
 display, takes their answers — a `Motion` — and what `invalidate()` says as reports, and answers
-`shouldDraw()` once per frame; `'steady'` draws at a stride measured from the pace of the frames.
-It imports neither three.js nor the stage layer, which builds on it.
+`shouldDraw()` once per frame; `'steady'` draws at a stride measured from the pace of the frames;
+`hold()` keeps every frame drawing until released.
+It imports neither three.js nor the stage layer, which builds on it. Every pacer links itself to
+its source in the internal record `src/display/pacedDisplays.ts`, which keeps, per source, what
+each of its pacers drew in the frame it was asked about last; `AdaptiveResolution` reads it by the
+`frameNo` of the frame and judges only the frames a pacer drew.
 
 ### `stage/`
 
@@ -263,7 +267,14 @@ graphs, their pipelines and placeholders, the 16 drawn last beside those `precom
 the slots and running transitions — their checks, the uses of their stages, the watch on their
 `dispose()` — are the internal class `DirectorMasks` in `src/stage/DirectorMasks.ts`, both
 over the records in `src/stage/directorSlots.ts`, while the director keeps the stack, the
-layers and the transitions.
+layers and the transitions. Every director owns a `FramePacer`, `frames`, fed from the frames of
+its host through the protected hook `frameFromHost()` of `StageRenderer`; with `drawing:
+'on-demand'` it draws only the frames the pacer asks for. Changes of the picture reach it through
+the protected `pictureChanged()`, which every renderer passes up to the one that holds it, and the
+textures the library loads through the internal broadcast `src/texture/textureArrivals.ts`; the
+director links its pacer into the record of its host. The verify mode, which draws the live
+layers of a skipped frame off screen and compares them with the last drawn frame, is the internal
+class `DirectorVerify` in `src/stage/DirectorVerify.ts`.
 
 ### `sprites/`
 

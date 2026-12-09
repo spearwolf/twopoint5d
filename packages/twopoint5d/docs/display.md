@@ -649,7 +649,7 @@ removal of the alias it is renamed to `CssRulesPrefixWindow`, and the class to
 ## Drawing on demand
 
 A display draws every frame — also the ten thousandth frame of a title screen on which nothing
-moves. A `FramePacer` takes the draw out of the frames that would show the same picture again.
+moves. Drawing on demand takes the draw out of the frames that would show the same picture again.
 The frame loop runs on: `updateFrame()`, transitions and your own per-frame code keep pace with
 the clock. What becomes conditional is the draw, and a canvas that is not drawn to keeps the
 picture of the frame before.
@@ -663,12 +663,91 @@ A point-and-click game measured it on Chromium, under WebGPU and under WebGL 2: 
 that stands still the CPU share of the page fell to a tenth, with no frame drawn; in a room with a
 fire that burns on, it fell by a quarter, at 30 frames drawn a second instead of 60.
 
-The pacer is for a renderer you draw yourself, from a frame handler — a `StageRenderer` or a
-`StageDirector` without a host, see
-[driving the frame loop yourself](stages.md#driving-the-frame-loop-yourself). A renderer with a
-host draws every frame by itself and asks no pacer.
+There are two ways to it:
+
+- **A `StageDirector` with `drawing: 'on-demand'`** — the way for most apps. The director owns a
+  pacer, `director.frames`, and draws a frame of the display only when something changed. It knows
+  most changes by itself: the stack, a transition, a freeze, the clear color, a texture the library
+  loads.
+- **A `FramePacer` of your own** beside a renderer you draw from a frame handler — a
+  `StageRenderer` or a `StageDirector` without a host, see
+  [driving the frame loop yourself](stages.md#driving-the-frame-loop-yourself). It knows nothing by
+  itself but the resize and the restart of the display; every other change is yours to report.
+
+A `StageRenderer` handed the display draws every frame and asks no pacer.
+
+### On a StageDirector
+
+```ts check
+import {Display, OrthographicProjection, Stage2D, StageDirector, crossfade} from '@spearwolf/twopoint5d';
+import {Color, Mesh, MeshBasicMaterial, PlaneGeometry} from 'three/webgpu';
+
+const display = new Display(document.querySelector('canvas')!);
+const hall = new Stage2D(new OrthographicProjection('xy|bottom-left'));
+const cellar = new Stage2D(new OrthographicProjection('xy|bottom-left'));
+
+const lamp = new Mesh(new PlaneGeometry(24, 24), new MeshBasicMaterial({color: '#ffd27f'}));
+hall.scene.add(lamp);
+
+const director = new StageDirector(display, {drawing: 'on-demand'}).setClearColor(new Color('#102030'));
+director.show(hall); // a change of the stack: the director draws it by itself
+
+// a change the director cannot see — your own scene, your own state — is yours to report
+document.querySelector('#lamp')!.addEventListener('click', () => {
+  lamp.visible = !lamp.visible;
+  director.frames.invalidate();
+});
+
+// a transition draws every one of its frames, the one it ends in included
+const fade = crossfade();
+document.querySelector('#stairs')!.addEventListener('click', () => {
+  director.replace(hall, cellar, {effect: fade, duration: 0.6});
+});
+
+display.start();
+
+export {director};
+```
+
+The director updates its layers in every frame of the display — transitions, `OnStageUpdateFrame`
+and the frame steps keep pace with the clock — and draws only the frames that show something new.
+It draws by itself:
+
+- **the first frame**, the first frame under a new renderer, a resize, and the restart of the
+  display after a pause;
+- **a change of the stack and of its layers** — `show()`, `hide()`, `replace()`, `push()`, `pop()`,
+  `setStack()`, `add()`, `remove()` —, of a mask, of a freeze or a `run()`;
+- **every frame of a running transition**, and the frame it ends in;
+- **a new clear color, pipeline, `renderOrder` or `outputRenderTarget`** of the director or of a
+  `StageRenderer` among its layers, and a new camera, scene or `postProcess` of a stage;
+- **a texture the library loads** — through a `TextureStore`, a `TextureResource` or the
+  `load()` and `loadAsync()` of a `TextureFactory` — in the frame after it arrived;
+- **a frame you render yourself** with `display.renderFrame()`, for a screenshot: it always draws.
+
+[Drawing on demand](stages.md#drawing-on-demand-1) in the guide of stages has the whole list.
+Everything else that changes the picture is yours to report: a mesh you add, move or hide, a
+material you change, a model your own loader brought. Code that moves something over several frames
+answers as a frame step, `director.frames.onFrame(step, stage)`; a single change calls
+`director.frames.invalidate()`. The recipes below show both on a pacer of your own, and they read the
+same on `director.frames`.
+
+`director.frames` is a `FramePacer`, and every director has one, in `'continuous'` mode as well:
+its steps run in every frame there too, so a building block registers its step the same way in
+both modes, and the option can be switched without touching one. A director that draws continuously
+never asks its pacer, and `frames.frames` and `frames.draws` stay at 0. A step registered with a
+layer counts only while that layer is not frozen.
+
+A director that draws on demand needs a host — a `Display`, or [a host of your
+own](stages.md#a-host-of-your-own). It refuses a parent `StageRenderer` with an error, in the
+constructor, through `parent =` and `attach()`, through the `add()` of the parent, and as a layer of
+another director: the parent would draw it every frame. A director that draws continuously under a
+parent renderer runs no frame steps either — the parent draws it, not a host —, so register the
+steps on the director at the top.
 
 ### A scene that stands still
+
+Without a director, a renderer you draw yourself takes a pacer of its own. The frame handler asks
+it once per frame whether to draw:
 
 ```ts check
 import {Display, FramePacer, OrthographicProjection, Stage2D, StageRenderer} from '@spearwolf/twopoint5d';
@@ -877,7 +956,40 @@ the full frame rate lasts as long as the motion does. `steadyFps` picks another 
 
 A `StageDirector` freezes the layers under a pause menu: they keep their last picture and are
 drawn from it. What moves in a frozen layer does not reach the canvas, so its steps must not ask
-for frames. Register such a step with its stage, and tell the pacer which stages are live:
+for frames. Register such a step with its stage.
+
+On a director that draws on demand, that is all there is to it: `director.frames` knows which
+layers are frozen, and the `push()` and `pop()` of the menu draw by themselves.
+
+```ts check
+import {Display, OrthographicProjection, Stage2D, StageDirector} from '@spearwolf/twopoint5d';
+
+const display = new Display(document.querySelector('canvas')!);
+const level = new Stage2D(new OrthographicProjection('xy|bottom-left'));
+const pauseMenu = new Stage2D(new OrthographicProjection('xy|bottom-left'));
+
+const director = new StageDirector(display, {drawing: 'on-demand'});
+director.show(level);
+
+// the torches of the level: drawn at 30 frames a second, and not at all under the menu
+director.frames.onFrame(() => 'steady', level);
+
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape') return;
+  if (director.has(pauseMenu)) {
+    director.pop();
+  } else {
+    director.push(pauseMenu, {below: 'freeze'});
+  }
+});
+
+display.start();
+
+export {director};
+```
+
+A pacer of your own learns which stages are live from its `live` option, and the frame handler
+passes what it knows of the transitions as `busy`:
 
 ```ts check
 import {Display, FramePacer, type IStage, OrthographicProjection, Stage2D, StageDirector} from '@spearwolf/twopoint5d';
@@ -924,6 +1036,37 @@ It is for what the frame handler knows without a step — here, a transition tha
 a stage that is not live runs on, so its state keeps pace with the clock; only its answer counts
 for nothing. `report()` and `invalidate()` name no stage and always count.
 
+### Busy for a while: `hold()`
+
+Some stretches of an app change the picture in every frame from code that is no frame step: a
+cutscene of your own, a simulation that writes the scene from its own timer, a post-process that
+settles over a few frames. `hold()` keeps every frame drawing until you release it:
+
+```ts check
+import {Display, OrthographicProjection, Stage2D, StageDirector} from '@spearwolf/twopoint5d';
+
+declare const intro: {play(): Promise<void>}; // moves the scene by itself until it ends
+
+const display = new Display(document.querySelector('canvas')!);
+const stage = new Stage2D(new OrthographicProjection('xy|bottom-left'));
+const director = new StageDirector(display, {drawing: 'on-demand'});
+director.show(stage);
+display.start();
+
+const release = director.frames.hold(); // every frame draws from here on
+try {
+  await intro.play();
+} finally {
+  release(); // back to drawing on demand
+}
+```
+
+The holds add up: the frames draw until every one of them is released, and `frames.holds` says
+how many are open. A release counts once, however often it is called. A pacer of your own has
+`hold()` as well — it is the `busy` of `shouldDraw()` without a flag threaded into the frame
+handler. After `dispose()` a release does nothing, `hold()` hands out one that does nothing, and
+`holds` keeps the count it had.
+
 ### Pitfalls of drawing on demand
 
 A piece of code that forgets to report throws nothing: its part of the picture just stands still.
@@ -932,30 +1075,93 @@ These are the places where that happens.
 - **An animation on the GPU.** `AnimatedFrames` and `wave()` play by the uniform `time`, and a
   write to a uniform changes the picture without moving anything on the CPU. The step that writes
   `time` answers `'steady'` — or `true`, for the full frame rate. Without it the sprites freeze
-  on the frame they were drawn with last.
+  on the frame they were drawn with last. The library does not report for a `time` it does not
+  write: whether one runs is the app's decision.
+- **A post-process that reads the frame before** — a temporal anti-aliasing, a feedback, a motion
+  blur — needs the frames in a row. Give its stage a frame step that answers `'steady'` while the
+  effect is on, or `hold()` the pacer while the effect settles.
+- **A listener of `OnStageUpdateFrame` that changes the scene.** The event cannot carry an answer.
+  On a director, `updateFrame()` runs before the pacer is asked, so the listener calls
+  `director.frames.invalidate()` and that very frame draws. A frame step is the better form: it
+  answers in the words of a `Motion` and, registered with its layer, is silent while the layer is
+  frozen.
 - **A step reports what it writes itself.** A step that reads state set elsewhere and writes it
   into the scene in its own frame answers `true` for that frame. An `invalidate()` at the place the
   state was set may draw the frame before the step has written into it, and nothing draws the
   frame after.
-- **Loading.** A texture that arrives changes the picture. Call `invalidate()` when a load is
-  through — after `await store.getAsync(…)`, in the `onLoad` of a loader.
-- **Changes outside a step** — `scene.add()`, a `show()` or `hide()` of a director without a
-  transition, a new clear color, a new pipeline: each goes with an `invalidate()`.
+- **Loading of your own.** The loads of the library draw by themselves on a director. A loader of
+  your own — a `GLTFLoader`, a `TextureLoader` — calls `invalidate()` when its result is in the
+  scene. On a pacer of your own every load does: after `await store.getAsync(…)`, in the `onLoad`
+  of a loader.
+- **A clear color changed in place.** `color.set('#000')` on the `Color` the director holds is no
+  change it sees, and neither is assigning that same object to `clearColor` again: call
+  `frames.invalidate()`, or hand it in through `setClearColor()`, which always draws.
+- **Changes outside a step** — `scene.add()`, a mesh moved or hidden, a material changed — go with
+  an `invalidate()`. On a pacer of your own so do a `show()` or `hide()` of a director without a
+  transition, a new clear color and a new pipeline.
 - **`shouldDraw()` once per frame.** It counts the frame and measures the pace of the frames; a
-  second call in the same frame counts a frame that was none.
-- **`adaptiveResolution`** measures what a frame costs, and takes every frame for a drawn one: a
-  frame that drew nothing has no cost to measure. Leave it off beside a pacer.
-- **A post-process that reads the frame before** — a temporal anti-aliasing, a feedback, a motion
-  blur — needs every frame: draw it with `busy`.
+  second call in the same frame counts a frame that was none. A director asks its pacer itself.
 
 `frames.frames` and `frames.draws` count the frames asked about and the frames drawn. They show a
 forgotten report in a test — a room that stands still draws nothing, a click draws one frame — and
-on a debug overlay.
+on a debug overlay. In development, [the verify mode](#checking-it-the-verify-mode) of a director
+finds the forgotten report for you.
 
 After `frames.dispose()` the pacer has given its subscriptions back to the display, and
 `shouldDraw()` answers `true` for every frame: a frame handler that outlives its pacer draws
 continuously rather than never. `onFrame()` throws from then on, `report()` and `invalidate()` do
-nothing. The display stays yours.
+nothing. The display stays yours. `director.dispose()` disposes `director.frames` with it.
+
+`adaptiveResolution` goes with drawing on demand: the controller judges only the frames a pacer
+drew, so frames that drew nothing do not push the scale up —
+[adaptive resolution in detail](#adaptive-resolution-in-detail) has the rule.
+
+### Checking it: the verify mode
+
+A forgotten report throws nothing, and on a still screen it shows nothing either — until the one
+time the thing it forgot moves. In development, let the director look for it:
+
+```ts check
+import {Display, StageDirector} from '@spearwolf/twopoint5d';
+
+const display = new Display(document.querySelector('canvas')!);
+
+// development only: it draws every layer once more, off screen, in many frames
+const director = new StageDirector(display, {drawing: 'on-demand', verify: true});
+
+export {director};
+```
+
+After every drawn frame the director draws each live layer once more into a small target of its
+own and reads it back. In a frame it skipped, it draws the layers again and compares: a layer whose
+picture changed although nobody reported it warns on the console, once, by name:
+
+```text
+StageDirector: on-demand drawing skipped a frame although layer "level" changed; report it from a frame step or call invalidate()
+```
+
+Name your layers (`stage.name = 'level'`) and the warning points at the culprit. What to know:
+
+- **It costs.** Every drawn frame draws each live layer once more, and so does a skipped frame it
+  checks; it allocates in every such frame, and the first capture builds pipelines of its own, a
+  hitch of its own. Keep it out of production.
+- **It is coarse.** The target is 128 pixels on the long side, in the aspect of the director, and a
+  change is a difference of more than 2 in a colour channel of any pixel. A thin line or a small
+  detail the target loses goes unseen, and so does a change below the threshold. The targets hold 8
+  bits per channel, so values above 1 — a glow under a bloom — are clamped before the compare.
+- **One check at a time.** A skipped frame starts a check only while none is on its way, and only
+  for layers with a reference from the last drawn frame. A frame that draws drops a check still on
+  its way: its reference is stale.
+- **Each layer warns once per director.** A second change of the same layer stays silent; another
+  layer warns.
+- **Not checked:** frozen layers, which show their last picture by design; mask stages, which draw
+  into a mask and not into the picture; a layer with an `outputRenderTarget` of its own.
+- **A temporal post-process may warn falsely.** The check draws the layer's `postProcess` once more,
+  and an effect that reads its frame before sees one frame too many.
+- **A read-back that fails** warns once per director, and the layer it failed on is not checked.
+
+`verify` takes `drawing: 'on-demand'`: `new StageDirector(display, {verify: true})` throws, since a
+director that draws every frame skips none to check.
 
 ## Cheat sheet
 
@@ -970,7 +1176,7 @@ the next measurement — at the start of the next frame, or right away with a `r
 | `maxPixelRatio` | option, property | `2` | the device pixels per CSS pixel at most; `0` is no bound | does not apply; `0` under `pixelSnap` | `2` or `1.5` | `0` |
 | `maxPixels` | option, property | `0`, off | a budget of pixels for the buffer | raises the zoom | `2`–`3` million | a guard, `8` million |
 | `resolutionScale` | property | `1` | a factor on the pixel ratio; above `1` supersampling | does not apply | set by the controller | `1`–`1.5` |
-| `adaptiveResolution` | option | off | a controller that sets `resolutionScale` by the cost of every frame | holds still; not with `pixelSnap` | `true` | `{minScale: 0.75, maxScale: 1.5}` |
+| `adaptiveResolution` | option | off | a controller that sets `resolutionScale` by the cost of every drawn frame | holds still; not with `pixelSnap` | `true` | `{minScale: 0.75, maxScale: 1.5}` |
 | `antialias` | option | `false` | four samples per pixel in the renderer and the scene pass of a `RenderPipeline` | off | off | on for geometry |
 | `maxFps` | option | none | the frames per second at most, and the target of the controller below 60; `0` is no limit, a value that is no finite number of 0 or more throws a `RangeError` | — | `30` saves power | — |
 | `pauseOutsideViewport` | option | `false` | no frames while the canvas is out of view | — | `true` | — |
@@ -1004,7 +1210,17 @@ The options go into `fullscreen: {…}` of the constructor; each is a property o
 
 ### Drawing on demand
 
-A `FramePacer` beside a renderer drawn from a frame handler:
+A `StageDirector` on the display:
+
+| call or read | what it does |
+| --- | --- |
+| `new StageDirector(display, {drawing: 'on-demand'})` | draws a frame only when the pacer asks for it, or when the director knows the picture changed; the default `'continuous'` draws every frame. Needs a host: a parent `StageRenderer` is refused |
+| `{verify: true}` | beside `drawing: 'on-demand'`, in development: warns once per layer when a skipped frame changed it |
+| `director.frames` | the `FramePacer` of the director, in either mode; a step registered with a layer counts only while the layer is not frozen |
+| `director.drawing` | `'continuous'` or `'on-demand'`, as the constructor took it |
+| `director.frames.invalidate()` | a change the director cannot see: the next frame draws — this one, from a listener of `OnStageUpdateFrame` |
+
+A `FramePacer` beside a renderer drawn from a frame handler, and the pacer of a director:
 
 | call or read | what it does |
 | --- | --- |
@@ -1013,6 +1229,8 @@ A `FramePacer` beside a renderer drawn from a frame handler:
 | `onFrame(step, stage?)` | runs `step(frame)` every frame and takes its answer as a report; with a `stage`, only while `live(stage)`. Returns the unsubscribe |
 | `report(motion)` | a report from outside a step: `true`, `'steady'`, or nothing |
 | `invalidate()` | the next frame draws; the same as `report(true)` |
+| `hold()` | every frame draws until the release it returns is called; the holds add up |
+| `holds` | the holds not released yet |
 | `untilSettled()` | a function for a step: `true` while its argument is, and once more as it turns `false` |
 | `frames`, `draws` | the frames asked about, and those drawn |
 | `steadyFps` | the rate `'steady'` draws at |
@@ -1056,7 +1274,7 @@ A `FramePacer` beside a renderer drawn from a frame handler:
 | `resolutionScale` above `1` + `maxPixels` | supersampling up to the budget |
 | `antialias` + pixel art | cost without effect |
 | `FramePacer` + `maxFps` | the steady stride follows the frames the display emits: under `maxFps: 30`, `'steady'` draws every frame |
-| `FramePacer` + `adaptiveResolution` | **no**: the controller measures every frame as a drawn one |
+| `FramePacer` + `adaptiveResolution` | the controller judges only the frames the pacer drew |
 
 ### The pixel ratio, put together
 
@@ -1201,6 +1419,14 @@ What to know about it:
   frames bring it back through the tries up: the first after 180 clean frames, and twice as
   many after each try that failed, up to 3600.
 - Under a `pixelZoom` the controller holds still: pixel art keeps its size.
+- Beside [drawing on demand](#drawing-on-demand) — a director with `drawing: 'on-demand'` on the
+  display, or a `FramePacer` built on it — the controller judges **only the frames a pacer drew**.
+  A skipped frame is no sample: it counts toward no window and resets none. `gpu-time` samples
+  every drawn frame, at any stride. `frame-pacing` judges only a frame drawn right after a drawn
+  one, since the interval before the first draw after a skip is the length of a silence, not of a
+  frame. So a steady animation drawn every second frame, on a renderer that measures no GPU time,
+  is never judged by its pace, and the scale stays where it is. Two pacers on one display count a
+  frame as drawn when either drew it; a display without a pacer is judged in every frame.
 - A frame that a display renders while it is not running — paused, or not started yet: a
   `renderFrame()` of your own — has no interval between animation frames: `frame-pacing` judges none
   of them, `gpu-time` measures it like any other.

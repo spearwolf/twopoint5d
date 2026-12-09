@@ -80,7 +80,7 @@ Not in the table: look it up in `CAPABILITIES.md` before writing it.
 - `Stage2D` is a `Scene` plus the camera its projection builds: `OrthographicProjection` (flat, UI, tile maps, pixel art) or `ParallaxProjection` (depth, layers, billboards), fitted `fill`, `contain`, `cover` or by `pixelZoom`.
 - `TextureStore` reads one json catalog of images, tile sets and atlases and hands out textures, atlases, tile sets and animations by id through `getAsync()`.
 - `FeatureSprites` of a preset kind — `TexturedSpriteKind`, `AnimatedSpriteKind` — or of a kind of your own from `defineSprite({base, features})`. Features add palette swap, nine-slice, billboards, tint, animation; `passes` on the mesh draw shadows and reflections; a `SpritePicker` finds the sprite under the pointer.
-- Over several stages: `StageDirector` for transitions and masks, `CameraRig` for camera moves.
+- Over several stages: `StageDirector` for transitions and masks — with `drawing: 'on-demand'` it draws only the frames that change —, `CameraRig` for camera moves.
 
 The order of set-up per kind of game, with code: [references/recipes.md](references/recipes.md).
 
