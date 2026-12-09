@@ -1,13 +1,14 @@
 # Proposal: CPU particles — `ParticleEmitter` and `ParticleDef`
 
-Status: **in progress** — phase A of §10 is built: `src/particles/`, its Vitest specs and
-`hot-path-allocations.particles.spec.ts`, the section "Particles" of [`docs/sprites.md`](../sprites.md)
-and "Particles" in "Drawing on demand" of [`docs/display.md`](../display.md), the catalog entry
-`catalog/sprites/particles.md`. Phase B — the browser test and the lookbook demo — is open.
+Status: **built** — see the section "Particles" of [`docs/sprites.md`](../sprites.md) and
+"Particles" in "Drawing on demand" of [`docs/display.md`](../display.md); `src/particles/`, its Vitest
+specs and `hot-path-allocations.particles.spec.ts`; the browser test
+`packages/twopoint5d-testing/test/particles.test.js`; the catalog entry `catalog/sprites/particles.md`;
+and the lookbook demo *particles: a cold night*, its art made by `apps/lookbook/assets-src/particles/`.
 From [issue #56](https://github.com/spearwolf/twopoint5d/issues/56), which brings a reference
 implementation out of a private point-and-click game (`particles.ts`, `particles-view.so.ts`): breath
 in the cold, rime, dripping water with splashes, glints. This proposal takes over its idea and its
-data vocabulary and builds it on what the library has: one `FeatureSprites` of billboards, written
+data vocabulary and builds it on what the library has: one `FeatureSprites` of sprites in the plane of the view, written
 straight into its buffers, a frame step of a `FramePacer`, and atlas frames.
 
 Where the build left the first draft:
@@ -28,7 +29,17 @@ Where the build left the first draft:
 - the motion is integrated exactly for a constant gravity, `p += v·dt + ½·g·dt²`, so the result does
   not depend on the size of the steps (§2.3);
 - an atlas without `frame` or `frames` shows its frame of id 0; an atlas without a frame is refused
-  (§3.2, §8).
+  (§3.2, §8);
+- a particle lies in the plane of the view through an internal `ViewPlacement`, not through
+  `BillboardPlacement`, which turns a sprite towards the position of the camera and so turned the
+  particles of the demo far from the middle edge-on under its orthographic camera (§2.5, §5.1);
+- the droplets of a splash leave in a random direction of the half space against the gravity, depth
+  included: on a 2D stage some fly towards the camera or away from it, which an orthographic camera
+  shows as a slower spray — the demo stands its emitters 60 units in front of its backdrop, so that
+  none passes behind it (§2.3, §9);
+- the demo shows the start of the generator as a switch: the page opens with it running, a first
+  report of the hold, and no burst comes; the frames of the particles are painted by the generator
+  of the art, the yard rendered in Blender (§9).
 
 A 2.5D scene lives on small atmospheric effects — a breath that puffs every few seconds, a pipe that
 drips and splashes, a handful of sparks when a lever is pulled. Each of them is an emitter, a pool,
@@ -36,7 +47,7 @@ a spawn rule, a fade, and a draw order; without the library every user writes th
 of `FeatureSprites`, and gets the edges wrong — a rate that drops the fraction of a frame, a burst
 that fires again when a saved game is restored, a pool that allocates per particle. `ParticleEmitter`
 does it once: a `ParticleDef` — plain data, a designer's file — says what the particles look like and
-how they move; the emitter simulates them on the CPU and draws them as billboards in one draw call.
+how they move; the emitter simulates them on the CPU and draws them in one draw call.
 
 ## 1. Goal
 
@@ -111,12 +122,17 @@ are in the axes of the emitter, not of the origin.
 `gravity` is a number — an acceleration along `+y`, negative to fall on a stage whose y points up —
 or a triple. On a `top-left` stage, where y points down, a positive number falls.
 
-### 2.5 Billboards on every stage
+### 2.5 In the plane of the view, on every stage
 
-Particles are billboards (`BillboardPlacement`): they face the camera wherever it stands. On a 2D
-stage, where the camera looks straight at the plane, a billboard lies in the plane, upright, as a
-flat sprite would, on every plane the library knows — so there is no placement option. A particle
-turns by its angle about the line of sight.
+A particle lies in the plane of the view: an internal placement, `ViewPlacement`
+(`particleKind.ts`), lays the x and y of its quad onto the right and up axes of the camera in the
+local space of the mesh. On a 2D stage, where the camera looks straight at the plane, a particle lies
+in the plane, upright, as a flat sprite would, on every plane the library knows and wherever it
+stands — so there is no placement option. In 3D it faces the picture. A particle turns by its angle
+about the line of sight. `BillboardPlacement` does not do this: it turns a sprite towards the
+*position* of the camera, so under an orthographic camera close to the plane a particle far from the
+middle turns nearly edge-on — a spark 450 units off the middle, 40 in front of the camera, is a
+line.
 
 ### 2.6 Settled in the discussion, and why
 
@@ -283,7 +299,7 @@ const breath: ParticleDef = {
 ### 5.1 The mesh
 
 One `FeatureSprites` per emitter, the only child of its `Group`, of an internal kind shared by every
-emitter: `InstancePosition`, `BillboardPlacement`, `QuadSize`, `Rotation`, `AtlasFrame`,
+emitter: `InstancePosition`, `ViewPlacement`, `QuadSize`, `Rotation`, `AtlasFrame`,
 `TextureColor`, `Tint`, `Fade`. Its capacity is the capacity of the emitter; the pool never grows.
 `transparent: true` and `depthWrite: false` by default, so particles blend over each other and over
 the scene; a caller can hand other material parameters — `blending: AdditiveBlending` for sparks
@@ -443,9 +459,10 @@ its preview image.
 
 ### 11.2 Browser (`packages/twopoint5d-testing/test/particles.test.js`)
 
-Under WebGPU and WebGL 2: a burst of a known count, stepped n frames with a seeded `random` and a
-camera, draws that many particles at the pixels their positions give; an emitter that has gone idle
-draws nothing.
+Under WebGPU and WebGL 2: a burst of a known count, stepped n frames with a `seed` and a camera,
+draws that many particles at the pixels their positions give; an emitter that has gone idle draws
+nothing; a particle far from the middle under an orthographic camera close to the plane is a whole
+square.
 
 ## 12. Docs and CHANGELOG
 

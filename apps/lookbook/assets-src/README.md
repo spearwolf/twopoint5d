@@ -21,12 +21,12 @@ build or check of the repo runs the generators, so a change to an asset is a com
 generator and its output together. The output is the same, byte for byte, on every run with the
 same versions of Node, sharp, Blender and Aseprite — save where Cycles renders or bakes on a GPU, which
 schedules its samples a little differently each time: `matte-3d` of `stage-masks`, the two
-`camera-rig-*` scenes, `stage-art-machine`, `stage-art-depth` and `stage-art-layer-files` come out the same picture, not
+`camera-rig-*` scenes, `stage-art-machine`, `stage-art-depth`, `stage-art-layer-files` and `particles` come out the same picture, not
 the same bytes, and their sections say by how much.
 
 Requirements: Node (the repo's), `sharp` (a devDependency of the lookbook) to decode the
 committed raw images and to resize, and for `boomer-shooter-corridor`, `stage-masks` (its
-`matte-3d`), `camera-rig-two-rooms`, `camera-rig-into-the-map`, `stage-art-machine`, `stage-art-depth` and `stage-art-layer-files` Blender on the PATH (tested with 5.2 LTS and 5.3, falls
+`matte-3d`), `camera-rig-two-rooms`, `camera-rig-into-the-map`, `stage-art-machine`, `stage-art-depth`, `stage-art-layer-files` and `particles` Blender on the PATH (tested with 5.2 LTS and 5.3, falls
 back to `/usr/bin/blender`), run headless with `-b --factory-startup`; for `stage-art-aseprite`,
 `stage-art-depth` and `landing` Aseprite — the binary `ASEPRITE` names, else `aseprite` on the PATH (tested with 1.3.17.2), run
 headless with `-b`. No
@@ -1063,6 +1063,39 @@ marker is a full canvas, clear but for a dot of 2 × 2 white pixels: the middle 
 between pixels, is the pivot of its layer — for a jar the middle of the front of its foot on the
 shelf, the point it rocks about. `wall`, `sunlight`, `motes`, `shelf` and `rail` have no marker and
 turn about the middle of their boxes.
+
+## particles
+
+"A cold night", the art of the demo `particles`, from `particles/generate.mjs` and
+`blender_yard.py`: a yard in winter at night — a plank hut with a lit door and a window, a figure in
+a long coat and a hat in front of the wall, a drainpipe down the corner of the hut with an elbow out
+over an iced puddle, a generator of olive enamel with a red pilot lamp and an exhaust, a crate and
+a shovel in the snow, a fence and a row of conifers, stars and a low moon. Blender builds it from
+primitives and procedural materials and renders it once with Cycles through one perspective camera,
+1280 × 800 pixels, AgX (Medium High Contrast), denoised by OpenImageDenoise, with a fixed seed, on a
+GPU when Cycles finds one and on the CPU otherwise (`--cpu` forces it). As with the other renders on
+a GPU, two runs give the same picture, not the same bytes. The render lands in
+`particles/.render-cache/` (ignored by git) with `points.json`, and `--skip-render` reuses it. The
+frames of the particles are painted by the generator — soft falloffs and value noise —, untrimmed, and
+packed 2 pixels apart (`lib/pack.mjs`) in TexturePacker's "JSON (Hash)" layout.
+
+| file | size | what |
+| --- | --- | --- |
+| `yard.webp` | 1280 × 800 | the backdrop, opaque, quality 90 |
+| `yard.json` | | `canvas` (`[1280, 800]`) and, in canvas pixels from the top left, the places the particles start from: `mouth` (of the figure), `pipeMouth` (the end of the elbow), `puddle` (its middle, on the ice) and `exhaust` (the top of the exhaust of the generator) — worked out by Blender from the points of the scene, so they move with it |
+| `particles.png` | 128 × 128 | the frames below, straight alpha |
+| `particles.json` | | TexturePacker "JSON (Hash)", untrimmed |
+
+Load the backdrop with `["flipy", "linear", "srgb"]` — it is drawn on a plane of three — and the
+particles with `["linear", "srgb"]`.
+
+| frame | size | what |
+| --- | --- | --- |
+| `puff` | 64 × 64 | a puff of breath: a round falloff broken up by value noise, pale blue-white, made for a `tint` |
+| `drop` | 12 × 28 | a drop of water: pointed above, round below, a lighter rim on its left |
+| `droplet` | 10 × 10 | a small soft bead of water |
+| `spark` | 24 × 24 | a white-hot core in an orange glow, made for an additive blend |
+| `flake` | 24 × 24 | a snowflake of six arms in a faint glow |
 
 ## landing
 

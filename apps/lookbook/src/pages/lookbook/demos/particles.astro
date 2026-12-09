@@ -1,0 +1,297 @@
+---
+import Layout from '~layouts/VanillaDemo.astro';
+import {description, title} from './_particles.json';
+---
+
+<Layout title={title} description={description} fullscreenCanvas>
+  <demo-ui>
+    <div class="hud fixed bottom-4 left-4">
+      <p class="help">click: sparks from the generator · the panel: hold each emitter</p>
+      <p class="alive" aria-live="off">
+        <span>alive</span>
+        breath <b data-alive="breath">0</b> · drops <b data-alive="drops">0</b> · sparks <b data-alive="sparks">0</b> · snow
+        <b data-alive="snow">0</b>
+      </p>
+      <p class="pacer" aria-live="off">
+        <span>FramePacer</span>
+        frames <b data-frames>0</b> · draws <b data-draws>0</b>
+        <i data-drawing>drawing</i>
+      </p>
+    </div>
+  </demo-ui>
+</Layout>
+
+<style>
+  body {
+    background: #05080f;
+    color: #c9d4e6;
+  }
+  canvas {
+    cursor: pointer;
+  }
+  .hud {
+    font-family: monospace;
+    font-size: 95%;
+    pointer-events: none;
+  }
+  .hud p {
+    width: fit-content;
+    padding: 0.35em 0.7em;
+    margin-top: 0.4em;
+    background: rgba(6 10 18 / 72%);
+    border: 1px solid rgba(255 160 90 / 30%);
+    border-radius: 4px;
+  }
+  .hud span {
+    color: #ffa45a;
+    margin-right: 0.6em;
+  }
+  .hud b {
+    color: #eef3fb;
+    font-weight: normal;
+    display: inline-block;
+    min-width: 4ch;
+    text-align: right;
+  }
+  .pacer i {
+    margin-left: 0.6em;
+    font-style: normal;
+    color: #ffb45a;
+  }
+  .pacer i.idle {
+    color: #5b6880;
+  }
+</style>
+
+<script>
+  import {
+    Display,
+    FramePacer,
+    OrthographicProjection,
+    ParticleEmitter,
+    type ParticleDef,
+    Stage2D,
+    StageRenderer,
+    TextureStore,
+  } from '@spearwolf/twopoint5d';
+  import GUI from 'lil-gui';
+  import {AdditiveBlending, Color, Mesh, MeshBasicMaterial, PlaneGeometry} from 'three/webgpu';
+  import assetsUrl from '~demos/utils/assetsUrl';
+  import {DemoParts} from '~demos/utils/demoParts';
+  import {deferPreview} from '~demos/utils/demoPreview';
+  import {getDemoUi} from '~demos/utils/demoUi';
+  import {getFullscreenCanvas} from '~demos/utils/fullscreenCanvas';
+
+  // the canvas of the backdrop, in pixels; the stage counts in them (apps/lookbook/assets-src/README.md, particles)
+  const CANVAS = {width: 1280, height: 800};
+
+  const isPreview = new URLSearchParams(location.search).get('preview') === '1';
+  const preview = deferPreview();
+  const canvas = getFullscreenCanvas();
+  const display = new Display(canvas);
+  const parts = new DemoParts(display);
+
+  // the yard fills the window as far as it can, and is never drawn at more than twice its size
+  const stage = parts.keep(
+    new Stage2D(
+      new OrthographicProjection('xy|bottom-left', {fit: 'contain', width: CANVAS.width, height: CANVAS.height, maxPixelZoom: 2}),
+    ),
+  );
+  const sr = parts.keep(new StageRenderer().setClearColor(new Color('#05080f'), 1).add(stage));
+
+  const store = parts.keep(new TextureStore(display.renderer));
+  store.parse({
+    items: {
+      yard: {imageUrl: assetsUrl('particles/yard.webp'), texture: ['flipy', 'linear', 'srgb']},
+      particles: {atlasUrl: assetsUrl('particles/particles.json'), texture: ['linear', 'srgb']},
+    },
+  });
+
+  // where the particles start, written by the render of the backdrop: canvas pixels, y down
+  const points: Record<'mouth' | 'pipeMouth' | 'puddle' | 'exhaust', [number, number]> = await (
+    await fetch(assetsUrl('particles/yard.json'))
+  ).json();
+  // a canvas pixel on the stage: the middle of the canvas is the origin, y up
+  const onStage = ([x, y]: [number, number]): [number, number] => [x - CANVAS.width / 2, CANVAS.height / 2 - y];
+
+  const [yardTexture, [atlas, sheet]] = await Promise.all([
+    store.getAsync('yard', 'texture'),
+    store.getAsync('particles', ['atlas', 'texture']),
+  ]);
+
+  const backdrop = new Mesh(
+    parts.keep(new PlaneGeometry(CANVAS.width, CANVAS.height)),
+    parts.keep(new MeshBasicMaterial({map: yardTexture})),
+  );
+  stage.scene.add(backdrop);
+
+  // --- the effects, as data -------------------------------------------------------------------
+
+  // a puff of breath every three seconds or so: it grows and fades as it drifts off to the right
+  const breath: ParticleDef = {
+    puffs: {count: 7, every: [2.6, 3.4]},
+    life: [1.6, 2.4],
+    size: [20, 32],
+    grow: 3.2,
+    area: [3, 2, 0],
+    velocity: [22, 9, 0],
+    spread: [7, 5, 0],
+    gravity: 5,
+    spin: 0.5,
+    opacity: 0.55,
+    fade: [0.1, 0.55],
+    tint: '#e3ebff',
+    frame: 'puff',
+  };
+
+  // drops from the pipe; each splashes into droplets where it has fallen onto the ice
+  const [, pipeY] = onStage(points.pipeMouth);
+  const [, puddleY] = onStage(points.puddle);
+  const drops: ParticleDef = {
+    rate: 0.9,
+    life: 3,
+    size: 12,
+    gravity: -900,
+    frame: 'drop',
+    splash: {drop: pipeY - puddleY, count: 4, size: [3, 5], life: [0.25, 0.45], speed: 95, frame: 'droplet'},
+  };
+
+  // sparks: a burst on a click, and on every start of the generator
+  const sparks: ParticleDef = {
+    burst: {count: 56, seconds: 0.22},
+    life: [0.45, 1.1],
+    size: [14, 24],
+    grow: 0.35,
+    velocity: [0, 170, 0],
+    spread: [140, 90, 0],
+    gravity: -460,
+    fade: [0, 0.6],
+    frame: 'spark',
+  };
+
+  // snow across the whole yard, slow
+  const snow: ParticleDef = {
+    rate: 12,
+    life: [20, 26],
+    size: [5, 9],
+    area: [CANVAS.width / 2 + 40, 0, 0],
+    velocity: [-9, -36, 0],
+    spread: [10, 8, 0],
+    spin: 1,
+    opacity: 0.75,
+    fade: [0.05, 0.1],
+    frame: 'flake',
+  };
+
+  const emitters = {
+    breath: parts.keep(new ParticleEmitter(breath, {texture: sheet, atlas, name: 'breath'})),
+    drops: parts.keep(new ParticleEmitter(drops, {texture: sheet, atlas, name: 'drops'})),
+    sparks: parts.keep(
+      new ParticleEmitter(sparks, {texture: sheet, atlas, name: 'sparks', material: {blending: AdditiveBlending}}),
+    ),
+    snow: parts.keep(new ParticleEmitter(snow, {texture: sheet, atlas, name: 'snow'})),
+  };
+  // well in front of the backdrop: the droplets of a splash and the sparks scatter in depth as well
+  const Z = 60;
+  emitters.breath.position.set(...onStage(points.mouth), Z);
+  emitters.drops.position.set(...onStage(points.pipeMouth), Z);
+  emitters.sparks.position.set(...onStage(points.exhaust), Z);
+  emitters.snow.position.set(0, CANVAS.height / 2 + 20, Z);
+  for (const emitter of Object.values(emitters)) stage.scene.add(emitter);
+
+  // --- the conditions ---------------------------------------------------------------------------
+
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const settings = {breathe: true, drip: true, generator: true, snow: true, reducedMotion: reduce.matches};
+
+  // the first report of each hold: the generator is running already, so no burst comes now
+  emitters.breath.hold(settings.breathe);
+  emitters.drops.hold(settings.drip);
+  emitters.sparks.hold(settings.generator);
+  emitters.snow.hold(settings.snow);
+
+  const applyShare = () => {
+    for (const emitter of Object.values(emitters)) emitter.share = settings.reducedMotion ? 0.35 : 1;
+  };
+  applyShare();
+
+  if (isPreview) {
+    // the preview shows the night at work: snow on the way down, a puff in the air, sparks
+    for (let i = 0; i < 300; i++) {
+      if (i === 290) emitters.sparks.fire();
+      for (const emitter of Object.values(emitters)) emitter.step(1 / 30, stage.camera);
+    }
+  }
+
+  // --- the frame loop: step, then draw only while something moves -------------------------------
+
+  const frames = parts.keep(new FramePacer(display));
+  // the breath blends soft puffs over each other, so it is drawn back to front by the camera; the
+  // additive sparks, the drops and the snow need no order
+  frames.onFrame(({deltaTime}) => emitters.breath.step(deltaTime, stage.camera), stage);
+  frames.onFrame(({deltaTime}) => emitters.drops.step(deltaTime), stage);
+  frames.onFrame(({deltaTime}) => emitters.sparks.step(deltaTime), stage);
+  frames.onFrame(({deltaTime}) => emitters.snow.step(deltaTime), stage);
+
+  const framesOut = document.querySelector('[data-frames]')!;
+  const drawsOut = document.querySelector('[data-draws]')!;
+  const drawingOut = document.querySelector('[data-drawing]')!;
+  const aliveOut = Object.fromEntries(
+    Object.keys(emitters).map((name) => [name, document.querySelector(`[data-alive="${name}"]`)!]),
+  ) as Record<keyof typeof emitters, Element>;
+
+  display.onRenderFrame((frame) => {
+    sr.resize(frame.width, frame.height, frame.pixelRatio);
+    sr.updateFrame(frame.now, frame.deltaTime, frame.frameNo);
+    const draw = frames.shouldDraw(frame);
+    if (draw) sr.renderTo(frame.renderer);
+    framesOut.textContent = String(frames.frames);
+    drawsOut.textContent = String(frames.draws);
+    drawingOut.textContent = draw ? 'drawing' : 'idle';
+    drawingOut.classList.toggle('idle', !draw);
+    for (const [name, emitter] of Object.entries(emitters)) {
+      aliveOut[name as keyof typeof emitters].textContent = String(emitter.alive);
+    }
+  });
+
+  // --- the controls -----------------------------------------------------------------------------
+
+  const listeners = new AbortController();
+  parts.onDispose(() => listeners.abort());
+  canvas.addEventListener('click', () => emitters.sparks.fire(), {signal: listeners.signal});
+  reduce.addEventListener(
+    'change',
+    () => {
+      settings.reducedMotion = reduce.matches;
+      applyShare();
+    },
+    {signal: listeners.signal},
+  );
+
+  const gui = new GUI({container: getDemoUi(), title: 'particles: a cold night'});
+  parts.onDispose(() => gui.destroy());
+  gui
+    .add(settings, 'breathe')
+    .name('breathe (puffs)')
+    .onChange((on: boolean) => emitters.breath.hold(on));
+  gui
+    .add(settings, 'drip')
+    .name('drip (rate + splash)')
+    .onChange((on: boolean) => emitters.drops.hold(on));
+  gui
+    .add(settings, 'generator')
+    .name('generator runs (burst on start)')
+    .onChange((on: boolean) => emitters.sparks.hold(on));
+  gui
+    .add(settings, 'snow')
+    .name('snow (rate)')
+    .onChange((on: boolean) => emitters.snow.hold(on));
+  gui.add({fire: () => emitters.sparks.fire()}, 'fire').name('sparks (click)');
+  gui.add(settings, 'reducedMotion').name('reduced motion (share)').listen().onChange(applyShare);
+
+  preview.ready(display);
+
+  await display.start();
+
+  Object.assign(window, {display, stage, emitters, pacer: frames});
+</script>

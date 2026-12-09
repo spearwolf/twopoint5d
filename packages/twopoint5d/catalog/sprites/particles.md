@@ -5,6 +5,7 @@ topic: sprites
 since: unreleased
 exports: [ParticleEmitter, ParticleEmitterOptions, ParticleDef, ParticleRange, ParticleVec3, ParticleSpriteApi, capacityOf]
 builds: [demo-effects]
+demos: [particles]
 guide:
   - sprites.md#particles
   - sprites.md#breath-at-a-door
@@ -20,15 +21,20 @@ combinesWith:
     why: "`step()` answers `'steady'` while particles are alive and `true` as the last goes, so an emitter is a frame step as it stands and an idle effect costs no draw."
 variants:
   - name: Puffs while a condition holds
-    description: "`puffs` with `hold(true)`: a breath in the cold every few seconds, born at an `origin` that follows the figure."
+    description: "`puffs` with `hold(true)`: a breath in the cold every few seconds, born at the mouth of a figure."
+    demo: particles
   - name: A burst on a click
     description: "`fire()` starts a burst at once; additive sparks need no camera for their order."
+    demo: particles
   - name: A burst on a change of state
     description: "`hold()` fires a `burst` on a change from `false` to `true`, and none on its first report — a restored state stays quiet."
+    demo: particles
   - name: Drops that splash
     description: "`splash` turns a particle that has fallen its drop into droplets where it landed."
+    demo: particles
   - name: Reduced motion
     description: "`share` thins the emission, never to none, with the same looks."
+    demo: particles
 handRolled:
   - pattern: '\b(particles|sparks|puffs|flakes)\b.*\.(push|splice)\('
     says: a particle list of your own, spawned and spliced per frame
@@ -38,7 +44,7 @@ handRolled:
 
 A `ParticleEmitter` draws one small effect — a breath, a dripping pipe, sparks, snow — from a
 `ParticleDef`, plain data that a content file can hold. It simulates its particles on the CPU and
-draws them as billboards in one mesh it owns: emission while a condition holds, puffs at random
+draws them in one mesh it owns, each lying in the plane of the view: emission while a condition holds, puffs at random
 intervals, bursts on a click or on a change of state, drops that splash when they land.
 
 ## Good for

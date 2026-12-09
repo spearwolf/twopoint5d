@@ -1,0 +1,19 @@
+{
+  "title": "particles: a cold night",
+  "shortDescription": "A yard in winter at night: a figure breathes at a lit door, a drainpipe drips into an iced puddle and splashes, a generator throws sparks on a click, snow falls — four ParticleEmitters from plain-data defs, drawn on demand",
+  "description": "A yard in winter at night, rendered in Blender as one backdrop, and four `ParticleEmitter`s over it, each from a `ParticleDef` — plain data ([Particles](https://github.com/spearwolf/twopoint5d/blob/main/packages/twopoint5d/docs/sprites.md#particles)):\n\n- **breath**: `puffs` at the mouth of the figure every three seconds or so, growing and fading as they drift off, drawn back to front by the camera;\n- **the drainpipe**: a `rate` of drops that fall onto the puddle and `splash` into droplets where they land;\n- **the generator**: a `burst` of additive sparks on a **click** (`fire()`), and on every start of the generator — but not on the first report of the hold: the page opens with the generator running, and no burst comes;\n- **snow**: a slow `rate` across the whole yard.\n\nEach emitter is held by a switch of the panel (`hold()`); **reduced motion** thins every emission through `share`, never to none, and starts out as the page's `prefers-reduced-motion` says. Every `step()` is a frame step of a `FramePacer`: `'steady'` while particles are alive, `true` as the last goes — turn everything off and the draws stand still.",
+  "url": "/lookbook/demos/particles",
+  "tags": [
+    "ParticleEmitter",
+    "ParticleDef",
+    "capacityOf",
+    "FramePacer",
+    "TextureStore",
+    "OrthographicProjection",
+    "Stage2D",
+    "StageRenderer",
+    "Display",
+    "vanilla",
+    "demo"
+  ]
+}

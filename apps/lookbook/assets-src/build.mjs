@@ -29,6 +29,7 @@ const DEMOS = [
   'stage-art-aseprite',
   'stage-art-depth',
   'stage-art-layer-files',
+  'particles',
   'landing',
 ];
 
