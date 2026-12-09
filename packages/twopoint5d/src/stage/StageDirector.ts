@@ -1,6 +1,9 @@
 import {emitStrict, isEventized, on} from '@spearwolf/eventize';
 import {RenderTarget, type RenderPipeline, type WebGPURenderer} from 'three/webgpu';
+import {FramePacer, type FramePacerSource} from '../display/FramePacer.js';
 import {isWebGLRenderer} from '../display/isWebGLRenderer.js';
+import {linkPacer} from '../display/pacedDisplays.js';
+import type {DisplayEventProps} from '../display/types.js';
 import {
   OnStageAfterPostProcessChanged,
   OnStageDispose,
@@ -19,6 +22,7 @@ import {DirectorShapeCache, parseShapes, withTarget} from './DirectorShapeCache.
 import {holdRefusal, type Layer, layerOwners, maskOwners, masksOf, type OrderRef, type Run, type Slot} from './directorSlots.js';
 import type {IRenderable} from './IRenderable.js';
 import type {IStage} from './IStage.js';
+import type {IStageRendererHost} from './IStageRendererHost.js';
 import {StageMask, StageMaskInternals} from './StageMask.js';
 import {type StageItem, StageRenderer, type StageRendererBuildOutputNode, type StageRendererParentType} from './StageRenderer.js';
 import {StageRendererInternals} from './StageRendererTargets.js';
@@ -30,6 +34,44 @@ import {
   StageTransitionInternals,
 } from './StageTransition.js';
 import {crossfade, type StageTransitionEffect} from './transitionEffects.js';
+
+/** How a `StageDirector` draws: in every frame of its host, or only in the frames its pacer asks for. */
+export type StageDirectorDrawing = 'continuous' | 'on-demand';
+
+/** The options of `new StageDirector()`; each is read once, by the constructor. */
+export interface StageDirectorOptions {
+  /**
+   * `'continuous'` draws every frame of the host, as always; `'on-demand'` draws a frame only when
+   * {@link StageDirector.frames} asks for it, or when the director knows the picture has to be drawn
+   * anew — a running transition, a new renderer, a frame the app renders itself. Default
+   * `'continuous'`. A director that draws on demand needs a host such as a `Display`: it refuses a
+   * parent `StageRenderer`.
+   */
+  drawing?: StageDirectorDrawing;
+  /** The verify mode of a director that draws on demand. Only with `drawing: 'on-demand'`. Default `false`. */
+  verify?: boolean;
+}
+
+const ON_DEMAND_NEEDS_HOST =
+  'StageDirector: a director that draws on demand needs a host such as a Display, not a parent StageRenderer';
+
+function parseDirectorOptions(options: unknown): {drawing: StageDirectorDrawing; verify: boolean} {
+  const subject = 'new StageDirector()';
+  if (options === undefined) return {drawing: 'continuous', verify: false};
+  if (options === null || typeof options !== 'object') {
+    throw new TypeError(`${subject}: the options must be an object, got ${describeValue(options)}`);
+  }
+  const {drawing = 'continuous', verify = false} = options as StageDirectorOptions;
+  if (drawing !== 'continuous' && drawing !== 'on-demand') {
+    throw new TypeError(`${subject}: drawing must be 'continuous' or 'on-demand', got ${describeValue(drawing)}`);
+  }
+  if (typeof verify !== 'boolean') {
+    throw new TypeError(`${subject}: verify must be a boolean, got ${describeValue(verify)}`);
+  }
+  // a director that draws every frame has no skipped frame to verify
+  if (verify && drawing !== 'on-demand') throw new Error(`${subject}: verify takes drawing: 'on-demand'`);
+  return {drawing, verify};
+}
 
 /** A stage a `StageDirector` takes as a layer: a `Stage2D`, a `StageRenderer`, or a stage of your own. */
 export type StageDirectorLayer = IStage & IRenderable;
@@ -223,6 +265,39 @@ function parseOptions(subject: string, options: StageTransitionOptions | undefin
  * stage on top, without a transition; `remove()` takes it out of the stack, at once.
  */
 export class StageDirector extends StageRenderer {
+  // the source of the pacer: the director hands it the frames of its host from frameFromHost(), so
+  // the steps run from the frames of whichever host holds the director. Declared before `frames`,
+  // whose constructor subscribes here
+  #runSteps: ((frame: DisplayEventProps) => unknown) | undefined = undefined;
+  readonly #pacerSource: FramePacerSource = {
+    onRenderFrame: (listener) => {
+      this.#runSteps = listener;
+      return () => {
+        if (this.#runSteps === listener) this.#runSteps = undefined;
+      };
+    },
+  };
+
+  /**
+   * The pacer of the director: its frame steps run in every frame of the host, in either mode, and
+   * a director that draws on demand asks it whether a frame draws. A step registered with a layer
+   * counts only while that layer is not frozen. Disposed with the director.
+   */
+  readonly frames: FramePacer<IStage> = new FramePacer(this.#pacerSource, {live: (stage: IStage) => !this.isFrozen(stage)});
+
+  readonly #drawing: StageDirectorDrawing;
+
+  // the renderer the director drew with last: the first frame under another one draws
+  #drawnRenderer: unknown = undefined;
+  // the frameNo of the frame loop of the display in the frame seen last: a frame in which it did not
+  // move is one the app rendered itself
+  #loopFrameNo = 0;
+  // the unlink of the record that the pacer paces the host
+  #unlinkHost: (() => void) | undefined = undefined;
+  // > 0 while the director sets the pipeline of the shape it draws: that is the draw, no change of
+  // the picture that asks for another one
+  #settingShape = 0;
+
   #slots: Slot[] = [];
   readonly #layers = new Map<IStage, Layer>();
   readonly #byRenderer = new Map<IStage, Layer>();
@@ -284,13 +359,54 @@ export class StageDirector extends StageRenderer {
 
   /**
    * @param parent Optional host (e.g. a `Display`) or parent `StageRenderer`, as for every
-   * `StageRenderer`.
+   * `StageRenderer`. A director that draws on demand takes a host only.
+   * @param options See {@link StageDirectorOptions}.
+   * @throws {TypeError} for options that are no object, a `drawing` other than `'continuous'` and
+   *   `'on-demand'` and a `verify` that is no boolean.
+   * @throws {Error} for `verify` without `drawing: 'on-demand'`, and for a parent `StageRenderer` of
+   *   a director that draws on demand.
    */
-  constructor(parent?: StageRendererParentType) {
+  constructor(parent?: StageRendererParentType, options?: StageDirectorOptions) {
+    // the refusals come before the director holds anything; `verify` is checked here, and the
+    // verify mode that takes it is not built yet
+    const {drawing} = parseDirectorOptions(options);
+    if (drawing === 'on-demand' && parent instanceof StageRenderer) throw new Error(ON_DEMAND_NEEDS_HOST);
     // the parent comes once the fields of the director stand: joining a host resizes the director
     super();
+    this.#drawing = drawing;
     this.name = 'StageDirector';
+    StageRendererInternals.watchHost(this, (host) => this.#hostChanged(host));
     if (parent) this.parent = parent;
+  }
+
+  /** How the director draws, as the constructor took it. */
+  get drawing(): StageDirectorDrawing {
+    return this.#drawing;
+  }
+
+  /**
+   * The host or the `StageRenderer` that holds the director, as for every `StageRenderer`. A
+   * director that draws on demand refuses a parent `StageRenderer` with an error and keeps its
+   * holder: the parent would draw it every frame, and its frame steps would never run.
+   */
+  override get parent(): StageRendererParentType | undefined {
+    return super.parent;
+  }
+
+  override set parent(parent: StageRendererParentType | undefined) {
+    if (this.#drawing === 'on-demand' && parent instanceof StageRenderer && !this.isDisposed) {
+      throw new Error(ON_DEMAND_NEEDS_HOST);
+    }
+    super.parent = parent;
+  }
+
+  #hostChanged(host: IStageRendererHost | undefined): void {
+    this.#unlinkHost?.();
+    this.#unlinkHost = undefined;
+    // the canvas of another host has never shown this director
+    this.#drawnRenderer = undefined;
+    this.#loopFrameNo = 0;
+    if (host && !this.frames.isDisposed) this.#unlinkHost = linkPacer(host, this.frames);
   }
 
   // ---------------------------------------------------------------------------
@@ -882,6 +998,7 @@ export class StageDirector extends StageRenderer {
       );
     }
     layer.frozen = frozen;
+    this.frames.invalidate();
     // a state set by hand is the caller's: the director lifts no freeze of its own over it — neither
     // at the end of a transition with the layer as a source, nor when the slot goes for which a push()
     // froze it. The places that thaw `frozeBelow` do nothing without it
@@ -953,6 +1070,64 @@ export class StageDirector extends StageRenderer {
   }
 
   /**
+   * The frame of the host: `updateFrame()`, then the frame steps of {@link frames}, then the draw —
+   * in every frame, or on demand when the pacer asks for it, or when a transition runs, the renderer
+   * is a new one, or the frame is one the app rendered itself.
+   */
+  protected override frameFromHost(frame: DisplayEventProps): void {
+    const onDemand = this.#drawing === 'on-demand';
+    // read before updateFrame(): the frame a transition ends in draws as well
+    const busy = onDemand && (!this.#isLoopFrame(frame) || frame.renderer !== this.#drawnRenderer || this.#isRunning());
+    this.updateFrame(frame.now, frame.deltaTime, frame.frameNo);
+    // a step that throws keeps the frame from neither its draw nor the steps behind it: its error
+    // comes after the draw
+    let stepsThrew = false;
+    let stepError: unknown;
+    try {
+      this.#runSteps?.(frame);
+    } catch (error) {
+      stepsThrew = true;
+      stepError = error;
+    }
+    if (!onDemand || this.frames.shouldDraw(frame, busy)) {
+      this.renderTo(frame.renderer);
+      this.#drawnRenderer = frame.renderer;
+    }
+    if (stepsThrew) throw stepError;
+  }
+
+  /** The host is back from a pause: its canvas may have lost the picture. */
+  protected override restartFromHost(): void {
+    this.frames.invalidate();
+  }
+
+  protected override pictureChanged(): void {
+    if (this.#settingShape > 0) return;
+    this.frames.invalidate();
+    super.pictureChanged();
+  }
+
+  /**
+   * Whether the frame loop of the display emitted `frame`: its `frameNo` has moved since the frame
+   * before. A host whose props carry no display with a loop counts every frame as one of the loop.
+   */
+  #isLoopFrame(frame: DisplayEventProps): boolean {
+    const loop = (frame.display as Partial<DisplayEventProps['display']> | undefined)?.frameLoop;
+    if (loop == null) return true;
+    const loopFrameNo = loop.frameNo;
+    if (loopFrameNo === this.#loopFrameNo) return false;
+    this.#loopFrameNo = loopFrameNo;
+    return true;
+  }
+
+  /** Whether a transition runs; allocates nothing. */
+  #isRunning(): boolean {
+    const slots = this.#slots;
+    for (let i = 0; i < slots.length; i++) if (slots[i]!.run) return true;
+    return false;
+  }
+
+  /**
    * Advances every transition by `deltaTime`, then updates every layer that is not frozen, slot by
    * slot. A transition that reaches its end shows `to` alone from this frame on; its
    * `OnStageTransitionEnd` goes out and its `finished` resolves. A `deltaTime` that is no finite
@@ -1018,7 +1193,14 @@ export class StageDirector extends StageRenderer {
    */
   protected override renderToCurrentTarget(renderer: WebGPURenderer): void {
     const shape = this.#shapeCache.current(renderer, this.#slots);
-    if (super.pipeline !== shape.pipeline) super.pipeline = shape.pipeline;
+    if (super.pipeline !== shape.pipeline) {
+      this.#settingShape++;
+      try {
+        super.pipeline = shape.pipeline;
+      } finally {
+        this.#settingShape--;
+      }
+    }
 
     this.#shapeCache.writeProgress(shape, this.#slots);
     this.#masks.followProgressNodes();
@@ -1173,9 +1355,18 @@ export class StageDirector extends StageRenderer {
     }
     for (const layer of [...this.#layers.values()]) this.#release(layer);
     this.#shapeCache.dispose(errors);
+    // the host has let go of the director in super.dispose(); the unlink is idempotent
+    this.#unlinkHost?.();
+    this.#unlinkHost = undefined;
+    this.#drawnRenderer = undefined;
+    try {
+      this.frames.dispose();
+    } catch (error) {
+      errors.push(error);
+    }
     throwCollected(
       errors,
-      'StageDirector#dispose(): more than one listener of OnStageTransitionEnd, OnStageRemoved, OnRemoveFromParent and OnStageDispose or dispose() of an effect threw',
+      'StageDirector#dispose(): more than one listener of OnStageTransitionEnd, OnStageRemoved, OnRemoveFromParent and OnStageDispose, dispose() of an effect or of the pacer threw',
     );
   }
 
@@ -1348,6 +1539,7 @@ export class StageDirector extends StageRenderer {
       // a new post-process is a new picture: a frozen layer draws once with it, without an update
       const unsubscribePostProcess = on(stage, OnStageAfterPostProcessChanged, () => {
         layer.needsPicture = true;
+        this.frames.invalidate();
       });
       layer.unsubscribe = () => {
         unsubscribeDispose();
@@ -1443,6 +1635,7 @@ export class StageDirector extends StageRenderer {
   }
 
   #slotsChanged(): void {
+    this.frames.invalidate();
     this.#orderDirty = true;
     this.#stack = undefined;
     this.#transitions = undefined;

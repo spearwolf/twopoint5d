@@ -22,7 +22,9 @@ export * from './ProjectionPlane.js';
 export * from './RootRenderPipeline.js';
 export {Stage2D} from './Stage2D.js';
 export type {
+  StageDirectorDrawing,
   StageDirectorLayer,
+  StageDirectorOptions,
   StageDirectorShape,
   StageDirectorShapeSlot,
   StageLayerMode,

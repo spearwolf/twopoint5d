@@ -21,6 +21,9 @@ export class StageRendererHostLink {
   // disposes the renderer takes every listener with it that the event has not reached yet
   #hostSubscriptions: StageRendererHostUnsubscribe[] = [];
 
+  /** Told of every join of a host and every leave, see `StageRendererInternals.watchHost()`. */
+  watcher?: (host: IStageRendererHost | undefined) => void;
+
   constructor(owner: StageRenderer) {
     this.#owner = owner;
   }
@@ -36,7 +39,11 @@ export class StageRendererHostLink {
    */
   joinHost(host: IStageRendererHost, errors: unknown[]): boolean {
     this.#holder = host;
-    if (this.#addToHost(host, errors)) return true;
+    if (this.#addToHost(host, errors)) {
+      // a listener of the size the host handed in can have given the renderer another holder
+      if (this.#holder === host) this.watcher?.(host);
+      return true;
+    }
     // a host that refused a subscription does not hold this renderer
     this.#holder = undefined;
     return false;
@@ -62,6 +69,7 @@ export class StageRendererHostLink {
     // the host lets go before anyone hears of the move, so a listener that disposes this
     // renderer or gives it another holder finds it off the old host already
     this.#unsubscribeFromHost(errors);
+    this.watcher?.(undefined);
 
     return holder;
   }

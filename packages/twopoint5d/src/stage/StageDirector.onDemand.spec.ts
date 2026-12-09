@@ -1,0 +1,379 @@
+import {on} from '@spearwolf/eventize';
+import {Color, PerspectiveCamera} from 'three/webgpu';
+import {afterEach, beforeEach, describe, expect, it, type MockInstance, vi} from 'vitest';
+import type {DisplayEventProps} from '../display/types.js';
+import {OnStageUpdateFrame} from '../events.js';
+import {createRendererMock, type FakeStage, fakeStage} from '../testing/stageFixtures.js';
+import {CameraProjection} from './CameraProjection.js';
+import {ParallaxProjection} from './ParallaxProjection.js';
+import {Stage2D} from './Stage2D.js';
+import {StageDirector} from './StageDirector.js';
+import {StageMask} from './StageMask.js';
+import {StageRenderer} from './StageRenderer.js';
+
+type Listener = (props: DisplayEventProps) => unknown;
+
+/**
+ * A host as a `Display` is one: fresh props per frame, a `display` whose `frameNo` counts every
+ * frame and whose `frameLoop.frameNo` counts only the frames the loop emits; it hands its size to a
+ * new resize listener at once.
+ */
+function fakeHost(renderer: unknown = createRendererMock()) {
+  const frameLoop = {frameNo: 0};
+  const display = {frameLoop, frameNo: 0};
+  const resizes = new Set<Listener>();
+  const frames = new Set<Listener>();
+  const restarts = new Set<Listener>();
+  let width = 64;
+  let height = 64;
+  const props = (r: unknown = renderer): DisplayEventProps =>
+    ({
+      display,
+      renderer: r,
+      width,
+      height,
+      pixelRatio: 1,
+      now: display.frameNo * 16,
+      deltaTime: 0.016,
+      rawDeltaTime: 0.016,
+      frameNo: display.frameNo,
+    }) as unknown as DisplayEventProps;
+  return {
+    renderer,
+    display,
+    onResize(listener: Listener) {
+      resizes.add(listener);
+      listener(props());
+      return () => resizes.delete(listener);
+    },
+    onRenderFrame(listener: Listener) {
+      frames.add(listener);
+      return () => frames.delete(listener);
+    },
+    onRestart(listener: Listener) {
+      restarts.add(listener);
+      return () => restarts.delete(listener);
+    },
+    /** One frame of the loop; `byHand` is a frame the app renders itself, `Display#renderFrame()`. */
+    frame({byHand = false, renderer: r = renderer}: {byHand?: boolean; renderer?: unknown} = {}) {
+      display.frameNo += 1;
+      if (!byHand) frameLoop.frameNo += 1;
+      const p = props(r);
+      for (const listener of [...frames]) listener(p);
+    },
+    resize(w: number, h: number) {
+      width = w;
+      height = h;
+      for (const listener of [...resizes]) listener(props());
+    },
+    restart() {
+      for (const listener of [...restarts]) listener(props());
+    },
+    get frameListeners() {
+      return frames.size;
+    },
+  };
+}
+
+describe('StageDirector drawing on demand', () => {
+  let host: ReturnType<typeof fakeHost>;
+  let director: StageDirector;
+  let renderTo: MockInstance<StageDirector['renderTo']>;
+  let a: FakeStage;
+  let b: FakeStage;
+
+  /** Runs `count` frames of the host and answers how many of them drew. */
+  const drawsIn = (count = 1, opts?: Parameters<typeof host.frame>[0]): number => {
+    const before = renderTo.mock.calls.length;
+    for (let i = 0; i < count; i++) host.frame(opts);
+    return renderTo.mock.calls.length - before;
+  };
+
+  const onDemand = (h = host) => {
+    const d = new StageDirector(h, {drawing: 'on-demand'});
+    renderTo = vi.spyOn(d, 'renderTo').mockImplementation(() => {});
+    return d;
+  };
+
+  /** A director whose first frame has drawn and whose next frame draws nothing. */
+  const idle = (setup?: (d: StageDirector) => void) => {
+    director = onDemand();
+    setup?.(director);
+    host.frame();
+    host.frame();
+    expect(drawsIn(1)).toBe(0);
+    return director;
+  };
+
+  beforeEach(() => {
+    host = fakeHost();
+    a = fakeStage('a');
+    b = fakeStage('b');
+  });
+
+  afterEach(() => {
+    director?.dispose();
+  });
+
+  it('continuous draws every frame and still runs the steps', () => {
+    director = new StageDirector(host);
+    renderTo = vi.spyOn(director, 'renderTo').mockImplementation(() => {});
+    const step = vi.fn(() => false);
+    director.frames.onFrame(step);
+    expect(director.drawing).toBe('continuous');
+    expect(drawsIn(5)).toBe(5);
+    expect(step).toHaveBeenCalledTimes(5);
+    expect(director.frames.frames).toBe(0);
+  });
+
+  it('on-demand draws the first frame and then nothing while nothing changes', () => {
+    director = onDemand();
+    director.show(a);
+    expect(director.drawing).toBe('on-demand');
+    expect(drawsIn(1)).toBe(1);
+    expect(drawsIn(10)).toBe(0);
+    // the frames run on: the layer is updated in every one of them
+    expect(a.updateFrame).toHaveBeenCalledTimes(11);
+    expect(renderTo).toHaveBeenCalledWith(host.renderer);
+  });
+
+  it('a step answering true draws its own frame', () => {
+    idle();
+    let moved = false;
+    director.frames.onFrame(() => moved);
+    moved = true;
+    expect(drawsIn(1)).toBe(1);
+    moved = false;
+    expect(drawsIn(3)).toBe(0);
+  });
+
+  it('a step of a frozen layer draws nothing', () => {
+    idle((d) => d.show(a));
+    director.freeze(a);
+    host.frame();
+    director.frames.onFrame(() => true, a);
+    expect(drawsIn(3)).toBe(0);
+  });
+
+  it('a running transition draws every frame, the frame it ends in included', () => {
+    idle((d) => d.show(a));
+    director.replace(a, b, {duration: 0.04, easing: 'linear'});
+    let frames = 0;
+    while (director.transitions.length > 0 && frames < 10) {
+      expect(drawsIn(1)).toBe(1);
+      frames++;
+    }
+    // the last of these frames is the one the transition ended in
+    expect(director.transitions).toHaveLength(0);
+    expect(frames).toBeGreaterThanOrEqual(3);
+    expect(drawsIn(3)).toBe(0);
+  });
+
+  describe('a change of the stack draws the next frame', () => {
+    const c = () => fakeStage('c');
+    it.each<[string, (d: StageDirector, x: {a: FakeStage; b: FakeStage}) => void]>([
+      ['show', (d) => d.show(c())],
+      ['hide', (d, {a}) => d.hide(a)],
+      ['replace', (d, {a}) => d.replace(a, c())],
+      ['push', (d) => d.push(c())],
+      ['pop', (d) => d.pop()],
+      ['setStack', (d, {b}) => d.setStack([b])],
+      ['add', (d) => d.add(c())],
+      ['remove', (d, {a}) => d.remove(a)],
+      ['setMask', (d, {a}) => d.setMask(a, new StageMask(fakeStage('mask') as never))],
+      ['freeze', (d, {a}) => d.freeze(a)],
+      ['run', (d, {b}) => d.run(b)],
+      ['setClearColor', (d) => d.setClearColor(new Color(0x123456))],
+    ])('%s', (_name, change) => {
+      idle((d) => {
+        d.setStack([a, b]);
+        d.freeze(b);
+      });
+      change(director, {a, b});
+      expect(drawsIn(1)).toBe(1);
+    });
+  });
+
+  it('a resize while idle draws', () => {
+    idle((d) => d.show(a));
+    host.resize(80, 60);
+    expect(drawsIn(1)).toBe(1);
+    // the same size is no change
+    host.resize(80, 60);
+    expect(drawsIn(1)).toBe(0);
+  });
+
+  it('a restart of the host draws', () => {
+    idle((d) => d.show(a));
+    host.restart();
+    expect(drawsIn(1)).toBe(1);
+  });
+
+  it('a new renderer in the props draws', () => {
+    idle((d) => d.show(a));
+    const other = createRendererMock();
+    expect(drawsIn(1, {renderer: other})).toBe(1);
+    expect(renderTo).toHaveBeenLastCalledWith(other);
+    expect(drawsIn(1, {renderer: other})).toBe(0);
+  });
+
+  it('a frame the loop did not emit draws', () => {
+    idle((d) => d.show(a));
+    expect(drawsIn(1, {byHand: true})).toBe(1);
+    // the frames of the loop after it are judged as before: the frameNo of the display has run
+    // ahead of the frameNo of its loop for good
+    expect(drawsIn(3)).toBe(0);
+    expect(drawsIn(1, {byHand: true})).toBe(1);
+  });
+
+  it('a host whose props carry no display counts every frame as one of the loop', () => {
+    const plain = fakeHost();
+    const frame = plain.frame;
+    plain.frame = (opts) => {
+      (plain.display as {frameLoop?: unknown}).frameLoop = undefined;
+      frame(opts);
+    };
+    host = plain;
+    idle((d) => d.show(a));
+    expect(drawsIn(3, {byHand: true})).toBe(0);
+  });
+
+  it('a report from OnStageUpdateFrame draws the same frame', () => {
+    const stage = new Stage2D(new ParallaxProjection('xy|bottom-left', {fit: 'contain', width: 100}));
+    idle((d) => d.show(stage));
+    let move = false;
+    on(stage, OnStageUpdateFrame, () => {
+      if (move) director.frames.invalidate();
+    });
+    move = true;
+    expect(drawsIn(1)).toBe(1);
+    move = false;
+    expect(drawsIn(2)).toBe(0);
+  });
+
+  it("a layer's camera placed by its projection draws", () => {
+    const source = new PerspectiveCamera(50, 1, 0.1, 100);
+    const stage = new Stage2D(new CameraProjection(source));
+    idle((d) => d.show(stage));
+    source.position.x += 1;
+    expect(drawsIn(1)).toBe(1);
+    expect(drawsIn(2)).toBe(0);
+  });
+
+  it('a drawn frame does not invalidate the next one', () => {
+    director = new StageDirector(host, {drawing: 'on-demand'});
+    // the draw goes through: the director picks the shape of its stack and sets its pipeline
+    renderTo = vi.spyOn(director, 'renderTo');
+    director.show(a);
+    expect(drawsIn(1)).toBe(1);
+    expect(director.pipeline).toBeDefined();
+    expect(drawsIn(3)).toBe(0);
+    director.show(b, {duration: 0.016, easing: 'linear'});
+    expect(drawsIn(1)).toBe(1);
+    // the shape of the transition and then the shape of the stack after it: drawn, not invalidated
+    host.frame();
+    expect(drawsIn(3)).toBe(0);
+  });
+
+  it('the pacer follows the host', () => {
+    director = onDemand();
+    const step = vi.fn(() => false);
+    director.frames.onFrame(step);
+    host.frame();
+    expect(step).toHaveBeenCalledTimes(1);
+
+    director.detach();
+    host.frame();
+    expect(step).toHaveBeenCalledTimes(1);
+
+    const second = fakeHost();
+    director.attach(second);
+    host.frame();
+    expect(step).toHaveBeenCalledTimes(1);
+    second.frame();
+    expect(step).toHaveBeenCalledTimes(2);
+    // the first frame on the new host draws: its canvas has never shown the director
+    expect(renderTo).toHaveBeenLastCalledWith(second.renderer);
+
+    // moved by parent =, straight from one host to the other
+    director.parent = host;
+    second.frame();
+    expect(step).toHaveBeenCalledTimes(2);
+    host.frame();
+    expect(step).toHaveBeenCalledTimes(3);
+  });
+
+  describe('refusals', () => {
+    it("drawing must be 'continuous' or 'on-demand'", () => {
+      expect(() => new StageDirector(undefined, {drawing: 'always' as never})).toThrow(
+        new TypeError(`new StageDirector(): drawing must be 'continuous' or 'on-demand', got "always"`),
+      );
+      expect(host.frameListeners).toBe(0);
+      expect(() => new StageDirector(host, {drawing: 'always' as never})).toThrow(TypeError);
+      expect(host.frameListeners).toBe(0);
+    });
+
+    it('verify must be a boolean', () => {
+      expect(() => new StageDirector(undefined, {drawing: 'on-demand', verify: 'yes' as never})).toThrow(
+        new TypeError('new StageDirector(): verify must be a boolean, got "yes"'),
+      );
+    });
+
+    it("verify takes drawing: 'on-demand'", () => {
+      expect(() => new StageDirector(undefined, {verify: true})).toThrow(
+        new Error("new StageDirector(): verify takes drawing: 'on-demand'"),
+      );
+      expect(() => new StageDirector(undefined, {drawing: 'continuous', verify: true})).toThrow(Error);
+      expect(() => new StageDirector(undefined, {drawing: 'on-demand', verify: true}).dispose()).not.toThrow();
+      expect(() => new StageDirector(undefined, {verify: false}).dispose()).not.toThrow();
+    });
+
+    it('the options must be an object', () => {
+      expect(() => new StageDirector(undefined, 'on-demand' as never)).toThrow(
+        new TypeError('new StageDirector(): the options must be an object, got "on-demand"'),
+      );
+    });
+
+    const needsHost = 'StageDirector: a director that draws on demand needs a host such as a Display, not a parent StageRenderer';
+
+    it('an on-demand director refuses a parent StageRenderer in the constructor', () => {
+      const parent = new StageRenderer();
+      expect(() => new StageDirector(parent, {drawing: 'on-demand'})).toThrow(new Error(needsHost));
+      expect(parent.stages).toHaveLength(0);
+      parent.dispose();
+    });
+
+    it('an on-demand director refuses a parent StageRenderer through parent = and attach(), and keeps its holder', () => {
+      director = onDemand();
+      const parent = new StageRenderer();
+      expect(() => {
+        director.parent = parent;
+      }).toThrow(new Error(needsHost));
+      expect(() => director.attach(parent)).toThrow(new Error(needsHost));
+      expect(director.parent).toBe(host);
+      expect(parent.stages).toHaveLength(0);
+      // still driven by its host
+      const step = vi.fn();
+      director.frames.onFrame(step);
+      host.frame();
+      expect(step).toHaveBeenCalledTimes(1);
+      parent.dispose();
+    });
+
+    it('a continuous director takes a parent StageRenderer', () => {
+      const parent = new StageRenderer();
+      director = new StageDirector(parent);
+      expect(director.parent).toBe(parent);
+      parent.dispose();
+    });
+  });
+
+  it('dispose() disposes frames', () => {
+    director = onDemand();
+    const release = director.frames.hold();
+    director.dispose();
+    expect(director.frames.isDisposed).toBe(true);
+    expect(() => release()).not.toThrow();
+    expect(host.frameListeners).toBe(0);
+  });
+});

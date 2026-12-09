@@ -9,6 +9,7 @@
 import {RenderTarget, type WebGPURenderer} from 'three/webgpu';
 import type {DisplayEventProps} from '../display/types.js';
 import {unfilledInternal} from '../utils/unfilledInternal.js';
+import type {IStageRendererHost} from './IStageRendererHost.js';
 import type {StageRenderer} from './StageRenderer.js';
 import type {StageRenderTargetPool} from './StageRenderTargetPool.js';
 
@@ -24,10 +25,16 @@ export const StageRendererInternals: {
   frameFromHost(renderer: StageRenderer, frame: DisplayEventProps): void;
   /** Hands the restart of the host to `StageRenderer#restartFromHost()`. */
   restartFromHost(renderer: StageRenderer): void;
+  /**
+   * Has `watcher` told whenever `renderer` joins a host — with the host — and whenever it leaves its
+   * holder — with `undefined`. One watcher per renderer; the watcher must not throw.
+   */
+  watchHost(renderer: StageRenderer, watcher: (host: IStageRendererHost | undefined) => void): void;
 } = {
   setPassTargetScale: unfilledInternal('StageRendererInternals.setPassTargetScale()'),
   frameFromHost: unfilledInternal('StageRendererInternals.frameFromHost()'),
   restartFromHost: unfilledInternal('StageRendererInternals.restartFromHost()'),
+  watchHost: unfilledInternal('StageRendererInternals.watchHost()'),
 };
 
 export class StageRendererTargets {

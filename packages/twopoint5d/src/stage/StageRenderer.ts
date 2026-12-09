@@ -816,6 +816,9 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
     };
     StageRendererInternals.frameFromHost = (renderer, frame) => renderer.frameFromHost(frame);
     StageRendererInternals.restartFromHost = (renderer) => renderer.restartFromHost();
+    StageRendererInternals.watchHost = (renderer, watcher) => {
+      renderer.#hostLink.watcher = watcher;
+    };
     StageRendererDrawInternals.renderStage = (owner, stageItem, renderer) => owner.renderStage(stageItem, renderer);
     StageRendererDrawInternals.shouldRenderPass = (owner, child) => owner.shouldRenderPass(child);
     StageRendererDrawInternals.renderToCurrentTarget = (child, renderer) => child.renderToCurrentTarget(renderer);
