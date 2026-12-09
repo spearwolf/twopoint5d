@@ -1,7 +1,7 @@
 # Proposal: a check for hand-rolled features — `twopoint5d check`
 
-Status: **built** — the command, its patterns and the skill's step are in place; whether it lowers
-the count of the briefing eval (§8) is not measured yet.
+Status: **built** — the command, its patterns and the skill's step are in place; the briefing eval
+(§8) does not show it lowering the count.
 
 ## 1. Goal
 
@@ -136,8 +136,19 @@ the ignore comment with a reason.
 The check counts as working when the eval, run three times per brief, shows fewer hand-rolled
 features in the treatment than without it; one run per brief is below the noise of the judges
 (about three items over twelve briefs, `…-treatment-2.md`). The procedure gets one more line for
-the treatment: the check is part of the package, nothing else changes. Open: the run needs a
-release that carries the command.
+the treatment: the check is part of the package, nothing else changes. The run needs no release:
+the eval packs the built `dist/`.
+
+Measured 2026-12-09 (`docs/briefing-eval/records/2026-12-09-0.25.0-treatment-check.md`): 12, 15 and
+15 hand-rolled features in the three runs with the check, against 4 in the treatment without it and
+22 in the baseline, judged in one blind pass. The criterion is not met. Two briefs (9 and 11) account
+for 6 to 7 per run: there the agent wrote a single `index.html` without looking at the project, so
+neither skill nor check came into play. In the other ten briefs the check ran in 26 of 30 runs; it
+led to two fixes (the pixel ratio by hand, a fullscreen toggle of its own) and to four ignore markers
+with a sound reason (texture options on a `CanvasTexture`, a `pixelZoom` from the window's ratios).
+What the judges still counted there lies outside the patterns: scroll factors per layer, a hand-set
+anchor offset, a flip by a negative width, the pointer mapped by redoing the fit, a delta time of
+its own, WASD panning.
 
 ## 9. Left out
 
