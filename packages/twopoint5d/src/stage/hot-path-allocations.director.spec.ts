@@ -158,27 +158,37 @@ describe('StageDirector on the hot path', () => {
   describe('a hosted director that draws on demand', () => {
     /**
      * A director on a host that keeps the frame listener, and a `frame()` that drives it as a display
-     * does: the loop counts whole numbers, and one prebuilt props object comes again with a new
-     * `frameNo` — the pacer tells frames apart by both. A round hands its calls no fraction it works
-     * out; `rawDeltaTime`, which only the pacer reads, is the one fraction, set once, here. The
-     * `deltaTime` that `updateFrame()` takes on is a whole number: V8 boxes a fraction at that call
-     * in a frame that draws (AGENTS.md). A props object copied by spread keeps its doubles in
-     * mutable boxes that every read hands on as a new one.
+     * does: the loop counts whole numbers, and every call hands the listener a props object of its
+     * own, built beforehand — a display builds fresh props per frame, and the pacer tells frames
+     * apart by props object and `frameNo`. Fresh props measured 0 B per idle frame with a whole
+     * `rawDeltaTime` as with a fractional one; the 16 B per frame a rotated pool of four props
+     * objects showed came from writing `frameNo` into objects that came round again. A round
+     * hands its calls no fraction it works out: `rawDeltaTime`, which only the pacer reads, is
+     * the one fraction, set when the props are built. The `deltaTime` that `updateFrame()` takes
+     * on is a whole number: V8 boxes a fraction at that call in a frame that draws, 16 B, also in
+     * fresh props (AGENTS.md).
      */
     const hosted = () => {
       const renderer = createPlainRenderer();
       const frameLoop = {frameNo: 0};
-      const props = {
-        display: {frameLoop, frameNo: 0},
-        renderer,
-        width: 64,
-        height: 64,
-        pixelRatio: 1,
-        now: 0,
-        deltaTime: 1,
-        rawDeltaTime: 1 / 60,
-        frameNo: 0,
-      } as unknown as DisplayEventProps;
+      const display = {frameLoop, frameNo: 0};
+      const PROPS = 100_000;
+      const pool = Array.from(
+        {length: PROPS},
+        (_, i) =>
+          ({
+            display,
+            renderer,
+            width: 64,
+            height: 64,
+            pixelRatio: 1,
+            now: 0,
+            deltaTime: 1,
+            rawDeltaTime: 1 / 60,
+            frameNo: i + 1,
+          }) as unknown as DisplayEventProps,
+      );
+      const props = pool[0]!;
       let listener: (frame: DisplayEventProps) => unknown = () => {};
       const host = {
         onResize(l: (frame: DisplayEventProps) => unknown) {
@@ -193,12 +203,18 @@ describe('StageDirector on the hot path', () => {
       };
       const director = new StageDirector(host as any, {drawing: 'on-demand'});
       director.setStack([plainStage('below'), plainStage('level')]);
+      let next = 0;
       const frame = () => {
         frameLoop.frameNo += 1;
-        props.frameNo += 1;
-        listener(props);
+        listener(pool[next++ % PROPS]!);
       };
-      return {director, frame};
+      return {
+        director,
+        frame,
+        get calls() {
+          return next;
+        },
+      };
     };
 
     /** The bytes per frame of `frame()`, after two frames that build the order and the first draw. */
@@ -218,10 +234,13 @@ describe('StageDirector on the hot path', () => {
     }
 
     test('an idle frame, which skips its draw, allocates nothing', async () => {
-      const {director, frame} = hosted();
+      const host = hosted();
+      const {director, frame} = host;
 
       const bytesPerCall = await bytesPerHostFrame(frame);
 
+      // every call of every round reached the pacer, so that a listener that returns early cannot pass
+      expect(director.frames.frames, 'every frame was asked about').toBe(host.calls);
       expect(director.frames.draws, 'only the first frame drew').toBe(1);
       expect(bytesPerCall, `${bytesPerCall.toFixed(2)} bytes per frame`).toBeLessThan(BYTES_PER_CALL_LIMIT);
       director.dispose();
