@@ -20,6 +20,7 @@ exports:
   - AsepriteSlice
   - AsepriteSliceKey
 assets: [aseprite-export]
+builds: [character-in-a-level]
 demos: [platformer, ui-panels]
 guide:
   - sprites.md#aseprite-sheets

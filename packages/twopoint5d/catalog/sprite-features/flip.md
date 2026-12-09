@@ -4,9 +4,11 @@ title: Flip — the image mirrored, the triangles kept
 topic: sprite-features
 since: 0.24.0
 exports: [Flip, FlipApi]
+builds: [character-in-a-level]
 demos: [platformer]
 guide:
   - sprites.md#flip
+  - sprites.md#a-character-in-a-level
   - sprites.md#the-pipeline
   - sprites.md#waves-sway-and-scroller
 combinesWith:

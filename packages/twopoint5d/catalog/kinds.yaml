@@ -33,6 +33,9 @@ builds:
   - id: parallax-scroller
     title: Parallax scroller
     description: Layers that move at different speeds behind the action
+  - id: character-in-a-level
+    title: Platformer or top-down game
+    description: A figure that walks, turns and plays its animations through a level
   - id: strategy-2-5d
     title: 2.5D strategy game
     description: A strategy or simulation game on a tilted map

@@ -5,9 +5,11 @@ topic: sprite-features
 since: 0.24.0
 exports: [Anchor, AnchorApi]
 assets: [aseprite-export]
+builds: [character-in-a-level]
 demos: [platformer, ui-panels, rope-bridge]
 guide:
   - sprites.md#anchor
+  - sprites.md#a-character-in-a-level
   - sprites.md#aseprite-sheets
   - sprites.md#segments-ropes-chains-lasers
   - sprites.md#uploads-static-and-dynamic-attributes

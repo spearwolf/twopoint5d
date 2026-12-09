@@ -5,9 +5,11 @@ topic: sprite-features
 since: 0.23.0
 exports: [AnimatedFrames, AnimatedFramesApi]
 assets: [aseprite-export, sprite-sheet-grid, texturepacker-atlas]
+builds: [character-in-a-level]
 demos: [platformer]
 guide:
   - sprites.md#animated-frames
+  - sprites.md#a-character-in-a-level
   - sprites.md#aseprite-sheets
   - sprites.md#presets
   - sprites.md#frames-out-of-a-table-tableframe

@@ -4,6 +4,7 @@ title: The frame of an animation at a time
 topic: animation
 since: unreleased
 exports: [animationFrameAt, AnimationTiming]
+builds: [character-in-a-level]
 demos: [stage-art-machine, stage-art-layer-files]
 guide:
   - sprites.md#animated-frames

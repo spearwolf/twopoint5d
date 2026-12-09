@@ -5,7 +5,7 @@ topic: textures
 since: 0.21.0
 exports: [TileSet, TileSetOptions]
 assets: [sprite-sheet-grid]
-builds: [endless-2d-map]
+builds: [endless-2d-map, character-in-a-level]
 demos: [textured-quads-from-tileset, sine-scroller, animated-billboards]
 guide:
   - textures.md#the-catalog

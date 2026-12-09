@@ -99,6 +99,8 @@
 /docs/map2d/#defaults-and-how-they-play-together
 /docs/resource-lifecycle/#1-ownership
 /docs/resource-lifecycle/#2-idempotence
+/docs/sprites/#a-character-in-a-level
+/docs/sprites/#animated-frames
 /docs/sprites/#aseprite-sheets
 /docs/sprites/#axis-billboards
 /docs/sprites/#featuresprites

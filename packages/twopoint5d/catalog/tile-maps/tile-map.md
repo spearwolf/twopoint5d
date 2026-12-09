@@ -1,6 +1,6 @@
 ---
 id: tile-map
-title: Tile maps — an endless map streamed around the view
+title: Tile maps — a grid of tiles streamed around the view
 topic: tile-maps
 since: 0.18.0
 exports:
@@ -25,7 +25,7 @@ exports:
   - CameraBasedVisibilityHelpers
   - RectangularVisibilityAreaHelpers
 assets: [sprite-sheet-grid]
-builds: [endless-2d-map, strategy-2-5d]
+builds: [endless-2d-map, strategy-2-5d, character-in-a-level]
 demos: [map2d-cam-visi, map2d-rect-visi]
 guide:
   - map2d.md#tile-maps
@@ -67,7 +67,7 @@ variants:
     description: "`CameraBasedVisibilityHelpers` with `show = true` draws the box of every visible tile and where the rays of the frustum met the map plane."
 ---
 
-A `Map2D` lays an endless grid of tiles out on the XZ plane of its node and builds only the tiles
+A `Map2D` lays a grid of tiles out on the XZ plane of its node — endless, or as large as a level — and builds only the tiles
 the view reaches, one sprite per cell, in one instanced `TileSprites` mesh: a tile that leaves the
 view gives its sprite back for one that enters it. A data provider says the tile id of each cell, a
 `TileSet` the frame of each id, and a visibilitor which cells are in view — the frustum of a camera,
@@ -81,6 +81,9 @@ costs no pass over the tiles.
 - A tilted strategy map scrolled with the keys, its tiles out of a grid sheet in a catalog.
 - A map that scrolls in a fixed window of the world, whatever the camera does.
 - Holes in the ground — the id `0` leaves its cell empty.
+- The level of a platformer, of a fixed size and seen from the side: the node turned by
+  `rotation.x = Math.PI / 2` faces a camera under an `'xy|…'` projection, its rows run down the
+  screen, and a data provider of one's own answers `0` beyond the level's edges.
 
 ## Not for
 

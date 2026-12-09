@@ -4,10 +4,11 @@ title: Showing and hiding sprites
 topic: sprite-features
 since: 0.25.0
 exports: [Visible, VisibleApi]
-builds: [adventure-escape-room]
+builds: [character-in-a-level, adventure-escape-room]
 demos: [ui-panels]
 guide:
   - sprites.md#showing-and-hiding-sprites
+  - sprites.md#a-character-in-a-level
   - sprites.md#featuresprites
   - sprites.md#fade-and-flash
 combinesWith:
@@ -21,6 +22,11 @@ variants:
     demo: ui-panels
   - name: Many changes every frame
     description: "`attributeUsage: {dynamic: ['visible']}` uploads the flag with every `update()`, nothing to mark."
+handRolled:
+  - pattern: '\.setSize\(\s*0\s*,\s*0\s*\)'
+    says: a sprite hidden by a size of zero
+    hit: 'sprite.setSize(0, 0);'
+    miss: 'sprite.setSize(16, 16);'
 ---
 
 `Visible` hides a sprite and shows it again without freeing it and without touching any of its

@@ -145,6 +145,100 @@ canvas.addEventListener('click', () => void rig.moveTo({position: [120, 0]}, 1.5
 display.start();
 ```
 
+## Platformer or top-down game
+
+A figure that walks, turns and plays its animations through a level.
+
+1. [The display](https://twopoint5d.dev/atlas/display/display/) and [orthographic projections](https://twopoint5d.dev/atlas/stages/projections/) — `fit: 'cover'` with the art's `height` and `pixelSnap: true`: one art pixel as a whole number of device pixels.
+2. [The texture store](https://twopoint5d.dev/atlas/textures/texture-store/) and [Aseprite sheets](https://twopoint5d.dev/atlas/textures/aseprite-sheets/) — an atlas item whose json Aseprite wrote: the tags arrive as animations with the artist's timing, a Repeat of 1 as a one-shot, the slices per frame.
+3. [Sprite kinds](https://twopoint5d.dev/atlas/sprites/sprite-kinds/) — a kind of one's own: the presets hold neither `Anchor`, `Flip` nor `Visible`.
+4. [Animated frames](https://twopoint5d.dev/atlas/sprite-features/animated-frames/) — the shader picks the frame: `animId`, `animOffset = -now` to start now, the uniform `time`.
+5. [Anchor](https://twopoint5d.dev/atlas/sprite-features/anchor/) — `setAnchorFromPivot()` stands the figure on its feet, through trimmed frames of every measure.
+6. [Flip](https://twopoint5d.dev/atlas/sprite-features/flip/) — `flipX` faces where it walks, out of a sheet drawn facing one way.
+7. [Showing and hiding sprites](https://twopoint5d.dev/atlas/sprite-features/visibility/) — `visible = 0` hides it with its size, frame and facing kept.
+8. [Tile sets](https://twopoint5d.dev/atlas/textures/tile-sets/) and [tile maps](https://twopoint5d.dev/atlas/tile-maps/tile-map/) — the level, of any size: a data provider of one's own answers `0`, a hole, beyond its edges; `Map2D` lies on the XZ plane of its node, and `rotation.x = Math.PI / 2` turns it to face a side view.
+9. [The frame of an animation at a time](https://twopoint5d.dev/atlas/animation/animation-frame-at/) — the frame on screen on the CPU, for a hit box out of its slices.
+
+- Movement takes `deltaTime` out of the frame event: seconds, the pauses of the display left out, cut at `display.maxDeltaTime`. A clock of one's own on `performance.now()` keeps counting while the tab sleeps.
+- `flip`, `anim`, `anchor` and `visible` are static: a change reaches the GPU once `spritePool.touchVO(sprite, name)` names it.
+- Under `'xy|bottom-left'` y points up; the floor at `y = 0` is where the anchor stands.
+
+Guide: [a character in a level](https://twopoint5d.dev/docs/sprites/#a-character-in-a-level), [Aseprite sheets](https://twopoint5d.dev/docs/sprites/#aseprite-sheets), [animated frames](https://twopoint5d.dev/docs/sprites/#animated-frames).
+
+```ts check
+import {on} from '@spearwolf/eventize';
+import {
+  Anchor,
+  AnimatedFrames,
+  defineSprite,
+  FeatureSprites,
+  FlatPlacement,
+  Flip,
+  InstancePosition,
+  OnStageUpdateFrame,
+  QuadBase,
+  QuadSize,
+  type Stage2D,
+  TextureColor,
+  TextureStore,
+  Visible,
+} from '@spearwolf/twopoint5d';
+import type {WebGPURenderer} from 'three/webgpu';
+
+declare const renderer: WebGPURenderer; // display.renderer, in display.onInit()
+declare const stage: Stage2D; // under an OrthographicProjection, y up
+declare const keys: Set<string>; // the codes of the keys held down
+
+// hero.json and hero.png out of Aseprite: the tags idle and walk, a slice "pivot" at the feet
+const store = new TextureStore(renderer);
+store.parse({defaultTextureClasses: ['nearest', 'srgb'], items: {hero: {atlasUrl: 'hero.json'}}});
+const [colorMap, animations] = await store.getAsync('hero', ['texture', 'frameBasedAnimations']);
+const animsMap = animations.bakeDataTexture(); // yours to dispose, the store's textures are its own
+
+const Hero = defineSprite({
+  base: QuadBase,
+  features: [InstancePosition, FlatPlacement, QuadSize, Anchor, AnimatedFrames, TextureColor, Flip, Visible],
+});
+const heroes = new FeatureSprites(Hero, {capacity: 1, textures: {colorMap, animsMap}, transparent: true});
+stage.scene.add(heroes);
+
+const hero = heroes.createSprite()!;
+hero.setSize(64, 64); // the untrimmed canvas of the sheet
+hero.setAnchorFromPivot(animations.animation('idle').frames[0]!); // its feet on its position
+
+let x = 0;
+let playing = '';
+
+on(stage, OnStageUpdateFrame, ({now, deltaTime}) => {
+  const move = (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0);
+  x += move * 80 * deltaTime; // 80 pixels a second at any frame rate
+  hero.setPosition(Math.round(x), 0); // whole pixels; the floor at y = 0
+
+  const flipX = move < 0 ? 1 : move > 0 ? 0 : hero.flipX; // the sheet faces right
+  if (flipX !== hero.flipX) {
+    hero.flipX = flipX;
+    heroes.spritePool?.touchVO(hero, 'flip');
+  }
+
+  const anim = move !== 0 ? 'walk' : 'idle';
+  if (anim !== playing) {
+    playing = anim;
+    hero.animId = animations.animId(anim);
+    hero.animOffset = -now; // from its first frame, now
+    heroes.spritePool?.touchVO(hero, 'anim');
+  }
+
+  heroes.setUniform('time', now); // the clock the shader picks the frame by
+  heroes.update();
+});
+
+// out of sight between two levels, its frame and its facing kept
+export function hide(hidden: boolean) {
+  hero.visible = hidden ? 0 : 1;
+  heroes.spritePool?.touchVO(hero, 'visible');
+}
+```
+
 ## 2.5D strategy game
 
 A strategy or simulation game on a tilted map.

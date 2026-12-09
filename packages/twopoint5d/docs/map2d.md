@@ -1,11 +1,12 @@
 # Tile maps
 
-A tile map is an endless 2D map on the XZ plane of a `Map2D` node, streamed in around the view:
-only the tiles the view reaches exist, one sprite per cell of the grid, and the tiles that leave
-the view give their sprite back for the ones that enter it. The module `map2d/` splits that work
-into a handful of parts, and a map is built by plugging them together. Beside the streaming, it
-holds two spatial indexes for the data of a map: a quad tree over chunks and a hash grid over
-renderables.
+A tile map is a 2D map on the XZ plane of a `Map2D` node — endless, or as large as a level —,
+streamed in around the view: only the tiles the view reaches exist, one sprite per cell of the
+grid, and the tiles that leave the view give their sprite back for the ones that enter it. A side
+view under an `'xy|…'` projection turns the node by `rotation.x = Math.PI / 2`: the map faces the
+camera and its rows run down the screen. The module `map2d/` splits that work into a handful of
+parts, and a map is built by plugging them together. Beside the streaming, it holds two spatial
+indexes for the data of a map: a quad tree over chunks and a hash grid over renderables.
 
 | part | its role |
 | --- | --- |

@@ -82,6 +82,10 @@ handRolled:
     says: the pixel ratio handled by hand
     hit: 'renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));'
     miss: 'const x = event.offsetX * display.devicePixelRatio;'
+  - pattern: 'Math\.min\(.*\b(?:now|t)\s*-\s*(?:last|prev)\w*|\b(?:now|t)\s*-\s*(?:last|prev)\w*\s*\)\s*/\s*1000'
+    says: a delta time of your own — every frame carries deltaTime
+    hit: 'const dt = Math.min(0.1, (now - last) / 1000);'
+    miss: 'if (now - lastShot > cooldown) fire();'
 ---
 
 A `Display` takes a canvas, an element to build one in, or a `WebGPURenderer`, and from then on
@@ -102,6 +106,9 @@ pixel art at its own resolution.
   frame there is.
 - Phones with a device pixel ratio of 3, whose extra pixels the default bound of 2 does not pay
   for.
+- Game logic that moves by the time since the last frame: `deltaTime` of every frame, in seconds,
+  the pauses of the display left out and cut at `maxDeltaTime`, so a tab back from the background
+  moves nothing across the screen; a stage hands it on in `OnStageUpdateFrame`.
 - A visual on a page that scrolls: no frames while the tab is hidden, and with
   `pauseOutsideViewport` none while the canvas is out of view.
 

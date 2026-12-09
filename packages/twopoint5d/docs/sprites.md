@@ -1210,6 +1210,102 @@ export function cycle(time: number) {
 - The palette is read with `flipY = false`, row 0 at the top; it stays the caller's, as every
   texture.
 
+## A character in a level
+
+A platformer's hero or the figure of a top-down game is one sprite of a kind of one's own, out of
+an Aseprite sheet: `AnimatedFrames` plays its tags, `Anchor` stands it on its feet, `Flip` turns it
+to face where it walks, `Visible` takes it out of sight and back. The frame event of the stage
+hands in `now` and `deltaTime` in seconds: the delta leaves out the pauses of the display and is
+cut at `display.maxDeltaTime`, so a tab that comes back from the background moves nobody across
+the level.
+
+```ts check
+import {on} from '@spearwolf/eventize';
+import {
+  Anchor,
+  AnimatedFrames,
+  defineSprite,
+  FeatureSprites,
+  FlatPlacement,
+  Flip,
+  InstancePosition,
+  OnStageUpdateFrame,
+  QuadBase,
+  QuadSize,
+  type Stage2D,
+  TextureColor,
+  TextureStore,
+  Visible,
+} from '@spearwolf/twopoint5d';
+import type {WebGPURenderer} from 'three/webgpu';
+
+declare const renderer: WebGPURenderer; // display.renderer, in display.onInit()
+declare const stage: Stage2D; // under an OrthographicProjection, y up
+declare const keys: Set<string>; // the codes of the keys held down
+
+// hero.json and hero.png out of Aseprite: the tags idle and walk, a slice "pivot" at the feet
+const store = new TextureStore(renderer);
+store.parse({defaultTextureClasses: ['nearest', 'srgb'], items: {hero: {atlasUrl: 'hero.json'}}});
+const [colorMap, animations] = await store.getAsync('hero', ['texture', 'frameBasedAnimations']);
+const animsMap = animations.bakeDataTexture(); // yours to dispose, the store's textures are its own
+
+const Hero = defineSprite({
+  base: QuadBase,
+  features: [InstancePosition, FlatPlacement, QuadSize, Anchor, AnimatedFrames, TextureColor, Flip, Visible],
+});
+const heroes = new FeatureSprites(Hero, {capacity: 1, textures: {colorMap, animsMap}, transparent: true});
+stage.scene.add(heroes);
+
+const hero = heroes.createSprite()!;
+hero.setSize(64, 64); // the untrimmed canvas of the sheet
+hero.setAnchorFromPivot(animations.animation('idle').frames[0]!); // its feet on its position
+
+let x = 0;
+let playing = '';
+
+on(stage, OnStageUpdateFrame, ({now, deltaTime}) => {
+  const move = (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0);
+  x += move * 80 * deltaTime; // 80 pixels a second at any frame rate
+  hero.setPosition(Math.round(x), 0); // whole pixels; the floor at y = 0
+
+  const flipX = move < 0 ? 1 : move > 0 ? 0 : hero.flipX; // the sheet faces right
+  if (flipX !== hero.flipX) {
+    hero.flipX = flipX;
+    heroes.spritePool?.touchVO(hero, 'flip');
+  }
+
+  const anim = move !== 0 ? 'walk' : 'idle';
+  if (anim !== playing) {
+    playing = anim;
+    hero.animId = animations.animId(anim);
+    hero.animOffset = -now; // from its first frame, now
+    heroes.spritePool?.touchVO(hero, 'anim');
+  }
+
+  heroes.setUniform('time', now); // the clock the shader picks the frame by
+  heroes.update();
+});
+
+// out of sight between two levels, its frame and its facing kept
+export function hide(hidden: boolean) {
+  hero.visible = hidden ? 0 : 1;
+  heroes.spritePool?.touchVO(hero, 'visible');
+}
+```
+
+- **One kind, eight features.** The presets `TexturedSpriteKind` and `AnimatedSpriteKind` hold
+  neither `Anchor`, `Flip` nor `Visible`: a figure is a kind of one's own (see "Defining a kind").
+- **Static attributes are marked.** `flip`, `anim`, `anchor` and `visible` reach the GPU once
+  `touchVO()` names them — only on a change, not in every frame. The position is dynamic and
+  uploads with every `update()`.
+- **A one-shot** — a jump, a kick, a death — is a tag with Aseprite's Repeat of 1: it plays once
+  from `animOffset = -now` and holds its last frame; `animations.animation('kick').cycleDuration`
+  seconds later the game hands it the next animation (see "Animated frames").
+- **The level** under it is a tile map (`docs/map2d.md`) of any size: a data provider of one's own
+  (an `IMap2DTileDataProvider`) reads the level's tile ids and answers `0`, a hole, beyond its
+  edges. A hit box is read from a slice of the frame on screen (see "Aseprite sheets").
+- The lookbook demo `platformer` plays this with a fighter, goblins and a backdrop.
+
 ## Uploads: static and dynamic attributes
 
 A mesh draws none of its sprites before its first `update()`. Each `update()` of the mesh uploads

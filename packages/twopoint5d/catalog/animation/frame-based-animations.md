@@ -11,6 +11,7 @@ exports:
   - FrameBasedAnimationInfo
   - BakeTextureOptions
 assets: [sprite-sheet-grid, aseprite-export, texturepacker-atlas]
+builds: [character-in-a-level]
 demos: [animated-billboards, animated-sprites, sprite-reflection, platformer]
 guide:
   - sprites.md#animated-frames

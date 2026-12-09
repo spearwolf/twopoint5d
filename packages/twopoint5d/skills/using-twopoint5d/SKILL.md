@@ -52,10 +52,12 @@ Read in this order and stop once the question is answered:
 | `wrapS`, `wrapT`, filters or the colour space set by hand on a texture — a loaded image or a canvas drawn at run time | [Texture classes](https://twopoint5d.dev/atlas/textures/texture-classes/) — `repeat`, `nearest`, `srgb` named at the `TextureFactory`, whose `create()` takes a canvas as well as an image, or in the store's catalog |
 | a frame-animation shader: a data texture of frames, the frame picked per playback on the GPU | [Frame-based animations played on the GPU](https://twopoint5d.dev/atlas/animation/frame-based-animations/) |
 | a BMFont parser, and pen, kerning, line breaks and alignment glyph by glyph | [Bitmap fonts](https://twopoint5d.dev/atlas/text/bitmap-fonts/), [Bitmap text](https://twopoint5d.dev/atlas/text/bitmap-text/) |
-| a chunked endless map: the cells the camera frustum reaches, tile sprites handed from leaving cells to entering ones | [Tile maps](https://twopoint5d.dev/atlas/tile-maps/tile-map/) |
+| a chunked endless map: the cells the camera frustum reaches, tile sprites handed from leaving cells to entering ones; or a level of fixed size laid out as one sprite per tile | [Tile maps](https://twopoint5d.dev/atlas/tile-maps/tile-map/) — of any size; a side view turns the `Map2D` by `rotation.x = Math.PI / 2` |
 | backdrop layers each scrolled by a factor of the camera's position — `0.2` behind, `0.5` nearer — with an overscan so their edges stay out of sight | layers at depths under a `ParallaxProjection`, which scrolls them by their depth alone: [projections](https://twopoint5d.dev/atlas/stages/projections/); a painted scene as such layers: [Stage art](https://twopoint5d.dev/atlas/stage-art/stage-art/) |
 | parallax layers: a field of view derived from the distance so the plane keeps its size; a painted scene's layers placed by pixel and scaled per depth so the camera sees them as painted | [Stage art](https://twopoint5d.dev/atlas/stage-art/stage-art/), [projections](https://twopoint5d.dev/atlas/stages/projections/) |
 | scene fades: a shader that blends two render targets, a progress eased per frame, a promise for the end | [Stage transitions](https://twopoint5d.dev/atlas/director/stage-transitions/) |
+| a delta time of your own: `performance.now()` minus the last frame's, a cap of your own on it | `deltaTime` and `now` of the frame event — `on(stage, OnStageUpdateFrame, ({deltaTime}) => …)`, seconds, the pauses of the display left out, cut at `display.maxDeltaTime`: [The display](https://twopoint5d.dev/atlas/display/display/) |
+| a character by hand: a frame picked by a timer and `setFrame()` every frame, a y offset to stand it on its feet, a negative width to face left, a size of `0` to hide it | a kind of your own with [Animated frames](https://twopoint5d.dev/atlas/sprite-features/animated-frames/), [Anchor](https://twopoint5d.dev/atlas/sprite-features/anchor/), [Flip](https://twopoint5d.dev/atlas/sprite-features/flip/) and [Visible](https://twopoint5d.dev/atlas/sprite-features/visibility/) — the recipe "Platformer or top-down game" in [references/recipes.md](references/recipes.md) |
 | a fixed timestep: the accumulator, an `alpha` to interpolate, a cap against the spiral of death | [Fixed-timestep simulation loop](https://twopoint5d.dev/atlas/display/fixed-timestep-loop/) |
 | a pausable clock: pauses subtracted from `performance.now()`, a delta capped after a breakpoint | [A pausable clock](https://twopoint5d.dev/atlas/display/clock/) |
 | draw-only-on-change: a dirty flag, per-animation "did it move", one more frame for the end pose | [Drawing on demand](https://twopoint5d.dev/atlas/display/drawing-on-demand/) |
@@ -129,8 +131,11 @@ display.onInit(async ({renderer}) => {
   sprite?.setSize(256, 256);
   sprite?.setTexCoords(0, 0, 1, 1); // s, t, u, v: the whole image
 
-  // once per frame, before the draw: uploads what the sprites wrote
-  on(stage, OnStageUpdateFrame, () => sprites.update());
+  // once per frame, before the draw: deltaTime in seconds, the display's pauses left out
+  on(stage, OnStageUpdateFrame, ({deltaTime}) => {
+    if (sprite) sprite.rotation += deltaTime; // one turn in 2π seconds, at any frame rate
+    sprites.update(); // uploads what the sprites wrote
+  });
 });
 
 await display.start();
@@ -140,7 +145,7 @@ await display.start();
 
 | file | read it when |
 | --- | --- |
-| [references/recipes.md](references/recipes.md) | the user builds a map, a scroller, a strategy game, a shooter, an adventure, a demo effect or a website visual — the entries to combine, in order, with code |
+| [references/recipes.md](references/recipes.md) | the user builds a map, a scroller, a platformer or top-down game, a strategy game, a shooter, an adventure, a demo effect or a website visual — the entries to combine, in order, with code |
 | [references/assets.md](references/assets.md) | the user has art — which loader reads it, which features take it, what to ask about it |
 | [references/pitfalls.md](references/pitfalls.md) | something renders nothing, throws, leaks or blurs, or before reviewing code |
 

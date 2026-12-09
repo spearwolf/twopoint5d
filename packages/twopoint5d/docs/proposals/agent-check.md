@@ -49,14 +49,18 @@ The patterns come from the eval's records and were run over the code of its 36 r
 | written by hand | entry |
 | --- | --- |
 | `requestFullscreen()`, `exitFullscreen()`, `fullscreenchange` | `display/fullscreen` |
-| `requestAnimationFrame()`, `new ResizeObserver`, a bare or `window.` `devicePixelRatio` | `display/display` |
+| `requestAnimationFrame()`, `new ResizeObserver`, a bare or `window.` `devicePixelRatio`, a delta time of its own — `now - last` under a `Math.min()` or divided by 1000 | `display/display` |
 | `while (acc… >=` — an accumulator of fixed steps | `display/fixed-timestep-loop` |
 | `= RepeatWrapping`, `.colorSpace =`, `.magFilter =`, `.minFilter =` | `textures/texture-classes` |
 | `new TextureLoader` | `textures/texture-factory` |
 | `uv.setXY()`, `getAttribute('uv')` | `sprite-features/atlas-frame` |
 | `new InstancedBufferGeometry` | `sprites/feature-sprites` |
 | `new Raycaster` | `sprites/sprite-picking` |
+| `.setSize(0, 0)` — a sprite hidden by its size | `sprite-features/visibility` |
 | `Math.min()` of a container's width and height over the art's — a `contain` fit — unless it goes into `pixelZoom` | `stages/projections` |
+
+The delta time and the hidden sprite came out of the 72 runs of the check ablation, where they hit 19
+lines, each of them written by hand.
 
 A pattern is a hint, not a verdict: `devicePixelRatio` in an app that drives its own renderer is
 fine. The check therefore never fails a build, and a pattern that fires mostly where nothing was
