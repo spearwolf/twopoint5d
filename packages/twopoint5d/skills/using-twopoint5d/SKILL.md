@@ -63,6 +63,7 @@ Read in this order and stop once the question is answered:
 | a pausable clock: pauses subtracted from `performance.now()`, a delta capped after a breakpoint | [A pausable clock](https://twopoint5d.dev/atlas/display/clock/) |
 | draw-only-on-change: a dirty flag, per-animation "did it move", one more frame for the end pose | [Drawing on demand](https://twopoint5d.dev/atlas/display/drawing-on-demand/) |
 | picking: a pick pass writing an id per sprite into a 1 × 1 target and reading it back — a raycaster cannot hit shader-placed sprites | [Picking](https://twopoint5d.dev/atlas/sprites/sprite-picking/) |
+| a particle list: objects pushed and spliced per frame, a rate by a timer, a fade and a growth over the life, a sort back to front | [Particles](https://twopoint5d.dev/atlas/sprites/particles/) — a `ParticleEmitter` from a plain-data def: puffs, bursts on a click or a change of state, drops that splash, `share` for reduced motion |
 | a palette swap: a sheet per colour variant, or a palette-lookup shader with colour cycling | [Palette swap and colour cycling](https://twopoint5d.dev/atlas/sprite-features/palette-swap/) |
 | nine-slice UI: nine sprites per panel kept in step, borders that keep their size | [Nine-slice panels](https://twopoint5d.dev/atlas/sprite-features/nine-slice/) |
 | camera moves: tweens of position, quaternion and field of view, a damped follow, a dolly zoom | [The camera rig](https://twopoint5d.dev/atlas/camera/camera-rig/) |

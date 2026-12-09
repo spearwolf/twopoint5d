@@ -48,6 +48,7 @@
 /atlas/sprites/feature-sprites/
 /atlas/sprites/flat-sprites-and-billboards/
 /atlas/sprites/grid-base/
+/atlas/sprites/particles/
 /atlas/sprites/segments/
 /atlas/sprites/shadows-and-reflections/
 /atlas/sprites/sprite-kinds/

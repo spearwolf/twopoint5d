@@ -2126,6 +2126,235 @@ renderer.domElement.addEventListener('pointerdown', async (event) => {
   `TypeError` that names the fix, and so is a mesh whose material slot holds a material the picker
   cannot draw from — none, one of another kind, one built for a pass.
 
+## Particles
+
+A breath in the cold air, a drainpipe that drips into a puddle, sparks when a lever is pulled, snow:
+small effects that live on their own. A `ParticleEmitter` draws one of them. A `ParticleDef` — plain
+data, so it can live in a content file — says how the particles look and move; the emitter
+simulates them on the CPU and draws them as billboards in one mesh it owns.
+
+### Breath at a door
+
+```ts check
+import {ParticleEmitter, type ParticleDef} from '@spearwolf/twopoint5d';
+import {Object3D, PerspectiveCamera, Scene, Texture} from 'three/webgpu';
+
+const breath: ParticleDef = {
+  puffs: {count: 6, every: [3.5, 4.5]}, // six at once, every 3.5 to 4.5 seconds
+  life: [1.2, 1.8],
+  size: [0.05, 0.09],
+  grow: 3, // three times as large at the end of its life
+  area: [0.04, 0.02, 0.02],
+  velocity: [0, 0.05, -0.25],
+  spread: [0.03, 0.02, 0.05],
+  gravity: -0.05,
+  spin: 0.6,
+  opacity: 0.5,
+  fade: [0.15, 0.4],
+  tint: '#dfe8ff',
+};
+
+const scene = new Scene();
+const camera = new PerspectiveCamera(50, 16 / 9, 0.1, 100);
+const mouth = new Object3D(); // a node at the mouth of the figure
+scene.add(mouth);
+
+const puffs = new ParticleEmitter(breath, {texture: new Texture(), origin: mouth});
+scene.add(puffs);
+puffs.hold(true); // it is cold: breathe
+
+// once per frame, before the render
+const frame = (deltaTime: number) => puffs.step(deltaTime, camera);
+frame(1 / 60);
+```
+
+- The emitter is an `Object3D`, and its particles live in its local space: add it to the scene where
+  the effect belongs. `origin` is where they are born — the world position of that node at each
+  birth. A puff born at the mouth stays in the air where it was born while the figure walks on.
+- `step(deltaTime, camera)` runs once per frame before the render: it ages and moves the particles,
+  takes the dead, births the new, and writes the living into the mesh. With a camera they are drawn
+  back to front as it sees them, which transparent puffs need.
+- `hold(true)` says that the condition of the emitter holds. A def with `puffs` or `rate` emits while
+  it holds and stops with `hold(false)`; the particles alive live their life out.
+
+### A dripping pipe with a splash
+
+```ts check
+import {ParticleEmitter, type ParticleDef, type TextureAtlas} from '@spearwolf/twopoint5d';
+import {Texture} from 'three/webgpu';
+
+const drops: ParticleDef = {
+  rate: 0.8,
+  life: 3,
+  size: 0.03,
+  gravity: -4,
+  frame: 'drop',
+  splash: {drop: 1.2, count: 3, size: [0.01, 0.02], life: [0.2, 0.35], speed: 0.8, frame: 'droplet'},
+};
+
+declare const atlas: TextureAtlas; // with the frames 'drop' and 'droplet'
+const pipe = new ParticleEmitter(drops, {texture: new Texture(), atlas});
+pipe.position.set(2, 1.6, 0); // the mouth of the pipe
+pipe.hold(true);
+```
+
+A particle that has fallen `drop` units along the gravity from where it was born lands: it is gone,
+and `count` droplets leave the place in random directions away from the gravity, at `speed`. A
+droplet falls with the same gravity, fades as its def says, and does not splash again. A splash
+needs a gravity; the frames come from the `atlas` of the options.
+
+### Sparks on a click
+
+```ts check
+import {ParticleEmitter, type ParticleDef} from '@spearwolf/twopoint5d';
+import {AdditiveBlending, Texture} from 'three/webgpu';
+
+const sparks: ParticleDef = {
+  burst: {count: 40, seconds: 0.15},
+  life: [0.3, 0.7],
+  size: [0.02, 0.04],
+  grow: 0.2,
+  velocity: [0, 1.5, 0],
+  spread: [1.2, 1, 1.2],
+  gravity: -5,
+  fade: [0, 0.6],
+  tint: '#ffc36b',
+};
+
+const generator = new ParticleEmitter(sparks, {texture: new Texture(), material: {blending: AdditiveBlending}});
+addEventListener('click', () => generator.fire());
+```
+
+`fire()` starts a burst at once: `count` particles spread over `seconds`, after an optional `delay`.
+Additive sparks need no order, so their step can leave out the camera.
+
+A burst also fires on a **change** of the hold from `false` to `true` — a door that opens, a machine
+that starts. The first report of the hold makes the condition known without a change: an emitter
+whose first call is `hold(true)` — a level loaded with the machine already running — fires no burst,
+since the burst happened before.
+
+### Snow
+
+```ts check
+import {ParticleEmitter, type ParticleDef} from '@spearwolf/twopoint5d';
+import {Texture} from 'three/webgpu';
+
+const snow: ParticleDef = {
+  rate: 40,
+  life: [6, 8],
+  size: [0.015, 0.03],
+  area: [6, 0, 2],
+  velocity: [0, -0.4, 0],
+  spread: [0.15, 0.1, 0.15],
+  spin: 1,
+  fade: [0.1, 0.2],
+};
+
+const flakes = new ParticleEmitter(snow, {texture: new Texture()});
+flakes.position.y = 4; // the top of the yard
+flakes.hold(true);
+```
+
+### Reduced motion
+
+`share` thins the emission for people who ask for less motion: a rate is multiplied by it, and the
+count of a puff, a burst and a splash becomes `max(1, round(count · share))` — fewer particles, never
+none, with the same looks.
+
+```ts
+const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+const apply = () => {
+  for (const emitter of [puffs, pipe, flakes]) emitter.share = reduce.matches ? 0.35 : 1;
+};
+reduce.addEventListener('change', apply);
+apply();
+```
+
+### Drawing on demand
+
+`step()` answers like a frame step of a `FramePacer`: `'steady'` while particles are alive, `true` in
+the step the last of them went, `false` while nothing is alive — so an idle emitter costs no draw.
+`busy` says whether anything is alive or about to come. [Particles](display.md#particles) in the
+guide of the display has the line.
+
+### The capacity
+
+The mesh of an emitter holds `capacityOf(def)` particles: the most the def can have alive at once,
+worked out from its rate, puffs or burst, its longest life and its splash. The pool never grows. A
+birth that finds no room is dropped, and the first says so on the console — that happens only to
+bursts fired over one another or a `capacity` option below the estimate.
+
+### The fields of a def
+
+| field | what it does | default |
+| --- | --- | --- |
+| `rate` | particles a second while held, the fraction carried from step to step | — |
+| `puffs: {count, every}` | `count` at once when held, then one puff after each interval of `every` | — |
+| `burst: {count, seconds?, delay?}` | `count` spread over `seconds`, `delay` after a rising hold or `fire()` | `seconds` 0, `delay` 0 |
+| `life` | seconds | required |
+| `size` | the height in units; the width follows the aspect of the frame | required |
+| `grow` | the size at the end of the life, as a factor | 1 |
+| `area` | half extents of the box around the origin particles are born in | `[0, 0, 0]` |
+| `velocity`, `spread` | units a second, and ± per axis on top | `[0, 0, 0]` |
+| `gravity` | units a second²; a number is along +y | 0 |
+| `spin` | radians a second, drawn in ±`spin`, with a start angle in a full turn | 0: upright |
+| `opacity`, `fade` | the alpha, and the shares of the life faded in and out | 1, `[0, 0]` |
+| `tint` | `'#rgb'` or `'#rrggbb'` | white |
+| `frame`, `frames`, `fps` | a frame of the atlas, or frames stepped at `fps` — without `fps` spread once over the life | the first frame of the atlas, the whole texture without one |
+| `splash: {drop, count, size, life, speed, frame?}` | droplets where a particle has fallen `drop` along the gravity | — |
+
+A def names exactly one of `rate`, `puffs` and `burst`. A range is `[min, max]` or one number; every
+particle draws its own value from it.
+
+### The emitter
+
+```ts
+class ParticleEmitter extends Group {
+  constructor(def: ParticleDef, options: ParticleEmitterOptions);
+  readonly def: Readonly<ParticleDef>; // a deep-frozen copy
+  readonly mesh: FeatureSprites<ParticleSpriteApi>; // the emitter owns it
+  readonly capacity: number;
+  readonly alive: number; // the particles alive
+  readonly busy: boolean;
+  origin: Object3D | undefined;
+  share: number; // above 0, at most 1; default 1
+  hold(on: boolean): void;
+  fire(): void;
+  step(deltaSeconds: number, camera?: Camera): Motion;
+  clearParticles(): void; // every particle gone, a pending burst dropped; the next step answers true
+  dispose(): void;
+}
+
+interface ParticleEmitterOptions {
+  texture: Texture;
+  atlas?: TextureAtlas; // the frames of frame, frames and splash.frame
+  name?: string; // in messages
+  capacity?: number; // default capacityOf(def)
+  origin?: Object3D;
+  seed?: number; // a whole number: one def, one seed and the same steps draw the same particles
+  material?: FeatureSpritesMaterialParameters; // transparent (default true), depthWrite (default false), blending …
+}
+```
+
+- The particles are billboards: they face the camera, and on a 2D stage, where the camera looks
+  straight at the plane, they lie in it, upright. On a `top-left` stage y points down, so a positive
+  `gravity` falls.
+- The count of particles alive is `alive`, not `count`: three's renderer reads a `count` off an
+  object. Likewise `clearParticles()`, since `clear()` of a three.js object takes its children — the
+  mesh among them.
+- `step()`, `hold()`, `fire()` and `share` allocate nothing.
+- **Refused**, with the field or the option in the message: a def that names none or two of `rate`,
+  `puffs`, `burst`, a field it does not have, a value out of its range, `fps` without `frames`,
+  `frame` beside `frames`, a `splash` without a gravity, a `tint` that is not hex; a frame name the
+  atlas does not have — the message lists its frames — and frames without an atlas; options it does
+  not have, a `texture` that is no texture, a `capacity` or a `seed` that is no whole number, a
+  `material` that sets the textures, the placement or the capacity; `hold()` with no boolean,
+  `step()` with a `deltaSeconds` below 0 or not finite, or a `camera` that is no camera, and a `share`
+  that is not above 0 and at most 1 — the emitter keeps the one it had.
+- **Ownership**: the emitter owns its mesh, with the geometry and the material the mesh builds. The
+  texture, the atlas and the origin stay yours. `dispose()` leaves the parent and releases the mesh;
+  after it `step()` answers `false` and `hold()`, `fire()` and `clearParticles()` do nothing.
+
 ## Presets
 
 Two kinds ship ready-made, with the layout, the names and the start values of the textured and the

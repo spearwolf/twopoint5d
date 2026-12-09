@@ -25,6 +25,8 @@ combinesWith:
     why: "The animations play on the GPU by the uniform `time`: the frame step that writes it answers `'steady'`, and a scene of looping fires is drawn at the steady rate."
   - id: animated-frames
     why: "`AnimatedFrames` picks its frame by the uniform `time`: the frame step that writes it answers `'steady'`, and a room of looping torches is drawn at the steady rate."
+  - id: particles
+    why: "`emitter.step()` is a frame step as it stands: `'steady'` while particles are alive, `true` as the last goes, so a breath that puffs every few seconds draws only while a puff lives."
   - id: waves
     why: "The wave moves by the uniform `time`: the frame step that writes it answers `'steady'`, and a meadow in the wind is drawn at the steady rate."
   - id: stage-director

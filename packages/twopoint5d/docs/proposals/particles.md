@@ -1,12 +1,34 @@
 # Proposal: CPU particles — `ParticleEmitter` and `ParticleDef`
 
-Status: **specified** — agreed on, with the decisions of the design discussion in §2.6; the build
-follows the phases of §10.
+Status: **in progress** — phase A of §10 is built: `src/particles/`, its Vitest specs and
+`hot-path-allocations.particles.spec.ts`, the section "Particles" of [`docs/sprites.md`](../sprites.md)
+and "Particles" in "Drawing on demand" of [`docs/display.md`](../display.md), the catalog entry
+`catalog/sprites/particles.md`. Phase B — the browser test and the lookbook demo — is open.
 From [issue #56](https://github.com/spearwolf/twopoint5d/issues/56), which brings a reference
 implementation out of a private point-and-click game (`particles.ts`, `particles-view.so.ts`): breath
 in the cold, rime, dripping water with splashes, glints. This proposal takes over its idea and its
 data vocabulary and builds it on what the library has: one `FeatureSprites` of billboards, written
 straight into its buffers, a frame step of a `FramePacer`, and atlas frames.
+
+Where the build left the first draft:
+
+- the count of the particles alive is `alive`, not `count`: three's WebGPU backend reads a `count` off
+  an `Object3D` as its count of instances (§3.1);
+- `clear()` is `clearParticles()`: `Object3D#clear()` takes the children, the mesh among them; it
+  keeps the time of the next puff — a puff has no pending state apart from its timer (§3.1, §7);
+- the option `random` is `seed`, a whole number, and the draws come from a xorshift32 on a
+  `Uint32Array`: `Math.random()` and a function of the caller each answered a heap number per draw
+  where V8 left the call un-inlined, 16 B a draw (§5.5, §5.6);
+- the living particles are kept in the order they were born by one compacting pass per step, not by
+  moving the last into the slot of a dead one, which would break the order without a camera (§5.2);
+- births older than the longest life inside one long step are not born at all — they would be dead
+  at once —, so a step after a pause neither loops over them nor fills the capacity with them (§5.2);
+- the landing check of a splash is a pass of its own after the births, so a particle that falls its
+  drop in the step it is born in splashes in that step (§2.3);
+- the motion is integrated exactly for a constant gravity, `p += v·dt + ½·g·dt²`, so the result does
+  not depend on the size of the steps (§2.3);
+- an atlas without `frame` or `frames` shows its frame of id 0; an atlas without a frame is refused
+  (§3.2, §8).
 
 A 2.5D scene lives on small atmospheric effects — a breath that puffs every few seconds, a pipe that
 drips and splashes, a handful of sparks when a lever is pulled. Each of them is an emitter, a pool,
@@ -128,7 +150,7 @@ class ParticleEmitter extends Group {
   readonly def: Readonly<ParticleDef>; // a checked copy; the object handed in stays the caller's
   readonly mesh: FeatureSprites<ParticleSpriteApi>; // the emitter owns it
   readonly capacity: number; // capacityOf(def) or the option
-  readonly count: number; // the particles alive
+  readonly alive: number; // the particles alive
   readonly busy: boolean; // alive, held with rate or puffs, or a burst still to come
   readonly isDisposed: boolean;
 
@@ -138,7 +160,7 @@ class ParticleEmitter extends Group {
   hold(on: boolean): void; // the condition (§2.2)
   fire(): void; // a burst now
   step(deltaSeconds: number, camera?: Camera): Motion; // simulate, write, sort (§3.3)
-  clear(): void; // every particle gone, every pending puff and burst dropped; the hold stays
+  clearParticles(): void; // every particle gone, a pending burst dropped; the hold and the next puff stay
   dispose(): void;
 }
 
@@ -148,7 +170,7 @@ interface ParticleEmitterOptions {
   name?: string; // in messages: ParticleEmitter "breath": …
   capacity?: number; // a whole number of 1 or more; default capacityOf(def)
   origin?: Object3D;
-  random?: () => number; // a number in [0, 1); default Math.random — seed it for tests and replays
+  seed?: number; // a whole number; default one drawn from Math.random() — for tests and replays
   material?: Omit<FeatureSpritesMaterialParameters, 'textures' | 'placement' | 'resources' | 'pass'>;
 }
 
@@ -214,7 +236,7 @@ splash again.
 | the emitter | answers |
 | --- | --- |
 | particles are alive after the step | `'steady'` — it animates on and on |
-| the last particle went in this step, or `clear()` removed any since the last step | `true` — draw once more, without them |
+| the last particle went in this step, or `clearParticles()` removed any since the last step | `true` — draw once more, without them |
 | nothing alive, nothing gone | `false` |
 
 So a frame step is one line: `pacer.onFrame((frame) => emitter.step(frame.deltaTime, camera),
@@ -272,8 +294,8 @@ geometry is never theirs.
 ### 5.2 The particles and the capacity
 
 The emitter keeps its particles in struct-of-arrays — `Float64Array`s for position, velocity, age,
-life, size, angle, spin, birth point and frame, one slot per particle, in the order they were born.
-A death moves the last living particle into the slot of the dead one, as `freeVO()` does; nothing
+life, size, angle, spin and birth point, and a byte that marks a droplet, one slot per particle, in
+the order they were born. Each step keeps the living in that order by one compacting pass; nothing
 is built.
 
 `capacityOf(def)` is `births(maxLife)`, plus `splash.count · births(maxLife + splash.maxLife)` where
@@ -319,10 +341,12 @@ emitting, with and without a camera, with splashes.
 
 ### 5.6 Randomness
 
-Every draw goes through the `random` of the options, one call per drawn value, in an order fixed by
-the code: two emitters with the same def, the same `random` sequence and the same steps write the
-same buffers. A `random` that answers a value outside `[0, 1)` is the caller's mistake and is not
-checked per draw — that check would cost every draw of every frame.
+Every draw comes from a xorshift32 whose state is one `Uint32Array` of the emitter, seeded by the
+option `seed` or, without one, by `Math.random()` once. A birth draws ten values and a droplet seven,
+in one go into a `Float64Array`, in an order fixed by the code: two emitters with the same def, the
+same seed and the same steps write the same buffers. Integer arithmetic on a typed array answers no
+heap number; a call of `Math.random()` or of a function of the caller does, per draw, where V8 leaves
+it un-inlined.
 
 ## 6. Module
 
@@ -345,8 +369,8 @@ src/particles/
 
 Following [the resource lifecycle rules](../resource-lifecycle.md): the emitter owns its mesh — the
 geometry and material the mesh builds. The texture, the atlas, the origin and the def handed in stay
-the caller's. After `dispose()` the emitter has left its parent; `hold()`, `fire()` and `clear()` do
-nothing, `step()` answers `false`, `count` is 0 and `busy` is `false`; the `share` setter still
+the caller's. After `dispose()` the emitter has left its parent; `hold()`, `fire()` and
+`clearParticles()` do nothing, `step()` answers `false`, `alive` is 0 and `busy` is `false`; the `share` setter still
 refuses what it cannot use and then keeps nothing. A second `dispose()` does nothing.
 
 ## 8. Refusals
@@ -362,9 +386,9 @@ All under the subject `new ParticleEmitter()`, `ParticleEmitter` (or `ParticleEm
 - `frame`, `frames` or `splash.frame` without an `atlas`, and a frame name the atlas does not have
   — the message lists up to ten of its names;
 - options that are no object or have a key no option has, a `texture` that is no `Texture`, an
-  `atlas` that is no `TextureAtlas`, an `origin` that is no `Object3D` — also through the setter,
-  which keeps what it held —, a `capacity` that is no whole number of 1 or more, a `random` that is
-  no function, a `name` that is no string, a `material` that sets what is the emitter's own;
+  `atlas` that is no `TextureAtlas`, an atlas without a frame, an `origin` that is no `Object3D` —
+  also through the setter, which keeps what it held —, a `capacity` that is no whole number of 1 or
+  more, a `seed` that is no whole number, a `name` that is no string, a `material` that sets what is the emitter's own;
 - `hold()` with a value that is no boolean; `step()` with a `deltaSeconds` that is no finite number
   of 0 or more, or a `camera` that is no `Camera`; `share` as in §3.4.
 
@@ -394,8 +418,7 @@ its preview image.
 
 ### 11.1 Vitest
 
-`src/particles/ParticleEmitter.spec.ts`, `particleDef.spec.ts`, `capacityOf.spec.ts`, with a seeded
-`random`:
+`src/particles/ParticleEmitter.spec.ts`, `particleDef.spec.ts`, `capacityOf.spec.ts`, with a `seed`:
 
 - `rate`: the fraction carries over — 2.5 a second over steps of 0.1 s spawns 1 particle by 0.4 s
   and 5 by 2 s, whatever the step size;

@@ -841,6 +841,20 @@ so the step reports what it writes; a write through `layer.sprite` goes past the
 to report. [Drawing on demand](stage-art.md#drawing-on-demand) in the guide of stage art has the
 whole page.
 
+### Particles
+
+The `step()` of a [`ParticleEmitter`](sprites.md#particles) answers in the words of a frame step:
+`'steady'` while particles are alive, `true` in the frame the last of them goes, so that frame draws
+the picture without them, and `false` while nothing is alive. A breath that puffs every four seconds
+draws at the steady rate for the second its puff lives, and not at all in between.
+
+```ts
+frames.onFrame(({deltaTime}) => breath.step(deltaTime, stage.camera), stage);
+```
+
+`emitter.busy` says whether anything is alive, a held rate or puffs emit, or a burst is still to
+come — for a host that sleeps while nothing happens.
+
 ### An animation that never ends
 
 A fire, a pendulum, a meadow that sways: there is no frame in which nothing changes. Such a step
