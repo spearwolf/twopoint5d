@@ -282,10 +282,11 @@ export class StageDirector extends StageRenderer {
 
   /**
    * The pacer of the director: its frame steps run in every frame of the host, in either mode, and
-   * a director that draws on demand asks it whether a frame draws. A step registered with a layer
-   * counts only while that layer is not frozen. Disposed with the director.
+   * a director that draws on demand asks it whether a frame draws. A step registered with a stage
+   * counts only while that stage is in the stack — a layer, one a transition brings or takes away,
+   * or the stage of a mask — and not frozen. Disposed with the director.
    */
-  readonly frames: FramePacer<IStage> = new FramePacer(this.#pacerSource, {live: (stage: IStage) => !this.isFrozen(stage)});
+  readonly frames: FramePacer<IStage> = new FramePacer(this.#pacerSource, {live: (stage: IStage) => this.#isLive(stage)});
 
   readonly #drawing: StageDirectorDrawing;
   // the verify mode: built only with `verify: true`, which takes drawing on demand
@@ -511,6 +512,13 @@ export class StageDirector extends StageRenderer {
   /** Whether the layer of `stage` is frozen; `false` for a stage that is no layer, and after `dispose()`. */
   isFrozen(stage: IStage): boolean {
     return this.#layers.get(stage)?.frozen === true;
+  }
+
+  // the `live` of the pacer: a stage the director draws — a layer or a mask stage it holds — that is
+  // not frozen; a stage outside the stack is drawn by nobody, and its steps ask for nothing
+  #isLive(stage: IStage): boolean {
+    const layer = this.#layers.get(stage);
+    return layer !== undefined && !layer.frozen;
   }
 
   /**

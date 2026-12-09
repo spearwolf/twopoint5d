@@ -91,6 +91,32 @@ describe('StageDirector drawing on demand', () => {
     expect(drawsIn(3)).toBe(0);
   });
 
+  it('a step of a stage outside the stack draws nothing', () => {
+    idle((d) => d.show(a));
+    director.frames.onFrame(() => true, b);
+    // never shown: its step runs and asks for nothing
+    expect(drawsIn(3)).toBe(0);
+    director.show(b);
+    expect(drawsIn(3)).toBe(3);
+    director.hide(b);
+    host.frame(); // the frame of the change of the stack
+    expect(drawsIn(3)).toBe(0);
+    director.show(b);
+    host.frame();
+    director.remove(b);
+    host.frame();
+    expect(drawsIn(3)).toBe(0);
+  });
+
+  it('a step of a mask stage counts while the mask is on a slot', () => {
+    idle((d) => d.show(a));
+    const maskStage = fakeStage('mask');
+    director.frames.onFrame(() => true, maskStage);
+    expect(drawsIn(2)).toBe(0);
+    director.setMask(a, new StageMask(maskStage as never));
+    expect(drawsIn(3)).toBe(3);
+  });
+
   it('a running transition draws every frame, the frame it ends in included', () => {
     idle((d) => d.show(a));
     director.replace(a, b, {duration: 0.04, easing: 'linear'});

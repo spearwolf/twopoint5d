@@ -735,7 +735,8 @@ same on `director.frames`.
 its steps run in every frame there too, so a building block registers its step the same way in
 both modes, and the option can be switched without touching one. A director that draws continuously
 never asks its pacer, and `frames.frames` and `frames.draws` stay at 0. A step registered with a
-layer counts only while that layer is not frozen.
+stage counts only while that stage is in the stack and not frozen: the steps of a level that is not
+shown yet, or no more, ask for no frames.
 
 A director that draws on demand needs a host — a `Display`, or [a host of your
 own](stages.md#a-host-of-your-own). It refuses a parent `StageRenderer` with an error, in the
@@ -959,7 +960,8 @@ drawn from it. What moves in a frozen layer does not reach the canvas, so its st
 for frames. Register such a step with its stage.
 
 On a director that draws on demand, that is all there is to it: `director.frames` knows which
-layers are frozen, and the `push()` and `pop()` of the menu draw by themselves.
+stages are in the stack and which are frozen, and the `push()` and `pop()` of the menu draw by
+themselves.
 
 ```ts check
 import {Display, OrthographicProjection, Stage2D, StageDirector} from '@spearwolf/twopoint5d';
@@ -1216,7 +1218,7 @@ A `StageDirector` on the display:
 | --- | --- |
 | `new StageDirector(display, {drawing: 'on-demand'})` | draws a frame only when the pacer asks for it, or when the director knows the picture changed; the default `'continuous'` draws every frame. Needs a host: a parent `StageRenderer` is refused |
 | `{verify: true}` | beside `drawing: 'on-demand'`, in development: warns once per layer when a skipped frame changed it |
-| `director.frames` | the `FramePacer` of the director, in either mode; a step registered with a layer counts only while the layer is not frozen |
+| `director.frames` | the `FramePacer` of the director, in either mode; a step registered with a stage counts only while that stage is in the stack and not frozen |
 | `director.drawing` | `'continuous'` or `'on-demand'`, as the constructor took it |
 | `director.frames.invalidate()` | a change the director cannot see: the next frame draws — this one, from a listener of `OnStageUpdateFrame` |
 

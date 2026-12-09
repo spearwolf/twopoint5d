@@ -2273,7 +2273,8 @@ level.name = 'level';
 const director = new StageDirector(display, {drawing: 'on-demand'});
 director.show(title);
 
-// the torches of the level answer as a frame step: 30 frames a second while the level runs
+// the torches of the level answer as a frame step: 30 frames a second once the level is in the
+// stack, and nothing while the title stands alone
 director.frames.onFrame(() => 'steady', level);
 
 window.addEventListener('keydown', (event) => {
@@ -2308,10 +2309,10 @@ over several frames, call `director.frames.invalidate()` for a single change —
 `OnStageUpdateFrame` as well, which runs before the director asks, so the frame draws at once.
 
 Every director owns its pacer, `director.frames`, in `'continuous'` mode as well; a step registered
-with a layer counts only while the layer is not frozen. A director that draws on demand needs a
-host — a `Display` or [one of your own](#a-host-of-your-own) — and refuses a parent `StageRenderer`:
-in the constructor, through `parent =` and `attach()`, in the `add()` of the parent and as a layer
-of another director, since the parent would draw it every frame. A director that draws continuously
+with a stage counts only while that stage is in the stack and not frozen. A director that draws on
+demand needs a host — a `Display` or [one of your own](#a-host-of-your-own) — and refuses a parent
+`StageRenderer`: in the constructor, through `parent =` and `attach()`, in the `add()` of the
+parent and as a layer of another director, since the parent would draw it every frame. A director that draws continuously
 under a parent renderer runs no frame steps; register them on the director at the top.
 
 [Drawing on demand](display.md#drawing-on-demand) in the guide of the display has the recipes —

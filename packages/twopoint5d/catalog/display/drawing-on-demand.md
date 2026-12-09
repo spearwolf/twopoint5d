@@ -35,7 +35,7 @@ combinesWith:
   - id: waves
     why: "The wave moves by the uniform `time`: the frame step that writes it answers `'steady'`, and a meadow in the wind is drawn at the steady rate."
   - id: stage-director
-    why: "`new StageDirector(display, {drawing: 'on-demand'})` draws only the frames that change and draws by itself for a change of the stack, a transition and a freeze; a step registered with a layer on `director.frames` asks for no frames while the layer is frozen under a pause menu."
+    why: "`new StageDirector(display, {drawing: 'on-demand'})` draws only the frames that change and draws by itself for a change of the stack, a transition and a freeze; a step registered with a stage on `director.frames` counts only while that stage is in the stack and not frozen — the torches of a level ask for no frames before it is shown, nor under a pause menu."
   - id: adaptive-resolution
     why: "The controller judges only the frames the pacer drew, so a still screen does not push the scale up and the first draw after a silence is not a late frame."
   - id: stage-art

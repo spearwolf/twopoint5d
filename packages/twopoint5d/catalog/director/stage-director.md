@@ -48,7 +48,7 @@ combinesWith:
   - id: post-processing
     why: "A `StageRenderer` as a layer keeps its own pipeline — a bloom of the level alone —, composed by the director like any other layer."
   - id: drawing-on-demand
-    why: "`new StageDirector(display, {drawing: 'on-demand'})` draws only the frames that change and draws by itself for a change of the stack, a transition and a freeze; a step registered with a layer on `director.frames` asks for no frames while the layer is frozen under a pause menu."
+    why: "`new StageDirector(display, {drawing: 'on-demand'})` draws only the frames that change and draws by itself for a change of the stack, a transition and a freeze; a step registered with a stage on `director.frames` counts only while that stage is in the stack and not frozen — the torches of a level ask for no frames before it is shown, nor under a pause menu."
   - id: camera-rig
     why: "`StageDirector#precompile()` with the stage in `layers` compiles for the kind of camera the stage draws with now, `rig.precompile()` the other kind: await one, then the other, and neither the first transition nor a lens change hitches."
 variants:

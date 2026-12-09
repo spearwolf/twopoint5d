@@ -369,7 +369,7 @@ anew. The steps of such a stage run on, but nothing they move reaches the canvas
 draw nothing: the answer of a step registered with a `stage` counts only if `live(stage)` answers
 `true` in that frame. `live` is asked only for a step that reports something. The stage comes back
 through a change of the stack, and that change invalidates — by hand in phase A (§6), by the
-director in phase B, where `live` is its freeze state (§7).
+director in phase B, where `live` is whether the stage is in its stack and not frozen (§7.1).
 
 `report()` and `invalidate()` name no stage and always count.
 
@@ -435,14 +435,16 @@ export interface StageDirectorOptions {
 
 new StageDirector(parent?: StageRendererParentType, options?: StageDirectorOptions);
 
-director.frames: FramePacer<IStage>; // live: (stage) => !director.isFrozen(stage)
+director.frames: FramePacer<IStage>; // live: the stage is in the stack and not frozen
 director.drawing: StageDirectorDrawing;
 ```
 
 - **`director.frames` always exists.** Every director owns its pacer, in `'continuous'` mode too;
   `drawing` only decides whether the director asks it. A building block registers its frame step the
   same way in both modes, and an app can switch the option without touching a block. `live(stage)`
-  is the freeze state: a step registered for a frozen layer draws nothing (§5.4). The steps run from
+  answers whether the director draws the stage: it is a layer or a mask stage of the director — a
+  layer a transition brings or takes away included — and not frozen. A step registered for a frozen
+  layer, or for a stage that is not in the stack yet or any more, draws nothing (§5.4). The steps run from
   the frames of a host (§7.3): a continuous director under a parent `StageRenderer` is drawn by the
   parent's `updateFrame()` and `renderTo()`, gets no frame of a host and runs no steps — an app
   registers them on the director at the top.
