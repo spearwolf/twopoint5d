@@ -20,12 +20,25 @@ The package ships what an agent needs to pick the right feature before it writes
 
 - `CAPABILITIES.md` — the capability map: every feature in one line, by topic, with its entry and its
   exports. Read it first.
-- `skills/using-twopoint5d/` — a skill for Claude Code and other agents; its `README.md` has the
-  install line (`cp -r node_modules/@spearwolf/twopoint5d/skills/using-twopoint5d .claude/skills/`).
+- `skills/using-twopoint5d/` — a skill for Claude Code and other agents, installed as shown
+  below.
 - `catalog/` — one file per feature: what it is for and when to reach for it.
 - `docs/` — the guides, in the version you installed.
 
 The same map is served at <https://twopoint5d.dev/llms.txt>.
+
+`npm install` puts the skill into `node_modules`, where no agent looks for skills. Link it into
+your project once, from the project root:
+
+```sh
+mkdir -p .claude/skills
+ln -s ../../node_modules/@spearwolf/twopoint5d/skills/using-twopoint5d .claude/skills/using-twopoint5d
+```
+
+The link is relative, so it holds in every clone of the project, and it follows every upgrade of
+the library: the skill always describes the version you have installed. Commit the link if your
+team works with agents, and keep `node_modules` out of git as usual. A copy (`cp -r` instead of
+`ln -s`) works too, but does not follow an upgrade.
 
 please see :octocat: [spearwolf/twopoint5d](https://github.com/spearwolf/twopoint5d) for
 full project details
