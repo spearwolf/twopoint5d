@@ -102,4 +102,21 @@ describe('particles', function () {
     const gone = await render(emitter, cam);
     expect(countColor(gone.pixels, RED), 'once gone').to.equal(0);
   });
+
+  it('draws a particle far from the middle as a whole square, under an orthographic camera close to the plane', async function () {
+    // the camera stands 2 units in front of the particles; one 6 units off the middle would be turned
+    // almost edge-on if it faced the position of the camera rather than lying in the plane of the view
+    const texture = keep(makeColorTexture([[...RED, 255]], 1, 1));
+    const emitter = keep(new ParticleEmitter({burst: {count: 1}, life: 10, size: 1}, {texture, seed: 1}));
+    emitter.position.x = 6;
+    const cam = camera();
+    cam.position.z = 2;
+    cam.updateMatrixWorld();
+    emitter.fire();
+    emitter.step(0.1, cam);
+
+    const {colorAt, pixels} = await render(emitter, cam);
+    expectColor(colorAt, 6, 0, RED, 'the particle');
+    expect(countColor(pixels, RED)).to.equal(PPU * PPU);
+  });
 });

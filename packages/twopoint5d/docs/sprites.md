@@ -2131,7 +2131,7 @@ renderer.domElement.addEventListener('pointerdown', async (event) => {
 A breath in the cold air, a drainpipe that drips into a puddle, sparks when a lever is pulled, snow:
 small effects that live on their own. A `ParticleEmitter` draws one of them. A `ParticleDef` — plain
 data, so it can live in a content file — says how the particles look and move; the emitter
-simulates them on the CPU and draws them as billboards in one mesh it owns.
+simulates them on the CPU and draws them in one mesh it owns, each lying in the plane of the view.
 
 ### Breath at a door
 
@@ -2336,9 +2336,11 @@ interface ParticleEmitterOptions {
 }
 ```
 
-- The particles are billboards: they face the camera, and on a 2D stage, where the camera looks
-  straight at the plane, they lie in it, upright. On a `top-left` stage y points down, so a positive
-  `gravity` falls.
+- A particle lies in the plane of the view: its quad is laid onto the right and up axes of the
+  camera, so on a 2D stage it lies in the plane of the stage, upright, wherever it stands — also far
+  from the middle under an orthographic camera close to the plane —, and in 3D it faces the picture
+  rather than the position of the camera, as a `BillboardPlacement` sprite would. On a `top-left`
+  stage y points down, so a positive `gravity` falls.
 - The count of particles alive is `alive`, not `count`: three's renderer reads a `count` off an
   object. Likewise `clearParticles()`, since `clear()` of a three.js object takes its children — the
   mesh among them.
