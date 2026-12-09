@@ -2,11 +2,12 @@
 
 Status: **phases A to D implemented** — see [`docs/display.md`](../display.md), "Drawing on
 demand", the cheat sheet "Drawing on demand" and the reference "The steady stride", and
-[`docs/stages.md`](../stages.md), "Drawing on demand" in the director section; the lookbook demo
+[`docs/stages.md`](../stages.md), "A director that draws on demand"; the lookbook demo
 `drawing-on-demand`; the Vitest specs `src/display/FramePacer.spec.ts`,
 `src/display/untilSettled.spec.ts`, `src/display/hot-path-allocations.frame-pacer.spec.ts`,
 `src/stage/StageDirector.onDemand.spec.ts`, `src/stage/StageDirector.verify.spec.ts`,
 `src/texture/textureArrivals.spec.ts`, `src/display/AdaptiveResolution.spec.ts`,
+`src/stage/StageDirector.adaptiveResolution.spec.ts`,
 `src/display/pacedDisplays.spec.ts` and `src/stage/hot-path-allocations.director.spec.ts`; the
 browser tests `packages/twopoint5d-testing/test/display-drawing-on-demand.test.js` and
 `packages/twopoint5d-testing/test/stage-director-drawing-on-demand.test.js`. Phases B to D (§7 to

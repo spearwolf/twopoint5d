@@ -725,6 +725,9 @@ It draws by itself:
 - **a texture the library loads** — through a `TextureStore`, a `TextureResource` or the
   `load()` and `loadAsync()` of a `TextureFactory` — in the frame after it arrived;
 - **a frame you render yourself** with `display.renderFrame()`, for a screenshot: it always draws.
+  An app that calls `display.renderFrame()` from a `requestAnimationFrame()` of its own, without
+  `display.start()`, gets every frame drawn: the frame loop never emits a frame, so each one counts
+  as one of the app's own.
 
 [A director that draws on demand](stages.md#a-director-that-draws-on-demand) in the guide of stages has the whole list.
 Everything else that changes the picture is yours to report: a mesh you add, move or hide, a
@@ -1103,6 +1106,10 @@ These are the places where that happens.
 - **Changes outside a step** — `scene.add()`, a mesh moved or hidden, a material changed — go with
   an `invalidate()`. On a pacer of your own so do a `show()` or `hide()` of a director without a
   transition, a new clear color and a new pipeline.
+- **One thing draws to the canvas.** The director — or the renderer a pacer of your own paces —
+  should be the only code that draws to the canvas: a canvas something else draws to does not keep
+  the director's picture, and `AdaptiveResolution` then judges none of the frames the pacer
+  skipped, although something else drew in them.
 - **`shouldDraw()` once per frame.** It counts the frame and measures the pace of the frames; a
   second call in the same frame counts a frame that was none. A director asks its pacer itself.
 
