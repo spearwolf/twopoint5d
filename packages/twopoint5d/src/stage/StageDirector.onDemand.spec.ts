@@ -1,9 +1,8 @@
 import {on} from '@spearwolf/eventize';
 import {Color, PerspectiveCamera} from 'three/webgpu';
 import {afterEach, beforeEach, describe, expect, it, type MockInstance, vi} from 'vitest';
-import type {DisplayEventProps} from '../display/types.js';
 import {OnStageUpdateFrame} from '../events.js';
-import {createRendererMock, type FakeStage, fakeStage} from '../testing/stageFixtures.js';
+import {createRendererMock, type FakeStage, fakeHost, fakeStage} from '../testing/stageFixtures.js';
 import {announceTextureArrival} from '../texture/textureArrivals.js';
 import {CameraProjection} from './CameraProjection.js';
 import {ParallaxProjection} from './ParallaxProjection.js';
@@ -11,72 +10,6 @@ import {Stage2D} from './Stage2D.js';
 import {StageDirector} from './StageDirector.js';
 import {StageMask} from './StageMask.js';
 import {StageRenderer} from './StageRenderer.js';
-
-type Listener = (props: DisplayEventProps) => unknown;
-
-/**
- * A host as a `Display` is one: fresh props per frame, a `display` whose `frameNo` counts every
- * frame and whose `frameLoop.frameNo` counts only the frames the loop emits; it hands its size to a
- * new resize listener at once.
- */
-function fakeHost(renderer: unknown = createRendererMock()) {
-  const frameLoop = {frameNo: 0};
-  const display = {frameLoop, frameNo: 0};
-  const resizes = new Set<Listener>();
-  const frames = new Set<Listener>();
-  const restarts = new Set<Listener>();
-  let width = 64;
-  let height = 64;
-  let pixelRatio = 1;
-  const props = (r: unknown = renderer): DisplayEventProps =>
-    ({
-      display,
-      renderer: r,
-      width,
-      height,
-      pixelRatio,
-      now: display.frameNo * 16,
-      deltaTime: 0.016,
-      rawDeltaTime: 0.016,
-      frameNo: display.frameNo,
-    }) as unknown as DisplayEventProps;
-  return {
-    renderer,
-    display,
-    onResize(listener: Listener) {
-      resizes.add(listener);
-      listener(props());
-      return () => resizes.delete(listener);
-    },
-    onRenderFrame(listener: Listener) {
-      frames.add(listener);
-      return () => frames.delete(listener);
-    },
-    onRestart(listener: Listener) {
-      restarts.add(listener);
-      return () => restarts.delete(listener);
-    },
-    /** One frame of the loop; `byHand` is a frame the app renders itself, `Display#renderFrame()`. */
-    frame({byHand = false, renderer: r = renderer}: {byHand?: boolean; renderer?: unknown} = {}) {
-      display.frameNo += 1;
-      if (!byHand) frameLoop.frameNo += 1;
-      const p = props(r);
-      for (const listener of [...frames]) listener(p);
-    },
-    resize(w: number, h: number, ratio = pixelRatio) {
-      width = w;
-      height = h;
-      pixelRatio = ratio;
-      for (const listener of [...resizes]) listener(props());
-    },
-    restart() {
-      for (const listener of [...restarts]) listener(props());
-    },
-    get frameListeners() {
-      return frames.size;
-    },
-  };
-}
 
 describe('StageDirector drawing on demand', () => {
   let host: ReturnType<typeof fakeHost>;

@@ -20,6 +20,7 @@ import {throwCollected} from '../utils/throwCollected.js';
 import {ClearStage} from './ClearStage.js';
 import {DirectorMasks} from './DirectorMasks.js';
 import {DirectorShapeCache, parseShapes, withTarget} from './DirectorShapeCache.js';
+import {DirectorVerify} from './DirectorVerify.js';
 import {holdRefusal, type Layer, layerOwners, maskOwners, masksOf, type OrderRef, type Run, type Slot} from './directorSlots.js';
 import type {IRenderable} from './IRenderable.js';
 import type {IStage} from './IStage.js';
@@ -287,6 +288,8 @@ export class StageDirector extends StageRenderer {
   readonly frames: FramePacer<IStage> = new FramePacer(this.#pacerSource, {live: (stage: IStage) => !this.isFrozen(stage)});
 
   readonly #drawing: StageDirectorDrawing;
+  // the verify mode: built only with `verify: true`, which takes drawing on demand
+  readonly #verify: DirectorVerify | undefined;
 
   // a texture the library loads shows up in the next frame; harmless on a continuous director
   #unsubscribeArrivals: (() => void) | undefined = onTextureArrival(() => this.frames.invalidate());
@@ -371,13 +374,23 @@ export class StageDirector extends StageRenderer {
    *   a director that draws on demand.
    */
   constructor(parent?: StageRendererParentType, options?: StageDirectorOptions) {
-    // the refusals come before the director holds anything; `verify` is checked here, and the
-    // verify mode that takes it is not built yet
-    const {drawing} = parseDirectorOptions(options);
+    // the refusals come before the director holds anything
+    const {drawing, verify} = parseDirectorOptions(options);
     if (drawing === 'on-demand' && parent instanceof StageRenderer) throw new Error(ON_DEMAND_NEEDS_HOST);
     // the parent comes once the fields of the director stand: joining a host resizes the director
     super();
     this.#drawing = drawing;
+    this.#verify = verify
+      ? new DirectorVerify({
+          liveLayers: () => {
+            const live: StageDirectorLayer[] = [];
+            for (const layer of this.#layers.values()) if (layer.role === 'layer' && !layer.frozen) live.push(layer.stage);
+            return live;
+          },
+          drawOffScreen: (renderer, stage, target) => this.#drawOffScreen(renderer, stage, target),
+          size: () => this,
+        })
+      : undefined;
     this.name = 'StageDirector';
     StageRendererInternals.watchHost(this, (host) => this.#hostChanged(host));
     // `parent =`, `attach()` and add() of a parent renderer all come through here
@@ -1089,6 +1102,9 @@ export class StageDirector extends StageRenderer {
     if (!onDemand || this.frames.shouldDraw(frame, busy)) {
       this.renderTo(frame.renderer);
       this.#drawnRenderer = frame.renderer;
+      this.#verify?.afterDraw(frame.renderer);
+    } else {
+      this.#verify?.afterSkip(frame.renderer);
     }
     if (stepsThrew) throw stepError;
   }
@@ -1358,6 +1374,7 @@ export class StageDirector extends StageRenderer {
     this.#unsubscribeArrivals?.();
     this.#unsubscribeArrivals = undefined;
     this.#drawnRenderer = undefined;
+    this.#verify?.dispose();
     try {
       this.frames.dispose();
     } catch (error) {
