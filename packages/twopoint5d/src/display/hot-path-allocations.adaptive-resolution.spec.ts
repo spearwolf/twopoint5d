@@ -66,4 +66,16 @@ describe('AdaptiveResolution on the hot path', () => {
     expect(bytesPerCall, `${bytesPerCall.toFixed(2)} bytes per call`).toBeLessThan(BYTES_PER_CALL_LIMIT);
     adaptive.dispose();
   });
+
+  test('a frame on a display a FramePacer paces allocates nothing, skipped and drawn frames alike', async () => {
+    const {adaptive, round} = makeAdaptiveResolutionRound(frameListeners, true, undefined, true);
+
+    const bytesPerCall = (await measureSettledBytes(round)) / CALLS;
+
+    expect(adaptive.method).toBe('gpu-time');
+    expect(adaptive.gpuTime, 'a window of drawn frames was judged').toBe(GPU_MS);
+    expect(adaptive.scale).toBe(1);
+    expect(bytesPerCall, `${bytesPerCall.toFixed(2)} bytes per call`).toBeLessThan(BYTES_PER_CALL_LIMIT);
+    adaptive.dispose();
+  });
 });

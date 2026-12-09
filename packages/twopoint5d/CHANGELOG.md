@@ -18,6 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - add the options of `new StageDirector(parent, {drawing, verify})`: `drawing: 'on-demand'` draws a frame of the host only when `director.frames` asks for it — a frame step that answers a change, `frames.invalidate()` or `report()`, a hold — or when the director knows the picture has to be drawn anew: a change of the stack, of a mask, of a freeze, of the clear color, the pipeline or the size, a restart of the host, a running transition, a new renderer, a frame the app renders itself with `Display#renderFrame()`; `'continuous'`, the default, draws every frame as before. A director that draws on demand refuses a parent `StageRenderer`. `verify` is taken only with `drawing: 'on-demand'`. Add `StageDirector#frames`, the `FramePacer` every director owns, in either mode — its steps run in every frame of the host, and a step registered with a layer counts only while the layer is not frozen; it is disposed with the director —, `StageDirector#drawing`, and the types `StageDirectorDrawing` and `StageDirectorOptions`
 - a `StageDirector` that draws on demand draws its next frame when a texture the library loads arrives — a `TextureResource` image, `TextureFactory#load()` and `loadAsync()`
 
+### Changed
+
+- `AdaptiveResolution` judges only the frames a `FramePacer` on its display drew: a frame the pacer of a `StageDirector` with `drawing: 'on-demand'` — or a pacer built on the `Display` — skipped is no sample, counts toward no window and resets none; `gpu-time` samples every drawn frame and counts no silent frame for a skipped one, and `frame-pacing` judges the pace only of a frame drawn right after a drawn one, so idle frames do not push the scale up and the first draw after a silence is not late. Two pacers on one display count a frame as drawn when either drew; a display without a pacer, and one whose director has left it, is judged as before
+
 ## [0.26.0] - 2026-12-09
 
 This release ships an agent package inside the npm package — `CAPABILITIES.md`, the feature

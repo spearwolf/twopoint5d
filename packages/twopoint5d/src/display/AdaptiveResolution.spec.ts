@@ -1,10 +1,13 @@
-import {emit, eventize, getSubscriptionCount} from '@spearwolf/eventize';
+import {emit, eventize, getSubscriptionCount, on} from '@spearwolf/eventize';
 import {describe, expect, it, vi} from 'vitest';
 import {OnDisplayDispose, OnDisplayRenderFrame, OnDisplayResize, OnDisplayRestart} from '../events.js';
 import {AdaptiveResolution} from './AdaptiveResolution.js';
 import type {Display} from './Display.js';
+import {FramePacer} from './FramePacer.js';
+import {linkPacer} from './pacedDisplays.js';
 import {isPositiveFinite} from '../utils/isPositiveFinite.js';
 import {pixelRatioFor} from './resolveDrawingBuffer.js';
+import type {DisplayEventProps} from './types.js';
 
 const FRAME_MS = 1000 / 60;
 
@@ -25,6 +28,8 @@ interface FrameOptions {
   rafMs?: number;
   /** a frame of the frame loop of the display, not a renderFrame() of one's own */
   fromLoop?: boolean;
+  /** what the frame handler hands the pacers it asks as `busy`: `true` draws the frame */
+  draw?: boolean;
 }
 
 /**
@@ -38,6 +43,10 @@ interface FrameOptions {
  * `gpu.ms` is what it measures, or `gpu.msAt(ratio)` from the ratio the frame was drawn at. With
  * `gpu.manual` every measurement stays open until `gpu.resolveNext(ms)` — frames later, if need
  * be.
+ *
+ * The pacers in `asked` stand for the frame handler of the app: each is asked `shouldDraw()` with
+ * the props of the frame before the frame reaches the controller, and the props count `frameNo` as
+ * a display does, in every frame it renders. A `FramePacer` built on the double links itself to it.
  */
 function makeDisplay({
   timestamps = false,
@@ -71,7 +80,12 @@ function makeDisplay({
     ),
   };
   const frameLoop = {frameNo: 0, longestRafInterval: 0};
+  const asked: FramePacer[] = [];
+  let frameNo = 0;
   const display = eventize({
+    onRenderFrame(listener: (props: unknown) => unknown) {
+      return on(this, OnDisplayRenderFrame, listener);
+    },
     renderer,
     resolutionScale,
     pixelZoom: 0,
@@ -97,7 +111,7 @@ function makeDisplay({
   // the constructor of a display measures, and emits nothing for it
   measured.ratio = display.pixelRatioAt(display.resolutionScale);
 
-  const frame = async ({deltaMs = FRAME_MS, rafMs = deltaMs, fromLoop = true}: FrameOptions = {}) => {
+  const frame = async ({deltaMs = FRAME_MS, rafMs = deltaMs, fromLoop = true, draw = false}: FrameOptions = {}) => {
     const ratio = display.pixelRatioAt(display.resolutionScale);
     const pixelZoom = isPositiveFinite(display.pixelZoom) ? display.pixelZoom : 0;
     if (ratio !== measured.ratio || pixelZoom !== measured.pixelZoom) {
@@ -110,7 +124,10 @@ function makeDisplay({
       frameLoop.frameNo += 1;
       frameLoop.longestRafInterval = rafMs;
     }
-    emit(display, OnDisplayRenderFrame, {rawDeltaTime: deltaMs / 1000});
+    frameNo += 1;
+    const props = {rawDeltaTime: deltaMs / 1000, deltaTime: deltaMs / 1000, frameNo};
+    for (const pacer of asked) pacer.shouldDraw(props as DisplayEventProps, draw);
+    emit(display, OnDisplayRenderFrame, props);
     // the measurement resolves in a microtask
     await Promise.resolve();
     await Promise.resolve();
@@ -119,7 +136,7 @@ function makeDisplay({
     for (let i = 0; i < count; i++) await frame(options);
   };
 
-  return {display, renderer, gpu, frame, frames, measured};
+  return {display, renderer, gpu, frame, frames, measured, asked};
 }
 
 // the frames after a start, a restart and every resize that count for nothing
@@ -887,6 +904,133 @@ describe('AdaptiveResolution', () => {
       expect(adaptive.method, 'method').toBeUndefined();
       expect(adaptive.gpuTime, 'gpuTime').toBeUndefined();
       expect(adaptive.scale, 'scale').toBe(0.875);
+    });
+  });
+
+  describe('with a FramePacer on the display', () => {
+    /** A display with a pacer built on it, which the frame handler asks in every frame. */
+    const makePacedDisplay = (options?: DoubleOptions) => {
+      const double = makeDisplay(options);
+      const pacer = new FramePacer(double.display);
+      double.asked.push(pacer);
+      return {...double, pacer};
+    };
+
+    it('frame-pacing: frames a pacer skipped do not raise the scale', async () => {
+      const {display, frames} = makePacedDisplay({resolutionScale: 0.75});
+      const adaptive = new AdaptiveResolution(display);
+      await frames(SETTLE + 600, {deltaMs: FRAME_MS});
+
+      expect(adaptive.method).toBe('frame-pacing');
+      expect(adaptive.scale).toBe(0.75);
+    });
+
+    it('frame-pacing: the first draw after a silence is not late', async () => {
+      const {display, frames, frame} = makePacedDisplay();
+      const adaptive = new AdaptiveResolution(display);
+      await frames(SETTLE + 100);
+      // the interval before the first draw after the silence belongs to frames that drew nothing
+      await frame({rafMs: 200, draw: true});
+      // a full window of draws in a row: two late frames of 30 are no step down, a third would be
+      await frames(2, {deltaMs: 40, draw: true});
+      await frames(28, {draw: true});
+
+      expect(adaptive.scale).toBe(1);
+
+      await frames(27, {draw: true});
+      await frames(3, {deltaMs: 40, draw: true});
+      expect(adaptive.scale, 'the window after it is judged').toBe(0.875);
+    });
+
+    it('frame-pacing: draws in a row are judged as today', async () => {
+      const {display, frames} = makePacedDisplay();
+      const adaptive = new AdaptiveResolution(display);
+      await frames(SETTLE + 27, {draw: true});
+      await frames(2, {deltaMs: 40, draw: true});
+      expect(adaptive.scale).toBe(1);
+
+      await frames(1, {deltaMs: 40, draw: true});
+      expect(adaptive.scale).toBe(0.875);
+    });
+
+    it('gpu-time: skipped frames count no silent frame', async () => {
+      const {display, gpu, renderer, frames} = makePacedDisplay({timestamps: true});
+      // three resolves no time for a frame that drew nothing
+      gpu.ms = 0;
+      const adaptive = new AdaptiveResolution(display);
+      await frames(SETTLE + 120);
+
+      expect(adaptive.method).toBe('gpu-time');
+      expect(renderer.resolveTimestampsAsync, 'a skipped frame asks for no GPU time').not.toHaveBeenCalled();
+    });
+
+    it('gpu-time: steady draws are sampled', async () => {
+      const {display, renderer, frame, frames} = makePacedDisplay({timestamps: true});
+      let drew = false;
+      // the GPU time of the frame that drew; three resolves none for a frame that drew nothing
+      renderer.resolveTimestampsAsync.mockImplementation(() => Promise.resolve(drew ? 15 : (undefined as unknown as number)));
+      const adaptive = new AdaptiveResolution(display);
+      await frames(SETTLE);
+      for (let i = 0; i < 24; i++) {
+        drew = i % 2 === 0;
+        await frame({draw: drew});
+      }
+
+      expect(adaptive.method).toBe('gpu-time');
+      expect(adaptive.gpuTime, 'a window of 12 drawn frames').toBe(15);
+      expect(adaptive.scale).toBe(0.875);
+    });
+
+    it('frame-pacing: a steady animation that draws after every skip still asks for the GPU time', async () => {
+      const {display, renderer, frame, frames} = makePacedDisplay({timestamps: true});
+      let measures = false;
+      let drew = false;
+      // a loading screen that measures nothing, then a steady animation whose draws are measured
+      renderer.resolveTimestampsAsync.mockImplementation(() =>
+        Promise.resolve(measures && drew ? 5 : (undefined as unknown as number)),
+      );
+      const adaptive = new AdaptiveResolution(display);
+      await frames(SETTLE + 61, {draw: true});
+      expect(adaptive.method, 'after the loading screen').toBe('frame-pacing');
+      // the frames that settle after the change of the method
+      await frames(SETTLE, {draw: true});
+
+      measures = true;
+      for (let i = 0; i < 4; i++) {
+        drew = i % 2 === 1;
+        await frame({draw: drew});
+      }
+
+      expect(adaptive.method, 'the first draw after a skip brings it back').toBe('gpu-time');
+    });
+
+    it('a display without a pacer behaves as before', async () => {
+      // a pacer on another display that skips every frame
+      const paced = makePacedDisplay();
+      new AdaptiveResolution(paced.display);
+      const {display, frames} = makeDisplay({resolutionScale: 0.75});
+      const adaptive = new AdaptiveResolution(display);
+      for (let i = 0; i < SETTLE + 180; i++) {
+        await paced.frame();
+        await frames(1);
+      }
+
+      expect(adaptive.scale, 'the try up after 180 clean frames').toBe(0.875);
+    });
+
+    it('a director that left the display paces it no more', async () => {
+      const {display, asked, frames} = makeDisplay({resolutionScale: 0.75});
+      // the pacer of a director, built on a host of its own and linked to the display it holds
+      const pacer = new FramePacer({onRenderFrame: () => () => {}});
+      asked.push(pacer);
+      const leave = linkPacer(display, pacer);
+      const adaptive = new AdaptiveResolution(display);
+      await frames(SETTLE + 300);
+      expect(adaptive.scale, 'while the director holds the display').toBe(0.75);
+
+      leave();
+      await frames(180);
+      expect(adaptive.scale, 'the try up after 180 clean frames').toBe(0.875);
     });
   });
 });

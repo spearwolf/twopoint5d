@@ -3,6 +3,8 @@ import {OnDisplayDispose, OnDisplayRenderFrame, OnDisplayResize, OnDisplayRestar
 import {assertPositiveFinite} from '../utils/assertPositiveFinite.js';
 import {isPositiveFinite} from '../utils/isPositiveFinite.js';
 import type {Display} from './Display.js';
+import type {FramePacer} from './FramePacer.js';
+import {pacedFrameOf} from './pacedDisplays.js';
 import type {DisplayEventProps} from './types.js';
 
 export interface AdaptiveResolutionOptions {
@@ -138,6 +140,13 @@ export function adaptiveResolutionOf(display: Display): AdaptiveResolution | und
  * A renderer that measures timestamps but resolves no GPU time for 60 frames in a row takes the
  * controller over to `frame-pacing`, and the first valid measurement after that brings it back to
  * `gpu-time`.
+ *
+ * On a display a {@link FramePacer} paces — one built on the display, or the pacer of a
+ * `StageDirector` that draws on demand — the controller judges only the frames that drew: a
+ * skipped frame counts toward no window and resets none, `gpu-time` samples every drawn frame,
+ * and `frame-pacing` reads the pace only of a frame drawn right after a drawn one, since the
+ * interval before the first draw after a skip is the length of a silence. A display without a
+ * pacer is judged in every frame.
  *
  * A step is an eighth of the scale, between {@link AdaptiveResolution.minScale} and
  * {@link AdaptiveResolution.maxScale}. A step that leaves the pixel ratio of the display as it is
@@ -427,7 +436,7 @@ export class AdaptiveResolution {
     this.#pacingIntervalSum = 0;
   };
 
-  readonly #onRenderFrame = ({rawDeltaTime}: DisplayEventProps): void => {
+  readonly #onRenderFrame = ({rawDeltaTime, frameNo}: DisplayEventProps): void => {
     if (!this.#enabled || isPositiveFinite(this.display.pixelZoom)) return;
 
     this.#method ??= this.#tracksGpuTime() ? 'gpu-time' : 'frame-pacing';
@@ -443,14 +452,24 @@ export class AdaptiveResolution {
       return;
     }
 
+    // What a FramePacer on the display drew in this frame, by the frameNo it was asked with. A
+    // frame it skipped is no sample: it neither counts toward a window nor resets one, and has no
+    // GPU time to resolve. The interval before the first draw after a skip is the length of a
+    // silence, not of a frame. A display without a pacer answers 'unpaced' and is judged as before
+    const paced = pacedFrameOf(this.display, frameNo);
+    if (paced === 'skipped') return;
+
     if (this.#method === 'gpu-time') {
       this.#sampleGpuTime();
       return;
     }
 
     // a renderer that measured nothing for a while — one that drew nothing, a loading screen —
-    // may measure later: the first valid measurement brings the controller back to gpu-time
+    // may measure later: the first valid measurement brings the controller back to gpu-time. A
+    // frame that drew after a skip has a GPU time as well, a steady animation's every second frame
     if (this.#tracksGpuTime()) this.#probeGpuTime();
+    // the interval to the frame before belongs to a frame that drew nothing
+    if (paced === 'drawn') return;
     // a frame a display renders while it is not running — paused, or not started yet — lies
     // between no two animation frames of the page and says nothing about the pace; paused, its
     // rawDeltaTime is 0
