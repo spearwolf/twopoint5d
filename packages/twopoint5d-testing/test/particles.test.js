@@ -1,0 +1,105 @@
+import {Display, ParticleEmitter} from '@spearwolf/twopoint5d';
+import {expect} from 'chai';
+import {OrthographicCamera, RenderTarget, Scene} from 'three/webgpu';
+import {
+  countColor,
+  disposeDisplay,
+  disposeKept,
+  isNearColor,
+  keep,
+  makeColorTexture,
+  makeContainer,
+  readsTopDown,
+  renderToPixels,
+  rgbAt,
+} from './helpers/fixtures.js';
+
+// 16 units across 64 pixels, the origin in the middle: a unit is 4 pixels
+const TARGET_SIZE = 64;
+const PPU = 4;
+
+const BLACK = [0, 0, 0];
+const RED = [255, 0, 0];
+
+describe('particles', function () {
+  let display;
+  let host;
+  let target;
+
+  beforeEach(async () => {
+    host = makeContainer();
+    display = new Display(host);
+    await display.start();
+    target = new RenderTarget(TARGET_SIZE, TARGET_SIZE);
+  });
+
+  afterEach(() => {
+    disposeKept();
+    target?.dispose();
+    target = undefined;
+    disposeDisplay(display);
+    display = undefined;
+    host?.parentNode?.removeChild(host);
+    host = undefined;
+  });
+
+  const camera = () => {
+    const half = TARGET_SIZE / PPU / 2;
+    const c = new OrthographicCamera(-half, half, half, -half, 0.1, 100);
+    c.position.z = 50;
+    c.updateMatrixWorld();
+    return c;
+  };
+
+  // draws the emitter on black and answers the color at (x, y) in units, y up on the screen, and the pixels
+  async function render(emitter, cam) {
+    const topDown = await readsTopDown(display.renderer, target);
+    const scene = new Scene();
+    scene.add(emitter);
+    const pixels = await renderToPixels(display.renderer, scene, cam, target);
+    const colorAt = (x, y) => {
+      const column = Math.floor(TARGET_SIZE / 2 + x * PPU);
+      const fromTop = Math.floor(TARGET_SIZE / 2 - y * PPU);
+      return rgbAt(pixels, TARGET_SIZE, column, topDown ? fromTop : TARGET_SIZE - 1 - fromTop);
+    };
+    return {colorAt, pixels};
+  }
+
+  const expectColor = (colorAt, x, y, rgb, what) =>
+    expect(colorAt(x, y), `${what} at (${x}, ${y})`).to.satisfy((c) => isNearColor(c, rgb));
+
+  it('draws a burst of three particles where their motion has carried them', async function () {
+    const texture = keep(makeColorTexture([[...RED, 255]], 1, 1));
+    // three births a third of a second apart, flying right at 6 units a second: after a second they
+    // stand 6, 4 and 2 units right of the emitter, which stands 4 units left of the middle
+    const emitter = keep(
+      new ParticleEmitter({burst: {count: 3, seconds: 1}, life: 10, size: 1, velocity: [6, 0, 0]}, {texture, seed: 1}),
+    );
+    emitter.position.x = -4;
+    const cam = camera();
+    emitter.fire();
+    for (let i = 0; i < 4; i++) emitter.step(0.25, cam);
+    expect(emitter.alive).to.equal(3);
+
+    const {colorAt, pixels} = await render(emitter, cam);
+    for (const x of [-2, 0, 2]) expectColor(colorAt, x, 0, RED, 'a particle');
+    for (const x of [-1, 1, 3]) expectColor(colorAt, x, 0, BLACK, 'the gap beside a particle');
+    expectColor(colorAt, 0, 1, BLACK, 'above the particles');
+    // three quads of a unit square, 4 × 4 pixels each
+    expect(countColor(pixels, RED)).to.equal(3 * PPU * PPU);
+  });
+
+  it('draws nothing once its particles have lived their life', async function () {
+    const texture = keep(makeColorTexture([[...RED, 255]], 1, 1));
+    const emitter = keep(new ParticleEmitter({burst: {count: 5}, life: 0.5, size: 2}, {texture, seed: 1}));
+    const cam = camera();
+    emitter.fire();
+    expect(emitter.step(0.1, cam)).to.equal('steady');
+    const alive = await render(emitter, cam);
+    expect(countColor(alive.pixels, RED), 'while alive').to.be.greaterThan(0);
+
+    expect(emitter.step(0.5, cam)).to.equal(true);
+    const gone = await render(emitter, cam);
+    expect(countColor(gone.pixels, RED), 'once gone').to.equal(0);
+  });
+});
