@@ -1,10 +1,10 @@
-// The patterns of `twopoint5d check` held to the guides: code a guide recommends is no hand-roll,
+// The handRolled patterns of the catalog held to the guides: code a guide recommends is no hand-roll,
 // so no pattern of the catalog may hit a line of a code block in `packages/twopoint5d/docs/`.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {it} from 'node:test';
-import {findHandRolled} from '../agentPackage/handRolledCheck.mjs';
+import {findHandRolled, patternsOf} from '../briefingEval/findHandRolled.mjs';
 import {GUIDE_FILES} from '../shared/guideFiles.mjs';
 import {catalogDir, readCatalog} from './readCatalog.mjs';
 
@@ -26,10 +26,7 @@ function codeOnly(markdown) {
 }
 
 it('no hand-rolled pattern of the catalog hits the code the guides recommend', () => {
-  const patterns = readCatalog(catalogDir).entries.flatMap(({file, data}) => {
-    const {title, handRolled = []} = /** @type {{title: string, handRolled?: {pattern: string, says: string}[]}} */ (data);
-    return handRolled.map(({pattern, says}) => ({entry: file, title, pattern, says}));
-  });
+  const patterns = patternsOf(readCatalog(catalogDir).entries);
   assert.ok(patterns.length > 0);
   const sources = GUIDE_FILES.map((guide) => ({
     file: `docs/${guide}`,

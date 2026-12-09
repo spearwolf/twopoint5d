@@ -1,15 +1,5 @@
-// What `twopoint5d check` finds: the lines of a project's code that match a pattern of the
-// feature catalog (`handRolled` of an entry). Shipped as it is into `bin/` of the npm package,
-// so it imports nothing at all.
-
-/**
- * A line that carries this is not reported, nor is the first line of code below a comment that
- * carries it — a comment of one line or of several, with no empty line in between.
- */
-export const IGNORE_MARKER = 'twopoint5d check: ignore';
-
-/** a line that starts a comment: `//`, `/*`, a `*` of a block comment, `<!--` */
-const COMMENT_START = /^\s*(\/\/|\/\*|\*|<!--)/;
+// The lines of an eval run's code that match a pattern of the feature catalog (`handRolled` of an
+// entry): the mechanical count of the briefing eval beside the judges' (docs/briefing-eval/README.md).
 
 /**
  * @typedef {{entry: string, title: string, pattern: string, says: string}} HandRolledPattern
@@ -21,6 +11,17 @@ const COMMENT_START = /^\s*(\/\/|\/\*|\*|<!--)/;
  * @typedef {{file: string, line: number, endLine: number, says: string, entry: string, title: string}} HandRolledHit
  * `line` counts from 1; `endLine` is the last of the consecutive lines one pattern hit, `line` itself for one.
  */
+
+/**
+ * @param {{file: string, data: unknown}[]} entries the catalog's, as `readCatalog()` answers them
+ * @returns {HandRolledPattern[]} every pattern of every entry, in catalog order
+ */
+export function patternsOf(entries) {
+  return entries.flatMap(({file, data}) => {
+    const {title, handRolled = []} = /** @type {{title: string, handRolled?: {pattern: string, says: string}[]}} */ (data);
+    return handRolled.map(({pattern, says}) => ({entry: file, title, pattern, says}));
+  });
+}
 
 /**
  * @param {{file: string, text: string}[]} sources
@@ -35,19 +36,7 @@ export function findHandRolled(sources, patterns) {
   for (const {file, text} of [...sources].sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0))) {
     /** @type {Map<number, HandRolledHit>} the last hit of each pattern in this file, by its index */
     const last = new Map();
-    let inBlock = false; // inside a `/* */` or `<!-- -->` comment that opened on an earlier line
-    let ignoring = false; // a comment above carried the marker, and no code or empty line has come since
     text.split(/\r?\n/).forEach((line, index) => {
-      const isComment = inBlock || COMMENT_START.test(line);
-      const ignored = ignoring || line.includes(IGNORE_MARKER);
-      if (isComment) {
-        const opens = Math.max(line.lastIndexOf('/*'), line.lastIndexOf('<!--'));
-        const closes = Math.max(line.lastIndexOf('*/'), line.lastIndexOf('-->'));
-        inBlock = inBlock ? closes < 0 : !/^\s*\/\//.test(line) && opens > closes;
-        ignoring = ignored;
-      } else ignoring = false;
-      if (ignored) return;
-
       compiled.forEach(({regex, says, entry, title}, patternIndex) => {
         if (!regex.test(line)) return;
         const previous = last.get(patternIndex);

@@ -91,9 +91,8 @@ All from the repo root. Node `^24.16.0 || >=26.3.0` (no 25.x), pnpm `>=10.22.0` 
   `<img>`, one that holds the view-transition names of the lookbook's navbar to its
   two pages and the stylesheets to those names, one that asks Nx whether every tracked
   Markdown file is an input of the docs' type check, one that asks Nx whether every
-  tracked file under the library's `src/` is an input of its Vitest targets, and two that
-  hold the publish script and the command `twopoint5d` of the package to Node's
-  built-ins; the Nx project `scripts` has no `test` target, so `pnpm test` leaves them out
+  tracked file under the library's `src/` is an input of its Vitest targets, and one that
+  holds the publish script to Node's built-ins; the Nx project `scripts` has no `test` target, so `pnpm test` leaves them out
 - one Vitest file: `pnpm nx test twopoint5d -- src/path/to/file.spec.ts`, in the lookbook
   `pnpm nx test lookbook -- src/demos/utils/checkJson.spec.ts`
 - `pnpm typecheck` — the library *including* its specs, which `pnpm build` skips, plus
@@ -240,6 +239,13 @@ explicit instruction.
   moves keeps its old URL as a stub: add `{from, to}` to
   `apps/lookbook/src/site/movedPages.json`, which `src/pages/[...moved].astro` renders.
   `scripts/publishNpmPkg/releaseFiles.mjs` refuses a package without the agent files.
+- **A change reaches the agent package in the same commit.** What a consumer sees anew — an
+  export, an option, a default, a behaviour — changes, beside the guide section, the catalog
+  entry that claims the export (its lead, "Good for", "Not for", "Saves you from", `handRolled`)
+  and every row of the skill's table and every recipe in `skills/using-twopoint5d/` that shows
+  it. The CI holds the structure — every export claimed by an entry or `plumbing.yaml`, `since`
+  to the changelog, the code blocks of guides, skill and recipes type-checked — but not the
+  meaning of the text; step 6 of the `updating-changelog` skill walks through it.
 - **Publishing** happens from the generated `dist/`, never from `packages/twopoint5d/`.
   `scripts/` is the publish pipeline — changes there can break the published package.
   `scripts/ci/` and `scripts/checkDocSnippets*` are the exceptions: the Nx cache server

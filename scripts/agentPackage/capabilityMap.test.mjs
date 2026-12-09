@@ -42,13 +42,6 @@ const tileSetsLine =
   '- [Tile sets — a grid sheet cut into tiles](https://twopoint5d.dev/atlas/textures/tile-sets/) · `catalog/textures/tile-sets.md` · `TileSet`, `TileSetOptions`';
 
 describe('capabilityMap', () => {
-  it('the head names the check to run once the code stands', () => {
-    assert.match(
-      render([display]),
-      /\n`npx --no twopoint5d check` names, per line of your code, the entry for what it builds by hand\.\n/,
-    );
-  });
-
   it('a line names the atlas URL, the catalog file and the exports', () => {
     const text = render([tileSets]);
     assert.ok(text.startsWith('# Capabilities of @spearwolf/twopoint5d\n\nVersion 0.26.0.'));

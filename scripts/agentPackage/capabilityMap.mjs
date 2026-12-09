@@ -73,8 +73,6 @@ export function capabilityMap({entries, topics, kinds, version}) {
     '',
     `Version ${version}. One line per feature: its page in the atlas, its entry in this package, its exports.`,
     'A feature marked *unreleased* is in `main` but in no published version yet.',
-    '',
-    '`npx --no twopoint5d check` names, per line of your code, the entry for what it builds by hand.',
   ];
 
   /**

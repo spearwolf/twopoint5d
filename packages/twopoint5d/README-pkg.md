@@ -24,8 +24,6 @@ The package ships what an agent needs to pick the right feature before it writes
   install line (`cp -r node_modules/@spearwolf/twopoint5d/skills/using-twopoint5d .claude/skills/`).
 - `catalog/` — one file per feature: what it is for and when to reach for it.
 - `docs/` — the guides, in the version you installed.
-- `npx --no twopoint5d check [paths…]` — names, per line of your code, the catalog entry for what
-  it builds by hand; without paths it reads `src/` and `index.html`.
 
 The same map is served at <https://twopoint5d.dev/llms.txt>.
 

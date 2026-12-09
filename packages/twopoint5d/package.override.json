@@ -1,7 +1,4 @@
 {
   "scripts": null,
-  "devDependencies": null,
-  "bin": {
-    "twopoint5d": "bin/twopoint5d.mjs"
-  }
+  "devDependencies": null
 }

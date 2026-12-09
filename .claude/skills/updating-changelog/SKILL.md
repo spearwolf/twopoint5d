@@ -39,7 +39,8 @@ Use only these, in this order, and only the ones that apply:
 3. **Pick the subsection.** Match the change to exactly one of the categories above. If the change is genuinely two things (e.g. fixed a bug *and* added a new method), write two entries in their respective subsections.
 4. **Write the entry.** One bullet per discrete change. Precise, present-tense imperative or noun phrase. Mention the affected symbol in backticks. Skip implementation chatter unless it is the point (perf entries may include the algorithmic detail).
 5. **Migration check.** Ask: "Does a consumer of `@spearwolf/twopoint5d` need to change their code to upgrade past this?" If yes → add a `### Migration Guide` block (see below).
-6. **Do not touch released sections.** Verify your diff only modifies the `[Unreleased]` block.
+6. **Agent package check.** For each symbol the entry names, open the catalog entry that claims it (`git grep -l <Symbol> packages/twopoint5d/catalog`) and bring its lead, "Good for", "Not for", "Saves you from" and `handRolled` to the new behaviour; then `git grep <Symbol> packages/twopoint5d/skills` and change every row and recipe that shows it. A new feature with no entry fails the catalog check; the text of an existing one fails nothing, so this step is the only thing that keeps it true.
+7. **Do not touch released sections.** Verify your diff only modifies the `[Unreleased]` block.
 
 ## Entry style
 

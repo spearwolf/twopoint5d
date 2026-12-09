@@ -1,6 +1,5 @@
 // The agent package inside the npm package: CAPABILITIES.md, the feature catalog, the guides
-// with their images, the skill and the command `twopoint5d` in `bin/`, written next to `lib/`
-// into `dist/`.
+// with their images and the skill, written next to `lib/` into `dist/`.
 import fs from 'node:fs';
 import path from 'node:path';
 import {readCatalog} from '../catalog/readCatalog.mjs';
@@ -8,7 +7,7 @@ import {GUIDE_FILES} from '../shared/guideFiles.mjs';
 import {capabilityMap} from './capabilityMap.mjs';
 import {rewritePackageLinks} from './packageLinks.mjs';
 
-const OWNED = ['CAPABILITIES.md', 'bin', 'catalog', 'docs', 'skills'];
+const OWNED = ['CAPABILITIES.md', 'catalog', 'docs', 'skills'];
 
 /**
  * @param {unknown} value
@@ -46,7 +45,7 @@ function listFiles(dir) {
 }
 
 /**
- * Writes CAPABILITIES.md, bin/, catalog/, docs/ and skills/ into `packageRoot`; removes those first.
+ * Writes CAPABILITIES.md, catalog/, docs/ and skills/ into `packageRoot`; removes those first.
  * @param {{repoRoot: string, projectRoot: string, packageRoot: string, version: string}} options
  * @returns {string[]} the written files, relative to `packageRoot`, sorted
  */
@@ -99,16 +98,6 @@ export function writeAgentPackage({repoRoot, projectRoot, packageRoot, version})
   }
   copyTree('docs/images', 'docs/images');
   copyTree('skills/using-twopoint5d', 'skills/using-twopoint5d');
-
-  // the command and the patterns its check matches, collected from the entries
-  /** @type {import('./handRolledCheck.mjs').HandRolledPattern[]} */
-  const handRolled = entries.flatMap(({file, data}) => {
-    const {title, handRolled = []} = /** @type {{title: string, handRolled?: {pattern: string, says: string}[]}} */ (data);
-    return handRolled.map(({pattern, says}) => ({entry: file, title, pattern, says}));
-  });
-  write('bin/hand-rolled.json', `${JSON.stringify(handRolled, null, 2)}\n`);
-  for (const name of ['twopoint5d.mjs', 'handRolledCheck.mjs'])
-    write(`bin/${name}`, fs.readFileSync(path.join(import.meta.dirname, name)));
 
   return written.sort();
 }

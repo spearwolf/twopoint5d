@@ -259,7 +259,7 @@ export function checkCatalog(input) {
       if (why.trim() === '') offences.push(`${file}: combinesWith ${id} has no why`);
     }
 
-    // what `twopoint5d check` matches, one line of source at a time
+    // what the briefing eval counts as hand-rolled, one line of source at a time
     for (const {pattern, says, hit, miss} of data.handRolled ?? []) {
       let regex;
       try {

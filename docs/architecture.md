@@ -175,8 +175,7 @@ with SIGTERM, while a SIGINT to the pid of the lock alone stops nothing.
   list names what it bundles, `true` bundles only what `dependencies` names already), and
   also when a `.js`, `.cjs`, `.mjs`, `.d.ts`, `.d.cts` or `.d.mts` file in `dist/`
   imports a package that is not a peer; apart from its peers the package may import
-  relative paths and its own `#` subpath imports only, and the files below `bin/` — the
-  command `twopoint5d` — Node's built-ins (`node:`) as well. The library reaches its
+  relative paths and its own `#` subpath imports only. The library reaches its
   consumers with peer dependencies only, and the non-blocking audit step in CI relies on
   that (see below).
 - `test:scripts` runs `node --test` over `scripts/**/*.test.mjs`, the specs of the publish
@@ -189,7 +188,6 @@ with SIGTERM, while a SIGINT to the pid of the lock alone stops nothing.
   share (`scripts/shared/`), of the helpers of the lookbook's preview generator
   (`scripts/lookbook/demoPreviewConfig.mjs`, `previewServer.mjs`, `webpSize.mjs`), the
   check that the publish script and its helpers import nothing but Node's built-ins, the
-  same check of the command `twopoint5d` the package ships in `bin/`, the
   check that every tracked Markdown file is an input of `twopoint5d-testing:typecheck`,
   the check that every file git tracks under `packages/twopoint5d/src/` is an input of the
   library's `test`, `coverage` and `allocations`, the check that every capitalised tag of

@@ -71,14 +71,6 @@ Read in this order and stop once the question is answered:
 
 Not in the table: look it up in `CAPABILITIES.md` before writing it.
 
-## Once the code stands, run the check
-
-Run `npx --no twopoint5d check` (or name the paths) beside your type check. It prints, per line of
-your code that builds by hand what the library has, the catalog entry to read. Read each entry, then
-replace the code, or leave `// twopoint5d check: ignore — <why>` at the end of the line or in a
-comment right above it.
-`--no` keeps npx from installing anything: the command comes with the package.
-
 ## The combinations every game meets
 
 - `Display` drives the canvas, owns the `WebGPURenderer` it creates (or takes over the one handed in) and runs the frame loop — pixel ratio, pixel-art zoom, fullscreen.

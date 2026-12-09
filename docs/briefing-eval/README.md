@@ -167,6 +167,10 @@ One file per run: `records/<date>-<version>-<baseline|treatment>.md`, `<date>` a
   error.
 - **Judgement:** one line.
 
+Beside the judges, a mechanical count: `node scripts/briefingEval/countHandRolled.mjs <consumer>…`
+names the lines that match a `handRolled` pattern of the catalog, per consumer. It reads the
+catalog of the repository, so it counts every run of a comparison with the same patterns.
+
 The top of each record file notes the date, the package version and the installed versions of the
 peers, read from the consumer with `npm ls three @spearwolf/eventize @spearwolf/signalize`.
 

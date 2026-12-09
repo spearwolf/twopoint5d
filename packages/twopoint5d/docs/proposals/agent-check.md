@@ -1,30 +1,25 @@
-# Proposal: a check for hand-rolled features — `twopoint5d check`
+# Proposal: the hand-rolled patterns of the catalog
 
-Status: **built** — the command, its patterns and the skill's step are in place; the briefing eval
-(§8) does not show it lowering the count beyond the judges' noise.
+Status: **built** — the patterns live in the catalog, held to their samples and to the guides, and
+the briefing eval counts over them beside its judges. The package ships no command (§2).
 
 ## 1. Goal
 
-A coding agent with the agent package still writes by hand what the library offers. The briefing
-eval (`docs/briefing-eval/records/2026-12-08-0.25.0-*.md`) counted 16 such features over twelve
-briefs without the agent files (19 when judged again) and 5 with them, in each of two treatment
-runs; the skill was invoked in every treatment run. What is left are short pieces — a `contain`
-fit worked out again, a frame floored on the CPU, a scroll factor per layer —: too short for an
-agent to look up before it writes them.
+A coding agent with the agent package still writes by hand what the library offers: a `contain`
+fit worked out again, a frame floored on the CPU, a scroll factor per layer. The catalog names,
+per feature, the lines that give such code away, so that a hand-rolled feature can be found in
+code without a reader: the briefing eval counts them over every run, beside the judges' count
+(`docs/briefing-eval/README.md`).
 
-An agent runs tools reliably, though: the runs of the eval checked their own work with `tsc` and a
-headless browser without being asked. So the package ships a check that reads the agent's code and
-names, per place, the entry that covers it. The skill tells the agent to run it after writing and
-to answer each hint: replace the code, or say why not.
+## 2. Not in the package
 
-## 2. A command, not an MCP server
-
-The package has a `bin`, `twopoint5d`, and the check is its command `check`:
-`npx --no twopoint5d check [paths…]`. The command is the place for what else the package may run
-later. An MCP server would reach the same code, but it has to be registered per project or per user
-before an agent sees it, and an agent that has a shell has `npx` without any set-up. `--no` keeps
-npx from installing a package of that name from the registry where the library is not installed;
-no unscoped `twopoint5d` exists on npm.
+The patterns reach no agent as a command. Run by the agents of the eval after writing, a check over
+them lowered the judges' count by about two features per run, inside their noise; with the recipes
+that show the library's way, its patterns hit nothing in the final code of the 35 runs that used the
+skill in the last pass (§8). A command in the package is a contract that outlives such a finding,
+and every pattern in it is one more place a new feature has to keep in step. What an agent should
+not write by hand it learns from the skill's table "Before you write this yourself" and from the
+recipes.
 
 ## 3. Where the patterns live
 
@@ -41,7 +36,7 @@ handRolled:
 
 `pattern` is a JavaScript regular expression over one line of source, without flags; `says` is the
 hint, written from the reader's side; `hit` and `miss` are a line the pattern must match and one it
-must not. The catalog stays the one source: the check, the capability map and the site read the
+must not. The catalog stays the one source: the count, the capability map and the site read the
 same entries, and an entry that moves or is renamed takes its patterns with it.
 
 The patterns come from the eval's records and were run over the code of its 36 runs:
@@ -63,62 +58,32 @@ The delta time and the hidden sprite came out of the 72 runs of the check ablati
 lines, each of them written by hand.
 
 A pattern is a hint, not a verdict: `devicePixelRatio` in an app that drives its own renderer is
-fine. The check therefore never fails a build, and a pattern that fires mostly where nothing was
-hand-rolled is narrowed or removed. A pointer normalised by hand (`/ width * 2 - 1`) has no pattern
+fine. The count therefore stands beside the judges', never in their place, and a pattern that
+fires mostly where nothing was hand-rolled is narrowed or removed. A pointer normalised by hand (`/ width * 2 - 1`) has no pattern
 for that reason: `SpritePicker#pick()` takes normalized device coordinates, and the library has no
 shorter path to them yet ([`shorter-library-paths.md`](shorter-library-paths.md) §3). And no
 pattern hits the code of a guide: what a guide recommends — `display.devicePixelRatio`, a
 `pixelZoom` set from the window, a `CanvasTexture` for a texture drawn once — is no hand-roll.
 
-## 4. The command
+## 4. The count
 
-- `twopoint5d` alone or with `-h` or `--help` prints the commands; an unknown command is refused.
-- Input of `check`: the paths given, or `src/` and `index.html` of the working directory, whichever
-  exist; after `--` an argument is a path even where it starts with a dash. A directory is walked
-  for `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs` and `.html`, skipping `node_modules/`,
-  `dist/` and directories whose name starts with a dot; a file given by path is read whatever its
-  extension.
-- Output, one line per hit, sorted by file and line, then a summary. The hits of one pattern on
-  consecutive lines are one hit, written with its range of lines (`src/main.ts:65-67`):
-
-  ```text
-  src/main.ts:42  a fullscreen toggle of your own → Fullscreen (node_modules/@spearwolf/twopoint5d/catalog/display/fullscreen.md)
-  twopoint5d check: 1 hint in 1 of 3 files — read each entry, then replace the code or mark the line "twopoint5d check: ignore" with a reason
-  ```
-
-  The entry path is the one below the nearest `node_modules/@spearwolf/twopoint5d` in the working
-  directory or above it, where that is the very package that runs — behind pnpm's links, too —, so
-  the agent reads it at once; otherwise it is absolute.
-- Exit code `0`, with or without hits; `2` for a path that does not exist, for nothing to check —
-  no `src/` and no `index.html`, or not one file of those kinds in them —, for an unknown option
-  and for an unknown command, with one line `twopoint5d check: …` or
-  `twopoint5d: …` on stderr.
-- A line is passed over when it carries `twopoint5d check: ignore`, or when it is the first line
-  of code below a comment that carries it — a comment of one line or of several, `//`, `/* */` or
-  `<!-- -->`, with no empty line in between; a marker at the end of a line of code covers that line
-  alone. An agent that answered a hint with "not here, because …"
-  does not see it again.
-- No dependency: Node's built-ins only.
+`node scripts/briefingEval/countHandRolled.mjs <consumer>…` reads `src/` and `index.html` of each
+consumer directory — `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs` and `.html`, skipping
+`node_modules/`, `dist/` and directories whose name starts with a dot — and prints one line per hit,
+sorted by file and line, with the hint and the entry, then the number of hits per consumer. The hits
+of one pattern on consecutive lines are one hit, written with their range (`src/main.ts:65-67`). It
+reads the patterns from the repository's catalog, so the runs of one comparison are counted with the
+same patterns, whatever package they ran with.
 
 ## 5. The skill
 
-`CAPABILITIES.md` names the command below its head. `SKILL.md` has a section after "Before you
-write this yourself": run `npx --no twopoint5d check`
-beside the type check, read each entry it names, and for each hint either replace the code or leave
-the ignore comment with a reason.
+The skill runs no check. Its table "Before you write this yourself" and the recipes of
+`references/recipes.md` show the library's way for what the patterns flag.
 
 ## 6. Build and package
 
-- `scripts/agentPackage/writeAgentPackage.mjs` writes `bin/` into `dist/`: the command
-  (`scripts/agentPackage/twopoint5d.mjs`), its scanner (`handRolledCheck.mjs`) and
-  `hand-rolled.json`, the patterns collected from the catalog without their samples.
-- `packages/twopoint5d/package.override.json` names the bin:
-  `"bin": {"twopoint5d": "bin/twopoint5d.mjs"}`.
-- `scripts/publishNpmPkg/releaseFiles.mjs` refuses a package without the three files, as it
-  refuses one without the other agent files.
-- `scripts/checkPeerDependenciesOnly.mjs` lets the files below `bin/` import Node's built-ins,
-  which npm installs nothing for, and refuses them everywhere else, where the library runs in the
-  browser.
+The package ships no `bin/`. The entries it carries in `catalog/` keep their `handRolled` field: read
+there, it lists what the feature saves an agent from writing.
 
 ## 7. Tests
 
@@ -126,14 +91,9 @@ the ignore comment with a reason.
   holds each pattern to its `hit` and `miss`.
 - `scripts/catalog/handRolledGuides.test.mjs` runs every pattern over the code blocks of the guides
   and requires no hit: a pattern that flags what a guide recommends is narrowed.
-- `scripts/agentPackage/handRolledCheck.test.mjs` holds the scanner: the order of hits, the ignore
-  marker on a line and in a comment of one or several lines above, the folding of consecutive
-  hits, lines of a CRLF file.
-- `scripts/agentPackage/twopoint5d.test.mjs` runs the command from a package laid out as in
-  `dist/` — behind a link in `node_modules/` as pnpm lays it out, too — and holds its output and
-  exit codes.
-- `scripts/agentPackage/shippedBinBuiltinsOnly.test.mjs` holds the two shipped modules to Node's
-  built-ins and each other.
+- `scripts/briefingEval/findHandRolled.test.mjs` holds the scanner — the order of hits, the folding
+  of consecutive hits, lines of a CRLF file — and the patterns it collects from the entries;
+  `countHandRolled.test.mjs` runs the count over a consumer directory of its own.
 
 ## 8. Measuring
 
@@ -189,16 +149,14 @@ The recipe for menus and screens ran on 2026-12-09 with the package of e5176d32
 the character recipe's runs in one blind pass, the baseline 23. In the menu brief all three runs hold
 their labels in a `DynamicAtlas`, pick through a `SpritePicker` and toggle `display.fullscreen`; the
 six items the character recipe's runs had there are gone. The check ran in 24 of 36 runs, against 34
-the pass before.
+the pass before; over the final code its patterns hit nothing in the 35 runs that used the skill.
 
 ## 9. Left out
 
 - An analysis of the syntax tree: regular expressions over lines are enough for the patterns the
   eval found, and they cost no dependency.
-- Rewriting the code: the check names the entry; the agent writes the change.
-- An MCP server: possible over the same `hand-rolled.json` once a user asks for one.
-- An option that fails on a hit: nobody has asked for the check in a CI.
+- A command or an MCP server for agents: §2.
 
 ## 10. Open questions
 
-- None for the build; the measuring of §8 is open.
+- None.
