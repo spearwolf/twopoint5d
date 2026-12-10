@@ -38,8 +38,11 @@ The exception are the measures a layout may hand in anew with every frame — th
 0 pixels wide while the page lays it out. They fall back to the value that leaves them without
 effect instead of throwing: `Display#pixelZoom`, `#maxPixelRatio`, `#maxPixels`,
 `#resolutionScale`, `#maxDeltaTime`, `Chronometer#maxDeltaTime`, the options `maxPixelRatio` and
-`maxPixels` of `new Display()`, and `pixelZoom`, `minPixelZoom` and `maxPixelZoom` of
-`fitIntoRectangle()` and of the fit of a projection
+`maxPixels` of `new Display()`, `pixelZoom`, `minPixelZoom` and `maxPixelZoom` of
+`fitIntoRectangle()` and of the fit of a projection, and the `pixelRatio` that comes with a size — of
+`fitIntoRectangle()`, of `updateViewRect()` of a projection, of `resize()` of a `Stage2D`, a
+`StageRenderer` and a `StageDirector`, and of `Canvas2DStage#setContainerSize()` —, which falls back
+to `1`
 ([picking the zoom](https://twopoint5d.dev/docs/display/#how-large-picking-the-zoom),
 [fitting the view](https://twopoint5d.dev/docs/stages/#fitting-the-view)).
 

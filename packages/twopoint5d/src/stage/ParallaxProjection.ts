@@ -124,7 +124,7 @@ export class ParallaxProjection implements IProjection {
    * describes.
    *
    * @param pixelRatio - The pixels of the drawing buffer per unit of the container, read by
-   * `pixelSnap` alone; `1` where it is left out.
+   * `pixelSnap` alone; `1` where it is left out or is not a finite number above 0.
    */
   updateViewRect(width: number, height: number, pixelRatio = 1): void {
     if (!this.#view.fit(width, height, pixelRatio, this.viewSpecs)) return;

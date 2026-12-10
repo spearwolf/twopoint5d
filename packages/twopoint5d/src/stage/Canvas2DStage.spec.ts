@@ -1,5 +1,5 @@
 import {emit, on} from '@spearwolf/eventize';
-import {type PassNode, SpriteMaterial, type WebGPURenderer} from 'three/webgpu';
+import {FloatType, type PassNode, SpriteMaterial, type WebGPURenderer} from 'three/webgpu';
 import {describe, expect, test, vi} from 'vitest';
 
 import {
@@ -522,17 +522,58 @@ describe('Canvas2DStage', () => {
       );
     });
 
-    test('setContainerSize() hands a size of 0 and a negative one on to the stage renderer as they are', () => {
+    test('setContainerSize() hands a size of 0, a negative one and a pixel ratio that is no finite number above 0 on to the stage renderer as they are', () => {
       const stage = makeStage();
       const resize = vi.spyOn(stage.stageRenderer, 'resize').mockImplementation(() => {});
 
       stage.setContainerSize(0, 0);
       stage.setContainerSize(-320, 240);
+      stage.setContainerSize(320, 240, NaN);
 
       expect(resize.mock.calls).toEqual([
-        [0, 0],
-        [-320, 240],
+        [0, 0, 1],
+        [-320, 240, 1],
+        [320, 240, NaN],
       ]);
+    });
+
+    test('setContainerSize() hands the pixel ratio on: the stage renderer and its stage carry it, and a pass target of the stage renderer has the size of the drawing buffer', () => {
+      // asPassNode() builds its target with the output buffer type and the samples of the renderer
+      const renderer = Object.assign(makeRenderer(), {getOutputBufferType: () => FloatType, samples: 0});
+      const stage = new Canvas2DStage(renderer, makeCanvas());
+
+      stage.setContainerSize(320, 240, 2);
+
+      expect(stage.stageRenderer.pixelRatio).toBe(2);
+      expect(stage.stage.containerPixelRatio).toBe(2);
+      const node = stage.stageRenderer.asPassNode(renderer) as unknown as {value: {image: {width: number; height: number}}};
+      expect([node.value.image.width, node.value.image.height]).toEqual([640, 480]);
+    });
+
+    test('a pixel ratio left out, or one that is no finite number above 0, counts as 1 at the stage renderer', () => {
+      const stage = makeStage();
+
+      for (const ratio of [undefined, NaN]) {
+        stage.setContainerSize(320, 240, 2);
+        stage.setContainerSize(320, 240, ratio);
+
+        expect([stage.stageRenderer.pixelRatio, stage.stage.containerPixelRatio]).toEqual([1, 1]);
+      }
+    });
+
+    test.each(['contain', 'cover'] as const)('the pixel ratio leaves the view of the canvas as it is, %s', (fit) => {
+      const stage = new Canvas2DStage(makeRenderer(), makeCanvas(), fit);
+      const view = () => {
+        const {width, height} = stage.projection.getViewRect();
+        return [stage.stage.width, stage.stage.height, width, height];
+      };
+
+      stage.setContainerSize(320, 240, 1);
+      const before = view();
+      stage.setContainerSize(320, 240, 2);
+
+      expect(view()).toEqual(before);
+      if (fit === 'contain') expect(before.slice(0, 2)).toEqual([32, 24]);
     });
   });
 

@@ -3102,8 +3102,9 @@ on(overlay, OnCanvas2DStageRender, () => {
   overlay.needsUpdate = true;
 });
 
-// the stage drives its own StageRenderer: hand it the size and call render() once per frame
-display.onResize(({width, height}) => overlay.setContainerSize(width, height));
+// the stage drives its own StageRenderer: hand it the size and the pixel ratio and call render()
+// once per frame
+display.onResize(({width, height, pixelRatio}) => overlay.setContainerSize(width, height, pixelRatio));
 display.onRenderFrame(({now, deltaTime, frameNo}) => overlay.render(now, deltaTime, frameNo));
 
 display.start();
@@ -3117,6 +3118,11 @@ display.start();
 - `setCanvasSize(width, height)` resizes the canvas — which clears it, as every write to
   `canvas.width` does — and brings sprite and view along. `OnCanvas2DStageResize` announces a new
   size with the next `render()`, also one written straight to the canvas.
+- `setContainerSize(width, height, pixelRatio)` hands the stage the size of the container and the
+  pixels of the drawing buffer per unit of it, both from `OnDisplayResize`. The ratio leaves the
+  view of the canvas as it is; it sizes the render targets of a pipeline on `overlay.stageRenderer`
+  in pixels of the drawing buffer. Left out, it counts as `1`, and those targets have the size of
+  the container.
 - `render()` updates and draws the stage; without arguments it counts time and frames itself.
   It draws nothing before `setContainerSize()` has given the stage a size.
 - The canvas is uploaded with `nearest` filtering: one pixel of the canvas stays one sharp pixel.

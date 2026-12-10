@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - a `StageDirector` that draws on demand draws its next frame when a texture the library loads arrives — a `TextureResource` image, `TextureFactory#load()` and `loadAsync()`
 - add the verify mode of a `StageDirector` that draws on demand, `new StageDirector(display, {drawing: 'on-demand', verify: true})`, a net for development: after each drawn frame it draws every layer that is not frozen into a small target of its own (128 px on the long side) and reads it back, and in a frame the pacer skipped it draws the layers anew and compares; a layer whose picture changed by more than 2 in a colour channel warns once, by name — `StageDirector: on-demand drawing skipped a frame although layer "level" changed; report it from a frame step or call invalidate()`. One check runs at a time, a drawn frame discards a check still on its way, no check runs while a `'steady'` report waits for its stride, mask stages are not checked, and `dispose()` releases the targets
 - add `maxCapacity` of `FeatureSprites`: the capacity a pool under `grow: true` stops at — `2 ** 24` by default, the most sprites a `SpritePicker` tells apart in one mesh, `Infinity` for none; a full pool at that capacity answers `undefined` from `createSprite()` and warns once (see "Growing capacity" in `docs/sprites.md`); `new FeatureSprites()` refuses a `maxCapacity` without `grow: true` with a `TypeError`, and one that is no whole number of 1 or more or `Infinity`, or a `capacity` above it, with a `RangeError`
+- add the `pixelRatio` of `Canvas2DStage#setContainerSize(width, height, pixelRatio)`, the pixels of the drawing buffer per unit of the container — the `pixelRatio` of `OnDisplayResize`: it reaches `stageRenderer` and its stage as `StageRenderer#resize()` hands it on, and sizes the render targets of a pipeline on `stageRenderer` in pixels of the drawing buffer; the view of the canvas stays as it is. Left out, or not a finite number above 0, it counts as `1` (see "A 2D canvas as a stage: `Canvas2DStage`" in `docs/stages.md`). See the Migration Guide
 
 ### Changed
 
@@ -134,6 +135,22 @@ projection.updateCamera(camera); // a camera with NaN in its frustum while width
 ```ts
 projection.updateViewRect(width, height, pixelRatio);
 if (projection.getViewRect().width > 0) projection.updateCamera(camera);
+```
+
+#### A pipeline on the `stageRenderer` of a `Canvas2DStage`
+
+The render targets of a pipeline set on the `stageRenderer` of a `Canvas2DStage` have their size by the pixel ratio `setContainerSize()` hands in. Pass the `pixelRatio` of `OnDisplayResize` along; without it they have the size of the container at a ratio of 1, coarser than the drawing buffer on a HiDPI screen. A `Canvas2DStage` without a pipeline draws the same picture either way.
+
+**Before**
+
+```ts
+display.onResize(({width, height}) => overlay.setContainerSize(width, height));
+```
+
+**After**
+
+```ts
+display.onResize(({width, height, pixelRatio}) => overlay.setContainerSize(width, height, pixelRatio));
 ```
 
 #### Input refused where it is taken

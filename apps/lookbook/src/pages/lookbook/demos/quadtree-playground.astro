@@ -36,8 +36,8 @@ import {description, title} from './_quadtree-playground.json';
   visual.makeRandomQuadTree();
 
   on(display, {
-    [OnDisplayResize]: ({width, height}: DisplayEventProps) => {
-      visual.canvasStage.setContainerSize(width, height);
+    [OnDisplayResize]: ({width, height, pixelRatio}: DisplayEventProps) => {
+      visual.canvasStage.setContainerSize(width, height, pixelRatio);
     },
 
     [OnDisplayRenderFrame]: ({now, deltaTime, frameNo}: DisplayEventProps) => {

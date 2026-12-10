@@ -54,8 +54,8 @@ export class Canvas2DStage {
 
   /**
    * The `StageRenderer` the stage builds and {@link stage} hangs in: {@link setContainerSize}
-   * hands it the size of the container, {@link render} updates and draws it, and {@link dispose}
-   * disposes it.
+   * hands it the size of the container and its pixel ratio, {@link render} updates and draws it,
+   * and {@link dispose} disposes it.
    */
   readonly stageRenderer: StageRenderer;
 
@@ -269,15 +269,20 @@ export class Canvas2DStage {
   }
 
   /**
-   * Hands the size of the area the stage is drawn into — the size a `Display` reports with
-   * `OnDisplayResize`, for one — to {@link stageRenderer}, which hands it on to {@link stage}:
-   * the stage takes its camera from it, and before the first call nothing is drawn.
+   * Hands the size of the area the stage is drawn into and the pixels of the drawing buffer per
+   * unit of it — the `width`, `height` and `pixelRatio` a `Display` reports with
+   * `OnDisplayResize`, for one — to {@link stageRenderer}, which hands them on to {@link stage}:
+   * the stage takes its camera from the size, and before the first call nothing is drawn. The
+   * ratio leaves the view of the canvas as it is; it sizes the render targets of a pipeline set
+   * on {@link stageRenderer}, which have the size of the container without it. A `pixelRatio` that
+   * is left out, or that is not a finite number above 0, goes on to `StageRenderer#resize()` as it
+   * is and counts as `1` there.
    *
    * Width and height must be finite numbers: `NaN` and an infinite value are refused with a
    * `RangeError` that names this call, before the size reaches the renderer — on a disposed
    * stage as well. A width or a height of 0 or below goes on to `StageRenderer#resize()` as it is.
    */
-  setContainerSize(width: number, height: number): void {
+  setContainerSize(width: number, height: number, pixelRatio = 1): void {
     // checked here although StageRenderer#resize() checks the same: the refusal names the call
     // the caller made, and a disposed stage, which hands nothing on, refuses it all the same
     assertFinite(width, 'Canvas2DStage#setContainerSize()', 'width');
@@ -285,10 +290,10 @@ export class Canvas2DStage {
 
     if (this.#disposed) return;
 
-    // the renderer hands the size on to every stage it holds, this one included: its own
+    // the renderer hands size and ratio on to every stage it holds, this one included: its own
     // width and height then answer the container, and a render target built behind a pipeline
-    // set on it gets that size instead of the 1×1 minimum
-    this.stageRenderer.resize(width, height);
+    // set on it gets the size of the drawing buffer instead of the 1×1 minimum
+    this.stageRenderer.resize(width, height, pixelRatio);
   }
 
   /**
