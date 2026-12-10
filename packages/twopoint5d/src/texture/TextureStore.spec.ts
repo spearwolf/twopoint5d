@@ -1508,6 +1508,41 @@ describe('TextureStore', () => {
       }
     });
 
+    test('a getAsync() and an acquireAsync() answered synchronously give back the subscription they booked: the resource keeps only the holds that stay, and the store no listener of theirs', async () => {
+      const loadSpy = vi
+        .spyOn(ImageLoader.prototype, 'loadAsync')
+        .mockImplementation(async () => ({width: 2, height: 2}) as unknown as HTMLImageElement);
+
+      try {
+        const store = new TextureStore();
+        store.parse({defaultTextureClasses: [], items: {a: {imageUrl: 'a.png'}}});
+
+        const warm = store.on('a', 'texture', () => {});
+        store.onResource('a', (resource) => {
+          resource.textureFactory = {create: () => ({name: '', dispose() {}})} as never;
+        });
+        await flushMicrotasks();
+
+        const resource = await store.whenResource('a');
+        const base = getSubscriptionCount(store);
+
+        await store.getAsync('a', 'texture');
+        expect(resource.refCount).toBe(1);
+        expect(getSubscriptionCount(store)).toBe(base);
+
+        const lease = await store.acquireAsync('a', 'texture');
+        expect(resource.refCount).toBe(2);
+        expect(getSubscriptionCount(store)).toBe(base);
+        lease.release();
+        expect(resource.refCount).toBe(1);
+
+        warm();
+        store.dispose();
+      } finally {
+        loadSpy.mockRestore();
+      }
+    });
+
     // The fourth exit — the store being disposed under a pending getAsync() — is deliberately
     // not measured here. dispose() ends with off(this), which drops every listener of the
     // store whether or not the promise cleaned up after itself, so a count taken around it
@@ -2891,6 +2926,25 @@ describe('TextureStore', () => {
       store.dispose();
     });
 
+    test('on() names each resource once: one of another type that takes the place of one disposed directly is named again', async () => {
+      holdLoads();
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const store = new TextureStore();
+      const callback = vi.fn();
+      store.on('hero', 'tileSet', callback);
+
+      store.parse({items: {hero: {imageUrl: 'hero.png'}}});
+      (await store.whenResource('hero')).dispose();
+      store.parse({items: {hero: {atlasUrl: 'hero.json'}}});
+
+      expect(warn.mock.calls).toEqual([
+        ['TextureStore: on("hero", "tileSet") is never called for "hero": it is an "image" resource, which never builds tileSet'],
+        ['TextureStore: on("hero", "tileSet") is never called for "hero": it is an "atlas" resource, which never builds tileSet'],
+      ]);
+      expect(callback).not.toHaveBeenCalled();
+      store.dispose();
+    });
+
     test('on() for a subtype its resource builds does not warn', () => {
       holdLoads();
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -2943,6 +2997,23 @@ describe('TextureStore', () => {
       expect(warn).not.toHaveBeenCalled();
       withoutRenderer.dispose();
       withRenderer.dispose();
+    });
+
+    test('does not warn for a resource with a texture factory of its own: it waits for no renderer of the store', async () => {
+      holdImages();
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const store = new TextureStore();
+      store.parse({defaultTextureClasses: [], items: {a: {imageUrl: 'a.png'}}});
+      store.onResource('a', (resource) => {
+        resource.textureFactory = {create: () => ({name: '', dispose() {}})} as never;
+      });
+
+      store.on('a', 'texture', () => {});
+      store.getAsync('a', 'texture').catch(() => {});
+      await flushMicrotasks();
+
+      expect(warn).not.toHaveBeenCalled();
+      store.dispose();
     });
   });
 

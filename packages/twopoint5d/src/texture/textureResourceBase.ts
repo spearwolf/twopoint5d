@@ -7,7 +7,7 @@ import type {Signal} from '@spearwolf/signalize';
 import {batch, createEffect, createSignal, SignalGroup} from '@spearwolf/signalize';
 import type {WebGPURenderer} from 'three/webgpu';
 import {ImageLoader, type Texture} from 'three/webgpu';
-import {describeValue} from '../utils/describeValue.js';
+import {articleOf, describeValue} from '../utils/describeValue.js';
 import {throwCollected} from '../utils/throwCollected.js';
 import type {AtlasTextureResource} from './AtlasTextureResource.js';
 import {FrameBasedAnimations} from './FrameBasedAnimations.js';
@@ -237,9 +237,8 @@ export const wrongAnimationDataError = (resource: TextureResource, animation: st
 // the caller with no sign that the value never arrived. The accessors of `refuseInputsOfOtherShapes()`
 // throw this instead.
 const wrongShapeError = (resource: TextureResource, property: string): TypeError => {
-  const article = /^[aeiou]/.test(resource.type) ? 'an' : 'a';
   return new TypeError(
-    `TextureResource ${describeValue(resource.id)} is ${article} ${describeValue(resource.type)} resource and has no ${describeValue(property)}`,
+    `TextureResource ${describeValue(resource.id)} is ${articleOf(resource.type)} ${describeValue(resource.type)} resource and has no ${describeValue(property)}`,
   );
 };
 

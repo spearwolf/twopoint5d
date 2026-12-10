@@ -124,3 +124,10 @@ function isPlainObject(value: unknown): value is object {
   const proto = Object.getPrototypeOf(value);
   return proto === Object.prototype || proto === null;
 }
+
+/**
+ * The indefinite article a message writes before `word`: `an` before a vowel, `a` before anything
+ * else — enough for the words the library writes it before, the types of a texture resource
+ * (`an "image"`, `an "atlas"`, `a "tileset"`).
+ */
+export const articleOf = (word: string): string => (/^[aeiou]/.test(word) ? 'an' : 'a');

@@ -1,16 +1,9 @@
 import {emitSafe, emitStrict, type EventizedObject, off, on, once, Priority, retain} from '@spearwolf/eventize';
-import {batch, createSignal, SignalGroup} from '@spearwolf/signalize';
+import {createSignal, SignalGroup} from '@spearwolf/signalize';
 import type {Texture, WebGPURenderer} from 'three/webgpu';
 import {type AtlasAdapter, type AtlasAdapterEntry, builtInAtlasAdapters, pickAtlasAdapter} from './atlasAdapters.js';
 import type {FrameBasedAnimations} from './FrameBasedAnimations.js';
-import {
-  atlasAdapterPicker,
-  changeRefCount,
-  imageSource,
-  loadFailureFor,
-  subTypesOutOfReach,
-  type TextureResourceLoadFailure,
-} from './internals.js';
+import {atlasAdapterPicker, imageSource} from './internals.js';
 import {
   assertTextureStoreData,
   listCatalogValues,
@@ -18,23 +11,23 @@ import {
   textureResourceDataProblems,
 } from './checkTextureStoreData.js';
 import {hrefOf, loadCatalog, loadFailedError} from './loadCatalog.js';
-import {resolveRelativeUrl} from './resolveRelativeUrl.js';
 import type {TextureAtlas} from './TextureAtlas.js';
 import type {TextureCoords} from './TextureCoords.js';
 import {TextureFactory, type TextureOptionClasses} from './TextureFactory.js';
 import {ResourceFollower} from './ResourceFollower.js';
 import {SharedImageCache} from './SharedImageCache.js';
+import {TextureStoreSubscriptions} from './TextureStoreSubscriptions.js';
 import {
   type AnyTextureResource,
-  TextureResource,
+  type TextureResource,
   TextureResourceEvents,
   type TextureResourceSubType,
   type TextureResourceType,
 } from './TextureResource.js';
 import type {TileSet} from './TileSet.js';
 import type {TextureResourceData, TextureStoreData} from './types.js';
-import {describeValue} from '../utils/describeValue.js';
-import {expectDefined} from '../utils/expectDefined.js';
+import {type CheckedCatalog, type CheckedItem, type ItemRefusal, writeCatalogItems} from './writeCatalogItems.js';
+import {articleOf, describeValue} from '../utils/describeValue.js';
 import {throwCollected} from '../utils/throwCollected.js';
 
 /**
@@ -134,42 +127,10 @@ const reportError = (store: TextureStore, event: TextureStoreErrorEvent): void =
 // does not count it as a failure of the load. Not exported: the event it goes out with is unchanged
 class PlaceholderNote extends Error {}
 
-// The store defaults come first and an item's own classes last: two equally broad
-// classes writing the same option are decided by their order, so the item has the
-// last word. A duplicate keeps its last position for the same reason.
-const joinTextureClasses = (...classes: Array<TextureOptionClasses[] | undefined>): TextureOptionClasses[] | undefined => {
-  const all = classes.filter((c) => c != null);
-  if (all.length) {
-    const flat = all.flat();
-    return flat.filter((className, index) => flat.lastIndexOf(className) === index);
-  }
-  return undefined;
-};
-
-// Why the last parse() built no resource for an item: `phrase` is the text behind `item "<id>"`, and
-// `error` the error its parse error went out with
-interface ItemRefusal {
-  readonly phrase: string;
-  readonly error: Error;
-}
-
 const refusalOf = (id: string, phrase: string): ItemRefusal => ({
   phrase,
   error: new Error(`TextureStore: item ${describeValue(id)} ${phrase}`),
 });
-
-// What #checkItems() makes of an item: why it builds nothing, or the type it builds, the known
-// classes of its `texture` (`undefined` without one) and every parse error it builds with, in the
-// order they go out
-type CheckedItem =
-  | {readonly refused: ItemRefusal}
-  | {readonly type: TextureResourceType; readonly classes: TextureOptionClasses[] | undefined; readonly notes: readonly Error[]};
-
-// What #checkItems() makes of a catalog; `items` in the order of `Object.entries(data.items)`
-interface CheckedCatalog {
-  readonly defaults: {known: TextureOptionClasses[]; unknown: unknown[]} | undefined;
-  readonly items: ReadonlyMap<string, CheckedItem>;
-}
 
 // the fields of an item each type of resource reads; parse() writes no other and reports every
 // other one an item names. `texture` is read by every type
@@ -201,88 +162,12 @@ const noResourceError = (id: string, refusal?: ItemRefusal): Error =>
 // one message for every promise that is cut short, naming the class and the state
 const disposedError = (what: string): Error => new Error(`TextureStore: ${what} was cancelled: this store has been disposed`);
 
-// one message for a promise whose resource was disposed directly while it waited on it
-const resourceDisposedError = (what: string, id: string): Error =>
-  new Error(`TextureStore: ${what} was cancelled: the resource ${describeValue(id)} has been disposed`);
-
-// one message for a getAsync() whose resource reported a failure that keeps a value it asks for
-// from arriving, naming the step that failed and the url it failed on, if there is one
-const resourceFailedError = (what: string, failure: TextureResourceLoadFailure): Error => {
-  const {source, error} = failure;
-  const url = 'url' in failure ? failure.url : undefined;
-  return new Error(`TextureStore: ${what} failed at the ${source} step${url != null ? `: ${describeValue(url)}` : ''}`, {
-    cause: error,
-  });
-};
-
-const articleOf = (type: string): string => (/^[aeiou]/.test(type) ? 'an' : 'a');
-
-// one message for a getAsync() after a subtype its resource never builds: by the type of the
-// resource — which wins where the type and the data both rule a subtype out — or by the animation
-// data it lacks
-const outOfReachError = (what: string, resource: TextureResource, subTypes: readonly TextureResourceSubType[]): Error => {
-  const {id, type} = resource;
-  const byType = resource[subTypesOutOfReach](subTypes, 'type');
-  if (byType.length) {
-    return new Error(
-      `TextureStore: ${what} cannot resolve: ${describeValue(id)} is ${articleOf(type)} ${describeValue(type)} resource, which never builds ${byType.join(', ')}`,
-    );
-  }
-  if (type === 'tileset') {
-    return new Error(`TextureStore: ${what} cannot resolve: ${describeValue(id)} carries no frameBasedAnimations data`);
-  }
-  return new Error(
-    `TextureStore: ${what} cannot resolve: ${describeValue(id)} carries no frameBasedAnimations data, and its atlas adapter read none out of its json`,
-  );
-};
-
 /** What {@link TextureStore.acquireAsync} resolves with: the value, and a hold on the resource it came from. */
 export interface TextureStoreLease<V> {
   /** The value (or tuple of values) of the subtype(s) asked for. */
   readonly value: V;
   /** Gives the hold back. A second call does nothing. */
   release(): void;
-}
-
-// a lease on `resource`, which holds it from here until its release(); a second release() does nothing
-const leaseOn = <V>(value: V, resource: TextureResource): TextureStoreLease<V> => {
-  resource[changeRefCount](1);
-  let released = false;
-  return {
-    value,
-    release: () => {
-      if (released) return;
-      released = true;
-      resource[changeRefCount](-1);
-    },
-  };
-};
-
-// The listeners one promise of #getOnce() installs, given back at once when it settles. A
-// listener booked after that is given back right away: on() can deliver a retained value
-// synchronously, before it has returned its unsubscribe function, and a subscription booked into
-// a settled promise would otherwise stay
-class Settlement {
-  #settled = false;
-  readonly #teardown: Array<() => void> = [];
-
-  get settled(): boolean {
-    return this.#settled;
-  }
-
-  track(unsubscribe: () => void): void {
-    if (this.#settled) unsubscribe();
-    else this.#teardown.push(unsubscribe);
-  }
-
-  // true for the call that settles, false for every one after it
-  settle(): boolean {
-    if (this.#settled) return false;
-    this.#settled = true;
-    for (const unsubscribe of this.#teardown) unsubscribe();
-    this.#teardown.length = 0;
-    return true;
-  }
 }
 
 export interface TextureStoreParseOptions {
@@ -472,9 +357,6 @@ export class TextureStore {
 
   #disposed = false;
 
-  // whether a subscription that waits for a renderer has said so on the console already
-  #warnedAboutRenderer = false;
-
   // aborted by dispose(): every loadAsync() under way listens to it, cuts its fetch short and
   // rejects
   #disposal = new AbortController();
@@ -482,6 +364,20 @@ export class TextureStore {
   // cuts short the loadAsync() whose fetch is still under way; a later loadAsync() calls it before
   // it fetches itself, so the catalogs are parsed in the order of the calls
   #loadUnderWay?: () => void;
+
+  // the subscriptions of on(), getAsync() and acquireAsync(): they reach this store only through
+  // what it hands them here
+  readonly #subscriptions = new TextureStoreSubscriptions({
+    isDisposed: () => this.#disposed,
+    has: (id) => this.#resources.has(id),
+    followerOf: (id) => this.#followerOf(id),
+    onReadyOnce: (hear) => this.#onReadyOnce(hear),
+    onDispose: (hear) => once(this, OnDispose, hear),
+    equip: (resource) => this.#equip(resource),
+    textureFactory: () => this.#textureFactory.value,
+    disposedError,
+    noResourceError: (id) => noResourceError(id, this.#refusedItems.get(id)),
+  });
 
   constructor(renderer?: WebGPURenderer) {
     retain(this, [OnReady, OnRendererChanged]);
@@ -571,11 +467,6 @@ export class TextureStore {
       return () => {};
     }
     return once(this, `${OnResource}:${id}`, (resource: AnyTextureResource) => callback(resource));
-  }
-
-  // the adapter an item names, by its name; the names are checked before parse() writes anything
-  #namedAtlasAdapter(name: string | undefined): AtlasAdapter | undefined {
-    return name === undefined ? undefined : this.#atlasAdapters.find((entry) => entry.name === name)?.adapter;
   }
 
   // a follower of the resource under `id`: the one there now, the next one a parse() announces, and
@@ -802,7 +693,13 @@ export class TextureStore {
 
     this.#reportItemProblems(checked);
 
-    const {updatedResources, publishError} = this.#writeItems(data, checked, options?.baseUrl);
+    const {updatedResources, publishError} = writeCatalogItems(data, checked, {
+      resources: this.#resources,
+      defaultTextureClasses: this.defaultTextureClasses,
+      atlasAdapters: this.#atlasAdapters,
+      baseUrl: options?.baseUrl,
+      adopt: (id, resource) => this.#adopt(id, resource),
+    });
 
     // before ready: a listener of it that asks getAsync() for a refused item hears why
     this.#refusedItems = this.#refusalsWithoutResource(checked);
@@ -964,117 +861,11 @@ export class TextureStore {
     }
   }
 
-  // Writes every item into its resource, or builds the resource, all in one batch, and answers the
-  // resources this run touched in the order of the data — a refused item whose id carries a
-  // resource among them, so that it is announced and stays out of `evictMissing`. A subscriber of a
-  // resource that throws while the batch flushes is answered as `publishError`, not thrown
-  #writeItems(
-    data: TextureStoreData,
-    {items}: CheckedCatalog,
-    baseUrl: string | URL | undefined,
-  ): {updatedResources: AnyTextureResource[]; publishError: {error: unknown} | undefined} {
-    const updatedResources: AnyTextureResource[] = [];
-    let publishError: {error: unknown} | undefined;
-    let written = false;
-
-    try {
-      batch(() => {
-        for (const [id, item] of Object.entries(data.items)) {
-          const checked = expectDefined(items.get(id), `the checked item ${describeValue(id)}`);
-          const existing = this.#resources.get(id);
-
-          // the fields of a refused item are never read: `tileSet: 5` would pass for a tile set.
-          // A resource that already carries its id is announced all the same and stays out of
-          // `evictMissing`
-          if ('refused' in checked) {
-            if (existing) updatedResources.push(existing);
-            continue;
-          }
-
-          const textureClasses = joinTextureClasses(this.defaultTextureClasses, checked.classes);
-          const resource = this.#writeItem(id, item, existing, textureClasses, baseUrl);
-          if (resource) {
-            if (!this.#resources.has(id)) this.#adopt(id, resource);
-            this.#resources.set(id, resource);
-            updatedResources.push(resource);
-          }
-        }
-        written = true;
-      });
-    } catch (error) {
-      // a throw of the loop is no throw of a subscriber: the items after it were never written,
-      // and ready and evictMissing must not go out as if they were
-      if (!written) throw error;
-      // Safe to catch: the nested batch() calls of the items do not flush, so the throw comes out of
-      // the flush of this outer one, after the loop has written every item. signalize isolates the
-      // throw of each effect, runs all the others and throws one at the end, several as an
-      // AggregateError — every subscriber has heard its value. The caught value goes out unchanged,
-      // as TextureResource keeps it with its own publishError, and without an id: the flush ties
-      // the throw to no item
-      publishError = {error};
-    }
-
-    return {updatedResources, publishError};
-  }
-
-  // The values of one item written into the resource that carries its id, or a resource built from
-  // them. A resource that carries the id has the type the item asks for: #checkItems() refused the
-  // parse otherwise, so narrowing by `type` picks the branch of the item
-  #writeItem(
-    id: string,
-    item: TextureResourceData,
-    existing: AnyTextureResource | undefined,
-    textureClasses: TextureOptionClasses[] | undefined,
-    baseUrl: string | URL | undefined,
-  ): AnyTextureResource | undefined {
-    const resolve = (url: string | undefined) => (url === undefined ? undefined : resolveRelativeUrl(url, baseUrl));
-
-    if (item.tileSet) {
-      if (existing?.type === 'tileset') {
-        batch(() => {
-          existing.imageUrl = resolve(item.imageUrl);
-          existing.tileSetOptions = item.tileSet;
-          existing.textureClasses = textureClasses;
-          existing.frameBasedAnimationsData = item.frameBasedAnimations;
-        });
-        return existing;
-      }
-      return TextureResource.fromTileSet(id, resolve(item.imageUrl), item.tileSet, textureClasses, item.frameBasedAnimations);
-    }
-    if (item.atlasUrl) {
-      if (existing?.type === 'atlas') {
-        batch(() => {
-          existing.atlasAdapter = this.#namedAtlasAdapter(item.atlasAdapter);
-          existing.atlasUrl = resolve(item.atlasUrl);
-          existing.overrideImageUrl = resolve(item.overrideImageUrl);
-          existing.textureClasses = textureClasses;
-          existing.frameBasedAnimationsData = item.frameBasedAnimations;
-          existing.playback = item.playback;
-        });
-        return existing;
-      }
-      const created = TextureResource.fromAtlas(
-        id,
-        resolveRelativeUrl(item.atlasUrl, baseUrl),
-        resolve(item.overrideImageUrl),
-        textureClasses,
-        item.frameBasedAnimations,
-      );
-      created.atlasAdapter = this.#namedAtlasAdapter(item.atlasAdapter);
-      created.playback = item.playback;
-      return created;
-    }
-    if (item.imageUrl) {
-      if (existing?.type === 'image') {
-        batch(() => {
-          existing.imageUrl = resolve(item.imageUrl);
-          existing.textureClasses = textureClasses;
-        });
-        return existing;
-      }
-      return TextureResource.fromImage(id, resolveRelativeUrl(item.imageUrl, baseUrl), textureClasses);
-    }
-    return undefined;
+  // the image source and the atlas adapter pick of this store, for a resource that has none of its
+  // own: a resource built by a parse() gets them as it joins, one handed to a subscription as well
+  #equip(resource: AnyTextureResource): void {
+    resource[imageSource] ??= this.#imageSource;
+    if (resource.type === 'atlas') resource[atlasAdapterPicker] ??= this.#pickAtlasAdapter;
   }
 
   // A resource built by this parse joins the store
@@ -1082,8 +873,7 @@ export class TextureStore {
     // the image source goes in before anything can run the image effect: its first run
     // fetches the image, with or without a factory, and an image source set afterwards
     // would miss that fetch
-    resource[imageSource] ??= this.#imageSource;
-    if (resource.type === 'atlas') resource[atlasAdapterPicker] ??= this.#pickAtlasAdapter;
+    this.#equip(resource);
     resource.textureFactory = this.#textureFactory.value;
     // A resource disposed directly leaves the store, so that the next parse() naming its id
     // builds a new one instead of writing into a resource that answers nothing any more. At
@@ -1154,130 +944,13 @@ export class TextureStore {
     type: T,
     callback: (val: MapSubTypes<T>) => void,
   ): () => void {
-    return this.#subscribe(id, type, (value) => callback(value), true, `on(${describeValue(id)}, ${describeValue(type)})`);
-  }
-
-  // The body of on(), which getAsync() and acquireAsync() subscribe through as well: `callback` is
-  // handed the resource the value came from beside it, so that acquireAsync() holds exactly that
-  // one. Only on() warns about a subtype the type of its resource never builds — the promises
-  // reject on it instead. `what` is the call as the messages write it
-  #subscribe<const T extends TextureResourceSubType | readonly TextureResourceSubType[]>(
-    id: string,
-    type: T,
-    callback: (value: MapSubTypes<T>, resource: TextureResource) => void,
-    warnOutOfReach: boolean,
-    what: string,
-  ): () => void {
-    if (this.#disposed) return () => {};
-
-    const follower = this.#followerOf(id);
-
-    // the follower starts with the first ready: the values of a subscription come while ready goes
-    // out, ahead of the resource:<id> events
-    const unsubscribeFromReady = this.#onReadyOnce(() => {
-      follower.follow((resource, hold) => this.#subscribeToResource(id, type, callback, warnOutOfReach, what, resource, hold));
-    });
-
-    const unsubscribe = (): void => {
-      follower.dispose();
-      // the handle releases exactly this subscription; off(this, OnReady, …) would take the
-      // store's retained ready value with it and leave every later subscriber waiting
-      unsubscribeFromReady();
-      unsubscribeFromDispose();
-    };
-    const unsubscribeFromDispose = once(this, OnDispose, unsubscribe);
-
-    return unsubscribe;
-  }
-
-  // What a subscription does with each instance its follower hands it: the instance gets the image
-  // source and the atlas adapter picker of this store and its factory, is activated and held, and
-  // the subtypes are subscribed. Everything that has to be given back is booked through `hold`, so
-  // the follower gives it back when the instance goes
-  #subscribeToResource<const T extends TextureResourceSubType | readonly TextureResourceSubType[]>(
-    id: string,
-    type: T,
-    callback: (value: MapSubTypes<T>, resource: TextureResource) => void,
-    warnOutOfReach: boolean,
-    what: string,
-    resource: AnyTextureResource,
-    hold: (release: () => void) => void,
-  ): void {
-    resource[imageSource] ??= this.#imageSource;
-    if (resource.type === 'atlas') resource[atlasAdapterPicker] ??= this.#pickAtlasAdapter;
-    resource.activate();
-    if (this.#textureFactory.value && !resource.textureFactory) {
-      resource.textureFactory = this.#textureFactory.value;
-    }
-
-    const subTypes = (Array.isArray(type) ? type : [type]) as readonly TextureResourceSubType[];
-
-    // here and not at the call: only now is there a resource, and the subscription begins to wait.
-    // A resource with a `textureFactory` of its own does not wait for the renderer of the store.
-    // Once per store, whichever call it was
-    if (!this.#warnedAboutRenderer && subTypes.includes('texture') && !resource.textureFactory) {
-      this.#warnedAboutRenderer = true;
-      // biome-ignore lint/suspicious/noConsole: the warning to the developer is the point
-      console.warn(
-        `TextureStore: ${what} waits for a renderer: the store has none, and builds no texture until store.renderer is set`,
-      );
-    }
-
-    // by the type alone: a later parse() may still bring the animation data, and on() lives that
-    // long. The follower hands over each instance once, so each is named once — and a resource of
-    // another type that takes the place of this one is asked again
-    if (warnOutOfReach) {
-      const never = resource[subTypesOutOfReach](subTypes, 'type');
-      if (never.length) {
-        // biome-ignore lint/suspicious/noConsole: the warning to the developer is the point
-        console.warn(
-          `TextureStore: ${what} is never called for ${describeValue(id)}: it is ${articleOf(resource.type)} ${describeValue(resource.type)} resource, which never builds ${never.join(', ')}`,
-        );
-      }
-    }
-
-    resource[changeRefCount](1);
-    hold(() => {
-      resource[changeRefCount](-1);
-    });
-
-    if (!Array.isArray(type)) {
-      hold(
-        on(resource, type as TextureResourceSubType, (val) => {
-          // the same filter the tuple path applies: a signal that is cleared and notifies
-          // would otherwise hand the callback an undefined where its type promises a
-          // value — and getAsync() would resolve with it
-          if (val == null) return;
-          callback(val as MapSubTypes<T>, resource);
-        }),
-      );
-      return;
-    }
-
-    // the tuple this instance last delivered, so the several events of one batch deliver it once
-    let lastValues: unknown[] | undefined;
-    for (const subType of subTypes) {
-      hold(
-        on(resource, subType, () => {
-          // the tuple is read off the resource, not collected from the values the
-          // events carried: values that belong together are written in one batch,
-          // while the events announcing them arrive one after the other. A tuple
-          // assembled from the last event of each subtype would pair a fresh atlas
-          // with the texture of the image before it.
-          //
-          // The other half of that contract lives in the resource: the effects that
-          // derive from an image run at a higher priority than the bridges that emit,
-          // so no event of such a batch finds a value of the run before it
-          const valuesArg = subTypes.map((t) => resource[t]).filter((v) => v != null);
-          if (valuesArg.length !== subTypes.length) return;
-          // and because every event of such a batch reads the same finished tuple,
-          // the callback would otherwise be called once per event with it
-          if (lastValues?.every((value, index) => value === valuesArg[index])) return;
-          lastValues = valuesArg;
-          callback(valuesArg as MapSubTypes<T>, resource);
-        }),
-      );
-    }
+    return this.#subscriptions.subscribe<MapSubTypes<T>>(
+      id,
+      type,
+      (value) => callback(value),
+      true,
+      `on(${describeValue(id)}, ${describeValue(type)})`,
+    );
   }
 
   /**
@@ -1318,7 +991,7 @@ export class TextureStore {
     type: T,
     options?: {signal?: AbortSignal},
   ): Promise<MapSubTypes<T>> {
-    return this.#getOnce('getAsync', id, type, options, false);
+    return this.#subscriptions.getOnce<MapSubTypes<T>, false>('getAsync', id, type, options, false);
   }
 
   /**
@@ -1343,120 +1016,7 @@ export class TextureStore {
     type: T,
     options?: {signal?: AbortSignal},
   ): Promise<TextureStoreLease<MapSubTypes<T>>> {
-    return this.#getOnce('acquireAsync', id, type, options, true);
-  }
-
-  // the body of getAsync() and of acquireAsync(); every message names the method the caller
-  // wrote, so that it leads back to the line it came from. With `asLease` the promise
-  // resolves with a lease that holds the resource the value came from
-  #getOnce<const T extends TextureResourceSubType | readonly TextureResourceSubType[], H extends boolean>(
-    method: 'getAsync' | 'acquireAsync',
-    id: string,
-    type: T,
-    options: {signal?: AbortSignal} | undefined,
-    asLease: H,
-  ): Promise<H extends true ? TextureStoreLease<MapSubTypes<T>> : MapSubTypes<T>> {
-    const signal = options?.signal;
-    const what = `${method}(${describeValue(id)}, ${describeValue(type)})`;
-    return new Promise((resolve, reject) => {
-      if (this.#disposed) {
-        reject(disposedError(what));
-        return;
-      }
-      if (signal?.aborted) {
-        reject(new DOMException(`TextureStore: ${what} aborted before subscription`, 'AbortError'));
-        return;
-      }
-
-      const settlement = new Settlement();
-
-      // the one way this promise rejects; once it has settled, this does nothing
-      const giveUp = (error: Error) => {
-        if (settlement.settle()) reject(error);
-      };
-
-      const onAbort = () => giveUp(new DOMException(`TextureStore: ${what} aborted`, 'AbortError'));
-
-      settlement.track(
-        this.#subscribe(
-          id,
-          type,
-          (value, resource) => {
-            if (!asLease) {
-              settlement.settle();
-              resolve(value as never);
-              return;
-            }
-            // the hold goes on before settle() gives back the count of the subscription of this
-            // promise, so the resource is held all the way through
-            const lease = leaseOn(value, resource);
-            settlement.settle();
-            resolve(lease as never);
-          },
-          false,
-          what,
-        ),
-      );
-
-      // a failure the resource reported before this call counts like one that arrives while
-      // waiting: the step that failed does not run again by itself. A value on() delivers
-      // synchronously wins, because on() subscribes first: a settled promise disposes the
-      // follower before it starts
-      const subTypes = (Array.isArray(type) ? type : [type]) as readonly TextureResourceSubType[];
-      const follower = this.#followerOf(id);
-      settlement.track(() => follower.dispose());
-      follower.follow((resource, hold) => this.#watchResource(what, id, subTypes, resource, hold, giveUp));
-
-      settlement.track(once(this, OnDispose, () => giveUp(disposedError(what))));
-
-      // on() keeps waiting for a later parse(); getAsync() answers like whenResource() and gives
-      // up once the first ready has gone by without the id showing up
-      settlement.track(
-        this.#onReadyOnce(() => {
-          if (this.#resources.has(id)) return;
-          giveUp(noResourceError(id, this.#refusedItems.get(id)));
-        }),
-      );
-
-      // the promise may already have settled synchronously; a listener installed now would sit
-      // on the caller's signal until that signal aborts — one per such getAsync() on a long-lived
-      // AbortController
-      if (signal && !settlement.settled) {
-        signal.addEventListener('abort', onAbort, {once: true});
-        settlement.track(() => signal.removeEventListener('abort', onAbort));
-      }
-    });
-  }
-
-  // What a getAsync() watches on each instance of its resource the follower hands it, and gives up
-  // on: a failure that keeps a value it asks for from arriving, a subtype the instance never builds,
-  // a dispose of the instance. Every listener is booked through `hold`
-  #watchResource(
-    what: string,
-    id: string,
-    subTypes: readonly TextureResourceSubType[],
-    resource: AnyTextureResource,
-    hold: (release: () => void) => void,
-    giveUp: (error: Error) => void,
-  ): void {
-    const rejectIfHeldBack = () => {
-      const failure = resource[loadFailureFor](subTypes);
-      if (failure != null) giveUp(resourceFailedError(what, failure));
-    };
-    // a subtype the resource never builds would leave the promise waiting for good
-    const rejectIfOutOfReach = () => {
-      if (resource[subTypesOutOfReach](subTypes, 'now').length) giveUp(outOfReachError(what, resource, subTypes));
-    };
-    hold(on(resource, TextureResourceEvents.Error, rejectIfHeldBack));
-    rejectIfHeldBack();
-    rejectIfOutOfReach();
-    // whether the adapter of an atlas reads animations out of its json is known once the atlas
-    // is there: the resource writes the atlas and the animations of the adapter in one batch
-    if (resource.type === 'atlas' && subTypes.includes('frameBasedAnimations')) {
-      hold(on(resource, TextureResourceEvents.Atlas, rejectIfOutOfReach));
-    }
-    // a dispose of the store goes out before its resources are disposed, so its message comes first
-    hold(once(resource, TextureResourceEvents.Dispose, () => giveUp(resourceDisposedError(what, id))));
+    return this.#subscriptions.getOnce<MapSubTypes<T>, true>('acquireAsync', id, type, options, true);
   }
 
   /**

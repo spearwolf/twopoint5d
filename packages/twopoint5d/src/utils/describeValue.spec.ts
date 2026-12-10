@@ -1,5 +1,5 @@
 import {describe, expect, test} from 'vitest';
-import {describeValue} from './describeValue.js';
+import {articleOf, describeValue} from './describeValue.js';
 
 describe('describeValue', () => {
   test('shows a string in double quotes, with a quote, a backslash, a control char, a line or paragraph separator and a lone surrogate escaped as in a JSON string', () => {
@@ -223,4 +223,10 @@ describe('describeValue', () => {
       expect(describeValue({[key]: 1})).toBe(`{"${'a'.repeat(119)}…": 1}`);
     });
   });
+});
+
+test('articleOf() writes an before a vowel and a before anything else', () => {
+  expect(articleOf('image')).toBe('an');
+  expect(articleOf('atlas')).toBe('an');
+  expect(articleOf('tileset')).toBe('a');
 });

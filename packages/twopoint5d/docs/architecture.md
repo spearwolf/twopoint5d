@@ -150,6 +150,12 @@ reaches the signals and the load bookkeeping of the base through the key `shapeC
 library imports them from: it hands the base the classes of its shapes, which `fromImage()`,
 `fromTileSet()` and `fromAtlas()` build, since the base cannot import the classes that extend it.
 That call runs as the module loads, which is why the `sideEffects` of the package name it.
+`TextureStore.ts` keeps the catalog, the lifecycle of the store and its public methods, and
+hands the rest to modules beside it: `checkTextureStoreData.ts` checks the json of a catalog,
+`loadCatalog.ts` fetches it, `writeCatalogItems.ts` writes the items of a `parse()` into their
+resources, and `TextureStoreSubscriptions.ts` runs the subscriptions of `on()`, `getAsync()` and
+`acquireAsync()`, which follow the resource of an id from instance to instance through
+`ResourceFollower.ts`. Each of them reaches the store only through what the store hands it.
 `TexturePackerJson` reads the TexturePacker formats, JSON Hash and JSON Array, rotated frames
 included. `FrameBasedAnimations` turns a sequence of atlas frames into the
 timing data the `AnimatedFrames` sprite feature reads. `AtlasFrameTable` lays frames of an atlas
