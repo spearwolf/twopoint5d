@@ -1,4 +1,6 @@
-import {expect} from 'chai';
+/** @import {SpriteBase} from '@spearwolf/twopoint5d' */
+/** @import {WebGPURenderer} from 'three/webgpu' */
+import {assert, expect} from 'chai';
 import {
   AtlasFrame,
   defineSprite,
@@ -24,6 +26,7 @@ import {
   makeColorTexture,
   makeContainer,
   renderToPixels,
+  spawnSprite,
 } from './helpers/fixtures.js';
 
 // 10⅔ world units across 64 pixels: one unit is 6 pixels
@@ -70,7 +73,7 @@ function makeSheet() {
   };
 }
 
-/** @param {import('@spearwolf/twopoint5d').SpriteBase} base */
+/** @param {SpriteBase} base */
 const texturedKindOn = (base) =>
   defineSprite({base, features: [InstancePosition, FlatPlacement, QuadSize, AtlasFrame, TextureColor]});
 
@@ -81,30 +84,29 @@ const KINDS = {
 };
 
 describe('sprites — gridBase() draws what QuadBase draws', function () {
-  /** @type {Display | undefined} */
+  /** @type {Display} */
   let display;
-  /** @type {HTMLElement | undefined} */
+  /** @type {WebGPURenderer} */
+  let renderer;
+  /** @type {HTMLElement} */
   let host;
-  /** @type {RenderTarget | undefined} */
+  /** @type {RenderTarget} */
   let target;
 
   beforeEach(async () => {
     host = makeContainer();
     display = new Display(host);
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
+    renderer = display.renderer;
     target = new RenderTarget(TARGET_SIZE, TARGET_SIZE);
   });
 
   afterEach(() => {
     disposeKept();
     target?.dispose();
-    target = undefined;
     disposeDisplay(display);
-    display = undefined;
-    if (host && host.parentNode) {
-      host.parentNode.removeChild(host);
-    }
-    host = undefined;
+    host?.parentNode?.removeChild(host);
   });
 
   function makeCamera() {
@@ -124,11 +126,19 @@ describe('sprites — gridBase() draws what QuadBase draws', function () {
     keep(texture);
     const [atlas] = TexturePackerJson.parse(json);
     const sprites = keep(new FeatureSprites(kind, {capacity: 3, textures: {colorMap: texture}}));
+    /**
+     * @param {string} name
+     * @param {number} x
+     * @param {number} width
+     * @param {number} height
+     */
     const place = (name, x, width, height) => {
-      const sprite = sprites.createSprite();
+      const sprite = spawnSprite(sprites);
       sprite.setSize(width, height);
       sprite.setPosition(x, 0, 0);
-      sprite.setFrame(atlas.frame(name));
+      const frame = atlas.frame(name);
+      assert.exists(frame, `the frame ${name} of the atlas`);
+      sprite.setFrame(frame);
     };
     place('upright', -3.5, 3, 2);
     place('turned', 0, 3, 2);
@@ -137,13 +147,13 @@ describe('sprites — gridBase() draws what QuadBase draws', function () {
     scene.add(sprites);
     sprites.update();
 
-    return renderToPixels(display.renderer, scene, makeCamera(), target);
+    return renderToPixels(renderer, scene, makeCamera(), target);
   }
 
   it('an upright, a turned and a trimmed atlas frame on a 1 × 1 and a 4 × 2 grid, pixel for pixel', async function () {
     const quad = await renderFrames(KINDS.quad);
 
-    for (const name of ['grid 1x1', 'grid 4x2']) {
+    for (const name of /** @type {const} */ (['grid 1x1', 'grid 4x2'])) {
       const grid = await renderFrames(KINDS[name]);
       const {lit, differing} = diffPixels(quad, grid);
       expect(lit, 'the pixels the frames light on the quad').to.be.above(400);
@@ -152,18 +162,18 @@ describe('sprites — gridBase() draws what QuadBase draws', function () {
   });
 
   it('the shadow of ShadowPass under a sprite on a grid is the shadow under the quad, but for its edges', async function () {
-    const render = async (base) => {
+    const render = async (/** @type {SpriteBase} */ base) => {
       const colorMap = keep(makeColorTexture([W], 1, 1));
       const kind = defineSprite({base, features: [InstancePosition, GroundPlacement, QuadSize, TextureColor]});
       const sprites = keep(new FeatureSprites(kind, {capacity: 1, textures: {colorMap}, passes: [ShadowPass]}));
       sprites.setUniform('shadowColor', 0, 0, 1, 1);
-      const sprite = sprites.createSprite();
+      const sprite = spawnSprite(sprites);
       sprite.setSize(1.5, 1);
       sprite.setPosition(0, 0.5, 0);
       const scene = new Scene();
       scene.add(sprites);
       sprites.update();
-      return renderToPixels(display.renderer, scene, makeCameraAboveGround(TARGET_SIZE, 16), target);
+      return renderToPixels(renderer, scene, makeCameraAboveGround(TARGET_SIZE, 16), target);
     };
 
     const quad = await render(QuadBase);

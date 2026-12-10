@@ -106,8 +106,8 @@ All from the repo root. Node `^24.16.0 || >=26.3.0` (no 25.x), pnpm `>=10.22.0` 
 - one Vitest file: `pnpm nx test twopoint5d -- src/path/to/file.spec.ts`, in the lookbook
   `pnpm nx test lookbook -- src/demos/utils/checkJson.spec.ts`
 - `pnpm typecheck` — the library *including* its specs, which `pnpm build` skips, plus
-  the lookbook's `.ts` and `.astro` files, the browser tests, the scripts under
-  `scripts/` as JavaScript (`checkJs` under the strict root config: a parameter or
+  the lookbook's `.ts` and `.astro` files, the browser tests and the scripts under
+  `scripts/`, both as JavaScript (`checkJs` under the strict root config: a parameter or
   variable whose type the checker cannot infer carries a JSDoc type), and every code
   block marked `ts check` in the Markdown files; the tests and the blocks are checked
   against the built library
@@ -302,14 +302,15 @@ explicit instruction.
   The browser tests share their fixtures through
   `packages/twopoint5d-testing/test/helpers/fixtures.js`; a helper that a second test
   file needs goes there, not into both. A helper there carries JSDoc types for its
-  parameters, because `tsconfig.strict.json` checks the directory with `noImplicitAny`
+  parameters, because `tsconfig.json` of the package checks every test with `noImplicitAny`
   and `strictNullChecks`, and a test reads a target back through `readTargetPixels()`.
-  Every browser test file but `test/sprites-*.test.js` and `test/stage-*.test.js` passes
-  both flags (`tsconfig.strict.json`), and a new file falls under them by itself: a fixture
-  variable that a `beforeEach` assigns carries its type at the declaration, without
+  Every browser test file passes both flags, and a new file falls under them by itself: a
+  fixture variable that a `beforeEach` assigns carries its type at the declaration, without
   `undefined`, and the `afterEach` does not reset it; a value that may be missing is
-  narrowed through chai's `assert.exists()`; an index into pixels or texels is read through
-  `valueAt()` of the fixtures; no cast that only takes `undefined` away.
+  narrowed through chai's `assert.exists()`; a new sprite or vertex object comes from
+  `spawnSprite()` or `spawnVO()` of the fixtures, which fail where the pool is full; an
+  index into pixels or texels is read through `valueAt()` of the fixtures; no cast that
+  only takes `undefined` away.
   A browser test that asserts what the canvas shows on the screen — the picture a frame
   that drew nothing has left there — reads it through `pageScreenshot()` of the fixtures,
   a screenshot Playwright takes of the page: `drawImage()`, `readPixels()` and a

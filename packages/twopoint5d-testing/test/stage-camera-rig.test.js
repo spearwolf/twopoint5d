@@ -20,6 +20,7 @@ import {
   makeContainer,
   makeFilledStage,
   pageScreenshot,
+  valueAt,
 } from './helpers/fixtures.js';
 
 // a square of 64 CSS pixels, one unit of the plane per pixel under the fill of the projections
@@ -28,9 +29,9 @@ const SIZE = 64;
 const RED = [255, 0, 0];
 
 describe('CameraRig — a lifted camera', () => {
-  /** @type {Display | undefined} */
+  /** @type {Display} */
   let display;
-  /** @type {HTMLElement | undefined} */
+  /** @type {HTMLElement} */
   let host;
   /** @type {StageRenderer[]} */
   const renderers = [];
@@ -46,9 +47,7 @@ describe('CameraRig — a lifted camera', () => {
     for (const sr of renderers.splice(0)) sr.dispose();
     disposeKept();
     disposeDisplay(display);
-    display = undefined;
     host?.remove();
-    host = undefined;
   });
 
   /**
@@ -75,7 +74,7 @@ describe('CameraRig — a lifted camera', () => {
     const rows = [];
     for (let y = 0; y < SIZE; y++) {
       const i = (y * image.width + SIZE / 2) * 4;
-      if (isNearColor([image.data[i], image.data[i + 1], image.data[i + 2]], RED, 6)) rows.push(y);
+      if (isNearColor([valueAt(image.data, i), valueAt(image.data, i + 1), valueAt(image.data, i + 2)], RED, 6)) rows.push(y);
     }
     return rows;
   }
@@ -100,9 +99,9 @@ describe('CameraRig — a lifted camera', () => {
 });
 
 describe('CameraRig — a lens change', () => {
-  /** @type {Display | undefined} */
+  /** @type {Display} */
   let display;
-  /** @type {HTMLElement | undefined} */
+  /** @type {HTMLElement} */
   let host;
   /** @type {StageRenderer[]} */
   const renderers = [];
@@ -117,9 +116,7 @@ describe('CameraRig — a lens change', () => {
     for (const sr of renderers.splice(0)) sr.dispose();
     disposeKept();
     disposeDisplay(display);
-    display = undefined;
     host?.remove();
-    host = undefined;
   });
 
   // how far the markers stand in front of and behind the plane, and the depth the move names
@@ -165,7 +162,7 @@ describe('CameraRig — a lens change', () => {
       let y = 0;
       for (let py = 0; py < image.height; py++) {
         for (let px = 0; px < image.width; px++) {
-          const value = image.data[(py * image.width + px) * 4 + channel];
+          const value = valueAt(image.data, (py * image.width + px) * 4 + channel);
           if (value < 16) continue;
           sum += value;
           x += (px + 0.5) * value;
@@ -177,11 +174,21 @@ describe('CameraRig — a lens change', () => {
     });
   }
 
-  /** The largest distance, in pixels, between the markers of two pictures. */
+  /**
+   * The largest distance, in pixels, between the markers of two pictures.
+   *
+   * @param {ImageData} a
+   * @param {ImageData} b
+   */
   function shift(a, b) {
     const ca = centroids(a);
     const cb = centroids(b);
-    return Math.max(...ca.map((m, i) => Math.hypot(m.x - cb[i].x, m.y - cb[i].y)));
+    return Math.max(
+      ...ca.map((m, i) => {
+        const other = valueAt(cb, i);
+        return Math.hypot(m.x - other.x, m.y - other.y);
+      }),
+    );
   }
 
   it('moves from a parallax into an orthographic projection, swaps by less than a pixel and ends on the picture of the orthographic projection alone', async () => {
@@ -215,9 +222,9 @@ describe('CameraRig — a lens change', () => {
 });
 
 describe('CameraProjection — the authored frame in the container', () => {
-  /** @type {Display | undefined} */
+  /** @type {Display} */
   let display;
-  /** @type {HTMLElement | undefined} */
+  /** @type {HTMLElement} */
   let host;
   /** @type {StageRenderer[]} */
   const renderers = [];
@@ -226,9 +233,7 @@ describe('CameraProjection — the authored frame in the container', () => {
     for (const sr of renderers.splice(0)) sr.dispose();
     disposeKept();
     disposeDisplay(display);
-    display = undefined;
     host?.remove();
-    host = undefined;
   });
 
   // the frame the source was authored for: 3:2, which the containers below hold in whole pixels
@@ -295,11 +300,12 @@ describe('CameraProjection — the authored frame in the container', () => {
     for (let i = 0; i < 4; i++) await display.nextFrame();
     const image = await pageScreenshot({x: 0, y: 0, width, height});
     return MARKERS.map(({rgb}) => {
+      /** @type {[number, number, number, number]} */
       const box = [Infinity, Infinity, -Infinity, -Infinity];
       for (let y = 0; y < image.height; y++) {
         for (let x = 0; x < image.width; x++) {
           const i = (y * image.width + x) * 4;
-          if (!isNearColor([image.data[i], image.data[i + 1], image.data[i + 2]], rgb, 6)) continue;
+          if (!isNearColor([valueAt(image.data, i), valueAt(image.data, i + 1), valueAt(image.data, i + 2)], rgb, 6)) continue;
           box[0] = Math.min(box[0], x);
           box[1] = Math.min(box[1], y);
           box[2] = Math.max(box[2], x + 1);
@@ -350,9 +356,9 @@ describe('CameraProjection — the authored frame in the container', () => {
 });
 
 describe('CameraRig.across() — a flight across a crossfade', () => {
-  /** @type {Display | undefined} */
+  /** @type {Display} */
   let display;
-  /** @type {HTMLElement | undefined} */
+  /** @type {HTMLElement} */
   let host;
   /** @type {StageDirector | undefined} */
   let director;
@@ -368,9 +374,7 @@ describe('CameraRig.across() — a flight across a crossfade', () => {
     director = undefined;
     disposeKept();
     disposeDisplay(display);
-    display = undefined;
     host?.remove();
-    host = undefined;
   });
 
   // the red marker of `from` is centred on the screen at rest, the green one of `to` 12 pixels
@@ -420,7 +424,7 @@ describe('CameraRig.across() — a flight across a crossfade', () => {
     let x = 0;
     for (let py = 0; py < image.height; py++) {
       for (let px = 0; px < image.width; px++) {
-        const value = image.data[(py * image.width + px) * 4 + channel];
+        const value = valueAt(image.data, (py * image.width + px) * 4 + channel);
         if (value < 16) continue;
         sum += value;
         x += (px + 0.5) * value;

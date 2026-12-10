@@ -1,4 +1,6 @@
-import {expect} from 'chai';
+/** @import {SpriteBase} from '@spearwolf/twopoint5d' */
+/** @import {WebGPURenderer} from 'three/webgpu' */
+import {assert, expect} from 'chai';
 import {
   AnimatedFrames,
   defineSprite,
@@ -25,12 +27,14 @@ import {
   readsTopDown,
   renderToPixels,
   rgbAt,
+  spawnSprite,
+  valueAt,
 } from './helpers/fixtures.js';
 
 const TARGET_SIZE = 64;
 const WHITE = [255, 255, 255, 255];
 
-/** @param {import('@spearwolf/twopoint5d').SpriteBase} base */
+/** @param {SpriteBase} base */
 const swayingOn = (base) =>
   defineSprite({base, features: [InstancePosition, FlatPlacement, QuadSize, TextureColor, wave({weight: 'top'})]});
 
@@ -45,32 +49,32 @@ const AnimatedScrollerKind = defineSprite({
 });
 
 describe('sprites — wave() sways and scrolls', function () {
-  /** @type {Display | undefined} */
+  /** @type {Display} */
   let display;
-  /** @type {HTMLElement | undefined} */
+  /** @type {WebGPURenderer} */
+  let renderer;
+  /** @type {HTMLElement} */
   let host;
-  /** @type {RenderTarget | undefined} */
+  /** @type {RenderTarget} */
   let target;
 
   beforeEach(async () => {
     host = makeContainer();
     display = new Display(host);
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
+    renderer = display.renderer;
     target = new RenderTarget(TARGET_SIZE, TARGET_SIZE);
   });
 
   afterEach(() => {
     disposeKept();
     target?.dispose();
-    target = undefined;
     disposeDisplay(display);
-    display = undefined;
-    if (host && host.parentNode) {
-      host.parentNode.removeChild(host);
-    }
-    host = undefined;
+    host?.parentNode?.removeChild(host);
   });
 
+  /** @param {number} pixelsPerUnit */
   function makeCamera(pixelsPerUnit) {
     const half = TARGET_SIZE / pixelsPerUnit / 2;
     const camera = new OrthographicCamera(-half, half, half, -half, 0.1, 100);
@@ -78,27 +82,44 @@ describe('sprites — wave() sways and scrolls', function () {
     return camera;
   }
 
+  /**
+   * @template {object} Api
+   * @param {FeatureSprites<Api>} sprites
+   * @param {number} pixelsPerUnit
+   */
   async function render(sprites, pixelsPerUnit) {
     const scene = new Scene();
     scene.add(sprites);
     sprites.update();
-    const pixels = await renderToPixels(display.renderer, scene, makeCamera(pixelsPerUnit), target);
-    const topDown = await readsTopDown(display.renderer, target);
+    const pixels = await renderToPixels(renderer, scene, makeCamera(pixelsPerUnit), target);
+    const topDown = await readsTopDown(renderer, target);
     return {pixels, topDown};
   }
 
-  const isLit = (rgb) => !isNearColor(rgb, [0, 0, 0]);
+  const isLit = (/** @type {number[]} */ rgb) => !isNearColor(rgb, [0, 0, 0]);
 
-  /** The first and the last lit column of the row `fromTop` pixels below the top of the picture. */
+  /**
+   * The first and the last lit column of the row `fromTop` pixels below the top of the picture.
+   *
+   * @param {{pixels: Uint8Array, topDown: boolean}} picture
+   * @param {number} fromTop
+   */
   function litColumns({pixels, topDown}, fromTop) {
     const row = topDown ? fromTop : TARGET_SIZE - 1 - fromTop;
+    /** @type {number[]} */
     const lit = [];
     for (let x = 0; x < TARGET_SIZE; x++) if (isLit(rgbAt(pixels, TARGET_SIZE, x, row))) lit.push(x);
     return {from: lit[0], to: lit[lit.length - 1]};
   }
 
-  /** The rows, counted from the top of the picture, lit in the column `x`. */
+  /**
+   * The rows, counted from the top of the picture, lit in the column `x`.
+   *
+   * @param {{pixels: Uint8Array, topDown: boolean}} picture
+   * @param {number} x
+   */
   function litRows({pixels, topDown}, x) {
+    /** @type {number[]} */
     const rows = [];
     for (let fromTop = 0; fromTop < TARGET_SIZE; fromTop++) {
       const row = topDown ? fromTop : TARGET_SIZE - 1 - fromTop;
@@ -110,13 +131,14 @@ describe('sprites — wave() sways and scrolls', function () {
   describe("weight 'top'", () => {
     const PPU = 4;
 
+    /** @param {SpriteBase} base */
     async function renderSway(base) {
       const colorMap = keep(makeColorTexture([WHITE], 1, 1));
       const sprites = keep(new FeatureSprites(swayingOn(base), {capacity: 1, textures: {colorMap}}));
       // at the origin, a time of -0.25 makes the sine 1: phase 2π · (0 + 0.25)
       sprites.setUniform('waveAmplitude', 4);
       sprites.setUniform('time', -0.25);
-      sprites.createSprite().setSize(2, 12);
+      spawnSprite(sprites).setSize(2, 12);
       const picture = await render(sprites, PPU);
       return picture;
     }
@@ -129,6 +151,9 @@ describe('sprites — wave() sways and scrolls', function () {
       const foot = litColumns(picture, 54);
 
       expect(foot, 'the foot').to.deep.equal({from: 28, to: 35});
+      assert.exists(top.from, 'the first lit column of the top');
+      assert.exists(middle.from, 'the first lit column of the middle');
+      assert.exists(foot.from, 'the first lit column of the foot');
       expect(top.from - foot.from, 'the top moved by about the amplitude, 16 pixels').to.be.within(14, 16);
       expect(middle.from - foot.from, 'the middle moved by a quarter of it').to.be.within(3, 5);
     });
@@ -140,6 +165,9 @@ describe('sprites — wave() sways and scrolls', function () {
       const foot = litColumns(picture, 54);
 
       expect(foot, 'the foot').to.deep.equal({from: 28, to: 35});
+      assert.exists(top.from, 'the first lit column of the top');
+      assert.exists(middle.from, 'the first lit column of the middle');
+      assert.exists(foot.from, 'the first lit column of the foot');
       expect(top.from - foot.from).to.be.within(14, 16);
       expect(middle.from - foot.from).to.be.within(7, 9);
     });
@@ -160,7 +188,7 @@ describe('sprites — wave() sways and scrolls', function () {
         }),
       );
       for (const x of XS) {
-        const glyph = sprites.createSprite();
+        const glyph = spawnSprite(sprites);
         glyph.setSize(2, 2);
         glyph.setPosition(x, 0, 0);
       }
@@ -187,7 +215,7 @@ describe('sprites — wave() sways and scrolls', function () {
           uniforms: {waveAmplitude: 3},
         }),
       );
-      sprites.createSprite().setSize(2, 2);
+      spawnSprite(sprites).setSize(2, 2);
 
       sprites.setUniform('time', 0);
       const still = litRows(await render(sprites, 4), TARGET_SIZE / 2);
@@ -197,7 +225,7 @@ describe('sprites — wave() sways and scrolls', function () {
 
       expect(still).to.have.lengthOf(8);
       expect(moved).to.have.lengthOf(8);
-      expect(moved[0] - still[0], 'down by 3 units of 4 pixels').to.equal(12);
+      expect(valueAt(moved, 0) - valueAt(still, 0), 'down by 3 units of 4 pixels').to.equal(12);
     });
   });
 });

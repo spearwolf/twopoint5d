@@ -1,7 +1,15 @@
 import {assert, expect} from 'chai';
 import {Display, DynamicAtlas, FeatureSprites, TexturedSpriteKind} from '@spearwolf/twopoint5d';
 import {OrthographicCamera, RenderTarget, Scene} from 'three/webgpu';
-import {disposeDisplay, isNearColor, makeContainer, readsTopDown, renderToPixels, rgbAt} from './helpers/fixtures.js';
+import {
+  disposeDisplay,
+  isNearColor,
+  makeContainer,
+  readsTopDown,
+  renderToPixels,
+  rgbAt,
+  spawnSprite,
+} from './helpers/fixtures.js';
 
 /** @import {DynamicAtlasContext, SpriteKindApiOf, TextureAtlasFrame} from '@spearwolf/twopoint5d' */
 /** @import {WebGPURenderer} from 'three/webgpu' */
@@ -104,8 +112,7 @@ describe('texture — DynamicAtlas', function () {
    */
   const showFrame = (frame, x, y = 0) => {
     assert.exists(sprites, 'the sprites of the test');
-    const sprite = sprites.createSprite();
-    assert.exists(sprite, 'a sprite of a mesh with room left');
+    const sprite = spawnSprite(sprites);
     sprite.setSize(4, 4);
     sprite.setPosition(x, y, 0);
     sprite.setFrame(frame);
@@ -268,8 +275,7 @@ describe('texture — DynamicAtlas', function () {
      * @param {number} x
      */
     const place = (mesh, x) => {
-      const sprite = mesh.createSprite();
-      assert.exists(sprite, 'a sprite of a mesh with room left');
+      const sprite = spawnSprite(mesh);
       sprite.setSize(4, 4);
       sprite.setPosition(x, 0, 0);
       sprite.setFrame(pair);

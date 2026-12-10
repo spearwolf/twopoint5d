@@ -1,4 +1,5 @@
-import {expect} from 'chai';
+/** @import {WebGPURenderer} from 'three/webgpu' */
+import {assert, expect} from 'chai';
 import {
   defineSprite,
   Display,
@@ -22,6 +23,7 @@ import {
   makeContainer,
   renderToPixels,
   rgbAt,
+  valueAt,
 } from './helpers/fixtures.js';
 
 // 8 world units across 64 pixels: one unit is 8 pixels
@@ -45,19 +47,32 @@ const SPRITES = [
   {x: -0.5, rgb: [255, 0, 255]},
 ];
 
-/** The pixel at `x` world units right of the centre, on the middle row. */
+/**
+ * The pixel at `x` world units right of the centre, on the middle row.
+ *
+ * @param {ArrayLike<number>} pixels
+ * @param {number} x
+ */
 const rgbAtX = (pixels, x) => rgbAt(pixels, TARGET_SIZE, Math.floor(CENTER + x * PIXELS_PER_UNIT), CENTER);
 
 describe('sprites — another geometry under the mesh: growth and the geometry slot', function () {
+  /** @type {Display} */
   let display;
+  /** @type {WebGPURenderer} */
+  let renderer;
+  /** @type {HTMLElement} */
   let host;
+  /** @type {RenderTarget} */
   let target;
+  /** @type {typeof console.info} */
   let info;
 
   beforeEach(async () => {
     host = makeContainer();
     display = new Display(host);
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
+    renderer = display.renderer;
     target = new RenderTarget(TARGET_SIZE, TARGET_SIZE);
     // the note of the first growth is expected; it stays out of the log of the run
     info = console.info;
@@ -68,11 +83,8 @@ describe('sprites — another geometry under the mesh: growth and the geometry s
     disposeKept();
     console.info = info;
     target?.dispose();
-    target = undefined;
     disposeDisplay(display);
-    display = undefined;
     host?.parentNode?.removeChild(host);
-    host = undefined;
   });
 
   // A mesh of two sprites with grow and a reflection pass is drawn once, then grows twice to hold
@@ -88,11 +100,13 @@ describe('sprites — another geometry under the mesh: growth and the geometry s
         passes: [ReflectionPass],
       }),
     );
+    /** @param {(typeof SPRITES)[number]} spec */
     const create = ({x, rgb}) => {
       const sprite = sprites.createSprite();
+      assert.exists(sprite, 'a sprite of a mesh that grows or has room left');
       sprite.setSize(0.5, 0.5);
       sprite.setPosition(x, 0, 0);
-      sprite.setColorValues(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, 1);
+      sprite.setColorValues(valueAt(rgb, 0) / 255, valueAt(rgb, 1) / 255, valueAt(rgb, 2) / 255, 1);
       return sprite;
     };
 
@@ -105,16 +119,20 @@ describe('sprites — another geometry under the mesh: growth and the geometry s
     const first = SPRITES.slice(0, 2).map(create);
     const firstGeometry = sprites.geometry;
     sprites.update();
-    const before = await renderToPixels(display.renderer, scene, camera, target);
+    const before = await renderToPixels(renderer, scene, camera, target);
 
     SPRITES.slice(2).map(create);
     sprites.update();
-    const after = await renderToPixels(display.renderer, scene, camera, target);
+    const after = await renderToPixels(renderer, scene, camera, target);
 
-    const capacity = sprites.spritePool.capacity;
+    const pool = sprites.spritePool;
+    assert.exists(pool, 'the sprite pool');
+    const reflection = sprites.passes['reflection'];
+    assert.exists(reflection, 'the reflection pass');
+    const capacity = pool.capacity;
     const geometryChanged = sprites.geometry !== firstGeometry;
-    const passGeometry = sprites.passes['reflection'].geometry === sprites.geometry;
-    const handlesKept = first.every((sprite, i) => sprites.spritePool.getVO(i) === sprite);
+    const passGeometry = reflection.geometry === sprites.geometry;
+    const handlesKept = first.every((sprite, i) => pool.getVO(i) === sprite);
 
     expect(capacity, 'two growths, from 2 to 8').to.equal(8);
     expect(geometryChanged, 'the mesh draws a new geometry').to.be.true;
@@ -151,11 +169,13 @@ describe('sprites — another geometry under the mesh: growth and the geometry s
         passes: [ReflectionPass],
       }),
     );
+    /** @param {(typeof SPRITES)[number]} spec */
     const create = ({x, rgb}) => {
       const sprite = sprites.createSprite();
+      assert.exists(sprite, 'a sprite of a mesh that grows or has room left');
       sprite.setSize(0.5, 0.5);
       sprite.setPosition(x, 0, 0);
-      sprite.setColorValues(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, 1);
+      sprite.setColorValues(valueAt(rgb, 0) / 255, valueAt(rgb, 1) / 255, valueAt(rgb, 2) / 255, 1);
       return sprite;
     };
 
@@ -167,12 +187,12 @@ describe('sprites — another geometry under the mesh: growth and the geometry s
 
     SPRITES.slice(0, 2).map(create);
     sprites.update();
-    const before = await renderToPixels(display.renderer, scene, camera, target);
+    const before = await renderToPixels(renderer, scene, camera, target);
 
     sprites.geometry = other;
     SPRITES.slice(2).map(create);
     sprites.update();
-    const after = await renderToPixels(display.renderer, scene, camera, target);
+    const after = await renderToPixels(renderer, scene, camera, target);
 
     for (const {x, rgb} of SPRITES.slice(0, 2)) {
       expect(isNearColor(rgbAtX(before, x), rgb), `before, at ${x}: ${rgbAtX(before, x)}`).to.be.true;

@@ -1,4 +1,5 @@
-import {expect} from 'chai';
+/** @import {Texture, WebGPURenderer} from 'three/webgpu' */
+import {assert, expect} from 'chai';
 import {
   Anchor,
   AsepriteJson,
@@ -27,6 +28,8 @@ import {
   readsTopDown,
   renderToPixels,
   rgbAt,
+  spawnSprite,
+  valueAt,
 } from './helpers/fixtures.js';
 
 // one unit a pixel
@@ -51,49 +54,68 @@ const BLOCKS = [
   [255, 128, 0, 255],
   [128, 0, 255, 255],
 ];
-const blockAt = (column, row) => BLOCKS[row * 3 + column].slice(0, 3);
+const blockAt = (/** @type {number} */ column, /** @type {number} */ row) => valueAt(BLOCKS, row * 3 + column).slice(0, 3);
 const blockTexels = () => {
+  /** @type {number[][]} */
   const texels = [];
-  for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) texels.push(BLOCKS[Math.floor(y / 8) * 3 + Math.floor(x / 8)]);
+  for (let y = 0; y < 24; y++)
+    for (let x = 0; x < 24; x++) texels.push(valueAt(BLOCKS, Math.floor(y / 8) * 3 + Math.floor(x / 8)));
   return texels;
 };
 
-/** The block a point `(x, y)` units from the top left of a panel `width × height` shows, its border `border` units. */
+/**
+ * The block a point `(x, y)` units from the top left of a panel `width × height` shows, its border `border` units.
+ *
+ * @param {number} x
+ * @param {number} y
+ * @param {number} width
+ * @param {number} height
+ * @param {number} border
+ */
 const expectedBlock = (x, y, width, height, border) => {
-  const band = (value, size) => (value < border ? 0 : value < size - border ? 1 : 2);
+  const band = (/** @type {number} */ value, /** @type {number} */ size) => (value < border ? 0 : value < size - border ? 1 : 2);
   return blockAt(band(x, width), band(y, height));
 };
 
 describe('sprites — NineSlice', function () {
+  /** @type {Display} */
   let display;
+  /** @type {WebGPURenderer} */
+  let renderer;
+  /** @type {HTMLElement} */
   let host;
+  /** @type {RenderTarget} */
   let target;
 
   beforeEach(async () => {
     host = makeContainer();
     display = new Display(host);
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
+    renderer = display.renderer;
     target = new RenderTarget(TARGET_SIZE, TARGET_SIZE);
   });
 
   afterEach(() => {
     disposeKept();
     target?.dispose();
-    target = undefined;
     disposeDisplay(display);
-    display = undefined;
     host?.parentNode?.removeChild(host);
-    host = undefined;
   });
 
   /**
    * Renders one panel `width × height` at the origin, `setUp(sprite)` writing its frame and border,
    * and answers the color at `(x, y)` units from its top left.
+   *
+   * @param {Texture} colorMap
+   * @param {number} width
+   * @param {number} height
+   * @param {(sprite: import('@spearwolf/twopoint5d').SpriteOf<typeof Panel>) => void} setUp
    */
   async function renderPanel(colorMap, width, height, setUp) {
-    const topDown = await readsTopDown(display.renderer, target);
+    const topDown = await readsTopDown(renderer, target);
     const sprites = keep(new FeatureSprites(Panel, {capacity: 1, textures: {colorMap}}));
-    const sprite = sprites.createSprite();
+    const sprite = spawnSprite(sprites);
     sprite.setSize(width, height);
     setUp(sprite);
     const camera = new OrthographicCamera(-TARGET_SIZE / 2, TARGET_SIZE / 2, TARGET_SIZE / 2, -TARGET_SIZE / 2, 0.1, 100);
@@ -101,8 +123,8 @@ describe('sprites — NineSlice', function () {
     const scene = new Scene();
     scene.add(sprites);
     sprites.update();
-    const pixels = await renderToPixels(display.renderer, scene, camera, target);
-    return (x, y) => {
+    const pixels = await renderToPixels(renderer, scene, camera, target);
+    return (/** @type {number} */ x, /** @type {number} */ y) => {
       const column = Math.floor(TARGET_SIZE / 2 - width / 2 + x);
       const fromTop = Math.floor(TARGET_SIZE / 2 - height / 2 + y);
       return rgbAt(pixels, TARGET_SIZE, column, topDown ? fromTop : TARGET_SIZE - 1 - fromTop);
@@ -110,7 +132,7 @@ describe('sprites — NineSlice', function () {
   }
 
   /** Points half a unit inside each band of a panel with a border of `border` units, and in the middle of it. */
-  const pointsAcross = (size, border) => [
+  const pointsAcross = (/** @type {number} */ size, /** @type {number} */ border) => [
     0.5,
     border - 0.5,
     border + 0.5,
@@ -120,19 +142,26 @@ describe('sprites — NineSlice', function () {
     size - 0.5,
   ];
 
+  /**
+   * @param {Awaited<ReturnType<typeof renderPanel>>} colorAt
+   * @param {number} width
+   * @param {number} height
+   * @param {number} border
+   * @param {string} what
+   */
   function expectBorder(colorAt, width, height, border, what) {
     for (const y of pointsAcross(height, border)) {
       for (const x of pointsAcross(width, border)) {
         const expected = expectedBlock(x, y, width, height, border);
-        expect(colorAt(x, y), `${what} at (${x}, ${y})`).to.satisfy((c) => isNearColor(c, expected, 3));
+        expect(colorAt(x, y), `${what} at (${x}, ${y})`).to.satisfy((/** @type {number[]} */ c) => isNearColor(c, expected, 3));
       }
     }
   }
 
-  for (const [width, height] of [
+  for (const [width, height] of /** @type {[number, number][]} */ ([
     [40, 32],
     [56, 48],
-  ]) {
+  ])) {
     it(`keeps the 8-pixel border of a 24 × 24 frame at 8 units on a panel of ${width} × ${height}`, async function () {
       const colorMap = keep(makeColorTexture(blockTexels(), 24, 24));
       const colorAt = await renderPanel(colorMap, width, height, (sprite) => {
@@ -160,7 +189,9 @@ describe('sprites — NineSlice', function () {
     keep(texture);
     const [atlas] = TexturePackerJson.parse(json);
     const colorAt = await renderPanel(texture, 40, 32, (sprite) => {
-      sprite.setFrame(atlas.frame('turned'));
+      const frame = atlas.frame('turned');
+      assert.exists(frame, 'the frame turned');
+      sprite.setFrame(frame);
       sprite.setSliceInsets(8, 8, 8, 8);
     });
 
@@ -175,24 +206,25 @@ describe('sprites — NineSlice', function () {
     });
 
     // 4 units of each border: the left border on the left half, the right one on the right
-    for (const [x, column] of [
+    for (const [x, column] of /** @type {[number, number][]} */ ([
       [0.5, 0],
       [3.5, 0],
       [4.5, 2],
       [7.5, 2],
-    ]) {
-      expect(colorAt(x, 16), `at (${x}, 16)`).to.satisfy((c) => isNearColor(c, blockAt(column, 1), 3));
-      expect(colorAt(x, 0.5), `at (${x}, 0.5)`).to.satisfy((c) => isNearColor(c, blockAt(column, 0), 3));
+    ])) {
+      expect(colorAt(x, 16), `at (${x}, 16)`).to.satisfy((/** @type {number[]} */ c) => isNearColor(c, blockAt(column, 1), 3));
+      expect(colorAt(x, 0.5), `at (${x}, 0.5)`).to.satisfy((/** @type {number[]} */ c) => isNearColor(c, blockAt(column, 0), 3));
     }
-    expect(colorAt(8.5, 16), 'beside the panel').to.satisfy((c) => isNearColor(c, BLACK));
+    expect(colorAt(8.5, 16), 'beside the panel').to.satisfy((/** @type {number[]} */ c) => isNearColor(c, BLACK));
   });
 
   it('slices a panel of an Aseprite UI kit by the name of its slice', async function () {
     // one canvas of 48 × 24: the panel on the left, white on the right
+    /** @type {number[][]} */
     const texels = [];
     const blocks = blockTexels();
     for (let y = 0; y < 24; y++) {
-      for (let x = 0; x < 48; x++) texels.push(x < 24 ? blocks[y * 24 + x] : [255, 255, 255, 255]);
+      for (let x = 0; x < 48; x++) texels.push(x < 24 ? valueAt(blocks, y * 24 + x) : [255, 255, 255, 255]);
     }
     const colorMap = keep(makeColorTexture(texels, 48, 24));
     const [atlas] = AsepriteJson.parse({
@@ -216,29 +248,38 @@ describe('sprites — NineSlice', function () {
         ],
       },
     });
-    const colorAt = await renderPanel(colorMap, 40, 32, (sprite) => sprite.setSliceFrame(atlas.frame('kit 0.aseprite'), 'panel'));
+    const frame = atlas.frame('kit 0.aseprite');
+    assert.exists(frame, 'the frame of the kit');
+    const colorAt = await renderPanel(colorMap, 40, 32, (sprite) => sprite.setSliceFrame(frame, 'panel'));
 
     expectBorder(colorAt, 40, 32, 8, 'the panel of the kit');
   });
 
   it('mirrors a panel of unequal borders with Flip, its left border the right one of the frame', async function () {
     const colorMap = keep(makeColorTexture(blockTexels(), 24, 24));
-    const setUp = (flipX) => (sprite) => {
-      sprite.setTexCoords(0, 0, 1, 1);
-      sprite.setSliceInsets(4, 8, 12, 8);
-      sprite.flipX = flipX;
-    };
+    const setUp =
+      (/** @type {number} */ flipX) => (/** @type {import('@spearwolf/twopoint5d').SpriteOf<typeof Panel>} */ sprite) => {
+        sprite.setTexCoords(0, 0, 1, 1);
+        sprite.setSliceInsets(4, 8, 12, 8);
+        sprite.flipX = flipX;
+      };
     const plain = await renderPanel(colorMap, 48, 32, setUp(0));
     const flipped = await renderPanel(colorMap, 48, 32, setUp(1));
 
     // points away from every edge of a band and a block: the plain panel has its bands at 4 and 36
     for (const x of [1.5, 3, 6, 18, 30, 34, 38, 42, 44, 46.5]) {
       for (const y of [2, 16, 30]) {
-        expect(flipped(48 - x, y), `the flipped panel at (${48 - x}, ${y})`).to.satisfy((c) => isNearColor(c, plain(x, y), 3));
+        expect(flipped(48 - x, y), `the flipped panel at (${48 - x}, ${y})`).to.satisfy((/** @type {number[]} */ c) =>
+          isNearColor(c, plain(x, y), 3),
+        );
       }
     }
-    expect(plain(46.5, 16), 'the plain panel, inside its right border').to.satisfy((c) => isNearColor(c, blockAt(2, 1), 3));
-    expect(flipped(1.5, 16), 'the flipped panel, inside its left border').to.satisfy((c) => isNearColor(c, blockAt(2, 1), 3));
+    expect(plain(46.5, 16), 'the plain panel, inside its right border').to.satisfy((/** @type {number[]} */ c) =>
+      isNearColor(c, blockAt(2, 1), 3),
+    );
+    expect(flipped(1.5, 16), 'the flipped panel, inside its left border').to.satisfy((/** @type {number[]} */ c) =>
+      isNearColor(c, blockAt(2, 1), 3),
+    );
   });
 
   it('places a panel anchored at (0, 0) by its top left corner', async function () {
@@ -251,10 +292,14 @@ describe('sprites — NineSlice', function () {
       sprite.setAnchor(0, 0);
     });
 
-    expect(colorAt(10.5, 10.5), 'the top left corner').to.satisfy((c) => isNearColor(c, blockAt(0, 0), 3));
-    expect(colorAt(29.5, 29.5), 'the bottom right corner').to.satisfy((c) => isNearColor(c, blockAt(2, 2), 3));
-    expect(colorAt(20, 20), 'the middle').to.satisfy((c) => isNearColor(c, blockAt(1, 1), 3));
-    expect(colorAt(9.5, 10.5), 'left of the panel').to.satisfy((c) => isNearColor(c, BLACK));
-    expect(colorAt(10.5, 9.5), 'above the panel').to.satisfy((c) => isNearColor(c, BLACK));
+    expect(colorAt(10.5, 10.5), 'the top left corner').to.satisfy((/** @type {number[]} */ c) =>
+      isNearColor(c, blockAt(0, 0), 3),
+    );
+    expect(colorAt(29.5, 29.5), 'the bottom right corner').to.satisfy((/** @type {number[]} */ c) =>
+      isNearColor(c, blockAt(2, 2), 3),
+    );
+    expect(colorAt(20, 20), 'the middle').to.satisfy((/** @type {number[]} */ c) => isNearColor(c, blockAt(1, 1), 3));
+    expect(colorAt(9.5, 10.5), 'left of the panel').to.satisfy((/** @type {number[]} */ c) => isNearColor(c, BLACK));
+    expect(colorAt(10.5, 9.5), 'above the panel').to.satisfy((/** @type {number[]} */ c) => isNearColor(c, BLACK));
   });
 });

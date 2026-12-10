@@ -1,16 +1,19 @@
-import {expect} from 'chai';
+/** @import {WebGPURenderer} from 'three/webgpu' */
+import {assert, expect} from 'chai';
 import {Canvas2DStage, Display} from '@spearwolf/twopoint5d';
 import {RenderTarget} from 'three/webgpu';
 import {makeContainer, disposeDisplay, isNearColor, rgbAt, readTargetPixels} from './helpers/fixtures.js';
 
 describe('Canvas2DStage — canvas on screen', () => {
-  /** @type {Display | undefined} */
+  /** @type {Display} */
   let display;
-  /** @type {HTMLElement | undefined} */
+  /** @type {WebGPURenderer} */
+  let renderer;
+  /** @type {HTMLElement} */
   let host;
   /** @type {Canvas2DStage | undefined} */
   let canvasStage;
-  /** @type {RenderTarget | undefined} */
+  /** @type {RenderTarget} */
   let target;
 
   afterEach(() => {
@@ -18,13 +21,10 @@ describe('Canvas2DStage — canvas on screen', () => {
     canvasStage?.dispose();
     canvasStage = undefined;
     target?.dispose();
-    target = undefined;
     disposeDisplay(display);
-    display = undefined;
     if (host && host.parentNode) {
       host.parentNode.removeChild(host);
     }
-    host = undefined;
   });
 
   /** A stage on a 64 x 64 canvas painted red before the constructor sees it, drawing into a 64 x 64 target. */
@@ -32,13 +32,15 @@ describe('Canvas2DStage — canvas on screen', () => {
     host = makeContainer({width: 64, height: 64});
     display = new Display(host);
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
+    renderer = display.renderer;
 
     const canvas = document.createElement('canvas');
     canvas.width = 64;
     canvas.height = 64;
     fill(canvas, '#ff0000');
 
-    canvasStage = new Canvas2DStage(display.renderer, canvas);
+    canvasStage = new Canvas2DStage(renderer, canvas);
     target = new RenderTarget(64, 64);
     canvasStage.stageRenderer.outputRenderTarget = target;
     canvasStage.setContainerSize(64, 64);
@@ -54,12 +56,13 @@ describe('Canvas2DStage — canvas on screen', () => {
    */
   function fill(canvas, color) {
     const ctx = canvas.getContext('2d');
+    assert.exists(ctx, 'the 2d context of the canvas');
     ctx.fillStyle = color;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
 
   async function centerPixel() {
-    const pixels = await readTargetPixels(display.renderer, target);
+    const pixels = await readTargetPixels(renderer, target);
     return rgbAt(pixels, 64, 32, 32);
   }
 
@@ -113,7 +116,7 @@ describe('Canvas2DStage — canvas on screen', () => {
     // 128 x 32 contained in the 64 x 64 container is a view of 128 x 128: the canvas lies across
     // the middle as a band 16 pixels high, and above and below it stays the red of the first
     // frame, since nothing clears the target
-    const pixels = await readTargetPixels(display.renderer, target);
+    const pixels = await readTargetPixels(renderer, target);
     expect(isNearColor(rgbAt(pixels, 64, 32, 32), [0, 0, 255]), 'the middle of the band').to.be.true;
     expect(isNearColor(rgbAt(pixels, 64, 32, 2), [0, 0, 255]), 'a row near one edge').to.be.false;
     expect(isNearColor(rgbAt(pixels, 64, 32, 61), [0, 0, 255]), 'a row near the other edge').to.be.false;

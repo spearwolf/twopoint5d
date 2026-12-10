@@ -1,4 +1,4 @@
-import {expect} from 'chai';
+import {assert, expect} from 'chai';
 import {
   Anchor,
   AsepriteJson,
@@ -25,7 +25,10 @@ import {
   readsTopDown,
   renderToPixels,
   rgbAt,
+  spawnSprite,
 } from './helpers/fixtures.js';
+
+/** @import {Object3D, WebGPURenderer} from 'three/webgpu' */
 
 const TARGET_SIZE = 64;
 const PPU = 4;
@@ -40,47 +43,60 @@ const AnchoredKind = defineSprite({
 });
 
 describe('sprites — Anchor', function () {
+  /** @type {Display} */
   let display;
+  /** @type {WebGPURenderer} */
+  let renderer;
+  /** @type {HTMLElement} */
   let host;
+  /** @type {RenderTarget} */
   let target;
 
   beforeEach(async () => {
     host = makeContainer();
     display = new Display(host);
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
+    renderer = display.renderer;
     target = new RenderTarget(TARGET_SIZE, TARGET_SIZE);
   });
 
   afterEach(() => {
     disposeKept();
     target?.dispose();
-    target = undefined;
     disposeDisplay(display);
-    display = undefined;
     host?.parentNode?.removeChild(host);
-    host = undefined;
   });
 
+  /** @param {Object3D & {update(): void}} sprites */
   async function render(sprites) {
-    const topDown = await readsTopDown(display.renderer, target);
+    const topDown = await readsTopDown(renderer, target);
     const half = TARGET_SIZE / PPU / 2;
     const camera = new OrthographicCamera(-half, half, half, -half, 0.1, 100);
     camera.position.z = 10;
     const scene = new Scene();
     scene.add(sprites);
     sprites.update();
-    const pixels = await renderToPixels(display.renderer, scene, camera, target);
+    const pixels = await renderToPixels(renderer, scene, camera, target);
     // the color at the point (x, y) of the view, in units from its middle, y up
-    return (x, y) => {
+    return (/** @type {number} */ x, /** @type {number} */ y) => {
       const column = Math.floor(TARGET_SIZE / 2 + x * PPU);
       const fromTop = Math.floor(TARGET_SIZE / 2 - y * PPU);
       return rgbAt(pixels, TARGET_SIZE, column, topDown ? fromTop : TARGET_SIZE - 1 - fromTop);
     };
   }
 
+  /**
+   * @param {Awaited<ReturnType<typeof render>>} colorAt
+   * @param {number} x
+   * @param {number} y
+   * @param {number[]} rgb
+   * @param {string} what
+   */
   const expectColor = (colorAt, x, y, rgb, what) =>
-    expect(colorAt(x, y), `${what} at (${x}, ${y})`).to.satisfy((c) => isNearColor(c, rgb));
+    expect(colorAt(x, y), `${what} at (${x}, ${y})`).to.satisfy((/** @type {number[]} */ c) => isNearColor(c, rgb));
 
+  /** @param {number} rotation */
   async function renderStanding(rotation) {
     // red above green, the foot green
     const colorMap = keep(
@@ -94,7 +110,7 @@ describe('sprites — Anchor', function () {
       ),
     );
     const sprites = keep(new FeatureSprites(AnchoredKind, {capacity: 1, textures: {colorMap}}));
-    const sprite = sprites.createSprite();
+    const sprite = spawnSprite(sprites);
     sprite.setSize(4, 8);
     sprite.setTexCoords(0, 0, 1, 1);
     sprite.setAnchor(0.5, 1);
@@ -152,10 +168,11 @@ describe('sprites — Anchor', function () {
         1,
       ),
     );
-    const renderFigure = async (flipX) => {
+    const renderFigure = async (/** @type {number} */ flipX) => {
       const sprites = keep(new FeatureSprites(AnchoredKind, {capacity: 1, textures: {colorMap}}));
-      const sprite = sprites.createSprite();
+      const sprite = spawnSprite(sprites);
       const frame = atlas.frame('figure 0.aseprite');
+      assert.exists(frame, 'the frame of the figure');
       sprite.setSize(8, 4);
       sprite.setFrame(frame);
       sprite.setAnchorFromPivot(frame);

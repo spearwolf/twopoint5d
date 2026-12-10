@@ -1,3 +1,4 @@
+/** @import {Camera, WebGPURenderer} from 'three/webgpu' */
 import {
   Display,
   OrthographicProjection,
@@ -6,7 +7,7 @@ import {
   StageArt,
   TexturePackerJson,
 } from '@spearwolf/twopoint5d';
-import {expect} from 'chai';
+import {assert, expect} from 'chai';
 import {OrthographicCamera, RenderTarget, Scene, Vector3} from 'three/webgpu';
 import {
   countColor,
@@ -75,32 +76,40 @@ function boxOfColor(pixels, rgb) {
 }
 
 describe('stage art', function () {
+  /** @type {Display} */
   let display;
+  /** @type {WebGPURenderer} */
+  let renderer;
+  /** @type {HTMLElement} */
   let host;
+  /** @type {RenderTarget} */
   let target;
 
   beforeEach(async () => {
     host = makeContainer();
     display = new Display(host);
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
+    renderer = display.renderer;
     target = new RenderTarget(TARGET_SIZE, TARGET_SIZE);
   });
 
   afterEach(() => {
     disposeKept();
     target?.dispose();
-    target = undefined;
     disposeDisplay(display);
-    display = undefined;
     host?.parentNode?.removeChild(host);
-    host = undefined;
   });
 
   // draws the art on black and answers the color at the point (x, y) of the art frame, in units from
   // its origin, y up on the screen, and the pixels. The camera looks at the 'xy|bottom-left' plane
   // unless one is handed in
+  /**
+   * @param {StageArt} art
+   * @param {Camera} [camera]
+   */
   async function render(art, camera = undefined) {
-    const topDown = await readsTopDown(display.renderer, target);
+    const topDown = await readsTopDown(renderer, target);
     if (camera === undefined) {
       const half = TARGET_SIZE / PPU / 2;
       camera = new OrthographicCamera(-half, half, half, -half, 0.1, 100);
@@ -109,8 +118,8 @@ describe('stage art', function () {
     const scene = new Scene();
     scene.add(art);
     art.update();
-    const pixels = await renderToPixels(display.renderer, scene, camera, target);
-    const colorAt = (x, y) => {
+    const pixels = await renderToPixels(renderer, scene, camera, target);
+    const colorAt = (/** @type {number} */ x, /** @type {number} */ y) => {
       const column = Math.floor(TARGET_SIZE / 2 + x * PPU);
       const fromTop = Math.floor(TARGET_SIZE / 2 - y * PPU);
       return rgbAt(pixels, TARGET_SIZE, column, topDown ? fromTop : TARGET_SIZE - 1 - fromTop);
@@ -118,8 +127,15 @@ describe('stage art', function () {
     return {colorAt, pixels};
   }
 
+  /**
+   * @param {(x: number, y: number) => number[]} colorAt
+   * @param {number} x
+   * @param {number} y
+   * @param {number[]} rgb
+   * @param {string} what
+   */
   const expectColor = (colorAt, x, y, rgb, what) =>
-    expect(colorAt(x, y), `${what} at (${x}, ${y})`).to.satisfy((c) => isNearColor(c, rgb));
+    expect(colorAt(x, y), `${what} at (${x}, ${y})`).to.satisfy((/** @type {number[]} */ c) => isNearColor(c, rgb));
 
   for (const plane of /** @type {const} */ (['xy|bottom-left', 'xy|top-left'])) {
     it(`turns a layer 90° clockwise about a pivot off its middle, on a stage of the plane ${plane}`, async function () {
@@ -196,15 +212,16 @@ describe('stage art', function () {
     const atRest = await render(deep, camera);
 
     const colors = {red: RED, green: GREEN, blue: BLUE};
+    /** @type {Record<string, {minX: number, maxX: number, minY: number, maxY: number}>} */
     const rest = {};
     for (const [name, rgb] of Object.entries(colors)) {
       const want = boxOfColor(painted.pixels, rgb);
       const have = boxOfColor(atRest.pixels, rgb);
-      expect(want, `${name} on the plane`).to.not.equal(undefined);
-      expect(have, `${name} at its depth`).to.not.equal(undefined);
+      assert.exists(want, `${name} on the plane`);
+      assert.exists(have, `${name} at its depth`);
       // the square of 4 artwork pixels is 16 pixels of the target
       expect(want.maxX - want.minX + 1, `${name} on the plane, its width`).to.be.within(15, 17);
-      for (const edge of ['minX', 'maxX', 'minY', 'maxY']) {
+      for (const edge of /** @type {const} */ (['minX', 'maxX', 'minY', 'maxY'])) {
         expect(Math.abs(have[edge] - want[edge]), `${name} at its depth, ${edge}`).to.be.at.most(1);
       }
       rest[name] = have;
@@ -215,15 +232,22 @@ describe('stage art', function () {
     camera.position.x += 1;
     camera.updateMatrixWorld();
     const moved = await render(deep, camera);
+    /** @type {Record<string, number>} */
     const shift = {};
     for (const [name, rgb] of Object.entries(colors)) {
       const box = boxOfColor(moved.pixels, rgb);
-      expect(box, `${name} after the move`).to.not.equal(undefined);
-      shift[name] = rest[name].minX + rest[name].maxX - (box.minX + box.maxX);
+      assert.exists(box, `${name} after the move`);
+      const still = rest[name];
+      assert.exists(still, `${name} at rest`);
+      shift[name] = still.minX + still.maxX - (box.minX + box.maxX);
       expect(shift[name], `${name} slides left`).to.be.above(0);
     }
-    expect(shift.red, 'the far layer moves less than the one behind the plane').to.be.below(shift.green);
-    expect(shift.green, 'the layer behind the plane moves less than the near one').to.be.below(shift.blue);
+    const {red, green, blue} = shift;
+    assert.exists(red, 'the shift of the red layer');
+    assert.exists(green, 'the shift of the green layer');
+    assert.exists(blue, 'the shift of the blue layer');
+    expect(red, 'the far layer moves less than the one behind the plane').to.be.below(green);
+    expect(green, 'the layer behind the plane moves less than the near one').to.be.below(blue);
   });
 
   it('stacks two layers of one depth by their order, and a deeper layer under a nearer one', async function () {
@@ -259,6 +283,7 @@ describe('stage art', function () {
     expectColor(swapped.colorAt, 0, 0, RED, 'the overlap, red ordered above');
     expectColor(swapped.colorAt, 4, 0, BLUE, 'blue alone, red ordered above');
 
+    /** @type {unknown[]} */
     const warnings = [];
     const warn = console.warn;
     console.warn = (message) => warnings.push(message);
@@ -278,6 +303,7 @@ describe('stage art', function () {
   it('draws nothing of a layer whose picture is held back until it arrives', async function () {
     const texture = keep(makeColorTexture([[...RED, 255]], 1, 1));
     const atlas = trimmedAtlas({lamp: {frame: {x: 0, y: 0, w: 1, h: 1}, box: {x: 4, y: 4, w: 8, h: 8}}}, 1, 1);
+    /** @type {((value: unknown) => void) | undefined} */
     let arrive;
     const source = new Promise((resolve) => {
       arrive = resolve;
@@ -288,6 +314,7 @@ describe('stage art', function () {
     const before = await render(art);
     expect(countColor(before.pixels, BLACK), 'every pixel the clear color').to.equal(TARGET_SIZE * TARGET_SIZE);
 
+    assert.exists(arrive, 'the resolver of the held back source');
     arrive({atlas, texture});
     await art.loaded;
     const after = await render(art);
@@ -327,9 +354,9 @@ describe('stage art', function () {
     camera.position.z = 50;
     const scene = new Scene();
     scene.add(art);
-    const picker = new SpritePicker(display.renderer);
+    const picker = new SpritePicker(renderer);
     // the pointer at the point (x, y) of the art frame, in units from its origin, y up
-    const pick = async (x, y) => {
+    const pick = async (/** @type {number} */ x, /** @type {number} */ y) => {
       art.update();
       scene.updateMatrixWorld();
       camera.updateMatrixWorld();
@@ -342,6 +369,7 @@ describe('stage art', function () {
       expect((await pick(0, 2)).name, 'the transparent upper half of the carafe').to.equal('wall');
       const lower = await pick(0, -2);
       expect(lower.name, 'the opaque lower half of the carafe').to.equal('carafe');
+      assert.exists(lower.hit, 'the hit on the carafe');
       expect(lower.hit.sprites === art.mesh).to.be.true;
       expect(lower.hit.sprite === art.layer('carafe').sprite).to.be.true;
       expect((await pick(-6, 0)).name, 'the wall alone').to.equal('wall');
@@ -376,7 +404,9 @@ describe('stage art', function () {
     /** @param {(context: OffscreenCanvasRenderingContext2D) => void} paint */
     const png = async (paint) => {
       const canvas = new OffscreenCanvas(16, 16);
-      paint(/** @type {OffscreenCanvasRenderingContext2D} */ (canvas.getContext('2d')));
+      const context = canvas.getContext('2d');
+      assert.exists(context, 'the 2d context of the canvas');
+      paint(context);
       return canvas.convertToBlob({type: 'image/png'});
     };
     /** @type {Record<string, string>} */
@@ -407,7 +437,8 @@ describe('stage art', function () {
     globalThis.fetch = (input, init) => {
       const url = String(input);
       const name = url.startsWith(BASE) ? decodeURIComponent(url.slice(BASE.length)) : '';
-      return name in urls ? realFetch(urls[name], init) : Promise.resolve(new Response(null, {status: 404}));
+      const file = urls[name];
+      return file !== undefined ? realFetch(file, init) : Promise.resolve(new Response(null, {status: 404}));
     };
 
     try {

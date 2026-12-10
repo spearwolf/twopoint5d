@@ -1,4 +1,5 @@
-import {expect} from 'chai';
+/** @import {WebGPURenderer} from 'three/webgpu' */
+import {assert, expect} from 'chai';
 import {Display, FeatureSprites, TexturedSpriteKind, TexturePackerJson} from '@spearwolf/twopoint5d';
 import {NearestFilter, OrthographicCamera, RenderTarget, Scene, TextureLoader} from 'three/webgpu';
 import {
@@ -10,6 +11,8 @@ import {
   readsTopDown,
   renderToPixels,
   rgbAt,
+  spawnSprite,
+  valueAt,
 } from './helpers/fixtures.js';
 
 // a real export of free-tex-packer-core, see its README; the test runner serves the repo root
@@ -31,29 +34,33 @@ const CELLS = [
 ];
 
 describe('sprites — the frames of a free-tex-packer sheet', function () {
+  /** @type {Display} */
   let display;
+  /** @type {WebGPURenderer} */
+  let renderer;
+  /** @type {HTMLElement} */
   let host;
+  /** @type {RenderTarget} */
   let target;
 
   beforeEach(async () => {
     host = makeContainer();
     display = new Display(host);
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
+    renderer = display.renderer;
     target = new RenderTarget(TARGET_SIZE, TARGET_SIZE);
   });
 
   afterEach(() => {
     disposeKept();
     target?.dispose();
-    target = undefined;
     disposeDisplay(display);
-    display = undefined;
     host?.parentNode?.removeChild(host);
-    host = undefined;
   });
 
   it('draws a rotated and a rotated trimmed frame upright, every cell where the source image has it', async function () {
-    const topDown = await readsTopDown(display.renderer, target);
+    const topDown = await readsTopDown(renderer, target);
 
     const json = await (await fetch(`${FIXTURES}/sheet-hash.json`)).json();
     const [atlas] = TexturePackerJson.parse(json);
@@ -69,8 +76,10 @@ describe('sprites — the frames of a free-tex-packer sheet', function () {
     const placed = {gem: -4, hero: 3.5};
     for (const [name, x] of Object.entries(placed)) {
       const frame = atlas.frame(`${name}.png`);
+      assert.exists(frame?.data, `the data of the frame ${name}.png`);
       const {sourceSize} = frame.data;
-      const sprite = sprites.createSprite();
+      assert.exists(sourceSize, `the source size of the frame ${name}.png`);
+      const sprite = spawnSprite(sprites);
       sprite.setSize(sourceSize.w, sourceSize.h);
       sprite.setPosition(x, 0, 0);
       sprite.setFrame(frame);
@@ -82,11 +91,19 @@ describe('sprites — the frames of a free-tex-packer sheet', function () {
     const half = TARGET_SIZE / PIXELS_PER_UNIT / 2;
     const camera = new OrthographicCamera(-half, half, half, -half, 0.1, 100);
     camera.position.z = 10;
-    const pixels = await renderToPixels(display.renderer, scene, camera, target);
+    const pixels = await renderToPixels(renderer, scene, camera, target);
 
-    /** The color at the texel `(sx, sy)` of the source image — from its top left — of the sprite `name`. */
+    /**
+     * The color at the texel `(sx, sy)` of the source image — from its top left — of the sprite `name`.
+     *
+     * @param {keyof typeof placed} name
+     * @param {number} sx
+     * @param {number} sy
+     */
     const colorAt = (name, sx, sy) => {
-      const {w, h} = atlas.frame(`${name}.png`).data.sourceSize;
+      const sourceSize = atlas.frame(`${name}.png`)?.data?.sourceSize;
+      assert.exists(sourceSize, `the source size of the frame ${name}.png`);
+      const {w, h} = sourceSize;
       const x = placed[name] + sx - w / 2;
       const y = h / 2 - sy;
       const column = Math.floor(CENTER + x * PIXELS_PER_UNIT);
@@ -100,8 +117,8 @@ describe('sprites — the frames of a free-tex-packer sheet', function () {
         // gem holds the cells in reverse order and fills its image; hero lies 2 texels right and 1 down in its 9 × 9
         const gem = colorAt('gem', 2 * column + 1, 2 * row + 1);
         const hero = colorAt('hero', 2 + 2 * column + 1, 1 + 2 * row + 1);
-        expect(isNearColor(gem, CELLS[5 - cell]), `gem cell ${cell}: ${gem}`).to.be.true;
-        expect(isNearColor(hero, CELLS[cell]), `hero cell ${cell}: ${hero}`).to.be.true;
+        expect(isNearColor(gem, valueAt(CELLS, 5 - cell)), `gem cell ${cell}: ${gem}`).to.be.true;
+        expect(isNearColor(hero, valueAt(CELLS, cell)), `hero cell ${cell}: ${hero}`).to.be.true;
       }
     }
     // the trimmed margin of hero is empty: its top left texel of the source shows the clear color

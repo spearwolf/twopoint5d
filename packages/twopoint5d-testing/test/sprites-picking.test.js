@@ -1,4 +1,5 @@
-import {expect} from 'chai';
+/** @import {Camera, WebGPURenderer} from 'three/webgpu' */
+import {assert, expect} from 'chai';
 import {
   AtlasFrame,
   AxisBillboardPlacement,
@@ -26,6 +27,8 @@ import {
   makeColorTexture,
   makeContainer,
   release,
+  spawnSprite,
+  valueAt,
   withSilencedInfo,
 } from './helpers/fixtures.js';
 
@@ -44,7 +47,13 @@ const SwappedKind = defineSprite({
 });
 const AxisKind = defineSprite({base: QuadBase, features: [InstancePosition, AxisBillboardPlacement, QuadSize, TextureColor]});
 
-/** The pointer at the world point `(x, y, z)` as `camera` sees it. */
+/**
+ * The pointer at the world point `(x, y, z)` as `camera` sees it.
+ *
+ * @param {Camera} camera
+ * @param {number} x
+ * @param {number} y
+ */
 const pointerAt = (camera, x, y, z = 0) => {
   // project() reads the inverse of the world matrix, which lookAt() and a moved position leave stale
   camera.updateMatrixWorld();
@@ -53,25 +62,29 @@ const pointerAt = (camera, x, y, z = 0) => {
 };
 
 describe('sprites — picking', function () {
+  /** @type {Display} */
   let display;
+  /** @type {WebGPURenderer} */
+  let renderer;
+  /** @type {HTMLElement} */
   let host;
+  /** @type {SpritePicker} */
   let picker;
 
   beforeEach(async () => {
     host = makeContainer({width: 64, height: 64});
     display = new Display(host);
     await display.start();
-    picker = new SpritePicker(display.renderer);
+    assert.exists(display.renderer, 'the renderer of the display after start()');
+    renderer = display.renderer;
+    picker = new SpritePicker(renderer);
   });
 
   afterEach(() => {
     picker?.dispose();
-    picker = undefined;
     disposeKept();
     disposeDisplay(display);
-    display = undefined;
     host?.parentNode?.removeChild(host);
-    host = undefined;
   });
 
   // 8 world units across the view, the camera on +z looking along -z
@@ -84,15 +97,16 @@ describe('sprites — picking', function () {
   /**
    * Sprites of `kind` 2 units square at the positions given, drawn on a texture of `texels` (2 × 2 or 1 × 1).
    *
-   * @param {import('@spearwolf/twopoint5d').SpriteKind<any>} kind
-   * @param {number[][]} positions
-   * @param {Record<string, any>} [options] `texels`, `capacity` and the options of the sprites
+   * @template {{setSize(width: number, height: number): void, setPosition(x: number, y: number, z: number): void}} Api
+   * @param {import('@spearwolf/twopoint5d').SpriteKind<Api>} kind
+   * @param {[x: number, y: number, z: number][]} positions
+   * @param {{texels?: number[][], capacity?: number, grow?: boolean}} [options] `texels`, `capacity` and the options of the sprites
    */
   const makeSprites = (kind, positions, {texels = [WHITE], capacity = positions.length, ...options} = {}) => {
     const colorMap = keep(makeColorTexture(texels, texels.length === 4 ? 2 : 1, texels.length === 4 ? 2 : 1));
     const sprites = keep(new FeatureSprites(kind, {capacity, textures: {colorMap}, ...options}));
     const all = positions.map(([x, y, z]) => {
-      const sprite = sprites.createSprite();
+      const sprite = spawnSprite(sprites);
       sprite.setSize(2, 2);
       sprite.setPosition(x, y, z);
       return sprite;
@@ -128,8 +142,9 @@ describe('sprites — picking', function () {
     try {
       reversed = new Display(reversedHost, {reversedDepthBuffer: true});
       await reversed.start();
-      reversedPicker = new SpritePicker(reversed.renderer);
       const {renderer} = reversed;
+      assert.exists(renderer, 'the renderer of the display with a reversed depth buffer');
+      reversedPicker = new SpritePicker(renderer);
       if (reversed.isWebGPUBackend) {
         // WebGL 2 falls back to a plain depth buffer without EXT_clip_control (three 0.187.0, WebGLBackend.js)
         expect(renderer.reversedDepthBuffer, 'WebGPU takes a reversed depth buffer').to.be.true;
@@ -210,8 +225,8 @@ describe('sprites — picking', function () {
     const nothing = await picker.pick(camera, pointerAt(camera, 0, -3), [sprites]);
 
     expect(moved).to.be.true;
-    expect(left?.sprite === all[1] && left.index === 0, `the left sprite, now in slot 0: ${left?.index}`).to.be.true;
-    expect(right?.sprite === all[0] && right.index === 2, `the right sprite, now in slot 2: ${right?.index}`).to.be.true;
+    expect(left?.sprite === valueAt(all, 1) && left.index === 0, `the left sprite, now in slot 0: ${left?.index}`).to.be.true;
+    expect(right?.sprite === valueAt(all, 0) && right.index === 2, `the right sprite, now in slot 2: ${right?.index}`).to.be.true;
     expect(top?.sprite === all[2]).to.be.true;
     expect(nothing).to.be.undefined;
   });
@@ -231,19 +246,19 @@ describe('sprites — picking', function () {
     const list = [billboards.sprites, axis.sprites];
 
     const hits = [];
-    for (const [x, y, z] of [
+    for (const [x, y, z] of /** @type {[number, number, number][]} */ ([
       [-2, 1, 0],
       [2, 1, 0],
       [-2, 1, -3],
       [2, 1, -3],
-    ]) {
+    ])) {
       hits.push(await picker.pick(camera, pointerAt(camera, x, y, z), list));
     }
     const between = await picker.pick(camera, pointerAt(camera, 0, 1, 0), list);
 
     expect(hits[0]?.sprite === billboards.all[0], 'the left billboard').to.be.true;
     expect(hits[1]?.sprite === billboards.all[1], 'the right billboard').to.be.true;
-    expect(hits[2]?.sprite === axis.all[0] && hits[2].sprites === axis.sprites, 'the left axis billboard').to.be.true;
+    expect(hits[2]?.sprite === valueAt(axis.all, 0) && hits[2].sprites === axis.sprites, 'the left axis billboard').to.be.true;
     expect(hits[3]?.sprite === axis.all[1], 'the right axis billboard').to.be.true;
     expect(between, 'between the sprites').to.be.undefined;
   });
@@ -275,8 +290,9 @@ describe('sprites — picking', function () {
 
       const hit = await picker.pick(camera, pointerAt(camera, 2, 0), [sprites]);
 
+      assert.exists(sprites.spritePool, 'the pool of the grown sprites');
       expect(sprites.spritePool.capacity).to.equal(4);
-      expect(hit?.sprite === all[2] && hit.index === 2).to.be.true;
+      expect(hit?.sprite === valueAt(all, 2) && hit.index === 2).to.be.true;
     });
   });
 
@@ -288,7 +304,7 @@ describe('sprites — picking', function () {
 
       // the picker drew the first geometry; the growth replaces it
       const grown = [0, 2].map((x) => {
-        const sprite = sprites.createSprite();
+        const sprite = spawnSprite(sprites);
         sprite.setSize(2, 2);
         sprite.setPosition(x, 0, 0);
         return sprite;
@@ -300,33 +316,35 @@ describe('sprites — picking', function () {
       // drawn now, read back after a sort and a growth that move its slot
       const pending = picker.pick(camera, pointerAt(camera, -2, 0), [sprites]);
       const sorted = sprites.sortBy('x', {descending: true});
-      for (let i = 0; i < 2; i++) sprites.createSprite().setPosition(0, 3, 0);
+      for (let i = 0; i < 2; i++) spawnSprite(sprites).setPosition(0, 3, 0);
       sprites.update();
       const moved = await pending;
 
       expect(first?.sprite === all[0]).to.be.true;
+      assert.exists(sprites.spritePool, 'the pool of the grown sprites');
       expect(sprites.spritePool.capacity).to.equal(8);
-      expect(afterGrowth?.sprite === grown[1] && afterGrowth.index === 2, `after the growth: ${afterGrowth?.index}`).to.be.true;
+      expect(afterGrowth?.sprite === valueAt(grown, 1) && afterGrowth.index === 2, `after the growth: ${afterGrowth?.index}`).to
+        .be.true;
       expect(oldOne?.sprite === all[0]).to.be.true;
       expect(sorted).to.be.true;
-      expect(moved?.sprite === all[0] && moved.index === 0, 'the handle drawn, slot 0 at the draw').to.be.true;
+      expect(moved?.sprite === valueAt(all, 0) && moved.index === 0, 'the handle drawn, slot 0 at the draw').to.be.true;
       expect(sprites.spritePool.getVO(0) === all[0], 'the sort moved it').to.be.false;
-      expect(sprites.spritePool.containsVO(all[0])).to.be.true;
+      expect(sprites.spritePool.containsVO(valueAt(all, 0))).to.be.true;
     });
   });
 
   it('lets the geometry a growth replaced go, without another pick', async function () {
     // Firefox and WebKit have no gc() to call, and only the collector sees a geometry that stays reachable
     if (typeof globalThis.gc !== 'function') this.skip();
-    const {renderer} = display;
     const camera = makeFlatCamera();
     const old = await withSilencedInfo(async () => {
       const {sprites} = makeSprites(FlatKind, [[-2, 0, 0]], {capacity: 1, grow: true});
       const hit = await picker.pick(camera, pointerAt(camera, -2, 0), [sprites]);
       expect(hit, 'the pick drew the geometry').to.not.be.undefined;
+      assert.exists(sprites.geometry, 'the geometry of the sprites');
       const ref = new WeakRef(sprites.geometry);
       // the growth disposes the geometry the pick mesh draws
-      sprites.createSprite();
+      spawnSprite(sprites);
       sprites.update();
       return ref;
     });
@@ -368,14 +386,14 @@ describe('sprites — picking', function () {
   it('picks a nine-slice panel by its corners as drawn, not as the frame stretched', async () => {
     const camera = makeFlatCamera();
     const back = makeSprites(FlatKind, [[0, 0, 0]]);
-    back.all[0].setSize(6, 6);
+    valueAt(back.all, 0).setSize(6, 6);
     back.sprites.update();
     // a frame of 4 × 4 texels whose top left texel is transparent, its border one texel: the panel of
     // 4 × 4 units keeps that texel 1 unit square in its corner, where a stretched frame would make it 2
     const texels = Array.from({length: 16}, (_, i) => (i === 0 ? CLEAR : WHITE));
     const colorMap = keep(makeColorTexture(texels, 4, 4));
     const panels = keep(new FeatureSprites(PanelKind, {capacity: 1, textures: {colorMap}}));
-    const panel = panels.createSprite();
+    const panel = spawnSprite(panels);
     panel.setTexCoords(0, 0, 1, 1);
     panel.setSliceInsets(1, 1, 1, 1);
     panel.setSize(4, 4);
@@ -408,7 +426,7 @@ describe('sprites — picking', function () {
     keep(colorMap);
     keep(palette);
     const swapped = keep(new FeatureSprites(SwappedKind, {capacity: 1, textures: {colorMap, palette}}));
-    const sprite = swapped.createSprite();
+    const sprite = spawnSprite(swapped);
     sprite.setSize(2, 2);
     sprite.setPosition(0, 0, 1);
     sprite.paletteRow = 1;
@@ -428,6 +446,7 @@ describe('sprites — picking', function () {
       [0, 0, 1],
     ]);
     const [back, front] = all;
+    assert.exists(front, 'the front sprite');
     front.fade = 0;
     sprites.update();
 
@@ -474,7 +493,7 @@ describe('sprites — picking', function () {
 
   it('builds nothing more over 50 picks of a mesh under a ClippingGroup', async () => {
     const memory = () => {
-      const {textures, renderTargets, uniformBuffers, programs, geometries, attributes} = display.renderer.info.memory;
+      const {textures, renderTargets, uniformBuffers, programs, geometries, attributes} = renderer.info.memory;
       return {textures, renderTargets, uniformBuffers, programs, geometries, attributes};
     };
     const camera = makeFlatCamera();
@@ -492,7 +511,6 @@ describe('sprites — picking', function () {
   });
 
   it('leaves the renderer as it found it', async () => {
-    const renderer = display.renderer;
     const camera = makeFlatCamera();
     const {sprites} = makeSprites(FlatKind, [[0, 0, 0]]);
     renderer.setClearColor(0x336699, 0.75);
@@ -514,13 +532,14 @@ describe('sprites — picking', function () {
 
   it('builds nothing more over 50 picks, and gives back what it built with the mesh and with dispose()', async () => {
     const memory = () => {
-      const {textures, renderTargets, uniformBuffers, programs, geometries, attributes} = display.renderer.info.memory;
+      const {textures, renderTargets, uniformBuffers, programs, geometries, attributes} = renderer.info.memory;
       return {textures, renderTargets, uniformBuffers, programs, geometries, attributes};
     };
     const camera = makeFlatCamera();
     // not drawn on the screen: the only render objects of the sprites are the ones of the pick
     const {sprites} = makeSprites(FlatKind, [[0, 0, 0]]);
     const colorMap = sprites.getTexture('colorMap');
+    assert.exists(colorMap, 'the color map of the sprites');
     const before = memory();
 
     await picker.pick(camera, pointerAt(camera, 0, 0), [sprites]);
@@ -538,9 +557,9 @@ describe('sprites — picking', function () {
       attributes: before.attributes,
     });
 
+    // released here, so that the count below is read without it; the dispose() of the afterEach does
+    // nothing on a disposed picker
     picker.dispose();
-    // released here, not a second time by the afterEach
-    picker = undefined;
     expect(memory().renderTargets, 'once the picker is disposed').to.equal(before.renderTargets);
 
     // the color map is the caller's

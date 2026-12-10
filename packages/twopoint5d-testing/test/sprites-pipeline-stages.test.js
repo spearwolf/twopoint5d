@@ -1,4 +1,5 @@
-import {expect} from 'chai';
+/** @import {Node, WebGPURenderer} from 'three/webgpu' */
+import {assert, expect} from 'chai';
 import {
   AnimatedFrames,
   AtlasFrame,
@@ -39,6 +40,8 @@ import {
   readsTopDown,
   renderToPixels,
   rgbAt,
+  spawnSprite,
+  valueAt,
 } from './helpers/fixtures.js';
 
 // The features below are no features of the library: they prove that the frame stages, the uv
@@ -55,18 +58,9 @@ const TARGET_SIZE = 64;
  * }>} NineSliceFeature
  */
 
-/**
- * An attribute of the kind as a TSL vector: the typed `attribute<T>()` of a stage context takes a
- * type argument JavaScript cannot write.
- *
- * @param {import('@spearwolf/twopoint5d').SpriteFrameContext} ctx
- * @param {string} name
- * @returns {any}
- */
-const vectorAttribute = (ctx, name) => ctx.attribute(name);
-
 // 1 for a flag of 1, 0 for a flag of 0: mixes without a branch
-const flagged = (from, to, flag) => mix(from, to, flag);
+const flagged = (/** @type {Node<'float'>} */ from, /** @type {Node<'float'>} */ to, /** @type {Node<'float'>} */ flag) =>
+  mix(from, to, flag);
 
 /** A mirror of the drawn image in a frame stage: `s` and `s + u` swap, and so do the trim margins left and right. */
 const Flip = /** @type {FlipFeature} */ (
@@ -81,10 +75,9 @@ const Flip = /** @type {FlipFeature} */ (
     frameStage: {
       order: FrameOrder.Flip,
       transform: (frame, ctx) => {
-        const flip = vectorAttribute(ctx, 'flip');
-        /** @type {any} */
+        /** @type {Node<'vec2'>} */
+        const flip = ctx.attribute('flip');
         const c = frame.texCoords;
-        /** @type {any} */
         const trim = frame.trim ?? vec4(0, 0, 0, 0);
         const texCoords = vec4(
           add(c.x, mul(c.z, flip.x)),
@@ -108,7 +101,7 @@ const Flip = /** @type {FlipFeature} */ (
 );
 
 // 1 where `value` is `line`, 0 elsewhere — for the whole numbers round() answers
-const onLine = (value, line) => sub(1, min(abs(sub(value, line)), 1));
+const onLine = (/** @type {Node<'float'>} */ value, /** @type {number} */ line) => sub(1, min(abs(sub(value, line)), 1));
 
 /**
  * A nine-slice on gridBase({columns: 3, rows: 3}): the inner grid lines of the position move to
@@ -130,11 +123,13 @@ const NineSlice = /** @type {NineSliceFeature} */ (
     local: {
       order: LocalOrder.Scale - 20,
       transform: (position, ctx) => {
-        const uv = vectorAttribute(ctx, 'uv');
-        const insets = vectorAttribute(ctx, 'sliceInsets');
-        /** @type {any} */
-        const size = max(vectorAttribute(ctx, 'quadSize'), vec2(1e-6, 1e-6));
-        /** @type {any} */
+        /** @type {Node<'vec2'>} */
+        const uv = ctx.attribute('uv');
+        /** @type {Node<'vec4'>} */
+        const insets = ctx.attribute('sliceInsets');
+        /** @type {Node<'vec2'>} */
+        const quadSize = ctx.attribute('quadSize');
+        const size = max(quadSize, vec2(1e-6, 1e-6));
         const line = round(mul(uv, 3));
         // the unit quad of the default baseArgs: a vertex lies uv away from the top left
         const left = sub(position.x, uv.x);
@@ -159,14 +154,14 @@ const NineSlice = /** @type {NineSliceFeature} */ (
     uv: {
       order: UvOrder.Slice,
       transform: (uv, ctx) => {
-        /** @type {any} */
         const size = ctx.textureSize('colorMap');
         const drawn = mix(size.xy, size.yx, step(0.5, ctx.frame.flipDiagonal ?? float(0)));
-        /** @type {any} */
-        const pixels = max(mul(abs(/** @type {any} */ (ctx.frame.texCoords).zw), drawn), vec2(1, 1));
-        const insets = vectorAttribute(ctx, 'sliceInsets');
-        /** @type {any} */
-        const line = round(mul(vectorAttribute(ctx, 'uv'), 3));
+        const pixels = max(mul(abs(ctx.frame.texCoords.zw), drawn), vec2(1, 1));
+        /** @type {Node<'vec4'>} */
+        const insets = ctx.attribute('sliceInsets');
+        /** @type {Node<'vec2'>} */
+        const baseUv = ctx.attribute('uv');
+        const line = round(mul(baseUv, 3));
         const u = add(
           uv.x,
           add(
@@ -194,7 +189,11 @@ const Bob = defineFeature({
   uniforms: {time: {value: 0, shared: true}},
   mesh: {
     order: MeshOrder.Offset,
-    transform: (position, {uniform}) => add(position, vec3(0, /** @type {any} */ (uniform('time')), 0)),
+    transform: (position, {uniform}) => {
+      /** @type {Node<'float'>} */
+      const time = uniform('time');
+      return add(position, vec3(0, time, 0));
+    },
   },
 });
 
@@ -204,7 +203,6 @@ const SizeColor = defineFeature({
   color: {
     order: ColorOrder.Pass + 10,
     transform: (_color, {textureSize}) => {
-      /** @type {any} */
       const measures = div(textureSize('colorMap'), 255);
       return vec4(measures, 0, 1);
     },
@@ -227,36 +225,45 @@ const BobKind = defineSprite({
   base: QuadBase,
   features: [InstancePosition, FlatPlacement, QuadSize, AnimatedFrames, TextureColor, Bob],
 });
+/**
+ * @param {Uint8Array} pixels
+ * @param {number} pixelsPerUnit
+ * @param {boolean} topDown
+ * @param {number} x
+ * @param {number} y
+ * @param {number} columns
+ * @param {number} rows
+ */
 const cellColors = (pixels, pixelsPerUnit, topDown, x, y, columns, rows) =>
   cellColorsOf(pixels, TARGET_SIZE, pixelsPerUnit, topDown, x, y, columns, rows);
 
 describe('sprites — the pipeline stages carry flip and nine-slice', function () {
-  /** @type {Display | undefined} */
+  /** @type {Display} */
   let display;
-  /** @type {HTMLElement | undefined} */
+  /** @type {WebGPURenderer} */
+  let renderer;
+  /** @type {HTMLElement} */
   let host;
-  /** @type {RenderTarget | undefined} */
+  /** @type {RenderTarget} */
   let target;
 
   beforeEach(async () => {
     host = makeContainer();
     display = new Display(host);
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
+    renderer = display.renderer;
     target = new RenderTarget(TARGET_SIZE, TARGET_SIZE);
   });
 
   afterEach(() => {
     disposeKept();
     target?.dispose();
-    target = undefined;
     disposeDisplay(display);
-    display = undefined;
-    if (host && host.parentNode) {
-      host.parentNode.removeChild(host);
-    }
-    host = undefined;
+    host?.parentNode?.removeChild(host);
   });
 
+  /** @param {number} pixelsPerUnit */
   function makeCamera(pixelsPerUnit) {
     const half = TARGET_SIZE / pixelsPerUnit / 2;
     const camera = new OrthographicCamera(-half, half, half, -half, 0.1, 100);
@@ -264,11 +271,15 @@ describe('sprites — the pipeline stages carry flip and nine-slice', function (
     return camera;
   }
 
+  /**
+   * @param {import('three/webgpu').Object3D & {update(): void}} sprites
+   * @param {number} pixelsPerUnit
+   */
   async function render(sprites, pixelsPerUnit) {
     const scene = new Scene();
     scene.add(sprites);
     sprites.update();
-    return renderToPixels(display.renderer, scene, makeCamera(pixelsPerUnit), target);
+    return renderToPixels(renderer, scene, makeCamera(pixelsPerUnit), target);
   }
 
   describe('a flip frame stage', () => {
@@ -285,6 +296,7 @@ describe('sprites — the pipeline stages carry flip and nine-slice', function (
       keep(texture);
       const [atlas] = TexturePackerJson.parse(json);
       const sprites = keep(new FeatureSprites(FlipKind, {capacity: 8, textures: {colorMap: texture}}));
+      /** @type {[number, number][]} */
       const flips = [
         [0, 0],
         [1, 0],
@@ -293,21 +305,27 @@ describe('sprites — the pipeline stages carry flip and nine-slice', function (
       ];
       flips.forEach(([flipX, flipY], i) => {
         ['upright', 'turned'].forEach((name, j) => {
-          const sprite = sprites.createSprite();
+          const sprite = spawnSprite(sprites);
           sprite.setSize(3, 2);
           sprite.setPosition(-6 + i * 4, j === 0 ? 3 : -3, 0);
-          sprite.setFrame(atlas.frame(name));
+          const frame = atlas.frame(name);
+          assert.exists(frame, `the frame ${name}`);
+          sprite.setFrame(frame);
           sprite.flipX = flipX;
           sprite.flipY = flipY;
         });
       });
 
       const pixels = await render(sprites, PPU);
-      const topDown = await readsTopDown(display.renderer, target);
+      const topDown = await readsTopDown(renderer, target);
 
       for (const [j, name] of ['upright', 'turned'].entries()) {
         const y = j === 0 ? 3 : -3;
         const [plain, flippedX, flippedY, flippedXY] = flips.map((_, i) => cellColors(pixels, PPU, topDown, -6 + i * 4, y, 3, 2));
+        assert.exists(plain, 'the cells of the plain sprite');
+        assert.exists(flippedX, 'the cells of the sprite flipped along x');
+        assert.exists(flippedY, 'the cells of the sprite flipped along y');
+        assert.exists(flippedXY, 'the cells of the sprite flipped along both');
         expectSameCells(flippedX, mirroredX(plain), `the ${name} frame flipped along x`);
         expectSameCells(flippedY, mirroredY(plain), `the ${name} frame flipped along y`);
         expectSameCells(flippedXY, mirroredY(mirroredX(plain)), `the ${name} frame flipped along both`);
@@ -319,11 +337,18 @@ describe('sprites — the pipeline stages carry flip and nine-slice', function (
       keep(texture);
       const [atlas] = TexturePackerJson.parse(json);
       const sprites = keep(new FeatureSprites(FlipKind, {capacity: 4, textures: {colorMap: texture}}));
-      const place = (name, x, y, flipX) => {
-        const sprite = sprites.createSprite();
+      const place = (
+        /** @type {string} */ name,
+        /** @type {number} */ x,
+        /** @type {number} */ y,
+        /** @type {number} */ flipX,
+      ) => {
+        const sprite = spawnSprite(sprites);
         sprite.setSize(5, 4);
         sprite.setPosition(x, y, 0);
-        sprite.setFrame(atlas.frame(name));
+        const frame = atlas.frame(name);
+        assert.exists(frame, `the frame ${name}`);
+        sprite.setFrame(frame);
         sprite.flipX = flipX;
       };
       place('reference', -4, 4, 0);
@@ -332,7 +357,7 @@ describe('sprites — the pipeline stages carry flip and nine-slice', function (
       place('trimmed-turned', 4, -4, 1);
 
       const pixels = await render(sprites, PPU);
-      const topDown = await readsTopDown(display.renderer, target);
+      const topDown = await readsTopDown(renderer, target);
 
       const reference = cellColors(pixels, PPU, topDown, -4, 4, 5, 4);
       const flipped = cellColors(pixels, PPU, topDown, 4, 4, 5, 4);
@@ -346,12 +371,16 @@ describe('sprites — the pipeline stages carry flip and nine-slice', function (
       keep(texture);
       const [atlas] = TexturePackerJson.parse(json);
       const anims = new FrameBasedAnimations();
-      anims.add('upright', 1, [atlas.frame('upright').coords]);
-      anims.add('turned', 1, [atlas.frame('turned').coords]);
+      const upright = atlas.frame('upright');
+      assert.exists(upright, 'the frame upright');
+      const turned = atlas.frame('turned');
+      assert.exists(turned, 'the frame turned');
+      anims.add('upright', 1, [upright.coords]);
+      anims.add('turned', 1, [turned.coords]);
       const animsMap = keep(anims.bakeDataTexture());
       const sprites = keep(new FeatureSprites(AnimatedFlipKind, {capacity: 3, textures: {colorMap: texture, animsMap}}));
-      const place = (name, x, flipX) => {
-        const sprite = sprites.createSprite();
+      const place = (/** @type {string} */ name, /** @type {number} */ x, /** @type {number} */ flipX) => {
+        const sprite = spawnSprite(sprites);
         sprite.setSize(3, 2);
         sprite.setPosition(x, 0, 0);
         sprite.animId = anims.animId(name);
@@ -362,7 +391,7 @@ describe('sprites — the pipeline stages carry flip and nine-slice', function (
       place('turned', 5, 1);
 
       const pixels = await render(sprites, PPU);
-      const topDown = await readsTopDown(display.renderer, target);
+      const topDown = await readsTopDown(renderer, target);
 
       const mirrored = mirroredX(cellColors(pixels, PPU, topDown, -5, 0, 3, 2));
       expectSameCells(cellColors(pixels, PPU, topDown, 0, 0, 3, 2), mirrored, 'the animated upright frame flipped');
@@ -384,7 +413,7 @@ describe('sprites — the pipeline stages carry flip and nine-slice', function (
       [255, 128, 0, 255],
       [128, 0, 255, 255],
     ];
-    const blockAt = (column, row) => BLOCKS[row * 3 + column];
+    const blockAt = (/** @type {number} */ column, /** @type {number} */ row) => valueAt(BLOCKS, row * 3 + column);
 
     function makeBlocks() {
       const texels = [];
@@ -396,25 +425,42 @@ describe('sprites — the pipeline stages carry flip and nine-slice', function (
      * The block a point of a sprite `width × height` units large at the origin shows, `(x, y)` in units
      * from its top left: the border is 3 units on every side, the middle stretches.
      */
-    const expectedBlock = (x, y, width, height) => {
-      const band = (value, size) => (value < 3 ? 0 : value < size - 3 ? 1 : 2);
+    const expectedBlock = (
+      /** @type {number} */ x,
+      /** @type {number} */ y,
+      /** @type {number} */ width,
+      /** @type {number} */ height,
+    ) => {
+      const band = (/** @type {number} */ value, /** @type {number} */ size) => (value < 3 ? 0 : value < size - 3 ? 1 : 2);
       return blockAt(band(x, width), band(y, height));
     };
 
-    /** @param {[left: number, top: number, right: number, bottom: number]} insets */
+    /**
+     * @param {number} width
+     * @param {number} height
+     * @param {[left: number, top: number, right: number, bottom: number]} insets
+     */
     async function renderPanel(width, height, insets) {
       const colorMap = keep(makeBlocks());
       const sprites = keep(new FeatureSprites(NineSliceKind, {capacity: 1, textures: {colorMap}}));
-      const sprite = sprites.createSprite();
+      const sprite = spawnSprite(sprites);
       sprite.setSize(width, height);
       sprite.setTexCoords(0, 0, 1, 1);
       sprite.setSliceInsets(...insets);
       const pixels = await render(sprites, PPU);
-      const topDown = await readsTopDown(display.renderer, target);
+      const topDown = await readsTopDown(renderer, target);
       return {pixels, topDown};
     }
 
-    /** The color of the panel at `(x, y)` units from its top left. */
+    /**
+     * The color of the panel at `(x, y)` units from its top left.
+     *
+     * @param {{pixels: Uint8Array, topDown: boolean}} panel
+     * @param {number} width
+     * @param {number} height
+     * @param {number} x
+     * @param {number} y
+     */
     const colorOfPanel = ({pixels, topDown}, width, height, x, y) => {
       const center = TARGET_SIZE / 2;
       const column = Math.floor(center + (x - width / 2) * PPU);
@@ -422,10 +468,10 @@ describe('sprites — the pipeline stages carry flip and nine-slice', function (
       return rgbAt(pixels, TARGET_SIZE, column, topDown ? fromTop : TARGET_SIZE - 1 - fromTop);
     };
 
-    for (const [width, height] of [
+    for (const [width, height] of /** @type {[number, number][]} */ ([
       [12, 12],
       [18, 9],
-    ]) {
+    ])) {
       it(`keeps the border of a 9 × 9 frame at 3 units on a panel of ${width} × ${height}`, async function () {
         const panel = await renderPanel(width, height, [3, 3, 3, 3]);
 
@@ -435,8 +481,8 @@ describe('sprites — the pipeline stages carry flip and nine-slice', function (
         for (const y of rows) {
           for (const x of points) {
             const expected = expectedBlock(x, y, width, height);
-            expect(colorOfPanel(panel, width, height, x, y), `the panel at (${x}, ${y})`).to.satisfy((c) =>
-              isNearColor(c, expected, 3),
+            expect(colorOfPanel(panel, width, height, x, y), `the panel at (${x}, ${y})`).to.satisfy(
+              (/** @type {number[]} */ c) => isNearColor(c, expected, 3),
             );
           }
         }
@@ -447,8 +493,8 @@ describe('sprites — the pipeline stages carry flip and nine-slice', function (
       const panel = await renderPanel(18, 9, [0, 0, 0, 0]);
 
       // the plain stretch puts the first edge of the middle block 6 units in
-      expect(colorOfPanel(panel, 18, 9, 4.5, 4.5)).to.satisfy((c) => isNearColor(c, blockAt(0, 1), 3));
-      expect(colorOfPanel(panel, 18, 9, 7.5, 4.5)).to.satisfy((c) => isNearColor(c, blockAt(1, 1), 3));
+      expect(colorOfPanel(panel, 18, 9, 4.5, 4.5)).to.satisfy((/** @type {number[]} */ c) => isNearColor(c, blockAt(0, 1), 3));
+      expect(colorOfPanel(panel, 18, 9, 7.5, 4.5)).to.satisfy((/** @type {number[]} */ c) => isNearColor(c, blockAt(1, 1), 3));
     });
 
     it('is refused by its checkKind on a base other than the 3 × 3 grid', () => {
@@ -466,10 +512,11 @@ describe('sprites — the pipeline stages carry flip and nine-slice', function (
       const PPU = 4;
       const colorMap = keep(makeColorTexture([[255, 255, 255, 255]], 1, 1));
       const sprites = keep(new FeatureSprites(BobKind, {capacity: 1, textures: {colorMap}}));
-      const sprite = sprites.createSprite();
+      const sprite = spawnSprite(sprites);
       sprite.setSize(2, 2);
 
-      const rowsLit = (pixels) => {
+      const rowsLit = (/** @type {Uint8Array} */ pixels) => {
+        /** @type {number[]} */
         const rows = [];
         for (let y = 0; y < TARGET_SIZE; y++)
           if (!isNearColor(rgbAt(pixels, TARGET_SIZE, TARGET_SIZE / 2, y), [0, 0, 0])) rows.push(y);
@@ -483,7 +530,7 @@ describe('sprites — the pipeline stages carry flip and nine-slice', function (
 
       expect(still).to.have.lengthOf(8);
       expect(moved).to.have.lengthOf(8);
-      expect(Math.abs(moved[0] - still[0]), 'the sprite moved by 3 units of 4 pixels').to.equal(12);
+      expect(Math.abs(valueAt(moved, 0) - valueAt(still, 0)), 'the sprite moved by 3 units of 4 pixels').to.equal(12);
     });
   });
 
@@ -495,7 +542,7 @@ describe('sprites — the pipeline stages carry flip and nine-slice', function (
       const texture = new Texture();
       return {
         texture,
-        arrive(width, height) {
+        arrive(/** @type {number} */ width, /** @type {number} */ height) {
           const canvas = document.createElement('canvas');
           canvas.width = width;
           canvas.height = height;
@@ -505,7 +552,7 @@ describe('sprites — the pipeline stages carry flip and nine-slice', function (
       };
     };
 
-    const centerColor = (pixels) => rgbAt(pixels, TARGET_SIZE, TARGET_SIZE / 2, TARGET_SIZE / 2);
+    const centerColor = (/** @type {Uint8Array} */ pixels) => rgbAt(pixels, TARGET_SIZE, TARGET_SIZE / 2, TARGET_SIZE / 2);
 
     it('follows an image that arrives after setTexture(), and a texture swapped in', async function () {
       const kind = defineSprite({base: QuadBase, features: [InstancePosition, FlatPlacement, QuadSize, TextureColor, SizeColor]});
@@ -514,7 +561,7 @@ describe('sprites — the pipeline stages carry flip and nine-slice', function (
       keep(late.texture);
       keep(other.texture);
       const sprites = keep(new FeatureSprites(kind, {capacity: 1, textures: {colorMap: late.texture}}));
-      sprites.createSprite().setSize(4, 4);
+      spawnSprite(sprites).setSize(4, 4);
 
       await render(sprites, PPU);
       late.arrive(7, 3);
@@ -523,8 +570,12 @@ describe('sprites — the pipeline stages carry flip and nine-slice', function (
       sprites.setTexture('colorMap', other.texture);
       const swapped = centerColor(await render(sprites, PPU));
 
-      expect(arrived, 'the measures of the image that arrived').to.satisfy((c) => isNearColor(c, [7, 3, 0], 0));
-      expect(swapped, 'the measures of the texture swapped in').to.satisfy((c) => isNearColor(c, [5, 9, 0], 0));
+      expect(arrived, 'the measures of the image that arrived').to.satisfy((/** @type {number[]} */ c) =>
+        isNearColor(c, [7, 3, 0], 0),
+      );
+      expect(swapped, 'the measures of the texture swapped in').to.satisfy((/** @type {number[]} */ c) =>
+        isNearColor(c, [5, 9, 0], 0),
+      );
     });
 
     it('follows an image that arrives later in the material of a pass', async function () {
@@ -538,14 +589,15 @@ describe('sprites — the pipeline stages carry flip and nine-slice', function (
           passes: [definePass({name: 'size', features: [SizeColor]})],
         }),
       );
+      assert.exists(sprites.material, 'the material of the sprites');
       sprites.material.visible = false;
-      sprites.createSprite().setSize(4, 4);
+      spawnSprite(sprites).setSize(4, 4);
 
       await render(sprites, PPU);
       late.arrive(6, 2);
       const arrived = centerColor(await render(sprites, PPU));
 
-      expect(arrived).to.satisfy((c) => isNearColor(c, [6, 2, 0], 0));
+      expect(arrived).to.satisfy((/** @type {number[]} */ c) => isNearColor(c, [6, 2, 0], 0));
     });
   });
 });

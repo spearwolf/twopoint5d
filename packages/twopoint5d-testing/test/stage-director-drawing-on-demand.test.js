@@ -1,4 +1,4 @@
-import {expect} from 'chai';
+import {assert, expect} from 'chai';
 import {Display, StageDirector, crossfade} from '@spearwolf/twopoint5d';
 import {Color} from 'three/webgpu';
 import {
@@ -9,6 +9,7 @@ import {
   makeContainer,
   makeFilledStage,
   pageScreenshot,
+  valueAt,
 } from './helpers/fixtures.js';
 
 const WIDTH = 320;
@@ -27,8 +28,11 @@ const TOLERANCE = 6;
 
 // the middle of the picture, where the base square stands, and a point only the shifted square of
 // the top layer covers
+/** @type {[number, number]} */
 const MIDDLE = [WIDTH >> 1, HEIGHT >> 1];
+/** @type {[number, number]} */
 const TOP_ONLY = [220, HEIGHT >> 1];
+/** @type {[number, number]} */
 const CORNER = [8, 8];
 
 /**
@@ -37,9 +41,9 @@ const CORNER = [8, 8];
  * compositor shows — are compared, under every launcher.
  */
 describe('StageDirector — drawing on demand shows the picture of a director that draws every frame', function () {
-  /** @type {Display | undefined} */
+  /** @type {Display} */
   let display;
-  /** @type {HTMLElement | undefined} */
+  /** @type {HTMLElement} */
   let host;
   /** @type {StageDirector | undefined} */
   let director;
@@ -49,12 +53,14 @@ describe('StageDirector — drawing on demand shows the picture of a director th
     director = undefined;
     disposeKept();
     disposeDisplay(display);
-    display = undefined;
     host?.remove();
-    host = undefined;
   });
 
-  /** Lets `count` frames of the display pass. */
+  /**
+   * Lets `count` frames of the display pass.
+   *
+   * @param {number} count
+   */
   async function passFrames(count) {
     for (let i = 0; i < count; i++) await display.nextFrame();
   }
@@ -91,9 +97,9 @@ describe('StageDirector — drawing on demand shows the picture of a director th
     return image;
   }
 
-  const at = (/** @type {ImageData} */ image, /** @type {number[]} */ [x, y]) => {
+  const at = (/** @type {ImageData} */ image, /** @type {[number, number]} */ [x, y]) => {
     const i = (y * image.width + x) * 4;
-    return [image.data[i], image.data[i + 1], image.data[i + 2]];
+    return [valueAt(image.data, i), valueAt(image.data, i + 1), valueAt(image.data, i + 2)];
   };
 
   const expectColor = (/** @type {number[]} */ rgb, /** @type {number[]} */ expected, /** @type {string} */ what) => {
@@ -118,17 +124,21 @@ describe('StageDirector — drawing on demand shows the picture of a director th
     const image = await shown();
     const drawsAfter = parts.director.frames.draws;
     // the stack and the director go before the next picture is made
+    assert.exists(director, 'the director of this picture');
     director.dispose();
     director = undefined;
     disposeKept();
     disposeDisplay(display);
-    display = undefined;
     host.remove();
-    host = undefined;
     return {image, drawsAfterSettling: drawsAfter - draws, drawing};
   }
 
-  /** The picture of both ways of drawing, which must be the same; the on-demand one stood still. */
+  /**
+   * The picture of both ways of drawing, which must be the same; the on-demand one stood still.
+   *
+   * @param {Parameters<typeof pictureOf>[1]} layers
+   * @param {Parameters<typeof pictureOf>[2]} scenario
+   */
   async function bothPictures(layers, scenario) {
     const continuous = await pictureOf('continuous', layers, scenario);
     const onDemand = await pictureOf('on-demand', layers, scenario);
@@ -176,6 +186,7 @@ describe('StageDirector — drawing on demand shows the picture of a director th
         d.freeze(top.stage);
         await passFrames(5);
         // a frozen layer shows its picture from memory, whatever happens to its material
+        assert.exists(top.material, 'the material of the top square');
         top.material.color.set(css(BLUE));
         d.frames.invalidate();
       });
@@ -223,6 +234,7 @@ describe('StageDirector — drawing on demand shows the picture of a director th
       'StageDirector: on-demand drawing skipped a frame although layer "base" changed; report it from a frame step or call invalidate()';
     try {
       // a drawn frame took its reference; the change below is nobody's report
+      assert.exists(base.material, 'the material of the base square');
       base.material.color.set(css(BLUE));
       // the read-back is asynchronous: frames, a bounded number of them
       for (let i = 0; i < 300 && !warnings.some(([text]) => text === expected); i++) await passFrames(1);

@@ -1,4 +1,4 @@
-import {expect} from 'chai';
+import {assert, expect} from 'chai';
 import {
   AnimatedSpriteKind,
   Display,
@@ -19,7 +19,12 @@ import {
   makeSheetWithTurnedCopy,
   renderToPixels,
   rgbAt,
+  spawnSprite,
+  spawnVO,
+  valueAt,
 } from './helpers/fixtures.js';
+
+/** @import {WebGPURenderer} from 'three/webgpu' */
 
 // 8 world units across 64 pixels: one unit is 8 pixels
 const TARGET_SIZE = 64;
@@ -44,7 +49,8 @@ const TURNED_X = 2;
  * relative to that middle — so the two sprites are compared cell by cell, whichever way a backend
  * orders the rows it reads back.
  */
-function cellColors(pixels, spriteX) {
+function cellColors(/** @type {ArrayLike<number>} */ pixels, /** @type {number} */ spriteX) {
+  /** @type {[number, number, number][]} */
   const colors = [];
   for (let row = 0; row < IMAGE_HEIGHT; row++) {
     for (let column = 0; column < IMAGE_WIDTH; column++) {
@@ -59,35 +65,34 @@ function cellColors(pixels, spriteX) {
 }
 
 /** Whether no two of the colors lie within the tolerance of {@link isNearColor} of each other. */
-function allDifferent(colors) {
+function allDifferent(/** @type {[number, number, number][]} */ colors) {
   return colors.every((a, i) => colors.every((b, j) => i === j || !isNearColor(a, b)));
 }
 
 describe('sprites — a rotated TexturePacker frame is drawn upright', function () {
-  /** @type {Display | undefined} */
+  /** @type {Display} */
   let display;
-  /** @type {HTMLElement | undefined} */
+  /** @type {WebGPURenderer} */
+  let renderer;
+  /** @type {HTMLElement} */
   let host;
-  /** @type {RenderTarget | undefined} */
+  /** @type {RenderTarget} */
   let target;
 
   beforeEach(async () => {
     host = makeContainer();
     display = new Display(host);
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
+    renderer = display.renderer;
     target = new RenderTarget(TARGET_SIZE, TARGET_SIZE);
   });
 
   afterEach(() => {
     disposeKept();
     target?.dispose();
-    target = undefined;
     disposeDisplay(display);
-    display = undefined;
-    if (host && host.parentNode) {
-      host.parentNode.removeChild(host);
-    }
-    host = undefined;
+    host?.parentNode?.removeChild(host);
   });
 
   function makeCamera() {
@@ -98,14 +103,14 @@ describe('sprites — a rotated TexturePacker frame is drawn upright', function 
   }
 
   /** Checks the six cells of the turned sprite against those of the upright one. */
-  function expectSameCells(pixels) {
+  function expectSameCells(/** @type {ArrayLike<number>} */ pixels) {
     const upright = cellColors(pixels, UPRIGHT_X);
     const turned = cellColors(pixels, TURNED_X);
 
     expect(upright, 'the six cells of the upright sprite, all different').to.satisfy(allDifferent);
     turned.forEach((rgb, i) => {
-      expect(rgb, `cell ${i} of the turned sprite, against ${upright[i]} of the upright one`).to.satisfy((c) =>
-        isNearColor(c, upright[i]),
+      expect(rgb, `cell ${i} of the turned sprite, against ${upright[i]} of the upright one`).to.satisfy(
+        (/** @type {number[]} */ c) => isNearColor(c, valueAt(upright, i)),
       );
     });
   }
@@ -119,21 +124,25 @@ describe('sprites — a rotated TexturePacker frame is drawn upright', function 
     const sprites = keep(new FeatureSprites(TexturedSpriteKind, {capacity: 2, textures: {colorMap: texture}}));
     sprites.frustumCulled = false;
 
-    const upright = sprites.createSprite();
+    const upright = spawnSprite(sprites);
     upright.setSize(IMAGE_WIDTH, IMAGE_HEIGHT);
     upright.setPosition(UPRIGHT_X, 0, 0);
-    upright.setFrame(atlas.frame('upright'));
+    const uprightFrame = atlas.frame('upright');
+    assert.exists(uprightFrame, 'the frame "upright"');
+    upright.setFrame(uprightFrame);
 
-    const turned = sprites.createSprite();
+    const turned = spawnSprite(sprites);
     turned.setSize(IMAGE_WIDTH, IMAGE_HEIGHT);
     turned.setPosition(TURNED_X, 0, 0);
-    turned.setFrame(atlas.frame('turned'));
+    const turnedFrame = atlas.frame('turned');
+    assert.exists(turnedFrame, 'the frame "turned"');
+    turned.setFrame(turnedFrame);
 
     const scene = new Scene();
     scene.add(sprites);
     sprites.update();
 
-    const pixels = await renderToPixels(display.renderer, scene, makeCamera(), target);
+    const pixels = await renderToPixels(renderer, scene, makeCamera(), target);
 
     expectSameCells(pixels);
   });
@@ -144,8 +153,12 @@ describe('sprites — a rotated TexturePacker frame is drawn upright', function 
     const [atlas] = TexturePackerJson.parse(json);
 
     const anims = new FrameBasedAnimations();
-    anims.add('upright', 1, [atlas.frame('upright').coords]);
-    anims.add('turned', 1, [atlas.frame('turned').coords]);
+    const uprightFrame = atlas.frame('upright');
+    assert.exists(uprightFrame, 'the frame "upright"');
+    const turnedFrame = atlas.frame('turned');
+    assert.exists(turnedFrame, 'the frame "turned"');
+    anims.add('upright', 1, [uprightFrame.coords]);
+    anims.add('turned', 1, [turnedFrame.coords]);
     const animsMap = keep(anims.bakeDataTexture());
 
     // the mesh gives geometry and material up; both, like the two textures, are the caller's
@@ -159,13 +172,13 @@ describe('sprites — a rotated TexturePacker frame is drawn upright', function 
     const sprites = keep(new FeatureSprites(AnimatedSpriteKind, {geometry, material}));
     sprites.frustumCulled = false;
 
-    const upright = geometry.instancedPool.createVO();
+    const upright = spawnVO(geometry.instancedPool);
     upright.setSize(IMAGE_WIDTH, IMAGE_HEIGHT);
     upright.setPosition(UPRIGHT_X, 0, 0);
     upright.animId = anims.animId('upright');
     upright.animOffset = 0;
 
-    const turned = geometry.instancedPool.createVO();
+    const turned = spawnVO(geometry.instancedPool);
     turned.setSize(IMAGE_WIDTH, IMAGE_HEIGHT);
     turned.setPosition(TURNED_X, 0, 0);
     turned.animId = anims.animId('turned');
@@ -175,7 +188,7 @@ describe('sprites — a rotated TexturePacker frame is drawn upright', function 
     scene.add(sprites);
     sprites.update();
 
-    const pixels = await renderToPixels(display.renderer, scene, makeCamera(), target);
+    const pixels = await renderToPixels(renderer, scene, makeCamera(), target);
 
     expectSameCells(pixels);
   });

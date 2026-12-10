@@ -1,4 +1,5 @@
-import {expect} from 'chai';
+/** @import {WebGPURenderer} from 'three/webgpu' */
+import {assert, expect} from 'chai';
 import {
   Anchor,
   AtlasFrame,
@@ -31,6 +32,7 @@ import {
   makeMipmappedChecker,
   readsTopDown,
   renderToPixels,
+  spawnSprite,
 } from './helpers/fixtures.js';
 
 const TARGET_SIZE = 64;
@@ -54,17 +56,24 @@ const segmentsOf = (placement, colorSource = TextureColor) =>
 const BareRepeat = defineFeature({
   name: 'bareRepeat',
   textures: {colorMap: {}},
-  colorSource: (_frame, {uv, sample}) => sample('colorMap', /** @type {any} */ (fract(vec2(mul(uv.x, 3), uv.y)))),
+  colorSource: (_frame, {uv, sample}) => sample('colorMap', fract(vec2(mul(uv.x, 3), uv.y))),
 });
 
 /**
  * The model of a segment from `start` to `end` in the plane of the view, `width` the caps and
  * `height` the thickness: the across half towards the left of the direction in `top`, the other in
  * `bottom`. A segment of no length is the caps quad along +x.
+ *
+ * @param {[number, number]} start
+ * @param {[number, number]} end
+ * @param {number} width
+ * @param {number} height
+ * @param {number[]} top
+ * @param {number[]} [bottom]
  */
 const segmentModel =
   ([sx, sy], [ex, ey], width, height, top, bottom = top) =>
-  (x, y) => {
+  (/** @type {number} */ x, /** @type {number} */ y) => {
     const length = Math.hypot(ex - sx, ey - sy);
     const [ux, uy] = length > 0 ? [(ex - sx) / length, (ey - sy) / length] : [1, 0];
     const along = (x - sx) * ux + (y - sy) * uy;
@@ -73,37 +82,40 @@ const segmentModel =
     return across > 0 ? top : bottom;
   };
 
-/** The union of the models: the first that shows anything but black. */
+/**
+ * The union of the models: the first that shows anything but black.
+ *
+ * @param {((x: number, y: number) => number[])[]} models
+ */
 const either =
   (...models) =>
-  (x, y) =>
+  (/** @type {number} */ x, /** @type {number} */ y) =>
     models.map((model) => model(x, y)).find((color) => color !== BLACK) ?? BLACK;
 
 describe('sprites — segments lie along their ends', function () {
-  /** @type {Display | undefined} */
+  /** @type {Display} */
   let display;
-  /** @type {HTMLElement | undefined} */
+  /** @type {WebGPURenderer} */
+  let renderer;
+  /** @type {HTMLElement} */
   let host;
-  /** @type {RenderTarget | undefined} */
+  /** @type {RenderTarget} */
   let target;
 
   beforeEach(async () => {
     host = makeContainer();
     display = new Display(host);
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
+    renderer = display.renderer;
     target = new RenderTarget(TARGET_SIZE, TARGET_SIZE);
   });
 
   afterEach(() => {
     disposeKept();
     target?.dispose();
-    target = undefined;
     disposeDisplay(display);
-    display = undefined;
-    if (host && host.parentNode) {
-      host.parentNode.removeChild(host);
-    }
-    host = undefined;
+    host?.parentNode?.removeChild(host);
   });
 
   /**
@@ -136,7 +148,7 @@ describe('sprites — segments lie along their ends', function () {
     const colorMap = keep(makeColorTexture(texels, 1, texels.length));
     const sprites = keep(new FeatureSprites(segmentsOf(placement), {capacity: segments.length, textures: {colorMap}}));
     for (const {start, end, size} of segments) {
-      const segment = sprites.createSprite();
+      const segment = spawnSprite(sprites);
       segment.setPosition(...start);
       segment.setSegmentEnd(...end);
       segment.setSize(...size);
@@ -145,15 +157,23 @@ describe('sprites — segments lie along their ends', function () {
     return sprites;
   }
 
+  /**
+   * @param {import('three/webgpu').Object3D & {update(): void}} sprites
+   * @param {'front' | 'above'} from
+   */
   async function render(sprites, from) {
     const scene = new Scene();
     scene.add(sprites);
     sprites.update();
-    const pixels = await renderToPixels(display.renderer, scene, makeCamera(from), target);
-    const topDown = await readsTopDown(display.renderer, target);
+    const pixels = await renderToPixels(renderer, scene, makeCamera(from), target);
+    const topDown = await readsTopDown(renderer, target);
     return {pixels, topDown};
   }
 
+  /**
+   * @param {{pixels: Uint8Array, topDown: boolean}} rendered
+   * @param {(x: number, y: number) => number[]} colorAt
+   */
   function expectModel({pixels, topDown}, colorAt) {
     const {checked, lit, differing} = compareWithModel(pixels, {
       size: TARGET_SIZE,
@@ -206,7 +226,7 @@ describe('sprites — segments lie along their ends', function () {
         features: [InstancePosition, SegmentEnd, SegmentPlacement, Anchor, QuadSize, AtlasFrame, TextureColor],
       });
       const sprites = keep(new FeatureSprites(kind, {capacity: 1, textures: {colorMap}}));
-      const segment = sprites.createSprite();
+      const segment = spawnSprite(sprites);
       segment.setPosition(-4, -2, 0);
       segment.setSegmentEnd(4, -2, 0);
       segment.setSize(2, 2);
@@ -246,7 +266,7 @@ describe('sprites — segments lie along their ends', function () {
   describe('facing the camera', () => {
     const FACING = segmentPlacement({facing: 'camera'});
 
-    for (const from of ['front', 'above']) {
+    for (const from of /** @type {const} */ (['front', 'above'])) {
       it(`draws its full thickness, its top up, seen from ${from === 'front' ? 'the front' : 'above'}`, async function () {
         const sprites = makeSegments(FACING, [RED, GREEN], [{start: [-5, 0, 0], end: [5, 0, 0], size: [1, 2]}]);
 
@@ -296,6 +316,7 @@ describe('sprites — segments lie along their ends', function () {
         }),
       );
       // the segments themselves hang 2 above the ground and are not drawn: only their shadows show
+      assert.exists(sprites.material, 'the material of the sprites');
       sprites.material.visible = false;
       /** @type {[[number, number, number], [number, number, number]][]} */
       const ends = [
@@ -309,7 +330,7 @@ describe('sprites — segments lie along their ends', function () {
         ],
       ];
       for (const [start, end] of ends) {
-        const segment = sprites.createSprite();
+        const segment = spawnSprite(sprites);
         segment.setPosition(...start);
         segment.setSegmentEnd(...end);
         segment.setSize(1, 1);
@@ -342,7 +363,7 @@ describe('sprites — segments lie along their ends', function () {
         }),
       );
       for (const {start, end, size} of segments) {
-        const segment = sprites.createSprite();
+        const segment = spawnSprite(sprites);
         segment.setPosition(...start);
         segment.setSegmentEnd(...end);
         segment.setSize(...size);
@@ -370,7 +391,9 @@ describe('sprites — segments lie along their ends', function () {
         frames: {rope: {frame: {x: 32, y: 8, w: 64, h: 16}}},
         meta: {image: 'rope.png', size: {w: width, h: height}},
       });
-      return {colorMap, rope: /** @type {import('@spearwolf/twopoint5d').TextureAtlasFrame} */ (atlas.frame('rope'))};
+      const rope = atlas.frame('rope');
+      assert.exists(rope, 'the frame rope');
+      return {colorMap, rope};
     }
 
     it('repeats a 64 × 16 frame of an atlas twice along a segment 8 long and 1 thick, no texel of a neighbour drawn', async function () {
@@ -382,11 +405,13 @@ describe('sprites — segments lie along their ends', function () {
       ]);
 
       // the frame repeats every 4 units, red on its first half
-      const repeated = (y0, fromStart) => (x, y) => {
-        if (Math.abs(y - y0) > 0.5 || Math.abs(x) > 4) return BLACK;
-        const along = fromStart(x);
-        return along % 4 < 2 ? RED : GREEN;
-      };
+      const repeated =
+        (/** @type {number} */ y0, /** @type {(x: number) => number} */ fromStart) =>
+        (/** @type {number} */ x, /** @type {number} */ y) => {
+          if (Math.abs(y - y0) > 0.5 || Math.abs(x) > 4) return BLACK;
+          const along = fromStart(x);
+          return along % 4 < 2 ? RED : GREEN;
+        };
       expectModel(
         await render(sprites, 'front'),
         either(
@@ -404,11 +429,11 @@ describe('sprites — segments lie along their ends', function () {
       });
       const sprites = keep(new FeatureSprites(kind, {capacity: 2, textures: {colorMap}}));
       // 7 long and 1 thick: the frame 1.75 times, ending on its red half
-      for (const [y, flipX] of [
+      for (const [y, flipX] of /** @type {[number, number][]} */ ([
         [2, 0],
         [-2, 1],
-      ]) {
-        const segment = sprites.createSprite();
+      ])) {
+        const segment = spawnSprite(sprites);
         segment.setPosition(-3.5, y, 0);
         segment.setSegmentEnd(3.5, y, 0);
         segment.setSize(0, 1);
@@ -416,7 +441,7 @@ describe('sprites — segments lie along their ends', function () {
         segment.setFlip(flipX, 0);
       }
 
-      const plain = (x) => ((x + 3.5) % 4 < 2 ? RED : GREEN);
+      const plain = (/** @type {number} */ x) => ((x + 3.5) % 4 < 2 ? RED : GREEN);
       expectModel(await render(sprites, 'front'), (x, y) => {
         if (Math.abs(x) > 3.5) return BLACK;
         if (Math.abs(y - 2) <= 0.5) return plain(x);

@@ -1,4 +1,5 @@
-import {expect} from 'chai';
+/** @import {WebGPURenderer} from 'three/webgpu' */
+import {assert, expect} from 'chai';
 import {
   AtlasFrame,
   BillboardPlacement,
@@ -25,6 +26,7 @@ import {
   makeContainer,
   readsTopDown,
   renderToPixels,
+  spawnSprite,
 } from './helpers/fixtures.js';
 
 // 16 world units across 64 pixels: one unit is 4 pixels
@@ -73,7 +75,13 @@ function makeTrimmedSheet() {
   };
 }
 
-/** The color each frame shows at `(u, v)` of the frame, `v` counted downwards from its top edge. */
+/** @typedef {(u: number, v: number) => number[]} FrameColor */
+
+/**
+ * The color each frame shows at `(u, v)` of the frame, `v` counted downwards from its top edge.
+ *
+ * @type {{reference: FrameColor, pair: FrameColor}}
+ */
 const FRAME_COLORS = {
   reference: (u, v) => {
     const column = Math.floor(u * 5);
@@ -88,6 +96,10 @@ const FRAME_COLORS = {
  * The color the sprite at the origin shows at the world point `(x, y)`: the point is taken back
  * through the rotation, then the shear, then the size — the local stages in reverse — onto the unit
  * quad, and the frame is read there. Outside the quad, and on a transparent texel, the clear color.
+ *
+ * @param {FrameColor} frameColor
+ * @param {number} x
+ * @param {number} y
  */
 function colorAt(frameColor, x, y) {
   const cos = Math.cos(ROTATION);
@@ -101,28 +113,29 @@ function colorAt(frameColor, x, y) {
 }
 
 describe('sprites — a sprite composed of size, shear and rotation on a trimmed frame', function () {
-  /** @type {Display | undefined} */
+  /** @type {Display} */
   let display;
-  /** @type {HTMLElement | undefined} */
+  /** @type {WebGPURenderer} */
+  let renderer;
+  /** @type {HTMLElement} */
   let host;
-  /** @type {RenderTarget | undefined} */
+  /** @type {RenderTarget} */
   let target;
 
   beforeEach(async () => {
     host = makeContainer();
     display = new Display(host);
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
+    renderer = display.renderer;
     target = new RenderTarget(TARGET_SIZE, TARGET_SIZE);
   });
 
   afterEach(() => {
     disposeKept();
     target?.dispose();
-    target = undefined;
     disposeDisplay(display);
-    display = undefined;
     host?.parentNode?.removeChild(host);
-    host = undefined;
   });
 
   function makeCamera() {
@@ -132,26 +145,32 @@ describe('sprites — a sprite composed of size, shear and rotation on a trimmed
     return camera;
   }
 
-  /** Renders one sprite of 5 × 4 units, sheared and turned, showing `frameName`, once per placement. */
+  /**
+   * Renders one sprite of 5 × 4 units, sheared and turned, showing `frameName`, once per placement.
+   *
+   * @param {string} frameName
+   */
   async function render(frameName) {
     const {texture, json} = makeTrimmedSheet();
     keep(texture);
     const [atlas] = TexturePackerJson.parse(json);
     const sprites = keep(new FeatureSprites(ShearedSprite, {capacity: 1, textures: {colorMap: texture}}));
-    const sprite = sprites.createSprite();
+    const sprite = spawnSprite(sprites);
     sprite.setSize(WIDTH, HEIGHT);
     sprite.setShear(SHEAR_X, 0);
     sprite.rotation = ROTATION;
     sprite.setPosition(0, 0, 0);
-    sprite.setFrame(atlas.frame(frameName));
+    const frame = atlas.frame(frameName);
+    assert.exists(frame, `the frame ${frameName} of the atlas`);
+    sprite.setFrame(frame);
     const scene = new Scene();
     scene.add(sprites);
     sprites.update();
 
-    const flat = await renderToPixels(display.renderer, scene, makeCamera(), target);
+    const flat = await renderToPixels(renderer, scene, makeCamera(), target);
     // one live material: the swap rebuilds the position graph, the sprite data stays as it is
     sprites.placement = BillboardPlacement;
-    const billboard = await renderToPixels(display.renderer, scene, makeCamera(), target);
+    const billboard = await renderToPixels(renderer, scene, makeCamera(), target);
 
     return {flat, billboard};
   }
@@ -178,10 +197,10 @@ describe('sprites — a sprite composed of size, shear and rotation on a trimmed
   // the comparisons above hold for any order of the local stages, since reference and trimmed frame
   // go through the same one; this one holds the picture to the model of size, then shear, then rotation
   it('places the frame where size, then shear, then rotation put it, flat and as a billboard', async function () {
-    const topDown = await readsTopDown(display.renderer, target);
+    const topDown = await readsTopDown(renderer, target);
     // the red and the green texel of the reference lie close to the pivot, where the order of shear
     // and rotation moves them by less than a pixel; the pair reaches out to the corners
-    for (const frameName of ['reference', 'pair']) {
+    for (const frameName of /** @type {const} */ (['reference', 'pair'])) {
       const {flat, billboard} = await render(frameName);
       for (const [placement, pixels] of Object.entries({flat, billboard})) {
         const {checked, lit, differing} = compareWithModel(pixels, {

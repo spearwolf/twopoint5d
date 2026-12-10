@@ -1,4 +1,4 @@
-import {expect} from 'chai';
+import {assert, expect} from 'chai';
 import {Display} from '@spearwolf/twopoint5d';
 import {sendMouse} from '@web/test-runner-commands';
 import {disposeDisplay, makeContainer} from './helpers/fixtures.js';
@@ -256,8 +256,10 @@ describe('Display#fullscreen', () => {
       iframe.style.height = '200px';
       document.body.appendChild(iframe);
       elements.push(iframe);
-      const iframeDocument = /** @type {Document} */ (iframe.contentDocument);
-      const iframeWindow = /** @type {Window} */ (iframeDocument.defaultView);
+      const iframeDocument = iframe.contentDocument;
+      assert.exists(iframeDocument, 'the document of the iframe');
+      const iframeWindow = iframeDocument.defaultView;
+      assert.exists(iframeWindow, 'the window of the iframe');
       const canvas = iframeDocument.createElement('canvas');
       canvas.style.width = '100px';
       canvas.style.height = '50px';
@@ -290,8 +292,10 @@ describe('Display#fullscreen', () => {
       iframe.style.height = '200px';
       document.body.appendChild(iframe);
       elements.push(iframe);
-      const iframeDocument = /** @type {Document} */ (iframe.contentDocument);
-      const iframeWindow = /** @type {Window} */ (iframeDocument.defaultView);
+      const iframeDocument = iframe.contentDocument;
+      assert.exists(iframeDocument, 'the document of the iframe');
+      const iframeWindow = iframeDocument.defaultView;
+      assert.exists(iframeWindow, 'the window of the iframe');
       const canvas = iframeDocument.createElement('canvas');
       canvas.style.width = '100px';
       canvas.style.height = '50px';

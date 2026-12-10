@@ -106,7 +106,9 @@ export function makeIframeDocument({width, height} = {}) {
   if (width != null) iframe.style.width = `${width}px`;
   if (height != null) iframe.style.height = `${height}px`;
   document.body.appendChild(iframe);
-  return {iframe, doc: /** @type {Document} */ (iframe.contentDocument)};
+  const doc = iframe.contentDocument;
+  assert.exists(doc, 'the document of the iframe');
+  return {iframe, doc};
 }
 
 // the errors a dispose() threw in the teardown of the running test, for the hook below
@@ -439,6 +441,19 @@ export function spawnVO(pool) {
   return vo;
 }
 
+/**
+ * A new sprite of `sprites`. Fails the test where the mesh is full and hands out none.
+ *
+ * @template T
+ * @param {{createSprite(): T | undefined}} sprites
+ * @returns {T}
+ */
+export function spawnSprite(sprites) {
+  const sprite = sprites.createSprite();
+  assert.exists(sprite, 'a sprite of a mesh with room left');
+  return sprite;
+}
+
 // --- map2d ---
 
 /** The tilted camera the map is watched through, looking at `x` on the ground plane from behind and above. */
@@ -482,8 +497,9 @@ export function makeMap(visibilitor) {
  * pixels. A `rect` is `{x, y, width, height}` in units from the bottom left corner of the picture
  * (the projection puts its origin in the middle). With a `color` the stage fills `rect` with it at
  * `opacity`, or the whole picture without a `rect`; without a `color` it starts empty. `fill()`
- * adds a further rect, `material` is the one of the first. The meshes, the geometries and the
- * materials go into {@link keep}, the stage as well — release them with {@link disposeKept}.
+ * adds a further rect, `material` is the one of the first; without a `color` it is `undefined`.
+ * The meshes, the geometries and the materials go into {@link keep}, the stage as well — release
+ * them with {@link disposeKept}.
  *
  * @param {string} name
  * @param {string | undefined} color
@@ -492,7 +508,7 @@ export function makeMap(visibilitor) {
 export function makeFilledStage(name, color, {opacity = 1, rect, size = 64} = {}) {
   const stage = keep(new Stage2D(new OrthographicProjection('xy|bottom-left')));
   stage.name = name;
-  /** @type {Mesh[]} */
+  /** @type {Mesh<PlaneGeometry, MeshBasicMaterial>[]} */
   const meshes = [];
   /** @param {string} fillColor @param {number} fillOpacity @param {{x: number, y: number, width: number, height: number}} area */
   const fill = (fillColor, fillOpacity, area) => {
@@ -506,7 +522,7 @@ export function makeFilledStage(name, color, {opacity = 1, rect, size = 64} = {}
     return mesh;
   };
   if (color !== undefined) fill(color, opacity, rect ?? {x: 0, y: 0, width: size, height: size});
-  return {stage, fill, meshes, material: /** @type {MeshBasicMaterial} */ (meshes[0]?.material)};
+  return {stage, fill, meshes, material: meshes[0]?.material};
 }
 
 // --- sprites and pixels ---
@@ -863,8 +879,7 @@ export async function readsTopDown(renderer, target) {
   const sprites = new FeatureSprites(TexturedSpriteKind, {capacity: 1});
   let pixels;
   try {
-    const sprite = sprites.createSprite();
-    assert.exists(sprite, 'the probe sprite');
+    const sprite = spawnSprite(sprites);
     sprite.setSize(4, 4);
     sprite.setPosition(0, size / 4, 0);
     const scene = new Scene();

@@ -1,16 +1,15 @@
-// The tests are JavaScript, checked with `checkJs` against the types of the built library.
-// This config checks every file under test/ with `noImplicitAny` and `strictNullChecks` off;
-// tsconfig.strict.json checks all of them but test/sprites-*.test.js and test/stage-*.test.js
-// once more with both on. `types: ["mocha"]` keeps Node globals out of code that runs in the
-// browser.
+// The tests are JavaScript, checked with `checkJs` against the types of the built library
+// and under the strictness of the root config — `noImplicitAny`, `strictNullChecks` and
+// `noUncheckedIndexedAccess` included. A fixture variable that a `beforeEach` assigns
+// carries its type at the declaration; a value that may be missing is narrowed through
+// chai's `assert.exists()`, an index into pixels or texels goes through `valueAt()` of the
+// fixtures. `types: ["mocha"]` keeps Node globals out of code that runs in the browser.
 {
   "extends": "../../tsconfig.json",
   "compilerOptions": {
     "allowJs": true,
     "checkJs": true,
     "noEmit": true,
-    "noImplicitAny": false,
-    "strictNullChecks": false,
     "types": ["mocha"]
   },
   "include": ["test"]

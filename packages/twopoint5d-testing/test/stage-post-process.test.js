@@ -1,4 +1,4 @@
-import {expect} from 'chai';
+import {assert, expect} from 'chai';
 import {Display, RootRenderPipeline, StageDirector, StageRenderer, crossfade} from '@spearwolf/twopoint5d';
 import {vec4} from 'three/tsl';
 import {Color, RenderPipeline, RenderTarget} from 'three/webgpu';
@@ -14,15 +14,17 @@ import {
   pageScreenshot,
   rgbAt,
   readTargetPixels,
+  valueAt,
 } from './helpers/fixtures.js';
 
-/** @import {StagePostProcess} from '@spearwolf/twopoint5d' */
+/** @import {Stage2D, StagePostProcess} from '@spearwolf/twopoint5d' */
 /** @import {Node, WebGPURenderer} from 'three/webgpu' */
 
 const SIZE = 64;
 
 /** The 8-bit sRGB value of a linear channel, as the output transform of a pipeline writes it. */
-const srgb = (linear) => Math.round(255 * (linear <= 0.0031308 ? linear * 12.92 : 1.055 * linear ** (1 / 2.4) - 0.055));
+const srgb = (/** @type {number} */ linear) =>
+  Math.round(255 * (linear <= 0.0031308 ? linear * 12.92 : 1.055 * linear ** (1 / 2.4) - 0.055));
 
 // a color whose channels differ, and what the post-process below makes of it: an output transform
 // that applies once gives the bytes back as they went in, one that applies twice or not at all
@@ -31,7 +33,7 @@ const RUST = '#bc4000';
 const RUST_BYTES = [0xbc, 0x40, 0x00];
 const RUST_SWAPPED = [0x00, 0x40, 0xbc];
 // the same two as linear bytes, as a plain draw writes them into a render target
-const linearByte = (byte) => Math.round(255 * new Color().setRGB(byte / 255, 0, 0, 'srgb').r);
+const linearByte = (/** @type {number} */ byte) => Math.round(255 * new Color().setRGB(byte / 255, 0, 0, 'srgb').r);
 const RUST_LINEAR = RUST_BYTES.map(linearByte);
 const RUST_SWAPPED_LINEAR = RUST_SWAPPED.map(linearByte);
 
@@ -47,9 +49,9 @@ const swapped = (color) => vec4(color.b, color.g, color.r, color.a);
 const swapRedAndBlue = {build: ({pass}) => swapped(pass)};
 
 describe('Stage2D — a post-process on one stage', () => {
-  /** @type {Display | undefined} */
+  /** @type {Display} */
   let display;
-  /** @type {HTMLElement | undefined} */
+  /** @type {HTMLElement} */
   let host;
   /** @type {WebGPURenderer} */
   let renderer;
@@ -62,6 +64,7 @@ describe('Stage2D — a post-process on one stage', () => {
     host = makeContainer({width: SIZE, height: SIZE});
     display = new Display(host);
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
     renderer = display.renderer;
     target = keep(new RenderTarget(SIZE, SIZE));
   });
@@ -71,9 +74,7 @@ describe('Stage2D — a post-process on one stage', () => {
     for (const sr of renderers.splice(0)) sr.dispose();
     disposeKept();
     disposeDisplay(display);
-    display = undefined;
     host?.remove();
-    host = undefined;
   });
 
   /** A director without a host that draws its stack into the target, over opaque black. */
@@ -106,8 +107,14 @@ describe('Stage2D — a post-process on one stage', () => {
     return readTargetPixels(renderer, target);
   }
 
-  const middle = (pixels) => rgbAt(pixels, SIZE, 32, 32);
+  const middle = (/** @type {Uint8Array} */ pixels) => rgbAt(pixels, SIZE, 32, 32);
 
+  /**
+   * @param {number[]} rgb
+   * @param {number[]} expected
+   * @param {string} what
+   * @param {number} [tolerance]
+   */
   const expectColor = (rgb, expected, what, tolerance = 2) => {
     expect(isNearColor(rgb, expected, tolerance), `${what}: [${rgb}], expected [${expected}]`).to.equal(true);
   };
@@ -163,7 +170,12 @@ describe('Stage2D — a post-process on one stage', () => {
     const image = await pageScreenshot({x: 0, y: 0, width: SIZE, height: SIZE});
     const i = (32 * image.width + 32) * 4;
     // a screenshot goes through the color management of the browser and a PNG
-    expectColor([image.data[i], image.data[i + 1], image.data[i + 2]], RUST_SWAPPED, 'on the canvas', 6);
+    expectColor(
+      [valueAt(image.data, i), valueAt(image.data, i + 1), valueAt(image.data, i + 2)],
+      RUST_SWAPPED,
+      'on the canvas',
+      6,
+    );
   });
 
   it('shows the layer below where its scene draws nothing, and one post-process serves both layers', async () => {
@@ -198,8 +210,8 @@ describe('Stage2D — a post-process on one stage', () => {
   });
 
   for (const [where, make] of /** @type {const} */ ([
-    ['as a layer of a director', (stage) => makeDirector().setStack([stage])],
-    ['under a composing renderer', (stage) => makeRenderer({compose: true}).add(stage)],
+    ['as a layer of a director', (/** @type {Stage2D} */ stage) => makeDirector().setStack([stage])],
+    ['under a composing renderer', (/** @type {Stage2D} */ stage) => makeRenderer({compose: true}).add(stage)],
   ])) {
     it(`an assignment changes the picture ${where}, and undefined brings the plain one back`, async () => {
       const {stage} = makeFilledStage('room', RUST);

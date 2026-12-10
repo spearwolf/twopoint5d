@@ -1,7 +1,9 @@
-import {expect} from 'chai';
+/** @import {IProjection} from '@spearwolf/twopoint5d' */
+/** @import {WebGPURenderer} from 'three/webgpu' */
+import {assert, expect} from 'chai';
 import {Display, OrthographicProjection, ParallaxProjection, Stage2D} from '@spearwolf/twopoint5d';
 import {Mesh, MeshBasicNodeMaterial, PlaneGeometry, RenderTarget} from 'three/webgpu';
-import {disposeDisplay, makeColorTexture, makeContainer, renderToPixels} from './helpers/fixtures.js';
+import {disposeDisplay, makeColorTexture, makeContainer, renderToPixels, valueAt} from './helpers/fixtures.js';
 
 // The drawing buffer: 64 pixels wide and an odd 63 high, so that a frustum centred on the projection
 // plane puts the edges of the texels half a pixel off the edges of the pixels
@@ -25,12 +27,18 @@ function makeChecker() {
   return {mesh, material, texture};
 }
 
-/** The lengths of the runs of one color along a line of pixels, `[r, g, b]` each. */
+/**
+ * The lengths of the runs of one color along a line of pixels, `[r, g, b]` each.
+ *
+ * @param {[number, number, number][]} line
+ */
 function runLengths(line) {
   const runs = [];
   let run = 1;
   for (let i = 1; i < line.length; i++) {
-    if (line[i][0] === line[i - 1][0] && line[i][1] === line[i - 1][1]) {
+    const [r, g] = valueAt(line, i);
+    const [previousR, previousG] = valueAt(line, i - 1);
+    if (r === previousR && g === previousG) {
       run++;
     } else {
       runs.push(run);
@@ -44,11 +52,18 @@ function runLengths(line) {
 /**
  * The lengths of the runs of every row and every column of the read-back buffer, the first and the
  * last run of each left out: the edge of the view may cut a texel short.
+ *
+ * @param {Uint8Array} pixels
  */
 function innerRuns(pixels) {
+  /**
+   * @param {number} x
+   * @param {number} y
+   * @returns {[number, number, number]}
+   */
   const at = (x, y) => {
     const i = (y * BUFFER_WIDTH + x) * 4;
-    return [pixels[i], pixels[i + 1], pixels[i + 2]];
+    return [valueAt(pixels, i), valueAt(pixels, i + 1), valueAt(pixels, i + 2)];
   };
   const lines = [];
   for (let y = 0; y < BUFFER_HEIGHT; y++) lines.push(Array.from({length: BUFFER_WIDTH}, (_, x) => at(x, y)));
@@ -57,19 +72,23 @@ function innerRuns(pixels) {
 }
 
 describe('stage — pixelSnap: every texel covers the same whole number of buffer pixels', function () {
-  /** @type {Display | undefined} */
+  /** @type {Display} */
   let display;
-  /** @type {HTMLElement | undefined} */
+  /** @type {WebGPURenderer} */
+  let renderer;
+  /** @type {HTMLElement} */
   let host;
-  /** @type {RenderTarget | undefined} */
+  /** @type {RenderTarget} */
   let target;
-  /** @type {ReturnType<typeof makeChecker> | undefined} */
+  /** @type {ReturnType<typeof makeChecker>} */
   let checker;
 
   beforeEach(async () => {
     host = makeContainer();
     display = new Display(host);
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
+    renderer = display.renderer;
     target = new RenderTarget(BUFFER_WIDTH, BUFFER_HEIGHT);
     checker = makeChecker();
   });
@@ -78,27 +97,27 @@ describe('stage — pixelSnap: every texel covers the same whole number of buffe
     checker?.mesh.geometry.dispose();
     checker?.texture.dispose();
     checker?.material.dispose();
-    checker = undefined;
     target?.dispose();
-    target = undefined;
     disposeDisplay(display);
-    display = undefined;
     if (host && host.parentNode) {
       host.parentNode.removeChild(host);
     }
-    host = undefined;
   });
 
   /**
    * Fits `projection` into a container of the CSS size that gives the drawing buffer of these tests
    * at `pixelRatio`, and reads back the checkerboard as its stage draws it.
+   *
+   * @param {IProjection} projection
+   * @param {number} pixelRatio
    */
   async function render(projection, pixelRatio) {
     const stage = new Stage2D(projection);
     stage.scene.add(checker.mesh);
     stage.resize(BUFFER_WIDTH / pixelRatio, BUFFER_HEIGHT / pixelRatio, pixelRatio);
     try {
-      return await renderToPixels(display.renderer, stage.scene, stage.camera, target);
+      assert.exists(stage.camera, 'the camera of the stage');
+      return await renderToPixels(renderer, stage.scene, stage.camera, target);
     } finally {
       stage.scene.remove(checker.mesh);
       stage.dispose();

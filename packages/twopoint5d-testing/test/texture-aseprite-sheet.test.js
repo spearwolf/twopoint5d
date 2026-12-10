@@ -9,6 +9,7 @@ import {
   makeContainer,
   renderToPixels,
   rgbAt,
+  spawnSprite,
   valueAt,
 } from './helpers/fixtures.js';
 
@@ -34,7 +35,8 @@ function paintSheet() {
   const canvas = document.createElement('canvas');
   canvas.width = 64;
   canvas.height = 64;
-  const ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
+  const ctx = canvas.getContext('2d');
+  assert.exists(ctx, 'the 2d context of the canvas');
   for (let frame = 0; frame < 16; frame++) {
     const rgb = frame === 8 ? RED : frame === 9 ? GREEN : frame === 10 ? BLUE : WHITE;
     ctx.fillStyle = `rgb(${rgb.join(',')})`;
@@ -84,8 +86,7 @@ describe('texture — an Aseprite sheet through the TextureStore', function () {
 
     const sprites = keep(new FeatureSprites(AnimatedSpriteKind, {capacity: 1, textures: {colorMap, animsMap}}));
     sprites.frustumCulled = false;
-    const sprite = sprites.createSprite();
-    assert.exists(sprite, 'a sprite of a mesh with room left');
+    const sprite = spawnSprite(sprites);
     sprite.setSize(4, 4);
     sprite.setPosition(0, 0, 0);
     sprite.animId = animations.animId('kick');

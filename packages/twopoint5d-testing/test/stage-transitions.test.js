@@ -1,4 +1,5 @@
-import {expect} from 'chai';
+/** @import {WebGPURenderer} from 'three/webgpu' */
+import {assert, expect} from 'chai';
 import {
   Display,
   FeatureSprites,
@@ -26,17 +27,21 @@ import {
   readsTopDown,
   rgbAt,
   readTargetPixels,
+  spawnSprite,
 } from './helpers/fixtures.js';
 
 const SIZE = 64;
 
 /** The 8-bit sRGB value of a linear channel, as the output transform of the pipeline writes it. */
-const srgb = (linear) => Math.round(255 * (linear <= 0.0031308 ? linear * 12.92 : 1.055 * linear ** (1 / 2.4) - 0.055));
+const srgb = (/** @type {number} */ linear) =>
+  Math.round(255 * (linear <= 0.0031308 ? linear * 12.92 : 1.055 * linear ** (1 / 2.4) - 0.055));
 
 describe('StageDirector — transitions on the GPU', () => {
-  /** @type {Display | undefined} */
+  /** @type {Display} */
   let display;
-  /** @type {HTMLElement | undefined} */
+  /** @type {WebGPURenderer} */
+  let renderer;
+  /** @type {HTMLElement} */
   let host;
   /** @type {RenderTarget} */
   let target;
@@ -46,6 +51,10 @@ describe('StageDirector — transitions on the GPU', () => {
   /**
    * A layer that fills the whole picture with `color` at `opacity`, as a Stage2D of 64 × 64 units on
    * 64 × 64 pixels.
+   *
+   * @param {string} name
+   * @param {string} color
+   * @param {number} [opacity]
    */
   function layer(name, color, opacity = 1) {
     const stage = keep(new Stage2D(new OrthographicProjection('xy|bottom-left')));
@@ -57,14 +66,16 @@ describe('StageDirector — transitions on the GPU', () => {
 
   async function draw() {
     director.updateFrame(0, 0, 0);
-    director.renderTo(display.renderer);
-    return readTargetPixels(display.renderer, target);
+    director.renderTo(renderer);
+    return readTargetPixels(renderer, target);
   }
 
   beforeEach(async () => {
     host = makeContainer({width: SIZE, height: SIZE});
     display = new Display(host);
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
+    renderer = display.renderer;
     target = keep(new RenderTarget(SIZE, SIZE));
     // driven by hand, no host
     director = new StageDirector().setClearColor(new Color('#000'), 1);
@@ -76,9 +87,7 @@ describe('StageDirector — transitions on the GPU', () => {
     director.dispose();
     disposeKept();
     disposeDisplay(display);
-    display = undefined;
     host?.remove();
-    host = undefined;
   });
 
   it('crossfade() shows from at progress 0, the mix at 0.5 and to at 1', async () => {
@@ -103,6 +112,8 @@ describe('StageDirector — transitions on the GPU', () => {
     const second = new Display(secondHost);
     try {
       await second.start();
+      const secondRenderer = second.renderer;
+      assert.exists(secondRenderer, 'the renderer of the second display after start()');
       const red = layer('red', '#f00');
       const green = layer('green', '#0f0');
       director.setStack([red.stage]);
@@ -112,8 +123,8 @@ describe('StageDirector — transitions on the GPU', () => {
       expect(isNearColor(rgbAt(await draw(), SIZE, 32, 32), [half, half, 0], 3), 'the first renderer').to.be.true;
 
       director.updateFrame(0, 0, 0);
-      director.renderTo(second.renderer);
-      const pixels = await readTargetPixels(second.renderer, target);
+      director.renderTo(secondRenderer);
+      const pixels = await readTargetPixels(secondRenderer, target);
       expect(isNearColor(rgbAt(pixels, SIZE, 32, 32), [half, half, 0], 3), 'the second renderer').to.be.true;
     } finally {
       disposeDisplay(second);
@@ -122,7 +133,7 @@ describe('StageDirector — transitions on the GPU', () => {
   });
 
   it('wipe() "left" starts at the right side, "up" at the bottom', async () => {
-    const topDown = await readsTopDown(display.renderer, target);
+    const topDown = await readsTopDown(renderer, target);
     const red = layer('red', '#f00');
     const green = layer('green', '#0f0');
     director.setStack([red.stage]);
@@ -138,7 +149,7 @@ describe('StageDirector — transitions on the GPU', () => {
     up.progress = 0.5;
     pixels = await draw();
     // the row of the picture at `fromTop` rows from its top edge
-    const row = (fromTop) => (topDown ? fromTop : SIZE - 1 - fromTop);
+    const row = (/** @type {number} */ fromTop) => (topDown ? fromTop : SIZE - 1 - fromTop);
     expect(isNearColor(rgbAt(pixels, SIZE, 32, row(8)), [255, 0, 0]), 'the upper half still shows from').to.be.true;
     expect(isNearColor(rgbAt(pixels, SIZE, 32, row(56)), [0, 255, 0]), 'the lower half shows to').to.be.true;
   });
@@ -180,11 +191,12 @@ describe('StageDirector — transitions on the GPU', () => {
   });
 
   it('lumaMask() lies on the picture as a texture on a mesh: a mask dark on top switches the top first', async () => {
-    const topDown = await readsTopDown(display.renderer, target);
+    const topDown = await readsTopDown(renderer, target);
     const canvas = document.createElement('canvas');
     canvas.width = 4;
     canvas.height = 4;
     const ctx = canvas.getContext('2d');
+    assert.exists(ctx, 'the 2d context of the canvas');
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, 4, 4);
     ctx.fillStyle = '#000';
@@ -197,7 +209,7 @@ describe('StageDirector — transitions on the GPU', () => {
     const t = director.replace(red.stage, green.stage, {effect: lumaMask({mask, softness: 0}), manual: true});
     t.progress = 0.5;
     const pixels = await draw();
-    const row = (fromTop) => (topDown ? fromTop : SIZE - 1 - fromTop);
+    const row = (/** @type {number} */ fromTop) => (topDown ? fromTop : SIZE - 1 - fromTop);
     expect(isNearColor(rgbAt(pixels, SIZE, 32, row(8)), [0, 255, 0]), 'the dark top has switched').to.be.true;
     expect(isNearColor(rgbAt(pixels, SIZE, 32, row(56)), [255, 0, 0]), 'the bright bottom has not').to.be.true;
   });
@@ -269,10 +281,10 @@ describe('StageDirector — transitions on the GPU', () => {
     await draw();
 
     const effect = crossfade();
-    await director.precompile(display.renderer, [[effect]]);
-    expect(Object.hasOwn(display.renderer, 'render'), 'the renderer draws as before').to.be.false;
+    await director.precompile(renderer, [[effect]]);
+    expect(Object.hasOwn(renderer, 'render'), 'the renderer draws as before').to.be.false;
 
-    const builds = await countNodeBuilds(display.renderer);
+    const builds = await countNodeBuilds(renderer);
     try {
       const t = director.replace(red.stage, green.stage, {effect, manual: true});
       t.progress = 0.5;
@@ -291,8 +303,8 @@ describe('StageDirector — transitions on the GPU', () => {
     await draw();
 
     const effect = crossfade();
-    await director.precompile(display.renderer, [[effect]], {layers: [green.stage]});
-    const builds = await countNodeBuilds(display.renderer);
+    await director.precompile(renderer, [[effect]], {layers: [green.stage]});
+    const builds = await countNodeBuilds(renderer);
     try {
       const t = director.replace(red.stage, green.stage, {effect, manual: true});
       t.progress = 1;
@@ -309,7 +321,7 @@ describe('StageDirector — transitions on the GPU', () => {
     stage.name = 'sprites';
     const colorMap = keep(makeColorTexture([[255, 0, 0, 255]]));
     const sprites = keep(new FeatureSprites(TexturedSpriteKind, {capacity: 2, textures: {colorMap}}));
-    const sprite = sprites.createSprite();
+    const sprite = spawnSprite(sprites);
     sprite.setSize(SIZE, SIZE);
     sprite.setTexCoords(0, 0, 1, 1);
     stage.scene.add(sprites);
@@ -317,7 +329,7 @@ describe('StageDirector — transitions on the GPU', () => {
     await draw();
 
     const effect = crossfade();
-    await director.precompile(display.renderer, [[effect]], {layers: [stage]});
+    await director.precompile(renderer, [[effect]], {layers: [stage]});
 
     sprites.update();
     const t = director.replace(red.stage, stage, {effect, manual: true});
@@ -333,8 +345,8 @@ describe('StageDirector — transitions on the GPU', () => {
     await draw();
 
     const effect = crossfade();
-    await inner.precompile(display.renderer, [[effect]], {layers: [green.stage]});
-    const builds = await countNodeBuilds(display.renderer);
+    await inner.precompile(renderer, [[effect]], {layers: [green.stage]});
+    const builds = await countNodeBuilds(renderer);
     try {
       const t = inner.replace(red.stage, green.stage, {effect, manual: true});
       t.progress = 0.5;
@@ -405,7 +417,7 @@ describe('StageDirector — transitions on the GPU', () => {
     // linear 0.5, written into the material as it is
     gray.material.color.setRGB(0.5, 0.5, 0.5);
     const own = keep(new StageRenderer().add(gray.stage));
-    own.pipeline = keep(new RenderPipeline(display.renderer));
+    own.pipeline = keep(new RenderPipeline(renderer));
     director.setStack([own]);
     const half = srgb(0.5);
     expect(isNearColor(rgbAt(await draw(), SIZE, 32, 32), [half, half, half], 3), 'encoded once').to.be.true;

@@ -1,5 +1,6 @@
-/** @import {InstancePositionApi, QuadSizeApi, SpriteKind} from '@spearwolf/twopoint5d' */
-import {expect} from 'chai';
+/** @import {FeatureSpritesOptions, InstancePositionApi, QuadSizeApi, SpriteKind} from '@spearwolf/twopoint5d' */
+/** @import {Camera, DataTexture, WebGPURenderer} from 'three/webgpu' */
+import {assert, expect} from 'chai';
 import {
   AxisBillboardPlacement,
   axisBillboardPlacement,
@@ -27,6 +28,7 @@ import {
   makeContainer,
   readsTopDown,
   renderToPixels,
+  spawnSprite,
 } from './helpers/fixtures.js';
 
 // 8 world units across 64 pixels: one unit is 8 pixels
@@ -52,7 +54,12 @@ const AxisZKind = defineSprite({
 });
 const SphericalKind = defineSprite({base: QuadBase, features: [InstancePosition, BillboardPlacement, QuadSize, TextureColor]});
 
-/** The quarter of the image at the height `up` of the sprite and the offset `x` from its middle, or black beside it. */
+/**
+ * The quarter of the image at the height `up` of the sprite and the offset `x` from its middle, or black beside it.
+ *
+ * @param {number} x
+ * @param {number} up
+ */
 function imageAt(x, up) {
   if (Math.abs(x) > SIZE / 2 || up < 0 || up > SIZE) return BLACK;
   const top = up > SIZE / 2;
@@ -64,19 +71,30 @@ function imageAt(x, up) {
  * The picture of an upright sprite seen through makeCameraAboveGround(): a point `up` units up the
  * sprite lands at `0.6 · up` of the view. With `mirrored`, its mirror image in the ground below it:
  * a point `up` units down lands at `−0.6 · up` and shows what the sprite shows `up` units up.
+ *
+ * @param {boolean} mirrored
  */
-const uprightAt = (mirrored) => (x, y) => (y >= 0 || mirrored ? imageAt(x, Math.abs(y) / 0.6) : BLACK);
+const uprightAt = (mirrored) => (/** @type {number} */ x, /** @type {number} */ y) =>
+  y >= 0 || mirrored ? imageAt(x, Math.abs(y) / 0.6) : BLACK;
 
 describe('sprites — axis billboards', function () {
+  /** @type {Display} */
   let display;
+  /** @type {WebGPURenderer} */
+  let renderer;
+  /** @type {HTMLElement} */
   let host;
+  /** @type {RenderTarget} */
   let target;
+  /** @type {DataTexture} */
   let colorMap;
 
   beforeEach(async () => {
     host = makeContainer();
     display = new Display(host);
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
+    renderer = display.renderer;
     target = new RenderTarget(TARGET_SIZE, TARGET_SIZE);
     colorMap = makeColorTexture(QUARTERS, 2, 2);
   });
@@ -84,35 +102,45 @@ describe('sprites — axis billboards', function () {
   afterEach(() => {
     disposeKept();
     colorMap?.dispose();
-    colorMap = undefined;
     target?.dispose();
-    target = undefined;
     disposeDisplay(display);
-    display = undefined;
     host?.parentNode?.removeChild(host);
-    host = undefined;
   });
 
   /**
    * Renders one sprite of `kind` at `position`, with the options of the mesh, through `camera`.
    *
    * @param {SpriteKind<InstancePositionApi & QuadSizeApi>} kind
+   * @param {{
+   *   camera: Camera,
+   *   position?: [number, number, number],
+   *   options?: FeatureSpritesOptions<InstancePositionApi & QuadSizeApi>,
+   *   hideSprite?: boolean,
+   * }} params
    */
   async function render(kind, {camera, position = [0, SIZE / 2, 0], options = {}, hideSprite = false}) {
     const sprites = keep(new FeatureSprites(kind, {capacity: 1, textures: {colorMap}, ...options}));
     sprites.frustumCulled = false;
     for (const pass of Object.values(sprites.passes)) pass.frustumCulled = false;
-    if (hideSprite) sprites.material.visible = false;
-    const sprite = sprites.createSprite();
+    if (hideSprite) {
+      assert.exists(sprites.material, 'the material of the sprites');
+      sprites.material.visible = false;
+    }
+    const sprite = spawnSprite(sprites);
     sprite.setSize(SIZE, SIZE);
     sprite.setPosition(position[0], position[1], position[2]);
 
     const scene = new Scene();
     scene.add(sprites);
     sprites.update();
-    return renderToPixels(display.renderer, scene, camera, target);
+    return renderToPixels(renderer, scene, camera, target);
   }
 
+  /**
+   * @param {Uint8Array} pixels
+   * @param {boolean} topDown
+   * @param {(x: number, y: number) => number[]} colorAt
+   */
   function expectModel(pixels, topDown, colorAt) {
     const {checked, lit, differing} = compareWithModel(pixels, {
       size: TARGET_SIZE,
@@ -127,7 +155,7 @@ describe('sprites — axis billboards', function () {
   }
 
   it('under a camera that looks down it stands upright, where a spherical billboard leans back', async function () {
-    const topDown = await readsTopDown(display.renderer, target);
+    const topDown = await readsTopDown(renderer, target);
     const camera = makeCameraAboveGround(TARGET_SIZE, PIXELS_PER_UNIT);
 
     const axis = await render(AxisKind, {camera});
@@ -156,7 +184,7 @@ describe('sprites — axis billboards', function () {
   });
 
   it('about +Z it stands up along +Z in a mesh of the XY plane', async function () {
-    const topDown = await readsTopDown(display.renderer, target);
+    const topDown = await readsTopDown(renderer, target);
     // the camera of makeCameraAboveGround() turned with the world by a quarter about +X: +Y goes to +Z
     const half = TARGET_SIZE / PIXELS_PER_UNIT / 2;
     const camera = new OrthographicCamera(-half, half, half, -half, 0.1, 100);
@@ -170,7 +198,7 @@ describe('sprites — axis billboards', function () {
   });
 
   it('ReflectionPass draws its mirror image in the ground, meeting it at its foot', async function () {
-    const topDown = await readsTopDown(display.renderer, target);
+    const topDown = await readsTopDown(renderer, target);
     const camera = makeCameraAboveGround(TARGET_SIZE, PIXELS_PER_UNIT);
 
     const pixels = await render(AxisKind, {
@@ -183,6 +211,7 @@ describe('sprites — axis billboards', function () {
 
   it('ShadowPass throws the shadow it throws for a spherical billboard', async function () {
     const camera = makeCameraAboveGround(TARGET_SIZE, PIXELS_PER_UNIT);
+    /** @type {FeatureSpritesOptions<InstancePositionApi & QuadSizeApi>} */
     const options = {passes: [ShadowPass], uniforms: {shadowColor: [0, 0, 1, 1]}};
 
     const axis = await render(AxisKind, {camera, options, hideSprite: true});

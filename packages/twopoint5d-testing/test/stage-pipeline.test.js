@@ -1,4 +1,4 @@
-import {expect} from 'chai';
+import {assert, expect} from 'chai';
 import {
   createBloomOutputNodeBuilder,
   Display,
@@ -20,35 +20,36 @@ import {
   release,
   rgbAt,
   readTargetPixels,
+  valueAt,
 } from './helpers/fixtures.js';
 
-/** @import {PassNode} from 'three/webgpu' */
+/** @import {PassNode, TextureNode} from 'three/webgpu' */
 
 describe('StageRenderer — pipeline integration', () => {
-  /** @type {Display | undefined} */
+  /** @type {Display} */
   let display;
-  /** @type {HTMLElement | undefined} */
+  /** @type {HTMLElement} */
   let host;
 
   afterEach(() => {
     disposeKept();
     disposeDisplay(display);
-    display = undefined;
     if (host && host.parentNode) {
       host.parentNode.removeChild(host);
     }
-    host = undefined;
   });
 
   it('whole-picture mode: pipeline samples internal RT; the pipeline runs once per frame', async () => {
     host = makeContainer({width: 320, height: 200});
     display = new Display(host);
+    const {renderer} = display;
+    assert.exists(renderer, 'the renderer of the display');
     const stage = keep(new Stage2D(new ParallaxProjection('xy|bottom-left', {fit: 'contain', width: 320})));
     const geometry = keep(new PlaneGeometry(50, 50));
     const material = keep(new MeshBasicMaterial({color: new Color('#0f0')}));
     stage.scene.add(new Mesh(geometry, material));
 
-    const pipeline = keep(new RenderPipeline(display.renderer));
+    const pipeline = keep(new RenderPipeline(renderer));
     const sr = new StageRenderer(display).setClearColor(new Color('#102030'), 1).add(stage);
     // the renderer lets go first: it holds the stage and the pipeline
     keep(sr);
@@ -80,12 +81,14 @@ describe('StageRenderer — pipeline integration', () => {
   it('composed mode: buildOutputNode is invoked, pipeline.outputNode is the composed graph', async () => {
     host = makeContainer({width: 320, height: 200});
     display = new Display(host);
+    const {renderer} = display;
+    assert.exists(renderer, 'the renderer of the display');
     const stage = keep(new Stage2D(new ParallaxProjection('xy|bottom-left', {fit: 'contain', width: 320})));
     const geometry = keep(new PlaneGeometry(50, 50));
     const material = keep(new MeshBasicMaterial({color: new Color('#f80')}));
     stage.scene.add(new Mesh(geometry, material));
 
-    const pipeline = keep(new RenderPipeline(display.renderer));
+    const pipeline = keep(new RenderPipeline(renderer));
     const sr = new StageRenderer(display).setClearColor(new Color('#000'), 1).add(stage);
     // the renderer lets go first: it holds the stage and the pipeline
     keep(sr);
@@ -97,7 +100,7 @@ describe('StageRenderer — pipeline integration', () => {
     sr.buildOutputNode = (passes) => {
       buildCalls += 1;
       lastPasses = /** @type {PassNode[]} */ (passes);
-      return passes[0];
+      return valueAt(passes, 0);
     };
 
     await display.start();
@@ -116,32 +119,35 @@ describe('StageRenderer — pipeline integration', () => {
   async function makeComposedSquare() {
     host = makeContainer({width: 320, height: 200});
     display = new Display(host);
+    const {renderer} = display;
+    assert.exists(renderer, 'the renderer of the display');
     const stage = keep(new Stage2D(new ParallaxProjection('xy|bottom-left', {fit: 'contain', width: 320})));
     const geometry = keep(new PlaneGeometry(50, 50));
     const material = keep(new MeshBasicMaterial({color: new Color('#f80')}));
     stage.scene.add(new Mesh(geometry, material));
     const target = keep(new RenderTarget(320, 200));
 
-    const pipeline = keep(new RenderPipeline(display.renderer));
+    const pipeline = keep(new RenderPipeline(renderer));
     const sr = new StageRenderer(display).setClearColor(new Color('#000'), 1).add(stage);
     // the renderer lets go first: it holds the stage and the pipeline
     keep(sr);
     sr.pipeline = pipeline;
     sr.outputRenderTarget = target;
 
-    const built = {calls: 0, /** @type {PassNode[]} */ passes: []};
+    /** @type {{calls: number, passes: PassNode[]}} */
+    const built = {calls: 0, passes: []};
     sr.buildOutputNode = (passes) => {
       built.calls += 1;
       built.passes = /** @type {PassNode[]} */ (passes);
-      return passes[0];
+      return valueAt(passes, 0);
     };
 
     await display.start();
     await display.nextFrame();
     await display.nextFrame();
 
-    const pixels = () => readTargetPixels(display.renderer, target);
-    return {stage, built, pixels};
+    const pixels = () => readTargetPixels(renderer, target);
+    return {stage, built, pixels, renderer};
   }
 
   const ORANGE = [255, 136, 0];
@@ -150,7 +156,7 @@ describe('StageRenderer — pipeline integration', () => {
   it('composed mode: swapping the stage projection after the first frame keeps the output node and draws through the new camera', async () => {
     const {stage, built, pixels} = await makeComposedSquare();
     expect(built.calls).to.equal(1);
-    const node = built.passes[0];
+    const node = valueAt(built.passes, 0);
     // 40 pixels right of the middle lies outside the square of 50 pixels
     expect(isNearColor(rgbAt(await pixels(), 320, 200, 100), BLACK), 'outside the square before the zoom').to.be.true;
 
@@ -167,7 +173,7 @@ describe('StageRenderer — pipeline integration', () => {
   it('composed mode: swapping the stage scene after the first frame keeps the output node and draws the new scene', async () => {
     const {stage, built, pixels} = await makeComposedSquare();
     expect(built.calls).to.equal(1);
-    const node = built.passes[0];
+    const node = valueAt(built.passes, 0);
 
     const scene = new Scene();
     const geometry = keep(new PlaneGeometry(50, 50));
@@ -184,7 +190,7 @@ describe('StageRenderer — pipeline integration', () => {
   });
 
   it('composed mode: a new projection of the same kind builds no node', async () => {
-    const {stage, built} = await makeComposedSquare();
+    const {stage, built, renderer} = await makeComposedSquare();
     const a = new ParallaxProjection('xy|bottom-left', {fit: 'contain', width: 320});
     const b = new ParallaxProjection('xy|bottom-left', {fit: 'contain', width: 160});
     // warmed through A, B and A again: whatever three builds once for the kind of camera is built
@@ -193,7 +199,7 @@ describe('StageRenderer — pipeline integration', () => {
       await display.nextFrame();
     }
 
-    const counter = await countNodeBuilds(display.renderer);
+    const counter = await countNodeBuilds(renderer);
     try {
       stage.projection = b;
       await display.nextFrame();
@@ -208,6 +214,8 @@ describe('StageRenderer — pipeline integration', () => {
   it('composed mode: a stage disposed while the renderer holds it leaves the renderer, and the next frame composes the stages that are left', async () => {
     host = makeContainer({width: 320, height: 200});
     display = new Display(host);
+    const {renderer} = display;
+    assert.exists(renderer, 'the renderer of the display');
     const first = new Stage2D(new ParallaxProjection('xy|bottom-left', {fit: 'contain', width: 320}));
     first.name = 'first';
     const firstGeometry = keep(new PlaneGeometry(50, 50));
@@ -220,7 +228,7 @@ describe('StageRenderer — pipeline integration', () => {
     second.scene.add(new Mesh(secondGeometry, secondMaterial));
 
     const sr = new StageRenderer(display).setClearColor(new Color('#000'), 1).add(first).add(second);
-    const pipeline = new RenderPipeline(display.renderer);
+    const pipeline = new RenderPipeline(renderer);
     sr.pipeline = pipeline;
     // the pipeline and the stages belong to this test: the renderer lets go first
     keep(pipeline);
@@ -232,7 +240,7 @@ describe('StageRenderer — pipeline integration', () => {
     const calls = [];
     sr.buildOutputNode = (passes) => {
       calls.push(/** @type {PassNode[]} */ (passes));
-      return passes[0];
+      return valueAt(passes, 0);
     };
 
     await display.start();
@@ -250,18 +258,22 @@ describe('StageRenderer — pipeline integration', () => {
 
     expect(calls, 'the output node is composed again').to.have.length(2);
     expect(calls[1], 'from the stage that is left').to.have.length(1);
-    expect(calls[1][0], 'the pass node of the first stage').to.equal(first.asPassNode(display.renderer));
+    const [, composedAgain] = calls;
+    assert.exists(composedAgain, 'the passes of the second composition');
+    expect(composedAgain[0], 'the pass node of the first stage').to.equal(first.asPassNode(renderer));
   });
 
   it('composed mode: a rebuild without a camera change keeps the pass node and its render target', async () => {
     host = makeContainer({width: 320, height: 200});
     display = new Display(host);
+    const {renderer} = display;
+    assert.exists(renderer, 'the renderer of the display');
     const stage = keep(new Stage2D(new ParallaxProjection('xy|bottom-left', {fit: 'contain', width: 320})));
     const geometry = keep(new PlaneGeometry(50, 50));
     const material = keep(new MeshBasicMaterial({color: new Color('#f80')}));
     stage.scene.add(new Mesh(geometry, material));
 
-    const pipeline = keep(new RenderPipeline(display.renderer));
+    const pipeline = keep(new RenderPipeline(renderer));
     const sr = new StageRenderer(display).setClearColor(new Color('#000'), 1).add(stage);
     // the renderer lets go first: it holds the stage and the pipeline
     keep(sr);
@@ -273,7 +285,7 @@ describe('StageRenderer — pipeline integration', () => {
     sr.buildOutputNode = (passes) => {
       buildCalls += 1;
       lastPasses = /** @type {PassNode[]} */ (passes);
-      return passes[0];
+      return valueAt(passes, 0);
     };
 
     await display.start();
@@ -281,7 +293,8 @@ describe('StageRenderer — pipeline integration', () => {
     await display.nextFrame();
 
     expect(buildCalls).to.equal(1);
-    const passNode = lastPasses[0];
+    assert.exists(lastPasses, 'the passes of the first composition');
+    const passNode = valueAt(lastPasses, 0);
     const renderTarget = passNode.renderTarget;
 
     sr.invalidateOutputNode();
@@ -289,12 +302,14 @@ describe('StageRenderer — pipeline integration', () => {
 
     expect(buildCalls, 'the output node is composed again').to.equal(2);
     expect(lastPasses[0], 'the same scene through the same camera is the same pass node').to.equal(passNode);
-    expect(lastPasses[0].renderTarget, 'and so no second render target was allocated').to.equal(renderTarget);
+    expect(valueAt(lastPasses, 0).renderTarget, 'and so no second render target was allocated').to.equal(renderTarget);
   });
 
   it('stage.dispose() releases the render target of its pass node and closes the stage', async () => {
     host = makeContainer({width: 320, height: 200});
     display = new Display(host);
+    const {renderer} = display;
+    assert.exists(renderer, 'the renderer of the display');
     const stage = keep(new Stage2D(new ParallaxProjection('xy|bottom-left', {fit: 'contain', width: 320})));
     const geometry = keep(new PlaneGeometry(50, 50));
     const material = keep(new MeshBasicMaterial({color: new Color('#08f')}));
@@ -302,16 +317,16 @@ describe('StageRenderer — pipeline integration', () => {
 
     const sr = new StageRenderer(display).setClearColor(new Color('#000'), 1).add(stage);
     // the pipeline was handed to the renderer and belongs to this test
-    const pipeline = keep(new RenderPipeline(display.renderer));
+    const pipeline = keep(new RenderPipeline(renderer));
     // the renderer lets go first: it holds the stage and the pipeline
     keep(sr);
     sr.pipeline = pipeline;
-    sr.buildOutputNode = (passes) => passes[0];
+    sr.buildOutputNode = (passes) => valueAt(passes, 0);
 
     await display.start();
     await display.nextFrame();
 
-    const renderTarget = /** @type {PassNode} */ (stage.asPassNode(display.renderer)).renderTarget;
+    const renderTarget = /** @type {PassNode} */ (stage.asPassNode(renderer)).renderTarget;
     let disposeCalls = 0;
     const origDispose = renderTarget.dispose.bind(renderTarget);
     renderTarget.dispose = (...a) => {
@@ -327,26 +342,28 @@ describe('StageRenderer — pipeline integration', () => {
     release(stage);
 
     expect(disposeCalls, 'the stage gives up the render target it allocated').to.equal(2);
-    expect(() => stage.asPassNode(display.renderer), 'and builds no further pass node').to.throw();
+    expect(() => stage.asPassNode(renderer), 'and builds no further pass node').to.throw();
   });
 
   it('whole-picture mode: a replaced pipeline takes over the output', async () => {
     host = makeContainer({width: 320, height: 200});
     display = new Display(host);
+    const {renderer} = display;
+    assert.exists(renderer, 'the renderer of the display');
     const stage = keep(new Stage2D(new ParallaxProjection('xy|bottom-left', {fit: 'contain', width: 320})));
     const geometry = keep(new PlaneGeometry(50, 50));
     const material = keep(new MeshBasicMaterial({color: new Color('#0f0')}));
     stage.scene.add(new Mesh(geometry, material));
 
     const sr = new StageRenderer(display).setClearColor(new Color('#102030'), 1).add(stage);
-    const first = keep(new RenderPipeline(display.renderer));
+    const first = keep(new RenderPipeline(renderer));
     sr.pipeline = first;
 
     await display.start();
     await display.nextFrame();
     await display.nextFrame();
 
-    const next = keep(new RenderPipeline(display.renderer));
+    const next = keep(new RenderPipeline(renderer));
     // both pipelines belong to this test: the renderer lets go first
     keep(sr);
     // a fresh pipeline carries a placeholder output of its own
@@ -369,8 +386,10 @@ describe('StageRenderer — pipeline integration', () => {
   it('dispose() drops the pipeline reference and leaves the pipeline itself to its owner', async () => {
     host = makeContainer({width: 200, height: 200});
     display = new Display(host);
+    const {renderer} = display;
+    assert.exists(renderer, 'the renderer of the display');
     const sr = new StageRenderer(display);
-    const pipeline = keep(new RenderPipeline(display.renderer));
+    const pipeline = keep(new RenderPipeline(renderer));
     const stage = keep(new Stage2D(new ParallaxProjection('xy|bottom-left', {fit: 'contain', width: 200})));
     // the renderer lets go first: it holds the stage and the pipeline
     keep(sr);
@@ -400,6 +419,8 @@ describe('StageRenderer — pipeline integration', () => {
     host = makeContainer({width: 64, height: 64});
     display = new Display(host);
     await display.start();
+    const {renderer} = display;
+    assert.exists(renderer, 'the renderer of the display after start()');
 
     const target = keep(new RenderTarget(64, 64));
     // no specs: 64 x 64 units on 64 x 64 pixels, the camera centred on the origin
@@ -413,7 +434,7 @@ describe('StageRenderer — pipeline integration', () => {
     // driven by hand, no host: the child keeps clear = false and has no pipeline of its own
     const child = new StageRenderer().add(stage);
     const root = new StageRenderer().add(child);
-    const pipeline = keep(new RootRenderPipeline(display.renderer));
+    const pipeline = keep(new RootRenderPipeline(renderer));
     // the renderers let go first
     keep(child);
     keep(root);
@@ -421,12 +442,12 @@ describe('StageRenderer — pipeline integration', () => {
     root.outputRenderTarget = target;
     root.resize(64, 64);
 
-    root.renderTo(display.renderer);
-    const first = await readTargetPixels(display.renderer, target);
+    root.renderTo(renderer);
+    const first = await readTargetPixels(renderer, target);
 
     mesh.position.x = 16;
-    root.renderTo(display.renderer);
-    const second = await readTargetPixels(display.renderer, target);
+    root.renderTo(renderer);
+    const second = await readTargetPixels(renderer, target);
 
     // pure green and black, so the color transform of the pipeline does not shift the result
     expect(isNearColor(rgbAt(first, 64, 16, 32), [0, 255, 0]), 'the content in the first frame').to.be.true;
@@ -438,16 +459,18 @@ describe('StageRenderer — pipeline integration', () => {
     host = makeContainer({width: 64, height: 64});
     display = new Display(host);
     await display.start();
+    const {renderer} = display;
+    assert.exists(renderer, 'the renderer of the display after start()');
 
     const target = keep(new RenderTarget(64, 64));
     const root = new StageRenderer().setClearColor(new Color('#f00'), 1);
-    const pipeline = keep(new RootRenderPipeline(display.renderer));
+    const pipeline = keep(new RootRenderPipeline(renderer));
     root.pipeline = pipeline;
     root.outputRenderTarget = target;
     root.resize(64, 64);
 
-    expect(() => root.renderTo(display.renderer), 'a frame without stages').not.to.throw();
-    const empty = await readTargetPixels(display.renderer, target);
+    expect(() => root.renderTo(renderer), 'a frame without stages').not.to.throw();
+    const empty = await readTargetPixels(renderer, target);
     // pure colors, so the color transform of the pipeline does not shift the result
     expect(isNearColor(rgbAt(empty, 64, 32, 32), [255, 0, 0]), 'the clear color without a stage').to.be.true;
 
@@ -460,8 +483,8 @@ describe('StageRenderer — pipeline integration', () => {
     stage.scene.add(new Mesh(geometry, material));
     root.add(stage);
 
-    root.renderTo(display.renderer);
-    const joined = await readTargetPixels(display.renderer, target);
+    root.renderTo(renderer);
+    const joined = await readTargetPixels(renderer, target);
     expect(isNearColor(rgbAt(joined, 64, 32, 32), [0, 255, 0]), 'the first stage that joined').to.be.true;
   });
 
@@ -499,6 +522,7 @@ describe('StageRenderer — pipeline integration', () => {
       squareDisplay = new Display(squareHost);
       await squareDisplay.start();
       const renderer = squareDisplay.renderer;
+      assert.exists(renderer, 'the renderer of the display after start()');
 
       pipeline = new RenderPipeline(renderer);
       build = makeBuild();
@@ -530,6 +554,7 @@ describe('StageRenderer — pipeline integration', () => {
    * @param {string} [color] the color of the square, white by default
    */
   async function readSquare(makeBuild, color) {
+    /** @type {Uint8Array | undefined} */
     let pixels;
     await withSquare(
       makeBuild,
@@ -539,16 +564,13 @@ describe('StageRenderer — pipeline integration', () => {
       },
       color,
     );
+    assert.exists(pixels, 'the pixels of the square');
     return pixels;
   }
 
   it('composed mode: createBloomOutputNodeBuilder() keeps the stage and lays a glow around what is bright', async () => {
     const withBloom = await readSquare(() => createBloomOutputNodeBuilder({strength: 1, radius: 0, threshold: 0}));
-    const control = await readSquare(
-      () =>
-        ([pass]) =>
-          pass,
-    );
+    const control = await readSquare(() => (passes) => valueAt(passes, 0));
 
     const center = rgbAt(withBloom, 64, 32, 32);
     const probe = rgbAt(withBloom, 64, 46, 32);
@@ -599,6 +621,7 @@ describe('StageRenderer — pipeline integration', () => {
     host = makeContainer({width: 64, height: 64});
     display = new Display(host);
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
     const renderer = display.renderer;
 
     const target = keep(new RenderTarget(64, 64));
@@ -610,7 +633,7 @@ describe('StageRenderer — pipeline integration', () => {
     const child = new StageRenderer().add(stage);
     const childPipeline = keep(new RenderPipeline(renderer));
     child.pipeline = childPipeline;
-    if (childComposes) child.buildOutputNode = ([p]) => p;
+    if (childComposes) child.buildOutputNode = (passes) => valueAt(passes, 0);
 
     const root = new StageRenderer().add(child);
     const rootPipeline = keep(makeRootPipeline(renderer));
@@ -650,6 +673,7 @@ describe('StageRenderer — pipeline integration', () => {
     host = makeContainer({width: 64, height: 64});
     display = new Display(host);
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
     const renderer = display.renderer;
 
     // what is kept first is released last: the renderers let go before the pool and the shared parts
@@ -704,7 +728,7 @@ describe('StageRenderer — pipeline integration', () => {
     const pixelsB = await readTargetPixels(renderer, b.target);
 
     const internalRT = a.seen[0];
-    expect(internalRT, 'the stages draw into an internal target').to.exist;
+    assert.exists(internalRT, 'the stages draw into an internal target');
     expect(a.seen, 'a draws once per frame').to.have.length(2);
     expect(b.seen, 'b draws once per frame').to.have.length(2);
     // by identity: a deep comparison would take two targets of the same size for one
@@ -728,6 +752,7 @@ describe('StageRenderer — pipeline integration', () => {
     // at alpha 0 keeps the RGB of the clear color. The WebGL2 backend premultiplies always.
     display = new Display(host, {alpha: false});
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
     const renderer = display.renderer;
     renderer.setClearColor(new Color('#f00'), 1);
 
@@ -761,6 +786,7 @@ describe('StageRenderer — pipeline integration', () => {
     host = makeContainer({width: 64, height: 64});
     display = new Display(host);
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
     const renderer = display.renderer;
 
     const target = keep(new RenderTarget(64, 64));
@@ -797,10 +823,10 @@ describe('StageRenderer — pipeline integration', () => {
     host = makeContainer({width: 64, height: 64});
     display = new Display(host);
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
     const renderer = display.renderer;
 
-    /** @type {RenderTarget | null} */
-    let captured = null;
+    let captured = /** @type {RenderTarget | null} */ (null);
     const stage = {
       name: 'capture',
       resize() {},
@@ -819,12 +845,13 @@ describe('StageRenderer — pipeline integration', () => {
     sr.resize(64, 64);
     sr.renderTo(renderer);
 
-    const internalRT = /** @type {RenderTarget} */ (/** @type {unknown} */ (captured));
-    expect(internalRT, 'the stage draws into the internal target').to.exist;
+    const internalRT = captured;
+    assert.exists(internalRT, 'the stage draws into the internal target');
     expect(internalRT.samples, 'internal target samples').to.equal(renderer.samples);
     expect(internalRT.texture.type, 'internal target type').to.equal(renderer.getOutputBufferType());
 
-    const passRT = /** @type {any} */ (sr.asPassNode(renderer)).value.renderTarget;
+    const passRT = /** @type {TextureNode} */ (sr.asPassNode(renderer)).value.renderTarget;
+    assert.exists(passRT, 'the target of the pass texture');
     expect(passRT.samples, 'pass target samples').to.equal(renderer.samples);
     expect(passRT.texture.type, 'pass target type').to.equal(renderer.getOutputBufferType());
   });

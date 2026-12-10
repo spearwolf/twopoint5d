@@ -1,4 +1,6 @@
-import {expect} from 'chai';
+/** @import {AnimationTimingOptions} from '@spearwolf/twopoint5d' */
+/** @import {WebGPURenderer} from 'three/webgpu' */
+import {assert, expect} from 'chai';
 import {
   AnimatedSpriteKind,
   Display,
@@ -18,6 +20,7 @@ import {
   makeContainer,
   renderToPixels,
   rgbAt,
+  spawnVO,
 } from './helpers/fixtures.js';
 
 // 8 world units across 64 pixels: one unit is 8 pixels
@@ -33,31 +36,32 @@ const COLORS = [
   [255, 255, 255, 255],
 ];
 
+/** @typedef {{name: string, timing: number | AnimationTimingOptions, frames: number[]}} Animation */
+
 describe('sprites — AnimatedFrames plays once, ping-pong and per-frame durations', function () {
-  /** @type {Display | undefined} */
+  /** @type {Display} */
   let display;
-  /** @type {HTMLElement | undefined} */
+  /** @type {WebGPURenderer} */
+  let renderer;
+  /** @type {HTMLElement} */
   let host;
-  /** @type {RenderTarget | undefined} */
+  /** @type {RenderTarget} */
   let target;
 
   beforeEach(async () => {
     host = makeContainer();
     display = new Display(host);
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
+    renderer = display.renderer;
     target = new RenderTarget(TARGET_SIZE, TARGET_SIZE);
   });
 
   afterEach(() => {
     disposeKept();
     target?.dispose();
-    target = undefined;
     disposeDisplay(display);
-    display = undefined;
-    if (host && host.parentNode) {
-      host.parentNode.removeChild(host);
-    }
-    host = undefined;
+    host?.parentNode?.removeChild(host);
   });
 
   /**
@@ -66,7 +70,7 @@ describe('sprites — AnimatedFrames plays once, ping-pong and per-frame duratio
    * the color of the middle pixel in {@link COLORS}, `-1` for none of them.
    *
    * @param {{
-   *   animations: {name: string, timing: number | object, frames: number[]}[],
+   *   animations: Animation[],
    *   draw: string,
    *   times: number[],
    *   animOffset?: number,
@@ -83,7 +87,7 @@ describe('sprites — AnimatedFrames plays once, ping-pong and per-frame duratio
     for (const {name, timing, frames} of animations) {
       anims.add(
         name,
-        /** @type {any} */ (timing),
+        timing,
         frames.map((i) => new TextureCoords(sheet, i, 0, 1, 1)),
       );
     }
@@ -94,7 +98,7 @@ describe('sprites — AnimatedFrames plays once, ping-pong and per-frame duratio
     const sprites = keep(new FeatureSprites(AnimatedSpriteKind, {geometry, material}));
     sprites.frustumCulled = false;
 
-    const sprite = geometry.instancedPool.createVO();
+    const sprite = spawnVO(geometry.instancedPool);
     sprite.setSize(4, 4);
     sprite.setPosition(0, 0, 0);
     sprite.animId = anims.animId(draw);
@@ -104,10 +108,11 @@ describe('sprites — AnimatedFrames plays once, ping-pong and per-frame duratio
     scene.add(sprites);
     sprites.update();
 
+    /** @type {number[]} */
     const shown = [];
     for (const time of times) {
       material.setUniform('time', time);
-      const rgb = rgbAt(await renderToPixels(display.renderer, scene, camera, target), TARGET_SIZE, CENTER, CENTER);
+      const rgb = rgbAt(await renderToPixels(renderer, scene, camera, target), TARGET_SIZE, CENTER, CENTER);
       shown.push(COLORS.findIndex((color) => isNearColor(rgb, color)));
     }
 
@@ -218,6 +223,7 @@ describe('sprites — AnimatedFrames plays once, ping-pong and per-frame duratio
   });
 
   it('every animation of a bake keeps its own playback, behind one with durations', async function () {
+    /** @type {Animation[]} */
     const animations = [
       {name: 'attack', timing: {durations: [0.25, 0.75]}, frames: [3, 2]},
       {name: 'kick', timing: {duration: 1, playback: 'once'}, frames: [0, 1]},

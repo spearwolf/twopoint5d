@@ -1,4 +1,4 @@
-import {expect} from 'chai';
+import {assert, expect} from 'chai';
 import {
   AnimatedSpriteKind,
   BillboardPlacement,
@@ -40,7 +40,11 @@ import {
   makeContainer,
   readsTopDown,
   renderToPixels,
+  spawnSprite,
+  valueAt,
 } from './helpers/fixtures.js';
+
+/** @import {WebGPURenderer} from 'three/webgpu' */
 
 const TARGET_SIZE = 64;
 const PIXELS_PER_UNIT = 8;
@@ -55,6 +59,7 @@ const WHITE = [255, 255, 255, 255];
 const BLACK = [0, 0, 0, 255];
 const SHADOW_BLUE = [0, 0, 255, 255];
 // the direction the light of the start value of shadowLight travels in: -[-0.4, 1, -0.3]
+/** @type {[number, number, number]} */
 const LIGHT = [0.4, -1, 0.3];
 
 /**
@@ -63,9 +68,11 @@ const LIGHT = [0.4, -1, 0.3];
  * sprite falls along the light to `h · (L.x, 0, L.z)` beside its foot, `(x, 0.6 h)` of the view for
  * the sprite and `(x + L.x · h, -0.8 · L.z · h)` for the shadow. With a `ground` color, a ground
  * mesh 4 units square lies around the foot of the sprite, from `-1.6` to `1.6` up the view.
+ *
+ * @param {number[]} [ground]
  */
 function groundShadowAt(ground) {
-  return (x, y) => {
+  return (/** @type {number} */ x, /** @type {number} */ y) => {
     const up = y / 0.6;
     if (up >= 0 && up <= 2 && Math.abs(x) <= 1) return WHITE;
     const shadowUp = -y / (0.8 * LIGHT[2]);
@@ -81,7 +88,7 @@ function groundShadowAt(ground) {
  * its y up and away from the light at 45°, so a point `y` up the turned quad lands `1 + √2 y` along
  * x, for y ∈ [-1, 1], and across z ∈ [-1, 1] — `(x, -0.8 z)` of the view.
  */
-function lightFacingShadowAt(x, y) {
+function lightFacingShadowAt(/** @type {number} */ x, /** @type {number} */ y) {
   const up = y / 0.6;
   if (up >= 0 && up <= 2 && Math.abs(x) <= 1) return WHITE;
   if (Math.abs(x - 1) <= Math.SQRT2 && Math.abs(y) <= 0.8) return SHADOW_BLUE;
@@ -93,37 +100,41 @@ function lightFacingShadowAt(x, y) {
 const PlanarShadowPass = definePass({...ShadowPass, features: [PlanarShadow, ShadowMask]});
 
 /** The columns, left to right, in which some pixel has the color `rgb`. */
-function columnsOf(pixels, rgb) {
+function columnsOf(/** @type {ArrayLike<number>} */ pixels, /** @type {number[]} */ rgb) {
   const columns = new Set();
   for (let y = 0; y < TARGET_SIZE; y++) {
     for (let x = 0; x < TARGET_SIZE; x++) {
       const i = (y * TARGET_SIZE + x) * 4;
-      if (isNearColor([pixels[i], pixels[i + 1], pixels[i + 2]], rgb)) columns.add(x);
+      if (isNearColor([valueAt(pixels, i), valueAt(pixels, i + 1), valueAt(pixels, i + 2)], rgb)) columns.add(x);
     }
   }
   return columns.size === 0 ? {from: -1, to: -1} : {from: Math.min(...columns), to: Math.max(...columns)};
 }
 
 describe('sprites — a shadow pass', function () {
+  /** @type {Display} */
   let display;
+  /** @type {WebGPURenderer} */
+  let renderer;
+  /** @type {HTMLElement} */
   let host;
+  /** @type {RenderTarget} */
   let target;
 
   beforeEach(async () => {
     host = makeContainer();
     display = new Display(host);
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
+    renderer = display.renderer;
     target = new RenderTarget(TARGET_SIZE, TARGET_SIZE);
   });
 
   afterEach(() => {
     disposeKept();
     target?.dispose();
-    target = undefined;
     disposeDisplay(display);
-    display = undefined;
     host?.parentNode?.removeChild(host);
-    host = undefined;
   });
 
   function makeCamera() {
@@ -133,7 +144,7 @@ describe('sprites — a shadow pass', function () {
     return camera;
   }
 
-  function aimTheShadow(sprites) {
+  function aimTheShadow(/** @type {Pick<FeatureSprites, 'setUniform'>} */ sprites) {
     sprites.setUniform('shadowLight', -0.5, 0, 1, 0);
     sprites.setUniform('groundPlane', 0, 0, 1, 0);
     sprites.setUniform('shadowColor', 0, 0, 1, 1);
@@ -143,7 +154,7 @@ describe('sprites — a shadow pass', function () {
     const colorMap = keep(makeColorTexture([RED, RED, RED, RED], 2, 2));
     const sprites = keep(new FeatureSprites(TexturedSpriteKind, {capacity: 1, textures: {colorMap}, passes: [PlanarShadowPass]}));
     aimTheShadow(sprites);
-    const sprite = sprites.createSprite();
+    const sprite = spawnSprite(sprites);
     sprite.setSize(2, 2);
     sprite.setPosition(-1, 0, 4);
     sprite.setTexCoords(0, 0, 1, 1);
@@ -151,9 +162,9 @@ describe('sprites — a shadow pass', function () {
     scene.add(sprites);
     sprites.update();
 
-    const flat = await renderToPixels(display.renderer, scene, makeCamera(), target);
+    const flat = await renderToPixels(renderer, scene, makeCamera(), target);
     sprites.placement = BillboardPlacement;
-    const billboard = await renderToPixels(display.renderer, scene, makeCamera(), target);
+    const billboard = await renderToPixels(renderer, scene, makeCamera(), target);
 
     for (const pixels of [flat, billboard]) {
       expect(columnsOf(pixels, [255, 0, 0]), 'the sprite at x ∈ [-2, 0]').to.deep.equal({from: CENTER - 8, to: CENTER + 7});
@@ -171,7 +182,7 @@ describe('sprites — a shadow pass', function () {
     });
     const colorMap = keep(makeColorTexture([RED, RED, RED, RED], 2, 2));
     const sprites = keep(new FeatureSprites(TexturedSpriteKind, {capacity: 1, textures: {colorMap}, passes: [brokenShadow]}));
-    const sprite = sprites.createSprite();
+    const sprite = spawnSprite(sprites);
     sprite.setSize(2, 2);
     sprite.setPosition(-1, 0, 4);
     sprite.setTexCoords(0, 0, 1, 1);
@@ -179,7 +190,7 @@ describe('sprites — a shadow pass', function () {
     scene.add(sprites);
 
     expect(() => sprites.update()).to.throw('FeatureSprites: the visible of pass "brokenShadow" threw: the hook broke');
-    const pixels = await renderToPixels(display.renderer, scene, makeCamera(), target);
+    const pixels = await renderToPixels(renderer, scene, makeCamera(), target);
 
     expect(columnsOf(pixels, [255, 0, 0]), 'the sprite at x ∈ [-2, 0]').to.deep.equal({from: CENTER - 8, to: CENTER + 7});
   });
@@ -188,13 +199,15 @@ describe('sprites — a shadow pass', function () {
    * Renders a sprite 2 units square standing at the origin with its shadow, the light and the ground
    * at their start values, through makeCameraAboveGround() — over an opaque ground mesh in the plane
    * of the shadow when `ground` is set — and holds the picture to {@link groundShadowAt}.
+   *
+   * @param {number[]} [ground]
    */
   async function renderOnTheGround(ground) {
-    const topDown = await readsTopDown(display.renderer, target);
+    const topDown = await readsTopDown(renderer, target);
     const colorMap = keep(makeColorTexture([WHITE, WHITE, WHITE, WHITE], 2, 2));
     const sprites = keep(new FeatureSprites(TexturedSpriteKind, {capacity: 1, textures: {colorMap}, passes: [PlanarShadowPass]}));
     sprites.setUniform('shadowColor', 0, 0, 1, 1);
-    const sprite = sprites.createSprite();
+    const sprite = spawnSprite(sprites);
     sprite.setSize(2, 2);
     sprite.setPosition(0, 1, 0);
     sprite.setTexCoords(0, 0, 1, 1);
@@ -211,12 +224,7 @@ describe('sprites — a shadow pass', function () {
     }
     sprites.update();
 
-    const pixels = await renderToPixels(
-      display.renderer,
-      scene,
-      makeCameraAboveGround(TARGET_SIZE, GROUND_PIXELS_PER_UNIT),
-      target,
-    );
+    const pixels = await renderToPixels(renderer, scene, makeCameraAboveGround(TARGET_SIZE, GROUND_PIXELS_PER_UNIT), target);
 
     return {
       pixels,
@@ -274,7 +282,7 @@ describe('sprites — a shadow pass', function () {
       }),
     );
     aimTheShadow(sprites);
-    const sprite = sprites.createSprite();
+    const sprite = spawnSprite(sprites);
     sprite.setSize(2, 2);
     sprite.setPosition(-1, 0, 4);
     sprite.animId = anims.animId('blink');
@@ -283,9 +291,9 @@ describe('sprites — a shadow pass', function () {
     sprites.update();
 
     sprites.setUniform('time', 0);
-    const atStart = await renderToPixels(display.renderer, scene, makeCamera(), target);
+    const atStart = await renderToPixels(renderer, scene, makeCamera(), target);
     sprites.setUniform('time', 0.75);
-    const later = await renderToPixels(display.renderer, scene, makeCamera(), target);
+    const later = await renderToPixels(renderer, scene, makeCamera(), target);
 
     expect(columnsOf(atStart, BLUE).from, 'a shadow of the opaque frame').to.equal(CENTER + 8);
     expect(columnsOf(later, BLUE).from, 'no shadow of the transparent frame').to.equal(-1);
@@ -305,7 +313,7 @@ describe('sprites — a shadow pass', function () {
     wall.position.z = -1;
     wall.rotation.z = 0.7;
     sprites.bindUniform('groundPlane', planeOf(wall));
-    const sprite = sprites.createSprite();
+    const sprite = spawnSprite(sprites);
     sprite.setSize(2, 2);
     sprite.setPosition(0, 0, 3);
     sprite.setTexCoords(0, 0, 1, 1);
@@ -315,7 +323,7 @@ describe('sprites — a shadow pass', function () {
     wall.updateMatrixWorld(true);
     sprites.update();
 
-    const pixels = await renderToPixels(display.renderer, scene, makeCamera(), target);
+    const pixels = await renderToPixels(renderer, scene, makeCamera(), target);
 
     // the light travels along (0.5, 0, -1): from z = 4 down to the wall at z = -1 is 5 units, 2.5 to the right
     expect(columnsOf(pixels, [255, 0, 0]), 'the sprite at x ∈ [-2, 0]').to.deep.equal({from: CENTER - 8, to: CENTER + 7});
@@ -332,18 +340,18 @@ describe('sprites — a shadow pass', function () {
     const lamp = new Object3D();
     lamp.position.set(-2, 0, 8);
     sprites.bindUniform('shadowLight', lightOf(lamp));
-    const sprite = sprites.createSprite();
+    const sprite = spawnSprite(sprites);
     sprite.setSize(2, 2);
     sprite.setPosition(-1, 0, 4);
     sprite.setTexCoords(0, 0, 1, 1);
     const scene = new Scene();
     scene.add(sprites);
     sprites.update();
-    const spread = await renderToPixels(display.renderer, scene, makeCamera(), target);
+    const spread = await renderToPixels(renderer, scene, makeCamera(), target);
 
     lamp.position.set(-2, 0, -3);
     sprites.update();
-    const behind = await renderToPixels(display.renderer, scene, makeCamera(), target);
+    const behind = await renderToPixels(renderer, scene, makeCamera(), target);
 
     // from (-2, 0, 8) through the sprite at z = 4 down to z = 0 doubles it: x ∈ [-2, 2], y ∈ [-2, 2].
     // The sprite (x ∈ [-2, 0], y ∈ [-1, 1]) covers part of it; above and below the sprite the left
@@ -376,8 +384,9 @@ describe('sprites — a shadow pass', function () {
     sprites.setUniform('shadowLight', ...light);
     if (plane != null) sprites.setUniform('groundPlane', ...plane);
     if (placement != null) sprites.placement = placement;
+    assert.exists(sprites.material, 'the material of the sprites');
     sprites.material.visible = drawSprite;
-    const sprite = sprites.createSprite();
+    const sprite = spawnSprite(sprites);
     sprite.setSize(2, 2);
     sprite.setPosition(0, 1, 0);
     sprite.setTexCoords(0, 0, 1, 1);
@@ -385,18 +394,13 @@ describe('sprites — a shadow pass', function () {
     scene.add(sprites);
     sprites.update();
 
-    const pixels = await renderToPixels(
-      display.renderer,
-      scene,
-      makeCameraAboveGround(TARGET_SIZE, GROUND_PIXELS_PER_UNIT),
-      target,
-    );
+    const pixels = await renderToPixels(renderer, scene, makeCameraAboveGround(TARGET_SIZE, GROUND_PIXELS_PER_UNIT), target);
 
     return pixels;
   }
 
   it('turns the sprite to the light: a sprite edge on to the light casts the full shadow of a quad facing it', async function () {
-    const topDown = await readsTopDown(display.renderer, target);
+    const topDown = await readsTopDown(renderer, target);
     /** @type {[number, number, number, number]} */
     const light = [-1, 1, 0, 0];
 

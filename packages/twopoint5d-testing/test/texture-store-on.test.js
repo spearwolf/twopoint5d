@@ -10,6 +10,7 @@ import {
 import {Texture} from 'three/webgpu';
 
 /** @import {AnyTextureResource} from '@spearwolf/twopoint5d' */
+/** @import {WebGPURenderer} from 'three/webgpu' */
 
 // Real assets shipped with the lookbook app — reachable because
 // web-test-runner is configured with rootDir at the monorepo root.
@@ -22,7 +23,7 @@ const FIRE_ATLAS_URL = `${ASSET_BASE}/fire-particles.json`;
 
 // Black-box stub renderer — TextureFactory only consults `getMaxAnisotropy()`.
 // No GPU upload is required because `on()` resolves before any rendering.
-const stubRenderer = /** @type {any} */ ({getMaxAnisotropy: () => 16});
+const stubRenderer = /** @type {WebGPURenderer} */ (/** @type {unknown} */ ({getMaxAnisotropy: () => 16}));
 
 /**
  * Serve a TextureStoreData object via a transient Blob URL.

@@ -12,8 +12,6 @@ import {
   valueAt,
 } from './helpers/fixtures.js';
 
-/** @import {MeshBasicMaterial} from 'three/webgpu' */
-
 const WIDTH = 320;
 const HEIGHT = 200;
 
@@ -60,6 +58,7 @@ describe('Drawing on demand — a canvas keeps its picture across frames that dr
     host = makeContainer({width: WIDTH, height: HEIGHT});
     display = new Display(host);
     const {stage, material} = makeFilledStage('square', css(RED));
+    assert.exists(material, 'the material of the filled square');
     const sr = new StageRenderer().setClearColor(new Color(css(BACKDROP)), 1).add(stage);
     const pacer = new FramePacer(display);
     frames = pacer;
@@ -79,7 +78,7 @@ describe('Drawing on demand — a canvas keeps its picture across frames that dr
       draws = pacer.draws;
       await passFrames(10);
     } while (pacer.draws !== draws);
-    return {pacer, material: /** @type {MeshBasicMaterial} */ (material), continuous};
+    return {pacer, material, continuous};
   }
 
   /** Lets `count` frames of the display pass. */

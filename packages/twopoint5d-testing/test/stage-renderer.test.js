@@ -1,4 +1,4 @@
-import {expect} from 'chai';
+import {assert, expect} from 'chai';
 import {Display, ParallaxProjection, Stage2D, StageRenderer} from '@spearwolf/twopoint5d';
 import {Color, Mesh, MeshBasicMaterial, PlaneGeometry} from 'three/webgpu';
 import {makeContainer, disposeDisplay, disposeKept, keep} from './helpers/fixtures.js';
@@ -13,19 +13,17 @@ const imageSize = (node) => {
 };
 
 describe('StageRenderer — integration with Display', () => {
-  /** @type {Display | undefined} */
+  /** @type {Display} */
   let display;
-  /** @type {HTMLElement | undefined} */
+  /** @type {HTMLElement} */
   let host;
 
   afterEach(() => {
     disposeKept();
     disposeDisplay(display);
-    display = undefined;
     if (host && host.parentNode) {
       host.parentNode.removeChild(host);
     }
-    host = undefined;
   });
 
   it('auto-drives updateFrame + renderTo when attached to Display', async () => {
@@ -70,9 +68,9 @@ describe('StageRenderer — integration with Display', () => {
     const sr = new StageRenderer(display);
     sr.setClearColor(new Color('#000000'), 1);
 
+    /** @type {string[]} */
     const order = [];
-    /** @type {(name: string) => any} */
-    const stub = (name) => ({
+    const stub = (/** @type {string} */ name) => ({
       name,
       resize() {},
       updateFrame() {},
@@ -107,6 +105,7 @@ describe('StageRenderer — integration with Display', () => {
     let childRenders = 0;
     const inner = {
       name: 'inner',
+      /** @param {number} w */
       resize(w) {
         parentResizeWidth = w;
       },
@@ -156,13 +155,15 @@ describe('StageRenderer — integration with Display', () => {
     display = new Display(host);
     await display.start();
 
-    display.renderer.setPixelRatio(2);
-    expect(display.renderer.getPixelRatio(), 'pixel ratio the renderer reports').to.equal(2);
+    const {renderer} = display;
+    assert.exists(renderer, 'the renderer of the display after start()');
+    renderer.setPixelRatio(2);
+    expect(renderer.getPixelRatio(), 'pixel ratio the renderer reports').to.equal(2);
 
     const sr = keep(new StageRenderer());
     sr.resize(100, 50);
 
-    const passNode = /** @type {TextureNode} */ (sr.asPassNode(display.renderer));
+    const passNode = /** @type {TextureNode} */ (sr.asPassNode(renderer));
     expect(imageSize(passNode)).to.deep.equal([200, 100]);
 
     sr.resize(300, 150);

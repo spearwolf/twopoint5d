@@ -1,4 +1,6 @@
-import {expect} from 'chai';
+/** @import {SpritePass} from '@spearwolf/twopoint5d' */
+/** @import {WebGPURenderer} from 'three/webgpu' */
+import {assert, expect} from 'chai';
 import {
   BillboardPlacement,
   BillboardReflectionPass,
@@ -19,6 +21,7 @@ import {
   makeContainer,
   readsTopDown,
   renderToPixels,
+  spawnSprite,
 } from './helpers/fixtures.js';
 
 // 4 world units across 64 pixels
@@ -32,6 +35,9 @@ const GREEN = [0, 255, 0, 255];
  * The picture of a sprite 2 units square that stands on the XZ ground at the origin, facing the
  * camera of makeCameraAboveGround(), and of its mirror image below the ground: a point `h` units up
  * the sprite lies at `(x, 0.6 h)` of the view, its mirror image at `(x, -0.6 h)`.
+ *
+ * @param {number} x
+ * @param {number} y
  */
 function reflectionAt(x, y) {
   if (Math.abs(x) > 1) return BLACK;
@@ -42,36 +48,40 @@ function reflectionAt(x, y) {
 }
 
 describe('sprites — a reflection pass', function () {
+  /** @type {Display} */
   let display;
+  /** @type {WebGPURenderer} */
+  let renderer;
+  /** @type {HTMLElement} */
   let host;
+  /** @type {RenderTarget} */
   let target;
 
   beforeEach(async () => {
     host = makeContainer();
     display = new Display(host);
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
+    renderer = display.renderer;
     target = new RenderTarget(TARGET_SIZE, TARGET_SIZE);
   });
 
   afterEach(() => {
     disposeKept();
     target?.dispose();
-    target = undefined;
     disposeDisplay(display);
-    display = undefined;
     host?.parentNode?.removeChild(host);
-    host = undefined;
   });
 
   // mirroring a vertex in the shader turns the winding of every triangle; three culls by the side
   // of the material alone
   it('draws the mirror image of a sprite standing on the XZ ground below it, the camera in front and above', async function () {
-    const topDown = await readsTopDown(display.renderer, target);
+    const topDown = await readsTopDown(renderer, target);
     const colorMap = keep(makeColorTexture([WHITE, WHITE, WHITE, WHITE], 2, 2));
     // mirrorPlane keeps its start value, the ground y = 0
     const sprites = keep(new FeatureSprites(TexturedSpriteKind, {capacity: 1, textures: {colorMap}, passes: [ReflectionPass]}));
     sprites.setUniform('reflectionColor', 0, 1, 0, 1);
-    const sprite = sprites.createSprite();
+    const sprite = spawnSprite(sprites);
     sprite.setSize(2, 2);
     sprite.setPosition(0, 1, 0);
     sprite.setTexCoords(0, 0, 1, 1);
@@ -79,7 +89,7 @@ describe('sprites — a reflection pass', function () {
     scene.add(sprites);
     sprites.update();
 
-    const pixels = await renderToPixels(display.renderer, scene, makeCameraAboveGround(TARGET_SIZE, PIXELS_PER_UNIT), target);
+    const pixels = await renderToPixels(renderer, scene, makeCameraAboveGround(TARGET_SIZE, PIXELS_PER_UNIT), target);
 
     const {lit, differing} = compareWithModel(pixels, {
       size: TARGET_SIZE,
@@ -105,7 +115,7 @@ describe('sprites — a reflection pass', function () {
       const sprites = keep(new FeatureSprites(TexturedSpriteKind, {capacity: 1, textures: {colorMap}, passes: [pass]}));
       sprites.setUniform('reflectionColor', 0, 1, 0, 1);
       sprites.setUniform('mirrorPlane', 0, 0, 0, 0);
-      const sprite = sprites.createSprite();
+      const sprite = spawnSprite(sprites);
       sprite.setSize(2, 2);
       sprite.setPosition(0, 1, 0);
       sprite.setTexCoords(0, 0, 1, 1);
@@ -113,7 +123,7 @@ describe('sprites — a reflection pass', function () {
       scene.add(sprites);
       sprites.update();
 
-      const pixels = await renderToPixels(display.renderer, scene, makeCameraAboveGround(TARGET_SIZE, PIXELS_PER_UNIT), target);
+      const pixels = await renderToPixels(renderer, scene, makeCameraAboveGround(TARGET_SIZE, PIXELS_PER_UNIT), target);
 
       expect(countColor(pixels, GREEN), 'the pixels of a reflection').to.equal(0);
       // the sprite covers 2 × 1.2 units of the view, 614 pixels, as in the first test
@@ -124,6 +134,8 @@ describe('sprites — a reflection pass', function () {
   /**
    * Renders a billboard 2 units square at (0, 2, 0) with its reflection of `pass` in the XZ ground,
    * through makeCameraAboveGround(), and counts the pixels of the sprite and of its reflection.
+   *
+   * @param {SpritePass} pass
    */
   async function countTheReflectionOf(pass) {
     const colorMap = keep(makeColorTexture([WHITE, WHITE, WHITE, WHITE], 2, 2));
@@ -136,7 +148,7 @@ describe('sprites — a reflection pass', function () {
       }),
     );
     sprites.setUniform('reflectionColor', 0, 1, 0, 1);
-    const sprite = sprites.createSprite();
+    const sprite = spawnSprite(sprites);
     sprite.setSize(2, 2);
     sprite.setPosition(0, 2, 0);
     sprite.setTexCoords(0, 0, 1, 1);
@@ -144,7 +156,7 @@ describe('sprites — a reflection pass', function () {
     scene.add(sprites);
     sprites.update();
 
-    const pixels = await renderToPixels(display.renderer, scene, makeCameraAboveGround(TARGET_SIZE, PIXELS_PER_UNIT), target);
+    const pixels = await renderToPixels(renderer, scene, makeCameraAboveGround(TARGET_SIZE, PIXELS_PER_UNIT), target);
 
     return {sprite: countColor(pixels, WHITE), reflection: countColor(pixels, GREEN)};
   }

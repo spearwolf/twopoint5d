@@ -1,4 +1,4 @@
-import {expect} from 'chai';
+import {assert, expect} from 'chai';
 import {
   defineSprite,
   Display,
@@ -26,7 +26,11 @@ import {
   renderToPixels,
   rgbAt,
   withSilencedInfo,
+  spawnSprite,
 } from './helpers/fixtures.js';
+
+/** @import {FeatureSpritesOptions, SpriteKindApiOf} from '@spearwolf/twopoint5d' */
+/** @import {WebGPURenderer} from 'three/webgpu' */
 
 // 8 world units across 64 pixels: one unit is 8 pixels, a sprite of 2 × 2 units 256 pixels
 const TARGET_SIZE = 64;
@@ -41,25 +45,29 @@ const VisibleKind = defineSprite({
 });
 
 describe('sprites — Visible', function () {
+  /** @type {Display} */
   let display;
+  /** @type {WebGPURenderer} */
+  let renderer;
+  /** @type {HTMLElement} */
   let host;
+  /** @type {RenderTarget} */
   let target;
 
   beforeEach(async () => {
     host = makeContainer({width: TARGET_SIZE, height: TARGET_SIZE});
     display = new Display(host);
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
+    renderer = display.renderer;
     target = new RenderTarget(TARGET_SIZE, TARGET_SIZE);
   });
 
   afterEach(() => {
     disposeKept();
     target?.dispose();
-    target = undefined;
     disposeDisplay(display);
-    display = undefined;
     host?.parentNode?.removeChild(host);
-    host = undefined;
   });
 
   function makeCamera() {
@@ -70,12 +78,15 @@ describe('sprites — Visible', function () {
   }
 
   /** Red sprites of 2 × 2 units at the positions given, in a scene of their own. */
-  function makeSprites(positions, options = {}) {
+  function makeSprites(
+    /** @type {[number, number, number][]} */ positions,
+    /** @type {FeatureSpritesOptions<SpriteKindApiOf<typeof VisibleKind>>} */ options = {},
+  ) {
     const colorMap = keep(makeColorTexture([RED]));
     const sprites = keep(new FeatureSprites(VisibleKind, {capacity: positions.length, textures: {colorMap}, ...options}));
     sprites.frustumCulled = false;
     const all = positions.map(([x, y, z]) => {
-      const sprite = sprites.createSprite();
+      const sprite = spawnSprite(sprites);
       sprite.setSize(2, 2);
       sprite.setPosition(x, y, z);
       return sprite;
@@ -86,7 +97,7 @@ describe('sprites — Visible', function () {
     return {sprites, all, scene};
   }
 
-  const render = (scene) => renderToPixels(display.renderer, scene, makeCamera(), target);
+  const render = (/** @type {Scene} */ scene) => renderToPixels(renderer, scene, makeCamera(), target);
 
   it('a hidden sprite clears its pixels, and shown again it is drawn as it was', async function () {
     const {sprites, all, scene} = makeSprites([
@@ -94,6 +105,8 @@ describe('sprites — Visible', function () {
       [2, 0, 0],
     ]);
     const [left] = all;
+    assert.exists(left, 'the left sprite');
+    assert.exists(sprites.spritePool, 'the sprite pool');
 
     const before = await render(scene);
     expect(countColor(before, [255, 0, 0]), 'both sprites').to.equal(2 * SPRITE_PIXELS);
@@ -117,13 +130,15 @@ describe('sprites — Visible', function () {
   it('a sprite created in the slot of a hidden one it took the place of is drawn', async function () {
     const {sprites, all, scene} = makeSprites([[0, 0, 0]]);
     const [first] = all;
+    assert.exists(first, 'the first sprite');
+    assert.exists(sprites.spritePool, 'the sprite pool');
     first.visible = 0;
     sprites.spritePool.touchVO(first, 'visible');
     sprites.update();
     expect(countColor(await render(scene), [255, 0, 0]), 'the hidden sprite').to.equal(0);
 
     sprites.freeSprite(first);
-    const second = sprites.createSprite();
+    const second = spawnSprite(sprites);
     second.setSize(2, 2);
     second.setPosition(0, 0, 0);
     sprites.update();
@@ -134,6 +149,8 @@ describe('sprites — Visible', function () {
   it('a sprite hidden before its pool grows stays hidden after the growth, and shown again it is drawn', async function () {
     const {sprites, all, scene} = makeSprites([[-2, 0, 0]], {grow: true});
     const [first] = all;
+    assert.exists(first, 'the first sprite');
+    assert.exists(sprites.spritePool, 'the sprite pool');
     first.visible = 0;
     sprites.spritePool.touchVO(first, 'visible');
     sprites.update();
@@ -141,6 +158,7 @@ describe('sprites — Visible', function () {
 
     // the pool is full: this createSprite() doubles it
     const second = await withSilencedInfo(() => sprites.createSprite());
+    assert.exists(second, 'the sprite of the grown pool');
     second.setSize(2, 2);
     second.setPosition(2, 0, 0);
     sprites.update();
@@ -158,16 +176,22 @@ describe('sprites — Visible', function () {
   });
 
   it('a hidden sprite casts no shadow', async function () {
-    async function shadowOf(visible) {
+    async function shadowOf(/** @type {number} */ visible) {
       const {sprites, all, scene} = makeSprites([[0, 0, 1]], {
         uniforms: {shadowLight: [-0.5, 0, 1, 0], groundPlane: [0, 0, 1, 0], shadowColor: [0, 0, 1, 1]},
         passes: [ShadowPass],
       });
-      sprites.passes['shadow'].frustumCulled = false;
+      const shadow = sprites.passes['shadow'];
+      assert.exists(shadow, 'the shadow pass');
+      shadow.frustumCulled = false;
       // the sprite itself stays out of the picture: only its shadow is looked at
+      assert.exists(sprites.material, 'the material of the sprites');
       sprites.material.visible = false;
-      all[0].visible = visible;
-      sprites.spritePool.touchVO(all[0], 'visible');
+      const [caster] = all;
+      assert.exists(caster, 'the sprite that casts the shadow');
+      caster.visible = visible;
+      assert.exists(sprites.spritePool, 'the sprite pool');
+      sprites.spritePool.touchVO(caster, 'visible');
       sprites.update();
       return render(scene);
     }
@@ -180,7 +204,7 @@ describe('sprites — Visible', function () {
   });
 
   it('a hidden sprite is not picked, and the one behind it is', async function () {
-    const picker = new SpritePicker(display.renderer);
+    const picker = new SpritePicker(renderer);
     try {
       const camera = makeCamera();
       // the back sprite first, so that the slot order is not what decides
@@ -189,6 +213,9 @@ describe('sprites — Visible', function () {
         [0.5, 0, 1],
       ]);
       const [back, front] = all;
+      assert.exists(back, 'the back sprite');
+      assert.exists(front, 'the front sprite');
+      assert.exists(sprites.spritePool, 'the sprite pool');
       camera.updateMatrixWorld();
       const ndc = new Vector3(0, 0, 0).project(camera);
       const overlap = {x: ndc.x, y: ndc.y};

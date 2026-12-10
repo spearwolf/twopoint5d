@@ -1,4 +1,5 @@
-import {expect} from 'chai';
+/** @import {WebGPURenderer} from 'three/webgpu' */
+import {assert, expect} from 'chai';
 import {
   defineSprite,
   Display,
@@ -21,6 +22,7 @@ import {
   makeContainer,
   renderToPixels,
   rgbAt,
+  spawnSprite,
 } from './helpers/fixtures.js';
 
 // 8 world units across 64 pixels: one unit is 8 pixels
@@ -34,29 +36,38 @@ const TintedKind = defineSprite({
   features: [InstancePosition, FlatPlacement, QuadSize, TextureColor, Tint],
 });
 
-/** The pixel at `x` world units right of the centre, on the middle row: every sprite here is centred on y = 0. */
+/**
+ * The pixel at `x` world units right of the centre, on the middle row: every sprite here is centred on y = 0.
+ *
+ * @param {ArrayLike<number>} pixels
+ * @param {number} x
+ */
 const rgbAtX = (pixels, x) => rgbAt(pixels, TARGET_SIZE, CENTER + x * PIXELS_PER_UNIT, CENTER);
 
 describe('sprites — the draw order', function () {
+  /** @type {Display} */
   let display;
+  /** @type {WebGPURenderer} */
+  let renderer;
+  /** @type {HTMLElement} */
   let host;
+  /** @type {RenderTarget} */
   let target;
 
   beforeEach(async () => {
     host = makeContainer();
     display = new Display(host);
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
+    renderer = display.renderer;
     target = new RenderTarget(TARGET_SIZE, TARGET_SIZE);
   });
 
   afterEach(() => {
     disposeKept();
     target?.dispose();
-    target = undefined;
     disposeDisplay(display);
-    display = undefined;
     host?.parentNode?.removeChild(host);
-    host = undefined;
   });
 
   // Two half-transparent sprites 2 units square overlap between x = -2.5 and -1.5: red in front
@@ -75,11 +86,11 @@ describe('sprites — the draw order', function () {
     );
 
     // created front first: the slot order is front to back
-    const red = sprites.createSprite();
+    const red = spawnSprite(sprites);
     red.setSize(2, 2);
     red.setPosition(-1.5, 0, 1);
     red.setColorValues(1, 0, 0, 0.5);
-    const blue = sprites.createSprite();
+    const blue = spawnSprite(sprites);
     blue.setSize(2, 2);
     blue.setPosition(-2.5, 0, 0);
     blue.setColorValues(0, 0, 1, 0.5);
@@ -92,11 +103,11 @@ describe('sprites — the draw order', function () {
 
     const backToFrontMoved = sprites.sortByViewDepth(camera);
     sprites.update();
-    const backToFront = await renderToPixels(display.renderer, scene, camera, target);
+    const backToFront = await renderToPixels(renderer, scene, camera, target);
 
     const frontToBackMoved = sprites.sortBy('z', {descending: true});
     sprites.update();
-    const frontToBack = await renderToPixels(display.renderer, scene, camera, target);
+    const frontToBack = await renderToPixels(renderer, scene, camera, target);
 
     expect(backToFrontMoved, 'sortByViewDepth() put the back sprite first').to.be.true;
     expect(frontToBackMoved, 'sortBy() put the front sprite first').to.be.true;

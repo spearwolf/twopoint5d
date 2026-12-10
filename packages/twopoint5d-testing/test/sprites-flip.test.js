@@ -1,4 +1,4 @@
-import {expect} from 'chai';
+import {assert, expect} from 'chai';
 import {
   AnimatedFrames,
   AtlasFrame,
@@ -35,7 +35,11 @@ import {
   mirroredY,
   readsTopDown,
   renderToPixels,
+  spawnSprite,
 } from './helpers/fixtures.js';
+
+/** @import {SpriteBase} from '@spearwolf/twopoint5d' */
+/** @import {Camera, Object3D, WebGPURenderer} from 'three/webgpu' */
 
 const TARGET_SIZE = 64;
 
@@ -43,7 +47,7 @@ const BLACK = [0, 0, 0];
 const RED = [255, 0, 0];
 const GREEN = [0, 255, 0];
 
-const flipKindOn = (base) =>
+const flipKindOn = (/** @type {SpriteBase} */ base) =>
   defineSprite({base, features: [InstancePosition, FlatPlacement, QuadSize, AtlasFrame, TextureColor, Flip]});
 const FlipKind = flipKindOn(QuadBase);
 const TableFlipKind = defineSprite({
@@ -64,27 +68,32 @@ const REFERENCE = [
 ];
 
 describe('sprites — Flip', function () {
+  /** @type {Display} */
   let display;
+  /** @type {WebGPURenderer} */
+  let renderer;
+  /** @type {HTMLElement} */
   let host;
+  /** @type {RenderTarget} */
   let target;
 
   beforeEach(async () => {
     host = makeContainer();
     display = new Display(host);
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
+    renderer = display.renderer;
     target = new RenderTarget(TARGET_SIZE, TARGET_SIZE);
   });
 
   afterEach(() => {
     disposeKept();
     target?.dispose();
-    target = undefined;
     disposeDisplay(display);
-    display = undefined;
     host?.parentNode?.removeChild(host);
-    host = undefined;
   });
 
+  /** @param {number} pixelsPerUnit */
   function makeCamera(pixelsPerUnit) {
     const half = TARGET_SIZE / pixelsPerUnit / 2;
     const camera = new OrthographicCamera(-half, half, half, -half, 0.1, 100);
@@ -92,13 +101,17 @@ describe('sprites — Flip', function () {
     return camera;
   }
 
+  /**
+   * @param {(Object3D & {update(): void})[]} meshes
+   * @param {Camera} camera
+   */
   async function render(meshes, camera) {
     const scene = new Scene();
     for (const mesh of meshes) {
       scene.add(mesh);
       mesh.update();
     }
-    return renderToPixels(display.renderer, scene, camera, target);
+    return renderToPixels(renderer, scene, camera, target);
   }
 
   it('keeps a trimmed animated sprite on its foot under every playback, the mirror image of the untrimmed sprite', async function () {
@@ -114,17 +127,19 @@ describe('sprites — Flip', function () {
     anims.add('durations', {durations: [0.2, 0.8], playback: 'loop'}, atlas, ['trimmed', 'trimmed-turned']);
     const animsMap = keep(anims.bakeDataTexture());
     const sprites = keep(new FeatureSprites(AnimatedFlipKind, {capacity: 4, textures: {colorMap: texture, animsMap}}));
+    /** @type {Record<string, [number, number]>} */
     const places = {loop: [-5, 4], once: [5, 4], pingpong: [-5, -4], durations: [5, -4]};
     for (const [name, [x, y]] of Object.entries(places)) {
-      const sprite = sprites.createSprite();
+      const sprite = spawnSprite(sprites);
       sprite.setSize(5, 4);
       sprite.setPosition(x, y, 0);
       sprite.animId = anims.animId(name);
       sprite.flipX = 1;
     }
 
+    assert.exists(sprites.material, 'the material of the sprites');
     expect(sprites.material.side, 'the side the material draws').to.equal(FrontSide);
-    const topDown = await readsTopDown(display.renderer, target);
+    const topDown = await readsTopDown(renderer, target);
     const expected = mirroredX(REFERENCE);
     // two moments, so that each animation shows each of its frames once
     for (const time of [0.1, 0.6]) {
@@ -142,11 +157,20 @@ describe('sprites — Flip', function () {
     keep(texture);
     const [atlas] = TexturePackerJson.parse(json);
     const sprites = keep(new FeatureSprites(FlipKind, {capacity: 4, textures: {colorMap: texture}}));
+    /**
+     * @param {string} name
+     * @param {number} x
+     * @param {number} y
+     * @param {number} flipX
+     * @param {number} flipY
+     */
     const place = (name, x, y, flipX, flipY) => {
-      const sprite = sprites.createSprite();
+      const sprite = spawnSprite(sprites);
       sprite.setSize(5, 4);
       sprite.setPosition(x, y, 0);
-      sprite.setFrame(atlas.frame(name));
+      const frame = atlas.frame(name);
+      assert.exists(frame, `the frame "${name}"`);
+      sprite.setFrame(frame);
       sprite.setFlip(flipX, flipY);
     };
     place('reference', -5, 4, 0, 0);
@@ -154,7 +178,7 @@ describe('sprites — Flip', function () {
     place('trimmed', -5, -4, 1, 1);
     place('trimmed-turned', 5, -4, 1, 1);
 
-    const topDown = await readsTopDown(display.renderer, target);
+    const topDown = await readsTopDown(renderer, target);
     const pixels = await render([sprites], makeCamera(PPU));
 
     const reference = cellColors(pixels, TARGET_SIZE, PPU, topDown, -5, 4, 5, 4);
@@ -178,14 +202,16 @@ describe('sprites — Flip', function () {
       [quads, -5],
       [grids, 5],
     ])) {
-      const sprite = sprites.createSprite();
+      const sprite = spawnSprite(sprites);
       sprite.setSize(5, 4);
       sprite.setPosition(x, 0, 0);
-      sprite.setFrame(atlas.frame('trimmed-turned'));
+      const frame = atlas.frame('trimmed-turned');
+      assert.exists(frame, 'the frame "trimmed-turned"');
+      sprite.setFrame(frame);
       sprite.flipX = 1;
     }
 
-    const topDown = await readsTopDown(display.renderer, target);
+    const topDown = await readsTopDown(renderer, target);
     const pixels = await render([quads, grids], makeCamera(PPU));
 
     expectSameCells(cellColors(pixels, TARGET_SIZE, PPU, topDown, -5, 0, 5, 4), mirroredX(REFERENCE), 'on the quad');
@@ -201,14 +227,14 @@ describe('sprites — Flip', function () {
     const sprites = keep(new FeatureSprites(TableFlipKind, {capacity: 3, textures: {colorMap: texture, frameTable}}));
     const places = [-6, 0, 6];
     places.forEach((x, index) => {
-      const sprite = sprites.createSprite();
+      const sprite = spawnSprite(sprites);
       sprite.setSize(5, 4);
       sprite.setPosition(x, 0, 0);
       sprite.frameIndex = index;
       sprite.flipX = 1;
     });
 
-    const topDown = await readsTopDown(display.renderer, target);
+    const topDown = await readsTopDown(renderer, target);
     const pixels = await render([sprites], makeCamera(PPU));
 
     for (const [index, x] of places.entries()) {
@@ -228,19 +254,20 @@ describe('sprites — Flip', function () {
       [255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 0, 0],
       [255, 255, 0, 255], [0, 255, 255, 255], [255, 0, 255, 255],
     ];
-    const mirrored = (texels) => [texels.slice(0, 3).reverse(), texels.slice(3).reverse()].flat();
+    const mirrored = (/** @type {number[][]} */ texels) => [texels.slice(0, 3).reverse(), texels.slice(3).reverse()].flat();
 
     /** Renders one sprite standing on the XZ ground with its shadow and its reflection, the sprites themselves left out. */
-    async function renderPasses(texels, flipX) {
+    async function renderPasses(/** @type {number[][]} */ texels, /** @type {number} */ flipX) {
       const colorMap = keep(makeColorTexture(texels, 3, 2));
       const sprites = keep(
         new FeatureSprites(FlipKind, {capacity: 1, textures: {colorMap}, passes: [ShadowPass, ReflectionPass]}),
       );
+      assert.exists(sprites.material, 'the material of the sprites');
       sprites.material.visible = false;
       sprites.setUniform('shadowColor', 0, 0, 1, 1);
       sprites.setUniform('shadowLight', -0.5, 1, 0.25, 0);
       sprites.setUniform('reflectionColor', 1, 1, 1, 1);
-      const sprite = sprites.createSprite();
+      const sprite = spawnSprite(sprites);
       sprite.setSize(3, 2);
       sprite.setPosition(0, 1, 0);
       sprite.setTexCoords(0, 0, 1, 1);

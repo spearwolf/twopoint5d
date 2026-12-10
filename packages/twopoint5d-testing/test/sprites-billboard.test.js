@@ -1,43 +1,45 @@
-import {expect} from 'chai';
+/** @import {Object3D, WebGPURenderer} from 'three/webgpu' */
+import {assert, expect} from 'chai';
 import {BillboardPlacement, Display, FeatureSprites, TexturedSpriteKind} from '@spearwolf/twopoint5d';
 import {Group, OrthographicCamera, RenderTarget, Scene} from 'three/webgpu';
-import {coveredBox, disposeDisplay, disposeKept, keep, makeContainer, renderToPixels} from './helpers/fixtures.js';
+import {coveredBox, disposeDisplay, disposeKept, keep, makeContainer, renderToPixels, spawnSprite} from './helpers/fixtures.js';
 
 // 8 world units across 64 pixels: one unit is 8 pixels
 const TARGET_SIZE = 64;
 const PIXELS_PER_UNIT = 8;
 
 describe('sprites — billboards on a moved and turned mesh', function () {
-  /** @type {Display | undefined} */
+  /** @type {Display} */
   let display;
-  /** @type {HTMLElement | undefined} */
+  /** @type {WebGPURenderer} */
+  let renderer;
+  /** @type {HTMLElement} */
   let host;
-  /** @type {RenderTarget | undefined} */
+  /** @type {RenderTarget} */
   let target;
 
   beforeEach(async () => {
     host = makeContainer();
     display = new Display(host);
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
+    renderer = display.renderer;
     target = new RenderTarget(TARGET_SIZE, TARGET_SIZE);
   });
 
   afterEach(() => {
     disposeKept();
     target?.dispose();
-    target = undefined;
     disposeDisplay(display);
-    display = undefined;
-    if (host && host.parentNode) {
-      host.parentNode.removeChild(host);
-    }
-    host = undefined;
+    host?.parentNode?.removeChild(host);
   });
 
   /**
    * Draws one billboard of `width` × `height` units at the local origin of a mesh that `place`
    * puts into the scene, looks at it from straight in front of the world point (2, 0, 0), and
    * measures what it covers.
+   *
+   * @param {{width: number, height: number, place: (scene: Scene, mesh: Object3D) => void}} params
    */
   async function renderBillboard({width, height, place}) {
     const half = TARGET_SIZE / PIXELS_PER_UNIT / 2;
@@ -46,7 +48,7 @@ describe('sprites — billboards on a moved and turned mesh', function () {
 
     const sprites = keep(new FeatureSprites(TexturedSpriteKind, {capacity: 1, placement: BillboardPlacement}));
     sprites.frustumCulled = false;
-    const sprite = sprites.createSprite();
+    const sprite = spawnSprite(sprites);
     sprite.setSize(width, height);
     sprite.setPosition(0, 0, 0);
 
@@ -54,7 +56,7 @@ describe('sprites — billboards on a moved and turned mesh', function () {
     place(scene, sprites);
     sprites.update();
 
-    const pixels = await renderToPixels(display.renderer, scene, camera, target);
+    const pixels = await renderToPixels(renderer, scene, camera, target);
 
     return coveredBox(pixels, TARGET_SIZE);
   }

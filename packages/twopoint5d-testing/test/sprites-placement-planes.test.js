@@ -1,4 +1,6 @@
-import {expect} from 'chai';
+/** @import {InstancePositionApi, OrientationApi, QuadSizeApi, SpriteKind, VO} from '@spearwolf/twopoint5d' */
+/** @import {Camera, DataTexture, WebGPURenderer} from 'three/webgpu' */
+import {assert, expect} from 'chai';
 import {
   defineSprite,
   Display,
@@ -26,6 +28,7 @@ import {
   readsTopDown,
   renderToPixels,
   rgbAt,
+  spawnSprite,
 } from './helpers/fixtures.js';
 
 const TARGET_SIZE = 64;
@@ -86,19 +89,23 @@ function cameraAt(position, up = [0, 1, 0]) {
 }
 
 describe('sprites — the plane of a flat sprite, its yaw and its quaternion', function () {
-  /** @type {Display | undefined} */
+  /** @type {Display} */
   let display;
-  /** @type {HTMLElement | undefined} */
+  /** @type {WebGPURenderer} */
+  let renderer;
+  /** @type {HTMLElement} */
   let host;
-  /** @type {RenderTarget | undefined} */
+  /** @type {RenderTarget} */
   let target;
-  /** @type {import('three/webgpu').DataTexture | undefined} */
+  /** @type {DataTexture} */
   let colorMap;
 
   beforeEach(async () => {
     host = makeContainer();
     display = new Display(host);
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
+    renderer = display.renderer;
     target = new RenderTarget(TARGET_SIZE, TARGET_SIZE);
     colorMap = makeColorTexture(QUARTERS, 2, 2);
   });
@@ -106,30 +113,25 @@ describe('sprites — the plane of a flat sprite, its yaw and its quaternion', f
   afterEach(() => {
     disposeKept();
     colorMap?.dispose();
-    colorMap = undefined;
     target?.dispose();
-    target = undefined;
     disposeDisplay(display);
-    display = undefined;
-    if (host && host.parentNode) {
-      host.parentNode.removeChild(host);
-    }
-    host = undefined;
+    host?.parentNode?.removeChild(host);
   });
 
   /**
    * Renders one sprite of `kind` and answers the pixels. `setup(sprite, sprites)` writes the sprite
    * and may turn or move the mesh; `parent` takes the mesh in place of the scene.
    *
-   * @param {import('@spearwolf/twopoint5d').SpriteKind<any>} kind
-   * @param {import('three/webgpu').Camera} camera
-   * @param {(sprite: any, sprites: FeatureSprites<any>) => void} setup
+   * @template {InstancePositionApi & QuadSizeApi} Api
+   * @param {SpriteKind<Api>} kind
+   * @param {Camera} camera
+   * @param {(sprite: Api & VO, sprites: FeatureSprites<Api>) => void} setup
    * @param {{parent?: Group}} [options]
    */
   async function render(kind, camera, setup, {parent} = {}) {
     const sprites = keep(new FeatureSprites(kind, {capacity: 1, textures: {colorMap}}));
     sprites.frustumCulled = false;
-    const sprite = sprites.createSprite();
+    const sprite = spawnSprite(sprites);
     sprite.setSize(4, 4);
     setup(sprite, sprites);
     const scene = new Scene();
@@ -140,13 +142,17 @@ describe('sprites — the plane of a flat sprite, its yaw and its quaternion', f
       scene.add(sprites);
     }
     sprites.update();
-    return renderToPixels(display.renderer, scene, camera, target);
+    return renderToPixels(renderer, scene, camera, target);
   }
 
-  /** The colors at the middle of the four quarters of the picture, top left, top right, bottom left, bottom right. */
+  /**
+   * The colors at the middle of the four quarters of the picture, top left, top right, bottom left, bottom right.
+   *
+   * @param {Uint8Array} pixels
+   */
   async function quartersOf(pixels) {
-    const topDown = await readsTopDown(display.renderer, target);
-    const at = (x, y) => {
+    const topDown = await readsTopDown(renderer, target);
+    const at = (/** @type {number} */ x, /** @type {number} */ y) => {
       const rgb = rgbAt(pixels, TARGET_SIZE, x, topDown ? y : TARGET_SIZE - 1 - y);
       return [RED, GREEN, BLUE, WHITE].find((color) => isNearColor(rgb, color)) ?? rgb;
     };
@@ -178,7 +184,7 @@ describe('sprites — the plane of a flat sprite, its yaw and its quaternion', f
 
   it('a ground sprite in a moved and turned mesh draws as a flat sprite in a mesh turned down by hand', async function () {
     const camera = cameraAt([3, 8, 6]);
-    const transform = (group) => {
+    const transform = (/** @type {Group} */ group) => {
       group.position.set(0.5, 0.25, -0.5);
       group.rotation.y = 0.4;
       return group;
@@ -215,6 +221,7 @@ describe('sprites — the plane of a flat sprite, its yaw and its quaternion', f
   for (const yaw of [0.6, Math.PI / 2, -0.4]) {
     it(`a yaw of ${yaw.toFixed(2)} draws as a mesh turned by rotation.y = ${yaw.toFixed(2)}`, async function () {
       const camera = cameraAt([5, 6, 8]);
+      /** @type {[number, number, number]} */
       const position = [0.5, 0.25, -0.75];
 
       const turned = await render(YawKind, camera, (sprite) => {
@@ -258,7 +265,10 @@ describe('sprites — the plane of a flat sprite, its yaw and its quaternion', f
    * the quaternion placement, and once through `plainKind` in a mesh turned by the same quaternion,
    * with the position turned back into the local space of that mesh.
    *
-   * @param {[import('@spearwolf/twopoint5d').SpriteKind<any>, import('@spearwolf/twopoint5d').SpriteKind<any>]} kinds
+   * @param {[
+   *   SpriteKind<InstancePositionApi & QuadSizeApi & OrientationApi>,
+   *   SpriteKind<InstancePositionApi & QuadSizeApi>,
+   * ]} kinds
    * @param {Quaternion} quaternion
    * @param {[number, number, number]} position
    */

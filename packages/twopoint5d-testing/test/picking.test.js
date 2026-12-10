@@ -12,7 +12,7 @@ import {
   TextureColor,
 } from '@spearwolf/twopoint5d';
 import {BoxGeometry, Mesh, MeshBasicNodeMaterial, Object3D, OrthographicCamera} from 'three/webgpu';
-import {disposeDisplay, disposeKept, keep, makeColorTexture, makeContainer} from './helpers/fixtures.js';
+import {disposeDisplay, disposeKept, keep, makeColorTexture, makeContainer, spawnSprite} from './helpers/fixtures.js';
 
 const WHITE = [255, 255, 255, 255];
 const FlatKind = defineSprite({base: QuadBase, features: [InstancePosition, FlatPlacement, QuadSize, TextureColor]});
@@ -63,8 +63,7 @@ describe('picking — pick targets', function () {
   const makeSprite = (x, y, z = 0) => {
     const colorMap = keep(makeColorTexture([WHITE]));
     const sprites = keep(new FeatureSprites(FlatKind, {capacity: 1, textures: {colorMap}}));
-    const sprite = sprites.createSprite();
-    assert.exists(sprite, 'a sprite of a mesh with room left');
+    const sprite = spawnSprite(sprites);
     sprite.setSize(2, 2);
     sprite.setPosition(x, y, z);
     sprites.update();

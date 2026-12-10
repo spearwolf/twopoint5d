@@ -4,6 +4,8 @@ import {Display, OnDisplayError} from '@spearwolf/twopoint5d';
 import {WebGPURenderer} from 'three/webgpu';
 import {disposeDisplay, makeContainer, makeIframeDocument} from './helpers/fixtures.js';
 
+/** @import {CreateRendererParameters} from '@spearwolf/twopoint5d' */
+
 // The members the display touches on its renderer before the first frame. The result of
 // createRenderer is never checked against WebGPURenderer, so a failing init needs no real one —
 // and a real one cannot be made to fail on demand. The stub carries what `Display` calls on the
@@ -45,9 +47,9 @@ describe('Display — what the constructor accepts and what it reports', functio
   });
 
   it('builds its renderer without multisampling by default, and passes antialias on when asked for it', () => {
-    /** @type {boolean[]} */
+    /** @type {(boolean | undefined)[]} */
     const antialias = [];
-    const createRenderer = (/** @type {any} */ params) => {
+    const createRenderer = (/** @type {CreateRendererParameters} */ params) => {
       antialias.push(params.antialias);
       return makeRendererStub(params.canvas, Promise.resolve());
     };
@@ -63,7 +65,7 @@ describe('Display — what the constructor accepts and what it reports', functio
   it('asks its renderer for timestamps with adaptiveResolution, and only then', () => {
     /** @type {unknown[]} */
     const trackTimestamp = [];
-    const createRenderer = (/** @type {any} */ params) => {
+    const createRenderer = (/** @type {CreateRendererParameters} */ params) => {
       trackTimestamp.push(params.trackTimestamp);
       return makeRendererStub(params.canvas, Promise.resolve());
     };
@@ -90,7 +92,8 @@ describe('Display — what the constructor accepts and what it reports', functio
       createRenderer: ({canvas}) => makeRendererStub(canvas, Promise.resolve()),
     });
 
-    const iframeWindow = /** @type {Window} */ (iframeDocument.defaultView);
+    const iframeWindow = iframeDocument.defaultView;
+    assert.exists(iframeWindow, 'the window of the iframe');
     expect(display.width, 'width').to.equal(iframeWindow.innerWidth);
     expect(display.height, 'height').to.equal(iframeWindow.innerHeight);
     expect(display.width, 'the width of the iframe').to.equal(200);

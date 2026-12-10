@@ -1,4 +1,5 @@
-import {expect} from 'chai';
+/** @import {WebGPURenderer} from 'three/webgpu' */
+import {assert, expect} from 'chai';
 import {
   AnimatedSpriteKind,
   Display,
@@ -19,6 +20,9 @@ import {
   makeTrimmedSheet,
   renderToPixels,
   rgbAt,
+  spawnSprite,
+  spawnVO,
+  valueAt,
 } from './helpers/fixtures.js';
 
 // 16 world units across 64 pixels: one unit is 4 pixels
@@ -41,6 +45,9 @@ const CANDIDATE_X = 4;
  * The colors at the middles of the 20 cells of the sprite whose middle is at `spriteX`, each read
  * relative to that middle — so the two sprites are compared cell by cell, whichever way a backend
  * orders the rows it reads back.
+ *
+ * @param {Uint8Array} pixels
+ * @param {number} spriteX
  */
 function cellColors(pixels, spriteX) {
   const colors = [];
@@ -57,30 +64,29 @@ function cellColors(pixels, spriteX) {
 }
 
 describe('sprites — a trimmed TexturePacker frame is drawn where its untrimmed sprite has it', function () {
-  /** @type {Display | undefined} */
+  /** @type {Display} */
   let display;
-  /** @type {HTMLElement | undefined} */
+  /** @type {WebGPURenderer} */
+  let renderer;
+  /** @type {HTMLElement} */
   let host;
-  /** @type {RenderTarget | undefined} */
+  /** @type {RenderTarget} */
   let target;
 
   beforeEach(async () => {
     host = makeContainer();
     display = new Display(host);
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
+    renderer = display.renderer;
     target = new RenderTarget(TARGET_SIZE, TARGET_SIZE);
   });
 
   afterEach(() => {
     disposeKept();
     target?.dispose();
-    target = undefined;
     disposeDisplay(display);
-    display = undefined;
-    if (host && host.parentNode) {
-      host.parentNode.removeChild(host);
-    }
-    host = undefined;
+    host?.parentNode?.removeChild(host);
   });
 
   function makeCamera() {
@@ -90,7 +96,11 @@ describe('sprites — a trimmed TexturePacker frame is drawn where its untrimmed
     return camera;
   }
 
-  /** Checks the 20 cells of the candidate against those of the reference. */
+  /**
+   * Checks the 20 cells of the candidate against those of the reference.
+   *
+   * @param {Uint8Array} pixels
+   */
   function expectSameCells(pixels) {
     const reference = cellColors(pixels, REFERENCE_X);
     const candidate = cellColors(pixels, CANDIDATE_X);
@@ -101,12 +111,13 @@ describe('sprites — a trimmed TexturePacker frame is drawn where its untrimmed
     expect(lit.some((rgb) => isNearColor(rgb, RED)) && lit.some((rgb) => isNearColor(rgb, GREEN))).to.equal(true);
 
     candidate.forEach((rgb, i) => {
-      expect(rgb, `cell ${i} of the candidate, against ${reference[i]} of the reference`).to.satisfy((c) =>
-        isNearColor(c, reference[i]),
+      expect(rgb, `cell ${i} of the candidate, against ${reference[i]} of the reference`).to.satisfy(
+        (/** @type {number[]} */ c) => isNearColor(c, valueAt(reference, i)),
       );
     });
   }
 
+  /** @param {string} candidateFrameName */
   async function renderTexturedKind(candidateFrameName) {
     const {texture, json} = makeTrimmedSheet();
     keep(texture);
@@ -116,25 +127,30 @@ describe('sprites — a trimmed TexturePacker frame is drawn where its untrimmed
     const sprites = keep(new FeatureSprites(TexturedSpriteKind, {capacity: 2, textures: {colorMap: texture}}));
     sprites.frustumCulled = false;
 
-    const reference = sprites.createSprite();
+    const reference = spawnSprite(sprites);
     reference.setSize(SPRITE_WIDTH, SPRITE_HEIGHT);
     reference.setPosition(REFERENCE_X, 0, 0);
-    reference.setFrame(atlas.frame('reference'));
+    const referenceFrame = atlas.frame('reference');
+    assert.exists(referenceFrame, 'the frame reference of the atlas');
+    reference.setFrame(referenceFrame);
 
-    const candidate = sprites.createSprite();
+    const candidate = spawnSprite(sprites);
     candidate.setSize(SPRITE_WIDTH, SPRITE_HEIGHT);
     candidate.setPosition(CANDIDATE_X, 0, 0);
-    candidate.setFrame(atlas.frame(candidateFrameName));
+    const candidateFrame = atlas.frame(candidateFrameName);
+    assert.exists(candidateFrame, 'the frame of the candidate in the atlas');
+    candidate.setFrame(candidateFrame);
 
     const scene = new Scene();
     scene.add(sprites);
     sprites.update();
 
-    const pixels = await renderToPixels(display.renderer, scene, makeCamera(), target);
+    const pixels = await renderToPixels(renderer, scene, makeCamera(), target);
 
     return pixels;
   }
 
+  /** @param {string} candidateFrameQuery */
   async function renderAnimatedKind(candidateFrameQuery) {
     const {texture, json} = makeTrimmedSheet();
     keep(texture);
@@ -156,13 +172,13 @@ describe('sprites — a trimmed TexturePacker frame is drawn where its untrimmed
     const sprites = keep(new FeatureSprites(AnimatedSpriteKind, {geometry, material}));
     sprites.frustumCulled = false;
 
-    const reference = geometry.instancedPool.createVO();
+    const reference = spawnVO(geometry.instancedPool);
     reference.setSize(SPRITE_WIDTH, SPRITE_HEIGHT);
     reference.setPosition(REFERENCE_X, 0, 0);
     reference.animId = anims.animId('reference');
     reference.animOffset = 0;
 
-    const candidate = geometry.instancedPool.createVO();
+    const candidate = spawnVO(geometry.instancedPool);
     candidate.setSize(SPRITE_WIDTH, SPRITE_HEIGHT);
     candidate.setPosition(CANDIDATE_X, 0, 0);
     candidate.animId = anims.animId('candidate');
@@ -172,7 +188,7 @@ describe('sprites — a trimmed TexturePacker frame is drawn where its untrimmed
     scene.add(sprites);
     sprites.update();
 
-    const pixels = await renderToPixels(display.renderer, scene, makeCamera(), target);
+    const pixels = await renderToPixels(renderer, scene, makeCamera(), target);
 
     return pixels;
   }

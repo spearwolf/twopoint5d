@@ -1,40 +1,44 @@
-import {expect} from 'chai';
+/** @import {WebGPURenderer} from 'three/webgpu' */
+import {assert, expect} from 'chai';
 import {BillboardPlacement, Display, FeatureSprites, FlatPlacement, TexturedSpriteKind} from '@spearwolf/twopoint5d';
 import {OrthographicCamera, RenderTarget, Scene} from 'three/webgpu';
-import {coveredBox, makeContainer, disposeDisplay, disposeKept, keep, renderToPixels} from './helpers/fixtures.js';
+import {coveredBox, makeContainer, disposeDisplay, disposeKept, keep, renderToPixels, spawnSprite} from './helpers/fixtures.js';
 
 // 8 world units across 64 pixels: one unit is 8 pixels
 const TARGET_SIZE = 64;
 const PIXELS_PER_UNIT = 8;
 
 describe('sprites — rotation of a sprite that is not square', function () {
-  /** @type {Display | undefined} */
+  /** @type {Display} */
   let display;
-  /** @type {HTMLElement | undefined} */
+  /** @type {WebGPURenderer} */
+  let renderer;
+  /** @type {HTMLElement} */
   let host;
-  /** @type {RenderTarget | undefined} */
+  /** @type {RenderTarget} */
   let target;
 
   beforeEach(async () => {
     host = makeContainer();
     display = new Display(host);
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
+    renderer = display.renderer;
     target = new RenderTarget(TARGET_SIZE, TARGET_SIZE);
   });
 
   afterEach(() => {
     disposeKept();
     target?.dispose();
-    target = undefined;
     disposeDisplay(display);
-    display = undefined;
-    if (host && host.parentNode) {
-      host.parentNode.removeChild(host);
-    }
-    host = undefined;
+    host?.parentNode?.removeChild(host);
   });
 
-  /** Draws one sprite of 4 × 1 units, turned by `rotation`, and measures what it covers. */
+  /**
+   * Draws one sprite of 4 × 1 units, turned by `rotation`, and measures what it covers.
+   *
+   * @param {{rotation: number, renderAsBillboards: boolean}} params
+   */
   async function renderSprite({rotation, renderAsBillboards}) {
     const half = TARGET_SIZE / PIXELS_PER_UNIT / 2;
     const camera = new OrthographicCamera(-half, half, half, -half, 0.1, 100);
@@ -47,7 +51,7 @@ describe('sprites — rotation of a sprite that is not square', function () {
       }),
     );
     sprites.frustumCulled = false;
-    const sprite = sprites.createSprite();
+    const sprite = spawnSprite(sprites);
     sprite.setSize(4, 1);
     sprite.setPosition(0, 0, 0);
     sprite.rotation = rotation;
@@ -56,7 +60,7 @@ describe('sprites — rotation of a sprite that is not square', function () {
     scene.add(sprites);
     sprites.update();
 
-    const pixels = await renderToPixels(display.renderer, scene, camera, target);
+    const pixels = await renderToPixels(renderer, scene, camera, target);
 
     return coveredBox(pixels, TARGET_SIZE);
   }

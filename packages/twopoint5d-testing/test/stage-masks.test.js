@@ -1,4 +1,6 @@
-import {expect} from 'chai';
+/** @import {StageTransitionEffect} from '@spearwolf/twopoint5d' */
+/** @import {WebGPURenderer} from 'three/webgpu' */
+import {assert, expect} from 'chai';
 import {on} from '@spearwolf/eventize';
 import {
   Display,
@@ -24,15 +26,17 @@ import {
   readsTopDown,
   rgbAt,
   readTargetPixels,
+  valueAt,
 } from './helpers/fixtures.js';
 
 const SIZE = 64;
 
 /** The 8-bit sRGB value of a linear channel, as the output transform of the pipeline writes it. */
-const srgb = (linear) => Math.round(255 * (linear <= 0.0031308 ? linear * 12.92 : 1.055 * linear ** (1 / 2.4) - 0.055));
+const srgb = (/** @type {number} */ linear) =>
+  Math.round(255 * (linear <= 0.0031308 ? linear * 12.92 : 1.055 * linear ** (1 / 2.4) - 0.055));
 
 /** The color of an opaque red slot masked by `coverage` over an opaque blue one, premultiplied: `red·m + blue·(1 − m)`. */
-const redOverBlue = (coverage) => [srgb(coverage), 0, srgb(1 - coverage)];
+const redOverBlue = (/** @type {number} */ coverage) => [srgb(coverage), 0, srgb(1 - coverage)];
 
 // the three thirds of the picture a mask stage with bands draws in: x of the middle of each
 const LEFT = 8;
@@ -41,9 +45,11 @@ const RIGHT = 56;
 const THIRD = 21;
 
 describe('StageDirector — masked slots on the GPU', () => {
-  /** @type {Display | undefined} */
+  /** @type {Display} */
   let display;
-  /** @type {HTMLElement | undefined} */
+  /** @type {WebGPURenderer} */
+  let renderer;
+  /** @type {HTMLElement} */
   let host;
   /** @type {RenderTarget} */
   let target;
@@ -52,13 +58,16 @@ describe('StageDirector — masked slots on the GPU', () => {
 
   async function draw() {
     director.updateFrame(0, 0, 0);
-    director.renderTo(display.renderer);
-    return readTargetPixels(display.renderer, target);
+    director.renderTo(renderer);
+    return readTargetPixels(renderer, target);
   }
 
   /**
    * A mask stage with a band of its own in each third of the picture, from the left: `bands` is
    * three `[color, opacity]`, or `undefined` for a third that draws nothing.
+   *
+   * @param {string} name
+   * @param {([string, number] | undefined)[]} bands
    */
   function bandsStage(name, bands) {
     const filled = makeFilledStage(name, undefined);
@@ -72,6 +81,8 @@ describe('StageDirector — masked slots on the GPU', () => {
     host = makeContainer({width: SIZE, height: SIZE});
     display = new Display(host);
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
+    renderer = display.renderer;
     target = keep(new RenderTarget(SIZE, SIZE));
     // driven by hand, no host
     director = new StageDirector().setClearColor(new Color('#000'), 1);
@@ -83,9 +94,7 @@ describe('StageDirector — masked slots on the GPU', () => {
     director.dispose();
     disposeKept();
     disposeDisplay(display);
-    display = undefined;
     host?.remove();
-    host = undefined;
   });
 
   it('a masked slot over a slot below reads coverage 0, 0.5 and 1 as premultiplied colors', async () => {
@@ -111,14 +120,14 @@ describe('StageDirector — masked slots on the GPU', () => {
 
     const pixels = await draw();
     // out = c·m + below·(1 − c.a·m), c = (0.5, 0, 0, 0.5)
-    const at = (m) => [srgb(0.5 * m), 0, srgb(1 - 0.5 * m)];
+    const at = (/** @type {number} */ m) => [srgb(0.5 * m), 0, srgb(1 - 0.5 * m)];
     expect(isNearColor(rgbAt(pixels, SIZE, LEFT, 32), at(0), 3), 'coverage 0').to.be.true;
     expect(isNearColor(rgbAt(pixels, SIZE, MIDDLE, 32), at(0.5), 3), 'coverage 0.5').to.be.true;
     expect(isNearColor(rgbAt(pixels, SIZE, RIGHT, 32), at(1), 3), 'coverage 1').to.be.true;
   });
 
   it('a mask stage that draws its top half masks the top half', async () => {
-    const topDown = await readsTopDown(display.renderer, target);
+    const topDown = await readsTopDown(renderer, target);
     const blue = makeFilledStage('blue', '#00f');
     const red = makeFilledStage('red', '#f00');
     // the stage draws with its origin at the bottom left: its y from 32 up is the top half of the picture
@@ -127,7 +136,7 @@ describe('StageDirector — masked slots on the GPU', () => {
     director.setMask(red.stage, new StageMask(top.stage));
 
     const pixels = await draw();
-    const row = (fromTop) => (topDown ? fromTop : SIZE - 1 - fromTop);
+    const row = (/** @type {number} */ fromTop) => (topDown ? fromTop : SIZE - 1 - fromTop);
     expect(isNearColor(rgbAt(pixels, SIZE, 32, row(8)), [255, 0, 0]), 'the top half shows the slot').to.be.true;
     expect(isNearColor(rgbAt(pixels, SIZE, 32, row(56)), [0, 0, 255]), 'the bottom half shows the slot below').to.be.true;
   });
@@ -163,7 +172,7 @@ describe('StageDirector — masked slots on the GPU', () => {
           const pixels = await draw();
           const bands = [LEFT, MIDDLE, RIGHT];
           bands.forEach((x, i) => {
-            const m = invert ? 1 - coverage[i] : coverage[i];
+            const m = invert ? 1 - valueAt(coverage, i) : valueAt(coverage, i);
             expect(isNearColor(rgbAt(pixels, SIZE, x, 32), redOverBlue(m), 3), `band ${i}, coverage ${m}`).to.be.true;
           });
         });
@@ -172,7 +181,7 @@ describe('StageDirector — masked slots on the GPU', () => {
   });
 
   it('one mask on two slots draws its stage once per frame and masks both', async () => {
-    const topDown = await readsTopDown(display.renderer, target);
+    const topDown = await readsTopDown(renderer, target);
     const blue = makeFilledStage('blue', '#00f');
     const red = makeFilledStage('red', '#f00', {rect: {x: 0, y: 0, width: SIZE / 2, height: SIZE}});
     const green = makeFilledStage('green', '#0f0', {rect: {x: SIZE / 2, y: 0, width: SIZE / 2, height: SIZE}});
@@ -191,7 +200,7 @@ describe('StageDirector — masked slots on the GPU', () => {
     expect(director.maskOf(green.stage)).to.equal(mask);
 
     const pixels = await draw();
-    const row = (fromTop) => (topDown ? fromTop : SIZE - 1 - fromTop);
+    const row = (/** @type {number} */ fromTop) => (topDown ? fromTop : SIZE - 1 - fromTop);
     expect(isNearColor(rgbAt(pixels, SIZE, 16, row(8)), [255, 0, 0]), 'red, top left').to.be.true;
     expect(isNearColor(rgbAt(pixels, SIZE, 48, row(8)), [0, 255, 0]), 'green, top right').to.be.true;
     expect(isNearColor(rgbAt(pixels, SIZE, 16, row(56)), [0, 0, 255]), 'blue, bottom left').to.be.true;
@@ -208,13 +217,19 @@ describe('StageDirector — masked slots on the GPU', () => {
     expect(isNearColor(rgbAt(await draw(), SIZE, 32, 32), [255, 0, 0]), 'the mask covers').to.be.true;
 
     director.freeze(white.stage);
-    white.meshes[0].visible = false;
+    const [square] = white.meshes;
+    assert.exists(square, 'the square of the mask stage');
+    square.visible = false;
     expect(isNearColor(rgbAt(await draw(), SIZE, 32, 32), [255, 0, 0]), 'frozen: it covers still').to.be.true;
     director.run(white.stage);
     expect(isNearColor(rgbAt(await draw(), SIZE, 32, 32), [0, 0, 255]), 'running: the new scene masks').to.be.true;
   });
 
-  /** Sets the masked shape of a stack of blue and red up, draws its first frame and answers the node builders it created. */
+  /**
+   * Sets the masked shape of a stack of blue and red up, draws its first frame and answers the node builders it created.
+   *
+   * @param {boolean} precompile
+   */
   async function maskedFirstFrame(precompile) {
     const blue = makeFilledStage('blue', '#00f');
     const red = makeFilledStage('red', '#f00');
@@ -226,12 +241,12 @@ describe('StageDirector — masked slots on the GPU', () => {
       // the mask in the shape is another StageMask of the same options on the same stage: the shape counts by those
       const shapeMask = new StageMask(white.stage);
       try {
-        await director.precompile(display.renderer, [['layer', {mask: shapeMask}]], {layers: [white.stage]});
+        await director.precompile(renderer, [['layer', {mask: shapeMask}]], {layers: [white.stage]});
       } finally {
         shapeMask.dispose();
       }
     }
-    const builds = await countNodeBuilds(display.renderer);
+    const builds = await countNodeBuilds(renderer);
     try {
       director.setMask(red.stage, new StageMask(white.stage));
       expect(isNearColor(rgbAt(await draw(), SIZE, 32, 32), redOverBlue(0.5), 3), 'the masked shape').to.be.true;
@@ -255,12 +270,12 @@ describe('StageDirector — masked slots on the GPU', () => {
     const mask = bandsStage('mask', [undefined, ['#fff', 0.5], ['#fff', 1]]);
     const sr = keep(new StageRenderer().setClearColor(new Color('#000'), 0).add(red.stage).add(mask));
     sr.outputRenderTarget = target;
-    sr.pipeline = keep(new RenderPipeline(display.renderer));
+    sr.pipeline = keep(new RenderPipeline(renderer));
     sr.buildOutputNode = ([scene, coverage]) => createMaskNode(scene, coverage, {source: 'alpha'});
     sr.resize(SIZE, SIZE);
     sr.updateFrame(0, 0, 0);
-    sr.renderTo(display.renderer);
-    const pixels = await readTargetPixels(display.renderer, target);
+    sr.renderTo(renderer);
+    const pixels = await readTargetPixels(renderer, target);
 
     // red·m on the black of the target; into a render target the pipeline writes the linear value, no output transform
     expect(isNearColor(rgbAt(pixels, SIZE, LEFT, 32), [0, 0, 0], 3), 'coverage 0').to.be.true;
@@ -273,7 +288,12 @@ describe('StageDirector — masked slots on the GPU', () => {
     const FROM = [255, 0, 0];
     const TO = [0, 255, 0];
 
-    /** A mask stage with one white rectangle from the left edge that is `fraction()` of the picture wide, set in every update. */
+    /**
+     * A mask stage with one white rectangle from the left edge that is `fraction()` of the picture wide, set in every update.
+     *
+     * @param {string} name
+     * @param {() => number} fraction
+     */
     function growingStage(name, fraction) {
       const filled = makeFilledStage(name, undefined);
       const mesh = filled.fill('#fff', 1, {x: 0, y: 0, width: SIZE, height: SIZE});
@@ -285,7 +305,11 @@ describe('StageDirector — masked slots on the GPU', () => {
       return filled.stage;
     }
 
-    /** red `from` replaced by green `to` through `effect`, driven by hand; the stack is red alone below nothing. */
+    /**
+     * red `from` replaced by green `to` through `effect`, driven by hand; the stack is red alone below nothing.
+     *
+     * @param {StageTransitionEffect} effect
+     */
     function transitionThrough(effect) {
       const red = makeFilledStage('red', '#f00');
       const green = makeFilledStage('green', '#0f0');
@@ -294,7 +318,7 @@ describe('StageDirector — masked slots on the GPU', () => {
     }
 
     /** The colors at the left, the middle and the right band of the picture. */
-    const bandsOf = (pixels) => [LEFT, MIDDLE, RIGHT].map((x) => rgbAt(pixels, SIZE, x, 32));
+    const bandsOf = (/** @type {Uint8Array} */ pixels) => [LEFT, MIDDLE, RIGHT].map((x) => rgbAt(pixels, SIZE, x, 32));
 
     it('coverage mode at progress 0, 0.5 and 1 against a mask stage whose coverage follows mask.progress', async () => {
       /** @type {StageMask} */
@@ -399,6 +423,7 @@ describe('StageDirector — masked slots on the GPU', () => {
       const t = transitionThrough(matte({mask: gradient, mode: 'threshold', softness: 0.5}));
       t.progress = 0.5;
       const [, mixed] = bandsOf(await draw());
+      assert.exists(mixed, 'the middle band');
       expect(mixed[0], 'some of from is left').to.be.greaterThan(40);
       expect(mixed[1], 'some of to has come').to.be.greaterThan(40);
     });
@@ -440,6 +465,7 @@ describe('StageDirector — masked slots on the GPU', () => {
     it("an effect of one's own reads input.mask(m).coverage(uv)", async () => {
       const mask = new StageMask(bandsStage('mask', [undefined, ['#fff', 0.5], ['#fff', 1]]));
       // reads the coverage alone, to tell the two sources apart by it: 1 shows from, 0 shows to
+      /** @type {StageTransitionEffect} */
       const own = {
         name: 'own',
         masks: [mask],
@@ -447,6 +473,9 @@ describe('StageDirector — masked slots on the GPU', () => {
       };
       transitionThrough(own);
       const [left, middle, right] = bandsOf(await draw());
+      assert.exists(left, 'the left band');
+      assert.exists(middle, 'the middle band');
+      assert.exists(right, 'the right band');
       expect(isNearColor(left, TO), 'coverage 0: to').to.be.true;
       expect(isNearColor(middle, [srgb(0.5), srgb(0.5), 0], 3), 'coverage 0.5: half of both').to.be.true;
       expect(isNearColor(right, FROM), 'coverage 1: from').to.be.true;
@@ -485,6 +514,7 @@ describe('StageDirector — masked slots on the GPU', () => {
       expect(isNearColor(rgbAt(pixels, SIZE, 16, 32), BLUE), 'beside it: the slot below').to.be.true;
 
       // the camera moves 16 units to the right: the square, a thing of the world, moves 16 pixels to the left
+      assert.exists(world.camera, 'the camera of the world');
       world.camera.position.x += 16;
       pixels = await draw();
       expect(isNearColor(rgbAt(pixels, SIZE, 32, 32), BLUE), 'the middle is the slot below now').to.be.true;
@@ -524,7 +554,12 @@ describe('StageDirector — masked slots on the GPU', () => {
     const RED = [255, 0, 0];
     const BLUE = [0, 0, 255];
 
-    /** The picture of a red slot over a blue one, masked by `maskStage` at `scale`. */
+    /**
+     * The picture of a red slot over a blue one, masked by `maskStage` at `scale`.
+     *
+     * @param {ConstructorParameters<typeof StageMask>[0]} maskStage
+     * @param {number} scale
+     */
     async function maskedAt(maskStage, scale) {
       const blue = makeFilledStage('blue', '#00f');
       const red = makeFilledStage('red', '#f00');
@@ -533,9 +568,14 @@ describe('StageDirector — masked slots on the GPU', () => {
       return draw();
     }
 
-    const bar = (name) => makeFilledStage(name, '#fff', {rect: {x: 16, y: 0, width: 32, height: SIZE}});
+    const bar = (/** @type {string} */ name) => makeFilledStage(name, '#fff', {rect: {x: 16, y: 0, width: 32, height: SIZE}});
 
-    /** Every pixel farther from an edge than the texel of the coarser grid (2 pixels), compared at the tolerance of a filtered fetch. */
+    /**
+     * Every pixel farther from an edge than the texel of the coarser grid (2 pixels), compared at the tolerance of a filtered fetch.
+     *
+     * @param {Uint8Array} half
+     * @param {Uint8Array} full
+     */
     function expectSameArea(half, full) {
       for (let y = 0; y < SIZE; y++) {
         for (let x = 0; x < SIZE; x++) {
@@ -558,7 +598,8 @@ describe('StageDirector — masked slots on the GPU', () => {
 
     it('draws a line of one pixel at scale 1 and loses it at scale 0.5: the coarser grid is the one in use', async () => {
       // 1 pixel wide and between the centers of two texels of the half-size target (32.0 and 34.0)
-      const line = (name) => makeFilledStage(name, '#fff', {rect: {x: 33.25, y: 0, width: 1, height: SIZE}});
+      const line = (/** @type {string} */ name) =>
+        makeFilledStage(name, '#fff', {rect: {x: 33.25, y: 0, width: 1, height: SIZE}});
       const full = await maskedAt(line('line').stage, 1);
       expect(isNearColor(rgbAt(full, SIZE, 33, 32), RED), 'scale 1: the line masks its pixel').to.be.true;
 
