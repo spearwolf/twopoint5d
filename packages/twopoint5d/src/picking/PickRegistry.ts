@@ -1,11 +1,13 @@
 import {emitStrict, type EventizedObject, eventize, off} from '@spearwolf/eventize';
-import {Box3, type Camera, type Intersection, Object3D, Plane, Raycaster, Vector2, Vector3} from 'three/webgpu';
+import {Box3, type Camera, type Intersection, type Object3D, Plane, Raycaster, Vector2, Vector3} from 'three/webgpu';
 import {OnPickTargetsChanged} from '../events.js';
 import {FeatureSprites} from '../sprites/FeatureSprites/FeatureSprites.js';
 import {type SpritePick, SpritePicker} from '../sprites/SpritePicker.js';
-import {StageDirector} from '../stage/StageDirector.js';
+import {StageDirector, type StageDirectorLayer} from '../stage/StageDirector.js';
 import {assertPositiveFinite} from '../utils/assertPositiveFinite.js';
 import {describeValue} from '../utils/describeValue.js';
+import {isObject3D} from '../utils/isObject3D.js';
+import {throwCollected} from '../utils/throwCollected.js';
 
 /** A point of the view in CSS pixels, from its top-left corner — `offsetX` and `offsetY` of a pointer event. */
 export interface PickScreenPoint {
@@ -159,8 +161,9 @@ export interface PickRegistry extends EventizedObject {}
  * screen readers need, through {@link project}, {@link screenBounds} and {@link focusOrder}.
  *
  * The registry owns nothing it is handed: stages, anchors, hit objects, occluders, meshes and the
- * picker stay the caller's. It emits `OnPickTargetsChanged` with itself after every change of its
- * targets or occluders.
+ * picker stay the caller's. It holds a stage only while a target or occluders of it are registered.
+ * It emits `OnPickTargetsChanged` with itself after every change of its targets or occluders; a
+ * registration a listener throws at is taken back, and the listeners hear that as a change of its own.
  *
  * @see https://twopoint5d.dev/atlas/stages/pick-targets/
  */
@@ -173,7 +176,9 @@ export class PickRegistry {
 
   readonly #targets = new Map<string, PickTarget>();
   readonly #seq = new Map<PickTarget, number>();
-  readonly #stages = new Map<PickStage, StageEntry>();
+  // the keys are the stages register() and registerOccluders() were handed, each a PickStage; typed as
+  // `object`, so that a layer of a director, typed as an IStage, is looked up as it is
+  readonly #stages = new Map<object, StageEntry>();
   #nextSeq = 0;
   #version = 0;
   #disposed = false;
@@ -213,10 +218,14 @@ export class PickRegistry {
 
   /**
    * Registers a target and answers a function that unregisters it — once; a later call, or one after
-   * {@link dispose}, does nothing.
+   * {@link dispose}, does nothing. A listener of `OnPickTargetsChanged` that throws at the registration
+   * has it taken back — the listeners hear that as a change of its own — and the call throws the error
+   * instead of answering a function; several errors as an `AggregateError`, that of the registration
+   * first.
    *
    * @throws a `TypeError` or `RangeError` for options it cannot take (see the guide), an `Error` for an
-   *   id already registered, for a sprite target on a registry without a picker, and after `dispose()`
+   *   id already registered, for a sprite target on a registry without a picker, and after `dispose()`;
+   *   what a listener of `OnPickTargetsChanged` throws at the registration, which is taken back
    */
   register(options: PickTargetOptions): () => void {
     const subject = 'PickRegistry#register()';
@@ -235,7 +244,15 @@ export class PickRegistry {
     entry.targets.push(target);
     entry.targets.sort((a, b) => a.order - b.order || this.#seq.get(a)! - this.#seq.get(b)!);
     for (const object of target.hitObjects) entry.hitObjects.add(object);
-    this.#changed();
+    try {
+      this.#changed();
+    } catch (error) {
+      this.#takeBack(subject, error, () => {
+        if (this.#disposed || this.#targets.get(target.id) !== target) return false;
+        this.#remove(target);
+        return true;
+      });
+    }
 
     return () => {
       if (this.#targets.get(target.id) === target) this.unregister(target.id);
@@ -246,14 +263,42 @@ export class PickRegistry {
   unregister(id: string): boolean {
     const target = this.#targets.get(id);
     if (target === undefined) return false;
-    this.#targets.delete(id);
+    this.#remove(target);
+    this.#changed();
+    return true;
+  }
+
+  // takes the target out of the registry and its stage, and lets go of a stage left with nothing
+  #remove(target: PickTarget): void {
+    this.#targets.delete(target.id);
     this.#seq.delete(target);
     const entry = this.#stages.get(target.stage)!;
     entry.targets.splice(entry.targets.indexOf(target), 1);
     entry.hitObjects.clear();
     for (const other of entry.targets) for (const object of other.hitObjects) entry.hitObjects.add(object);
-    this.#changed();
-    return true;
+    this.#dropIfEmpty(target.stage, entry);
+  }
+
+  // a stage without targets and occluders is let go of, with its cache and its pool
+  #dropIfEmpty(stage: object, entry: StageEntry): void {
+    if (entry.targets.length === 0 && entry.occluders.length === 0 && this.#stages.get(stage) === entry) {
+      this.#stages.delete(stage);
+    }
+  }
+
+  // takes back a change a listener of OnPickTargetsChanged threw at — `undo` answers whether there
+  // was still something to take back — and lets the listeners hear that, too; throws the error of
+  // the change first, those of the way back after it
+  #takeBack(subject: string, error: unknown, undo: () => boolean): void {
+    const errors: unknown[] = [error];
+    if (undo()) {
+      try {
+        this.#changed();
+      } catch (again) {
+        errors.push(again);
+      }
+    }
+    throwCollected(errors, `${subject}: more than one error on the way back from a change a listener threw at`);
   }
 
   /** The target of `id`, `undefined` for none and after {@link dispose}. */
@@ -275,7 +320,13 @@ export class PickRegistry {
    * Registers what hides targets on `stage` — walls, furniture, a whole scene — with their children,
    * and answers a function that takes them out again, once. An object that is not visible, or under a
    * parent that is not, hides nothing, nor does one with `userData.seeThrough === true` or its
-   * subtree, nor a `FeatureSprites` mesh. Moving them is not seen: call {@link invalidate}.
+   * subtree, nor a `FeatureSprites` mesh. Moving them is not seen: call {@link invalidate}. A listener
+   * of `OnPickTargetsChanged` that throws at the registration has it taken back — the listeners hear
+   * that as a change of its own — and the call throws the error instead of answering a function;
+   * several errors as an `AggregateError`, that of the registration first.
+   *
+   * @throws a `TypeError` for a stage or objects it cannot take, an `Error` after `dispose()`; what a
+   *   listener of `OnPickTargetsChanged` throws at the registration, which is taken back
    */
   registerOccluders(stage: PickStage, objects: readonly Object3D[]): () => void {
     const subject = 'PickRegistry#registerOccluders()';
@@ -284,11 +335,22 @@ export class PickRegistry {
     const list = checkObjects(objects, subject, 'objects').slice();
     const entry = this.#entryOf(stage);
     entry.occluders.push(list);
-    this.#changed();
+    try {
+      this.#changed();
+    } catch (error) {
+      this.#takeBack(subject, error, () => {
+        const i = entry.occluders.indexOf(list);
+        if (this.#disposed || i < 0) return false;
+        entry.occluders.splice(i, 1);
+        this.#dropIfEmpty(stage, entry);
+        return true;
+      });
+    }
     return () => {
       const i = entry.occluders.indexOf(list);
       if (i < 0 || this.#disposed) return;
       entry.occluders.splice(i, 1);
+      this.#dropIfEmpty(stage, entry);
       this.#changed();
     };
   }
@@ -314,7 +376,7 @@ export class PickRegistry {
       for (const layer of this.#layersOf(stage)) {
         const hit = this.#pickStage(layer, point, view);
         if (hit !== undefined) return hit;
-        if (stage.maskOf(layer as never) === undefined) return undefined;
+        if (stage.maskOf(layer) === undefined) return undefined;
       }
       return undefined;
     }
@@ -333,7 +395,7 @@ export class PickRegistry {
       for (const layer of this.#layersOf(stage)) {
         const hit = await this.#pickStageAsync(layer, point, view);
         if (hit !== undefined) return hit;
-        if (this.#disposed || stage.maskOf(layer as never) === undefined) return undefined;
+        if (this.#disposed || stage.maskOf(layer) === undefined) return undefined;
       }
       return undefined;
     }
@@ -342,25 +404,32 @@ export class PickRegistry {
 
   // the layers of the director that take the pick, top down: not frozen, in no running transition,
   // with an enabled target
-  #layersOf(director: StageDirector): PickStage[] {
-    const layers: PickStage[] = [];
+  #layersOf(director: StageDirector): (StageDirectorLayer & PickStage)[] {
+    const layers: (StageDirectorLayer & PickStage)[] = [];
     const stack = director.stack;
     const transitions = director.transitions;
     for (let i = stack.length - 1; i >= 0; i--) {
       const layer = stack[i]!;
-      const entry = this.#stages.get(layer as unknown as PickStage);
-      if (entry === undefined || !entry.targets.some((target) => target.enabled())) continue;
+      if (!this.#isStage(layer)) continue;
+      const entry = this.#stages.get(layer)!;
+      if (!entry.targets.some((target) => target.enabled())) continue;
       if (director.isFrozen(layer)) continue;
       if (transitions.some((t) => !t.isOver && (t.to === layer || t.from === layer))) continue;
-      layers.push(layer as unknown as PickStage);
+      layers.push(layer);
     }
     return layers;
+  }
+
+  // whether `layer` is a stage of this registry, which took every one of them as a PickStage
+  #isStage<T extends object>(layer: T): layer is T & PickStage {
+    return this.#stages.has(layer);
   }
 
   #pickStage(stage: PickStage, point: PickScreenPoint, view: PickViewSize): PickHit | undefined {
     const entry = this.#stages.get(stage);
     const camera = stage.camera;
     if (this.#disposed || entry === undefined || camera === undefined || !this.#aim(camera, point, view)) return undefined;
+    this.#updateOccluders(entry);
     const ray = this.#rayPass(entry);
     if (ray !== undefined) return {target: ray.target, via: 'ray', point: ray.point};
     return this.#tolerancePass(entry, camera, point, view);
@@ -386,11 +455,15 @@ export class PickRegistry {
 
     // the targets, their enabled() and the camera as they are now that the gpu has answered: the ray
     // and the depth of the sprite are measured along one ray, after the draw
+    // the entry as it is now, too: while the gpu answered it may have been let go of, or made anew
+    const current = this.#stages.get(stage);
+    if (current === undefined) return undefined;
     const now = stage.camera;
     if (now === undefined || !this.#aim(now, point, view)) return undefined;
-    const ray = this.#rayPass(entry!);
+    this.#updateOccluders(current);
+    const ray = this.#rayPass(current);
     if (found !== undefined) {
-      const target = entry!.targets.find(
+      const target = current.targets.find(
         (t) => t.sprites === found.sprites && (t.sprite === undefined || t.sprite === found.sprite) && t.enabled(),
       );
       if (target !== undefined) {
@@ -398,13 +471,13 @@ export class PickRegistry {
         anchor.updateWorldMatrix(true, false);
         const position = new Vector3().setFromMatrixPosition(anchor.matrixWorld);
         const depth = this.#v.copy(position).sub(this.#raycaster.ray.origin).dot(this.#raycaster.ray.direction);
-        if (!this.#occluded(entry!, target, depth) && (ray === undefined || depth <= ray.distance)) {
+        if (!this.#occluded(current, target, depth) && (ray === undefined || depth <= ray.distance)) {
           return {target, via: 'sprite', point: position, sprite: found};
         }
       }
     }
     if (ray !== undefined) return {target: ray.target, via: 'ray', point: ray.point};
-    return this.#tolerancePass(entry!, now, point, view);
+    return this.#tolerancePass(current, now, point, view);
   }
 
   // sets #ndc and the raycaster to the point; false for a point outside the view, a view without an
@@ -526,11 +599,19 @@ export class PickRegistry {
     return false;
   }
 
+  // brings the world matrices of the visible occluders up to date, once per call that tests them:
+  // they do not change between the targets of one call
+  #updateOccluders(entry: StageEntry): void {
+    for (const list of entry.occluders) {
+      for (const root of list) if (visibleUp(root)) root.updateWorldMatrix(true, true);
+    }
+  }
+
+  // the occluders under the aimed ray, nearest first; their world matrices are up to date
   #castOccluders(entry: StageEntry, into: Intersection[]): void {
     for (const list of entry.occluders) {
       for (const root of list) {
         if (!visibleUp(root)) continue;
-        root.updateWorldMatrix(true, true);
         this.#castOccluder(root, into);
       }
     }
@@ -562,6 +643,7 @@ export class PickRegistry {
       return NO_PROJECTED;
     const cache = entry.cache;
     if (this.#cacheHolds(entry, camera, view)) return cache.result;
+    this.#updateOccluders(entry);
 
     const result = cache.result;
     result.length = 0;
@@ -582,6 +664,9 @@ export class PickRegistry {
       slot.y = y;
       result.push(slot);
     }
+    // the slots past the result held targets nobody reads, unregistered ones perhaps; a call that
+    // computes more targets makes new ones, as it makes what the raycaster makes
+    cache.pool.length = result.length;
     return result;
   }
 
@@ -804,7 +889,7 @@ function checkStage(stage: unknown, subject: string): void {
 }
 
 function checkObjects(objects: unknown, subject: string, name: string): readonly Object3D[] {
-  if (!Array.isArray(objects) || !objects.every((o) => o instanceof Object3D)) {
+  if (!Array.isArray(objects) || !objects.every(isObject3D)) {
     throw new TypeError(`${subject}: ${name} must be an array of Object3D`);
   }
   return objects;
@@ -816,7 +901,7 @@ function checkTarget(options: PickTargetOptions, subject: string): PickTarget {
   if (typeof id !== 'string' || id === '')
     throw new TypeError(`${subject}: id must be a non-empty string, got ${describeValue(id)}`);
   checkStage(stage, subject);
-  if (!(anchor instanceof Object3D)) throw new TypeError(`${subject}: anchor must be an Object3D`);
+  if (!isObject3D(anchor)) throw new TypeError(`${subject}: anchor must be an Object3D`);
   const objects = hitObjects === undefined ? NO_OBJECTS : Object.freeze(checkObjects(hitObjects, subject, 'hitObjects').slice());
   if (sprites !== undefined && !(sprites instanceof FeatureSprites))
     throw new TypeError(`${subject}: sprites must be a FeatureSprites`);

@@ -523,6 +523,66 @@ describe('ParticleEmitter', () => {
       const z = zs(emitter);
       expect([...z].sort((p, q) => p - q)).toEqual(z);
     });
+
+    // the far side of the particles, looking back at them: their order turns around
+    const front = new PerspectiveCamera();
+    front.position.set(0, 0, 100);
+    front.updateMatrixWorld();
+    const back = new PerspectiveCamera();
+    back.position.set(0, 0, -100);
+    back.lookAt(0, 0, 0);
+    back.updateMatrixWorld();
+
+    test('sorts an order the camera turned around as fast as one it kept', () => {
+      const timeOf = (turns: boolean) => {
+        const emitter = make({burst: {count: 3000, seconds: 1}, life: 100, size: 1, velocity: [0, 0, 1]}, {capacity: 3000});
+        emitter.fire();
+        emitter.step(1, front);
+        const times: number[] = [];
+        for (let round = 0; round < 15; round++) {
+          const camera = turns && round % 2 === 0 ? back : front;
+          const start = performance.now();
+          emitter.step(1 / 60, camera);
+          times.push(performance.now() - start);
+        }
+        times.sort((p, q) => p - q);
+        return times[7]!;
+      };
+      timeOf(true);
+      const kept = timeOf(false);
+      const turned = timeOf(true);
+      expect(turned).toBeLessThan(kept * 4 + 0.5);
+    });
+
+    test('with a camera that turns around every step, back to front as it sees them, for more particles than one run of the sort', () => {
+      const emitter = make({burst: {count: 100, seconds: 1}, life: 100, size: 1, velocity: [0, 0, 1]});
+      emitter.fire();
+      // born one after the other over the second, each at an age of its own
+      emitter.step(1, front);
+      expect(emitter.alive).toBe(100);
+      for (let i = 0; i < 10; i++) {
+        const camera = i % 2 === 0 ? back : front;
+        emitter.step(0.01, camera);
+        const z = zs(emitter);
+        expect(z).toEqual([...z].sort((p, q) => (camera === front ? p - q : q - p)));
+      }
+    });
+
+    test('particles at one depth keep the order they were born, the newest last', () => {
+      const emitter = make({burst: {count: 100, seconds: 1}, life: 100, size: 1, velocity: [1, 0, 0]});
+      // straight ahead of the particles: every one of them has the view z -10
+      const camera = new PerspectiveCamera();
+      camera.position.set(0, 0, 10);
+      camera.updateMatrixWorld();
+      emitter.fire();
+      emitter.step(1, camera);
+      for (let i = 0; i < 3; i++) emitter.step(0.01, camera);
+      expect(emitter.alive).toBe(100);
+      // the oldest has flown farthest and is drawn first
+      const x = Array.from({length: emitter.alive}, (_, slot) => read(emitter, 'instancePosition', slot, 0));
+      expect(x).toEqual([...x].sort((p, q) => q - p));
+      expect(new Set(x).size).toBe(100);
+    });
   });
 
   test('two emitters of one seed write the same buffers', () => {

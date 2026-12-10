@@ -24,7 +24,7 @@ variants:
     description: "`puffs` with `hold(true)`: a breath in the cold every few seconds, born at the mouth of a figure."
     demo: particles
   - name: A burst on a click
-    description: "`fire()` starts a burst at once; additive sparks need no camera for their order."
+    description: "`fire()` starts a burst at once; additive sparks need no camera for their order, and clicks that come faster than the sparks burn out need a `capacity` of a multiple of `capacityOf(def)`."
     demo: particles
   - name: A burst on a change of state
     description: "`hold()` fires a `burst` on a change from `false` to `true`, and none on its first report — a restored state stays quiet."

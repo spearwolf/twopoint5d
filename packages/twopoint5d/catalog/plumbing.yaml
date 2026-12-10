@@ -16,3 +16,21 @@
   reason: A number test of plain JavaScript that no call of the library takes or answers, and that nothing in the library calls; no feature is chosen by it.
 - name: unpick
   reason: A shallow copy of a plain object without some of its keys, a helper of plain JavaScript that no feature of the library is built on or takes; an object rest (`const {a, ...rest} = o`) is the same choice for a decider.
+- name: IOnDisplayResize
+  reason: A deprecated alias of `IDisplayResize`, the listener interface of `OnDisplayResize`.
+- name: IOnDisplayRenderFrame
+  reason: A deprecated alias of `IDisplayRenderFrame`, the listener interface of `OnDisplayRenderFrame`.
+- name: IOnDisplayInit
+  reason: A deprecated alias of `IDisplayInit`, the listener interface of `OnDisplayInit`.
+- name: IOnDisplayStart
+  reason: A deprecated alias of `IDisplayStart`, the listener interface of `OnDisplayStart`.
+- name: IOnDisplayRestart
+  reason: A deprecated alias of `IDisplayRestart`, the listener interface of `OnDisplayRestart`.
+- name: IOnDisplayPause
+  reason: A deprecated alias of `IDisplayPause`, the listener interface of `OnDisplayPause`.
+- name: IOnDisplayDispose
+  reason: A deprecated alias of `IDisplayDispose`, the listener interface of `OnDisplayDispose`.
+- name: IOnDisplayError
+  reason: A deprecated alias of `IDisplayError`, the listener interface of `OnDisplayError`.
+- name: IOnDisplayFullscreenChange
+  reason: A deprecated alias of `IDisplayFullscreenChange`, the listener interface of `OnDisplayFullscreenChange`.

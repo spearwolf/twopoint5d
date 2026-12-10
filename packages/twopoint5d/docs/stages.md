@@ -3321,21 +3321,26 @@ camera or parallel to the ray.
 - `register(options)` answers a function that unregisters the target, once; `unregister(id)` does
   the same by id and answers whether there was one. `registerOccluders(stage, objects)` answers a
   function that takes the objects out again. Each change emits `OnPickTargetsChanged` with the
-  registry.
+  registry. A listener that throws at `register()` or `registerOccluders()` has the registration
+  taken back — the listeners hear that as a change of its own, the id is free again — and the call
+  throws the error instead of answering a function, several as an `AggregateError`, that of the
+  registration first.
 - `get(id)` answers the target with its defaults filled in: `label` the id, `order` 0, `hitObjects`
   none, `enabled` always, `draggable` never.
 - **Refused**, with the registry unchanged: an id that is empty or registered already, a stage that
   is no object, an anchor that is no `Object3D`, hit objects or occluders that are no array of
-  `Object3D`, `sprites` that is no `FeatureSprites` or a sprite target without a picker, `sprite`
-  without `sprites`, a `label` that is no string, an `order` that is no finite number, an `enabled`
-  or a `draggable` that is no function, a `tolerancePx` that is no finite number above 0; a point
-  whose `x` or `y` is no finite number and a view whose `width` or `height` is negative or no finite
-  number. A view of 0 × 0 — a page still laying out — picks and projects nothing.
+  `Object3D` — an object of another copy of three counts by its `isObject3D` —, `sprites` that is
+  no `FeatureSprites` or a sprite target without a picker, `sprite` without `sprites`, a `label`
+  that is no string, an `order` that is no finite number, an `enabled` or a `draggable` that is no
+  function, a `tolerancePx` that is no finite number above 0; a point whose `x` or `y` is no finite
+  number and a view whose `width` or `height` is negative or no finite number. A view of 0 × 0 — a
+  page still laying out — picks and projects nothing.
 - **Ownership.** The registry owns nothing it is handed: stages, anchors, hit objects, occluders,
-  meshes and the picker stay yours. It brings the world matrices of what it tests up to date, as a
-  render would. `dispose()` forgets every target and occluder and takes its listeners off; after it
-  `register()` throws, the picks answer `undefined` — a `pickAsync()` in flight too — and the lists
-  are empty.
+  meshes and the picker stay yours. It holds a stage only while a target or occluders of it are
+  registered. It brings the world matrices of what it tests up to date, as a render would, those of
+  the occluders once per call. `dispose()` forgets every target and occluder and takes its
+  listeners off; after it `register()` throws, the picks answer `undefined` — a `pickAsync()` in
+  flight too — and the lists are empty.
 
 ## Stages of your own
 
@@ -3500,6 +3505,10 @@ Each value is the name of its constant without `On`, its first letter in lower c
 two of the constants share a value, and a listener object whose methods are keyed by them hears
 no event of another kind. The one exception: `OnStageDispose` and `OnCanvas2DStageDispose` share
 `'dispose'`, since every stage of the library announces its end under that one name.
+
+The interface that types a listener object of an event is named `I` and the name of its constant
+without `On`: `IStageResize` for `OnStageResize`, `IDisplayRenderFrame` for `OnDisplayRenderFrame`,
+`IPickTargetsChanged` for `OnPickTargetsChanged`.
 
 | emitter | event | when, and what it carries |
 | --- | --- | --- |

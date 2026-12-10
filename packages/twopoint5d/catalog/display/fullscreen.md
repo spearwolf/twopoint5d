@@ -10,7 +10,7 @@ exports:
   - DisplayOrientationLock
   - FullscreenMode
   - OnDisplayFullscreenChange
-  - IOnDisplayFullscreenChange
+  - IDisplayFullscreenChange
 builds: [boomer-shooter, parallax-scroller, menus-and-screens]
 demos: [platformer, boomer-shooter-corridor]
 guide:

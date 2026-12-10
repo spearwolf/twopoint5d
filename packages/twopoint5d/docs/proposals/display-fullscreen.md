@@ -231,7 +231,7 @@ export interface DisplayFullscreenChangeProps {
   element: HTMLElement;
 }
 
-export interface IOnDisplayFullscreenChange {
+export interface IDisplayFullscreenChange {
   [OnDisplayFullscreenChange](props: DisplayFullscreenChangeProps): void;
 }
 ```

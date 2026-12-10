@@ -2210,7 +2210,7 @@ needs a gravity; the frames come from the `atlas` of the options.
 ### Sparks on a click
 
 ```ts check
-import {ParticleEmitter, type ParticleDef} from '@spearwolf/twopoint5d';
+import {capacityOf, ParticleEmitter, type ParticleDef} from '@spearwolf/twopoint5d';
 import {AdditiveBlending, Texture} from 'three/webgpu';
 
 const sparks: ParticleDef = {
@@ -2225,12 +2225,19 @@ const sparks: ParticleDef = {
   tint: '#ffc36b',
 };
 
-const generator = new ParticleEmitter(sparks, {texture: new Texture(), material: {blending: AdditiveBlending}});
+const generator = new ParticleEmitter(sparks, {
+  texture: new Texture(),
+  // room for four bursts alive at once
+  capacity: 4 * capacityOf(sparks),
+  material: {blending: AdditiveBlending},
+});
 addEventListener('click', () => generator.fire());
 ```
 
 `fire()` starts a burst at once: `count` particles spread over `seconds`, after an optional `delay`.
-Additive sparks need no order, so their step can leave out the camera.
+Additive sparks need no order, so their step can leave out the camera. Clicks can come faster than
+the sparks burn out, and the sparks of each click still alive need their room: hence the `capacity`
+of four bursts.
 
 A burst also fires on a **change** of the hold from `false` to `true` — a door that opens, a machine
 that starts. The first report of the hold makes the condition known without a change: an emitter
@@ -2286,7 +2293,9 @@ guide of the display has the line.
 The mesh of an emitter holds `capacityOf(def)` particles: the most the def can have alive at once,
 worked out from its rate, puffs or burst, its longest life and its splash. The pool never grows. A
 birth that finds no room is dropped, and the first says so on the console — that happens only to
-bursts fired over one another or a `capacity` option below the estimate.
+bursts fired over one another or a `capacity` option below the estimate. `capacityOf(def)` counts
+one burst at a time: an emitter that fires again while the particles of its last burst still live
+sets `capacity` to `capacityOf(def)` times the bursts alive at once.
 
 ### The fields of a def
 

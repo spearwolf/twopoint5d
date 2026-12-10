@@ -342,10 +342,12 @@ nine numbers copied; the size of a frame is its height in units times the aspect
 
 With a `camera`, `step()` works out the view depth of each living particle — through the world
 matrices of the emitter and the camera — into a `Float64Array` and sorts an index array of its own
-by it, back to front, with an insertion sort: the order of the last frame is nearly that of this
-one, and an insertion sort of a nearly sorted array is linear. The particles are written into the
-slots in that order. Without a camera they are written in the order of their slots, the newest
-last, on top. An additive blend needs no order; the camera can then be left out.
+by it, back to front, through `sortSlots()`, the stable merge sort of the vertex-object pools,
+starting from the order of the last frame: that order is nearly the one of this frame, and the sort
+costs about one pass for it — n log n after `clearParticles()` or under a camera that turned around.
+The particles are written into the slots in that order. Without a camera they are written in the
+order of their slots, the newest last, on top. An additive blend needs no order; the camera can then
+be left out.
 
 ### 5.5 The hot path
 

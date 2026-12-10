@@ -101,6 +101,10 @@ class PickRegistry {
 }
 
 const OnPickTargetsChanged = 'pickTargetsChanged'; // (registry) after register, unregister, occluders
+
+interface IPickTargetsChanged {
+  [OnPickTargetsChanged](registry: PickRegistry): void;
+}
 ```
 
 Usage:
@@ -146,7 +150,9 @@ neither does an object with `userData.seeThrough === true` (light shafts, glass,
 subtree, nor a `FeatureSprites` mesh, whose vertices the shader places and three's raycaster does
 not see. Under a perspective camera the ray starts at the camera's `near`, so what lies before the
 near plane — drawn nowhere — neither hides nor takes a pick. The world matrices of the camera, the hit objects and the occluders are brought up to date
-before the test (`updateWorldMatrix(true, …)`), so a pick between two frames sees where things are.
+before the test (`updateWorldMatrix(true, …)`), so a pick between two frames sees where things are;
+those of the occluders once per call of `pick()`, `pickAsync()` and `project()`, since they do not
+change between the targets of one call.
 
 ### 3.2 The tolerance
 
@@ -240,9 +246,10 @@ Every refusal throws and leaves the registry as it was (`AGENTS.md`, "Invalid in
   `SpritePicker`.
 - `register()`: options that are no object; an `id` that is no non-empty string, or one already
   registered; a `stage` that is no object; an `anchor` that is no `Object3D`; `hitObjects` that is
-  no array of `Object3D`; `sprites` that is no `FeatureSprites`, or one without a picker in the
-  registry; `sprite` without `sprites`, or not an object; `label` no string; `order` no finite
-  number; `enabled` or `draggable` no function.
+  no array of `Object3D` — an object of another copy of three counts by its `isObject3D`, as the
+  `origin` of a `ParticleEmitter` does; `sprites` that is no `FeatureSprites`, or one without a
+  picker in the registry; `sprite` without `sprites`, or not an object; `label` no string; `order`
+  no finite number; `enabled` or `draggable` no function.
 - `registerOccluders()`: a stage that is no object; objects that are no array of `Object3D`.
 - `pick()`, `pickAsync()` (rejects), `project()`, `stagePoint()`, `screenBounds()`: a point whose
   `x` or `y` is no finite number; a view whose `width` or `height` is no finite number of 0 or
@@ -250,16 +257,23 @@ Every refusal throws and leaves the registry as it was (`AGENTS.md`, "Invalid in
   lays out.
 
 The registry owns nothing it is handed: stages, anchors, hit objects, occluders, meshes and the
-picker stay the caller's, and `dispose()` touches none of them. `dispose()` forgets every target and
-occluder, takes its listeners off and makes every later call answer nothing: `register()` and
-`registerOccluders()` throw, `pick()`, `stagePoint()`, `screenBounds()` and `get()` answer
-`undefined`, `pickAsync()` resolves `undefined` — also for a pick in flight when it came —, the list
-calls answer empty arrays. A function `register()` gave back does nothing after its first call and
-after `dispose()`.
+picker stay the caller's, and `dispose()` touches none of them. It holds a stage — with the
+projection cache it keeps for it — only while a target or occluders of it are registered, and a
+target `project()` placed only until a call of `project()` computes anew without it. `dispose()`
+forgets every target and occluder, takes its listeners off and makes every later call answer
+nothing: `register()` and `registerOccluders()` throw, `pick()`, `stagePoint()`, `screenBounds()`
+and `get()` answer `undefined`, `pickAsync()` resolves `undefined` — also for a pick in flight
+when it came —, the list calls answer empty arrays. A function `register()` gave back does nothing
+after its first call and after `dispose()`.
 
 `OnPickTargetsChanged` is emitted through eventize with the registry after every change of the set
 of targets or occluders; every listener hears it, and the errors of listeners reach the caller of the
-change afterwards — the change is made by then.
+change afterwards. A registration — `register()`, `registerOccluders()` — a listener throws at is
+taken back: the listeners hear that as a change of its own, the caller gets the error instead of a
+function — several as an `AggregateError`, that of the registration first — and the id is free
+again. A listener that took the target out itself, or disposed the registry, leaves nothing to take
+back, and its error reaches the caller as it is. `unregister()` and the functions given back stay
+done: the change is made, the errors come after it.
 
 ## 6. Allocations
 

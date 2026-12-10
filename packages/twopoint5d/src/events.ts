@@ -2,6 +2,7 @@ import type {Camera, Scene} from 'three/webgpu';
 import type {PanControl2D} from './controls/PanControl2D.js';
 import type {Display} from './display/Display.js';
 import type {DisplayEventProps, DisplayFullscreenChangeProps} from './display/types.js';
+import type {PickRegistry} from './picking/PickRegistry.js';
 import type {Canvas2DStage} from './stage/Canvas2DStage.js';
 import type {IProjection} from './stage/IProjection.js';
 import type {IStage} from './stage/IStage.js';
@@ -15,6 +16,9 @@ import type {StageTransition} from './stage/StageTransition.js';
 // methods are keyed by these names hears only the emitter it hangs on. The one exception is
 // 'dispose', under which every stage of the library — Stage2D, StageRenderer, StageMaskWorldStage,
 // Canvas2DStage — announces its end
+//
+// Every event has an interface for a listener object, named `I` and the name of its constant without
+// `On`: `IDisplayResize` for `OnDisplayResize`
 
 // ------------------------------------------------------------
 
@@ -29,41 +33,68 @@ export const OnDisplayDispose = 'displayDispose';
 export const OnDisplayError = 'displayError';
 export const OnDisplayFullscreenChange = 'displayFullscreenChange';
 
-export interface IOnDisplayResize {
+export interface IDisplayResize {
   [OnDisplayResize](props: DisplayEventProps): void;
 }
 
-export interface IOnDisplayRenderFrame {
+/** @deprecated The listener interface of `OnDisplayResize` is {@link IDisplayResize}. */
+export type IOnDisplayResize = IDisplayResize;
+
+export interface IDisplayRenderFrame {
   [OnDisplayRenderFrame](props: DisplayEventProps): void;
 }
 
-export interface IOnDisplayInit {
+/** @deprecated The listener interface of `OnDisplayRenderFrame` is {@link IDisplayRenderFrame}. */
+export type IOnDisplayRenderFrame = IDisplayRenderFrame;
+
+export interface IDisplayInit {
   [OnDisplayInit](props: DisplayEventProps): void;
 }
 
-export interface IOnDisplayStart {
+/** @deprecated The listener interface of `OnDisplayInit` is {@link IDisplayInit}. */
+export type IOnDisplayInit = IDisplayInit;
+
+export interface IDisplayStart {
   [OnDisplayStart](props: DisplayEventProps): void;
 }
 
-export interface IOnDisplayRestart {
+/** @deprecated The listener interface of `OnDisplayStart` is {@link IDisplayStart}. */
+export type IOnDisplayStart = IDisplayStart;
+
+export interface IDisplayRestart {
   [OnDisplayRestart](props: DisplayEventProps): void;
 }
 
-export interface IOnDisplayPause {
+/** @deprecated The listener interface of `OnDisplayRestart` is {@link IDisplayRestart}. */
+export type IOnDisplayRestart = IDisplayRestart;
+
+export interface IDisplayPause {
   [OnDisplayPause](props: DisplayEventProps): void;
 }
 
-export interface IOnDisplayDispose {
+/** @deprecated The listener interface of `OnDisplayPause` is {@link IDisplayPause}. */
+export type IOnDisplayPause = IDisplayPause;
+
+export interface IDisplayDispose {
   [OnDisplayDispose](display: Display): void;
 }
 
-export interface IOnDisplayError {
+/** @deprecated The listener interface of `OnDisplayDispose` is {@link IDisplayDispose}. */
+export type IOnDisplayDispose = IDisplayDispose;
+
+export interface IDisplayError {
   [OnDisplayError](error: unknown, display: Display): void;
 }
 
-export interface IOnDisplayFullscreenChange {
+/** @deprecated The listener interface of `OnDisplayError` is {@link IDisplayError}. */
+export type IOnDisplayError = IDisplayError;
+
+export interface IDisplayFullscreenChange {
   [OnDisplayFullscreenChange](props: DisplayFullscreenChangeProps): void;
 }
+
+/** @deprecated The listener interface of `OnDisplayFullscreenChange` is {@link IDisplayFullscreenChange}. */
+export type IOnDisplayFullscreenChange = IDisplayFullscreenChange;
 
 // ------------------------------------------------------------
 
@@ -318,7 +349,13 @@ export interface IPanControl2DRestoreCursor {
 /**
  * Emitted by a `PickRegistry`, with the registry, after every change of its targets or occluders:
  * `register()`, `unregister()`, `registerOccluders()` and the functions both give back. Every
- * listener hears it; the change is made by then, and the errors of listeners reach the caller of
- * the change afterwards.
+ * listener hears it, and the errors of listeners reach the caller of the change afterwards. A
+ * registration — `register()`, `registerOccluders()` — a listener throws at is taken back, which the
+ * listeners hear as a change of its own, and the caller gets the error instead of a function;
+ * `unregister()` and the functions given back stay done.
  */
 export const OnPickTargetsChanged = 'pickTargetsChanged';
+
+export interface IPickTargetsChanged {
+  [OnPickTargetsChanged](registry: PickRegistry): void;
+}

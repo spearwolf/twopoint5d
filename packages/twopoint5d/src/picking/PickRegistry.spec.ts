@@ -55,6 +55,24 @@ function wall(fromX: number, toX: number, z = 10): Mesh {
   return mesh;
 }
 
+// what `fn` throws, `undefined` for nothing
+function thrownBy(fn: () => unknown): unknown {
+  try {
+    fn();
+  } catch (error) {
+    return error;
+  }
+  return undefined;
+}
+
+// an occluder group behind the anchors at z = 0, with a box at its origin
+function occluderGroup(): Group {
+  const group = new Group();
+  group.position.z = -10;
+  group.add(box(10));
+  return group;
+}
+
 describe('PickRegistry', () => {
   let picks: PickRegistry;
   let stage: PickStage;
@@ -196,6 +214,17 @@ describe('PickRegistry', () => {
       expect(picks.pick(persp, {x: 400, y: 300}, view)).toBeUndefined();
     });
 
+    test('pick() brings the world matrices of the occluders up to date once, whatever the number of candidates', () => {
+      picks.register({id: 'a', stage, anchor: anchorAt(5, 0)});
+      picks.register({id: 'b', stage, anchor: anchorAt(-10, 5)});
+      picks.register({id: 'c', stage, anchor: anchorAt(15, -15)});
+      const group = occluderGroup();
+      picks.registerOccluders(stage, [group]);
+      const spy = vi.spyOn(group, 'updateWorldMatrix');
+      expect(picks.pick(stage, at(0, 0), view)?.via).toBe('tolerance');
+      expect(spy).toHaveBeenCalledTimes(1);
+    });
+
     test('tolerancePx sets the size of the square', () => {
       const wide = new PickRegistry({tolerancePx: 100});
       wide.register({id: 'key', stage, anchor: anchorAt(0, 0)});
@@ -318,6 +347,20 @@ describe('PickRegistry', () => {
       expect(picks.project(stage, view)).toHaveLength(0);
     });
 
+    test('brings the world matrices of the occluders up to date once per call, whatever the number of targets', () => {
+      picks.register({id: 'a', stage, anchor: anchorAt(-100, 0)});
+      picks.register({id: 'b', stage, anchor: anchorAt(0, 0)});
+      picks.register({id: 'c', stage, anchor: anchorAt(100, 0)});
+      const group = occluderGroup();
+      picks.registerOccluders(stage, [group]);
+      const spy = vi.spyOn(group, 'updateWorldMatrix');
+      // a camera that moved, so that the call computes
+      stage.camera!.position.x = 1;
+      stage.camera!.updateMatrixWorld();
+      expect(picks.project(stage, view)).toHaveLength(3);
+      expect(spy).toHaveBeenCalledTimes(1);
+    });
+
     test('a view without an area projects nothing', () => {
       picks.register({id: 'a', stage, anchor: anchorAt(0, 0)});
       expect(picks.project(stage, {width: 0, height: 0})).toHaveLength(0);
@@ -417,6 +460,111 @@ describe('PickRegistry', () => {
       const withPicker = new PickRegistry({picker: Object.create(SpritePicker.prototype) as SpritePicker});
       withPicker.register({id: 's', stage, anchor: anchorAt(0, 0), sprites});
       expect(withPicker.get('s')?.sprites).toBe(sprites);
+    });
+
+    test('a registration a listener throws at is taken back: the target is gone, its id is free, and the listeners hear it go', () => {
+      const registered: boolean[] = [];
+      let calls = 0;
+      on(picks, OnPickTargetsChanged, () => {
+        registered.push(picks.get('a') !== undefined);
+        if (calls++ === 0) throw new Error('boom');
+      });
+      expect(() => picks.register({id: 'a', stage, anchor: anchorAt(0, 0)})).toThrow('boom');
+      expect(picks.get('a')).toBeUndefined();
+      expect(picks.targets(stage)).toEqual([]);
+      expect(registered).toEqual([true, false]);
+      picks.register({id: 'a', stage, anchor: anchorAt(0, 0)});
+      expect(picks.get('a')).toBeDefined();
+    });
+
+    test('occluders a listener throws at are taken back and hide nothing', () => {
+      picks.register({id: 'door', stage, anchor: anchorAt(0, 0), hitObjects: [box(20)]});
+      let calls = 0;
+      on(picks, OnPickTargetsChanged, () => {
+        if (calls++ === 0) throw new Error('boom');
+      });
+      expect(() => picks.registerOccluders(stage, [wall(-50, 50)])).toThrow('boom');
+      expect(picks.pick(stage, at(0, 0), view)?.target.id).toBe('door');
+    });
+
+    test('a listener that throws at every change: the error of the registration first, the one of the way back after it', () => {
+      const errors: Error[] = [];
+      on(picks, OnPickTargetsChanged, () => {
+        const error = new Error(`change ${errors.length + 1}`);
+        errors.push(error);
+        throw error;
+      });
+      const error = thrownBy(() => picks.register({id: 'a', stage, anchor: anchorAt(0, 0)}));
+      expect(error).toBeInstanceOf(AggregateError);
+      expect(errors).toHaveLength(2);
+      expect((error as AggregateError).errors).toEqual(errors);
+      expect(picks.get('a')).toBeUndefined();
+    });
+
+    test('a listener that disposes the registry and throws: its error reaches the caller as it is', () => {
+      const boom = new Error('boom');
+      on(picks, OnPickTargetsChanged, () => {
+        picks.dispose();
+        throw boom;
+      });
+      expect(thrownBy(() => picks.register({id: 'a', stage, anchor: anchorAt(0, 0)}))).toBe(boom);
+      expect(picks.isDisposed).toBe(true);
+    });
+
+    test('takes an anchor, hit objects and occluders of another copy of three, known by isObject3D', () => {
+      // an object of a second copy of three, known by its flag alone: registered here, never picked with
+      const foreign = {isObject3D: true} as never;
+      expect(() => picks.register({id: 'a', stage, anchor: foreign, hitObjects: [foreign]})).not.toThrow();
+      expect(() => picks.registerOccluders(stage, [foreign])).not.toThrow();
+      expect(picks.get('a')?.anchor).toBe(foreign);
+    });
+  });
+
+  describe('letting go', () => {
+    // a WeakRef keeps its target alive until the job it was made in has ended
+    const collect = async () => {
+      const gc = (globalThis as {gc?: () => void}).gc;
+      expect(gc, 'the workers run with --expose-gc').toBeTypeOf('function');
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      gc!();
+    };
+
+    test('a stage whose last target goes is let go of', async () => {
+      // built and let go in a scope of its own, so that nothing in this test holds it; the ref is to the
+      // stage, not to its camera, which three's raycaster keeps after its last aim
+      const ref = ((): WeakRef<PickStage> => {
+        const own = stageWith();
+        picks.register({id: 'a', stage: own, anchor: anchorAt(0, 0)});
+        expect(picks.project(own, view)).toHaveLength(1);
+        picks.unregister('a');
+        return new WeakRef(own);
+      })();
+      await collect();
+      expect(ref.deref(), 'the stage').toBeUndefined();
+    });
+
+    test('a stage whose occluders are taken out, and that has no target, is let go of', async () => {
+      const ref = ((): WeakRef<PickStage> => {
+        const own = stageWith();
+        picks.registerOccluders(own, [wall(0, 1)])();
+        return new WeakRef(own);
+      })();
+      await collect();
+      expect(ref.deref(), 'the stage').toBeUndefined();
+    });
+
+    test('a target project() placed is let go of once it is unregistered and project() has computed anew', async () => {
+      picks.register({id: 'a', stage, anchor: anchorAt(-100, 0)});
+      const ref = ((): WeakRef<Object3D> => {
+        const anchor = anchorAt(100, 0);
+        picks.register({id: 'b', stage, anchor});
+        expect(picks.project(stage, view)).toHaveLength(2);
+        picks.unregister('b');
+        return new WeakRef(anchor);
+      })();
+      expect(picks.project(stage, view)).toHaveLength(1);
+      await collect();
+      expect(ref.deref(), 'the anchor of the target').toBeUndefined();
     });
   });
 

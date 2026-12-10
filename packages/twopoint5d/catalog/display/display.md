@@ -13,21 +13,21 @@ exports:
   - ResizeDisplayToFn
   - FrameLoop
   - OnDisplayInit
-  - IOnDisplayInit
+  - IDisplayInit
   - OnDisplayStart
-  - IOnDisplayStart
+  - IDisplayStart
   - OnDisplayPause
-  - IOnDisplayPause
+  - IDisplayPause
   - OnDisplayRestart
-  - IOnDisplayRestart
+  - IDisplayRestart
   - OnDisplayRenderFrame
-  - IOnDisplayRenderFrame
+  - IDisplayRenderFrame
   - OnDisplayResize
-  - IOnDisplayResize
+  - IDisplayResize
   - OnDisplayError
-  - IOnDisplayError
+  - IDisplayError
   - OnDisplayDispose
-  - IOnDisplayDispose
+  - IDisplayDispose
 builds: [demo-effects, parallax-scroller, website-visual]
 demos: [display-minimal, display-multi, sine-scroller]
 guide:

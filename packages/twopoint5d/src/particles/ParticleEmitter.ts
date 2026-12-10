@@ -10,6 +10,7 @@ import {isFiniteNumber} from '../utils/isFiniteNumber.js';
 import {isObject} from '../utils/isObject.js';
 import {isObject3D} from '../utils/isObject3D.js';
 import {isRecord} from '../utils/isRecord.js';
+import {sortSlots} from '../vertex-objects/sortSlots.js';
 import type {AttributeBuffer} from '../vertex-objects/VertexObjectBuffer.js';
 import {capacityOfChecked} from './capacityOf.js';
 import {type CheckedParticleDef, checkParticleDef, type ParticleDef} from './particleDef.js';
@@ -23,7 +24,11 @@ export interface ParticleEmitterOptions {
   atlas?: TextureAtlas<unknown>;
   /** Names the emitter in messages: `ParticleEmitter "breath": …`. */
   name?: string;
-  /** The most particles alive at once, a whole number of 1 or more; default `capacityOf(def)`. */
+  /**
+   * The most particles alive at once, a whole number of 1 or more; default `capacityOf(def)`, which
+   * counts one burst at a time. An emitter that fires again while the particles of its last burst
+   * still live needs a multiple of it, one for each burst alive at once.
+   */
   capacity?: number;
   /** Where particles are born; default the origin of the emitter. */
   origin?: Object3D;
@@ -69,6 +74,11 @@ const S_UZ = 5;
 const HOLD_UNKNOWN = -1;
 const HOLD_OFF = 0;
 const HOLD_ON = 1;
+
+// read once into a constant of this module, so the sort of a step never touches an imported binding:
+// a module runner that rewrites imports, as the one Vitest runs specs and benches in does, turns
+// every read of one into a property read on a module object
+const sortParticleOrder: typeof sortSlots = sortSlots;
 
 // An attribute of the mesh, written straight into its buffer at a slot: the record of the buffer
 // stays for the life of the pool, its array is read at each step. An accessor of a sprite would take
@@ -137,9 +147,11 @@ export class ParticleEmitter extends Group {
   readonly #particleFrames: number;
   readonly #dropletFrame: number;
 
-  // the draw order of a step with a camera: the view z of each particle, and the particles by it
+  // the draw order of a step with a camera: the view z of each particle, and the particles by it;
+  // sortSlots() answers its result in #order or in its scratch, and the two swap where it is the scratch
   readonly #keys: Float64Array;
-  readonly #order: Uint32Array;
+  #order: Uint32Array;
+  #orderScratch: Uint32Array;
   // the order of the last step is the start of the sort of this one: #ordered entries of #order, carried
   // through the passes that keep the living — the index of each particle after #ageAndMove() in #remap,
   // after #land() in #landMap, -1 for one that went; 0 where the last step was not sorted
@@ -192,6 +204,7 @@ export class ParticleEmitter extends Group {
     this.#landed = new Float64Array(n * 3);
     this.#keys = new Float64Array(n);
     this.#order = new Uint32Array(n);
+    this.#orderScratch = new Uint32Array(n);
     this.#remap = new Int32Array(n);
     this.#landMap = new Int32Array(n);
     this.#seen = new Uint8Array(n);
@@ -273,7 +286,9 @@ export class ParticleEmitter extends Group {
   /**
    * Says whether the condition of the emitter holds. A `rate` and `puffs` emit while it holds; a
    * `burst` fires on a change from `false` to `true`. The first report makes the condition known
-   * without a change, so it fires no burst — the state was restored, the burst happened before.
+   * without a change, so it fires no burst — the state was restored, the burst happened before. A
+   * burst that fires while the particles of the last one still live needs the room of both: see the
+   * option `capacity`.
    */
   hold(on: boolean): void {
     if (typeof on !== 'boolean') {
@@ -288,7 +303,11 @@ export class ParticleEmitter extends Group {
     if (before === HOLD_OFF && this.#def.mode === 'burst') this.fire();
   }
 
-  /** Starts a burst now, whatever the hold; a pending burst is replaced. Nothing for `rate` and `puffs`. */
+  /**
+   * Starts a burst now, whatever the hold; a pending burst is replaced. Nothing for `rate` and `puffs`.
+   * The particles of a burst still alive stay, so bursts fired over one another need a larger option
+   * `capacity`.
+   */
   fire(): void {
     if (this.#disposed || this.#def.mode !== 'burst') return;
     this.#burstTotal = this.#thinned(this.#def.count);
@@ -692,16 +711,11 @@ export class ParticleEmitter extends Group {
     }
     for (let i = 0; i < n; i++) if (seen[i] === 0) order[k++] = i;
     this.#ordered = n;
-    // an insertion sort, stable: the order of a step is nearly that of the step before
-    for (let i = 1; i < n; i++) {
-      const at = order[i]!;
-      const key = keys[at]!;
-      let m = i - 1;
-      while (m >= 0 && keys[order[m]!]! > key) {
-        order[m + 1] = order[m]!;
-        m--;
-      }
-      order[m + 1] = at;
+    // stable, and about one pass for the order of the step before; n log n for any other
+    const sorted = sortParticleOrder(keys, order, this.#orderScratch, n);
+    if (sorted !== order) {
+      this.#orderScratch = order;
+      this.#order = sorted;
     }
   }
 

@@ -10,11 +10,19 @@ const BYTES_PER_CALL_LIMIT = 1;
 
 const CALLS = 1000;
 
+// the steps of a round that sorts a thousand particles
+const TURNS = 20;
+
 // a constant step, exact in binary: a round hands its calls constants, never a fraction it works out
 const DT = 1 / 64;
 
 const camera = new PerspectiveCamera();
 camera.position.set(0, 0, 10);
+
+// on the other side of the particles, looking back at them: their order turns around
+const back = new PerspectiveCamera();
+back.position.set(0, 0, -10);
+back.lookAt(0, 0, 0);
 
 // Math.random and not a seeded generator of the spec: a closure that keeps its state in a number above
 // the small integers would box it with each call, and the round would measure the generator
@@ -53,6 +61,18 @@ describe('particles on the hot path', () => {
       for (let i = 0; i < CALLS; i++) e.step(DT, camera);
     });
     expect(bytes / CALLS).toBeLessThan(BYTES_PER_CALL_LIMIT);
+  });
+
+  test('a thousand particles under a camera that turns around every step allocate nothing per step', async () => {
+    const e = emitter({rate: 1000, life: 1, size: 0.05, velocity: [0, 0, 1], spread: [0.5, 0.5, 0.5]});
+    e.hold(true);
+    // a round of TURNS steps, not of CALLS: the settling runs some 950 rounds, and a thousand calls of a
+    // step that sorts a thousand particles each would take the test past its time
+    const bytes = await measureSettledBytes(() => {
+      for (let i = 0; i < TURNS; i++) e.step(DT, i % 2 === 0 ? camera : back);
+    });
+    expect(e.alive).toBeGreaterThan(900);
+    expect(bytes / TURNS).toBeLessThan(BYTES_PER_CALL_LIMIT);
   });
 
   test('puffs at random intervals allocate nothing per step', async () => {
