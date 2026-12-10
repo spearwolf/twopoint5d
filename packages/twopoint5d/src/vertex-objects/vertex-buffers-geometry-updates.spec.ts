@@ -1491,7 +1491,7 @@ describe('vertex-buffers-geometry-updates', () => {
       const geometry = new InstancedVertexObjectGeometry<MyInstancedVO, MyBaseVO>(instancedDesc, 10, baseDesc, 1);
       geometry.instancedPool.createVO();
 
-      // resolves the name while no route carries it
+      // a name no route carries is refused, and leaves no selection behind
       expect(() => geometry.touch('quux')).toThrow(TypeError);
       geometry.update();
 
@@ -1507,6 +1507,27 @@ describe('vertex-buffers-geometry-updates', () => {
 
       expect(buffer.version).toBeGreaterThan(version);
       expect(updateRangesOf(geometry, 'quux')).toEqual([{start: 0, count: 1}]);
+    });
+
+    test('a usage selection made before a pool was attached takes in the buffers of that pool afterwards', () => {
+      const geometry = new InstancedVertexObjectGeometry<MyInstancedVO, MyBaseVO>(instancedDesc, 10, baseDesc, 1);
+      geometry.instancedPool.createVO();
+      // the static color, foo and bar of the instanced pool and position of the base make the
+      // selection no empty one, so it is cached
+      geometry.touch({static: true});
+      geometry.update();
+
+      const pool = geometry.attachInstancedPool('extra', extraDesc);
+      pool.createVO();
+      geometry.update();
+      uploaded(geometry, 'quux');
+      const buffer = bufferInSlot(geometry, 'quux')!;
+      const version = buffer.version;
+
+      geometry.touch({static: true});
+      geometry.update();
+
+      expect(buffer.version).toBeGreaterThan(version);
     });
 
     test('an attached route without an object in use keeps its first upload until it has objects', () => {

@@ -31,7 +31,9 @@ All from the repo root. Node `^24.16.0 || >=26.3.0` (no 25.x), pnpm `>=10.22.0` 
 `engines` in `package.json`.
 
 - `pnpm install` — its `prepare` script (`scripts/ci/installGitHooks.mjs`) points Git's
-  `core.hooksPath` at `.githooks/`, unless the checkout sets another hooks path; there
+  `core.hooksPath` at `.githooks/` when it runs at the top of a Git work tree, unless the
+  checkout sets another hooks path, and names on stderr the hooks this switches off: hooks
+  of one's own in `.git/hooks`, or a global `core.hooksPath`. In `.githooks/`,
   `pre-commit` runs `biome check` on the staged files, and the four hooks of Git LFS lie
   beside it, because `core.hooksPath` switches off those in `.git/hooks` — so on a branch
   or commit without `.githooks/` no hook runs, LFS's `pre-push` included
@@ -159,7 +161,8 @@ explicit instruction.
 - **Imports.** Relative imports carry the `.js` suffix (NodeNext) even though the
   sources are `.ts`. Types use `import type` — lint enforces it.
 - **Code that runs as a module loads.** A statement at the top level of a module under
-  `packages/twopoint5d/src`, outside any declaration, needs the module in `sideEffects` of
+  `packages/twopoint5d/src`, outside any declaration — an import of a module alone
+  (`import './x.js'`) counts as one —, needs the module in `sideEffects` of
   `packages/twopoint5d/package.json` as `**/<dir>/<Module>.js`: a bundler leaves out a module
   none of whose exports a bundle uses, and the statement with it.
   `scripts/sideEffects/librarySideEffects.test.mjs` fails on such a module missing from the

@@ -130,11 +130,13 @@ with SIGTERM, while a SIGINT to the pid of the lock alone stops nothing.
 A commit runs a hook, not the gate: `.githooks/pre-commit` holds the staged files to
 `biome check --staged --error-on-warnings`, the part of `lint` that is cheap enough for
 every commit; the gate stays a run by hand. `pnpm install` sets `core.hooksPath` to
-`.githooks` through the root's `prepare` (`scripts/ci/installGitHooks.mjs`) and leaves
-another local value as it is. `.githooks/` also holds the four hooks of Git LFS, because
-`.gitattributes` sends `*.xcf` through LFS and `core.hooksPath` switches `.git/hooks`
-off. The relative path holds for every worktree and every checkout: on a branch or commit
-without `.githooks/` no hook runs at all, the `pre-push` of LFS included.
+`.githooks` through the root's `prepare` (`scripts/ci/installGitHooks.mjs`) at the top of
+a Git work tree, leaves another local value as it is, and names on stderr the hooks this
+switches off — hooks of one's own in `.git/hooks`, or a global `core.hooksPath`.
+`.githooks/` also holds the four hooks of Git LFS, because `.gitattributes` sends `*.xcf`
+through LFS and `core.hooksPath` switches `.git/hooks` off. The relative path holds for
+every worktree and every checkout: on a branch or commit without `.githooks/` no hook
+runs at all, the `pre-push` of LFS included.
 
 - `lint` = `biome ci --error-on-warnings .`: Biome checks the formatting of every `.ts`,
   `.js`, `.mjs`, `.astro`, `.json`, `.jsonc` and `.css` file outside the ignores in
@@ -688,7 +690,8 @@ briefing eval and the preview generator of the lookbook run under `node --test`
 - `scripts/sideEffects/librarySideEffects.test.mjs` reads the modules
   `packages/twopoint5d/tsconfig.build.json` compiles with the TypeScript parser and holds
   `sideEffects` of `packages/twopoint5d/package.json` to those that run a statement at their
-  top level, outside any declaration: each of them named, no entry beside them. An entry
+  top level, outside any declaration, an import of a module alone (`import './x.js'`)
+  included: each of them named, no entry beside them. An entry
   names a module where it matches the compiled file under `dist/lib/`, as the workspace
   resolves it, and under `lib/`, as an installed copy does — the package is published from
   within `dist/`, and `sideEffects` is not rewritten (§4). An entry that matches a module

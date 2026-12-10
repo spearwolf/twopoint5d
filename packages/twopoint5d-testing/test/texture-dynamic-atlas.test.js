@@ -415,7 +415,7 @@ describe('texture — DynamicAtlas', function () {
       assert.exists(atlas, 'the atlas of the test');
       const {data} = atlas.context.getImageData(1, 1, 4, 4);
       for (let i = 0; i < 16; i++) {
-        expect([data[i * 4], data[i * 4 + 1], data[i * 4 + 2], data[i * 4 + 3]], `pixel ${i}`).to.deep.equal([...color, 255]);
+        expect(Array.from(data.subarray(i * 4, i * 4 + 4)), `pixel ${i}`).to.deep.equal([...color, 255]);
       }
     };
     pixelsOf(RED);

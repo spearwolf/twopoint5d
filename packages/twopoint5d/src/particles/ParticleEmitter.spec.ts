@@ -2,10 +2,18 @@ import {Group, Object3D, PerspectiveCamera, Texture} from 'three/webgpu';
 import {prepareSpriteFrame} from '../sprites/features/AtlasFrame.js';
 import {TextureAtlas} from '../texture/TextureAtlas.js';
 import {TextureCoords} from '../texture/TextureCoords.js';
+import {sortSlots} from '../vertex-objects/sortSlots.js';
+import type * as SortSlotsModule from '../vertex-objects/sortSlots.js';
 import {afterEach, describe, expect, test, vi} from 'vitest';
 import {capacityOf} from './capacityOf.js';
 import {ParticleEmitter, type ParticleEmitterOptions} from './ParticleEmitter.js';
 import type {ParticleDef} from './particleDef.js';
+
+// sortSlots() called through as it is; a test counts its calls
+vi.mock('../vertex-objects/sortSlots.js', async (importOriginal) => {
+  const original = await importOriginal<typeof SortSlotsModule>();
+  return {...original, sortSlots: vi.fn(original.sortSlots)};
+});
 
 const make = (def: ParticleDef, options: Partial<ParticleEmitterOptions> = {}) =>
   new ParticleEmitter(def, {texture: new Texture(), seed: 1, ...options});
@@ -533,25 +541,20 @@ describe('ParticleEmitter', () => {
     back.lookAt(0, 0, 0);
     back.updateMatrixWorld();
 
-    test('sorts an order the camera turned around as fast as one it kept', () => {
-      const timeOf = (turns: boolean) => {
-        const emitter = make({burst: {count: 3000, seconds: 1}, life: 100, size: 1, velocity: [0, 0, 1]}, {capacity: 3000});
-        emitter.fire();
-        emitter.step(1, front);
-        const times: number[] = [];
-        for (let round = 0; round < 15; round++) {
-          const camera = turns && round % 2 === 0 ? back : front;
-          const start = performance.now();
-          emitter.step(1 / 60, camera);
-          times.push(performance.now() - start);
-        }
-        times.sort((p, q) => p - q);
-        return times[7]!;
-      };
-      timeOf(true);
-      const kept = timeOf(false);
-      const turned = timeOf(true);
-      expect(turned).toBeLessThan(kept * 4 + 0.5);
+    // the merge sort of sortSlots() is n log n for any order: its spec holds an order turned around,
+    // and the bench src/particles/hot-path.bench.ts its time
+    test('sorts its order through sortSlots() once per step, also for a camera that turned around', () => {
+      const emitter = make({burst: {count: 3000, seconds: 1}, life: 100, size: 1, velocity: [0, 0, 1]}, {capacity: 3000});
+      emitter.fire();
+      emitter.step(1, front);
+      expect(emitter.alive).toBeGreaterThan(0);
+      const sort = vi.mocked(sortSlots);
+      for (let round = 0; round < 6; round++) {
+        sort.mockClear();
+        emitter.step(1 / 60, round % 2 === 0 ? back : front);
+        expect(sort).toHaveBeenCalledTimes(1);
+        expect(sort.mock.lastCall?.[3]).toBe(emitter.alive);
+      }
     });
 
     test('with a camera that turns around every step, back to front as it sees them, for more particles than one run of the sort', () => {

@@ -132,6 +132,24 @@ describe('FeatureSprites', () => {
       sprites.dispose();
     });
 
+    test('names the bound of a SpritePicker where the advised capacity passes it', () => {
+      const warn = silenced();
+      const picker = '(a SpritePicker tells at most 16777216 sprites of one mesh apart';
+      for (const capacity of [2 ** 23, 2 ** 23 + 1]) {
+        const sprites = new FeatureSprites(kind, {capacity: 1});
+        // a full pool of this size is more memory than a spec has: the pool only reports it
+        vi.spyOn(sprites.spritePool!, 'createVO').mockReturnValue(undefined);
+        vi.spyOn(sprites.spritePool!, 'capacity', 'get').mockReturnValue(capacity);
+        sprites.createSprite();
+        sprites.dispose();
+      }
+
+      expect(warn.mock.calls[0]![0]).not.toContain(picker);
+      expect(warn.mock.calls[1]![0]).toContain(
+        `new FeatureSprites(kind, {capacity: 16777218}) ${picker}: where one picks these sprites, spread them over more meshes) — or free the sprites`,
+      );
+    });
+
     test('names the geometry handed in as the one to build larger', () => {
       const warn = silenced();
       const geometry = new FeatureSpritesGeometry(kind, 3);

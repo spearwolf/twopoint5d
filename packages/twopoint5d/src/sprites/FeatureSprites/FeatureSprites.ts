@@ -520,9 +520,14 @@ export class FeatureSprites<Api extends object = object> extends VertexObjects<F
         : this.geometry === this.#builtGeometry
           ? `Give the sprites a larger capacity — new FeatureSprites(kind, {capacity: ${larger}})`
           : `Build the FeatureSpritesGeometry in the geometry slot with a larger capacity — new FeatureSpritesGeometry(kind, {capacity: ${larger}})`;
+    // a SpritePicker tells no more sprites of one mesh apart, whatever capacity the advice names
+    const picker =
+      larger > MAX_SPRITES_PER_MESH
+        ? ` (a SpritePicker tells at most ${MAX_SPRITES_PER_MESH} sprites of one mesh apart: where one picks these sprites, spread them over more meshes)`
+        : '';
     // biome-ignore lint/suspicious/noConsole: the warning to the developer is the point
     console.warn(
-      `FeatureSprites ${describeValue(this.name)}: the pool is full — all ${capacity} sprites are in use, so createSprite() answers undefined. ${fix} — or free the sprites no longer drawn with freeSprite(). This warning is shown once per FeatureSprites.`,
+      `FeatureSprites ${describeValue(this.name)}: the pool is full — all ${capacity} sprites are in use, so createSprite() answers undefined. ${fix}${picker} — or free the sprites no longer drawn with freeSprite(). This warning is shown once per FeatureSprites.`,
     );
   }
 

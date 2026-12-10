@@ -13,13 +13,18 @@ const hooksDir = fileURLToPath(new URL('../../../.githooks', import.meta.url));
 let dir;
 /** @type {NodeJS.ProcessEnv} */
 let env;
+/** @type {string} */
+let globalConfig;
 
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'install-git-hooks-'));
   // inside a hook Git hands these to its children, and they would point every call at this repo
   const {GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE, ...rest} = process.env;
-  // keeps Git from finding a repository around the temporary directory
-  env = {...rest, GIT_CEILING_DIRECTORIES: path.dirname(dir)};
+  // an empty global config and no system one: what the developer has set there stays out
+  globalConfig = path.join(dir, 'global.gitconfig');
+  fs.writeFileSync(globalConfig, '');
+  // the ceiling keeps Git from finding a repository around the temporary directory
+  env = {...rest, GIT_CEILING_DIRECTORIES: path.dirname(dir), GIT_CONFIG_GLOBAL: globalConfig, GIT_CONFIG_NOSYSTEM: '1'};
 });
 
 afterEach(() => {
@@ -32,7 +37,7 @@ const git = (/** @type {string[]} */ ...args) => {
   return result.stdout.trim();
 };
 
-const install = () => spawnSync(process.execPath, [script], {cwd: dir, env, encoding: 'utf8', timeout: 10_000});
+const install = (cwd = dir) => spawnSync(process.execPath, [script], {cwd, env, encoding: 'utf8', timeout: 10_000});
 
 const hooksPath = () => git('config', '--local', '--get', 'core.hooksPath');
 
@@ -69,6 +74,57 @@ describe('installGitHooks.mjs', () => {
     assert.equal(status, 0, stderr);
     assert.match(stdout, /not inside a Git work tree/);
     assert.equal(fs.existsSync(path.join(dir, '.git')), false);
+  });
+
+  it('sets nothing where the current directory is below the top of its work tree, and says so', () => {
+    git('init', '-q');
+    fs.mkdirSync(path.join(dir, 'sub'));
+    const {status, stdout, stderr} = install(path.join(dir, 'sub'));
+    assert.equal(status, 0, stderr);
+    assert.match(stdout, /is not the top of its Git work tree, no hooks to set up/);
+    // status 1: the key is not set
+    assert.equal(spawnSync('git', ['config', '--local', '--get', 'core.hooksPath'], {cwd: dir, env, encoding: 'utf8'}).status, 1);
+  });
+
+  it("names on stderr a hook of the repository's own in .git/hooks that core.hooksPath switches off", () => {
+    git('init', '-q');
+    fs.writeFileSync(path.join(dir, '.git', 'hooks', 'pre-commit'), '#!/bin/sh\nexit 0\n', {mode: 0o755});
+    const {status, stderr} = install();
+    assert.equal(status, 0, stderr);
+    assert.equal(hooksPath(), '.githooks');
+    assert.match(stderr, /pre-commit/);
+    assert.match(stderr, /\.git[/\\]hooks/);
+  });
+
+  it('names on stderr a hook that .git/hooks links to, which Git runs like a file', () => {
+    git('init', '-q');
+    fs.writeFileSync(path.join(dir, 'lint.sh'), '#!/bin/sh\nexit 0\n', {mode: 0o755});
+    fs.symlinkSync(path.join(dir, 'lint.sh'), path.join(dir, '.git', 'hooks', 'pre-commit'));
+    const {status, stderr} = install();
+    assert.equal(status, 0, stderr);
+    assert.match(stderr, /pre-commit/);
+  });
+
+  it('names on stderr a core.hooksPath of the global config that the local one takes the place of', () => {
+    fs.writeFileSync(globalConfig, `[core]\n\thooksPath = ${path.join(dir, 'global-hooks')}\n`);
+    git('init', '-q');
+    const {status, stderr} = install();
+    assert.equal(status, 0, stderr);
+    assert.equal(hooksPath(), '.githooks');
+    assert.ok(stderr.includes(JSON.stringify(path.join(dir, 'global-hooks'))), stderr);
+  });
+
+  it('says nothing on stderr of the samples, or of a hook .githooks/ holds the same', () => {
+    // the template of `git init` puts the *.sample hooks there
+    git('init', '-q');
+    const hook = '#!/bin/sh\ngit lfs post-checkout "$@"\n';
+    fs.mkdirSync(path.join(dir, '.githooks'));
+    fs.writeFileSync(path.join(dir, '.githooks', 'post-checkout'), hook, {mode: 0o755});
+    fs.writeFileSync(path.join(dir, '.git', 'hooks', 'post-checkout'), hook, {mode: 0o755});
+    const {status, stderr} = install();
+    assert.equal(status, 0, stderr);
+    assert.equal(hooksPath(), '.githooks');
+    assert.equal(stderr, '');
   });
 });
 

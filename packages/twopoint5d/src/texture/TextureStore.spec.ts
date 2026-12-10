@@ -2742,6 +2742,41 @@ describe('TextureStore', () => {
       store.dispose();
     });
 
+    test('an image that fails to load takes its texture from on() and getAsync(), until an image loads again', async () => {
+      vi.spyOn(ImageLoader.prototype, 'loadAsync').mockImplementation(async (url) => {
+        if (String(url).endsWith('b.png')) throw new Error('404');
+        return stubImage();
+      });
+
+      const store = new TextureStore(makeRendererStub());
+      store.parse({defaultTextureClasses: [], items: {a: {imageUrl: 'a.png'}}});
+      const heard: unknown[] = [];
+      store.on('a', 'texture', (texture) => {
+        heard.push(texture);
+      });
+      const first = await settleWithin(store.getAsync('a', 'texture'));
+      expect(first).toBeDefined();
+      expect(heard).toContain(first);
+      const heardBefore = heard.length;
+
+      store.parse({defaultTextureClasses: [], items: {a: {imageUrl: 'b.png'}}});
+      await flushMicrotasks();
+
+      expect(heard.slice(heardBefore)).not.toContain(first);
+      expect(messageOf(await settleWithin(store.getAsync('a', 'texture')))).toBe(
+        'TextureStore: getAsync("a", "texture") failed at the image step: "b.png"',
+      );
+
+      store.parse({defaultTextureClasses: [], items: {a: {imageUrl: 'c.png'}}});
+      const next = await settleWithin(store.getAsync('a', 'texture'));
+
+      expect(next).toBeDefined();
+      expect(next).not.toBe(first);
+      expect(heard.at(-1)).toBe(next);
+
+      store.dispose();
+    });
+
     test('a getAsync() for the texture of a tile set whose options TileSet refuses resolves', async () => {
       vi.spyOn(ImageLoader.prototype, 'loadAsync').mockImplementation(async () => stubImage());
 

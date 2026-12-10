@@ -136,10 +136,9 @@ describe('Display — what the constructor accepts and what it reports', functio
   });
 
   it('refuses a first argument that is neither an element nor a renderer', () => {
-    // the cast carries the null past the checker: the case hands the constructor what it refuses
-    const withNull = () => new Display(/** @type {HTMLElement} */ (/** @type {unknown} */ (null)));
-    // @ts-expect-error — the case hands the constructor what it refuses
-    const withPlainObject = () => new Display({});
+    // Reflect.construct hands the constructor what it refuses, past the checker
+    const withNull = () => Reflect.construct(Display, [null]);
+    const withPlainObject = () => Reflect.construct(Display, [{}]);
 
     expect(withNull, 'null names what the constructor takes').to.throw(TypeError, /WebGPURenderer or an HTML element/);
     expect(withPlainObject, 'a plain object names what the constructor takes').to.throw(

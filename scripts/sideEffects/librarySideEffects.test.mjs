@@ -8,6 +8,8 @@
 // reaches a module without such a statement. Code inside a declaration (a class with its
 // `static {}` blocks, a function, the initializer of a constant) is kept and left out together
 // with the name it declares, and does not count.
+// A namespace is such a declaration, and an ambient module (`declare module`, `declare global`)
+// runs nothing; an import of a module alone (`import './x.js'`) runs that module, and counts.
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -41,7 +43,18 @@ const DECLARATIONS = new Set([
   ts.SyntaxKind.TypeAliasDeclaration,
   ts.SyntaxKind.EnumDeclaration,
   ts.SyntaxKind.EmptyStatement,
+  ts.SyntaxKind.ModuleDeclaration,
 ]);
+
+/**
+ * Whether `statement`, at the top level of its module, runs as the module loads: an import of a
+ * module alone (`import './x.js'`) runs that module; a declaration — a namespace and an ambient
+ * module among them — is kept and left out with the name it declares.
+ * @param {ts.Statement} statement
+ * @returns {boolean}
+ */
+const runsAsItLoads = (statement) =>
+  ts.isImportDeclaration(statement) ? statement.importClause === undefined : !DECLARATIONS.has(statement.kind);
 
 // each module below src/, with the lines of the statements it runs as it loads
 const modules = buildConfig.fileNames
@@ -49,7 +62,7 @@ const modules = buildConfig.fileNames
   .map((file) => {
     const source = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
     const lines = source.statements
-      .filter((statement) => !DECLARATIONS.has(statement.kind))
+      .filter(runsAsItLoads)
       .map((statement) => source.getLineAndCharacterOfPosition(statement.getStart(source)).line + 1);
     return {module: path.relative(srcDir, file), lines};
   });
@@ -135,5 +148,37 @@ describe('sideEffects of the library', () => {
         'loads, under dist/lib/ (the workspace) and lib/ (the published package) alike, or that match a module ' +
         `running none under either, which keeps it in bundles for nothing: ${wrong.join('; ')}`,
     );
+  });
+});
+
+describe('which statement runs as its module loads', () => {
+  const firstStatement = (/** @type {string} */ code) =>
+    ts.createSourceFile('snippet.ts', code, ts.ScriptTarget.Latest, true).statements[0];
+
+  /** @param {string} code */
+  const runs = (code) => {
+    const statement = firstStatement(code);
+    assert.ok(statement);
+    return runsAsItLoads(statement);
+  };
+
+  it('an import of a module alone runs that module', () => {
+    assert.equal(runs("import './x.js';"), true);
+  });
+
+  it('a statement outside any declaration runs', () => {
+    assert.equal(runs('setUp({});'), true);
+  });
+
+  it('an ambient module, a global augmentation and a namespace are declarations', () => {
+    for (const code of ["declare module 'x' {}", 'declare global {}', 'namespace N { export const a = 1; }']) {
+      assert.equal(runs(code), false, code);
+    }
+  });
+
+  it('an import that names something, and an import of types, run nothing of their own', () => {
+    for (const code of ["import {a} from './a.js';", "import type {T} from './t.js';"]) {
+      assert.equal(runs(code), false, code);
+    }
   });
 });

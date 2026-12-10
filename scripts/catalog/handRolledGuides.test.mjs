@@ -15,7 +15,7 @@ const CODE_LANGUAGE = /^(ts|tsx|typescript|js|jsx|javascript|html)\b/;
 /** @param {string} markdown @returns {string} the code blocks alone, every other line emptied, so a hit keeps its line */
 function codeOnly(markdown) {
   return markdownLines(markdown.split('\n'))
-    .map(({text, kind, block}) => (kind === 'code' && CODE_LANGUAGE.test(block?.info ?? '') ? text : ''))
+    .map(({text, kind, block}) => (kind === 'code' && CODE_LANGUAGE.test(block?.info.trim() ?? '') ? text : ''))
     .join('\n');
 }
 

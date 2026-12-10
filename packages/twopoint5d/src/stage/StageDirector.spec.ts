@@ -1189,6 +1189,23 @@ describe('StageDirector', () => {
       other.dispose();
     });
 
+    it('push() with a mask throws the error of a listener of OnStageAdded that disposes the director, and starts nothing', () => {
+      director.setStack([a]);
+      once(director, OnStageAdded, () => {
+        director.dispose();
+        throw new Error('added');
+      });
+      expect(() => director.push(b, {mask: new StageMask(c), effect: crossfade(), duration: 0.2})).toThrow('added');
+      expect(director.isDisposed).toBe(true);
+      expect(director.stack).toEqual([]);
+      expect(director.transitions).toEqual([]);
+      // the mask stage went back: another director takes it
+      const other = new StageDirector();
+      other.setStack([a]);
+      expect(() => other.setMask(a, new StageMask(c))).not.toThrow();
+      other.dispose();
+    });
+
     it('setStack() answers a change a listener asks for with a cancelled transition', () => {
       director.setStack([a]);
       director.replace(a, b, {duration: 1});

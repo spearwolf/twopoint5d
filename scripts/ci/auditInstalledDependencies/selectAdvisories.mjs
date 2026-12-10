@@ -23,6 +23,16 @@ export function importerId(dir) {
  */
 
 /**
+ * @typedef {object} Advisory an advisory of the report, with the fields this filter reads
+ * @property {string} severity
+ * @property {string} module_name
+ * @property {string} vulnerable_versions
+ * @property {string} title
+ * @property {string} url
+ * @property {{paths?: string[]}[]} [findings]
+ */
+
+/**
  * The high and critical advisories of a `pnpm audit --json` report that are reached from one of
  * the given projects. pnpm audit reads the whole lockfile and takes no filter, so this is the
  * filter: the first segment of every path in `findings` names the project the path starts at.
@@ -48,13 +58,11 @@ export function selectAdvisories(report, importers) {
 
   /** @type {BlockingAdvisory[]} */
   const selected = [];
-  for (const advisory of Object.values(advisories)) {
+  for (const advisory of /** @type {Advisory[]} */ (Object.values(advisories))) {
     if (!BLOCKING_SEVERITIES.includes(advisory.severity)) continue;
-    const paths = (advisory.findings ?? []).flatMap((/** @type {{paths?: string[]}} */ finding) => finding.paths ?? []);
+    const paths = (advisory.findings ?? []).flatMap((finding) => finding.paths ?? []);
     // the exact id: `packages__twopoint5d-testing` is no `packages__twopoint5d`
-    const reached = paths.find((/** @type {string} */ candidate) =>
-      importers.includes(/** @type {string} */ (candidate.split('>')[0])),
-    );
+    const reached = paths.find((candidate) => importers.includes(/** @type {string} */ (candidate.split('>')[0])));
     if (reached === undefined) continue;
     selected.push({
       severity: advisory.severity,

@@ -711,6 +711,22 @@ describe('PickRegistry', () => {
       expect(await withPicker.pickAsync(stage, at(0, 0), view)).toBeUndefined();
     });
 
+    test('pickAsync() answers undefined where the stage was let go of while the GPU answered', async () => {
+      const picker = Object.create(SpritePicker.prototype) as SpritePicker;
+      const withPicker = new PickRegistry({picker});
+      const sprites = new FeatureSprites(TexturedSpriteKind, {capacity: 1, textures: {colorMap: new Texture()}});
+      const sprite = sprites.createSprite()!;
+      withPicker.register({id: 'coin', stage, anchor: anchorAt(300, 200), sprites});
+      Object.defineProperty(picker, 'pick', {
+        value: async () => {
+          // the last target of the stage goes: the registry lets go of the stage
+          withPicker.unregister('coin');
+          return {sprites, sprite, index: 0};
+        },
+      });
+      expect(await withPicker.pickAsync(stage, at(0, 0), view)).toBeUndefined();
+    });
+
     test('screenBounds() answers where project() places a target under an orthographic camera whose near is below 0', () => {
       const camera = new OrthographicCamera(-400, 400, 300, -300, -100, 100);
       const flat = stageWith(camera);
