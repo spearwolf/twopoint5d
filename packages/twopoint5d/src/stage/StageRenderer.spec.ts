@@ -1977,7 +1977,7 @@ describe('StageRenderer', () => {
   });
 
   // ---------------------------------------------------------------------------
-  // Pipeline integration — see "Post-processing" in ./README.md
+  // Pipeline integration — see "Post-processing" in docs/stages.md
   // ---------------------------------------------------------------------------
 
   describe('outputRenderTarget without a pipeline', () => {

@@ -556,16 +556,21 @@ package by its version, and a patched release keeps it.
 The catalog ranges of `three` and `@types/three` land verbatim as peer ranges in the
 published manifest. They stay a tilde on exactly one minor: a 0.x minor of `three` breaks,
 and the gate runs against that one minor alone — a range across two minors would vouch for
-one no gate has ever run against. So every bump of `three` is a release, and a consumer on
-the newer minor meets a peer conflict until that release is published. A bump takes these
-steps:
+one no gate has ever run against. The library also reaches past the typed API of `three`
+in places — the animation loop of a renderer (`renderer._animation`,
+`packages/twopoint5d/src/display/AnimationLoopHold.ts`) and the context-loss listener of
+the WebGL backend (`backend._onContextLost`,
+`packages/twopoint5d/src/display/canvasHandover.ts`) —, which a minor may move without
+notice. So every bump of `three` is a release, and a consumer on the newer minor meets a
+peer conflict until that release is published. A bump takes these steps:
 
 1. raise both entries together in the `catalog:` block of `pnpm-workspace.yaml`;
 2. `pnpm install`;
 3. check `packages/twopoint5d/src/testing/threeInternals.ts` and every place that names a
    version of `three`
    (`git grep -nE "three 0\.[0-9]+|r1[0-9]{2}|@types/three@" -- packages`) against the
-   sources of the new release;
+   sources of the new release, and raise the minor that
+   `packages/twopoint5d/README-pkg.md` names;
 4. `pnpm run ci`;
 5. an entry under `### Changed` and a section "The `three` peer dependency range" in the
    `### Migration Guide` of `packages/twopoint5d/CHANGELOG.md`.

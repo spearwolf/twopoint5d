@@ -62,7 +62,7 @@ class VertexObjectPool<VOType> {
 }
 ```
 
-The two types go into `types.ts`, which the module exports as `export type *`.
+The two types go into `types.ts` and stand in the `export type {…}` list of the module.
 
 ### 2.2 The three forms of a key, and why three
 

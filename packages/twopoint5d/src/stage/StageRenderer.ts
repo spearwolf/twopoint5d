@@ -68,8 +68,7 @@ export interface StageItem {
   readonly pixelRatio: number;
 }
 
-// the item as the renderer keeps it, writable; derived, so that it keeps step with StageItem. Not
-// exported: public-api.ts re-exports this module whole
+// the item as the renderer keeps it, writable; derived, so that it keeps step with StageItem
 type StageItemRecord = {-readonly [K in keyof StageItem]: StageItem[K]};
 
 export interface StageRenderer extends EventizedObject {}
@@ -640,7 +639,7 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
   }
 
   // ---------------------------------------------------------------------------
-  // Pipeline / RenderTarget integration — see "Post-processing" in ./README.md
+  // Pipeline / RenderTarget integration — see "Post-processing" in docs/stages.md
   // ---------------------------------------------------------------------------
 
   #pipeline?: RenderPipeline;

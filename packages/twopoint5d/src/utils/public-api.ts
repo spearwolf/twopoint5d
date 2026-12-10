@@ -1,6 +1,18 @@
-export * from './Dependencies.js';
+// Named one by one: a file of this module exports for its neighbours as well, and only what is
+// listed here is published
+export {
+  type CloneCallback,
+  type CopyCallback,
+  Dependencies,
+  type DependencyCallbacks,
+  type DependencyDeclaration,
+  type DependencyKey,
+  type DependencyShape,
+  type DependencyValues,
+  type EqualityCallback,
+} from './Dependencies.js';
 export type {Easing} from './easing.js';
-export * from './findNextPowerOf2.js';
-export * from './findRootNode.js';
-export * from './isPowerOf2.js';
-export * from './unpick.js';
+export {findNextPowerOf2} from './findNextPowerOf2.js';
+export {findRootNode} from './findRootNode.js';
+export {isPowerOf2} from './isPowerOf2.js';
+export {unpick} from './unpick.js';

@@ -16,23 +16,18 @@ of `public-api.ts` files _is_ the package's API contract:
 
 - Anything not re-exported through a `public-api.ts` is internal. Consumers get no deep
   imports, so internal files can be renamed and reshaped freely.
-- `display/`, `texture/`, `map2d/` (with `chunk-quad-tree/`), `sprites/` and `stage-art/`
-  name their exports one by one, because their files export for their neighbours as well: a new
-  export of such a file stays internal until it is listed. `stage/` and `text/` do the
-  same for those of their files that export internals — `Stage2D.ts`, `CameraFlight.ts`,
-  `CameraProjection.ts`, `cameraPose.ts`, `framing.ts`, `StageDirector.ts`,
-  `StageMask.ts`, `StageTransition.ts`, `transitionEffects.ts` and `maskNodes.ts` in
-  `stage/`, `layoutText.ts` in `text/` — and re-export the rest whole; the other
-  internal files of the camera rig (`cameraShot.ts`, `cameraRest.ts`, `cameraTarget.ts`,
-  `cameraTrack.ts`, `lensChange.ts`, `StageCameraDriver.ts`) are not re-exported at all.
-  A helper listed only because an earlier release published it carries `@deprecated`.
+- Every module names its exports one by one, in `export {…}` and `export type {…}` lists,
+  because its files export for their neighbours as well: a new export of a file stays internal
+  until it is listed. `export *` is left to `src/index.ts`, which gathers the lists of the
+  modules and `events.ts`, and to `map2d/public-api.ts`, which takes in the list of
+  `chunk-quad-tree/`. A helper listed only because an earlier release published it carries
+  `@deprecated`.
 - A new public symbol is not published until it is added to its module's
   `public-api.ts`. `pnpm checkNameableTypes` fails the build when a published
   declaration references a type that consumers cannot name — usually the symptom of a
   type that was forgotten here.
-- Type-only exports go through `export type` — `export type * from './types.js'`, or a
-  named `export type {…}` list where a module names its exports one by one, as the
-  modules above do — matching Biome's `useImportType` on the import side.
+- Type-only exports are marked `type` — an `export type {…}` list, or `type` before a name in a
+  list of values —, matching Biome's `useImportType` on the import side.
 
 ## 2. Layers
 
@@ -43,6 +38,8 @@ controls/         input: the pan control
 map2d/            Tiled-style streaming maps
 stage-art/        the layers of a painted scene as sprites, posed in artwork pixels
 text/             bitmap fonts, text laid out into sprites
+picking/          what lies under a point of the screen: pick targets of the stages
+particles/        CPU particles drawn in one mesh of sprites
 sprites/          sprite kinds built from features
 stage/            scenes, projections, render pipeline
 display/          canvas, renderer, frame loop
@@ -53,8 +50,8 @@ utils/            helpers without rendering state
 
 `utils/` lies under every other layer: any of them may take its helpers from there, and
 it imports no other module of the library. `src/events.ts` stands beside the stack: it
-names the events of `display/`, `stage/` and `controls/` and types their payloads
-against those modules through `import type` alone.
+names the events of `display/`, `stage/`, `controls/` and `picking/` and types their
+payloads against those modules through `import type` alone.
 
 ### `vertex-objects/` — the performance core
 
@@ -308,6 +305,38 @@ Where a trimmed frame lies in its untrimmed sprite travels as `texTrim`, the mar
 packer cut off — an instance attribute of `AtlasFrame` and the third texel of a frame in the
 `animsMap` that `AnimatedFrames` reads — and the sprite material moves the corners of the
 quad by them before every local stage.
+
+### `particles/`
+
+Small effects that live on their own — a breath, drips, sparks, snow — on top of the sprite layer.
+A `ParticleEmitter` is a `Group` around one `FeatureSprites` mesh it owns, of an internal kind
+(`particleKind.ts`): `InstancePosition`, a placement that lays every particle into the plane of the
+view, `QuadSize`, `Rotation`, `AtlasFrame`, `TextureColor`, `Tint` and `Fade`. It simulates the
+particles of one `ParticleDef` on the CPU — plain data, which `particleDef.ts` checks and
+deep-freezes —, and a step with a camera draws them in the order of their view depth, sorted
+through `sortSlots()` of `vertex-objects/`. `capacityOf()` counts the most particles a def can have
+alive at once, one burst at a time. `step()` answers in the words of a frame step, the `Motion` of
+`display/`. The module imports `sprites/`, `texture/`, `vertex-objects/` and `utils/`, and from
+`display/` only the type `Motion`; nothing else in the library imports it.
+`src/particles/hot-path-allocations.particles.spec.ts` holds its steps free of allocations. The
+guide is the section [Particles](./sprites.md#particles) of `docs/sprites.md`.
+
+### `picking/`
+
+What lies under a point of the screen, for a mouse, a finger and a keyboard focus alike.
+`PickRegistry` keeps the pick targets of the stages of a page — an anchor, hit objects, a label, a
+place in the focus order — and the occluders of each stage. `pick()` casts a ray from the camera of
+a stage, or of the top layer of a `StageDirector` that takes the pick, against the hit objects and
+the occluders, and then looks for the nearest anchor within a square of `tolerancePx`;
+`pickAsync()` picks sprite targets on the GPU through a `SpritePicker` of `sprites/`; `project()`,
+`screenBounds()` and `focusOrder()` give DOM markers, a focus cycle and screen readers what they
+need. The registry owns nothing it is handed and holds a stage only while a target or occluders of
+it are registered; after every change it emits `OnPickTargetsChanged` of `src/events.ts`. The
+module imports `sprites/`, `stage/`, `utils/` and `src/events.ts`; nothing else in the library
+imports it, and `events.ts` names `PickRegistry` through `import type` alone.
+`src/picking/hot-path-allocations.picking.spec.ts` holds `project()` of an unchanged scene free of
+allocations. The guide is the section [Pointing at things](./stages.md#pointing-at-things) of
+`docs/stages.md`.
 
 ### `text/`
 
