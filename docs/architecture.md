@@ -65,7 +65,8 @@ the same inputs.
 
 It also adds the target `bench`: `vitest bench` over `src/**/*.bench.ts`, uncached, since
 a timing is never a cache hit. Its output is `{projectRoot}/bench-results/results.json`,
-which the nightly workflow `bench.yml` archives.
+which the nightly workflow `bench.yml` archives and compares with the last archive of the
+default branch (§3).
 
 Per-project `inputs` narrow the cache key further. The library's `build` input list
 excludes `*.spec.ts`, `*.bench.ts` and `src/testing/` — tests, benches and their helpers
@@ -124,6 +125,15 @@ Ctrl-C reaches the gate once: the terminal sends SIGINT to the whole foreground 
 group, the command included, so the lock hands it on to nobody — Nx and pnpm take a second
 SIGINT for "stop at once". It hands on SIGTERM and SIGHUP; a run is stopped by its pid
 with SIGTERM, while a SIGINT to the pid of the lock alone stops nothing.
+
+A commit runs a hook, not the gate: `.githooks/pre-commit` holds the staged files to
+`biome check --staged --error-on-warnings`, the part of `lint` that is cheap enough for
+every commit; the gate stays a run by hand. `pnpm install` sets `core.hooksPath` to
+`.githooks` through the root's `prepare` (`scripts/ci/installGitHooks.mjs`) and leaves
+another local value as it is. `.githooks/` also holds the four hooks of Git LFS, because
+`.gitattributes` sends `*.xcf` through LFS and `core.hooksPath` switches `.git/hooks`
+off. The relative path holds for every worktree and every checkout: on a branch or commit
+without `.githooks/` no hook runs at all, the `pre-push` of LFS included.
 
 - `lint` = `biome ci --error-on-warnings .`: Biome checks the formatting of every `.ts`,
   `.js`, `.mjs`, `.astro`, `.json`, `.jsonc` and `.css` file outside the ignores in
@@ -193,14 +203,19 @@ with SIGTERM, while a SIGINT to the pid of the lock alone stops nothing.
   library's `test`, `coverage` and `allocations`, the check that every capitalised tag of
   the lookbook demos names an export of the library, the check that the lookbook serves
   the script `RainbowLine` loads at runtime, the check of the lookbook's preview images
-  against its demos, their ids and the size of the card, and the check of the
-  view-transition names of the lookbook's navbar against its two pages and the
-  stylesheets.
+  against its demos, their ids and the size of the card, the check of the view-transition
+  names of the lookbook's navbar against its two pages and the stylesheets, the check of
+  the library's coverage thresholds against the directories of its modules, the specs of
+  the script that sets up the Git hooks, together with the hook files, and of the
+  comparison of two benchmark reports.
 - `test:coverage` runs the library's Vitest project `specs` once, with coverage, against
   the thresholds in `packages/twopoint5d/vite.config.ts`. `test:ci` is not part of the
   gate: it runs every spec without coverage. The thresholds sit two points under the level
   measured when they were set, globally and per module: the measured percentage rounded
-  down, minus two. A regression turns the gate red, a line that moves does not.
+  down, minus two. A regression turns the gate red, a line that moves does not. Every
+  directory under `packages/twopoint5d/src/` has a threshold of its own or stands in
+  `coverage.exclude` (`src/testing/`), held by
+  `scripts/coverage/libraryCoverageThresholds.test.mjs`.
   `test:coverage` runs the specs of the lookbook as well, against the thresholds in
   `apps/lookbook/vitest.config.ts`, set by the same rule.
   `src/sprites/**` is the exception and stands at 100 % for statements, branches,
@@ -252,9 +267,13 @@ the library only and runs `bench` through pnpm. A nightly run skips a commit who
 `bench-<commit sha>` is still kept; a run by hand always measures. The artifact
 `bench-<commit sha>` keeps `packages/twopoint5d/bench-results/results.json` for 90 days,
 and a run without a `results.json` fails; the coverage report of the CI workflow is kept
-for 3. The timings are archived, not held to a limit: a shared runner's timings
-vary too much for a gate, and a regression shows only in the series over weeks. What can
-be counted — the heap bytes of a hot-path call — the allocation specs hold in the gate.
+for 3. The timings are not held to a limit: a shared runner's timings vary too much for a
+gate. Each run compares its medians with the newest kept `bench-<commit sha>` of the
+default branch other than its own commit, leaving out the artifacts of runs from forks
+(`scripts/ci/compareBenchResults.mjs`), and puts the table into the job summary. A benchmark that takes more than 30 % longer raises a
+warning and leaves the job green, while a report that cannot be read turns it red. For
+the earlier archive the job `bench` reads `actions` beside `contents`. What can be
+counted — the heap bytes of a hot-path call — the allocation specs hold in the gate.
 
 The browser suite runs every test file that renders in four browsers, each pinned to one
 backend of three's `WebGPURenderer`: `Chromium WebGPU`, `Chromium WebGL2`,
@@ -482,8 +501,8 @@ it — a version bump whose deploy waits behind another would never be published
 
 Changes under `scripts/` are changes to the publish pipeline. Treat them accordingly.
 The exception is `scripts/ci/`: the cache server of the CI workflow, the lock of the
-local gate (§3) and the audit filter of the deploy's `build` job, none of which publishes
-anything.
+local gate and the setup of the Git hooks (§3), the audit filter of the deploy's `build`
+job and the comparison of the benchmark reports, none of which publishes anything.
 
 ## 5. Shared dependency versions
 
@@ -629,8 +648,8 @@ Firefox 155 under WebGPU needs the frames to keep drawing for the tests that fol
 
 The helpers of the publish pipeline, the CI cache server, the code block check, the
 Nameable-Types check and the preview generator of the lookbook run under `node --test`
-(`pnpm test:scripts`), and seven more specs share that run. The Nx project `scripts` has
-no `test` target, so `pnpm test` leaves all of them out. The seven are:
+(`pnpm test:scripts`), and eight more specs share that run. The Nx project `scripts` has
+no `test` target, so `pnpm test` leaves all of them out. The eight are:
 
 - `scripts/lookbook/rainbowLineScript.test.mjs` holds `apps/lookbook/public/js/` to the
   script `@spearwolf/astro-rainbow-line` loads at runtime. Nothing in the repo
@@ -656,13 +675,18 @@ no `test` target, so `pnpm test` leaves all of them out. The seven are:
 - `scripts/publishNpmPkg/builtinImportsOnly.test.mjs` holds `publishNpmPkg.mjs` and its
   helpers to imports of Node's built-ins and of each other, because the publish job of
   the deploy installs nothing (§4).
+- `scripts/coverage/libraryCoverageThresholds.test.mjs` imports
+  `packages/twopoint5d/vite.config.ts`, whose types Node strips, and holds the coverage
+  thresholds to the directories under `src/`.
 
-Six specs start a script itself, as a child process: `makePackageJson.mjs` in a throwaway
+Eight specs start a script itself, as a child process: `makePackageJson.mjs` in a throwaway
 project directory, `checkPeerDependenciesOnly.mjs` against a throwaway manifest,
 `checkNameableTypes.mjs` against throwaway declaration files,
 `scripts/ci/nxCacheServer.mjs` with a command line it refuses,
-`scripts/ci/runExclusive.mjs` around Node one-liners and a throwaway lock and
-`scripts/ci/auditInstalledDependencies.mjs` against throwaway reports, because their
+`scripts/ci/runExclusive.mjs` around Node one-liners and a throwaway lock,
+`scripts/ci/auditInstalledDependencies.mjs` against throwaway reports,
+`scripts/ci/installGitHooks.mjs` in throwaway repositories and
+`scripts/ci/compareBenchResults.mjs` against throwaway reports, because their
 exit codes, their messages and the manifest the first one does not write are wiring that
 no helper test sees. No spec runs `publishNpmPkg.mjs`, which queries the registry as soon
 as its arguments fit; `decidePublish()` carries its decision and `publishArguments()` its

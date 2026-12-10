@@ -198,12 +198,12 @@ const EXPECTED_SKIPS = {
   [firefoxWebGL2.name]: [
     'test/display-dispose.test.js › Display — the contract after dispose() › (a) releases what it built itself › the renderer › releases the renderer only after the GPU has run the work submitted to it',
     'test/sprites-picking.test.js › sprites — picking › lets the geometry a growth replaced go, without another pick',
-    'test/vertex-objects-heap.test.js › vertex-objects — heap › does not leak geometries or heap across many create/render/dispose rounds',
+    'test/vertex-objects-heap.test.js › vertex-objects — heap › does not grow the heap across many create/render/dispose rounds',
   ],
   [webkitWebGL2.name]: [
     'test/display-dispose.test.js › Display — the contract after dispose() › (a) releases what it built itself › the renderer › releases the renderer only after the GPU has run the work submitted to it',
     'test/sprites-picking.test.js › sprites — picking › lets the geometry a growth replaced go, without another pick',
-    'test/vertex-objects-heap.test.js › vertex-objects — heap › does not leak geometries or heap across many create/render/dispose rounds',
+    'test/vertex-objects-heap.test.js › vertex-objects — heap › does not grow the heap across many create/render/dispose rounds',
   ],
 };
 

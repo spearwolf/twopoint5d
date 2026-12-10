@@ -316,7 +316,7 @@ describe('sprites — picking', function () {
   });
 
   it('lets the geometry a growth replaced go, without another pick', async function () {
-    // Firefox has no gc() to call
+    // Firefox and WebKit have no gc() to call, and only the collector sees a geometry that stays reachable
     if (typeof globalThis.gc !== 'function') this.skip();
     const {renderer} = display;
     const camera = makeFlatCamera();

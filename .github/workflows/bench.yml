@@ -1,8 +1,10 @@
 name: Benchmarks
 
-# The hot-path benchmarks, away from the gate of every push. Their timings are archived, not
-# held to a limit: a shared runner's timings vary too much for a gate, and a regression shows
-# only in the series over weeks. A nightly run on main builds that series; a run by hand
+# The hot-path benchmarks, away from the gate of every push. Their timings are archived and
+# compared, not held to a limit: a shared runner's timings vary too much for a gate. Each run
+# compares its medians with the last archive of the default branch and warns in the job summary
+# about a benchmark that takes more than 30 % longer; a single comparison can be noise, and a
+# regression that holds shows again the next night. A nightly run measures main; a run by hand
 # measures a branch. A nightly run measures a commit once — a night without a push would only
 # add a second point for the same commit — and a run by hand always measures. What can be
 # counted — the heap bytes of a hot-path call — the allocation specs hold in the gate of the
@@ -53,6 +55,10 @@ jobs:
   bench:
     name: Run the hot-path benchmarks
     needs: lookup
+    # reads the artifacts of earlier runs, to compare with
+    permissions:
+      contents: read
+      actions: read
     if: ${{ needs.lookup.outputs.measure == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -90,3 +96,40 @@ jobs:
           path: packages/twopoint5d/bench-results/results.json
           if-no-files-found: error
           retention-days: 90
+
+      - name: Fetch the last archive of the default branch
+        # the newest kept bench-<sha> of the default branch other than this commit, from a run of
+        # this repository, not of a fork, whose branch may carry the same name; none on a first run
+        # or after 90 days without a measurement, which the next step reports
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        timeout-minutes: 2
+        run: |
+          set -o pipefail
+          latest=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" \
+            | jq -r --arg own "bench-$GITHUB_SHA" --arg branch "$DEFAULT_BRANCH" \
+              '.artifacts[] | select((.name | startswith("bench-")) and .name != $own and (.expired | not) and .workflow_run.head_branch == $branch and .workflow_run.head_repository_id == .workflow_run.repository_id) | [.created_at, (.workflow_run.id | tostring), .name] | @tsv' \
+            | sort | tail -n 1)
+          if [ -z "$latest" ]; then
+            echo "no earlier archive of $DEFAULT_BRANCH"
+            exit 0
+          fi
+          IFS=$'\t' read -r _ run_id name <<< "$latest"
+          gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name "$name" --dir "$RUNNER_TEMP/bench-previous"
+
+      - name: Compare with the last archive of the default branch
+        # a warning, not a failure: one comparison on a shared runner can be noise. Exit 2 — a
+        # report that cannot be read — fails the step
+        run: |
+          previous="$RUNNER_TEMP/bench-previous/results.json"
+          if [ ! -f "$previous" ]; then
+            echo "No earlier archive of the default branch to compare with." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          status=0
+          node scripts/ci/compareBenchResults.mjs "$previous" packages/twopoint5d/bench-results/results.json >> "$GITHUB_STEP_SUMMARY" || status=$?
+          if [ "$status" -eq 1 ]; then
+            echo "::warning title=Benchmarks::A benchmark takes more than 30 % longer than in the last archive of the default branch; the job summary lists it"
+          fi
+          [ "$status" -le 1 ]

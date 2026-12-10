@@ -1,0 +1,10 @@
+#!/bin/sh
+# The lint and format check of `pnpm lint`, on the staged files only: cheap enough for every
+# commit. The full gate stays `pnpm run ci`, run by hand. Biome reads the files from the
+# working tree, so a file staged in part is checked as it stands on disk.
+biome=node_modules/.bin/biome
+if [ ! -x "$biome" ]; then
+  echo "pre-commit: $biome is missing; run pnpm install, or commit with --no-verify" >&2
+  exit 1
+fi
+exec "$biome" check --staged --no-errors-on-unmatched --error-on-warnings

@@ -30,7 +30,11 @@ Do not read them unless the task is about them.
 All from the repo root. Node `^24.16.0 || >=26.3.0` (no 25.x), pnpm `>=10.22.0` —
 `engines` in `package.json`.
 
-- `pnpm install`
+- `pnpm install` — its `prepare` script (`scripts/ci/installGitHooks.mjs`) points Git's
+  `core.hooksPath` at `.githooks/`, unless the checkout sets another hooks path; there
+  `pre-commit` runs `biome check` on the staged files, and the four hooks of Git LFS lie
+  beside it, because `core.hooksPath` switches off those in `.git/hooks` — so on a branch
+  or commit without `.githooks/` no hook runs, LFS's `pre-push` included
 - `pnpm outdated -r` — what is behind in every project of the workspace, the catalog
   included; updates come through Dependabot (`.github/dependabot.yml`), and pnpm installs
   no release younger than a day (`minimumReleaseAge` in `pnpm-workspace.yaml`)
@@ -51,7 +55,9 @@ All from the repo root. Node `^24.16.0 || >=26.3.0` (no 25.x), pnpm `>=10.22.0` 
   thresholds in `packages/twopoint5d/vite.config.ts`, without the allocation specs, and
   the specs of the lookbook's logic helpers, held to those in
   `apps/lookbook/vitest.config.ts`; `pnpm test`, `pnpm test:ci` and a single-file run
-  measure nothing
+  measure nothing. Every directory under the library's `src/` has a threshold of its own
+  or is taken out of the measurement, held by
+  `scripts/coverage/libraryCoverageThresholds.test.mjs`
 - `pnpm test:allocations` — the allocation specs (`src/**/hot-path-allocations*.spec.ts`)
   alone, without coverage: the Vitest project `allocations` in
   `packages/twopoint5d/vite.config.ts`, 30 s per test. Its workers compile optimized code
@@ -65,14 +71,18 @@ All from the repo root. Node `^24.16.0 || >=26.3.0` (no 25.x), pnpm `>=10.22.0` 
   under another Node
 - `pnpm bench` — the library's hot-path benchmarks (`src/**/*.bench.ts`) through
   `vitest bench`; the timings land in `packages/twopoint5d/bench-results/results.json`,
-  which the nightly workflow `bench.yml` archives. Not part of `pnpm run ci` nor of the
-  CI workflow: timings are archived, not held to a limit
+  which the nightly workflow `bench.yml` archives and whose medians it compares with the
+  last archive of the default branch: more than 30 % slower puts a warning on the job
+  summary. Not part of `pnpm run ci` nor of the CI workflow: timings are not held to a
+  limit
 - `pnpm test:scripts` — `node --test` over the helpers of the publish pipeline, the CI
   cache server, the audit filter of the deploy, the docs' code block check, the
   Nameable-Types check and the lookbook's preview generator (`scripts/**/*.test.mjs`),
   plus specs that start `makePackageJson.mjs`, `checkPeerDependenciesOnly.mjs`,
-  `checkNameableTypes.mjs`, `nxCacheServer.mjs`, `runExclusive.mjs` and
-  `auditInstalledDependencies.mjs` as child processes, one that checks the lookbook's
+  `checkNameableTypes.mjs`, `nxCacheServer.mjs`, `runExclusive.mjs`,
+  `auditInstalledDependencies.mjs`, `installGitHooks.mjs` and `compareBenchResults.mjs` as
+  child processes, one that holds the hooks under `.githooks/`, one that holds the coverage
+  thresholds of the library to the directories under its `src/`, one that checks the lookbook's
   vendored `rainbow-line` script, one that holds the tags and routes of the lookbook's
   demo metadata to the library's exports and the tags of what a page constructs, one that holds the lookbook's pages and URLs to a
   site served from the root and the origin of the site's config to the one the package links
@@ -125,7 +135,8 @@ All from the repo root. Node `^24.16.0 || >=26.3.0` (no 25.x), pnpm `>=10.22.0` 
   protocol is in `apps/lookbook/README.md`, "Landing page stills"
 - `pnpm run ci` (alias `pnpm cbt`) — the full gate: clean, then `ci:checks` (lint,
   build, typecheck, checkPkgTypes, checkNameableTypes, lintPkg, test:scripts), then
-  test:coverage, test:allocations, test:browser. Run it before committing. CI runs the
+  test:coverage, test:allocations, test:browser. Run it before committing; the pre-commit
+  hook checks only lint and format of the staged files. CI runs the
   four parts as parallel jobs, `ci:checks` once on Node 24 and once on Node 26. Locally
   it runs the chain `ci:gate` under the lock `.nx/ci-gate.lock`
   (`scripts/ci/runExclusive.mjs`) and refuses while another run holds it in this checkout.
@@ -251,8 +262,9 @@ explicit instruction.
 - **Publishing** happens from the generated `dist/`, never from `packages/twopoint5d/`.
   `scripts/` is the publish pipeline — changes there can break the published package.
   `scripts/ci/` and `scripts/checkDocSnippets*` are the exceptions: the Nx cache server
-  of the CI workflow, the lock of the local gate and the audit filter of the deploy's
-  build job, and the check of the docs' code blocks, none of which publishes anything.
+  of the CI workflow, the lock of the local gate, the setup of the Git hooks, the audit
+  filter of the deploy's build job, the comparison of the benchmark reports, and the check
+  of the docs' code blocks, none of which publishes anything.
   `scripts/publishNpmPkg.mjs` and `scripts/publishNpmPkg/` import nothing but Node's
   built-ins (`node:`) and each other, because the publish job of the deploy installs
   nothing; `builtinImportsOnly.test.mjs` fails on anything else.

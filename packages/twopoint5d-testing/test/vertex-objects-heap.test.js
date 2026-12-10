@@ -10,10 +10,11 @@ import {makeContainer, disposeDisplay, quadDescription, instancedDescription} fr
 
 // The absolute heap size of the test page depends on the V8 version and on what three loads; a
 // limit measured against the run's own first sample holds across versions. The samples grow
-// linearly, about 11 KB per round — 7.9 % of the first sample under WebGL2 and 8.0 % under
-// WebGPU, measured on Chromium 156 with three 0.187.0. JIT code the page compiles meanwhile
-// counts too. A plain three mesh with the same attributes grows 4.5 % in the same rounds; the
-// rest are objects of this library that three 0.187.0 keeps along the same path:
+// linearly, about 11 KB per round — 7.2 % of the first sample under WebGL2 and 7.5 % under
+// WebGPU, measured on Chromium 159 with three 0.187.0, after the geometry test of this file in the
+// same page. JIT code the page compiles meanwhile counts too. A plain three mesh with the same
+// attributes grows about 4 % in the same rounds; the rest are objects of this library that three
+// 0.187.0 keeps along the same path:
 // - every mesh rendered with the shared material gets a `RenderObject`, held by its dispose
 //   listener on the material. It keeps the mesh, the disposed geometry with its typed arrays and
 //   its own uniform group. `geometry.dispose()` leaves that listener in place; three releases the
@@ -26,13 +27,13 @@ import {makeContainer, disposeDisplay, quadDescription, instancedDescription} fr
 //   shares a vertex array object between the render objects on the same gpu buffers and deletes
 //   it once the last of them lets go of it or one of its buffers is destroyed
 //   (`webgl-fallback/utils/WebGLVertexArrayUtils.js`), so none outlives its round.
-// Disposing the material every 20 rounds leaves about 2.5 KB per round (1.8 % over 100 rounds under
-// WebGL2 and 1.9 % under WebGPU, measured as above). Runs repeat to within 0.01 points. The limit
-// sits about seven points above them, so a shift in three or V8 does not fail the test, while a
-// leak of some 10 KB per round on top of what three keeps here pushes the growth past it.
+// Disposing the material every 20 rounds leaves about 3 KB per round (1.7 % over 100 rounds under
+// WebGL2 and 2.2 % under WebGPU, measured as above). Runs repeat to within 0.01 points. The limit
+// sits more than seven points above the growth, so a shift in three or V8 does not fail the test,
+// while a leak of some 10 KB per round on top of what three keeps here pushes the growth past it.
 const MAX_HEAP_GROWTH = 0.15;
 
-// Chrome's non-standard heap counter; Firefox has none, which the `before()` hook checks for
+// Chrome's non-standard heap counter; Firefox and WebKit have none, which the heap test checks for
 /** @type {Performance & {memory?: {usedJSHeapSize: number}}} */
 const chromePerformance = performance;
 
@@ -51,15 +52,6 @@ async function sampleHeap() {
 }
 
 describe('vertex-objects — heap', function () {
-  before(function () {
-    // Firefox has neither performance.memory nor globalThis.gc and cannot take a single sample —
-    // skip before beforeEach starts a Display, so this file starts no GPU device in a browser it
-    // cannot measure.
-    if (typeof chromePerformance.memory === 'undefined' || typeof globalThis.gc !== 'function') {
-      this.skip();
-    }
-  });
-
   /** @type {Display | undefined} */
   let display;
   /** @type {HTMLElement | undefined} */
@@ -98,28 +90,46 @@ describe('vertex-objects — heap', function () {
     host = undefined;
   });
 
-  it('does not leak geometries or heap across many create/render/dispose rounds', async function () {
-    async function round() {
-      /** @type {InstancedVertexObjectGeometry<InstanceVO, QuadVO>} */
-      const geometry = new InstancedVertexObjectGeometry(instancedDescription, 8, quadDescription, 1);
-      geometry.basePool.createVO().setPosition([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]);
-      geometry.instancedPool.createVO().setInstanceOffset([1, 1, 1]);
-      const mesh = new VertexObjects(geometry, material);
-      scene.add(mesh);
-      // without it the instance count stays at three's default of Infinity: WebGL2 draws no
-      // instance at all then, and WebGPU's drawIndexed() refuses the value
-      mesh.update();
-      display.renderer.render(scene, camera);
-      await display.nextFrame();
-      scene.remove(mesh);
-      geometry.dispose();
-    }
+  async function round() {
+    /** @type {InstancedVertexObjectGeometry<InstanceVO, QuadVO>} */
+    const geometry = new InstancedVertexObjectGeometry(instancedDescription, 8, quadDescription, 1);
+    geometry.basePool.createVO().setPosition([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]);
+    geometry.instancedPool.createVO().setInstanceOffset([1, 1, 1]);
+    const mesh = new VertexObjects(geometry, material);
+    scene.add(mesh);
+    // without it the instance count stays at three's default of Infinity: WebGL2 draws no
+    // instance at all then, and WebGPU's drawIndexed() refuses the value
+    mesh.update();
+    display.renderer.render(scene, camera);
+    await display.nextFrame();
+    scene.remove(mesh);
+    geometry.dispose();
+  }
 
+  it('does not leak geometries across many create/render/dispose rounds', async function () {
     for (let i = 0; i < 20; i++) {
       await round();
     }
 
     const geometriesBefore = display.renderer.info.memory.geometries;
+
+    for (let i = 0; i < 100; i++) {
+      await round();
+    }
+
+    expect(display.renderer.info.memory.geometries, 'geometries the renderer still counts after the rounds').to.equal(
+      geometriesBefore,
+    );
+  });
+
+  it('does not grow the heap across many create/render/dispose rounds', async function () {
+    // Firefox and WebKit have neither performance.memory nor globalThis.gc and cannot take a single sample
+    if (typeof chromePerformance.memory === 'undefined' || typeof globalThis.gc !== 'function') this.skip();
+
+    for (let i = 0; i < 20; i++) {
+      await round();
+    }
+
     const heapSamples = [await sampleHeap()];
 
     for (let i = 0; i < 100; i++) {
@@ -128,10 +138,6 @@ describe('vertex-objects — heap', function () {
         heapSamples.push(await sampleHeap());
       }
     }
-
-    expect(display.renderer.info.memory.geometries, 'geometries the renderer still counts after the rounds').to.equal(
-      geometriesBefore,
-    );
 
     const heapGrowth = heapSamples[heapSamples.length - 1] - heapSamples[0];
     const growthRatio = heapGrowth / heapSamples[0];

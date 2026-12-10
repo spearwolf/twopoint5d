@@ -65,7 +65,9 @@ export default defineConfig({
       // and per module, the measured percentage rounded down minus two —, so a regression
       // turns the gate red while a line that moves does not — except `src/sprites/`, which is
       // held at 100 %: the sprite module was rebuilt with complete coverage as a requirement,
-      // and a line without a test there is a regression, not noise.
+      // and a line without a test there is a regression, not noise. Every directory under `src/`
+      // has an entry here or stands in `exclude`, and
+      // `scripts/coverage/libraryCoverageThresholds.test.mjs` holds the list to that.
       thresholds: {
         statements: 83,
         branches: 78,
@@ -74,8 +76,11 @@ export default defineConfig({
         'src/controls/**': {statements: 90, branches: 74, functions: 89, lines: 92},
         'src/display/**': {statements: 82, branches: 73, functions: 81, lines: 84},
         'src/map2d/**': {statements: 93, branches: 91, functions: 91, lines: 94},
+        'src/particles/**': {statements: 95, branches: 88, functions: 98, lines: 96},
+        'src/picking/**': {statements: 90, branches: 85, functions: 96, lines: 93},
         'src/sprites/**': {statements: 100, branches: 100, functions: 100, lines: 100},
         'src/stage/**': {statements: 94, branches: 88, functions: 95, lines: 95},
+        'src/stage-art/**': {statements: 93, branches: 90, functions: 96, lines: 94},
         'src/text/**': {statements: 98, branches: 98, functions: 98, lines: 98},
         'src/texture/**': {statements: 92, branches: 85, functions: 93, lines: 94},
         'src/utils/**': {statements: 88, branches: 89, functions: 83, lines: 87},

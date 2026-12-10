@@ -232,9 +232,11 @@ $ pnpm cbt
 ```
 
 It takes several minutes and starts Chromium, Firefox and WebKit, so no Git hook runs it:
-run it yourself before you commit. A hook that only lints would let through commits the
-gate turns down. One gate runs at a time in a checkout — a second one refuses while the
-first holds `.nx/ci-gate.lock` —, and a `git worktree` has a lock of its own.
+run it yourself before you commit. The pre-commit hook checks only the lint and format of
+the staged files; `pnpm install` sets it up through the `prepare` script, unless the
+checkout sets another local hooks path. One gate runs at a time in a checkout — a second
+one refuses while the first holds `.nx/ci-gate.lock` —, and a `git worktree` has a lock of
+its own.
 [Monorepo architecture §3](docs/architecture.md#3-the-ci-gate) lists every step.
 
 ### 3. Run the local LOOKBOOK app

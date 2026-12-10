@@ -8,7 +8,6 @@
     "start": "pnpm exec astro dev",
     "build": "pnpm exec astro build",
     "preview": "pnpm exec astro preview",
-    "postinstall": "pnpm exec astro telemetry disable",
     "typecheck": "pnpm run astro:check && pnpm run assets:check",
     "astro:check": "pnpm exec astro check",
     "assets:check": "pnpm exec tsc -p assets-src/tsconfig.json",
