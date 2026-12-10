@@ -46,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `layoutText()`, `writeText()` and `rewriteText()` refuse an `align` they do not know and a `fallback` that is no single char or no glyph of the font with a `TypeError` (see "Writing text into sprites" in `docs/text.md`)
 - `layoutText()`, `writeText()` and `rewriteText()` refuse `null` for an option with the error of any value that option cannot use — a `RangeError` for `x`, `y`, `z`, `scale`, `letterSpacing` and `lineHeight`, a `TypeError` for `align` —, and options that are no object — `null`, an array, a number — with a `TypeError`; an option left out or `undefined` takes its default (see "Writing text into sprites" in `docs/text.md`) (**BREAKING**). See the Migration Guide
 - `new StageArt()` refuses `features` that hold a feature the art brings itself, or one `defineSprite()` refuses, with a `TypeError` — the refusal of `defineSprite()` in its words and as its `cause` (see "Picking and more features" in `docs/stage-art.md`)
+- `sideEffects` in `package.json` names the four modules of the texture resources — `TextureResource.js`, `ImageTextureResource.js`, `TileSetTextureResource.js`, `AtlasTextureResource.js` —: they set up the classes of the shapes as they load, so a bundler keeps them wherever it bundles the package
 
 ### Deprecated
 
@@ -70,7 +71,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - a `TextureResource` whose image fails to load — a new `imageUrl`, or the image a new atlas json names — or whose texture cannot be built takes back what the image before it built: `imageCoords`, `texture`, released, and the `tileSet`, `atlas` and `frameBasedAnimations` built from them, so later `tileSetOptions` build no tile set out of the coordinates of the image before; a failure of the image those values were built from leaves them standing (see "Reloading and swapping" in `docs/textures.md`)
 - the static `TextureStore.loadAsync()` loads a catalog with a tile set item without an `imageUrl`, the placeholder an `imageUrl` written to its resource fills in later; every other problem of the catalog rejects it, and the instance `loadAsync()` reports the placeholder as an `error` event (see "Loading a catalog" in `docs/textures.md`)
 - `AsepriteJson.parse()` copies the `frame`, `spriteSourceSize` and `sourceSize` of each frame into its data: a change to the json after the call reaches no atlas, and two atlases parsed from one json share none of them
-- a frame name `<layer>#<n>` of a `StageArt` source — a frame of an Aseprite sheet or a trimmed atlas, a file of a files source — with an n of 65535 or more is a problem of its layer, and its frame is left out: a layer holds at most 65535 frames, as many as an Aseprite sprite, and such a name throws in no constructor and freezes no page (see "`loaded` and `problems`" in `docs/stage-art.md`)
+- a frame name `<layer>#<n>` of a `StageArt` source — a frame of an Aseprite sheet or a trimmed atlas, a file of a files source — with an n of 65535 or more is a problem of its layer, and its frame is left out: a layer holds at most 65535 frames, as many as an Aseprite sprite (see "`loaded` and `problems`" in `docs/stage-art.md`)
 - the query of a url in a files source of a `StageArt` — `wall@600.png?v=3` — is no part of the layer's name: the layer is `wall` at a depth of 600, and the request carries the query (see "A scene out of layer PNGs" in `docs/stage-art.md`)
 - `StageArt#dispose()` releases the `DynamicAtlas` of a files source, with its texture, also where reading the files failed after they were packed
 - a reloaded sheet a `StageArt` cannot read leaves its layers, their frames and the texture as they were, with one problem of the source in `problems`, said once on the console; no error leaves the art into the store, and the next sheet it can read takes it (see "Reloading a sheet while the page runs" in `docs/stage-art.md`)
@@ -93,7 +94,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### Listeners of `OnDisplayRenderFrame` and `OnDisplayResize` that throw
 
-Every listener hears the event, and the errors come out after the last one. A `try` around `renderFrame()` or `resize()` that expects the error of a listener gets an `AggregateError` where several listeners throw:
+Every listener hears the event, and the errors come out after the last one. A `try` around `renderFrame()` or `resize()` that expects the error of a listener gets an `AggregateError` where several listeners throw, and where listeners of both events throw in one frame, what the resize listeners threw comes first inside it — an `AggregateError` of its own where several of them threw:
 
 **Before**
 
@@ -108,10 +109,13 @@ try {
 **After**
 
 ```ts
+const errorsOf = (error: unknown): unknown[] =>
+  error instanceof AggregateError ? error.errors.flatMap(errorsOf) : [error];
+
 try {
   display.renderFrame();
 } catch (error) {
-  for (const each of error instanceof AggregateError ? error.errors : [error]) report(each);
+  for (const each of errorsOf(error)) report(each);
 }
 ```
 

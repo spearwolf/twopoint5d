@@ -131,7 +131,7 @@ is named after its file without the extension, and the rest of the name says wha
 | `steam#0.png` … `steam#7.png` | the frames of `steam`, by number, from 0 to 65534 — a layer holds at most 65535 frames, as many as an Aseprite sprite. The `#` goes out as `%23`, which not every server maps back — the Vite dev server answers 404 —: name such a strip `steam.png`, `steam-1.png` … `steam-7.png` in this order, or serve it from a server that decodes `%23` |
 | `window@600.png`, `wall@-40.png` | the layer `window` at a depth of 600, `wall` 40 in front of the plane |
 | `carafe5.pivot.png` | no picture: one dot on a layer of its own, exported with the others — the middle of the dot is the pivot of `carafe5` |
-| `wall@600.png?v=3` | the layer `wall` at a depth of 600: the query of a url — a cache buster — goes out with the request and is no part of the name; a `#` is |
+| `wall@600.png?v=3` | the layer `wall` at a depth of 600: the query of a url — a cache buster — goes out with the request and is no part of the name; a `#` is part of it |
 
 A pivot painted into the picture moves with the picture: shift the carafe in the paint tool, export
 again, and it still turns about the same point of its glass. A layer renamed in the paint tool keeps
@@ -140,11 +140,11 @@ its depth with its name.
 The art sends every request at once, one for each file, and decodes and trims four files at a time,
 in the order of the list — a full-canvas file holds its bitmap and its pixels while it is trimmed —:
 each to the box of its pixels with an alpha above 0, and the place of that box on the canvas is the
-place of the layer. It
-packs the boxes into an atlas of its own, the next power of two that holds them with room for linear
-filtering, up to the largest texture the device of `renderer` allows; without a `renderer` the atlas
-goes up to 4096 × 4096. The canvas is the size of the files. The layers know their names at once,
-from the list, and show their pictures once every file has arrived or failed.
+place of the layer. It packs the boxes into an atlas of its own, the next power of two that holds
+them with room for linear filtering, up to the largest texture the device of `renderer` allows;
+without a `renderer` the atlas goes up to 4096 × 4096. The canvas is the size of the files. The
+layers know their names at once, from the list, and show their pictures once every file has arrived
+or failed.
 
 A file that does not load, is no image or has a size other than the first file that loaded leaves
 its layer without that picture — a layer of that file alone stays hidden, one of more frames shows

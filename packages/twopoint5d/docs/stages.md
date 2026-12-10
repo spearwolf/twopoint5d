@@ -960,7 +960,10 @@ export async function enterCity() {
   the second in the world of `to`; without them the two worlds share their coordinates. They are
   read in every frame, so an anchor may move. Their translation, rotation and scale carry the shot:
   a scale carries the position, near and far, the focus and the height of an orthographic view. The
-  scale must be even on the three axes, and the anchors must not mirror each other.
+  scale must be even on the three axes, and the anchors must not mirror each other. Anchors that
+  come to stand without a scale between them, or mirrored, during the flight carry the shot as they
+  stood in the last frame with a usable one, and the rig warns once; anchors that become uneven then
+  count by the mean of their three axes.
 - The progress is the transition's, eased once more by `easing` (`'linear'` by default: the
   transition's own easing alone), its answer clamped to `[0, 1]`. A lens change across the flight
   swaps the kind of the cameras at the ends of the transition alone. `reverse()` flies the camera
@@ -1228,21 +1231,23 @@ drawn is not written to, and its next draw shows the state the clocks of the rig
 - Refused, with the call as the subject of the message: a stage that is not a `Stage2D`, has no
   projection, has a rig already or is disposed; a `pitchLimit` outside `(0, π/2]`; a camera that is
   neither a `PerspectiveCamera` nor an `OrthographicCamera`; a pose with a number that is not
-  finite, a pose that is an array or whose keys name none of `position`, `look` and `zoom`, a
-  `zoom` that is not above 0, a `look` under an orthographic projection or camera;
-  `seconds` that is not a finite number of 0 or more; an `offset` that is not a tuple of 2 or 3
-  finite numbers; a `smooth` that is not a finite number of 0 or more; a `focus` or a `depth` that
-  is not a finite number above 0; a lens change without a `focus` where a projection or the camera
-  of the target has no plane; a stage whose projection was taken away under the rig, where
-  `moveTo()`, `track()` or `CameraRig.across()` needs it. `track()` refuses keys that are not a
-  non-empty array, an `at` or an `until` that is not a finite number from 0 to 1, an `until` before
-  its `at`, keys out of order, a `clip` that is not an `AnimationAction` or whose key has no camera
-  as its shot, and a lens change between two keys where one of them has no plane; `lerp()` refuses
-  a `t` that is not a finite number and a rig without a track. During a flight `jump()`, `moveTo()`, `track()` and `lerp()`
-  are refused. `CameraRig.across()` refuses what is no `StageTransition`, a transition that is over
-  or from or to nothing, a stage without a rig, a rig in a flight already, `anchors` that are not a
-  pair of `Object3D`, scaled unevenly or mirrored, a `focus` that is not a finite number above 0,
-  a target as `jump()` refuses it, and a lens change without a `focus` where a side has no plane.
+  finite, a pose that is an array or whose keys name none of `position`, `look` and `zoom`, a `zoom`
+  that is not above 0, a `look` under an orthographic projection or camera; `seconds` that is not a
+  finite number of 0 or more; an `offset` that is not a tuple of 2 or 3 finite numbers; a `smooth`
+  that is not a finite number of 0 or more; a `focus` or a `depth` that is not a finite number above
+  0; a lens change without a `focus` where a projection or the camera of the target has no plane; a
+  stage whose projection was taken away under the rig, where `moveTo()`, `track()` or
+  `CameraRig.across()` needs it. `track()` refuses keys that are not a non-empty array, an `at` or
+  an `until` that is not a finite number from 0 to 1, an `until` before its `at`, keys out of order,
+  a `clip` that is not an `AnimationAction` or whose key has no camera as its shot, and a lens
+  change between two keys where one of them has no plane; `lerp()` refuses a `t` that is not a
+  finite number and a rig without a track. During a flight `jump()`, `moveTo()`, `track()` and
+  `lerp()` are refused. `CameraRig.across()` refuses what is no `StageTransition`, a transition that
+  is over or from or to nothing, a stage without a rig, a rig in a flight already, `anchors` that
+  are not a pair of `Object3D`, scaled unevenly or mirrored, a `focus` that is not a finite number
+  above 0, a target as `jump()` refuses it, and a lens change without a `focus` where a side has no
+  plane; and it refuses the flight where the rig of `from` throws as it joins — the projection of
+  its running move as the rig stops it —, and the rig of `to` goes back to its state.
 - After `dispose()` every method but `dispose()` throws. A stage disposed under the rig stops its
   writes: `step()` answers `false`, and `rig.dispose()` still works. The stage stays yours: the rig
   never disposes it.
@@ -2003,20 +2008,21 @@ compiled again by the next call, and what `precompile()` compiles stays until th
 disposed, or until it draws or precompiles with another renderer. A transition without an `effect`
 cannot be named ahead: give it an effect of its own to compile it ahead.
 
-`precompile()` takes a `WebGPURenderer`, under either backend; a `WebGLRenderer`, and anything
-else that is no `WebGPURenderer`, rejects the promise with a `TypeError`. A render pipeline that
-draws without going through `renderer.render()` compiles nothing: the call rejects with an `Error`
-that says so, and the next call builds that shape again; one that draws more than once — a pipeline of several passes — compiles every draw, and the
-call waits for all of them. A director disposed while the call runs ends the work there, and the promise resolves — also
-when a compile it waits for fails after the dispose.
+`precompile()` takes a `WebGPURenderer`, under either backend; a `WebGLRenderer`, and anything else
+that is no `WebGPURenderer`, rejects the promise with a `TypeError`. A render pipeline that draws
+without going through `renderer.render()` compiles nothing: the call rejects with an `Error` that
+says so, and the next call builds that shape again; one that draws more than once — a pipeline of
+several passes — compiles every draw, and the call waits for all of them. A director disposed while
+the call runs ends the work there, and the promise resolves — also when a compile it waits for fails
+after the dispose.
 
 The shapes cover the composition of the director. A layer builds its own materials and pipelines,
-and a `Stage2D` its `postProcess`, on its first draw; the stages in `layers` draw once, off screen, as the director draws a layer, and
-their first frame in the stack builds nothing. That draw is no frame of the stage: it sends no
-`OnStageUpdateFrame`, so sprites that wait for that event for their first `update()` draw no
-instance there, and their material builds all the same. A stage that is not in the stack yet takes
-the size of the director for that draw, so call `precompile()` once the display runs, and outside of
-a frame.
+and a `Stage2D` its `postProcess`, on its first draw; the stages in `layers` draw once, off screen,
+as the director draws a layer, and their first frame in the stack builds nothing. That draw is no
+frame of the stage: it sends no `OnStageUpdateFrame`, so sprites that wait for that event for their
+first `update()` draw no instance there, and their material builds all the same. A stage that is not
+in the stack yet takes the size of the director for that draw, so call `precompile()` once the
+display runs, and outside of a frame.
 
 ### One scene into another, as a whole
 
@@ -3355,10 +3361,10 @@ camera or parallel to the ray.
   page still laying out — picks and projects nothing.
 - **Ownership.** The registry owns nothing it is handed: stages, anchors, hit objects, occluders,
   meshes and the picker stay yours. It holds a stage only while a target or occluders of it are
-  registered. It brings the world matrices of what it tests up to date, as a render would, those of
-  the occluders once per call. `dispose()` forgets every target and occluder and takes its
-  listeners off; after it `register()` throws, the picks answer `undefined` — a `pickAsync()` in
-  flight too — and the lists are empty.
+  registered, and a camera only during a call that aims through it. It brings the world matrices of
+  what it tests up to date, as a render would, those of the occluders once per call. `dispose()`
+  forgets every target and occluder and takes its listeners off; after it `register()` throws, the
+  picks answer `undefined` — a `pickAsync()` in flight too — and the lists are empty.
 
 ## Stages of your own
 

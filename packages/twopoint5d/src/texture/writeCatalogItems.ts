@@ -18,15 +18,16 @@ export interface ItemRefusal {
   readonly error: Error;
 }
 
-// What TextureStore#checkItems() makes of an item: why it builds nothing, or the type it builds, the known
-// classes of its `texture` (`undefined` without one) and every parse error it builds with, in the
-// order they go out
+// What the private `#checkItems()` of `TextureStore` makes of an item: why it builds nothing, or the
+// type it builds, the known classes of its `texture` (`undefined` without one) and every parse error it
+// builds with, in the order they go out
 // @internal
 export type CheckedItem =
   | {readonly refused: ItemRefusal}
   | {readonly type: TextureResourceType; readonly classes: TextureOptionClasses[] | undefined; readonly notes: readonly Error[]};
 
-// What TextureStore#checkItems() makes of a catalog; `items` in the order of `Object.entries(data.items)`
+// What the private `#checkItems()` of `TextureStore` makes of a catalog; `items` in the order of
+// `Object.entries(data.items)`
 // @internal
 export interface CheckedCatalog {
   readonly defaults: {known: TextureOptionClasses[]; unknown: unknown[]} | undefined;
@@ -117,9 +118,9 @@ export function writeCatalogItems(
   return {updatedResources, publishError};
 }
 
-// The values of one item written into the resource that carries its id, or a resource built from
-// them. A resource that carries the id has the type the item asks for: TextureStore#checkItems() refused the
-// parse otherwise, so narrowing by `type` picks the branch of the item
+// The values of one item written into the resource that carries its id, or a resource built from them. A
+// resource that carries the id has the type the item asks for: the private `#checkItems()` of
+// `TextureStore` refused the parse otherwise, so narrowing by `type` picks the branch of the item
 function writeItem(
   id: string,
   item: TextureResourceData,

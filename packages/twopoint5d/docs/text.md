@@ -212,8 +212,8 @@ the same freeing. A `scale`, `lineHeight` or `maxWidth` that is no finite number
 `TypeError` — each naming the option. Options that are no object — `null`, an array, a number — are
 refused with a `TypeError`. A text that is no string is refused with a `TypeError`. `rewriteText()`
 refuses a glyph that is no sprite of the sprites handed in with a `TypeError` naming its index,
-before anything changes; on a pool that runs full the glyphs keep the text they had. Sprites that are disposed write nothing: `writeText()` answers an empty array,
-`rewriteText()` empties `glyphs`.
+before anything changes; on a pool that runs full the glyphs keep the text they had. Sprites that
+are disposed write nothing: `writeText()` answers an empty array, `rewriteText()` empties `glyphs`.
 
 ## Measuring: `layoutText()`
 

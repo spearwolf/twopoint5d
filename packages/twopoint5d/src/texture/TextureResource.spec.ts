@@ -2412,7 +2412,7 @@ describe('TextureResource', () => {
       ['tileset', 'playback'],
       ['atlas', 'tileSetOptions'],
     ] as const)(
-      'a %s resource refuses a write to %s, an input of another shape, answers undefined for it, and stays silent once disposed',
+      'a resource of the %s shape refuses a write to %s, an input of another shape, answers undefined for it, and stays silent once disposed',
       (type, input) => {
         const resource =
           type === 'image'

@@ -42,8 +42,8 @@ export class VisibleTilesResult {
   }
 
   /**
-   * Hands the result of the last call back as it stands, `serial` included: every tile reused,
-   * none to create or to remove, no view to write again. `undefined` while no result stands.
+   * Hands the last result back as it stands, `serial` included: every tile reused, none to create
+   * or to remove, no view to write again. `undefined` while no result stands.
    */
   serveFromCache(): IMap2DVisibleTiles | undefined {
     if (!this.#stands) return undefined;

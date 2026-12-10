@@ -26,8 +26,8 @@ const refuseKind = (camera: Camera): never => {
 export class CameraPlacement {
   readonly #stage: Stage2D;
 
-  // the kind of camera a projection of a class the rig does not know builds, found out once by a
-  // createCamera(), and that camera, kept as the next base the projection needs
+  // the kind of camera a projection of a class `CameraPlacement` does not know builds, found out
+  // once by a createCamera(), and that camera, kept as the next base the projection needs
   readonly #probedKinds = new WeakMap<IProjection, CameraShotKind>();
   #probe?: {projection: IProjection; camera: PerspectiveCamera | OrthographicCamera};
 

@@ -26,9 +26,10 @@ import {
  * split layers or a trimmed atlas —, or the same, already loaded, as an atlas and its texture. An
  * art of a store item follows it: a sheet parsed again under the id reaches the running art. With
  * `layers` the layers are loose: each takes the frames and the place its definition gives it.
- * `files` lists full-canvas PNGs of a paint tool, one per layer, bottom first, under `baseUrl` — the
- * query of a url goes out with the request and is no part of the layer's name —, or `File`s — dropped on a page, named by their `name` and never fetched —: the art loads, trims and
- * packs them itself. The art may be handed a promise of a source as well.
+ * `files` lists full-canvas PNGs of a paint tool, one per layer, bottom first, under `baseUrl` —
+ * the query of a url goes out with the request and is no part of the layer's name —, or `File`s —
+ * dropped on a page, named by their `name` and never fetched —: the art loads, trims and packs them
+ * itself. The art may be handed a promise of a source as well.
  */
 export type StageArtSource =
   | {readonly store: TextureStore; readonly id: string; readonly layers?: readonly ArtLayerDef[]}
@@ -273,8 +274,8 @@ export function checkStageArt(
     try {
       stageArtKind(features as readonly SpriteFeature[]);
     } catch (error) {
-      // the kind is built here once, before anything else is: what defineSprite() refuses comes out in
-      // its words as a TypeError, as every refusal of the options does, with its own error as the cause
+      // the kind is built here once, before anything else is: what defineSprite() refuses comes out in its words
+      // as a TypeError, as the refusal of a value of the wrong kind does, with its own error as the cause
       throw new TypeError(`${where}: features cannot join the features of the art — ${(error as Error).message}`, {
         cause: error,
       });

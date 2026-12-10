@@ -649,8 +649,10 @@ export class PickRegistry {
    * The visible enabled targets of `stage` — inside the view, between near and far, not occluded —
    * with the screen position of their anchors in CSS px, in focus order. Cached: while the camera,
    * its matrices, the view size, the enabled set, the anchors' world positions and the registry are
-   * unchanged, the call answers the same array and allocates nothing. The array and its entries are
-   * the registry's and are written anew by the next call that computes: read them before it.
+   * unchanged, the call answers the same array and allocates nothing. A call that computes keeps as
+   * many entries as it answers, and builds entries anew where more targets come into view than at the
+   * last one that computed. The array and its entries are the registry's and are written anew by the
+   * next call that computes: read them before it.
    */
   project(stage: PickStage, view: PickViewSize): readonly ProjectedPickTarget[] {
     checkView(view, 'PickRegistry#project()');

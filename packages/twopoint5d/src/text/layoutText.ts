@@ -299,12 +299,12 @@ const wrap = (font: BitmapFont, entries: readonly Entry[], maxWidth: number, let
  * is read by code point, not by grapheme cluster: a text in NFD meets a font of precomposed letters after
  * `text.normalize('NFC')`.
  *
- * A line is as wide as the pen after its last char that is no breakable space — no `letterSpacing` after
- * it —: the spaces at its end hang out of its width and its alignment. With `maxWidth` a line breaks before the word that would make it
- * wider — at a breakable space, after U+200B, or before an ideograph or a kana (Han, Hiragana, Katakana) —
- * the spaces at the break dropped; a word wider on its own overflows. A mark after an ideograph stays with
- * it, so a closing mark never starts a line. An ideograph or a kana the font lacks and no `fallback`
- * draws is skipped and leaves no place to break.
+ * A line is as wide as the pen after its last char that is no breakable space, without the `letterSpacing`
+ * behind that char; the spaces at its end hang out of its width and its alignment. With `maxWidth` a line
+ * breaks before the word that would make it wider — at a breakable space, after U+200B, or before an
+ * ideograph or a kana (Han, Hiragana, Katakana) — the spaces at the break dropped; a word wider on its own
+ * overflows. A mark after an ideograph stays with it, so a closing mark never starts a line. An ideograph
+ * or a kana the font lacks and no `fallback` draws is skipped and leaves no place to break.
  *
  * Every call builds a layout object per glyph: lay a text out when it changes, not every frame.
  *

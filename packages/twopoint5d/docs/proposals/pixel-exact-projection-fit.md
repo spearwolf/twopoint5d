@@ -9,7 +9,8 @@ snaps to a whole-number `pixelZoom`". Deviations:
 
 - `Canvas2DStage` and `ClearStage` stay as they are: `ClearStage#resize()` leaves out a parameter it
   does not read, and the projection of a `Canvas2DStage` follows its own `fit`, which has no
-  `pixelSnap` (§4);
+  `pixelSnap` (§4); `Canvas2DStage#setContainerSize()` hands the pixel ratio of its container on to
+  its `StageRenderer`, whose render targets take it;
 - the ratio a renderer, an item and a stage carry is public: `StageRenderer#pixelRatio`,
   `StageItem#pixelRatio`, `Stage2D#containerPixelRatio` (§4);
 - the frustum is aligned whenever `pixelSnap` is set, read with `'pixelSnap' in specs`, because the
@@ -109,10 +110,12 @@ optional third parameter, `1` where it is left out:
 - `Stage2D#resize()` keeps it beside the container size, compares it in its guard and hands it to
   the projection; `updateProjection()` hands on the kept one;
 - `IProjection#updateViewRect(width, height, pixelRatio?)` hands it to `fitIntoRectangle()`;
-- `StageRenderer#pixelRatio` and `Stage2D#containerPixelRatio` read the ratio the renderer and
-  the stage carry, `1` until the first `resize()`; `Canvas2DStage` and `ClearStage` stay as they
-  are — `ClearStage#resize()` declares no parameter it does not read, and the projection of a
-  `Canvas2DStage` follows its own `fit`, which takes no `pixelSnap`.
+- `StageRenderer#pixelRatio` and `Stage2D#containerPixelRatio` read the ratio the renderer and the
+  stage carry, `1` until the first `resize()`; `Canvas2DStage` and `ClearStage` stay as they are —
+  `ClearStage#resize()` declares no parameter it does not read, and the projection of a
+  `Canvas2DStage` follows its own `fit`, which takes no `pixelSnap`;
+  `Canvas2DStage#setContainerSize()` hands the pixel ratio of its container on to its
+  `StageRenderer`, whose render targets take it.
 
 A window dragged onto a screen of another `devicePixelRatio` keeps its CSS size and changes the
 ratio: the guard has to let that through, or the view would stay snapped to the old screen.

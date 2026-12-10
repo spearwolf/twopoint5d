@@ -449,10 +449,10 @@ and an argument with any character besides letters, digits and `_ @ . / -` is re
 every platform. Every failure — a manifest that is unreadable, has no `name` or `version`
 or carries a specifier the build refuses, one of those three files that is missing, an npm
 that is missing or fails — ends with one line and exit code 1, and what `npm publish`
-itself prints goes straight to the console. It exits 0 when `npm publish` succeeds, a
-`--dry-run` included, and when it publishes nothing: for a `-dev` version and for one the
-registry lists already. Never publish from `packages/twopoint5d/` and never run these
-scripts without being asked to.
+itself prints goes straight to the console. `publishNpmPkg.mjs` exits 0 when `npm publish`
+succeeds, a `--dry-run` included, and when it publishes nothing: for a `-dev` version and
+for one the registry lists already. Never publish from `packages/twopoint5d/` and never
+run these scripts without being asked to.
 
 `.github/workflows/deploy.yml` runs after every successful CI run on `main`, in four
 jobs. Each works on `github.event.workflow_run.head_sha`, the commit that CI run tested:
@@ -628,18 +628,19 @@ Two runners, deliberately in separate packages:
   type-checked with `checkJs` (`pnpm typecheck`); a fixture that needs a type gets it from
   JSDoc — vertex object interfaces, descriptions. `tsconfig.json` checks every file under
   `test/` under the strictness of the root config, `noImplicitAny` and `strictNullChecks`
-  included, as it checks the library. There a fixture variable that a `beforeEach` assigns
-  carries its type at the declaration, without `undefined`: the checker does not follow
-  the order of the hooks, and the type in one place holds for every test that reads the
-  variable. The `afterEach` disposes it and leaves it standing until the next `beforeEach`
-  replaces it — a second `dispose()` releases nothing. A value that may be missing — the
-  renderer of a display before `start()` has settled, an entry of a map, an element of a
-  query — is narrowed through chai's `assert.exists()`, which fails the test with a
-  message where a cast would let it run on; a new sprite or vertex object comes from
-  `spawnSprite()` or `spawnVO()` of the fixtures, which fail where the pool is full; an
-  index into pixels or texels goes through `valueAt()` of the fixtures, which throws where
-  the index reaches past the end. The package is `"private": true`: it is a test harness,
-  never a release, so npm refuses to publish it and `pnpm publish -r` passes it by.
+  included, as it checks the library. In a test, a fixture variable that a `beforeEach`
+  assigns carries its type at the declaration, without `undefined`: the checker does not
+  follow the order of the hooks, and the type in one place holds for every test that reads
+  the variable. The `afterEach` disposes what has a `dispose()` and sets no variable back:
+  each stands until the next `beforeEach` replaces it — a second `dispose()` releases
+  nothing. A value that may be missing — the renderer of a display before `start()` has
+  settled, an entry of a map, an element of a query — is narrowed through chai's
+  `assert.exists()`, which fails the test with a message where a cast would let it run on;
+  a new sprite or vertex object comes from `spawnSprite()` or `spawnVO()` of the fixtures,
+  which fail where the pool is full; an index into pixels or texels goes through
+  `valueAt()` of the fixtures, which throws where the index reaches past the end. The
+  package is `"private": true`: it is a test harness, never a release, so npm refuses to
+  publish it and `pnpm publish -r` passes it by.
 
 A browser test takes its display down with `dispose()` alone: `Display#dispose()`
 stops the loop right away and releases the renderer only once the GPU has run the work
@@ -647,12 +648,12 @@ submitted to it and, under WebGPU, the page has drawn two more animation frames 
 wait two seconds at most, the first one with a warning on the console when it runs out.
 Firefox 155 under WebGPU needs the frames to keep drawing for the tests that follow.
 
-The helpers of the publish pipeline, the CI cache server, the lock of the local gate,
-the audit filter of the deploy, the peer-dependency check, the code block check, the
+The helpers of the publish pipeline, the CI cache server, the lock of the local gate, the
+audit filter of the deploy, the peer-dependency check, the code block check, the
 Nameable-Types check, the feature catalog and the agent package, the scanner of the
 briefing eval and the preview generator of the lookbook run under `node --test`
 (`pnpm test:scripts`), and more specs share that run. The Nx project `scripts` has no
-`test` target, so `pnpm test` leaves all of them out. These are:
+`test` target, so `pnpm test` leaves all of them out. The specs that share the run are:
 
 - `scripts/lookbook/rainbowLineScript.test.mjs` holds `apps/lookbook/public/js/` to the
   script `@spearwolf/astro-rainbow-line` loads at runtime. Nothing in the repo
@@ -721,22 +722,20 @@ briefing eval and the preview generator of the lookbook run under `node --test`
   those of `test` and `coverage` to the files the modules under `src/site/` import from
   outside the app.
 
-These specs start a script itself, as a child process: `makePackageJson.mjs` in a throwaway
-project directory, `checkPeerDependenciesOnly.mjs` against a throwaway manifest,
-`checkNameableTypes.mjs` against throwaway declaration files,
-`scripts/ci/nxCacheServer.mjs` with a command line it refuses,
-a `--dir` it cannot create and a port it cannot listen on,
-`scripts/ci/runExclusive.mjs` around Node one-liners and a throwaway lock,
-`scripts/ci/auditInstalledDependencies.mjs` against throwaway reports,
-`scripts/ci/installGitHooks.mjs` in throwaway repositories,
+Some specs of `pnpm test:scripts` start a script itself, as a child process:
+`makePackageJson.mjs` in a throwaway project directory, `checkPeerDependenciesOnly.mjs`
+against a throwaway manifest, `checkNameableTypes.mjs` against throwaway declaration
+files, `scripts/ci/nxCacheServer.mjs` with a command line it refuses, a `--dir` it cannot
+create and a port it cannot listen on, `scripts/ci/runExclusive.mjs` around Node
+one-liners and a throwaway lock, `scripts/ci/auditInstalledDependencies.mjs` against
+throwaway reports, `scripts/ci/installGitHooks.mjs` in throwaway repositories,
 `scripts/ci/compareBenchResults.mjs` against throwaway reports and
 `scripts/briefingEval/countHandRolled.mjs` over a throwaway directory of a consumer,
-because their exit
-codes, their messages and the manifest the first one does not write are wiring that no
-helper test sees. No spec runs `publishNpmPkg.mjs`, which queries the registry as soon
-as its arguments fit; `decidePublish()` carries its decision and `publishArguments()` its
-arguments, and their spec covers both. No spec runs `checkDocSnippets.mjs`, which reads
-git and the file system.
+because their exit codes, their messages and the manifest the first one does not write are
+wiring that no helper test sees. No spec runs `publishNpmPkg.mjs`, which queries the
+registry as soon as its arguments fit; `decidePublish()` carries its decision and
+`publishArguments()` its arguments, and their spec covers both. No spec runs
+`checkDocSnippets.mjs`, which reads git and the file system.
 
 `pnpm test:affected` uses the Nx graph and `defaultBase: main`.
 

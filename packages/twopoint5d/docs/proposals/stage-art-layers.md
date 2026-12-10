@@ -82,8 +82,8 @@ Where the build left the first draft:
 - the art takes its first load of a store item through `store.acquireAsync()`, then follows the
   item with `store.on()` and lets the lease go: one hold while it lives (§5.5);
 - the module holds files beyond the draft's list — `ArtLayer.ts`, `artPose.ts`, `artOptions.ts`,
-  `loadArtSource.ts`, `loadLayerFiles.ts` and the fixtures —; `stage-art` imports `vertex-objects`, to write the
-  rotation and the fade into their buffers without allocation, and from `stage` no
+  `loadArtSource.ts`, `loadLayerFiles.ts` and the fixtures —; `stage-art` imports `vertex-objects`,
+  to write the rotation and the fade into their buffers without allocation, and from `stage` no
   `OrthographicProjection`; `DynamicAtlas` shares its shelf packing with a dry run, `packsInto()`;
   the allocation case of `animationFrameAt()` sits beside its module, in
   `src/texture/hot-path-allocations.spec.ts` (§6, §11.1);
@@ -699,8 +699,9 @@ const art = new StageArt(
   layer of its own. A numbered strip `steam#0.png` … `steam#7.png` is the same with numbers, from 0
   to 65534 — a layer holds at most 65535 frames, as many as an Aseprite sprite; a higher number is a
   problem of its layer, and the frame is left out; over all layers an art holds at most 1 048 576
-  numbered frames (§3.8) —; its `#` goes out as `%23`, which a server has to decode — the Vite dev server answers such a name with
-  a 404, so a strip named `steam.png`, `steam-1.png` … `steam-7.png` serves there.
+  numbered frames (§3.8) —; its `#` goes out as `%23`, which a server has to decode — the Vite dev
+  server answers such a name with a 404, so a strip named `steam.png`, `steam-1.png` … `steam-7.png`
+  serves there.
 - **Depth in the name.** `<layer>@<depth>` — `window@600.png` — gives the layer a depth in artwork
   pixels; a negative one is written `@-120`. A layer renamed in the paint tool keeps its depth with
   its name.

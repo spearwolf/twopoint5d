@@ -245,8 +245,8 @@ const wrongShapeError = (resource: TextureResource, property: string): TypeError
 
 // What the class of a shape reaches of the base: the signals of the base its inputs and effects
 // read and write, and the parts of the load bookkeeping a shape takes part in. The base builds it
-// once in its constructor and keeps it under the key `shapeContext` of `internals.ts`, which is
-// not in `public-api.ts`: nothing outside `src/texture/` reaches it.
+// once in its constructor and keeps it under the key `shapeContext` of `internals.ts`, which is not
+// in `public-api.ts`, so that nobody outside `src/texture/` can name it.
 interface ShapeContext {
   readonly imageUrl: Signal<string | undefined>;
   readonly imageCoords: Signal<TextureCoords | undefined>;

@@ -26,6 +26,8 @@ function helperNodes(...roots) {
   const found = [];
   for (const root of roots) {
     for (const child of root.children) {
+      // destructured: `userData` is an index signature, and the direct `child.userData.isHelper`
+      // would trip `noPropertyAccessFromIndexSignature`
       const {isHelper} = child.userData;
       if (isHelper) found.push(child);
     }

@@ -280,8 +280,9 @@ done: the change is made, the errors come after it.
 `project()` on a cache hit runs every frame for DOM markers and allocates nothing
 (`hot-path-allocations.picking.spec.ts`). The key is no string: a copy of the 32 matrix numbers, the
 view size, a flag per target and the anchor positions, compared number by number. A miss raycasts
-and allocates what three's raycaster allocates; it comes when something changed. `pick()` runs per
-pointer event and may allocate.
+and allocates what three's raycaster allocates; it comes when something changed. A miss keeps as
+many entries as it answers: where more targets come into view than at the last miss, it builds
+entries for them anew. `pick()` runs per pointer event and may allocate.
 
 ## 7. Specs
 

@@ -1,9 +1,9 @@
 // The verify mode of a `StageDirector` that draws on demand: a safety net for a building block that
 // forgets to report a change. After a drawn frame it draws every live layer into a small target of
 // its own and reads it back as the reference; in a frame the pacer skipped it draws the layers anew
-// and compares, and a layer that changed warns once while it stays live. The director keeps its layers and its draw of a
-// stage off screen, and reaches them through a host. This module is not in `public-api.ts`: only
-// `StageDirector.ts` reaches it.
+// and compares, and a layer that changed warns once while it stays live. The director keeps its
+// layers and its draw of a stage off screen, and reaches them through a host. This module is not in
+// `public-api.ts`: only `StageDirector.ts` reaches it.
 
 import {Color, RenderTarget, type WebGPURenderer} from 'three/webgpu';
 import {describeValue} from '../utils/describeValue.js';

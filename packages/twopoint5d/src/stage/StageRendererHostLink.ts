@@ -66,7 +66,10 @@ export class StageRendererHostLink {
     this.#holder = parent;
   }
 
-  /** Sends `OnAddToParent` from the renderer, once it has joined a parent renderer; what a listener throws goes into `errors`. */
+  /**
+   * Sends `OnAddToParent` from the renderer once it has joined its holder — a parent renderer or a
+   * host; what a listener throws goes into `errors`.
+   */
   announceJoin(errors: unknown[]): void {
     try {
       emitStrict(this.#owner, OnAddToParent);

@@ -590,8 +590,9 @@ it does not write; `rewriteText(sprites, glyphs, font, '')` frees them all and e
 
 ### 5.4 Refusals of `writeText()`, `rewriteText()` and `layoutText()`
 
-- sprites whose kind lacks `InstancePosition`, `QuadSize` or `AtlasFrame` (checked by identity of
-  the features) — a `TypeError` before a sprite is created:
+- sprites whose kind lacks `InstancePosition`, `QuadSize` or `AtlasFrame` (checked by the `name` of
+  each feature, as `requires` does: a copy such as `defineFeature({...QuadSize})` counts) — a
+  `TypeError` before a sprite is created:
   `writeText: the sprites lack the features QuadSize, AtlasFrame — writeText() writes the position, the size and the frame of every glyph; build the kind with InstancePosition, QuadSize and AtlasFrame, as TexturedSpriteKind does`;
 - a pool that runs full: the sprites created so far are freed again, and a `RangeError` names the
   count —
@@ -601,8 +602,8 @@ it does not write; `rewriteText(sprites, glyphs, font, '')` frees them all and e
   the sprites created so far are freed again;
 - `scale`, `lineHeight` and `maxWidth` that are no finite number above 0, `x`, `y`, `z` and
   `letterSpacing` that are no finite number — a `RangeError` —, an `align` that is none of the
-  three, a `fallback` that is no single char or no glyph of the font — a `TypeError` —, each naming the
-  option and its value:
+  three, a `fallback` that is no single char or no glyph of the font — a `TypeError` —, each naming
+  the option and its value:
   `layoutText: lineHeight must be a finite number above 0, got 0`;
 - `null` for any of these options, refused as the value it is — an option left out or `undefined`
   takes its default —, and options that are no object — `null`, an array — a `TypeError`:

@@ -383,9 +383,11 @@ CameraRig.across(transition, {to: camB, anchors: [cityMarkerOnMap, cityOrigin]})
   (`{manual: true}`, `transition.progress = t`) flies the camera along with it — a scroll can drive
   picture and camera with one number. `reverse()` flies it back.
 - Anchors with a scale carry it: a marker on a map in the world of a city scales position, near,
-  far, focus and the height of an orthographic view. Anchors scaled unevenly — the column lengths
-  of `M` (§4.7) apart by more than `1e-6` of the largest —, mirrored against each other or of a
-  zero scale are refused.
+  far, focus and the height of an orthographic view. Anchors scaled unevenly — the column lengths of
+  `M` (§4.7) apart by more than `1e-6` of the largest —, mirrored against each other or of a zero
+  scale are refused. Anchors that come to stand without a scale between them, or mirrored, during
+  the flight carry the shot as they stood in the last frame with a usable one, with one warning per
+  flight; anchors that become uneven then count by the mean of their three axes.
 - `focus` is a distance in the world of `from`; the scale of the anchors carries it into `to`.
 
 ### 3.6 `CameraProjection`
@@ -686,27 +688,26 @@ and places what it takes back (§6).
   Each camera target gets a projection of its own, so an overtaking move cannot re-place the old
   rest with the new source. The look of the current pose lies on top, so a drag-look works on a
   followed camera as well.
-- **A projection:** the rig lets a copy of the same class compute the view for the container of
-  the stage and place a base camera of its kind into a rest of its own — at the start of the move,
-  again where the container changed, and in every resolve where the projection has `needsPlacement()`, so a
-  `CameraProjection` whose source moves is met where it is now (`followTarget()` of
-  `CameraPlacement` in `src/stage/cameraPlacement.ts`). The rig places
-  such a projection rather than asking `needsPlacement()` first: once the rig had followed cameras
-  of both kinds, the ask cost 16 bytes per call where it answered `false`, the placement none —
-  measured by the allocation spec under V8's inlining of the moment. A projection with an
-  expensive `updateCamera()` pays it in every resolve. A target that is the projection of the stage
-  is the stage's to place. The copy (`placementOf()` of `CameraPlacement` in
-  `src/stage/cameraPlacement.ts`, one per rig and original, kept in a
-  `WeakMap`) takes over the specs and the plane or the source of the original before every
+- **A projection:** the rig lets a copy of the same class compute the view for the container of the
+  stage and place a base camera of its kind into a rest of its own — at the start of the move, again
+  where the container changed, and in every resolve where the projection has `needsPlacement()`, so
+  a `CameraProjection` whose source moves is met where it is now (`followTarget()` of
+  `CameraPlacement` in `src/stage/cameraPlacement.ts`). The rig places such a projection rather than
+  asking `needsPlacement()` first: once the rig had followed cameras of both kinds, the ask cost 16
+  bytes per call where it answered `false`, the placement none — measured by the allocation spec
+  under V8's inlining of the moment. A projection with an expensive `updateCamera()` pays it in
+  every resolve. A target that is the projection of the stage is the stage's to place. The copy
+  (`placementOf()` of `CameraPlacement` in `src/stage/cameraPlacement.ts`, one per rig and original,
+  kept in a `WeakMap`) takes over the specs and the plane or the source of the original before every
   placement, but neither its view nor the memory of `CameraProjection#needsPlacement()`: a
   projection that is the one of another stage as well keeps that stage's view, and a
   `CameraProjection` of another stage still answers its own stage that its source moved. It is made
   for the three classes of the library alone, recognized by their prototype — a subclass may carry
-  overrides a copy of the base class would lose —; a projection of a class of its own the rig
-  places itself, since `IProjection` offers no way to compute a view without setting it. On arrival
-  the rig assigns `stage.projection` — the original —; the projection then is the one whose rest
-  the camera stands on, and nothing jumps. A move started without a view places its
-  target when the view arrives, and ends there as a jump.
+  overrides a copy of the base class would lose —; a projection of a class of its own the rig places
+  itself, since `IProjection` offers no way to compute a view without setting it. On arrival the rig
+  assigns `stage.projection` — the original —; the projection then is the one whose rest the camera
+  stands on, and nothing jumps. A move started without a view places its target when the view
+  arrives, and ends there as a jump.
 - A target that is refused — a projection that throws in its placement, a lens change without a
   focus — refuses the move before the rig changed anything: the target rest is placed into a fresh
   rest first.

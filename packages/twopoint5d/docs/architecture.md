@@ -143,37 +143,36 @@ setter of more than sixteen values.
 textures with a given set of options, named as texture classes — filters, anisotropy,
 `flipY`, mipmaps, color space and wrap —, which a `TextureStore` catalog names per item.
 
-`TextureStore` with its `TextureResource`s is the way to load textures, atlases and tile
-sets: a catalog names the resources, every image is fetched once however many resources
-name it, every resource counts the subscriptions that hold it, and `getAsync()` and
-`on()` hand out what it builds; `acquireAsync()` does as `getAsync()` and holds the resource
-until its lease is released. A resource is an `ImageTextureResource`, a `TileSetTextureResource`
-or an `AtlasTextureResource` by its shape, each with the inputs of that shape alone, on the base
-`TextureResource`; the store hands out their union, `AnyTextureResource`, which `type` narrows.
-The base lives in `textureResourceBase.ts` and each shape in a module of its own,
-`ImageTextureResource.ts`, `TileSetTextureResource.ts` and `AtlasTextureResource.ts`; a shape
-reaches the signals and the load bookkeeping of the base through the key `shapeContext` of
-`internals.ts`. `TextureResource.ts` brings the four together and is the one module the rest of the
-library imports them from: it hands the base the classes of its shapes, which `fromImage()`,
-`fromTileSet()` and `fromAtlas()` build, since the base cannot import the classes that extend it.
-That call runs as the module loads, and so do the statements with which the module of each
-shape refuses the inputs of the other shapes on its class; `sideEffects` of the package
-names all four modules (§1).
-`TextureStore.ts` keeps the catalog, the lifecycle of the store and its public methods, and
-hands the rest to modules beside it: `checkTextureStoreData.ts` checks the json of a catalog,
-`loadCatalog.ts` fetches it, `writeCatalogItems.ts` writes the items of a `parse()` into their
-resources, and `TextureStoreSubscriptions.ts` runs the subscriptions of `on()`, `getAsync()` and
-`acquireAsync()`, which follow the resource of an id from instance to instance through
-`ResourceFollower.ts`. Each of them reaches the store only through what the store hands it.
-`TexturePackerJson` reads the TexturePacker formats, JSON Hash and JSON Array, rotated frames
-included. `FrameBasedAnimations` turns a sequence of atlas frames into the
-timing data the `AnimatedFrames` sprite feature reads. `AtlasFrameTable` lays frames of an atlas
-into a uniform array, and `sampleAtlasFrame()` samples one of them per fragment in a `NodeMaterial`
-of one's own — a repeated frame on a mesh — the first TSL of this layer. `DynamicAtlas` packs frames
-drawn at run time onto the shelves of a canvas and hands out a `CanvasTexture` of it and an ordinary
-`TextureAtlas` of its frames; `textureFor(filter)` hands out a second texture of the same canvas
-with the other filter, owned by the atlas as the first is. The guide of the layer is
-[`docs/textures.md`](./textures.md).
+`TextureStore` with its `TextureResource`s is the way to load textures, atlases and tile sets: a
+catalog names the resources, every image is fetched once however many resources name it, every
+resource counts the subscriptions that hold it, and `getAsync()` and `on()` hand out what it builds;
+`acquireAsync()` does as `getAsync()` and holds the resource until its lease is released. A resource
+is an `ImageTextureResource`, a `TileSetTextureResource` or an `AtlasTextureResource` by its shape,
+each with the inputs of that shape alone, on the base `TextureResource`; the store hands out their
+union, `AnyTextureResource`, which `type` narrows. The base lives in `textureResourceBase.ts` and
+each shape in a module of its own, `ImageTextureResource.ts`, `TileSetTextureResource.ts` and
+`AtlasTextureResource.ts`; a shape reaches the signals and the load bookkeeping of the base through
+the key `shapeContext` of `internals.ts`. `TextureResource.ts` brings the four together and is the
+one module the rest of the library imports them from: it hands the base the classes of its shapes,
+which `fromImage()`, `fromTileSet()` and `fromAtlas()` build, since the base cannot import the
+classes that extend it. That call runs as the module loads, and so do the statements with which the
+module of each shape refuses the inputs of the other shapes on its class; `sideEffects` of the
+package names all four modules (§1). `TextureStore.ts` keeps the catalog, the lifecycle of the store
+and its public methods, and hands the rest to modules beside it: `checkTextureStoreData.ts` checks
+the json of a catalog, `loadCatalog.ts` fetches it, `SharedImageCache.ts` fetches each image url
+once for the resources that want it, `atlasAdapters.ts` picks the adapter that reads the atlas json
+of an item, `writeCatalogItems.ts` writes the items of a `parse()` into their resources, and
+`TextureStoreSubscriptions.ts` runs the subscriptions of `on()`, `getAsync()` and `acquireAsync()`,
+which follow the resource of an id from instance to instance through `ResourceFollower.ts`. Each of
+them reaches the store only through what the store hands it. `TexturePackerJson` reads the
+TexturePacker formats, JSON Hash and JSON Array, rotated frames included. `FrameBasedAnimations`
+turns a sequence of atlas frames into the timing data the `AnimatedFrames` sprite feature reads.
+`AtlasFrameTable` lays frames of an atlas into a uniform array, and `sampleAtlasFrame()` samples one
+of them per fragment in a `NodeMaterial` of one's own — a repeated frame on a mesh — the first TSL
+of this layer. `DynamicAtlas` packs frames drawn at run time onto the shelves of a canvas and hands
+out a `CanvasTexture` of it and an ordinary `TextureAtlas` of its frames; `textureFor(filter)` hands
+out a second texture of the same canvas with the other filter, owned by the atlas as the first is.
+The guide of the layer is [`docs/textures.md`](./textures.md).
 
 ### `display/`
 
@@ -227,31 +226,29 @@ plane, and its optional `needsPlacement()` lets `Stage2D#updateFrame()` place th
 frame in which the source moved. A stage emits `OnStageCameraPlaced` after every placement of its
 camera by the projection.
 
-`CameraRig` moves the camera of a stage: to a pose in the frame of the projection, to
-another projection, to a camera or an `Object3D` it then locks on to, along a track set by
-`lerp()`, and between a perspective and an orthographic lens as a dolly zoom; its `step()` is
-a frame step that answers a `Motion`. It takes over the camera through an internal driver
-hook, `StageCameraDriver` and `Stage2DInternals` in `Stage2D.ts`: while a rig is attached,
-`stage.camera` is the rig's, and the stage hands each placement to it — the projection
-places a base camera of the rig (`placeBase()`), `OnStageCameraPlaced` goes out, the rig
-composes its shot over that base (`compose()`), and it writes its camera in every
-`updateFrame()` before `OnStageUpdateFrame` (`write()`). The rig is the only writer of its
-camera it listens to: it keeps its state in fields and never reads the camera back. Its
-parts are internal files beside `CameraRig.ts` — `cameraPose.ts` (reading a pose),
-`cameraShot.ts` (the resolved camera state, its blend and its write), `cameraRest.ts` (the
-rest and the frame a projection gives), `cameraTarget.ts` (cameras and objects as
-targets), `cameraTrack.ts` (tracks), `cameraSpring.ts` (the critically damped spring of a
-track and a lock-on), `cameraLift.ts` (the lift of `reframe()` on its clock),
-`cameraPlacement.ts` (the placement of the projections a key or a target names — copies of
-the projections of the library, the base camera, the kind of a projection of a class of its
-own), `lensChange.ts` (the dolly zoom), and `cameraPrecompile.ts` (the queue of
-`precompile()` per renderer and its compile with the camera of the other kind) —, all of
-them but `cameraPrecompile.ts`, which runs outside the frame, free of allocations on the frame
-path, which `hot-path-allocations.camera-rig.spec.ts` holds them to. `CameraRig.across()` flies the cameras of two rigs through a transition of a
-`StageDirector` (`CameraFlight.ts`): the flight reads the transition, which answers whether
-a layer is frozen and which source it kept through `StageTransitionInternals` and its host,
-so the director keeps no reference to a rig. The proposal is
-[`proposals/camera-rig.md`](./proposals/camera-rig.md).
+`CameraRig` moves the camera of a stage: to a pose in the frame of the projection, to another
+projection, to a camera or an `Object3D` it then locks on to, along a track set by `lerp()`, and
+between a perspective and an orthographic lens as a dolly zoom; its `step()` is a frame step that
+answers a `Motion`. It takes over the camera through an internal driver hook, `StageCameraDriver`
+and `Stage2DInternals` in `Stage2D.ts`: while a rig is attached, `stage.camera` is the rig's, and
+the stage hands each placement to it — the projection places a base camera of the rig
+(`placeBase()`), `OnStageCameraPlaced` goes out, the rig composes its shot over that base
+(`compose()`), and it writes its camera in every `updateFrame()` before `OnStageUpdateFrame`
+(`write()`). The rig is the only writer of its camera it listens to: it keeps its state in fields
+and never reads the camera back. Its parts are internal files beside `CameraRig.ts` —
+`cameraPose.ts` (reading a pose), `cameraShot.ts` (the resolved camera state, its blend and its
+write), `cameraRest.ts` (the rest and the frame a projection gives), `cameraTarget.ts` (cameras and
+objects as targets), `cameraTrack.ts` (tracks), `cameraSpring.ts` (the critically damped spring of a
+track and a lock-on), `cameraLift.ts` (the lift of `reframe()` on its clock), `cameraPlacement.ts`
+(the placement of the projections a key or a target names — copies of the projections of the
+library, the base camera, the kind of a projection of a class of its own), `lensChange.ts` (the
+dolly zoom), and `cameraPrecompile.ts` (the queue of `precompile()` per renderer and its compile
+with the camera of the other kind). All of them but `cameraPrecompile.ts`, which runs outside the
+frame, are free of allocations on the frame path; `hot-path-allocations.camera-rig.spec.ts` holds
+them to that. `CameraRig.across()` flies the cameras of two rigs through a transition of a
+`StageDirector` (`CameraFlight.ts`): the flight reads the transition, which answers whether a layer
+is frozen and which source it kept through `StageTransitionInternals` and its host, so the director
+keeps no reference to a rig. The proposal is [`proposals/camera-rig.md`](./proposals/camera-rig.md).
 
 A `postProcess` gives a stage an effect of its own: a `StagePostProcess`
 builds the node the stage draws over its scene pass, as a layer of a director, under a composing
@@ -356,16 +353,16 @@ What lies under a point of the screen, for a mouse, a finger and a keyboard focu
 `PickRegistry` keeps the pick targets of the stages of a page — an anchor, hit objects, a label, a
 place in the focus order — and the occluders of each stage. `pick()` casts a ray from the camera of
 a stage, or of the top layer of a `StageDirector` that takes the pick, against the hit objects and
-the occluders, and then looks for the nearest anchor within a square of `tolerancePx`;
-`pickAsync()` picks sprite targets on the GPU through a `SpritePicker` of `sprites/`; `project()`,
+the occluders, and then looks for the nearest anchor within a square of `tolerancePx`; `pickAsync()`
+picks sprite targets on the GPU through a `SpritePicker` of `sprites/`; `project()`,
 `screenBounds()` and `focusOrder()` give DOM markers, a focus cycle and screen readers what they
 need. The registry owns nothing it is handed and holds a stage only while a target or occluders of
-it are registered; after every change it emits `OnPickTargetsChanged` of `src/events.ts`. The
-module imports `sprites/`, `stage/`, `utils/` and `src/events.ts`; nothing else in the library
-imports it, and `events.ts` names `PickRegistry` through `import type` alone.
-`src/picking/hot-path-allocations.picking.spec.ts` holds `project()` of an unchanged scene free of
-allocations. The guide is the section [Pointing at things](./stages.md#pointing-at-things) of
-`docs/stages.md`.
+it are registered, and a camera only during a call that aims through it; after every change it emits
+`OnPickTargetsChanged` of `src/events.ts`. The module imports `sprites/`, `stage/`, `utils/` and
+`src/events.ts`; nothing else in the library imports it, and `events.ts` names `PickRegistry`
+through `import type` alone. `src/picking/hot-path-allocations.picking.spec.ts` holds `project()` of
+an unchanged scene free of allocations. The guide is the section [Pointing at
+things](./stages.md#pointing-at-things) of `docs/stages.md`.
 
 ### `text/`
 
@@ -397,13 +394,13 @@ the item for its reloads, and has `loadLayerFiles.ts` fetch, decode, trim and pa
 what it reads it hands to `StageArt`, which writes it into the layers. `artLayout.ts` maps artwork
 pixels into the frame of the mesh, works out the depth compensation `k = (D + δ) / D` under a
 `ParallaxProjection`, and turns the mesh into the plane through `ProjectionPlane#applyRotation()`.
-`StageArt` keeps the pose of every layer in a `Float64Array`, writes a sprite only where a field changed — the rotation and the
-fade straight into their buffers —, and sorts the stack in two stable passes of `sortBy()`,
-`artOrder` and then `z`. `ArtLayer` is the handle of a layer; `artTrack()` and `rampAt()` are pure
-functions of time over the shared easing of `utils/`, and `animationFrameAt()`, which
-`ArtLayer#frameAt()` calls, lives in `texture/` beside `FrameBasedAnimations`. The module imports
-`sprites/`, `texture/`, `vertex-objects/` and `utils/`, and from `stage/` only `ProjectionPlane`,
-`IProjection` and `ParallaxProjection`; nothing else in the library imports it.
+`StageArt` keeps the pose of every layer in a `Float64Array`, writes a sprite only where a field
+changed — the rotation and the fade straight into their buffers —, and sorts the stack in two stable
+passes of `sortBy()`, `artOrder` and then `z`. `ArtLayer` is the handle of a layer; `artTrack()` and
+`rampAt()` are pure functions of time over the shared easing of `utils/`, and `animationFrameAt()`,
+which `ArtLayer#frameAt()` calls, lives in `texture/` beside `FrameBasedAnimations`. The module
+imports `sprites/`, `texture/`, `vertex-objects/` and `utils/`, and from `stage/` only
+`ProjectionPlane`, `IProjection` and `ParallaxProjection`; nothing else in the library imports it.
 `src/stage-art/hot-path-allocations.stage-art.spec.ts` holds its hot paths free of allocations. The
 guide is [`docs/stage-art.md`](./stage-art.md).
 
