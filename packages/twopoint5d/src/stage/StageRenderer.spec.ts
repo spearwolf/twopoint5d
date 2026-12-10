@@ -1377,6 +1377,60 @@ describe('StageRenderer', () => {
       expect(inner.renderTo).not.toHaveBeenCalled();
     });
 
+    it('a move of a child from one renderer to another sends OnRemoveFromParent at the child, OnStageRemoved at the renderer it leaves, OnStageAdded at the one it joins and OnAddToParent at the child, each with the holder of that moment', () => {
+      const a = new StageRenderer();
+      const b = new StageRenderer();
+      const child = new StageRenderer(a);
+      const log: string[] = [];
+      const holder = () => (child.parent === a ? 'a' : child.parent === b ? 'b' : 'none');
+      on(child, OnRemoveFromParent, () => log.push(`OnRemoveFromParent at the child, parent ${holder()}`));
+      on(a, OnStageRemoved, () => log.push(`OnStageRemoved at a, parent ${holder()}`));
+      on(b, OnStageAdded, () => log.push(`OnStageAdded at b, parent ${holder()}`));
+      on(child, OnAddToParent, () => log.push(`OnAddToParent at the child, parent ${holder()}`));
+
+      b.add(child);
+
+      expect(log).toEqual([
+        'OnRemoveFromParent at the child, parent none',
+        'OnStageRemoved at a, parent none',
+        'OnStageAdded at b, parent b',
+        'OnAddToParent at the child, parent b',
+      ]);
+    });
+
+    it('remove() of a child sends OnStageRemoved at the renderer while the child still names it, then OnRemoveFromParent at the child, which names none, each once', () => {
+      const a = new StageRenderer();
+      const child = new StageRenderer(a);
+      const log: string[] = [];
+      const holder = () => (child.parent === a ? 'a' : 'none');
+      on(a, OnStageRemoved, () => log.push(`OnStageRemoved at a, parent ${holder()}`));
+      on(child, OnRemoveFromParent, () => log.push(`OnRemoveFromParent at the child, parent ${holder()}`));
+
+      a.remove(child);
+
+      expect(log).toEqual(['OnStageRemoved at a, parent a', 'OnRemoveFromParent at the child, parent none']);
+    });
+
+    it('a renderer that moves from one host to another has given the first its subscriptions back before OnRemoveFromParent, and names the second before OnAddToParent', () => {
+      const first = makeHost();
+      const second = makeHost();
+      const sr = new StageRenderer(first);
+      const log: string[] = [];
+      on(sr, OnRemoveFromParent, () =>
+        log.push(
+          `OnRemoveFromParent: ${first._unsubs} unsubscribes at the first host, parent ${sr.parent === undefined ? 'none' : 'set'}`,
+        ),
+      );
+      on(sr, OnAddToParent, () => log.push(`OnAddToParent: parent ${sr.parent === second ? 'the second host' : 'another'}`));
+
+      sr.attach(second);
+
+      expect(log).toEqual([
+        'OnRemoveFromParent: 2 unsubscribes at the first host, parent none',
+        'OnAddToParent: parent the second host',
+      ]);
+    });
+
     it('attach() moves a renderer from one host to another', () => {
       const hostA = makeHost();
       const hostB = makeHost();

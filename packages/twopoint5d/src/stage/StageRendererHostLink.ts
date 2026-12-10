@@ -1,11 +1,16 @@
 // The holder of a `StageRenderer` — a host whose frame and resize it subscribes to, or a parent
-// renderer that drives it — and the subscriptions at a host, together with the size a host hands
-// in as the renderer subscribes. The events of a move (`OnRemoveFromParent`, `OnAddToParent`) are
-// the renderer's own to send. This module is not in `public-api.ts`: only `StageRenderer.ts`
-// reaches it.
+// renderer that drives it — and every move between holders: the subscriptions at a host, together
+// with the size a host hands in as the renderer subscribes, the events of a move
+// (`OnRemoveFromParent`, `OnAddToParent`), the `remove()` through which a parent renderer lets go,
+// and the two hooks a subclass hangs on a move (`watcher`, `parentGuard`). The parent's side of a
+// nested renderer — the list of its stages — stays with `StageRenderer#add()` and `#remove()`. This
+// module is not in `public-api.ts`: only `StageRenderer.ts` reaches it.
 
+import {emitStrict} from '@spearwolf/eventize';
+import {OnAddToParent, OnRemoveFromParent} from '../events.js';
 import type {IStageRendererHost, StageRendererHostUnsubscribe} from './IStageRendererHost.js';
 import type {StageRenderer, StageRendererParentType} from './StageRenderer.js';
+import {StageRendererDrawInternals} from './StageRendererDraw.js';
 import {StageRendererInternals} from './StageRendererTargets.js';
 
 /** @internal */
@@ -16,13 +21,16 @@ export class StageRendererHostLink {
 
   // the subscriptions #addToHost() took at the host that drives the renderer. When the
   // host refuses one of them, #addToHost() gives back at once what the host handed out;
-  // otherwise leave(), called by StageRenderer#removeFromParent(), gives them up before
-  // OnRemoveFromParent goes out, and no listener of OnRemoveFromParent does: a listener that
-  // disposes the renderer takes every listener with it that the event has not reached yet
+  // otherwise leave() gives them up before OnRemoveFromParent goes out, and no listener of
+  // OnRemoveFromParent does: a listener that disposes the renderer takes every listener with it
+  // that the event has not reached yet
   #hostSubscriptions: StageRendererHostUnsubscribe[] = [];
 
   /** Told of every join of a host and every leave, see `StageRendererInternals.watchHost()`. */
   watcher?: (host: IStageRendererHost | undefined) => void;
+
+  /** Asked by `add()` of a parent before the renderer moves; see `StageRendererInternals.guardParent()`. */
+  parentGuard?: (parent: StageRenderer) => void;
 
   constructor(owner: StageRenderer) {
     this.#owner = owner;
@@ -34,19 +42,23 @@ export class StageRendererHostLink {
   }
 
   /**
-   * Makes `host` the holder and subscribes to its resize and frame; answers whether the host took
-   * its subscriptions. What the host or a stage that refuses its size throws goes into `errors`.
+   * Makes `host` the holder, subscribes to its resize, frame and restart, and sends `OnAddToParent`
+   * once the host holds the renderer. A host that refuses a subscription holds nothing of it and is
+   * no holder; a listener of the size the host handed in that disposes the renderer or gives it
+   * another holder ends the join before `OnAddToParent`. What the host, a stage that refuses the
+   * size or a listener throws goes into `errors`.
    */
-  joinHost(host: IStageRendererHost, errors: unknown[]): boolean {
+  joinHost(host: IStageRendererHost, errors: unknown[]): void {
     this.#holder = host;
-    if (this.#addToHost(host, errors)) {
-      // a listener of the size the host handed in can have given the renderer another holder
-      if (this.#holder === host) this.watcher?.(host);
-      return true;
+    if (!this.#addToHost(host, errors)) {
+      // a host that refused a subscription does not hold this renderer
+      this.#holder = undefined;
+      return;
     }
-    // a host that refused a subscription does not hold this renderer
-    this.#holder = undefined;
-    return false;
+    // a listener of the size the host handed in can have disposed the renderer or given it another
+    // holder: the join ends there, and OnAddToParent is that holder's to send
+    if (this.#holder === host) this.watcher?.(host);
+    if (!this.#owner.isDisposed && this.#holder === host) this.announceJoin(errors);
   }
 
   /** Makes `parent` the holder: a parent renderer drives its child from its own frame, and nothing is subscribed. */
@@ -54,24 +66,53 @@ export class StageRendererHostLink {
     this.#holder = parent;
   }
 
+  /** Sends `OnAddToParent` from the renderer, once it has joined a parent renderer; what a listener throws goes into `errors`. */
+  announceJoin(errors: unknown[]): void {
+    try {
+      emitStrict(this.#owner, OnAddToParent);
+    } catch (error) {
+      errors.push(error);
+    }
+  }
+
   /**
-   * Lets go of the holder and gives up every subscription at a host; answers the holder that was
-   * let go of, `undefined` for none. What an unsubscribe throws goes into `errors`.
+   * Lets go of the holder: gives up every subscription at a host, tells the watcher, sends
+   * `OnRemoveFromParent` and has a parent renderer let go through its `remove()`. What an
+   * unsubscribe, a listener or that `remove()` throws goes into `errors`. Answers whether the
+   * renderer is free to join a holder now — neither disposed nor given another holder by a listener
+   * of the move out; with no holder to leave, whether it is not disposed.
    */
-  leave(errors: unknown[]): StageRendererParentType | undefined {
+  leave(errors: unknown[]): boolean {
     const holder = this.#holder;
-    if (holder == null) return undefined;
+    if (holder != null) {
+      // cleared before the event goes out and before the parent hears about it: a remove() coming
+      // back in from the other side finds nothing left to detach, and so the recursion between the
+      // two halves — this one and the `remove()` of a renderer that held this one — stops after one
+      // pass
+      this.#holder = undefined;
 
-    // cleared before the event goes out and before the parent hears about it: a remove()
-    // coming back in from the other side finds nothing left to detach
-    this.#holder = undefined;
+      // the host lets go before anyone hears of the move, so a listener that disposes this
+      // renderer or gives it another holder finds it off the old host already
+      this.#unsubscribeFromHost(errors);
+      this.watcher?.(undefined);
 
-    // the host lets go before anyone hears of the move, so a listener that disposes this
-    // renderer or gives it another holder finds it off the old host already
-    this.#unsubscribeFromHost(errors);
-    this.watcher?.(undefined);
+      // every listener hears it, even behind one that throws. The error goes to the caller
+      // once its call has run to its end
+      try {
+        emitStrict(this.#owner, OnRemoveFromParent);
+      } catch (error) {
+        errors.push(error);
+      }
 
-    return holder;
+      if (StageRendererDrawInternals.isStageRenderer(holder)) {
+        try {
+          holder.remove(this.#owner);
+        } catch (error) {
+          errors.push(error);
+        }
+      }
+    }
+    return !this.#owner.isDisposed && this.#holder === undefined;
   }
 
   // gives up every subscription booked at the host. Each handle is asked on its own,

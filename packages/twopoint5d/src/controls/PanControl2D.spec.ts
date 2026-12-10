@@ -96,7 +96,7 @@ describe('PanControl2D', () => {
       getBoundingClientRect: () => ({left: 0, top: 0}),
     };
     doc = Object.assign(new EventTarget(), {head: {}, body});
-    // pinnedRootOf() asks the root for its root node and falls back to the head of its document
+    // pinnedRootOf() in PanCursorRule.ts asks the root for its root node and falls back to the head of its document
     Object.assign(doc.head, {getRootNode: () => doc, ownerDocument: {head: doc.head}});
     win = new EventTarget();
 
@@ -190,6 +190,23 @@ describe('PanControl2D', () => {
         'PanControl2D: cursorPanStyle 5 is not a value of the CSS property cursor in this browser; the write is refused',
         'PanControl2D: cursorPanStyle "grabby" is not a value of the CSS property cursor in this browser; the write is refused',
       ]);
+    });
+  });
+
+  describe('the cursor rule', () => {
+    it("a write from '' to 'auto' retains the rule both share before it gives it back", () => {
+      const control = makeControl({cursorPanStyle: ''});
+      const retain = vi.mocked(Stylesheets.retainRule);
+      const release = vi.mocked(Stylesheets.releaseRule);
+      retain.mockClear();
+      release.mockClear();
+
+      control.cursorPanStyle = 'auto';
+
+      expect(retain).toHaveBeenCalledExactlyOnceWith('PanControl2D-auto', 'cursor: auto', doc.head);
+      expect(release).toHaveBeenCalledExactlyOnceWith('PanControl2D-auto', doc.head);
+      expect(retain.mock.invocationCallOrder[0]).toBeLessThan(release.mock.invocationCallOrder[0]!);
+      expect(control.cursorPanStyle).toBe('auto');
     });
   });
 

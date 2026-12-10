@@ -5,8 +5,6 @@ import type {Color, Node, RenderPipeline, RenderTarget, WebGPURenderer} from 'th
 import {isWebGLRenderer} from '../display/isWebGLRenderer.js';
 import type {DisplayEventProps} from '../display/types.js';
 import {
-  OnAddToParent,
-  OnRemoveFromParent,
   OnStageAdded,
   OnStageAfterCameraChanged,
   OnStageAfterPostProcessChanged,
@@ -134,10 +132,8 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
    */
   name = 'StageRenderer';
 
-  /** The holder of this renderer and the subscriptions at a host that holds it. */
+  /** The holder of this renderer, every move between holders and the subscriptions at a host that holds it. */
   readonly #hostLink = new StageRendererHostLink(this);
-  /** Asked by `add()` of a parent before this renderer moves; see `StageRendererInternals.guardParent()`. */
-  #parentGuard?: (parent: StageRenderer) => void;
 
   #width = 0;
   #height = 0;
@@ -426,49 +422,13 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
     }
 
     const errors: unknown[] = [];
-    this.#removeFromParent(errors);
-    // a listener of the move out can have disposed this renderer or given it another holder: the
-    // move ends here then
-    if (!this.#disposed && this.#hostLink.holder === undefined && parent) {
-      if (this.#hostLink.joinHost(parent, errors)) {
-        // a listener of the size the host handed in can have disposed this renderer or given it
-        // another holder: the join ends there, and OnAddToParent is that holder's to send
-        if (!this.#disposed && this.#hostLink.holder === parent) {
-          try {
-            emitStrict(this, OnAddToParent);
-          } catch (error) {
-            errors.push(error);
-          }
-        }
-      }
-    }
+    // leave() answers whether a listener of the move out left this renderer free to join — neither
+    // disposed nor given another holder; joinHost() sends OnAddToParent once the host holds it
+    if (this.#hostLink.leave(errors) && parent) this.#hostLink.joinHost(parent, errors);
     throwCollected(
       errors,
       'StageRenderer#parent: more than one listener of OnRemoveFromParent, OnStageRemoved and OnAddToParent, subscribe or unsubscribe at a host, or a stage that refused the size of the host threw',
     );
-  }
-
-  #removeFromParent(errors: unknown[]): void {
-    // leave() clears the holder first, so the recursion between the two halves — this one and the
-    // remove() of a renderer that held this one — stops after one pass
-    const parent = this.#hostLink.leave(errors);
-    if (parent == null) return;
-
-    // every listener hears it, even behind one that throws. The error goes to the caller
-    // once its call has run to its end
-    try {
-      emitStrict(this, OnRemoveFromParent);
-    } catch (error) {
-      errors.push(error);
-    }
-
-    if (parent instanceof StageRenderer) {
-      try {
-        parent.remove(this);
-      } catch (error) {
-        errors.push(error);
-      }
-    }
   }
 
   /**
@@ -878,7 +838,7 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
       renderer.#hostLink.watcher = watcher;
     };
     StageRendererInternals.guardParent = (renderer, guard) => {
-      renderer.#parentGuard = guard;
+      renderer.#hostLink.parentGuard = guard;
     };
     StageRendererDrawInternals.renderStage = (owner, stageItem, renderer) => owner.renderStage(stageItem, renderer);
     StageRendererDrawInternals.shouldRenderPass = (owner, child) => owner.shouldRenderPass(child);
@@ -1116,10 +1076,10 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
     // the pass nodes belong to the stages, which this renderer has let go of
     this.#composition.forgetPasses();
 
-    // the parent setter refuses a disposed renderer, so the detach runs on the field itself.
-    // #removeFromParent() gives up the host subscriptions from StageRendererHostLink#joinHost() and
-    // emits OnRemoveFromParent
-    this.#removeFromParent(errors);
+    // the parent setter refuses a disposed renderer, so the detach runs on the link itself: leave()
+    // gives up the host subscriptions, sends OnRemoveFromParent and has a parent renderer let go of
+    // this one
+    this.#hostLink.leave(errors);
 
     this.#pipeline = undefined;
     this.#buildOutputNode = undefined;
@@ -1264,7 +1224,7 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
         }
       }
       // a renderer that takes no parent renderer refuses here, before it leaves its holder
-      stage.#parentGuard?.(this);
+      stage.#hostLink.parentGuard?.(this);
     }
 
     // every stage of a composing renderer hands in its pass node: refused here, the stage would
@@ -1283,11 +1243,10 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
 
     const child = stage instanceof StageRenderer ? stage : undefined;
     if (child) {
-      // a renderer has one holder: a child leaves its host or the renderer that held it
-      child.#removeFromParent(errors);
-      // a listener of the move out can have disposed either renderer or given the child another
-      // holder: this renderer does not take the child in then
-      if (this.#disposed || child.#disposed || child.#hostLink.holder !== undefined) {
+      // a renderer has one holder: a child leaves its host or the renderer that held it. A listener
+      // of the move out can have disposed either renderer or given the child another holder: this
+      // renderer does not take the child in then
+      if (!child.#hostLink.leave(errors) || this.#disposed) {
         throwCollected(errors, ADD_THREW);
         return this;
       }
@@ -1336,13 +1295,7 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
     } catch (error) {
       errors.push(error);
     }
-    if (child) {
-      try {
-        emitStrict(child, OnAddToParent);
-      } catch (error) {
-        errors.push(error);
-      }
-    }
+    if (child) child.#hostLink.announceJoin(errors);
 
     throwCollected(errors, ADD_THREW);
     return this;
@@ -1389,13 +1342,9 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
       // let go of the stage, samples neither any longer. The objects stay, so every texture() node
       // another parent built from them stays valid; three.js allocates the memory again on the next draw.
       this.#releasePassMemoryOf(stage);
-      if (stage instanceof StageRenderer) {
-        if (stage.parent === this) {
-          // the child still names this renderer as its holder; letting go is a move both
-          // sides make, whichever of them started it
-          stage.#removeFromParent(errors);
-        }
-      }
+      // the child still names this renderer as its holder; letting go is a move both sides make,
+      // whichever of them started it
+      if (stage instanceof StageRenderer && stage.parent === this) stage.#hostLink.leave(errors);
       throwCollected(errors, 'StageRenderer#remove(): more than one listener of OnStageRemoved and OnRemoveFromParent threw');
     }
     return this;

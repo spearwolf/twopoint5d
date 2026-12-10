@@ -1,6 +1,5 @@
 import {emit, emitStrict, type EventizedObject, eventize, off, on, type UnsubscribeFunc} from '@spearwolf/eventize';
 
-import {Stylesheets} from '../display/Stylesheets.js';
 import {
   OnPanControl2DHideCursor,
   OnPanControl2DRestoreCursor,
@@ -10,6 +9,7 @@ import {
 import {assertFinite} from '../utils/assertFinite.js';
 import {describeValue} from '../utils/describeValue.js';
 import {InputControlBase} from './InputControlBase.js';
+import {PanCursorRule} from './PanCursorRule.js';
 import {readOption} from './readOption.js';
 
 export interface PanViewState {
@@ -54,25 +54,8 @@ const DEFAULT_KEYS = ['KeyW', 'KeyS', 'KeyA', 'KeyD'] as const;
 // the speed field each of the four keys drives, in the order keys lists them
 const KEYED_SPEED_FIELDS: readonly KeyedSpeedField[] = ['speedNorth', 'speedSouth', 'speedWest', 'speedEast'];
 
-// the rule name is taken from the cursor value, so that controls with different cursors get
-// rules of their own. Every character outside [a-zA-Z0-9-] is written as _<hex>_ — "_" as well —
-// which keeps the encoding injective: url(a.png) and url(a-png) never share a rule
-const cursorRuleName = (cursor: string): string =>
-  `PanControl2D-${cursor.replace(/[^a-zA-Z0-9-]/g, (ch) => `_${ch.charCodeAt(0).toString(16)}_`)}`;
-
-// The root a cursor rule is retained for and given back to: the shadow root or the document that
-// the styleSheetRoot stands for at the retain, pinned down as that shadow root or the head of that
-// document. Stylesheets looks the sheet up from where the root sits at each call, and an element
-// that moves between the retain and the release would lead the release to another sheet
-function pinnedRootOf(root: HTMLElement | ShadowRoot): HTMLElement | ShadowRoot {
-  const node = root.getRootNode();
-  // by property, not by instanceof, so a shadow root of another realm passes as well
-  if ('host' in node && 'adoptedStyleSheets' in node) return node as ShadowRoot;
-  return root.ownerDocument.head;
-}
-
-// by property, not by instanceof, like pinnedRootOf() above: an element of another realm passes
-// as well
+// by property, not by instanceof, as pinnedRootOf() in PanCursorRule.ts does: an element of
+// another realm passes as well
 const isEditableTarget = (target: EventTarget | null | undefined): boolean => {
   if (target == null) return false;
   if ('isContentEditable' in target && target.isContentEditable === true) return true;
@@ -194,13 +177,8 @@ export class PanControl2D extends InputControlBase {
   #cursorPanStyle!: string;
   // Assigned in the constructor through the `keys` setter.
   #keys!: [string, string, string, string];
-  #cursorPanClass?: string;
-  // the rule this control currently holds at Stylesheets, given back when it moves on or is disposed
-  #cursorPanRuleName?: string;
-  // the root that rule was retained for, and the one it goes back to
-  #cursorPanRuleRoot?: HTMLElement | ShadowRoot;
-  #cursorStylesTarget?: HTMLElement;
-  #styleSheetRoot: HTMLElement | ShadowRoot;
+  // the rule behind the cursor while panning, its class and the element that carries the class
+  readonly #cursorRule: PanCursorRule;
   #hideCursorState = HideCursorState.NO;
 
   readonly #pointerTarget: EventTarget;
@@ -338,12 +316,12 @@ export class PanControl2D extends InputControlBase {
 
     // before the cursorPanStyle below: the setter retains the rule, and it has to know by
     // then which root the rule belongs in
-    this.#styleSheetRoot = readOption(options, 'styleSheetRoot', document.head);
+    this.#cursorRule = new PanCursorRule(readOption(options, 'styleSheetRoot', document.head));
 
     this.cursorPanStyle = readOption(options, 'cursorPanStyle', 'none');
     // an option the setter refuses leaves the default standing
-    if (this.#cursorPanClass == null) this.cursorPanStyle = 'none';
-    this.#cursorStylesTarget = readOption(options, 'cursorStylesTarget', document.body);
+    if (this.#cursorRule.className == null) this.cursorPanStyle = 'none';
+    this.#cursorRule.target = readOption(options, 'cursorStylesTarget', document.body);
 
     // before pointerDisabled below: the setter hangs the pointerdown listener on this target
     this.#pointerTarget = readOption(options, 'pointerTarget', document);
@@ -391,33 +369,9 @@ export class PanControl2D extends InputControlBase {
       return;
     }
 
-    const ruleName = cursorRuleName(cursor);
-    const ruleRoot = pinnedRootOf(this.#styleSheetRoot);
-    const cursorPanClass = Stylesheets.retainRule(ruleName, `cursor: ${cursor}`, ruleRoot);
-
-    // the fields change only after retainRule(): one that throws leaves the control on the rule
-    // it holds, and that rule is still the one dispose() gives back
-    const prevClass = this.#cursorPanClass;
-    const prevRuleName = this.#cursorPanRuleName;
-    const prevRuleRoot = this.#cursorPanRuleRoot;
+    // a retainRule() that throws leaves the control on the rule it holds, the getter included
+    this.#cursorRule.retain(cursor, this.#hideCursorState === HideCursorState.YES);
     this.#cursorPanStyle = value;
-    this.#cursorPanRuleName = ruleName;
-    this.#cursorPanRuleRoot = ruleRoot;
-    this.#cursorPanClass = cursorPanClass;
-
-    // the target carries the old class while the cursor is hidden; left there, the restore
-    // would take off the new one and the old one would stay for good
-    const target = this.#cursorStylesTarget;
-    if (this.#hideCursorState === HideCursorState.YES && target && prevClass !== cursorPanClass) {
-      if (prevClass) target.classList.remove(prevClass);
-      target.classList.add(cursorPanClass);
-    }
-
-    // the new rule is taken before the old one is given back: '' and 'auto' share a rule, and
-    // the other way round it would leave the sheet only to be put there again at once
-    if (prevRuleName != null && prevRuleRoot != null) {
-      Stylesheets.releaseRule(prevRuleName, prevRuleRoot);
-    }
   }
 
   // Assigned in the constructor through the `panView` setter, which substitutes a default for a missing state.
@@ -665,9 +619,7 @@ export class PanControl2D extends InputControlBase {
 
   #hideCursor() {
     this.#hideCursorState = HideCursorState.YES;
-    if (this.#cursorPanClass && this.#cursorStylesTarget) {
-      this.#cursorStylesTarget.classList.add(this.#cursorPanClass);
-    }
+    this.#cursorRule.putOnTarget();
     emit(this, OnPanControl2DHideCursor, this);
   }
 
@@ -734,9 +686,7 @@ export class PanControl2D extends InputControlBase {
 
     if (!wasHidden) return;
 
-    if (this.#cursorPanClass && this.#cursorStylesTarget) {
-      this.#cursorStylesTarget.classList.remove(this.#cursorPanClass);
-    }
+    this.#cursorRule.takeOffTarget();
     // every listener hears the restore, even behind one that throws; the call that gave the
     // cursor back throws the error afterwards — one as it is, several as an AggregateError. The
     // state above is reset by now, and the callers (unsubscribe(), the pointerDisabled setter)
@@ -869,11 +819,7 @@ export class PanControl2D extends InputControlBase {
       // after super.dispose(): the cursor class is off the target by then (unsubscribe() restores
       // the cursor), so no element points at a rule that may leave the sheet here. unsubscribe()
       // keeps the rule, because a control that subscribes again still needs it
-      if (this.#cursorPanRuleName != null && this.#cursorPanRuleRoot != null) {
-        Stylesheets.releaseRule(this.#cursorPanRuleName, this.#cursorPanRuleRoot);
-        this.#cursorPanRuleName = undefined;
-        this.#cursorPanRuleRoot = undefined;
-      }
+      this.#cursorRule.release();
 
       // last: the `OnPanControl2DRestoreCursor` above still has to reach the listeners that act on
       // it
