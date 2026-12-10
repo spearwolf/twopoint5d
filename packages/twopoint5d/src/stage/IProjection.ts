@@ -70,6 +70,8 @@ export interface IProjection {
    *
    * @throws {Error} if the projection needs a {@link projectionPlane} and has none, with a message
    * that names the class, the method and the field to set.
+   * @throws {Error} where the projection has no view yet: `OrthographicProjection` and
+   * `ParallaxProjection` before the first {@link updateViewRect} that gave a view with an area.
    */
   createCamera(): Camera;
 
@@ -82,6 +84,8 @@ export interface IProjection {
    * the projection plane.
    * @throws {Error} if the projection needs a {@link projectionPlane} and has none, with a message
    * that names the class, the method and the field to set.
+   * @throws {Error} where the projection has no view yet: `OrthographicProjection` and
+   * `ParallaxProjection` before the first {@link updateViewRect} that gave a view with an area.
    */
   updateCamera(camera: Camera): void;
 

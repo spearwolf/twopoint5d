@@ -185,8 +185,11 @@ export class DirectorVerify {
     const clearAlpha = renderer.getClearAlpha();
     renderer.getClearColor(this.#clearColor);
     renderer.setClearColor(TRANSPARENT_BLACK, 0);
-    renderer.clear(true, true, false);
-    renderer.setClearColor(this.#clearColor, clearAlpha);
+    try {
+      renderer.clear(true, true, false);
+    } finally {
+      renderer.setClearColor(this.#clearColor, clearAlpha);
+    }
   }
 
   /** A draw or read-back failed: that layer is not checked this time, and the first failure warns. */

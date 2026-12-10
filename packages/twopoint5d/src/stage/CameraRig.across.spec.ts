@@ -5,6 +5,7 @@ import {OnStageAfterCameraChanged, OnStageCameraPlaced, OnStageTransitionEnd} fr
 import {Flight, type FlightSide} from './CameraFlight.js';
 import {CameraProjection} from './CameraProjection.js';
 import {CameraRig, type CameraTarget} from './CameraRig.js';
+import type {IProjection} from './IProjection.js';
 import {OrthographicProjection} from './OrthographicProjection.js';
 import {ParallaxProjection} from './ParallaxProjection.js';
 import {Stage2D} from './Stage2D.js';
@@ -255,6 +256,45 @@ describe('CameraRig.across()', () => {
       expect(s.rigB.camera.position.x).toBeCloseTo(x + 70, 6);
     });
 
+    it.each<[string, (origin: Object3D) => void]>([
+      [
+        'an anchor scaled to 0 during the flight keeps the shot of the last frame, finite, and warns once',
+        (origin) => origin.scale.setScalar(0),
+      ],
+      [
+        'an anchor mirrored during the flight keeps the shot of the last frame, and warns once',
+        (origin) => origin.scale.set(-2, 2, 2),
+      ],
+    ])('%s', (_name, spoil) => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const s = setup({before: ({rigA}) => rigA.jump({position: [100, 20, 300]})});
+      s.frame();
+      const {marker, origin} = anchorsOf();
+      CameraRig.across(s.transition, {to: {position: [-30, 40, 900]}, anchors: [marker, origin]});
+      s.transition.progress = 0.5;
+      s.frame();
+      const last = {a: stateOf(s.rigA.camera), b: stateOf(s.rigB.camera)};
+
+      spoil(origin);
+      s.frame();
+      s.frame();
+
+      for (const [side, camera] of [
+        ['a', s.rigA.camera],
+        ['b', s.rigB.camera],
+      ] as const) {
+        const now = stateOf(camera);
+        expect([...now.position, now.near, now.far].every(Number.isFinite), `rig ${side} finite`).toBe(true);
+        expect(now.position, `rig ${side}`).toEqual(last[side].position);
+        expect(now.near, `rig ${side}`).toBe(last[side].near);
+        expect(now.far, `rig ${side}`).toBe(last[side].far);
+      }
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledWith(
+        'CameraRig.across(): the anchors have no scale between them, or are mirrored against each other: the flight carries its shot as the anchors stood last with one',
+      );
+    });
+
     it('refuses anchors scaled unevenly, or mirrored', () => {
       const s = setup();
       const marker = new Object3D();
@@ -346,6 +386,58 @@ describe('CameraRig.across()', () => {
       s.transition.progress = 0;
       s.frame();
       expect(stateOf(s.rigA.camera)).toEqual(standing);
+    });
+
+    it('a rig of from whose running move throws as it stops refuses the flight: the rig of to goes back, and neither is in a flight', () => {
+      // a projection of a class of its own that follows something: the rig places it in every resolve.
+      // Its updateCamera() lets `passes` calls through once it is armed, and throws after them
+      const failure = new Error('a placement that throws');
+      let armed = false;
+      let passes = 0;
+      const moving: IProjection = {
+        projectionPlane: undefined,
+        updateViewRect() {},
+        getViewRect: () => ({width: 640, height: 480, pixelRatioX: 1, pixelRatioY: 1, offsetX: 0, offsetY: 0}),
+        getScaleFactor: () => 1,
+        createCamera: () => {
+          const camera = new PerspectiveCamera(50, 4 / 3, 0.1, 1000);
+          camera.position.set(0, 0, 300);
+          return camera;
+        },
+        updateCamera(camera: Camera) {
+          if (armed && passes-- <= 0) throw failure;
+          camera.position.set(0, 0, 300);
+        },
+        needsPlacement: () => true,
+      };
+      const s = setup({
+        before: ({rigA, rigB, a, b}) => {
+          rigB.jump({position: [-300, 0, 500]});
+          void rigA.moveTo(moving, 1);
+          rigA.step(0.25);
+          a.updateFrame(0, 0, 0);
+          b.updateFrame(0, 0, 0);
+        },
+      });
+      const before = stateOf(s.rigB.camera);
+      // the rig of from reads the end of the flight before the rig of to joins: that read passes
+      armed = true;
+      passes = 1;
+
+      let thrown: unknown;
+      try {
+        CameraRig.across(s.transition, {to: {position: [50, 0, 400]}});
+      } catch (error) {
+        thrown = error;
+      }
+
+      expect(thrown).toBe(failure);
+      s.b.updateFrame(1, 0, 1);
+      expect(stateOf(s.rigB.camera)).toEqual(before);
+      expect(() => s.rigB.jump({position: [10, 0, 500]})).not.toThrow();
+
+      armed = false;
+      expect(() => CameraRig.across(s.transition)).not.toThrow();
     });
 
     it('keeps a track and a damped lerp with their clocks stopped, as the state from goes back to', () => {

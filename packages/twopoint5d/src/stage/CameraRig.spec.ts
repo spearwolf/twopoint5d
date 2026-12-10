@@ -1129,6 +1129,8 @@ describe('CameraRig', () => {
       frame(stage);
       expect(stage.projection).toBe(parallax);
       expect(rig.camera.position.z).toBeCloseTo(400, 10);
+      // the rig placed a copy of the target: the target itself gets its view for the container here
+      target.updateViewRect(800, 600);
       expect(lensOf(rig.camera as PerspectiveCamera)).toBeCloseTo(
         (lensOf(parallax.createCamera() as PerspectiveCamera) + lensOf(target.createCamera() as PerspectiveCamera)) / 2,
         12,
@@ -1147,6 +1149,101 @@ describe('CameraRig', () => {
       expect(stage.projection).toBe(target);
       frame(stage);
       expectPlacedAs(rig.camera, target.createCamera());
+    });
+  });
+
+  describe('a projection of another stage as a key or a target', () => {
+    /** Stage B, 400 × 400, under `projection`, with its camera placed. */
+    const otherStage = (projection: IProjection) => {
+      const stage = new Stage2D(projection);
+      stage.resize(400, 400);
+      frame(stage);
+      return stage;
+    };
+
+    /** The camera a fresh projection built by `make` places for a container of 800 × 600. */
+    const restFor800x600 = (make: () => IProjection) => {
+      const reference = make();
+      reference.updateViewRect(800, 600);
+      return reference.createCamera();
+    };
+
+    const snapshot = (camera: Camera) => {
+      camera.updateMatrixWorld();
+      return {projection: [...camera.projectionMatrix.elements], world: [...camera.matrixWorld.elements]};
+    };
+
+    it('a track key on the projection of another stage leaves its view and the camera of that stage as they were', () => {
+      const make = () => makeProjection('orthographic');
+      const {stage, rig} = makeRig();
+      const p = make();
+      const b = otherStage(p);
+      const viewBefore = p.getViewRect();
+      const cameraBefore = snapshot(b.camera!);
+
+      rig.track([
+        {at: 0, shot: p},
+        {at: 1, shot: {}},
+      ]);
+      rig.lerp(0);
+      rig.step(1 / 60);
+      frame(stage);
+      frame(b);
+
+      expect(p.getViewRect()).toEqual(viewBefore);
+      expect(snapshot(b.camera!)).toEqual(cameraBefore);
+      expectShowsAs(rig.camera, restFor800x600(make));
+    });
+
+    it('a move to the projection of another stage leaves its view as it was until it arrives', () => {
+      const {stage, rig} = makeRig();
+      const p = makeProjection('parallax', 'xy|bottom-left', {distanceToProjectionPlane: 500});
+      const b = otherStage(p);
+      const viewBefore = p.getViewRect();
+      const cameraBefore = snapshot(b.camera!);
+
+      void rig.moveTo(p, 1, {easing: 'linear'});
+      for (let i = 0; i < 3; i++) {
+        rig.step(0.25);
+        frame(stage);
+        frame(b);
+        expect(p.getViewRect(), `step ${i}`).toEqual(viewBefore);
+        expect(snapshot(b.camera!), `step ${i}`).toEqual(cameraBefore);
+      }
+      expect(stage.projection).not.toBe(p);
+    });
+
+    it('a CameraProjection of another stage as a key: both the stage and the rig follow its moving source', () => {
+      const {stage, rig} = makeRig();
+      const source = new PerspectiveCamera(50, 1, 0.1, 1000);
+      source.position.set(0, 0, 300);
+      const c = new CameraProjection(source);
+      const b = otherStage(c);
+      rig.track([{at: 0, shot: c}]);
+      rig.lerp(0);
+
+      for (let i = 1; i <= 3; i++) {
+        source.position.x = 10 * i;
+        rig.step(1 / 60);
+        frame(stage);
+        frame(b);
+        expect(b.camera!.position.x, `the camera of the stage in frame ${i}`).toBeCloseTo(10 * i, 9);
+        expect(rig.camera.position.x, `the camera of the rig in frame ${i}`).toBeCloseTo(10 * i, 9);
+      }
+    });
+
+    it('a projection of a class of its own is placed as it is', () => {
+      const {stage, rig} = makeRig();
+      const custom = customProjection();
+      const updateViewRect = vi.spyOn(custom, 'updateViewRect');
+      rig.track([
+        {at: 0, shot: custom},
+        {at: 1, shot: {}},
+      ]);
+      rig.lerp(0);
+      rig.step(1 / 60);
+      frame(stage);
+      expect(updateViewRect).toHaveBeenCalledWith(800, 600, 1);
     });
   });
 

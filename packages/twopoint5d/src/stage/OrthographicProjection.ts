@@ -6,7 +6,7 @@ import type {IProjection, ProjectionViewRect} from './IProjection.js';
 import {ProjectionPlane, type ProjectionPlaneDescription} from './ProjectionPlane.js';
 import type {ProjectionFitSpecs} from './fitIntoRectangle.js';
 import {type FramingOptions, framingSetup} from './framing.js';
-import {DEFAULT_NEAR, PlaneProjectionView, assertCameraKind, requireProjectionPlane} from './planeProjection.js';
+import {DEFAULT_NEAR, PlaneProjectionView, assertCameraKind, requireProjectionPlane, requireView} from './planeProjection.js';
 
 // the distance of the camera for specs that leave it out or give one no camera can be placed at
 const DEFAULT_DISTANCE_TO_PROJECTION_PLANE = 100;
@@ -66,14 +66,14 @@ export class OrthographicProjection implements IProjection {
 
   readonly #view = new PlaneProjectionView();
 
-  // The fields below are assigned by the first `updateViewRect()` that gives a view with an area;
-  // a camera built before that carries `NaN`.
-  #left!: number;
-  #right!: number;
-  #top!: number;
-  #bottom!: number;
+  // The fields below are `NaN` until the first `updateViewRect()` that gives a view with an area;
+  // `createCamera()` and `updateCamera()` build no camera before that.
+  #left = Number.NaN;
+  #right = Number.NaN;
+  #top = Number.NaN;
+  #bottom = Number.NaN;
 
-  #distanceToProjectionPlane!: number;
+  #distanceToProjectionPlane = Number.NaN;
 
   /**
    * A projection that frames `box` from one of its sides: the projection plane lies in the face of
@@ -110,7 +110,8 @@ export class OrthographicProjection implements IProjection {
    * number above 0 leaves the projection as it is. Specs that give no view with an area keep the
    * last view, while the pixel ratio follows the new container; a projection that has no view yet
    * stays as it is. Until the first call that gives a view with an area, `getViewRect()` reports
-   * `{width: 0, height: 0, pixelRatioX: 0, pixelRatioY: 0, offsetX: 0, offsetY: 0}`. A call that
+   * `{width: 0, height: 0, pixelRatioX: 0, pixelRatioY: 0, offsetX: 0, offsetY: 0}`, and
+   * `createCamera()` and `updateCamera()` throw. A call that
    * gives a view with an area also takes `near`, `far` and `distanceToProjectionPlane` from the
    * specs; a value no camera can be built from counts as not given, as
    * `OrthographicProjectionSpecs` describes.
@@ -154,9 +155,11 @@ export class OrthographicProjection implements IProjection {
    * and placed at its distance.
    *
    * @throws {Error} if the projection has no {@link projectionPlane}.
+   * @throws {Error} before the first updateViewRect() that gives a view with an area.
    */
   createCamera(): OrthographicCamera {
     const projectionPlane = requireProjectionPlane('OrthographicProjection', 'createCamera()', this.projectionPlane);
+    requireView('OrthographicProjection', 'createCamera()', this.#view);
     const camera = new OrthographicCamera();
     this.#applyToCamera(camera, projectionPlane);
     return camera;
@@ -169,10 +172,12 @@ export class OrthographicProjection implements IProjection {
    *
    * @throws {TypeError} if `camera` is not an `OrthographicCamera`.
    * @throws {Error} if the projection has no {@link projectionPlane}.
+   * @throws {Error} before the first updateViewRect() that gives a view with an area.
    */
   updateCamera(camera: Camera): void {
     assertCameraKind('OrthographicProjection', camera, 'isOrthographicCamera');
     const projectionPlane = requireProjectionPlane('OrthographicProjection', 'updateCamera()', this.projectionPlane);
+    requireView('OrthographicProjection', 'updateCamera()', this.#view);
     this.#applyToCamera(camera, projectionPlane);
   }
 
@@ -189,7 +194,7 @@ export class OrthographicProjection implements IProjection {
     camera.quaternion.identity();
     projectionPlane.applyRotation(camera);
 
-    camera.position.copy(projectionPlane.getPointByDistance(this.#distanceToProjectionPlane));
+    projectionPlane.getPointByDistance(this.#distanceToProjectionPlane, camera.position);
 
     camera.updateProjectionMatrix();
   }

@@ -663,9 +663,9 @@ it (§4.5). The guide section "A camera that follows" says so for a stage with a
 `rig.jump(pose)` in every frame with a pose object the caller keeps and rewrites stays possible and
 allocates nothing (§4.8).
 
-The base placement of the planar projections allocates (`ProjectionPlane#applyRotation()`), which
-is fine on a resize. It happens in every frame only under a `CameraProjection` with a moving
-source, whose `updateCamera()` allocates nothing.
+The base placement allocates nothing: `updateCamera()` of the planar projections turns the camera
+through scratch objects of `ProjectionPlane#applyRotation()`, and that of a `CameraProjection` with
+a moving source — the placement that happens in every frame — reads its source in place.
 
 **Detach.** On detach the stage takes back the camera assigned to `stage.camera` if its projection
 builds that kind (`Stage2DCamera.#buildsKindOf()`, which knows the three projections of the
@@ -684,16 +684,24 @@ and places what it takes back (§6).
   Each camera target gets a projection of its own, so an overtaking move cannot re-place the old
   rest with the new source. The look of the current pose lies on top, so a drag-look works on a
   followed camera as well.
-- **A projection:** the rig lets it compute the view for the container of the stage and place a
-  base camera of its kind into a rest of its own — at the start of the move, again where the
-  container changed, and in every resolve where the projection has `needsPlacement()`, so a
+- **A projection:** the rig lets a copy of the same class compute the view for the container of
+  the stage and place a base camera of its kind into a rest of its own — at the start of the move,
+  again where the container changed, and in every resolve where the projection has `needsPlacement()`, so a
   `CameraProjection` whose source moves is met where it is now (`#followTarget()`). The rig places
   such a projection rather than asking `needsPlacement()` first: once the rig had followed cameras
   of both kinds, the ask cost 16 bytes per call where it answered `false`, the placement none —
   measured by the allocation spec under V8's inlining of the moment. A projection with an
   expensive `updateCamera()` pays it in every resolve. A target that is the projection of the stage
-  is the stage's to place. On arrival the rig assigns `stage.projection`; the projection then is the
-  one whose rest the camera stands on, and nothing jumps. A move started without a view places its
+  is the stage's to place. The copy (`#placementOf()`, one per rig and original, kept in a
+  `WeakMap`) takes over the specs and the plane or the source of the original before every
+  placement, but neither its view nor the memory of `CameraProjection#needsPlacement()`: a
+  projection that is the one of another stage as well keeps that stage's view, and a
+  `CameraProjection` of another stage still answers its own stage that its source moved. It is made
+  for the three classes of the library alone, recognized by their prototype — a subclass may carry
+  overrides a copy of the base class would lose —; a projection of a class of its own the rig
+  places itself, since `IProjection` offers no way to compute a view without setting it. On arrival
+  the rig assigns `stage.projection` — the original —; the projection then is the one whose rest
+  the camera stands on, and nothing jumps. A move started without a view places its
   target when the view arrives, and ends there as a jump.
 - A target that is refused — a projection that throws in its placement, a lens change without a
   focus — refuses the move before the rig changed anything: the target rest is placed into a fresh

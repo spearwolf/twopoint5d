@@ -22,6 +22,9 @@ export type StageRendererHostEventHandler = (handler: (props: DisplayEventProps)
  * A host may hand its current size to the listener while `onResize()` subscribes, as a `Display`
  * does: the renderer holds that size until both subscriptions stand and hands it to its `resize()`
  * afterwards, so a stage that refuses it reaches the caller as well.
+ *
+ * The `pixelRatio` the host hands in with its resize sizes the stages and the render targets of the
+ * renderer alike; a `Display` hands in the ratio it gives its `WebGPURenderer`.
  */
 export interface IStageRendererHost {
   onResize: StageRendererHostEventHandler;

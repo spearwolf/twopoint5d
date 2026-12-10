@@ -46,9 +46,9 @@ export const StageRendererInternals: {
 
 export class StageRendererTargets {
   /**
-   * Pixel ratio of the renderer that last built or measured a `RenderTarget` here. `resize()`
-   * has no renderer to ask; it sizes the targets from this value, and the next acquireInternalTarget()
-   * or passTarget() corrects them if the renderer has moved to a different ratio in the meantime.
+   * The pixel ratio the last call of `resize()`, `acquireInternalTarget()` or `passTarget()`
+   * brought along — that of the `StageRenderer`, which its stages carry as well. A change of
+   * {@link scale} sizes the pass target again from it.
    */
   #pixelRatio = 1;
 
@@ -103,13 +103,13 @@ export class StageRendererTargets {
   /**
    * Answers the internal target for one whole-picture draw: borrowed from the pool if one is set,
    * sized in device pixels, otherwise the own one, built or brought to the size `width`×`height`
-   * asks for. Every call is paired with one {@link returnInternalTarget} once the draw is over.
+   * asks for at `pixelRatio`. Every call is paired with one {@link returnInternalTarget} once the draw is over.
    */
-  acquireInternalTarget(renderer: WebGPURenderer, width: number, height: number): RenderTarget {
+  acquireInternalTarget(renderer: WebGPURenderer, width: number, height: number, pixelRatio: number): RenderTarget {
+    this.#pixelRatio = pixelRatio;
     const pool = this.#pool;
     let rt: RenderTarget;
     if (pool) {
-      this.#pixelRatio = renderer.getPixelRatio?.() ?? 1;
       rt = pool.acquire(
         this.#deviceSize(width, 1),
         this.#deviceSize(height, 1),
@@ -145,9 +145,10 @@ export class StageRendererTargets {
 
   /**
    * Answers the pass target a composing parent draws into, built or brought to the size
-   * `width`×`height` asks for at the {@link scale}.
+   * `width`×`height` asks for at `pixelRatio` and the {@link scale}.
    */
-  passTarget(renderer: WebGPURenderer, width: number, height: number): RenderTarget {
+  passTarget(renderer: WebGPURenderer, width: number, height: number, pixelRatio: number): RenderTarget {
+    this.#pixelRatio = pixelRatio;
     this.#passWidth = width;
     this.#passHeight = height;
     return (this.#pass = this.#ensure(this.#pass, renderer, width, height, this.#scale));
@@ -170,11 +171,12 @@ export class StageRendererTargets {
   }
 
   /**
-   * Brings the internal target, then the pass target, to the size `width`×`height` asks for —
-   * the pass target at the {@link scale} —, each only if it has been built. A target that refuses
-   * the size leaves the one after it as it was.
+   * Brings the internal target, then the pass target, to the size `width`×`height` asks for at
+   * `pixelRatio` — the pass target at the {@link scale} —, each only if it has been built. A
+   * target that refuses the size leaves the one after it as it was.
    */
-  resize(width: number, height: number): void {
+  resize(width: number, height: number, pixelRatio: number): void {
+    this.#pixelRatio = pixelRatio;
     if (this.#internal) this.#resize(this.#internal, width, height, 1);
     if (this.#pass) {
       this.#passWidth = width;
@@ -222,7 +224,6 @@ export class StageRendererTargets {
   }
 
   #ensure(rt: RenderTarget | undefined, renderer: WebGPURenderer, width: number, height: number, scale: number): RenderTarget {
-    this.#pixelRatio = renderer.getPixelRatio?.() ?? 1;
     // the values three.js' PassNode gives the pass targets of the composed mode. The type stands
     // per renderer from its constructor on; a changed sample count is taken into the target by
     // three.js on the next draw, and target and texture stay the same objects — every texture()

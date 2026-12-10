@@ -14,6 +14,7 @@ import {
   OnStageUpdateFrame,
   type StageUpdateFrameProps,
 } from '../events.js';
+import {TextureFactory} from '../texture/TextureFactory.js';
 import {Canvas2DStage} from './Canvas2DStage.js';
 
 // the stage asks the renderer for its anisotropy and hands it to the stage renderer, nothing else
@@ -374,6 +375,24 @@ describe('Canvas2DStage', () => {
       stage.render();
 
       expect(resized).toHaveBeenCalledTimes(1);
+    });
+
+    test('a texture that cannot be built leaves needsUpdate set, and the next render() uploads the canvas', () => {
+      const stage = makeStage();
+      const failure = new Error('a texture that cannot be built');
+      vi.spyOn(TextureFactory.prototype, 'create').mockImplementationOnce(() => {
+        throw failure;
+      });
+
+      expect(() => stage.render()).toThrow(failure);
+      expect(stage.texture).toBeUndefined();
+      expect(stage.needsUpdate).toBe(true);
+
+      stage.render();
+
+      expect(stage.texture, 'the canvas is uploaded').toBeDefined();
+      expect((stage.sprite.material as SpriteMaterial).map).toBe(stage.texture);
+      expect(stage.needsUpdate).toBe(false);
     });
 
     test('uploads no canvas without area, and keeps needsUpdate for the first render() with one', () => {

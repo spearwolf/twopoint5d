@@ -18,7 +18,9 @@ export interface CameraFlightOptions {
    * Where the camera of `to` ends, in the world of `to`: a pose in the frame of its projection, a
    * camera, a projection — assigned to the stage of `to` once the rig takes over — or any other
    * `Object3D`, as `CameraRig#jump()` takes them. Default: the shot the rig of `to` holds when the
-   * flight starts.
+   * flight starts. A projection of the library that is the one of another stage as well keeps its
+   * view until the rig takes over: the rig places it on a copy for the container of its stage, as
+   * `CameraRig#moveTo()` does; a projection of a class of its own it fits to that container itself.
    */
   to?: CameraTarget;
   /**
@@ -26,7 +28,9 @@ export interface CameraFlightOptions {
    * in the world of `to` — a marker on a map, and the origin of the city it marks. Read anew in
    * every frame. Their translation, rotation and a scale even on the three axes carry the shot from
    * one world into the other; the scale carries the position, near, far, the focus and the height of
-   * an orthographic view. Default: the two worlds share their coordinates.
+   * an orthographic view. A frame in which they stand without a scale between them, or mirrored
+   * against each other, carries the shot as they stood in the last frame with a usable one, and the
+   * flight warns once. Default: the two worlds share their coordinates.
    */
   anchors?: readonly [Object3D, Object3D];
   /**
@@ -156,9 +160,24 @@ export function startFlight(
 
   const flight = new Flight(transition, from, to, easing, focus ?? Number.NaN, anchors);
   // `to` first: what the projection of its target throws as the rig places it refuses the flight
-  // before anything has changed — a running move of either rig ends only after that
+  // before anything has changed — a running move of either rig ends only after that —; what `from`
+  // throws as it joins takes `to` out again
   to.join(flight, 'to', target);
-  from.join(flight, 'from', undefined);
+  try {
+    from.join(flight, 'from', undefined);
+  } catch (error) {
+    // the rig of `to` stands in the flight already: it goes back to its state, and the flight is over
+    const errors: unknown[] = [error];
+    try {
+      flight.drop(from);
+    } catch (dropError) {
+      errors.push(dropError);
+    }
+    throwCollected(
+      errors,
+      'CameraRig.across(): the rig of from threw as it joined the flight, and the rig of to as it went back',
+    );
+  }
   flight.check();
   return flight;
 }
@@ -228,6 +247,8 @@ export class Flight implements CameraFlight {
   readonly #translation = new Vector3();
   readonly #scale = new Vector3();
   readonly #scales = new Float64Array([1, 1]);
+  // M as the anchors stand in a frame, before it is known to be usable
+  readonly #anchorMatrix = new Matrix4();
 
   // the look of the flight, which lies on top of the blend
   readonly #look = createLook();
@@ -243,6 +264,8 @@ export class Flight implements CameraFlight {
 
   #over = false;
   #warned = false;
+  // whether the flight has warned about anchors without a scale between them, or mirrored
+  #anchorsWarned = false;
 
   constructor(
     transition: StageTransition,
@@ -265,6 +288,8 @@ export class Flight implements CameraFlight {
     // after — a director disposed — ends it here. The promise never rejects; what the end throws —
     // a listener of the stage of `to` as it takes a projection — goes out as an unhandled rejection
     void transition.finished.then(() => this.check());
+    // startFlight() has just checked the anchors: so there is always a last frame with usable ones
+    this.#readAnchors();
   }
 
   /** Lays `look` over the flight, on both rigs; its pitch clamped by the rig that hands it in. Allocates nothing. */
@@ -304,7 +329,7 @@ export class Flight implements CameraFlight {
     }
   }
 
-  /** The rig of `side` was disposed: the other rig goes back to its state, and the flight is over. */
+  /** The rig of `side` was disposed, or threw as it joined: the other rig goes back to its state, and the flight is over. */
   drop(side: FlightSide): void {
     if (this.#over) return;
     this.#over = true;
@@ -395,7 +420,8 @@ export class Flight implements CameraFlight {
     throwCollected(errors, 'CameraRig.across(): both rigs threw as they left the flight');
   }
 
-  // M and its inverse, read from the anchors where they stand now. Allocates nothing
+  // M and its inverse, read from the anchors where they stand now; where they stand without a scale
+  // between them or mirrored, M of the last frame with usable ones. Allocates nothing
   #readAnchors(): void {
     const anchors = this.#anchors;
     if (anchors === undefined) return;
@@ -403,7 +429,22 @@ export class Flight implements CameraFlight {
     const b = anchors[1];
     a.updateWorldMatrix(true, false);
     b.updateWorldMatrix(true, false);
-    const m = this.#matrix.copy(a.matrixWorld).invert().premultiply(b.matrixWorld);
+    const read = this.#anchorMatrix.copy(a.matrixWorld).invert().premultiply(b.matrixWorld);
+    // one check for a scale of 0, a degenerate M and a mirrored one: the determinant is a finite
+    // number above 0 for none of them. three's invert() answers the zero matrix for a singular one,
+    // and 1 / s would carry Infinity and NaN into position, near and far
+    const det = read.determinant();
+    if (!(det > 0) || !Number.isFinite(det)) {
+      if (!this.#anchorsWarned) {
+        this.#anchorsWarned = true;
+        // biome-ignore lint/suspicious/noConsole: the warning to the developer is the point
+        console.warn(
+          'CameraRig.across(): the anchors have no scale between them, or are mirrored against each other: the flight carries its shot as the anchors stood last with one',
+        );
+      }
+      return;
+    }
+    const m = this.#matrix.copy(read);
     m.decompose(this.#translation, this.#rotation, this.#scale);
     // the scale is refused uneven at the start; an anchor that becomes uneven later counts by the
     // mean of its three axes

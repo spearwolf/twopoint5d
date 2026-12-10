@@ -161,7 +161,9 @@ A `ProjectionPlane` also answers where a point of the view lies in the world:
 `plane.getPoint(x, y)` takes `x` to the right and `y` up on the screen and gives the point on
 the plane, `getOrigin()`, `getRight()` and `getForward()` give the origin and the directions.
 An `OrthographicProjection` or a `ParallaxProjection` without a plane builds no camera —
-`createCamera()` and `updateCamera()` throw an error that says which field to set.
+`createCamera()` and `updateCamera()` throw an error that says which field to set. Before the
+first `updateViewRect()` that gives a view with an area, both throw as well; a `Stage2D` calls
+them only after that.
 
 ### Framing a box
 
@@ -613,7 +615,10 @@ A projection is a target as well. `rig.moveTo(projection, seconds)` moves the ca
 that projection — the placement it gives a camera for the container of the stage — and assigns it
 to `stage.projection` on arrival. The picture does not jump there: the camera already stands where
 the new projection places it. `rig.jump(projection)` assigns it at once; `cancel()` on the way
-leaves the stage with the projection it had.
+leaves the stage with the projection it had. A projection that is the one of another stage as well
+keeps that stage's view: the rig places the projections of the library on a copy for the container
+of its own stage, and assigns the projection itself on arrival. A projection of a class of your own
+it fits to its container itself — take one that no other stage uses.
 
 ```ts
 // a closer framing of the same plane, as a move
@@ -860,6 +865,8 @@ display.start();
 - A key is any target: a pose, a camera, any other `Object3D` — its foot on the plane, at the
   distance and the zoom of the rest — or a projection, whose rest the camera shows without the rig
   assigning it. Every key is resolved in every frame, so a key on a camera that moves follows it.
+  A projection that is the one of another stage keeps its view there, as under "Switching
+  projections".
 - `lerp(t)` clamps `t` to `[0, 1]`, and the next `step()` shows it. With `{smooth}` — a time constant
   in seconds — the shown progress approaches it, critically damped, and settles once it is closer
   than `1e-4`; a new `t` on the way keeps the speed of the glide. `busy` is `true` until it settled,
@@ -2296,8 +2303,8 @@ these by itself:
 | a running transition | every frame of it, the one it ends in included |
 | `setMask()` and every change of a mask | the next frame |
 | `freeze()`, `run()`, and the freezes of `push()` and of a transition | the next frame |
-| `setClearColor()`, a new `clearColor` or `outputRenderTarget` of the director | the next frame |
-| a new `clearColor`, `pipeline`, `buildOutputNode`, `renderOrder` or `outputRenderTarget` of a `StageRenderer` among the layers, and its `invalidateOutputNode()` | the next frame |
+| `setClearColor()`, a new `clear`, `clearColor`, `clearAlpha`, `clearColorBuffer`, `clearDepthBuffer`, `clearStencilBuffer` or `outputRenderTarget` of the director | the next frame |
+| a new `clear`, `clearColor`, `clearAlpha`, `clearColorBuffer`, `clearDepthBuffer`, `clearStencilBuffer`, `pipeline`, `buildOutputNode`, `renderOrder` or `outputRenderTarget` of a `StageRenderer` among the layers, and its `invalidateOutputNode()` | the next frame |
 | a `resize()` to another size | the next frame |
 | a new camera, scene or `postProcess` of a stage, and the placement of a `CameraProjection` | the next frame |
 | any of the above inside a `StageRenderer` that is a layer | the next frame: the renderer passes it up to the director |

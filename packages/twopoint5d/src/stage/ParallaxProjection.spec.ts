@@ -329,6 +329,45 @@ describe('ParallaxProjection', () => {
     });
   });
 
+  describe('before the first view', () => {
+    const noView = (method: string) =>
+      `ParallaxProjection#${method} has no view to build the camera from: call ParallaxProjection#updateViewRect() with a width and a height above 0, and specs that give a view with an area, first`;
+
+    it.each<[string, (projection: ParallaxProjection) => void]>([
+      ['built fresh', () => {}],
+      ['after updateViewRect(0, 600)', (projection) => projection.updateViewRect(0, 600)],
+    ])(
+      'refuses createCamera() and updateCamera() before the first view, naming the class, the method and updateViewRect(): %s',
+      (_name, setup) => {
+        const projection = new ParallaxProjection('xy|bottom-left', {fit: 'contain', width: 640});
+        setup(projection);
+        const camera = new PerspectiveCamera();
+        camera.position.set(1, 2, 3);
+        camera.near = 7;
+
+        expect(() => projection.createCamera()).toThrow(new Error(noView('createCamera()')));
+        expect(() => projection.updateCamera(camera)).toThrow(new Error(noView('updateCamera()')));
+        expect(camera.position.toArray()).toEqual([1, 2, 3]);
+        expect(camera.near).toBe(7);
+      },
+    );
+
+    it('refuses a camera of the wrong kind with a TypeError first', () => {
+      expect(() => new ParallaxProjection('xy|bottom-left').updateCamera(new OrthographicCamera())).toThrow(TypeError);
+    });
+
+    it('builds a camera once a view with an area came', () => {
+      const projection = new ParallaxProjection('xy|bottom-left', {fit: 'contain', width: 640});
+      projection.updateViewRect(0, 600);
+      projection.updateViewRect(800, 600);
+      const camera = projection.createCamera();
+      expect(camera).toBeInstanceOf(PerspectiveCamera);
+      expect(Number.isFinite(camera.near) && Number.isFinite(camera.far)).toBe(true);
+      expect(camera.position.toArray().every(Number.isFinite)).toBe(true);
+      expect(() => projection.updateCamera(camera)).not.toThrow();
+    });
+  });
+
   it('has no view before a container with area', () => {
     const projection = new ParallaxProjection('xy|bottom-left');
     projection.updateViewRect(0, 600);

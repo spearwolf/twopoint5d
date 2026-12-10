@@ -276,6 +276,21 @@ describe('StageDirector verify mode', () => {
     expect(level.renderTo).not.toHaveBeenCalled();
   });
 
+  it('a clear of the verify mode that throws gives the renderer its clear color and alpha back', () => {
+    gpu.renderer.__clearColor.set(0x445566);
+    gpu.renderer.__clearAlpha = 0.42;
+    gpu.renderer.clear.mockImplementation(() => {
+      throw new Error('a clear that throws');
+    });
+    verifying();
+    expect(frame()).toBe(true);
+    expect(gpu.renderer.__clearColor.getHex(), 'clear color restored').toBe(0x445566);
+    expect(gpu.renderer.__clearAlpha, 'clear alpha restored').toBe(0.42);
+    // the error goes to the one warning of the verify mode, and the frame stands
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0]![0])).toMatch(/^StageDirector: /);
+  });
+
   it('a read-back that fails breaks no frame and warns once', async () => {
     verifying();
     frame();

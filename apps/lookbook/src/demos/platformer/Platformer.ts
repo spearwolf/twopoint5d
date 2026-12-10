@@ -112,6 +112,8 @@ export class Platformer {
   /** Fits the view to a display of `width` × `height` CSS pixels drawn at `pixelRatio`. */
   resize(width: number, height: number, pixelRatio: number): void {
     this.#projection.updateViewRect(width, height, pixelRatio);
+    // the camera stays as it is until the first resize with an area
+    if (this.#projection.getViewRect().width === 0) return;
     this.#projection.updateCamera(this.camera);
     const view = this.#projection.getViewRect();
     this.#viewWidth = view.width;

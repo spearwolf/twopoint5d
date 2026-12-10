@@ -154,7 +154,8 @@ export class Canvas2DStage {
    * uploads it. It starts out `true`, so the first `render()` shows what the canvas already
    * carries — a canvas handed to the constructor that was painted before included. A canvas
    * without area — a width or a height of 0 — is not uploaded, and the flag stays set for the
-   * first `render()` with one.
+   * first `render()` with one. An upload that throws leaves it set as well: the next `render()`
+   * tries again.
    */
   needsUpdate = true;
 
@@ -238,13 +239,12 @@ export class Canvas2DStage {
     // first render() with one
     if (this.canvas.width === 0 || this.canvas.height === 0) return;
 
-    this.needsUpdate = false;
-
     // three.js allocates the GPU texture once, in the size of the first upload, and copies every
     // later needsUpdate upload into it (Textures#updateTexture() creates the backend texture only
     // as long as the texture is the default one): a canvas of another size needs a texture of its own
     if (this.#texture != null && this.canvas.width === this.#textureWidth && this.canvas.height === this.#textureHeight) {
       this.#texture.needsUpdate = true;
+      this.needsUpdate = false;
       return;
     }
 
@@ -258,6 +258,10 @@ export class Canvas2DStage {
 
     this.#material.map = this.#texture;
     this.#material.needsUpdate = true;
+
+    // cleared once the new texture is in place, not before: an upload that throws is tried again
+    // in the next render()
+    this.needsUpdate = false;
 
     // the material points at the successor before the predecessor falls: nothing ever reads
     // a texture that is already released

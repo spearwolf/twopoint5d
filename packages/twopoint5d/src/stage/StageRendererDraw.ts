@@ -220,8 +220,11 @@ export class StageRendererDraw {
     const oldClearAlpha = renderer.getClearAlpha();
     renderer.getClearColor(this.#oldClearColor);
     renderer.setClearColor(TRANSPARENT_BLACK, 0);
-    renderer.clear(true, true, false);
-    renderer.setClearColor(this.#oldClearColor, oldClearAlpha);
+    try {
+      renderer.clear(true, true, false);
+    } finally {
+      renderer.setClearColor(this.#oldClearColor, oldClearAlpha);
+    }
   }
 
   applyClear(renderer: WebGPURenderer): void {
@@ -235,11 +238,14 @@ export class StageRendererDraw {
     } else {
       renderer.setClearAlpha(this.#owner.clearAlpha);
     }
-    renderer.clear(this.#owner.clearColorBuffer, this.#owner.clearDepthBuffer, this.#owner.clearStencilBuffer);
-    if (colorWasOverridden) {
-      renderer.setClearColor(this.#oldClearColor, oldClearAlpha);
-    } else {
-      renderer.setClearAlpha(oldClearAlpha);
+    try {
+      renderer.clear(this.#owner.clearColorBuffer, this.#owner.clearDepthBuffer, this.#owner.clearStencilBuffer);
+    } finally {
+      if (colorWasOverridden) {
+        renderer.setClearColor(this.#oldClearColor, oldClearAlpha);
+      } else {
+        renderer.setClearAlpha(oldClearAlpha);
+      }
     }
   }
 }

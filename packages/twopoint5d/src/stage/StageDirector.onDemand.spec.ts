@@ -179,6 +179,36 @@ describe('StageDirector drawing on demand', () => {
     });
   });
 
+  it.each<['clear' | 'clearColorBuffer' | 'clearDepthBuffer' | 'clearStencilBuffer', boolean] | ['clearAlpha', number]>([
+    ['clear', true],
+    ['clearAlpha', 0],
+    ['clearColorBuffer', false],
+    ['clearDepthBuffer', false],
+    ['clearStencilBuffer', false],
+  ])(
+    'a write to %s draws the next frame, of the director and of a StageRenderer among its layers; a write of the value it has draws none',
+    (field, value) => {
+      const write = (target: StageRenderer, v: boolean | number) => {
+        (target as unknown as Record<string, boolean | number>)[field] = v;
+      };
+      const nested = new StageRenderer();
+      idle((d) => d.show(nested));
+
+      const before = director[field];
+      write(director, before);
+      expect(drawsIn(1)).toBe(0);
+      write(director, value);
+      expect(drawsIn(1)).toBe(1);
+      expect(drawsIn(1)).toBe(0);
+
+      write(nested, nested[field]);
+      expect(drawsIn(1)).toBe(0);
+      write(nested, value);
+      expect(drawsIn(1)).toBe(1);
+      expect(drawsIn(1)).toBe(0);
+    },
+  );
+
   it('a resize while idle draws', () => {
     idle((d) => d.show(a));
     host.resize(80, 60);

@@ -162,20 +162,33 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
 
   /**
    * The pixels of the drawing buffer per unit of {@link width} and {@link height}, as the last
-   * {@link resize} handed it in — `Display#pixelRatio` from a host —, `1` until then.
+   * {@link resize} handed it in — `Display#pixelRatio` from a host —, `1` until then. The render
+   * targets of this renderer — the internal target of the whole-picture mode and the pass target a
+   * composing parent draws it into — are sized by it as well, not by `renderer.getPixelRatio()`.
    */
   get pixelRatio(): number {
     return this.#pixelRatio;
   }
+
+  #clear = false;
 
   /**
    * When `true`, the active render target is cleared before drawing the
    * stages. Defaults to `false`. This is the only clear: `renderer.autoClear`
    * is `false` while the stages draw, so with `clear = false` nothing clears
    * the target. Setting {@link clearColor} to a non-null value flips this to
-   * `true` automatically.
+   * `true` automatically. A change draws the next frame under a `StageDirector` with
+   * `drawing: 'on-demand'`.
    */
-  clear: boolean = false;
+  get clear(): boolean {
+    return this.#clear;
+  }
+
+  set clear(value: boolean) {
+    if (this.#clear === value) return;
+    this.#clear = value;
+    this.pictureChanged();
+  }
 
   #clearColor: Color | null = null;
 
@@ -192,22 +205,35 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
 
   set clearColor(color: Color | null | undefined) {
     const previous = this.#clearColor;
-    const wasClearing = this.clear;
+    const wasClearing = this.#clear;
     if (color == null) {
       this.#clearColor = null;
       if (previous !== null) this.pictureChanged();
     } else {
       this.#clearColor = color;
-      this.clear = true;
+      this.#clear = true;
       if (previous !== color || !wasClearing) this.pictureChanged();
     }
   }
 
+  #clearAlpha = 1;
+
   /**
    * Alpha used when {@link clear} is `true`. Default `1`.
    * Set to `0` for a transparent clear.
+   * A change draws the next frame under a `StageDirector` with `drawing: 'on-demand'`.
    */
-  clearAlpha: number = 1;
+  get clearAlpha(): number {
+    return this.#clearAlpha;
+  }
+
+  set clearAlpha(value: number) {
+    if (this.#clearAlpha === value) return;
+    this.#clearAlpha = value;
+    this.pictureChanged();
+  }
+
+  #clearColorBuffer = true;
 
   /**
    * Whether the own clear of this renderer clears the color buffer of its target while
@@ -215,22 +241,53 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
    * and no longer counts as a clear of the whole target: where the renderer draws into a target
    * nobody else clears — the internal target of the whole-picture mode, the pass target of a
    * renderer nested in a composing one — that target is cleared to transparent black first.
+   * A change draws the next frame under a `StageDirector` with `drawing: 'on-demand'`.
    */
-  clearColorBuffer = true;
+  get clearColorBuffer(): boolean {
+    return this.#clearColorBuffer;
+  }
+
+  set clearColorBuffer(value: boolean) {
+    if (this.#clearColorBuffer === value) return;
+    this.#clearColorBuffer = value;
+    this.pictureChanged();
+  }
+
+  #clearDepthBuffer = true;
 
   /**
    * Whether the own clear of this renderer clears the depth buffer of its target while
    * {@link clear} is `true`. Default `true`. With `false` the own clear no longer counts as a
    * clear of the whole target, with the consequences {@link clearColorBuffer} names.
+   * A change draws the next frame under a `StageDirector` with `drawing: 'on-demand'`.
    */
-  clearDepthBuffer = true;
+  get clearDepthBuffer(): boolean {
+    return this.#clearDepthBuffer;
+  }
+
+  set clearDepthBuffer(value: boolean) {
+    if (this.#clearDepthBuffer === value) return;
+    this.#clearDepthBuffer = value;
+    this.pictureChanged();
+  }
+
+  #clearStencilBuffer = true;
 
   /**
    * Whether the own clear of this renderer clears the stencil buffer of its target while
    * {@link clear} is `true`. Default `true`. With `false` the own clear leaves the stencil as it
    * is, and still counts as a clear of the whole target where it clears color and depth.
+   * A change draws the next frame under a `StageDirector` with `drawing: 'on-demand'`.
    */
-  clearStencilBuffer = true;
+  get clearStencilBuffer(): boolean {
+    return this.#clearStencilBuffer;
+  }
+
+  set clearStencilBuffer(value: boolean) {
+    if (this.#clearStencilBuffer === value) return;
+    this.#clearStencilBuffer = value;
+    this.pictureChanged();
+  }
 
   /**
    * Activate clearing with the given color/alpha. Sets `clear = true`.
@@ -241,8 +298,8 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
    */
   setClearColor(color: Color | null, alpha = 1): this {
     this.#clearColor = color;
-    this.clearAlpha = alpha;
-    this.clear = true;
+    this.#clearAlpha = alpha;
+    this.#clear = true;
     this.pictureChanged();
     return this;
   }
@@ -503,7 +560,7 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
     const refusedByRenderTarget: unknown[] = [];
 
     try {
-      this.#targets.resize(width, height);
+      this.#targets.resize(width, height, ratio);
     } catch (error) {
       refusedByRenderTarget.push(error);
     }
@@ -984,7 +1041,7 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
       // through this method directly
       throw disposedError('asPassNode()');
     }
-    return this.#targets.passTarget(renderer, this.width, this.height);
+    return this.#targets.passTarget(renderer, this.width, this.height, this.pixelRatio);
   }
 
   #disposed = false;

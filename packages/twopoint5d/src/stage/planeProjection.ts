@@ -73,6 +73,25 @@ export function requireProjectionPlane(
 }
 
 /**
+ * Throws an `Error` that names the projection and the call while `view` has no view with an area:
+ * a camera built from it would carry `NaN` in its frustum.
+ *
+ * @internal
+ */
+export function requireView(
+  subject: PlaneProjectionSubject,
+  method: 'createCamera()' | 'updateCamera()',
+  view: PlaneProjectionView,
+): void {
+  if (!view.hasView) {
+    throw new Error(
+      `${subject}#${method} has no view to build the camera from: ` +
+        `call ${subject}#updateViewRect() with a width and a height above 0, and specs that give a view with an area, first`,
+    );
+  }
+}
+
+/**
  * The view the last `fit()` with an area gave, with its pixel ratio, the offset under `pixelSnap`
  * and the near and the far plane of the camera.
  *
@@ -84,10 +103,15 @@ export class PlaneProjectionView {
   #offset = new Vector2();
   #pixelSnap = false;
 
-  // assigned by the first fit() that gives a view with an area, through takeNearAndFar(); a
-  // camera built before that carries none
-  #near!: number;
-  #far!: number;
+  // NaN until the first fit() that gives a view with an area, through takeNearAndFar(); no camera
+  // reads them before that, because requireView() refuses it
+  #near = Number.NaN;
+  #far = Number.NaN;
+
+  /** Whether a `fit()` has given a view with an area yet. */
+  get hasView(): boolean {
+    return this.#viewRect.width > 0;
+  }
 
   /** The width of the view; `0` until the first `fit()` that gives a view with an area. */
   get width(): number {

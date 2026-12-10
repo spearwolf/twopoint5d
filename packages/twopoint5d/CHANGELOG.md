@@ -27,6 +27,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `OnDisplayRenderFrame` and `OnDisplayResize` of a `Display`, and the frames of a `FrameLoop`, reach every listener and every target, also behind one that throws; the error comes out afterwards — out of `Display#renderFrame()` or `Display#resize()`, out of the animation frame of a frame loop —, a single one unchanged, several as an `AggregateError`, those of the resize first. A resize listener that throws holds up neither the `OnDisplayRenderFrame` of the frame nor the retained size, and an `AdaptiveResolution` on `Priority.Low` judges a frame in which a listener in front of it throws (see "A listener that throws" in `docs/display.md`). See the Migration Guide
 - `FrameBasedAnimations#add()` refuses a value of the wrong kind with a `TypeError` and a number out of its range with a `RangeError`, and `bakeDataTexture()` a bake wider than its limit with a `RangeError`, as `FrameTable`, `TileSet` and `DynamicAtlas` do; a name another animation carries, a frame name the atlas does not carry and frames that come out empty are refused with an `Error`. `AsepriteJson.parse()` refuses an unknown `direction` of a tag and a playback that is none of the three with a `TypeError`, and a tag range outside the frames or running backwards, a `repeat` that is no whole number of 0 or more and a tag that plays more frames than an animation holds with a `RangeError`; two tags of one name and a playback for a tag the sheet does not carry are refused with an `Error`. The `error` a `TextureResource` reports for an animation entry of the wrong shape, or with `tileIds` that are no array, is a `TypeError`. All of them are subclasses of `Error`: a `catch` and an `instanceof Error` take them as they are
 - a files source of a `StageArt` sends every request at once and decodes and trims four files at a time, in the order of the list, so a scene of many full-canvas files holds no more than four of them decoded at once (see "A scene out of layer PNGs" in `docs/stage-art.md`)
+- `OrthographicProjection` and `ParallaxProjection` throw an `Error` from `createCamera()` and `updateCamera()` as long as no `updateViewRect()` has given a view with an area, naming the class, the method and `updateViewRect()`; a `Stage2D` calls them only after that (see "Projections" in `docs/stages.md`) (**BREAKING**). See the Migration Guide
+- the render targets of a `StageRenderer` — the internal target of the whole-picture mode and the pass target under a composing parent — have their size in device pixels by `StageRenderer#pixelRatio`, the ratio of its `resize()`, as its stages do; under a `Display` that is the same size, and a host of your own that reports another ratio than its renderer gets targets by the reported one
+- `ProjectionPlane#applyRotation()` allocates nothing, nor do `getPointByDistance()` and `getPoint()` with a `target`, and `updateCamera()` of `OrthographicProjection` and `ParallaxProjection` allocates nothing
 
 ### Deprecated
 
@@ -54,6 +57,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - the query of a url in a files source of a `StageArt` — `wall@600.png?v=3` — is no part of the layer's name: the layer is `wall` at a depth of 600, and the request carries the query (see "A scene out of layer PNGs" in `docs/stage-art.md`)
 - `StageArt#dispose()` releases the `DynamicAtlas` of a files source, with its texture, also where reading the files failed after they were packed
 - a reloaded sheet a `StageArt` cannot read leaves its layers, their frames and the texture as they were, with one problem of the source in `problems`, said once on the console; no error leaves the art into the store, and the next sheet it can read takes it (see "Reloading a sheet while the page runs" in `docs/stage-art.md`)
+- a write to `clear`, `clearAlpha`, `clearColorBuffer`, `clearDepthBuffer` or `clearStencilBuffer` of a `StageRenderer` or a `StageDirector` draws the next frame under `drawing: 'on-demand'`; a write of the value it has draws none (see "A director that draws on demand" in `docs/stages.md`)
+- a clear that throws gives the renderer its clear color and alpha back — the own clear of a `StageRenderer`, its clear to transparent black and the verify mode of a `StageDirector` —, and the error comes out
+- a `Canvas2DStage` whose texture cannot be built keeps `needsUpdate` set, and the next `render()` uploads the canvas
+- a `CameraRig` leaves the view of a projection of the library it takes as a key or a target as it is — the projection of another stage, say —, and so what a `CameraProjection` placed last: it places a copy for the container of its stage, and assigns the projection itself on arrival (see "Switching projections" in `docs/stages.md`)
+- a flight of `CameraRig.across()` whose anchors stand without a scale between them, or mirrored against each other, carries its shot as the anchors stood in the last frame with a usable one, and warns once
+- `CameraRig.across()` whose rig of `from` throws as it joins — the projection of its running move as the rig stops it — refuses the flight, and the rig of `to` goes back to its state
 
 ### Migration Guide
 
@@ -101,6 +110,24 @@ const describeAnimation = (anim: FrameBasedAnimDef) => `${String(anim.name)}: ${
 import type {FrameBasedAnimationInfo} from '@spearwolf/twopoint5d';
 
 const describeAnimation = (anim: FrameBasedAnimationInfo) => `${String(anim.name)}: ${anim.frameCount} frames`;
+```
+
+#### A camera of a planar projection before its first view
+
+Code that calls `createCamera()` or `updateCamera()` of an `OrthographicProjection` or a `ParallaxProjection` itself calls `updateViewRect(width, height, pixelRatio)` with an area first, or checks `getViewRect().width > 0`. A `Stage2D` does that by itself.
+
+**Before**
+
+```ts
+projection.updateViewRect(width, height, pixelRatio);
+projection.updateCamera(camera); // a camera with NaN in its frustum while width or height is 0
+```
+
+**After**
+
+```ts
+projection.updateViewRect(width, height, pixelRatio);
+if (projection.getViewRect().width > 0) projection.updateCamera(camera);
 ```
 
 ## [0.26.0] - 2026-12-09

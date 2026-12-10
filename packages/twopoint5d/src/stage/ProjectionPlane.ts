@@ -2,6 +2,16 @@ import type {Object3D} from 'three/webgpu';
 import {Matrix4, Quaternion, Plane as THREE_Plane, Vector3} from 'three/webgpu';
 import {describeValue} from '../utils/describeValue.js';
 
+// the points applyRotation() aims from and at
+const eye = new Vector3();
+const center = new Vector3();
+// the look-at rotation of applyRotation(), as a matrix and as the quaternion applied to the object
+const lookAtMatrix = new Matrix4();
+const facing = new Quaternion();
+// the two axes getPoint() steps along
+const alongRight = new Vector3();
+const alongUp = new Vector3();
+
 export type ProjectionPlaneDescription = 'xy|bottom-left' | 'xy|top-left' | 'xz|bottom-left' | 'xz|top-left';
 
 /**
@@ -82,11 +92,12 @@ export class ProjectionPlane {
    * normal, with `up` as its up, is multiplied onto the orientation the object has already —
    * `applyQuaternion()` —, so it gives the facing only to an object without a rotation of its own,
    * and two calls turn it twice. A projection resets the rotation of a camera before it calls it.
+   * Allocates nothing.
    */
   applyRotation(obj3d: Object3D): void {
     obj3d.applyQuaternion(
-      new Quaternion().setFromRotationMatrix(
-        new Matrix4().lookAt(this.getPointByDistance(1), this.getPointByDistance(0), this.up),
+      facing.setFromRotationMatrix(
+        lookAtMatrix.lookAt(this.getPointByDistance(1, eye), this.getPointByDistance(0, center), this.up),
       ),
     );
   }
@@ -94,10 +105,10 @@ export class ProjectionPlane {
   /**
    * The point `distanceToPlane` away from the origin of the plane along its normal — on the side
    * the camera stands on for a value above 0 —, written into `target` and answered, or a new
-   * vector without one.
+   * vector without one. With `target` it allocates nothing.
    */
   getPointByDistance(distanceToPlane: number, target?: Vector3): Vector3 {
-    return this.getOrigin(target).add(this.plane.normal.clone().multiplyScalar(distanceToPlane));
+    return this.getOrigin(target).addScaledVector(this.plane.normal, distanceToPlane);
   }
 
   /**
@@ -126,12 +137,12 @@ export class ProjectionPlane {
 
   /**
    * The point `x` along {@link getRight} and `y` along `up` from the origin of the plane, written
-   * into `target` and answered, or a new vector without one.
+   * into `target` and answered, or a new vector without one. With `target` it allocates nothing.
    */
   getPoint(x: number, y: number, target?: Vector3): Vector3 {
     target = this.getOrigin(target);
-    target.add(this.getRight().setLength(x));
-    target.add(this.up.clone().setLength(y));
+    target.add(this.getRight(alongRight).setLength(x));
+    target.add(alongUp.copy(this.up).setLength(y));
     return target;
   }
 }

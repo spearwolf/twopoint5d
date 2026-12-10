@@ -157,16 +157,16 @@ describe('StageRenderer — integration with Display', () => {
 
     const {renderer} = display;
     assert.exists(renderer, 'the renderer of the display after start()');
-    renderer.setPixelRatio(2);
-    expect(renderer.getPixelRatio(), 'pixel ratio the renderer reports').to.equal(2);
+    // the ratio of the renderer is not the one that counts: the targets take the one of resize()
+    renderer.setPixelRatio(1);
 
     const sr = keep(new StageRenderer());
-    sr.resize(100, 50);
+    sr.resize(100, 50, 2);
 
     const passNode = /** @type {TextureNode} */ (sr.asPassNode(renderer));
     expect(imageSize(passNode)).to.deep.equal([200, 100]);
 
-    sr.resize(300, 150);
+    sr.resize(300, 150, 2);
     expect(imageSize(passNode)).to.deep.equal([600, 300]);
   });
 });

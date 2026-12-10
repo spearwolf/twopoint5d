@@ -266,6 +266,12 @@ export class CameraRig {
   readonly #probedKinds = new WeakMap<IProjection, CameraShotKind>();
   #probe?: {projection: IProjection; camera: PerspectiveCamera | OrthographicCamera};
 
+  // the projections of the library a key or a target of this rig names, each placed on a copy: the
+  // rig fits the copy to the container of its stage and leaves the view of the original — as the
+  // projection of another stage, say — and the memory of a CameraProjection of what it placed last
+  // as they are
+  readonly #placements = new WeakMap<IProjection, IProjection>();
+
   // the target state — the mode, the target and everything the shot resolves from —, which a flight
   // saves whole and gives back whole
   readonly #state = new CameraRigState();
@@ -490,7 +496,10 @@ export class CameraRig {
    * size on the screen while the camera backs off and its lens narrows, and the camera swaps its
    * kind where the parallax across `depth` stays below half a pixel, at a distance of at most 1000
    * times the visible height. The focus plane is the projection plane; without one, `focus` names
-   * its distance.
+   * its distance. A projection that is the one of another stage as well keeps its view until the
+   * arrival: the rig places the projections of the library on a copy for the container of its stage,
+   * and assigns the projection itself on arrival. A projection of a class of its own it fits to its
+   * container itself — take one that no other stage uses.
    *
    * A camera as the target: the camera moves to its world pose and its lens, fitted into the
    * container as a `CameraProjection` with the default fit (`'contain'`) fits it, and the rig locks
@@ -706,7 +715,9 @@ export class CameraRig {
    * the next target, and an orthographic key shows none. A
    * stretch between keys of the two kinds of lens runs as the lens change of {@link moveTo}, with
    * the projection plane of each end as its focus. A projection as a key is shown, not assigned to
-   * the stage.
+   * the stage. A projection that is the one of another stage as well keeps its view: the rig places
+   * the projections of the library on a copy for the container of its stage. A projection of a class
+   * of its own it fits to its container itself — take one that no other stage uses.
    *
    * The track ends a running move, whose promise resolves, and lets go of a target the rig followed.
    * It stays until the next `track()`, {@link jump}, {@link moveTo} or {@link dispose}.
@@ -1317,8 +1328,9 @@ export class CameraRig {
     const width = stage.containerWidth;
     const height = stage.containerHeight;
     const pixelRatio = stage.containerPixelRatio;
+    const placing = this.#placementOf(projection);
     if (!key.placed || width !== key.width || height !== key.height || pixelRatio !== key.pixelRatio) {
-      projection.updateViewRect(width, height, pixelRatio);
+      placing.updateViewRect(width, height, pixelRatio);
       key.placed = true;
       key.width = width;
       key.height = height;
@@ -1326,9 +1338,46 @@ export class CameraRig {
     } else if (projection.needsPlacement === undefined) {
       return rest;
     }
-    this.#placeRest(projection, rest);
+    this.#placeRest(placing, rest);
     readRest(rest);
     return rest;
+  }
+
+  // the projection the rig places in the stead of `projection`: the projection of its stage itself —
+  // the stage fits it to the same container —, a copy of the same class for a projection of the
+  // library, and a projection of a class of its own — a subclass included, whose overrides a copy
+  // of the base class would lose — itself. The copy shares the specs and the plane or the source of
+  // the original, taken over before every placement. It runs in every frame for a projection that
+  // may move, and allocates nothing after the first call per projection
+  #placementOf(projection: IProjection): IProjection {
+    if (projection === this.#stage.projection) return projection;
+    const prototype = Object.getPrototypeOf(projection);
+    if (prototype === OrthographicProjection.prototype || prototype === ParallaxProjection.prototype) {
+      const own = projection as OrthographicProjection | ParallaxProjection;
+      let copy = this.#placements.get(projection) as OrthographicProjection | ParallaxProjection | undefined;
+      if (copy === undefined) {
+        copy =
+          prototype === OrthographicProjection.prototype
+            ? new OrthographicProjection(own.projectionPlane, own.viewSpecs)
+            : new ParallaxProjection(own.projectionPlane, own.viewSpecs);
+        this.#placements.set(projection, copy);
+      }
+      copy.projectionPlane = own.projectionPlane;
+      copy.viewSpecs = own.viewSpecs;
+      return copy;
+    }
+    if (prototype === CameraProjection.prototype) {
+      const own = projection as CameraProjection;
+      let copy = this.#placements.get(projection) as CameraProjection | undefined;
+      if (copy === undefined) {
+        copy = new CameraProjection(own.source, own.viewSpecs);
+        this.#placements.set(projection, copy);
+      }
+      copy.source = own.source;
+      copy.viewSpecs = own.viewSpecs;
+      return copy;
+    }
+    return projection;
   }
 
   // the lift the clock of reframe() has reached, into #liftShown
@@ -1440,7 +1489,7 @@ export class CameraRig {
     if (target === undefined || !this.#state.placed || target === this.#stage.projection) return;
     if (target.needsPlacement === undefined) return;
     const rest = this.#state.rest;
-    this.#placeRest(target, rest);
+    this.#placeRest(this.#placementOf(target), rest);
     readRest(rest);
   }
 
@@ -1465,8 +1514,9 @@ export class CameraRig {
     const width = stage.containerWidth;
     const height = stage.containerHeight;
     const pixelRatio = stage.containerPixelRatio;
-    projection.updateViewRect(width, height, pixelRatio);
-    this.#placeRest(projection, rest);
+    const placing = this.#placementOf(projection);
+    placing.updateViewRect(width, height, pixelRatio);
+    this.#placeRest(placing, rest);
     readRest(rest);
     this.#state.width = width;
     this.#state.height = height;
@@ -1630,6 +1680,8 @@ export class CameraRig {
    * @throws {Error} for a transition that is over, from or to nothing, a stage without a rig or
    * whose projection was taken away under its rig, a rig that takes part in a flight already, and a
    * lens change without a focus where a side has no projection plane.
+   * @throws what the rig of `from` throws as it stops its running move — the projection of its
+   * target as the rig places it —: the flight is refused, and both rigs stand as before.
    */
   static across(transition: StageTransition, options?: CameraFlightOptions): CameraFlight {
     return startFlight(transition, options, (stage) => {

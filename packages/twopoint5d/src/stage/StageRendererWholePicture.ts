@@ -41,7 +41,7 @@ export class StageRendererWholePicture {
     // before it drew there, as under a renderer without a pipeline
     this.#draw.checkPipelineChildren(stages, false);
     // borrowed before the try: an acquire() that throws has lent nothing
-    const rt = this.#targets.acquireInternalTarget(renderer, this.#owner.width, this.#owner.height);
+    const rt = this.#targets.acquireInternalTarget(renderer, this.#owner.width, this.#owner.height, this.#owner.pixelRatio);
     try {
       this.#drawIntoInternalTarget(renderer, rt, stages);
       this.#wireInternalOutputNode(pipeline, rt);

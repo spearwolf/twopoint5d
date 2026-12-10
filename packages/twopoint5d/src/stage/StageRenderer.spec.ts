@@ -323,6 +323,35 @@ describe('StageRenderer', () => {
       expect(sr.clearColor).toBeNull();
     });
 
+    describe('a clear that throws gives the renderer its clear color and alpha back, and its error comes out', () => {
+      const failure = new Error('a clear that throws');
+
+      it.each<[string, (sr: StageRenderer) => void]>([
+        ['the own clear with a clearColor', (sr) => sr.setClearColor(new Color(0x123456), 0.25)],
+        [
+          'the own clear without a clearColor',
+          (sr) => {
+            sr.clear = true;
+            sr.clearAlpha = 0.25;
+          },
+        ],
+        // the internal target of the whole-picture mode is cleared to transparent black first
+        ['the clear to transparent black', (sr) => (sr.pipeline = makePipelineMock() as any)],
+      ])('%s', (_name, setup) => {
+        const sr = new StageRenderer();
+        sr.resize(100, 100);
+        sr.add(fakeStage('s'));
+        setup(sr);
+        renderer.clear.mockImplementation(() => {
+          throw failure;
+        });
+
+        expect(thrownBy(() => sr.renderTo(renderer as any))).toBe(failure);
+        expect(renderer.__clearColor.getHex(), 'clear color restored').toBe(0x111111);
+        expect(renderer.__clearAlpha, 'clear alpha restored').toBe(0.5);
+      });
+    });
+
     it('honors clearColorBuffer / clearDepthBuffer / clearStencilBuffer flags', () => {
       const sr = new StageRenderer();
       sr.setClearColor(new Color('#000'));
@@ -2532,9 +2561,8 @@ describe('StageRenderer', () => {
     });
 
     it('the internal target keeps its device-pixel size when resize() moves it', () => {
-      renderer.getPixelRatio.mockReturnValue(2);
       const sr = new StageRenderer();
-      sr.resize(100, 50);
+      sr.resize(100, 50, 2);
       const stage = fakeStage('s');
       sr.add(stage);
       sr.pipeline = makePipelineMock() as any;
@@ -2547,7 +2575,7 @@ describe('StageRenderer', () => {
 
       expect([rt.width, rt.height], 'built in device pixels').toEqual([200, 100]);
 
-      sr.resize(300, 150);
+      sr.resize(300, 150, 2);
       expect([rt.width, rt.height], 'resized in device pixels').toEqual([600, 300]);
     });
 
@@ -2682,11 +2710,10 @@ describe('StageRenderer', () => {
     });
 
     it('asks the pool for the size in device pixels and the type and the samples of the renderer', () => {
-      renderer.getPixelRatio.mockReturnValue(2);
       const pool = new StageRenderTargetPool();
       const acquire = vi.spyOn(pool, 'acquire');
       const {sr} = makeModeC(pool);
-      sr.resize(200, 100);
+      sr.resize(200, 100, 2);
 
       sr.renderTo(renderer as any);
 
@@ -3365,9 +3392,8 @@ describe('StageRenderer', () => {
     });
 
     it('sizes the pass target of a nested renderer in device pixels, before and after a resize', () => {
-      renderer.getPixelRatio.mockReturnValue(2);
       const parent = new StageRenderer();
-      parent.resize(100, 50);
+      parent.resize(100, 50, 2);
       parent.buildOutputNode = ((nodes: unknown[]) => nodes[0]) as any;
       parent.pipeline = {outputNode: undefined, needsUpdate: false, render: vi.fn(), dispose: vi.fn()} as any;
       const inner = fakeStage('s');
@@ -3383,7 +3409,7 @@ describe('StageRenderer', () => {
 
       expect([passTarget.width, passTarget.height], 'built in device pixels').toEqual([200, 100]);
 
-      parent.resize(300, 150);
+      parent.resize(300, 150, 2);
       expect([passTarget.width, passTarget.height], 'resized in device pixels').toEqual([600, 300]);
     });
 
@@ -3938,6 +3964,29 @@ describe('StageRenderer', () => {
     });
   });
 
+  it('sizes its render targets by the pixel ratio of its resize(), not by the one of the renderer', () => {
+    renderer.getPixelRatio.mockReturnValue(1);
+
+    // the pass target, through asPassNode()
+    const nested = new StageRenderer();
+    nested.resize(400, 300, 2);
+    const node = nested.asPassNode(renderer as any) as unknown as {value: {image: {width: number; height: number}}};
+    expect([node.value.image.width, node.value.image.height]).toEqual([800, 600]);
+
+    // the internal target of the whole-picture mode
+    const sr = new StageRenderer();
+    sr.resize(400, 300, 2);
+    const stage = fakeStage('s');
+    let drawnInto: RenderTarget | undefined;
+    stage.renderTo.mockImplementation(() => {
+      drawnInto = renderer.__renderTarget as RenderTarget;
+    });
+    sr.add(stage);
+    sr.pipeline = makePipelineMock() as any;
+    sr.renderTo(renderer as any);
+    expect([drawnInto?.width, drawnInto?.height]).toEqual([800, 600]);
+  });
+
   describe('a pixel ratio change at the same logical size', () => {
     // a renderer of 50 × 50 whose stage records the target it draws into
     function makeModeC() {
@@ -3953,13 +4002,13 @@ describe('StageRenderer', () => {
 
     const sizeOf = (rt: RenderTarget) => [rt.width, rt.height];
 
-    it('the own internal target of the whole-picture mode follows the ratio in the next frame, the same object', () => {
+    it('the own internal target of the whole-picture mode follows the ratio, the same object', () => {
       const {sr, targets} = makeModeC();
       sr.renderTo(renderer as any);
       const first = targets[0]!;
       expect(sizeOf(first)).toEqual([50, 50]);
 
-      renderer.getPixelRatio.mockReturnValue(1.5);
+      sr.resize(50, 50, 1.5);
       sr.renderTo(renderer as any);
 
       expect(targets[1], 'the same target').toBe(first);
@@ -3978,7 +4027,7 @@ describe('StageRenderer', () => {
       expect(outputNode, 'wired to the target').toBeDefined();
       pipeline.needsUpdate = false;
 
-      renderer.getPixelRatio.mockReturnValue(1.5);
+      sr.resize(50, 50, 1.5);
       sr.renderTo(renderer as any);
 
       expect(targets[1], 'the same target').toBe(first);
@@ -3988,7 +4037,7 @@ describe('StageRenderer', () => {
       pool.dispose();
     });
 
-    it('the pass target of a nested renderer follows the ratio in the next frame, the same object', () => {
+    it('the pass target of a nested renderer follows the ratio, the same object', () => {
       const parent = new StageRenderer();
       parent.resize(50, 50);
       const child = new StageRenderer();
@@ -4005,7 +4054,7 @@ describe('StageRenderer', () => {
       const first = targets[0]!;
       expect(sizeOf(first)).toEqual([50, 50]);
 
-      renderer.getPixelRatio.mockReturnValue(1.5);
+      parent.resize(50, 50, 1.5);
       parent.renderTo(renderer as any);
 
       expect(targets[1], 'the same target').toBe(first);
