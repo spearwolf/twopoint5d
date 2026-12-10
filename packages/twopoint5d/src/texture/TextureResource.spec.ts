@@ -2396,6 +2396,43 @@ describe('TextureResource', () => {
         atlas.imageUrl = 'other.png';
       }).not.toThrow();
     });
+
+    test.each([
+      ['image', 'tileSetOptions'],
+      ['image', 'atlasUrl'],
+      ['image', 'atlasJson'],
+      ['image', 'overrideImageUrl'],
+      ['image', 'atlasAdapter'],
+      ['image', 'playback'],
+      ['image', 'frameBasedAnimationsData'],
+      ['tileset', 'atlasUrl'],
+      ['tileset', 'atlasJson'],
+      ['tileset', 'overrideImageUrl'],
+      ['tileset', 'atlasAdapter'],
+      ['tileset', 'playback'],
+      ['atlas', 'tileSetOptions'],
+    ] as const)(
+      'a %s resource refuses a write to %s, an input of another shape, answers undefined for it, and stays silent once disposed',
+      (type, input) => {
+        const resource =
+          type === 'image'
+            ? new ImageTextureResource('shape')
+            : type === 'tileset'
+              ? new TileSetTextureResource('shape')
+              : new AtlasTextureResource('shape');
+        const article = type === 'tileset' ? 'a' : 'an';
+
+        expect(() => Reflect.set(resource, input, undefined)).toThrow(
+          new TypeError(`TextureResource "shape" is ${article} "${type}" resource and has no "${input}"`),
+        );
+        expect(Reflect.get(resource, input)).toBeUndefined();
+        expect(Object.hasOwn(resource, input)).toBe(false);
+
+        resource.dispose();
+
+        expect(() => Reflect.set(resource, input, undefined)).not.toThrow();
+      },
+    );
   });
 
   describe('the types of the shapes', () => {
@@ -2410,6 +2447,18 @@ describe('TextureResource', () => {
       expectTypeOf(image.activate()).toEqualTypeOf<ImageTextureResource>();
       expectTypeOf(atlas.activate()).toEqualTypeOf<AtlasTextureResource>();
       expect([image, tiles, atlas].map((resource) => resource instanceof TextureResource)).toEqual([true, true, true]);
+
+      for (const resource of [image, tiles, atlas]) resource.dispose();
+    });
+
+    test('the static factories build an instance of the class of their shape', () => {
+      const image = TextureResource.fromImage('hero', 'hero.png');
+      const tiles = TextureResource.fromTileSet('tiles', 'tiles.png', {tileWidth: 16, tileHeight: 16});
+      const atlas = TextureResource.fromAtlas('deco', 'deco.json');
+
+      expect(image).toBeInstanceOf(ImageTextureResource);
+      expect(tiles).toBeInstanceOf(TileSetTextureResource);
+      expect(atlas).toBeInstanceOf(AtlasTextureResource);
 
       for (const resource of [image, tiles, atlas]) resource.dispose();
     });

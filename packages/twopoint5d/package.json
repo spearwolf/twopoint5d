@@ -32,7 +32,9 @@
     "url": "git+https://github.com/spearwolf/twopoint5d.git"
   },
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "**/texture/TextureResource.js"
+  ],
   "exports": {
     ".": {
       "types": "./dist/lib/index.d.ts",

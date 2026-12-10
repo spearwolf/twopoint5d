@@ -1,6 +1,7 @@
-// The keys and types through which `TextureStore` reaches the parts of a `TextureResource`
-// that belong to the store and not to its callers. This module is not in `public-api.ts`, so
-// that nobody outside `src/texture/` can name them.
+// The keys and types through which modules of `src/texture/` reach the parts of a `TextureResource`
+// or a `TextureAtlas` that belong to them and not to their callers: the store, the classes of the
+// three shapes of resource, and the atlases. This module is not in `public-api.ts`, so that nobody
+// outside `src/texture/` can name them.
 
 import type {TextureResourceErrorEvent} from './TextureResource.js';
 
@@ -54,6 +55,13 @@ export const subTypesOutOfReach: unique symbol = Symbol('TextureResource.subType
  * among the built-in adapters.
  */
 export const atlasAdapterPicker: unique symbol = Symbol('TextureResource.atlasAdapterPicker');
+
+/**
+ * The field of a `TextureResource` that holds what the class of its shape reaches of the base: the
+ * signals its inputs and effects read and write, and its part of the load bookkeeping. The base
+ * builds it in its constructor.
+ */
+export const shapeContext: unique symbol = Symbol('TextureResource.shapeContext');
 
 /**
  * The method of a `TextureAtlas` that lets go of a frame name: the name leaves the name map and the

@@ -143,6 +143,13 @@ name it, every resource counts the subscriptions that hold it, and `getAsync()` 
 until its lease is released. A resource is an `ImageTextureResource`, a `TileSetTextureResource`
 or an `AtlasTextureResource` by its shape, each with the inputs of that shape alone, on the base
 `TextureResource`; the store hands out their union, `AnyTextureResource`, which `type` narrows.
+The base lives in `textureResourceBase.ts` and each shape in a module of its own,
+`ImageTextureResource.ts`, `TileSetTextureResource.ts` and `AtlasTextureResource.ts`; a shape
+reaches the signals and the load bookkeeping of the base through the key `shapeContext` of
+`internals.ts`. `TextureResource.ts` brings the four together and is the one module the rest of the
+library imports them from: it hands the base the classes of its shapes, which `fromImage()`,
+`fromTileSet()` and `fromAtlas()` build, since the base cannot import the classes that extend it.
+That call runs as the module loads, which is why the `sideEffects` of the package name it.
 `TexturePackerJson` reads the TexturePacker formats, JSON Hash and JSON Array, rotated frames
 included. `FrameBasedAnimations` turns a sequence of atlas frames into the
 timing data the `AnimatedFrames` sprite feature reads. `AtlasFrameTable` lays frames of an atlas
