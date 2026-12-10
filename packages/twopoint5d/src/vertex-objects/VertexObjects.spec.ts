@@ -1,6 +1,5 @@
-import {createSandbox} from 'sinon';
 import {BufferGeometry} from 'three/webgpu';
-import {afterEach, describe, expect, expectTypeOf, test} from 'vitest';
+import {describe, expect, expectTypeOf, test, vi} from 'vitest';
 import {InstancedVOBufferGeometry} from './InstancedVOBufferGeometry.js';
 import {VertexObjectGeometry} from './VertexObjectGeometry.js';
 import {VertexObjects} from './VertexObjects.js';
@@ -14,12 +13,6 @@ describe('VertexObjects', () => {
     },
   };
 
-  const sandbox = createSandbox();
-
-  afterEach(() => {
-    sandbox.restore();
-  });
-
   test('is named after the class and never frustum-culled', () => {
     const mesh = new VertexObjects();
 
@@ -30,11 +23,11 @@ describe('VertexObjects', () => {
   test('update() passes on to the geometry exactly once', () => {
     const geometry = new VertexObjectGeometry(description, 4);
     const mesh = new VertexObjects(geometry);
-    const update = sandbox.spy(geometry, 'update');
+    const update = vi.spyOn(geometry, 'update');
 
     mesh.update();
 
-    expect(update.callCount).toBe(1);
+    expect(update).toHaveBeenCalledTimes(1);
   });
 
   test('update() does nothing, and does not throw, once the geometry is gone', () => {
@@ -55,11 +48,11 @@ describe('VertexObjects', () => {
   test('update() passes on to an InstancedVOBufferGeometry', () => {
     const geometry = new InstancedVOBufferGeometry(description, 4, description, 1);
     const mesh = new VertexObjects(geometry);
-    const update = sandbox.spy(geometry, 'update');
+    const update = vi.spyOn(geometry, 'update');
 
     mesh.update();
 
-    expect(update.callCount).toBe(1);
+    expect(update).toHaveBeenCalledTimes(1);
   });
 
   test('a mesh built without a geometry is typed with the BufferGeometry THREE.Mesh puts there', () => {
@@ -79,11 +72,11 @@ describe('VertexObjects', () => {
   test('update() reaches a geometry that is assigned after the mesh was built', () => {
     const mesh = new VertexObjects();
     const geometry = new VertexObjectGeometry(description, 4);
-    const update = sandbox.spy(geometry, 'update');
+    const update = vi.spyOn(geometry, 'update');
 
     mesh.geometry = geometry;
     mesh.update();
 
-    expect(update.callCount).toBe(1);
+    expect(update).toHaveBeenCalledTimes(1);
   });
 });

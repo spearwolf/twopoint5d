@@ -1,5 +1,4 @@
 import {getEffectsCount, getSignalsCount} from '@spearwolf/signalize';
-import {createSandbox} from 'sinon';
 import {mul} from 'three/tsl';
 import type {Vector3, Vector4} from 'three/webgpu';
 import {
@@ -13,7 +12,7 @@ import {
   Scene,
   Texture,
 } from 'three/webgpu';
-import {afterEach, describe, expect, expectTypeOf, test, vi} from 'vitest';
+import {describe, expect, expectTypeOf, test, vi} from 'vitest';
 
 import {nodesOf} from '../../testing/spriteGraph.js';
 import {lightOf} from '../bindings/lightOf.js';
@@ -45,9 +44,6 @@ const kind = defineSprite({
 const other = defineSprite({base: QuadBase, features: [InstancePosition, FlatPlacement]});
 
 describe('FeatureSprites', () => {
-  const sandbox = createSandbox();
-  afterEach(() => sandbox.restore());
-
   test('builds a geometry of 100 sprites and a material of the kind when it is handed neither', () => {
     const sprites = new FeatureSprites(kind);
 
@@ -252,8 +248,8 @@ describe('FeatureSprites', () => {
 
     test('a material built for a pass, and leaves nothing built and the material alone', () => {
       const material = new FeatureSpritesMaterial(kind, {pass: ShadowPass});
-      const materialDispose = sandbox.spy(material, 'dispose');
-      const geometryDispose = sandbox.spy(FeatureSpritesGeometry.prototype, 'dispose');
+      const materialDispose = vi.spyOn(material, 'dispose');
+      const geometryDispose = vi.spyOn(FeatureSpritesGeometry.prototype, 'dispose');
       const signals = getSignalsCount();
       const effects = getEffectsCount();
 
@@ -263,9 +259,9 @@ describe('FeatureSprites', () => {
         ),
       );
 
-      expect(geometryDispose.called).toBe(false);
+      expect(geometryDispose).not.toHaveBeenCalled();
       expect([getSignalsCount(), getEffectsCount()]).toEqual([signals, effects]);
-      expect(materialDispose.called).toBe(false);
+      expect(materialDispose).not.toHaveBeenCalled();
       expect(material.resources.isDisposed).toBe(false);
       material.dispose();
     });
@@ -355,39 +351,41 @@ describe('FeatureSprites', () => {
   describe('dispose()', () => {
     test('disposes the geometry and the material it built itself', () => {
       const sprites = new FeatureSprites(kind);
-      const geometryDispose = sandbox.spy(sprites.geometry!, 'dispose');
-      const materialDispose = sandbox.spy(sprites.material!, 'dispose');
+      const geometryDispose = vi.spyOn(sprites.geometry!, 'dispose');
+      const materialDispose = vi.spyOn(sprites.material!, 'dispose');
 
       sprites.dispose();
 
-      expect([geometryDispose.calledOnce, materialDispose.calledOnce]).toEqual([true, true]);
+      expect([geometryDispose.mock.calls.length, materialDispose.mock.calls.length]).toEqual([1, 1]);
     });
 
     test('does NOT dispose a geometry, a material or a texture handed in', () => {
       const geometry = new FeatureSpritesGeometry(kind, 1);
       const material = new FeatureSpritesMaterial(kind);
       const colorMap = new Texture();
-      const geometryDispose = sandbox.spy(geometry, 'dispose');
-      const materialDispose = sandbox.spy(material, 'dispose');
-      const textureDispose = sandbox.spy(colorMap, 'dispose');
+      const geometryDispose = vi.spyOn(geometry, 'dispose');
+      const materialDispose = vi.spyOn(material, 'dispose');
+      const textureDispose = vi.spyOn(colorMap, 'dispose');
 
       new FeatureSprites(kind, {geometry, material}).dispose();
       new FeatureSprites(kind, {textures: {colorMap}}).dispose();
 
-      expect([geometryDispose.called, materialDispose.called, textureDispose.called]).toEqual([false, false, false]);
+      expect([geometryDispose.mock.calls.length, materialDispose.mock.calls.length, textureDispose.mock.calls.length]).toEqual([
+        0, 0, 0,
+      ]);
       geometry.dispose();
       material.dispose();
     });
 
     test('disposes the material it built around a geometry handed in, and leaves the geometry alone', () => {
       const geometry = new FeatureSpritesGeometry(kind, 1);
-      const geometryDispose = sandbox.spy(geometry, 'dispose');
+      const geometryDispose = vi.spyOn(geometry, 'dispose');
       const sprites = new FeatureSprites(kind, {geometry});
-      const materialDispose = sandbox.spy(sprites.material!, 'dispose');
+      const materialDispose = vi.spyOn(sprites.material!, 'dispose');
 
       sprites.dispose();
 
-      expect([geometryDispose.called, materialDispose.calledOnce]).toEqual([false, true]);
+      expect([geometryDispose.mock.calls.length, materialDispose.mock.calls.length]).toEqual([0, 1]);
       geometry.dispose();
     });
 
@@ -414,13 +412,13 @@ describe('FeatureSprites', () => {
 
     test('is safe to call twice', () => {
       const sprites = new FeatureSprites(kind);
-      const geometryDispose = sandbox.spy(sprites.geometry!, 'dispose');
+      const geometryDispose = vi.spyOn(sprites.geometry!, 'dispose');
 
       expect(() => {
         sprites.dispose();
         sprites.dispose();
       }).not.toThrow();
-      expect(geometryDispose.calledOnce).toBe(true);
+      expect(geometryDispose).toHaveBeenCalledOnce();
     });
 
     test('does not leak signals or effects', () => {
@@ -436,13 +434,13 @@ describe('FeatureSprites', () => {
       const sprites = new FeatureSprites(kind);
       const built = sprites.material!;
       const other = new FeatureSpritesMaterial(kind);
-      const builtDispose = sandbox.spy(built, 'dispose');
-      const otherDispose = sandbox.spy(other, 'dispose');
+      const builtDispose = vi.spyOn(built, 'dispose');
+      const otherDispose = vi.spyOn(other, 'dispose');
       sprites.material = other;
 
       sprites.dispose();
 
-      expect([builtDispose.callCount, otherDispose.callCount]).toEqual([1, 0]);
+      expect([builtDispose.mock.calls.length, otherDispose.mock.calls.length]).toEqual([1, 0]);
       expect(sprites.material).toBeUndefined();
       other.dispose();
     });
@@ -451,13 +449,13 @@ describe('FeatureSprites', () => {
       const sprites = new FeatureSprites(kind);
       const built = sprites.geometry!;
       const other = new FeatureSpritesGeometry(kind, {capacity: 4});
-      const builtDispose = sandbox.spy(built, 'dispose');
-      const otherDispose = sandbox.spy(other, 'dispose');
+      const builtDispose = vi.spyOn(built, 'dispose');
+      const otherDispose = vi.spyOn(other, 'dispose');
       sprites.geometry = other;
 
       sprites.dispose();
 
-      expect([builtDispose.callCount, otherDispose.callCount]).toEqual([1, 0]);
+      expect([builtDispose.mock.calls.length, otherDispose.mock.calls.length]).toEqual([1, 0]);
       expect(sprites.geometry).toBeUndefined();
       other.dispose();
     });
@@ -466,19 +464,19 @@ describe('FeatureSprites', () => {
     test('leaves no geometry alive when the material it builds is refused', () => {
       const signals = getSignalsCount();
       const effects = getEffectsCount();
-      const geometryDispose = sandbox.spy(FeatureSpritesGeometry.prototype, 'dispose');
+      const geometryDispose = vi.spyOn(FeatureSpritesGeometry.prototype, 'dispose');
 
       expect(() => new FeatureSprites(kind, {capacity: 4, placement: Tint})).toThrow(TypeError);
       expect(() => new FeatureSprites(kind, {capacity: 4, textures: {unknown: new Texture()}})).toThrow();
 
-      expect(geometryDispose.callCount).toBe(2);
+      expect(geometryDispose).toHaveBeenCalledTimes(2);
       expect([getSignalsCount(), getEffectsCount()]).toEqual([signals, effects]);
     });
 
     test('refuses a malformed placement option in its own name and leaves nothing built', () => {
       const signals = getSignalsCount();
       const effects = getEffectsCount();
-      const geometryDispose = sandbox.spy(FeatureSpritesGeometry.prototype, 'dispose');
+      const geometryDispose = vi.spyOn(FeatureSpritesGeometry.prototype, 'dispose');
       const odd = {name: 'odd', placement: 5} as never;
 
       expect(() => new FeatureSprites(kind, {placement: odd})).toThrow(
@@ -488,7 +486,7 @@ describe('FeatureSprites', () => {
         new TypeError('FeatureSprites: the placement of feature "odd" is no function, got 5'),
       );
 
-      expect(geometryDispose.called).toBe(false);
+      expect(geometryDispose).not.toHaveBeenCalled();
       expect([getSignalsCount(), getEffectsCount()]).toEqual([signals, effects]);
     });
 
@@ -503,11 +501,11 @@ describe('FeatureSprites', () => {
     ])('refuses %s and leaves nothing built', (_label, options, message) => {
       const signals = getSignalsCount();
       const effects = getEffectsCount();
-      const geometryDispose = sandbox.spy(FeatureSpritesGeometry.prototype, 'dispose');
+      const geometryDispose = vi.spyOn(FeatureSpritesGeometry.prototype, 'dispose');
 
       expect(() => new FeatureSprites(kind, options as never)).toThrow(new TypeError(`FeatureSprites: ${message}`));
 
-      expect(geometryDispose.called).toBe(false);
+      expect(geometryDispose).not.toHaveBeenCalled();
       expect([getSignalsCount(), getEffectsCount()]).toEqual([signals, effects]);
     });
 
@@ -518,26 +516,26 @@ describe('FeatureSprites', () => {
     ])('refuses a kind that is %s and leaves nothing built', (_label, value, quoted) => {
       const signals = getSignalsCount();
       const effects = getEffectsCount();
-      const geometryDispose = sandbox.spy(FeatureSpritesGeometry.prototype, 'dispose');
+      const geometryDispose = vi.spyOn(FeatureSpritesGeometry.prototype, 'dispose');
 
       expect(() => new FeatureSprites(value as never)).toThrow(
         new TypeError(`FeatureSprites: the kind must be a sprite kind from defineSprite(), got ${quoted}`),
       );
 
-      expect(geometryDispose.called).toBe(false);
+      expect(geometryDispose).not.toHaveBeenCalled();
       expect([getSignalsCount(), getEffectsCount()]).toEqual([signals, effects]);
     });
 
     test('refuses a copy of a kind, which ran none of the checks of defineSprite(), and leaves nothing built', () => {
       const signals = getSignalsCount();
       const effects = getEffectsCount();
-      const geometryDispose = sandbox.spy(FeatureSpritesGeometry.prototype, 'dispose');
+      const geometryDispose = vi.spyOn(FeatureSpritesGeometry.prototype, 'dispose');
 
       expect(() => new FeatureSprites({...kind})).toThrow(
         /^FeatureSprites: the kind must be a sprite kind from defineSprite\(\), got \{/,
       );
 
-      expect(geometryDispose.called).toBe(false);
+      expect(geometryDispose).not.toHaveBeenCalled();
       expect([getSignalsCount(), getEffectsCount()]).toEqual([signals, effects]);
     });
 
@@ -556,24 +554,24 @@ describe('FeatureSprites', () => {
     ])('refuses %s and leaves nothing built', (_label, options, message) => {
       const signals = getSignalsCount();
       const effects = getEffectsCount();
-      const geometryDispose = sandbox.spy(FeatureSpritesGeometry.prototype, 'dispose');
+      const geometryDispose = vi.spyOn(FeatureSpritesGeometry.prototype, 'dispose');
 
       expect(() => new FeatureSprites(kind, options as never)).toThrow(new TypeError(`FeatureSprites: ${message}`));
 
-      expect(geometryDispose.called).toBe(false);
+      expect(geometryDispose).not.toHaveBeenCalled();
       expect([getSignalsCount(), getEffectsCount()]).toEqual([signals, effects]);
     });
 
     test('refuses baseArgs that are no list in the name of the geometry, and leaves nothing built', () => {
       const signals = getSignalsCount();
       const effects = getEffectsCount();
-      const geometryDispose = sandbox.spy(FeatureSpritesGeometry.prototype, 'dispose');
+      const geometryDispose = vi.spyOn(FeatureSpritesGeometry.prototype, 'dispose');
 
       expect(() => new FeatureSprites(kind, {baseArgs: 5 as never})).toThrow(
         new TypeError('FeatureSpritesGeometry: baseArgs is a list of arguments, got 5'),
       );
 
-      expect(geometryDispose.called).toBe(false);
+      expect(geometryDispose).not.toHaveBeenCalled();
       expect([getSignalsCount(), getEffectsCount()]).toEqual([signals, effects]);
     });
 
@@ -608,11 +606,11 @@ describe('FeatureSprites', () => {
 
     test('leaves a geometry handed in alone when the material it builds is refused', () => {
       const geometry = new FeatureSpritesGeometry(kind, 1);
-      const geometryDispose = sandbox.spy(geometry, 'dispose');
+      const geometryDispose = vi.spyOn(geometry, 'dispose');
 
       expect(() => new FeatureSprites(kind, {geometry, placement: Tint})).toThrow(TypeError);
 
-      expect(geometryDispose.called).toBe(false);
+      expect(geometryDispose).not.toHaveBeenCalled();
       geometry.dispose();
     });
   });
@@ -728,16 +726,16 @@ describe('FeatureSprites', () => {
     });
 
     test('refuses a pass the kind cannot draw before it builds anything', () => {
-      const geometryBuilt = sandbox.spy(FeatureSpritesGeometry.prototype, 'dispose');
+      const geometryBuilt = vi.spyOn(FeatureSpritesGeometry.prototype, 'dispose');
 
       expect(() => new FeatureSprites(kind, {passes: [definePass({name: 'p', features: [], without: ['tnt']})]})).toThrow(
         'FeatureSprites: pass "p" leaves out feature "tnt", which the sprite kind does not hold',
       );
-      expect(geometryBuilt.called).toBe(false);
+      expect(geometryBuilt).not.toHaveBeenCalled();
     });
 
     test('refuses a pass built without definePass() whose feature brings data, before it builds anything', () => {
-      const geometryBuilt = sandbox.spy(FeatureSpritesGeometry.prototype, 'dispose');
+      const geometryBuilt = vi.spyOn(FeatureSpritesGeometry.prototype, 'dispose');
       const lifting = defineFeature({name: 'lifting', methods: {lift() {}}});
 
       expect(() => new FeatureSprites(kind, {passes: [{name: 'plain', features: [lifting]}]})).toThrow(
@@ -745,28 +743,28 @@ describe('FeatureSprites', () => {
           'FeatureSprites: feature "lifting" of pass "plain" brings methods; a pass draws the data of the sprites and brings stages, uniforms and textures alone',
         ),
       );
-      expect(geometryBuilt.called).toBe(false);
+      expect(geometryBuilt).not.toHaveBeenCalled();
     });
 
     test('dispose() removes the pass meshes, releases their materials and the shared resources, and leaves a geometry handed in alone', () => {
       const geometry = new FeatureSpritesGeometry(kind, 1);
-      const geometryDispose = sandbox.spy(geometry, 'dispose');
+      const geometryDispose = vi.spyOn(geometry, 'dispose');
       const sprites = new FeatureSprites(kind, {geometry, passes: [shadow]});
       const pass = sprites.passes['shadow']!;
-      const passMaterialDispose = sandbox.spy(pass.material, 'dispose');
+      const passMaterialDispose = vi.spyOn(pass.material, 'dispose');
       let fired = 0;
       pass.addEventListener('dispose', () => fired++);
       const {resources} = sprites.material!;
 
       sprites.dispose();
 
-      expect([pass.parent, passMaterialDispose.calledOnce, fired, resources.isDisposed, geometryDispose.called]).toEqual([
-        null,
-        true,
-        1,
-        true,
-        false,
-      ]);
+      expect([
+        pass.parent,
+        passMaterialDispose.mock.calls.length,
+        fired,
+        resources.isDisposed,
+        geometryDispose.mock.calls.length,
+      ]).toEqual([null, 1, 1, true, 0]);
       expect(sprites.passes).toEqual({});
       geometry.dispose();
     });
@@ -827,51 +825,55 @@ describe('FeatureSprites', () => {
       test('releases the pass materials built so far, the material, the shared resources and the geometry it built when a pass material is refused', () => {
         const signals = getSignalsCount();
         const effects = getEffectsCount();
-        const materialDispose = sandbox.spy(FeatureSpritesMaterial.prototype, 'dispose');
-        const resourcesDispose = sandbox.spy(SpriteResources.prototype, 'dispose');
-        const geometryDispose = sandbox.spy(FeatureSpritesGeometry.prototype, 'dispose');
+        const materialDispose = vi.spyOn(FeatureSpritesMaterial.prototype, 'dispose');
+        const resourcesDispose = vi.spyOn(SpriteResources.prototype, 'dispose');
+        const geometryDispose = vi.spyOn(FeatureSpritesGeometry.prototype, 'dispose');
 
         expect(() => new FeatureSprites(kind, {passes: [shadow, broken], textures: {colorMap: new Texture()}})).toThrow(refusal);
 
         // the material of the sprites and the one of the shadow; the refused one released itself
-        expect([materialDispose.callCount, resourcesDispose.callCount, geometryDispose.callCount]).toEqual([2, 1, 1]);
+        expect([
+          materialDispose.mock.calls.length,
+          resourcesDispose.mock.calls.length,
+          geometryDispose.mock.calls.length,
+        ]).toEqual([2, 1, 1]);
         expect([getSignalsCount(), getEffectsCount()]).toEqual([signals, effects]);
       });
 
       test('leaves a geometry handed in alone when a pass material is refused', () => {
         const geometry = new FeatureSpritesGeometry(kind, 1);
-        const geometryDispose = sandbox.spy(geometry, 'dispose');
+        const geometryDispose = vi.spyOn(geometry, 'dispose');
 
         expect(() => new FeatureSprites(kind, {geometry, passes: [broken]})).toThrow(refusal);
 
-        expect(geometryDispose.called).toBe(false);
+        expect(geometryDispose).not.toHaveBeenCalled();
         geometry.dispose();
       });
 
       test('releases the shared resources and the geometry it built when the material of the sprites is refused', () => {
         const signals = getSignalsCount();
         const effects = getEffectsCount();
-        const resourcesDispose = sandbox.spy(SpriteResources.prototype, 'dispose');
-        const geometryDispose = sandbox.spy(FeatureSpritesGeometry.prototype, 'dispose');
+        const resourcesDispose = vi.spyOn(SpriteResources.prototype, 'dispose');
+        const geometryDispose = vi.spyOn(FeatureSpritesGeometry.prototype, 'dispose');
 
         expect(() => new FeatureSprites(kind, {passes: [shadow], placement: Tint, textures: {colorMap: new Texture()}})).toThrow(
           TypeError,
         );
 
-        expect([resourcesDispose.callCount, geometryDispose.callCount]).toEqual([1, 1]);
+        expect([resourcesDispose.mock.calls.length, geometryDispose.mock.calls.length]).toEqual([1, 1]);
         expect([getSignalsCount(), getEffectsCount()]).toEqual([signals, effects]);
       });
 
       test('releases the geometry it built when the shared resources are refused', () => {
         const signals = getSignalsCount();
         const effects = getEffectsCount();
-        const geometryDispose = sandbox.spy(FeatureSpritesGeometry.prototype, 'dispose');
+        const geometryDispose = vi.spyOn(FeatureSpritesGeometry.prototype, 'dispose');
 
         expect(() => new FeatureSprites(kind, {passes: [shadow], textures: {unknown: new Texture()}})).toThrow(
           'FeatureSprites: no feature declares the texture "unknown"',
         );
 
-        expect(geometryDispose.callCount).toBe(1);
+        expect(geometryDispose).toHaveBeenCalledTimes(1);
         expect([getSignalsCount(), getEffectsCount()]).toEqual([signals, effects]);
       });
     });
@@ -1225,13 +1227,13 @@ describe('FeatureSprites', () => {
       const sprites = new FeatureSprites(kind, {capacity: 4, passes: [boom]});
       sprites.createSprite();
       sprites.createSprite();
-      const upload = sandbox.spy(sprites.geometry!, 'update');
+      const upload = vi.spyOn(sprites.geometry!, 'update');
 
       const error = thrown(() => sprites.update());
 
       expect(error.message).toBe('FeatureSprites: the visible of pass "boom" threw: the hook broke');
       expect(error.cause).toBe(cause);
-      expect(upload.callCount).toBe(1);
+      expect(upload).toHaveBeenCalledTimes(1);
       expect(sprites.geometry!.instanceCount).toBe(2);
       sprites.dispose();
     });
@@ -1240,14 +1242,14 @@ describe('FeatureSprites', () => {
       const sprites = new FeatureSprites(kind, {passes: [ShadowPass]});
       sprites.bindUniform('groundPlane', throwingSource('the source broke'));
       sprites.bindUniform('shadowLight', lightOf(below()));
-      const upload = sandbox.spy(sprites.geometry!, 'update');
+      const upload = vi.spyOn(sprites.geometry!, 'update');
 
       const error = thrown(() => sprites.update());
 
       expect(error.message).toBe('FeatureSprites: the source bound to the uniform "groundPlane" threw: the source broke');
       expect((sprites.uniforms!['shadowLight']!.value as Vector4).toArray()).toEqual([0, -4, 0, 1]);
       expect(sprites.passes['shadow']!.visible).toBe(false);
-      expect(upload.callCount).toBe(1);
+      expect(upload).toHaveBeenCalledTimes(1);
       sprites.dispose();
     });
 
@@ -1306,14 +1308,14 @@ describe('FeatureSprites', () => {
     test('a hook that asks uniform() for an undeclared name throws that refusal as it is', () => {
       const peek = definePass({name: 'peek', features: [], visible: (uniform) => uniform('nothing') != null});
       const sprites = new FeatureSprites(kind, {passes: [peek]});
-      const upload = sandbox.spy(sprites.geometry!, 'update');
+      const upload = vi.spyOn(sprites.geometry!, 'update');
 
       const error = thrown(() => sprites.update());
 
       expect(error.message).toBe(
         'FeatureSprites: the visible of pass "peek" reads the uniform "nothing", which no feature of these sprites declares',
       );
-      expect(upload.callCount).toBe(1);
+      expect(upload).toHaveBeenCalledTimes(1);
       sprites.dispose();
     });
   });

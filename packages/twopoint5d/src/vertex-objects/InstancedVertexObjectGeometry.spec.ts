@@ -1,7 +1,6 @@
-import {createSandbox} from 'sinon';
 import type {BufferAttribute, InterleavedBufferAttribute} from 'three/webgpu';
 import {InstancedInterleavedBuffer} from 'three/webgpu';
-import {afterEach, describe, expect, test} from 'vitest';
+import {describe, expect, test, vi} from 'vitest';
 
 import {InstancedVOBufferGeometry} from './InstancedVOBufferGeometry.js';
 import {InstancedVertexObjectGeometry} from './InstancedVertexObjectGeometry.js';
@@ -61,12 +60,6 @@ describe('InstancedVertexObjectGeometry', () => {
         bufferName: 'extraTooBuffer',
       },
     },
-  });
-
-  const sandbox = createSandbox();
-
-  afterEach(() => {
-    sandbox.restore();
   });
 
   test('construct with base and instanced descriptor', () => {
@@ -144,46 +137,46 @@ describe('InstancedVertexObjectGeometry', () => {
     test('disposes basePool and instancedPool it built itself', () => {
       const geometry = new InstancedVertexObjectGeometry(instancedDescriptor, 10, baseDescriptor, 1);
 
-      const baseDispose = sandbox.spy(geometry.basePool!, 'dispose');
-      const instancedDispose = sandbox.spy(geometry.instancedPool!, 'dispose');
+      const baseDispose = vi.spyOn(geometry.basePool!, 'dispose');
+      const instancedDispose = vi.spyOn(geometry.instancedPool!, 'dispose');
 
       geometry.dispose();
 
-      expect(baseDispose.calledOnce).toBe(true);
-      expect(instancedDispose.calledOnce).toBe(true);
+      expect(baseDispose).toHaveBeenCalledOnce();
+      expect(instancedDispose).toHaveBeenCalledOnce();
     });
 
     test('disposes extra instanced pools it built itself', () => {
       const geometry = new InstancedVertexObjectGeometry(instancedDescriptor, 10, baseDescriptor, 1);
       const extraPool = geometry.attachInstancedPool('extraPool', extraInstancedDescriptor);
 
-      const extraDispose = sandbox.spy(extraPool, 'dispose');
+      const extraDispose = vi.spyOn(extraPool, 'dispose');
 
       geometry.dispose();
 
-      expect(extraDispose.calledOnce).toBe(true);
+      expect(extraDispose).toHaveBeenCalledOnce();
     });
 
     test('disposes extra instanced pools when autoDispose is explicitly true', () => {
       const geometry = new InstancedVertexObjectGeometry(instancedDescriptor, 10, baseDescriptor, 1);
       const extraPool = geometry.attachInstancedPool('extraPool', extraInstancedDescriptor, {autoDispose: true});
 
-      const extraDispose = sandbox.spy(extraPool, 'dispose');
+      const extraDispose = vi.spyOn(extraPool, 'dispose');
 
       geometry.dispose();
 
-      expect(extraDispose.calledOnce).toBe(true);
+      expect(extraDispose).toHaveBeenCalledOnce();
     });
 
     test('does NOT dispose extra instanced pools when autoDispose is false', () => {
       const geometry = new InstancedVertexObjectGeometry(instancedDescriptor, 10, baseDescriptor, 1);
       const extraPool = geometry.attachInstancedPool('extraPool', extraInstancedDescriptor, {autoDispose: false});
 
-      const extraDispose = sandbox.spy(extraPool, 'dispose');
+      const extraDispose = vi.spyOn(extraPool, 'dispose');
 
       geometry.dispose();
 
-      expect(extraDispose.called).toBe(false);
+      expect(extraDispose).not.toHaveBeenCalled();
     });
 
     test('respects per-pool autoDispose flags independently', () => {
@@ -192,13 +185,13 @@ describe('InstancedVertexObjectGeometry', () => {
       const ownedPool = geometry.attachInstancedPool('owned', extraInstancedDescriptor);
       const sharedPool = geometry.attachInstancedPool('shared', secondExtraInstancedDescriptor, {autoDispose: false});
 
-      const ownedDispose = sandbox.spy(ownedPool, 'dispose');
-      const sharedDispose = sandbox.spy(sharedPool, 'dispose');
+      const ownedDispose = vi.spyOn(ownedPool, 'dispose');
+      const sharedDispose = vi.spyOn(sharedPool, 'dispose');
 
       geometry.dispose();
 
-      expect(ownedDispose.calledOnce).toBe(true);
-      expect(sharedDispose.called).toBe(false);
+      expect(ownedDispose).toHaveBeenCalledOnce();
+      expect(sharedDispose).not.toHaveBeenCalled();
     });
 
     // (c) every public member behaves after dispose() as its TSDoc says
@@ -227,11 +220,11 @@ describe('InstancedVertexObjectGeometry', () => {
       // the detach released it already — the geometry built this pool
       expect(extraPool.isDisposed).toBe(true);
 
-      const extraDispose = sandbox.spy(extraPool, 'dispose');
+      const extraDispose = vi.spyOn(extraPool, 'dispose');
 
       geometry.dispose();
 
-      expect(extraDispose.called).toBe(false);
+      expect(extraDispose).not.toHaveBeenCalled();
     });
 
     // (d) the second call throws nothing and releases nothing a second time
@@ -239,18 +232,18 @@ describe('InstancedVertexObjectGeometry', () => {
       const geometry = new InstancedVertexObjectGeometry(instancedDescriptor, 10, baseDescriptor, 1);
       const extraPool = geometry.attachInstancedPool('extraPool', extraInstancedDescriptor);
 
-      const baseDispose = sandbox.spy(geometry.basePool!, 'dispose');
-      const instancedDispose = sandbox.spy(geometry.instancedPool!, 'dispose');
-      const extraDispose = sandbox.spy(extraPool, 'dispose');
+      const baseDispose = vi.spyOn(geometry.basePool!, 'dispose');
+      const instancedDispose = vi.spyOn(geometry.instancedPool!, 'dispose');
+      const extraDispose = vi.spyOn(extraPool, 'dispose');
 
       expect(() => {
         geometry.dispose();
         geometry.dispose();
       }).not.toThrow();
 
-      expect(baseDispose.calledOnce).toBe(true);
-      expect(instancedDispose.calledOnce).toBe(true);
-      expect(extraDispose.calledOnce).toBe(true);
+      expect(baseDispose).toHaveBeenCalledOnce();
+      expect(instancedDispose).toHaveBeenCalledOnce();
+      expect(extraDispose).toHaveBeenCalledOnce();
     });
 
     test('a second dispose() sends no second dispose event', () => {
@@ -317,11 +310,11 @@ describe('InstancedVertexObjectGeometry', () => {
       const handedInPool = new VertexObjectPool<VO>(instancedDescriptor, 10);
       const geometry = new InstancedVertexObjectGeometry(handedInPool, 10, baseDescriptor, 1);
 
-      const instancedDispose = sandbox.spy(handedInPool, 'dispose');
+      const instancedDispose = vi.spyOn(handedInPool, 'dispose');
 
       geometry.dispose();
 
-      expect(instancedDispose.called).toBe(false);
+      expect(instancedDispose).not.toHaveBeenCalled();
       expect(handedInPool.isDisposed).toBe(false);
       expect(geometry.basePool!.isDisposed).toBe(true);
     });
@@ -612,9 +605,9 @@ describe('InstancedVertexObjectGeometry', () => {
       expect(geometry.extraInstancedBufferSerials.size).toBe(0);
 
       // a pool the geometry had taken on would be released with it
-      const extraDispose = sandbox.spy(extraPool, 'dispose');
+      const extraDispose = vi.spyOn(extraPool, 'dispose');
       geometry.dispose();
-      expect(extraDispose.called, "the refused pool is not one of the geometry's own").toBe(false);
+      expect(extraDispose, "the refused pool is not one of the geometry's own").not.toHaveBeenCalled();
     });
 
     test('attachInstancedPool() refuses it under a name that is taken and leaves that route whole', () => {
@@ -639,8 +632,8 @@ describe('InstancedVertexObjectGeometry', () => {
   });
 
   /** The pools built for `descriptor` that `dispose` saw a call on, each once. */
-  const disposedPoolsOf = (dispose: {thisValues: unknown[]}, descriptor: VertexObjectDescriptor) => [
-    ...new Set((dispose.thisValues as VOBufferPool[]).filter((pool) => pool.descriptor === descriptor)),
+  const disposedPoolsOf = (dispose: {mock: {contexts: unknown[]}}, descriptor: VertexObjectDescriptor) => [
+    ...new Set((dispose.mock.contexts as VOBufferPool[]).filter((pool) => pool.descriptor === descriptor)),
   ];
 
   describe('attachInstancedPool() that fails', () => {
@@ -656,12 +649,12 @@ describe('InstancedVertexObjectGeometry', () => {
       const geometry = new InstancedVertexObjectGeometry(instancedDescriptor, 10, baseDescriptor, 1);
       geometry.attachInstancedPool('first', extraInstancedDescriptor);
 
-      const dispose = sandbox.spy(VOBufferPool.prototype, 'dispose');
+      const dispose = vi.spyOn(VOBufferPool.prototype, 'dispose');
 
       expect(() => geometry.attachInstancedPool('second', extraInstancedDescriptor)).toThrow(/"extra"/);
 
-      expect(dispose.callCount).toBe(1);
-      const refused = dispose.thisValues[0] as VOBufferPool;
+      expect(dispose).toHaveBeenCalledTimes(1);
+      const refused = dispose.mock.contexts[0] as VOBufferPool;
       expect(refused.descriptor).toBe(extraInstancedDescriptor);
       expect(refused).not.toBe(geometry.extraInstancedPools.get('first'));
       expect(refused.isDisposed).toBe(true);
@@ -672,9 +665,15 @@ describe('InstancedVertexObjectGeometry', () => {
       const live = geometry.attachInstancedPool('extraPool', extraInstancedDescriptor);
       const attributesBefore = Object.keys(geometry.attributes).sort();
 
-      const dispose = sandbox.spy(VOBufferPool.prototype, 'dispose');
-      const setAttribute = sandbox.stub(geometry, 'setAttribute').callThrough();
-      setAttribute.onSecondCall().throws(new Error('setAttribute'));
+      const dispose = vi.spyOn(VOBufferPool.prototype, 'dispose');
+      const original = geometry.setAttribute.bind(geometry);
+      // the first call runs through, the second one throws, every later one runs through again
+      const setAttribute = vi
+        .spyOn(geometry, 'setAttribute')
+        .mockImplementationOnce((...args) => original(...args))
+        .mockImplementationOnce(() => {
+          throw new Error('setAttribute');
+        });
 
       expect(() => geometry.attachInstancedPool('extraPool', twinDescriptor)).toThrow('setAttribute');
 
@@ -688,7 +687,7 @@ describe('InstancedVertexObjectGeometry', () => {
       expect(built).toHaveLength(1);
       expect(built[0]!.isDisposed).toBe(true);
 
-      setAttribute.restore();
+      setAttribute.mockRestore();
 
       geometry.attachInstancedPool('twins', twinDescriptor);
       expect(geometry.getAttribute('twinA')).toBeDefined();
@@ -699,8 +698,13 @@ describe('InstancedVertexObjectGeometry', () => {
       const geometry = new InstancedVertexObjectGeometry(instancedDescriptor, 10, baseDescriptor, 1);
       const twins = new VertexObjectPool<VO>(twinDescriptor, 10);
 
-      const setAttribute = sandbox.stub(geometry, 'setAttribute').callThrough();
-      setAttribute.onSecondCall().throws(new Error('setAttribute'));
+      const original = geometry.setAttribute.bind(geometry);
+      // the first call runs through, the second one throws, every later one runs through again
+      vi.spyOn(geometry, 'setAttribute')
+        .mockImplementationOnce((...args) => original(...args))
+        .mockImplementationOnce(() => {
+          throw new Error('setAttribute');
+        });
 
       expect(() => geometry.attachInstancedPool('twins', twins)).toThrow('setAttribute');
 
@@ -715,7 +719,7 @@ describe('InstancedVertexObjectGeometry', () => {
     test('disposes the instanced pool it built when the base pool handed in has been disposed', () => {
       const disposedBase = new VertexObjectPool<VO>(baseDescriptor, 1);
       disposedBase.dispose();
-      const dispose = sandbox.spy(VOBufferPool.prototype, 'dispose');
+      const dispose = vi.spyOn(VOBufferPool.prototype, 'dispose');
 
       // built once, so that one pool is built for the call
       expect(() => new InstancedVertexObjectGeometry(instancedDescriptor, 10, disposedBase)).toThrow(/base.*disposed/);
@@ -728,7 +732,7 @@ describe('InstancedVertexObjectGeometry', () => {
     test('disposes the base pool it built when the instanced pool handed in has been disposed', () => {
       const disposedInstanced = new VertexObjectPool<VO>(instancedDescriptor, 10);
       disposedInstanced.dispose();
-      const dispose = sandbox.spy(VOBufferPool.prototype, 'dispose');
+      const dispose = vi.spyOn(VOBufferPool.prototype, 'dispose');
 
       expect(() => new InstancedVertexObjectGeometry(disposedInstanced, 10, baseDescriptor, 1)).toThrow(/disposed/);
 
@@ -738,7 +742,7 @@ describe('InstancedVertexObjectGeometry', () => {
     });
 
     test('disposes the instanced pool it built when the base capacity is refused', () => {
-      const dispose = sandbox.spy(VOBufferPool.prototype, 'dispose');
+      const dispose = vi.spyOn(VOBufferPool.prototype, 'dispose');
 
       expect(() => new InstancedVertexObjectGeometry(instancedDescriptor, 10, baseDescriptor, -1)).toThrow(RangeError);
 
@@ -748,7 +752,7 @@ describe('InstancedVertexObjectGeometry', () => {
     });
 
     test('InstancedVOBufferGeometry disposes the instanced pool it built when the base capacity is refused', () => {
-      const dispose = sandbox.spy(VOBufferPool.prototype, 'dispose');
+      const dispose = vi.spyOn(VOBufferPool.prototype, 'dispose');
 
       expect(() => new InstancedVOBufferGeometry(instancedDescriptor, 10, baseDescriptor, 1.5)).toThrow(RangeError);
 

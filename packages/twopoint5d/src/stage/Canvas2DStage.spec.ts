@@ -1,7 +1,6 @@
 import {emit, on} from '@spearwolf/eventize';
-import {createSandbox} from 'sinon';
 import {type PassNode, SpriteMaterial, type WebGPURenderer} from 'three/webgpu';
-import {afterEach, describe, expect, test, vi} from 'vitest';
+import {describe, expect, test, vi} from 'vitest';
 
 import {
   type ICanvas2DStageDispose,
@@ -83,12 +82,6 @@ function makeStage() {
 }
 
 describe('Canvas2DStage', () => {
-  const sandbox = createSandbox();
-
-  afterEach(() => {
-    sandbox.restore();
-  });
-
   test('sends a dispose event and stops listening afterwards', () => {
     const stage = makeStage();
     const disposed = vi.fn();
@@ -158,7 +151,7 @@ describe('Canvas2DStage', () => {
 
     // calls through: the question is when the release happens, not whether it happens
     const releaseFirst = first.dispose.bind(first);
-    sandbox.stub(first, 'dispose').callsFake(() => {
+    vi.spyOn(first, 'dispose').mockImplementation(() => {
       mapAtRelease = stage.sprite.material.map;
       fieldAtRelease = stage.texture;
       releaseFirst();
@@ -187,13 +180,13 @@ describe('Canvas2DStage', () => {
     const stage = makeStage();
     stage.setContainerSize(320, 240);
 
-    const resize = sandbox.spy(stage.stage, 'resize');
+    const resize = vi.spyOn(stage.stage, 'resize');
     const resized = vi.fn();
     on(stage.stage, OnStageResize, resized);
 
     stage.setContainerSize(320, 240);
 
-    expect(resize.called).toBe(false);
+    expect(resize).not.toHaveBeenCalled();
     expect(resized).not.toHaveBeenCalled();
     expect([stage.stageRenderer.width, stage.stageRenderer.height]).toEqual([320, 240]);
   });
@@ -221,13 +214,13 @@ describe('Canvas2DStage', () => {
     const stage = makeStage();
     stage.setContainerSize(320, 240);
 
-    const updateProjection = sandbox.spy(stage.stage, 'updateProjection');
+    const updateProjection = vi.spyOn(stage.stage, 'updateProjection');
     const resized = vi.fn();
     on(stage.stage, OnStageResize, resized);
 
     stage.fit = 'contain';
 
-    expect(updateProjection.called).toBe(false);
+    expect(updateProjection).not.toHaveBeenCalled();
     expect(resized).not.toHaveBeenCalled();
   });
 
@@ -288,7 +281,7 @@ describe('Canvas2DStage', () => {
 
     stage.render();
     const first = stage.texture!;
-    const firstDispose = sandbox.spy(first, 'dispose');
+    const firstDispose = vi.spyOn(first, 'dispose');
 
     stage.setCanvasSize(64, 32);
     stage.needsUpdate = true;
@@ -296,7 +289,7 @@ describe('Canvas2DStage', () => {
 
     expect(stage.texture).not.toBe(first);
     expect(stage.sprite.material.map, 'the material shows the new texture').toBe(stage.texture);
-    expect(firstDispose.calledOnce, 'the previous texture is released').toBe(true);
+    expect(firstDispose, 'the previous texture is released').toHaveBeenCalledOnce();
   });
 
   test('builds a new texture when a canvas handed in changes its size itself', () => {
@@ -361,7 +354,7 @@ describe('Canvas2DStage', () => {
       const stage = new Canvas2DStage(makeRenderer(), canvas);
       stage.render();
       const seen: {scale: number[]; view: unknown}[] = [];
-      sandbox.stub(stage.stageRenderer, 'renderTo').callsFake(() => {
+      vi.spyOn(stage.stageRenderer, 'renderTo').mockImplementation(() => {
         seen.push({scale: stage.sprite.scale.toArray(), view: {...stage.projection.viewSpecs}});
       });
       const resized = vi.fn();
@@ -489,7 +482,7 @@ describe('Canvas2DStage', () => {
     test('setContainerSize() refuses a width or a height that is no finite number in its own name, also after dispose()', () => {
       const stage = makeStage();
       stage.setContainerSize(320, 240);
-      const resize = sandbox.spy(stage.stageRenderer, 'resize');
+      const resize = vi.spyOn(stage.stageRenderer, 'resize');
 
       expect(() => stage.setContainerSize(NaN, 240)).toThrow(
         new RangeError('Canvas2DStage#setContainerSize(): width must be a finite number, got NaN'),
@@ -497,7 +490,7 @@ describe('Canvas2DStage', () => {
       expect(() => stage.setContainerSize(320, Infinity)).toThrow(
         new RangeError('Canvas2DStage#setContainerSize(): height must be a finite number, got Infinity'),
       );
-      expect(resize.called, 'the size does not reach the stage renderer').toBe(false);
+      expect(resize, 'the size does not reach the stage renderer').not.toHaveBeenCalled();
       expect([stage.stageRenderer.width, stage.stageRenderer.height], 'the renderer keeps its size').toEqual([320, 240]);
 
       stage.dispose();
@@ -512,12 +505,12 @@ describe('Canvas2DStage', () => {
 
     test('setContainerSize() hands a size of 0 and a negative one on to the stage renderer as they are', () => {
       const stage = makeStage();
-      const resize = sandbox.stub(stage.stageRenderer, 'resize');
+      const resize = vi.spyOn(stage.stageRenderer, 'resize').mockImplementation(() => {});
 
       stage.setContainerSize(0, 0);
       stage.setContainerSize(-320, 240);
 
-      expect(resize.args).toEqual([
+      expect(resize.mock.calls).toEqual([
         [0, 0],
         [-320, 240],
       ]);
@@ -527,25 +520,25 @@ describe('Canvas2DStage', () => {
   describe('render()', () => {
     test('render(now, deltaTime, frameNo) hands the frame to the stage renderer before it draws', () => {
       const stage = makeStage();
-      const updateFrame = sandbox.spy(stage.stageRenderer, 'updateFrame');
-      const renderTo = sandbox.stub(stage.stageRenderer, 'renderTo');
+      const updateFrame = vi.spyOn(stage.stageRenderer, 'updateFrame');
+      const renderTo = vi.spyOn(stage.stageRenderer, 'renderTo').mockImplementation(() => {});
 
       stage.render(1.5, 0.25, 7);
 
-      expect(updateFrame.calledOnceWithExactly(1.5, 0.25, 7)).toBe(true);
-      expect(renderTo.calledOnce).toBe(true);
-      expect(updateFrame.calledBefore(renderTo)).toBe(true);
+      expect(updateFrame).toHaveBeenCalledExactlyOnceWith(1.5, 0.25, 7);
+      expect(renderTo).toHaveBeenCalledOnce();
+      expect(updateFrame).toHaveBeenCalledBefore(renderTo);
     });
 
     test('render() without frame values counts frames of its own', () => {
       const stage = makeStage();
-      const updateFrame = sandbox.spy(stage.stageRenderer, 'updateFrame');
+      const updateFrame = vi.spyOn(stage.stageRenderer, 'updateFrame');
 
       stage.render();
       stage.render();
 
-      expect(updateFrame.firstCall.args).toEqual([0, 0, 1]);
-      const [now, deltaTime, frameNo] = updateFrame.secondCall.args;
+      expect(updateFrame.mock.calls[0]!).toEqual([0, 0, 1]);
+      const [now, deltaTime, frameNo] = updateFrame.mock.calls[1]!;
       expect(frameNo).toBe(2);
       expect(now).toBeGreaterThanOrEqual(0);
       expect(deltaTime).toBeGreaterThanOrEqual(0);
@@ -553,18 +546,18 @@ describe('Canvas2DStage', () => {
 
     test('a call with values leaves the clock and the frame count alone', () => {
       const stage = makeStage();
-      const updateFrame = sandbox.spy(stage.stageRenderer, 'updateFrame');
+      const updateFrame = vi.spyOn(stage.stageRenderer, 'updateFrame');
 
       stage.render();
       stage.render(10, 1, 99);
       stage.render();
 
-      expect(updateFrame.thirdCall.args[2], 'the second call without values counts 2').toBe(2);
+      expect(updateFrame.mock.calls[2]![2], 'the second call without values counts 2').toBe(2);
     });
 
     test('a listener of OnCanvas2DStageResize that throws: every listener hears it, the frame is drawn, the error comes out afterwards, and the next render() sends no second OnCanvas2DStageResize', () => {
       const stage = makeStage();
-      const renderTo = sandbox.spy(stage.stageRenderer, 'renderTo');
+      const renderTo = vi.spyOn(stage.stageRenderer, 'renderTo');
       const boom = new Error('boom');
       const thrower = vi.fn(() => {
         throw boom;
@@ -579,7 +572,7 @@ describe('Canvas2DStage', () => {
 
       expect(second, 'the listener behind the one that throws').toHaveBeenCalledTimes(1);
       expect(rendered, 'the frame goes on').toHaveBeenCalledTimes(1);
-      expect(renderTo.calledOnce, 'and is drawn').toBe(true);
+      expect(renderTo, 'and is drawn').toHaveBeenCalledOnce();
       expect(stage.texture, 'the canvas is uploaded').toBeDefined();
 
       expect(() => stage.render()).not.toThrow();
@@ -616,7 +609,7 @@ describe('Canvas2DStage', () => {
       const stage = makeStage();
       stage.setContainerSize(320, 240);
       // under node nothing draws
-      sandbox.stub(stage.stageRenderer, 'renderTo');
+      vi.spyOn(stage.stageRenderer, 'renderTo').mockImplementation(() => {});
 
       const frames: {now: number; deltaTime: number; frameNo: number}[] = [];
       on(stage.stage, OnStageUpdateFrame, ({now, deltaTime, frameNo}: StageUpdateFrameProps) => {
@@ -634,21 +627,21 @@ describe('Canvas2DStage', () => {
     test('disposes the material, both textures and the stage renderer it created itself', () => {
       const stage = makeStage();
 
-      const materialDispose = sandbox.spy(stage.sprite.material, 'dispose');
+      const materialDispose = vi.spyOn(stage.sprite.material, 'dispose');
       // the placeholder the constructor put behind the material — the first render() swaps it out
-      const placeholderDispose = sandbox.spy(stage.sprite.material.map!, 'dispose');
-      const stageRendererDispose = sandbox.spy(stage.stageRenderer, 'dispose');
+      const placeholderDispose = vi.spyOn(stage.sprite.material.map!, 'dispose');
+      const stageRendererDispose = vi.spyOn(stage.stageRenderer, 'dispose');
 
       stage.needsUpdate = true;
       stage.render();
-      const textureDispose = sandbox.spy(stage.texture!, 'dispose');
+      const textureDispose = vi.spyOn(stage.texture!, 'dispose');
 
       stage.dispose();
 
-      expect(materialDispose.calledOnce, 'the sprite material').toBe(true);
-      expect(placeholderDispose.calledOnce, 'the placeholder texture').toBe(true);
-      expect(textureDispose.calledOnce, 'the texture the factory built').toBe(true);
-      expect(stageRendererDispose.calledOnce, 'the stage renderer').toBe(true);
+      expect(materialDispose, 'the sprite material').toHaveBeenCalledOnce();
+      expect(placeholderDispose, 'the placeholder texture').toHaveBeenCalledOnce();
+      expect(textureDispose, 'the texture the factory built').toHaveBeenCalledOnce();
+      expect(stageRendererDispose, 'the stage renderer').toHaveBeenCalledOnce();
     });
 
     // (b) a resource handed in belongs to the caller and is not touched
@@ -656,14 +649,14 @@ describe('Canvas2DStage', () => {
       const renderer = makeRenderer();
       const canvas = makeCanvas(64, 48);
       const stage = new Canvas2DStage(renderer, canvas);
-      const geometryDispose = sandbox.spy(stage.sprite.geometry, 'dispose');
+      const geometryDispose = vi.spyOn(stage.sprite.geometry, 'dispose');
 
       stage.dispose();
 
       expect(renderer.dispose, 'the renderer belongs to the caller').not.toHaveBeenCalled();
       expect(canvas.width, 'the canvas keeps its size').toBe(64);
       expect(canvas.height).toBe(48);
-      expect(geometryDispose.called, 'THREE.Sprite shares one geometry across every sprite').toBe(false);
+      expect(geometryDispose, 'THREE.Sprite shares one geometry across every sprite').not.toHaveBeenCalled();
     });
 
     // (b) a material set into the slot of the sprite belongs to the caller
@@ -672,8 +665,8 @@ describe('Canvas2DStage', () => {
       const own = stage.sprite.material;
       const replacement = new SpriteMaterial();
       stage.sprite.material = replacement;
-      const ownDispose = sandbox.spy(own, 'dispose');
-      const replacementDispose = sandbox.spy(replacement, 'dispose');
+      const ownDispose = vi.spyOn(own, 'dispose');
+      const replacementDispose = vi.spyOn(replacement, 'dispose');
 
       stage.render();
 
@@ -682,14 +675,14 @@ describe('Canvas2DStage', () => {
 
       stage.dispose();
 
-      expect(ownDispose.calledOnce, 'the material the stage built').toBe(true);
-      expect(replacementDispose.called, 'the material of the caller').toBe(false);
+      expect(ownDispose, 'the material the stage built').toHaveBeenCalledOnce();
+      expect(replacementDispose, 'the material of the caller').not.toHaveBeenCalled();
     });
 
     // (c) every public member behaves after dispose() as its TSDoc says
     test('behaves as documented after dispose()', () => {
       const stage = makeStage();
-      const renderTo = sandbox.spy(stage.stageRenderer, 'renderTo');
+      const renderTo = vi.spyOn(stage.stageRenderer, 'renderTo');
 
       stage.dispose();
 
@@ -706,7 +699,7 @@ describe('Canvas2DStage', () => {
         stage.fit = 'cover';
       }).not.toThrow();
 
-      expect(renderTo.called, 'a disposed stage drives nothing').toBe(false);
+      expect(renderTo, 'a disposed stage drives nothing').not.toHaveBeenCalled();
       expect(stage.width, 'the canvas keeps the size it had').toBe(32);
       expect(stage.height).toBe(16);
       expect(stage.fit, 'fit after a write').toBe('contain');
@@ -717,39 +710,39 @@ describe('Canvas2DStage', () => {
     test('is safe to call twice', () => {
       const stage = makeStage();
 
-      const materialDispose = sandbox.spy(stage.sprite.material, 'dispose');
-      const placeholderDispose = sandbox.spy(stage.sprite.material.map!, 'dispose');
-      const stageRendererDispose = sandbox.spy(stage.stageRenderer, 'dispose');
+      const materialDispose = vi.spyOn(stage.sprite.material, 'dispose');
+      const placeholderDispose = vi.spyOn(stage.sprite.material.map!, 'dispose');
+      const stageRendererDispose = vi.spyOn(stage.stageRenderer, 'dispose');
 
       stage.needsUpdate = true;
       stage.render();
-      const textureDispose = sandbox.spy(stage.texture!, 'dispose');
+      const textureDispose = vi.spyOn(stage.texture!, 'dispose');
 
       expect(() => {
         stage.dispose();
         stage.dispose();
       }).not.toThrow();
 
-      expect(materialDispose.calledOnce, 'the sprite material').toBe(true);
-      expect(placeholderDispose.calledOnce, 'the placeholder texture').toBe(true);
-      expect(textureDispose.calledOnce, 'the texture the factory built').toBe(true);
-      expect(stageRendererDispose.calledOnce, 'the stage renderer').toBe(true);
+      expect(materialDispose, 'the sprite material').toHaveBeenCalledOnce();
+      expect(placeholderDispose, 'the placeholder texture').toHaveBeenCalledOnce();
+      expect(textureDispose, 'the texture the factory built').toHaveBeenCalledOnce();
+      expect(stageRendererDispose, 'the stage renderer').toHaveBeenCalledOnce();
     });
 
     test('disposes the Stage2D its constructor built', () => {
       const stage = makeStage();
-      const innerStageDispose = sandbox.spy(stage.stage, 'dispose');
+      const innerStageDispose = vi.spyOn(stage.stage, 'dispose');
 
       stage.dispose();
 
-      expect(innerStageDispose.calledOnce).toBe(true);
+      expect(innerStageDispose).toHaveBeenCalledOnce();
     });
 
     test('a dispose listener that throws does not hold up the teardown', () => {
       const stage = makeStage();
       const boom = new Error('boom');
-      const materialDispose = sandbox.spy(stage.sprite.material, 'dispose');
-      const placeholderDispose = sandbox.spy(stage.sprite.material.map!, 'dispose');
+      const materialDispose = vi.spyOn(stage.sprite.material, 'dispose');
+      const placeholderDispose = vi.spyOn(stage.sprite.material.map!, 'dispose');
       const heard = vi.fn();
       on(stage, OnCanvas2DStageDispose, () => {
         throw boom;
@@ -759,8 +752,8 @@ describe('Canvas2DStage', () => {
       expect(() => stage.dispose()).toThrow(boom);
 
       expect(heard, 'a listener behind the one that throws').toHaveBeenCalledTimes(1);
-      expect(materialDispose.calledOnce).toBe(true);
-      expect(placeholderDispose.calledOnce).toBe(true);
+      expect(materialDispose).toHaveBeenCalledOnce();
+      expect(placeholderDispose).toHaveBeenCalledOnce();
       expect(stage.sprite.parent).toBe(null);
       expect(stage.stageRenderer.isDisposed).toBe(true);
       expect(stage.stage.isDisposed).toBe(true);
@@ -802,7 +795,9 @@ describe('Canvas2DStage', () => {
       const stage2DError = new Error('Stage2D');
       const releaseFailure = new Error('the release failed');
       const passNode = stage.stage.asPassNode(stage.renderer) as PassNode;
-      sandbox.stub(passNode, 'dispose').throws(releaseFailure);
+      vi.spyOn(passNode, 'dispose').mockImplementation(() => {
+        throw releaseFailure;
+      });
       on(stage, OnCanvas2DStageDispose, () => {
         throw first;
       });

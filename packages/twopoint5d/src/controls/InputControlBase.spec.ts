@@ -1,5 +1,4 @@
-import {createSandbox} from 'sinon';
-import {afterEach, describe, expect, test} from 'vitest';
+import {describe, expect, test, vi} from 'vitest';
 
 import {InputControlBase} from './InputControlBase.js';
 
@@ -16,12 +15,6 @@ class TestControl extends InputControlBase {
 }
 
 describe('InputControlBase', () => {
-  const sandbox = createSandbox();
-
-  afterEach(() => {
-    sandbox.restore();
-  });
-
   test('hooks its listeners up and takes them off again', () => {
     const host = new EventTarget();
     const control = new TestControl();
@@ -97,9 +90,9 @@ describe('InputControlBase', () => {
       control.listen(host, 'ping', callback, true);
       control.listen(host, 'ping', callback, true);
       control.unsubscribe();
-      const addEventListener = sandbox.spy(host, 'addEventListener');
+      const addEventListener = vi.spyOn(host, 'addEventListener');
       control.listen(host, 'ping', callback, false);
-      expect(addEventListener.called, 'nothing reaches the host while unsubscribed').toBe(false);
+      expect(addEventListener, 'nothing reaches the host while unsubscribed').not.toHaveBeenCalled();
 
       control.subscribe();
       const event = new Event('ping', {cancelable: true});
@@ -118,7 +111,7 @@ describe('InputControlBase', () => {
 
     test('takes its listeners off the host', () => {
       const host = new EventTarget();
-      const removeEventListener = sandbox.spy(host, 'removeEventListener');
+      const removeEventListener = vi.spyOn(host, 'removeEventListener');
       const control = new TestControl();
 
       let calls = 0;
@@ -134,7 +127,7 @@ describe('InputControlBase', () => {
 
       control.dispose();
 
-      expect(removeEventListener.callCount, 'one call per registration').toBe(2);
+      expect(removeEventListener, 'one call per registration').toHaveBeenCalledTimes(2);
 
       host.dispatchEvent(new Event('ping'));
       host.dispatchEvent(new Event('pong'));
@@ -218,17 +211,17 @@ describe('InputControlBase', () => {
       // refused the registration has no entry to walk. What is at stake is not a listener
       // back on the host — #active is false, none would be hooked up — but the closure and
       // the host reference a spent control would go on holding
-      const removeEventListener = sandbox.spy(host, 'removeEventListener');
+      const removeEventListener = vi.spyOn(host, 'removeEventListener');
 
       control.unsubscribe();
 
-      expect(removeEventListener.callCount, 'entries left in the list').toBe(0);
+      expect(removeEventListener, 'entries left in the list').toHaveBeenCalledTimes(0);
     });
 
     // (d) the second call throws nothing and releases nothing a second time
     test('is safe to call twice', () => {
       const host = new EventTarget();
-      const removeEventListener = sandbox.spy(host, 'removeEventListener');
+      const removeEventListener = vi.spyOn(host, 'removeEventListener');
       const control = new TestControl();
 
       control.listen(host, 'ping', () => {});
@@ -238,7 +231,7 @@ describe('InputControlBase', () => {
         control.dispose();
       }).not.toThrow();
 
-      expect(removeEventListener.callCount, 'one call per registration').toBe(1);
+      expect(removeEventListener, 'one call per registration').toHaveBeenCalledTimes(1);
     });
 
     test('destroyAllListeners() is not dispose()', () => {

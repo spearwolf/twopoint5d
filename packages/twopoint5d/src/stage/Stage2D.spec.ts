@@ -1,6 +1,5 @@
 import {emit, getSubscriptionCount, on, once} from '@spearwolf/eventize';
 import {getEffectsCount, getSignalsCount} from '@spearwolf/signalize';
-import {createSandbox} from 'sinon';
 import {
   type Camera,
   Object3D,
@@ -10,7 +9,7 @@ import {
   Scene,
   type WebGPURenderer,
 } from 'three/webgpu';
-import {afterEach, describe, expect, it, vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {
   type IStageDispose,
   OnStageAfterCameraChanged,
@@ -724,12 +723,6 @@ describe('Stage2D', () => {
   });
 
   describe('asPassNode (IPassProvider)', () => {
-    const sandbox = createSandbox();
-
-    afterEach(() => {
-      sandbox.restore();
-    });
-
     const makeStage = () => {
       const stage = new Stage2D(new ParallaxProjection('xy|bottom-left', {fit: 'contain', width: 640}));
       stage.resize(320, 200);
@@ -748,44 +741,44 @@ describe('Stage2D', () => {
       const stage = makeStage();
       stage.releasePassNodeMemory();
       const passNode = stage.asPassNode(noRenderer) as PassNode;
-      const rtDispose = sandbox.spy(passNode.renderTarget, 'dispose');
+      const rtDispose = vi.spyOn(passNode.renderTarget, 'dispose');
 
       stage.releasePassNodeMemory();
 
-      expect(rtDispose.callCount).toBe(1);
-      expect(rtDispose.firstCall.thisValue).toBe(passNode.renderTarget);
+      expect(rtDispose).toHaveBeenCalledTimes(1);
+      expect(rtDispose.mock.contexts[0]).toBe(passNode.renderTarget);
       expect(stage.asPassNode(noRenderer), 'the same node').toBe(passNode);
 
       stage.dispose();
-      rtDispose.resetHistory();
+      rtDispose.mockClear();
       stage.releasePassNodeMemory();
-      expect(rtDispose.callCount, 'after dispose()').toBe(0);
+      expect(rtDispose, 'after dispose()').toHaveBeenCalledTimes(0);
     });
 
     it('keeps its node for a new camera and renders through that camera', () => {
       const stage = makeStage();
       const node = stage.asPassNode(noRenderer) as PassNode;
-      const nodeDispose = sandbox.spy(node, 'dispose');
+      const nodeDispose = vi.spyOn(node, 'dispose');
 
       const camera = new PerspectiveCamera();
       stage.camera = camera;
 
       expect(stage.asPassNode(noRenderer), 'the same node').toBe(node);
       expect(node.camera).toBe(camera);
-      expect(nodeDispose.called, 'nothing released').toBe(false);
+      expect(nodeDispose, 'nothing released').not.toHaveBeenCalled();
     });
 
     it('keeps its node for a new scene and renders that scene', () => {
       const stage = makeStage();
       const node = stage.asPassNode(noRenderer) as PassNode;
-      const nodeDispose = sandbox.spy(node, 'dispose');
+      const nodeDispose = vi.spyOn(node, 'dispose');
 
       const scene = new Scene();
       stage.scene = scene;
 
       expect(stage.asPassNode(noRenderer), 'the same node').toBe(node);
       expect(node.scene).toBe(scene);
-      expect(nodeDispose.called, 'nothing released').toBe(false);
+      expect(nodeDispose, 'nothing released').not.toHaveBeenCalled();
     });
 
     it('a node handed out before follows a new camera and a new scene without another asPassNode()', () => {
@@ -824,12 +817,6 @@ describe('Stage2D', () => {
   });
 
   describe('dispose()', () => {
-    const sandbox = createSandbox();
-
-    afterEach(() => {
-      sandbox.restore();
-    });
-
     const makeStage = () => {
       const stage = new Stage2D(new ParallaxProjection('xy|bottom-left', {fit: 'contain', width: 640}));
       stage.resize(320, 200);
@@ -840,17 +827,17 @@ describe('Stage2D', () => {
     it('disposes the pass node it built itself', () => {
       const stage = makeStage();
       const passNode = stage.asPassNode(noRenderer) as PassNode;
-      const passNodeDispose = sandbox.spy(passNode, 'dispose');
+      const passNodeDispose = vi.spyOn(passNode, 'dispose');
 
       stage.dispose();
 
-      expect(passNodeDispose.calledOnce).toBe(true);
+      expect(passNodeDispose).toHaveBeenCalledOnce();
     });
 
     it('a dispose listener that throws does not keep the stage from releasing its pass node and its listeners', () => {
       const stage = makeStage();
       const passNode = stage.asPassNode(noRenderer) as PassNode;
-      const passNodeDispose = sandbox.spy(passNode, 'dispose');
+      const passNodeDispose = vi.spyOn(passNode, 'dispose');
       const failure = new Error('the listener failed');
       const heard = vi.fn();
       on(stage, OnStageDispose, () => {
@@ -867,7 +854,7 @@ describe('Stage2D', () => {
 
       expect(caught).toBe(failure);
       expect(heard, 'the listener behind the one that throws').toHaveBeenCalledTimes(1);
-      expect(passNodeDispose.calledOnce).toBe(true);
+      expect(passNodeDispose).toHaveBeenCalledOnce();
       expect(getSubscriptionCount(stage)).toBe(0);
     });
 
@@ -876,7 +863,9 @@ describe('Stage2D', () => {
       const passNode = stage.asPassNode(noRenderer) as PassNode;
       const listenerFailure = new Error('the listener failed');
       const releaseFailure = new Error('the release failed');
-      sandbox.stub(passNode, 'dispose').throws(releaseFailure);
+      vi.spyOn(passNode, 'dispose').mockImplementation(() => {
+        throw releaseFailure;
+      });
       const heard = vi.fn();
       on(stage, OnStageDispose, () => {
         throw listenerFailure;
@@ -901,7 +890,7 @@ describe('Stage2D', () => {
     it('two dispose listeners that throw reach the caller as one AggregateError of both errors, after the teardown', () => {
       const stage = makeStage();
       const passNode = stage.asPassNode(noRenderer) as PassNode;
-      const passNodeDispose = sandbox.spy(passNode, 'dispose');
+      const passNodeDispose = vi.spyOn(passNode, 'dispose');
       const first = new Error('the first listener failed');
       const second = new Error('the second listener failed');
       on(stage, OnStageDispose, () => {
@@ -920,7 +909,7 @@ describe('Stage2D', () => {
 
       expect(caught).toBeInstanceOf(AggregateError);
       expect((caught as AggregateError).errors).toEqual([first, second]);
-      expect(passNodeDispose.calledOnce).toBe(true);
+      expect(passNodeDispose).toHaveBeenCalledOnce();
       expect(stage.isDisposed).toBe(true);
       expect(getSubscriptionCount(stage)).toBe(0);
     });
@@ -931,7 +920,9 @@ describe('Stage2D', () => {
       const first = new Error('the first listener failed');
       const second = new Error('the second listener failed');
       const releaseFailure = new Error('the release failed');
-      sandbox.stub(passNode, 'dispose').throws(releaseFailure);
+      vi.spyOn(passNode, 'dispose').mockImplementation(() => {
+        throw releaseFailure;
+      });
       on(stage, OnStageDispose, () => {
         throw first;
       });
@@ -961,7 +952,9 @@ describe('Stage2D', () => {
       const stage = makeStage();
       const passNode = stage.asPassNode(noRenderer) as PassNode;
       const releaseFailure = new Error('the release failed');
-      sandbox.stub(passNode, 'dispose').throws(releaseFailure);
+      vi.spyOn(passNode, 'dispose').mockImplementation(() => {
+        throw releaseFailure;
+      });
 
       let caught: unknown;
       try {
@@ -1055,14 +1048,14 @@ describe('Stage2D', () => {
     it('is safe to call twice', () => {
       const stage = makeStage();
       const passNode = stage.asPassNode(noRenderer) as PassNode;
-      const passNodeDispose = sandbox.spy(passNode, 'dispose');
+      const passNodeDispose = vi.spyOn(passNode, 'dispose');
 
       expect(() => {
         stage.dispose();
         stage.dispose();
       }).not.toThrow();
 
-      expect(passNodeDispose.calledOnce).toBe(true);
+      expect(passNodeDispose).toHaveBeenCalledOnce();
     });
 
     // (e) no signal or effect outlives the instance

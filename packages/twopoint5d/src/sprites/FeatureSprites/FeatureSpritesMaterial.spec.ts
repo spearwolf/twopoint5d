@@ -1,9 +1,8 @@
 import {getEffectsCount, getSignalsCount} from '@spearwolf/signalize';
-import {createSandbox} from 'sinon';
 import {add, modelViewMatrix, vec3, vec4} from 'three/tsl';
 import type {MeshBasicMaterial, Node, VaryingNode} from 'three/webgpu';
 import {AdditiveBlending, DoubleSide, NearestFilter, NoColorSpace, SRGBColorSpace, Texture} from 'three/webgpu';
-import {afterEach, describe, expect, test} from 'vitest';
+import {afterEach, describe, expect, test, vi} from 'vitest';
 
 import {attributeNamesOf, nodesOf, operatorOf, samplesTexture, textureNodesOf} from '../../testing/spriteGraph.js';
 import {defineSprite} from '../defineSprite.js';
@@ -75,9 +74,7 @@ const withImage = (width = 4, height = 4) => {
 };
 
 describe('FeatureSpritesMaterial', () => {
-  const sandbox = createSandbox();
   afterEach(() => {
-    sandbox.restore();
     calls.length = 0;
   });
 
@@ -105,7 +102,7 @@ describe('FeatureSpritesMaterial', () => {
     });
 
     test('keeps its own options apart from them', () => {
-      const warn = sandbox.spy(console, 'warn');
+      const warn = vi.spyOn(console, 'warn');
       const colorMap = new Texture();
 
       const material = new FeatureSpritesMaterial(TexturedKind, {
@@ -118,7 +115,7 @@ describe('FeatureSpritesMaterial', () => {
       expect(material.name).toBe('sprites');
       expect(material.getTexture('colorMap')).toBe(colorMap);
       expect(material.transparent).toBe(true);
-      expect(warn.called).toBe(false);
+      expect(warn).not.toHaveBeenCalled();
       expect(material.isFeatureSpritesMaterial).toBe(true);
       expect(material.kind).toBe(TexturedKind);
       material.dispose();
@@ -763,14 +760,14 @@ describe('FeatureSpritesMaterial', () => {
     test('does NOT dispose a texture handed in, through the constructor or the setter', () => {
       const a = new Texture();
       const b = new Texture();
-      const aDispose = sandbox.spy(a, 'dispose');
-      const bDispose = sandbox.spy(b, 'dispose');
+      const aDispose = vi.spyOn(a, 'dispose');
+      const bDispose = vi.spyOn(b, 'dispose');
       const material = new FeatureSpritesMaterial(TexturedKind, {textures: {colorMap: a}});
       material.setTexture('colorMap', b);
 
       material.dispose();
 
-      expect([aDispose.called, bDispose.called]).toEqual([false, false]);
+      expect([aDispose.mock.calls.length, bDispose.mock.calls.length]).toEqual([0, 0]);
     });
 
     test('releases the resources it built and leaves resources handed in alone', () => {
@@ -791,7 +788,7 @@ describe('FeatureSpritesMaterial', () => {
       const shared = new SpriteResources(TexturedKind.features);
       const borrowing = new FeatureSpritesMaterial(TexturedKind, {resources: shared});
       const other = new FeatureSpritesMaterial(TexturedKind, {resources: shared});
-      const touch = sandbox.spy(shared, 'touchTexture');
+      const touch = vi.spyOn(shared, 'touchTexture');
       const colorMap = new Texture();
 
       borrowing.dispose();
@@ -799,7 +796,7 @@ describe('FeatureSpritesMaterial', () => {
       borrowing.touchTexture('colorMap');
 
       expect([borrowing.getTexture('colorMap'), other.getTexture('colorMap')]).toEqual([colorMap, colorMap]);
-      expect(touch.calledOnceWith('colorMap')).toBe(true);
+      expect(touch).toHaveBeenCalledExactlyOnceWith('colorMap');
       other.dispose();
       shared.dispose();
     });
@@ -895,12 +892,12 @@ describe('FeatureSpritesMaterial', () => {
     });
 
     test('a parameter handed in as undefined leaves the one of the pass, and nothing is said on the console', () => {
-      const warn = sandbox.stub(console, 'warn');
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       const material = new FeatureSpritesMaterial(TexturedKind, {pass: ShadowPass, side: undefined});
       const sprites = new FeatureSprites(TexturedKind, {side: undefined});
 
       expect(material.side).toBe(DoubleSide);
-      expect(warn.called).toBe(false);
+      expect(warn).not.toHaveBeenCalled();
       material.dispose();
       sprites.dispose();
     });

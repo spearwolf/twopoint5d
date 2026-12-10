@@ -1,7 +1,6 @@
-import {createSandbox} from 'sinon';
 import type {BufferAttribute, InterleavedBufferAttribute} from 'three/webgpu';
 import {BufferGeometry} from 'three/webgpu';
-import {afterEach, describe, expect, test} from 'vitest';
+import {describe, expect, test, vi} from 'vitest';
 
 import {VOBufferGeometry} from './VOBufferGeometry.js';
 import {VOBufferPool} from './VOBufferPool.js';
@@ -205,20 +204,19 @@ describe('VertexObjectGeometry', () => {
   });
 
   describe('a constructor that throws', () => {
-    const sandbox = createSandbox();
-
-    afterEach(() => sandbox.restore());
-
     /** The pools built for `descriptor` that `dispose` saw a call on, each once. */
-    const disposedPoolsOf = (dispose: {thisValues: unknown[]}, descriptor: VertexObjectDescriptor) => [
-      ...new Set((dispose.thisValues as VOBufferPool[]).filter((pool) => pool.descriptor === descriptor)),
+    const disposedPoolsOf = (dispose: {mock: {contexts: unknown[]}}, descriptor: VertexObjectDescriptor) => [
+      ...new Set((dispose.mock.contexts as VOBufferPool[]).filter((pool) => pool.descriptor === descriptor)),
     ];
 
     // the descriptor has indices, so setIndex() runs through before the first setAttribute()
-    const failSetAttribute = () => sandbox.stub(BufferGeometry.prototype, 'setAttribute').throws(new Error('setAttribute'));
+    const failSetAttribute = () =>
+      vi.spyOn(BufferGeometry.prototype, 'setAttribute').mockImplementation(() => {
+        throw new Error('setAttribute');
+      });
 
     test('new VOBufferGeometry() disposes the pool it built from the descriptor', () => {
-      const dispose = sandbox.spy(VOBufferPool.prototype, 'dispose');
+      const dispose = vi.spyOn(VOBufferPool.prototype, 'dispose');
       failSetAttribute();
 
       expect(() => new VOBufferGeometry(descriptor, 10)).toThrow('setAttribute');
@@ -233,7 +231,7 @@ describe('VertexObjectGeometry', () => {
       const setAttribute = failSetAttribute();
 
       expect(() => new VOBufferGeometry(handedIn, 10)).toThrow('setAttribute');
-      setAttribute.restore();
+      setAttribute.mockRestore();
 
       expect(handedIn.isDisposed).toBe(false);
       expect(handedIn.isAttachedToGeometry).toBe(false);
@@ -242,7 +240,7 @@ describe('VertexObjectGeometry', () => {
     });
 
     test('new VertexObjectGeometry() disposes the VertexObjectPool it built from the descriptor', () => {
-      const dispose = sandbox.spy(VOBufferPool.prototype, 'dispose');
+      const dispose = vi.spyOn(VOBufferPool.prototype, 'dispose');
       failSetAttribute();
 
       expect(() => new VertexObjectGeometry(descriptor, 10)).toThrow('setAttribute');
@@ -258,7 +256,7 @@ describe('VertexObjectGeometry', () => {
       const setAttribute = failSetAttribute();
 
       expect(() => new VertexObjectGeometry(handedIn, 10)).toThrow('setAttribute');
-      setAttribute.restore();
+      setAttribute.mockRestore();
 
       expect(handedIn.isDisposed).toBe(false);
       expect(handedIn.isAttachedToGeometry).toBe(false);

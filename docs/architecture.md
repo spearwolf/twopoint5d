@@ -31,7 +31,7 @@ at least one tag.
 - `test` — depends on `^build`, cached. `namedInputs.vitestDefaults` lists what
   invalidates a Vitest run (config, `package.json`, the shared tsconfigs, the vitest
   binaries themselves, and the packages that specs and tested code load at runtime:
-  `three`, `@spearwolf/eventize`, `@spearwolf/signalize`, `sinon`), and the Node
+  `three`, `@spearwolf/eventize`, `@spearwolf/signalize`), and the Node
   version (`{"runtime": "node --version"}`): the allocation specs measure what V8
   allocates, and another V8 inlines differently. A spec that imports
   a package outside that list adds it there; otherwise a bump of that package leaves an

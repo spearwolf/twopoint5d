@@ -86,7 +86,7 @@
       "{projectRoot}/package.json",
       "sharedTsconfigs",
       {
-        "externalDependencies": ["vitest", "@vitest/coverage-v8", "three", "@spearwolf/eventize", "@spearwolf/signalize", "sinon"]
+        "externalDependencies": ["vitest", "@vitest/coverage-v8", "three", "@spearwolf/eventize", "@spearwolf/signalize"]
       },
       {
         "runtime": "node --version"

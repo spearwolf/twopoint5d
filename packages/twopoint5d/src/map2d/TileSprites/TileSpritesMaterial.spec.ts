@@ -1,19 +1,12 @@
 import {getEffectsCount, getSignalsCount} from '@spearwolf/signalize';
-import {createSandbox} from 'sinon';
 import type {MeshBasicMaterial} from 'three/webgpu';
 import {SRGBColorSpace, Texture} from 'three/webgpu';
-import {afterEach, describe, expect, test} from 'vitest';
+import {describe, expect, test, vi} from 'vitest';
 
 import {attributeNamesOf, textureNodesOf} from '../../testing/spriteGraph.js';
 import {TileSpritesMaterial} from './TileSpritesMaterial.js';
 
 describe('TileSpritesMaterial', () => {
-  const sandbox = createSandbox();
-
-  afterEach(() => {
-    sandbox.restore();
-  });
-
   test('takes its parameters, no three.js material and no texture (a type-level check)', () => {
     // the @ts-expect-error lines carry the claim: `pnpm typecheck` fails as soon as the constructor
     // takes another material or a texture; Vitest checks nothing here. The functions are never called.
@@ -97,25 +90,25 @@ describe('TileSpritesMaterial', () => {
     // (b) a resource handed in belongs to the caller and is not touched
     test('does NOT dispose a colorMap that was handed in through the constructor', () => {
       const colorMap = new Texture();
-      const colorMapDispose = sandbox.spy(colorMap, 'dispose');
+      const colorMapDispose = vi.spyOn(colorMap, 'dispose');
 
       const material = new TileSpritesMaterial({colorMap});
       material.dispose();
 
-      expect(colorMapDispose.called).toBe(false);
+      expect(colorMapDispose).not.toHaveBeenCalled();
 
       colorMap.dispose();
     });
 
     test('does NOT dispose a colorMap that was handed in through the setter', () => {
       const colorMap = new Texture();
-      const colorMapDispose = sandbox.spy(colorMap, 'dispose');
+      const colorMapDispose = vi.spyOn(colorMap, 'dispose');
 
       const material = new TileSpritesMaterial();
       material.colorMap = colorMap;
       material.dispose();
 
-      expect(colorMapDispose.called).toBe(false);
+      expect(colorMapDispose).not.toHaveBeenCalled();
 
       colorMap.dispose();
     });
@@ -138,7 +131,7 @@ describe('TileSpritesMaterial', () => {
     // (d) the second call throws nothing and releases nothing a second time
     test('is safe to call twice', () => {
       const colorMap = new Texture();
-      const colorMapDispose = sandbox.spy(colorMap, 'dispose');
+      const colorMapDispose = vi.spyOn(colorMap, 'dispose');
 
       const material = new TileSpritesMaterial({colorMap});
 
@@ -147,7 +140,7 @@ describe('TileSpritesMaterial', () => {
         material.dispose();
       }).not.toThrow();
 
-      expect(colorMapDispose.called).toBe(false);
+      expect(colorMapDispose).not.toHaveBeenCalled();
 
       colorMap.dispose();
     });

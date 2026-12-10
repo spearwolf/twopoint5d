@@ -1,5 +1,4 @@
 import BloomNode from 'three/examples/jsm/tsl/display/BloomNode.js';
-import {createSandbox} from 'sinon';
 import {
   ACESFilmicToneMapping,
   Color,
@@ -1002,12 +1001,6 @@ describe('StageRenderer', () => {
     });
 
     describe('listeners that throw or dispose', () => {
-      const sandbox = createSandbox();
-
-      afterEach(() => {
-        sandbox.restore();
-      });
-
       it('remove() lets go of both sides of a child behind an OnStageRemoved listener that throws', () => {
         const parent = new StageRenderer();
         const child = new StageRenderer(parent);
@@ -1021,7 +1014,7 @@ describe('StageRenderer', () => {
         on(parent, OnStageRemoved, heard);
         const left = vi.fn();
         on(child, OnRemoveFromParent, left);
-        const rtDispose = sandbox.spy(RenderTarget.prototype, 'dispose');
+        const rtDispose = vi.spyOn(RenderTarget.prototype, 'dispose');
 
         expect(thrownBy(() => parent.remove(child))).toBe(failure);
 
@@ -1029,7 +1022,7 @@ describe('StageRenderer', () => {
         expect(left).toHaveBeenCalledTimes(1);
         expect(child.parent).toBeUndefined();
         expect(parent.hasStage(child)).toBe(false);
-        expect(rtDispose.calledOn(passTarget)).toBe(true);
+        expect(rtDispose.mock.contexts).toContain(passTarget);
       });
 
       it('remove() hands on the errors of OnStageRemoved and of OnRemoveFromParent at the child as an AggregateError', () => {
@@ -2646,12 +2639,6 @@ describe('StageRenderer', () => {
   });
 
   describe('the whole-picture mode with an internalTargetPool', () => {
-    const sandbox = createSandbox();
-
-    afterEach(() => {
-      sandbox.restore();
-    });
-
     function makePipelineMock() {
       return {outputNode: undefined as unknown, needsUpdate: false, render: vi.fn(), dispose: vi.fn()};
     }
@@ -2677,33 +2664,33 @@ describe('StageRenderer', () => {
 
     it('borrows its internal target from the pool for the draw and gives it back once the pipeline has run', () => {
       const pool = new StageRenderTargetPool();
-      const acquire = sandbox.spy(pool, 'acquire');
-      const release = sandbox.spy(pool, 'release');
+      const acquire = vi.spyOn(pool, 'acquire');
+      const release = vi.spyOn(pool, 'release');
       const {sr, targets, pipeline} = makeModeC(pool);
       let releasedWhilePipelineRuns = -1;
       pipeline.render.mockImplementation(() => {
-        releasedWhilePipelineRuns = release.callCount;
+        releasedWhilePipelineRuns = release.mock.calls.length;
       });
 
       sr.renderTo(renderer as any);
 
-      expect(acquire.callCount).toBe(1);
-      const rt = acquire.firstCall.returnValue;
+      expect(acquire).toHaveBeenCalledTimes(1);
+      const rt = acquire.mock.results[0]!.value;
       expect(targets, 'the stage draws into the borrowed target').toEqual([rt]);
       expect(releasedWhilePipelineRuns, 'not given back while the pipeline runs').toBe(0);
-      expect(release.calledOnceWithExactly(rt)).toBe(true);
+      expect(release).toHaveBeenCalledExactlyOnceWith(rt);
     });
 
     it('asks the pool for the size in device pixels and the type and the samples of the renderer', () => {
       renderer.getPixelRatio.mockReturnValue(2);
       const pool = new StageRenderTargetPool();
-      const acquire = sandbox.spy(pool, 'acquire');
+      const acquire = vi.spyOn(pool, 'acquire');
       const {sr} = makeModeC(pool);
       sr.resize(200, 100);
 
       sr.renderTo(renderer as any);
 
-      expect(acquire.calledOnceWithExactly(400, 200, FloatType, 4)).toBe(true);
+      expect(acquire).toHaveBeenCalledExactlyOnceWith(400, 200, FloatType, 4);
     });
 
     it('lets two renderers of the same size that draw one after another draw through one target, frame after frame', () => {
@@ -2745,8 +2732,8 @@ describe('StageRenderer', () => {
 
     it('gives the target back when a stage throws', () => {
       const pool = new StageRenderTargetPool();
-      const acquire = sandbox.spy(pool, 'acquire');
-      const release = sandbox.spy(pool, 'release');
+      const acquire = vi.spyOn(pool, 'acquire');
+      const release = vi.spyOn(pool, 'release');
       const {sr, stage} = makeModeC(pool);
       const failure = new Error('the stage failed');
       stage.renderTo.mockImplementation(() => {
@@ -2755,8 +2742,8 @@ describe('StageRenderer', () => {
 
       expect(thrownBy(() => sr.renderTo(renderer as any))).toBe(failure);
 
-      const rt = acquire.firstCall.returnValue;
-      expect(release.calledOnceWithExactly(rt)).toBe(true);
+      const rt = acquire.mock.results[0]!.value;
+      expect(release).toHaveBeenCalledExactlyOnceWith(rt);
       expect(pool.acquire(50, 50, FloatType, 4), 'lent to the next borrower').toBe(rt);
     });
 
@@ -2764,17 +2751,17 @@ describe('StageRenderer', () => {
       const {sr, targets} = makeModeC();
       sr.renderTo(renderer as any);
       const own = targets[0];
-      const rtDispose = sandbox.spy(RenderTarget.prototype, 'dispose');
+      const rtDispose = vi.spyOn(RenderTarget.prototype, 'dispose');
       const pool = new StageRenderTargetPool();
-      const acquire = sandbox.spy(pool, 'acquire');
+      const acquire = vi.spyOn(pool, 'acquire');
 
       sr.internalTargetPool = pool;
 
-      expect(rtDispose.callCount).toBe(1);
-      expect(rtDispose.firstCall.thisValue).toBe(own);
+      expect(rtDispose).toHaveBeenCalledTimes(1);
+      expect(rtDispose.mock.contexts[0]).toBe(own);
 
       sr.renderTo(renderer as any);
-      const pooled = acquire.firstCall.returnValue;
+      const pooled = acquire.mock.results[0]!.value;
       expect(targets.at(-1), 'the frame with a pool').toBe(pooled);
 
       sr.internalTargetPool = undefined;
@@ -2787,37 +2774,37 @@ describe('StageRenderer', () => {
     it('releases the own target it draws into once the draw ends when a pool is assigned during the draw', () => {
       const {sr, stage, targets} = makeModeC();
       const pool = new StageRenderTargetPool();
-      const acquire = sandbox.spy(pool, 'acquire');
-      const rtDispose = sandbox.spy(RenderTarget.prototype, 'dispose');
+      const acquire = vi.spyOn(pool, 'acquire');
+      const rtDispose = vi.spyOn(RenderTarget.prototype, 'dispose');
       let releasedDuringDraw = -1;
       stage.renderTo.mockImplementation(() => {
         targets.push(renderer.__renderTarget);
         sr.internalTargetPool = pool;
-        releasedDuringDraw = rtDispose.callCount;
+        releasedDuringDraw = rtDispose.mock.calls.length;
       });
 
       sr.renderTo(renderer as any);
 
       const own = targets[0];
       expect(releasedDuringDraw, 'nothing released while the stage draws').toBe(0);
-      expect(rtDispose.callCount, 'released once the draw ends').toBe(1);
-      expect(rtDispose.firstCall.thisValue).toBe(own);
-      expect(acquire.called, 'the pool counts from the next draw on').toBe(false);
+      expect(rtDispose, 'released once the draw ends').toHaveBeenCalledTimes(1);
+      expect(rtDispose.mock.contexts[0]).toBe(own);
+      expect(acquire, 'the pool counts from the next draw on').not.toHaveBeenCalled();
 
       sr.renderTo(renderer as any);
-      expect(targets.at(-1)).toBe(acquire.firstCall.returnValue);
+      expect(targets.at(-1)).toBe(acquire.mock.results[0]!.value);
     });
 
     it('uses the pool in the whole-picture mode only', () => {
       const pool = new StageRenderTargetPool();
-      const acquire = sandbox.spy(pool, 'acquire');
+      const acquire = vi.spyOn(pool, 'acquire');
 
       const plain = new StageRenderer();
       plain.resize(50, 50);
       plain.add(fakeStage('s'));
       plain.internalTargetPool = pool;
       plain.renderTo(renderer as any);
-      expect(acquire.called, 'plain mode').toBe(false);
+      expect(acquire, 'plain mode').not.toHaveBeenCalled();
 
       const passNode = {isNode: true, label: 's', type: 'pass'};
       const composed = new StageRenderer();
@@ -2827,7 +2814,7 @@ describe('StageRenderer', () => {
       composed.buildOutputNode = (passes) => passes[0]!;
       composed.internalTargetPool = pool;
       composed.renderTo(renderer as any);
-      expect(acquire.called, 'composed mode').toBe(false);
+      expect(acquire, 'composed mode').not.toHaveBeenCalled();
 
       // a child in the whole-picture mode under a composing parent: its internal target is borrowed, the
       // pass-target the parent samples is its own
@@ -2841,9 +2828,9 @@ describe('StageRenderer', () => {
       parent.renderTo(renderer as any);
 
       const passTarget = (child.sr.asPassNode(renderer as any) as any).value.renderTarget;
-      expect(acquire.callCount, 'the internal target of the child alone').toBe(1);
-      expect(acquire.firstCall.returnValue).toBe(child.targets[0]);
-      expect(passTarget, 'the pass-target').not.toBe(acquire.firstCall.returnValue);
+      expect(acquire, 'the internal target of the child alone').toHaveBeenCalledTimes(1);
+      expect(acquire.mock.results[0]!.value).toBe(child.targets[0]);
+      expect(passTarget, 'the pass-target').not.toBe(acquire.mock.results[0]!.value);
     });
 
     it('refuses a disposed pool with an error naming the call and the state, and keeps the pool it had', () => {
@@ -2872,13 +2859,13 @@ describe('StageRenderer', () => {
 
     it('dispose() leaves the pool alone, and afterwards internalTargetPool answers undefined and takes no new pool', () => {
       const pool = new StageRenderTargetPool();
-      const poolDispose = sandbox.spy(pool, 'dispose');
+      const poolDispose = vi.spyOn(pool, 'dispose');
       const {sr} = makeModeC(pool);
       sr.renderTo(renderer as any);
 
       sr.dispose();
 
-      expect(poolDispose.called).toBe(false);
+      expect(poolDispose).not.toHaveBeenCalled();
       expect(pool.isDisposed).toBe(false);
       expect(sr.internalTargetPool).toBeUndefined();
 
@@ -2888,12 +2875,6 @@ describe('StageRenderer', () => {
   });
 
   describe('the composed mode: composing the pass nodes of the stages', () => {
-    const sandbox = createSandbox();
-
-    afterEach(() => {
-      sandbox.restore();
-    });
-
     function fakePassNode(label: string) {
       return {isNode: true, label, type: 'pass'} as any;
     }
@@ -3219,13 +3200,13 @@ describe('StageRenderer', () => {
 
       const first = findBlooms(pipeline.outputNode as Node);
       expect(first).toHaveLength(1);
-      const firstDispose = sandbox.spy(first[0]!, 'dispose');
+      const firstDispose = vi.spyOn(first[0]!, 'dispose');
 
       sr.invalidateOutputNode();
       sr.renderTo(renderer as any);
 
       const second = findBlooms(pipeline.outputNode as Node);
-      expect(firstDispose.calledOnce).toBe(true);
+      expect(firstDispose).toHaveBeenCalledOnce();
       expect(second).toHaveLength(1);
       expect(second[0]).not.toBe(first[0]);
 
@@ -3758,12 +3739,6 @@ describe('StageRenderer', () => {
   });
 
   describe('release of the internal render targets', () => {
-    const sandbox = createSandbox();
-
-    afterEach(() => {
-      sandbox.restore();
-    });
-
     // a whole-picture renderer after its first frame, and the internal target its stage drew into
     function makeModeC() {
       const sr = new StageRenderer();
@@ -3787,29 +3762,29 @@ describe('StageRenderer', () => {
     for (const [leave, apply] of leavingModeC) {
       it(`releases the internal target of the whole-picture mode once on leaving it through ${leave}, and draws into it on return`, () => {
         const {sr, targets, internalRT} = makeModeC();
-        const rtDispose = sandbox.spy(RenderTarget.prototype, 'dispose');
+        const rtDispose = vi.spyOn(RenderTarget.prototype, 'dispose');
 
         apply(sr);
 
-        expect(rtDispose.callCount).toBe(1);
-        expect(rtDispose.firstCall.thisValue).toBe(internalRT);
+        expect(rtDispose).toHaveBeenCalledTimes(1);
+        expect(rtDispose.mock.contexts[0]).toBe(internalRT);
 
         sr.buildOutputNode = undefined;
         sr.pipeline = makePipelineMock() as any;
         sr.renderTo(renderer as any);
 
         expect(targets.at(-1), 'the same target').toBe(internalRT);
-        expect(rtDispose.callCount, 'nothing released on return').toBe(1);
+        expect(rtDispose, 'nothing released on return').toHaveBeenCalledTimes(1);
       });
     }
 
     it('releases nothing on a change between two whole-picture pipelines', () => {
       const {sr} = makeModeC();
-      const rtDispose = sandbox.spy(RenderTarget.prototype, 'dispose');
+      const rtDispose = vi.spyOn(RenderTarget.prototype, 'dispose');
 
       sr.pipeline = makePipelineMock() as any;
 
-      expect(rtDispose.callCount).toBe(0);
+      expect(rtDispose).toHaveBeenCalledTimes(0);
     });
 
     type Relation = (parent: StageRenderer, child: StageRenderer) => void;
@@ -3830,12 +3805,12 @@ describe('StageRenderer', () => {
         parent.renderTo(renderer as any);
 
         const passTexture = (child.asPassNode(renderer as any) as any).value;
-        const rtDispose = sandbox.spy(RenderTarget.prototype, 'dispose');
+        const rtDispose = vi.spyOn(RenderTarget.prototype, 'dispose');
 
         part(parent, child);
 
-        expect(rtDispose.callCount).toBe(1);
-        expect(rtDispose.firstCall.thisValue).toBe(passTexture.renderTarget);
+        expect(rtDispose).toHaveBeenCalledTimes(1);
+        expect(rtDispose.mock.contexts[0]).toBe(passTexture.renderTarget);
         expect((child.asPassNode(renderer as any) as any).value, 'a node on the same texture').toBe(passTexture);
       });
     }
@@ -3868,12 +3843,12 @@ describe('StageRenderer', () => {
     for (const [leave, under, apply] of leavingComposed) {
       it(`releases the pass target of a nested renderer once on leaving the composed mode through ${leave}`, () => {
         const {parent, child, passTexture} = makeComposedParent(under);
-        const rtDispose = sandbox.spy(RenderTarget.prototype, 'dispose');
+        const rtDispose = vi.spyOn(RenderTarget.prototype, 'dispose');
 
         apply(parent);
 
-        expect(rtDispose.callCount).toBe(1);
-        expect(rtDispose.firstCall.thisValue).toBe(passTexture.renderTarget);
+        expect(rtDispose).toHaveBeenCalledTimes(1);
+        expect(rtDispose.mock.contexts[0]).toBe(passTexture.renderTarget);
         expect((child.asPassNode(renderer as any) as any).value, 'a node on the same texture').toBe(passTexture);
       });
     }
@@ -3923,12 +3898,12 @@ describe('StageRenderer', () => {
       const stage = fakeStage2D('s');
       parent.add(stage as any);
       parent.renderTo(renderer as any);
-      const rtDispose = sandbox.spy(RenderTarget.prototype, 'dispose');
+      const rtDispose = vi.spyOn(RenderTarget.prototype, 'dispose');
 
       parent.buildOutputNode = (passes) => passes[1]!;
       parent.pipeline = fakeRootPipeline() as any;
 
-      expect(rtDispose.callCount).toBe(0);
+      expect(rtDispose).toHaveBeenCalledTimes(0);
       expect(stage.releasePassNodeMemory).not.toHaveBeenCalled();
     });
 
@@ -3964,12 +3939,6 @@ describe('StageRenderer', () => {
   });
 
   describe('a pixel ratio change at the same logical size', () => {
-    const sandbox = createSandbox();
-
-    afterEach(() => {
-      sandbox.restore();
-    });
-
     // a renderer of 50 × 50 whose stage records the target it draws into
     function makeModeC() {
       const sr = new StageRenderer();
@@ -4045,12 +4014,6 @@ describe('StageRenderer', () => {
   });
 
   describe('dispose()', () => {
-    const sandbox = createSandbox();
-
-    afterEach(() => {
-      sandbox.restore();
-    });
-
     function makePipelineMock() {
       return {outputNode: undefined as unknown, needsUpdate: false, render: vi.fn(), dispose: vi.fn()};
     }
@@ -4066,11 +4029,11 @@ describe('StageRenderer', () => {
       sr.renderTo(renderer as any);
       sr.asPassNode(renderer as any);
 
-      const rtDispose = sandbox.spy(RenderTarget.prototype, 'dispose');
+      const rtDispose = vi.spyOn(RenderTarget.prototype, 'dispose');
 
       sr.dispose();
 
-      expect(rtDispose.callCount).toBe(2);
+      expect(rtDispose).toHaveBeenCalledTimes(2);
     });
 
     // (b) a resource handed in belongs to the caller and is not touched
@@ -4082,14 +4045,14 @@ describe('StageRenderer', () => {
       sr.pipeline = pipeline as any;
       const outputRenderTarget = new RenderTarget(50, 50);
       sr.outputRenderTarget = outputRenderTarget;
-      const outputRTDispose = sandbox.spy(outputRenderTarget, 'dispose');
+      const outputRTDispose = vi.spyOn(outputRenderTarget, 'dispose');
       sr.renderTo(renderer as any);
 
       sr.dispose();
 
       expect(pipeline.dispose).not.toHaveBeenCalled();
       expect(sr.pipeline).toBeUndefined();
-      expect(outputRTDispose.called, 'the output target belongs to the caller').toBe(false);
+      expect(outputRTDispose, 'the output target belongs to the caller').not.toHaveBeenCalled();
       expect(sr.outputRenderTarget).toBe(outputRenderTarget);
     });
 
@@ -4159,12 +4122,12 @@ describe('StageRenderer', () => {
       const builder = createBloomOutputNodeBuilder();
       sr.buildOutputNode = builder;
       sr.renderTo(renderer as any);
-      const bloomDispose = sandbox.spy(findBlooms(pipeline.outputNode as Node)[0]!, 'dispose');
+      const bloomDispose = vi.spyOn(findBlooms(pipeline.outputNode as Node)[0]!, 'dispose');
 
       sr.dispose();
 
       expect(builder.isDisposed).toBe(false);
-      expect(bloomDispose.called).toBe(false);
+      expect(bloomDispose).not.toHaveBeenCalled();
       expect(sr.buildOutputNode).toBeUndefined();
 
       builder.dispose();
@@ -4236,7 +4199,7 @@ describe('StageRenderer', () => {
       sr.pipeline = makePipelineMock() as any;
       // the pipeline path builds the internal target
       sr.renderTo(renderer as any);
-      const rtDispose = sandbox.spy(RenderTarget.prototype, 'dispose');
+      const rtDispose = vi.spyOn(RenderTarget.prototype, 'dispose');
       const failure = new Error('the listener failed');
       on(sr, OnStageRemoved, ({stage}: {stage: IStage}) => {
         if (stage === a) throw failure;
@@ -4248,7 +4211,7 @@ describe('StageRenderer', () => {
 
       expect(sr.stages).toHaveLength(0);
       expect(getSubscriptionCount(b), 'the renderer stopped listening to the stage behind it').toBe(onB);
-      expect(rtDispose.callCount).toBe(1);
+      expect(rtDispose).toHaveBeenCalledTimes(1);
       expect(h._unsubs).toBe(2);
       expect(heard).toHaveBeenCalledExactlyOnceWith(sr);
       expect(getSubscriptionCount(sr)).toBe(0);
@@ -4304,14 +4267,14 @@ describe('StageRenderer', () => {
       on(child, OnRemoveFromParent, () => {
         throw failure;
       });
-      const rtDispose = sandbox.spy(RenderTarget.prototype, 'dispose');
+      const rtDispose = vi.spyOn(RenderTarget.prototype, 'dispose');
       const heard = vi.fn();
       on(parent, OnStageDispose, heard);
 
       expect(thrownBy(() => parent.dispose())).toBe(failure);
 
       expect(child.parent).toBeUndefined();
-      expect(rtDispose.calledOn(passTarget)).toBe(true);
+      expect(rtDispose.mock.contexts).toContain(passTarget);
       expect(heard).toHaveBeenCalledTimes(1);
       expect(getSubscriptionCount(parent)).toBe(0);
     });
@@ -4422,14 +4385,14 @@ describe('StageRenderer', () => {
       sr.pipeline = pipeline as any;
       sr.renderTo(renderer as any);
 
-      const rtDispose = sandbox.spy(RenderTarget.prototype, 'dispose');
+      const rtDispose = vi.spyOn(RenderTarget.prototype, 'dispose');
 
       expect(() => {
         sr.dispose();
         sr.dispose();
       }).not.toThrow();
 
-      expect(rtDispose.callCount).toBe(1);
+      expect(rtDispose).toHaveBeenCalledTimes(1);
       expect(pipeline.dispose).not.toHaveBeenCalled();
     });
 
@@ -4451,12 +4414,12 @@ describe('StageRenderer', () => {
         const child = join(parent);
         child.resize(50, 50);
         const passTarget = (child.asPassNode(renderer as any) as any).value.renderTarget;
-        const rtDispose = sandbox.spy(RenderTarget.prototype, 'dispose');
+        const rtDispose = vi.spyOn(RenderTarget.prototype, 'dispose');
 
         child.dispose();
 
-        expect(rtDispose.callCount).toBe(1);
-        expect(rtDispose.firstCall.thisValue).toBe(passTarget);
+        expect(rtDispose).toHaveBeenCalledTimes(1);
+        expect(rtDispose.mock.contexts[0]).toBe(passTarget);
       });
     }
 

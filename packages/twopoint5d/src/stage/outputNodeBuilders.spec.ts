@@ -1,8 +1,7 @@
 import {texture} from 'three/tsl';
 import BloomNode from 'three/examples/jsm/tsl/display/BloomNode.js';
-import {createSandbox} from 'sinon';
 import {type Node, Texture} from 'three/webgpu';
-import {afterEach, describe, expect, it} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {createBloomOutputNodeBuilder} from './outputNodeBuilders.js';
 
 // every node reachable from `root`, `root` included; a node is visited once
@@ -22,12 +21,6 @@ const findBlooms = (root: Node): BloomNode[] => [...reachableFrom(root)].filter(
 const makePass = (): Node => texture(new Texture()) as unknown as Node;
 
 describe('createBloomOutputNodeBuilder()', () => {
-  const sandbox = createSandbox();
-
-  afterEach(() => {
-    sandbox.restore();
-  });
-
   it('composes the passes additively and adds the bloom of the composition on top', () => {
     const [a, b] = [makePass(), makePass()];
     const output = createBloomOutputNodeBuilder()([a, b]);
@@ -82,36 +75,36 @@ describe('createBloomOutputNodeBuilder()', () => {
     const pass = makePass();
 
     const first = findBlooms(builder([pass]))[0]!;
-    const firstDispose = sandbox.spy(first, 'dispose');
+    const firstDispose = vi.spyOn(first, 'dispose');
     const second = findBlooms(builder([pass]))[0]!;
-    const secondDispose = sandbox.spy(second, 'dispose');
+    const secondDispose = vi.spyOn(second, 'dispose');
 
     expect(second).not.toBe(first);
-    expect(firstDispose.calledOnce).toBe(true);
-    expect(secondDispose.called).toBe(false);
+    expect(firstDispose).toHaveBeenCalledOnce();
+    expect(secondDispose).not.toHaveBeenCalled();
   });
 
   it('throws for an empty pass list and keeps the bloom it built last', () => {
     const builder = createBloomOutputNodeBuilder();
     const built = findBlooms(builder([makePass()]))[0]!;
-    const builtDispose = sandbox.spy(built, 'dispose');
+    const builtDispose = vi.spyOn(built, 'dispose');
 
     expect(() => builder([])).toThrow('createBloomOutputNodeBuilder: the builder it built has no passes to compose');
-    expect(builtDispose.called).toBe(false);
+    expect(builtDispose).not.toHaveBeenCalled();
   });
 
   it('leaves the passes alone', () => {
     const [a, b] = [makePass(), makePass()];
-    const aDispose = sandbox.spy(a, 'dispose');
-    const bDispose = sandbox.spy(b, 'dispose');
+    const aDispose = vi.spyOn(a, 'dispose');
+    const bDispose = vi.spyOn(b, 'dispose');
     const builder = createBloomOutputNodeBuilder();
 
     builder([a, b]);
     builder([a, b]);
     builder.dispose();
 
-    expect(aDispose.called).toBe(false);
-    expect(bDispose.called).toBe(false);
+    expect(aDispose).not.toHaveBeenCalled();
+    expect(bDispose).not.toHaveBeenCalled();
   });
 
   it('isDisposed is false until dispose()', () => {
@@ -126,11 +119,11 @@ describe('createBloomOutputNodeBuilder()', () => {
     it('releases the bloom it built last, once', () => {
       const builder = createBloomOutputNodeBuilder();
       const built = findBlooms(builder([makePass()]))[0]!;
-      const builtDispose = sandbox.spy(built, 'dispose');
+      const builtDispose = vi.spyOn(built, 'dispose');
 
       builder.dispose();
 
-      expect(builtDispose.calledOnce).toBe(true);
+      expect(builtDispose).toHaveBeenCalledOnce();
     });
 
     // (c) every public member behaves after dispose() as its TSDoc says
@@ -148,14 +141,14 @@ describe('createBloomOutputNodeBuilder()', () => {
     it('is safe to call twice', () => {
       const builder = createBloomOutputNodeBuilder();
       const built = findBlooms(builder([makePass()]))[0]!;
-      const builtDispose = sandbox.spy(built, 'dispose');
+      const builtDispose = vi.spyOn(built, 'dispose');
 
       expect(() => {
         builder.dispose();
         builder.dispose();
       }).not.toThrow();
 
-      expect(builtDispose.calledOnce).toBe(true);
+      expect(builtDispose).toHaveBeenCalledOnce();
     });
 
     it('releases nothing when it has built nothing', () => {

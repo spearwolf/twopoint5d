@@ -1,6 +1,5 @@
-import {createSandbox} from 'sinon';
 import {Group, Object3D, Vector3} from 'three/webgpu';
-import {afterEach, describe, expect, test} from 'vitest';
+import {describe, expect, test, vi} from 'vitest';
 
 import {Map2D} from './Map2D.js';
 import {Map2DTileRenderer} from './Map2DTileRenderer.js';
@@ -55,12 +54,6 @@ function makePlacingTileRenderer(): IMap2DTileRenderer {
 }
 
 describe('Map2D', () => {
-  const sandbox = createSandbox();
-
-  afterEach(() => {
-    sandbox.restore();
-  });
-
   describe('tileStreamer', () => {
     test('hands the view center to the streamer that takes over', () => {
       const map = new Map2D();
@@ -414,13 +407,13 @@ describe('Map2D', () => {
     // (b) a resource handed in belongs to the caller and is not touched
     test('does NOT dispose a tile renderer that was handed in', () => {
       const renderer = makeTileRenderer();
-      const rendererDispose = sandbox.spy(renderer, 'dispose');
+      const rendererDispose = vi.spyOn(renderer, 'dispose');
 
       const map = new Map2D();
       map.addTileRenderer(renderer);
       map.dispose();
 
-      expect(rendererDispose.called).toBe(false);
+      expect(rendererDispose).not.toHaveBeenCalled();
     });
 
     // (c) every public member behaves after dispose() as its TSDoc says
@@ -450,14 +443,14 @@ describe('Map2D', () => {
       const renderer = makeTileRenderer();
       map.addTileRenderer(renderer);
 
-      const removeTileRenderer = sandbox.spy(map.tileStreamer, 'removeTileRenderer');
+      const removeTileRenderer = vi.spyOn(map.tileStreamer, 'removeTileRenderer');
 
       expect(() => {
         map.dispose();
         map.dispose();
       }).not.toThrow();
 
-      expect(removeTileRenderer.calledOnce).toBe(true);
+      expect(removeTileRenderer).toHaveBeenCalledOnce();
     });
 
     test('a second call after a clearTiles() that threw takes off the renderers that are left', () => {
@@ -496,13 +489,13 @@ describe('Map2D', () => {
     // (f) every tile laid out in a renderer goes back
     test('has every tile renderer give back the tiles laid out in it', () => {
       const renderer = makeTileRenderer();
-      const clearTiles = sandbox.spy(renderer, 'clearTiles');
+      const clearTiles = vi.spyOn(renderer, 'clearTiles');
 
       const map = new Map2D();
       map.addTileRenderer(renderer);
       map.dispose();
 
-      expect(clearTiles.calledOnce).toBe(true);
+      expect(clearTiles).toHaveBeenCalledOnce();
     });
   });
 });

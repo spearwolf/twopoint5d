@@ -37,7 +37,7 @@ export function compileSnippets({snippets, anchorDir, tsconfigPath}) {
     noUnusedParameters: false,
     // nothing is emitted, so `tslib` is not needed
     importHelpers: false,
-    // a snippet sees the DOM and what it imports, not the globals of Node, Mocha or Sinon
+    // a snippet sees the DOM and what it imports, not the globals of Node or Mocha
     types: [],
     // every snippet is a module of its own, so two of them may both declare
     // `const display`

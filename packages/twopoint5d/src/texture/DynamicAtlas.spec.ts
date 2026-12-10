@@ -1,4 +1,3 @@
-import {createSandbox} from 'sinon';
 import {Box2, CanvasTexture, LinearFilter, NearestFilter, SRGBColorSpace, Vector2, type WebGPURenderer} from 'three/webgpu';
 import {afterEach, beforeEach, describe, expect, test, vi} from 'vitest';
 import {prepareSpriteFrame} from '../sprites/features/AtlasFrame.js';
@@ -40,10 +39,7 @@ const fakeRenderer = () => {
 };
 
 describe('DynamicAtlas', () => {
-  const sandbox = createSandbox();
-
   afterEach(() => {
-    sandbox.restore();
     vi.unstubAllGlobals();
   });
 
@@ -292,13 +288,13 @@ describe('DynamicAtlas', () => {
     test('dispose() releases both textures, and textureFor() throws afterwards', () => {
       const {atlas} = atlasOn(16, 16);
       const other = atlas.textureFor('nearest');
-      const disposeOwn = sandbox.spy(atlas.texture, 'dispose');
-      const disposeOther = sandbox.spy(other, 'dispose');
+      const disposeOwn = vi.spyOn(atlas.texture, 'dispose');
+      const disposeOther = vi.spyOn(other, 'dispose');
 
       atlas.dispose();
 
-      expect(disposeOwn.calledOnce).toBe(true);
-      expect(disposeOther.calledOnce).toBe(true);
+      expect(disposeOwn).toHaveBeenCalledOnce();
+      expect(disposeOther).toHaveBeenCalledOnce();
       expect(() => atlas.textureFor('linear')).toThrow(
         'DynamicAtlas#textureFor() is not available: this atlas has been disposed',
       );
@@ -1020,12 +1016,12 @@ describe('DynamicAtlas', () => {
       atlas.upload(renderer);
       const first = copyTextureToTexture.mock.calls[0]![0] as CanvasTexture<FakeCanvas>;
       const firstCanvas = first.image;
-      const disposeFirst = sandbox.spy(first, 'dispose');
+      const disposeFirst = vi.spyOn(first, 'dispose');
 
       atlas.add('large', noop, {width: 10, height: 8});
       atlas.upload(renderer);
 
-      expect(disposeFirst.calledOnce).toBe(true);
+      expect(disposeFirst).toHaveBeenCalledOnce();
       expect([firstCanvas.width, firstCanvas.height]).toEqual([0, 0]);
       expect(copyTextureToTexture).toHaveBeenCalledTimes(2);
       const second = copyTextureToTexture.mock.calls[1]![0] as CanvasTexture<FakeCanvas>;
@@ -1098,9 +1094,9 @@ describe('DynamicAtlas', () => {
   describe('dispose()', () => {
     test('disposes the texture it built itself', () => {
       const {atlas} = atlasOn(16, 16);
-      const textureDispose = sandbox.spy(atlas.texture, 'dispose');
+      const textureDispose = vi.spyOn(atlas.texture, 'dispose');
       atlas.dispose();
-      expect(textureDispose.calledOnce).toBe(true);
+      expect(textureDispose).toHaveBeenCalledOnce();
     });
 
     test('does NOT resize or release a canvas that was handed in', () => {
@@ -1127,11 +1123,11 @@ describe('DynamicAtlas', () => {
       atlas.add('a', noop, {width: 10, height: 8});
       atlas.upload(renderer);
       const staging = copyTextureToTexture.mock.calls[0]![0] as CanvasTexture<FakeCanvas>;
-      const disposeStaging = sandbox.spy(staging, 'dispose');
+      const disposeStaging = vi.spyOn(staging, 'dispose');
 
       atlas.dispose();
 
-      expect(disposeStaging.calledOnce).toBe(true);
+      expect(disposeStaging).toHaveBeenCalledOnce();
       expect([staging.image.width, staging.image.height]).toEqual([0, 0]);
       expect(() => atlas.upload(renderer)).not.toThrow();
       expect(copyTextureToTexture).toHaveBeenCalledOnce();
@@ -1162,12 +1158,12 @@ describe('DynamicAtlas', () => {
 
     test('is safe to call twice', () => {
       const {atlas} = atlasOn(16, 16);
-      const textureDispose = sandbox.spy(atlas.texture, 'dispose');
+      const textureDispose = vi.spyOn(atlas.texture, 'dispose');
       expect(() => {
         atlas.dispose();
         atlas.dispose();
       }).not.toThrow();
-      expect(textureDispose.calledOnce).toBe(true);
+      expect(textureDispose).toHaveBeenCalledOnce();
     });
   });
 

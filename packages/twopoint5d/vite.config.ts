@@ -12,9 +12,10 @@ export default defineConfig({
     // the allocation specs call gc() before every measurement (`src/testing/measureAllocatedBytes.ts`),
     // and without this flag the function does not exist
     execArgv: ['--expose-gc'],
-    // Every `vi.spyOn` is taken back when its test ends. A spy that outlives the test that
-    // installed it lies over every following test of the same file, and a test that measures
-    // an order silently stops measuring anything.
+    // Every `vi.spyOn` is taken back when the next test begins, after the `afterEach` hooks of
+    // its own test: a cleanup hook that needs an original calls `vi.restoreAllMocks()` itself.
+    // A spy that outlives the test that installed it lies over every following test of the same
+    // file, and a test that measures an order silently stops measuring anything.
     restoreMocks: true,
     // `vitest --run` runs both projects, `coverage` runs `specs` alone. A project that extends
     // this config appends its `include` to the one here, so the patterns live in the projects.

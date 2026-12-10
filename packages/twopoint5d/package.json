@@ -62,12 +62,10 @@
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
     "@types/node": "catalog:",
-    "@types/sinon": "^22.0.2",
     "@types/three": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "publint": "^0.3.25",
     "rimraf": "catalog:",
-    "sinon": "^22.1.0",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },

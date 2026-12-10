@@ -1,6 +1,5 @@
 import {getSubscriptionCount, on} from '@spearwolf/eventize';
 import {getEffectsCount, getSignalsCount} from '@spearwolf/signalize';
-import {createSandbox} from 'sinon';
 import {ImageLoader, LinearFilter, NearestFilter, Texture, type WebGPURenderer} from 'three/webgpu';
 import {afterEach, describe, expect, expectTypeOf, test, vi} from 'vitest';
 
@@ -69,16 +68,10 @@ const holdImages = () =>
   vi.spyOn(ImageLoader.prototype, 'loadAsync').mockImplementation(() => new Promise<HTMLImageElement>(() => {}));
 
 describe('TextureResource', () => {
-  const sandbox = createSandbox();
-
   const atlasJson = {
     frames: {'idle.1': {frame: {x: 0, y: 0, w: 8, h: 8}}},
     meta: {image: 'atlas.png', size: {w: 16, h: 16}},
   };
-
-  afterEach(() => {
-    sandbox.restore();
-  });
 
   describe('texture ownership', () => {
     test('a texture reaches the texture event only while it is alive', async () => {
@@ -424,11 +417,11 @@ describe('TextureResource', () => {
     // (a) a resource the instance built itself is released exactly once
     test('disposes the texture it created itself', async () => {
       const {resource, textures} = await loadTexture('own', 'own');
-      const textureDispose = sandbox.spy(textures[0]!, 'dispose');
+      const textureDispose = vi.spyOn(textures[0]!, 'dispose');
 
       resource.dispose();
 
-      expect(textureDispose.calledOnce).toBe(true);
+      expect(textureDispose).toHaveBeenCalledOnce();
       expect(resource.texture).toBeUndefined();
     });
 
@@ -436,7 +429,7 @@ describe('TextureResource', () => {
     test('does NOT dispose the texture factory it was handed', () => {
       const {factory} = makeTextureFactory();
       const disposableFactory = Object.assign(factory as object, {dispose() {}});
-      const factoryDispose = sandbox.spy(disposableFactory, 'dispose');
+      const factoryDispose = vi.spyOn(disposableFactory, 'dispose');
 
       const resource = TextureResource.fromImage('handed-in', 'handed-in.png');
       resource.activate();
@@ -444,7 +437,7 @@ describe('TextureResource', () => {
 
       resource.dispose();
 
-      expect(factoryDispose.called).toBe(false);
+      expect(factoryDispose).not.toHaveBeenCalled();
     });
 
     test('a disposed tile set or atlas resource reads none of the frameBasedAnimationsData written to it', () => {
@@ -487,14 +480,14 @@ describe('TextureResource', () => {
     // (d) the second call throws nothing and releases nothing a second time
     test('is safe to call twice', async () => {
       const {resource, textures} = await loadTexture('twice', 'twice');
-      const textureDispose = sandbox.spy(textures[0]!, 'dispose');
+      const textureDispose = vi.spyOn(textures[0]!, 'dispose');
 
       expect(() => {
         resource.dispose();
         resource.dispose();
       }).not.toThrow();
 
-      expect(textureDispose.calledOnce).toBe(true);
+      expect(textureDispose).toHaveBeenCalledOnce();
     });
 
     test('is safe to call twice on a resource that never loaded', () => {
@@ -505,7 +498,7 @@ describe('TextureResource', () => {
 
     test('dispose() tears the resource down whole behind a dispose listener that throws, and throws afterwards', async () => {
       const {resource, textures} = await loadTexture('throwing', 'throwing');
-      const textureDispose = sandbox.spy(textures[0]!, 'dispose');
+      const textureDispose = vi.spyOn(textures[0]!, 'dispose');
 
       on(resource, 'dispose', () => {
         throw new Error('boom');
@@ -516,11 +509,11 @@ describe('TextureResource', () => {
       expect(() => resource.dispose()).toThrow('boom');
 
       expect(second).toHaveBeenCalledOnce();
-      expect(textureDispose.calledOnce).toBe(true);
+      expect(textureDispose).toHaveBeenCalledOnce();
       expect(resource.texture).toBeUndefined();
       expect(getSubscriptionCount(resource)).toBe(0);
       expect(() => resource.dispose()).not.toThrow();
-      expect(textureDispose.calledOnce).toBe(true);
+      expect(textureDispose).toHaveBeenCalledOnce();
     });
 
     test('a dispose listener of the texture that throws does not hold up the teardown', async () => {

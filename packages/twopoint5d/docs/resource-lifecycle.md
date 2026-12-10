@@ -454,8 +454,8 @@ names grows by one gpu buffer per name — build a new geometry for changes like
 ## 7. The dispose test pattern
 
 Unit tests live next to the source as `*.spec.ts` under Vitest. Spies on the object
-under test use `createSandbox()` from `sinon` with `afterEach(() => sandbox.restore())`;
-`vi.spyOn` is for globals such as `fetch` or `console`.
+under test come from `vi.spyOn`, and `restoreMocks: true` in the Vitest config of the
+library takes each one back before the next test begins.
 
 `Thing` is the class under test; every other name is a placeholder to fill in —
 `descriptor` for what the constructor takes, `makeResource()` for a resource handed in,
@@ -465,38 +465,31 @@ member kinds of section 3.
 
 ```ts
 import {getEffectsCount, getSignalsCount} from '@spearwolf/signalize';
-import {createSandbox} from 'sinon';
-import {afterEach, describe, expect, test} from 'vitest';
+import {describe, expect, test, vi} from 'vitest';
 
 import {Thing} from './Thing.js';
 
 describe('Thing', () => {
-  const sandbox = createSandbox();
-
-  afterEach(() => {
-    sandbox.restore();
-  });
-
   describe('dispose()', () => {
     // (a) a resource the instance built itself is released exactly once
     test('disposes the resource it created itself', () => {
       const thing = new Thing(descriptor);
-      const resourceDispose = sandbox.spy(thing.resource, 'dispose');
+      const resourceDispose = vi.spyOn(thing.resource, 'dispose');
 
       thing.dispose();
 
-      expect(resourceDispose.calledOnce).toBe(true);
+      expect(resourceDispose).toHaveBeenCalledOnce();
     });
 
     // (b) a resource handed in belongs to the caller and is not touched
     test('does NOT dispose a resource that was handed in', () => {
       const resource = makeResource();
-      const resourceDispose = sandbox.spy(resource, 'dispose');
+      const resourceDispose = vi.spyOn(resource, 'dispose');
 
       const thing = new Thing(resource);
       thing.dispose();
 
-      expect(resourceDispose.called).toBe(false);
+      expect(resourceDispose).not.toHaveBeenCalled();
     });
 
     // (c) every public member behaves after dispose() as its TSDoc says
@@ -513,14 +506,14 @@ describe('Thing', () => {
     // (d) the second call throws nothing and releases nothing a second time
     test('is safe to call twice', () => {
       const thing = new Thing(descriptor);
-      const resourceDispose = sandbox.spy(thing.resource, 'dispose');
+      const resourceDispose = vi.spyOn(thing.resource, 'dispose');
 
       expect(() => {
         thing.dispose();
         thing.dispose();
       }).not.toThrow();
 
-      expect(resourceDispose.calledOnce).toBe(true);
+      expect(resourceDispose).toHaveBeenCalledOnce();
     });
 
     // (e) no signal or effect outlives the instance
@@ -543,13 +536,13 @@ describe('Thing', () => {
     test('gives every slot it took back', () => {
       const pool = makePool();
       const thing = new Thing(pool);
-      const freeItem = sandbox.spy(pool, 'freeItem');
+      const freeItem = vi.spyOn(pool, 'freeItem');
 
       thing.take(item);
 
       thing.dispose();
 
-      expect(freeItem.calledOnceWithExactly(item)).toBe(true);
+      expect(freeItem).toHaveBeenCalledExactlyOnceWith(item);
     });
   });
 });

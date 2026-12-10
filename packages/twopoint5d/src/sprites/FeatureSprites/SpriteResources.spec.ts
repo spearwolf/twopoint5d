@@ -1,7 +1,6 @@
 import {createEffect, getEffectsCount, getSignalsCount} from '@spearwolf/signalize';
-import {createSandbox} from 'sinon';
 import {LinearFilter, LinearMipmapLinearFilter, NearestFilter, Texture, Vector2, Vector3, Vector4} from 'three/webgpu';
-import {afterEach, describe, expect, test, vi} from 'vitest';
+import {describe, expect, test, vi} from 'vitest';
 
 import {defineFeature} from '../SpriteFeature.js';
 import {SpriteResources} from './SpriteResources.js';
@@ -16,9 +15,6 @@ const withImage = (width: number, height: number) => {
 };
 
 describe('SpriteResources', () => {
-  const sandbox = createSandbox();
-  afterEach(() => sandbox.restore());
-
   test('holds one uniform per declared name, at its start value or the value it is given', () => {
     const resources = new SpriteResources([anim, color], {uniforms: {time: 2}});
 
@@ -330,12 +326,12 @@ describe('SpriteResources', () => {
   describe('dispose()', () => {
     test('does NOT dispose a texture it holds', () => {
       const texture = new Texture();
-      const textureDispose = sandbox.spy(texture, 'dispose');
+      const textureDispose = vi.spyOn(texture, 'dispose');
       const resources = new SpriteResources([color], {textures: {colorMap: texture}});
 
       resources.dispose();
 
-      expect(textureDispose.called).toBe(false);
+      expect(textureDispose).not.toHaveBeenCalled();
     });
 
     test('behaves as documented afterwards', () => {

@@ -1,4 +1,3 @@
-import {createSandbox} from 'sinon';
 import type {Object3D} from 'three/webgpu';
 import {Vector3} from 'three/webgpu';
 import type {MockInstance} from 'vitest';
@@ -27,12 +26,6 @@ function makeTileFactory(): IMapTileFactory<FakeTile> {
 }
 
 describe('Map2DTileRenderer', () => {
-  const sandbox = createSandbox();
-
-  afterEach(() => {
-    sandbox.restore();
-  });
-
   describe('the tilesChanged signal', () => {
     test('a reused tile is left alone while the signal says nothing changed', () => {
       const tileFactory = makeTileFactory();
@@ -43,29 +36,29 @@ describe('Map2DTileRenderer', () => {
       renderer.addTile(tileCoords);
       renderer.endUpdatingTiles();
 
-      const updateTile = sandbox.spy(tileFactory, 'updateTile');
-      const update = sandbox.spy(tileFactory, 'update');
+      const updateTile = vi.spyOn(tileFactory, 'updateTile');
+      const update = vi.spyOn(tileFactory, 'update');
 
       renderer.beginUpdatingTiles(new Vector3(), false);
       renderer.reuseTile(tileCoords);
       renderer.endUpdatingTiles();
 
-      expect(updateTile.called, 'updateTile()').toBe(false);
-      expect(update.called, 'factory.update()').toBe(false);
+      expect(updateTile, 'updateTile()').not.toHaveBeenCalled();
+      expect(update, 'factory.update()').not.toHaveBeenCalled();
     });
 
     test('a tile the renderer does not know is created even while the signal says nothing changed', () => {
       const tileFactory = makeTileFactory();
       const renderer = new Map2DTileRenderer(tileFactory);
-      const createTile = sandbox.spy(tileFactory, 'createTile');
-      const update = sandbox.spy(tileFactory, 'update');
+      const createTile = vi.spyOn(tileFactory, 'createTile');
+      const update = vi.spyOn(tileFactory, 'update');
 
       renderer.beginUpdatingTiles(new Vector3(), false);
       renderer.reuseTile(new Map2DTileCoords(0, 0));
       renderer.endUpdatingTiles();
 
-      expect(createTile.calledOnce, 'createTile()').toBe(true);
-      expect(update.calledOnce, 'factory.update()').toBe(true);
+      expect(createTile, 'createTile()').toHaveBeenCalledOnce();
+      expect(update, 'factory.update()').toHaveBeenCalledOnce();
     });
 
     test('a reused tile is written again once the signal says something changed', () => {
@@ -77,15 +70,15 @@ describe('Map2DTileRenderer', () => {
       renderer.addTile(tileCoords);
       renderer.endUpdatingTiles();
 
-      const updateTile = sandbox.spy(tileFactory, 'updateTile');
-      const update = sandbox.spy(tileFactory, 'update');
+      const updateTile = vi.spyOn(tileFactory, 'updateTile');
+      const update = vi.spyOn(tileFactory, 'update');
 
       renderer.beginUpdatingTiles(new Vector3(), true);
       renderer.reuseTile(tileCoords);
       renderer.endUpdatingTiles();
 
-      expect(updateTile.calledOnce, 'updateTile()').toBe(true);
-      expect(update.calledOnce, 'factory.update()').toBe(true);
+      expect(updateTile, 'updateTile()').toHaveBeenCalledOnce();
+      expect(update, 'factory.update()').toHaveBeenCalledOnce();
     });
 
     test('a cycle that does not say counts as changed', () => {
@@ -97,13 +90,13 @@ describe('Map2DTileRenderer', () => {
       renderer.addTile(tileCoords);
       renderer.endUpdatingTiles();
 
-      const updateTile = sandbox.spy(tileFactory, 'updateTile');
+      const updateTile = vi.spyOn(tileFactory, 'updateTile');
 
       renderer.beginUpdatingTiles(new Vector3());
       renderer.reuseTile(tileCoords);
       renderer.endUpdatingTiles();
 
-      expect(updateTile.calledOnce).toBe(true);
+      expect(updateTile).toHaveBeenCalledOnce();
     });
   });
 
@@ -121,27 +114,27 @@ describe('Map2DTileRenderer', () => {
       const tileFactory = makeDecliningFactory();
       const renderer = new Map2DTileRenderer(tileFactory);
       const tileCoords = new Map2DTileCoords(0, 0);
-      const createTile = sandbox.spy(tileFactory, 'createTile');
+      const createTile = vi.spyOn(tileFactory, 'createTile');
 
       renderer.addTile(tileCoords);
       renderer.reuseTile(tileCoords);
       renderer.reuseTile(tileCoords);
       renderer.reuseTile(tileCoords);
 
-      expect(createTile.callCount, 'createTile()').toBe(1);
+      expect(createTile, 'createTile()').toHaveBeenCalledTimes(1);
     });
 
     test('is asked for again once it was removed', () => {
       const tileFactory = makeDecliningFactory();
       const renderer = new Map2DTileRenderer(tileFactory);
       const tileCoords = new Map2DTileCoords(0, 0);
-      const createTile = sandbox.spy(tileFactory, 'createTile');
+      const createTile = vi.spyOn(tileFactory, 'createTile');
 
       renderer.addTile(tileCoords);
       renderer.removeTile(tileCoords);
       renderer.reuseTile(tileCoords);
 
-      expect(createTile.callCount, 'createTile()').toBe(2);
+      expect(createTile, 'createTile()').toHaveBeenCalledTimes(2);
     });
   });
 
@@ -176,12 +169,12 @@ describe('Map2DTileRenderer', () => {
       const tileFactory = makeFullFactory(0);
       const renderer = new Map2DTileRenderer(tileFactory);
       const tileCoords = new Map2DTileCoords(0, 0);
-      const createTile = sandbox.spy(tileFactory, 'createTile');
+      const createTile = vi.spyOn(tileFactory, 'createTile');
 
       renderer.addTile(tileCoords);
       renderer.reuseTile(tileCoords);
 
-      expect(createTile.callCount, 'createTile()').toBe(2);
+      expect(createTile, 'createTile()').toHaveBeenCalledTimes(2);
     });
 
     test('is built once a slot comes free', () => {
@@ -189,26 +182,26 @@ describe('Map2DTileRenderer', () => {
       const renderer = new Map2DTileRenderer(tileFactory);
       const a = new Map2DTileCoords(0, 0);
       const b = new Map2DTileCoords(1, 0);
-      const createTile = sandbox.spy(tileFactory, 'createTile');
-      const destroyTile = sandbox.spy(tileFactory, 'destroyTile');
+      const createTile = vi.spyOn(tileFactory, 'createTile');
+      const destroyTile = vi.spyOn(tileFactory, 'destroyTile');
 
       renderer.addTile(a);
       renderer.addTile(b);
       renderer.removeTile(a);
       renderer.reuseTile(b);
 
-      expect(createTile.callCount, 'createTile()').toBe(3);
-      expect(destroyTile.callCount, 'destroyTile()').toBe(1);
-      expect(destroyTile.firstCall.args[0], 'the tile given back').toEqual({coords: a});
+      expect(createTile, 'createTile()').toHaveBeenCalledTimes(3);
+      expect(destroyTile, 'destroyTile()').toHaveBeenCalledTimes(1);
+      expect(destroyTile.mock.calls[0]![0], 'the tile given back').toEqual({coords: a});
 
-      const tileOfB = createTile.thirdCall.returnValue;
+      const tileOfB = createTile.mock.results[2]!.value;
       if (tileOfB === noTileCapacity || tileOfB === undefined) throw new Error('b was not built');
-      const updateTile = sandbox.spy(tileFactory, 'updateTile');
+      const updateTile = vi.spyOn(tileFactory, 'updateTile');
 
       renderer.beginUpdatingTiles(new Vector3(), true);
       renderer.reuseTile(b);
 
-      expect(updateTile.calledOnceWith(tileOfB, b), 'updateTile() with the tile of b').toBe(true);
+      expect(updateTile, 'updateTile() with the tile of b').toHaveBeenCalledExactlyOnceWith(tileOfB, b);
     });
 
     test('raises no upload for the tile it could not place', () => {
@@ -218,13 +211,13 @@ describe('Map2DTileRenderer', () => {
       // the first cycle brings the serial gate in step with the empty renderer
       renderer.endUpdatingTiles();
 
-      const update = sandbox.spy(tileFactory, 'update');
+      const update = vi.spyOn(tileFactory, 'update');
 
       renderer.beginUpdatingTiles(new Vector3(), true);
       renderer.addTile(new Map2DTileCoords(0, 0));
       renderer.endUpdatingTiles();
 
-      expect(update.called, 'factory.update()').toBe(false);
+      expect(update, 'factory.update()').not.toHaveBeenCalled();
     });
 
     test('warns once per renderer', () => {
@@ -251,18 +244,18 @@ describe('Map2DTileRenderer', () => {
       const tileFactory = makeTileFactory();
       const renderer = new Map2DTileRenderer(tileFactory);
       const tileCoords = new Map2DTileCoords(0, 0);
-      const createTile = sandbox.spy(tileFactory, 'createTile');
-      const updateTile = sandbox.spy(tileFactory, 'updateTile');
-      const destroyTile = sandbox.spy(tileFactory, 'destroyTile');
+      const createTile = vi.spyOn(tileFactory, 'createTile');
+      const updateTile = vi.spyOn(tileFactory, 'updateTile');
+      const destroyTile = vi.spyOn(tileFactory, 'destroyTile');
 
       renderer.beginUpdatingTiles(new Vector3(), true);
       renderer.addTile(tileCoords);
       renderer.addTile(new Map2DTileCoords(0, 0));
       renderer.endUpdatingTiles();
 
-      expect(createTile.calledOnce, 'createTile()').toBe(true);
-      expect(updateTile.calledOnce, 'updateTile()').toBe(true);
-      expect(destroyTile.called, 'destroyTile()').toBe(false);
+      expect(createTile, 'createTile()').toHaveBeenCalledOnce();
+      expect(updateTile, 'updateTile()').toHaveBeenCalledOnce();
+      expect(destroyTile, 'destroyTile()').not.toHaveBeenCalled();
     });
   });
 
@@ -289,16 +282,16 @@ describe('Map2DTileRenderer', () => {
 
       renderer.addTile(tileCoords);
 
-      const destroyTile = sandbox.spy(tileFactory, 'destroyTile');
+      const destroyTile = vi.spyOn(tileFactory, 'destroyTile');
       renderer.removeTile(tileCoords);
 
-      expect(destroyTile.calledOnceWithExactly(0), 'destroyTile() with tile 0').toBe(true);
+      expect(destroyTile, 'destroyTile() with tile 0').toHaveBeenCalledExactlyOnceWith(0);
 
       // the coordinate was given up, so it is built anew
-      const createTile = sandbox.spy(tileFactory, 'createTile');
+      const createTile = vi.spyOn(tileFactory, 'createTile');
       renderer.reuseTile(tileCoords);
 
-      expect(createTile.calledOnce, 'createTile()').toBe(true);
+      expect(createTile, 'createTile()').toHaveBeenCalledOnce();
     });
 
     test('reuseTile() leaves a tile 0 alone while the signal says nothing changed', () => {
@@ -310,15 +303,15 @@ describe('Map2DTileRenderer', () => {
       renderer.addTile(tileCoords);
       renderer.endUpdatingTiles();
 
-      const updateTile = sandbox.spy(tileFactory, 'updateTile');
-      const update = sandbox.spy(tileFactory, 'update');
+      const updateTile = vi.spyOn(tileFactory, 'updateTile');
+      const update = vi.spyOn(tileFactory, 'update');
 
       renderer.beginUpdatingTiles(new Vector3(), false);
       renderer.reuseTile(tileCoords);
       renderer.endUpdatingTiles();
 
-      expect(updateTile.called, 'updateTile()').toBe(false);
-      expect(update.called, 'factory.update()').toBe(false);
+      expect(updateTile, 'updateTile()').not.toHaveBeenCalled();
+      expect(update, 'factory.update()').not.toHaveBeenCalled();
     });
   });
 
@@ -330,12 +323,12 @@ describe('Map2DTileRenderer', () => {
       // the first cycle brings the serial gate in step with the empty renderer
       renderer.endUpdatingTiles();
 
-      const update = sandbox.spy(tileFactory, 'update');
+      const update = vi.spyOn(tileFactory, 'update');
 
       renderer.clearTiles();
       renderer.endUpdatingTiles();
 
-      expect(update.called, 'factory.update()').toBe(false);
+      expect(update, 'factory.update()').not.toHaveBeenCalled();
     });
 
     test('a renderer holding a tile uploads', () => {
@@ -345,12 +338,12 @@ describe('Map2DTileRenderer', () => {
       renderer.addTile(new Map2DTileCoords(0, 0));
       renderer.endUpdatingTiles();
 
-      const update = sandbox.spy(tileFactory, 'update');
+      const update = vi.spyOn(tileFactory, 'update');
 
       renderer.clearTiles();
       renderer.endUpdatingTiles();
 
-      expect(update.calledOnce, 'factory.update()').toBe(true);
+      expect(update, 'factory.update()').toHaveBeenCalledOnce();
     });
 
     test('outside an update cycle hands the emptied factory to update() itself', () => {
@@ -361,11 +354,11 @@ describe('Map2DTileRenderer', () => {
       renderer.addTile(new Map2DTileCoords(0, 0));
       renderer.endUpdatingTiles();
 
-      const update = sandbox.spy(tileFactory, 'update');
+      const update = vi.spyOn(tileFactory, 'update');
 
       renderer.clearTiles();
 
-      expect(update.callCount, 'factory.update()').toBe(1);
+      expect(update, 'factory.update()').toHaveBeenCalledTimes(1);
     });
 
     test('the clear a new contentSerial brings on leaves the upload to endUpdatingTiles()', () => {
@@ -377,13 +370,13 @@ describe('Map2DTileRenderer', () => {
       renderer.endUpdatingTiles();
 
       tileFactory.contentSerial = 1;
-      const update = sandbox.spy(tileFactory, 'update');
+      const update = vi.spyOn(tileFactory, 'update');
 
       renderer.beginUpdatingTiles(new Vector3(), true);
-      expect(update.callCount, 'factory.update() after beginUpdatingTiles()').toBe(0);
+      expect(update, 'factory.update() after beginUpdatingTiles()').toHaveBeenCalledTimes(0);
 
       renderer.endUpdatingTiles();
-      expect(update.callCount, 'factory.update() after endUpdatingTiles()').toBe(1);
+      expect(update, 'factory.update() after endUpdatingTiles()').toHaveBeenCalledTimes(1);
     });
 
     test('hands every tile to destroyTile() once, also when a destroyTile() threw and the clear is repeated', () => {
@@ -460,37 +453,37 @@ describe('Map2DTileRenderer', () => {
     test('removeTile() uploads the slot a destroyTile() that threw gave back', () => {
       const tileFactory = makeThrowingFactory('destroyTile');
       const {renderer, tileCoords} = holdATile(tileFactory);
-      const update = sandbox.spy(tileFactory, 'update');
+      const update = vi.spyOn(tileFactory, 'update');
 
       renderer.beginUpdatingTiles(new Vector3(), false);
       expect(() => renderer.removeTile(tileCoords)).toThrow('the factory gave up');
       renderer.endUpdatingTiles();
 
-      expect(update.callCount, 'factory.update()').toBe(1);
+      expect(update, 'factory.update()').toHaveBeenCalledTimes(1);
     });
 
     test('addTile() on a coordinate it holds uploads what an updateTile() that threw wrote', () => {
       const tileFactory = makeThrowingFactory('updateTile');
       const {renderer, tileCoords} = holdATile(tileFactory);
-      const update = sandbox.spy(tileFactory, 'update');
+      const update = vi.spyOn(tileFactory, 'update');
 
       renderer.beginUpdatingTiles(new Vector3(), true);
       expect(() => renderer.addTile(tileCoords)).toThrow('the factory gave up');
       renderer.endUpdatingTiles();
 
-      expect(update.callCount, 'factory.update()').toBe(1);
+      expect(update, 'factory.update()').toHaveBeenCalledTimes(1);
     });
 
     test('reuseTile() uploads what an updateTile() that threw wrote', () => {
       const tileFactory = makeThrowingFactory('updateTile');
       const {renderer, tileCoords} = holdATile(tileFactory);
-      const update = sandbox.spy(tileFactory, 'update');
+      const update = vi.spyOn(tileFactory, 'update');
 
       renderer.beginUpdatingTiles(new Vector3(), true);
       expect(() => renderer.reuseTile(tileCoords)).toThrow('the factory gave up');
       renderer.endUpdatingTiles();
 
-      expect(update.callCount, 'factory.update()').toBe(1);
+      expect(update, 'factory.update()').toHaveBeenCalledTimes(1);
     });
   });
 
@@ -506,7 +499,7 @@ describe('Map2DTileRenderer', () => {
           }
         },
       };
-      const update = sandbox.spy(tileFactory, 'update');
+      const update = vi.spyOn(tileFactory, 'update');
       const renderer = new Map2DTileRenderer(tileFactory);
       const a = new Map2DTileCoords(0, 0);
 
@@ -518,7 +511,7 @@ describe('Map2DTileRenderer', () => {
       renderer.reuseTile(a);
       renderer.endUpdatingTiles();
 
-      expect(update.callCount, 'factory.update()').toBe(2);
+      expect(update, 'factory.update()').toHaveBeenCalledTimes(2);
     });
   });
 
@@ -530,13 +523,13 @@ describe('Map2DTileRenderer', () => {
     test('does NOT release the tile factory that was handed in', () => {
       const tileFactory = makeTileFactory();
       const renderer = new Map2DTileRenderer(tileFactory);
-      const removeFromNode = sandbox.spy(tileFactory, 'removeFromNode');
+      const removeFromNode = vi.spyOn(tileFactory, 'removeFromNode');
 
       renderer.dispose();
 
       // there is no dispose() on IMapTileFactory to call; the renderer takes the factory
       // content out of its own node and leaves the factory itself as it found it
-      expect(removeFromNode.calledOnceWithExactly(renderer.node)).toBe(true);
+      expect(removeFromNode).toHaveBeenCalledExactlyOnceWith(renderer.node);
       expect(tileFactory.createTile).toBeTypeOf('function');
     });
 
@@ -552,10 +545,10 @@ describe('Map2DTileRenderer', () => {
 
       renderer.dispose();
 
-      const createTile = sandbox.spy(tileFactory, 'createTile');
-      const updateTile = sandbox.spy(tileFactory, 'updateTile');
-      const destroyTile = sandbox.spy(tileFactory, 'destroyTile');
-      const update = sandbox.spy(tileFactory, 'update');
+      const createTile = vi.spyOn(tileFactory, 'createTile');
+      const updateTile = vi.spyOn(tileFactory, 'updateTile');
+      const destroyTile = vi.spyOn(tileFactory, 'destroyTile');
+      const update = vi.spyOn(tileFactory, 'update');
 
       expect(renderer.tileFactory).toBeNull();
 
@@ -568,10 +561,10 @@ describe('Map2DTileRenderer', () => {
         renderer.endUpdatingTiles();
       }).not.toThrow();
 
-      expect(createTile.called).toBe(false);
-      expect(updateTile.called).toBe(false);
-      expect(destroyTile.called).toBe(false);
-      expect(update.called).toBe(false);
+      expect(createTile).not.toHaveBeenCalled();
+      expect(updateTile).not.toHaveBeenCalled();
+      expect(destroyTile).not.toHaveBeenCalled();
+      expect(update).not.toHaveBeenCalled();
 
       // beginUpdatingTiles() moves the node of a live renderer; on a spent one it moves nothing
       expect(renderer.node.position.toArray()).toEqual([1, 2, 3]);
@@ -580,8 +573,8 @@ describe('Map2DTileRenderer', () => {
     // (d) the second call throws nothing and gives nothing back a second time
     test('is safe to call twice', () => {
       const tileFactory = makeTileFactory();
-      const removeFromNode = sandbox.spy(tileFactory, 'removeFromNode');
-      const destroyTile = sandbox.spy(tileFactory, 'destroyTile');
+      const removeFromNode = vi.spyOn(tileFactory, 'removeFromNode');
+      const destroyTile = vi.spyOn(tileFactory, 'destroyTile');
       const renderer = new Map2DTileRenderer(tileFactory);
 
       renderer.addTile(new Map2DTileCoords(0, 0));
@@ -591,8 +584,8 @@ describe('Map2DTileRenderer', () => {
         renderer.dispose();
       }).not.toThrow();
 
-      expect(removeFromNode.calledOnce).toBe(true);
-      expect(destroyTile.calledOnce).toBe(true);
+      expect(removeFromNode).toHaveBeenCalledOnce();
+      expect(destroyTile).toHaveBeenCalledOnce();
     });
 
     // (e) has no subject here: this renderer creates neither signals nor effects.
@@ -601,7 +594,7 @@ describe('Map2DTileRenderer', () => {
     test('gives every tile it holds back to the factory', () => {
       const tileFactory = makeTileFactory();
       const renderer = new Map2DTileRenderer(tileFactory);
-      const destroyTile = sandbox.spy(tileFactory, 'destroyTile');
+      const destroyTile = vi.spyOn(tileFactory, 'destroyTile');
 
       renderer.addTile(new Map2DTileCoords(0, 0));
       renderer.addTile(new Map2DTileCoords(1, 0));
@@ -609,8 +602,8 @@ describe('Map2DTileRenderer', () => {
 
       renderer.dispose();
 
-      expect(destroyTile.callCount).toBe(2);
-      expect(destroyTile.getCalls().map((call) => (call.args[0] as FakeTile).coords.id)).toEqual(['0,0', '1,0']);
+      expect(destroyTile).toHaveBeenCalledTimes(2);
+      expect(destroyTile.mock.calls.map(([tile]) => (tile as FakeTile).coords.id)).toEqual(['0,0', '1,0']);
     });
   });
 
