@@ -92,6 +92,26 @@ export class GeometryAttributeSlots {
    *   the attribute that left it
    */
   releaseRoute(geometry: BufferGeometry, route: AttributeRoute): ReleasedSlot[] {
+    return this.#giveUp(geometry, route);
+  }
+
+  /**
+   * Take back the claims of a route whose attributes never reached the renderer: the attempt of
+   * an attach that failed half way. Its attributes leave the geometry, and a slot no claim is
+   * left on is forgotten as if it had never been held — the geometry refused every name it had
+   * held before the attempt, so none of these was taken before it.
+   */
+  withdrawRoute(geometry: BufferGeometry, route: AttributeRoute): void {
+    for (const {attrName, vacated} of this.#giveUp(geometry, route)) {
+      // a slot no claim is left on is forgotten as if it had never been held; the claim underneath
+      // a slot that fell back keeps its name held: it was there before the attempt
+      if (vacated !== undefined) this.#everHeld.delete(attrName);
+    }
+  }
+
+  // the one walk both ways of giving up a route share: every slot of `route` restored, and what
+  // changed on the geometry, slot by slot
+  #giveUp(geometry: BufferGeometry, route: AttributeRoute): ReleasedSlot[] {
     const changed: ReleasedSlot[] = [];
 
     for (const [attrName, claims] of this.#slots) {
@@ -117,36 +137,6 @@ export class GeometryAttributeSlots {
     }
 
     return changed;
-  }
-
-  /**
-   * Take back the claims of a route whose attributes never reached the renderer: the attempt of
-   * an attach that failed half way. Its attributes leave the geometry, and a slot no claim is
-   * left on is forgotten as if it had never been held — the geometry refused every name it had
-   * held before the attempt, so none of these was taken before it.
-   */
-  withdrawRoute(geometry: BufferGeometry, route: AttributeRoute): void {
-    for (const [attrName, claims] of this.#slots) {
-      const held = claims.findIndex((claim) => claim.route === route);
-      if (held < 0) continue;
-
-      const wasOnTop = held === claims.length - 1;
-      claims.splice(held, 1);
-      if (!wasOnTop) continue;
-
-      if (claims.length === 0) {
-        geometry.deleteAttribute(attrName);
-        // deleting the entry the Map iteration is currently on is allowed
-        this.#slots.delete(attrName);
-        this.#everHeld.delete(attrName);
-      } else {
-        // the claim underneath keeps its name held: it was there before the attempt
-        geometry.setAttribute(
-          attrName,
-          expectDefined(claims[claims.length - 1], `the topmost claim of slot ${describeValue(attrName)}`).attr,
-        );
-      }
-    }
   }
 
   #claim(attrName: string, route: AttributeRoute | undefined, attr: BufferAttribute | InterleavedBufferAttribute): void {

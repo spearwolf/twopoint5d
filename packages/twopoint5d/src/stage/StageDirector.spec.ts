@@ -573,6 +573,18 @@ describe('StageDirector', () => {
   });
 
   describe('precompile()', () => {
+    it('refuses a renderer that is no WebGPURenderer before it reads the shapes', async () => {
+      await expect(director.precompile(undefined as never, [])).rejects.toThrow(
+        new TypeError('StageDirector#precompile(): renderer must be a WebGPURenderer, got undefined'),
+      );
+      await expect(director.precompile({} as never, [])).rejects.toThrow(
+        new TypeError('StageDirector#precompile(): renderer must be a WebGPURenderer, got {}'),
+      );
+      await expect(director.precompile({} as never, 'no shapes' as never)).rejects.toThrow(
+        new TypeError('StageDirector#precompile(): renderer must be a WebGPURenderer, got {}'),
+      );
+    });
+
     it('builds and compiles each shape once, on linear output into the target of the director', async () => {
       const target = new RenderTarget(64, 64);
       director.outputRenderTarget = target;

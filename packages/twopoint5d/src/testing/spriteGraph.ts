@@ -3,16 +3,23 @@ import type {Node, NodeBuilder, OperatorNode, TextureNode, VarNode} from 'three/
 import {AttributeNode, Texture} from 'three/webgpu';
 
 import type {SpriteFrameNodes, SpriteShaderContext} from '../sprites/SpriteFeature.js';
+import {describeValue} from '../utils/describeValue.js';
 
-/** The node behind a VarNode — that of `toVar()`, say — which gives the one it holds as `node`; any other node itself. */
+/**
+ * The node behind a VarNode — that of `toVar()`, say — which gives the one it holds as `node`; any
+ * other node itself; throws a `TypeError` for `null` or `undefined`, so that a spec whose feature
+ * gives no node fails with that message.
+ */
 export const unwrap = (node: Node | null | undefined): Node => {
+  if (node == null) throw new TypeError(`unwrap: no node, got ${describeValue(node)}`);
   const varNode = node as unknown as VarNode<unknown, Node>;
   return varNode.isVarNode ? varNode.node : (node as Node);
 };
 
 /**
  * The OperatorNode behind a TSL operator: three 0.187.0 answers the OperatorNode itself, and a
- * VarNode — that of `toVar()`, say — gives the one it holds as `node`.
+ * VarNode — that of `toVar()`, say — gives the one it holds as `node`. Throws as `unwrap()` does for
+ * no node.
  */
 export const operatorOf = (node: Node | null | undefined): OperatorNode => unwrap(node) as unknown as OperatorNode;
 

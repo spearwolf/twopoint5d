@@ -23,7 +23,7 @@ import {describeThreeValue} from '../utils/describeThreeValue.js';
 import {describeValue} from '../utils/describeValue.js';
 import type {VO} from '../vertex-objects/types.js';
 import type {VertexObjectPool} from '../vertex-objects/VertexObjectPool.js';
-import {FeatureSprites} from './FeatureSprites/FeatureSprites.js';
+import {FeatureSprites, MAX_SPRITES_PER_MESH} from './FeatureSprites/FeatureSprites.js';
 import type {FeatureSpritesGeometry} from './FeatureSprites/FeatureSpritesGeometry.js';
 import {FeatureSpritesMaterial} from './FeatureSprites/FeatureSpritesMaterial.js';
 
@@ -74,9 +74,6 @@ const takeField = <K extends (typeof DRAWN_FRAGMENTS)[number]>(
   to[key] = from[key];
   return true;
 };
-
-// a float names every whole number up to 2^24 exactly, and the target holds the slot + 1
-const MAX_SPRITES_PER_MESH = 2 ** 24;
 
 const WHERE = 'SpritePicker#pick()';
 

@@ -136,4 +136,8 @@ describe('VertexAttributeDescriptor', () => {
       }).autoTouch,
     ).toBe(false);
   });
+
+  test('a type of one value that is no data type is laid out as it is declared', () => {
+    expect(new VertexAttributeDescriptor('a', {type: 'constructor' as never, size: 1}).dataType).toBe('constructor');
+  });
 });

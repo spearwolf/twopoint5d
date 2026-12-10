@@ -212,7 +212,7 @@ function mergeUsageAliases(features: readonly SpriteFeature[], attributeOwners: 
 }
 
 // `createVertexObjectPrototype` copies `Object.entries(methods)`, which skips symbol keys, so the
-// hook lives on the basePrototype — and nothing else does, so rule 9 of the descriptor finds nothing
+// hook lives on the basePrototype — and nothing else does, so rule 10 of the descriptor finds nothing
 function initializerPrototype(features: readonly SpriteFeature[]): object {
   const initializers = features.flatMap((feature) => (feature.initialize != null ? [feature.initialize] : []));
   return Object.create(Object.prototype, {

@@ -267,7 +267,7 @@ describe('FeatureSprites with grow: true', () => {
           'FeatureSprites "twopoint5d.FeatureSprites": the pool was full at 2 sprites and grew to 4 — a frame hitch: a new geometry, every sprite copied over and every attribute uploaded anew. Where this many sprites are the rule, start with new FeatureSprites(kind, {capacity: 4, grow: true}). This note is shown once per FeatureSprites.',
         ],
       ]);
-      // the pool is never full, so the warning of a full pool never comes
+      // the pool grows well below its maxCapacity, so the warning of a full pool never comes
       expect(warn).not.toHaveBeenCalled();
       sprites.dispose();
     });
@@ -280,6 +280,63 @@ describe('FeatureSprites with grow: true', () => {
 
       expect(info.mock.calls[0]![0]).toMatch(/^FeatureSprites "bullets": the pool was full at 0 sprites and grew to 1 —/);
       sprites.dispose();
+    });
+  });
+
+  describe('maxCapacity', () => {
+    test('a growth stops at maxCapacity, and a full pool of that capacity answers undefined and warns once', () => {
+      quiet();
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const sprites = new FeatureSprites(TexturedSpriteKind, {capacity: 2, grow: true, maxCapacity: 5});
+      const capacities: number[] = [];
+      for (let i = 0; i < 5; i++) {
+        expect(sprites.createSprite()).toBeDefined();
+        capacities.push(sprites.spritePool!.capacity);
+      }
+      expect(capacities).toEqual([2, 2, 4, 4, 5]);
+
+      expect(sprites.createSprite()).toBeUndefined();
+      expect(sprites.spritePool!.capacity).toBe(5);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0]![0]).toContain('new FeatureSprites(kind, {grow: true, maxCapacity: 10})');
+
+      expect(sprites.createSprite()).toBeUndefined();
+      expect(warn).toHaveBeenCalledTimes(1);
+      sprites.dispose();
+    });
+
+    test('takes Infinity for no bound', () => {
+      const sprites = new FeatureSprites(TexturedSpriteKind, {capacity: 2, grow: true, maxCapacity: Infinity});
+      sprites.dispose();
+    });
+
+    test('refuses a maxCapacity without grow: true', () => {
+      expect(() => new FeatureSprites(TexturedSpriteKind, {maxCapacity: 5})).toThrow(
+        new TypeError(
+          'FeatureSprites: maxCapacity bounds a growth, and grow is not true — set grow: true, or leave out maxCapacity',
+        ),
+      );
+    });
+
+    test('refuses a maxCapacity that is no whole number of 1 or more, or Infinity', () => {
+      for (const [maxCapacity, shown] of [
+        [0, '0'],
+        [1.5, '1.5'],
+        [Number.NaN, 'NaN'],
+      ] as const) {
+        expect(() => new FeatureSprites(TexturedSpriteKind, {grow: true, maxCapacity})).toThrow(
+          new RangeError(`FeatureSprites: maxCapacity must be a whole number of 1 or more, or Infinity, got ${shown}`),
+        );
+      }
+    });
+
+    test('refuses a capacity above maxCapacity, and above the bound of 2^24 without one, before a geometry is built', () => {
+      expect(() => new FeatureSprites(TexturedSpriteKind, {capacity: 10, grow: true, maxCapacity: 5})).toThrow(
+        new RangeError('FeatureSprites: capacity must be 5 or less — the maxCapacity of the growth —, got 10'),
+      );
+      expect(() => new FeatureSprites(TexturedSpriteKind, {capacity: 2 ** 24 + 1, grow: true})).toThrow(
+        new RangeError('FeatureSprites: capacity must be 16777216 or less — the maxCapacity of the growth —, got 16777217'),
+      );
     });
   });
 

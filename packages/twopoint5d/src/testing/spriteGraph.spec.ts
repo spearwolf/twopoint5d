@@ -103,6 +103,12 @@ describe('unwrap() and operatorOf()', () => {
     expect(operatorOf(held).op).toBe('+');
     expect(operatorOf(sum)).toBe(sum);
   });
+
+  test('refuse no node with a message of their own', () => {
+    expect(() => unwrap(undefined)).toThrow(new TypeError('unwrap: no node, got undefined'));
+    expect(() => unwrap(null)).toThrow(new TypeError('unwrap: no node, got null'));
+    expect(() => operatorOf(undefined)).toThrow(new TypeError('unwrap: no node, got undefined'));
+  });
 });
 
 describe('attributeNameOf()', () => {

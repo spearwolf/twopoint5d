@@ -409,26 +409,22 @@ export class GeometryRoutes {
   }
 
   /**
-   * The buffers behind the attributes that carry `autoTouch`, resolved once across every route.
-   * The selection changes only when a route is added or given up.
+   * The buffers behind the attributes that carry `autoTouch`, each route resolving the attributes
+   * of its own pool alone — a name another route marks for `autoTouch` does not reach the buffer of
+   * this one. The selection changes only when a route is added or given up.
    */
   #getAutoTouchBuffers(): BufferLike[] {
     if (this.#autoTouchBuffers == null) {
       const all = this.#all;
-      const attrNames: string[] = [];
+      const buffers: BufferLike[] = [];
       for (let i = 0; i < all.length; i++) {
-        for (const attr of all[i]!.pool.descriptor.attributes.values()) {
+        const route = all[i]!;
+        const attrNames: string[] = [];
+        for (const attr of route.pool.descriptor.attributes.values()) {
           if (attr.autoTouch) {
             attrNames.push(attr.name);
           }
         }
-      }
-
-      // every route answers with the buffers it holds for these names, and a name a route does
-      // not carry selects nothing there
-      const buffers: BufferLike[] = [];
-      for (let i = 0; i < all.length; i++) {
-        const route = all[i]!;
         const selected = selectAttributes(route.pool, route.buffers, attrNames);
         for (let j = 0; j < selected.length; j++) {
           buffers.push(selected[j]!);

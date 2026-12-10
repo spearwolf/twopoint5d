@@ -48,7 +48,8 @@ interface VertexObjectDescription {
     default), `'float16'`, `'uint8'`, `'int16'` and the rest of `VertexAttributeDataType`
     that WebGPU has a vertex format for.
   - `usage` — how often the values change: `'static'` (the default), `'dynamic'` or
-    `'stream'`. It becomes the draw usage of the buffer.
+    `'stream'`. It becomes the draw usage of the buffer. Any other `type` or `usage` is
+    refused with a `TypeError` that names the attribute.
   - `autoTouch` — whether every `update()` uploads the buffer of the attribute, changed
     or not. `false` for a `'static'` attribute, `true` for the other two, unless the
     description says otherwise.

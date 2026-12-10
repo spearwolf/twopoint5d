@@ -38,19 +38,31 @@ export interface FeatureSpritesOptions<Api extends object = object> {
   // … as before
   /**
    * A full pool grows instead of refusing: the `createSprite()` that finds every slot in use builds
-   * a geometry of twice the capacity, moves every sprite over — handles, values and order — and
-   * answers a sprite of the new pool. Default `false`. Excludes `geometry`, which the sprites do not
-   * own and cannot replace.
+   * a geometry of twice the capacity — at most `maxCapacity` —, moves every sprite over — handles,
+   * values and order — and answers a sprite of the new pool. Default `false`. Excludes `geometry`,
+   * which the sprites do not own and cannot replace.
    */
   grow?: boolean;
+  /**
+   * The capacity a growth stops at, under `grow: true`: a full pool grows to at most this many
+   * sprites, and a full pool of this capacity answers `undefined` from
+   * {@link FeatureSprites.createSprite} and warns once, as a pool without `grow` does. A whole
+   * number of 1 or more, or `Infinity` for no bound; the `capacity` to start with is at most this.
+   * Default `2 ** 24` (16 777 216), the most sprites a `SpritePicker` tells apart in one mesh. Only
+   * with `grow: true`.
+   */
+  maxCapacity?: number;
 }
 ```
 
-No growth factor and no limit: twice the capacity, `max(2 · capacity, 1)` — the number phase A's
-warning already names, and the doubling that keeps the cost of n sprites at O(n) copies in all. A
-limit would catch a leak, but a leak under `grow` still shows: the console note names every first
-growth, and the capacity can be read at any time (`spritePool.capacity`). A factor or a limit is
-added the day a game asks for one; neither is in the roadmap sketch.
+No growth factor, and a bound: twice the capacity, `max(2 · capacity, 1)` — the number phase A's
+warning already names, and the doubling that keeps the cost of n sprites at O(n) copies in all —,
+up to `maxCapacity`. Its default is `2 ** 24`, the most sprites a `SpritePicker` tells apart in one
+mesh, so a pool that leaks sprites stops where the picker stops as well; the last growth fills the
+pool up to the bound, not past it. A pool at its bound behaves as one without `grow`: it answers
+`undefined` and warns once, naming `maxCapacity`. `maxCapacity: Infinity` lifts the bound for a
+pool that legitimately holds more; `maxCapacity` without `grow: true` and a `capacity` above it are
+refused at construction. A growth factor is added the day a game asks for one.
 
 ### 2.2 What a growth does
 
@@ -121,7 +133,8 @@ browser; a check that guards against its absence still logs in every page built 
 Once per mesh is quiet enough for production and loud enough for the developer, and it is the rule
 phase A set for the full pool.
 
-Under `grow: true` the warning of a full pool (phase A) is not shown: the pool is never full.
+Under `grow: true` the warning of a full pool (phase A) is shown only once the pool stands at
+`maxCapacity`.
 
 ### 2.5 Refusals
 
@@ -132,6 +145,15 @@ At construction, a `TypeError` before anything is built:
 
   > `FeatureSprites: grow builds a larger geometry once the pool is full, and a geometry was handed in, which the sprites do not own — leave out grow, or leave out the geometry and give the sprites the capacity (attributeUsage, baseArgs) to build their own`
 - `grow` that is not a boolean: `FeatureSprites: grow is true or false, got <value>`.
+- `maxCapacity` without `grow: true`: `FeatureSprites: maxCapacity bounds a growth, and grow is not
+  true — set grow: true, or leave out maxCapacity`.
+
+And a `RangeError`, before anything is built as well:
+
+- `maxCapacity` that is neither a whole number of 1 or more nor `Infinity`:
+  `FeatureSprites: maxCapacity must be a whole number of 1 or more, or Infinity, got <value>`.
+- under `grow: true`, a `capacity` above `maxCapacity` — or above `2 ** 24` without one:
+  `FeatureSprites: capacity must be <maxCapacity> or less — the maxCapacity of the growth —, got <value>`.
 
 `grow` is no material parameter: it stays out of `setValues()`, as `passes` does.
 

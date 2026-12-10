@@ -117,7 +117,7 @@ describe('VertexObjectDescriptor', () => {
 
     (description.attributes['pos'] as VAComponentsType).components.push('z');
 
-    // a third component for a size of 2 is the very layout rule 3 of the constructor turns away:
+    // a third component for a size of 2 is the very layout rule 4 of the constructor turns away:
     // the accessor for it would write past the attribute, into the next vertex object
     expect(descriptor.getAttribute('pos')!.components).toEqual(['x', 'y']);
   });
@@ -134,7 +134,7 @@ describe('VertexObjectDescriptor', () => {
     test('a write to the description throws and leaves it as it was', () => {
       const descriptor = makeDescriptor();
 
-      // rule 1 and rule 7 of the constructor were checked against this value
+      // rule 1 and rule 8 of the constructor were checked against this value
       expect(() => {
         // @ts-expect-error the description is typed frozen, and the write throws all the same
         descriptor.description.vertexCount = 0;
@@ -247,6 +247,27 @@ describe('VertexObjectDescriptor', () => {
     test('a vertexCount given as a string, quoted', () => {
       expect(build({vertexCount: '4' as never, attributes: {pos}})).toThrow(
         'VertexObjectDescriptor: vertexCount must be a whole number of 1 or more, got "4"',
+      );
+    });
+
+    test('an attribute type that is no data type', () => {
+      const types = 'float64, float32, float16, uint32, int32, uint16, int16, uint8clamped, uint8, int8';
+      expect(build({attributes: {a: {size: 2, type: 'float128' as never}}})).toThrow(
+        new TypeError(`VertexObjectDescriptor: attribute "a" has the type "float128", which is none of ${types}`),
+      );
+      expect(build({attributes: {a: {size: 1, type: 'constructor' as never}}})).toThrow(
+        new TypeError(`VertexObjectDescriptor: attribute "a" has the type "constructor", which is none of ${types}`),
+      );
+    });
+
+    test('an attribute usage that is none of static, dynamic and stream', () => {
+      expect(build({attributes: {a: {size: 2, usage: 'often' as never}}})).toThrow(
+        new TypeError('VertexObjectDescriptor: attribute "a" has the usage "often", which is none of static, dynamic and stream'),
+      );
+      expect(build({attributes: {a: {size: 2, usage: 'constructor' as never}}})).toThrow(
+        new TypeError(
+          'VertexObjectDescriptor: attribute "a" has the usage "constructor", which is none of static, dynamic and stream',
+        ),
       );
     });
 

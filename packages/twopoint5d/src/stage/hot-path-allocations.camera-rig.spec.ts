@@ -189,6 +189,24 @@ describe('CameraRig on the hot path, in the order of its cases: later cases run 
     expect(bytes, `${bytes.toFixed(2)} bytes per call`).toBeLessThan(BYTES_PER_CALL_LIMIT);
   });
 
+  test('jump() with a pose without position, look and zoom the caller keeps allocates nothing', async () => {
+    const rig = makeRig();
+    // the one pose whose keys readPose() walks, to tell the rest from a pose of no known key
+    const pose = {};
+
+    const driver = CameraRigInternals.driverOf(rig);
+    const bytes = await bytesPerCall(() => {
+      for (let i = 0; i < CALLS; i++) {
+        rig.jump(pose);
+        rig.step(1);
+        driver.write();
+      }
+    });
+
+    expect(rig.busy).toBe(false);
+    expect(bytes, `${bytes.toFixed(2)} bytes per call`).toBeLessThan(BYTES_PER_CALL_LIMIT);
+  });
+
   test('look() with fractions while moving allocates nothing', async () => {
     const rig = makeRig();
     void rig.moveTo({position: [400, -300]}, LONG_MOVE);

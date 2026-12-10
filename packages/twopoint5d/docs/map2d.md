@@ -197,7 +197,8 @@ export function tileIdAt(x: number, y: number): number | undefined {
 }
 ```
 
-A base64 string is decoded on the first read of its chunk: a string that does not hold
+A `width` or a `height` that is no whole number of 0 or more is refused with a `RangeError` as the
+chunk is built. A base64 string is decoded on the first read of its chunk: a string that does not hold
 `width × height` ids throws a `RangeError` then, and data that names a `compression` throws an
 `Error` — inflate a compressed layer before. `readDataIdAt()` takes coordinates of the map and
 answers `undefined` outside the chunk; a fractional point gets the id of the cell it lies in.

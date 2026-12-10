@@ -1,6 +1,7 @@
 import {type Camera, Matrix4, Mesh, type Texture, Vector2, Vector3, Vector4} from 'three/webgpu';
 import type {VO, VOSortKey, VOSortKeyName, VOSortOptions} from '../../vertex-objects/types.js';
 import type {VertexObjectPool} from '../../vertex-objects/VertexObjectPool.js';
+import {assertWholeNumberOrInfinity} from '../../utils/assertWholeNumberOrInfinity.js';
 import {describeThreeValue} from '../../utils/describeThreeValue.js';
 import {describeValue} from '../../utils/describeValue.js';
 import {isRecord} from '../../utils/isRecord.js';
@@ -14,14 +15,22 @@ import {checkPass, checkPassFeatures, passFeatures, placementOfPass} from '../pa
 import {resolvedUniformName, stageFeaturesOf} from '../passes/passUniformNames.js';
 import {thrownMessage} from '../runCheckKind.js';
 import type {SpriteFeature} from '../SpriteFeature.js';
-import {FeatureSpritesGeometry, type FeatureSpritesGeometryParameters} from './FeatureSpritesGeometry.js';
+import {
+  DEFAULT_SPRITE_CAPACITY,
+  FeatureSpritesGeometry,
+  type FeatureSpritesGeometryParameters,
+} from './FeatureSpritesGeometry.js';
 import {checkPlacementStandIn, FeatureSpritesMaterial, type FeatureSpritesMaterialParameters} from './FeatureSpritesMaterial.js';
 import {SpriteResources, type SpriteUniformNode} from './SpriteResources.js';
+
+// the bound a growing pool stops at by default, and the most sprites a SpritePicker tells apart
+// in one mesh: its float target names every whole number up to 2^24 exactly, and holds the slot + 1
+export const MAX_SPRITES_PER_MESH = 2 ** 24;
 
 // the mesh draws the sprites themselves; a pass material is built next to it, never as its material
 /**
  * The options of {@link FeatureSprites}: those of the geometry and of the material side by side,
- * and `geometry`, `material`, `grow` and `passes`. Every field is optional.
+ * and `geometry`, `material`, `grow`, `maxCapacity` and `passes`. Every field is optional.
  */
 export interface FeatureSpritesOptions<Api extends object = object>
   extends FeatureSpritesGeometryParameters,
@@ -32,11 +41,21 @@ export interface FeatureSpritesOptions<Api extends object = object>
   material?: FeatureSpritesMaterial<Api>;
   /**
    * A full pool grows instead of refusing: the {@link FeatureSprites.createSprite} that finds every
-   * slot in use builds a geometry of twice the capacity, moves every sprite over — handles, values
-   * and order — and answers a sprite of the new pool. A frame hitch, noted on the console once per
-   * mesh. Default `false`. Excludes `geometry`, which the sprites do not own and cannot replace.
+   * slot in use builds a geometry of twice the capacity — at most `maxCapacity` —, moves every
+   * sprite over — handles, values and order — and answers a sprite of the new pool. A frame hitch,
+   * noted on the console once per mesh. Default `false`. Excludes `geometry`, which the sprites do
+   * not own and cannot replace.
    */
   grow?: boolean;
+  /**
+   * The capacity a growth stops at, under `grow: true`: a full pool grows to at most this many
+   * sprites, and a full pool of this capacity answers `undefined` from
+   * {@link FeatureSprites.createSprite} and warns once, as a pool without `grow` does. A whole
+   * number of 1 or more, or `Infinity` for no bound; the `capacity` to start with is at most this.
+   * Default `2 ** 24` (16 777 216), the most sprites a `SpritePicker` tells apart in one mesh. Only
+   * with `grow: true`.
+   */
+  maxCapacity?: number;
   /**
    * Further ways to draw the sprites, each a child mesh over the geometry of the sprites with a
    * material of its own — see {@link FeatureSprites.passes}. The material of the sprites and every
@@ -161,6 +180,8 @@ interface ResolvedParts<Api extends object> {
   material: FeatureSpritesMaterial<Api>;
   ownsGeometry: boolean;
   grows: boolean;
+  /** The capacity a growth stops at. */
+  maxCapacity: number;
   /** The uniforms and textures every material shares, built only for passes. */
   resources: SpriteResources | undefined;
 }
@@ -175,7 +196,7 @@ function resolveParts<Api extends object>(kind: SpriteKind<Api>, options: Featur
   if (!isRecord(options as unknown)) {
     throw new TypeError(`${WHERE}: the options must be an object, got ${describeValue(options)}`);
   }
-  const {geometry, material, passes = [], capacity, attributeUsage, baseArgs, grow, ...materialParameters} = options;
+  const {geometry, material, passes = [], capacity, attributeUsage, baseArgs, grow, maxCapacity, ...materialParameters} = options;
   // an array and not any iterable: `passes.length` and `passes.flatMap()` read it
   if (!Array.isArray(passes)) {
     throw new TypeError(`${WHERE}: passes is a list of passes, got ${describeValue(passes)}`);
@@ -183,6 +204,20 @@ function resolveParts<Api extends object>(kind: SpriteKind<Api>, options: Featur
 
   if (grow !== undefined && typeof grow !== 'boolean') {
     throw new TypeError(`${WHERE}: grow is true or false, got ${describeValue(grow)}`);
+  }
+  if (maxCapacity !== undefined && grow !== true) {
+    throw new TypeError(`${WHERE}: maxCapacity bounds a growth, and grow is not true — set grow: true, or leave out maxCapacity`);
+  }
+  if (maxCapacity !== undefined) assertWholeNumberOrInfinity(maxCapacity, WHERE, 'maxCapacity', 1);
+  const bound = maxCapacity ?? MAX_SPRITES_PER_MESH;
+  if (grow === true) {
+    // a capacity that is no number is left to the geometry, which refuses it in its own name
+    const start = capacity ?? DEFAULT_SPRITE_CAPACITY;
+    if (typeof start === 'number' && start > bound) {
+      throw new RangeError(
+        `${WHERE}: capacity must be ${bound} or less — the maxCapacity of the growth —, got ${describeValue(start)}`,
+      );
+    }
   }
   if (geometry != null) {
     if (!(geometry instanceof FeatureSpritesGeometry)) {
@@ -250,6 +285,7 @@ function resolveParts<Api extends object>(kind: SpriteKind<Api>, options: Featur
         material: new FeatureSpritesMaterial(kind, {...ownParameters, resources}),
         ownsGeometry: geometry == null,
         grows,
+        maxCapacity: bound,
         resources,
       };
     }
@@ -258,6 +294,7 @@ function resolveParts<Api extends object>(kind: SpriteKind<Api>, options: Featur
       material: material ?? new FeatureSpritesMaterial(kind, materialParameters),
       ownsGeometry: geometry == null,
       grows,
+      maxCapacity: bound,
       resources: undefined,
     };
   } catch (error) {
@@ -316,6 +353,7 @@ export class FeatureSprites<Api extends object = object> extends VertexObjects<F
   #material: FeatureSpritesMaterial<Api> | undefined;
   readonly #ownsMaterial: boolean;
   readonly #grows: boolean;
+  readonly #maxCapacity: number;
   #resources: SpriteResources | undefined;
   #passes: Record<string, FeatureSpritesPass<Api>> = Object.freeze(passRecord<Api>());
   #judgedPasses: readonly FeatureSpritesPass<Api>[] = [];
@@ -336,8 +374,10 @@ export class FeatureSprites<Api extends object = object> extends VertexObjects<F
    *   `material` that is no `FeatureSpritesGeometry` or `FeatureSpritesMaterial`, for a geometry or
    *   material of another kind, for a material built for a pass, for parameters that would build a
    *   geometry or a material next to one handed in, for passes next to a material handed in and for
-   *   two passes of one name, for options that are no object, for `passes` that are no list and for
-   *   a `grow` that is neither `true` nor `false`; an `Error` for a pass the kind cannot draw, with
+   *   two passes of one name, for options that are no object, for `passes` that are no list, for
+   *   a `grow` that is neither `true` nor `false` and for a `maxCapacity` without `grow: true`; a
+   *   `RangeError` for a `maxCapacity` that is no whole number of 1 or more or `Infinity`, and for a
+   *   `capacity` above it under `grow: true`; an `Error` for a pass the kind cannot draw, with
    *   the placement the sprites start with; what `new FeatureSpritesGeometry()` and `new
    *   FeatureSpritesMaterial()` refuse of the options, in their name; and what `new
    *   SpriteResources()` refuses of `textures` and `uniforms`, in the name of the class that builds
@@ -345,7 +385,7 @@ export class FeatureSprites<Api extends object = object> extends VertexObjects<F
    *   constructor that throws leaves nothing behind it built.
    */
   constructor(kind: SpriteKind<Api>, options: FeatureSpritesOptions<Api> & {isMaterial?: never; isTexture?: never} = {}) {
-    const {geometry, material, ownsGeometry, grows, resources} = resolveParts(kind, options);
+    const {geometry, material, ownsGeometry, grows, maxCapacity, resources} = resolveParts(kind, options);
 
     super(geometry, material);
 
@@ -355,6 +395,7 @@ export class FeatureSprites<Api extends object = object> extends VertexObjects<F
     this.#material = material;
     this.#ownsMaterial = options.material == null;
     this.#grows = grows;
+    this.#maxCapacity = maxCapacity;
     this.#resources = resources;
     this.name = 'twopoint5d.FeatureSprites';
     this.#slotGeometry = geometry;
@@ -415,10 +456,12 @@ export class FeatureSprites<Api extends object = object> extends VertexObjects<F
    * is full it says so on the console, once per mesh, naming the capacity and how to raise it; a
    * disposed mesh answers without a word.
    *
-   * Built with `grow: true`, a full pool grows instead: a geometry of twice the capacity takes the
-   * place of the old one, on this mesh and on every pass mesh, every sprite moves over — the handles
-   * stay the same objects in the same slots, with their values — and the old geometry is disposed.
-   * The first growth says so on the console, once per mesh, with the capacity to start with.
+   * Built with `grow: true`, a full pool grows instead: a geometry of twice the capacity, at most
+   * `maxCapacity`, takes the place of the old one, on this mesh and on every pass mesh, every sprite
+   * moves over — the handles stay the same objects in the same slots, with their values — and the
+   * old geometry is disposed.
+   * The first growth says so on the console, once per mesh, with the capacity to start with. A pool
+   * at its `maxCapacity` answers `undefined` and warns once, as a pool without `grow` does.
    *
    * @throws under `grow`, for a geometry with pools attached (`attachInstancedPool()`), which a grown
    *   geometry would leave behind, and for a geometry slot that holds another geometry than the one
@@ -429,7 +472,7 @@ export class FeatureSprites<Api extends object = object> extends VertexObjects<F
     if (pool == null) return undefined;
     const sprite = pool.createVO();
     if (sprite !== undefined) return sprite;
-    if (this.#grows) return this.#grow(pool.capacity).instancedPool.createVO();
+    if (this.#grows && pool.capacity < this.#maxCapacity) return this.#grow(pool.capacity).instancedPool.createVO();
     if (!this.#warnedFull) this.#warnFull(pool.capacity);
     return undefined;
   }
@@ -447,7 +490,7 @@ export class FeatureSprites<Api extends object = object> extends VertexObjects<F
         `${WHERE}#createSprite(): the pool is full and cannot grow — the geometry of the sprites has pools attached (attachInstancedPool()), which a grown geometry would leave behind. Detach them, or build the sprites without grow and with the capacity they need`,
       );
     }
-    const larger = Math.max(2 * capacity, 1);
+    const larger = Math.min(Math.max(2 * capacity, 1), this.#maxCapacity);
     const grown = old.grown(larger);
     // three's render objects see a geometry of another id on the next frame and collect its
     // attributes anew; the materials never held the geometry and stay as they are. Writing the slot
@@ -472,9 +515,11 @@ export class FeatureSprites<Api extends object = object> extends VertexObjects<F
     // the geometry in the slot is the full one — built, handed in or put there by the caller; only the
     // built one grows with the capacity of the sprites
     const fix =
-      this.geometry === this.#builtGeometry
-        ? `Give the sprites a larger capacity — new FeatureSprites(kind, {capacity: ${larger}})`
-        : `Build the FeatureSpritesGeometry in the geometry slot with a larger capacity — new FeatureSpritesGeometry(kind, {capacity: ${larger}})`;
+      this.#grows && this.geometry === this.#builtGeometry
+        ? `Give the sprites a larger maxCapacity — new FeatureSprites(kind, {grow: true, maxCapacity: ${larger}})`
+        : this.geometry === this.#builtGeometry
+          ? `Give the sprites a larger capacity — new FeatureSprites(kind, {capacity: ${larger}})`
+          : `Build the FeatureSpritesGeometry in the geometry slot with a larger capacity — new FeatureSpritesGeometry(kind, {capacity: ${larger}})`;
     // biome-ignore lint/suspicious/noConsole: the warning to the developer is the point
     console.warn(
       `FeatureSprites ${describeValue(this.name)}: the pool is full — all ${capacity} sprites are in use, so createSprite() answers undefined. ${fix} — or free the sprites no longer drawn with freeSprite(). This warning is shown once per FeatureSprites.`,

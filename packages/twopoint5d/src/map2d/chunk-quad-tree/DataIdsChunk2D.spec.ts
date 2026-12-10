@@ -26,6 +26,21 @@ describe('DataIdsChunk2D', () => {
     expect(chunk.readDataIdAt(12, 21)).toBe(7);
   });
 
+  test('refuses a width or a height that is no whole number of 0 or more as it is built', () => {
+    expect(() => new DataIdsChunk2D({x: 0, y: 0, width: 2.5, height: 2, uint32Arr: new Uint32Array(5)})).toThrow(
+      new RangeError('DataIdsChunk2D: width must be a whole number of 0 or more, got 2.5'),
+    );
+    expect(() => new DataIdsChunk2D({x: 0, y: 0, width: -1, height: 0, uint32Arr: new Uint32Array(0)})).toThrow(
+      new RangeError('DataIdsChunk2D: width must be a whole number of 0 or more, got -1'),
+    );
+    expect(() => new DataIdsChunk2D({x: 0, y: 0, width: Number.NaN, height: 2, data: ''})).toThrow(
+      new RangeError('DataIdsChunk2D: width must be a whole number of 0 or more, got NaN'),
+    );
+    expect(() => new DataIdsChunk2D({x: 0, y: 0, width: 2, height: 1.5, data: ''})).toThrow(
+      new RangeError('DataIdsChunk2D: height must be a whole number of 0 or more, got 1.5'),
+    );
+  });
+
   test('refuses a uint32Arr that does not hold width × height ids', () => {
     const tooShort = () => new DataIdsChunk2D({x: 0, y: 0, width: 2, height: 2, uint32Arr: new Uint32Array(3)});
     const tooLong = () => new DataIdsChunk2D({x: 0, y: 0, width: 2, height: 2, uint32Arr: new Uint32Array(5)});

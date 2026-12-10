@@ -3,7 +3,8 @@ import {describeValue} from '../utils/describeValue.js';
 /**
  * A viewpoint in the frame of the projection of a stage, as a `CameraRig` takes it. A field left
  * out is the rest's — the placement the projection gives the camera by itself —, so `{}` is that
- * placement, pixel-exact.
+ * placement, pixel-exact. An object with keys of which none is `position`, `look` or `zoom` — a
+ * typo such as `postion`, a `Vector3` — is refused, as an array is.
  *
  * Under a `ParallaxProjection` the right and the up axis of the projection plane carry `x` and `y`,
  * its normal carries the distance; for an `'xy|bottom-left'` plane through the origin these are
@@ -83,29 +84,43 @@ function refuseLookShape(subject: string, look: unknown, at = ''): never {
   throw new TypeError(`${subject}: ${at}look must be an object with yaw and pitch, got ${describeValue(look)}`);
 }
 
+function refuseShape(subject: string, pose: unknown, path: string | undefined): never {
+  throw new TypeError(
+    `${subject}: ${path ?? 'target'} names none of position, look and zoom, the keys of a CameraPose, and is no camera, projection or Object3D, got ${describeValue(pose)}`,
+  );
+}
+
 function refuseOrthographicLook(subject: string, look: unknown): never {
   throw new RangeError(`${subject}: an orthographic projection takes no look other than 0, got ${describeValue(look)}`);
 }
 
 /**
- * Reads `pose` into `out`, or throws what `subject` refuses in it: a value that is not an object, a
- * position of another shape or with a number that is not finite, a look that is not an object of
- * two finite numbers or is not 0 under an orthographic projection, a zoom that is not a finite number
- * above 0. `out` is written only once the whole pose has passed. Under an orthographic projection a
- * distance is checked and then ignored. A refusal names the pose `target`, and its fields bare; with
- * `path` — the place of the pose in an argument, as `keys[1].shot` — it names both by that path.
- * Allocates nothing.
+ * Reads `pose` into `out`, or throws what `subject` refuses in it: a value that is not an object, an
+ * array, an object that has keys but none of `position`, `look` and `zoom`, a position of another
+ * shape or with a number that is not finite, a look that is not an object of two finite numbers or
+ * is not 0 under an orthographic projection, a zoom that is not a finite number above 0. `out` is
+ * written only once the whole pose has passed. Under an orthographic projection a distance is
+ * checked and then ignored. A refusal names the pose `target`, and its fields bare; with `path` —
+ * the place of the pose in an argument, as `keys[1].shot` — it names both by that path. Allocates
+ * nothing.
  * @internal
  */
 export function readPose(subject: string, pose: unknown, orthographic: boolean, out: PoseValues, path?: string): void {
   // the prefix of the name of a field
   const at = path === undefined ? '' : `${path}.`;
-  if (typeof pose !== 'object' || pose === null) {
+  if (typeof pose !== 'object' || pose === null || Array.isArray(pose)) {
     throw new TypeError(
       `${subject}: ${path ?? 'target'} must be a CameraPose, a camera, a projection or an Object3D, got ${describeValue(pose)}`,
     );
   }
   const {position, look, zoom} = pose as CameraPose;
+  if (position === undefined && look === undefined && zoom === undefined) {
+    // only a pose without any of the three reaches the walk, so the pose of every frame skips it;
+    // for…in rather than Object.keys(), which would allocate an array for each call
+    for (const key in pose) {
+      if (Object.hasOwn(pose, key) && key !== 'position' && key !== 'look' && key !== 'zoom') refuseShape(subject, pose, path);
+    }
+  }
 
   let hasPosition = false;
   let x = 0;

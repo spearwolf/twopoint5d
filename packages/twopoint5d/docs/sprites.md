@@ -1916,7 +1916,7 @@ import {Texture} from 'three/webgpu';
 const colorMap = new Texture();
 const bullets = new FeatureSprites(TexturedSpriteKind, {capacity: 64, grow: true, textures: {colorMap}});
 
-// the 65th createSprite() doubles the pool to 128, and never answers undefined for want of room
+// the 65th createSprite() doubles the pool to 128
 for (let i = 0; i < 100; i++) bullets.createSprite()?.setPosition(i, 0, 0);
 bullets.update();
 ```
@@ -1927,21 +1927,28 @@ bullets.update();
   stays the same object, in the same slot, with its values: a sorted mesh stays sorted. The mesh and
   every pass mesh draw the new geometry; materials, textures, uniforms and bindings never held the
   geometry and stay as they are. The old geometry is disposed — it was the mesh's own.
+- **A bound.** A growth stops at `maxCapacity`, 2^24 by default — the most sprites a
+  `SpritePicker` tells apart in one mesh: the pool grows to at most that many, and a full pool of
+  that capacity answers `undefined` and warns once, naming the option, as a pool without `grow`
+  does. `maxCapacity: Infinity` lifts the bound.
 - **The price** is a frame hitch: every used slot of every attribute copied, new gpu buffers, and
   all of it uploaded on the next frame, the static attributes included. The doubling keeps the
   copies of n sprites at about 2n in all. The first growth says so on the console, once per mesh,
-  through `console.info`, with the capacity to start with; the warning of a full pool never comes
-  under `grow`. Where the count is known, a capacity that fits is still the cheaper way.
+  through `console.info`, with the capacity to start with; under `grow` the warning of a full pool
+  comes only at `maxCapacity`. Where the count is known, a capacity that fits is still the cheaper
+  way.
 - **Read `geometry` and `spritePool` afresh.** Both are new objects after a growth, and the ones
   kept from before are disposed. Only `createSprite()` grows — `spritePool.createVO()` is the pool's
   own API and does not.
 - **Refused**: `grow: true` next to a `geometry` handed in, which the mesh does not own and cannot
-  replace (a `TypeError` that names the fix); a `grow` that is no boolean. A geometry with pools
-  attached through `attachInstancedPool()` cannot grow, and the `createSprite()` that would grow it
-  throws, naming both ways out. Nor does a geometry the caller put into the `geometry` slot: a
-  growth replaces only the geometry the mesh built, and the `createSprite()` that would grow another
-  throws, naming the ways out — the built one back into the slot, or a capacity that fits. The pool
-  behind it is `VertexObjectPool#adoptVOs()` — see [the vertex
+  replace (a `TypeError` that names the fix); a `grow` that is no boolean; a `maxCapacity` without
+  `grow: true` (a `TypeError`), one that is no whole number of 1 or more or `Infinity`, and a
+  `capacity` above it (a `RangeError`). A geometry with pools attached through
+  `attachInstancedPool()` cannot grow, and the `createSprite()` that would grow it throws, naming
+  both ways out. Nor does a geometry the caller put into the `geometry` slot: a growth replaces only
+  the geometry the mesh built, and the `createSprite()` that would grow another throws, naming the
+  ways out — the built one back into the slot, or a capacity that fits. The pool behind it is
+  `VertexObjectPool#adoptVOs()` — see [the vertex
   objects](../src/vertex-objects/README.md#growing-a-pool).
 
 **Ownership.** The mesh disposes the geometry and the material it built, and nothing else. A
@@ -1961,6 +1968,7 @@ builds its pick material.
 
 **Refusals.** A `TypeError` instead of a mismatch: a kind that did not come from `defineSprite()`;
 options that are no object, `passes` that are no list, a `grow` that is neither `true` nor `false`;
+a `maxCapacity` without `grow: true`;
 a `geometry` or a `material` that is no `FeatureSpritesGeometry` or `FeatureSpritesMaterial`, or one
 built for another sprite kind — or a material built for a pass; `capacity`, `attributeUsage`,
 `baseArgs` or `grow: true` next to a `geometry`; any material parameter next to a `material`. The

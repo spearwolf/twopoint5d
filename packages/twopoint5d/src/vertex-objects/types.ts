@@ -5,6 +5,11 @@ import type {voBuffer, voIndex} from './constants.js';
 /**
  * The typed arrays a vertex object buffer stores its values in — one per
  * {@link VertexAttributeDataType}, which names the same set of element types.
+ *
+ * It names `Float16Array`: a TypeScript project that checks the declarations of this package —
+ * without `skipLibCheck` — needs it in its `lib`, through `ES2025` or later or through
+ * `ESNext.Float16` beside an older one; otherwise the check fails with
+ * `Cannot find name 'Float16Array'`.
  */
 export type TypedArray =
   | Float64Array

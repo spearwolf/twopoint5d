@@ -2631,6 +2631,7 @@ describe('CameraRig', () => {
       const calls: {scene: unknown; camera: Camera; target: unknown}[] = [];
       const renderer = {
         initialized: true,
+        init: vi.fn(async () => {}),
         samples: 0,
         contextNode: null,
         getRenderTarget: () => state.target,
@@ -2758,6 +2759,13 @@ describe('CameraRig', () => {
       // and the queue goes on after both
       await expect(map.rig.precompile(renderer)).resolves.toBeUndefined();
       expect(compile).toHaveBeenCalledTimes(3);
+    });
+
+    it('is refused for a renderer that is no WebGPURenderer', async () => {
+      const {rig} = makeRig();
+      await expect(rig.precompile(undefined as never)).rejects.toThrow(
+        new TypeError('CameraRig#precompile(): renderer must be a WebGPURenderer, got undefined'),
+      );
     });
 
     it('is refused for a WebGLRenderer and on a disposed rig', async () => {

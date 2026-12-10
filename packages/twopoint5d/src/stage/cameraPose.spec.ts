@@ -1,5 +1,6 @@
 import {Vector2, Vector3} from 'three/webgpu';
 import {describe, expect, it} from 'vitest';
+import {describeValue} from '../utils/describeValue.js';
 import {createPoseValues, type PoseValues, readLook, readPose} from './cameraPose.js';
 
 const SUBJECT = 'CameraRig#jump()';
@@ -136,6 +137,37 @@ describe('cameraPose', () => {
       ],
     ])('refuses %s', (_what, pose, error) => {
       expect(() => read(pose)).toThrow(error);
+    });
+
+    it('refuses an array, with the message of any other value that is no pose', () => {
+      expect(() => read([10, 5])).toThrow(
+        new TypeError('CameraRig#jump(): target must be a CameraPose, a camera, a projection or an Object3D, got [10, 5]'),
+      );
+    });
+
+    it('refuses an object whose keys name none of position, look and zoom', () => {
+      expect(() => read({postion: [10, 5]})).toThrow(
+        new TypeError(
+          'CameraRig#jump(): target names none of position, look and zoom, the keys of a CameraPose, and is no camera, projection or Object3D, got {postion: [10, 5]}',
+        ),
+      );
+      const vector = new Vector3(1, 2, 3);
+      expect(() => read(vector)).toThrow(
+        new TypeError(
+          `CameraRig#jump(): target names none of position, look and zoom, the keys of a CameraPose, and is no camera, projection or Object3D, got ${describeValue(vector)}`,
+        ),
+      );
+    });
+
+    it('names the path of a pose of no known key', () => {
+      expect(() => readPose(SUBJECT, {postion: [10, 5]}, false, createPoseValues(), 'keys[1].shot')).toThrow(
+        /^CameraRig#jump\(\): keys\[1\]\.shot names none of position, look and zoom/,
+      );
+    });
+
+    it('reads {} and a pose whose only key is undefined as the rest', () => {
+      expect(read({})).toMatchObject({hasPosition: false, zoom: 1});
+      expect(read({position: undefined})).toMatchObject({hasPosition: false, zoom: 1});
     });
 
     it('writes nothing into its target when it refuses', () => {

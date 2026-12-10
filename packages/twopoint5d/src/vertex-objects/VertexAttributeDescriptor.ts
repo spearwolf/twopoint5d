@@ -12,12 +12,12 @@ import type {
 // `WebGPUAttributeUtils#_getVertexFormat()` reads for one value — `threeVertexLayout.spec.ts` holds
 // it). Such an attribute is laid out in 32 bits from the start, so the gpu reads the array of the
 // pool as it is
-const LAYOUT_OF_ONE_VALUE: Partial<Record<VertexAttributeDataType, VertexAttributeDataType>> = {
-  int8: 'int32',
-  int16: 'int32',
-  uint8: 'uint32',
-  uint16: 'uint32',
-};
+const LAYOUT_OF_ONE_VALUE: ReadonlyMap<VertexAttributeDataType, VertexAttributeDataType> = new Map([
+  ['int8', 'int32'],
+  ['int16', 'int32'],
+  ['uint8', 'uint32'],
+  ['uint16', 'uint32'],
+]);
 
 const toPascalCase = (str: string) => str.replace(/(^|_)([a-z])/g, (_match: string, _m0: string, m1: string) => m1.toUpperCase());
 
@@ -56,7 +56,7 @@ export class VertexAttributeDescriptor {
   get dataType(): VertexAttributeDataType {
     const declared = this.#description.type ?? 'float32';
     if (this.size !== 1 || this.normalizedData) return declared;
-    return LAYOUT_OF_ONE_VALUE[declared] ?? declared;
+    return LAYOUT_OF_ONE_VALUE.get(declared) ?? declared;
   }
 
   get normalizedData(): boolean {

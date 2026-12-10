@@ -2,6 +2,7 @@ import {assertWholeNumber} from '../utils/assertWholeNumber.js';
 import {describeValue} from '../utils/describeValue.js';
 import {VertexAttributeDescriptor} from './VertexAttributeDescriptor.js';
 import {cloneVertexObjectDescription} from './cloneVertexObjectDescription.js';
+import {VERTEX_ATTRIBUTE_DATA_TYPES} from './createTypedArray.js';
 import type {
   FrozenVertexObjectDescription,
   VAComponentsDescription,
@@ -113,25 +114,27 @@ export class VertexObjectDescriptor {
    * throws:
    *
    * 1. `vertexCount`, when given, is a whole number of 1 or more (`RangeError`)
-   * 2. every attribute declares a `size` or `components`, and its size is a whole number of 1 or
+   * 2. every attribute that declares a `type` declares one of the `VertexAttributeDataType`s, and
+   *    one that declares a `usage` declares `'static'`, `'dynamic'` or `'stream'` (`TypeError`)
+   * 3. every attribute declares a `size` or `components`, and its size is a whole number of 1 or
    *    more: the `size` it declares or, without one, the number of its `components` (`RangeError`)
-   * 3. an attribute that declares both `size` and `components` has no more components than its
+   * 4. an attribute that declares both `size` and `components` has no more components than its
    *    size; fewer pad the attribute to its size (`RangeError`)
-   * 4. every attribute holds at most 4 values per vertex (`RangeError`)
-   * 5. every attribute has a WebGPU vertex format: its type is neither `'float64'` nor
+   * 5. every attribute holds at most 4 values per vertex (`RangeError`)
+   * 6. every attribute has a WebGPU vertex format: its type is neither `'float64'` nor
    *    `'uint8clamped'`; `normalized` only on `'int8'`, `'uint8'`, `'int16'` or `'uint16'` and with
    *    at least 2 values; `'float16'` with at least 2 values (`TypeError`)
-   * 6. the attributes that name the same buffer agree on `type`, `normalized` and `usage`
+   * 7. the attributes that name the same buffer agree on `type`, `normalized` and `usage`
    *    (`TypeError`); the `type` compared is the one an attribute is laid out in — an 8- or 16-bit
    *    integer of one value without `normalized` is laid out in 32 bits
-   * 7. every index is an integer in `0` … `vertexCount - 1` (`RangeError`)
-   * 8. no two attributes, components or methods give the vertex object the same property name
+   * 8. every index is an integer in `0` … `vertexCount - 1` (`RangeError`)
+   * 9. no two attributes, components or methods give the vertex object the same property name
    *    (`Error`)
-   * 9. no property name of the vertex object appears on the `basePrototype`, neither as an own
-   *    property nor inherited from a prototype below `Object.prototype` (`Error`)
+   * 10. no property name of the vertex object appears on the `basePrototype`, neither as an own
+   *     property nor inherited from a prototype below `Object.prototype` (`Error`)
    *
    * @throws when the description breaks one of the rules above; the message names the rule,
-   * the attribute where there is one, and the value received. For the rules 4 to 6 it names the
+   * the attribute where there is one, and the value received. For the rules 5 to 7 it names the
    * attribute and its buffer
    */
   constructor(description: VertexObjectDescription) {
@@ -155,6 +158,22 @@ export class VertexObjectDescriptor {
   #validate(): void {
     const {vertexCount} = this.description;
     if (vertexCount != null) assertWholeNumber(vertexCount, 'VertexObjectDescriptor', 'vertexCount', 1);
+
+    for (const attr of this.attributes.values()) {
+      // the raw description, because the descriptor answers `'float32'` and `'static'` for a field
+      // left out, and builds the default buffer name from what it reads here
+      const raw = this.description.attributes[attr.name] as {type?: unknown; usage?: unknown};
+      if (raw.type !== undefined && !(VERTEX_ATTRIBUTE_DATA_TYPES as readonly unknown[]).includes(raw.type)) {
+        throw new TypeError(
+          `VertexObjectDescriptor: attribute ${describeValue(attr.name)} has the type ${describeValue(raw.type)}, which is none of ${VERTEX_ATTRIBUTE_DATA_TYPES.join(', ')}`,
+        );
+      }
+      if (raw.usage !== undefined && raw.usage !== 'static' && raw.usage !== 'dynamic' && raw.usage !== 'stream') {
+        throw new TypeError(
+          `VertexObjectDescriptor: attribute ${describeValue(attr.name)} has the usage ${describeValue(raw.usage)}, which is none of static, dynamic and stream`,
+        );
+      }
+    }
 
     for (const attr of this.attributes.values()) {
       // the raw description, because the descriptor's own `size` getter already falls back to 1
@@ -267,7 +286,7 @@ export class VertexObjectDescriptor {
 
   /**
    * Throws when a property name of the vertex object appears on the `basePrototype`, as an
-   * own property or inherited from a prototype below `Object.prototype` — rule 9 of the
+   * own property or inherited from a prototype below `Object.prototype` — rule 10 of the
    * constructor. A pool built on a descriptor that exists already calls it again: a `basePrototype`
    * is behaviour its author may extend after the first pool, and a generated accessor would shadow
    * what was added there.

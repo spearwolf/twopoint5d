@@ -9,7 +9,10 @@ npm install @spearwolf/twopoint5d three @spearwolf/eventize @spearwolf/signalize
 ```
 
 three.js, `@spearwolf/eventize` and `@spearwolf/signalize` are peer dependencies; a
-TypeScript project adds `@types/three` as well. The library renders through the
+TypeScript project adds `@types/three` as well. Its `lib` has to know `Float16Array` —
+`ES2025` or later, or `ESNext.Float16` beside an older one —, or the declarations of the
+package fail the type check with `Cannot find name 'Float16Array'`, unless `skipLibCheck`
+is set. The library renders through the
 `WebGPURenderer` of three.js (`three/webgpu`), with WebGL 2 as its fallback.
 `npm view @spearwolf/twopoint5d peerDependencies` prints the peer ranges of a release; a
 first sprite and the docs are under [Usage](https://github.com/spearwolf/twopoint5d#usage).

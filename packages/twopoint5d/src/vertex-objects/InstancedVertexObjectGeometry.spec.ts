@@ -418,6 +418,33 @@ describe('InstancedVertexObjectGeometry', () => {
     expect(versionOf('extra'), 'the static buffer the new route owes its first upload').toBeGreaterThan(0);
   });
 
+  test('an attribute without autoTouch uploads on no update() where the other route carries an attribute of its name with autoTouch', () => {
+    const base = new VertexObjectDescriptor({
+      vertexCount: 4,
+      indices: [0, 1, 2, 0, 2, 3],
+      attributes: {position: {components: ['x', 'y', 'z']}, tint: {size: 4}},
+    });
+    const instanced = new VertexObjectDescriptor({attributes: {tint: {size: 4, usage: 'dynamic'}}});
+    const geometry = new InstancedVertexObjectGeometry(instanced, 1, base);
+    // an object in each pool, or the first upload would pass over the base route
+    geometry.basePool!.createVO();
+    geometry.instancedPool.createVO();
+    // the static buffers upload once, here
+    geometry.update();
+
+    const versionOf = (buffers: ReadonlyMap<string, unknown> | undefined, name: string) =>
+      (buffers!.get(name) as {version: number}).version;
+    const baseBefore = versionOf(geometry.baseBuffers, 'static_float32');
+    const instancedBefore = versionOf(geometry.instancedBuffers, 'dynamic_float32');
+
+    geometry.update();
+
+    expect(versionOf(geometry.baseBuffers, 'static_float32'), 'the static buffer of the base route').toBe(baseBefore);
+    expect(versionOf(geometry.instancedBuffers, 'dynamic_float32'), 'the dynamic buffer of the instanced route').toBeGreaterThan(
+      instancedBefore,
+    );
+  });
+
   test('touchBuffers({instanced}) reaches the buffers of an attached pool', () => {
     const geometry = new InstancedVertexObjectGeometry(instancedDescriptor, 10, baseDescriptor, 1);
     const extraPool = geometry.attachInstancedPool('extraPool', extraInstancedDescriptor);

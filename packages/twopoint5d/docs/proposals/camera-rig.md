@@ -546,8 +546,9 @@ a fraction handed to a helper V8 does not inline is boxed:
 
 - `new CameraRig()`: a stage that is not a `Stage2D`, has no projection, already has a rig, or is
   disposed; a `pitchLimit` outside `(0, π/2]`; an `easing` that is not one.
-- `jump()`, `moveTo()`, track keys: a pose or an `offset` with a non-finite number; a `zoom` that
-  is not a finite number above 0; a `look` under an orthographic projection, and during a move into
+- `jump()`, `moveTo()`, track keys: a pose or an `offset` with a non-finite number; a pose that
+  is an array or names none of `position`, `look` and `zoom` but other keys; a `zoom` that is not
+  a finite number above 0; a `look` under an orthographic projection, and during a move into
   one; `seconds` or a `smooth` that is not a finite number of 0 or more; a camera that is neither a
   perspective nor an orthographic one; a lens change without a focus where the stage, the target
   projection or the target camera has no plane (§4.4) — a `jump()` needs none —; a `focus` or a

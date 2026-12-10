@@ -25,6 +25,11 @@ const TYPED_ARRAY_OF: Readonly<Record<VertexAttributeDataType, TypedArrayClass |
   int8: Int8Array,
 };
 
+/** The data types, in the order of the table above — the keys of {@link typedArrayOf}. */
+export const VERTEX_ATTRIBUTE_DATA_TYPES: readonly VertexAttributeDataType[] = Object.freeze(
+  Object.keys(TYPED_ARRAY_OF) as VertexAttributeDataType[],
+);
+
 /**
  * The array class of a data type. Throws for a name that is no data type — one of `Object.prototype`
  * included — and for `float16` on a runtime that has no `Float16Array`.

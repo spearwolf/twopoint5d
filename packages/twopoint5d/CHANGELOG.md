@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - add the options of `new StageDirector(parent, {drawing, verify})`: `drawing: 'on-demand'` draws a frame of the host only when `director.frames` asks for it — a frame step that answers a change, `frames.invalidate()` or `report()`, a hold — or when the director knows the picture has to be drawn anew: a change of the stack, of a mask, of a freeze, of the clear color, the pipeline or the size, a restart of the host, a running transition, a new renderer, a frame the app renders itself with `Display#renderFrame()`; `'continuous'`, the default, draws every frame as before. A director that draws on demand refuses a parent `StageRenderer`. `verify` is taken only with `drawing: 'on-demand'`. Add `StageDirector#frames`, the `FramePacer` every director owns, in either mode — its steps run in every frame of the host, and a step registered with a stage counts only while that stage is in the stack — a layer, one in a transition, the stage of a mask — and not frozen; it is disposed with the director —, `StageDirector#drawing`, and the types `StageDirectorDrawing` and `StageDirectorOptions`
 - a `StageDirector` that draws on demand draws its next frame when a texture the library loads arrives — a `TextureResource` image, `TextureFactory#load()` and `loadAsync()`
 - add the verify mode of a `StageDirector` that draws on demand, `new StageDirector(display, {drawing: 'on-demand', verify: true})`, a net for development: after each drawn frame it draws every layer that is not frozen into a small target of its own (128 px on the long side) and reads it back, and in a frame the pacer skipped it draws the layers anew and compares; a layer whose picture changed by more than 2 in a colour channel warns once, by name — `StageDirector: on-demand drawing skipped a frame although layer "level" changed; report it from a frame step or call invalidate()`. One check runs at a time, a drawn frame discards a check still on its way, no check runs while a `'steady'` report waits for its stride, mask stages are not checked, and `dispose()` releases the targets
+- add `maxCapacity` of `FeatureSprites`: the capacity a pool under `grow: true` stops at — `2 ** 24` by default, the most sprites a `SpritePicker` tells apart in one mesh, `Infinity` for none; a full pool at that capacity answers `undefined` from `createSprite()` and warns once (see "Growing capacity" in `docs/sprites.md`); `new FeatureSprites()` refuses a `maxCapacity` without `grow: true` with a `TypeError`, and one that is no whole number of 1 or more or `Infinity`, or a `capacity` above it, with a `RangeError`
 
 ### Changed
 
@@ -30,6 +31,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `OrthographicProjection` and `ParallaxProjection` throw an `Error` from `createCamera()` and `updateCamera()` as long as no `updateViewRect()` has given a view with an area, naming the class, the method and `updateViewRect()`; a `Stage2D` calls them only after that (see "Projections" in `docs/stages.md`) (**BREAKING**). See the Migration Guide
 - the render targets of a `StageRenderer` — the internal target of the whole-picture mode and the pass target under a composing parent — have their size in device pixels by `StageRenderer#pixelRatio`, the ratio of its `resize()`, as its stages do; under a `Display` that is the same size, and a host of your own that reports another ratio than its renderer gets targets by the reported one
 - `ProjectionPlane#applyRotation()` allocates nothing, nor do `getPointByDistance()` and `getPoint()` with a `target`, and `updateCamera()` of `OrthographicProjection` and `ParallaxProjection` allocates nothing
+- `VertexObjectDescriptor` refuses an attribute whose `type` is none of the `VertexAttributeDataType`s, or whose `usage` is none of `'static'`, `'dynamic'` and `'stream'`, with a `TypeError` that names the attribute and the value (**BREAKING**). See the Migration Guide
+- `CameraRig#jump()`, `CameraRig#moveTo()` and the keys of `CameraRig#track()` refuse a pose that is an array, or an object whose keys name none of `position`, `look` and `zoom` — `{postion: [10, 5]}`, a `Vector3` — with a `TypeError`; `{}` stays the rest (**BREAKING**). See the Migration Guide
+- `DataIdsChunk2D` refuses a `width` or a `height` that is no whole number of 0 or more with a `RangeError` as the chunk is built (**BREAKING**). See the Migration Guide
+- `StageDirector#precompile()` and `CameraRig#precompile()` reject a `renderer` that is no `WebGPURenderer` — `undefined`, an object without `compileAsync()` and `init()` — with a `TypeError` that names the call, as they reject a `WebGLRenderer`
 
 ### Deprecated
 
@@ -63,6 +68,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - a `CameraRig` leaves the view of a projection of the library it takes as a key or a target as it is — the projection of another stage, say —, and so what a `CameraProjection` placed last: it places a copy for the container of its stage, and assigns the projection itself on arrival (see "Switching projections" in `docs/stages.md`)
 - a flight of `CameraRig.across()` whose anchors stand without a scale between them, or mirrored against each other, carries its shot as the anchors stood in the last frame with a usable one, and warns once
 - `CameraRig.across()` whose rig of `from` throws as it joins — the projection of its running move as the rig stops it — refuses the flight, and the rig of `to` goes back to its state
+- an instanced geometry whose base and instanced pool both carry an attribute of one name uploads the buffer of the one without `autoTouch` only when it is touched, no longer on every `update()`
 
 ### Migration Guide
 
@@ -129,6 +135,38 @@ projection.updateCamera(camera); // a camera with NaN in its frustum while width
 projection.updateViewRect(width, height, pixelRatio);
 if (projection.getViewRect().width > 0) projection.updateCamera(camera);
 ```
+
+#### Input refused where it is taken
+
+A vertex attribute declares a `type` of `VertexAttributeDataType` and a `usage` of `'static'`, `'dynamic'` or `'stream'`; any other value throws a `TypeError` as the `VertexObjectDescriptor` is built. A misspelt value took the default before the check — the attribute that should be dynamic was static —, so the fix is the value that was meant.
+
+**Before**
+
+```ts
+const description = {attributes: {tint: {size: 4, usage: 'dynamc'}}};
+```
+
+**After**
+
+```ts
+const description = {attributes: {tint: {size: 4, usage: 'dynamic'}}};
+```
+
+A pose of a `CameraRig` is an object with `position`, `look` or `zoom`. An array or an object that names none of them — a typo, a `Vector3` handed in as it is — throws a `TypeError` from `jump()`, `moveTo()` and `track()`; hand the position in as `{position: [x, y]}`, a vector as `{position: v}`.
+
+**Before**
+
+```ts
+rig.jump(player.position);
+```
+
+**After**
+
+```ts
+rig.jump({position: player.position});
+```
+
+The `width` and the `height` of a `DataIdsChunk2D` are whole numbers of 0 or more; a fraction, a negative number or `NaN` throws a `RangeError` as the chunk is built. Round the measures of chunk data computed elsewhere before they reach the constructor, or fix the data they come from.
 
 ## [0.26.0] - 2026-12-09
 

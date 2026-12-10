@@ -1,3 +1,4 @@
+import {assertWholeNumber} from '../../utils/assertWholeNumber.js';
 import {describeValue} from '../../utils/describeValue.js';
 import {DataChunk2D, type DataChunkCoords2D} from './DataChunk2D.js';
 import {base64toUint32Arr} from './base64toUint32Arr.js';
@@ -19,7 +20,8 @@ export type DataIdsChunk2DParams = StringDataIdsChunk2DParams | Uint32DataIdsChu
  * or alternatively a base64 encoded string of little-endian uint32 values,
  * which is decoded on the first read.
  *
- * Either way it holds exactly `width × height` ids, row by row.
+ * Either way it holds exactly `width × height` ids, row by row. `width` and `height` are whole
+ * numbers of 0 or more; another value is refused with a `RangeError` as the chunk is built.
  *
  * Each chunk has a position (x,y) which is the upper left corner
  * in a right-hand coordinate system on the XY plane.
@@ -42,8 +44,8 @@ export class DataIdsChunk2D extends DataChunk2D {
 
   constructor(data: DataIdsChunk2DParams) {
     super(data);
-    this.#width = data.width;
-    this.#height = data.height;
+    this.#width = assertWholeNumber(data.width, 'DataIdsChunk2D', 'width', 0);
+    this.#height = assertWholeNumber(data.height, 'DataIdsChunk2D', 'height', 0);
     const {uint32Arr} = data as Uint32DataIdsChunk2DParams;
     if (uint32Arr != null) {
       this.#uint32Data = this.#checkIds(uint32Arr);

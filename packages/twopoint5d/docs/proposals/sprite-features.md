@@ -84,8 +84,8 @@ The vertex object core carries the model without a change of its own:
   each with attribute names of its own. A geometry refuses a name for an attribute slot it has held
   before (`GeometryAttributeSlots#everHeld`).
 - `VertexObjectDescriptor` refuses a description in which two attributes, components or methods
-  would give the vertex object the same property name (rule 8 of the constructor TSDoc), and one
-  whose `basePrototype` carries such a name (rule 9).
+  would give the vertex object the same property name (rule 9 of the constructor TSDoc), and one
+  whose `basePrototype` carries such a name (rule 10).
 - Attributes that agree on usage, type and `normalized` share one interleaved buffer by default
   (`VertexAttributeDescriptor#bufferName`, `` `${usage}_${type}${normalized ? 'N' : ''}` ``), so
   they cost one upload together.
@@ -595,7 +595,7 @@ The merged description carries the attributes, the methods of every feature and 
 `basePrototype` whose `[voInitialize]` calls every feature's `initialize` in feature-list order,
 in an index loop that allocates nothing. `methods` cannot carry the hook:
 `createVertexObjectPrototype` copies `Object.entries(methods)`, which skips symbol keys. The
-prototype carries nothing else, so rule 9 of the descriptor has nothing to refuse.
+prototype carries nothing else, so rule 10 of the descriptor has nothing to refuse.
 
 A sprite kind is frozen all the way down: its feature list, its pipeline and its description — a
 copy of its own, every attribute description in it, so that nothing written to the attributes of a

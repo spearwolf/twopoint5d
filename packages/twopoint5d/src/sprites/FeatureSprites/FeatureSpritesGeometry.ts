@@ -13,6 +13,9 @@ import type {VertexObjectPool} from '../../vertex-objects/VertexObjectPool.js';
 import {checkSpriteKind, type SpriteKind} from '../defineSprite.js';
 import type {SpriteBaseVO} from '../SpriteBase.js';
 
+/** The capacity of a geometry that is given none. */
+export const DEFAULT_SPRITE_CAPACITY = 100;
+
 export interface FeatureSpritesGeometryParameters {
   /** How many sprites the geometry holds. Default 100. */
   capacity?: number;
@@ -116,11 +119,11 @@ export class FeatureSpritesGeometry<Api extends object = object> extends Instanc
    *   is built; a `RangeError` of `VertexObjectBuffer` for a capacity that is no whole number of 0
    *   or more.
    */
-  constructor(kind: SpriteKind<Api>, parameters: number | FeatureSpritesGeometryParameters = 100) {
+  constructor(kind: SpriteKind<Api>, parameters: number | FeatureSpritesGeometryParameters = DEFAULT_SPRITE_CAPACITY) {
     checkSpriteKind(kind, WHERE);
     const options = checkParameters(parameters);
     // null counts as not handed in, as it does for attributeUsage
-    const {capacity = 100, attributeUsage} = options;
+    const {capacity = DEFAULT_SPRITE_CAPACITY, attributeUsage} = options;
     const baseArgs = options.baseArgs ?? kind.base.defaultArgs;
 
     super(options[growthDescriptor] ?? descriptionOf(kind as SpriteKind, attributeUsage), capacity, kind.base.description);

@@ -22,7 +22,7 @@ variants:
   - name: A capacity that fits
     description: "`capacity` sizes the pool; a full pool answers `undefined` and says so once on the console, naming the fix."
   - name: A pool that grows
-    description: "`grow: true` doubles a full pool in the `createSprite()` that finds it full; every handle keeps its slot and its values."
+    description: "`grow: true` doubles a full pool in the `createSprite()` that finds it full, up to `maxCapacity` (2^24 by default); every handle keeps its slot and its values."
     demo: vector-balls
   - name: Values that change every frame
     description: "`attributeUsage: {dynamic: ['frameIndex', 'yaw']}` uploads those attributes with every `update()`, as the position is."

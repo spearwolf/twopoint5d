@@ -102,7 +102,10 @@ application installs them next to the library. `three` has to lie in the peer ra
 the installed release, which `npm view @spearwolf/twopoint5d peerDependencies` prints —
 the library follows the 0.x minors of three.js one at a time, and a `three` outside that
 range is a peer conflict. A TypeScript project adds `@types/three` from the same range
-as a development dependency; it is the one optional peer.
+as a development dependency; it is the one optional peer. The `lib` of that project has to know
+`Float16Array` — `ES2025` or later, or `ESNext.Float16` beside an older one —, or the
+declarations of the package fail the type check with `Cannot find name 'Float16Array'`,
+unless `skipLibCheck` is set.
 
 The library renders through the `WebGPURenderer` of three.js, which falls back to WebGL
 2 where the browser has no WebGPU; a `WebGLRenderer` is not supported. Import three.js

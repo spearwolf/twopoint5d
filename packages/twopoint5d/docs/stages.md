@@ -684,7 +684,8 @@ projection plane; without a plane — a `CameraProjection` — at the `focus` of
 that named one, and otherwise at the middle of the objects of the scene that three.js culls by its
 frustum, so that those are compiled too. The kind the stage draws with now is the job
 of its first draw, or of [`StageDirector#precompile()`](#no-hitch-on-the-first-transition) with the
-stage in `layers`. It takes a `WebGPURenderer` under either backend and rejects a `WebGLRenderer`.
+stage in `layers`. It takes a `WebGPURenderer` under either backend and rejects a `WebGLRenderer`,
+and anything else that is no `WebGPURenderer`, with a `TypeError`.
 Calls on one renderer run one after the other, of one rig or of several, each with its own result,
 so the rigs of a director can precompile with `Promise.all()`. `StageDirector#precompile()` does not
 share that queue: await it before or after the compiles of the rigs, not alongside them.
@@ -1224,7 +1225,8 @@ drawn is not written to, and its next draw shows the state the clocks of the rig
 - Refused, with the call as the subject of the message: a stage that is not a `Stage2D`, has no
   projection, has a rig already or is disposed; a `pitchLimit` outside `(0, π/2]`; a camera that is
   neither a `PerspectiveCamera` nor an `OrthographicCamera`; a pose with a number that is not
-  finite, a `zoom` that is not above 0, a `look` under an orthographic projection or camera;
+  finite, a pose that is an array or whose keys name none of `position`, `look` and `zoom`, a
+  `zoom` that is not above 0, a `look` under an orthographic projection or camera;
   `seconds` that is not a finite number of 0 or more; an `offset` that is not a tuple of 2 or 3
   finite numbers; a `smooth` that is not a finite number of 0 or more; a `focus` or a `depth` that
   is not a finite number above 0; a lens change without a `focus` where a projection or the camera
@@ -1998,10 +2000,10 @@ compiled again by the next call, and what `precompile()` compiles stays until th
 disposed, or until it draws or precompiles with another renderer. A transition without an `effect`
 cannot be named ahead: give it an effect of its own to compile it ahead.
 
-`precompile()` takes a `WebGPURenderer`, under either backend; a `WebGLRenderer` rejects the
-promise with a `TypeError`. A render pipeline that draws without going through `renderer.render()`
-compiles nothing: the call rejects with an `Error` that says so, and the next call builds that shape
-again; one that draws more than once — a pipeline of several passes — compiles every draw, and the
+`precompile()` takes a `WebGPURenderer`, under either backend; a `WebGLRenderer`, and anything
+else that is no `WebGPURenderer`, rejects the promise with a `TypeError`. A render pipeline that
+draws without going through `renderer.render()` compiles nothing: the call rejects with an `Error`
+that says so, and the next call builds that shape again; one that draws more than once — a pipeline of several passes — compiles every draw, and the
 call waits for all of them. A director disposed while the call runs ends the work there, and the promise resolves — also
 when a compile it waits for fails after the dispose.
 

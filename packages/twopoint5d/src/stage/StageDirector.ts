@@ -1,7 +1,6 @@
 import {emitStrict, isEventized, on} from '@spearwolf/eventize';
 import {RenderTarget, type RenderPipeline, type WebGPURenderer} from 'three/webgpu';
 import {FramePacer, type FramePacerSource} from '../display/FramePacer.js';
-import {isWebGLRenderer} from '../display/isWebGLRenderer.js';
 import {FramePacerInternals, linkPacer} from '../display/pacedDisplays.js';
 import type {DisplayEventProps} from '../display/types.js';
 import {
@@ -18,6 +17,7 @@ import {describeValue} from '../utils/describeValue.js';
 import {easingOf} from '../utils/easing.js';
 import {throwCollected} from '../utils/throwCollected.js';
 import {ClearStage} from './ClearStage.js';
+import {checkPrecompileRenderer} from './checkPrecompileRenderer.js';
 import {DirectorMasks} from './DirectorMasks.js';
 import {DirectorShapeCache, parseShapes, withTarget} from './DirectorShapeCache.js';
 import {DirectorVerify} from './DirectorVerify.js';
@@ -1312,7 +1312,9 @@ export class StageDirector extends StageRenderer {
    * with another renderer. A transition without an `effect` cannot be named ahead of time: to
    * compile it ahead, give it an effect of its own. A disposed director checks the arguments and
    * resolves at once; one disposed while the call runs ends the work, and the promise resolves —
-   * also when a compile it waits for fails after the dispose.
+   * also when a compile it waits for fails after the dispose. A `renderer` that is no
+   * `WebGPURenderer` — a `WebGLRenderer`, `undefined` — is refused with a `TypeError` before the
+   * shapes are read.
    */
   async precompile(
     renderer: WebGPURenderer,
@@ -1320,9 +1322,7 @@ export class StageDirector extends StageRenderer {
     options?: StagePrecompileOptions,
   ): Promise<void> {
     const subject = 'StageDirector#precompile()';
-    if (isWebGLRenderer(renderer)) {
-      throw new TypeError(`${subject}: a WebGLRenderer is not supported — compile with a WebGPURenderer`);
-    }
+    checkPrecompileRenderer(subject, renderer);
     const parsed = parseShapes(subject, shapes);
     const {layers, nested} = parsePrecompileOptions(subject, this, options);
     if (this.isDisposed) return;

@@ -9,7 +9,6 @@ import {
   type WebGPURenderer,
 } from 'three/webgpu';
 import type {Motion} from '../display/FramePacer.js';
-import {isWebGLRenderer} from '../display/isWebGLRenderer.js';
 import {assertFinite} from '../utils/assertFinite.js';
 import {assertFiniteAtLeast} from '../utils/assertFiniteAtLeast.js';
 import {assertPositiveFinite} from '../utils/assertPositiveFinite.js';
@@ -30,6 +29,7 @@ import {
 import {type CameraPose, copyPoseValues, createPoseValues, type PoseValues, readLook, readPose} from './cameraPose.js';
 import {CameraProjection} from './CameraProjection.js';
 import {createRest, type Rest, readFrame, readRest} from './cameraRest.js';
+import {checkPrecompileRenderer} from './checkPrecompileRenderer.js';
 import {
   blendProgress,
   blendShotsAtProgress,
@@ -907,16 +907,14 @@ export class CameraRig {
    * Resolves at once on a stage without a view or one that has been disposed. A `postProcess` that
    * reads depth compiles here with the other kind as well, and has to handle both itself.
    *
-   * @throws {TypeError} for a `WebGLRenderer`, as a rejection.
+   * @throws {TypeError} for a `WebGLRenderer` and for anything else that is no `WebGPURenderer`, as a rejection.
    * @throws {Error} on a disposed rig, as a rejection; and what the build of the `postProcess` and
    * the compiles of three.js throw.
    */
   async precompile(renderer: WebGPURenderer): Promise<void> {
     const subject = 'CameraRig#precompile()';
     this.#assertAlive(subject);
-    if (isWebGLRenderer(renderer)) {
-      throw new TypeError(`${subject}: a WebGLRenderer is not supported — compile with a WebGPURenderer`);
-    }
+    checkPrecompileRenderer(subject, renderer);
     // behind the calls that run on this renderer already: two compiles of three.js at once on one
     // renderer trip over each other. The queue holds the settling of each call, not its result, so
     // that a rejection stays the caller's and the next call still runs
