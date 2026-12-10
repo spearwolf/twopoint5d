@@ -419,6 +419,12 @@ describe('layoutText()', () => {
       [{lineHeight: Number.NaN}, 'layoutText: lineHeight must be a finite number above 0, got NaN'],
       [{lineHeight: 0}, 'layoutText: lineHeight must be a finite number above 0, got 0'],
       [{lineHeight: -10}, 'layoutText: lineHeight must be a finite number above 0, got -10'],
+      [{x: null}, 'layoutText: x must be a finite number, got null'],
+      [{y: null}, 'layoutText: y must be a finite number, got null'],
+      [{scale: null}, 'layoutText: scale must be a finite number above 0, got null'],
+      [{letterSpacing: null}, 'layoutText: letterSpacing must be a finite number, got null'],
+      [{lineHeight: null}, 'layoutText: lineHeight must be a finite number above 0, got null'],
+      [{maxWidth: null}, 'layoutText: maxWidth must be a finite number above 0, got null'],
     ])('%o', (options, message) => {
       expect(() => layoutText(font, 'A', options as never)).toThrow(RangeError);
       expect(() => layoutText(font, 'A', options as never)).toThrow(message);
@@ -429,6 +435,9 @@ describe('layoutText()', () => {
       expect(() => layoutText(font, 'A', {align: 'middle' as never})).toThrow(
         "layoutText: the align \"middle\" is none of 'left', 'center', 'right'",
       );
+      expect(() => layoutText(font, 'A', {align: null as never})).toThrow(
+        new TypeError("layoutText: the align null is none of 'left', 'center', 'right'"),
+      );
     });
 
     test('a fallback that is no single char, or no glyph of the font, with a TypeError', () => {
@@ -436,6 +445,22 @@ describe('layoutText()', () => {
       expect(() => layoutText(font, 'A', {fallback: '--'})).toThrow('layoutText: the fallback "--" is no single char');
       expect(() => layoutText(font, 'A', {fallback: '?'})).toThrow(TypeError);
       expect(() => layoutText(font, 'A', {fallback: '?'})).toThrow('layoutText: the fallback "?" is no glyph of the font "tiny"');
+      expect(() => layoutText(font, 'A', {fallback: null as never})).toThrow(
+        new TypeError('layoutText: the fallback null is no single char'),
+      );
+    });
+
+    test('options that are no object, with a TypeError — left out or undefined, they are the defaults', () => {
+      for (const [options, got] of [
+        [null, 'null'],
+        [5, '5'],
+        [[], '[]'],
+      ]) {
+        expect(() => layoutText(font, 'A', options as never)).toThrow(
+          new TypeError(`layoutText: the options must be an object, got ${got}`),
+        );
+      }
+      expect(layoutText(font, 'A', undefined)).toEqual(layoutText(font, 'A'));
     });
 
     test('a text that is no string', () => {

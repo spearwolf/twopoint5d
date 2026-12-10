@@ -604,6 +604,9 @@ it does not write; `rewriteText(sprites, glyphs, font, '')` frees them all and e
   three, a `fallback` that is no single char or no glyph of the font — a `TypeError` —, each naming the
   option and its value:
   `layoutText: lineHeight must be a finite number above 0, got 0`;
+- `null` for any of these options, refused as the value it is — an option left out or `undefined`
+  takes its default —, and options that are no object — `null`, an array — a `TypeError`:
+  `layoutText: the options must be an object, got null`;
 - a text that is no string — a `TypeError`:
   `layoutText: the text must be a string, got 5`;
 - for `rewriteText()`, a glyph that is no sprite of these sprites — a `TypeError` naming its index,

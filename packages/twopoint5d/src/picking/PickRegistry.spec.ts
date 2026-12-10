@@ -588,6 +588,27 @@ describe('PickRegistry', () => {
       expect(picks.project(own, view)).toHaveLength(1);
     });
 
+    test('a camera a stage gave up is let go of after stagePoint() threw past its aim, while the stage stays registered', async () => {
+      const own = stageWith();
+      const anchor = anchorAt(0, 0);
+      picks.register({id: 'a', stage: own, anchor});
+      const boom = new Error('boom');
+      const ref = ((): WeakRef<OrthographicCamera> => {
+        const camera = orthoCamera();
+        own.camera = camera;
+        // the anchor throws after stagePoint() aimed through the camera
+        vi.spyOn(anchor, 'updateWorldMatrix').mockImplementationOnce(() => {
+          throw boom;
+        });
+        expect(thrownBy(() => picks.stagePoint('a', at(5, 5), view))).toBe(boom);
+        own.camera = orthoCamera();
+        return new WeakRef(camera);
+      })();
+      await collect();
+      expect(ref.deref(), 'the camera the stage gave up').toBeUndefined();
+      expect(picks.targets(own)).toHaveLength(1);
+    });
+
     test('a stage whose occluders are taken out, and that has no target, is let go of', async () => {
       const ref = ((): WeakRef<PickStage> => {
         const own = stageWith();

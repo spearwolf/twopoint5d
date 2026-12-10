@@ -44,6 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `new ProjectionPlane()` refuses a `THREE.Plane` without `up` with a `TypeError` (see "The projection plane" in `docs/stages.md`)
 - `touch()`, `touchAttributes()` and `touchBuffers()` of `VOBufferGeometry` and `InstancedVOBufferGeometry` — and so of every geometry built on them, `FeatureSpritesGeometry` included — refuse with a `TypeError` what they cannot use, and mark nothing then: an argument that is neither an attribute name nor an object, a name no route of the geometry carries now (that of a pool `detachInstancedPool()` took off included), a usage object with a key other than `static`, `dynamic` and `stream` or a value other than `true`, `false` and `undefined`, and an object of the halves with a key other than `base` and `instanced`. Every argument is checked before any is marked; after `dispose()` a call does nothing and throws nothing (**BREAKING**). See the Migration Guide
 - `layoutText()`, `writeText()` and `rewriteText()` refuse an `align` they do not know and a `fallback` that is no single char or no glyph of the font with a `TypeError` (see "Writing text into sprites" in `docs/text.md`)
+- `layoutText()`, `writeText()` and `rewriteText()` refuse `null` for an option with the error of any value that option cannot use — a `RangeError` for `x`, `y`, `z`, `scale`, `letterSpacing` and `lineHeight`, a `TypeError` for `align` —, and options that are no object — `null`, an array, a number — with a `TypeError`; an option left out or `undefined` takes its default (see "Writing text into sprites" in `docs/text.md`) (**BREAKING**). See the Migration Guide
 - `new StageArt()` refuses `features` that hold a feature the art brings itself, or one `defineSprite()` refuses, with a `TypeError` — the refusal of `defineSprite()` in its words and as its `cause` (see "Picking and more features" in `docs/stage-art.md`)
 
 ### Deprecated
@@ -82,7 +83,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - an instanced geometry whose base and instanced pool both carry an attribute of one name uploads the buffer of the one without `autoTouch` only when it is touched, no longer on every `update()`
 - `PanControl2D#pointerDisabled` and `PanControl2D#keyboardDisabled` read `true` after `destroyAllListeners()` and `dispose()`, which leave no listener behind, also when a listener of `OnPanControl2DRestoreCursor` throws on the way; writing `false` to one of them takes its listeners on again, and `subscribe()` hooks them up
 - a `smooth` of `CameraRig#moveTo()` or `CameraRig#lerp()` above 0 and below `1e-6` counts as `1e-6`: the trailing of an object and the glide of a track stay finite for every `smooth` they take, `1e-320` included, and `1e-300` behind an object far away
-- a `PickRegistry` holds a camera only during a call that aims through it — `pick()`, `pickAsync()`, `project()`, `stagePoint()` —, also where a `raycast()` of an object throws: the camera of a stage it let go of, and one a stage gave up, are free to be collected
+- a `PickRegistry` holds a camera only during a call that aims through it — `pick()`, `pickAsync()`, `project()`, `stagePoint()` —, also where a `raycast()` of an object or the `updateWorldMatrix()` of an anchor throws: the camera of a stage it let go of, and one a stage gave up, are free to be collected
 - a `StageArt` reads its options, the loose layers of its source and the list of a files source as they are when it is built — those of a promise as it resolves them —, and keeps copies of them: a change to them afterwards reaches neither its load nor a reload of a store item (see "The options" in `docs/stage-art.md`)
 - a source of a `StageArt` whose numbered frames make more than 1 048 576 frames over its layers — a layer of numbered frames counts its highest number + 1, a layer of an Aseprite sheet the frames of the sheet — is one problem of the source, read before a frame list is built, and the art shows none of its layers (see "`loaded` and `problems`" in `docs/stage-art.md`)
 - `updateViewRect()` of `OrthographicProjection` and `ParallaxProjection` allocates nothing
@@ -201,6 +202,20 @@ rig.jump({position: player.position});
 ```
 
 The `width` and the `height` of a `DataIdsChunk2D` are whole numbers of 0 or more; a fraction, a negative number or `NaN` throws a `RangeError` as the chunk is built. Round the measures of chunk data computed elsewhere before they reach the constructor, or fix the data they come from.
+
+An option of `layoutText()`, `writeText()` and `rewriteText()` takes its default when it is left out or `undefined`; `null` throws, as do options that are no object. A value that comes as `null` out of JSON or a settings store is handed in as `undefined`.
+
+**Before**
+
+```ts
+writeText(sprites, font, label, {x: 0, y: 0, lineHeight: settings.lineHeight});
+```
+
+**After**
+
+```ts
+writeText(sprites, font, label, {x: 0, y: 0, lineHeight: settings.lineHeight ?? undefined});
+```
 
 #### `Map2DTileStreamer#renderers` is read-only
 

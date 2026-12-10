@@ -58,8 +58,8 @@ const prepare = <Api extends TextSpriteApi>(
       `${where}: the sprites lack the feature${missing.length > 1 ? 's' : ''} ${missing.join(', ')} — ${where}() writes the position, the size and the frame of every glyph; build the kind with InstancePosition, QuadSize and AtlasFrame, as TexturedSpriteKind does`,
     );
   }
-  const z = assertFinite(options?.z ?? 0, where, 'z');
-  return {layout: layoutTextFor(where, font, text, options ?? {}), z};
+  const z = assertFinite(options?.z === undefined ? 0 : options.z, where, 'z');
+  return {layout: layoutTextFor(where, font, text, options), z};
 };
 
 // The sprites the text needs beyond those it has. A pool that runs full or a createSprite() that throws

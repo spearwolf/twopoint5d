@@ -211,6 +211,8 @@ describe('writeText()', () => {
         'writeText: scale must be a finite number above 0, got -1',
       );
       expect(() => writeText(sprites, font, 'A', {z: Number.NaN})).toThrow('writeText: z must be a finite number, got NaN');
+      expect(() => writeText(sprites, font, 'A', {z: null as never})).toThrow('writeText: z must be a finite number, got null');
+      expect(() => writeText(sprites, font, 'A', null as never)).toThrow('writeText: the options must be an object, got null');
       expect(sprites.spritePool?.usedCount).toBe(0);
     });
 
@@ -399,6 +401,12 @@ describe('rewriteText()', () => {
       'rewriteText: scale must be a finite number above 0, got -1',
     );
     expect(() => rewriteText(sprites, [], font, 'A', {z: Number.NaN})).toThrow('rewriteText: z must be a finite number, got NaN');
+    expect(() => rewriteText(sprites, [], font, 'A', {z: null as never})).toThrow(
+      'rewriteText: z must be a finite number, got null',
+    );
+    expect(() => rewriteText(sprites, [], font, 'A', null as never)).toThrow(
+      'rewriteText: the options must be an object, got null',
+    );
     const Bare = defineSprite({base: QuadBase, features: [InstancePosition, FlatPlacement, TextureColor]});
     expect(() => rewriteText(spritesOf(Bare, {capacity: 2}) as never, [], font, 'A')).toThrow(
       'rewriteText: the sprites lack the features QuadSize, AtlasFrame — rewriteText() writes',

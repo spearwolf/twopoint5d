@@ -1,9 +1,13 @@
 import {assertFinite} from '../utils/assertFinite.js';
 import {assertPositiveFinite} from '../utils/assertPositiveFinite.js';
 import {describeValue} from '../utils/describeValue.js';
+import {isRecord} from '../utils/isRecord.js';
 import type {BitmapFont, BitmapFontGlyph} from './BitmapFont.js';
 
-/** How {@link layoutText} and `writeText()` lay a text out. */
+/**
+ * How {@link layoutText} and `writeText()` lay a text out. An option left out, or `undefined`, takes its
+ * default; `null` is no value of any option and is refused like any other value the option cannot use.
+ */
 export interface TextLayoutOptions {
   /** Where the text goes, in units of the mesh: the left edge, middle or right edge of every line by `align`. Default 0. */
   x?: number;
@@ -98,8 +102,13 @@ interface ResolvedTextLayoutOptions {
   readonly fallback: BitmapFontGlyph | undefined;
 }
 
-const resolveOptions = (where: string, font: BitmapFont, options: TextLayoutOptions): ResolvedTextLayoutOptions => {
-  const align = options.align ?? 'left';
+const resolveOptions = (where: string, font: BitmapFont, given: TextLayoutOptions | undefined): ResolvedTextLayoutOptions => {
+  // left out, the options are the defaults; null, an array or a number is refused, not read as none
+  if (given !== undefined && !isRecord(given)) {
+    throw new TypeError(`${where}: the options must be an object, got ${describeValue(given)}`);
+  }
+  const options: TextLayoutOptions = given === undefined ? {} : given;
+  const align = options.align === undefined ? 'left' : options.align;
   if (!ALIGNS.includes(align)) {
     throw new TypeError(`${where}: the align ${describeValue(align)} is none of 'left', 'center', 'right'`);
   }
@@ -115,12 +124,16 @@ const resolveOptions = (where: string, font: BitmapFont, options: TextLayoutOpti
     }
   }
   return {
-    x: assertFinite(options.x ?? 0, where, 'x'),
-    y: assertFinite(options.y ?? 0, where, 'y'),
+    x: assertFinite(options.x === undefined ? 0 : options.x, where, 'x'),
+    y: assertFinite(options.y === undefined ? 0 : options.y, where, 'y'),
     align,
-    scale: assertPositiveFinite(options.scale ?? 1, where, 'scale'),
-    letterSpacing: assertFinite(options.letterSpacing ?? 0, where, 'letterSpacing'),
-    lineHeight: assertPositiveFinite(options.lineHeight ?? font.lineHeight, where, 'lineHeight'),
+    scale: assertPositiveFinite(options.scale === undefined ? 1 : options.scale, where, 'scale'),
+    letterSpacing: assertFinite(options.letterSpacing === undefined ? 0 : options.letterSpacing, where, 'letterSpacing'),
+    lineHeight: assertPositiveFinite(
+      options.lineHeight === undefined ? font.lineHeight : options.lineHeight,
+      where,
+      'lineHeight',
+    ),
     maxWidth: options.maxWidth === undefined ? undefined : assertPositiveFinite(options.maxWidth, where, 'maxWidth'),
     fallback,
   };
@@ -297,15 +310,15 @@ const wrap = (font: BitmapFont, entries: readonly Entry[], maxWidth: number, let
  *
  * @throws {RangeError} for a `scale`, `lineHeight` or `maxWidth` that is no finite number above 0, and an
  *   `x`, `y` or `letterSpacing` that is no finite number.
- * @throws {TypeError} for a text that is no string, an `align` it does not know, and a `fallback` that is
- *   no single char or no glyph of the font.
+ * @throws {TypeError} for options that are no object — `null`, an array —, a text that is no string, an
+ *   `align` it does not know, and a `fallback` that is no single char or no glyph of the font.
  */
 export function layoutText(font: BitmapFont, text: string, options?: TextLayoutOptions): TextLayout {
-  return layoutTextFor('layoutText', font, text, options ?? {});
+  return layoutTextFor('layoutText', font, text, options);
 }
 
 /** {@link layoutText}, naming `where` in its errors. @internal */
-export function layoutTextFor(where: string, font: BitmapFont, text: string, options: TextLayoutOptions): TextLayout {
+export function layoutTextFor(where: string, font: BitmapFont, text: string, options: TextLayoutOptions | undefined): TextLayout {
   if (typeof text !== 'string') {
     throw new TypeError(`${where}: the text must be a string, got ${describeValue(text)}`);
   }

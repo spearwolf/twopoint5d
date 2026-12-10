@@ -831,13 +831,15 @@ export class PickRegistry {
     if (pickTarget === undefined || camera === undefined || !(view.width > 0 && view.height > 0)) return undefined;
     // a drag goes on beyond the edge of the view: no bounds check of the point
     this.#ndc.set((point.x / view.width) * 2 - 1, 1 - (point.y / view.height) * 2);
-    if (!this.#aimAtNdc(camera)) return undefined;
-    pickTarget.anchor.updateWorldMatrix(true, false);
-    const anchor = this.#v.setFromMatrixPosition(pickTarget.anchor.matrixWorld);
-    this.#plane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(this.#w), anchor);
-    const hit = this.#raycaster.ray.intersectPlane(this.#plane, target ?? new Vector3());
-    this.#letGoOfCamera();
-    return hit ?? undefined;
+    try {
+      if (!this.#aimAtNdc(camera)) return undefined;
+      pickTarget.anchor.updateWorldMatrix(true, false);
+      const anchor = this.#v.setFromMatrixPosition(pickTarget.anchor.matrixWorld);
+      this.#plane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(this.#w), anchor);
+      return this.#raycaster.ray.intersectPlane(this.#plane, target ?? new Vector3()) ?? undefined;
+    } finally {
+      this.#letGoOfCamera();
+    }
   }
 
   // ---------------------------------------------------------------------------
