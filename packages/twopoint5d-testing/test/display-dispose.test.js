@@ -879,8 +879,8 @@ describe('Display — the contract after dispose()', function () {
       host = makeContainer();
       display = new Display(host);
 
-      // the only case in this file that runs the loop: without a started display the state machine
-      // never reaches RUNNING, and a display that never ran is no evidence that dispose() stops one
+      // the loop has to run before dispose(): without a started display the state machine never
+      // reaches RUNNING, and a display that never ran is no evidence that dispose() stops one
       await display.start();
       await display.nextFrame();
 

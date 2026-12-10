@@ -49,7 +49,7 @@ const CANDIDATE_X = 4;
  * @param {Uint8Array} pixels
  * @param {number} spriteX
  */
-function cellColors(pixels, spriteX) {
+function cellsOfSpriteAt(pixels, spriteX) {
   const colors = [];
   for (let row = 0; row < SPRITE_HEIGHT; row++) {
     for (let column = 0; column < SPRITE_WIDTH; column++) {
@@ -101,9 +101,9 @@ describe('sprites — a trimmed TexturePacker frame is drawn where its untrimmed
    *
    * @param {Uint8Array} pixels
    */
-  function expectSameCells(pixels) {
-    const reference = cellColors(pixels, REFERENCE_X);
-    const candidate = cellColors(pixels, CANDIDATE_X);
+  function expectCandidateLikeReference(pixels) {
+    const reference = cellsOfSpriteAt(pixels, REFERENCE_X);
+    const candidate = cellsOfSpriteAt(pixels, CANDIDATE_X);
 
     // a picture that is black all over would pass the comparison below
     const lit = reference.filter((rgb) => !isNearColor(rgb, [0, 0, 0]));
@@ -194,19 +194,19 @@ describe('sprites — a trimmed TexturePacker frame is drawn where its untrimmed
   }
 
   it('TexturedSpriteKind draws a trimmed frame where its untrimmed sprite has it', async function () {
-    expectSameCells(await renderTexturedKind('trimmed'));
+    expectCandidateLikeReference(await renderTexturedKind('trimmed'));
   });
 
   it('TexturedSpriteKind draws a trimmed frame the packer turned where its untrimmed sprite has it', async function () {
-    expectSameCells(await renderTexturedKind('trimmed-turned'));
+    expectCandidateLikeReference(await renderTexturedKind('trimmed-turned'));
   });
 
   it('AnimatedSpriteKind draws the frame of a trimmed animation where its untrimmed sprite has it', async function () {
-    expectSameCells(await renderAnimatedKind('^trimmed$'));
+    expectCandidateLikeReference(await renderAnimatedKind('^trimmed$'));
   });
 
   it('AnimatedSpriteKind draws the frame of a trimmed animation the packer turned where its untrimmed sprite has it', async function () {
     // the bake then carries the diagonal flip and the margins of the frame
-    expectSameCells(await renderAnimatedKind('^trimmed-turned$'));
+    expectCandidateLikeReference(await renderAnimatedKind('^trimmed-turned$'));
   });
 });

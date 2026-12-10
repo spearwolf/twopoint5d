@@ -29,13 +29,13 @@ describe('StageRenderer — integration with Display', () => {
   it('auto-drives updateFrame + renderTo when attached to Display', async () => {
     host = makeContainer({width: 400, height: 240});
     display = new Display(host);
-    const stage = new Stage2D(new ParallaxProjection('xy|bottom-left', {fit: 'contain', width: 400}));
-    const sr = new StageRenderer(display);
+    const geom = keep(new PlaneGeometry(50, 50));
+    const mat = keep(new MeshBasicMaterial({color: new Color('#ff8800')}));
+    const stage = keep(new Stage2D(new ParallaxProjection('xy|bottom-left', {fit: 'contain', width: 400})));
+    const sr = keep(new StageRenderer(display));
     sr.setClearColor(new Color('#102030'), 1);
     sr.add(stage);
 
-    const geom = new PlaneGeometry(50, 50);
-    const mat = new MeshBasicMaterial({color: new Color('#ff8800')});
     stage.scene.add(new Mesh(geom, mat));
 
     let updateCount = 0;
@@ -65,7 +65,7 @@ describe('StageRenderer — integration with Display', () => {
     host = makeContainer({width: 320, height: 200});
     display = new Display(host);
 
-    const sr = new StageRenderer(display);
+    const sr = keep(new StageRenderer(display));
     sr.setClearColor(new Color('#000000'), 1);
 
     /** @type {string[]} */
@@ -98,20 +98,22 @@ describe('StageRenderer — integration with Display', () => {
     host = makeContainer({width: 320, height: 200});
     display = new Display(host);
 
+    // kept after the child it holds, so that the parent lets go first
     const parent = new StageRenderer(display);
-    const child = new StageRenderer(parent);
+    const child = keep(new StageRenderer(parent));
+    keep(parent);
 
-    let parentResizeWidth = -1;
-    let childRenders = 0;
+    let innerWidth = -1;
+    let innerRenders = 0;
     const inner = {
       name: 'inner',
       /** @param {number} w */
       resize(w) {
-        parentResizeWidth = w;
+        innerWidth = w;
       },
       updateFrame() {},
       renderTo() {
-        childRenders += 1;
+        innerRenders += 1;
       },
     };
     child.add(inner);
@@ -120,14 +122,14 @@ describe('StageRenderer — integration with Display', () => {
     await display.nextFrame();
     await display.nextFrame();
 
-    expect(parentResizeWidth).to.be.greaterThan(0);
-    expect(childRenders).to.be.greaterThan(0);
+    expect(innerWidth, 'the width the stage under the child renderer gets').to.be.greaterThan(0);
+    expect(innerRenders, 'the renders of the stage under the child renderer').to.be.greaterThan(0);
   });
 
   it('detach() unhooks from the Display frame loop', async () => {
     host = makeContainer({width: 200, height: 200});
     display = new Display(host);
-    const sr = new StageRenderer(display);
+    const sr = keep(new StageRenderer(display));
 
     let renders = 0;
     sr.add({

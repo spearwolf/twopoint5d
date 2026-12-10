@@ -22,8 +22,8 @@ import {
   disposeDisplay,
   disposeKept,
   keep,
-  makeColorTexture,
   makeContainer,
+  makeTrimmedSheet,
   readsTopDown,
   renderToPixels,
   spawnSprite,
@@ -49,30 +49,13 @@ const ShearedSprite = defineSprite({
 });
 
 /**
- * The sheet of sprites-trimmed-frames.test.js: an untrimmed 5 × 4 frame and the same frame trimmed to 2 × 1.
- * The frame `pair` is the red and the green texel of `trimmed` without its trim: drawn on the whole
- * quad, its colors reach out to the corners, where the order of shear and rotation shows.
+ * The sheet of makeTrimmedSheet() with one frame more: `pair` is the red and the green texel of
+ * `trimmed` without its trim. Drawn on the whole quad, its colors reach out to the corners,
+ * where the order of shear and rotation shows.
  */
-function makeTrimmedSheet() {
-  const width = 8;
-  const height = 4;
-  const texels = Array.from({length: width * height}, () => [0, 0, 0, 0]);
-  texels[2 * width + 1] = RED;
-  texels[2 * width + 2] = GREEN;
-  texels[5] = RED;
-  texels[6] = GREEN;
-  const trim = {trimmed: true, spriteSourceSize: {x: 1, y: 2, w: 2, h: 1}, sourceSize: {w: 5, h: 4}};
-  return {
-    texture: makeColorTexture(texels, width, height),
-    json: {
-      frames: {
-        reference: {frame: {x: 0, y: 0, w: 5, h: 4}},
-        trimmed: {frame: {x: 5, y: 0, w: 2, h: 1}, ...trim},
-        pair: {frame: {x: 5, y: 0, w: 2, h: 1}},
-      },
-      meta: {image: 'sheet.png', size: {w: width, h: height}},
-    },
-  };
+function makeSheetWithPair() {
+  const {texture, json} = makeTrimmedSheet();
+  return {texture, json: {...json, frames: {...json.frames, pair: {frame: {x: 5, y: 0, w: 2, h: 1}}}}};
 }
 
 /** @typedef {(u: number, v: number) => number[]} FrameColor */
@@ -151,7 +134,7 @@ describe('sprites — a sprite composed of size, shear and rotation on a trimmed
    * @param {string} frameName
    */
   async function render(frameName) {
-    const {texture, json} = makeTrimmedSheet();
+    const {texture, json} = makeSheetWithPair();
     keep(texture);
     const [atlas] = TexturePackerJson.parse(json);
     const sprites = keep(new FeatureSprites(ShearedSprite, {capacity: 1, textures: {colorMap: texture}}));

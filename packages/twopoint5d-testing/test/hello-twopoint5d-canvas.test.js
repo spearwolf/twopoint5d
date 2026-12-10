@@ -1,4 +1,4 @@
-import {expect} from 'chai';
+import {assert, expect} from 'chai';
 import {Display} from '@spearwolf/twopoint5d';
 import {disposeDisplay} from './helpers/fixtures.js';
 
@@ -12,8 +12,8 @@ describe('hello twopoint5d canvas', function () {
   });
 
   it('renders its first frame as frame 1 on the canvas of the test page, at a size above 0x0', async () => {
-    const el = /** @type {HTMLCanvasElement} */ (document.querySelector('canvas#test-canvas'));
-    expect(el, 'canvas#test-canvas').to.exist;
+    const el = document.querySelector('canvas#test-canvas');
+    assert.instanceOf(el, HTMLCanvasElement, 'canvas#test-canvas');
 
     display = new Display(el);
 

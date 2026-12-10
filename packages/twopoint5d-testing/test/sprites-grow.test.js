@@ -24,6 +24,7 @@ import {
   renderToPixels,
   rgbAt,
   valueAt,
+  withSilencedInfo,
 } from './helpers/fixtures.js';
 
 // 8 world units across 64 pixels: one unit is 8 pixels
@@ -64,8 +65,6 @@ describe('sprites — another geometry under the mesh: growth and the geometry s
   let host;
   /** @type {RenderTarget} */
   let target;
-  /** @type {typeof console.info} */
-  let info;
 
   beforeEach(async () => {
     host = makeContainer();
@@ -74,14 +73,10 @@ describe('sprites — another geometry under the mesh: growth and the geometry s
     assert.exists(display.renderer, 'the renderer of the display after start()');
     renderer = display.renderer;
     target = new RenderTarget(TARGET_SIZE, TARGET_SIZE);
-    // the note of the first growth is expected; it stays out of the log of the run
-    info = console.info;
-    console.info = () => {};
   });
 
   afterEach(() => {
     disposeKept();
-    console.info = info;
     target?.dispose();
     disposeDisplay(display);
     host?.parentNode?.removeChild(host);
@@ -121,7 +116,8 @@ describe('sprites — another geometry under the mesh: growth and the geometry s
     sprites.update();
     const before = await renderToPixels(renderer, scene, camera, target);
 
-    SPRITES.slice(2).map(create);
+    // the note of the first growth is expected; it stays out of the log of the run
+    await withSilencedInfo(() => SPRITES.slice(2).map(create));
     sprites.update();
     const after = await renderToPixels(renderer, scene, camera, target);
 

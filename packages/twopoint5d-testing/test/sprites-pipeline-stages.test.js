@@ -46,8 +46,8 @@ import {
 
 // The features below are no features of the library: they prove that the frame stages, the uv
 // stages, gridBase() and the shared uniforms carry Flip and NineSlice as their spec sketches them
-// (docs/proposals/pipeline-stages-and-grid-base.md, §7). The proof for wave() went with the
-// feature itself: sprites-wave.test.js holds the real wave() to the same bend and shear.
+// (docs/proposals/pipeline-stages-and-grid-base.md, §7). wave(), sketched there in §7.3 as well, is
+// a feature of the library; sprites-wave.test.js holds it to the bend and the shear of that sketch.
 
 const TARGET_SIZE = 64;
 

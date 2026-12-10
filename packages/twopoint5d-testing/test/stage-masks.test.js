@@ -142,8 +142,9 @@ describe('StageDirector — masked slots on the GPU', () => {
   });
 
   describe('invert and every source', () => {
-    // the bands of the mask stage are red, green and blue; the coverage each source reads there
-    // the luminance of the premultiplied rgb in the linear working space: Rec. 709 weights
+    // the bands of the mask stage are red, green and blue, and each source reads its own coverage
+    // from them; luminance is the one of the premultiplied rgb in the linear working space, with the
+    // Rec. 709 weights below
     const LUMA_RED = 0.2126;
     const LUMA_GREEN = 0.7152;
     const LUMA_BLUE = 0.0722;
