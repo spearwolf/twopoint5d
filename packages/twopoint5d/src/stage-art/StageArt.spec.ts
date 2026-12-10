@@ -559,16 +559,29 @@ describe('features', () => {
     expect(new StageArt(sceneSource(), {features: [{...Flash}]}).mesh.kind).not.toBe(own.mesh.kind);
   });
 
-  test('refuses a second frame source and a second placement, naming the feature', () => {
+  test('refuses a second frame source and a second placement with a TypeError naming the feature, the refusal of defineSprite() as its cause', () => {
+    expect(() => new StageArt(sceneSource(), {features: [AtlasFrame]})).toThrow(TypeError);
     expect(() => new StageArt(sceneSource(), {features: [AtlasFrame]})).toThrow(
       /^new StageArt\(\): features holds "atlasFrame", which the art brings itself$/,
     );
     expect(() => new StageArt(sceneSource(), {name: 'kitchen', features: [BillboardPlacement]})).toThrow(
       /^StageArt "kitchen": features cannot join the features of the art — defineSprite: /,
     );
+    let refusal: unknown;
+    try {
+      new StageArt(sceneSource(), {name: 'kitchen', features: [BillboardPlacement]});
+    } catch (error) {
+      refusal = error;
+    }
+    expect(refusal).toBeInstanceOf(TypeError);
+    const {cause} = refusal as TypeError;
+    expect(cause).toBeInstanceOf(Error);
+    expect((cause as Error).message).toMatch(/^defineSprite: /);
   });
 
   test('refuses features that are no list, and an entry that is no feature', () => {
+    expect(() => new StageArt(sceneSource(), {features: Flash as never})).toThrow(TypeError);
+    expect(() => new StageArt(sceneSource(), {features: [Flash, {}] as never})).toThrow(TypeError);
     expect(() => new StageArt(sceneSource(), {features: Flash as never})).toThrow(
       /^new StageArt\(\): features must be a list of sprite features, got /,
     );

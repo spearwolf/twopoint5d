@@ -601,7 +601,7 @@ it does not write; `rewriteText(sprites, glyphs, font, '')` frees them all and e
   the sprites created so far are freed again;
 - `scale`, `lineHeight` and `maxWidth` that are no finite number above 0, `x`, `y`, `z` and
   `letterSpacing` that are no finite number — a `RangeError` —, an `align` that is none of the
-  three, a `fallback` that is no single char or no glyph of the font — an `Error` —, each naming the
+  three, a `fallback` that is no single char or no glyph of the font — a `TypeError` —, each naming the
   option and its value:
   `layoutText: lineHeight must be a finite number above 0, got 0`;
 - a text that is no string — a `TypeError`:

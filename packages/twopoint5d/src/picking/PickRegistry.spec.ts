@@ -572,6 +572,22 @@ describe('PickRegistry', () => {
       expect(picks.targets(own)).toHaveLength(1);
     });
 
+    test('a camera a stage gave up is let go of after project() computed through it, while the stage stays registered', async () => {
+      const own = stageWith();
+      picks.register({id: 'a', stage: own, anchor: anchorAt(0, 0)});
+      const ref = ((): WeakRef<OrthographicCamera> => {
+        const camera = orthoCamera();
+        own.camera = camera;
+        expect(picks.project(own, view)).toHaveLength(1);
+        own.camera = orthoCamera();
+        return new WeakRef(camera);
+      })();
+      await collect();
+      expect(ref.deref(), 'the camera the stage gave up').toBeUndefined();
+      // the key of the cache names no camera any more: the call computes under the one the stage has now
+      expect(picks.project(own, view)).toHaveLength(1);
+    });
+
     test('a stage whose occluders are taken out, and that has no target, is let go of', async () => {
       const ref = ((): WeakRef<PickStage> => {
         const own = stageWith();

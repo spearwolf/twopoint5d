@@ -101,17 +101,17 @@ interface ResolvedTextLayoutOptions {
 const resolveOptions = (where: string, font: BitmapFont, options: TextLayoutOptions): ResolvedTextLayoutOptions => {
   const align = options.align ?? 'left';
   if (!ALIGNS.includes(align)) {
-    throw new Error(`${where}: the align ${describeValue(align)} is none of 'left', 'center', 'right'`);
+    throw new TypeError(`${where}: the align ${describeValue(align)} is none of 'left', 'center', 'right'`);
   }
   let fallback: BitmapFontGlyph | undefined;
   if (options.fallback !== undefined) {
     const {fallback: char} = options;
     if (typeof char !== 'string' || [...char].length !== 1) {
-      throw new Error(`${where}: the fallback ${describeValue(char)} is no single char`);
+      throw new TypeError(`${where}: the fallback ${describeValue(char)} is no single char`);
     }
     fallback = font.glyph(char);
     if (fallback === undefined) {
-      throw new Error(`${where}: the fallback ${describeValue(char)} is no glyph of the font ${describeValue(font.face)}`);
+      throw new TypeError(`${where}: the fallback ${describeValue(char)} is no glyph of the font ${describeValue(font.face)}`);
     }
   }
   return {
@@ -297,8 +297,8 @@ const wrap = (font: BitmapFont, entries: readonly Entry[], maxWidth: number, let
  *
  * @throws {RangeError} for a `scale`, `lineHeight` or `maxWidth` that is no finite number above 0, and an
  *   `x`, `y` or `letterSpacing` that is no finite number.
- * @throws {Error} for an `align` it does not know, and a `fallback` that is no single char or no glyph of the font.
- * @throws {TypeError} for a text that is no string.
+ * @throws {TypeError} for a text that is no string, an `align` it does not know, and a `fallback` that is
+ *   no single char or no glyph of the font.
  */
 export function layoutText(font: BitmapFont, text: string, options?: TextLayoutOptions): TextLayout {
   return layoutTextFor('layoutText', font, text, options ?? {});

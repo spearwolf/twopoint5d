@@ -205,8 +205,8 @@ is left behind, and `createSprite()` says once on the console that the pool is f
 `createSprite()` — under `grow`, a pool that cannot grow — goes on to the caller unchanged, after
 the same freeing. A `scale`, `lineHeight` or `maxWidth` that is no finite number above 0, and an
 `x`, `y`, `z` or `letterSpacing` that is no finite number, are refused with a `RangeError`; an
-`align` it does not know and a `fallback` that is no single char or no glyph of the font with an
-`Error` — each naming the option. A text that is no string is refused with a
+`align` it does not know and a `fallback` that is no single char or no glyph of the font with a
+`TypeError` — each naming the option. A text that is no string is refused with a
 `TypeError`. `rewriteText()` refuses a glyph that is no sprite of the sprites handed in with a
 `TypeError` naming its index, before anything changes; on a pool that runs full the glyphs keep the
 text they had. Sprites that are disposed write nothing: `writeText()` answers an empty array,

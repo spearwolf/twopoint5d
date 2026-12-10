@@ -424,14 +424,17 @@ describe('layoutText()', () => {
       expect(() => layoutText(font, 'A', options as never)).toThrow(message);
     });
 
-    test('an align it does not know', () => {
+    test('an align it does not know, with a TypeError', () => {
+      expect(() => layoutText(font, 'A', {align: 'middle' as never})).toThrow(TypeError);
       expect(() => layoutText(font, 'A', {align: 'middle' as never})).toThrow(
         "layoutText: the align \"middle\" is none of 'left', 'center', 'right'",
       );
     });
 
-    test('a fallback that is no single char, or no glyph of the font', () => {
+    test('a fallback that is no single char, or no glyph of the font, with a TypeError', () => {
+      expect(() => layoutText(font, 'A', {fallback: '--'})).toThrow(TypeError);
       expect(() => layoutText(font, 'A', {fallback: '--'})).toThrow('layoutText: the fallback "--" is no single char');
+      expect(() => layoutText(font, 'A', {fallback: '?'})).toThrow(TypeError);
       expect(() => layoutText(font, 'A', {fallback: '?'})).toThrow('layoutText: the fallback "?" is no glyph of the font "tiny"');
     });
 

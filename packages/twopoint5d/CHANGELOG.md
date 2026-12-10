@@ -43,6 +43,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `layoutText()` and `writeText()` drop a combining mark or a variation selector — every char of Mn and Me, U+0301, U+20E3, U+FE0F — that the font lacks, instead of drawing it as the `fallback`; a mark the font has is drawn as its glyph (see "Writing text into sprites" in `docs/text.md`)
 - `new ProjectionPlane()` refuses a `THREE.Plane` without `up` with a `TypeError` (see "The projection plane" in `docs/stages.md`)
 - `touch()`, `touchAttributes()` and `touchBuffers()` of `VOBufferGeometry` and `InstancedVOBufferGeometry` — and so of every geometry built on them, `FeatureSpritesGeometry` included — refuse with a `TypeError` what they cannot use, and mark nothing then: an argument that is neither an attribute name nor an object, a name no route of the geometry carries now (that of a pool `detachInstancedPool()` took off included), a usage object with a key other than `static`, `dynamic` and `stream` or a value other than `true`, `false` and `undefined`, and an object of the halves with a key other than `base` and `instanced`. Every argument is checked before any is marked; after `dispose()` a call does nothing and throws nothing (**BREAKING**). See the Migration Guide
+- `layoutText()`, `writeText()` and `rewriteText()` refuse an `align` they do not know and a `fallback` that is no single char or no glyph of the font with a `TypeError` (see "Writing text into sprites" in `docs/text.md`)
+- `new StageArt()` refuses `features` that hold a feature the art brings itself, or one `defineSprite()` refuses, with a `TypeError` — the refusal of `defineSprite()` in its words and as its `cause` (see "Picking and more features" in `docs/stage-art.md`)
 
 ### Deprecated
 

@@ -267,17 +267,17 @@ export function checkStageArt(
     for (const feature of features) {
       const name = isRecord(feature) ? feature['name'] : undefined;
       if (typeof name === 'string' && ART_FEATURE_NAMES.includes(name)) {
-        throw new Error(`${where}: features holds ${describeValue(name)}, which the art brings itself`);
+        throw new TypeError(`${where}: features holds ${describeValue(name)}, which the art brings itself`);
       }
     }
     try {
       stageArtKind(features as readonly SpriteFeature[]);
     } catch (error) {
-      // the kind is built here once, before anything else is: what defineSprite() refuses is passed on in its words
-      throw new (error instanceof Error ? (error.constructor as ErrorConstructor) : Error)(
-        `${where}: features cannot join the features of the art — ${(error as Error).message}`,
-        {cause: error},
-      );
+      // the kind is built here once, before anything else is: what defineSprite() refuses comes out in
+      // its words as a TypeError, as every refusal of the options does, with its own error as the cause
+      throw new TypeError(`${where}: features cannot join the features of the art — ${(error as Error).message}`, {
+        cause: error,
+      });
     }
   }
   const material: unknown = opts.material;

@@ -255,10 +255,10 @@ export class StageArt<Features extends SpriteFeature = never> extends Group {
    *   `ProjectionPlane` nor one of its four descriptions, `only` that names a layer twice, `only`
    *   or a list of files that names more than 8192 layers, `layers` that is no object or holds
    *   options a layer cannot take, `only` or `layers` beside loose layers, loose layers that
-   *   cannot be read, `features` that is no list or holds a feature
-   *   `defineSprite()` refuses — in its words —, a `material` that is no object or sets what is
-   *   the art's own, and a `renderer` that is no renderer. What the art cannot load or read out of
-   *   its source is no refusal but a problem.
+   *   cannot be read, `features` that is no list or holds a feature the art brings itself or one
+   *   `defineSprite()` refuses — in its words, its error the `cause` —, a `material` that is no
+   *   object or sets what is the art's own, and a `renderer` that is no renderer. What the art
+   *   cannot load or read out of its source is no refusal but a problem.
    */
   constructor(source: StageArtSource | Promise<StageArtSource>, options?: StageArtOptions<Features>) {
     super();

@@ -120,7 +120,8 @@ interface StageEntry {
 
 interface ProjectionCache {
   valid: boolean;
-  camera: Camera | undefined;
+  /** the camera of the key, held weakly: a camera the stage gave up is free to be collected while the stage stays registered */
+  camera: WeakRef<Camera> | undefined;
   matrices: Float64Array;
   width: number;
   height: number;
@@ -696,12 +697,9 @@ export class PickRegistry {
     // invalid until the key is taken whole: an enabled() that throws halfway leaves no key that holds
     cache.valid = false;
     const targets = entry.targets;
+    const known = cache.camera?.deref();
     let holds =
-      valid &&
-      cache.camera === camera &&
-      cache.version === this.#version &&
-      cache.width === view.width &&
-      cache.height === view.height;
+      valid && known === camera && cache.version === this.#version && cache.width === view.width && cache.height === view.height;
     if (!holds || cache.enabled.length !== targets.length) {
       holds = false;
       if (cache.enabled.length !== targets.length) {
@@ -747,7 +745,8 @@ export class PickRegistry {
     }
 
     cache.valid = true;
-    cache.camera = camera;
+    // a WeakRef of its own only for another camera: a call under the same camera allocates nothing
+    if (known !== camera) cache.camera = new WeakRef(camera);
     cache.version = this.#version;
     cache.width = view.width;
     cache.height = view.height;
