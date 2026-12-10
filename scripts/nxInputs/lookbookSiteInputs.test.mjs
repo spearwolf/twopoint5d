@@ -60,9 +60,10 @@ it('the README and the changelog the URL contract reads are inputs of lookbook:b
   }
 });
 
-// The modules in `src/site/` import the guide list and the catalog vocabulary from outside the
-// app. The specs of the app replay from the Nx cache as long as their inputs hash the same, so
-// a changed guides.json or vocabulary file has to be an input of `test` and `coverage` too.
+// The modules in `src/site/` import the guide list, the catalog vocabulary and the Markdown
+// fence reader from outside the app. The specs of the app replay from the Nx cache as long as
+// their inputs hash the same, so each of these files has to be an input of `test` and `coverage`
+// too.
 const appDir = path.join(repoRoot, 'apps/lookbook');
 const siteDir = path.join(appDir, 'src/site');
 

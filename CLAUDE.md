@@ -1,7 +1,7 @@
 # CLAUDE.md
 
-[`AGENTS.md`](AGENTS.md) in the repo root is the agent context for this repository, and
-it is short. **Read it before your first edit** — it carries the commands, the project
+[`AGENTS.md`](AGENTS.md) in the repo root is the agent context for this repository.
+**Read it before your first edit** — it carries the commands, the project
 layout and the rules that are not visible in the code. Gemini reads the same file via
 `.gemini/settings.json`; keep repo-wide guidance there rather than here.
 

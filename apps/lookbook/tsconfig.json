@@ -4,10 +4,17 @@
     // Astro runs the TypeScript code itself, nothing is emitted.
     "noEmit": true,
 
+    // The modules under src/site/ import the shared Markdown fence reader from scripts/shared/,
+    // JavaScript with JSDoc types, which the checker reads only with `allowJs`.
+    "allowJs": true,
+
     "paths": {
       "~components/*": ["./src/components/*"],
       "~layouts/*": ["./src/layouts/*"],
       "~demos/*": ["./src/demos/*"]
     }
-  }
+  },
+  // Build output, vendored scripts and the coverage report are no source of the program;
+  // assets-src/tsconfig.json checks the asset generators.
+  "exclude": ["dist", "public", "coverage", "assets-src"]
 }

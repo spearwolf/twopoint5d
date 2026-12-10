@@ -6,22 +6,16 @@ import path from 'node:path';
 import {it} from 'node:test';
 import {findHandRolled, patternsOf} from '../briefingEval/findHandRolled.mjs';
 import {GUIDE_FILES} from '../shared/guideFiles.mjs';
+import {markdownLines} from '../shared/markdownFences.mjs';
 import {catalogDir, readCatalog} from './readCatalog.mjs';
 
 const docsDir = path.resolve(catalogDir, '../docs');
-const CODE_FENCE = /^\s*```(ts|tsx|typescript|js|jsx|javascript|html)\b/;
+const CODE_LANGUAGE = /^(ts|tsx|typescript|js|jsx|javascript|html)\b/;
 
 /** @param {string} markdown @returns {string} the code blocks alone, every other line emptied, so a hit keeps its line */
 function codeOnly(markdown) {
-  let inCode = false;
-  return markdown
-    .split('\n')
-    .map((line) => {
-      if (inCode && /^\s*```\s*$/.test(line)) inCode = false;
-      else if (!inCode && CODE_FENCE.test(line)) inCode = true;
-      else if (inCode) return line;
-      return '';
-    })
+  return markdownLines(markdown.split('\n'))
+    .map(({text, kind, block}) => (kind === 'code' && CODE_LANGUAGE.test(block?.info ?? '') ? text : ''))
     .join('\n');
 }
 

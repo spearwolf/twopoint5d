@@ -1,5 +1,6 @@
 // The fenced code blocks of a Markdown document, read line by line as CommonMark reads them.
-// Every check of the repo that has to tell code from text in Markdown reads it here.
+// Every module of the repo that has to tell code from text in Markdown reads it here — the checks
+// and the site's /llms.txt alike.
 //
 // Backtick and tilde fences count alike, and a fence counts where CommonMark sees one:
 // indented at most three columns past the start of its line or past the content of the list

@@ -76,13 +76,15 @@ All from the repo root. Node `^24.16.0 || >=26.3.0` (no 25.x), pnpm `>=10.22.0` 
   summary. Not part of `pnpm run ci` nor of the CI workflow: timings are not held to a
   limit
 - `pnpm test:scripts` — `node --test` over the helpers of the publish pipeline, the CI
-  cache server, the lock of the local gate, the audit filter of the deploy, the docs' code
-  block check, the Nameable-Types check and the lookbook's preview generator
+  cache server, the lock of the local gate, the audit filter of the deploy, the
+  peer-dependency check, the docs' code block check, the Nameable-Types check, the feature
+  catalog and the agent package, the scanner of the briefing eval and the lookbook's
+  preview generator
   (`scripts/**/*.test.mjs`), plus specs that start `makePackageJson.mjs`,
   `checkPeerDependenciesOnly.mjs`, `checkNameableTypes.mjs`, `nxCacheServer.mjs`,
-  `runExclusive.mjs`, `auditInstalledDependencies.mjs`, `installGitHooks.mjs` and
-  `compareBenchResults.mjs` as child processes, one that holds the hooks under
-  `.githooks/`, one that holds the coverage thresholds of the library to the directories
+  `runExclusive.mjs`, `auditInstalledDependencies.mjs`, `installGitHooks.mjs`,
+  `compareBenchResults.mjs` and `countHandRolled.mjs` as child processes, one that holds
+  the hooks under `.githooks/`, one that holds the coverage thresholds of the library to the directories
   under its `src/`, one that holds the `sideEffects` of the library to the modules that
   run a statement as they load, one that checks the lookbook's vendored `rainbow-line`
   script, one that holds the tags and routes of the lookbook's demo metadata to the
@@ -110,9 +112,11 @@ All from the repo root. Node `^24.16.0 || >=26.3.0` (no 25.x), pnpm `>=10.22.0` 
 - one Vitest file: `pnpm nx test twopoint5d -- src/path/to/file.spec.ts`, in the lookbook
   `pnpm nx test lookbook -- src/demos/utils/checkJson.spec.ts`
 - `pnpm typecheck` — the library *including* its specs, which `pnpm build` skips, plus
-  the lookbook's `.ts` and `.astro` files, the browser tests and the scripts under
-  `scripts/`, both as JavaScript (`checkJs` under the strict root config: a parameter or
-  variable whose type the checker cannot infer carries a JSDoc type), and every code
+  the lookbook's `.ts` and `.astro` files, the browser tests, the scripts under
+  `scripts/` and the asset generators under `apps/lookbook/assets-src/`, the last three as
+  JavaScript (`checkJs` under the strict root config: a parameter or variable whose type
+  the checker cannot infer carries a JSDoc type; the generators without
+  `noUncheckedIndexedAccess`, the reason stands in their `tsconfig.json`), and every code
   block marked `ts check` in the Markdown files; the tests and the blocks are checked
   against the built library
 - `pnpm lookbook` — Astro dev server of the site at <http://localhost:4321/> (the root
@@ -355,8 +359,8 @@ explicit instruction.
   A fence counts where CommonMark sees one: indented at most three columns past
   the start of its line or past the content of its list item; a line indented
   further is code of an indented block and opens no block. The checks of the guides —
-  anchors, links, tables, the changelog — and the link rewrite of the agent package read
-  fences the same way (`scripts/shared/markdownFences.mjs`).
+  anchors, links, tables, the changelog —, the link rewrite of the agent package and the
+  `/llms.txt` of the site read fences the same way (`scripts/shared/markdownFences.mjs`).
 - **One gate per checkout.** Two runs side by side in one checkout — of `pnpm run ci`, of
   `clean`, of a build — delete the `dist/` the other is reading. Nx then records the run
   that broke as failed beside a passing run of the same hash and reports a flaky task

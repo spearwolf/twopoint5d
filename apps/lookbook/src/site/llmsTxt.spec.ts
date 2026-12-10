@@ -49,6 +49,31 @@ describe('llmsTxt()', () => {
     expect(output).toContain('\n### By topic\n');
   });
 
+  it('keeps the lines of a fenced block in a description as they are, a tilde fence included', () => {
+    const text = llmsTxt({
+      summary: 'A summary of the library',
+      capabilities: `# Capabilities of @spearwolf/twopoint5d
+
+## I have …
+
+### Single image
+
+A description with a block:
+
+~~~sh
+# a comment in the block
+## not a heading either
+~~~
+
+- [A thing](https://twopoint5d.dev/atlas/a/b/) · \`catalog/a/b.md\` · \`B\`
+`,
+      guides: [],
+      site: new URL('https://twopoint5d.dev'),
+    });
+    expect(text).toContain('\n~~~sh\n# a comment in the block\n## not a heading either\n~~~\n');
+    expect(text).toContain('\n#### Single image\n');
+  });
+
   it('keeps the unreleased marks', () => {
     expect(output).toContain('`C` · *unreleased*');
   });

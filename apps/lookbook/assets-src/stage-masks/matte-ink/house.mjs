@@ -376,7 +376,7 @@ export async function renderHouse() {
       lum[i] = l;
     }
   }
-  // the glow of the lit window and of the moon spills over what is in front
+  // the glow of the lit window spills over what is in front
   const glow = (/** @type {number} */ x, /** @type {number} */ y) => {
     const dx = x - LIT_WINDOW.x;
     const dy = y - LIT_WINDOW.y;

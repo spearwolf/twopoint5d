@@ -64,8 +64,8 @@ export default defineConfig({
       // The thresholds sit two points under the level measured when they were set — globally
       // and per module, the measured percentage rounded down minus two —, so a regression
       // turns the gate red while a line that moves does not — except `src/sprites/`, which is
-      // held at 100 %: the sprite module was rebuilt with complete coverage as a requirement,
-      // and a line without a test there is a regression, not noise. Every directory under `src/`
+      // held at 100 %: complete coverage is a requirement of the sprite module, so a line without
+      // a test there is a regression, not noise. Every directory under `src/`
       // has an entry here or stands in `exclude`, and
       // `scripts/coverage/libraryCoverageThresholds.test.mjs` holds the list to that.
       thresholds: {

@@ -169,7 +169,11 @@ without `.githooks/` no hook runs at all, the `pre-push` of LFS included.
   every code block marked `ts check` in the tracked Markdown files. The tests and the
   blocks are checked against the built library. The scripts under `scripts/` are checked
   as JavaScript (`checkJs` under the strict root config, `noImplicitAny` and
-  `strictNullChecks` included) by the Nx project `scripts`.
+  `strictNullChecks` included) by the Nx project `scripts`. The asset generators under
+  `apps/lookbook/assets-src/` are checked by the `typecheck` of the lookbook
+  (`assets:check`, `tsc -p assets-src/tsconfig.json`) as JavaScript under the strict root
+  config, without `noUncheckedIndexedAccess`; the reason stands in
+  `apps/lookbook/assets-src/tsconfig.json`.
 - `checkPkgTypes` runs Are-The-Types-Wrong against the built `dist/` with the profile
   `esm-only`: the package is ESM only, so `node10` and a `require` from CommonJS lie
   outside, and every other resolution has to succeed.
@@ -192,27 +196,9 @@ without `.githooks/` no hook runs at all, the `pre-push` of LFS included.
   relative paths and its own `#` subpath imports only. The library reaches its
   consumers with peer dependencies only, and the non-blocking audit step in CI relies on
   that (see below).
-- `test:scripts` runs `node --test` over `scripts/**/*.test.mjs`, the specs of the publish
-  pipeline's helpers and of `makePackageJson.mjs`, `checkPeerDependenciesOnly.mjs` and
-  `checkNameableTypes.mjs` themselves (§4, §6), of the decision whether to publish
-  (`scripts/publishNpmPkg/publishDecision.mjs`), of the CI cache server and its entry
-  script, of the lock of the gate, of the audit filter of the deploy (the filter itself
-  and the script that runs it), of the helpers of the code block check, of its list of
-  tracked Markdown files and of the Nameable-Types check, of the tsconfig reader both
-  share (`scripts/shared/`), of the helpers of the lookbook's preview generator
-  (`scripts/lookbook/demoPreviewConfig.mjs`, `previewServer.mjs`, `webpSize.mjs`), the
-  check that the publish script and its helpers import nothing but Node's built-ins, the
-  check that every tracked Markdown file is an input of `twopoint5d-testing:typecheck`,
-  the check that every file git tracks under `packages/twopoint5d/src/` is an input of the
-  library's `test`, `coverage` and `allocations`, the check that every capitalised tag of
-  the lookbook demos names an export of the library, the check that the lookbook serves
-  the script `RainbowLine` loads at runtime, the check of the lookbook's preview images
-  against its demos, their ids and the size of the card, the check of the view-transition
-  names of the lookbook's navbar against its two pages and the stylesheets, the check of
-  the library's coverage thresholds against the directories of its modules, the check of
-  the library's `sideEffects` against the modules that run a statement as they load, the
-  specs of the script that sets up the Git hooks, together with the hook files, and of the
-  comparison of two benchmark reports.
+- `test:scripts` runs `node --test` over `scripts/**/*.test.mjs`: the specs of the helpers
+  and entry points under `scripts/` and the specs that hold files, configs and Nx inputs of
+  the repo to each other. §6 lists them.
 - `test:coverage` runs the library's Vitest project `specs` once, with coverage, against
   the thresholds in `packages/twopoint5d/vite.config.ts`. `test:ci` is not part of the
   gate: it runs every spec without coverage. The thresholds sit two points under the level
@@ -224,8 +210,8 @@ without `.githooks/` no hook runs at all, the `pre-push` of LFS included.
   `test:coverage` runs the specs of the lookbook as well, against the thresholds in
   `apps/lookbook/vitest.config.ts`, set by the same rule.
   `src/sprites/**` is the exception and stands at 100 % for statements, branches,
-  functions and lines: the sprite module was rebuilt with complete coverage as a
-  requirement, and a line without a test there is a regression, not noise.
+  functions and lines: complete coverage is a requirement of the sprite module, so a line
+  without a test there is a regression, not noise.
   `src/display/Stylesheets.ts` is not counted: it writes into a real `CSSStyleSheet`,
   which the specs, run under Node without a DOM, do not have, and the browser suite
   covers it.
@@ -291,8 +277,8 @@ after the capitalized product and the backend). Left to themselves the browsers 
 by machine: headless Chromium has `navigator.gpu` but finds no adapter without
 `--enable-unsafe-webgpu`, and headless Firefox has no `navigator.gpu` at all (measured
 with Playwright 1.65.0, Chromium 158 and Firefox 159, on Linux). So both would end up on
-WebGL2, and WebGPU would go untested. Now an init script of each launcher sets the backend
-before the page loads: for WebGL2 it takes `navigator.gpu` away, and three falls back as
+WebGL2, and WebGPU would go untested. An init script of each launcher therefore sets the
+backend before the page loads: for WebGL2 it takes `navigator.gpu` away, and three falls back as
 it does for a user without WebGPU. Chromium WebGPU runs on SwiftShader, the software
 adapter Chromium ships, with its compositor on SwiftShader as well
 (`--use-angle=swiftshader`, and on Linux through Vulkan:
@@ -665,10 +651,11 @@ wait two seconds at most, the first one with a warning on the console when it ru
 Firefox 155 under WebGPU needs the frames to keep drawing for the tests that follow.
 
 The helpers of the publish pipeline, the CI cache server, the lock of the local gate,
-the code block check, the Nameable-Types check and the preview generator of the
-lookbook run under `node --test` (`pnpm test:scripts`), and nine more specs share
-that run. The Nx project `scripts` has no `test` target, so `pnpm test` leaves all of
-them out. The nine are:
+the audit filter of the deploy, the peer-dependency check, the code block check, the
+Nameable-Types check, the feature catalog and the agent package, the scanner of the
+briefing eval and the preview generator of the lookbook run under `node --test`
+(`pnpm test:scripts`), and more specs share that run. The Nx project `scripts` has no
+`test` target, so `pnpm test` leaves all of them out. These are:
 
 - `scripts/lookbook/rainbowLineScript.test.mjs` holds `apps/lookbook/public/js/` to the
   script `@spearwolf/astro-rainbow-line` loads at runtime. Nothing in the repo
@@ -694,6 +681,9 @@ them out. The nine are:
 - `scripts/publishNpmPkg/builtinImportsOnly.test.mjs` holds `publishNpmPkg.mjs` and its
   helpers to imports of Node's built-ins and of each other, because the publish job of
   the deploy installs nothing (§4).
+- `scripts/ci/installGitHooks/installGitHooks.test.mjs` holds, beside the script that
+  sets `core.hooksPath`, `.githooks/` to the `pre-commit` hook and the four hooks of Git
+  LFS, all executable.
 - `scripts/coverage/libraryCoverageThresholds.test.mjs` imports
   `packages/twopoint5d/vite.config.ts`, whose types Node strips, and holds the coverage
   thresholds to the directories under `src/`.
@@ -706,18 +696,47 @@ them out. The nine are:
   within `dist/`, and `sideEffects` is not rewritten (§4). An entry that matches a module
   without such a statement under either path fails, a glob wide enough to take in its
   neighbours among them.
+- `scripts/catalog/catalog.test.mjs` holds the feature catalog under
+  `packages/twopoint5d/catalog/` to the library's exports, the lookbook demos, the guides
+  and the changelog; the catalog is data that no compiler reads.
+- `scripts/catalog/handRolledGuides.test.mjs` holds the `handRolled` patterns of the
+  catalog off the code the guides recommend: a pattern that hit it would count the use of
+  the library as code written by hand.
+- `scripts/agentPackage/skill.test.mjs` holds the skill `using-twopoint5d` to the form of
+  a folder that is installed on its own: its frontmatter and length, links that stay in
+  the folder or are `https` URLs, and atlas and docs links that name an entry of the
+  catalog or a heading of a guide.
+- `scripts/docs/guideLinks.test.mjs` and `scripts/docs/guideTables.test.mjs` test their
+  checkers and hold the guides under `packages/twopoint5d/docs/` to their links and to the
+  cells of their tables; neither Biome nor a build reads Markdown for that.
+- `scripts/lookbook/siteBase.test.mjs` holds the pages and URLs of the lookbook to a site
+  served from the root, and the origin of the site's config to the one the package links;
+  a path written by hand builds fine and breaks only where it is followed.
+- `scripts/lookbook/landingStills.test.mjs` holds the stills of the landing page to the
+  `<img>` elements that show them, each at `STILL_SCALE` times the CSS size of its
+  `<img>`, and tests the helpers of their generator.
+- `scripts/nxInputs/agentPackageInputs.test.mjs` runs git and Nx: it holds the inputs of
+  `twopoint5d:build` to every file the agent package is made of, so that the Nx cache
+  replays no outdated package.
+- `scripts/nxInputs/lookbookSiteInputs.test.mjs` runs git and Nx as well: it holds the
+  inputs of `lookbook:build` and `lookbook:typecheck` to the tracked guides and catalog
+  files, those of `build` to the README and the changelog the URL contract reads, and
+  those of `test` and `coverage` to the files the modules under `src/site/` import from
+  outside the app.
 
-Eight specs start a script itself, as a child process: `makePackageJson.mjs` in a throwaway
+These specs start a script itself, as a child process: `makePackageJson.mjs` in a throwaway
 project directory, `checkPeerDependenciesOnly.mjs` against a throwaway manifest,
 `checkNameableTypes.mjs` against throwaway declaration files,
 `scripts/ci/nxCacheServer.mjs` with a command line it refuses,
 a `--dir` it cannot create and a port it cannot listen on,
 `scripts/ci/runExclusive.mjs` around Node one-liners and a throwaway lock,
 `scripts/ci/auditInstalledDependencies.mjs` against throwaway reports,
-`scripts/ci/installGitHooks.mjs` in throwaway repositories and
-`scripts/ci/compareBenchResults.mjs` against throwaway reports, because their
-exit codes, their messages and the manifest the first one does not write are wiring that
-no helper test sees. No spec runs `publishNpmPkg.mjs`, which queries the registry as soon
+`scripts/ci/installGitHooks.mjs` in throwaway repositories,
+`scripts/ci/compareBenchResults.mjs` against throwaway reports and
+`scripts/briefingEval/countHandRolled.mjs` over a throwaway directory of a consumer,
+because their exit
+codes, their messages and the manifest the first one does not write are wiring that no
+helper test sees. No spec runs `publishNpmPkg.mjs`, which queries the registry as soon
 as its arguments fit; `decidePublish()` carries its decision and `publishArguments()` its
 arguments, and their spec covers both. No spec runs `checkDocSnippets.mjs`, which reads
 git and the file system.

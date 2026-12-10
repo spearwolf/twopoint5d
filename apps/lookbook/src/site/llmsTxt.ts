@@ -1,6 +1,8 @@
 // The /llms.txt of the site, in the layout of llmstxt.org: a title, a summary, a few lines of
 // detail and sections of links. The capability map of the library is its last section.
 
+import {markdownLines} from '../../../../scripts/shared/markdownFences.mjs';
+
 export interface LlmsTxtInput {
   /** The one-line summary of the library: the `description` of its package.json. */
   summary: string;
@@ -12,17 +14,18 @@ export interface LlmsTxtInput {
   site: URL;
 }
 
-/** The capability map below an `## Capabilities` heading: its H1 dropped, every other heading one level deeper. */
+/**
+ * The capability map below an `## Capabilities` heading: its H1 dropped, every other heading one level deeper.
+ * Code in a fence stays as it is, read as every Markdown check of the repo reads it (`scripts/shared/markdownFences.mjs`).
+ */
 const embedCapabilities = (capabilities: string): string => {
-  let fence = false;
   const lines: string[] = [];
-  for (const line of capabilities.split('\n')) {
-    if (line.startsWith('```')) fence = !fence;
-    if (!fence && /^#{1,5} /.test(line)) {
-      if (line.startsWith('# ')) continue;
-      lines.push(`#${line}`);
+  for (const {text, kind} of markdownLines(capabilities.split('\n'))) {
+    if (kind === 'text' && /^#{1,5} /.test(text)) {
+      if (text.startsWith('# ')) continue;
+      lines.push(`#${text}`);
     } else {
-      lines.push(line);
+      lines.push(text);
     }
   }
   return lines.join('\n').replace(/^\n+/, '').trimEnd();

@@ -27,6 +27,7 @@
         "{workspaceRoot}/packages/twopoint5d/docs/guides.json",
         "{workspaceRoot}/packages/twopoint5d/docs/images/**/*",
         "{workspaceRoot}/packages/twopoint5d/catalog/**/*",
+        "{workspaceRoot}/scripts/shared/markdownFences.mjs",
         {"dependentTasksOutputFiles": "**/*", "transitive": true}
       ]
     },
@@ -39,6 +40,7 @@
         "{workspaceRoot}/packages/twopoint5d/catalog/**/*",
         "{workspaceRoot}/packages/twopoint5d/README-pkg.md",
         "{workspaceRoot}/packages/twopoint5d/CHANGELOG.md",
+        "{workspaceRoot}/scripts/shared/markdownFences.mjs",
         {"dependentTasksOutputFiles": "**/*", "transitive": true}
       ]
     },
@@ -50,6 +52,7 @@
         "{workspaceRoot}/packages/twopoint5d/docs/guides.json",
         "{workspaceRoot}/packages/twopoint5d/catalog/kinds.yaml",
         "{workspaceRoot}/packages/twopoint5d/catalog/topics.yaml",
+        "{workspaceRoot}/scripts/shared/markdownFences.mjs",
         {"dependentTasksOutputFiles": "**/*", "transitive": true}
       ]
     },
@@ -63,6 +66,7 @@
         "{workspaceRoot}/packages/twopoint5d/docs/guides.json",
         "{workspaceRoot}/packages/twopoint5d/catalog/kinds.yaml",
         "{workspaceRoot}/packages/twopoint5d/catalog/topics.yaml",
+        "{workspaceRoot}/scripts/shared/markdownFences.mjs",
         {"dependentTasksOutputFiles": "**/*", "transitive": true}
       ],
       "outputs": ["{projectRoot}/coverage"]
