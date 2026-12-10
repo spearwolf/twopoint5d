@@ -37,7 +37,8 @@ const git = (/** @type {string[]} */ ...args) => {
   return result.stdout.trim();
 };
 
-const install = (cwd = dir) => spawnSync(process.execPath, [script], {cwd, env, encoding: 'utf8', timeout: 10_000});
+const install = (cwd = dir, /** @type {NodeJS.ProcessEnv} */ extra = {}) =>
+  spawnSync(process.execPath, [script], {cwd, env: {...env, ...extra}, encoding: 'utf8', timeout: 10_000});
 
 const hooksPath = () => git('config', '--local', '--get', 'core.hooksPath');
 
@@ -125,6 +126,76 @@ describe('installGitHooks.mjs', () => {
     assert.equal(status, 0, stderr);
     assert.equal(hooksPath(), '.githooks');
     assert.equal(stderr, '');
+  });
+
+  it("leaves a core.hooksPath of the worktree's config as it is, sets no local one, and names it", () => {
+    git('init', '-q');
+    git('config', 'extensions.worktreeConfig', 'true');
+    git('config', '--worktree', 'core.hooksPath', 'worktree-hooks');
+    const {status, stdout, stderr} = install();
+    assert.equal(status, 0, stderr);
+    assert.equal(stdout, '');
+    assert.match(stderr, /"worktree-hooks" in the worktree Git config/);
+    assert.match(stderr, /git config --worktree core\.hooksPath \.githooks/);
+    // status 1: the key is not set, and a local value would not win over the worktree's anyway
+    assert.equal(spawnSync('git', ['config', '--local', '--get', 'core.hooksPath'], {cwd: dir, env, encoding: 'utf8'}).status, 1);
+  });
+
+  it('says nothing on stderr of a global core.hooksPath that is .githooks as well', () => {
+    fs.writeFileSync(globalConfig, '[core]\n\thooksPath = .githooks\n');
+    git('init', '-q');
+    const {status, stderr} = install();
+    assert.equal(status, 0, stderr);
+    assert.equal(hooksPath(), '.githooks');
+    assert.equal(stderr, '');
+  });
+
+  it('counts no core.hooksPath of the command line that runs the install, which holds for that run alone', () => {
+    git('init', '-q');
+    const {status, stderr} = install(dir, {
+      GIT_CONFIG_COUNT: '1',
+      GIT_CONFIG_KEY_0: 'core.hooksPath',
+      GIT_CONFIG_VALUE_0: path.join(dir, 'run-hooks'),
+    });
+    assert.equal(status, 0, stderr);
+    assert.equal(hooksPath(), '.githooks');
+    assert.equal(stderr, '');
+  });
+
+  it('says nothing on stderr of a file in .git/hooks that is not executable, which Git passes over', () => {
+    git('init', '-q');
+    fs.writeFileSync(path.join(dir, '.git', 'hooks', 'pre-commit'), '#!/bin/sh\nexit 0\n', {mode: 0o644});
+    const {status, stderr} = install();
+    assert.equal(status, 0, stderr);
+    assert.equal(hooksPath(), '.githooks');
+    assert.equal(stderr, '');
+  });
+
+  it('says nothing on stderr of an empty global core.hooksPath, under which Git runs no hook', () => {
+    fs.writeFileSync(globalConfig, '[core]\n\thooksPath =\n');
+    git('init', '-q');
+    const {status, stderr} = install();
+    assert.equal(status, 0, stderr);
+    assert.equal(hooksPath(), '.githooks');
+    assert.equal(stderr, '');
+  });
+
+  it('counts no empty core.hooksPath of the command line that runs the install either', () => {
+    git('init', '-q');
+    const {status, stderr} = install(dir, {GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'core.hooksPath', GIT_CONFIG_VALUE_0: ''});
+    assert.equal(status, 0, stderr);
+    assert.equal(hooksPath(), '.githooks');
+    assert.equal(stderr, '');
+  });
+
+  it("leaves an empty core.hooksPath of the repository's config as it is and names it", () => {
+    git('init', '-q');
+    git('config', '--local', 'core.hooksPath', '');
+    const {status, stderr} = install();
+    assert.equal(status, 0, stderr);
+    assert.equal(hooksPath(), '');
+    assert.match(stderr, /core\.hooksPath is "" in the local Git config/);
+    assert.match(stderr, /git config --local core\.hooksPath \.githooks/);
   });
 });
 

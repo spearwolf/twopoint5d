@@ -69,7 +69,6 @@ describe('readTargetPixels()', function () {
       thrown = error;
     }
     assert.instanceOf(thrown, Error, 'the rejection');
-    expect(thrown, 'the rejection').to.be.instanceOf(Error);
     expect(thrown.message).to.match(/^readTargetPixels\(\): /);
     expect(thrown.message).to.include('50 × 50').and.include('12800').and.include('10000');
   });
@@ -82,7 +81,6 @@ describe('readTargetPixels()', function () {
       thrown = error;
     }
     assert.instanceOf(thrown, Error, 'the rejection');
-    expect(thrown, 'the rejection').to.be.instanceOf(Error);
     expect(thrown.message)
       .to.match(/^readTargetPixels\(\): /)
       .and.include('Uint16Array');

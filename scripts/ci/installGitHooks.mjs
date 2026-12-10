@@ -2,9 +2,13 @@
 // Git LFS, which a core.hooksPath would switch off otherwise. Runs as the `prepare` of the
 // workspace root, with every `pnpm install`, in the current directory, and sets nothing unless
 // that directory is the top of its Git work tree — an archive unpacked inside another repository
-// is not. Where it sets core.hooksPath, it names on stderr the hooks this switches off: those of a
-// core.hooksPath of the global or system config, or else the repository's own in .git/hooks,
-// the samples and copies of the hooks of .githooks/ left out.
+// is not. A core.hooksPath of the repository's or the worktree's own config stays as it is, named
+// on stderr where it is not .githooks; one of the command line that runs the install holds for
+// that run alone and counts for nothing. Where it sets core.hooksPath, it names on stderr the
+// hooks this switches off: those of a core.hooksPath of the global or system config that is
+// neither .githooks nor empty — under an empty one Git runs no hook —, or, where none is set,
+// those Git runs in the repository's own .git/hooks — executable, no sample, no copy of a hook of
+// .githooks/.
 //
 //   node scripts/ci/installGitHooks.mjs
 //
@@ -31,31 +35,63 @@ function topOfWorkTree() {
 }
 
 /**
- * The core.hooksPath of the given scope of the Git config, or the one in effect without a
- * scope; `undefined` when none is set.
- * @param {...string} scope
+ * The core.hooksPath that lasts beyond this run, read as Git reads a path (`~/` expanded), with
+ * the scope of the Git config it comes from — `system`, `global`, `local` or `worktree`, as
+ * `git config --show-scope` names them; `undefined` where none is set. A value of the command
+ * line (`git -c`, GIT_CONFIG_COUNT) comes from the process that runs the install, holds for that
+ * process alone, and is left out.
  */
-function hooksPath(...scope) {
+function lastingHooksPath() {
   try {
-    return git('config', ...scope, '--get', 'core.hooksPath');
+    // scope and value of every value, each ended by a NUL, in the order Git reads them: the last
+    // one wins. A value may be empty, and git() trims no NUL
+    const fields = git('config', '--show-scope', '-z', '--type=path', '--get-all', 'core.hooksPath').split('\0');
+    let lasting;
+    for (let i = 0; i + 1 < fields.length; i += 2) {
+      const scope = /** @type {string} */ (fields[i]);
+      if (scope !== 'command') lasting = {scope, value: /** @type {string} */ (fields[i + 1])};
+    }
+    return lasting;
   } catch (error) {
-    // `git config --get` exits with 1 for a key that is not set
+    // `git config --get-all` exits with 1 for a key that is not set
     if (/** @type {{status?: number}} */ (error).status === 1) return undefined;
     throw error;
   }
 }
 
 /**
- * The hooks in the repository's own hooks directory that a core.hooksPath switches off: no
- * sample, which runs never, and no copy of a hook of .githooks/, which runs on from there.
+ * Whether `value`, a core.hooksPath, is the .githooks/ of this work tree: Git takes a relative
+ * path from the top of the work tree, which is the current directory here.
+ * @param {string} value
+ */
+const isOurs = (value) => path.resolve(value) === path.resolve(HOOKS_PATH);
+
+/**
+ * Whether Git runs `file` as a hook: an executable file, or a link to one. Git asks access() for
+ * X_OK and passes over a hook that is not executable.
+ * @param {string} file
+ */
+function runsAsHook(file) {
+  try {
+    fs.accessSync(file, fs.constants.X_OK);
+    return fs.statSync(file).isFile();
+  } catch {
+    // no such file, a link to nothing, or a file that is not executable
+    return false;
+  }
+}
+
+/**
+ * The hooks in the repository's own hooks directory that a core.hooksPath switches off: those Git
+ * runs there — no sample, which runs never, nothing that is not executable — and no copy of a hook
+ * of .githooks/, which runs on from there.
  */
 function ownHooks() {
   const hooksDir = path.resolve(git('rev-parse', '--git-common-dir'), 'hooks');
   if (!fs.existsSync(hooksDir)) return {hooksDir, names: []};
   const names = fs
     .readdirSync(hooksDir)
-    // statSync follows a link, as Git does: a linked hook runs, a link to nothing does not
-    .filter((name) => !name.endsWith('.sample') && fs.statSync(path.join(hooksDir, name), {throwIfNoEntry: false})?.isFile())
+    .filter((name) => !name.endsWith('.sample') && runsAsHook(path.join(hooksDir, name)))
     .filter((name) => {
       const ours = path.join(HOOKS_PATH, name);
       return !(fs.existsSync(ours) && fs.readFileSync(ours).equals(fs.readFileSync(path.join(hooksDir, name))));
@@ -71,26 +107,27 @@ if (top === undefined) {
   console.log(`installGitHooks: ${process.cwd()} is not the top of its Git work tree, no hooks to set up`);
 } else {
   try {
-    const current = hooksPath('--local');
-    if (current === undefined) {
-      // no local value, so one in effect comes from another level of the config
-      const other = hooksPath();
-      const own = other === undefined ? ownHooks() : undefined;
+    const lasting = lastingHooksPath();
+    if (lasting === undefined || lasting.scope === 'global' || lasting.scope === 'system') {
+      // none of the checkout's own: the local value takes the place of the one set, or of .git/hooks
+      const own = lasting === undefined ? ownHooks() : undefined;
       git('config', '--local', 'core.hooksPath', HOOKS_PATH);
       console.log(`installGitHooks: core.hooksPath set to ${HOOKS_PATH}`);
-      if (other !== undefined) {
+      // an empty value names no hooks: Git runs none under it
+      if (lasting?.value && !isOurs(lasting.value)) {
         console.error(
-          `installGitHooks: the local core.hooksPath takes the place of ${JSON.stringify(other)} from the global or system Git config, so the hooks there stay off in this repository`,
+          `installGitHooks: the local core.hooksPath takes the place of ${JSON.stringify(lasting.value)} from the ${lasting.scope} Git config, so the hooks there stay off in this repository`,
         );
       } else if (own !== undefined && own.names.length > 0) {
         console.error(
           `installGitHooks: core.hooksPath switches off the hooks in ${own.hooksDir}: ${own.names.join(', ')} — move them to ${HOOKS_PATH}/ to keep them`,
         );
       }
-    } else if (current !== HOOKS_PATH) {
+    } else if (!isOurs(lasting.value)) {
+      // the checkout's own value stays, and a local one would not win over one of the worktree
       console.error(
-        `installGitHooks: core.hooksPath is ${JSON.stringify(current)}, so the hooks under ${HOOKS_PATH} stay off; ` +
-          `run git config core.hooksPath ${HOOKS_PATH} to use them`,
+        `installGitHooks: core.hooksPath is ${JSON.stringify(lasting.value)} in the ${lasting.scope} Git config, so the hooks under ${HOOKS_PATH} stay off; ` +
+          `run git config --${lasting.scope} core.hooksPath ${HOOKS_PATH} to use them`,
       );
     }
   } catch (error) {

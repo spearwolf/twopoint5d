@@ -161,10 +161,10 @@ explicit instruction.
 - **Imports.** Relative imports carry the `.js` suffix (NodeNext) even though the
   sources are `.ts`. Types use `import type` — lint enforces it.
 - **Code that runs as a module loads.** A statement at the top level of a module under
-  `packages/twopoint5d/src`, outside any declaration — an import of a module alone
-  (`import './x.js'`) counts as one —, needs the module in `sideEffects` of
+  `packages/twopoint5d/src`, outside any declaration, needs the module in `sideEffects` of
   `packages/twopoint5d/package.json` as `**/<dir>/<Module>.js`: a bundler leaves out a module
-  none of whose exports a bundle uses, and the statement with it.
+  none of whose exports a bundle uses, and the statement with it. An import of a module alone
+  (`import './x.js'`) is such a statement, since it runs that module.
   `scripts/sideEffects/librarySideEffects.test.mjs` fails on such a module missing from the
   list, on an entry that names none and on one that also matches a module without such a
   statement. Wiring that other modules rely on stands as a statement of its own, never inside

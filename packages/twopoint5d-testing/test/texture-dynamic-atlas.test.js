@@ -9,6 +9,7 @@ import {
   renderToPixels,
   rgbAt,
   spawnSprite,
+  valueAt,
 } from './helpers/fixtures.js';
 
 /** @import {DynamicAtlasContext, SpriteKindApiOf, TextureAtlasFrame} from '@spearwolf/twopoint5d' */
@@ -361,8 +362,8 @@ describe('texture — DynamicAtlas', function () {
     expect(frame.data.frame).to.deep.equal({x: 3, y: 3, w: 2, h: 2});
 
     const {data} = atlas.context.getImageData(0, 0, 16, 16);
-    const alphaAt = (/** @type {number} */ x, /** @type {number} */ y) => data[(y * 16 + x) * 4 + 3];
-    const redAt = (/** @type {number} */ x, /** @type {number} */ y) => data[(y * 16 + x) * 4];
+    const alphaAt = (/** @type {number} */ x, /** @type {number} */ y) => valueAt(data, (y * 16 + x) * 4 + 3);
+    const redAt = (/** @type {number} */ x, /** @type {number} */ y) => valueAt(data, (y * 16 + x) * 4);
 
     // the cell runs from 1 to 6 on both axes: the frame at 3 … 4, its extruded edges around it
     /** @type {[number, number][]} */
@@ -437,7 +438,6 @@ describe('texture — DynamicAtlas', function () {
       refused = caught;
     }
     assert.instanceOf(refused, Error, 'add() of a broken image without a size throws');
-    expect(refused, 'add() of a broken image without a size throws').to.be.an.instanceOf(Error);
     expect(refused.name).to.equal('Error');
     expect(refused.message).to.contain('has no natural size');
     expect(atlas.atlas.size).to.equal(0);
@@ -449,7 +449,6 @@ describe('texture — DynamicAtlas', function () {
       error = caught;
     }
     assert.instanceOf(error, Error, 'add() of a broken image throws');
-    expect(error, 'add() of a broken image throws').to.be.an.instanceOf(Error);
     expect(error.name).to.equal('InvalidStateError');
     expect(atlas.atlas.size).to.equal(0);
 

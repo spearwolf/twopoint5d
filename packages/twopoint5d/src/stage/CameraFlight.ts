@@ -31,7 +31,8 @@ export interface CameraFlightOptions {
    * one world into the other; the scale carries the position, near, far, the focus and the height of
    * an orthographic view. A frame in which they stand without a scale between them, or mirrored
    * against each other, carries the shot as they stood in the last frame with a usable one, and the
-   * flight warns once. Default: the two worlds share their coordinates.
+   * flight warns once. Where the scale between them becomes uneven in the flight, the mean of its
+   * three axes counts. Default: the two worlds share their coordinates.
    */
   anchors?: readonly [Object3D, Object3D];
   /**
