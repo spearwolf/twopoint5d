@@ -208,6 +208,23 @@ describe('CameraBasedVisibility', () => {
       expect(visibility.computeVisibleTiles([], [0, 0], tileCoords, matrixWorld)).toBeUndefined();
     });
 
+    test('a call without a camera leaves the last result standing: with the camera back, the tiles of that result get it handed back as it stands', () => {
+      const camera = makeTopDownCamera();
+      visibility = new CameraBasedVisibility(camera);
+      const first = visibility.computeVisibleTiles([], [0, 0], tileCoords, matrixWorld)!;
+      const serial = visibility.serial;
+
+      visibility.camera = undefined;
+      expect(visibility.computeVisibleTiles(first.tiles, [0, 0], tileCoords, matrixWorld)).toBeUndefined();
+
+      visibility.camera = camera;
+      const back = visibility.computeVisibleTiles(first.tiles, [0, 0], tileCoords, matrixWorld)!;
+
+      expect(back).toBe(first);
+      expect(back.createTiles).toBeUndefined();
+      expect(visibility.serial).toBe(serial);
+    });
+
     test('returns a visible-tiles result with non-empty tiles when the camera looks at the plane', () => {
       visibility = new CameraBasedVisibility(makeTopDownCamera());
 
@@ -268,6 +285,24 @@ describe('CameraBasedVisibility', () => {
 
       expect(second.tiles).toHaveLength(0);
       expect(ids(second.removeTiles)).toEqual(before);
+    });
+
+    test('a camera that turns away from the plane writes the result object of the recomputation before again, with nothing to create or to reuse, no offset and no translate, and changed false while the grid stands', () => {
+      visibility = new CameraBasedVisibility(makeTopDownCamera());
+      const first = visibility.computeVisibleTiles([], [0, 0], tileCoords, matrixWorld)!;
+      const firstTiles = first.tiles;
+
+      visibility.camera = makeOrthoCameraLookingHorizontally();
+      const away = visibility.computeVisibleTiles(first.tiles, [0, 0], tileCoords, matrixWorld)!;
+
+      expect(away).toBe(first);
+      expect(away.tiles).toBe(firstTiles);
+      expect(away.createTiles).toBeUndefined();
+      expect(away.reuseTiles).toBeUndefined();
+      expect(away.offset).toBeUndefined();
+      expect(away.translate).toBeUndefined();
+      expect(away.changed).toBe(false);
+      expect(away.serial).toBe(visibility.serial);
     });
 
     test('gives a tile that comes back after the camera looked past the plane a Map2DTileCoords of its own', () => {
@@ -366,6 +401,19 @@ describe('CameraBasedVisibility', () => {
       expect(result!.removeTiles).toEqual(previous);
     });
 
+    test('a first recomputation in which the camera looks past the plane says changed, with the tiles it was handed in removeTiles', () => {
+      const seeder = new CameraBasedVisibility(makeTopDownCamera());
+      const seed = seeder.computeVisibleTiles([], [0, 0], new Map2DTileCoordsUtil(100, 100), new Matrix4())!;
+      const previous = seed.tiles;
+      expect(previous.length).toBeGreaterThan(0);
+
+      visibility = new CameraBasedVisibility(makeOrthoCameraLookingHorizontally());
+      const result = visibility.computeVisibleTiles(previous, [0, 0], tileCoords, new Matrix4())!;
+
+      expect(result.changed).toBe(true);
+      expect(result.removeTiles).toEqual(previous);
+    });
+
     test('empties visibles when the camera turns away from the plane', () => {
       visibility = new CameraBasedVisibility(makeTopDownCamera());
 
@@ -391,6 +439,17 @@ describe('CameraBasedVisibility', () => {
       expect(second.createTiles).toBeUndefined();
       expect(second.removeTiles).toBeUndefined();
       expect(second.reuseTiles).toBe(tilesRef);
+    });
+
+    test('the result handed back as it stands says changed false, after a first result that said true', () => {
+      visibility = new CameraBasedVisibility(makeTopDownCamera());
+      const first = visibility.computeVisibleTiles([], [0, 0], tileCoords, matrixWorld)!;
+      expect(first.changed, 'the first result').toBe(true);
+
+      const second = visibility.computeVisibleTiles(first.tiles, [0, 0], tileCoords, matrixWorld)!;
+
+      expect(second).toBe(first);
+      expect(second.changed).toBe(false);
     });
 
     describe('hands its last result back only for the tiles list of that result', () => {
@@ -441,6 +500,15 @@ describe('CameraBasedVisibility', () => {
         const second = visibility.computeVisibleTiles([tile], [0, 0], tileCoords, matrixWorld);
 
         expect(second?.removeTiles).toEqual([tile]);
+      });
+
+      test('after an undefined answer an empty list gets undefined again, and the serial stands', () => {
+        visibility = new CameraBasedVisibility(makeOrthoCameraLookingHorizontally());
+        expect(visibility.computeVisibleTiles([], [0, 0], tileCoords, matrixWorld)).toBeUndefined();
+        const serial = visibility.serial;
+
+        expect(visibility.computeVisibleTiles([], [0, 0], tileCoords, matrixWorld)).toBeUndefined();
+        expect(visibility.serial).toBe(serial);
       });
     });
 

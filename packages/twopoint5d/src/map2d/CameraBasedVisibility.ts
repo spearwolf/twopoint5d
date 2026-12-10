@@ -22,6 +22,7 @@ import {
 } from './NearestFirstTileSearch.js';
 import {type PooledTileBox, TileSlotPool} from './TileSlotPool.js';
 import type {IMap2DTileCoords, IMap2DVisibilitor, IMap2DVisibleTiles} from './types.js';
+import {VisibleTilesResult} from './VisibleTilesResult.js';
 
 export interface TileBox {
   /**
@@ -435,7 +436,6 @@ export class CameraBasedVisibility implements IMap2DVisibilitor {
   get visibles(): readonly TileBox[] {
     return this.#visibles;
   }
-  #visibleTiles?: IMap2DVisibleTiles;
   #serial = 0;
 
   /**
@@ -456,7 +456,7 @@ export class CameraBasedVisibility implements IMap2DVisibilitor {
   // `depth`, `frustumBoxScale` and `maxVisibleTiles` as the running recomputation reads them,
   // and the height range of the view frustum along the normal of the map plane, in the local
   // space of the map node — what the frustum boxes are cut to —, at the `VIEW_…` indices of
-  // `NearestFirstTileSearch.ts`. `#findVisibleTiles()` writes the first three before the search,
+  // `NearestFirstTileSearch.ts`. `#prepareFrustumTest()` writes the first three before the search,
   // `#findPointsOnPlaneThatAreInViewFrustum()` the height range. A typed array for the reason
   // `#seenScalars` is one.
   readonly #viewScalars = new Float64Array(VIEW_SCALARS);
@@ -474,14 +474,8 @@ export class CameraBasedVisibility implements IMap2DVisibilitor {
   readonly #hullPoints: TilePoint[] = [];
   readonly #hull: TilePoint[] = [];
 
-  // The lists and the object a recomputation hands out, written again by the next one, as
-  // `IMap2DVisibleTiles` allows. A recomputation writes the lists here and never through
-  // `#result`: the cache path puts `tiles` into `#result.reuseTiles`.
-  readonly #tiles: IMap2DTileCoords[] = [];
-  readonly #reuseTiles: IMap2DTileCoords[] = [];
-  readonly #createTiles: IMap2DTileCoords[] = [];
-  readonly #removeTiles: IMap2DTileCoords[] = [];
-  readonly #result: IMap2DVisibleTiles = {tiles: this.#tiles};
+  // the lists and the object a call hands out, written again by the next one
+  readonly #result = new VisibleTilesResult();
 
   // Snapshot of the tile-grid parameters that drive `tile.coords`. It answers whether the grid
   // of the current run differs from the one before — the question `#placeTile()` hangs on — and
@@ -622,23 +616,32 @@ export class CameraBasedVisibility implements IMap2DVisibilitor {
     // class reads none of them.
     this.camera.updateWorldMatrix(true, false);
 
+    const result = this.#result;
     // the result stands only for the list it gave out as `tiles` — and `undefined` only for an empty
     // list: any other list can hold tiles that fall out, and those have to go out in `removeTiles`
     if (
       !this.#dependenciesChanged(matrixWorld) &&
-      (this.#visibleTiles === undefined ? previousTiles.length === 0 : previousTiles === this.#visibleTiles.tiles)
+      (result.stands ? result.isTilesOfLast(previousTiles) : previousTiles.length === 0)
     ) {
-      if (this.#visibleTiles) {
-        this.#visibleTiles.createTiles = undefined;
-        this.#visibleTiles.reuseTiles = this.#visibleTiles.tiles;
-        this.#visibleTiles.removeTiles = undefined;
-        this.#visibleTiles.changed = false;
-      }
-      return this.#visibleTiles;
+      return result.serveFromCache();
     }
 
     this.#serial += 1;
+    const changed = this.#beginRecomputation(matrixWorld);
+    const hitCount = this.#findPointsOnPlaneThatAreInViewFrustum();
+    this.#writePointOnPlane(hitCount);
+    if (hitCount === 0) return this.#emptyResult(previousTiles, changed);
 
+    this.#placeProbesOnMap(hitCount);
+    return this.#findVisibleTiles(previousTiles, hitCount, changed);
+  }
+
+  /**
+   * Takes over the grid and the world matrix of the map node for a recomputation, and answers
+   * whether it counts as a change of the grid: the first recomputation, or one on a grid other
+   * than the one before.
+   */
+  #beginRecomputation(matrixWorld: Matrix4): boolean {
     // a first recomputation has no grid before it to hold the view of the tiles in
     // `previousTiles` against — a caller may hand a fresh instance tiles of its own — so it counts
     // as a change of the grid
@@ -649,8 +652,14 @@ export class CameraBasedVisibility implements IMap2DVisibilitor {
     this.matrixWorld.copy(matrixWorld);
     this.#matrixWorldInverse.copy(matrixWorld).invert();
 
-    const hitCount = this.#findPointsOnPlaneThatAreInViewFrustum();
+    return changed;
+  }
 
+  /**
+   * Writes {@link pointOnPlane} from the first point the probe rays found, `null` when none met the
+   * plane, and {@link planeOrigin} from the plane they were cast at.
+   */
+  #writePointOnPlane(hitCount: number): void {
     if (hitCount > 0) {
       if (this.#pointOnPlane == null) {
         this.#pointOnPlane = new Vector3();
@@ -662,47 +671,42 @@ export class CameraBasedVisibility implements IMap2DVisibilitor {
     }
 
     this.planeWorld.coplanarPoint(this.planeOrigin);
+  }
 
-    if (hitCount === 0) {
-      // `#findVisibleTiles()`, which is where the list is otherwise emptied, is not reached on
-      // this way out — and `visibles` is public: the visibility helpers read it and would go on
-      // drawing tile boxes for a view that no longer exists
-      truncateArray(this.#visibles);
+  /**
+   * The way out of a recomputation in which no probe ray met the plane: every tile of
+   * `previousTiles` goes out, and the result has no tile to place — or, with no tile to take down,
+   * the answer is `undefined`.
+   */
+  #emptyResult(previousTiles: IMap2DTileCoords[], changed: boolean): IMap2DVisibleTiles | undefined {
+    // `#beginSearch()`, which is where the list is otherwise emptied, is not reached on
+    // this way out — and `visibles` is public: the visibility helpers read it and would go on
+    // drawing tile boxes for a view that no longer exists
+    truncateArray(this.#visibles);
 
-      if (previousTiles.length === 0) {
-        this.#visibleTiles = undefined;
-        return undefined;
-      }
+    if (previousTiles.length === 0) return this.#result.answerNone();
 
-      // Every tile of `previousTiles` goes out, by the rule `#findVisibleTiles()` follows. The table
-      // stays as it stands, so only a slot it holds already takes the stamp. `previousTiles` can be
-      // the `tiles` list of the last result — the tile streamer hands it back —, so every entry is
-      // out of it before that list is emptied.
-      const stamp = this.#serial;
-      for (let i = 0; i < previousTiles.length; ++i) {
-        // The loop bound is `previousTiles.length`.
-        const previousTile = previousTiles[i]!;
-        const slot = this.#pool.get(previousTile.x, previousTile.y);
-        if (slot !== undefined) slot.previousStamp = stamp;
-      }
-      this.#removePreviousTiles(previousTiles, stamp);
-      truncateArray(this.#tiles);
-
-      const result = this.#result;
-      result.tiles = this.#tiles;
-      result.removeTiles = this.#removeTiles;
-      // nothing of the result before may stand: this way out has no tiles to place
-      result.createTiles = undefined;
-      result.reuseTiles = undefined;
-      result.offset = undefined;
-      result.translate = undefined;
-      result.changed = changed;
-      result.serial = this.#serial;
-
-      this.#visibleTiles = result;
-      return result;
+    // Every tile of `previousTiles` goes out, by the rule `#findVisibleTiles()` follows. The table
+    // stays as it stands, so only a slot it holds already takes the stamp. `previousTiles` can be
+    // the `tiles` list of the last result — the tile streamer hands it back —, so every entry is
+    // out of it before that list is emptied.
+    const stamp = this.#serial;
+    for (let i = 0; i < previousTiles.length; ++i) {
+      // The loop bound is `previousTiles.length`.
+      const previousTile = previousTiles[i]!;
+      const slot = this.#pool.get(previousTile.x, previousTile.y);
+      if (slot !== undefined) slot.previousStamp = stamp;
     }
+    this.#removePreviousTiles(previousTiles, stamp);
+    return this.#result.writeEmpty(changed, this.#serial);
+  }
 
+  /**
+   * Takes the points the probe rays found into map coordinates around the view center, the first
+   * of them into {@link planeCoords2D}; under {@link lookAtCenter} the view center moves first to
+   * where the camera looks.
+   */
+  #placeProbesOnMap(hitCount: number): void {
     for (let i = 0; i < hitCount; ++i) {
       // The loop bound is the number of points the probe rays found.
       this.#convertToPlaneCoords2D(this.#pointsOnPlane[i]!, poolAt(this.#probePlaneCoords, i, newVector2));
@@ -718,10 +722,6 @@ export class CameraBasedVisibility implements IMap2DVisibilitor {
     }
 
     this.planeCoords2D.copy(this.#probePlaneCoords[0]!);
-
-    this.#visibleTiles = this.#findVisibleTiles(previousTiles, hitCount, changed);
-
-    return this.#visibleTiles;
   }
 
   /**
@@ -839,14 +839,51 @@ export class CameraBasedVisibility implements IMap2DVisibilitor {
     if (height > scalars[VIEW_FRUSTUM_HEIGHT_MAX]!) scalars[VIEW_FRUSTUM_HEIGHT_MAX] = height;
   }
 
+  /**
+   * Finds the visible tiles from the tiles the probe rays met, nearest to the camera first, sorts
+   * them into reuse and create against `previousTiles`, and writes the result of the recomputation.
+   */
   #findVisibleTiles(previousTiles: IMap2DTileCoords[], hitCount: number, changed: boolean): IMap2DVisibleTiles {
     // what a slot took part in during this recomputation carries this stamp
     const stamp = this.#serial;
-    const search = this.#search;
 
+    this.#beginSearch(previousTiles, stamp);
+    this.#prepareFrustumTest();
+    this.#collectTilesWithinProbeHull(hitCount);
+    this.#seedProbeTiles(hitCount, stamp);
+
+    // Nearest first, and at most `maxVisibleTiles` tiles kept — see `NearestFirstTileSearch`.
+    if (this.#search.run()) this.#warnCapped();
+
+    this.#placeKeptTiles(stamp);
+
+    // Before `tiles` is written: `previousTiles` can be that list. Every tile of it got its slot
+    // at the start, and no slot leaves the table before the eviction below.
+    this.#removePreviousTiles(previousTiles, stamp);
+
+    const tiles = this.#result.tiles;
+    truncateArray(tiles);
+    // The loop bound is `this.#visibles.length`, and `#placeTile()` gave each of them its shell.
+    for (let i = 0; i < this.#visibles.length; ++i) tiles.push(this.#visibles[i]!.map2dTile!);
+
+    this.#pool.evict(stamp);
+
+    const offset = this.#scratchOffset;
+    offset.x = this.#gridOffset.x - this.#centerPoint2D.x;
+    offset.y = this.#gridOffset.y - this.#centerPoint2D.y;
+    const translate = this.#scratchTranslate.setFromMatrixPosition(this.matrixWorld);
+
+    return this.#result.writeComputed(offset, translate, changed, this.#serial);
+  }
+
+  /**
+   * Empties what the search and the visible set kept from the recomputation before, and stamps the
+   * slot of every tile of `previousTiles`.
+   */
+  #beginSearch(previousTiles: IMap2DTileCoords[], stamp: number): void {
     // Reset reusable working buffers. What is left in the frontier is what a cut at the limit did
     // not take.
-    search.begin(stamp);
+    this.#search.begin(stamp);
     truncateArray(this.#visibles);
 
     // Every tile of `previousTiles` gets its slot and the stamp that says so. In a frame loop
@@ -858,11 +895,18 @@ export class CameraBasedVisibility implements IMap2DVisibilitor {
     }
 
     // `previousTiles` can be the `tiles` list of the last result — the tile streamer hands it
-    // back — and it is read once more below, for `removeTiles`; the lists emptied here are the
-    // other two
-    truncateArray(this.#reuseTiles);
-    truncateArray(this.#createTiles);
+    // back — and it is read once more for `removeTiles`, by `#removePreviousTiles()`, which
+    // `#findVisibleTiles()` calls after the search; the lists emptied here are the other two
+    truncateArray(this.#result.reuseTiles);
+    truncateArray(this.#result.createTiles);
+  }
 
+  /**
+   * Builds the view frustum of the camera, writes the scalars the search and `writeTileBox()` read,
+   * and the transform that takes a tile box from the local space of the map node into world space,
+   * where the frustum is tested.
+   */
+  #prepareFrustumTest(): void {
     // Reached only from behind the `if (!this.camera)` guard in `computeVisibleTiles()`.
     makeCameraFrustum(this.camera!, this.#cameraFrustum);
 
@@ -871,8 +915,6 @@ export class CameraBasedVisibility implements IMap2DVisibilitor {
     scalars[VIEW_DEPTH] = this.#depth;
     scalars[VIEW_FRUSTUM_BOX_SCALE] = this.#frustumBoxScale;
     scalars[VIEW_MAX_VISIBLE_TILES] = this.#maxVisibleTiles;
-
-    const translate = this.#scratchTranslate.setFromMatrixPosition(this.matrixWorld);
 
     // the tile boxes are built in the local space of the map node, where the renderers draw the
     // tiles; `matrixWorld` takes them into world space once, where the frustum is tested
@@ -884,9 +926,13 @@ export class CameraBasedVisibility implements IMap2DVisibilitor {
     tileBoxOffset.z = gridOffset.y - centerPoint2D.y;
     this.#tileBoxMatrix.makeTranslation(this.#tileBoxOffset);
     this.#tileWorldMatrix.multiplyMatrices(this.matrixWorld, this.#tileBoxMatrix);
+  }
 
-    this.#collectTilesWithinProbeHull(hitCount);
-
+  /**
+   * Puts the tiles the probe rays met into the frontier, marked as primary: per ray the tile its
+   * point falls into and those a rectangle of one tile size around it reaches into.
+   */
+  #seedProbeTiles(hitCount: number, stamp: number): void {
     // The tiles the probe rays met are where the search starts. Per ray that is the tile its
     // point falls into, together with the tiles a rectangle of one tile size around that point
     // reaches into — up to four in all. A seed the hull has taken in already stays as it is.
@@ -904,15 +950,18 @@ export class CameraBasedVisibility implements IMap2DVisibilitor {
         for (let tx = 0; tx < around.columns; tx++) {
           const tile = this.#pool.acquire(around.tileLeft + tx, around.tileTop + ty);
           tile.probeStamp = stamp;
-          search.enqueue(tile, false);
+          this.#search.enqueue(tile, false);
         }
       }
     }
+  }
 
-    // Nearest first, and at most `maxVisibleTiles` tiles kept — see `NearestFirstTileSearch`.
-    if (search.run()) this.#warnCapped();
-
-    const kept = search.kept;
+  /**
+   * Takes the tiles the search kept to the end into the visible set, nearest first: marks the
+   * primary ones, places each and sorts it into reuse or create.
+   */
+  #placeKeptTiles(stamp: number): void {
+    const kept = this.#search.kept;
     kept.sortNearestFirst();
 
     // `primary` is a statement about this recomputation and a slot outlives it, so it is
@@ -922,40 +971,15 @@ export class CameraBasedVisibility implements IMap2DVisibilitor {
     // Only the tiles the search kept to the end are placed and sorted into reuse and create: a
     // tile that was kept for a while and then gave way keeps its `previousStamp`, and goes out
     // in `removeTiles` if it was a tile of the last result.
+    const {reuseTiles, createTiles} = this.#result;
     for (let i = 0; i < kept.length; ++i) {
       // The loop bound is `kept.length`.
       const tile = kept.at(i);
       tile.primary = tile.probeStamp === stamp;
-      this.#placeTile(tile, this.#reuseTiles, this.#createTiles);
+      this.#placeTile(tile, reuseTiles, createTiles);
       this.#visibles.push(tile);
     }
     kept.clear();
-
-    // Before `#tiles` is written: `previousTiles` can be that list. Every tile of it got its slot
-    // at the start, and no slot leaves the table before the eviction below.
-    this.#removePreviousTiles(previousTiles, stamp);
-
-    truncateArray(this.#tiles);
-    // The loop bound is `this.#visibles.length`, and `#placeTile()` gave each of them its shell.
-    for (let i = 0; i < this.#visibles.length; ++i) this.#tiles.push(this.#visibles[i]!.map2dTile!);
-
-    this.#pool.evict(stamp);
-
-    const offset = this.#scratchOffset;
-    offset.x = gridOffset.x - centerPoint2D.x;
-    offset.y = gridOffset.y - centerPoint2D.y;
-
-    const result = this.#result;
-    result.tiles = this.#tiles;
-    result.createTiles = this.#createTiles;
-    result.reuseTiles = this.#reuseTiles;
-    result.removeTiles = this.#removeTiles;
-    result.offset = offset;
-    result.translate = translate;
-    result.changed = changed;
-    result.serial = this.#serial;
-
-    return result;
   }
 
   /**
@@ -968,7 +992,7 @@ export class CameraBasedVisibility implements IMap2DVisibilitor {
    * comes back. On a new grid the slot carries a shell of its own already, and keeps it.
    */
   #removePreviousTiles(previousTiles: IMap2DTileCoords[], stamp: number): void {
-    const removeTiles = this.#removeTiles;
+    const removeTiles = this.#result.removeTiles;
     truncateArray(removeTiles);
     for (let i = 0; i < previousTiles.length; ++i) {
       // The loop bound is `previousTiles.length`.

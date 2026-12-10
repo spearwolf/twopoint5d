@@ -623,6 +623,24 @@ describe('RectangularVisibilityArea', () => {
       });
     }
 
+    test('a switched-off call writes the result object of the recomputation before again, with no offset, no translate and changed false', () => {
+      const area = new RectangularVisibilityArea(320, 240);
+      const first = area.computeVisibleTiles([], [0, 0], tileCoords, matrixWorld)!;
+      const firstTiles = first.tiles;
+      expect(first.offset).toBeDefined();
+      expect(first.translate).toBeDefined();
+      expect(first.changed, 'the first result').toBe(true);
+
+      area.width = 0;
+      const off = area.computeVisibleTiles(first.tiles, [0, 0], tileCoords, matrixWorld)!;
+
+      expect(off).toBe(first);
+      expect(off.tiles).toBe(firstTiles);
+      expect(off.offset).toBeUndefined();
+      expect(off.translate).toBeUndefined();
+      expect(off.changed).toBe(false);
+    });
+
     test('a size after 0 lays out the whole set again', () => {
       const area = new RectangularVisibilityArea(320, 240);
       const first = area.computeVisibleTiles([], [0, 0], tileCoords, matrixWorld)!;

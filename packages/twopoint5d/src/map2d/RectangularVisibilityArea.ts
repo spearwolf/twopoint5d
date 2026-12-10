@@ -10,6 +10,7 @@ import {createTilesWithinCoords} from './createTilesWithinCoords.js';
 import {Map2DTileCoords} from './Map2DTileCoords.js';
 import type {Map2DTileCoordsUtil, TilesWithinCoords} from './Map2DTileCoordsUtil.js';
 import type {IMap2DTileCoords, IMap2DVisibilitor, IMap2DVisibleTiles} from './types.js';
+import {VisibleTilesResult} from './VisibleTilesResult.js';
 
 /** The objects the dependency gate of {@link RectangularVisibilityArea} compares. */
 interface AreaDependencies {
@@ -56,8 +57,6 @@ export class RectangularVisibilityArea implements IMap2DVisibilitor {
   // call counts as a change.
   readonly #seenCenter = new Float64Array([NaN, NaN]);
 
-  #visibleTiles?: IMap2DVisibleTiles;
-
   // counts the recomputations; the result carries it as `serial`
   #serial = 0;
 
@@ -75,14 +74,8 @@ export class RectangularVisibilityArea implements IMap2DVisibilitor {
   readonly #offset = new Vector2();
   readonly #translate = new Vector3();
 
-  // The lists and the object a recomputation hands out, written again by the next one. A
-  // recomputation writes the lists here and never through `#result`: the cache path puts `tiles`
-  // into `#result.reuseTiles`.
-  readonly #tiles: IMap2DTileCoords[] = [];
-  readonly #reuseTiles: IMap2DTileCoords[] = [];
-  readonly #createTiles: IMap2DTileCoords[] = [];
-  readonly #removeTiles: IMap2DTileCoords[] = [];
-  readonly #result: IMap2DVisibleTiles = {tiles: this.#tiles};
+  // the lists and the object a call hands out, written again by the next one
+  readonly #result = new VisibleTilesResult();
 
   constructor(width = 320, height = 240) {
     this.width = width;
@@ -244,12 +237,8 @@ export class RectangularVisibilityArea implements IMap2DVisibilitor {
 
     // the result stands only for the list it gave out as `tiles`: another list can hold tiles that
     // fall out, or lack tiles the result lists
-    if (!depsChanged && !this.needsUpdate && this.#visibleTiles != null && previousTiles === this.#visibleTiles.tiles) {
-      this.#visibleTiles.createTiles = undefined;
-      this.#visibleTiles.reuseTiles = this.#visibleTiles.tiles;
-      this.#visibleTiles.removeTiles = undefined;
-      this.#visibleTiles.changed = false;
-      return this.#visibleTiles;
+    if (!depsChanged && !this.needsUpdate && this.#result.isTilesOfLast(previousTiles)) {
+      return this.#result.serveFromCache();
     }
 
     const {width, height} = this;
@@ -300,9 +289,9 @@ export class RectangularVisibilityArea implements IMap2DVisibilitor {
     this.#gridChangeRefused = false;
     this.#serial += 1;
 
-    const reuseTiles = this.#reuseTiles;
-    const removeTiles = this.#removeTiles;
-    const createTiles = this.#createTiles;
+    const reuseTiles = this.#result.reuseTiles;
+    const removeTiles = this.#result.removeTiles;
+    const createTiles = this.#result.createTiles;
     truncateArray(reuseTiles);
     truncateArray(removeTiles);
     truncateArray(createTiles);
@@ -358,25 +347,14 @@ export class RectangularVisibilityArea implements IMap2DVisibilitor {
     offset.y -= centerY;
     const translate = this.#translate.setFromMatrixPosition(matrixWorld);
 
-    const tiles = this.#tiles;
+    const tiles = this.#result.tiles;
     truncateArray(tiles);
     for (let i = 0; i < reuseTiles.length; ++i) tiles.push(reuseTiles[i]!);
     for (let i = 0; i < createTiles.length; ++i) tiles.push(createTiles[i]!);
 
-    const result = this.#result;
-    result.tiles = tiles;
-    result.offset = offset;
-    result.translate = translate;
-    result.removeTiles = removeTiles;
-    result.createTiles = createTiles;
-    result.reuseTiles = reuseTiles;
     // the view of a tile hangs on the grid alone, so a reused tile carries the view it was handed
     // out with unless the grid changed; a first call has no grid before it to say so
-    result.changed = storedTileCoords == null || tileGridChanged;
-    result.serial = this.#serial;
-
-    this.#visibleTiles = result;
-    return result;
+    return this.#result.writeComputed(offset, translate, storedTileCoords == null || tileGridChanged, this.#serial);
   }
 
   #warnCapped(covered: number, kept: number): void {
@@ -391,35 +369,17 @@ export class RectangularVisibilityArea implements IMap2DVisibilitor {
   // The way out of a switched-off area. The snapshots of the gate are not asked here: switching
   // the area on again goes through a setter that raises `needsUpdate`, and that recomputes anyway.
   #switchedOff(previousTiles: IMap2DTileCoords[]): IMap2DVisibleTiles | undefined {
-    if (previousTiles.length === 0) {
-      this.#visibleTiles = undefined;
-      return undefined;
-    }
+    if (previousTiles.length === 0) return this.#result.answerNone();
 
     this.#serial += 1;
 
     // `previousTiles` can be the `tiles` list of the last result — the tile streamer hands it
     // back — so every entry is out of it before that list is emptied
-    const removeTiles = this.#removeTiles;
+    const removeTiles = this.#result.removeTiles;
     truncateArray(removeTiles);
     for (let i = 0; i < previousTiles.length; ++i) removeTiles.push(previousTiles[i]!);
-    truncateArray(this.#tiles);
-    truncateArray(this.#createTiles);
-    truncateArray(this.#reuseTiles);
 
-    const result = this.#result;
-    result.tiles = this.#tiles;
-    result.removeTiles = removeTiles;
-    // nothing of the result before may stand: this way out has no tiles to place
-    result.createTiles = undefined;
-    result.reuseTiles = undefined;
-    result.offset = undefined;
-    result.translate = undefined;
     // no tile is reused, so there is no view to write again
-    result.changed = false;
-    result.serial = this.#serial;
-
-    this.#visibleTiles = result;
-    return result;
+    return this.#result.writeEmpty(false, this.#serial);
   }
 }
