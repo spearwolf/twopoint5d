@@ -103,7 +103,8 @@ may repeat. The frames bring their trim margins, as every frame out of an atlas 
 form `AsepriteJson` uses: a tag is a range of frame indices, not a pattern of names, and a
 `reverse` tag runs the list backwards.
 
-New refusals of `add()`, each an `Error` that names the animation:
+New refusals of `add()`, each naming the animation — a value of the wrong kind with a `TypeError`, a
+number out of its range with a `RangeError`, a frame name the atlas does not carry with an `Error`:
 
 | case | message (after `FrameBasedAnimations: add() got`) |
 | --- | --- |
@@ -147,8 +148,8 @@ clone(): FrameBasedAnimations;
 built per call (not a hot path). `clone()` answers a copy with the same animations under the same
 names and ids and the same counter of anonymous names; adding to one leaves the other alone. The
 `TextureResource` uses it to add catalog entries to the animations of an adapter (§6.4).
-`FrameBasedAnimDef`, the exported shape of a registered animation, gains `playback` and
-`durations`.
+`FrameBasedAnimDef`, the record `FrameBasedAnimations` keeps of a registered animation, gains
+`playback` and `durations`.
 
 ### 3.4 Start now: `animOffset = -now`
 

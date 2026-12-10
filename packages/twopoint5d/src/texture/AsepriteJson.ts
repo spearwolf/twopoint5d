@@ -151,7 +151,7 @@ const repeatOf = (tag: AsepriteFrameTag): number => {
   if (repeat === undefined) return 0;
   const count = typeof repeat === 'string' && /^\d+$/.test(repeat) ? Number(repeat) : repeat;
   if (typeof count !== 'number' || !Number.isInteger(count) || count < 0) {
-    throw new Error(
+    throw new RangeError(
       `AsepriteJson: the tag ${describeValue(tag.name)} has a repeat of ${describeValue(repeat)} — a repeat is a whole number of 0 or more`,
     );
   }
@@ -412,17 +412,17 @@ const checkFrameTags = (
     tagNames.add(tag.name);
     const inRange = (index: number) => Number.isInteger(index) && index >= 0 && index < frameCount;
     if (!inRange(tag.from) || !inRange(tag.to)) {
-      throw new Error(
+      throw new RangeError(
         `AsepriteJson: the tag ${describeValue(tag.name)} runs from frame ${describeValue(tag.from)} to frame ${describeValue(tag.to)}, outside the ${frameCount} frames of the sheet`,
       );
     }
     if (tag.from > tag.to) {
-      throw new Error(
+      throw new RangeError(
         `AsepriteJson: the tag ${describeValue(tag.name)} runs from frame ${tag.from} back to frame ${tag.to} — export the sheet again from Aseprite`,
       );
     }
     if (!DIRECTIONS.includes(tag.direction)) {
-      throw new Error(
+      throw new TypeError(
         `AsepriteJson: the tag ${describeValue(tag.name)} has the direction ${describeValue(tag.direction)} — Aseprite's directions are forward, reverse, pingpong and pingpong_reverse`,
       );
     }
@@ -430,7 +430,7 @@ const checkFrameTags = (
     const repeat = repeatOf(tag);
     const override = playbackOf(options, tag.name);
     if (override !== undefined && !isAnimationPlayback(override)) {
-      throw new Error(
+      throw new TypeError(
         `AsepriteJson: parse() got a playback of ${describeValue(override)} for the tag ${describeValue(tag.name)} — a playback is 'loop', 'once' or 'pingpong'`,
       );
     }
@@ -443,7 +443,7 @@ const checkFrameTags = (
     const count = override !== undefined || repeat === 0 ? n : isPingpong ? n + (repeat - 1) * (n - 1) : repeat * n;
     if (count > FrameBasedAnimations.MaxTextureSize) {
       // the advice follows the cause: a lower repeat helps only where one pass of the tag fits
-      throw new Error(
+      throw new RangeError(
         n <= FrameBasedAnimations.MaxTextureSize
           ? `AsepriteJson: the tag ${describeValue(tag.name)} plays ${count} frames with a repeat of ${describeValue(tag.repeat)} — an animation holds at most ${FrameBasedAnimations.MaxTextureSize} frames, more fit into no data texture; lower its repeat`
           : `AsepriteJson: the tag ${describeValue(tag.name)} spans ${n} frames — an animation holds at most ${FrameBasedAnimations.MaxTextureSize} frames, more fit into no data texture; split it into shorter tags`,
@@ -473,7 +473,7 @@ const planTagAnimations = (
     const even = durations.every((duration) => duration === durations[0]);
     if (!even && indices.length > FrameBasedAnimations.MaxFramesWithDurations) {
       const n = tag.to - tag.from + 1;
-      throw new Error(
+      throw new RangeError(
         n <= FrameBasedAnimations.MaxFramesWithDurations
           ? `AsepriteJson: the tag ${describeValue(tag.name)} plays ${indices.length} frames with their own durations — an animation with per-frame durations holds at most ${FrameBasedAnimations.MaxFramesWithDurations} frames; lower its repeat`
           : `AsepriteJson: the tag ${describeValue(tag.name)} spans ${n} frames with their own durations — an animation with per-frame durations holds at most ${FrameBasedAnimations.MaxFramesWithDurations} frames; give its frames one duration or split it into shorter tags`,
@@ -500,7 +500,8 @@ const assertPlaybackOfKnownTags = (options: AsepriteParseOptions | undefined, fr
   }
 };
 
-// the frames of the sheet by their names, each a copy of its json entry with its index and its slices
+// the frames of the sheet by their names, each a copy of its json entry — its rectangles copied too —
+// with its index and its slices
 const framesWithSlices = (
   entries: AsepriteSheet['entries'],
   slices: readonly AsepriteSlice[],
@@ -509,11 +510,14 @@ const framesWithSlices = (
   const frames: Record<string, AsepriteFrameData> = {};
   const frozenSlices = new Map<AsepriteSliceKey, AsepriteFrameSlice>();
   entries.forEach(([name, frameData], index) => {
-    setOwn(frames, name, {
-      ...frameData,
-      index,
-      slices: Object.freeze(slicesAt(slices, index, frozenSlices)),
-    });
+    const data: AsepriteFrameData = {...frameData, index, slices: Object.freeze(slicesAt(slices, index, frozenSlices))};
+    // the rectangles are copied as well: TexturePackerJson and frameTrimMargins() read them out of the
+    // data of the frame later, and a change to the json handed in reaches no atlas. What is no object
+    // stays as it is, for TexturePackerJson.parse() to refuse
+    if (isObject(data.frame)) data.frame = {...data.frame};
+    if (isObject(data.spriteSourceSize)) data.spriteSourceSize = {...data.spriteSourceSize};
+    if (isObject(data.sourceSize)) data.sourceSize = {...data.sourceSize};
+    setOwn(frames, name, data);
   });
   return frames;
 };
@@ -540,7 +544,9 @@ export class AsepriteJson {
    * drawn as `TexturePackerJson` draws it. Every frame's `data` is a copy of its json entry with its
    * `index` — its position in `frames` — and the `slices` in force at it, each the last key of the
    * slice at or before the frame; a frame before the first key of a slice carries none of it. The
-   * json handed in is left as it is, and shares no slice with the atlas.
+   * json handed in is left as it is: the `frame`, `spriteSourceSize` and `sourceSize` of the data of a
+   * frame and its slices are copies, so a change to the json after the call reaches no atlas, and two
+   * atlases parsed from one json share none of them.
    *
    * The frame indices of a tag — `from`, `to` — and of a slice key are positions in `frames`, as
    * Aseprite's default export writes them, one entry per frame of the sprite: a sheet exported with
@@ -554,12 +560,13 @@ export class AsepriteJson {
    * the playback of a tag outright; its frames still follow the direction, and its repeat is left out.
    * It is read by its own keys only: an inherited one such as `constructor` names no tag.
    *
-   * Refused, with the tag named: a range outside the frames or running backwards, an unknown
-   * direction, a repeat that is no whole number of 0 or more, two tags of one name, a tag that
-   * plays more than `FrameBasedAnimations.MaxFramesWithDurations` frames of differing durations, a
-   * tag that plays more than `FrameBasedAnimations.MaxTextureSize` frames at all — through its
-   * repeat, or over a range that long, with a playback of its own as well —, a playback that is
-   * none of `'loop'`, `'once'` and `'pingpong'`, and a playback for a tag the sheet does not carry.
+   * Refused, with the tag named: with a `RangeError` a range outside the frames or running
+   * backwards, a repeat that is no whole number of 0 or more, a tag that plays more than
+   * `FrameBasedAnimations.MaxFramesWithDurations` frames of differing durations, and a tag that plays
+   * more than `FrameBasedAnimations.MaxTextureSize` frames at all — through its repeat, or over a
+   * range that long, with a playback of its own as well —; with a `TypeError` an unknown direction
+   * and a playback that is none of `'loop'`, `'once'` and `'pingpong'`; with an `Error` two tags of
+   * one name and a playback for a tag the sheet does not carry.
    * Either refusal of too many frames advises a lower `repeat` only where one pass of the tag fits,
    * and a split of the tag otherwise. Refused as well: a frame name twice in the layout "Array";
    * a frame — in a tag or outside every tag — without a duration above zero, with a `RangeError`

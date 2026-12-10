@@ -64,7 +64,7 @@ variants:
     description: "`store.parse()` takes a catalog bundled with the code, the urls resolved against a `baseUrl`."
     demo: platformer
   - name: A strict load
-    description: "The static `TextureStore.loadAsync()` rejects on every problem of the catalog — a typo fails at the load, not at the first `getAsync()`."
+    description: "The static `TextureStore.loadAsync()` rejects on every problem of the catalog — a typo fails at the load, not at the first `getAsync()`; a tile set item without an `imageUrl`, a placeholder, loads."
   - name: Following a value
     description: "`store.on()` hears the current values and every new one: a new renderer, other texture classes, another image."
   - name: Holding and releasing

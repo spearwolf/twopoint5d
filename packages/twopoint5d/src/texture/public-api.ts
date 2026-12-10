@@ -43,7 +43,6 @@ export {
   type BakeTextureOptions,
   type FrameBasedAnimationInfo,
   FrameBasedAnimations,
-  type FrameBasedAnimDef,
 } from './FrameBasedAnimations.js';
 export {FrameTable, frameTable, type FrameTableBakeOptions, type FrameTableEntry} from './FrameTable.js';
 export {frameTrimMargins, type FrameTrimMargins} from './frameTrimMargins.js';

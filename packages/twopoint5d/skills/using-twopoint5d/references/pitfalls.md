@@ -44,7 +44,8 @@ effect instead of throwing: `Display#pixelZoom`, `#maxPixelRatio`, `#maxPixels`,
 [fitting the view](https://twopoint5d.dev/docs/stages/#fitting-the-view)).
 
 A `TextureStore` reports the problems of single items as an `error` event and builds the rest;
-`TextureStore.loadAsync(url)`, the static form, rejects on every one
+`TextureStore.loadAsync(url)`, the static form, rejects on every one but a tile set item without an
+`imageUrl`, the placeholder it builds all the same
 ([loading a catalog](https://twopoint5d.dev/docs/textures/#loading-a-catalog)).
 
 ## `three` is a peer on a tilde range

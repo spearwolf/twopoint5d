@@ -129,6 +129,11 @@ const reportError = (store: TextureStore, event: TextureStoreErrorEvent): void =
   emitSafe(store, OnError, event);
 };
 
+// The note on a tile set item without an imageUrl: the placeholder the guide offers, built all the
+// same and filled in later through the resource. The static loadAsync() knows it by its class and
+// does not count it as a failure of the load. Not exported: the event it goes out with is unchanged
+class PlaceholderNote extends Error {}
+
 // The store defaults come first and an item's own classes last: two equally broad
 // classes writing the same option are decided by their order, so the item has the
 // last word. A duplicate keeps its last position for the same reason.
@@ -345,13 +350,14 @@ export class TextureStore {
    * Every failure the attempt reports counts: a `fetch` that fails, a response that answers
    * with a status, a body that is no JSON, a `parse()` that throws — and a catalog item that
    * builds no resource or a texture class name no `TextureFactory` knows, which the instance
-   * method {@link TextureStore.loadAsync} leaves to the `error` event. Nobody can listen to
-   * that event on a store before this method hands it out, so this is where they are said
-   * out loud. The promise rejects with the first of them — naming the url that failed, the id of
-   * the item at fault or, for what belongs to the catalog as a whole such as a texture class in its
-   * `defaultTextureClasses`, the url of the catalog, with the reported error as its `cause` —, and
-   * with an `AbortError` once `options.signal` aborts; the store built for the attempt is disposed
-   * by then.
+   * method {@link TextureStore.loadAsync} leaves to the `error` event. A tile set item without an
+   * `imageUrl` is no failure: it is the placeholder an `imageUrl` written to its resource fills in
+   * later, and it is built. Nobody can listen to the `error` event on a store before this method
+   * hands it out, so this is where the failures are said out loud. The promise rejects with the
+   * first of them — naming the url that failed, the id of the item at fault or, for what belongs to
+   * the catalog as a whole such as a texture class in its `defaultTextureClasses`, the url of the
+   * catalog, with the reported error as its `cause` —, and with an `AbortError` once
+   * `options.signal` aborts; the store built for the attempt is disposed by then.
    *
    * The relative urls of the items are resolved against `url`, and a `baseUrl` in `options`
    * takes its place, as in the instance method.
@@ -366,6 +372,8 @@ export class TextureStore {
     // the first failure the attempt reports, whether or not it keeps the catalog from parsing
     let failure: Error | undefined;
     const unsubscribeFromError = on(store, OnError, (event: TextureStoreErrorEvent) => {
+      // a placeholder is built as the guide offers it: no failure of the load
+      if (event.error instanceof PlaceholderNote) return;
       // a failure that names neither a url nor an item — a texture class in the
       // defaultTextureClasses of the catalog — belongs to the catalog as a whole
       failure ??= loadFailedError(
@@ -913,7 +921,7 @@ export class TextureStore {
     // as a placeholder filled in later
     if (type === 'tileset' && !item.imageUrl) {
       notes.push(
-        new Error(
+        new PlaceholderNote(
           `TextureStore: item ${describeValue(id)} builds a "tileset" resource without an imageUrl — it loads no image, and a getAsync() of its texture or tile set waits until an imageUrl is written to the resource`,
         ),
       );

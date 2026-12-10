@@ -224,8 +224,8 @@ const SUBTYPES_BUILT_BY_TYPE: Record<TextureResourceType, readonly TextureResour
 // An animation entry that carries the data of another kind of resource is skipped — a tile
 // range on an atlas, a frame name query on a tile set, or an entry that names no frames at
 // all — and this is the error it is skipped with.
-const wrongAnimationDataError = (resource: TextureResource, animation: string, shape: string | undefined): Error =>
-  new Error(
+const wrongAnimationDataError = (resource: TextureResource, animation: string, shape: string | undefined): TypeError =>
+  new TypeError(
     `TextureResource: animation ${describeValue(animation)} of resource ${describeValue(resource.id)} carries ${shape ?? 'no known'} data, ` +
       `which a ${describeValue(resource.type)} resource cannot use`,
   );
@@ -374,6 +374,10 @@ export interface TextureResource extends EventizedObject {}
  *   `texture` back, together with everything built from them — the `tileSet`, its `atlas` and the
  *   `frameBasedAnimations` — and releases the texture it built, since a subscriber only borrows it.
  * - An image that is still loading when the url is cleared builds nothing.
+ * - An image that fails to load, or whose `imageCoords` or `texture` cannot be built, takes back
+ *   what the image before it built — the `imageCoords`, the `texture`, released, and everything
+ *   built from them — and goes out as an `error` event. A failure of the image those values were
+ *   built from, in a run for other texture classes or another factory, leaves them standing.
  * - An atlas resource whose json names no image — a `meta` that is no object or a `meta.image` that
  *   is no string names none —, with no `overrideImageUrl` to fall back on — never set, or cleared
  *   again —, has no `imageUrl` either and does the same; a json it fetched is taken back with it.
@@ -948,7 +952,9 @@ export abstract class TextureResource {
 
         // No closing .catch(): neither handler throws. The `error` events go out with emitSafe(),
         // and the release of a texture this run replaces catches a dispose listener of it that
-        // throws and reports it
+        // throws and reports it. The take-back of a failed image calls no subscriber — the bridges
+        // clear the retained events of the values it takes back — and its release of the texture
+        // catches a dispose listener that throws
         (lease?.image ?? loadStandalone(url)).then(
           (image) => {
             if (aborted) return;
@@ -959,7 +965,7 @@ export abstract class TextureResource {
             // the second parameter of .then() sees exactly the rejection of the image load
             // this promise wraps — the one case an `{source: 'image', url}` describes
             if (aborted) return;
-            this.#fail('image', {source: 'image', url, error});
+            this.#failImage(url, {source: 'image', url, error});
           },
         );
 
@@ -993,7 +999,7 @@ export abstract class TextureResource {
       coords = new TextureCoords(0, 0, image.width, image.height);
       texture = factory.create(image, ...(classes ?? []));
     } catch (error) {
-      this.#fail('image', {source: 'texture', id: this.id, error});
+      this.#failImage(url, {source: 'texture', id: this.id, error});
       return;
     }
     texture.name = this.id;
@@ -1046,7 +1052,7 @@ export abstract class TextureResource {
     try {
       coords = new TextureCoords(0, 0, image.width, image.height);
     } catch (error) {
-      this.#fail('image', {source: 'texture', id: this.id, error});
+      this.#failImage(url, {source: 'texture', id: this.id, error});
       return;
     }
     const stale = this.#ownTextureUrl === url ? undefined : this.#ownTexture;
@@ -1094,6 +1100,16 @@ export abstract class TextureResource {
       const releaseError = disposeCaught(previous);
       if (releaseError) reportError(this, {source: 'texture', id: this.id, error: releaseError.error});
     }
+  }
+
+  // A failed image step takes back what was built from another image than the one it failed for —
+  // the coordinates, the texture, released, and with the coordinates the tile set, its atlas and the
+  // animations —, so nothing on the resource describes a file `imageUrl` no longer names. A failure of
+  // the image they were built from, in a run for other texture classes or another factory, leaves them
+  // standing. Taken back before the event goes out: an error listener reads the resource as it stays
+  #failImage(url: string, failure: TextureResourceLoadFailure): void {
+    if (url !== this.#imageUrlOfCoords.value) this.#takeBackImage();
+    this.#fail('image', failure);
   }
 
   // The animations of the current data, built out of the current tile set or atlas. `addEntry`
@@ -1321,7 +1337,7 @@ export class TileSetTextureResource extends TextureResource {
         // over the whole tile set
         const {tileIds} = data as {tileIds: unknown};
         if (!Array.isArray(tileIds)) {
-          throw new Error(
+          throw new TypeError(
             `TextureResource: animation ${describeValue(name)} of resource ${describeValue(this.id)} carries tileIds of ${describeValue(tileIds)} ` +
               `— tileIds is an array of tile ids`,
           );
@@ -1708,7 +1724,8 @@ export class AtlasTextureResource extends TextureResource {
         // not cleared, because a subscriber would get an `undefined` where the event
         // type promises a TextureAtlas. The run this skips is taken up again as soon as
         // the image arrives: that is what `imageUrlOfCoords` sits in the dependencies
-        // for
+        // for. An image that fails to load takes the coordinates back, and this effect
+        // the atlas with them
         if (context.imageUrlOfCoords.value !== (this.overrideImageUrl ?? imageNamedBy(atlasJson))) return;
         let atlas: TextureAtlas;
         let adapterAnimations: FrameBasedAnimations | undefined;

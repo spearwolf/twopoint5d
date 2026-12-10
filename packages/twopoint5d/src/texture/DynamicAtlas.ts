@@ -32,13 +32,25 @@ export interface DynamicAtlasSize {
 
 /** How a {@link DynamicAtlas} is built: its size or a canvas of one's own, the spacing of its frames and its filter. */
 export interface DynamicAtlasOptions {
-  /** The width of the atlas in texels — a whole number of 1 or more. Required without a `canvas`. */
+  /**
+   * The width of the atlas in texels — a whole number of 1 or more. Required without a `canvas`. Its
+   * texture is as wide as its canvas, and the atlas checks it against no device: above the
+   * `maxTextureDimension2D` of the device that draws it — 8192 on every WebGPU device, at least 2048 on
+   * a WebGL2 device — the upload fails. The canvas takes 4 bytes per texel, frames or none.
+   */
   width?: number;
-  /** The height of the atlas in texels — a whole number of 1 or more. Required without a `canvas`. */
+  /**
+   * The height of the atlas in texels — a whole number of 1 or more. Required without a `canvas`. Its
+   * texture is as high as its canvas, and the atlas checks it against no device: above the
+   * `maxTextureDimension2D` of the device that draws it — 8192 on every WebGPU device, at least 2048 on
+   * a WebGL2 device — the upload fails. The canvas takes 4 bytes per texel, frames or none.
+   */
   height?: number;
   /**
    * A canvas of one's own to pack the frames into. The atlas takes its size — `width` and `height` beside
-   * it are refused — draws on it and leaves it the caller's: it is neither resized nor released.
+   * it are refused — draws on it and leaves it the caller's: it is neither resized nor released. Its size
+   * is read once, here: a canvas resized afterwards — which also clears it — no longer matches the
+   * shelves the frames are packed onto; hand in a canvas of the size it keeps.
    */
   canvas?: HTMLCanvasElement | OffscreenCanvas;
   /** The clear texels between two frames and between a frame and the edge — a whole number of 0 or more. Default 1. */

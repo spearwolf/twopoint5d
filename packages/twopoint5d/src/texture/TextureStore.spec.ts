@@ -2309,6 +2309,37 @@ describe('TextureStore', () => {
       }
     });
 
+    test('resolves with a catalog whose tile set item names no imageUrl, a placeholder, and builds its resource', async () => {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        new Response(JSON.stringify({items: {level: {tileSet: {tileWidth: 32, tileHeight: 32}}}})),
+      );
+
+      const settled = await settleWithin(TextureStore.loadAsync('http://example.test/data.json'));
+
+      expect(settled).toBeInstanceOf(TextureStore);
+      const store = settled as TextureStore;
+      expect((await store.whenResource('level')).type).toBe('tileset');
+      store.dispose();
+    });
+
+    test('rejects a catalog with a field the type of an item does not read, a placeholder beside it', async () => {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            items: {
+              level: {tileSet: {tileWidth: 32, tileHeight: 32}},
+              hero: {imageUrl: 'hero.png', atlasAdapter: 'aseprite'},
+            },
+          }),
+        ),
+      );
+
+      const settled = await settleWithin(TextureStore.loadAsync('http://example.test/data.json'));
+
+      expect(settled).toBeInstanceOf(Error);
+      expect((settled as Error).message).toContain('"hero"');
+    });
+
     test('rejects when the fetch fails', async () => {
       const fetchMock = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('boom'));
       try {

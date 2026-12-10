@@ -646,6 +646,38 @@ describe('TextureResource', () => {
       fetchMock.mockRestore();
     });
 
+    test('the error of an atlas resource for an animation entry of a tile set is a TypeError', async () => {
+      const atlasJson = {
+        frames: {'idle.1': {frame: {x: 0, y: 0, w: 8, h: 8}}},
+        meta: {image: 'atlas.png', size: {w: 16, h: 16}},
+      };
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify(atlasJson)));
+      vi.spyOn(ImageLoader.prototype, 'loadAsync').mockImplementation(
+        async () => ({width: 16, height: 16, tag: 'atlas'}) as unknown as HTMLImageElement,
+      );
+      const {factory} = makeTextureFactory();
+
+      const resource = TextureResource.fromAtlas('sprites', 'atlas.json', undefined, undefined, {
+        walk: {duration: 1, tileIds: [1]},
+      });
+      resource.activate();
+
+      const errors: Array<{source: string; error: unknown}> = [];
+      on(resource, 'error', (payload: {source: string; error: unknown}) => {
+        errors.push(payload);
+      });
+
+      resource.textureFactory = factory;
+      await flushMicrotasks();
+      await flushMicrotasks();
+
+      expect(errors).toHaveLength(1);
+      expect(errors[0]!.source).toBe('frameBasedAnimations');
+      expect(errors[0]!.error).toBeInstanceOf(TypeError);
+
+      resource.dispose();
+    });
+
     test('a tileset resource skips an animation entry that is no object', async () => {
       vi.spyOn(ImageLoader.prototype, 'loadAsync').mockImplementation(
         async () => ({width: 64, height: 64, tag: 'tiles'}) as unknown as HTMLImageElement,
@@ -3188,6 +3220,206 @@ describe('TextureResource', () => {
     });
   });
 
+  describe('an image that fails to load', () => {
+    // every url that starts with "broken" fails to load; every other image answers with its url
+    const loadOrFail = () =>
+      vi.spyOn(ImageLoader.prototype, 'loadAsync').mockImplementation(async (url: string) => {
+        if (url.startsWith('broken')) throw new Error(`no such file: ${url}`);
+        return {width: 16, height: 16, tag: url} as unknown as HTMLImageElement;
+      });
+
+    const collectErrors = (resource: TextureResource) => {
+      const errors: TextureResourceErrorEvent[] = [];
+      on(resource, 'error', (failure: TextureResourceErrorEvent) => errors.push(failure));
+      return errors;
+    };
+
+    test('an image resource whose new image does not load takes back the coordinates and the texture of the one before, and releases that texture', async () => {
+      loadOrFail();
+      const {factory, textures} = makeTextureFactory();
+      const resource = TextureResource.fromImage('hero', 'hero.png');
+      const errors = collectErrors(resource);
+      resource.textureFactory = factory;
+      resource.activate();
+      await flushMicrotasks();
+      expect(asStub(resource.texture)?.tag).toBe('hero.png');
+
+      resource.imageUrl = 'broken.png';
+      await flushMicrotasks();
+
+      expect(resource.imageCoords).toBeUndefined();
+      expect(resource.texture).toBeUndefined();
+      expect(textures[0]!.disposed).toBe(true);
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toMatchObject({source: 'image', url: 'broken.png'});
+
+      resource.dispose();
+    });
+
+    test('an error listener of the failure reads the resource without the values of the image before', async () => {
+      loadOrFail();
+      const {factory} = makeTextureFactory();
+      const resource = TextureResource.fromImage('hero', 'hero.png');
+      resource.textureFactory = factory;
+      resource.activate();
+      await flushMicrotasks();
+
+      const seen: Array<{texture: unknown; imageCoords: unknown}> = [];
+      on(resource, 'error', () => seen.push({texture: resource.texture, imageCoords: resource.imageCoords}));
+      resource.imageUrl = 'broken.png';
+      await flushMicrotasks();
+
+      expect(seen).toEqual([{texture: undefined, imageCoords: undefined}]);
+
+      resource.dispose();
+    });
+
+    test('a texture subscriber that arrives after the failure hears nothing', async () => {
+      loadOrFail();
+      const {factory} = makeTextureFactory();
+      const resource = TextureResource.fromImage('hero', 'hero.png');
+      resource.textureFactory = factory;
+      resource.activate();
+      await flushMicrotasks();
+
+      resource.imageUrl = 'broken.png';
+      await flushMicrotasks();
+
+      const late = vi.fn();
+      on(resource, 'texture', late);
+
+      expect(late).not.toHaveBeenCalled();
+
+      resource.dispose();
+    });
+
+    test('a tile set resource whose new image does not load takes back its tile set, its atlas and its animations, and new tileSetOptions build no tile set out of the image before', async () => {
+      loadOrFail();
+      const {factory} = makeTextureFactory();
+      const resource = TextureResource.fromTileSet('tiles', 'tiles.png', {tileWidth: 8, tileHeight: 8}, undefined, {
+        walk: {duration: 1, firstTileId: 1, tileCount: 2},
+      });
+      resource.textureFactory = factory;
+      resource.activate();
+      await flushMicrotasks();
+      expect(resource.tileSet).toBeDefined();
+      expect(resource.frameBasedAnimations).toBeDefined();
+
+      resource.imageUrl = 'broken.png';
+      await flushMicrotasks();
+
+      expect(resource.tileSet).toBeUndefined();
+      expect(resource.atlas).toBeUndefined();
+      expect(resource.frameBasedAnimations).toBeUndefined();
+
+      resource.tileSetOptions = {tileWidth: 4, tileHeight: 4};
+      await flushMicrotasks();
+
+      expect(resource.tileSet).toBeUndefined();
+
+      resource.dispose();
+    });
+
+    test('an atlas resource whose json names an image that does not load takes back its atlas and its texture', async () => {
+      loadOrFail();
+      const {factory, textures} = makeTextureFactory();
+      const resource = TextureResource.fromAtlas('sprites', 'atlas.json');
+      const errors = collectErrors(resource);
+      resource.atlasUrl = undefined;
+      resource.activate();
+      resource.textureFactory = factory;
+      resource.atlasJson = atlasJson;
+      await flushMicrotasks();
+      expect(resource.atlas).toBeDefined();
+      expect(resource.texture).toBeDefined();
+
+      resource.atlasJson = {...atlasJson, meta: {...atlasJson.meta, image: 'broken.png'}};
+      await flushMicrotasks();
+
+      expect(resource.atlas).toBeUndefined();
+      expect(resource.texture).toBeUndefined();
+      expect(textures[0]!.disposed).toBe(true);
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toMatchObject({source: 'image', url: 'broken.png'});
+
+      resource.dispose();
+    });
+
+    test('an image whose texture cannot be built takes back the values of the image before', async () => {
+      loadOrFail();
+      const {factory, textures} = makeTextureFactory();
+      const create = (factory as {create(image: StubImage): StubTexture}).create;
+      const picky = {
+        create(image: StubImage): StubTexture {
+          if (image.tag === 'bad.png') throw new Error('cannot build');
+          return create(image);
+        },
+      };
+      const resource = TextureResource.fromImage('hero', 'hero.png');
+      const errors = collectErrors(resource);
+      resource.textureFactory = picky as never;
+      resource.activate();
+      await flushMicrotasks();
+      expect(resource.texture).toBeDefined();
+
+      resource.imageUrl = 'bad.png';
+      await flushMicrotasks();
+
+      expect(resource.texture).toBeUndefined();
+      expect(resource.imageCoords).toBeUndefined();
+      expect(textures[0]!.disposed).toBe(true);
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toMatchObject({source: 'texture', id: 'hero'});
+
+      resource.dispose();
+    });
+
+    test('a resource without a texture factory whose new image does not load takes back the coordinates of the one before', async () => {
+      loadOrFail();
+      const resource = TextureResource.fromImage('hero', 'hero.png');
+      resource.activate();
+      await flushMicrotasks();
+      expect(resource.imageCoords).toBeDefined();
+
+      resource.imageUrl = 'broken.png';
+      await flushMicrotasks();
+
+      expect(resource.imageCoords).toBeUndefined();
+
+      resource.dispose();
+    });
+
+    test('a failure of the image the values were built from leaves them standing', async () => {
+      loadOrFail();
+      const {factory, textures} = makeTextureFactory();
+      const create = (factory as {create(image: StubImage): StubTexture}).create;
+      let calls = 0;
+      const once = {
+        create(image: StubImage): StubTexture {
+          calls += 1;
+          if (calls > 1) throw new Error('cannot build');
+          return create(image);
+        },
+      };
+      const resource = TextureResource.fromImage('hero', 'hero.png');
+      const errors = collectErrors(resource);
+      resource.textureFactory = once as never;
+      resource.activate();
+      await flushMicrotasks();
+      const coords = resource.imageCoords;
+
+      resource.textureClasses = ['nearest'];
+      await flushMicrotasks();
+
+      expect(asStub(resource.texture)).toBe(textures[0]);
+      expect(textures[0]!.disposed).toBe(false);
+      expect(resource.imageCoords).toBe(coords);
+      expect(errors).toHaveLength(1);
+
+      resource.dispose();
+    });
+  });
+
   describe('a resource without a texture factory', () => {
     const loadByUrl = (width = 16, height = 16) =>
       vi
@@ -3434,6 +3666,16 @@ describe('TextureResource', () => {
       );
       expect(resource.frameBasedAnimations!.hasAnimation('walk')).toBe(false);
       expect(resource.frameBasedAnimations!.hasAnimation('run')).toBe(true);
+
+      resource.dispose();
+    });
+
+    test('the error for an entry whose tileIds is no array is a TypeError', async () => {
+      const {resource, errors} = await loadTileSetWith({walk: {tileIds: 'x', duration: 1}});
+
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toMatchObject({source: 'frameBasedAnimations'});
+      expect(errors[0]!.error).toBeInstanceOf(TypeError);
 
       resource.dispose();
     });

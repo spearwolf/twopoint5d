@@ -25,10 +25,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `AdaptiveResolution` judges only the frames a `FramePacer` on its display drew: a frame the pacer of a `StageDirector` with `drawing: 'on-demand'` — or a pacer built on the `Display` — skipped is no sample, counts toward no window and resets none; `gpu-time` samples every drawn frame and counts no silent frame for a skipped one, and `frame-pacing` judges the pace only of a frame drawn right after a drawn one, so idle frames do not push the scale up and the first draw after a silence is not late. Two pacers on one display count a frame as drawn when either drew; a display without a pacer, and one whose director has left it, is judged as before
 - `OnDisplayRenderFrame` and `OnDisplayResize` of a `Display`, and the frames of a `FrameLoop`, reach every listener and every target, also behind one that throws; the error comes out afterwards — out of `Display#renderFrame()` or `Display#resize()`, out of the animation frame of a frame loop —, a single one unchanged, several as an `AggregateError`, those of the resize first. A resize listener that throws holds up neither the `OnDisplayRenderFrame` of the frame nor the retained size, and an `AdaptiveResolution` on `Priority.Low` judges a frame in which a listener in front of it throws (see "A listener that throws" in `docs/display.md`). See the Migration Guide
+- `FrameBasedAnimations#add()` refuses a value of the wrong kind with a `TypeError` and a number out of its range with a `RangeError`, and `bakeDataTexture()` a bake wider than its limit with a `RangeError`, as `FrameTable`, `TileSet` and `DynamicAtlas` do; a name another animation carries, a frame name the atlas does not carry and frames that come out empty are refused with an `Error`. `AsepriteJson.parse()` refuses an unknown `direction` of a tag and a playback that is none of the three with a `TypeError`, and a tag range outside the frames or running backwards, a `repeat` that is no whole number of 0 or more and a tag that plays more frames than an animation holds with a `RangeError`; two tags of one name and a playback for a tag the sheet does not carry are refused with an `Error`. The `error` a `TextureResource` reports for an animation entry of the wrong shape, or with `tileIds` that are no array, is a `TypeError`. All of them are subclasses of `Error`: a `catch` and an `instanceof Error` take them as they are
 
 ### Deprecated
 
 - deprecate `IOnDisplayResize`, `IOnDisplayRenderFrame`, `IOnDisplayInit`, `IOnDisplayStart`, `IOnDisplayRestart`, `IOnDisplayPause`, `IOnDisplayDispose`, `IOnDisplayError` and `IOnDisplayFullscreenChange`, each an alias of the interface of its name without `On` — `IOnDisplayResize` of `IDisplayResize` — that types a listener object
+
+### Removed
+
+- `FrameBasedAnimDef` is no longer exported: no call of the library takes or answers it. `FrameBasedAnimations#animation(nameOrId)` answers a `FrameBasedAnimationInfo` for a registered animation (**BREAKING**). See the Migration Guide
 
 ### Fixed
 
@@ -41,6 +46,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `StageDirector#dispose()` goes on past a listener that throws as it lets go of a layer, and releases its shapes, its verify mode and its pacer
 - `StageDirector#precompile()` compiles every draw of a render pipeline that draws more than once and waits for all of them; a compile that fails rejects the call and leaves no unhandled rejection
 - the verify mode of a `StageDirector` forgets a layer that left the stack or was frozen, and checks it anew, warning again, once it comes back
+- a `TextureResource` whose image fails to load — a new `imageUrl`, or the image a new atlas json names — or whose texture cannot be built takes back what the image before it built: `imageCoords`, `texture`, released, and the `tileSet`, `atlas` and `frameBasedAnimations` built from them, so later `tileSetOptions` build no tile set out of the coordinates of the image before; a failure of the image those values were built from leaves them standing (see "Reloading and swapping" in `docs/textures.md`)
+- the static `TextureStore.loadAsync()` loads a catalog with a tile set item without an `imageUrl`, the placeholder an `imageUrl` written to its resource fills in later; every other problem of the catalog rejects it, and the instance `loadAsync()` reports the placeholder as an `error` event (see "Loading a catalog" in `docs/textures.md`)
+- `AsepriteJson.parse()` copies the `frame`, `spriteSourceSize` and `sourceSize` of each frame into its data: a change to the json after the call reaches no atlas, and two atlases parsed from one json share none of them
 
 ### Migration Guide
 
@@ -69,6 +77,26 @@ try {
 ```
 
 A listener that counted on a throw in front of it to keep the listeners behind it from the frame checks that condition itself.
+
+#### `FrameBasedAnimDef` is no longer exported
+
+Read a registered animation through `animations.animation(nameOrId)`, whose `frameCount`, `frames`, `duration`, `durations` and `playback` describe it.
+
+**Before**
+
+```ts
+import type {FrameBasedAnimDef} from '@spearwolf/twopoint5d';
+
+const describeAnimation = (anim: FrameBasedAnimDef) => `${String(anim.name)}: ${anim.frames.length} frames`;
+```
+
+**After**
+
+```ts
+import type {FrameBasedAnimationInfo} from '@spearwolf/twopoint5d';
+
+const describeAnimation = (anim: FrameBasedAnimationInfo) => `${String(anim.name)}: ${anim.frameCount} frames`;
+```
 
 ## [0.26.0] - 2026-12-09
 

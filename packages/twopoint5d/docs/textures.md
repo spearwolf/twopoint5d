@@ -332,14 +332,15 @@ Three ways bring a catalog into a store:
 
 | call | fetches | rejects on |
 | --- | --- | --- |
-| `TextureStore.loadAsync(url, options?)` — static | the json at `url`, into a new store without a renderer | every reported failure, an item that builds nothing and an unknown texture class among them |
+| `TextureStore.loadAsync(url, options?)` — static | the json at `url`, into a new store without a renderer | every reported failure, an item that builds nothing and an unknown texture class among them — a tile set item without an `imageUrl`, a placeholder, is none |
 | `store.loadAsync(url, options?)` | the json at `url`, into this store | a failed fetch, a status, a body that is no json, data `parse()` throws for |
 | `store.parse(data, options?)` | nothing — the data is at hand | throws for data it cannot read at all |
 
 The static form is the strict one: nobody can listen to the `error` event of a store before it is
-handed out, so every problem of the catalog rejects the promise, and the store built for the attempt
-is disposed. The instance form leaves the problems of single items to the [`error`
-event](#errors) and builds the rest.
+handed out, so every problem of the catalog rejects the promise — a tile set item without an
+`imageUrl`, the placeholder of [Reloading and swapping](#reloading-and-swapping), is none —, and the
+store built for the attempt is disposed. The instance form leaves the problems of single items to
+the [`error` event](#errors) and builds the rest.
 
 ```ts check
 import {TextureStore} from '@spearwolf/twopoint5d';
@@ -560,6 +561,13 @@ place: a new `imageUrl` loads the new image, new texture classes build a new tex
 data new animations — and every `on()` of the id hears the new values. Values that did not change
 build nothing anew; the same catalog parsed twice changes nothing.
 
+A new image that does not load, or whose texture cannot be built, takes back what the image before
+it built — the coordinates, the texture, released as when `imageUrl` is cleared, the tile set, the
+atlas and the animations —: no subscriber goes on with a picture `imageUrl` no longer names, every
+`on()` of the id waits for the next image that loads, and a `getAsync()` rejects with the failure, as
+[Errors](#errors) sets out. A failure of the same image again, in a run for other texture classes or
+another renderer, leaves its values standing.
+
 An item cannot change its type: a catalog that turns an image item into an atlas item is refused
 whole with a `TypeError`, before anything is written. A resource whose item is missing from a later
 catalog stays, unless `evictMissing` releases it.
@@ -578,6 +586,8 @@ if (level.type === 'tileset') {
   level.imageUrl = '/levels/forest-tiles.png'; // a getAsync('level', 'tileSet') waits until here
 }
 ```
+
+The static `TextureStore.loadAsync()` loads such a catalog as well.
 
 An `AtlasTextureResource` takes `atlasUrl`, `overrideImageUrl`, `atlasAdapter`, `playback`,
 `frameBasedAnimationsData` and `atlasJson` — a json already at hand, in place of a fetch. Its
@@ -612,7 +622,8 @@ Two kinds of failure are to be told apart:
 - **An item is read in part, or not at all.** An item that cannot be read builds nothing — a
   resource that already carries its id stays as it was —, an unknown class or field is left out, a
   subscriber that throws is reported. These are events only: the rest of the catalog is built, and
-  the instance `loadAsync()` resolves. The static `TextureStore.loadAsync()` rejects on them as well.
+  the instance `loadAsync()` resolves. The static `TextureStore.loadAsync()` rejects on them as well,
+  a tile set item without an `imageUrl` aside: that one is a placeholder.
 
 ```ts check
 import {on} from '@spearwolf/eventize';

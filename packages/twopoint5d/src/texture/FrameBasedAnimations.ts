@@ -25,11 +25,8 @@ export type AnimName = string | symbol;
  */
 export type AnimationPlayback = 'loop' | 'once' | 'pingpong';
 
-/**
- * The record a {@link FrameBasedAnimations} keeps for each registered animation. A caller reads an
- * animation through {@link FrameBasedAnimations.animation}, which answers a {@link FrameBasedAnimationInfo}.
- */
-export interface FrameBasedAnimDef {
+// the record kept for each registered animation; animation() hands out a FrameBasedAnimationInfo built from it
+interface FrameBasedAnimDef {
   /** The coords of the frames, in the order they are played. */
   frames: TextureCoords[];
   /** Seconds, the frames once through; the sum of `durations` where there are some. */
@@ -93,7 +90,7 @@ export interface BakeTextureOptions {
    * The renderer the data texture is meant for. Without a `maxTextureSize` the bake reads the limit
    * of its device — `maxTextureDimension2D` of a WebGPU device, `MAX_TEXTURE_SIZE` of a WebGL2
    * context. A renderer that has not been initialized has no device to ask, and the bake falls back
-   * to {@link FrameBasedAnimations.MaxTextureSize}.
+   * to {@link FrameBasedAnimations.MaxTextureSize}, which a WebGL2 device may not take.
    */
   renderer?: WebGPURenderer;
 }
@@ -151,7 +148,7 @@ const animNameInError = (name: AnimName | undefined): string => (name ? describe
  * @param frameRate Frames per second (must be greater than 0)
  * @param name The name of the animation, for the error
  * @returns Duration in seconds
- * @throws Error if frameRate is not a number above 0, `NaN` among them
+ * @throws {RangeError} if frameRate is not a number above 0, `NaN` among them
  */
 const calculateDurationFromFrameRate = (frameCount: number, frameRate: number, name: AnimName | undefined): number => {
   // The type first: a string such as `"12"` passes `> 0` by coercion and would divide as a number,
@@ -159,7 +156,7 @@ const calculateDurationFromFrameRate = (frameCount: number, frameRate: number, n
   // every comparison with `NaN` is false, and only this form refuses a `NaN` here, where the error
   // can name the frameRate instead of the duration it would turn into
   if (typeof frameRate !== 'number' || !(frameRate > 0)) {
-    throw new Error(
+    throw new RangeError(
       `FrameBasedAnimations: add() got a frameRate of ${describeValue(frameRate)} for the animation ${animNameInError(name)} — a frameRate is a number above zero`,
     );
   }
@@ -178,10 +175,12 @@ interface ResolvedTiming {
  * @param timing Either a duration number or AnimationTimingOptions object
  * @param frameCount Number of frames (required when using frameRate or durations)
  * @param name The name of the animation, for the error
- * @throws Error for timing that is neither a number nor an object, if neither duration, frameRate nor
- *   durations is provided, for timing that gives more than one of `duration`, `frameRate` and
- *   `durations`, for durations that do not give each frame a duration above zero, and for a playback
- *   that is none of the three
+ * @throws {TypeError} for timing that is neither a number nor an object, for timing that gives none or
+ *   more than one of `duration`, `frameRate` and `durations`, for `durations` that are no array, and
+ *   for a playback that is none of the three
+ * @throws {RangeError} for durations that do not give each frame a duration above zero, for a count
+ *   of durations that is not the count of frames, and for more frames with durations than
+ *   {@link FrameBasedAnimations.MaxFramesWithDurations}
  */
 const resolveTiming = (
   timing: number | AnimationTimingOptions,
@@ -196,7 +195,7 @@ const resolveTiming = (
   // TypeError that names neither the timing nor the animation
   const value: unknown = timing;
   if (!isRecord(value)) {
-    throw new Error(
+    throw new TypeError(
       `FrameBasedAnimations: add() got timing of ${describeValue(value)} for the animation ${animNameInError(name)} — timing is a duration in seconds or an object {duration | frameRate | durations, playback?}`,
     );
   }
@@ -205,7 +204,7 @@ const resolveTiming = (
   // `undefined`, a `null` is a playback of the wrong kind
   const playback: unknown = timing.playback === undefined ? 'loop' : timing.playback;
   if (!isAnimationPlayback(playback)) {
-    throw new Error(
+    throw new TypeError(
       `FrameBasedAnimations: add() got a playback of ${describeValue(playback)} for the animation ${animNameInError(name)} — a playback is 'loop', 'once' or 'pingpong'`,
     );
   }
@@ -219,7 +218,7 @@ const resolveTiming = (
   ].filter((field) => field !== undefined);
   if (given.length > 1) {
     const fields = given.length === 2 ? `${given[0]} and ${given[1]}` : `${given[0]}, ${given[1]} and ${given[2]}`;
-    throw new Error(
+    throw new TypeError(
       `FrameBasedAnimations: add() got ${fields} for the animation ${animNameInError(name)} — give one of duration, frameRate and durations`,
     );
   }
@@ -238,7 +237,7 @@ const resolveTiming = (
   if ('duration' in timing && timing.duration !== undefined) {
     return {duration: timing.duration, durations: undefined, playback};
   }
-  throw new Error(
+  throw new TypeError(
     `FrameBasedAnimations: add() got neither a duration nor a frameRate for the animation ${animNameInError(name)}`,
   );
 };
@@ -247,23 +246,23 @@ const resolveTiming = (
 // the end times of the frames, which have to rise
 const resolveDurations = (durations: unknown, frameCount: number, name: AnimName | undefined): readonly number[] => {
   if (!Array.isArray(durations)) {
-    throw new Error(
+    throw new TypeError(
       `FrameBasedAnimations: add() got durations of ${describeValue(durations)} for the animation ${animNameInError(name)} — durations is an array of seconds, one per frame`,
     );
   }
   if (durations.length !== frameCount) {
-    throw new Error(
+    throw new RangeError(
       `FrameBasedAnimations: add() got ${durations.length} durations for the ${frameCount} frames of the animation ${animNameInError(name)} — give one duration per frame`,
     );
   }
   if (frameCount > MAX_FRAMES_WITH_DURATIONS) {
-    throw new Error(
+    throw new RangeError(
       `FrameBasedAnimations: add() got ${frameCount} frames with durations for the animation ${animNameInError(name)} — an animation with per-frame durations holds at most ${MAX_FRAMES_WITH_DURATIONS} frames; split it`,
     );
   }
   durations.forEach((value: unknown, index) => {
     if (typeof value !== 'number' || !Number.isFinite(value) || !(value > 0)) {
-      throw new Error(
+      throw new RangeError(
         `FrameBasedAnimations: add() got a duration of ${describeValue(value)} at index ${index} for the animation ${animNameInError(name)} — a frame duration is a finite number of seconds above zero`,
       );
     }
@@ -303,7 +302,7 @@ const getBufferSize = (
   const bufSize = findNextPowerOf2(minBufSize);
 
   if (bufSize > maxTextureSize) {
-    throw new Error(
+    throw new RangeError(
       `FrameBasedAnimations: ${totalFramesCount} frame(s) in ${anims.length} animation(s) ask for a data texture of ${bufSize} texels, over the maximum of ${maxTextureSize}`,
     );
   }
@@ -380,7 +379,7 @@ const framesOfList = (list: TextureCoords[], name: AnimName | undefined): Picked
   // animation or the index named
   (list as readonly unknown[]).forEach((frame, index) => {
     if (!(frame instanceof TextureCoords)) {
-      throw new Error(
+      throw new TypeError(
         `FrameBasedAnimations: add() got a frame of ${describeValue(frame)} at index ${index} for the animation ${animNameInError(name)} — a frame of a list is a TextureCoords`,
       );
     }
@@ -403,7 +402,7 @@ const framesOfNamedAtlasFrames = (
   // the range backwards
   const picked = frameNames.map((frameName, index) => {
     if (typeof frameName !== 'string') {
-      throw new Error(
+      throw new TypeError(
         `FrameBasedAnimations: add() got a frame name of ${describeValue(frameName)} at index ${index} for the animation ${animNameInError(name)} — a frame name is a string`,
       );
     }
@@ -428,7 +427,7 @@ const framesOfAtlasQuery = (atlas: TextureAtlas<unknown>, query: unknown, name: 
   // a query of any other kind is refused rather than dropped: without a query the atlas hands
   // out every frame it has
   if (query !== undefined && typeof query !== 'string' && !(query instanceof RegExp)) {
-    throw new Error(
+    throw new TypeError(
       `FrameBasedAnimations: add() got a frameNameQuery of ${describeValue(query)} for the animation ${animNameInError(name)} — a frameNameQuery is a string or a RegExp`,
     );
   }
@@ -472,12 +471,12 @@ const framesOfTileIds = (tileSet: TileSet<unknown>, tileIds: readonly unknown[],
   // a tile id that is no whole number finds no frame, and a string is concatenated, not added
   tileIds.forEach((tileId: unknown, index) => {
     if (!Number.isInteger(tileId)) {
-      throw new Error(
+      throw new RangeError(
         `FrameBasedAnimations: add() got a tileId of ${describeValue(tileId)} at index ${index} for the animation ${animNameInError(name)} — a tileId is a whole number`,
       );
     }
     if (!Number.isSafeInteger(tileId)) {
-      throw new Error(
+      throw new RangeError(
         `FrameBasedAnimations: add() got a tileId of ${describeValue(tileId)} at index ${index} for the animation ${animNameInError(name)} — a tileId lies within ±Number.MAX_SAFE_INTEGER`,
       );
     }
@@ -498,7 +497,7 @@ const framesOfTileRange = (
   // only what was passed is checked: the defaults come from the tile set, which may hold
   // more tiles than a data texture can, and an add() that is never baked is legitimate
   if (firstTileId !== undefined && !Number.isInteger(firstTileId)) {
-    throw new Error(
+    throw new RangeError(
       `FrameBasedAnimations: add() got a firstTileId of ${describeValue(firstTileId)} for the animation ${animNameInError(name)} — a firstTileId is a whole number`,
     );
   }
@@ -506,7 +505,7 @@ const framesOfTileRange = (
   // texture, and the exact capacity is left to bakeDataTexture()
   const maxTileCount = FrameBasedAnimations.MaxTextureSize;
   if (tileCount !== undefined && (!Number.isInteger(tileCount) || tileCount < 1 || tileCount > maxTileCount)) {
-    throw new Error(
+    throw new RangeError(
       `FrameBasedAnimations: add() got a tileCount of ${describeValue(tileCount)} for the animation ${animNameInError(name)} — a tileCount is a whole number from 1 to ${maxTileCount}`,
     );
   }
@@ -516,7 +515,7 @@ const framesOfTileRange = (
   // range would repeat. The range is checked whatever it comes from — a firstTileId passed, or
   // the first id of the tile set with a tileCount passed
   if (!Number.isSafeInteger(first) || !Number.isSafeInteger(first + (count - 1))) {
-    throw new Error(
+    throw new RangeError(
       `FrameBasedAnimations: add() got a tile range of ${describeValue(count)} tiles from ${describeValue(first)} for the animation ${animNameInError(name)} — the ids of a tile range lie within ±Number.MAX_SAFE_INTEGER`,
     );
   }
@@ -545,7 +544,7 @@ const pickFrames = (args: AddArguments, name: AnimName | undefined): PickedFrame
     }
     return framesOfTileRange(args[2], args[3] as number | undefined, args[4], name);
   }
-  throw new Error(
+  throw new TypeError(
     `FrameBasedAnimations: add() got a third argument of ${describeValue(args[2])} for the animation ${animNameInError(name)} — the third argument is a TextureAtlas, a TileSet or an array of frames`,
   );
 };
@@ -557,7 +556,7 @@ const pickFrames = (args: AddArguments, name: AnimName | undefined): PickedFrame
 export class FrameBasedAnimations {
   /**
    * The widest data texture a bake builds when it is told no limit: 8192 texels, the
-   * `maxTextureDimension2D` every WebGPU device offers. A WebGL2 device offers only 2048 — a bake
+   * `maxTextureDimension2D` every WebGPU device offers. A WebGL2 device guarantees only 2048 — a bake
    * that is handed its renderer, `bakeDataTexture({renderer})`, gets the limit of that device.
    *
    * It is also the upper bound of a `tileCount` in {@link FrameBasedAnimations.add}.
@@ -615,6 +614,16 @@ export class FrameBasedAnimations {
    * them. The checks of `firstTileId` and `tileCount` as such run only when they are passed: their
    * defaults come from the tile set, which may hold more tiles than `MaxTextureSize`. The range of
    * their ids is checked whatever it comes from.
+   *
+   * A refusal of the kind of a value is a `TypeError`: timing that is neither a number nor an object,
+   * timing that gives none or more than one of `duration`, `frameRate` and `durations`, `durations`
+   * that are no array, a playback that is none of the three, a frame of a list that is no
+   * `TextureCoords`, a frame name that is no string, a `frameNameQuery` that is neither a string nor a
+   * `RegExp`, and a third argument that is no `TextureAtlas`, `TileSet` or array. A refusal of a
+   * number is a `RangeError`: a `frameRate`, a duration, the count of `durations` and the frames they
+   * may hold, a tile id, a `firstTileId`, a `tileCount` and the ids of a tile range. A name another
+   * animation carries, a frame name the atlas does not carry and a set of frames that comes out empty
+   * are refused with an `Error`.
    *
    * A name is registered once; a second animation under the same name is refused with an
    * error. An animation added without a name is given one — `anim_0`, `anim_1`, and so on,
@@ -676,7 +685,7 @@ export class FrameBasedAnimations {
     // the duration divides the animation time in the shader: zero is a still image, everything
     // below it and everything that is no number at all is a configuration error
     if (!Number.isFinite(duration) || duration < 0) {
-      throw new Error(
+      throw new RangeError(
         `FrameBasedAnimations: add() got a duration of ${describeValue(duration)} for the animation ${animNameInError(name)} — a duration is a finite number at or above zero`,
       );
     }
@@ -778,6 +787,12 @@ export class FrameBasedAnimations {
    * Bake every registered animation into a `DataTexture`, the `animsMap` a material reads the
    * frames from.
    *
+   * Hand it the renderer the texture is drawn with, `bakeDataTexture({renderer})`, once that renderer
+   * is initialized — after `await display.start()` or `await renderer.init()`. Without `renderer` and
+   * `maxTextureSize` the bake takes {@link FrameBasedAnimations.MaxTextureSize}, 8192 texels, as its
+   * limit: on a device that takes less — a WebGL2 device guarantees 2048 — a wider bake is built
+   * without an error and fails only at the upload.
+   *
    * The texture is one row of RGBA float texels, as many as the smallest power of 2 that holds
    * the texels the animations take. Its layout is the contract between this method and every reader:
    *
@@ -808,7 +823,7 @@ export class FrameBasedAnimations {
    * The texture is at most as wide as the device it is meant for can take: `options.maxTextureSize`
    * when it is given, else the limit of the device of `options.renderer`, else
    * {@link FrameBasedAnimations.MaxTextureSize}. A bake that needs a wider texture is refused with
-   * an error that names the frames, the width they ask for and the limit. A `maxTextureSize` that
+   * a `RangeError` that names the frames, the width they ask for and the limit. A `maxTextureSize` that
    * is no whole number of 1 or more is refused with a `RangeError`.
    *
    * Every call builds a new `DataTexture` and keeps no reference to it: the caller owns it and

@@ -17,7 +17,11 @@ export interface FrameTableBakeOptions {
    * place of the limit of `renderer` and of `FrameBasedAnimations.MaxTextureSize`.
    */
   maxTextureSize?: number;
-  /** The renderer the table is meant for: without a `maxTextureSize` the bake reads the limit of its device. */
+  /**
+   * The renderer the table is meant for: without a `maxTextureSize` the bake reads the limit of its
+   * device. Without it, and without a `maxTextureSize`, the limit is
+   * `FrameBasedAnimations.MaxTextureSize`, which a WebGL2 device may not take.
+   */
   renderer?: WebGPURenderer;
 }
 
@@ -88,6 +92,12 @@ export class FrameTable {
   /**
    * Bakes the frames into a `DataTexture`, the `frameTable` of a `tableFrame()` sprite: RGBA float
    * texels, read texel for texel (`NearestFilter`, no mipmaps, `flipY = false`).
+   *
+   * Hand it the renderer the `frameTable` is drawn with, `bakeDataTexture({renderer})`, once that
+   * renderer is initialized — after `await display.start()` or `await renderer.init()`. Without
+   * `renderer` and `maxTextureSize` the bake takes `FrameBasedAnimations.MaxTextureSize`, 8192 texels,
+   * as the width of its rows: on a device that takes less — a WebGL2 device guarantees 2048 — a wider
+   * table is built without an error and fails only at the upload.
    *
    * The layout is the contract with `tableFrame()`: texel 0 is the header `[frameCount, 0, 0, 0]`; frame
    * `k` takes the texels `1 + 3k` to `3 + 3k` — `[s, t, u, v]` as `TextureCoords#getTexCoords()` answers

@@ -6,8 +6,6 @@
   reason: A type guard for three's classic `WebGLRenderer`, which the display and the stage layer refuse. Whether a display draws through WebGL 2 is `Display#isWebGLBackend`.
 - name: isWebGPURenderer
   reason: A type guard for three's `WebGPURenderer`. A display always draws with one, and `Display#isWebGPUBackend` tells its backend.
-- name: FrameBasedAnimDef
-  reason: The record a `FrameBasedAnimations` keeps of each animation; no public call takes or answers it. A caller reads an animation through `animation(nameOrId)`, which answers a `FrameBasedAnimationInfo`.
 - name: findRootNode
   reason: The walk up the parents of a three.js node, by which the visibility helpers of a tile map find the root they put their world-space nodes into. A decider picks the helpers (the tile map entry), not the walk, and `node.parent` up to `null` is all it does.
 - name: findNextPowerOf2

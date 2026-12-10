@@ -145,7 +145,7 @@ describe('FrameBasedAnimations', () => {
       const frames = [new TextureCoords(0, 0, 32, 32)];
 
       expect(() => animations.add('walk', timing as never, frames)).toThrow(
-        new Error(
+        new TypeError(
           `FrameBasedAnimations: add() got timing of ${shown} for the animation "walk" — timing is a duration in seconds or an object {duration | frameRate | durations, playback?}`,
         ),
       );
@@ -159,7 +159,7 @@ describe('FrameBasedAnimations', () => {
       const animations = new FrameBasedAnimations();
 
       expect(() => animations.add('walk', 1, list() as never)).toThrow(
-        new Error(
+        new TypeError(
           `FrameBasedAnimations: add() got a frame of ${shown} for the animation "walk" — a frame of a list is a TextureCoords`,
         ),
       );
@@ -1590,6 +1590,82 @@ describe('FrameBasedAnimations', () => {
       copy.add(undefined, 1, frames(1));
 
       expect(copy.hasAnimation('anim_1')).toBe(true);
+    });
+  });
+
+  describe('the class of a refusal', () => {
+    const coords = (count: number) => Array.from({length: count}, (_, i) => new TextureCoords(i, 0, 1, 1));
+    // 4 x 4 tiles of 16 x 16
+    const makeTileSet = () => new TileSet(new TextureCoords(0, 0, 64, 64), {tileWidth: 16, tileHeight: 16});
+    const makeAtlas = () => {
+      const atlas = new TextureAtlas();
+      atlas.add('walk.1', new TextureCoords(0, 0, 8, 8));
+      return atlas;
+    };
+
+    // the catalog json carries what it carries, so the values below are cast past the types
+    test.each<[string, (animations: FrameBasedAnimations) => unknown]>([
+      ['timing of null', (a) => a.add('walk', null as never, coords(2))],
+      ['a playback of "bounce"', (a) => a.add('walk', {duration: 1, playback: 'bounce' as never}, coords(2))],
+      ['a duration and a frameRate', (a) => a.add('walk', {duration: 1, frameRate: 2} as never, coords(2))],
+      ['timing of {}', (a) => a.add('walk', {} as never, coords(2))],
+      ['durations of "x"', (a) => a.add('walk', {durations: 'x' as never}, coords(2))],
+      ['a frame of a list that is no TextureCoords', (a) => a.add('walk', 1, [{} as never])],
+      ['a frame name of 5', (a) => a.add('walk', 1, makeAtlas(), [5 as never])],
+      ['a frameNameQuery of 5', (a) => a.add('walk', 1, makeAtlas(), 5 as never)],
+      ['a third argument of 5', (a) => a.add('walk', 1, 5 as never)],
+    ])('%s is a TypeError', (_, call) => {
+      expect(() => call(new FrameBasedAnimations())).toThrow(TypeError);
+    });
+
+    test.each<[string, (animations: FrameBasedAnimations) => unknown]>([
+      ['a frameRate of 0', (a) => a.add('walk', {frameRate: 0}, coords(2))],
+      ['a count of durations that is not the count of frames', (a) => a.add('walk', {durations: [1]}, coords(2))],
+      ['a duration of 0 among durations', (a) => a.add('walk', {durations: [1, 0]}, coords(2))],
+      ['a duration of -1', (a) => a.add('walk', -1, coords(2))],
+      ['a tileId of 1.5', (a) => a.add('walk', 1, makeTileSet(), [1.5])],
+      ['a tileId of 2 ** 60', (a) => a.add('walk', 1, makeTileSet(), [2 ** 60])],
+      ['a firstTileId of 1.5', (a) => a.add('walk', 1, makeTileSet(), 1.5)],
+      ['a tileCount of 0', (a) => a.add('walk', 1, makeTileSet(), 1, 0)],
+      ['a tile range beyond ±Number.MAX_SAFE_INTEGER', (a) => a.add('walk', 1, makeTileSet(), Number.MAX_SAFE_INTEGER, 2)],
+      [
+        'more frames with durations than MaxFramesWithDurations',
+        (a) => {
+          const count = FrameBasedAnimations.MaxFramesWithDurations + 1;
+          return a.add('walk', {durations: Array.from({length: count}, () => 1)}, coords(count));
+        },
+      ],
+      [
+        'a bake wider than its maxTextureSize',
+        (a) => {
+          a.add('walk', 1, coords(3));
+          return a.bakeDataTexture({maxTextureSize: 4});
+        },
+      ],
+    ])('%s is a RangeError', (_, call) => {
+      expect(() => call(new FrameBasedAnimations())).toThrow(RangeError);
+    });
+
+    test.each<[string, (animations: FrameBasedAnimations) => unknown]>([
+      [
+        'a name another animation carries',
+        (a) => {
+          a.add('walk', 1, coords(2));
+          return a.add('walk', 1, coords(2));
+        },
+      ],
+      ['a frame name the atlas does not carry', (a) => a.add('walk', 1, makeAtlas(), ['run.1'])],
+      ['an empty list', (a) => a.add('walk', 1, [])],
+    ])('%s is an Error, neither a TypeError nor a RangeError', (_, call) => {
+      let refusal: unknown;
+      try {
+        call(new FrameBasedAnimations());
+      } catch (error) {
+        refusal = error;
+      }
+      expect(refusal).toBeInstanceOf(Error);
+      expect(refusal).not.toBeInstanceOf(TypeError);
+      expect(refusal).not.toBeInstanceOf(RangeError);
     });
   });
 });

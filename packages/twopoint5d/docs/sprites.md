@@ -312,6 +312,23 @@ headers plays every animation as a loop at one duration. A reader of its own fin
 frames through `firstFrameTexel` — the frames of a later animation start one texel later per
 animation before it.
 
+**The width of the animsMap.** A bake is at most as wide as the device it is meant for takes. Hand
+it the renderer once that is initialized — after `await display.start()` —, and it reads the limit
+of that device; `maxTextureSize` names one outright. Without either it takes 8192 texels,
+`FrameBasedAnimations.MaxTextureSize`, what every WebGPU device takes: a WebGL2 device guarantees
+2048, and a bake wider than its device is built without an error and fails at the upload. A bake
+wider than its limit is refused with a `RangeError`.
+
+```ts check
+import type {FrameBasedAnimations} from '@spearwolf/twopoint5d';
+import type {WebGPURenderer} from 'three/webgpu';
+
+declare const anims: FrameBasedAnimations;
+declare const renderer: WebGPURenderer; // initialized: after await display.start()
+
+export const animsMap = anims.bakeDataTexture({renderer});
+```
+
 **Playback.** `FrameBasedAnimations#add()` takes the playback with the timing, and the frame shown
 follows `t = time + animOffset`:
 
@@ -408,10 +425,10 @@ into the atlas. A tag with a `repeat` of `r` (Aseprite's "Repeat" field) is a `'
 frames played `r` times, a ping-pong counting each direction as one pass: a tag `kick` with repeat 1
 is a one-shot. A ping-pong over one frame shows that frame once, whatever its repeat. A tag that
 plays more than `FrameBasedAnimations.MaxTextureSize` (8192) frames — through its repeat, or
-because it spans that many itself, with a playback of its own as well — is refused, naming the
-tag, before the first frame goes into the atlas — more fit into no data texture. The message
-advises a lower repeat where one pass of the tag fits, and a split into shorter tags where it does
-not. A tag whose frames differ in their durations holds at most
+because it spans that many itself, with a playback of its own as well — is refused with a
+`RangeError`, naming the tag, before the first frame goes into the atlas — more fit into no data
+texture. The message advises a lower repeat where one pass of the tag fits, and a split into
+shorter tags where it does not. A tag whose frames differ in their durations holds at most
 `FrameBasedAnimations.MaxFramesWithDurations` (8191) frames and is refused the same way above it:
 the message advises a lower repeat where one pass fits, and one duration for its frames or a split
 into shorter tags where it does not. `parse(json, {playback: {kick: 'once'}})` names the playback
@@ -561,6 +578,13 @@ export const onHit = (left: number) => ui.redraw('hp', drawLabel(`HP ${left}/20`
 export const beforeRender = (renderer: WebGPURenderer) => ui.upload(renderer);
 ```
 
+**Its size.** The texture is as large as the canvas, and the atlas checks it against no device: a
+size above the `maxTextureDimension2D` of the device that draws it — 8192 on every WebGPU device, at
+least 2048 on a WebGL2 device — fails at the upload. The canvas takes 4 bytes per texel whether
+frames fill it or not, 4 MiB at 1024 × 1024. A canvas handed in lends its size once, to
+`new DynamicAtlas()`: resizing it afterwards clears it and leaves the shelves behind, so hand in a
+canvas of the size it keeps.
+
 **Packing.** The frames lie on shelves: rows as high as the frame that opened them, a frame going
 onto the lowest shelf it fits beside the others, else onto a new shelf below. `padding` (default 1)
 clear texels lie between two frames and around the edge; `extrude` (default 0) repeats the edge of
@@ -691,7 +715,9 @@ export function show(index: number) {
   three texels a frame row by row: up to 5 592 405 frames — 2^24 texels, a bound that keeps the
   frame index the shader reads as a float exact —, where `AtlasFrameTable`, the uniform array for a
   material of one's own, stops at 341 frames. Every bake is a new texture the caller owns; a frame
-  changed afterwards reaches the sprites with the next bake.
+  changed afterwards reaches the sprites with the next bake. Its rows are as wide as the device it
+  is meant for takes: `bakeDataTexture({renderer})` reads that limit, as for an animsMap
+  ([Animated frames](#animated-frames)).
 - **The frame** is drawn as `AtlasFrame` draws it: a turned frame upright, a trimmed frame where the
   untrimmed sprite has it.
 - **`frameIndex`** is rounded to the nearest frame, a half up; one before the first or past the last

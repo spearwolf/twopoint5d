@@ -5,6 +5,7 @@ import {
   type AsepriteFrameData,
   AsepriteJson,
   type AsepriteJsonData,
+  type AsepriteJsonFrameData,
   asepriteMetaOf,
   isAsepriteFrameData,
 } from './AsepriteJson.js';
@@ -479,7 +480,7 @@ describe('AsepriteJson', () => {
         const data = sheet(8193, {frameTags: [{name: 'a', from: 0, to: 8192, direction: 'forward', ...repeat}]});
 
         expect(() => AsepriteJson.parse(data, {...options, target: target as never})).toThrow(
-          new Error(
+          new RangeError(
             'AsepriteJson: the tag "a" spans 8193 frames — an animation holds at most 8192 frames, more fit into no data texture; split it into shorter tags',
           ),
         );
@@ -495,7 +496,7 @@ describe('AsepriteJson', () => {
       );
 
       expect(() => AsepriteJson.parse(data)).toThrow(
-        new Error(
+        new RangeError(
           'AsepriteJson: the tag "a" spans 8192 frames with their own durations — an animation with per-frame durations holds at most 8191 frames; give its frames one duration or split it into shorter tags',
         ),
       );
@@ -512,7 +513,7 @@ describe('AsepriteJson', () => {
       const data = sheet(2, {frameTags: [{name: 'a', from: 0, to: 1, direction: 'forward', repeat: '4097'}]}, [50, 100]);
 
       expect(() => AsepriteJson.parse(data)).toThrow(
-        new Error(
+        new RangeError(
           'AsepriteJson: the tag "a" plays 8194 frames with a repeat of "4097" — an animation holds at most 8192 frames, more fit into no data texture; lower its repeat',
         ),
       );
@@ -536,7 +537,7 @@ describe('AsepriteJson', () => {
       const data = sheet(2, {frameTags: [{name: 'a', from: 0, to: 1, direction: 'forward', repeat: '5000'}]});
 
       expect(() => AsepriteJson.parse(data)).toThrow(
-        new Error(
+        new RangeError(
           'AsepriteJson: the tag "a" plays 10000 frames with a repeat of "5000" — an animation holds at most 8192 frames, more fit into no data texture; lower its repeat',
         ),
       );
@@ -870,6 +871,115 @@ describe('AsepriteJson', () => {
 
     test('passes for the fields alone', () => {
       expect(isAsepriteFrameData(valid)).toBe(true);
+    });
+  });
+
+  describe('the rectangles of a frame', () => {
+    // two frames, the first trimmed: its sprite is 4 × 4, of which 3 × 3 lie in the sheet
+    const trimmedSheet = (): AsepriteJsonData => {
+      const data = sheet(2);
+      const frames = data.frames as Record<string, AsepriteJsonFrameData>;
+      frames['f0'] = {
+        ...frames['f0']!,
+        frame: {x: 0, y: 0, w: 3, h: 3},
+        trimmed: true,
+        spriteSourceSize: {x: 1, y: 1, w: 3, h: 3},
+        sourceSize: {w: 4, h: 4},
+      };
+      return data;
+    };
+
+    test('the data of a frame shares no rectangle with the json: a change to the json after parse() reaches no atlas', () => {
+      const json = trimmedSheet();
+      const [atlas] = AsepriteJson.parse(json);
+
+      const entry = (json.frames as Record<string, AsepriteJsonFrameData>)['f0']!;
+      entry.frame.x = 99;
+      entry.spriteSourceSize!.x = 99;
+      entry.sourceSize!.w = 99;
+
+      const data = atlas.frame('f0')!.data!;
+      expect(data.frame.x).toBe(0);
+      expect(data.spriteSourceSize!.x).toBe(1);
+      expect(data.sourceSize!.w).toBe(4);
+    });
+
+    test('two atlases parsed from one json share no rectangle', () => {
+      const json = trimmedSheet();
+      const [first] = AsepriteJson.parse(json);
+      const [second] = AsepriteJson.parse(json);
+
+      const a = first.frame('f0')!.data!;
+      const b = second.frame('f0')!.data!;
+      expect(a.frame).not.toBe(b.frame);
+      expect(a.spriteSourceSize).not.toBe(b.spriteSourceSize);
+      expect(a.sourceSize).not.toBe(b.sourceSize);
+    });
+  });
+
+  describe('the class of a refusal', () => {
+    const withTag = (tag: object, count = 2, durations?: number[]) =>
+      sheet(count, {frameTags: [tag as never]}, durations ?? Array.from({length: count}, () => 100));
+
+    test.each<[string, () => unknown]>([
+      [
+        'a direction that is none of the four',
+        () => AsepriteJson.parse(withTag({name: 'a', from: 0, to: 1, direction: 'sideways'})),
+      ],
+      [
+        'a playback that is none of the three',
+        () => AsepriteJson.parse(withTag({name: 'a', from: 0, to: 1, direction: 'forward'}), {playback: {a: 'bounce' as never}}),
+      ],
+    ])('%s is a TypeError', (_, call) => {
+      expect(call).toThrow(TypeError);
+    });
+
+    test.each<[string, () => unknown]>([
+      [
+        'a repeat that is no whole number of 0 or more',
+        () => AsepriteJson.parse(withTag({name: 'a', from: 0, to: 1, direction: 'forward', repeat: 'x'})),
+      ],
+      ['a range outside the frames', () => AsepriteJson.parse(withTag({name: 'a', from: 0, to: 5, direction: 'forward'}))],
+      ['a range running backwards', () => AsepriteJson.parse(withTag({name: 'a', from: 1, to: 0, direction: 'forward'}))],
+      [
+        'a repeat that plays more frames than a data texture holds',
+        () => AsepriteJson.parse(withTag({name: 'a', from: 0, to: 1, direction: 'forward', repeat: '5000'})),
+      ],
+      [
+        'a repeat that plays more frames with their own durations than an animation holds',
+        () => AsepriteJson.parse(withTag({name: 'a', from: 0, to: 1, direction: 'forward', repeat: '4096'}, 2, [50, 100])),
+      ],
+    ])('%s is a RangeError', (_, call) => {
+      expect(call).toThrow(RangeError);
+    });
+
+    test.each<[string, () => unknown]>([
+      [
+        'two tags of one name',
+        () =>
+          AsepriteJson.parse(
+            sheet(2, {
+              frameTags: [
+                {name: 'a', from: 0, to: 0, direction: 'forward'},
+                {name: 'a', from: 1, to: 1, direction: 'forward'},
+              ],
+            }),
+          ),
+      ],
+      [
+        'a playback for a tag the sheet does not carry',
+        () => AsepriteJson.parse(withTag({name: 'a', from: 0, to: 1, direction: 'forward'}), {playback: {kick: 'once'}}),
+      ],
+    ])('%s is an Error, neither a TypeError nor a RangeError', (_, call) => {
+      let refusal: unknown;
+      try {
+        call();
+      } catch (error) {
+        refusal = error;
+      }
+      expect(refusal).toBeInstanceOf(Error);
+      expect(refusal).not.toBeInstanceOf(TypeError);
+      expect(refusal).not.toBeInstanceOf(RangeError);
     });
   });
 });
