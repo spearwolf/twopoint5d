@@ -11,7 +11,7 @@
     "generator": "js-ts-project-audit",
     "lang": "de",
     "templateVersion": "2.3.0",
-    "generatedAt": "2026-12-10T06:28:02.802Z"
+    "generatedAt": "2026-12-10T22:29:50.494Z"
   },
   "summary": {
     "project": "twopoint5d",
@@ -418,44 +418,29 @@
     "domains": {
       "code": {
         "executiveSummary": "Kein kritischer und kein hoher Befund. Die schwersten sitzen im Bestand: `AdaptiveResolution` wertet die GPU-Zeit, die three zwischenspeichert, als neue Messung und regelt die Auflösung so auch über Frames, in denen nichts gezeichnet wurde; ein werfender Listener von `OnDisplayRenderFrame` oder `OnDisplayResize` schneidet alle späteren Listener des Frames ab; nach einem fehlgeschlagenen Bildwechsel veröffentlicht eine `TextureResource` weiter die Werte des alten Bildes. Die noch unveröffentlichten Module tragen den Rest der mittleren Befunde: `PickRegistry` hält abgemeldete Stages bis `dispose()` fest und rechnet die Weltmatrizen der Occluder je Target statt je Aufruf, und `StageArt` legt für einen Dateinamen wie `steam#999999999.png` ein Array dieser Länge an. Darunter liegen niedrige Befunde nach drei Mustern — geliehener Renderer-Zustand ohne `try/finally`, gesammelte Fehler, die ein späterer Wurf verdrängt, und vier Eingaben ohne Prüfung.",
-        "score": 96,
-        "penalty": 23.5,
-        "bySeverity": {
-          "critical": 0,
-          "high": 0,
-          "medium": 6,
-          "low": 23,
-          "info": 0
-        },
-        "byCategory": {
-          "correctness": 17,
-          "resources": 4,
-          "performance": 3,
-          "consistency": 3,
-          "api": 1,
-          "completeness": 1
-        }
-      },
-      "harness": {
-        "executiveSummary": "Kein Befund über niedrig. Die Coverage-Schwellen je Modul kennen die drei neuen Verzeichnisse `stage-art`, `particles` und `picking` nicht, die veröffentlichten Typen setzen `Float16Array` voraus, ohne dass das Paket es sagt, und in `scripts/` kann der Gate-Lock nach einem verwaisten Lock doppelt vergeben werden, während `resolveDependencies` ein Workspace-Manifest nimmt, ohne dessen `name` zu prüfen. Der Rest ist Optimierungspotenzial: ein leichter Pre-Commit-Hook, ein Regressionsvergleich für das Benchmark-Archiv, `noFloatingPromises` auch für die Skripte.",
-        "score": 92,
-        "penalty": 5,
+        "score": 100,
+        "penalty": 0,
         "bySeverity": {
           "critical": 0,
           "high": 0,
           "medium": 0,
-          "low": 10,
+          "low": 0,
           "info": 0
         },
-        "byCategory": {
-          "types": 2,
-          "correctness": 2,
-          "async": 1,
-          "dx": 1,
-          "consistency": 2,
-          "testing": 1,
-          "build": 1
-        }
+        "byCategory": {}
+      },
+      "harness": {
+        "executiveSummary": "Kein Befund über niedrig. Die Coverage-Schwellen je Modul kennen die drei neuen Verzeichnisse `stage-art`, `particles` und `picking` nicht, die veröffentlichten Typen setzen `Float16Array` voraus, ohne dass das Paket es sagt, und in `scripts/` kann der Gate-Lock nach einem verwaisten Lock doppelt vergeben werden, während `resolveDependencies` ein Workspace-Manifest nimmt, ohne dessen `name` zu prüfen. Der Rest ist Optimierungspotenzial: ein leichter Pre-Commit-Hook, ein Regressionsvergleich für das Benchmark-Archiv, `noFloatingPromises` auch für die Skripte.",
+        "score": 100,
+        "penalty": 0,
+        "bySeverity": {
+          "critical": 0,
+          "high": 0,
+          "medium": 0,
+          "low": 0,
+          "info": 0
+        },
+        "byCategory": {}
       }
     },
     "packages": [
@@ -463,15 +448,15 @@
         "name": "@spearwolf/twopoint5d",
         "path": "packages/twopoint5d",
         "reviewedLoc": 62395,
-        "findings": 33,
-        "score": 96
+        "findings": 0,
+        "score": 100
       },
       {
         "name": "workspace",
         "path": ".",
         "reviewedLoc": 4260,
-        "findings": 6,
-        "score": 98
+        "findings": 0,
+        "score": 100
       },
       {
         "name": "twopoint5d-testing",
@@ -489,9 +474,9 @@
       }
     ],
     "previousDate": "2026-11-17",
-    "resolvedCount": 0,
+    "resolvedCount": 69,
     "scoreModel": 2,
-    "score": 94,
+    "score": 100,
     "scoring": {
       "model": 2,
       "weights": {
@@ -508,46 +493,26 @@
     "bySeverity": {
       "critical": 0,
       "high": 0,
-      "medium": 6,
-      "low": 33,
+      "medium": 0,
+      "low": 0,
       "info": 0
     },
-    "byCategory": {
-      "correctness": 19,
-      "resources": 4,
-      "performance": 3,
-      "consistency": 5,
-      "api": 1,
-      "types": 2,
-      "async": 1,
-      "dx": 1,
-      "testing": 1,
-      "completeness": 1,
-      "build": 1
-    },
-    "byComponent": {
-      "display": 2,
-      "texture": 2,
-      "stage-art": 5,
-      "picking": 4,
-      "vertex-objects": 1,
-      "camera-rig": 2,
-      "stage-director": 4,
-      "stage": 2,
-      "particles": 2,
-      "controls": 1
-    },
+    "byCategory": {},
+    "byComponent": {},
     "counts": {
-      "findings": 39,
-      "improvements": 31,
-      "byStatus": {
-        "new": 39
-      }
+      "findings": 0,
+      "improvements": 0,
+      "byStatus": {}
     },
     "deltaBreakdown": {
       "code": 20,
       "coverage": 19,
       "unknown": 0
+    },
+    "lastRun": {
+      "source": "remediation",
+      "date": "2026-12-10",
+      "ref": "2026-12-10"
     }
   },
   "portrait": {
@@ -870,1396 +835,8 @@
       ]
     }
   },
-  "findings": [
-    {
-      "id": "BUG-001",
-      "category": "correctness",
-      "domain": "code",
-      "component": "display",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "medium",
-      "title": "Veraltete GPU-Zeit von three nicht als neue Messung werten",
-      "location": "packages/twopoint5d/src/display/AdaptiveResolution.ts:513",
-      "locations": [
-        "packages/twopoint5d/src/display/AdaptiveResolution.ts:496",
-        "packages/twopoint5d/src/display/AdaptiveResolution.ts:519"
-      ],
-      "description": "`#probeGpuTime()` hält jede positive Antwort von `renderer.resolveTimestampsAsync('render')` für eine frische Messung. three 0.187 liefert aber, sobald einmal gemessen wurde und seither keine Query mehr aufgezeichnet ist, den zwischengespeicherten `lastValue` zurück (`WebGPUTimestampQueryPool.resolveQueriesAsync`: `if (!this.trackTimestamp || this.currentQueryIndex === 0 || this.isDisposed) return this.lastValue;`, ebenso im WebGL-Pool; `lastValue` startet bei 0). Folgen: (1) Die dokumentierte Stille-Erkennung — 60 Frames ohne GPU-Zeit schalten auf `frame-pacing` — greift nur bis zur ersten Messung; ein Ladebildschirm oder eine Szene, die nach dem Start nichts mehr zeichnet, liefert weiter den alten Wert, `#gpuSilentFrames` wird bei jeder Antwort auf 0 gesetzt. (2) Der Controller beurteilt Fenster aus lauter Kopien des letzten echten Werts und geht danach Schritte hoch oder bis `minScale` herunter, obwohl nichts gemessen wurde. (3) Aus `frame-pacing` zurück schaltet ihn schon die erste Probe mit dem alten Wert auf `gpu-time`. Die Specs merken das nicht, weil ihr Stub für einen Frame ohne Zeichnen `undefined` liefert (AdaptiveResolution.spec.ts:971), was three so nicht tut.",
-      "evidence": "`renderer.resolveTimestampsAsync('render').then(this.#onGpuTime, this.#onGpuTimeFailed);` — three: `if ( ! this.trackTimestamp || this.currentQueryIndex === 0 || this.isDisposed ) { return this.lastValue; }`",
-      "recommendation": "Nur proben und als Sample zählen, wenn im Frame tatsächlich gerendert wurde — etwa über das öffentliche `renderer.info.render.frameCalls` (bzw. `drawCalls`) im Low-Priority-Listener, der nach dem Zeichnen läuft; ein Frame ohne Render-Calls zählt als stiller Frame. Den Spec-Stub so ändern, dass er wie three den letzten Wert wiederholt, und die Stille-Umschaltung nach einer ersten Messung abdecken.",
-      "effort": "M",
-      "status": "new"
-    },
-    {
-      "id": "BUG-002",
-      "category": "correctness",
-      "domain": "code",
-      "component": "display",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "medium",
-      "title": "Frame- und Resize-Events so senden, dass ein werfender Listener die übrigen nicht abschneidet",
-      "location": "packages/twopoint5d/src/display/Display.ts:1518",
-      "locations": [
-        "packages/twopoint5d/src/display/Display.ts:1240",
-        "packages/twopoint5d/src/display/DisplaySizer.ts:686",
-        "packages/twopoint5d/src/display/FrameLoop.ts:420",
-        "packages/twopoint5d/src/display/FrameLoop.ts:107"
-      ],
-      "description": "`OnDisplayRenderFrame` und `OnDisplayResize` gehen über `#emit` mit `emit()` hinaus; eventize bricht dort die Dispatch beim ersten werfenden Listener ab und aktualisiert den retainten Wert nicht (eventize README, »Error Handling in Listeners«). Wirft ein Render-Frame-Listener — etwa ein `FixedFrameLoop`, der Tick-Fehler gesammelt wieder wirft, oder die Subscription eines `FramePacer`, dessen Step wirft —, hören alle späteren Listener den Frame nicht: `AdaptiveResolution` hängt mit `Priority.Low` am Ende und fällt in jedem solchen Frame aus, ein Frame-Handler hinter dem Pacer zeichnet nicht. Ein werfender Resize-Listener lässt in `renderFrame()` zusätzlich das `OnDisplayRenderFrame` des Frames ausfallen und andere Resize-Listener (Render-Targets, Pacer-Invalidate) die neue Größe verpassen; das retainte `OnDisplayResize` bleibt auf der alten Größe. Dasselbe Muster im Treiber: `RAF` und `FrameLoop` senden `OnRAF`/`OnFrame` per `emit()`, sodass ein werfendes Display alle weiteren Loops und Displays auf demselben Renderer für den Frame stilllegt. Der Rest des Slices macht es bewusst anders: Start, Pause, Dispose und die Ticks des `FixedFrameLoop` gehen per `emitStrict()` an jeden Listener. Für `OnStageUpdateFrame` von `Stage2D` ist `emit()` als Hot-Path-Entscheidung bestätigt und dokumentiert (Anhang); für die beiden Display-Events sagt weder die JSDoc noch `docs/display.md`, was ein werfender Listener bewirkt — und `OnDisplayResize` ist kein Event jedes Frames.",
-      "evidence": "`readonly #emit = (eventName: string): void => { if (this.renderer != null) { emit(this, eventName, this.getEventProps()); } };`",
-      "recommendation": "`OnDisplayRenderFrame` und `OnDisplayResize` (und `OnRAF`/`OnFrame` im Treiber) per `emitStrict()` senden, wie es der Slice für Start/Pause/Tick schon tut: jeder Listener hört das Event, Fehler kommen danach gesammelt heraus. Das Verhalten in der JSDoc von `renderFrame()`/`onRenderFrame` festhalten und einen Spec ergänzen, in dem ein werfender Listener vor `AdaptiveResolution` hängt.",
-      "decision": {
-        "question": "`OnDisplayRenderFrame`/`OnDisplayResize` per `emitStrict()` an jeden Listener senden oder das Abbrechen beim ersten Fehler als Absicht festschreiben?",
-        "options": [
-          {
-            "label": "`emitStrict()` wie bei Start, Pause und Tick",
-            "effect": "Jeder Listener hört den Frame, Fehler kommen danach gesammelt heraus; ein Aufrufer, der sich auf den Abbruch verlässt, sieht künftig ein `AggregateError`."
-          },
-          {
-            "label": "Fail-fast behalten und dokumentieren",
-            "effect": "Keine Codeänderung; `AdaptiveResolution` und spätere Frame-Handler fallen in einem Frame mit werfendem Listener weiter aus, und das steht dann in der JSDoc."
-          }
-        ],
-        "recommended": 0,
-        "hinge": "Soll ein werfender Frame-Listener den Frame für alle späteren Listener bewusst beenden (Fail-fast im Hot Path)?"
-      },
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "BUG-003",
-      "category": "correctness",
-      "domain": "code",
-      "component": "texture",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "medium",
-      "title": "Nach fehlgeschlagenem Bildwechsel keine Werte des alten Bildes weiter veröffentlichen",
-      "location": "packages/twopoint5d/src/texture/TextureResource.ts:958",
-      "locations": [
-        "packages/twopoint5d/src/texture/TextureResource.ts:995",
-        "packages/twopoint5d/src/texture/TextureResource.ts:1712",
-        "packages/twopoint5d/src/texture/TextureResource.ts:1275"
-      ],
-      "description": "Wechselt `imageUrl` (oder bei einem Atlas der Bildname im Json) auf eine Datei, die nicht lädt, meldet der Image-Effect nur `#fail('image', …)`. `imageCoords`, `texture` und `#imageUrlOfCoords` bleiben auf dem vorigen Bild stehen, `resource.imageUrl` nennt aber schon die neue Url. Ein `TextureStore#on(id, 'texture')`-Abonnent rendert so dauerhaft das alte Bild, ohne dass auf seinem Weg ein Signal kommt (das `error`-Event geht nur auf der Ressource aus). Beim Tile-Set baut eine spätere Änderung von `tileSetOptions` sogar ein neues `TileSet` aus den Koordinaten des alten Bildes. Dasselbe gilt für einen Build-Fehler in `#publishImageWithTexture()`. Die TSDoc-Liste »What is taken back, and when« nennt diesen Fall nicht; der Atlas-Effect hält das alte Atlas bewusst nur »while the image effect is still on its way«, beim Fehler bleibt es aber für immer.",
-      "evidence": "`(error) => { if (aborted) return; this.#fail('image', {source: 'image', url, error}); }` — kein `#takeBackImage()`.",
-      "recommendation": "Bei einem Fehlschlag des Bild-Schritts für eine Url, die nicht `#ownTextureUrl` ist, `#takeBackImage()` aufrufen (Koordinaten, Textur und abgeleitete Werte zurücknehmen, retained Events leeren), oder — falls »letzter guter Stand bleibt« gewollt ist — das in der TSDoc von `TextureResource` und `TextureStore#on()` festhalten und mit einem Spec absichern.",
-      "decision": {
-        "question": "Was soll eine Ressource nach einem fehlgeschlagenen Bildwechsel zeigen?",
-        "options": [
-          {
-            "label": "Werte zurücknehmen",
-            "effect": "Kein inkonsistenter Zustand zwischen imageUrl und texture; Sprites verlieren bis zum nächsten guten Bild ihre Textur"
-          },
-          {
-            "label": "Letzten guten Stand halten und dokumentieren",
-            "effect": "Kein Flackern bei kaputter Url; imageUrl und texture beschreiben dann verschiedene Dateien, und Tile-Set-Optionen werden auf alte Koordinaten angewandt"
-          }
-        ],
-        "recommended": 0,
-        "hinge": "ob Anwender bei einem Bildfehler lieber das alte Bild weitersehen sollen (Hot-Reload-Workflows)"
-      },
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "BUG-004",
-      "category": "correctness",
-      "domain": "code",
-      "component": "stage-art",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "medium",
-      "title": "Obergrenze für Frame-Nummern in Namen der Form `\u003clayer>#\u003cn>` setzen",
-      "location": "packages/twopoint5d/src/stage-art/artSources.ts:924",
-      "locations": [
-        "packages/twopoint5d/src/stage-art/artSources.ts:668",
-        "packages/twopoint5d/src/stage-art/artSources.ts:651",
-        "packages/twopoint5d/src/stage-art/artOptions.ts:285"
-      ],
-      "description": "`frameNumberOf()` akzeptiert jede Ziffernfolge; `readNamedFrames()` legt daraus `Array.from({length: max + 1})` an, `readAseprite()` ebenso über `frameCount`. Ein Dateiname wie `steam#999999999.png` (etwa eine auf die Seite gezogene `File`) lässt die Schleife Hunderte Millionen Einträge anlegen und den Tab einfrieren oder den Speicher sprengen; ab 2^32 wirft `Array.from` einen RangeError. Bei einer `files`-Quelle läuft das schon synchron im Konstruktor (`checkStageArt` ruft `readLayerFiles` auf), bei Atlanten im Konstruktor oder beim Reload. Die Obergrenze MAX_LAYERS gilt nur für Layer, nicht für Frames.",
-      "evidence": "`const count = Math.max(...layer.numbered.keys()) + 1; ... frames = Array.from({length: count}, ...)`",
-      "recommendation": "In `frameNumberOf()`/`parseLayerFileName()` eine Obergrenze (z. B. die Frame-Zahl einer Aseprite-Datei, 65535) erzwingen; größere Nummern als Problem des Layers melden und das Frame überspringen. Dieselbe Grenze für `frameCount` in `readAseprite()` nutzen.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "RES-001",
-      "category": "resources",
-      "domain": "code",
-      "component": "picking",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "medium",
-      "title": "Leere Stage-Einträge in `PickRegistry` beim Abmelden des letzten Targets entfernen",
-      "location": "packages/twopoint5d/src/picking/PickRegistry.ts:247",
-      "locations": [
-        "packages/twopoint5d/src/picking/PickRegistry.ts:750",
-        "packages/twopoint5d/src/picking/PickRegistry.ts:576"
-      ],
-      "description": "`unregister()` löscht nur das Target aus `#targets` und `entry.targets`; der `StageEntry` bleibt in `#stages`, solange die Registry lebt. Ebenso der `ProjectionCache`: `cache.camera` hält die Kamera, `cache.pool` hält über `slot.target` die zuletzt projizierten Targets samt Anchor, Hit-Objects und `FeatureSprites`, auch wenn sie längst abgemeldet sind. Wer pro Level oder Szene Stages anlegt, Targets registriert und wieder abmeldet, hält jede alte Stage (mit Kamera, Szene) im Registry-Map fest, bis `dispose()` läuft.",
-      "evidence": "`#stages` wird nur in `#entryOf` gesetzt und in `dispose()` geleert, nirgends `delete`",
-      "recommendation": "In `unregister()` und im Unregister-Closure von `registerOccluders()` den Eintrag aus `#stages` löschen, sobald `targets` und `occluders` leer sind; zusätzlich beim Neuberechnen im `ProjectionCache` die ungenutzten Pool-Slots auf `target` leeren oder den Pool auf `result.length` kürzen.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "PERF-001",
-      "category": "performance",
-      "domain": "code",
-      "component": "picking",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "medium",
-      "title": "Weltmatrizen der Occluder einmal je `project()`-Aufruf aktualisieren, nicht je Target",
-      "location": "packages/twopoint5d/src/picking/PickRegistry.ts:529",
-      "locations": [
-        "packages/twopoint5d/src/picking/PickRegistry.ts:574",
-        "packages/twopoint5d/src/picking/PickRegistry.ts:495",
-        "packages/twopoint5d/src/picking/PickRegistry.ts:533"
-      ],
-      "description": "`project()` ruft für jedes sichtbare Target `#seen()` auf, das über `#occluded()` `#castOccluders()` startet. Dort läuft für jede Occluder-Wurzel `root.updateWorldMatrix(true, true)` über den ganzen Teilbaum, dazu ein rekursives `raycast` jedes Meshes. Bei einer als Occluder angemeldeten ganzen Szene (die Doku nennt das ausdrücklich) kostet jede Kamerabewegung damit Targets × Knoten Matrixupdates, obwohl sich die Matrizen zwischen den Targets nicht ändern. `project()` ist laut Doku für den Aufruf pro Frame gedacht.",
-      "evidence": "`root.updateWorldMatrix(true, true); this.#castOccluder(root, into);`",
-      "recommendation": "Die Matrizen der Occluder einmal am Anfang von `project()`, `pick()` und `pickAsync()` aktualisieren und `#castOccluders` ohne eigenes `updateWorldMatrix` laufen lassen. Mit 50 Targets und einer Szene von etwa 1000 Knoten vorher/nachher messen.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "BUG-005",
-      "category": "correctness",
-      "domain": "code",
-      "component": "texture",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "title": "Hinweis-Events der Parse-Prüfung in `TextureStore.loadAsync()` (static) nicht als Ladefehler werten",
-      "location": "packages/twopoint5d/src/texture/TextureStore.ts:368",
-      "locations": [
-        "packages/twopoint5d/src/texture/TextureStore.ts:904",
-        "packages/twopoint5d/src/texture/TextureStore.ts:914",
-        "packages/twopoint5d/src/texture/TextureStore.ts:948"
-      ],
-      "description": "Der statische `loadAsync()` macht aus jedem `error`-Event des Stores den Ablehnungsgrund (`failure ??= …`) und disposed den Store. `#reportItemProblems()` emittiert aber auch Hinweise für Items, die trotzdem gebaut werden — darunter das Tile-Set-Item ohne `imageUrl`, das der Guide ausdrücklich als Platzhalter vorsieht (`docs/textures.md:563`). Dass der statische Weg auch an ausgelassenen Feldern scheitert, steht im Guide (`docs/textures.md:615`); der Platzhalter-Katalog aus demselben Guide lässt sich damit über `TextureStore.loadAsync(url)` aber gar nicht laden, und die TSDoc des statischen Wegs nennt als Ablehnungsgründe nur Items ohne Ressource und unbekannte Texturklassen.",
-      "evidence": "`failure ??= loadFailedError(event.source, …)` hört auf jedes Event; `notes.push(new Error(`… builds a \"tileset\" resource without an imageUrl …`))` geht über dasselbe `reportError()` hinaus.",
-      "recommendation": "Den Platzhalter-Hinweis im statischen Weg nicht als Ladefehler zählen: die Hinweis-Events mit einem Merkmal versehen (eigene Fehlerklasse oder `kind: 'note'` im Payload) und im Listener überspringen, dazu ein Spec für den Platzhalter-Katalog. Bleibt die Strenge gewollt, die TSDoc des statischen `loadAsync()` um die Hinweise ergänzen und im Guide beim Platzhalter sagen, dass er die Instanzmethode braucht.",
-      "decision": {
-        "question": "Soll der Platzhalter-Hinweis (Tile-Set ohne `imageUrl`) den statischen `TextureStore.loadAsync()` scheitern lassen?",
-        "options": [
-          {
-            "label": "Nein — Hinweise auf gebaute Items sind kein Ladefehler",
-            "effect": "Platzhalter-Kataloge laden auch über den statischen Weg; die Hinweise bleiben `error`-Events der Instanz. Der Guide-Satz zu ausgelassenen Feldern ändert sich mit."
-          },
-          {
-            "label": "Ja — der statische Weg bleibt ein strenger Katalog-Lint",
-            "effect": "Keine Codeänderung; TSDoc und Guide nennen den Platzhalter als Fall, der die Instanzmethode braucht."
-          }
-        ],
-        "recommended": 0,
-        "hinge": "Ist der statische `loadAsync()` als strenger Validator gedacht, der auch den dokumentierten Platzhalter ablehnen soll?"
-      },
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "CONS-001",
-      "category": "consistency",
-      "domain": "code",
-      "component": "texture",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "kind": "improvement",
-      "title": "Fehlerklassen der Argumentprüfung in FrameBasedAnimations an TypeError/RangeError angleichen",
-      "location": "packages/twopoint5d/src/texture/FrameBasedAnimations.ts:199",
-      "locations": [
-        "packages/twopoint5d/src/texture/FrameBasedAnimations.ts:209",
-        "packages/twopoint5d/src/texture/FrameBasedAnimations.ts:383",
-        "packages/twopoint5d/src/texture/FrameBasedAnimations.ts:475",
-        "packages/twopoint5d/src/texture/AsepriteJson.ts:205"
-      ],
-      "description": "add() wirft für jede Argumentverletzung ein nacktes `Error` (Timing kein Objekt, Playback unbekannt, Frame kein TextureCoords, tileId keine ganze Zahl, Duration ungültig). Die Nachbarn im selben Slice unterscheiden: AsepriteJson, TexturePackerJson, TileSet und DynamicAtlas werfen `TypeError` bzw. `RangeError` für dieselbe Art Fehler (und dokumentieren das im TSDoc). Aufrufer können Fehlerarten bei add() nicht per `instanceof` trennen, bei den anderen schon.",
-      "evidence": "`throw new Error(`FrameBasedAnimations: add() got a frame of ${describeValue(frame)} ...`)` gegenüber `throw new TypeError(`AsepriteJson: the frame tag ${index} is ...`)`",
-      "recommendation": "In FrameBasedAnimations Typverletzungen als `TypeError`, Wertebereichsverletzungen als `RangeError` werfen (beides Subklassen von Error, also abwärtskompatibel für `catch`/`instanceof Error`) und das TSDoc von add() entsprechend ergänzen.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "API-001",
-      "category": "api",
-      "domain": "code",
-      "component": "texture",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "kind": "improvement",
-      "title": "Öffentlichen Typ FrameBasedAnimDef entfernen oder erreichbar machen",
-      "location": "packages/twopoint5d/src/texture/public-api.ts:46",
-      "locations": [
-        "packages/twopoint5d/src/texture/FrameBasedAnimations.ts:32"
-      ],
-      "description": "`FrameBasedAnimDef` wird öffentlich exportiert und im TSDoc als der Record beschrieben, den FrameBasedAnimations je Animation führt. Keine öffentliche Methode gibt ihn zurück: animation() liefert `FrameBasedAnimationInfo`, der Record selbst liegt in einer privaten Map. Der Typ ist mutabel (`frames: TextureCoords[]`) und erweckt den Eindruck, man könne ihn lesen oder übergeben.",
-      "recommendation": "Im TSDoc klarstellen, dass der Typ nur die interne Form dokumentiert und über keine Methode erreichbar ist, und ihn mit `@deprecated` markieren; beim nächsten Release mit Migration Guide aus `public-api.ts` nehmen.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "BUG-006",
-      "category": "correctness",
-      "domain": "code",
-      "component": "texture",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "kind": "improvement",
-      "title": "Frame-Data von AsepriteJson.parse teilt Unterobjekte mit dem übergebenen JSON",
-      "location": "packages/twopoint5d/src/texture/AsepriteJson.ts:512",
-      "description": "framesWithSlices() kopiert den Frame-Eintrag flach (`{...frameData, index, slices}`). `frame`, `spriteSourceSize` und `sourceSize` bleiben dieselben Objekte wie im übergebenen JSON, während das TSDoc von parse() zusichert, das JSON bleibe unberührt und teile nichts mit dem Atlas (die Zusicherung nennt ausdrücklich nur Slices, liest sich aber umfassend). Wird dasselbe geparste JSON (etwa aus einem Katalog-Cache) nachträglich verändert oder zweimal in verschiedene Atlanten geparst, schlägt eine Mutation in beide Atlanten durch; frameTrimMargins() und TexturePackerJson lesen diese Objekte später live.",
-      "evidence": "`setOwn(frames, name, {...frameData, index, slices: Object.freeze(slicesAt(slices, index, frozenSlices))});`",
-      "recommendation": "Entweder die drei Rechteck-Objekte mit kopieren (wie frozenRect es für Slices tut) oder das TSDoc präzisieren: 'Slices werden kopiert, die übrigen Felder des Eintrags werden geteilt'.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "API-002",
-      "category": "api",
-      "domain": "code",
-      "component": "texture",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "kind": "improvement",
-      "title": "Obergrenze für DynamicAtlas-Größe prüfen oder dokumentieren",
-      "location": "packages/twopoint5d/src/texture/DynamicAtlas.ts:293",
-      "locations": [
-        "packages/twopoint5d/src/texture/DynamicAtlas.ts:287"
-      ],
-      "description": "width und height werden nur als ganze Zahl >= 1 geprüft. Eine Größe über dem Texturlimit des Geräts (WebGPU garantiert 8192, siehe FrameBasedAnimations.MaxTextureSize) oder über dem, was ein Canvas anlegen kann, fällt erst beim Anlegen des Canvas oder beim Upload mit einer Meldung auf, die den Atlas nicht nennt; ein Canvas-Buffer dieser Größe kann zudem viel Speicher binden. Bei einem übergebenen Canvas wird die Größe außerdem nur einmal im Konstruktor gelesen; ändert der Aufrufer sie später, passen Shelves und Canvas nicht mehr zusammen (im TSDoc steht nur, der Atlas ändere die Größe nicht).",
-      "recommendation": "Im TSDoc der Optionen das praktische Limit (maxTextureDimension2D des Zielgeräts) nennen; optional eine großzügige Obergrenze mit klarer Fehlermeldung prüfen.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "BUG-007",
-      "category": "correctness",
-      "domain": "code",
-      "component": "texture",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "kind": "improvement",
-      "title": "bakeDataTexture ohne renderer fällt auf 8192 zurück, das ein Gerät mit kleinerem Limit nicht aufnimmt",
-      "location": "packages/twopoint5d/src/texture/FrameBasedAnimations.ts:824",
-      "locations": [
-        "packages/twopoint5d/src/texture/FrameTable.ts:114"
-      ],
-      "description": "Ohne `maxTextureSize` und ohne `renderer` gilt FrameBasedAnimations.MaxTextureSize = 8192 als Grenze. Das TSDoc räumt ein, dass ein WebGL2-Gerät weniger anbieten kann (es nennt 2048). Eine Bake zwischen dem Gerätelimit und 8192 Texeln wird dann ohne Fehler gebaut und scheitert erst beim Upload oder rendert falsch. FrameTable teilt dasselbe Verhalten und den Fallback. Es ist dokumentiert, aber der Fehler tritt weit weg von der Ursache auf.",
-      "recommendation": "Im Aufrufpfad der Materialien (außerhalb dieses Slices) den renderer immer durchreichen; im TSDoc von bakeDataTexture() den Hinweis auf `{renderer}` bei WebGL2-Zielen prominenter setzen.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "RES-002",
-      "category": "resources",
-      "domain": "code",
-      "component": "sprites",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "kind": "improvement",
-      "title": "Obergrenze oder Warnstufe für grow: true erwägen",
-      "location": "packages/twopoint5d/src/sprites/FeatureSprites/FeatureSprites.ts:450",
-      "description": "#grow() verdoppelt die Kapazität bei jedem vollen Pool ohne Obergrenze; die einmalige console.info nennt nur die erste Verdopplung. Ein Spiel, das Sprites nie freigibt (Leak im Aufrufer), wächst still weiter, jede Stufe mit neuer Geometrie, Kopie und GPU-Upload, bis der Speicher ausgeht. SpritePicker verweigert ab 2^24 Sprites, Wachstum darüber bleibt aber möglich.",
-      "evidence": "`const larger = Math.max(2 * capacity, 1);`",
-      "recommendation": "Optionales maxCapacity (Default z. B. 2^24, passend zum Picker) einführen, bei Überschreitung wie ohne grow warnen und undefined liefern.",
-      "decision": {
-        "question": "Soll grow eine harte Obergrenze bekommen?",
-        "options": [
-          {
-            "label": "Keine Grenze (Ist)",
-            "effect": "Maximale Freiheit; ein Leak im Aufrufer wird erst durch OOM sichtbar."
-          },
-          {
-            "label": "Default-Grenze 2^24 mit maxCapacity-Option",
-            "effect": "Zusätzliche Option in der öffentlichen API; Verhalten über der Grenze entspricht dem Pool ohne grow."
-          }
-        ],
-        "recommended": 1,
-        "hinge": "Ob es Nutzer mit legitimen Pools über 16,7 Mio. Sprites pro Mesh gibt."
-      },
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "BUG-008",
-      "category": "correctness",
-      "domain": "code",
-      "component": "vertex-objects",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "title": "autoTouch-Attributnamen je Route statt über alle Routen auswerten",
-      "location": "packages/twopoint5d/src/vertex-objects/GeometryRoutes.ts:418",
-      "locations": [
-        "packages/twopoint5d/src/vertex-objects/GeometryRoutes.ts:430",
-        "packages/twopoint5d/src/vertex-objects/selectAttributes.ts:9"
-      ],
-      "description": "getAutoTouchBuffers() sammelt die Namen aller Attribute mit autoTouch über alle Routen und lässt danach jede Route diese Namensliste gegen ihre eigenen Attribute auflösen. Trägt eine zweite Route ein Attribut desselben Namens ohne autoTouch (möglich nur, wo der Konstruktor Base- und Instanced-Route oder ein kopiertes BufferGeometry-Attribut auf einen Slot legt), wird dessen Buffer trotzdem bei jedem update() voll hochgeladen. Der Fehler kostet Bandbreite, keine Korrektheit, und tritt nur bei Namensgleichheit zwischen Routen auf.",
-      "evidence": "`for (const attr of all[i]!.pool.descriptor.attributes.values()) { if (attr.autoTouch) attrNames.push(attr.name) }` gefolgt von `selectAttributes(route.pool, route.buffers, attrNames)` für jede Route",
-      "recommendation": "Die Namen pro Route aus deren eigenem Descriptor bilden und nur dort auflösen; die Gesamtliste entfällt.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "READ-001",
-      "category": "readability",
-      "domain": "code",
-      "component": "vertex-objects",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "kind": "improvement",
-      "title": "releaseRoute und withdrawRoute auf einen gemeinsamen Durchlauf zurückführen",
-      "location": "packages/twopoint5d/src/vertex-objects/GeometryAttributeSlots.ts:94",
-      "locations": [
-        "packages/twopoint5d/src/vertex-objects/GeometryAttributeSlots.ts:128"
-      ],
-      "description": "releaseRoute() und withdrawRoute() laufen dieselbe Schleife (Claim suchen, entfernen, bei oberstem Claim Attribut löschen oder zurücksetzen) und unterscheiden sich nur in dem, was sie für leere Slots festhalten (vacated-Eintrag gegen everHeld.delete). Wer die Regel für Rückfall-Claims ändert, muss zwei Kopien nachziehen.",
-      "recommendation": "Eine private Methode, die die Slots eines Routes räumt und je Slot ein Ergebnis an einen Callback liefert; beide öffentliche Methoden bleiben dünne Hüllen darum.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "BUG-009",
-      "category": "correctness",
-      "domain": "code",
-      "component": "camera-rig",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "title": "Anker-Skalierung in `Flight.#readAnchors` gegen 0 und Spiegelung absichern",
-      "location": "packages/twopoint5d/src/stage/CameraFlight.ts:410",
-      "locations": [
-        "packages/twopoint5d/src/stage/CameraFlight.ts:414"
-      ],
-      "description": "`readAnchors` (Zeile 169) lehnt ungleichmäßige, entartete und gespiegelte Anker nur beim Start des Flugs ab. Pro Frame liest `#readAnchors` die Matrizen neu und rechnet `s` als Mittel der Beträge der Skalierung, dann `scales[1] = 1 / s`. Wird ein Anker während des Flugs auf Skalierung 0 animiert (oder entartet), wird `1/s` zu Infinity und `#carry` schreibt NaN in Position, near, far — die Kamera zeigt nichts mehr, ohne Fehlermeldung. Ein später gespiegelter Anker wird über `Math.abs` still als gültig behandelt, obwohl der Start ihn ablehnt.",
-      "evidence": "`const s = (Math.abs(scale.x) + Math.abs(scale.y) + Math.abs(scale.z)) / 3; scales[1] = 1 / s;`",
-      "recommendation": "In `#readAnchors` bei `!(s > 0)` die Werte des letzten Frames behalten (oder `s` auf einen kleinen Mindestwert klemmen) und einmalig warnen, wie es bei `#warned` für gefrorene Layer schon geschieht.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "BUG-010",
-      "category": "correctness",
-      "domain": "code",
-      "component": "camera-rig",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "title": "Halbfertigen Flug in `startFlight` zurücknehmen, wenn `from.join` wirft",
-      "location": "packages/twopoint5d/src/stage/CameraFlight.ts:160",
-      "locations": [
-        "packages/twopoint5d/src/stage/CameraRig.ts:1662"
-      ],
-      "description": "`startFlight` ruft erst `to.join(...)`, dann `from.join(...)`. Der Kommentar sagt, nur `to` dürfe wegen der Projektion des Ziels ablehnen. `from.join` ruft bei laufender Bewegung `#hold()`, und das löst Schuss und Rest auf (`#resolveRelative` → `#followTarget` → `projection.updateCamera`), kann also bei einer Projektion, die wirft, selbst werfen. Dann steht die Rig von `to` bereits im Flug (`#flight` gesetzt, Ziel übernommen, `#saved` gesichert), der Aufrufer bekommt aber nur eine Exception und kein `CameraFlight`; `from` bleibt außen vor und `to` verweigert `jump`/`moveTo`/`track`/`lerp`, bis die Transition endet.",
-      "evidence": "`to.join(flight, 'to', target);\\n  from.join(flight, 'from', undefined);\\n  flight.check();`",
-      "recommendation": "`from.join` in `try/catch` fassen und bei einem Fehler `to.leave(false, look)` aufrufen (oder `flight.drop(from)`), bevor der Fehler weitergeworfen wird; oder `#hold()` der `from`-Seite vor `to.join` ausführen.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "RES-006",
-      "category": "resources",
-      "domain": "code",
-      "component": "stage-director",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "title": "`#warned` im Verify-Modus mit den Layern abbauen",
-      "location": "packages/twopoint5d/src/stage/DirectorVerify.ts:58",
-      "locations": [
-        "packages/twopoint5d/src/stage/DirectorVerify.ts:82",
-        "packages/twopoint5d/src/stage/DirectorVerify.ts:114"
-      ],
-      "description": "`DirectorVerify#afterDraw()` gibt die Targets von Layern frei, die nicht mehr live sind, und `dispose()` leert `#targets` — das Set `#warned` wird dagegen nie beschnitten. Es hält jeden Stage, der einmal gewarnt hat, stark referenziert, bis der Director verschwindet, auch nachdem der Layer den Stack verlassen hat oder disposed wurde. Ein Stage, der geht und später zurückkommt, wird außerdem nie wieder geprüft, weil `afterSkip()` ihn über `#warned` dauerhaft überspringt.",
-      "evidence": "`readonly #warned = new Set\u003cStageDirectorLayer>();` — in `afterDraw()` nur `target.dispose(); this.#targets.delete(stage);`",
-      "recommendation": "In der Schleife von `afterDraw()`, die Targets nicht-lebender Layer freigibt, auch `this.#warned.delete(stage)` aufrufen und in `dispose()` `#warned` leeren.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "BUG-011",
-      "category": "correctness",
-      "domain": "code",
-      "component": "stage-director",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "title": "Gesammelte Fehler nicht verwerfen, wenn ein späterer Teil des Frames wirft",
-      "location": "packages/twopoint5d/src/stage/StageDirector.ts:1203",
-      "locations": [
-        "packages/twopoint5d/src/stage/StageDirector.ts:1119"
-      ],
-      "description": "`updateFrame()` sammelt die Fehler der Listener von `OnStageTransitionStart`/`OnStageTransitionEnd` in `errors` und wirft sie erst nach der Update-Schleife der Layer. Wirft das `updateFrame()` eines Layers, verlässt die Ausnahme die Methode vorher: die gesammelten Listener-Fehler gehen still verloren, und die Layer dahinter werden in diesem Frame nicht aktualisiert. Ebenso hält `frameFromHost()` den Fehler eines Frame-Steps in `stepError` zurück, bis der Draw durch ist — wirft `renderTo()`, wird der Step-Fehler nie gemeldet.",
-      "evidence": "`for (…) { … stage.updateFrame(now, deltaTime, frameNo); }\\n    if (errors) { throwCollected(…) }`",
-      "recommendation": "Die Layer-Schleife in `try/catch` fassen und ihren Fehler vorn in `errors` einreihen (wie die übrigen Pfade mit `throwCollected([error, ...errors])`); in `frameFromHost()` den Draw ebenso fangen und Step- und Draw-Fehler gemeinsam per `throwCollected` werfen.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "CONS-002",
-      "category": "consistency",
-      "domain": "code",
-      "component": "stage-director",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "title": "`#release()` im Dispose-Loop des Directors gegen Fehler absichern",
-      "location": "packages/twopoint5d/src/stage/StageDirector.ts:1385",
-      "description": "Überall sonst ruft der Director `#release()` in `try/catch` auf und sammelt den Fehler (`setStack()`, `#dropLayer()`, `#endRun()`, `DirectorMasks#drop()`). Nur in `dispose()` steht `for (const layer of [...this.#layers.values()]) this.#release(layer);` ungeschützt. Wirft dort ein Listener (`OnStageRemoved`, `OnStageDispose` eines Wrappers), bricht `dispose()` ab: `#shapeCache.dispose()` (Pipelines, Placeholder-Targets), `#verify.dispose()` und `frames.dispose()` laufen nicht, und weil `isDisposed` schon `true` ist, holt ein zweiter `dispose()` nichts nach. Der Pfad ist selten, weil `super.dispose()` die Layer meist schon über das überschriebene `remove()` freigibt.",
-      "evidence": "`for (const layer of [...this.#layers.values()]) this.#release(layer);`",
-      "recommendation": "Den Aufruf wie an den anderen Stellen in `try { this.#release(layer); } catch (error) { errors.push(error); }` fassen.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "BUG-012",
-      "category": "correctness",
-      "domain": "code",
-      "component": "stage-director",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "title": "Jedes `compileAsync()` des geliehenen `render()` abwarten",
-      "location": "packages/twopoint5d/src/stage/DirectorShapeCache.ts:635",
-      "description": "`#compileShape()` ersetzt `renderer.render` für die Dauer von `pipeline.render()` durch eine Funktion, die `compiled = renderer.compileAsync(scene, camera)` setzt. Ruft die Pipeline `render()` mehr als einmal auf (andere three.js-Version, eine Pipeline mit mehreren Pässen), überschreibt jeder Aufruf das vorige Promise: nur das letzte wird abgewartet, die früheren hängen ungebunden in der Luft und werden bei einem Fehler zur unhandled rejection. Der Ansatz hängt an einem Implementierungsdetail von three.js (`RenderPipeline#render()` zeichnet über genau ein `renderer.render()`); nur der Fall ›gar kein Aufruf‹ wird erkannt.",
-      "evidence": "`renderer.render = ((scene, camera) => {\\n      compiled = renderer.compileAsync(scene, camera);\\n    }) as WebGPURenderer['render'];`",
-      "recommendation": "Alle Promises sammeln (`compiles.push(renderer.compileAsync(…))`) und `await Promise.all(compiles)`; den Fall ›kein Aufruf‹ wie bisher als Fehler melden.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "BUG-013",
-      "category": "correctness",
-      "domain": "code",
-      "component": "stage",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "title": "Clear-Felder des `StageRenderer` an `pictureChanged()` melden lassen",
-      "location": "packages/twopoint5d/src/stage/StageRenderer.ts:178",
-      "locations": [
-        "packages/twopoint5d/src/stage/StageRenderer.ts:210",
-        "packages/twopoint5d/src/stage/StageRenderer.ts:219",
-        "packages/twopoint5d/src/stage/StageRenderer.ts:226",
-        "packages/twopoint5d/src/stage/StageRenderer.ts:233",
-        "packages/twopoint5d/src/stage/StageRenderer.ts:189"
-      ],
-      "description": "`pictureChanged()` ist der Hook für jede Schreibung an einer Eigenschaft, die das Bild formt; er speist das Zeichnen auf Anforderung des `StageDirector`. `setClearColor()`, die Setter `clearColor`/`renderOrder`/`pipeline` und `outputRenderTarget` rufen ihn auf, die öffentlichen Plain-Felder `clear`, `clearAlpha`, `clearColorBuffer`, `clearDepthBuffer` und `clearStencilBuffer` nicht. Wer `renderer.clearAlpha = 0` schreibt, bekommt unter einem Director mit `drawing: 'on-demand'` kein neues Bild, während `setClearColor(color, 0)` eines auslöst. Der Guide deckt das nur indirekt: seine Tabelle nennt `clearColor`, und »what no row names is yours« (`docs/stages.md:2296–2307`) — die fünf Felder stehen dort nicht.",
-      "evidence": "`clear: boolean = false;` / `clearAlpha: number = 1;` / `clearColorBuffer = true;` als nackte Felder; `setClearColor()` ruft dagegen `this.pictureChanged()` (Z. 246)",
-      "recommendation": "Die fünf Felder als Accessor mit `pictureChanged()` bei echter Wertänderung führen (Muster wie `clearColor`/`outputRenderTarget`) und die Zeile der Guide-Tabelle um sie ergänzen. Der in-place geänderte `clearColor` bleibt Sache des Aufrufers, wie dokumentiert.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "BUG-014",
-      "category": "correctness",
-      "domain": "code",
-      "component": "stage",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "title": "needsUpdate erst nach erfolgreichem Texture-Upload zurücksetzen",
-      "location": "packages/twopoint5d/src/stage/Canvas2DStage.ts:241",
-      "description": "#updateTexture() setzt needsUpdate auf false (Z. 241), bevor TextureFactory#create() (Z. 255) und previous.dispose() (Z. 264) laufen. Wirft create(), geht der Upload dieses Canvas-Inhalts verloren: render() bricht ab, das Flag steht auf false, und der nächste Frame zeigt weiter Platzhalter bzw. die alte Textur, bis der Aufrufer von sich aus wieder needsUpdate setzt.",
-      "evidence": "`this.needsUpdate = false;` … `this.#texture = this.#textureFactory.create(this.canvas);`",
-      "recommendation": "Das Flag erst nach dem erfolgreichen Anlegen der neuen Textur zurücksetzen (auf dem Gleichgröße-Pfad nach `needsUpdate = true`), oder im Fehlerfall wiederherstellen.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "CONS-003",
-      "category": "consistency",
-      "domain": "code",
-      "component": "stage",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "kind": "improvement",
-      "title": "Pixel Ratio der Render-Targets aus derselben Quelle lesen wie die Stages",
-      "location": "packages/twopoint5d/src/stage/StageRendererTargets.ts:112",
-      "locations": [
-        "packages/twopoint5d/src/stage/StageRendererTargets.ts:225",
-        "packages/twopoint5d/src/stage/StageRenderer.ts:506"
-      ],
-      "description": "`StageRenderer#resize()` trägt das Pixel Ratio des Hosts und reicht es an die Stages weiter, an `StageRendererTargets#resize()` aber nur Breite und Höhe. Die Targets dimensionieren sich mit `renderer.getPixelRatio()` und halten es nur zwischen zwei `ensure()`-Aufrufen als Cache. Unter einem `Display` stimmen beide Quellen überein — `DisplaySizer` schreibt sein Ratio per `setDrawingBufferSize(width, height, pixelRatio)` in den Renderer (`display/DisplaySizer.ts:679`) —, unter einem eigenen Host (`IStageRendererHost`) rechnen Stages und Targets dagegen mit verschiedenen Faktoren, sobald er ein anderes Ratio meldet als der Renderer.",
-      "evidence": "`this.#targets.resize(width, height);` ohne `ratio`; `this.#pixelRatio = renderer.getPixelRatio?.() ?? 1;`",
-      "recommendation": "Das Ratio, das der `StageRenderer` trägt, an die Targets durchreichen, oder in der Doku von `IStageRendererHost` festhalten, dass die Targets dem Ratio des `WebGPURenderer` folgen und der Host dasselbe melden muss.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "TYPE-001",
-      "category": "types",
-      "domain": "harness",
-      "component": "stage",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "kind": "improvement",
-      "title": "Definite-Assignment-Felder der Projektionen ehrlich als optional typisieren",
-      "location": "packages/twopoint5d/src/stage/OrthographicProjection.ts:71",
-      "locations": [
-        "packages/twopoint5d/src/stage/OrthographicProjection.ts:76",
-        "packages/twopoint5d/src/stage/ParallaxProjection.ts:78",
-        "packages/twopoint5d/src/stage/ParallaxProjection.ts:80",
-        "packages/twopoint5d/src/stage/ParallaxProjection.ts:83",
-        "packages/twopoint5d/src/stage/planeProjection.ts:89"
-      ],
-      "description": "#left/#right/#top/#bottom, #halfHeight, #aspect, #fovy, #near und #far sind mit `!: number` deklariert, obwohl sie bis zum ersten updateViewRect() mit Fläche undefined sind. createCamera()/updateCamera() davor liefern daher stillschweigend eine Kamera mit NaN-Frustum bzw. -FOV (die Doku nennt das), und ParallaxProjection braucht für getScaleFactor() und das distanceToProjectionPlane-Getter schon `?? NaN`. Stage2D verhindert den Fall, ein direkter Aufrufer der öffentlichen Projektion nicht; eine NaN-Kamera landet unbemerkt in Culling und Matrizen.",
-      "evidence": "`#left!: number;` … `camera.left = this.#left;`",
-      "recommendation": "createCamera()/updateCamera() werfen lassen, solange noch kein Fläche-Ansicht bestimmt wurde (wie bei fehlendem projectionPlane), oder die Felder als `number | undefined` führen und die Abfrage an einer Stelle bündeln.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "PERF-002",
-      "category": "performance",
-      "domain": "code",
-      "component": "stage",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "kind": "improvement",
-      "title": "ProjectionPlane#applyRotation allokaliert pro Aufruf",
-      "location": "packages/twopoint5d/src/stage/ProjectionPlane.ts:86",
-      "locations": [
-        "packages/twopoint5d/src/stage/ProjectionPlane.ts:99"
-      ],
-      "description": "applyRotation() baut je Aufruf eine Quaternion, eine Matrix4 und über getPointByDistance() je zwei weitere Vector3 samt normal.clone(); getPointByDistance() klont die Normale jedes Mal. Beide laufen bei jedem updateCamera() der planaren Projektionen. IProjection#needsPlacement dokumentiert für den Per-Frame-Pfad, dass updateCamera() nichts allokieren soll; Ortho- und ParallaxProjection implementieren needsPlacement nicht, der Pfad ist heute also nur bei Resize/needsUpdate heiß. Wird eine planare Projektion künftig bewegt platziert, fällt die Allokation pro Frame an.",
-      "evidence": "`obj3d.applyQuaternion(new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(this.getPointByDistance(1), this.getPointByDistance(0), this.up)))`",
-      "recommendation": "Modul-lokale Scratch-Objekte verwenden (wie cullingSphere.ts) und die Normale ohne clone() skalieren; erst anfassen, wenn ein needsPlacement-Nutzer auftaucht.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "RES-004",
-      "category": "resources",
-      "domain": "code",
-      "component": "stage-art",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "title": "Atlas der files-Quelle freigeben, wenn `readLayerFiles()` wirft",
-      "location": "packages/twopoint5d/src/stage-art/StageArt.ts:757",
-      "locations": [
-        "packages/twopoint5d/src/stage-art/StageArt.ts:763"
-      ],
-      "description": "`#loadFiles()` nimmt `outcome.atlas` in Besitz, ruft aber `readLayerFiles()` auf, bevor `this.#filesAtlas` gesetzt wird. Wirft `readLayerFiles()` (etwa durch das Frame-Nummern-Muster), fängt der `.catch` im Konstruktor den Fehler und ruft `#fail()`; der gepackte DynamicAtlas samt Canvas/Texture wird nie disposed, weil weder `#filesAtlas` noch ein finally ihn kennt.",
-      "evidence": "`const read = readLayerFiles(...);` steht vor `this.#filesAtlas = outcome.atlas;`",
-      "recommendation": "`this.#filesAtlas = outcome.atlas` direkt nach dem Dispose-Check setzen (dispose() räumt ihn dann ab) oder `readLayerFiles` in try/catch mit `outcome.atlas?.dispose()` fassen.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "PERF-003",
-      "category": "performance",
-      "domain": "code",
-      "component": "stage-art",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "title": "Parallelität beim Laden der Layer-Dateien begrenzen",
-      "location": "packages/twopoint5d/src/stage-art/loadLayerFiles.ts:88",
-      "description": "`run()` startet `#decode` für alle Dateien gleichzeitig (`Promise.all`); bis zu 8192 Layer sind erlaubt. Jede Datei hält gleichzeitig Blob, Voll-Canvas-ImageBitmap und beim Trimmen ein `getImageData` (laut Kommentar 8 MiB bei 1920 × 1080). Bei einer Szene mit 50 bis 100 Vollbild-Layern entstehen kurzzeitig mehrere hundert MiB und ebenso viele parallele Requests; der Trim-Scan läuft zudem synchron auf dem Main Thread.",
-      "evidence": "`const decoded = await Promise.all(files.map((file, index) => this.#decode(file, urls[index]!)));`",
-      "recommendation": "Dekodieren mit kleinem Limit (z. B. 4 bis 8 Dateien gleichzeitig) in einem Worker-Pool-Schleifenmuster; die Requests dürfen weiter früh starten, nur Decode und Trim werden gedrosselt.",
-      "effort": "M",
-      "status": "new"
-    },
-    {
-      "id": "BUG-015",
-      "category": "correctness",
-      "domain": "code",
-      "component": "stage-art",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "title": "Query und Fragment der URL beim Ableiten des Layer-Namens abschneiden",
-      "location": "packages/twopoint5d/src/stage-art/artSources.ts:763",
-      "locations": [
-        "packages/twopoint5d/src/stage-art/artSources.ts:770"
-      ],
-      "description": "`layerFileName()` gibt für URL-Strings den ganzen String zurück, `frameNameOfFile()` schneidet nur am letzten `/` und letzten `.`. Eine URL wie `wall@600.png?v=1.2` ergibt den Namen `wall@600.png?v=1` (die Tiefe wird nicht erkannt, der Layer heißt anders), und ein `/` in der Query verschiebt die Schnittstelle. Cache-Busting-Parameter sind bei Asset-URLs verbreitet.",
-      "evidence": "`const base = file.slice(file.lastIndexOf('/') + 1); const dot = base.lastIndexOf('.');`",
-      "recommendation": "Bei String-Einträgen vor dem Ableiten alles ab dem ersten `?` abtrennen (das `#` bleibt Teil des Namens, wie dokumentiert) und den Fall in der Doku nennen.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "PERF-004",
-      "category": "performance",
-      "domain": "code",
-      "component": "stage-art",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "kind": "improvement",
-      "title": "Gruppen-Erkennung in `readAseprite()` ohne quadratischen Slice",
-      "location": "packages/twopoint5d/src/stage-art/artSources.ts:631",
-      "description": "Für jeden Eintrag von `meta.layers` wird `entries.slice(index + 1).some(...)` gebaut: O(n²) Zeit und je Eintrag eine Kopie des Rests. Bei vielen Layern (bis 8192 erlaubt) kostet das beim Laden und bei jedem Reload spürbar.",
-      "recommendation": "Einmal ein `Set` der vorkommenden `group`-Namen bilden; ein Eintrag ist Gruppe, wenn sein Name im Set steht und ein späterer Eintrag ihn nennt (Index des letzten Vorkommens je Gruppe speichern).",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "TYPE-002",
-      "category": "types",
-      "domain": "harness",
-      "component": "stage-art",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "kind": "improvement",
-      "title": "Quellform als Union statt Casts durch den Konstruktor führen",
-      "location": "packages/twopoint5d/src/stage-art/StageArt.ts:322",
-      "locations": [
-        "packages/twopoint5d/src/stage-art/StageArt.ts:302",
-        "packages/twopoint5d/src/stage-art/StageArt.ts:326",
-        "packages/twopoint5d/src/stage-art/StageArt.ts:608",
-        "packages/twopoint5d/src/stage-art/StageArt.ts:616",
-        "packages/twopoint5d/src/stage-art/StageArt.ts:622",
-        "packages/twopoint5d/src/stage-art/StageArt.ts:641"
-      ],
-      "description": "`checkStageArt()` liefert die Form als String `shape`, nicht als Type Guard; Konstruktor und `#load()` casten die Quelle danach mehrfach (`source as {texture: Texture}`, `resolved as {store, id}`, `Extract\u003c...>`). Stimmen Prüfung und Cast einmal nicht überein, meldet der Compiler nichts.",
-      "recommendation": "`shapeOf()` als diskriminierende Guards je Form (`isAtlasSource(x): x is ...`) schreiben und im Konstruktor/`#load()` damit verengen.",
-      "effort": "M",
-      "status": "new"
-    },
-    {
-      "id": "RES-005",
-      "category": "resources",
-      "domain": "code",
-      "component": "stage-art",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "title": "Fehler im Reload eines Store-Items abfangen und als Problem melden",
-      "location": "packages/twopoint5d/src/stage-art/StageArt.ts:667",
-      "locations": [
-        "packages/twopoint5d/src/stage-art/StageArt.ts:660"
-      ],
-      "description": "Der erste Load ist per `.catch` in `#fail()` abgesichert; `#reload()` läuft als Handler von `store.on(...)` ohne try/catch. Wirft `#read()`/`#reread()` mittendrin (z. B. durch das Frame-Nummern-Muster aus dem anderen Finding), bleibt die Art halb aktualisiert (`#problems` und `#frame` neu, Layer teils alt) und der Fehler geht an den Emitter des Stores.",
-      "recommendation": "`#reload` in try/catch fassen und den Fehler als `StageArtProblem` des Reloads melden; die Art bleibt auf dem alten Stand, bis ein gültiger Wert kommt (vor dem Schreiben erst lesen, dann umschalten).",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "PERF-005",
-      "category": "performance",
-      "domain": "code",
-      "component": "particles",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "title": "Insertion Sort in `#sort` gegen Worst-Case O(n²) absichern",
-      "location": "packages/twopoint5d/src/particles/ParticleEmitter.ts:696",
-      "description": "Die Tiefensortierung der Partikel ist ein Insertion Sort, der vom Reihenfolge-Ergebnis des letzten Steps ausgeht. Das ist schnell, solange sich die Tiefenordnung kaum ändert. Nach `clearParticles()` (`#ordered = 0`), nach einem Schritt ohne Kamera, bei schnellem Kameraschwenk oder bewegtem Emitter ist die Eingabe beliebig durchmischt, und die Schleife kostet bis zu n²/2 Vergleiche je Frame. Bei einer Kapazität von einigen tausend Partikeln (rate × lifeMax) sind das zweistellige Millionen Operationen im Frame-Budget.",
-      "evidence": "`while (m >= 0 && keys[order[m]!]! > key) { order[m + 1] = order[m]!; m-- }`",
-      "recommendation": "Ab einer Schwelle der Verschiebeweite (oder bei `#ordered === 0`) auf einen typed-array-tauglichen Sort mit n log n wechseln, etwa `Uint32Array.prototype.sort` über einen Index-Key-Vergleich; den Insertion Sort als schnellen Pfad behalten. Vorher mit einem Benchmark bei capacity ≈ 5000 messen.",
-      "effort": "M",
-      "status": "new"
-    },
-    {
-      "id": "API-003",
-      "category": "api",
-      "domain": "code",
-      "component": "particles",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "title": "Standardkapazität für wiederholt gefeuerte Bursts dokumentieren oder erweitern",
-      "location": "packages/twopoint5d/src/particles/capacityOf.ts:11",
-      "locations": [
-        "packages/twopoint5d/src/particles/ParticleEmitter.ts:288",
-        "packages/twopoint5d/src/particles/ParticleEmitter.ts:568"
-      ],
-      "description": "`capacityOf` rechnet für `burst` nur `def.count`, also einen Burst zugleich. `hold(false)` gefolgt von `hold(true)` oder wiederholtes `fire()` startet aber einen neuen Burst, solange Partikel des vorigen noch leben (lifeMax > Abstand der Auslösungen). Dann ist die Standardkapazität zu klein: `#claim()` verwirft die Partikel und warnt einmalig auf der Konsole. Die Annahme »one burst at a time« steht nur im JSDoc von `capacityOf`, nicht an `fire()`/`hold()` oder in `ParticleEmitterOptions.capacity`.",
-      "recommendation": "Den Hinweis an `fire()`, `hold()` und `capacity` ergänzen (bei mehrfach auslösbaren Bursts `capacity` ein Vielfaches von `count` setzen), oder den Burst-Fall mit einem Faktor für überlappende Auslösungen großzügiger rechnen.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "BUG-016",
-      "category": "correctness",
-      "domain": "code",
-      "component": "picking",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "title": "Rückgabe-Handle von `register()` und `registerOccluders()` gegen werfende Listener absichern",
-      "location": "packages/twopoint5d/src/picking/PickRegistry.ts:238",
-      "locations": [
-        "packages/twopoint5d/src/picking/PickRegistry.ts:287",
-        "packages/twopoint5d/src/picking/PickRegistry.ts:777"
-      ],
-      "description": "Beide Methoden ändern den Zustand und rufen dann `#changed()`, das per `emitStrict` die Fehler der Listener von `OnPickTargetsChanged` wirft. Wirft ein Listener, kommt der Aufrufer nie zur `return () => …`-Zeile: er bekommt eine Exception, obwohl das Target registriert ist. Ein Retry scheitert dann mit »registered already«. Bei `registerOccluders()` gibt es gar keinen anderen Weg zurück (keine ID), der Occluder bleibt bis `dispose()` in der Liste und verdeckt weiter.",
-      "recommendation": "Die Registrierung aus Sicht des Aufrufers atomar machen: wirft ein Listener in `#changed()`, den Eintrag wieder herausnehmen und den Fehler danach werfen — das Rückbau-Muster, das der `StageDirector` für seine Stack-Methoden nutzt. Dann bleibt weder ein Target ohne Handle noch ein Occluder ohne Weg zurück. Das Verhalten in der TSDoc von `register()` und `registerOccluders()` festhalten und je einen Spec mit werfendem `OnPickTargetsChanged`-Listener ergänzen. `PickRegistry` ist noch unveröffentlicht (`CHANGELOG.md`, Unreleased); im Repo verlässt sich kein Aufrufer und kein Spec auf das heutige Verhalten.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "CONS-004",
-      "category": "consistency",
-      "domain": "code",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "title": "Typprüfung per `instanceof Object3D` an die `isObject3D`-Helfer der Partikel angleichen",
-      "location": "packages/twopoint5d/src/picking/PickRegistry.ts:807",
-      "locations": [
-        "packages/twopoint5d/src/picking/PickRegistry.ts:819",
-        "packages/twopoint5d/src/particles/ParticleEmitter.ts:249"
-      ],
-      "description": "`ParticleEmitter` prüft `Object3D` per Eigenschaft über `isObject3D` (damit auch Instanzen einer zweiten three-Kopie durchgehen, wie `PanControl2D` es für DOM-Elemente begründet), `PickRegistry` prüft mit `instanceof Object3D`. Bei doppelt installiertem three (Monorepo, Peer-Konflikt) lehnt die Registry Anker und Hit-Objects ab, die der Emitter noch akzeptiert. Dasselbe Muster bei `sprites instanceof FeatureSprites` und `picker instanceof SpritePicker`.",
-      "recommendation": "`isObject3D` aus `utils` auch in `checkObjects` und `checkTarget` verwenden.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "TYPE-003",
-      "category": "types",
-      "domain": "harness",
-      "component": "picking",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "title": "Casts `as never` und `as unknown as PickStage` im Director-Pfad der Registry ersetzen",
-      "location": "packages/twopoint5d/src/picking/PickRegistry.ts:317",
-      "locations": [
-        "packages/twopoint5d/src/picking/PickRegistry.ts:336",
-        "packages/twopoint5d/src/picking/PickRegistry.ts:351",
-        "packages/twopoint5d/src/picking/PickRegistry.ts:355"
-      ],
-      "description": "`stage.maskOf(layer as never)` und `layer as unknown as PickStage` umgehen die Typprüfung, weil die Layer des Directors als `IStage` geführt werden, `PickStage` aber nur `camera` verlangt. Ändert sich die Signatur von `maskOf` oder `stack`, merkt der Compiler es nicht.",
-      "recommendation": "`#layersOf` mit dem Layer-Typ des Directors (`IStage`) typisieren und `PickStage` als strukturell passenden Typ nutzen (`IStage` hat `camera`), dann entfallen beide Casts.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "BUG-017",
-      "category": "correctness",
-      "domain": "code",
-      "component": "controls",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "title": "Flags `pointerDisabled`/`keyboardDisabled` nach `destroyAllListeners()` mit dem Listener-Bestand abgleichen",
-      "location": "packages/twopoint5d/src/controls/PanControl2D.ts:453",
-      "locations": [
-        "packages/twopoint5d/src/controls/PanControl2D.ts:481",
-        "packages/twopoint5d/src/controls/InputControlBase.ts:151"
-      ],
-      "description": "`destroyAllListeners()` leert die Listener-Liste, lässt aber `#pointerDisabled` und `#keyboardDisabled` auf `false`. Danach meldet die Control, Pointer und Tastatur seien aktiv, hängt aber an keinem Host. `subscribe()` stellt nichts wieder her, und ein erneutes `pointerDisabled = false` bleibt wirkungslos wirkend, weil das Setter-Muster zwar neu hinzufügt, der Zustand aber nie als Widerspruch sichtbar wird. Die Doku nennt es einen Reset, der Aufrufer hat aber keinen Weg, den Zustand abzulesen.",
-      "recommendation": "Entweder `destroyAllListeners()` in PanControl2D überschreiben und beide Flags auf `true` setzen, oder in der Doku von `pointerDisabled`/`keyboardDisabled` ausdrücklich festhalten, dass die Flags den Wunsch und nicht den Hook-Zustand abbilden (dafür gibt es `isActive`).",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "IMPL-001",
-      "category": "completeness",
-      "domain": "code",
-      "component": "text",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "kind": "improvement",
-      "title": "Variation Selectors und kombinierende Zeichen in `layoutText` wie Format-Zeichen behandeln",
-      "location": "packages/twopoint5d/src/text/layoutText.ts:71",
-      "locations": [
-        "packages/twopoint5d/src/text/layoutText.ts:150",
-        "packages/twopoint5d/src/text/layoutText.ts:153"
-      ],
-      "description": "Verworfen werden nur Zeichen der Kategorien `Cc` und `Cf`. U+FE0F (Variation Selector-16, folgt fast jedem Emoji mit Textdarstellung wie ❤️) und kombinierende Zeichen wie U+0301 haben die Kategorie `Mn` und laufen in den normalen Zweig: Ist ein `fallback` gesetzt, zeichnet der Layouter dafür ein zusätzliches Fallback-Glyph samt Vorschub, ohne `fallback` entfällt es lautlos. Ein Text wie »Café« in NFD-Schreibweise oder »❤️« bekommt so ein unerwartetes zweites Zeichen. Die Doku legt »read by code point« offen, nennt diese Fälle aber nicht.",
-      "evidence": "`const CONTROL_OR_FORMAT = /^[\\p{Cc}\\p{Cf}]$/u;`",
-      "recommendation": "`\\p{Mn}` und die Variation Selectors (`\\p{Variation_Selector}`) wie Format-Zeichen verwerfen, oder in der JSDoc von `layoutText` ausdrücklich festhalten, dass Graphem-Cluster nicht unterstützt sind und der Text vorher NFC-normalisiert werden soll.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "BUG-018",
-      "category": "correctness",
-      "domain": "harness",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "title": "`unwrap()` für `null`/`undefined` absichern, wie die Signatur es verspricht",
-      "location": "packages/twopoint5d/src/testing/spriteGraph.ts:8",
-      "locations": [
-        "packages/twopoint5d/src/testing/spriteGraph.ts:17"
-      ],
-      "description": "`unwrap(node: Node | null | undefined)` liest `varNode.isVarNode` ohne Null-Check. Ein `null` oder `undefined` (etwa ein `operatorOf(undefined)` aus einem Spec, dessen Feature keinen Knoten liefert) bricht mit einem `TypeError: Cannot read properties of null` statt mit einer lesbaren Spec-Meldung. `operatorOf` erbt das.",
-      "evidence": "`return varNode.isVarNode ? varNode.node : (node as Node);`",
-      "recommendation": "Entweder `null | undefined` aus der Signatur nehmen oder mit `node == null` einen Fehler mit Klartext werfen (`unwrap: no node`).",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "CONS-009",
-      "category": "consistency",
-      "domain": "code",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "title": "Interface-Namen der Events vereinheitlichen und `OnPickTargetsChanged` ein Interface geben",
-      "location": "packages/twopoint5d/src/events.ts:33",
-      "locations": [
-        "packages/twopoint5d/src/events.ts:84",
-        "packages/twopoint5d/src/events.ts:324"
-      ],
-      "description": "Display-Events heißen `IOnDisplayResize` (Präfix `IOn`), Stage-Events `IStageAdded`/`IStageResize`/`IStageDispose` (Präfix `I`), Canvas2D `ICanvas2DStageResize`, Pan `IPanControl2DUpdate`. `OnPickTargetsChanged` ist die einzige Konstante ohne Listener-Interface. Wer ein Listener-Objekt typisieren will, muss die Schreibweise je Feature raten; die Namen sind öffentliche API.",
-      "recommendation": "Ein Schema wählen (empfohlen: `I` + Konstantenname ohne `On`, also `IDisplayResize`) und die abweichenden Display-Interfaces als Alias mit `@deprecated` behalten; `IPickTargetsChanged` ergänzen.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "API-004",
-      "category": "api",
-      "domain": "code",
-      "component": "map2d",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "kind": "improvement",
-      "title": "`renderers` des Tile-Streamers nicht öffentlich beschreibbar machen",
-      "location": "packages/twopoint5d/src/map2d/Map2DTileStreamer.ts:205",
-      "locations": [
-        "packages/twopoint5d/src/map2d/Map2D.ts:16",
-        "packages/twopoint5d/src/map2d/Map2D.ts:54"
-      ],
-      "description": "`Map2DTileStreamer.renderers` ist ein öffentliches, zuweisbares `Set`. Wer Renderer direkt hineinsteckt, herausnimmt oder das Set ersetzt, umgeht `clearTiles()` und die `#laidOutSerials`-Buchführung: die Tiles des Renderers werden nie zurückgegeben. `Map2D` führt zusätzlich ein eigenes `#renderers`-Set und gleicht es beim Streamer-Wechsel mit `previous.renderers.has()` ab — der Zustand liegt an zwei Stellen und kann auseinanderlaufen. Beide Klassen dokumentieren das Risiko selbst (`Prefer addTileRenderer`).",
-      "evidence": "`renderers: Set\u003cIMap2DTileRenderer> = new Set();` (Map2DTileStreamer.ts:205); Kommentar `renderers of a streamer is a public set` (Map2D.ts:52)",
-      "recommendation": "Das Feld als `readonly renderers: ReadonlySet\u003cIMap2DTileRenderer>` freigeben (intern ein privates Set) und nur über `addTileRenderer()`/`removeTileRenderer()` ändern lassen.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "PERF-006",
-      "category": "performance",
-      "domain": "code",
-      "component": "map2d",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "kind": "improvement",
-      "title": "Debug-Helfer: Tile-Box-Helfer nicht pro sichtbarer Kachel anlegen",
-      "location": "packages/twopoint5d/src/map2d/CameraBasedVisibilityHelpers.ts:267",
-      "locations": [
-        "packages/twopoint5d/src/map2d/CameraBasedVisibilityHelpers.ts:297",
-        "packages/twopoint5d/src/map2d/CameraBasedVisibilityHelpers.ts:321"
-      ],
-      "description": "`#updateTileHelpers()` legt für jede sichtbare Kachel einen eigenen `Box3Helper` an (eigene Geometrie und eigenes Material); nur die Frustum-Boxen sind über `maxDebugHelpers` gedeckelt. Bei `maxVisibleTiles` 10 000 sind das bis zu 10 000 Helper samt GPU-Ressourcen. Der Pool schrumpft nie — überzählige Helfer werden nur unsichtbar (`#hideSurplus`) und bleiben bis `dispose()`/`add()` im Speicher. Betrifft nur den Debug-Modus (`show = true`).",
-      "evidence": "`this.#placeTileBoxHelper(tile.box, tile.primary ? ... : ...)` ohne Zähler (Zeile 267)",
-      "recommendation": "Tile-Boxen über ein einziges `LineSegments`/`InstancedMesh` zeichnen oder ebenfalls deckeln und in der Doku erwähnen; alternativ den Pool nach einem Frame mit weniger Tiles auf die benutzte Größe kürzen und die überzähligen Helper freigeben.",
-      "effort": "M",
-      "status": "new"
-    },
-    {
-      "id": "API-005",
-      "category": "api",
-      "domain": "code",
-      "component": "map2d",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "kind": "improvement",
-      "title": "Änderungen am Tile-Data-Provider für die Factory beobachtbar machen",
-      "location": "packages/twopoint5d/src/map2d/RepeatingTilesProvider.ts:61",
-      "locations": [
-        "packages/twopoint5d/src/map2d/RepeatingTilesProvider.ts:29",
-        "packages/twopoint5d/src/map2d/TileSprites/TileSpritesFactory.ts:44",
-        "packages/twopoint5d/src/map2d/types.ts:17"
-      ],
-      "description": "Ein neues `tileIds`-Pattern oder ein anderes `limitToAxis` auf dem `RepeatingTilesProvider` ändert die gelieferten IDs, aber nichts meldet das der `TileSpritesFactory`: Die Karte zeigt weiter die alten Tiles, bis jemand `Map2D#clearTiles()` aufruft. Das steht in der Doku der Factory, ist aber eine stille Falle (kein Fehler, kein Hinweis). `IMapTileFactory` kennt mit `contentSerial` schon einen passenden Mechanismus, `IMap2DTileDataProvider` nicht.",
-      "evidence": "`A change made within the provider — a new pattern assigned to RepeatingTilesProvider#tileIds — is not seen by the factory; after one, call Map2D#clearTiles().` (TileSpritesFactory.ts:45-47)",
-      "recommendation": "`IMap2DTileDataProvider` um ein optionales `readonly contentSerial?: number` erweitern, das `RepeatingTilesProvider` bei `tileIds`/`limitToAxis` hochzählt; die Factory addiert es in ihr eigenes `contentSerial`.",
-      "decision": {
-        "question": "Provider-Änderungen automatisch erkennen (optionales Feld am Provider-Interface) oder bei `Map2D#clearTiles()` bleiben?",
-        "options": [
-          {
-            "label": "Optionales `contentSerial` am `IMap2DTileDataProvider`",
-            "effect": "Änderungen am Provider bauen die Tiles automatisch neu; das Interface wächst um ein optionales Feld, bestehende Implementierungen bleiben gültig"
-          },
-          {
-            "label": "Beim dokumentierten `clearTiles()` bleiben",
-            "effect": "Keine API-Änderung; Aufrufer müssen die Falle kennen"
-          }
-        ],
-        "recommended": 0,
-        "hinge": "Ob externe Code-Basen eigene `IMap2DTileDataProvider` implementieren, deren Verhalten sich bewusst nur über `clearTiles()` ändern soll"
-      },
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "API-006",
-      "category": "api",
-      "domain": "code",
-      "component": "map2d",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "kind": "improvement",
-      "title": "Öffentliche Quadranten-Tests von `ChunkQuadTreeNode` dokumentieren oder privat machen",
-      "location": "packages/twopoint5d/src/map2d/chunk-quad-tree/ChunkQuadTreeNode.ts:397",
-      "locations": [
-        "packages/twopoint5d/src/map2d/chunk-quad-tree/ChunkQuadTreeNode.ts:401",
-        "packages/twopoint5d/src/map2d/chunk-quad-tree/ChunkQuadTreeNode.ts:405",
-        "packages/twopoint5d/src/map2d/chunk-quad-tree/ChunkQuadTreeNode.ts:409"
-      ],
-      "description": "`isNorthWest/isNorthEast/isSouthEast/isSouthWest(aabb)` sind öffentlich und über `public-api.ts` exportiert, haben aber kein TSDoc. Sie sind Hilfen für `#collectChunks()` und geben nur Auskunft, ob ein Kind existiert und die Box in dessen Richtung reicht; für einen Aufrufer ist der Name irreführend (klingt nach `aabb` liegt im Quadranten). Der Rest der Klasse ist dicht dokumentiert, hier fällt der Bruch auf. Zudem benennt die Abfrage-API an anderer Stelle anders (`findChunks`/`findChunksAt` hier, `findWithin`/`getTiles`/`getTile` im `Map2DSpatialHashGrid`).",
-      "evidence": "`isNorthWest(aabb: AABB2): boolean { return this.#nodes.northWest != null && aabb.isNorthWest(...) }`",
-      "recommendation": "Die vier Methoden als `#`-private Methoden führen (kein Außenaufrufer in diesem Slice) oder mit TSDoc versehen, die den Nutzen sagt; bei der Gelegenheit die Abfragenamen der beiden Indizes in der Doku nebeneinanderstellen.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "ASYNC-001",
-      "category": "async",
-      "domain": "harness",
-      "package": "workspace",
-      "severity": "low",
-      "title": "Übernahme eines verwaisten Gate-Locks atomar machen",
-      "location": "scripts/ci/runExclusive.mjs:99",
-      "locations": [
-        "scripts/ci/runExclusive.mjs:102"
-      ],
-      "description": "Liegt ein Lock mit toter Owner-PID, lesen zwei gleichzeitig startende Läufe A und B beide den toten Owner. A löscht den Lock und verlinkt seinen eigenen; B löscht danach per `rmSync(lockPath)` den frischen Lock von A und verlinkt seinen. Beide Läufe halten sich dann für exklusiv, und genau das Gegeneinander (clean löscht dist/ des anderen), das der Lock verhindern soll, tritt ein. Der Kommentar in Zeile 81–82 nennt die Lücke, schließt sie aber nicht.",
-      "evidence": "`const holder = readOwner(); if (holder != null && isAlive(holder.pid)) return holder; if (holder !== undefined) fs.rmSync(lockPath, {force: true});`",
-      "recommendation": "Den verwaisten Lock nicht blind löschen, sondern erst per `renameSync` auf einen eindeutigen Namen ziehen und dort prüfen, ob er noch den gelesenen toten Owner enthält; nur dann verwerfen, sonst zurück in die Schleife. Alternativ ein Verzeichnis-Lock (`mkdirSync`) mit demselben Rename-Schritt.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "BUG-023",
-      "category": "correctness",
-      "domain": "harness",
-      "package": "workspace",
-      "severity": "low",
-      "title": "Workspace-Paket beim Auflösen am `name` seines Manifests prüfen",
-      "location": "scripts/makePackageJson/resolveDependencies.mjs:85",
-      "locations": [
-        "scripts/makePackageJson/resolveDependencies.mjs:110"
-      ],
-      "description": "Für `*`, `workspace:*`, `workspace:^` und `workspace:~` wird die Version aus `packages/\u003cName ohne Scope>/package.json` gelesen, ohne zu prüfen, ob dieses Manifest das Paket überhaupt ist. Ein fremdes Paket mit `*`-Specifier, dessen unscoped Name zufällig einem Workspace-Verzeichnis gleicht (`@other/foo` gegen `packages/foo`), bekommt die Version des Workspace-Pakets ins veröffentlichte Manifest — und eine npm-Version ist unveränderlich.",
-      "evidence": "`const pkgNameWithoutScope = pkgName.replace(/^@[^/]+\\//, ''); const pkgJsonPath = path.resolve(workspaceRoot, `packages/${pkgNameWithoutScope}/package.json`);`",
-      "recommendation": "Nach dem Lesen `pkgJson.name === pkgName` verlangen; sonst wie bei einem unlesbaren Manifest warnen und `undefined` zurückgeben, damit `findUnpublishableSpecifiers` den Specifier ablehnt.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "DX-001",
-      "category": "dx",
-      "domain": "harness",
-      "package": "workspace",
-      "severity": "low",
-      "title": "Leeren Comic-Still mit eigener Meldung abweisen",
-      "location": "scripts/lookbook/generateLandingStills.mjs:220",
-      "description": "Zeichnet die Comic-Szene nichts, ist `bounds` undefined, und der Lauf meldet »something beside the comic critter shows in its box: a critter of the horde?« — die Diagnose zeigt in die falsche Richtung. `layerStack()` trennt denselben Fall sauber (»the stack drew nothing«, Zeile 163).",
-      "evidence": "`if (!bounds || bounds.left \u003c side || bounds.right > width - side) { throw new Error('something beside the comic critter shows in its box: a critter of the horde?'); }`",
-      "recommendation": "`if (!bounds) throw new Error('the comic critter drew nothing');` vor die Randprüfung ziehen, wie in `layerStack()`.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "TYPE-004",
-      "category": "types",
-      "domain": "harness",
-      "package": "workspace",
-      "severity": "low",
-      "title": "Type Guard `isRecord` auf `Record\u003cstring, unknown>` statt `any` verengen",
-      "location": "scripts/catalog/checkCatalog.mjs:21",
-      "locations": [
-        "scripts/catalog/checkCatalog.mjs:88",
-        "scripts/catalog/checkCatalog.mjs:188"
-      ],
-      "description": "`isRecord` erklärt jeden Wert per `value is any` zu `any`; damit schaltet `checkJs` im regelreichsten Skript genau dort ab, wo Frontmatter unbekannter Form gelesen wird — jeder Zugriff wie `data[field]`, `item.id`, `kinds[key]` ist danach ungeprüft. `vocabularyItems` gibt zudem `valid: any[]` zurück, und Zeile 188 castet geprüfte Einträge pauschal auf `any`.",
-      "evidence": "`/** @param {unknown} value @returns {value is any} */ const isRecord = ...`",
-      "recommendation": "`@returns {value is Record\u003cstring, unknown>}` setzen und die nachgelagerten Zugriffe über `isString`/`isStringList` verengen; `vocabularyItems` generisch über die Feldnamen typisieren oder `Record\u003cstring, string>[]` zurückgeben; den Cast in Zeile 188 auf `EntryData` statt `any`.",
-      "effort": "M",
-      "status": "new"
-    },
-    {
-      "id": "CONS-006",
-      "category": "consistency",
-      "domain": "harness",
-      "package": "workspace",
-      "severity": "low",
-      "title": "Einen Fence-Leser für alle Markdown-Prüfungen verwenden",
-      "location": "scripts/catalog/markdown.mjs:24",
-      "locations": [
-        "scripts/agentPackage/packageLinks.mjs:14",
-        "scripts/checkDocSnippets/extractSnippets.mjs:165"
-      ],
-      "description": "Drei Stellen erkennen Code-Fences, mit zwei Regelwerken: `extractSnippets` folgt CommonMark samt Listen-Einrückung und Tabs, `forEachLineOutsideFences` und die Kopie in `packageLinks.splitLines` erkennen nur Fences mit höchstens drei Leerzeichen. Ein Fence in einem Listenpunkt mit vier oder mehr Spaces Einrückung ist für Anker-, Link-, Tabellen- und Changelog-Prüfung Fließtext: ein `# kommentar` im Shell-Block wird zum Anker, ein Link im Code wird im npm-Paket umgeschrieben. Die Guides enthalten heute keinen solchen Fence (geprüft per grep), die Abweichung ist also latent.",
-      "evidence": "`const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];`",
-      "recommendation": "Die Fence-Erkennung von `extractSnippets` (inkl. Listen-Kontext) als gemeinsame Funktion herausziehen, die pro Zeile `fenced` liefert, und `forEachLineOutsideFences` sowie `splitLines` darauf aufsetzen.",
-      "effort": "M",
-      "status": "new"
-    },
-    {
-      "id": "CONS-010",
-      "category": "consistency",
-      "domain": "harness",
-      "package": "workspace",
-      "severity": "low",
-      "title": "Exit-Code-Vertrag der Check-Skripte vereinheitlichen",
-      "location": "scripts/checkPeerDependenciesOnly.mjs:23",
-      "locations": [
-        "scripts/ci/nxCacheServer.mjs:15",
-        "scripts/ci/auditInstalledDependencies.mjs:27",
-        "scripts/checkDocSnippets.mjs:52",
-        "scripts/briefingEval/countHandRolled.mjs:29"
-      ],
-      "description": "Die meisten Checks trennen »Befund« (1) von »konnte nicht laufen / falscher Aufruf« (2) — `checkDocSnippets`, `checkNameableTypes`, `auditInstalledDependencies`, `countHandRolled`, die Lookbook-Generatoren. `checkPeerDependenciesOnly` meldet fehlendes Argument und unlesbares Manifest dagegen mit 1, also wie einen echten Verstoß; `nxCacheServer` ebenso bei falschem Aufruf. Ein Aufrufer, der auf die Codes reagiert, kann die Fälle dort nicht unterscheiden.",
-      "evidence": "`console.error('usage: node scripts/checkPeerDependenciesOnly.mjs \u003cpackage-dir>'); process.exit(1);`",
-      "recommendation": "Usage- und Lesefehler in `checkPeerDependenciesOnly` auf Exit 2 umstellen und den Header-Kommentar anpassen; den Vertrag (0/1/2) einmal in einer README oder AGENTS.md für `scripts/` festhalten.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "READ-002",
-      "category": "readability",
-      "domain": "harness",
-      "package": "workspace",
-      "severity": "low",
-      "kind": "improvement",
-      "title": "Gemeinsames Gerüst der Lookbook-Generatoren herausziehen",
-      "location": "scripts/lookbook/generateLandingStills.mjs:278",
-      "locations": [
-        "scripts/lookbook/generateDemoPreviews.mjs:125",
-        "scripts/lookbook/landingStills.mjs:17",
-        "scripts/lookbook/demoPreviewConfig.mjs:15"
-      ],
-      "description": "Beide Generatoren wiederholen dasselbe Gerüst: `DEFAULT_TIMEOUT_MS`, das Parsen und Validieren von `--timeout`, `--url`, `--headed`, `--only`, die Signal-Handler mit `process.exit(128 + …)`, Server-Start oder `--url`, Browser-Start, try/finally-Abbau, `.tmp`-Write-and-rename und das Kürzen der Playwright-Fehlermeldung auf die erste Zeile. Eine Korrektur an einer Stelle (etwa am Signal-Verhalten) muss an der zweiten nachgezogen werden.",
-      "recommendation": "Gemeinsame Teile (Flag-Parsing der geteilten Optionen, `withPreviewBrowser(options, run)` mit Signal-Handling und Abbau, `writeAtomically(target, bytes)`) in ein Modul unter `scripts/lookbook/` legen.",
-      "effort": "M",
-      "status": "new"
-    },
-    {
-      "id": "TEST-001",
-      "category": "testing",
-      "domain": "harness",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "title": "Coverage-Schwellen um `stage-art`, `particles` und `picking` ergänzen",
-      "location": "packages/twopoint5d/vite.config.ts:73",
-      "description": "Die Modul-Schwellen sind eine handgepflegte Liste: `controls`, `display`, `map2d`, `sprites`, `stage`, `text`, `texture`, `utils`, `vertex-objects`. Die drei Module, die seit dem letzten Setzen dazukamen — `src/stage-art/`, `src/particles/`, `src/picking/` —, fehlen. Sie fallen nur unter die globalen Schwellen (83/78/82/83) und können dort absacken, solange die übrigen Module es ausgleichen; `src/sprites/` hält daneben 100 %.",
-      "evidence": "`'src/vertex-objects/**': {statements: 94, branches: 90, functions: 90, lines: 95}` ist der letzte Eintrag der Liste",
-      "recommendation": "Für die drei Verzeichnisse je eine Schwelle auf gemessenes Niveau minus zwei Punkte eintragen, wie der Kommentar über der Liste es für die anderen beschreibt. Damit das nächste neue Modul nicht wieder herausfällt: ein Spec unter `scripts/`, der die Unterverzeichnisse von `src/` gegen die Schlüssel der Liste hält.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "TEST-002",
-      "category": "testing",
-      "domain": "harness",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "kind": "improvement",
-      "title": "Zwei Test-Double-Bibliotheken vereinheitlichen (sinon und vi)",
-      "location": "packages/twopoint5d/src/stage/outputNodeBuilders.spec.ts:3",
-      "locations": [
-        "packages/twopoint5d/src/text/writeText.spec.ts:189",
-        "packages/twopoint5d/vite.config.ts:18",
-        "packages/twopoint5d/package.json:70"
-      ],
-      "description": "outputNodeBuilders.spec.ts nutzt sinon (createSandbox, manuelles sandbox.restore() im afterEach), die übrigen Specs der Stichprobe nutzen vi.spyOn/vi.fn. `restoreMocks: true` in der Vitest-Config greift nur für vi; ein Spec ohne afterEach-Restore würde sinon-Spies durchreichen. sinon samt @types/sinon ist zusätzlich ein Dependabot-Sonderfall.",
-      "evidence": "`import {createSandbox} from 'sinon';` vs. `vi.spyOn(console, 'warn')`",
-      "recommendation": "Die sinon-Specs auf vi.spyOn/vi.fn umstellen und sinon samt @types/sinon aus den devDependencies und der Dependabot-Ausnahme entfernen.",
-      "effort": "M",
-      "status": "new"
-    },
-    {
-      "id": "DX-002",
-      "category": "dx",
-      "domain": "harness",
-      "package": "workspace",
-      "severity": "low",
-      "kind": "improvement",
-      "title": "Pre-Commit-Hook für Lint und Format einführen",
-      "location": "package.json:13",
-      "description": "Das Gate `pnpm run ci` ist manuell; es gibt keine Git-Hook-Einrichtung (kein prepare-Script, kein husky/lefthook in den devDependencies). Format- und Lint-Fehler fallen erst in der CI auf, nicht beim Commit. Der Gate-Lauf (clean, Build, Coverage, Allocations, vier Browser-Launcher) ist für einen Hook zu schwer, `biome ci` allein aber nicht.",
-      "evidence": "scripts: lint, format, ci, ci:gate — kein Hook-Installer; devDependencies ohne Hook-Tool",
-      "recommendation": "Einen leichten Hook (nur `biome check` auf gestagten Dateien) per lefthook oder einfachem `core.hooksPath`-Skript anbieten; das volle Gate bleibt manuell.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "DEP-001",
-      "category": "dependencies",
-      "domain": "harness",
-      "package": "workspace",
-      "severity": "low",
-      "kind": "improvement",
-      "title": "Dependabot-Ausnahme für @types/sinon 22.0.1 auf Gültigkeit prüfen",
-      "location": ".github/dependabot.yml:43",
-      "locations": [
-        "packages/twopoint5d/package.json:65"
-      ],
-      "description": "Die Ausnahme sperrt genau 22.0.1 mit der Begründung, diese Version typisiere die Named Exports nicht. Das Manifest verlangt inzwischen ^22.0.2 und installiert eine höhere Version; die Ausnahme sperrt damit nichts mehr und ist toter Ballast, falls 22.0.2+ den Fehler behebt. Ob es so ist, ist nicht geprüft.",
-      "evidence": "`versions: ['22.0.1']` gegenüber `\"@types/sinon\": \"^22.0.2\"`",
-      "recommendation": "Prüfen, ob die benannten Imports mit der installierten Version kompilieren (der Typecheck läuft ohnehin); wenn ja, Ausnahme samt Kommentar entfernen.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "DEP-002",
-      "category": "dependencies",
-      "domain": "harness",
-      "package": "workspace",
-      "severity": "low",
-      "kind": "improvement",
-      "title": "Peer-Range von three bewusst gegen Nutzerseite abwägen",
-      "location": "pnpm-workspace.yaml:18",
-      "locations": [
-        "packages/twopoint5d/package.json:78",
-        "packages/twopoint5d/package.json:77"
-      ],
-      "description": "`three` und `@types/three` stehen im Catalog als `~0.187.0`, und das veröffentlichte Manifest übernimmt die Range unverändert (`packages/twopoint5d/dist/package.json` von 0.26.0: `\"three\": \"~0.187.0\"`). Die Library akzeptiert damit nur 0.187.x; jede three-Minor erzeugt bei Nutzern eine Peer-Warnung oder einen Peer-Fehler, bis ein neuer Library-Release erscheint. three bricht in WebGPU und TSL häufig, und die Library koppelt sich an Interna (`renderer._animation`, `backend._onContextLost`) — die Enge ist vertretbar, steht als Entscheidung aber nirgends.",
-      "evidence": "`three: ~0.187.0` im Catalog; `peerDependencies: {\"three\": \"catalog:\"}`; `dist/package.json`: `\"three\":\"~0.187.0\"`",
-      "recommendation": "Die enge Range behalten, solange nur 0.187 getestet ist, und den Grund in `docs/architecture.md` §5 neben die Schritte eines Bumps schreiben; im README des Pakets die unterstützte three-Version nennen.",
-      "decision": {
-        "question": "Peer-Range von three eng (`~0.187.0`) lassen oder weiten?",
-        "options": [
-          {
-            "label": "Eng lassen und begründen",
-            "effect": "Nur die getestete three-Version ist erlaubt; jede three-Minor braucht einen Library-Release."
-          },
-          {
-            "label": "Weiten, mit Test-Matrix",
-            "effect": "Nutzer können three früher aktualisieren; die CI braucht eine Matrix über mehrere three-Versionen, und die Kopplung an three-Interna wird zum Risiko."
-          }
-        ],
-        "recommended": 0,
-        "hinge": "Brauchen Nutzer three-Updates schneller, als Library-Releases erscheinen?"
-      },
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "TEST-003",
-      "category": "testing",
-      "domain": "harness",
-      "package": "workspace",
-      "severity": "low",
-      "kind": "improvement",
-      "title": "Benchmark-Archiv um Regressionsvergleich ergänzen",
-      "location": ".github/workflows/bench.yml:84",
-      "locations": [
-        ".github/workflows/bench.yml:3"
-      ],
-      "description": "Der nächtliche Lauf archiviert results.json je Commit (90 Tage), vergleicht sie aber nicht und schlägt nie fehl; der Kommentar sagt, eine Regression zeige sich 'nur in der Serie über Wochen'. Im Slice liest nichts diese Serie. Ohne Auswertung bleibt das Archiv ein Datengrab, und Artefakte laufen nach 90 Tagen ab.",
-      "evidence": "`retention-days: 90`; kein Schritt, der gegen einen früheren Lauf vergleicht",
-      "recommendation": "Ein kleines Skript, das results.json mit dem Archiv des Vortags vergleicht und ab einer Schwelle (z. B. +30 % Median) eine Warnung in die Job-Summary schreibt; Fehlschlag nicht nötig.",
-      "effort": "M",
-      "status": "new"
-    },
-    {
-      "id": "DX-003",
-      "category": "dx",
-      "domain": "harness",
-      "package": "lookbook",
-      "severity": "low",
-      "kind": "improvement",
-      "title": "postinstall der Lookbook-App entfernen, das Astro-Telemetrie umschaltet",
-      "location": "apps/lookbook/package.json:11",
-      "locations": [
-        "apps/lookbook/astro.config.mjs:8"
-      ],
-      "description": "`postinstall` ruft `astro telemetry disable` und schreibt damit bei jedem Install die Nutzer-Konfiguration des Entwicklers (außerhalb des Repos). astro.config.mjs setzt dieselbe Absicht schon über ASTRO_TELEMETRY_DISABLED=1 für jeden Astro-Lauf. Lifecycle-Skripte laufen zudem als Teil der Supply-Chain-Fläche, die der Rest des Harness (minimumReleaseAge, onlyBuiltDependencies, Filter-Install im Deploy) bewusst klein hält.",
-      "evidence": "`\"postinstall\": \"pnpm exec astro telemetry disable\"` neben `process.env.ASTRO_TELEMETRY_DISABLED = '1';`",
-      "recommendation": "postinstall streichen; ASTRO_TELEMETRY_DISABLED reicht für die Projekt-Läufe, die globale Einstellung bleibt Sache des Entwicklers.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "TYPE-005",
-      "category": "types",
-      "domain": "harness",
-      "package": "twopoint5d-testing",
-      "severity": "low",
-      "kind": "improvement",
-      "title": "Strictness der Browser-Tests und Skripte schrittweise anheben",
-      "location": "packages/twopoint5d-testing/tsconfig.json:14",
-      "locations": [
-        "packages/twopoint5d-testing/tsconfig.json:15",
-        "scripts/tsconfig.json:14"
-      ],
-      "description": "Die Browser-Tests laufen mit noImplicitAny und strictNullChecks aus, die Skripte mit noImplicitAny aus. Das ist begründet und dokumentiert (docs/architecture.md §6), test/helpers wird zusätzlich mit noImplicitAny geprüft. Fehler wie ein undefined an einer Fixture-Grenze bleiben in den Tests aber unentdeckt, obwohl sie die Library gegen echte Renderer prüfen.",
-      "evidence": "`\"noImplicitAny\": false, \"strictNullChecks\": false`",
-      "recommendation": "Verzeichnisweise mit strictNullChecks für neue Testdateien beginnen (z. B. zweite tsconfig für Neuzugänge) statt alles auf einmal.",
-      "effort": "L",
-      "status": "new"
-    },
-    {
-      "id": "TEST-004",
-      "category": "testing",
-      "domain": "harness",
-      "package": "workspace",
-      "severity": "low",
-      "kind": "improvement",
-      "title": "noFloatingPromises auch für Skripte aktivieren",
-      "location": "biome.jsonc:167",
-      "locations": [
-        "biome.jsonc:134"
-      ],
-      "description": "Das Rule-Paar noFloatingPromises/noMisusedPromises gilt nur für packages/*/src und die Browser-Tests; für alles andere schaltet ein Override es ab (Begründung: Biomes Typinferenz läuft nur für global aktivierte Regeln). Skripte wie das Publish- und das CI-Cache-Skript sind asynchron und laufen mit Publish-Rechten bzw. im Gate; ein vergessenes await dort würde nicht gemeldet. Nur für nursery-Regeln gilt: Biome behandelt sie als noch unstabil.",
-      "evidence": "`\"includes\": [\"**\", \"!packages/*/src/**\", \"!packages/twopoint5d-testing/test/**\"] … \"noFloatingPromises\": \"off\"`",
-      "recommendation": "Prüfen, ob die Regel auf scripts/**/*.mjs ohne Fehlalarme läuft; wenn ja, den Override auf Lookbook-Demos beschränken und scripts ausnehmen.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "BUG-021",
-      "category": "correctness",
-      "domain": "code",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "title": "Geliehene Clear-Farbe des Renderers per `try/finally` zurückgeben",
-      "location": "packages/twopoint5d/src/stage/StageRendererDraw.ts:219",
-      "locations": [
-        "packages/twopoint5d/src/stage/StageRendererDraw.ts:227",
-        "packages/twopoint5d/src/stage/DirectorVerify.ts:180"
-      ],
-      "description": "Drei Stellen setzen Clear-Farbe und -Alpha des geteilten `WebGPURenderer` um, rufen `renderer.clear()` und stellen danach zurück — ohne `try/finally`: `clearToTransparentBlack()` und `applyClear()` im `StageRenderer`, `#clear()` im Verify-Modus des Directors. Wirft `clear()` (verlorenes Device, disposed Target), behält der Renderer der App transparentes Schwarz bzw. das Clear-Alpha des StageRenderers, und jeder fremde Draw danach erbt es. Die übrigen Zustandswechsel daneben schützen sich: `drawStages()`, `StagePostProcessRun#render()` und `DirectorShapeCache#placeholder()` (`DirectorShapeCache.ts:486–491`).",
-      "evidence": "`renderer.setClearColor(TRANSPARENT_BLACK, 0); renderer.clear(true, true, false); renderer.setClearColor(this.#oldClearColor, oldClearAlpha);`",
-      "recommendation": "Den `clear()`-Aufruf an allen drei Stellen in `try { … } finally { renderer.setClearColor(…) }` legen, wie in `DirectorShapeCache#placeholder()`.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "BUG-022",
-      "category": "correctness",
-      "domain": "code",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "title": "Eingaben an vier Stellen vor dem ersten Zugriff prüfen",
-      "location": "packages/twopoint5d/src/vertex-objects/VertexObjectDescriptor.ts:207",
-      "locations": [
-        "packages/twopoint5d/src/vertex-objects/toDrawUsage.ts:4",
-        "packages/twopoint5d/src/stage/cameraPose.ts:108",
-        "packages/twopoint5d/src/stage/cameraTarget.ts:25",
-        "packages/twopoint5d/src/stage/StageDirector.ts:1296",
-        "packages/twopoint5d/src/map2d/chunk-quad-tree/DataIdsChunk2D.ts:61"
-      ],
-      "description": "Die Library prüft ihre Eingaben sonst durchgängig früh und mit benannten Meldungen; vier Stellen fallen heraus und scheitern still oder weit weg von der Ursache:\n\n- `VertexObjectDescriptor` prüft weder, ob `type` ein bekannter Datentyp ist, noch ob `usage` einer von `static`/`dynamic`/`stream` ist. Ein unbekanntes `usage` wird still zu `StaticDrawUsage`, ein unbekannter `type` fällt erst beim Bau des Buffers ohne Attributnamen auf; bei `size: 1` liefert `LAYOUT_OF_ONE_VALUE[declared]` für Namen wie `constructor` ein Member von `Object.prototype`.\n- `readPose()` behandelt jedes Objekt ohne `position`/`look`/`zoom` als leere Pose: ein Tippfehler (`{postion: [10, 5]}`), ein Array oder ein `Vector3` schickt die Kamera ohne Meldung auf die Ruheposition, obwohl die Doku für »a pose of another shape« einen `TypeError` verspricht.\n- `StageDirector#precompile()` prüft `renderer` nur auf `isWebGLRenderer`; `undefined` läuft bis `renderer.initialized` und endet in `Cannot read properties of undefined`.\n- `DataIdsChunk2D` vergleicht nur `ids.length` mit `width * height`: Breite 2.5 bei Höhe 2 besteht mit fünf IDs, danach liefert `readDataIdAt()` für gebrochene Indizes `undefined` — eine Karte aus fremden Daten bekommt Löcher statt eines Fehlers.",
-      "evidence": "`default: return StaticDrawUsage;` · `const {position, look, zoom} = pose as CameraPose;` · `if (ids.length !== width * height) throw …`",
-      "recommendation": "Je Stelle die fehlende Prüfung im Stil der Nachbarn ergänzen: `type` gegen die Schlüssel von `TYPED_ARRAY_OF` und `usage` gegen die drei Werte (`TypeError` mit Attribut- und Puffername, Lookup per `Object.hasOwn`); in `readPose()` ein Array und ein nicht leeres Objekt ohne bekannten Schlüssel mit `TypeError` ablehnen; in `precompile()` vor `parseShapes()` prüfen, dass `renderer` `compileAsync`/`init` trägt; in `DataIdsChunk2D` Breite und Höhe als ganze Zahlen ≥ 0 verlangen (`RangeError`). Je ein Spec dazu.",
-      "effort": "M",
-      "status": "new"
-    },
-    {
-      "id": "IMPL-002",
-      "category": "completeness",
-      "domain": "code",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "title": "Architektur-Doku und Kommentare an den Stand des Codes angleichen",
-      "location": "packages/twopoint5d/docs/architecture.md:39",
-      "locations": [
-        "packages/twopoint5d/docs/architecture.md:19",
-        "packages/twopoint5d/docs/architecture.md:56",
-        "packages/twopoint5d/src/stage/StageRenderer.ts:586",
-        "packages/twopoint5d/src/texture/animationPlayback.ts:3"
-      ],
-      "description": "`docs/architecture.md` kennt die beiden neuen Module nicht: der Schichten-Stapel in §2 und die Abschnitte darunter führen `particles/` und `picking/` nicht, §1 nennt sie nicht unter den Modulen, die ihre Exporte einzeln aufzählen (beide tun es, `particles/public-api.ts:1`, `picking/public-api.ts:1`), und §2 schreibt `events.ts` nur die Events von `display/`, `stage/` und `controls/` zu, obwohl dort jetzt auch `OnPickTargetsChanged` steht. Das Dokument ist laut `AGENTS.md` die Quelle für die Schichtung — wo `picking/` (importiert `stage/` und `sprites/`) und `particles/` (importiert `display/`, `sprites/`, `texture/`) im Stapel stehen, muss man heute aus den Imports lesen. Dazu zwei veraltete Kommentare: `StageRenderer.ts:586` verweist auf eine `./README.md`, die es in `src/stage/` nicht gibt, und `animationPlayback.ts:3` begründet das Modul mit einem `export *`, das `texture/public-api.ts` nicht mehr hat.",
-      "evidence": "Schichten-Stapel `architecture.md:39–50`: `controls/ map2d/ stage-art/ text/ sprites/ stage/ display/ texture/ vertex-objects/ utils/` — ohne `particles/` und `picking/`",
-      "recommendation": "`particles/` und `picking/` in den Stapel und in die Aufzählung von §1 aufnehmen, je einen kurzen Abschnitt nach dem Muster von `stage-art/` schreiben und den Satz zu `events.ts` um `picking/` ergänzen; den Kommentar in `StageRenderer.ts` auf den Abschnitt in `docs/stages.md` zeigen lassen und den in `animationPlayback.ts` auf den tatsächlichen Grund umschreiben (kein Zyklus mit `AsepriteJson`, nicht öffentlich).",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "BUILD-001",
-      "category": "build",
-      "domain": "harness",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "title": "`Float16Array` in den veröffentlichten Typen als Anforderung an `lib` dokumentieren",
-      "location": "packages/twopoint5d/src/vertex-objects/types.ts:12",
-      "locations": [
-        "tsconfig.json:24",
-        "packages/twopoint5d/src/vertex-objects/public-api.ts:15"
-      ],
-      "description": "Der öffentliche Typ `TypedArray` nennt `Float16Array` (`dist/lib/vertex-objects/types.d.ts:8`), den das Repo über `lib: [\"ES2022\", \"ESNext.Float16\", …]` kennt. Ein Konsument, dessen `tsconfig` weder `ESNext.Float16` noch eine `lib` ab ES2025 führt und der `skipLibCheck` nicht setzt, bekommt beim Typecheck `Cannot find name 'Float16Array'` aus den Deklarationen des Pakets. `attw` und `publint` prüfen das nicht, und weder `README.md` noch `README-pkg.md` nennen die Anforderung.",
-      "evidence": "`export type TypedArray = Float64Array | Float32Array | Float16Array | Uint32Array | …`",
-      "recommendation": "Im README des Pakets bei den Voraussetzungen die nötige `lib` nennen (`ESNext.Float16` bzw. ES2025). Wer es absichern will: den Typecheck der Doku-Codeblöcke einmal mit einer `tsconfig` ohne `ESNext.Float16` und ohne `skipLibCheck` gegen `dist/` laufen lassen.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "READ-003",
-      "category": "readability",
-      "domain": "code",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "kind": "improvement",
-      "title": "Große Klassen in Verantwortlichkeiten zerlegen",
-      "location": "packages/twopoint5d/src/texture/TextureResource.ts:403",
-      "locations": [
-        "packages/twopoint5d/src/texture/TextureStore.ts:340",
-        "packages/twopoint5d/src/stage/CameraRig.ts:243",
-        "packages/twopoint5d/src/stage-art/StageArt.ts:165",
-        "packages/twopoint5d/src/stage/StageRenderer.ts:352",
-        "packages/twopoint5d/src/controls/PanControl2D.ts:375",
-        "packages/twopoint5d/src/map2d/CameraBasedVisibility.ts:595"
-      ],
-      "description": "Sechs Dateien tragen mehrere Verantwortlichkeiten, die nur gemeinsam zu verstehen sind: `TextureResource.ts` (1818 Zeilen: Basisklasse, drei Shape-Klassen, Friend-Zugriff über einen `static {}`-Block), `TextureStore.ts` (1544: Katalogprüfung, Schreiblogik, Abo-Maschinerie, Promise-Settlement), `CameraRig.ts` (1754: Moves, Tracks, Lift, Look, Lock-on, Flight-Seite, Precompile in über 40 privaten Feldern), `StageArt.ts` (rund 1300: Laden dreier Quellformen, Store-Following, Pose-Schreiben), die Hierarchiepflege in `StageRenderer.ts` (parent-Setter, `add()`, `remove()` über vier Stellen) und `PanControl2D.ts` (892: Tastatur, Pointer, Cursor-Stylesheet). In `CameraBasedVisibility` sind `computeVisibleTiles()` und `#findVisibleTiles()` je über 120 Zeilen lang. Ein großer Teil der Zeilen ist Prosa, die Reihenfolgen und Reentrancy trägt, die der Code nicht zeigt; die Hot-Path-Teile sind bewusst ausgerollt und durch Allocation-Specs gehalten — die stehen nicht zur Debatte.",
-      "recommendation": "Nicht als eigener Umbau, sondern wenn eine der Dateien ohnehin angefasst wird: die Shape-Klassen der `TextureResource` in eigene Module (den `ShapeContext` über ein Symbol aus `internals.ts`), Abo-Pfad und Item-Schreiben aus dem Store, Lift/Precompile/Flight-Seite aus dem `CameraRig`, Laden und Reload aus `StageArt`, die Cursor-Regel aus `PanControl2D`, `#emptyResult()`/`#writeResult()` aus `CameraBasedVisibility`. Verhaltenszusagen, die heute nur im Kommentar stehen, vorher als Specs festhalten.",
-      "effort": "L",
-      "status": "new"
-    },
-    {
-      "id": "CONS-008",
-      "category": "consistency",
-      "domain": "code",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "low",
-      "kind": "improvement",
-      "title": "Doppelte Helfer und wiederholte Gerüste zusammenführen",
-      "location": "packages/twopoint5d/src/stage/DirectorShapeCache.ts:204",
-      "locations": [
-        "packages/twopoint5d/src/stage/transitionEffects.ts:155",
-        "packages/twopoint5d/src/stage/maskNodes.ts:53",
-        "packages/twopoint5d/src/stage/StageDirector.ts:584",
-        "packages/twopoint5d/src/stage-art/StageArt.ts:141",
-        "packages/twopoint5d/src/stage-art/loadLayerFiles.ts:47",
-        "packages/twopoint5d/src/stage-art/artLayout.ts:29",
-        "packages/twopoint5d/src/stage/cameraTrack.ts:241",
-        "packages/twopoint5d/src/stage/cameraTarget.ts:197",
-        "packages/twopoint5d/src/map2d/RectangularVisibilityArea.ts:78"
-      ],
-      "description": "Fünf Stellen führen denselben Code doppelt, und eine Korrektur muss an jeder Kopie einzeln nachgezogen werden:\n\n- `over()` steht wortgleich in `DirectorShapeCache.ts` und `transitionEffects.ts`, `sourceOf()` mit leicht abweichender `null`-Semantik in `maskNodes.ts` und `transitionEffects.ts`.\n- `#show()`, `#hide()`, `replace()` und `push()` des `StageDirector` wiederholen dasselbe Rückbau-Gerüst (Uses nehmen, Runs beenden, im `catch` zurückgeben, `throwCollected`) voll ausgeschrieben; eine vergessene Stelle fällt in keinem Typcheck auf.\n- In `stage-art/` gibt es `messageOf` und `bit` je zweimal, die Paar-Prüfung als `pairOf` und `assertPair`.\n- Die kritisch gedämpfte Feder steht für Track (1D, `cameraTrack.ts`) und Lock-on (2D, `cameraTarget.ts`) je einzeln da, mit derselben Settle-Schwelle; ein sehr kleines `smooth` macht `omega = 1 / smooth` an beiden Stellen zu `Infinity`.\n- `CameraBasedVisibility` und `RectangularVisibilityArea` tragen dasselbe Ergebnis-Gerüst für `IMap2DVisibleTiles` getrennt; ein neues Feld des Vertrags muss an vier Stellen identisch geschrieben werden.",
-      "recommendation": "`over()` einmal als `@internal` exportieren und `sourceOf()` mit einem Parameter für das Verhalten bei `null` anbieten; im Director einen privaten Helfer, der die Effekt-Masken nimmt, den variablen Teil als Callback ausführt und Rückbau samt Disposed-Zweig einheitlich erledigt; die Stage-Art-Helfer je einmal führen; für die Feder einen Schritt-Helfer über Typed-Array-Slots (der Hot-Path-Regel gegen Boxing folgend) und `smooth` nach unten klemmen; für die Visibilitoren ein kleines internes Ergebnisobjekt mit `serveFromCache()` und `emptyResult()`.",
-      "effort": "M",
-      "status": "new"
-    },
-    {
-      "id": "BUILD-002",
-      "category": "build",
-      "domain": "harness",
-      "package": "workspace",
-      "severity": "info",
-      "kind": "improvement",
-      "title": "Zwei TypeScript-Hauptversionen im Werkzeugpfad",
-      "location": "package.json:46",
-      "locations": [
-        "pnpm-workspace.yaml:19",
-        "apps/lookbook/package.json:46"
-      ],
-      "description": "Catalog und Library nutzen typescript ^7, Root zusätzlich @typescript/typescript6 ^6.0.2 (für scripts), das Lookbook hält typescript ^6.0.3 wegen der @astrojs/check-Peer-Range. Die Ausnahme ist in dependabot.yml und in project.json dokumentiert; `pnpm outdated -r` zeigt als einzigen Major-Rückstand genau dieses typescript im Lookbook. Hinweis ohne Handlungsdruck: zwei Compiler können Diagnosen unterschiedlich melden, der Lookbook-Typecheck gilt für 6, nicht für 7.",
-      "evidence": "`pnpm outdated -r`: typescript 6.0.3 → 7.0.2 (lookbook)",
-      "recommendation": "Ausnahme beim nächsten @astrojs/check-Release prüfen und das Lookbook auf den Catalog-Eintrag heben.",
-      "effort": "S",
-      "status": "new"
-    },
-    {
-      "id": "TEST-005",
-      "category": "testing",
-      "domain": "harness",
-      "package": "twopoint5d-testing",
-      "severity": "info",
-      "kind": "improvement",
-      "title": "Leak- und Picking-Tests laufen nur unter Chromium",
-      "location": "packages/twopoint5d-testing/web-test-runner.config.js:200",
-      "locations": [
-        "packages/twopoint5d-testing/web-test-runner.config.js:205"
-      ],
-      "description": "EXPECTED_SKIPS führt für Firefox und WebKit den Heap-Leak-Test (vertex-objects-heap) und einen Picking-Test als bewusst übersprungen; der Reporter hält Abweichungen fest, das Muster ist sauber gelöst. Leak-Erkennung für Firefox und WebKit existiert damit nicht.",
-      "evidence": "`'test/vertex-objects-heap.test.js › … does not leak geometries or heap across many create/render/dispose rounds'` in firefoxWebGL2 und webkitWebGL2",
-      "recommendation": "Kein Handlungsdruck; bei Bedarf einen Geometrie-Zähler statt Heap-Messung als browserübergreifende Variante ergänzen.",
-      "effort": "M",
-      "status": "new"
-    },
-    {
-      "id": "API-007",
-      "category": "api",
-      "domain": "code",
-      "package": "@spearwolf/twopoint5d",
-      "severity": "info",
-      "kind": "improvement",
-      "title": "Öffentliche Exporte aller Module einzeln benennen statt per `export *`",
-      "location": "packages/twopoint5d/src/stage/public-api.ts:7",
-      "locations": [
-        "packages/twopoint5d/src/text/public-api.ts:1",
-        "packages/twopoint5d/src/controls/public-api.ts:1",
-        "packages/twopoint5d/src/utils/public-api.ts:1"
-      ],
-      "description": "`display/`, `texture/`, `map2d/`, `sprites/`, `stage-art/`, `particles/` und `picking/` zählen ihre Exporte einzeln auf; `text/`, `controls/` und `utils/` nutzen `export *`, `stage/` mischt beides. Das ist dokumentierte Absicht (`docs/architecture.md` §1: Module, deren Dateien auch für Nachbarn exportieren, benennen einzeln, die anderen re-exportieren ganz), und der Katalog-Check hält jeden öffentlichen Export zu einem Eintrag oder zur `plumbing.yaml`, sodass ein versehentlicher Export das Gate rot macht. Was bleibt: bei `export *` steht die API-Fläche nicht im Diff der `public-api.ts`, und die Regel, welche Datei wie exportiert, muss man nachschlagen (`StageRenderer.ts:71–74` lässt dafür eigens einen Typ unexportiert).",
-      "recommendation": "Ohne Druck: die verbleibenden `export *` beim nächsten Anfassen der jeweiligen `public-api.ts` auf benannte Listen umstellen, dann gilt eine Regel für alle Module und §1 der Architektur-Doku schrumpft auf einen Satz.",
-      "effort": "S",
-      "status": "new"
-    }
-  ],
-  "openQuestions": [
-    "Darf ein Projektionsobjekt, das einem `CameraRig` als Track-Schlüssel oder Move-Ziel dient, zugleich die Projektion einer zweiten Stage sein? — Der Rig ruft `updateViewRect(width, height, pixelRatio)` mit den Maßen seiner eigenen Stage auf dem übergebenen Objekt auf (`packages/twopoint5d/src/stage/CameraRig.ts:1321`, `:1468`). Davon hängt ab, ob das ein Defekt ist oder ein Satz in der Doku von `track()` und `moveTo()`."
-  ],
+  "findings": [],
+  "openQuestions": [],
   "methodology": {
     "text": "Gemessen wurde per `git ls-files` mit den Ausschlüssen des Vorlaufs: 409 Dateien, 77 759 Zeilen — die Library unter `packages/twopoint5d/src` (ohne Specs, 62 395 Zeilen), die Node-Skripte unter `scripts/` (4 260), `packages/twopoint5d/vite.config.ts` und die Stage-Demos des Lookbooks (36 Dateien, 11 019 Zeilen). Weil das über der Grenze von 60 kLOC liegt, wurde ausgewählt: Library und Skripte vollständig, die Stage-Demos des Lookbooks gar nicht — sie sind seit dem Vorlauf vor allem geschrumpft (647 Zeilen dazu, 3 589 weg), während in der Library drei Module neu sind (`stage-art`, `particles`, `picking`) und `stage`, `display` und `texture` umgebaut wurden. Gelesen wurden so 372 Dateien mit 66 655 Zeilen.\n\nZwölf Code-Slices folgten den Features: Vertex Objects, Texturen in zwei Hälften (Store und Ressourcen, Atlas-Modell), Display, Camera-Rig, Stage-Director, Stages, Sprites, Map2D, Stage Art, ein Slice für die kleinen Module (`particles`, `picking`, `text`, `controls`, `utils`, `src/testing`, `index.ts`, `events.ts`) und einer für `scripts/`. Das sind zwei mehr als die zehn, die der Skill vorsieht — die Alternative wäre ein Texture-Slice von 9 kLOC oder ungelesene Skripte gewesen. Die vier Slices mit der höchsten Dichte an Timern, Listenern und Promises (Display, Texture-Store, Stage-Director, Skripte) liefen mit dem stärkeren Modell. Ein dreizehnter Slice las das Harness ohne Zählung im Umfang: Manifeste, tsconfigs, `biome.jsonc`, `nx.json`, `pnpm-workspace.yaml`, die drei Workflows, Dependabot, Vitest- und Web-Test-Runner-Config, als Stichprobe sieben Specs, zwei Browser-Tests und einen Skript-Test.\n\nDer Querschnitt prüfte die Importrichtung zwischen den dreizehn Modulen per Grep (keine Zyklen; `utils/` ohne Abhängigkeiten, `src/testing/` aus keinem Produktmodul importiert, `events.ts` nur über `import type`), die Zahl der `any`, `@ts-ignore` und TODO im Produktcode (19, 0, 0) und die Verwendung von `emit`/`emitStrict`/`emitSafe` (24/33/16). Jeder mittlere Befund und jeder Kipp-Punkt einer Entscheidung wurde an der Stelle gegengelesen — im Code, in den Guides und in three 0.187 unter `node_modules`. Der Harness-Slice führte `pnpm outdated -r` aus (nur Patch- und Minor-Rückstände; `typescript` 6 im Lookbook ist dokumentierte Absicht), der Querschnitt `gh run list --workflow deploy.yml` (die beiden letzten gelaufenen Deploys grün); `pnpm run ci` lief nicht.",
     "notes": [
@@ -2270,7 +847,8 @@
       "Kalibriert nach der Gegenprüfung: Ein Befund des Sprites-Slices ist entfallen — die `clippingPlanes` eines Materials fehlten im Abgleich des Pick-Materials, three 0.187 liest sie im WebGPU-Pfad aber gar nicht (nur `ClippingGroup`, `renderers/common/ClippingContext.js:209`). Herabgestuft von mittel auf niedrig, weil die Guides das Verhalten nennen oder das Risiko nur geschätzt ist: der statische `TextureStore.loadAsync()` (`docs/textures.md:615`), die Clear-Felder des `StageRenderer` (`docs/stages.md:2307`), das Laden der Layer-Dateien und das Handle von `PickRegistry#register()`. Die Zerlegung von `TextureResource`/`TextureStore` ging als Optimierungspotenzial in das Sammel-Finding der großen Klassen. Zwei Hinweise ohne Handlungsdruck (`events.ts` und seine Typ-Importe, Wertimporte der `PickRegistry`) sind entfallen: `docs/architecture.md` §2 beschreibt beides als Absicht.",
       "Die Findings in `scripts/` stehen in der Domain Projekt-Harness, auch wo ihre Kategorie sonst zu Code & Laufzeit gehört: Publish-Pipeline, Gate-Lock und Checks sind Gerüst, nicht Produkt. Ihre Zeilen zählen wie im Vorlauf zum gelesenen Umfang.",
       "Re-Check durch zwei Haiku-Prüfer: der Vorlauf hinterließ kein offenes Finding, alle 21 Anhangpunkte treffen weiterhin zu, fünf mit neuer Stelle (`renderFrame()` bei pausiertem Display, die veralteten Fullscreen-Namen, der Lookbook-Dev-Server, die Grenzen von `#searchCanStop`, der Gpu-Speicher abgehängter Routen). Von drei Treffern zwischen neuen Findings und Anhangpunkten meint einer denselben Befund — das Abschneiden bei `maxVisibleTiles` auf einem gedrehten Map-Node — und ist unterdrückt; BUG-005 und BUG-003 meinen je einen anderen Befund an derselben Datei wie der Anhangpunkt und bleiben.",
-      "Die Fix-Bilanz ist heuristisch über `git blame` der Hauptfundstelle gegen den Audit-Commit `2e3f585b`: 50 Findings lagen schon vorher im Code, 19 stammen aus der Weiterentwicklung seither (in `stage-art`, `particles`, `picking`, dem Verify-Modus des Directors und `scripts/`). Bei sieben traf das Blame eine Zeile des Remediation-Laufs vom 2026-11-17; sechs davon standen wortgleich schon im Audit-Stand und wurden vom Lauf nur verschoben oder umformatiert (per `git grep` am Audit-Commit belegt), sie zählen als vorher vorhanden. Der siebte, TEST-005, ist herausgenommen: der Lauf hat den Leak-Test samt seinem Skip für Firefox und WebKit erst angelegt, das ist ein Zugewinn und kein verursachter Befund."
+      "Die Fix-Bilanz ist heuristisch über `git blame` der Hauptfundstelle gegen den Audit-Commit `2e3f585b`: 50 Findings lagen schon vorher im Code, 19 stammen aus der Weiterentwicklung seither (in `stage-art`, `particles`, `picking`, dem Verify-Modus des Directors und `scripts/`). Bei sieben traf das Blame eine Zeile des Remediation-Laufs vom 2026-11-17; sechs davon standen wortgleich schon im Audit-Stand und wurden vom Lauf nur verschoben oder umformatiert (per `git grep` am Audit-Commit belegt), sie zählen als vorher vorhanden. Der siebte, TEST-005, ist herausgenommen: der Lauf hat den Leak-Test samt seinem Skip für Firefox und WebKit erst angelegt, das ist ein Zugewinn und kein verursachter Befund.",
+      "Nachgeführt aus dem Remediation-Lauf vom 2026-12-10 (35 Commits, 0d49ebd7..60a3a82e auf main): 69 Findings mit Reviewer-Urteil und Commit-Hash geschlossen, BUILD-002 mit Begründung nach acknowledged (Peer-Range von @astrojs/check), die offene Frage zum CameraRig als Defekt beantwortet und behoben. Kein Finding blieb mangels Beleg offen. Der Code wurde seit dem Audit nicht neu geprüft; die Zahlen sind eine Neuberechnung auf dem veränderten Backlog."
     ]
   },
   "acknowledged": [
@@ -2453,20 +1031,17 @@
       "location": "packages/twopoint5d/src/vertex-objects/InstancedVOBufferGeometry.ts (attachInstancedPool)",
       "reason": "Vom Autor bestätigt: gewollt — ein angehängter Pool trägt seine Capacity selbst; die TSDoc nennt den Unterschied zu den Konstruktoren, die eine widersprüchliche Capacity ablehnen.",
       "acknowledgedDate": "2026-11-18"
+    },
+    {
+      "title": "Zwei TypeScript-Hauptversionen im Werkzeugpfad",
+      "category": "build",
+      "domain": "harness",
+      "location": "package.json:46",
+      "reason": "Derzeit nicht behebbar: @astrojs/check 0.9.12, die neueste Version, verlangt typescript ^5 || ^6 als Peer (npm view, 2026-12-10). Das Lookbook bleibt deshalb auf TypeScript 6; die Ausnahme steht in dependabot.yml und project.json und wird mit dem nächsten Release von @astrojs/check erneut geprüft.",
+      "acknowledgedDate": "2026-12-10"
     }
   ],
   "scoreHistory": [
-    {
-      "date": "2026-09-23",
-      "score": 66,
-      "source": "remediation",
-      "scoreModel": 2,
-      "domains": {
-        "code": 67,
-        "harness": 66
-      },
-      "coverage": 1
-    },
     {
       "date": "2026-09-24",
       "score": 69,
@@ -2675,19 +1250,20 @@
         "harness": 92
       },
       "coverage": 0.857
+    },
+    {
+      "date": "2026-12-10",
+      "score": 100,
+      "source": "remediation",
+      "scoreModel": 2,
+      "domains": {
+        "code": 100,
+        "harness": 100
+      },
+      "coverage": 0.857
     }
   ],
   "fixHistory": [
-    {
-      "date": "2026-09-26",
-      "source": "remediation",
-      "ref": "main",
-      "fixed": 1,
-      "inducedFixed": 0,
-      "inducedOpen": 0,
-      "discovered": 0,
-      "attribution": "reviewed"
-    },
     {
       "date": "2026-09-26",
       "source": "audit",
@@ -2877,6 +1453,16 @@
       "inducedOpen": 0,
       "discovered": 50,
       "attribution": "heuristic"
+    },
+    {
+      "date": "2026-12-10",
+      "source": "remediation",
+      "ref": "2026-12-10",
+      "fixed": 69,
+      "inducedFixed": 29,
+      "inducedOpen": 0,
+      "discovered": 48,
+      "attribution": "reviewed"
     }
   ]
 }</script>
