@@ -4,7 +4,7 @@
 // and its transitions, and asks the cache for the shape of the stack before each draw. This module is
 // not in `public-api.ts`: only `StageDirector.ts` reaches it.
 
-import {float, texture, uniform, uv} from 'three/tsl';
+import {texture, uniform, uv} from 'three/tsl';
 import {
   Color,
   ColorManagement,
@@ -27,7 +27,7 @@ import {maskCoverage, maskSource} from './maskNodes.js';
 import type {StageDirector} from './StageDirector.js';
 import {StageMask, type StageMaskCoverageSource} from './StageMask.js';
 import {StageTransitionInternals} from './StageTransition.js';
-import {type StageTransitionEffect, textureSource} from './transitionEffects.js';
+import {over, type StageTransitionEffect, textureSource} from './transitionEffects.js';
 
 interface ShapeSlot {
   readonly layer?: TextureNode;
@@ -198,11 +198,6 @@ export function parseShapes(subject: string, shapes: unknown): ShapeKind[][] {
       );
     });
   });
-}
-
-/** `top` over `bottom`, both premultiplied. */
-function over(top: Node<'vec4'>, bottom: Node<'vec4'>): Node<'vec4'> {
-  return top.add(bottom.mul(float(1).sub(top.a)));
 }
 
 /**

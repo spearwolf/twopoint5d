@@ -566,8 +566,8 @@ export class StageDirector extends StageRenderer {
   /**
    * The part of {@link show} after its refusals, which `push()` shares. `usesHeld` says that the
    * caller has taken the uses of `effectMasks` already; a stage that refuses to join gives them back.
-   * The errors of listeners go into `errors`, for the caller to throw; a refusal is thrown here, with
-   * them behind it.
+   * The errors of listeners go into `errors`, for the caller to throw — on a director a listener
+   * disposed they are thrown here, as is a refusal, with them behind it.
    */
   #show(
     subject: string,
@@ -591,17 +591,17 @@ export class StageDirector extends StageRenderer {
         throwCollected(collected, `${subject}: more than one error on the way back from a mask stage that refused to join`);
       }
     }
-    let usesMasks = usesHeld;
     let at = 0;
-    let layer: Layer | undefined;
-    try {
-      if (!usesHeld) {
-        this.#masks.use(subject, effectMasks, errors);
-        usesMasks = true;
-      }
-      this.#finishRunsWith(stage, errors);
-      // a listener of an end that disposed the director leaves nothing to change: no layer joins
-      if (!this.#ignoresChanges()) {
+    const layer = this.#changeUnderMasks(
+      subject,
+      'a change that was refused',
+      effectMasks,
+      usesHeld,
+      errors,
+      () => {
+        this.#finishRunsWith(stage, errors);
+        // a listener of an end that disposed the director leaves nothing to change: no layer joins
+        if (this.#ignoresChanges()) return undefined;
         if (this.#slotWithEnd(stage)) {
           throw new Error(`${subject} cannot take the stage ${describeValue(stage.name)}: that stage is in the stack already`);
         }
@@ -609,21 +609,11 @@ export class StageDirector extends StageRenderer {
         // only now: a run that ended with nothing has taken its slot out, and `at` counts the stack
         // as it stands after the runs this call ended
         at = this.#slotIndexAt(subject, opts?.at);
-        layer = this.#join(subject, stage, errors);
-      }
-    } catch (error) {
-      // the original error stays the first of what is thrown: the listeners that threw on the way back are not lost
-      const collected = [error, ...errors];
-      this.#masks.unmaskSlot(slot, collected);
-      if (usesMasks) this.#masks.unuse(effectMasks, collected);
-      throwCollected(collected, `${subject}: more than one error on the way back from a change that was refused`);
-    }
-    if (!layer) {
-      // the call ends as one that met a disposed director: what it held goes back
-      this.#masks.unmaskSlot(slot, errors);
-      if (usesMasks) this.#masks.unuse(effectMasks, errors);
-      return this.#cancelledHandle(undefined, stage);
-    }
+        return this.#join(subject, stage, errors);
+      },
+      (collected) => this.#masks.unmaskSlot(slot, collected),
+    );
+    if (!layer) return this.#cancelledHandle(undefined, stage);
     this.#slots.splice(Math.min(at, this.#slots.length), 0, slot);
     return this.#begin(slot, undefined, layer, options, effectMasks, errors);
   }
@@ -660,28 +650,19 @@ export class StageDirector extends StageRenderer {
     this.#masks.checkScales(subject, effectMasks);
 
     const errors: unknown[] = [];
-    this.#masks.use(subject, effectMasks, errors);
-    let ignored = false;
-    try {
+    const kept = this.#changeUnderMasks(subject, 'a stack a listener changed', effectMasks, false, errors, () => {
       if (slot.run) this.#endRun(slot, 'to', 'finished', errors);
       // a listener of the end that disposed the director leaves nothing to change
-      ignored = this.#ignoresChanges();
-      if (!ignored && (!this.#slots.includes(slot) || slot.layer?.stage !== stage)) {
+      if (this.#ignoresChanges()) return undefined;
+      if (!this.#slots.includes(slot) || slot.layer?.stage !== stage) {
         throw new Error(
           `${subject} cannot hide the stage ${describeValue(stage.name)}: a listener of OnStageTransitionEnd changed its slot`,
         );
       }
-      if (!ignored) this.#masks.refuseDriven(subject, effectMasks);
-    } catch (error) {
-      const collected = [error, ...errors];
-      this.#masks.unuse(effectMasks, collected);
-      throwCollected(collected, `${subject}: more than one error on the way back from a stack a listener changed`);
-    }
-    if (ignored) {
-      this.#masks.unuse(effectMasks, errors);
-      throwCollected(errors, changeThrew(subject));
-      return this.#cancelledHandle(stage, undefined);
-    }
+      this.#masks.refuseDriven(subject, effectMasks);
+      return slot;
+    });
+    if (!kept) return this.#cancelledHandle(stage, undefined);
     if (runBelow && slot.frozeBelow) {
       slot.frozeBelow.frozen = false;
       slot.frozeBelow = undefined;
@@ -721,34 +702,23 @@ export class StageDirector extends StageRenderer {
 
     // the mask stages join first, so a mask the ending run used stays and is not joined again
     const errors: unknown[] = [];
-    this.#masks.use(subject, effectMasks, errors);
-    let toLayer: Layer | undefined;
-    try {
+    const toLayer = this.#changeUnderMasks(subject, 'a change that was refused', effectMasks, false, errors, () => {
       if (slot.run) this.#endRun(slot, 'to', 'finished', errors);
       this.#finishRunsWith(to, errors);
       // a listener of an end that disposed the director leaves nothing to change: `to` does not join
-      if (!this.#ignoresChanges()) {
-        if (!this.#slots.includes(slot) || slot.layer?.stage !== from) {
-          throw new Error(
-            `${subject} cannot replace the stage ${describeValue(from.name)}: a listener of OnStageTransitionEnd changed its slot`,
-          );
-        }
-        if (this.#slotWithEnd(to)) {
-          throw new Error(`${subject} cannot take the stage ${describeValue(to.name)}: that stage is in the stack already`);
-        }
-        this.#masks.refuseDriven(subject, effectMasks);
-        toLayer = this.#join(subject, to, errors);
+      if (this.#ignoresChanges()) return undefined;
+      if (!this.#slots.includes(slot) || slot.layer?.stage !== from) {
+        throw new Error(
+          `${subject} cannot replace the stage ${describeValue(from.name)}: a listener of OnStageTransitionEnd changed its slot`,
+        );
       }
-    } catch (error) {
-      const collected = [error, ...errors];
-      this.#masks.unuse(effectMasks, collected);
-      throwCollected(collected, `${subject}: more than one error on the way back from a change that was refused`);
-    }
-    if (!toLayer) {
-      this.#masks.unuse(effectMasks, errors);
-      throwCollected(errors, changeThrew(subject));
-      return this.#cancelledHandle(from, to);
-    }
+      if (this.#slotWithEnd(to)) {
+        throw new Error(`${subject} cannot take the stage ${describeValue(to.name)}: that stage is in the stack already`);
+      }
+      this.#masks.refuseDriven(subject, effectMasks);
+      return this.#join(subject, to, errors);
+    });
+    if (!toLayer) return this.#cancelledHandle(from, to);
     const transition = this.#begin(slot, slot.layer, toLayer, options, effectMasks, errors);
     throwCollected(errors, changeThrew(subject));
     return transition;
@@ -786,32 +756,22 @@ export class StageDirector extends StageRenderer {
     // a pop() still takes it out — and a run below that ends with nothing each take their slot out,
     // and the slot below is the one that stays
     const errors: unknown[] = [];
-    this.#masks.use(subject, effectMasks, errors);
-    let belowSlot: Slot | undefined;
-    try {
+    const changed = this.#changeUnderMasks(subject, 'a stack a listener changed', effectMasks, false, errors, () => {
       this.#finishRunsWith(stage, errors);
       // a listener of an end that disposed the director leaves no stack to look `at` up in; one
       // that shrank the stack below `at` makes the look-up throw
-      if (!this.#ignoresChanges()) {
+      if (this.#ignoresChanges()) return undefined;
+      let belowSlot = this.#slots[this.#slotIndexAt(subject, opts?.at) - 1];
+      while (below === 'freeze' && belowSlot?.run) {
+        this.#endRun(belowSlot, 'to', 'finished', errors);
+        if (this.#ignoresChanges()) return undefined;
         belowSlot = this.#slots[this.#slotIndexAt(subject, opts?.at) - 1];
-        while (below === 'freeze' && belowSlot?.run) {
-          this.#endRun(belowSlot, 'to', 'finished', errors);
-          if (this.#ignoresChanges()) break;
-          belowSlot = this.#slots[this.#slotIndexAt(subject, opts?.at) - 1];
-        }
       }
-    } catch (error) {
-      const collected = [error, ...errors];
-      this.#masks.unuse(effectMasks, collected);
-      throwCollected(collected, `${subject}: more than one error on the way back from a stack a listener changed`);
-    }
-    if (this.#ignoresChanges()) {
-      // a listener of an end that disposed the director leaves nothing to change
-      this.#masks.unuse(effectMasks, errors);
-      throwCollected(errors, changeThrew(subject));
-      return this.#cancelledHandle(undefined, stage);
-    }
-    const belowLayer = belowSlot?.layer;
+      // an object, so that a stack with no slot below is no answer of a disposed director
+      return {belowLayer: belowSlot?.layer};
+    });
+    if (!changed) return this.#cancelledHandle(undefined, stage);
+    const {belowLayer} = changed;
     // a listener that threw on the way keeps neither the new layer nor the freeze below it from happening
     const transition = this.#show(subject, stage, opts, options, mask, effectMasks, true, errors);
     if (below === 'freeze' && belowLayer && !belowLayer.frozen) {
@@ -1523,6 +1483,50 @@ export class StageDirector extends StageRenderer {
       const run = slot.run;
       if (run && (run.from?.stage === stage || run.to?.stage === stage)) this.#endRun(slot, 'to', 'finished', errors);
     }
+  }
+
+  /**
+   * Runs `change` — the part of a call to the stack that ends runs, checks the stack again and lets
+   * a stage join — under the uses of `effectMasks`, and gives back what the call holds where it does
+   * not go on. The uses are taken first, unless `usesHeld` says the caller has taken them. A `change`
+   * that throws refuses the call: `undo` runs, the uses go back, and its error is thrown first, the
+   * errors of listeners in `errors` behind it, as `<subject>: more than one error on the way back
+   * from <wayBack>`. A `change` that answers `undefined` has met a director a listener disposed:
+   * `undo` runs and the uses go back as well, `errors` are thrown as the errors of listeners of the
+   * change, and the answer is `undefined`, for the caller to answer a cancelled transition. Otherwise
+   * the answer is the one of `change`, and the uses stay with the transition the caller begins.
+   */
+  #changeUnderMasks<T>(
+    subject: string,
+    wayBack: string,
+    effectMasks: readonly StageMask[],
+    usesHeld: boolean,
+    errors: unknown[],
+    change: () => T | undefined,
+    undo?: (errors: unknown[]) => void,
+  ): T | undefined {
+    let usesMasks = usesHeld;
+    let result: T | undefined;
+    try {
+      if (!usesMasks) {
+        this.#masks.use(subject, effectMasks, errors);
+        usesMasks = true;
+      }
+      result = change();
+    } catch (error) {
+      // the original error stays the first of what is thrown: the listeners that threw on the way back are not lost
+      const collected = [error, ...errors];
+      undo?.(collected);
+      if (usesMasks) this.#masks.unuse(effectMasks, collected);
+      throwCollected(collected, `${subject}: more than one error on the way back from ${wayBack}`);
+    }
+    if (result === undefined) {
+      // the call ends as one that met a disposed director: what it held goes back
+      undo?.(errors);
+      if (usesMasks) this.#masks.unuse(effectMasks, errors);
+      throwCollected(errors, changeThrew(subject));
+    }
+    return result;
   }
 
   /**

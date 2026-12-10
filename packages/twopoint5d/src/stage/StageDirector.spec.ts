@@ -889,6 +889,83 @@ describe('StageDirector', () => {
       expect(director.transitions).toEqual([]);
     });
 
+    it('hide() refused by a listener that took its slot out and threw keeps the refusal first, the error of the listener behind it', () => {
+      director.setStack([a]);
+      director.replace(a, b, {duration: 1});
+      frame();
+      const listener = new Error('listener: OnStageTransitionEnd threw');
+      once(director, OnStageTransitionEnd, () => {
+        director.remove(b);
+        throw listener;
+      });
+      let caught: unknown;
+      try {
+        director.hide(b, {effect: crossfade(), duration: 0.2});
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught).toBeInstanceOf(AggregateError);
+      const {message, errors} = caught as AggregateError;
+      expect(message).toBe('StageDirector#hide(): more than one error on the way back from a stack a listener changed');
+      expect(errors[0]).toBeInstanceOf(Error);
+      expect((errors[0] as Error).message).toBe(
+        'StageDirector#hide() cannot hide the stage "b": a listener of OnStageTransitionEnd changed its slot',
+      );
+      expect(errors[1]).toBe(listener);
+      expect(errors).toHaveLength(2);
+      expect(director.transitions).toEqual([]);
+    });
+
+    it('replace() refused by a listener that took its slot out and threw keeps the refusal first, the error of the listener behind it', () => {
+      director.setStack([a]);
+      director.replace(a, b, {duration: 1});
+      frame();
+      const listener = new Error('listener: OnStageTransitionEnd threw');
+      once(director, OnStageTransitionEnd, () => {
+        director.remove(b);
+        throw listener;
+      });
+      let caught: unknown;
+      try {
+        director.replace(b, c, {effect: crossfade(), duration: 0.2});
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught).toBeInstanceOf(AggregateError);
+      const {message, errors} = caught as AggregateError;
+      expect(message).toBe('StageDirector#replace(): more than one error on the way back from a change that was refused');
+      expect((errors[0] as Error).message).toBe(
+        'StageDirector#replace() cannot replace the stage "b": a listener of OnStageTransitionEnd changed its slot',
+      );
+      expect(errors[1]).toBe(listener);
+      expect(errors).toHaveLength(2);
+      expect(director.has(c)).toBe(false);
+      expect(director.transitions).toEqual([]);
+    });
+
+    it('push() refused by a listener that shrank the stack below its `at` and threw keeps the refusal first, the error of the listener behind it', () => {
+      const x = fakeStage('x');
+      director.setStack([a, b, x]);
+      director.hide(x, {duration: 1});
+      const listener = new Error('listener: OnStageTransitionEnd threw');
+      once(director, OnStageTransitionEnd, () => {
+        director.remove(a);
+        throw listener;
+      });
+      let caught: unknown;
+      try {
+        director.push(x, {at: 2, duration: 1});
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught).toBeInstanceOf(AggregateError);
+      const {message, errors} = caught as AggregateError;
+      expect(message).toBe('StageDirector#push(): more than one error on the way back from a stack a listener changed');
+      expect((errors[0] as Error).message).toBe('StageDirector#push(): at must be a whole number from 0 to 1, got 2');
+      expect(errors[1]).toBe(listener);
+      expect(errors).toHaveLength(2);
+    });
+
     it('dispose() answers a change a listener asks for with a cancelled transition', async () => {
       director.setStack([a]);
       director.replace(a, b, {duration: 1});
@@ -950,6 +1027,26 @@ describe('StageDirector', () => {
         const t = change();
         expect(director.isDisposed).toBe(true);
         expect(t.state).toBe('cancelled');
+        expect(director.transitions).toEqual([]);
+      }
+    });
+
+    it('hide(), replace() and push() throw the error of a listener of an end they cause that disposes the director, and start nothing', () => {
+      for (const change of [
+        () => director.hide(b, {effect: crossfade(), duration: 0.2}),
+        () => director.replace(b, c, {effect: crossfade(), duration: 0.2}),
+        () => director.push(c, {below: 'freeze', effect: crossfade(), duration: 0.2}),
+      ]) {
+        director = new StageDirector();
+        director.setStack([a]);
+        director.replace(a, b, {duration: 1});
+        frame();
+        once(director, OnStageTransitionEnd, () => {
+          director.dispose();
+          throw new Error('end');
+        });
+        expect(change).toThrow('end');
+        expect(director.isDisposed).toBe(true);
         expect(director.transitions).toEqual([]);
       }
     });

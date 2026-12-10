@@ -151,8 +151,11 @@ export function switched(at: Node<'float'>, progress: Node<'float'>, softness: n
   return float(1).sub(smoothstep(edge.sub(softness), edge, at));
 }
 
-/** `top` over `bottom`, both premultiplied. */
-function over(top: Node<'vec4'>, bottom: Node<'vec4'>): Node<'vec4'> {
+/**
+ * `top` over `bottom`, both premultiplied.
+ * @internal
+ */
+export function over(top: Node<'vec4'>, bottom: Node<'vec4'>): Node<'vec4'> {
   return top.add(bottom.mul(float(1).sub(top.a)));
 }
 
@@ -455,12 +458,25 @@ export function textureSource(node: TextureNode): StageTransitionSource {
 /** @internal */
 export const NOTHING: StageTransitionSource = {sample: () => vec4(0, 0, 0, 0)};
 
-function sourceOf(node: StageTransitionSourceNode, side: string): StageTransitionSource {
-  if (node == null) return NOTHING;
+/**
+ * The source of `node` for the node of a transition or a mask: a `TextureNode`, or the texture
+ * node of a node that has one — the `PassNode` of a `Stage2D`. `null` and `undefined` are
+ * {@link NOTHING} where `whenNull` is `'nothing'`, and refused where it is `'refuse'`. A refusal
+ * is a `TypeError` under `subject` that names `role`.
+ * @internal
+ */
+export function sourceOf(
+  node: StageTransitionSourceNode,
+  subject: string,
+  role: string,
+  whenNull: 'nothing' | 'refuse',
+): StageTransitionSource {
+  if (node == null && whenNull === 'nothing') return NOTHING;
   if (isTextureNode(node)) return textureSource(node);
   if (hasTextureNode(node)) return textureSource(node.getTextureNode());
+  const kinds = whenNull === 'nothing' ? 'a TextureNode, a PassNode or null' : 'a TextureNode or a PassNode';
   throw new TypeError(
-    `createTransitionNode: ${side} must be a TextureNode, a PassNode or null, got ${describeThreeValue(node, 'isNode')}`,
+    `${subject}: ${role} must be ${kinds}, got ${node == null ? describeValue(node) : describeThreeValue(node, 'isNode')}`,
   );
 }
 
@@ -493,8 +509,8 @@ export function createTransitionNode(
   if (effect.masks?.length) throw new Error(NO_MASKS_WITHOUT_DIRECTOR);
   const p = progress ?? uniform(0);
   const node = effect.build({
-    from: sourceOf(from, 'from'),
-    to: sourceOf(to, 'to'),
+    from: sourceOf(from, 'createTransitionNode', 'from', 'nothing'),
+    to: sourceOf(to, 'createTransitionNode', 'to', 'nothing'),
     progress: p,
     uv: uv(),
     // the drawing buffer as the fragment sees it; a director hands in a uniform of its own

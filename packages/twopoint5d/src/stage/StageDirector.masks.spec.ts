@@ -863,6 +863,20 @@ describe('StageDirector masks', () => {
       expect(() => director.show(nextLevel, {effect: inkIn, duration: 1})).not.toThrow();
     });
 
+    it('replace() refused by a listener that took its slot out gives the masks of its effect back', () => {
+      director.setStack([stars]);
+      director.replace(stars, level, {duration: 1});
+      frame();
+      once(director, OnStageTransitionEnd, () => director.remove(level));
+      expect(() => director.replace(level, nextLevel, {effect: inkIn, duration: 0.2})).toThrow(
+        'StageDirector#replace() cannot replace the stage "level": a listener of OnStageTransitionEnd changed its slot',
+      );
+      expect(ordered()).not.toContain('ink');
+      expect(director.has(nextLevel)).toBe(false);
+      // the mask drives nothing
+      expect(() => director.show(nextLevel, {effect: inkIn, duration: 1})).not.toThrow();
+    });
+
     it('replace() in the slot of a running matte reuses its mask', () => {
       const third = fakeStage('third');
       director.setStack([stars, level]);
@@ -933,6 +947,20 @@ describe('StageDirector masks', () => {
       );
       expect(snapshot()).toEqual(before);
       expect(director.stages).toHaveLength(2);
+      // the mask drives nothing and its stage left the director
+      expect(() => director.replace(level, nextLevel, {effect: inkIn, duration: 1})).not.toThrow();
+    });
+
+    it('show() whose layer refuses to join gives back the uses of the masks of its effect', () => {
+      const broken = fakeStage('broken');
+      broken.resize.mockImplementation(() => {
+        throw new Error('broken: no size');
+      });
+      director.setStack([stars, level]);
+      const before = snapshot();
+      expect(() => director.show(broken, {effect: inkIn, duration: 1})).toThrow('broken: no size');
+      expect(snapshot()).toEqual(before);
+      expect(ordered()).not.toContain('ink');
       // the mask drives nothing and its stage left the director
       expect(() => director.replace(level, nextLevel, {effect: inkIn, duration: 1})).not.toThrow();
     });

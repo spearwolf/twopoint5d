@@ -1,16 +1,7 @@
 import {clamp, float, luminance, uv} from 'three/tsl';
 import type {Node, TextureNode} from 'three/webgpu';
-import {describeThreeValue} from '../utils/describeThreeValue.js';
-import {describeValue} from '../utils/describeValue.js';
 import {readMaskOptions, type StageMask, type StageMaskCoverageSource, type StageMaskOptions} from './StageMask.js';
-import {
-  hasTextureNode,
-  isTextureNode,
-  type StageMaskSource,
-  type StageTransitionSource,
-  type StageTransitionSourceNode,
-  textureSource,
-} from './transitionEffects.js';
+import {sourceOf, type StageMaskSource, type StageTransitionSourceNode, textureSource} from './transitionEffects.js';
 
 /**
  * The coverage of a premultiplied picture, from 0 to 1: the channel `source` names, or the
@@ -50,14 +41,6 @@ export function maskSource(node: TextureNode, mask: StageMask): StageMaskSource 
 /** The coverage options of a `StageMask`; the `scale` of its target belongs to a director, not to a node. */
 export interface MaskNodeOptions extends Omit<StageMaskOptions, 'scale'> {}
 
-function sourceOf(node: StageTransitionSourceNode, role: string): StageTransitionSource {
-  if (isTextureNode(node)) return textureSource(node);
-  if (node != null && hasTextureNode(node)) return textureSource(node.getTextureNode());
-  throw new TypeError(
-    `createMaskNode: ${role} must be a TextureNode or a PassNode, got ${node == null ? describeValue(node) : describeThreeValue(node, 'isNode')}`,
-  );
-}
-
 /**
  * Builds the node of `content` masked by `mask`, premultiplied, for a `buildOutputNode` of one's
  * own: all four channels of `content` times the coverage of `mask`. A source is a `TextureNode`
@@ -70,8 +53,8 @@ export function createMaskNode(
   options?: MaskNodeOptions,
 ): Node<'vec4'> {
   const {source, invert} = readMaskOptions('createMaskNode', options);
-  const contentSource = sourceOf(content, 'content');
-  const maskSource = sourceOf(mask, 'mask');
+  const contentSource = sourceOf(content, 'createMaskNode', 'content', 'refuse');
+  const maskSource = sourceOf(mask, 'createMaskNode', 'mask', 'refuse');
   const at = uv();
   return contentSource.sample(at).mul(maskCoverage(maskSource.sample(at), source, invert)) as Node<'vec4'>;
 }
