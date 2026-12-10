@@ -33,7 +33,10 @@
   },
   "type": "module",
   "sideEffects": [
-    "**/texture/TextureResource.js"
+    "**/texture/AtlasTextureResource.js",
+    "**/texture/ImageTextureResource.js",
+    "**/texture/TextureResource.js",
+    "**/texture/TileSetTextureResource.js"
   ],
   "exports": {
     ".": {

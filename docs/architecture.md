@@ -209,8 +209,9 @@ without `.githooks/` no hook runs at all, the `pre-push` of LFS included.
   the script `RainbowLine` loads at runtime, the check of the lookbook's preview images
   against its demos, their ids and the size of the card, the check of the view-transition
   names of the lookbook's navbar against its two pages and the stylesheets, the check of
-  the library's coverage thresholds against the directories of its modules, the specs of
-  the script that sets up the Git hooks, together with the hook files, and of the
+  the library's coverage thresholds against the directories of its modules, the check of
+  the library's `sideEffects` against the modules that run a statement as they load, the
+  specs of the script that sets up the Git hooks, together with the hook files, and of the
   comparison of two benchmark reports.
 - `test:coverage` runs the library's Vitest project `specs` once, with coverage, against
   the thresholds in `packages/twopoint5d/vite.config.ts`. `test:ci` is not part of the
@@ -665,9 +666,9 @@ Firefox 155 under WebGPU needs the frames to keep drawing for the tests that fol
 
 The helpers of the publish pipeline, the CI cache server, the lock of the local gate,
 the code block check, the Nameable-Types check and the preview generator of the
-lookbook run under `node --test` (`pnpm test:scripts`), and eight more specs share
+lookbook run under `node --test` (`pnpm test:scripts`), and nine more specs share
 that run. The Nx project `scripts` has no `test` target, so `pnpm test` leaves all of
-them out. The eight are:
+them out. The nine are:
 
 - `scripts/lookbook/rainbowLineScript.test.mjs` holds `apps/lookbook/public/js/` to the
   script `@spearwolf/astro-rainbow-line` loads at runtime. Nothing in the repo
@@ -696,6 +697,15 @@ them out. The eight are:
 - `scripts/coverage/libraryCoverageThresholds.test.mjs` imports
   `packages/twopoint5d/vite.config.ts`, whose types Node strips, and holds the coverage
   thresholds to the directories under `src/`.
+- `scripts/sideEffects/librarySideEffects.test.mjs` reads the modules
+  `packages/twopoint5d/tsconfig.build.json` compiles with the TypeScript parser and holds
+  `sideEffects` of `packages/twopoint5d/package.json` to those that run a statement at their
+  top level, outside any declaration: each of them named, no entry beside them. An entry
+  names a module where it matches the compiled file under `dist/lib/`, as the workspace
+  resolves it, and under `lib/`, as an installed copy does — the package is published from
+  within `dist/`, and `sideEffects` is not rewritten (§4). An entry that matches a module
+  without such a statement under either path fails, a glob wide enough to take in its
+  neighbours among them.
 
 Eight specs start a script itself, as a child process: `makePackageJson.mjs` in a throwaway
 project directory, `checkPeerDependenciesOnly.mjs` against a throwaway manifest,

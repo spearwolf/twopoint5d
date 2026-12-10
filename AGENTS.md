@@ -83,14 +83,15 @@ All from the repo root. Node `^24.16.0 || >=26.3.0` (no 25.x), pnpm `>=10.22.0` 
   `runExclusive.mjs`, `auditInstalledDependencies.mjs`, `installGitHooks.mjs` and
   `compareBenchResults.mjs` as child processes, one that holds the hooks under
   `.githooks/`, one that holds the coverage thresholds of the library to the directories
-  under its `src/`, one that checks the lookbook's vendored `rainbow-line` script, one
-  that holds the tags and routes of the lookbook's demo metadata to the library's exports
-  and the tags of what a page constructs, one that holds the lookbook's pages and URLs to
-  a site served from the root and the origin of the site's config to the one the package
-  links (`siteBase.test.mjs`), one that holds the links and tables of the guides, one that
-  asks Nx whether the site's build sees every guide and catalog file it reads, one that
-  asks Nx whether the lookbook's test and coverage targets see the out-of-app files its
-  site modules import, one that holds the feature catalog under
+  under its `src/`, one that holds the `sideEffects` of the library to the modules that
+  run a statement as they load, one that checks the lookbook's vendored `rainbow-line`
+  script, one that holds the tags and routes of the lookbook's demo metadata to the
+  library's exports and the tags of what a page constructs, one that holds the lookbook's
+  pages and URLs to a site served from the root and the origin of the site's config to
+  the one the package links (`siteBase.test.mjs`), one that holds the links and tables of
+  the guides, one that asks Nx whether the site's build sees every guide and catalog file
+  it reads, one that asks Nx whether the lookbook's test and coverage targets see the
+  out-of-app files its site modules import, one that holds the feature catalog under
   `packages/twopoint5d/catalog/` to the library's exports, the lookbook demos, the guides
   and the changelog, one that holds its hand-rolled patterns off the code of the guides,
   one that builds the capability map from the catalog, one that rewrites the links of the
@@ -154,6 +155,14 @@ explicit instruction.
   is not published until you add it to its module's `public-api.ts`.
 - **Imports.** Relative imports carry the `.js` suffix (NodeNext) even though the
   sources are `.ts`. Types use `import type` — lint enforces it.
+- **Code that runs as a module loads.** A statement at the top level of a module under
+  `packages/twopoint5d/src`, outside any declaration, needs the module in `sideEffects` of
+  `packages/twopoint5d/package.json` as `**/<dir>/<Module>.js`: a bundler leaves out a module
+  none of whose exports a bundle uses, and the statement with it.
+  `scripts/sideEffects/librarySideEffects.test.mjs` fails on such a module missing from the
+  list, on an entry that names none and on one that also matches a module without such a
+  statement. Wiring that other modules rely on stands as a statement of its own, never inside
+  the initializer of a constant, which the spec does not see.
 - **Private members.** In `packages/twopoint5d/src` a member private to its class is an
   ECMAScript private member — `#field`, `#method()`, `static #helper()` —, never
   TypeScript's `private`, whose member stays reachable at run time; that holds for

@@ -37,8 +37,9 @@ type FrameBasedAnimationsDataShape = 'frameNameQuery' | 'tileIds' | 'firstTileId
  * Which of the three forms of animation data this entry carries, or `undefined` for an
  * entry that carries none of them. An entry that is no object — `null`, a number, a string
  * out of the catalog json — carries none of them either.
+ *
+ * @internal
  */
-/** @internal */
 export const animationDataShape = (data: unknown): FrameBasedAnimationsDataShape | undefined => {
   if (typeof data !== 'object' || data === null) return undefined;
   if ('frameNameQuery' in data) return 'frameNameQuery';

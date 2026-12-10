@@ -28,6 +28,13 @@ of `public-api.ts` files _is_ the package's API contract:
   type that was forgotten here.
 - Type-only exports are marked `type` — an `export type {…}` list, or `type` before a name in a
   list of values —, matching Biome's `useImportType` on the import side.
+- A module that runs a statement as it loads — a call or an assignment at its top level,
+  outside any declaration — is named in `sideEffects` of `package.json`, as
+  `**/<directory>/<module>.js`. A bundler leaves a module out of a bundle that uses none of
+  its exports, and the statement with it, unless `sideEffects` names the module; code inside
+  a class, a function or the initializer of a constant goes and stays with the name it
+  declares. `scripts/sideEffects/librarySideEffects.test.mjs` holds the list to those modules,
+  both ways.
 
 ## 2. Layers
 
@@ -149,7 +156,9 @@ reaches the signals and the load bookkeeping of the base through the key `shapeC
 `internals.ts`. `TextureResource.ts` brings the four together and is the one module the rest of the
 library imports them from: it hands the base the classes of its shapes, which `fromImage()`,
 `fromTileSet()` and `fromAtlas()` build, since the base cannot import the classes that extend it.
-That call runs as the module loads, which is why the `sideEffects` of the package name it.
+That call runs as the module loads, and so do the statements with which the module of each
+shape refuses the inputs of the other shapes on its class; `sideEffects` of the package
+names all four modules (§1).
 `TextureStore.ts` keeps the catalog, the lifecycle of the store and its public methods, and
 hands the rest to modules beside it: `checkTextureStoreData.ts` checks the json of a catalog,
 `loadCatalog.ts` fetches it, `writeCatalogItems.ts` writes the items of a `parse()` into their
