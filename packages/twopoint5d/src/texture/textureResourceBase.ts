@@ -1,6 +1,6 @@
-// The base of the three shapes of texture resource. Only the modules of the shapes import this one;
-// everything else imports from `TextureResource.ts`, which brings the base and its shapes together
-// and hands the base the classes of its shapes.
+// The base of the three shapes of texture resource. The modules of the shapes import this one, and so
+// does `TextureResource.ts`, which brings the base and its shapes together and hands the base the
+// classes of its shapes; everything else imports from `TextureResource.ts`.
 
 import {emitSafe, emitStrict, type EventizedObject, eventize, off, retain, retainClear} from '@spearwolf/eventize';
 import type {Signal} from '@spearwolf/signalize';
