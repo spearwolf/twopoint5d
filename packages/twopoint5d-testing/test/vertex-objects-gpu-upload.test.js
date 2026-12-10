@@ -1,4 +1,4 @@
-import {expect} from 'chai';
+import {assert, expect} from 'chai';
 import {Display, InstancedVertexObjectGeometry, VertexObjectGeometry, VertexObjects} from '@spearwolf/twopoint5d';
 import {attribute, float, vec3} from 'three/tsl';
 import {Color, MeshBasicMaterial, MeshBasicNodeMaterial, PerspectiveCamera, RenderTarget, Scene} from 'three/webgpu';
@@ -14,9 +14,11 @@ import {
   renderToPixels,
   rgbAt,
   isNearColor,
+  spawnVO,
 } from './helpers/fixtures.js';
 
 /** @import {VO, VOAttrSetter, VOBufferGeometry, VertexObjectDescription} from '@spearwolf/twopoint5d' */
+/** @import {WebGPURenderer} from 'three/webgpu' */
 /** @typedef {VO & {setPosition: VOAttrSetter}} QuadVO */
 /** @typedef {VO & {setInstanceOffset: VOAttrSetter}} InstanceVO */
 /** @typedef {VO & {setPosition: VOAttrSetter, setColor: VOAttrSetter}} ColoredQuadVO */
@@ -35,6 +37,7 @@ const staticQuadDescription = {
 };
 
 // one quad per object, side by side along x, so every object carries values of its own
+/** @param {number} i */
 const quadAt = (i) => [i, 0, 0, i + 1, 0, 0, i + 1, 1, 0, i, 1, 0];
 
 // both attributes share the buffer name `dynamic_float32`, so they interleave into one buffer of stride 6
@@ -108,27 +111,34 @@ const levelQuadDescription = {
  */
 function expectPoolArrays(geometry) {
   for (const [name, attr] of Object.entries(geometry.attributes)) {
-    const {bufferName} = geometry.pool.buffer.bufferAttributes.get(name);
-    expect(bufferOf(attr).array === geometry.pool.buffer.buffers.get(bufferName).typedArray, `the array of ${name}`).to.equal(
-      true,
-    );
+    const layout = geometry.pool.buffer.bufferAttributes.get(name);
+    assert.exists(layout, `the buffer layout of ${name}`);
+    const buffer = geometry.pool.buffer.buffers.get(layout.bufferName);
+    assert.exists(buffer, `the buffer of ${name}`);
+    expect(bufferOf(attr).array === buffer.typedArray, `the array of ${name}`).to.equal(true);
   }
 }
 
 const TARGET_SIZE = 64;
 
 describe('vertex-objects — gpu upload', function () {
-  /** @type {Display | undefined} */
+  /** @type {Display} */
   let display;
-  /** @type {HTMLElement | undefined} */
+  /** @type {WebGPURenderer} */
+  let renderer;
+  /** @type {HTMLElement} */
   let host;
+  /** @type {Scene} */
   let scene;
+  /** @type {PerspectiveCamera} */
   let camera;
 
   beforeEach(async () => {
     host = makeContainer();
     display = new Display(host);
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
+    renderer = display.renderer;
     console.debug(`Display: backend is ${display.isWebGPUBackend ? 'WebGPU' : 'WebGL'}`);
     scene = new Scene();
     camera = new PerspectiveCamera(75, 1.6, 0.1, 100);
@@ -138,11 +148,9 @@ describe('vertex-objects — gpu upload', function () {
   afterEach(() => {
     disposeKept();
     disposeDisplay(display);
-    display = undefined;
     if (host && host.parentNode) {
       host.parentNode.removeChild(host);
     }
-    host = undefined;
   });
 
   it('every vertex of a used object reaches the gpu, not just the first', async function () {
@@ -151,11 +159,11 @@ describe('vertex-objects — gpu upload', function () {
     const mesh = new VertexObjects(geometry, new MeshBasicMaterial());
     scene.add(mesh);
 
-    const quad = geometry.pool.createVO();
+    const quad = spawnVO(geometry.pool);
     quad.setPosition([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]);
 
     mesh.update();
-    display.renderer.render(scene, camera);
+    renderer.render(scene, camera);
     await display.nextFrame();
 
     const position = geometry.getAttribute('position');
@@ -167,10 +175,10 @@ describe('vertex-objects — gpu upload', function () {
     // itemSize (3) * vertexCount (4) * usedCount (1) — a range of 3 would carry vertex 0 alone
     expect(bufferOf(position).updateRanges).to.deep.equal([{start: 0, count: 12}]);
 
-    display.renderer.render(scene, camera);
+    renderer.render(scene, camera);
     await display.nextFrame();
 
-    expect((await readBack(display.renderer, position)).slice(0, 12)).to.deep.equal([0, 0, 0, 7, 7, 7, 8, 8, 8, 9, 9, 9]);
+    expect((await readBack(renderer, position)).slice(0, 12)).to.deep.equal([0, 0, 0, 7, 7, 7, 8, 8, 8, 9, 9, 9]);
   });
 
   it('a spawn in a large, mostly static pool uploads the new object alone', async function () {
@@ -180,13 +188,13 @@ describe('vertex-objects — gpu upload', function () {
     scene.add(mesh);
 
     for (let i = 0; i < 32; i++) {
-      geometry.pool.createVO().setPosition(quadAt(i));
+      spawnVO(geometry.pool).setPosition(quadAt(i));
     }
 
     // this pass spends the auto-touch round that uploads a static buffer once in full; from here
     // on the upload hangs on the pool having written something
     mesh.update();
-    display.renderer.render(scene, camera);
+    renderer.render(scene, camera);
     await display.nextFrame();
 
     const position = geometry.getAttribute('position');
@@ -194,21 +202,21 @@ describe('vertex-objects — gpu upload', function () {
     // the pass above built the gpu buffer out of the whole array and left its range standing —
     // three takes a range up only on an upload that follows one. This spawn is that upload, and
     // the pool is in its steady state afterwards, which is where a sprite spawn really happens
-    geometry.pool.createVO().setPosition(quadAt(100));
+    spawnVO(geometry.pool).setPosition(quadAt(100));
     mesh.update();
-    display.renderer.render(scene, camera);
+    renderer.render(scene, camera);
     await display.nextFrame();
 
-    geometry.pool.createVO().setPosition(quadAt(200));
+    spawnVO(geometry.pool).setPosition(quadAt(200));
     mesh.update();
 
     // the 34th object and nothing else: 4 vertices of 3 components, at object 33
     expect(bufferOf(position).updateRanges).to.deep.equal([{start: 33 * 4 * 3, count: 4 * 3}]);
 
-    display.renderer.render(scene, camera);
+    renderer.render(scene, camera);
     await display.nextFrame();
 
-    const onTheGpu = await readBack(display.renderer, position);
+    const onTheGpu = await readBack(renderer, position);
 
     expect(onTheGpu.slice(33 * 12, 34 * 12), 'the object that was spawned').to.deep.equal(quadAt(200));
     expect(onTheGpu.slice(32 * 12, 33 * 12), 'the object of the spawn before it').to.deep.equal(quadAt(100));
@@ -222,25 +230,27 @@ describe('vertex-objects — gpu upload', function () {
     scene.add(mesh);
 
     for (let i = 0; i < 32; i++) {
-      geometry.pool.createVO().setPosition(quadAt(i));
+      spawnVO(geometry.pool).setPosition(quadAt(i));
     }
 
     // the first pass spends the auto-touch round and builds the gpu buffer out of the whole array;
     // the spawn after it is the upload that takes that range up, and no range stands afterwards
     mesh.update();
-    display.renderer.render(scene, camera);
+    renderer.render(scene, camera);
     await display.nextFrame();
 
-    geometry.pool.createVO().setPosition(quadAt(100));
+    spawnVO(geometry.pool).setPosition(quadAt(100));
     mesh.update();
-    display.renderer.render(scene, camera);
+    renderer.render(scene, camera);
     await display.nextFrame();
 
     const position = geometry.getAttribute('position');
 
     // the object of slot 32 moves down into slot 3, and the spawn takes slot 32 again
-    geometry.pool.freeVO(geometry.pool.getVO(3));
-    geometry.pool.createVO().setPosition(quadAt(200));
+    const fourth = geometry.pool.getVO(3);
+    assert.exists(fourth, 'the vertex object of slot 3');
+    geometry.pool.freeVO(fourth);
+    spawnVO(geometry.pool).setPosition(quadAt(200));
     mesh.update();
 
     // slot 3 and slot 32, 4 vertices of 3 components each, and none of the 28 objects between them
@@ -249,10 +259,10 @@ describe('vertex-objects — gpu upload', function () {
       {start: 32 * 4 * 3, count: 4 * 3},
     ]);
 
-    display.renderer.render(scene, camera);
+    renderer.render(scene, camera);
     await display.nextFrame();
 
-    const onTheGpu = await readBack(display.renderer, position);
+    const onTheGpu = await readBack(renderer, position);
 
     expect(onTheGpu.slice(3 * 12, 4 * 12), 'the object that moved into the freed slot').to.deep.equal(quadAt(100));
     expect(onTheGpu.slice(32 * 12, 33 * 12), 'the object that was spawned').to.deep.equal(quadAt(200));
@@ -268,12 +278,13 @@ describe('vertex-objects — gpu upload', function () {
     const mesh = new VertexObjects(geometry, material);
     scene.add(mesh);
 
-    const quad = geometry.basePool.createVO();
+    assert.exists(geometry.basePool, 'the base pool');
+    const quad = spawnVO(geometry.basePool);
     quad.setPosition([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]);
-    geometry.instancedPool.createVO().setInstanceOffset([1, 1, 1]);
+    spawnVO(geometry.instancedPool).setInstanceOffset([1, 1, 1]);
 
     mesh.update();
-    display.renderer.render(scene, camera);
+    renderer.render(scene, camera);
     await display.nextFrame();
 
     const position = geometry.getAttribute('position');
@@ -281,7 +292,7 @@ describe('vertex-objects — gpu upload', function () {
 
     quad.setPosition([0, 0, 0, 7, 7, 7, 8, 8, 8, 9, 9, 9]);
     for (let i = 1; i < 4; i++) {
-      geometry.instancedPool.createVO().setInstanceOffset([i * 10, i * 10, i * 10]);
+      spawnVO(geometry.instancedPool).setInstanceOffset([i * 10, i * 10, i * 10]);
     }
 
     mesh.update();
@@ -290,13 +301,11 @@ describe('vertex-objects — gpu upload', function () {
     expect(bufferOf(position).updateRanges, 'base pool').to.deep.equal([{start: 0, count: 12}]);
     expect(bufferOf(instanceOffset).updateRanges, 'instanced pool').to.deep.equal([{start: 0, count: 12}]);
 
-    display.renderer.render(scene, camera);
+    renderer.render(scene, camera);
     await display.nextFrame();
 
-    expect((await readBack(display.renderer, position)).slice(0, 12), 'base quad').to.deep.equal([
-      0, 0, 0, 7, 7, 7, 8, 8, 8, 9, 9, 9,
-    ]);
-    expect((await readBack(display.renderer, instanceOffset)).slice(0, 12), 'instances').to.deep.equal([
+    expect((await readBack(renderer, position)).slice(0, 12), 'base quad').to.deep.equal([0, 0, 0, 7, 7, 7, 8, 8, 8, 9, 9, 9]);
+    expect((await readBack(renderer, instanceOffset)).slice(0, 12), 'instances').to.deep.equal([
       1, 1, 1, 10, 10, 10, 20, 20, 20, 30, 30, 30,
     ]);
   });
@@ -309,18 +318,19 @@ describe('vertex-objects — gpu upload', function () {
     const mesh = new VertexObjects(geometry, material);
     scene.add(mesh);
 
-    geometry.basePool.createVO().setPosition([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]);
-    geometry.instancedPool.createVO().setInstanceOffset([1, 1, 1]);
+    assert.exists(geometry.basePool, 'the base pool');
+    spawnVO(geometry.basePool).setPosition([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]);
+    spawnVO(geometry.instancedPool).setInstanceOffset([1, 1, 1]);
 
-    display.renderer.render(scene, camera);
+    renderer.render(scene, camera);
     await display.nextFrame();
 
     mesh.update();
-    display.renderer.render(scene, camera);
+    renderer.render(scene, camera);
     await display.nextFrame();
 
     const instanceOffset = geometry.getAttribute('instanceOffset');
-    expect((await readBack(display.renderer, instanceOffset)).slice(0, 3), 'the instance').to.deep.equal([1, 1, 1]);
+    expect((await readBack(renderer, instanceOffset)).slice(0, 3), 'the instance').to.deep.equal([1, 1, 1]);
   });
 
   it('an object whose indices leave a vertex unused is drawn from its own vertices', async function () {
@@ -336,17 +346,18 @@ describe('vertex-objects — gpu upload', function () {
     const mesh = new VertexObjects(geometry, new MeshBasicMaterial());
     scene.add(mesh);
 
-    geometry.pool.createVO().setPosition([0, 0, 0, 1, 0, 0, 1, 1, 0, 9, 9, 9]);
-    geometry.pool.createVO().setPosition([2, 0, 0, 3, 0, 0, 3, 1, 0, 9, 9, 9]);
+    spawnVO(geometry.pool).setPosition([0, 0, 0, 1, 0, 0, 1, 1, 0, 9, 9, 9]);
+    spawnVO(geometry.pool).setPosition([2, 0, 0, 3, 0, 0, 3, 1, 0, 9, 9, 9]);
 
     mesh.update();
-    display.renderer.render(scene, camera);
+    renderer.render(scene, camera);
     await display.nextFrame();
 
     // two objects of four vertices: the indices fit 16 bits
+    assert.exists(geometry.index, 'the index of the geometry');
     expect(geometry.index.array).to.be.instanceOf(Uint16Array);
     const IndexArray = geometry.index.array instanceof Uint16Array ? Uint16Array : Uint32Array;
-    const indices = Array.from(new IndexArray(await display.renderer.getArrayBufferAsync(geometry.index)));
+    const indices = Array.from(new IndexArray(await renderer.getArrayBufferAsync(geometry.index)));
 
     expect(indices.slice(0, 6)).to.deep.equal([0, 1, 2, 4, 5, 6]);
   });
@@ -361,13 +372,16 @@ describe('vertex-objects — gpu upload', function () {
 
     // every slot in use, and only the last object, whose vertices are 65532 … 65535, covers the view
     for (let i = 0; i < geometry.pool.capacity; i++) geometry.pool.createVO();
-    geometry.pool.getVO(geometry.pool.capacity - 1).setPosition([-10, -10, 0, 10, -10, 0, 10, 10, 0, -10, 10, 0]);
+    const last = geometry.pool.getVO(geometry.pool.capacity - 1);
+    assert.exists(last, 'the vertex object of the last slot');
+    last.setPosition([-10, -10, 0, 10, -10, 0, 10, 10, 0, -10, 10, 0]);
     mesh.update();
 
+    assert.exists(geometry.index, 'the index of the geometry');
     expect(geometry.index.array).to.be.instanceOf(Uint32Array);
 
     const target = keep(new RenderTarget(TARGET_SIZE, TARGET_SIZE));
-    const pixels = await renderToPixels(display.renderer, scene, camera, target);
+    const pixels = await renderToPixels(renderer, scene, camera, target);
     const middle = rgbAt(pixels, TARGET_SIZE, TARGET_SIZE / 2, TARGET_SIZE / 2);
 
     expect(isNearColor(middle, [0, 255, 0]), `the pixel in the middle is [${middle}]`).to.equal(true);
@@ -384,14 +398,15 @@ describe('vertex-objects — gpu upload', function () {
     mesh.frustumCulled = false;
     scene.add(mesh);
 
-    geometry.pool.createVO().setPosition([-10, -10, 0, 10, -10, 0, 0, 10, 0]);
+    spawnVO(geometry.pool).setPosition([-10, -10, 0, 10, -10, 0, 0, 10, 0]);
     mesh.update();
 
+    assert.exists(geometry.index, 'the index of the geometry');
     expect(geometry.index.array).to.be.instanceOf(Uint16Array);
     expect(geometry.index.array.length).to.equal(3);
 
     const target = keep(new RenderTarget(TARGET_SIZE, TARGET_SIZE));
-    const pixels = await renderToPixels(display.renderer, scene, camera, target);
+    const pixels = await renderToPixels(renderer, scene, camera, target);
     const middle = rgbAt(pixels, TARGET_SIZE, TARGET_SIZE / 2, TARGET_SIZE / 2);
 
     expect(isNearColor(middle, [0, 255, 0]), `the pixel in the middle is [${middle}]`).to.equal(true);
@@ -407,12 +422,12 @@ describe('vertex-objects — gpu upload', function () {
     const mesh = new VertexObjects(geometry, material);
     scene.add(mesh);
 
-    const quad = geometry.pool.createVO();
+    const quad = spawnVO(geometry.pool);
     quad.setPosition([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]);
     quad.setColor([1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 1, 0]);
 
     mesh.update();
-    display.renderer.render(scene, camera);
+    renderer.render(scene, camera);
     await display.nextFrame();
 
     const position = geometry.getAttribute('position');
@@ -428,11 +443,11 @@ describe('vertex-objects — gpu upload', function () {
     // itemSize (6, the stride) * vertexCount (4) * usedCount (1) — a range of 12 would ignore the stride
     expect(bufferOf(position).updateRanges).to.deep.equal([{start: 0, count: 24}]);
 
-    display.renderer.render(scene, camera);
+    renderer.render(scene, camera);
     await display.nextFrame();
 
     // the attributes sit in alphabetical order inside the stride: color at offset 0, position at offset 3
-    expect((await readBack(display.renderer, position)).slice(0, 24)).to.deep.equal([
+    expect((await readBack(renderer, position)).slice(0, 24)).to.deep.equal([
       2, 2, 2, 0, 0, 0, 3, 3, 3, 7, 7, 7, 4, 4, 4, 8, 8, 8, 5, 5, 5, 9, 9, 9,
     ]);
   });
@@ -453,7 +468,7 @@ describe('vertex-objects — gpu upload', function () {
     mesh.frustumCulled = false;
     scene.add(mesh);
 
-    const quad = geometry.pool.createVO();
+    const quad = spawnVO(geometry.pool);
     // a quad far wider than the view, so the pixel in the middle of the target is one of its own
     quad.setPosition([-10, -10, 0, 10, -10, 0, 10, 10, 0, -10, 10, 0]);
     quad.setBase([255, 0, 0, 255, 0, 0, 255, 0, 0, 255, 0, 0]);
@@ -461,7 +476,7 @@ describe('vertex-objects — gpu upload', function () {
     mesh.update();
 
     const target = keep(new RenderTarget(TARGET_SIZE, TARGET_SIZE));
-    const pixels = await renderToPixels(display.renderer, scene, camera, target);
+    const pixels = await renderToPixels(renderer, scene, camera, target);
     const middle = rgbAt(pixels, TARGET_SIZE, TARGET_SIZE / 2, TARGET_SIZE / 2);
 
     expect(isNearColor(middle, [255, 255, 0]), `the pixel in the middle is [${middle}]`).to.equal(true);
@@ -471,7 +486,7 @@ describe('vertex-objects — gpu upload', function () {
       // every update; `glow` alone in its buffer is the attribute that would be one, and a buffer
       // three padded carries `_paddedItemSize`
       const backend = /** @type {{get(object: object): {_paddedItemSize?: number}}} */ (
-        /** @type {unknown} */ (display.renderer.backend)
+        /** @type {unknown} */ (renderer.backend)
       );
       expect(backend.get(bufferOf(geometry.getAttribute('glow')))._paddedItemSize).to.equal(undefined);
     }
@@ -492,14 +507,14 @@ describe('vertex-objects — gpu upload', function () {
     const mesh = new VertexObjects(geometry, material);
     scene.add(mesh);
 
-    const quad = geometry.pool.createVO();
+    const quad = spawnVO(geometry.pool);
     quad.setPosition([-10, -10, 0, 10, -10, 0, 10, 10, 0, -10, 10, 0]);
     quad.setDx([200, 200, 200, 200]);
     quad.setDy([-100, -100, -100, -100]);
     mesh.update();
 
     const target = keep(new RenderTarget(TARGET_SIZE, TARGET_SIZE));
-    const pixels = await renderToPixels(display.renderer, scene, camera, target);
+    const pixels = await renderToPixels(renderer, scene, camera, target);
     const middle = rgbAt(pixels, TARGET_SIZE, TARGET_SIZE / 2, TARGET_SIZE / 2);
 
     expect(isNearColor(middle, [200, 100, 0]), `the pixel in the middle is [${middle}]`).to.equal(true);
@@ -514,13 +529,13 @@ describe('vertex-objects — gpu upload', function () {
     const mesh = new VertexObjects(geometry, material);
     scene.add(mesh);
 
-    const quad = geometry.pool.createVO();
+    const quad = spawnVO(geometry.pool);
     quad.setPosition([-10, -10, 0, 10, -10, 0, 10, 10, 0, -10, 10, 0]);
     quad.setLevel([200, 200, 200, 200]);
     mesh.update();
 
     const target = keep(new RenderTarget(TARGET_SIZE, TARGET_SIZE));
-    const pixels = await renderToPixels(display.renderer, scene, camera, target);
+    const pixels = await renderToPixels(renderer, scene, camera, target);
     const middle = rgbAt(pixels, TARGET_SIZE, TARGET_SIZE / 2, TARGET_SIZE / 2);
 
     expect(isNearColor(middle, [200, 0, 0]), `the pixel in the middle is [${middle}]`).to.equal(true);
@@ -537,13 +552,13 @@ describe('vertex-objects — gpu upload', function () {
     const mesh = new VertexObjects(geometry, material);
     scene.add(mesh);
 
-    const quad = geometry.pool.createVO();
+    const quad = spawnVO(geometry.pool);
     quad.setPosition([-10, -10, 0, 10, -10, 0, 10, 10, 0, -10, 10, 0]);
     quad.setBytes([200, 1, 2, 100, 200, 1, 2, 100, 200, 1, 2, 100, 200, 1, 2, 100]);
     mesh.update();
 
     const target = keep(new RenderTarget(TARGET_SIZE, TARGET_SIZE));
-    const pixels = await renderToPixels(display.renderer, scene, camera, target);
+    const pixels = await renderToPixels(renderer, scene, camera, target);
     const middle = rgbAt(pixels, TARGET_SIZE, TARGET_SIZE / 2, TARGET_SIZE / 2);
 
     expect(isNearColor(middle, [200, 100, 0]), `the pixel in the middle is [${middle}]`).to.equal(true);

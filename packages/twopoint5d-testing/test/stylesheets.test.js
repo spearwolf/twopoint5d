@@ -1,16 +1,25 @@
-import {expect} from 'chai';
+import {assert, expect} from 'chai';
 import {Stylesheets} from '@spearwolf/twopoint5d';
 import {makeIframeDocument} from './helpers/fixtures.js';
 
-/** The module state travels from case to case, so every case works under a name of its own. */
+/**
+ * The module state travels from case to case, so every case works under a name of its own.
+ *
+ * @param {string} prefix
+ */
 function uniqueName(prefix) {
   return `${prefix}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+/** @param {HTMLElement | ShadowRoot} [root] */
 function ruleCount(root) {
   return Stylesheets.getSheet(root).cssRules.length;
 }
 
+/**
+ * @param {string} className
+ * @param {HTMLElement | ShadowRoot} [root]
+ */
 function findRule(className, root) {
   const selector = `.${className}`;
   return /** @type {CSSStyleRule[]} */ (Array.from(Stylesheets.getSheet(root).cssRules)).find(
@@ -183,6 +192,7 @@ describe('Stylesheets', function () {
     }, 'installRule() in a shadow root of a detached host').to.not.throw();
 
     const div = document.createElement('div');
+    assert.exists(className, 'the class name installRule() returned');
     div.classList.add(className);
     shadowRoot.appendChild(div);
     document.body.appendChild(host);
@@ -286,8 +296,10 @@ describe('Stylesheets', function () {
     expect(() => {
       className = Stylesheets.installRule(uniqueName('iframe-document'), 'cursor: pointer;', iframeDocument.head);
     }, 'installRule() in the document of an iframe').to.not.throw();
+    assert.exists(className, 'the class name installRule() returned');
     div.classList.add(className);
 
+    assert.exists(iframeDocument.defaultView, 'the window of the iframe');
     expect(iframeDocument.defaultView.getComputedStyle(div).cursor, 'the cursor in the iframe').to.equal('pointer');
   });
 
@@ -304,8 +316,10 @@ describe('Stylesheets', function () {
     expect(() => {
       className = Stylesheets.installRule(uniqueName('iframe-shadow-root'), 'cursor: pointer;', shadowRoot);
     }, 'installRule() in a shadow root inside an iframe').to.not.throw();
+    assert.exists(className, 'the class name installRule() returned');
     div.classList.add(className);
 
+    assert.exists(iframeDocument.defaultView, 'the window of the iframe');
     expect(iframeDocument.defaultView.getComputedStyle(div).cursor, 'the cursor in the shadow root').to.equal('pointer');
   });
 

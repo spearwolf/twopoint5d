@@ -1,7 +1,10 @@
-import {expect} from 'chai';
+import {assert, expect} from 'chai';
 import {BitmapFont, Display, FeatureSprites, layoutText, TexturedSpriteKind, writeText} from '@spearwolf/twopoint5d';
 import {NearestFilter, OrthographicCamera, RenderTarget, Scene, TextureLoader} from 'three/webgpu';
-import {disposeDisplay, makeContainer, readsTopDown, renderToPixels} from './helpers/fixtures.js';
+import {disposeDisplay, makeContainer, readsTopDown, renderToPixels, valueAt} from './helpers/fixtures.js';
+
+/** @import {SpriteKindApiOf} from '@spearwolf/twopoint5d' */
+/** @import {Texture, WebGPURenderer} from 'three/webgpu' */
 
 // the lookbook's pixel-8 font; the test runner serves the repo root
 const FIXTURES = '/packages/twopoint5d/src/text/fixtures';
@@ -11,27 +14,41 @@ const TARGET_SIZE = 64;
 const PIXELS_PER_UNIT = 2;
 const CENTER = TARGET_SIZE / 2;
 
-/** The alpha of every pixel of the font's page, read from the png. */
+/**
+ * The alpha of every pixel of the font's page, read from the png.
+ *
+ * @param {string} url
+ */
 async function pageAlpha(url) {
   const bitmap = await createImageBitmap(await (await fetch(url)).blob());
   const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
   const ctx = canvas.getContext('2d');
+  assert.exists(ctx, 'the 2d context of the canvas the page image is drawn into');
   ctx.drawImage(bitmap, 0, 0);
   const {data} = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
-  return (x, y) => data[(y * bitmap.width + x) * 4 + 3];
+  return (/** @type {number} */ x, /** @type {number} */ y) => valueAt(data, (y * bitmap.width + x) * 4 + 3);
 }
 
 describe('text — writeText() with a BMFont', function () {
+  /** @type {Display} */
   let display;
+  /** @type {WebGPURenderer} */
+  let renderer;
+  /** @type {HTMLElement} */
   let host;
+  /** @type {RenderTarget} */
   let target;
+  /** @type {FeatureSprites<SpriteKindApiOf<typeof TexturedSpriteKind>> | undefined} */
   let sprites;
+  /** @type {Texture | undefined} */
   let page;
 
   beforeEach(async () => {
     host = makeContainer();
     display = new Display(host);
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
+    renderer = display.renderer;
     target = new RenderTarget(TARGET_SIZE, TARGET_SIZE);
   });
 
@@ -41,20 +58,20 @@ describe('text — writeText() with a BMFont', function () {
     page?.dispose();
     page = undefined;
     target?.dispose();
-    target = undefined;
     disposeDisplay(display);
-    display = undefined;
     host?.parentNode?.removeChild(host);
-    host = undefined;
   });
 
   /**
    * Writes `text` with `options`, renders it and compares every texel of every glyph box — at the place
    * layoutText() computes for it — with the page image: lit where the page has a pixel, dark where not.
    * Answers the number of texels that differ and the lit pixels counted inside and outside the boxes.
+   *
+   * @param {string} text
+   * @param {Parameters<typeof writeText>[3]} options
    */
   async function drawAndCompare(text, options) {
-    const topDown = await readsTopDown(display.renderer, target);
+    const topDown = await readsTopDown(renderer, target);
 
     const [font] = BitmapFont.parse(await (await fetch(`${FIXTURES}/pixel-8.fnt`)).text());
     page = await new TextureLoader().loadAsync(`${FIXTURES}/${font.page}`);
@@ -76,13 +93,14 @@ describe('text — writeText() with a BMFont', function () {
     const half = TARGET_SIZE / PIXELS_PER_UNIT / 2;
     const camera = new OrthographicCamera(-half, half, half, -half, 0.1, 100);
     camera.position.z = 10;
-    const pixels = await renderToPixels(display.renderer, scene, camera, target);
+    const pixels = await renderToPixels(renderer, scene, camera, target);
 
-    const litAt = (column, fromTop) => {
+    const litAt = (/** @type {number} */ column, /** @type {number} */ fromTop) => {
       const row = topDown ? fromTop : TARGET_SIZE - 1 - fromTop;
-      return pixels[(row * TARGET_SIZE + column) * 4] > 128;
+      return valueAt(pixels, (row * TARGET_SIZE + column) * 4) > 128;
     };
 
+    /** @type {string[]} */
     const differing = [];
     let litTexels = 0;
     for (const {glyph, x, y} of layout.glyphs) {
@@ -98,7 +116,7 @@ describe('text — writeText() with a BMFont', function () {
       }
     }
     let litPixels = 0;
-    for (let i = 0; i < pixels.length; i += 4) if (pixels[i] > 128) litPixels++;
+    for (let i = 0; i < pixels.length; i += 4) if (valueAt(pixels, i) > 128) litPixels++;
 
     return {differing, litTexels, litPixels, layout, glyphs};
   }
@@ -118,9 +136,11 @@ describe('text — writeText() with a BMFont', function () {
     expect(litPixels).to.equal(litTexels * PIXELS_PER_UNIT * PIXELS_PER_UNIT);
 
     const dash = layout.glyphs.find(({glyph}) => glyph.char === '-');
+    assert.exists(dash, 'the placed glyph of the dash');
     expect(dash.glyph.yoffset).to.be.greaterThan(0);
     expect(dash.y).to.equal(10 - dash.glyph.yoffset);
     // both lines are two advances of 8 wide, ending at x = 15
-    expect(layout.glyphs[0].x).to.equal(15 - 16 + layout.glyphs[0].glyph.xoffset);
+    const first = valueAt(layout.glyphs, 0);
+    expect(first.x).to.equal(15 - 16 + first.glyph.xoffset);
   });
 });

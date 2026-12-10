@@ -1,10 +1,11 @@
-import {expect} from 'chai';
+import {assert, expect} from 'chai';
 import {Display, InstancedVertexObjectGeometry, VertexObjectGeometry, VertexObjects} from '@spearwolf/twopoint5d';
 import {attribute} from 'three/tsl';
 import {MeshBasicMaterial, MeshBasicNodeMaterial, PerspectiveCamera, Scene} from 'three/webgpu';
-import {makeContainer, disposeDisplay, quadDescription, instancedDescription} from './helpers/fixtures.js';
+import {makeContainer, disposeDisplay, quadDescription, instancedDescription, spawnVO} from './helpers/fixtures.js';
 
 /** @import {VO, VOAttrSetter, VertexObjectDescription, VertexObjectPool} from '@spearwolf/twopoint5d' */
+/** @import {WebGPURenderer} from 'three/webgpu' */
 /** @typedef {VO & {setPosition: VOAttrSetter}} QuadVO */
 /** @typedef {VO & {setInstanceOffset: VOAttrSetter}} InstanceVO */
 /** @typedef {VO & {setExtraOffset: VOAttrSetter}} ExtraVO */
@@ -15,17 +16,23 @@ const extraInstancedDescription = {
 };
 
 describe('vertex-objects — dispose', function () {
-  /** @type {Display | undefined} */
+  /** @type {Display} */
   let display;
-  /** @type {HTMLElement | undefined} */
+  /** @type {WebGPURenderer} */
+  let renderer;
+  /** @type {HTMLElement} */
   let host;
+  /** @type {Scene} */
   let scene;
+  /** @type {PerspectiveCamera} */
   let camera;
 
   beforeEach(async () => {
     host = makeContainer();
     display = new Display(host);
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
+    renderer = display.renderer;
     scene = new Scene();
     camera = new PerspectiveCamera(75, 1.6, 0.1, 100);
     camera.position.z = 5;
@@ -33,18 +40,20 @@ describe('vertex-objects — dispose', function () {
 
   afterEach(() => {
     disposeDisplay(display);
-    display = undefined;
     if (host && host.parentNode) {
       host.parentNode.removeChild(host);
     }
-    host = undefined;
   });
 
-  /** Renders the mesh once, so the renderer has built its bookkeeping for this geometry. */
+  /**
+   * Renders the mesh once, so the renderer has built its bookkeeping for this geometry.
+   *
+   * @param {VertexObjects} mesh
+   */
   async function renderOnce(mesh) {
     scene.add(mesh);
     mesh.update();
-    display.renderer.render(scene, camera);
+    renderer.render(scene, camera);
     await display.nextFrame();
   }
 
@@ -55,9 +64,9 @@ describe('vertex-objects — dispose', function () {
    * against this line, never against a fixed number.
    */
   async function attributesBaseline() {
-    display.renderer.render(scene, camera);
+    renderer.render(scene, camera);
     await display.nextFrame();
-    return display.renderer.info.memory.attributes;
+    return renderer.info.memory.attributes;
   }
 
   // Assertion (a) of the dispose test pattern in
@@ -90,7 +99,7 @@ describe('vertex-objects — dispose', function () {
   it('a rendered geometry disposes and gives up its slots', async function () {
     /** @type {VertexObjectGeometry<QuadVO>} */
     const geometry = new VertexObjectGeometry(quadDescription, 8);
-    geometry.pool.createVO().setPosition([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]);
+    spawnVO(geometry.pool).setPosition([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]);
     await renderOnce(new VertexObjects(geometry, new MeshBasicMaterial()));
 
     expect(() => geometry.dispose()).to.not.throw();
@@ -104,14 +113,14 @@ describe('vertex-objects — dispose', function () {
   it('a rendered geometry taken out of the scene disposes and gives up its slots', async function () {
     /** @type {VertexObjectGeometry<QuadVO>} */
     const geometry = new VertexObjectGeometry(quadDescription, 8);
-    geometry.pool.createVO().setPosition([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]);
+    spawnVO(geometry.pool).setPosition([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]);
     const mesh = new VertexObjects(geometry, new MeshBasicMaterial());
     await renderOnce(mesh);
 
     // the path a consumer walks: FeatureSprites#dispose() calls geometry.dispose()
     // on a geometry that has rendered
     scene.remove(mesh);
-    display.renderer.render(scene, camera);
+    renderer.render(scene, camera);
     await display.nextFrame();
 
     expect(() => geometry.dispose()).to.not.throw();
@@ -125,8 +134,9 @@ describe('vertex-objects — dispose', function () {
     const material = new MeshBasicNodeMaterial();
     // an attribute has to be read by a shader, otherwise three never builds a gpu buffer for it
     material.positionNode = attribute('position', /** @type {const} */ ('vec3')).add(attribute('instanceOffset', 'vec3'));
-    geometry.basePool.createVO().setPosition([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]);
-    geometry.instancedPool.createVO().setInstanceOffset([1, 1, 1]);
+    assert.exists(geometry.basePool, 'the base pool');
+    spawnVO(geometry.basePool).setPosition([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]);
+    spawnVO(geometry.instancedPool).setInstanceOffset([1, 1, 1]);
     await renderOnce(new VertexObjects(geometry, material));
 
     expect(() => geometry.dispose()).to.not.throw();
@@ -145,9 +155,10 @@ describe('vertex-objects — dispose', function () {
     material.positionNode = attribute('position', /** @type {const} */ ('vec3'))
       .add(attribute('instanceOffset', 'vec3'))
       .add(attribute('extraOffset', 'vec3'));
-    geometry.basePool.createVO().setPosition([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]);
-    geometry.instancedPool.createVO().setInstanceOffset([1, 1, 1]);
-    extraPool.createVO().setExtraOffset([0, 0, 0]);
+    assert.exists(geometry.basePool, 'the base pool');
+    spawnVO(geometry.basePool).setPosition([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]);
+    spawnVO(geometry.instancedPool).setInstanceOffset([1, 1, 1]);
+    spawnVO(extraPool).setExtraOffset([0, 0, 0]);
     return {geometry, material};
   }
 
@@ -158,12 +169,12 @@ describe('vertex-objects — dispose', function () {
     geometry.detachInstancedPool('extra');
     expect(geometry.getAttribute('extraOffset'), 'the detached route gives up its slot').to.be.undefined;
 
-    const geometriesBefore = display.renderer.info.memory.geometries;
+    const geometriesBefore = renderer.info.memory.geometries;
     expect(() => geometry.dispose()).to.not.throw();
 
     // the dispose event reached the renderer's handler, so this is the real path and not a
     // geometry it never saw
-    expect(display.renderer.info.memory.geometries).to.equal(geometriesBefore - 1);
+    expect(renderer.info.memory.geometries).to.equal(geometriesBefore - 1);
     expect(Object.keys(geometry.attributes)).to.deep.equal([]);
     expect(geometry.index).to.be.null;
   });
@@ -178,7 +189,7 @@ describe('vertex-objects — dispose', function () {
     expect(extraAttribute.array.length, 'the attribute left behind lets go of the array of its pool').to.equal(0);
     geometry.dispose();
 
-    expect(display.renderer.info.memory.attributes).to.equal(attributesBefore);
+    expect(renderer.info.memory.attributes).to.equal(attributesBefore);
   });
 
   it("every attribute of a detached route reaches the renderer's free list across a further frame", async function () {
@@ -194,12 +205,12 @@ describe('vertex-objects — dispose', function () {
     withoutExtra.positionNode = attribute('position', /** @type {const} */ ('vec3')).add(attribute('instanceOffset', 'vec3'));
     mesh.material = withoutExtra;
 
-    display.renderer.render(scene, camera);
+    renderer.render(scene, camera);
     await display.nextFrame();
 
     geometry.dispose();
 
-    expect(display.renderer.info.memory.attributes).to.equal(attributesBefore);
+    expect(renderer.info.memory.attributes).to.equal(attributesBefore);
   });
 
   it('a route may not take a slot another route filled', async function () {
@@ -211,12 +222,12 @@ describe('vertex-objects — dispose', function () {
     // route pushes out of it could never be handed back to the renderer
     expect(() => geometry.attachInstancedPool('colliding', instancedDescription)).to.throw(/instanceOffset/);
 
-    display.renderer.render(scene, camera);
+    renderer.render(scene, camera);
     await display.nextFrame();
 
     geometry.dispose();
 
-    expect(display.renderer.info.memory.attributes).to.equal(attributesBefore);
+    expect(renderer.info.memory.attributes).to.equal(attributesBefore);
   });
 
   it('a rendered geometry disposes after a route was replaced by one with other attributes', async function () {
@@ -228,12 +239,12 @@ describe('vertex-objects — dispose', function () {
     });
     expect(geometry.getAttribute('extraOffset'), 'the replaced route gives up its slot').to.be.undefined;
 
-    const geometriesBefore = display.renderer.info.memory.geometries;
+    const geometriesBefore = renderer.info.memory.geometries;
     expect(() => geometry.dispose()).to.not.throw();
 
     // the dispose event reached the renderer's handler, so this is the real path and not a
     // geometry it never saw
-    expect(display.renderer.info.memory.geometries).to.equal(geometriesBefore - 1);
+    expect(renderer.info.memory.geometries).to.equal(geometriesBefore - 1);
     expect(Object.keys(geometry.attributes)).to.deep.equal([]);
     expect(geometry.index).to.be.null;
   });
@@ -242,20 +253,20 @@ describe('vertex-objects — dispose', function () {
     const attributesBefore = await attributesBaseline();
     /** @type {VertexObjectGeometry<QuadVO>} */
     const geometry = new VertexObjectGeometry(quadDescription, 8);
-    geometry.pool.createVO().setPosition([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]);
+    spawnVO(geometry.pool).setPosition([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]);
     await renderOnce(new VertexObjects(geometry, new MeshBasicMaterial()));
 
-    const attributesWhileRendered = display.renderer.info.memory.attributes;
+    const attributesWhileRendered = renderer.info.memory.attributes;
 
     geometry.dispose();
 
-    const attributesAfterFirstDispose = display.renderer.info.memory.attributes;
+    const attributesAfterFirstDispose = renderer.info.memory.attributes;
 
     expect(() => geometry.dispose()).to.not.throw();
 
     // the free list moved once and stays where it is
     expect(attributesAfterFirstDispose).to.not.equal(attributesWhileRendered);
     expect(attributesAfterFirstDispose).to.equal(attributesBefore);
-    expect(display.renderer.info.memory.attributes).to.equal(attributesAfterFirstDispose);
+    expect(renderer.info.memory.attributes).to.equal(attributesAfterFirstDispose);
   });
 });

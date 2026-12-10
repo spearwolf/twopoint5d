@@ -1,6 +1,6 @@
 /** @import {RenderTarget, WebGPURenderer} from 'three/webgpu' */
 import {FeatureSprites} from '@spearwolf/twopoint5d';
-import {expect} from 'chai';
+import {assert, expect} from 'chai';
 import {readsTopDown, readTargetPixels} from './helpers/fixtures.js';
 
 // The pixel helpers of the fixtures release what they build when a render throws, and refuse a
@@ -68,6 +68,7 @@ describe('readTargetPixels()', function () {
     } catch (error) {
       thrown = error;
     }
+    assert.instanceOf(thrown, Error, 'the rejection');
     expect(thrown, 'the rejection').to.be.instanceOf(Error);
     expect(thrown.message).to.match(/^readTargetPixels\(\): /);
     expect(thrown.message).to.include('50 × 50').and.include('12800').and.include('10000');
@@ -80,6 +81,7 @@ describe('readTargetPixels()', function () {
     } catch (error) {
       thrown = error;
     }
+    assert.instanceOf(thrown, Error, 'the rejection');
     expect(thrown, 'the rejection').to.be.instanceOf(Error);
     expect(thrown.message)
       .to.match(/^readTargetPixels\(\): /)

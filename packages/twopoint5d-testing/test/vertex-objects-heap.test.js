@@ -1,10 +1,11 @@
-import {expect} from 'chai';
+import {assert, expect} from 'chai';
 import {Display, InstancedVertexObjectGeometry, VertexObjects} from '@spearwolf/twopoint5d';
 import {attribute} from 'three/tsl';
 import {MeshBasicNodeMaterial, PerspectiveCamera, Scene} from 'three/webgpu';
-import {makeContainer, disposeDisplay, quadDescription, instancedDescription} from './helpers/fixtures.js';
+import {makeContainer, disposeDisplay, quadDescription, instancedDescription, spawnVO, valueAt} from './helpers/fixtures.js';
 
 /** @import {VO, VOAttrSetter} from '@spearwolf/twopoint5d' */
+/** @import {WebGPURenderer} from 'three/webgpu' */
 /** @typedef {VO & {setPosition: VOAttrSetter}} QuadVO */
 /** @typedef {VO & {setInstanceOffset: VOAttrSetter}} InstanceVO */
 
@@ -44,6 +45,9 @@ const chromePerformance = performance;
  * the collector to actually run, is what makes a leak-free run and a leaking run tell apart.
  */
 async function sampleHeap() {
+  // asserted ahead of the collections, which take away what the asserts allocate
+  assert.exists(globalThis.gc, 'globalThis.gc, which the heap test checks for before it samples');
+  assert.exists(chromePerformance.memory, 'performance.memory, which the heap test checks for before it samples');
   for (let i = 0; i < 3; i++) {
     globalThis.gc({execution: 'sync', type: 'major'});
   }
@@ -52,18 +56,25 @@ async function sampleHeap() {
 }
 
 describe('vertex-objects — heap', function () {
-  /** @type {Display | undefined} */
+  /** @type {Display} */
   let display;
-  /** @type {HTMLElement | undefined} */
+  /** @type {WebGPURenderer} */
+  let renderer;
+  /** @type {HTMLElement} */
   let host;
+  /** @type {Scene} */
   let scene;
+  /** @type {PerspectiveCamera} */
   let camera;
+  /** @type {MeshBasicNodeMaterial} */
   let material;
 
   beforeEach(async () => {
     host = makeContainer();
     display = new Display(host);
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
+    renderer = display.renderer;
     scene = new Scene();
     camera = new PerspectiveCamera(75, 1.6, 0.1, 100);
     camera.position.z = 5;
@@ -81,26 +92,24 @@ describe('vertex-objects — heap', function () {
     // three keeps a render object per rendered mesh on the material until the material is
     // disposed; it goes while the renderer that built them is still there
     material?.dispose();
-    material = undefined;
     disposeDisplay(display);
-    display = undefined;
     if (host && host.parentNode) {
       host.parentNode.removeChild(host);
     }
-    host = undefined;
   });
 
   async function round() {
     /** @type {InstancedVertexObjectGeometry<InstanceVO, QuadVO>} */
     const geometry = new InstancedVertexObjectGeometry(instancedDescription, 8, quadDescription, 1);
-    geometry.basePool.createVO().setPosition([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]);
-    geometry.instancedPool.createVO().setInstanceOffset([1, 1, 1]);
+    assert.exists(geometry.basePool, 'the base pool');
+    spawnVO(geometry.basePool).setPosition([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]);
+    spawnVO(geometry.instancedPool).setInstanceOffset([1, 1, 1]);
     const mesh = new VertexObjects(geometry, material);
     scene.add(mesh);
     // without it the instance count stays at three's default of Infinity: WebGL2 draws no
     // instance at all then, and WebGPU's drawIndexed() refuses the value
     mesh.update();
-    display.renderer.render(scene, camera);
+    renderer.render(scene, camera);
     await display.nextFrame();
     scene.remove(mesh);
     geometry.dispose();
@@ -111,15 +120,13 @@ describe('vertex-objects — heap', function () {
       await round();
     }
 
-    const geometriesBefore = display.renderer.info.memory.geometries;
+    const geometriesBefore = renderer.info.memory.geometries;
 
     for (let i = 0; i < 100; i++) {
       await round();
     }
 
-    expect(display.renderer.info.memory.geometries, 'geometries the renderer still counts after the rounds').to.equal(
-      geometriesBefore,
-    );
+    expect(renderer.info.memory.geometries, 'geometries the renderer still counts after the rounds').to.equal(geometriesBefore);
   });
 
   it('does not grow the heap across many create/render/dispose rounds', async function () {
@@ -139,8 +146,9 @@ describe('vertex-objects — heap', function () {
       }
     }
 
-    const heapGrowth = heapSamples[heapSamples.length - 1] - heapSamples[0];
-    const growthRatio = heapGrowth / heapSamples[0];
+    const firstSample = valueAt(heapSamples, 0);
+    const heapGrowth = valueAt(heapSamples, heapSamples.length - 1) - firstSample;
+    const growthRatio = heapGrowth / firstSample;
     console.debug(`[heap] samples ${heapSamples.join(', ')} · growth ${(growthRatio * 100).toFixed(2)} % of the first sample`);
     expect(
       growthRatio,

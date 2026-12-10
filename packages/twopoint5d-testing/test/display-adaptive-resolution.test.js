@@ -1,4 +1,4 @@
-import {expect} from 'chai';
+import {assert, expect} from 'chai';
 import {Display} from '@spearwolf/twopoint5d';
 import {Scene} from 'three/webgpu';
 import {disposeDisplay, makeCamera, makeContainer} from './helpers/fixtures.js';
@@ -43,9 +43,11 @@ describe('Display — adaptiveResolution on a real renderer', function () {
     display = new Display(host, {adaptiveResolution: true});
     const adaptive = display.adaptiveResolution;
     expect(adaptive, 'the controller').to.exist;
+    assert.exists(adaptive, 'the controller');
 
     // every measurement the controller asks the renderer for
     const renderer = display.renderer;
+    assert.exists(renderer, 'the renderer of the new display');
     const resolveTimestampsAsync = renderer.resolveTimestampsAsync.bind(renderer);
     let measurements = 0;
     renderer.resolveTimestampsAsync = (type) => {
@@ -58,6 +60,7 @@ describe('Display — adaptiveResolution on a real renderer', function () {
     await display.nextFrame();
 
     // told apart by the renderer, not by the fields of the backend the controller reads
+    assert.exists(display.renderer, 'the renderer of the started display');
     const expected = display.renderer.hasFeature('timestamp-query') ? 'gpu-time' : 'frame-pacing';
     expect(adaptive.method, 'the method of the first frame').to.equal(expected);
 
@@ -103,6 +106,7 @@ describe('Display — adaptiveResolution on a real renderer', function () {
     // one step: the controller sets 0.5 as it takes over, and stays there
     display = new Display(host, {adaptiveResolution: {minScale: 0.5, maxScale: 0.5}});
     const adaptive = display.adaptiveResolution;
+    assert.exists(adaptive, 'the controller');
     drawScene(display);
     await display.start();
     await display.nextFrame();
@@ -121,6 +125,7 @@ describe('Display — adaptiveResolution on a real renderer', function () {
     host = makeContainer({width: 320, height: 200});
     display = new Display(host, {adaptiveResolution: true});
     const adaptive = display.adaptiveResolution;
+    assert.exists(adaptive, 'the controller');
     drawScene(display);
     await display.start();
     await display.nextFrame();

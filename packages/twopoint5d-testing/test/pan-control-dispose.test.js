@@ -1,7 +1,7 @@
 import {emit, on} from '@spearwolf/eventize';
-import {expect} from 'chai';
+import {assert, expect} from 'chai';
 import {OnPanControl2DUpdate, PanControl2D, Stylesheets} from '@spearwolf/twopoint5d';
-import {pointer, key, makeState} from './helpers/fixtures.js';
+import {pointer, key, makeState, valueAt} from './helpers/fixtures.js';
 
 // the default keys of PanControl2D, in the order the class reads them: up, down, left, right —
 // each as the init of a key event, naming the KeyboardEvent.code of the keys at the W, S, A and D positions
@@ -186,6 +186,7 @@ describe('PanControl2D — the contract after dispose()', () => {
 
   it('gives its cursor rule back, and only once', () => {
     const release = Stylesheets.releaseRule;
+    /** @type {Parameters<typeof release>[]} */
     const calls = [];
     Stylesheets.releaseRule = (...args) => {
       calls.push(args);
@@ -202,14 +203,15 @@ describe('PanControl2D — the contract after dispose()', () => {
     }
 
     expect(calls.length, 'releaseRule() calls').to.equal(1);
-    expect(calls[0][0], 'the name of the rule').to.equal('PanControl2D-grabbing');
-    expect(calls[0][1], 'the root of the rule').to.equal(document.head);
+    expect(valueAt(calls, 0)[0], 'the name of the rule').to.equal('PanControl2D-grabbing');
+    expect(valueAt(calls, 0)[1], 'the root of the rule').to.equal(document.head);
   });
 
   it('is safe to call twice', () => {
     control = new PanControl2D({state: makeState()});
 
     expect(() => {
+      assert.exists(control, 'the control of the test');
       control.dispose();
       control.dispose();
     }, 'the second call').to.not.throw();

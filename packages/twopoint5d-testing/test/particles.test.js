@@ -1,5 +1,5 @@
 import {Display, ParticleEmitter} from '@spearwolf/twopoint5d';
-import {expect} from 'chai';
+import {assert, expect} from 'chai';
 import {OrthographicCamera, RenderTarget, Scene} from 'three/webgpu';
 import {
   countColor,
@@ -14,6 +14,9 @@ import {
   rgbAt,
 } from './helpers/fixtures.js';
 
+/** @import {WebGPURenderer} from 'three/webgpu' */
+/** @typedef {(x: number, y: number) => number[]} ColorAt */
+
 // 16 units across 64 pixels, the origin in the middle: a unit is 4 pixels
 const TARGET_SIZE = 64;
 const PPU = 4;
@@ -22,25 +25,29 @@ const BLACK = [0, 0, 0];
 const RED = [255, 0, 0];
 
 describe('particles', function () {
+  /** @type {Display} */
   let display;
+  /** @type {WebGPURenderer} */
+  let renderer;
+  /** @type {HTMLElement} */
   let host;
+  /** @type {RenderTarget} */
   let target;
 
   beforeEach(async () => {
     host = makeContainer();
     display = new Display(host);
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
+    renderer = display.renderer;
     target = new RenderTarget(TARGET_SIZE, TARGET_SIZE);
   });
 
   afterEach(() => {
     disposeKept();
     target?.dispose();
-    target = undefined;
     disposeDisplay(display);
-    display = undefined;
     host?.parentNode?.removeChild(host);
-    host = undefined;
   });
 
   const camera = () => {
@@ -52,12 +59,16 @@ describe('particles', function () {
   };
 
   // draws the emitter on black and answers the color at (x, y) in units, y up on the screen, and the pixels
+  /**
+   * @param {ParticleEmitter} emitter
+   * @param {OrthographicCamera} cam
+   */
   async function render(emitter, cam) {
-    const topDown = await readsTopDown(display.renderer, target);
+    const topDown = await readsTopDown(renderer, target);
     const scene = new Scene();
     scene.add(emitter);
-    const pixels = await renderToPixels(display.renderer, scene, cam, target);
-    const colorAt = (x, y) => {
+    const pixels = await renderToPixels(renderer, scene, cam, target);
+    const colorAt = (/** @type {number} */ x, /** @type {number} */ y) => {
       const column = Math.floor(TARGET_SIZE / 2 + x * PPU);
       const fromTop = Math.floor(TARGET_SIZE / 2 - y * PPU);
       return rgbAt(pixels, TARGET_SIZE, column, topDown ? fromTop : TARGET_SIZE - 1 - fromTop);
@@ -65,8 +76,15 @@ describe('particles', function () {
     return {colorAt, pixels};
   }
 
+  /**
+   * @param {ColorAt} colorAt
+   * @param {number} x
+   * @param {number} y
+   * @param {number[]} rgb
+   * @param {string} what
+   */
   const expectColor = (colorAt, x, y, rgb, what) =>
-    expect(colorAt(x, y), `${what} at (${x}, ${y})`).to.satisfy((c) => isNearColor(c, rgb));
+    expect(colorAt(x, y), `${what} at (${x}, ${y})`).to.satisfy((/** @type {number[]} */ c) => isNearColor(c, rgb));
 
   it('draws a burst of three particles where their motion has carried them', async function () {
     const texture = keep(makeColorTexture([[...RED, 255]], 1, 1));

@@ -1,7 +1,18 @@
-import {expect} from 'chai';
+import {assert, expect} from 'chai';
 import {AnimatedSpriteKind, Display, FeatureSprites, TextureStore} from '@spearwolf/twopoint5d';
 import {OrthographicCamera, RenderTarget, Scene} from 'three/webgpu';
-import {disposeDisplay, disposeKept, isNearColor, keep, makeContainer, renderToPixels, rgbAt} from './helpers/fixtures.js';
+import {
+  disposeDisplay,
+  disposeKept,
+  isNearColor,
+  keep,
+  makeContainer,
+  renderToPixels,
+  rgbAt,
+  valueAt,
+} from './helpers/fixtures.js';
+
+/** @import {WebGPURenderer} from 'three/webgpu' */
 
 // the dev server of web-test-runner serves the repo root
 const SHEET_URL = '/packages/twopoint5d/src/texture/fixtures/aseprite/fighter-hash.json';
@@ -33,34 +44,35 @@ function paintSheet() {
 }
 
 describe('texture — an Aseprite sheet through the TextureStore', function () {
-  /** @type {Display | undefined} */
+  /** @type {Display} */
   let display;
-  /** @type {HTMLElement | undefined} */
+  /** @type {WebGPURenderer} */
+  let renderer;
+  /** @type {HTMLElement} */
   let host;
-  /** @type {RenderTarget | undefined} */
+  /** @type {RenderTarget} */
   let target;
 
   beforeEach(async () => {
     host = makeContainer();
     display = new Display(host);
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
+    renderer = display.renderer;
     target = new RenderTarget(TARGET_SIZE, TARGET_SIZE);
   });
 
   afterEach(() => {
     disposeKept();
     target?.dispose();
-    target = undefined;
     disposeDisplay(display);
-    display = undefined;
     if (host && host.parentNode) {
       host.parentNode.removeChild(host);
     }
-    host = undefined;
   });
 
   it('publishes the tags of the sheet, and the one-shot kick plays its frames at their durations and holds the last', async function () {
-    const store = keep(new TextureStore(display.renderer));
+    const store = keep(new TextureStore(renderer));
     store.parse({items: {fighter: {atlasUrl: SHEET_URL, overrideImageUrl: paintSheet()}}});
 
     const [colorMap, animations] = await store.getAsync('fighter', ['texture', 'frameBasedAnimations']);
@@ -73,6 +85,7 @@ describe('texture — an Aseprite sheet through the TextureStore', function () {
     const sprites = keep(new FeatureSprites(AnimatedSpriteKind, {capacity: 1, textures: {colorMap, animsMap}}));
     sprites.frustumCulled = false;
     const sprite = sprites.createSprite();
+    assert.exists(sprite, 'a sprite of a mesh with room left');
     sprite.setSize(4, 4);
     sprite.setPosition(0, 0, 0);
     sprite.animId = animations.animId('kick');
@@ -87,7 +100,7 @@ describe('texture — an Aseprite sheet through the TextureStore', function () {
     const shown = [];
     for (const time of [9.5, 10.04, 10.12, 10.2, 12]) {
       sprites.setUniform('time', time);
-      shown.push(rgbAt(await renderToPixels(display.renderer, scene, camera, target), TARGET_SIZE, CENTER, CENTER));
+      shown.push(rgbAt(await renderToPixels(renderer, scene, camera, target), TARGET_SIZE, CENTER, CENTER));
     }
 
     const tagNames = ['idle', 'walk', 'kick', 'block', 'spin'].filter((tag) => animations.hasAnimation(tag));
@@ -97,7 +110,7 @@ describe('texture — an Aseprite sheet through the TextureStore', function () {
     expect([playback, Math.round(cycleDuration * 1000)], 'the kick is a one-shot of 400 ms').to.deep.equal(['once', 400]);
     const expected = [RED, RED, GREEN, BLUE, BLUE];
     shown.forEach((rgb, i) => {
-      expect(rgb, `the frame at render ${i}`).to.satisfy((c) => isNearColor(c, expected[i]));
+      expect(rgb, `the frame at render ${i}`).to.satisfy((/** @type {number[]} */ c) => isNearColor(c, valueAt(expected, i)));
     });
   });
 });

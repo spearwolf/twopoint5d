@@ -1,4 +1,4 @@
-import {expect} from 'chai';
+import {assert, expect} from 'chai';
 import {AtlasFrameTable, Display, sampleAtlasFrame, TexturePackerJson} from '@spearwolf/twopoint5d';
 import {float, fract, int, texture as sampleTexture, uv, vec2} from 'three/tsl';
 import {Mesh, MeshBasicNodeMaterial, OrthographicCamera, PlaneGeometry, RenderTarget, Scene} from 'three/webgpu';
@@ -14,7 +14,11 @@ import {
   makeSheetWithTurnedCopy,
   readsTopDown,
   renderToPixels,
+  valueAt,
 } from './helpers/fixtures.js';
+
+/** @import {WebGPURenderer} from 'three/webgpu' */
+/** @typedef {(x: number, y: number) => number[]} Model the color the model shows at a point of the view */
 
 // 8 world units across 64 pixels: one unit is 8 pixels
 const TARGET_SIZE = 64;
@@ -33,45 +37,56 @@ const BLACK = [0, 0, 0, 255];
 /**
  * The model of a plane `columns × rows` units large with its middle at `(centerX, 0)`, that shows the
  * image once per `IMAGE_WIDTH × IMAGE_HEIGHT` units, its first row at the top; black around it.
+ *
+ * @param {number} centerX
+ * @param {number} columns
+ * @param {number} rows
+ * @returns {Model}
  */
 const imageOnPlane = (centerX, columns, rows) => (x, y) => {
   const left = x - (centerX - columns / 2);
   const fromTop = rows / 2 - y;
   if (left < 0 || left >= columns || fromTop < 0 || fromTop >= rows) return BLACK;
-  return IMAGE[(Math.floor(fromTop) % IMAGE_HEIGHT) * IMAGE_WIDTH + (Math.floor(left) % IMAGE_WIDTH)];
+  return valueAt(IMAGE, (Math.floor(fromTop) % IMAGE_HEIGHT) * IMAGE_WIDTH + (Math.floor(left) % IMAGE_WIDTH));
 };
 
-/** The union of the models: the first that shows anything but black. */
+/**
+ * The union of the models: the first that shows anything but black.
+ *
+ * @param {...Model} models
+ * @returns {Model}
+ */
 const either =
   (...models) =>
   (x, y) =>
     models.map((model) => model(x, y)).find((color) => color !== BLACK) ?? BLACK;
 
 describe('texture — sampleAtlasFrame() draws atlas frames on meshes of one’s own', function () {
-  /** @type {Display | undefined} */
+  /** @type {Display} */
   let display;
-  /** @type {HTMLElement | undefined} */
+  /** @type {WebGPURenderer} */
+  let renderer;
+  /** @type {HTMLElement} */
   let host;
-  /** @type {RenderTarget | undefined} */
+  /** @type {RenderTarget} */
   let target;
 
   beforeEach(async () => {
     host = makeContainer();
     display = new Display(host);
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
+    renderer = display.renderer;
     target = new RenderTarget(TARGET_SIZE, TARGET_SIZE);
   });
 
   afterEach(() => {
     disposeKept();
     target?.dispose();
-    target = undefined;
     disposeDisplay(display);
-    display = undefined;
     if (host && host.parentNode) {
       host.parentNode.removeChild(host);
     }
-    host = undefined;
   });
 
   function makeCamera() {
@@ -81,7 +96,15 @@ describe('texture — sampleAtlasFrame() draws atlas frames on meshes of one’s
     return camera;
   }
 
-  /** A plane `width × height` units large at `(x, 0)` whose material takes `colorNode`. */
+  /**
+   * A plane `width × height` units large at `(x, 0)` whose material takes `colorNode`.
+   *
+   * @param {Scene} scene
+   * @param {number} width
+   * @param {number} height
+   * @param {number} x
+   * @param {MeshBasicNodeMaterial['colorNode']} colorNode
+   */
   function makePlane(scene, width, height, x, colorNode) {
     const geometry = keep(new PlaneGeometry(width, height));
     const material = keep(new MeshBasicNodeMaterial());
@@ -92,12 +115,17 @@ describe('texture — sampleAtlasFrame() draws atlas frames on meshes of one’s
     return mesh;
   }
 
+  /** @param {Scene} scene */
   async function render(scene) {
-    const topDown = await readsTopDown(display.renderer, target);
-    const pixels = await renderToPixels(display.renderer, scene, makeCamera(), target);
+    const topDown = await readsTopDown(renderer, target);
+    const pixels = await renderToPixels(renderer, scene, makeCamera(), target);
     return {pixels, topDown};
   }
 
+  /**
+   * @param {{pixels: Uint8Array, topDown: boolean}} rendered
+   * @param {Model} colorAt
+   */
   function expectModel({pixels, topDown}, colorAt) {
     const {checked, lit, differing} = compareWithModel(pixels, {
       size: TARGET_SIZE,
@@ -183,7 +211,9 @@ describe('texture — sampleAtlasFrame() draws atlas frames on meshes of one’s
 
     // the first row of the image over the upper half of the plane, the second over the lower half
     expectModel(await render(scene), (x, y) =>
-      x < -3 || x >= 3 || y < -2 || y >= 2 ? BLACK : IMAGE[(y >= 0 ? 0 : 1) * IMAGE_WIDTH + (Math.floor(x + 3) % IMAGE_WIDTH)],
+      x < -3 || x >= 3 || y < -2 || y >= 2
+        ? BLACK
+        : valueAt(IMAGE, (y >= 0 ? 0 : 1) * IMAGE_WIDTH + (Math.floor(x + 3) % IMAGE_WIDTH)),
     );
   });
 
@@ -252,6 +282,8 @@ describe('texture — sampleAtlasFrame() draws atlas frames on meshes of one’s
     const [atlas] = TexturePackerJson.parse(json);
     const turned = atlas.frame('turned');
     const upright = atlas.frame('upright');
+    assert.exists(turned, 'the frame turned');
+    assert.exists(upright, 'the frame upright');
     const entries = Array.from({length: AtlasFrameTable.MaxFrames}, (_, index) =>
       index === AtlasFrameTable.MaxFrames - 1 ? upright : turned,
     );
@@ -267,14 +299,14 @@ describe('texture — sampleAtlasFrame() draws atlas frames on meshes of one’s
     );
     const camera = makeCamera();
 
-    const topDown = await readsTopDown(display.renderer, target);
-    const pixels = await renderToPixels(display.renderer, scene, camera, target);
+    const topDown = await readsTopDown(renderer, target);
+    const pixels = await renderToPixels(renderer, scene, camera, target);
     expectModel({pixels, topDown}, imageOnPlane(0, 3, 2));
 
     // the block that holds the array holds nothing else: 1023 vec4 are 341 frames of three
-    const {fragmentShader} = await display.renderer.debug.getShaderAsync(scene, camera, mesh);
+    const {fragmentShader} = await renderer.debug.getShaderAsync(scene, camera, mesh);
     // the flag is not part of the typed Backend, but both backends of three carry it
-    const isWebGL = /** @type {{isWebGLBackend?: boolean}} */ (display.renderer.backend).isWebGLBackend === true;
+    const isWebGL = /** @type {{isWebGLBackend?: boolean}} */ (renderer.backend).isWebGLBackend === true;
     const block = isWebGL
       ? /uniform\s+NodeBuffer_\w+\s*\{\s*vec4\s+\w+\[1023\];\s*\};/
       : /struct\s+\w+Struct\s*\{\s*value\s*:\s*array<\s*vec4<f32>,\s*1023\s*>\s*\};/;

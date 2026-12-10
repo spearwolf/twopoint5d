@@ -1,7 +1,7 @@
 /** @import {Display, IMap2DVisibilitor, TexturePackerJsonData, VertexObjectDescription} from '@spearwolf/twopoint5d' */
 /** @import {BufferAttribute, Camera, InterleavedBufferAttribute, RenderTarget, WebGPURenderer} from 'three/webgpu' */
 import {executeServerCommand} from '@web/test-runner-commands';
-import {expect} from 'chai';
+import {assert, expect} from 'chai';
 import {
   FeatureSprites,
   Map2D,
@@ -191,8 +191,7 @@ export function release(item) {
  * items after it are released all the same.
  */
 export function disposeKept() {
-  while (kept.length > 0) {
-    const item = kept.pop();
+  for (let item = kept.pop(); item !== undefined; item = kept.pop()) {
     try {
       item.dispose();
     } catch (error) {
@@ -427,6 +426,19 @@ export const instancedDescription = {
   attributes: {instanceOffset: {components: ['x', 'y', 'z'], type: 'float32', usage: 'dynamic'}},
 };
 
+/**
+ * A new vertex object of `pool`. Fails the test where the pool is full and hands out none.
+ *
+ * @template T
+ * @param {{createVO(): T | undefined}} pool
+ * @returns {T}
+ */
+export function spawnVO(pool) {
+  const vo = pool.createVO();
+  assert.exists(vo, 'a vertex object of a pool with room left');
+  return vo;
+}
+
 // --- map2d ---
 
 /** The tilted camera the map is watched through, looking at `x` on the ground plane from behind and above. */
@@ -540,7 +552,7 @@ export function makeMipmappedChecker() {
 export function countMixed(pixels) {
   let mixed = 0;
   for (let i = 0; i < pixels.length; i += 4) {
-    const rgb = [pixels[i], pixels[i + 1], pixels[i + 2]];
+    const rgb = [valueAt(pixels, i), valueAt(pixels, i + 1), valueAt(pixels, i + 2)];
     if (isNearColor(rgb, [0, 0, 0])) continue;
     if (!isNearColor(rgb, [255, 0, 0], 8) && !isNearColor(rgb, [0, 255, 0], 8)) mixed++;
   }
@@ -570,7 +582,7 @@ export function makeSheetWithTurnedCopy(texels, width, height) {
   const sheet = Array.from({length: sheetWidth * sheetHeight}, () => [0, 0, 0, 0]);
   for (let py = 0; py < height; py++) {
     for (let px = 0; px < width; px++) {
-      const texel = texels[py * width + px];
+      const texel = valueAt(texels, py * width + px);
       sheet[py * sheetWidth + px] = texel;
       sheet[px * sheetWidth + (width + height - 1 - py)] = texel;
     }
@@ -675,6 +687,22 @@ export async function renderToPixels(renderer, scene, camera, target) {
 }
 
 /**
+ * The entry at `index` of `values`. Throws a `RangeError` that names the index and the length
+ * where there is none: a helper handed measures that do not fit the pixels or texels it reads
+ * fails there, instead of computing on `undefined`.
+ *
+ * @template T
+ * @param {ArrayLike<T>} values
+ * @param {number} index
+ * @returns {T}
+ */
+export function valueAt(values, index) {
+  const value = values[index];
+  if (value === undefined) throw new RangeError(`valueAt: index ${index} lies outside the ${values.length} entries`);
+  return value;
+}
+
+/**
  * The `[r, g, b]` of the pixel at `x`, `y` of a read-back target `size` pixels wide.
  *
  * The pixels are read at a row length of `size * 4` bytes, as tightly packed as
@@ -684,11 +712,11 @@ export async function renderToPixels(renderer, scene, camera, target) {
  * @param {number} size
  * @param {number} x
  * @param {number} y
- * @returns {number[]}
+ * @returns {[number, number, number]}
  */
 export function rgbAt(pixels, size, x, y) {
   const i = (y * size + x) * 4;
-  return [pixels[i], pixels[i + 1], pixels[i + 2]];
+  return [valueAt(pixels, i), valueAt(pixels, i + 1), valueAt(pixels, i + 2)];
 }
 
 /**
@@ -713,6 +741,7 @@ export async function pageScreenshot(clip) {
     canvas.width = bitmap.width;
     canvas.height = bitmap.height;
     const ctx = canvas.getContext('2d', {willReadFrequently: true});
+    assert.exists(ctx, 'the 2d context of the canvas the screenshot is drawn into');
     ctx.drawImage(bitmap, 0, 0);
     return ctx.getImageData(0, 0, bitmap.width, bitmap.height);
   } finally {
@@ -729,7 +758,7 @@ export async function pageScreenshot(clip) {
  * @returns {boolean}
  */
 export function isNearColor(rgb, expected, tolerance = 2) {
-  return rgb.every((value, i) => Math.abs(value - expected[i]) <= tolerance);
+  return rgb.every((value, i) => Math.abs(value - valueAt(expected, i)) <= tolerance);
 }
 
 /**
@@ -742,7 +771,7 @@ export function isNearColor(rgb, expected, tolerance = 2) {
 export function countColor(pixels, rgb) {
   let count = 0;
   for (let i = 0; i < pixels.length; i += 4) {
-    if (isNearColor([pixels[i], pixels[i + 1], pixels[i + 2]], rgb)) count++;
+    if (isNearColor([valueAt(pixels, i), valueAt(pixels, i + 1), valueAt(pixels, i + 2)], rgb)) count++;
   }
   return count;
 }
@@ -755,7 +784,7 @@ export function countColor(pixels, rgb) {
  * @returns {boolean}
  */
 function isLitAt(pixels, i) {
-  return pixels[i] > 16 || pixels[i + 1] > 16 || pixels[i + 2] > 16;
+  return valueAt(pixels, i) > 16 || valueAt(pixels, i + 1) > 16 || valueAt(pixels, i + 2) > 16;
 }
 
 /**
@@ -790,9 +819,9 @@ export function diffPixels(a, b, tolerance = 2) {
   for (let i = 0; i < a.length; i += 4) {
     if (isLitAt(a, i)) lit++;
     if (
-      Math.abs(a[i] - b[i]) > tolerance ||
-      Math.abs(a[i + 1] - b[i + 1]) > tolerance ||
-      Math.abs(a[i + 2] - b[i + 2]) > tolerance
+      Math.abs(valueAt(a, i) - valueAt(b, i)) > tolerance ||
+      Math.abs(valueAt(a, i + 1) - valueAt(b, i + 1)) > tolerance ||
+      Math.abs(valueAt(a, i + 2) - valueAt(b, i + 2)) > tolerance
     ) {
       differing++;
     }
@@ -835,6 +864,7 @@ export async function readsTopDown(renderer, target) {
   let pixels;
   try {
     const sprite = sprites.createSprite();
+    assert.exists(sprite, 'the probe sprite');
     sprite.setSize(4, 4);
     sprite.setPosition(0, size / 4, 0);
     const scene = new Scene();
@@ -915,8 +945,9 @@ export function expectSameCells(actual, expected, what) {
   ).to.have.length.above(1);
   actual.forEach((line, row) =>
     line.forEach((rgb, column) => {
-      expect(rgb, `${what}: cell (${column}, ${row}) against ${expected[row][column]}`).to.satisfy((/** @type {number[]} */ c) =>
-        isNearColor(c, expected[row][column]),
+      const cell = valueAt(valueAt(expected, row), column);
+      expect(rgb, `${what}: cell (${column}, ${row}) against ${cell}`).to.satisfy((/** @type {number[]} */ c) =>
+        isNearColor(c, cell),
       );
     }),
   );
@@ -946,6 +977,7 @@ export function expectSameCells(actual, expected, what) {
  * @returns {{checked: number, lit: number, differing: string[]}}
  */
 export function compareWithModel(pixels, {size, pixelsPerUnit, topDown, black, colorAt, edgeMargin = 0.75}) {
+  /** @type {[number, number][]} */
   const ring = Array.from({length: 16}, (_, i) => [Math.cos((i * Math.PI) / 8), Math.sin((i * Math.PI) / 8)]);
   /** @param {number} px @param {number} py */
   const viewAt = (px, py) => colorAt((px - size / 2) / pixelsPerUnit, (size / 2 - py) / pixelsPerUnit);
@@ -987,7 +1019,7 @@ export function coveredBox(pixels, size) {
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       // the clear color is black, and every sprite these tests measure draws brighter than that
-      if (pixels[(y * size + x) * 4] > 16) {
+      if (valueAt(pixels, (y * size + x) * 4) > 16) {
         minX = Math.min(minX, x);
         minY = Math.min(minY, y);
         maxX = Math.max(maxX, x);

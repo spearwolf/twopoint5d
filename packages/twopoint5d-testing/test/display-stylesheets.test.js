@@ -1,4 +1,4 @@
-import {expect} from 'chai';
+import {assert, expect} from 'chai';
 import {Display} from '@spearwolf/twopoint5d';
 import {disposeDisplay, makeContainer} from './helpers/fixtures.js';
 
@@ -36,6 +36,7 @@ describe('Display — where the rules of a display live', function () {
     expect(() => {
       display = new Display(canvas, {styleSheetRoot: shadowRoot});
     }, 'the constructor').to.not.throw();
+    assert.exists(display, 'the display the constructor built');
 
     document.body.appendChild(host);
     // before the first frame: WebKit on macOS works the style of the page out anew while it

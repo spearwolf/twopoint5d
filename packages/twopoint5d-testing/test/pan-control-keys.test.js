@@ -1,16 +1,25 @@
-import {expect} from 'chai';
+import {assert, expect} from 'chai';
 import {PanControl2D} from '@spearwolf/twopoint5d';
 import {key, makeState} from './helpers/fixtures.js';
 
 // every keydown a test sends is followed by its keyup, so no key stays held for the next control
+/**
+ * @param {KeyboardEventInit} init
+ * @param {EventTarget} [target]
+ */
 function press(init, target) {
   key('keydown', init, target);
 }
 
+/**
+ * @param {KeyboardEventInit} init
+ * @param {EventTarget} [target]
+ */
 function release(init, target) {
   key('keyup', init, target);
 }
 
+/** @param {PanControl2D} control */
 function speeds(control) {
   return {
     speedNorth: control.speedNorth,
@@ -22,12 +31,14 @@ function speeds(control) {
 
 const STILL = {speedNorth: 0, speedSouth: 0, speedWest: 0, speedEast: 0};
 
+/** @type {[string, string, string, string]} */
 const ARROWS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 
 describe('PanControl2D — which keys it pans by', () => {
   /** @type {PanControl2D | undefined} */
   let control;
 
+  /** @param {ConstructorParameters<typeof PanControl2D>[0]} [options] */
   function makeControl(options) {
     control = new PanControl2D({state: makeState(), disablePointer: true, ...options});
     return control;
@@ -40,6 +51,7 @@ describe('PanControl2D — which keys it pans by', () => {
 
   it('moves north by the key at the W position whatever the layout calls it', () => {
     makeControl();
+    assert.exists(control, 'the control of makeControl()');
 
     // AZERTY: the key at the W position is labelled Z
     const azertyZ = {code: 'KeyW', keyCode: 90, key: 'z'};
@@ -52,6 +64,7 @@ describe('PanControl2D — which keys it pans by', () => {
 
   it('ignores the key labelled W where the layout moved it', () => {
     makeControl();
+    assert.exists(control, 'the control of makeControl()');
 
     // AZERTY: the key labelled W sits at the Z position
     const azertyW = {code: 'KeyZ', keyCode: 87, key: 'w'};
@@ -64,6 +77,7 @@ describe('PanControl2D — which keys it pans by', () => {
 
   it('pans by the keys it is given', () => {
     makeControl({keys: [...ARROWS]});
+    assert.exists(control, 'the control of makeControl()');
 
     const left = {code: 'ArrowLeft', keyCode: 37};
     press(left);
@@ -83,6 +97,7 @@ describe('PanControl2D — which keys it pans by', () => {
       shadowRoot.append(input, canvas);
 
       makeControl();
+      assert.exists(control, 'the control of makeControl()');
 
       const w = {code: 'KeyW'};
       press(w, input);

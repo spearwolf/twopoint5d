@@ -1,4 +1,4 @@
-import {expect} from 'chai';
+import {assert, expect} from 'chai';
 import {
   AABB2,
   Display,
@@ -21,7 +21,10 @@ import {
   makeSheetWithTurnedCopy,
   renderToPixels,
   rgbAt,
+  valueAt,
 } from './helpers/fixtures.js';
+
+/** @import {WebGPURenderer} from 'three/webgpu' */
 
 // 8 world units across 64 pixels: one unit is 8 pixels
 const TARGET_SIZE = 64;
@@ -44,6 +47,9 @@ const TURNED_X = 2;
  * The colors at the middles of the four cells of the tile whose middle is at `tileX`, each read
  * relative to that middle — so the two tiles are compared cell by cell, whichever way a backend
  * orders the rows it reads back.
+ *
+ * @param {Uint8Array} pixels
+ * @param {number} tileX
  */
 function cellColors(pixels, tileX) {
   const colors = [];
@@ -59,36 +65,41 @@ function cellColors(pixels, tileX) {
   return colors;
 }
 
-/** Whether no two of the colors lie within the tolerance of {@link isNearColor} of each other. */
+/**
+ * Whether no two of the colors lie within the tolerance of {@link isNearColor} of each other.
+ *
+ * @param {number[][]} colors
+ */
 function allDifferent(colors) {
   return colors.every((a, i) => colors.every((b, j) => i === j || !isNearColor(a, b)));
 }
 
 describe('map2d — TileSprites draws a turned tile upright', function () {
-  /** @type {Display | undefined} */
+  /** @type {Display} */
   let display;
-  /** @type {HTMLElement | undefined} */
+  /** @type {WebGPURenderer} */
+  let renderer;
+  /** @type {HTMLElement} */
   let host;
-  /** @type {RenderTarget | undefined} */
+  /** @type {RenderTarget} */
   let target;
 
   beforeEach(async () => {
     host = makeContainer();
     display = new Display(host);
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
+    renderer = display.renderer;
     target = new RenderTarget(TARGET_SIZE, TARGET_SIZE);
   });
 
   afterEach(() => {
     disposeKept();
     target?.dispose();
-    target = undefined;
     disposeDisplay(display);
-    display = undefined;
     if (host && host.parentNode) {
       host.parentNode.removeChild(host);
     }
-    host = undefined;
   });
 
   it('draws the tile of a frame with FLIP_DIAGONAL | FLIP_VERTICAL as the upright tile', async function () {
@@ -100,7 +111,9 @@ describe('map2d — TileSprites draws a turned tile upright', function () {
       tileWidth: TILE_SIZE,
       tileHeight: TILE_SIZE,
     });
-    tileSet.atlas.get(tileSet.frameId(2)).coords.flip = TextureCoords.FLIP_DIAGONAL | TextureCoords.FLIP_VERTICAL;
+    const turnedFrame = tileSet.atlas.get(tileSet.frameId(2));
+    assert.exists(turnedFrame, 'the frame of tile 2');
+    turnedFrame.coords.flip = TextureCoords.FLIP_DIAGONAL | TextureCoords.FLIP_VERTICAL;
 
     // a TileSprites owns neither its geometry nor its material; both, like the texture, are the caller's
     const geometry = keep(new TileSpritesGeometry(2));
@@ -124,15 +137,15 @@ describe('map2d — TileSprites draws a turned tile upright', function () {
     const scene = new Scene();
     scene.add(tileSprites);
 
-    const pixels = await renderToPixels(display.renderer, scene, camera, target);
+    const pixels = await renderToPixels(renderer, scene, camera, target);
 
     const upright = cellColors(pixels, UPRIGHT_X);
     const turned = cellColors(pixels, TURNED_X);
 
     expect(upright, 'the four cells of the upright tile, all different').to.satisfy(allDifferent);
     turned.forEach((rgb, i) => {
-      expect(rgb, `cell ${i} of the turned tile, against ${upright[i]} of the upright one`).to.satisfy((c) =>
-        isNearColor(c, upright[i]),
+      expect(rgb, `cell ${i} of the turned tile, against ${upright[i]} of the upright one`).to.satisfy(
+        (/** @type {number[]} */ c) => isNearColor(c, valueAt(upright, i)),
       );
     });
   });
@@ -168,12 +181,12 @@ describe('map2d — TileSprites draws a turned tile upright', function () {
     const scene = new Scene();
     scene.add(tileSprites);
 
-    const before = cellColors(await renderToPixels(display.renderer, scene, camera, target), UPRIGHT_X);
+    const before = cellColors(await renderToPixels(renderer, scene, camera, target), UPRIGHT_X);
 
     const {colorNode, version} = material;
     material.colorMap = white;
 
-    const after = cellColors(await renderToPixels(display.renderer, scene, camera, target), UPRIGHT_X);
+    const after = cellColors(await renderToPixels(renderer, scene, camera, target), UPRIGHT_X);
 
     // the swap reached the gpu through the texture node alone, without a new color graph
     const rebuilt = material.colorNode !== colorNode || material.version !== version;
@@ -181,7 +194,9 @@ describe('map2d — TileSprites draws a turned tile upright', function () {
     expect(before, 'the four cells of the tile before the swap, all different').to.satisfy(allDifferent);
     expect(rebuilt, 'the color graph was built anew').to.equal(false);
     after.forEach((rgb, i) => {
-      expect(rgb, `cell ${i} of the tile after the swap`).to.satisfy((c) => isNearColor(c, [255, 255, 255]));
+      expect(rgb, `cell ${i} of the tile after the swap`).to.satisfy((/** @type {number[]} */ c) =>
+        isNearColor(c, [255, 255, 255]),
+      );
     });
   });
 });

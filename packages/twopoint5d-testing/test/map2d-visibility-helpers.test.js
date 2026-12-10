@@ -1,4 +1,4 @@
-import {expect} from 'chai';
+import {assert, expect} from 'chai';
 import {
   CameraBasedVisibility,
   CameraBasedVisibilityHelpers,
@@ -7,39 +7,63 @@ import {
   RectangularVisibilityAreaHelpers,
 } from '@spearwolf/twopoint5d';
 import {Scene} from 'three/webgpu';
-import {makeContainer, disposeDisplay, makeCamera, makeMap} from './helpers/fixtures.js';
+import {makeContainer, disposeDisplay, makeCamera, makeMap, valueAt} from './helpers/fixtures.js';
 
-/** Every node the helpers put into the scene graph carries the mark HelpersManager sets. */
+/** @import {Map2D} from '@spearwolf/twopoint5d' */
+/** @import {Box3, BufferGeometry, Object3D, PerspectiveCamera, WebGPURenderer} from 'three/webgpu' */
+// a box helper carries `box`, a helper that draws something carries `geometry`
+/** @typedef {Object3D & {geometry?: BufferGeometry, box?: Box3}} HelperNode */
+
+/**
+ * Every node the helpers put into the scene graph carries the mark HelpersManager sets.
+ *
+ * @param {...Object3D} roots
+ */
 function helperNodes(...roots) {
+  /** @type {HelperNode[]} */
   const found = [];
   for (const root of roots) {
     for (const child of root.children) {
-      if (child.userData.isHelper) found.push(child);
+      const {isHelper} = child.userData;
+      if (isHelper) found.push(child);
     }
   }
   return found;
 }
 
-/** The values every box helper shows, as one string: it changes as soon as one box moves. */
+/**
+ * The values every box helper shows, as one string: it changes as soon as one box moves.
+ *
+ * @param {HelperNode[]} nodes
+ */
 function boxSignature(nodes) {
   return nodes
     .filter((node) => node.box != null)
-    .map((node) => `${node.box.min.toArray().join()}|${node.box.max.toArray().join()}`)
+    .map((node) => {
+      assert.exists(node.box, 'the box of a box helper');
+      return `${node.box.min.toArray().join()}|${node.box.max.toArray().join()}`;
+    })
     .join(';');
 }
 
 describe('map2d — visibility helper nodes', function () {
-  /** @type {Display | undefined} */
+  /** @type {Display} */
   let display;
-  /** @type {HTMLElement | undefined} */
+  /** @type {WebGPURenderer} */
+  let renderer;
+  /** @type {HTMLElement} */
   let host;
+  /** @type {Scene} */
   let scene;
+  /** @type {PerspectiveCamera} */
   let camera;
 
   beforeEach(async () => {
     host = makeContainer();
     display = new Display(host);
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
+    renderer = display.renderer;
     scene = new Scene();
     // the camera belongs to the test and not to the display, so a resize does not move it
     camera = makeCamera();
@@ -47,17 +71,19 @@ describe('map2d — visibility helper nodes', function () {
 
   afterEach(() => {
     disposeDisplay(display);
-    display = undefined;
     if (host && host.parentNode) {
       host.parentNode.removeChild(host);
     }
-    host = undefined;
   });
 
+  /**
+   * @param {Map2D} map2d
+   * @param {CameraBasedVisibilityHelpers | RectangularVisibilityAreaHelpers} helpers
+   */
   async function frame(map2d, helpers) {
     map2d.update();
     helpers.update();
-    display.renderer.render(scene, camera);
+    renderer.render(scene, camera);
     await display.nextFrame();
   }
 
@@ -88,7 +114,7 @@ describe('map2d — visibility helper nodes', function () {
     expect(after.length, 'the number of helper nodes').to.equal(before.length);
     for (let i = 0; i < after.length; ++i) {
       expect(after[i], `helper node ${i}`).to.equal(before[i]);
-      expect(after[i].geometry, `geometry of helper node ${i}`).to.equal(geometries[i]);
+      expect(valueAt(after, i).geometry, `geometry of helper node ${i}`).to.equal(geometries[i]);
     }
   });
 
@@ -179,6 +205,7 @@ describe('map2d — visibility helper nodes', function () {
     const withGeometry = before.filter((node) => node.geometry != null);
     const released = new Set();
     for (const node of withGeometry) {
+      assert.exists(node.geometry, 'the geometry of a helper node');
       node.geometry.addEventListener('dispose', () => released.add(node.geometry));
     }
 
@@ -208,15 +235,16 @@ describe('map2d — visibility helper nodes', function () {
 
     const before = helperNodes(scene, map2d);
     expect(before.length, 'helper nodes after the warm-up frames').to.equal(1);
-    const node = before[0];
+    const node = valueAt(before, 0);
     const geometry = node.geometry;
+    assert.exists(geometry, 'the geometry of the helper node');
 
     await frame(map2d, helpers);
 
     const after = helperNodes(scene, map2d);
     expect(after.length, 'the number of helper nodes').to.equal(1);
     expect(after[0], 'the node that stands is the one that stood').to.equal(node);
-    expect(after[0].geometry, 'and it kept its geometry').to.equal(geometry);
+    expect(valueAt(after, 0).geometry, 'and it kept its geometry').to.equal(geometry);
 
     // three.js announces a release through the dispose event of the geometry itself, which is
     // what a renderer listens to before it drops the buffers behind it

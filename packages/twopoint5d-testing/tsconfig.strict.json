@@ -1,0 +1,12 @@
+// The browser tests under the strictness of the root config: `noImplicitAny` and
+// `strictNullChecks` on, `noUncheckedIndexedAccess` with them. A fixture variable that a
+// `beforeEach` assigns carries its type at the declaration; a value that may be missing is
+// narrowed through chai's `assert.exists()`, an index into pixels or texels goes through
+// `valueAt()` of the fixtures. test/sprites-*.test.js and test/stage-*.test.js stay at the
+// strictness of tsconfig.json.
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {"noImplicitAny": true, "strictNullChecks": true},
+  "include": ["test"],
+  "exclude": ["test/sprites-*.test.js", "test/stage-*.test.js"]
+}

@@ -3,7 +3,7 @@ import {TextureFactory} from '@spearwolf/twopoint5d';
 import {Texture, WebGPURenderer} from 'three/webgpu';
 
 describe('TextureFactory — anisotropic filtering against a real renderer', function () {
-  /** @type {WebGPURenderer | undefined} */
+  /** @type {WebGPURenderer} */
   let renderer;
 
   beforeEach(async () => {
@@ -22,7 +22,6 @@ describe('TextureFactory — anisotropic filtering against a real renderer', fun
         renderer.domElement.parentNode.removeChild(renderer.domElement);
       }
     }
-    renderer = undefined;
   });
 
   it('the open class takes the maximum the hardware names', () => {

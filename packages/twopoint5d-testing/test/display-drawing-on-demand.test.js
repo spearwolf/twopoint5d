@@ -1,4 +1,4 @@
-import {expect} from 'chai';
+import {assert, expect} from 'chai';
 import {Display, FramePacer, StageRenderer} from '@spearwolf/twopoint5d';
 import {Color} from 'three/webgpu';
 import {
@@ -9,6 +9,7 @@ import {
   makeContainer,
   makeFilledStage,
   pageScreenshot,
+  valueAt,
 } from './helpers/fixtures.js';
 
 /** @import {MeshBasicMaterial} from 'three/webgpu' */
@@ -82,18 +83,25 @@ describe('Drawing on demand — a canvas keeps its picture across frames that dr
   }
 
   /** Lets `count` frames of the display pass. */
-  async function passFrames(count) {
+  async function passFrames(/** @type {number} */ count) {
+    assert.exists(display, 'the display of makePacedDisplay()');
     for (let i = 0; i < count; i++) await display.nextFrame();
   }
 
   /** What the page shows where the display is: the color in the middle of the square and beside it. */
   async function shown() {
+    assert.exists(host, 'the host of makePacedDisplay()');
     const {clientWidth: width, clientHeight: height} = host;
     const image = await pageScreenshot({x: 0, y: 0, width, height});
     expect([image.width, image.height], 'a screenshot of one pixel per CSS pixel').to.deep.equal([width, height]);
-    const at = (/** @type {number} */ x, /** @type {number} */ y) => {
+    /**
+     * @param {number} x
+     * @param {number} y
+     * @returns {[number, number, number]}
+     */
+    const at = (x, y) => {
       const i = (y * image.width + x) * 4;
-      return [image.data[i], image.data[i + 1], image.data[i + 2]];
+      return [valueAt(image.data, i), valueAt(image.data, i + 1), valueAt(image.data, i + 2)];
     };
     return {image, square: at(width >> 1, height >> 1), backdrop: at(8, 8)};
   }
@@ -153,9 +161,11 @@ describe('Drawing on demand — a canvas keeps its picture across frames that dr
     const {pacer} = await makePacedDisplay();
     const draws = pacer.draws;
 
+    assert.exists(host, 'the host of makePacedDisplay()');
     host.style.width = `${WIDTH + 80}px`;
     await passFrames(10);
 
+    assert.exists(display, 'the display of makePacedDisplay()');
     expect(display.width, 'the display took the new size').to.equal(WIDTH + 80);
     expect(pacer.draws, 'the pacer drew for the resize, without a report of the test').to.be.above(draws);
 

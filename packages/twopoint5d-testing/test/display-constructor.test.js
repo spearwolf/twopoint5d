@@ -1,5 +1,5 @@
 import {on} from '@spearwolf/eventize';
-import {expect} from 'chai';
+import {assert, expect} from 'chai';
 import {Display, OnDisplayError} from '@spearwolf/twopoint5d';
 import {WebGPURenderer} from 'three/webgpu';
 import {disposeDisplay, makeContainer, makeIframeDocument} from './helpers/fixtures.js';
@@ -8,7 +8,11 @@ import {disposeDisplay, makeContainer, makeIframeDocument} from './helpers/fixtu
 // createRenderer is never checked against WebGPURenderer, so a failing init needs no real one —
 // and a real one cannot be made to fail on demand. The stub carries what `Display` calls on the
 // renderer and nothing else, so it goes through `unknown` to be handed out as a WebGPURenderer.
-/** @returns {WebGPURenderer} */
+/**
+ * @param {unknown} canvas
+ * @param {Promise<void>} initResult
+ * @returns {WebGPURenderer}
+ */
 function makeRendererStub(canvas, initResult) {
   return /** @type {WebGPURenderer} */ (
     /** @type {unknown} */ ({
@@ -129,7 +133,8 @@ describe('Display — what the constructor accepts and what it reports', functio
   });
 
   it('refuses a first argument that is neither an element nor a renderer', () => {
-    const withNull = () => new Display(null);
+    // the cast carries the null past the checker: the case hands the constructor what it refuses
+    const withNull = () => new Display(/** @type {HTMLElement} */ (/** @type {unknown} */ (null)));
     // @ts-expect-error — the case hands the constructor what it refuses
     const withPlainObject = () => new Display({});
 
@@ -149,6 +154,7 @@ describe('Display — what the constructor accepts and what it reports', functio
     });
 
     const reported = new Promise((resolve) => {
+      assert.exists(display, 'the display of the test');
       on(display, OnDisplayError, resolve);
     });
 
@@ -170,6 +176,7 @@ describe('Display — what the constructor accepts and what it reports', functio
     host = makeContainer();
 
     expect(() => {
+      assert.exists(host, 'the host of the test');
       display = new Display(host, {
         createRenderer: () => {
           throw rendererFailed;
@@ -193,6 +200,7 @@ describe('Display — what the constructor accepts and what it reports', functio
     host = makeContainer();
 
     expect(() => {
+      assert.exists(host, 'the host of the test');
       display = new Display(host, {
         resizeTo: () => {
           throw failure;

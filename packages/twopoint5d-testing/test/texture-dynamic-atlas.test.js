@@ -1,7 +1,11 @@
-import {expect} from 'chai';
+import {assert, expect} from 'chai';
 import {Display, DynamicAtlas, FeatureSprites, TexturedSpriteKind} from '@spearwolf/twopoint5d';
 import {OrthographicCamera, RenderTarget, Scene} from 'three/webgpu';
 import {disposeDisplay, isNearColor, makeContainer, readsTopDown, renderToPixels, rgbAt} from './helpers/fixtures.js';
+
+/** @import {DynamicAtlasContext, SpriteKindApiOf, TextureAtlasFrame} from '@spearwolf/twopoint5d' */
+/** @import {WebGPURenderer} from 'three/webgpu' */
+/** @typedef {FeatureSprites<SpriteKindApiOf<typeof TexturedSpriteKind>>} TexturedSprites */
 
 // 16 world units across 64 pixels: one unit is 4 pixels; every sprite is 4 × 4 units, one unit a texel
 const TARGET_SIZE = 64;
@@ -9,14 +13,23 @@ const PIXELS_PER_UNIT = 4;
 const CENTER = TARGET_SIZE / 2;
 
 const RED = [255, 0, 0];
+/** @type {[number, number, number]} */
 const GREEN = [0, 255, 0];
 const BLUE = [0, 0, 255];
+/** @type {[number, number, number]} */
 const YELLOW = [255, 255, 0];
 const WHITE = [255, 255, 255];
 const MAGENTA = [255, 0, 255];
 const BLACK = [0, 0, 0];
 
-/** Fills `ctx` with two halves of 4 × 4: `first` on top (or left), `second` below (or right). */
+/**
+ * Fills `ctx` with two halves of 4 × 4: `first` on top (or left), `second` below (or right).
+ *
+ * @param {DynamicAtlasContext} ctx
+ * @param {number[]} first
+ * @param {number[]} second
+ * @param {'horizontal' | 'vertical'} [split]
+ */
 function halves(ctx, first, second, split = 'horizontal') {
   ctx.fillStyle = `rgb(${first.join(',')})`;
   if (split === 'horizontal') ctx.fillRect(0, 0, 4, 2);
@@ -27,16 +40,25 @@ function halves(ctx, first, second, split = 'horizontal') {
 }
 
 describe('texture — DynamicAtlas', function () {
+  /** @type {Display} */
   let display;
+  /** @type {WebGPURenderer} */
+  let renderer;
+  /** @type {HTMLElement} */
   let host;
+  /** @type {RenderTarget} */
   let target;
+  /** @type {DynamicAtlas | undefined} */
   let atlas;
+  /** @type {TexturedSprites | undefined} */
   let sprites;
 
   beforeEach(async () => {
     host = makeContainer();
     display = new Display(host);
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
+    renderer = display.renderer;
     target = new RenderTarget(TARGET_SIZE, TARGET_SIZE);
   });
 
@@ -46,11 +68,8 @@ describe('texture — DynamicAtlas', function () {
     atlas?.dispose();
     atlas = undefined;
     target?.dispose();
-    target = undefined;
     disposeDisplay(display);
-    display = undefined;
     host?.parentNode?.removeChild(host);
-    host = undefined;
   });
 
   const camera = () => {
@@ -60,21 +79,33 @@ describe('texture — DynamicAtlas', function () {
     return cam;
   };
 
-  /** Renders the sprites and answers the color at the point `(x, y)` of the view, in units, y up. */
+  /**
+   * Renders the sprites and answers the color at the point `(x, y)` of the view, in units, y up.
+   *
+   * @param {boolean} topDown
+   */
   const render = async (topDown) => {
+    assert.exists(sprites, 'the sprites of the test');
     const scene = new Scene();
     scene.add(sprites);
     sprites.update();
-    const pixels = await renderToPixels(display.renderer, scene, camera(), target);
-    return (x, y) => {
+    const pixels = await renderToPixels(renderer, scene, camera(), target);
+    return (/** @type {number} */ x, /** @type {number} */ y) => {
       const column = Math.floor(CENTER + x * PIXELS_PER_UNIT);
       const fromTop = Math.floor(CENTER - y * PIXELS_PER_UNIT);
       return rgbAt(pixels, TARGET_SIZE, column, topDown ? fromTop : TARGET_SIZE - 1 - fromTop);
     };
   };
 
+  /**
+   * @param {TextureAtlasFrame} frame
+   * @param {number} x
+   * @param {number} [y]
+   */
   const showFrame = (frame, x, y = 0) => {
+    assert.exists(sprites, 'the sprites of the test');
     const sprite = sprites.createSprite();
+    assert.exists(sprite, 'a sprite of a mesh with room left');
     sprite.setSize(4, 4);
     sprite.setPosition(x, y, 0);
     sprite.setFrame(frame);
@@ -82,7 +113,7 @@ describe('texture — DynamicAtlas', function () {
   };
 
   it('draws the frames of a callback, an ImageBitmap and a canvas upright, each texel where it was drawn', async () => {
-    const topDown = await readsTopDown(display.renderer, target);
+    const topDown = await readsTopDown(renderer, target);
 
     atlas = new DynamicAtlas({width: 64, height: 32, filter: 'nearest'});
     const drawn = atlas.add('drawn', (ctx) => halves(ctx, RED, BLUE), {width: 4, height: 4});
@@ -100,7 +131,9 @@ describe('texture — DynamicAtlas', function () {
     const source = document.createElement('canvas');
     source.width = 4;
     source.height = 4;
-    halves(source.getContext('2d'), WHITE, MAGENTA);
+    const context = source.getContext('2d');
+    assert.exists(context, 'the 2d context of the source canvas');
+    halves(context, WHITE, MAGENTA);
     const fromCanvas = atlas.add('canvas', source);
 
     sprites = new FeatureSprites(TexturedSpriteKind, {capacity: 3, textures: {colorMap: atlas.texture}});
@@ -125,7 +158,7 @@ describe('texture — DynamicAtlas', function () {
   });
 
   it('shows a frame added after the first render, and a redraw, in the next render', async () => {
-    const topDown = await readsTopDown(display.renderer, target);
+    const topDown = await readsTopDown(renderer, target);
 
     atlas = new DynamicAtlas({width: 32, height: 32, filter: 'nearest'});
     const first = atlas.add(
@@ -165,11 +198,13 @@ describe('texture — DynamicAtlas', function () {
   });
 
   it('after upload(), a redraw, a remove and an add into the freed cell reach the next render through copies of their cells', async () => {
-    const topDown = await readsTopDown(display.renderer, target);
-    const fill = (color) => (ctx, w, h) => {
-      ctx.fillStyle = `rgb(${color.join(',')})`;
-      ctx.fillRect(0, 0, w, h);
-    };
+    const topDown = await readsTopDown(renderer, target);
+    const fill =
+      (/** @type {number[]} */ color) =>
+      (/** @type {DynamicAtlasContext} */ ctx, /** @type {number} */ w, /** @type {number} */ h) => {
+        ctx.fillStyle = `rgb(${color.join(',')})`;
+        ctx.fillRect(0, 0, w, h);
+      };
 
     atlas = new DynamicAtlas({width: 32, height: 32, filter: 'nearest'});
     const left = atlas.add('left', fill(RED), {width: 4, height: 4});
@@ -181,14 +216,14 @@ describe('texture — DynamicAtlas', function () {
     showFrame(right, 3);
 
     // the first call copies nothing: the first render uploads the whole canvas
-    atlas.upload(display.renderer);
+    atlas.upload(renderer);
     let colorAt = await render(topDown);
     expect(isNearColor(colorAt(-3, 0), RED), `left: ${colorAt(-3, 0)}`).to.be.true;
     expect(isNearColor(colorAt(3, 0), GREEN), `right: ${colorAt(3, 0)}`).to.be.true;
 
     const version = atlas.texture.version;
     atlas.redraw('left', fill(BLUE));
-    atlas.upload(display.renderer);
+    atlas.upload(renderer);
     expect(atlas.texture.version).to.equal(version);
     colorAt = await render(topDown);
     expect(isNearColor(colorAt(-3, 0), BLUE), `left, redrawn: ${colorAt(-3, 0)}`).to.be.true;
@@ -196,8 +231,10 @@ describe('texture — DynamicAtlas', function () {
 
     atlas.remove('right');
     const again = atlas.add('again', fill(YELLOW), {width: 4, height: 4});
+    assert.exists(again.data, 'the data of the frame again');
+    assert.exists(right.data, 'the data of the frame right');
     expect(again.data.frame).to.deep.equal(right.data.frame);
-    atlas.upload(display.renderer);
+    atlas.upload(renderer);
     expect(atlas.texture.version).to.equal(version);
     // the sprite on the right still shows the coords of `right`: the cell `again` was packed into
     colorAt = await render(topDown);
@@ -206,7 +243,7 @@ describe('texture — DynamicAtlas', function () {
   });
 
   it('reads one canvas through a nearest and a linear texture, and a redraw after upload() reaches both', async () => {
-    const topDown = await readsTopDown(display.renderer, target);
+    const topDown = await readsTopDown(renderer, target);
 
     // two texels side by side, red and blue; the extruded edge keeps the linear filter on the frame
     atlas = new DynamicAtlas({width: 32, height: 16, filter: 'nearest', extrude: 1});
@@ -226,8 +263,13 @@ describe('texture — DynamicAtlas', function () {
     const crisp = new FeatureSprites(TexturedSpriteKind, {capacity: 1, textures: {colorMap: atlas.texture}});
     const smooth = new FeatureSprites(TexturedSpriteKind, {capacity: 1, textures: {colorMap: smoothMap}});
     for (const mesh of [crisp, smooth]) mesh.frustumCulled = false;
+    /**
+     * @param {TexturedSprites} mesh
+     * @param {number} x
+     */
     const place = (mesh, x) => {
       const sprite = mesh.createSprite();
+      assert.exists(sprite, 'a sprite of a mesh with room left');
       sprite.setSize(4, 4);
       sprite.setPosition(x, 0, 0);
       sprite.setFrame(pair);
@@ -240,8 +282,8 @@ describe('texture — DynamicAtlas', function () {
       scene.add(crisp, smooth);
       crisp.update();
       smooth.update();
-      const pixels = await renderToPixels(display.renderer, scene, camera(), target);
-      return (x, y) => {
+      const pixels = await renderToPixels(renderer, scene, camera(), target);
+      return (/** @type {number} */ x, /** @type {number} */ y) => {
         const column = Math.floor(CENTER + x * PIXELS_PER_UNIT);
         const fromTop = Math.floor(CENTER - y * PIXELS_PER_UNIT);
         return rgbAt(pixels, TARGET_SIZE, column, topDown ? fromTop : TARGET_SIZE - 1 - fromTop);
@@ -249,7 +291,7 @@ describe('texture — DynamicAtlas', function () {
     };
 
     try {
-      atlas.upload(display.renderer);
+      atlas.upload(renderer);
       let colorAt = await renderBoth();
 
       // nearest: the two texels side by side, sharp at the middle of the sprite
@@ -264,7 +306,7 @@ describe('texture — DynamicAtlas', function () {
         ctx.fillStyle = 'rgb(0,255,0)';
         ctx.fillRect(0, 0, w, h);
       });
-      atlas.upload(display.renderer);
+      atlas.upload(renderer);
       colorAt = await renderBoth();
       expect(isNearColor(colorAt(-4.1, 0), GREEN), `crisp, redrawn: ${colorAt(-4.1, 0)}`).to.be.true;
       expect(isNearColor(colorAt(3.9, 0), GREEN), `smooth, redrawn: ${colorAt(3.9, 0)}`).to.be.true;
@@ -275,7 +317,7 @@ describe('texture — DynamicAtlas', function () {
   });
 
   it('keeps straight alpha: a half transparent red blends to half red over black', async () => {
-    const topDown = await readsTopDown(display.renderer, target);
+    const topDown = await readsTopDown(renderer, target);
 
     atlas = new DynamicAtlas({width: 16, height: 16, filter: 'nearest'});
     const half = atlas.add(
@@ -309,14 +351,16 @@ describe('texture — DynamicAtlas', function () {
       },
       {width: 2, height: 2},
     );
+    assert.exists(frame.data, 'the data of the frame');
     expect(frame.data.frame).to.deep.equal({x: 3, y: 3, w: 2, h: 2});
 
     const {data} = atlas.context.getImageData(0, 0, 16, 16);
-    const alphaAt = (x, y) => data[(y * 16 + x) * 4 + 3];
-    const redAt = (x, y) => data[(y * 16 + x) * 4];
+    const alphaAt = (/** @type {number} */ x, /** @type {number} */ y) => data[(y * 16 + x) * 4 + 3];
+    const redAt = (/** @type {number} */ x, /** @type {number} */ y) => data[(y * 16 + x) * 4];
 
     // the cell runs from 1 to 6 on both axes: the frame at 3 … 4, its extruded edges around it
-    for (const [x, y] of [
+    /** @type {[number, number][]} */
+    const covered = [
       [1, 1],
       [3, 1],
       [6, 1],
@@ -325,24 +369,27 @@ describe('texture — DynamicAtlas', function () {
       [3, 6],
       [6, 6],
       [3, 3],
-    ]) {
+    ];
+    for (const [x, y] of covered) {
       expect([redAt(x, y), alphaAt(x, y)], `(${x}, ${y})`).to.deep.equal([255, 255]);
     }
     // the padding around it stays clear
-    for (const [x, y] of [
+    /** @type {[number, number][]} */
+    const clear = [
       [0, 0],
       [0, 3],
       [3, 0],
       [7, 3],
       [3, 7],
       [7, 7],
-    ]) {
+    ];
+    for (const [x, y] of clear) {
       expect(alphaAt(x, y), `(${x}, ${y})`).to.equal(0);
     }
   });
 
   it('draws an SVG image without a width and a height at the size add() gives it, and redraws it at the size of the frame', async () => {
-    const svgImage = async (color) => {
+    const svgImage = async (/** @type {string} */ color) => {
       const img = new Image();
       img.src = `data:image/svg+xml,${encodeURIComponent(
         `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 4"><rect width="4" height="4" fill="${color}"/></svg>`,
@@ -355,9 +402,11 @@ describe('texture — DynamicAtlas', function () {
 
     atlas = new DynamicAtlas({width: 16, height: 16});
     const frame = atlas.add('icon', red, {width: 4, height: 4});
+    assert.exists(frame.data, 'the data of the frame');
     expect(frame.data.frame).to.deep.equal({x: 1, y: 1, w: 4, h: 4});
 
-    const pixelsOf = (color) => {
+    const pixelsOf = (/** @type {number[]} */ color) => {
+      assert.exists(atlas, 'the atlas of the test');
       const {data} = atlas.context.getImageData(1, 1, 4, 4);
       for (let i = 0; i < 16; i++) {
         expect([data[i * 4], data[i * 4 + 1], data[i * 4 + 2], data[i * 4 + 3]], `pixel ${i}`).to.deep.equal([...color, 255]);
@@ -381,6 +430,7 @@ describe('texture — DynamicAtlas', function () {
     } catch (caught) {
       refused = caught;
     }
+    assert.instanceOf(refused, Error, 'add() of a broken image without a size throws');
     expect(refused, 'add() of a broken image without a size throws').to.be.an.instanceOf(Error);
     expect(refused.name).to.equal('Error');
     expect(refused.message).to.contain('has no natural size');
@@ -392,11 +442,13 @@ describe('texture — DynamicAtlas', function () {
     } catch (caught) {
       error = caught;
     }
+    assert.instanceOf(error, Error, 'add() of a broken image throws');
     expect(error, 'add() of a broken image throws').to.be.an.instanceOf(Error);
     expect(error.name).to.equal('InvalidStateError');
     expect(atlas.atlas.size).to.equal(0);
 
     const next = atlas.add('next', () => {}, {width: 4, height: 4});
+    assert.exists(next.data, 'the data of the frame next');
     expect(next.data.frame).to.deep.equal({x: 1, y: 1, w: 4, h: 4});
   });
 });

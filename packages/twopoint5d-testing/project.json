@@ -11,7 +11,7 @@
       "inputs": [
         "{projectRoot}/test/**/*.js",
         "{projectRoot}/package.json",
-        "{projectRoot}/tsconfig.helpers.json",
+        "{projectRoot}/tsconfig.strict.json",
         "sharedTsconfigs",
         "{workspaceRoot}/AGENTS.md",
         "{workspaceRoot}/CLAUDE.md",

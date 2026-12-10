@@ -6,7 +6,7 @@ import {disposeDisplay, whenPageAnimates, whenReleased} from './helpers/fixtures
 describe('Display — the constructor that adopts a renderer', function () {
   /** @type {Display | undefined} */
   let display;
-  /** @type {WebGPURenderer | undefined} */
+  /** @type {WebGPURenderer} */
   let renderer;
 
   beforeEach(() => {
@@ -27,7 +27,6 @@ describe('Display — the constructor that adopts a renderer', function () {
     if (renderer && renderer.domElement.parentNode) {
       renderer.domElement.parentNode.removeChild(renderer.domElement);
     }
-    renderer = undefined;
   });
 
   it('adopts the renderer and the canvas it brings', () => {

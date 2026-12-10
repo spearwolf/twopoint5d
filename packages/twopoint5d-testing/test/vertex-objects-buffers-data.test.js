@@ -1,23 +1,30 @@
-import {expect} from 'chai';
+import {assert, expect} from 'chai';
 import {Display, VertexObjectGeometry, VertexObjectPool, VertexObjects} from '@spearwolf/twopoint5d';
 import {MeshBasicMaterial, PerspectiveCamera, Scene} from 'three/webgpu';
-import {makeContainer, disposeDisplay, readBack, quadDescription} from './helpers/fixtures.js';
+import {makeContainer, disposeDisplay, readBack, quadDescription, spawnVO} from './helpers/fixtures.js';
 
 /** @import {VO, VOAttrSetter} from '@spearwolf/twopoint5d' */
+/** @import {WebGPURenderer} from 'three/webgpu' */
 /** @typedef {VO & {setPosition: VOAttrSetter}} QuadVO */
 
 describe('vertex-objects — buffers data', function () {
-  /** @type {Display | undefined} */
+  /** @type {Display} */
   let display;
-  /** @type {HTMLElement | undefined} */
+  /** @type {WebGPURenderer} */
+  let renderer;
+  /** @type {HTMLElement} */
   let host;
+  /** @type {Scene} */
   let scene;
+  /** @type {PerspectiveCamera} */
   let camera;
 
   beforeEach(async () => {
     host = makeContainer();
     display = new Display(host);
     await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
+    renderer = display.renderer;
     console.debug(`Display: backend is ${display.isWebGPUBackend ? 'WebGPU' : 'WebGL'}`);
     scene = new Scene();
     camera = new PerspectiveCamera(75, 1.6, 0.1, 100);
@@ -26,17 +33,15 @@ describe('vertex-objects — buffers data', function () {
 
   afterEach(() => {
     disposeDisplay(display);
-    display = undefined;
     if (host && host.parentNode) {
       host.parentNode.removeChild(host);
     }
-    host = undefined;
   });
 
   it('a pool restored from buffers data renders the values it was handed', async function () {
     /** @type {VertexObjectPool<QuadVO>} */
     const source = new VertexObjectPool(quadDescription, 2);
-    source.createVO().setPosition([0, 0, 0, 7, 7, 7, 8, 8, 8, 9, 9, 9]);
+    spawnVO(source).setPosition([0, 0, 0, 7, 7, 7, 8, 8, 8, 9, 9, 9]);
 
     const buffersData = source.toBuffersData();
 
@@ -49,10 +54,10 @@ describe('vertex-objects — buffers data', function () {
     scene.add(mesh);
 
     mesh.update();
-    display.renderer.render(scene, camera);
+    renderer.render(scene, camera);
     await display.nextFrame();
 
     const position = geometry.getAttribute('position');
-    expect((await readBack(display.renderer, position)).slice(0, 12)).to.deep.equal([0, 0, 0, 7, 7, 7, 8, 8, 8, 9, 9, 9]);
+    expect((await readBack(renderer, position)).slice(0, 12)).to.deep.equal([0, 0, 0, 7, 7, 7, 8, 8, 8, 9, 9, 9]);
   });
 });

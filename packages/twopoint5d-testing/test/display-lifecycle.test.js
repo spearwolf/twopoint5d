@@ -1,4 +1,4 @@
-import {expect} from 'chai';
+import {assert, expect} from 'chai';
 import {on, once} from '@spearwolf/eventize';
 import {
   Display,
@@ -11,14 +11,19 @@ import {
 import {PerspectiveCamera, Scene, WebGPURenderer} from 'three/webgpu';
 import {makeContainer, disposeDisplay} from './helpers/fixtures.js';
 
-async function animationFrames(count) {
+async function animationFrames(/** @type {number} */ count) {
   for (let i = 0; i < count; i++) {
     await new Promise((resolve) => requestAnimationFrame(resolve));
   }
 }
 
-/** Writes the name of every lifecycle event and of every rendered frame into one list. */
+/**
+ * Writes the name of every lifecycle event and of every rendered frame into one list.
+ *
+ * @param {Display} display
+ */
 function recordEvents(display) {
+  /** @type {string[]} */
   const events = [];
   for (const name of [OnDisplayInit, OnDisplayStart, OnDisplayPause, OnDisplayRestart, OnDisplayRenderFrame]) {
     on(display, name, () => {
@@ -30,6 +35,10 @@ function recordEvents(display) {
 
 // OnDisplayStart is retained until the next pause clears it: a promise made before a pause would
 // resolve on the spot with the start before it, one made after the pause waits for the next start
+/**
+ * @param {Display} display
+ * @param {string} name
+ */
 function nextEvent(display, name) {
   return new Promise((resolve) => {
     once(display, name, resolve);
@@ -121,6 +130,7 @@ describe('Display — lifecycle', function () {
     await display.start();
     await display.nextFrame();
     // three counts the ticks of its own animation loop in info.frame, and nothing else writes it
+    assert.exists(display.renderer, 'the renderer of the started display');
     const {info} = display.renderer;
 
     display.pause = true;
@@ -145,6 +155,7 @@ describe('Display — lifecycle', function () {
     await display.nextFrame();
     // three counts the ticks of its own animation loop in info.frame, and nothing else writes it
     const {renderer} = display;
+    assert.exists(renderer, 'the renderer of the started display');
     const {info} = renderer;
 
     display.pause = true;
@@ -219,6 +230,7 @@ describe('Display — lifecycle', function () {
     await started;
 
     // three counts the ticks of its own animation loop in info.frame, and nothing else writes it
+    assert.exists(display.renderer, 'the renderer of the started display');
     const {info} = display.renderer;
     const stoppedAt = info.frame;
     await animationFrames(5);

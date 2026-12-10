@@ -81,9 +81,11 @@ or CHANGELOG leaves them in the cache, and a changed `dist/` does not.
 
 `twopoint5d-testing:typecheck` is the one consumer that also reads Markdown, so for it a
 Markdown file is an input. It checks the browser tests through the package's own
-`tsconfig.json` (`checkJs`, with `noImplicitAny` and `strictNullChecks` off) and every
-code block marked `ts check` through `scripts/checkDocSnippets.mjs`, both against the
-library's build output. Its inputs are that build output, the tests, the tsconfig,
+`tsconfig.json` (`checkJs`, with `noImplicitAny` and `strictNullChecks` off), all of them
+but `test/sprites-*.test.js` and `test/stage-*.test.js` once more through
+`tsconfig.strict.json` with both flags on, and every code block marked `ts check` through
+`scripts/checkDocSnippets.mjs`, all against the library's build output. Its inputs are
+that build output, the tests, the two tsconfigs,
 `package.json`, the modules of the check, the tsconfig reader it shares with
 `checkNameableTypes` and every Markdown file git tracks: a marked block can sit in any
 tracked Markdown file, and one that stops compiling has to turn the target red.
@@ -628,17 +630,21 @@ Two runners, deliberately in separate packages:
   engine, §3). `pnpm install` downloads no browsers; they come from
   `pnpm exec playwright install chromium firefox webkit`. The `*.test.js` files are
   type-checked with `checkJs` (`pnpm typecheck`); a fixture that needs a type gets it from
-  JSDoc — vertex object interfaces, descriptions. The fixtures in `test/helpers/` are
-  checked a second time with `noImplicitAny` (`tsconfig.helpers.json`), so every helper
-  names the types of its parameters. `strictNullChecks` stays off for the
-  browser tests. Switched on, TypeScript 7.0.2 reports 828 errors in 56 files of the suite
-  (measured in October 2026): three in four are `'display' is possibly 'undefined'` and
-  its kin — a fixture variable that a `beforeEach` assigns and an `afterEach` clears, an
-  order the checker cannot see —, and most of the rest hand the same variables on as
-  arguments. A cast at each of them would find nothing; a nullability error against the
-  public API shows in the library's own specs, which the root config checks strictly. The
-  package is `"private": true`: it is a test harness, never a release, so npm refuses to
-  publish it and `pnpm publish -r` passes it by.
+  JSDoc — vertex object interfaces, descriptions. `tsconfig.json` checks every file under
+  `test/` with `noImplicitAny` and `strictNullChecks` off; `tsconfig.strict.json` checks
+  all of them but `test/sprites-*.test.js` and `test/stage-*.test.js` once more with both
+  on, as the root config checks the library, and a new test file falls under it by its
+  name. There a fixture variable that a `beforeEach` assigns carries its type at the
+  declaration, without `undefined`: the checker does not follow the order of the hooks,
+  and the type in one place holds for every test that reads the variable. The `afterEach`
+  disposes it and leaves it standing until the next `beforeEach` replaces it — a second
+  `dispose()` releases nothing. A value that may be missing — the renderer of a display
+  before `start()` has settled, an entry of a map, an element of a query — is narrowed
+  through chai's `assert.exists()`, which fails the test with a message where a cast would
+  let it run on; an index into pixels or texels goes through `valueAt()` of the fixtures,
+  which throws where the index reaches past the end. The package is `"private": true`: it
+  is a test harness, never a release, so npm refuses to publish it and `pnpm publish -r`
+  passes it by.
 
 A browser test takes its display down with `dispose()` alone: `Display#dispose()`
 stops the loop right away and releases the renderer only once the GPU has run the work

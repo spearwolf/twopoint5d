@@ -1,5 +1,5 @@
 import {on} from '@spearwolf/eventize';
-import {expect} from 'chai';
+import {assert, expect} from 'chai';
 import {Display, OnDisplayDispose} from '@spearwolf/twopoint5d';
 import {PerspectiveCamera, Scene, WebGPURenderer} from 'three/webgpu';
 import {disposeDisplay, makeContainer, whenPageAnimates, whenRejectionsReported, whenReleased} from './helpers/fixtures.js';
@@ -23,11 +23,14 @@ function backendOf(renderer) {
  * @param {Display} display
  */
 async function expectLiveBackend(display) {
+  assert.exists(display.renderer, 'the renderer of the display');
   const backend = backendOf(display.renderer);
   if (backend.isWebGPUBackend) {
+    assert.exists(backend.device, 'the device of the WebGPU backend');
     const outcome = await Promise.race([backend.device.lost.then(() => 'lost'), display.nextFrame().then(() => 'frame')]);
     expect(outcome, 'the device of the second display').to.equal('frame');
   } else {
+    assert.exists(backend.gl, 'the context of the WebGL backend');
     expect(backend.gl.isContextLost(), 'the context of the second display').to.equal(false);
   }
 }
@@ -87,6 +90,7 @@ describe('Display — the contract after dispose()', function () {
         display = new Display(host);
 
         const renderer = display.renderer;
+        assert.exists(renderer, 'the renderer of the new display');
         // three always initializes asynchronously, so the init has not finished at this point
         expect(renderer.hasInitialized(), 'the init is still running').to.equal(false);
 
@@ -112,6 +116,7 @@ describe('Display — the contract after dispose()', function () {
 
         const backend = backendOf(renderer);
         if (backend.isWebGPUBackend) {
+          assert.exists(backend.device, 'the device of the WebGPU backend');
           const info = await backend.device.lost;
           expect(info.reason, 'the reason the device was lost').to.equal('destroyed');
         } else {
@@ -119,6 +124,7 @@ describe('Display — the contract after dispose()', function () {
           // the release gives the context up through WEBGL_lose_context.loseContext() right after
           // renderer.dispose() resolves, after this test resumes; a task later it has run
           await new Promise((resolve) => setTimeout(resolve, 0));
+          assert.exists(backend.gl, 'the context of the WebGL backend');
           expect(backend.gl.isContextLost(), 'the context is lost').to.equal(true);
         }
       });
@@ -128,7 +134,7 @@ describe('Display — the contract after dispose()', function () {
 
         /** @type {Promise<WebGPURenderer> | undefined} */
         let initPromise;
-        /** @type {(reason?: unknown) => void} */
+        /** @type {((reason?: unknown) => void) | undefined} */
         let failInit;
 
         host = makeContainer();
@@ -159,7 +165,9 @@ describe('Display — the contract after dispose()', function () {
 
         try {
           display.dispose();
+          assert.exists(failInit, 'the reject of the init, which renderer.init() takes when it runs');
           failInit(initFailure);
+          assert.exists(initPromise, 'the promise renderer.init() handed out');
           await initPromise.catch(() => {});
           // the failure settles in microtasks — the release of a failed init awaits nothing else — so a
           // rejection it left unhandled is reported before the control
@@ -192,6 +200,7 @@ describe('Display — the contract after dispose()', function () {
         const canvas = display.canvas;
 
         await new Promise((resolve) => {
+          assert.exists(display, 'the display of the test');
           display.onError(resolve);
         });
         display.dispose();
@@ -215,6 +224,7 @@ describe('Display — the contract after dispose()', function () {
         if (!display.isWebGPUBackend) this.skip();
 
         const renderer = display.renderer;
+        assert.exists(renderer, 'the renderer of the started display');
         // one piece of real work on the queue, submitted right before the release
         renderer.render(new Scene(), new PerspectiveCamera());
 
@@ -222,7 +232,9 @@ describe('Display — the contract after dispose()', function () {
         const steps = [];
 
         // the three.js typings leave the device off WebGPUBackend
-        const {queue} = /** @type {{device?: {queue: {onSubmittedWorkDone(): Promise<unknown>}}}} */ (renderer.backend).device;
+        const {device} = /** @type {{device?: {queue: {onSubmittedWorkDone(): Promise<unknown>}}}} */ (renderer.backend);
+        assert.exists(device, 'the device of the WebGPU backend');
+        const {queue} = device;
         const realOnSubmittedWorkDone = queue.onSubmittedWorkDone.bind(queue);
         queue.onSubmittedWorkDone = () => {
           steps.push('queue asked');
@@ -257,6 +269,7 @@ describe('Display — the contract after dispose()', function () {
         await display.nextFrame();
 
         // one piece of work outside the frame loop, right before dispose(): the page has not presented it yet
+        assert.exists(display.renderer, 'the renderer of the started display');
         display.renderer.render(new Scene(), new PerspectiveCamera());
 
         const released = whenReleased(display.renderer);
@@ -275,6 +288,7 @@ describe('Display — the contract after dispose()', function () {
         await display.nextFrame();
 
         // one piece of work outside the frame loop, right before dispose(): the page has not presented it yet
+        assert.exists(display.renderer, 'the renderer of the started display');
         display.renderer.render(new Scene(), new PerspectiveCamera());
 
         const released = whenReleased(display.renderer);
@@ -298,6 +312,7 @@ describe('Display — the contract after dispose()', function () {
         await previous.start();
         await previous.nextFrame();
 
+        assert.exists(previous.renderer, 'the renderer of the first display');
         const released = whenReleased(previous.renderer);
         previous.dispose();
 
@@ -319,6 +334,7 @@ describe('Display — the contract after dispose()', function () {
         await previous.nextFrame();
 
         // the three.js typings leave gl off the backend
+        assert.exists(previous.renderer, 'the renderer of the first display');
         const gl = previous.isWebGLBackend
           ? /** @type {{gl?: WebGL2RenderingContext}} */ (previous.renderer.backend).gl
           : undefined;
@@ -347,6 +363,7 @@ describe('Display — the contract after dispose()', function () {
 
         // a mount, an unmount and a mount again in one tick, as React StrictMode does it
         previous = new Display(canvas);
+        assert.exists(previous.renderer, 'the renderer of the first display');
         const released = whenReleased(previous.renderer);
         previous.dispose();
 
@@ -370,9 +387,13 @@ describe('Display — the contract after dispose()', function () {
         if (!previous.isWebGLBackend) this.skip();
 
         // the three.js typings leave gl off the backend
+        assert.exists(previous.renderer, 'the renderer of the first display');
         const {gl} = /** @type {{gl?: WebGL2RenderingContext}} */ (previous.renderer.backend);
+        assert.exists(gl, 'the context of the WebGL backend');
         // the browser keeps the context lost: restoreContext() on this extension object does nothing
-        gl.getExtension('WEBGL_lose_context').restoreContext = () => {};
+        const loseContext = gl.getExtension('WEBGL_lose_context');
+        assert.exists(loseContext, 'the extension WEBGL_lose_context');
+        loseContext.restoreContext = () => {};
 
         /** @type {string[]} */
         const warnings = [];
@@ -412,9 +433,14 @@ describe('Display — the contract after dispose()', function () {
         if (!previous.isWebGLBackend) this.skip();
 
         // the three.js typings leave gl off the backend
+        assert.exists(previous.renderer, 'the renderer of the first display');
         const {gl} = /** @type {{gl?: WebGL2RenderingContext}} */ (previous.renderer.backend);
+        assert.exists(gl, 'the context of the WebGL backend');
         // the same object for as long as the context lives, and the one the release keeps
+        // restoreContext is optional here: the test deletes the stub it puts on the object
+        /** @type {{restoreContext?: () => void} | null} */
         const extension = gl.getExtension('WEBGL_lose_context');
+        assert.exists(extension, 'the extension WEBGL_lose_context');
         // the browser keeps the context lost while the display after the first one waits for it
         extension.restoreContext = () => {};
 
@@ -464,9 +490,12 @@ describe('Display — the contract after dispose()', function () {
         if (!previous.isWebGLBackend) this.skip();
 
         // the three.js typings leave gl off the backend
+        assert.exists(previous.renderer, 'the renderer of the first display');
         const {gl} = /** @type {{gl?: WebGL2RenderingContext}} */ (previous.renderer.backend);
+        assert.exists(gl, 'the context of the WebGL backend');
         // the same object for as long as the context lives, and the one the release keeps to restore it
         const extension = gl.getExtension('WEBGL_lose_context');
+        assert.exists(extension, 'the extension WEBGL_lose_context');
         // two probes: who asks for the context back, and whether it comes
         let restoreCalls = 0;
         const realRestore = extension.restoreContext.bind(extension);
@@ -524,6 +553,7 @@ describe('Display — the contract after dispose()', function () {
         await previous.start();
         await previous.nextFrame();
 
+        assert.exists(previous.renderer, 'the renderer of the first display');
         const released = whenReleased(previous.renderer);
         previous.dispose();
 
@@ -544,6 +574,7 @@ describe('Display — the contract after dispose()', function () {
         await previous.start();
         await previous.nextFrame();
 
+        assert.exists(previous.renderer, 'the renderer of the first display');
         const released = whenReleased(previous.renderer);
         previous.dispose();
         await released;
@@ -635,6 +666,7 @@ describe('Display — the contract after dispose()', function () {
       await display.start();
       await display.nextFrame();
       // under WebGPU the getter of the backend's context writes data-engine, and a render reads it
+      assert.exists(display.renderer, 'the renderer of the started display');
       display.renderer.render(new Scene(), new PerspectiveCamera());
       if (display.isWebGPUBackend) {
         expect(canvas.hasAttribute('data-engine'), 'attribute data-engine while the display is alive').to.equal(true);
@@ -653,6 +685,7 @@ describe('Display — the contract after dispose()', function () {
       host.appendChild(canvas);
 
       display = new Display(canvas);
+      assert.exists(display.renderer, 'the renderer of the new display');
       const released = whenReleased(display.renderer);
       display.dispose();
       await released;
@@ -671,7 +704,10 @@ describe('Display — the contract after dispose()', function () {
 
       display.dispose();
 
-      const readCanvas = () => display.canvas;
+      const readCanvas = () => {
+        assert.exists(display, 'the display of the test');
+        return display.canvas;
+      };
 
       expect(readCanvas, 'the message names the class').to.throw(/Display/);
       expect(readCanvas, 'the message names the member').to.throw(/canvas/);
@@ -687,6 +723,7 @@ describe('Display — the contract after dispose()', function () {
       /** @type {Promise<Display> | undefined} */
       let pending;
       expect(() => {
+        assert.exists(display, 'the display of the test');
         pending = display.start();
       }, 'start() throws nothing synchronously').to.not.throw();
 
@@ -698,6 +735,7 @@ describe('Display — the contract after dispose()', function () {
         error = /** @type {Error} */ (err);
       }
 
+      assert.exists(error, 'start() fails');
       expect(error, 'start() fails').to.be.an.instanceOf(Error);
       expect(error.message).to.contain('Display#start()');
       expect(error.message).to.contain('disposed');
@@ -709,7 +747,10 @@ describe('Display — the contract after dispose()', function () {
 
       display.dispose();
 
-      const readEventProps = () => display.getEventProps();
+      const readEventProps = () => {
+        assert.exists(display, 'the display of the test');
+        return display.getEventProps();
+      };
 
       expect(readEventProps, 'the message names the class and the member').to.throw(/Display#getEventProps\(\)/);
       expect(readEventProps, 'the message names the state').to.throw(/disposed/);
@@ -721,9 +762,18 @@ describe('Display — the contract after dispose()', function () {
 
       display.dispose();
 
-      expect(() => display.resize(), 'resize()').to.not.throw();
-      expect(() => display.renderFrame(), 'renderFrame()').to.not.throw();
-      expect(() => display.stop(), 'stop()').to.not.throw();
+      expect(() => {
+        assert.exists(display, 'the display of the test');
+        display.resize();
+      }, 'resize()').to.not.throw();
+      expect(() => {
+        assert.exists(display, 'the display of the test');
+        display.renderFrame();
+      }, 'renderFrame()').to.not.throw();
+      expect(() => {
+        assert.exists(display, 'the display of the test');
+        display.stop();
+      }, 'stop()').to.not.throw();
     });
 
     it('reports the disposed state and keeps its last values', () => {
@@ -759,8 +809,14 @@ describe('Display — the contract after dispose()', function () {
 
       display.dispose();
 
-      const readWebGPUBackend = () => display.isWebGPUBackend;
-      const readWebGLBackend = () => display.isWebGLBackend;
+      const readWebGPUBackend = () => {
+        assert.exists(display, 'the display of the test');
+        return display.isWebGPUBackend;
+      };
+      const readWebGLBackend = () => {
+        assert.exists(display, 'the display of the test');
+        return display.isWebGLBackend;
+      };
 
       expect(readWebGPUBackend, 'the message names the class and the member').to.throw(/Display#isWebGPUBackend/);
       expect(readWebGPUBackend, 'the message names the state').to.throw(/disposed/);
@@ -770,7 +826,7 @@ describe('Display — the contract after dispose()', function () {
     });
 
     it('a start() that dispose() lands in while it waits for the renderer rejects and leaves the frame loop empty', async () => {
-      /** @type {(value?: unknown) => void} */
+      /** @type {((value?: unknown) => void) | undefined} */
       let releaseInit;
       const initReleased = new Promise((resolve) => {
         releaseInit = resolve;
@@ -799,6 +855,7 @@ describe('Display — the contract after dispose()', function () {
       const started = display.start();
 
       display.dispose();
+      assert.exists(releaseInit, 'the resolve of initReleased, which the executor of that promise takes');
       releaseInit();
 
       // start() comes back once the renderer is ready, after the display has given it up
@@ -810,6 +867,7 @@ describe('Display — the contract after dispose()', function () {
         error = /** @type {Error} */ (err);
       }
 
+      assert.exists(error, 'start() with a dispose() while it waits');
       expect(error, 'start() with a dispose() while it waits').to.be.an.instanceOf(Error);
       expect(error.message).to.contain('Display#start()');
       expect(error.message).to.contain('disposed');
@@ -848,12 +906,13 @@ describe('Display — the contract after dispose()', function () {
       host = makeContainer();
       display = new Display(host);
 
+      /** @type {(value?: unknown) => void} */
       let enterCallback;
       const callbackEntered = new Promise((resolve) => {
         enterCallback = resolve;
       });
 
-      /** @type {(value?: unknown) => void} */
+      /** @type {((value?: unknown) => void) | undefined} */
       let releaseCallback;
       const callbackReleased = new Promise((resolve) => {
         releaseCallback = resolve;
@@ -884,11 +943,13 @@ describe('Display — the contract after dispose()', function () {
       // start() is suspended in foreign code here, which is exactly where a component teardown
       // reaches a display that is still loading its assets
       display.dispose();
+      assert.exists(releaseCallback, 'the resolve of callbackReleased, which the executor of that promise takes');
       releaseCallback();
 
       await started;
 
       expect(outcome, 'start() with a dispose() inside its callback').to.equal('rejected');
+      assert.exists(rejection, 'the rejection of start()');
       expect(rejection.message).to.contain('Display#start()');
       expect(rejection.message).to.contain('disposed');
       expect(display.isRunning, 'isRunning').to.equal(false);
@@ -923,6 +984,7 @@ describe('Display — the contract after dispose()', function () {
         error = /** @type {Error} */ (err);
       }
 
+      assert.exists(error, 'nextFrame() called after dispose()');
       expect(error, 'nextFrame() called after dispose()').to.be.an.instanceOf(Error);
       expect(error.message).to.contain('Display#nextFrame()');
       expect(error.message).to.contain('disposed');
@@ -941,7 +1003,10 @@ describe('Display — the contract after dispose()', function () {
         disposeEvents += 1;
       });
 
-      expect(() => display.dispose(), 'the second call').to.not.throw();
+      expect(() => {
+        assert.exists(display, 'the display of the test');
+        display.dispose();
+      }, 'the second call').to.not.throw();
       expect(disposeEvents, 'OnDisplayDispose after the first dispose()').to.equal(0);
     });
   });

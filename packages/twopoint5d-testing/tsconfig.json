@@ -1,10 +1,8 @@
-// The tests are JavaScript. Under the strictness of the root config nearly every fixture
-// variable would need a cast, and those casts find nothing. So `noImplicitAny` and
-// `strictNullChecks` are off; unknown members and wrong argument shapes stay errors,
-// which is what the check is for. `types: ["mocha"]` keeps Node globals out
-// of code that runs in the browser.
-// docs/architecture.md (§6) holds what `strictNullChecks` reports when it is switched on.
-// `test/helpers/` is checked once more under tsconfig.helpers.json, with `noImplicitAny` on.
+// The tests are JavaScript, checked with `checkJs` against the types of the built library.
+// This config checks every file under test/ with `noImplicitAny` and `strictNullChecks` off;
+// tsconfig.strict.json checks all of them but test/sprites-*.test.js and test/stage-*.test.js
+// once more with both on. `types: ["mocha"]` keeps Node globals out of code that runs in the
+// browser.
 {
   "extends": "../../tsconfig.json",
   "compilerOptions": {

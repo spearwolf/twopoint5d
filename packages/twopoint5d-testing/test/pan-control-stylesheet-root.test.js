@@ -4,6 +4,10 @@ import {PanControl2D, Stylesheets} from '@spearwolf/twopoint5d';
 // the rules of the cursor style `cursor` in the stylesheet of `root`: the class name
 // carries a postfix, so a rule is known by its prefix and by the cursor it carries — a
 // rule of another cursor that an earlier test left behind is not one of them
+/**
+ * @param {ShadowRoot | undefined} root
+ * @param {string} cursor
+ */
 function cursorRules(root, cursor) {
   return /** @type {CSSStyleRule[]} */ (Array.from(Stylesheets.getSheet(root).cssRules)).filter(
     (rule) => rule.selectorText?.startsWith('.PanControl2D-') && rule.style.cursor === cursor,

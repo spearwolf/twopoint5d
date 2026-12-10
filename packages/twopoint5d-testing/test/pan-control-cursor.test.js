@@ -1,7 +1,7 @@
 import {on} from '@spearwolf/eventize';
 import {expect} from 'chai';
 import {OnPanControl2DRestoreCursor, PanControl2D, Stylesheets} from '@spearwolf/twopoint5d';
-import {pointer, makeState} from './helpers/fixtures.js';
+import {pointer, makeState, valueAt} from './helpers/fixtures.js';
 
 function makeTarget() {
   const el = document.createElement('div');
@@ -18,6 +18,7 @@ describe('PanControl2D — the cursor each control shows while panning', () => {
   /** @type {HTMLElement[]} */
   let targets = [];
 
+  /** @param {string} cursorPanStyle */
   function makeControl(cursorPanStyle) {
     const target = makeTarget();
     targets.push(target);
@@ -118,6 +119,10 @@ describe('PanControl2D — the cursor rules it keeps in the stylesheet', () => {
     return host.attachShadow({mode: 'open'});
   }
 
+  /**
+   * @param {ShadowRoot} root
+   * @param {string} cursorPanStyle
+   */
   function makeControl(root, cursorPanStyle) {
     const target = document.createElement('div');
     target.style.width = '100px';
@@ -133,6 +138,7 @@ describe('PanControl2D — the cursor rules it keeps in the stylesheet', () => {
     return {control, target};
   }
 
+  /** @param {ShadowRoot} root */
   function cursorRules(root) {
     return /** @type {CSSStyleRule[]} */ (Array.from(Stylesheets.getSheet(root).cssRules)).filter((rule) =>
       rule.selectorText?.startsWith('.PanControl2D-'),
@@ -156,7 +162,7 @@ describe('PanControl2D — the cursor rules it keeps in the stylesheet', () => {
     control.cursorPanStyle = 'crosshair';
 
     expect(cursorRules(root).length, 'cursor rules in the sheet').to.equal(1);
-    expect(cursorRules(root)[0].style.cursor, 'the cursor of the rule').to.equal('crosshair');
+    expect(valueAt(cursorRules(root), 0).style.cursor, 'the cursor of the rule').to.equal('crosshair');
   });
 
   it('a rule two controls show stays until the last of them is disposed', () => {

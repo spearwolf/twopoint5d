@@ -1,4 +1,4 @@
-import {expect} from 'chai';
+import {assert, expect} from 'chai';
 import {
   FrameBasedAnimations,
   TextureAtlas,
@@ -8,6 +8,8 @@ import {
   TileSet,
 } from '@spearwolf/twopoint5d';
 import {Texture} from 'three/webgpu';
+
+/** @import {AnyTextureResource} from '@spearwolf/twopoint5d' */
 
 // Real assets shipped with the lookbook app — reachable because
 // web-test-runner is configured with rootDir at the monorepo root.
@@ -22,13 +24,24 @@ const FIRE_ATLAS_URL = `${ASSET_BASE}/fire-particles.json`;
 // No GPU upload is required because `on()` resolves before any rendering.
 const stubRenderer = /** @type {any} */ ({getMaxAnisotropy: () => 16});
 
-/** Serve a TextureStoreData object via a transient Blob URL. */
+/**
+ * Serve a TextureStoreData object via a transient Blob URL.
+ *
+ * @param {object} data
+ */
 function makeCatalogUrl(data) {
   const blob = new Blob([JSON.stringify(data)], {type: 'application/json'});
   return URL.createObjectURL(blob);
 }
 
-/** Resolve with the first truthy value `cb` returns; reject when `cb` throws or when the deadline elapses first. */
+/**
+ * Resolve with the first truthy value `cb` returns; reject when `cb` throws or when the deadline elapses first.
+ *
+ * @template T
+ * @param {() => T} cb
+ * @param {{timeout?: number, interval?: number}} [options]
+ * @returns {Promise<NonNullable<T>>}
+ */
 function waitUntil(cb, {timeout = 4000, interval = 10} = {}) {
   return new Promise((resolve, reject) => {
     const start = performance.now();
@@ -77,9 +90,9 @@ const CATALOG = {
 };
 
 describe('TextureStore.on() — black-box workflow', function () {
-  /** @type {TextureStore | undefined} */
+  /** @type {TextureStore} */
   let store;
-  /** @type {string | undefined} */
+  /** @type {string} */
   let catalogUrl;
 
   beforeEach(() => {
@@ -94,12 +107,11 @@ describe('TextureStore.on() — black-box workflow', function () {
       // ignore
     }
     if (catalogUrl) URL.revokeObjectURL(catalogUrl);
-    catalogUrl = undefined;
-    store = undefined;
   });
 
   describe('plain image resource', () => {
     it('on(id, "imageCoords") delivers TextureCoords after load', async () => {
+      /** @type {TextureCoords | undefined} */
       let received;
       const unsubscribe = store.on('plain', 'imageCoords', (coords) => {
         received = coords;
@@ -119,6 +131,7 @@ describe('TextureStore.on() — black-box workflow', function () {
     });
 
     it('on(id, "texture") delivers a Texture after load', async () => {
+      /** @type {Texture | undefined} */
       let received;
       const unsubscribe = store.on('plain', 'texture', (texture) => {
         received = texture;
@@ -145,6 +158,7 @@ describe('TextureStore.on() — black-box workflow', function () {
 
       await waitUntil(() => tuple);
       expect(tuple).to.be.an('array').with.length(2);
+      assert.exists(tuple, 'the tuple of the callback');
       const [texture, coords] = tuple;
       expect(texture).to.be.instanceOf(Texture);
       expect(coords).to.be.instanceOf(TextureCoords);
@@ -157,12 +171,14 @@ describe('TextureStore.on() — black-box workflow', function () {
       await store.loadAsync(catalogUrl);
 
       // wait until the underlying resource has finished loading via a primary subscription
+      /** @type {Texture | undefined} */
       let primaryTexture;
       const unsubPrimary = store.on('plain', 'texture', (t) => {
         primaryTexture = t;
       });
       await waitUntil(() => primaryTexture);
 
+      /** @type {Texture | undefined} */
       let lateTexture;
       const unsubLate = store.on('plain', 'texture', (t) => {
         lateTexture = t;
@@ -176,6 +192,7 @@ describe('TextureStore.on() — black-box workflow', function () {
 
     it('unsubscribe() stops further callbacks and is idempotent', async () => {
       let calls = 0;
+      /** @type {Texture | undefined} */
       let firstTexture;
       const unsubscribe = store.on('plain', 'texture', (texture) => {
         calls++;
@@ -192,6 +209,7 @@ describe('TextureStore.on() — black-box workflow', function () {
       // the subscriber that stays on proves the re-parse delivered a new texture; the event
       // reaches every listener in one synchronous emit, so the unsubscribed callback has had its
       // chance by then
+      /** @type {Texture[]} */
       const controlTextures = [];
       const unsubscribeControl = store.on('plain', 'texture', (texture) => controlTextures.push(texture));
 
@@ -210,6 +228,7 @@ describe('TextureStore.on() — black-box workflow', function () {
     });
 
     it('multiple independent subscribers each receive the same value', async () => {
+      /** @type {[string, Texture][]} */
       const received = [];
       const u1 = store.on('plain', 'texture', (t) => received.push(['a', t]));
       const u2 = store.on('plain', 'texture', (t) => received.push(['b', t]));
@@ -229,6 +248,7 @@ describe('TextureStore.on() — black-box workflow', function () {
 
   describe('tileset resource', () => {
     it('on(id, "tileSet") delivers a TileSet derived from imageCoords + options', async () => {
+      /** @type {TileSet | undefined} */
       let tileSet;
       const unsub = store.on('sheet', 'tileSet', (ts) => {
         tileSet = ts;
@@ -246,6 +266,7 @@ describe('TextureStore.on() — black-box workflow', function () {
     });
 
     it('on(id, "atlas") on a tileset resource yields the tileset\'s atlas', async () => {
+      /** @type {TextureAtlas | undefined} */
       let atlas;
       const unsub = store.on('sheet', 'atlas', (a) => {
         atlas = a;
@@ -260,6 +281,7 @@ describe('TextureStore.on() — black-box workflow', function () {
     });
 
     it('on(id, "frameBasedAnimations") delivers a FrameBasedAnimations with the catalog animations', async () => {
+      /** @type {FrameBasedAnimations | undefined} */
       let fba;
       const unsub = store.on('sheet', 'frameBasedAnimations', (anims) => {
         fba = anims;
@@ -286,6 +308,7 @@ describe('TextureStore.on() — black-box workflow', function () {
       await store.loadAsync(catalogUrl);
 
       await waitUntil(() => payload);
+      assert.exists(payload, 'the tuple of the callback');
       const [texture, tileSet, fba] = payload;
       expect(texture).to.be.instanceOf(Texture);
       expect(tileSet).to.be.instanceOf(TileSet);
@@ -298,6 +321,7 @@ describe('TextureStore.on() — black-box workflow', function () {
 
   describe('atlas resource (atlasUrl)', () => {
     it('on(id, "atlas") delivers a TextureAtlas with the expected frame names', async () => {
+      /** @type {TextureAtlas | undefined} */
       let atlas;
       const unsub = store.on('balls', 'atlas', (a) => {
         atlas = a;
@@ -314,6 +338,7 @@ describe('TextureStore.on() — black-box workflow', function () {
     });
 
     it('on(id, "texture") on an atlas resource delivers a Texture once the override image is loaded', async () => {
+      /** @type {Texture | undefined} */
       let texture;
       const unsub = store.on('balls', 'texture', (t) => {
         texture = t;
@@ -328,6 +353,7 @@ describe('TextureStore.on() — black-box workflow', function () {
     });
 
     it('on(id, "frameBasedAnimations") (frameNameQuery) delivers atlas-based animations', async () => {
+      /** @type {FrameBasedAnimations | undefined} */
       let fba;
       const unsub = store.on('fire', 'frameBasedAnimations', (anims) => {
         fba = anims;
@@ -360,6 +386,7 @@ describe('TextureStore.on() — black-box workflow', function () {
       await store.loadAsync(catalogUrl);
 
       await waitUntil(() => payload);
+      assert.exists(payload, 'the tuple of the callback');
       const [texture, atlas] = payload;
       expect(texture).to.be.instanceOf(Texture);
       expect(atlas).to.be.instanceOf(TextureAtlas);
@@ -376,16 +403,23 @@ describe('TextureStore.on() — black-box workflow', function () {
       await store.loadAsync(catalogUrl);
 
       // wait until all four resources are present
+      /** @typedef {'plain' | 'sheet' | 'balls' | 'fire'} Id */
+      /** @type {Partial<Record<Id, AnyTextureResource>>} */
       const resourceById = {};
+      /** @param {Id} id */
       const collect = (id) => {
         store.onResource(id, (r) => {
           resourceById[id] = r;
         });
       };
-      ['plain', 'sheet', 'balls', 'fire'].forEach(collect);
+      /** @type {const} */ (['plain', 'sheet', 'balls', 'fire']).forEach(collect);
 
       await waitUntil(() => Object.keys(resourceById).length === 4);
 
+      assert.exists(resourceById.plain, 'the resource plain');
+      assert.exists(resourceById.sheet, 'the resource sheet');
+      assert.exists(resourceById.balls, 'the resource balls');
+      assert.exists(resourceById.fire, 'the resource fire');
       expect(resourceById.plain.refCount).to.equal(1, 'plain bumped by on() subscription');
       expect(resourceById.sheet.refCount).to.equal(0);
       expect(resourceById.balls.refCount).to.equal(0);
@@ -401,7 +435,9 @@ describe('TextureStore.on() — black-box workflow', function () {
     });
 
     it('accepts the TextureResourceSubtypes constants interchangeably with string literals', async () => {
+      /** @type {Texture | undefined} */
       let viaLiteral;
+      /** @type {Texture | undefined} */
       let viaConst;
       const u1 = store.on('plain', 'texture', (t) => {
         viaLiteral = t;
@@ -421,6 +457,7 @@ describe('TextureStore.on() — black-box workflow', function () {
 
   describe('order independence: subscribe before vs. after parse()', () => {
     it('subscriber attached before parse() receives the value', async () => {
+      /** @type {Texture | undefined} */
       let received;
       const unsub = store.on('plain', 'texture', (t) => {
         received = t;
@@ -440,6 +477,7 @@ describe('TextureStore.on() — black-box workflow', function () {
         defaultTextureClasses: [],
         items: {plain: {imageUrl: IMG_URL}},
       });
+      /** @type {Texture | undefined} */
       let received;
       const unsub = store.on('plain', 'texture', (t) => {
         received = t;

@@ -302,8 +302,14 @@ explicit instruction.
   The browser tests share their fixtures through
   `packages/twopoint5d-testing/test/helpers/fixtures.js`; a helper that a second test
   file needs goes there, not into both. A helper there carries JSDoc types for its
-  parameters, because `tsconfig.helpers.json` checks the directory with `noImplicitAny`,
-  and a test reads a target back through `readTargetPixels()`.
+  parameters, because `tsconfig.strict.json` checks the directory with `noImplicitAny`
+  and `strictNullChecks`, and a test reads a target back through `readTargetPixels()`.
+  Every browser test file but `test/sprites-*.test.js` and `test/stage-*.test.js` passes
+  both flags (`tsconfig.strict.json`), and a new file falls under them by itself: a fixture
+  variable that a `beforeEach` assigns carries its type at the declaration, without
+  `undefined`, and the `afterEach` does not reset it; a value that may be missing is
+  narrowed through chai's `assert.exists()`; an index into pixels or texels is read through
+  `valueAt()` of the fixtures; no cast that only takes `undefined` away.
   A browser test that asserts what the canvas shows on the screen — the picture a frame
   that drew nothing has left there — reads it through `pageScreenshot()` of the fixtures,
   a screenshot Playwright takes of the page: `drawImage()`, `readPixels()` and a

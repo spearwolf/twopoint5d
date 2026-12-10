@@ -1,16 +1,21 @@
-import {expect} from 'chai';
+import {assert, expect} from 'chai';
 import {Display, getContentAreaSize, OnDisplayResize} from '@spearwolf/twopoint5d';
 import {on, off} from '@spearwolf/eventize';
-import {makeContainer, disposeDisplay} from './helpers/fixtures.js';
+import {makeContainer, disposeDisplay, valueAt} from './helpers/fixtures.js';
 
+/** @import {DisplayEventProps} from '@spearwolf/twopoint5d' */
+
+/** @param {Display} display */
 function nextFrame(display) {
   return display.nextFrame();
 }
 
 // console.warn is swapped for a collector around the code under test; only warnings about
 // resize-to or the resolution limit count, three.js warns on its own in some engines
+/** @param {string} match */
 function collectWarnings(match) {
   const original = console.warn;
+  /** @type {unknown[][]} */
   const warnings = [];
   console.warn = (...args) => {
     if (typeof args[0] === 'string' && args[0].includes(match)) {
@@ -22,15 +27,20 @@ function collectWarnings(match) {
 
 // devicePixelRatio is an own accessor of window, and a property defined over it shadows the
 // browser's value until the original descriptor goes back
+/** @param {number} value */
 function emulateDevicePixelRatio(value) {
   const own = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
   Object.defineProperty(window, 'devicePixelRatio', {configurable: true, get: () => value});
   return () => {
     if (own) Object.defineProperty(window, 'devicePixelRatio', own);
-    else delete window.devicePixelRatio;
+    else Reflect.deleteProperty(window, 'devicePixelRatio');
   };
 }
 
+/**
+ * @param {Node} root
+ * @param {{id: string, width: number, height: number}} options
+ */
 function makeSizeRef(root, {id, width, height}) {
   const el = document.createElement('div');
   el.id = id;
@@ -45,6 +55,7 @@ function makeSizeRef(root, {id, width, height}) {
 
 // a box of 200 × 100 CSS pixels inside 10 pixels of padding and a border of 5, laid out at the top
 // left of the page; `transform` goes onto it as it is
+/** @param {string} transform */
 function makeBorderedBox(transform) {
   const el = document.createElement('div');
   el.style.position = 'absolute';
@@ -259,8 +270,9 @@ describe('Display — resize behavior', () => {
     await display.start();
     await nextFrame(display); // settle initial frame
 
+    /** @type {{width: number, height: number, frameNo: number}[]} */
     const observed = [];
-    const onResize = (props) => {
+    const onResize = (/** @type {DisplayEventProps} */ props) => {
       observed.push({width: props.width, height: props.height, frameNo: props.frameNo});
     };
     on(display, OnDisplayResize, onResize);
@@ -280,8 +292,8 @@ describe('Display — resize behavior', () => {
 
       const fresh = observed.slice(baseline);
       expect(fresh.length, 'one emit after size change').to.equal(1);
-      expect(fresh[0].width).to.equal(320);
-      expect(fresh[0].height).to.equal(240);
+      expect(valueAt(fresh, 0).width).to.equal(320);
+      expect(valueAt(fresh, 0).height).to.equal(240);
     } finally {
       off(display, OnDisplayResize, onResize);
     }
@@ -394,7 +406,7 @@ describe('Display — resize behavior', () => {
     expect(display.height).to.equal(Display.MaxResolution);
 
     expect(warnings.length, 'warnings about the resolution limit').to.equal(1);
-    expect(warnings[0][0]).to.contain(`(${oversized}x${oversized} was requested)`);
+    expect(valueAt(warnings, 0)[0]).to.contain(`(${oversized}x${oversized} was requested)`);
   });
 
   it('clamps the drawing buffer to Display.MaxResolution in device pixels at a device pixel ratio of 2', async () => {
@@ -481,7 +493,8 @@ describe('Display — resize behavior', () => {
       await display.start();
 
       // the second frame measures what the first wrote, through the observer
-      const zoomTo = async (pixelZoom) => {
+      const zoomTo = async (/** @type {number} */ pixelZoom) => {
+        assert.exists(display, 'the display of the test');
         display.pixelZoom = pixelZoom;
         await nextFrame(display);
         await nextFrame(display);
@@ -635,7 +648,7 @@ describe('Display — resize behavior', () => {
     display = new Display(host);
 
     const emitsByFrame = new Map();
-    const onResize = (props) => {
+    const onResize = (/** @type {DisplayEventProps} */ props) => {
       emitsByFrame.set(props.frameNo, (emitsByFrame.get(props.frameNo) ?? 0) + 1);
     };
     on(display, OnDisplayResize, onResize);
@@ -663,8 +676,9 @@ describe('Display — resize behavior', () => {
     host.style.width = '480px';
     host.style.height = '320px';
 
+    /** @type {{frameNo: number, width: number, height: number}[]} */
     const emits = [];
-    const onResize = (props) => {
+    const onResize = (/** @type {DisplayEventProps} */ props) => {
       emits.push({frameNo: props.frameNo, width: props.width, height: props.height});
     };
     on(display, OnDisplayResize, onResize);
@@ -675,8 +689,8 @@ describe('Display — resize behavior', () => {
 
       const frame1Emits = emits.filter((e) => e.frameNo === 1);
       expect(frame1Emits.length, 'exactly one OnDisplayResize on frame 1').to.equal(1);
-      expect(frame1Emits[0].width).to.equal(480);
-      expect(frame1Emits[0].height).to.equal(320);
+      expect(valueAt(frame1Emits, 0).width).to.equal(480);
+      expect(valueAt(frame1Emits, 0).height).to.equal(320);
     } finally {
       off(display, OnDisplayResize, onResize);
     }
