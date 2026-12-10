@@ -2,6 +2,7 @@
 // browser, apart from the run itself so a spec can import them.
 import {fileURLToPath} from 'node:url';
 import {parseArgs} from 'node:util';
+import {CAPTURE_FLAGS, readCaptureFlags} from './captureFlags.mjs';
 
 export const stillsDir = fileURLToPath(new URL('../../apps/lookbook/public/images/landing/', import.meta.url));
 export const landingPage = fileURLToPath(new URL('../../apps/lookbook/src/pages/index.astro', import.meta.url));
@@ -14,46 +15,21 @@ export const STILL_SCALE = 2;
 // Chromium writes a WebP of quality 100 lossless: pixel art keeps every pixel, and its few colours
 // pack smaller than a lossy one would
 export const STILL_QUALITY = 100;
-export const DEFAULT_TIMEOUT_MS = 30_000;
 
 /**
  * @param {string[]} argv the arguments after the script name
  * @returns {{only: string[] | undefined, url: string | undefined, headed: boolean, timeoutMs: number}}
  */
 export function parseStillsArgs(argv) {
-  const {values} = parseArgs({
-    args: argv,
-    options: {
-      only: {type: 'string'},
-      url: {type: 'string'},
-      headed: {type: 'boolean', default: false},
-      timeout: {type: 'string'},
-    },
-    strict: true,
-    allowPositionals: false,
-  });
-
-  const timeoutMs = values.timeout === undefined ? DEFAULT_TIMEOUT_MS : Number(values.timeout);
-  if (!Number.isInteger(timeoutMs) || timeoutMs <= 0) {
-    throw new Error(`--timeout: expected a positive whole number of milliseconds, got ${JSON.stringify(values.timeout)}`);
-  }
-  const only = values.only
-    ?.split(',')
-    .map((name) => name.trim())
-    .filter(Boolean);
-  const unknown = only?.filter((name) => !(/** @type {readonly string[]} */ (STILLS).includes(name))) ?? [];
+  const {values} = parseArgs({args: argv, options: CAPTURE_FLAGS, strict: true, allowPositionals: false});
+  const flags = readCaptureFlags(values);
+  const unknown = flags.only?.filter((name) => !(/** @type {readonly string[]} */ (STILLS).includes(name))) ?? [];
   if (unknown.length > 0) {
     throw new Error(
       `--only: no still ${unknown.map((name) => JSON.stringify(name)).join(', ')}; the stills are ${STILLS.join(', ')}`,
     );
   }
-
-  return {
-    only,
-    url: values.url?.replace(/\/+$/, ''),
-    headed: values.headed ?? false,
-    timeoutMs,
-  };
+  return flags;
 }
 
 /**

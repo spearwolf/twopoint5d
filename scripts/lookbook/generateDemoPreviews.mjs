@@ -5,10 +5,7 @@
 //
 // Exit: 0 every preview written, 1 a demo failed, 2 no WebGPU adapter without
 // `--allow-webgl2`, or the run could not start.
-import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import {chromium} from 'playwright';
 import {
   EVENT_GENERATE_PREVIEW,
   PREVIEW_HEIGHT,
@@ -23,7 +20,7 @@ import {
   summarizeRun,
 } from './demoPreviewConfig.mjs';
 import {listLookbookDemos, previewDir} from './lookbookDemos.mjs';
-import {startPreviewServer} from './previewServer.mjs';
+import {firstLine, withPreviewBrowser, writeAtomically} from './previewBrowser.mjs';
 import {webpSize} from './webpSize.mjs';
 
 /** @typedef {import('./demoPreviewConfig.mjs').DemoResult} DemoResult */
@@ -63,7 +60,6 @@ async function captureDemo(context, baseUrl, id, timeoutMs, strict) {
   let pageErrors = 0;
   let consoleErrors = 0;
   const target = path.join(previewDir, `${id}.webp`);
-  const temporary = `${target}.tmp`;
   const page = await context.newPage();
   page.on('pageerror', (error) => {
     pageErrors++;
@@ -96,14 +92,10 @@ async function captureDemo(context, baseUrl, id, timeoutMs, strict) {
     const refusal = refuseScreenshot({pageErrors, consoleErrors}, strict);
     if (refusal) throw new Error(refusal);
 
-    fs.writeFileSync(temporary, bytes);
-    fs.renameSync(temporary, target);
+    writeAtomically(target, bytes);
     return {id, ok: true, trigger: detail?.trigger, seconds: seconds(), kilobytes: bytes.length / 1024, problems};
   } catch (error) {
-    fs.rmSync(temporary, {force: true});
-    // the first line: Playwright appends its call log to a timeout
-    const message = (error instanceof Error ? error.message : String(error)).split('\n')[0] ?? '';
-    return {id, ok: false, seconds: seconds(), problems: [...problems, message]};
+    return {id, ok: false, seconds: seconds(), problems: [...problems, firstLine(error)]};
   } finally {
     await page.close();
   }
@@ -129,24 +121,7 @@ async function main() {
     options.only,
   );
 
-  /** @type {{baseUrl: string, stop: () => void} | undefined} */
-  let server;
-  /** @type {import('playwright').Browser | undefined} */
-  let browser;
-  // process.exit() runs the exit hook of previewServer.mjs, which ends the server, the one
-  // still starting included; a closed terminal (SIGHUP) counts as well
-  const onSignal = (/** @type {NodeJS.Signals} */ signal) => {
-    process.exit(128 + os.constants.signals[signal]);
-  };
-  process.once('SIGINT', onSignal);
-  process.once('SIGTERM', onSignal);
-  process.once('SIGHUP', onSignal);
-
-  try {
-    server = options.url ? undefined : await startPreviewServer();
-    const baseUrl = options.url ?? /** @type {{baseUrl: string}} */ (server).baseUrl;
-
-    browser = await chromium.launch({headless: !options.headed, args: chromiumGpuArgs()});
+  return withPreviewBrowser({url: options.url, headed: options.headed, args: chromiumGpuArgs()}, async (browser, baseUrl) => {
     const context = await browser.newContext({
       viewport: {width: PREVIEW_WIDTH, height: PREVIEW_HEIGHT},
       deviceScaleFactor: 1,
@@ -173,10 +148,7 @@ async function main() {
     const {summary, exitCode} = summarizeRun(results);
     console.log(`\n${summary}`);
     return exitCode;
-  } finally {
-    await browser?.close();
-    server?.stop();
-  }
+  });
 }
 
 main().then(

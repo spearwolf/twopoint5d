@@ -93,16 +93,43 @@ describe('checkPeerDependenciesOnly.mjs', () => {
     assert.equal(status, 0, stderr);
   });
 
-  it('stops with a message when package.json is not JSON: exit code 1, no stack trace', () => {
+  it('stops with a message when package.json is not JSON: exit code 2, no stack trace', () => {
     const {status, stderr} = run('{');
-    assert.equal(status, 1, stderr);
+    assert.equal(status, 2, stderr);
     assert.match(stderr, /cannot read .*package\.json: /);
     assert.doesNotMatch(stderr, /^\s+at /m);
   });
 
-  it('stops with a usage message when the argument is missing: exit code 1', () => {
+  it('stops with a message when package.json is not an object: exit code 2, no stack trace', () => {
+    const {status, stderr} = run('null');
+    assert.equal(status, 2, stderr);
+    assert.match(stderr, /package\.json: /);
+    assert.doesNotMatch(stderr, /^\s+at /m);
+  });
+
+  // root reads a directory whatever its mode, so the case only holds for other users
+  it('stops with a message when a directory below the package cannot be read: exit code 2, no stack trace', {
+    skip: process.getuid?.() === 0,
+  }, () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'checkPeerDependenciesOnly-'));
+    dirs.push(dir);
+    fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({peerDependencies: {three: '~0.185.1'}}));
+    const locked = path.join(dir, 'lib');
+    fs.mkdirSync(locked);
+    fs.chmodSync(locked, 0o000);
+    try {
+      const {status, stderr} = spawnSync(process.execPath, [script, dir], {encoding: 'utf8'});
+      assert.equal(status, 2, stderr);
+      assert.match(stderr, /^checkPeerDependenciesOnly: cannot read /);
+      assert.doesNotMatch(stderr, /^\s+at /m);
+    } finally {
+      fs.chmodSync(locked, 0o755);
+    }
+  });
+
+  it('stops with a usage message when the argument is missing: exit code 2', () => {
     const result = spawnSync(process.execPath, [script], {encoding: 'utf8'});
-    assert.equal(result.status, 1, result.stderr);
+    assert.equal(result.status, 2, result.stderr);
     assert.match(result.stderr, /^usage: /);
   });
 });

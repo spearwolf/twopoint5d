@@ -148,11 +148,14 @@ without `.githooks/` no hook runs at all, the `pre-push` of LFS included.
   Biome's support for `.astro` files is still experimental, and its formatting of them
   is not always stable in one go: when `biome ci` still finds a difference right after
   `pnpm format`, a second `pnpm format` settles it. `noFloatingPromises` and
-  `noMisusedPromises` hold `packages/*/src`, specs included. Both are still in Biome's
+  `noMisusedPromises` hold every file Biome lints. Both are still in Biome's
   nursery and read the types Biome infers itself, not those of the TypeScript checker,
-  so they see less than a type-aware ESLint rule did; and Biome runs that inference only
-  for a rule switched on at the top of the config, which is why they are on globally and
-  an override takes them off outside `packages/*/src`. `noExplicitAny` holds the
+  so they see less than a rule that read the TypeScript checker's types would; and Biome
+  runs that inference only for a rule switched on at the top of the config, which is why
+  they are switched on there, for every file. The one exception are the code samples of
+  the Probierstube (`apps/lookbook/src/try/code-samples/`), the code its panel writes for a
+  visitor: they start the display with a bare `display.start();`, as the guides do, and an
+  override takes `noFloatingPromises` off for them. `noExplicitAny` holds the
   published library code, not the specs, benches and `src/testing/`.
   `noNonNullAssertion` stays off: `arr[i]!` is the idiom under
   `noUncheckedIndexedAccess`, see the comment beside the rule in `biome.jsonc`. The
@@ -462,8 +465,10 @@ and an argument with any character besides letters, digits and `_ @ . / -` is re
 every platform. Every failure — a manifest that is unreadable, has no `name` or `version`
 or carries a specifier the build refuses, one of those three files that is missing, an npm
 that is missing or fails — ends with one line and exit code 1, and what `npm publish`
-itself prints goes straight to the console. Never publish from `packages/twopoint5d/` and
-never run these scripts without being asked to.
+itself prints goes straight to the console. It exits 0 when `npm publish` succeeds, a
+`--dry-run` included, and when it publishes nothing: for a `-dev` version and for one the
+registry lists already. Never publish from `packages/twopoint5d/` and never run these
+scripts without being asked to.
 
 `.github/workflows/deploy.yml` runs after every successful CI run on `main`, in four
 jobs. Each works on `github.event.workflow_run.head_sha`, the commit that CI run tested:
@@ -653,10 +658,11 @@ submitted to it and, under WebGPU, the page has drawn two more animation frames 
 wait two seconds at most, the first one with a warning on the console when it runs out.
 Firefox 155 under WebGPU needs the frames to keep drawing for the tests that follow.
 
-The helpers of the publish pipeline, the CI cache server, the code block check, the
-Nameable-Types check and the preview generator of the lookbook run under `node --test`
-(`pnpm test:scripts`), and eight more specs share that run. The Nx project `scripts` has
-no `test` target, so `pnpm test` leaves all of them out. The eight are:
+The helpers of the publish pipeline, the CI cache server, the lock of the local gate,
+the code block check, the Nameable-Types check and the preview generator of the
+lookbook run under `node --test` (`pnpm test:scripts`), and eight more specs share
+that run. The Nx project `scripts` has no `test` target, so `pnpm test` leaves all of
+them out. The eight are:
 
 - `scripts/lookbook/rainbowLineScript.test.mjs` holds `apps/lookbook/public/js/` to the
   script `@spearwolf/astro-rainbow-line` loads at runtime. Nothing in the repo
@@ -690,6 +696,7 @@ Eight specs start a script itself, as a child process: `makePackageJson.mjs` in 
 project directory, `checkPeerDependenciesOnly.mjs` against a throwaway manifest,
 `checkNameableTypes.mjs` against throwaway declaration files,
 `scripts/ci/nxCacheServer.mjs` with a command line it refuses,
+a `--dir` it cannot create and a port it cannot listen on,
 `scripts/ci/runExclusive.mjs` around Node one-liners and a throwaway lock,
 `scripts/ci/auditInstalledDependencies.mjs` against throwaway reports,
 `scripts/ci/installGitHooks.mjs` in throwaway repositories and

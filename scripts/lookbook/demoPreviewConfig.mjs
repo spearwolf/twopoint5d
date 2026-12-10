@@ -1,6 +1,7 @@
 // The constants, the flags and the helpers of `pnpm lookbook:generate-previews` that need no
 // browser, apart from the run itself so a spec can import them.
 import {parseArgs} from 'node:util';
+import {CAPTURE_FLAGS, readCaptureFlags} from './captureFlags.mjs';
 
 // the lookbook cannot hand a TypeScript constant to a Node script; demoPreviewConfig.test.mjs
 // holds this one equal to EVENT_GENERATE_PREVIEW in apps/lookbook/src/components/constants.ts
@@ -11,8 +12,6 @@ export const EVENT_GENERATE_PREVIEW = 'lookbook.generatePreview';
 export const PREVIEW_WIDTH = 1000;
 export const PREVIEW_HEIGHT = 700;
 export const PREVIEW_QUALITY = 85;
-
-export const DEFAULT_TIMEOUT_MS = 30_000;
 
 /**
  * The launch arguments that give Playwright's Chromium a WebGPU adapter. On Linux the headless
@@ -39,33 +38,14 @@ export function parsePreviewArgs(argv) {
   const {values} = parseArgs({
     args: argv,
     options: {
-      only: {type: 'string'},
-      url: {type: 'string'},
-      headed: {type: 'boolean', default: false},
-      timeout: {type: 'string'},
+      ...CAPTURE_FLAGS,
       strict: {type: 'boolean', default: false},
       'allow-webgl2': {type: 'boolean', default: false},
     },
     strict: true,
     allowPositionals: false,
   });
-
-  const timeoutMs = values.timeout === undefined ? DEFAULT_TIMEOUT_MS : Number(values.timeout);
-  if (!Number.isInteger(timeoutMs) || timeoutMs <= 0) {
-    throw new Error(`--timeout: expected a positive whole number of milliseconds, got ${JSON.stringify(values.timeout)}`);
-  }
-
-  return {
-    only: values.only
-      ?.split(',')
-      .map((id) => id.trim())
-      .filter(Boolean),
-    url: values.url?.replace(/\/+$/, ''),
-    headed: values.headed ?? false,
-    timeoutMs,
-    strict: values.strict ?? false,
-    allowWebgl2: values['allow-webgl2'] ?? false,
-  };
+  return {...readCaptureFlags(values), strict: values.strict ?? false, allowWebgl2: values['allow-webgl2'] ?? false};
 }
 
 /**

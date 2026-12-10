@@ -4,8 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import {describe, it} from 'node:test';
 import {fileURLToPath} from 'node:url';
+import {DEFAULT_TIMEOUT_MS} from './captureFlags.mjs';
 import {
-  DEFAULT_TIMEOUT_MS,
   EVENT_GENERATE_PREVIEW,
   PREVIEW_HEIGHT,
   PREVIEW_WIDTH,

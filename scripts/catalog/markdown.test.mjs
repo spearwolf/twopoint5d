@@ -90,6 +90,16 @@ describe('markdownLinkTargets', () => {
     const markdown = 'A lone ` backtick.\n\nSee [y](gone.md), and another ` one.\n';
     assert.deepEqual(markdownLinkTargets(markdown), ['gone.md']);
   });
+
+  it('reads a fence in a nested list item as CommonMark does: a link inside it is code', () => {
+    const markdown = ['- a', '  - b', '', '    ~~~md', '    [inside](../src/a.ts)', '    ~~~', '', '[after](b.md)'].join('\n');
+    assert.deepEqual(markdownLinkTargets(markdown), ['b.md']);
+  });
+
+  it('ends a fenced block with its list item, so a link after the item counts', () => {
+    const markdown = ['- item', '', '  ```sh', '  code', '[after](c.md)'].join('\n');
+    assert.deepEqual(markdownLinkTargets(markdown), ['c.md']);
+  });
 });
 
 describe('markdownReferenceDefinitions', () => {

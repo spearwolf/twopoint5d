@@ -128,12 +128,12 @@
         "noUnusedVariables": "error",
         "noUnusedImports": "error"
       },
-      // a promise nobody awaits or catches loses its rejection, in a spec, a browser test or the
-      // library alike; both rules read the types Biome infers for the expressions — in the
-      // browser tests from the declarations of the built library they import. They hold
-      // packages/*/src and packages/twopoint5d-testing/test; an override below takes them off
-      // everywhere else. Biome runs its type inference only for a rule switched on up here, not
-      // for one an override switches on.
+      // a promise nobody awaits or catches loses its rejection — in the library, a spec, a
+      // browser test, a script or the lookbook alike; both rules read the types Biome infers for
+      // the expressions, in the browser tests from the declarations of the built library they
+      // import. Biome runs that inference only for a rule switched on up here, not for one an
+      // override switches on — so they stay here, for every file; the Probierstube's code samples
+      // below are the one exception.
       "nursery": {
         "noFloatingPromises": "error",
         "noMisusedPromises": "error"
@@ -167,8 +167,11 @@
       }
     },
     {
-      "includes": ["**", "!packages/*/src/**", "!packages/twopoint5d-testing/test/**"],
-      "linter": {"rules": {"nursery": {"noFloatingPromises": "off", "noMisusedPromises": "off"}}}
+      // the code the Probierstube's panel writes for a visitor to copy, held to it by
+      // tryCode.spec.ts: it starts the display with a bare `display.start();`, as every guide
+      // does, so the visitor reads the same line in both places
+      "includes": ["apps/lookbook/src/try/code-samples/**"],
+      "linter": {"rules": {"nursery": {"noFloatingPromises": "off"}}}
     },
     {
       // the Node scripts report on stdout and stderr, and the browser tests log what a

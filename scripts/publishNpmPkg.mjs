@@ -1,3 +1,7 @@
+// Exit: 0 when `npm publish` succeeds, a --dry-run included, and when it publishes
+// nothing because the version is a development one (-dev) or the registry lists it
+// already; 1 whenever it fails, whatever the cause.
+
 import {execFile, execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';

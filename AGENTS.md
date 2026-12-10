@@ -76,33 +76,36 @@ All from the repo root. Node `^24.16.0 || >=26.3.0` (no 25.x), pnpm `>=10.22.0` 
   summary. Not part of `pnpm run ci` nor of the CI workflow: timings are not held to a
   limit
 - `pnpm test:scripts` — `node --test` over the helpers of the publish pipeline, the CI
-  cache server, the audit filter of the deploy, the docs' code block check, the
-  Nameable-Types check and the lookbook's preview generator (`scripts/**/*.test.mjs`),
-  plus specs that start `makePackageJson.mjs`, `checkPeerDependenciesOnly.mjs`,
-  `checkNameableTypes.mjs`, `nxCacheServer.mjs`, `runExclusive.mjs`,
-  `auditInstalledDependencies.mjs`, `installGitHooks.mjs` and `compareBenchResults.mjs` as
-  child processes, one that holds the hooks under `.githooks/`, one that holds the coverage
-  thresholds of the library to the directories under its `src/`, one that checks the lookbook's
-  vendored `rainbow-line` script, one that holds the tags and routes of the lookbook's
-  demo metadata to the library's exports and the tags of what a page constructs, one that holds the lookbook's pages and URLs to a
-  site served from the root and the origin of the site's config to the one the package links
-  (`siteBase.test.mjs`), one that holds the links and tables of the guides, one
-  that asks Nx whether the site's build sees every guide and catalog file it reads, one that asks
-  Nx whether the lookbook's test and coverage targets see the out-of-app files its site modules import, one that holds the
-  feature catalog under `packages/twopoint5d/catalog/` to the library's exports, the
-  lookbook demos, the guides and the changelog, one that holds its hand-rolled patterns off
-  the code of the guides, one that builds the capability map from the
-  catalog, one that rewrites the links of the guides that leave the shipped set, one that
-  writes the agent package into a directory, one that holds the skill's links to its folder,
-  the site's absolute URLs and the catalog, one that asks Nx whether the library's build sees
-  every file the agent package is made of, one that asks Nx whether the site's build sees the
-  README and the changelog the URL contract reads, one that holds the preview images of the
-  lookbook to its demos, ids and card size, one that holds the stills of the landing page to the size of their
-  `<img>`, one that holds the view-transition names of the lookbook's navbar to its
-  two pages and the stylesheets to those names, one that asks Nx whether every tracked
+  cache server, the lock of the local gate, the audit filter of the deploy, the docs' code
+  block check, the Nameable-Types check and the lookbook's preview generator
+  (`scripts/**/*.test.mjs`), plus specs that start `makePackageJson.mjs`,
+  `checkPeerDependenciesOnly.mjs`, `checkNameableTypes.mjs`, `nxCacheServer.mjs`,
+  `runExclusive.mjs`, `auditInstalledDependencies.mjs`, `installGitHooks.mjs` and
+  `compareBenchResults.mjs` as child processes, one that holds the hooks under
+  `.githooks/`, one that holds the coverage thresholds of the library to the directories
+  under its `src/`, one that checks the lookbook's vendored `rainbow-line` script, one
+  that holds the tags and routes of the lookbook's demo metadata to the library's exports
+  and the tags of what a page constructs, one that holds the lookbook's pages and URLs to
+  a site served from the root and the origin of the site's config to the one the package
+  links (`siteBase.test.mjs`), one that holds the links and tables of the guides, one that
+  asks Nx whether the site's build sees every guide and catalog file it reads, one that
+  asks Nx whether the lookbook's test and coverage targets see the out-of-app files its
+  site modules import, one that holds the feature catalog under
+  `packages/twopoint5d/catalog/` to the library's exports, the lookbook demos, the guides
+  and the changelog, one that holds its hand-rolled patterns off the code of the guides,
+  one that builds the capability map from the catalog, one that rewrites the links of the
+  guides that leave the shipped set, one that writes the agent package into a directory,
+  one that holds the skill's links to its folder, the site's absolute URLs and the
+  catalog, one that asks Nx whether the library's build sees every file the agent package
+  is made of, one that asks Nx whether the site's build sees the README and the changelog
+  the URL contract reads, one that holds the preview images of the lookbook to its demos,
+  ids and card size, one that holds the stills of the landing page to the size of their
+  `<img>`, one that holds the view-transition names of the lookbook's navbar to its two
+  pages and the stylesheets to those names, one that asks Nx whether every tracked
   Markdown file is an input of the docs' type check, one that asks Nx whether every
   tracked file under the library's `src/` is an input of its Vitest targets, and one that
-  holds the publish script to Node's built-ins; the Nx project `scripts` has no `test` target, so `pnpm test` leaves them out
+  holds the publish script to Node's built-ins; the Nx project `scripts` has no `test`
+  target, so `pnpm test` leaves them out
 - one Vitest file: `pnpm nx test twopoint5d -- src/path/to/file.spec.ts`, in the lookbook
   `pnpm nx test lookbook -- src/demos/utils/checkJson.spec.ts`
 - `pnpm typecheck` — the library *including* its specs, which `pnpm build` skips, plus
@@ -268,6 +271,17 @@ explicit instruction.
   `scripts/publishNpmPkg.mjs` and `scripts/publishNpmPkg/` import nothing but Node's
   built-ins (`node:`) and each other, because the publish job of the deploy installs
   nothing; `builtinImportsOnly.test.mjs` fails on anything else.
+- **Exit codes of the scripts.** A check or generator under `scripts/` exits 0 when it is
+  done with nothing to report, 1 when it ran and found something — an offence, an item
+  that failed — and names it in its output, and 2 when it could not run: an argument
+  missing or wrong, an input it cannot read, a tool that fails. Its header comment lists
+  its codes. Six scripts keep codes of their own, and their header comments say so.
+  `runExclusive.mjs` passes on the exit code of its command, `installGitHooks.mjs`
+  always exits 0 and `briefingEval/countHandRolled.mjs` exits 0 with or without hits. The
+  steps of the build and the publish — `makePackageJson.mjs`, `makeAgentPackage.mjs`,
+  `publishNpmPkg.mjs` — exit 1 whenever they fail, whatever the cause;
+  `publishNpmPkg.mjs` exits 0 as well when it publishes nothing, because the version is
+  a development one (`-dev`) or the registry has it already.
 - **`dispose()` and ownership** follow [the resource lifecycle
   rules](packages/twopoint5d/docs/resource-lifecycle.md). They are binding, not
   advisory.
@@ -327,7 +341,9 @@ explicit instruction.
   fails the check, because quotes are not unwrapped and the block would go unchecked.
   A fence counts where CommonMark sees one: indented at most three columns past
   the start of its line or past the content of its list item; a line indented
-  further is code of an indented block and opens no block.
+  further is code of an indented block and opens no block. The checks of the guides —
+  anchors, links, tables, the changelog — and the link rewrite of the agent package read
+  fences the same way (`scripts/shared/markdownFences.mjs`).
 - **One gate per checkout.** Two runs side by side in one checkout — of `pnpm run ci`, of
   `clean`, of a build — delete the `dist/` the other is reading. Nx then records the run
   that broke as failed beside a passing run of the same hash and reports a flaky task

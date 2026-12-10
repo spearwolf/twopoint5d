@@ -2,34 +2,20 @@
 // and an editor, so it links files that the package does not ship (`../src/…`, the other docs).
 // Those go to the file on GitHub at the release tag; a link into the shipped set stays relative.
 import path from 'node:path';
+import {markdownLines} from '../shared/markdownFences.mjs';
 
 const GITHUB_BLOB = 'https://github.com/spearwolf/twopoint5d/blob/';
 
 /**
- * The fence rules of `forEachLineOutsideFences()` in `catalog/markdown.mjs`, but the lines are
- * kept: the rewrite has to give back everything it does not change.
+ * The lines of `markdownLines()`, but with their line endings kept: the rewrite has to give back
+ * everything it does not change.
  * @param {string} markdown
  * @returns {{text: string, fenced: boolean}[]} every line with its line ending, and whether it belongs to a fenced block
  */
 function splitLines(markdown) {
-  /** @type {{text: string, fenced: boolean}[]} */
-  const lines = [];
-  /** @type {string | undefined} */
-  let fence;
-  for (const text of markdown.split(/(?<=\n)/)) {
-    const line = text.replace(/\r?\n$/, '');
-    const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
-    if (fence) {
-      lines.push({text, fenced: true});
-      if (marker && marker[0] === fence[0] && marker.length >= fence.length && /^ {0,3}[`~]+\s*$/.test(line)) fence = undefined;
-    } else if (marker) {
-      fence = marker;
-      lines.push({text, fenced: true});
-    } else {
-      lines.push({text, fenced: false});
-    }
-  }
-  return lines;
+  const texts = markdown.split(/(?<=\n)/);
+  const read = markdownLines(texts.map((text) => text.replace(/\r?\n$/, '')));
+  return texts.map((text, index) => ({text, fenced: read[index]?.kind !== 'text'}));
 }
 
 /**

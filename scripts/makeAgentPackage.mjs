@@ -1,3 +1,5 @@
+// Exit: 0 when the agent package is in dist/; 1 whenever it fails, whatever the cause.
+
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';

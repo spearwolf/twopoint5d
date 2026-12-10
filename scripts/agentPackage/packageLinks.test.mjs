@@ -33,6 +33,11 @@ test('a link in a fenced block or a code span stays', () => {
   );
 });
 
+test('a link in a fenced block of a nested list item stays', () => {
+  const markdown = '- a\n  - b\n\n    ~~~md\n    [x](../src/a.ts)\n    ~~~\n';
+  assert.equal(rewrite(markdown), markdown);
+});
+
 test('a title survives', () => {
   assert.equal(rewrite('[x](../src/a.ts "The title")'), `[x](${GITHUB}packages/twopoint5d/src/a.ts "The title")`);
 });

@@ -10,7 +10,8 @@
 // and no `bundleDependencies`, and no `.js`, `.cjs`, `.mjs`, `.d.ts`, `.d.cts` or `.d.mts`
 // file below <package-dir> (`node_modules` aside) imports anything but its peers, relative
 // paths and `#` subpaths.
-// 1: it declares some, it imports one, a file cannot be read, or the argument is missing.
+// 1: it declares some, or it imports one.
+// 2: the argument is missing, or a file cannot be read.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,7 +21,7 @@ import {findUndeclaredImports} from './checkPeerDependenciesOnly/findUndeclaredI
 const [packageDir] = process.argv.slice(2);
 if (packageDir == null) {
   console.error('usage: node scripts/checkPeerDependenciesOnly.mjs <package-dir>');
-  process.exit(1);
+  process.exit(2);
 }
 
 const manifestPath = path.join(packageDir, 'package.json');
@@ -31,7 +32,12 @@ try {
   console.error(
     `checkPeerDependenciesOnly: cannot read ${manifestPath}: ${error instanceof Error ? error.message : String(error)}`,
   );
-  process.exit(1);
+  process.exit(2);
+}
+// JSON.parse() answers any JSON value; a manifest is an object
+if (typeof manifest !== 'object' || manifest === null || Array.isArray(manifest)) {
+  console.error(`checkPeerDependenciesOnly: cannot read ${manifestPath}: it holds no JSON object`);
+  process.exit(2);
 }
 
 const found = findRuntimeDependencies(manifest);
@@ -41,8 +47,16 @@ for (const {section, name} of found) {
   );
 }
 
-const sources = fs
-  .readdirSync(packageDir, {recursive: true, encoding: 'utf8'})
+let files;
+try {
+  files = fs.readdirSync(packageDir, {recursive: true, encoding: 'utf8'});
+} catch (error) {
+  console.error(
+    `checkPeerDependenciesOnly: cannot read ${packageDir}: ${error instanceof Error ? error.message : String(error)}`,
+  );
+  process.exit(2);
+}
+const sources = files
   .filter((file) => /\.(c?js|mjs|d\.[cm]?ts)$/.test(file) && !file.split(path.sep).includes('node_modules'))
   .sort()
   .map((file) => {
@@ -53,7 +67,7 @@ const sources = fs
       console.error(
         `checkPeerDependenciesOnly: cannot read ${filePath}: ${error instanceof Error ? error.message : String(error)}`,
       );
-      process.exit(1);
+      process.exit(2);
     }
   });
 

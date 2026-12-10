@@ -15,6 +15,7 @@ describe('resolveDependencies', () => {
     writeManifest('self', {name: '@scope/self', version: '9.9.9'});
     writeManifest('noversion', {name: '@scope/noversion'});
     writeManifest('badversion', {name: '@scope/badversion', version: 'banana'});
+    writeManifest('clash', {name: '@scope/clash', version: '5.6.7'});
     fs.mkdirSync(path.join(dir, 'packages', 'broken'), {recursive: true});
     fs.writeFileSync(path.join(dir, 'packages', 'broken', 'package.json'), '{');
   });
@@ -97,6 +98,12 @@ describe('resolveDependencies', () => {
         assert.deepEqual(resolve({[name]: specifier}, {}), {[name]: specifier});
       }
     }
+  });
+
+  it('a dependency whose unscoped name matches a directory under packages/ that holds another package stays as it is', () => {
+    assert.deepEqual(resolve({'@other/clash': 'workspace:*'}, {}), {'@other/clash': 'workspace:*'});
+    assert.deepEqual(resolve({'@other/clash': 'workspace:~'}, {}), {'@other/clash': 'workspace:~'});
+    assert.deepEqual(resolve({'@other/clash': '*'}, {}, {'@other/clash': '^1.0.0'}), {'@other/clash': '*'});
   });
 
   it('an aliased workspace: dependency stays as it is', () => {

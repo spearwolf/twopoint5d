@@ -107,14 +107,22 @@ export function resolvePackageVersion(
 
   if (fs.existsSync(pkgJsonPath)) {
     // the package under packages/ is the one pnpm links, so its manifest is the only
-    // source of the version; without a readable one the specifier stays and the manifest
-    // check refuses it, and sharedDependencies does not stand in for it
+    // source of the version; without a readable one — and a manifest there that carries
+    // another name counts as unreadable — the specifier stays and the manifest check
+    // refuses it, and sharedDependencies does not stand in for it
     let pkgJson;
     try {
       pkgJson = JSON.parse(fs.readFileSync(pkgJsonPath, 'utf8'));
     } catch (error) {
       console.warn(
         `makePackageJson: cannot read ${pkgJsonPath}, the workspace package ${pkgName} that ${referencedFrom} names: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return undefined;
+    }
+
+    if (pkgJson?.name !== pkgName) {
+      console.warn(
+        `makePackageJson: ${pkgJsonPath} is the package ${JSON.stringify(pkgJson?.name)}, not ${pkgName}, which ${referencedFrom} names as ${specifier}`,
       );
       return undefined;
     }

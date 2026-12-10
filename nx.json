@@ -77,7 +77,8 @@
       "!{workspaceRoot}/scripts/agentPackage/*.test.mjs",
       "{workspaceRoot}/scripts/catalog/readCatalog.mjs",
       "{workspaceRoot}/scripts/catalog/markdown.mjs",
-      "{workspaceRoot}/scripts/shared/guideFiles.mjs"
+      "{workspaceRoot}/scripts/shared/guideFiles.mjs",
+      "{workspaceRoot}/scripts/shared/markdownFences.mjs"
     ],
     "vitestDefaults": [
       "{projectRoot}/vite.config.js",

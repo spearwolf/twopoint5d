@@ -18,12 +18,19 @@ const KNOWN_FIELDS = new Set([...STRING_FIELDS, ...LIST_FIELDS, 'combinesWith', 
 // An id the atlas routes serve as it is written: Astro slugs the entry id, so `fooBar` would be served at `foobar`.
 const KEBAB_CASE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-/** @param {unknown} value @returns {value is any} */
+/** @param {unknown} value @returns {value is Record<string, unknown>} */
 const isRecord = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 /** @param {unknown} value @returns {value is string} */
 const isString = (value) => typeof value === 'string';
 /** @param {unknown} value @returns {value is string[]} */
 const isStringList = (value) => Array.isArray(value) && value.every(isString);
+/**
+ * @template {string} F
+ * @param {unknown} value
+ * @param {readonly F[]} fields
+ * @returns {value is Record<F, string>}
+ */
+const hasStringFields = (value, fields) => isRecord(value) && fields.every((field) => isString(value[field]));
 
 /**
  * @param {unknown} data
@@ -47,7 +54,9 @@ function shapeOffences(data, file) {
   const {combinesWith, variants} = data;
   if (
     combinesWith !== undefined &&
-    !(Array.isArray(combinesWith) && combinesWith.every((item) => isRecord(item) && isString(item.id) && isString(item.why)))
+    !(
+      Array.isArray(combinesWith) && combinesWith.every((item) => isRecord(item) && isString(item['id']) && isString(item['why']))
+    )
   ) {
     offences.push(`${file}: combinesWith must be a list of {id, why}`);
   }
@@ -57,7 +66,10 @@ function shapeOffences(data, file) {
       Array.isArray(variants) &&
       variants.every(
         (item) =>
-          isRecord(item) && isString(item.name) && isString(item.description) && (item.demo === undefined || isString(item.demo)),
+          isRecord(item) &&
+          isString(item['name']) &&
+          isString(item['description']) &&
+          (item['demo'] === undefined || isString(item['demo'])),
       )
     )
   ) {
@@ -81,11 +93,12 @@ function shapeOffences(data, file) {
  * The items of a vocabulary file that are records with string fields of the given names. A
  * file or an item of another shape is an offence; an item with its first field a string still
  * counts by it in `named`, so one broken title reports no entry that uses its id.
+ * @template {string} F
  * @param {unknown} list
  * @param {string} label the file, or the file and its key
- * @param {string[]} fields the first is the name the item is known by
+ * @param {[F, ...F[]]} fields the first is the name the item is known by
  * @param {string[]} offences
- * @returns {{valid: any[], named: string[]}} `valid` holds records with every field a string
+ * @returns {{valid: Record<F, string>[], named: string[]}} `valid` holds records with every field a string
  */
 function vocabularyItems(list, label, fields, offences) {
   const shape = `{${fields.join(', ')}}`;
@@ -93,13 +106,14 @@ function vocabularyItems(list, label, fields, offences) {
     offences.push(`${label} must be a list of ${shape}`);
     return {valid: [], named: []};
   }
-  /** @type {any[]} */
+  /** @type {Record<F, string>[]} */
   const valid = [];
   /** @type {string[]} */
   const named = [];
   list.forEach((item, index) => {
-    if (isRecord(item) && isString(item[fields[0] ?? ''])) named.push(item[fields[0] ?? '']);
-    if (isRecord(item) && fields.every((field) => isString(item[field]))) valid.push(item);
+    const name = isRecord(item) ? item[fields[0]] : undefined;
+    if (isString(name)) named.push(name);
+    if (hasStringFields(item, fields)) valid.push(item);
     else offences.push(`${label} item ${index + 1} must be ${shape}`);
   });
   return {valid, named};
@@ -178,6 +192,7 @@ export function checkCatalog(input) {
       for (const id of kindIds[key]) if (!KEBAB_CASE.test(id)) offences.push(`kinds.yaml: ${key} kind ${id} is not kebab-case`);
     }
   }
+  /** @type {Set<string>} */
   const entryIds = new Set();
 
   /** @type {{file: string, dir: string, data: EntryData, lead: string, sections: string[], body: string}[]} */
@@ -185,7 +200,8 @@ export function checkCatalog(input) {
   for (const entry of entries) {
     const shape = shapeOffences(entry.data, entry.file);
     if (shape.length > 0) offences.push(...shape);
-    else valid.push(/** @type {any} */ (entry));
+    // shapeOffences() found nothing, so the frontmatter has the shape of `EntryData`
+    else valid.push({...entry, data: /** @type {EntryData} */ (entry.data)});
   }
   /** @type {Map<string, string>} first claimer per export / per id */
   const claimedBy = new Map();
@@ -209,8 +225,8 @@ export function checkCatalog(input) {
       if (isStringList(data[key])) for (const kind of data[key]) usedKinds.add(`${key} ${kind}`);
     }
     if (isString(data['id']) && Array.isArray(data['combinesWith'])) {
-      const named = combinedWith.get(data['id']) ?? new Set();
-      for (const item of data['combinesWith']) if (isRecord(item) && isString(item.id)) named.add(item.id);
+      const named = combinedWith.get(data['id']) ?? /** @type {Set<string>} */ (new Set());
+      for (const item of data['combinesWith']) if (isRecord(item) && isString(item['id'])) named.add(item['id']);
       combinedWith.set(data['id'], named);
     }
   }
@@ -313,7 +329,7 @@ export function checkCatalog(input) {
   const plumbingNames = new Set(plumbingItems.named);
   /** @type {Set<string>} */
   const listed = new Set();
-  for (const {name, reason} of /** @type {{name: string, reason: string}[]} */ (plumbingItems.valid)) {
+  for (const {name, reason} of plumbingItems.valid) {
     if (listed.has(name)) offences.push(`plumbing.yaml: ${name} is listed twice`);
     listed.add(name);
     if (!publishedNames.has(name)) offences.push(`plumbing.yaml: ${name} is not published by index.ts`);

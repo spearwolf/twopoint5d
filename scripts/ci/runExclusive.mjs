@@ -14,10 +14,9 @@
 // Exit: the exit code of <command>, or the signal it died of, raised again; 1 when a live
 // process holds <path>, when <command> cannot start, or when an argument is missing.
 
-import fs from 'node:fs';
-import path from 'node:path';
 import {spawn} from 'node:child_process';
 import {parseArgs} from 'node:util';
+import {acquireLock, releaseLock} from './runExclusive/lockFile.mjs';
 
 const USAGE = 'usage: node scripts/ci/runExclusive.mjs --lock <path> -- <command> [args…]';
 const FORWARDED_SIGNALS = /** @type {const} */ (['SIGTERM', 'SIGHUP']);
@@ -42,78 +41,8 @@ if (!values.lock || command === undefined) {
 }
 const lockPath = values.lock;
 
-/** @param {number} pid */
-function isAlive(pid) {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    // EPERM: the process lives, it only belongs to another user
-    return /** @type {NodeJS.ErrnoException} */ (error).code === 'EPERM';
-  }
-}
-
-/**
- * The owner written into the lock, `undefined` once the lock is gone, `null` for a file
- * that holds no owner.
- *
- * @returns {{pid: number, startedAt: string, command: string} | null | undefined}
- */
-function readOwner() {
-  let text;
-  try {
-    text = fs.readFileSync(lockPath, 'utf8');
-  } catch (error) {
-    if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT') return undefined;
-    throw error;
-  }
-  try {
-    const owner = JSON.parse(text);
-    if (Number.isInteger(owner?.pid) && owner.pid > 0) return owner;
-  } catch {
-    // no JSON: no owner either
-  }
-  return null;
-}
-
-/**
- * Takes the lock, or answers the live owner that holds it. The owner is written into a
- * file of its own first and linked to the lock after: link() fails on a lock that exists,
- * and the lock never shows a half-written owner, which a second run would take for none.
- * Taking over the lock of a dead owner is not atomic against a third run that takes it
- * over in the same moment.
- */
-function acquire() {
-  const owner = {pid: process.pid, startedAt: new Date().toISOString(), command: positionals.join(' ')};
-  const draft = `${lockPath}.${process.pid}`;
-  // the lock runs before Nx, which creates .nx only on its first run: a fresh clone or a
-  // new worktree has no such directory yet
-  fs.mkdirSync(path.dirname(lockPath), {recursive: true});
-  fs.writeFileSync(draft, `${JSON.stringify(owner)}\n`);
-  try {
-    for (let attempt = 0; attempt < 5; attempt++) {
-      try {
-        fs.linkSync(draft, lockPath);
-        return null;
-      } catch (error) {
-        if (/** @type {NodeJS.ErrnoException} */ (error).code !== 'EEXIST') throw error;
-      }
-      const holder = readOwner();
-      if (holder != null && isAlive(holder.pid)) return holder;
-      // its owner is gone, or the file never named one
-      if (holder !== undefined) fs.rmSync(lockPath, {force: true});
-    }
-    throw new Error(`runExclusive: cannot take ${lockPath}, it changes hands faster than it can be read`);
-  } finally {
-    fs.rmSync(draft, {force: true});
-  }
-}
-
-function release() {
-  if (readOwner()?.pid === process.pid) fs.rmSync(lockPath, {force: true});
-}
-
-const holder = acquire();
+const owner = {pid: process.pid, startedAt: new Date().toISOString(), command: positionals.join(' ')};
+const holder = acquireLock(lockPath, owner);
 if (holder !== null) {
   console.error(
     `runExclusive: ${lockPath} is held by process ${holder.pid} since ${holder.startedAt} (${holder.command}).` +
@@ -124,7 +53,7 @@ if (holder !== null) {
 }
 
 // a crash of this script must not leave a lock behind that names a live process
-process.on('exit', release);
+process.on('exit', () => releaseLock(lockPath, process.pid));
 
 const child = spawn(command, args, {stdio: 'inherit'});
 
@@ -143,7 +72,7 @@ child.on('error', (error) => {
 });
 
 child.on('exit', (code, signal) => {
-  release();
+  releaseLock(lockPath, process.pid);
   if (signal !== null) {
     // the listener of SIGINT included: a death by SIGINT would otherwise meet its no-op
     for (const handled of ['SIGINT', ...FORWARDED_SIGNALS]) process.removeAllListeners(handled);

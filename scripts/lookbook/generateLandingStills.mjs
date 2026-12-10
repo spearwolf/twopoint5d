@@ -3,11 +3,8 @@
 // See the "Landing page stills" section of apps/lookbook/README.md.
 //
 // Exit: 0 every still written, 1 a still failed, 2 the run could not start.
-import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
-import {chromium} from 'playwright';
 import {
   alphaBounds,
   centredBox,
@@ -18,7 +15,7 @@ import {
   STILLS,
   stillsDir,
 } from './landingStills.mjs';
-import {startPreviewServer} from './previewServer.mjs';
+import {firstLine, withPreviewBrowser, writeAtomically} from './previewBrowser.mjs';
 import {webpSize} from './webpSize.mjs';
 
 /** @typedef {import('playwright').Page} Page */
@@ -217,7 +214,8 @@ async function comic(page, timeoutMs) {
   const {alpha, width, height} = await captureAlpha(page, clip);
   const bounds = alphaBounds(alpha, width, height);
   const side = ((clip.width - COMIC_CRITTER) / 2) * (width / clip.width);
-  if (!bounds || bounds.left < side || bounds.right > width - side) {
+  if (!bounds) throw new Error('the comic critter drew nothing');
+  if (bounds.left < side || bounds.right > width - side) {
     throw new Error('something beside the comic critter shows in its box: a critter of the horde?');
   }
   return captureSteadiest(page, clip, COMIC_SAMPLES);
@@ -248,7 +246,6 @@ async function takeStill(browser, rootUrl, name, timeoutMs) {
   /** @type {string[]} */
   const problems = [];
   const target = path.join(stillsDir, `${name}.webp`);
-  const temporary = `${target}.tmp`;
   const context = await browser.newContext({viewport: view, deviceScaleFactor: STILL_SCALE, reducedMotion});
   try {
     const page = await context.newPage();
@@ -262,14 +259,10 @@ async function takeStill(browser, rootUrl, name, timeoutMs) {
     if (width % STILL_SCALE !== 0 || height % STILL_SCALE !== 0) {
       throw new Error(`the still is ${width}×${height}, no whole number of CSS pixels at ${STILL_SCALE} per CSS pixel`);
     }
-    fs.writeFileSync(temporary, bytes);
-    fs.renameSync(temporary, target);
+    writeAtomically(target, bytes);
     return {name, ok: true, width, height, kilobytes: bytes.length / 1024, problems};
   } catch (error) {
-    fs.rmSync(temporary, {force: true});
-    // the first line: Playwright appends its call log to a timeout
-    const message = (error instanceof Error ? error.message : String(error)).split('\n')[0] ?? '';
-    return {name, ok: false, problems: [...problems, message]};
+    return {name, ok: false, problems: [...problems, firstLine(error)]};
   } finally {
     await context.close();
   }
@@ -279,25 +272,9 @@ async function main() {
   const options = parseStillsArgs(process.argv.slice(2));
   const names = STILLS.filter((name) => !options.only || options.only.includes(name));
 
-  /** @type {{baseUrl: string, stop: () => void} | undefined} */
-  let server;
-  /** @type {import('playwright').Browser | undefined} */
-  let browser;
-  // process.exit() runs the exit hook of previewServer.mjs, which ends the server
-  const onSignal = (/** @type {NodeJS.Signals} */ signal) => {
-    process.exit(128 + os.constants.signals[signal]);
-  };
-  process.once('SIGINT', onSignal);
-  process.once('SIGTERM', onSignal);
-  process.once('SIGHUP', onSignal);
-
-  try {
-    server = options.url ? undefined : await startPreviewServer();
-    // the server answers the lookbook's URL; the landing page is the root of the site
-    const rootUrl = options.url ?? /** @type {{baseUrl: string}} */ (server).baseUrl.replace(/\/lookbook$/, '');
-    // the plain launch: the landing page draws with WebGL 2 where Chromium has no WebGPU adapter, and
-    // its pixel art looks the same under either
-    browser = await chromium.launch({headless: !options.headed});
+  // the plain launch: the landing page draws with WebGL 2 where Chromium has no WebGPU adapter, and
+  // its pixel art looks the same under either
+  return withPreviewBrowser({url: options.url, headed: options.headed, root: true}, async (browser, rootUrl) => {
     console.log(`landing page at ${rootUrl}/`);
     console.log(`${names.length} still(s) into ${path.relative(process.cwd(), stillsDir)}\n`);
 
@@ -312,10 +289,7 @@ async function main() {
     }
     console.log(`\n${names.length - failed} of ${names.length} written`);
     return failed > 0 ? 1 : 0;
-  } finally {
-    await browser?.close();
-    server?.stop();
-  }
+  });
 }
 
 main().then(
