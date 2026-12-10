@@ -26,7 +26,8 @@ export interface LayerBox {
   h: number;
 }
 
-function pairOf(subject: string, name: string, value: unknown): readonly [number, number] {
+/** Checks that `value` is a pair of finite numbers and answers a copy of it. @throws {TypeError} for any other value */
+export function pairOf(subject: string, name: string, value: unknown): readonly [number, number] {
   if (!Array.isArray(value) || value.length !== 2 || !isFiniteNumber(value[0]) || !isFiniteNumber(value[1])) {
     throw new TypeError(`${subject}: ${name} must be a pair of finite numbers, got ${describeValue(value)}`);
   }

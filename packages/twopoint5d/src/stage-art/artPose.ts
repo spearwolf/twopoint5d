@@ -59,6 +59,9 @@ export const ORDER_MAX = 1023;
 /** The slot of `field` in a pose, or -1 for a name that is no field of it. */
 export const poseSlotOf = (field: string): number => POSE_FIELDS.indexOf(field as keyof ArtPose);
 
+/** The bit of the pose slot `slot` in a mask of fields: `1 << slot`. */
+export const bit = (slot: number): number => 1 << slot;
+
 /**
  * Throws what `subject` refuses in a field of a pose: `Subject: name must be <why>, got <value>`.
  * The one place the messages of a refused field are built, for `set()` of a layer and for a track.

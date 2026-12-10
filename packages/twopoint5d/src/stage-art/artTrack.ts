@@ -5,6 +5,7 @@ import {applyEasingInPlace, type Easing, type EasingSpec, easingOf} from '../uti
 import {isRecord} from '../utils/isRecord.js';
 import {
   type ArtPose,
+  bit,
   checkPoseField,
   POSE_DEG,
   POSE_DEPTH,
@@ -53,8 +54,6 @@ export interface ArtTrack {
    */
   isMoving(seconds: number): boolean;
 }
-
-const bit = (slot: number): number => 1 << slot;
 
 // the fields of each track artTrack() built, as the bits of their pose slots
 const trackFields = new WeakMap<ArtTrack, number>();

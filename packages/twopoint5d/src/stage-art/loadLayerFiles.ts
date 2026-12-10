@@ -49,7 +49,8 @@ interface Decoded {
   picture: ImageBitmap | undefined;
 }
 
-const messageOf = (error: unknown): string => (error instanceof Error ? error.message : describeValue(error));
+/** The message of a thrown value: its message for an Error, else the value as describeValue() writes it. */
+export const messageOf = (error: unknown): string => (error instanceof Error ? error.message : describeValue(error));
 
 /**
  * One load of the files of a files source (stage-art-layers.md §4.2): every url fetched at once — one

@@ -10,7 +10,7 @@ import {isFiniteNumber} from '../utils/isFiniteNumber.js';
 import {isObject} from '../utils/isObject.js';
 import {isRecord} from '../utils/isRecord.js';
 import {isStringList} from '../utils/isStringList.js';
-import type {LayerBox} from './artLayout.js';
+import {type LayerBox, pairOf} from './artLayout.js';
 import {type ArtPose, checkPoseField, POSE_FIELDS, refuseUnknownPoseField} from './artPose.js';
 
 /**
@@ -96,6 +96,13 @@ export interface ArtLayerSpec {
   pxPerUnit?: number;
 }
 
+/** What reading a source gives an art: the canvas its layers were painted on — none for loose layers —, its layers and the problems. */
+export interface ArtRead {
+  canvas: {width: number; height: number} | undefined;
+  layers: ArtLayerSpec[];
+  problems: StageArtProblem[];
+}
+
 /** The options of an atlas source that pick and override its layers. */
 export interface ArtSourceOptions {
   only?: readonly string[];
@@ -110,12 +117,6 @@ const NO_TAGS: ReadonlyMap<string, ArtTagSpec> = new Map();
 const DECIMAL = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
 
 // --- checks ------------------------------------------------------------------------------------
-
-function assertPair(subject: string, name: string, value: unknown): void {
-  if (!Array.isArray(value) || value.length !== 2 || !isFiniteNumber(value[0]) || !isFiniteNumber(value[1])) {
-    throw new TypeError(`${subject}: ${name} must be a pair of finite numbers, got ${describeValue(value)}`);
-  }
-}
 
 function checkRest(subject: string, layer: string, rest: unknown): void {
   const where = `the rest of the layer ${describeValue(layer)}`;
@@ -147,14 +148,14 @@ function checkLayerOptions(subject: string, layer: string, options: unknown, loo
     }
   }
   const {pivot, depth, order, frames, rest, at, pxPerUnit} = options;
-  if (pivot !== undefined) assertPair(subject, `the pivot ${of}`, pivot);
+  if (pivot !== undefined) pairOf(subject, `the pivot ${of}`, pivot);
   if (depth !== undefined) assertFinite(depth, subject, `the depth ${of}`);
   if (order !== undefined) checkPoseField(subject, 'order', order, `the order ${of}`);
   if (frames !== undefined && !(frames instanceof RegExp) && !isStringList(frames)) {
     throw new TypeError(`${subject}: the frames ${of} must be a list of frame names or a RegExp, got ${describeValue(frames)}`);
   }
   if (rest !== undefined) checkRest(subject, layer, rest);
-  if (at !== undefined) assertPair(subject, `the at ${of}`, at);
+  if (at !== undefined) pairOf(subject, `the at ${of}`, at);
   if (pxPerUnit !== undefined) assertPositiveFinite(pxPerUnit, subject, `the pxPerUnit ${of}`);
 }
 
@@ -1009,11 +1010,7 @@ function readTrimmedAtlas(
  * and their order. What the source cannot give is a problem; what the options cannot take is refused
  * first, by {@link checkArtSourceOptions}.
  */
-export function readAtlasSource(
-  subject: string,
-  atlas: TextureAtlas<unknown>,
-  options: ArtSourceOptions = {},
-): {canvas: {width: number; height: number} | undefined; layers: ArtLayerSpec[]; problems: StageArtProblem[]} {
+export function readAtlasSource(subject: string, atlas: TextureAtlas<unknown>, options: ArtSourceOptions = {}): ArtRead {
   checkArtSourceOptions(subject, options);
   const problems: StageArtProblem[] = [];
   const meta = asepriteMetaOf(atlas);
@@ -1055,7 +1052,7 @@ export function readLayerFiles(
   results: readonly LayerFileResult[] | undefined,
   canvas: {width: number; height: number} | undefined,
   options: ArtSourceOptions = {},
-): {canvas: {width: number; height: number} | undefined; layers: ArtLayerSpec[]; problems: StageArtProblem[]} {
+): ArtRead {
   checkArtSourceOptions(subject, options);
   const problems: StageArtProblem[] = [];
   const names = files.map(frameNameOfFile);

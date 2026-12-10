@@ -777,6 +777,27 @@ describe('loading', () => {
     expect(art.names).toEqual([]);
   });
 
+  test.each([
+    ['only', {only: ['lamp']}],
+    ['layers', {layers: {}}],
+  ] as const)(
+    'a promise that resolves with loose layers while the options name %s is a problem of the source',
+    async (_, options) => {
+      const warn = silenceWarnings();
+      const source = {atlas: sceneAtlas(), texture: new Texture(), layers: [{name: 'lamp'}]};
+      const art = new StageArt(Promise.resolve(source), options);
+      await art.loaded;
+      expect(art.problems).toEqual([
+        {
+          layer: undefined,
+          reason: 'the source the promise resolved with names loose layers, and the options name only or layers',
+        },
+      ]);
+      expect(warn).toHaveBeenCalledOnce();
+      expect(art.mesh.getTexture('colorMap')).toBeUndefined();
+    },
+  );
+
   test('a frame set before the load beyond the frames of the layer is kept, a problem, and frame 0 shows', async () => {
     const warn = silenceWarnings();
     const {promise, resolve} = heldBack();
@@ -1058,6 +1079,20 @@ describe('following a store item', () => {
     store.dispose();
   });
 
+  test('a new texture while no layer is shown swaps the texture, and is no change', async () => {
+    const {store, art, resource} = await loadedArt();
+    for (const name of art.names) art.set(name, {visible: false});
+    art.takeChanged();
+    const textureBefore = resource.texture;
+
+    store.renderer = fakeRenderer();
+    await vi.waitFor(() => expect(art.mesh.getTexture('colorMap')).not.toBe(textureBefore));
+
+    expect(art.mesh.getTexture('colorMap')).toBe(resource.texture);
+    expect(art.takeChanged()).toBe(false);
+    store.dispose();
+  });
+
   test('a reloaded sheet the art cannot read leaves its layers, frames and texture as they were, with one problem of the source, until one it can read comes', async () => {
     const {warn, store, art, resource} = await loadedArt();
     art.set('box', {x: 60});
@@ -1240,6 +1275,17 @@ describe('dispose()', () => {
     await flush();
     expect(art.names).toEqual([]);
     expect(art.problems).toEqual([]);
+  });
+
+  test('a load that fails after it is dropped is no problem, and says nothing', async () => {
+    const warn = silenceWarnings();
+    const {promise, reject} = heldBack();
+    const art = new StageArt(promise);
+    art.dispose();
+    reject(new Error('gone'));
+    await flush();
+    expect(art.problems).toEqual([]);
+    expect(warn).not.toHaveBeenCalled();
   });
 
   test('a store lease that lands after it is released at once', async () => {

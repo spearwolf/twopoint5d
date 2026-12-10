@@ -82,7 +82,7 @@ Where the build left the first draft:
 - the art takes its first load of a store item through `store.acquireAsync()`, then follows the
   item with `store.on()` and lets the lease go: one hold while it lives (§5.5);
 - the module holds files beyond the draft's list — `ArtLayer.ts`, `artPose.ts`, `artOptions.ts`,
-  `loadLayerFiles.ts` and the fixtures —; `stage-art` imports `vertex-objects`, to write the
+  `loadArtSource.ts`, `loadLayerFiles.ts` and the fixtures —; `stage-art` imports `vertex-objects`, to write the
   rotation and the fade into their buffers without allocation, and from `stage` no
   `OrthographicProjection`; `DynamicAtlas` shares its shelf packing with a dry run, `packsInto()`;
   the allocation case of `animationFrameAt()` sits beside its module, in
@@ -918,13 +918,14 @@ files source (§5.1).
 
 ```text
 src/stage-art/
-  StageArt.ts            the class: poses, change detection, the stack, update(), loading and following a store item
+  StageArt.ts            the class: poses, change detection, the stack, update(), what a load and a reload write into the layers
   ArtLayer.ts            the handle of a layer
   artPose.ts             the fields of a pose, their slots in the pose buffer and their checks
   artOptions.ts          the options and the shapes of a source, and what new StageArt() refuses of them
   stageArtKind.ts        the kind and the internal order feature; a kind per list of features (§3.7)
   artLayout.ts           the mapping of §2.1, the turn into the plane of §5.6, the depth of §5.7
   artSources.ts          reading the sources into layers (§4), the frames prepared for the mesh (§5.1)
+  loadArtSource.ts       loading a promise, a store item or files, and following a store item (§5.5)
   loadLayerFiles.ts      fetching, decoding, trimming and packing the files of §4.2
   trimLayerImage.ts      the alpha box of a decoded file
   artTrack.ts            artTrack(), rampAt()

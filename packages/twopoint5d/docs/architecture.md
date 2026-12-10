@@ -389,10 +389,13 @@ that the sort reads, then the `features` of the caller; one sprite per layer, so
 call. `artSources.ts` reads the layers out of an atlas — a split-layer Aseprite sheet through the
 `meta` that `AsepriteJson.parse()` keeps for the atlas it fills (`asepriteMetaOf()`, internal to
 `texture/`), a trimmed atlas by the names of its frames, or a list of loose layers —, with the box,
-pivot, depth, frames and tags of each. `artLayout.ts` maps artwork pixels into the frame of the
-mesh, works out the depth compensation `k = (D + δ) / D` under a `ParallaxProjection`, and turns
-the mesh into the plane through `ProjectionPlane#applyRotation()`. `StageArt` keeps the pose of
-every layer in a `Float64Array`, writes a sprite only where a field changed — the rotation and the
+pivot, depth, frames and tags of each. `loadArtSource.ts` loads a source the art does not hold at
+once: it awaits a promise, takes the first value of a store item through a lease and then follows
+the item for its reloads, and has `loadLayerFiles.ts` fetch, decode, trim and pack a list of files;
+what it reads it hands to `StageArt`, which writes it into the layers. `artLayout.ts` maps artwork
+pixels into the frame of the mesh, works out the depth compensation `k = (D + δ) / D` under a
+`ParallaxProjection`, and turns the mesh into the plane through `ProjectionPlane#applyRotation()`.
+`StageArt` keeps the pose of every layer in a `Float64Array`, writes a sprite only where a field changed — the rotation and the
 fade straight into their buffers —, and sorts the stack in two stable passes of `sortBy()`,
 `artOrder` and then `z`. `ArtLayer` is the handle of a layer; `artTrack()` and `rampAt()` are pure
 functions of time over the shared easing of `utils/`, and `animationFrameAt()`, which
