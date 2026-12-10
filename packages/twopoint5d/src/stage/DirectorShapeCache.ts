@@ -617,10 +617,10 @@ export class DirectorShapeCache {
   }
 
   /**
-   * Compiles the material of `shape` through `RenderPipeline#render()` itself, with the one draw it
-   * makes turned into a `compileAsync()`: the pipeline sets up the renderer and its quad as for a
-   * frame — the output transform, no XR, the vertex node of the quad —, and the node build of the
-   * compile sees what the draw of a frame would see. `nestedTarget` stands for the pass target of a
+   * Compiles the material of `shape` through `RenderPipeline#render()` itself, with every draw it
+   * makes turned into a `compileAsync()`, all of which it waits for: the pipeline sets up the
+   * renderer and its quad as for a frame — the output transform, no XR, the vertex node of the
+   * quad —, and the node build of the compile sees what the draw of a frame would see. `nestedTarget` stands for the pass target of a
    * parent, which the director draws into on linear output; without it the director's own target
    * applies. Every texture node of the shape samples a placeholder of its own; the pass textures
    * that take their places later have their type, so they change a binding and no shader. The
@@ -632,11 +632,12 @@ export class DirectorShapeCache {
     pipeline.outputNode = shape.outputNode;
     pipeline.needsUpdate = true;
 
-    let compiled: Promise<void> | undefined;
+    // every draw of the pipeline, a pipeline of several passes included
+    const compiles: Promise<void>[] = [];
     const ownRender = Object.hasOwn(renderer, 'render');
     const render = renderer.render;
     renderer.render = ((scene, camera) => {
-      compiled = renderer.compileAsync(scene, camera);
+      compiles.push(renderer.compileAsync(scene, camera));
     }) as WebGPURenderer['render'];
     try {
       const target = nestedTarget ?? this.#director.outputRenderTarget ?? renderer.getRenderTarget();
@@ -647,11 +648,13 @@ export class DirectorShapeCache {
     }
     // three.js draws the quad of a RenderPipeline through renderer.render(); a draw that went another
     // way compiled nothing, and the first frame of the shape would build what precompile() promised
-    if (compiled === undefined) {
+    if (compiles.length === 0) {
       throw new Error(
         'StageDirector#precompile(): the render pipeline drew without calling renderer.render(), and nothing was compiled',
       );
     }
-    await compiled;
+    // Promise.all() handles every one of them: a compile that fails besides another leaves no
+    // unhandled rejection
+    await Promise.all(compiles);
   }
 }

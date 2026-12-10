@@ -217,6 +217,36 @@ describe('StageDirector shapes', () => {
     expect(effect.build).toHaveBeenCalledTimes(2);
   });
 
+  it('precompile() waits for every compileAsync() of a render pipeline that draws more than once, and rejects with the error of any of them', async () => {
+    // a pipeline of two passes, each drawn through renderer.render()
+    vi.spyOn(RenderPipeline.prototype, 'render').mockImplementation(function (this: RenderPipeline) {
+      this.renderer.render(undefined as never, undefined as never);
+      this.renderer.render(undefined as never, undefined as never);
+    });
+
+    let openFirst = () => {};
+    renderer.compileAsync.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          openFirst = resolve;
+        }),
+    );
+    let done = false;
+    const precompiled = director.precompile(renderer as any, [[spiedEffect('fadeIn')]]).then(() => {
+      done = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(done, 'while the first compile is open').toBe(false);
+    openFirst();
+    await precompiled;
+    expect(renderer.compileAsync).toHaveBeenCalledTimes(2);
+
+    const compileError = new Error('compile failed');
+    renderer.compileAsync.mockRejectedValueOnce(compileError);
+    await expect(director.precompile(renderer as any, [[spiedEffect('fadeOut')]])).rejects.toBe(compileError);
+    expect(renderer.compileAsync).toHaveBeenCalledTimes(4);
+  });
+
   it('dispose() goes on past an effect whose dispose() throws, and throws its error afterwards', () => {
     const error = new Error('dispose failed');
     const first = spiedEffect('first');

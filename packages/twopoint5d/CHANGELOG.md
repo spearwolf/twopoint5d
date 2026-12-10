@@ -22,6 +22,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - `AdaptiveResolution` judges only the frames a `FramePacer` on its display drew: a frame the pacer of a `StageDirector` with `drawing: 'on-demand'` — or a pacer built on the `Display` — skipped is no sample, counts toward no window and resets none; `gpu-time` samples every drawn frame and counts no silent frame for a skipped one, and `frame-pacing` judges the pace only of a frame drawn right after a drawn one, so idle frames do not push the scale up and the first draw after a silence is not late. Two pacers on one display count a frame as drawn when either drew; a display without a pacer, and one whose director has left it, is judged as before
+- `OnDisplayRenderFrame` and `OnDisplayResize` of a `Display`, and the frames of a `FrameLoop`, reach every listener and every target, also behind one that throws; the error comes out afterwards — out of `Display#renderFrame()` or `Display#resize()`, out of the animation frame of a frame loop —, a single one unchanged, several as an `AggregateError`, those of the resize first. A resize listener that throws holds up neither the `OnDisplayRenderFrame` of the frame nor the retained size, and an `AdaptiveResolution` on `Priority.Low` judges a frame in which a listener in front of it throws (see "A listener that throws" in `docs/display.md`). See the Migration Guide
+
+### Fixed
+
+- `AdaptiveResolution` counts a frame without a render call of the renderer as no measurement, where three answers the GPU time it measured last: a scene that stops drawing takes the controller over to `frame-pacing` after 60 frames, after it has measured as well, and only the measurement of a frame that drew brings it back to `gpu-time` (see "Adaptive resolution in detail" in `docs/display.md`)
+- `StageDirector#updateFrame()` keeps the errors of the listeners of `OnStageTransitionStart` and `OnStageTransitionEnd` of the frame where a layer's `updateFrame()` throws: the layer's comes first, theirs after it, as an `AggregateError`
+- a frame of a `StageDirector` in which a frame step and the draw both throw reports both, the step's first, as an `AggregateError`
+- `StageDirector#dispose()` goes on past a listener that throws as it lets go of a layer, and releases its shapes, its verify mode and its pacer
+- `StageDirector#precompile()` compiles every draw of a render pipeline that draws more than once and waits for all of them; a compile that fails rejects the call and leaves no unhandled rejection
+- the verify mode of a `StageDirector` forgets a layer that left the stack or was frozen, and checks it anew, warning again, once it comes back
+
+### Migration Guide
+
+#### Listeners of `OnDisplayRenderFrame` and `OnDisplayResize` that throw
+
+Every listener hears the event, and the errors come out after the last one. A `try` around `renderFrame()` or `resize()` that expects the error of a listener gets an `AggregateError` where several listeners throw:
+
+**Before**
+
+```ts
+try {
+  display.renderFrame();
+} catch (error) {
+  report(error);
+}
+```
+
+**After**
+
+```ts
+try {
+  display.renderFrame();
+} catch (error) {
+  for (const each of error instanceof AggregateError ? error.errors : [error]) report(each);
+}
+```
+
+A listener that counted on a throw in front of it to keep the listeners behind it from the frame checks that condition itself.
 
 ## [0.26.0] - 2026-12-09
 

@@ -1994,7 +1994,8 @@ cannot be named ahead: give it an effect of its own to compile it ahead.
 `precompile()` takes a `WebGPURenderer`, under either backend; a `WebGLRenderer` rejects the
 promise with a `TypeError`. A render pipeline that draws without going through `renderer.render()`
 compiles nothing: the call rejects with an `Error` that says so, and the next call builds that shape
-again. A director disposed while the call runs ends the work there, and the promise resolves — also
+again; one that draws more than once — a pipeline of several passes — compiles every draw, and the
+call waits for all of them. A director disposed while the call runs ends the work there, and the promise resolves — also
 when a compile it waits for fails after the dispose.
 
 The shapes cover the composition of the director. A layer builds its own materials and pipelines,
@@ -2161,7 +2162,8 @@ once per frame.
 after its delay; `OnStageTransitionEnd` in the frame or the call that ends it. Both carry
 `{director, transition}`; a change without a transition emits both at once. A listener that throws
 keeps neither the other listeners, the layers nor the change of the stack from happening; its
-error comes out of the call afterwards.
+error comes out of the call afterwards. A layer whose `updateFrame()` throws in that frame does not
+drop the errors of these listeners: its own comes first, theirs after it, as an `AggregateError`.
 
 A listener may change the stack — chain the next transition from the end of the last one, say. The
 call that ended the transition goes on with the stack as the listener left it. `show()`, `hide()`

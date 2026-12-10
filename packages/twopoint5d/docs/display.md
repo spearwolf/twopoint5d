@@ -1167,8 +1167,9 @@ Name your layers (`stage.name = 'level'`) and the warning points at the culprit.
   skipped by design while the steps move the picture, so no check runs while a `'steady'` report is
   pending: a change no one reported during a steady phase is checked only once the steady phase
   ends.
-- **Each layer warns once per director.** A second change of the same layer stays silent; another
-  layer warns.
+- **Each layer warns once while it stays live.** A second change of the same layer stays silent;
+  another layer warns. A layer that leaves the stack or is frozen and comes back is checked anew,
+  and may warn again.
 - **Not checked:** frozen layers, which show their last picture by design; mask stages, which draw
   into a mask and not into the picture; a layer with an `outputRenderTarget` of its own.
 - **A temporal post-process may warn falsely.** The check draws the layer's `postProcess` once more,
@@ -1415,10 +1416,12 @@ What to know about it:
   renderer handed to the constructor measures the GPU time where it was built with
   `trackTimestamp: true`, as in the example below. A renderer built without it, a WebGPU adapter
   without `timestamp-query` and a WebGL 2 without the timer extension — Android Chrome often hides
-  it — leave `frame-pacing`. So does a renderer that resolves no GPU time for 60 frames in a row —
-  a loading screen that draws nothing: the controller goes over to `frame-pacing` then, and
-  `gpuTime` answers `undefined`. It goes on asking that renderer for the GPU time, and the first
-  valid measurement brings it back to `gpu-time`; both changes let 30 frames settle.
+  it — leave `frame-pacing`. A frame without a render call of the renderer has no GPU time: three
+  answers the time it measured last for it. So a renderer that draws nothing or resolves no GPU
+  time for 60 frames in a row — a loading screen that draws nothing — takes the controller over to
+  `frame-pacing`, after it has measured as well, and `gpuTime` answers `undefined`. It goes on
+  asking that renderer for the GPU time, and the first measurement of a frame that drew brings it
+  back to `gpu-time`; both changes let 30 frames settle.
 
   A renderer the display built with `trackTimestamp: true` measures timestamps for its whole life:
   while the controller holds still under a `pixelZoom`, after `adaptive.enabled = false` and after
@@ -1499,6 +1502,15 @@ until the first gap is measured `'steady'` draws every frame.
 A `'steady'` that comes in after a still stretch draws with the next frame, and one that was
 answered once and never again still draws once: the last state of an animation that stopped
 reaches the canvas.
+
+### A listener that throws
+
+Every listener of `onRenderFrame()` and of `onResize()` hears its event, also behind one that
+throws — the controller of the adaptive resolution judges such a frame as well. A resize listener
+that throws holds up neither the frame nor the size: the new one is retained, and a listener that
+subscribes later gets it. The error comes out of `renderFrame()` or `resize()` after every listener
+has had the event, several of them as an `AggregateError`. Out of the frame loop the browser
+reports it on the console, and the other displays on the same renderer draw their frame.
 
 ### The canvas after `dispose()`
 

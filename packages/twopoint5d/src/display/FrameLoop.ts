@@ -1,4 +1,4 @@
-import {emit, type EventizedObject, eventize, off, on, type UnsubscribeFunc} from '@spearwolf/eventize';
+import {type EventizedObject, emitStrict, eventize, off, on, type UnsubscribeFunc} from '@spearwolf/eventize';
 import {assertFiniteAtLeast} from '../utils/assertFiniteAtLeast.js';
 
 interface ISetAnimationLoop {
@@ -104,7 +104,9 @@ class RAF {
 
     ++this.#frameNo;
 
-    emit(this, OnRAF, now, this.#frameNo, this.#measuredFps);
+    // every loop gets the frame, also behind one whose target throws; the next frame is asked for
+    // already — three asks before it calls back, the rAF path at the top
+    emitStrict(this, OnRAF, now, this.#frameNo, this.#measuredFps);
   };
 
   start() {
@@ -190,6 +192,11 @@ export interface FrameLoop extends EventizedObject {}
  *
  * The loops share one driver per renderer and one without; a driver runs as long as a loop on it
  * has a target. A `Display` builds one for itself.
+ *
+ * Every target hears its frame, also behind one that throws. The errors leave the animation frame
+ * after that — a single one unchanged, several as an `AggregateError` —, the browser reports them
+ * on the console, and the next frame comes all the same. The same holds for the loops on one
+ * driver.
  */
 export class FrameLoop {
   /**
@@ -416,8 +423,9 @@ export class FrameLoop {
     }
 
     // call FrameLoop subscribers. A new object per frame on purpose: a listener may keep the
-    // props, and an object used again would change under it
-    emit(this, OnFrame, {
+    // props, and an object used again would change under it. Every target gets the frame, also
+    // behind one that throws
+    emitStrict(this, OnFrame, {
       now: now / 1000,
       lastNow: (prevNow ?? now) / 1000,
       frameNo: this.#frameNo,

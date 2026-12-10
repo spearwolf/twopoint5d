@@ -119,6 +119,29 @@ describe('StageDirector verify mode', () => {
     expect(warn).toHaveBeenLastCalledWith(warning('hud'));
   });
 
+  it('a layer that left the stack and comes back is checked again, and warns again', async () => {
+    verifying([level, hud]);
+    frame();
+    await gpu.settle();
+    gpu.value.set('level', 50);
+    expect(frame()).toBe(false);
+    await gpu.settle();
+    expect(warn).toHaveBeenCalledTimes(1);
+
+    director.setStack([hud]);
+    expect(frame(), 'the change of the stack draws').toBe(true);
+    await gpu.settle();
+    director.setStack([level, hud]);
+    expect(frame(), 'the change of the stack draws').toBe(true);
+    await gpu.settle();
+
+    gpu.value.set('level', 90);
+    expect(frame()).toBe(false);
+    await gpu.settle();
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenLastCalledWith(warning('level'));
+  });
+
   it("a layer that moves under a 'steady' step warns nothing", async () => {
     // a screen at 120 Hz: 'steady' at 30 fps draws every 4th frame
     const onRenderFrame = host.onRenderFrame;

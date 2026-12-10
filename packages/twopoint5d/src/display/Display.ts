@@ -35,6 +35,7 @@ import {isWebGLRenderer} from './isWebGLRenderer.js';
 import {isWebGPURenderer} from './isWebGPURenderer.js';
 import {Stylesheets} from './Stylesheets.js';
 import {assertFiniteAtLeast} from '../utils/assertFiniteAtLeast.js';
+import {throwCollected} from '../utils/throwCollected.js';
 import type {
   CreateRendererParameters,
   DisplayEventProps,
@@ -759,7 +760,7 @@ export class Display {
       maxResolution: () => Display.MaxResolution,
       windowRulePrefix: () => Display.CssRulesPrefixFullscreen,
       styleSheetRoot: () => this.#styleSheetRoot,
-      emitResize: () => this.#emit(OnDisplayResize),
+      emitResize: () => this.#emitStrict(OnDisplayResize),
     });
 
     this.resizeToCallback = resizeTo;
@@ -1167,6 +1168,10 @@ export class Display {
    * The first frame emits the event in any case: where its measurement has not,
    * {@link Display.renderFrame} does.
    *
+   * Every listener of `OnDisplayResize` hears it, also behind one that throws, and the new size is
+   * retained; after that the call throws the error — a single one unchanged, several as an
+   * `AggregateError`.
+   *
    * Does nothing after {@link Display.dispose} — there is no canvas left to measure.
    */
   resize(): void {
@@ -1221,6 +1226,12 @@ export class Display {
    * `deltaTime` and `rawDeltaTime` of the event props are `0`, a `FixedFrameLoop` on the display
    * does not tick, and an `AdaptiveResolution` in `frame-pacing` reads no pace from the frame.
    *
+   * Every listener of `OnDisplayResize` and of `OnDisplayRenderFrame` hears its event, also behind
+   * one that throws — an {@link AdaptiveResolution} on `Priority.Low` included. A resize listener
+   * that throws holds up neither the `OnDisplayRenderFrame` of the frame nor the retained size.
+   * After that the call throws the error: a single one unchanged, several as an `AggregateError`,
+   * those of the resize first.
+   *
    * Does nothing after {@link Display.dispose} — there is no renderer left to draw with.
    */
   renderFrame(now = window.performance.now()): void {
@@ -1231,15 +1242,33 @@ export class Display {
 
     this.#chronometer.update(now / 1000);
 
-    const emitted = this.#sizer.resize(true);
+    // A resize listener that throws holds up neither OnDisplayRenderFrame nor the retained size:
+    // emitStrict() writes the retained value behind a throw as well
+    let resizeThrew = false;
+    let resizeError: unknown;
+    try {
+      const emitted = this.#sizer.resize(true);
 
-    // Exactly one OnDisplayResize goes out on the first rendered frame: either
-    // the measurement above emitted it because the measured size differs from the
-    // constructor measurement, or this line does. Listeners attached before
-    // start() get their initial size either way.
-    if (this.isFirstFrame && !emitted) this.#emit(OnDisplayResize);
+      // Exactly one OnDisplayResize goes out on the first rendered frame: either
+      // the measurement above emitted it because the measured size differs from the
+      // constructor measurement, or this line does. Listeners attached before
+      // start() get their initial size either way. Where the measurement emitted and a
+      // listener threw, the event is out and does not go out a second time.
+      if (this.isFirstFrame && !emitted) this.#emitStrict(OnDisplayResize);
+    } catch (error) {
+      resizeThrew = true;
+      resizeError = error;
+    }
 
-    this.#emit(OnDisplayRenderFrame);
+    try {
+      this.#emitStrict(OnDisplayRenderFrame);
+    } catch (frameError) {
+      throwCollected(
+        resizeThrew ? [resizeError, frameError] : [frameError],
+        'Display#renderFrame(): listeners of OnDisplayResize and of OnDisplayRenderFrame threw',
+      );
+    }
+    if (resizeThrew) throw resizeError;
   }
 
   /**
@@ -1514,15 +1543,30 @@ export class Display {
     };
   }
 
-  // every event gets props of its own, see getEventProps()
+  // every event gets props of its own, see getEventProps(). Only for OnDisplayInit and
+  // OnDisplayRestart, whose listener that throws ends the dispatch on purpose: start() rejects,
+  // and the next start sends the event to every listener again
   readonly #emit = (eventName: string): void => {
     if (this.renderer != null) {
       emit(this, eventName, this.getEventProps());
     }
   };
 
+  // every listener hears the event, also behind one that throws; the errors come out afterwards
+  readonly #emitStrict = (eventName: string): void => {
+    if (this.renderer != null) emitStrict(this, eventName, this.getEventProps());
+  };
+
+  /**
+   * Listens to `OnDisplayResize`. Every listener hears the event, also behind one that throws; see
+   * {@link Display.renderFrame}.
+   */
   readonly onResize = (listener: DisplayEventListener): UnsubscribeFunc => on(this, OnDisplayResize, listener);
 
+  /**
+   * Listens to `OnDisplayRenderFrame`. Every listener hears the frame, also behind one that throws;
+   * see {@link Display.renderFrame}.
+   */
   readonly onRenderFrame = (listener: DisplayEventListener): UnsubscribeFunc => on(this, OnDisplayRenderFrame, listener);
   readonly onNextFrame = (listener: DisplayEventListener): UnsubscribeFunc => once(this, OnDisplayRenderFrame, listener);
 

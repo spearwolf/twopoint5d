@@ -73,6 +73,29 @@ describe('StageDirector drawing on demand', () => {
     expect(renderTo).toHaveBeenCalledWith(host.renderer);
   });
 
+  it('a frame step and a draw that throw in one frame both come out, the step first', () => {
+    director = onDemand();
+    const stepError = new Error('a frame step that throws');
+    const drawError = new Error('a draw that throws');
+    director.frames.onFrame(() => {
+      throw stepError;
+    });
+    renderTo.mockImplementation(() => {
+      throw drawError;
+    });
+
+    let thrown: unknown;
+    try {
+      host.frame();
+    } catch (caught) {
+      thrown = caught;
+    }
+
+    expect(thrown).toBeInstanceOf(AggregateError);
+    expect((thrown as AggregateError).errors).toEqual([stepError, drawError]);
+    expect((thrown as AggregateError).message).toBe('StageDirector: a frame step and the draw of the frame threw');
+  });
+
   it('a step answering true draws its own frame', () => {
     idle();
     let moved = false;

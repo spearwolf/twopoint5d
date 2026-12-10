@@ -1,4 +1,4 @@
-import {getSubscriptionCount, off, on, once} from '@spearwolf/eventize';
+import {getSubscriptionCount, off, on, once, Priority} from '@spearwolf/eventize';
 import type {WebGPURenderer} from 'three/webgpu';
 import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import {
@@ -72,6 +72,8 @@ function makeRenderer(init: () => Promise<unknown> = () => Promise.resolve(), ba
     isWebGPURenderer: true,
     domElement: canvas,
     backend,
+    // three counts a render call in every renderer.render()
+    info: {render: {calls: 0}},
     init: vi.fn(init),
     setDrawingBufferSize: vi.fn(),
     setAnimationLoop: vi.fn((callback: ((now: number) => unknown) | null) => {
@@ -1060,6 +1062,85 @@ describe('Display', () => {
       frame(6000);
 
       expect(display.width, 'the frame one interval after the last measurement of a frame').toBe(800);
+    });
+
+    it('a listener of OnDisplayRenderFrame that throws keeps the frame from no listener behind it, and renderFrame() throws its error afterwards', async () => {
+      const {display} = makeDisplay();
+      await display.start();
+      const error = new Error('a frame listener that throws');
+      display.onRenderFrame(() => {
+        throw error;
+      });
+      // where an AdaptiveResolution listens
+      const behind = vi.fn();
+      on(display, OnDisplayRenderFrame, Priority.Low, behind);
+
+      let thrown: unknown;
+      try {
+        display.renderFrame(1000);
+      } catch (caught) {
+        thrown = caught;
+      }
+
+      expect(behind, 'the listener behind it').toHaveBeenCalledTimes(1);
+      expect(thrown).toBe(error);
+    });
+
+    it('a listener of OnDisplayResize that throws keeps the frame from neither its OnDisplayRenderFrame nor the retained size', async () => {
+      const {display, canvas} = makeDisplay();
+      await display.start();
+      const error = new Error('a resize listener that throws');
+      let throws = false;
+      display.onResize(() => {
+        if (throws) throw error;
+      });
+      const resizedBehind = vi.fn();
+      on(display, OnDisplayResize, Priority.Low, resizedBehind);
+      const rendered = vi.fn();
+      display.onRenderFrame(rendered);
+      display.renderFrame(1000);
+
+      throws = true;
+      canvas.getBoundingClientRect.mockReturnValue({width: 640, height: 400});
+      let thrown: unknown;
+      try {
+        display.renderFrame(1100);
+      } catch (caught) {
+        thrown = caught;
+      }
+
+      expect(thrown).toBe(error);
+      expect(rendered, 'the OnDisplayRenderFrame of both frames').toHaveBeenCalledTimes(2);
+      expect(resizedBehind, 'the resize listener behind it').toHaveBeenLastCalledWith(expect.objectContaining({width: 640}));
+      const late = vi.fn();
+      on(display, OnDisplayResize, late);
+      expect(late, 'the retained size').toHaveBeenCalledWith(expect.objectContaining({width: 640}));
+    });
+
+    it('listeners of OnDisplayResize and of OnDisplayRenderFrame that throw in one frame come out as one AggregateError, the resize first', async () => {
+      const {display} = makeDisplay();
+      await display.start();
+      const resizeError = new Error('a resize listener that throws');
+      const frameError = new Error('a frame listener that throws');
+      display.onResize(() => {
+        throw resizeError;
+      });
+      display.onRenderFrame(() => {
+        throw frameError;
+      });
+
+      let thrown: unknown;
+      try {
+        display.renderFrame(1000);
+      } catch (caught) {
+        thrown = caught;
+      }
+
+      expect(thrown).toBeInstanceOf(AggregateError);
+      expect((thrown as AggregateError).errors).toEqual([resizeError, frameError]);
+      expect((thrown as AggregateError).message).toBe(
+        'Display#renderFrame(): listeners of OnDisplayResize and of OnDisplayRenderFrame threw',
+      );
     });
   });
 
@@ -2362,6 +2443,8 @@ describe('Display', () => {
       const frames = async (count: number) => {
         for (let i = 0; i < count; i++) {
           now += FRAME_MS;
+          // a display that draws in every frame
+          made.renderer.info.render.calls += 1;
           made.frame(now);
           await Promise.resolve();
           await Promise.resolve();
@@ -2444,6 +2527,30 @@ describe('Display', () => {
 
       expect(() => new AdaptiveResolution(display)).toThrow('has been disposed');
       expect(display.adaptiveResolution).toBeUndefined();
+    });
+
+    it('judges a frame in which a listener of OnDisplayRenderFrame in front of it throws', async () => {
+      const {display, frames} = makeMeasuringDisplay({adaptiveResolution: true});
+      const adaptive = display.adaptiveResolution!;
+      await display.start();
+      const error = new Error('a frame listener that throws');
+      display.onRenderFrame(() => {
+        throw error;
+      });
+
+      // the error of every frame leaves the frame of the frame loop
+      const errors: unknown[] = [];
+      for (let i = 0; i < 200 && adaptive.scale === 1; i++) {
+        try {
+          await frames(1);
+        } catch (caught) {
+          errors.push(caught);
+        }
+      }
+
+      expect(display.resolutionScale, 'a step down at 15 ms').toBe(0.875);
+      expect(errors.length, 'every frame threw').toBeGreaterThan(0);
+      expect(errors.every((caught) => caught === error)).toBe(true);
     });
 
     it('lets the frames after a restart of the display pass', async () => {

@@ -626,8 +626,11 @@ outstanding release of a `hold()` does nothing, and the link that records what e
      internal; it is not an API.
    - **`frame-pacing` still probes the GPU time.** On a frame drawn after a skip it returns before
      it judges the pace, but first asks the renderer for a GPU time as on every judged frame: a
-     controller that fell back from `gpu-time` (a renderer that resolved no time for a while) comes
-     back to it with the first valid measurement, the drawn frame of a steady animation included.
+     controller that fell back from `gpu-time` (a renderer that drew nothing or resolved no time
+     for a while) comes back to it with the first measurement of a frame that drew, the drawn frame
+     of a steady animation included. A frame without a render call of the renderer has no GPU time
+     — three answers the time it measured last for it —, so the controller asks only once the
+     render calls of the renderer have moved since it asked last.
 2. **`maxFps`** throttles the loop, the stride throttles draws. The stride is measured on the gaps
    of the frames the loop emits (§5.3), so under `maxFps: 30` a steady animation draws every
    frame. Held by a spec of phase A already.
@@ -686,8 +689,9 @@ It is the constructor option `verify: true`, and only with `drawing: 'on-demand'
   not resolved finds the read-back pending and starts nothing; a layer with no reference yet is not
   compared. Before each off-screen draw the target is cleared to transparent black, so the layer
   draws over nothing, as into its pass target.
-- **Each layer warns once per director**, by name. A second difference of the same layer warns
-  nothing; a different layer warns.
+- **Each layer warns once while it stays live**, by name. A second difference of the same layer
+  warns nothing; a different layer warns. A layer that leaves the stack or is frozen is forgotten
+  with its target, and once it comes back it is checked anew and may warn again.
 - **Frozen layers and mask stages are not checked.** A frozen layer shows its picture from memory
   by design, and a mask stage draws into the mask, not into the picture.
 - **A director that draws continuously builds no verify**: there is no skipped frame, and no

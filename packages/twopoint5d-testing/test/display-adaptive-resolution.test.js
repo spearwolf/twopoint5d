@@ -23,15 +23,16 @@ describe('Display — adaptiveResolution on a real renderer', function () {
 
   /**
    * Draws a scene in every frame: only a render pass carries the timestamp query, a clear of the
-   * canvas measures nothing under WebGPU. Answers the frames drawn so far.
+   * canvas measures nothing under WebGPU. Answers the frames drawn so far, and `stop`, which takes
+   * the scene off the display.
    *
    * @param {Display} display
    */
   function drawScene(display) {
     const scene = new Scene();
     const camera = makeCamera();
-    const drawn = {frames: 0};
-    display.onRenderFrame(({renderer}) => {
+    const drawn = {frames: 0, stop: () => {}};
+    drawn.stop = display.onRenderFrame(({renderer}) => {
       renderer.render(scene, camera);
       drawn.frames += 1;
     });
@@ -97,6 +98,37 @@ describe('Display — adaptiveResolution on a real renderer', function () {
 
     expect(adaptive.scale, 'scale').to.be.within(adaptive.minScale, adaptive.maxScale);
     expect(display.resolutionScale, 'the scale of the display').to.equal(adaptive.scale);
+  });
+
+  it('goes over to the pace of the frames once the scene stops drawing, although three answers the time it measured last', async () => {
+    host = makeContainer({width: 320, height: 200});
+    display = new Display(host, {adaptiveResolution: true});
+    const adaptive = display.adaptiveResolution;
+    assert.exists(adaptive, 'the controller');
+    const drawn = drawScene(display);
+    await display.start();
+    await display.nextFrame();
+
+    assert.exists(display.renderer, 'the renderer of the started display');
+    if (display.renderer.hasFeature('timestamp-query') && adaptive.method === 'gpu-time') {
+      const limit = drawn.frames + SETTLE_FRAMES + 300;
+      while (drawn.frames < limit && adaptive.gpuTime === undefined && adaptive.method === 'gpu-time') {
+        await display.nextFrame();
+      }
+    }
+
+    if (adaptive.gpuTime === undefined) {
+      // no timestamps, or a renderer that answered no time for 60 frames
+      expect(adaptive.method, 'a renderer that measures nothing').to.equal('frame-pacing');
+      return;
+    }
+
+    drawn.stop();
+    // 60 frames without a render call, then the change of the method
+    for (let i = 0; i < 120 && adaptive.method !== 'frame-pacing'; i++) await display.nextFrame();
+
+    expect(adaptive.method, 'after the scene stopped drawing').to.equal('frame-pacing');
+    expect(adaptive.gpuTime, 'no GPU time under frame-pacing').to.be.undefined;
   });
 
   it('draws the scale it sets into the drawing buffer, and gives the display its scale back when disabled', async () => {

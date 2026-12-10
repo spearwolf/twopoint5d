@@ -1098,7 +1098,9 @@ export class StageDirector extends StageRenderer {
   /**
    * The frame of the host: `updateFrame()`, then the frame steps of {@link frames}, then the draw —
    * in every frame, or on demand when the pacer asks for it, or when a transition runs, the renderer
-   * is a new one, or the frame is one the app rendered itself.
+   * is a new one, or the frame is one the app rendered itself. A step that throws keeps the frame
+   * from neither its draw nor the steps behind it, and a draw that throws does not swallow the
+   * error of a step: the step's comes first.
    */
   protected override frameFromHost(frame: DisplayEventProps): void {
     const onDemand = this.#drawing === 'on-demand';
@@ -1106,7 +1108,7 @@ export class StageDirector extends StageRenderer {
     const busy = onDemand && (!this.#isLoopFrame(frame) || frame.renderer !== this.#drawnRenderer || this.#isRunning());
     this.updateFrame(frame.now, frame.deltaTime, frame.frameNo);
     // a step that throws keeps the frame from neither its draw nor the steps behind it: its error
-    // comes after the draw
+    // comes after the draw, and a draw that throws as well does not swallow it
     let stepsThrew = false;
     let stepError: unknown;
     try {
@@ -1115,14 +1117,26 @@ export class StageDirector extends StageRenderer {
       stepsThrew = true;
       stepError = error;
     }
-    if (!onDemand || this.frames.shouldDraw(frame, busy)) {
-      this.renderTo(frame.renderer);
-      this.#drawnRenderer = frame.renderer;
-      this.#verify?.afterDraw(frame.renderer);
-    } else {
-      this.#verify?.afterSkip(frame.renderer);
+    // shouldDraw() may run steps of its own, and what they throw counts to the draw
+    let drawThrew = false;
+    let drawError: unknown;
+    try {
+      if (!onDemand || this.frames.shouldDraw(frame, busy)) {
+        this.renderTo(frame.renderer);
+        this.#drawnRenderer = frame.renderer;
+        this.#verify?.afterDraw(frame.renderer);
+      } else {
+        this.#verify?.afterSkip(frame.renderer);
+      }
+    } catch (error) {
+      drawThrew = true;
+      drawError = error;
+    }
+    if (stepsThrew && drawThrew) {
+      throwCollected([stepError, drawError], 'StageDirector: a frame step and the draw of the frame threw');
     }
     if (stepsThrew) throw stepError;
+    if (drawThrew) throw drawError;
   }
 
   /** The host is back from a pause: its canvas may have lost the picture. */
@@ -1161,6 +1175,9 @@ export class StageDirector extends StageRenderer {
    * slot. A transition that reaches its end shows `to` alone from this frame on; its
    * `OnStageTransitionEnd` goes out and its `finished` resolves. A `deltaTime` that is no finite
    * number above 0 counts as 0 for the transitions. After `dispose()` it does nothing.
+   *
+   * A layer whose `updateFrame()` throws ends the update of the layers behind it in this frame. Its
+   * error comes out first, those of the listeners of the frame after it, as an `AggregateError`.
    */
   override updateFrame(now: number, deltaTime: number, frameNo: number): void {
     const advancing = this.#advancing;
@@ -1201,11 +1218,21 @@ export class StageDirector extends StageRenderer {
     this.#masks.followProgress();
 
     const stages = this.orderedStages;
-    for (let i = 0; i < stages.length; i++) {
-      // a stage that disposes the director in its updateFrame() ends the frame for the stages behind it
-      if (this.isDisposed) break;
-      const stage = stages[i]!.stage;
-      if (this.#byRenderer.get(stage)?.frozen !== true) stage.updateFrame(now, deltaTime, frameNo);
+    // a layer that throws ends the update of the layers behind it in this frame, as the base does;
+    // the errors the listeners threw before it come out behind its own. The array is built only
+    // here: a frame without an error allocates nothing
+    try {
+      for (let i = 0; i < stages.length; i++) {
+        // a stage that disposes the director in its updateFrame() ends the frame for the stages behind it
+        if (this.isDisposed) break;
+        const stage = stages[i]!.stage;
+        if (this.#byRenderer.get(stage)?.frozen !== true) stage.updateFrame(now, deltaTime, frameNo);
+      }
+    } catch (error) {
+      throwCollected(
+        [error, ...(errors ?? [])],
+        'StageDirector#updateFrame(): a layer threw from updateFrame(), and listeners of OnStageTransitionStart, OnStageTransitionEnd, OnStageRemoved and OnRemoveFromParent threw before it',
+      );
     }
 
     if (errors) {
@@ -1365,7 +1392,8 @@ export class StageDirector extends StageRenderer {
    *
    * While it ends the running transitions, a call a listener makes changes nothing: the methods that
    * answer a `StageTransition` answer a cancelled one, and `remove()` still takes a stage out. An
-   * effect whose `dispose()` throws does not hold up the teardown; the errors come afterwards.
+   * effect whose `dispose()` throws, and a listener that throws as the director lets go of a layer,
+   * do not hold up the teardown; the errors come afterwards.
    */
   override dispose(): void {
     if (this.isDisposed) return;
@@ -1382,7 +1410,13 @@ export class StageDirector extends StageRenderer {
     } catch (error) {
       errors.push(error);
     }
-    for (const layer of [...this.#layers.values()]) this.#release(layer);
+    for (const layer of [...this.#layers.values()]) {
+      try {
+        this.#release(layer);
+      } catch (error) {
+        errors.push(error);
+      }
+    }
     this.#shapeCache.dispose(errors);
     // the host has let go of the director in super.dispose(), and with it the arrivals; both are
     // given up here again for a dispose() that super.dispose() did not get through

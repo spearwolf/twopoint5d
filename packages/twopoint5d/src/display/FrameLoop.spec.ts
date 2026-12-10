@@ -367,6 +367,28 @@ describe('FrameLoop', () => {
     expect(loop.subscriptionCount).toBe(0);
   });
 
+  it('a target that throws keeps the frame from no target behind it, and its error comes out after them', () => {
+    const renderer = makeFakeRenderer();
+    const loop = new FrameLoop(0, renderer);
+    const error = new Error('a target that throws');
+    loop.start({
+      [FrameLoop.OnFrame]() {
+        throw error;
+      },
+    });
+    const {events} = subscribe(loop);
+
+    let thrown: unknown;
+    try {
+      renderer.tick(1000);
+    } catch (caught) {
+      thrown = caught;
+    }
+
+    expect(events, 'the target behind it').toHaveLength(1);
+    expect(thrown).toBe(error);
+  });
+
   it('carries its event keys under a namespaced symbol', () => {
     // Symbol.for() reaches into the realm-wide registry: a key such as 'onFrame' is handed to
     // every other library that asks for the same name, and their listeners meet in one channel
@@ -690,6 +712,29 @@ describe('FrameLoop', () => {
       second.stop(secondTarget);
 
       expect(renderer.callback, 'nobody wants frames any more').toBeNull();
+    });
+
+    it('a loop whose target throws keeps the frame from no other loop on the driver', () => {
+      const renderer = makeFakeRenderer();
+      const first = new FrameLoop(0, renderer);
+      const second = new FrameLoop(0, renderer);
+      const error = new Error('a target that throws');
+      first.start({
+        [FrameLoop.OnFrame]() {
+          throw error;
+        },
+      });
+      const {events} = subscribe(second);
+
+      let thrown: unknown;
+      try {
+        renderer.tick(1000);
+      } catch (caught) {
+        thrown = caught;
+      }
+
+      expect(events, 'the target of the other loop').toHaveLength(1);
+      expect(thrown).toBe(error);
     });
 
     it('re-anchors its fps window after a pause', () => {

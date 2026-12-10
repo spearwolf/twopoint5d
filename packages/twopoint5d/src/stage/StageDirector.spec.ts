@@ -747,6 +747,33 @@ describe('StageDirector', () => {
       expect(names(director.stack)).toEqual(['b']);
       expect(b.updateFrame).toHaveBeenCalledTimes(2);
     });
+
+    it('a layer whose updateFrame() throws keeps the errors of the transition listeners of the frame, its own first', () => {
+      const listenerError = new Error('listener');
+      on(director, OnStageTransitionEnd, () => {
+        throw listenerError;
+      });
+      director.setStack([a]);
+      director.replace(a, b, {duration: 0.25});
+      frame();
+      const layerError = new Error('layer');
+      b.updateFrame.mockImplementation(() => {
+        throw layerError;
+      });
+
+      let thrown: unknown;
+      try {
+        frame();
+      } catch (caught) {
+        thrown = caught;
+      }
+
+      expect(thrown).toBeInstanceOf(AggregateError);
+      expect((thrown as AggregateError).errors).toEqual([layerError, listenerError]);
+      expect((thrown as AggregateError).message).toBe(
+        'StageDirector#updateFrame(): a layer threw from updateFrame(), and listeners of OnStageTransitionStart, OnStageTransitionEnd, OnStageRemoved and OnRemoveFromParent threw before it',
+      );
+    });
   });
 
   describe('running transitions under a change of the stack', () => {
@@ -1467,6 +1494,30 @@ describe('StageDirector', () => {
       expect(director.stack).toEqual([]);
       expect(own.parent).toBeUndefined();
       expect(own.isDisposed).toBe(false);
+    });
+
+    it('dispose() goes on past a listener that throws as it lets go of a layer the base kept, and disposes its pacer', () => {
+      director.setStack([a]);
+      // a base that throws before it takes its stages out leaves the layer to the director
+      const baseError = new Error('base');
+      vi.spyOn(StageRenderer.prototype, 'dispose').mockImplementationOnce(() => {
+        throw baseError;
+      });
+      const listenerError = new Error('listener');
+      on(director, OnStageRemoved, () => {
+        throw listenerError;
+      });
+
+      let thrown: unknown;
+      try {
+        director.dispose();
+      } catch (caught) {
+        thrown = caught;
+      }
+
+      expect(director.frames.isDisposed, 'the pacer').toBe(true);
+      expect(thrown).toBeInstanceOf(AggregateError);
+      expect((thrown as AggregateError).errors).toEqual([baseError, listenerError]);
     });
 
     it('answers every change with a cancelled transition afterwards', () => {

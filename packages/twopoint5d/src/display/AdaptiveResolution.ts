@@ -137,9 +137,10 @@ export function adaptiveResolutionOf(display: Display): AdaptiveResolution | und
  *   and a window of 30 —, 240 frames at a lower resolution, eight seconds at 30 frames per
  *   second. Once the frames come sooner again, the target counts again.
  *
- * A renderer that measures timestamps but resolves no GPU time for 60 frames in a row takes the
- * controller over to `frame-pacing`, and the first valid measurement after that brings it back to
- * `gpu-time`.
+ * A frame without a render call of the renderer has no GPU time: three answers the time it
+ * measured last for it. A renderer that measures timestamps but draws nothing or resolves no GPU
+ * time for 60 frames in a row takes the controller over to `frame-pacing`, after it has measured
+ * as well, and only the measurement of a frame that drew brings it back to `gpu-time`.
  *
  * On a display a {@link FramePacer} paces — one built on the display, or the pacer of a
  * `StageDirector` that draws on demand — the controller judges only the frames that drew: a
@@ -198,6 +199,10 @@ export class AdaptiveResolution {
   // the epoch the measurement in flight started in; one at a time is in flight
   #gpuResolvingEpoch = 0;
   #gpuSilentFrames = 0;
+  // The render calls of the renderer when the controller asked for the GPU time last. For a frame
+  // without a render call since then three answers the time it resolved before, which is no
+  // measurement
+  #gpuRenderCalls = -1;
   #gpuGoodWindows = 0;
   #gpuStepUpWindows = GPU_STEP_UP_WINDOWS;
   // a step up whose window is still to come: that window tells whether it held
@@ -298,11 +303,13 @@ export class AdaptiveResolution {
    * {@link Display.pixelZoom}, does not. `undefined` until then, after
    * {@link AdaptiveResolution.dispose}, and once the display is disposed.
    *
-   * A renderer that measures GPU time starts on `gpu-time`. One that resolves no GPU time for 60
-   * frames in a row — a loading screen that draws nothing — takes the controller over to
-   * `frame-pacing`, and the controller goes on asking it for the GPU time: the next valid
-   * measurement brings it back to `gpu-time`. Both changes let 30 frames settle before the
-   * controller judges again.
+   * A renderer that measures GPU time starts on `gpu-time`. A frame without a render call of the
+   * renderer has no GPU time — three answers the time it measured last for it. A renderer that
+   * draws nothing or resolves no GPU time for 60 frames in a row — a loading screen that draws
+   * nothing — takes the controller over to `frame-pacing`, after it has measured as well, and the
+   * controller goes on asking it for the GPU time: only the measurement of a frame that drew
+   * brings it back to `gpu-time`. Both changes let 30 frames settle before the controller judges
+   * again.
    */
   get method(): AdaptiveResolutionMethod | undefined {
     return this.#disposed ? undefined : this.#method;
@@ -465,8 +472,9 @@ export class AdaptiveResolution {
     }
 
     // a renderer that measured nothing for a while — one that drew nothing, a loading screen —
-    // may measure later: the first valid measurement brings the controller back to gpu-time. A
-    // frame that drew after a skip has a GPU time as well, a steady animation's every second frame
+    // may measure later: the first measurement of a frame that drew brings the controller back to
+    // gpu-time. A frame that drew after a skip has a GPU time as well, a steady animation's every
+    // second frame
     if (this.#tracksGpuTime()) this.#probeGpuTime();
     // the interval to the frame before belongs to a frame that drew nothing
     if (paced === 'drawn') return;
@@ -508,6 +516,11 @@ export class AdaptiveResolution {
   #probeGpuTime(): void {
     const renderer = this.display.renderer;
     if (renderer != null && !this.#gpuResolving) {
+      // reads a number and allocates nothing; the queries of frames a measurement in flight
+      // passed over go into the next one, which three resolves afresh
+      const calls = renderer.info.render.calls;
+      if (calls === this.#gpuRenderCalls) return;
+      this.#gpuRenderCalls = calls;
       this.#gpuResolving = true;
       this.#gpuResolvingEpoch = this.#epoch;
       renderer.resolveTimestampsAsync('render').then(this.#onGpuTime, this.#onGpuTimeFailed);

@@ -30,6 +30,8 @@ interface FrameOptions {
   fromLoop?: boolean;
   /** what the frame handler hands the pacers it asks as `busy`: `true` draws the frame */
   draw?: boolean;
+  /** `false` for a frame that draws nothing: the renderer makes no render call in it */
+  renders?: boolean;
 }
 
 /**
@@ -42,7 +44,10 @@ interface FrameOptions {
  * microtasks for a measurement to come in. `timestamps` makes the backend measure GPU time:
  * `gpu.ms` is what it measures, or `gpu.msAt(ratio)` from the ratio the frame was drawn at. With
  * `gpu.manual` every measurement stays open until `gpu.resolveNext(ms)` — frames later, if need
- * be.
+ * be. The renderer holds to three: every frame that draws counts `info.render.calls` up — every
+ * frame but one with `renders: false`, and on a display with pacers in `asked` only one with
+ * `draw: true` —, and where no render call has come since the last `resolveTimestampsAsync()`,
+ * that answers the time it answered last, `0` before the first.
  *
  * The pacers in `asked` stand for the frame handler of the app: each is asked `shouldDraw()` with
  * the props of the frame before the frame reaches the controller, and the props count `frameNo` as
@@ -70,14 +75,28 @@ function makeDisplay({
   // the ratio and the zoom of the last measurement
   const measured = {ratio: 0, pixelZoom: 0, resizes: 0};
 
+  const info = {render: {calls: 0}};
+  // the render calls at the last resolveTimestampsAsync(), and what that answered
+  let resolvedCalls = 0;
+  let lastValue = 0;
   const renderer = {
     backend: {trackTimestamp: timestamps, hasTimestamp: timestamps},
-    resolveTimestampsAsync: vi.fn(
-      (): Promise<number> =>
-        gpu.manual
-          ? new Promise<number>((resolve) => pending.push(resolve))
-          : Promise.resolve(gpu.msAt?.(measured.ratio) ?? gpu.ms),
-    ),
+    info,
+    resolveTimestampsAsync: vi.fn((): Promise<number> => {
+      // no query recorded since the last resolve: three answers the value it resolved last
+      if (info.render.calls === resolvedCalls) return Promise.resolve(lastValue);
+      resolvedCalls = info.render.calls;
+      if (gpu.manual) {
+        return new Promise<number>((resolve) =>
+          pending.push((ms) => {
+            lastValue = ms;
+            resolve(ms);
+          }),
+        );
+      }
+      lastValue = gpu.msAt?.(measured.ratio) ?? gpu.ms;
+      return Promise.resolve(lastValue);
+    }),
   };
   const frameLoop = {frameNo: 0, longestRafInterval: 0};
   const asked: FramePacer[] = [];
@@ -111,7 +130,13 @@ function makeDisplay({
   // the constructor of a display measures, and emits nothing for it
   measured.ratio = display.pixelRatioAt(display.resolutionScale);
 
-  const frame = async ({deltaMs = FRAME_MS, rafMs = deltaMs, fromLoop = true, draw = false}: FrameOptions = {}) => {
+  const frame = async ({
+    deltaMs = FRAME_MS,
+    rafMs = deltaMs,
+    fromLoop = true,
+    draw = false,
+    renders = true,
+  }: FrameOptions = {}) => {
     const ratio = display.pixelRatioAt(display.resolutionScale);
     const pixelZoom = isPositiveFinite(display.pixelZoom) ? display.pixelZoom : 0;
     if (ratio !== measured.ratio || pixelZoom !== measured.pixelZoom) {
@@ -127,6 +152,8 @@ function makeDisplay({
     frameNo += 1;
     const props = {rawDeltaTime: deltaMs / 1000, deltaTime: deltaMs / 1000, frameNo};
     for (const pacer of asked) pacer.shouldDraw(props as DisplayEventProps, draw);
+    // the listeners that draw the frame come before the controller
+    if (renders && (asked.length === 0 || draw)) info.render.calls += 1;
     emit(display, OnDisplayRenderFrame, props);
     // the measurement resolves in a microtask
     await Promise.resolve();
@@ -315,21 +342,53 @@ describe('AdaptiveResolution', () => {
     });
 
     it('goes back to gpu-time once a renderer that measured nothing for its first 120 frames measures', async () => {
-      const {display, renderer, frames} = makeDisplay({timestamps: true});
-      // a loading screen: the renderer draws nothing, and three resolves no time, for 120 frames
-      renderer.resolveTimestampsAsync.mockImplementation(() =>
-        Promise.resolve(display.frameLoop.frameNo <= 120 ? (undefined as unknown as number) : 5),
-      );
+      const {display, gpu, frames} = makeDisplay({timestamps: true});
       const adaptive = new AdaptiveResolution(display);
-      await frames(120);
+      // a loading screen: the renderer draws nothing, and three resolves no time, for 120 frames
+      await frames(120, {renders: false});
 
       expect(adaptive.method, 'after 120 frames without a measurement').toBe('frame-pacing');
 
       // the first measurement brings it back, 30 frames settle, and a window of 12 is judged
+      gpu.ms = 5;
       await frames(1 + SETTLE + 12 + 2);
 
       expect(adaptive.method, 'once the renderer measures').toBe('gpu-time');
       expect(adaptive.gpuTime, 'the median of the first window').toBe(5);
+    });
+
+    it('goes over to the pace of the frames where a renderer that measured stops drawing, although three answers the time it measured last', async () => {
+      const {display, gpu, frames} = makeDisplay({timestamps: true});
+      // below the budget of 13.3 ms, and nothing goes beyond maxScale: no step, no settle
+      gpu.ms = 5;
+      const adaptive = new AdaptiveResolution(display);
+      await frames(SETTLE + 12 + 2);
+
+      expect(adaptive.method, 'while the renderer draws').toBe('gpu-time');
+      expect(adaptive.gpuTime, 'the median of the first window').toBe(5);
+
+      await frames(61, {renders: false});
+
+      expect(adaptive.method, 'after 61 frames that drew nothing').toBe('frame-pacing');
+      expect(adaptive.gpuTime).toBeUndefined();
+    });
+
+    it('stays on frame-pacing while three answers the time it measured last for frames that drew nothing', async () => {
+      const {display, gpu, frames} = makeDisplay({timestamps: true});
+      gpu.ms = 5;
+      const adaptive = new AdaptiveResolution(display);
+      await frames(SETTLE + 12 + 2);
+      await frames(61, {renders: false});
+
+      expect(adaptive.method, 'after 61 frames that drew nothing').toBe('frame-pacing');
+
+      await frames(SETTLE + 60, {renders: false});
+
+      expect(adaptive.method, 'while the renderer draws nothing').toBe('frame-pacing');
+
+      await frames(1);
+
+      expect(adaptive.method, 'a frame that draws and measures').toBe('gpu-time');
     });
 
     it('asks a renderer without timestamps for no GPU time', async () => {
@@ -965,16 +1024,12 @@ describe('AdaptiveResolution', () => {
     });
 
     it('gpu-time: steady draws are sampled', async () => {
-      const {display, renderer, frame, frames} = makePacedDisplay({timestamps: true});
-      let drew = false;
-      // the GPU time of the frame that drew; three resolves none for a frame that drew nothing
-      renderer.resolveTimestampsAsync.mockImplementation(() => Promise.resolve(drew ? 15 : (undefined as unknown as number)));
+      const {display, gpu, frame, frames} = makePacedDisplay({timestamps: true});
+      // the GPU time of a frame that drew; a frame the pacer skipped makes no render call
+      gpu.ms = 15;
       const adaptive = new AdaptiveResolution(display);
       await frames(SETTLE);
-      for (let i = 0; i < 24; i++) {
-        drew = i % 2 === 0;
-        await frame({draw: drew});
-      }
+      for (let i = 0; i < 24; i++) await frame({draw: i % 2 === 0});
 
       expect(adaptive.method).toBe('gpu-time');
       expect(adaptive.gpuTime, 'a window of 12 drawn frames').toBe(15);
@@ -982,24 +1037,17 @@ describe('AdaptiveResolution', () => {
     });
 
     it('frame-pacing: a steady animation that draws after every skip still asks for the GPU time', async () => {
-      const {display, renderer, frame, frames} = makePacedDisplay({timestamps: true});
-      let measures = false;
-      let drew = false;
-      // a loading screen that measures nothing, then a steady animation whose draws are measured
-      renderer.resolveTimestampsAsync.mockImplementation(() =>
-        Promise.resolve(measures && drew ? 5 : (undefined as unknown as number)),
-      );
+      const {display, gpu, frame, frames} = makePacedDisplay({timestamps: true});
       const adaptive = new AdaptiveResolution(display);
-      await frames(SETTLE + 61, {draw: true});
+      // a loading screen whose frames the pacer draws while the renderer makes no render call,
+      // then a steady animation whose draws are measured
+      await frames(SETTLE + 61, {draw: true, renders: false});
       expect(adaptive.method, 'after the loading screen').toBe('frame-pacing');
       // the frames that settle after the change of the method
-      await frames(SETTLE, {draw: true});
+      await frames(SETTLE, {draw: true, renders: false});
 
-      measures = true;
-      for (let i = 0; i < 4; i++) {
-        drew = i % 2 === 1;
-        await frame({draw: drew});
-      }
+      gpu.ms = 5;
+      for (let i = 0; i < 4; i++) await frame({draw: i % 2 === 1});
 
       expect(adaptive.method, 'the first draw after a skip brings it back').toBe('gpu-time');
     });

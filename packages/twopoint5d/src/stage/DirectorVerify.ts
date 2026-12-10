@@ -1,7 +1,7 @@
 // The verify mode of a `StageDirector` that draws on demand: a safety net for a building block that
 // forgets to report a change. After a drawn frame it draws every live layer into a small target of
 // its own and reads it back as the reference; in a frame the pacer skipped it draws the layers anew
-// and compares, and a layer that changed warns once. The director keeps its layers and its draw of a
+// and compares, and a layer that changed warns once while it stays live. The director keeps its layers and its draw of a
 // stage off screen, and reaches them through a host. This module is not in `public-api.ts`: only
 // `StageDirector.ts` reaches it.
 
@@ -79,10 +79,13 @@ export class DirectorVerify {
     this.#newEpoch();
     if (!this.#fitTargets()) return;
     const live = this.#host.liveLayers();
+    // a layer that left the stack or froze is checked anew, and may warn again, once it is back; a
+    // read-back of it still on its way belongs to the epoch that ended above
     for (const [stage, target] of this.#targets) {
       if (live.includes(stage)) continue;
       target.dispose();
       this.#targets.delete(stage);
+      this.#warned.delete(stage);
     }
     for (const stage of live) {
       this.#read(renderer, stage, (pixels) => this.#references.set(stage, pixels));
@@ -117,6 +120,7 @@ export class DirectorVerify {
     this.#newEpoch();
     for (const target of this.#targets.values()) target.dispose();
     this.#targets.clear();
+    this.#warned.clear();
   }
 
   #newEpoch(): void {
