@@ -39,7 +39,7 @@ combinesWith:
     why: "`getTileIdAt()` of a data provider answered out of the chunks of a Tiled layer: `findChunksAt(x, y, target)[0]?.readDataIdAt(x, y)`."
 variants:
   - name: Tile data of one's own
-    description: "An object with `getTileIdAt()` and `getTileIdsWithin()`, handed to a `TileSpritesFactory` as its data."
+    description: "An object with `getTileIdAt()` and `getTileIdsWithin()`, handed to a `TileSpritesFactory` as its data, and a `contentSerial` that moves when its ids change."
   - name: Tiles laid out by hand
     description: "A `Map2DTileRenderer` without a map: `beginUpdatingTiles()`, an `addTile(new Map2DTileCoords(x, y, aabb))` per tile, `endUpdatingTiles()`."
     demo: map2d-tile-sprites

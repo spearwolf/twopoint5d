@@ -22,6 +22,8 @@ export class TileSpritesFactory implements IMapTileFactory<TileSprite> {
   #tileSet: TileSet<unknown> | undefined;
   #tileDataProvider: IMap2DTileDataProvider | undefined;
   #contentSerial = 0;
+  // the contentSerial of the provider that #contentSerial last took in
+  #providerContentSerial: number | undefined;
 
   /**
    * The tile set the frames of the tiles come from. Another value has every `Map2DTileRenderer` of
@@ -41,9 +43,10 @@ export class TileSpritesFactory implements IMapTileFactory<TileSprite> {
 
   /**
    * The provider of the tile id of each coordinate. Another value has every `Map2DTileRenderer` of
-   * this factory build all of its tiles again in its next update cycle, the holes included. A
-   * change made within the provider — a new pattern assigned to `RepeatingTilesProvider#tileIds`
-   * — is not seen by the factory; after one, call `Map2D#clearTiles()`.
+   * this factory build all of its tiles again in its next update cycle, the holes included. So
+   * does a change within a provider that has a `contentSerial` — a new pattern assigned to
+   * `RepeatingTilesProvider#tileIds`, another `limitToAxis`. Only a provider without
+   * `contentSerial` needs `Map2D#clearTiles()` after a change within it.
    */
   get tileDataProvider(): IMap2DTileDataProvider | undefined {
     return this.#tileDataProvider;
@@ -52,14 +55,24 @@ export class TileSpritesFactory implements IMapTileFactory<TileSprite> {
   set tileDataProvider(tileDataProvider: IMap2DTileDataProvider | undefined) {
     if (this.#tileDataProvider === tileDataProvider) return;
     this.#tileDataProvider = tileDataProvider;
+    this.#providerContentSerial = tileDataProvider?.contentSerial;
     this.#contentSerial += 1;
   }
 
   /**
-   * Moves each time {@link tileSet} or {@link tileDataProvider} gets another value, see
-   * {@link IMapTileFactory.contentSerial}.
+   * Moves each time {@link tileSet} or {@link tileDataProvider} gets another value, and each time
+   * the provider answers another `contentSerial`, see {@link IMapTileFactory.contentSerial}.
    */
   get contentSerial(): number {
+    // The provider's serial is taken in here, where the renderer reads it on every frame, rather
+    // than added to the own one: a sum could come out the same across a swap of providers. Moving
+    // the own counter on every change the provider reports never meets a value from before.
+    const providerContentSerial = this.#tileDataProvider?.contentSerial;
+    // Object.is: a NaN would differ from itself on every read and have every tile built in every frame
+    if (!Object.is(providerContentSerial, this.#providerContentSerial)) {
+      this.#providerContentSerial = providerContentSerial;
+      this.#contentSerial += 1;
+    }
     return this.#contentSerial;
   }
 

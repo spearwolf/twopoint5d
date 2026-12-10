@@ -6,13 +6,15 @@ import {
   RectangularVisibilityArea,
   RectangularVisibilityAreaHelpers,
 } from '@spearwolf/twopoint5d';
-import {Scene} from 'three/webgpu';
-import {makeContainer, disposeDisplay, makeCamera, makeMap, valueAt} from './helpers/fixtures.js';
+import {OrthographicCamera, RenderTarget, Scene} from 'three/webgpu';
+import {countColor, makeContainer, disposeDisplay, makeCamera, makeMap, renderToPixels, valueAt} from './helpers/fixtures.js';
 
 /** @import {Map2D} from '@spearwolf/twopoint5d' */
 /** @import {Box3, BufferGeometry, Object3D, PerspectiveCamera, WebGPURenderer} from 'three/webgpu' */
 // a box helper carries `box`, a helper that draws something carries `geometry`
 /** @typedef {Object3D & {geometry?: BufferGeometry, box?: Box3}} HelperNode */
+
+const TARGET_SIZE = 128;
 
 /**
  * Every node the helpers put into the scene graph carries the mark HelpersManager sets.
@@ -32,17 +34,24 @@ function helperNodes(...roots) {
 }
 
 /**
- * The values every box helper shows, as one string: it changes as soon as one box moves.
+ * The values every box shows, as one string: it changes as soon as one box moves. A frustum box is
+ * a helper of its own and carries `box`; the tile boxes are the corners within the draw range of
+ * the one node of type `LineSegments`.
  *
  * @param {HelperNode[]} nodes
  */
 function boxSignature(nodes) {
   return nodes
-    .filter((node) => node.box != null)
     .map((node) => {
-      assert.exists(node.box, 'the box of a box helper');
-      return `${node.box.min.toArray().join()}|${node.box.max.toArray().join()}`;
+      if (node.box != null) return `${node.box.min.toArray().join()}|${node.box.max.toArray().join()}`;
+      if (node.type !== 'LineSegments') return '';
+      assert.exists(node.geometry, 'the geometry of the tile box node');
+      const position = node.geometry.getAttribute('position');
+      // 8 corners and 24 indices per box
+      const corners = (node.geometry.drawRange.count / 24) * 8;
+      return Array.from(position.array.subarray(0, corners * 3)).join();
     })
+    .filter((part) => part !== '')
     .join(';');
 }
 
@@ -146,6 +155,43 @@ describe('map2d — visibility helper nodes', function () {
       expect(after[i], `helper node ${i} survived the recomputation`).to.equal(before[i]);
     }
     expect(boxSignature(after), 'the boxes moved with the map').to.not.equal(signature);
+  });
+
+  it('draws the box of every visible tile in the tile box colors', async function () {
+    const visibility = new CameraBasedVisibility(camera);
+    const {map2d, tileSprites} = makeMap(visibility);
+    // the tiles themselves would cover the boxes on the ground
+    tileSprites.visible = false;
+    scene.add(map2d);
+
+    const helpers = new CameraBasedVisibilityHelpers(visibility);
+    // a color each that survives the transfer into the target, whatever color space it is written
+    // in, and that no other helper node carries
+    helpers.tileBoxHelperColor.setRGB(0, 1, 1);
+    helpers.tileBoxPrimaryHelperColor.setRGB(1, 0, 1);
+    helpers.add(map2d);
+    helpers.show = true;
+
+    await frame(map2d, helpers);
+    await frame(map2d, helpers);
+    expect(visibility.visibles.length, 'visible tiles').to.be.greaterThan(0);
+
+    // from above onto the XZ plane, wide enough for every tile the tilted camera sees
+    const extent = 2048;
+    const top = new OrthographicCamera(-extent, extent, extent, -extent, 0.1, 2000);
+    top.position.set(0, 1000, 0);
+    top.up.set(0, 0, -1);
+    top.lookAt(0, 0, 0);
+
+    const target = new RenderTarget(TARGET_SIZE, TARGET_SIZE);
+    try {
+      const pixels = await renderToPixels(renderer, scene, top, target);
+
+      expect(countColor(pixels, [0, 255, 255]), 'pixels in tileBoxHelperColor').to.be.greaterThan(0);
+      expect(countColor(pixels, [255, 0, 255]), 'pixels in tileBoxPrimaryHelperColor').to.be.greaterThan(0);
+    } finally {
+      target.dispose();
+    }
   });
 
   it('a scene the helpers were never handed leaves their nodes alone', async function () {

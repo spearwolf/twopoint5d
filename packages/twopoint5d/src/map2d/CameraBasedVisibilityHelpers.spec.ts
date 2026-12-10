@@ -1,5 +1,5 @@
-import type {BufferGeometry, Box3Helper, LineBasicMaterial, Material} from 'three/webgpu';
-import {Box3, Matrix4, Object3D, Plane, Vector2, Vector3} from 'three/webgpu';
+import type {BufferAttribute, BufferGeometry, Box3Helper, LineBasicMaterial, LineSegments, Material} from 'three/webgpu';
+import {Box3, Color, Matrix4, Object3D, Plane, Vector2, Vector3} from 'three/webgpu';
 import {describe, expect, test, vi} from 'vitest';
 
 import type {CameraBasedVisibility, TileBox} from './CameraBasedVisibility.js';
@@ -40,7 +40,7 @@ function makeVisibility(visibles: TileBox[] = [], pointsOnPlane: Vector3[] = [])
   } as unknown as CameraBasedVisibility;
 }
 
-/** The box helpers of the current set, in the order they were built. */
+/** The frustum box helpers of the current set, in the order they were built. */
 function boxHelpers(scene: Object3D): Box3Helper[] {
   return scene.children.filter((node): node is Box3Helper => node.type === 'Box3Helper');
 }
@@ -59,6 +59,44 @@ function debugFrustumBoxes(scene: Object3D): Box3Helper[] {
     (helper) => helper.visible && (helper.material as LineBasicMaterial).color.getHexString() === '777777',
   );
 }
+
+/** The one node of `scene` that draws the tile boxes, or `undefined` before the first tile box. */
+function tileBoxNode(scene: Object3D): LineSegments<BufferGeometry, LineBasicMaterial> | undefined {
+  const nodes = scene.children.filter((node) => node.type === 'LineSegments');
+  expect(nodes.length, 'tile box nodes').toBeLessThanOrEqual(1);
+  return nodes[0] as LineSegments<BufferGeometry, LineBasicMaterial> | undefined;
+}
+
+interface DrawnTileBox {
+  min: number[];
+  max: number[];
+  color: string;
+}
+
+/** The tile boxes the tile box node of `scene` draws, read off its draw range, its corners and its colors. */
+function tileBoxes(scene: Object3D): DrawnTileBox[] {
+  const node = tileBoxNode(scene);
+  if (node === undefined || !node.visible) return [];
+  const position = node.geometry.getAttribute('position') as BufferAttribute;
+  const color = node.geometry.getAttribute('color') as BufferAttribute;
+  const boxes: DrawnTileBox[] = [];
+  for (let box = 0; box < node.geometry.drawRange.count / 24; box++) {
+    const min = [Infinity, Infinity, Infinity];
+    const max = [-Infinity, -Infinity, -Infinity];
+    for (let corner = box * 8; corner < box * 8 + 8; corner++) {
+      for (let axis = 0; axis < 3; axis++) {
+        const value = position.getComponent(corner, axis);
+        min[axis] = Math.min(min[axis]!, value);
+        max[axis] = Math.max(max[axis]!, value);
+      }
+    }
+    const hex = new Color(color.getX(box * 8), color.getY(box * 8), color.getZ(box * 8)).getHexString();
+    boxes.push({min, max, color: hex});
+  }
+  return boxes;
+}
+
+const tileBoxColors = (scene: Object3D): string[] => tileBoxes(scene).map((box) => box.color);
 
 function spyOnReleases(scene: Object3D) {
   return scene.children.map((node) => {
@@ -204,12 +242,13 @@ describe('CameraBasedVisibilityHelpers', () => {
     helpers.add(scene);
     helpers.show = true;
 
-    expect(boxHelperColors(scene), 'frustum and tile box of each tile').toEqual(['ffffff', 'ff0066', '777777', '772222']);
+    expect(boxHelperColors(scene), 'the frustum box of each tile').toEqual(['ffffff', '777777']);
+    expect(tileBoxColors(scene), 'the tile box of each tile').toEqual(['ff0066', '772222']);
 
     helpers.tileBoxHelperColor.set(0x00ff00);
     helpers.update();
 
-    expect(boxHelperColors(scene), 'the tile box of the plain tile followed').toEqual(['ffffff', 'ff0066', '777777', '00ff00']);
+    expect(tileBoxColors(scene), 'the tile box of the plain tile followed').toEqual(['ff0066', '00ff00']);
   });
 
   test('maxDebugHelpers counts the frustum boxes that were built, not the tiles walked past', () => {
@@ -240,7 +279,7 @@ describe('CameraBasedVisibilityHelpers', () => {
     helpers.add(scene);
     helpers.show = true;
 
-    expect(boxHelpers(scene).map((helper) => helper.visible)).toEqual([true, true, true, true]);
+    expect(boxHelpers(scene).map((helper) => helper.visible)).toEqual([true, true]);
 
     helpers.maxDebugHelpers = 0;
     helpers.update();
@@ -248,7 +287,8 @@ describe('CameraBasedVisibilityHelpers', () => {
     expect(
       boxHelpers(scene).map((helper) => helper.visible),
       'the frustum box of the plain tile is out of sight',
-    ).toEqual([true, true, false, true]);
+    ).toEqual([true, false]);
+    expect(tileBoxes(scene), 'the tile boxes').toHaveLength(2);
   });
 
   test('a scene this set was never handed keeps its nodes where they are', () => {
@@ -282,7 +322,7 @@ describe('CameraBasedVisibilityHelpers', () => {
     }
   });
 
-  test('a shrinking tile set keeps its helper nodes and takes the surplus out of sight', () => {
+  test('a shrinking tile set keeps its frustum box helpers and takes the surplus out of sight', () => {
     const scene = new Object3D();
     const visibles = [makeTileBox(0, 0, true), makeTileBox(1, 0, false)];
     const visibility = makeVisibility(visibles);
@@ -291,7 +331,7 @@ describe('CameraBasedVisibilityHelpers', () => {
     helpers.add(scene);
     helpers.show = true;
 
-    expect(scene.children, 'plane, four points, two frustum boxes, two tile boxes').toHaveLength(9);
+    expect(scene.children, 'plane, four points, two frustum boxes, the tile box node').toHaveLength(8);
 
     const nodes = [...scene.children];
     const released = spyOnReleases(scene);
@@ -303,12 +343,91 @@ describe('CameraBasedVisibilityHelpers', () => {
     expect(scene.children, 'the same nodes, in the same order').toEqual(nodes);
     expect(
       boxHelpers(scene).map((helper) => helper.visible),
-      'the two helpers of the tile that fell away are hidden',
-    ).toEqual([true, true, false, false]);
+      'the frustum box of the tile that fell away is hidden',
+    ).toEqual([true, false]);
     for (const node of released) {
       expect(node.geometry!).toHaveBeenCalledTimes(0);
       expect(node.material!).toHaveBeenCalledTimes(0);
     }
+  });
+
+  test('draws every tile box in one node, whatever the number of tiles', () => {
+    const scene = new Object3D();
+    const visibles = Array.from({length: 40}, (_, i) => makeTileBox(i % 8, Math.floor(i / 8), i === 0));
+    const helpers = new CameraBasedVisibilityHelpers(makeVisibility(visibles));
+    helpers.maxDebugHelpers = 0;
+
+    helpers.add(scene);
+    helpers.show = true;
+
+    expect(scene.children, 'plane, four points, one frustum box, the tile box node').toHaveLength(7);
+    const drawn = tileBoxes(scene);
+    expect(drawn, 'a box for every tile').toHaveLength(40);
+    for (const [i, tile] of visibles.entries()) {
+      // the default tileBoxHelperExpand of -0.01 takes a hundredth of the size off each side
+      const box = drawn[i]!;
+      for (let axis = 0; axis < 3; axis++) {
+        expect(box.min[axis], `min of box ${i}, axis ${axis}`).toBeCloseTo(tile.box.min.getComponent(axis) + 0.01, 5);
+        expect(box.max[axis], `max of box ${i}, axis ${axis}`).toBeCloseTo(tile.box.max.getComponent(axis) - 0.01, 5);
+      }
+      expect(box.color, `color of box ${i}`).toBe(i === 0 ? 'ff0066' : '772222');
+    }
+  });
+
+  test('a tile set that grows past the room of the node builds a larger geometry and releases the one before', () => {
+    const scene = new Object3D();
+    const visibles = [makeTileBox(0, 0, true), makeTileBox(1, 0, false)];
+    const visibility = makeVisibility(visibles);
+    const helpers = new CameraBasedVisibilityHelpers(visibility);
+    helpers.maxDebugHelpers = 0;
+
+    helpers.add(scene);
+    helpers.show = true;
+
+    const node = tileBoxNode(scene)!;
+    expect(node, 'the tile box node').toBeDefined();
+    const before = node.geometry;
+    const release = vi.spyOn(before, 'dispose');
+
+    for (let i = 2; i < 40; i++) visibles.push(makeTileBox(i, 0, false));
+    (visibility as unknown as {serial: number}).serial += 1;
+    helpers.update();
+
+    expect(tileBoxNode(scene), 'the same node').toBe(node);
+    expect(node.geometry, 'a geometry of its own for the larger set').not.toBe(before);
+    expect(release, 'the geometry before').toHaveBeenCalledTimes(1);
+    expect(tileBoxes(scene), 'a box for every tile').toHaveLength(40);
+  });
+
+  test('a shrinking tile set keeps its tile box node and draws only the boxes it has', () => {
+    const scene = new Object3D();
+    const visibles = [makeTileBox(0, 0, true), makeTileBox(1, 0, false)];
+    const visibility = makeVisibility(visibles);
+    const helpers = new CameraBasedVisibilityHelpers(visibility);
+
+    helpers.add(scene);
+    helpers.show = true;
+
+    const node = tileBoxNode(scene)!;
+    expect(node, 'the tile box node').toBeDefined();
+    const geometry = node.geometry;
+    const released = vi.spyOn(geometry, 'dispose');
+
+    visibles.length = 1;
+    (visibility as unknown as {serial: number}).serial += 1;
+    helpers.update();
+
+    expect(tileBoxNode(scene), 'the same node').toBe(node);
+    expect(node.geometry, 'the same geometry').toBe(geometry);
+    expect(released).not.toHaveBeenCalled();
+    expect(tileBoxColors(scene), 'the box of the tile that stays').toEqual(['ff0066']);
+
+    visibles.length = 0;
+    (visibility as unknown as {serial: number}).serial += 1;
+    helpers.update();
+
+    expect(node.visible, 'a node without a box is out of sight').toBe(false);
+    expect(tileBoxes(scene)).toHaveLength(0);
   });
 
   test('the scene it was handed takes the whole set down again', () => {
@@ -352,8 +471,8 @@ describe('CameraBasedVisibilityHelpers', () => {
       'the four points',
     ).toHaveLength(4);
     expect(boxHelperColors(scene), 'the frustum boxes').toEqual(['ffffff', '777777']);
-    expect(map.children, 'nothing but the tile boxes stays in the map').toHaveLength(2);
-    expect(boxHelperColors(map), 'the tile boxes').toEqual(['ff0066', '772222']);
+    expect(map.children, 'nothing but the tile box node stays in the map').toHaveLength(1);
+    expect(tileBoxColors(map), 'the tile boxes').toEqual(['ff0066', '772222']);
   });
 
   test('a map moved to another scene graph takes those nodes along, and remove() finds them there', () => {

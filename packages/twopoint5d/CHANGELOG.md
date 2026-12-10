@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - add the verify mode of a `StageDirector` that draws on demand, `new StageDirector(display, {drawing: 'on-demand', verify: true})`, a net for development: after each drawn frame it draws every layer that is not frozen into a small target of its own (128 px on the long side) and reads it back, and in a frame the pacer skipped it draws the layers anew and compares; a layer whose picture changed by more than 2 in a colour channel warns once, by name — `StageDirector: on-demand drawing skipped a frame although layer "level" changed; report it from a frame step or call invalidate()`. One check runs at a time, a drawn frame discards a check still on its way, no check runs while a `'steady'` report waits for its stride, mask stages are not checked, and `dispose()` releases the targets
 - add `maxCapacity` of `FeatureSprites`: the capacity a pool under `grow: true` stops at — `2 ** 24` by default, the most sprites a `SpritePicker` tells apart in one mesh, `Infinity` for none; a full pool at that capacity answers `undefined` from `createSprite()` and warns once (see "Growing capacity" in `docs/sprites.md`); `new FeatureSprites()` refuses a `maxCapacity` without `grow: true` with a `TypeError`, and one that is no whole number of 1 or more or `Infinity`, or a `capacity` above it, with a `RangeError`
 - add the `pixelRatio` of `Canvas2DStage#setContainerSize(width, height, pixelRatio)`, the pixels of the drawing buffer per unit of the container — the `pixelRatio` of `OnDisplayResize`: it reaches `stageRenderer` and its stage as `StageRenderer#resize()` hands it on, and sizes the render targets of a pipeline on `stageRenderer` in pixels of the drawing buffer; the view of the canvas stays as it is. Left out, or not a finite number above 0, it counts as `1` (see "A 2D canvas as a stage: `Canvas2DStage`" in `docs/stages.md`). See the Migration Guide
+- add `contentSerial` to `IMap2DTileDataProvider`, an optional number that moves as soon as the provider answers another id for a coordinate, and `RepeatingTilesProvider#contentSerial`, which moves with every pattern `tileIds` takes and with every other `limitToAxis`; a `TileSpritesFactory` whose provider answers another `contentSerial` has its renderers build every tile again in their next update cycle, the holes included, and a provider without it is not watched — after a change within one, call `Map2D#clearTiles()` (see "Changing a map while it runs" in `docs/map2d.md`)
 
 ### Changed
 
@@ -36,6 +37,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `CameraRig#jump()`, `CameraRig#moveTo()` and the keys of `CameraRig#track()` refuse a pose that is an array, or an object whose keys name none of `position`, `look` and `zoom` — `{postion: [10, 5]}`, a `Vector3` — with a `TypeError`; `{}` stays the rest (**BREAKING**). See the Migration Guide
 - `DataIdsChunk2D` refuses a `width` or a `height` that is no whole number of 0 or more with a `RangeError` as the chunk is built (**BREAKING**). See the Migration Guide
 - `StageDirector#precompile()` and `CameraRig#precompile()` reject a `renderer` that is no `WebGPURenderer` — `undefined`, an object without `compileAsync()` and `init()` — with a `TypeError` that names the call, as they reject a `WebGLRenderer`
+- `Map2DTileStreamer#renderers` is read-only, a `ReadonlySet` changed through `addTileRenderer()` and `removeTileRenderer()`; an assignment throws a `TypeError` (**BREAKING**). See the Migration Guide
+- `RepeatingTilesProvider#limitToAxis`, and the second parameter of `new RepeatingTilesProvider()`, refuse a value that is none of `'horizontal'`, `'vertical'` and `'none'` with a `TypeError` and keep the axis they held (**BREAKING**). See the Migration Guide
+- `CameraBasedVisibilityHelpers` draws the box of every visible tile in one `LineSegments` node in the local space of the map, colored per box, instead of a `Box3Helper` per tile: a search of the scene for these nodes finds one, and its geometry grows with the number of tiles and goes with the node
+- `layoutText()` and `writeText()` drop a combining mark or a variation selector — every char of Mn and Me, U+0301, U+20E3, U+FE0F — that the font lacks, instead of drawing it as the `fallback`; a mark the font has is drawn as its glyph (see "Writing text into sprites" in `docs/text.md`)
 
 ### Deprecated
 
@@ -44,6 +49,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 
 - `FrameBasedAnimDef` is no longer exported: no call of the library takes or answers it. `FrameBasedAnimations#animation(nameOrId)` answers a `FrameBasedAnimationInfo` for a registered animation (**BREAKING**). See the Migration Guide
+- `ChunkQuadTreeNode#isNorthWest()`, `#isNorthEast()`, `#isSouthEast()` and `#isSouthWest()` are no longer public: they told only whether `findChunks()` goes down into a quadrant. `AABB2#isNorthWest()` and its kin stay (**BREAKING**). See the Migration Guide
 
 ### Fixed
 
@@ -70,6 +76,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - a flight of `CameraRig.across()` whose anchors stand without a scale between them, or mirrored against each other, carries its shot as the anchors stood in the last frame with a usable one, and warns once
 - `CameraRig.across()` whose rig of `from` throws as it joins — the projection of its running move as the rig stops it — refuses the flight, and the rig of `to` goes back to its state
 - an instanced geometry whose base and instanced pool both carry an attribute of one name uploads the buffer of the one without `autoTouch` only when it is touched, no longer on every `update()`
+- `PanControl2D#pointerDisabled` and `PanControl2D#keyboardDisabled` read `true` after `destroyAllListeners()` and `dispose()`, which leave no listener behind, also when a listener of `OnPanControl2DRestoreCursor` throws on the way; writing `false` to one of them takes its listeners on again, and `subscribe()` hooks them up
 
 ### Migration Guide
 
@@ -184,6 +191,72 @@ rig.jump({position: player.position});
 ```
 
 The `width` and the `height` of a `DataIdsChunk2D` are whole numbers of 0 or more; a fraction, a negative number or `NaN` throws a `RangeError` as the chunk is built. Round the measures of chunk data computed elsewhere before they reach the constructor, or fix the data they come from.
+
+#### `Map2DTileStreamer#renderers` is read-only
+
+**Before**
+
+```ts
+streamer.renderers.add(renderer);
+streamer.renderers.delete(renderer);
+```
+
+**After**
+
+```ts
+streamer.addTileRenderer(renderer);
+streamer.removeTileRenderer(renderer);
+```
+
+`removeTileRenderer()` has the renderer give back the tiles laid out in it.
+
+#### `RepeatingTilesProvider#limitToAxis` takes one of three values
+
+A value other than `'horizontal'`, `'vertical'` and `'none'` throws a `TypeError`, from the setter and from the constructor, and the provider keeps the axis it held. A value that comes from a level file or other configuration nothing checks is checked before it reaches the provider, with `'none'` as the fallback the provider used to take on its own.
+
+**Before**
+
+```ts
+tileData.limitToAxis = level.repeat as LimitToAxisType;
+```
+
+**After**
+
+```ts
+const repeat = level.repeat;
+tileData.limitToAxis = repeat === 'horizontal' || repeat === 'vertical' ? repeat : 'none';
+```
+
+A `clearTiles()` after a new pattern for `tileIds`, or another `limitToAxis`, can go: the next `update()` builds the tiles again.
+
+**Before**
+
+```ts
+tileData.tileIds = [[3, 4]];
+map2d.clearTiles();
+```
+
+**After**
+
+```ts
+tileData.tileIds = [[3, 4]];
+```
+
+#### The quadrant tests of `ChunkQuadTreeNode`
+
+`isNorthWest()`, `isNorthEast()`, `isSouthEast()` and `isSouthWest()` of a `ChunkQuadTreeNode` have no replacement: ask the tree with `findChunks(aabb)` or `findChunksAt(x, y)`.
+
+**Before**
+
+```ts
+if (node.isNorthWest(aabb)) visit(node.nodes.northWest);
+```
+
+**After**
+
+```ts
+const chunks = node.findChunks(aabb);
+```
 
 ## [0.26.0] - 2026-12-09
 

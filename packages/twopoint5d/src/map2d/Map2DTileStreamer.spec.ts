@@ -195,6 +195,19 @@ describe('Map2DTileStreamer', () => {
         (streamer as unknown as {tiles: unknown}).tiles = [];
       }).toThrow(TypeError);
     });
+    test('renderers takes no assignment, and its set is the one addTileRenderer() and removeTileRenderer() change', () => {
+      const streamer = new Map2DTileStreamer(1, 1);
+      const kept = makeRecordingRenderer();
+      const removed = makeRecordingRenderer();
+      streamer.addTileRenderer(kept);
+      streamer.addTileRenderer(removed);
+      streamer.removeTileRenderer(removed);
+
+      expect(() => {
+        (streamer as unknown as {renderers: unknown}).renderers = new Set();
+      }).toThrow(TypeError);
+      expect([...streamer.renderers], 'renderers after the refused assignment').toEqual([kept]);
+    });
     test('tilesRenderer', () => {
       const layer = new Map2DTileStreamer(1, 1);
       expect(layer.renderers.size).toBe(0);
@@ -667,20 +680,6 @@ describe('Map2DTileStreamer', () => {
       expect([...renderer.held], 'the tiles came back').toEqual(['0,0', '1,0']);
     });
 
-    test('a renderer put into renderers directly gets its tiles', () => {
-      const streamer = new Map2DTileStreamer(100, 100);
-      streamer.addTileRenderer(makeReportingRenderer());
-      streamer.visibilitor = makeNamingVisibilitor([tileA, tileB]);
-
-      const node = new Object3D();
-      streamer.update(node);
-      const renderer = makeReportingRenderer();
-      streamer.renderers.add(renderer);
-      streamer.update(node);
-
-      expect([...renderer.held]).toEqual(['0,0', '1,0']);
-    });
-
     test('a renderer taken off and added again gets its tiles', () => {
       const streamer = new Map2DTileStreamer(100, 100);
       const renderer = makeReportingRenderer();
@@ -824,7 +823,7 @@ describe('Map2DTileStreamer', () => {
       expect([...renderer.held], 'the tiles came back').toEqual(['0,0', '1,0']);
     });
 
-    test('a renderer taken out of renderers directly is not held by the streamer', async () => {
+    test('a renderer taken off by removeTileRenderer() is not held by the streamer', async () => {
       const gc = (globalThis as {gc?: () => void}).gc;
       expect(gc, 'the workers run with --expose-gc').toBeTypeOf('function');
 
@@ -839,7 +838,7 @@ describe('Map2DTileStreamer', () => {
         const renderer = makeReportingRenderer();
         streamer.addTileRenderer(renderer);
         streamer.update(node);
-        streamer.renderers.delete(renderer);
+        streamer.removeTileRenderer(renderer);
         return new WeakRef(renderer);
       })();
       streamer.update(node);

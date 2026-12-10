@@ -450,6 +450,12 @@ export class PanControl2D extends InputControlBase {
     }
   }
 
+  /**
+   * `true` while the keys do not pan this control. Setting it to `true` takes the keyboard
+   * listeners off and gives back the speed fields of the keys still held down; `false` takes them on
+   * again. Reads `true` after {@link destroyAllListeners} and {@link dispose}, which leave no
+   * listener behind.
+   */
   get keyboardDisabled(): boolean {
     return this.#keyboardDisabled;
   }
@@ -476,7 +482,8 @@ export class PanControl2D extends InputControlBase {
    * `true` while the pointer does not pan this control. Setting it to `true` takes the pointer
    * listeners off and drops a pan in progress; a hidden cursor comes back, every listener of
    * `OnPanControl2DRestoreCursor` hears it — also behind one that throws — and the setter then
-   * throws that error.
+   * throws that error. `false` takes the pointer listeners on again. Reads `true` after
+   * {@link destroyAllListeners} and {@link dispose}, which leave no listener behind.
    */
   get pointerDisabled(): boolean {
     return this.#pointerDisabled;
@@ -526,6 +533,23 @@ export class PanControl2D extends InputControlBase {
     this.#dropPointers();
     this.#releaseKeyedSpeeds();
     this.#restoreCursorStyle();
+  }
+
+  /**
+   * Take every listener off its host and empty the list, as `InputControlBase#destroyAllListeners()`
+   * does. With no listener left, {@link pointerDisabled} and {@link keyboardDisabled} read `true`
+   * afterwards; writing `false` to one of them takes its listeners on again, and {@link subscribe}
+   * hooks them up.
+   */
+  override destroyAllListeners(): void {
+    try {
+      super.destroyAllListeners();
+    } finally {
+      // the base empties the list also behind a listener of `OnPanControl2DRestoreCursor` that
+      // throws in unsubscribe(), and the flags follow the list
+      this.#pointerDisabled = true;
+      this.#keyboardDisabled = true;
+    }
   }
 
   /**

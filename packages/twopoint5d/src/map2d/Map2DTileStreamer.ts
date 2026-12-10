@@ -100,8 +100,7 @@ export class Map2DTileStreamer {
   // The `serial` of the visibilitor result each renderer last went through a whole update cycle
   // with. A renderer missing here has laid out nothing since it came on or since the tiles were
   // cleared — an update cycle that throws clears them —, and goes through the next cycle whatever
-  // the result says. Weak, because `renderers` is a public set: a renderer taken out of it
-  // directly is not held here either.
+  // the result says. Weak, so that it keeps no renderer alive that this streamer has let go.
   #laidOutSerials = new WeakMap<IMap2DTileRenderer, number>();
 
   /**
@@ -196,13 +195,16 @@ export class Map2DTileStreamer {
     return this.#tiles;
   }
 
+  readonly #renderers = new Set<IMap2DTileRenderer>();
+
   /**
-   * The tile renderers the next {@link update} lays tiles out in; they stay the caller's. Prefer
-   * {@link addTileRenderer} and {@link removeTileRenderer}: the set is public, and a renderer taken
-   * out of it directly keeps the tiles laid out in it, which nobody gives back. An update with an
-   * empty set does nothing at all, a pending clear included.
+   * The tile renderers the next {@link update} lays tiles out in; they stay the caller's. Read-only:
+   * {@link addTileRenderer} and {@link removeTileRenderer} change it. An update with an empty set
+   * does nothing at all, a pending clear included.
    */
-  renderers: Set<IMap2DTileRenderer> = new Set();
+  get renderers(): ReadonlySet<IMap2DTileRenderer> {
+    return this.#renderers;
+  }
 
   // Per-frame scratch — handed to beginUpdatingTiles(), which reads it during the call.
   readonly #position = new Vector3();
@@ -235,7 +237,7 @@ export class Map2DTileStreamer {
    * already is left as it is.
    */
   addTileRenderer(renderer: IMap2DTileRenderer): void {
-    this.renderers.add(renderer);
+    this.#renderers.add(renderer);
   }
 
   /**
@@ -252,7 +254,7 @@ export class Map2DTileStreamer {
     // only update() takes a tile out of a renderer again: one let go with its tiles would keep
     // those that leave the view while it is away, and bring back as a reuse the tiles of a grid
     // that has changed since, with that grid's size and texture coordinates
-    if (!this.renderers.has(renderer)) return;
+    if (!this.#renderers.has(renderer)) return;
 
     // forgotten before the clear: a renderer whose clearTiles() throws stays here, and without a
     // laid-out serial it goes through the next update, which lays out the whole tile set in it again
@@ -260,7 +262,7 @@ export class Map2DTileStreamer {
     renderer.clearTiles();
     // off only once clearTiles() has come back: a renderer let go with tiles it had yet to give back
     // would keep them, and nothing but a clearTiles() of the caller would reach them again
-    this.renderers.delete(renderer);
+    this.#renderers.delete(renderer);
   }
 
   /**
@@ -284,10 +286,10 @@ export class Map2DTileStreamer {
    * lays out the whole set again. The error goes on unchanged.
    */
   update(node: Object3D): void {
-    if (this.renderers.size === 0) return;
+    if (this.#renderers.size === 0) return;
 
     if (this.#clearTilesOnNextUpdate) {
-      for (const tileRenderer of this.renderers) {
+      for (const tileRenderer of this.#renderers) {
         tileRenderer.clearTiles();
       }
       // a new list, not `length = 0`: the visibilitor holds this very array as the `tiles` of its
@@ -322,7 +324,7 @@ export class Map2DTileStreamer {
 
       const serial = visible.serial;
       try {
-        for (const tileRenderer of this.renderers) {
+        for (const tileRenderer of this.#renderers) {
           // nothing to lay out: the renderer holds this very result and misses none of its tiles
           if (
             serial !== undefined &&

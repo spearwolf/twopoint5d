@@ -157,13 +157,16 @@ upload itself: its new frame and size, and a tint written after the call, go up 
 | break without width | U+200B, and a breakable space the font has neither glyph for | nothing: no room, no sprite | a place to break before the next char |
 | no-break space | U+00A0, U+2007, U+202F | its own glyph or else U+0020, else dropped | holds its word together |
 | control and format | `\r`, a soft hyphen, U+200C–U+200F, U+2060, U+FEFF and every other of Cc and Cf | dropped: no room, no sprite | none |
+| combining mark | every char of Mn and Me — U+0301, U+20E3, a variation selector such as U+FE0F | its glyph, else dropped: no room, no sprite, never `fallback` | none |
 | any other | | its glyph, else `fallback`, else skipped | a place to break before an ideograph or a kana that is drawn |
 
 A breakable space moves the pen and yields no sprite, even where the font gives it a box; a no-break
 space yields one where its glyph has a box. A char the font lacks is drawn as `fallback` when one is
 given (`{fallback: '?'}`) and otherwise skipped; a `fallback` is never drawn for a space, a line
-end, or a control or format char. A char dropped or skipped takes no room, and the kerning pair
-forms across it. A tab is one space wide: there are no tab stops.
+end, a control or format char, or a combining mark the font lacks. A char dropped or skipped takes
+no room, and the kerning pair forms across it. A tab is one space wide: there are no tab stops.
+The text is read by code point, not by grapheme cluster: a text in NFD — `e` and U+0301 — meets a
+font of precomposed letters after `text.normalize('NFC')`, which the caller does.
 
 **Word wrap.** With `maxWidth`, in units of the mesh, a line breaks before the word that would make
 it wider: at a breakable space, after U+200B, or before an ideograph or a kana (the scripts Han,

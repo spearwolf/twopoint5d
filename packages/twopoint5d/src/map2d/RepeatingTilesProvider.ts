@@ -13,6 +13,9 @@ const wrap = (i: number, n: number): number => ((i % n) + n) % n;
 // or a negative one would be answered as another id there than by getTileIdAt()
 const MAX_TILE_ID = 0xffffffff;
 
+const isLimitToAxis = (value: unknown): value is LimitToAxisType =>
+  value === 'horizontal' || value === 'vertical' || value === 'none';
+
 /**
  * The `RepeatingTilesProvider` repeats a 2D pattern of tile IDs endlessly.
  * If you want you can limit the repeat to only horizontal or only vertical.
@@ -23,10 +26,36 @@ export class RepeatingTilesProvider implements IMap2DTileDataProvider {
   /**
    * The axis the pattern repeats along: `'horizontal'` repeats it along the x axis only (outside
    * its rows every id is `0`), `'vertical'` along the y axis only (outside its columns every id
-   * is `0`), and `'none'` along both. Any other value, which JavaScript can assign, counts as
-   * `'none'`.
+   * is `0`), and `'none'` along both. Another value moves {@link contentSerial}. Any value but
+   * these three throws a `TypeError` and leaves the axis as it was.
    */
-  limitToAxis: LimitToAxisType;
+  get limitToAxis(): LimitToAxisType {
+    return this.#limitToAxis;
+  }
+
+  set limitToAxis(limitToAxis: LimitToAxisType) {
+    if (!isLimitToAxis(limitToAxis)) {
+      throw new TypeError(
+        `RepeatingTilesProvider: limitToAxis ${describeValue(limitToAxis)} is none of 'horizontal', 'vertical', 'none'`,
+      );
+    }
+    if (this.#limitToAxis === limitToAxis) return;
+    this.#limitToAxis = limitToAxis;
+    this.#contentSerial += 1;
+  }
+
+  #limitToAxis: LimitToAxisType = 'none';
+
+  #contentSerial = 0;
+
+  /**
+   * Moves with every pattern {@link tileIds} takes — one of the same content too — and with every
+   * other {@link limitToAxis}, see `IMap2DTileDataProvider#contentSerial`. A refused value moves
+   * nothing. The value itself means nothing, only its change.
+   */
+  get contentSerial(): number {
+    return this.#contentSerial;
+  }
 
   // Every path of the constructor writes this through the `tileIds` setter. The `!` stays
   // because TypeScript does not count an assignment through a setter as a definite one.
@@ -56,7 +85,8 @@ export class RepeatingTilesProvider implements IMap2DTileDataProvider {
    * `TypeError` naming the row, and leaves the pattern the provider had as well. Every tile id is a
    * whole number from 0 to 4294967295, the range of a cell of the `Uint32Array`
    * {@link getTileIdsWithin} writes; a pattern with any other value throws a `RangeError`, naming
-   * row, column and value, and leaves the pattern the provider had as well.
+   * row, column and value, and leaves the pattern the provider had as well. Every pattern taken
+   * moves {@link contentSerial}.
    */
   set tileIds(tileIds: readonly (readonly number[])[]) {
     // the whole pattern is checked before the first field is written: a refused pattern leaves
@@ -99,6 +129,9 @@ export class RepeatingTilesProvider implements IMap2DTileDataProvider {
     this.#tileIds = Object.freeze(tileIds.map((row) => Object.freeze(row.slice())));
     this.#rows = rows;
     this.#cols = cols;
+    // a comparison with the pattern before is not worth its cost: a pattern of the same content has
+    // the tiles built again, nothing worse
+    this.#contentSerial += 1;
   }
 
   /**
@@ -106,6 +139,7 @@ export class RepeatingTilesProvider implements IMap2DTileDataProvider {
    *   and an empty array are a pattern without cells, which every lookup answers with `0`. The
    *   pattern goes through the checks of the {@link tileIds} setter; a value of any other kind
    *   throws a `TypeError`.
+   * @param limitToAxis - see {@link limitToAxis}; any value but its three throws a `TypeError`.
    */
   constructor(tileIds?: RepeatingTilesPatternType, limitToAxis: LimitToAxisType = 'none') {
     if (tileIds == null || (Array.isArray(tileIds) && tileIds.length === 0)) {
@@ -140,7 +174,7 @@ export class RepeatingTilesProvider implements IMap2DTileDataProvider {
     // with, and the `% 0` in `wrap()` would turn the index into NaN
     if (this.#cols === 0 || this.#rows === 0) return 0;
 
-    switch (this.limitToAxis) {
+    switch (this.#limitToAxis) {
       case 'vertical':
         if (col >= 0 && col < this.#cols) {
           return this.#tileIds[wrap(row, this.#rows)]![col]!;
@@ -214,7 +248,7 @@ export class RepeatingTilesProvider implements IMap2DTileDataProvider {
       return target;
     }
 
-    switch (this.limitToAxis) {
+    switch (this.#limitToAxis) {
       case 'vertical': {
         // the columns the rectangle shares with the pattern — left and right of them the
         // pattern does not repeat along this axis, and there is nothing but 0; a rectangle
@@ -238,7 +272,6 @@ export class RepeatingTilesProvider implements IMap2DTileDataProvider {
         }
         break;
 
-      // a value outside LimitToAxisType, which JavaScript can assign, repeats along both axes as in getTileIdAt()
       case 'none':
       default:
         for (let y = 0; y < height; y++) {

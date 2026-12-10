@@ -388,25 +388,27 @@ export class ChunkQuadTreeNode<ChunkType extends IDataChunk2D> {
       const c = local[i]!;
       if (c.isIntersecting(aabb)) out.push(c);
     }
-    if (this.isNorthWest(aabb)) this.#nodes.northWest!.#collectChunks(aabb, out);
-    if (this.isNorthEast(aabb)) this.#nodes.northEast!.#collectChunks(aabb, out);
-    if (this.isSouthEast(aabb)) this.#nodes.southEast!.#collectChunks(aabb, out);
-    if (this.isSouthWest(aabb)) this.#nodes.southWest!.#collectChunks(aabb, out);
+    if (this.#isNorthWest(aabb)) this.#nodes.northWest!.#collectChunks(aabb, out);
+    if (this.#isNorthEast(aabb)) this.#nodes.northEast!.#collectChunks(aabb, out);
+    if (this.#isSouthEast(aabb)) this.#nodes.southEast!.#collectChunks(aabb, out);
+    if (this.#isSouthWest(aabb)) this.#nodes.southWest!.#collectChunks(aabb, out);
   }
 
-  isNorthWest(aabb: AABB2): boolean {
+  // Whether #collectChunks() goes down into a quadrant: a child exists in that direction and the
+  // box reaches there — not whether the box lies within the quadrant.
+  #isNorthWest(aabb: AABB2): boolean {
     return this.#nodes.northWest != null && aabb.isNorthWest(this.#originX!, this.#originY!);
   }
 
-  isNorthEast(aabb: AABB2): boolean {
+  #isNorthEast(aabb: AABB2): boolean {
     return this.#nodes.northEast != null && aabb.isNorthEast(this.#originX!, this.#originY!);
   }
 
-  isSouthEast(aabb: AABB2): boolean {
+  #isSouthEast(aabb: AABB2): boolean {
     return this.#nodes.southEast != null && aabb.isSouthEast(this.#originX!, this.#originY!);
   }
 
-  isSouthWest(aabb: AABB2): boolean {
+  #isSouthWest(aabb: AABB2): boolean {
     return this.#nodes.southWest != null && aabb.isSouthWest(this.#originX!, this.#originY!);
   }
 

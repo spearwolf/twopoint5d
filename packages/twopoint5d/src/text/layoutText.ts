@@ -23,8 +23,8 @@ export interface TextLayoutOptions {
    */
   maxWidth?: number;
   /**
-   * A char drawn in place of a char the font lacks — never for a space, a line end, or a control or
-   * format char. Default: such a char is skipped.
+   * A char drawn in place of a char the font lacks — never for a space, a line end, a control or format
+   * char, or a mark the font lacks. Default: such a char is skipped.
    */
   fallback?: string;
 }
@@ -62,13 +62,16 @@ const SPACE = 32;
 // break, hangs at the end of a line and is dropped at a break; a tab is set as U+0020, the others as
 // their own glyph or else as U+0020, and one the font has neither for breaks without taking room, as
 // U+200B does. A no-break space is set the same way, holds its word together, and is dropped without
-// either glyph. A control or format char is dropped: no glyph, no room, never the fallback
+// either glyph. A control or format char is dropped: no glyph, no room, never the fallback. A combining
+// mark is set as its glyph where the font has one, and dropped like a format char where it has none
 const LINE_END = /^[\n\u2028\u2029]$/u;
 const TAB = '\t';
 const BREAKABLE_SPACE = /^[\u0020\t\u1680\u2000-\u2006\u2008-\u200a\u205f\u3000]$/u;
 const ZERO_WIDTH_BREAK = '\u200b';
 const NO_BREAK_SPACE = /^[\u00a0\u2007\u202f]$/u;
 const CONTROL_OR_FORMAT = /^[\p{Cc}\p{Cf}]$/u;
+// the variation selectors U+FE00–U+FE0F and U+E0100–U+E01EF are of Mn, the keycap U+20E3 of Me
+const COMBINING_MARK = /^[\p{Mn}\p{Me}]$/u;
 // a line may break before an ideograph or a kana; a mark after it (。, 」, of the script Common) stays
 // with the char before, so a closing mark never starts a line. One the font lacks and no fallback draws
 // is skipped and leaves no place to break
@@ -150,7 +153,11 @@ const entriesOf = (font: BitmapFont, text: string, fallback: BitmapFontGlyph | u
     } else if (CONTROL_OR_FORMAT.test(char)) {
       continue;
     } else {
-      glyph = font.glyph(char) ?? fallback;
+      glyph = font.glyph(char);
+      // a mark the font lacks would draw the fallback beside the char it belongs on; the place to break
+      // it may carry stays for the next char, as behind a format char
+      if (glyph === undefined && COMBINING_MARK.test(char)) continue;
+      glyph ??= fallback;
       // the place to break before an ideograph or a kana goes with its glyph: one skipped leaves none,
       // so the mark after it stays with the char before
       if (glyph !== undefined && BREAK_BEFORE.test(char)) pendingBreak = true;
@@ -259,8 +266,12 @@ const wrap = (font: BitmapFont, entries: readonly Entry[], maxWidth: number, let
  * no room. A no-break space — U+00A0, U+2007, U+202F — is set as its own glyph or else as U+0020, yields a
  * glyph where the glyph it is set as has a box, holds its word together, and is dropped without either.
  * Control and format chars (`\r`, a soft hyphen, U+200B–U+200F, U+FEFF …) are dropped: no glyph, no room,
- * never the `fallback`. Any other char the font lacks is drawn as `fallback`, or skipped without taking
- * room. A kerning pair forms across a char that is dropped or skipped. A char of 0 × 0 yields no glyph.
+ * never the `fallback`. A combining mark or a variation selector — Mn, Me: U+0301, U+20E3, U+FE0F … — is
+ * drawn as its glyph where the font has one, and else dropped as a format char is, never as the
+ * `fallback`. Any other char the font lacks is drawn as `fallback`, or skipped without taking room. A
+ * kerning pair forms across a char that is dropped or skipped. A char of 0 × 0 yields no glyph. The text
+ * is read by code point, not by grapheme cluster: a text in NFD meets a font of precomposed letters after
+ * `text.normalize('NFC')`.
  *
  * A line is as wide as the pen after its last char that is no breakable space: the spaces at its end hang
  * out of its width and its alignment. With `maxWidth` a line breaks before the word that would make it

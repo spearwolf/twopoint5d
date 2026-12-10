@@ -27,6 +27,17 @@ export interface IMap2DTileDataProvider {
    * @returns `target`, or a new `Uint32Array` of `width * height` ids without one.
    */
   getTileIdsWithin(left: number, top: number, width: number, height: number, target?: Uint32Array): Uint32Array;
+
+  /**
+   * A number that moves as soon as {@link getTileIdAt} or {@link getTileIdsWithin} answers
+   * something else for a coordinate, and only then; the value itself means nothing, only its change,
+   * so it stays the same between two changes — compared as `Object.is` compares.
+   * `RepeatingTilesProvider` moves it with every pattern its `tileIds` takes and with every other
+   * `limitToAxis`. `TileSpritesFactory` has its renderers build every tile again in their next
+   * update cycle, the holes included, as soon as it reads another value here. A provider without
+   * this member is not watched — after a change within it, call `Map2D#clearTiles()`.
+   */
+  readonly contentSerial?: number;
 }
 
 /**
@@ -68,7 +79,8 @@ export interface IMapTileFactory<T = unknown> {
 
   /**
    * A number that moves as soon as what {@link createTile} builds for a coordinate changes —
-   * `TileSpritesFactory` moves it when its `tileSet` or its `tileDataProvider` gets another value.
+   * `TileSpritesFactory` moves it when its `tileSet` or its `tileDataProvider` gets another value,
+   * or its provider answers another `contentSerial`.
    * `Map2DTileRenderer` answers a value other than the one it built its tiles with by giving back
    * every tile it holds, forgetting the coordinates without a tile and building all of them again
    * in its next update cycle. A factory without this member is never built again that way.

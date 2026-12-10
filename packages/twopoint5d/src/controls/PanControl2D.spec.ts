@@ -404,6 +404,44 @@ describe('PanControl2D', () => {
     });
   });
 
+  describe('destroyAllListeners()', () => {
+    it('destroyAllListeners() leaves pointerDisabled and keyboardDisabled true, and writing false takes their listeners on again, which subscribe() hooks up', () => {
+      const control = makeControl();
+
+      control.destroyAllListeners();
+
+      expect(control.pointerDisabled, 'pointerDisabled').toBe(true);
+      expect(control.keyboardDisabled, 'keyboardDisabled').toBe(true);
+      expect(control.isActive, 'isActive').toBe(false);
+
+      control.pointerDisabled = false;
+      control.keyboardDisabled = false;
+      control.subscribe();
+
+      drag(1);
+      control.update(0);
+      expect(control.panView.x, 'the pointer pans again').toBe(-10);
+
+      key('keydown', {code: 'KeyD'});
+      expect(control.speedEast, 'a key reaches the control again').toBe(100);
+    });
+
+    it('destroyAllListeners() with an onRestoreCursor() listener that throws leaves both flags true, then throws', () => {
+      const control = makeControl();
+      const error = new Error('onRestoreCursor() listener fails on purpose');
+      control.onRestoreCursor(() => {
+        throw error;
+      });
+      drag(1);
+
+      expect(() => control.destroyAllListeners()).toThrow(error);
+
+      expect(control.pointerDisabled, 'pointerDisabled').toBe(true);
+      expect(control.keyboardDisabled, 'keyboardDisabled').toBe(true);
+      expect(control.isActive, 'isActive').toBe(false);
+    });
+  });
+
   describe('a press on an interactive element', () => {
     const pressAndMove = (path: object[], target: EventTarget = doc): void => {
       pointer('pointerdown', {buttons: 1, clientX: 0, target, path});

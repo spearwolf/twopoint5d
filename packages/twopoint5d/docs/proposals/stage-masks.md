@@ -692,8 +692,9 @@ layer the game fills by its own memory; the library has no opinion on it.
 
 Under a fog that covers half the map, the tiles below it are drawn for nothing. A tile data provider
 that answers the hole `0` for the cells the `RevealMap` has not explored would leave them out — but
-`map2d` sees a change within a provider only through `clearTiles()`, which lays out every tile
-again, and a walking player reveals cells on every step. A seam for the invalidation of single tiles
+`map2d` sees a change within a provider only as a whole — through its `contentSerial` or through
+`clearTiles()` —, and either builds every tile again, while a walking player reveals cells on every
+step. A seam for the invalidation of single tiles
 in `map2d` would be needed first (§13). Until then the fog covers, and the fill below it is the
 price.
 
@@ -867,7 +868,8 @@ fog planes, a parchment below, the three states with a sight mask — and the si
   headless test browsers says nothing about fill rate. Open until a mask stage shows up whose fill,
   not its memory, is what costs.
 - **Single tiles in `map2d`.** §8.5 would leave out the tiles under the fog, if `map2d` could
-  build single tiles again instead of all of them through `clearTiles()`. Is that seam worth it for
+  build single tiles again instead of all of them — a change within a provider reaches it only as a
+  whole, through the provider's `contentSerial` or `clearTiles()`. Is that seam worth it for
   the fill it saves, or does the fog stay on top of everything?
 - **Endless maps.** A `RevealMap` is a finite grid; a `Map2D` is endless. A map that has no edge
   would need reveal maps in chunks, streamed with the tiles. Left out until a game asks for it.

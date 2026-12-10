@@ -1,5 +1,19 @@
-import type {ColorRepresentation, LineBasicMaterial, Object3D} from 'three/webgpu';
-import {Box3, Box3Helper, BoxGeometry, Color, Mesh, MeshBasicMaterial, PlaneHelper, Vector2, Vector3} from 'three/webgpu';
+import type {ColorRepresentation, Object3D} from 'three/webgpu';
+import {
+  Box3,
+  Box3Helper,
+  BoxGeometry,
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  LineBasicMaterial,
+  LineSegments,
+  Mesh,
+  MeshBasicMaterial,
+  PlaneHelper,
+  Vector2,
+  Vector3,
+} from 'three/webgpu';
 import {assertFinite} from '../utils/assertFinite.js';
 import {assertWholeNumberOrInfinity} from '../utils/assertWholeNumberOrInfinity.js';
 import {Dependencies, type DependencyValues} from '../utils/Dependencies.js';
@@ -38,6 +52,87 @@ class PointHelper extends Mesh<BoxGeometry, MeshBasicMaterial> {
   override dispose(): void {
     // a mesh whose geometry slot is empty cannot be rendered, so it leaves the scene graph
     // before it gives geometry and material up, rather than asking the caller for that order
+    this.removeFromParent();
+
+    super.dispose();
+
+    this.geometry.dispose();
+    this.material.dispose();
+  }
+}
+
+// the corners of a box as three's `Box3Helper` orders them — the sign of x, y and z per corner, `1`
+// for the `max` side —, and the 12 edges between them as pairs of corner indices
+const BOX_CORNERS = [1, 1, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1, 1, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0] as const;
+const BOX_EDGES = [0, 1, 1, 2, 2, 3, 3, 0, 4, 5, 5, 6, 6, 7, 7, 4, 0, 4, 1, 5, 2, 6, 3, 7] as const;
+
+const MIN_TILE_BOXES = 16;
+
+/**
+ * The boxes of every visible tile in one node: line segments over the 8 corners and 12 edges of
+ * each box, colored per corner. The geometry has room for a number of boxes and is built anew,
+ * twice as large, only when a set needs more; it never shrinks, and goes with the node.
+ */
+class TileBoxesHelper extends LineSegments<BufferGeometry, LineBasicMaterial> {
+  #capacity = 0;
+
+  constructor() {
+    super(new BufferGeometry(), new LineBasicMaterial({vertexColors: true, toneMapped: false}));
+    // the corners are written anew on every build, and a bounding sphere worked out once would cut
+    // off the boxes that lie beyond it
+    this.frustumCulled = false;
+    this.visible = false;
+  }
+
+  /** Makes room for `count` boxes. */
+  reserve(count: number): void {
+    if (count <= this.#capacity) return;
+    let capacity = MIN_TILE_BOXES;
+    while (capacity < count) capacity *= 2;
+
+    const index = new Uint32Array(capacity * BOX_EDGES.length);
+    for (let box = 0; box < capacity; box++) {
+      for (let i = 0; i < BOX_EDGES.length; i++) index[box * BOX_EDGES.length + i] = box * 8 + BOX_EDGES[i]!;
+    }
+    const geometry = new BufferGeometry();
+    geometry.setIndex(new BufferAttribute(index, 1));
+    geometry.setAttribute('position', new BufferAttribute(new Float32Array(capacity * 8 * 3), 3));
+    geometry.setAttribute('color', new BufferAttribute(new Float32Array(capacity * 8 * 3), 3));
+    geometry.setDrawRange(0, 0);
+
+    this.geometry.dispose();
+    this.geometry = geometry;
+    this.#capacity = capacity;
+  }
+
+  /** Writes the corners of `box` and `color` into the box at `index`, which {@link reserve} made room for. */
+  setBox(index: number, box: Box3, color: Color): void {
+    const position = this.geometry.getAttribute('position').array as Float32Array;
+    const colors = this.geometry.getAttribute('color').array as Float32Array;
+    const {min, max} = box;
+    for (let corner = 0; corner < 8; corner++) {
+      const offset = (index * 8 + corner) * 3;
+      position[offset] = BOX_CORNERS[corner * 3] === 1 ? max.x : min.x;
+      position[offset + 1] = BOX_CORNERS[corner * 3 + 1] === 1 ? max.y : min.y;
+      position[offset + 2] = BOX_CORNERS[corner * 3 + 2] === 1 ? max.z : min.z;
+      colors[offset] = color.r;
+      colors[offset + 1] = color.g;
+      colors[offset + 2] = color.b;
+    }
+  }
+
+  /** Draws the first `count` boxes and uploads what {@link setBox} wrote, once per build. */
+  setCount(count: number): void {
+    this.geometry.setDrawRange(0, count * BOX_EDGES.length);
+    if (this.#capacity > 0) {
+      this.geometry.getAttribute('position').needsUpdate = true;
+      this.geometry.getAttribute('color').needsUpdate = true;
+    }
+    this.visible = count > 0;
+  }
+
+  override dispose(): void {
+    // as PointHelper does: out of the scene graph before geometry and material are given up
     this.removeFromParent();
 
     super.dispose();
@@ -120,7 +215,7 @@ export class CameraBasedVisibilityHelpers implements IMap2DVisibilitorHelpers {
   #planeHelper?: PlaneHelper;
   readonly #pointHelpers: PointHelper[] = [];
   readonly #frustumBoxHelpers: Box3Helper[] = [];
-  readonly #tileBoxHelpers: Box3Helper[] = [];
+  #tileBoxes: TileBoxesHelper | undefined;
 
   // How many of each pool the current set uses. Whatever sits above that is kept, hidden.
   #pointCount = 0;
@@ -164,6 +259,8 @@ export class CameraBasedVisibilityHelpers implements IMap2DVisibilitorHelpers {
   // the offset of the grid of the visibility, read once per build through `readOffset()`: a getter
   // the compiler leaves un-inlined boxes the double it answers, one held in a field is not
   readonly #planeGridOffset = new Vector2();
+  // the box of a tile, widened by `tileBoxHelperExpand` before it is written into `#tileBoxes`
+  readonly #tileBoxScratch = new Box3();
 
   constructor(public readonly cameraBasedVisibility: CameraBasedVisibility) {}
 
@@ -242,6 +339,13 @@ export class CameraBasedVisibilityHelpers implements IMap2DVisibilitorHelpers {
   }
 
   #updateTileHelpers(visibles: readonly TileBox[]): void {
+    if (visibles.length > 0 && this.#tileBoxes === undefined) {
+      this.#tileBoxes = new TileBoxesHelper();
+      // in the local space of the map node, as the tile boxes are
+      this.#helpers.add(this.#tileBoxes, false);
+    }
+    this.#tileBoxes?.reserve(visibles.length);
+
     // the frustum boxes of the primary tiles first, the ones of the other tiles after them
     for (let i = 0; i < visibles.length; ++i) {
       // The loop bound is `visibles.length`.
@@ -283,31 +387,41 @@ export class CameraBasedVisibilityHelpers implements IMap2DVisibilitorHelpers {
   }
 
   #placeFrustumBoxHelper(box: Box3, color: Color): void {
-    this.#placeBoxHelper(this.#frustumBoxHelpers, this.#frustumBoxCount, true, box, color);
+    this.#placeBoxHelper(this.#frustumBoxCount, box, color);
     this.#frustumBoxCount += 1;
   }
 
+  // `#updateTileHelpers()` has made room in `#tileBoxes` for every visible tile before
   #placeTileBoxHelper(box: Box3, color: Color): void {
-    this.#placeBoxHelper(this.#tileBoxHelpers, this.#tileBoxCount, false, box, color);
+    const scratch = this.#tileBoxScratch.copy(box);
+    // the factor is read here and multiplied in place rather than handed on as an argument: a
+    // fractional value handed to a call the compiler does not inline is boxed, once per box
+    const expand = this.#tileBoxHelperExpand;
+    const size = scratch.getSize(_size);
+    size.x *= expand;
+    size.y *= expand;
+    size.z *= expand;
+    scratch.expandByVector(size);
+    this.#tileBoxes!.setBox(this.#tileBoxCount, scratch, color);
     this.#tileBoxCount += 1;
   }
 
-  // `frustumBox` names the pool: a frustum box is in world space and goes into the root, a tile
-  // box is in the local space of the map node and goes into the scene
-  #placeBoxHelper(pool: Box3Helper[], index: number, frustumBox: boolean, box: Box3, color: Color): void {
+  // a frustum box is in world space and goes into the root above the map node
+  #placeBoxHelper(index: number, box: Box3, color: Color): void {
+    const pool = this.#frustumBoxHelpers;
     let helper = pool[index];
     if (helper === undefined) {
       // its own Box3: the helper follows whatever sits in `box`, and the boxes of a TileBox
       // belong to the visibility and are rewritten there
       helper = new Box3Helper(new Box3(), color);
       pool.push(helper);
-      this.#helpers.add(helper, frustumBox);
+      this.#helpers.add(helper, true);
     }
     helper.visible = true;
     helper.box.copy(box);
     // the factor is read here and multiplied in place rather than handed on as an argument: a
     // fractional value handed to a call the compiler does not inline is boxed, once per box
-    const expand = frustumBox ? this.#frustumBoxHelperExpand : this.#tileBoxHelperExpand;
+    const expand = this.#frustumBoxHelperExpand;
     const size = helper.box.getSize(_size);
     size.x *= expand;
     size.y *= expand;
@@ -322,7 +436,7 @@ export class CameraBasedVisibilityHelpers implements IMap2DVisibilitorHelpers {
   #hideSurplus(): void {
     for (let i = this.#pointCount; i < this.#pointHelpers.length; ++i) this.#pointHelpers[i]!.visible = false;
     for (let i = this.#frustumBoxCount; i < this.#frustumBoxHelpers.length; ++i) this.#frustumBoxHelpers[i]!.visible = false;
-    for (let i = this.#tileBoxCount; i < this.#tileBoxHelpers.length; ++i) this.#tileBoxHelpers[i]!.visible = false;
+    this.#tileBoxes?.setCount(this.#tileBoxCount);
   }
 
   /**
@@ -334,7 +448,7 @@ export class CameraBasedVisibilityHelpers implements IMap2DVisibilitorHelpers {
     this.#planeHelper = undefined;
     this.#pointHelpers.length = 0;
     this.#frustumBoxHelpers.length = 0;
-    this.#tileBoxHelpers.length = 0;
+    this.#tileBoxes = undefined;
     this.#pointCount = 0;
     this.#frustumBoxCount = 0;
     this.#tileBoxCount = 0;

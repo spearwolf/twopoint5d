@@ -579,6 +579,96 @@ describe('TileSpritesFactory', () => {
       expect(tileSprites.geometry!.instancedPool.usedCount).toBe(8);
     });
 
+    test('a new pattern assigned to the tileIds of its RepeatingTilesProvider has every tile built again on the next update', () => {
+      const tileSprites = new TileSprites(new TileSpritesGeometry(16));
+      const tileSet = makeTileSet();
+      const provider = new RepeatingTilesProvider([1, 0]);
+      const factory = new TileSpritesFactory(tileSprites, tileSet, provider);
+      const map = makeMap(factory);
+
+      const createTile = vi.spyOn(factory, 'createTile');
+      provider.tileIds = [[2]];
+      map.update();
+
+      expect(createTile.mock.calls.map(([coords]) => coords.id).sort(), 'every coordinate of the view').toEqual(VIEW);
+      for (const {value} of createTile.mock.results) {
+        expect(texCoordsOf(value), 'the tile id of the new pattern').toEqual(texCoordsOfTile(tileSet, 2));
+      }
+      expect(tileSprites.geometry!.instancedPool.usedCount, 'one tile for every coordinate, the holes before included').toBe(8);
+    });
+
+    test('another limitToAxis of its RepeatingTilesProvider has every tile built again on the next update', () => {
+      const tileSprites = new TileSprites(new TileSpritesGeometry(16));
+      // one row of tiles: row 0 repeats along x, row -1 is a hole once the pattern repeats only horizontally
+      const provider = new RepeatingTilesProvider([1]);
+      const factory = new TileSpritesFactory(tileSprites, makeTileSet(), provider);
+      const map = makeMap(factory);
+      expect(tileSprites.geometry!.instancedPool.usedCount, 'the tiles along both axes').toBe(8);
+
+      const createTile = vi.spyOn(factory, 'createTile');
+      provider.limitToAxis = 'horizontal';
+      map.update();
+
+      expect(createTile.mock.calls.map(([coords]) => coords.id).sort(), 'every coordinate of the view').toEqual(VIEW);
+      expect(tileSprites.geometry!.instancedPool.usedCount, 'the tiles of row 0').toBe(4);
+    });
+
+    test('a provider swapped for one whose contentSerial is lower has every tile built again', () => {
+      const tileSprites = new TileSprites(new TileSpritesGeometry(16));
+      const tileSet = makeTileSet();
+      const provider = new RepeatingTilesProvider([1]);
+      provider.tileIds = [[1]];
+      provider.tileIds = [[1]];
+      const factory = new TileSpritesFactory(tileSprites, tileSet, provider);
+      const map = makeMap(factory);
+      const fresh = new RepeatingTilesProvider(2);
+      expect(fresh.contentSerial, 'the serial of the provider taking over').toBeLessThan(provider.contentSerial);
+
+      const createTile = vi.spyOn(factory, 'createTile');
+      factory.tileDataProvider = fresh;
+      map.update();
+
+      expect(createTile.mock.calls.map(([coords]) => coords.id).sort(), 'every coordinate of the view').toEqual(VIEW);
+      for (const {value} of createTile.mock.results) {
+        expect(texCoordsOf(value), 'the tile id of the provider taking over').toEqual(texCoordsOfTile(tileSet, 2));
+      }
+    });
+
+    test('a provider whose contentSerial is NaN has its tiles built once, not in every update', () => {
+      const tileSprites = new TileSprites(new TileSpritesGeometry(16));
+      const provider = {...rowProvider([1, 1, 1, 1]), contentSerial: Number.NaN};
+      const factory = new TileSpritesFactory(tileSprites, makeTileSet(), provider);
+      const map = makeMap(factory);
+      const contentSerial = factory.contentSerial;
+
+      const createTile = vi.spyOn(factory, 'createTile');
+      map.update();
+      map.update();
+
+      expect(factory.contentSerial, 'contentSerial').toBe(contentSerial);
+      expect(createTile, 'tiles built again').not.toHaveBeenCalled();
+    });
+
+    test('a change within a provider without contentSerial waits for Map2D#clearTiles()', () => {
+      const tileSprites = new TileSprites(new TileSpritesGeometry(16));
+      const ids = [1, 1, 1, 1];
+      const factory = new TileSpritesFactory(tileSprites, makeTileSet(), rowProvider(ids));
+      const map = makeMap(factory);
+      const contentSerial = factory.contentSerial;
+
+      const createTile = vi.spyOn(factory, 'createTile');
+      ids.fill(2);
+      map.update();
+
+      expect(factory.contentSerial, 'contentSerial after the change').toBe(contentSerial);
+      expect(createTile, 'tiles built before clearTiles()').not.toHaveBeenCalled();
+
+      map.clearTiles();
+      map.update();
+
+      expect(createTile.mock.calls.map(([coords]) => coords.id).sort(), 'every coordinate of the view').toEqual(VIEW);
+    });
+
     test('the tile set or the provider assigned again costs nothing', () => {
       const factory = new TileSpritesFactory(
         new TileSprites(new TileSpritesGeometry(16)),

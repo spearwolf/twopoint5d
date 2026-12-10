@@ -317,21 +317,48 @@ unless it says so.
 - **The tile set and the data provider.** Another `tileSet` or another `tileDataProvider` on the
   `TileSpritesFactory` has its renderers build every tile again on the next `update()`, the holes
   of the provider before included.
-- **What is inside them.** A change within a provider or a tile set is not seen by the factory —
-  a new pattern assigned to `RepeatingTilesProvider#tileIds` among them. After one, call
-  `map2d.clearTiles()`:
+- **What is inside them.** A new pattern assigned to `tileIds` of a `RepeatingTilesProvider`, and
+  another `limitToAxis` of it, have the next `update()` build every tile again — no call needed.
+  A provider of one's own reports a change through a `contentSerial` that moves with it; after a
+  change within a provider without one, call `map2d.clearTiles()`. A change within a `TileSet` is
+  not seen by the factory either, and needs `clearTiles()` as well:
 
 ```ts check
-import type {Map2D, RepeatingTilesProvider} from '@spearwolf/twopoint5d';
+import type {IMap2DTileDataProvider, Map2D, RepeatingTilesProvider} from '@spearwolf/twopoint5d';
 
 declare const map2d: Map2D;
 declare const tileData: RepeatingTilesProvider;
 
-// the provider keeps a frozen copy: a new pattern is assigned, never written into
+// the provider keeps a frozen copy: a new pattern is assigned, never written into, and the next
+// update() builds the tiles of it
 tileData.tileIds = [
   [3, 4],
   [4, 3],
 ];
+
+// a provider of one's own: contentSerial moves whenever the ids it answers change
+class Checkerboard implements IMap2DTileDataProvider {
+  contentSerial = 0;
+  #inverted = false;
+
+  invert(): void {
+    this.#inverted = !this.#inverted;
+    this.contentSerial += 1;
+  }
+
+  getTileIdAt(col: number, row: number): number {
+    return ((col + row) & 1) === (this.#inverted ? 0 : 1) ? 1 : 2;
+  }
+
+  getTileIdsWithin(left: number, top: number, width: number, height: number, target = new Uint32Array(width * height)): Uint32Array {
+    for (let j = 0; j < height; j++) {
+      for (let i = 0; i < width; i++) target[j * width + i] = this.getTileIdAt(left + i, top + j);
+    }
+    return target;
+  }
+}
+
+// a change the factory cannot see — in a tile set, or in a provider without contentSerial
 map2d.clearTiles();
 ```
 

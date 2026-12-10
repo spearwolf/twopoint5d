@@ -1,6 +1,7 @@
 import {describe, expect, test} from 'vitest';
 import type {LimitToAxisType} from './RepeatingTilesProvider.js';
 import {RepeatingTilesProvider} from './RepeatingTilesProvider.js';
+import {describeValue} from '../utils/describeValue.js';
 
 const describeShape = (pattern: unknown): string => JSON.stringify(pattern) ?? String(pattern);
 
@@ -468,42 +469,51 @@ describe('RepeatingTilesProvider', () => {
       });
     });
     describe('a limitToAxis outside the type', () => {
-      const pattern = [
-        [1, 2, 3, 4],
-        [5, 6, 7, 8],
-      ];
+      test.each(['diagonal', '', undefined, null])('the setter refuses %j and keeps the axis it held', (value) => {
+        const provider = new RepeatingTilesProvider([1, 2], 'vertical');
 
-      // assigned after construction: the default parameter of the constructor would turn
-      // `undefined` into 'none'
-      const makeProvider = (value: unknown) => {
-        const provider = new RepeatingTilesProvider(pattern);
-        provider.limitToAxis = value as LimitToAxisType;
-        return provider;
-      };
-
-      test.each(['diagonal', '', undefined, null])('%j repeats the pattern along both axes, as getTileIdAt() does', (value) => {
-        const provider = makeProvider(value);
-        const reference = new RepeatingTilesProvider(pattern, 'none');
-
-        const ids = provider.getTileIdsWithin(-3, -1, 9, 4);
-
-        expect(Array.from(ids)).toEqual(Array.from(reference.getTileIdsWithin(-3, -1, 9, 4)));
-        for (let j = 0; j < 4; j++) {
-          for (let i = 0; i < 9; i++) {
-            expect(ids[j * 9 + i], `cell (${i}, ${j})`).toBe(provider.getTileIdAt(-3 + i, -1 + j));
-          }
-        }
+        expect(() => {
+          provider.limitToAxis = value as LimitToAxisType;
+        }).toThrow(
+          new TypeError(
+            `RepeatingTilesProvider: limitToAxis ${describeValue(value)} is none of 'horizontal', 'vertical', 'none'`,
+          ),
+        );
+        expect(provider.limitToAxis, 'limitToAxis after the refused write').toBe('vertical');
       });
 
-      test('writes every cell of a target it is handed, whatever limitToAxis holds', () => {
-        const provider = makeProvider('diagonal');
-        const reference = new RepeatingTilesProvider(pattern, 'none');
-        const target = new Uint32Array(36).fill(99);
+      test('the constructor refuses one', () => {
+        expect(() => new RepeatingTilesProvider([1, 2], 'diagonal' as LimitToAxisType)).toThrow(
+          new TypeError(`RepeatingTilesProvider: limitToAxis "diagonal" is none of 'horizontal', 'vertical', 'none'`),
+        );
+      });
+    });
+    describe('contentSerial', () => {
+      test('contentSerial moves with every pattern tileIds takes and with every other limitToAxis, and with neither the limitToAxis it holds nor a refused pattern', () => {
+        const provider = new RepeatingTilesProvider([1, 2]);
+        const serials = [provider.contentSerial];
+        const moved = (): boolean => {
+          const before = serials[serials.length - 1];
+          serials.push(provider.contentSerial);
+          return provider.contentSerial !== before;
+        };
 
-        const ids = provider.getTileIdsWithin(-3, -1, 9, 4, target);
-
-        expect(ids).toBe(target);
-        expect(Array.from(ids)).toEqual(Array.from(reference.getTileIdsWithin(-3, -1, 9, 4)));
+        provider.tileIds = [[3, 4]];
+        expect(moved(), 'a new pattern').toBe(true);
+        provider.tileIds = [[3, 4]];
+        expect(moved(), 'a pattern of the same content').toBe(true);
+        provider.limitToAxis = 'horizontal';
+        expect(moved(), 'another limitToAxis').toBe(true);
+        provider.limitToAxis = 'horizontal';
+        expect(moved(), 'the limitToAxis it holds').toBe(false);
+        expect(() => {
+          provider.tileIds = [[1, 2], [3]];
+        }).toThrow();
+        expect(moved(), 'a refused pattern').toBe(false);
+        expect(() => {
+          provider.limitToAxis = 'diagonal' as LimitToAxisType;
+        }).toThrow(TypeError);
+        expect(moved(), 'a refused limitToAxis').toBe(false);
       });
     });
     describe('vertical', () => {

@@ -671,36 +671,28 @@ describe('ChunkQuadTreeNode (extended)', () => {
     });
   });
 
-  describe('isNorthWest / NE / SE / SW', () => {
-    // Build a subdivided tree so origin is set
-    const build = () => {
-      const chunks = grid4x4();
-      const n = new ChunkQuadTreeNode<StringDataChunk2D>(Object.values(chunks));
-      n.subdivide();
-      return n;
-    };
-
-    it('returns false for a quadrant whose child node is missing', () => {
+  describe('findChunks() and the quadrants', () => {
+    it('enters no quadrant whose child node is missing, with a box that reaches into all four', () => {
       const a = new StringDataChunk2D({x: -10, y: -10, width: 5, height: 5, data: 'A'});
       const b = new StringDataChunk2D({x: 10, y: 10, width: 5, height: 5, data: 'B'});
       const n = new ChunkQuadTreeNode<StringDataChunk2D>([a, b]);
       n.subdivide(1);
-      // origin is (-5, -5); northWest holds a, southEast holds b, northEast and
-      // southWest are both null.
-      expect(n.isNorthEast(new AABB2(0, -10, 1, 1))).toBe(false);
-      expect(n.isSouthWest(new AABB2(-10, 0, 1, 1))).toBe(false);
-      // counter-check: the populated quadrants still report true, so the false above is
-      // caused by the missing child, not by the AABB's location.
-      expect(n.isNorthWest(new AABB2(-10, -10, 1, 1))).toBe(true);
-      expect(n.isSouthEast(new AABB2(0, 0, 1, 1))).toBe(true);
+      // origin is (-5, -5); northWest holds a, southEast holds b, northEast and southWest are empty
+      expect(n.nodes.northEast, 'the north east child').toBeNull();
+      expect(n.nodes.southWest, 'the south west child').toBeNull();
+
+      expect(sortedNames(n.findChunks(new AABB2(-20, -20, 40, 40)))).toEqual(['A', 'B']);
     });
 
-    it('returns true for an AABB clearly inside the quadrant', () => {
-      const n = build();
-      expect(n.isNorthWest(new AABB2(-9, -9, 1, 1))).toBe(true);
-      expect(n.isNorthEast(new AABB2(8, -9, 1, 1))).toBe(true);
-      expect(n.isSouthWest(new AABB2(-9, 8, 1, 1))).toBe(true);
-      expect(n.isSouthEast(new AABB2(8, 8, 1, 1))).toBe(true);
+    it('finds the chunks of the quadrant a box lies deep in', () => {
+      const chunks = grid4x4();
+      const n = new ChunkQuadTreeNode<StringDataChunk2D>(Object.values(chunks));
+      n.subdivide();
+
+      expect(sortedNames(n.findChunks(new AABB2(-9, -9, 1, 1))), 'north west').toEqual(['A']);
+      expect(sortedNames(n.findChunks(new AABB2(8, -9, 1, 1))), 'north east').toEqual(['D']);
+      expect(sortedNames(n.findChunks(new AABB2(-9, 8, 1, 1))), 'south west').toEqual(['M']);
+      expect(sortedNames(n.findChunks(new AABB2(8, 8, 1, 1))), 'south east').toEqual(['P']);
     });
   });
 

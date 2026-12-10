@@ -49,8 +49,8 @@ export class Map2D extends Group {
     const takenOff: IMap2DTileRenderer[] = [];
     try {
       for (const renderer of this.#renderers) {
-        // `renderers` of a streamer is a public set: a renderer taken out of it directly is not
-        // put back onto it
+        // map.tileStreamer.removeTileRenderer() takes a renderer off the streamer without taking it
+        // out of the map: one the streamer no longer holds is not put back onto it
         if (!previous.renderers.has(renderer)) continue;
         previous.removeTileRenderer(renderer);
         takenOff.push(renderer);

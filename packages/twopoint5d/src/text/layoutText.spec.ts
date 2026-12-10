@@ -154,6 +154,36 @@ describe('layoutText()', () => {
       expect(layout.width).toBe(7);
     });
 
+    test('a combining mark the font lacks is dropped, never drawn as the fallback', () => {
+      // A and V with U+0301 between them, as a text in NFD writes an accent
+      const layout = layoutText(font, 'A\u0301V', {fallback: '-'});
+      expect(boxes(layout).map(([char, , x]) => [char, x])).toEqual([
+        ['A', 0],
+        ['V', 2],
+      ]);
+      expect(layout.width, 'as wide as AV').toBe(layoutText(font, 'AV').width);
+    });
+
+    test('a variation selector the font lacks is dropped: ❤️ with a fallback is one glyph', () => {
+      // U+2764 and U+FE0F: the heart is drawn as the fallback, the selector after it takes no room
+      const layout = layoutText(font, '\u2764\ufe0f', {fallback: '-'});
+      expect(layout.glyphs.map(({glyph}) => glyph.char)).toEqual(['-']);
+      expect(layout.width).toBe(layoutText(font, '-').width);
+    });
+
+    test('a combining mark the font has is drawn as its glyph', () => {
+      const data = tinyFontData();
+      data.chars.push({id: 0x301, x: 12, y: 4, width: 2, height: 1, xoffset: -3, yoffset: 0, xadvance: 0, page: 0, chnl: 15});
+      const accented = new BitmapFont(data);
+
+      const layout = layoutText(accented, 'A\u0301', {fallback: '-'});
+
+      expect(boxes(layout)).toEqual([
+        ['A', 0, 0, -1, 3, 4],
+        ['\u0301', 0, 1, 0, 2, 1],
+      ]);
+    });
+
     test.each([
       ['U+2028', '\u2028'],
       ['U+2029', '\u2029'],
