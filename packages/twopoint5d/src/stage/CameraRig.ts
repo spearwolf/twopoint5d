@@ -4,15 +4,12 @@ import {
   type Object3D,
   OrthographicCamera,
   PerspectiveCamera,
-  Sphere,
-  Vector3,
   type WebGPURenderer,
 } from 'three/webgpu';
 import type {Motion} from '../display/FramePacer.js';
 import {assertFinite} from '../utils/assertFinite.js';
 import {assertFiniteAtLeast} from '../utils/assertFiniteAtLeast.js';
 import {assertPositiveFinite} from '../utils/assertPositiveFinite.js';
-import {describeThreeValue} from '../utils/describeThreeValue.js';
 import {describeValue} from '../utils/describeValue.js';
 import {applyEasingInPlace, type Easing, type EasingSpec, easingOf} from '../utils/easing.js';
 import {throwCollected} from '../utils/throwCollected.js';
@@ -26,15 +23,17 @@ import {
   type FlightSide,
   startFlight,
 } from './CameraFlight.js';
+import {advanceLift, type CameraLift, createLift, setLift, updateLift} from './cameraLift.js';
+import {CameraPlacement} from './cameraPlacement.js';
 import {type CameraPose, copyPoseValues, createPoseValues, type PoseValues, readLook, readPose} from './cameraPose.js';
+import {compileOtherKind, queuePrecompile, writeOtherKind} from './cameraPrecompile.js';
 import {CameraProjection} from './CameraProjection.js';
-import {createRest, type Rest, readFrame, readRest} from './cameraRest.js';
+import {createRest, type Rest, readRest} from './cameraRest.js';
 import {checkPrecompileRenderer} from './checkPrecompileRenderer.js';
 import {
   blendProgress,
   blendShotsAtProgress,
   type CameraShot,
-  type CameraShotKind,
   copyShot,
   createShot,
   shotsEqual,
@@ -57,12 +56,9 @@ import {
   writeTurn,
 } from './cameraTarget.js';
 import {CameraRigState, isFollowed} from './cameraRigState.js';
-import {cullingSphereOf} from './cullingSphere.js';
 import {advanceTrack, type CameraTrack, locateTrack, readTrack, scrubTrackClips, type TrackKey} from './cameraTrack.js';
 import type {IProjection} from './IProjection.js';
 import {blendLensChangeAtProgress, createLensChange} from './lensChange.js';
-import {OrthographicProjection} from './OrthographicProjection.js';
-import {ParallaxProjection} from './ParallaxProjection.js';
 import {Stage2D, Stage2DInternals} from './Stage2D.js';
 import type {StageCameraDriver} from './StageCameraDriver.js';
 import type {StageTransition} from './StageTransition.js';
@@ -180,13 +176,8 @@ const DEFAULT_PITCH_LIMIT = (Math.PI * 85) / 180;
 // V8 boxes a fraction handed to a call it does not inline, and one such a call answers; a fraction
 // in a field or a typed array stays as it is. So the hot path of the rig keeps its fractions there:
 // the progress of a move goes through `blendProgress` into the blend, the one of the lift through
-// `liftProgress`, each eased in place, and the aspect through `writeAspect` into the write.
-const liftProgress = new Float64Array(1);
-const refuseKind = (camera: Camera): never => {
-  throw new TypeError(
-    `CameraRig: the projection builds a ${describeThreeValue(camera, 'isObject3D')}, not a PerspectiveCamera or an OrthographicCamera`,
-  );
-};
+// `liftProgress` in `cameraLift.ts`, each eased in place, and the aspect through `writeAspect` into
+// the write.
 
 // the refusals of lerp(), out of its body: the messages it builds would leave V8 too little room to
 // inline it, and the progress its caller hands it would be boxed (the allocation spec). Only the
@@ -202,10 +193,6 @@ function refuseLerp(name: 't' | 'options' | 'smooth', value: unknown): never {
 }
 
 const EMPTY_POSE = createPoseValues();
-
-// the last precompile() of any rig on each renderer, settled once it is over, rejected or not
-const precompiling = new WeakMap<WebGPURenderer, Promise<void>>();
-const noop = (): void => {};
 
 const FLIGHT_REFUSAL = 'the rig takes part in a flight across a transition (CameraRig.across()) until the transition is over';
 
@@ -263,16 +250,8 @@ export class CameraRig {
   // the larger side of the container, in its units: what half a pixel of a lens change is measured in
   #containerSize = 0;
 
-  // the kind of camera a projection of a class the rig does not know builds, found out once by a
-  // createCamera(), and that camera, kept as the next base the projection needs
-  readonly #probedKinds = new WeakMap<IProjection, CameraShotKind>();
-  #probe?: {projection: IProjection; camera: PerspectiveCamera | OrthographicCamera};
-
-  // the projections of the library a key or a target of this rig names, each placed on a copy: the
-  // rig fits the copy to the container of its stage and leaves the view of the original — as the
-  // projection of another stage, say — and the memory of a CameraProjection of what it placed last
-  // as they are
-  readonly #placements = new WeakMap<IProjection, IProjection>();
+  // the projections a key or a target names besides the one of the stage, placed for its container
+  readonly #placement: CameraPlacement;
 
   // the target state — the mode, the target and everything the shot resolves from —, which a flight
   // saves whole and gives back whole
@@ -306,13 +285,7 @@ export class CameraRig {
   #settle?: () => void;
 
   // the lift of reframe(), on a clock of its own
-  #lift = 0;
-  #lifting = false;
-  #liftFrom = 0;
-  #liftTo = 0;
-  #liftElapsed = 0;
-  #liftDuration = 0;
-  #liftShown = 0;
+  readonly #lift: CameraLift;
 
   readonly #to = createShot();
   readonly #current = createShot();
@@ -364,10 +337,12 @@ export class CameraRig {
     }
     this.#pitchLimit = pitchLimit;
     this.#easing = options?.easing === undefined ? easingOf(subject, 'ease-in-out') : easingOf(subject, options.easing);
+    this.#lift = createLift(this.#easing);
     this.#moveEasing = this.#easing;
 
     this.#stage = stage;
-    this.#camera = this.#kindOfProjection(stage.projection) === 'orthographic' ? this.#orthographic : this.#perspective;
+    this.#placement = new CameraPlacement(stage);
+    this.#camera = this.#placement.kindOfProjection(stage.projection) === 'orthographic' ? this.#orthographic : this.#perspective;
 
     // the private methods bound to the rig rather than wrapped in arrows or in methods of a class of
     // their own: V8 reduces the call of a bound function to its target, so the driver puts no call
@@ -474,7 +449,7 @@ export class CameraRig {
     let targetRest: Rest | undefined;
     if (camera !== undefined && this.#hasRest) {
       targetRest = createRest();
-      this.#placeTarget(camera, targetRest);
+      this.#placement.placeTarget(camera, targetRest, this.#state);
     }
     this.#endMove();
     this.#release();
@@ -549,10 +524,10 @@ export class CameraRig {
     // a lens change needs the distance of its focus plane: the projection plane, or the option
     const targetKind =
       projection !== undefined
-        ? this.#kindOfProjection(projection)
+        ? this.#placement.kindOfProjection(projection)
         : this.#hasRest
           ? this.#rest.kind
-          : this.#kindOfProjection(this.#projectionOf(subject));
+          : this.#placement.kindOfProjection(this.#projectionOf(subject));
     if (kindOf(this.#camera) !== targetKind && options?.focus === undefined) {
       if (kind === 'camera') {
         throw new Error(
@@ -573,7 +548,7 @@ export class CameraRig {
     let targetRest: Rest | undefined;
     if (projection !== undefined && this.#hasRest) {
       targetRest = createRest();
-      this.#placeTarget(projection, targetRest);
+      this.#placement.placeTarget(projection, targetRest, this.#state);
     }
 
     // the start is the shot the camera shows now, a running move included; without a view it is
@@ -663,17 +638,7 @@ export class CameraRig {
     const lift = framing.lift === undefined ? 0 : assertFinite(framing.lift, subject, 'lift');
     if (seconds !== undefined) assertFiniteAtLeast(seconds, subject, 'seconds', 0);
 
-    if (seconds === undefined || seconds === 0) {
-      this.#lifting = false;
-      this.#lift = lift;
-      return;
-    }
-    this.#updateLift();
-    this.#liftFrom = this.#liftShown;
-    this.#liftTo = lift;
-    this.#liftElapsed = 0;
-    this.#liftDuration = seconds;
-    this.#lifting = true;
+    setLift(this.#lift, lift, seconds);
   }
 
   /**
@@ -749,8 +714,8 @@ export class CameraRig {
           ]
         : keysOrFrom;
     const track = readTrack(subject, keys, {
-      kindOfProjection: (p) => this.#kindOfProjection(p),
-      stageKind: this.#hasRest ? this.#rest.kind : this.#kindOfProjection(projection),
+      kindOfProjection: (p) => this.#placement.kindOfProjection(p),
+      stageKind: this.#hasRest ? this.#rest.kind : this.#placement.kindOfProjection(projection),
       stageHasPlane: projection.projectionPlane != null,
       orthographic: this.#isOrthographic(projection),
     });
@@ -844,13 +809,9 @@ export class CameraRig {
     // the clocks of a track and of a trailing stand, as the state the rig goes back to
     this.#flight?.check();
     const flying = this.#flight !== undefined;
-    if (this.#lifting) {
-      this.#liftElapsed += deltaSeconds;
-      if (this.#liftElapsed >= this.#liftDuration) {
-        this.#lifting = false;
-        this.#lift = this.#liftTo;
-      }
-    }
+    const lift = this.#lift;
+    lift.delta = deltaSeconds;
+    advanceLift(lift);
     const state = this.#state;
     if (state.mode === 'move') {
       this.#elapsed += deltaSeconds;
@@ -917,17 +878,7 @@ export class CameraRig {
     const subject = 'CameraRig#precompile()';
     this.#assertAlive(subject);
     checkPrecompileRenderer(subject, renderer);
-    // behind the calls that run on this renderer already: two compiles of three.js at once on one
-    // renderer trip over each other. The queue holds the settling of each call, not its result, so
-    // that a rejection stays the caller's and the next call still runs
-    const previous = precompiling.get(renderer);
-    const run = previous === undefined ? this.#precompile(renderer) : previous.then(() => this.#precompile(renderer));
-    const settled = run.then(noop, noop);
-    precompiling.set(renderer, settled);
-    void settled.then(() => {
-      if (precompiling.get(renderer) === settled) precompiling.delete(renderer);
-    });
-    return run;
+    return queuePrecompile(renderer, () => this.#precompile(renderer));
   }
 
   async #precompile(renderer: WebGPURenderer): Promise<void> {
@@ -937,25 +888,10 @@ export class CameraRig {
     if (this.#disposed || stage.isDisposed) return;
 
     const other = this.#camera === this.#perspective ? this.#orthographic : this.#perspective;
-    this.#writeOtherKind(other);
-    // the post-process as its first draw builds it, so that its pass is there to compile
-    if (stage.postProcess !== undefined) stage.asPassNode(renderer);
-
-    await renderer.compileAsync(stage.scene, other);
-    for (const pass of Stage2DInternals.scenePassesOf(stage)) {
-      if (this.#disposed || stage.isDisposed) return;
-      // the pass reads its camera in the synchronous part of its compile, and gets its own back
-      // before anything else runs
-      const camera = pass.camera;
-      pass.camera = other;
-      let compiling: Promise<void>;
-      try {
-        compiling = pass.compileAsync(renderer);
-      } finally {
-        pass.camera = camera;
-      }
-      await compiling;
-    }
+    const shot = createShot();
+    this.#resolve(shot);
+    writeOtherKind(shot, this.#rest, this.#state.focus, stage.scene, other);
+    await compileOtherKind(renderer, stage, other, () => this.#disposed || stage.isDisposed);
   }
 
   /**
@@ -984,7 +920,7 @@ export class CameraRig {
     }
     this.#release();
     this.#endMove();
-    this.#lifting = false;
+    this.#lift.lifting = false;
     // a stage that went on to another rig keeps it
     if (Stage2DInternals.driverOf(this.#stage) === this.#driver) {
       try {
@@ -1005,7 +941,7 @@ export class CameraRig {
   // that very projection
   #placeBase(projection: IProjection): Camera {
     const rest = this.#rest;
-    this.#placeRest(projection, rest);
+    this.#placement.placeRest(projection, rest);
 
     const stage = this.#stage;
     const width = stage.containerWidth;
@@ -1022,7 +958,7 @@ export class CameraRig {
         height !== this.#state.height ||
         pixelRatio !== this.#state.pixelRatio)
     ) {
-      this.#placeTarget(target, this.#state.rest);
+      this.#placement.placeTarget(target, this.#state.rest, this.#state);
       this.#state.placed = true;
     }
     return rest.base!;
@@ -1069,39 +1005,6 @@ export class CameraRig {
     }
   }
 
-  // the shot of `camera`'s kind that shows the view the rig shows now, as a lens change meets it:
-  // the same height at the focus plane, for the compile of the other kind
-  #writeOtherKind(camera: PerspectiveCamera | OrthographicCamera): void {
-    const shot = createShot();
-    this.#resolve(shot);
-    const rest = this.#rest;
-    const forward = new Vector3(0, 0, -1).applyQuaternion(shot.quaternion);
-    // to the plane, the focus of the move, or the middle of what three.js culls in the scene — so
-    // that a stage without a plane compiles the meshes of its scene before a move names a focus
-    let distance = 0;
-    if (rest.hasPlane) distance = new Vector3().subVectors(shot.position, rest.origin).dot(rest.normal);
-    else if (!Number.isNaN(this.#state.focus)) distance = this.#state.focus;
-    else {
-      const sphere = cullingSphereOf(this.#stage.scene, new Sphere());
-      if (!sphere.isEmpty()) distance = new Vector3().subVectors(sphere.center, shot.position).dot(forward);
-    }
-    if (shot.kind === 'perspective') {
-      shot.lens = 2 * Math.max(distance, rest.near) * shot.lens;
-      shot.kind = 'orthographic';
-    } else {
-      // from the focus point, backed off by its distance or by the height of the view
-      const height = shot.lens;
-      const backOff = distance > 0 ? distance : height;
-      shot.position.addScaledVector(forward, distance - backOff);
-      shot.lens = height / (2 * backOff);
-      shot.near = Math.max(backOff + shot.near - distance, backOff * 1e-3);
-      shot.far = Math.max(backOff + shot.far - distance, shot.near + backOff);
-      shot.kind = 'perspective';
-    }
-    writeAspect[0] = rest.aspect;
-    writeShotAtAspect(shot, rest.base!, camera);
-  }
-
   // the shot the rig shows now, into `out`, its lens kept as a zoom on the rest of the stage
   #resolveRelative(out: CameraShot): void {
     this.#resolve(out);
@@ -1122,8 +1025,8 @@ export class CameraRig {
     const track = this.#state.track;
     if (track !== undefined) {
       this.#resolveTrack(track, out);
-      this.#updateLift();
-      out.lift = this.#liftShown;
+      updateLift(this.#lift);
+      out.lift = this.#lift.shown;
       return;
     }
     const to = this.#to;
@@ -1158,15 +1061,15 @@ export class CameraRig {
     } else {
       copyShot(to, out);
     }
-    this.#updateLift();
-    out.lift = this.#liftShown;
+    updateLift(this.#lift);
+    out.lift = this.#lift.shown;
   }
 
   // the shot of the flight the rig takes part in, with the lift of the rig
   #resolveFlight(flight: Flight, out: CameraShot): void {
     if (!flight.resolve(this.#flightRole, out)) this.#writeBase = undefined;
-    this.#updateLift();
-    out.lift = this.#liftShown;
+    updateLift(this.#lift);
+    out.lift = this.#lift.shown;
   }
 
   // the shot of the rig's own state, as if it took part in no flight, into `out`
@@ -1210,7 +1113,7 @@ export class CameraRig {
   // the target as it resolves against the rest of this frame, into `out`: the rest of the stage, or
   // the rest of the projection a move runs to or the camera the rig follows, where it stands now
   #resolveTarget(out: CameraShot): void {
-    this.#followTarget();
+    this.#placement.followTarget(this.#state);
     const state = this.#state;
     const rest = state.projection !== undefined && state.placed ? state.rest : this.#rest;
     const pose = state.pose;
@@ -1296,7 +1199,7 @@ export class CameraRig {
       pose.x = follow.goalX;
       pose.y = follow.goalY;
     } else if (key.projection !== undefined) {
-      rest = this.#placeKey(key, key.projection);
+      rest = this.#placement.placeKey(key, key.projection, this.#rest);
     }
     const look = this.#keyLook;
     if (rest.kind === 'orthographic') {
@@ -1316,80 +1219,6 @@ export class CameraRig {
     if (follow !== undefined) resolveFollowShot(rest, pose, look, key.shot);
     else resolvePoseShot(rest, pose, look, key.shot);
     return rest;
-  }
-
-  // the rest of the projection of `key`, placed for the container of the stage — anew where the
-  // container changed, and in every frame for a projection whose rest may move, as #followTarget()
-  // places it —; the rest of the stage where it is the projection of the stage
-  #placeKey(key: TrackKey, projection: IProjection): Rest {
-    const stage = this.#stage;
-    if (projection === stage.projection) return this.#rest;
-    const rest = key.rest;
-    const width = stage.containerWidth;
-    const height = stage.containerHeight;
-    const pixelRatio = stage.containerPixelRatio;
-    const placing = this.#placementOf(projection);
-    if (!key.placed || width !== key.width || height !== key.height || pixelRatio !== key.pixelRatio) {
-      placing.updateViewRect(width, height, pixelRatio);
-      key.placed = true;
-      key.width = width;
-      key.height = height;
-      key.pixelRatio = pixelRatio;
-    } else if (projection.needsPlacement === undefined) {
-      return rest;
-    }
-    this.#placeRest(placing, rest);
-    readRest(rest);
-    return rest;
-  }
-
-  // the projection the rig places in the stead of `projection`: the projection of its stage itself —
-  // the stage fits it to the same container —, a copy of the same class for a projection of the
-  // library, and a projection of a class of its own — a subclass included, whose overrides a copy
-  // of the base class would lose — itself. The copy shares the specs and the plane or the source of
-  // the original, taken over before every placement. It runs in every frame for a projection that
-  // may move, and allocates nothing after the first call per projection
-  #placementOf(projection: IProjection): IProjection {
-    if (projection === this.#stage.projection) return projection;
-    const prototype = Object.getPrototypeOf(projection);
-    if (prototype === OrthographicProjection.prototype || prototype === ParallaxProjection.prototype) {
-      const own = projection as OrthographicProjection | ParallaxProjection;
-      let copy = this.#placements.get(projection) as OrthographicProjection | ParallaxProjection | undefined;
-      if (copy === undefined) {
-        copy =
-          prototype === OrthographicProjection.prototype
-            ? new OrthographicProjection(own.projectionPlane, own.viewSpecs)
-            : new ParallaxProjection(own.projectionPlane, own.viewSpecs);
-        this.#placements.set(projection, copy);
-      }
-      copy.projectionPlane = own.projectionPlane;
-      copy.viewSpecs = own.viewSpecs;
-      return copy;
-    }
-    if (prototype === CameraProjection.prototype) {
-      const own = projection as CameraProjection;
-      let copy = this.#placements.get(projection) as CameraProjection | undefined;
-      if (copy === undefined) {
-        copy = new CameraProjection(own.source, own.viewSpecs);
-        this.#placements.set(projection, copy);
-      }
-      copy.source = own.source;
-      copy.viewSpecs = own.viewSpecs;
-      return copy;
-    }
-    return projection;
-  }
-
-  // the lift the clock of reframe() has reached, into #liftShown
-  #updateLift(): void {
-    if (!this.#lifting) {
-      this.#liftShown = this.#lift;
-      return;
-    }
-    liftProgress[0] = this.#liftElapsed / this.#liftDuration;
-    applyEasingInPlace(this.#easing, liftProgress);
-    const e = liftProgress[0]!;
-    this.#liftShown = this.#liftFrom * (1 - e) + this.#liftTo * e;
   }
 
   #takeLookOfPose(): void {
@@ -1477,84 +1306,6 @@ export class CameraRig {
     follow.trailing = false;
   }
 
-  // a projection of the target whose rest may move — one with needsPlacement(), a CameraProjection
-  // with an animated source, the one of a camera target among them — placed anew in every
-  // resolve, with its source read through updateWorldMatrix(true, false); step() compares the shots
-  // afterwards. Placed rather than asked through needsPlacement() first: once the rig has followed
-  // cameras of both kinds, that call from here costs 16 bytes where it answers false — measured by
-  // the allocation spec, under V8's inlining of the moment —, and the placement costs none. The
-  // projection of the stage is the stage's to place
-  #followTarget(): void {
-    const target = this.#state.projection;
-    if (target === undefined || !this.#state.placed || target === this.#stage.projection) return;
-    if (target.needsPlacement === undefined) return;
-    const rest = this.#state.rest;
-    this.#placeRest(this.#placementOf(target), rest);
-    readRest(rest);
-  }
-
-  // the base of `rest`, placed by `projection`: kept while it is of the kind the projection builds
-  #placeRest(projection: IProjection, rest: Rest): void {
-    const kind = this.#kindOfProjection(projection);
-    const base = rest.base;
-    if (base !== undefined && rest.kind === kind) {
-      projection.updateCamera(base);
-    } else {
-      const created = this.#createBase(projection, kind);
-      rest.base = created;
-      // the kind the camera has: a projection of a class of its own may build another one by now
-      rest.kind = kindOf(created)!;
-    }
-    readFrame(projection, rest);
-  }
-
-  // the rest of `projection` for the container of the stage, into `rest`
-  #placeTarget(projection: IProjection, rest: Rest): void {
-    const stage = this.#stage;
-    const width = stage.containerWidth;
-    const height = stage.containerHeight;
-    const pixelRatio = stage.containerPixelRatio;
-    const placing = this.#placementOf(projection);
-    placing.updateViewRect(width, height, pixelRatio);
-    this.#placeRest(placing, rest);
-    readRest(rest);
-    this.#state.width = width;
-    this.#state.height = height;
-    this.#state.pixelRatio = pixelRatio;
-  }
-
-  // the kind of camera `projection` builds: known for the planar projections, the kind of the source
-  // for a CameraProjection — asked anew each time, since its source may change —, and found out once
-  // by a createCamera() for a projection of another class
-  #kindOfProjection(projection: IProjection): CameraShotKind {
-    if (projection instanceof ParallaxProjection) return 'perspective';
-    if (projection instanceof OrthographicProjection) return 'orthographic';
-    if (projection instanceof CameraProjection) return kindOf(projection.source)!;
-    const known = this.#probedKinds.get(projection);
-    if (known !== undefined) return known;
-    const camera = projection.createCamera();
-    const kind = kindOf(camera) ?? refuseKind(camera);
-    this.#probedKinds.set(projection, kind);
-    this.#probe = {projection, camera: camera as PerspectiveCamera | OrthographicCamera};
-    return kind;
-  }
-
-  #createBase(projection: IProjection, kind: CameraShotKind): PerspectiveCamera | OrthographicCamera {
-    const probe = this.#probe;
-    if (probe !== undefined && probe.projection === projection) {
-      this.#probe = undefined;
-      // built when the kind was asked for, maybe before the view it is placed for now
-      projection.updateCamera(probe.camera);
-      return probe.camera;
-    }
-    const created = projection.createCamera();
-    const createdKind = kindOf(created) ?? refuseKind(created);
-    // a projection of a class of its own that builds the other kind by now: the kind found out
-    // before is stale, and the camera it builds now tells the new one
-    if (createdKind !== kind && this.#probedKinds.has(projection)) this.#probedKinds.set(projection, createdKind);
-    return created as PerspectiveCamera | OrthographicCamera;
-  }
-
   // whether look() refuses a look other than 0: on a track by the shot it shows — a key of either
   // kind, or the perspective camera of a lens change between them —, otherwise by the projection
   // of the target or of the stage
@@ -1568,12 +1319,7 @@ export class CameraRig {
   }
 
   #isOrthographic(projection: IProjection | undefined): boolean {
-    if (projection instanceof OrthographicProjection) return true;
-    if (projection instanceof ParallaxProjection || projection === undefined) return false;
-    if (projection instanceof CameraProjection) return kindOf(projection.source) === 'orthographic';
-    const known = this.#probedKinds.get(projection);
-    if (known !== undefined) return known === 'orthographic';
-    return this.#hasRest && this.#rest.kind === 'orthographic';
+    return this.#placement.isOrthographic(projection, this.#hasRest ? this.#rest : undefined);
   }
 
   // the kind of the target, and its pose into `out`: a pose as it reads, the pose an object keeps of
@@ -1728,7 +1474,7 @@ export class CameraRig {
     if (projection == null) throw new Error(`${subject}: the stage ${describeValue(this.#stage.name)} has no projection`);
     if (target === undefined) {
       if (!this.#hasRest) {
-        return {kind: this.#kindOfProjection(projection), hasPlane: projection.projectionPlane != null, camera: false};
+        return {kind: this.#placement.kindOfProjection(projection), hasPlane: projection.projectionPlane != null, camera: false};
       }
       const shot = createShot();
       this.#resolveOwn(shot);
@@ -1739,9 +1485,9 @@ export class CameraRig {
     if (kind === 'camera') return {kind: kindOf(target as Camera)!, hasPlane: false, camera: true};
     if (kind === 'projection') {
       const own = target as IProjection;
-      return {kind: this.#kindOfProjection(own), hasPlane: own.projectionPlane != null, camera: false};
+      return {kind: this.#placement.kindOfProjection(own), hasPlane: own.projectionPlane != null, camera: false};
     }
-    const stageKind = this.#hasRest ? this.#rest.kind : this.#kindOfProjection(projection);
+    const stageKind = this.#hasRest ? this.#rest.kind : this.#placement.kindOfProjection(projection);
     return {kind: stageKind, hasPlane: projection.projectionPlane != null, camera: false};
   }
 
@@ -1759,7 +1505,7 @@ export class CameraRig {
     let targetRest: Rest | undefined;
     if (projection !== undefined && this.#hasRest) {
       targetRest = createRest();
-      this.#placeTarget(projection, targetRest);
+      this.#placement.placeTarget(projection, targetRest, this.#state);
     }
     // a running move ends where it stands once what may throw has passed; an object then keeps the
     // zoom and the distance of the shot the move stood at
@@ -1799,7 +1545,7 @@ export class CameraRig {
     this.#state.copy(saved);
     // the container may have changed while the flight ran
     if (saved.projection !== undefined && this.#hasRest && !this.#stage.isDisposed) {
-      this.#placeTarget(saved.projection, this.#state.rest);
+      this.#placement.placeTarget(saved.projection, this.#state.rest, this.#state);
       this.#state.placed = true;
     }
   }

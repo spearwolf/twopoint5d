@@ -177,6 +177,17 @@ describe('CameraRig.across()', () => {
       expect(s.rigA.step(0.1)).toBe(true);
       expect(s.rigB.step(0.1)).toBe(true);
     });
+
+    it('a lift lies on the shot of a flight: at its progress 0 the camera of from shows the picture it showed, lifted alike', () => {
+      const s = setup({before: ({rigA}) => rigA.reframe({lift: 0.25})});
+      s.frame();
+      // the lift lies in the view offset, so in the projection matrix
+      const before = [...s.rigA.camera.projectionMatrix.elements];
+      CameraRig.across(s.transition);
+      s.transition.progress = 0;
+      s.frame();
+      expectClose([...s.rigA.camera.projectionMatrix.elements], before, 12);
+    });
   });
 
   describe('anchors', () => {

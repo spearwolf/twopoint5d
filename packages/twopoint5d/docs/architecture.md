@@ -219,9 +219,13 @@ parts are internal files beside `CameraRig.ts` — `cameraPose.ts` (reading a po
 `cameraShot.ts` (the resolved camera state, its blend and its write), `cameraRest.ts` (the
 rest and the frame a projection gives), `cameraTarget.ts` (cameras and objects as
 targets), `cameraTrack.ts` (tracks), `cameraSpring.ts` (the critically damped spring of a
-track and a lock-on), `lensChange.ts` (the dolly zoom) —, all of them free
-of allocations on the frame path, which `hot-path-allocations.camera-rig.spec.ts` holds
-them to. `CameraRig.across()` flies the cameras of two rigs through a transition of a
+track and a lock-on), `cameraLift.ts` (the lift of `reframe()` on its clock),
+`cameraPlacement.ts` (the placement of the projections a key or a target names — copies of
+the projections of the library, the base camera, the kind of a projection of a class of its
+own), `lensChange.ts` (the dolly zoom), and `cameraPrecompile.ts` (the queue of
+`precompile()` per renderer and its compile with the camera of the other kind) —, all of
+them but `cameraPrecompile.ts`, which runs outside the frame, free of allocations on the frame
+path, which `hot-path-allocations.camera-rig.spec.ts` holds them to. `CameraRig.across()` flies the cameras of two rigs through a transition of a
 `StageDirector` (`CameraFlight.ts`): the flight reads the transition, which answers whether
 a layer is frozen and which source it kept through `StageTransitionInternals` and its host,
 so the director keeps no reference to a rig. The proposal is

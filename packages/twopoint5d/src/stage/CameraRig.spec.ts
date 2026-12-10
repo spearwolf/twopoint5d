@@ -740,6 +740,32 @@ describe('CameraRig', () => {
       rig.step(0.25);
       expect(await hasSettled(moved)).toBe(true);
     });
+
+    it('a reframe() with seconds while a lift blends starts from the lift it shows', () => {
+      const {stage, rig} = makeRig();
+      rig.reframe({lift: 0.5}, 1);
+      // 'ease-in-out' at ½ is ½: the lift shown is 0.25
+      rig.step(0.5);
+      rig.reframe({lift: 0}, 1);
+      frame(stage);
+      expect(new Vector3(0, 0, 0).project(rig.camera).y).toBeCloseTo(0.5, 12);
+      rig.step(0.5);
+      frame(stage);
+      // halfway from 0.25 to 0: a lift of 0.125
+      expect(new Vector3(0, 0, 0).project(rig.camera).y).toBeCloseTo(0.25, 12);
+      rig.step(0.5);
+      frame(stage);
+      expect(new Vector3(0, 0, 0).project(rig.camera).y).toBeCloseTo(0, 12);
+    });
+
+    it('lies on the shot of a track', () => {
+      const {stage, rig} = makeRig();
+      rig.track([{at: 0, shot: {}}]);
+      rig.lerp(0);
+      rig.reframe({lift: 0.25});
+      frame(stage);
+      expect(new Vector3(0, 0, 0).project(rig.camera).y).toBeCloseTo(0.5, 12);
+    });
   });
 
   describe('step()', () => {
@@ -1238,6 +1264,40 @@ describe('CameraRig', () => {
       const updateViewRect = vi.spyOn(custom, 'updateViewRect');
       rig.track([
         {at: 0, shot: custom},
+        {at: 1, shot: {}},
+      ]);
+      rig.lerp(0);
+      rig.step(1 / 60);
+      frame(stage);
+      expect(updateViewRect).toHaveBeenCalledWith(800, 600, 1);
+    });
+
+    it('a copy takes over the specs of its original at the next placement', () => {
+      const {stage, rig} = makeRig();
+      const p = makeProjection('orthographic');
+      otherStage(p);
+      rig.track([{at: 0, shot: p}]);
+      rig.lerp(0);
+      frame(stage);
+
+      p.viewSpecs = {fit: 'contain', width: 320};
+      // a projection without needsPlacement() is placed anew where the container changed
+      stage.resize(640, 480);
+      rig.step(1 / 60);
+      frame(stage);
+
+      const reference = makeProjection('orthographic', 'xy|bottom-left', {width: 320});
+      reference.updateViewRect(640, 480);
+      expectShowsAs(rig.camera, reference.createCamera());
+    });
+
+    it('a subclass of a projection of the library is placed as it is, not on a copy', () => {
+      class Sub extends OrthographicProjection {}
+      const {stage, rig} = makeRig();
+      const sub = new Sub('xy|bottom-left', {fit: 'contain', width: 640});
+      const updateViewRect = vi.spyOn(sub, 'updateViewRect');
+      rig.track([
+        {at: 0, shot: sub},
         {at: 1, shot: {}},
       ]);
       rig.lerp(0);
@@ -2831,6 +2891,44 @@ describe('CameraRig', () => {
       // and the queue goes on after both
       await expect(map.rig.precompile(renderer)).resolves.toBeUndefined();
       expect(compile).toHaveBeenCalledTimes(3);
+    });
+
+    it('a pass whose compileAsync() throws as it is called draws with the camera of the stage again, and the call rejects with that error', async () => {
+      const {stage, rig} = makeRig('parallax');
+      stage.postProcess = {build: ({pass}) => pass};
+      const {renderer} = makeRenderer();
+      // the pass built before, as the first draw builds it: precompile() builds no second one
+      stage.asPassNode(renderer);
+      const [pass] = Stage2DInternals.scenePassesOf(stage);
+      const failure = new Error('compile failed');
+      const compile = vi.spyOn(pass!, 'compileAsync').mockImplementation(() => {
+        throw failure;
+      });
+      await expect(rig.precompile(renderer)).rejects.toBe(failure);
+      expect(compile).toHaveBeenCalledTimes(1);
+      expect(pass!.camera).toBe(rig.camera);
+    });
+
+    it('resolves without a compile on a stage without a view, and for a rig disposed while its call waits on the renderer', async () => {
+      const viewless = new CameraRig(new Stage2D(makeProjection('parallax')));
+      const lone = makeRenderer();
+      await expect(viewless.precompile(lone.renderer)).resolves.toBeUndefined();
+      expect(lone.renderer.compileAsync).not.toHaveBeenCalled();
+
+      const map = makeRig('parallax');
+      const room = makeRig('orthographic');
+      const {renderer} = makeRenderer();
+      const compile = vi.mocked(renderer.compileAsync);
+      let release!: () => void;
+      compile.mockImplementationOnce(() => new Promise<void>((resolve) => void (release = resolve)));
+
+      const first = map.rig.precompile(renderer);
+      const second = room.rig.precompile(renderer);
+      room.rig.dispose();
+      release();
+      await expect(first).resolves.toBeUndefined();
+      await expect(second).resolves.toBeUndefined();
+      expect(compile).toHaveBeenCalledTimes(1);
     });
 
     it('is refused for a renderer that is no WebGPURenderer', async () => {

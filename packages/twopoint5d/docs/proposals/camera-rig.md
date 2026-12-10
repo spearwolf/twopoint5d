@@ -597,7 +597,8 @@ projection:
   fit and a new projection re-frame the pose by themselves; point 6 of issue #54 ("who calls
   `reframe()` after `OnStageResize`?") does not arise. The order in `#updateProjection()` is: a
   created camera announced, `placeBase()`, `OnStageCameraPlaced`, `compose()`, `OnStageResize`.
-- The base follows the kind of the projection (`#kindOfProjection()`): perspective for a
+- The base follows the kind of the projection (`kindOfProjection()` in
+  `src/stage/cameraPlacement.ts`): perspective for a
   `ParallaxProjection`, orthographic for an `OrthographicProjection`, the kind of the source for a
   `CameraProjection`, asked anew each time since the source may change. For a projection of a class
   of its own the rig calls `createCamera()` once, keeps the kind in a `WeakMap` and the camera as
@@ -688,12 +689,14 @@ and places what it takes back (§6).
 - **A projection:** the rig lets a copy of the same class compute the view for the container of
   the stage and place a base camera of its kind into a rest of its own — at the start of the move,
   again where the container changed, and in every resolve where the projection has `needsPlacement()`, so a
-  `CameraProjection` whose source moves is met where it is now (`#followTarget()`). The rig places
+  `CameraProjection` whose source moves is met where it is now (`followTarget()` of
+  `CameraPlacement` in `src/stage/cameraPlacement.ts`). The rig places
   such a projection rather than asking `needsPlacement()` first: once the rig had followed cameras
   of both kinds, the ask cost 16 bytes per call where it answered `false`, the placement none —
   measured by the allocation spec under V8's inlining of the moment. A projection with an
   expensive `updateCamera()` pays it in every resolve. A target that is the projection of the stage
-  is the stage's to place. The copy (`#placementOf()`, one per rig and original, kept in a
+  is the stage's to place. The copy (`placementOf()` of `CameraPlacement` in
+  `src/stage/cameraPlacement.ts`, one per rig and original, kept in a
   `WeakMap`) takes over the specs and the plane or the source of the original before every
   placement, but neither its view nor the memory of `CameraProjection#needsPlacement()`: a
   projection that is the one of another stage as well keeps that stage's view, and a
@@ -871,8 +874,9 @@ await rig.moveTo(player, 0.6, {offset: [0, 40], smooth: 0.2});   // back to wher
   arrives at), before the first key and after the last the shots of those. Equal places make a
   stretch of no length — a cut. All shots are resolved anew in every frame. The reading, the
   advance of the progress, the search for the key and the scrub live in `src/stage/cameraTrack.ts`,
-  the step of the spring in `src/stage/cameraSpring.ts`; the rig resolves the keys (`#resolveKey()`,
-  `#placeKey()`) since that needs its rests.
+  the step of the spring in `src/stage/cameraSpring.ts`; the rig resolves the keys
+  (`#resolveKey()`) since that needs its rests, and `placeKey()` in `src/stage/cameraPlacement.ts`
+  places their projections.
 - **The keys resolve** as targets do, with what a track lacks filled in:
   - a pose on the rest of the stage;
   - a camera through a `CameraProjection` of its own, with the default fit;
@@ -1082,9 +1086,12 @@ CHANGELOG entry — the guide grew with every step rather than at the end:
 11. the lookbook demos (§10), and after them the first `lerp()` that jumps, the clips scrubbed in
     the frame of the stage and the queue of `precompile()`, which the demos found.
 
-`CameraRig.ts` still holds about 1660 lines: what reads or writes the private state of the rig —
-the resolve, the saved state of a flight, the placement of the keys of a track — stays in it; the
-math and the readers that take objects only went into the files above.
+`CameraRig.ts` holds about 1550 lines: the resolve, the targets, the saved state of a flight and
+the side the rig shows a flight. The rest lies in the files above, in `src/stage/cameraSpring.ts`
+(the spring of a track and a lock-on), `src/stage/cameraLift.ts` (the lift of `reframe()` on its
+clock), `src/stage/cameraPlacement.ts` (the placement of the projections a key or a target names,
+and the kind of camera a projection builds) and `src/stage/cameraPrecompile.ts` (the queue of
+`precompile()` per renderer and its compile with the camera of the other kind).
 
 ## 9. Tests
 

@@ -343,7 +343,7 @@ describe('CameraRig on the hot path, in the order of its cases: later cases run 
 
   // After the cases that follow cameras of both kinds, with the feedback of both: asked from the rig,
   // this call cost 16 bytes for a source that stood, which the rig avoids by placing instead of asking
-  // (#followTarget() of CameraRig.ts). Asked directly, it allocates nothing — a regression of
+  // (followTarget() of CameraPlacement in cameraPlacement.ts). Asked directly, it allocates nothing — a regression of
   // CameraProjection#needsPlacement() itself shows here.
   test('CameraProjection: needsPlacement() of a source that stands, after the rig followed cameras of both kinds, allocates nothing', async () => {
     const {source} = makeSource(new PerspectiveCamera(50, 16 / 9, 0.5, 500));
