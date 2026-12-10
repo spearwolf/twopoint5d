@@ -10,7 +10,7 @@ const script = fileURLToPath(new URL('../nxCacheServer.mjs', import.meta.url));
 
 // every call here fails before the server listens; the timeout only catches a script
 // that would start serving after all
-const run = (args) =>
+const run = (/** @type {string[]} */ args) =>
   spawnSync(process.execPath, [script, ...args], {
     encoding: 'utf8',
     env: {...process.env, NX_SELF_HOSTED_REMOTE_CACHE_ACCESS_TOKEN: 'secret'},

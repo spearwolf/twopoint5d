@@ -1,12 +1,12 @@
 import path from 'node:path';
 import ts from '@typescript/typescript6';
 
-const isLib = (fileName) => fileName.includes('node_modules') || /lib\.[\w.]*d\.ts$/.test(fileName);
+const isLib = (/** @type {string} */ fileName) => fileName.includes('node_modules') || /lib\.[\w.]*d\.ts$/.test(fileName);
 
 // `FrameLoop.OnFrame` is nameable as long as `FrameLoop` is: a qualified reference is
 // only as reachable as the thing it starts from, so that leftmost name is what gets
 // judged.
-const rootOfReference = (node) => {
+const rootOfReference = (/** @type {ts.Node} */ node) => {
   let current = node;
   for (;;) {
     if (ts.isQualifiedName(current)) current = current.left;
@@ -15,7 +15,7 @@ const rootOfReference = (node) => {
   }
 };
 
-const referencedName = (node) => {
+const referencedName = (/** @type {ts.Node} */ node) => {
   if (ts.isTypeReferenceNode(node)) return node.typeName;
   if (ts.isTypeQueryNode(node)) return node.exprName;
   if (ts.isComputedPropertyName(node)) return node.expression;
@@ -70,12 +70,12 @@ export function findUnnameableTypes({entry, compilerOptions}) {
     throw new Error(`the declarations do not compile, and what they fail to resolve would go unchecked:\n${lines.join('\n')}`);
   }
 
-  const deref = (sym) => (sym.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(sym) : sym);
+  const deref = (/** @type {ts.Symbol} */ sym) => (sym.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(sym) : sym);
 
   const exported = checker.getExportsOfModule(/** @type {ts.Symbol} */ (checker.getSymbolAtLocation(entryFile)));
   const nameable = new Set(exported.map(deref));
 
-  const locate = (sym) => {
+  const locate = (/** @type {ts.Symbol} */ sym) => {
     const decl = sym.getDeclarations()?.[0];
     if (decl == null) return null;
     const file = decl.getSourceFile();
@@ -90,13 +90,14 @@ export function findUnnameableTypes({entry, compilerOptions}) {
   let frontier = exported.map((sym) => ({sym: deref(sym), owner: sym.getName()}));
 
   while (frontier.length) {
+    /** @type {{sym: ts.Symbol, owner: string}[]} */
     const next = [];
     for (const {sym, owner} of frontier) {
       if (scanned.has(sym)) continue;
       scanned.add(sym);
       for (const decl of sym.getDeclarations() ?? []) {
         if (isLib(decl.getSourceFile().fileName)) continue;
-        const walk = (node) => {
+        const walk = (/** @type {ts.Node} */ node) => {
           const nameNode = referencedName(node);
           if (nameNode != null) {
             const referenced = checker.getSymbolAtLocation(rootOfReference(nameNode));
@@ -105,7 +106,7 @@ export function findUnnameableTypes({entry, compilerOptions}) {
               const decls = target.getDeclarations() ?? [];
               if (
                 decls.length > 0 &&
-                !isLib(decls[0].getSourceFile().fileName) &&
+                !isLib(/** @type {ts.Declaration} */ (decls[0]).getSourceFile().fileName) &&
                 !(target.flags & ts.SymbolFlags.TypeParameter) &&
                 !nameable.has(target)
               ) {
@@ -143,7 +144,7 @@ export function findUnnameableTypes({entry, compilerOptions}) {
  *   rows it does not, and the keys of the map that no row matches, in the order of the map
  */
 export function partitionAccepted(rows, accepted) {
-  const isAccepted = (row) => accepted.has(`${row.file}:${row.name}`);
+  const isAccepted = (/** @type {Row} */ row) => accepted.has(`${row.file}:${row.name}`);
   const matched = new Set(rows.map((row) => `${row.file}:${row.name}`));
   return {
     accepted: rows.filter(isAccepted),

@@ -8,6 +8,8 @@ const BUNDLE_SECTIONS = ['bundleDependencies', 'bundledDependencies'];
  * `{section, name}`: its `dependencies` and `optionalDependencies`, then the names in
  * `bundleDependencies` and `bundledDependencies`, which ship inside the tarball. A package
  * that reaches its consumers with peer dependencies only lists none.
+ *
+ * @param {Record<string, unknown> | null | undefined} manifest
  */
 export function findRuntimeDependencies(manifest) {
   const found = [];

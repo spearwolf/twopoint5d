@@ -9,6 +9,7 @@ import {fileURLToPath} from 'node:url';
 const script = fileURLToPath(new URL('../checkPeerDependenciesOnly.mjs', import.meta.url));
 
 describe('checkPeerDependenciesOnly.mjs', () => {
+  /** @type {string[]} */
   const dirs = [];
 
   after(() => {
@@ -17,6 +18,10 @@ describe('checkPeerDependenciesOnly.mjs', () => {
     }
   });
 
+  /**
+   * @param {string | undefined} packageJsonText
+   * @param {Record<string, string>} [files]
+   */
   function run(packageJsonText, files = {}) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'checkPeerDependenciesOnly-'));
     dirs.push(dir);

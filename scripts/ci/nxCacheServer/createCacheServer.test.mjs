@@ -10,9 +10,13 @@ import {createCacheServer, MAX_ENTRY_BYTES} from './createCacheServer.mjs';
 
 const TOKEN = 'secret';
 
+/** @type {string} */
 let root;
+/** @type {string} */
 let dir;
+/** @type {http.Server} */
 let server;
+/** @type {string} */
 let baseUrl;
 
 beforeEach(async () => {
@@ -22,7 +26,7 @@ beforeEach(async () => {
   dir = path.join(root, 'parent', 'cache');
   fs.mkdirSync(dir, {recursive: true});
   server = createCacheServer({dir, token: TOKEN});
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  await new Promise((/** @type {(value?: unknown) => void} */ resolve) => server.listen(0, '127.0.0.1', resolve));
   baseUrl = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
 });
 
@@ -36,8 +40,17 @@ afterEach(async () => {
 
 const auth = (token = TOKEN) => ({Authorization: `Bearer ${token}`});
 
+/**
+ * @param {string} hash
+ * @param {string} [token]
+ */
 const get = (hash, token) => fetch(`${baseUrl}/v1/cache/${hash}`, {headers: auth(token)});
 
+/**
+ * @param {string} hash
+ * @param {string | Buffer<ArrayBuffer>} body
+ * @param {string} [token]
+ */
 const put = (hash, body, token) =>
   fetch(`${baseUrl}/v1/cache/${hash}`, {
     method: 'PUT',
@@ -45,6 +58,10 @@ const put = (hash, body, token) =>
     body,
   });
 
+/**
+ * @param {() => boolean} condition
+ * @param {number} timeoutMs
+ */
 async function waitFor(condition, timeoutMs) {
   const deadline = Date.now() + timeoutMs;
   while (!condition()) {
@@ -119,7 +136,7 @@ test('a PUT above the entry limit answers 413 and stores nothing', async () => {
   const small = createCacheServer({dir, token: TOKEN, maxEntryBytes: 16});
   await new Promise((resolve) => small.listen(0, '127.0.0.1', () => resolve(undefined)));
   const smallUrl = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (small.address()).port}`;
-  const putSmall = (hash, body) =>
+  const putSmall = (/** @type {string} */ hash, /** @type {Buffer<ArrayBuffer>} */ body) =>
     fetch(`${smallUrl}/v1/cache/${hash}`, {
       method: 'PUT',
       headers: {...auth(), 'Content-Type': 'application/octet-stream'},
@@ -179,7 +196,7 @@ test('a GET whose entry vanishes as the server refreshes its mtime serves the en
   // a cleanup run removes the entry just as the server touches it, whichever way it does
   const vanishing = (/** @type {(...args: any[]) => unknown} */ original) =>
     /** @this {unknown} */
-    function (...args) {
+    function (/** @type {unknown[]} */ ...args) {
       fs.rmSync(file, {force: true});
       return original.apply(this, args);
     };

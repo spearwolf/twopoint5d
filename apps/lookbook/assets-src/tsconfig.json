@@ -9,7 +9,6 @@
     "noEmit": true,
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
-    "noImplicitAny": false,
     // the generators are pixel loops over typed arrays and tables, every index bounded by a
     // length; JavaScript has no `!` to say so, and a cast per access would bury the drawing code
     "noUncheckedIndexedAccess": false,

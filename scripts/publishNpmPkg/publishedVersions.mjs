@@ -14,6 +14,8 @@ export function parsePublishedVersions(stdout) {
  * Whether a failed `npm show` means the package was never published. Older npm
  * releases write `npm ERR! code E404`, current ones `npm error code E404` — the
  * error code is what both share.
+ *
+ * @param {unknown} stderr
  */
 export function isNotPublishedError(stderr) {
   return /\bE404\b/.test(String(stderr ?? ''));

@@ -8,6 +8,8 @@
  * file paths. A `browser` map is the exception: its keys and its string values both name
  * files of the package, and a `false` value stays. Changes the manifest in place and
  * returns it.
+ *
+ * @param {{browser?: unknown, [field: string]: unknown}} manifest
  */
 export function removeDistPathPrefix(manifest) {
   for (const key of ['main', 'module', 'types', 'typings']) {
@@ -36,10 +38,15 @@ export function removeDistPathPrefix(manifest) {
   return manifest;
 }
 
+/** @param {string} filePath */
 function removeDistPrefix(filePath) {
   return filePath.replace(/^(\.\/)?dist\//, '$1');
 }
 
+/**
+ * @param {unknown} target
+ * @returns {unknown}
+ */
 function removeDistPrefixFromTargets(target) {
   if (typeof target === 'string') {
     return removeDistPrefix(target);

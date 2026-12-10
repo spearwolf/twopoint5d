@@ -8,6 +8,7 @@ import {fileURLToPath} from 'node:url';
 
 const script = fileURLToPath(new URL('../auditInstalledDependencies.mjs', import.meta.url));
 
+/** @type {string} */
 let dir;
 
 beforeEach(() => {
@@ -18,6 +19,11 @@ afterEach(() => {
   fs.rmSync(dir, {recursive: true, force: true});
 });
 
+/**
+ * @param {string} module
+ * @param {string} severity
+ * @param {string[]} paths
+ */
 const advisories = (module, severity, paths) => ({
   advisories: {
     1: {

@@ -32,8 +32,8 @@ const CONSTRUCTED = [
   {pattern: /\bnew Display\([^;]*\bfullscreen:/s, what: 'a fullscreen Display', tag: 'DisplayFullscreen'},
 ];
 
-const isNamed = (tag) => exported.has(tag) || FROM_THREE.has(tag);
-const isCapitalised = (tag) => /^[A-Z]/.test(tag);
+const isNamed = (/** @type {string} */ tag) => exported.has(tag) || FROM_THREE.has(tag);
+const isCapitalised = (/** @type {string} */ tag) => /^[A-Z]/.test(tag);
 
 const pages = listDemoPages();
 const metadata = listLookbookDemos();

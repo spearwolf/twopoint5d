@@ -336,6 +336,7 @@ export async function generate(out, opts = {}) {
     `every picture lies on the canvas of ${CANVAS.width} × ${CANVAS.height}`,
   );
   const names = GROUPS.flatMap((g) => g.layers);
+  /** @type {string[]} */
   const listed = json.meta.layers.map((/** @type {{name: string}} */ l) => l.name);
   check(
     names.every((name) => listed.filter((n) => n === name).length === 1),

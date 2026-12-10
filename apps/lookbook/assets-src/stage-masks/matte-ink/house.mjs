@@ -268,6 +268,7 @@ function house() {
 
 /** Near trees and the reeds of the foreground, in units of the world. @param {Rng} rng */
 function nearTrees(rng) {
+  /** @type {string[]} */
   const out = [];
   branch(rng, -470, WATER_Y - 20, 120, -0.08, 15, 6, grey(0.05), out);
   branch(rng, -352, WATER_Y - 20, 80, 0.22, 9, 5, grey(0.07), out);
@@ -277,6 +278,7 @@ function nearTrees(rng) {
 
 /** @param {Rng} rng */
 function reeds(rng) {
+  /** @type {string[]} */
   const out = [];
   /** @param {number} x0 @param {number} x1 @param {number} count @param {number} hMax */
   const clump = (x0, x1, count, hMax) => {

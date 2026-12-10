@@ -97,8 +97,10 @@ All from the repo root. Node `^24.16.0 || >=26.3.0` (no 25.x), pnpm `>=10.22.0` 
   `pnpm nx test lookbook -- src/demos/utils/checkJson.spec.ts`
 - `pnpm typecheck` — the library *including* its specs, which `pnpm build` skips, plus
   the lookbook's `.ts` and `.astro` files, the browser tests, the scripts under
-  `scripts/` as JavaScript (`checkJs`), and every code block marked `ts check` in the
-  Markdown files; the tests and the blocks are checked against the built library
+  `scripts/` as JavaScript (`checkJs` under the strict root config: a parameter or
+  variable whose type the checker cannot infer carries a JSDoc type), and every code
+  block marked `ts check` in the Markdown files; the tests and the blocks are checked
+  against the built library
 - `pnpm lookbook` — Astro dev server of the site at <http://localhost:4321/> (the root
   is the landing page, the lookbook lives at `/lookbook/`) and on every network interface
   (`server.host: true`). Run it once and pass on every URL it prints,

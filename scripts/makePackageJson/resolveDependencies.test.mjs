@@ -6,6 +6,7 @@ import {after, before, describe, it} from 'node:test';
 import {resolveDependencies} from './resolveDependencies.mjs';
 
 describe('resolveDependencies', () => {
+  /** @type {string} */
   let dir;
 
   before(() => {
@@ -22,11 +23,20 @@ describe('resolveDependencies', () => {
     fs.rmSync(dir, {recursive: true, force: true});
   });
 
+  /**
+   * @param {string} packageDir
+   * @param {object} manifest
+   */
   function writeManifest(packageDir, manifest) {
     fs.mkdirSync(path.join(dir, 'packages', packageDir), {recursive: true});
     fs.writeFileSync(path.join(dir, 'packages', packageDir, 'package.json'), JSON.stringify(manifest));
   }
 
+  /**
+   * @param {Record<string, unknown>} section
+   * @param {Parameters<typeof resolveDependencies>[1]['pnpmWorkspaceConfig']} pnpmWorkspaceConfig
+   * @param {Record<string, unknown>} [sharedDependencies]
+   */
   function resolve(section, pnpmWorkspaceConfig, sharedDependencies = {}) {
     resolveDependencies(section, {
       workspaceRoot: dir,

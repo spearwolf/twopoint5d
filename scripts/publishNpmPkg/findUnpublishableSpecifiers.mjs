@@ -11,6 +11,8 @@ const UNPUBLISHABLE_PROTOCOL = /^(catalog|workspace|link|file|portal):/;
  * reads a bare `*` as a reference into the workspace and replaces it by the range of the
  * package it finds; a `*` that stays in the manifest is a package it did not find, and
  * would let in any version as a range.
+ *
+ * @param {Record<string, unknown>} packageJson
  */
 export function findUnpublishableSpecifiers(packageJson) {
   const found = [];
@@ -27,6 +29,8 @@ export function findUnpublishableSpecifiers(packageJson) {
 /**
  * The one wording both callers, the build and the publish, use for an entry of
  * `findUnpublishableSpecifiers`.
+ *
+ * @param {{section: string, name: string, specifier: unknown}} entry
  */
 export function describeUnpublishable({section, name, specifier}) {
   if (specifier === '*') {

@@ -22,7 +22,9 @@ import {parseArgs} from 'node:util';
 const USAGE = 'usage: node scripts/ci/runExclusive.mjs --lock <path> -- <command> [args…]';
 const FORWARDED_SIGNALS = /** @type {const} */ (['SIGTERM', 'SIGHUP']);
 
+/** @type {{lock?: string}} */
 let values;
+/** @type {string[]} */
 let positionals;
 try {
   ({values, positionals} = parseArgs({options: {lock: {type: 'string'}}, allowPositionals: true}));
@@ -33,12 +35,12 @@ try {
   process.exit(1);
 }
 
-const lockPath = values.lock;
 const [command, ...args] = positionals;
-if (!lockPath || command === undefined) {
+if (!values.lock || command === undefined) {
   console.error(USAGE);
   process.exit(1);
 }
+const lockPath = values.lock;
 
 /** @param {number} pid */
 function isAlive(pid) {

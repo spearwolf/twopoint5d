@@ -4,6 +4,10 @@ import {webpSize} from './webpSize.mjs';
 
 // a RIFF container whose first chunk starts at byte 12 and carries `payload` from byte 20;
 // the sizes in the headers are not read, so they stay zero
+/**
+ * @param {string} fourcc
+ * @param {Buffer} payload
+ */
 const webp = (fourcc, payload) =>
   Buffer.concat([
     Buffer.from('RIFF'),
@@ -15,6 +19,10 @@ const webp = (fourcc, payload) =>
     Buffer.alloc(16),
   ]);
 
+/**
+ * @param {number} width
+ * @param {number} height
+ */
 const vp8x = (width, height) => {
   const payload = Buffer.alloc(10);
   payload.writeUIntLE(width - 1, 4, 3);
@@ -22,6 +30,10 @@ const vp8x = (width, height) => {
   return webp('VP8X', payload);
 };
 
+/**
+ * @param {number} width
+ * @param {number} height
+ */
 const vp8l = (width, height) => {
   const payload = Buffer.alloc(5);
   payload[0] = 0x2f;
@@ -29,7 +41,7 @@ const vp8l = (width, height) => {
   return webp('VP8L', payload);
 };
 
-const vp8 = (width, height, scaleBits = 0) => {
+const vp8 = (/** @type {number} */ width, /** @type {number} */ height, scaleBits = 0) => {
   const payload = Buffer.alloc(10);
   payload.set([0x9d, 0x01, 0x2a], 3);
   payload.writeUInt16LE(width | (scaleBits << 14), 6);

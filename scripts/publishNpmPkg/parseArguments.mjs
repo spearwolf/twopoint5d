@@ -35,11 +35,12 @@ export function parseArguments(args) {
       dryRun = true;
     }
   }
-  if (positionals.length === 0) {
+  const [packageDir, ...rest] = positionals;
+  if (packageDir === undefined) {
     throw new Error('missing <package-dir>');
   }
-  if (positionals.length > 1) {
+  if (rest.length > 0) {
     throw new Error(`expected one <package-dir>, got ${positionals.length}: ${positionals.join(' ')}`);
   }
-  return {packageDir: positionals[0], dryRun};
+  return {packageDir, dryRun};
 }

@@ -9,6 +9,7 @@ import {fileURLToPath} from 'node:url';
 const script = fileURLToPath(new URL('../checkNameableTypes.mjs', import.meta.url));
 
 describe('checkNameableTypes.mjs', () => {
+  /** @type {string[]} */
   const dirs = [];
 
   after(() => {

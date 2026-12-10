@@ -2,6 +2,11 @@ import assert from 'node:assert/strict';
 import {describe, it} from 'node:test';
 import {importerId, selectAdvisories} from './selectAdvisories.mjs';
 
+/**
+ * @param {string} module
+ * @param {string} severity
+ * @param {...string[]} pathLists
+ */
 const advisory = (module, severity, ...pathLists) => ({
   module_name: module,
   severity,
@@ -11,7 +16,7 @@ const advisory = (module, severity, ...pathLists) => ({
   findings: pathLists.map((paths) => ({version: '1.0.0', paths})),
 });
 
-const report = (...advisories) => ({
+const report = (/** @type {ReturnType<typeof advisory>[]} */ ...advisories) => ({
   advisories: Object.fromEntries(advisories.map((entry, index) => [String(index + 1), entry])),
 });
 

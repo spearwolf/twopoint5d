@@ -154,8 +154,8 @@ with SIGTERM, while a SIGINT to the pid of the lock alone stops nothing.
   its `.astro` pages, via `astro check` — the browser tests of `twopoint5d-testing`, and
   every code block marked `ts check` in the tracked Markdown files. The tests and the
   blocks are checked against the built library. The scripts under `scripts/` are checked
-  as JavaScript (`checkJs`, `noImplicitAny` off, `strictNullChecks` on) by the Nx project
-  `scripts`.
+  as JavaScript (`checkJs` under the strict root config, `noImplicitAny` and
+  `strictNullChecks` included) by the Nx project `scripts`.
 - `checkPkgTypes` runs Are-The-Types-Wrong against the built `dist/` with the profile
   `esm-only`: the package is ESM only, so `node10` and a `require` from CommonJS lie
   outside, and every other resolution has to succeed.

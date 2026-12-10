@@ -8,7 +8,9 @@ import {fileURLToPath} from 'node:url';
 
 const script = fileURLToPath(new URL('../runExclusive.mjs', import.meta.url));
 
+/** @type {string} */
 let dir;
+/** @type {string} */
 let lock;
 
 beforeEach(() => {
@@ -21,7 +23,7 @@ afterEach(() => {
 });
 
 // the command of every run is a Node one-liner, so the specs need nothing but Node
-const run = (code, lockArgs = ['--lock', lock]) =>
+const run = (/** @type {string} */ code, lockArgs = ['--lock', lock]) =>
   spawnSync(process.execPath, [script, ...lockArgs, '--', process.execPath, '-e', code], {
     encoding: 'utf8',
     timeout: 10_000,
@@ -34,7 +36,8 @@ const deadPid = () => {
   return pid;
 };
 
-const writeLock = (owner) => fs.writeFileSync(lock, `${JSON.stringify(owner)}\n`);
+const writeLock = (/** @type {{pid: number, startedAt: string, command: string}} */ owner) =>
+  fs.writeFileSync(lock, `${JSON.stringify(owner)}\n`);
 
 describe('runExclusive.mjs', () => {
   it('holds the lock in its own name while the command runs, passes its exit code on and releases the lock', () => {

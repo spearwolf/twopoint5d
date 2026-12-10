@@ -19,7 +19,7 @@ import {
 } from './demoPreviewConfig.mjs';
 import {listDemoPages, listLookbookDemos} from './lookbookDemos.mjs';
 
-const lookbookFile = (rel) => fileURLToPath(new URL(`../../apps/lookbook/src/${rel}`, import.meta.url));
+const lookbookFile = (/** @type {string} */ rel) => fileURLToPath(new URL(`../../apps/lookbook/src/${rel}`, import.meta.url));
 
 describe('the configuration of the preview generator', () => {
   it('asks Chromium for Vulkan on Linux only', () => {
@@ -204,6 +204,10 @@ describe('refuseAdapter()', () => {
 });
 
 describe('summarizeRun()', () => {
+  /**
+   * @param {string} id
+   * @param {string[]} [problems]
+   */
   const ok = (id, problems = []) => ({id, ok: true, seconds: 1, problems});
 
   it('counts the previews written and exits with 0 when every demo passed', () => {

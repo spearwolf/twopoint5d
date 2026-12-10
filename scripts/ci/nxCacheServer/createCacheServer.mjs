@@ -11,6 +11,7 @@ export const MAX_ENTRY_BYTES = 512 * 1024 * 1024;
 // what `node:http` (`aborted`, measured under Node 24.21 as ECONNRESET without a `syscall`)
 // and `stream.pipeline` report when the client closes the connection before the body is
 // through
+/** @type {Set<string | undefined>} */
 const CLIENT_GONE = new Set(['ECONNRESET', 'ERR_STREAM_PREMATURE_CLOSE']);
 
 /**
@@ -23,6 +24,8 @@ const CLIENT_GONE = new Set(['ECONNRESET', 'ERR_STREAM_PREMATURE_CLOSE']);
  *
  * `maxEntryBytes` is the largest entry a PUT may declare in its Content-Length; a spec sets
  * it small.
+ *
+ * @param {{dir: string, token: string, maxEntryBytes?: number}} options
  */
 export function createCacheServer({dir, token, maxEntryBytes = MAX_ENTRY_BYTES}) {
   // compared as SHA-256 digests: crypto.timingSafeEqual takes two buffers of one
@@ -40,8 +43,12 @@ export function createCacheServer({dir, token, maxEntryBytes = MAX_ENTRY_BYTES})
     });
   });
 
+  /**
+   * @param {http.IncomingMessage} req
+   * @param {http.ServerResponse} res
+   */
   async function handle(req, res) {
-    const match = /^\/v1\/cache\/([^/]+)$/.exec(new URL(req.url, 'http://localhost').pathname);
+    const match = /^\/v1\/cache\/([^/]+)$/.exec(new URL(/** @type {string} */ (req.url), 'http://localhost').pathname);
     if (!match) return reply(req, res, 404);
     if (req.method !== 'GET' && req.method !== 'PUT') return reply(req, res, 405);
     if (!authorized(req)) return reply(req, res, req.method === 'GET' ? 403 : 401);
@@ -56,10 +63,16 @@ export function createCacheServer({dir, token, maxEntryBytes = MAX_ENTRY_BYTES})
     return req.method === 'GET' ? serve(req, res, file) : store(req, res, hash, file);
   }
 
+  /** @param {http.IncomingMessage} req */
   function authorized(req) {
     return crypto.timingSafeEqual(sha256(req.headers.authorization ?? ''), expectedDigest);
   }
 
+  /**
+   * @param {http.IncomingMessage} req
+   * @param {http.ServerResponse} res
+   * @param {string} file
+   */
   async function serve(req, res, file) {
     // the open handle reads the entry even if a cleanup run removes its name from now on
     let handle;
@@ -93,6 +106,12 @@ export function createCacheServer({dir, token, maxEntryBytes = MAX_ENTRY_BYTES})
     });
   }
 
+  /**
+   * @param {http.IncomingMessage} req
+   * @param {http.ServerResponse} res
+   * @param {string} hash
+   * @param {string} file
+   */
   async function store(req, res, hash, file) {
     if (req.headers['content-length'] === undefined) return reply(req, res, 411);
     const expectedLength = Number(req.headers['content-length']);
@@ -124,6 +143,10 @@ export function createCacheServer({dir, token, maxEntryBytes = MAX_ENTRY_BYTES})
   }
 }
 
+/**
+ * @param {string} partial
+ * @param {string} file
+ */
 async function publish(partial, file) {
   try {
     // entries are immutable: the first writer wins, a later one gets 409
@@ -135,19 +158,30 @@ async function publish(partial, file) {
   }
 }
 
+/** @param {unknown} err */
 function clientWentAway(err) {
-  return CLIENT_GONE.has(err?.code);
+  return CLIENT_GONE.has(/** @type {NodeJS.ErrnoException | null | undefined} */ (err)?.code);
 }
 
 // the headers stay out of the log: `Authorization` carries the token
+/**
+ * @param {http.IncomingMessage} req
+ * @param {unknown} err
+ */
 function logFailure(req, err) {
   console.error(`nx cache server: ${req.method} ${req.url} failed: ${err instanceof Error ? err.message : String(err)}`);
 }
 
+/** @param {string} text */
 function sha256(text) {
   return crypto.createHash('sha256').update(text).digest();
 }
 
+/**
+ * @param {http.IncomingMessage} req
+ * @param {http.ServerResponse} res
+ * @param {number} status
+ */
 function reply(req, res, status) {
   // drop an unread request body so the connection stays usable
   req.resume();

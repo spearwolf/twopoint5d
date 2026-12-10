@@ -26,6 +26,7 @@ const projectRoot = path.resolve(process.cwd());
 const packageRoot = path.resolve(projectRoot, args.packageDir);
 const manifestPath = path.resolve(packageRoot, 'package.json');
 
+/** @type {{name: string, version: string, publishConfig?: {registry?: string}}} */
 let pkgJson;
 try {
   pkgJson = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
@@ -89,6 +90,10 @@ execFile(show.file, show.args, showOptions, (error, stdout, stderr) => {
   }
 });
 
+/**
+ * @param {string} cwd
+ * @param {boolean} [dryRun]
+ */
 function publishPackage(cwd, dryRun = DRY_RUN) {
   const publish = npmCommand(publishArguments(pkgJson.version, {dryRun}));
   // npm writes straight to the console — the published version on success, the reason
@@ -106,6 +111,10 @@ function publishPackage(cwd, dryRun = DRY_RUN) {
   process.exit(0);
 }
 
+/**
+ * @param {string} src
+ * @param {string} dst
+ */
 function copyFile(src, dst) {
   try {
     fs.copyFileSync(src, dst);

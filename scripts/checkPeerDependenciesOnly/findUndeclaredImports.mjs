@@ -4,10 +4,13 @@ import ts from '@typescript/typescript6';
  * The package a module specifier reaches: `@scope/name` for `@scope/name/sub/path.js`,
  * `name` for `name/sub/path`, otherwise the first segment before the `/` — `node:fs`
  * stays `node:fs`, `fs` stays `fs`.
+ *
+ * @param {string} specifier
+ * @returns {string}
  */
 export function packageNameOf(specifier) {
   const segments = specifier.split('/');
-  return specifier.startsWith('@') ? segments.slice(0, 2).join('/') : segments[0];
+  return specifier.startsWith('@') ? segments.slice(0, 2).join('/') : /** @type {string} */ (segments[0]);
 }
 
 /**
@@ -20,6 +23,9 @@ export function packageNameOf(specifier) {
  * `@types/x` is a peer. Comments never count: the compiler's pre-processor skips
  * them, which a regular expression would not — the emitted `.js` files carry TSDoc
  * examples with `import … from '…'`.
+ *
+ * @param {{file: string, text: string}[]} files
+ * @param {Record<string, unknown> | undefined} peerDependencies
  */
 export function findUndeclaredImports(files, peerDependencies) {
   const peers = new Set(Object.keys(peerDependencies ?? {}));

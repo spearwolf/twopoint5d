@@ -14,6 +14,11 @@ console.log('projectRoot:', projectRoot);
 
 // every file the manifest is made from is input that can be wrong, and gets a message
 // instead of a stack trace
+/**
+ * @template T
+ * @param {string} filePath
+ * @param {(text: string) => T} parse
+ */
 function readInput(filePath, parse) {
   try {
     return parse(fs.readFileSync(filePath, 'utf8'));

@@ -6,7 +6,7 @@ const FENCE = '```';
 const TILDES = '~~~';
 
 // a markdown document built from lines, so the fences do not fight the template literal
-const doc = (...lines) => lines.join('\n');
+const doc = (/** @type {string[]} */ ...lines) => lines.join('\n');
 
 test('finds a block marked `ts check`: line is the first code line, code carries no fences', () => {
   const {snippets, problems} = extractSnippets(

@@ -145,7 +145,18 @@ function eye(s, x, y, side) {
   return out;
 }
 
-/** strands of hair: thin curves from (x0, y0) bent by `bend`, `count` of them across `spread` @param {FaceSpec} s */
+/**
+ * strands of hair: thin curves from (x0, y0) bent by `bend`, `count` of them across `spread`
+ * @param {FaceSpec} s
+ * @param {number} x0
+ * @param {number} y0
+ * @param {number} x1
+ * @param {number} y1
+ * @param {number} count
+ * @param {number} spread
+ * @param {number} bend
+ * @param {number} seed
+ */
 function strands(s, x0, y0, x1, y1, count, spread, bend, seed) {
   const out = [];
   let r = seed;

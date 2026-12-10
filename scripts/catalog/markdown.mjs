@@ -16,8 +16,8 @@ export function githubSlug(heading) {
 }
 
 /**
- * Calls `visit` with every line outside a fenced code block (``` or ~~~, opened with at most
- * three spaces of indentation and closed by the same character).
+ * Calls `visit` with every line outside a fenced code block (backtick or tilde fences, opened
+ * with at most three spaces of indentation and closed by the same character).
  * @param {string} markdown
  * @param {(line: string) => void} visit
  */
@@ -83,7 +83,8 @@ export function changelogReleases(markdown) {
     }
     if (!section) return;
     for (const span of line.matchAll(/`([^`]+)`/g)) {
-      for (const [identifier] of span[1].matchAll(/[A-Za-z_$][\w$]*/g)) firstMention.set(identifier, section);
+      for (const [identifier] of /** @type {string} */ (span[1]).matchAll(/[A-Za-z_$][\w$]*/g))
+        firstMention.set(identifier, section);
     }
   });
   return {versions, firstMention};

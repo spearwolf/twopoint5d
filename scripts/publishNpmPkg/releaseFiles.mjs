@@ -11,6 +11,8 @@ import path from 'node:path';
  * `skills/using-twopoint5d/SKILL.md`, a `docs/<guide>` for each name in the
  * project's `docs/guides.json`. A published version is immutable on npm, so a release
  * without them cannot be repaired by anything but a new version.
+ *
+ * @param {{workspaceRoot: string, projectRoot: string, packageRoot: string}} paths
  */
 export function releaseFiles({workspaceRoot, projectRoot, packageRoot}) {
   const readmePkg = path.resolve(projectRoot, 'README-pkg.md');
@@ -23,6 +25,7 @@ export function releaseFiles({workspaceRoot, projectRoot, packageRoot}) {
   ];
 
   const guidesJson = path.resolve(projectRoot, 'docs', 'guides.json');
+  /** @type {string[]} */
   const guides = fs.existsSync(guidesJson) ? JSON.parse(fs.readFileSync(guidesJson, 'utf8')) : [];
   const agentFiles = [
     path.resolve(packageRoot, 'CAPABILITIES.md'),

@@ -9,6 +9,7 @@ import {fileURLToPath} from 'node:url';
 const script = fileURLToPath(new URL('../makePackageJson.mjs', import.meta.url));
 
 describe('makePackageJson.mjs', () => {
+  /** @type {string[]} */
   const dirs = [];
 
   after(() => {

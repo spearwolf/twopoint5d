@@ -6,10 +6,15 @@ import path from 'node:path';
 import {afterEach, beforeEach, describe, it} from 'node:test';
 import {trackedMarkdownFiles} from './trackedMarkdownFiles.mjs';
 
+/** @type {string} */
 let repo;
 
+/**
+ * @param {string[]} args
+ * @param {string} [input]
+ */
 const git = (args, input) => execFileSync('git', args, {cwd: repo, encoding: 'utf8', input});
-const write = (file, text = '# text\n') => {
+const write = (/** @type {string} */ file, text = '# text\n') => {
   fs.mkdirSync(path.dirname(path.join(repo, file)), {recursive: true});
   fs.writeFileSync(path.join(repo, file), text);
 };

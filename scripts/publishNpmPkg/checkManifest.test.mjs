@@ -18,7 +18,7 @@ describe('checkManifest', () => {
   });
 
   it('a manifest without either names both, and so does one that is no object', () => {
-    for (const manifest of [{}, null, []]) {
+    for (const manifest of /** @type {Parameters<typeof checkManifest>[0][]} */ ([{}, null, []])) {
       assert.throws(() => checkManifest(manifest), {message: /^the manifest has no "name" and no "version"$/});
     }
   });

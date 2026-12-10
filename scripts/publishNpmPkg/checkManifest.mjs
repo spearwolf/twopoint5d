@@ -10,6 +10,8 @@ import {describeUnpublishable, findUnpublishableSpecifiers} from './findUnpublis
  * manifest it is about to upload to the same bar as the build. A source package with its
  * `catalog:` entries, or a `dist/` whose manifest still carries such a specifier, does not
  * get through.
+ *
+ * @param {{publishConfig?: unknown, [field: string]: unknown}} pkgJson
  */
 export function checkManifest(pkgJson) {
   const missing = ['name', 'version'].filter((field) => typeof pkgJson?.[field] !== 'string' || pkgJson[field].trim() === '');

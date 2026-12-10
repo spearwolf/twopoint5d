@@ -17,6 +17,7 @@ const nearness = (y) => y / GROUND_H;
 
 /** @param {Rng} rng */
 function litter(rng) {
+  /** @type {string[]} */
   const out = [];
   const copies = (/** @type {(dx: number) => string} */ draw) => {
     for (const dx of [-GROUND_W, 0, GROUND_W]) out.push(draw(dx));

@@ -3,9 +3,24 @@ import path from 'node:path';
 import {valid, validRange} from 'semver';
 
 /**
+ * @typedef {{
+ *   workspaceRoot: string,
+ *   pnpmWorkspaceConfig: {
+ *     catalog?: Record<string, string>,
+ *     catalogs?: {default?: Record<string, string>, [name: string]: Record<string, string> | undefined},
+ *   },
+ *   sharedDependencies: Record<string, unknown>,
+ *   referencedFrom: string,
+ * }} Context
+ */
+
+/**
  * Replaces the `catalog:`, `workspace:` and `*` specifiers of a dependency section by the
  * version ranges they stand for. A specifier nothing resolves stays as it is, and
  * `findUnpublishableSpecifiers` refuses it, a bare `*` included.
+ *
+ * @param {Record<string, unknown> | undefined} dependenciesSection
+ * @param {Context} context
  */
 export function resolveDependencies(dependenciesSection, context) {
   if (dependenciesSection) {
@@ -28,6 +43,11 @@ export function resolveDependencies(dependenciesSection, context) {
   }
 }
 
+/**
+ * @param {string} pkgName
+ * @param {string} specifier
+ * @param {Context} context
+ */
 export function resolvePackageVersion(
   pkgName,
   specifier,

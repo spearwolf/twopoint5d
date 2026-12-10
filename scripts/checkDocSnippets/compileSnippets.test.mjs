@@ -8,7 +8,7 @@ const repoRoot = path.resolve(import.meta.dirname, '..', '..');
 const anchorDir = path.join(repoRoot, 'packages', 'twopoint5d-testing');
 const tsconfigPath = path.join(repoRoot, 'tsconfig.json');
 
-const compile = (...snippets) =>
+const compile = (/** @type {{code: string, file?: string, line?: number, offsets?: number[]}[]} */ ...snippets) =>
   compileSnippets({
     snippets: snippets.map((snippet) => ({
       file: 'a.md',

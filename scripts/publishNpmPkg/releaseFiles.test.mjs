@@ -6,9 +6,13 @@ import {afterEach, beforeEach, describe, it} from 'node:test';
 import {releaseFiles} from './releaseFiles.mjs';
 
 describe('releaseFiles', () => {
+  /** @type {string} */
   let dir;
+  /** @type {string} */
   let ws;
+  /** @type {string} */
   let project;
+  /** @type {string} */
   let dist;
 
   beforeEach(() => {
@@ -26,6 +30,7 @@ describe('releaseFiles', () => {
     fs.rmSync(dir, {recursive: true, force: true});
   });
 
+  /** @param {...string} segments */
   function touch(...segments) {
     fs.writeFileSync(path.join(...segments), '');
   }

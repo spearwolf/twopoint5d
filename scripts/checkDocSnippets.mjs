@@ -25,7 +25,7 @@ const repoRoot = path.resolve(import.meta.dirname, '..');
 const anchorDir = process.cwd();
 const tsconfigPath = path.join(repoRoot, 'tsconfig.json');
 
-const display = (file) => {
+const display = (/** @type {string} */ file) => {
   const relative = path.relative(repoRoot, file);
   return relative.startsWith('..') || path.isAbsolute(relative) ? file : relative;
 };

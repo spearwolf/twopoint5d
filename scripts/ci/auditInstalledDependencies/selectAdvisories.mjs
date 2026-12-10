@@ -50,9 +50,11 @@ export function selectAdvisories(report, importers) {
   const selected = [];
   for (const advisory of Object.values(advisories)) {
     if (!BLOCKING_SEVERITIES.includes(advisory.severity)) continue;
-    const paths = (advisory.findings ?? []).flatMap((finding) => finding.paths ?? []);
+    const paths = (advisory.findings ?? []).flatMap((/** @type {{paths?: string[]}} */ finding) => finding.paths ?? []);
     // the exact id: `packages__twopoint5d-testing` is no `packages__twopoint5d`
-    const reached = paths.find((candidate) => importers.includes(candidate.split('>')[0]));
+    const reached = paths.find((/** @type {string} */ candidate) =>
+      importers.includes(/** @type {string} */ (candidate.split('>')[0])),
+    );
     if (reached === undefined) continue;
     selected.push({
       severity: advisory.severity,
@@ -64,6 +66,6 @@ export function selectAdvisories(report, importers) {
     });
   }
 
-  const rank = (severity) => BLOCKING_SEVERITIES.indexOf(severity);
+  const rank = (/** @type {string} */ severity) => BLOCKING_SEVERITIES.indexOf(severity);
   return selected.sort((a, b) => rank(b.severity) - rank(a.severity) || a.module.localeCompare(b.module));
 }

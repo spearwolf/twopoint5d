@@ -171,8 +171,8 @@ function fillTriangle(img, [[ax, ay], [bx, by], [cx, cy]], c) {
   const x1 = Math.ceil(Math.max(ax, bx, cx));
   const y0 = Math.floor(Math.min(ay, by, cy));
   const y1 = Math.ceil(Math.max(ay, by, cy));
-  const edge = (/** @type {number} */ px, /** @type {number} */ py, ex0, ey0, ex1, ey1) =>
-    (ex1 - ex0) * (py - ey0) - (ey1 - ey0) * (px - ex0);
+  /** @param {number} px @param {number} py @param {number} ex0 @param {number} ey0 @param {number} ex1 @param {number} ey1 */
+  const edge = (px, py, ex0, ey0, ex1, ey1) => (ex1 - ex0) * (py - ey0) - (ey1 - ey0) * (px - ex0);
   for (let y = y0; y <= y1; y++) {
     for (let x = x0; x <= x1; x++) {
       const px = x + 0.5;
@@ -249,7 +249,10 @@ function ascii(img, x, y, rows, palette, mirror = false) {
   });
 }
 
-/** A 3 × 5 font for the display and the flap. */
+/**
+ * A 3 × 5 font for the display and the flap.
+ * @type {Record<string, string[]>}
+ */
 const MINI = {
   O: ['###', '#.#', '#.#', '#.#', '###'],
   P: ['###', '#.#', '###', '#..', '#..'],
