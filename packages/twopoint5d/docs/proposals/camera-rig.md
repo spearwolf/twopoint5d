@@ -857,10 +857,11 @@ await rig.moveTo(player, 0.6, {offset: [0, 40], smooth: 0.2});   // back to wher
 - The move blends to the position the object has in each frame, so a move back to a player who keeps
   walking meets the player, not the place the player stood at when the move began.
 - Once locked on, `smooth` lets the camera trail the object, critically damped; `0` sticks to it.
-  The spring is solved exactly for a goal that stands through the step (`trailObject()`, with
-  `ω = 1 / smooth`), starts on the object at the first step after the lock-on and settles — snapped,
-  its speed 0 — where the gap falls below `1e-4`; the time reaches it through a field, not an
-  argument. `step()` answers `true` in the frames the camera moved, so a player who stands still
+  The spring is solved exactly for a goal that stands through the step (`trailObject()` through
+  `advanceSpring()` in `src/stage/cameraSpring.ts`, with `ω = 1 / smooth` and a `smooth` below
+  `1e-6` taken as `1e-6`), starts on the object at the first step after the lock-on and settles —
+  snapped, its speed 0 — where the gap falls below `1e-4`; the time reaches it through a field, not
+  an argument. `step()` answers `true` in the frames the camera moved, so a player who stands still
   costs no draw once the trailing has settled.
 
 ### 4.6 Tracks
@@ -869,8 +870,9 @@ await rig.moveTo(player, 0.6, {offset: [0, 40], smooth: 0.2});   // back to wher
   two keys a blend of their shots at the eased share of the stretch (the `ease` of the key it
   arrives at), before the first key and after the last the shots of those. Equal places make a
   stretch of no length — a cut. All shots are resolved anew in every frame. The reading, the
-  spring, the search for the key and the scrub live in `src/stage/cameraTrack.ts`; the rig resolves
-  the keys (`#resolveKey()`, `#placeKey()`) since that needs its rests.
+  advance of the progress, the search for the key and the scrub live in `src/stage/cameraTrack.ts`,
+  the step of the spring in `src/stage/cameraSpring.ts`; the rig resolves the keys (`#resolveKey()`,
+  `#placeKey()`) since that needs its rests.
 - **The keys resolve** as targets do, with what a track lacks filled in:
   - a pose on the rest of the stage;
   - a camera through a `CameraProjection` of its own, with the default fit;
@@ -899,7 +901,8 @@ await rig.moveTo(player, 0.6, {offset: [0, 40], smooth: 0.2});   // back to wher
   per keyframe track at a time that is not whole; the rig itself allocates nothing (§4.8).
 - **`smooth`**: the shown progress `p` follows the asked progress `q` as a critically damped spring
   with the time constant `smooth`; it settles when `|q - p|` falls below `1e-4`, and `busy` answers
-  `false` from there. The spring is the exact solution `trailObject()` uses. A progress asked anew
+  `false` from there. The spring is the step `trailObject()` takes as well, `advanceSpring()` on one
+  axis, with the same threshold. A progress asked anew
   on the way keeps the speed the glide has. The first `lerp()` after `track()` jumps — it sets `p`
   to its `q` at once, at rest, whatever its `smooth`, in `lerp()` itself and not in the next step,
   since the stage may write its frame first —, so a track does not glide in from 0, and `smooth`

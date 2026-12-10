@@ -77,6 +77,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `CameraRig.across()` whose rig of `from` throws as it joins — the projection of its running move as the rig stops it — refuses the flight, and the rig of `to` goes back to its state
 - an instanced geometry whose base and instanced pool both carry an attribute of one name uploads the buffer of the one without `autoTouch` only when it is touched, no longer on every `update()`
 - `PanControl2D#pointerDisabled` and `PanControl2D#keyboardDisabled` read `true` after `destroyAllListeners()` and `dispose()`, which leave no listener behind, also when a listener of `OnPanControl2DRestoreCursor` throws on the way; writing `false` to one of them takes its listeners on again, and `subscribe()` hooks them up
+- a `smooth` of `CameraRig#moveTo()` or `CameraRig#lerp()` above 0 and below `1e-6` counts as `1e-6`: the trailing of an object and the glide of a track stay finite for every `smooth` they take, `1e-320` included, and `1e-300` behind an object far away
 
 ### Migration Guide
 

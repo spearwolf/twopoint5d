@@ -2,6 +2,7 @@ import {Matrix4, type Object3D, Quaternion, Vector3} from 'three/webgpu';
 import {assertPositiveFinite} from '../utils/assertPositiveFinite.js';
 import {describeThreeValue} from '../utils/describeThreeValue.js';
 import {describeValue} from '../utils/describeValue.js';
+import {isObject3D} from '../utils/isObject3D.js';
 import {throwCollected} from '../utils/throwCollected.js';
 import {applyEasingInPlace, type Easing, type EasingSpec, easingOf} from '../utils/easing.js';
 import type {CameraTarget} from './CameraRig.js';
@@ -186,8 +187,6 @@ export function startFlight(
 const EVEN_SCALE_EPSILON = 1e-6;
 
 function readAnchors(subject: string, anchors: unknown): readonly [Object3D, Object3D] {
-  const isObject3D = (value: unknown) =>
-    typeof value === 'object' && value !== null && (value as Partial<Object3D>).isObject3D === true;
   if (!Array.isArray(anchors) || anchors.length !== 2 || !isObject3D(anchors[0]) || !isObject3D(anchors[1])) {
     const got = Array.isArray(anchors)
       ? `[${anchors.map((anchor) => describeThreeValue(anchor, 'isObject3D')).join(', ')}]`

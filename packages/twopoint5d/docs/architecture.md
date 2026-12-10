@@ -218,7 +218,8 @@ camera it listens to: it keeps its state in fields and never reads the camera ba
 parts are internal files beside `CameraRig.ts` — `cameraPose.ts` (reading a pose),
 `cameraShot.ts` (the resolved camera state, its blend and its write), `cameraRest.ts` (the
 rest and the frame a projection gives), `cameraTarget.ts` (cameras and objects as
-targets), `cameraTrack.ts` (tracks), `lensChange.ts` (the dolly zoom) —, all of them free
+targets), `cameraTrack.ts` (tracks), `cameraSpring.ts` (the critically damped spring of a
+track and a lock-on), `lensChange.ts` (the dolly zoom) —, all of them free
 of allocations on the frame path, which `hot-path-allocations.camera-rig.spec.ts` holds
 them to. `CameraRig.across()` flies the cameras of two rigs through a transition of a
 `StageDirector` (`CameraFlight.ts`): the flight reads the transition, which answers whether

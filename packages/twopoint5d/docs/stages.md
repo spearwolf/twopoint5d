@@ -870,8 +870,9 @@ display.start();
   projections".
 - `lerp(t)` clamps `t` to `[0, 1]`, and the next `step()` shows it. With `{smooth}` — a time constant
   in seconds — the shown progress approaches it, critically damped, and settles once it is closer
-  than `1e-4`; a new `t` on the way keeps the speed of the glide. `busy` is `true` until it settled,
-  and `rig.step()` answers `false` again from there, so a page that stopped scrolling costs no draw.
+  than `1e-4`; a new `t` on the way keeps the speed of the glide. A `smooth` above 0 and below `1e-6`
+  counts as `1e-6`. `busy` is `true` until it settled, and `rig.step()` answers `false` again from
+  there, so a page that stopped scrolling costs no draw.
 - The first `lerp()` after `track()` jumps, `{smooth}` or not: it sets the shown progress at once,
   and the next frame shows it, before any `step()` — so a track set up halfway down a page does not
   glide in from 0. `{smooth}` glides from there on, with every later `lerp()`. A track without any
@@ -1097,9 +1098,10 @@ export async function showChest() {
 - The move meets the object where it is in each frame, so the way back from the chest ends on the
   player, who kept walking — not on the place the player stood when the move began.
 - Once locked on, the camera sticks to the object; with `smooth` — a time constant in seconds — it
-  trails it, critically damped, without overshooting, and settles once it is closer than `1e-4`.
-  `busy` is `true` while it trails, and `rig.step()` answers `false` again once it has settled on a
-  player who stands still, so drawing on demand draws nothing then.
+  trails it, critically damped, without overshooting, and settles once it is closer than `1e-4`. A
+  `smooth` above 0 and below `1e-6` counts as `1e-6`. `busy` is `true` while it trails, and
+  `rig.step()` answers `false` again once it has settled on a player who stands still, so drawing on
+  demand draws nothing then.
 - The next `moveTo()`, a `jump()`, `cancel()` and `rig.dispose()` let go of the object.
 
 A pose object you keep, rewritten and handed to `jump()` in every frame, is the other way, where

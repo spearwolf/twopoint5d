@@ -2,10 +2,12 @@ import type {AnimationAction, Camera, OrthographicCamera, PerspectiveCamera} fro
 import {describeThreeValue} from '../utils/describeThreeValue.js';
 import {describeValue} from '../utils/describeValue.js';
 import {applyEasingInPlace, type EasingSpec, easingOf} from '../utils/easing.js';
+import {isObject3D} from '../utils/isObject3D.js';
 import {createPoseValues, type PoseValues, readPose} from './cameraPose.js';
 import {CameraProjection} from './CameraProjection.js';
 import {createRest, type Rest} from './cameraRest.js';
 import {blendProgress, type CameraShot, type CameraShotKind, createShot} from './cameraShot.js';
+import {advanceSpring, springSlots} from './cameraSpring.js';
 import {createObjectFollow, kindOf, type ObjectFollow, type TargetKind} from './cameraTarget.js';
 import type {IProjection} from './IProjection.js';
 
@@ -151,11 +153,11 @@ export function readTrack(subject: string, keys: unknown, reader: TrackReader): 
       lensKind = cameraKind;
       plane = false;
       projection = new CameraProjection(shot as PerspectiveCamera | OrthographicCamera);
-    } else if (typeof shot === 'object' && shot !== null && (shot as {isObject3D?: unknown}).isObject3D === true) {
+    } else if (isObject3D(shot)) {
       kind = 'object';
       lensKind = reader.stageKind;
       follow = createObjectFollow();
-      follow.object = shot as ObjectFollow['object'];
+      follow.object = shot;
       follow.offsetX = 0;
       follow.offsetY = 0;
       pose.hasPosition = true;
@@ -227,13 +229,11 @@ export function readTrack(subject: string, keys: unknown, reader: TrackReader): 
   };
 }
 
-// the spring has reached the asked progress where the gap falls below this: |q - p| < 1e-4
-const SETTLED = 1e-4;
-
 /**
  * Advances the shown progress of `track` by `track.delta` seconds toward the asked one: at once
- * without `smooth`, otherwise as a critically damped spring with the time constant `smooth`, worked
- * out exactly for an asked progress that stands through the step, so that it closes the gap without
+ * without `smooth`, otherwise as a critically damped spring with the time constant `smooth`
+ * ({@link advanceSpring} on one axis, which counts a `smooth` below `1e-6` as `1e-6`), worked out
+ * exactly for an asked progress that stands through the step, so that it closes the gap without
  * overshooting it from rest. Where the gap falls below `1e-4` it settles on the asked progress.
  * Allocates nothing.
  * @internal
@@ -246,21 +246,14 @@ export function advanceTrack(track: CameraTrack): void {
     track.velocity = 0;
     return;
   }
-  const dt = track.delta;
-  if (dt > 0) {
-    // e(t) = (e + (v + ωe)·t)·exp(−ωt), v(t) = (v − ω(v + ωe)·t)·exp(−ωt), with e the gap p − q
-    const omega = 1 / smooth;
-    const decay = Math.exp(-omega * dt);
-    const gap = track.shown - asked;
-    const t = (track.velocity + omega * gap) * dt;
-    track.shown = asked + (gap + t) * decay;
-    track.velocity = (track.velocity - omega * t) * decay;
-  }
-  const gap = asked - track.shown;
-  if (gap < SETTLED && gap > -SETTLED) {
-    track.shown = asked;
-    track.velocity = 0;
-  }
+  const slots = springSlots;
+  slots[0] = smooth;
+  slots[1] = track.delta;
+  slots[2] = track.shown - asked;
+  slots[3] = track.velocity;
+  advanceSpring(slots, 1);
+  track.shown = asked + slots[2]!;
+  track.velocity = slots[3]!;
 }
 
 /**

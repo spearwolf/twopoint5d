@@ -3,6 +3,7 @@ import type {Object3D, UniformNode} from 'three/webgpu';
 import {describeThreeValue} from '../utils/describeThreeValue.js';
 import {describeValue} from '../utils/describeValue.js';
 import {isFiniteNumber} from '../utils/isFiniteNumber.js';
+import {isObject3D} from '../utils/isObject3D.js';
 import {throwCollected} from '../utils/throwCollected.js';
 import {unfilledInternal} from '../utils/unfilledInternal.js';
 import {ClearStage} from './ClearStage.js';
@@ -216,7 +217,7 @@ export class StageMask {
     if (stage.isDisposed) {
       throw new Error(`${subject} cannot take the stage ${describeValue(stage.name)}: that stage has been disposed`);
     }
-    if ((scene as Partial<Object3D> | null | undefined)?.isObject3D !== true) {
+    if (!isObject3D(scene)) {
       throw new TypeError(
         `${subject}: scene must be a three.js Scene or Object3D, got ${describeThreeValue(scene, 'isObject3D')}`,
       );

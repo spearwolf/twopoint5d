@@ -1,7 +1,9 @@
 import {type Camera, type Object3D, type OrthographicCamera, type PerspectiveCamera, Quaternion, Vector3} from 'three/webgpu';
 import {describeThreeValue} from '../utils/describeThreeValue.js';
+import {isObject3D} from '../utils/isObject3D.js';
 import {copyPoseValues, type PoseValues} from './cameraPose.js';
 import type {CameraShot, CameraShotKind} from './cameraShot.js';
+import {advanceSpring, springSlots} from './cameraSpring.js';
 import type {IProjection} from './IProjection.js';
 import type {Rest} from './cameraRest.js';
 
@@ -34,7 +36,7 @@ export function kindOfTarget(subject: string, target: unknown, path?: string): T
       }
       return 'camera';
     }
-    if ((target as Partial<Object3D>).isObject3D === true) return 'object';
+    if (isObject3D(target)) return 'object';
     if (typeof (target as Partial<IProjection>).updateViewRect === 'function') return 'projection';
   }
   return 'pose';
@@ -183,15 +185,13 @@ export function readObjectGoal(follow: ObjectFollow, rest: Rest): void {
   follow.goalY = dx * u.x + dy * u.y + dz * u.z + follow.offsetY;
 }
 
-// the trailing has reached the object where the gap falls below this, squared: |q - p| < 1e-4
-const SETTLED_SQUARED = 1e-8;
-
 /**
  * Advances the trailing of `follow` by `follow.delta` seconds toward the place the object gives the
- * camera now, as a critically damped spring with the time constant `smooth`, worked out exactly for
- * a goal that stands through the step: it closes the gap without overshooting it from rest. The
- * first call after a lock-on starts it on the object. Where the gap falls below `1e-4` the trailing
- * settles on the object and `trailing` turns `false`. Allocates nothing.
+ * camera now, as a critically damped spring with the time constant `smooth` ({@link advanceSpring}
+ * on two axes, which counts a `smooth` below `1e-6` as `1e-6`), worked out exactly for a goal that
+ * stands through the step: it closes the gap without overshooting it from rest. The first call after
+ * a lock-on starts it on the object. Where the gap falls below `1e-4` the trailing settles on the
+ * object and `trailing` turns `false`. Allocates nothing.
  * @internal
  */
 export function trailObject(follow: ObjectFollow, rest: Rest): void {
@@ -208,32 +208,19 @@ export function trailObject(follow: ObjectFollow, rest: Rest): void {
     return;
   }
 
-  const dt = follow.delta;
-  if (dt > 0) {
-    // e(t) = (e + (v + ωe)·t)·exp(−ωt), v(t) = (v − ω(v + ωe)·t)·exp(−ωt), with e the gap p − q
-    const omega = 1 / follow.smooth;
-    const decay = Math.exp(-omega * dt);
-    const ex = follow.x - goalX;
-    const ey = follow.y - goalY;
-    const tx = (follow.vx + omega * ex) * dt;
-    const ty = (follow.vy + omega * ey) * dt;
-    follow.x = goalX + (ex + tx) * decay;
-    follow.y = goalY + (ey + ty) * decay;
-    follow.vx = (follow.vx - omega * tx) * decay;
-    follow.vy = (follow.vy - omega * ty) * decay;
-  }
-
-  const gx = goalX - follow.x;
-  const gy = goalY - follow.y;
-  if (gx * gx + gy * gy < SETTLED_SQUARED) {
-    follow.x = goalX;
-    follow.y = goalY;
-    follow.vx = 0;
-    follow.vy = 0;
-    follow.trailing = false;
-  } else {
-    follow.trailing = true;
-  }
+  const slots = springSlots;
+  slots[0] = follow.smooth;
+  slots[1] = follow.delta;
+  slots[2] = follow.x - goalX;
+  slots[3] = follow.vx;
+  slots[4] = follow.y - goalY;
+  slots[5] = follow.vy;
+  const settled = advanceSpring(slots, 2);
+  follow.x = goalX + slots[2]!;
+  follow.vx = slots[3]!;
+  follow.y = goalY + slots[4]!;
+  follow.vy = slots[5]!;
+  follow.trailing = !settled;
 }
 
 /**

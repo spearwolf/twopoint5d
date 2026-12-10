@@ -1597,6 +1597,54 @@ describe('CameraRig', () => {
       expect(rig.step(1 / 60), 'an object that stands').toBe(false);
     });
 
+    it('trails an object that moved on both axes and settles on both in the same step: the gap counts across both axes', () => {
+      const {stage, rig} = makeRig();
+      const player = new Object3D();
+      void rig.moveTo(player, 0, {smooth: 0.2});
+      rig.step(1 / 60); // the arrival
+
+      // both axes start from rest with one time constant, so the gap in y stays half the one in x:
+      // a threshold per axis would let y settle first
+      player.position.set(100, 50, 0);
+      let steps = 0;
+      let settledX: number | undefined;
+      let settledY: number | undefined;
+      do {
+        rig.step(1 / 60);
+        frame(stage);
+        const {x, y} = rig.camera.position;
+        expect(x, 'no overshoot in x').toBeLessThanOrEqual(100);
+        expect(y, 'no overshoot in y').toBeLessThanOrEqual(50);
+        if (x === 100) settledX ??= steps;
+        if (y === 50) settledY ??= steps;
+        steps++;
+      } while (rig.busy && steps < 600);
+
+      expect(rig.busy, 'settled').toBe(false);
+      expect(settledX).toBeDefined();
+      expect(settledY).toBe(settledX);
+      expect(rig.camera.position.x).toBe(100);
+      expect(rig.camera.position.y).toBe(50);
+    });
+
+    it.each([
+      [1e-320, 100],
+      [1e-300, 1e9],
+    ])('a smooth of %s trails an object %s away as a smooth of 1e-6: no NaN reaches the camera', (smooth, distance) => {
+      const {stage, rig} = makeRig();
+      const player = new Object3D();
+      void rig.moveTo(player, 0, {smooth});
+      rig.step(1 / 60); // the arrival
+
+      player.position.x = distance;
+      expect(rig.step(1 / 60)).toBe(true);
+      frame(stage);
+      expect(rig.camera.position.x).toBeCloseTo(distance, 3);
+      expect(rig.camera.position.toArray().every(Number.isFinite)).toBe(true);
+      expect(rig.step(1 / 60), 'settled: an object that stands').toBe(false);
+      expect(rig.busy).toBe(false);
+    });
+
     it('sticks to the object during the move and starts to trail on arrival, without a jump', () => {
       const {stage, rig} = makeRig();
       const player = new Object3D();
@@ -2302,6 +2350,30 @@ describe('CameraRig', () => {
     });
 
     describe('smooth', () => {
+      it.each([[1e-320], [Number.MIN_VALUE]])(
+        'a smooth of %s, too small for its reciprocal, glides as a smooth of 1e-6: no NaN reaches the camera',
+        (smooth) => {
+          const {stage, rig} = makeRig();
+          rig.track({position: [0, 0]}, {position: [100, 0]});
+          // the first lerp() of a track jumps
+          rig.lerp(0);
+          rig.step(1 / 60);
+
+          rig.lerp(1, {smooth});
+          expect(rig.step(1 / 60)).toBe(true);
+          frame(stage);
+          expect(rig.camera.position.x).toBe(100);
+          expect(rig.busy).toBe(false);
+
+          // and a step that starts on the asked progress
+          rig.lerp(1, {smooth});
+          rig.step(1 / 60);
+          frame(stage);
+          expect(rig.camera.position.x).toBe(100);
+          expect(rig.camera.position.toArray().every(Number.isFinite)).toBe(true);
+        },
+      );
+
       it('takes the progress of the first lerp() after track() at once, and glides from the next one on', () => {
         const {stage, rig} = makeRig();
         rig.track({position: [0, 0]}, {position: [100, 0]});

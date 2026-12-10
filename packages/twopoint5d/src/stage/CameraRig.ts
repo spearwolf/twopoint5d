@@ -110,8 +110,9 @@ export interface CameraMoveOptions {
   offset?: readonly [number, number] | readonly [number, number, number];
   /**
    * For an `Object3D` target: a time constant in seconds by which the camera trails the object once
-   * locked on, critically damped; it settles where the gap falls below `1e-4`. Default `0`: it sticks
-   * to the object. Checked, and ignored by other targets.
+   * locked on, critically damped; it settles where the gap falls below `1e-4`. A `smooth` above 0 and
+   * below `1e-6` counts as `1e-6`. Default `0`: it sticks to the object. Checked, and ignored by other
+   * targets.
    */
   smooth?: number;
   /**
@@ -167,8 +168,9 @@ export interface CameraTrackKey {
 export interface CameraLerpOptions {
   /**
    * A time constant in seconds: the shown progress approaches the asked one, critically damped, and
-   * settles where the gap falls below `1e-4`. Default `0`: the next `step()` shows the asked progress.
-   * The first `lerp()` after `track()` ignores it and shows its progress at once.
+   * settles where the gap falls below `1e-4`. A `smooth` above 0 and below `1e-6` counts as `1e-6`.
+   * Default `0`: the next `step()` shows the asked progress. The first `lerp()` after `track()` ignores
+   * it and shows its progress at once.
    */
   smooth?: number;
 }
