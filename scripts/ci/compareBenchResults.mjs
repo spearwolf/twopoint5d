@@ -118,7 +118,8 @@ for (const [label, keys] of /** @type {const} */ ([
   ['Only in this run', [...current.keys()].filter((key) => !previous.has(key))],
   ['Only in the previous archive', [...previous.keys()].filter((key) => !current.has(key))],
 ])) {
-  if (keys.length > 0) lines.push('', `${label}: ${keys.join(', ')}`);
+  // a Markdown list, one name to a line: a benchmark's name may hold a comma itself
+  if (keys.length > 0) lines.push('', `${label}:`, '', ...keys.map((key) => `- ${key}`));
 }
 
 console.log(lines.join('\n'));

@@ -269,12 +269,15 @@ the library only and runs `bench` through pnpm. A nightly run skips a commit who
 `bench-<commit sha>` keeps `packages/twopoint5d/bench-results/results.json` for 90 days,
 and a run without a `results.json` fails; the coverage report of the CI workflow is kept
 for 3. The timings are not held to a limit: a shared runner's timings vary too much for a
-gate. Each run compares its medians with the newest kept `bench-<commit sha>` of the
-default branch other than its own commit, leaving out the artifacts of runs from forks
-(`scripts/ci/compareBenchResults.mjs`), and puts the table into the job summary. A benchmark that takes more than 30 % longer raises a
-warning and leaves the job green, while a report that cannot be read turns it red. For
-the earlier archive the job `bench` reads `actions` beside `contents`. What can be
-counted — the heap bytes of a hot-path call — the allocation specs hold in the gate.
+gate. Each run picks, through `gh api` and a `jq` filter in `bench.yml`, the newest kept
+`bench-<commit sha>` of the default branch other than its own commit, leaving out the
+artifacts of runs from forks; `scripts/ci/compareBenchResults.mjs` then compares the
+medians of the two reports and puts the table into the job summary, and below it, one to
+a line, the benchmarks that only one of the two reports has. A benchmark that takes more
+than 30 % longer raises a warning and leaves the job green, while a report that cannot be
+read turns it red. For the earlier archive the job `bench` reads `actions` beside
+`contents`. What can be counted — the heap bytes of a hot-path call — the allocation
+specs hold in the gate.
 
 The browser suite runs every test file that renders in four browsers, each pinned to one
 backend of three's `WebGPURenderer`: `Chromium WebGPU`, `Chromium WebGL2`,

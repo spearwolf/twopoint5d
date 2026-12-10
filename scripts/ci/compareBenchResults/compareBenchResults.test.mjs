@@ -93,11 +93,34 @@ describe('compareBenchResults.mjs', () => {
     assert.ok(stdout.includes('| +30.0 % |'), stdout);
   });
 
-  it('names the benchmarks only one of the reports has', () => {
-    const {status, stdout, stderr} = compare({move: 1, gone: 1}, {move: 1, added: 1});
+  it('lists the benchmarks only one of the reports has one to a line, a comma in a name included', () => {
+    const {status, stdout, stderr} = compare(
+      {move: 1, 'six pools, one descriptor': 1},
+      {move: 1, 'six pools, six descriptors': 1, 'setPosition(x, y, z)': 1},
+    );
     assert.equal(status, 0, stderr);
-    assert.ok(stdout.includes(`Only in this run: ${key('added')}\n`), stdout);
-    assert.ok(stdout.includes(`Only in the previous archive: ${key('gone')}\n`), stdout);
+    assert.equal(
+      stdout,
+      [
+        '### Benchmarks against the previous archive',
+        '',
+        'No benchmark takes more than 30 % longer (median); 1 compared.',
+        '',
+        '| Benchmark | Median before | Median now | Change |',
+        '| --- | ---: | ---: | ---: |',
+        `| ${key('move')} | 1.00 ms | 1.00 ms | +0.0 % |`,
+        '',
+        'Only in this run:',
+        '',
+        `- ${key('six pools, six descriptors')}`,
+        `- ${key('setPosition(x, y, z)')}`,
+        '',
+        'Only in the previous archive:',
+        '',
+        `- ${key('six pools, one descriptor')}`,
+        '',
+      ].join('\n'),
+    );
   });
 
   /**
