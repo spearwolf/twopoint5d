@@ -33,6 +33,8 @@ import {description, title} from './_quadtree-playground.json';
   // the display was just constructed, so it holds its renderer; only dispose() takes it away again
   const visual = new QuadTreeVisualization(display.renderer!, 1024, 1024);
 
+  display.onDispose(() => visual.dispose());
+
   visual.makeRandomQuadTree();
 
   on(display, {
@@ -45,8 +47,6 @@ import {description, title} from './_quadtree-playground.json';
     },
   });
 
-  display.start();
-
   // -----------------------------
   Object.assign(window, {
     display,
@@ -55,10 +55,7 @@ import {description, title} from './_quadtree-playground.json';
   // -----------------------------
 
   const gui = new GUI({title: 'quadtree playground', container: getDemoUi()});
-  display.onDispose(() => {
-    gui.destroy();
-    visual.dispose();
-  });
+  display.onDispose(() => gui.destroy());
 
   const actions = {
     randomChunkCount: 100,
@@ -74,4 +71,6 @@ import {description, title} from './_quadtree-playground.json';
   gui.add(actions, 'sortedChunkCount', 0, 1000, 1).name('sorted grid chunks');
   gui.add(actions, 'maxChunkNodes', 2, 30, 1).name('max chunk nodes');
   gui.add(actions, 'makeRandomQuadTree').name('make random chunks');
+
+  await display.start();
 </script>

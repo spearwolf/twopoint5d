@@ -65,4 +65,4 @@ on(stage, OnStageUpdateFrame, ({now}) => {
   map2d.update();
 });
 
-display.start();
+await display.start();

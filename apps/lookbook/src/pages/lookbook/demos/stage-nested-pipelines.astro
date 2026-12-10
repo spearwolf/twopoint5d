@@ -113,7 +113,7 @@ import {description, title} from './_stage-nested-pipelines.json';
     logoTexture.dispose();
   });
 
-  display.start();
+  await display.start();
 
   (window as any).display = display;
   (window as any).root = root;

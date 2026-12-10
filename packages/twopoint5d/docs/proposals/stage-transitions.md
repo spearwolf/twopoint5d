@@ -102,7 +102,7 @@ startButton.onclick = async () => {
   await t.finished;          // the stack: [stars, level]
 };
 
-display.start();
+await display.start();
 ```
 
 `new StageDirector(parent?)` takes a host or a parent `StageRenderer` like every `StageRenderer`.

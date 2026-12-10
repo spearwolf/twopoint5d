@@ -69,7 +69,7 @@ new StageRenderer(display)
 
 stage.scene.add(/* meshes, sprites, … */);
 
-display.start();
+await display.start();
 ```
 
 `new StageRenderer(display)` hooks the renderer into the frame loop of the display: every
@@ -254,7 +254,7 @@ const zoomIn = () => {
   stage.needsUpdate = true;
 };
 
-display.start();
+await display.start();
 
 export {zoomIn};
 ```
@@ -290,7 +290,7 @@ on(stage, OnStageUpdateFrame, () => {
   stage.camera!.position.y = player.y;
 });
 
-display.start();
+await display.start();
 ```
 
 The camera keeps its distance and direction; only the coordinates along the plane change. For
@@ -358,7 +358,7 @@ canvas.addEventListener('pointerdown', (event) => {
   const point = plane.getPoint(x, y).sub(plane.getOrigin()).add(lookAt);
 });
 
-display.start();
+await display.start();
 ```
 
 The point the camera looks at comes from the camera itself, so the recipe holds for any
@@ -398,7 +398,7 @@ display.onRenderFrame(({now}) => {
   camera.lookAt(0, 1, 0);
 });
 
-display.start();
+await display.start();
 ```
 
 | spec | default | |
@@ -460,7 +460,7 @@ display.onRenderFrame((frame) => {
 
 document.querySelector('#dolly')!.addEventListener('click', () => void dolly.reset().play());
 
-display.start();
+await display.start();
 ```
 
 The pacer is made before the frame handler that updates the stage, so its steps run before the
@@ -533,7 +533,7 @@ canvas.addEventListener('click', async () => {
   // here the camera stands: arrived, or the move ended otherwise
 });
 
-display.start();
+await display.start();
 ```
 
 - `rig.jump(pose)` puts the camera there at once; `rig.moveTo(pose, seconds)` moves it there in
@@ -593,7 +593,7 @@ canvas.addEventListener('dblclick', () => {
   void rig.moveTo({position: [0, 0]}, 0.6);
 });
 
-display.start();
+await display.start();
 ```
 
 #### Lifting the picture over a dialog
@@ -735,7 +735,7 @@ canvas.addEventListener('click', async () => {
   await rig.moveTo(viewpoints[room]!, 1.2);
 });
 
-display.start();
+await display.start();
 ```
 
 - The scene of the asset goes into the stage, so the cameras sit in its graph; the projection reads
@@ -782,7 +782,7 @@ display.onRenderFrame(({deltaTime}) => {
   mixer.update(deltaTime);
   rig.step(deltaTime);
 });
-display.start();
+await display.start();
 
 document.querySelector('#fly')!.addEventListener('click', async () => {
   flight.reset().play();
@@ -857,7 +857,7 @@ rig.lerp(scrolled());
 window.addEventListener('scroll', () => rig.lerp(scrolled(), {smooth: 0.15}), {passive: true});
 
 display.onRenderFrame(({deltaTime}) => rig.step(deltaTime));
-display.start();
+await display.start();
 ```
 
 - Inside a key — from its `at` to its `until`, which defaults to `at` — the camera holds the shot of
@@ -937,7 +937,7 @@ display.onRenderFrame(({deltaTime}) => {
   mapRig.step(deltaTime);
   cityRig.step(deltaTime);
 });
-display.start();
+await display.start();
 
 export async function enterCity() {
   const transition = director.replace(map, city, {effect: crossfade(), duration: 1.2});
@@ -1015,7 +1015,7 @@ cityRig.jump({position: [0, 80, 700]});
 
 const director = new StageDirector(display);
 director.show(map);
-display.start();
+await display.start();
 
 const transition = director.replace(map, city, {effect: crossfade(), manual: true});
 CameraRig.across(transition);
@@ -1070,7 +1070,7 @@ display.onRenderFrame(({deltaTime}) => {
   player.position.x += 60 * deltaTime; // the game moves its player
   rig.step(deltaTime);
 });
-display.start();
+await display.start();
 
 const follow = {offset: [0, 40], smooth: 0.2} as const;
 // arrives over the player, 40 units above it, then follows, trailing by a fifth of a second
@@ -1127,7 +1127,7 @@ display.onRenderFrame(({deltaTime}) => {
   rig.step(deltaTime);
 });
 
-display.start();
+await display.start();
 ```
 
 A `jump()` ends a running move: a cutscene that pans away with `moveTo()` stops the `jump()` of
@@ -1183,7 +1183,7 @@ on(stage, OnStageUpdateFrame, ({now}: StageUpdateFrameProps) => {
   rig.camera.position.y += Math.cos(now * 77) * strength;
 });
 
-display.start();
+await display.start();
 ```
 
 #### Drawing on demand
@@ -1838,7 +1838,7 @@ window.addEventListener('keydown', async (event) => {
   await transition.finished; // the stack is [stars, level]
 });
 
-display.start();
+await display.start();
 ```
 
 The stars sit in the bottom slot from the first frame to the last; every transition runs above
@@ -2296,7 +2296,7 @@ window.addEventListener('keydown', (event) => {
   director.replace(title, level, {duration: 0.8}); // every frame of the fade draws
 });
 
-display.start();
+await display.start();
 ```
 
 The layers update in every frame, as in continuous mode; only the draw waits for a reason. The director knows
@@ -2404,7 +2404,7 @@ const director = new StageDirector(display).setClearColor(new Color('#05060d'));
 director.setStack([level]);
 director.setMask(level, new StageMask(fogStage, {source: 'alpha'}));
 
-display.start();
+await display.start();
 ```
 
 The fog stage is never in the stack: the director draws it as the mask and updates it after the
@@ -2455,7 +2455,7 @@ const director = new StageDirector(display);
 director.setStack([world, rift]);
 director.setMask(rift, new StageMask(riftStage));
 
-display.start();
+await display.start();
 ```
 
 The world is not hidden by anything: it runs under the rift, and the rift runs inside the disc.
@@ -2560,7 +2560,7 @@ const director = new StageDirector(display).setClearColor(new Color('#05060d'));
 director.setStack([level]);
 director.setMask(level, flashlight);
 
-display.start();
+await display.start();
 ```
 
 The mask reads `level.camera` when it draws, so it needs no wiring: a camera that follows the
@@ -2616,7 +2616,7 @@ const director = new StageDirector(display);
 director.setStack([world, other]);
 director.setMask(other, StageMask.inWorldOf(world, portalScene));
 
-display.start();
+await display.start();
 ```
 
 Move the camera and the disc moves with the world, with the other world in it. To let the other
@@ -2699,7 +2699,7 @@ const director = new StageDirector(display);
 director.setStack([title]);
 director.replace(title, level, {effect: inkIn, duration: 1.2});
 
-display.start();
+await display.start();
 ```
 
 At progress 0 the title shows alone, with the blots at size 0; at 1 the level shows alone. Between
@@ -2765,7 +2765,7 @@ const director = new StageDirector(display);
 director.setStack([title]);
 director.replace(title, level, {effect: boiling, duration: 1.5});
 
-display.start();
+await display.start();
 ```
 
 `softness` belongs to `'threshold'` alone: how far a pixel blends around its switching point, in the
@@ -3110,7 +3110,7 @@ on(overlay, OnCanvas2DStageRender, () => {
 display.onResize(({width, height, pixelRatio}) => overlay.setContainerSize(width, height, pixelRatio));
 display.onRenderFrame(({now, deltaTime, frameNo}) => overlay.render(now, deltaTime, frameNo));
 
-display.start();
+await display.start();
 ```
 
 - `new Canvas2DStage(renderer, width, height, fit?)` builds a canvas of its own;
@@ -3192,7 +3192,7 @@ canvas.addEventListener('pointerdown', (event) => {
   if (hit?.target.id === 'drawer') open = true; // hit.via: 'ray' or 'tolerance'
 });
 
-display.start();
+await display.start();
 ```
 
 - **The point and the view** are in CSS pixels: `offsetX` and `offsetY` of the event, and the size
@@ -3478,7 +3478,7 @@ on(display, OnDisplayRenderFrame, ({renderer, width, height, pixelRatio, now, de
   sr.renderTo(renderer);
 });
 
-display.start();
+await display.start();
 ```
 
 Pick one of the two ways: a renderer with a host that you also draw from a frame handler draws
@@ -3573,7 +3573,7 @@ on(stage, OnStageCameraPlaced, ({camera}: StageCameraPlacedProps) => {
   camera.rotateX(TILT);
 });
 
-display.start();
+await display.start();
 ```
 
 The camera keeps its position and its lens; only its direction changes, so the middle of the view

@@ -143,7 +143,7 @@ new StageRenderer(display).add(stage);
 // the camera walks along the plane: the wall drifts, the steam passes in front
 canvas.addEventListener('click', () => void rig.moveTo({position: [120, 0]}, 1.5));
 
-display.start();
+await display.start();
 ```
 
 ## Platformer or top-down game
@@ -479,7 +479,7 @@ window.addEventListener('keydown', async (event) => {
   await transition.finished; // the stack is [stars, level]
 });
 
-display.start();
+await display.start();
 ```
 
 ## Demo effects
@@ -578,7 +578,7 @@ document.querySelector('#next-room')!.addEventListener('click', () => {
   director.frames.invalidate();
 });
 
-display.start();
+await display.start();
 
 export {director, display, stage};
 ```

@@ -307,7 +307,8 @@ describe('StageDirector — masked slots on the GPU', () => {
     }
 
     /**
-     * red `from` replaced by green `to` through `effect`, driven by hand; the stack is red alone below nothing.
+     * Red `from` replaced by green `to` through `effect`, driven by hand; the stack holds the red
+     * stage alone when the replace begins.
      *
      * @param {StageTransitionEffect} effect
      */

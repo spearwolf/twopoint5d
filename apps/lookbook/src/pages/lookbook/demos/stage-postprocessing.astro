@@ -78,7 +78,7 @@ import {description, title} from './_stage-postprocessing.json';
     texture.dispose();
   });
 
-  display.start();
+  await display.start();
 
   (window as any).display = display;
   (window as any).stageRenderer = stageRenderer;

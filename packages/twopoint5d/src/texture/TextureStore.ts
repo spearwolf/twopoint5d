@@ -1053,11 +1053,12 @@ export class TextureStore {
    * Release this store and every resource it holds.
    *
    * Every promise handed out by {@link TextureStore.getAsync},
-   * {@link TextureStore.whenReady} and {@link TextureStore.whenResource} that is still
-   * pending is rejected. So is every {@link TextureStore.loadAsync} still under way — one whose
-   * parse has begun is done and resolves —, and its fetch is aborted: once this call returns, no
-   * catalog fetch of this store runs any more. The renderer belongs to whoever handed it in and
-   * is not disposed. A second call does nothing.
+   * {@link TextureStore.acquireAsync}, {@link TextureStore.whenReady} and
+   * {@link TextureStore.whenResource} that is still pending is rejected. So is every
+   * {@link TextureStore.loadAsync} still under way — one whose parse has begun is done and
+   * resolves —, and its fetch is aborted: once this call returns, no catalog fetch of this store
+   * runs any more. The renderer belongs to whoever handed it in and is not disposed. A second call
+   * does nothing.
    *
    * The dispose event is the last event this store emits. Afterwards
    * {@link TextureStore.renderer} and {@link TextureStore.textureFactory} answer

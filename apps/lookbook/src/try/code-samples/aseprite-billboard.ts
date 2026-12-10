@@ -59,4 +59,4 @@ display.onRenderFrame(({renderer, now}) => {
   renderer.render(scene, camera);
 });
 
-display.start();
+await display.start();

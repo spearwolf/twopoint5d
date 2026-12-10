@@ -49,7 +49,7 @@ const TURNED_X = 2;
  * relative to that middle — so the two sprites are compared cell by cell, whichever way a backend
  * orders the rows it reads back.
  */
-function cellColors(/** @type {ArrayLike<number>} */ pixels, /** @type {number} */ spriteX) {
+function cellsOfSpriteAt(/** @type {ArrayLike<number>} */ pixels, /** @type {number} */ spriteX) {
   /** @type {[number, number, number][]} */
   const colors = [];
   for (let row = 0; row < IMAGE_HEIGHT; row++) {
@@ -103,9 +103,9 @@ describe('sprites — a rotated TexturePacker frame is drawn upright', function 
   }
 
   /** Checks the six cells of the turned sprite against those of the upright one. */
-  function expectSameCells(/** @type {ArrayLike<number>} */ pixels) {
-    const upright = cellColors(pixels, UPRIGHT_X);
-    const turned = cellColors(pixels, TURNED_X);
+  function expectTurnedLikeUpright(/** @type {ArrayLike<number>} */ pixels) {
+    const upright = cellsOfSpriteAt(pixels, UPRIGHT_X);
+    const turned = cellsOfSpriteAt(pixels, TURNED_X);
 
     expect(upright, 'the six cells of the upright sprite, all different').to.satisfy(allDifferent);
     turned.forEach((rgb, i) => {
@@ -144,7 +144,7 @@ describe('sprites — a rotated TexturePacker frame is drawn upright', function 
 
     const pixels = await renderToPixels(renderer, scene, makeCamera(), target);
 
-    expectSameCells(pixels);
+    expectTurnedLikeUpright(pixels);
   });
 
   it('AnimatedSpriteKind draws the turned frame of an animation as the upright one', async function () {
@@ -190,6 +190,6 @@ describe('sprites — a rotated TexturePacker frame is drawn upright', function 
 
     const pixels = await renderToPixels(renderer, scene, makeCamera(), target);
 
-    expectSameCells(pixels);
+    expectTurnedLikeUpright(pixels);
   });
 });

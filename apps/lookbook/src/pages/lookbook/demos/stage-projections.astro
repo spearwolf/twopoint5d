@@ -124,8 +124,6 @@ import {description, title} from './_stage-projections.json';
       texture.dispose();
     });
 
-    display.start();
-
     return {display, stage};
   }
 
@@ -150,6 +148,8 @@ import {description, title} from './_stage-projections.json';
       if (open === 0) gui.destroy();
     });
   }
+
+  await Promise.all(panes.map(({display}) => display.start()));
 </script>
 
 <style>

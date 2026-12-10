@@ -725,25 +725,34 @@ describe('FeatureSprites', () => {
       material.dispose();
     });
 
-    test('refuses a pass the kind cannot draw before it builds anything', () => {
-      const geometryBuilt = vi.spyOn(FeatureSpritesGeometry.prototype, 'dispose');
+    test('refuses a pass the kind cannot draw and leaves nothing built', () => {
+      const pass = definePass({name: 'p', features: [], without: ['tnt']});
+      const signals = getSignalsCount();
+      const effects = getEffectsCount();
+      const geometryDispose = vi.spyOn(FeatureSpritesGeometry.prototype, 'dispose');
 
-      expect(() => new FeatureSprites(kind, {passes: [definePass({name: 'p', features: [], without: ['tnt']})]})).toThrow(
+      expect(() => new FeatureSprites(kind, {passes: [pass]})).toThrow(
         'FeatureSprites: pass "p" leaves out feature "tnt", which the sprite kind does not hold',
       );
-      expect(geometryBuilt).not.toHaveBeenCalled();
+
+      expect(geometryDispose).not.toHaveBeenCalled();
+      expect([getSignalsCount(), getEffectsCount()]).toEqual([signals, effects]);
     });
 
-    test('refuses a pass built without definePass() whose feature brings data, before it builds anything', () => {
-      const geometryBuilt = vi.spyOn(FeatureSpritesGeometry.prototype, 'dispose');
+    test('refuses a pass built without definePass() whose feature brings data, and leaves nothing built', () => {
       const lifting = defineFeature({name: 'lifting', methods: {lift() {}}});
+      const signals = getSignalsCount();
+      const effects = getEffectsCount();
+      const geometryDispose = vi.spyOn(FeatureSpritesGeometry.prototype, 'dispose');
 
       expect(() => new FeatureSprites(kind, {passes: [{name: 'plain', features: [lifting]}]})).toThrow(
         new TypeError(
           'FeatureSprites: feature "lifting" of pass "plain" brings methods; a pass draws the data of the sprites and brings stages, uniforms and textures alone',
         ),
       );
-      expect(geometryBuilt).not.toHaveBeenCalled();
+
+      expect(geometryDispose).not.toHaveBeenCalled();
+      expect([getSignalsCount(), getEffectsCount()]).toEqual([signals, effects]);
     });
 
     test('dispose() removes the pass meshes, releases their materials and the shared resources, and leaves a geometry handed in alone', () => {

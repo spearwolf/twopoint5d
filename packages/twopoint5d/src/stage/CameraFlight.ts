@@ -62,7 +62,11 @@ export interface CameraFlight {
 /** The side of a flight a rig takes. @internal */
 export type FlightRole = 'from' | 'to';
 
-/** What a lens and a focus plane a side of a flight shows. @internal */
+/**
+ * One end of a flight: the kind of lens it shows, whether its frame has a projection plane to
+ * take the focus from, and whether it is a camera.
+ * @internal
+ */
 export interface FlightEnd {
   kind: CameraShotKind;
   /** Whether the frame of that side has a projection plane to take the focus from. */

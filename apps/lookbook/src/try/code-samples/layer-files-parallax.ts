@@ -28,4 +28,4 @@ on(stage, OnStageUpdateFrame, ({now}) => {
   art.update();
 });
 
-display.start();
+await display.start();

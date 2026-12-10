@@ -93,6 +93,9 @@ import {description, title} from './_display-multi.json';
     }
   }
 
+  // every display of the page is built before the first start is awaited
+  const starts: Promise<Display>[] = [];
+
   for (const canvas of document.querySelectorAll('.create-canvas-here')) {
     const display = new Display(canvas as HTMLElement, {forceWebGL: canvas.hasAttribute('data-force-webgl')});
     // display.pixelZoom = 2;
@@ -131,10 +134,14 @@ import {description, title} from './_display-multi.json';
       updateCanvasSizeInfo(width, height, display.pixelRatio);
     });
 
-    display.start(() => {
-      setRendererBackendInfo(canvasContainer, display);
-    });
+    starts.push(
+      display.start(() => {
+        setRendererBackendInfo(canvasContainer, display);
+      }),
+    );
   }
+
+  await Promise.all(starts);
 </script>
 
 <style>

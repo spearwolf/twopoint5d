@@ -130,7 +130,7 @@ export class StageRendererHostLink {
   }
 
   // each handle is booked as soon as the host hands it out. A host that throws on
-  // either subscription gets back what it handed out and holds nothing of this
+  // any of its subscriptions gets back what it handed out and holds nothing of this
   // renderer; its error waits for the caller, and so does the error of a stage that refuses
   // the size the host handed in while it subscribed. Answers whether the host took them all
   #addToHost(host: IStageRendererHost, errors: unknown[]): boolean {
@@ -143,7 +143,7 @@ export class StageRendererHostLink {
     try {
       // a host that hands its last size to a new subscriber — a Display retains its resize event —
       // hands it in during onResize(), and eventize catches what a listener throws there. Held
-      // until both subscriptions are booked, the size reaches resize() outside of the subscription:
+      // until every subscription is booked, the size reaches resize() outside of the subscription:
       // a stage that refuses it reaches the caller, and a listener of this resize that disposes the
       // renderer or attaches it elsewhere finds every subscription booked
       this.#hostSubscriptions.push(

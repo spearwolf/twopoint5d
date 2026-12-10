@@ -11,17 +11,17 @@ export type StageRendererHostEventHandler = (handler: (props: DisplayEventProps)
  * Implemented structurally — `Display` satisfies this without changes.
  * Used as the (non-nested) parent type of `StageRenderer`.
  *
- * `onResize()` and `onRenderFrame()` each hand back the unsubscribe of the subscription
- * they take, and the renderer calls it once: when it leaves the host, or right away when
- * the host throws on the other subscription as the renderer joins it. A host that throws
- * there holds nothing of the renderer, which joins no holder then, and an unsubscribe
- * that throws does not keep the renderer from giving up its other subscription. Neither
- * error is swallowed: both reach the caller of the call that moved the renderer, see
- * `StageRenderer#parent`.
+ * `onResize()`, `onRenderFrame()` and, where the host has it, `onRestart()` each hand back
+ * the unsubscribe of the subscription they take, and the renderer calls it once: when it
+ * leaves the host, or right away when the host throws on another of these subscriptions as
+ * the renderer joins it. A host that throws there holds nothing of the renderer, which joins
+ * no holder then, and an unsubscribe that throws does not keep the renderer from giving up
+ * its other subscriptions. Neither error is swallowed: both reach the caller of the call
+ * that moved the renderer, see `StageRenderer#parent`.
  *
- * A host may hand its current size to the listener while `onResize()` subscribes, as a `Display`
- * does: the renderer holds that size until both subscriptions stand and hands it to its `resize()`
- * afterwards, so a stage that refuses it reaches the caller as well.
+ * A host may hand its current size to the listener while `onResize()` subscribes, as a
+ * `Display` does: the renderer holds that size until every subscription stands and hands it
+ * to its `resize()` afterwards, so a stage that refuses it reaches the caller as well.
  *
  * The `pixelRatio` the host hands in with its resize sizes the stages and the render targets of the
  * renderer alike; a `Display` hands in the ratio it gives its `WebGPURenderer`.

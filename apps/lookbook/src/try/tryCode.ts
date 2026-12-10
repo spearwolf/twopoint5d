@@ -855,7 +855,7 @@ export function tryCode(input: TryInput, settings: TrySettings, palette?: readon
       `new StageRenderer(display).setClearColor(new Color('${CLEAR_COLOR}'), 1).add(stage);`,
     );
   }
-  lines.push(...scene.body, '', 'display.start();', '');
+  lines.push(...scene.body, '', 'await display.start();', '');
 
   const refs = [...new Set(['display/display', ...scene.refs])];
   return {code: lines.join('\n'), refs};

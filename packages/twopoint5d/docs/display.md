@@ -60,7 +60,7 @@ display.pixelZoom = 3;
 const stage = new Stage2D(new OrthographicProjection('xy|bottom-left', {pixelZoom: 1, pixelSnap: true}));
 new StageRenderer(display).add(stage);
 
-display.start();
+await display.start();
 
 export {display, stage};
 ```
@@ -123,7 +123,7 @@ new StageRenderer(display).add(stage);
 // how much of the art the screen shows: display.width × display.height pixels of the art
 display.onResize(({width, height}) => console.log(`${width} × ${height}`));
 
-display.start();
+await display.start();
 
 export {display, stage};
 ```
@@ -308,7 +308,7 @@ const display = new Display(document.querySelector('canvas')!, {adaptiveResoluti
 const stage = new Stage2D(new ParallaxProjection('xy|bottom-left', {fit: 'contain', width: 800, height: 600}));
 new StageRenderer(display).add(stage);
 
-display.start();
+await display.start();
 
 export {display, stage};
 ```
@@ -705,7 +705,7 @@ document.querySelector('#stairs')!.addEventListener('click', () => {
   director.replace(hall, cellar, {effect: fade, duration: 0.6});
 });
 
-display.start();
+await display.start();
 
 export {director};
 ```
@@ -777,7 +777,7 @@ document.querySelector('#next-room')!.addEventListener('click', () => {
   frames.invalidate();
 });
 
-display.start();
+await display.start();
 
 export {display, frames, stage};
 ```
@@ -832,7 +832,7 @@ frames.onFrame(({now}) => {
   return settled(t > 0 && t < 1);
 });
 
-display.start();
+await display.start();
 
 export {display, frames};
 ```
@@ -895,7 +895,7 @@ canvas.addEventListener('click', () => {
   void rig.moveTo({position: [320, 0], zoom: 1.5}, 0.8);
 });
 
-display.start();
+await display.start();
 
 export {display, frames, rig};
 ```
@@ -990,7 +990,7 @@ document.addEventListener('keydown', (event) => {
   }
 });
 
-display.start();
+await display.start();
 
 export {director};
 ```
@@ -1033,7 +1033,7 @@ document.addEventListener('keydown', (event) => {
   frames.invalidate();
 });
 
-display.start();
+await display.start();
 
 export {display, frames};
 ```
@@ -1058,7 +1058,7 @@ const display = new Display(document.querySelector('canvas')!);
 const stage = new Stage2D(new OrthographicProjection('xy|bottom-left'));
 const director = new StageDirector(display, {drawing: 'on-demand'});
 director.show(stage);
-display.start();
+await display.start();
 
 const release = director.frames.hold(); // every frame draws from here on
 try {

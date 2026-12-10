@@ -152,11 +152,8 @@ without `.githooks/` no hook runs at all, the `pre-push` of LFS included.
   nursery and read the types Biome infers itself, not those of the TypeScript checker,
   so they see less than a rule that read the TypeScript checker's types would; and Biome
   runs that inference only for a rule switched on at the top of the config, which is why
-  they are switched on there, for every file. The one exception are the code samples of
-  the Probierstube (`apps/lookbook/src/try/code-samples/`), the code its panel writes for a
-  visitor: they start the display with a bare `display.start();`, as the guides do, and an
-  override takes `noFloatingPromises` off for them. `noExplicitAny` holds the
-  published library code, not the specs, benches and `src/testing/`.
+  they are switched on there, for every file. `noExplicitAny` holds the published library
+  code, not the specs, benches and `src/testing/`.
   `noNonNullAssertion` stays off: `arr[i]!` is the idiom under
   `noUncheckedIndexedAccess`, see the comment beside the rule in `biome.jsonc`. The
   rules of Biome's recommended preset that the code breaks on purpose are off, each with

@@ -79,8 +79,8 @@ export interface StageRenderer extends EventizedObject {}
  *
  * - **Auto-driven (recommended).** Pass a host (`Display` or parent
  *   `StageRenderer`) to the constructor (or call `attach(host)`): the renderer
- *   wires itself into the host's `onResize` / `onRenderFrame` and calls
- *   `updateFrame()` + `renderTo()` on every frame.
+ *   wires itself into the host's `onResize` / `onRenderFrame` (and `onRestart`, where the host
+ *   has one) and calls `updateFrame()` + `renderTo()` on every frame.
  * - **Manual.** Construct without a host and drive `updateFrame()` +
  *   `renderTo(renderer)` yourself from your own frame loop.
  *
@@ -379,7 +379,7 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
    * renderer leaves its holder and joins the new one, and the errors reach the caller
    * afterwards — one unchanged, several as an `AggregateError`. An unsubscribe of the host this
    * renderer leaves that throws is taken the same way: the renderer gives up its other
-   * subscription there all the same, and the error joins those of the listeners. A listener that
+   * subscriptions there all the same, and the error joins those of the listeners. A listener that
    * disposes this renderer or gives it another holder while it leaves its holder ends the
    * assignment there. For a `StageRenderer` assigned here, {@link add} says the same.
    *
@@ -391,11 +391,11 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
    * another holder ends the join there: no `OnAddToParent` goes out for the host, while the
    * `OnRemoveFromParent` of leaving it does.
    *
-   * A host whose `onResize()` or `onRenderFrame()` throws as this renderer joins it
-   * holds nothing of it: the renderer gives back the subscription the host had handed
-   * out and joins no holder — `parent` answers `undefined`, and `OnAddToParent` does
-   * not go out. The error of the host joins those of the move out, and so does that of an
-   * unsubscribe that throws while the renderer gives back.
+   * A host whose `onResize()`, `onRenderFrame()` or `onRestart()` throws as this renderer joins
+   * it holds nothing of it: the renderer gives back every subscription the host had handed out
+   * and joins no holder — `parent` answers `undefined`, and `OnAddToParent` does not go out. The
+   * error of the host joins those of the move out, and so does that of an unsubscribe that throws
+   * while the renderer gives back.
    */
   get parent(): StageRendererParentType | undefined {
     return this.#hostLink.holder;
@@ -1040,7 +1040,7 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
    * `OnStageDispose`: every subscriber hears its event, the renderer is torn down completely,
    * and the errors reach the caller afterwards — one unchanged, several as an `AggregateError`.
    * An unsubscribe of the host that throws joins them and holds up nothing: the renderer gives
-   * up its other subscription there all the same.
+   * up its other subscriptions there all the same.
    *
    * The plain state stays writable, it just no longer drives anything: `resize()` writes
    * `width` and `height` and finds neither a stage nor a `RenderTarget` to pass them on to — a
@@ -1274,10 +1274,10 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
           this.#draw.pipelineChildrenChanged();
         },
       );
-      // a disposed stage has no pass node left to give: the renderer lets go of it on the spot
       // a camera placed anew moves the picture without a new camera; nothing else is asked of it, as it
       // can come with every frame
       const unsubscribePlaced = on(stage, OnStageCameraPlaced, () => this.pictureChanged());
+      // a disposed stage has no pass node left to give: the renderer lets go of it on the spot
       const unsubscribeDispose = on(stage, OnStageDispose, () => {
         this.remove(stage);
       });

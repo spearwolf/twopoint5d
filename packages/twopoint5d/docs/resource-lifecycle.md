@@ -557,10 +557,11 @@ Notes on the assertions:
   `WebGPURenderer` needs a real browser.
 - **(e)** takes the baseline before construction; the two `toBeGreaterThan` checks prove
   the test would notice if the class stopped creating signals altogether.
-- **(f)** is the one spy on something the instance does not own. Take the instance
-  through the calls that hand slots out, then dispose it, and assert on the releasing
-  call — not on a `dispose()` of the pool. A class that passes every slot straight to
-  its caller has no subject here.
+- **(f)** spies on something the instance does not own, as (b) does, and asserts the
+  opposite: (b) that `dispose()` leaves a resource handed in alone, (f) that it hands every
+  slot back to the pool or factory it came from. Take the instance through the calls that
+  hand slots out, then dispose it, and assert on the releasing call — not on a `dispose()`
+  of the pool. A class that passes every slot straight to its caller has no subject here.
 
 Where `dispose()` decides what happens to GPU buffers, a unit test cannot see the
 result. Add a browser test in `packages/twopoint5d-testing/` and run

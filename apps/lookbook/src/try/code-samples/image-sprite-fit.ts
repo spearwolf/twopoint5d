@@ -35,4 +35,4 @@ on(stage, OnStageUpdateFrame, () => {
   sprites.update();
 });
 
-display.start();
+await display.start();

@@ -456,7 +456,7 @@ new StageRenderer(display).add(stage);
 // the camera walks along the plane: the wall drifts, the steam passes in front
 canvas.addEventListener('click', () => void rig.moveTo({position: [120, 0]}, 1.5));
 
-display.start();
+await display.start();
 ```
 
 `depth` is in artwork pixels behind the plane, below 0 in front of it — `depth=600` in the user
@@ -523,7 +523,7 @@ stage.scene.add(art);
 art.plane === projection.projectionPlane; // true: the art lies in the plane of its projection
 
 on(stage, OnStageUpdateFrame, () => art.update()); // after the stage's frame, before the draw
-display.start();
+await display.start();
 ```
 
 Poses stay in artwork pixels on every plane: `x` and `y` are where the pivot stands on the canvas,
@@ -587,7 +587,7 @@ display.onRenderFrame((frame) => {
   }
 });
 
-display.start();
+await display.start();
 
 export {frames};
 ```

@@ -695,8 +695,9 @@ describe('Display — the contract after dispose()', function () {
   });
 
   describe('(c) every public member behaves after dispose() as its TSDoc says', function () {
-    // canvas, start(), getEventProps(), isWebGPUBackend and isWebGLBackend throw; resize(),
-    // renderFrame() and stop() are silent; the disposed state with the last values it kept stays readable
+    // canvas, getEventProps(), isWebGPUBackend and isWebGLBackend throw; start() and nextFrame()
+    // reject, a call still open when dispose() comes as well; resize(), renderFrame() and stop()
+    // are silent; the disposed state with the last values it kept stays readable
 
     it('canvas throws after dispose()', () => {
       host = makeContainer();
