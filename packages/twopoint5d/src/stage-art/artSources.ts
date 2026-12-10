@@ -323,6 +323,16 @@ function frameNumberOf(name: string): number | undefined {
   return /^\d+$/.test(digits) ? Number(digits) : undefined;
 }
 
+/**
+ * A layer of an art holds at most this many frames — as many as an Aseprite sprite: a name
+ * `<layer>#<n>` numbers one of them with an n from 0 to 65534.
+ */
+export const MAX_FRAMES = 65535;
+
+// a name `<layer>#<n>` with an n past the frames a layer holds: its frame is left out, a problem of its layer
+const beyondFramesReason = (name: string): string =>
+  `the frame ${describeValue(name)} numbers a frame beyond the ${MAX_FRAMES} frames a layer holds — the art leaves it out`;
+
 // --- layers ----------------------------------------------------------------------------------------
 
 /** A layer as a reader found it in the source, before the overrides. */
@@ -601,6 +611,10 @@ function readAseprite(
     if (n === undefined) continue;
     const layer = name.slice(0, name.lastIndexOf('#'));
     if (layer === '') continue;
+    if (n >= MAX_FRAMES) {
+      problems.push({layer, reason: beyondFramesReason(name)});
+      continue;
+    }
     let frames = framesByLayer.get(layer);
     if (frames === undefined) framesByLayer.set(layer, (frames = new Map()));
     frames.set(n, name);
@@ -615,6 +629,11 @@ function readAseprite(
   const metaLayers: MetaLayer[] = [];
   if (Array.isArray(meta.layers)) {
     const entries: unknown[] = meta.layers;
+    // the index of the last entry that names each group: an entry is a group where a later entry names it
+    const lastMemberOf = new Map<string, number>();
+    entries.forEach((entry, index) => {
+      if (isRecord(entry) && typeof entry['group'] === 'string') lastMemberOf.set(entry['group'], index);
+    });
     entries.forEach((entry, index) => {
       if (!isRecord(entry) || typeof entry['name'] !== 'string') {
         problems.push({
@@ -628,7 +647,7 @@ function readAseprite(
         group: typeof entry['group'] === 'string' ? entry['group'] : undefined,
         data: entry['data'],
       };
-      const isGroup = entries.slice(index + 1).some((later) => isRecord(later) && later['group'] === layer.name);
+      const isGroup = (lastMemberOf.get(layer.name) ?? -1) > index;
       if (isGroup) groups.set(layer.name, layer);
       else metaLayers.push(layer);
     });
@@ -766,8 +785,16 @@ export function frameNameOfFile(file: string): string {
   return dot > 0 ? base.slice(0, dot) : base;
 }
 
-/** The name of an entry of a files source: a string as it is, a `File` by its `name` — the name carries the layer's name, depth, frame and pivot. */
-export const layerFileName = (entry: string | File): string => (typeof entry === 'string' ? entry : entry.name);
+/**
+ * The name of an entry of a files source: a url up to its query — `wall@600.png` of
+ * `wall@600.png?v=3` —, a `File` by its whole `name`. The name carries the layer's name, depth,
+ * frame and pivot; a `#` in it is part of the name, never a fragment.
+ */
+export const layerFileName = (entry: string | File): string => {
+  if (typeof entry !== 'string') return entry.name;
+  const query = entry.indexOf('?');
+  return query < 0 ? entry : entry.slice(0, query);
+};
 
 interface NamedLayer {
   name: string;
@@ -843,6 +870,10 @@ function readNamedFrames(source: NamedFrames, options: ArtSourceOptions, problem
       continue;
     }
     if (parsed.frameOf !== undefined) {
+      if (parsed.frame! >= MAX_FRAMES) {
+        problems.push({layer: parsed.frameOf, reason: beyondFramesReason(frameName)});
+        continue;
+      }
       const layer = layerOf(parsed.frameOf, positionOf.get(frameName)!);
       layer.numbered.set(parsed.frame!, frameName);
       giveDepth(layer, frameName);

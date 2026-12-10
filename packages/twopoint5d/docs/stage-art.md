@@ -128,16 +128,19 @@ is named after its file without the extension, and the rest of the name says wha
 | --- | --- |
 | `table.png`, `carafe5.png` | a layer of that name |
 | `carafe5-empty.png` | another frame of `carafe5`, listed after `carafe5.png`: the file of the layer is frame 0, its `-suffix` files follow in the order of the list. Listed before it, `carafe5-empty.png` is a layer of its own |
-| `steam#0.png` … `steam#7.png` | the frames of `steam`, by number. The `#` goes out as `%23`, which not every server maps back — the Vite dev server answers 404 —: name such a strip `steam.png`, `steam-1.png` … `steam-7.png` in this order, or serve it from a server that decodes `%23` |
+| `steam#0.png` … `steam#7.png` | the frames of `steam`, by number, from 0 to 65534 — a layer holds at most 65535 frames, as many as an Aseprite sprite. The `#` goes out as `%23`, which not every server maps back — the Vite dev server answers 404 —: name such a strip `steam.png`, `steam-1.png` … `steam-7.png` in this order, or serve it from a server that decodes `%23` |
 | `window@600.png`, `wall@-40.png` | the layer `window` at a depth of 600, `wall` 40 in front of the plane |
 | `carafe5.pivot.png` | no picture: one dot on a layer of its own, exported with the others — the middle of the dot is the pivot of `carafe5` |
+| `wall@600.png?v=3` | the layer `wall` at a depth of 600: the query of a url — a cache buster — goes out with the request and is no part of the name; a `#` is |
 
 A pivot painted into the picture moves with the picture: shift the carafe in the paint tool, export
 again, and it still turns about the same point of its glass. A layer renamed in the paint tool keeps
 its depth with its name.
 
-The art fetches every file at once, one request each, decodes it and trims it to the box of its
-pixels with an alpha above 0 — the place of that box on the canvas is the place of the layer. It
+The art sends every request at once, one for each file, and decodes and trims four files at a time,
+in the order of the list — a full-canvas file holds its bitmap and its pixels while it is trimmed —:
+each to the box of its pixels with an alpha above 0, and the place of that box on the canvas is the
+place of the layer. It
 packs the boxes into an atlas of its own, the next power of two that holds them with room for linear
 filtering, up to the largest texture the device of `renderer` allows; without a `renderer` the atlas
 goes up to 4096 × 4096. The canvas is the size of the files. The layers know their names at once,
@@ -723,6 +726,9 @@ layers take what it says:
 - **A layer new in the sheet** does not join the running art: the layers stay those of the first
   load, and one problem names the new layer. A new `StageArt` takes it.
 
+A sheet the art cannot read leaves it as it was — its layers, their frames and the texture —, with
+one problem of the source; the next export it can read takes it.
+
 `art.problems` is then the list of the reload — a list you read before stays as it was —, and a
 reload with problems says them once on the console. An image of its own swaps the texture of the
 mesh. `takeChanged()` answers `true` once for the swap, so a [`FramePacer`](#drawing-on-demand)
@@ -862,7 +868,7 @@ its anchor in its box, so a turn and a scale act about it.
 | `{store, id}` | loads the atlas and the texture of the item through `store.acquireAsync(id, ['atlas', 'texture'])`, then follows the item with `store.on()` until it is disposed: a sheet parsed again under the id reaches the running art ([reloading a sheet](#reloading-a-sheet-while-the-page-runs)), and `clearUnused()` leaves the item standing while an art draws it. Two arts on one item hold it once each |
 | `{atlas, texture}` | reads the atlas at once; both stay yours |
 | either with `layers: [...]` | reads loose layers: each `{name, frames?, pivot?, at?, depth?, order?, rest?, pxPerUnit?}` |
-| `{files, baseUrl?}` | takes a `File` as it is, decoded without a request and named by its `name` — a list may mix urls and `File`s, and `baseUrl` is for the urls —, and fetches each url under `baseUrl` — a `#` in its name sent as `%23`, which a server has to decode: the Vite dev server answers such a name with 404, so name a strip `steam.png`, `steam-1.png`, … there —, trims it and packs it into a `DynamicAtlas` of its own, with padding 2 and extrude 1, which it owns and disposes |
+| `{files, baseUrl?}` | takes a `File` as it is, decoded without a request and named by its `name` — a list may mix urls and `File`s, and `baseUrl` is for the urls —, and fetches each url under `baseUrl` — a `#` in its name sent as `%23`, which a server has to decode: the Vite dev server answers such a name with 404, so name a strip `steam.png`, `steam-1.png`, … there; the query of a url goes out with the request and is no part of the layer's name —, trims it and packs it into a `DynamicAtlas` of its own, with padding 2 and extrude 1, which it owns and disposes |
 | a promise of one | waits for it; a promise that rejects is a problem of the source |
 
 An atlas that `AsepriteJson.parse()` filled — the store's `'aseprite'` adapter calls it — is read as
@@ -877,7 +883,7 @@ whose frames are numbered takes the numbered ones alone. A list of files is read
 layer PNGs](#a-scene-out-of-layer-pngs): the same names, in the order of the list, and a `-suffix`
 file is a frame only after the file of its layer — before it, a layer of its own; the canvas is the
 size of the first file that loaded, and the box of a file the box of its pixels with an alpha
-above 0. An art holds at most 8192 layers.
+above 0. An art holds at most 8192 layers, and a layer at most 65535 frames.
 
 The art draws the trimmed box of a layer as its quad, never the canvas: a scene of thirty layers on
 a canvas of 1920 × 1080 does not shade thirty full screens.
@@ -1062,6 +1068,7 @@ list in the place of `problems` and says it once on the console:
 | a frame larger in the atlas than its `spriteSourceSize`, but not by one whole number of texels on every side — an export with `--inner-padding` gone wrong | the frame drawn shrunk; export without `--inner-padding`, or with a padding of whole texels |
 | a packed layer of numbered frames and named ones | the numbered ones taken |
 | a pivot slice or a `.pivot` marker that names no layer | the marker unused |
+| a frame name `<layer>#<n>` with an n of 65535 or more | the frame left out, a problem of its layer |
 | a tag that runs past the frames of the sprite or steps through a frame no layer has a picture of | the tag left out |
 | a tag that steps through a frame the `frames` of an override leave out | the tag left out for that layer |
 | a frame of a `rest`, or set before the load, beyond the frames of the layer | frame 0 |
@@ -1069,6 +1076,7 @@ list in the place of `problems` and says it once on the console:
 | a layer a reloaded sheet lacks | the layer hidden, its poses kept |
 | a layer new in a reloaded sheet | the layer left out of the running art |
 | a frame shown before a reload beyond the frames of the reloaded layer | frame 0 |
+| a reloaded sheet the art cannot read | the art as it was before the reload, one problem of the source |
 | a file that does not load, is no image or is not of the size of the first file that loaded | its layer without that picture; the problem carries the `url` |
 | a file without a pixel with an alpha above 0 | an empty frame; a layer of such files alone, or such a pivot marker, a problem |
 | pictures of files too large for one atlas of the largest size allowed | every layer hidden, one problem of the source naming the size |

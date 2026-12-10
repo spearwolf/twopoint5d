@@ -21,11 +21,15 @@ import {
   checkPlane,
   checkProjection,
   checkStageArt,
+  type FilesSource,
+  isAtlasSource,
+  isFilesSource,
+  isPromiseSource,
+  isStoreSource,
   MAX_LAYERS,
   SHAPES,
   type StageArtOptions,
   type StageArtSource,
-  shapeOf,
 } from './artOptions.js';
 import {
   type ArtPose,
@@ -143,6 +147,10 @@ const messageOf = (error: unknown): string => (error instanceof Error ? error.me
 const problemLine = ({layer, reason}: StageArtProblem): string =>
   `${layer === undefined ? 'the source' : `the layer ${describeValue(layer)}`}: ${reason}`;
 
+// what the sprite of a layer writes for each of its frames; undefined for a frame without a picture
+const preparedFramesOf = (spec: ArtLayerSpec): (PreparedSpriteFrame | undefined)[] =>
+  spec.frames.map((frame) => (frame === undefined ? undefined : prepareLayerFrame(frame, spec.box)));
+
 /**
  * Art layers on a stage: the layers of a painted scene — read out of an Aseprite sheet, a trimmed
  * atlas, the full-canvas layer files of a paint tool or a list of loose props — drawn as one
@@ -155,7 +163,8 @@ const problemLine = ({layer, reason}: StageArtProblem): string =>
  * boxes, pivots, tags and rests of the layers while the page runs. Each layer keeps its handle, its
  * sprite and the fields of its pose set off its rest; the layers stay those of the first load — a
  * layer the new sheet lacks stays posed and hidden, one new in it stays out —, and {@link problems}
- * says what the reload could not give.
+ * says what the reload could not give. A sheet the art cannot read leaves it as it was — its layers,
+ * their frames and the texture —, and {@link problems} says why.
  *
  * The art owns its mesh — the geometry and material it builds — and the `DynamicAtlas` it packs
  * layer files into, with its texture; it holds a store item while it follows it and lets go of it in
@@ -278,7 +287,7 @@ export class StageArt<Features extends SpriteFeature = never> extends Group {
   constructor(source: StageArtSource | Promise<StageArtSource>, options?: StageArtOptions<Features>) {
     super();
     this.name = 'twopoint5d.StageArt';
-    const {options: opts, shape, subject, listed} = checkStageArt(source, options);
+    const {options: opts, subject, listed} = checkStageArt(source, options);
     this.#subject = subject;
     const {plane, material} = opts;
 
@@ -295,12 +304,11 @@ export class StageArt<Features extends SpriteFeature = never> extends Group {
     const turnedTo = this.plane;
     this.#turnedTo = turnedTo.clone();
 
-    // the layers known now: those of a source handed in — of a list of files the list names them —,
+    // the layers known now: those of an atlas handed in — of a list of files the list names them —,
     // else those only names. A source loaded later without only builds the geometry of its layers once
     // they are known
-    let read: {canvas: StageArt['canvas']; layers: ArtLayerSpec[]; problems: StageArtProblem[]} | undefined;
-    if (shape === 'atlas') read = this.#read(source as Extract<StageArtSource, {atlas: unknown}>);
-    const names = read?.layers.map((layer) => layer.name) ?? listed ?? opts.only ?? [];
+    const first = isAtlasSource(source) ? {read: this.#read(source), texture: source.texture} : undefined;
+    const names = first?.read.layers.map((layer) => layer.name) ?? listed ?? opts.only ?? [];
 
     this.#core = new FeatureSprites(stageArtKind(opts.features ?? []), {
       capacity: Math.min(names.length, MAX_LAYERS),
@@ -318,14 +326,12 @@ export class StageArt<Features extends SpriteFeature = never> extends Group {
       this.#resolveLoaded = resolve;
     });
 
-    if (read !== undefined) {
-      this.#adopt(read, (source as {texture: Texture}).texture);
+    if (first !== undefined) {
+      this.#adopt(first.read, first.texture);
     } else {
       this.#createLayers(names);
       // loaded never rejects: what goes wrong past the checks of #load() is a problem of the source as well
-      void this.#load(source as Promise<StageArtSource> | Exclude<StageArtSource, {atlas: unknown}>).catch((error: unknown) =>
-        this.#fail(`the art could not read its source: ${messageOf(error)}`),
-      );
+      void this.#load(source).catch((error: unknown) => this.#fail(`the art could not read its source: ${messageOf(error)}`));
     }
   }
 
@@ -590,9 +596,9 @@ export class StageArt<Features extends SpriteFeature = never> extends Group {
     return readAtlasSource(this.#subject, source.atlas, {only, layers});
   }
 
-  async #load(source: Promise<StageArtSource> | Exclude<StageArtSource, {atlas: unknown}>): Promise<void> {
+  async #load(source: StageArtSource | Promise<StageArtSource>): Promise<void> {
     let resolved: unknown = source;
-    if (shapeOf(source) === 'promise') {
+    if (isPromiseSource(source)) {
       try {
         resolved = await source;
       } catch (error) {
@@ -600,26 +606,23 @@ export class StageArt<Features extends SpriteFeature = never> extends Group {
         return;
       }
       if (this.#disposed) return;
-      const shape = shapeOf(resolved);
-      if (shape === undefined || shape === 'promise') {
-        this.#fail(`the source the promise resolved with is none of the shapes ${SHAPES}: ${describeValue(resolved)}`);
-        return;
-      }
-      const loose = (resolved as {layers?: unknown}).layers;
-      if (loose !== undefined && (this.#options.only !== undefined || this.#options.layers !== undefined)) {
-        this.#fail('the source the promise resolved with names loose layers, and the options name only or layers');
-        return;
-      }
     }
 
-    if (shapeOf(resolved) === 'files') {
-      await this.#loadFiles(resolved as Extract<StageArtSource, {files: unknown}>);
+    if (isFilesSource(resolved)) {
+      await this.#loadFiles(resolved);
       return;
     }
-    let atlas: TextureAtlas<unknown>;
-    let texture: Texture;
-    if (shapeOf(resolved) === 'store') {
-      const {store, id} = resolved as {store: TextureStore; id: string};
+    if (!isStoreSource(resolved) && !isAtlasSource(resolved)) {
+      this.#fail(`the source the promise resolved with is none of the shapes ${SHAPES}: ${describeValue(resolved)}`);
+      return;
+    }
+    // a source handed in directly was refused this by the constructor already
+    if (resolved.layers !== undefined && (this.#options.only !== undefined || this.#options.layers !== undefined)) {
+      this.#fail('the source the promise resolved with names loose layers, and the options name only or layers');
+      return;
+    }
+    if (isStoreSource(resolved)) {
+      const {store, id, layers} = resolved;
       let lease: TextureStoreLease<[TextureAtlas<unknown>, Texture]>;
       try {
         lease = await store.acquireAsync(id, ['atlas', 'texture']);
@@ -632,14 +635,12 @@ export class StageArt<Features extends SpriteFeature = never> extends Group {
         return;
       }
       this.#lease = lease;
-      [atlas, texture] = lease.value;
-      const layers = (resolved as {layers?: readonly ArtLayerDef[]}).layers;
+      const [atlas, texture] = lease.value;
       this.#adopt(this.#read({atlas, layers}), texture);
       this.#follow(store, id, atlas, layers, texture);
       return;
     }
-    ({atlas, texture} = resolved as {atlas: TextureAtlas<unknown>; texture: Texture});
-    const layers = (resolved as {layers?: readonly ArtLayerDef[]}).layers;
+    const {atlas, texture, layers} = resolved;
     this.#adopt(this.#read({atlas, layers}), texture);
   }
 
@@ -668,8 +669,18 @@ export class StageArt<Features extends SpriteFeature = never> extends Group {
     // dispose() ended the following; a value that still comes is dropped
     if (this.#disposed) return;
     if (atlas !== this.#followedAtlas) {
+      try {
+        this.#reread(this.#read({atlas, layers: this.#followedLoose}));
+      } catch (error) {
+        // the art keeps what it showed — its layers, their frames and the texture — until a value it can read
+        // comes; a texture of the new image under the frames of the old atlas would draw the wrong pictures
+        this.#problems = [
+          {layer: undefined, reason: `the art could not read its reloaded source, and keeps what it showed: ${messageOf(error)}`},
+        ];
+        this.#warnProblems('its source reloaded with');
+        return;
+      }
       this.#followedAtlas = atlas;
-      this.#reread(this.#read({atlas, layers: this.#followedLoose}));
     }
     if (texture !== this.#followedTexture) {
       this.#followedTexture = texture;
@@ -682,24 +693,30 @@ export class StageArt<Features extends SpriteFeature = never> extends Group {
   // box, pivot, tags and rest anew and keeps the fields of its pose set off its rest; a layer it lacks
   // stays posed and hidden; a layer new in it stays out. The problems of the reload replace the list
   #reread(read: {canvas: StageArt['canvas']; layers: ArtLayerSpec[]; problems: StageArtProblem[]}): void {
-    this.#problems = read.problems;
-    this.#canvas = read.canvas === undefined ? undefined : Object.freeze({width: read.canvas.width, height: read.canvas.height});
+    // read and laid out in full before the art takes any of it: a reload that throws leaves the art as it was
     const {pxPerUnit, origin, focus} = this.#options;
-    this.#frame = artFrameOf(this.#subject, pxPerUnit, origin, focus, read.canvas);
-
+    const frame = artFrameOf(this.#subject, pxPerUnit, origin, focus, read.canvas);
     const specs = new Map<string, ArtLayerSpec>();
     for (const spec of read.layers) if (!specs.has(spec.name)) specs.set(spec.name, spec);
+    const settled: {spec: ArtLayerSpec; lacking: boolean; prepared: (PreparedSpriteFrame | undefined)[]}[] = [];
     for (let i = 0; i < this.#layers.length; i++) {
-      const name = this.#names[i]!;
-      let spec = specs.get(name);
-      if (spec === undefined) {
+      const found = specs.get(this.#names[i]!);
+      const spec = found ?? this.#lackingSpec(i);
+      settled.push({spec, lacking: found === undefined, prepared: preparedFramesOf(spec)});
+    }
+
+    this.#problems = read.problems;
+    this.#canvas = read.canvas === undefined ? undefined : Object.freeze({width: read.canvas.width, height: read.canvas.height});
+    this.#frame = frame;
+    for (let i = 0; i < settled.length; i++) {
+      const {spec, lacking, prepared} = settled[i]!;
+      if (lacking) {
         this.#problems.push({
-          layer: name,
-          reason: `the reloaded source has no layer ${describeValue(name)} — the layer stays hidden`,
+          layer: spec.name,
+          reason: `the reloaded source has no layer ${describeValue(spec.name)} — the layer stays hidden`,
         });
-        spec = this.#lackingSpec(i);
       }
-      this.#settleLayer(i, spec, true);
+      this.#settleLayer(i, spec, prepared, true);
     }
     for (const name of specs.keys()) {
       if (!this.#byName.has(name)) {
@@ -742,7 +759,7 @@ export class StageArt<Features extends SpriteFeature = never> extends Group {
   // (stage-art-layers.md §4.2, §5.1). A set of pictures too large for one atlas fails the source as a
   // whole: the load cannot refuse it to the caller, so it is the problem of the source the refusal
   // would have been
-  async #loadFiles({files, baseUrl}: Extract<StageArtSource, {files: unknown}>): Promise<void> {
+  async #loadFiles({files, baseUrl}: FilesSource): Promise<void> {
     const load = new LayerFilesLoad();
     this.#filesLoad = load;
     const outcome = await load.run(files, baseUrl, this.#options.renderer);
@@ -753,6 +770,8 @@ export class StageArt<Features extends SpriteFeature = never> extends Group {
       outcome.atlas?.dispose();
       return;
     }
+    // the art owns the atlas from here on: dispose() releases it, whatever reading the files below does
+    this.#filesAtlas = outcome.atlas;
     const {only, layers} = this.#options;
     const read = readLayerFiles(this.#subject, files.map(layerFileName), outcome.results, outcome.canvas, {only, layers});
     if (outcome.refusal !== undefined) {
@@ -760,7 +779,6 @@ export class StageArt<Features extends SpriteFeature = never> extends Group {
       this.#fail(outcome.refusal);
       return;
     }
-    this.#filesAtlas = outcome.atlas;
     this.#adopt(read, outcome.atlas?.texture);
   }
 
@@ -800,7 +818,7 @@ export class StageArt<Features extends SpriteFeature = never> extends Group {
       }
       this.#createLayers(layers.map((layer) => layer.name));
     }
-    for (let i = 0; i < layers.length; i++) this.#settleLayer(i, layers[i]!, false);
+    for (let i = 0; i < layers.length; i++) this.#settleLayer(i, layers[i]!, preparedFramesOf(layers[i]!), false);
 
     if (texture !== undefined) this.#core.setTexture('colorMap', texture);
     this.#stackDirty = true;
@@ -863,10 +881,10 @@ export class StageArt<Features extends SpriteFeature = never> extends Group {
     }
   }
 
-  // what the source says about the layer `index`: its frames, its box and its rest, under the fields
-  // set before the load — or, on a `reload`, the fields of its pose set off its rest —; then the
-  // whole sprite is written, or hidden where the layer has no picture
-  #settleLayer(index: number, spec: ArtLayerSpec, reload: boolean): void {
+  // what the source says about the layer `index`: its frames — `prepared` for its sprite —, its box and its
+  // rest, under the fields set before the load — or, on a `reload`, the fields of its pose set off its
+  // rest —; then the whole sprite is written, or hidden where the layer has no picture
+  #settleLayer(index: number, spec: ArtLayerSpec, prepared: (PreparedSpriteFrame | undefined)[], reload: boolean): void {
     const frame = this.#frame!;
     const at = index * POSE_SIZE;
     const rests = this.#rests;
@@ -878,7 +896,6 @@ export class StageArt<Features extends SpriteFeature = never> extends Group {
       this.#preset[index] = kept;
     }
     const {box} = spec;
-    const prepared = spec.frames.map((frameSpec) => (frameSpec === undefined ? undefined : prepareLayerFrame(frameSpec, box)));
     const frameCount = spec.frames.length;
     const loaded = prepared.some((entry) => entry !== undefined);
     this.#prepared[index] = prepared;

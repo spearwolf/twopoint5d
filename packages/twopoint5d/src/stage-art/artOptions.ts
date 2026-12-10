@@ -26,14 +26,21 @@ import {
  * split layers or a trimmed atlas —, or the same, already loaded, as an atlas and its texture. An
  * art of a store item follows it: a sheet parsed again under the id reaches the running art. With
  * `layers` the layers are loose: each takes the frames and the place its definition gives it.
- * `files` lists full-canvas PNGs of a paint tool, one per layer, bottom first, under `baseUrl`, or
- * `File`s — dropped on a page, named by their `name` and never fetched —: the art loads, trims and
+ * `files` lists full-canvas PNGs of a paint tool, one per layer, bottom first, under `baseUrl` — the
+ * query of a url goes out with the request and is no part of the layer's name —, or `File`s — dropped on a page, named by their `name` and never fetched —: the art loads, trims and
  * packs them itself. The art may be handed a promise of a source as well.
  */
 export type StageArtSource =
   | {readonly store: TextureStore; readonly id: string; readonly layers?: readonly ArtLayerDef[]}
   | {readonly atlas: TextureAtlas<unknown>; readonly texture: Texture; readonly layers?: readonly ArtLayerDef[]}
   | {readonly files: readonly (string | File)[]; readonly baseUrl?: string};
+
+/** A source of an atlas item of a store, with loose layers or without. */
+export type StoreSource = Extract<StageArtSource, {readonly store: TextureStore}>;
+/** A source of an atlas and its texture, already loaded, with loose layers or without. */
+export type AtlasSource = Extract<StageArtSource, {readonly atlas: TextureAtlas<unknown>}>;
+/** A source of full-canvas layer files. */
+export type FilesSource = Extract<StageArtSource, {readonly files: readonly (string | File)[]}>;
 
 /** The options of a `StageArt`. Every field is optional. */
 export interface StageArtOptions<Features extends SpriteFeature = SpriteFeature> {
@@ -160,31 +167,37 @@ const isFileList = (value: unknown): value is readonly (string | File)[] =>
   Array.isArray(value) &&
   value.every((entry) => typeof entry === 'string' || (typeof File !== 'undefined' && entry instanceof File));
 
+/** Whether `source` is a promise of a source — anything with a `then()`. */
+export const isPromiseSource = (source: unknown): source is PromiseLike<unknown> =>
+  isObject(source) && typeof source['then'] === 'function';
+
+/** Whether `source` is an atlas item of a store; the content of `layers` is checked by `checkLayerDefs()`. */
+export const isStoreSource = (source: unknown): source is StoreSource =>
+  isRecord(source) &&
+  source['store'] instanceof TextureStore &&
+  typeof source['id'] === 'string' &&
+  hasOnlyKeys(source, ['store', 'id', 'layers']);
+
+/** Whether `source` is an atlas and its texture; the content of `layers` is checked by `checkLayerDefs()`. */
+export const isAtlasSource = (source: unknown): source is AtlasSource =>
+  isRecord(source) &&
+  source['atlas'] instanceof TextureAtlas &&
+  isTexture(source['texture']) &&
+  hasOnlyKeys(source, ['atlas', 'texture', 'layers']);
+
+/** Whether `source` is a list of layer files, each a url or a `File`, with an optional `baseUrl`. */
+export const isFilesSource = (source: unknown): source is FilesSource =>
+  isRecord(source) &&
+  isFileList(source['files']) &&
+  (source['baseUrl'] === undefined || typeof source['baseUrl'] === 'string') &&
+  hasOnlyKeys(source, ['files', 'baseUrl']);
+
 /** The shape of `source`, `undefined` for none — an object with a key no shape has among them. */
 export function shapeOf(source: unknown): SourceShape | undefined {
-  if (isObject(source) && typeof source['then'] === 'function') return 'promise';
-  if (!isRecord(source)) return undefined;
-  if (
-    source['store'] instanceof TextureStore &&
-    typeof source['id'] === 'string' &&
-    hasOnlyKeys(source, ['store', 'id', 'layers'])
-  ) {
-    return 'store';
-  }
-  if (
-    source['atlas'] instanceof TextureAtlas &&
-    isTexture(source['texture']) &&
-    hasOnlyKeys(source, ['atlas', 'texture', 'layers'])
-  ) {
-    return 'atlas';
-  }
-  if (
-    isFileList(source['files']) &&
-    (source['baseUrl'] === undefined || typeof source['baseUrl'] === 'string') &&
-    hasOnlyKeys(source, ['files', 'baseUrl'])
-  ) {
-    return 'files';
-  }
+  if (isPromiseSource(source)) return 'promise';
+  if (isStoreSource(source)) return 'store';
+  if (isAtlasSource(source)) return 'atlas';
+  if (isFilesSource(source)) return 'files';
   return undefined;
 }
 
@@ -194,7 +207,7 @@ export const SHAPES =
 
 /**
  * Throws what `new StageArt()` refuses of its source and its options (stage-art-layers.md §8), each
- * before anything is built, and answers the options, the shape of the source and the subjects:
+ * before anything is built, and answers the options and the subjects:
  * `subject` for the art's messages — `StageArt`, or `StageArt "<name>"` —, `where` for the refusals
  * of the constructor — `new StageArt()` until a name is given —, and for a list of files the names
  * of the layers it lists.
@@ -202,7 +215,7 @@ export const SHAPES =
 export function checkStageArt(
   source: unknown,
   options: unknown,
-): {options: StageArtOptions; shape: SourceShape; subject: string; where: string; listed?: readonly string[]} {
+): {options: StageArtOptions; subject: string; where: string; listed?: readonly string[]} {
   if (options !== undefined && !isRecord(options)) {
     throw new TypeError(`new StageArt(): the options must be an object, got ${describeValue(options)}`);
   }
@@ -270,7 +283,7 @@ export function checkStageArt(
 
   const shape = shapeOf(source);
   if (shape === undefined) throw new TypeError(`${where}: the source must be ${SHAPES}, got ${describeValue(source)}`);
-  const loose = shape !== 'promise' ? (source as {layers?: unknown}).layers : undefined;
+  const loose = isStoreSource(source) || isAtlasSource(source) ? source.layers : undefined;
   if (loose !== undefined) {
     if (opts.only !== undefined || opts.layers !== undefined) {
       throw new TypeError(
@@ -279,10 +292,9 @@ export function checkStageArt(
     }
     checkLayerDefs(where, loose);
   }
-  if (shape === 'files') {
+  if (isFilesSource(source)) {
     // the list names the layers before a file has loaded, and the mesh is built for them
-    const files = (source as {files: readonly (string | File)[]}).files;
-    const listed = readLayerFiles(where, files.map(layerFileName), undefined, undefined, {
+    const listed = readLayerFiles(where, source.files.map(layerFileName), undefined, undefined, {
       only: opts.only,
       layers: opts.layers,
     }).layers.map((layer) => layer.name);
@@ -291,7 +303,7 @@ export function checkStageArt(
         `${where}: the files name ${listed.length} layers, and an art holds at most ${MAX_LAYERS} — split the files between two arts`,
       );
     }
-    return {options: opts, shape, subject, where, listed};
+    return {options: opts, subject, where, listed};
   }
-  return {options: opts, shape, subject, where};
+  return {options: opts, subject, where};
 }

@@ -680,9 +680,10 @@ const art = new StageArt(
 - **The order of the list** is the stacking order, bottom first — the one thing a folder of PNGs
   does not keep. A layer is named after its file without the extension and without a depth. The
   art knows the names of the layers at once, from the list.
-- **Trimmed at load.** The art fetches every file at once, decodes each as it lands
-  (`createImageBitmap()`), finds the box of its pixels with an alpha above 0, and keeps only that
-  box; once every file has arrived or failed, it packs the boxes into a `DynamicAtlas` of its own
+- **Trimmed at load.** The art sends every request at once and decodes four files at a time, in
+  the order of the list (`createImageBitmap()`) — a full-canvas file holds its bitmap and, while it
+  is trimmed, its pixels —; of each it finds the box of its pixels with an alpha above 0 and keeps
+  only that box; once every file has arrived or failed, it packs the boxes into a `DynamicAtlas` of its own
   (§5.1), sized from all of them, and the layers show together. The place of the box on the canvas
   is the place of the layer. The canvas is the size of the first file that loaded; a file of
   another size is a problem with its `url`, and its layer is without that picture — a layer of that
@@ -690,8 +691,9 @@ const art = new StageArt(
 - **Frames.** Files named `<layer>-<suffix>` after the file `<layer>` in the list —
   `carafe5-empty.png` — are further frames of `carafe5`, in the order of the list: frame 1, 2, …;
   their boxes join the box of the layer. Listed before the file `<layer>`, a `-suffix` file is a
-  layer of its own. A numbered strip `steam#0.png` … `steam#7.png` is the same with numbers; its
-  `#` goes out as `%23`, which a server has to decode — the Vite dev server answers such a name with
+  layer of its own. A numbered strip `steam#0.png` … `steam#7.png` is the same with numbers, from 0
+  to 65534 — a layer holds at most 65535 frames, as many as an Aseprite sprite; a higher number is a
+  problem of its layer, and the frame is left out —; its `#` goes out as `%23`, which a server has to decode — the Vite dev server answers such a name with
   a 404, so a strip named `steam.png`, `steam-1.png` … `steam-7.png` serves there.
 - **Depth in the name.** `<layer>@<depth>` — `window@600.png` — gives the layer a depth in artwork
   pixels; a negative one is written `@-120`. A layer renamed in the paint tool keeps its depth with
@@ -699,7 +701,9 @@ const art = new StageArt(
 - **Pivot markers.** A file `<layer>.pivot.png` — a layer of the paint file with one dot on it,
   exported with the others — is not drawn: the middle of its box is the pivot of `<layer>`. A pivot
   in the picture is moved with the picture; a pivot in code is not.
-- One request per file; the browser fetches them side by side. A file that fails leaves its layer
+- One request per file, all sent at once; the decoding and trimming takes four files at a time, in
+  the order of the list. The query of a url — `wall@600.png?v=3` — goes out with the request and is
+  no part of the layer's name. A file that fails leaves its layer
   without that picture (§3.8); `dispose()` aborts the requests still on their way (§7).
 
 ### 4.3 A trimmed atlas
@@ -868,7 +872,8 @@ atlas, read again with the options the art was made with. The layers stay those 
 `problems` is replaced by the list of each reload — a list read before stays as it was —, and a
 reload with problems says them once on the console. A new texture alone is swapped into the mesh,
 and `takeChanged()` answers `true` for it where a layer is shown. `loaded` has resolved with the
-first load and stays so.
+first load and stays so. A reloaded sheet the art cannot read leaves it as it was — its layers,
+their frames and the texture —, with one problem of the source, until a value it can read comes.
 
 ### 5.6 The plane
 
@@ -1128,8 +1133,9 @@ built.
   with the depths, as it does for a painted canvas; for loose layers, which were never painted
   together, it may say nothing useful — the example of §4.5, a `steam` at a depth of 40 listed
   above a `carafe5` on the plane, sets it off. Whether it should stay quiet there is open.
-- **File names with `%` or `?`.** A files source writes a `#` in a file name as `%23`; a `%` or a
-  `?` goes out as it is, and the server reads an escape or a query out of it (§4.2).
+- **File names with `%`.** A files source writes a `#` in a file name as `%23`; a `%` goes out as
+  it is, and the server reads an escape out of it. A `?` begins the query of a url, which goes out
+  with the request and is no part of the layer's name (§4.2).
 - **The tooling of the lookbook.** The asset build empties the folder of a demo before its
   generator runs, so a run without Aseprite or Blender leaves the folder empty until git restores
   it; and the Blender of the generators is the one on the `PATH`, else `/usr/bin/blender`, with no

@@ -14,6 +14,11 @@ export const FILES_ATLAS_PADDING = 2;
 export const FILES_ATLAS_EXTRUDE = 1;
 /** The largest size of that atlas while the limit of the renderer is not known. */
 export const FILES_ATLAS_MAX_SIZE = 4096;
+/**
+ * How many files of a files source are decoded and trimmed at a time: a full-canvas file holds its
+ * decoded bitmap and, while it is trimmed, its pixels once more.
+ */
+export const FILES_DECODED_AT_ONCE = 4;
 
 /**
  * The url of a file of a files source: the file under `baseUrl`, a `#` written `%23` — a numbered
@@ -47,12 +52,13 @@ interface Decoded {
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : describeValue(error));
 
 /**
- * One load of the files of a files source (stage-art-layers.md §4.2): each url fetched — one request
- * per file, side by side — and each `File` taken as it is, never fetched; each decoded through
- * `createImageBitmap()` and trimmed to its alpha box as it lands, the picture in the box cropped out
- * and the bitmap of the whole file closed at once — a file without a pixel and a pivot marker keep
- * nothing but their box —; once every file has landed or failed, the pictures are packed into a
- * `DynamicAtlas` of the next power of two that holds them and closed. {@link drop} gives the load up.
+ * One load of the files of a files source (stage-art-layers.md §4.2): every url fetched at once — one
+ * request per file — and each `File` taken as it is, never fetched; the files decoded through
+ * `createImageBitmap()` and trimmed to their alpha boxes {@link FILES_DECODED_AT_ONCE} at a time, in
+ * the order of the list, the picture in each box cropped out and the bitmap of the whole file closed
+ * at once — a file without a pixel and a pivot marker keep nothing but their box —; once every file
+ * has landed or failed, the pictures are packed into a `DynamicAtlas` of the next power of two that
+ * holds them and closed. {@link drop} gives the load up.
  */
 export class LayerFilesLoad {
   readonly #abort = new AbortController();
@@ -85,7 +91,19 @@ export class LayerFilesLoad {
   ): Promise<LayerFilesOutcome | undefined> {
     // a File is not fetched, so it has no url: its name stands in for it in the results
     const urls = files.map((file) => (typeof file === 'string' ? urlOfLayerFile(file, baseUrl) : file.name));
-    const decoded = await Promise.all(files.map((file, index) => this.#decode(file, urls[index]!)));
+    // every request goes out at once; the decoding — a bitmap of the whole canvas, and its pixels while
+    // it is trimmed — takes FILES_DECODED_AT_ONCE files at a time, in the order of the list
+    const blobs = files.map((file, index) => this.#fetch(file, urls[index]!));
+    const decoded: (Decoded | string)[] = [];
+    let next = 0;
+    const decodeNext = async (): Promise<void> => {
+      while (!this.#dropped && next < files.length) {
+        const index = next++;
+        const blob = await blobs[index]!;
+        decoded[index] = typeof blob === 'string' ? blob : await this.#decode(blob, layerFileName(files[index]!));
+      }
+    };
+    await Promise.all(Array.from({length: Math.min(FILES_DECODED_AT_ONCE, files.length)}, decodeNext));
     if (this.#dropped) return undefined;
     try {
       return this.#pack(files, urls, decoded, renderer);
@@ -95,22 +113,22 @@ export class LayerFilesLoad {
     }
   }
 
-  // the file — fetched from its url, or the File itself — decoded, trimmed and its picture cropped out,
-  // or the problem that kept it out
-  async #decode(entry: string | File, url: string): Promise<Decoded | string> {
+  // the file fetched from its url, or the File itself; or the problem that kept it out. It never rejects:
+  // a request that fails while its file waits for its turn to be decoded is read only then
+  async #fetch(entry: string | File, url: string): Promise<Blob | string> {
+    if (typeof entry !== 'string') return entry;
     const file = layerFileName(entry);
-    let blob: Blob;
-    if (typeof entry === 'string') {
-      try {
-        const response = await fetch(url, {signal: this.#abort.signal});
-        if (!response.ok) return `the file ${describeValue(file)} did not load: the server answered ${response.status}`;
-        blob = await response.blob();
-      } catch (error) {
-        return `the file ${describeValue(file)} did not load: ${messageOf(error)}`;
-      }
-    } else {
-      blob = entry;
+    try {
+      const response = await fetch(url, {signal: this.#abort.signal});
+      if (!response.ok) return `the file ${describeValue(file)} did not load: the server answered ${response.status}`;
+      return await response.blob();
+    } catch (error) {
+      return `the file ${describeValue(file)} did not load: ${messageOf(error)}`;
     }
+  }
+
+  // the blob of the file `file` decoded, trimmed and its picture cropped out, or the problem that kept it out
+  async #decode(blob: Blob, file: string): Promise<Decoded | string> {
     let bitmap: ImageBitmap;
     try {
       bitmap = await createImageBitmap(blob);

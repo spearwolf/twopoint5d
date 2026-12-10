@@ -12,6 +12,7 @@ import {
   checkLayerDefs,
   frameNameOfFile,
   type LayerFileResult,
+  layerFileName,
   parseLayerFileName,
   prepareLayerFrame,
   readAtlasSource,
@@ -210,6 +211,21 @@ describe('readAtlasSource() of an Aseprite split-layer sheet', () => {
 
     expect([...layerOf(layers, 'steam').tags.keys()]).toEqual(['puff']);
     expect(problems).toEqual([{layer: undefined, reason: expect.stringContaining('the tag "late" runs past the 4 frames')}]);
+  });
+
+  test('a frame <layer>#<n> numbered past the frames a layer holds is a problem of its layer, and left out', () => {
+    const data = asepriteJson();
+    const steam = arrayFrames(data).find(({filename}) => filename === 'steam#3')!;
+    arrayFrames(data).push({...steam, filename: 'steam#4294967295'});
+    const {layers, problems} = readAtlasSource(SUBJECT, asepriteAtlas(data), {});
+
+    expect(layerOf(layers, 'steam').frames).toHaveLength(4);
+    expect(problems).toEqual([
+      {
+        layer: 'steam',
+        reason: 'the frame "steam#4294967295" numbers a frame beyond the 65535 frames a layer holds — the art leaves it out',
+      },
+    ]);
   });
 
   test('a name used twice is a problem of the source; the art takes the first', () => {
@@ -444,6 +460,15 @@ describe('frameNameOfFile()', () => {
   });
 });
 
+describe('layerFileName()', () => {
+  test('a url up to its query, a File by its whole name; a # is part of the name', () => {
+    expect(layerFileName('wall@600.png?v=1.2')).toEqual('wall@600.png');
+    expect(layerFileName('art/steam#3.png?v=2/3')).toEqual('art/steam#3.png');
+    expect(frameNameOfFile(layerFileName('art/steam#3.png?v=2/3'))).toEqual('steam#3');
+    expect(layerFileName(new File([], 'odd?name.png'))).toEqual('odd?name.png');
+  });
+});
+
 // the frame a packed file takes in the atlas of the art: what readLayerFiles() hands on
 const packedFrame = (name: string) => {
   const packed = new TextureAtlas();
@@ -557,6 +582,43 @@ describe('readLayerFiles()', () => {
 
     expect(layers.map(({name}) => name)).toEqual(['steam']);
     expect(boxesOf(layers[0]!).map((box) => box?.x)).toEqual([1, 3, 0, 2]);
+  });
+
+  test('a file <layer>#<n> numbered past the frames a layer holds is a problem of its layer, and its frame is left out', () => {
+    const files = ['steam#0.png', 'steam#4294967295.png', 'steam#1.png'];
+    const results: LayerFileResult[] = files.map((file, index) => ({
+      url: `${URL_BASE}${file.replace('#', '%23')}`,
+      box: {x: index, y: 0, w: 2, h: 2},
+      frame: packedFrame(`beyond-${file}`),
+    }));
+    const {layers, problems} = readLayerFiles(SUBJECT, files, results, {width: 8, height: 8});
+
+    expect(layers.map(({name}) => name)).toEqual(['steam']);
+    expect(boxesOf(layers[0]!).map((box) => box?.x)).toEqual([0, 2]);
+    expect(problems).toEqual([
+      {
+        layer: 'steam',
+        reason: 'the frame "steam#4294967295" numbers a frame beyond the 65535 frames a layer holds — the art leaves it out',
+      },
+    ]);
+  });
+
+  test('a layer holds 65535 frames: <layer>#65534 is its last, <layer>#65535 a problem of the layer', () => {
+    const {layers, problems} = readLayerFiles(
+      SUBJECT,
+      ['steam#0.png', 'steam#65534.png', 'steam#65535.png'],
+      undefined,
+      undefined,
+    );
+
+    expect(layers.map(({name}) => name)).toEqual(['steam']);
+    expect(layers[0]!.frames).toHaveLength(65535);
+    expect(problems).toEqual([
+      {
+        layer: 'steam',
+        reason: 'the frame "steam#65535" numbers a frame beyond the 65535 frames a layer holds — the art leaves it out',
+      },
+    ]);
   });
 
   test('a .pivot file is not drawn: the middle of its box is the pivot of its layer', () => {

@@ -25,10 +25,24 @@ import type {TextureAtlas} from '../texture/TextureAtlas.js';
 import {type TexturePackerFrameData, TexturePackerJson, type TexturePackerJsonData} from '../texture/TexturePackerJson.js';
 import {TextureStore} from '../texture/TextureStore.js';
 import {FakeCanvas} from '../testing/fakeCanvas.js';
+import type * as ArtSourcesModule from './artSources.js';
 import type {ArtLayerDef} from './artSources.js';
+import {prepareLayerFrame, readAtlasSource, readLayerFiles} from './artSources.js';
 import {artTrack} from './artTrack.js';
 import type {StageArtSource} from './artOptions.js';
 import {StageArt} from './StageArt.js';
+
+// the readers of the sources, called through as they are; a test makes one of them throw where nothing a
+// source holds can: a reload, a read of the files, a layer partway through a reload
+vi.mock('./artSources.js', async (importOriginal) => {
+  const original = await importOriginal<typeof ArtSourcesModule>();
+  return {
+    ...original,
+    readAtlasSource: vi.fn(original.readAtlasSource),
+    readLayerFiles: vi.fn(original.readLayerFiles),
+    prepareLayerFrame: vi.fn(original.prepareLayerFrame),
+  };
+});
 
 // A canvas of 100 × 100, three layers bottom first: `back` at a depth of 50, the canvas whole; `box`,
 // two frames — closed, trimmed to 20, 30, 40 × 20, and open, 20, 20, 40 × 30 —; `lamp`, 60, 10, 10 × 10
@@ -1044,6 +1058,81 @@ describe('following a store item', () => {
     store.dispose();
   });
 
+  test('a reloaded sheet the art cannot read leaves its layers, frames and texture as they were, with one problem of the source, until one it can read comes', async () => {
+    const {warn, store, art, resource} = await loadedArt();
+    art.set('box', {x: 60});
+    const box = art.layer('box');
+    const boxBefore = box.box;
+    const xBefore = box.sprite.x;
+    const textureBefore = art.mesh.getTexture('colorMap');
+    const canvasBefore = art.canvas;
+    expect(box.frameCount).toBe(2);
+    art.takeChanged();
+
+    const reader = vi.mocked(readAtlasSource);
+    const original = reader.getMockImplementation()!;
+    try {
+      reader.mockImplementation(() => {
+        throw new Error('unreadable');
+      });
+      const atlasBefore = resource.atlas;
+      reexport(store, reexportedJson());
+      await vi.waitFor(() => expect(resource.atlas).not.toBe(atlasBefore));
+      await flush();
+    } finally {
+      reader.mockImplementation(original);
+    }
+
+    expect(box.box).toBe(boxBefore);
+    expect(box.frameCount).toBe(2);
+    expect(box.sprite.x).toBe(xBefore);
+    expect(art.mesh.getTexture('colorMap')).toBe(textureBefore);
+    expect(art.canvas).toBe(canvasBefore);
+    const reason = 'the art could not read its reloaded source, and keeps what it showed: unreadable';
+    expect(art.problems).toEqual([{layer: undefined, reason}]);
+    expect(warn.mock.lastCall![0]).toContain(reason);
+    expect(art.takeChanged()).toBe(false);
+
+    const atlasBetween = resource.atlas;
+    reexport(store, reexportedJson());
+    await vi.waitFor(() => expect(resource.atlas).not.toBe(atlasBetween));
+    expect(box.frameCount).toBe(1);
+    store.dispose();
+  });
+
+  test('a reload that fails partway through its layers leaves every layer as it was', async () => {
+    const {store, art, resource} = await loadedArt();
+    const backBox = art.layer('back').box;
+    const boxBox = art.layer('box').box;
+    const canvasBefore = art.canvas;
+
+    const prepare = vi.mocked(prepareLayerFrame);
+    const original = prepare.getMockImplementation()!;
+    try {
+      // the reload prepares the frame of back first, then that of box
+      let calls = 0;
+      prepare.mockImplementation((frame, box) => {
+        if (++calls >= 2) throw new Error('unpreparable');
+        return original(frame, box);
+      });
+      const atlasBefore = resource.atlas;
+      reexport(store, reexportedJson());
+      await vi.waitFor(() => expect(resource.atlas).not.toBe(atlasBefore));
+      await flush();
+    } finally {
+      prepare.mockImplementation(original);
+    }
+
+    expect(art.layer('back').box).toBe(backBox);
+    expect(art.layer('box').box).toBe(boxBox);
+    expect(art.canvas).toBe(canvasBefore);
+    expect(art.layer('box').frameCount).toBe(2);
+    expect(art.problems).toEqual([
+      {layer: undefined, reason: 'the art could not read its reloaded source, and keeps what it showed: unpreparable'},
+    ]);
+    store.dispose();
+  });
+
   test('holds the store item through the following alone: one hold per art', async () => {
     const {store, art, resource} = await loadedArt();
     expect(resource.refCount).toBe(1);
@@ -1586,6 +1675,8 @@ describe('a files source', () => {
     const requests: {url: string; signal: AbortSignal | undefined}[] = [];
     const bitmaps: FakeBitmap[] = [];
     const canvases: FakeCanvas[] = [];
+    // the files whose decoding as a whole file began, in that order
+    const decodes: string[] = [];
     vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
       requests.push({url, signal: init?.signal ?? undefined});
       const name = decodeURIComponent(url.slice(BASE.length));
@@ -1613,6 +1704,7 @@ describe('a files source', () => {
       }
       const name = await source.text();
       const file = files[name]!;
+      decodes.push(name);
       await file.decodeGate;
       if (file.undecodable !== undefined) throw file.undecodable;
       const data = new Uint8ClampedArray(file.width * file.height * 4);
@@ -1632,7 +1724,7 @@ describe('a files source', () => {
         }
       },
     );
-    return {requests, bitmaps, canvases};
+    return {requests, bitmaps, canvases, decodes};
   };
 
   const held = () => {
@@ -1739,6 +1831,86 @@ describe('a files source', () => {
     await art.loaded;
     expect(art.names).toEqual(['back', 'box', 'lamp', 'steam']);
     expect(art.problems).toEqual([]);
+  });
+
+  // ten files f0.png … f9.png, each with a picture of its own and its decoding held back
+  const tenHeldFiles = () => {
+    const files: Record<string, ServedFile> = {};
+    const gates: (() => void)[] = [];
+    for (let i = 0; i < 10; i++) {
+      const {gate, open} = held();
+      files[`f${i}.png`] = {width: 100, height: 100, boxes: [{x: i, y: 0, w: 2, h: 2}], decodeGate: gate};
+      gates.push(open);
+    }
+    return {files, names: Object.keys(files), gates};
+  };
+
+  test('decodes at most four files at a time, in the order of the list, while every request goes out at once', async () => {
+    const {files, names, gates} = tenHeldFiles();
+    const {requests, decodes} = serve(files);
+    const art = new StageArt({files: names, baseUrl: BASE});
+    for (let i = 0; i < 5; i++) await flush();
+
+    expect(requests).toHaveLength(10);
+    expect(decodes).toEqual(['f0.png', 'f1.png', 'f2.png', 'f3.png']);
+    gates[0]!();
+    for (let i = 0; i < 5; i++) await flush();
+    expect(decodes).toHaveLength(5);
+    expect(decodes.at(-1)).toBe('f4.png');
+
+    for (const open of gates) open();
+    await art.loaded;
+    expect(art.problems).toEqual([]);
+    expect(art.names).toHaveLength(10);
+    expect(art.names.every((name) => art.layer(name).loaded)).toBe(true);
+  });
+
+  test('dispose() while files wait for their turn decodes none of them', async () => {
+    const {files, names, gates} = tenHeldFiles();
+    const {bitmaps, canvases, decodes} = serve(files);
+    const art = new StageArt({files: names, baseUrl: BASE});
+    for (let i = 0; i < 5; i++) await flush();
+
+    art.dispose();
+    for (const open of gates) open();
+    for (let i = 0; i < 5; i++) await flush();
+    expect(decodes).toHaveLength(4);
+    for (const bitmap of bitmaps) expect(bitmap.close).toHaveBeenCalledOnce();
+    expect(canvases).toEqual([]);
+  });
+
+  test('names a layer by its url up to the query, which goes out with the request', async () => {
+    const files = ['wall@600.png?v=1.2', 'steam#0.png?v=2'];
+    const {requests} = serve({
+      'wall@600.png?v=1.2': {width: 100, height: 100, boxes: [{x: 0, y: 0, w: 10, h: 10}]},
+      'steam#0.png?v=2': {width: 100, height: 100, boxes: [{x: 20, y: 0, w: 10, h: 10}]},
+    });
+    const art = new StageArt({files, baseUrl: BASE});
+    expect(art.names).toEqual(['wall', 'steam']);
+    await art.loaded;
+
+    expect(art.problems).toEqual([]);
+    expect(art.layer('wall').rest?.depth).toBe(600);
+    expect(requests.map(({url}) => url)).toEqual([`${BASE}wall@600.png?v=1.2`, `${BASE}steam%230.png?v=2`]);
+  });
+
+  test('a file numbered past the frames a layer holds is a problem of its layer, and its frame is left out', async () => {
+    silenceWarnings();
+    serve({
+      'steam#0.png': {width: 100, height: 100, boxes: [{x: 0, y: 0, w: 10, h: 10}]},
+      'steam#4294967295.png': {width: 100, height: 100, boxes: [{x: 20, y: 0, w: 10, h: 10}]},
+    });
+    const art = new StageArt({files: ['steam#0.png', 'steam#4294967295.png'], baseUrl: BASE});
+    expect(art.names).toEqual(['steam']);
+    await art.loaded;
+
+    expect(art.problems).toEqual([
+      {
+        layer: 'steam',
+        reason: 'the frame "steam#4294967295" numbers a frame beyond the 65535 frames a layer holds — the art leaves it out',
+      },
+    ]);
+    expect(art.layer('steam').frameCount).toBe(1);
   });
 
   test('packs the trimmed boxes into a DynamicAtlas of its own — the next power of two with padding 2 and extrude 1 — and closes every bitmap', async () => {
@@ -1938,6 +2110,22 @@ describe('a files source', () => {
     art.dispose();
     expect(textureDispose).toHaveBeenCalledOnce();
     expect([canvas.width, canvas.height]).toEqual([0, 0]);
+  });
+
+  test('dispose() releases the DynamicAtlas of the files also where reading them failed', async () => {
+    silenceWarnings();
+    const {canvases} = serve(sceneFiles());
+    const art = new StageArt({files: SCENE_FILES, baseUrl: BASE});
+    // the read of the constructor is done: the next one is that of the load
+    vi.mocked(readLayerFiles).mockImplementationOnce(() => {
+      throw new Error('unreadable');
+    });
+    await art.loaded;
+
+    expect(art.problems).toEqual([{layer: undefined, reason: 'the art could not read its source: unreadable'}]);
+    expect(canvases).toHaveLength(1);
+    art.dispose();
+    expect([canvases[0]!.width, canvases[0]!.height]).toEqual([0, 0]);
   });
 
   test('refuses a renderer that is no renderer', () => {
