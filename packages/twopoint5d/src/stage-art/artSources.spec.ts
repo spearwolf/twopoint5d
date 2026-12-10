@@ -22,6 +22,14 @@ import {
 
 const SUBJECT = 'StageArt "kitchen"';
 
+// what a source whose numbered frames make `total` frames over its layers is, past MAX_ART_FRAMES
+const tooManyFrames = (total: number) => ({
+  layer: undefined,
+  reason: `the numbered frames of the source make ${total} frames over its layers, and an art holds at most 1048576 — the art shows none of them; split the source between two arts`,
+});
+// 17 layers of 65535 frames each, one more than an art holds: 17 × 65535 = 1 114 095
+const SEVENTEEN = Array.from({length: 17}, (_, i) => `l${i}`);
+
 // a fresh copy of a fixture per call: a test that changes it leaves the others as they were
 const fixture = <T>(name: string): T => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'));
 // the export the guide tells a user to make, --ignore-empty included
@@ -228,6 +236,19 @@ describe('readAtlasSource() of an Aseprite split-layer sheet', () => {
     ]);
   });
 
+  test('an Aseprite sheet whose layers make more than MAX_ART_FRAMES frames is one problem of the source, and no layer is read', () => {
+    const data = asepriteJson();
+    const cel = arrayFrames(data)[0]!;
+    // every layer has a frame 0, and one frame numbers the last frame a layer holds: the sheet has 65535
+    data.frames = [...SEVENTEEN.map((name) => ({...cel, filename: `${name}#0`})), {...cel, filename: 'l0#65534'}];
+    data.meta.layers = SEVENTEEN.map((name) => ({name, opacity: 255, blendMode: 'normal'}));
+    data.meta.frameTags = [];
+    const {layers, problems} = readAtlasSource(SUBJECT, asepriteAtlas(data), {});
+
+    expect(layers).toEqual([]);
+    expect(problems).toEqual([tooManyFrames(17 * 65535)]);
+  });
+
   test('a name used twice is a problem of the source; the art takes the first', () => {
     const data = asepriteJson();
     data.meta.layers!.push({name: 'table', opacity: 255, blendMode: 'normal'});
@@ -295,6 +316,16 @@ describe('readAtlasSource() of an Aseprite split-layer sheet', () => {
 });
 
 describe('readAtlasSource() of a trimmed atlas', () => {
+  test('numbered frames of a trimmed atlas that make more than MAX_ART_FRAMES frames over the layers are one problem of the source', () => {
+    const data = ftpJson();
+    const frame = (data.frames as Record<string, unknown>)['table'];
+    data.frames = Object.fromEntries(SEVENTEEN.map((name) => [`${name}#65534`, frame])) as TexturePackerJsonData['frames'];
+    const {layers, problems} = readAtlasSource(SUBJECT, ftpAtlas(data), {});
+
+    expect(layers).toEqual([]);
+    expect(problems).toEqual([tooManyFrames(17 * 65535)]);
+  });
+
   test('without only the order is that of the frames in the json', () => {
     const {layers, problems} = readAtlasSource(SUBJECT, ftpAtlas(), {});
 
@@ -619,6 +650,30 @@ describe('readLayerFiles()', () => {
         reason: 'the frame "steam#65535" numbers a frame beyond the 65535 frames a layer holds — the art leaves it out',
       },
     ]);
+  });
+
+  test('a list of files whose numbered names make more than MAX_ART_FRAMES frames is one problem of the source, and builds no frame list', () => {
+    const {layers, problems} = readLayerFiles(
+      SUBJECT,
+      SEVENTEEN.map((name) => `${name}#65534.png`),
+      undefined,
+      undefined,
+    );
+
+    expect(layers).toEqual([]);
+    expect(problems).toEqual([tooManyFrames(17 * 65535)]);
+  });
+
+  test('16 layers of 65535 frames each are read', () => {
+    const {layers, problems} = readLayerFiles(
+      SUBJECT,
+      SEVENTEEN.slice(0, 16).map((name) => `${name}#65534.png`),
+      undefined,
+      undefined,
+    );
+
+    expect(layers.map(({frames}) => frames.length)).toEqual(Array(16).fill(65535));
+    expect(problems).toEqual([]);
   });
 
   test('a .pivot file is not drawn: the middle of its box is the pivot of its layer', () => {

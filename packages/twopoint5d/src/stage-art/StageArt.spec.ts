@@ -902,6 +902,71 @@ describe('following a store item', () => {
     return {warn, store, art, resource};
   };
 
+  // the layers of an art by name, each with where its sprite stands
+  const placesOf = (art: StageArt) =>
+    art.names.map((name) => [name, art.layer(name).sprite.x, art.layer(name).sprite.y, art.layer(name).sprite.z]);
+
+  test('a change to the options after new StageArt() reaches neither the load nor a reload of a store item', async () => {
+    silenceWarnings();
+    const store = makeStore();
+    const optionsOf = () => ({
+      only: ['back', 'box'],
+      layers: {box: {depth: 10}},
+      origin: [20, 30] as [number, number],
+      pxPerUnit: 2,
+    });
+    const reference = new StageArt({store, id: 'scene'}, optionsOf());
+    const options = optionsOf();
+    const art = new StageArt({store, id: 'scene'}, options);
+    options.only.push('lamp');
+    options.layers.box.depth = 40;
+    options.origin[0] = 70;
+    options.pxPerUnit = 4;
+
+    await Promise.all([reference.loaded, art.loaded]);
+    expect(art.names).toEqual(['back', 'box']);
+    expect(placesOf(art)).toEqual(placesOf(reference));
+    expect(art.problems).toEqual([]);
+
+    const resource = await store.whenResource('scene');
+    const atlasBefore = resource.atlas;
+    reexport(store, reexportedJson());
+    await vi.waitFor(() => expect(resource.atlas).not.toBe(atlasBefore));
+    await vi.waitFor(() => expect(art.layer('box').frameCount).toBe(1));
+
+    expect(art.names).toEqual(['back', 'box']);
+    expect(placesOf(art)).toEqual(placesOf(reference));
+    expect(art.problems).toEqual(reference.problems);
+    store.dispose();
+  });
+
+  test('a change to the loose layers of a store source after new StageArt() reaches neither the load nor a reload', async () => {
+    silenceWarnings();
+    const store = makeStore();
+    const defsOf = (): ArtLayerDef[] => [{name: 'shelf', frames: ['box', 'box-open'], depth: 10}];
+    const reference = new StageArt({store, id: 'scene', layers: defsOf()});
+    const defs = defsOf();
+    const art = new StageArt({store, id: 'scene', layers: defs});
+    defs.push({name: 'light', frames: ['lamp']});
+    (defs[0] as {depth: number}).depth = 40;
+
+    await Promise.all([reference.loaded, art.loaded]);
+    expect(art.names).toEqual(['shelf']);
+    expect(placesOf(art)).toEqual(placesOf(reference));
+    expect(art.problems).toEqual([]);
+
+    const resource = await store.whenResource('scene');
+    const atlasBefore = resource.atlas;
+    reexport(store, reexportedJson());
+    await vi.waitFor(() => expect(resource.atlas).not.toBe(atlasBefore));
+    await vi.waitFor(() => expect(art.layer('shelf').frameCount).toBe(1));
+
+    expect(art.names).toEqual(['shelf']);
+    expect(placesOf(art)).toEqual(placesOf(reference));
+    expect(art.problems).toEqual(reference.problems);
+    store.dispose();
+  });
+
   test('a re-exported sheet replaces the frames and the box of a layer, which keeps its handle, its sprite and the fields of its pose set off its rest', async () => {
     const {store, art, resource} = await loadedArt();
     const box = art.layer('box');
@@ -1810,6 +1875,20 @@ describe('a files source', () => {
     expect(art.layer('lamp').pivot).toEqual([64.5, 18.5]);
     expect(art.layer('lamp').sprite.rotation).toBeCloseTo(-Math.PI / 2, 6);
     expect(art.takeChanged()).toBe(true);
+  });
+
+  test('a change to the list of files after new StageArt() reaches no load', async () => {
+    serve(sceneFiles());
+    const files = [...SCENE_FILES];
+    const art = new StageArt({files, baseUrl: BASE});
+    files.splice(1, 2, 'ghost.png');
+    files.reverse();
+
+    await art.loaded;
+    expect(art.problems).toEqual([]);
+    expect(art.names).toEqual(['back', 'box', 'lamp']);
+    expect(art.layer('box').frameCount).toBe(2);
+    expect(art.layer('box').sprite.visible).toBe(1);
   });
 
   describe('with File entries', () => {

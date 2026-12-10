@@ -77,12 +77,13 @@ const COMBINING_MARK = /^[\p{Mn}\p{Me}]$/u;
 // is skipped and leaves no place to break
 const BREAK_BEFORE = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]$/u;
 
-// a char of a line set in the font: its glyph, whether it is a breakable space, and whether the line
-// may break before it
+// a char of a line set in the font: its glyph, whether it is a breakable space, whether the line may
+// break before it, and whether it is a combining mark drawn on the char before it
 interface Entry {
   readonly glyph: BitmapFontGlyph;
   readonly space: boolean;
   readonly breakBefore: boolean;
+  readonly mark: boolean;
 }
 
 // the options of a layout, checked
@@ -140,7 +141,7 @@ const entriesOf = (font: BitmapFont, text: string, fallback: BitmapFontGlyph | u
     if (BREAKABLE_SPACE.test(char)) {
       const glyph = char === TAB ? space : (font.glyph(char) ?? space);
       if (glyph === undefined) pendingBreak = true;
-      else lines.at(-1)!.push({glyph, space: true, breakBefore: false});
+      else lines.at(-1)!.push({glyph, space: true, breakBefore: false, mark: false});
       continue;
     }
     if (char === ZERO_WIDTH_BREAK) {
@@ -148,6 +149,7 @@ const entriesOf = (font: BitmapFont, text: string, fallback: BitmapFontGlyph | u
       continue;
     }
     let glyph: BitmapFontGlyph | undefined;
+    let mark = false;
     if (NO_BREAK_SPACE.test(char)) {
       glyph = font.glyph(char) ?? space;
     } else if (CONTROL_OR_FORMAT.test(char)) {
@@ -156,48 +158,57 @@ const entriesOf = (font: BitmapFont, text: string, fallback: BitmapFontGlyph | u
       glyph = font.glyph(char);
       // a mark the font lacks would draw the fallback beside the char it belongs on; the place to break
       // it may carry stays for the next char, as behind a format char
-      if (glyph === undefined && COMBINING_MARK.test(char)) continue;
+      if (COMBINING_MARK.test(char)) {
+        if (glyph === undefined) continue;
+        mark = true;
+      }
       glyph ??= fallback;
       // the place to break before an ideograph or a kana goes with its glyph: one skipped leaves none,
       // so the mark after it stays with the char before
       if (glyph !== undefined && BREAK_BEFORE.test(char)) pendingBreak = true;
     }
     if (glyph !== undefined) {
-      lines.at(-1)!.push({glyph, space: false, breakBefore: pendingBreak});
+      lines.at(-1)!.push({glyph, space: false, breakBefore: pendingBreak, mark});
       pendingBreak = false;
     }
   }
   return lines;
 };
 
+// The room the pen moves on by before `entry`, in pixels of the font: the letter spacing and the kerning
+// pair with `base`, the glyph of the last entry before it that is no mark. The spacing lies between two
+// chars, so the first entry of a line takes none, and a mark sits on its char and takes none either —
+// the pair forms across it. After every entry the pen moves on by its `xadvance`
+const gapBefore = (font: BitmapFont, base: BitmapFontGlyph | undefined, entry: Entry, letterSpacing: number): number =>
+  entry.mark || base === undefined ? 0 : letterSpacing + font.kerning(base.id, entry.glyph.id);
+
 // The width of entries set on one line, in pixels of the font: the pen after the last entry that is no
-// breakable space, less the letter spacing behind it. The spaces behind it hang out of the line; a line
-// of nothing but spaces is 0 wide. A kerning pair moves the second glyph of it
+// breakable space. The spaces behind it hang out of the line; a line of nothing but spaces is 0 wide
 const widthOf = (font: BitmapFont, entries: readonly Entry[], letterSpacing: number): number => {
   let pen = 0;
   let width = 0;
-  for (let i = 0; i < entries.length; i++) {
-    const {glyph, space} = entries[i]!;
-    if (i > 0) pen += font.kerning(entries[i - 1]!.glyph.id, glyph.id);
-    pen += glyph.xadvance + letterSpacing;
-    if (!space) width = pen - letterSpacing;
+  let base: BitmapFontGlyph | undefined;
+  for (const entry of entries) {
+    pen += gapBefore(font, base, entry, letterSpacing) + entry.glyph.xadvance;
+    if (!entry.mark) base = entry.glyph;
+    if (!entry.space) width = pen;
   }
   return width;
 };
 
-// the pen after `entries` set behind `previous` at `pen`, and the last glyph set, in pixels of the font
+// the pen after `entries` set behind `base` at `pen`, and the glyph of the last entry set that is no
+// mark, in pixels of the font
 const advance = (
   font: BitmapFont,
-  previous: BitmapFontGlyph | undefined,
+  base: BitmapFontGlyph | undefined,
   entries: readonly Entry[],
   pen: number,
   letterSpacing: number,
 ): {pen: number; last: BitmapFontGlyph | undefined} => {
-  let last = previous;
-  for (const {glyph} of entries) {
-    if (last !== undefined) pen += font.kerning(last.id, glyph.id);
-    pen += glyph.xadvance + letterSpacing;
-    last = glyph;
+  let last = base;
+  for (const entry of entries) {
+    pen += gapBefore(font, last, entry, letterSpacing) + entry.glyph.xadvance;
+    if (!entry.mark) last = entry.glyph;
   }
   return {pen, last};
 };
@@ -229,7 +240,7 @@ const wrap = (font: BitmapFont, entries: readonly Entry[], maxWidth: number, let
     }
     const spaces = advance(font, last, pendingSpaces, pen, letterSpacing);
     const word = advance(font, spaces.last, run.entries, spaces.pen, letterSpacing);
-    if (hasWord && word.pen - letterSpacing > maxWidth) {
+    if (hasWord && word.pen > maxWidth) {
       lines.push(line);
       const alone = advance(font, undefined, run.entries, 0, letterSpacing);
       line = run.entries.slice();
@@ -257,8 +268,10 @@ const wrap = (font: BitmapFont, entries: readonly Entry[], maxWidth: number, let
  * BMFont line box, which every `yoffset` is measured from — at its left edge, middle or right edge by
  * `align`; a baseline at `b` is `y: b + font.base · scale`. Line `n` has its top at
  * `y − n · lineHeight · scale`. A glyph lies at the pen plus its `xoffset`, below the top of its line by its
- * `yoffset`; the pen moves on by its `xadvance` and the `letterSpacing`, and a kerning pair moves the second
- * glyph of it by its amount. All measures of the font are multiplied by `scale`.
+ * `yoffset`; the pen moves on by its `xadvance`. Between two chars lie the `letterSpacing` and the amount of
+ * their kerning pair. A combining mark the font has sits on the char before it: no `letterSpacing` before
+ * it, and the kerning pair forms between that char and the char after the mark. All measures of the font
+ * are multiplied by `scale`.
  *
  * Chars are read by code point. `\n`, U+2028 and U+2029 end a line. A breakable space — U+0020, the tab,
  * U+1680, U+2000–U+2006, U+2008–U+200A, U+205F, U+3000 — moves the pen and yields no glyph: a tab by the
@@ -273,8 +286,8 @@ const wrap = (font: BitmapFont, entries: readonly Entry[], maxWidth: number, let
  * is read by code point, not by grapheme cluster: a text in NFD meets a font of precomposed letters after
  * `text.normalize('NFC')`.
  *
- * A line is as wide as the pen after its last char that is no breakable space: the spaces at its end hang
- * out of its width and its alignment. With `maxWidth` a line breaks before the word that would make it
+ * A line is as wide as the pen after its last char that is no breakable space — no `letterSpacing` after
+ * it —: the spaces at its end hang out of its width and its alignment. With `maxWidth` a line breaks before the word that would make it
  * wider — at a breakable space, after U+200B, or before an ideograph or a kana (Han, Hiragana, Katakana) —
  * the spaces at the break dropped; a word wider on its own overflows. A mark after an ideograph stays with
  * it, so a closing mark never starts a line. An ideograph or a kana the font lacks and no `fallback`
@@ -310,9 +323,11 @@ export function layoutTextFor(where: string, font: BitmapFont, text: string, opt
     const left = align === 'left' ? x : align === 'center' ? x - lineWidth / 2 : x - lineWidth;
     const top = y - index * lineHeight * scale;
     let pen = 0;
-    for (let i = 0; i < line.length; i++) {
-      const {glyph, space} = line[i]!;
-      if (i > 0) pen += font.kerning(line[i - 1]!.glyph.id, glyph.id);
+    let base: BitmapFontGlyph | undefined;
+    for (const entry of line) {
+      const {glyph, space} = entry;
+      pen += gapBefore(font, base, entry, letterSpacing);
+      if (!entry.mark) base = glyph;
       if (!space && glyph.width > 0 && glyph.height > 0) {
         glyphs.push({
           glyph,
@@ -323,7 +338,7 @@ export function layoutTextFor(where: string, font: BitmapFont, text: string, opt
           height: glyph.height * scale,
         });
       }
-      pen += glyph.xadvance + letterSpacing;
+      pen += glyph.xadvance;
     }
   });
 

@@ -1487,12 +1487,12 @@ describe('vertex-buffers-geometry-updates', () => {
       expect(pool.capacity).toBe(geometry.instancedPool.capacity);
     });
 
-    test('a touch resolved before a pool was attached reaches the buffers of that pool afterwards', () => {
+    test('a name refused before a pool was attached reaches the buffers of that pool afterwards', () => {
       const geometry = new InstancedVertexObjectGeometry<MyInstancedVO, MyBaseVO>(instancedDesc, 10, baseDesc, 1);
       geometry.instancedPool.createVO();
 
       // resolves the name while no route carries it
-      geometry.touch('quux');
+      expect(() => geometry.touch('quux')).toThrow(TypeError);
       geometry.update();
 
       const pool = geometry.attachInstancedPool('extra', extraDesc);
@@ -1530,7 +1530,7 @@ describe('vertex-buffers-geometry-updates', () => {
       expect(updateRangesOf(geometry, 'quux')).toEqual([{start: 0, count: 3}]);
     });
 
-    test('a touch resolved while a pool was attached no longer reaches it after the detach', () => {
+    test('a touch resolved while a pool was attached no longer reaches it after the detach: the name is refused', () => {
       const geometry = new InstancedVertexObjectGeometry<MyInstancedVO, MyBaseVO>(instancedDesc, 10, baseDesc, 1);
       geometry.instancedPool.createVO();
       const pool = geometry.attachInstancedPool('extra', extraDesc, {autoDispose: false});
@@ -1548,7 +1548,7 @@ describe('vertex-buffers-geometry-updates', () => {
       // buffer would take it off, while update() does not reach the buffer either way
       buffer.clearUpdateRanges();
       buffer.addUpdateRange(0, 1);
-      geometry.touch('quux');
+      expect(() => geometry.touch('quux')).toThrow(TypeError);
 
       expect(buffer.updateRanges, 'the touch passed the buffer by').toEqual([{start: 0, count: 1}]);
       expect(() => geometry.update()).not.toThrow();

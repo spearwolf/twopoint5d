@@ -254,6 +254,22 @@ export class GeometryRoutes {
     this.#touch(this.#selectionOf(attrName));
   }
 
+  /** Whether a route carries a buffer behind this attribute name: whether `touchAttribute()` marks anything. */
+  hasAttribute(attrName: string): boolean {
+    return this.#selectionOf(attrName).length > 0;
+  }
+
+  /** The names of the attributes a route carries a buffer for, each once, sorted. */
+  attributeNames(): string[] {
+    const names: string[] = [];
+    for (const route of this.#all) {
+      for (const [attrName, layout] of route.pool.buffer.bufferAttributes) {
+        if (route.buffers.has(layout.bufferName) && !names.includes(attrName)) names.push(attrName);
+      }
+    }
+    return names.sort();
+  }
+
   /**
    * Mark the buffers of these usage types for a full upload on the next `update()`: across every
    * route without a `group`, and otherwise only across the routes that feed the named half.
@@ -369,7 +385,9 @@ export class GeometryRoutes {
           selected.push(buffer);
         }
       }
-      this.#selectionsByName.set(attrName, selected);
+      // an empty selection is not kept: the public calls refuse the name, and a caller who catches
+      // that would otherwise grow the map by every name it tries
+      if (selected.length > 0) this.#selectionsByName.set(attrName, selected);
     }
     return selected;
   }

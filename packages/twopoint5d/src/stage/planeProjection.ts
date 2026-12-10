@@ -103,6 +103,10 @@ export class PlaneProjectionView {
   #offset = new Vector2();
   #pixelSnap = false;
 
+  // the container and the view fit() hands fitIntoRectangle(), kept so that a resize allocates nothing
+  readonly #container = new Vector2();
+  readonly #fitted = new Vector2();
+
   // NaN until the first fit() that gives a view with an area, through takeNearAndFar(); no camera
   // reads them before that, because requireView() refuses it
   #near = Number.NaN;
@@ -159,7 +163,9 @@ export class PlaneProjectionView {
     if (!isPositiveFinite(width) || !isPositiveFinite(height)) return false;
 
     // specs that match no shape leave the target as it is, so it starts out as the current view
-    const viewRect = fitIntoRectangle(new Vector2(width, height), specs, this.#viewRect.clone(), pixelRatio);
+    this.#container.set(width, height);
+    this.#fitted.copy(this.#viewRect);
+    const viewRect = fitIntoRectangle(this.#container, specs, this.#fitted, pixelRatio);
     if (!isPositiveFinite(viewRect.width) || !isPositiveFinite(viewRect.height)) return false;
 
     this.#viewRect.copy(viewRect);

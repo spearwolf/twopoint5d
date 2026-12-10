@@ -184,6 +184,44 @@ describe('layoutText()', () => {
       ]);
     });
 
+    // U+0301 with a glyph of its own: no advance, drawn left of the pen, over the char before it
+    const accentedFont = () => {
+      const data = tinyFontData();
+      data.chars.push({id: 0x301, x: 12, y: 4, width: 2, height: 1, xoffset: -3, yoffset: 0, xadvance: 0, page: 0, chnl: 15});
+      return new BitmapFont(data);
+    };
+
+    test('a combining mark the font has takes no letter spacing: it sits on its char, and the char after it stands where it stands behind the char alone', () => {
+      const accented = accentedFont();
+      const layout = layoutText(accented, 'A\u0301-', {letterSpacing: 2});
+      // the mark: pen 4, xoffset −3; '-': pen 4 + 2, xoffset 1
+      expect(boxes(layout).map(([char, , x]) => [char, x])).toEqual([
+        ['A', 0],
+        ['\u0301', 1],
+        ['-', 7],
+      ]);
+      expect(layout.glyphs[2]?.x).toBe(layoutText(accented, 'A-', {letterSpacing: 2}).glyphs[1]?.x);
+    });
+
+    test('a kerning pair forms across a combining mark the font has', () => {
+      const accented = accentedFont();
+      const layout = layoutText(accented, 'A\u0301V');
+      expect(boxes(layout).map(([char, , x]) => [char, x])).toEqual([
+        ['A', 0],
+        ['\u0301', 1],
+        ['V', 2],
+      ]);
+      expect(layout.width, 'as wide as AV').toBe(layoutText(accented, 'AV').width);
+    });
+
+    test('a line ending in a combining mark is as wide as the line without it', () => {
+      const accented = accentedFont();
+      expect(layoutText(accented, 'A\u0301', {letterSpacing: 2}).width).toBe(layoutText(accented, 'A', {letterSpacing: 2}).width);
+      expect(layoutText(accented, 'AV\u0301', {letterSpacing: 2}).width).toBe(
+        layoutText(accented, 'AV', {letterSpacing: 2}).width,
+      );
+    });
+
     test.each([
       ['U+2028', '\u2028'],
       ['U+2029', '\u2029'],

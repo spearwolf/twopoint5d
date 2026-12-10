@@ -580,6 +580,11 @@ interface StageArtProblem {
   one atlas (§5.1) — leaves every layer hidden and one problem without a layer; `names` is then
   empty unless `only` or a list of files named the layers.
 - **More than 8192 layers** in a source are a problem; the art takes the first 8192 (§5.2).
+- **More than 1 048 576 numbered frames** over the layers of a source — a layer of numbered frames
+  counts its highest number + 1, a layer of an Aseprite sheet the frames of the sheet — are one
+  problem of the source, and the art shows none of them. The readers count before they build a
+  frame list; a cut in the stacking order would also hit a layer `only` names, and a source that
+  large is an export gone wrong, not a scene.
 - `loaded` resolves once every picture loaded or failed, or the art is disposed. It never rejects;
   `problems` says what failed. The guide lists every problem and what the art does with it
   (`docs/stage-art.md`, "`loaded` and `problems`").
@@ -693,7 +698,8 @@ const art = new StageArt(
   their boxes join the box of the layer. Listed before the file `<layer>`, a `-suffix` file is a
   layer of its own. A numbered strip `steam#0.png` … `steam#7.png` is the same with numbers, from 0
   to 65534 — a layer holds at most 65535 frames, as many as an Aseprite sprite; a higher number is a
-  problem of its layer, and the frame is left out —; its `#` goes out as `%23`, which a server has to decode — the Vite dev server answers such a name with
+  problem of its layer, and the frame is left out; over all layers an art holds at most 1 048 576
+  numbered frames (§3.8) —; its `#` goes out as `%23`, which a server has to decode — the Vite dev server answers such a name with
   a 404, so a strip named `steam.png`, `steam-1.png` … `steam-7.png` serves there.
 - **Depth in the name.** `<layer>@<depth>` — `window@600.png` — gives the layer a depth in artwork
   pixels; a negative one is written `@-120`. A layer renamed in the paint tool keeps its depth with

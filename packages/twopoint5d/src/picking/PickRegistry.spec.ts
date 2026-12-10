@@ -530,8 +530,7 @@ describe('PickRegistry', () => {
     };
 
     test('a stage whose last target goes is let go of', async () => {
-      // built and let go in a scope of its own, so that nothing in this test holds it; the ref is to the
-      // stage, not to its camera, which three's raycaster keeps after its last aim
+      // built and let go in a scope of its own, so that nothing in this test holds it
       const ref = ((): WeakRef<PickStage> => {
         const own = stageWith();
         picks.register({id: 'a', stage: own, anchor: anchorAt(0, 0)});
@@ -541,6 +540,36 @@ describe('PickRegistry', () => {
       })();
       await collect();
       expect(ref.deref(), 'the stage').toBeUndefined();
+    });
+
+    test('the camera of a stage is let go of once the stage is, also after pick(), project() and stagePoint() aimed through it', async () => {
+      const ref = ((): WeakRef<OrthographicCamera> => {
+        const camera = orthoCamera();
+        const own = stageWith(camera);
+        picks.register({id: 'a', stage: own, anchor: anchorAt(0, 0), hitObjects: [box(10)]});
+        expect(picks.pick(own, at(2, 3), view)?.via).toBe('ray');
+        expect(picks.project(own, view)).toHaveLength(1);
+        expect(picks.stagePoint('a', at(5, 5), view)).toBeDefined();
+        picks.unregister('a');
+        return new WeakRef(camera);
+      })();
+      await collect();
+      expect(ref.deref(), 'the camera').toBeUndefined();
+    });
+
+    test('a camera a stage gave up is let go of after the call that aimed through it, while the stage stays registered', async () => {
+      const own = stageWith();
+      picks.register({id: 'a', stage: own, anchor: anchorAt(0, 0), hitObjects: [box(10)]});
+      const ref = ((): WeakRef<OrthographicCamera> => {
+        const camera = orthoCamera();
+        own.camera = camera;
+        expect(picks.pick(own, at(2, 3), view)?.via).toBe('ray');
+        own.camera = orthoCamera();
+        return new WeakRef(camera);
+      })();
+      await collect();
+      expect(ref.deref(), 'the camera the stage gave up').toBeUndefined();
+      expect(picks.targets(own)).toHaveLength(1);
     });
 
     test('a stage whose occluders are taken out, and that has no target, is let go of', async () => {

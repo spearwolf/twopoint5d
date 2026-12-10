@@ -498,6 +498,43 @@ describe('InstancedVertexObjectGeometry', () => {
     expect(instanced(), 'the other half').toBe(instancedNext);
   });
 
+  test('refuses an instanced object with a key other than base and instanced, or with a usage key beside them', () => {
+    const {geometry, base, instanced} = settledWithStaticVersions();
+    const [baseBefore, instancedBefore] = [base(), instanced()];
+
+    expect(() => geometry.touch({base: {static: true}, static: true} as never)).toThrow(
+      new TypeError('InstancedVOBufferGeometry#touch(): an object of the halves takes base and instanced, got the key "static"'),
+    );
+    expect(() => geometry.touchBuffers({instanced: {static: true}, extra: {static: true}} as never)).toThrow(
+      new TypeError(
+        'InstancedVOBufferGeometry#touchBuffers(): an object of the halves takes base and instanced, got the key "extra"',
+      ),
+    );
+    expect(() => geometry.touch({base: 'static'} as never)).toThrow(
+      new TypeError('InstancedVOBufferGeometry#touch(): base must be a usage object, got "static"'),
+    );
+    expect(() => geometry.touch({instanced: {static: true, foo: true}} as never)).toThrow(
+      new TypeError('InstancedVOBufferGeometry#touch(): a usage object takes static, dynamic and stream, got the key "foo"'),
+    );
+    geometry.update();
+
+    expect(base(), 'the base half').toBe(baseBefore);
+    expect(instanced(), 'the instanced half').toBe(instancedBefore);
+  });
+
+  test('refuses the attribute name of a pool detached from the geometry', () => {
+    const geometry = new InstancedVertexObjectGeometry(instancedDescriptor, 10, baseDescriptor, 1);
+    geometry.attachInstancedPool('extraPool', extraInstancedDescriptor);
+    geometry.touch('extra');
+    geometry.detachInstancedPool('extraPool');
+
+    expect(() => geometry.touch('extra')).toThrow(
+      new TypeError(
+        'InstancedVOBufferGeometry#touch(): the geometry has no attribute "extra"; its attributes are "color", "impact", "position", "strength"',
+      ),
+    );
+  });
+
   test('touch() applies both argument forms when they are mixed in one call', () => {
     const {geometry, base, instanced} = settledWithStaticVersions();
     const [baseBefore, instancedBefore] = [base(), instanced()];

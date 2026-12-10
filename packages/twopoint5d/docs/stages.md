@@ -146,7 +146,8 @@ the axes of the screen and of a 2D canvas, `y` growing downwards. The two `xz` p
 floor of a 3D world from above or below — a top-down view on a world whose `y` is up.
 
 A plane of your own is a `ProjectionPlane` of a `THREE.Plane` and the up vector of the camera;
-the up vector is mandatory there:
+the up vector is mandatory there, and `new ProjectionPlane()` refuses a `THREE.Plane` without it
+with a `TypeError`:
 
 ```ts check
 import {OrthographicProjection, ProjectionPlane} from '@spearwolf/twopoint5d';

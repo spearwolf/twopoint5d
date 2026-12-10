@@ -10,6 +10,11 @@ import {checkPoolCapacity} from './checkPoolCapacity.js';
 import {initializeAttributes, initializeInstancedAttributes} from './initializeAttributes.js';
 import type {BufferLike, TouchBuffersType, TouchInstancedBuffersType, VertexObjectDescription} from './types.js';
 
+// the subjects of the messages of the touch methods, as constants: a string built per call would allocate
+const TOUCH = 'InstancedVOBufferGeometry#touch()';
+const TOUCH_ATTRIBUTES = 'InstancedVOBufferGeometry#touchAttributes()';
+const TOUCH_BUFFERS = 'InstancedVOBufferGeometry#touchBuffers()';
+
 /**
  * `VOBufferGeometry` for instanced rendering: one base pool and any number of instanced
  * pools on a `THREE.InstancedBufferGeometry`. It works on buffer indices and knows no object
@@ -411,7 +416,11 @@ export class InstancedVOBufferGeometry extends InstancedBufferGeometry {
   /**
    * Marks the buffers behind the given attribute names, across every route, for GPU upload on the
    * next `update()`, which uploads every object in use of each pool and nothing for a pool without
-   * one. Does nothing after `dispose()`, which leaves no route to mark.
+   * one. Does nothing and throws nothing after `dispose()`, which leaves no route to mark.
+   *
+   * @throws {TypeError} for an argument that is no string, or names no attribute a route of the
+   *   geometry carries now — the name of a pool `detachInstancedPool()` took off included; the
+   *   call then marks none of its names.
    */
   touchAttributes(...attrNames: string[]): void;
   touchAttributes(): void {
@@ -420,16 +429,28 @@ export class InstancedVOBufferGeometry extends InstancedBufferGeometry {
     // biome-ignore lint/complexity/noArguments: only the count is read, see the comment above the loop
     for (let i = 0; i < arguments.length; i++) {
       // biome-ignore lint/complexity/noArguments: see the comment above the loop
-      this.#pools.routes.touchAttribute(arguments[i] as string);
+      this.#pools.checkTouchAttribute(TOUCH_ATTRIBUTES, arguments[i]);
+    }
+    // a second pass once every name is checked: a refused call marks nothing
+    // biome-ignore lint/complexity/noArguments: see the comment above the first loop
+    for (let i = 0; i < arguments.length; i++) {
+      // biome-ignore lint/complexity/noArguments: see the comment above the first loop
+      this.#pools.touchAttribute(arguments[i] as string);
     }
   }
 
   /**
    * Marks every buffer of the given usage types, across every route, for GPU upload on the next
    * `update()`, which uploads every object in use of each pool and nothing for a pool without one.
-   * Does nothing after `dispose()`, which leaves no route to mark.
+   * Does nothing and throws nothing after `dispose()`, which leaves no route to mark.
+   *
+   * @throws {TypeError} for an argument that is no object; for a usage object with a key other than
+   *   `static`, `dynamic` and `stream` or a value other than `true`, `false` and `undefined`; and
+   *   for an object of the halves with a key other than `base` and `instanced`, or a half that is
+   *   no such usage object. The call then marks nothing.
    */
   touchBuffers(bufferTypes: TouchInstancedBuffersType | TouchBuffersType): void {
+    this.#pools.checkTouchBuffers(TOUCH_BUFFERS, bufferTypes);
     this.#pools.touchBuffers(bufferTypes);
   }
 
@@ -439,7 +460,12 @@ export class InstancedVOBufferGeometry extends InstancedBufferGeometry {
    * each pool behind the marked buffers, and nothing for a pool without one. This is the
    * counterpart to `autoTouch: false` (see `VADescription#autoTouch`): an attribute without
    * `autoTouch` uploads only through an explicit `touch()` after its values were written, or
-   * through `VertexObjectPool#touchVO()`, which uploads the slots it names alone.
+   * through `VertexObjectPool#touchVO()`, which uploads the slots it names alone. Does nothing and
+   * throws nothing after `dispose()`.
+   *
+   * @throws {TypeError} for an argument that is neither a string nor an object, a name of no
+   *   attribute a route of the geometry carries now, and an object `touchBuffers()` refuses. Every
+   *   argument is checked before any is marked, so a refused call marks nothing.
    */
   touch(...args: Array<string | TouchBuffersType | TouchInstancedBuffersType>): void;
   touch(): void {
@@ -448,6 +474,12 @@ export class InstancedVOBufferGeometry extends InstancedBufferGeometry {
     // biome-ignore lint/complexity/noArguments: only the count is read, see the comment above the loop
     for (let i = 0; i < arguments.length; i++) {
       // biome-ignore lint/complexity/noArguments: see the comment above the loop
+      this.#pools.checkTouch(TOUCH, arguments[i]);
+    }
+    // a second pass once every argument is checked: a refused call marks nothing
+    // biome-ignore lint/complexity/noArguments: see the comment above the first loop
+    for (let i = 0; i < arguments.length; i++) {
+      // biome-ignore lint/complexity/noArguments: see the comment above the first loop
       this.#pools.touch(arguments[i] as string | TouchBuffersType | TouchInstancedBuffersType);
     }
   }

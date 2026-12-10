@@ -779,6 +779,11 @@ Every field is optional; a pose writes what it is given. The rest is the pose of
 | `material` | `transparent: true`, `depthWrite: false` | the material parameters of the mesh: `depthTest`, `alphaTest`, … |
 | `renderer` | — | the renderer of the stage: a `files` source packs its pictures up to the largest texture its device allows, 4096 × 4096 without one |
 
+The art reads its options, the loose layers of its source and the list of a `files` source as they
+are when it is built — those of a promise as it resolves them — and keeps copies of them: a later
+change to the object or the lists handed in reaches it no more. The store, an atlas, a texture, the
+renderer, the projection and the plane stay the caller's.
+
 ### The options of a layer
 
 The values of `layers: {name: {…}}` beside an atlas, and the fields of each entry of a list of loose
@@ -883,7 +888,9 @@ whose frames are numbered takes the numbered ones alone. A list of files is read
 layer PNGs](#a-scene-out-of-layer-pngs): the same names, in the order of the list, and a `-suffix`
 file is a frame only after the file of its layer — before it, a layer of its own; the canvas is the
 size of the first file that loaded, and the box of a file the box of its pixels with an alpha
-above 0. An art holds at most 8192 layers, and a layer at most 65535 frames.
+above 0. An art holds at most 8192 layers, and a layer at most 65535 frames. Over all its layers
+together an art holds at most 1 048 576 numbered frames: a layer of numbered frames counts as many
+as its highest number + 1, a layer of an Aseprite sheet as many as the sheet has frames.
 
 The art draws the trimmed box of a layer as its quad, never the canvas: a scene of thirty layers on
 a canvas of 1920 × 1080 does not shade thirty full screens.
@@ -1069,6 +1076,7 @@ list in the place of `problems` and says it once on the console:
 | a packed layer of numbered frames and named ones | the numbered ones taken |
 | a pivot slice or a `.pivot` marker that names no layer | the marker unused |
 | a frame name `<layer>#<n>` with an n of 65535 or more | the frame left out, a problem of its layer |
+| numbered frames that make more than 1 048 576 frames over the layers of the source | one problem of the source; the art shows none of them |
 | a tag that runs past the frames of the sprite or steps through a frame no layer has a picture of | the tag left out |
 | a tag that steps through a frame the `frames` of an override leave out | the tag left out for that layer |
 | a frame of a `rest`, or set before the load, beyond the frames of the layer | frame 0 |

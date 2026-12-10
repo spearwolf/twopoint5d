@@ -101,6 +101,100 @@ describe('VertexObjectGeometry', () => {
     expect(staticBuffer.version, 'names and usage types that do not reach it').toBe(byUsage);
   });
 
+  describe('touch(), touchAttributes() and touchBuffers() refuse what they cannot use, and mark nothing then', () => {
+    /** A geometry past its first update(), and the version of its one static buffer, which uploads on a touch alone. */
+    const settled = () => {
+      const geometry = new VertexObjectGeometry(descriptor, 10);
+      geometry.pool.createVO();
+      geometry.update();
+      const staticBuffer = geometry.buffers.get('static_float32')!;
+      const before = staticBuffer.version;
+      // after an update(), so that a mark the refused call left standing would show
+      const marked = () => {
+        geometry.update();
+        return staticBuffer.version > before;
+      };
+      return {geometry, marked};
+    };
+
+    test('touch({foo: true}) and touch({}) after it: the first is refused, the second marks nothing, in either order', () => {
+      const message = 'VOBufferGeometry#touch(): a usage object takes static, dynamic and stream, got the key "foo"';
+
+      const first = settled();
+      expect(() => first.geometry.touch({foo: true} as never)).toThrow(new TypeError(message));
+      first.geometry.touch({});
+      expect(first.marked(), 'touch({}) after the refused call').toBe(false);
+
+      const second = settled();
+      second.geometry.touch({});
+      expect(second.marked(), 'touch({}) first').toBe(false);
+      expect(() => second.geometry.touch({foo: true} as never)).toThrow(new TypeError(message));
+      expect(second.marked(), 'the refused call after it').toBe(false);
+    });
+
+    test('refuses a usage object with a key other than static, dynamic and stream, and marks nothing', () => {
+      const {geometry, marked} = settled();
+      expect(() => geometry.touch('strength', {static: true, foo: true} as never)).toThrow(
+        new TypeError('VOBufferGeometry#touch(): a usage object takes static, dynamic and stream, got the key "foo"'),
+      );
+      expect(() => geometry.touchBuffers({static: true, Static: true} as never)).toThrow(
+        new TypeError('VOBufferGeometry#touchBuffers(): a usage object takes static, dynamic and stream, got the key "Static"'),
+      );
+      expect(marked()).toBe(false);
+    });
+
+    test('refuses a usage flag that is neither true nor false', () => {
+      const {geometry, marked} = settled();
+      expect(() => geometry.touch({static: 1} as never)).toThrow(
+        new TypeError('VOBufferGeometry#touch(): static must be true or false, got 1'),
+      );
+      expect(() => geometry.touchBuffers({static: true, dynamic: 'yes'} as never)).toThrow(
+        new TypeError('VOBufferGeometry#touchBuffers(): dynamic must be true or false, got "yes"'),
+      );
+      expect(marked()).toBe(false);
+      geometry.touch({static: true, dynamic: false, stream: undefined});
+      expect(marked(), 'true, false and undefined are taken').toBe(true);
+    });
+
+    test('refuses an attribute name no route of the geometry carries, also among names it carries, and marks none of them', () => {
+      const {geometry, marked} = settled();
+      const message = (subject: string) =>
+        `${subject}: the geometry has no attribute "strenght"; its attributes are "color", "impact", "position", "strength"`;
+      expect(() => geometry.touch('strength', 'strenght')).toThrow(new TypeError(message('VOBufferGeometry#touch()')));
+      expect(() => geometry.touchAttributes('strength', 'strenght')).toThrow(
+        new TypeError(message('VOBufferGeometry#touchAttributes()')),
+      );
+      expect(marked()).toBe(false);
+    });
+
+    test('refuses an argument that is neither a name nor an object', () => {
+      const {geometry, marked} = settled();
+      expect(() => geometry.touch('strength', 42 as never)).toThrow(
+        new TypeError('VOBufferGeometry#touch(): an argument must be an attribute name or an object of usage types, got 42'),
+      );
+      expect(() => geometry.touch(null as never)).toThrow(
+        new TypeError('VOBufferGeometry#touch(): an argument must be an attribute name or an object of usage types, got null'),
+      );
+      expect(() => geometry.touchAttributes('strength', {static: true} as never)).toThrow(
+        new TypeError('VOBufferGeometry#touchAttributes(): an attribute name must be a string, got {static: true}'),
+      );
+      expect(() => geometry.touchBuffers('strength' as never)).toThrow(
+        new TypeError('VOBufferGeometry#touchBuffers(): the argument must be an object of usage types, got "strength"'),
+      );
+      expect(marked()).toBe(false);
+    });
+
+    test('touches nothing and throws nothing after dispose()', () => {
+      const {geometry} = settled();
+      geometry.dispose();
+      expect(() => {
+        geometry.touch('strength', 'strenght', {foo: true} as never, 42 as never);
+        geometry.touchAttributes('strenght');
+        geometry.touchBuffers(null as never);
+      }).not.toThrow();
+    });
+  });
+
   test('an attribute whose buffer carries padding reaches the geometry as an interleaved attribute at offset 0', () => {
     const geometry = new VertexObjectGeometry(
       {

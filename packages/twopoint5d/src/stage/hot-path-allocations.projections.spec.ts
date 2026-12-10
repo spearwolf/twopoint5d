@@ -61,4 +61,26 @@ describe('the planar projections on the hot path', () => {
     expect(target.toArray()).toEqual([0, 5, 0]);
     expect(bytes, `${bytes.toFixed(2)} bytes per call`).toBeLessThan(BYTES_PER_CALL_LIMIT);
   });
+
+  test('updateViewRect() of an OrthographicProjection and of a ParallaxProjection allocates nothing', async () => {
+    const specs = {fit: 'contain', width: 640, height: 480} as const;
+    const orthographic = new OrthographicProjection('xy|bottom-left', specs);
+    const parallax = new ParallaxProjection('xy|bottom-left', specs);
+    // two container sizes in turn, so every call fits a view anew; four calls a step make CALLS calls
+    orthographic.updateViewRect(1024, 768);
+    parallax.updateViewRect(1024, 768);
+
+    const bytes = await bytesPerCall(() => {
+      for (let i = 0; i < CALLS; i += 4) {
+        orthographic.updateViewRect(800, 600);
+        parallax.updateViewRect(800, 600);
+        orthographic.updateViewRect(1024, 768);
+        parallax.updateViewRect(1024, 768);
+      }
+    });
+
+    expect(orthographic.getViewRect().width).toBe(640);
+    expect(parallax.getViewRect().width).toBe(640);
+    expect(bytes, `${bytes.toFixed(2)} bytes per call`).toBeLessThan(BYTES_PER_CALL_LIMIT);
+  });
 });

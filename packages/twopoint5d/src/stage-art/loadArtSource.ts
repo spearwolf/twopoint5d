@@ -17,6 +17,7 @@ import {
 import {
   type ArtLayerDef,
   type ArtRead,
+  checkLayerDefs,
   layerFileName,
   readAtlasSource,
   readLayerFiles,
@@ -126,7 +127,12 @@ export class ArtSourceLoad {
       return;
     }
     if (isStoreSource(resolved)) {
-      const {store, id, layers} = resolved;
+      const {store, id} = resolved;
+      // the loose layers as they are now, checked and in a copy of the load's own: the await below and
+      // every reload read the copy, and a change to the caller's list reaches neither; a refusal lands in
+      // the catch of start(), as one of readLooseLayers() would
+      if (resolved.layers !== undefined) checkLayerDefs(this.#subject, resolved.layers);
+      const layers = resolved.layers === undefined ? undefined : structuredClone(resolved.layers);
       let lease: TextureStoreLease<[TextureAtlas<unknown>, Texture]>;
       try {
         lease = await store.acquireAsync(id, ['atlas', 'texture']);
@@ -194,9 +200,12 @@ export class ArtSourceLoad {
   // whole: the load cannot refuse it to the caller, so it is the problem of the source the refusal
   // would have been
   async #loadFiles({files, baseUrl}: FilesSource): Promise<void> {
+    // the list as it is now: for a source handed in directly this runs within the constructor of the
+    // art, up to the await below, so a later change to the caller's list reaches no load
+    const list = [...files];
     const load = new LayerFilesLoad();
     this.#filesLoad = load;
-    const outcome = await load.run(files, baseUrl, this.#options.renderer);
+    const outcome = await load.run(list, baseUrl, this.#options.renderer);
     this.#filesLoad = undefined;
     // dropped by dispose(), which closed its bitmaps
     if (outcome === undefined) return;
@@ -207,7 +216,7 @@ export class ArtSourceLoad {
     // the load holds the atlas from here on: dispose() releases it, whatever reading the files below does
     this.#filesAtlas = outcome.atlas;
     const {only, layers} = this.#options;
-    const read = readLayerFiles(this.#subject, files.map(layerFileName), outcome.results, outcome.canvas, {only, layers});
+    const read = readLayerFiles(this.#subject, list.map(layerFileName), outcome.results, outcome.canvas, {only, layers});
     if (outcome.refusal !== undefined) {
       this.#host.fail(outcome.refusal, read.problems);
       return;

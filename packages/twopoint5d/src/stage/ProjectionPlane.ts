@@ -32,7 +32,8 @@ export class ProjectionPlane {
    *
    * @param planeDescription - One of the four descriptions, or a `THREE.Plane` of your own.
    * @param up - The up vector on the plane; mandatory for a `THREE.Plane`.
-   * @throws {TypeError} for a description that is neither one of the four nor a `THREE.Plane`.
+   * @throws {TypeError} for a description that is neither one of the four nor a `THREE.Plane`, and
+   * for a `THREE.Plane` without `up`.
    */
   constructor(planeDescription: ProjectionPlaneDescription | THREE_Plane, up?: Vector3) {
     if (planeDescription === 'xy|bottom-left') {
@@ -51,7 +52,7 @@ export class ProjectionPlane {
       // custom projection plane
       this.plane = planeDescription.clone();
       if (up == null) {
-        throw new Error('ProjectionPlane: up is mandatory for a custom projection plane');
+        throw new TypeError('ProjectionPlane: up is mandatory for a custom projection plane');
       }
       this.up = up.clone();
     } else {

@@ -1,4 +1,5 @@
 import type {BufferAttribute, BufferGeometry, InterleavedBufferAttribute} from 'three/webgpu';
+import {describeValue} from '../utils/describeValue.js';
 import type {AttributeRoute} from './GeometryAttributeSlots.js';
 import {GeometryAttributeSlots} from './GeometryAttributeSlots.js';
 import {GeometryPoolAttachments} from './GeometryPoolAttachments.js';
@@ -16,6 +17,43 @@ function giveUpArray(attr: BufferAttribute | InterleavedBufferAttribute): void {
   holder.array = new (holder.array.constructor as new (length: number) => typeof holder.array)(0);
   // `count` is read-only in the types of an InterleavedBuffer, a plain field at run time
   (holder as {count: number}).count = 0;
+}
+
+// The checks below run inline, with messages of their own: touch() is called every frame, and a
+// check through a helper that builds its message up front would allocate on every call. for…in
+// over a plain object takes the enum cache of its map in V8 and allocates nothing.
+
+// throws a TypeError unless every key of `usage` is static, dynamic or stream, set to true, false or undefined
+function checkUsageObject(subject: string, usage: object): void {
+  for (const key in usage) {
+    if (key !== 'static' && key !== 'dynamic' && key !== 'stream') {
+      throw new TypeError(`${subject}: a usage object takes static, dynamic and stream, got the key ${describeValue(key)}`);
+    }
+    const value = (usage as Record<string, unknown>)[key];
+    if (value !== true && value !== false && value !== undefined) {
+      throw new TypeError(`${subject}: ${key} must be true or false, got ${describeValue(value)}`);
+    }
+  }
+}
+
+// throws a TypeError unless `arg` is a usage object, or an object of the halves of an instanced
+// geometry — base and instanced, each a usage object or undefined, and no other key beside them
+function checkTouchObject(subject: string, arg: object): void {
+  if (!('base' in arg) && !('instanced' in arg)) {
+    checkUsageObject(subject, arg);
+    return;
+  }
+  for (const key in arg) {
+    if (key !== 'base' && key !== 'instanced') {
+      throw new TypeError(`${subject}: an object of the halves takes base and instanced, got the key ${describeValue(key)}`);
+    }
+    const half = (arg as Record<string, unknown>)[key];
+    if (half === undefined) continue;
+    if (half === null || typeof half !== 'object') {
+      throw new TypeError(`${subject}: ${key} must be a usage object, got ${describeValue(half)}`);
+    }
+    checkUsageObject(subject, half);
+  }
 }
 
 /** How a route builds its attributes: `initializeAttributes()` or `initializeInstancedAttributes()`. */
@@ -134,8 +172,59 @@ export class VOGeometryPools {
     return pool;
   }
 
+  /**
+   * Throws a `TypeError`, written for `subject`, for an argument `touch()` cannot use: neither a
+   * name nor an object, a name no route carries, an object of other keys or values. Throws nothing
+   * after {@link dispose}, which leaves every touch without effect. A call checks all its arguments
+   * before it marks any, so a refused call marks nothing.
+   */
+  checkTouch(subject: string, arg: unknown): void {
+    if (this.#disposed) return;
+    if (typeof arg === 'string') {
+      this.checkTouchAttribute(subject, arg);
+    } else if (arg !== null && typeof arg === 'object') {
+      checkTouchObject(subject, arg);
+    } else {
+      throw new TypeError(
+        `${subject}: an argument must be an attribute name or an object of usage types, got ${describeValue(arg)}`,
+      );
+    }
+  }
+
+  /** {@link checkTouch} for an argument of `touchAttributes()`: a name a route carries. */
+  checkTouchAttribute(subject: string, name: unknown): void {
+    if (this.#disposed) return;
+    if (typeof name !== 'string') {
+      throw new TypeError(`${subject}: an attribute name must be a string, got ${describeValue(name)}`);
+    }
+    if (!this.routes.hasAttribute(name)) {
+      const names = this.routes.attributeNames();
+      throw new TypeError(
+        `${subject}: the geometry has no attribute ${describeValue(name)}; ` +
+          (names.length > 0 ? `its attributes are ${names.map((n) => describeValue(n)).join(', ')}` : 'it has none'),
+      );
+    }
+  }
+
+  /** {@link checkTouch} for the argument of `touchBuffers()`: an object of usage types. */
+  checkTouchBuffers(subject: string, bufferTypes: unknown): void {
+    if (this.#disposed) return;
+    if (bufferTypes === null || typeof bufferTypes !== 'object') {
+      throw new TypeError(`${subject}: the argument must be an object of usage types, got ${describeValue(bufferTypes)}`);
+    }
+    checkTouchObject(subject, bufferTypes);
+  }
+
+  /** Mark the buffers behind this attribute name, across every route, for a full upload on the next `update()`. */
+  touchAttribute(name: string): void {
+    if (this.#disposed) return;
+    this.routes.touchAttribute(name);
+  }
+
   /** Mark buffers for a full upload on the next `update()`: by attribute name, or by usage type. */
   touch(arg: string | TouchBuffersType | TouchInstancedBuffersType): void {
+    // after dispose() no argument is checked, and there is no route left to mark
+    if (this.#disposed) return;
     if (typeof arg === 'string') {
       this.routes.touchAttribute(arg);
     } else if ('base' in arg || 'instanced' in arg) {
@@ -150,6 +239,7 @@ export class VOGeometryPools {
 
   /** Mark the buffers of these usage types, across every route or per half, for a full upload on the next `update()`. */
   touchBuffers(bufferTypes: TouchBuffersType | TouchInstancedBuffersType): void {
+    if (this.#disposed) return;
     if ('base' in bufferTypes || 'instanced' in bufferTypes) {
       if (bufferTypes.base) {
         this.routes.touchByUsage(bufferTypes.base, 'base');

@@ -330,6 +330,20 @@ function frameNumberOf(name: string): number | undefined {
  */
 export const MAX_FRAMES = 65535;
 
+/**
+ * The frame lists that numbers make — a layer of numbered frames holds as many as its highest number
+ * + 1, a layer of an Aseprite sheet as many as the sheet has frames — hold at most this many frames
+ * over all layers of an art together.
+ */
+export const MAX_ART_FRAMES = 2 ** 20;
+
+// a source whose numbered frames would make more than an art holds: one problem of the source, read
+// before a frame list is built
+const tooManyFramesProblem = (total: number): StageArtProblem => ({
+  layer: undefined,
+  reason: `the numbered frames of the source make ${total} frames over its layers, and an art holds at most ${MAX_ART_FRAMES} — the art shows none of them; split the source between two arts`,
+});
+
 // a name `<layer>#<n>` with an n past the frames a layer holds: its frame is left out, a problem of its layer
 const beyondFramesReason = (name: string): string =>
   `the frame ${describeValue(name)} numbers a frame beyond the ${MAX_FRAMES} frames a layer holds — the art leaves it out`;
@@ -670,6 +684,12 @@ function readAseprite(
   for (const {name} of metaLayers) {
     for (const n of framesByLayer.get(name)?.keys() ?? []) frameCount = Math.max(frameCount, n + 1);
   }
+  // every layer without a frames override holds a list of all frames of the sheet
+  const listed = metaLayers.filter(({name}) => optionsOf(options.layers, name)?.frames === undefined).length;
+  if (frameCount * listed > MAX_ART_FRAMES) {
+    problems.push(tooManyFramesProblem(frameCount * listed));
+    return {canvas: canvasOf(atlas, frameNames), found: [], failed: true};
+  }
   const tags = asepriteTags(meta, frameCount, durations, problems);
   const pivots = slicePivots(meta);
 
@@ -817,7 +837,11 @@ interface NamedFoundLayer extends FoundLayer {
 
 // the layers the names of layer files make of the frames of `source`, in the order of their first
 // frames, the `frames` overrides applied; what the names cannot give is a problem
-function readNamedFrames(source: NamedFrames, options: ArtSourceOptions, problems: StageArtProblem[]): NamedFoundLayer[] {
+function readNamedFrames(
+  source: NamedFrames,
+  options: ArtSourceOptions,
+  problems: StageArtProblem[],
+): {found: NamedFoundLayer[]; failed: boolean} {
   const frameNames = source.names;
   const positionOf = new Map<string, number>();
   frameNames.forEach((name, index) => {
@@ -938,6 +962,17 @@ function readNamedFrames(source: NamedFrames, options: ArtSourceOptions, problem
     if (box !== undefined) layer.pivot = [box.x + box.w / 2, box.y + box.h / 2];
   }
 
+  // a layer of numbered frames holds a list up to its highest number
+  const countOf = (layer: NamedLayer) => Math.max(...layer.numbered.keys()) + 1;
+  let total = 0;
+  for (const layer of layers.values()) {
+    if (layer.override === undefined && layer.numbered.size > 0) total += countOf(layer);
+  }
+  if (total > MAX_ART_FRAMES) {
+    problems.push(tooManyFramesProblem(total));
+    return {found: [], failed: true};
+  }
+
   const found: NamedFoundLayer[] = [];
   for (const layer of [...layers.values()].sort((a, b) => a.position - b.position)) {
     let names: string[];
@@ -953,7 +988,7 @@ function readNamedFrames(source: NamedFrames, options: ArtSourceOptions, problem
           reason: `the layer ${describeValue(layer.name)} mixes numbered frames with ${named.map((name) => describeValue(name)).join(', ')} — the art takes the numbered ones`,
         });
       }
-      const count = Math.max(...layer.numbered.keys()) + 1;
+      const count = countOf(layer);
       names = [...layer.numbered.values()];
       frames = Array.from({length: count}, (_, n) => {
         const frameName = layer.numbered.get(n);
@@ -973,7 +1008,7 @@ function readNamedFrames(source: NamedFrames, options: ArtSourceOptions, problem
     if (layer.pivot !== undefined) spec.pivot = layer.pivot;
     found.push(spec);
   }
-  return found;
+  return {found, failed: false};
 }
 
 // a trimmed atlas: the names of layer files over the frames of the atlas; the canvas is the
@@ -982,9 +1017,9 @@ function readTrimmedAtlas(
   atlas: TextureAtlas<unknown>,
   options: ArtSourceOptions,
   problems: StageArtProblem[],
-): {canvas: {width: number; height: number} | undefined; found: FoundLayer[]} {
+): {canvas: {width: number; height: number} | undefined; found: FoundLayer[]; failed: boolean} {
   const source = atlasFrames(atlas);
-  const found = readNamedFrames(source, options, problems);
+  const {found, failed} = readNamedFrames(source, options, problems);
   const canvas = canvasOf(atlas, source.names);
   if (canvas !== undefined) {
     for (const layer of found) {
@@ -1000,7 +1035,7 @@ function readTrimmedAtlas(
       }
     }
   }
-  return {canvas, found};
+  return {canvas, found, failed};
 }
 
 /**
@@ -1018,8 +1053,8 @@ export function readAtlasSource(subject: string, atlas: TextureAtlas<unknown>, o
     const {canvas, found, failed} = readAseprite(atlas, meta, options, problems);
     return {canvas, layers: pickLayers(found, options, problems, failed), problems};
   }
-  const {canvas, found} = readTrimmedAtlas(atlas, options, problems);
-  return {canvas, layers: pickLayers(found, options, problems, false), problems};
+  const {canvas, found, failed} = readTrimmedAtlas(atlas, options, problems);
+  return {canvas, layers: pickLayers(found, options, problems, failed), problems};
 }
 
 // --- layer files (stage-art-layers.md §4.2) -------------------------------------------------------
@@ -1094,7 +1129,7 @@ export function readLayerFiles(
     },
     markerBoxOf: boxOf,
   };
-  const found = readNamedFrames(source, options, problems);
+  const {found, failed} = readNamedFrames(source, options, problems);
 
   if (results !== undefined) {
     // the problems of the files, in the order of the list, each for the layer that took the file
@@ -1138,7 +1173,7 @@ export function readLayerFiles(
       problems.push(problem);
     }
   }
-  return {canvas, layers: pickLayers(found, options, problems, false), problems};
+  return {canvas, layers: pickLayers(found, options, problems, failed), problems};
 }
 
 // --- loose layers (stage-art-layers.md §4.5) ------------------------------------------------------

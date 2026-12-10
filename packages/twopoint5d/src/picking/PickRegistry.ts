@@ -161,7 +161,8 @@ export interface PickRegistry extends EventizedObject {}
  * screen readers need, through {@link project}, {@link screenBounds} and {@link focusOrder}.
  *
  * The registry owns nothing it is handed: stages, anchors, hit objects, occluders, meshes and the
- * picker stay the caller's. It holds a stage only while a target or occluders of it are registered.
+ * picker stay the caller's. It holds a stage only while a target or occluders of it are registered,
+ * and a camera only during a call that aims through it.
  * It emits `OnPickTargetsChanged` with itself after every change of its targets or occluders; a
  * registration a listener throws at is taken back, and the listeners hear that as a change of its own.
  *
@@ -428,11 +429,16 @@ export class PickRegistry {
   #pickStage(stage: PickStage, point: PickScreenPoint, view: PickViewSize): PickHit | undefined {
     const entry = this.#stages.get(stage);
     const camera = stage.camera;
-    if (this.#disposed || entry === undefined || camera === undefined || !this.#aim(camera, point, view)) return undefined;
-    this.#updateOccluders(entry);
-    const ray = this.#rayPass(entry);
-    if (ray !== undefined) return {target: ray.target, via: 'ray', point: ray.point};
-    return this.#tolerancePass(entry, camera, point, view);
+    if (this.#disposed || entry === undefined || camera === undefined) return undefined;
+    try {
+      if (!this.#aim(camera, point, view)) return undefined;
+      this.#updateOccluders(entry);
+      const ray = this.#rayPass(entry);
+      if (ray !== undefined) return {target: ray.target, via: 'ray', point: ray.point};
+      return this.#tolerancePass(entry, camera, point, view);
+    } finally {
+      this.#letGoOfCamera();
+    }
   }
 
   async #pickStageAsync(stage: PickStage, point: PickScreenPoint, view: PickViewSize): Promise<PickHit | undefined> {
@@ -446,38 +452,42 @@ export class PickRegistry {
       }
     }
     const camera = stage.camera;
-    if (meshes.length === 0 || this.#disposed || camera === undefined || !this.#aim(camera, point, view)) {
-      return this.#pickStage(stage, point, view);
-    }
+    if (meshes.length === 0 || this.#disposed || camera === undefined) return this.#pickStage(stage, point, view);
+    // the ray is aimed anew after the await: nothing of the raycaster is relied on across it
+    try {
+      if (!this.#aim(camera, point, view)) return this.#pickStage(stage, point, view);
 
-    const found = await picker!.pick(camera, {x: this.#ndc.x, y: this.#ndc.y}, meshes);
-    if (this.#disposed) return undefined;
+      const found = await picker!.pick(camera, {x: this.#ndc.x, y: this.#ndc.y}, meshes);
+      if (this.#disposed) return undefined;
 
-    // the targets, their enabled() and the camera as they are now that the gpu has answered: the ray
-    // and the depth of the sprite are measured along one ray, after the draw
-    // the entry as it is now, too: while the gpu answered it may have been let go of, or made anew
-    const current = this.#stages.get(stage);
-    if (current === undefined) return undefined;
-    const now = stage.camera;
-    if (now === undefined || !this.#aim(now, point, view)) return undefined;
-    this.#updateOccluders(current);
-    const ray = this.#rayPass(current);
-    if (found !== undefined) {
-      const target = current.targets.find(
-        (t) => t.sprites === found.sprites && (t.sprite === undefined || t.sprite === found.sprite) && t.enabled(),
-      );
-      if (target !== undefined) {
-        const anchor = target.anchor;
-        anchor.updateWorldMatrix(true, false);
-        const position = new Vector3().setFromMatrixPosition(anchor.matrixWorld);
-        const depth = this.#v.copy(position).sub(this.#raycaster.ray.origin).dot(this.#raycaster.ray.direction);
-        if (!this.#occluded(current, target, depth) && (ray === undefined || depth <= ray.distance)) {
-          return {target, via: 'sprite', point: position, sprite: found};
+      // the targets, their enabled() and the camera as they are now that the gpu has answered: the ray
+      // and the depth of the sprite are measured along one ray, after the draw
+      // the entry as it is now, too: while the gpu answered it may have been let go of, or made anew
+      const current = this.#stages.get(stage);
+      if (current === undefined) return undefined;
+      const now = stage.camera;
+      if (now === undefined || !this.#aim(now, point, view)) return undefined;
+      this.#updateOccluders(current);
+      const ray = this.#rayPass(current);
+      if (found !== undefined) {
+        const target = current.targets.find(
+          (t) => t.sprites === found.sprites && (t.sprite === undefined || t.sprite === found.sprite) && t.enabled(),
+        );
+        if (target !== undefined) {
+          const anchor = target.anchor;
+          anchor.updateWorldMatrix(true, false);
+          const position = new Vector3().setFromMatrixPosition(anchor.matrixWorld);
+          const depth = this.#v.copy(position).sub(this.#raycaster.ray.origin).dot(this.#raycaster.ray.direction);
+          if (!this.#occluded(current, target, depth) && (ray === undefined || depth <= ray.distance)) {
+            return {target, via: 'sprite', point: position, sprite: found};
+          }
         }
       }
+      if (ray !== undefined) return {target: ray.target, via: 'ray', point: ray.point};
+      return this.#tolerancePass(current, now, point, view);
+    } finally {
+      this.#letGoOfCamera();
     }
-    if (ray !== undefined) return {target: ray.target, via: 'ray', point: ray.point};
-    return this.#tolerancePass(current, now, point, view);
   }
 
   // sets #ndc and the raycaster to the point; false for a point outside the view, a view without an
@@ -499,6 +509,12 @@ export class PickRegistry {
     this.#raycaster.far = Number.POSITIVE_INFINITY;
     this.#raycaster.setFromCamera(this.#ndc, camera);
     return true;
+  }
+
+  // three keeps the camera of the last aim on the raycaster for Sprite#raycast(), and starts out with
+  // null there itself; @types/three 0.187 types the field without null
+  #letGoOfCamera(): void {
+    (this.#raycaster as {camera: Camera | null}).camera = null;
   }
 
   // the nearest of the hit objects of the enabled targets and the occluders under the aimed ray
@@ -643,26 +659,29 @@ export class PickRegistry {
       return NO_PROJECTED;
     const cache = entry.cache;
     if (this.#cacheHolds(entry, camera, view)) return cache.result;
-    this.#updateOccluders(entry);
-
     const result = cache.result;
-    result.length = 0;
-    const targets = entry.targets;
-    for (let i = 0; i < targets.length; i++) {
-      const target = targets[i]!;
-      if (cache.enabled[i] === 0 || !this.#toScreen(target.anchor, camera, view)) continue;
-      const x = this.#w.x;
-      const y = this.#w.y;
-      if (!this.#seen(entry, target, camera)) continue;
-      let slot = cache.pool[result.length];
-      if (slot === undefined) {
-        slot = {target, x, y};
-        cache.pool.push(slot);
+    try {
+      this.#updateOccluders(entry);
+      result.length = 0;
+      const targets = entry.targets;
+      for (let i = 0; i < targets.length; i++) {
+        const target = targets[i]!;
+        if (cache.enabled[i] === 0 || !this.#toScreen(target.anchor, camera, view)) continue;
+        const x = this.#w.x;
+        const y = this.#w.y;
+        if (!this.#seen(entry, target, camera)) continue;
+        let slot = cache.pool[result.length];
+        if (slot === undefined) {
+          slot = {target, x, y};
+          cache.pool.push(slot);
+        }
+        slot.target = target;
+        slot.x = x;
+        slot.y = y;
+        result.push(slot);
       }
-      slot.target = target;
-      slot.x = x;
-      slot.y = y;
-      result.push(slot);
+    } finally {
+      this.#letGoOfCamera();
     }
     // the slots past the result held targets nobody reads, unregistered ones perhaps; a call that
     // computes more targets makes new ones, as it makes what the raycaster makes
@@ -817,7 +836,9 @@ export class PickRegistry {
     pickTarget.anchor.updateWorldMatrix(true, false);
     const anchor = this.#v.setFromMatrixPosition(pickTarget.anchor.matrixWorld);
     this.#plane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(this.#w), anchor);
-    return this.#raycaster.ray.intersectPlane(this.#plane, target ?? new Vector3()) ?? undefined;
+    const hit = this.#raycaster.ray.intersectPlane(this.#plane, target ?? new Vector3());
+    this.#letGoOfCamera();
+    return hit ?? undefined;
   }
 
   // ---------------------------------------------------------------------------

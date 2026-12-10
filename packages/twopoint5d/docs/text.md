@@ -121,11 +121,12 @@ box that every `yoffset` is measured from; a baseline at `b` is `y: b + font.bas
 
 - line `n` (from 0) has its top at `y − n · lineHeight · s`;
 - a glyph's box lies at `pen + xoffset · s` and `lineTop − yoffset · s`, `width · s` × `height · s`;
-- the pen moves on by `(xadvance + letterSpacing) · s`, and a kerning pair moves the second glyph by
-  its `amount · s`;
-- a line is as wide as the pen after its last char that is no breakable space, less one
-  `letterSpacing · s` — the spacing lies between chars —, and `align` puts its left edge (`'left'`),
-  its middle (`'center'`) or its right edge (`'right'`) on `x`, line by line.
+- the pen moves on by `xadvance · s` after a char, and between two chars by `letterSpacing · s` and
+  the `amount · s` of their kerning pair — the spacing lies between chars, and a combining mark the
+  font has sits on its char: no spacing before it, and the pair forms between its char and the char
+  after it;
+- a line is as wide as the pen after its last char that is no breakable space, and `align` puts its
+  left edge (`'left'`), its middle (`'center'`) or its right edge (`'right'`) on `x`, line by line.
 
 **The anchor of the base.** A sprite is placed by its position, and the base decides where its quad
 lies around it. `writeText()` reads the extents of the base out of the geometry's `position`
@@ -157,14 +158,15 @@ upload itself: its new frame and size, and a tint written after the call, go up 
 | break without width | U+200B, and a breakable space the font has neither glyph for | nothing: no room, no sprite | a place to break before the next char |
 | no-break space | U+00A0, U+2007, U+202F | its own glyph or else U+0020, else dropped | holds its word together |
 | control and format | `\r`, a soft hyphen, U+200C–U+200F, U+2060, U+FEFF and every other of Cc and Cf | dropped: no room, no sprite | none |
-| combining mark | every char of Mn and Me — U+0301, U+20E3, a variation selector such as U+FE0F | its glyph, else dropped: no room, no sprite, never `fallback` | none |
+| combining mark | every char of Mn and Me — U+0301, U+20E3, a variation selector such as U+FE0F | its glyph, on the char before it without `letterSpacing`, else dropped: no room, no sprite, never `fallback` | none |
 | any other | | its glyph, else `fallback`, else skipped | a place to break before an ideograph or a kana that is drawn |
 
 A breakable space moves the pen and yields no sprite, even where the font gives it a box; a no-break
 space yields one where its glyph has a box. A char the font lacks is drawn as `fallback` when one is
 given (`{fallback: '?'}`) and otherwise skipped; a `fallback` is never drawn for a space, a line
 end, a control or format char, or a combining mark the font lacks. A char dropped or skipped takes
-no room, and the kerning pair forms across it. A tab is one space wide: there are no tab stops.
+no room, and the kerning pair forms across it, as it does across a combining mark the font draws.
+A tab is one space wide: there are no tab stops.
 The text is read by code point, not by grapheme cluster: a text in NFD — `e` and U+0301 — meets a
 font of precomposed letters after `text.normalize('NFC')`, which the caller does.
 

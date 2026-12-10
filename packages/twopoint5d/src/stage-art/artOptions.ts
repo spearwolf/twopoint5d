@@ -205,12 +205,28 @@ export function shapeOf(source: unknown): SourceShape | undefined {
 export const SHAPES =
   '{store, id} or {atlas, texture} — each with layers for loose layers —, {files, baseUrl} — each file a url or File, baseUrl optional —, or a promise of one';
 
+// The options as they are now, in a copy of the art's own: the fields the art reads later and that are
+// objects of the caller — only, origin, focus and layers — copied as well, so that a later change to
+// them reaches no load and no reload past the checks above. projection, plane, renderer, material and
+// features stay the caller's objects; the copy holds only which of them the art takes
+function copyOptions(opts: StageArtOptions): StageArtOptions {
+  const copy: {-readonly [K in keyof StageArtOptions]: StageArtOptions[K]} = {...opts};
+  if (opts.only !== undefined) copy.only = [...opts.only];
+  if (opts.origin !== undefined) copy.origin = [opts.origin[0], opts.origin[1]];
+  if (opts.focus !== undefined) copy.focus = [opts.focus[0], opts.focus[1]];
+  // checked, so made of numbers, strings, pairs, lists, RegExps and poses alone: structuredClone() takes all of them
+  if (opts.layers !== undefined) copy.layers = structuredClone(opts.layers);
+  return copy;
+}
+
 /**
  * Throws what `new StageArt()` refuses of its source and its options (stage-art-layers.md §8), each
  * before anything is built, and answers the options and the subjects:
  * `subject` for the art's messages — `StageArt`, or `StageArt "<name>"` —, `where` for the refusals
  * of the constructor — `new StageArt()` until a name is given —, and for a list of files the names
- * of the layers it lists.
+ * of the layers it lists. The options it answers are a copy of the art's own, taken after the last
+ * check, with copies of `only`, `origin`, `focus` and `layers`: a later change to the caller's
+ * object reaches the art no more.
  */
 export function checkStageArt(
   source: unknown,
@@ -303,7 +319,7 @@ export function checkStageArt(
         `${where}: the files name ${listed.length} layers, and an art holds at most ${MAX_LAYERS} — split the files between two arts`,
       );
     }
-    return {options: opts, subject, where, listed};
+    return {options: copyOptions(opts), subject, where, listed};
   }
-  return {options: opts, subject, where};
+  return {options: copyOptions(opts), subject, where};
 }

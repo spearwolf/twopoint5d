@@ -150,7 +150,9 @@ const preparedFramesOf = (spec: ArtLayerSpec): (PreparedSpriteFrame | undefined)
  * The art owns its mesh — the geometry and material it builds — and the `DynamicAtlas` it packs
  * layer files into, with its texture; it holds a store item while it follows it and lets go of it in
  * {@link dispose}. A store, an atlas, a texture, a renderer, a projection and a plane handed in stay
- * the caller's.
+ * the caller's. The art reads its options, the loose layers of its source and the list of a files
+ * source as they are when it is built — those of a promise as it resolves them —, and keeps copies of
+ * them: a later change to them reaches it no more.
  */
 export class StageArt<Features extends SpriteFeature = never> extends Group {
   /** The mesh the layers are drawn with; the art owns and disposes it. Hand it to a `SpritePicker`. */

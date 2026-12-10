@@ -55,9 +55,16 @@ describe('selectBuffers', () => {
         stream: true,
       }),
     ).toEqual([
+      geometry.buffers.get('static_float32'),
       geometry.buffers.get('dynamic_float32'),
       geometry.buffers.get('dynamic_uint32'),
-      geometry.buffers.get('static_float32'),
     ]);
+  });
+
+  test('selects by static, dynamic and stream alone: another key selects no buffer', () => {
+    const geometry = new VertexObjectGeometry(descriptor, 1);
+
+    expect(selectBuffers(geometry.buffers, {foo: true} as never)).toEqual([]);
+    expect(selectBuffers(geometry.buffers, {Static: true, dynamic: false} as never)).toEqual([]);
   });
 });
