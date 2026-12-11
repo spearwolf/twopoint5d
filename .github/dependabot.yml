@@ -23,13 +23,7 @@ updates:
           - '@spearwolf/signalize'
           - playwright
         update-types: [minor, patch]
-    # the lookbook holds typescript at 6.x for astro check, whose @astrojs/check peer
-    # range ends at ^6.0.0; one entry covers the whole workspace, so this also holds back
-    # a major of the catalog's typescript, which the root, the library and the browser tests
-    # use. Drop it once @astrojs/check accepts 7
     ignore:
-      - dependency-name: typescript
-        update-types: ['version-update:semver-major']
       # @types/node follows the lowest Node line engines allows, the one every workflow
       # runs: the types of a later line would let a script call an API Node 24 lacks.
       # Its major moves together with the node-version of the workflows, and in its

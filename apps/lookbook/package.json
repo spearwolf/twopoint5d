@@ -10,7 +10,7 @@
     "preview": "pnpm exec astro preview",
     "typecheck": "pnpm run astro:check && pnpm run assets:check",
     "astro:check": "pnpm exec astro check",
-    "assets:check": "pnpm exec tsc -p assets-src/tsconfig.json",
+    "assets:check": "pnpm exec tsc6 -p assets-src/tsconfig.json",
     "test": "pnpm vitest --run",
     "coverage": "pnpm vitest --run --coverage",
     "astro": "pnpm exec astro"
@@ -42,7 +42,7 @@
     "@types/three": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "sharp": "^0.35.5",
-    "typescript": "^6.0.3",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
     "vitest": "catalog:"
   }
 }

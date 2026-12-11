@@ -848,7 +848,8 @@
       "Die Findings in `scripts/` stehen in der Domain Projekt-Harness, auch wo ihre Kategorie sonst zu Code & Laufzeit gehört: Publish-Pipeline, Gate-Lock und Checks sind Gerüst, nicht Produkt. Ihre Zeilen zählen wie im Vorlauf zum gelesenen Umfang.",
       "Re-Check durch zwei Haiku-Prüfer: der Vorlauf hinterließ kein offenes Finding, alle 21 Anhangpunkte treffen weiterhin zu, fünf mit neuer Stelle (`renderFrame()` bei pausiertem Display, die veralteten Fullscreen-Namen, der Lookbook-Dev-Server, die Grenzen von `#searchCanStop`, der Gpu-Speicher abgehängter Routen). Von drei Treffern zwischen neuen Findings und Anhangpunkten meint einer denselben Befund — das Abschneiden bei `maxVisibleTiles` auf einem gedrehten Map-Node — und ist unterdrückt; BUG-005 und BUG-003 meinen je einen anderen Befund an derselben Datei wie der Anhangpunkt und bleiben.",
       "Die Fix-Bilanz ist heuristisch über `git blame` der Hauptfundstelle gegen den Audit-Commit `2e3f585b`: 50 Findings lagen schon vorher im Code, 19 stammen aus der Weiterentwicklung seither (in `stage-art`, `particles`, `picking`, dem Verify-Modus des Directors und `scripts/`). Bei sieben traf das Blame eine Zeile des Remediation-Laufs vom 2026-11-17; sechs davon standen wortgleich schon im Audit-Stand und wurden vom Lauf nur verschoben oder umformatiert (per `git grep` am Audit-Commit belegt), sie zählen als vorher vorhanden. Der siebte, TEST-005, ist herausgenommen: der Lauf hat den Leak-Test samt seinem Skip für Firefox und WebKit erst angelegt, das ist ein Zugewinn und kein verursachter Befund.",
-      "Nachgeführt aus dem Remediation-Lauf vom 2026-12-10 (35 Commits, 0d49ebd7..60a3a82e auf main): 69 Findings mit Reviewer-Urteil und Commit-Hash geschlossen, BUILD-002 mit Begründung nach acknowledged (Peer-Range von @astrojs/check), die offene Frage zum CameraRig als Defekt beantwortet und behoben. Kein Finding blieb mangels Beleg offen. Der Code wurde seit dem Audit nicht neu geprüft; die Zahlen sind eine Neuberechnung auf dem veränderten Backlog."
+      "Nachgeführt aus dem Remediation-Lauf vom 2026-12-10 (35 Commits, 0d49ebd7..60a3a82e auf main): 69 Findings mit Reviewer-Urteil und Commit-Hash geschlossen, BUILD-002 mit Begründung nach acknowledged (Peer-Range von @astrojs/check), die offene Frage zum CameraRig als Defekt beantwortet und behoben. Kein Finding blieb mangels Beleg offen. Der Code wurde seit dem Audit nicht neu geprüft; die Zahlen sind eine Neuberechnung auf dem veränderten Backlog.",
+      "Nachgeführt am 2026-12-11: BUILD-002 ist aufgelöst und aus acknowledged gestrichen. Zwei TypeScript-Linien bleiben, weil TypeScript 7 die klassische Compiler-API nicht ausliefert, die @astrojs/check braucht; das Lookbook bezieht seine 6.x aber jetzt als Alias `typescript: npm:@typescript/typescript6`, und `assets:check` ruft `tsc6`. Die Ignore-Regel für die Majors von `typescript` in `.github/dependabot.yml` ist gestrichen, die Majors des Catalogs laufen wieder ohne Handarbeit durch."
     ]
   },
   "acknowledged": [
@@ -1031,14 +1032,6 @@
       "location": "packages/twopoint5d/src/vertex-objects/InstancedVOBufferGeometry.ts (attachInstancedPool)",
       "reason": "Vom Autor bestätigt: gewollt — ein angehängter Pool trägt seine Capacity selbst; die TSDoc nennt den Unterschied zu den Konstruktoren, die eine widersprüchliche Capacity ablehnen.",
       "acknowledgedDate": "2026-11-18"
-    },
-    {
-      "title": "Zwei TypeScript-Hauptversionen im Werkzeugpfad",
-      "category": "build",
-      "domain": "harness",
-      "location": "package.json:46",
-      "reason": "Derzeit nicht behebbar: @astrojs/check 0.9.12, die neueste Version, verlangt typescript ^5 || ^6 als Peer (npm view, 2026-12-10). Das Lookbook bleibt deshalb auf TypeScript 6; die Ausnahme steht in dependabot.yml und project.json und wird mit dem nächsten Release von @astrojs/check erneut geprüft.",
-      "acknowledgedDate": "2026-12-10"
     }
   ],
   "scoreHistory": [

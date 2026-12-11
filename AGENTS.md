@@ -242,8 +242,10 @@ explicit instruction.
 - **Two TypeScripts.** `tsc` is TypeScript 7 — it builds the library and runs every type
   check outside the lookbook. TypeScript 7 exports no compiler API under `typescript`, so
   a script that needs one imports the classic API from `@typescript/typescript6`, never
-  from `typescript`. The lookbook keeps its own `typescript` 6 for `astro check`, whose
-  peer range ends at 6 ([monorepo architecture
+  from `typescript`. The lookbook keeps its own TypeScript 6 for `astro check`, whose
+  peer range ends at 6: `typescript` there is the alias `npm:@typescript/typescript6`,
+  so an update of the catalog's `typescript` never reaches it, and its binary is `tsc6`,
+  not `tsc` ([monorepo architecture
   §5](docs/architecture.md#5-shared-dependency-versions)).
 - **`apps/lookbook/public/js/rainbow-line-v0.6.0.js`** is the web component behind every
   `RainbowLine` from `@spearwolf/astro-rainbow-line`. That component emits
