@@ -381,8 +381,8 @@ type StageArtSource =
   | {readonly store: TextureStore; readonly id: string; readonly layers?: readonly ArtLayerDef[]}
   // the same, already loaded
   | {readonly atlas: TextureAtlas<unknown>; readonly texture: Texture; readonly layers?: readonly ArtLayerDef[]}
-  // full-canvas PNGs of a paint tool (§4.2)
-  | {readonly files: readonly string[]; readonly baseUrl?: string};
+  // full-canvas PNGs of a paint tool (§4.2), packed into an atlas read with filter (§5.1)
+  | {readonly files: readonly (string | File)[]; readonly baseUrl?: string; readonly filter?: DynamicAtlasFilter};
 ```
 
 The art may be handed a promise of any of them. An atlas that `AsepriteJson.parse()` filled is read
@@ -689,7 +689,7 @@ const art = new StageArt(
   the order of the list (`createImageBitmap()`) — a full-canvas file holds its bitmap and, while it
   is trimmed, its pixels —; of each it finds the box of its pixels with an alpha above 0 and keeps
   only that box; once every file has arrived or failed, it packs the boxes into a `DynamicAtlas` of its own
-  (§5.1), sized from all of them, and the layers show together. The place of the box on the canvas
+  (§5.1), sized from all of them and read with the `filter` of the source, and the layers show together. The place of the box on the canvas
   is the place of the layer. The canvas is the size of the first file that loaded; a file of
   another size is a problem with its `url`, and its layer is without that picture — a layer of that
   file alone stays hidden, one of more frames shows the others.
@@ -800,7 +800,12 @@ pixels of the art.
   does not fit is one problem of the source, worded as a refusal — the size, and the way out: two
   arts —, since a load that runs asynchronously cannot throw at the caller; every layer stays
   hidden. Art that spans more than one texture is two `StageArt`s with a `renderOrder` each
-  (`docs/sprites.md`, "Across meshes").
+  (`docs/sprites.md`, "Across meshes"). The atlas is read with the `filter` of the source, the
+  values of `DynamicAtlasOptions.filter`: `'linear'` by default, `'nearest'` for pixel art, which
+  wants every texel whole — a store item gets the same from the texture class `nearest`. The
+  `extrude` stays under `'nearest'`, so the pictures are packed alike under either filter. The
+  constructor checks the value with the shape of the source (§8): the atlas is built in the load,
+  which cannot throw at the caller.
 - Each frame is prepared once, by `prepareLayerFrame()` (`artSources.ts`): the tex coords of the
   picture — inset by an inner padding (§4.1) —, the diagonal flip of the atlas frame, and the
   margins of the frame's box inside the box of the layer as fractions of it, never the margins of
@@ -961,7 +966,9 @@ All under the subject `StageArt` (or `StageArt "<name>"`), `new StageArt()`, `Ar
 `artTrack`, through `describeValue()`; a projection or a plane of the wrong kind through
 `describeThreeValue()` where it is a three.js object:
 
-- a source that is none of the shapes of §3.2, options that are no object or have a key no option
+- a source that is none of the shapes of §3.2 — a files source with a `filter` that is neither
+  `'linear'` nor `'nearest'` among them; from a promise it is a problem of the source (§3.8) —,
+  options that are no object or have a key no option
   has, a `name` that is no string, a `pxPerUnit` that is no finite number above 0, an `origin` or a
   `focus` that is no pair of finite numbers, a `compensateDepth` that is no boolean;
 - a `projection` that is no `IProjection`, a `plane` that is neither a `ProjectionPlane` nor one of
@@ -1057,7 +1064,8 @@ All three phases are built.
   lacks, the leases of a store item, two arts on one item —; following a store item through
   reloads; `dispose()`; planes, projections and depth — the compensation, a new `D`, the limit
   in front of the camera under `compensateDepth: true` and `false`, the setters —; a files source —
-  the names at once, one request per file with `%23`, the packing, the limit of `renderer`, a file
+  the names at once, one request per file with `%23`, the packing, the filter of the atlas, the
+  limit of `renderer`, a file
   that fails or lies on another canvas, `dispose()` during the load.
 - `src/stage-art/stageArtKind.spec.ts` — a kind per list of feature objects, and none kept beyond
   the life of its features.

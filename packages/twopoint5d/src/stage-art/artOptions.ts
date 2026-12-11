@@ -4,6 +4,7 @@ import type {SpriteFeature} from '../sprites/SpriteFeature.js';
 import type {FeatureSpritesMaterialParameters} from '../sprites/FeatureSprites/FeatureSpritesMaterial.js';
 import type {IProjection} from '../stage/IProjection.js';
 import {ProjectionPlane, type ProjectionPlaneDescription} from '../stage/ProjectionPlane.js';
+import type {DynamicAtlasFilter} from '../texture/DynamicAtlas.js';
 import {TextureAtlas} from '../texture/TextureAtlas.js';
 import {TextureStore} from '../texture/TextureStore.js';
 import {describeThreeValue} from '../utils/describeThreeValue.js';
@@ -29,12 +30,13 @@ import {
  * `files` lists full-canvas PNGs of a paint tool, one per layer, bottom first, under `baseUrl` —
  * the query of a url goes out with the request and is no part of the layer's name —, or `File`s —
  * dropped on a page, named by their `name` and never fetched —: the art loads, trims and packs them
- * itself. The art may be handed a promise of a source as well.
+ * itself, into an atlas it reads with `filter` — `'linear'` by default, `'nearest'` for pixel art,
+ * which wants every texel whole. The art may be handed a promise of a source as well.
  */
 export type StageArtSource =
   | {readonly store: TextureStore; readonly id: string; readonly layers?: readonly ArtLayerDef[]}
   | {readonly atlas: TextureAtlas<unknown>; readonly texture: Texture; readonly layers?: readonly ArtLayerDef[]}
-  | {readonly files: readonly (string | File)[]; readonly baseUrl?: string};
+  | {readonly files: readonly (string | File)[]; readonly baseUrl?: string; readonly filter?: DynamicAtlasFilter};
 
 /** A source of an atlas item of a store, with loose layers or without. */
 export type StoreSource = Extract<StageArtSource, {readonly store: TextureStore}>;
@@ -186,12 +188,13 @@ export const isAtlasSource = (source: unknown): source is AtlasSource =>
   isTexture(source['texture']) &&
   hasOnlyKeys(source, ['atlas', 'texture', 'layers']);
 
-/** Whether `source` is a list of layer files, each a url or a `File`, with an optional `baseUrl`. */
+/** Whether `source` is a list of layer files, each a url or a `File`, with an optional `baseUrl` and an optional `filter`. */
 export const isFilesSource = (source: unknown): source is FilesSource =>
   isRecord(source) &&
   isFileList(source['files']) &&
   (source['baseUrl'] === undefined || typeof source['baseUrl'] === 'string') &&
-  hasOnlyKeys(source, ['files', 'baseUrl']);
+  (source['filter'] === undefined || source['filter'] === 'linear' || source['filter'] === 'nearest') &&
+  hasOnlyKeys(source, ['files', 'baseUrl', 'filter']);
 
 /** The shape of `source`, `undefined` for none — an object with a key no shape has among them. */
 export function shapeOf(source: unknown): SourceShape | undefined {
@@ -204,7 +207,7 @@ export function shapeOf(source: unknown): SourceShape | undefined {
 
 /** The shapes of a source, as a message writes them. */
 export const SHAPES =
-  '{store, id} or {atlas, texture} — each with layers for loose layers —, {files, baseUrl} — each file a url or File, baseUrl optional —, or a promise of one';
+  "{store, id} or {atlas, texture} — each with layers for loose layers —, {files, baseUrl, filter} — each file a url or File, baseUrl optional, filter 'linear' or 'nearest' —, or a promise of one";
 
 // The options as they are now, in a copy of the art's own: the fields the art reads later and that are
 // objects of the caller — only, origin, focus and layers — copied as well, so that a later change to

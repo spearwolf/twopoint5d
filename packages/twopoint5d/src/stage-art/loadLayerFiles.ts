@@ -1,6 +1,6 @@
 import type {WebGPURenderer} from 'three/webgpu';
 
-import {DynamicAtlas, type DynamicAtlasSize, packsInto} from '../texture/DynamicAtlas.js';
+import {DynamicAtlas, type DynamicAtlasFilter, type DynamicAtlasSize, packsInto} from '../texture/DynamicAtlas.js';
 import {readMaxTextureSize} from '../texture/readMaxTextureSize.js';
 import {resolveRelativeUrl} from '../texture/resolveRelativeUrl.js';
 import {describeValue} from '../utils/describeValue.js';
@@ -10,7 +10,11 @@ import {trimLayerImage} from './trimLayerImage.js';
 
 /** The clear texels around each picture in the atlas of a files source (stage-art-layers.md §5.1). */
 export const FILES_ATLAS_PADDING = 2;
-/** How far the edge of each picture is repeated outwards there, for linear filtering. */
+/**
+ * How far the edge of each picture is repeated outwards there: linear filtering at the edge reads the
+ * picture and not its neighbourhood. An atlas read with `'nearest'` keeps it, so that the pictures
+ * are packed alike under either filter.
+ */
 export const FILES_ATLAS_EXTRUDE = 1;
 /** The largest size of that atlas while the limit of the renderer is not known. */
 export const FILES_ATLAS_MAX_SIZE = 4096;
@@ -59,7 +63,7 @@ export const messageOf = (error: unknown): string => (error instanceof Error ? e
  * the order of the list, the picture in each box cropped out and the bitmap of the whole file closed
  * at once — a file without a pixel and a pivot marker keep nothing but their box —; once every file
  * has landed or failed, the pictures are packed into a `DynamicAtlas` of the next power of two that
- * holds them and closed. {@link drop} gives the load up.
+ * holds them, read with the filter of the source, and closed. {@link drop} gives the load up.
  */
 export class LayerFilesLoad {
   readonly #abort = new AbortController();
@@ -81,7 +85,8 @@ export class LayerFilesLoad {
 
   /**
    * Loads `files`, a url under `baseUrl` and a `File` as it is, and packs them: the atlas up to the
-   * limit of the device of `renderer`, 4096 while it is not known. Answers `undefined` once dropped. A file that fails is a
+   * limit of the device of `renderer`, 4096 while it is not known, read with `filter` — linearly
+   * without one. Answers `undefined` once dropped. A file that fails is a
    * problem in its result; a set of pictures that does not fit into the largest atlas allowed is a
    * `refusal`, and nothing is packed.
    */
@@ -89,6 +94,7 @@ export class LayerFilesLoad {
     files: readonly (string | File)[],
     baseUrl: string | undefined,
     renderer: WebGPURenderer | undefined,
+    filter?: DynamicAtlasFilter,
   ): Promise<LayerFilesOutcome | undefined> {
     // a File is not fetched, so it has no url: its name stands in for it in the results
     const urls = files.map((file) => (typeof file === 'string' ? urlOfLayerFile(file, baseUrl) : file.name));
@@ -107,7 +113,7 @@ export class LayerFilesLoad {
     await Promise.all(Array.from({length: Math.min(FILES_DECODED_AT_ONCE, files.length)}, decodeNext));
     if (this.#dropped) return undefined;
     try {
-      return this.#pack(files, urls, decoded, renderer);
+      return this.#pack(files, urls, decoded, renderer, filter);
     } finally {
       for (const entry of decoded) if (typeof entry !== 'string') entry.picture?.close();
       this.#open.clear();
@@ -172,6 +178,7 @@ export class LayerFilesLoad {
     urls: readonly string[],
     decoded: readonly (Decoded | string)[],
     renderer: WebGPURenderer | undefined,
+    filter: DynamicAtlasFilter | undefined,
   ): LayerFilesOutcome {
     const results: LayerFileResult[] = [];
     let canvas: {width: number; height: number} | undefined;
@@ -233,7 +240,13 @@ export class LayerFilesLoad {
       };
     }
 
-    const atlas = new DynamicAtlas({width: size, height: size, padding: FILES_ATLAS_PADDING, extrude: FILES_ATLAS_EXTRUDE});
+    const atlas = new DynamicAtlas({
+      width: size,
+      height: size,
+      padding: FILES_ATLAS_PADDING,
+      extrude: FILES_ATLAS_EXTRUDE,
+      filter,
+    });
     try {
       for (const {index, name, picture, box} of toPack) {
         const frame = atlas.add(

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- add `filter` to the `files` source of a `StageArt`, `{files, baseUrl, filter}`: `'linear'` or `'nearest'`, the values of `DynamicAtlasOptions.filter`, for magnification and minification alike — the art reads the atlas it packs its layer files into with it, `'nearest'` for pixel art, which wants every texel whole, as the texture class `nearest` does for the texture of a store item; without it the atlas is read linearly, as before; `new StageArt()` refuses another value with a `TypeError` that names the art and the two, and a promise that resolves with such a source is a problem of the source (see "A scene out of layer PNGs" in `docs/stage-art.md`)
+
 ## [0.27.0] - 2026-12-11
 
 This release brings `ParticleEmitter`, CPU particles of one plain-data `ParticleDef` drawn in

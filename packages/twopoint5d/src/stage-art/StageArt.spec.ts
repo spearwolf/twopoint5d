@@ -3,6 +3,8 @@ import {
   CanvasTexture,
   Group,
   ImageLoader,
+  LinearFilter,
+  NearestFilter,
   PerspectiveCamera,
   Plane,
   Quaternion,
@@ -2075,6 +2077,45 @@ describe('a files source', () => {
     // five files decoded, four pictures cropped out of them
     expect(bitmaps).toHaveLength(9);
     for (const bitmap of bitmaps) expect(bitmap.close).toHaveBeenCalledOnce();
+  });
+
+  test("reads its atlas with the filter of the source: 'nearest' keeps every texel of pixel art whole", async () => {
+    serve(sceneFiles());
+    const art = new StageArt({files: SCENE_FILES, baseUrl: BASE, filter: 'nearest'});
+    await art.loaded;
+
+    expect(art.problems).toEqual([]);
+    const texture = art.mesh.getTexture('colorMap')!;
+    expect([texture.magFilter, texture.minFilter]).toEqual([NearestFilter, NearestFilter]);
+  });
+
+  test("reads its atlas linearly without a filter, and with 'linear'", async () => {
+    for (const filter of [undefined, 'linear'] as const) {
+      serve(sceneFiles());
+      const art = new StageArt({files: SCENE_FILES, baseUrl: BASE, filter});
+      await art.loaded;
+
+      const texture = art.mesh.getTexture('colorMap')!;
+      expect([texture.magFilter, texture.minFilter]).toEqual([LinearFilter, LinearFilter]);
+    }
+  });
+
+  test('refuses a filter that is neither of the two, and the message names the art and the two', () => {
+    expect(() => new StageArt({files: SCENE_FILES, filter: 'smooth'} as never, {name: 'shelf'})).toThrow(
+      /^StageArt "shelf": the source must be .*\{files, baseUrl, filter\} .*filter 'linear' or 'nearest'.*, got \{.*filter: "smooth"/,
+    );
+    expect(() => new StageArt({files: SCENE_FILES, filter: 'smooth'} as never)).toThrow(TypeError);
+  });
+
+  test('a promise of a files source with a filter that is neither of the two is a problem of the source', async () => {
+    silenceWarnings();
+    const {requests} = serve(sceneFiles());
+    const art = new StageArt(Promise.resolve({files: SCENE_FILES, baseUrl: BASE, filter: 'smooth'} as never));
+    await art.loaded;
+
+    expect(art.problems).toHaveLength(1);
+    expect(art.problems[0]!.reason).toMatch(/^the source the promise resolved with is none of the shapes/);
+    expect(requests).toEqual([]);
   });
 
   test('keeps of a file only the picture in its trimmed box: the bitmap of the file closed once it is cropped, nothing of an empty file or a pivot marker', async () => {

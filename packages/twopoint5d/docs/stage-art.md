@@ -146,6 +146,11 @@ without a `renderer` the atlas goes up to 4096 × 4096. The canvas is the size o
 layers know their names at once, from the list, and show their pictures once every file has arrived
 or failed.
 
+The art reads that atlas linearly, as painted art wants it. Pixel art wants every texel whole:
+`filter: 'nearest'` beside `files` — `{files, baseUrl, filter: 'nearest'}` — reads the atlas with
+nearest filtering, for magnification and minification alike, as the texture class `nearest` does
+for the texture of a store item.
+
 A file that does not load, is no image or has a size other than the first file that loaded leaves
 its layer without that picture — a layer of that file alone stays hidden, one of more frames shows
 the others — and goes into `art.problems` with its `url`; the rest of the scene goes on. Pictures
@@ -873,7 +878,7 @@ its anchor in its box, so a turn and a scale act about it.
 | `{store, id}` | loads the atlas and the texture of the item through `store.acquireAsync(id, ['atlas', 'texture'])`, then follows the item with `store.on()` until it is disposed: a sheet parsed again under the id reaches the running art ([reloading a sheet](#reloading-a-sheet-while-the-page-runs)), and `clearUnused()` leaves the item standing while an art draws it. Two arts on one item hold it once each |
 | `{atlas, texture}` | reads the atlas at once; both stay yours |
 | either with `layers: [...]` | reads loose layers: each `{name, frames?, pivot?, at?, depth?, order?, rest?, pxPerUnit?}` |
-| `{files, baseUrl?}` | takes a `File` as it is, decoded without a request and named by its `name` — a list may mix urls and `File`s, and `baseUrl` is for the urls —, and fetches each url under `baseUrl` — a `#` in its name sent as `%23`, which a server has to decode: the Vite dev server answers such a name with 404, so name a strip `steam.png`, `steam-1.png`, … there; the query of a url goes out with the request and is no part of the layer's name —, trims it and packs it into a `DynamicAtlas` of its own, with padding 2 and extrude 1, which it owns and disposes |
+| `{files, baseUrl?, filter?}` | takes a `File` as it is, decoded without a request and named by its `name` — a list may mix urls and `File`s, and `baseUrl` is for the urls —, and fetches each url under `baseUrl` — a `#` in its name sent as `%23`, which a server has to decode: the Vite dev server answers such a name with 404, so name a strip `steam.png`, `steam-1.png`, … there; the query of a url goes out with the request and is no part of the layer's name —, trims it and packs it into a `DynamicAtlas` of its own, with padding 2 and extrude 1, which it owns and disposes; it reads that atlas with `filter` — `'linear'` by default, `'nearest'` for pixel art — |
 | a promise of one | waits for it; a promise that rejects is a problem of the source |
 
 An atlas that `AsepriteJson.parse()` filled — the store's `'aseprite'` adapter calls it — is read as

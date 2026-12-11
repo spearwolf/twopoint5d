@@ -88,7 +88,8 @@ gets the lost context
 - A whole number of pixels per pixel of the art: a display `pixelZoom` rounds to whole device pixels
   by itself; a projection zoom needs `pixelSnap: true`.
 - Sprites and the camera on whole units, or on multiples of `1 / zoom` units under `pixelSnap`.
-- `nearest` filtering for every texture of the art; `antialias` stays off.
+- `nearest` filtering for every texture of the art — the texture class `nearest`, and
+  `filter: 'nearest'` beside the `files` of a `StageArt` —; `antialias` stays off.
 - Under `pixelSnap`, a buffer that reaches the screen one to one: no `maxPixelRatio` below the
   `devicePixelRatio` (`maxPixelRatio: 0` on a screen above a ratio of 2), no `resolutionScale`
   below `1`, no `adaptiveResolution` — every step of its scale would change the zoom mid-game.

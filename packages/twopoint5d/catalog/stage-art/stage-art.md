@@ -64,7 +64,7 @@ variants:
     description: "`{store, id}` of an item with `atlasAdapter: 'aseprite'`, the sheet exported split by layers: no layer named in the code."
     demo: stage-art-aseprite
   - name: Layer PNGs
-    description: "`{files, baseUrl}`, bottom first: the names give a depth (`wall@240.png`), a pivot (`coral.pivot.png`) and frames (`motes-1.png`), and the art packs the files into an atlas of its own."
+    description: "`{files, baseUrl}`, bottom first: the names give a depth (`wall@240.png`), a pivot (`coral.pivot.png`) and frames (`motes-1.png`), and the art packs the files into an atlas of its own, read linearly or, with `filter: 'nearest'` beside the files, as pixel art wants it."
     demo: stage-art-layer-files
   - name: Dropped files
     description: "`{files: [...event.dataTransfer.files]}`: a drop zone hands the `File`s of a drop to the art, which names each layer by `file.name` and decodes it in the browser — no server, no request."

@@ -199,13 +199,13 @@ export class ArtSourceLoad {
   // (stage-art-layers.md §4.2, §5.1). A set of pictures too large for one atlas fails the source as a
   // whole: the load cannot refuse it to the caller, so it is the problem of the source the refusal
   // would have been
-  async #loadFiles({files, baseUrl}: FilesSource): Promise<void> {
+  async #loadFiles({files, baseUrl, filter}: FilesSource): Promise<void> {
     // the list as it is now: for a source handed in directly this runs within the constructor of the
     // art, up to the await below, so a later change to the caller's list reaches no load
     const list = [...files];
     const load = new LayerFilesLoad();
     this.#filesLoad = load;
-    const outcome = await load.run(list, baseUrl, this.#options.renderer);
+    const outcome = await load.run(list, baseUrl, this.#options.renderer, filter);
     this.#filesLoad = undefined;
     // dropped by dispose(), which closed its bitmaps
     if (outcome === undefined) return;

@@ -25,9 +25,11 @@ it names `imageUrl`; `store.getAsync(id, ['atlas', 'texture'])` hands the values
 ([getting values out](https://twopoint5d.dev/docs/textures/#getting-values-out)).
 
 **Ask about every kind of art:** pixel art or painted? Pixel art takes the texture class `nearest`
-and a display `pixelZoom` or `pixelSnap`; a painted or photographed image `linear`. A colour map
-always names `srgb` — a store starts from no texture class, so name them in
-`defaultTextureClasses` ([texture classes](https://twopoint5d.dev/docs/textures/#texture-classes)).
+and a display `pixelZoom` or `pixelSnap`; a painted or photographed image `linear`. The layer
+files of a `StageArt` take no texture class — the art packs them into an atlas of its own —, so
+pixel art there names `filter: 'nearest'` beside `files`. A colour map always names `srgb` — a
+store starts from no texture class, so name them in `defaultTextureClasses`
+([texture classes](https://twopoint5d.dev/docs/textures/#texture-classes)).
 
 ## Single image
 
@@ -140,8 +142,8 @@ A scene cut into layers of its own, each one a separate image.
   ([which source](https://twopoint5d.dev/docs/stage-art/#which-source)): an Aseprite file exported
   split by layers (`{store, id}` of an item with `atlasAdapter: 'aseprite'` — no code describes a
   layer); the layers of any paint tool as one full-canvas PNG each (`{files, baseUrl}`, the files
-  listed bottom first); or those layers packed into a trimmed atlas (`{store, id}` with the stacking
-  order in `only`).
+  listed bottom first, with `filter: 'nearest'` for pixel art); or those layers packed into a
+  trimmed atlas (`{store, id}` with the stacking order in `only`).
 - **Taken by:** [stage art](https://twopoint5d.dev/atlas/stage-art/stage-art/) and its
   [tracks](https://twopoint5d.dev/atlas/stage-art/art-tracks/); on a `ParallaxProjection` the
   layers get depth.
