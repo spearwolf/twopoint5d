@@ -42,12 +42,12 @@
     "lookbook:generate-landing-stills": "pnpm nx run lookbook:build && node scripts/lookbook/generateLandingStills.mjs"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.8",
+    "@biomejs/biome": "2.6.10",
     "@types/node": "catalog:",
     "@types/semver": "^7.8.0",
     "@typescript/typescript6": "^6.0.2",
     "esbuild": "^0.28.2",
-    "nx": "24.0.6",
+    "nx": "24.1.1",
     "playwright": "catalog:",
     "rimraf": "catalog:",
     "semver": "^7.8.6",
