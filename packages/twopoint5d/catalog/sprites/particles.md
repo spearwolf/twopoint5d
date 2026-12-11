@@ -2,7 +2,7 @@
 id: particles
 title: Particles — breath, drips with a splash, sparks, snow
 topic: sprites
-since: unreleased
+since: 0.27.0
 exports: [ParticleEmitter, ParticleEmitterOptions, ParticleDef, ParticleRange, ParticleVec3, ParticleSpriteApi, capacityOf]
 builds: [demo-effects]
 demos: [particles]

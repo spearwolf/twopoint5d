@@ -2,7 +2,7 @@
 id: pick-targets
 title: Pick targets — what is under this point of the screen
 topic: stages
-since: unreleased
+since: 0.27.0
 exports: [PickRegistry, PickRegistryOptions, PickTargetOptions, PickTarget, PickHit, PickStage, PickScreenPoint, PickViewSize, PickBounds, ProjectedPickTarget, OnPickTargetsChanged, IPickTargetsChanged]
 builds: [adventure-escape-room, strategy-2-5d, menus-and-screens]
 demos: [pick-targets]

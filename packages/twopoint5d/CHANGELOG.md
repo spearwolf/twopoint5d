@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-11
+
+This release brings `ParticleEmitter`, CPU particles of one plain-data `ParticleDef` drawn in
+one `FeatureSprites`, `PickRegistry`, the answer to what lies under a point of the screen across
+the stages of a page, and a `StageDirector` that draws on demand — only the frames a change asks
+for —, with a verify mode that warns of a layer that changed unreported. `FramePacer#hold()`,
+`maxCapacity` of a growing sprite pool, the `pixelRatio` of a `Canvas2DStage` and `contentSerial`
+of a tile data provider join them. A listener that throws no longer keeps the listeners behind it
+from their frame, and many calls refuse input they took silently before; the Migration Guide at
+the end of this section walks a project through every break.
+
 ### Added
 
 - add `ParticleEmitter`, CPU particles of one `ParticleDef` drawn in one `FeatureSprites` the emitter owns as its only child, each lying in the plane of the view — upright in the plane of a 2D stage wherever it stands: a def is plain data — exactly one of `rate`, `puffs: {count, every}` and `burst: {count, seconds, delay}`, with `life`, `size`, `grow`, `area`, `velocity`, `spread`, `gravity`, `spin`, `opacity`, `fade`, `tint`, `frame` or `frames` and `fps` of an atlas, and `splash: {drop, count, size, life, speed, frame}` for droplets where a particle has fallen its drop along the gravity —, a range is `[min, max]` or one number; `hold(on)` emits a rate and puffs while the condition holds and fires a burst on its change from `false` to `true`, but not on its first report, `fire()` starts a burst at once; `step(deltaSeconds, camera?)` ages, moves, births and writes the particles, back to front as the camera sees them, and answers a `Motion` — `'steady'` while particles are alive, `true` as the last goes —, `busy` says whether anything is alive or about to come, `alive` counts them, `share` thins the emission for reduced motion without going to none, `origin` births them at the world position of a node, `seed` makes the draws repeatable, `clearParticles()` takes every particle; the mesh holds `capacityOf(def)` particles and a birth beyond it is dropped with one warning; a def or an option it cannot take is refused with a `TypeError` or a `RangeError` naming the field; `step()`, `hold()`, `fire()` and `share` allocate nothing (see "Particles" in `docs/sprites.md`)
