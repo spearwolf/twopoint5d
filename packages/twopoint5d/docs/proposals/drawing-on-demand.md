@@ -12,8 +12,9 @@ demand", the cheat sheet "Drawing on demand" and the reference "The steady strid
 browser tests `packages/twopoint5d-testing/test/display-drawing-on-demand.test.js` and
 `packages/twopoint5d-testing/test/stage-director-drawing-on-demand.test.js`. Phases B to D (§7 to
 §9) were the binding spec of the work on [issue #59](https://github.com/spearwolf/twopoint5d/issues/59);
-the tests that hold them are listed in §11.4 to §11.6. Open on devices: Safari on macOS and iOS
-(§2, §14), and Firefox and WebKit under WebGPU. From
+the tests that hold them are listed in §11.4 to §11.6. Checked by hand: Safari on macOS under
+WebGPU and WebGL 2, and Safari on the iPhone in the iOS simulator under WebGL 2 (§2); open: Safari
+on a device with iOS, WebGPU there, and Firefox under WebGPU (§14). From
 [issue #52](https://github.com/spearwolf/twopoint5d/issues/52), which splits into
 [#58](https://github.com/spearwolf/twopoint5d/issues/58) (phase A) and
 [#59](https://github.com/spearwolf/twopoint5d/issues/59) (phases B to D).
@@ -65,7 +66,28 @@ screenshot; after a change and an `invalidate()`, it shows the same as a display
 frame; after a resize it shows the picture again. The test passes under the four launchers of the
 browser tests — Chromium under WebGPU and under WebGL 2, Firefox under WebGL 2 and Playwright's
 WebKit under WebGL 2, all headless on Linux. Not held by a test: Safari on macOS and on iOS, and
-Firefox and WebKit under WebGPU, which the launchers do not offer; §14 keeps them open.
+Firefox and WebKit under WebGPU, which the launchers do not offer.
+
+Safari was checked by hand instead, on 2026-12-11: the set-up of the test on a page of its own,
+the same four cases, and a counter the page wrote into the DOM with every frame, so the compositor
+went on composing the page while the canvas presented nothing.
+
+- **Safari on macOS** — Safari Technology Preview 27.0 on macOS 26.7.1, an Apple M1, at a device
+  pixel ratio of 2 — keeps the picture under WebGPU and under WebGL 2 without
+  `preserveDrawingBuffer`: it still stood after more than 3000 frames that drew nothing under
+  WebGPU and after more than 900 under WebGL 2, the change nobody reported did not reach it, a
+  change with an `invalidate()` drew one frame and showed, pixel for pixel, the picture of a
+  display that draws every frame, and a resize drew one frame without a report. Read from the
+  screenshots of `safaridriver`; a capture of the screen itself was not to be had, so the control
+  case stands for the screenshot showing the canvas.
+- **Safari on the iPhone** — an iPhone 17 under iOS 27.0 in the iOS simulator, at a device pixel
+  ratio of 3 — passes the same four cases under WebGL 2, read from screenshots of the simulated
+  screen. The simulator hands out no WebGPU adapter — `requestAdapter()` answers `null` — and
+  three falls back to WebGL 2 there, so it says nothing about WebGPU on an iPhone.
+
+WebGPU needs a secure context, which a page served over plain HTTP under a host name of the
+network is not: the page reached both Safaris as `localhost`, through a reverse tunnel of SSH
+(`ssh -R`) from the Mac to the dev server. §14 keeps what is still open.
 
 ## 3. The frame-step contract
 
@@ -902,5 +924,10 @@ Phases B to D add to it:
 
 ## 14. Open questions
 
-- **Safari.** Canvas retention on macOS and iOS Safari is not checked on a device (§2).
-- **Firefox and WebKit under WebGPU**, once a launcher of the browser tests offers them.
+- **Safari on a device with iOS.** Canvas retention is checked by hand in Safari on macOS and in
+  the iOS simulator (§2), not on an iPhone or an iPad, and not under WebGPU there, which the
+  simulator does not offer. The check on macOS ran in Safari Technology Preview, not in the Safari
+  of a release.
+- **Firefox and WebKit under WebGPU as a test**, once a launcher of the browser tests offers them.
+  WebKit under WebGPU is checked by hand on macOS (§2); Firefox under WebGPU is not checked at
+  all.
