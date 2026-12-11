@@ -220,11 +220,11 @@ export async function mount(box: HTMLElement, env: SceneEnv): Promise<SceneHandl
     );
 
     // the three layer PNGs, back to front, each at its depth behind the front plane, drawn small by
-    // the perspective rather than compensated
+    // the perspective rather than compensated; pixel art, so their atlas keeps every texel whole
     const backLayers = LAYERS.slice(0, -1);
     const layers = parts.keep(
       new StageArt(
-        {files: backLayers.map(({file}) => file), baseUrl: BASE_URL},
+        {files: backLayers.map(({file}) => file), baseUrl: BASE_URL, filter: 'nearest'},
         {
           name: 'layer stack',
           projection,
@@ -285,14 +285,6 @@ export async function mount(box: HTMLElement, env: SceneEnv): Promise<SceneHandl
     const problems = [...layers.problems, ...critter.problems];
     if (problems.length > 0) {
       throw new Error(`${SUBJECT}: the art did not load: ${problems.map(({reason}) => reason).join('; ')}`);
-    }
-
-    // a files art packs its layers into an atlas read linearly; pixel art wants every texel whole
-    const layersMap = layers.mesh.getTexture('colorMap');
-    if (layersMap) {
-      layersMap.magFilter = NearestFilter;
-      layersMap.minFilter = NearestFilter;
-      layersMap.needsUpdate = true;
     }
 
     // --- the labels -------------------------------------------------------------------------------
