@@ -15,6 +15,91 @@
     "period": 256,
     "runner": 98
   },
+  "floorLight": {
+    "length": 1600,
+    "size": {
+      "w": 1104,
+      "h": 1608
+    },
+    "strip": {
+      "w": 180,
+      "h": 800
+    },
+    "strips": [
+      {
+        "name": "sconce-0",
+        "x": 2,
+        "y": 2,
+        "scale": 0.06469
+      },
+      {
+        "name": "sconce-1",
+        "x": 186,
+        "y": 2,
+        "scale": 0.06411
+      },
+      {
+        "name": "sconce-2",
+        "x": 370,
+        "y": 2,
+        "scale": 0.06296
+      },
+      {
+        "name": "sconce-3",
+        "x": 554,
+        "y": 2,
+        "scale": 0.06314
+      },
+      {
+        "name": "sconce-4",
+        "x": 738,
+        "y": 2,
+        "scale": 0.06397
+      },
+      {
+        "name": "sconce-5",
+        "x": 922,
+        "y": 2,
+        "scale": 0.06413
+      },
+      {
+        "name": "sconce-6",
+        "x": 2,
+        "y": 806,
+        "scale": 0.06374
+      },
+      {
+        "name": "sconce-7",
+        "x": 186,
+        "y": 806,
+        "scale": 0.06484
+      },
+      {
+        "name": "sconce-8",
+        "x": 370,
+        "y": 806,
+        "scale": 0.06311
+      },
+      {
+        "name": "sconce-9",
+        "x": 554,
+        "y": 806,
+        "scale": 0.06381
+      },
+      {
+        "name": "picture-lamp",
+        "x": 738,
+        "y": 806,
+        "scale": 0.129
+      },
+      {
+        "name": "door",
+        "x": 922,
+        "y": 806,
+        "scale": 1.2
+      }
+    ]
+  },
   "door": {
     "w": 132,
     "h": 300,

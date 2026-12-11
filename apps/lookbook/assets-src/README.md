@@ -20,13 +20,13 @@ wrote with Biome (the repo's lint holds every JSON file to it). The outputs are 
 build or check of the repo runs the generators, so a change to an asset is a commit of the
 generator and its output together. The output is the same, byte for byte, on every run with the
 same versions of Node, sharp, Blender and Aseprite — save where Cycles renders or bakes on a GPU, which
-schedules its samples a little differently each time: `matte-3d` of `stage-masks`, the two
+schedules its samples a little differently each time: `matte-3d` and `portal` of `stage-masks`, the two
 `camera-rig-*` scenes, `stage-art-machine`, `stage-art-depth`, `stage-art-layer-files`, `particles` and `pick-targets` come out the same picture, not
 the same bytes, and their sections say by how much.
 
 Requirements: Node (the repo's), `sharp` (a devDependency of the lookbook) to decode the
 committed raw images and to resize, and for `boomer-shooter-corridor`, `stage-masks` (its
-`matte-3d`), `camera-rig-two-rooms`, `camera-rig-into-the-map`, `stage-art-machine`, `stage-art-depth`, `stage-art-layer-files`, `particles` and `pick-targets` Blender on the PATH (tested with 5.2 LTS and 5.3, falls
+`matte-3d` and `portal`), `camera-rig-two-rooms`, `camera-rig-into-the-map`, `stage-art-machine`, `stage-art-depth`, `stage-art-layer-files`, `particles` and `pick-targets` Blender on the PATH (tested with 5.2 LTS and 5.3, falls
 back to `/usr/bin/blender`), run headless with `-b --factory-startup`; for `stage-art-aseprite`,
 `stage-art-depth` and `landing` Aseprite — the binary `ASEPRITE` names, else `aseprite` on the PATH (tested with 1.3.17.2), run
 headless with `-b`. No
@@ -642,24 +642,52 @@ this holds from 4:3 to 21:9 and in portrait.
 
 "The Painting in the Hallway", the art of the demo `stage-masks-portal`, from
 `stage-masks/portal/portal.mjs` with `kit.mjs` (the numbers of the hallway, a tiling value noise,
-the float image), `hall.mjs` (wall, floor, doors, frame) and `sprites.mjs` (the atlas). The hallway
+the float image), `hall.mjs` (wall, floor, doors, frame), `sprites.mjs` (the atlas) and `light.mjs`
+with `blender_hallway.py` (the light on the floor). The hallway
 is a box in units of the stage — x across (±180), y up (floor −200, ceiling 220), z along the
-hallway — and the demo builds it from planes and lights it per pixel by its sconces, so the wall,
-the floor and the doors are unlit albedo. The patterns are worked out per pixel, 2 × 2 samples per
+hallway — and the demo builds it from planes, so the wall, the floor and the doors are unlit
+albedo: the demo lights the walls, the ceiling and the doors per pixel by its sconces, and the
+floor by `floor-light.webp`. The patterns are worked out per pixel, 2 × 2 samples per
 texel, over SVG rasterised by sharp's librsvg; the frame is a height field shaded in JavaScript. No
 font is used: the door numbers are strokes of the spotlight's stroke font. The sky, the ridges, the
 heath and the mist of the moor in the painting are no asset: the demo works them out per pixel at
 run time.
 
+The light on the floor is not worked out but **baked**: Blender builds the hallway as a real room at
+a centimetre per unit — the floor, the walls with a skirting, a dado rail and a cornice in relief,
+the ceiling, the far wall with the gilt frame and a brass picture lamp whose hood opens towards the
+canvas, the three doors in their architraves, the ten sconces on brass arms, each a tulip of
+glowing frosted glass in a cup — wearing `wall.webp`, `floor.webp` and `doors.webp`, so the walls
+throw back light of their own colour. Cycles then bakes the diffuse light on the floor, direct and
+indirect and without the floor's own colour, once for every lamp alone (4096 samples a texel, no
+denoiser), so the demo can weigh each strip by the power its lamp has this frame and a lamp that
+flickers takes its own light with it. The numbers of the scene — where the lamps and the doors
+are — come from `kit.mjs` and are the ones `PaintingHallway.ts` places them by; whoever moves a
+lamp there moves it here and bakes again. Nothing that stands on the floor stands out more than 0.8
+units from the plane of its wall, where the demo draws it: the first texel of the light would lie
+under it. `light.mjs` packs the bakes as the strips of one atlas, each over its own peak, and writes
+the level each is given back with into `layout.json`: the sconces as baked, which lights the floor on
+average as much as the light the demo worked out before (0.2 in the red with all ten at full
+power), the picture lamp three times, the light under the door at 0.15 and cut off at 8 before
+that — next to the slit it is a thousand times what it is two steps into the hallway. Cycles bakes
+on a GPU when it finds one and on the CPU otherwise, with a fixed seed. As with `matte-3d`, a GPU
+bake is the same picture, not the same bytes: two bakes differed in 9 % of the channel values of
+the atlas, by 0.12 of 255 on average and by 10 at most, and gave the same `layout.json`. The bakes
+land in `stage-masks/portal/.render-cache/` (ignored by git), and `--skip-render` reuses them.
+`blender -b --factory-startup --python blender_hallway.py -- .render-cache --view` in
+`stage-masks/portal/` also renders `view.png`, the hallway with every lamp lit as the demo's camera
+sees it, for tuning the scene.
+
 | file | size | what |
 | --- | --- | --- |
 | `wall.webp` | 512 × 1680, opaque | one strip of the side walls, 128 units along the hallway × 420 high at 4 texels per unit, the floor at the bottom, repeating along u: a walnut skirting (to y = −186), wainscot with one raised panel per repeat (to −66), a dado rail (to −56), flocked damask in bruise violet on a sheen ground in a half-drop repeat of 64 × 96 units with a seam every 64 and a water stain with tide lines running down from the cornice, mould near the rail, and a plaster cornice with dentils (from 186). Loaded with `RepeatWrapping` along u |
 | `floor.webp` | 1440 × 1024, opaque | the floor across the whole width (x ±180) and 256 units along the hallway at 4 texels per unit, repeating along v: oak boards 14 units wide with a butt joint each, dust against the skirting; a runner (x ±98) with a black, navy and ochre border carrying a running key, an oxblood field with a navy medallion every 128 units and small crosses between, worn pale and threadbare down its middle. Loaded with `RepeatWrapping` along v |
+| `floor-light.webp` | 1104 × 1608, opaque | the baked light of the floor, twelve strips of 180 × 800 texels in two rows of six, 2 texels of its own edge round each: `sconce-0` … `sconce-9` (as the demo counts its sconces: even on the left wall, odd on the right, two by two away from the far wall), `picture-lamp` and `door` (the light that comes out under the lit door, `door-17` on the right wall). A strip is the floor seen from above at 0.5 texels per unit: x across the whole width from left to right, the far wall at the top, 1600 units towards the viewer; beyond that the last row holds. sRGB, and times its `scale` it is the light the albedo of the floor is multiplied with. Loaded upright (`flipY = false`), `linear` and without mipmaps, which would run the strips into each other |
 | `doors.webp` | 1064 × 1200, alpha | two doors with their architrave, 132 × 300 units each at 4 texels per unit, side by side 8 pixels apart (`door-13`, `door-17` in `layout.json`): a six-panel mahogany slab, a brass knob, escutcheon and keyhole, a brass number plate on the middle rail; the second has three groups of pale scratches low on the slab |
 | `frame.webp` | 1180 × 1480, straight alpha | the gilt frame of the portrait, 236 × 296 units at 5 texels per unit: a carved moulding 38 units wide (an outer roll, a torus of acanthus, a cove, egg and dart, an ogee, an inner bead) round a hammered gilt spandrel and the oval sight of the canvas, `rx` 72 × `ry` 100 units — **clear**, anti-aliased, the demo's mask lies exactly there. Shaded from its own relief by a lamp above it, grime in the hollows, red bole where the gilding wore off the high points, a few chips down to the gesso |
 | `sprites.png` | 2048 × 838, straight alpha | the atlas, TexturePacker hash in `sprites.json`, untrimmed, 6 px apart, loaded upright (`flipY = false`), each frame at the texels per unit given here: `sconce` (48 × 64 units, 4 — a brass wall sconce in profile, the wall at its left edge, a tulip of frosted glass), `picture-lamp` (130 × 44, 5 — the brass picture light over the portrait), `glow` (64 × 64, 1 — a soft white glow for additive tints); for the moor, lit by the moon from the upper left: `house` (300 × 234, 2 — a stone farmhouse with a slate roof and a chimney, a lean-to, five windows of which the lower left is lit with someone standing in it, a broken fence; its foot fades out), `walker` (34 × 84, 4 — a thin figure in a long coat, arms hanging, a pale face with two hollows), `tree` (260 × 300, 2 — a dead hawthorn bent by the wind), `stone-a` (40 × 92, 3), `stone-b` (58 × 62, 3 — standing stones with lichen), `heather-a` … `heather-c` (90 × 36, 4) |
 | `sprites.json` | | the frames of `sprites.png` |
-| `layout.json` | | `hall` (`floor`, `ceiling`, `halfWidth`), `wall` (the heights of its parts and its `period`), `floor` (`period`, `runner`), `door` (`w`, `h` in units and the pixel rectangles of its two `frames`), `frame` (`hw`, `hh`, `moulding`, `rx`, `ry`), `texelsPerUnit` of each image, and `sprites`: the size in units of every frame of the atlas |
+| `layout.json` | | `hall` (`floor`, `ceiling`, `halfWidth`), `wall` (the heights of its parts and its `period`), `floor` (`period`, `runner`), `floorLight` (`length`, how far the light reaches from the far wall in units; `size`, of the atlas, and `strip`, of one strip, in texels; `strips`, in the order above: `name`, `x` and `y` of its top left texel in the atlas, `scale`), `door` (`w`, `h` in units and the pixel rectangles of its two `frames`), `frame` (`hw`, `hh`, `moulding`, `rx`, `ry`), `texelsPerUnit` of each image, and `sprites`: the size in units of every frame of the atlas |
 
 ### resolution
 

@@ -2,7 +2,8 @@
 // rail, flocked damask, cornice) that repeats along the hallway, a strip of its floor (oak boards
 // and a worn runner) that repeats as well, two doors, and the gilt frame of the portrait whose
 // canvas is the portal. Every image is unlit albedo but for the frame, whose relief is shaded by
-// the picture lamp above it: the demo lights the rest per pixel by its sconces.
+// the picture lamp above it: the demo lights the rest by its sconces — per pixel, and the floor by
+// the light `light.mjs` bakes.
 import {Rng} from '../../lib/image.mjs';
 import {
   blurFilter,

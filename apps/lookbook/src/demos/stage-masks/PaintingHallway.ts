@@ -47,7 +47,7 @@ import {
 } from 'three/webgpu';
 import assetsUrl from '~demos/utils/assetsUrl';
 import {atlasFrame} from '~demos/utils/atlasFrame';
-import {jsonNumber, jsonObject, jsonRecord} from '~demos/utils/checkJson';
+import {jsonList, jsonNumber, jsonObject, jsonRecord, jsonString} from '~demos/utils/checkJson';
 import {fetchJson} from '~demos/utils/fetchAsset';
 import {setMirroredFrame} from './helpers';
 
@@ -103,9 +103,21 @@ const DOORS = [
 ] as const;
 /** the door whose room is lit: a line of light under it, and something that walks in there */
 const LIT_DOOR = 1;
+/** how wide that line is: the door (132 units, `door.w` of the layout) less its two stiles */
+const UNDER_DOOR_WIDTH = 92;
 
 interface LayoutJson {
   door: {w: number; h: number; frames: Record<string, {x: number; y: number; w: number; h: number}>};
+  /**
+   * The baked light of the floor: how far it reaches from the far wall, in units; the size of its
+   * atlas and of one strip, in texels; and where each strip lies, with what its texels are times.
+   */
+  floorLight: {
+    length: number;
+    size: {w: number; h: number};
+    strip: {w: number; h: number};
+    strips: {name: string; x: number; y: number; scale: number}[];
+  };
   sprites: Record<string, {w: number; h: number}>;
 }
 
@@ -116,6 +128,12 @@ const checkLayoutJson = jsonObject<LayoutJson>({
     h: jsonNumber,
     frames: jsonRecord(jsonObject({x: jsonNumber, y: jsonNumber, w: jsonNumber, h: jsonNumber})),
   }),
+  floorLight: jsonObject({
+    length: jsonNumber,
+    size: checkSize,
+    strip: checkSize,
+    strips: jsonList(jsonObject({name: jsonString, x: jsonNumber, y: jsonNumber, scale: jsonNumber})),
+  }),
   sprites: jsonRecord(checkSize),
 });
 
@@ -124,6 +142,8 @@ export interface PortalAssets {
   store: TextureStore;
   wall: Texture;
   floor: Texture;
+  /** the baked light of the floor, a strip per lamp */
+  floorLight: Texture;
   doors: Texture;
   frame: Texture;
   sprites: Texture;
@@ -138,6 +158,9 @@ const catalog: TextureStoreData = {
     // the walls and the floor repeat along the hallway, which runs along their u (walls) and v (floor)
     wall: {imageUrl: 'wall.webp', texture: ['repeat-s']},
     floor: {imageUrl: 'floor.webp', texture: ['repeat-t']},
+    // an atlas of strips read by their texels: upright, and without mipmaps, which would run the
+    // strips into each other where the floor recedes
+    floorLight: {imageUrl: 'floor-light.webp', texture: ['linear', 'no-mipmaps', 'no-anisotropy', 'no-flipy']},
     doors: {imageUrl: 'doors.webp'},
     frame: {imageUrl: 'frame.webp'},
     // the frames of an atlas count t from the top: it is read upright
@@ -153,15 +176,16 @@ export async function loadPortalAssets(renderer: WebGPURenderer): Promise<Portal
   const store = new TextureStore(renderer);
   try {
     store.parse(catalog, {baseUrl: assetsUrl(`${DIR}/`)});
-    const [wall, floor, doors, frame, [atlas, sprites], layout] = await Promise.all([
+    const [wall, floor, floorLight, doors, frame, [atlas, sprites], layout] = await Promise.all([
       store.getAsync('wall', 'texture'),
       store.getAsync('floor', 'texture'),
+      store.getAsync('floorLight', 'texture'),
       store.getAsync('doors', 'texture'),
       store.getAsync('frame', 'texture'),
       store.getAsync('sprites', ['atlas', 'texture']),
       fetchJson('PaintingHallway', assetsUrl(`${DIR}/layout.json`), checkLayoutJson),
     ]);
-    return {store, wall, floor, doors, frame, sprites, atlas, layout};
+    return {store, wall, floor, floorLight, doors, frame, sprites, atlas, layout};
   } catch (error) {
     store.dispose();
     throw error;
@@ -336,13 +360,17 @@ export class PortalState {
   }
 }
 
+/** the little light that is everywhere, and the dark that grows with the distance from the camera */
+const AMBIENT = vec3(0.012, 0.01, 0.016);
+const hallFog = (p: Node<'vec3'>): Node<'float'> => exp(length(p.sub(cameraPosition)).div(-1500));
+
 /**
  * The light of the hallway at `p`, on a surface facing `normal`: the ten sconces down the walls and
  * the picture lamp over the portrait, a little ambient, and the dark that grows with the distance
  * from the camera. Worked out per pixel; the powers are uniforms the state sets every frame.
  */
 function hallLight(state: PortalState, p: Node<'vec3'>, normal: Node<'vec3'>): Node<'vec3'> {
-  let sum: Node<'vec3'> = vec3(0.012, 0.01, 0.016);
+  let sum: Node<'vec3'> = AMBIENT;
   for (let i = 0; i < state.lampPower.length; i++) {
     const side = i % 2 === 0 ? -1 : 1;
     const k = Math.floor(i / 2);
@@ -366,8 +394,57 @@ function hallLight(state: PortalState, p: Node<'vec3'>, normal: Node<'vec3'>): N
     .mul(3.2)
     .div(d2.div(150 * 150).add(1));
   sum = sum.add(PICTURE_LAMP_COLOR.mul(lamp));
-  const fog = exp(length(p.sub(cameraPosition)).div(-1500));
-  return sum.mul(fog);
+  return sum.mul(hallFog(p));
+}
+
+/**
+ * The feet that pass behind the lit door, 0 … 1, at `along` its width (0 … 1): they darken the
+ * line of light under the door and the light it throws on the floor alike.
+ */
+const feetBehindDoor = (state: PortalState, along: Node<'float'>): Node<'float'> =>
+  smoothstep(0.55, 0.75, mx_noise_float(vec3(along.mul(3).sub(state.timeNode.mul(0.25)), 0.5, state.timeNode.mul(0.05))));
+
+/**
+ * The light of the hallway on its floor at `p`. Not worked out but baked: Blender built the hallway
+ * as a room and Cycles lit its floor by each lamp alone (`assets-src/stage-masks/portal/light.mjs`),
+ * so the floor has the pools of the sconces, the shadows of their arms, the dark along the skirting
+ * and the light that comes out under the lit door. The atlas holds one strip per lamp — the sconces
+ * as {@link PortalState.lampPower} counts them, the picture lamp, the door — and each is weighed
+ * here by the power of its lamp this frame, so a lamp that flickers takes its own light with it.
+ * The strips lie on the floor from the far wall on and move with the portal depth, as the lamps do.
+ */
+function floorLight(state: PortalState, assets: PortalAssets, p: Node<'vec3'>): Node<'vec3'> {
+  const {length: reach, size, strip, strips} = assets.layout.floorLight;
+  const lamps = state.lampPower.length;
+  if (strips.length !== lamps + 2) {
+    throw new Error(`PaintingHallway: the light of the floor has ${strips.length} strips, the hallway ${lamps + 2} lamps`);
+  }
+  // where p lies in a strip, in texels from its top left: across the hallway, and from the far wall
+  // towards the viewer; held half a texel inside, so no sample reaches the strip beside it
+  const tx = clamp(p.x.add(HALL.halfWidth).mul(strip.w / (HALL.halfWidth * 2)), 0.5, strip.w - 0.5);
+  const fromFarWall = p.z.sub(state.portalZNode);
+  const ty = clamp(fromFarWall.mul(strip.h / reach), 0.5, strip.h - 0.5);
+  const baked = (index: number): Node<'vec3'> => {
+    const {x, y, scale} = strips[index]!;
+    return texture(assets.floorLight, vec2(tx.add(x).div(size.w), ty.add(y).div(size.h))).rgb.mul(scale);
+  };
+  let sum: Node<'vec3'> = AMBIENT;
+  for (let i = 0; i < lamps; i++) {
+    sum = sum.add(baked(i).mul((state.lampPower[i] as UniformNode<'float', number>).div(LAMP_POWER)));
+  }
+  sum = sum.add(baked(lamps).mul(state.pictureLampPower));
+  // the light under the door: the feet in the room stand in it, each over its stretch of the door
+  const lit = DOORS[LIT_DOOR];
+  const alongDoor = clamp(
+    fromFarWall
+      .sub(lit.z)
+      .mul(-lit.side / UNDER_DOOR_WIDTH)
+      .add(0.5),
+    0,
+    1,
+  );
+  sum = sum.add(baked(lamps + 1).mul(float(1).sub(feetBehindDoor(state, alongDoor).mul(0.9))));
+  return sum.mul(hallFog(p));
 }
 
 /** A material that shows `albedo` lit by the hallway, for a surface facing `normal`. */
@@ -419,10 +496,9 @@ export class Hallway {
 
     // the floor: boards and the runner, repeating along the hallway
     const floorUv = vec2(p.x.add(HALL.halfWidth).div(width), p.z.div(FLOOR_PERIOD));
-    const floor = new Mesh(
-      new PlaneGeometry(width, hallLength),
-      litMaterial(state, texture(assets.floor, floorUv).rgb, [0, 1, 0]),
-    );
+    const floorMaterial = new MeshBasicNodeMaterial();
+    floorMaterial.colorNode = vec4(texture(assets.floor, floorUv).rgb.mul(floorLight(state, assets, p)), 1);
+    const floor = new Mesh(new PlaneGeometry(width, hallLength), floorMaterial);
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(0, HALL.floor, midZ);
     floor.name = 'floor';
@@ -524,19 +600,15 @@ export class Hallway {
 
     // a line of warm light under the lit door, and feet that pass in the room behind it
     const lit = DOORS[LIT_DOOR];
-    const along = positionLocal.x.div(doorW - 40).add(0.5);
+    const along = positionLocal.x.div(UNDER_DOOR_WIDTH).add(0.5);
     const across = positionLocal.y.div(5);
-    const feet = smoothstep(
-      0.55,
-      0.75,
-      mx_noise_float(vec3(along.mul(3).sub(state.timeNode.mul(0.25)), 0.5, state.timeNode.mul(0.05))),
-    );
+    const feet = feetBehindDoor(state, along);
     const line = exp(across.mul(across).mul(-9))
       .mul(smoothstep(0, 0.12, along))
       .mul(smoothstep(0, 0.12, float(1).sub(along)));
     const underMaterial = new MeshBasicNodeMaterial({transparent: true, depthWrite: false, blending: AdditiveBlending});
     underMaterial.colorNode = vec4(vec3(1, 0.55, 0.22).mul(line.mul(float(1).sub(feet.mul(0.9))).mul(0.18)), 1);
-    this.#underDoor = new Mesh(new PlaneGeometry(doorW - 40, 10), underMaterial);
+    this.#underDoor = new Mesh(new PlaneGeometry(UNDER_DOOR_WIDTH, 10), underMaterial);
     this.#underDoor.rotation.x = -Math.PI / 2;
     this.#underDoor.rotation.z = lit.side < 0 ? -Math.PI / 2 : Math.PI / 2;
     this.#underDoor.renderOrder = 3;

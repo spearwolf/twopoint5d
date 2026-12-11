@@ -25,6 +25,23 @@ export const DOOR = {w: 132, h: 300};
 /** texels per unit of each image */
 export const TX = {wall: 4, floor: 4, door: 4, frame: 5};
 
+// What stands and hangs in the hallway. The demo places these itself (`PaintingHallway.ts` holds the
+// same numbers); they are here because the light of the floor is baked from them.
+/** The middle of the canvas on the far wall, and the z of that wall where the demo starts. */
+export const PORTAL = {x: 0, y: 30, z: 50};
+/** The sconces: so many down each wall, the first this far in front of the far wall, their middle at `y`. */
+export const LAMPS = {perSide: 5, first: 170, spacing: 300, y: 64};
+/** The doors: which frame, which wall (−1 left, 1 right), how far in front of the far wall. */
+export const DOORS = [
+  {frame: 'door-13', side: -1, z: 330},
+  {frame: 'door-17', side: 1, z: 630},
+  {frame: 'door-13', side: 1, z: 1230},
+];
+/** the door of `DOORS` whose room is lit: light comes out under it */
+export const LIT_DOOR = 1;
+/** The baked light of the floor: how far it reaches from the far wall, and its texels per unit. */
+export const FLOOR_LIGHT = {length: 1600, texelsPerUnit: 0.5};
+
 /** @param {number} a @param {number} b @param {number} t */
 const mix = (a, b, t) => a + (b - a) * t;
 

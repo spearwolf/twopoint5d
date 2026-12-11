@@ -31,6 +31,6 @@ export async function generate(out, opts = {}) {
   await heatHaze(out);
   await matte3d(out, opts);
   await flashlight(out);
-  await portal(out);
+  await portal(out, opts);
   await resolution(out);
 }

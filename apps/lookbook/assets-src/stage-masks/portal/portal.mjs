@@ -1,25 +1,36 @@
 // stage-masks/portal: "The Painting in the Hallway" — the hallway of a manor at night (a strip of
-// its wall, a strip of its floor, two doors, the gilt frame of the portrait at its end) and the
+// its wall, a strip of its floor, two doors, the gilt frame of the portrait at its end, the light of
+// its lamps on the floor, baked by Blender) and the
 // sprites of the hallway and of the moor inside the painting. The sky, the hills, the ground and the
 // mist of the moor are the demo's, worked out per pixel at run time. README.md documents every file.
 import {texturePackerHash} from '../../lib/formats.mjs';
 import {check} from '../../lib/output.mjs';
 import {renderDoors, renderFloor, renderFrame, renderWall} from './hall.mjs';
 import {DOOR, encodeWebpRGB, encodeWebpRGBA, FLOOR_PERIOD, FRAME, HALL, RUNNER, TX, WALL, WALL_PERIOD} from './kit.mjs';
+import {renderFloorLight} from './light.mjs';
 import {renderSprites} from './sprites.mjs';
 
 /** @typedef {import('../../lib/output.mjs').Output} Output */
 
 const DIR = 'portal';
 
-/** @param {Output} out */
-export async function generate(out) {
+/**
+ * @param {Output} out
+ * @param {{skipRender?: boolean}} [opts] `--skip-render` reuses the light Blender baked last
+ */
+export async function generate(out, opts = {}) {
   const wall = await renderWall();
-  out.bytes(`${DIR}/wall.webp`, await encodeWebpRGB(wall.img, wall.w, wall.h));
+  const wallWebp = await encodeWebpRGB(wall.img, wall.w, wall.h);
+  out.bytes(`${DIR}/wall.webp`, wallWebp);
   const floor = renderFloor();
-  out.bytes(`${DIR}/floor.webp`, await encodeWebpRGB(floor.img, floor.w, floor.h));
+  const floorWebp = await encodeWebpRGB(floor.img, floor.w, floor.h);
+  out.bytes(`${DIR}/floor.webp`, floorWebp);
   const doors = await renderDoors();
-  out.bytes(`${DIR}/doors.webp`, await encodeWebpRGBA(doors.img, doors.w, doors.h));
+  const doorsWebp = await encodeWebpRGBA(doors.img, doors.w, doors.h);
+  out.bytes(`${DIR}/doors.webp`, doorsWebp);
+  // the light of the floor is baked in a hallway that wears these three images
+  const floorLight = await renderFloorLight({wall: wallWebp, floor: floorWebp, doors: doorsWebp, doorFrames: doors.frames}, opts);
+  out.bytes(`${DIR}/floor-light.webp`, floorLight.image);
   const frame = renderFrame();
   out.bytes(`${DIR}/frame.webp`, await encodeWebpRGBA(frame.img, frame.w, frame.h));
   const {sheet, frames, units} = await renderSprites();
@@ -30,6 +41,7 @@ export async function generate(out) {
     hall: HALL,
     wall: {...WALL, period: WALL_PERIOD},
     floor: {period: FLOOR_PERIOD, runner: RUNNER},
+    floorLight: floorLight.layout,
     door: {...DOOR, frames: doors.frames},
     frame: FRAME,
     texelsPerUnit: TX,
