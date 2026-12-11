@@ -1,0 +1,53 @@
+name: Dependabot auto-merge
+
+# Turns on auto-merge for the minor and patch updates of Dependabot; GitHub squashes one in
+# once the checks the branch protection of main requires — the five jobs of the CI gate —
+# are green, and never while one of them is red. A security update counts as one of them when
+# its fix is a minor or patch release; one that needs a major waits for review, as every
+# major does. Whatever the update type, two kinds are never merged without review: the four
+# peer dependencies of the library (a bump of three is a release of its own,
+# docs/architecture.md §5) and the three actions the publish job of deploy.yml runs with
+# its OIDC token, the ones .github/dependabot.yml keeps out of the group actions.
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  auto-merge:
+    name: Enable auto-merge for a minor or patch update
+    # Dependabot's own pull requests in this repository, on an event Dependabot caused;
+    # the job checks nothing out and installs nothing
+    if: >-
+      ${{ github.actor == 'dependabot[bot]'
+      && github.event.pull_request.user.login == 'dependabot[bot]'
+      && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Read the update from Dependabot's commit
+        id: metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+
+      - name: Enable auto-merge
+        if: >-
+          ${{ steps.metadata.outputs.update-type == 'version-update:semver-minor'
+          || steps.metadata.outputs.update-type == 'version-update:semver-patch' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          DEPENDENCIES: ${{ steps.metadata.outputs.updated-dependencies-json }}
+        run: |
+          for name in $(jq -r '.[].dependencyName' <<< "$DEPENDENCIES"); do
+            case "$name" in
+              three | @types/three | @spearwolf/eventize | @spearwolf/signalize \
+                | actions/checkout | actions/setup-node | actions/download-artifact)
+                echo "$name is reviewed by hand; auto-merge stays off"
+                exit 0
+                ;;
+            esac
+          done
+          gh pr merge --auto --squash "$PR_URL"

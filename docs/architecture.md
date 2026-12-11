@@ -528,7 +528,14 @@ its own, because the catalog range lands verbatim in the published manifest. So 
 them, and every major update but those of `typescript` and `@types/node`, which it ignores
 (see below), comes as a pull request by itself, to be reviewed on its own. `playwright`
 stays out of the group as well: each of its updates brings the Chromium, Firefox and
-WebKit the browser suite runs on, so it comes as a pull request of its own. Overrides live
+WebKit the browser suite runs on, so it comes as a pull request of its own.
+`.github/workflows/dependabot-auto-merge.yml` turns on auto-merge for every minor and patch
+update, security updates included, and GitHub squashes it in once the five jobs of the CI
+gate — the required checks of `main` — are green. Majors, the four peers and the three
+actions the publish job runs with its OIDC token (`actions/checkout`, `actions/setup-node`,
+`actions/download-artifact`) wait for review. The workflow cannot tell the severity of an
+advisory — that takes a token with access to the Dependabot alerts — so a security fix that
+needs a major waits as well. Overrides live
 in `pnpm-workspace.yaml`. Each one carries a comment that names the advisory it answers
 and says when the entry can go. An advisory that no update and no override can answer — no
 release fixes it, or the package that depends on it cannot take the release that does —

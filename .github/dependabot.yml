@@ -5,8 +5,14 @@ updates:
   # browsers the test suite runs on; each of their updates comes as a pull request of its own
   - package-ecosystem: npm
     directory: /
+    # once a week, on Monday morning; security updates come as soon as an advisory
+    # appears, whatever the schedule. The minor and patch updates are merged on their own
+    # once the CI gate is green (.github/workflows/dependabot-auto-merge.yml)
     schedule:
       interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Europe/Berlin
     # pnpm-workspace.yaml has pnpm refuse a version younger than a day
     # (minimumReleaseAge); Dependabot waits as long, or the install of its update fails
     cooldown:
@@ -35,6 +41,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Europe/Berlin
     # three days give a compromised release of an action time to be found and pulled
     # before it is proposed
     cooldown:
