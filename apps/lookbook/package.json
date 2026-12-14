@@ -16,7 +16,7 @@
     "astro": "pnpm exec astro"
   },
   "dependencies": {
-    "@astrojs/markdown-satteri": "^0.4.10",
+    "@astrojs/markdown-satteri": "^0.5.0",
     "@fontsource/allerta-stencil": "^5.3.1",
     "@fontsource/anton": "^5.3.1",
     "@fontsource/bangers": "^5.3.1",
@@ -29,7 +29,7 @@
     "@spearwolf/signalize": "catalog:",
     "@spearwolf/twopoint5d": "workspace:*",
     "@tailwindcss/vite": "^4.3.5",
-    "astro": "^7.4.14",
+    "astro": "^7.5.1",
     "lil-gui": "^0.21.0",
     "marked": "^18.4.1",
     "tailwindcss": "^4.3.5",

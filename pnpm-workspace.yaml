@@ -10,11 +10,11 @@ packages:
 catalog:
   '@spearwolf/eventize': ^6.3.0
   '@spearwolf/signalize': ^1.0.0
-  '@types/node': ^24.19.4
+  '@types/node': ^24.19.5
   '@types/three': ~0.187.0
   '@vitest/coverage-v8': ^5.1.2
   playwright: ^1.65.2
-  rimraf: ^6.1.4
+  rimraf: ^6.1.5
   three: ~0.187.0
   typescript: ^7.0.2
   vitest: ^5.1.2
