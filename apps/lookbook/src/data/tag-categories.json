@@ -32,6 +32,8 @@
         "axisBillboardPlacement",
         "BillboardPlacement",
         "Flash",
+        "Emissive",
+        "EmissiveMap",
         "PaletteSwap",
         "Anchor",
         "SegmentEnd",
@@ -129,6 +131,7 @@
         "RenderPipeline",
         "RootRenderPipeline",
         "createBloomOutputNodeBuilder",
+        "createEmissiveBloom",
         "nested-renderers",
         "post-processing"
       ]

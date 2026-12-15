@@ -4,6 +4,7 @@ title: Emissive glow
 topic: sprite-features
 since: unreleased
 exports: [Emissive, EmissiveApi, EmissiveMap]
+demos: [emissive-maze]
 guide:
   - sprites.md#glow-emissive-sprites-with-bloom
 combinesWith:

@@ -21,12 +21,12 @@ build or check of the repo runs the generators, so a change to an asset is a com
 generator and its output together. The output is the same, byte for byte, on every run with the
 same versions of Node, sharp, Blender and Aseprite — save where Cycles renders or bakes on a GPU, which
 schedules its samples a little differently each time: `matte-3d` and `portal` of `stage-masks`, the two
-`camera-rig-*` scenes, `stage-art-machine`, `stage-art-depth`, `stage-art-layer-files`, `particles` and `pick-targets` come out the same picture, not
+`camera-rig-*` scenes, `stage-art-machine`, `stage-art-depth`, `stage-art-layer-files`, `particles`, `pick-targets` and `emissive-maze` come out the same picture, not
 the same bytes, and their sections say by how much.
 
 Requirements: Node (the repo's), `sharp` (a devDependency of the lookbook) to decode the
 committed raw images and to resize, and for `boomer-shooter-corridor`, `stage-masks` (its
-`matte-3d` and `portal`), `camera-rig-two-rooms`, `camera-rig-into-the-map`, `stage-art-machine`, `stage-art-depth`, `stage-art-layer-files`, `particles` and `pick-targets` Blender on the PATH (tested with 5.2 LTS and 5.3, falls
+`matte-3d` and `portal`), `camera-rig-two-rooms`, `camera-rig-into-the-map`, `stage-art-machine`, `stage-art-depth`, `stage-art-layer-files`, `particles`, `pick-targets` and `emissive-maze` Blender on the PATH (tested with 5.2 LTS and 5.3, falls
 back to `/usr/bin/blender`), run headless with `-b --factory-startup`; for `stage-art-aseprite`,
 `stage-art-depth` and `landing` Aseprite — the binary `ASEPRITE` names, else `aseprite` on the PATH (tested with 1.3.17.2), run
 headless with `-b`. No
@@ -1156,6 +1156,65 @@ and the moth with `["linear", "srgb"]`.
 | --- | --- | --- |
 | `moth-0` | 48 × 48 | a dusty brown moth from above, its wings out, rendered at 96 and scaled down |
 | `moth-1` | 48 × 48 | the same moth, its wings raised in a beat |
+
+## emissive-maze
+
+"The glowing maze", the art of the demo `emissive-maze`, from `emissive-maze/generate.mjs`,
+`blender_figures.py` and `blender_walls.py`: two figures that walk a maze of steel walls — the
+**runner**, a courier android in a graphite suit with off-white shoulder plates and helmet crown, a
+cyan visor and cyan light stripes on its forearms, shins, chest and back pack; the **crawler**, a
+six-legged maintenance bot with a domed steel shell, four red eyes, a cyan stripe down its back
+between two amber ones and a cyan ring on each leg —, one module of the walls, the floor and a spark.
+
+Blender builds the figures from primitives and renders each frame of their walk with Cycles,
+orthographic, 256 × 256 pixels, **twice**, with the same geometry, camera, pixel filter and seed:
+
+- **the colour**: lit by a warm key from the front left, a cyan rim from the back left and a magenta
+  rim from the back right, AgX (Medium High Contrast), denoised by OpenImageDenoise, transparent film;
+  the glowing parts show as lit panels in their colour;
+- **the glow**: no light; each glowing material emits its colour at strength 1 under the Standard
+  view transform, every other material emits black, on a black ground. What lies in front of a
+  glowing part — an arm before the chest stripe — hides it.
+
+The generator trims every colour frame to its opaque box and cuts the glow frame to the same box, so
+both pack to the same place: `figures.webp` and `figures-glow.webp` are laid out frame for frame alike,
+as `EmissiveMap` needs, and the generator checks it. The walls are rendered as textures in a scene
+of their own. On a GPU two runs give the same picture, not the same bytes: in a test, 113 823 of the
+2 097 152 pixels of `figures.webp` differed, by at most 13 of 255 — the noise of the denoiser, spread
+by the lossy encoding —; the glow, the walls and every other file came out byte for byte alike. The renders land in `emissive-maze/.render-cache/` (ignored by git), and
+`--skip-render` reuses them. The floor and the spark are painted by the generator.
+
+| file | size | what |
+| --- | --- | --- |
+| `figures.webp` | 2048 × 1024 | the colour atlas, the frames below, trimmed, straight alpha, packed 4 pixels apart (`lib/pack.mjs`) so that the mipmaps of one frame keep out of the next; quality 92, lossless alpha |
+| `figures-glow.webp` | 2048 × 1024 | the emission atlas: the same frames in the same places, black where nothing glows, opaque within each frame, lossless so that its black stays black; nothing but its rgb is read |
+| `figures.json` | | TexturePacker "JSON (Hash)", trimmed — the atlas of both sheets |
+| `wall.webp` | 512 × 320 | the face of one wall module, 2 m wide and 1.25 m high, seen straight on: a slab of dark steel, two raised panels with bolts, a vent, the stencil `M-07` / `MAINT ACCESS`, a band of yellow and black hazard stripes at the foot, a trim along the top. Tiles left to right: the module ends in half a seam on either side. Opaque, quality 92. Nothing on it glows: stripes and stencil are paint |
+| `cap.webp` | 512 × 128 | the top of the module, 2 m × 0.5 m from above, a groove down the middle and a notch at each end; tiles left to right; opaque, quality 92 |
+| `floor.webp` | 512 × 512 | black glass for one cell of the maze, 2 m × 2 m: four tiles, a thin seam between them with a light edge, a haze of smudges; tiles both ways; opaque, quality 92 — the demo draws it translucent over the mirror image of the walls |
+| `spark.png` | 64 × 64 | the frame below, straight alpha, 2 pixels from the edge |
+| `spark.json` | | TexturePacker "JSON (Hash)", untrimmed |
+
+Load the two figure atlases alike — `figures.json` through `atlasUrl` and `figures-glow.webp` through
+`imageUrl`, both `["linear", "srgb"]` — so that they are read the same way up; the spark with
+`["linear", "srgb"]`; the wall, the cap and the floor with `["linear", "srgb", "flipy"]` and
+`"repeat"` where they repeat.
+
+Every frame shows 2.4 m across, seen from 35° above; the ground point under the figure lies
+in the middle of the width, 8 % of the height above the bottom (`anchorY` 0.92, counted from the
+top). Drawn as an upright axis billboard, a frame stands 2.4 m wide and 2.4 / cos 35° ≈ 2.93 m high,
+and shows the figure as the camera of the render saw it. The runner stands 1.85 m, the crawler about
+0.8 m. Each frame is `<figure>_<view>_<frame>`:
+
+| part | values |
+| --- | --- |
+| `<figure>` | `runner`, `crawler` |
+| `<view>` | `front` (faces the camera), `back` (away from it), `left` (faces screen-left), `right` (faces screen-right) |
+| `<frame>` | `0` – `7`, one cycle of the walk; the runner swings arms and legs, the crawler walks a tripod gait |
+
+| frame | size | what |
+| --- | --- | --- |
+| `spark` | 32 × 32 | a white core in a soft white halo, made for an additive blend and a `tint`; the emission ramp of a def colours its glow |
 
 ## landing
 

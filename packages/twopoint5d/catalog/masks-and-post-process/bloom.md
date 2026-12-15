@@ -5,7 +5,7 @@ topic: masks-and-post-process
 since: 0.22.0
 exports: [createBloomOutputNodeBuilder, BloomOutputNodeBuilderOptions, OutputNodeBuilder, createEmissiveBloom, EmissiveBloomOptions]
 builds: [demo-effects, boomer-shooter]
-demos: [stage-postprocessing, stage-nested-pipelines, boomer-shooter-corridor, swaying-grass, rope-bridge, sine-scroller]
+demos: [stage-postprocessing, stage-nested-pipelines, boomer-shooter-corridor, swaying-grass, rope-bridge, sine-scroller, emissive-maze]
 guide:
   - stages.md#composed-one-pass-per-stage-buildoutputnode
   - stages.md#glow-only-where-it-says-so

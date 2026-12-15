@@ -1,0 +1,430 @@
+---
+import Layout from '~layouts/VanillaDemo.astro';
+import {description, title} from './_emissive-maze.json';
+---
+
+<Layout title={title} description={description} fullscreenCanvas>
+  <div class="vignette" aria-hidden="true"></div>
+  <demo-ui>
+    <p class="help fixed bottom-4 left-4">click the floor: a firework there · the panel: bloom, glow, mirror</p>
+  </demo-ui>
+</Layout>
+
+<style>
+  body {
+    background: #04050a;
+    color: #c9d4e6;
+  }
+  canvas {
+    cursor: crosshair;
+  }
+  .vignette {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgb(2 3 8 / 70%) 100%);
+  }
+  .help {
+    font-family: monospace;
+    font-size: 95%;
+    pointer-events: none;
+    padding: 0.35em 0.7em;
+    background: rgb(6 10 18 / 72%);
+    border: 1px solid rgb(56 244 255 / 30%);
+    border-radius: 4px;
+  }
+</style>
+
+<script>
+  import {
+    Anchor,
+    AtlasFrame,
+    AxisBillboardPlacement,
+    CameraProjection,
+    capacityOf,
+    createBloomOutputNodeBuilder,
+    createEmissiveBloom,
+    defineSprite,
+    Display,
+    Emissive,
+    EmissiveMap,
+    FeatureSprites,
+    InstancePosition,
+    type OutputNodeBuilder,
+    ParticleEmitter,
+    type ParticleDef,
+    prepareSpriteFrame,
+    QuadBase,
+    QuadSize,
+    ReflectionPass,
+    Stage2D,
+    StageRenderer,
+    TextureColor,
+    TextureStore,
+  } from '@spearwolf/twopoint5d';
+  import GUI from 'lil-gui';
+  import {
+    AdditiveBlending,
+    Color,
+    DirectionalLight,
+    HemisphereLight,
+    Mesh,
+    MeshBasicMaterial,
+    Object3D,
+    PerspectiveCamera,
+    Plane,
+    PlaneGeometry,
+    Raycaster,
+    RenderPipeline,
+    Vector2,
+    Vector3,
+  } from 'three/webgpu';
+  import {Maze, type Heading, Walker} from '~demos/emissive-maze/maze';
+  import {CELL, edgeX, edgeZ, MazeWalls} from '~demos/emissive-maze/MazeWalls';
+  import {atlasFrame} from '~demos/utils/atlasFrame';
+  import assetsUrl from '~demos/utils/assetsUrl';
+  import {onDemoInit} from '~demos/utils/demoInit';
+  import {DemoParts} from '~demos/utils/demoParts';
+  import {deferPreview} from '~demos/utils/demoPreview';
+  import {getDemoUi} from '~demos/utils/demoUi';
+  import {getFullscreenCanvas} from '~demos/utils/fullscreenCanvas';
+  import {SeededRandom} from '~demos/utils/seededRandom';
+
+  // the frames of the figures (apps/lookbook/assets-src/README.md, emissive-maze): each frame
+  // shows 2.4 m across, seen from 35° above, the ground point under the figure 8 % above its bottom
+  const FRAME_METRES = 2.4;
+  const FRAME_ELEVATION = (35 * Math.PI) / 180;
+  const FRAME_GROUND = 0.08;
+  // an axis billboard stands upright; drawn 1 / cos 35° taller it shows the figure as the camera of
+  // the render saw it, for a camera that looks down about as steeply
+  const QUAD_W = FRAME_METRES;
+  const QUAD_H = FRAME_METRES / Math.cos(FRAME_ELEVATION);
+
+  const VIEW: Record<Heading, string> = {north: 'back', south: 'front', west: 'left', east: 'right'};
+  const FIGURES = {
+    // metres per second, metres per walk cycle of eight frames, the glow at rest
+    runner: {count: 4, speed: 1.5, stride: 1.45, glow: 3.2},
+    crawler: {count: 3, speed: 0.95, stride: 0.75, glow: 4},
+  } as const;
+  type FigureName = keyof typeof FIGURES;
+
+  const MAZE = {cols: 7, rows: 5, seed: 23, loops: 7};
+
+  // a firework: white-hot, then orange, red and dark, along the emission ramp of the def
+  const firework: ParticleDef = {
+    burst: {count: 140},
+    life: [0.9, 1.7],
+    size: [0.2, 0.34],
+    velocity: [0, 1.2, 0],
+    spread: [3.2, 2.8, 3.2],
+    gravity: -4.5,
+    fade: [0, 0.25],
+    // a warm core; the ramp colours the glow
+    tint: '#ffd6a0',
+    emission: [
+      [0, '#ffffff', 4],
+      [0.15, '#ffd27a', 2.6],
+      [0.45, '#ff6a24', 1.6],
+      [0.8, '#b01404', 0.6],
+      [1, '#300000', 0],
+    ],
+    frame: 'spark',
+  };
+
+  type BloomMode = 'emissive' | 'luminance (recipe)' | 'off';
+
+  const isPreview = new URLSearchParams(location.search).get('preview') === '1';
+  const preview = deferPreview();
+  const canvas = getFullscreenCanvas();
+  const display = new Display(canvas);
+
+  onDemoInit(display, 'emissive-maze', async ({renderer}) => {
+    const store = new TextureStore(renderer);
+    store.parse({
+      items: {
+        figures: {atlasUrl: assetsUrl('emissive-maze/figures.json'), texture: ['linear', 'srgb']},
+        // the emission atlas: the frames of figures.json in the same places, read as they are read
+        figuresGlow: {imageUrl: assetsUrl('emissive-maze/figures-glow.webp'), texture: ['linear', 'srgb']},
+        spark: {atlasUrl: assetsUrl('emissive-maze/spark.json'), texture: ['linear', 'srgb']},
+        wall: {imageUrl: assetsUrl('emissive-maze/wall.webp'), texture: ['linear', 'srgb', 'flipy', 'anisotropy']},
+        cap: {imageUrl: assetsUrl('emissive-maze/cap.webp'), texture: ['linear', 'srgb', 'flipy', 'anisotropy']},
+        floor: {imageUrl: assetsUrl('emissive-maze/floor.webp'), texture: ['linear', 'srgb', 'flipy', 'repeat', 'anisotropy']},
+      },
+    });
+    const [[atlas, colorMap], emissiveMap, [sparkAtlas, sparkSheet], wall, cap, floorMap] = await Promise.all([
+      store.getAsync('figures', ['atlas', 'texture']),
+      store.getAsync('figuresGlow', 'texture'),
+      store.getAsync('spark', ['atlas', 'texture']),
+      store.getAsync('wall', 'texture'),
+      store.getAsync('cap', 'texture'),
+      store.getAsync('floor', 'texture'),
+    ]).catch((error: unknown) => {
+      // a loader that fails disposes the store it built
+      store.dispose();
+      throw error;
+    });
+    if (display.isDisposed) {
+      store.dispose();
+      return;
+    }
+    const parts = new DemoParts(display);
+    parts.keep(store);
+
+    // --- the stage: one perspective camera of the page's own, looking down into the maze ----------
+
+    const camera = new PerspectiveCamera(34, 16 / 9, 0.5, 200);
+    const LOOK_AT = new Vector3(0, 0, 0.6);
+    const placeCamera = (now: number) => {
+      // a slow sway, never far enough to turn the figures off their four views
+      const yaw = 0.07 * Math.sin(now * 0.11);
+      const distance = 17.5;
+      const pitch = (49 * Math.PI) / 180;
+      camera.position.set(
+        LOOK_AT.x + Math.sin(yaw) * Math.cos(pitch) * distance,
+        LOOK_AT.y + Math.sin(pitch) * distance,
+        LOOK_AT.z + Math.cos(yaw) * Math.cos(pitch) * distance,
+      );
+      camera.lookAt(LOOK_AT);
+      camera.updateMatrixWorld();
+    };
+    placeCamera(0);
+
+    const stage = parts.keep(new Stage2D(new CameraProjection(camera, {fit: 'contain'})));
+    const sr = parts.keep(new StageRenderer().setClearColor(new Color('#04050a'), 1).add(stage));
+    const pipeline = new RenderPipeline(renderer);
+    parts.onDispose(() => pipeline.dispose());
+    const {scene} = stage;
+
+    scene.add(new HemisphereLight(new Color('#8a9cc4'), new Color('#0b0c14'), 1.4));
+    const sun = new DirectionalLight(new Color('#ffe6cf'), 1.8);
+    sun.position.set(-6, 10, 7);
+    scene.add(sun);
+
+    // --- the maze: walls that do not glow, their mirror image, and the glass floor over it ---------
+
+    const maze = new Maze(MAZE.cols, MAZE.rows, MAZE.seed, MAZE.loops);
+    const walls = parts.keep(new MazeWalls(maze, {wall, cap}));
+    scene.add(walls.mirror, walls.walls);
+
+    const FLOOR = 80;
+    floorMap.repeat.set(FLOOR / CELL, FLOOR / CELL);
+    const floor = new Mesh(
+      parts.keep(new PlaneGeometry(FLOOR, FLOOR).rotateX(-Math.PI / 2)),
+      // black glass: what lies under it — the mirror image of the walls — shows through, dimmed
+      parts.keep(new MeshBasicMaterial({map: floorMap, transparent: true, opacity: 0.45, depthWrite: false})),
+    );
+    // the seams of the floor run along the walls
+    floor.position.set((MAZE.cols % 2) * (CELL / 2), 0, (MAZE.rows % 2) * (CELL / 2));
+    // drawn before the reflections of the figures, which lie over it
+    floor.renderOrder = -2;
+    scene.add(floor);
+
+    const cellX = (c: number) => edgeX(maze, c + 0.5);
+    const cellZ = (r: number) => edgeZ(maze, r + 0.5);
+
+    // --- the figures: their eyes, stripes and visors glow from the emission map --------------------
+
+    const Figure = defineSprite({
+      base: QuadBase,
+      features: [InstancePosition, AxisBillboardPlacement, QuadSize, Anchor, AtlasFrame, TextureColor, Emissive, EmissiveMap],
+    });
+    const figures = parts.keep(
+      new FeatureSprites(Figure, {
+        capacity: 16,
+        textures: {colorMap, emissiveMap},
+        transparent: true,
+        // the frame changes with every step of the walk
+        attributeUsage: {dynamic: ['texCoords']},
+        passes: [ReflectionPass],
+        // the mirror image: a little cool, and fainter; its glow is dimmed by the same colour
+        uniforms: {reflectionColor: [0.55, 0.6, 0.72, 0.7]},
+      }),
+    );
+    scene.add(figures);
+
+    const frames = new Map<string, ReturnType<typeof prepareSpriteFrame>>();
+    for (const name of Object.keys(FIGURES)) {
+      for (const view of Object.values(VIEW)) {
+        for (let i = 0; i < 8; i++) {
+          const key = `${name}_${view}_${i}`;
+          frames.set(key, prepareSpriteFrame(atlasFrame(atlas, 'emissive-maze', key)));
+        }
+      }
+    }
+
+    const random = new SeededRandom(11);
+    const walkers = (Object.keys(FIGURES) as FigureName[]).flatMap((name) =>
+      Array.from({length: FIGURES[name].count}, () => {
+        const sprite = figures.createSprite()!;
+        sprite.setSize(QUAD_W, QUAD_H);
+        // the anchor counts from the top: the ground point lies 8 % above the bottom of the frame
+        sprite.setAnchor(0.5, 1 - FRAME_GROUND);
+        const walker = new Walker(maze, Math.floor(random.next() * maze.cols), Math.floor(random.next() * maze.rows), random);
+        // spread out along the first corridor, and out of step with each other
+        walker.walk(random.next() * 0.9, CELL);
+        return {name, sprite, walker, pulse: random.next() * Math.PI * 2};
+      }),
+    );
+
+    // --- the firework ------------------------------------------------------------------------------
+
+    const launch = new Object3D();
+    scene.add(launch);
+    const sparks = parts.keep(
+      new ParticleEmitter(firework, {
+        texture: sparkSheet,
+        atlas: sparkAtlas,
+        name: 'firework',
+        origin: launch,
+        // three bursts may be in the air at once
+        capacity: capacityOf(firework) * 3,
+        material: {blending: AdditiveBlending},
+      }),
+    );
+    scene.add(sparks);
+    const fireAt = (x: number, z: number) => {
+      launch.position.set(x, 2.6, z);
+      launch.updateMatrixWorld();
+      sparks.fire();
+    };
+    const fireSomewhere = () =>
+      fireAt(cellX(Math.floor(random.next() * maze.cols)), cellZ(Math.floor(random.next() * maze.rows)));
+
+    // --- the panel ---------------------------------------------------------------------------------
+
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    const settings = {
+      bloom: 'emissive' as BloomMode,
+      strength: 1.1,
+      radius: 0.45,
+      glow: 1,
+      pulse: true,
+      mirror: true,
+      fireworks: !reduce.matches,
+    };
+
+    // the glow of the stage: the emissive bloom of the stage, or — to compare — the luminance bloom
+    // of the recipe over the whole renderer, which finds nothing above white here and blooms nothing
+    let recipe: OutputNodeBuilder | undefined;
+    const applyBloom = () => {
+      stage.postProcess = undefined;
+      sr.buildOutputNode = undefined;
+      sr.pipeline = undefined;
+      recipe?.dispose();
+      recipe = undefined;
+      if (settings.bloom === 'emissive') {
+        stage.postProcess = createEmissiveBloom({strength: settings.strength, radius: settings.radius});
+      } else if (settings.bloom === 'luminance (recipe)') {
+        recipe = createBloomOutputNodeBuilder({strength: settings.strength, radius: settings.radius, threshold: 1});
+        sr.pipeline = pipeline;
+        sr.buildOutputNode = recipe;
+      }
+    };
+    applyBloom();
+    // the renderer lets go of the builder and the pipeline before they go — the pipeline goes with a
+    // part kept earlier, so later; the stage releases its bloom itself
+    parts.onDispose(() => {
+      sr.buildOutputNode = undefined;
+      sr.pipeline = undefined;
+      recipe?.dispose();
+    });
+
+    const gui = new GUI({container: getDemoUi(), title: 'emissive maze'});
+    parts.onDispose(() => gui.destroy());
+    gui.add(settings, 'bloom', ['emissive', 'luminance (recipe)', 'off']).name('bloom').listen().onChange(applyBloom);
+    gui.add(settings, 'strength', 0, 3, 0.05).name('bloom strength').onFinishChange(applyBloom);
+    gui.add(settings, 'radius', 0, 1, 0.05).name('bloom radius').onFinishChange(applyBloom);
+    gui.add(settings, 'glow', 0, 3, 0.05).name('glow (emissionIntensity)');
+    gui.add(settings, 'pulse').name('pulse');
+    gui
+      .add(settings, 'mirror')
+      .name('mirror (ReflectionPass)')
+      .onChange((on: boolean) => {
+        figures.passes['reflection']!.visible = on;
+        walls.mirror.visible = on;
+      });
+    gui.add(settings, 'fireworks').name('fireworks every few seconds');
+    gui.add({fire: fireSomewhere}, 'fire').name('fire one');
+
+    // --- input -------------------------------------------------------------------------------------
+
+    const listeners = new AbortController();
+    parts.onDispose(() => listeners.abort());
+    const ground = new Plane(new Vector3(0, 1, 0), 0);
+    const ray = new Raycaster();
+    const pointer = new Vector2();
+    const hit = new Vector3();
+    canvas.addEventListener(
+      'click',
+      (event: MouseEvent) => {
+        const box = canvas.getBoundingClientRect();
+        pointer.set(((event.clientX - box.left) / box.width) * 2 - 1, -((event.clientY - box.top) / box.height) * 2 + 1);
+        ray.setFromCamera(pointer, stage.camera!);
+        if (ray.ray.intersectPlane(ground, hit)) fireAt(hit.x, hit.z);
+      },
+      {signal: listeners.signal},
+    );
+
+    // --- the frame -----------------------------------------------------------------------------------
+
+    let nextFirework = 1.2;
+    const step = (now: number, deltaTime: number) => {
+      for (const {name, sprite, walker, pulse} of walkers) {
+        const figure = FIGURES[name];
+        walker.walk((figure.speed * deltaTime) / CELL, CELL);
+        sprite.setPosition(cellX(walker.c), 0, cellZ(walker.r));
+        const i = Math.floor((walker.distance / figure.stride) * 8) % 8;
+        sprite.setPreparedFrame(frames.get(`${name}_${VIEW[walker.heading]}_${i}`)!);
+        const beat = settings.pulse ? 0.7 + 0.3 * Math.sin(now * 2.6 + pulse) : 1;
+        sprite.setEmission(1, 1, 1, figure.glow * settings.glow * beat);
+      }
+      // the camera sees the figures in front over those behind them
+      figures.sortByViewDepth(stage.camera!);
+      figures.update();
+
+      if (settings.fireworks && now >= nextFirework) {
+        fireSomewhere();
+        nextFirework = now + 2.6 + random.next() * 2.2;
+      }
+      sparks.step(deltaTime);
+    };
+
+    sparks.share = reduce.matches ? 0.35 : 1;
+    reduce.addEventListener(
+      'change',
+      () => {
+        sparks.share = reduce.matches ? 0.35 : 1;
+      },
+      {signal: listeners.signal},
+    );
+
+    let clock = 0;
+    let previewed = false;
+    display.onRenderFrame((frame) => {
+      clock += frame.deltaTime;
+      if (!isPreview) placeCamera(clock);
+      // the stage places its camera here; the sort of the figures reads it
+      sr.resize(frame.width, frame.height, frame.pixelRatio);
+      sr.updateFrame(frame.now, frame.deltaTime, frame.frameNo);
+      if (!isPreview) step(clock, frame.deltaTime);
+      else if (!previewed) {
+        // the preview: the figures spread out over two seconds, a firework in the air
+        previewed = true;
+        settings.fireworks = false;
+        for (let t = 0; t < 2; t += 1 / 30) step(t, 1 / 30);
+        fireAt(cellX(3), cellZ(2));
+        for (let t = 0; t < 0.55; t += 1 / 30) sparks.step(1 / 30);
+      }
+      sr.renderTo(frame.renderer);
+    });
+
+    preview.ready(display);
+
+    // for the devtools, and for a measurement of the frame time of the two blooms
+    Object.assign(window, {
+      emissiveMaze: {display, stage, sr, figures, sparks, settings, applyBloom},
+    });
+  });
+
+  await display.start();
+</script>

@@ -5,7 +5,7 @@ topic: sprites
 since: 0.27.0
 exports: [ParticleEmitter, ParticleEmitterOptions, ParticleDef, ParticleRange, ParticleVec3, ParticleSpriteApi, capacityOf]
 builds: [demo-effects]
-demos: [particles]
+demos: [particles, emissive-maze]
 guide:
   - sprites.md#particles
   - sprites.md#breath-at-a-door
@@ -34,7 +34,7 @@ variants:
     demo: particles
   - name: Sparks that glow and die down
     description: "`emission` ramps the glow over the life, stops `[t, color, intensity]`; under `createEmissiveBloom()` a spark glows at its birth and dims to nothing, and without `emission` a particle does not glow."
-    demo: particles
+    demo: emissive-maze
   - name: Reduced motion
     description: "`share` thins the emission, never to none, with the same looks."
     demo: particles
