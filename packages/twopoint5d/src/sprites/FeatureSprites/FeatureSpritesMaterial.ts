@@ -8,8 +8,8 @@ import {
   SignalGroup,
   type SignalReader,
 } from '@spearwolf/signalize';
-import {add, attribute, float, mul, sub, texture, textureSize as textureSizeOf, vec2, vec3, vec4} from 'three/tsl';
-import {type Node, NodeMaterial, type NodeMaterialParameters, type Texture} from 'three/webgpu';
+import {add, attribute, float, mrt, mul, sub, texture, textureSize as textureSizeOf, vec2, vec3, vec4} from 'three/tsl';
+import {type MRTNode, type Node, type NodeBuilder, NodeMaterial, type NodeMaterialParameters, type Texture} from 'three/webgpu';
 import {describeValue} from '../../utils/describeValue.js';
 import {isRecord} from '../../utils/isRecord.js';
 import {checkFeature} from '../checkFeature.js';
@@ -17,12 +17,14 @@ import {checkSpriteKind, type SpriteKind} from '../defineSprite.js';
 import type {SpritePass} from '../passes/definePass.js';
 import {passFeatures} from '../passes/passFeatures.js';
 import {runCheckKind} from '../runCheckKind.js';
-import type {
-  SpriteFeature,
-  SpriteFrameContext,
-  SpriteFrameNodes,
-  SpriteShaderContext,
-  SpriteUniformValue,
+import {
+  ColorOrder,
+  type SpriteEmissionContext,
+  type SpriteFeature,
+  type SpriteFrameContext,
+  type SpriteFrameNodes,
+  type SpriteShaderContext,
+  type SpriteUniformValue,
 } from '../SpriteFeature.js';
 import {buildSpritePipeline, type SpritePipeline} from '../spritePipeline.js';
 import {SpriteResources, type SpriteUniformNode} from './SpriteResources.js';
@@ -137,7 +139,13 @@ const trimShift = (position: Node<'vec3'>, uv: Node<'vec2'>, trim: Node<'vec4'>)
  * The material of a sprite kind: folds the pipeline of the kind — or, with a `pass`, the pipeline
  * of that pass over the kind — into `positionNode` and `colorNode`. A feature whose textures are
  * not all set — or, with `needsImage`, have no image — drops out of the graph until they are: the
- * frame falls back to its defaults, the color source to flat grey.
+ * frame falls back to its defaults, the color source to flat grey, an emission source to none.
+ *
+ * A kind with an active emission source writes its emission into the output `emissive` of an MRT
+ * of the renderer — `vec4(emission × coverage, coverage)`, the coverage the alpha after every color
+ * stage. The material hands that MRT to a build only while the renderer has an MRT set: without one
+ * three.js would draw the `mrtNode` of a material in place of its color. During such a build it
+ * takes the place of an `mrtNode` of the caller; `mrtNode` itself stays as the caller set it.
  */
 export class FeatureSpritesMaterial<Api extends object = object> extends NodeMaterial {
   /** Marks a `FeatureSpritesMaterial`, as the `is…` flags of three do. */
@@ -163,6 +171,8 @@ export class FeatureSpritesMaterial<Api extends object = object> extends NodeMat
   // ctx.uv of the graph being built, built by the first stage that reads it
   readonly #uv: Record<StageScope, Node<'vec2'> | undefined> = {position: undefined, color: undefined};
   readonly #frame: SignalReader<SpriteFrameNodes>;
+  // the emissive output of an active emission source, built with the color graph
+  #emission: MRTNode | null = null;
   readonly #positionEffect: Effect;
   readonly #colorEffect: Effect;
   readonly #textureValueEffect: Effect;
@@ -297,8 +307,25 @@ export class FeatureSpritesMaterial<Api extends object = object> extends NodeMat
             source != null && this.#isActive(source)
               ? source.colorSource!(frame, this.#shaderContext(source, 'color', frame))
               : vec4(0.5, 0.5, 0.5, 1);
+          // the color of the sprite itself, before the stages a pass recolors it with as a whole
+          let ownColor: Node<'vec4'> | undefined;
           for (const feature of this.#pipeline.color) {
+            if (ownColor === undefined && feature.color!.order >= ColorOrder.Pass) ownColor = color;
             if (this.#isActive(feature)) color = feature.color!.transform(color, this.#shaderContext(feature, 'color', frame));
+          }
+
+          const emissionSource = this.#pipeline.emissionSource;
+          if (emissionSource != null && this.#isActive(emissionSource)) {
+            ownColor ??= color;
+            let emission = emissionSource.emissionSource!(frame, this.#emissionContext(emissionSource, frame, ownColor));
+            for (const feature of this.#pipeline.emission) {
+              if (this.#isActive(feature))
+                emission = feature.emission!.transform(emission, this.#emissionContext(feature, frame, ownColor));
+            }
+            // a faded or covered sprite glows as much as it is drawn
+            this.#emission = mrt({emissive: vec4(mul(emission, color.a), color.a)});
+          } else {
+            this.#emission = null;
           }
 
           this.colorNode = color;
@@ -411,6 +438,11 @@ export class FeatureSpritesMaterial<Api extends object = object> extends NodeMat
     }) as SpriteShaderContext;
   }
 
+  // the uv getter of the shader context stays a getter: Object.assign() writes onto it without reading it
+  #emissionContext(feature: SpriteFeature, frame: SpriteFrameNodes, color: Node<'vec4'>): SpriteEmissionContext {
+    return Object.assign(this.#shaderContext(feature, 'color', frame), {color});
+  }
+
   // the base uv after every active uv stage, built once per graph: a tracked read of the textures of
   // the uv stages, in the effect of the graph that reads it first
   #uvOf(scope: StageScope, frame: SpriteFrameNodes): Node<'vec2'> {
@@ -423,6 +455,26 @@ export class FeatureSpritesMaterial<Api extends object = object> extends NodeMat
       this.#uv[scope] = uv;
     }
     return uv;
+  }
+
+  /**
+   * Builds the material, with the emissive output of its emission source as the `mrtNode` while the
+   * renderer has an MRT set and without one while it has none; three.js builds a material once per
+   * MRT state, so it draws under an MRT and without one alike. Leaves `mrtNode` as it found it.
+   */
+  override setup(builder: NodeBuilder): void {
+    const emission = this.#emission;
+    if (emission === null) {
+      super.setup(builder);
+      return;
+    }
+    const own = this.mrtNode;
+    this.mrtNode = builder.renderer.getMRT() !== null ? emission : null;
+    try {
+      super.setup(builder);
+    } finally {
+      this.mrtNode = own;
+    }
   }
 
   /** The uniforms of the material, by declared name. Readable and writable after `dispose()`. */

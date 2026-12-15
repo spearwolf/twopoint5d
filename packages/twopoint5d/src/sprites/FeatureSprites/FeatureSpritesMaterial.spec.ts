@@ -1,10 +1,10 @@
 import {getEffectsCount, getSignalsCount} from '@spearwolf/signalize';
-import {add, modelViewMatrix, vec3, vec4} from 'three/tsl';
-import type {MeshBasicMaterial, Node, VaryingNode} from 'three/webgpu';
-import {AdditiveBlending, DoubleSide, NearestFilter, NoColorSpace, SRGBColorSpace, Texture} from 'three/webgpu';
+import {add, modelViewMatrix, mrt, mul, output, vec3, vec4} from 'three/tsl';
+import type {MeshBasicMaterial, MRTNode, Node, NodeBuilder, VaryingNode} from 'three/webgpu';
+import {AdditiveBlending, DoubleSide, NearestFilter, NodeMaterial, NoColorSpace, SRGBColorSpace, Texture} from 'three/webgpu';
 import {afterEach, describe, expect, test, vi} from 'vitest';
 
-import {attributeNamesOf, nodesOf, operatorOf, samplesTexture, textureNodesOf} from '../../testing/spriteGraph.js';
+import {attributeNamesOf, evaluateNode, nodesOf, operatorOf, samplesTexture, textureNodesOf} from '../../testing/spriteGraph.js';
 import {defineSprite} from '../defineSprite.js';
 import {AtlasFrame} from '../features/AtlasFrame.js';
 import {AxisBillboardPlacement, axisBillboardPlacement} from '../features/AxisBillboardPlacement.js';
@@ -22,7 +22,7 @@ import {definePass} from '../passes/definePass.js';
 import {LightFacingPlacement} from '../passes/LightFacingPlacement.js';
 import {ShadowPass} from '../passes/passPresets.js';
 import {FeatureSprites} from './FeatureSprites.js';
-import {defineFeature, type SpriteFeature} from '../SpriteFeature.js';
+import {ColorOrder, defineFeature, EmissionOrder, type SpriteFeature} from '../SpriteFeature.js';
 import {SpriteResources} from './SpriteResources.js';
 import {FeatureSpritesMaterial} from './FeatureSpritesMaterial.js';
 
@@ -595,6 +595,186 @@ describe('FeatureSpritesMaterial', () => {
       const material = new FeatureSpritesMaterial(kind);
 
       expect(calls).toEqual(['early', 'late']);
+      material.dispose();
+    });
+  });
+
+  describe('the emission', () => {
+    const constant = (r: number, g: number, b: number, a: number) => vec4(r, g, b, a) as unknown as Node<'vec4'>;
+    const flatColor = (value: Node<'vec4'>) => defineFeature({name: 'flatColor', colorSource: () => value});
+    // answers the color it is handed, doubled
+    const doubling = defineFeature({name: 'doubling', emissionSource: (_frame, {color}) => mul(color.rgb, 2)});
+    const kindOf = (...features: SpriteFeature[]) =>
+      defineSprite({base: QuadBase, features: [InstancePosition, FlatPlacement, ...features]});
+
+    // the mrtNode a build of the material sees, under an MRT of the renderer or without one
+    const mrtOfBuild = (material: FeatureSpritesMaterial, underMRT: boolean): MRTNode | null => {
+      let seen: MRTNode | null = null;
+      const setup = vi.spyOn(NodeMaterial.prototype, 'setup').mockImplementation(function (this: NodeMaterial) {
+        seen = this.mrtNode;
+      });
+      try {
+        material.setup({renderer: {getMRT: () => (underMRT ? mrt({output}) : null)}} as unknown as NodeBuilder);
+      } finally {
+        setup.mockRestore();
+      }
+      return seen;
+    };
+    const emissiveOf = (material: FeatureSpritesMaterial): number[] => {
+      const node = mrtOfBuild(material, true)?.get('emissive');
+      if (node == null) throw new Error('the build sees no emissive output');
+      return evaluateNode(node) as number[];
+    };
+
+    test('leaves mrtNode null for a kind without an emission source', () => {
+      const material = new FeatureSpritesMaterial(TexturedKind);
+
+      expect(material.mrtNode).toBeNull();
+      expect(mrtOfBuild(material, true)).toBeNull();
+      expect(mrtOfBuild(material, false)).toBeNull();
+      material.dispose();
+    });
+
+    test('sets an mrtNode with an emissive output for a kind with one, under an MRT of the renderer only', () => {
+      const material = new FeatureSpritesMaterial(kindOf(flatColor(constant(0.25, 0.5, 0.75, 0.5)), doubling));
+
+      // emission × coverage, coverage: the doubled color times its alpha
+      expect(emissiveOf(material)).toEqual([0.25, 0.5, 0.75, 0.5]);
+      expect(mrtOfBuild(material, true)!.has('output')).toBe(false);
+      expect(mrtOfBuild(material, false)).toBeNull();
+      // the mrtNode reaches the build alone and is taken back after it
+      expect(material.mrtNode).toBeNull();
+      material.dispose();
+    });
+
+    test('leaves an mrtNode of its own to a build of a kind without an emission source', () => {
+      const material = new FeatureSpritesMaterial(TexturedKind);
+      const own = mrt({output});
+      material.mrtNode = own;
+
+      expect(mrtOfBuild(material, true)).toBe(own);
+      expect(material.mrtNode).toBe(own);
+      material.dispose();
+    });
+
+    test('hands the emission source the color before the band ColorOrder.Pass, and covers it by the alpha after every color stage', () => {
+      const tinted = constant(0.25, 0.5, 0.75, 1);
+      const tint = defineFeature({name: 'tintStage', color: {order: ColorOrder.Tint, transform: () => tinted}});
+      const seen: Node<'vec4'>[] = [];
+      const recording = defineFeature({
+        name: 'recording',
+        emissionSource: (_frame, {color}) => {
+          seen.push(color);
+          return color.rgb;
+        },
+      });
+      // black and half covered
+      const shade = defineFeature({
+        name: 'shade',
+        color: {order: ColorOrder.Pass, transform: (color) => vec4(mul(color.rgb, 0), mul(color.a, 0.5))},
+      });
+      const kind = kindOf(flatColor(constant(1, 1, 1, 1)), tint, recording);
+
+      const ofKind = new FeatureSpritesMaterial(kind);
+      const ofPass = new FeatureSpritesMaterial(kind, {pass: definePass({name: 'p', features: [shade]})});
+
+      expect(seen).toEqual([tinted, tinted]);
+      expect(emissiveOf(ofKind)).toEqual([0.25, 0.5, 0.75, 1]);
+      expect(emissiveOf(ofPass)).toEqual([0.125, 0.25, 0.375, 0.5]);
+      ofKind.dispose();
+      ofPass.dispose();
+    });
+
+    test('runs the emission stages after the source, in order, with the color of the kind', () => {
+      const order: string[] = [];
+      const colors: Node<'vec4'>[] = [];
+      const color = constant(0.5, 0.5, 0.5, 1);
+      const stage = (name: string, at: number, factor: number) =>
+        defineFeature({
+          name,
+          emission: {
+            order: at,
+            transform: (emission, ctx) => {
+              order.push(name);
+              colors.push(ctx.color);
+              return mul(emission, factor);
+            },
+          },
+        });
+      const source = defineFeature({
+        name: 'source',
+        emissionSource: (_frame, ctx) => {
+          order.push('source');
+          return ctx.color.rgb;
+        },
+      });
+
+      const material = new FeatureSpritesMaterial(
+        kindOf(flatColor(color), stage('late', EmissionOrder.Pass, 3), source, stage('early', EmissionOrder.Base, 2)),
+      );
+
+      expect(order).toEqual(['source', 'early', 'late']);
+      expect(colors).toEqual([color, color]);
+      expect(emissiveOf(material)).toEqual([3, 3, 3, 1]);
+      material.dispose();
+    });
+
+    test('drops an emission source whose textures are unset, and builds it once they are', () => {
+      const glowMap = new Texture();
+      const glowing = defineFeature({
+        name: 'glowing',
+        textures: {glowMap: {}},
+        emissionSource: (_frame, {sample, uv}) => sample('glowMap', uv).rgb,
+      });
+      const material = new FeatureSpritesMaterial(kindOf(glowing));
+      const {version} = material;
+
+      expect(mrtOfBuild(material, true)).toBeNull();
+
+      material.setTexture('glowMap', glowMap);
+
+      expect(material.version).toBeGreaterThan(version);
+      const emissive = mrtOfBuild(material, true)?.get('emissive');
+      expect(emissive).toBeDefined();
+      expect(samplesTexture(emissive!, glowMap)).toBe(true);
+      material.setTexture('glowMap', undefined);
+      expect(mrtOfBuild(material, true)).toBeNull();
+      material.dispose();
+    });
+
+    test('leaves out an emission stage whose textures are unset, and runs it once they are', () => {
+      const glowMap = new Texture();
+      const mapped = defineFeature({
+        name: 'mapped',
+        textures: {glowMap: {}},
+        emission: {order: EmissionOrder.Base, transform: (_emission, {sample, uv}) => sample('glowMap', uv).rgb},
+      });
+      const material = new FeatureSpritesMaterial(kindOf(flatColor(constant(1, 1, 1, 1)), doubling, mapped));
+
+      expect(emissiveOf(material)).toEqual([2, 2, 2, 1]);
+
+      material.setTexture('glowMap', glowMap);
+
+      expect(samplesTexture(mrtOfBuild(material, true)!.get('emissive'), glowMap)).toBe(true);
+      material.dispose();
+    });
+
+    test('hands the emission a texture of the same kind without a rebuild', () => {
+      const a = new Texture();
+      const b = new Texture();
+      const glowing = defineFeature({
+        name: 'glowing',
+        textures: {glowMap: {}},
+        emissionSource: (_frame, {sample, uv}) => sample('glowMap', uv).rgb,
+      });
+      const material = new FeatureSpritesMaterial(kindOf(glowing), {textures: {glowMap: a}});
+      const before = mrtOfBuild(material, true);
+
+      material.setTexture('glowMap', b);
+
+      const after = mrtOfBuild(material, true);
+      expect(after).toBe(before);
+      expect(samplesTexture(after!.get('emissive'), b)).toBe(true);
       material.dispose();
     });
   });

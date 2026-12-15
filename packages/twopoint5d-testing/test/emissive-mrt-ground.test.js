@@ -1,8 +1,24 @@
 /** @import {StagePostProcess} from '@spearwolf/twopoint5d' */
-/** @import {NodeBuilder, NodeMaterial, WebGPURenderer} from 'three/webgpu' */
+/** @import {Node, WebGPURenderer} from 'three/webgpu' */
 import {assert, expect} from 'chai';
-import {Display, FeatureSprites, OrthographicProjection, Stage2D, StageRenderer, TexturedSpriteKind} from '@spearwolf/twopoint5d';
-import {mrt, output, vec4} from 'three/tsl';
+import {
+  AtlasFrame,
+  defineFeature,
+  defineSprite,
+  Display,
+  FeatureSprites,
+  FlatPlacement,
+  InstancePosition,
+  OrthographicProjection,
+  QuadSize,
+  Rotation,
+  Stage2D,
+  StageRenderer,
+  TexturedSpriteKind,
+  TextureColor,
+  Tint,
+} from '@spearwolf/twopoint5d';
+import {mrt, output, vec3, vec4} from 'three/tsl';
 import {Color, DataUtils, HalfFloatType, RenderPipeline, RenderTarget} from 'three/webgpu';
 import {
   diffPixels,
@@ -23,8 +39,26 @@ const TARGET_SIZE = 64;
 const CENTER = TARGET_SIZE / 2;
 const SPRITE_SIZE = 16;
 
-// the emission of a glowing sprite: a red above 1, so that a target of floats shows it survives
-const EMISSION = vec4(2, 0, 0, 1);
+/**
+ * The textured sprites with an emission source: a red above 1, so that a target of floats shows it
+ * survives. Their material hands its emission to a build only under an MRT of the renderer —
+ * without one three.js would draw the `mrtNode` of a material alone into a render target: into a
+ * plain target nothing at all (WebGPU refuses the shader, WebGL 2 draws black), and naming `output`
+ * in the `mrtNode` as well would serve only the target of a pass.
+ */
+const GlowingKind = defineSprite({
+  base: TexturedSpriteKind.base,
+  features: [
+    InstancePosition,
+    FlatPlacement,
+    QuadSize,
+    Rotation,
+    AtlasFrame,
+    TextureColor,
+    Tint,
+    defineFeature({name: 'glowing', emissionSource: () => /** @type {Node<'vec3'>} */ (vec3(2, 0, 0))}),
+  ],
+});
 
 /**
  * The MRT of the emissive bloom without the bloom: the pass names `output` and `emissive`, the
@@ -41,36 +75,10 @@ const showEmissive = {
 };
 
 /**
- * Makes `material` write {@link EMISSION} into the output `emissive` of an MRT.
- *
- * The `mrtNode` goes into a build only under an MRT of the renderer. Without one three.js draws
- * the `mrtNode` of a material alone into a render target, and of its outputs only those named as
- * a texture of the target: into a plain target, whose texture has no name, nothing at all —
- * WebGPU refuses the shader, WebGL 2 draws black. Naming `output` in the `mrtNode` as well serves
- * only the target of a pass, whose texture is named `output`. three.js builds a material once per
- * MRT state, so the same material draws under the MRT and without one.
- *
- * @param {NodeMaterial} material
- */
-function writeEmission(material) {
-  const mrtNode = mrt({emissive: EMISSION});
-  const setup = material.setup.bind(material);
-  /** @param {NodeBuilder} builder */
-  material.setup = (builder) => {
-    material.mrtNode = builder.renderer.getMRT() !== null ? mrtNode : null;
-    try {
-      return setup(builder);
-    } finally {
-      material.mrtNode = null;
-    }
-  };
-}
-
-/**
  * @typedef {object} SpriteSpec
  * @property {number} x the centre of the sprite, in pixels right of the centre of the target
  * @property {number} [z]
- * @property {boolean} [glow] whether its material writes {@link EMISSION}
+ * @property {boolean} [glow] whether it is of {@link GlowingKind}
  * @property {number} [renderOrder]
  */
 
@@ -97,8 +105,7 @@ describe('emissive — MRT through a stage post-process: the test of the ground'
   });
 
   /**
-   * A stage of white sprites 16 pixels square, each through a `FeatureSprites` of its own, as an
-   * `mrtNode` belongs to a material.
+   * A stage of white sprites 16 pixels square, each through a `FeatureSprites` of its own.
    *
    * @param {SpriteSpec[]} specs
    */
@@ -106,11 +113,7 @@ describe('emissive — MRT through a stage post-process: the test of the ground'
     const colorMap = keep(makeColorTexture([[255, 255, 255, 255]]));
     const stage = keep(new Stage2D(new OrthographicProjection('xy|bottom-left')));
     for (const {x, z = 0, glow = false, renderOrder = 0} of specs) {
-      const sprites = keep(new FeatureSprites(TexturedSpriteKind, {capacity: 1, textures: {colorMap}}));
-      if (glow) {
-        assert.exists(sprites.material, 'the material of the sprites');
-        writeEmission(sprites.material);
-      }
+      const sprites = keep(new FeatureSprites(glow ? GlowingKind : TexturedSpriteKind, {capacity: 1, textures: {colorMap}}));
       sprites.renderOrder = renderOrder;
       const sprite = spawnSprite(sprites);
       sprite.setSize(SPRITE_SIZE, SPRITE_SIZE);
@@ -177,7 +180,7 @@ describe('emissive — MRT through a stage post-process: the test of the ground'
   /** The pixel `x` pixels right of the centre, on the middle row. @param {ArrayLike<number>} pixels @param {number} x */
   const at = (pixels, x) => rgbAt(pixels, TARGET_SIZE, CENTER + x, CENTER);
 
-  it('the emissive output carries the emission of the material that writes it', async function () {
+  it('the emissive output carries the emission of a kind with an emission source', async function () {
     const bytes = await drawEmissive([{x: 0, glow: true}]);
     const floats = await drawEmissive([{x: 0, glow: true}], {float: true});
 
@@ -185,11 +188,11 @@ describe('emissive — MRT through a stage post-process: the test of the ground'
     expect(at(floats, 0)[0], `the red of the emission, as a half float: ${at(floats, 0)}`).to.be.at.least(1.9);
   });
 
-  it('a material without mrtNode writes no emission', async function () {
+  it('a kind without an emission source writes no emission', async function () {
     const pixels = await drawEmissive([{x: -12, glow: true}, {x: 12}]);
 
     expect(at(pixels, -12)[0], `the glowing sprite: ${at(pixels, -12)}`).to.be.above(0.9 * 255);
-    expect(isNearColor(at(pixels, 12), [0, 0, 0]), `the sprite without mrtNode: ${at(pixels, 12)}`).to.be.true;
+    expect(isNearColor(at(pixels, 12), [0, 0, 0]), `the sprite without an emission source: ${at(pixels, 12)}`).to.be.true;
   });
 
   it('a plain sprite in front hides the emission behind it', async function () {
@@ -206,13 +209,13 @@ describe('emissive — MRT through a stage post-process: the test of the ground'
     }
   });
 
-  it('a material with mrtNode on a stage without MRT draws its plain color', async function () {
+  it('a kind with an emission source on a stage without MRT draws its plain color', async function () {
     for (const route of /** @type {const} */ (['target', 'pipeline', 'canvas'])) {
       const glowing = await draw(makeStage([{x: 0, glow: true}]), {route});
       const plain = await draw(makeStage([{x: 0}]), {route});
 
       expect(isNearColor(at(glowing, 0), [255, 255, 255]), `${route}: the glowing sprite: ${at(glowing, 0)}`).to.be.true;
-      expect(diffPixels(glowing, plain).differing, `${route}: pixels that differ from the sprite without mrtNode`).to.equal(0);
+      expect(diffPixels(glowing, plain).differing, `${route}: pixels that differ from the plain sprite`).to.equal(0);
     }
 
     // one material, drawn without the MRT, under it and without it again

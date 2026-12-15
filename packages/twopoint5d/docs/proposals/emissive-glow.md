@@ -268,8 +268,9 @@ whatever the order of their draws under the depth test).
   the renderer: its `setup(builder)` sets `mrtNode` when `builder.renderer.getMRT() !== null` and
   `null` otherwise. three.js builds a material once per MRT state (the render context's `stateKey`
   carries the id of the MRT), so the same material draws under the MRT and without it, in either
-  order. The test holds this with such a `setup()` written by hand; the build of Phase 1 takes it
-  over.
+  order. `FeatureSpritesMaterial#setup()` does so with the emissive output it builds in its color
+  effect, and leaves `mrtNode` as it found it; the test holds this through a kind with an emission
+  source.
 - **The WebGL 2 backend.** MRT under three's WebGL 2 backend is not verified for this library yet.
   Every browser test runs under WebGPU and WebGL 2 (`AGENTS.md`, "Two test surfaces"); if MRT
   fails there, §5 applies.
