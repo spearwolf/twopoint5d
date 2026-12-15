@@ -53,8 +53,9 @@ export interface ParticleDef {
    * The glow over the life of a particle, as stops `[t, color, intensity]`: `t` is the share of the
    * life from 0 to 1, `color` is `'#rgb'` or `'#rrggbb'`, `intensity` a factor of 0 or more. The ramp
    * is linear between stops, holds the first before it and the last after it; one stop is constant.
-   * `t` never falls below the `t` before it. The emission is the color of the particle (`tint`) times
-   * the stop color times the intensity. Without `emission` a particle does not glow.
+   * `t` never falls below the `t` before it. The emission is the color of the particle — its atlas
+   * frame times `tint` — times the stop color times the intensity. Without `emission` a particle does
+   * not glow.
    */
   emission?: readonly (readonly [t: number, color: string, intensity: number])[];
 

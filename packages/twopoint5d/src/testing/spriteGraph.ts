@@ -169,6 +169,8 @@ interface EvaluableNode {
   readonly nodes?: readonly Node[];
   /** The type a ConvertNode — `toInt()`, `toFloat()` — converts its node to. */
   readonly convertTo?: string;
+  /** What a MaterialNode — `materialOpacity` — reads of the material it is built for. */
+  readonly scope?: string;
 }
 
 // applies f component by component; a number meets every component of a vector
@@ -216,10 +218,11 @@ const roundHalfToEven = (x: number): number => {
  * `floor`, `fract`, `mix`, `negate`, `sin` and `cos` — what the frame, local, mesh, uv and color
  * stages and the placements are built from. `round` takes a half to the even neighbour, as WGSL
  * does; `%` is floored, as three's WGSL and GLSL's `mod()` are; a conversion to int or uint cuts
- * towards zero, and one to uint takes a negative value to 0. Throws for any other node.
+ * towards zero, and one to uint takes a negative value to 0. `materialOpacity` reads the `opacity`
+ * of `material`, which three hands the node at its build. Throws for any other node.
  */
-export function evaluateNode(root: Node): EvaluatedValue {
-  return evaluateCached(root, new Map());
+export function evaluateNode(root: Node, material?: {readonly opacity: number}): EvaluatedValue {
+  return evaluateCached(root, new Map(), material);
 }
 
 // Each node is worked out once per call, like `nodesOf()` visits it once: a graph that reuses a node
@@ -227,17 +230,26 @@ export function evaluateNode(root: Node): EvaluatedValue {
 // `evaluateNode()`, because the value of a uniform can change between two calls. A cached array goes
 // to every user of its node, so no branch below changes an `EvaluatedValue` — `zip`, `flatMap` and
 // `toArray()` all make new arrays, and it stays that way.
-function evaluateCached(root: Node, cache: Map<Node, EvaluatedValue>): EvaluatedValue {
+function evaluateCached(
+  root: Node,
+  cache: Map<Node, EvaluatedValue>,
+  material: {readonly opacity: number} | undefined,
+): EvaluatedValue {
   const cached = cache.get(root);
   if (cached !== undefined) return cached;
-  const value = evaluateUncached(root, cache);
+  const value = evaluateUncached(root, cache, material);
   cache.set(root, value);
   return value;
 }
 
-function evaluateUncached(root: Node, cache: Map<Node, EvaluatedValue>): EvaluatedValue {
-  const evaluate = (child: Node) => evaluateCached(child, cache);
+function evaluateUncached(
+  root: Node,
+  cache: Map<Node, EvaluatedValue>,
+  material: {readonly opacity: number} | undefined,
+): EvaluatedValue {
+  const evaluate = (child: Node) => evaluateCached(child, cache, material);
   const node = root as unknown as EvaluableNode;
+  if (node.type === 'MaterialNode' && node.scope === 'opacity' && material != null) return material.opacity;
   // a varying hands its node on to the fragment stage, a sub-build marks it for another one: on the
   // cpu each is that node
   if (node.isVarNode || node.isVaryingNode || node.isSubBuildNode) return evaluate(node.node!);

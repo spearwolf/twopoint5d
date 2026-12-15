@@ -1,5 +1,5 @@
 import {getEffectsCount, getSignalsCount} from '@spearwolf/signalize';
-import {add, modelViewMatrix, mrt, mul, output, vec3, vec4} from 'three/tsl';
+import {add, float, modelViewMatrix, mrt, mul, output, vec3, vec4} from 'three/tsl';
 import type {MeshBasicMaterial, MRTNode, Node, NodeBuilder, VaryingNode} from 'three/webgpu';
 import {AdditiveBlending, DoubleSide, NearestFilter, NodeMaterial, NoColorSpace, SRGBColorSpace, Texture} from 'three/webgpu';
 import {afterEach, describe, expect, test, vi} from 'vitest';
@@ -9,6 +9,7 @@ import {defineSprite} from '../defineSprite.js';
 import {AtlasFrame} from '../features/AtlasFrame.js';
 import {AxisBillboardPlacement, axisBillboardPlacement} from '../features/AxisBillboardPlacement.js';
 import {BillboardPlacement} from '../features/BillboardPlacement.js';
+import {Emissive, EmissiveMap} from '../features/Emissive.js';
 import {FlatPlacement, flatPlacement, GroundPlacement} from '../features/FlatPlacement.js';
 import {InstancePosition} from '../features/InstancePosition.js';
 import {Orientation} from '../features/Orientation.js';
@@ -623,7 +624,7 @@ describe('FeatureSpritesMaterial', () => {
     const emissiveOf = (material: FeatureSpritesMaterial): number[] => {
       const node = mrtOfBuild(material, true)?.get('emissive');
       if (node == null) throw new Error('the build sees no emissive output');
-      return evaluateNode(node) as number[];
+      return evaluateNode(node, material) as number[];
     };
 
     test('leaves mrtNode null for a kind without an emission source', () => {
@@ -666,7 +667,7 @@ describe('FeatureSpritesMaterial', () => {
       const underMRT = mrtOfBuild(material, true)!;
       expect(underMRT.get('albedo')).toBe(albedo);
       // the emission wins on the output it names
-      expect(evaluateNode(underMRT.get('emissive'))).toEqual([0.5, 1, 1.5, 0.5]);
+      expect(evaluateNode(underMRT.get('emissive'), material)).toEqual([0.5, 1, 1.5, 0.5]);
       expect(mrtOfBuild(material, false)).toBe(own);
       expect(material.mrtNode).toBe(own);
       material.dispose();
@@ -785,12 +786,71 @@ describe('FeatureSpritesMaterial', () => {
       });
       const material = new FeatureSpritesMaterial(kindOf(glowing), {textures: {glowMap: a}});
       const before = mrtOfBuild(material, true);
+      const {version} = material;
+      expect(before).not.toBeNull();
 
       material.setTexture('glowMap', b);
 
-      const after = mrtOfBuild(material, true);
-      expect(after).toBe(before);
-      expect(samplesTexture(after!.get('emissive'), b)).toBe(true);
+      expect(material.version).toBe(version);
+      expect(samplesTexture(mrtOfBuild(material, true)!.get('emissive'), b)).toBe(true);
+      material.dispose();
+    });
+
+    test('keys its program by the emission, so a change of the emission alone builds it anew', () => {
+      // a color graph that no emissive map touches: only the emission tells the two programs apart
+      const uniformColor = defineFeature({
+        name: 'uniformColor',
+        uniforms: {flatColor: [1, 1, 1, 1]},
+        colorSource: (_frame, {uniform}) => uniform<'vec4'>('flatColor'),
+      });
+      const material = new FeatureSpritesMaterial(kindOf(uniformColor, Emissive, EmissiveMap));
+      const withoutMap = material.customProgramCacheKey();
+
+      material.setTexture('emissiveMap', new Texture());
+
+      const withMap = material.customProgramCacheKey();
+      expect(withMap).not.toBe(withoutMap);
+
+      material.setTexture('emissiveMap', undefined);
+
+      // three keys a node by its id, so the graph built anew has a key of its own
+      expect(material.customProgramCacheKey()).not.toBe(withMap);
+      material.dispose();
+    });
+
+    test('keys its program apart from a kind whose emission source drops out', () => {
+      const uniformColor = defineFeature({
+        name: 'uniformColor',
+        uniforms: {flatColor: [1, 1, 1, 1]},
+        colorSource: (_frame, {uniform}) => uniform<'vec4'>('flatColor'),
+      });
+      const glowing = defineFeature({
+        name: 'glowing',
+        textures: {glowMap: {}},
+        emissionSource: (_frame, {sample, uv}) => sample('glowMap', uv).rgb,
+      });
+      const material = new FeatureSpritesMaterial(kindOf(uniformColor, glowing), {textures: {glowMap: new Texture()}});
+      const emitting = material.customProgramCacheKey();
+
+      material.setTexture('glowMap', undefined);
+
+      expect(material.customProgramCacheKey()).not.toBe(emitting);
+      material.dispose();
+    });
+
+    test('weighs the coverage of the emission by the opacity of the material, as three weighs the color', () => {
+      const material = new FeatureSpritesMaterial(kindOf(flatColor(constant(0.25, 0.5, 0.75, 0.5)), doubling), {
+        transparent: true,
+        opacity: 0.5,
+      });
+
+      expect(emissiveOf(material)).toEqual([0.5, 1, 1.5, 0.25]);
+      material.opacity = 0.25;
+      expect(emissiveOf(material)).toEqual([0.5, 1, 1.5, 0.125]);
+
+      // an opacityNode takes the place of the opacity, as it does for the color
+      material.opacityNode = float(0.2);
+      expect(emissiveOf(material)).toEqual([0.5, 1, 1.5, 0.1]);
       material.dispose();
     });
   });

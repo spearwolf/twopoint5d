@@ -18,10 +18,10 @@ Where the build left the first draft:
    target (§4.2).
 3. **The renaming of uniforms in the copy of a pass wraps the emission slots too** — `emissionSource`
    and `emission` read the renamed uniforms with the color of the context (§4.3).
-4. **The emission is written straight, `vec4(emission, color.a)`, and the output `emissive` blends with
-   the material's own blending** (`MaterialBlending`): an opaque material overwrites, a transparent
-   one blends it as its color, an additive one adds. WebGPU and WebGL 2 agree only this way (§2.2,
-   §4.2).
+4. **The emission is written straight, `vec4(emission, color.a × opacity)`, and the output `emissive`
+   blends with the material's own blending** (`MaterialBlending`): an opaque material overwrites, a
+   transparent one blends it as its color, an additive one adds. WebGPU and WebGL 2 agree only this
+   way (§2.2, §4.2).
 5. **`createEmissiveBloom()` answers the alpha `max(pass.a, min(max(glow.rgb), 1))`.** three's
    `renderOutput` unpremultiplies, so a glow outside the drawn pixels would vanish; over lower layers
    of a director the halo blends as a light of that coverage (§3.2, §4.4).
@@ -36,6 +36,11 @@ Where the build left the first draft:
    backends (§4.2, §5).
 9. **The lookbook demo is `emissive-maze`** — a maze, a mirror floor and a firework burst; the mirror
    image of its walls is a flipped copy built in the page (§10).
+10. **The emission slots have types of their own**, `SpriteEmissionContext` and `SpriteEmissionStage`,
+    not `SpriteStage<'vec3'>`: an emission stage reads the color of the kind, `ctx.color`, as the
+    source does (§4.1).
+11. **The material keys its program by its emission** — `customProgramCacheKey()` — since three
+    hashes only the `…Node` properties of a material (§4.1).
 
 Step 3 of §4.13 of [`sprite-and-texture-roadmap.md`](sprite-and-texture-roadmap.md) and the row "the
 `Emissive` feature and a selective bloom" of its §8; the Trello card "2D-Sprites mit emissivem
@@ -251,25 +256,33 @@ const sparks: ParticleDef = {
 `SpriteFeature` gets two fields, and `SpritePipeline` two slots
 (`src/sprites/SpriteFeature.ts`, `src/sprites/spritePipeline.ts`):
 
-- `emissionSource?: (frame, ctx & {color}) => Node<'vec3'>` — a single slot, at most one feature of a
+- `emissionSource?: (frame, ctx: SpriteEmissionContext) => Node<'vec3'>` — `SpriteEmissionContext` is
+  the shader context with `color` beside it; a single slot, at most one feature of a
   kind, as `colorSource`; `ctx.color` is the color after the color stages of the kind, before the
   band `ColorOrder.Pass` — the sprite's own color, the same in the material of the kind and in that
   of each pass, so a pass dims the emission once, through its emission stage, and never a second
   time through the base. `Emissive` holds it. The coverage written beside the emission is the alpha
-  after every color stage, the pass's included.
-- `emission?: SpriteStage<'vec3'>` — ordered stages on the emission after the source, in bands of
-  their own (`EmissionOrder`: `{Base: 0, Pass: 1000}`), as `color` has `ColorOrder`.
+  after every color stage, the pass's included, times the opacity of the material.
+- `emission?: SpriteEmissionStage` — `{order, transform(emission, ctx: SpriteEmissionContext)}`,
+  ordered stages on the emission after the source, in bands of their own (`EmissionOrder`:
+  `{Base: 0, Pass: 1000}`), as `color` has `ColorOrder`; a stage reads `ctx.color` as the source
+  does.
 
 `FeatureSpritesMaterial` builds, in the effect that builds `colorNode` (it needs the color for the
 base and its alpha for the coverage), and only when the pipeline has an active `emissionSource`:
 
 ```
 emission = stages(emissionSource(frame, {color}))
-output   = mrt({emissive: vec4(emission, color.a)})   // kept, handed to three in setup(), §4.2
+kept     = vec4(emission, color.a)
+// in setup(), §4.2: the alpha weighed as three weighs the alpha of the color
+output   = mrt({emissive: vec4(kept.xyz, kept.w × (opacityNode ?? materialOpacity))})
 ```
 
 A kind without an emission source builds no such output and leaves `mrtNode` as the caller set it,
-so it costs nothing.
+so it costs nothing. three hashes only the `…Node` properties of a material into the key of its
+program, and the emission lives beside them: `customProgramCacheKey()` of the material adds the key
+of the emission graph, so a change of the emission alone — an `EmissiveMap` that gets its map —
+builds the program anew.
 
 ### 4.2 The MRT of the pass, and the default of every other material
 

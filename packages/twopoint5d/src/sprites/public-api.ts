@@ -13,10 +13,10 @@ export {
   type AxisBillboardPlacementOptions,
 } from './features/AxisBillboardPlacement.js';
 export {BillboardPlacement} from './features/BillboardPlacement.js';
+export {Emissive, type EmissiveApi, EmissiveMap} from './features/Emissive.js';
 export {Fade, type FadeApi} from './features/Fade.js';
 export {FlatPlacement, flatPlacement, type FlatPlacementOptions, GroundPlacement} from './features/FlatPlacement.js';
 export {Flip, type FlipApi} from './features/Flip.js';
-export {Emissive, type EmissiveApi, EmissiveMap} from './features/Emissive.js';
 export {Flash, type FlashApi} from './features/Flash.js';
 export {InstancePosition, type InstancePositionApi} from './features/InstancePosition.js';
 export {NineSlice, type NineSliceApi, type SliceInsets} from './features/NineSlice.js';

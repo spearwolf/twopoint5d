@@ -2803,7 +2803,9 @@ The rules:
 - **`without`** leaves out the stages of features of the kind, by name; their data stays. The
   sprites refuse a name the kind does not hold and the placement — a pass draws with the
   placement of the sprites or brings one of its own. A `without` ties a pass to the kinds that
-  hold what it names.
+  hold what it names. `without: ['emissive']` keeps a pass of one's own from glowing: it emits
+  nothing, and its coverage still hides a glow behind it as its color does (see [glow that is its
+  own output](#glow-that-is-its-own-output-emissive-and-createemissivebloom)).
 - **A placement of its own.** At most one feature of a pass brings a `placement`; `definePass()`
   refuses a second. The pass draws with it in place of the placement of the kind, whose feature
   stays with its data and loses its placement stage for this pass alone. Like every placement it
@@ -3430,8 +3432,8 @@ robots.dispose();
   glowing sprite hides its glow as it hides its color.
 - The glow blends as the color of its material does, in front and behind: an opaque material
   covers the glow behind it wholly, the soft edge of its color map included; one with
-  `transparent: true` at alpha 0.5 halves it, and its own glow fades with `Fade` and the alpha of
-  its tint; one with `AdditiveBlending` leaves it and adds its own.
+  `transparent: true` at alpha 0.5 halves it, and its own glow fades with `Fade`, the alpha of its
+  tint and the `opacity` of its material; one with `AdditiveBlending` leaves it and adds its own.
 - `strength` and `radius` go to the `bloom()` of three.js, its threshold is 0: the emission is the
   selection. Both are checked when `createEmissiveBloom()` is called.
 - The emission is a value above white where it says so: the intensity multiplies it, and the pass

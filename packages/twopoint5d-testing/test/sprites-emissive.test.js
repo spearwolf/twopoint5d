@@ -116,7 +116,7 @@ describe('sprites — Emissive and the emissive bloom of a stage', function () {
    * @template {{setSize(w: number, h: number): void, setTexCoords(s: number, t: number, u: number, v: number): void, setPosition(x: number, y: number, z: number): void, setColorValues(r: number, g: number, b: number, a: number): void}} Api
    * @param {Stage2D} stage
    * @param {SpriteKind<Api>} kind
-   * @param {{x?: number, y?: number, z?: number, renderOrder?: number, tint?: [number, number, number, number], textures?: Record<string, Texture>, transparent?: boolean, blending?: import('three/webgpu').Blending, passes?: import('@spearwolf/twopoint5d').SpritePass[]}} [options]
+   * @param {{x?: number, y?: number, z?: number, renderOrder?: number, tint?: [number, number, number, number], textures?: Record<string, Texture>, transparent?: boolean, opacity?: number, blending?: import('three/webgpu').Blending, passes?: import('@spearwolf/twopoint5d').SpritePass[]}} [options]
    */
   function addSprite(stage, kind, {x = 0, y = 0, z = 0, renderOrder = 0, tint = [1, 1, 1, 1], textures = {}, ...options} = {}) {
     const colorMap = keep(makeColorTexture([WHITE]));
@@ -289,6 +289,20 @@ describe('sprites — Emissive and the emissive bloom of a stage', function () {
 
     expect(full[0], `at fade 1: ${full}`).to.be.above(30);
     expect(half[0] / full[0], `at fade 0.5: ${half}, at fade 1: ${full}`).to.be.within(0.35, 0.65);
+  });
+
+  it('a sprite of a material at opacity 0.5 glows about half as strong', async function () {
+    /** @param {number} opacity */
+    const probeAt = async (opacity) => {
+      const stage = makeStage();
+      addSprite(stage, GlowingKind, {transparent: true, opacity});
+      return at(await draw(stage), PROBE_RIGHT);
+    };
+    const full = await probeAt(1);
+    const half = await probeAt(0.5);
+
+    expect(full[0], `at opacity 1: ${full}`).to.be.above(30);
+    expect(half[0] / full[0], `at opacity 0.5: ${half}, at opacity 1: ${full}`).to.be.within(0.35, 0.65);
   });
 
   it('a plain sprite in front hides the glow, drawn before or after it', async function () {

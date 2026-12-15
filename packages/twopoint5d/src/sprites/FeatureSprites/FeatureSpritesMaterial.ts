@@ -8,8 +8,21 @@ import {
   SignalGroup,
   type SignalReader,
 } from '@spearwolf/signalize';
-import {add, attribute, float, mrt, mul, sub, texture, textureSize as textureSizeOf, vec2, vec3, vec4} from 'three/tsl';
-import {type MRTNode, type Node, type NodeBuilder, NodeMaterial, type NodeMaterialParameters, type Texture} from 'three/webgpu';
+import {
+  add,
+  attribute,
+  float,
+  materialOpacity,
+  mrt,
+  mul,
+  sub,
+  texture,
+  textureSize as textureSizeOf,
+  vec2,
+  vec3,
+  vec4,
+} from 'three/tsl';
+import {type Node, type NodeBuilder, NodeMaterial, type NodeMaterialParameters, type Texture} from 'three/webgpu';
 import {describeValue} from '../../utils/describeValue.js';
 import {isRecord} from '../../utils/isRecord.js';
 import {checkFeature} from '../checkFeature.js';
@@ -142,7 +155,8 @@ const trimShift = (position: Node<'vec3'>, uv: Node<'vec2'>, trim: Node<'vec4'>)
  * frame falls back to its defaults, the color source to flat grey, an emission source to none.
  *
  * A kind with an active emission source writes its emission into the output `emissive` of an MRT
- * of the renderer — `vec4(emission, coverage)`, the coverage the alpha after every color stage —,
+ * of the renderer — `vec4(emission, coverage)`, the coverage the alpha after every color stage times
+ * the `opacity` of the material, or its `opacityNode`, as three weighs the alpha of the color —,
  * to be blended as the material blends its color: an MRT that gives `emissive` the blending of the
  * material (as `createEmissiveBloom()` does) weighs it by the coverage on a transparent material and
  * lets an opaque one overwrite. The material hands that MRT to a build only while the renderer has an MRT set: without one
@@ -174,8 +188,9 @@ export class FeatureSpritesMaterial<Api extends object = object> extends NodeMat
   // ctx.uv of the graph being built, built by the first stage that reads it
   readonly #uv: Record<StageScope, Node<'vec2'> | undefined> = {position: undefined, color: undefined};
   readonly #frame: SignalReader<SpriteFrameNodes>;
-  // the emissive output of an active emission source, built with the color graph
-  #emission: MRTNode | null = null;
+  // vec4(emission, alpha) of an active emission source, built with the color graph; setup() weighs
+  // the alpha by the opacity of the material
+  #emission: Node<'vec4'> | null = null;
   readonly #positionEffect: Effect;
   readonly #colorEffect: Effect;
   readonly #textureValueEffect: Effect;
@@ -327,7 +342,7 @@ export class FeatureSpritesMaterial<Api extends object = object> extends NodeMat
             }
             // written straight, with the coverage beside it: the blending of the material weighs it
             // by the coverage as it weighs the color, so a faded sprite glows as much as it is drawn
-            this.#emission = mrt({emissive: vec4(emission, color.a)});
+            this.#emission = vec4(emission, color.a);
           } else {
             this.#emission = null;
           }
@@ -474,12 +489,29 @@ export class FeatureSpritesMaterial<Api extends object = object> extends NodeMat
       return;
     }
     const own = this.mrtNode;
-    if (builder.renderer.getMRT() !== null) this.mrtNode = own !== null ? own.merge(emission) : emission;
+    if (builder.renderer.getMRT() !== null) {
+      // the opacity as three applies it to the alpha of the color, read at this build: an opacityNode
+      // set after the graphs counts as well. @types/three types opacityNode as a Node of no type, which
+      // float() does not take; three converts it with float() all the same
+      const opacity = this.opacityNode !== null ? float(this.opacityNode as Node<'float'>) : materialOpacity;
+      const emissive = mrt({emissive: vec4(emission.xyz, emission.w.mul(opacity))});
+      this.mrtNode = own !== null ? own.merge(emissive) : emissive;
+    }
     try {
       super.setup(builder);
     } finally {
       this.mrtNode = own;
     }
+  }
+
+  /**
+   * The key three.js tells the programs of its materials apart by, with the emission graph in it:
+   * three hashes only the `…Node` properties of a material, and the emission lives beside them, so a
+   * change of the emission alone — an `EmissiveMap` that gets its map — builds the program anew.
+   */
+  override customProgramCacheKey(): string {
+    const key = super.customProgramCacheKey();
+    return this.#emission === null ? key : `${key}|${this.#emission.getCacheKey(true)}`;
   }
 
   /** The uniforms of the material, by declared name. Readable and writable after `dispose()`. */
