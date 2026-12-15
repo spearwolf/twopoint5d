@@ -99,6 +99,9 @@ import {description, title} from './_emissive-maze.json';
   // the render saw it, for a camera that looks down about as steeply
   const QUAD_W = FRAME_METRES;
   const QUAD_H = FRAME_METRES / Math.cos(FRAME_ELEVATION);
+  // a frame is 256 texels across and up; the lookbook draws its art at most twice its size
+  const FRAME_TEXELS = 256;
+  const MAX_PIXEL_ZOOM = 2;
 
   const VIEW: Record<Heading, string> = {north: 'back', south: 'front', west: 'left', east: 'right'};
   const FIGURES = {
@@ -174,11 +177,15 @@ import {description, title} from './_emissive-maze.json';
 
     const camera = new PerspectiveCamera(34, 16 / 9, 0.5, 200);
     const LOOK_AT = new Vector3(0, 0, 0.6);
-    const placeCamera = (now: number) => {
-      // a slow sway, never far enough to turn the figures off their four views
-      const yaw = 0.07 * Math.sin(now * 0.11);
-      const distance = 17.5;
-      const pitch = (49 * Math.PI) / 180;
+    const PITCH = (49 * Math.PI) / 180;
+    // the distance of the camera from LOOK_AT; a tall canvas moves it back (see fitDistance below)
+    const NEAR_DISTANCE = 17.5;
+    let distance = NEAR_DISTANCE;
+    // a slow sway about LOOK_AT, never far enough to turn the figures off their four views
+    const SWAY = 0.07;
+    const placeCamera = (now: number) => aim(SWAY * Math.sin(now * 0.11));
+    const aim = (yaw: number) => {
+      const pitch = PITCH;
       camera.position.set(
         LOOK_AT.x + Math.sin(yaw) * Math.cos(pitch) * distance,
         LOOK_AT.y + Math.sin(pitch) * distance,
@@ -221,6 +228,47 @@ import {description, title} from './_emissive-maze.json';
 
     const cellX = (c: number) => edgeX(maze, c + 0.5);
     const cellZ = (r: number) => edgeZ(maze, r + 0.5);
+
+    // The pixel zoom of the figures nearest the camera — in the cells of the front row, at either
+    // end of the sway — on a picture `height` device pixels high: screen pixels per texel of a
+    // frame, the larger of up and across. The source camera frames 16:9; under 'contain' a narrower
+    // canvas widens the lens, which only zooms out, so the height is the one of the 16:9 frame.
+    const foot = new Vector3();
+    const head = new Vector3();
+    const left = new Vector3();
+    const right = new Vector3();
+    const nearestZoom = (height: number) => {
+      let zoom = 0;
+      const z = cellZ(maze.rows - 1);
+      for (const yaw of [-SWAY, 0, SWAY]) {
+        aim(yaw);
+        for (let c = 0; c < maze.cols; c++) {
+          const x = cellX(c);
+          foot.set(x, -FRAME_GROUND * QUAD_H, z).project(camera);
+          head.set(x, (1 - FRAME_GROUND) * QUAD_H, z).project(camera);
+          left.set(x - QUAD_W / 2, 0, z).project(camera);
+          right.set(x + QUAD_W / 2, 0, z).project(camera);
+          const up = (((head.y - foot.y) / 2) * height) / FRAME_TEXELS;
+          const across = (((right.x - left.x) / 2) * height * camera.aspect) / FRAME_TEXELS;
+          zoom = Math.max(zoom, up, across);
+        }
+      }
+      return zoom;
+    };
+    // the camera stays at NEAR_DISTANCE until the nearest figure would be drawn at more than
+    // MAX_PIXEL_ZOOM, and moves back as far as it takes on a taller picture: the zoom falls with the
+    // distance, a few rounds settle it
+    let fittedHeight = -1;
+    const fitDistance = (height: number) => {
+      if (height === fittedHeight) return;
+      fittedHeight = height;
+      distance = NEAR_DISTANCE;
+      for (let round = 0; round < 6; round++) {
+        const zoom = nearestZoom(height);
+        if (zoom <= MAX_PIXEL_ZOOM) break;
+        distance *= (zoom / MAX_PIXEL_ZOOM) * 1.01;
+      }
+    };
 
     // --- the figures: their eyes, stripes and visors glow from the emission map --------------------
 
@@ -402,7 +450,8 @@ import {description, title} from './_emissive-maze.json';
     let previewed = false;
     display.onRenderFrame((frame) => {
       clock += frame.deltaTime;
-      if (!isPreview) placeCamera(clock);
+      fitDistance(Math.min(frame.height, (frame.width * 9) / 16) * frame.pixelRatio);
+      placeCamera(isPreview ? 0 : clock);
       // the stage places its camera here; the sort of the figures reads it
       sr.resize(frame.width, frame.height, frame.pixelRatio);
       sr.updateFrame(frame.now, frame.deltaTime, frame.frameNo);
@@ -422,7 +471,7 @@ import {description, title} from './_emissive-maze.json';
 
     // for the devtools, and for a measurement of the frame time of the two blooms
     Object.assign(window, {
-      emissiveMaze: {display, stage, sr, figures, sparks, settings, applyBloom},
+      emissiveMaze: {display, stage, sr, figures, sparks, settings, applyBloom, figureSprites: walkers.map((w) => w.sprite)},
     });
   });
 
