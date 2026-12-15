@@ -3,7 +3,15 @@ import {DoubleSide, type Node, Vector4} from 'three/webgpu';
 import {describe, expect, test} from 'vitest';
 
 import {attributeNamesOf, evaluateNode, nodesOf, stubShaderContext} from '../../testing/spriteGraph.js';
-import {ColorOrder, MeshOrder} from '../SpriteFeature.js';
+import {defineSprite} from '../defineSprite.js';
+import {buildSpritePipeline} from '../spritePipeline.js';
+import {Emissive} from '../features/Emissive.js';
+import {FlatPlacement} from '../features/FlatPlacement.js';
+import {InstancePosition} from '../features/InstancePosition.js';
+import {QuadBase} from '../SpriteBase.js';
+import {ColorOrder, EmissionOrder, MeshOrder, type SpriteEmissionContext} from '../SpriteFeature.js';
+import {definePass} from './definePass.js';
+import {passFeatures} from './passFeatures.js';
 import {Darken} from './Darken.js';
 import {LightFacingPlacement} from './LightFacingPlacement.js';
 import {MirrorAtPlane} from './MirrorAtPlane.js';
@@ -182,6 +190,35 @@ describe('the pass features', () => {
       // the case the browser test of such a plane draws with: the shader's guard, not the hook, keeps the shadow out
       expect(judge([0, 10, 0, 1], [0, 0, 0, -1])).toBe(true);
       expect(judge([-0.4, 1, -0.3, 0], [0, 0, 0, 0])).toBe(false);
+    });
+  });
+
+  describe('the emission of a pass', () => {
+    const emissionContext = (): SpriteEmissionContext => ({
+      ...stubShaderContext(),
+      uniform: <T extends string>() => uniform(new Vector4(0.5, 0.25, 2, 0.1)) as unknown as Node<T>,
+      color: vec4(1, 1, 1, 1) as unknown as Node<'vec4'>,
+    });
+    const emission = vec3(2, 4, 8) as unknown as Node<'vec3'>;
+
+    test('Darken brings an emission stage at EmissionOrder.Pass that multiplies by reflectionColor.rgb', () => {
+      expect(Darken.emission!.order).toBe(EmissionOrder.Pass);
+      expect(evaluateNode(Darken.emission!.transform(emission, emissionContext()))).toEqual([1, 1, 16]);
+    });
+
+    test('ShadowMask brings an emission stage at EmissionOrder.Pass that answers vec3(0)', () => {
+      expect(ShadowMask.emission!.order).toBe(EmissionOrder.Pass);
+      expect(evaluateNode(ShadowMask.emission!.transform(emission, emissionContext()))).toEqual([0, 0, 0]);
+    });
+
+    test('a pass with without: [emissive] folds no emission source', () => {
+      const kind = defineSprite({base: QuadBase, features: [InstancePosition, FlatPlacement, Emissive]});
+      const pipelineOf = (pass: Parameters<typeof passFeatures>[1]) =>
+        buildSpritePipeline(passFeatures(kind, pass, 'spec'), 'spec');
+      const dim = definePass({name: 'dim', features: [Darken]});
+
+      expect(pipelineOf(dim).emissionSource).toBeDefined();
+      expect(pipelineOf(definePass({...dim, without: ['emissive']})).emissionSource).toBeUndefined();
     });
   });
 });

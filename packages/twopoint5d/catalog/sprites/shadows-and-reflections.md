@@ -70,6 +70,7 @@ draw call, and the shadow of an animated sprite shows the frame the sprite shows
 - Grass whose shadows sway with it: the pass draws the mesh stages of the kind, the wind included.
 - A waterline or a glossy floor that mirrors the sprites above it.
 - Shadows of a moon and a lamp at once, each through a renamed copy of the pass.
+- A glowing sprite above a mirror floor: its reflection glows as dimmed as it is drawn (`reflectionColor`), its shadow does not glow.
 
 ## Not for
 
