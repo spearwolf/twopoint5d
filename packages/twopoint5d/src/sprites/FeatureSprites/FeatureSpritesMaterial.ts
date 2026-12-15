@@ -145,7 +145,8 @@ const trimShift = (position: Node<'vec3'>, uv: Node<'vec2'>, trim: Node<'vec4'>)
  * of the renderer — `vec4(emission × coverage, coverage)`, the coverage the alpha after every color
  * stage. The material hands that MRT to a build only while the renderer has an MRT set: without one
  * three.js would draw the `mrtNode` of a material in place of its color. During such a build it
- * takes the place of an `mrtNode` of the caller; `mrtNode` itself stays as the caller set it.
+ * joins an `mrtNode` of the caller and wins on `emissive`; a build without an MRT gets the caller's
+ * `mrtNode` alone, as for a kind that emits nothing. `mrtNode` itself stays as the caller set it.
  */
 export class FeatureSpritesMaterial<Api extends object = object> extends NodeMaterial {
   /** Marks a `FeatureSpritesMaterial`, as the `is…` flags of three do. */
@@ -458,9 +459,10 @@ export class FeatureSpritesMaterial<Api extends object = object> extends NodeMat
   }
 
   /**
-   * Builds the material, with the emissive output of its emission source as the `mrtNode` while the
-   * renderer has an MRT set and without one while it has none; three.js builds a material once per
-   * MRT state, so it draws under an MRT and without one alike. Leaves `mrtNode` as it found it.
+   * Builds the material, with the emissive output of its emission source merged into the `mrtNode`
+   * while the renderer has an MRT set, and with the `mrtNode` as the caller set it while it has none;
+   * three.js builds a material once per MRT state, so it draws under an MRT and without one alike.
+   * Leaves `mrtNode` as it found it.
    */
   override setup(builder: NodeBuilder): void {
     const emission = this.#emission;
@@ -469,7 +471,7 @@ export class FeatureSpritesMaterial<Api extends object = object> extends NodeMat
       return;
     }
     const own = this.mrtNode;
-    this.mrtNode = builder.renderer.getMRT() !== null ? emission : null;
+    if (builder.renderer.getMRT() !== null) this.mrtNode = own !== null ? own.merge(emission) : emission;
     try {
       super.setup(builder);
     } finally {

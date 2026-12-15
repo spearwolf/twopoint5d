@@ -657,6 +657,21 @@ describe('FeatureSpritesMaterial', () => {
       material.dispose();
     });
 
+    test('keeps an mrtNode of its own beside the emission under an MRT, and alone without one', () => {
+      const material = new FeatureSpritesMaterial(kindOf(flatColor(constant(0.25, 0.5, 0.75, 0.5)), doubling));
+      const albedo = vec4(1, 0, 0, 1);
+      const own = mrt({albedo, emissive: vec4(9, 9, 9, 9)});
+      material.mrtNode = own;
+
+      const underMRT = mrtOfBuild(material, true)!;
+      expect(underMRT.get('albedo')).toBe(albedo);
+      // the emission wins on the output it names
+      expect(evaluateNode(underMRT.get('emissive'))).toEqual([0.25, 0.5, 0.75, 0.5]);
+      expect(mrtOfBuild(material, false)).toBe(own);
+      expect(material.mrtNode).toBe(own);
+      material.dispose();
+    });
+
     test('hands the emission source the color before the band ColorOrder.Pass, and covers it by the alpha after every color stage', () => {
       const tinted = constant(0.25, 0.5, 0.75, 1);
       const tint = defineFeature({name: 'tintStage', color: {order: ColorOrder.Tint, transform: () => tinted}});
