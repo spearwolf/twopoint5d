@@ -76,10 +76,30 @@ export interface SpriteShaderContext extends SpriteFrameContext {
   readonly uv: Node<'vec2'>;
 }
 
+/**
+ * What the emission slot and an emission stage read through: the shader context plus the sprite's
+ * own color.
+ */
+export interface SpriteEmissionContext extends SpriteShaderContext {
+  /**
+   * The color after the color stages of the kind, before the band `ColorOrder.Pass`: the sprite's
+   * own color, the same in the material of the kind and in that of each pass, so a pass dims the
+   * emission once, through its own emission stage.
+   */
+  readonly color: Node<'vec4'>;
+}
+
 export interface SpriteStage<T extends string> {
   /** Where in its slot this stage runs; lower runs first, a tie keeps the order of the feature list. */
   readonly order: number;
   transform(input: Node<T>, ctx: SpriteShaderContext): Node<T>;
+}
+
+/** A stage on the emission: after the emission source, with the color of the sprite in its context. */
+export interface SpriteEmissionStage {
+  /** Where among the emission stages this one runs; lower runs first, a tie keeps the order of the feature list. */
+  readonly order: number;
+  transform(emission: Node<'vec3'>, ctx: SpriteEmissionContext): Node<'vec3'>;
 }
 
 /** A stage on the frame: after the frame slot, before the trim shift and both pipelines read the frame. */
@@ -172,6 +192,15 @@ export interface SpriteFeature<Api extends object = object> {
   readonly colorSource?: (frame: SpriteFrameNodes, ctx: SpriteShaderContext) => Node<'vec4'>;
   /** A stage on the color, after the color source. */
   readonly color?: SpriteStage<'vec4'>;
+  /**
+   * The light the sprite gives off, before the emission stages: at most one feature of a kind;
+   * without one the sprite gives off none. `ctx.color` is the color after the color stages of the
+   * kind, before the band `ColorOrder.Pass`. The coverage of the emission is the alpha after every
+   * color stage, the pass's included.
+   */
+  readonly emissionSource?: (frame: SpriteFrameNodes, ctx: SpriteEmissionContext) => Node<'vec3'>;
+  /** A stage on the emission, after the emission source, in the bands of {@link EmissionOrder}. */
+  readonly emission?: SpriteEmissionStage;
   /** Other features, by name, that have to be part of the same sprite kind. */
   readonly requires?: readonly string[];
   /**
@@ -234,3 +263,9 @@ export const MeshOrder = Object.freeze({Offset: 100, Project: 200, Mirror: 300, 
  * a whole — `ShadowMask`, `Darken` — after every color stage of the kind.
  */
 export const ColorOrder = Object.freeze({Palette: 50, Tint: 100, Mask: 150, Fade: 200, Flash: 300, Pass: 1000} as const);
+
+/**
+ * The order bands of the emission stages. `Pass` is the band of the emission stages a pass brings to
+ * dim or recolor the emission as a whole — `ShadowMask`, `Darken` — after every emission stage of the kind.
+ */
+export const EmissionOrder = Object.freeze({Base: 0, Pass: 1000} as const);

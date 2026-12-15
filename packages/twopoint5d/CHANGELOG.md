@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- add the emission slots to `SpriteFeature`: `emissionSource`, `(frame, ctx) => vec3` with `ctx.color`, the color after the color stages of the kind and before `ColorOrder.Pass`, at most one feature per kind, and `emission`, ordered stages on it in the bands of `EmissionOrder` (`Base 0, Pass 1000`); `SpritePipeline` gets `emissionSource` and `emission`, `defineFeature()` refuses an `emissionSource` that is no function and an `emission` stage without a finite order, and the types `SpriteEmissionContext` and `SpriteEmissionStage` are exported (see "Writing a feature" in `docs/sprites.md`)
+
 ## [0.28.0] - 2026-12-11
 
 This release brings the `filter` of the `files` source of a `StageArt`: `'nearest'` reads the

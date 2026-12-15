@@ -3,8 +3,8 @@ import {isRecord} from '../utils/isRecord.js';
 import {isStringList} from '../utils/isStringList.js';
 import type {SpriteFeature} from './SpriteFeature.js';
 
-const STAGE_SLOTS = ['frameStage', 'local', 'mesh', 'uv', 'color'] as const;
-const FUNCTION_SLOTS = ['frame', 'placement', 'colorSource'] as const;
+const STAGE_SLOTS = ['frameStage', 'local', 'mesh', 'uv', 'color', 'emission'] as const;
+const FUNCTION_SLOTS = ['frame', 'placement', 'colorSource', 'emissionSource'] as const;
 
 /**
  * Checks a feature on its own, in the words of `where`: that it is an object with a name, and

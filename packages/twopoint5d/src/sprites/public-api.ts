@@ -69,9 +69,12 @@ export {QuadBase, type QuadBaseArgs, type QuadBaseVO, type SpriteBase, type Spri
 export {
   ColorOrder,
   defineFeature,
+  EmissionOrder,
   FrameOrder,
   LocalOrder,
   MeshOrder,
+  type SpriteEmissionContext,
+  type SpriteEmissionStage,
   type SpriteFeature,
   type SpriteFrameContext,
   type SpriteFrameNodes,

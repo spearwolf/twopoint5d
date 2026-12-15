@@ -7,10 +7,13 @@ exports:
   - defineFeature
   - SpriteFeature
   - ColorOrder
+  - EmissionOrder
   - FrameOrder
   - LocalOrder
   - MeshOrder
   - UvOrder
+  - SpriteEmissionContext
+  - SpriteEmissionStage
   - SpriteFrameContext
   - SpriteFrameNodes
   - SpriteFrameStage

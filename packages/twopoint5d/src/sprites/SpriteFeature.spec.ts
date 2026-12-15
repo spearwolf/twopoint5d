@@ -74,6 +74,16 @@ const malformedFeatures = (where: string): [string, unknown, string][] => [
     `${where}: the colorSource of feature "odd" is no function, got 5`,
   ],
   [
+    'an emissionSource that is no function',
+    {name: 'odd', emissionSource: 5},
+    `${where}: the emissionSource of feature "odd" is no function, got 5`,
+  ],
+  [
+    'an emission stage without a finite order',
+    {name: 'odd', emission: {order: Number.NaN, transform: (input: unknown) => input}},
+    `${where}: the emission stage of feature "odd" needs a finite order, got NaN`,
+  ],
+  [
     'a stage that is no record',
     {name: 'odd', local: 1},
     `${where}: the local stage of feature "odd" is no {order, transform}, got 1`,
@@ -119,13 +129,19 @@ describe('defineFeature()', () => {
     expect(() => defineFeature({name: ''})).toThrow('defineFeature: a feature needs a name, got ""');
   });
 
-  test.each(['frameStage', 'local', 'mesh', 'uv', 'color'] as const)('refuses a %s stage without a finite order', (slot) => {
-    const feature = {name: 'odd', [slot]: {order: Number.NaN, transform: (input: unknown) => input}} as unknown as SpriteFeature;
+  test.each(['frameStage', 'local', 'mesh', 'uv', 'color', 'emission'] as const)(
+    'refuses a %s stage without a finite order',
+    (slot) => {
+      const feature = {
+        name: 'odd',
+        [slot]: {order: Number.NaN, transform: (input: unknown) => input},
+      } as unknown as SpriteFeature;
 
-    expect(() => defineFeature(feature)).toThrow(
-      `defineFeature: the ${slot} stage of feature "odd" needs a finite order, got NaN`,
-    );
-  });
+      expect(() => defineFeature(feature)).toThrow(
+        `defineFeature: the ${slot} stage of feature "odd" needs a finite order, got NaN`,
+      );
+    },
+  );
 
   test('refuses a stage whose order is a string, quoting it', () => {
     const feature = {name: 'odd', local: {order: '1', transform: (input: unknown) => input}} as unknown as SpriteFeature;

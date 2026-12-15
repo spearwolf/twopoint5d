@@ -36,6 +36,7 @@ frame:    frame slot (or defaults) ─▶ frame stages ─▶ texCoords, flipDia
 uv:       base.uv ─▶ uv stages ─▶ ctx.uv — built where a stage reads it, the color source among them
 vertex:   base.position ─▶ trim shift ─▶ local stages ─▶ placement ─▶ mesh stages ─▶ positionNode
 fragment: colorSource(frame, ctx.uv) ─▶ color stages ─▶ colorNode
+emission: emissionSource(frame, ctx.color) ─▶ emission stages ─▶ the emission of the sprite
 ```
 
 | slot | per kind | built-in features |
@@ -49,11 +50,14 @@ fragment: colorSource(frame, ctx.uv) ─▶ color stages ─▶ colorNode
 | `uv` | any, by `order` | `NineSlice` |
 | `colorSource` | 0 or 1; without one the sprite is flat grey | `TextureColor`, `RepeatingTextureColor` |
 | `color` | any, by `order` | `PaletteSwap`, `paletteSwap()`, `Tint`, `Fade`, `Flash`, `ShadowMask`, `Darken` (passes) |
+| `emissionSource` | 0 or 1; without one the sprite gives off no light | — |
+| `emission` | any, by `order` | — |
 
 The order bands `FrameOrder` (`Flip 100`), `LocalOrder`
 (`Anchor 100, Flip 150, Slice 175, Scale 200, Shear 300, Rotate 400`), `MeshOrder`
 (`Offset 100, Project 200, Mirror 300, Hide 1000`), `UvOrder` (`Slice 100`) and `ColorOrder`
-(`Palette 50, Tint 100, Mask 150, Fade 200, Flash 300, Pass 1000`) leave room for stages of your
+(`Palette 50, Tint 100, Mask 150, Fade 200, Flash 300, Pass 1000`) and `EmissionOrder`
+(`Base 0, Pass 1000`) leave room for stages of your
 own. Two stages of one order run in the order of the feature list. No built-in feature sits in
 `ColorOrder.Mask`. `ColorOrder.Pass` is the band of
 the color stages a pass brings to recolor the sprite as a whole — `ShadowMask`, `Darken` — after
@@ -2609,6 +2613,14 @@ The fields, and the rules `defineFeature()` and `defineSprite()` hold them to:
   a kind, and it declares no textures, since the placement runs always. A pass may bring one in
   place of the kind's — see "Passes: shadows and reflections".
 - **`colorSource`** — the color before the color stages, at most one feature per kind.
+- **`emissionSource`** — the light the sprite gives off, `(frame, ctx) => vec3`, at most one feature
+  per kind. `ctx` is the shader context plus `color`, the color after the color stages of the kind
+  and before the band `ColorOrder.Pass` — the sprite's own color, the same in the kind and in every
+  pass over it.
+- **`emission`** — a stage `{order, transform(emission, ctx)}` on the emission, after the emission
+  source, in the bands of `EmissionOrder`; `ctx` carries `color` as for the source. `Pass` is the
+  band of the stages a pass brings to dim the emission as a whole. The coverage of the emission is
+  the alpha after every color stage, a pass's included.
 - **`requires`** — names of other features that have to be part of the same kind; never the
   feature's own name.
 - **`checkKind(kind)`** — checks the kind the feature is part of, shown `{base, features}`, and

@@ -8,7 +8,7 @@ import {VertexObjectPool} from '../vertex-objects/VertexObjectPool.js';
 import {checkSpriteKind, defineSprite, type SpriteKindApiOf, type SpriteOf} from './defineSprite.js';
 import {TexturedSpriteKind} from './presets.js';
 import {QuadBase, type SpriteBase} from './SpriteBase.js';
-import {ColorOrder, defineFeature, LocalOrder, type SpriteFeature} from './SpriteFeature.js';
+import {ColorOrder, defineFeature, EmissionOrder, LocalOrder, type SpriteFeature} from './SpriteFeature.js';
 
 const position = defineFeature<{x: number; y: number; z: number; setInstancePosition(x: number, y: number, z: number): void}>({
   name: 'instancePosition',
@@ -194,6 +194,19 @@ describe('defineSprite()', () => {
 
       expect(kind.pipeline.local.map((f) => f.name)).toEqual(['b', 'a']);
     });
+
+    test('sorts emission stages by order, ties in list order', () => {
+      const emissionStage = (name: string, order: number) =>
+        defineFeature({name, emission: {order, transform: (emission) => emission}});
+      const pass = emissionStage('pass', EmissionOrder.Pass);
+      const b = emissionStage('b', EmissionOrder.Base);
+      const a = emissionStage('a', EmissionOrder.Base);
+
+      const kind = defineSprite({base: QuadBase, features: [position, flat, pass, b, a]});
+
+      expect(kind.pipeline.emission.map((f) => f.name)).toEqual(['b', 'a', 'pass']);
+      expect(kind.pipeline.emissionSource).toBeUndefined();
+    });
   });
 
   describe('refuses', () => {
@@ -224,6 +237,15 @@ describe('defineSprite()', () => {
       );
       expect(() => defineSprite({base: QuadBase, features: [position, flat, sourceA, sourceB]})).toThrow(
         'defineSprite: features "sourceA" and "sourceB" each contribute a colorSource stage; a sprite takes at most one',
+      );
+    });
+
+    test('refuses two features that each bring an emissionSource', () => {
+      const glowA = defineFeature({name: 'glowA', emissionSource: (_frame, {color}) => color.rgb});
+      const glowB = defineFeature({name: 'glowB', emissionSource: (_frame, {color}) => color.rgb});
+
+      expect(() => defineSprite({base: QuadBase, features: [position, flat, glowA, glowB]})).toThrow(
+        'defineSprite: features "glowA" and "glowB" each contribute a emissionSource stage; a sprite takes at most one',
       );
     });
 
