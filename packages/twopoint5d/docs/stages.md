@@ -1622,7 +1622,7 @@ processed picture without knowing of it.
 ```ts check
 import {Display, iris, OrthographicProjection, Stage2D, StageDirector, type StagePostProcess} from '@spearwolf/twopoint5d';
 import {bloom} from 'three/examples/jsm/tsl/display/BloomNode.js';
-import {vec4} from 'three/tsl';
+import {max, min, vec4} from 'three/tsl';
 
 const display = new Display(document.getElementById('canvas')!);
 const director = new StageDirector(display);
@@ -1632,8 +1632,10 @@ const glowing: StagePostProcess = {
     const glow = bloom(pass, 1.2, 0.6);
     // what the build made on the GPU: the stage releases it when it lets go of the node
     onDispose(() => glow.dispose());
-    // the alpha of the layer stays, the glow adds to its color
-    return vec4(pass.rgb.add(glow.rgb), pass.a);
+    // the glow adds to the color and spreads past what the layer draws: its brightest channel, up
+    // to 1, is the coverage where it is brighter than the alpha of the layer, so the halo shows there
+    const coverage = max(pass.a, min(max(glow.r, max(glow.g, glow.b)), 1));
+    return vec4(pass.rgb.add(glow.rgb), coverage);
   },
 };
 
@@ -1648,25 +1650,30 @@ director.replace(title, level, {effect: iris(), duration: 1});
 
 `build()` gets the scene pass of the stage and answers the node the stage draws instead: a color
 with premultiplied alpha, as the pass gives it. Any TSL node will do — a swizzle, a color grade,
-one of the effect nodes of three.js.
+one of the effect nodes of three.js. Where the stage draws nothing the alpha is 0, and the output
+turns a color of alpha 0 into black: an effect that reaches past what the stage draws, as a glow
+does, brings a coverage of its own there.
 
 #### Glow only where it says so
 
 `createEmissiveBloom()` is a ready-made post-process for a stage whose sprites glow by
 `Emissive` and `EmissiveMap` (see "Glow: emissive sprites with bloom" in [sprites](sprites.md)): it
 blooms the `emissive` output of the sprites and nothing else, and adds the glow to the color of
-the stage with its alpha kept.
+the stage. Its alpha is the alpha of the stage or, where the glow is brighter, the brightest
+channel of the glow up to 1, as in the recipe above: the halo shows where the stage draws nothing.
 
 ```ts
 level.postProcess = createEmissiveBloom({strength: 1.2, radius: 0.5});
 ```
 
 - `strength` is a finite number, default `1`; `radius` is in `[0, 1]`, default `0`. Both are
-  checked when the function is called, and the object is a description like every post-process:
-  one serves several stages.
+  checked when the function is called, and options that are no object are refused with a
+  `TypeError`. The object it answers is a description like every post-process: one serves several
+  stages.
 - What a fragment emits not at all — a sprite without `Emissive`, a mesh of your own — emits
   nothing, with its coverage, so that it hides a glow behind it as it hides its color.
-- Whoever wants glow and something else writes the same MRT by hand, see the next section.
+- Whoever wants glow and something else writes the same MRT by hand, see [more than the color:
+  MRT](#more-than-the-color-mrt).
 
 #### A blur behind a menu
 
@@ -1734,7 +1741,7 @@ reads it with `pass.getTextureNode('emissive')`:
 ```ts check
 import type {StagePostProcess} from '@spearwolf/twopoint5d';
 import {bloom} from 'three/examples/jsm/tsl/display/BloomNode.js';
-import {mrt, normalView, output, vec4} from 'three/tsl';
+import {max, min, mrt, normalView, output, vec4} from 'three/tsl';
 import {BlendMode, MaterialBlending, type Node} from 'three/webgpu';
 
 declare function inkEdges(color: Node, normal: Node): Node<'vec4'>; // a TSL function of your own
@@ -1750,7 +1757,10 @@ const inkedAndGlowing: StagePostProcess = {
     const inked = inkEdges(pass.getTextureNode('output'), pass.getTextureNode('normal'));
     const glow = bloom(pass.getTextureNode('emissive'), 1, 0.5, 0);
     onDispose(() => glow.dispose());
-    return vec4(inked.rgb.add(glow.rgb), pass.a);
+    // the coverage of the glow where it is brighter than the stage, so the halo shows where the stage
+    // draws nothing
+    const coverage = max(pass.a, min(max(glow.r, max(glow.g, glow.b)), 1));
+    return vec4(inked.rgb.add(glow.rgb), coverage);
   },
 };
 ```
@@ -1785,7 +1795,8 @@ below a caption without one, and an iris between two rooms that share one look.
   options, assign a new object.
 - **The picture.** Where the scene draws nothing, the picture is transparent: the pass clears to
   transparent black. An effect that answers an alpha of 1 everywhere — the `bloom()` of three.js
-  does — makes the stage opaque; keep the alpha of the pass, as in the first recipe.
+  does — makes the stage opaque; answer the alpha of the pass, or, for an effect that spreads past
+  what the stage draws, the larger of it and a coverage of the effect's own, as the first recipe does.
 - **Color.** Into a render target the stage writes linear, as it does without a post-process; on
   the canvas its pipeline applies the tone mapping and the output color space of the renderer.
   Either way the transform applies once.
@@ -3743,8 +3754,10 @@ pipeline.dispose();
   builder per renderer.
 - **A layer that hides the stack below.** An effect that writes an alpha of 1 everywhere — the
   `bloom()` of three.js does — makes its layer opaque in a `StageDirector`, in a pipeline of a
-  renderer as in a `postProcess` of a stage. Keep the alpha of the layer and add the glow to its
-  color: `vec4(composed.rgb.add(glow.rgb), composed.a)`.
+  renderer as in a `postProcess` of a stage. Add the glow to the color of the layer and keep its
+  alpha, raised to the brightest channel of the glow where that is brighter, so the halo shows
+  where the layer draws nothing: `vec4(composed.rgb.add(glow.rgb), max(composed.a, min(max(glow.r,
+  max(glow.g, glow.b)), 1)))`.
 - **A stage that is a layer and a mask.** A director refuses it either way round, and so does a
   second director for a mask stage; give the mask its own stage.
 - **Two scales on one mask stage.** A stage has one pass target, so a second mask on it with

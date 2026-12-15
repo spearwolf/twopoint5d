@@ -2,7 +2,7 @@ import {pass} from 'three/tsl';
 import BloomNode from 'three/examples/jsm/tsl/display/BloomNode.js';
 import {MaterialBlending, type Node, OrthographicCamera, type PassNode, Scene} from 'three/webgpu';
 import {describe, expect, it, vi} from 'vitest';
-import {createEmissiveBloom} from './emissiveBloom.js';
+import {createEmissiveBloom, type EmissiveBloomOptions} from './emissiveBloom.js';
 import type {Stage2D} from './Stage2D.js';
 
 const stage = {} as Stage2D;
@@ -25,6 +25,17 @@ const reachable = (root: Node, seen = new Set<Node>()): Set<Node> => {
 const findBlooms = (root: Node) => [...reachable(root)].filter((n): n is BloomNode => n instanceof BloomNode);
 
 describe('createEmissiveBloom()', () => {
+  it('refuses options that are no object, and takes none', () => {
+    expect(() => createEmissiveBloom(5 as unknown as EmissiveBloomOptions)).toThrow(
+      new TypeError('createEmissiveBloom: the options must be an object, {strength?, radius?}, got 5'),
+    );
+    expect(() => createEmissiveBloom(null as unknown as EmissiveBloomOptions)).toThrow(
+      new TypeError('createEmissiveBloom: the options must be an object, {strength?, radius?}, got null'),
+    );
+    expect(() => createEmissiveBloom([] as unknown as EmissiveBloomOptions)).toThrow(TypeError);
+    expect(() => createEmissiveBloom(undefined)).not.toThrow();
+  });
+
   it('checks strength as a finite number', () => {
     expect(() => createEmissiveBloom({strength: 'x' as unknown as number})).toThrow(
       new RangeError('createEmissiveBloom: strength must be a finite number, got "x"'),

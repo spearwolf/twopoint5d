@@ -58,7 +58,8 @@ its own `dispose()`.
 - A glow on one layer of a director that has to let the slots below it show through: the bloom of
   three.js answers an alpha of 1, so the builder makes the layer opaque — [a builder of your
   own](post-processing.md) or a `postProcess` on the stage ([An effect on one
-  stage](stage-post-process.md)) adds the glow to the color alone.
+  stage](stage-post-process.md)) adds the glow to the color and keeps the layer transparent beyond
+  its glow.
 - Glow out of an emission map, or a bloom of some sprites and not of others at the same brightness:
   `Emissive` on the kind and `stage.postProcess = createEmissiveBloom()` on the stage, which blooms
   the `emissive` output of the sprites alone and keeps the layer transparent beyond its glow.

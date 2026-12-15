@@ -4,6 +4,7 @@ import {BlendMode, MaterialBlending, type Node} from 'three/webgpu';
 import {assertFinite} from '../utils/assertFinite.js';
 import {describeValue} from '../utils/describeValue.js';
 import {isFiniteNumber} from '../utils/isFiniteNumber.js';
+import {isRecord} from '../utils/isRecord.js';
 import type {StagePostProcess, StagePostProcessInput} from './StagePostProcess.js';
 
 /** The options of {@link createEmissiveBloom}. Both are checked when the function is called. */
@@ -41,9 +42,15 @@ export interface EmissiveBloomOptions {
  * ```ts
  * level.postProcess = createEmissiveBloom({strength: 1.2, radius: 0.5});
  * ```
+ *
+ * @throws a `TypeError` for options that are no object (`undefined` is none), a `RangeError` for a
+ *   `strength` that is no finite number and for a `radius` outside `[0, 1]`
  */
 export function createEmissiveBloom(options?: EmissiveBloomOptions): StagePostProcess {
   const subject = 'createEmissiveBloom';
+  if (options !== undefined && !isRecord(options as unknown)) {
+    throw new TypeError(`${subject}: the options must be an object, {strength?, radius?}, got ${describeValue(options)}`);
+  }
   const strength = assertFinite(options?.strength ?? 1, subject, 'strength');
   const radius = options?.radius ?? 0;
   if (!isFiniteNumber(radius) || radius < 0 || radius > 1) {
