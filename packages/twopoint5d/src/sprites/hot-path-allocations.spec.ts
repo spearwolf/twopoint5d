@@ -11,6 +11,7 @@ import {FeatureSpritesGeometry} from './FeatureSprites/FeatureSpritesGeometry.js
 import {AtlasFrame, prepareSpriteFrame} from './features/AtlasFrame.js';
 import {Fade} from './features/Fade.js';
 import {FlatPlacement, flatPlacement} from './features/FlatPlacement.js';
+import {Emissive} from './features/Emissive.js';
 import {Flash} from './features/Flash.js';
 import {InstancePosition} from './features/InstancePosition.js';
 import {Orientation} from './features/Orientation.js';
@@ -206,6 +207,30 @@ describe('sprites on the hot path', () => {
         sprite.fade = 0.5;
         sprite.setFlash(hit);
         sprite.flashAmount = i & 1;
+      }
+      sprites.update();
+    });
+
+    expect(bytesPerRound / (all.length * 3)).toBeLessThan(BYTES_PER_CALL_LIMIT);
+    sprites.dispose();
+  });
+
+  test('setting the emission of a sprite allocates nothing per call', async () => {
+    const kind = defineSprite({
+      base: QuadBase,
+      features: [InstancePosition, FlatPlacement, QuadSize, AtlasFrame, TextureColor, Emissive],
+    });
+    const sprites = new FeatureSprites(kind, {capacity: 1000});
+    const all = Array.from({length: 1000}, () => sprites.createSprite()!);
+    // the tuple a caller keeps for its glows, written once
+    const glow: [number, number, number, number] = [0.4, 1, 0.8, 3];
+
+    const bytesPerRound = await measureSettledBytes(() => {
+      for (let i = 0; i < all.length; i++) {
+        const sprite = all[i]!;
+        sprite.setEmission(glow);
+        sprite.setEmission(1, 0.3, 0.1, 4);
+        sprite.emissionIntensity = i & 1;
       }
       sprites.update();
     });

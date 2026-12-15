@@ -22,6 +22,8 @@ combinesWith:
     why: "A flash towards a colour above white blooms under `threshold: 1`: a hit flash, or sabers that flare on the beat."
   - id: stage-art
     why: "`features: [Flash]` on a `StageArt` adds a flash to every layer, written through `layer.sprite`: the layer under the pointer lights up."
+  - id: emissive
+    why: "A flash glows by brightening the sprite; `Emissive` glows without changing its colour."
 variants:
   - name: Spawn and death
     description: "`fade` from 0 to 1 and back: the new ones fade in, the dead fade out."

@@ -142,3 +142,4 @@
 /docs/textures/#the-catalog
 /docs/textures/#who-owns-the-texture
 /llms.txt
+/atlas/sprite-features/emissive/

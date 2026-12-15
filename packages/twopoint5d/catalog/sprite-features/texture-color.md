@@ -16,6 +16,8 @@ combinesWith:
     why: "`TextureColor` samples the `colorMap` inside the frame `AtlasFrame` answers; without a frame feature it draws the whole image."
   - id: sprite-material
     why: "The `colorMap` that `TextureColor` samples is a texture of the material: another image of the same kind takes its place without a rebuild."
+  - id: emissive
+    why: "`EmissiveMap` samples at the frame of the colour source, so a glow map is laid out as the colour atlas."
 variants:
   - name: The whole image
     description: A kind without a frame feature draws the whole `colorMap`, a backdrop without an atlas.

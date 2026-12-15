@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - add the emission slots to `SpriteFeature`: `emissionSource`, `(frame, ctx) => vec3` with `ctx.color`, the color after the color stages of the kind and before `ColorOrder.Pass`, at most one feature per kind, and `emission`, ordered stages on it in the bands of `EmissionOrder` (`Base 0, Pass 1000`); `SpritePipeline` gets `emissionSource` and `emission`, `defineFeature()` refuses an `emissionSource` that is no function and an `emission` stage without a finite order, and the types `SpriteEmissionContext` and `SpriteEmissionStage` are exported (see "Writing a feature" in `docs/sprites.md`)
+- add the sprite features `Emissive` and `EmissiveMap` and the type `EmissiveApi`: `Emissive` brings the dynamic attribute `emission` (`emissionR`, `emissionG`, `emissionB`, `emissionIntensity`, `setEmission()`, a new sprite at `(1, 1, 1, 1)`) and an `emissionSource` of the color of the sprite times it, `EmissiveMap` an emission stage at `EmissionOrder.Base` that reads the `emissiveMap` at the frame uv of the color source instead and requires `Emissive` (see "Glow: emissive sprites with bloom" in `docs/sprites.md`)
 
 ## [0.28.0] - 2026-12-11
 

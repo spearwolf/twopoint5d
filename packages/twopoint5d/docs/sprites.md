@@ -225,6 +225,8 @@ flags.dispose();
 | `Tint` | `color` (static) | `r`, `g`, `b`, `a`, `setColorValues()`, `setColor(color, a?)`, `getColor(target?)` | color, `Tint` | white, alpha 1 |
 | `Fade` | `fade` (dynamic) | `fade` | color, `Fade` | 1 |
 | `Flash` | `flash` (dynamic) | `flashR`, `flashG`, `flashB`, `flashAmount`, `setFlash(r, g, b, amount)` | color, `Flash` | white, amount 0 |
+| `Emissive` | `emission` (dynamic) | `emissionR`, `emissionG`, `emissionB`, `emissionIntensity`, `setEmission(r, g, b, intensity)` | emission source | white, intensity 1 |
+| `EmissiveMap` | — (texture `emissiveMap`; requires `Emissive`) | — | emission, `EmissionOrder.Base` | — |
 | `Visible` | `visible` (static) | `visible` | mesh, `Hide` | shown, 1 |
 
 `InstancePosition` is data alone. `FlatPlacement`, `GroundPlacement` and `BillboardPlacement` read
@@ -3367,8 +3369,13 @@ above white.
   bloom.
 
 What the recipe cannot do: glow from an emission map of its own, and glow without the sprite
-getting brighter. Both need an emissive output of the material and a bloom that reads it alone —
-an `Emissive` feature and a selective bloom, which wait for a scene that needs them.
+getting brighter. Both need an emissive output of the material and a bloom that reads it alone.
+The sprite side of that is there: `Emissive` gives a sprite an `emission` color and an intensity
+(`setEmission(1, 0.3, 0.1, 4)`, a glow in the color of the sprite times that), and `EmissiveMap`
+beside it takes the glow from an `emissiveMap` laid out as the color atlas, so only the lit
+texels glow, in the color of the map. A kind with `Emissive` writes its emission to an `emissive`
+output of the material; the stage bloom that reads it alone follows in the stage part of this
+guide.
 
 ## Performance
 
