@@ -257,9 +257,26 @@ whatever the order of their draws under the depth test).
   `SpritePicker` — must draw its color exactly as without `Emissive`. If the `mrtNode` alone would
   replace the output there, the material names `output` in its own `mrtNode` too, or the build finds
   another way; it must not be left to the user.
+
+  **Phase 0 found** (`packages/twopoint5d-testing/test/emissive-mrt-ground.test.js`, all four
+  launchers alike): the `mrtNode` alone does replace the output. three.js writes of its outputs only
+  those named as a texture of the target, so the sprite draws nothing — black under WebGL 2, a shader
+  WebGPU refuses (`struct OutputType` without members) — into a plain `RenderTarget`, whose texture
+  has no name, and into the target of a pass without MRT, whose texture is named `output`. Naming
+  `output` in the material's `mrtNode` too mends only the second. What holds on every route — a plain
+  target, a pass, the canvas — is a material that hands its `mrtNode` to a build only under an MRT of
+  the renderer: its `setup(builder)` sets `mrtNode` when `builder.renderer.getMRT() !== null` and
+  `null` otherwise. three.js builds a material once per MRT state (the render context's `stateKey`
+  carries the id of the MRT), so the same material draws under the MRT and without it, in either
+  order. The test holds this with such a `setup()` written by hand; the build of Phase 1 takes it
+  over.
 - **The WebGL 2 backend.** MRT under three's WebGL 2 backend is not verified for this library yet.
   Every browser test runs under WebGPU and WebGL 2 (`AGENTS.md`, "Two test surfaces"); if MRT
   fails there, §5 applies.
+
+  **Phase 0 found**: MRT holds under WebGL 2 as under WebGPU — the merged MRT writes the
+  `emissive` of the material, the default of the pass for every other one, and a plain sprite in
+  front hides the emission in either order of the draws, under Chromium, Firefox and WebKit.
 
 ### 4.3 Passes
 
@@ -282,8 +299,8 @@ kind by itself:
 `createEmissiveBloom()` in `src/stage/` beside `outputNodeBuilders.ts`. Its `build({pass, onDispose})`:
 `pass.setMRT(…)` (§4.2), `const glow = bloom(pass.getTextureNode('emissive'), strength, radius, 0)`,
 `onDispose(() => glow.dispose())`, answers `vec4(pass.rgb.add(glow.rgb), pass.a)`. The pass target
-holds values above 1 (the half-float target of three's `PassNode` — to be confirmed in Phase 0, as
-the recipe's test already relies on it for the luminance bloom).
+holds values above 1 (the half-float target of three's `PassNode` — confirmed in Phase 0: an
+emission of 2 reads back at 1.9 or more through the `emissive` texture under all four launchers).
 
 ### 4.5 Particles
 
