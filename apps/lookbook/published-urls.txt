@@ -31,6 +31,7 @@
 /atlas/sprite-features/anchor/
 /atlas/sprite-features/animated-frames/
 /atlas/sprite-features/atlas-frame/
+/atlas/sprite-features/emissive/
 /atlas/sprite-features/fade-and-flash/
 /atlas/sprite-features/flip/
 /atlas/sprite-features/nine-slice/
@@ -142,4 +143,3 @@
 /docs/textures/#the-catalog
 /docs/textures/#who-owns-the-texture
 /llms.txt
-/atlas/sprite-features/emissive/
