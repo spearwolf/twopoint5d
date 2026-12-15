@@ -1,14 +1,6 @@
 import {pass} from 'three/tsl';
 import BloomNode from 'three/examples/jsm/tsl/display/BloomNode.js';
-import {
-  CustomBlending,
-  type Node,
-  OneFactor,
-  OneMinusSrcAlphaFactor,
-  OrthographicCamera,
-  type PassNode,
-  Scene,
-} from 'three/webgpu';
+import {MaterialBlending, type Node, OrthographicCamera, type PassNode, Scene} from 'three/webgpu';
 import {describe, expect, it, vi} from 'vitest';
 import {createEmissiveBloom} from './emissiveBloom.js';
 import type {Stage2D} from './Stage2D.js';
@@ -59,17 +51,13 @@ describe('createEmissiveBloom()', () => {
     expect(Object.keys(outputs.outputNodes).sort()).toEqual(['emissive', 'output']);
   });
 
-  it('build() blends the emissive output premultiplied, so a fragment in front dims it by its coverage', () => {
+  it('build() blends the emissive output as each material blends its color', () => {
     const {input, setMRT} = makeInput();
     createEmissiveBloom().build(input);
 
     const mrtNode = setMRT.mock.calls[0]![0]!;
-    const blending = mrtNode.getBlendMode('emissive');
-    expect(blending.blending).toBe(CustomBlending);
-    expect(blending.blendSrc).toBe(OneFactor);
-    expect(blending.blendDst).toBe(OneMinusSrcAlphaFactor);
-    expect(blending.blendSrcAlpha).toBeNull();
-    expect(blending.blendDstAlpha).toBeNull();
+    expect(mrtNode.getBlendMode('emissive').blending).toBe(MaterialBlending);
+    expect(mrtNode.getBlendMode('output').blending).toBe(MaterialBlending);
   });
 
   it('build() answers an alpha of the pass or of the brightest channel of the glow, up to 1', () => {

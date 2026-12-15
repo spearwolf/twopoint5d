@@ -1728,14 +1728,14 @@ const inked: StagePostProcess = {
 
 **The output `emissive`.** The sprites of a kind with `Emissive` write their emission to the
 output named `emissive`; the name is part of the API. A post-process of your own that wants glow
-and something else sets an MRT with the same name, gives it the default below, and reads it with
-`pass.getTextureNode('emissive')`:
+and something else sets an MRT with the same name, gives it the default and the blending below, and
+reads it with `pass.getTextureNode('emissive')`:
 
 ```ts check
 import type {StagePostProcess} from '@spearwolf/twopoint5d';
 import {bloom} from 'three/examples/jsm/tsl/display/BloomNode.js';
 import {mrt, normalView, output, vec4} from 'three/tsl';
-import type {Node} from 'three/webgpu';
+import {BlendMode, MaterialBlending, type Node} from 'three/webgpu';
 
 declare function inkEdges(color: Node, normal: Node): Node<'vec4'>; // a TSL function of your own
 
@@ -1743,7 +1743,10 @@ const inkedAndGlowing: StagePostProcess = {
   build: ({pass, onDispose}) => {
     // the default of `emissive` is no emission with the coverage of the fragment: without the alpha,
     // a fragment that writes no emission would not hide the glow behind it
-    pass.setMRT(mrt({output, normal: normalView, emissive: vec4(0, 0, 0, output.a)}));
+    const outputs = mrt({output, normal: normalView, emissive: vec4(0, 0, 0, output.a)});
+    // the emission is written straight: it blends as the color of each material does
+    outputs.setBlendMode('emissive', new BlendMode(MaterialBlending));
+    pass.setMRT(outputs);
     const inked = inkEdges(pass.getTextureNode('output'), pass.getTextureNode('normal'));
     const glow = bloom(pass.getTextureNode('emissive'), 1, 0.5, 0);
     onDispose(() => glow.dispose());

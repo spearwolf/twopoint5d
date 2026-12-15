@@ -638,8 +638,8 @@ describe('FeatureSpritesMaterial', () => {
     test('sets an mrtNode with an emissive output for a kind with one, under an MRT of the renderer only', () => {
       const material = new FeatureSpritesMaterial(kindOf(flatColor(constant(0.25, 0.5, 0.75, 0.5)), doubling));
 
-      // emission × coverage, coverage: the doubled color times its alpha
-      expect(emissiveOf(material)).toEqual([0.25, 0.5, 0.75, 0.5]);
+      // the emission straight, the coverage beside it: the doubled color and its alpha
+      expect(emissiveOf(material)).toEqual([0.5, 1, 1.5, 0.5]);
       expect(mrtOfBuild(material, true)!.has('output')).toBe(false);
       expect(mrtOfBuild(material, false)).toBeNull();
       // the mrtNode reaches the build alone and is taken back after it
@@ -666,13 +666,13 @@ describe('FeatureSpritesMaterial', () => {
       const underMRT = mrtOfBuild(material, true)!;
       expect(underMRT.get('albedo')).toBe(albedo);
       // the emission wins on the output it names
-      expect(evaluateNode(underMRT.get('emissive'))).toEqual([0.25, 0.5, 0.75, 0.5]);
+      expect(evaluateNode(underMRT.get('emissive'))).toEqual([0.5, 1, 1.5, 0.5]);
       expect(mrtOfBuild(material, false)).toBe(own);
       expect(material.mrtNode).toBe(own);
       material.dispose();
     });
 
-    test('hands the emission source the color before the band ColorOrder.Pass, and covers it by the alpha after every color stage', () => {
+    test('hands the emission source the color before the band ColorOrder.Pass, with the alpha after every color stage beside it', () => {
       const tinted = constant(0.25, 0.5, 0.75, 1);
       const tint = defineFeature({name: 'tintStage', color: {order: ColorOrder.Tint, transform: () => tinted}});
       const seen: Node<'vec4'>[] = [];
@@ -695,7 +695,8 @@ describe('FeatureSpritesMaterial', () => {
 
       expect(seen).toEqual([tinted, tinted]);
       expect(emissiveOf(ofKind)).toEqual([0.25, 0.5, 0.75, 1]);
-      expect(emissiveOf(ofPass)).toEqual([0.125, 0.25, 0.375, 0.5]);
+      // the color of the kind, not the black of the pass; the coverage of the pass beside it
+      expect(emissiveOf(ofPass)).toEqual([0.25, 0.5, 0.75, 0.5]);
       ofKind.dispose();
       ofPass.dispose();
     });

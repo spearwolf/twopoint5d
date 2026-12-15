@@ -2621,8 +2621,9 @@ The fields, and the rules `defineFeature()` and `defineSprite()` hold them to:
   pass over it.
 - **`emission`** — a stage `{order, transform(emission, ctx)}` on the emission, after the emission
   source, in the bands of `EmissionOrder`; `ctx` carries `color` as for the source. `Pass` is the
-  band of the stages a pass brings to dim the emission as a whole. The coverage of the emission is
-  the alpha after every color stage, a pass's included.
+  band of the stages a pass brings to dim the emission as a whole. The emission is written as it
+  is, beside the alpha after every color stage, a pass's included, and blends with it as the color
+  of the material does.
 - **`requires`** — names of other features that have to be part of the same kind; never the
   feature's own name.
 - **`checkKind(kind)`** — checks the kind the feature is part of, shown `{base, features}`, and
@@ -3425,8 +3426,11 @@ robots.dispose();
 
 - Only what a sprite emits blooms; its color stays what the color stages made of it. A sprite
   without `Emissive`, a tile, a mesh of one's own emits nothing — and what is drawn in front of a
-  glowing sprite hides its glow as it hides its color: an opaque sprite all of it, one at alpha 0.5
-  on a material with `transparent: true` half of it.
+  glowing sprite hides its glow as it hides its color.
+- The glow blends as the color of its material does, in front and behind: an opaque material
+  covers the glow behind it wholly, the soft edge of its color map included; one with
+  `transparent: true` at alpha 0.5 halves it, and its own glow fades with `Fade` and the alpha of
+  its tint; one with `AdditiveBlending` leaves it and adds its own.
 - `strength` and `radius` go to the `bloom()` of three.js, its threshold is 0: the emission is the
   selection. Both are checked when `createEmissiveBloom()` is called.
 - The emission is a value above white where it says so: the intensity multiplies it, and the pass

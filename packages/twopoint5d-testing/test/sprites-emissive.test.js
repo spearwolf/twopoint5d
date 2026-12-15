@@ -26,7 +26,7 @@ import {
   Visible,
 } from '@spearwolf/twopoint5d';
 import {mrt, output, vec4} from 'three/tsl';
-import {Color, OrthographicCamera, RenderTarget} from 'three/webgpu';
+import {AdditiveBlending, Color, OrthographicCamera, RenderTarget} from 'three/webgpu';
 import {
   diffPixels,
   disposeDisplay,
@@ -116,7 +116,7 @@ describe('sprites — Emissive and the emissive bloom of a stage', function () {
    * @template {{setSize(w: number, h: number): void, setTexCoords(s: number, t: number, u: number, v: number): void, setPosition(x: number, y: number, z: number): void, setColorValues(r: number, g: number, b: number, a: number): void}} Api
    * @param {Stage2D} stage
    * @param {SpriteKind<Api>} kind
-   * @param {{x?: number, y?: number, z?: number, renderOrder?: number, tint?: [number, number, number, number], textures?: Record<string, Texture>, transparent?: boolean, passes?: import('@spearwolf/twopoint5d').SpritePass[]}} [options]
+   * @param {{x?: number, y?: number, z?: number, renderOrder?: number, tint?: [number, number, number, number], textures?: Record<string, Texture>, transparent?: boolean, blending?: import('three/webgpu').Blending, passes?: import('@spearwolf/twopoint5d').SpritePass[]}} [options]
    */
   function addSprite(stage, kind, {x = 0, y = 0, z = 0, renderOrder = 0, tint = [1, 1, 1, 1], textures = {}, ...options} = {}) {
     const colorMap = keep(makeColorTexture([WHITE]));
@@ -305,18 +305,44 @@ describe('sprites — Emissive and the emissive bloom of a stage', function () {
     }
   });
 
-  it('a plain sprite at alpha 0.5 in front halves the glow', async function () {
+  /**
+   * The probe beside a glowing sprite, alone and behind a plain blue sprite at alpha `alpha` of
+   * the material `options` give, in front of it.
+   *
+   * @param {number} alpha
+   * @param {{transparent?: boolean, blending?: import('three/webgpu').Blending}} options
+   */
+  async function probeBehind(alpha, options) {
     const open = makeStage();
     addSprite(open, GlowingKind);
     const alone = at(await draw(open), PROBE_RIGHT);
 
     const covered = makeStage();
     addSprite(covered, GlowingKind, {z: 0});
-    addSprite(covered, PlainKind, {z: 1, tint: [0, 0, 1, 0.5], transparent: true});
+    addSprite(covered, PlainKind, {z: 1, tint: [0, 0, 1, alpha], ...options});
     const behind = at(await draw(covered), PROBE_RIGHT);
-
     expect(alone[0], `the glow alone: ${alone}`).to.be.above(30);
+    return {alone, behind};
+  }
+
+  it('a plain sprite at alpha 0.5 in front halves the glow', async function () {
+    const {alone, behind} = await probeBehind(0.5, {transparent: true});
+
     expect(behind[0] / alone[0], `behind the sprite at alpha 0.5: ${behind}, alone: ${alone}`).to.be.within(0.3, 0.7);
+  });
+
+  // the texels at the soft edge of a color map: an opaque material draws them over what lies
+  // behind, its color and its emission alike
+  it('an opaque sprite with soft edges in front hides the glow alike under every backend', async function () {
+    const {behind} = await probeBehind(0.5, {});
+
+    expect(isNearColor(behind, BLACK), `behind the opaque sprite at alpha 0.5: ${behind}`).to.be.true;
+  });
+
+  it('an additive plain sprite in front leaves the glow as it is', async function () {
+    const {alone, behind} = await probeBehind(1, {transparent: true, blending: AdditiveBlending});
+
+    expect(isNearColor(behind, alone), `behind the additive sprite: ${behind}, alone: ${alone}`).to.be.true;
   });
 
   it('the reflection glows dimmer; the shadow does not glow', async function () {

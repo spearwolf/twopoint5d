@@ -52,12 +52,15 @@ emission and glows not at all, whatever its luminance.
 base     = emissiveMap at the frame uv          — with a map
          = the color of the sprite after the color stages of its kind, rgb   — without one
            (before the band ColorOrder.Pass: a pass acts on the emission through emission stages, §4.3)
-emission = base.rgb × emission.rgb × emission.intensity × coverage
+emission = base.rgb × emission.rgb × emission.intensity
+written    vec4(emission, coverage), blended as the material blends its color
 ```
 
 - **coverage** is the alpha of the sprite after every color stage of its material — `Fade`, `Tint`'s
-  alpha, a pass's `Darken`. A faded spark does not glow on as a ghost; a sprite hidden by `Visible`
-  draws no fragment and emits nothing.
+  alpha, a pass's `Darken`. The emission is written straight with the coverage beside it, and the
+  blending of the material weighs it as it weighs the color: a transparent material by the
+  coverage, an opaque one not at all, as its color. A faded spark on a transparent material does not
+  glow on as a ghost; a sprite hidden by `Visible` draws no fragment and emits nothing.
 - The emission may lie above 1; the intensity is how a glow gets strong without a threshold.
 - Without a map the base is the color the sprite shows, so a spark glows in its own color, and
   `Tint` and `Flash` color its glow along with it.
@@ -217,8 +220,8 @@ const sparks: ParticleDef = {
   kind, as `colorSource`; `ctx.color` is the color after the color stages of the kind, before the
   band `ColorOrder.Pass` — the sprite's own color, the same in the material of the kind and in that
   of each pass, so a pass dims the emission once, through its emission stage, and never a second
-  time through the base. `Emissive` holds it. The coverage is the alpha after every color stage,
-  the pass's included.
+  time through the base. `Emissive` holds it. The coverage written beside the emission is the alpha
+  after every color stage, the pass's included.
 - `emission?: SpriteStage<'vec3'>` — ordered stages on the emission after the source, in bands of
   their own (`EmissionOrder`: `{Base: 0, Pass: 1000}`), as `color` has `ColorOrder`.
 
@@ -227,7 +230,7 @@ base and its alpha for the coverage), and only when the pipeline has an active `
 
 ```
 emission = stages(emissionSource(frame, {color}))
-mrtNode  = mrt({emissive: vec4(emission × color.a, color.a)})
+mrtNode  = mrt({emissive: vec4(emission, color.a)})
 ```
 
 A kind without an emission source leaves `mrtNode` at `null`, so it costs nothing.
@@ -251,10 +254,15 @@ whatever the order of their draws under the depth test).
 
 three.js draws an output of an MRT other than `output` without blending unless the MRT names a
 blend mode for it (`MRTNode#getBlendMode()`), so a fragment would overwrite the emission behind it
-whatever its coverage. The emissive bloom gives `emissive` premultiplied blending (custom factors
-`One`, `OneMinusSrcAlpha`): the emission a material writes is premultiplied by its coverage, as the
-default of the pass is, and a plain sprite at alpha 0.5 on a transparent material in front of a
-glowing one halves its glow.
+whatever its coverage. The emissive bloom gives `emissive` the blending of the material
+(`new BlendMode(MaterialBlending)`), which both backends of three 0.187 resolve per attachment as
+they resolve `output` (`WebGPUPipelineUtils`, `WebGLState#setMRTBlending()`): the emission blends as
+the color of each material does, on both backends alike. An opaque material overwrites — under
+WebGL 2 three.js switches blending off for it, under WebGPU the material has no blend state —, the
+soft edge of its color map included; a transparent one weighs the straight emission by its
+coverage, and the default `vec4(0, 0, 0, output.a)` of a material without emission dims what lies
+behind by its coverage — a plain sprite at alpha 0.5 halves the glow; an additive one leaves the
+glow behind it and adds its own.
 
 **Two things the build has to make sure of, and Phase 0 checks first:**
 
@@ -306,7 +314,7 @@ kind by itself:
 ### 4.4 The emissive bloom
 
 `createEmissiveBloom()` in `src/stage/` beside `outputNodeBuilders.ts`. Its `build({pass, onDispose})`:
-`pass.setMRT(…)` (§4.2), `const glow = bloom(pass.getTextureNode('emissive'), strength, radius, 0)`,
+`pass.setMRT(…)` with `emissive` in the blending of the material (§4.2), `const glow = bloom(pass.getTextureNode('emissive'), strength, radius, 0)`,
 `onDispose(() => glow.dispose())`, answers `vec4(pass.rgb.add(glow.rgb), max(pass.a, min(max(glow.r,
 glow.g, glow.b), 1)))`. The output of three.js unpremultiplies (`renderOutput()`), and turns a
 color of alpha 0 into black: with the alpha of the pass alone the glow would vanish wherever the
@@ -398,7 +406,7 @@ the sprites on a white 1 × 1 `colorMap`:
 - an `emissiveMap` lit in one half glows on that side only;
 - intensity 0, `fade = 0`, `visible = 0`: no glow;
 - a plain sprite in front hides the glow of one behind; one at alpha 0.5 on a transparent material
-  halves it;
+  halves it, an opaque one at alpha 0.5 hides it under every backend, an additive one leaves it;
 - with `ReflectionPass`: the mirror image glows, dimmer; with `ShadowPass`: the shadow does not;
 - the same kind on a stage without the bloom draws exactly as a kind without `Emissive`;
 - a `SpritePicker` picks a sprite with `Emissive` as any other.
