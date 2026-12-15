@@ -33,7 +33,7 @@ function renamedCopy(feature: SpriteFeature, names: Readonly<Record<string, stri
       ...Object.getOwnPropertyDescriptors(ctx),
       uniform: {enumerable: true, value: (name: string) => ctx.uniform(renamed(names, name))},
     });
-  const {frame, frameStage, local, placement, mesh, uv, color, colorSource, uniforms} = feature;
+  const {frame, frameStage, local, placement, mesh, uv, color, colorSource, emissionSource, emission, uniforms} = feature;
   const sources = new Map<string, string>();
   for (const name of Object.keys(uniforms ?? {})) sources.set(renamed(names, name), name);
   const copy: SpriteFeature = Object.freeze({
@@ -51,6 +51,10 @@ function renamedCopy(feature: SpriteFeature, names: Readonly<Record<string, stri
     ...(uv != null && {uv: {order: uv.order, transform: (input, ctx) => uv.transform(input, rename(ctx))}}),
     ...(color != null && {color: {order: color.order, transform: (input, ctx) => color.transform(input, rename(ctx))}}),
     ...(colorSource != null && {colorSource: (frame, ctx) => colorSource(frame, rename(ctx))}),
+    ...(emissionSource != null && {emissionSource: (frame, ctx) => emissionSource(frame, rename(ctx))}),
+    ...(emission != null && {
+      emission: {order: emission.order, transform: (input, ctx) => emission.transform(input, rename(ctx))},
+    }),
   } as SpriteFeature);
   originOfCopy.set(copy, {origin: feature, sources});
   return copy;

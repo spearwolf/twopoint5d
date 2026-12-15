@@ -81,6 +81,21 @@ describe('stageFeaturesOf()', () => {
     expect(copy!.uv!.order).toBe(4);
   });
 
+  test('lets the emission source and the emission stages read through the renaming, with the color of the context', () => {
+    const glow = defineFeature({
+      name: 'glow',
+      uniforms: {a: 1},
+      emissionSource: (_frame, ctx) => [...read(ctx, 'a'), ctx.color] as never,
+      emission: {order: 7, transform: (_input, ctx) => [...read(ctx, 'a', 'c'), ctx.color] as never},
+    });
+    const [copy] = stageFeaturesOf(definePass({name: 'p', features: [glow], uniformNames: {a: 'x'}}));
+    const ctx = {...context(), color: node('color')} as never;
+
+    expect(copy!.emissionSource!((ctx as SpriteShaderContext).frame, ctx)).toEqual(['x', 'color']);
+    expect(copy!.emission!.transform('in' as never, ctx)).toEqual(['x', 'c', 'color']);
+    expect(copy!.emission!.order).toBe(7);
+  });
+
   test('hands the uv of the context on unread: a stage of a renamed copy that does not read it builds no uv', () => {
     let reads = 0;
     const lazy = Object.defineProperty({...context()}, 'uv', {
