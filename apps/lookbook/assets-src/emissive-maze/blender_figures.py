@@ -1,7 +1,7 @@
 """Runs inside Blender: builds the two figures of the emissive maze — the runner, a courier android
 in a graphite suit with a cyan visor and cyan light stripes on its arms, shins and chest, and the
 crawler, a six-legged maintenance bot with four red eyes and cyan and amber stripes down its back —
-poses each per frame of its walk and renders every frame twice from four directions:
+poses each per frame of its walk and renders every frame twice from eight directions:
 
     blender -b --factory-startup --python blender_figures.py -- <out-dir> [--draft] [--cpu]
 
@@ -18,7 +18,8 @@ camera, pixel filter and seed, so their edges fall on the same pixels.
   nothing glows; what lies in front of a glowing part hides it.
 
 The views turn the figure, not the camera, so the lights stay where they are: `front` faces the
-camera, `back` away from it, `left` faces screen-left, `right` screen-right. The camera is
+camera, `back` away from it, `left` faces screen-left, `right` screen-right, and the four between
+them an eighth of a turn apart — `front-right`, `back-right`, `back-left`, `front-left`. The camera is
 orthographic, `ORTHO` metres across, looking down at `ELEVATION` degrees; the ground point under the
 figure lands at `ANCHOR_V` of the frame height from its bottom, in the middle of its width.
 
@@ -43,15 +44,24 @@ ONLY = next((a.split('=', 1)[1] for a in ARGS if a.startswith('--only=')), None)
 ONLY_VIEWS = next((a.split('=', 1)[1].split(',') for a in ARGS if a.startswith('--views=')), None)
 ONLY_FRAMES = next(([int(f) for f in a.split('=', 1)[1].split(',')] for a in ARGS if a.startswith('--frames=')), None)
 
-FRAME_PX = 256
+FRAME_PX = 512
 ORTHO = 2.4  # metres across the frame
 ELEVATION = 35  # degrees the camera looks down
-ANCHOR_V = 0.08  # the ground point under a figure, as a share of the frame height from its bottom
+ANCHOR_V = 0.14  # the ground point under a figure, as a share of the frame height from its bottom
 FRAMES = 8  # frames of a walk cycle
 SAMPLES = 128
 GLOW_SAMPLES = 32
 
-VIEWS = {'front': 0, 'left': -90, 'back': 180, 'right': 90}
+VIEWS = {
+    'front': 0,
+    'front-right': 45,
+    'right': 90,
+    'back-right': 135,
+    'back': 180,
+    'back-left': -135,
+    'left': -90,
+    'front-left': -45,
+}
 
 print('blender', bpy.app.version_string)
 if bpy.app.version[:2] < (5, 2):

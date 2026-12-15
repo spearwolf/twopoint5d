@@ -1167,7 +1167,8 @@ six-legged maintenance bot with a domed steel shell, four red eyes, a cyan strip
 between two amber ones and a cyan ring on each leg —, one module of the walls, the floor and a spark.
 
 Blender builds the figures from primitives and renders each frame of their walk with Cycles,
-orthographic, 256 × 256 pixels, **twice**, with the same geometry, camera, pixel filter and seed:
+orthographic, 512 × 512 pixels, from eight directions an eighth of a turn apart, **twice**, with the
+same geometry, camera, pixel filter and seed:
 
 - **the colour**: lit by a warm key from the front left, a cyan rim from the back left and a magenta
   rim from the back right, AgX (Medium High Contrast), denoised by OpenImageDenoise, transparent film;
@@ -1179,15 +1180,15 @@ orthographic, 256 × 256 pixels, **twice**, with the same geometry, camera, pixe
 The generator trims every colour frame to its opaque box and cuts the glow frame to the same box, so
 both pack to the same place: `figures.webp` and `figures-glow.webp` are laid out frame for frame alike,
 as `EmissiveMap` needs, and the generator checks it. The walls are rendered as textures in a scene
-of their own. On a GPU two runs give the same picture, not the same bytes: in a test, 113 823 of the
-2 097 152 pixels of `figures.webp` differed, by at most 13 of 255 — the noise of the denoiser, spread
+of their own. On a GPU two runs give the same picture, not the same bytes: in a test of the atlas of four views at
+256 pixels, 113 823 of the 2 097 152 pixels of `figures.webp` differed, by at most 13 of 255 — the noise of the denoiser, spread
 by the lossy encoding —; the glow, the walls and every other file came out byte for byte alike. The renders land in `emissive-maze/.render-cache/` (ignored by git), and
 `--skip-render` reuses them. The floor and the spark are painted by the generator.
 
 | file | size | what |
 | --- | --- | --- |
-| `figures.webp` | 2048 × 1024 | the colour atlas, the frames below, trimmed, straight alpha, packed 4 pixels apart (`lib/pack.mjs`) so that the mipmaps of one frame keep out of the next; quality 92, lossless alpha |
-| `figures-glow.webp` | 2048 × 1024 | the emission atlas: the same frames in the same places, black where nothing glows, opaque within each frame, lossless so that its black stays black; nothing but its rgb is read |
+| `figures.webp` | 4096 × 4096 | the colour atlas, the frames below, trimmed, straight alpha, packed 4 pixels apart (`lib/pack.mjs`) so that the mipmaps of one frame keep out of the next; quality 92, lossless alpha |
+| `figures-glow.webp` | 4096 × 4096 | the emission atlas: the same frames in the same places, black where nothing glows, opaque within each frame, lossless so that its black stays black; nothing but its rgb is read |
 | `figures.json` | | TexturePacker "JSON (Hash)", trimmed — the atlas of both sheets |
 | `wall.webp` | 512 × 320 | the face of one wall module, 2 m wide and 1.25 m high, seen straight on: a slab of dark steel, two raised panels with bolts, a vent, the stencil `M-07` / `MAINT ACCESS`, a band of yellow and black hazard stripes at the foot, a trim along the top. Tiles left to right: the module ends in half a seam on either side. Opaque, quality 92. Nothing on it glows: stripes and stencil are paint |
 | `cap.webp` | 512 × 128 | the top of the module, 2 m × 0.5 m from above, a groove down the middle and a notch at each end; tiles left to right; opaque, quality 92 |
@@ -1201,7 +1202,7 @@ Load the two figure atlases alike — `figures.json` through `atlasUrl` and `fig
 `"repeat"` where they repeat.
 
 Every frame shows 2.4 m across, seen from 35° above; the ground point under the figure lies
-in the middle of the width, 8 % of the height above the bottom (`anchorY` 0.92, counted from the
+in the middle of the width, 14 % of the height above the bottom (`anchorY` 0.86, counted from the
 top). Drawn as an upright axis billboard, a frame stands 2.4 m wide and 2.4 / cos 35° ≈ 2.93 m high,
 and shows the figure as the camera of the render saw it. The runner stands 1.85 m, the crawler about
 0.8 m. Each frame is `<figure>_<view>_<frame>`:
@@ -1209,7 +1210,7 @@ and shows the figure as the camera of the render saw it. The runner stands 1.85 
 | part | values |
 | --- | --- |
 | `<figure>` | `runner`, `crawler` |
-| `<view>` | `front` (faces the camera), `back` (away from it), `left` (faces screen-left), `right` (faces screen-right) |
+| `<view>` | `front` (faces the camera), `back` (away from it), `left` (faces screen-left), `right` (faces screen-right), and between them `front-right`, `back-right`, `back-left`, `front-left` |
 | `<frame>` | `0` – `7`, one cycle of the walk; the runner swings arms and legs, the crawler walks a tripod gait |
 
 | frame | size | what |

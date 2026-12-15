@@ -128,7 +128,7 @@ export async function generate(out, opts = {}) {
   // --- the figures: a colour atlas and an emission atlas, frame for frame alike ----------------
   /** @type {{framePx: number, renders: {name: string}[]}} */
   const renders = JSON.parse(fs.readFileSync(path.join(FIGURES, 'renders.json'), 'utf8'));
-  check(renders.renders.length === 64, 'two figures, four views, eight frames each');
+  check(renders.renders.length === 128, 'two figures, eight views, eight frames each');
   const colour = [];
   const glow = [];
   for (const {name} of renders.renders) {

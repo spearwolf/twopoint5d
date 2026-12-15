@@ -7,7 +7,7 @@ import {description, title} from './_emissive-maze.json';
   <div class="vignette" aria-hidden="true"></div>
   <demo-ui>
     <p class="help fixed bottom-4 left-4">
-      drag: orbit · wheel: zoom · click the floor: the nearest maintenance bot welds at its next wall
+      drag: orbit · wheel: zoom · right-drag: pan · click the floor: the nearest maintenance bot welds at its next wall
     </p>
   </demo-ui>
 </Layout>
@@ -95,23 +95,23 @@ import {description, title} from './_emissive-maze.json';
   import {SeededRandom} from '~demos/utils/seededRandom';
 
   // the frames of the figures (apps/lookbook/assets-src/README.md, emissive-maze): each frame
-  // shows 2.4 m across, seen from 35° above, the ground point under the figure 8 % above its bottom
+  // shows 2.4 m across, seen from 35° above, the ground point under the figure 14 % above its bottom
   const FRAME_METRES = 2.4;
   const FRAME_ELEVATION = (35 * Math.PI) / 180;
-  const FRAME_GROUND = 0.08;
+  const FRAME_GROUND = 0.14;
   // an axis billboard stands upright; drawn 1 / cos 35° taller it shows the figure as the camera of
   // the render saw it, for a camera that looks down about as steeply
   const QUAD_W = FRAME_METRES;
   const QUAD_H = FRAME_METRES / Math.cos(FRAME_ELEVATION);
-  // a frame is 256 texels across and up; the lookbook draws its art at most twice its size
-  const FRAME_TEXELS = 256;
+  // a frame is 512 texels across and up; the lookbook draws its art at most twice its size
+  const FRAME_TEXELS = 512;
   const MAX_PIXEL_ZOOM = 2;
 
-  // the view of a figure walking a heading, for a camera south of the maze looking north
-  const VIEW: Record<Heading, string> = {north: 'back', south: 'front', west: 'left', east: 'right'};
-  // the headings a quarter turn apart clockwise seen from above; a camera turned by q quarters about
-  // the maze sees a figure walking HEADINGS[i] as the one walking HEADINGS[i + q] seen from the south
-  const HEADINGS: readonly Heading[] = ['north', 'east', 'south', 'west'];
+  // the eight views of a figure, an eighth of a turn apart: the figure turned from facing the camera
+  // (`front`) towards screen-right
+  const VIEWS = ['front', 'front-right', 'right', 'back-right', 'back', 'back-left', 'left', 'front-left'] as const;
+  // the way a figure faces, as the turn from south towards east, in eighths
+  const FACING: Record<Heading, number> = {south: 0, east: 2, north: 4, west: 6};
   const FIGURES = {
     // metres per second, metres per walk cycle of eight frames, the glow at rest
     runner: {count: 4, speed: 1.5, stride: 1.45, glow: 3.2},
@@ -200,35 +200,29 @@ import {description, title} from './_emissive-maze.json';
     // they would lean back, lower the nearest of them would come closer than MAX_PIXEL_ZOOM allows
     const PITCH = (49 * Math.PI) / 180;
     const TOP_PITCH = (68 * Math.PI) / 180;
-    // the distance of the camera from LOOK_AT; a tall canvas moves it back (see fitDistance below)
-    const NEAR_DISTANCE = 17.5;
-    let distance = NEAR_DISTANCE;
-    // the camera at `yaw` about LOOK_AT, 0 south of the maze, at PITCH and `distance`
-    const aim = (yaw: number) => {
-      camera.position.set(
-        LOOK_AT.x + Math.sin(yaw) * Math.cos(PITCH) * distance,
-        LOOK_AT.y + Math.sin(PITCH) * distance,
-        LOOK_AT.z + Math.cos(yaw) * Math.cos(PITCH) * distance,
-      );
-      camera.lookAt(LOOK_AT);
-      camera.updateMatrixWorld();
-    };
-    aim(0);
+    // the distance of the camera from LOOK_AT it starts at, the whole maze in view
+    const OVERVIEW = 17.5;
+    camera.position.set(LOOK_AT.x, LOOK_AT.y + Math.sin(PITCH) * OVERVIEW, LOOK_AT.z + Math.cos(PITCH) * OVERVIEW);
+    camera.lookAt(LOOK_AT);
+    camera.updateMatrixWorld();
 
-    // the orbit: all the way round, between PITCH and TOP_PITCH, no closer than fitDistance allows
+    // the orbit: all the way round, between PITCH and TOP_PITCH, from the overview in to no closer
+    // than fitDistance allows; the wheel zooms towards the pointer, a right drag pans
     const controls = new OrbitControls(camera, canvas);
     parts.onDispose(() => controls.dispose());
     controls.target.copy(LOOK_AT);
     controls.enableDamping = true;
-    controls.enablePan = false;
+    controls.zoomToCursor = true;
+    controls.screenSpacePanning = false;
     controls.minPolarAngle = Math.PI / 2 - TOP_PITCH;
     controls.maxPolarAngle = Math.PI / 2 - PITCH;
-    // the quarter turns of the camera about the maze from the south, 0 … 3 (see HEADINGS)
-    const quarter = () => {
-      const yaw = Math.atan2(camera.position.x - LOOK_AT.x, camera.position.z - LOOK_AT.z);
-      return (Math.round(yaw / (Math.PI / 2)) + 4) % 4;
+    controls.maxDistance = OVERVIEW * 1.4;
+
+    // the view of a figure at (x, z) facing `heading`, by the turn from it to the camera
+    const viewOf = (heading: Heading, x: number, z: number) => {
+      const toCamera = Math.atan2(camera.position.x - x, camera.position.z - z) / (Math.PI / 4);
+      return VIEWS[(((FACING[heading] - Math.round(toCamera)) % 8) + 8) % 8]!;
     };
-    const viewOf = (heading: Heading) => VIEW[HEADINGS[(HEADINGS.indexOf(heading) + quarter()) % 4]!];
 
     const stage = parts.keep(new Stage2D(new CameraProjection(camera, {fit: 'contain'})));
     const sr = parts.keep(new StageRenderer().setClearColor(new Color('#04050a'), 1).add(stage));
@@ -263,59 +257,72 @@ import {description, title} from './_emissive-maze.json';
     const cellX = (c: number) => edgeX(maze, c + 0.5);
     const cellZ = (r: number) => edgeZ(maze, r + 0.5);
 
-    // The pixel zoom of the figure nearest the camera — in any cell, the camera at PITCH and at
-    // sixteen turns about the maze — on a picture `height` device pixels high: screen pixels per texel
-    // of a frame, the larger of up and across. The source camera frames 16:9; under 'contain' a
-    // narrower canvas widens the lens, which only zooms out, so the height is the one of the 16:9 frame.
+    // The pixel zoom of the figure drawn largest, the camera `d` from the point it looks at, at the
+    // lowest and the highest pitch of the orbit, on a picture `height` device pixels high: screen pixels
+    // per texel of a frame, the larger of up and across, for a figure anywhere in front of the camera
+    // — with a pan it can stand anywhere. A probe of the lens of the camera measures it. The source
+    // camera frames 16:9; under 'contain' a narrower canvas widens the lens, which only zooms out, so
+    // the height is the one of the 16:9 frame.
+    const probe = new PerspectiveCamera(camera.fov, camera.aspect, camera.near, camera.far);
     const foot = new Vector3();
     const head = new Vector3();
     const left = new Vector3();
     const right = new Vector3();
-    const nearestZoom = (height: number) => {
+    const largestZoom = (d: number, height: number) => {
       let zoom = 0;
-      for (let turn = 0; turn < 16; turn++) {
-        const yaw = (turn / 16) * Math.PI * 2;
-        aim(yaw);
-        // an axis billboard turns to the camera: its width lies along the right of the camera
-        const rx = (Math.cos(yaw) * QUAD_W) / 2;
-        const rz = (-Math.sin(yaw) * QUAD_W) / 2;
-        for (let r = 0; r < maze.rows; r++) {
-          for (let c = 0; c < maze.cols; c++) {
-            const x = cellX(c);
-            const z = cellZ(r);
-            foot.set(x, -FRAME_GROUND * QUAD_H, z).project(camera);
-            head.set(x, (1 - FRAME_GROUND) * QUAD_H, z).project(camera);
-            left.set(x - rx, 0, z - rz).project(camera);
-            right.set(x + rx, 0, z + rz).project(camera);
+      for (const pitch of [PITCH, TOP_PITCH]) {
+        probe.position.set(0, Math.sin(pitch) * d, Math.cos(pitch) * d);
+        probe.lookAt(0, 0, 0);
+        probe.updateMatrixWorld();
+        for (let x = 0; x <= d; x += d / 24) {
+          for (let z = -d; z < probe.position.z; z += d / 24) {
+            foot.set(x, -FRAME_GROUND * QUAD_H, z).project(probe);
+            head.set(x, (1 - FRAME_GROUND) * QUAD_H, z).project(probe);
+            if (Math.abs(head.x) > 1 || Math.abs(foot.y) > 1 || head.z > 1) continue;
+            // an axis billboard turns to the camera: its width lies across the way to it, widest at its
+            // top, which comes closest
+            const across = Math.hypot(probe.position.z - z, x);
+            const ux = ((probe.position.z - z) / across) * (QUAD_W / 2);
+            const uz = (x / across) * (QUAD_W / 2);
+            const top = (1 - FRAME_GROUND) * QUAD_H;
+            left.set(x - ux, top, z + uz).project(probe);
+            right.set(x + ux, top, z - uz).project(probe);
             const up = (((head.y - foot.y) / 2) * height) / FRAME_TEXELS;
-            const across = (((right.x - left.x) / 2) * height * camera.aspect) / FRAME_TEXELS;
-            zoom = Math.max(zoom, up, across);
+            const wide = ((Math.abs(right.x - left.x) / 2) * height * probe.aspect) / FRAME_TEXELS;
+            zoom = Math.max(zoom, up, wide);
           }
         }
       }
       return zoom;
     };
-    // the closest the orbit comes stays at NEAR_DISTANCE until the nearest figure would be drawn at
-    // more than MAX_PIXEL_ZOOM, and moves back as far as it takes on a taller picture: the zoom falls
-    // with the distance, a few rounds settle it. The camera keeps its direction and moves out to it.
-    const offset = new Vector3();
+    // the closest the orbit comes: the least distance at which no figure is drawn at more than
+    // MAX_PIXEL_ZOOM, halved down to a centimetre between the overview and nothing; the probe looks
+    // at points d / 24 apart, and 3 % of slack covers the figures between them
     let fittedHeight = -1;
     const fitDistance = (height: number) => {
       if (height === fittedHeight) return;
       fittedHeight = height;
-      offset.subVectors(camera.position, LOOK_AT);
-      distance = NEAR_DISTANCE;
-      for (let round = 0; round < 6; round++) {
-        const zoom = nearestZoom(height);
-        if (zoom <= MAX_PIXEL_ZOOM) break;
-        distance *= (zoom / MAX_PIXEL_ZOOM) * 1.01;
+      let lo = 0;
+      let hi = controls.maxDistance;
+      while (hi - lo > 0.01) {
+        const mid = (lo + hi) / 2;
+        if (largestZoom(mid, height) > MAX_PIXEL_ZOOM * 0.97) lo = mid;
+        else hi = mid;
       }
-      controls.minDistance = distance;
-      controls.maxDistance = distance * 1.8;
-      offset.setLength(Math.min(Math.max(offset.length(), distance), controls.maxDistance));
-      camera.position.addVectors(LOOK_AT, offset);
-      camera.lookAt(LOOK_AT);
-      camera.updateMatrixWorld();
+      controls.minDistance = hi;
+    };
+
+    // the point the orbit looks at stays on the floor of the maze; a pan moves the camera with it
+    const minX = edgeX(maze, 0);
+    const maxX = edgeX(maze, maze.cols);
+    const minZ = edgeZ(maze, 0);
+    const maxZ = edgeZ(maze, maze.rows);
+    const shift = new Vector3();
+    const keepTarget = () => {
+      const {target} = controls;
+      shift.set(Math.min(Math.max(target.x, minX), maxX), 0, Math.min(Math.max(target.z, minZ), maxZ)).sub(target);
+      target.add(shift);
+      camera.position.add(shift);
     };
 
     // --- the figures: their eyes, stripes and visors glow from the emission map --------------------
@@ -340,7 +347,7 @@ import {description, title} from './_emissive-maze.json';
 
     const frames = new Map<string, ReturnType<typeof prepareSpriteFrame>>();
     for (const name of Object.keys(FIGURES)) {
-      for (const view of Object.values(VIEW)) {
+      for (const view of VIEWS) {
         for (let i = 0; i < 8; i++) {
           const key = `${name}_${view}_${i}`;
           frames.set(key, prepareSpriteFrame(atlasFrame(atlas, 'emissive-maze', key)));
@@ -353,7 +360,7 @@ import {description, title} from './_emissive-maze.json';
       Array.from({length: FIGURES[name].count}, () => {
         const sprite = figures.createSprite()!;
         sprite.setSize(QUAD_W, QUAD_H);
-        // the anchor counts from the top: the ground point lies 8 % above the bottom of the frame
+        // the anchor counts from the top: the ground point lies 14 % above the bottom of the frame
         sprite.setAnchor(0.5, 1 - FRAME_GROUND);
         const walker = new Walker(maze, Math.floor(random.next() * maze.cols), Math.floor(random.next() * maze.rows), random);
         // spread out along the first corridor, and out of step with each other
@@ -547,18 +554,21 @@ import {description, title} from './_emissive-maze.json';
       for (const bot of walkers) {
         const {name, sprite, walker, pulse} = bot;
         const figure = FIGURES[name];
-        if (welding && bot === welder) {
-          // it stands and faces the wall
-          sprite.setPreparedFrame(frames.get(`${name}_${viewOf(weldHeading)}_0`)!);
-        } else {
-          if (walker.walk((figure.speed * deltaTime) / CELL, CELL) && bot === welder) {
-            const side = sideWall(bot);
-            if (side !== 0) startWeld(bot, side, now);
-          }
-          const i = Math.floor((walker.distance / figure.stride) * 8) % 8;
-          sprite.setPreparedFrame(frames.get(`${name}_${viewOf(walker.heading)}_${i}`)!);
+        const welds = welding && bot === welder;
+        if (!welds && walker.walk((figure.speed * deltaTime) / CELL, CELL) && bot === welder) {
+          const side = sideWall(bot);
+          if (side !== 0) startWeld(bot, side, now);
         }
-        sprite.setPosition(cellX(walker.c), 0, cellZ(walker.r));
+        const x = cellX(walker.c);
+        const z = cellZ(walker.r);
+        sprite.setPosition(x, 0, z);
+        if (welds) {
+          // it stands and faces the wall
+          sprite.setPreparedFrame(frames.get(`${name}_${viewOf(weldHeading, x, z)}_0`)!);
+        } else {
+          const i = Math.floor((walker.distance / figure.stride) * 8) % 8;
+          sprite.setPreparedFrame(frames.get(`${name}_${viewOf(walker.heading, x, z)}_${i}`)!);
+        }
         const beat = settings.pulse ? 0.7 + 0.3 * Math.sin(now * 2.6 + pulse) : 1;
         sprite.setEmission(1, 1, 1, figure.glow * settings.glow * beat);
       }
@@ -583,7 +593,10 @@ import {description, title} from './_emissive-maze.json';
     display.onRenderFrame((frame) => {
       clock += frame.deltaTime;
       fitDistance(Math.min(frame.height, (frame.width * 9) / 16) * frame.pixelRatio);
-      if (!isPreview) controls.update(frame.deltaTime);
+      if (!isPreview) {
+        controls.update(frame.deltaTime);
+        keepTarget();
+      }
       // the stage places its camera here; the sort of the figures reads it
       sr.resize(frame.width, frame.height, frame.pixelRatio);
       sr.updateFrame(frame.now, frame.deltaTime, frame.frameNo);
