@@ -61,7 +61,7 @@ its own `dispose()`.
   stage](stage-post-process.md)) adds the glow to the color alone.
 - Glow out of an emission map, or a bloom of some sprites and not of others at the same brightness:
   `Emissive` on the kind and `stage.postProcess = createEmissiveBloom()` on the stage, which blooms
-  the `emissive` output of the sprites alone and leaves the layer's alpha as it is.
+  the `emissive` output of the sprites alone and keeps the layer transparent beyond its glow.
 
 ## Saves you from
 
@@ -71,6 +71,6 @@ of the old graph would stay on the GPU.
 
 For a selective bloom, `createEmissiveBloom({strength, radius})` is a `StagePostProcess` of one
 stage: an MRT of `output` and `emissive` on its pass, the `emissive` texture bloomed with a
-threshold of 0, the glow added to the color with the alpha kept — and no hand-written MRT. A
+threshold of 0, the glow added to the color and carrying its own coverage — and no hand-written MRT. A
 sprite glows where its kind has [Emissive](../sprite-features/emissive.md). For a glow beside
 another effect, set the MRT yourself and read `pass.getTextureNode('emissive')`.

@@ -3425,13 +3425,16 @@ robots.dispose();
 
 - Only what a sprite emits blooms; its color stays what the color stages made of it. A sprite
   without `Emissive`, a tile, a mesh of one's own emits nothing — and what is drawn in front of a
-  glowing sprite hides its glow as it hides its color.
+  glowing sprite hides its glow as it hides its color: an opaque sprite all of it, one at alpha 0.5
+  on a material with `transparent: true` half of it.
 - `strength` and `radius` go to the `bloom()` of three.js, its threshold is 0: the emission is the
   selection. Both are checked when `createEmissiveBloom()` is called.
 - The emission is a value above white where it says so: the intensity multiplies it, and the pass
   target holds half floats.
-- The glow is added to the color of the stage and the alpha of the stage stays, so a layer of a
-  director with a glow lets the slots below it show through.
+- The glow is added to the color of the stage. Where the stage draws nothing, the glow brings a
+  coverage of its own — its brightest channel, up to 1 —, so a layer of a director lets the slots
+  below it show through beyond its glow, and under the glow lies over them as a light of that
+  coverage.
 - A kind with `Emissive` on a stage without this post-process draws its color exactly as without
   `Emissive`.
 

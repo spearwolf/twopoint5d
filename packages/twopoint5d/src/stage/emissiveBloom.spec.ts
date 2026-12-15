@@ -1,6 +1,14 @@
 import {pass} from 'three/tsl';
 import BloomNode from 'three/examples/jsm/tsl/display/BloomNode.js';
-import {type Node, OrthographicCamera, type PassNode, Scene} from 'three/webgpu';
+import {
+  CustomBlending,
+  type Node,
+  OneFactor,
+  OneMinusSrcAlphaFactor,
+  OrthographicCamera,
+  type PassNode,
+  Scene,
+} from 'three/webgpu';
 import {describe, expect, it, vi} from 'vitest';
 import {createEmissiveBloom} from './emissiveBloom.js';
 import type {Stage2D} from './Stage2D.js';
@@ -49,6 +57,39 @@ describe('createEmissiveBloom()', () => {
     expect(setMRT).toHaveBeenCalledTimes(1);
     const outputs = setMRT.mock.calls[0]![0] as unknown as {outputNodes: Record<string, unknown>};
     expect(Object.keys(outputs.outputNodes).sort()).toEqual(['emissive', 'output']);
+  });
+
+  it('build() blends the emissive output premultiplied, so a fragment in front dims it by its coverage', () => {
+    const {input, setMRT} = makeInput();
+    createEmissiveBloom().build(input);
+
+    const mrtNode = setMRT.mock.calls[0]![0]!;
+    const blending = mrtNode.getBlendMode('emissive');
+    expect(blending.blending).toBe(CustomBlending);
+    expect(blending.blendSrc).toBe(OneFactor);
+    expect(blending.blendDst).toBe(OneMinusSrcAlphaFactor);
+    expect(blending.blendSrcAlpha).toBeNull();
+    expect(blending.blendDstAlpha).toBeNull();
+  });
+
+  it('build() answers an alpha of the pass or of the brightest channel of the glow, up to 1', () => {
+    const {input} = makeInput();
+    const node = createEmissiveBloom().build(input);
+    const [glow] = findBlooms(node);
+
+    const math = [...reachable(node)].filter(
+      (n): n is Node & {method: string} => (n as {isMathNode?: boolean}).isMathNode === true,
+    );
+    // max(pass.a, min(max(glow.r, max(glow.g, glow.b)), 1)): the brightest channel of the glow up to
+    // 1, under a max with the alpha of the pass
+    const clamp = math.find((n) => n.method === 'min' && reachable(n).has(glow!));
+    expect(clamp, 'the brightest channel of the glow, up to 1').toBeDefined();
+    const outer = math.find((n) => n.method === 'max' && n !== clamp && reachable(n).has(clamp!));
+    expect(outer, 'a max over the alpha of the pass and the glow').toBeDefined();
+    expect(
+      outer!.getChildren().some((child) => child !== clamp && reachable(child).has(input.pass) && !reachable(child).has(glow!)),
+      'the alpha of the pass beside the glow',
+    ).toBe(true);
   });
 
   it('build() blooms the emissive texture with the options and a threshold of 0', () => {

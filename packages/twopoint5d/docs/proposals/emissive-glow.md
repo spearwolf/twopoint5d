@@ -155,8 +155,9 @@ level.postProcess = createEmissiveBloom({strength: 1.2, radius: 0.5});
 - `build()` sets on its pass an MRT of `output` and `emissive`, with `emissive` defaulting to no
   emission for every material that does not write one (§4.2), runs `bloom()` of three.js over the
   `emissive` texture with a threshold of 0, registers its `dispose()` through `onDispose`, and
-  answers the pass with the glow added to its color, the alpha of the pass kept — as the guide's
-  example "An effect on one stage" adds its glow (`vec4(pass.rgb.add(glow.rgb), pass.a)`).
+  answers the pass with the glow added to its color and an alpha of the pass or of the glow,
+  whichever covers more: `vec4(pass.rgb.add(glow.rgb), max(pass.a, min(max(glow.r, glow.g,
+  glow.b), 1)))` (§4.4).
 - It is a description like every `StagePostProcess`: one object serves every stage.
 - The options are checked when the function is called (finite numbers; `radius` in `[0, 1]`),
   in the words of the error-message rule of `AGENTS.md`.
@@ -248,6 +249,13 @@ Which node gives "the coverage of the fragment" as the default is for the build 
 browser test of §8 holds the behaviour (a plain sprite in front of a glowing one hides its glow,
 whatever the order of their draws under the depth test).
 
+three.js draws an output of an MRT other than `output` without blending unless the MRT names a
+blend mode for it (`MRTNode#getBlendMode()`), so a fragment would overwrite the emission behind it
+whatever its coverage. The emissive bloom gives `emissive` premultiplied blending (custom factors
+`One`, `OneMinusSrcAlpha`): the emission a material writes is premultiplied by its coverage, as the
+default of the pass is, and a plain sprite at alpha 0.5 on a transparent material in front of a
+glowing one halves its glow.
+
 **Two things the build has to make sure of, and Phase 0 checks first:**
 
 - **A material with an `mrtNode` on a stage without MRT.** In the same block three.js answers a
@@ -299,7 +307,12 @@ kind by itself:
 
 `createEmissiveBloom()` in `src/stage/` beside `outputNodeBuilders.ts`. Its `build({pass, onDispose})`:
 `pass.setMRT(…)` (§4.2), `const glow = bloom(pass.getTextureNode('emissive'), strength, radius, 0)`,
-`onDispose(() => glow.dispose())`, answers `vec4(pass.rgb.add(glow.rgb), pass.a)`. The pass target
+`onDispose(() => glow.dispose())`, answers `vec4(pass.rgb.add(glow.rgb), max(pass.a, min(max(glow.r,
+glow.g, glow.b), 1)))`. The output of three.js unpremultiplies (`renderOutput()`), and turns a
+color of alpha 0 into black: with the alpha of the pass alone the glow would vanish wherever the
+stage draws nothing. So where the stage is transparent the glow brings its own coverage, its
+brightest channel up to 1, and over the lower layers of a director the halo blends as a light of
+that coverage, not purely additively. The pass target
 holds values above 1 (the half-float target of three's `PassNode` — confirmed in Phase 0: an
 emission of 2 reads back at 1.9 or more through the `emissive` texture under all four launchers).
 
@@ -384,7 +397,8 @@ the sprites on a white 1 × 1 `colorMap`:
 - a pure red emission at intensity 1 glows (the recipe needed about 5);
 - an `emissiveMap` lit in one half glows on that side only;
 - intensity 0, `fade = 0`, `visible = 0`: no glow;
-- a plain sprite in front hides the glow of one behind;
+- a plain sprite in front hides the glow of one behind; one at alpha 0.5 on a transparent material
+  halves it;
 - with `ReflectionPass`: the mirror image glows, dimmer; with `ShadowPass`: the shadow does not;
 - the same kind on a stage without the bloom draws exactly as a kind without `Emissive`;
 - a `SpritePicker` picks a sprite with `Emissive` as any other.
