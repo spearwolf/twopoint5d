@@ -1,6 +1,41 @@
 # Proposal: emissive glow — `Emissive`, an emissive bloom per stage, an emission ramp for particles
 
-Status: **specified**
+Status: **implemented** — the guide parts "Glow: emissive sprites with bloom" and "Particles" in
+[`sprites.md`](../sprites.md) and "Glow only where it says so" and "More than the color: MRT" in
+[`stages.md`](../stages.md) carry it; the browser tests `sprites-emissive.test.js`,
+`emissive-mrt-ground.test.js` and `particles.test.js` in `packages/twopoint5d-testing/test/` and the
+specs beside `Emissive.ts`, `emissiveBloom.ts`, `FeatureSpritesMaterial.ts`, the passes and
+`src/particles/` hold it; the demo is `emissive-maze` of the lookbook.
+
+Where the build left the first draft:
+
+1. **The map is a feature of its own, `EmissiveMap`.** A feature with an unset texture drops out of
+   the material graph, so a map cannot be optional within `Emissive` (§3.1).
+2. **A material hands its emission to three only while the renderer has an MRT** — an override of
+   `setup(builder)` in `FeatureSpritesMaterial`. Without an MRT the `mrtNode` of the caller passes
+   unchanged; under one the emission is merged into it. three 0.187 answers a material's `mrtNode`
+   alone as the output in a target without MRT, and naming `output` in it did not mend a plain render
+   target (§4.2).
+3. **The renaming of uniforms in the copy of a pass wraps the emission slots too** — `emissionSource`
+   and `emission` read the renamed uniforms with the color of the context (§4.3).
+4. **The emission is written straight, `vec4(emission, color.a)`, and the output `emissive` blends with
+   the material's own blending** (`MaterialBlending`): an opaque material overwrites, a transparent
+   one blends it as its color, an additive one adds. WebGPU and WebGL 2 agree only this way (§2.2,
+   §4.2).
+5. **`createEmissiveBloom()` answers the alpha `max(pass.a, min(max(glow.rgb), 1))`.** three's
+   `renderOutput` unpremultiplies, so a glow outside the drawn pixels would vanish; over lower layers
+   of a director the halo blends as a light of that coverage (§3.2, §4.4).
+6. **The cost bar of §9 is not met as worded.** Measured in the demo `emissive-maze` (1920 × 1080,
+   RTX 4070 Ti, GPU median): emissive 0.786 ms, the composed luminance recipe 0.590 ms, no bloom
+   0.393 ms, a luminance bloom as the own post-process of the stage 0.786 ms. It equals a luminance
+   bloom in the same per-stage position; the extra over the composed recipe is the per-stage
+   post-process path, not the attachment (one attribution run, p10 to p90 overlapping) (§9).
+7. **Particle cost**: a step of 5000 particles went from 0.157 and 0.160 ms to 0.169 ms (+7 %), also
+   for emitters without a ramp, which write zeros (§4.5).
+8. **The fallback of §5, a second draw, was not built**: Phase 0 showed that MRT holds under both
+   backends (§4.2, §5).
+9. **The lookbook demo is `emissive-maze`** — a maze, a mirror floor and a firework burst; the mirror
+   image of its walls is a flipped copy built in the page (§10).
 
 Step 3 of §4.13 of [`sprite-and-texture-roadmap.md`](sprite-and-texture-roadmap.md) and the row "the
 `Emissive` feature and a selective bloom" of its §8; the Trello card "2D-Sprites mit emissivem
@@ -87,7 +122,7 @@ A glow across the composition of several stages is not part of this proposal (§
 
 ## 3. API
 
-The names are the proposal's; the build may rename them, and records it among its deviations.
+The names are those of the build; none of them moved.
 
 ### 3.1 `Emissive` — a sprite feature
 
@@ -230,10 +265,11 @@ base and its alpha for the coverage), and only when the pipeline has an active `
 
 ```
 emission = stages(emissionSource(frame, {color}))
-mrtNode  = mrt({emissive: vec4(emission, color.a)})
+output   = mrt({emissive: vec4(emission, color.a)})   // kept, handed to three in setup(), §4.2
 ```
 
-A kind without an emission source leaves `mrtNode` at `null`, so it costs nothing.
+A kind without an emission source builds no such output and leaves `mrtNode` as the caller set it,
+so it costs nothing.
 
 ### 4.2 The MRT of the pass, and the default of every other material
 
@@ -264,15 +300,13 @@ coverage, and the default `vec4(0, 0, 0, output.a)` of a material without emissi
 behind by its coverage — a plain sprite at alpha 0.5 halves the glow; an additive one leaves the
 glow behind it and adds its own.
 
-**Two things the build has to make sure of, and Phase 0 checks first:**
+**Two things the build had to make sure of; Phase 0 checked them first:**
 
 - **A material with an `mrtNode` on a stage without MRT.** In the same block three.js answers a
   material's `mrtNode` as the output when it draws into a render target and the renderer has no MRT
   (`else if (materialMRT !== null) resultNode = materialMRT`). A figure with `Emissive` on a stage
   without the emissive bloom — or in the target of a director's layer, or through a
-  `SpritePicker` — must draw its color exactly as without `Emissive`. If the `mrtNode` alone would
-  replace the output there, the material names `output` in its own `mrtNode` too, or the build finds
-  another way; it must not be left to the user.
+  `SpritePicker` — must draw its color exactly as without `Emissive`, and it is not left to the user.
 
   **Phase 0 found** (`packages/twopoint5d-testing/test/emissive-mrt-ground.test.js`, all four
   launchers alike): the `mrtNode` alone does replace the output. three.js writes of its outputs only
@@ -285,11 +319,11 @@ glow behind it and adds its own.
   `null` otherwise. three.js builds a material once per MRT state (the render context's `stateKey`
   carries the id of the MRT), so the same material draws under the MRT and without it, in either
   order. `FeatureSpritesMaterial#setup()` does so with the emissive output it builds in its color
-  effect, and leaves `mrtNode` as it found it; the test holds this through a kind with an emission
-  source.
-- **The WebGL 2 backend.** MRT under three's WebGL 2 backend is not verified for this library yet.
-  Every browser test runs under WebGPU and WebGL 2 (`AGENTS.md`, "Two test surfaces"); if MRT
-  fails there, §5 applies.
+  effect: under an MRT it merges the emission into the `mrtNode` of the caller (the emission wins on
+  `emissive`), without one it leaves the `mrtNode` of the caller as it is, and in either case it puts
+  the `mrtNode` back as it found it; the test holds this through a kind with an emission source.
+- **The WebGL 2 backend.** MRT under three's WebGL 2 backend was not verified for this library.
+  Every browser test runs under WebGPU and WebGL 2 (`AGENTS.md`, "Two test surfaces").
 
   **Phase 0 found**: MRT holds under WebGL 2 as under WebGPU — the merged MRT writes the
   `emissive` of the material, the default of the pass for every other one, and a plain sprite in
@@ -308,6 +342,9 @@ kind by itself:
 - **`ShadowPass`, `SegmentShadowPass`**: the shadow does not glow. `ShadowMask` gets an emission
   stage in the same band that answers `vec3(0)`; the coverage still writes, so a shadow lying over a
   glow on the ground darkens it as it darkens the color.
+- The copy of a feature that a pass makes to rename its uniforms wraps `emissionSource` and
+  `emission` like the other slots (`src/sprites/passes/passUniformNames.ts`): both read the renamed
+  uniforms, and the context keeps the `color` of the sprite.
 - A pass of one's own decides with `without: ['emissive']` or a stage of its own; the guide's
   "Writing a feature" names the slot.
 
@@ -328,7 +365,8 @@ emission of 2 reads back at 1.9 or more through the `emissive` texture under all
 
 - `ParticleKind` (`src/particles/particleKind.ts`) takes `Emissive`, with `emission` dynamic. Every
   emitter carries the attribute, glowing or not: one kind, built once, as today — 16 bytes more per
-  particle and frame of upload, measured by `pnpm bench` against the baseline.
+  particle and frame of upload. Measured by `pnpm bench`: a step of 5000 particles went from 0.157 and
+  0.160 ms to 0.169 ms (+7 %), emitters without a ramp included, which write zeros.
 - `checkParticleDef()` (`src/particles/particleDef.ts`) checks the ramp and spells it out into the
   checked def: the stops as plain numbers in one `Float64Array` (`t, r, g, b, intensity` per stop),
   the colors converted as `tint` is.
@@ -337,11 +375,12 @@ emission of 2 reads back at 1.9 or more through the `emissive` texture under all
   `emission` writes intensity 0. Allocation-free, held by
   `hot-path-allocations.particles.spec.ts`; with a handful of stops a linear search is enough.
 
-## 5. Fallback: a second draw
+## 5. Fallback: a second draw — not built
 
-Only if Phase 0 shows that MRT cannot carry the emission under one of the two backends — the WebGL 2
-backend draws no second output, or a material with an `mrtNode` cannot draw its plain color on a
-stage without MRT. Then:
+Phase 0 showed that MRT carries the emission under both backends and that the material draws its
+plain color without an MRT (§4.2), so this fallback was not built. It stays here as the way out if a
+later three.js breaks that. It would apply if MRT could not carry the emission under one of the two
+backends. Then:
 
 - the emissive bloom draws the scene of its stage a second time into a target of its own, with
   each sprite material in an emission variant — the same vertex graph, `emission × coverage` as its
@@ -349,26 +388,28 @@ stage without MRT. Then:
 - the API of §3 stays as it is; only what `createEmissiveBloom()` builds and how
   `FeatureSpritesMaterial` hands out an emission variant change.
 
-The details — how the variants are held and released, what the second draw costs — are written into
-this proposal as a section of their own once Phase 0 decides for it. Built only under the backend
-that needs it, if that can be told apart; otherwise for both.
+The details — how the variants are held and released, what the second draw costs — would be
+written into this proposal when it is built, under the backend that needs it if that can be told
+apart, otherwise for both.
 
 ## 6. Approaches considered
 
 | approach | trades | verdict |
 | --- | --- | --- |
-| **A — MRT**: one draw, a second output `emissive`, the bloom over it (§4) | one more color attachment for every draw of the stage; depends on MRT under both backends | **chosen** |
-| **B — a second draw** of the scene with emission variants of the materials (§5) | no MRT needed; twice the draw calls, a second material per kind and per pass, entangled with picking, masks and `asPassNode()` | **fallback**, only if A fails Phase 0 |
+| **A — MRT**: one draw, a second output `emissive`, the bloom over it (§4) | one more color attachment for every draw of the stage; depends on MRT under both backends | **built** |
+| **B — a second draw** of the scene with emission variants of the materials (§5) | no MRT needed; twice the draw calls, a second material per kind and per pass, entangled with picking, masks and `asPassNode()` | **not built**: A held in Phase 0 |
 | **the recipe** — `Tint` above 1, luminance bloom | built; the sprite brightens, saturated colors need large factors, no maps | stays as the simple way, not the answer here |
 | **a selective bloom on the composite** of a `StageRenderer` | glow across stages; the composite has no `emissive` output, so it means changing every stage's pass and the renderer | not now (§9) |
 
 ## 7. Phases
 
+All four are built.
+
 0. **The test of the ground** — a browser test, written first and kept: a `FeatureSprites` with a
    hand-made `mrtNode`, a `StagePostProcess` with the MRT of §4.2, under WebGPU and WebGL 2. It holds
    that the `emissive` texture carries the emission, that a value above 1 survives, that a plain
    sprite in front hides the glow, and that the same material on a stage without MRT draws as
-   without the `mrtNode`. It decides between §4 and §5.
+   without the `mrtNode`. It decided for §4 (`emissive-mrt-ground.test.js`).
 1. **`sprites/`**: the slots of §4.1, `Emissive`, the emission stages of `Darken` and `ShadowMask`.
 2. **`stage/`**: `createEmissiveBloom()`.
 3. **`particles/`**: `Emissive` in `ParticleKind`, the ramp.
@@ -425,13 +466,20 @@ the sprites on a white 1 × 1 `colorMap`:
   but no emissive sprite costs a frame time a user notices; the recipe of `fade-flash-axis-billboards.md`
   stops working. The bar for the cost: a stage with `createEmissiveBloom()` costs no more than the
   same stage with the luminance bloom of the recipe plus the one extra color attachment — measured
-  in the lookbook demo, not held by a test. The bloom runs whether anything glows or not, as the
+  in the lookbook demo, not held by a test. **Measured, not met as worded** (the demo `emissive-maze`,
+  1920 × 1080, RTX 4070 Ti, GPU median): emissive 0.786 ms, the composed luminance recipe 0.590 ms,
+  no bloom 0.393 ms, a luminance bloom as the own post-process of the stage 0.786 ms. The emissive
+  bloom equals a luminance bloom in the same per-stage position; the extra over the composed recipe
+  is the per-stage post-process path, not the attachment (one attribution run, the p10 to p90 ranges
+  overlap). The bloom runs whether anything glows or not, as the
   recipe's does; a stage that skips it when no sprite emits is not part of this proposal.
 
 ## 10. Lookbook demo
 
-One demo that shows what the recipe cannot: figures whose eyes and stripes glow from an emission map,
-over a mirror floor whose reflections glow, and a firework burst whose sparks cool down along a ramp.
+One demo, `emissive-maze` (`apps/lookbook/src/demos/emissive-maze/`), shows what the recipe cannot:
+figures whose eyes and stripes glow from an emission map, over a mirror floor whose reflections glow,
+and a firework burst whose sparks cool down along a ramp. The mirror image of its walls is a copy
+flipped at the floor, built in the page (`MazeWalls.ts`), not a pass.
 Its art follows the rules of the lookbook (`apps/lookbook/assets-src/`, generator and output
 committed together; high-quality art, no classic fantasy, `maxPixelZoom` ≤ 2). The scene is the
 maze: its figures glow, its walls and floor do not, and a small firework burst goes off in it. The
@@ -449,6 +497,5 @@ teaser waits for the bounce of particles (§9).
   `sprites/particles.md` extended; their `handRolled` patterns for a selective bloom hand-rolled
   with `setMRT`.
 - The skill `skills/using-twopoint5d/` where it shows glow; `CHANGELOG.md`, `## [Unreleased]`.
-- This proposal: status `implemented` with its deviations at the end; the row of §8 of
-  `sprite-and-texture-roadmap.md` pointing here; the Trello cards "2D-Sprites mit emissivem Glow"
-  and "StageRenderer" (the item "Selektiver Bloom").
+- This proposal: status `implemented` with its deviations under the status line; the row of §8 of
+  `sprite-and-texture-roadmap.md` pointing here.

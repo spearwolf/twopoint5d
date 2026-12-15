@@ -96,7 +96,7 @@ copy.
 | **ropes?!** | open | not possible without a mesh of one's own | **§4.3 segment sprites**; rope physics stays out (§5) |
 | **imposters (grass, trees, ..)** | open | a billboard can stand in for a tree; no sway, no view-dependent frame | **§4.6 directional frames**, **§4.8 wave/sway**; octahedral impostors out (§5) |
 | **sprite picking ?** | open | `FeatureSprites` is not raycastable — the vertices are placed in the shader | **§4.10 GPU picking** |
-| **2d sprites with emissive glow** | open | bloom exists for a whole stage | **§4.13** — a recipe first, a feature only if the recipe falls short |
+| **2d sprites with emissive glow** | open | bloom exists for a whole stage | **§4.13** — a recipe first, then the feature: [`emissive-glow.md`](emissive-glow.md) |
 
 ### 3.2 List `texture-mapping`
 
@@ -525,10 +525,11 @@ does. To do:
 2. Write it into the guide as a recipe — the agent test passes if the recipe is findable.
 3. Only if that falls short — glow from a separate emission map, glow that does not brighten the
    sprite itself — an `Emissive` feature writing an `emissive` output through three's MRT, and a
-   selective bloom builder in `stage/`. That crosses two modules and waits for a scene that
-   needs it.
+   selective bloom builder in `stage/`. That crosses two modules and waited for a scene that
+   needed it; *built:* `Emissive`, `EmissiveMap` and `createEmissiveBloom()`,
+   [`emissive-glow.md`](emissive-glow.md).
 
-Verdict: a recipe now, a feature on demand.
+Verdict: a recipe, and the feature on demand — both built.
 
 ### 4.14 Palette swap and color cycling
 
@@ -636,7 +637,7 @@ Every row from A to F is built; the proposals named in the status line say how.
 | **D** — features on C | `Flip`, `Anchor` (§4.9); `NineSlice` (§4.7); `wave()` (§4.8); segment sprites (§4.3) | segment sprites could go in A, but their texture along the length wants the uv stage | built — [`flip-anchor-nine-slice.md`](flip-anchor-nine-slice.md), [`wave-and-segment-sprites.md`](wave-and-segment-sprites.md) |
 | **E** — beside the model | `DynamicAtlas` (§4.11), bitmap text (§4.12), `tableFrame()` with directional frames (§4.6), palette swap (§4.14) | helpers and features with a lookbook demo each | built — [`dynamic-atlas-and-bitmap-text.md`](dynamic-atlas-and-bitmap-text.md), [`table-frames-and-palette-swap.md`](table-frames-and-palette-swap.md) |
 | **F** — core | sorting (§4.15), GPU picking (§4.10), growing capacity (§4.16) | touch the pool or the renderer; each its own proposal | built — [`pool-sorting.md`](pool-sorting.md), [`growing-capacity.md`](growing-capacity.md), [`gpu-picking.md`](gpu-picking.md) |
-| later | texture arrays, KTX2, `Ballistic`, `Emissive` (§4.17, §4.13) | wait for a scene | open, §8 |
+| later | texture arrays, KTX2, `Ballistic` (§4.17) | wait for a scene | open, §8 |
 
 Lookbook demos that would carry the phases, one per phase: **"platformer"** (Aseprite import,
 `Flip`, `Fade`, `Flash`, one-shot animations), **"boomer shooter corridor"** (axis billboards,
@@ -691,5 +692,5 @@ the demo that ran into it, and each would get a proposal of its own before it is
 | a per-segment offset of `RepeatingTextureColor` | the repeat starts anew at every joint, so a rope of many links cannot read as one continuous strip | `rope-bridge` |
 | a projection fit that snaps to a whole-number `pixelZoom` — *built:* `pixelSnap`, [`pixel-exact-projection-fit.md`](pixel-exact-projection-fit.md) | pixel art wants the largest whole zoom that fits the container, and each of these demos computes it on every resize | `rope-bridge`, `platformer`, `sine-scroller`, `ui-panels` |
 | per-sprite visibility — *built:* `Visible`, [`sprite-visibility.md`](sprite-visibility.md) | a sprite is hidden by a size or an alpha of 0, which costs its values and still runs its vertices | `ui-panels` |
-| the `Emissive` feature and a selective bloom (§4.13) — still later | the bloom goes by luminance, so a saturated red or pink glow needs a large factor and a glow cannot come from an emission map | `swaying-grass`, `sine-scroller` |
+| the `Emissive` feature and a selective bloom (§4.13) — *built:* [`emissive-glow.md`](emissive-glow.md) | the bloom goes by luminance, so a saturated red or pink glow needs a large factor and a glow cannot come from an emission map | `swaying-grass`, `sine-scroller` |
 | texture arrays, KTX2, `Ballistic` (§4.17) — the row "later" of §6 | each waits for a scene that needs it: mipmapped tiles, large painted atlases, a thousand sparks | — |
