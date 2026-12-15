@@ -95,7 +95,7 @@ export class MazeWalls {
     const darker = new Map<Material, Material>();
     for (const material of this.#materials.slice()) {
       const copy = (material as MeshStandardMaterial).clone();
-      copy.color.multiplyScalar(0.75);
+      copy.color.multiplyScalar(0.5);
       copy.side = DoubleSide;
       darker.set(material, copy);
       this.#materials.push(copy);

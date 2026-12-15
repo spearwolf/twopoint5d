@@ -34,8 +34,8 @@ Where the build left the first draft:
    for emitters without a ramp, which write zeros (§4.5).
 8. **The fallback of §5, a second draw, was not built**: Phase 0 showed that MRT holds under both
    backends (§4.2, §5).
-9. **The lookbook demo is `emissive-maze`** — a maze, a mirror floor and a firework burst; the mirror
-   image of its walls is a flipped copy built in the page (§10).
+9. **The lookbook demo is `emissive-maze`** — a maze, a mirror floor and a maintenance bot that welds;
+   the mirror image of its walls and of the sparks is a flipped copy built in the page (§10).
 10. **The emission slots have types of their own**, `SpriteEmissionContext` and `SpriteEmissionStage`,
     not `SpriteStage<'vec3'>`: an emission stage reads the color of the kind, `ctx.color`, as the
     source does (§4.1).
@@ -491,11 +491,13 @@ the sprites on a white 1 × 1 `colorMap`:
 
 One demo, `emissive-maze` (`apps/lookbook/src/demos/emissive-maze/`), shows what the recipe cannot:
 figures whose eyes and stripes glow from an emission map, over a mirror floor whose reflections glow,
-and a firework burst whose sparks cool down along a ramp. The mirror image of its walls is a copy
-flipped at the floor, built in the page (`MazeWalls.ts`), not a pass.
+and a maintenance bot whose welding sparks cool down along a ramp and scatter on the floor. The mirror
+image of its walls and of the sparks is a copy flipped at the floor, built in the page (`MazeWalls.ts`,
+a second emitter of the same seed), not a pass.
 Its art follows the rules of the lookbook (`apps/lookbook/assets-src/`, generator and output
 committed together; high-quality art, no classic fantasy, `maxPixelZoom` ≤ 2). The scene is the
-maze: its figures glow, its walls and floor do not, and a small firework burst goes off in it. The
+maze: its figures glow, its walls and floor do not, and a maintenance bot welds at its walls — a
+firework burst over the maze, the first idea, read as an overlay on the scene, not a part of it. The
 teaser waits for the bounce of particles (§9).
 
 ## 11. Docs and agent package

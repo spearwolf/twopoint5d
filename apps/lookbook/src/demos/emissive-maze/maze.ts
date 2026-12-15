@@ -122,16 +122,24 @@ export class Walker {
     return this.#r + STEPS[this.heading][1] * this.#t;
   }
 
-  /** Walks `cells` cell lengths on. */
-  walk(cells: number, cellSize: number): void {
+  /** Walks `cells` cell lengths on; answers whether it passed the centre of a cell. */
+  walk(cells: number, cellSize: number): boolean {
     this.distance += cells * cellSize;
     this.#t += cells;
+    let passed = false;
     while (this.#t >= 1) {
       this.#t -= 1;
       this.#c += STEPS[this.heading][0];
       this.#r += STEPS[this.heading][1];
       this.heading = this.#choose(BACK[this.heading]);
+      passed = true;
     }
+    return passed;
+  }
+
+  /** Steps back onto the centre of the cell it last passed, the way on it chose kept. */
+  halt(): void {
+    this.#t = 0;
   }
 
   #choose(back: Heading | undefined): Heading {
