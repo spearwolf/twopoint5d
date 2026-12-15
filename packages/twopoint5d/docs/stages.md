@@ -1650,6 +1650,24 @@ director.replace(title, level, {effect: iris(), duration: 1});
 with premultiplied alpha, as the pass gives it. Any TSL node will do — a swizzle, a color grade,
 one of the effect nodes of three.js.
 
+#### Glow only where it says so
+
+`createEmissiveBloom()` is a ready-made post-process for a stage whose sprites glow by
+`Emissive` and `EmissiveMap` (see "Glow: emissive sprites with bloom" in [sprites](sprites.md)): it
+blooms the `emissive` output of the sprites and nothing else, and adds the glow to the color of
+the stage with its alpha kept.
+
+```ts
+level.postProcess = createEmissiveBloom({strength: 1.2, radius: 0.5});
+```
+
+- `strength` is a finite number, default `1`; `radius` is in `[0, 1]`, default `0`. Both are
+  checked when the function is called, and the object is a description like every post-process:
+  one serves several stages.
+- What a fragment emits not at all — a sprite without `Emissive`, a mesh of your own — emits
+  nothing, with its coverage, so that it hides a glow behind it as it hides its color.
+- Whoever wants glow and something else writes the same MRT by hand, see the next section.
+
 #### A blur behind a menu
 
 A post-process comes and goes with an assignment. The game below a pause menu blurs while the
@@ -1704,6 +1722,32 @@ const inked: StagePostProcess = {
     const color = pass.getTextureNode('output');
     const normal = pass.getTextureNode('normal');
     return inkEdges(color, normal); // a TSL function of your own
+  },
+};
+```
+
+**The output `emissive`.** The sprites of a kind with `Emissive` write their emission to the
+output named `emissive`; the name is part of the API. A post-process of your own that wants glow
+and something else sets an MRT with the same name, gives it the default below, and reads it with
+`pass.getTextureNode('emissive')`:
+
+```ts check
+import type {StagePostProcess} from '@spearwolf/twopoint5d';
+import {bloom} from 'three/examples/jsm/tsl/display/BloomNode.js';
+import {mrt, normalView, output, vec4} from 'three/tsl';
+import type {Node} from 'three/webgpu';
+
+declare function inkEdges(color: Node, normal: Node): Node<'vec4'>; // a TSL function of your own
+
+const inkedAndGlowing: StagePostProcess = {
+  build: ({pass, onDispose}) => {
+    // the default of `emissive` is no emission with the coverage of the fragment: without the alpha,
+    // a fragment that writes no emission would not hide the glow behind it
+    pass.setMRT(mrt({output, normal: normalView, emissive: vec4(0, 0, 0, output.a)}));
+    const inked = inkEdges(pass.getTextureNode('output'), pass.getTextureNode('normal'));
+    const glow = bloom(pass.getTextureNode('emissive'), 1, 0.5, 0);
+    onDispose(() => glow.dispose());
+    return vec4(inked.rgb.add(glow.rgb), pass.a);
   },
 };
 ```

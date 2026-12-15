@@ -10,6 +10,8 @@ export type {Canvas2DStageFitType} from './Canvas2DStage.js';
 export {Canvas2DStage} from './Canvas2DStage.js';
 export type {ClearStageOptions} from './ClearStage.js';
 export {ClearStage} from './ClearStage.js';
+export type {EmissiveBloomOptions} from './emissiveBloom.js';
+export {createEmissiveBloom} from './emissiveBloom.js';
 export type {
   AnchorPosition,
   AnchorPositionX,

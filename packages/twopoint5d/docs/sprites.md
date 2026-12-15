@@ -3368,14 +3368,79 @@ above white.
   white, glows as well. A threshold below 1 lets bright sprites that are not meant to glow into the
   bloom.
 
-What the recipe cannot do: glow from an emission map of its own, and glow without the sprite
-getting brighter. Both need an emissive output of the material and a bloom that reads it alone.
-The sprite side of that is there: `Emissive` gives a sprite an `emission` color and an intensity
-(`setEmission(1, 0.3, 0.1, 4)`, a glow in the color of the sprite times that), and `EmissiveMap`
-beside it takes the glow from an `emissiveMap` laid out as the color atlas, so only the lit
-texels glow, in the color of the map. A kind with `Emissive` writes its emission to an `emissive`
-output of the material; the stage bloom that reads it alone follows in the stage part of this
-guide.
+### Glow that is its own output: `Emissive` and `createEmissiveBloom()`
+
+The recipe above brightens the sprite itself and lets a threshold pick what blooms. What it cannot
+do: glow from an emission map of its own, and glow without the sprite getting brighter. `Emissive`
+gives a sprite an `emission` color and an intensity (`setEmission(1, 0.3, 0.1, 4)`, a glow in the
+color of the sprite times that), and `EmissiveMap` beside it takes the glow from an `emissiveMap`
+laid out as the color atlas, so only the lit texels glow, in the color of the map. A kind with
+`Emissive` writes its emission to an `emissive` output of the material, and
+`createEmissiveBloom()` of a stage blooms that output alone:
+
+```ts check
+import {
+  AtlasFrame,
+  createEmissiveBloom,
+  defineSprite,
+  Emissive,
+  EmissiveMap,
+  FeatureSprites,
+  FlatPlacement,
+  InstancePosition,
+  OrthographicProjection,
+  QuadBase,
+  QuadSize,
+  Stage2D,
+  TextureColor,
+} from '@spearwolf/twopoint5d';
+import type {Texture} from 'three/webgpu';
+
+declare const colorMap: Texture; // robot.png
+declare const emissiveMap: Texture; // robot-glow.png: the same frames in the same places, lit texels only
+
+const Robot = defineSprite({
+  base: QuadBase,
+  features: [InstancePosition, FlatPlacement, QuadSize, AtlasFrame, TextureColor, Emissive, EmissiveMap],
+});
+
+const level = new Stage2D(new OrthographicProjection('xy|bottom-left'));
+level.postProcess = createEmissiveBloom({strength: 1.2, radius: 0.5});
+
+const robots = new FeatureSprites(Robot, {capacity: 16, textures: {colorMap, emissiveMap}});
+level.scene.add(robots);
+
+const robot = robots.createSprite();
+if (robot != null) {
+  robot.setSize(64, 64);
+  // the lit texels of the map glow in their color, four times as strong
+  robot.setEmission(1, 1, 1, 4);
+}
+robots.update();
+
+// teardown: the stage releases the bloom it built
+level.dispose();
+robots.dispose();
+```
+
+- Only what a sprite emits blooms; its color stays what the color stages made of it. A sprite
+  without `Emissive`, a tile, a mesh of one's own emits nothing — and what is drawn in front of a
+  glowing sprite hides its glow as it hides its color.
+- `strength` and `radius` go to the `bloom()` of three.js, its threshold is 0: the emission is the
+  selection. Both are checked when `createEmissiveBloom()` is called.
+- The emission is a value above white where it says so: the intensity multiplies it, and the pass
+  target holds half floats.
+- The glow is added to the color of the stage and the alpha of the stage stays, so a layer of a
+  director with a glow lets the slots below it show through.
+- A kind with `Emissive` on a stage without this post-process draws its color exactly as without
+  `Emissive`.
+
+**Which one?** The tint above white with `createBloomOutputNodeBuilder({threshold: 1})` is the
+recipe for a sprite that is meant to be brighter than white anyway — a neon sign, a laser, a
+flash —, and it blooms every stage of the renderer. `Emissive` with `createEmissiveBloom()` is for
+a glow that is not the sprite's brightness: texels of a map, a figure that stays dark where it
+does not shine, a glow in a color other than the sprite's, a bloom on one stage alone. The two
+combine: a stage with `createEmissiveBloom()` beside a renderer with a builder blooms both ways.
 
 ## Performance
 

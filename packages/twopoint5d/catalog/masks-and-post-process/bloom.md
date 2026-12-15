@@ -3,11 +3,13 @@ id: bloom
 title: Bloom — a ready-made glow over the stages
 topic: masks-and-post-process
 since: 0.22.0
-exports: [createBloomOutputNodeBuilder, BloomOutputNodeBuilderOptions, OutputNodeBuilder]
+exports: [createBloomOutputNodeBuilder, BloomOutputNodeBuilderOptions, OutputNodeBuilder, createEmissiveBloom, EmissiveBloomOptions]
 builds: [demo-effects, boomer-shooter]
 demos: [stage-postprocessing, stage-nested-pipelines, boomer-shooter-corridor, swaying-grass, rope-bridge, sine-scroller]
 guide:
   - stages.md#composed-one-pass-per-stage-buildoutputnode
+  - stages.md#glow-only-where-it-says-so
+  - stages.md#more-than-the-color-mrt
   - stages.md#nested-pipelines-an-effect-per-layer
   - stages.md#from-the-menu-into-the-game
   - stages.md#who-disposes-what
@@ -22,7 +24,7 @@ combinesWith:
   - id: post-processing
     why: "The builder is a `buildOutputNode` as it stands: on a `RenderPipeline` of the root it blooms everything, on the pipeline of a nested renderer one layer alone."
   - id: emissive
-    why: "`Emissive` gives a sprite a glow of its own, without brightening its colour above white."
+    why: "`Emissive` gives a sprite a glow of its own, without brightening its colour above white; `createEmissiveBloom()` on the stage blooms that glow alone."
 variants:
   - name: Everything blooms
     description: "`createBloomOutputNodeBuilder()`: with `threshold` at its default of 0, every pixel of every stage goes into the bloom by its brightness."
@@ -33,6 +35,11 @@ variants:
   - name: One layer blooms
     description: "The builder on the pipeline of a nested renderer: the world blooms, the UI composed above it does not."
     demo: stage-nested-pipelines
+handRolled:
+  - pattern: 'mrt\(\{\s*output\s*,\s*emissive\b'
+    says: a selective bloom built by hand from an MRT of the color and an emissive output
+    hit: "pass.setMRT(mrt({output, emissive: vec4(0, 0, 0, output.a)}));"
+    miss: "pass.setMRT(mrt({output, normal: normalView}));"
 ---
 
 `createBloomOutputNodeBuilder()` answers a `buildOutputNode` for a `StageRenderer` with a pipeline:
@@ -53,10 +60,17 @@ its own `dispose()`.
   own](post-processing.md) or a `postProcess` on the stage ([An effect on one
   stage](stage-post-process.md)) adds the glow to the color alone.
 - Glow out of an emission map, or a bloom of some sprites and not of others at the same brightness:
-  an emissive output of the material and a selective bloom of your own.
+  `Emissive` on the kind and `stage.postProcess = createEmissiveBloom()` on the stage, which blooms
+  the `emissive` output of the sprites alone and leaves the layer's alpha as it is.
 
 ## Saves you from
 
 The pass nodes added up into one picture, a `bloom()` over it with its options, and the release of
 the bloom node that each rebuild of the output node replaces — the half and smaller render targets
 of the old graph would stay on the GPU.
+
+For a selective bloom, `createEmissiveBloom({strength, radius})` is a `StagePostProcess` of one
+stage: an MRT of `output` and `emissive` on its pass, the `emissive` texture bloomed with a
+threshold of 0, the glow added to the color with the alpha kept — and no hand-written MRT. A
+sprite glows where its kind has [Emissive](../sprite-features/emissive.md). For a glow beside
+another effect, set the MRT yourself and read `pass.getTextureNode('emissive')`.

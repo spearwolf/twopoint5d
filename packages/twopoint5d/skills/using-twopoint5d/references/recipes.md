@@ -383,7 +383,7 @@ A fast first-person shooter with billboard enemies.
 5. [Axis billboards](https://twopoint5d.dev/atlas/sprites/axis-billboards/) — enemies that stay upright while they face the camera.
 6. [Frame tables](https://twopoint5d.dev/atlas/textures/frame-table/) and [frames out of a table](https://twopoint5d.dev/atlas/sprite-features/table-frame/) — `tableFrame({views: 8})` picks the view the camera sees the enemy from.
 7. [Flat sprites and billboards](https://twopoint5d.dev/atlas/sprites/flat-sprites-and-billboards/) and [frames out of an atlas](https://twopoint5d.dev/atlas/sprite-features/atlas-frame/) — signs, posters and decals flat on a wall, turned by `Yaw`, a frame of the atlas each, in one draw call.
-8. [Tint](https://twopoint5d.dev/atlas/sprite-features/tint/) and [fade and flash](https://twopoint5d.dev/atlas/sprite-features/fade-and-flash/) — a hit flash, a glow; [emissive glow](https://twopoint5d.dev/atlas/sprite-features/emissive/) — a glow of its own, from `Emissive` and an `EmissiveMap`.
+8. [Tint](https://twopoint5d.dev/atlas/sprite-features/tint/) and [fade and flash](https://twopoint5d.dev/atlas/sprite-features/fade-and-flash/) — a hit flash, a glow; [emissive glow](https://twopoint5d.dev/atlas/sprite-features/emissive/) — a glow of its own, from `Emissive` and an `EmissiveMap`, bloomed alone by `stage.postProcess = createEmissiveBloom()` ([bloom](https://twopoint5d.dev/atlas/masks-and-post-process/bloom/)).
 9. [Segments](https://twopoint5d.dev/atlas/sprites/segments/) — lasers and beams.
 10. [Shadows and reflections](https://twopoint5d.dev/atlas/sprites/shadows-and-reflections/).
 11. [Picking](https://twopoint5d.dev/atlas/sprites/sprite-picking/) — which enemy is under the pointer.
