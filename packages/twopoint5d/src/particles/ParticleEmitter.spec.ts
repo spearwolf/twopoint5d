@@ -282,6 +282,88 @@ describe('ParticleEmitter', () => {
       expect([0, 1, 2, 3].map((c) => read(emitter, 'texCoords', 0, c))).toEqual([0, 0, 1, 1]);
     });
 
+    describe('the emission ramp', () => {
+      const ramp = (emission: ParticleDef['emission'], extra: Partial<ParticleDef> = {}) => {
+        const emitter = make({burst: {count: 1}, life: 1, size: 1, emission, ...extra});
+        emitter.fire();
+        return emitter;
+      };
+      const emission = (emitter: ParticleEmitter, slot = 0) => [0, 1, 2, 3].map((c) => read(emitter, 'emission', slot, c));
+
+      test('writes the emission of a stop at its t', () => {
+        const emitter = ramp([
+          [0, '#ff0000', 4],
+          [0.5, '#00ff00', 2],
+          [1, '#0000ff', 0],
+        ]);
+        emitter.step(0.5);
+        expect(emission(emitter)).toEqual([0, 1, 0, 2]);
+      });
+
+      test('interpolates linearly between stops', () => {
+        const emitter = ramp([
+          [0, '#ff0000', 4],
+          [1, '#0000ff', 0],
+        ]);
+        emitter.step(0.25);
+        const [r, g, b, intensity] = emission(emitter);
+        expect(r).toBeCloseTo(0.75, 6);
+        expect(g).toBeCloseTo(0, 6);
+        expect(b).toBeCloseTo(0.25, 6);
+        expect(intensity).toBeCloseTo(3, 6);
+      });
+
+      test('holds the first before and the last after', () => {
+        const emitter = ramp([
+          [0.25, '#ff0000', 4],
+          [0.5, '#0000ff', 2],
+        ]);
+        emitter.step(0.1);
+        expect(emission(emitter)).toEqual([1, 0, 0, 4]);
+        emitter.step(0.7);
+        expect(emission(emitter)).toEqual([0, 0, 1, 2]);
+      });
+
+      test('one stop is constant', () => {
+        const emitter = ramp([[0.5, '#00ff00', 3]]);
+        emitter.step(0.1);
+        expect(emission(emitter)).toEqual([0, 1, 0, 3]);
+        emitter.step(0.8);
+        expect(emission(emitter)).toEqual([0, 1, 0, 3]);
+      });
+
+      test('two stops at one t jump from the first to the second', () => {
+        const emitter = ramp([
+          [0.5, '#ff0000', 1],
+          [0.5, '#0000ff', 2],
+        ]);
+        emitter.step(0.75);
+        expect(emission(emitter)).toEqual([0, 0, 1, 2]);
+      });
+
+      test('writes intensity 0 without a ramp', () => {
+        const emitter = ramp(undefined);
+        emitter.step(0.1);
+        expect(read(emitter, 'emission', 0, 3)).toBe(0);
+      });
+
+      test('a droplet takes the emission of its def', () => {
+        const emitter = make({
+          burst: {count: 1},
+          life: 10,
+          size: 0.1,
+          gravity: -1,
+          splash: {drop: 0.5, count: 2, size: 0.05, life: 1, speed: 1},
+          emission: [[0, '#00ff00', 3]],
+        });
+        emitter.fire();
+        emitter.step(0.9);
+        emitter.step(0.1);
+        expect(emitter.alive).toBe(2);
+        for (let slot = 0; slot < 2; slot++) expect(emission(emitter, slot)).toEqual([0, 1, 0, 3]);
+      });
+    });
+
     test('the pool holds as many sprites as there are particles', () => {
       const emitter = make({rate: 10, life: 0.5, size: 1});
       emitter.hold(true);

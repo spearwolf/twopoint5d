@@ -32,6 +32,9 @@ variants:
   - name: Drops that splash
     description: "`splash` turns a particle that has fallen its drop into droplets where it landed."
     demo: particles
+  - name: Sparks that glow and die down
+    description: "`emission` ramps the glow over the life, stops `[t, color, intensity]`; under `createEmissiveBloom()` a spark glows at its birth and dims to nothing, and without `emission` a particle does not glow."
+    demo: particles
   - name: Reduced motion
     description: "`share` thins the emission, never to none, with the same looks."
     demo: particles

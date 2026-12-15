@@ -54,6 +54,23 @@ describe('particles on the hot path', () => {
     expect(bytes / CALLS).toBeLessThan(BYTES_PER_CALL_LIMIT);
   });
 
+  test('a step with an emission ramp allocates nothing', async () => {
+    const e = emitter({
+      ...breath,
+      emission: [
+        [0, '#ffd080', 4],
+        [0.4, '#ff4000', 2],
+        [1, '#200000', 0],
+      ],
+    });
+    e.hold(true);
+    const bytes = await measureSettledBytes(() => {
+      for (let i = 0; i < CALLS; i++) e.step(DT);
+    });
+    expect(e.alive).toBeGreaterThan(0);
+    expect(bytes / CALLS).toBeLessThan(BYTES_PER_CALL_LIMIT);
+  });
+
   test('a held rate, stepped with a camera, allocates nothing per step', async () => {
     const e = emitter(breath);
     e.hold(true);

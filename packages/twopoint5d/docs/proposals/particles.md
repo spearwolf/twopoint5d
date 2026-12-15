@@ -220,6 +220,9 @@ interface ParticleDef {
   opacity?: number; // 0 … 1, default 1
   fade?: [fadeIn: number, fadeOut: number]; // shares of the life, each 0 … 1, together ≤ 1; default [0, 0]
   tint?: string; // '#rgb' or '#rrggbb'; default white
+  // the glow over the life: stops [t, color, intensity], t 0 … 1 and never below the one before, color '#rgb' or
+  // '#rrggbb', intensity ≥ 0; linear between stops, the first held before and the last after; default none: no glow
+  emission?: readonly (readonly [t: number, color: string, intensity: number])[];
 
   frame?: string; // a frame of the atlas
   frames?: readonly string[]; // or frames of it, stepped by age (§2.3); not beside `frame`
@@ -242,7 +245,7 @@ type Vec3 = readonly [x: number, y: number, z: number];
 Every field is checked by `new ParticleEmitter()` (§8). Without an `atlas` a particle shows the whole
 texture, and `frame`, `frames` and `splash.frame` are refused; with one, a frame it does not have
 is refused, and without `frame` or `frames` a particle shows the first frame of the atlas. A
-droplet takes the `grow`, `spin`, `opacity`, `fade`, `tint` and `gravity` of its def; it does not
+droplet takes the `grow`, `spin`, `opacity`, `fade`, `tint`, `emission` and `gravity` of its def; it does not
 splash again.
 
 ### 3.3 `step()` and drawing on demand
@@ -331,7 +334,7 @@ below the estimate meet it.
 ### 5.3 Writing the mesh
 
 Every `step()` writes every living particle into the slots `0 … n − 1` of the pool — position, size,
-angle, frame, tint, alpha — straight into the arrays of their buffers, sets `usedCount` to `n`,
+angle, frame, tint, alpha, emission — straight into the arrays of their buffers, sets `usedCount` to `n`,
 marks the slots for upload and calls `mesh.update()`. The pool holds no vertex object: `usedCount`
 shrinking frees nothing that a caller holds. Writing all of them each frame is right for particles,
 which change every frame anyway, and it makes the order of the slots a free choice of each step
@@ -400,7 +403,7 @@ All under the subject `new ParticleEmitter()`, `ParticleEmitter` (or `ParticleEm
   `puffs`, `burst`;
 - a field of the def of the wrong shape or out of its range, as §3.2 gives them — a range whose
   `min` lies above its `max` included —, `fps` without `frames`, `frame` beside `frames`, a `splash`
-  without a `gravity` other than 0, a `tint` that is not `#rgb` or `#rrggbb`;
+  without a `gravity` other than 0, a `tint` that is not `#rgb` or `#rrggbb`, an `emission` that is no list of stops `[t, color, intensity]` with `t` in `[0, 1]` and never below the one before, a color that is not hex, or an intensity below 0 or not finite;
 - `frame`, `frames` or `splash.frame` without an `atlas`, and a frame name the atlas does not have
   — the message lists up to ten of its names;
 - options that are no object or have a key no option has, a `texture` that is no `Texture`, an

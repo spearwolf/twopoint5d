@@ -48,6 +48,23 @@ describe('checkParticleDef', () => {
     expect(checkParticleDef({rate: 1, life: 1, size: 1, gravity: [1, 2, 3]}, S).gravity).toEqual([1, 2, 3]);
   });
 
+  test('spells the ramp out into t, r, g, b, intensity per stop', () => {
+    const checked = checkParticleDef(
+      {
+        rate: 1,
+        life: 1,
+        size: 1,
+        emission: [
+          [0, '#ff8000', 4],
+          [1, '#000', 0],
+        ],
+      },
+      S,
+    );
+    expect(Array.from(checked.emission)).toEqual([0, 1, 0x80 / 255, 0, 4, 1, 0, 0, 0, 0]);
+    expect(checkParticleDef({rate: 1, life: 1, size: 1}, S).emission).toHaveLength(0);
+  });
+
   test('reads a tint of six and of three hex digits', () => {
     expect(checkParticleDef({rate: 1, life: 1, size: 1, tint: '#dfe8ff'}, S).tint).toEqual([0xdf / 255, 0xe8 / 255, 1]);
     expect(checkParticleDef({rate: 1, life: 1, size: 1, tint: '#fff'}, S).tint).toEqual([1, 1, 1]);
@@ -134,6 +151,30 @@ describe('checkParticleDef', () => {
     });
     test('a tint that is no hex colour', () => {
       refused({rate: 1, life: 1, size: 1, tint: 'blue'}, /tint must be "#rgb" or "#rrggbb", got "blue"/);
+    });
+    test('an emission ramp it cannot take', () => {
+      const base = {rate: 1, life: 1, size: 1};
+      refused({...base, emission: []}, /emission must be a list of one stop or more, got \[\]/);
+      refused({...base, emission: 'red'}, /emission must be a list of one stop or more, got "red"/);
+      refused({...base, emission: [[0, '#fff']]}, /emission\[0\] must be \[t, color, intensity\], got \[0, "#fff"\]/);
+      refused({...base, emission: [[1.5, '#fff', 1]]}, /emission\[0\]\.t must be a finite number from 0 to 1, got 1\.5/);
+      refused({...base, emission: [[-0.1, '#fff', 1]]}, /emission\[0\]\.t must be a finite number from 0 to 1, got -0\.1/);
+      refused(
+        {
+          ...base,
+          emission: [
+            [0.5, '#fff', 1],
+            [0.25, '#fff', 1],
+          ],
+        },
+        /emission\[1\]\.t must be at least the t before it \(0\.5\), got 0\.25/,
+      );
+      refused({...base, emission: [[0, 'blue', 1]]}, /emission\[0\] color must be "#rgb" or "#rrggbb", got "blue"/);
+      refused({...base, emission: [[0, '#fff', -1]]}, /emission\[0\]\.intensity must be a finite number of 0 or more, got -1/);
+      refused(
+        {...base, emission: [[0, '#fff', Number.POSITIVE_INFINITY]]},
+        /emission\[0\]\.intensity must be a finite number of 0 or more, got Infinity/,
+      );
     });
     test('a splash without a gravity', () => {
       const splash = {drop: 1, count: 1, size: 1, life: 1, speed: 1};

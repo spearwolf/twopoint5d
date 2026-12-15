@@ -49,6 +49,14 @@ export interface ParticleDef {
   fade?: readonly [fadeIn: number, fadeOut: number];
   /** `'#rgb'` or `'#rrggbb'`; default white. */
   tint?: string;
+  /**
+   * The glow over the life of a particle, as stops `[t, color, intensity]`: `t` is the share of the
+   * life from 0 to 1, `color` is `'#rgb'` or `'#rrggbb'`, `intensity` a factor of 0 or more. The ramp
+   * is linear between stops, holds the first before it and the last after it; one stop is constant.
+   * `t` never falls below the `t` before it. The emission is the color of the particle (`tint`) times
+   * the stop color times the intensity. Without `emission` a particle does not glow.
+   */
+  emission?: readonly (readonly [t: number, color: string, intensity: number])[];
 
   /** A frame of the atlas of the emitter. */
   frame?: string;
@@ -107,6 +115,8 @@ export interface CheckedParticleDef {
   readonly fadeIn: number;
   readonly fadeOut: number;
   readonly tint: readonly [r: number, g: number, b: number];
+  /** Five numbers per stop of the emission ramp — `t, r, g, b, intensity`; empty without a ramp. */
+  readonly emission: Float64Array;
   readonly frames: readonly string[];
   readonly fps: number;
   readonly splash: CheckedSplash | undefined;
@@ -127,6 +137,7 @@ const DEF_KEYS = [
   'opacity',
   'fade',
   'tint',
+  'emission',
   'frame',
   'frames',
   'fps',
@@ -192,9 +203,12 @@ function frameName(value: unknown, subject: string, name: string): string {
 }
 
 function tintOf(value: unknown, subject: string): readonly [number, number, number] {
-  if (value === undefined) return [1, 1, 1];
+  return value === undefined ? [1, 1, 1] : colorOf(value, subject, 'tint');
+}
+
+function colorOf(value: unknown, subject: string, name: string): readonly [number, number, number] {
   if (typeof value !== 'string' || !TINT.test(value)) {
-    throw new TypeError(`${subject}: tint must be "#rgb" or "#rrggbb", got ${describeValue(value)}`);
+    throw new TypeError(`${subject}: ${name} must be "#rgb" or "#rrggbb", got ${describeValue(value)}`);
   }
   const hex = value.length === 4 ? value.replace(/[0-9a-f]/gi, (digit) => digit + digit) : value;
   return [
@@ -202,6 +216,30 @@ function tintOf(value: unknown, subject: string): readonly [number, number, numb
     Number.parseInt(hex.slice(3, 5), 16) / 255,
     Number.parseInt(hex.slice(5, 7), 16) / 255,
   ];
+}
+
+function emissionOf(value: unknown, subject: string): Float64Array {
+  if (value === undefined) return new Float64Array(0);
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new TypeError(`${subject}: emission must be a list of one stop or more, got ${describeValue(value)}`);
+  }
+  const ramp = new Float64Array(value.length * 5);
+  value.forEach((stop: unknown, i) => {
+    const name = `emission[${i}]`;
+    if (!Array.isArray(stop) || stop.length !== 3) {
+      throw new TypeError(`${subject}: ${name} must be [t, color, intensity], got ${describeValue(stop)}`);
+    }
+    const [t, color, intensity] = stop as unknown[];
+    share(t, subject, `${name}.t`);
+    const before = ramp[(i - 1) * 5]!;
+    if (i > 0 && (t as number) < before) {
+      throw new RangeError(`${subject}: ${name}.t must be at least the t before it (${before}), got ${describeValue(t)}`);
+    }
+    const [r, g, b] = colorOf(color, subject, `${name} color`);
+    assertFiniteAtLeast(intensity, subject, `${name}.intensity`, 0);
+    ramp.set([t as number, r, g, b, intensity as number], i * 5);
+  });
+  return ramp;
 }
 
 function gravityOf(value: unknown, subject: string): ParticleVec3 {
@@ -272,6 +310,7 @@ export function checkParticleDef(value: unknown, subject: string): CheckedPartic
   }
 
   const tint = tintOf(def.tint, subject);
+  const emission = emissionOf(def.emission, subject);
 
   if (def.frame !== undefined && def.frames !== undefined) {
     throw new TypeError(`${subject}: frame and frames do not go together, name one of them`);
@@ -333,6 +372,7 @@ export function checkParticleDef(value: unknown, subject: string): CheckedPartic
     fadeIn,
     fadeOut,
     tint,
+    emission,
     frames,
     fps,
     splash,

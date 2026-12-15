@@ -2353,6 +2353,7 @@ sets `capacity` to `capacityOf(def)` times the bursts alive at once.
 | `spin` | radians a second, drawn in ±`spin`, with a start angle in a full turn | 0: upright |
 | `opacity`, `fade` | the alpha, and the shares of the life faded in and out | 1, `[0, 0]` |
 | `tint` | `'#rgb'` or `'#rrggbb'` | white |
+| `emission` | the glow over the life, stops `[t, color, intensity]`: `t` 0 … 1 and never below the one before, a `'#rgb'` or `'#rrggbb'` color, an intensity of 0 or more; linear between stops, the first held before and the last after, one stop constant | none: no glow |
 | `frame`, `frames`, `fps` | a frame of the atlas, or frames stepped at `fps` — without `fps` spread once over the life | the first frame of the atlas, the whole texture without one |
 | `splash: {drop, count, size, life, speed, frame?}` | droplets where a particle has fallen `drop` along the gravity | — |
 
@@ -2400,7 +2401,7 @@ interface ParticleEmitterOptions {
 - `step()`, `hold()`, `fire()` and `share` allocate nothing.
 - **Refused**, with the field or the option in the message: a def that names none or two of `rate`,
   `puffs`, `burst`, a field it does not have, a value out of its range, `fps` without `frames`,
-  `frame` beside `frames`, a `splash` without a gravity, a `tint` that is not hex; a frame name the
+  `frame` beside `frames`, a `splash` without a gravity, a `tint` that is not hex, an `emission` that is no list of stops in order; a frame name the
   atlas does not have — the message lists its frames — and frames without an atlas; options it does
   not have, a `texture` that is no texture, a `capacity` or a `seed` that is no whole number, a
   `material` that sets the textures, the placement or the capacity; `hold()` with no boolean,

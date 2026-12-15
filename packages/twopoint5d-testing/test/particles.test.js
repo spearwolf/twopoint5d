@@ -1,6 +1,13 @@
-import {Display, ParticleEmitter} from '@spearwolf/twopoint5d';
+import {
+  createEmissiveBloom,
+  Display,
+  OrthographicProjection,
+  ParticleEmitter,
+  Stage2D,
+  StageRenderer,
+} from '@spearwolf/twopoint5d';
 import {assert, expect} from 'chai';
-import {OrthographicCamera, RenderTarget, Scene} from 'three/webgpu';
+import {Color, OrthographicCamera, RenderTarget, Scene} from 'three/webgpu';
 import {
   countColor,
   disposeDisplay,
@@ -9,6 +16,7 @@ import {
   keep,
   makeColorTexture,
   makeContainer,
+  readTargetPixels,
   readsTopDown,
   renderToPixels,
   rgbAt,
@@ -136,5 +144,44 @@ describe('particles', function () {
     const {colorAt, pixels} = await render(emitter, cam);
     expectColor(colorAt, 6, 0, RED, 'the particle');
     expect(countColor(pixels, RED)).to.equal(PPU * PPU);
+  });
+
+  it('an emitter with an emission ramp glows at its start and not at its end', async function () {
+    // a particle 16 pixels square in the middle, glowing at 4 at its birth and out at its death; the
+    // probe lies 6 pixels beyond its edge, as in sprites-emissive.test.js
+    const probe = TARGET_SIZE / 2 + 8 + 6;
+    const emitter = keep(
+      new ParticleEmitter(
+        {
+          burst: {count: 1},
+          life: 1,
+          size: 16,
+          emission: [
+            [0, '#ff0000', 4],
+            [1, '#ff0000', 0],
+          ],
+        },
+        {texture: keep(makeColorTexture([[255, 255, 255, 255]], 1, 1)), seed: 1},
+      ),
+    );
+    const stage = keep(new Stage2D(new OrthographicProjection('xy|bottom-left')));
+    stage.postProcess = createEmissiveBloom({strength: 1, radius: 0});
+    stage.scene.add(emitter);
+    const sr = keep(new StageRenderer().setClearColor(new Color('#000'), 1));
+    const out = keep(new RenderTarget(TARGET_SIZE, TARGET_SIZE));
+    sr.outputRenderTarget = out;
+    sr.resize(TARGET_SIZE, TARGET_SIZE);
+    sr.add(stage);
+    const probeAfter = async (/** @type {number} */ seconds) => {
+      emitter.step(seconds);
+      sr.renderTo(renderer);
+      return rgbAt(await readTargetPixels(renderer, out), TARGET_SIZE, probe, TARGET_SIZE / 2);
+    };
+    emitter.fire();
+    const start = await probeAfter(0.01);
+    const end = await probeAfter(0.98);
+    expect(emitter.alive, 'the particle is still alive at its end').to.equal(1);
+    expect(start[0], `at its start: ${start}`).to.be.above(30);
+    expect(isNearColor(end, BLACK), `at its end: ${end}`).to.be.true;
   });
 });

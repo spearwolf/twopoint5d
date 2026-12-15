@@ -173,6 +173,7 @@ export class ParticleEmitter extends Group {
   readonly #texTrim: Attribute;
   readonly #color: Attribute;
   readonly #fade: Attribute;
+  readonly #emission: Attribute;
 
   readonly #texture: Texture;
 
@@ -235,6 +236,7 @@ export class ParticleEmitter extends Group {
     this.#texTrim = this.#attribute('texTrim');
     this.#color = this.#attribute('color');
     this.#fade = this.#attribute('fade');
+    this.#emission = this.#attribute('emission');
   }
 
   /** The particles alive. (`count` is a field three's renderer reads off an object, so it is not taken.) */
@@ -758,6 +760,11 @@ export class ParticleEmitter extends Group {
     const fade = this.#fade.record.typedArray!;
     const faStride = this.#fade.record.itemSize;
     const faOff = this.#fade.offset;
+    const emission = this.#emission.record.typedArray!;
+    const eStride = this.#emission.record.itemSize;
+    const eOff = this.#emission.offset;
+    const ramp = def.emission;
+    const stops = ramp.length / 5;
 
     const image = this.#texture.image as {width?: number; height?: number} | null | undefined;
     const imageAspect = image != null && (image.height ?? 0) > 0 ? (image.width ?? 0) / image.height! : 1;
@@ -813,6 +820,31 @@ export class ParticleEmitter extends Group {
       color[c + 2] = b;
       color[c + 3] = 1;
       fade[slot * faStride + faOff] = alpha;
+
+      // the emission ramp: the first stop after t found from the start, then a lerp with the stop before it
+      const e = slot * eStride + eOff;
+      let k = 0;
+      while (k < stops && ramp[k * 5]! <= t) k++;
+      if (stops === 0) {
+        emission[e] = 0;
+        emission[e + 1] = 0;
+        emission[e + 2] = 0;
+        emission[e + 3] = 0;
+      } else if (k === 0 || k === stops) {
+        const o = (k === 0 ? 0 : k - 1) * 5;
+        emission[e] = ramp[o + 1]!;
+        emission[e + 1] = ramp[o + 2]!;
+        emission[e + 2] = ramp[o + 3]!;
+        emission[e + 3] = ramp[o + 4]!;
+      } else {
+        const o = k * 5;
+        const q = o - 5;
+        const w = (t - ramp[q]!) / (ramp[o]! - ramp[q]!);
+        emission[e] = ramp[q + 1]! + (ramp[o + 1]! - ramp[q + 1]!) * w;
+        emission[e + 1] = ramp[q + 2]! + (ramp[o + 2]! - ramp[q + 2]!) * w;
+        emission[e + 2] = ramp[q + 3]! + (ramp[o + 3]! - ramp[q + 3]!) * w;
+        emission[e + 3] = ramp[q + 4]! + (ramp[o + 4]! - ramp[q + 4]!) * w;
+      }
     }
 
     pool.usedCount = n;
