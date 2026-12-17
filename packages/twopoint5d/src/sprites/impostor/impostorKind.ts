@@ -11,9 +11,12 @@ import {ImpostorView} from './ImpostorView.js';
 
 /**
  * Sprites that show a 3D object from every side of the upper hemisphere, each blended from three
- * pictures of one sheet. The strip of eight bands is the base a cut to the content moves.
+ * pictures of one sheet of `bakeImpostor()`: `new FeatureSprites(ImpostorSpriteKind, {...sheet.options})`.
+ * A sprite has a `position`, where the origin of the object stands, a `yaw` and a `scale`. Opaque, cut out
+ * by the alpha test, and lit by the uniforms of `impostorLight()`.
  *
- * @internal
+ * Set a uniform with `setUniform()` or `bindUniform()` once the sprites are built: `uniforms` beside
+ * `...sheet.options` takes the place of the ones that describe the sheet.
  */
 export const ImpostorSpriteKind = defineSprite({
   base: gridBase({columns: 1, rows: 8}),

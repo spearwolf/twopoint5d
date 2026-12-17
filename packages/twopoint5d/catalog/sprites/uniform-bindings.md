@@ -11,6 +11,8 @@ guide:
 combinesWith:
   - id: shadows-and-reflections
     why: "The planes and the light of the passes are the uniforms a binding writes: `planeOf()` of a floor for `groundPlane` or `mirrorPlane`, `lightOf()` of a lamp for `shadowLight`, and the hook of `ShadowPass` judges what they wrote in the same frame."
+  - id: impostors
+    why: "`bindUniform('impostorSun', lightOf(sun))` lights the impostors by the sun that lights the meshes of the scene."
 variants:
   - name: A ground mesh
     description: "`bindUniform('groundPlane', planeOf(ground))`: the local XY plane of the node, the plane a `PlaneGeometry` lies in."

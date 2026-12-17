@@ -45,6 +45,15 @@ export {FeatureSpritesGeometry, type FeatureSpritesGeometryParameters} from './F
 export {FeatureSpritesMaterial, type FeatureSpritesMaterialParameters} from './FeatureSprites/FeatureSpritesMaterial.js';
 export {SpriteResources, type SpriteResourcesOptions, type SpriteUniformNode} from './FeatureSprites/SpriteResources.js';
 export {type GridBase, gridBase, type GridBaseOptions, type GridBaseVO} from './GridBase.js';
+export {type BakeImpostorOptions, bakeImpostor} from './impostor/bakeImpostor.js';
+export {ImpostorColor} from './impostor/ImpostorColor.js';
+export {ImpostorLight, type ImpostorLightOptions, type ImpostorShade, impostorLight} from './impostor/ImpostorLight.js';
+export {ImpostorPlacement} from './impostor/ImpostorPlacement.js';
+export {ImpostorScale, type ImpostorScaleApi} from './impostor/ImpostorScale.js';
+export type {ImpostorSheet, ImpostorSpriteOptions} from './impostor/ImpostorSheet.js';
+export {ImpostorSurface} from './impostor/ImpostorSurface.js';
+export {ImpostorView} from './impostor/ImpostorView.js';
+export {ImpostorSpriteKind} from './impostor/impostorKind.js';
 export type {ImpostorFrameNodes} from './impostor/impostorNodes.js';
 export {
   billboardVertexByInstancePosition,

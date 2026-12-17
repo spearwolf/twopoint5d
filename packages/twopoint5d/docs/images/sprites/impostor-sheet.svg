@@ -1,0 +1,327 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="390" viewBox="0 0 760 390" role="img" aria-labelledby="title">
+<title id="title">The directions an object is drawn from, on the upper half of a sphere and on the sheet</title>
+<style>
+  .bg { fill: #ffffff; }
+  .ink { fill: #1f2328; } .s-ink { stroke: #1f2328; }
+  .muted { fill: #59636e; } .s-muted { stroke: #59636e; }
+  .panel { fill: #f6f8fa; stroke: #d0d7de; }
+  .blue { fill: #0969da; } .s-blue { stroke: #0969da; }
+  .green { fill: #1a7f37; } .s-green { stroke: #1a7f37; }
+  .red { fill: #cf222e; } .s-red { stroke: #cf222e; }
+  .t { font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 13px; }
+  .small { font-size: 11.5px; }
+  .b { font-weight: 600; }
+  .h { font-size: 15px; font-weight: 600; }
+  @media (prefers-color-scheme: dark) {
+    .bg { fill: #0d1117; }
+    .ink { fill: #e6edf3; } .s-ink { stroke: #e6edf3; }
+    .muted { fill: #9198a1; } .s-muted { stroke: #9198a1; }
+    .panel { fill: #151b23; stroke: #3d444d; }
+    .blue { fill: #4493f8; } .s-blue { stroke: #4493f8; }
+    .green { fill: #3fb950; } .s-green { stroke: #3fb950; }
+    .red { fill: #f85149; } .s-red { stroke: #f85149; }
+  }
+</style>
+<rect class="bg" width="760" height="390" rx="8"/>
+<text x="20" y="30" class="t ink h">Every direction has its place on the sheet</text>
+<text x="20" y="50" class="t muted small">views: 12 — 144 pictures of one object, from the horizon up to straight above</text>
+<ellipse class="panel" cx="185" cy="262" rx="150" ry="61.0"/>
+<path class="s-muted" d="M35 262 A150 150 0 0 1 335 262" fill="none" stroke-width="1" stroke-dasharray="3 3"/>
+<circle class="green" cx="35.0" cy="262.0" r="2.2" opacity="0.35"/>
+<circle class="green" cx="35.7" cy="255.9" r="2.2" opacity="0.35"/>
+<circle class="green" cx="38.6" cy="248.8" r="2.2" opacity="0.35"/>
+<circle class="blue" cx="40.5" cy="221.7" r="2.2" opacity="0.35"/>
+<circle class="green" cx="44.6" cy="240.6" r="2.2" opacity="0.35"/>
+<circle class="blue" cx="45.9" cy="209.5" r="2.2" opacity="0.35"/>
+<circle class="green" cx="54.8" cy="231.7" r="2.2" opacity="0.35"/>
+<circle class="blue" cx="56.4" cy="196.7" r="2.2" opacity="0.35"/>
+<circle class="blue" cx="73.2" cy="162.1" r="2.2" opacity="0.35"/>
+<circle class="green" cx="69.8" cy="222.9" r="2.2" opacity="0.35"/>
+<circle class="blue" cx="73.2" cy="184.8" r="2.2" opacity="0.35"/>
+<circle class="blue" cx="91.3" cy="147.8" r="2.2" opacity="0.35"/>
+<circle class="green" cx="89.0" cy="215.1" r="2.2" opacity="0.35"/>
+<circle class="blue" cx="95.6" cy="175.7" r="2.2" opacity="0.35"/>
+<circle class="blue" cx="114.7" cy="138.3" r="2.2" opacity="0.35"/>
+<circle class="blue" cx="142.1" cy="118.4" r="2.2" opacity="0.35"/>
+<circle class="green" cx="110.6" cy="209.0" r="2.2" opacity="0.35"/>
+<circle class="blue" cx="120.7" cy="170.6" r="2.2" opacity="0.35"/>
+<circle class="blue" cx="140.3" cy="134.8" r="2.2" opacity="0.35"/>
+<circle class="blue" cx="164.4" cy="115.5" r="2.2" opacity="0.35"/>
+<circle class="green" cx="132.3" cy="204.9" r="2.2" opacity="0.35"/>
+<circle class="blue" cx="145.3" cy="169.1" r="2.2" opacity="0.35"/>
+<circle class="blue" cx="164.4" cy="136.4" r="2.2" opacity="0.35"/>
+<circle class="blue" cx="185.0" cy="117.7" r="2.2" opacity="0.35"/>
+<circle class="blue" cx="205.6" cy="115.5" r="2.2" opacity="0.35"/>
+<circle class="blue" cx="227.9" cy="118.4" r="2.2" opacity="0.35"/>
+<circle class="green" cx="152.5" cy="202.4" r="2.2" opacity="0.35"/>
+<circle class="blue" cx="166.9" cy="170.2" r="2.2" opacity="0.35"/>
+<circle class="blue" cx="185.0" cy="141.0" r="2.2" opacity="0.35"/>
+<circle class="blue" cx="205.6" cy="136.4" r="2.2" opacity="0.35"/>
+<circle class="blue" cx="229.7" cy="134.8" r="2.2" opacity="0.35"/>
+<circle class="blue" cx="255.3" cy="138.3" r="2.2" opacity="0.35"/>
+<circle class="blue" cx="278.7" cy="147.8" r="2.2" opacity="0.35"/>
+<circle class="blue" cx="296.8" cy="162.1" r="2.2" opacity="0.35"/>
+<circle class="green" cx="170.1" cy="201.3" r="2.2" opacity="0.35"/>
+<circle class="blue" cx="185.0" cy="172.7" r="2.2" opacity="0.35"/>
+<circle class="blue" cx="203.1" cy="170.2" r="2.2" opacity="0.35"/>
+<circle class="blue" cx="224.7" cy="169.1" r="2.2" opacity="0.35"/>
+<circle class="blue" cx="249.3" cy="170.6" r="2.2" opacity="0.35"/>
+<circle class="blue" cx="274.4" cy="175.7" r="2.2" opacity="0.35"/>
+<circle class="blue" cx="296.8" cy="184.8" r="2.2" opacity="0.35"/>
+<circle class="blue" cx="313.6" cy="196.7" r="2.2" opacity="0.35"/>
+<circle class="blue" cx="324.1" cy="209.5" r="2.2" opacity="0.35"/>
+<circle class="blue" cx="329.5" cy="221.7" r="2.2" opacity="0.35"/>
+<circle class="green" cx="185.0" cy="201.0" r="2.2" opacity="0.35"/>
+<circle class="green" cx="199.9" cy="201.3" r="2.2" opacity="0.35"/>
+<circle class="green" cx="217.5" cy="202.4" r="2.2" opacity="0.35"/>
+<circle class="green" cx="237.7" cy="204.9" r="2.2" opacity="0.35"/>
+<circle class="green" cx="259.4" cy="209.0" r="2.2" opacity="0.35"/>
+<circle class="green" cx="281.0" cy="215.1" r="2.2" opacity="0.35"/>
+<circle class="green" cx="300.2" cy="222.9" r="2.2" opacity="0.35"/>
+<circle class="green" cx="315.2" cy="231.7" r="2.2" opacity="0.35"/>
+<circle class="green" cx="325.4" cy="240.6" r="2.2" opacity="0.35"/>
+<circle class="green" cx="331.4" cy="248.8" r="2.2" opacity="0.35"/>
+<circle class="green" cx="334.3" cy="255.9" r="2.2" opacity="0.35"/>
+<circle class="green" cx="335.0" cy="262.0" r="2.2" opacity="0.35"/>
+<g transform="translate(185 232) scale(1.15)" opacity="1"><path class="s-muted" d="M0 0 Q2 14 0 30" fill="none" stroke-width="3.5" stroke-linecap="round"/><path class="s-muted" d="M0 0 Q-8.5 -9 -17 -3M0 0 Q-6.5 2 -13 8M0 0 Q-4.5 -19 -9 -13M0 0 Q4.5 -19 9 -13M0 0 Q6.5 2 13 8M0 0 Q8.5 -9 17 -3" fill="none" stroke-width="3" stroke-linecap="round"/></g>
+<polygon class="red s-red" points="164.4,182.6 185.0,195.8 185.0,155.1" fill-opacity="0.25" stroke-width="1.5"/>
+<circle class="green" cx="35.7" cy="268.1" r="3"/>
+<circle class="green" cx="38.6" cy="275.2" r="3"/>
+<circle class="green" cx="44.6" cy="283.4" r="3"/>
+<circle class="green" cx="54.8" cy="292.3" r="3"/>
+<circle class="green" cx="69.8" cy="301.1" r="3"/>
+<circle class="green" cx="89.0" cy="308.9" r="3"/>
+<circle class="green" cx="110.6" cy="315.0" r="3"/>
+<circle class="green" cx="132.3" cy="319.1" r="3"/>
+<circle class="green" cx="152.5" cy="321.6" r="3"/>
+<circle class="green" cx="170.1" cy="322.7" r="3"/>
+<circle class="green" cx="185.0" cy="323.0" r="3"/>
+<circle class="blue" cx="38.6" cy="232.3" r="3"/>
+<circle class="blue" cx="40.5" cy="236.4" r="3"/>
+<circle class="blue" cx="45.9" cy="241.9" r="3"/>
+<circle class="blue" cx="56.4" cy="249.0" r="3"/>
+<circle class="blue" cx="73.2" cy="257.5" r="3"/>
+<circle class="blue" cx="95.6" cy="266.6" r="3"/>
+<circle class="blue" cx="120.7" cy="275.1" r="3"/>
+<circle class="blue" cx="145.3" cy="282.3" r="3"/>
+<circle class="blue" cx="166.9" cy="287.8" r="3"/>
+<circle class="blue" cx="185.0" cy="291.8" r="3"/>
+<circle class="green" cx="199.9" cy="322.7" r="3"/>
+<circle class="blue" cx="54.8" cy="194.0" r="3"/>
+<circle class="blue" cx="61.4" cy="195.1" r="3"/>
+<circle class="blue" cx="73.2" cy="198.5" r="3"/>
+<circle class="blue" cx="91.3" cy="205.0" r="3"/>
+<circle class="blue" cx="114.7" cy="214.5" r="3"/>
+<circle class="blue" cx="140.3" cy="225.8" r="3"/>
+<circle class="blue" cx="164.4" cy="237.0" r="3"/>
+<circle class="blue" cx="185.0" cy="247.0" r="3"/>
+<circle class="blue" cx="203.1" cy="287.8" r="3"/>
+<circle class="green" cx="217.5" cy="321.6" r="3"/>
+<circle class="blue" cx="61.4" cy="178.3" r="3"/>
+<circle class="blue" cx="89.0" cy="156.7" r="3"/>
+<circle class="blue" cx="102.6" cy="157.4" r="3"/>
+<circle class="blue" cx="120.7" cy="162.0" r="3"/>
+<circle class="blue" cx="142.1" cy="170.7" r="3"/>
+<circle class="red" cx="164.4" cy="182.6" r="4.5"/>
+<circle class="red" cx="185.0" cy="195.8" r="4.5"/>
+<circle class="blue" cx="205.6" cy="237.0" r="3"/>
+<circle class="blue" cx="224.7" cy="282.3" r="3"/>
+<circle class="green" cx="237.7" cy="319.1" r="3"/>
+<circle class="blue" cx="102.6" cy="140.7" r="3"/>
+<circle class="blue" cx="132.3" cy="133.7" r="3"/>
+<circle class="blue" cx="148.9" cy="137.4" r="3"/>
+<circle class="blue" cx="166.9" cy="144.7" r="3"/>
+<circle class="red" cx="185.0" cy="155.1" r="4.5"/>
+<circle class="blue" cx="205.6" cy="182.6" r="3"/>
+<circle class="blue" cx="229.7" cy="225.8" r="3"/>
+<circle class="blue" cx="249.3" cy="275.1" r="3"/>
+<circle class="green" cx="259.4" cy="315.0" r="3"/>
+<circle class="blue" cx="120.7" cy="127.1" r="3"/>
+<circle class="blue" cx="148.9" cy="122.7" r="3"/>
+<circle class="blue" cx="170.1" cy="125.6" r="3"/>
+<circle class="blue" cx="185.0" cy="131.7" r="3"/>
+<circle class="blue" cx="203.1" cy="144.7" r="3"/>
+<circle class="blue" cx="227.9" cy="170.7" r="3"/>
+<circle class="blue" cx="255.3" cy="214.5" r="3"/>
+<circle class="blue" cx="274.4" cy="266.6" r="3"/>
+<circle class="green" cx="281.0" cy="308.9" r="3"/>
+<circle class="blue" cx="166.9" cy="115.3" r="3"/>
+<circle class="blue" cx="185.0" cy="119.6" r="3"/>
+<circle class="blue" cx="199.9" cy="125.6" r="3"/>
+<circle class="blue" cx="221.1" cy="137.4" r="3"/>
+<circle class="blue" cx="249.3" cy="162.0" r="3"/>
+<circle class="blue" cx="278.7" cy="205.0" r="3"/>
+<circle class="blue" cx="296.8" cy="257.5" r="3"/>
+<circle class="green" cx="300.2" cy="301.1" r="3"/>
+<circle class="blue" cx="185.0" cy="112.3" r="3"/>
+<circle class="blue" cx="203.1" cy="115.3" r="3"/>
+<circle class="blue" cx="221.1" cy="122.7" r="3"/>
+<circle class="blue" cx="237.7" cy="133.7" r="3"/>
+<circle class="blue" cx="267.4" cy="157.4" r="3"/>
+<circle class="blue" cx="296.8" cy="198.5" r="3"/>
+<circle class="blue" cx="313.6" cy="249.0" r="3"/>
+<circle class="green" cx="315.2" cy="292.3" r="3"/>
+<circle class="blue" cx="249.3" cy="127.1" r="3"/>
+<circle class="blue" cx="267.4" cy="140.7" r="3"/>
+<circle class="blue" cx="281.0" cy="156.7" r="3"/>
+<circle class="blue" cx="308.6" cy="195.1" r="3"/>
+<circle class="blue" cx="324.1" cy="241.9" r="3"/>
+<circle class="green" cx="325.4" cy="283.4" r="3"/>
+<circle class="blue" cx="308.6" cy="178.3" r="3"/>
+<circle class="blue" cx="315.2" cy="194.0" r="3"/>
+<circle class="blue" cx="329.5" cy="236.4" r="3"/>
+<circle class="green" cx="331.4" cy="275.2" r="3"/>
+<circle class="blue" cx="331.4" cy="232.3" r="3"/>
+<circle class="green" cx="334.3" cy="268.1" r="3"/>
+<text x="185" y="352" class="t ink b" text-anchor="middle">the upper half of the sphere</text><text x="185" y="370" class="t muted small" text-anchor="middle">a dot for each place the object is drawn from</text>
+<rect class="green s-green" x="420" y="78" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="441" y="78" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="462" y="78" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="483" y="78" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="504" y="78" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="525" y="78" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="546" y="78" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="567" y="78" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="588" y="78" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="609" y="78" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="630" y="78" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="651" y="78" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="420" y="99" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="441" y="99" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="462" y="99" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="483" y="99" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="504" y="99" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="525" y="99" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="546" y="99" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="567" y="99" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="588" y="99" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="609" y="99" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="630" y="99" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="651" y="99" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="420" y="120" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="441" y="120" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="462" y="120" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="483" y="120" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="504" y="120" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="525" y="120" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="546" y="120" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="567" y="120" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="588" y="120" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="609" y="120" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="630" y="120" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="651" y="120" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="420" y="141" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="441" y="141" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="462" y="141" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="483" y="141" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="504" y="141" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="525" y="141" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="546" y="141" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="red s-red" x="567" y="141" width="21" height="21" fill-opacity="0.7" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="red s-red" x="588" y="141" width="21" height="21" fill-opacity="0.7" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="609" y="141" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="630" y="141" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="651" y="141" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="420" y="162" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="441" y="162" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="462" y="162" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="483" y="162" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="504" y="162" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="525" y="162" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="546" y="162" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="red s-red" x="567" y="162" width="21" height="21" fill-opacity="0.7" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="588" y="162" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="609" y="162" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="630" y="162" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="651" y="162" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="420" y="183" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="441" y="183" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="462" y="183" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="483" y="183" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="504" y="183" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="525" y="183" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="546" y="183" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="567" y="183" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="588" y="183" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="609" y="183" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="630" y="183" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="651" y="183" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="420" y="204" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="441" y="204" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="462" y="204" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="483" y="204" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="504" y="204" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="525" y="204" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="546" y="204" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="567" y="204" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="588" y="204" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="609" y="204" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="630" y="204" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="651" y="204" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="420" y="225" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="441" y="225" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="462" y="225" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="483" y="225" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="504" y="225" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="525" y="225" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="546" y="225" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="567" y="225" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="588" y="225" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="609" y="225" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="630" y="225" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="651" y="225" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="420" y="246" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="441" y="246" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="462" y="246" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="483" y="246" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="504" y="246" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="525" y="246" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="546" y="246" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="567" y="246" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="588" y="246" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="609" y="246" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="630" y="246" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="651" y="246" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="420" y="267" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="441" y="267" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="462" y="267" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="483" y="267" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="504" y="267" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="525" y="267" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="546" y="267" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="567" y="267" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="588" y="267" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="609" y="267" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="630" y="267" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="651" y="267" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="420" y="288" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="441" y="288" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="462" y="288" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="483" y="288" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="504" y="288" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="525" y="288" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="546" y="288" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="567" y="288" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="588" y="288" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="609" y="288" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="blue s-blue" x="630" y="288" width="21" height="21" fill-opacity="0.1" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="651" y="288" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="420" y="309" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="441" y="309" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="462" y="309" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="483" y="309" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="504" y="309" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="525" y="309" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="546" y="309" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="567" y="309" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="588" y="309" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="609" y="309" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="630" y="309" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<rect class="green s-green" x="651" y="309" width="21" height="21" fill-opacity="0.22" stroke-width="0.8" stroke-opacity="0.6"/>
+<circle class="ink" cx="546" cy="204" r="3.5"/>
+<text x="686" y="92" class="t green b">horizon</text>
+<text x="686" y="208" class="t ink b">above</text>
+<line class="s-ink" x1="552" y1="204" x2="682" y2="204" stroke-width="1"/>
+<text x="546" y="352" class="t ink b" text-anchor="middle">the sheet, 12 × 12 pictures</text>
+<text x="546" y="370" class="t muted small" text-anchor="middle">neighbours on the sphere are neighbours on the sheet</text>
+</svg>

@@ -20,7 +20,7 @@ well, and against the others of a kind. A kind is immutable: a sprite with one m
 sprite of another kind.
 
 The **base** is the geometry every sprite of a kind is drawn from. `QuadBase` is the quad of
-four vertices the built-in kinds use: the unit quad `[-0.5, 0.5]²` on the XY plane, centred on the
+four vertices the presets use: the unit quad `[-0.5, 0.5]²` on the XY plane, centred on the
 pivot, its `uv` running from `(0, 0)` at the top left to `(1, 1)` at the bottom right.
 `gridBase({columns, rows})` cuts that quad into a grid of cells, for a stage that moves grid lines
 or bends the sprite (see "A grid base").
@@ -41,15 +41,15 @@ emission: emissionSource(frame, ctx.color) ─▶ emission stages ─▶ the emi
 
 | slot | per kind | built-in features |
 | --- | --- | --- |
-| `frame` | 0 or 1 | `AtlasFrame`, `AnimatedFrames`, `TableFrame`, `tableFrame()` |
-| `frameStage` | any, by `order` | `Flip` |
+| `frame` | 0 or 1 | `AtlasFrame`, `AnimatedFrames`, `TableFrame`, `tableFrame()`, `ImpostorView` |
+| `frameStage` | any, by `order` | `Flip`, `ImpostorSurface` |
 | trim shift | built in, runs when the frame has trim margins | — |
-| `local` | any, by `order` | `Anchor`, `NineSlice`, `QuadSize`, `Shear`, `Rotation` |
-| `placement` | exactly 1 | `FlatPlacement`, `GroundPlacement`, `flatPlacement()`, `BillboardPlacement`, `AxisBillboardPlacement`, `axisBillboardPlacement()`, `SegmentPlacement`, `segmentPlacement()`; `LightFacingPlacement`, `MirroredBillboardPlacement` (passes) |
+| `local` | any, by `order` | `Anchor`, `NineSlice`, `QuadSize`, `ImpostorScale`, `Shear`, `Rotation` |
+| `placement` | exactly 1 | `FlatPlacement`, `GroundPlacement`, `flatPlacement()`, `BillboardPlacement`, `AxisBillboardPlacement`, `axisBillboardPlacement()`, `SegmentPlacement`, `segmentPlacement()`, `ImpostorPlacement`; `LightFacingPlacement`, `MirroredBillboardPlacement` (passes) |
 | `mesh` | any, by `order` | `wave()`, `Visible`; `PlanarShadow`, `MirrorAtPlane` (passes) |
 | `uv` | any, by `order` | `NineSlice` |
-| `colorSource` | 0 or 1; without one the sprite is flat grey | `TextureColor`, `RepeatingTextureColor` |
-| `color` | any, by `order` | `PaletteSwap`, `paletteSwap()`, `Tint`, `Fade`, `Flash`, `ShadowMask`, `Darken` (passes) |
+| `colorSource` | 0 or 1; without one the sprite is flat grey | `TextureColor`, `RepeatingTextureColor`, `ImpostorColor` |
+| `color` | any, by `order` | `PaletteSwap`, `paletteSwap()`, `Tint`, `ImpostorLight`, `impostorLight()`, `Fade`, `Flash`, `ShadowMask`, `Darken` (passes) |
 | `emissionSource` | 0 or 1; without one the sprite gives off no light | — |
 | `emission` | any, by `order` | — |
 
@@ -59,16 +59,15 @@ The order bands `FrameOrder` (`Flip 100, Hull 200, Surface 300`), `LocalOrder`
 (`Palette 50, Tint 100, Light 120, Mask 150, Fade 200, Flash 300, Pass 1000`) and `EmissionOrder`
 (`Base 0, Pass 1000`) leave room for stages of your
 own. Two stages of one order run in the order of the feature list. No built-in feature sits in
-`FrameOrder.Hull`, `FrameOrder.Surface`, `ColorOrder.Light` or `ColorOrder.Mask`. `FrameOrder.Hull`
-is the band of a frame stage that cuts the quad to the content of what it shows,
-`FrameOrder.Surface` that of one that works out, from the depth and the normals of that content,
-where the image is read and how it lies to the light. `ColorOrder.Light` is the band of a color
-stage that lights the sprite: after the tint, before a mask, a fade and a flash, which no light
-changes. `ColorOrder.Pass` is the band of
-the color stages a pass brings to recolor the sprite as a whole — `ShadowMask`, `Darken` — after
-every color stage of the kind. `MeshOrder.Hide` is the last word on the position: `Visible` moves
-every vertex of a hidden sprite onto one point there, so a mesh stage of your own after it has to
-map one point to one point, or it spreads a hidden sprite apart again.
+`FrameOrder.Hull` or `ColorOrder.Mask`. `FrameOrder.Hull` is the band of a frame stage that cuts the
+quad to the content of what it shows, `FrameOrder.Surface` that of one that works out, from the
+depth and the normals of that content, where the image is read and how it lies to the light, as
+`ImpostorSurface` does. `ColorOrder.Light` is the band of a color stage that lights the sprite, as
+`ImpostorLight` does: after the tint, before a mask, a fade and a flash, which no light changes.
+`ColorOrder.Pass` is the band of the color stages a pass brings to recolor the sprite as a whole —
+`ShadowMask`, `Darken` — after every color stage of the kind. `MeshOrder.Hide` is the last word on
+the position: `Visible` moves every vertex of a hidden sprite onto one point there, so a mesh stage
+of your own after it has to map one point to one point, or it spreads a hidden sprite apart again.
 
 A **frame stage** changes the frame after the frame slot has answered it, and everything that
 reads the frame — the trim shift, every stage, the color source — reads the changed one: a mirror
@@ -233,6 +232,12 @@ flags.dispose();
 | `Emissive` | `emission` (dynamic) | `emissionR`, `emissionG`, `emissionB`, `emissionIntensity`, `setEmission(r, g, b, intensity)` | emission source | white, intensity 1 |
 | `EmissiveMap` | — (texture `emissiveMap`; requires `Emissive`) | — | emission, `EmissionOrder.Base` | — |
 | `Visible` | `visible` (static) | `visible` | mesh, `Hide` | shown, 1 |
+| `ImpostorScale` | `scale` (static); uniform `impostorSheet` (shared) | `scale` | local, `Scale` | 1 |
+| `ImpostorView` | — (uniforms `impostorSheet`, `impostorCenter` shared; requires `InstancePosition`, `Yaw`, `ImpostorScale`) | — | frame | — |
+| `ImpostorSurface` | — (texture `impostorSurface`; uniform `impostorSheet` shared) | — | frame stage, `Surface` | — |
+| `ImpostorPlacement` | — (uniform `impostorCenter` shared; requires `InstancePosition`, `Yaw`, `ImpostorScale`) | — | placement | — |
+| `ImpostorColor` | — (texture `impostorColor`; uniform `impostorSheet` shared) | — | color source | — |
+| `ImpostorLight`, `impostorLight(options)` | — (uniforms `impostorSun`, `impostorSunColor`, `impostorSkyColor`, `impostorGroundColor`; requires `InstancePosition`) | — | color, `Light` | — |
 
 `InstancePosition` is data alone. `FlatPlacement`, `GroundPlacement` and `BillboardPlacement` read
 it and bring nothing but their placement stage, so one stands in for another on a live material
@@ -240,7 +245,8 @@ it and bring nothing but their placement stage, so one stands in for another on 
 has. `Yaw` and `Orientation` are data alone as well: a placement of
 `flatPlacement({orientation: 'yaw'})` and the frame slot of `tableFrame({views})` read the one,
 only a placement of `flatPlacement({orientation: 'quaternion'})` the other (see "Planes and
-turns" and "Frames out of a table: `tableFrame()`").
+turns" and "Frames out of a table: `tableFrame()`"). An impostor turns by its `Yaw` as well (see
+"Impostors: a 3D object as a sprite").
 
 `BillboardPlacement` maps the x and y of the local vertex — trimmed, scaled, sheared and turned
 already — onto the camera's right and up vectors in the local space of the mesh, so a mesh or its
@@ -739,7 +745,9 @@ export function show(index: number) {
 
 **Directional frames.** The 8-direction sprites of every boomer shooter, the cheap impostor of a
 tree: `tableFrame({views: n})` picks, in the frame `frameIndex`, the view the camera sees the sprite
-from. It needs `Yaw`, the facing of the sprite, and `InstancePosition`:
+from. A camera that rises over the tree sees the same side views from there; such a tree is an
+[impostor](#impostors-a-3d-object-as-a-sprite). `tableFrame({views: n})` needs `Yaw`, the facing of
+the sprite, and `InstancePosition`:
 
 ```ts check
 import {
@@ -2416,6 +2424,372 @@ interface ParticleEmitterOptions {
   texture, the atlas and the origin stay yours. `dispose()` leaves the parent and releases the mesh;
   after it `step()` answers `false` and `hold()`, `fire()` and `clearParticles()` do nothing.
 
+## Impostors: a 3D object as a sprite
+
+A forest, a field of rocks, a crowd of statues: thousands of copies of one 3D object, under a camera
+that circles them, rises and flies over them. `bakeImpostor()` draws the object once from many
+directions of the upper half of the sphere around it, at load time, and keeps the pictures on one
+sheet. `ImpostorSpriteKind` shows it as a sprite: each sprite blends the three pictures nearest to
+the direction the camera sees it from, and is lit per pixel. Ten thousand palms of 5 000 triangles
+each are one draw call of 160 000 triangles.
+
+![A date palm from the side, from 45° and from above: in the upper row the mesh, in the lower row
+the impostor out of a sheet of 12 × 12 pictures of 128 texels. The outline is the same, the feathers
+of the fronds and the scales of the trunk are gone](images/sprites/impostor-and-mesh.webp)
+
+Above the mesh, below the impostor. The figure shows it three times as large as its pictures are, so
+that the difference can be seen; at the size it is meant for, the two are hard to tell apart.
+
+### A grove of palms
+
+One palm out of a `.glb`, baked and planted 5 000 times, a sun, and a camera that circles the grove
+and rises over its crowns:
+
+```ts check
+import {
+  bakeImpostor,
+  CameraProjection,
+  Display,
+  FeatureSprites,
+  ImpostorSpriteKind,
+  lightOf,
+  Stage2D,
+  StageRenderer,
+} from '@spearwolf/twopoint5d';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {Color, DirectionalLight, PerspectiveCamera} from 'three/webgpu';
+
+const display = new Display(document.querySelector('canvas')!);
+const camera = new PerspectiveCamera(45, 16 / 9, 1, 2000);
+const stage = new Stage2D(new CameraProjection(camera, {fit: 'cover'}));
+new StageRenderer(display).setClearColor(new Color('#d9b483')).add(stage);
+
+// the bake draws with the renderer of the display, so the display starts first
+await display.start();
+
+const palms = await new GLTFLoader().loadAsync('/assets/palms.glb');
+const sheet = await bakeImpostor(display.renderer!, palms.scene.getObjectByName('palm_tall')!);
+
+const grove = new FeatureSprites(ImpostorSpriteKind, {
+  capacity: 5000,
+  ...sheet.options, // the textures, the measures of the sheet and the alpha test
+  attributeUsage: {static: ['position']}, // palms stay where they stand: nothing to upload per frame
+});
+stage.scene.add(grove);
+
+for (let i = 0; i < 5000; i++) {
+  const angle = Math.random() * Math.PI * 2;
+  const distance = 400 * Math.sqrt(Math.random()); // evenly over a disc
+  const palm = grove.createSprite()!;
+  palm.setPosition(Math.sin(angle) * distance, 0, Math.cos(angle) * distance);
+  palm.yaw = Math.random() * Math.PI * 2;
+  palm.scale = 0.7 + Math.random() * 0.6;
+}
+
+// the sun that lights the meshes of the scene lights the palms as well
+const sun = new DirectionalLight('#ffe2b0', 3);
+sun.position.set(-40, 60, 30);
+stage.scene.add(sun);
+grove.bindUniform('impostorSun', lightOf(sun));
+grove.setUniform('impostorSunColor', 1, 0.8, 0.5);
+
+display.onRenderFrame(({now}) => {
+  const angle = now * 0.1;
+  camera.position.set(Math.sin(angle) * 480, 130 - Math.cos(now * 0.2) * 100, Math.cos(angle) * 480);
+  camera.lookAt(0, 0, 0);
+  grove.update();
+});
+```
+
+- **The origin of the sprite is the origin of the object.** A palm modelled with its foot at `(0, 0,
+  0)` stands on its `position`. A sprite of `scale` 1 is as large as the object; `scale` is one
+  number, the same for every axis.
+- **`yaw`** turns the palm about +Y, its light included, so that 5 000 copies of one palm do not
+  look like it. There is no other turn: a sprite stands upright in its mesh.
+- **`yaw` and `scale` are static**, `position` is dynamic unless `attributeUsage` says otherwise, as
+  here (see "Uploads: static and dynamic attributes").
+- **Set uniforms with `setUniform()` or `bindUniform()`**, not through the options: `sheet.options`
+  holds `uniforms` that tell the shader how the sheet is laid out and how large the object is.
+  `uniforms: {…}` after `...sheet.options` takes the place of all of them, and the sprites then draw
+  nothing, or the pictures at a wrong size and in the wrong place. No error says so.
+- **The object need not be in a scene**, and its materials need no light. It is not changed, and
+  once the bake has answered you may dispose it.
+
+### An impostor or directional frames?
+
+`tableFrame({views: n})` shows an object from several sides as well (see "Frames out of a table:
+`tableFrame()`"). Which of the two is the better answer hangs mostly on the camera:
+
+| | impostor | `tableFrame({views: n})` |
+| --- | --- | --- |
+| the camera | circles, rises, flies over | keeps about its height |
+| what you have | a 3D object the page can load | pictures of it in an atlas — pixel art, prerendered characters |
+| between two views | blends | switches |
+| animation | none, a sheet holds one pose | frames, as many as the atlas holds |
+| light | per pixel, from a sun that may move | as painted into the frames |
+| edges | cut out by the alpha test | cut out or blended |
+
+A few dozen objects, or objects the camera walks right up to, are neither: draw the mesh, or an
+`InstancedMesh` of it.
+
+### Baking: the options and what they cost
+
+`bakeImpostor(renderer, object, options)` answers a promise of an `ImpostorSheet`. The renderer has
+to be initialized — after `await display.start()` or `await renderer.init()`.
+
+| option | range | default | |
+| --- | --- | --- | --- |
+| `views` | a whole number from 4 to 24 | 12 | pictures along each side of the sheet, so `views × views` in all. More of them lie closer together, and the sprite gets sharper between two of them |
+| `cellSize` | a power of 2 from 32 to 512 | 128 | texels along each side of one picture. The object is sharp as long as the square around it is no higher on the screen than 15/16 of that, in device pixels: 120 for 128 |
+
+![Left the upper half of the sphere around an object with a dot for every picture, right the sheet
+with a cell for every picture. The pictures taken from the horizon are the border of the sheet, the
+ones from above its middle; three neighbouring dots are three neighbouring
+cells](images/sprites/impostor-sheet.svg)
+
+The border of the sheet holds the pictures from the horizon, its middle the ones from above. A camera
+between the three red dots sees the three red pictures blended.
+
+| `views` × `cellSize` | sheet | angle from the camera to the nearest picture, mean / worst | memory | while it is baked |
+| --- | --- | --- | --- | --- |
+| 8 × 128 | 1024² | 8.5° / 19° | 11 MB | 70 MB |
+| **12 × 128** | 1536² | 5.5° / 12° | 25 MB | 157 MB |
+| 16 × 128 | 2048² | 4° / 9° | 45 MB | 280 MB |
+| 12 × 256 | 3072² | 5.5° / 12° | 101 MB | 629 MB |
+
+Memory is that of the GPU, for one object: a colour and a surface texture of four bytes a texel,
+with mipmaps. The bake draws into buffers of four samples a pixel — two of colour, one of depth —
+and frees them before it answers. Bake one object after the other, not all at once.
+
+What is baked:
+
+- **The colour of the materials before any light**, with their maps, vertex colours and alpha test,
+  and their normals, normal maps included. A glow, a gloss or a metal of the material is lost. Light
+  painted into the colour stays in it: draw such an object with a light that answers the colour as
+  it is (see "The light on an impostor" below).
+- **Every visible mesh of the object**, as it stands: the children with their transforms, the
+  position, rotation and scale of the object itself left out. An `InstancedMesh` is baked with all
+  its instances. The textures have to be loaded.
+- **Of an `LOD` the first level**, the finest, whichever the camera sees.
+- **Not** lights, points, lines and sprites; they are passed over. A `SkinnedMesh` and a
+  `BatchedMesh` are refused.
+- The pictures are framed by the vertices of the geometries. What a material moves beyond them in
+  its shader may be cut off, and so may copies a `Mesh` draws through its `count`.
+
+### The features of an impostor
+
+`ImpostorSpriteKind` is an ordinary kind on `gridBase({columns: 1, rows: 8})`. A kind of your own
+lists the same features and adds others:
+
+| feature | what it does |
+| --- | --- |
+| `InstancePosition`, `Yaw` | where the object stands, and its turn about +Y |
+| `ImpostorScale` | `scale` of the sprite handle, 1 for a new sprite, 0 draws nothing |
+| `ImpostorView` | picks the three pictures nearest to the direction of the camera, and how much each counts |
+| `ImpostorSurface` | finds the point of the object a pixel shows, so that all three pictures are read at that point, and its normal; texture `impostorSurface` |
+| `ImpostorPlacement` | turns the sprite to the camera, about the middle of the object |
+| `ImpostorColor` | blends the three pictures; texture `impostorColor` |
+| `ImpostorLight`, `impostorLight()` | the light |
+
+![Left the direction of the camera between three neighbouring pictures, each counting the more the
+nearer it is. Right a section through the object: the line of sight of one pixel meets the object at
+a point, and the pixel reads each of the three pictures where that picture shows the
+point](images/sprites/impostor-blend.svg)
+
+```ts check
+import {
+  defineSprite,
+  gridBase,
+  ImpostorColor,
+  ImpostorPlacement,
+  ImpostorScale,
+  ImpostorSurface,
+  ImpostorView,
+  impostorLight,
+  InstancePosition,
+  Tint,
+  Visible,
+  Yaw,
+} from '@spearwolf/twopoint5d';
+import {add, dot, mix, mul, smoothstep, vec3} from 'three/tsl';
+
+// three soft steps of light, from violet shade to a warm sun
+const paintedLight = impostorLight({
+  shade: (albedo, normal, towardsSun) => {
+    const facing = dot(normal, towardsSun);
+    const light = mul(add(smoothstep(-0.3, -0.2, facing), smoothstep(0.3, 0.4, facing)), 0.5);
+    return mul(albedo, mix(vec3(0.35, 0.28, 0.5), vec3(1.25, 1.05, 0.75), light));
+  },
+});
+
+// a palm that can be tinted one by one, and hidden where a mesh takes its place
+export const PaintedPalm = defineSprite({
+  base: gridBase({columns: 1, rows: 8}),
+  features: [
+    InstancePosition,
+    Yaw,
+    ImpostorScale,
+    ImpostorView,
+    ImpostorSurface,
+    ImpostorPlacement,
+    ImpostorColor,
+    Tint,
+    paintedLight,
+    Visible,
+  ],
+});
+```
+
+- `Tint` colours the object before the light falls on it, `Flash` mixes its colour in after it.
+- `QuadSize`, `Shear`, `Rotation`, `Anchor` and `NineSlice` have no place in such a kind: they pull
+  the sprite out of the shape its pictures are worked out for. Nothing refuses them.
+- The eight rows of the base are there for a mesh stage of your own that bends the sprite. Without
+  one, `QuadBase` draws the same picture.
+- It works under a perspective and an orthographic camera, and in a mesh that is moved, turned and
+  scaled evenly on all axes.
+- `SpritePicker` hits what the sprite shows, the trunk and not the empty corner beside it.
+
+### The light on an impostor
+
+`ImpostorLight` — `impostorLight()` without options — lights each pixel by the normal of the object
+there: a sun over an ambient that turns from the colour of the sky above to that of the ground
+below.
+
+```text
+light = mix(impostorGroundColor, impostorSkyColor, normal.y / 2 + 1/2) + impostorSunColor · max(dot(normal, towardsSun), 0)
+```
+
+| uniform | start value | |
+| --- | --- | --- |
+| `impostorSun` | `[-0.4, 1, -0.3, 0]` | `[x, y, z, 0]` a direction towards the sun, `[x, y, z, 1]` the position of a lamp, in the local space of the sprites; `bindUniform('impostorSun', lightOf(sun))` follows a light of the scene |
+| `impostorSunColor` | `[0.75, 0.72, 0.65]` | linear |
+| `impostorSkyColor` | `[0.35, 0.4, 0.5]` | linear |
+| `impostorGroundColor` | `[0.25, 0.2, 0.15]` | linear |
+
+- **Next to meshes lit by three.js**: a light of three.js counts by its colour times its
+  `intensity`, over π. A `DirectionalLight` is `impostorSunColor = color · intensity / π`, a
+  `HemisphereLight` gives `impostorSkyColor` and `impostorGroundColor` the same way.
+- **`impostorLight({shade})`** puts a function of your own in the place of that formula, `(albedo,
+  normal, towardsSun) => Node<'vec3'>`, as `paintedLight` above; the three colours then do nothing.
+  It is plain TSL, so the meshes beside the sprites can be lit by it too. `shade: (albedo) =>
+  albedo` draws the colour as it is.
+- The direction to a lamp is worked out once per sprite, from its position: keep it farther off than
+  the object is large.
+
+### A forest in patches
+
+One `FeatureSprites` draws all its sprites, also the ones behind the camera. Over a wide ground
+plant the trees in patches, a mesh each: three.js leaves out the patches the camera does not see,
+and draws the rest from the nearest to the farthest, so that the depth test drops what stands
+behind.
+
+```ts check
+import {FeatureSprites, FeatureSpritesMaterial, type ImpostorSheet, ImpostorSpriteKind} from '@spearwolf/twopoint5d';
+import {Group, Sphere, type Vector3} from 'three/webgpu';
+
+const LARGEST = 1.3; // the largest scale of a tree
+
+export function plantForest(sheet: ImpostorSheet, places: readonly Vector3[], patchSize = 100) {
+  // one material for every patch: one shader, and one set of uniforms
+  const material = new FeatureSpritesMaterial(ImpostorSpriteKind, {...sheet.options});
+  material.setUniform('impostorSun', -0.5, 0.7, 0.4, 0);
+
+  const patches = new Map<string, Vector3[]>();
+  for (const place of places) {
+    const key = `${Math.floor(place.x / patchSize)},${Math.floor(place.z / patchSize)}`;
+    const patch = patches.get(key);
+    if (patch) patch.push(place);
+    else patches.set(key, [place]);
+  }
+
+  const forest = new Group();
+  for (const patch of patches.values()) {
+    const trees = new FeatureSprites(ImpostorSpriteKind, {
+      capacity: patch.length,
+      material,
+      attributeUsage: {static: ['position']},
+    });
+    for (const place of patch) {
+      const tree = trees.createSprite()!;
+      tree.setPosition(place.x, place.y, place.z);
+      tree.yaw = Math.random() * Math.PI * 2;
+      tree.scale = 0.7 + Math.random() * (LARGEST - 0.7);
+    }
+    trees.update(); // once is enough: nothing in the patch changes afterwards
+
+    // the sphere three.js tests against the view: the feet of the trees, and the reach of the largest
+    const sphere = new Sphere().setFromPoints([...patch]);
+    sphere.radius += LARGEST * (sheet.center.length() + sheet.radius);
+    trees.geometry!.boundingSphere = sphere;
+    trees.frustumCulled = true;
+    forest.add(trees);
+  }
+
+  return {
+    forest,
+    material,
+    // the sheet stays the caller's
+    dispose() {
+      for (const trees of [...forest.children] as FeatureSprites[]) trees.dispose();
+      material.dispose();
+    },
+  };
+}
+```
+
+- 10 000 trees over a disc 1 200 units wide are some 130 patches of 100 by 100. A camera in the middle
+  of them draws about 40, with less than a third of the 160 000 triangles, and the picture is the
+  same to the pixel.
+- Both are needed: `frustumCulled = true`, which is off for sprites, and a bounding sphere, since
+  three.js cannot see where the shader places them.
+- The patches share the uniforms, so the sun is set once, on the material. They also share its
+  space: leave the patches and their group unturned, or turn the direction of the sun along.
+- A second kind of tree is a second sheet and a second forest.
+
+### The limits of an impostor
+
+- **Not close up.** Keep the camera 6 radii or more away from the middle of an object;
+  `sheet.radius` is the radius, times the `scale` of the sprite. The pictures were taken from far
+  away. The nearer the camera, the less its perspective fits them, and the more of the outline falls
+  beyond the square the sprite is drawn on. Nearer than that is the place of the mesh: hide the
+  sprite with `Visible` in a kind of your own.
+- **From above only.** There are no pictures from below the horizon. A camera below an object sees
+  it as from the horizon.
+- **Opaque.** A pixel is drawn or not, and depth is written, so that a forest needs no sorting. A
+  `Fade` in a kind of your own switches the sprite off in place of fading it: above the alpha test,
+  0.5, it is drawn in full, at 0.5 and below not at all.
+- **Flat for the depth test.** The sprite is a card through the middle of the object. Two crowns
+  that touch meet in a straight line, and what stands inside a crown is in front of it or behind it.
+- **The whole square costs.** Every pixel of the square around the object runs the shader, with nine
+  texture reads, the empty ones beside a trunk included.
+- **No ready-made pass fits.** `ShadowPass` turns the sprite to the light but shows the pictures the
+  camera sees, so the outline of the shadow changes with the view; and it lays the middle of the
+  shadow where the origin of the object stands, so that a palm with its origin at its foot throws
+  half of its shadow towards the sun. `ReflectionPass` mirrors the sprite as the camera sees it,
+  thinner the higher the camera stands. Where a shadow has to ground the objects, lay a soft dark
+  spot under each, a `FeatureSprites` of its own with `GroundPlacement`.
+- **No error for a lack of memory.** A sheet the GPU has no memory for stays empty, and the bake
+  answers as if all were well. Compare the table above with the devices you draw on.
+
+### Who disposes an impostor
+
+The sheet is yours. `sheet.dispose()` releases its two textures; `FeatureSprites` and
+`FeatureSpritesMaterial` release neither. Dispose the sprites first, then the sheet. Afterwards
+`sheet.options` throws, while `views`, `cellSize`, `center` and `radius` answer what they held. A
+bake that fails leaves nothing behind, and the renderer is as it was before the call.
+
+`bakeImpostor()` rejects with
+
+- a `TypeError` for a renderer that is no `WebGPURenderer`, an object that is no `Object3D`, an
+  object without a visible mesh, a `SkinnedMesh` — all its copies would follow one skeleton; bake
+  the pose into a geometry first — or a `BatchedMesh`, and options that are no object;
+- a `RangeError` for `views` and `cellSize` out of their range, a sheet wider than the textures of
+  the device may be, and an object whose vertices span nothing or are no finite numbers;
+- an `Error` for a renderer that is not initialized.
+
+`impostorLight()` throws a `TypeError` for options that are no object and a `shade` that is no
+function.
+
 ## Presets
 
 Two kinds ship ready-made, with the layout, the names and the start values of the textured and the
@@ -2605,7 +2979,7 @@ The fields, and the rules `defineFeature()` and `defineSprite()` hold them to:
 - **`frame`** — the frame slot, at most one feature per kind: answers `texCoords`, and optionally
   `flipDiagonal`, `trim`, `mirror` and `impostor`, read by both pipelines. `impostor` carries, for a
   sprite that shows an object from every side, the pictures it is blended from and the quad they are
-  drawn on; no built-in frame feature answers it.
+  drawn on; of the built-in frame features `ImpostorView` answers it.
 - **`frameStage`** — a stage `{order, transform(frame, ctx)}` on the frame, after the frame slot —
   or the defaults, without a frame feature — and before anything reads it. It answers a whole
   frame: one with no business with `flipDiagonal`, `trim` or `impostor` passes them on, `{...frame,
@@ -2874,6 +3248,7 @@ Which pass suits which placement:
 | `BillboardPlacement` | `ShadowPass` | `BillboardReflectionPass` |
 | `AxisBillboardPlacement`, `axisBillboardPlacement()` | `ShadowPass` | `ReflectionPass` |
 | `SegmentPlacement`, `segmentPlacement()` | `SegmentShadowPass` — the segment projected as it lies; `ShadowPass` refuses the kind | `ReflectionPass` for `'plane'`; facing the camera, the mirrored ribbon thins out towards a camera 45° above the mirror; `BillboardReflectionPass` refuses the kind |
+| `ImpostorPlacement` | none fits, see [the limits of an impostor](#the-limits-of-an-impostor) | none fits |
 
 `ShadowPass` turns every sprite to the light, whatever its placement, so an axis billboard throws
 the shadow a flat or a spherical one throws. An axis billboard stands along its axis, so in a mirror

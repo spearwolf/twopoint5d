@@ -1,7 +1,12 @@
 # Proposal: octahedral impostors — a 3D object as one sprite, cut to its content
 
-Status: **specified** — nothing is built; the spike of phase 0 (§7) has run, and §4 states what it
-found. It replaces the verdict "octahedral impostors: not
+Status: **phase A implemented** — the impostor with its bake, its blend and its light (§3.1 to §3.3
+without `ImpostorHull`, §4.1, §4.2, §4.4), documented in
+["Impostors: a 3D object as a sprite"](../sprites.md#impostors-a-3d-object-as-a-sprite) and held by the
+specs in `src/sprites/impostor/` and by
+[`sprites-impostor.test.js`](../../../twopoint5d-testing/test/sprites-impostor.test.js). Open: the cut
+(§2.3, §4.3, phase B), the shadow (§3.4) and the demo (§8, both phase C), and the cut of ordinary
+sprites (§3.5, phase D). It replaces the verdict "octahedral impostors: not
 recommended" of [`sprite-and-texture-roadmap.md`](sprite-and-texture-roadmap.md) §5; §2.5 says what
 changed.
 
@@ -34,7 +39,7 @@ Measures of success, each checked in the phase that builds it (§7):
 - The rasterized area is at most 0.55 of the square of the view, averaged over all directions, for
   the palm of the demo.
 - Under a camera that circles at constant height no sprite pops: between two frames of the orbit the
-  picture changes by at most twice the median change. The mesh itself reaches 1.3 times (§4.4).
+  picture changes by at most twice the median change. The mesh itself reaches 1.1 times (§4.4).
 - WebGPU and WebGL 2 draw the same picture, within the tolerance the browser tests use.
 
 ## 2. Concepts
@@ -220,7 +225,7 @@ export const ImpostorSpriteKind = defineSprite({
 | `ImpostorScale` | attribute `scale`, 1 for a new sprite; `local` at `LocalOrder.Scale` | one factor: an uneven scale would not match the pictures |
 | `ImpostorView` | `frame` | direction, triangle, weights and frame of the quad, for the camera |
 | `ImpostorHull` | `frameStage` at the new band `FrameOrder.Hull` (200), texture `impostorHull`; `local` at `LocalOrder.Slice` | reads the cut, and moves the lines of the base to it |
-| `ImpostorSurface` | `frameStage` at the new band `FrameOrder.Surface` (300), texture `impostorSurface` | where the three pictures are read, corrected by the depth; the normal |
+| `ImpostorSurface` | `frameStage` at the new band `FrameOrder.Surface` (300), texture `impostorSurface` | where the three pictures are read, corrected by the depth; how far each is trusted there; the normal |
 | `ImpostorPlacement` | `placement` | lays the quad across the direction of the view |
 | `ImpostorColor` | `colorSource`, texture `impostorColor` | the three samples of the colour |
 | `ImpostorLight` | `color` at the new band `ColorOrder.Light` (120) | the light on the normal |
@@ -300,11 +305,15 @@ since each has a basis of its own; then it is turned into the space of the objec
 and the last level used is `log2(cellSize) − 3`, where a cell is still 8 texels wide. What is left
 of a neighbour beyond the margin lies outside the cut.
 
-| `views` × `cellSize` | sheet | colour and surface, with mipmaps |
-| --- | --- | --- |
-| **12 × 128** (default) | 1536² | 25 MB |
-| 16 × 128 | 2048² | 45 MB |
-| 12 × 256 | 3072² | 101 MB |
+| `views` × `cellSize` | sheet | colour and surface, with mipmaps | peak of the bake |
+| --- | --- | --- | --- |
+| **12 × 128** (default) | 1536² | 25 MB | 157 MB |
+| 16 × 128 | 2048² | 45 MB | 280 MB |
+| 12 × 256 | 3072² | 101 MB | 629 MB |
+
+The peak counts, per texel of the sheet, two colours and a depth of four samples each (48 bytes), the two
+colours resolved (8 bytes) and the sheet (10.7 bytes). A sheet the GPU has no memory for stays empty,
+and nothing reports it.
 
 A sheet larger than the limit of the device is refused before anything is drawn.
 
@@ -358,41 +367,114 @@ is the place of the mesh.
 
 ### 4.4 The fragment shader
 
-1. Three samples of the surface, read in the planes of the pictures: coverage `a` and depth. Each
-   depth gives the distance `t` along the ray of the fragment at which that picture sees the object.
-2. One shared distance, `t = Σ(w · a · t) / (Σ(w · a) + 0.1)`. The point of the ray at that distance
+1. Three samples of the surface, read in the planes of the pictures at the mip level where a cell is
+   32 texels wide, or at that of the sprite if it is coarser: coverage `a` and depth. Each depth gives
+   the distance `t` along the ray of the fragment at which that picture sees the object. The ray falls
+   towards the plane of a picture at a rate of 0.1 at least, or a picture it runs along would carry `t`
+   away.
+2. One shared distance, `t = Σ(w · a · t) / max(Σ(w · a), 0.05)`. The point of the ray at that distance
    is projected into all three pictures.
-3. Three samples of the colour there, weighted and summed. Where the sum of the coverage lies below
-   the alpha test the alpha is 0, else 1, and the alpha test of the material does the rest. The
-   threshold is spread by ±0.2 over neighbouring pixels with a fixed screen pattern.
-4. Three samples of the surface there, for the normal, turned by the yaw. Then the light.
+3. Three samples of the surface there, at the level of the sprite. They give the normal, turned by the
+   yaw, and a trust in each picture, `s = 1 / (1 + (d / 0.2)²)`: `d` is how far the surface the picture
+   shows there lies over or under the point, along the view of the picture, in radii.
+4. Three samples of the colour there, summed by `w · s`. The coverage is `A / (A + E)`, with
+   `A = Σ(w · s · a)` what the trusted pictures show and `E = Σ(w · (1 − a))` what speaks for nothing
+   being there. Where it lies below the alpha test the alpha is 0, else 1, and the alpha test of the
+   material does the rest. The threshold is spread by ±0.1 over neighbouring pixels with a fixed screen
+   pattern, and stays above 0.
+5. The light on the normal.
 
-Measured in the spike on a small tree of a trunk and 11 thin fronds, a sheet of 12 × 128, the camera
-8 radii off. Overlap is the share of pixels the drawn mesh and the impostor have in common, the mean
-of eight directions from the horizon to the zenith. The steps are the changes between 49 pictures of
-an orbit, 0.01 rad apart:
+**Why the trust.** The depth a picture holds where the ray meets its plane is not the depth of the point
+it leads to. What reaches far out of the plane is found at a wrong distance, and the pictures are then
+read beside it: each may show some edge there, and their sum passes the test. That draws an arc of pixels
+under the foot of a palm and doubles its fronds into a fan. A picture that shows a surface far from the
+point shows another part of the object. It knows nothing about the point, so what it covers counts
+neither for the coverage nor against it. To count it as empty space tears the crown open: the overlap at the same
+tolerance is 0.80 in place of 0.87, and 0.84 where only a surface behind the point counts as empty (both
+before the coarse search, with a threshold spread by ±0.2). `s` never reaches 0, so where all three
+cover the point in full and none is trusted, they still close the surface.
 
-| blend | overlap | largest step ÷ median step |
+What a texel leaves open does count against the coverage, also where its picture is not trusted: `E` has
+no factor `s`. Three pictures that cover 0.8 with a trust of 0.2 give 0.44. With
+`E = Σ(w · (1 − a) · mix(1, s, a))` the open share of a distrusted texel loses its say as well. That
+leaves the overlap at 0.836 at 32 px and takes it from 0.760 to 0.762 at 16 px, where the tree covers
+0.76 of its mesh in place of 0.73; the stray share rises on every subject, in the mean from 0.0006 to
+0.0009. So `E` stays as it is.
+
+**Why the search is coarse.** At the level of the sprite all three lookups miss a thin trunk far from the
+centre, and it splits in two. At 32 texels a cell they meet it. At 16 texels the overlap is lower again,
+and so is the share of the trunk that is drawn. The search costs no sample, but it costs trunk where a
+crown hangs over it: `palm_pair` leaves 0.021 / 0.046 / 0.074 / 0.111 of its trunk open at 10° / 30° / 45°
+/ 60°, and 0.016 / 0.034 / 0.060 / 0.070 when searched at the level of the sprite.
+
+Measured on the three palms of the demo (§8.2) and on a small tree of a trunk and 11 thin fronds, sheets
+of 12 × 128, on targets of 256, 64, 32 and 16 px of which the square of the sprite fills 0.89, from 24
+directions at 10°, 45° and 70°. Overlap is the share of pixels the drawn mesh and the impostor have in
+common, the mean of 8 and 60 radii off. Stray is the share of pixels farther than 3 px from any pixel of
+the mesh, at 45° and 256 px. The step is the largest change between two of 49 pictures of an orbit, 0.01
+rad apart, over the median change, the worst of 25° and 45° and of the four subjects:
+
+| blend, mean of the four | overlap 256 / 64 / 32 / 16 px | stray | step |
+| --- | --- | --- | --- |
+| no depth | 0.77 / 0.79 / 0.79 / 0.74 | 0.027 | 2.0 |
+| one shared distance, searched at the level of the sprite | 0.87 / 0.88 / 0.83 / 0.76 | 0.010 | 1.6 |
+| the same, searched at 32 texels a cell | 0.88 / 0.88 / 0.83 / 0.76 | 0.010 | 1.6 |
+| **the same, with the trust** | **0.88 / 0.88 / 0.84 / 0.76** | **0.0006** | **1.3** |
+| the same, with a second round of the correction, 12 samples | 0.90 / 0.89 / 0.84 / 0.76 | 0.0024 | 1.3 |
+| the mesh itself | 1 | 0 | 1.1 |
+
+Per subject, 8 radii off, against one shared distance with 0.1 added to its divisor, a threshold spread
+by ±0.2 and neither the coarse search nor the trust:
+
+| subject | overlap at 256 px | stray | coverage at 64 / 32 / 16 px |
+| --- | --- | --- | --- |
+| `palm_tall` | 0.85 → 0.87 | 0.0070 → 0.0006 | 1.03 / 1.07 / 1.08 → 1.00 / 1.05 / 1.07 |
+| `palm_young` | 0.92 → 0.93 | 0.0031 → 0.0005 | 1.03 / 1.10 / 1.17 → 1.01 / 1.07 / 1.13 |
+| `palm_pair` | 0.86 → 0.87 | 0.0069 → 0.0009 | 1.04 / 1.04 / 1.01 → 1.01 / 1.02 / 0.98 |
+| the tree | 0.78 → 0.85 | 0.0158 → 0.0006 | 0.95 / 0.96 / 0.81 → 0.95 / 0.91 / 0.73 |
+
+Coverage is the number of pixels of the impostor over that of the mesh. The constants come from the same
+measure:
+
+| constant | tried | chosen |
 | --- | --- | --- |
-| no depth | 0.71 | 6.6 |
-| each picture corrected by its own depth | 0.82 | 3.8 |
-| one shared distance | 0.90 | 2.9 |
-| one shared distance, the 0.1 in its divisor | 0.87 | 2.4 |
-| **the same, with the spread threshold** | **0.84** | **1.5** |
-| the mesh itself | 1 | 1.3 |
+| least coverage in the divisor | 0.05, 0.1, 0.2 | 0.05: overlap 0.882, 0.881, 0.876 at 256 px |
+| tolerance of the trust | 0.05, 0.1, 0.2, 0.3 | 0.2: overlap 0.836, 0.867, 0.882, 0.885 at 256 px, but 0.3 doubles the stray pixels |
+| spread of the threshold | 0, ±0.1, ±0.2, ±0.3 | ±0.1: overlap 0.849, 0.836, 0.815, 0.788 at 32 px, the step 1.3 or less with each. 0 overlaps best, but lets single places jump more, see below |
+| a factor that raises the alpha with the level, `1 + level · k` | 0 to 0.5 | none: the palms keep their coverage, and a `k` of 0.1 makes them 1.13 to 1.25 times as large at 16 px |
 
-The 0.1 keeps a picture whose weight is almost 0 from deciding the distance alone. A second round of
-the correction made it no better, and 16 views in place of 12 gained nothing in overlap. Both constants
-are set anew on the palms of the demo in phase A.
+On longer ways — five orbits from 5° to 80° and two climbs from the horizon to the zenith, 100 pictures
+each — the largest step over the median is, at 256 px, the impostor against its mesh: the tree 1.72
+against 1.40, `palm_tall` 1.42 against 1.22, `palm_young` 1.45 against 1.14, `palm_pair` 1.36 against 1.16.
+At 64 px the tree reaches 1.98 and its mesh 1.97.
 
-This costs nine samples where a blend without depth takes six. Two ways to lower that are phase B's
-to measure: a `Discard` between the steps 3 and 4, and no correction for sprites so small that the
-shift stays below a pixel.
+The spread is for what such a sum hides: a place where the outline jumps. Of all tiles of 16 × 16 px that
+change between two pictures of an orbit or a climb, one in a thousand flips at least this share of its
+pixels, at 256 px, the mean of two sets of ways:
 
-The level comes from the vertex, so no sample needs a derivative. Blended alpha thins out fine
-fronds at small levels: the alpha is raised with the level before the test, by a factor phase A sets
-against the coverage of level 0. `alphaToCoverage` stays a material parameter of the caller, for a
-multisampled target.
+| spread | tree | `palm_tall` | `palm_young` | `palm_pair` |
+| --- | --- | --- | --- | --- |
+| 0 | 0.172 | 0.141 | 0.133 | 0.121 |
+| ±0.1 | 0.152 | 0.139 | 0.127 | 0.115 |
+| the mesh itself | 0.139 | 0.162 | 0.135 | 0.125 |
+
+The gain is small, and so is its price, 0.004 of the overlap at 256 px and 0.013 at 16 and 32 px.
+
+The overlap falls with the size because a pixel grows against a frond: the mesh itself, drawn half a pixel
+aside, overlaps its own picture by 0.66, 0.77 and 0.61 at 16 px. Sheets of 64 and 256 texels a cell and of
+8 and 16 views gain from the same constants; 16 views reach an overlap of 0.92 at 256 px.
+
+What remains: from 60° up, where the foot of a trunk shows under the crown, a quarter of the pixels of
+the trunk of `palm_tall` stay open, 0.26 against 0.11 without the trust. The likely cause: crown and
+trunk lie far apart along the view there, and one shared distance falls between them.
+
+The blend takes nine samples where a lit one without depth takes six. A second round costs three more for
+0.02 of the overlap and four times the stray pixels, so there is none. Two ways to lower the nine are
+phase B's to measure: a `Discard` as soon as the coverage is known, and no correction for sprites so small
+that the shift stays below a pixel.
+
+The level comes from the vertex, so no sample needs a derivative. `alphaToCoverage` stays a material
+parameter of the caller, for a multisampled target.
 
 Opaque with an alpha test, never transparent: depth is written, so a forest needs no sorting.
 

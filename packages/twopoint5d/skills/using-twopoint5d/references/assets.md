@@ -171,12 +171,16 @@ A 3D model in glTF or GLB format.
 - **Read by:** the `GLTFLoader` of three.js (`three/addons/loaders/GLTFLoader.js`), as the guide
   loads it. Its scene goes into `stage.scene`, its cameras into `CameraProjection`
   ([a 3D scene through the cameras of a .glb](https://twopoint5d.dev/docs/stages/#a-3d-scene-through-the-cameras-of-a-glb)).
+  One object of it, drawn thousands of times, goes through `bakeImpostor()`
+  ([impostors](https://twopoint5d.dev/docs/sprites/#impostors-a-3d-object-as-a-sprite)).
 - **Taken by:** [looking through a camera](https://twopoint5d.dev/atlas/stages/camera-projection/),
   [the camera rig](https://twopoint5d.dev/atlas/camera/camera-rig/) (a move to the next viewpoint),
   [camera tracks](https://twopoint5d.dev/atlas/camera/camera-track/) (a camera animated in Blender,
-  scrubbed by a scroll).
+  scrubbed by a scroll), [impostors](https://twopoint5d.dev/atlas/sprites/impostors/) (a tree, a rock:
+  one object as thousands of sprites).
 - **Ask:** which of its cameras are the viewpoints, which animations move a camera, and the aspect
-  they were authored for.
+  they were authored for. For an impostor: which node is the object, whether its origin lies at its
+  foot, and how close the camera comes — nearer than 6 of its radii it is the place of the mesh.
 
 ## Bitmap font
 

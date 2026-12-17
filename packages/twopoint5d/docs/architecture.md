@@ -302,7 +302,7 @@ class `DirectorVerify` in `src/stage/DirectorVerify.ts`.
 ### `sprites/`
 
 Sprites are defined as kinds made of features. `defineSprite()` merges a base — `QuadBase`,
-the quad every built-in kind is drawn from, or `gridBase({columns, rows})`, the quad cut into
+the quad the presets are drawn from, or `gridBase({columns, rows})`, the quad cut into
 cells for stages that move grid lines or bend — and a list of features (`InstancePosition`,
 `QuadSize`, `Rotation`, `AtlasFrame`, `Tint` and the others) into a sprite kind: one merged
 instanced vertex-object description, so one pool and one sprite handle per kind, and the
@@ -319,6 +319,15 @@ handed, releases only that in `dispose()`, and offers `createSprite()`, `freeSpr
 and frame-based animation. The mesh slot after the placement is where the stages of passes over a
 kind — shadows, mirrors — go. The guide, with the rules of each feature field and the migration from
 the earlier sprite classes, is [`docs/sprites.md`](./sprites.md).
+
+`sprites/impostor/` draws a 3D object as one sprite. `bakeImpostor()` renders the object from many
+directions into one target in a single render call and answers an `ImpostorSheet`, which owns the two
+textures — the colour, and the normal with the depth. `ImpostorSpriteKind` is a kind like any other on
+`gridBase({columns: 1, rows: 8})`; its features hand the pictures they blend from one to the next in
+the frame, as `SpriteFrameNodes#impostor`, so each texture belongs to one feature. The map between a
+direction and its picture, `octahedron.ts`, is written once in TypeScript for the bake and once in TSL
+for the shader, and a spec holds the two to each other. The design is
+[`docs/proposals/octahedral-impostors.md`](./proposals/octahedral-impostors.md).
 
 The orientation of a frame reaches the shader in two parts: `s`, `t`, `u` and `v` of the
 tex coords carry where the frame lies and its horizontal and vertical flip, and the diagonal

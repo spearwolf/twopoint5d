@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="366" viewBox="0 0 760 366" role="img" aria-labelledby="title">
+<title id="title">How the three pictures of an impostor are weighed and where a pixel reads them</title>
+<style>
+  .bg { fill: #ffffff; }
+  .ink { fill: #1f2328; } .s-ink { stroke: #1f2328; }
+  .muted { fill: #59636e; } .s-muted { stroke: #59636e; }
+  .panel { fill: #f6f8fa; stroke: #d0d7de; }
+  .blue { fill: #0969da; } .s-blue { stroke: #0969da; }
+  .green { fill: #1a7f37; } .s-green { stroke: #1a7f37; }
+  .red { fill: #cf222e; } .s-red { stroke: #cf222e; }
+  .t { font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 13px; }
+  .small { font-size: 11.5px; }
+  .b { font-weight: 600; }
+  .h { font-size: 15px; font-weight: 600; }
+  @media (prefers-color-scheme: dark) {
+    .bg { fill: #0d1117; }
+    .ink { fill: #e6edf3; } .s-ink { stroke: #e6edf3; }
+    .muted { fill: #9198a1; } .s-muted { stroke: #9198a1; }
+    .panel { fill: #151b23; stroke: #3d444d; }
+    .blue { fill: #4493f8; } .s-blue { stroke: #4493f8; }
+    .green { fill: #3fb950; } .s-green { stroke: #3fb950; }
+    .red { fill: #f85149; } .s-red { stroke: #f85149; }
+  }
+</style>
+<rect class="bg" width="760" height="366" rx="8"/>
+<text x="20" y="30" class="t ink h">Three pictures for one pixel</text>
+<text x="20" y="50" class="t muted small">which pictures, and how much each counts</text><text x="400" y="50" class="t muted small">where each picture is read: a section through the object</text>
+<polygon class="panel" points="60,262 300,262 180,92"/>
+<line class="s-red" x1="156" y1="228" x2="60" y2="262" stroke-width="4" stroke-opacity="0.6"/>
+<rect class="panel" x="34" y="236" width="52" height="52"/><rect class="s-red" x="34" y="236" width="52" height="52" fill="none" stroke-width="1.8"/><g transform="translate(60 256) scale(0.8)" opacity="1"><path class="s-muted" d="M0 0 Q2 14 0 30" fill="none" stroke-width="3.5" stroke-linecap="round"/><path class="s-muted" d="M0 0 Q-8.5 -9 -17 -3M0 0 Q-6.5 2 -13 8M0 0 Q-4.5 -19 -9 -13M0 0 Q4.5 -19 9 -13M0 0 Q6.5 2 13 8M0 0 Q8.5 -9 17 -3" fill="none" stroke-width="3" stroke-linecap="round"/></g>
+<text x="60" y="306" class="t red b" text-anchor="middle">0.5</text>
+<line class="s-blue" x1="156" y1="228" x2="300" y2="262" stroke-width="2.8" stroke-opacity="0.6"/>
+<rect class="panel" x="274" y="236" width="52" height="52"/><rect class="s-blue" x="274" y="236" width="52" height="52" fill="none" stroke-width="1.8"/><g transform="translate(300 256) scale(0.8)" opacity="1"><path class="s-muted" d="M0 0 Q2 14 0 30" fill="none" stroke-width="3.5" stroke-linecap="round"/><path class="s-muted" d="M0 0 Q-8.5 -9 -17 -3M0 0 Q-6.5 2 -13 8M0 0 Q-4.5 -19 -9 -13M0 0 Q4.5 -19 9 -13M0 0 Q6.5 2 13 8M0 0 Q8.5 -9 17 -3" fill="none" stroke-width="3" stroke-linecap="round"/></g>
+<text x="300" y="306" class="t blue b" text-anchor="middle">0.3</text>
+<line class="s-green" x1="156" y1="228" x2="180" y2="92" stroke-width="2.2" stroke-opacity="0.6"/>
+<rect class="panel" x="154" y="66" width="52" height="52"/><rect class="s-green" x="154" y="66" width="52" height="52" fill="none" stroke-width="1.8"/><g transform="translate(180 86) scale(0.8)" opacity="1"><path class="s-muted" d="M0 0 Q2 14 0 30" fill="none" stroke-width="3.5" stroke-linecap="round"/><path class="s-muted" d="M0 0 Q-8.5 -9 -17 -3M0 0 Q-6.5 2 -13 8M0 0 Q-4.5 -19 -9 -13M0 0 Q4.5 -19 9 -13M0 0 Q6.5 2 13 8M0 0 Q8.5 -9 17 -3" fill="none" stroke-width="3" stroke-linecap="round"/></g>
+<text x="216" y="96" class="t green b">0.2</text>
+<circle class="ink" cx="156" cy="228" r="5"/><text x="168" y="220" class="t ink small">the camera</text>
+<circle class="s-muted" cx="590" cy="192" r="112" fill="none" stroke-dasharray="3 3"/>
+<path class="muted" fill-opacity="0.28" d="M528 130 Q580 100 632 148 Q676 198 630 248 Q584 276 564 222 Q554 186 528 130 Z"/>
+<line class="s-red" x1="620.9" y1="299.7" x2="559.1" y2="84.3" stroke-width="2"/>
+<line class="s-red" x1="538" y1="154" x2="576.0" y2="143.1" stroke-width="1.3" stroke-dasharray="4 3"/><circle class="red" cx="576.0" cy="143.1" r="4"/>
+<line class="s-blue" x1="559.1" y1="299.7" x2="620.9" y2="84.3" stroke-width="2"/>
+<line class="s-blue" x1="538" y1="154" x2="596.1" y2="170.7" stroke-width="1.3" stroke-dasharray="4 3"/><circle class="blue" cx="596.1" cy="170.7" r="4"/>
+<line class="s-green" x1="506.8" y1="266.9" x2="673.2" y2="117.1" stroke-width="2"/>
+<line class="s-green" x1="538" y1="154" x2="580.2" y2="200.8" stroke-width="1.3" stroke-dasharray="4 3"/><circle class="green" cx="580.2" cy="200.8" r="4"/>
+<line class="s-ink" x1="418" y1="180" x2="538" y2="154" stroke-width="1.6"/><circle class="ink" cx="418" cy="180" r="5"/><circle class="ink" cx="538" cy="154" r="4.5"/>
+<text x="400" y="202" class="t ink small">the camera</text>
+<text x="590" y="330" class="t muted small" text-anchor="middle">each line is one picture, seen from its edge; its dot is the</text><text x="590" y="346" class="t muted small" text-anchor="middle">texel that shows the point the line of sight meets</text>
+</svg>

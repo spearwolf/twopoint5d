@@ -42,6 +42,8 @@ export interface ImpostorPicture {
    * object; held to −0.1 or less where it runs along the plane or rises from it.
    */
   readonly slope: Node<'float'>;
+  /** The height over the plane of the picture of the point of the ray at `distance`. */
+  heightAt(distance: Node<'float'>): Node<'float'>;
   /** Where the sheet shows the point of the ray at `distance` in this picture, as uv. */
   lookup(distance: Node<'float'>): Node<'vec2'>;
 }
@@ -59,13 +61,16 @@ export const impostorPictures = (impostor: ImpostorFrameNodes, views: Node<'floa
     const normal = decodeViewNode(sub(mul(div(cell, sub(views, 1)), 2), 1));
     const right = viewRightNode(normal);
     const up = cross(normal, right);
+    const height = dot(point, normal);
+    const slope = dot(ray, normal);
     return {
       weight: [weights.x, weights.y, weights.z][k]!,
       normal,
       right,
       up,
-      height: dot(point, normal),
-      slope: min(dot(ray, normal), -LEAST_SLOPE),
+      height,
+      slope: min(slope, -LEAST_SLOPE),
+      heightAt: (distance) => add(height, mul(slope, distance)),
       lookup: (distance) => {
         const seen = add(point, mul(ray, distance));
         // the rows of the sheet run down
@@ -80,8 +85,8 @@ export const impostorPictures = (impostor: ImpostorFrameNodes, views: Node<'floa
 export const planeLookup = ({height, slope, lookup}: ImpostorPicture): Node<'vec2'> => lookup(div(height, slope).negate());
 
 /**
- * Samples a texture of the sheet at the one mip level of the sprite, so that no lookup needs a
- * derivative. @internal
+ * Samples a texture of the sheet at `level`, a node of the fragment stage that has one value for the
+ * whole sprite, so that no lookup needs a derivative. @internal
  */
-export const sampleSheet = (ctx: SpriteFrameContext, name: string, at: Node<'vec2'>, {level}: ImpostorFrameNodes): Node<'vec4'> =>
-  asTextureNode(ctx.sample(name, at)).level(flat(level)) as unknown as Node<'vec4'>;
+export const sampleSheet = (ctx: SpriteFrameContext, name: string, at: Node<'vec2'>, level: Node<'float'>): Node<'vec4'> =>
+  asTextureNode(ctx.sample(name, at)).level(level) as unknown as Node<'vec4'>;

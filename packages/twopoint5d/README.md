@@ -31,6 +31,8 @@ Thousands of textured sprites in 3D space, drawn in a single draw call.
   ground, the way old-school 3D shooters drew them.
 - **Eight-way sprites.** A sprite picks one of several pre-rendered views by the angle the
   camera looks at it from.
+- **Impostors.** A 3D object, baked while the page loads, becomes a sprite that looks right from
+  every side and from above: a forest of thousands of trees in a single draw call.
 - **Ropes, chains and lasers.** A sprite stretched between two points, with its texture
   repeating along the length instead of stretching.
 - **Animation.** Frame-based animations that loop, play once or play back and forth, with

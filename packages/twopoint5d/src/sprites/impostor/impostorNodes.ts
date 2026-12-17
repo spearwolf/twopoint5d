@@ -28,7 +28,7 @@ import {viewRightNode, viewTriangleNode} from './octahedron.js';
 /**
  * What a sprite that shows an object from every side — an impostor — hands from its frame slot to
  * the stages after it: the three pictures of its sheet that are blended, and the quad they are drawn
- * on. Every node but `quad`, `at` and `normal` has one value for the whole sprite.
+ * on. Every node but `quad`, `at`, `trust` and `normal` has one value for the whole sprite.
  */
 export interface ImpostorFrameNodes {
   /** The column and row of each of the three pictures in the sheet. */
@@ -59,6 +59,11 @@ export interface ImpostorFrameNodes {
   readonly quad: Node<'vec2'>;
   /** Where the sheet is read for each of the three pictures, as uv. */
   readonly at?: readonly [Node<'vec2'>, Node<'vec2'>, Node<'vec2'>];
+  /**
+   * How far each picture is to be trusted at `at`, above 0 and up to 1: less, the farther what it shows
+   * there lies from the point the three are read at. Without it each is trusted.
+   */
+  readonly trust?: Node<'vec3'>;
   /** The normal of the object, in the space of the mesh. */
   readonly normal?: Node<'vec3'>;
 }

@@ -1,5 +1,5 @@
-import {materialAlphaTest, screenCoordinate, vec2} from 'three/tsl';
-import {DataTexture, FloatType, RGBAFormat, type UniformNode, Vector2} from 'three/webgpu';
+import {materialAlphaTest, screenCoordinate, vec2, vec3} from 'three/tsl';
+import {DataTexture, FloatType, type Node, RGBAFormat, type UniformNode, Vector2} from 'three/webgpu';
 import {beforeEach, describe, expect, test, vi} from 'vitest';
 
 import {
@@ -29,17 +29,22 @@ const pixel = screenCoordinate as unknown as UniformNode<'vec2', Vector2>;
 
 type Rgba = [number, number, number, number];
 
-const drawnWith = (impostorColor: DataTexture, fixture: ImpostorFixture = {}, at?: ImpostorFrameNodes['at']) => {
+const trustNode = (trust: readonly [number, number, number]) => vec3(...trust) as unknown as Node<'vec3'>;
+
+const drawnWith = (impostorColor: DataTexture, fixture: ImpostorFixture = {}, trust?: readonly [number, number, number]) => {
   const {impostor, ...frame} = impostorFixture(fixture);
-  const ctx = stubShaderContext({...frame, impostor: {...impostor, at}}, SHEET_UNIFORMS, {impostorColor});
+  const ctx = stubShaderContext({...frame, impostor: {...impostor, ...(trust && {trust: trustNode(trust)})}}, SHEET_UNIFORMS, {
+    impostorColor,
+  });
   return ImpostorColor.colorSource!(ctx.frame, ctx);
 };
 
 const drawn = (...args: Parameters<typeof drawnWith>) => evaluateNode(drawnWith(...args)) as Rgba;
 
 // the alpha drawn for a coverage, over 8 × 8 pixels
-const alphasOf = (coverage: number) => {
-  const color = drawnWith(sheetOf(() => [0, 0, 0, coverage]));
+const alphasOf = (coverage: number) => alphasWith(drawnWith(sheetOf(() => [0, 0, 0, coverage])));
+
+const alphasWith = (color: Node) => {
   return Array.from({length: 64}, (_, i) => {
     pixel.value.set((i % 8) + 0.5, Math.floor(i / 8) + 0.5);
     return (evaluateNode(color) as Rgba)[3];
@@ -80,28 +85,75 @@ describe('ImpostorColor', () => {
     expectNear(drawn(sheet, {weights}), [0.5 / 0.74, 0.24 / 0.74, 0, 1]);
   });
 
+  describe('with the trust in each picture', () => {
+    const weights = [0.5, 0.3, 0.2] as const;
+    const cells = cellsOf(impostorFixture().impostor);
+    /** One texel for each of the three pictures. */
+    const sheetWith = (texels: readonly Rgba[]) =>
+      sheetOf((cell) => texels[cells.findIndex(([i, j]) => i === cell[0] && j === cell[1])] ?? [9, 9, 9, 9]);
+    const RED: Rgba = [1, 0, 0, 1];
+    const GREEN: Rgba = [0, 1, 0, 1];
+    const EMPTY: Rgba = [0, 0, 0, 0];
+
+    test('a picture counts for the colour as far as it is trusted', () => {
+      expectNear(drawn(sheetWith([RED, GREEN, EMPTY]), {weights}, [1, 0.5, 1]), [0.5 / 0.65, 0.15 / 0.65, 0, 1]);
+    });
+
+    test('one that is not trusted does not count for the coverage, neither for nor against it', () => {
+      const hidden = drawnWith(sheetWith([RED, RED, GREEN]), {weights}, [1e-6, 1e-6, 1]);
+      expect(new Set(alphasWith(hidden))).toEqual(new Set([1]));
+      expectNear(evaluateNode(hidden) as Rgba, [0, 1, 0, 1]);
+      const open = drawnWith(sheetWith([EMPTY, RED, GREEN]), {weights}, [1, 1e-6, 1]);
+      expect(new Set(alphasWith(open))).toEqual(new Set([0]));
+    });
+
+    test('one that sees nothing speaks against the coverage, however little the others are trusted', () => {
+      const color = drawnWith(sheetWith([RED, EMPTY, EMPTY]), {weights: [0.8, 0.1, 0.1]}, [0.05, 1, 1]);
+      expect(new Set(alphasWith(color))).toEqual(new Set([0]));
+    });
+
+    test('what a partly covered texel leaves open speaks against the coverage, however little it is trusted', () => {
+      // 0.2 · 0.8 of 0.2 · 0.8 + 0.2 is 0.44: over every threshold around 0.33, under every one around 0.55
+      const color = drawnWith(
+        sheetOf(() => [0.8, 0, 0, 0.8]),
+        {weights},
+        [0.2, 0.2, 0.2],
+      );
+      alphaTest.value = 0.33;
+      expect(new Set(alphasWith(color))).toEqual(new Set([1]));
+      alphaTest.value = 0.55;
+      expect(new Set(alphasWith(color))).toEqual(new Set([0]));
+    });
+
+    test('where none is trusted and all three cover the point in full there is no hole', () => {
+      const color = drawnWith(sheetWith([RED, RED, RED]), {weights}, [0.005, 0.005, 0.005]);
+      expect(new Set(alphasWith(color))).toEqual(new Set([1]));
+    });
+  });
+
   test('no coverage gives no NaN', () => {
     const empty = sheetOf(() => [0, 0, 0, 0]);
     expect(drawn(empty)).toEqual([0, 0, 0, 0]);
+    expect(drawn(empty, {}, [1, 1, 1])).toEqual([0, 0, 0, 0]);
   });
 
   test('without an alpha test of the material no empty pixel is drawn', () => {
     alphaTest.value = 0;
 
     expect(new Set(alphasOf(0))).toEqual(new Set([0]));
-    expect(new Set(alphasOf(0.21))).toEqual(new Set([1]));
+    expect(new Set(alphasOf(0.11))).toEqual(new Set([1]));
   });
 
-  test('the threshold is spread by 0.2 around the alpha test over neighbouring pixels', () => {
-    expect(new Set(alphasOf(0.29))).toEqual(new Set([0]));
-    expect(new Set(alphasOf(0.71))).toEqual(new Set([1]));
+  test('the threshold is spread by 0.1 around the alpha test over neighbouring pixels', () => {
+    expect(new Set(alphasOf(0.39))).toEqual(new Set([0]));
+    expect(new Set(alphasOf(0.61))).toEqual(new Set([1]));
     const covered = alphasOf(0.5).filter((alpha) => alpha === 1).length;
     expect(covered).toBeGreaterThan(24);
     expect(covered).toBeLessThan(40);
 
     alphaTest.value = 0.75;
-    expect(new Set(alphasOf(0.54))).toEqual(new Set([0]));
-    expect(new Set(alphasOf(0.96))).toEqual(new Set([1]));
+    expect(new Set(alphasOf(0.64))).toEqual(new Set([0]));
+    expect(new Set(alphasOf(0.86))).toEqual(new Set([1]));
   });
 
   test('reads where the surface says, at the level of the sprite', () => {

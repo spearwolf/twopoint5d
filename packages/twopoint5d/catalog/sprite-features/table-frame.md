@@ -36,12 +36,14 @@ the view the camera sees the sprite from, by the sprite's `Yaw`.
 ## Good for
 
 - Cards, digits, tiles and poses the game picks on the CPU: one number, written when it changes.
-- The eight-direction enemies of a boomer shooter, and the cheap impostor of a tree: front, flanks
-  and back come round as the camera walks around them.
+- The eight-direction enemies of a boomer shooter, and the prerendered tree under a camera that keeps
+  its height: front, flanks and back come round as the camera walks around them.
 - Animations the game runs on the CPU, frame by frame, as one number per sprite.
 
 ## Not for
 
+- A 3D object under a camera that rises over it, which shows the same side views from above:
+  [Impostors](../sprites/impostors.md).
 - An animation that plays by itself, without a write per frame: [Animated frames](animated-frames.md).
 - Frames that arrive after the bake — labels added to a run-time atlas while the game runs: a bake
   holds the frames it was given, and a new one reaches the sprites only with the next bake — [Frames

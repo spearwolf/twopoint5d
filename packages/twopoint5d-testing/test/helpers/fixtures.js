@@ -29,6 +29,7 @@ import {
   PerspectiveCamera,
   PlaneGeometry,
   Scene,
+  Vector3,
 } from 'three/webgpu';
 
 // The fixtures the browser tests build their cases from. A helper that a second test file
@@ -528,6 +529,21 @@ export function makeFilledStage(name, color, {opacity = 1, rect, size = 64} = {}
 // --- sprites and pixels ---
 
 /**
+ * The world point `(x, y, z)` as `camera` sees it, in the normalized device coordinates a
+ * `SpritePicker` takes: from -1 to 1, `y` up.
+ *
+ * @param {Camera} camera
+ * @param {number} x
+ * @param {number} y
+ */
+export function pointerAt(camera, x, y, z = 0) {
+  // project() reads the inverse of the world matrix, which lookAt() and a moved position leave stale
+  camera.updateMatrixWorld();
+  const ndc = new Vector3(x, y, z).project(camera);
+  return {x: ndc.x, y: ndc.y};
+}
+
+/**
  * A texture of the given texels, row by row from the first, each an `[r, g, b, a]` of 0 … 255.
  * A `DataTexture` samples with `NearestFilter` and builds no mipmaps, so a texel comes out of the
  * shader as it went in.
@@ -799,7 +815,7 @@ export function countColor(pixels, rgb) {
  * @param {number} i
  * @returns {boolean}
  */
-function isLitAt(pixels, i) {
+export function isLitAt(pixels, i) {
   return valueAt(pixels, i) > 16 || valueAt(pixels, i + 1) > 16 || valueAt(pixels, i + 2) > 16;
 }
 

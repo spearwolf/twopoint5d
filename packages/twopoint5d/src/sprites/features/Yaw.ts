@@ -16,8 +16,8 @@ export interface YawApi {
 
 /**
  * The facing of a sprite as a turn about +Y of its mesh. Data alone: a placement of
- * `flatPlacement({orientation: 'yaw'})` and the frame slot of `tableFrame({views})` read it, every
- * other placement leaves it be.
+ * `flatPlacement({orientation: 'yaw'})`, the frame slot of `tableFrame({views})` and the features of an
+ * impostor read it, every other placement leaves it be.
  */
 export const Yaw = defineFeature<YawApi>({
   name: 'yaw',

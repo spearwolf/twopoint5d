@@ -1,4 +1,4 @@
-/** @import {Camera, WebGPURenderer} from 'three/webgpu' */
+/** @import {WebGPURenderer} from 'three/webgpu' */
 import {assert, expect} from 'chai';
 import {
   AtlasFrame,
@@ -26,6 +26,7 @@ import {
   keep,
   makeColorTexture,
   makeContainer,
+  pointerAt,
   release,
   spawnSprite,
   valueAt,
@@ -46,20 +47,6 @@ const SwappedKind = defineSprite({
   features: [InstancePosition, FlatPlacement, QuadSize, TextureColor, paletteSwap({colors: 2})],
 });
 const AxisKind = defineSprite({base: QuadBase, features: [InstancePosition, AxisBillboardPlacement, QuadSize, TextureColor]});
-
-/**
- * The pointer at the world point `(x, y, z)` as `camera` sees it.
- *
- * @param {Camera} camera
- * @param {number} x
- * @param {number} y
- */
-const pointerAt = (camera, x, y, z = 0) => {
-  // project() reads the inverse of the world matrix, which lookAt() and a moved position leave stale
-  camera.updateMatrixWorld();
-  const ndc = new Vector3(x, y, z).project(camera);
-  return {x: ndc.x, y: ndc.y};
-};
 
 describe('sprites — picking', function () {
   /** @type {Display} */

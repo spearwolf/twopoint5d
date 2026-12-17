@@ -1,0 +1,82 @@
+---
+id: impostors
+title: Impostors — a 3D object as a sprite, seen from every side and from above
+topic: sprites
+since: unreleased
+exports:
+  - bakeImpostor
+  - BakeImpostorOptions
+  - ImpostorSheet
+  - ImpostorSpriteOptions
+  - ImpostorSpriteKind
+  - ImpostorView
+  - ImpostorScale
+  - ImpostorScaleApi
+  - ImpostorSurface
+  - ImpostorPlacement
+  - ImpostorColor
+  - ImpostorLight
+  - impostorLight
+  - ImpostorLightOptions
+  - ImpostorShade
+assets: [gltf-model]
+builds: [strategy-2-5d, website-visual, demo-effects]
+guide:
+  - sprites.md#impostors-a-3d-object-as-a-sprite
+  - sprites.md#a-grove-of-palms
+  - sprites.md#an-impostor-or-directional-frames
+  - sprites.md#baking-the-options-and-what-they-cost
+  - sprites.md#the-features-of-an-impostor
+  - sprites.md#the-light-on-an-impostor
+  - sprites.md#a-forest-in-patches
+  - sprites.md#the-limits-of-an-impostor
+combinesWith:
+  - id: uniform-bindings
+    why: "`bindUniform('impostorSun', lightOf(sun))` lights the impostors by the sun that lights the meshes of the scene."
+  - id: visibility
+    why: "With `Visible` in a kind of one's own, the impostor of a tree the camera comes close to is hidden, and the mesh takes its place."
+  - id: sprite-picking
+    why: "A pick hits the trunk of a baked tree and not the empty corner beside it, from every side the camera sees it."
+variants:
+  - name: A forest that stands still
+    description: "`attributeUsage: {static: ['position']}`: the trees go up to the GPU once, and a frame uploads nothing."
+  - name: A forest in patches
+    description: "One mesh per patch of ground over one shared material, each with a bounding sphere and `frustumCulled = true`, so that three.js leaves out what the camera does not see."
+  - name: A light of one's own
+    description: "`impostorLight({shade})` takes a TSL function of the colour, the normal and the direction to the sun: steps of light, a painted look, or the colour as it is."
+handRolled:
+  - pattern: '\b(?:[hH]emi)?[oO]ct(?:a|ahedral|ahedron)?_?(?:[eE]ncode|[dD]ecode)\w*'
+    says: an octahedral map of your own
+    hit: 'vec2 uv = hemiOctEncode(normalize(viewDir));'
+    miss: 'const text = new TextDecoder().decode(bytes);'
+---
+
+`bakeImpostor()` draws a three.js object from many directions of the upper half of the sphere around it
+into one sheet, at load time and with the renderer the page has anyway. `ImpostorSpriteKind` shows the
+sheet as sprites: each blends the three pictures nearest to the direction of the camera, read at the
+point of the object a pixel shows, and is lit per pixel by the normals of the object. Thousands of
+copies are one draw call, however many triangles the object has.
+
+## Good for
+
+- A forest, a field of rocks or a crowd of statues under a camera that circles, rises and flies over
+  it.
+- The trees and buildings of a strategy map under a camera the player tilts.
+- The far copies of a mesh that is drawn as itself only close to the camera.
+
+## Not for
+
+- A camera that keeps its height, pixel art, and characters with animations: frames rendered from
+  several sides, [Frames out of a table](../sprite-features/table-frame.md).
+- An object the camera comes close to, or a few dozen of them: the mesh itself, or an `InstancedMesh`
+  of three.js.
+- Objects that fade or blend at their edges — smoke, glass: an impostor is cut out by its alpha test;
+  [Axis billboards](axis-billboards.md) of a blended picture.
+- A shadow that fits the object: no ready-made pass draws one for an impostor — a soft dark spot on the
+  ground under each ([Flat sprites and billboards](flat-sprites-and-billboards.md)).
+
+## Saves you from
+
+A render of the object from every direction into an atlas, the octahedral map from a view direction to
+the cells of that atlas, a blend of three pictures that corrects each by its depth, the normals turned
+back into the space of the object, and a mip level that no seam between the cells upsets.

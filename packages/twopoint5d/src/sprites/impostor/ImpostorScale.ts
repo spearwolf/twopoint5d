@@ -19,8 +19,6 @@ export interface ImpostorScaleApi {
 /**
  * The size of an impostor: scales the unit quad to the square around the bounding sphere of the
  * object. One factor alone, since a sprite stretched along one axis would not match its pictures.
- *
- * @internal
  */
 export const ImpostorScale = defineFeature<ImpostorScaleApi>({
   name: 'impostorScale',

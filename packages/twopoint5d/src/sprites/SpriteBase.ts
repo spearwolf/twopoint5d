@@ -93,7 +93,7 @@ class QuadBasePrototype {
 }
 
 /**
- * The quad every built-in sprite kind is drawn from: four vertices with `position` and `uv`, two
+ * The quad the presets are drawn from, and every kind whose sprites need not bend: four vertices with `position` and `uv`, two
  * triangles, and a `make(halfWidth, halfHeight, xOffset, yOffset)` that lays them out. Frozen all
  * the way down, its description and the prototype of its base vertex included.
  */

@@ -49,6 +49,7 @@
 /atlas/sprites/feature-sprites/
 /atlas/sprites/flat-sprites-and-billboards/
 /atlas/sprites/grid-base/
+/atlas/sprites/impostors/
 /atlas/sprites/particles/
 /atlas/sprites/segments/
 /atlas/sprites/shadows-and-reflections/
@@ -110,6 +111,7 @@
 /docs/sprites/#frames-out-of-a-table-tableframe
 /docs/sprites/#frames-out-of-an-atlas
 /docs/sprites/#glow-emissive-sprites-with-bloom
+/docs/sprites/#impostors-a-3d-object-as-a-sprite
 /docs/sprites/#picking-which-sprite-is-under-the-pointer
 /docs/sprites/#uploads-static-and-dynamic-attributes
 /docs/stage-art/#a-click-on-a-layer

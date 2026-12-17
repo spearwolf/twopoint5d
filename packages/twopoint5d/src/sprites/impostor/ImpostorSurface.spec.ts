@@ -1,3 +1,4 @@
+import {float} from 'three/tsl';
 import type {DataTexture, Node} from 'three/webgpu';
 import {Vector3} from 'three/webgpu';
 import {describe, expect, test} from 'vitest';
@@ -89,7 +90,7 @@ describe('ImpostorSurface', () => {
     const impostor = through(sheet, {weights});
 
     const {origin, direction} = rayOf(impostor);
-    const t = (0.4 * planeHitsOf(impostor, 0.5)[seen]!.t) / 0.5;
+    const {t} = planeHitsOf(impostor, 0.5)[seen]!;
     const point = origin.addScaledVector(direction, t);
     expect(Math.abs(t)).toBeGreaterThan(0.1);
     impostor.at!.forEach((at, k) => expectNear(read(at), uvOf(cells[k]!, point).toArray()));
@@ -106,10 +107,60 @@ describe('ImpostorSurface', () => {
 
     const hits = planeHitsOf(impostor, 0.3);
     const shares = weights.map((weight, k) => weight * coverages[k]!);
-    const t = shares.reduce((sum, share, k) => sum + share * hits[k]!.t, 0) / (shares.reduce((a, b) => a + b) + 0.1);
+    const t = shares.reduce((sum, share, k) => sum + share * hits[k]!.t, 0) / shares.reduce((a, b) => a + b);
     const {origin, direction} = rayOf(impostor);
     const point = origin.addScaledVector(direction, t);
     impostor.at!.forEach((at, k) => expectNear(read(at), uvOf(cells[k]!, point).toArray()));
+  });
+
+  test('a coverage that hardly counts moves the lookups by its share of 0.05', () => {
+    const impostor = through(
+      sheetOf(() => surfaceAt(0.5, 0.02)),
+      {},
+    );
+
+    const mean = planeHitsOf(impostor, 0.5).reduce((sum, {t}, k) => sum + t * read(impostor.weights)[k]!, 0);
+    const {origin, direction} = rayOf(impostor);
+    const point = origin.addScaledVector(direction, (mean * 0.02) / 0.05);
+    impostor.at!.forEach((at, k) => expectNear(read(at), uvOf(cellsOf(impostor)[k]!, point).toArray()));
+  });
+
+  test('a picture is trusted as far as it sees its surface at the point all three are read at', () => {
+    const cells = cellsOf(impostorFixture().impostor);
+    const heights = [0.5, 0.4, -0.3];
+    const coverages = [1, 0.5, 0.25];
+    const weights = [0.5, 0.3, 0.2] as const;
+    const impostor = through(
+      sheetOf((cell) => {
+        const k = cells.findIndex(([i, j]) => i === cell[0] && j === cell[1]);
+        return k < 0 ? [0, 0, 0, 0] : surfaceAt(heights[k]!, coverages[k]);
+      }),
+      {weights},
+    );
+
+    const shares = weights.map((weight, k) => weight * coverages[k]!);
+    const t =
+      shares.reduce((sum, share, k) => sum + share * planeHitsOf(impostor, heights[k])[k]!.t, 0) / shares.reduce((a, b) => a + b);
+    const {origin, direction} = rayOf(impostor);
+    const point = origin.addScaledVector(direction, t);
+    const expected = cells.map((cell, k) => 1 / (1 + ((heights[k]! - point.dot(basisOf(cell).normal)) / 0.2) ** 2));
+    expectNear(read(impostor.trust!), expected);
+    expect(expected[0]).toBeGreaterThan(0.5);
+    expect(expected[2]).toBeLessThan(0.3);
+  });
+
+  test('a picture is trusted less for a normal as well', () => {
+    const cells = cellsOf(impostorFixture().impostor);
+    const heights = [0.6, 0.5, -0.6];
+    const impostor = through(
+      sheetOf((cell) => surfaceAt(heights[cells.findIndex(([i, j]) => i === cell[0] && j === cell[1])] ?? 0)),
+      {weights: [0.4, 0.3, 0.3]},
+    );
+
+    const trust = read(impostor.trust!);
+    const expected = new Vector3();
+    cells.forEach((cell, k) => expected.addScaledVector(basisOf(cell).normal, [0.4, 0.3, 0.3][k]! * trust[k]!));
+    expectNear(read(impostor.normal!), expected.normalize().toArray());
   });
 
   test('a lookup stays within the margin of its cell', () => {
@@ -153,7 +204,8 @@ describe('ImpostorSurface', () => {
     const coverages = [0.4, 1, 0.8];
     const impostor = through(
       sheetOf((cell) => surfaceAt(0, coverages[cells.findIndex(([i, j]) => i === cell[0] && j === cell[1])] ?? 0)),
-      {weights},
+      // at the centre all three see the surface at the one point, and each is trusted
+      {weights, quad: [0, 0]},
     );
 
     // seen head on, each picture answers its own direction
@@ -188,8 +240,14 @@ describe('ImpostorSurface', () => {
           expect(Math.abs(t)).toBeLessThanOrEqual((height + origin.length()) / 0.1);
           sum += weights[k]! * t;
         });
-        const point = origin.clone().addScaledVector(direction, sum / 1.1);
+        const point = origin.clone().addScaledVector(direction, sum);
 
+        // the bound holds for the distance alone, the point is where the ray has it
+        const apart = cells.map((cell) => height - point.dot(basisOf(cell, views).normal));
+        expectNear(
+          read(impostor.trust!),
+          apart.map((d) => 1 / (1 + (d / 0.2) ** 2)),
+        );
         impostor.at!.forEach((at, k) => {
           expect(read(at).every(Number.isFinite)).toBe(true);
           expectNear(read(at), uvOf(cells[k]!, point, views).toArray());
@@ -209,26 +267,38 @@ describe('ImpostorSurface', () => {
     const {origin} = rayOf(impostor);
     impostor.at!.forEach((at, k) => expectNear(read(at), uvOf(cellsOf(impostor)[k]!, origin).toArray()));
     expect(read(impostor.normal!)).toEqual([0, 0, 0]);
+    expect(read(impostor.trust!)).toEqual([1, 1, 1]);
   });
 
-  test('reads six texels, each at the level of the sprite', () => {
-    const impostor = through(
-      sheetOf(() => surfaceAt(0)),
-      {},
-    );
+  test.each([
+    ['finer', 0.5],
+    ['coarser', 3],
+  ])(
+    'searches at 32 texels a cell or at the level of the sprite, whichever is coarser, and reads six texels: a %s level',
+    (_, level) => {
+      const frame = impostorFixture();
+      const impostor = {...frame.impostor, level: float(level) as unknown as Node<'float'>};
+      const ctx = stubShaderContext(frame, SHEET_UNIFORMS, {impostorSurface: sheetOf(() => surfaceAt(0))});
+      const {normal, at} = ImpostorSurface.frameStage!.transform({...frame, impostor}, ctx).impostor!;
 
-    const lookups = lookupsOf(impostor.normal!);
-    expect(lookups).toHaveLength(6);
-    for (const {levelNode} of lookups) expect(levelNode).toBe(flat(impostor.level));
-  });
+      const search = lookupsOf(at![0]);
+      expect(search).toHaveLength(3);
+      // a cell of the fixture is 128 texels wide
+      for (const {levelNode} of search) expect(evaluateNode(levelNode as Node)).toBe(Math.max(level, 2));
+      const there = lookupsOf(normal!).filter((lookup) => !search.includes(lookup));
+      expect(there).toHaveLength(3);
+      for (const {levelNode} of there) expect(levelNode).toBe(flat(impostor.level));
+    },
+  );
 
   test('passes on the rest of the frame', () => {
     const frame = impostorFixture();
-    const {at, normal, ...rest} = ImpostorSurface.frameStage!.transform(frame, stubShaderContext(frame, SHEET_UNIFORMS))
+    const {at, normal, trust, ...rest} = ImpostorSurface.frameStage!.transform(frame, stubShaderContext(frame, SHEET_UNIFORMS))
       .impostor!;
 
     expect(at).toHaveLength(3);
     expect(normal).toBeDefined();
+    expect(trust).toBeDefined();
     expect(rest).toEqual(frame.impostor);
   });
 

@@ -61,7 +61,6 @@ const lightWith = (shadeOf: (ctx: SpriteShaderContext) => ImpostorShade): Sprite
  * {@link ImpostorLight} for options without a `shade`.
  *
  * @throws a `TypeError` for options that are no object and for a `shade` that is no function
- * @internal
  */
 export function impostorLight(options?: ImpostorLightOptions): SpriteFeature {
   if (options !== undefined && !isObject(options as unknown)) {
@@ -75,5 +74,5 @@ export function impostorLight(options?: ImpostorLightOptions): SpriteFeature {
   return lightWith(() => shade);
 }
 
-/** {@link impostorLight} as it comes, a sun over a sky and ground ambient. @internal */
+/** {@link impostorLight} as it comes, a sun over a sky and ground ambient. */
 export const ImpostorLight = lightWith(lambert);

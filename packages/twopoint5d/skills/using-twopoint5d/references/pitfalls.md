@@ -135,5 +135,9 @@ guides name, assume the installed version lacks — check its exports before cal
   for sprites or an atlas leaves `flipy` out — with `flipY = true` every frame of an atlas is read
   from the wrong place, and nothing reports it
   ([texture classes](https://twopoint5d.dev/docs/textures/#texture-classes)).
+- **Impostors that vanish or shrink.** `uniforms` beside `...sheet.options` takes the place of the ones
+  that describe the sheet, and nothing reports it: set the sun with `setUniform()` or `bindUniform()`
+  once the sprites are built
+  ([impostors](https://twopoint5d.dev/docs/sprites/#impostors-a-3d-object-as-a-sprite)).
 - **A new effect object per transition.** Each builds a shader on its first use; make the effects
   once and reuse them ([stage pitfalls](https://twopoint5d.dev/docs/stages/#pitfalls)).
