@@ -19,18 +19,23 @@ const ONE_HEIGHT = 2 / RASTER;
 // direction a triangle is seen from to the next, in cells of the raster, along the straight way between two
 // corners. Halfway between two directions it is one cell from either then, and one cell is what the raster
 // is grown by. The way is not straight everywhere: at the folds of the octahedron and close to the zenith
-// single steps are up to twice as long. There the room a strip has beside its content makes up for it, but
-// for half a cell right at the zenith of a sheet of few pictures, as the specs hold it to
+// single steps are up to twice as long. The room a strip has beside its content makes up for that. Only with
+// 4 pictures a side, the fewest, a lone thin part seen from within 3° of the zenith misses it by up to 0.7 cells
 const FARTHEST_STEP = 2;
+
+// With an odd number of pictures a side the zenith is a picture itself, and a corner of six triangles. The
+// roll jumps there, and even steps sample it too thinly: with 5 pictures a side a lone point at the rim
+// missed its strip by up to 1.5 cells. Twice as many steps leave 0.5 of them, three times as many none
+const ZENITH_STEPS = 3;
 
 // The steps along each edge of a triangle for the first look at it, which tells the points that matter. Two,
 // since the corners alone miss the fold of the octahedron that runs through the middle of some triangles
 const FIRST_STEPS = 2;
 
 // How far a point gets beyond the places the first look shows it at, as a share of the square of its way
-// between two corners, in cells: an arc bulges over its chord. 1/221 is the most over 40 directions in each
-// triangle of sheets of 4 to 24 pictures a side, for 40 points at the rim and both cameras
-const BULGE = 1 / 192;
+// between two corners, in cells: an arc bulges over its chord. The most is 1/106, measured with 5 pictures a
+// side right beside the zenith, for points at the rim and both cameras; with an even number it is 1/187
+const BULGE = 1 / 96;
 
 const [view, right, up] = [new Vector3(), new Vector3(), new Vector3()];
 
@@ -106,6 +111,13 @@ function farthestMove(views: number, corners: Corners): number {
     }
   }
   return farthest * (RASTER / 2);
+}
+
+/** Whether the zenith is a corner of a triangle: with an odd number of `views` it is the picture in the middle. */
+function touchesZenith(views: number, corners: Corners): boolean {
+  const middle = (views - 1) / 2;
+  for (let k = 0; k < 6; k += 2) if (corners[k] === middle && corners[k + 1] === middle) return true;
+  return false;
 }
 
 /** Calls `look` with {@link view} turned to directions spread evenly over a triangle, `steps` along each edge. */
@@ -219,8 +231,9 @@ function growByOne(mask: Uint8Array, grown: Uint8Array): void {
  * The cuts of an impostor: one per triangle of neighbouring pictures, in the order of
  * {@link triangleIndex}, {@link HULL_TEXELS} texels each, as {@link cutHull} writes them, in radii on
  * the quad. A cut covers what the three pictures show from every direction in their triangle, from 6
- * radii on; with fewer than 8 pictures a side, a lone thin part seen from the zenith may stick out by
- * half a cell of the raster, 1/64 of the radius.
+ * radii on. Two places are left where a lone thin part may stick out: with 4 pictures a side, seen from
+ * the zenith, by less than a cell of the raster, 1/32 of the radius; and at the very edge of the quad,
+ * where the raster may take it to lie beyond.
  *
  * The content is carried as points in space, not as outlines: the shader draws each part where its
  * depth says it stands.
@@ -263,7 +276,8 @@ export function cutImpostorHulls(surface: Uint8Array, views: number, cellSize: n
         });
         const move = farthestMove(views, corners);
         floats = dropInnerPoints(points, floats, mask, reach, move * move * BULGE);
-        lookAcross(views, corners, Math.ceil(move / FARTHEST_STEP), () => markPoints(points, floats, mask));
+        const steps = Math.ceil(move / FARTHEST_STEP) * (touchesZenith(views, corners) ? ZENITH_STEPS : 1);
+        lookAcross(views, corners, steps, () => markPoints(points, floats, mask));
         growByOne(mask, grown);
         cutHull(grown, RASTER, hulls, triangleIndex(views, i, j, upper) * HULL_TEXELS * 4);
       }

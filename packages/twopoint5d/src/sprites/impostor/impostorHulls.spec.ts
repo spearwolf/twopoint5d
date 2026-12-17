@@ -190,6 +190,8 @@ describe('cutImpostorHulls()', () => {
   // farthest from one direction to the next where the pictures roll
   test.each([
     [4, 12],
+    [5, 24],
+    [7, 24],
     [8, 12],
     [12, 9],
     [16, 6],
@@ -199,6 +201,7 @@ describe('cutImpostorHulls()', () => {
       ...hemisphereDirections(300, views),
       ...directionsBetween(65, 80, 300, views),
       ...directionsBetween(80, 90, 300, views),
+      ...directionsBetween(89, 90, 300, views),
     ];
     for (const [k, tip] of hemisphereDirections(parts, 40 + views).entries()) {
       // every other one below the horizon of the object
@@ -213,6 +216,17 @@ describe('cutImpostorHulls()', () => {
         ).toBeLessThan(1e-6);
       }
     }
+  });
+
+  // The zenith of an odd sheet is a picture, a corner of the triangles around it, and the roll of its
+  // neighbours jumps there
+  test.each([
+    [5, [-0.1577, 0.7708, 0.6173], [0.00022, 1, 0.00121], 1 / 6],
+    [7, [-0.6535, -0.7555, 0.0469], [0.00039, 1, 0.00058], 0],
+  ] as const)('a point at the rim stays in from right beside the zenith, with %i views', (views, point, from, perRadius) => {
+    const points = Float64Array.from(point);
+    const hulls = cutImpostorHulls(bakeSurface(points, views, 64), views, 64);
+    expect(worstOver(points, hulls, views, perRadius, [new Vector3(...from).normalize()])).toBe(0);
   });
 
   test('a surface without content gives strips without area', () => {

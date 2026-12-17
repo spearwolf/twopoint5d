@@ -390,19 +390,26 @@ step: halfway it is one cell from either.
 | `views` | directions per triangle, least / most common / most | in all |
 | --- | --- | --- |
 | 4 | 136 / 171 / 561 | 4 304 |
+| 5 | 78 / 136 / 4 753 | 23 478 |
 | 8 | 28 / 55 / 561 | 8 086 |
 | 12 | 15 / 21 / 561 | 10 406 |
+| 13 | 10 / 28 / 4 753 | 28 528 |
 | 16 | 10 / 21 / 561 | 12 806 |
 | 24 | 6 / 10 / 561 | 17 226 |
 
-The most belongs to the two triangles at the zenith, where the pictures roll by half a turn. The way from
-corner to corner is not straight everywhere: at the folds of the octahedron and close to the zenith single
-steps reach 4 cells. The room a strip has beside its content makes up for that, as measured below.
+With an even number of views, the most belongs to the two triangles at the zenith, where the pictures roll by
+half a turn. With an odd number the zenith is a picture itself and a corner of six triangles. The roll jumps
+there, and even steps sample it too thinly, so these six take three times as many along each edge. The way
+from corner to corner is not straight everywhere: at the folds of the octahedron and close to the zenith
+single steps reach 4 cells. The room a strip has beside its content makes up for that, as measured below.
 
 **Points that cannot matter are dropped.** A cut follows the first and the last cell of each row alone. Six
 directions come first, the corners and the middles of the edges. A point that lies between the first and the
-last cell of every row it can reach from there, with a margin for the arc it runs along, widens nothing from
-any direction of the triangle and is left out of the rest. The strips are the same, bit for bit.
+last cell of every row it can reach from there is left out of the rest, since it widens nothing. How far it
+can reach is measured, not proven: up to 1/106 of the square of its way between two corners beyond the places
+it was seen at, in cells, with 5 views, and less with every other number; the margin is 1/96. With it, the
+strips of 175 objects each — balls, clouds, blobs, sticks, plates, lone points — were the same bit for bit as
+without the drop, at 4, 5, 7, 9 and 12 views.
 
 **Points, not outlines.** The shader corrects its lookups by the depth, so it draws a part where it stands in
 space, not where it lies in the plane of a picture (§4.4). An outline carried in that plane loses content: of
@@ -418,19 +425,24 @@ to 0.47, 0.61 and 0.49.
 
 **Checked.** No point of the model leaves its cut, from 6 000 random directions, with the camera far away, 10
 and 6 radii off, nor with sheets of 4 to 24 views and of 32 to 256 texels a cell, from 2 000. Dense content is
-the easy case, since one frond covers for the next. So the same was asked of thin parts alone, a spike from the
-centre to radius 1 and single points at radius 1 and 0.9: 60 of them for each of ten sizes of the sheet from 4
-to 24 views, from 3 500 directions, most of them above 65°, at four distances of the camera. With 6, 8 and 10
-or more views none left its strip. With 4, 5 and 7 views 28 of 52 million places missed it, all within 6°
-of the zenith and by half a cell at most, 1/64 of the radius. That is the rounding of the raster, one texel
-of a picture of 128; a spike that lies along a row may lose a tenth of its length to it. The specs hold thin
-parts to that half cell.
+the easy case, since one frond covers for the next. So the same was asked of thin parts alone, spikes from the
+centre to radius 1 and single points at radius 1 and 0.9: 120 or more for each number of views from 4 to 13, 16,
+23 and 24, from up to 8 000 directions, half of them above 84° and a quarter above 89°.
+
+- With 5 views or more no thin part misses its strip, odd or even, but for the edge of the quad below.
+- With 4 views a lone thin part misses it now and then, from within 3° of the zenith and by less than a cell:
+  0.6 cells at the most here and 0.7 in another run, at 64 and 128 texels a cell. A cell is 1/32 of the radius.
+- At the very edge of the quad, a lone point can vanish for a few rows with any number of views. The raster
+  knows it to half a cell; carried just beyond the quad, it is left out, though its true place lies just
+  inside, in the outermost 0.004 radii. It happened to one of 120 parts with 10 views and to one of 240 with
+  13, and to none with 12.
 
 Closer than 6 radii content may be cut off. The guide gives 6 radii as the nearest distance; closer than that
 is the place of the mesh.
 
-**The time.** 0.21 s for the model at 12 × 128, the first call in Node 24; 0.08 s at 4 views, 0.30 s at 16 and
-0.59 s at 24. Of the palms, the dense `palm_young` takes 0.26 to 0.32 s there and the other two 0.20 s. In the
+**The time.** 0.23 s for the model at 12 × 128, the first call in Node 24; 0.09 s at 4 views, 0.33 s at 16 and
+0.63 s at 24. The six triangles at the zenith make odd numbers dearer, 0.39 s at 5 and 0.51 s at 11. Of the
+palms, the dense `palm_young` takes 0.28 to 0.32 s at 12 × 128 and the other two 0.21 s. In the
 browsers those two take 0.25 to 0.33 s and `palm_young` 0.36 to 0.41 s in Chromium and Firefox, 0.48 s in
 WebKit, on the main thread at load. Without the drop it would be a third more.
 
