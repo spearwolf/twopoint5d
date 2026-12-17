@@ -6,11 +6,13 @@ import {
   BufferGeometry,
   Color,
   CustomBlending,
+  DoubleSide,
   Float32BufferAttribute,
   Group,
   InstancedMesh,
   LinearFilter,
   LinearMipmapLinearFilter,
+  LOD,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
@@ -104,7 +106,11 @@ function makeRenderer({backend = WEBGPU, initialized = true, alphaAt = () => 0, 
       scene.updateMatrixWorld();
       const meshes: Mesh[] = [];
       scene.traverse((node) => {
-        if ((node as Mesh).isMesh) meshes.push(node as Mesh);
+        if (!(node as Mesh).isMesh) return;
+        const mesh = node as Mesh;
+        meshes.push(mesh);
+        // three 0.187 does so for every mesh it sorts, which is its default
+        if (mesh.geometry.boundingSphere === null) mesh.geometry.computeBoundingSphere();
       });
       const {autoClear, autoClearColor, autoClearDepth, autoClearStencil} = renderer;
       rendered.push({
@@ -190,6 +196,7 @@ describe('bakeImpostor()', () => {
       ['an object without a mesh', () => new Group().add(new PointLight()), SMALL, noMesh],
       ['an object whose mesh is hidden', () => new Group().add(hidden()), SMALL, noMesh],
       ['an object that is hidden itself', hidden, SMALL, noMesh],
+      ['an LOD without levels', () => new LOD(), SMALL, noMesh],
       [
         'an object whose material is hidden',
         () => new Mesh(makeTips().geometry, [new MeshBasicMaterial({visible: false})]),
@@ -305,6 +312,43 @@ describe('bakeImpostor()', () => {
       expect(radius).toBeCloseTo(6, 6);
     });
 
+    test('an LOD counts with its first level alone, whichever of them shows', async () => {
+      const fine = makeTips();
+      const coarse = makeTips();
+      coarse.position.x = 50;
+      const lod = new LOD().addLevel(coarse, 100).addLevel(fine, 0);
+      lod.position.y = 4;
+      const object = new Group().add(lod);
+
+      // as built, when no LOD#update() has hidden a level yet, and as a far camera leaves it
+      for (const [fineShows, coarseShows] of [
+        [true, true],
+        [false, true],
+      ] as const) {
+        fine.visible = fineShows;
+        coarse.visible = coarseShows;
+        const {renderer, rendered} = makeRenderer();
+        const {center, radius} = await bakeImpostor(renderer, object, SMALL);
+        expectPoint(center as Vector3, 0, 4, 0);
+        expect(radius).toBeCloseTo(1, 6);
+        expect(rendered[0]!.meshes).toHaveLength(16);
+        for (const clone of rendered[0]!.meshes) expect(clone.geometry).toBe(fine.geometry);
+        expect([fine.visible, coarse.visible]).toEqual([fineShows, coarseShows]);
+        expect(lod.getCurrentLevel()).toBe(0);
+      }
+    });
+
+    test('a hidden part of the first level of an LOD does not count', async () => {
+      const part = makeTips();
+      part.position.x = 50;
+      part.visible = false;
+      const lod = new LOD().addLevel(new Group().add(makeTips(), part));
+      expect((await bake(lod)).radius).toBeCloseTo(1, 6);
+
+      lod.visible = false;
+      await expect(bake(new Group().add(makeTips(), lod))).resolves.toMatchObject({radius: 1});
+    });
+
     test('a morphed mesh counts as it stands', async () => {
       const tips = makeTips();
       const {position} = tips.geometry.attributes;
@@ -350,6 +394,8 @@ describe('bakeImpostor()', () => {
       const materials = [new MeshBasicMaterial(), new MeshBasicMaterial({visible: false})];
       const mesh = new Mesh(new BoxGeometry(), materials);
       mesh.renderOrder = 7;
+      // three draws it as 3 instances
+      mesh.count = 3;
       mesh.userData = {tint: 0.5};
       mesh.morphTargetInfluences = [0.25];
       const {renderer, rendered} = makeRenderer();
@@ -360,6 +406,7 @@ describe('bakeImpostor()', () => {
         expect(clone.geometry).toBe(mesh.geometry);
         expect(clone.material).toBe(materials);
         expect(clone.renderOrder).toBe(7);
+        expect(clone.count).toBe(3);
         expect(clone.userData).toBe(mesh.userData);
         expect(clone.morphTargetInfluences).toBe(mesh.morphTargetInfluences);
       }
@@ -439,40 +486,79 @@ describe('bakeImpostor()', () => {
     });
   });
 
-  test('leaves the object alone', async () => {
-    const instanced = new InstancedMesh(makeTips().geometry, material, 1);
-    const child = makeTips();
-    child.position.set(1, 2, 3);
-    child.userData = {owner: undefined as unknown};
-    child.userData['owner'] = child;
-    const object = new Group().add(child, instanced);
-    object.position.set(4, 5, 6);
-    const parent = new Group().add(object);
-    const all = [parent, object, child, instanced];
-    const look = () =>
-      all.map((node) => ({
-        parent: node.parent,
-        children: [...node.children],
-        matrix: node.matrix.toArray(),
-        matrixWorld: node.matrixWorld.toArray(),
-        material: (node as Mesh).material,
-        geometry: (node as Mesh).geometry,
-        userData: node.userData,
-      }));
-    const disposed = vi.fn();
-    for (const node of all) node.addEventListener('dispose', disposed);
-    for (const {geometry} of [child, instanced]) geometry.addEventListener('dispose', disposed);
-    material.addEventListener('dispose', disposed);
-    const freed = vi.spyOn(instanced.instanceMatrix, 'dispose');
-    const before = look();
+  describe('leaves the object alone', () => {
+    const renderError = new Error('render lost');
+    test.each<[string, FakeOptions]>([
+      ['when all goes well', {}],
+      ['when render() throws', {renderError}],
+    ])('%s', async (_name, fake) => {
+      const own = new MeshBasicMaterial({side: DoubleSide, transparent: true});
+      const instanced = new InstancedMesh(makeTips().geometry, own, 1);
+      const measured = new Mesh(makeTips().geometry, own);
+      measured.geometry.computeBoundingSphere();
+      const child = new Mesh(makeTips().geometry, own);
+      child.position.set(1, 2, 3);
+      // leads back to itself, which a copy through JSON would not take
+      const userData: Record<string, unknown> = {tint: {value: 0.5}};
+      userData['self'] = userData;
+      child.userData = userData;
+      const object = new Group().add(child, instanced, measured);
+      object.position.set(4, 5, 6);
+      const parent = new Group().add(object);
+      const nodes = [parent, object, child, instanced, measured];
+      const meshes = [child, instanced, measured];
 
-    await bake(object);
+      /** The objects hung on each node, to be the same ones. */
+      const references = () => [
+        ...nodes.flatMap((node) => [node.parent, ...node.children, node.userData]),
+        ...meshes.flatMap(({geometry, material}) => [geometry, material, geometry.boundingSphere]),
+      ];
+      /** What they hold, as copies. */
+      const contents = () => ({
+        nodes: nodes.map(({matrix, matrixWorld, visible, userData, children}) => ({
+          matrix: matrix.toArray(),
+          matrixWorld: matrixWorld.toArray(),
+          visible,
+          userData: structuredClone(userData),
+          children: children.length,
+        })),
+        geometries: meshes.map(({geometry}) => ({
+          position: Array.from(geometry.attributes['position']!.array),
+          version: (geometry.attributes['position'] as BufferAttribute).version,
+          boundingBox: geometry.boundingBox,
+          boundingSphere: geometry.boundingSphere && [
+            ...geometry.boundingSphere.center.toArray(),
+            geometry.boundingSphere.radius,
+          ],
+        })),
+        material: {version: own.version, side: own.side, transparent: own.transparent, visible: own.visible},
+      });
 
-    expect(look()).toStrictEqual(before);
-    expect(child.geometry.boundingBox).toBeNull();
-    expect(disposed).not.toHaveBeenCalled();
-    expect(freed).not.toHaveBeenCalled();
-    material.removeEventListener('dispose', disposed);
+      const disposed = vi.fn();
+      for (const target of [...nodes, ...meshes.map(({geometry}) => geometry), own]) {
+        (target as Object3D).addEventListener('dispose', disposed);
+      }
+      const freed = vi.spyOn(instanced.instanceMatrix, 'dispose');
+      const referencesBefore = references();
+      const before = contents();
+
+      const {renderer, calls} = makeRenderer(fake);
+      const baked = bakeImpostor(renderer, object, SMALL).catch((error: unknown) => expect(error).toBe(renderError));
+      // once the promise is out the object may change again, so it is as it was by then
+      expect(calls).toContain('render');
+      expect(child.geometry.boundingSphere).toBeNull();
+      expect(instanced.geometry.boundingSphere).toBeNull();
+      await baked;
+
+      expect(contents()).toStrictEqual(before);
+      const referencesAfter = references();
+      expect(referencesAfter).toHaveLength(referencesBefore.length);
+      referencesAfter.forEach((value, n) => {
+        expect(value).toBe(referencesBefore[n]);
+      });
+      expect(disposed).not.toHaveBeenCalled();
+      expect(freed).not.toHaveBeenCalled();
+    });
   });
 
   test('lets the renderer drop the clones, also when it throws', async () => {

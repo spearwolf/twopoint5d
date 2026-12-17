@@ -6,6 +6,7 @@ import {
   CustomBlending,
   InstancedMesh,
   LinearMipmapLinearFilter,
+  type LOD,
   Matrix4,
   Mesh,
   type Node,
@@ -89,9 +90,13 @@ const localMatrixOf = (node: Object3D): Matrix4 => {
 
 const isDrawn = ({material}: Mesh): boolean => (Array.isArray(material) ? material : [material]).some(({visible}) => visible);
 
-// what is no mesh is passed over: an object may bring lights and helpers along
+// An LOD shows its first level alone, the finest, whether that is visible or not: until LOD#update() has
+// run for a camera all its levels are, and after that the one that camera saw is
+const shownChildrenOf = (node: Object3D): Object3D[] =>
+  (node as LOD).isLOD ? (node as LOD).levels.slice(0, 1).map(({object}) => object) : node.children.filter(({visible}) => visible);
+
+// collects from a `node` that is shown; what is no mesh is passed over: an object may bring lights and helpers along
 function collectMeshes(node: Object3D, matrix: Matrix4, meshes: PlacedMesh[]): void {
-  if (!node.visible) return;
   if ((node as Mesh).isMesh) {
     if ((node as SkinnedMesh).isSkinnedMesh) {
       throw new TypeError(
@@ -103,7 +108,9 @@ function collectMeshes(node: Object3D, matrix: Matrix4, meshes: PlacedMesh[]): v
     }
     if (isDrawn(node as Mesh)) meshes.push({mesh: node as Mesh, matrix});
   }
-  for (const child of node.children) collectMeshes(child, new Matrix4().multiplyMatrices(matrix, localMatrixOf(child)), meshes);
+  for (const child of shownChildrenOf(node)) {
+    collectMeshes(child, new Matrix4().multiplyMatrices(matrix, localMatrixOf(child)), meshes);
+  }
 }
 
 function forEachVertex(meshes: readonly PlacedMesh[], visit: (vertex: Vector3) => void): void {
@@ -143,13 +150,14 @@ function boundingSphereOf(meshes: readonly PlacedMesh[]): {center: Vector3; radi
 function cloneOf(mesh: Mesh): Mesh {
   let clone: Mesh;
   if ((mesh as InstancedMesh).isInstancedMesh) {
-    const {count, instanceMatrix, instanceColor, morphTexture} = mesh as InstancedMesh;
+    const {instanceMatrix, instanceColor, morphTexture} = mesh as InstancedMesh;
     const instanced = new InstancedMesh(mesh.geometry, mesh.material, 0);
-    clone = Object.assign(instanced, {count, instanceMatrix, instanceColor, morphTexture});
+    clone = Object.assign(instanced, {instanceMatrix, instanceColor, morphTexture});
   } else {
     clone = new Mesh(mesh.geometry, mesh.material);
     clone.morphTargetInfluences = mesh.morphTargetInfluences;
   }
+  clone.count = mesh.count;
   clone.renderOrder = mesh.renderOrder;
   clone.userData = mesh.userData;
   clone.matrixAutoUpdate = false;
@@ -211,6 +219,11 @@ function fillSheet(renderer: WebGPURenderer, scene: Scene, views: number, sheet:
   output.name = 'output';
   output.colorSpace = SRGBColorSpace;
   surface.name = 'surface';
+  // three works out the bounding sphere of a geometry without one to sort its mesh, and the geometries are
+  // the caller's: a sphere left on one would be stale as soon as the caller moves its vertices
+  const unmeasured = scene.children
+    .map((clone) => (clone as Mesh).geometry)
+    .filter((geometry) => geometry.boundingSphere === null);
   try {
     drawPictures(renderer, scene, views, working);
     // The copy makes the mipmaps. The working target cannot have them: under WebGL 2 three 0.187 makes the
@@ -221,6 +234,7 @@ function fillSheet(renderer: WebGPURenderer, scene: Scene, views: number, sheet:
     });
   } finally {
     working.dispose();
+    for (const geometry of unmeasured) geometry.boundingSphere = null;
     // The materials of the caller would hold what the renderer keeps for each clone as long as they live.
     // The event alone, as InstancedMesh#dispose() would free the matrices of the caller's instances
     for (const clone of scene.children) clone.dispatchEvent({type: 'dispose'});
@@ -241,11 +255,11 @@ function alphaOf(pixels: TypedArray, size: number, bottomUp: boolean): Uint8Arra
  * Renders `object` from `views × views` directions of the upper hemisphere into one sheet, which
  * `ImpostorSpriteKind` draws as sprites. The sheet belongs to the caller, who disposes it.
  *
- * The object is read as it stands, its own position, rotation and scale left out, and not changed, but for
- * the bounding sphere three works out for a geometry without one, as in every render; once the call has
- * returned its promise, the object may change again or be disposed. It need not be in a scene. What
+ * The object is read as it stands, its own position, rotation and scale left out, and not changed; once
+ * the call has returned its promise, it may change again or be disposed. It need not be in a scene. What
  * is baked are its visible meshes, with the colour of their materials before any light; lights, lines,
- * points and sprites are passed over. The images of its textures have to be loaded. The pictures are
+ * points and sprites are passed over. Of an `LOD` the first level is baked, the finest, whichever level
+ * shows at the moment. The images of its textures have to be loaded. The pictures are
  * framed by the vertices of the geometries: what a material moves beyond them in its shader may be cut off.
  *
  * The renderer is as it was when the call returns its promise, also when the bake fails.
@@ -285,7 +299,7 @@ export async function bakeImpostor(
   }
 
   const meshes: PlacedMesh[] = [];
-  collectMeshes(object, new Matrix4(), meshes);
+  if (object.visible) collectMeshes(object, new Matrix4(), meshes);
   if (meshes.length === 0) throw new TypeError(`${WHERE}: object holds no visible mesh`);
   const {center, radius} = boundingSphereOf(meshes);
 
