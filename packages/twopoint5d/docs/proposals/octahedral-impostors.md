@@ -5,8 +5,8 @@ Status: **phase A implemented** — the impostor with its bake, its blend and it
 ["Impostors: a 3D object as a sprite"](../sprites.md#impostors-a-3d-object-as-a-sprite) and held by the
 specs in `src/sprites/impostor/` and by
 [`sprites-impostor.test.js`](../../../twopoint5d-testing/test/sprites-impostor.test.js). Of phase B the
-cut is built, the bake that works it out (§4.3) and `ImpostorHull` that draws by it (§2.3, §2.4); open is
-its measurement on the GPU, which sets the threshold of §2.4 and decides on the two savings of §4.4.
+cut is built, the bake that works it out (§4.3) and `ImpostorHull` that draws by it (§2.3, §2.4), and
+measured on two GPUs; open is whether the threshold of §2.4 goes from 32 to 16 px.
 Open as well: the shadow (§3.4) and the demo (§8, both phase C), and the cut of ordinary
 sprites (§3.5, phase D). It replaces the verdict "octahedral impostors: not
 recommended" of [`sprite-and-texture-roadmap.md`](sprite-and-texture-roadmap.md) §5; §2.5 says what
@@ -129,6 +129,35 @@ view shows. The same on the three palms of the demo (§8.2):
 The mean of the three strips is 0.51. `palm_young` alone stays above the 0.55 of §1: it is a squat ball of
 fronds, and its content grown by one cell takes 0.57 already.
 
+**On the GPU.** A grove of 10 000 of these palms, the three in equal shares on a disc of radius 400 m, at least
+4 m apart, yaw random, scale 0.8 to 1.2, drawn at 1920 × 1080 with a field of view of 40°. View A stands
+2 m above the ground at the rim and looks at the middle, view B 120 m up and looks down at it at 45°. GPU
+time of the frame in ms, median of 360 frames or more; area as a share of that of the square, which is 12.5
+screens in view A and 3.4 in view B:
+
+| shape | triangles per sprite | area A / B | Radeon 610M, A / B | RTX 4070 Ti, A / B |
+| --- | --- | --- | --- | --- |
+| the square | 2 | 1 / 1 | 23.14 / 11.19 | 0.381 / 0.222 |
+| the square, on the strip's base | 16 | 1 / 1 | 25.10 / 12.92 | 0.424 / 0.267 |
+| the tight rectangle | 2 | 0.67 / 0.68 | 17.39 / 8.51 | 0.290 / 0.167 |
+| the tight rectangle, on the strip's base | 16, of which 14 without area | 0.67 / 0.68 | 17.56 / 8.66 | 0.301 / 0.177 |
+| **strip, 8 bands**, far cut at 32 px (§2.4) | 16 | **0.44 / 0.49** | **12.86 / 7.81** | **0.227 / 0.168** |
+| ground and sky alone | — | — | 0.21 / 0.33 | 0.009 / 0.014 |
+
+Measured on 2026-12-17 with timestamp queries, WebGPU in Chromium 159 on Vulkan under Linux. The Radeon is
+the integrated GPU of a Ryzen 9 7900X3D, with two compute units. The middle half of the frames of a row lies
+within 0.03 ms on the Radeon and 0.004 ms on the RTX.
+
+On the Radeon the strip takes 26 % less time than the rectangle of two triangles in view A and 8 % less in
+view B. On the RTX it takes 22 % less in view A; in view B the two are equal within the spread, the strip the
+slower one by 1 %, in nearly every burst of frames. The vertices cost little: fourteen triangles without area
+add 0.16 to 0.17 ms on the Radeon and 0.01 ms on the RTX. The edges between the bands cost more: the square in
+sixteen triangles takes 1.7 to 2.0 ms longer on the Radeon than in two, for the same pixels. The likely
+cause is the blocks of 2 × 2 pixels on an edge, which are shaded for both triangles.
+
+500 of these palms in view B, 57 of them in the picture, take 2.24 ms as `InstancedMesh`es of 2.4 million
+triangles with a lambert light on the Radeon and 0.71 ms as impostors; on the RTX 0.174 and 0.022 ms.
+
 **A strip, not separate rectangles.** Rectangles of different width meet in T-junctions: a corner of
 one lies on the edge of the next, the two edges are rounded apart on a turned quad, and single
 pixels of sky show through the trunk. The strip shares both vertices of every line, so it is
@@ -148,8 +177,23 @@ Sixteen triangles on a palm ten pixels high cost more than they save: a GPU shad
 2 pixels, and a sliver fills few of them. Below a height on the screen the vertex shader folds the
 inner lines onto the top one, and the tight rectangle of the same triangle of cells remains: two
 triangles with area, fourteen without. The same geometry, the same draw call, no popping, since both
-shapes cover all the content. The threshold is a constant, 32 px to start with, and phase B sets it
-by measurement.
+shapes cover all the content. The threshold is a constant, 32 px.
+
+Measured as in §2.3, in ms. View C sees the whole grove from 900 m, at 30° above the horizon: the squares of the
+palms are 5 to 37 px high, half of them less than 16 px, and all but 1 % less than 32 px.
+
+| far cut | area A / B / C | Radeon 610M, A / B / C | RTX 4070 Ti, A / B / C |
+| --- | --- | --- | --- |
+| none | 0.43 / 0.49 / 0.48 | 12.66 / 7.81 / 6.10 | 0.224 / 0.168 / 0.146 |
+| 16 px | 0.43 / 0.49 / 0.52 | 12.66 / 7.81 / 6.03 | 0.223 / 0.168 / 0.143 |
+| **32 px** | 0.44 / 0.49 / 0.68 | 12.86 / 7.81 / 6.48 | 0.227 / 0.168 / 0.159 |
+| 64 px | 0.48 / 0.51 / 0.68 | 13.35 / 7.84 / 6.50 | 0.239 / 0.169 / 0.160 |
+| the rectangle of two triangles | 0.67 / 0.68 / 0.68 | 17.39 / 8.51 / 6.13 | 0.290 / 0.167 / 0.151 |
+
+16 px is the fastest of the four or equal to it in each view: in view C it takes 7 % less time than 32 px on the
+Radeon and 10 % less on the RTX, and is ahead of the rectangle of two triangles, which 32 px is not. Below 16 px
+folding pays, but little: 1 % on the Radeon, 2 % on the RTX. In view C the middle half of the frames lies within
+0.04 ms on the Radeon and 0.013 ms on the RTX, whose times shift together from one run to the next.
 
 ### 2.5 What changed since the roadmap refused this
 
@@ -571,9 +615,15 @@ the trunk of `palm_tall` stay open, 0.26 against 0.11 without the trust. The lik
 trunk lie far apart along the view there, and one shared distance falls between them.
 
 The blend takes nine samples where a lit one without depth takes six. A second round costs three more for
-0.02 of the overlap and four times the stray pixels, so there is none. Two ways to lower the nine are
-phase B's to measure: a `Discard` as soon as the coverage is known, and no correction for sprites so small
-that the shift stays below a pixel.
+0.02 of the overlap and four times the stray pixels, so there is none.
+
+Two ways to lower the nine are measured and not built, since neither gains 5 % on the Radeon in view A or B
+of §2.3. The change of the GPU time in views A / B / C, against the strip with its far cut at 32 px:
+
+| saving | Radeon 610M | RTX 4070 Ti |
+| --- | --- | --- |
+| a `Discard` as soon as the surface texture gives the coverage, before normal, colour and light | −2 / −3 / −9 % | −3 / −8 / −23 % |
+| no correction below 32 px, the three samples of the search in a branch | +7 / +4 / −17 % | +1 / 0 / −16 % |
 
 The level comes from the vertex, so no sample needs a derivative. `alphaToCoverage` stays a material
 parameter of the caller, for a multisampled target.
