@@ -2655,7 +2655,7 @@ export const PaintedPalm = defineSprite({
   those of a squat one 0.61. How much is saved changes with the direction: from about 0.42 of the square,
   the slender palm from the side, to about 0.73, the squat one from above. The squatter and denser the
   object, the less there is to cut off, above all when seen from above. Where the whole square is less
-  than 32 device pixels high on the screen, the sprite is one rectangle around the object.
+  than 16 device pixels high on the screen, the sprite is one rectangle around the object.
 - Without `ImpostorHull`, or while its texture is unset, the sprite is the full square: the same picture at
   the full price. A kind that leaves the feature out may sit on `QuadBase`, and takes no texture for it:
   hand in `impostorColor` and `impostorSurface` out of `sheet.options.textures`.

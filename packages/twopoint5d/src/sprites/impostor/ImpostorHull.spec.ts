@@ -101,7 +101,7 @@ describe('ImpostorHull', () => {
     expect(ImpostorHull.local!.order).toBe(LocalOrder.Slice);
   });
 
-  test.each([32, 400, Infinity])('%d pixels high, each line and side of the base lands on its line of the cut', (height) => {
+  test.each([16, 400, Infinity])('%d pixels high, each line and side of the base lands on its line of the cut', (height) => {
     for (let record = 0; record < RECORDS; record++) {
       for (const {line, side} of VERTICES) {
         const {y, left, right} = cutOf(record).lines[line]!;
@@ -114,7 +114,7 @@ describe('ImpostorHull', () => {
     }
   });
 
-  test.each([31.9, 2, 0])('%d pixels high, the inner lines lie on the top of the rectangle', (height) => {
+  test.each([15.9, 2, 0])('%d pixels high, the inner lines lie on the top of the rectangle', (height) => {
     for (let record = 0; record < RECORDS; record++) {
       const {top, left, right, bottom} = cutOf(record).rectangle;
       for (const {line, side} of VERTICES) {

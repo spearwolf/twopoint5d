@@ -6,9 +6,9 @@ import {defineFeature, FrameOrder, LocalOrder} from '../SpriteFeature.js';
 import {HULL_BANDS, HULL_TEXELS} from './cutHull.js';
 import {impostorIn} from './impostorNodes.js';
 
-// Below this height of the uncut square on the screen, in device pixels, the strip is one rectangle. A GPU
-// shades in blocks of 2 × 2 pixels, and the slivers of a small strip fill few of them
-const LEAST_STRIP_HEIGHT = 32;
+// Below this height of the uncut square on the screen, in device pixels, the strip is one rectangle: the
+// triangles of a smaller strip cost the GPU more than the pixels they leave out
+const LEAST_STRIP_HEIGHT = 16;
 
 // the texel behind those of the lines
 const RECTANGLE = HULL_BANDS + 1;
@@ -29,7 +29,7 @@ const REFUSED: ReadonlyMap<string, string> = new Map([
  * Cuts the square of an impostor to its content: the nine lines of the base `gridBase({columns: 1, rows:
  * 8})` move to the cut the sheet holds for the three pictures in view, as the texture `impostorHull`. The
  * strip of eight bands between them covers all the object shows and little else. Where the uncut square is
- * less than 32 device pixels high on the screen, all lines but the last lie on the first, and the tight
+ * less than 16 device pixels high on the screen, all lines but the last lie on the first, and the tight
  * rectangle around the content is left. Without the texture the sprite is the full square.
  *
  * Its `checkKind` refuses a kind on another base, and one with a feature that would pull the quad away

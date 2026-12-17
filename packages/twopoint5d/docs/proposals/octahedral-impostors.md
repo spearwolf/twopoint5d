@@ -6,8 +6,8 @@ Status: **phase A implemented** — the impostor with its bake, its blend and it
 specs in `src/sprites/impostor/` and by
 [`sprites-impostor.test.js`](../../../twopoint5d-testing/test/sprites-impostor.test.js). Of phase B the
 cut is built, the bake that works it out (§4.3) and `ImpostorHull` that draws by it (§2.3, §2.4), and
-measured on two GPUs; open is whether the threshold of §2.4 goes from 32 to 16 px.
-Open as well: the shadow (§3.4) and the demo (§8, both phase C), and the cut of ordinary
+measured on two GPUs.
+Open are the shadow (§3.4) and the demo (§8, both phase C), and the cut of ordinary
 sprites (§3.5, phase D). It replaces the verdict "octahedral impostors: not
 recommended" of [`sprite-and-texture-roadmap.md`](sprite-and-texture-roadmap.md) §5; §2.5 says what
 changed.
@@ -141,15 +141,15 @@ screens in view A and 3.4 in view B:
 | the square, on the strip's base | 16 | 1 / 1 | 25.10 / 12.92 | 0.424 / 0.267 |
 | the tight rectangle | 2 | 0.67 / 0.68 | 17.39 / 8.51 | 0.290 / 0.167 |
 | the tight rectangle, on the strip's base | 16, of which 14 without area | 0.67 / 0.68 | 17.56 / 8.66 | 0.301 / 0.177 |
-| **strip, 8 bands**, far cut at 32 px (§2.4) | 16 | **0.44 / 0.49** | **12.86 / 7.81** | **0.227 / 0.168** |
+| **strip, 8 bands**, far cut at 16 px (§2.4) | 16 | **0.43 / 0.49** | **12.66 / 7.81** | **0.223 / 0.168** |
 | ground and sky alone | — | — | 0.21 / 0.33 | 0.009 / 0.014 |
 
 Measured on 2026-12-17 with timestamp queries, WebGPU in Chromium 159 on Vulkan under Linux. The Radeon is
 the integrated GPU of a Ryzen 9 7900X3D, with two compute units. The middle half of the frames of a row lies
 within 0.03 ms on the Radeon and 0.004 ms on the RTX.
 
-On the Radeon the strip takes 26 % less time than the rectangle of two triangles in view A and 8 % less in
-view B. On the RTX it takes 22 % less in view A; in view B the two are equal within the spread, the strip the
+On the Radeon the strip takes 27 % less time than the rectangle of two triangles in view A and 8 % less in
+view B. On the RTX it takes 23 % less in view A; in view B the two are equal within the spread, the strip the
 slower one by 1 %, in nearly every burst of frames. The vertices cost little: fourteen triangles without area
 add 0.16 to 0.17 ms on the Radeon and 0.01 ms on the RTX. The edges between the bands cost more: the square in
 sixteen triangles takes 1.7 to 2.0 ms longer on the Radeon than in two, for the same pixels. The likely
@@ -177,7 +177,7 @@ Sixteen triangles on a palm ten pixels high cost more than they save: a GPU shad
 2 pixels, and a sliver fills few of them. Below a height on the screen the vertex shader folds the
 inner lines onto the top one, and the tight rectangle of the same triangle of cells remains: two
 triangles with area, fourteen without. The same geometry, the same draw call, no popping, since both
-shapes cover all the content. The threshold is a constant, 32 px.
+shapes cover all the content. The threshold is a constant, 16 px.
 
 Measured as in §2.3, in ms. View C sees the whole grove from 900 m, at 30° above the horizon: the squares of the
 palms are 5 to 37 px high, half of them less than 16 px, and all but 1 % less than 32 px.
@@ -185,8 +185,8 @@ palms are 5 to 37 px high, half of them less than 16 px, and all but 1 % less th
 | far cut | area A / B / C | Radeon 610M, A / B / C | RTX 4070 Ti, A / B / C |
 | --- | --- | --- | --- |
 | none | 0.43 / 0.49 / 0.48 | 12.66 / 7.81 / 6.10 | 0.224 / 0.168 / 0.146 |
-| 16 px | 0.43 / 0.49 / 0.52 | 12.66 / 7.81 / 6.03 | 0.223 / 0.168 / 0.143 |
-| **32 px** | 0.44 / 0.49 / 0.68 | 12.86 / 7.81 / 6.48 | 0.227 / 0.168 / 0.159 |
+| **16 px** | 0.43 / 0.49 / 0.52 | 12.66 / 7.81 / 6.03 | 0.223 / 0.168 / 0.143 |
+| 32 px | 0.44 / 0.49 / 0.68 | 12.86 / 7.81 / 6.48 | 0.227 / 0.168 / 0.159 |
 | 64 px | 0.48 / 0.51 / 0.68 | 13.35 / 7.84 / 6.50 | 0.239 / 0.169 / 0.160 |
 | the rectangle of two triangles | 0.67 / 0.68 / 0.68 | 17.39 / 8.51 / 6.13 | 0.290 / 0.167 / 0.151 |
 
@@ -493,12 +493,12 @@ centre to radius 1 and single points at radius 1 and 0.9: 120 or more for each n
   13, and to none with 12.
 
 Drawn, the strip against the full square, on the three palms and the small tree of §4.4 at 12 × 128, from 8
-azimuths at 8 elevations from 3° to 90°, 6, 8 and 60 radii off, with sprites 256, 64, 40, 33, 31, 20 and 12
-pixels high: of 12.5 million pixels the mesh and the square both cover, none lies beyond the strip, with
-WebGPU on a GPU and with WebGL 2 in SwiftShader. Within it 41 and 973 of them are lost, and at least twice
+azimuths at 8 elevations from 3° to 90°, 6, 8 and 60 radii off, with sprites 256, 64, 40, 28, 20, 17 and 12
+pixels high: of 12.3 million pixels the mesh and the square both cover, none lies beyond the strip, with
+WebGPU on a GPU and with WebGL 2 in SwiftShader. Within it 46 and 669 of them are lost, and about twice
 as many gained: the rasterizer snaps the corners of the strip to its grid, 1/16 of a pixel in SwiftShader,
-and single pixels at the edge of a frond fall to the other side of the alpha test. The strip takes 0.53 of
-the square, the rectangle below 32 pixels 0.70 to 0.72. A camera below the horizon is not what the cuts are
+and single pixels at the edge of a frond fall to the other side of the alpha test. The strip takes 0.53 to
+0.54 of the square, the rectangle below 16 pixels 0.70 to 0.71. A camera below the horizon is not what the cuts are
 made for, yet they hold there: 6, 8 and 20 radii off nothing lies beyond the strip down to −15°, from −20°
 5 of 0.9 million pixels, from −40° 73 of 0.67 million.
 

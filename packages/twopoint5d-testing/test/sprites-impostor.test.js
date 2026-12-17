@@ -451,7 +451,7 @@ describe('sprites — octahedral impostors', function () {
   });
 
   it('nor does the far cut', async () => {
-    for (const height of [40, 33, 31, 12]) {
+    for (const height of [40, 28, 20, 17, 15, 12]) {
       const {covered, lost, unreached, differing} = await compareWithSquare(height);
       const what = `${height} pixels high`;
       expect(unreached, `${what}: pixels of the mesh beyond the cut`).to.equal(0);
@@ -471,10 +471,10 @@ describe('sprites — octahedral impostors', function () {
 
   it('the strip is watertight', async () => {
     const painted = makePainted(boxSheet);
-    // at this field of view the square fills the target from 6 radii off, and from 45 it is 34 pixels high:
-    // the smallest strip there is, as below 32 it folds into one rectangle
+    // at this field of view the square fills the target from 6 radii off, and from 90 it is 17 pixels high:
+    // the smallest strip there is, as below 16 it folds into one rectangle
     const fov = 19;
-    for (const radii of [6, 9, 20, 45]) {
+    for (const radii of [6, 9, 20, 45, 90]) {
       for (const [azimuth, elevation] of DIRECTIONS) {
         const camera = cameraFrom(directionOf(azimuth, elevation), boxSheet, {radii, fov});
         // so that the lines between the bands cross the rows of pixels
@@ -484,7 +484,7 @@ describe('sprites — octahedral impostors', function () {
         let holes = 0;
         for (let i = 0; i < mesh.length; i += 4) if (isLitAt(mesh, i) && !isLitAt(pixels, i)) holes++;
         const what = `${radii} radii off at ${azimuth}°, ${elevation}° up`;
-        expect(countLit(mesh), `${what}: pixels of the box`).to.be.above(100);
+        expect(countLit(mesh), `${what}: pixels of the box`).to.be.above(50);
         expect(holes, `${what}: holes`).to.equal(0);
       }
     }
@@ -516,11 +516,11 @@ describe('sprites — octahedral impostors', function () {
     expect(await shareOfSquare(256), 'the strip as a share of the square').to.be.within(0.3, 0.55);
   });
 
-  it('less than 32 pixels high it is one rectangle', async () => {
-    const strip = await shareOfSquare(33);
-    const rectangle = await shareOfSquare(31);
-    expect(strip, 'the share of the square, 33 pixels high').to.be.within(0.3, 0.55);
-    expect(rectangle, 'the share of the square, 31 pixels high').to.be.within(0.6, 0.9);
+  it('less than 16 pixels high it is one rectangle', async () => {
+    const strip = await shareOfSquare(17);
+    const rectangle = await shareOfSquare(15);
+    expect(strip, 'the share of the square, 17 pixels high').to.be.within(0.3, 0.55);
+    expect(rectangle, 'the share of the square, 15 pixels high').to.be.within(0.6, 0.9);
   });
 
   it('shows the face the camera looks at', async () => {
