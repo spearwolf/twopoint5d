@@ -55,8 +55,8 @@ reshaped in §5.
 
 The fourth point is the sharpest. It cuts both ways: a feature too small to bother — `Fade` is
 eight lines in the guide — still belongs in the library when every game needs it, because an
-agent copies the example into every project and the copies drift. A feature too large to read —
-octahedral impostors — does not belong, however impressive.
+agent copies the example into every project and the copies drift. A feature too large to use without
+reading its shader does not belong, however impressive.
 
 ## 2. Where the library stands
 
@@ -94,7 +94,7 @@ copy.
 | **directed billboards** | open | only spherical billboards | **§4.2 axis billboards** — high value |
 | **nine-patch sprites** | open | not possible: a quad of four vertices cannot keep corners | **§4.7 grid base, uv stage, `NineSlice`** |
 | **ropes?!** | open | not possible without a mesh of one's own | **§4.3 segment sprites**; rope physics stays out (§5) |
-| **imposters (grass, trees, ..)** | open | a billboard can stand in for a tree; no sway, no view-dependent frame | **§4.6 directional frames**, **§4.8 wave/sway**; octahedral impostors out (§5) |
+| **imposters (grass, trees, ..)** | open | a billboard can stand in for a tree; no sway, no view-dependent frame | **§4.6 directional frames**, **§4.8 wave/sway**; octahedral impostors: [`octahedral-impostors.md`](octahedral-impostors.md) |
 | **sprite picking ?** | open | `FeatureSprites` is not raycastable — the vertices are placed in the shader | **§4.10 GPU picking** |
 | **2d sprites with emissive glow** | open | bloom exists for a whole stage | **§4.13** — a recipe first, then the feature: [`emissive-glow.md`](emissive-glow.md) |
 
@@ -617,7 +617,7 @@ silent. Lower-medium priority; first make the full pool loud (a one-time warning
 
 | idea | why not |
 | --- | --- |
-| octahedral impostors | an offline baking pipeline and a shader nobody reads; directional frames (§4.6) are the 2.5D answer |
+| octahedral impostors with an offline baking pipeline | a tool and a file format beside the library; directional frames (§4.6) are the answer for a camera that keeps its height. Baked at load, behind the feature model, they are specified in [`octahedral-impostors.md`](octahedral-impostors.md), which replaces this row |
 | rope physics in the library | game logic; every game wants its own constraints. The library draws segments (§4.3) |
 | CPU picking | cannot follow the stages of a feature it does not know; GPU picking (§4.10) can |
 | a mitered ribbon/trail mesh | a mesh class of its own; segment sprites with round caps cover ropes and tracers |
