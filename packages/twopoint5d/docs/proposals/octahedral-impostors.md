@@ -1,6 +1,7 @@
 # Proposal: octahedral impostors — a 3D object as one sprite, cut to its content
 
-Status: **specified** — nothing is built. It replaces the verdict "octahedral impostors: not
+Status: **specified** — nothing is built; the spike of phase 0 (§7) has run, and §4 states what it
+found. It replaces the verdict "octahedral impostors: not
 recommended" of [`sprite-and-texture-roadmap.md`](sprite-and-texture-roadmap.md) §5; §2.5 says what
 changed.
 
@@ -32,8 +33,8 @@ Measures of success, each checked in the phase that builds it (§7):
   allocates nothing per frame.
 - The rasterized area is at most 0.55 of the square of the view, averaged over all directions, for
   the palm of the demo.
-- Under a camera that circles at constant height no sprite pops: neighbouring pictures of the orbit
-  differ no more at the crossing of a cell than within it.
+- Under a camera that circles at constant height no sprite pops: between two frames of the orbit the
+  picture changes by at most twice the median change. The mesh itself reaches 1.3 times (§4.4).
 - WebGPU and WebGL 2 draw the same picture, within the tolerance the browser tests use.
 
 ## 2. Concepts
@@ -69,13 +70,18 @@ and a change of cell never changes the size of the object.
 
 The direction to the camera falls into a triangle of three neighbouring cells. Its barycentric
 weights blend their pictures. At a border between triangles the weight of the picture that changes
-is 0, so the blend is continuous and nothing pops. Three samples are enough; the bilinear
-alternative takes four.
+is 0, so the blend is continuous. Three pictures are enough; the bilinear alternative takes four.
 
 Each picture lies in a plane of its own, across the direction it was taken from. The fragment looks
 each one up where its own ray meets that plane, so the three pictures agree about where the trunk
 stands. The lookup is a projective map of the quad, so it is carried as a homogeneous `vec3` per
 picture, linear in the vertex and exact after the division in the fragment (§4.2).
+
+That is right for what lies in the plane. A frond that reaches out of it stands at a different place
+in each picture, no picture alone carries more than half of the weight, and the alpha test cuts the
+frond off. So the blend needs the depth the sheet carries: it says where the ray meets the object,
+and all three pictures are read there (§4.4). Without it, thin parts are missing and pop in and
+out.
 
 ### 2.3 The cut: a strip of eight bands
 
@@ -265,13 +271,19 @@ One render call, not 144:
 1. Clone the object once per view, each clone turned so that its view direction points at the
    camera, and lay the clones out in a grid before one orthographic camera. The bounding sphere
    keeps each in its cell.
-2. Render the grid once into a target with two textures, `samples: 4`, cleared to 0: `output` takes
-   `vec4(diffuseColor.rgb · a, a)`, `normal` takes `vec4((n · 0.5 + 0.5) · a, depth · a)`. `n` is
+2. Render the grid once into a working target with two textures, `samples: 4`, cleared to 0:
+   `output` takes `vec4(diffuseColor.rgb · a, a)`, `normal` takes `vec4((n · 0.5 + 0.5) · a, depth · a)`. `n` is
    the normal in the space of the object: the view-space normal times the inverse turn of the clone,
    a uniform per object.
-3. Mipmaps are made once, at the end of that one render call.
+3. Copy both textures with `copyTextureToTexture()` into the target of the sheet, which has neither
+   multisampling nor a depth buffer, and makes the mipmaps on the copy. Then dispose the working
+   target.
 4. Read the alpha of the colour texture back and work out the cuts (§4.3), which go into a
-   `DataTexture`.
+   `DataTexture`. The rows come from the top under WebGPU and from the bottom under WebGL 2.
+
+The copy is not a detour. three 0.187 makes the mipmaps of a multisampled target under WebGL 2
+before it resolves the samples (`WebGLBackend.finishRender()`), so every level above 0 stays empty.
+The copy also frees the multisampled buffers, the larger part of the memory of the bake.
 
 **Premultiplied, all of it.** The sum of three premultiplied samples divided by its alpha is the
 right average, the cleared ground weighs nothing, and no edge needs its colour spread outwards
@@ -308,8 +320,11 @@ picture, the point in its plane is `C · w − dot(C, n) · (P − C)` over `w =
 linear in `P`, so the varying is exact. An orthographic camera has a direction in place of `C` and
 `w = 1`.
 
-Everything but the three points is the same for the whole sprite and travels `flat`: five varyings
-of at most four components, plus the sine and cosine of the yaw.
+A point may lie outside its picture although the cut lets it through, since the cut covers three. It
+is clamped to the margin of the cell, or it would read the neighbour.
+
+Cells, weights, level, eye and yaw are the same for the whole sprite and travel `flat`. The three
+points and the vertex itself, which the fragment needs for its ray, are interpolated.
 
 ### 4.3 The cut
 
@@ -336,10 +351,36 @@ is the place of the mesh.
 
 ### 4.4 The fragment shader
 
-1. Three samples of the colour at the level of the sprite, weighted and summed.
-2. `Discard` below the alpha test of the material (`materialAlphaTest` of three), before anything
-   else is read.
-3. Three samples of the normal, summed, turned by the yaw. Then the light.
+1. Coverage `a` and depth of the three pictures, read in their planes. Each depth gives the distance
+   `t` along the ray of the fragment at which that picture sees the object.
+2. One shared distance, `t = Σ(w · a · t) / (Σ(w · a) + 0.1)`. The point of the ray at that distance
+   is projected into all three pictures.
+3. Three samples of the colour there, weighted and summed.
+4. `Discard` below the alpha test, before the normals are read. The threshold is spread by ±0.2 over
+   neighbouring pixels with a fixed screen pattern.
+5. Three samples of the normal, summed, turned by the yaw. Then the light.
+
+Measured in the spike on a small tree of a trunk and 11 thin fronds, a sheet of 12 × 128, the camera
+8 radii off. Overlap is the share of pixels the drawn mesh and the impostor have in common, the mean
+of eight directions from the horizon to the zenith. The steps are the changes between 49 pictures of
+an orbit, 0.01 rad apart:
+
+| blend | overlap | largest step ÷ median step |
+| --- | --- | --- |
+| no depth | 0.71 | 6.6 |
+| each picture corrected by its own depth | 0.82 | 3.8 |
+| one shared distance | 0.90 | 2.9 |
+| one shared distance, the 0.1 in its divisor | 0.87 | 2.4 |
+| **the same, with the spread threshold** | **0.84** | **1.5** |
+| the mesh itself | 1 | 1.3 |
+
+The 0.1 keeps a picture whose weight is almost 0 from deciding the distance alone. A second round of
+the correction made it no better, and 16 views in place of 12 gained nothing in overlap. Both constants
+are set anew on the palms of the demo in phase A.
+
+This costs twelve samples where a blend without depth takes six. Two ways to lower that are phase
+A's to measure: coverage and depth in one texture, which saves three, and no correction for sprites
+so small that the shift stays below a pixel.
 
 The level comes from the vertex, so no sample needs a derivative and the order above is allowed in
 WGSL. Blended alpha thins out fine fronds at small levels: the alpha is raised with the level before
@@ -380,7 +421,8 @@ features and the pass. Public through `src/sprites/public-api.ts`.
 | a texture array, one layer per picture | no bleeding at all, but 256 layers is the limit to rely on, and one sheet would use up half of it or more |
 | separate rectangles as in the reference | T-junctions, 32 vertices, for 0.02 of the square (§2.3) |
 | polygons out of a tracing tool | a vertex count per picture, where instancing wants one for all |
-| only the nearest picture, one sample | a third of the samples, but every sprite pops at every cell |
+| a blend without depth | six samples in place of twelve, but thin parts are missing and pop (§4.4) |
+| only the nearest picture, one sample | the fewest samples, but every sprite pops at every cell |
 | the frames through `tableFrame()` | it holds one frame per sprite; three, with weights, is another slot |
 | a geometry class of its own beside `FeatureSprites` | a second pool, second passes, second picking for the same thing |
 
@@ -388,14 +430,11 @@ features and the pass. Public through `src/sprites/public-api.ts`.
 
 | phase | builds | done when |
 | --- | --- | --- |
-| **0** — a throwaway spike | the bake in one render call with two outputs, the read-back, `flat` varyings and samples by level | all four work under WebGPU and under WebGL 2; what does not changes §4 before phase A |
-| **A** — the impostor | `octahedron.ts`, `bakeImpostor()`, the kind without the cut, the light; `palms.glb` of §8.2, the subject the later phases measure; specs, browser test, guide, catalog | the measure "no popping" and "both renderers alike" of §1 |
+| **0** — a throwaway spike, **done** | the bake in one render call with two outputs, the read-back, `flat` varyings, samples by level; beyond that the projection of §4.2 and the blend of §4.4 | all hold under WebGPU on a GPU and under WebGL 2 in Chromium, Firefox and WebKit. It changed §4.1 (the copy before the mipmaps), §4.2 (the clamp) and §4.4 (the depth, until then a later phase) |
+| **A** — the impostor | `octahedron.ts`, `bakeImpostor()`, the kind without the cut, the blend with depth, the light; `palms.glb` of §8.2, the subject the later phases measure; specs, browser test, guide, catalog | the measure "no popping" and "both renderers alike" of §1 |
 | **B** — the cut | `cutHull.ts`, `ImpostorHull`, the far cut | the area measure of §1 on the palms of the demo; GPU time of 10 000 palms with the strip against the tight rectangle, written down here. If the strip is not faster, the rectangle stays and the strip goes |
 | **C** — shadow and demo | `ImpostorShadowPass`; the lookbook demo (§8) | the demo runs with its panel, preview and assets |
 | **D** — ordinary sprites | `bakeFrameHulls()`, `FrameHull` | `swaying-grass` draws the same picture with less area |
-| **E** — parallax, if wanted | one step along the baked depth before the colour is read, against ghosting between pictures | only if the palms of the demo show double fronds at the swap distance of §8.3 |
-
-The sheet carries the depth from phase A on, so phase E changes no texture.
 
 ## 8. Lookbook demo: `palm-grove`
 
