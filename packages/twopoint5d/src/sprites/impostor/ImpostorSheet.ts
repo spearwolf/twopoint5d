@@ -11,6 +11,8 @@ export interface ImpostorSpriteOptions {
     readonly impostorColor: Texture;
     /** Its normal and its depth in each picture, weighed by the coverage. */
     readonly impostorSurface: Texture;
+    /** The strips the sprites are cut to. */
+    readonly impostorHull: Texture;
   };
   readonly uniforms: {
     /** `[views, cellSize, radius, 0]` */
@@ -47,13 +49,6 @@ export class ImpostorSheet {
   readonly center: Readonly<Vector3>;
   /** The radius of the bounding sphere of the object. */
   readonly radius: number;
-  /**
-   * The texture `impostorHull`. Not in `options` as long as no feature declares it: `FeatureSprites`
-   * refuses a texture no feature asks for.
-   *
-   * @internal
-   */
-  readonly hull: DataTexture;
 
   readonly #target: RenderTarget;
   readonly #options: ImpostorSpriteOptions;
@@ -65,11 +60,10 @@ export class ImpostorSheet {
     this.cellSize = cellSize;
     this.center = Object.freeze(center);
     this.radius = radius;
-    this.hull = hull;
     this.#target = target;
     const [impostorColor, impostorSurface] = target.textures as [Texture, Texture];
     this.#options = deepFreeze<ImpostorSpriteOptions>({
-      textures: {impostorColor, impostorSurface},
+      textures: {impostorColor, impostorSurface, impostorHull: hull},
       uniforms: {impostorSheet: [views, cellSize, radius, 0], impostorCenter: [center.x, center.y, center.z]},
       alphaTest: 0.5,
     });
@@ -95,6 +89,6 @@ export class ImpostorSheet {
     this.#disposed = true;
     // three frees the textures of a target along with it
     this.#target.dispose();
-    this.hull.dispose();
+    this.#options.textures.impostorHull.dispose();
   }
 }

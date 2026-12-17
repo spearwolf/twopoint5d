@@ -12,6 +12,7 @@ exports:
   - ImpostorView
   - ImpostorScale
   - ImpostorScaleApi
+  - ImpostorHull
   - ImpostorSurface
   - ImpostorPlacement
   - ImpostorColor
@@ -54,8 +55,9 @@ handRolled:
 `bakeImpostor()` draws a three.js object from many directions of the upper half of the sphere around it
 into one sheet, at load time and with the renderer the page has anyway. `ImpostorSpriteKind` shows the
 sheet as sprites: each blends the three pictures nearest to the direction of the camera, read at the
-point of the object a pixel shows, and is lit per pixel by the normals of the object. Thousands of
-copies are one draw call, however many triangles the object has.
+point of the object a pixel shows, and is lit per pixel by the normals of the object. Each sprite is cut
+to what its pictures show, so that most of the empty pixels around a tree are never drawn.
+Thousands of copies are one draw call, however many triangles the object has.
 
 ## Good for
 
@@ -79,4 +81,5 @@ copies are one draw call, however many triangles the object has.
 
 A render of the object from every direction into an atlas, the octahedral map from a view direction to
 the cells of that atlas, a blend of three pictures that corrects each by its depth, the normals turned
-back into the space of the object, and a mip level that no seam between the cells upsets.
+back into the space of the object, a mip level that no seam between the cells upsets, and an outline
+per direction that keeps the GPU off the empty part of every card.

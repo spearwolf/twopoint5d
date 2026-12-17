@@ -1,4 +1,4 @@
-import {abs, add, div, float, floor, length, max, min, mul, normalize, select, sub, vec2, vec3} from 'three/tsl';
+import {abs, add, clamp, div, float, floor, length, max, min, mul, normalize, select, sub, vec2, vec3} from 'three/tsl';
 import type {Node, Vector3} from 'three/webgpu';
 import {Vector2} from 'three/webgpu';
 
@@ -79,6 +79,10 @@ export interface ViewTriangle {
 
 const uv = new Vector2();
 
+// The sheet ends at its border, and the sum of a direction at the horizon may round past it: such a
+// direction would fall into a square that does not exist, and take the cut of one
+const ontoSheet = (u: number, views: number): number => Math.min(Math.max((u * 0.5 + 0.5) * (views - 1), 0), views - 1);
+
 /**
  * The triangle of three neighbouring cells the direction `d` falls into, with its barycentric
  * weights. At a border the weight of the cell that changes is 0, so the blend is continuous.
@@ -87,8 +91,8 @@ const uv = new Vector2();
  */
 export function viewTriangle(views: number, d: Vector3): ViewTriangle {
   encodeView(d, uv);
-  const gx = (uv.x * 0.5 + 0.5) * (views - 1);
-  const gy = (uv.y * 0.5 + 0.5) * (views - 1);
+  const gx = ontoSheet(uv.x, views);
+  const gy = ontoSheet(uv.y, views);
   const i = Math.min(Math.floor(gx), views - 2);
   const j = Math.min(Math.floor(gy), views - 2);
   const fx = gx - i;
@@ -141,7 +145,8 @@ export const viewTriangleNode = (
   views: Node<'float'>,
   d: Node<'vec3'>,
 ): {cells: [Node<'vec2'>, Node<'vec2'>, Node<'vec2'>]; weights: Node<'vec3'>; record: Node<'float'>} => {
-  const g = mul(add(mul(encodeViewNode(d), 0.5), 0.5), sub(views, 1));
+  // held to the sheet, as ontoSheet() does
+  const g = clamp(mul(add(mul(encodeViewNode(d), 0.5), 0.5), sub(views, 1)), 0, sub(views, 1));
   const c = min(floor(g), sub(views, 2)) as unknown as Node<'vec2'>;
   const f = sub(g, c);
   const total = add(f.x, f.y);

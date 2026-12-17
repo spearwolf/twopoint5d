@@ -124,7 +124,8 @@ const constantNode = (value: number | readonly number[]): Node => {
  * A shader context for calling a stage outside a material: attributes and uniforms are plain
  * nodes, every sample reads a fresh texture and is recorded by name. An attribute or a uniform named
  * in `values` is a constant of that value — a number, or 2 to 4 of them —, for `evaluateNode()`, and
- * a sample of a texture named in `textures` reads that one.
+ * a sample of a texture named in `textures` reads that one, which also gives its size; any other
+ * texture is 4 × 4.
  */
 export function stubShaderContext(
   frame: SpriteFrameNodes = {texCoords: vec4(0, 0, 1, 1) as unknown as Node<'vec4'>},
@@ -148,7 +149,10 @@ export function stubShaderContext(
       sampled.push({name});
       return texture(textures[name] ?? new Texture(), uv) as unknown as Node<'vec4'>;
     },
-    textureSize: () => vec2(4, 4) as unknown as Node<'vec2'>,
+    textureSize: (name) => {
+      const {width, height} = (textures[name]?.image as {width: number; height: number} | undefined) ?? {width: 4, height: 4};
+      return vec2(width, height) as unknown as Node<'vec2'>;
+    },
     colorSpace: () => undefined,
   };
 }

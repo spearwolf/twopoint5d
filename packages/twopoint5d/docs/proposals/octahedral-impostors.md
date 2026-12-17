@@ -1,11 +1,12 @@
 # Proposal: octahedral impostors — a 3D object as one sprite, cut to its content
 
-Status: **phase A implemented** — the impostor with its bake, its blend and its light (§3.1 to §3.3
-without `ImpostorHull`, §4.1, §4.2, §4.4), documented in
+Status: **phase A implemented** — the impostor with its bake, its blend and its light (§3.1 to §3.3,
+§4.1, §4.2, §4.4), documented in
 ["Impostors: a 3D object as a sprite"](../sprites.md#impostors-a-3d-object-as-a-sprite) and held by the
 specs in `src/sprites/impostor/` and by
 [`sprites-impostor.test.js`](../../../twopoint5d-testing/test/sprites-impostor.test.js). Of phase B the
-bake works out the cuts (§4.3), and the sheet holds them; open is `ImpostorHull`, which draws by them.
+cut is built, the bake that works it out (§4.3) and `ImpostorHull` that draws by it (§2.3, §2.4); open is
+its measurement on the GPU, which sets the threshold of §2.4 and decides on the two savings of §4.4.
 Open as well: the shadow (§3.4) and the demo (§8, both phase C), and the cut of ordinary
 sprites (§3.5, phase D). It replaces the verdict "octahedral impostors: not
 recommended" of [`sprite-and-texture-roadmap.md`](sprite-and-texture-roadmap.md) §5; §2.5 says what
@@ -361,6 +362,16 @@ is clamped to the margin of the cell, or it would read the neighbour.
 Cells, weights, level, eye and yaw are the same for the whole sprite and travel `flat`. The three
 points and the vertex itself, which the fragment needs for its ray, are interpolated.
 
+The ray starts where the fragment lies on the quad, so the cut is made in the frame: the frame stage of
+`ImpostorHull` puts the moved vertex in the place of `impostor.quad`, and its local stage moves the vertex
+itself by the same node. The base keeps its even `uv`, the lines do not lie evenly any more, and far away
+all but one lie on the top. So a mesh stage that bends the sprite goes by the position of the vertex;
+`wave({weight: 'top'})`, which goes by the `uv`, does not fit.
+
+A direction on the horizon lies on the border of the sheet, and its sum may round past it, by one unit in
+the last place. It is held to the sheet: the square beyond has no triangle, and its `record` names the cut
+of another one or none, so that the sprite would vanish, seen from single sides at the horizon or below it.
+
 ### 4.3 The cut
 
 Plain TypeScript, no GPU. `cutHull.ts` cuts any mask into a strip and knows nothing of impostors (steps 4
@@ -436,6 +447,16 @@ centre to radius 1 and single points at radius 1 and 0.9: 120 or more for each n
   knows it to half a cell; carried just beyond the quad, it is left out, though its true place lies just
   inside, in the outermost 0.004 radii. It happened to one of 120 parts with 10 views and to one of 240 with
   13, and to none with 12.
+
+Drawn, the strip against the full square, on the three palms and the small tree of §4.4 at 12 × 128, from 8
+azimuths at 8 elevations from 3° to 90°, 6, 8 and 60 radii off, with sprites 256, 64, 40, 33, 31, 20 and 12
+pixels high: of 12.5 million pixels the mesh and the square both cover, none lies beyond the strip, with
+WebGPU on a GPU and with WebGL 2 in SwiftShader. Within it 41 and 973 of them are lost, and at least twice
+as many gained: the rasterizer snaps the corners of the strip to its grid, 1/16 of a pixel in SwiftShader,
+and single pixels at the edge of a frond fall to the other side of the alpha test. The strip takes 0.53 of
+the square, the rectangle below 32 pixels 0.70 to 0.72. A camera below the horizon is not what the cuts are
+made for, yet they hold there: 6, 8 and 20 radii off nothing lies beyond the strip down to −15°, from −20°
+5 of 0.9 million pixels, from −40° 73 of 0.67 million.
 
 Closer than 6 radii content may be cut off. The guide gives 6 radii as the nearest distance; closer than that
 is the place of the mesh.

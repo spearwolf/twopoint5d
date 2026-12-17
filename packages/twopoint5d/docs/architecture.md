@@ -321,9 +321,10 @@ kind — shadows, mirrors — go. The guide, with the rules of each feature fiel
 the earlier sprite classes, is [`docs/sprites.md`](./sprites.md).
 
 `sprites/impostor/` draws a 3D object as one sprite. `bakeImpostor()` renders the object from many
-directions into one target in a single render call and answers an `ImpostorSheet`, which owns the two
-textures — the colour, and the normal with the depth. `ImpostorSpriteKind` is a kind like any other on
-`gridBase({columns: 1, rows: 8})`; its features hand the pictures they blend from one to the next in
+directions into one target in a single render call and answers an `ImpostorSheet`, which owns the three
+textures — the colour, the normal with the depth, and the strips the sprites are cut to, worked out on
+the CPU from the second one. `ImpostorSpriteKind` is a kind like any other on `gridBase({columns: 1,
+rows: 8})`; its features hand the pictures they blend from one to the next in
 the frame, as `SpriteFrameNodes#impostor`, so each texture belongs to one feature. The map between a
 direction and its picture, `octahedron.ts`, is written once in TypeScript for the bake and once in TSL
 for the shader, and a spec holds the two to each other. The design is

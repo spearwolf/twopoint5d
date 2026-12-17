@@ -47,6 +47,7 @@ export {SpriteResources, type SpriteResourcesOptions, type SpriteUniformNode} fr
 export {type GridBase, gridBase, type GridBaseOptions, type GridBaseVO} from './GridBase.js';
 export {type BakeImpostorOptions, bakeImpostor} from './impostor/bakeImpostor.js';
 export {ImpostorColor} from './impostor/ImpostorColor.js';
+export {ImpostorHull} from './impostor/ImpostorHull.js';
 export {ImpostorLight, type ImpostorLightOptions, type ImpostorShade, impostorLight} from './impostor/ImpostorLight.js';
 export {ImpostorPlacement} from './impostor/ImpostorPlacement.js';
 export {ImpostorScale, type ImpostorScaleApi} from './impostor/ImpostorScale.js';

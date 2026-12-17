@@ -1,8 +1,8 @@
-import {Texture} from 'three/webgpu';
+import {DataTexture, Texture} from 'three/webgpu';
 import {describe, expect, test} from 'vitest';
 
 import {lookupsOf} from '../../testing/impostorFixtures.js';
-import {evaluateNode, nodesOf, samplesTexture, textureNodesOf} from '../../testing/spriteGraph.js';
+import {evaluateNode, nodesOf, samplesTexture} from '../../testing/spriteGraph.js';
 import {FeatureSpritesMaterial} from '../FeatureSprites/FeatureSpritesMaterial.js';
 import {gridBase} from '../GridBase.js';
 import {ImpostorSpriteKind} from './impostorKind.js';
@@ -17,6 +17,7 @@ describe('ImpostorSpriteKind', () => {
       'yaw',
       'impostorScale',
       'impostorView',
+      'impostorHull',
       'impostorSurface',
       'impostorPlacement',
       'impostorColor',
@@ -24,16 +25,17 @@ describe('ImpostorSpriteKind', () => {
     ]);
   });
 
-  test('builds a graph with all textures: six texels of the surface and three of the colour, lit', () => {
+  test('builds a graph with all textures: one texel of the cut, six of the surface and three of the colour, lit', () => {
     const impostorColor = new Texture();
     const impostorSurface = new Texture();
-    const material = new FeatureSpritesMaterial(ImpostorSpriteKind, {textures: {impostorColor, impostorSurface}});
+    const impostorHull = new DataTexture();
+    const material = new FeatureSpritesMaterial(ImpostorSpriteKind, {textures: {impostorColor, impostorSurface, impostorHull}});
 
     const textures = texturesOf(material);
     expect(textures.filter((value) => value === impostorSurface)).toHaveLength(6);
     expect(textures.filter((value) => value === impostorColor)).toHaveLength(3);
     expect(nodesOf(material.colorNode!).has(material.uniforms['impostorSun']!)).toBe(true);
-    expect(textureNodesOf(material.positionNode!)).toHaveLength(0);
+    expect(lookupsOf(material.positionNode!).map(({value}) => value)).toEqual([impostorHull]);
     material.dispose();
   });
 
@@ -54,15 +56,15 @@ describe('ImpostorSpriteKind', () => {
   });
 
   test('takes another sheet of the same kind without a rebuild', () => {
-    const before = {impostorColor: new Texture(), impostorSurface: new Texture()};
-    const after = {impostorColor: new Texture(), impostorSurface: new Texture()};
+    const makeTextures = () => ({impostorColor: new Texture(), impostorSurface: new Texture(), impostorHull: new DataTexture()});
+    const before = makeTextures();
+    const after = makeTextures();
     const material = new FeatureSpritesMaterial(ImpostorSpriteKind, {textures: before});
-    const {colorNode, version} = material;
+    const {colorNode, positionNode, version} = material;
 
-    material.setTexture('impostorColor', after.impostorColor);
-    material.setTexture('impostorSurface', after.impostorSurface);
+    for (const [name, texture] of Object.entries(after)) material.setTexture(name, texture);
 
-    expect([material.colorNode, material.version]).toEqual([colorNode, version]);
+    expect([material.colorNode, material.positionNode, material.version]).toEqual([colorNode, positionNode, version]);
     for (const texture of Object.values(before)) expect(samplesTexture(material.colorNode!, texture)).toBe(false);
     for (const texture of Object.values(after)) expect(samplesTexture(material.colorNode!, texture)).toBe(true);
     material.dispose();

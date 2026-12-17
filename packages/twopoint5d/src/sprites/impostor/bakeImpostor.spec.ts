@@ -6,6 +6,7 @@ import {
   BufferGeometry,
   Color,
   CustomBlending,
+  type DataTexture,
   DoubleSide,
   Float32BufferAttribute,
   FloatType,
@@ -636,7 +637,8 @@ describe('bakeImpostor()', () => {
     const expected = cutImpostorHulls(surface, 4, 32);
 
     for (const backend of [WEBGPU, WEBGL2]) {
-      const {hull} = await bakeImpostor(makeRenderer({backend, isCovered}).renderer, makeTips(), SMALL);
+      const sheet = await bakeImpostor(makeRenderer({backend, isCovered}).renderer, makeTips(), SMALL);
+      const hull = sheet.options.textures.impostorHull as DataTexture;
       expect(hull.image.data).toEqual(expected);
       expect([hull.image.width, hull.image.height]).toEqual([HULL_TEXELS, 18]);
       expect([hull.format, hull.type, hull.colorSpace]).toEqual([RGBAFormat, FloatType, NoColorSpace]);

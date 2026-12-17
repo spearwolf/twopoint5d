@@ -42,9 +42,9 @@ emission: emissionSource(frame, ctx.color) ─▶ emission stages ─▶ the emi
 | slot | per kind | built-in features |
 | --- | --- | --- |
 | `frame` | 0 or 1 | `AtlasFrame`, `AnimatedFrames`, `TableFrame`, `tableFrame()`, `ImpostorView` |
-| `frameStage` | any, by `order` | `Flip`, `ImpostorSurface` |
+| `frameStage` | any, by `order` | `Flip`, `ImpostorHull`, `ImpostorSurface` |
 | trim shift | built in, runs when the frame has trim margins | — |
-| `local` | any, by `order` | `Anchor`, `NineSlice`, `QuadSize`, `ImpostorScale`, `Shear`, `Rotation` |
+| `local` | any, by `order` | `Anchor`, `NineSlice`, `ImpostorHull`, `QuadSize`, `ImpostorScale`, `Shear`, `Rotation` |
 | `placement` | exactly 1 | `FlatPlacement`, `GroundPlacement`, `flatPlacement()`, `BillboardPlacement`, `AxisBillboardPlacement`, `axisBillboardPlacement()`, `SegmentPlacement`, `segmentPlacement()`, `ImpostorPlacement`; `LightFacingPlacement`, `MirroredBillboardPlacement` (passes) |
 | `mesh` | any, by `order` | `wave()`, `Visible`; `PlanarShadow`, `MirrorAtPlane` (passes) |
 | `uv` | any, by `order` | `NineSlice` |
@@ -59,8 +59,8 @@ The order bands `FrameOrder` (`Flip 100, Hull 200, Surface 300`), `LocalOrder`
 (`Palette 50, Tint 100, Light 120, Mask 150, Fade 200, Flash 300, Pass 1000`) and `EmissionOrder`
 (`Base 0, Pass 1000`) leave room for stages of your
 own. Two stages of one order run in the order of the feature list. No built-in feature sits in
-`FrameOrder.Hull` or `ColorOrder.Mask`. `FrameOrder.Hull` is the band of a frame stage that cuts the
-quad to the content of what it shows, `FrameOrder.Surface` that of one that works out, from the
+`ColorOrder.Mask`. `FrameOrder.Hull` is the band of a frame stage that cuts the quad to the content
+of what it shows, as `ImpostorHull` does, `FrameOrder.Surface` that of one that works out, from the
 depth and the normals of that content, where the image is read and how it lies to the light, as
 `ImpostorSurface` does. `ColorOrder.Light` is the band of a color stage that lights the sprite, as
 `ImpostorLight` does: after the tint, before a mask, a fade and a flash, which no light changes.
@@ -234,6 +234,7 @@ flags.dispose();
 | `Visible` | `visible` (static) | `visible` | mesh, `Hide` | shown, 1 |
 | `ImpostorScale` | `scale` (static); uniform `impostorSheet` (shared) | `scale` | local, `Scale` | 1 |
 | `ImpostorView` | — (uniforms `impostorSheet`, `impostorCenter` shared; requires `InstancePosition`, `Yaw`, `ImpostorScale`) | — | frame | — |
+| `ImpostorHull` | — (texture `impostorHull`; requires `ImpostorView`; base `gridBase({columns: 1, rows: 8})`) | — | frame stage, `Hull`, and local, `Slice` | — |
 | `ImpostorSurface` | — (texture `impostorSurface`; uniform `impostorSheet` shared) | — | frame stage, `Surface` | — |
 | `ImpostorPlacement` | — (uniform `impostorCenter` shared; requires `InstancePosition`, `Yaw`, `ImpostorScale`) | — | placement | — |
 | `ImpostorColor` | — (texture `impostorColor`; uniform `impostorSheet` shared) | — | color source | — |
@@ -2538,7 +2539,7 @@ A few dozen objects, or objects the camera walks right up to, are neither: draw 
 `bakeImpostor(renderer, object, options)` answers a promise of an `ImpostorSheet`. The renderer has
 to be initialized — after `await display.start()` or `await renderer.init()`. The object is framed by
 its bounding sphere: `sheet.center`, measured from the origin of the object, and `sheet.radius`. The
-square a sprite is drawn on is as wide as that sphere, times the `scale` of the sprite.
+square around a sprite is as wide as that sphere, times the `scale` of the sprite.
 
 | option | range | default | |
 | --- | --- | --- | --- |
@@ -2561,8 +2562,9 @@ between the three red dots sees the three red pictures blended.
 | 12 × 256 | 3072² | 5.5° / 12° | 101 MB | 629 MB |
 
 Memory is that of the GPU, for one object: a colour and a surface texture of four bytes a texel,
-with mipmaps. The bake draws into buffers of four samples a pixel — two of colour, one of depth —
-and frees them before it answers. Bake one object after the other, not all at once.
+with mipmaps; what the sprites are cut by adds less than 0.2 MB. The bake draws into buffers of four
+samples a pixel — two of colour, one of depth — and frees them before it answers. Bake one object
+after the other, not all at once.
 
 What is baked:
 
@@ -2589,6 +2591,7 @@ lists the same features and adds others:
 | `InstancePosition`, `Yaw` | where the object stands, and its turn about +Y |
 | `ImpostorScale` | `scale` of the sprite handle, 1 for a new sprite, 0 draws nothing |
 | `ImpostorView` | picks the three pictures nearest to the direction of the camera, and how much each counts |
+| `ImpostorHull` | cuts the sprite to what those pictures show; texture `impostorHull` |
 | `ImpostorSurface` | finds the point of the object a pixel shows, so that all three pictures are read at that point, and its normal; texture `impostorSurface` |
 | `ImpostorPlacement` | turns the sprite to the camera, about the middle of the object |
 | `ImpostorColor` | blends the three pictures; texture `impostorColor` |
@@ -2604,6 +2607,7 @@ import {
   defineSprite,
   gridBase,
   ImpostorColor,
+  ImpostorHull,
   ImpostorPlacement,
   ImpostorScale,
   ImpostorSurface,
@@ -2633,6 +2637,7 @@ export const PaintedPalm = defineSprite({
     Yaw,
     ImpostorScale,
     ImpostorView,
+    ImpostorHull,
     ImpostorSurface,
     ImpostorPlacement,
     ImpostorColor,
@@ -2643,16 +2648,25 @@ export const PaintedPalm = defineSprite({
 });
 ```
 
+- **The sprite is a strip, not a square.** Most of the square around a tree is empty, and every pixel of
+  it would run the shader for nothing. `ImpostorHull` draws eight bands one above the other instead, each
+  about as wide as the object is there, seen from where the camera is. For a palm they cover between 0.45
+  and 0.6 of the square, so about half of the work is saved, and the picture is the same. There is nothing
+  to set. A sprite less than 32 pixels high on the screen is drawn as one rectangle around the object.
+- Without `ImpostorHull`, or while its texture is unset, the sprite is the full square: the same picture at
+  the full price. A kind that leaves the feature out may sit on `QuadBase`, and takes no texture for it:
+  hand in `impostorColor` and `impostorSurface` out of `sheet.options.textures`.
+- `ImpostorHull` refuses every other base than `gridBase({columns: 1, rows: 8})`, and the features that
+  would pull the sprite away from its pictures: `QuadSize`, `Shear`, `Rotation`, `Anchor`, `Flip` and
+  `NineSlice`. `defineSprite()` throws then and names what to do instead: size the sprite with `scale`,
+  turn it with `yaw`, move it with its `position`.
 - `Tint` colours the object before the light falls on it, `Flash` mixes its colour in after it.
 - Without `ImpostorSurface`, or while its texture is unset, the three pictures are blended without
   depth, so that thin parts go missing, and the sprite is drawn unlit. Nothing says so.
-- `QuadSize`, `Shear`, `Rotation` and `Anchor` have no place in such a kind, though `defineSprite()`
-  takes them: they stretch, turn or shift the square, and the pictures with it. With `QuadSize` a new
-  sprite is 0 × 0 and draws nothing. `NineSlice` is refused: it needs a base of 3 × 3 cells.
-- `Flip` is taken and has no effect. What tells the copies of one object apart is their `yaw`, their
-  `scale` and a `Tint`.
-- The eight rows of the base are there for a mesh stage of your own that bends the sprite. Without
-  one, `QuadBase` draws the same picture.
+- What tells the copies of one object apart is their `yaw`, their `scale` and a `Tint`.
+- A mesh stage of your own that bends the sprite moves the lines between the bands. They lie where the
+  object is, not evenly, so take the height of a vertex from its position, never from its `uv`:
+  `wave({weight: 'top'})` goes by the `uv` and does not fit, `wave({weight: 'uniform'})` does.
 - It works under a perspective and an orthographic camera, and in a mesh that is moved, turned and
   scaled evenly on all axes.
 - `SpritePicker` hits what the sprite shows, the trunk and not the empty corner beside it.
@@ -2758,8 +2772,8 @@ export function plantForest(sheet: ImpostorSheet, places: readonly Vector3[], pa
 
 - **Not close up.** Keep the camera 6 radii or more away from the middle of an object, a radius being
   `sheet.radius` times the `scale` of the sprite. The pictures were taken from far away. The nearer
-  the camera, the less its perspective fits them, and the more of the outline falls beyond the square
-  the sprite is drawn on. Nearer than that is the place of the mesh: hide the sprite with `Visible`
+  the camera, the less its perspective fits them, and the more of the outline falls beyond the strip
+  the sprite is cut to. Nearer than that is the place of the mesh: hide the sprite with `Visible`
   in a kind of your own.
 - **From above only.** There are no pictures from below the horizon. A camera below an object sees
   it as from the horizon.
@@ -2769,8 +2783,8 @@ export function plantForest(sheet: ImpostorSheet, places: readonly Vector3[], pa
   all.
 - **Flat for the depth test.** The sprite is a card through the middle of the object. Two crowns
   that touch meet in a straight line, and what stands inside a crown is in front of it or behind it.
-- **The whole square costs.** Every pixel of the square of a sprite runs the shader, with nine
-  texture reads, the empty ones beside a trunk included.
+- **Empty pixels cost, fewer of them.** Every pixel of the strip a sprite is cut to runs the shader, with
+  nine texture reads, the ones the object leaves open between its fronds included.
 - **No ready-made pass fits.** `ShadowPass` turns the sprite to the light but shows the pictures the
   camera sees, so the outline of the shadow changes with the view; and it lays the middle of the
   shadow where the origin of the object stands, so that a palm with its origin at its foot throws
@@ -2785,8 +2799,8 @@ export function plantForest(sheet: ImpostorSheet, places: readonly Vector3[], pa
 
 ### Who disposes an impostor
 
-The sheet is yours. `sheet.dispose()` releases its two textures; `FeatureSprites` and
-`FeatureSpritesMaterial` release neither. Dispose the sprites first, then the sheet. Afterwards
+The sheet is yours. `sheet.dispose()` releases its three textures; `FeatureSprites` and
+`FeatureSpritesMaterial` release none of them. Dispose the sprites first, then the sheet. Afterwards
 `sheet.options` throws, while `views`, `cellSize`, `center` and `radius` answer what they held. A
 bake that fails leaves nothing behind, and the renderer is as it was before the call.
 

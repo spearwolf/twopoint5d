@@ -126,6 +126,24 @@ describe('the hemi-octahedral map', () => {
     }
   });
 
+  // on the two edges of the sheet that start at cell (0, 0), x / size + z / size rounds to less than −1 for some
+  test('a direction at the horizon stays on the sheet, however its sum rounds', () => {
+    const views = 12;
+    const d = new Vector3();
+    const uv = new Vector2();
+    let beyond = 0;
+    for (let k = 0; k < 360; k++) {
+      d.set(Math.sin(k), 0, Math.cos(k));
+      encodeView(d, uv);
+      if (Math.min(uv.x, uv.y) < -1) beyond++;
+      const {i, j, upper, weights} = viewTriangle(views, d);
+      expect(Math.min(i, j, ...weights), `the cell and the weights at ${k}`).toBeGreaterThanOrEqual(0);
+      const node = viewTriangleNode(float(views) as unknown as Node<'float'>, v3(d));
+      expect(evaluateNode(node.record), `the record at ${k}`).toBe(triangleIndex(views, i, j, upper));
+    }
+    expect(beyond, 'directions the rounding takes off the sheet').toBeGreaterThan(0);
+  });
+
   test('the basis is orthonormal and right-handed', () => {
     const right = new Vector3();
     const up = new Vector3();

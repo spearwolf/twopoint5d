@@ -8,6 +8,7 @@ import {
   FeatureSprites,
   gridBase,
   ImpostorColor,
+  ImpostorHull,
   ImpostorPlacement,
   ImpostorScale,
   ImpostorSpriteKind,
@@ -93,6 +94,12 @@ const DIRECTIONS = /** @type {const} */ ([
 // the colour as it is in the sheet: what a case says about the pictures, no light blurs
 const UnlitKind = makeKind(impostorLight({shade: (albedo) => albedo}));
 
+// no colour, so flat grey on every pixel the strip covers, also where it shows nothing
+const PaintedKind = defineSprite({
+  base: gridBase({columns: 1, rows: 8}),
+  features: [InstancePosition, Yaw, ImpostorScale, ImpostorView, ImpostorHull, ImpostorPlacement],
+});
+
 // the normal as a colour, which a target without a colour space stores as it is
 const NormalKind = makeKind(impostorLight({shade: (_albedo, normal) => add(mul(normal, 0.5), 0.5)}));
 
@@ -104,7 +111,17 @@ const NormalKind = makeKind(impostorLight({shade: (_albedo, normal) => add(mul(n
 function makeKind(light) {
   return defineSprite({
     base: gridBase({columns: 1, rows: 8}),
-    features: [InstancePosition, Yaw, ImpostorScale, ImpostorView, ImpostorSurface, ImpostorPlacement, ImpostorColor, light],
+    features: [
+      InstancePosition,
+      Yaw,
+      ImpostorScale,
+      ImpostorView,
+      ImpostorHull,
+      ImpostorSurface,
+      ImpostorPlacement,
+      ImpostorColor,
+      light,
+    ],
   });
 }
 
@@ -354,6 +371,120 @@ describe('sprites — octahedral impostors', function () {
     expect(seen, `${what}: the sides that face the camera`).to.be.above(0);
     return pixels;
   }
+
+  /** A sprite of `sheet` that paints every pixel it covers. @param {ImpostorSheet} sheet */
+  function makePainted(sheet) {
+    const {uniforms, textures} = sheet.options;
+    const options = {capacity: 1, uniforms, textures: {impostorHull: textures.impostorHull}};
+    const painted = keep(new FeatureSprites(PaintedKind, options));
+    spawnSprite(painted);
+    painted.update();
+    return painted;
+  }
+
+  /**
+   * What the cut takes from the sprite of the tree, summed over `directions`: the strip against the full
+   * square, both `height` pixels high.
+   *
+   * - `covered`: the pixels the mesh covers and the square shows
+   * - `lost`: those of them the strip does not show
+   * - `outside`: those of the lost ones that lie beyond the strip
+   * - `differing`: all pixels that are not the same
+   *
+   * Within the strip a few pixels at the edges of the fronds differ, lost and gained alike: the rasterizer
+   * snaps the corners of the strip to a grid, of 16 steps a pixel in SwiftShader, so the same pixel reads
+   * the sheet a hair aside of where it does on the square, and the alpha test decides the other way.
+   *
+   * @param {number} height
+   * @param {readonly (readonly [number, number])[]} [directions]
+   */
+  async function compareWithSquare(height, directions = DIRECTIONS) {
+    const size = Math.max(height, 64);
+    const into = keep(new RenderTarget(size, size));
+    const strip = makeImpostor(UnlitKind, treeSheet).sprites;
+    const painted = makePainted(treeSheet);
+    const square = makeImpostor(UnlitKind, treeSheet).sprites;
+    square.setTexture('impostorHull', undefined);
+    const fov = MathUtils.radToDeg(2 * Math.atan(size / (8 * height)));
+    const sum = {covered: 0, lost: 0, outside: 0, differing: 0};
+    for (const [azimuth, elevation] of directions) {
+      const camera = cameraFrom(directionOf(azimuth, elevation), treeSheet, {fov});
+      const mesh = await draw(tree, camera, into);
+      const full = await draw(square, camera, into);
+      const cut = await draw(strip, camera, into);
+      const reached = await draw(painted, camera, into);
+      for (let i = 0; i < mesh.length; i += 4) {
+        if (!isLitAt(mesh, i) || !isLitAt(full, i)) continue;
+        sum.covered++;
+        if (isLitAt(cut, i)) continue;
+        sum.lost++;
+        if (!isLitAt(reached, i)) sum.outside++;
+      }
+      sum.differing += diffPixels(full, cut).differing;
+    }
+    return sum;
+  }
+
+  it('the cut changes no pixel', async () => {
+    for (const height of [256, 64]) {
+      const {covered, lost, outside, differing} = await compareWithSquare(height);
+      const what = `${height} pixels high`;
+      expect(outside, `${what}: pixels of the mesh beyond the strip`).to.equal(0);
+      expect(lost / covered, `${what}: the share of the mesh lost within it`).to.be.below(0.001);
+      expect(differing / covered, `${what}: the share that differs at all`).to.be.below(0.002);
+    }
+  });
+
+  it('nor does the far cut', async () => {
+    for (const height of [40, 33, 31, 12]) {
+      const {covered, lost, differing} = await compareWithSquare(height);
+      const what = `${height} pixels high`;
+      expect(lost / covered, `${what}: the share of the mesh that is lost`).to.be.at.most(0.01);
+      expect(differing / covered, `${what}: the share that differs at all`).to.be.below(0.04);
+    }
+  });
+
+  // an eye down there is taken at the horizon: the border of the sheet, beyond which no cut lies
+  it('from below the horizon the cut takes nothing away either, whatever the side', async () => {
+    const directions = Array.from({length: 36}, (_, k) => /** @type {const} */ ([10 * k + 3, k % 2 === 0 ? -3 : -12]));
+    const {covered, lost, outside} = await compareWithSquare(64, directions);
+    expect(outside, 'pixels of the mesh beyond the strip').to.equal(0);
+    expect(lost / covered, 'the share of the mesh lost within it').to.be.at.most(0.01);
+  });
+
+  it('the strip is watertight', async () => {
+    const painted = makePainted(boxSheet);
+    for (const radii of [6, 9, 20, 45]) {
+      for (const [azimuth, elevation] of DIRECTIONS) {
+        const camera = cameraFrom(directionOf(azimuth, elevation), boxSheet, {radii, fov: 19});
+        // so that the lines between the bands cross the rows of pixels
+        camera.rotateZ(MathUtils.degToRad(17));
+        const mesh = await draw(box, camera);
+        const pixels = await draw(painted, camera);
+        let holes = 0;
+        for (let i = 0; i < mesh.length; i += 4) if (isLitAt(mesh, i) && !isLitAt(pixels, i)) holes++;
+        const what = `${radii} radii off at ${azimuth}°, ${elevation}° up`;
+        expect(countLit(mesh), `${what}: pixels of the box`).to.be.above(100);
+        expect(holes, `${what}: holes`).to.equal(0);
+      }
+    }
+  });
+
+  it('the strip covers at most 0.55 of the square', async () => {
+    const strip = makePainted(treeSheet);
+    const square = makePainted(treeSheet);
+    square.setTexture('impostorHull', undefined);
+    let cut = 0;
+    let full = 0;
+    for (const [azimuth, elevation] of DIRECTIONS) {
+      const camera = cameraFrom(directionOf(azimuth, elevation), treeSheet);
+      cut += countLit(await draw(strip, camera));
+      full += countLit(await draw(square, camera));
+    }
+    // the square fills 0.89 of the width of the target
+    expect(full / (DIRECTIONS.length * SIZE * SIZE), 'the square on the target').to.be.closeTo(0.79, 0.01);
+    expect(cut / full, 'the strip as a share of the square').to.be.within(0.3, 0.55);
+  });
 
   it('shows the face the camera looks at', async () => {
     const {sprites} = makeImpostor(UnlitKind, boxSheet);

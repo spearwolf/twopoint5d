@@ -242,8 +242,9 @@ export function defineFeature<Api extends object = object>(feature: SpriteFeatur
 }
 
 /**
- * The order bands of the local stages; the gaps take stages of your own. `Slice` moves the inner grid
- * lines of a nine-slice, in the unit quad before `Scale`.
+ * The order bands of the local stages; the gaps take stages of your own. `Slice` moves the grid lines of
+ * the base — the inner ones of a nine-slice, those of an impostor to its cut —, in the unit quad before
+ * `Scale`.
  */
 export const LocalOrder = Object.freeze({Anchor: 100, Flip: 150, Slice: 175, Scale: 200, Shear: 300, Rotate: 400} as const);
 
