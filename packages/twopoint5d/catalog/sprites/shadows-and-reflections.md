@@ -85,7 +85,8 @@ draw call, and the shadow of an animated sprite shows the frame the sprite shows
 - A kind of segments under `ShadowPass` or `BillboardReflectionPass`: both refuse it —
   `SegmentShadowPass` and `ReflectionPass` draw it.
 - [Impostors](impostors.md): a pass shows the pictures the camera sees, so the outline of the shadow
-  or the mirror image is not the one of the object.
+  or the mirror image is not the one of the object — a soft dark spot on the ground under each
+  ([Flat sprites and billboards](flat-sprites-and-billboards.md)).
 
 ## Saves you from
 

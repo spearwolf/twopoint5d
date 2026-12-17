@@ -2495,7 +2495,8 @@ grove.setUniform('impostorSunColor', 1, 0.8, 0.5);
 
 display.onRenderFrame(({now}) => {
   const angle = now * 0.1;
-  camera.position.set(Math.sin(angle) * 480, 130 - Math.cos(now * 0.2) * 100, Math.cos(angle) * 480);
+  // 160 off the nearest palm: on a screen 1080 pixels high none is drawn larger than its pictures are
+  camera.position.set(Math.sin(angle) * 560, 130 - Math.cos(now * 0.2) * 100, Math.cos(angle) * 560);
   camera.lookAt(0, 0, 0);
   grove.update();
 });
@@ -2505,7 +2506,7 @@ display.onRenderFrame(({now}) => {
   0)` stands on its `position`. A sprite of `scale` 1 is as large as the object; `scale` is one
   number, the same for every axis.
 - **`yaw`** turns the palm about +Y, its light included, so that 5 000 copies of one palm do not
-  look like it. There is no other turn: a sprite stands upright in its mesh.
+  look alike. There is no other turn: a sprite stands upright in its mesh.
 - **`yaw` and `scale` are static**, `position` is dynamic unless `attributeUsage` says otherwise, as
   here (see "Uploads: static and dynamic attributes").
 - **Set uniforms with `setUniform()` or `bindUniform()`**, not through the options: `sheet.options`
@@ -2535,12 +2536,14 @@ A few dozen objects, or objects the camera walks right up to, are neither: draw 
 ### Baking: the options and what they cost
 
 `bakeImpostor(renderer, object, options)` answers a promise of an `ImpostorSheet`. The renderer has
-to be initialized — after `await display.start()` or `await renderer.init()`.
+to be initialized — after `await display.start()` or `await renderer.init()`. The object is framed by
+its bounding sphere: `sheet.center`, measured from the origin of the object, and `sheet.radius`. The
+square a sprite is drawn on is as wide as that sphere, times the `scale` of the sprite.
 
 | option | range | default | |
 | --- | --- | --- | --- |
 | `views` | a whole number from 4 to 24 | 12 | pictures along each side of the sheet, so `views × views` in all. More of them lie closer together, and the sprite gets sharper between two of them |
-| `cellSize` | a power of 2 from 32 to 512 | 128 | texels along each side of one picture. The object is sharp as long as the square around it is no higher on the screen than 15/16 of that, in device pixels: 120 for 128 |
+| `cellSize` | a power of 2 from 32 to 512 | 128 | texels along each side of one picture. The object is sharp as long as its square is no higher on the screen than 15/16 of that, in device pixels: 120 for 128 |
 
 ![Left the upper half of the sphere around an object with a dot for every picture, right the sheet
 with a cell for every picture. The pictures taken from the horizon are the border of the sheet, the
@@ -2641,8 +2644,13 @@ export const PaintedPalm = defineSprite({
 ```
 
 - `Tint` colours the object before the light falls on it, `Flash` mixes its colour in after it.
-- `QuadSize`, `Shear`, `Rotation`, `Anchor` and `NineSlice` have no place in such a kind: they pull
-  the sprite out of the shape its pictures are worked out for. Nothing refuses them.
+- Without `ImpostorSurface`, or while its texture is unset, the three pictures are blended without
+  depth, so that thin parts go missing, and the sprite is drawn unlit. Nothing says so.
+- `QuadSize`, `Shear`, `Rotation` and `Anchor` have no place in such a kind, though `defineSprite()`
+  takes them: they stretch, turn or shift the square, and the pictures with it. With `QuadSize` a new
+  sprite is 0 × 0 and draws nothing. `NineSlice` is refused: it needs a base of 3 × 3 cells.
+- `Flip` is taken and has no effect. What tells the copies of one object apart is their `yaw`, their
+  `scale` and a `Tint`.
 - The eight rows of the base are there for a mesh stage of your own that bends the sprite. Without
   one, `QuadBase` draws the same picture.
 - It works under a perspective and an orthographic camera, and in a mesh that is moved, turned and
@@ -2748,26 +2756,30 @@ export function plantForest(sheet: ImpostorSheet, places: readonly Vector3[], pa
 
 ### The limits of an impostor
 
-- **Not close up.** Keep the camera 6 radii or more away from the middle of an object;
-  `sheet.radius` is the radius, times the `scale` of the sprite. The pictures were taken from far
-  away. The nearer the camera, the less its perspective fits them, and the more of the outline falls
-  beyond the square the sprite is drawn on. Nearer than that is the place of the mesh: hide the
-  sprite with `Visible` in a kind of your own.
+- **Not close up.** Keep the camera 6 radii or more away from the middle of an object, a radius being
+  `sheet.radius` times the `scale` of the sprite. The pictures were taken from far away. The nearer
+  the camera, the less its perspective fits them, and the more of the outline falls beyond the square
+  the sprite is drawn on. Nearer than that is the place of the mesh: hide the sprite with `Visible`
+  in a kind of your own.
 - **From above only.** There are no pictures from below the horizon. A camera below an object sees
   it as from the horizon.
 - **Opaque.** A pixel is drawn or not, and depth is written, so that a forest needs no sorting. A
-  `Fade` in a kind of your own switches the sprite off in place of fading it: above the alpha test,
-  0.5, it is drawn in full, at 0.5 and below not at all.
+  `Fade` and the alpha of a `Tint` in a kind of your own switch the sprite off in place of fading it:
+  as long as their product is above the alpha test, 0.5, it is drawn in full, at 0.5 and below not at
+  all.
 - **Flat for the depth test.** The sprite is a card through the middle of the object. Two crowns
   that touch meet in a straight line, and what stands inside a crown is in front of it or behind it.
-- **The whole square costs.** Every pixel of the square around the object runs the shader, with nine
+- **The whole square costs.** Every pixel of the square of a sprite runs the shader, with nine
   texture reads, the empty ones beside a trunk included.
 - **No ready-made pass fits.** `ShadowPass` turns the sprite to the light but shows the pictures the
   camera sees, so the outline of the shadow changes with the view; and it lays the middle of the
   shadow where the origin of the object stands, so that a palm with its origin at its foot throws
-  half of its shadow towards the sun. `ReflectionPass` mirrors the sprite as the camera sees it,
-  thinner the higher the camera stands. Where a shadow has to ground the objects, lay a soft dark
-  spot under each, a `FeatureSprites` of its own with `GroundPlacement`.
+  half of its shadow towards the sun. `ReflectionPass` mirrors the sprite as it faces the camera: over
+  a mirror on the ground the image gets thinner up to a camera 45° above it, is edge on there, and
+  shows its back beyond. `BillboardReflectionPass` keeps the image as large as the sprite, but lays
+  its middle where the origin of the object is mirrored, so that the image of the palm reaches up
+  over its trunk. Where a shadow has to ground the objects, lay a soft dark spot under each, a
+  `FeatureSprites` of its own with `GroundPlacement`.
 - **No error for a lack of memory.** A sheet the GPU has no memory for stays empty, and the bake
   answers as if all were well. Compare the table above with the devices you draw on.
 
@@ -3248,7 +3260,7 @@ Which pass suits which placement:
 | `BillboardPlacement` | `ShadowPass` | `BillboardReflectionPass` |
 | `AxisBillboardPlacement`, `axisBillboardPlacement()` | `ShadowPass` | `ReflectionPass` |
 | `SegmentPlacement`, `segmentPlacement()` | `SegmentShadowPass` — the segment projected as it lies; `ShadowPass` refuses the kind | `ReflectionPass` for `'plane'`; facing the camera, the mirrored ribbon thins out towards a camera 45° above the mirror; `BillboardReflectionPass` refuses the kind |
-| `ImpostorPlacement` | none fits, see [the limits of an impostor](#the-limits-of-an-impostor) | none fits |
+| `ImpostorPlacement` | none fits, see [the limits of an impostor](#the-limits-of-an-impostor) | none fits: `ReflectionPass` thins the image out towards a camera 45° above the mirror, `BillboardReflectionPass` lays its middle where the origin of the object is mirrored |
 
 `ShadowPass` turns every sprite to the light, whatever its placement, so an axis billboard throws
 the shadow a flat or a spherical one throws. An axis billboard stands along its axis, so in a mirror

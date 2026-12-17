@@ -93,9 +93,10 @@ class QuadBasePrototype {
 }
 
 /**
- * The quad the presets are drawn from, and every kind whose sprites need not bend: four vertices with `position` and `uv`, two
- * triangles, and a `make(halfWidth, halfHeight, xOffset, yOffset)` that lays them out. Frozen all
- * the way down, its description and the prototype of its base vertex included.
+ * The quad the presets are drawn from: four vertices with `position` and `uv`, two triangles, and a
+ * `make(halfWidth, halfHeight, xOffset, yOffset)` that lays them out. A kind whose stages move grid
+ * lines or bend the sprite takes `gridBase()` instead. Frozen all the way down, its description and
+ * the prototype of its base vertex included.
  */
 export const QuadBase: SpriteBase<QuadBaseArgs> = deepFreeze({
   name: 'quad',
