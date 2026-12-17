@@ -26,8 +26,8 @@ the same bytes, and their sections say by how much.
 
 Requirements: Node (the repo's), `sharp` (a devDependency of the lookbook) to decode the
 committed raw images and to resize, and for `boomer-shooter-corridor`, `stage-masks` (its
-`matte-3d` and `portal`), `camera-rig-two-rooms`, `camera-rig-into-the-map`, `stage-art-machine`, `stage-art-depth`, `stage-art-layer-files`, `particles`, `pick-targets` and `emissive-maze` Blender on the PATH (tested with 5.2 LTS and 5.3, falls
-back to `/usr/bin/blender`), run headless with `-b --factory-startup`; for `stage-art-aseprite`,
+`matte-3d` and `portal`), `camera-rig-two-rooms`, `camera-rig-into-the-map`, `stage-art-machine`, `stage-art-depth`, `stage-art-layer-files`, `particles`, `pick-targets`, `emissive-maze` and `palm-grove` Blender on the PATH (tested with 5.2 LTS and 5.3 —
+`palm-grove` with 5.3 alone —, falls back to `/usr/bin/blender`), run headless with `-b --factory-startup`; for `stage-art-aseprite`,
 `stage-art-depth` and `landing` Aseprite — the binary `ASEPRITE` names, else `aseprite` on the PATH (tested with 1.3.17.2), run
 headless with `-b`. No
 network, no ComfyUI: images painted with ComfyUI are curated sources committed under
@@ -1216,6 +1216,53 @@ and shows the figure as the camera of the render saw it. The runner stands 1.85 
 | frame | size | what |
 | --- | --- | --- |
 | `spark` | 32 × 32 | a white core in a soft white halo, made for an additive blend and a `tint`; the emission ramp of a def colours its glow |
+
+## palm-grove
+
+The palms of the demo `palm-grove`, from `palm-grove/generate.mjs`, `paint.mjs` and
+`blender_palms.py`: three date palms, painted and modelled by code, made to be drawn as meshes up close
+and as octahedral impostors (`bakeImpostor()`) farther off.
+
+`paint.mjs` paints every leaflet, date and scale of bark as a brush stroke with bristles of its own, at
+twice the size, scaled down. `blender_palms.py` winds the trunks as a lattice of rhombs, the stumps of
+old leaves, each a low pyramid, and sets the fronds in the spiral of the plant, each a strip along an
+arched rib, folded into a shallow V. Nothing is rendered and nothing baked: the colour carries no sun and
+no cast shadow, only what belongs to the plant, a dark heart, darker lower ranks and darker lower faces.
+Both scripts are seeded, and the file comes out the same byte for byte on every run (compared over two
+runs with Blender 5.3.1). The textures and the `.glb` land in `palm-grove/.render-cache/` (ignored by git),
+and `--skip-render` reuses them. The generator checks the nodes, their feet and triangles, the materials
+and the size of the file.
+
+| file | size | what |
+| --- | --- | --- |
+| `palms.glb` | about 1.2 MB | three meshes, three materials, two WebP textures (`EXT_texture_webp`, required) |
+
+Units are metres, y up. The top-level nodes are found by their names
+(`gltf.scene.getObjectByName()`), each unturned and unscaled, its foot at its own origin at y = 0 — all
+three stand in the same place, so a page shows one at a time or moves them:
+
+| node | triangles | width × height × depth | bounding radius | what |
+| --- | --- | --- | --- | --- |
+| `palm_tall` | 4864 | 7.0 × 11.1 × 7.0 | 5.7 | a slender trunk of 8 m, a round crown of 78 fronds, eight dry ones hanging, six bunches of dates |
+| `palm_young` | 4384 | 4.8 × 2.8 × 4.8 | 2.7 | squat, a crown of 78 fronds almost from the ground, the lowest on the sand, two suckers |
+| `palm_pair` | 4968 | 9.3 × 9.3 × 6.6 | 5.8 | two trunks of 6.9 m and 4.7 m leaning apart out of one root, crowns of 40 and 34 fronds, dates on the taller |
+
+The bounding radius is that of `ImpostorSheet#radius`. Every primitive has normals, one UV set and a
+vertex colour that multiplies the texture.
+
+| material | `alphaMode` | sides | what |
+| --- | --- | --- | --- |
+| `fronds` | `MASK`, cutoff 0.4 | double | the hanging and the dry fronds, the suckers, the dates: one strip for both faces |
+| `fronds_faced` | `MASK`, cutoff 0.4 | front | the upper fronds, which show a camera beside the palm their lower faces: two strips in the same place, wound against each other, the lower one darker and with normals of its own. Draw it single-sided, or the two fight for the depth |
+| `bark` | opaque | front | the trunks |
+
+The normals of a frond are those of its rib, turned partly towards the outside of the crown, so the
+crown takes the light as one round body.
+
+| texture | size | what |
+| --- | --- | --- |
+| `fronds` | 2048 × 2048 | rows of 512: a full green frond, one with gaps, a dry one, and in the last row a bunch of dates and the spear of unopened leaves, 1024 wide each. Stalk on the left, tip on the right. The clear pixels keep the colour of the leaves, so the mipmaps do not darken the edges |
+| `bark` | 1024 × 512 | eight scales of 256 × 256: six old ones and, last in the second row, two young ones for the neck of the trunk |
 
 ## landing
 
