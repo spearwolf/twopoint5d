@@ -1,4 +1,4 @@
-import {attribute, texture, uniform, vec2, vec4} from 'three/tsl';
+import {attribute, float, texture, uniform, vec2, vec3, vec4} from 'three/tsl';
 import type {Node, NodeBuilder, OperatorNode, TextureNode, VarNode} from 'three/webgpu';
 import {AttributeNode, Texture} from 'three/webgpu';
 
@@ -114,21 +114,31 @@ export const textureBasesOf = (root: Node): Set<TextureNode> => new Set(textureN
 /** Whether the graph below `root` samples `value`. */
 export const samplesTexture = (root: Node, value: Texture): boolean => textureNodesOf(root).some((node) => node.value === value);
 
+const constantNode = (value: number | readonly number[]): Node => {
+  if (typeof value === 'number') return float(value) as unknown as Node;
+  const [x, y, z, w] = value as [number, number, number, number];
+  return (value.length === 2 ? vec2(x, y) : value.length === 3 ? vec3(x, y, z) : vec4(x, y, z, w)) as unknown as Node;
+};
+
 /**
  * A shader context for calling a stage outside a material: attributes and uniforms are plain
- * nodes, every sample reads a fresh texture and is recorded by name.
+ * nodes, every sample reads a fresh texture and is recorded by name. An attribute or a uniform named
+ * in `values` is a constant of that value — a number, or 2 to 4 of them —, for `evaluateNode()`.
  */
 export function stubShaderContext(
   frame: SpriteFrameNodes = {texCoords: vec4(0, 0, 1, 1) as unknown as Node<'vec4'>},
+  values: Readonly<Record<string, number | readonly number[]>> = {},
 ): SpriteShaderContext & {readonly sampled: {name: string}[]} {
   const sampled: {name: string}[] = [];
   const uniforms = new Map<string, Node>();
+  const constants = new Map(Object.entries(values).map(([name, value]) => [name, constantNode(value)]));
   return {
     frame,
     uv: attribute('uv') as unknown as Node<'vec2'>,
     sampled,
-    attribute: <T extends string>(name: string) => attribute(name) as unknown as Node<T>,
+    attribute: <T extends string>(name: string) => (constants.get(name) ?? attribute(name)) as unknown as Node<T>,
     uniform: <T extends string>(name: string) => {
+      if (constants.has(name)) return constants.get(name) as unknown as Node<T>;
       if (!uniforms.has(name)) uniforms.set(name, uniform(0) as unknown as Node);
       return uniforms.get(name) as unknown as Node<T>;
     },
@@ -154,6 +164,7 @@ interface EvaluableNode {
   readonly isSplitNode?: boolean;
   readonly isOperatorNode?: boolean;
   readonly isMathNode?: boolean;
+  readonly isArrayElementNode?: boolean;
   readonly node?: Node;
   readonly value?: number | {toArray(): number[]};
   readonly components?: string;
@@ -165,6 +176,7 @@ interface EvaluableNode {
   readonly condNode?: Node;
   readonly ifNode?: Node;
   readonly elseNode?: Node;
+  readonly indexNode?: Node;
   /** The parts of a JoinNode — `vec3(x, y, z)` built from nodes. */
   readonly nodes?: readonly Node[];
   /** The type a ConvertNode — `toInt()`, `toFloat()` — converts its node to. */
@@ -184,6 +196,12 @@ const dotOf = (a: EvaluatedValue, b: EvaluatedValue): number => {
   const product = zip(a, b, (x, y) => x * y);
   return typeof product === 'number' ? product : product.reduce((sum, x) => sum + x, 0);
 };
+
+// three keeps a matrix column by column, as a mat4 uniform answers it
+const columnOf = (matrix: EvaluatedValue, column: number): number[] => (matrix as number[]).slice(column * 4, column * 4 + 4);
+
+const isMatrixTimesVector = (a: EvaluatedValue, b: EvaluatedValue): boolean =>
+  typeof a !== 'number' && typeof b !== 'number' && a.length === 16 && b.length === 4;
 
 const OPERATORS: Readonly<Record<string, (x: number, y: number) => number>> = {
   '+': (x, y) => x + y,
@@ -213,10 +231,11 @@ const roundHalfToEven = (x: number): number => {
 
 /**
  * Works out the value of a graph of constants and uniforms on the cpu: the arithmetic operators,
- * `%`, `<`, `select()`, swizzles, vectors joined from parts, varyings, the conversions to int, uint
- * and float, `dot`, `cross`, `length`, `normalize`, `max`, `min`, `clamp`, `step`, `abs`, `round`,
- * `floor`, `fract`, `mix`, `negate`, `sin` and `cos` — what the frame, local, mesh, uv and color
- * stages and the placements are built from. `round` takes a half to the even neighbour, as WGSL
+ * a mat4 uniform times a vec4 and a column of one, `%`, `<`, `select()`, swizzles, vectors joined
+ * from parts, varyings, the conversions to int, uint and float, `dot`, `cross`, `length`,
+ * `normalize`, `max`, `min`, `clamp`, `step`, `abs`, `round`, `floor`, `fract`, `log2`, `mix`,
+ * `negate`, `sin` and `cos` — what the frame, local, mesh, uv and color stages and the placements
+ * are built from. `round` takes a half to the even neighbour, as WGSL
  * does; `%` is floored, as three's WGSL and GLSL's `mod()` are; a conversion to int or uint cuts
  * towards zero, and one to uint takes a negative value to 0. `materialOpacity` reads the `opacity`
  * of `material`, which three hands the node at its build. Throws for any other node.
@@ -269,8 +288,19 @@ function evaluateUncached(
     return node.nodes.flatMap((part) => evaluate(part));
   }
   if (node.isOperatorNode && OPERATORS[node.op!] != null) {
-    return zip(evaluate(node.aNode!), evaluate(node.bNode!), OPERATORS[node.op!]!);
+    const a = evaluate(node.aNode!);
+    const b = evaluate(node.bNode!);
+    if (node.op === '*' && isMatrixTimesVector(a, b)) {
+      return [0, 1, 2, 3].map((row) =>
+        dotOf(
+          [0, 1, 2, 3].map((column) => columnOf(a, column)[row]!),
+          b,
+        ),
+      );
+    }
+    return zip(a, b, OPERATORS[node.op!]!);
   }
+  if (node.isArrayElementNode) return columnOf(evaluate(node.node!), evaluate(node.indexNode!) as number);
   // three marks a ConvertNode by its type alone, as it does a JoinNode
   if (node.type === 'ConvertNode' && CONVERSIONS[node.convertTo!] != null) {
     return zip(evaluate(node.node!), 0, CONVERSIONS[node.convertTo!]!);
@@ -304,6 +334,8 @@ function evaluateUncached(
         return zip(a, 0, roundHalfToEven);
       case 'floor':
         return zip(a, 0, Math.floor);
+      case 'log2':
+        return zip(a, 0, Math.log2);
       case 'fract':
         return zip(a, 0, (x) => x - Math.floor(x));
       case 'length':

@@ -45,6 +45,7 @@ export {FeatureSpritesGeometry, type FeatureSpritesGeometryParameters} from './F
 export {FeatureSpritesMaterial, type FeatureSpritesMaterialParameters} from './FeatureSprites/FeatureSpritesMaterial.js';
 export {SpriteResources, type SpriteResourcesOptions, type SpriteUniformNode} from './FeatureSprites/SpriteResources.js';
 export {type GridBase, gridBase, type GridBaseOptions, type GridBaseVO} from './GridBase.js';
+export type {ImpostorFrameNodes} from './impostor/impostorNodes.js';
 export {
   billboardVertexByInstancePosition,
   colorFromTextureByTexCoords,

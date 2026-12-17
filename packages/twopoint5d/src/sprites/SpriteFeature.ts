@@ -2,6 +2,7 @@ import type {Node} from 'three/webgpu';
 import {deepFreeze} from '../utils/deepFreeze.js';
 import type {VertexAttributesType} from '../vertex-objects/types.js';
 import {checkFeature} from './checkFeature.js';
+import type {ImpostorFrameNodes} from './impostor/impostorNodes.js';
 import type {SpriteBase} from './SpriteBase.js';
 
 /** What the frame slot answers. Where no feature fills the slot, the material uses the defaults named here. */
@@ -18,6 +19,11 @@ export interface SpriteFrameNodes {
    * mirrors it along. Default: no mirror.
    */
   readonly mirror?: Node<'vec2'>;
+  /**
+   * The pictures an impostor is blended from and the quad they are drawn on, for a sprite that shows
+   * an object from every side. Default: none, the sprite shows the one frame of `texCoords`.
+   */
+  readonly impostor?: ImpostorFrameNodes;
 }
 
 /**
@@ -243,9 +249,11 @@ export const LocalOrder = Object.freeze({Anchor: 100, Flip: 150, Slice: 175, Sca
 
 /**
  * The order bands of the frame stages. `Flip` mirrors the frame — `LocalOrder.Flip` is for a stage
- * of one's own that mirrors the geometry itself, which turns its triangles over.
+ * of one's own that mirrors the geometry itself, which turns its triangles over. `Hull` cuts the quad
+ * to the content of what it shows. `Surface` works out, from the depth and the normals of that content,
+ * where the image is read and how it lies to the light.
  */
-export const FrameOrder = Object.freeze({Flip: 100} as const);
+export const FrameOrder = Object.freeze({Flip: 100, Hull: 200, Surface: 300} as const);
 
 /** The order bands of the uv stages. `Slice` moves the inner grid lines of a nine-slice. */
 export const UvOrder = Object.freeze({Slice: 100} as const);
@@ -259,10 +267,19 @@ export const MeshOrder = Object.freeze({Offset: 100, Project: 200, Mirror: 300, 
 
 /**
  * The order bands of the color stages. `Palette` swaps the colours of the color source before every
- * other stage acts on them. `Pass` is the band of the color stages a pass brings to recolor the sprite as
+ * other stage acts on them. `Light` lights the tinted color, before a mask, a fade and a flash, which no
+ * light changes. `Pass` is the band of the color stages a pass brings to recolor the sprite as
  * a whole — `ShadowMask`, `Darken` — after every color stage of the kind.
  */
-export const ColorOrder = Object.freeze({Palette: 50, Tint: 100, Mask: 150, Fade: 200, Flash: 300, Pass: 1000} as const);
+export const ColorOrder = Object.freeze({
+  Palette: 50,
+  Tint: 100,
+  Light: 120,
+  Mask: 150,
+  Fade: 200,
+  Flash: 300,
+  Pass: 1000,
+} as const);
 
 /**
  * The order bands of the emission stages. `Pass` is the band of the emission stages a pass brings to

@@ -23,6 +23,9 @@ import {tableFrame} from './features/TableFrame.js';
 import {TextureColor} from './features/TextureColor.js';
 import {Visible} from './features/Visible.js';
 import {Yaw} from './features/Yaw.js';
+import {ImpostorPlacement} from './impostor/ImpostorPlacement.js';
+import {ImpostorScale} from './impostor/ImpostorScale.js';
+import {ImpostorView} from './impostor/ImpostorView.js';
 import {ReflectionPass, ShadowPass} from './passes/passPresets.js';
 import {AnimatedSpriteKind, TexturedSpriteKind} from './presets.js';
 import {QuadBase} from './SpriteBase.js';
@@ -166,6 +169,28 @@ describe('sprites on the hot path', () => {
     });
 
     expect(bytesPerRound / (all.length * 2)).toBeLessThan(BYTES_PER_CALL_LIMIT);
+    sprites.dispose();
+  });
+
+  test('moving, turning and scaling an impostor allocates nothing per call', async () => {
+    const kind = defineSprite({
+      base: QuadBase,
+      features: [InstancePosition, Yaw, ImpostorScale, ImpostorView, ImpostorPlacement],
+    });
+    const sprites = new FeatureSprites(kind, {capacity: 1000, attributeUsage: {dynamic: ['yaw', 'scale']}});
+    const all = Array.from({length: 1000}, () => sprites.createSprite()!);
+
+    const bytesPerRound = await measureSettledBytes(() => {
+      for (let i = 0; i < all.length; i++) {
+        const sprite = all[i]!;
+        sprite.setPosition(i, 1.5, 2.5);
+        sprite.yaw = i;
+        sprite.scale = i;
+      }
+      sprites.update();
+    });
+
+    expect(bytesPerRound / (all.length * 3)).toBeLessThan(BYTES_PER_CALL_LIMIT);
     sprites.dispose();
   });
 

@@ -1,8 +1,17 @@
-import {add, attribute, float, floor, mod, round, sub, texture, uniform, vec2} from 'three/tsl';
-import {type Node, Texture} from 'three/webgpu';
+import {add, attribute, float, floor, log2, mod, mul, round, sub, texture, uniform, vec2, vec4} from 'three/tsl';
+import {Matrix4, type Node, Texture, Vector4} from 'three/webgpu';
 import {describe, expect, test} from 'vitest';
 
-import {attributeNameOf, evaluateNode, graphSignature, operatorOf, textureBasesOf, unwrap} from './spriteGraph.js';
+import {matrixColumn} from '../sprites/matrixColumn.js';
+import {
+  attributeNameOf,
+  evaluateNode,
+  graphSignature,
+  operatorOf,
+  stubShaderContext,
+  textureBasesOf,
+  unwrap,
+} from './spriteGraph.js';
 
 const graph = (op: typeof add, name = 'uv', constant = 1) =>
   op(attribute(name), vec2(float(constant), float(2))) as unknown as Node;
@@ -89,6 +98,39 @@ describe('evaluateNode()', () => {
     expect(evaluateNode(uniform(2.7).toInt() as unknown as Node)).toBe(2);
     expect(evaluateNode(uniform(2.7).toUint() as unknown as Node)).toBe(2);
     expect(evaluateNode(uniform(2.7).toFloat() as unknown as Node)).toBe(2.7);
+  });
+
+  test('log2 answers each component, 0 as -Infinity', () => {
+    expect(evaluateNode(log2(vec2(8, 0)) as unknown as Node)).toEqual([3, -Infinity]);
+  });
+
+  test('a mat4 times a vec4 is what Vector4#applyMatrix4() answers, and an index picks a column', () => {
+    const matrix = new Matrix4().set(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16);
+    const node = uniform(matrix) as unknown as Node<'mat4'>;
+
+    expect(evaluateNode(mul(node, vec4(1, 2, 3, 4)) as unknown as Node)).toEqual(
+      new Vector4(1, 2, 3, 4).applyMatrix4(matrix).toArray(),
+    );
+    expect(evaluateNode(matrixColumn(node, 1))).toEqual([2, 6, 10, 14]);
+    expect(evaluateNode(matrixColumn(node, 3).w)).toBe(16);
+  });
+});
+
+describe('stubShaderContext()', () => {
+  test('answers the attributes and uniforms named in its values as constants, and any other as a node', () => {
+    const {attribute: attributeOf, uniform: uniformOf} = stubShaderContext(undefined, {
+      yaw: 0.5,
+      uv: [1, 2],
+      instancePosition: [1, 2, 3],
+      impostorSheet: [1, 2, 3, 4],
+    });
+
+    expect(evaluateNode(attributeOf('yaw'))).toBe(0.5);
+    expect(evaluateNode(attributeOf('uv'))).toEqual([1, 2]);
+    expect(evaluateNode(attributeOf('instancePosition'))).toEqual([1, 2, 3]);
+    expect(evaluateNode(uniformOf('impostorSheet'))).toEqual([1, 2, 3, 4]);
+    expect(attributeNameOf(attributeOf('quadSize'))).toBe('quadSize');
+    expect(evaluateNode(uniformOf('time'))).toBe(0);
   });
 });
 

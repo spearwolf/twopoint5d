@@ -32,3 +32,5 @@
   reason: A deprecated alias of `IDisplayError`, the listener interface of `OnDisplayError`.
 - name: IOnDisplayFullscreenChange
   reason: A deprecated alias of `IDisplayFullscreenChange`, the listener interface of `OnDisplayFullscreenChange`.
+- name: ImpostorFrameNodes
+  reason: The type of `SpriteFrameNodes#impostor`, the shader nodes the frame slot of an impostor hands to the stages after it. A decider picks the impostor, not its nodes.

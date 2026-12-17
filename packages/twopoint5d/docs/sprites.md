@@ -53,13 +53,18 @@ emission: emissionSource(frame, ctx.color) ─▶ emission stages ─▶ the emi
 | `emissionSource` | 0 or 1; without one the sprite gives off no light | — |
 | `emission` | any, by `order` | — |
 
-The order bands `FrameOrder` (`Flip 100`), `LocalOrder`
+The order bands `FrameOrder` (`Flip 100, Hull 200, Surface 300`), `LocalOrder`
 (`Anchor 100, Flip 150, Slice 175, Scale 200, Shear 300, Rotate 400`), `MeshOrder`
 (`Offset 100, Project 200, Mirror 300, Hide 1000`), `UvOrder` (`Slice 100`) and `ColorOrder`
-(`Palette 50, Tint 100, Mask 150, Fade 200, Flash 300, Pass 1000`) and `EmissionOrder`
+(`Palette 50, Tint 100, Light 120, Mask 150, Fade 200, Flash 300, Pass 1000`) and `EmissionOrder`
 (`Base 0, Pass 1000`) leave room for stages of your
 own. Two stages of one order run in the order of the feature list. No built-in feature sits in
-`ColorOrder.Mask`. `ColorOrder.Pass` is the band of
+`FrameOrder.Hull`, `FrameOrder.Surface`, `ColorOrder.Light` or `ColorOrder.Mask`. `FrameOrder.Hull`
+is the band of a frame stage that cuts the quad to the content of what it shows,
+`FrameOrder.Surface` that of one that works out, from the depth and the normals of that content,
+where the image is read and how it lies to the light. `ColorOrder.Light` is the band of a color
+stage that lights the sprite: after the tint, before a mask, a fade and a flash, which no light
+changes. `ColorOrder.Pass` is the band of
 the color stages a pass brings to recolor the sprite as a whole — `ShadowMask`, `Darken` — after
 every color stage of the kind. `MeshOrder.Hide` is the last word on the position: `Visible` moves
 every vertex of a hidden sprite onto one point there, so a mesh stage of your own after it has to
