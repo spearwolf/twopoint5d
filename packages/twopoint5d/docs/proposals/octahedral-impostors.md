@@ -103,12 +103,12 @@ radii on:
 | --- | --- | --- | --- | --- | --- | --- |
 | the square | 4 | 1 | 1 | 1 | 1 | 1 |
 | the tight rectangle | 4 | 0.71 | 0.73 | 0.71 | 0.72 | 0.71 |
-| separate rectangles, 8 | 32 | 0.41 | 0.47 | 0.54 | 0.59 | 0.49 |
-| strip, 4 bands | 10 | 0.49 | 0.54 | 0.57 | 0.61 | 0.54 |
-| **strip, 8 bands** | **18** | **0.44** | **0.50** | **0.55** | **0.59** | **0.50** |
-| strip, 16 bands | 34 | 0.41 | 0.47 | 0.53 | 0.58 | 0.49 |
-| the content, grown by one cell: the bound | — | 0.37 | 0.44 | 0.51 | 0.56 | 0.45 |
-| the content itself | — | 0.31 | 0.38 | 0.45 | 0.50 | 0.39 |
+| separate rectangles, 8 | 32 | 0.41 | 0.47 | 0.54 | 0.60 | 0.49 |
+| strip, 4 bands | 10 | 0.49 | 0.54 | 0.58 | 0.61 | 0.54 |
+| **strip, 8 bands** | **18** | **0.44** | **0.50** | **0.55** | **0.59** | **0.51** |
+| strip, 16 bands | 34 | 0.41 | 0.48 | 0.53 | 0.58 | 0.49 |
+| the content, grown by one cell: the bound | — | 0.37 | 0.44 | 0.51 | 0.56 | 0.46 |
+| the content itself | — | 0.31 | 0.38 | 0.45 | 0.51 | 0.40 |
 
 The content is that of the three pictures from all directions of their triangle, so it is more than one
 view shows. The same on the three palms of the demo (§8.2):
@@ -116,17 +116,17 @@ view shows. The same on the three palms of the demo (§8.2):
 | palm | shape | horizon to 15° | 15–35° | 35–60° | above 60° | mean |
 | --- | --- | --- | --- | --- | --- | --- |
 | `palm_tall` | tight rectangle | 0.69 | 0.70 | 0.67 | 0.58 | 0.67 |
-| | **strip, 8 bands** | **0.42** | **0.45** | **0.47** | **0.47** | **0.45** |
-| | content | 0.32 | 0.35 | 0.38 | 0.39 | 0.35 |
-| `palm_young` | tight rectangle | 0.63 | 0.74 | 0.81 | 0.88 | 0.74 |
-| | **strip, 8 bands** | **0.52** | **0.60** | **0.66** | **0.72** | **0.61** |
-| | content | 0.41 | 0.48 | 0.55 | 0.62 | 0.50 |
+| | **strip, 8 bands** | **0.42** | **0.45** | **0.48** | **0.48** | **0.45** |
+| | content | 0.32 | 0.35 | 0.38 | 0.40 | 0.36 |
+| `palm_young` | tight rectangle | 0.63 | 0.73 | 0.81 | 0.88 | 0.74 |
+| | **strip, 8 bands** | **0.52** | **0.60** | **0.66** | **0.73** | **0.61** |
+| | content | 0.41 | 0.49 | 0.56 | 0.64 | 0.51 |
 | `palm_pair` | tight rectangle | 0.65 | 0.66 | 0.64 | 0.65 | 0.65 |
-| | **strip, 8 bands** | **0.47** | **0.48** | **0.48** | **0.51** | **0.48** |
-| | content | 0.35 | 0.37 | 0.37 | 0.41 | 0.37 |
+| | **strip, 8 bands** | **0.47** | **0.48** | **0.48** | **0.52** | **0.48** |
+| | content | 0.35 | 0.37 | 0.38 | 0.42 | 0.38 |
 
 The mean of the three strips is 0.51. `palm_young` alone stays above the 0.55 of §1: it is a squat ball of
-fronds, and its content grown by one cell takes 0.56 already.
+fronds, and its content grown by one cell takes 0.57 already.
 
 **A strip, not separate rectangles.** Rectangles of different width meet in T-junctions: a corner of
 one lies on the edge of the next, the two edges are rounded apart on a turned quad, and single
@@ -363,43 +363,76 @@ points and the vertex itself, which the fragment needs for its ray, are interpol
 
 ### 4.3 The cut
 
-Plain TypeScript, no GPU, `src/sprites/impostor/cutHull.ts`:
+Plain TypeScript, no GPU. `cutHull.ts` cuts any mask into a strip and knows nothing of impostors (steps 4
+and 5); `impostorHulls.ts` makes the masks out of the pictures (steps 1 to 3).
 
 1. Shrink each picture to 64 × 64, a cell set when any of its texels is. A set cell of picture `k` at
    `(a, b)` stands for two points in space, `X = a · r_k + b · u_k + h · n_k`, with `h = 2 · depth − 1` the
-   least and the greatest height of its texels over the plane of the picture.
-2. For each triangle of cells and seven directions in it (corners, middles of the edges, centre), carry
-   the points of its three pictures onto the quad of that direction, `(X · right, −X · up)`, into one raster
-   of 64 × 64: once as a camera far away sees them, and once as one 6 radii off does, which multiplies the
-   distance of a point from the middle by `6 / (6 − X · d)`. The triangles around the zenith, 18 for 12
-   views, take 45 directions, since the pictures roll fastest there; with fewer than 12 views, the others
-   take 15. Grow the raster by one cell.
-3. Choose the nine lines by dynamic programming over the area of eight rectangles, then move single lines by
+   least and the greatest height of its texels over the plane of the picture. Heights no farther apart than
+   a cell give one point, between them.
+2. For each triangle of cells and the directions in it, carry the points of its three pictures onto the quad
+   of each direction, `(X · right, −X · up)`, into one raster of 64 × 64: once as a camera far away sees
+   them, and once as one 6 radii off does, which multiplies the distance of a point from the middle by
+   `6 / (6 − X · d)`.
+3. Grow the raster by one cell.
+4. Choose the nine lines by dynamic programming over the area of eight rectangles, then move single lines by
    up to three rows as long as the area of the strip shrinks. The ends of each line go inwards as far as both
    bands beside it allow.
-4. Write nine texels `(height, left, right, 0)` and a tenth, `(top, left, right, bottom)`, the
+5. Write nine texels `(height, left, right, 0)` and a tenth, `(top, left, right, bottom)`, the
    rectangle of §2.4. A vertex reads one or the other, so it is always one fetch.
+
+**How many directions.** The grown cell has to cover what lies between two of them, so their number follows
+from how far content moves. From one corner of a triangle to the next, a point at radius 1 moves on the quad
+by 32 times the larger of the changes of `right` and of `up`, in cells; that counts the turn of the view and
+the roll about it alike. The directions are spread evenly, so many along each edge that this makes 2 cells a
+step: halfway it is one cell from either.
+
+| `views` | directions per triangle, least / most common / most | in all |
+| --- | --- | --- |
+| 4 | 136 / 171 / 561 | 4 304 |
+| 8 | 28 / 55 / 561 | 8 086 |
+| 12 | 15 / 21 / 561 | 10 406 |
+| 16 | 10 / 21 / 561 | 12 806 |
+| 24 | 6 / 10 / 561 | 17 226 |
+
+The most belongs to the two triangles at the zenith, where the pictures roll by half a turn. The way from
+corner to corner is not straight everywhere: at the folds of the octahedron and close to the zenith single
+steps reach 4 cells. The room a strip has beside its content makes up for that, as measured below.
+
+**Points that cannot matter are dropped.** A cut follows the first and the last cell of each row alone. Six
+directions come first, the corners and the middles of the edges. A point that lies between the first and the
+last cell of every row it can reach from there, with a margin for the arc it runs along, widens nothing from
+any direction of the triangle and is left out of the rest. The strips are the same, bit for bit.
 
 **Points, not outlines.** The shader corrects its lookups by the depth, so it draws a part where it stands in
 space, not where it lies in the plane of a picture (§4.4). An outline carried in that plane loses content: of
 2 000 directions on the model of §2.3, 17 see some of it outside the cut, 0.020 of the radius at most, with
 the camera 6 radii off. The near camera has to be carried as well: the points as a far camera alone sees them
-leave content outside in 17 of 200 directions, 0.032 of the radius at most. It costs 0.03 of the square,
-0.47 becomes 0.50.
+leave content outside in 105 of 2 000 directions, 0.030 of the radius at most. It costs 0.03 of the square,
+0.48 becomes 0.51.
 
 A fragment whose pictures cover nothing at their planes keeps the distance 0 (§4.4), so a part may also show
 where it lies in the plane. The cut does not count on it. With `h = 0` joined to the heights of each cell the
-strips grow to 0.51 on the model, and on the palms from 0.45, 0.61 and 0.48 to 0.47, 0.61 and 0.49.
+strips stay at 0.51 on the model, 0.514 in place of 0.506, and on the palms they go from 0.45, 0.61 and 0.48
+to 0.47, 0.61 and 0.49.
 
-**Checked** on the model: no point of it leaves its cut, from 6 000 random directions, with the camera far
-away, 10 and 6 radii off, nor with sheets of 4 to 24 views and of 32 to 256 texels a cell, from 2 000. The
-same holds for one in 400 of its points, each without a neighbour to cover for it; they are what the grown
-raster, the 45 directions and the 15 are for. Closer than 6 radii content may be cut off. The guide gives 6
-radii as the nearest distance; closer than that is the place of the mesh.
+**Checked.** No point of the model leaves its cut, from 6 000 random directions, with the camera far away, 10
+and 6 radii off, nor with sheets of 4 to 24 views and of 32 to 256 texels a cell, from 2 000. Dense content is
+the easy case, since one frond covers for the next. So the same was asked of thin parts alone, a spike from the
+centre to radius 1 and single points at radius 1 and 0.9: 60 of them for each of ten sizes of the sheet from 4
+to 24 views, from 3 500 directions, most of them above 65°, at four distances of the camera. With 6, 8 and 10
+or more views none left its strip. With 4, 5 and 7 views 28 of 52 million places missed it, all within 6°
+of the zenith and by half a cell at most, 1/64 of the radius. That is the rounding of the raster, one texel
+of a picture of 128; a spike that lies along a row may lose a tenth of its length to it. The specs hold thin
+parts to that half cell.
 
-**The time.** 0.11 s for the model at 12 × 128, the first call in Node 24; 0.03 s at 4 views and 0.37 s at 24.
-The palms take 0.12 to 0.17 s in Chromium, up to 0.21 s in Firefox and up to 0.25 s in WebKit, on the main
-thread at load. Two thirds of it are the points, so it grows with the content: `palm_young` is the slowest.
+Closer than 6 radii content may be cut off. The guide gives 6 radii as the nearest distance; closer than that
+is the place of the mesh.
+
+**The time.** 0.21 s for the model at 12 × 128, the first call in Node 24; 0.08 s at 4 views, 0.30 s at 16 and
+0.59 s at 24. Of the palms, the dense `palm_young` takes 0.26 to 0.32 s there and the other two 0.20 s. In the
+browsers those two take 0.25 to 0.33 s and `palm_young` 0.36 to 0.41 s in Chromium and Firefox, 0.48 s in
+WebKit, on the main thread at load. Without the drop it would be a third more.
 
 ### 4.4 The fragment shader
 
@@ -529,8 +562,8 @@ Opaque with an alpha test, never transparent: depth is written, so a forest need
 ## 5. Module, ownership, refusals
 
 `src/sprites/impostor/`: `bakeImpostor.ts`, `ImpostorSheet.ts`, `octahedron.ts` (encode, decode,
-triangle, basis, each in TypeScript and TSL, held to each other by a test), `cutHull.ts`, the
-features and the pass. Public through `src/sprites/public-api.ts`.
+triangle, basis, each in TypeScript and TSL, held to each other by a test), `cutHull.ts`,
+`impostorHulls.ts`, the features and the pass. Public through `src/sprites/public-api.ts`.
 
 - The sheet is the caller's and owns its three textures; `FeatureSprites` disposes none of them.
 - `bakeImpostor()` leaves the renderer as it found it — render target, MRT, clear colour,
@@ -643,8 +676,9 @@ preview.
 **Vitest.** `octahedron.spec.ts`: encode and decode are inverse over a grid and at the corners,
 weights sum to 1 and are continuous across every edge, the triangle is the one of the cut.
 `cutHull.spec.ts`: no set cell outside the strip, on random blobs, a thin diagonal, a single texel
-and an empty picture; never larger than the tight rectangle; the area of a fixture palm held to a
-number, and no point of it outside its cut from any direction. Feature and pass specs for graph, refusals and `checkKind`; a spec that the renderer state
+and an empty picture; never larger than the tight rectangle. `impostorHulls.spec.ts`: the area of a fixture
+palm held to a number, and no point of it outside its cut from any direction, nor one of a lone spike or a
+lone point at the rim. Feature and pass specs for graph, refusals and `checkKind`; a spec that the renderer state
 survives a bake that throws. The allocation spec of the sprites covers `scale` and `yaw`.
 
 **Browser** (`sprites-impostor.test.js`, WebGPU and WebGL 2): an object of six coloured sides shows
