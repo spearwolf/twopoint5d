@@ -9,7 +9,7 @@ const refuseSegmentsHere = refuseSegments(DOES, 'ReflectionPass, which mirrors t
 const refuseImpostorsHere = refuseImpostors(
   DOES,
   'lay the middle of the mirror image where the origin of the object is mirrored',
-  'ReflectionPass, which mirrors an impostor while the camera stands less than 45° above the mirror, thinner the higher it stands',
+  'no ready-made pass mirrors an impostor yet',
 );
 
 /**
@@ -23,7 +23,7 @@ const refuseImpostorsHere = refuseImpostors(
  *
  * Reads `mirrorPlane` of `MirrorAtPlane` and declares no uniform of its own. Refuses a kind of
  * segment sprites, whose reflection `ReflectionPass` mirrors as the segment lies, and a kind of
- * impostors, which `ReflectionPass` mirrors while the camera stands less than 45° above the mirror.
+ * impostors, which no ready-made pass mirrors yet.
  */
 export const MirroredBillboardPlacement = defineFeature({
   name: 'mirroredBillboardPlacement',

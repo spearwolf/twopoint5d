@@ -1,5 +1,6 @@
 import {div, dot, float, max, mul, select, sub, vec3} from 'three/tsl';
 import {defineFeature, MeshOrder} from '../SpriteFeature.js';
+import {refuseImpostors} from './refuseImpostors.js';
 
 // a vertex near or above a point light comes down to this share of the height of the light before
 // it is projected, so that its shadow lands at most 19 times its offset from the light — measured
@@ -15,10 +16,18 @@ const CLAMPED_SHARE = 1 - 1 / MAX_POINT_SHADOW_STRETCH;
  * billboard the camera sees. A vertex near or above a point light is brought down along the
  * normal first; its shadow grows long but stays finite and in the plane. A `groundPlane` whose normal
  * is `(0, 0, 0)` is no plane: the pass draws nothing for it.
+ *
+ * Refuses an impostor drawn with the frame the camera sees — `ImpostorView` —, whose shadow would change
+ * with the camera; `ImpostorShadowPass` throws it as the light sees the object.
  */
 export const PlanarShadow = defineFeature({
   name: 'planarShadow',
   uniforms: {shadowLight: [-0.4, 1, -0.3, 0], groundPlane: [0, 1, 0, 0]},
+  checkKind: refuseImpostors(
+    'projects the sprite as it stands',
+    'throw the pictures the camera sees',
+    'take ImpostorShadowPass, which throws the object as the light sees it',
+  ),
   mesh: {
     order: MeshOrder.Project,
     transform: (p, {uniform}) => {

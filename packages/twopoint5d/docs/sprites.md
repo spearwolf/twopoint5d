@@ -2766,10 +2766,14 @@ display.onRenderFrame(({now}) => {
 - **The camera plays no part in its shape.** It decides only how sharp the shadow is drawn: as sharp as
   the sprite itself, at the size the camera sees the object.
 - **A lamp** (`w = 1`) throws a shadow that grows with the distance from the lamp. Keep the lamp
-  farther off than the object is large.
-- **`ShadowPass` refuses an impostor**: it would turn the sprite as the camera sees it to the light, and
-  throw half of the shadow of a palm towards the sun. `new FeatureSprites()` throws and names
-  `ImpostorShadowPass`.
+  farther off than the object is large; a lamp below the middle of the object sees it as from its
+  horizon, with the pictures taken from there.
+- **A `Fade` or the alpha of a `Tint` fades the shadow**, while the sprite itself is switched off at 0.5
+  (see "The limits of an impostor" below): below that the shadow stays, fainter, where the sprite is gone.
+- **`ShadowPass` and `SegmentShadowPass` refuse an impostor**: they would throw the outline the camera
+  sees, and `ShadowPass` half of the shadow of a palm towards the sun. `new FeatureSprites()` throws and
+  names `ImpostorShadowPass`. So does a pass of your own that brings `PlanarShadow` and keeps
+  `ImpostorView`.
 - A kind of your own throws it as well, as long as it holds `ImpostorView`, which the pass replaces by
   the view of the light. The light of the kind plays no part in the shadow.
 - Shadows that overlap darken each other twice. In a dense grove keep the alpha of `shadowColor` low.
@@ -2864,10 +2868,8 @@ export function plantForest(sheet: ImpostorSheet, places: readonly Vector3[], pa
   that touch meet in a straight line, and what stands inside a crown is in front of it or behind it.
 - **Empty pixels cost, fewer of them.** Every pixel of the strip a sprite is cut to runs the shader, with
   nine texture reads, the ones the object leaves open between its fronds included.
-- **A reflection with a limit.** `ReflectionPass` mirrors the sprite as it faces the camera: over a
-  mirror on the ground the image gets thinner the higher the camera stands, is edge on at 45° above the
-  mirror and shows its back beyond. `BillboardReflectionPass` refuses an impostor. For the shadow, see
-  "The shadow of an impostor" above.
+- **No reflection.** No ready-made pass mirrors an impostor yet; `BillboardReflectionPass` refuses one.
+  For the shadow, see "The shadow of an impostor" above.
 - **No error for a lack of memory.** A sheet the GPU has no memory for stays empty, and the bake
   answers as if all were well. Compare the table above with the devices you draw on.
 
@@ -3349,7 +3351,7 @@ Which pass suits which placement:
 | `BillboardPlacement` | `ShadowPass` | `BillboardReflectionPass` |
 | `AxisBillboardPlacement`, `axisBillboardPlacement()` | `ShadowPass` | `ReflectionPass` |
 | `SegmentPlacement`, `segmentPlacement()` | `SegmentShadowPass` — the segment projected as it lies; `ShadowPass` refuses the kind | `ReflectionPass` for `'plane'`; facing the camera, the mirrored ribbon thins out towards a camera 45° above the mirror; `BillboardReflectionPass` refuses the kind |
-| `ImpostorPlacement` | `ImpostorShadowPass`, the object as the light sees it; `ShadowPass` refuses the kind | `ReflectionPass` while the camera stands less than 45° above the mirror, thinner the higher it stands; `BillboardReflectionPass` refuses the kind |
+| `ImpostorPlacement` | `ImpostorShadowPass`, the object as the light sees it; `ShadowPass` and `SegmentShadowPass` refuse the kind | none yet; `BillboardReflectionPass` refuses the kind |
 
 `ShadowPass` turns every sprite to the light, whatever its placement, so an axis billboard throws
 the shadow a flat or a spherical one throws. An axis billboard stands along its axis, so in a mirror

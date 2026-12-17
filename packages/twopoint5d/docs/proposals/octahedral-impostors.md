@@ -344,13 +344,17 @@ origin threw half of its shadow towards the sun. `ImpostorShadowPass` is
   with any coverage: the shadows of the three palms would cover 1.25 to 1.45 times as many pixels. The
   pass brings `alphaTest: 0.5` for that threshold and `alphaTestNode: float(0.001)` for the test
   itself, since the alpha of the shadow is that of `shadowColor`, 0.5 by default, which a test at 0.5
-  would throw away. `ReflectionPass` has no alpha test either and mirrors `palm_tall` 1.3 to 1.4 times
-  as large, from 25° and 10° above the mirror; that is open.
+  would throw away.
 
-`ShadowPass` refuses a kind with `ImpostorPlacement` and names this pass; `BillboardReflectionPass`
-refuses it as well and names `ReflectionPass`, which mirrors an impostor while the camera stands less
-than 45° above the mirror, thinner the higher it stands. Both refuse by the name of the feature, so
-that the passes do not carry the impostor into every bundle.
+`ShadowPass` refuses an impostor kind and names this pass, and so does `SegmentShadowPass`, which keeps
+the frame the camera sees: `PlanarShadow` refuses every fold that still holds `ImpostorView`.
+`BillboardReflectionPass` refuses it as well. All refuse by the name of the feature, so that the passes
+do not carry the impostor into every bundle.
+
+**Open: the reflection.** No ready-made pass mirrors an impostor yet. `ReflectionPass` has no alpha
+test, for the same cause as above — a pass material is built without the options of the sprites — and
+mirrors `palm_tall` 1.3 to 1.4 times as large, from 25° and 10° above the mirror; it also mirrors the
+sprite as the camera sees it, edge on at 45°. `BillboardReflectionPass` names no pass in its place.
 
 Measured against the meshes of the three palms flattened along the same light, from straight above,
 four azimuths each: the overlap is 0.85 / 0.89 / 0.93 for `palm_tall` at 20° / 35° / 70°, 0.90 / 0.94

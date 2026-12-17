@@ -28,13 +28,13 @@ combinesWith:
   - id: uniform-bindings
     why: "`planeOf()` and `lightOf()` write `groundPlane`, `mirrorPlane` and `shadowLight` every frame, wherever the ground, the light and the sprites move."
   - id: flat-sprites-and-billboards
-    why: "Each placement has its pass: `ShadowPass` for standing sprites and billboards, `SegmentShadowPass` for decals, `ReflectionPass` for flat sprites, `BillboardReflectionPass` for billboards."
+    why: "Each placement has its pass: `ShadowPass` for standing sprites and billboards, `SegmentShadowPass` for decals, `ImpostorShadowPass` for impostors, `ReflectionPass` for flat sprites, `BillboardReflectionPass` for billboards."
   - id: axis-billboards
     why: "`ShadowPass` throws the shadow of an upright billboard as of any sprite, and `ReflectionPass` mirrors it into an upright quad that meets it at its foot."
   - id: segments
     why: "`SegmentShadowPass` projects every segment onto the ground as it lies, and `ReflectionPass` mirrors it in the plane; the other two passes refuse a kind of segments."
   - id: impostors
-    why: "`ImpostorShadowPass` throws the shadow of an impostor as the light sees the object, from its foot; `ShadowPass` and `BillboardReflectionPass` refuse an impostor."
+    why: "`ImpostorShadowPass` throws the shadow of an impostor as the light sees the object, from its foot; `ShadowPass`, `SegmentShadowPass` and `BillboardReflectionPass` refuse an impostor, and no ready-made pass mirrors one yet."
   - id: draw-order
     why: A pass draws the slots of the sprites in their sorted order, so one sort before `update()` serves the sprites and their shadow.
   - id: writing-a-feature
@@ -90,9 +90,9 @@ frame the sprite shows.
   its side — keep the sprites on the side the normal of the plane points to.
 - A kind of segments under `ShadowPass` or `BillboardReflectionPass`: both refuse it —
   `SegmentShadowPass` and `ReflectionPass` draw it.
-- The reflection of [impostors](impostors.md) under a camera high above the mirror: `ReflectionPass`
-  mirrors the sprite the camera sees, thinner the higher the camera stands and edge on at 45°;
-  `BillboardReflectionPass` refuses them. Their shadow is `ImpostorShadowPass`.
+- The reflection of [impostors](impostors.md): no ready-made pass mirrors one yet, and
+  `BillboardReflectionPass` refuses them. Their shadow is `ImpostorShadowPass`; `ShadowPass` and
+  `SegmentShadowPass` refuse them.
 
 ## Saves you from
 

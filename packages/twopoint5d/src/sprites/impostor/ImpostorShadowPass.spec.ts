@@ -12,7 +12,13 @@ import {Tint} from '../features/Tint.js';
 import {Yaw} from '../features/Yaw.js';
 import {gridBase} from '../GridBase.js';
 import {definePass} from '../passes/definePass.js';
-import {BillboardReflectionPass, ReflectionPass, ShadowPass, shadowFallsOnPlane} from '../passes/passPresets.js';
+import {
+  BillboardReflectionPass,
+  ReflectionPass,
+  SegmentShadowPass,
+  ShadowPass,
+  shadowFallsOnPlane,
+} from '../passes/passPresets.js';
 import {PlanarShadow} from '../passes/PlanarShadow.js';
 import {ShadowMask} from '../passes/ShadowMask.js';
 import {QuadBase} from '../SpriteBase.js';
@@ -169,15 +175,23 @@ describe('the other passes over an impostor', () => {
     );
   });
 
-  test('BillboardReflectionPass refuses it and names ReflectionPass, with its limit', () => {
-    expect(() => new FeatureSprites(ImpostorSpriteKind, {capacity: 1, passes: [BillboardReflectionPass]})).toThrow(
+  test('SegmentShadowPass refuses it and names ImpostorShadowPass', () => {
+    expect(() => new FeatureSprites(ImpostorSpriteKind, {capacity: 1, passes: [SegmentShadowPass]})).toThrow(
       new Error(
-        'FeatureSprites: feature "mirroredBillboardPlacement" of pass "reflection": it places each sprite as a billboard about its instance position, and of an impostor it would lay the middle of the mirror image where the origin of the object is mirrored — take ReflectionPass, which mirrors an impostor while the camera stands less than 45° above the mirror, thinner the higher it stands',
+        'FeatureSprites: feature "planarShadow" of pass "shadow": it projects the sprite as it stands, and of an impostor it would throw the pictures the camera sees — take ImpostorShadowPass, which throws the object as the light sees it',
       ),
     );
   });
 
-  test('ReflectionPass takes it', () => {
+  test('BillboardReflectionPass refuses it, and names no pass in its place', () => {
+    expect(() => new FeatureSprites(ImpostorSpriteKind, {capacity: 1, passes: [BillboardReflectionPass]})).toThrow(
+      new Error(
+        'FeatureSprites: feature "mirroredBillboardPlacement" of pass "reflection": it places each sprite as a billboard about its instance position, and of an impostor it would lay the middle of the mirror image where the origin of the object is mirrored — no ready-made pass mirrors an impostor yet',
+      ),
+    );
+  });
+
+  test('ReflectionPass does not refuse it', () => {
     const sprites = new FeatureSprites(ImpostorSpriteKind, {capacity: 1, passes: [ReflectionPass]});
     expect(Object.keys(sprites.passes)).toEqual(['reflection']);
     sprites.dispose();

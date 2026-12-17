@@ -9,7 +9,7 @@ const refuseSegmentsHere = refuseSegments(DOES, 'SegmentShadowPass, which projec
 const refuseImpostorsHere = refuseImpostors(
   DOES,
   'throw the pictures the camera sees, around the origin of the object',
-  'ImpostorShadowPass, which throws the object as the light sees it',
+  'take ImpostorShadowPass, which throws the object as the light sees it',
 );
 
 /**
