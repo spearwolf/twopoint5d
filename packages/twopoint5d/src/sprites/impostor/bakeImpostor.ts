@@ -4,6 +4,8 @@ import {
   BlendMode,
   Box3,
   CustomBlending,
+  DataTexture,
+  FloatType,
   InstancedMesh,
   LinearMipmapLinearFilter,
   type LOD,
@@ -14,11 +16,11 @@ import {
   OneFactor,
   OrthographicCamera,
   RenderTarget,
+  RGBAFormat,
   Scene,
   type SkinnedMesh,
   SRGBColorSpace,
   type Texture,
-  type TypedArray,
   Vector3,
   type WebGPURenderer,
 } from 'three/webgpu';
@@ -29,6 +31,7 @@ import {describeValue} from '../../utils/describeValue.js';
 import {isObject3D} from '../../utils/isObject3D.js';
 import {isPowerOf2} from '../../utils/isPowerOf2.js';
 import {isRecord} from '../../utils/isRecord.js';
+import {cutImpostorHulls, HULL_TEXELS} from './cutHull.js';
 import {ImpostorSheet} from './ImpostorSheet.js';
 import {PICTURE_SHARE} from './impostorNodes.js';
 import {cellDirection, viewBasis} from './octahedron.js';
@@ -241,14 +244,20 @@ function fillSheet(renderer: WebGPURenderer, scene: Scene, views: number, sheet:
   }
 }
 
-/** The alpha of RGBA `pixels` of a square `size` wide, the rows from the top down. */
-function alphaOf(pixels: TypedArray, size: number, bottomUp: boolean): Uint8Array {
-  const alpha = new Uint8Array(size * size);
-  for (let y = 0; y < size; y++) {
-    const row = (bottomUp ? size - 1 - y : y) * size;
-    for (let x = 0; x < size; x++) alpha[y * size + x] = pixels[(row + x) * 4 + 3]!;
-  }
-  return alpha;
+/** The RGBA `pixels` of a square `size` wide with the last row first. */
+function turnRowsAround(pixels: Uint8Array, size: number): Uint8Array {
+  const turned = new Uint8Array(pixels.length);
+  const row = size * 4;
+  for (let at = 0; at < pixels.length; at += row) turned.set(pixels.subarray(at, at + row), pixels.length - row - at);
+  return turned;
+}
+
+/** The cuts as the vertex shader loads them: one row per triangle of pictures. */
+function hullTextureOf(hulls: Float32Array<ArrayBuffer>): DataTexture {
+  const texture = new DataTexture(hulls, HULL_TEXELS, hulls.length / (HULL_TEXELS * 4), RGBAFormat, FloatType);
+  texture.name = 'twopoint5d.impostorHull';
+  texture.needsUpdate = true;
+  return texture;
 }
 
 /**
@@ -312,10 +321,12 @@ export async function bakeImpostor(
   target.texture.colorSpace = SRGBColorSpace;
   try {
     fillSheet(renderer, layOut(meshes, views, center, radius), views, target);
-    const pixels = await renderer.readRenderTargetPixelsAsync(target, 0, 0, size, size);
+    // the second texture, the surface: its coverage and depth say where the content stands
+    const pixels = (await renderer.readRenderTargetPixelsAsync(target, 0, 0, size, size, 1)) as Uint8Array;
     // WebGL 2 reads a target back from the bottom row up, WebGPU from the top row down
     const bottomUp = (renderer.backend as {isWebGLBackend?: boolean}).isWebGLBackend === true;
-    return new ImpostorSheet({target, views, cellSize, center, radius, alpha: alphaOf(pixels, size, bottomUp)});
+    const hulls = cutImpostorHulls(bottomUp ? turnRowsAround(pixels, size) : pixels, views, cellSize);
+    return new ImpostorSheet({target, hull: hullTextureOf(hulls), views, cellSize, center, radius});
   } catch (error) {
     target.dispose();
     throw error;

@@ -1,4 +1,4 @@
-import type {RenderTarget, Texture, Vector3} from 'three/webgpu';
+import type {DataTexture, RenderTarget, Texture, Vector3} from 'three/webgpu';
 import {deepFreeze} from '../../utils/deepFreeze.js';
 
 /**
@@ -25,11 +25,12 @@ export interface ImpostorSpriteOptions {
 export interface ImpostorSheetParts {
   /** The target whose two textures hold the colour and the surface; the sheet takes it over. */
   readonly target: RenderTarget;
+  /** The cuts of `cutImpostorHulls()`, a row per triangle of pictures; the sheet takes it over too. */
+  readonly hull: DataTexture;
   readonly views: number;
   readonly cellSize: number;
   readonly center: Vector3;
   readonly radius: number;
-  readonly alpha: Uint8Array;
 }
 
 /**
@@ -46,20 +47,25 @@ export class ImpostorSheet {
   readonly center: Readonly<Vector3>;
   /** The radius of the bounding sphere of the object. */
   readonly radius: number;
-  /** The coverage of every texel of the sheet, 0 to 255, the rows from the top down. @internal */
-  readonly alpha: Uint8Array;
+  /**
+   * The texture `impostorHull`. Not in `options` as long as no feature declares it: `FeatureSprites`
+   * refuses a texture no feature asks for.
+   *
+   * @internal
+   */
+  readonly hull: DataTexture;
 
   readonly #target: RenderTarget;
   readonly #options: ImpostorSpriteOptions;
   #disposed = false;
 
   /** `bakeImpostor()` builds a sheet; it is not built on its own. @internal */
-  constructor({target, views, cellSize, center, radius, alpha}: ImpostorSheetParts) {
+  constructor({target, hull, views, cellSize, center, radius}: ImpostorSheetParts) {
     this.views = views;
     this.cellSize = cellSize;
     this.center = Object.freeze(center);
     this.radius = radius;
-    this.alpha = alpha;
+    this.hull = hull;
     this.#target = target;
     const [impostorColor, impostorSurface] = target.textures as [Texture, Texture];
     this.#options = deepFreeze<ImpostorSpriteOptions>({
@@ -89,5 +95,6 @@ export class ImpostorSheet {
     this.#disposed = true;
     // three frees the textures of a target along with it
     this.#target.dispose();
+    this.hull.dispose();
   }
 }

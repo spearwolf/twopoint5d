@@ -3,6 +3,7 @@ import type {Node} from 'three/webgpu';
 import {Vector2, Vector3} from 'three/webgpu';
 import {describe, expect, test} from 'vitest';
 
+import {hemisphereDirections} from '../../testing/impostorFixtures.js';
 import {evaluateNode} from '../../testing/spriteGraph.js';
 import {
   cellDirection,
@@ -16,25 +17,6 @@ import {
   viewTriangle,
   viewTriangleNode,
 } from './octahedron.js';
-
-// mulberry32: a seeded generator, so that no run depends on Math.random()
-const seeded = (seed: number) => () => {
-  seed = (seed + 0x6d2b79f5) | 0;
-  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-};
-
-// uniform on the upper hemisphere
-const hemisphereDirections = (count: number, seed: number): Vector3[] => {
-  const random = seeded(seed);
-  return Array.from({length: count}, () => {
-    const y = random();
-    const angle = random() * 2 * Math.PI;
-    const r = Math.sqrt(1 - y * y);
-    return new Vector3(r * Math.cos(angle), y, r * Math.sin(angle));
-  });
-};
 
 const v3 = (v: Vector3) => vec3(v.x, v.y, v.z) as unknown as Node<'vec3'>;
 

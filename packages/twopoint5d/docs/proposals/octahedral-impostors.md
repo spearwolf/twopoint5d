@@ -4,8 +4,9 @@ Status: **phase A implemented** — the impostor with its bake, its blend and it
 without `ImpostorHull`, §4.1, §4.2, §4.4), documented in
 ["Impostors: a 3D object as a sprite"](../sprites.md#impostors-a-3d-object-as-a-sprite) and held by the
 specs in `src/sprites/impostor/` and by
-[`sprites-impostor.test.js`](../../../twopoint5d-testing/test/sprites-impostor.test.js). Open: the cut
-(§2.3, §4.3, phase B), the shadow (§3.4) and the demo (§8, both phase C), and the cut of ordinary
+[`sprites-impostor.test.js`](../../../twopoint5d-testing/test/sprites-impostor.test.js). Of phase B the
+bake works out the cuts (§4.3), and the sheet holds them; open is `ImpostorHull`, which draws by them.
+Open as well: the shadow (§3.4) and the demo (§8, both phase C), and the cut of ordinary
 sprites (§3.5, phase D). It replaces the verdict "octahedral impostors: not
 recommended" of [`sprite-and-texture-roadmap.md`](sprite-and-texture-roadmap.md) §5; §2.5 says what
 changed.
@@ -94,25 +95,43 @@ The quad is cut into eight horizontal bands. Each of the nine lines between them
 left and a right end, chosen so that the strip covers every pixel with content and as little else as
 possible.
 
-Measured on a synthetic palm (91 520 points: a leaning trunk and 18 arched fronds; 12 × 12 views;
-content grown by one texel of a 64 × 64 raster per view), as a share of the square of the view:
+Measured on a synthetic palm (89 900 points: a leaning trunk and 18 arched fronds; 12 × 12 views), as a
+share of the square of the view. Each cut is worked out as §4.3 says, for a camera at any distance from 6
+radii on:
 
 | shape | vertices | horizon to 15° | 15–35° | 35–60° | above 60° | mean |
 | --- | --- | --- | --- | --- | --- | --- |
 | the square | 4 | 1 | 1 | 1 | 1 | 1 |
-| the tight rectangle | 4 | 0.66 | 0.69 | 0.68 | 0.68 | 0.68 |
-| separate rectangles, 8 | 32 | 0.38 | 0.46 | 0.51 | 0.55 | 0.46 |
-| strip, 4 bands | 10 | 0.46 | 0.51 | 0.55 | 0.57 | 0.51 |
-| **strip, 8 bands** | **18** | **0.41** | **0.48** | **0.52** | **0.55** | **0.48** |
-| strip, 16 bands | 34 | 0.39 | 0.46 | 0.51 | 0.54 | 0.46 |
-| the content itself, the bound | — | 0.28 | 0.36 | 0.43 | 0.47 | 0.37 |
+| the tight rectangle | 4 | 0.71 | 0.73 | 0.71 | 0.72 | 0.71 |
+| separate rectangles, 8 | 32 | 0.41 | 0.47 | 0.54 | 0.59 | 0.49 |
+| strip, 4 bands | 10 | 0.49 | 0.54 | 0.57 | 0.61 | 0.54 |
+| **strip, 8 bands** | **18** | **0.44** | **0.50** | **0.55** | **0.59** | **0.50** |
+| strip, 16 bands | 34 | 0.41 | 0.47 | 0.53 | 0.58 | 0.49 |
+| the content, grown by one cell: the bound | — | 0.37 | 0.44 | 0.51 | 0.56 | 0.45 |
+| the content itself | — | 0.31 | 0.38 | 0.45 | 0.50 | 0.39 |
 
-The figures are of a model, not of the art of the demo; phase B measures that (§7).
+The content is that of the three pictures from all directions of their triangle, so it is more than one
+view shows. The same on the three palms of the demo (§8.2):
+
+| palm | shape | horizon to 15° | 15–35° | 35–60° | above 60° | mean |
+| --- | --- | --- | --- | --- | --- | --- |
+| `palm_tall` | tight rectangle | 0.69 | 0.70 | 0.67 | 0.58 | 0.67 |
+| | **strip, 8 bands** | **0.42** | **0.45** | **0.47** | **0.47** | **0.45** |
+| | content | 0.32 | 0.35 | 0.38 | 0.39 | 0.35 |
+| `palm_young` | tight rectangle | 0.63 | 0.74 | 0.81 | 0.88 | 0.74 |
+| | **strip, 8 bands** | **0.52** | **0.60** | **0.66** | **0.72** | **0.61** |
+| | content | 0.41 | 0.48 | 0.55 | 0.62 | 0.50 |
+| `palm_pair` | tight rectangle | 0.65 | 0.66 | 0.64 | 0.65 | 0.65 |
+| | **strip, 8 bands** | **0.47** | **0.48** | **0.48** | **0.51** | **0.48** |
+| | content | 0.35 | 0.37 | 0.37 | 0.41 | 0.37 |
+
+The mean of the three strips is 0.51. `palm_young` alone stays above the 0.55 of §1: it is a squat ball of
+fronds, and its content grown by one cell takes 0.56 already.
 
 **A strip, not separate rectangles.** Rectangles of different width meet in T-junctions: a corner of
 one lies on the edge of the next, the two edges are rounded apart on a turned quad, and single
 pixels of sky show through the trunk. The strip shares both vertices of every line, so it is
-watertight and no pixel is drawn twice. It costs 0.02 of the square and saves 14 vertices. It is
+watertight and no pixel is drawn twice. It costs less than 0.02 of the square and saves 14 vertices. It is
 also a base the library has: `gridBase({columns: 1, rows: 8})`.
 
 **One cut per triangle of cells, not per picture.** The sprite shows three pictures at once and has
@@ -289,8 +308,8 @@ One render call, not 144:
 3. Copy both textures with `copyTextureToTexture()` into the target of the sheet, which has neither
    multisampling nor a depth buffer, and makes the mipmaps on the copy. Then dispose the working
    target.
-4. Read the alpha of the colour texture back and work out the cuts (§4.3), which go into a
-   `DataTexture`. The rows come from the top under WebGPU and from the bottom under WebGL 2.
+4. Read the surface texture back, which holds coverage and depth, and work out the cuts (§4.3), which go
+   into a `DataTexture`. The rows come from the top under WebGPU and from the bottom under WebGL 2.
 
 The copy is not a detour. three 0.187 makes the mipmaps of a multisampled target under WebGL 2
 before it resolves the samples (`WebGLBackend.finishRender()`), so every level above 0 stays empty.
@@ -346,24 +365,41 @@ points and the vertex itself, which the fragment needs for its ray, are interpol
 
 Plain TypeScript, no GPU, `src/sprites/impostor/cutHull.ts`:
 
-1. Shrink the alpha of each picture to 64 × 64, a cell set when any of its texels is. Only the
-   outline counts from here on.
-2. For each triangle of cells and seven directions in it (corners, middles of the edges, centre),
-   carry the outlines of its three pictures onto the quad of that direction, into one raster. The 18
-   triangles around the zenith take 45 directions, since the pictures roll fastest there. Grow the
-   raster by one cell.
-3. Choose the nine lines by dynamic programming over the rows, then move single lines as long as the
-   area of the strip shrinks. The ends of each line go inwards as far as both bands beside it allow.
+1. Shrink each picture to 64 × 64, a cell set when any of its texels is. A set cell of picture `k` at
+   `(a, b)` stands for two points in space, `X = a · r_k + b · u_k + h · n_k`, with `h = 2 · depth − 1` the
+   least and the greatest height of its texels over the plane of the picture.
+2. For each triangle of cells and seven directions in it (corners, middles of the edges, centre), carry
+   the points of its three pictures onto the quad of that direction, `(X · right, −X · up)`, into one raster
+   of 64 × 64: once as a camera far away sees them, and once as one 6 radii off does, which multiplies the
+   distance of a point from the middle by `6 / (6 − X · d)`. The triangles around the zenith, 18 for 12
+   views, take 45 directions, since the pictures roll fastest there; with fewer than 12 views, the others
+   take 15. Grow the raster by one cell.
+3. Choose the nine lines by dynamic programming over the area of eight rectangles, then move single lines by
+   up to three rows as long as the area of the strip shrinks. The ends of each line go inwards as far as both
+   bands beside it allow.
 4. Write nine texels `(height, left, right, 0)` and a tenth, `(top, left, right, bottom)`, the
    rectangle of §2.4. A vertex reads one or the other, so it is always one fetch.
 
-Checked in the model of §2.3. The strip cuts off no cell of the raster it was built from. From
-random directions in 60 of the 242 triangles, the 18 around the zenith among them, no content left
-the cut, with the camera far away and with it 6 radii off. Seven directions around the zenith would
-not have been enough: 0.005 of the radius stuck out. The pictures are orthographic and a near camera
-is not, so closer in the cut fails: without the grown cell, content stuck out by up to 0.11 of the
-radius at 4 radii and 0.13 at 3. The guide gives 6 radii as the nearest distance; closer than that
-is the place of the mesh.
+**Points, not outlines.** The shader corrects its lookups by the depth, so it draws a part where it stands in
+space, not where it lies in the plane of a picture (§4.4). An outline carried in that plane loses content: of
+2 000 directions on the model of §2.3, 17 see some of it outside the cut, 0.020 of the radius at most, with
+the camera 6 radii off. The near camera has to be carried as well: the points as a far camera alone sees them
+leave content outside in 17 of 200 directions, 0.032 of the radius at most. It costs 0.03 of the square,
+0.47 becomes 0.50.
+
+A fragment whose pictures cover nothing at their planes keeps the distance 0 (§4.4), so a part may also show
+where it lies in the plane. The cut does not count on it. With `h = 0` joined to the heights of each cell the
+strips grow to 0.51 on the model, and on the palms from 0.45, 0.61 and 0.48 to 0.47, 0.61 and 0.49.
+
+**Checked** on the model: no point of it leaves its cut, from 6 000 random directions, with the camera far
+away, 10 and 6 radii off, nor with sheets of 4 to 24 views and of 32 to 256 texels a cell, from 2 000. The
+same holds for one in 400 of its points, each without a neighbour to cover for it; they are what the grown
+raster, the 45 directions and the 15 are for. Closer than 6 radii content may be cut off. The guide gives 6
+radii as the nearest distance; closer than that is the place of the mesh.
+
+**The time.** 0.11 s for the model at 12 × 128, the first call in Node 24; 0.03 s at 4 views and 0.37 s at 24.
+The palms take 0.12 to 0.17 s in Chromium, up to 0.21 s in Firefox and up to 0.25 s in WebKit, on the main
+thread at load. Two thirds of it are the points, so it grows with the content: `palm_young` is the slowest.
 
 ### 4.4 The fragment shader
 
@@ -608,7 +644,7 @@ preview.
 weights sum to 1 and are continuous across every edge, the triangle is the one of the cut.
 `cutHull.spec.ts`: no set cell outside the strip, on random blobs, a thin diagonal, a single texel
 and an empty picture; never larger than the tight rectangle; the area of a fixture palm held to a
-number. Feature and pass specs for graph, refusals and `checkKind`; a spec that the renderer state
+number, and no point of it outside its cut from any direction. Feature and pass specs for graph, refusals and `checkKind`; a spec that the renderer state
 survives a bake that throws. The allocation spec of the sprites covers `scale` and `yaw`.
 
 **Browser** (`sprites-impostor.test.js`, WebGPU and WebGL 2): an object of six coloured sides shows

@@ -1,4 +1,4 @@
-import {RenderTarget, SRGBColorSpace, type Texture, Vector3} from 'three/webgpu';
+import {DataTexture, RenderTarget, SRGBColorSpace, type Texture, Vector3} from 'three/webgpu';
 import {describe, expect, expectTypeOf, test, vi} from 'vitest';
 
 import {FeatureSprites, type FeatureSpritesOptions} from '../FeatureSprites/FeatureSprites.js';
@@ -8,19 +8,19 @@ import {ImpostorSheet, type ImpostorSpriteOptions} from './ImpostorSheet.js';
 const makeSheet = () => {
   const target = new RenderTarget(128, 128, {count: 2});
   target.texture.colorSpace = SRGBColorSpace;
-  const alpha = new Uint8Array(128 * 128);
-  const sheet = new ImpostorSheet({target, views: 4, cellSize: 32, center: new Vector3(1, 2, 3), radius: 2.5, alpha});
-  return {sheet, target, alpha};
+  const hull = new DataTexture();
+  const sheet = new ImpostorSheet({target, views: 4, cellSize: 32, center: new Vector3(1, 2, 3), radius: 2.5, hull});
+  return {sheet, target, hull};
 };
 
 describe('ImpostorSheet', () => {
   test('answers what it was built from', () => {
-    const {sheet, alpha} = makeSheet();
+    const {sheet, hull} = makeSheet();
     expect(sheet.views).toBe(4);
     expect(sheet.cellSize).toBe(32);
     expect(sheet.center.toArray()).toEqual([1, 2, 3]);
     expect(sheet.radius).toBe(2.5);
-    expect(sheet.alpha).toBe(alpha);
+    expect(sheet.hull).toBe(hull);
   });
 
   test('options holds the textures and uniforms of the kind, frozen down to the textures', () => {
@@ -60,32 +60,35 @@ describe('ImpostorSheet', () => {
   });
 
   test('dispose() disposes the textures once', () => {
-    const {sheet, target} = makeSheet();
+    const {sheet, target, hull} = makeSheet();
     const disposed = vi.fn();
+    const hullDisposed = vi.fn();
     // three frees both textures with the event of their target
     target.addEventListener('dispose', disposed);
+    hull.addEventListener('dispose', hullDisposed);
 
     sheet.dispose();
     sheet.dispose();
 
     expect(disposed).toHaveBeenCalledOnce();
+    expect(hullDisposed).toHaveBeenCalledOnce();
   });
 
   test('after dispose() the options throw and the plain values stay', () => {
-    const {sheet, alpha} = makeSheet();
+    const {sheet, hull} = makeSheet();
     sheet.dispose();
 
     expect(() => sheet.options).toThrow(new Error('ImpostorSheet#options is not available: this sheet has been disposed'));
     expect([sheet.views, sheet.cellSize, sheet.radius]).toEqual([4, 32, 2.5]);
     expect(sheet.center.toArray()).toEqual([1, 2, 3]);
-    expect(sheet.alpha).toBe(alpha);
+    expect(sheet.hull).toBe(hull);
   });
 
   test('the sprites built from it dispose none of its textures', () => {
-    const {sheet, target} = makeSheet();
+    const {sheet, target, hull} = makeSheet();
     const disposed = vi.fn();
     target.addEventListener('dispose', disposed);
-    for (const texture of target.textures as Texture[]) texture.addEventListener('dispose', disposed);
+    for (const texture of [...target.textures, hull] as Texture[]) texture.addEventListener('dispose', disposed);
 
     new FeatureSprites(ImpostorSpriteKind, {capacity: 1, ...sheet.options}).dispose();
 

@@ -8,6 +8,7 @@ import {
   CustomBlending,
   DoubleSide,
   Float32BufferAttribute,
+  FloatType,
   Group,
   InstancedMesh,
   LinearFilter,
@@ -18,6 +19,7 @@ import {
   MeshBasicMaterial,
   type MRTNode,
   type Node,
+  NearestFilter,
   NoColorSpace,
   Object3D,
   OneFactor,
@@ -25,6 +27,7 @@ import {
   type OrthographicCamera,
   PointLight,
   RenderTarget,
+  RGBAFormat,
   SkinnedMesh,
   SRGBColorSpace,
   type Texture,
@@ -35,6 +38,7 @@ import {describe, expect, test, vi} from 'vitest';
 
 import {evaluateNode} from '../../testing/spriteGraph.js';
 import {bakeImpostor, type BakeImpostorOptions, surfaceTexel} from './bakeImpostor.js';
+import {cutImpostorHulls, HULL_TEXELS} from './cutHull.js';
 import {PICTURE_SHARE} from './impostorNodes.js';
 import {cellDirection, viewBasis} from './octahedron.js';
 
@@ -52,8 +56,8 @@ interface Rendered {
 interface FakeOptions {
   readonly backend?: object;
   readonly initialized?: boolean;
-  /** The coverage of the texel in the column `x` and the row `y`, counted from the top. */
-  readonly alphaAt?: (x: number, y: number) => number;
+  /** Whether the texel in the column `x` and the row `y`, counted from the top, is covered, in the plane of its picture. */
+  readonly isCovered?: (x: number, y: number) => boolean;
   readonly renderError?: Error;
   readonly readBackError?: Error;
 }
@@ -62,7 +66,13 @@ const WEBGPU = {device: {limits: {maxTextureDimension2D: 8192}}};
 const WEBGL2 = {isWebGLBackend: true};
 
 /** A renderer as the bake sees it: it records every call, and answers the read-back in the row order of its backend. */
-function makeRenderer({backend = WEBGPU, initialized = true, alphaAt = () => 0, renderError, readBackError}: FakeOptions = {}) {
+function makeRenderer({
+  backend = WEBGPU,
+  initialized = true,
+  isCovered = () => false,
+  renderError,
+  readBackError,
+}: FakeOptions = {}) {
   const calls: string[] = [];
   const rendered: Rendered[] = [];
   const copies: [Texture, Texture][] = [];
@@ -130,8 +140,15 @@ function makeRenderer({backend = WEBGPU, initialized = true, alphaAt = () => 0, 
       calls.push('copy');
       copies.push([from, to]);
     },
-    async readRenderTargetPixelsAsync(target: RenderTarget, x: number, y: number, width: number, height: number) {
-      calls.push(`read ${x} ${y} ${width} ${height}`);
+    async readRenderTargetPixelsAsync(
+      target: RenderTarget,
+      x: number,
+      y: number,
+      width: number,
+      height: number,
+      texture: number,
+    ) {
+      calls.push(`read ${x} ${y} ${width} ${height} ${texture}`);
       reads.push(target);
       await Promise.resolve();
       if (readBackError) throw readBackError;
@@ -139,7 +156,7 @@ function makeRenderer({backend = WEBGPU, initialized = true, alphaAt = () => 0, 
       for (let row = 0; row < height; row++) {
         const fromTop = backend === WEBGL2 ? height - 1 - row : row;
         for (let column = 0; column < width; column++) {
-          pixels.set([1, 2, 3, alphaAt(column, fromTop)], (row * width + column) * 4);
+          if (isCovered(column, fromTop)) pixels.set([128, 128, 128, 255], (row * width + column) * 4);
         }
       }
       return pixels;
@@ -253,7 +270,7 @@ describe('bakeImpostor()', () => {
 
   test('takes 12 views of 128 texels by default, the bounds, and a device that names no limit', async () => {
     const sheet = await bakeImpostor(makeRenderer({backend: {}}).renderer, makeTips());
-    expect([sheet.views, sheet.cellSize, sheet.alpha.length]).toEqual([12, 128, 1536 ** 2]);
+    expect([sheet.views, sheet.cellSize]).toEqual([12, 128]);
 
     const {renderer, rendered} = makeRenderer();
     await bakeImpostor(renderer, makeTips(), {views: 24, cellSize: 32});
@@ -452,7 +469,7 @@ describe('bakeImpostor()', () => {
       const {renderer, rendered, copies, calls, reads, disposed} = makeRenderer();
       const sheet = await bakeImpostor(renderer, makeTips(), SMALL);
 
-      expect(calls).toEqual(['render', 'init', 'copy', 'copy', 'dispose', 'read 0 0 128 128']);
+      expect(calls).toEqual(['render', 'init', 'copy', 'copy', 'dispose', 'read 0 0 128 128 1']);
       const working = rendered[0]!.target;
       const target = reads[0]!;
       expect(copies).toEqual([
@@ -610,14 +627,21 @@ describe('bakeImpostor()', () => {
     });
   });
 
-  test('turns the rows of WebGL 2 around', async () => {
-    const alphaAt = (x: number, y: number) => (x + 3 * y) % 251;
-    const [webgpu, webgl2] = await Promise.all(
-      [WEBGPU, WEBGL2].map((backend) => bakeImpostor(makeRenderer({backend, alphaAt}).renderer, makeTips(), SMALL)),
-    );
-    const expected = Uint8Array.from({length: 128 * 128}, (_, n) => alphaAt(n % 128, Math.floor(n / 128)));
-    expect(webgpu!.alpha).toEqual(expected);
-    expect(webgl2!.alpha).toEqual(expected);
+  test('cuts the pictures, with the rows of WebGL 2 turned around', async () => {
+    // the upper left quarter of picture (1, 0)
+    const isCovered = (x: number, y: number) => x >= 32 && x < 48 && y < 16;
+    const surface = new Uint8Array(128 * 128 * 4);
+    for (let y = 0; y < 16; y++) for (let x = 32; x < 48; x++) surface.set([128, 128, 128, 255], (y * 128 + x) * 4);
+    const expected = cutImpostorHulls(surface, 4, 32);
+
+    for (const backend of [WEBGPU, WEBGL2]) {
+      const {hull} = await bakeImpostor(makeRenderer({backend, isCovered}).renderer, makeTips(), SMALL);
+      expect(hull.image.data).toEqual(expected);
+      expect([hull.image.width, hull.image.height]).toEqual([HULL_TEXELS, 18]);
+      expect([hull.format, hull.type, hull.colorSpace]).toEqual([RGBAFormat, FloatType, NoColorSpace]);
+      expect([hull.minFilter, hull.magFilter, hull.generateMipmaps]).toEqual([NearestFilter, NearestFilter, false]);
+      expect(hull.version).toBe(1);
+    }
   });
 
   test('answers a sheet that frees its target', async () => {

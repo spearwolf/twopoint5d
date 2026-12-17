@@ -109,3 +109,22 @@ export const planeHitsOf = (impostor: ImpostorFrameNodes, height = 0): {t: numbe
     return {t, uv: uvOf(cell, origin.clone().addScaledVector(direction, t))};
   });
 };
+
+/** mulberry32: a seeded generator, so that no run depends on Math.random(). */
+export const seeded = (seed: number) => () => {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+
+/** Directions spread evenly over the upper hemisphere. */
+export const hemisphereDirections = (count: number, seed: number): Vector3[] => {
+  const random = seeded(seed);
+  return Array.from({length: count}, () => {
+    const y = random();
+    const angle = random() * 2 * Math.PI;
+    const r = Math.sqrt(1 - y * y);
+    return new Vector3(r * Math.cos(angle), y, r * Math.sin(angle));
+  });
+};
