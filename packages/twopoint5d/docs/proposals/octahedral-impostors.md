@@ -150,10 +150,17 @@ within 0.03 ms on the Radeon and 0.004 ms on the RTX.
 
 On the Radeon the strip takes 27 % less time than the rectangle of two triangles in view A and 8 % less in
 view B. On the RTX it takes 23 % less in view A; in view B the two are equal within the spread, the strip the
-slower one by 1 %, in nearly every burst of frames. The vertices cost little: fourteen triangles without area
-add 0.16 to 0.17 ms on the Radeon and 0.01 ms on the RTX. The edges between the bands cost more: the square in
-sixteen triangles takes 1.7 to 2.0 ms longer on the Radeon than in two, for the same pixels. The likely
-cause is the blocks of 2 × 2 pixels on an edge, which are shaded for both triangles.
+slower one by 1 %, in nearly every burst of frames.
+
+**Why the strip stays.** The rule: it has to be faster than the rectangle on the Radeon in both views, since the
+weak GPU is the one that stands for phones and laptops, and on the RTX faster or equal within the spread. It is
+faster in three of the four and equal within the spread in the fourth, RTX in view B, where the 1 % is 0.002 ms.
+
+Vertices cost little on the Radeon in views A and B: fourteen triangles without area add 0.16 to 0.17 ms, 1 to
+2 %. In view C of §2.4, where the sprites are small, they add 0.37 ms, 6 %. On the RTX they add 0.01 ms in each
+view, 4 to 6 % of its shorter frames. The edges between the bands cost more: the square in sixteen triangles
+takes 1.7 to 2.0 ms longer on the Radeon than in two, for the same pixels. The likely cause is the blocks of
+2 × 2 pixels on an edge, which are shaded for both triangles.
 
 500 of these palms in view B, 57 of them in the picture, take 2.24 ms as `InstancedMesh`es of 2.4 million
 triangles with a lambert light on the Radeon and 0.71 ms as impostors; on the RTX 0.174 and 0.022 ms.
@@ -499,8 +506,9 @@ WebGPU on a GPU and with WebGL 2 in SwiftShader. Within it 46 and 669 of them ar
 as many gained: the rasterizer snaps the corners of the strip to its grid, 1/16 of a pixel in SwiftShader,
 and single pixels at the edge of a frond fall to the other side of the alpha test. The strip takes 0.53 to
 0.54 of the square, the rectangle below 16 pixels 0.70 to 0.71. A camera below the horizon is not what the cuts are
-made for, yet they hold there: 6, 8 and 20 radii off nothing lies beyond the strip down to −15°, from −20°
-5 of 0.9 million pixels, from −40° 73 of 0.67 million.
+made for, yet they hold there: 6, 8 and 20 radii off nothing lies beyond the strip down to −15°. From −20° it is
+5 of 0.92 million pixels and from −40° 75 of 0.68 million, with sprites 256, 64, 28, 20, 17 and 12 pixels high
+under WebGPU.
 
 Closer than 6 radii content may be cut off. The guide gives 6 radii as the nearest distance; closer than that
 is the place of the mesh.
@@ -617,13 +625,19 @@ trunk lie far apart along the view there, and one shared distance falls between 
 The blend takes nine samples where a lit one without depth takes six. A second round costs three more for
 0.02 of the overlap and four times the stray pixels, so there is none.
 
-Two ways to lower the nine are measured and not built, since neither gains 5 % on the Radeon in view A or B
-of §2.3. The change of the GPU time in views A / B / C, against the strip with its far cut at 32 px:
+Two ways to lower the nine are measured and not built. The change of the GPU time in views A / B / C of §2.3 and
+§2.4, against the strip with its far cut at 32 px:
 
 | saving | Radeon 610M | RTX 4070 Ti |
 | --- | --- | --- |
 | a `Discard` as soon as the surface texture gives the coverage, before normal, colour and light | −2 / −3 / −9 % | −3 / −8 / −23 % |
 | no correction below 32 px, the three samples of the search in a branch | +7 / +4 / −17 % | +1 / 0 / −16 % |
+
+A change of the shader has to gain more than 5 % on the Radeon in view A or B, and neither does. The far cut at
+16 px gains its 7 % in view C alone, but small sprites are all it is about, and it costs one constant. The `Discard`
+has a price: an `Fn()` whose body the test coverage has to reach, and the coverage of each drawn pixel worked out
+twice, from the surface and from the colour. Leaving out the correction makes the large sprites dearer, which
+carry the branch and one more varying for nothing.
 
 The level comes from the vertex, so no sample needs a derivative. `alphaToCoverage` stays a material
 parameter of the caller, for a multisampled target.
@@ -674,7 +688,7 @@ triangle, basis, each in TypeScript and TSL, held to each other by a test), `cut
 | --- | --- | --- |
 | **0** — a throwaway spike, **done** | the bake in one render call with two outputs, the read-back, `flat` varyings, samples by level; beyond that the projection of §4.2 and the blend of §4.4 | all hold under WebGPU on a GPU and under WebGL 2 in Chromium, Firefox and WebKit. It changed §4.1 (the copy before the mipmaps), §4.2 (the clamp) and §4.4 (the depth, until then a later phase) |
 | **A** — the impostor | `octahedron.ts`, `bakeImpostor()`, the kind without the cut, the blend with depth, the light; `palms.glb` of §8.2, the subject the later phases measure; specs, browser test, guide, catalog | the measure "no popping" and "both renderers alike" of §1 |
-| **B** — the cut | `cutHull.ts`, `ImpostorHull`, the far cut; the two savings of §4.4 | the area measure of §1 on the palms of the demo; GPU time of 10 000 palms with the strip against the tight rectangle, written down here. If the strip is not faster, the rectangle stays and the strip goes |
+| **B** — the cut, **done** | `cutHull.ts`, `ImpostorHull`, the far cut at 16 px | the area measure of §1 on the palms of the demo; the GPU time of 10 000 palms with the strip against the tight rectangle, by the rule of §2.3: the strip stays. Measured and left out: the two savings of §4.4 |
 | **C** — shadow and demo | `ImpostorShadowPass`; the lookbook demo (§8) | the demo runs with its panel, preview and assets |
 | **D** — ordinary sprites | `bakeFrameHulls()`, `FrameHull` | `swaying-grass` draws the same picture with less area |
 

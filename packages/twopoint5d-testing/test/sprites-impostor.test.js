@@ -484,7 +484,8 @@ describe('sprites — octahedral impostors', function () {
         let holes = 0;
         for (let i = 0; i < mesh.length; i += 4) if (isLitAt(mesh, i) && !isLitAt(pixels, i)) holes++;
         const what = `${radii} radii off at ${azimuth}°, ${elevation}° up`;
-        expect(countLit(mesh), `${what}: pixels of the box`).to.be.above(50);
+        // 17 pixels high, the box has fewer than 100
+        expect(countLit(mesh), `${what}: pixels of the box`).to.be.above(radii === 90 ? 50 : 100);
         expect(holes, `${what}: holes`).to.equal(0);
       }
     }
