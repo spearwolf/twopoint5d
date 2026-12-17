@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - add `emission` to `ParticleDef`, the glow over the life of a particle as stops `[t, color, intensity]` (`t` from 0 to 1 and never below the one before, a hex color, an intensity of 0 or more): the emitter writes the `emission` attribute of every particle and droplet each step, linear between stops, the first held before and the last after, and with intensity 0 — no glow — where a def has no `emission`; `ParticleSpriteApi` gains `EmissiveApi` (see "Particles" in `docs/sprites.md`)
 - add the order bands `FrameOrder.Hull` (200), for a frame stage that cuts the quad to the content of what it shows, and `FrameOrder.Surface` (300), for one that works out from the depth and the normals of that content where the image is read and how it lies to the light; no built-in feature sits in either (see "The pipeline" in `docs/sprites.md`)
 - add the order band `ColorOrder.Light` (120), for a color stage that lights the sprite after `ColorOrder.Tint` and before `ColorOrder.Mask`, so that no light changes a mask, a fade or a flash; no built-in feature sits in it (see "The pipeline" in `docs/sprites.md`)
-- add `SpriteFrameNodes#impostor` and its type `ImpostorFrameNodes`, the pictures a sprite that shows an object from every side is blended from and the quad they are drawn on, for the stages after the frame slot. Optional; every built-in frame slot answers none
+- add `SpriteFrameNodes#impostor` and its type `ImpostorFrameNodes`, the pictures a sprite that shows an object from every side is blended from and the quad they are drawn on, for the stages after the frame slot. Optional; every built-in frame slot answers none (see "Writing a feature" in `docs/sprites.md`)
 
 ### Fixed
 

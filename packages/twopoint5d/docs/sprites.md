@@ -2603,10 +2603,12 @@ The fields, and the rules `defineFeature()` and `defineSprite()` hold them to:
   `NearestFilter` for `magFilter` or `minFilter`; a texture whose image a loader fills in later is
   judged when `touchTexture()` re-reads it. A name no feature declares is passed over.
 - **`frame`** — the frame slot, at most one feature per kind: answers `texCoords`, and optionally
-  `flipDiagonal`, `trim` and `mirror`, read by both pipelines.
+  `flipDiagonal`, `trim`, `mirror` and `impostor`, read by both pipelines. `impostor` carries, for a
+  sprite that shows an object from every side, the pictures it is blended from and the quad they are
+  drawn on; no built-in frame feature answers it.
 - **`frameStage`** — a stage `{order, transform(frame, ctx)}` on the frame, after the frame slot —
   or the defaults, without a frame feature — and before anything reads it. It answers a whole
-  frame: one with no business with `flipDiagonal` or `trim` passes them on, `{...frame,
+  frame: one with no business with `flipDiagonal`, `trim` or `impostor` passes them on, `{...frame,
   texCoords}`. A stage that mirrors the drawn image says so in `mirror` — `vec2`, 1 along each axis
   it mirrored, as `Flip` writes it —, so that a stage which places something on the image mirrors
   it along. Its context is the one of the frame slot, without `frame` and `uv`. The lookup reads

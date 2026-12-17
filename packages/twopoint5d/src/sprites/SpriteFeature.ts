@@ -112,7 +112,7 @@ export interface SpriteEmissionStage {
 export interface SpriteFrameStage {
   /** Where among the frame stages this one runs; lower runs first, a tie keeps the order of the feature list. */
   readonly order: number;
-  /** Answers the whole frame; a stage with no business with `flipDiagonal` or `trim` passes them on. */
+  /** Answers the whole frame; a stage with no business with `flipDiagonal`, `trim` or `impostor` passes them on. */
   transform(frame: SpriteFrameNodes, ctx: SpriteFrameContext): SpriteFrameNodes;
 }
 
