@@ -12,6 +12,7 @@ import {
   rayOf,
   SHEET_UNIFORMS,
   sheetOf,
+  sheetUniforms,
   uvOf,
   VIEWS,
 } from '../../testing/impostorFixtures.js';
@@ -30,7 +31,7 @@ const surfaceAt = (height: number, coverage = 1): [number, number, number, numbe
 
 const through = (impostorSurface: DataTexture, fixture: ImpostorFixture) => {
   const frame = impostorFixture(fixture);
-  const ctx = stubShaderContext(frame, SHEET_UNIFORMS, {impostorSurface});
+  const ctx = stubShaderContext(frame, sheetUniforms(fixture.views), {impostorSurface});
   return {...frame, ...ImpostorSurface.frameStage!.transform(frame, ctx)}.impostor!;
 };
 
@@ -159,6 +160,44 @@ describe('ImpostorSurface', () => {
     const expected = new Vector3();
     cells.forEach((cell, k) => expected.addScaledVector(basisOf(cell).normal, weights[k]! * coverages[k]!));
     expectNear(read(impostor.normal!), expected.normalize().toArray());
+  });
+
+  // a picture beside the view may lie along the ray or face away from it, with few pictures and a near eye
+  // or an eye almost straight below
+  test.each([
+    ['4 views, 2 radii off', 4, [1.2, 0.8, Math.sqrt(4 - 1.44 - 0.64), 1]],
+    ['12 views, almost straight below', 12, [0.05, -5, 0, 1]],
+  ] as const)('a picture the ray runs along does not carry the lookups away, %s', (_, views, eye) => {
+    const height = 0.5;
+    // one value in every picture, whatever the size of the sheet
+    const sheet = sheetOf(() => surfaceAt(height));
+    let bounded = 0;
+    for (let qy = -1.4; qy <= 1.41; qy += 0.35) {
+      for (let qx = -1.4; qx <= 1.41; qx += 0.35) {
+        const impostor = through(sheet, {eye, views, quad: [qx, qy]});
+        const cells = cellsOf(impostor);
+        const weights = read(impostor.weights);
+        const {origin, direction} = rayOf(impostor);
+
+        let sum = 0;
+        cells.forEach((cell, k) => {
+          const {normal} = basisOf(cell, views);
+          const slope = direction.dot(normal);
+          if (slope > -0.1) bounded++;
+          const t = (height - origin.dot(normal)) / Math.min(slope, -0.1);
+          expect(Math.abs(t)).toBeLessThanOrEqual((height + origin.length()) / 0.1);
+          sum += weights[k]! * t;
+        });
+        const point = origin.clone().addScaledVector(direction, sum / 1.1);
+
+        impostor.at!.forEach((at, k) => {
+          expect(read(at).every(Number.isFinite)).toBe(true);
+          expectNear(read(at), uvOf(cells[k]!, point, views).toArray());
+        });
+        expect(read(impostor.normal!).every(Number.isFinite)).toBe(true);
+      }
+    }
+    expect(bounded).toBeGreaterThan(0);
   });
 
   test('without coverage every picture is read at the point of the quad, and nothing is NaN', () => {

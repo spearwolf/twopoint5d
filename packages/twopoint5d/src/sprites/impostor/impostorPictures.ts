@@ -1,4 +1,4 @@
-import {add, clamp, cross, div, dot, mul, normalize, sub, varying, vec2} from 'three/tsl';
+import {add, clamp, cross, div, dot, min, mul, normalize, sub, varying, vec2} from 'three/tsl';
 import type {Node} from 'three/webgpu';
 import type {SpriteFrameContext} from '../SpriteFeature.js';
 import {asTextureNode} from '../typedNodes.js';
@@ -8,6 +8,13 @@ import {decodeViewNode, viewRightNode} from './octahedron.js';
 // how far from its middle a picture is read, in halves of its width: about half the margin past its edge, so
 // that a point outside the picture never reads the neighbour
 const FARTHEST = 33 / 32;
+
+// The ray falls towards the plane of a picture at this rate at least. It runs away from the eye, not from
+// the direction of the picture: with few pictures and a near eye, or an eye almost straight below, the two
+// lie up to a right angle apart and more, the ray meets the plane far off or behind it, and that distance
+// would carry off the one all three pictures share. With 12 pictures a side and an eye above the horizon,
+// 6 radii off or more, the rate stays above 0.78
+const LEAST_SLOPE = 0.1;
 
 /** One value for each of the three pictures a sprite is blended from. @internal */
 export type PerPicture<T> = readonly [T, T, T];
@@ -30,7 +37,10 @@ export interface ImpostorPicture {
   readonly up: Node<'vec3'>;
   /** The height of the fragment over the plane of the picture, which runs through the centre of the object. */
   readonly height: Node<'float'>;
-  /** How much the ray gains in that height per unit of distance; below 0, since it runs away from the eye. */
+  /**
+   * How much the ray gains in that height per unit of distance. Below 0, as the ray falls towards the
+   * object; held to −0.1 or less where it runs along the plane or rises from it.
+   */
   readonly slope: Node<'float'>;
   /** Where the sheet shows the point of the ray at `distance` in this picture, as uv. */
   lookup(distance: Node<'float'>): Node<'vec2'>;
@@ -55,7 +65,7 @@ export const impostorPictures = (impostor: ImpostorFrameNodes, views: Node<'floa
       right,
       up,
       height: dot(point, normal),
-      slope: dot(ray, normal),
+      slope: min(dot(ray, normal), -LEAST_SLOPE),
       lookup: (distance) => {
         const seen = add(point, mul(ray, distance));
         // the rows of the sheet run down

@@ -5,11 +5,14 @@ import {cellDirection, viewBasis} from '../sprites/impostor/octahedron.js';
 import type {SpriteFrameNodes} from '../sprites/SpriteFeature.js';
 import {evaluateNode, stubShaderContext, textureNodesOf} from './spriteGraph.js';
 
-/** The pictures along each side of the sheets below. */
+/** The pictures along each side of the sheets below, unless told otherwise. */
 export const VIEWS = 4;
 
-/** The uniforms of a sheet of {@link VIEWS} pictures around the origin, for `stubShaderContext()`. */
-export const SHEET_UNIFORMS = {impostorSheet: [VIEWS, 128, 1, 0], impostorCenter: [0, 0, 0]} as const;
+/** The uniforms of a sheet of `views` pictures a side around the origin, for `stubShaderContext()`. */
+export const sheetUniforms = (views: number = VIEWS) => ({impostorSheet: [views, 128, 1, 0], impostorCenter: [0, 0, 0]}) as const;
+
+/** {@link sheetUniforms} of {@link VIEWS} pictures a side. */
+export const SHEET_UNIFORMS = sheetUniforms();
 
 export interface ImpostorFixture {
   /** The eye, as `[x, y, z, 1]` a point, as `[x, y, z, 0]` a direction. */
@@ -18,6 +21,7 @@ export interface ImpostorFixture {
   readonly quad?: readonly [number, number];
   readonly weights?: readonly [number, number, number];
   readonly yaw?: number;
+  readonly views?: number;
 }
 
 /** The frame of an impostor at the origin, of constants, as `impostorFrame()` builds it. */
@@ -26,8 +30,9 @@ export const impostorFixture = ({
   quad = [0.3, -0.4],
   weights,
   yaw = 0,
+  views = VIEWS,
 }: ImpostorFixture = {}): SpriteFrameNodes & {readonly impostor: ImpostorFrameNodes} => {
-  const ctx = stubShaderContext(undefined, {instancePosition: [0, 0, 0], yaw, scale: 1, uv: [0, 0], ...SHEET_UNIFORMS});
+  const ctx = stubShaderContext(undefined, {instancePosition: [0, 0, 0], yaw, scale: 1, uv: [0, 0], ...sheetUniforms(views)});
   const frame = impostorFrame(ctx, vec4(...eye) as unknown as Node<'vec4'>);
   return {
     ...frame,
@@ -44,8 +49,11 @@ export const cellsOf = ({cells}: ImpostorFrameNodes): [number, number][] =>
   cells.map((cell) => evaluateNode(cell) as [number, number]);
 
 /** The basis picture `(i, j)` was taken with. */
-export const basisOf = ([i, j]: readonly [number, number]): {normal: Vector3; right: Vector3; up: Vector3} => {
-  const basis = {normal: cellDirection(VIEWS, i, j, new Vector3()), right: new Vector3(), up: new Vector3()};
+export const basisOf = (
+  [i, j]: readonly [number, number],
+  views: number = VIEWS,
+): {normal: Vector3; right: Vector3; up: Vector3} => {
+  const basis = {normal: cellDirection(views, i, j, new Vector3()), right: new Vector3(), up: new Vector3()};
   viewBasis(basis.normal, basis.right, basis.up);
   return basis;
 };
@@ -83,12 +91,12 @@ export const rayOf = ({right, up, quad, eye}: ImpostorFrameNodes): {origin: Vect
 };
 
 /** The uv at which a sheet holds `point` in the picture `cell`: 15/16 of a cell are the picture, y runs down. */
-export const uvOf = (cell: readonly [number, number], point: Vector3): Vector2 => {
-  const {right, up} = basisOf(cell);
+export const uvOf = (cell: readonly [number, number], point: Vector3, views: number = VIEWS): Vector2 => {
+  const {right, up} = basisOf(cell, views);
   const hold = (x: number) => Math.min(Math.max(x, -33 / 32), 33 / 32);
   return new Vector2(
-    (cell[0] + 0.5 + (hold(point.dot(right)) * 15) / 32) / VIEWS,
-    (cell[1] + 0.5 - (hold(point.dot(up)) * 15) / 32) / VIEWS,
+    (cell[0] + 0.5 + (hold(point.dot(right)) * 15) / 32) / views,
+    (cell[1] + 0.5 - (hold(point.dot(up)) * 15) / 32) / views,
   );
 };
 
