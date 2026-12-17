@@ -2650,9 +2650,12 @@ export const PaintedPalm = defineSprite({
 
 - **The sprite is a strip, not a square.** Most of the square around a tree is empty, and every pixel of
   it would run the shader for nothing. `ImpostorHull` draws eight bands one above the other instead, each
-  about as wide as the object is there, seen from where the camera is. For a palm they cover between 0.45
-  and 0.6 of the square, so about half of the work is saved, and the picture is the same. There is nothing
-  to set. A sprite less than 32 pixels high on the screen is drawn as one rectangle around the object.
+  about as wide as the object is there, seen from where the camera is. The picture is the same, and there
+  is nothing to set. On average over all directions the strips of a slender palm cover 0.45 of the square,
+  those of a squat one 0.61. How much is saved changes with the direction: from about 0.42 of the square,
+  the slender palm from the side, to about 0.73, the squat one from above. The squatter and denser the
+  object, the less there is to cut off, above all when seen from above. Where the whole square is less
+  than 32 device pixels high on the screen, the sprite is one rectangle around the object.
 - Without `ImpostorHull`, or while its texture is unset, the sprite is the full square: the same picture at
   the full price. A kind that leaves the feature out may sit on `QuadBase`, and takes no texture for it:
   hand in `impostorColor` and `impostorSurface` out of `sheet.options.textures`.

@@ -6,8 +6,8 @@ import {defineFeature, FrameOrder, LocalOrder} from '../SpriteFeature.js';
 import {HULL_BANDS, HULL_TEXELS} from './cutHull.js';
 import {impostorIn} from './impostorNodes.js';
 
-// Below this height on the screen, in pixels, the strip is drawn as one rectangle. A GPU shades in blocks
-// of 2 × 2 pixels, and the slivers of a small strip fill few of them
+// Below this height of the uncut square on the screen, in device pixels, the strip is one rectangle. A GPU
+// shades in blocks of 2 × 2 pixels, and the slivers of a small strip fill few of them
 const LEAST_STRIP_HEIGHT = 32;
 
 // the texel behind those of the lines
@@ -28,9 +28,9 @@ const REFUSED: ReadonlyMap<string, string> = new Map([
 /**
  * Cuts the square of an impostor to its content: the nine lines of the base `gridBase({columns: 1, rows:
  * 8})` move to the cut the sheet holds for the three pictures in view, as the texture `impostorHull`. The
- * strip of eight bands between them covers all the object shows and little else. Below 32 pixels on the
- * screen all lines but the last lie on the first, and the tight rectangle around the content is left.
- * Without the texture the sprite is the full square.
+ * strip of eight bands between them covers all the object shows and little else. Where the uncut square is
+ * less than 32 device pixels high on the screen, all lines but the last lie on the first, and the tight
+ * rectangle around the content is left. Without the texture the sprite is the full square.
  *
  * Its `checkKind` refuses a kind on another base, and one with a feature that would pull the quad away
  * from its pictures: `QuadSize`, `Shear`, `Rotation`, `Anchor`, `Flip` and `NineSlice`.
@@ -63,7 +63,7 @@ export const ImpostorHull = defineFeature({
       const index = add(mul(impostor.record, HULL_TEXELS), select(far, RECTANGLE, line)).toInt();
       // (y, left, right, 0) of a line, or (top, left, right, bottom) of the rectangle
       const cut = sample('impostorHull', texCoordsFromIndex(textureSize('impostorHull'), index));
-      const y = select(line.lessThan(HULL_BANDS), cut.x, select(far, cut.w, cut.x));
+      const y = select(far.and(line.equal(HULL_BANDS)), cut.w, cut.x);
       return {...frame, impostor: {...impostor, quad: vec2(mix(cut.y, cut.z, uv.x), y)}};
     },
   },

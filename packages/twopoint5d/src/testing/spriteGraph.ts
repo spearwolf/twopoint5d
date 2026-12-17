@@ -226,6 +226,8 @@ const OPERATORS: Readonly<Record<string, (x: number, y: number) => number>> = {
   '/': (x, y) => x / y,
   // a comparison answers 1 for true and 0 for false, which select() reads
   '<': (x, y) => (x < y ? 1 : 0),
+  '==': (x, y) => (x === y ? 1 : 0),
+  '&&': (x, y) => (x !== 0 && y !== 0 ? 1 : 0),
   // floored, x − y · floor(x / y): the formula of three's tsl_mod_float on WGSL and of GLSL's mod()
   '%': (x, y) => x - y * Math.floor(x / y),
 };
@@ -247,8 +249,8 @@ const roundHalfToEven = (x: number): number => {
 
 /**
  * Works out the value of a graph of constants and uniforms on the cpu: the arithmetic operators,
- * a mat4 uniform times a vec4 and a column of one, `%`, `<`, `select()`, swizzles, vectors joined
- * from parts, varyings, the conversions to int, uint and float, `dot`, `cross`, `length`,
+ * a mat4 uniform times a vec4 and a column of one, `%`, `<`, `==`, `&&`, `select()`, swizzles,
+ * vectors joined from parts, varyings, the conversions to int, uint and float, `dot`, `cross`, `length`,
  * `normalize`, `max`, `min`, `clamp`, `step`, `abs`, `round`, `floor`, `fract`, `log2`, `sqrt`,
  * `mix`, `negate`, `sin` and `cos` — what the frame, local, mesh, uv and color stages and the placements
  * are built from. `round` takes a half to the even neighbour, as WGSL

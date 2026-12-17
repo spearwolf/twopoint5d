@@ -383,12 +383,26 @@ describe('sprites — octahedral impostors', function () {
   }
 
   /**
+   * A target for a sprite whose square is `height` pixels high, seen from 8 radii off, and the field of view
+   * that makes it so: as wide as the square, or 64 pixels.
+   *
+   * @param {number} height
+   */
+  function makeViewOf(height) {
+    const size = Math.max(height, 64);
+    const fov = MathUtils.radToDeg(2 * Math.atan(size / (8 * height)));
+    return {into: keep(new RenderTarget(size, size)), fov};
+  }
+
+  /**
    * What the cut takes from the sprite of the tree, summed over `directions`: the strip against the full
    * square, both `height` pixels high.
    *
    * - `covered`: the pixels the mesh covers and the square shows
    * - `lost`: those of them the strip does not show
    * - `outside`: those of the lost ones that lie beyond the strip
+   * - `unreached`: the pixels the mesh covers beyond the strip, whether the square shows them or not. A
+   *   small sprite drops the thin tips, and those lie closest to the edge of a cut
    * - `differing`: all pixels that are not the same
    *
    * Within the strip a few pixels at the edges of the fronds differ, lost and gained alike: the rasterizer
@@ -399,14 +413,12 @@ describe('sprites — octahedral impostors', function () {
    * @param {readonly (readonly [number, number])[]} [directions]
    */
   async function compareWithSquare(height, directions = DIRECTIONS) {
-    const size = Math.max(height, 64);
-    const into = keep(new RenderTarget(size, size));
+    const {into, fov} = makeViewOf(height);
     const strip = makeImpostor(UnlitKind, treeSheet).sprites;
     const painted = makePainted(treeSheet);
     const square = makeImpostor(UnlitKind, treeSheet).sprites;
     square.setTexture('impostorHull', undefined);
-    const fov = MathUtils.radToDeg(2 * Math.atan(size / (8 * height)));
-    const sum = {covered: 0, lost: 0, outside: 0, differing: 0};
+    const sum = {covered: 0, lost: 0, outside: 0, unreached: 0, differing: 0};
     for (const [azimuth, elevation] of directions) {
       const camera = cameraFrom(directionOf(azimuth, elevation), treeSheet, {fov});
       const mesh = await draw(tree, camera, into);
@@ -414,11 +426,14 @@ describe('sprites — octahedral impostors', function () {
       const cut = await draw(strip, camera, into);
       const reached = await draw(painted, camera, into);
       for (let i = 0; i < mesh.length; i += 4) {
-        if (!isLitAt(mesh, i) || !isLitAt(full, i)) continue;
+        if (!isLitAt(mesh, i)) continue;
+        const beyond = !isLitAt(reached, i);
+        if (beyond) sum.unreached++;
+        if (!isLitAt(full, i)) continue;
         sum.covered++;
         if (isLitAt(cut, i)) continue;
         sum.lost++;
-        if (!isLitAt(reached, i)) sum.outside++;
+        if (beyond) sum.outside++;
       }
       sum.differing += diffPixels(full, cut).differing;
     }
@@ -427,36 +442,41 @@ describe('sprites — octahedral impostors', function () {
 
   it('the cut changes no pixel', async () => {
     for (const height of [256, 64]) {
-      const {covered, lost, outside, differing} = await compareWithSquare(height);
+      const {covered, lost, unreached, differing} = await compareWithSquare(height);
       const what = `${height} pixels high`;
-      expect(outside, `${what}: pixels of the mesh beyond the strip`).to.equal(0);
-      expect(lost / covered, `${what}: the share of the mesh lost within it`).to.be.below(0.001);
+      expect(unreached, `${what}: pixels of the mesh beyond the strip`).to.equal(0);
+      expect(lost / covered, `${what}: the share of the mesh that is lost`).to.be.below(0.001);
       expect(differing / covered, `${what}: the share that differs at all`).to.be.below(0.002);
     }
   });
 
   it('nor does the far cut', async () => {
     for (const height of [40, 33, 31, 12]) {
-      const {covered, lost, differing} = await compareWithSquare(height);
+      const {covered, lost, unreached, differing} = await compareWithSquare(height);
       const what = `${height} pixels high`;
+      expect(unreached, `${what}: pixels of the mesh beyond the cut`).to.equal(0);
       expect(lost / covered, `${what}: the share of the mesh that is lost`).to.be.at.most(0.01);
       expect(differing / covered, `${what}: the share that differs at all`).to.be.below(0.04);
     }
   });
 
-  // an eye down there is taken at the horizon: the border of the sheet, beyond which no cut lies
+  // an eye down there is taken at the horizon: the border of the sheet, beyond which no cut lies. The sprite
+  // shows the object as from the horizon, so only what the square shows counts as taken away
   it('from below the horizon the cut takes nothing away either, whatever the side', async () => {
     const directions = Array.from({length: 36}, (_, k) => /** @type {const} */ ([10 * k + 3, k % 2 === 0 ? -3 : -12]));
     const {covered, lost, outside} = await compareWithSquare(64, directions);
     expect(outside, 'pixels of the mesh beyond the strip').to.equal(0);
-    expect(lost / covered, 'the share of the mesh lost within it').to.be.at.most(0.01);
+    expect(lost / covered, 'the share of the mesh that is lost').to.be.at.most(0.01);
   });
 
   it('the strip is watertight', async () => {
     const painted = makePainted(boxSheet);
+    // at this field of view the square fills the target from 6 radii off, and from 45 it is 34 pixels high:
+    // the smallest strip there is, as below 32 it folds into one rectangle
+    const fov = 19;
     for (const radii of [6, 9, 20, 45]) {
       for (const [azimuth, elevation] of DIRECTIONS) {
-        const camera = cameraFrom(directionOf(azimuth, elevation), boxSheet, {radii, fov: 19});
+        const camera = cameraFrom(directionOf(azimuth, elevation), boxSheet, {radii, fov});
         // so that the lines between the bands cross the rows of pixels
         camera.rotateZ(MathUtils.degToRad(17));
         const mesh = await draw(box, camera);
@@ -470,20 +490,37 @@ describe('sprites — octahedral impostors', function () {
     }
   });
 
-  it('the strip covers at most 0.55 of the square', async () => {
+  /**
+   * The area the strip of the tree paints from the eight directions, as a share of the full square's, both
+   * `height` pixels high.
+   *
+   * @param {number} height
+   */
+  async function shareOfSquare(height) {
+    const {into, fov} = makeViewOf(height);
     const strip = makePainted(treeSheet);
     const square = makePainted(treeSheet);
     square.setTexture('impostorHull', undefined);
     let cut = 0;
     let full = 0;
     for (const [azimuth, elevation] of DIRECTIONS) {
-      const camera = cameraFrom(directionOf(azimuth, elevation), treeSheet);
-      cut += countLit(await draw(strip, camera));
-      full += countLit(await draw(square, camera));
+      const camera = cameraFrom(directionOf(azimuth, elevation), treeSheet, {fov});
+      cut += countLit(await draw(strip, camera, into));
+      full += countLit(await draw(square, camera, into));
     }
-    // the square fills 0.89 of the width of the target
-    expect(full / (DIRECTIONS.length * SIZE * SIZE), 'the square on the target').to.be.closeTo(0.79, 0.01);
-    expect(cut / full, 'the strip as a share of the square').to.be.within(0.3, 0.55);
+    expect(full / (DIRECTIONS.length * height * height), `the square, ${height} pixels high`).to.be.closeTo(1, 0.04);
+    return cut / full;
+  }
+
+  it('the strip covers at most 0.55 of the square', async () => {
+    expect(await shareOfSquare(256), 'the strip as a share of the square').to.be.within(0.3, 0.55);
+  });
+
+  it('less than 32 pixels high it is one rectangle', async () => {
+    const strip = await shareOfSquare(33);
+    const rectangle = await shareOfSquare(31);
+    expect(strip, 'the share of the square, 33 pixels high').to.be.within(0.3, 0.55);
+    expect(rectangle, 'the share of the square, 31 pixels high').to.be.within(0.6, 0.9);
   });
 
   it('shows the face the camera looks at', async () => {
