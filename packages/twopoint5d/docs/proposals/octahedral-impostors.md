@@ -157,8 +157,6 @@ export interface BakeImpostorOptions {
   readonly views?: number;
   /** Texels along each side of a picture, a power of 2 from 32 to 512. Default 128. */
   readonly cellSize?: number;
-  /** Whether to bake normals and depth, which `impostorLight()` needs. Default true. */
-  readonly normals?: boolean;
 }
 
 export function bakeImpostor(
@@ -210,7 +208,10 @@ for (const {x, z} of places) {
 ```ts
 export const ImpostorSpriteKind = defineSprite({
   base: gridBase({columns: 1, rows: 8}),
-  features: [InstancePosition, Yaw, ImpostorScale, ImpostorView, ImpostorHull, ImpostorPlacement, ImpostorColor, ImpostorLight],
+  features: [
+    InstancePosition, Yaw, ImpostorScale, ImpostorView, ImpostorHull, ImpostorSurface,
+    ImpostorPlacement, ImpostorColor, ImpostorLight,
+  ],
 });
 ```
 
@@ -218,10 +219,15 @@ export const ImpostorSpriteKind = defineSprite({
 | --- | --- | --- |
 | `ImpostorScale` | attribute `scale`, 1 for a new sprite; `local` at `LocalOrder.Scale` | one factor: an uneven scale would not match the pictures |
 | `ImpostorView` | `frame` | direction, triangle, weights and frame of the quad, for the camera |
-| `ImpostorHull` | `local` at `LocalOrder.Slice` | moves the lines of the base to the cut |
+| `ImpostorHull` | `frameStage` at the new band `FrameOrder.Hull` (200), texture `impostorHull`; `local` at `LocalOrder.Slice` | reads the cut, and moves the lines of the base to it |
+| `ImpostorSurface` | `frameStage` at the new band `FrameOrder.Surface` (300), texture `impostorSurface` | where the three pictures are read, corrected by the depth; the normal |
 | `ImpostorPlacement` | `placement` | lays the quad across the direction of the view |
-| `ImpostorColor` | `colorSource` | the three samples of the colour |
-| `ImpostorLight` | `color` at the new band `ColorOrder.Light` (120) | the three samples of the normal, and the light |
+| `ImpostorColor` | `colorSource`, texture `impostorColor` | the three samples of the colour |
+| `ImpostorLight` | `color` at the new band `ColorOrder.Light` (120) | the light on the normal |
+
+Each texture belongs to one feature, and what several of them need travels in the frame, as
+`SpriteFrameNodes.impostor`. A feature whose texture is unset drops out: without `impostorHull` the
+sprite is the full square, without `impostorSurface` it is blended without depth and stays unlit.
 
 A kind of one's own lists these and adds `Tint`, `Fade`, `Flash`, `Visible` or a mesh stage that
 sways. `ImpostorHull` refuses, through its `checkKind`, a base other than the strip, and every
@@ -233,9 +239,7 @@ feature that would pull the quad away from its pictures: `QuadSize`, `Shear`, `R
 Uniforms: `impostorSun` (homogeneous, as `shadowLight`; `lightOf()` binds it), `impostorSunColor`,
 `impostorSkyColor`, `impostorGroundColor`. `ImpostorLight` is a lambert sun over a sky and ground
 ambient. `impostorLight({shade})` takes a function `(albedo, normal, towardsSun) => Node<'vec3'>` in
-its place, for a look of one's own, which the page can give its meshes too. A sheet baked with
-`normals: false` goes with a kind without this feature; with it, the sprite shows its plain colour,
-as every feature with an unset texture drops out of the graph.
+its place, for a look of one's own, which the page can give its meshes too.
 
 ### 3.4 `ImpostorShadowPass`
 
@@ -243,7 +247,8 @@ as every feature with an unset texture drops out of the graph.
 impostor would change its outline as the camera moves. `ImpostorShadowPass` leaves out
 `ImpostorView` and brings `ImpostorLightView`, the same feature asked from the light, then
 `PlanarShadow` and `ShadowMask` as they are. Hull, placement and colour follow the frame and need no
-change. `ShadowPass` refuses a kind with `ImpostorPlacement` and names this pass.
+change. `ShadowPass` refuses a kind with `ImpostorPlacement` and names this pass;
+`BillboardReflectionPass` refuses it as well and names `ReflectionPass`.
 
 ### 3.5 `FrameHull` — the cut for ordinary sprites
 
@@ -272,9 +277,10 @@ One render call, not 144:
    camera, and lay the clones out in a grid before one orthographic camera. The bounding sphere
    keeps each in its cell.
 2. Render the grid once into a working target with two textures, `samples: 4`, cleared to 0:
-   `output` takes `vec4(diffuseColor.rgb · a, a)`, `normal` takes `vec4((n · 0.5 + 0.5) · a, depth · a)`. `n` is
-   the normal in the space of the object: the view-space normal times the inverse turn of the clone,
-   a uniform per object.
+   `output` takes `vec4(diffuseColor.rgb · a, a)`, `surface` takes
+   `vec4((n.xy · 0.5 + 0.5) · a, depth · a, a)`. `n` is the normal in the view of the picture, which
+   is the view of the bake camera, so it needs no turn. It faces the camera, so its z follows from x
+   and y.
 3. Copy both textures with `copyTextureToTexture()` into the target of the sheet, which has neither
    multisampling nor a depth buffer, and makes the mipmaps on the copy. Then dispose the working
    target.
@@ -287,13 +293,14 @@ The copy also frees the multisampled buffers, the larger part of the memory of t
 
 **Premultiplied, all of it.** The sum of three premultiplied samples divided by its alpha is the
 right average, the cleared ground weighs nothing, and no edge needs its colour spread outwards
-against dark fringes. The normal decodes from the sums as `2 · rgb − a`, with the `a` of the colour.
+against dark fringes. The normal decodes as `n.xy = (2 · rg − a) / a`, for each picture on its own,
+since each has a basis of its own; then it is turned into the space of the object and weighted.
 
 **Mipmaps and neighbours.** Each cell keeps a margin of `cellSize / 32`, its side is a power of 2
 and the last level used is `log2(cellSize) − 3`, where a cell is still 8 texels wide. What is left
 of a neighbour beyond the margin lies outside the cut.
 
-| `views` × `cellSize` | sheet | colour and normals, with mipmaps |
+| `views` × `cellSize` | sheet | colour and surface, with mipmaps |
 | --- | --- | --- |
 | **12 × 128** (default) | 1536² | 25 MB |
 | 16 × 128 | 2048² | 45 MB |
@@ -351,14 +358,14 @@ is the place of the mesh.
 
 ### 4.4 The fragment shader
 
-1. Coverage `a` and depth of the three pictures, read in their planes. Each depth gives the distance
-   `t` along the ray of the fragment at which that picture sees the object.
+1. Three samples of the surface, read in the planes of the pictures: coverage `a` and depth. Each
+   depth gives the distance `t` along the ray of the fragment at which that picture sees the object.
 2. One shared distance, `t = Σ(w · a · t) / (Σ(w · a) + 0.1)`. The point of the ray at that distance
    is projected into all three pictures.
-3. Three samples of the colour there, weighted and summed.
-4. `Discard` below the alpha test, before the normals are read. The threshold is spread by ±0.2 over
-   neighbouring pixels with a fixed screen pattern.
-5. Three samples of the normal, summed, turned by the yaw. Then the light.
+3. Three samples of the colour there, weighted and summed. Where the sum of the coverage lies below
+   the alpha test the alpha is 0, else 1, and the alpha test of the material does the rest. The
+   threshold is spread by ±0.2 over neighbouring pixels with a fixed screen pattern.
+4. Three samples of the surface there, for the normal, turned by the yaw. Then the light.
 
 Measured in the spike on a small tree of a trunk and 11 thin fronds, a sheet of 12 × 128, the camera
 8 radii off. Overlap is the share of pixels the drawn mesh and the impostor have in common, the mean
@@ -378,14 +385,14 @@ The 0.1 keeps a picture whose weight is almost 0 from deciding the distance alon
 the correction made it no better, and 16 views in place of 12 gained nothing in overlap. Both constants
 are set anew on the palms of the demo in phase A.
 
-This costs twelve samples where a blend without depth takes six. Two ways to lower that are phase
-A's to measure: coverage and depth in one texture, which saves three, and no correction for sprites
-so small that the shift stays below a pixel.
+This costs nine samples where a blend without depth takes six. Two ways to lower that are phase B's
+to measure: a `Discard` between the steps 3 and 4, and no correction for sprites so small that the
+shift stays below a pixel.
 
-The level comes from the vertex, so no sample needs a derivative and the order above is allowed in
-WGSL. Blended alpha thins out fine fronds at small levels: the alpha is raised with the level before
-the test, by a factor phase A sets against the coverage of level 0. `alphaToCoverage` stays a
-material parameter of the caller, for a multisampled target.
+The level comes from the vertex, so no sample needs a derivative. Blended alpha thins out fine
+fronds at small levels: the alpha is raised with the level before the test, by a factor phase A sets
+against the coverage of level 0. `alphaToCoverage` stays a material parameter of the caller, for a
+multisampled target.
 
 Opaque with an alpha test, never transparent: depth is written, so a forest needs no sorting.
 
@@ -396,7 +403,8 @@ Opaque with an alpha test, never transparent: depth is written, so a forest need
 - **Chunks.** One `FeatureSprites` per patch of ground, its material handed in and shared. With
   `frustumCulled = true` and a `geometry.boundingSphere` around the patch, three.js drops the
   patches out of view and sorts the rest front to back, which is the order the depth test profits
-  from. This is a recipe for the guide, not code of the library.
+  from. This is a recipe for the guide, not code of the library. Sprites with a material handed in
+  take no passes, so the shadow is drawn by a `FeatureSprites` of its own over the whole forest.
 - **No compute culling.** It would need indirect draws, which the WebGL 2 backend does not have, and
   the vertex work of 10 000 strips, 180 000 vertices, is not the bottleneck to expect.
 
@@ -421,7 +429,7 @@ features and the pass. Public through `src/sprites/public-api.ts`.
 | a texture array, one layer per picture | no bleeding at all, but 256 layers is the limit to rely on, and one sheet would use up half of it or more |
 | separate rectangles as in the reference | T-junctions, 32 vertices, for 0.02 of the square (§2.3) |
 | polygons out of a tracing tool | a vertex count per picture, where instancing wants one for all |
-| a blend without depth | six samples in place of twelve, but thin parts are missing and pop (§4.4) |
+| a blend without depth | six samples in place of nine, but thin parts are missing and pop (§4.4) |
 | only the nearest picture, one sample | the fewest samples, but every sprite pops at every cell |
 | the frames through `tableFrame()` | it holds one frame per sprite; three, with weights, is another slot |
 | a geometry class of its own beside `FeatureSprites` | a second pool, second passes, second picking for the same thing |
@@ -432,7 +440,7 @@ features and the pass. Public through `src/sprites/public-api.ts`.
 | --- | --- | --- |
 | **0** — a throwaway spike, **done** | the bake in one render call with two outputs, the read-back, `flat` varyings, samples by level; beyond that the projection of §4.2 and the blend of §4.4 | all hold under WebGPU on a GPU and under WebGL 2 in Chromium, Firefox and WebKit. It changed §4.1 (the copy before the mipmaps), §4.2 (the clamp) and §4.4 (the depth, until then a later phase) |
 | **A** — the impostor | `octahedron.ts`, `bakeImpostor()`, the kind without the cut, the blend with depth, the light; `palms.glb` of §8.2, the subject the later phases measure; specs, browser test, guide, catalog | the measure "no popping" and "both renderers alike" of §1 |
-| **B** — the cut | `cutHull.ts`, `ImpostorHull`, the far cut | the area measure of §1 on the palms of the demo; GPU time of 10 000 palms with the strip against the tight rectangle, written down here. If the strip is not faster, the rectangle stays and the strip goes |
+| **B** — the cut | `cutHull.ts`, `ImpostorHull`, the far cut; the two savings of §4.4 | the area measure of §1 on the palms of the demo; GPU time of 10 000 palms with the strip against the tight rectangle, written down here. If the strip is not faster, the rectangle stays and the strip goes |
 | **C** — shadow and demo | `ImpostorShadowPass`; the lookbook demo (§8) | the demo runs with its panel, preview and assets |
 | **D** — ordinary sprites | `bakeFrameHulls()`, `FrameHull` | `swaying-grass` draws the same picture with less area |
 
@@ -487,8 +495,8 @@ meshes, and the panel can bake again with other options.
   function, handed to `impostorLight({shade})`: three soft steps of light, warm to violet.
 - **Shadows without stacking.** Overlapping transparent shadows add up to black in a dense grove.
   The page draws `ImpostorShadowPass` from above into one texture with `MaxEquation` blending, and
-  the sand reads it. It is drawn again only when the sun moves, so a still sun costs no shadow work
-  per frame.
+  the sand reads it. One `FeatureSprites` per growth, over the whole grove and shown only to that
+  camera, draws it, and only when the sun moves, so a still sun costs no shadow work per frame.
 - **Wind**: a small sway of the crowns as a mesh stage of the page. The shadows stay still.
 - **Stage**: `Stage2D` with a `CameraProjection` in a `StageRenderer`, `OrbitControls` kept above
   the sand, a flight at the start that any input ends, and under `prefers-reduced-motion` neither
