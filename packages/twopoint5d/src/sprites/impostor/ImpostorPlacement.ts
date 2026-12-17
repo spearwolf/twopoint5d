@@ -1,6 +1,6 @@
 import {add, mul} from 'three/tsl';
 import {defineFeature} from '../SpriteFeature.js';
-import {IMPOSTOR_UNIFORMS, turnedAboutY} from './impostorNodes.js';
+import {IMPOSTOR_UNIFORMS, impostorIn, turnedAboutY} from './impostorNodes.js';
 
 /**
  * Lays the quad of an impostor into the plane its frame gives, through the centre of the object: x
@@ -13,10 +13,8 @@ export const ImpostorPlacement = defineFeature({
   name: 'impostorPlacement',
   requires: ['instancePosition', 'yaw', 'impostorScale'],
   uniforms: {impostorCenter: IMPOSTOR_UNIFORMS.impostorCenter},
-  placement: (local, {attribute, uniform, frame: {impostor}}) => {
-    if (impostor === undefined) {
-      throw new Error('ImpostorPlacement: the frame holds no impostor — the kind or the pass needs ImpostorView');
-    }
+  placement: (local, {attribute, uniform, frame}) => {
+    const impostor = impostorIn(frame, 'ImpostorPlacement');
     const center = mul(uniform<'vec3'>('impostorCenter'), attribute<'float'>('scale'));
     const vertex = add(center, mul(impostor.right, local.x), mul(impostor.up, local.y));
     return add(attribute<'vec3'>('instancePosition'), turnedAboutY(vertex, impostor.turn));

@@ -1,6 +1,6 @@
 import {attribute, float, texture, uniform, vec2, vec3, vec4} from 'three/tsl';
 import type {Node, NodeBuilder, OperatorNode, TextureNode, VarNode} from 'three/webgpu';
-import {AttributeNode, Texture} from 'three/webgpu';
+import {AttributeNode, type DataTexture, Texture} from 'three/webgpu';
 
 import type {SpriteFrameNodes, SpriteShaderContext} from '../sprites/SpriteFeature.js';
 import {describeValue} from '../utils/describeValue.js';
@@ -123,11 +123,13 @@ const constantNode = (value: number | readonly number[]): Node => {
 /**
  * A shader context for calling a stage outside a material: attributes and uniforms are plain
  * nodes, every sample reads a fresh texture and is recorded by name. An attribute or a uniform named
- * in `values` is a constant of that value — a number, or 2 to 4 of them —, for `evaluateNode()`.
+ * in `values` is a constant of that value — a number, or 2 to 4 of them —, for `evaluateNode()`, and
+ * a sample of a texture named in `textures` reads that one.
  */
 export function stubShaderContext(
   frame: SpriteFrameNodes = {texCoords: vec4(0, 0, 1, 1) as unknown as Node<'vec4'>},
   values: Readonly<Record<string, number | readonly number[]>> = {},
+  textures: Readonly<Record<string, Texture>> = {},
 ): SpriteShaderContext & {readonly sampled: {name: string}[]} {
   const sampled: {name: string}[] = [];
   const uniforms = new Map<string, Node>();
@@ -144,7 +146,7 @@ export function stubShaderContext(
     },
     sample: (name, uv) => {
       sampled.push({name});
-      return texture(new Texture(), uv) as unknown as Node<'vec4'>;
+      return texture(textures[name] ?? new Texture(), uv) as unknown as Node<'vec4'>;
     },
     textureSize: () => vec2(4, 4) as unknown as Node<'vec2'>,
     colorSpace: () => undefined,
@@ -165,6 +167,7 @@ interface EvaluableNode {
   readonly isOperatorNode?: boolean;
   readonly isMathNode?: boolean;
   readonly isArrayElementNode?: boolean;
+  readonly isTextureNode?: boolean;
   readonly node?: Node;
   readonly value?: number | {toArray(): number[]};
   readonly components?: string;
@@ -177,6 +180,7 @@ interface EvaluableNode {
   readonly ifNode?: Node;
   readonly elseNode?: Node;
   readonly indexNode?: Node;
+  readonly uvNode?: Node;
   /** The parts of a JoinNode — `vec3(x, y, z)` built from nodes. */
   readonly nodes?: readonly Node[];
   /** The type a ConvertNode — `toInt()`, `toFloat()` — converts its node to. */
@@ -199,6 +203,14 @@ const dotOf = (a: EvaluatedValue, b: EvaluatedValue): number => {
 
 // three keeps a matrix column by column, as a mat4 uniform answers it
 const columnOf = (matrix: EvaluatedValue, column: number): number[] => (matrix as number[]).slice(column * 4, column * 4 + 4);
+
+// the texel whose square holds the uv, row 0 at v = 0, the uv held to the edge
+const texelOf = ({image: {data, width, height}}: DataTexture, [u, v]: number[]): number[] => {
+  const x = Math.min(Math.max(Math.floor(u! * width), 0), width - 1);
+  const y = Math.min(Math.max(Math.floor(v! * height), 0), height - 1);
+  const at = (y * width + x) * 4;
+  return Array.from(data!.slice(at, at + 4));
+};
 
 const isMatrixTimesVector = (a: EvaluatedValue, b: EvaluatedValue): boolean =>
   typeof a !== 'number' && typeof b !== 'number' && a.length === 16 && b.length === 4;
@@ -233,12 +245,13 @@ const roundHalfToEven = (x: number): number => {
  * Works out the value of a graph of constants and uniforms on the cpu: the arithmetic operators,
  * a mat4 uniform times a vec4 and a column of one, `%`, `<`, `select()`, swizzles, vectors joined
  * from parts, varyings, the conversions to int, uint and float, `dot`, `cross`, `length`,
- * `normalize`, `max`, `min`, `clamp`, `step`, `abs`, `round`, `floor`, `fract`, `log2`, `mix`,
- * `negate`, `sin` and `cos` — what the frame, local, mesh, uv and color stages and the placements
+ * `normalize`, `max`, `min`, `clamp`, `step`, `abs`, `round`, `floor`, `fract`, `log2`, `sqrt`,
+ * `mix`, `negate`, `sin` and `cos` — what the frame, local, mesh, uv and color stages and the placements
  * are built from. `round` takes a half to the even neighbour, as WGSL
  * does; `%` is floored, as three's WGSL and GLSL's `mod()` are; a conversion to int or uint cuts
  * towards zero, and one to uint takes a negative value to 0. `materialOpacity` reads the `opacity`
- * of `material`, which three hands the node at its build. Throws for any other node.
+ * of `material`, which three hands the node at its build. A sample reads the nearest texel of a
+ * `DataTexture` of four floats a texel, whatever its level. Throws for any other node.
  */
 export function evaluateNode(root: Node, material?: {readonly opacity: number}): EvaluatedValue {
   return evaluateCached(root, new Map(), material);
@@ -272,6 +285,8 @@ function evaluateUncached(
   // a varying hands its node on to the fragment stage, a sub-build marks it for another one: on the
   // cpu each is that node
   if (node.isVarNode || node.isVaryingNode || node.isSubBuildNode) return evaluate(node.node!);
+  // before the uniforms: a TextureNode is one
+  if (node.isTextureNode) return texelOf(node.value as unknown as DataTexture, evaluate(node.uvNode!) as number[]);
   if (node.isConstNode || node.isUniformNode) {
     const {value} = node;
     return typeof value === 'number' ? value : value!.toArray();
@@ -336,6 +351,8 @@ function evaluateUncached(
         return zip(a, 0, Math.floor);
       case 'log2':
         return zip(a, 0, Math.log2);
+      case 'sqrt':
+        return zip(a, 0, Math.sqrt);
       case 'fract':
         return zip(a, 0, (x) => x - Math.floor(x));
       case 'length':

@@ -1,5 +1,5 @@
-import {add, attribute, float, floor, log2, mod, mul, round, sub, texture, uniform, vec2, vec4} from 'three/tsl';
-import {Matrix4, type Node, Texture, Vector4} from 'three/webgpu';
+import {add, attribute, float, floor, log2, mod, mul, round, sqrt, sub, texture, uniform, vec2, vec4} from 'three/tsl';
+import {DataTexture, FloatType, Matrix4, type Node, RGBAFormat, Texture, Vector4} from 'three/webgpu';
 import {describe, expect, test} from 'vitest';
 
 import {matrixColumn} from '../sprites/matrixColumn.js';
@@ -8,6 +8,7 @@ import {
   evaluateNode,
   graphSignature,
   operatorOf,
+  samplesTexture,
   stubShaderContext,
   textureBasesOf,
   unwrap,
@@ -104,6 +105,18 @@ describe('evaluateNode()', () => {
     expect(evaluateNode(log2(vec2(8, 0)) as unknown as Node)).toEqual([3, -Infinity]);
   });
 
+  test('sqrt answers each component', () => {
+    expect(evaluateNode(sqrt(vec2(9, 0.25)) as unknown as Node)).toEqual([3, 0.5]);
+  });
+
+  test('a sample answers the texel its uv lies in, at any level, and one beyond the edge that of the edge', () => {
+    const texels = new DataTexture(new Float32Array([1, 2, 3, 4, 5, 6, 7, 8]), 2, 1, RGBAFormat, FloatType);
+
+    expect(evaluateNode(texture(texels, vec2(0.49, 0.5)) as unknown as Node)).toEqual([1, 2, 3, 4]);
+    expect(evaluateNode(texture(texels, vec2(0.51, 0.5)).level(float(1)) as unknown as Node)).toEqual([5, 6, 7, 8]);
+    expect(evaluateNode(texture(texels, vec2(-1, 2)) as unknown as Node)).toEqual([1, 2, 3, 4]);
+  });
+
   test('a mat4 times a vec4 is what Vector4#applyMatrix4() answers, and an index picks a column', () => {
     const matrix = new Matrix4().set(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16);
     const node = uniform(matrix) as unknown as Node<'mat4'>;
@@ -131,6 +144,14 @@ describe('stubShaderContext()', () => {
     expect(evaluateNode(uniformOf('impostorSheet'))).toEqual([1, 2, 3, 4]);
     expect(attributeNameOf(attributeOf('quadSize'))).toBe('quadSize');
     expect(evaluateNode(uniformOf('time'))).toBe(0);
+  });
+
+  test('a sample reads the texture named in its textures', () => {
+    const named = new Texture();
+    const {sample} = stubShaderContext(undefined, {}, {colorMap: named});
+
+    expect(samplesTexture(sample('colorMap', vec2(0, 0) as unknown as Node<'vec2'>), named)).toBe(true);
+    expect(samplesTexture(sample('other', vec2(0, 0) as unknown as Node<'vec2'>), named)).toBe(false);
   });
 });
 

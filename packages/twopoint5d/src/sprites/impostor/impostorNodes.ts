@@ -75,15 +75,32 @@ export const IMPOSTOR_UNIFORMS = {
   impostorCenter: {value: [0, 0, 0], shared: true},
 } as const;
 
-// what a length, a size and a depth are kept from falling below before something is divided by them:
-// far below every size that shows, far above the smallest normal float
-const NOTHING = 1e-20;
+/**
+ * What a length, a size, a depth and a coverage are kept from falling below before something is divided
+ * by them: far below every size that shows, far above the smallest normal float.
+ *
+ * @internal
+ */
+export const NOTHING = 1e-20;
 
-// the share of a cell its picture fills, the rest is margin
-const PICTURE_SHARE = 15 / 16;
+/** The share of a cell its picture fills, the rest is margin. @internal */
+export const PICTURE_SHARE = 15 / 16;
 
 // the smallest mip level leaves a cell 8 texels wide, as log2
 const SMALLEST_CELL = 3;
+
+/**
+ * The pictures in a frame; `subject` is the feature that needs them.
+ *
+ * @throws an `Error` for a frame that holds none
+ * @internal
+ */
+export const impostorIn = (frame: SpriteFrameNodes, subject: string): ImpostorFrameNodes => {
+  if (frame.impostor === undefined) {
+    throw new Error(`${subject}: the frame holds no impostor — the kind or the pass needs ImpostorView`);
+  }
+  return frame.impostor;
+};
 
 /** `v` turned about +Y, the turn given as cosine and sine. @internal */
 export const turnedAboutY = (v: Node<'vec3'>, turn: Node<'vec2'>): Node<'vec3'> =>
