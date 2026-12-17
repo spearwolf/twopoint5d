@@ -20,6 +20,8 @@ exports:
   - impostorLight
   - ImpostorLightOptions
   - ImpostorShade
+  - ImpostorShadowPass
+  - ImpostorLightView
 assets: [gltf-model]
 builds: [strategy-2-5d, website-visual, demo-effects]
 guide:
@@ -29,6 +31,7 @@ guide:
   - sprites.md#baking-the-options-and-what-they-cost
   - sprites.md#the-features-of-an-impostor
   - sprites.md#the-light-on-an-impostor
+  - sprites.md#the-shadow-of-an-impostor
   - sprites.md#a-forest-in-patches
   - sprites.md#the-limits-of-an-impostor
 combinesWith:
@@ -38,11 +41,15 @@ combinesWith:
     why: "With `Visible` in a kind of one's own, the impostor of a tree the camera comes close to is hidden, and the mesh takes its place."
   - id: sprite-picking
     why: "A pick hits the trunk of a baked tree and not the empty corner beside it, from every side the camera sees it."
+  - id: shadows-and-reflections
+    why: "`passes: [ImpostorShadowPass]` throws the shadow of each object as the sun sees it, from its foot, whatever the camera sees."
 variants:
   - name: A forest that stands still
     description: "`attributeUsage: {static: ['position']}`: the trees go up to the GPU once, and a frame uploads nothing."
   - name: A forest in patches
     description: "One mesh per patch of ground over one shared material, each with a bounding sphere and `frustumCulled = true`, so that three.js leaves out what the camera does not see."
+  - name: A shadow on the ground
+    description: "`ImpostorShadowPass` with `shadowLight` bound to the sun that `impostorSun` follows: the outline of the object as the sun sees it, starting at its foot."
   - name: A light of one's own
     description: "`impostorLight({shade})` takes a TSL function of the colour, the normal and the direction to the sun: steps of light, a painted look, or the colour as it is."
 handRolled:
@@ -57,7 +64,8 @@ into one sheet, at load time and with the renderer the page has anyway. `Imposto
 sheet as sprites: each blends the three pictures nearest to the direction of the camera, read at the
 point of the object a pixel shows, and is lit per pixel by the normals of the object. Each sprite is cut
 to what its pictures show, so that most of the empty pixels around a tree are never drawn.
-Thousands of copies are one draw call, however many triangles the object has.
+Thousands of copies are one draw call, however many triangles the object has, and `ImpostorShadowPass`
+throws their shadows on the ground in one more.
 
 ## Good for
 
@@ -74,12 +82,12 @@ Thousands of copies are one draw call, however many triangles the object has.
   of three.js.
 - Objects that fade or blend at their edges — smoke, glass: an impostor is cut out by its alpha test;
   [Axis billboards](axis-billboards.md) of a blended picture.
-- A shadow that fits the object: no ready-made pass draws one for an impostor — a soft dark spot on the
-  ground under each ([Flat sprites and billboards](flat-sprites-and-billboards.md)).
+- A shadow on uneven ground: `ImpostorShadowPass` projects onto one plane.
 
 ## Saves you from
 
 A render of the object from every direction into an atlas, the octahedral map from a view direction to
 the cells of that atlas, a blend of three pictures that corrects each by its depth, the normals turned
-back into the space of the object, a mip level that no seam between the cells upsets, and an outline
-per direction that keeps the GPU off the empty part of every card.
+back into the space of the object, a mip level that no seam between the cells upsets, an outline
+per direction that keeps the GPU off the empty part of every card, and a shadow drawn from the pictures
+the sun sees rather than those the camera sees.

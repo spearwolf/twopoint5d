@@ -23,6 +23,14 @@ export interface ImpostorSpriteOptions {
   readonly alphaTest: number;
 }
 
+/**
+ * The alpha test of the sprites of a sheet; `ImpostorColor` spreads its threshold around it. A pass over
+ * them is built without the options of the sprites, so a pass that draws their coverage brings it too.
+ *
+ * @internal
+ */
+export const IMPOSTOR_ALPHA_TEST = 0.5;
+
 /** What a sheet is built from. @internal */
 export interface ImpostorSheetParts {
   /** The target whose two textures hold the colour and the surface; the sheet takes it over. */
@@ -65,7 +73,7 @@ export class ImpostorSheet {
     this.#options = deepFreeze<ImpostorSpriteOptions>({
       textures: {impostorColor, impostorSurface, impostorHull: hull},
       uniforms: {impostorSheet: [views, cellSize, radius, 0], impostorCenter: [center.x, center.y, center.z]},
-      alphaTest: 0.5,
+      alphaTest: IMPOSTOR_ALPHA_TEST,
     });
   }
 

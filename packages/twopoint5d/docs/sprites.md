@@ -41,8 +41,8 @@ emission: emissionSource(frame, ctx.color) ─▶ emission stages ─▶ the emi
 
 | slot | per kind | built-in features |
 | --- | --- | --- |
-| `frame` | 0 or 1 | `AtlasFrame`, `AnimatedFrames`, `TableFrame`, `tableFrame()`, `ImpostorView` |
-| `frameStage` | any, by `order` | `Flip`, `ImpostorHull`, `ImpostorSurface` |
+| `frame` | 0 or 1 | `AtlasFrame`, `AnimatedFrames`, `TableFrame`, `tableFrame()`, `ImpostorView`; `ImpostorLightView` (passes) |
+| `frameStage` | any, by `order` | `Flip`, `ImpostorHull`, `ImpostorSurface`; `ImpostorLightView` (passes) |
 | trim shift | built in, runs when the frame has trim margins | — |
 | `local` | any, by `order` | `Anchor`, `NineSlice`, `ImpostorHull`, `QuadSize`, `ImpostorScale`, `Shear`, `Rotation` |
 | `placement` | exactly 1 | `FlatPlacement`, `GroundPlacement`, `flatPlacement()`, `BillboardPlacement`, `AxisBillboardPlacement`, `axisBillboardPlacement()`, `SegmentPlacement`, `segmentPlacement()`, `ImpostorPlacement`; `LightFacingPlacement`, `MirroredBillboardPlacement` (passes) |
@@ -2701,6 +2701,82 @@ light = mix(impostorGroundColor, impostorSkyColor, normal.y / 2 + 1/2) + imposto
 - The direction to a lamp is worked out once per sprite, from its position: keep it farther off than
   the object is large.
 
+### The shadow of an impostor
+
+`ImpostorShadowPass` lays the shadow of each object on the ground: the outline the object has as the
+sun sees it, starting at its foot. A palm whose foot stands at its origin throws its shadow away from
+the sun, and the shadow keeps its shape however the camera circles and rises.
+
+```ts check
+import {
+  bakeImpostor,
+  CameraProjection,
+  Display,
+  FeatureSprites,
+  ImpostorShadowPass,
+  ImpostorSpriteKind,
+  lightOf,
+  Stage2D,
+  StageRenderer,
+} from '@spearwolf/twopoint5d';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {Color, DirectionalLight, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry} from 'three/webgpu';
+
+const display = new Display(document.querySelector('canvas')!);
+const camera = new PerspectiveCamera(45, 16 / 9, 1, 1000);
+const stage = new Stage2D(new CameraProjection(camera, {fit: 'cover'}));
+new StageRenderer(display).setClearColor(new Color('#9db7d6')).add(stage);
+await display.start();
+
+const palms = await new GLTFLoader().loadAsync('/assets/palms.glb');
+const sheet = await bakeImpostor(display.renderer!, palms.scene.getObjectByName('palm_young')!);
+
+// the ground the shadows fall on: the plane y = 0, the groundPlane of the pass
+const sand = new Mesh(new PlaneGeometry(1500, 1500).rotateX(-Math.PI / 2), new MeshBasicMaterial({color: '#d6ad78'}));
+stage.scene.add(sand);
+
+const grove = new FeatureSprites(ImpostorSpriteKind, {capacity: 60, ...sheet.options, passes: [ImpostorShadowPass]});
+stage.scene.add(grove);
+for (let i = 0; i < 60; i++) {
+  const palm = grove.createSprite()!;
+  palm.setPosition((i % 10) * 9 - 40 + Math.random() * 4, 0, Math.floor(i / 10) * 9 - 25 + Math.random() * 4);
+  palm.yaw = Math.random() * Math.PI * 2;
+}
+
+// one sun lights the palms and throws their shadows
+const sun = new DirectionalLight('#fff0d8', 2.5);
+sun.position.set(-40, 30, -50);
+stage.scene.add(sun);
+grove.bindUniform('impostorSun', lightOf(sun));
+grove.bindUniform('shadowLight', lightOf(sun));
+grove.setUniform('shadowColor', 0.2, 0.1, 0.25, 0.45);
+
+display.onRenderFrame(({now}) => {
+  const angle = now * 0.1;
+  camera.position.set(Math.sin(angle) * 70, 22 + Math.sin(now * 0.3) * 12, Math.cos(angle) * 70);
+  camera.lookAt(0, 0, 0);
+  grove.update();
+});
+```
+
+- **Its uniforms are those of `ShadowPass`**: `shadowLight`, a direction towards the sun or the position
+  of a lamp, `groundPlane`, the plane the shadow falls on, `[0, 1, 0, 0]` for the ground `y = 0`, and
+  `shadowColor` (see "Passes: shadows and reflections" below). Bind `shadowLight` to the light that
+  `impostorSun` follows, or the sprites are lit from one side and throw their shadows to another.
+- **The camera plays no part in its shape.** It decides only how sharp the shadow is drawn: as sharp as
+  the sprite itself, at the size the camera sees the object.
+- **A lamp** (`w = 1`) throws a shadow that grows with the distance from the lamp. Keep the lamp
+  farther off than the object is large.
+- **`ShadowPass` refuses an impostor**: it would turn the sprite as the camera sees it to the light, and
+  throw half of the shadow of a palm towards the sun. `new FeatureSprites()` throws and names
+  `ImpostorShadowPass`.
+- A kind of your own throws it as well, as long as it holds `ImpostorView`, which the pass replaces by
+  the view of the light. The light of the kind plays no part in the shadow.
+- Shadows that overlap darken each other twice. In a dense grove keep the alpha of `shadowColor` low.
+- Sprites built with a `material` handed in take no passes, so the patches of "A forest in patches"
+  below throw no shadow. Throw it through one more `FeatureSprites` with the trees of every patch and
+  the pass, and hide its sprites: `shadows.material!.visible = false`.
+
 ### A forest in patches
 
 One `FeatureSprites` draws all its sprites, also the ones behind the camera. Over a wide ground
@@ -2788,15 +2864,10 @@ export function plantForest(sheet: ImpostorSheet, places: readonly Vector3[], pa
   that touch meet in a straight line, and what stands inside a crown is in front of it or behind it.
 - **Empty pixels cost, fewer of them.** Every pixel of the strip a sprite is cut to runs the shader, with
   nine texture reads, the ones the object leaves open between its fronds included.
-- **No ready-made pass fits.** `ShadowPass` turns the sprite to the light but shows the pictures the
-  camera sees, so the outline of the shadow changes with the view; and it lays the middle of the
-  shadow where the origin of the object stands, so that a palm with its origin at its foot throws
-  half of its shadow towards the sun. `ReflectionPass` mirrors the sprite as it faces the camera: over
-  a mirror on the ground the image gets thinner up to a camera 45° above it, is edge on there, and
-  shows its back beyond. `BillboardReflectionPass` keeps the image as large as the sprite, but lays
-  its middle where the origin of the object is mirrored, so that the image of the palm reaches up
-  over its trunk. Where a shadow has to ground the objects, lay a soft dark spot under each, a
-  `FeatureSprites` of its own with `GroundPlacement`.
+- **A reflection with a limit.** `ReflectionPass` mirrors the sprite as it faces the camera: over a
+  mirror on the ground the image gets thinner the higher the camera stands, is edge on at 45° above the
+  mirror and shows its back beyond. `BillboardReflectionPass` refuses an impostor. For the shadow, see
+  "The shadow of an impostor" above.
 - **No error for a lack of memory.** A sheet the GPU has no memory for stays empty, and the bake
   answers as if all were well. Compare the table above with the devices you draw on.
 
@@ -3255,11 +3326,11 @@ The rules:
   the sprites and follow a geometry put there, as they follow a growth. Passes need a material the
   sprites build, so they are refused next to a `material` handed in.
 
-Four passes ship ready-made. All are `transparent`, write no depth, draw both sides of a triangle
+Five passes ship ready-made. All are `transparent`, write no depth, draw both sides of a triangle
 (`side: DoubleSide`) and take a `renderOrder` of -1; `ShadowPass` takes a polygon offset as well
-(`polygonOffset`, with a factor and units of -1), and so does `SegmentShadowPass`. A plane is
-`[n.x, n.y, n.z, d]`, the plane `dot(n, p) = d` in the local space of the mesh; `n` need not be a
-unit vector, so `[0, 2, 0, 4]` is the plane `y = 2`. A ground or a light in the scene graph need not
+(`polygonOffset`, with a factor and units of -1), and so do `SegmentShadowPass` and
+`ImpostorShadowPass`. A plane is `[n.x, n.y, n.z, d]`, the plane `dot(n, p) = d` in the local space of
+the mesh; `n` need not be a unit vector, so `[0, 2, 0, 4]` is the plane `y = 2`. A ground or a light in the scene graph need not
 be worked out by hand — see "Binding uniforms to the scene graph" below:
 
 | pass | features | uniforms (start value) | what it draws |
@@ -3268,6 +3339,7 @@ be worked out by hand — see "Binding uniforms to the scene graph" below:
 | `ReflectionPass` | `MirrorAtPlane`, `Darken` | `mirrorPlane` (`[0, 1, 0, 0]`), `reflectionColor` (`[0.5, 0.5, 0.5, 0.5]`) | the sprite mirrored at `mirrorPlane`, `p − 2 · (dot(n, p) − d) · n / dot(n, n)`, its color multiplied by `reflectionColor`, alpha included — the reflection of a flat sprite; it glows as dimmed as it is drawn, the emission times `reflectionColor.rgb` |
 | `BillboardReflectionPass` | `MirroredBillboardPlacement`, `MirrorAtPlane`, `Darken` | as `ReflectionPass` | the reflection of a billboard: facing the camera, as large as the sprite on screen, flipped across the mirror — in `reflectionColor`, and glowing dimmed by it |
 | `SegmentShadowPass` | `PlanarShadow`, `ShadowMask` | as `ShadowPass` | the sprite projected as it lies, not turned to the light — the shadow of a segment sprite, or of a decal; named `shadow`; it does not glow |
+| `ImpostorShadowPass` | `ImpostorLightView`, `PlanarShadow`, `ShadowMask`; leaves out `ImpostorView` | as `ShadowPass` | the shadow of an impostor: the object as the light sees it, projected from `shadowLight` onto `groundPlane`, starting at its foot — see "The shadow of an impostor"; named `shadow`; it does not glow |
 
 Which pass suits which placement:
 
@@ -3277,7 +3349,7 @@ Which pass suits which placement:
 | `BillboardPlacement` | `ShadowPass` | `BillboardReflectionPass` |
 | `AxisBillboardPlacement`, `axisBillboardPlacement()` | `ShadowPass` | `ReflectionPass` |
 | `SegmentPlacement`, `segmentPlacement()` | `SegmentShadowPass` — the segment projected as it lies; `ShadowPass` refuses the kind | `ReflectionPass` for `'plane'`; facing the camera, the mirrored ribbon thins out towards a camera 45° above the mirror; `BillboardReflectionPass` refuses the kind |
-| `ImpostorPlacement` | none fits, see [the limits of an impostor](#the-limits-of-an-impostor) | none fits: `ReflectionPass` thins the image out towards a camera 45° above the mirror, `BillboardReflectionPass` lays its middle where the origin of the object is mirrored |
+| `ImpostorPlacement` | `ImpostorShadowPass`, the object as the light sees it; `ShadowPass` refuses the kind | `ReflectionPass` while the camera stands less than 45° above the mirror, thinner the higher it stands; `BillboardReflectionPass` refuses the kind |
 
 `ShadowPass` turns every sprite to the light, whatever its placement, so an axis billboard throws
 the shadow a flat or a spherical one throws. An axis billboard stands along its axis, so in a mirror
@@ -3287,8 +3359,9 @@ sprite on screen. `BillboardReflectionPass` would lean that reflection towards t
 sprite stands upright. In a mirror of another tilt `ReflectionPass` shows the mirror image of the
 card as it stands, as for a flat sprite.
 
-`ShadowPass` and `SegmentShadowPass` carry the hook `shadowFallsOnPlane` (see "Leaving a pass out
-for a frame" below); the two reflections carry none and are drawn whenever they are on.
+`ShadowPass`, `SegmentShadowPass` and `ImpostorShadowPass` carry the hook `shadowFallsOnPlane` (see
+"Leaving a pass out for a frame" below); the two reflections carry none and are drawn whenever they
+are on.
 
 **The ground plane has no edge.** `PlanarShadow` projects onto `groundPlane`, an infinite plane,
 and nothing clips the shadow to a ground mesh: on a bounded ground — an island, a table, a
@@ -3297,8 +3370,9 @@ from the edge on the side the shadows fall to, by the length of their shadow —
 ly` for a sprite `h` tall under a directional light `(lx, ly, lz)` over the XZ ground — or let the
 ground reach past every shadow.
 
-`SegmentShadowPass` is named `shadow`, as `ShadowPass` is, and `BillboardReflectionPass` is named
-`reflection`, as `ReflectionPass` is: a kind takes one or the other of each pair.
+`SegmentShadowPass` and `ImpostorShadowPass` are named `shadow`, as `ShadowPass` is, and
+`BillboardReflectionPass` is named `reflection`, as `ReflectionPass` is: a kind takes one shadow and one
+reflection.
 
 **The turn to the light.** A sprite is flat. Projected as it stands, a sprite that the light sees
 at a slant throws a thin, stretched shadow, and one it sees edge on throws a line — a billboard
@@ -3533,8 +3607,8 @@ uniform of one's own:
 The normal is not normalized; the features do not need it to be. **The sprites stand on the side
 the normal points to**, and the hook of `ShadowPass` judges the light by it: turn the plane
 over, and the shadow is left out. A `mirrorPlane` or `groundPlane` whose normal is `(0, 0, 0)` is
-no plane: `ReflectionPass`, `BillboardReflectionPass`, `ShadowPass` and `SegmentShadowPass` draw
-nothing for it.
+no plane: `ReflectionPass`, `BillboardReflectionPass`, `ShadowPass`, `SegmentShadowPass` and
+`ImpostorShadowPass` draw nothing for it.
 
 **`lightOf()`** writes a homogeneous light `[x, y, z, w]` for `shadowLight`:
 

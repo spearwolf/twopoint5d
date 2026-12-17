@@ -52,6 +52,7 @@ export {ImpostorLight, type ImpostorLightOptions, type ImpostorShade, impostorLi
 export {ImpostorPlacement} from './impostor/ImpostorPlacement.js';
 export {ImpostorScale, type ImpostorScaleApi} from './impostor/ImpostorScale.js';
 export type {ImpostorSheet, ImpostorSpriteOptions} from './impostor/ImpostorSheet.js';
+export {ImpostorLightView, ImpostorShadowPass} from './impostor/ImpostorShadowPass.js';
 export {ImpostorSurface} from './impostor/ImpostorSurface.js';
 export {ImpostorView} from './impostor/ImpostorView.js';
 export {ImpostorSpriteKind} from './impostor/impostorKind.js';

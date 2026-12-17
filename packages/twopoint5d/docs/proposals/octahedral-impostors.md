@@ -7,8 +7,10 @@ specs in `src/sprites/impostor/` and by
 [`sprites-impostor.test.js`](../../../twopoint5d-testing/test/sprites-impostor.test.js). Of phase B the
 cut is built, the bake that works it out (§4.3) and `ImpostorHull` that draws by it (§2.3, §2.4), and
 measured on two GPUs.
-Open are the shadow (§3.4) and the demo (§8, both phase C), and the cut of ordinary
-sprites (§3.5, phase D). It replaces the verdict "octahedral impostors: not
+Of phase C
+the shadow is built, `ImpostorShadowPass` (§3.4), documented in
+["The shadow of an impostor"](../sprites.md#the-shadow-of-an-impostor). Open are the demo (§8, phase C)
+and the cut of ordinary sprites (§3.5, phase D). It replaces the verdict "octahedral impostors: not
 recommended" of [`sprite-and-texture-roadmap.md`](sprite-and-texture-roadmap.md) §5; §2.5 says what
 changed.
 
@@ -319,12 +321,41 @@ its place, for a look of one's own, which the page can give its meshes too.
 
 ### 3.4 `ImpostorShadowPass`
 
-`ShadowPass` turns each sprite to the light but keeps the frame the camera sees, so the shadow of an
-impostor would change its outline as the camera moves. `ImpostorShadowPass` leaves out
-`ImpostorView` and brings `ImpostorLightView`, the same feature asked from the light, then
-`PlanarShadow` and `ShadowMask` as they are. Hull, placement and colour follow the frame and need no
-change. `ShadowPass` refuses a kind with `ImpostorPlacement` and names this pass;
-`BillboardReflectionPass` refuses it as well and names `ReflectionPass`.
+Built. `ShadowPass` turns each sprite to the light about its origin but keeps the frame the camera sees,
+so the shadow of an impostor changed its outline as the camera moved, and a palm with its foot at its
+origin threw half of its shadow towards the sun. `ImpostorShadowPass` is
+`definePass({...ShadowPass, features: [ImpostorLightView, PlanarShadow, ShadowMask], without:
+['impostorView']})` and an alpha test of its own:
+
+- `ImpostorLightView` is the frame slot of `ImpostorView` asked from the light: `impostorFrame(ctx,
+  uniform('shadowLight'))`, the light turned into the space of the object by the yaw as the camera is.
+  The quad stands across the light through the centre of the object, and `ImpostorPlacement` of the
+  kind places it; `PlanarShadow` then carries it along the light onto the plane. Under a direction that
+  is the outline of the object as the light sees it, from its foot. `height`, and with it the mip level
+  and the far cut, stay those of the camera, whose pixels are drawn. Hull, surface and colour follow
+  the frame and need no change: the strip is that of the light's view.
+- The pass leaves `impostorView` out by name, and nothing else: `without` refuses a name the kind does
+  not hold, so a kind without `ImpostorLight` would be refused. `ImpostorLightView` takes the normal out
+  of the frame in a frame stage after `FrameOrder.Surface` instead, and `ImpostorLight`, which lights only
+  where the frame has a normal, leaves the colour as it is; `ShadowMask` replaces it anyway. The shadow
+  reads six samples of the surface and three of the colour, and none of the light's uniforms.
+- A pass material is built without the options of the sprites, so it had no alpha test of 0.5, and
+  `ImpostorColor`, which spreads its threshold around `materialAlphaTest`, would have drawn every texel
+  with any coverage: the shadows of the three palms would cover 1.25 to 1.45 times as many pixels. The
+  pass brings `alphaTest: 0.5` for that threshold and `alphaTestNode: float(0.001)` for the test
+  itself, since the alpha of the shadow is that of `shadowColor`, 0.5 by default, which a test at 0.5
+  would throw away. `ReflectionPass` has no alpha test either and mirrors `palm_tall` 1.3 to 1.4 times
+  as large, from 25° and 10° above the mirror; that is open.
+
+`ShadowPass` refuses a kind with `ImpostorPlacement` and names this pass; `BillboardReflectionPass`
+refuses it as well and names `ReflectionPass`, which mirrors an impostor while the camera stands less
+than 45° above the mirror, thinner the higher it stands. Both refuse by the name of the feature, so
+that the passes do not carry the impostor into every bundle.
+
+Measured against the meshes of the three palms flattened along the same light, from straight above,
+four azimuths each: the overlap is 0.85 / 0.89 / 0.93 for `palm_tall` at 20° / 35° / 70°, 0.90 / 0.94
+/ 0.96 for `palm_young` and 0.86 / 0.89 / 0.93 for `palm_pair`, under WebGPU and WebGL 2 alike. What
+differs lies at the tips of the fronds.
 
 ### 3.5 `FrameHull` — the cut for ordinary sprites
 

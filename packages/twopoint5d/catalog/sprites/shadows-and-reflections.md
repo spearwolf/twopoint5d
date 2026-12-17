@@ -33,6 +33,8 @@ combinesWith:
     why: "`ShadowPass` throws the shadow of an upright billboard as of any sprite, and `ReflectionPass` mirrors it into an upright quad that meets it at its foot."
   - id: segments
     why: "`SegmentShadowPass` projects every segment onto the ground as it lies, and `ReflectionPass` mirrors it in the plane; the other two passes refuse a kind of segments."
+  - id: impostors
+    why: "`ImpostorShadowPass` throws the shadow of an impostor as the light sees the object, from its foot; `ShadowPass` and `BillboardReflectionPass` refuse an impostor."
   - id: draw-order
     why: A pass draws the slots of the sprites in their sorted order, so one sort before `update()` serves the sprites and their shadow.
   - id: writing-a-feature
@@ -43,6 +45,8 @@ variants:
     demo: animated-billboards
   - name: The shadow of a decal or a segment
     description: "`SegmentShadowPass` projects the sprite as it lies, not turned to the light."
+  - name: The shadow of an impostor
+    description: "`ImpostorShadowPass` throws the outline of the object as the light sees it, from its foot, whatever the camera sees."
   - name: A reflection of flat sprites
     description: "`ReflectionPass` mirrors the placed vertex at `mirrorPlane`, darkened by `reflectionColor`."
     demo: sprite-reflection
@@ -59,15 +63,17 @@ variants:
 
 A pass is another way to draw the sprites of a kind: a child mesh over the same pool and geometry,
 with a material of its own that projects or mirrors the placed vertex and recolours the sprite.
-Four ship — a shadow turned to the light, a shadow as the sprite lies, a reflection of flat sprites
-and one of billboards. The sprite data goes up once a frame for all of them, each pass costs one
-draw call, and the shadow of an animated sprite shows the frame the sprite shows.
+Five ship — a shadow turned to the light, a shadow as the sprite lies, the shadow of an impostor as the
+light sees the object, a reflection of flat sprites and one of billboards. The sprite data goes up once
+a frame for all of them, each pass costs one draw call, and the shadow of an animated sprite shows the
+frame the sprite shows.
 
 ## Good for
 
 - Shadows under characters, trees and enemies, thrown by a sun that circles the scene or a lamp
   that glides along a ceiling.
 - Grass whose shadows sway with it: the pass draws the mesh stages of the kind, the wind included.
+- The shadows of a forest of [impostors](impostors.md), each the outline of its tree as the sun sees it.
 - A waterline or a glossy floor that mirrors the sprites above it.
 - Shadows of a moon and a lamp at once, each through a renamed copy of the pass.
 - A glowing sprite above a mirror floor: its reflection glows as dimmed as it is drawn (`reflectionColor`), its shadow does not glow.
@@ -84,9 +90,9 @@ draw call, and the shadow of an animated sprite shows the frame the sprite shows
   its side — keep the sprites on the side the normal of the plane points to.
 - A kind of segments under `ShadowPass` or `BillboardReflectionPass`: both refuse it —
   `SegmentShadowPass` and `ReflectionPass` draw it.
-- [Impostors](impostors.md): a pass shows the pictures the camera sees, so the outline of the shadow
-  or the mirror image is not the one of the object — a soft dark spot on the ground under each
-  ([Flat sprites and billboards](flat-sprites-and-billboards.md)).
+- The reflection of [impostors](impostors.md) under a camera high above the mirror: `ReflectionPass`
+  mirrors the sprite the camera sees, thinner the higher the camera stands and edge on at 45°;
+  `BillboardReflectionPass` refuses them. Their shadow is `ImpostorShadowPass`.
 
 ## Saves you from
 

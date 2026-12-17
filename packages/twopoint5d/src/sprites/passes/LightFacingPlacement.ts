@@ -1,7 +1,16 @@
 import {cameraBackLocal, cameraUpLocal} from '../cameraNodes.js';
 import {defineFeature} from '../SpriteFeature.js';
 import {lightFacingVertex} from './facing.js';
+import {refuseImpostors} from './refuseImpostors.js';
 import {refuseSegments} from './refuseSegments.js';
+
+const DOES = 'turns each sprite to the light about its instance position';
+const refuseSegmentsHere = refuseSegments(DOES, 'SegmentShadowPass, which projects the segment as it lies');
+const refuseImpostorsHere = refuseImpostors(
+  DOES,
+  'throw the pictures the camera sees, around the origin of the object',
+  'ImpostorShadowPass, which throws the object as the light sees it',
+);
 
 /**
  * The placement of `ShadowPass`: turns every sprite about its instance position to face the light
@@ -13,15 +22,16 @@ import {refuseSegments} from './refuseSegments.js';
  * its face too, so that shadow shows the sprite left for right as the camera sees it.
  *
  * Reads the uniforms of `PlanarShadow` and declares none of its own. Refuses a kind of segment
- * sprites, whose shadow `SegmentShadowPass` projects as the segment lies.
+ * sprites, whose shadow `SegmentShadowPass` projects as the segment lies, and a kind of impostors, whose
+ * shadow `ImpostorShadowPass` throws as the light sees the object.
  */
 export const LightFacingPlacement = defineFeature({
   name: 'lightFacingPlacement',
   requires: ['instancePosition', 'planarShadow'],
-  checkKind: refuseSegments(
-    'turns each sprite to the light about its instance position',
-    'SegmentShadowPass, which projects the segment as it lies',
-  ),
+  checkKind: (kind) => {
+    refuseSegmentsHere(kind);
+    refuseImpostorsHere(kind);
+  },
   placement: (local, {attribute, uniform}) =>
     lightFacingVertex({
       vertex: local,

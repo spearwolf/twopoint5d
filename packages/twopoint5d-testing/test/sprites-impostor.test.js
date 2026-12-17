@@ -11,6 +11,7 @@ import {
   ImpostorHull,
   ImpostorPlacement,
   ImpostorScale,
+  ImpostorShadowPass,
   ImpostorSpriteKind,
   ImpostorSurface,
   ImpostorView,
@@ -914,6 +915,149 @@ describe('sprites — octahedral impostors', function () {
       }
     });
     expect(errors, 'the errors on the page').to.deep.equal([]);
+  });
+
+  // the ground the shadows fall on, seen from straight above: 8.4 units across the target, the foot of the
+  // tree in the middle, -z at the top
+  const GROUND = 4.2;
+  const SHADOW_LAYER = 1;
+
+  function makeGroundCamera() {
+    const camera = new OrthographicCamera(-GROUND, GROUND, GROUND, -GROUND, 0.1, 100);
+    camera.position.set(0, 20, 0);
+    camera.up.set(0, 0, -1);
+    camera.lookAt(0, 0, 0);
+    camera.layers.set(SHADOW_LAYER);
+    return camera;
+  }
+
+  /**
+   * The shadow of the tree as a mesh, turned by `yaw`: every vertex carried along the light onto the ground,
+   * `p − L · p.y / L.y`, the projection of `PlanarShadow`, white on both sides.
+   *
+   * @param {Vector3} light the direction towards the light
+   * @param {number} yaw
+   */
+  function makeFlattenedTree(light, yaw) {
+    const white = keep(new MeshBasicMaterial({color: 'white', side: DoubleSide}));
+    const turned = tree.clone();
+    turned.rotation.y = yaw;
+    turned.traverse((node) => {
+      if (node instanceof Mesh) node.material = white;
+    });
+    const flattened = new Group();
+    flattened.matrixAutoUpdate = false;
+    flattened.matrix.set(1, -light.x / light.y, 0, 0, 0, 0, 0, 0, 0, -light.z / light.y, 1, 0, 0, 0, 0, 1);
+    flattened.add(turned);
+    flattened.traverse((node) => node.layers.set(SHADOW_LAYER));
+    return flattened;
+  }
+
+  /**
+   * An impostor of the tree turned by `yaw` whose shadow alone a camera on {@link SHADOW_LAYER} sees, in
+   * white, under the light towards `light`.
+   *
+   * @param {Vector3} light
+   * @param {number} yaw
+   */
+  function makeShadowedTree(light, yaw) {
+    const sprites = keep(
+      new FeatureSprites(ImpostorSpriteKind, {capacity: 1, ...treeSheet.options, passes: [ImpostorShadowPass]}),
+    );
+    const sprite = spawnSprite(sprites);
+    sprite.yaw = yaw;
+    sprites.setUniform('shadowLight', light.x, light.y, light.z, 0);
+    sprites.setUniform('shadowColor', 1, 1, 1, 1);
+    sprites.update();
+    sprites.passes['shadow']?.layers.set(SHADOW_LAYER);
+    return sprites;
+  }
+
+  /**
+   * Where a picture of {@link makeGroundCamera} is lit, as a ground point of each lit pixel.
+   *
+   * @param {ArrayLike<number>} pixels
+   */
+  function litGround(pixels) {
+    /** @type {{x: number, z: number}[]} */
+    const points = [];
+    for (let i = 0; i < SIZE * SIZE; i++) {
+      if (!isLitAt(pixels, i * 4)) continue;
+      const row = Math.floor(i / SIZE);
+      // -z at the top of the picture
+      const fromTop = topDown ? row : SIZE - 1 - row;
+      points.push({x: (((i % SIZE) + 0.5) / SIZE - 0.5) * 2 * GROUND, z: ((fromTop + 0.5) / SIZE - 0.5) * 2 * GROUND});
+    }
+    return points;
+  }
+
+  it('the shadow is the one of the mesh', async () => {
+    const camera = makeGroundCamera();
+    const yaw = 0.8;
+    for (const elevation of [35, 70]) {
+      for (const azimuth of [30, 160, 250]) {
+        const light = directionOf(azimuth, elevation);
+        const what = `the light at ${elevation}° from ${azimuth}°`;
+        const mesh = await draw(makeFlattenedTree(light, yaw), camera);
+        const shadow = await draw(makeShadowedTree(light, yaw), camera);
+        expect(countLit(mesh), `${what}: pixels of the shadow of the mesh`).to.be.above(500);
+        expect(overlap(mesh, shadow), `${what}: the overlap`).to.be.at.least(0.75);
+      }
+    }
+  });
+
+  it('the shadow starts at the foot of the object', async () => {
+    const camera = makeGroundCamera();
+    const light = directionOf(120, 35);
+    const towards = new Vector3(light.x, 0, light.z).normalize();
+    const shadow = await draw(makeShadowedTree(light, 0), camera);
+    const ground = litGround(shadow);
+    // the trunk is 0.09 in radius at its foot
+    const rim = 0.2;
+    const beyond = ground.filter(({x, z}) => x * towards.x + z * towards.z > rim).length;
+    const away = ground.filter(({x, z}) => x * towards.x + z * towards.z < -2).length;
+
+    expect(ground.length, 'pixels of the shadow').to.be.above(500);
+    expect(away, 'pixels of the shadow more than 2 units away from the light').to.be.above(100);
+    expect(beyond, `pixels of the shadow more than ${rim} towards the light`).to.equal(0);
+  });
+
+  it('the shadow does not change when the camera moves', async () => {
+    const light = directionOf(200, 35);
+    const sprites = makeShadowedTree(light, 0.3);
+    const size = 512;
+    const into = keep(new RenderTarget(size, size));
+    // two cameras as far from the tree, so that both see it as large: the shadow takes its size from the camera
+    const cameras = [directionOf(20, 30), directionOf(250, 70)].map((direction) => {
+      const camera = cameraFrom(direction, treeSheet, {radii: 6, fov: 60});
+      camera.layers.set(SHADOW_LAYER);
+      return camera;
+    });
+    /** @type {Uint8Array[]} */
+    const pictures = [];
+    for (const camera of cameras) pictures.push(await draw(sprites, camera, into));
+    /** @param {number} k @param {number} x @param {number} z */
+    const litFrom = (k, x, z) => {
+      const ndc = pointerAt(valueAt(cameras, k), x, 0, z);
+      if (Math.abs(ndc.x) > 0.98 || Math.abs(ndc.y) > 0.98) return undefined;
+      const row = Math.floor((0.5 - ndc.y / 2) * size);
+      const column = Math.floor((0.5 + ndc.x / 2) * size);
+      return isLitAt(valueAt(pictures, k), ((topDown ? row : size - 1 - row) * size + column) * 4);
+    };
+    let both = 0;
+    let either = 0;
+    for (let x = -4; x <= 4; x += 0.02) {
+      for (let z = -4; z <= 4; z += 0.02) {
+        const a = litFrom(0, x, z);
+        const b = litFrom(1, x, z);
+        if (a === undefined || b === undefined) continue;
+        if (a && b) both++;
+        if (a || b) either++;
+      }
+    }
+    expect(either, 'points of the ground in the shadow').to.be.above(1000);
+    // the edges of the thin fronds fall on other pixels from each camera
+    expect(both / either, 'the points both cameras see in the shadow, of those either sees in it').to.be.at.least(0.85);
   });
 
   it('SpritePicker hits the trunk and misses the empty corner', async () => {
