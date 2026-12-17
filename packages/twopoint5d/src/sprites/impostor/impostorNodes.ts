@@ -41,13 +41,16 @@ export interface ImpostorFrameNodes {
   readonly level: Node<'float'>;
   /** The height of the uncut quad on the screen, in pixels. */
   readonly height: Node<'float'>;
-  /** The unit vector to the right of the quad, in the space of the object. */
+  /**
+   * The unit vector to the right of the quad, in the space of the object. The quad stands across the
+   * direction to the eye; for an eye below the horizon it stands upright, as for one at the horizon.
+   */
   readonly right: Node<'vec3'>;
-  /** The unit vector to the top of the quad, in the space of the object. */
+  /** The unit vector to the top of the quad, in the space of the object; see `right`. */
   readonly up: Node<'vec3'>;
   /**
    * The eye the object is seen from, in the space of the object: from the centre of its bounding
-   * sphere, in radii. With a `w` of 1 a point, with 0 a direction.
+   * sphere, in radii, below the horizon as well. With a `w` of 1 a point, with 0 a direction.
    */
   readonly eye: Node<'vec4'>;
   /** The cosine and the sine of the yaw, which turns the space of the object into that of the mesh. */
@@ -106,8 +109,9 @@ const heightOnScreen = (size: Node<'float'>, center: Node<'vec3'>): Node<'float'
 
 /**
  * The frame of an impostor seen from `eyeLocal` — `[x, y, z, 1]` a point, `[x, y, z, 0]` a direction
- * towards it, in the local space of the mesh. The eye picks the pictures and turns the quad; `height`
- * and `level` are always those of the camera, whose pixels are drawn.
+ * towards it, in the local space of the mesh. The eye picks the pictures and turns the quad, both as
+ * seen from the horizon when it lies below; `height` and `level` are always those of the camera, whose
+ * pixels are drawn.
  *
  * @internal
  */
@@ -125,9 +129,12 @@ export const impostorFrame = (ctx: SpriteFrameContext, eyeLocal: Node<'vec4'>): 
   const radius = mul(sheet.z, scale);
 
   const towardsEye = turnedAboutY(sub(eyeLocal.xyz, mul(center, eyeLocal.w)), vec2(turn.x, turn.y.negate()));
-  // the direction comes from the vector before it is measured in radii: a radius of 0 has none
-  const distance = length(towardsEye);
-  const view = select(distance.lessThan(NOTHING), vec3(0, 1, 0), div(towardsEye, max(distance, NOTHING)));
+  // the direction the pictures are picked for and the quad stands across. There are none from below the
+  // horizon, so an eye down there is taken at the horizon, and the quad lies in the plane the pictures
+  // were taken in. It comes from the vector before that is measured in radii: a radius of 0 has none
+  const aboveHorizon = vec3(towardsEye.x, max(towardsEye.y, 0), towardsEye.z);
+  const distance = length(aboveHorizon);
+  const view = select(distance.lessThan(NOTHING), vec3(0, 1, 0), div(aboveHorizon, max(distance, NOTHING)));
   const right = viewRightNode(view);
 
   const height = heightOnScreen(mul(radius, 2), center);

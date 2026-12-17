@@ -4,7 +4,7 @@ import {cameraEyeLocal, IMPOSTOR_UNIFORMS, impostorFrame} from './impostorNodes.
 /**
  * The frame of an impostor as the camera sees it: the three pictures of the sheet around the
  * direction to the camera with their weights, and the quad across that direction. A camera below the
- * horizon sees the pictures of the horizon.
+ * horizon sees the pictures of the horizon, on a quad that stands upright.
  *
  * @internal
  */

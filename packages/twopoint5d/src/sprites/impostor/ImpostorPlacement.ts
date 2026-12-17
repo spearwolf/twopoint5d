@@ -3,9 +3,9 @@ import {defineFeature} from '../SpriteFeature.js';
 import {IMPOSTOR_UNIFORMS, turnedAboutY} from './impostorNodes.js';
 
 /**
- * Lays the quad of an impostor across the direction it is seen from, through the centre of the
- * object: x of the local vertex — scaled already — goes onto the right of the frame, y onto its up,
- * both turned by the `yaw` of the sprite.
+ * Lays the quad of an impostor into the plane its frame gives, through the centre of the object: x
+ * of the local vertex — scaled already — goes onto the right of the frame, y onto its up, both turned
+ * by the `yaw` of the sprite.
  *
  * @internal
  */

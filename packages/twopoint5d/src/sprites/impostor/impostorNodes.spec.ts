@@ -163,7 +163,6 @@ describe('impostorFrame()', () => {
     ['in front and above', [3, 4, 5]],
     ['behind', [-2, 1, -6]],
     ['level', [5, 0, 1]],
-    ['below', [1, -3, 4]],
   ] as [string, [number, number, number]][])('the quad stands across the direction to the eye: %s', (_, at) => {
     lookThrough(perspectiveAt(...at));
     const impostor = impostorOf({yaw: 0.7});
@@ -195,6 +194,30 @@ describe('impostorFrame()', () => {
 
     expect(cells.map((cell) => read(cell))).toEqual(level.cells.map((cell) => read(cell)));
     expectNear(read(weights), read(level.weights));
+  });
+
+  test('below the horizon the quad stands upright, facing the eye as from the horizon', () => {
+    const impostor = impostorOf({}, vec4(3, -20, 4, 1) as unknown as Node<'vec4'>);
+
+    expectNear(read(impostor.up), [0, 1, 0]);
+    expectNear(read(impostor.right), [0.8, 0, -0.6]);
+    expectNear(read(impostor.eye), [3, -20, 4, 1]);
+  });
+
+  test('the quad does not jump as the eye crosses the horizon', () => {
+    const above = impostorOf({}, vec4(3, 1e-4, 4, 1) as unknown as Node<'vec4'>);
+    const below = impostorOf({}, vec4(3, -1e-4, 4, 1) as unknown as Node<'vec4'>);
+
+    expect(vector(above.right).distanceTo(vector(below.right))).toBeLessThan(1e-3);
+    expect(vector(above.up).distanceTo(vector(below.up))).toBeLessThan(1e-3);
+  });
+
+  test('straight below the centre the quad lies as it does for an eye at the zenith', () => {
+    const {right, up, eye} = impostorOf({}, vec4(0, -10, 0, 1) as unknown as Node<'vec4'>);
+
+    expect(read(right)).toEqual([1, 0, 0]);
+    expectNear(read(up), [0, 0, -1]);
+    expectNear(read(eye), [0, -10, 0, 1]);
   });
 
   test('the quad is the uv over [-1, 1]², y up', () => {
