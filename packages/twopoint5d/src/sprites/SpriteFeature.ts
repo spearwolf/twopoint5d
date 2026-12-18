@@ -280,7 +280,8 @@ export const MeshOrder = Object.freeze({Offset: 100, Project: 200, Mirror: 300, 
  * The order bands of the color stages. `Palette` swaps the colours of the color source before every
  * other stage acts on them. `Light` lights the tinted color, before a mask, a fade and a flash, which no
  * light changes. `Pass` is the band of the color stages a pass brings to recolor the sprite as
- * a whole — `ShadowMask`, `Darken` — after every color stage of the kind.
+ * a whole — `ShadowMask`, `Darken` — after every color stage of the kind. `Dissolve` cuts what the fade and
+ * the flash left, through a noise, just before the passes.
  */
 export const ColorOrder = Object.freeze({
   Palette: 50,

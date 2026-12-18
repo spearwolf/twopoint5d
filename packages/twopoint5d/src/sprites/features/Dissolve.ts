@@ -50,7 +50,6 @@ export const Dissolve = defineFeature<DissolveApi>({
       const n = valueNoise(mul(attribute<'vec3'>('position'), uniform<'float'>('dissolveScale')) as Node<'vec3'>);
       const edge = uniform<'float'>('dissolveEdge');
       // 1 in the band above the cut, and only while something is dissolving
-      // 1 in the band above the cut, and only while something is dissolving
       const inEdge = mul(step(1e-6, amount), sub(1, step(add(amount, edge), n)));
       const rgb = mix(color.rgb, uniform<'vec3'>('dissolveEdgeColor'), inEdge);
       // step(amount, n) is 0 where the noise lies under the dissolve

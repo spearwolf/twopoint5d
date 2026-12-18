@@ -43,12 +43,12 @@ describe('Dissolve', () => {
   });
 
   describe('the stage', () => {
-    const run = (dissolve: number, position: [number, number, number]) => {
+    const run = (dissolve: number, position: [number, number, number], edge = 0.06) => {
       const ctx = stubShaderContext(undefined, {
         dissolve,
         position,
         dissolveScale: 4,
-        dissolveEdge: 0.06,
+        dissolveEdge: edge,
         dissolveEdgeColor: [1, 0.6, 0.2],
       });
       const color = uniform(new Vector4(0.2, 0.4, 0.6, 0.8)) as unknown as Node<'vec4'>;
@@ -68,6 +68,16 @@ describe('Dissolve', () => {
       const kept = alphas(0.5).filter((a) => a > 0).length;
       expect(kept).toBeGreaterThan(0);
       expect(kept).toBeLessThan(points.length);
+    });
+
+    test('draws no rim at 0, though an edge as wide as the noise would cover every point', () => {
+      const points: [number, number, number][] = Array.from({length: 40}, (_, i) => [i * 0.37, i * 0.11, i * 0.53]);
+      const input = [0.2, 0.4, 0.6, 0.8];
+      const differs = (rgba: number[]) => rgba.some((v, i) => Math.abs(v - input[i]!) > 1e-4);
+
+      // the control: at 0.5 the same edge does colour points
+      expect(points.some((point) => differs(run(0.5, point, 1)))).toBe(true);
+      for (const point of points) expect(differs(run(0, point, 1))).toBe(false);
     });
 
     test('colours the points just above the cut towards the edge colour', () => {

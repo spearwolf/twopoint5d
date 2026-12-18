@@ -9,9 +9,9 @@ guide:
   - sprites.md#dissolve
 combinesWith:
   - id: fade-and-flash
-    why: "A dissolve cuts holes through a noise where a fade lowers the alpha of the whole; the dissolve's glowing edge is a flash that moves with the cut."
+    why: "A dissolve cuts holes through a noise where a fade lowers the alpha of the whole, and its edge glows like a flash that moves with the cut."
   - id: feature-meshes
-    why: "`Dissolve` is written for both forms: the same feature makes a sprite and a model of one's own grow in or burn away, the noise lying on the base position of each."
+    why: "One `Dissolve` feature drives a mesh kind and a sprite kind alike: a model of one's own and its sprite stand-in grow in or burn away by the same attribute."
 variants:
   - name: Growing in
     description: "`dissolve` eased from 1 to 0 over a second: the object builds itself out of the noise."

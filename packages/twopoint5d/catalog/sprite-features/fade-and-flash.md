@@ -27,7 +27,7 @@ combinesWith:
   - id: feature-meshes
     why: "In a mesh kind the same `Fade` and `Flash` run on models of one's own, so a hit flashes a model and a sprite alike."
   - id: dissolve
-    why: "A dissolve cuts the object through a noise, and its edge glows like a flash that follows the cut; a fade only lowers the alpha of the whole."
+    why: "A dissolve eats the object away through a noise, and a `fade` set to 0 once it is gone takes the last of the alpha: spawn and death in two steps."
 variants:
   - name: Spawn and death
     description: "`fade` from 0 to 1 and back: the new ones fade in, the dead fade out."

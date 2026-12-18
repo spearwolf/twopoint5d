@@ -27,7 +27,7 @@ combinesWith:
   - id: fade-and-flash
     why: "A fade and a flash act on the lit colour of the model, so a hit turns a lit crate white and a fade lets a tree grow in, whatever the light."
   - id: dissolve
-    why: "`Dissolve` runs on a mesh kind as on a sprite kind, the noise lying on the model space of the part, so a model grows in or burns away by `dissolve`."
+    why: "The noise of `Dissolve` lies in the model space of each part, so the parts of a tree or a crate dissolve as one pattern."
   - id: waves
     why: "A reed, a tree or a banner of your own model sways by `wave({weight: 'height'})`, weighed by the height above its foot — `'top'` is the top of an image and a mesh kind refuses it."
   - id: tint

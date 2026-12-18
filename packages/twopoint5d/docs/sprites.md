@@ -1311,6 +1311,8 @@ export function frame(seconds: number) {
 - The stage writes alpha 0 where it cuts: the alpha test of a sprite and the discard of a model
   drop those fragments, whether the material is transparent or not. The edge colour shows only while
   `dissolve` is above 0, so a whole object carries no rim.
+- Value noise lies mostly between about 0.15 and 0.85, so the cut starts a little after `dissolve` 0 and
+  ends before 1; the two ends themselves are exact, whole at 0 and gone at 1.
 - It acts in `ColorOrder.Dissolve` (400), after `Fade` and `Flash` and before the passes, so a
   shadow follows what is left.
 
