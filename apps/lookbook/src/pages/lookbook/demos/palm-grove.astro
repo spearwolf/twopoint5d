@@ -366,13 +366,15 @@ import {description, title} from './_palm-grove.json';
       // --- the panel ---------------------------------------------------------------------------------
       const gui = new GUI({container: getDemoUi(), title: 'palm grove'});
       parts.onDispose(() => gui.destroy());
-      // out of the way of the picture on a phone
-      if (matchMedia('(max-width: 640px)').matches) gui.close();
-      const showSheet = () => {
-        sheetFigure.hidden = gui.domElement.classList.contains('lil-closed');
-      };
-      gui.onOpenClose(showSheet);
-      showSheet();
+      // out of the way of the picture on a phone, and the sheet view with it
+      const phone = matchMedia('(max-width: 640px)').matches;
+      if (phone) gui.close();
+      sheetFigure.hidden = phone;
+      gui.onOpenClose((changed) => {
+        // the callback runs before lil-gui changes its class; `_closed` of the GUI it hands in is what lil-gui's
+        // own documentation reads here. A folder that opens or closes calls it as well
+        if (changed === gui) sheetFigure.hidden = changed._closed;
+      });
 
       /** the views and the cell of the last bake that worked, to fall back to */
       let baked = {views: settings.views, cellSize: settings.cellSize};
