@@ -134,7 +134,8 @@ export class Cameras {
   readonly #canvas: HTMLCanvasElement;
   readonly #reduceMotion: () => boolean;
   readonly #onMode: (mode: CameraMode) => void;
-  readonly #map: MapControls;
+  /** the controls of the map, made anew each time the map is entered, so that no glide of a drag before carries over */
+  #map: MapControls | undefined;
   readonly #look: PointerLockControls;
   /** the cameras of the poses of the flight, and the track of their projections, closed on the first */
   readonly #poses: PerspectiveCamera[];
@@ -171,26 +172,12 @@ export class Cameras {
       {at: 1, shot: shots[0]!, ease: 'ease-in-out' as const},
     ];
 
-    this.#map = new MapControls(camera, canvas);
-    this.#map.enabled = false;
-    this.#map.minDistance = MAP_NEAREST;
-    this.#map.maxDistance = MAP_FARTHEST;
-    this.#map.maxPolarAngle = MAP_FLATTEST;
     this.#look = new PointerLockControls(camera, canvas);
     this.#look.enabled = false;
 
     const signal = this.#listeners.signal;
     canvas.addEventListener('pointerdown', () => this.#press(), {signal});
     canvas.addEventListener('wheel', () => this.#endFlight(), {signal, passive: true});
-    canvas.addEventListener(
-      'click',
-      () => {
-        // the browser may refuse — a lock asked for again right after Escape, a frame without the right —:
-        // the mode stays, and the next click asks again
-        if (this.#lockOnClick && !this.locked) canvas.requestPointerLock()?.catch(() => undefined);
-      },
-      {signal},
-    );
     window.addEventListener('keydown', (event) => this.#keyDown(event), {signal});
     window.addEventListener('keyup', (event) => this.#pressed.delete(event.code), {signal});
     window.addEventListener('blur', () => this.#pressed.clear(), {signal});
@@ -218,9 +205,11 @@ export class Cameras {
     if (mode === 'flight' && this.#reduceMotion()) return;
     this.#leaveFlight();
     this.#glide = undefined;
-    this.#map.enabled = false;
+    this.#map?.dispose();
+    this.#map = undefined;
     const looks = mode === 'walk' || mode === 'fly';
-    this.#look.enabled = looks;
+    // the look round waits for the end of a glide, which would turn the camera back to where the glide goes
+    this.#look.enabled = mode === 'fly';
     if (!looks && this.locked) this.#look.unlock();
     this.#mode = mode;
     this.#onMode(mode);
@@ -239,13 +228,21 @@ export class Cameras {
     return this.#look.isLocked;
   }
 
+  /** the point of the ground the map looks at, once the map is entered; none in the other modes */
+  get mapTarget(): Vector3 | undefined {
+    return this.#map?.target;
+  }
+
   /**
-   * Where a click at `point` (CSS pixels of the canvas) picks: the crosshair in the middle while the
-   * pointer is locked, else the point itself.
+   * A click at `point` (CSS pixels of the canvas): answers where it picks — the crosshair in the middle
+   * while the pointer is locked, else the point itself —, or nothing for a click on foot or in flight
+   * that took the lock of the pointer to look round. Where the browser has no pointer lock or refuses it,
+   * the click picks at the point.
    */
-  pickPoint(point: {x: number; y: number}): {x: number; y: number} {
-    if (!this.locked) return point;
-    return {x: this.#canvas.clientWidth / 2, y: this.#canvas.clientHeight / 2};
+  async click(point: {x: number; y: number}): Promise<{x: number; y: number} | undefined> {
+    if (this.locked) return {x: this.#canvas.clientWidth / 2, y: this.#canvas.clientHeight / 2};
+    if (!this.#lockOnClick || !this.#look.enabled || this.#glide !== undefined) return point;
+    return (await this.#lock()) ? undefined : point;
   }
 
   /** Moves the camera on by `deltaTime` seconds. Called before every frame. */
@@ -261,20 +258,8 @@ export class Cameras {
       this.#rig.step(deltaTime);
       return;
     }
-    if (this.#mode === 'map') {
+    if (this.#map !== undefined) {
       this.#map.update(deltaTime);
-      // the map keeps to where the wood looks full: the point it looks at stays within its reach
-      const target = this.#map.target;
-      const out = Math.hypot(target.x, target.z) - MAP_REACH;
-      if (out > 0) {
-        const scale = out / (out + MAP_REACH);
-        const dx = target.x * scale;
-        const dz = target.z * scale;
-        target.x -= dx;
-        target.z -= dz;
-        camera.position.x -= dx;
-        camera.position.z -= dz;
-      }
     } else if (this.#mode === 'walk' || this.#mode === 'fly') {
       this.#move(deltaTime);
     }
@@ -286,7 +271,7 @@ export class Cameras {
     this.#listeners.abort();
     if (this.locked) this.#look.unlock();
     this.#look.dispose();
-    this.#map.dispose();
+    this.#map?.dispose();
     this.#rig?.dispose();
     this.#rig = undefined;
   }
@@ -358,10 +343,16 @@ export class Cameras {
       .setY(MAP_HEIGHT);
     const quaternion = new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(position, target, UP));
     this.#glideTo(position, quaternion, GLIDE, () => {
-      this.#map.target.copy(target);
-      this.#map.enableDamping = !this.#reduceMotion();
-      this.#map.enabled = true;
-      this.#map.update();
+      const map = new MapControls(this.#camera, this.#canvas);
+      map.minDistance = MAP_NEAREST;
+      map.maxDistance = MAP_FARTHEST;
+      map.maxPolarAngle = MAP_FLATTEST;
+      // the map keeps to where the wood looks full: the point it looks at stays within its reach of the clearing
+      map.maxTargetRadius = MAP_REACH;
+      map.target.copy(target);
+      map.enableDamping = !this.#reduceMotion();
+      map.update();
+      this.#map = map;
     });
   }
 
@@ -372,7 +363,9 @@ export class Cameras {
     clampToReach(position);
     const yaw = new Euler().setFromQuaternion(camera.quaternion, 'YXZ').y;
     const quaternion = new Quaternion().setFromEuler(new Euler(0, yaw, 0, 'YXZ'));
-    this.#glideTo(position, quaternion, GLIDE, () => undefined);
+    this.#glideTo(position, quaternion, GLIDE, () => {
+      this.#look.enabled = true;
+    });
   }
 
   // --- glides and moves --------------------------------------------------------------------------
@@ -434,6 +427,31 @@ export class Cameras {
   }
 
   // --- inputs ------------------------------------------------------------------------------------
+
+  /**
+   * Asks for the lock of the pointer; answers whether the browser granted it. A browser without pointer
+   * lock answers no at once; one that refuses — a lock asked for again right after Escape, a frame
+   * without the right — answers through `pointerlockerror`, or the promise of newer browsers.
+   */
+  #lock(): Promise<boolean> {
+    const canvas = this.#canvas;
+    if (typeof canvas.requestPointerLock !== 'function') return Promise.resolve(false);
+    return new Promise((resolve) => {
+      const listeners = new AbortController();
+      const answer = (granted: boolean) => {
+        listeners.abort();
+        resolve(granted);
+      };
+      const {signal} = listeners;
+      document.addEventListener('pointerlockchange', () => answer(document.pointerLockElement === canvas), {signal});
+      document.addEventListener('pointerlockerror', () => answer(false), {signal});
+      try {
+        canvas.requestPointerLock()?.catch(() => answer(false));
+      } catch {
+        answer(false);
+      }
+    });
+  }
 
   #press(): void {
     this.#lockOnClick = this.#mode === 'walk' || this.#mode === 'fly';

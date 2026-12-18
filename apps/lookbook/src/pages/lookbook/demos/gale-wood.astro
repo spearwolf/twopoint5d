@@ -165,6 +165,8 @@ import {description, title} from './_gale-wood.json';
   /** how often the line of numbers is written, in seconds */
   const REPORT_EVERY = 0.25;
   const SEED = 20261218;
+  /** the folk at 1.6 times the size their frames are painted for, so that a peek reads from a few metres */
+  const FOLK_SCALE = 1.6;
   /** the undergrowth fills the disc of this radius around the clearing; beyond, the haze takes it */
   const UNDERGROWTH_RADIUS = 120;
   /** one seed for every planting of the undergrowth, so that the grass stays where no new trunk stands */
@@ -301,7 +303,9 @@ import {description, title} from './_gale-wood.json';
       undergrowth.setSun(forest.towardsSun);
       // the undergrowth is planted anew when the forest is: when a replant has dissolved the old trees out
       let plantedUnder = forest.places;
-      const folk = parts.keep(new Folk(stage.scene, {atlas: folkFrames, texture: folkTexture}, renderer, stage));
+      const folk = parts.keep(
+        new Folk(stage.scene, {atlas: folkFrames, texture: folkTexture}, renderer, stage, {scale: FOLK_SCALE}),
+      );
       status.hidden = true;
 
       const settings = {
@@ -360,14 +364,15 @@ import {description, title} from './_gale-wood.json';
       );
 
       // a click picks, a drag moves the camera: a press that moved more than a few pixels is no click.
-      // With the pointer locked the cross in the middle picks.
+      // With the pointer locked the cross in the middle picks; a click that takes the lock picks nothing.
       let pressedAt = {x: Number.NaN, y: Number.NaN};
       canvas.addEventListener('pointerdown', ({offsetX: x, offsetY: y}) => (pressedAt = {x, y}), {signal: listeners.signal});
       canvas.addEventListener(
         'click',
         async ({offsetX: x, offsetY: y}) => {
           if (!cameras.locked && Math.hypot(x - pressedAt.x, y - pressedAt.y) > 6) return;
-          if (await folk.pick(cameras.pickPoint({x, y}), canvas.getBoundingClientRect())) {
+          const at = await cameras.click({x, y});
+          if (at !== undefined && (await folk.pick(at, canvas.getBoundingClientRect()))) {
             tally.found = folk.found;
             foundDisplay.updateDisplay();
           }
@@ -386,6 +391,8 @@ import {description, title} from './_gale-wood.json';
         cameras.update(deltaTime);
         // the camera the picture is seen through: the rig's in the flight, whose pose is the one of the last frame
         const view = cameras.view;
+        // from the map the folk leave cover around the point it looks at
+        folk.open = cameras.mapTarget;
         const wind = windAt(settings.wind);
         // no sway where the visitor asked for less motion
         if (reduceMotion) wind.treeAmplitude = wind.grassAmplitude = 0;

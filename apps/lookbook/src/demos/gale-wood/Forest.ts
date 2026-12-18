@@ -25,12 +25,19 @@ import {
   Yaw,
 } from '@spearwolf/twopoint5d';
 import {
+  cameraWorldMatrix,
+  cos,
   equirectUV,
+  float,
+  fog,
   mul,
   normalize,
   normalWorld,
   positionLocal,
+  positionView,
   positionWorld,
+  rangeFogFactor,
+  sin,
   texture,
   uniform,
   vec3,
@@ -42,7 +49,6 @@ import {
   type BufferAttribute,
   type BufferGeometry,
   Color,
-  Fog,
   Group,
   type Material,
   Matrix4,
@@ -68,14 +74,27 @@ import {woodShade} from './woodShade';
 /** the height of each tree in metres, in the order of `TREE_NAMES` (`## gale-wood` in `assets-src/README.md`) */
 export const TREE_HEIGHTS = [8.7, 5.8, 7.8, 11.7] as const;
 
+/**
+ * Whether the trunk of each species, in the order of `TREE_NAMES`, is solid within its outlines up to the
+ * top of a folk: the roots of the corkscrew part and leave a gap at its foot that a convex outline fills,
+ * and a folk crouching there shows through it.
+ */
+const SOLID_TRUNKS = [false, true, true, true] as const;
+
 /** the most trees drawn as models at a time */
 export const MESH_LIMIT = 120;
 
 /** the direction the wind blows on the ground, `(x, z)` */
 export const WIND_DIRECTION = [0.8, 0.6] as const;
 
-/** the colour the depth fades into: the blue-violet haze of the far hills on the horizon row of `sky.webp` */
-export const HAZE = new Color('#6e687f');
+/** the blue haze of the far hills on the horizon row of `sky.webp`, on average: the colour behind the sky */
+export const HAZE = new Color('#475577');
+
+/** the haze begins this far from the camera and hides all from there, in metres of depth */
+const HAZE_NEAR = 80;
+const HAZE_FAR = 700;
+/** the foot of the far hills in `sky.webp`, 1.5° under the horizon, as the height of a unit direction */
+const HILLS_FOOT = -0.026;
 
 /** the side of a chunk of sprites, in metres */
 const CHUNK_SIZE = 120;
@@ -144,6 +163,8 @@ export interface Trunk {
    * as far out as their mean radius on one side and not on another, and at one height and not at another.
    */
   bands: readonly TrunkBand[];
+  /** whether the bark fills its outlines up to the top of a folk, so that a folk can hide behind it */
+  solid: boolean;
 }
 
 /** the corners of the outline of a {@link TrunkBand} */
@@ -229,7 +250,7 @@ const UP = new Vector3(0, 1, 0);
  * below 1.5 m, and the outlines of its bands, the last one up to the highest bark within twice the mean
  * radius of the axis, so that branches reaching out do not make the trunk taller.
  */
-function trunkOf(tree: Object3D): Trunk {
+function trunkOf(tree: Object3D): Omit<Trunk, 'solid'> {
   tree.updateMatrixWorld(true);
   const toTree = new Matrix4().copy(tree.matrixWorld).invert();
   const points: Vector3[] = [];
@@ -302,8 +323,10 @@ export class Forest {
   readonly #group = new Group();
   readonly #nearTrees: TreeMeshes[];
   /** the trunk of each species in its own space */
-  readonly #trunks: Trunk[];
+  readonly #trunks: Omit<Trunk, 'solid'>[];
   readonly #sky: Mesh;
+  /** the turn of the sky dome about +Y, which the haze takes to read the sky where the dome shows it */
+  readonly #skyTurn = uniform(0);
   readonly #materials: Material[] = [];
   readonly #geometries: BufferGeometry[] = [];
   readonly #dirtyChunks = new Set<TreeSprites>();
@@ -357,12 +380,30 @@ export class Forest {
 
     sky.colorSpace = SRGBColorSpace;
     const dome = this.#own(new MeshBasicNodeMaterial({side: BackSide, depthWrite: false, fog: false}));
-    dome.colorNode = texture(sky, equirectUV(normalize(positionLocal)));
+    // the top mip level: the sky is magnified on any screen, and the level of the derivatives would pick the
+    // smallest one along the seam where the longitude of equirectUV() wraps round, a line down the sky
+    dome.colorNode = texture(sky, equirectUV(normalize(positionLocal))).level(float(0));
     this.#sky = new Mesh(this.#ownGeometry(new SphereGeometry(1500, 64, 32)), dome);
     this.#sky.renderOrder = -1;
 
     this.#group.add(plane, this.#sky);
-    scene.fog = new Fog(HAZE, 80, 700);
+    // The haze is the sky behind what it hides, read in the direction from the camera, and no lower than
+    // the foot of the far hills painted just under the horizon: the floor beyond the wood fades into the
+    // hills and their foot, the crowns against the sky into the sky, with no band of a haze of another
+    // colour between the end of the floor and the painted horizon. The direction is turned into the space
+    // of the dome.
+    const view = normalize(cameraWorldMatrix.mul(vec4(positionView, 0)).xyz);
+    const towards = normalize(vec3(view.x, view.y.max(HILLS_FOOT), view.z));
+    const cosTurn = cos(this.#skyTurn);
+    const sinTurn = sin(this.#skyTurn);
+    const inDome = vec3(
+      towards.x.mul(cosTurn).add(towards.z.mul(sinTurn)),
+      towards.y,
+      towards.z.mul(cosTurn).sub(towards.x.mul(sinTurn)),
+    );
+    const skyBehind = texture(sky, equirectUV(inDome)).level(float(0)).rgb;
+    // three's typings know no fogNode on a scene, which the WebGPU renderer draws with in place of scene.fog
+    (scene as Scene & {fogNode: Node | null}).fogNode = fog(skyBehind, rangeFogFactor(HAZE_NEAR, HAZE_FAR));
   }
 
   /**
@@ -465,7 +506,7 @@ export class Forest {
         return {bottom: bottom * scale, top: top * scale, corners: placed};
       });
       axis.set(trunk.x, 0, trunk.z).applyAxisAngle(UP, yaw).multiplyScalar(scale);
-      return {x: x + axis.x, z: z + axis.z, bands};
+      return {x: x + axis.x, z: z + axis.z, bands, solid: SOLID_TRUNKS[species]};
     });
     this.#trunksVersion++;
   }
@@ -480,6 +521,7 @@ export class Forest {
     this.#applySun();
     // the glow of sky.webp lies towards +x of the dome
     this.#sky.rotation.y = -azimuth;
+    this.#skyTurn.value = azimuth;
   }
 
   /** the direction towards the sun of the last {@link setSun}, for what the forest does not draw itself */
@@ -676,7 +718,7 @@ export class Forest {
     this.#uproot();
     this.#pending = undefined;
     this.#group.removeFromParent();
-    this.#scene.fog = null;
+    (this.#scene as Scene & {fogNode: Node | null}).fogNode = null;
     for (const look of this.#looks) look.dispose();
     this.#looks = [];
     for (const meshes of this.#nearTrees) meshes.dispose();

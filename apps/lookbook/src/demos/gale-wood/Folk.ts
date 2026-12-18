@@ -36,6 +36,7 @@ import {
   Vector3,
   type WebGPURenderer,
 } from 'three/webgpu';
+import {dFdx, dFdy, float, length, log2, max, positionView} from 'three/tsl';
 import {atlasFrame} from '~demos/utils/atlasFrame';
 import {FolkSchedule, type FolkTree} from './folkSchedule';
 import type {Growth} from './Undergrowth';
@@ -57,6 +58,8 @@ const PIXELS_PER_METRE = 349;
 const GROUND_POINT = [0.35, 0.96] as const;
 /** the cover line of a frame: what lies left of it is behind the cover until the figure leans out */
 const COVER_LINE = 0.5818;
+/** the left edge of the body in the widest frame behind the cover line (`hide-00`), as a share of the frame */
+const BODY_LEFT = 0.098;
 
 /** the lean out: the first half of the ping-pong of `peek`, `peek-00` to `peek-07` */
 const LEAN_OUT = 1.6;
@@ -75,28 +78,50 @@ const FLASH_COLOR = [1, 0.96, 0.84] as const;
 const DISSOLVE_CELLS = 6;
 const DISSOLVE_EDGE_COLOR = [1, 0.8, 0.45] as const;
 
-/** a folk stands this far behind the back of its trunk */
+/** a folk of scale 1 stands this far behind the back of its trunk */
 const BEHIND = 0.08;
-/** the cover line lies this far inside the edge of the trunk: `hide-00` reaches 3 cm past the line */
+/** the cover line lies this far inside the edge of the trunk, at scale 1: `hide-00` reaches 3 cm past the line */
 const INSET = 0.04;
 /** a camera nearer to the bark than this sees no trunk to hide behind: the folk stays where it was */
 const NEAREST = 0.05;
-/** the top of a folk standing upright (`peek-00`), in metres: the trunk must cover it up to here */
+/** the top of a folk of scale 1 standing upright (`peek-00`), in metres: the trunk must cover it up to here */
 const BODY_TOP = 0.91;
-/** the height of the head and the hand a peek shows (`peek-07`), in metres */
+/** the height of the head and the hand a peek shows (`peek-07`), at scale 1, in metres */
 const HEAD = 0.7;
 /** the head of `peek-07` in its untrimmed frame of 256 × 384, in pixels */
 const HEAD_PIXEL = [195, 130] as const;
 /** the head is out from `peek-04` on, 0.8 s into the lean out, until the same frame half way back (`LEAN_IN / 2` before the end) */
 const HEAD_OUT = 0.8;
-/** two sides that leave as much of a peek in sight, in metres: the folk leans towards the middle of the picture */
+/** two sides that leave as much of a peek in sight, in metres at scale 1: the folk leans towards the middle of the picture */
 const AS_FREE = 0.03;
 
+/** out of cover, a folk stands this far from its trunk towards the camera, clear of the lowest branches */
+const OPEN_OUT = 3.5;
+/** out of cover, the folk stand at the trees within this many metres of the point the map looks at */
+const OPEN_REACH = 24;
+/** the trees out of cover are gathered anew when that point moved this far */
+const OPEN_REGATHER = 4;
+/**
+ * Out of cover a folk is drawn at twice its size: seen from the map, 60 m up and from above, a folk of its
+ * own size is a speck of a few pixels; this one marks where it stands rather than standing among the trees.
+ */
+const OPEN_GROWTH = 2;
+
 const ALPHA_TEST = 0.5;
+/** how much the alpha test eases for each mip level a frame is drawn smaller by */
+const ALPHA_TEST_EASE = 0.25;
 const SEED = 1225;
 
-/** The look of a folk now: hidden behind its trunk, leaning out, blinking, leaning back, or found. */
-type Pose = 'hide' | 'out' | 'blink' | 'in' | 'found';
+/**
+ * The look of a folk now: hidden behind its trunk, leaning out, blinking, leaning back, or found; out of
+ * cover standing, or blinking where it would peek.
+ */
+type Pose = 'hide' | 'out' | 'blink' | 'in' | 'found' | 'stand' | 'wink';
+
+export interface FolkOptions {
+  /** the size of the folk against the size their frames are painted for; 1 by default */
+  scale?: number;
+}
 
 export interface FolkAssets {
   /** `folk.json` */
@@ -111,6 +136,8 @@ export interface FolkAssets {
  */
 export interface FolkTrunk extends FolkTree {
   readonly bands: readonly {readonly bottom: number; readonly top: number; readonly corners: readonly number[]}[];
+  /** whether the bark fills the outlines, so that nothing behind shows through a gap they cover */
+  readonly solid: boolean;
 }
 
 /** How a trunk covers a folk on one side, seen from the camera, as `Folk#cover()` writes it. */
@@ -123,10 +150,14 @@ interface Cover {
   back: number;
 }
 
-/** What the folk hide behind: the trunks of the trees near the camera, and a count that moves when they change. */
+/**
+ * What the folk hide behind: the trunks of the trees near the camera, and a count that moves when they
+ * change; and the places of all trees, which the folk stand at out of cover.
+ */
 export interface FolkForest extends Growth {
   readonly trunks: readonly FolkTrunk[];
   readonly trunksVersion: number;
+  readonly places: readonly FolkTree[];
 }
 
 /**
@@ -140,7 +171,12 @@ export interface FolkForest extends Growth {
  * the narrowest outline of the bark up to the top of the folk: the trunk covers it at every height. It
  * leans out on the free side — where the bark at the height of its head stands out least past that
  * edge, so most of the peek is seen —, towards the middle of the picture where both are as free, and
- * mirrored when that is the left. The side is taken while it hides, and held through a peek.
+ * mirrored when that is the left. The side is taken while it hides, and held through a peek. A folk
+ * hides only behind a solid trunk wide enough, at its narrowest, to hide its body behind the cover line.
+ *
+ * Seen from the map above, no trunk hides anything: with {@link open} set to the point the map looks at,
+ * the folk leave cover and stand in the open beside the trees around that point, on the side of the
+ * camera, clear of the crowns, and blink where they would peek. Back on the ground they hide again.
  *
  * The folk are picked through a `PickRegistry` with a `SpritePicker`, pixel for pixel what the screen
  * shows; the trunks of the near trees are its occluders, as prisms of their outlines that are never
@@ -149,7 +185,9 @@ export interface FolkForest extends Growth {
  * far out as their mean radius on one side, and a cylinder would let a click through the bark beyond it.
  */
 export class Folk {
-  readonly schedule = new FolkSchedule<FolkTrunk>({seed: SEED, peekLength: PEEK_LENGTH});
+  readonly schedule = new FolkSchedule<FolkTree>({seed: SEED, peekLength: PEEK_LENGTH});
+  /** the point the map looks at, where the folk stand out of cover; none while they hide */
+  open: {readonly x: number; readonly z: number} | undefined;
   readonly #sprites: FeatureSpritesOf<typeof FolkSprite>;
   readonly #handles: FolkHandle[];
   readonly #anchors: Object3D[];
@@ -158,11 +196,28 @@ export class Folk {
   readonly #sides: number[];
   readonly #anims: FrameBasedAnimations;
   readonly #animsMap: DataTexture;
-  readonly #ids: Record<'peek' | 'blink' | 'hide', number>;
+  readonly #ids: Record<'peek' | 'blink' | 'hide' | 'stand', number>;
   /** the size of a folk in metres, and its cover line right of its ground point */
   readonly #width: number;
   readonly #height: number;
   readonly #coverLine: number;
+  /** the measures of the cover at the scale of the folk, in metres */
+  readonly #behind: number;
+  readonly #inset: number;
+  readonly #bodyTop: number;
+  readonly #head: number;
+  readonly #asFree: number;
+  /** how wide a trunk must be, at its narrowest up to the top of the folk, to hide the body behind the cover line */
+  readonly #coverWidth: number;
+  /** the near trunks wide enough to hide a folk, and each near trunk by where it stands */
+  #hideouts: FolkTrunk[] = [];
+  readonly #trunkAt = new Map<string, FolkTrunk>();
+  /** the trees out of cover, around the point they were gathered at, from the places they were gathered from */
+  #openTrees: FolkTree[] = [];
+  readonly #gatheredAt = {x: Number.NaN, z: Number.NaN};
+  #gatheredFrom: readonly FolkTree[] | undefined;
+  /** how much larger than their size the folk are drawn now: 1 in cover, `OPEN_GROWTH` out of it */
+  #growth = 1;
   readonly #stage: PickStage;
   readonly #picker: SpritePicker;
   readonly #picks: PickRegistry;
@@ -182,7 +237,13 @@ export class Folk {
   readonly #camera = new Vector3();
   readonly #look = new Vector3();
 
-  constructor(scene: Scene, {atlas, texture}: FolkAssets, renderer: WebGPURenderer, stage: PickStage) {
+  constructor(
+    scene: Scene,
+    {atlas, texture}: FolkAssets,
+    renderer: WebGPURenderer,
+    stage: PickStage,
+    {scale = 1}: FolkOptions = {},
+  ) {
     const peek = Array.from({length: 8}, (_, i) => `peek-0${i}`);
     for (const name of [...peek, 'blink-00', 'blink-01', 'blink-02', 'blink-03', 'hide-00']) atlasFrame(atlas, 'Folk', name);
     this.#anims = new FrameBasedAnimations();
@@ -196,21 +257,28 @@ export class Folk {
         'blink-00',
       ]),
       hide: this.#anims.add('hide', {duration: 0}, atlas, ['hide-00']),
+      stand: this.#anims.add('stand', {duration: 0}, atlas, ['peek-07']),
     };
     this.#animsMap = this.#anims.bakeDataTexture({renderer});
 
     // every frame shares the untrimmed size of 256 × 384, which the quad stands for
     const {w, h} = (atlas.frame('peek-00')!.data as {sourceSize: {w: number; h: number}}).sourceSize;
-    this.#width = w / PIXELS_PER_METRE;
-    this.#height = h / PIXELS_PER_METRE;
+    this.#width = (w / PIXELS_PER_METRE) * scale;
+    this.#height = (h / PIXELS_PER_METRE) * scale;
     this.#coverLine = (COVER_LINE - GROUND_POINT[0]) * this.#width;
+    this.#behind = BEHIND * scale;
+    this.#inset = INSET * scale;
+    this.#bodyTop = BODY_TOP * scale;
+    this.#head = HEAD * scale;
+    this.#asFree = AS_FREE * scale;
+    this.#coverWidth = (COVER_LINE - BODY_LEFT) * this.#width + this.#inset;
 
     const count = this.schedule.folk.length;
     this.#sprites = new FeatureSprites(FolkSprite, {
       capacity: count,
       textures: {colorMap: texture, animsMap: this.#animsMap},
       uniforms: {time: 0},
-      alphaTest: ALPHA_TEST,
+      alphaTestNode: alphaTestOf(PIXELS_PER_METRE / scale),
     });
     this.#sprites.setUniform('dissolveScale', DISSOLVE_CELLS);
     this.#sprites.setUniform('dissolveEdgeColor', ...DISSOLVE_EDGE_COLOR);
@@ -263,45 +331,69 @@ export class Folk {
     if (forest.trunksVersion !== this.#trunksVersion) {
       this.#trunksVersion = forest.trunksVersion;
       this.#follow(forest.trunks);
+      this.#trunkAt.clear();
+      for (const trunk of forest.trunks) this.#trunkAt.set(placeKey(trunk), trunk);
+      this.#hideouts = forest.trunks.filter((trunk) => trunk.solid && narrowest(trunk, this.#bodyTop) >= this.#coverWidth);
     }
     const eye = camera.getWorldPosition(this.#camera);
     const look = camera.getWorldDirection(this.#look);
     look.y = 0;
     if (look.lengthSq() < 1e-8) look.set(0, 0, -1);
     look.normalize();
-    this.schedule.update(time, forest.trunks, {x: eye.x, z: eye.z, dirX: look.x, dirZ: look.z});
+    const open = this.open;
+    if (open === undefined) {
+      this.schedule.update(time, this.#hideouts, {x: eye.x, z: eye.z, dirX: look.x, dirZ: look.z});
+    } else {
+      this.#gather(open, forest.places);
+      // no direction: from above every tree around the point is as much in view, so none is passed over
+      this.schedule.update(time, this.#openTrees, {x: open.x, z: open.z, dirX: 0, dirZ: 0});
+    }
 
     const pool = this.#sprites.spritePool!;
+    const growth = open === undefined ? 1 : OPEN_GROWTH;
+    if (growth !== this.#growth) {
+      this.#growth = growth;
+      for (const sprite of this.#handles) {
+        sprite.setSize(this.#width * growth, this.#height * growth);
+        pool.touchVO(sprite, 'quadSize');
+      }
+    }
     for (const [index, folk] of this.schedule.folk.entries()) {
       const sprite = this.#handles[index]!;
-      const tree = folk.tree;
+      const tree = open === undefined ? folk.tree && this.#trunkAt.get(placeKey(folk.tree)) : folk.tree;
       if (tree === undefined) {
         sprite.dissolve = 1;
         continue;
       }
       const pose = this.#poseOf(index, time);
-      const [right, left] = this.#covers;
-      if (!this.#cover(tree, eye, 1, right) || !this.#cover(tree, eye, -1, left)) continue;
-      if (pose === 'hide') {
-        // the side of the next peek: the one where the bark hides less of it, else towards the middle of the picture
-        const depth = Math.max(right.back, left.back) + BEHIND;
-        const hiddenRight = (right.head - right.edge) * depth;
-        const hiddenLeft = (left.head - left.edge) * depth;
-        const lateral = (tree.x - eye.x) * -look.z + (tree.z - eye.z) * look.x;
-        const side = Math.abs(hiddenRight - hiddenLeft) < AS_FREE ? (lateral > 0 ? -1 : 1) : hiddenRight < hiddenLeft ? 1 : -1;
-        if (side !== this.#sides[index]) {
-          this.#sides[index] = side;
-          sprite.flipX = side < 0 ? 1 : 0;
-          pool.touchVO(sprite, 'flip');
+      if (open !== undefined) {
+        this.#placeOpen(index, tree, eye);
+      } else {
+        const trunk = tree as FolkTrunk;
+        const [right, left] = this.#covers;
+        if (!this.#cover(trunk, eye, 1, right) || !this.#cover(trunk, eye, -1, left)) continue;
+        if (pose === 'hide') {
+          // the side of the next peek: the one where the bark hides less of it, else towards the middle of the picture
+          const depth = Math.max(right.back, left.back) + this.#behind;
+          const hiddenRight = (right.head - right.edge) * depth;
+          const hiddenLeft = (left.head - left.edge) * depth;
+          const lateral = (trunk.x - eye.x) * -look.z + (trunk.z - eye.z) * look.x;
+          const side =
+            Math.abs(hiddenRight - hiddenLeft) < this.#asFree ? (lateral > 0 ? -1 : 1) : hiddenRight < hiddenLeft ? 1 : -1;
+          if (side !== this.#sides[index]) {
+            this.#sides[index] = side;
+            sprite.flipX = side < 0 ? 1 : 0;
+            pool.touchVO(sprite, 'flip');
+          }
         }
+        const t = time - folk.peekAt;
+        const headOut = (pose === 'out' || pose === 'blink' || pose === 'in') && t >= HEAD_OUT && t < PEEK_LENGTH - LEAN_IN / 2;
+        this.#place(index, trunk, eye, this.#sides[index]! > 0 ? right : left, headOut);
       }
       if (pose !== this.#poses[index]) {
         this.#poses[index] = pose;
         if (this.#play(sprite, pose, folk.peekAt)) pool.touchVO(sprite, 'anim');
       }
-      const t = time - folk.peekAt;
-      const headOut = (pose === 'out' || pose === 'blink' || pose === 'in') && t >= HEAD_OUT && t < PEEK_LENGTH - LEAN_IN / 2;
-      this.#place(index, tree, eye, this.#sides[index]! > 0 ? right : left, headOut);
 
       let dissolve = 0;
       let flash = 0;
@@ -331,6 +423,7 @@ export class Folk {
   #poseOf(index: number, time: number): Pose {
     const folk = this.schedule.folk[index]!;
     if (folk.gone) return 'found';
+    if (this.open !== undefined) return this.schedule.isPeeking(index, time) ? 'wink' : 'stand';
     if (!this.schedule.isPeeking(index, time)) return 'hide';
     const t = time - folk.peekAt;
     if (t < LEAN_OUT) return 'out';
@@ -344,6 +437,8 @@ export class Folk {
     const [anim, start] = (
       {
         hide: [this.#ids.hide, 0],
+        stand: [this.#ids.stand, 0],
+        wink: [this.#ids.blink, peekAt],
         out: [this.#ids.peek, peekAt],
         blink: [this.#ids.blink, peekAt + LEAN_OUT],
         // the ping-pong goes on from its turn at the end of the lean out, while the blink took its time
@@ -370,7 +465,7 @@ export class Folk {
     cover.head = 0;
     cover.back = 0;
     for (const {bottom, top, corners} of tree.bands) {
-      if (bottom >= BODY_TOP) continue;
+      if (bottom >= this.#bodyTop) continue;
       let edge = Number.NEGATIVE_INFINITY;
       for (let k = 0; k < corners.length; k += 2) {
         const x = corners[k]! - eye.x;
@@ -381,14 +476,14 @@ export class Folk {
         cover.back = Math.max(cover.back, along);
       }
       cover.edge = Math.min(cover.edge, edge);
-      if (bottom <= HEAD && HEAD < top) cover.head = edge;
+      if (bottom <= this.#head && this.#head < top) cover.head = edge;
     }
     return Number.isFinite(cover.edge);
   }
 
   /**
    * Stands the folk `index` behind `tree` as the camera at `eye` sees it: just behind the back of the
-   * trunk, its cover line `INSET` inside the ray past the edge of `cover`, on its side.
+   * trunk, its cover line the inset inside the ray past the edge of `cover`, on its side.
    *
    * Its anchor marks where it is seen: at its feet while it hides, behind the trunk, and at its head
    * while that is out (`headOut`). So the registry's tolerance takes a click beside a peeking head —
@@ -401,19 +496,53 @@ export class Folk {
     const distance = Math.hypot(dx, dz);
     const alongX = dx / distance;
     const alongZ = dz / distance;
-    const depth = back + BEHIND;
-    const across = side * (edge * depth - INSET - this.#coverLine);
+    const depth = back + this.#behind;
+    const across = side * (edge * depth - this.#inset - this.#coverLine);
     // across the view of the trunk to the right of the picture is (-alongZ, alongX)
     const x = eye.x + alongX * depth - alongZ * across;
     const z = eye.z + alongZ * depth + alongX * across;
     this.#handles[index]!.setPosition(x, 0, z);
+    this.#anchor(index, x, z, alongX, alongZ, headOut);
+  }
+
+  /**
+   * Stands the folk `index` out of cover beside `tree`: `OPEN_OUT` from its trunk towards the camera at
+   * `eye`, in the open where the crown of its tree does not hide it from above, its anchor at its head.
+   */
+  #placeOpen(index: number, tree: FolkTree, eye: Vector3): void {
+    const dx = eye.x - tree.x;
+    const dz = eye.z - tree.z;
+    const distance = Math.hypot(dx, dz) || 1;
+    const x = tree.x + (dx / distance) * OPEN_OUT;
+    const z = tree.z + (dz / distance) * OPEN_OUT;
+    this.#handles[index]!.setPosition(x, 0, z);
+    const away = Math.hypot(x - eye.x, z - eye.z) || 1;
+    this.#anchor(index, x, z, (x - eye.x) / away, (z - eye.z) / away, true);
+  }
+
+  /** The anchor of the folk `index` standing at `(x, z)`, seen along `(alongX, alongZ)`: at its feet, or at its head when that shows. */
+  #anchor(index: number, x: number, z: number, alongX: number, alongZ: number, headOut: boolean): void {
     if (!headOut) {
       this.#anchors[index]!.position.set(x, 0, z);
       return;
     }
     const [u, v] = HEAD_PIXEL;
-    const out = side * (u / 256 - GROUND_POINT[0]) * this.#width;
-    this.#anchors[index]!.position.set(x - alongZ * out, (GROUND_POINT[1] - v / 384) * this.#height, z + alongX * out);
+    const out = this.#sides[index]! * (u / 256 - GROUND_POINT[0]) * this.#width * this.#growth;
+    this.#anchors[index]!.position.set(
+      x - alongZ * out,
+      (GROUND_POINT[1] - v / 384) * this.#height * this.#growth,
+      z + alongX * out,
+    );
+  }
+
+  /** Gathers the trees within `OPEN_REACH` of `open` out of `places`, anew when the point moved or the places changed. */
+  #gather(open: {readonly x: number; readonly z: number}, places: readonly FolkTree[]): void {
+    const at = this.#gatheredAt;
+    if (places === this.#gatheredFrom && Math.hypot(open.x - at.x, open.z - at.z) < OPEN_REGATHER) return;
+    this.#gatheredFrom = places;
+    at.x = open.x;
+    at.z = open.z;
+    this.#openTrees = places.filter((tree) => Math.hypot(tree.x - open.x, tree.z - open.z) <= OPEN_REACH);
   }
 
   /**
@@ -474,4 +603,42 @@ function prismOf(corners: number): BufferGeometry {
   for (let k = 1; k < corners - 1; k++) index.push(corners, corners + k, corners + k + 1);
   geometry.setIndex(index);
   return geometry;
+}
+
+/** where a tree stands, as a key */
+const placeKey = ({x, z}: FolkTree): string => `${x},${z}`;
+
+/** The narrowest width of the outlines of `trunk` from the ground up to `top`, across any direction, in metres. */
+function narrowest(trunk: FolkTrunk, top: number): number {
+  let least = Number.POSITIVE_INFINITY;
+  for (const {bottom, corners} of trunk.bands) {
+    if (bottom >= top) continue;
+    // a convex outline is narrowest across one of its edges: the farthest corner from the line of each edge
+    for (let k = 0; k < corners.length; k += 2) {
+      const next = (k + 2) % corners.length;
+      const ex = corners[next]! - corners[k]!;
+      const ez = corners[next + 1]! - corners[k + 1]!;
+      const length = Math.hypot(ex, ez);
+      if (length === 0) continue;
+      let farthest = 0;
+      for (let m = 0; m < corners.length; m += 2) {
+        const off = Math.abs((corners[m]! - corners[k]!) * ez - (corners[m + 1]! - corners[k + 1]!) * ex) / length;
+        farthest = Math.max(farthest, off);
+      }
+      least = Math.min(least, farthest);
+    }
+  }
+  return least;
+}
+
+/**
+ * The alpha test of the folk, eased where a frame is drawn small: the mipmaps average a thin limb into
+ * the ground, and a fixed test would cut a folk seen from the map down to a speck. The test falls by a
+ * quarter for each mip level the frame is minified by, taken from how many texels of a frame of
+ * `texelsPerMetre` one pixel covers, so near the camera it is the test of 0.5 as before.
+ */
+function alphaTestOf(texelsPerMetre: number) {
+  const texelsPerPixel = max(length(dFdx(positionView)), length(dFdy(positionView))).mul(texelsPerMetre);
+  const level = log2(max(texelsPerPixel, 1));
+  return float(ALPHA_TEST).div(level.mul(ALPHA_TEST_EASE).add(1));
 }
