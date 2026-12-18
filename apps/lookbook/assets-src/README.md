@@ -1351,10 +1351,13 @@ The three atlases are WebP of quality 92 with lossless alpha. Unlike the pixel a
 clear and the half-clear pixels of a frame carry the colour of the nearest opaque pixel and not 0: the
 cut-outs kept the white of the paper in their soft edges, which would show as a pale fringe, and the clear
 pixels carry the colour of the motif into the mipmaps. Each stored rect reaches 2 pixels past its motif,
-so the linear filter does not pull the clear black between frames into its edge. Load the atlases through
-`atlasUrl` with `["linear", "srgb"]`, the ground with `["linear", "srgb", "flipy"]` and `"repeat"`, and
-the sky as an equirectangular sRGB texture. These are crisp painted textures, not pixel art: linear
-filtering, mipmaps and sRGB throughout.
+so the linear filter does not pull the clear black between frames into its edge. These are crisp painted
+textures, not pixel art: linear filtering, mipmaps and sRGB throughout. The page loads the atlases through
+`atlasUrl` with `["srgb", "mipmaps"]` and leaves three's trilinear filter as it is — the hint `"linear"`
+would set the min filter to `LinearFilter` and with it turn the mipmaps off, and a wood seen from far off
+would shimmer. It loads the ground with three's `TextureLoader` as it comes (flipped, mipmapped, trilinear),
+sets sRGB, `RepeatWrapping` and an anisotropy of 16, and lays it 6 m to a tile in world x and z. The sky is
+an sRGB texture sampled by `equirectUV()` at its top mip level.
 
 **The trees.** Units are metres, y up. The top-level nodes are found by their names
 (`gltf.scene.getObjectByName()`), each unturned and unscaled, its foot at its own origin at y = 0. All four
@@ -1389,7 +1392,10 @@ huge blank white eyes, a tiny body, stick-thin long arms and legs, a ragged cape
 leaves. It copies no existing character. Blender renders it orthographic, straight from the front, at 256
 × 384 pixels. A frame shows 1.1 m high and 0.733 m wide (349 pixels per metre). The ground point under the
 figure lies 35 % of the width from the left and 4 % of the height above the bottom (`anchorY` 0.96,
-counted from the top, pixel (89.6, 368.6)).
+counted from the top, pixel (89.6, 368.6)). These are the measures of the asset; the page draws the folk 1.6
+times as large (`FOLK_SCALE` in `gale-wood.astro`, the `scale` option of its `Folk`), so that a peek reads
+from a few metres: a frame of 1.76 × 1.17 m, a puppet of about 1.44 m, 218 pixels per metre, and the cover
+line 0.27 m right of the ground point. The shares of the frame below hold at any scale.
 
 The figure leans out to image +x, which is its own left as it faces the camera; a page that wants it to
 peek out on the other side flips the sprite. The cover it hides behind is not rendered. Its edge is the
@@ -1439,8 +1445,8 @@ sprite glows in its own colour all over, stem included, so give the lanterns a l
 or add an `EmissiveMap` atlas laid out like `plants.webp` should only the bulbs glow.
 
 **The leaves.** The single leaves and blossoms of `raw/leaves.webp`, each an island of paint larger than a
-speck, the largest first, cut out with its soft edge, kept at half size, the leaf in the middle of its
-frame. Untrimmed, the pivot in the middle:
+speck, the largest first, cut out with its soft edge, kept at half size. Each frame is untrimmed, the leaf
+in the middle of its frame:
 
 | frame | size | what |
 | --- | --- | --- |

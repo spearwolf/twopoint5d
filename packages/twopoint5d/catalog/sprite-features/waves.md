@@ -5,7 +5,7 @@ topic: sprite-features
 since: 0.24.0
 exports: [wave, WaveOptions]
 builds: [demo-effects]
-demos: [swaying-grass, sine-scroller]
+demos: [swaying-grass, sine-scroller, gale-wood]
 guide:
   - sprites.md#waves-sway-and-scroller
   - sprites.md#a-grid-base
@@ -33,6 +33,7 @@ variants:
     demo: sine-scroller
   - name: Height
     description: "`wave({weight: 'height'})`: models and impostors sway by the height above their foot; `axis: 'wind'` moves them along a `windDirection` on the ground."
+    demo: gale-wood
   - name: Another axis
     description: "`wave({weight: 'top', axis: 'z'})` moves the vertices along another axis of the mesh."
 ---

@@ -1,12 +1,13 @@
 # Proposal: feature meshes — the sprite features on models of one's own
 
-Status: **phase A, B, C implemented** — see the guide parts
+Status: **phase A, B, C, D implemented** — see the guide parts
 ["Features on models of your own: `FeatureMeshes`"](../sprites.md#features-on-models-of-your-own-featuremeshes),
 ["Waves: sway and scroller"](../sprites.md#waves-sway-and-scroller) and
 ["Dissolve"](../sprites.md#dissolve) in `docs/sprites.md`; held by the specs in `src/meshes/`,
 `src/sprites/features/InstanceScale.spec.ts`, `Wave.spec.ts` and `Dissolve.spec.ts` and by the browser test
 [`meshes-features.test.js`](../../../twopoint5d-testing/test/meshes-features.test.js). Phase C: the `Grove.ts` of `palm-grove` draws its near palms as one `FeatureMeshes` per growth.
-Open: phase D, the demo `gale-wood` (§8), and phase E, the agent package (§7).
+Phase D: the lookbook demo `gale-wood` (§8), its assets and their generators, measured in §8.5.
+Open: phase E, the agent package (§7).
 
 Where the build left the first draft, each stated now in the section named:
 
@@ -363,6 +364,9 @@ does, under WebGPU (Chromium) and WebGL 2 (Firefox) alike; their pictures differ
 at most 0.022 % of the frame (225 of 1 024 000 pixels), all of it in the animated bar at the top of the
 page.
 
+Phase D was measured on 2026-12-19: the draws of `gale-wood` hold when its grass is doubled and grow
+only with the chunks in view when its trees are; the numbers stand in §8.5.
+
 Every phase carries its own guide text and catalog entry; none waits for E. The guide and catalog
 grow in the same commit as the feature they describe.
 
@@ -438,9 +442,35 @@ proposal of its own.
 - Draw calls per frame do not grow with the number of trees, grass tufts or folk: they are a sum
   over kinds, parts and chunks, as in `palm-grove`; the demo shows them in its panel through
   `renderer.info`.
-- The forest holds some thousands of trees and the grass to fill it; the exact numbers and the frame
-  budget are set by the build on the machines `palm-grove` was measured on, and written into this
-  section.
+- The forest holds 6 000 trees at least 4.5 m apart around a clearing of 12 m, 30 333 tufts of grass and
+  2 423 flowers and lanterns in a disc of 120 m round it, and at most 120 trees as models.
+- Measured on 2026-12-19 on the machine the earlier checks of `gale-wood` ran on (an NVIDIA GeForce
+  RTX 4070 Ti, Linux), at 1280 × 720 and a device pixel ratio of 1, in four views: the
+  clearing (camera at 7, 2.2, 5), near on foot inside the wood (4, 1.6, 6), over the canopy as the
+  flight sees it (70, 26, 20) and the map, 60 m up. Twice the grass is every tuft with a twin 0.6 m off
+  in the same chunk; 12 000 trees are a planting of the page's own at the same least distance. Draws
+  and triangles from `renderer.info`, as the panel counts them:
+
+  | view | 6 000 trees | 6 000, 2× grass | 12 000 trees | 12 000, 2× grass |
+  | --- | --- | --- | --- | --- |
+  | clearing | 120 draws, 718 k triangles | 120, 921 k | 160, 714 k | 160, 957 k |
+  | near on foot | 113, 651 k | 113, 825 k | 152, 652 k | 152, 834 k |
+  | canopy | 127, 563 k | 127, 806 k | 175, 610 k | 175, 853 k |
+  | map | 79, 354 k | 79, 597 k | 81, 325 k | 81, 568 k |
+
+  Under WebGPU (Playwright's Chromium) and WebGL 2 (Playwright's Firefox) the draws are the same in
+  every cell; the triangles differ by at most 6 %, as far as the hand-over had made a few trees more or
+  fewer into models in that moment. Over one loop of the flight at 6 000 trees the draws ran from 72 to
+  132 and the triangles from 449 k to 736 k.
+- So the draws follow the chunks in view, not the trees: twice the grass in the same chunks leaves
+  every count of draws as it was, and only the triangles grow. Twice the trees at the same least
+  distance cover twice the ground, so the disc of the wood is √2 as wide and holds more chunks of 120 m —
+  the stage held 218 `FeatureSprites` at 6 000 trees and 371 at 12 000 — and those in view add their
+  draws; on the map, which sees about the same chunks either way, 79 became 81.
+- The frame time, uncapped under WebGPU (`--disable-frame-rate-limit`, no vsync), the median frame
+  interval over 3 s: 1.3 to 1.6 ms in all sixteen views, the 90th percentile at most 2.0 ms. Under
+  WebGL 2 Firefox held its frame interval of 17.06 ms in every view; it does not draw uncapped, so that
+  number says only that the frame fits. Phones were not measured.
 - The demo runs under WebGPU and WebGL 2; on phones the adaptive resolution of the display carries
   it.
 - Every asset has its generator under `apps/lookbook/assets-src/` and its output committed under
@@ -507,7 +537,8 @@ So that an agent reading the package sees at once what the feature is for and us
 
 ## 12. Left to the builder
 
-Open after phases A and B:
+Open after phase D:
 
-- whether three's shadow maps take the `positionNode` of a mesh kind (§11 leaves passes out; the demo's
-  ground shade is the builder's choice: a shade of its own as in `palm-grove`, or painted).
+- whether three's shadow maps take the `positionNode` of a mesh kind (§11 leaves passes out). `gale-wood`
+  did not need to find out: it casts no shadows, and its floor is lit by the light function of the demo
+  alone, the trees standing on the painted ground.

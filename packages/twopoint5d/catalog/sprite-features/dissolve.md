@@ -5,6 +5,7 @@ topic: sprite-features
 since: unreleased
 exports: [Dissolve, DissolveApi]
 builds: [demo-effects]
+demos: [gale-wood]
 guide:
   - sprites.md#dissolve
 combinesWith:
