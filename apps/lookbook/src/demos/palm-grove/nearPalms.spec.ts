@@ -30,12 +30,37 @@ describe('NearPalms', () => {
   });
 
   it('picks again only once the camera has moved 1 m', () => {
-    const near = new NearPalms(row(5, 10), 150);
+    // the palm at 15.5 m comes into reach 0.5 m ahead of the camera, but is not picked before 1 m
+    const near = new NearPalms(
+      [
+        {x: 0, y: 5, z: 0, radius: 1},
+        {x: 15.5, y: 5, z: 0, radius: 1},
+      ],
+      150,
+    );
     near.update({x: 0, y: 5, z: 0}, 15);
     expect(near.update({x: 0.9, y: 5, z: 0}, 15)).toBe(false);
+    expect([...near.near]).toEqual([0]);
+    expect(near.update({x: 1.1, y: 5, z: 0}, 15)).toBe(true);
     expect([...near.near].sort()).toEqual([0, 1]);
-    expect(near.update({x: 6, y: 5, z: 0}, 15)).toBe(true);
-    expect([...near.near].sort()).toEqual([0, 1, 2]);
+  });
+
+  it('lets a mesh palm go only beyond 1.1 times the reach, so that it does not flicker at the hand-over', () => {
+    const near = new NearPalms(
+      [
+        {x: 10, y: 5, z: 0, radius: 1},
+        {x: -11.6, y: 5, z: 0, radius: 1},
+      ],
+      150,
+    );
+    near.update({x: 1, y: 5, z: 0}, 10);
+    expect([...near.near]).toEqual([0]);
+    // 10.5 m off: within 1.1 times the reach it stays, and the other palm, 10.1 m off, does not come
+    expect(near.update({x: -0.5, y: 5, z: 0}, 10)).toBe(false);
+    expect([...near.near]).toEqual([0]);
+    // 12 m off: it goes
+    near.update({x: -2, y: 5, z: 0}, 10);
+    expect([...near.near]).toEqual([1]);
   });
 
   it('picks again at once when the reach changes, a resize or another zoom', () => {

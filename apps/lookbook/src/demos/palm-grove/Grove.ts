@@ -75,7 +75,10 @@ export const PALM_NAMES = ['palm_tall', 'palm_young', 'palm_pair'] as const;
 export const MESH_LIMIT = 150;
 
 /** the side of a chunk of sprites, in metres */
-const CHUNK_SIZE = 80;
+const CHUNK_SIZE = 120;
+
+/** how far the shadow of the tallest palm reaches beyond its foot under the low sun, and some more, in metres */
+const SHADOW_REACH = 40;
 
 /** the largest scale of a palm, see `scatterPalms()` */
 const LARGEST = 1.2;
@@ -234,8 +237,8 @@ export class Grove {
     // --- the world: dish, sand, sky, haze --------------------------------------------------------------
     const dishMesh = dish.getObjectByName('dish') as Mesh<BufferGeometry, Material>;
     const drift = dish.getObjectByName('drift') as Mesh;
-    // 8 cm a texel: the shadows of the fronds still show at the feet of the camera; 85 MB with the mipmaps
-    this.#shade = new GroundShade({sheets, places, dish: dishMesh.geometry, extent: 340, size: 8192});
+    const rim = Math.max(...places.map(({x, z}) => Math.hypot(x, z)));
+    this.#shade = new GroundShade({sheets, places, dish: dishMesh.geometry, extent: rim + SHADOW_REACH});
 
     sand.colorSpace = SRGBColorSpace;
     sand.wrapS = sand.wrapT = RepeatWrapping;
@@ -296,11 +299,12 @@ export class Grove {
   }
 
   /**
-   * Hands the palms nearer than `reach` radii to the camera over to the meshes, sways the crowns and draws
-   * the shadows if the sun moved. Called before every frame.
+   * Hands the palms nearer than `reach` radii to the camera over to the meshes, sways the crowns, moves the
+   * near shadow map along and draws what of the shadows the sun or the camera moved. Called before every frame.
    */
   update(renderer: WebGPURenderer, camera: Vector3, reach: number, time: number, swayStrength: number): void {
     this.#sky.position.copy(camera);
+    this.#shade.follow(camera);
     this.#shade.render(renderer);
     for (const material of this.#spriteMaterials) material.setUniform('palmSway', time, swayStrength);
     this.#sway.value.set(time, swayStrength);
@@ -395,7 +399,10 @@ export class Grove {
     this.#scene.fog = null;
     for (const chunk of this.#chunks) chunk.dispose();
     for (const material of this.#spriteMaterials) material.dispose();
-    for (const {meshes} of this.#nearGrowths) for (const mesh of meshes) mesh.dispose();
+    for (const {meshes, feet} of this.#nearGrowths) {
+      for (const mesh of meshes) mesh.dispose();
+      feet.dispose();
+    }
     for (const material of this.#materials) material.dispose();
     for (const geometry of this.#geometries) geometry.dispose();
     this.#shade.dispose();

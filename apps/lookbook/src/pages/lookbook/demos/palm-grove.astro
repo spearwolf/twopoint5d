@@ -64,18 +64,10 @@ import {description, title} from './_palm-grove.json';
   import {deferPreview} from '~demos/utils/demoPreview';
   import {getFullscreenCanvas} from '~demos/utils/fullscreenCanvas';
 
-  // The hand-over budget: at most MESH_LIMIT palms are meshes at a time. With sheets of 128 texels the
-  // hand-over lies some 60 m out on a screen 900 device pixels high, and twice as far on one twice as high,
-  // where it would take hundreds of palms. There the sheets are baked at 256 — three of them take 300 MB —
-  // where the device says it has 8 GB; elsewhere a texel may cover 2 pixels and the grove stands thinner.
-  const tallScreen = screen.height * Math.min(devicePixelRatio, 2) > 1100;
-  const roomy = ((navigator as Navigator & {deviceMemory?: number}).deviceMemory ?? 0) >= 8;
-  /** texels along each side of a picture of the sheets */
-  const CELL_SIZE = tallScreen && roomy ? 256 : 128;
-  /** a palm is a mesh where a texel of its sheet would cover more device pixels than this */
-  const ZOOM = tallScreen && !roomy ? 2 : 1.5;
+  /** how many palms the grove has */
+  const PALMS = 5000;
   /** the least distance between two palms */
-  const MIN_DISTANCE = tallScreen && !roomy ? 10 : 7;
+  const MIN_DISTANCE = 7;
   /** the sun, low in the late afternoon */
   const SUN_ELEVATION = MathUtils.degToRad(25);
   const SUN_AZIMUTH = MathUtils.degToRad(-32);
@@ -86,6 +78,8 @@ import {description, title} from './_palm-grove.json';
   const START_CLEARING = {x: -7, z: 17, r: 10};
   /** the flight at the start, in seconds */
   const FLIGHT_SECONDS = 40;
+  /** how far the flight strays from the dish, in metres */
+  const FLIGHT_REACH = 60;
 
   // the flight: from low in the clearing of the dish, past it, up over the crowns and around the grove
   const FLIGHT_EYE = new CatmullRomCurve3(
@@ -123,7 +117,8 @@ import {description, title} from './_palm-grove.json';
     stage.dispose();
   });
 
-  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  let reduceMotion = motion.matches;
 
   onDemoInit(display, 'palm-grove', async ({renderer}) => {
     try {
@@ -168,18 +163,34 @@ import {description, title} from './_palm-grove.json';
         if (node === undefined) throw new Error(`palms.glb has no node named ${name}`);
         return node;
       });
+      // The hand-over budget: at most 150 palms are meshes at a time. With sheets of 128 texels the
+      // hand-over lies some 60 m out on a canvas 900 device pixels high, and twice as far on one twice as
+      // high, where it would take hundreds of palms, since their number grows with the square of the
+      // reach. There the sheets are baked at 256 — three of them take 300 MB — where the device says it has
+      // 8 GB; elsewhere a texel may cover 2 pixels, and the palms within reach of the flight stand farther
+      // apart. The grove keeps its number of palms either way.
+      await display.nextFrame().catch(() => undefined);
+      if (display.isDisposed) return;
+      const tall = canvas.height > 1000;
+      const roomy = ((navigator as Navigator & {deviceMemory?: number}).deviceMemory ?? 0) >= 8;
+      const cellSize = tall && roomy ? 256 : 128;
+      const zoom = tall && !roomy ? 2 : 1.5;
+
       const sheets = [];
       for (const [i, node] of palmNodes.entries()) {
         status.textContent = `baking palm ${i + 1} of ${palmNodes.length} …`;
-        await display.nextFrame();
+        // the status line paints, and the page breathes between two palms; a nextFrame() rejects on dispose
+        await display.nextFrame().catch(() => undefined);
         if (display.isDisposed) return;
-        const sheet = await bakeImpostor(renderer, node, {cellSize: CELL_SIZE});
+        const sheet = await bakeImpostor(renderer, node, {cellSize});
         if (display.isDisposed) {
           sheet.dispose();
           return;
         }
         sheets.push(parts.keep(sheet));
       }
+      const reachOf = (radius: number) =>
+        meshDistance({radius, cellSize, fov: (stage.camera as PerspectiveCamera).fov, height: canvas.height, zoom});
 
       // the scatter keeps out of the dish; three palms grow through it at the spots the dish marks
       const spot = (n: number) => {
@@ -189,10 +200,11 @@ import {description, title} from './_palm-grove.json';
       };
       const places: PalmPlace[] = [
         ...scatterPalms({
-          count: 5000,
-          radius: 300,
+          count: PALMS,
           minDistance: MIN_DISTANCE,
           clearings: [DISH_CLEARING, START_CLEARING],
+          // within reach of the flight, the largest palm at its largest
+          thinned: zoom === 2 ? {r: FLIGHT_REACH + reachOf(1.2 * sheets[2]!.radius), minDistance: 10} : undefined,
           seed: 20261218,
         }),
         {x: spot(1).x, z: spot(1).z, yaw: 0.6, scale: 1, growth: 0},
@@ -206,7 +218,8 @@ import {description, title} from './_palm-grove.json';
       // the visitor takes over from the flight with the first input, and never sees the camera under the sand
       const controls = new OrbitControls(camera, canvas);
       parts.onDispose(() => controls.dispose());
-      controls.enableDamping = true;
+      // the glide after a drag is motion too
+      controls.enableDamping = !reduceMotion;
       controls.minDistance = 3;
       controls.maxDistance = 500;
       // a little above the horizon, as the start of the flight looks up into the crowns; the floor below
@@ -237,6 +250,16 @@ import {description, title} from './_palm-grove.json';
       for (const type of ['pointerdown', 'wheel', 'keydown', 'touchstart'] as const) {
         window.addEventListener(type, endFlight, {capture: true, signal: listeners.signal});
       }
+      // a change of the preference takes effect at once: the flight ends, the crowns and the glide stop
+      motion.addEventListener(
+        'change',
+        () => {
+          reduceMotion = motion.matches;
+          controls.enableDamping = !reduceMotion;
+          if (reduceMotion) endFlight();
+        },
+        {signal: listeners.signal},
+      );
 
       on(display, OnDisplayRenderFrame, Priority.High, ({now, deltaTime}) => {
         if (flight !== undefined) {
@@ -247,13 +270,7 @@ import {description, title} from './_palm-grove.json';
           controls.update(deltaTime);
           camera.position.y = Math.max(camera.position.y, 1.2);
         }
-        const reach = meshDistance({
-          radius: 1,
-          cellSize: CELL_SIZE,
-          fov: (stage.camera as PerspectiveCamera).fov,
-          height: canvas.height,
-          zoom: ZOOM,
-        });
+        const reach = reachOf(1);
         grove.update(renderer, camera.position, reach, now, reduceMotion ? 0 : SWAY);
       });
 

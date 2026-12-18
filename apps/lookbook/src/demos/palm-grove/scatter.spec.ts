@@ -1,7 +1,19 @@
 import {describe, expect, it} from 'vitest';
 import {chunkPalms, type PalmPlace, scatterPalms} from './scatter';
 
-const GROVE = {count: 2000, radius: 200, minDistance: 5, clearings: [{x: 10, z: -20, r: 15}], seed: 7};
+const GROVE = {count: 2000, minDistance: 5, clearings: [{x: 10, z: -20, r: 15}], seed: 7};
+
+const nearestApart = (palms: readonly PalmPlace[]): number => {
+  let nearest = Infinity;
+  for (let i = 0; i < palms.length; i++) {
+    for (let j = i + 1; j < palms.length; j++) {
+      nearest = Math.min(nearest, Math.hypot(palms[i]!.x - palms[j]!.x, palms[i]!.z - palms[j]!.z));
+    }
+  }
+  return nearest;
+};
+
+const rimOf = (palms: readonly PalmPlace[]): number => Math.max(...palms.map(({x, z}) => Math.hypot(x, z)));
 
 describe('scatterPalms', () => {
   it('grows the same grove from the same seed', () => {
@@ -12,43 +24,49 @@ describe('scatterPalms', () => {
     expect(scatterPalms({...GROVE, seed: 8})).not.toEqual(scatterPalms(GROVE));
   });
 
-  it('plants as many palms as asked for while the disc has room', () => {
-    expect(scatterPalms(GROVE)).toHaveLength(2000);
+  it.each([1000, 5000, 20000])('plants every one of %i palms 7 m apart', (count) => {
+    expect(scatterPalms({...GROVE, count, minDistance: 7})).toHaveLength(count);
   });
 
-  it('stops short, and does not hang, when the disc has no room left', () => {
-    const palms = scatterPalms({...GROVE, count: 5000, radius: 50});
-    expect(palms.length).toBeGreaterThan(0);
-    expect(palms.length).toBeLessThan(5000);
+  it('widens the grove with the count', () => {
+    const small = rimOf(scatterPalms({...GROVE, count: 1000}));
+    const large = rimOf(scatterPalms({...GROVE, count: 4000}));
+    expect(large).toBeGreaterThan(small * 1.6);
+  });
+
+  it('plants every palm even where the clearings take the whole disc it started with', () => {
+    const palms = scatterPalms({...GROVE, count: 500, clearings: [{x: 0, z: 0, r: 300}]});
+    expect(palms).toHaveLength(500);
+    for (const {x, z} of palms) expect(Math.hypot(x, z)).toBeGreaterThanOrEqual(300);
   });
 
   it('keeps every two palms at least minDistance apart', () => {
-    const palms = scatterPalms(GROVE);
-    let nearest = Infinity;
-    for (let i = 0; i < palms.length; i++) {
-      for (let j = i + 1; j < palms.length; j++) {
-        nearest = Math.min(nearest, Math.hypot(palms[i]!.x - palms[j]!.x, palms[i]!.z - palms[j]!.z));
-      }
-    }
-    expect(nearest).toBeGreaterThanOrEqual(GROVE.minDistance);
+    expect(nearestApart(scatterPalms({...GROVE, count: 5000}))).toBeGreaterThanOrEqual(GROVE.minDistance);
   });
 
-  it('plants nothing in a clearing and nothing beyond the radius', () => {
-    for (const {x, z} of scatterPalms(GROVE)) {
-      expect(Math.hypot(x - 10, z + 20)).toBeGreaterThanOrEqual(15);
-      expect(Math.hypot(x, z)).toBeLessThanOrEqual(GROVE.radius);
-    }
+  it('keeps the palms of the thinned middle the wider distance apart, and still plants them all', () => {
+    const palms = scatterPalms({...GROVE, thinned: {r: 80, minDistance: 9}});
+    expect(palms).toHaveLength(GROVE.count);
+    const middle = palms.filter(({x, z}) => Math.hypot(x, z) < 80);
+    expect(middle.length).toBeGreaterThan(20);
+    expect(nearestApart(middle)).toBeGreaterThanOrEqual(9);
+    expect(nearestApart(palms)).toBeGreaterThanOrEqual(GROVE.minDistance);
+  });
+
+  it('plants nothing in a clearing', () => {
+    for (const {x, z} of scatterPalms(GROVE)) expect(Math.hypot(x - 10, z + 20)).toBeGreaterThanOrEqual(15);
   });
 
   it('thins the grove out towards its rim', () => {
-    // few enough palms that the least distance does not fill the middle and push them outwards
-    const palms = scatterPalms({...GROVE, count: 600, clearings: []});
+    const palms = scatterPalms({...GROVE, clearings: []});
+    const rim = rimOf(palms);
     // the inner disc and the outer ring are of one area
-    const inner = palms.filter(({x, z}) => Math.hypot(x, z) < GROVE.radius / Math.SQRT2).length;
-    const outer = palms.length - inner;
-    expect(inner).toBeGreaterThan(outer * 1.5);
-    const rim = palms.filter(({x, z}) => Math.hypot(x, z) > GROVE.radius * 0.9).length;
-    expect(rim).toBeLessThan(palms.length * 0.05);
+    const inner = palms.filter(({x, z}) => Math.hypot(x, z) < rim / Math.SQRT2).length;
+    expect(inner).toBeGreaterThan((palms.length - inner) * 1.5);
+    // palms per square metre in the middle and in the outermost fifth
+    const middle = palms.filter(({x, z}) => Math.hypot(x, z) < rim / 2).length / (Math.PI * (rim / 2) ** 2);
+    const edge = palms.filter(({x, z}) => Math.hypot(x, z) > rim * 0.8).length / (Math.PI * rim * rim * (1 - 0.64));
+    expect(middle).toBeGreaterThan(edge * 2);
   });
 
   it('turns, sizes and picks the growth of each palm in their ranges, all three growths among them', () => {

@@ -34,10 +34,13 @@ export interface PalmSphere {
 /** how far the camera moves before the near palms are picked again, in metres */
 const REPICK_AFTER = 1;
 
+/** a mesh palm goes back to its sprite only beyond this many times the reach, so that it does not flicker */
+const LEAVE_AT = 1.1;
+
 /**
  * Which palms are drawn as meshes: those whose middle lies nearer to the camera than `reach` times their
- * radius, the nearest `limit` of them. Picked again only once the camera has moved 1 m, or the reach has
- * changed.
+ * radius, the nearest `limit` of them; a mesh palm stays one up to 1.1 times the reach. Picked again only
+ * once the camera has moved 1 m, or the reach has changed.
  */
 export class NearPalms {
   readonly #palms: readonly PalmSphere[];
@@ -78,7 +81,7 @@ export class NearPalms {
     const found: {index: number; distance: number}[] = [];
     this.#palms.forEach(({x, y, z, radius}, index) => {
       const distance = Math.hypot(x - camera.x, y - camera.y, z - camera.z);
-      if (distance < reach * radius) found.push({index, distance});
+      if (distance < (this.#near.has(index) ? LEAVE_AT : 1) * reach * radius) found.push({index, distance});
     });
     found.sort((a, b) => a.distance - b.distance);
     const near = new Set(found.slice(0, this.#limit).map(({index}) => index));

@@ -765,47 +765,61 @@ committed together:
 | `dish.glb` | Blender |
 | `sand.webp`, tiling, and `sky.webp`, a dome | as the textures; strokes follow the wind of the dunes |
 
-The bake runs in the page, three sheets at 12 × 128, 75 MB of textures. So the download is the
+The bake runs in the page: three sheets at 12 × 128, 75 MB of textures, or at 12 × 256, about
+300 MB, where a tall canvas needs them and the device has the memory (§8.3). So the download is the
 meshes, and the panel can bake again with other options.
 
 ### 8.3 How it draws
 
-- **Ground**: a flat plane under the grove, so that planar shadows fit; the dunes rise outside it.
-- **Forest**: positions by a seeded scatter with a least distance, in chunks of §4.5, one mesh per
-  growth and chunk.
+- **Ground**: a flat plane under the grove, so that planar shadows fit. There is no dune mesh: the
+  dunes are those painted into the horizon of the sky, under the haze.
+- **Forest**: positions by a seeded scatter with a least distance, in chunks of §4.5 of 120 m, one
+  mesh per growth and chunk. The scatter plants every palm it is asked for: its disc is as wide as
+  the count needs at the least distance — 5 000 palms 7 m apart reach out some 590 m — the density
+  falls towards the rim, and the disc grows further where clearings take room.
 - **Near palms are meshes.** Where a texel of a sheet would cover more than 1.5 pixels, the page
   hides the sprite (`Visible`) and draws the palm in an `InstancedMesh`. Both are lit by one
   function, handed to `impostorLight({shade})`: three soft steps of light, warm to violet. Nearer
   than 6 radii a palm is a mesh whatever that rule gives.
 - **The budget of meshes**: at most 150 at a time, the nearest first, picked again when the camera
-  has moved 1 m. On a screen 900 device pixels high, at a field of view of 50°, the hand-over lies
-  10.7 radii out at 128 texels: 61 m for `palm_tall` at scale 1. On a screen twice as high it lies
-  twice as far, and sheets of 128 would turn 481 palms into meshes (1440 × 900 at a pixel ratio of
-  2) or 422 (390 × 844, drawn at 2). So a screen higher than 1100 device pixels bakes at 256 where
-  `navigator.deviceMemory` says 8 GB, and elsewhere takes texels of up to 2 pixels and plants the
-  palms 10 m apart in place of 7. The most meshes at a time over the whole flight of 40 s, 5 000
-  palms on a disc of 300 m:
+  has moved 1 m; a mesh palm goes back to its sprite only beyond 1.1 times the reach, so that it
+  does not flicker. On a canvas 900 device pixels high, at a field of view of 50°, the hand-over lies
+  10.7 radii out at 128 texels: 61 m for `palm_tall` at scale 1. On a canvas twice as high it lies
+  twice as far, and the number of meshes grows with the square of it: in the first build, sheets of
+  128 turned 481 palms into meshes at 1440 × 900 with a pixel ratio of 2, and 422 at 390 × 844. So
+  a canvas higher than 1000 device pixels bakes at 256 where `navigator.deviceMemory` says 8 GB;
+  elsewhere a texel may cover 2 pixels, and the palms within reach of the flight — 60 m around the
+  dish plus the reach of the largest palm — stand 10 m apart in place of 7. The grove keeps its
+  5 000 palms either way. The most meshes at a time over the whole flight of 40 s:
 
-  | screen | sheets | a texel up to | palms apart | most meshes |
+  | canvas | sheets | a texel up to | palms apart near the flight | most meshes |
   | --- | --- | --- | --- | --- |
-  | 1440 × 900, pixel ratio 1 | 128 | 1.5 px | 7 m | 120 |
-  | 1440 × 900, pixel ratio 2, 8 GB | 256 | 1.5 px | 7 m | 120 |
-  | 1440 × 900, pixel ratio 2, less | 128 | 2 px | 10 m | 133 |
-  | 390 × 844, pixel ratio 3 drawn at 2, 8 GB | 256 | 1.5 px | 7 m | 106 |
-  | 390 × 844, pixel ratio 3 drawn at 2, less | 128 | 2 px | 10 m | 115 |
+  | 1440 × 900, pixel ratio 1 | 128 | 1.5 px | 7 m | 82 |
+  | 1440 × 900, pixel ratio 2, 8 GB | 256 | 1.5 px | 7 m | 82 |
+  | 1440 × 900, pixel ratio 2, less | 128 | 2 px | 10 m | 105 |
+  | 390 × 844, pixel ratio 3 drawn at 2, 8 GB | 256 | 1.5 px | 7 m | 72 |
+  | 390 × 844, pixel ratio 3 drawn at 2, less | 128 | 2 px | 10 m | 93 |
 
-  A bake of one palm in the page takes 0.26 to 0.38 s at 128 and 0.32 to 0.46 s at 256 (Chromium on
-  the development machine, under WebGPU and WebGL 2 alike), one palm per frame behind the status line.
+  A bake of one palm in the page takes 0.26 to 0.38 s at 128 under WebGPU and WebGL 2 alike, and 0.32
+  to 0.46 s at 256 under WebGPU, measured there alone (Chromium on the development machine), one palm
+  per frame behind the status line.
 - **Shadows without stacking.** Overlapping transparent shadows add up to black in a dense grove.
-  The page draws `ImpostorShadowPass` from above into one texture with `MaxEquation` blending, and
-  the sand reads it. One `FeatureSprites` per growth, over the whole grove and shown only to that
-  camera, draws it, and only when the sun moves, so a still sun costs no shadow work per frame. The
-  texture is 8192² of one channel over 680 m, 8 cm a texel, 85 MB with its mipmaps; at 4096² the
-  shadows of the fronds at the feet of the camera break into the stairs of the texels.
+  The page draws `ImpostorShadowPass` from above into two maps of one channel with `MaxEquation`
+  blending, and the sand reads them. One `FeatureSprites` per growth, over the whole grove and
+  shown only to those cameras, draws every palm into both, mesh or sprite, and the dish adds its
+  mesh flattened along the sun. The **far map**, 2048² over the whole grove with mipmaps (0.6 m a
+  texel for 5 000 palms, 5.6 MB), is drawn only when the sun moves. The **near map**, 2048² over 64 m
+  around the camera (3 cm a texel) with four samples a pixel and no mipmaps (WebGL 2 leaves the
+  mipmaps of a multisampled target empty), follows the camera on its texel grid, so that it does not
+  swim, and is drawn again each time the camera has moved 4 m and when the sun moves; 4 MB and 16 MB
+  of samples. The sand reads the near map where it covers and fades into the far map over the outer
+  quarter of its half, from 22 m to 30 m off its middle. A single map of 8192² (85 MB), the first
+  build, still broke into stairs of 15 to 20 pixels at the feet of a camera on a phone.
 - **Wind**: a small sway of the crowns as a mesh stage of the page. The shadows stay still.
 - **Stage**: `Stage2D` with a `CameraProjection` in a `StageRenderer`, `OrbitControls` kept above
   the sand, a flight at the start that any input ends, and under `prefers-reduced-motion` neither
-  flight nor sway.
+  flight, sway nor the glide of the controls after a drag; a change of the preference takes effect
+  at once.
 
 ### 8.4 The panel
 
