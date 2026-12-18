@@ -82,6 +82,7 @@ import {description, title} from './_gale-wood.json';
     TextureLoader,
   } from 'three/webgpu';
   import {Forest, HAZE} from '~demos/gale-wood/Forest';
+  import {Leaves} from '~demos/gale-wood/Leaves';
   import {plantForest, plantUndergrowth, TREE_NAMES, type TreePlace} from '~demos/gale-wood/plant';
   import {Undergrowth} from '~demos/gale-wood/Undergrowth';
   import {windAt} from '~demos/gale-wood/wind';
@@ -152,15 +153,27 @@ import {description, title} from './_gale-wood.json';
       const textures = new TextureLoader();
       // the atlas of the plants: crisp painted art, so sRGB and mipmaps, three's trilinear filter left as it is
       const store = new TextureStore(renderer);
-      store.parse({items: {plants: {atlasUrl: 'gale-wood/plants.json', texture: ['srgb', 'mipmaps']}}}, {baseUrl: assetsUrl('')});
+      store.parse(
+        {
+          items: {
+            plants: {atlasUrl: 'gale-wood/plants.json', texture: ['srgb', 'mipmaps']},
+            leaves: {atlasUrl: 'gale-wood/leaves.json', texture: ['srgb', 'mipmaps']},
+          },
+        },
+        {baseUrl: assetsUrl('')},
+      );
       const plantsAtlas = store.getAsync('plants', ['atlas', 'texture']).catch((error: unknown) => {
         throw new Error('could not load plants.json', {cause: error});
       });
-      const [trees, ground, sky, [atlas, plants]] = await Promise.all([
+      const leavesAtlas = store.getAsync('leaves', ['atlas', 'texture']).catch((error: unknown) => {
+        throw new Error('could not load leaves.json', {cause: error});
+      });
+      const [trees, ground, sky, [atlas, plants], [leafAtlas, leafTexture]] = await Promise.all([
         load<GLTF>('trees.glb', new GLTFLoader()),
         load<Texture>('ground.webp', textures),
         load<Texture>('sky.webp', textures),
         plantsAtlas,
+        leavesAtlas,
       ]).catch((error: unknown) => {
         store.dispose();
         throw error;
@@ -248,7 +261,14 @@ import {description, title} from './_gale-wood.json';
       controls.maxDistance = 500;
       // a little above the horizon, to look up into the crowns; the floor below keeps the camera out of the ground
       controls.maxPolarAngle = Math.PI / 2 + 0.15;
+      // under reduced motion no leaf flies: no emitter at all
+      let leaves: Leaves | undefined;
+      parts.onDispose(() => leaves?.dispose());
       const moveWithMotion = () => {
+        if (reduceMotion) {
+          leaves?.dispose();
+          leaves = undefined;
+        } else leaves ??= new Leaves(stage.scene, {atlas: leafAtlas, texture: leafTexture});
         controls.autoRotate = !reduceMotion;
         // the glide after a drag is motion too
         controls.enableDamping = !reduceMotion;
@@ -285,6 +305,7 @@ import {description, title} from './_gale-wood.json';
           undergrowth.replant(undergrowthOf(plantedUnder));
         }
         undergrowth.update(wind, now, forest);
+        leaves?.update(camera.position, wind, deltaTime, camera);
         callsBefore = renderer.info.render.drawCalls;
         trianglesBefore = renderer.info.render.triangles;
       });
@@ -298,7 +319,18 @@ import {description, title} from './_gale-wood.json';
         numbers.textContent = `${forest.places.length} trees · ${forest.meshCount} as models · ${grass} grass · ${flowers + lanterns} flowers · ${drawCalls - callsBefore} draws · ${((triangles - trianglesBefore) / 1000).toFixed(0)} k triangles`;
       });
 
-      Object.assign(window, {display, renderer, forest, undergrowth, undergrowthOf, camera, controls, gui, settings});
+      Object.assign(window, {
+        display,
+        renderer,
+        forest,
+        undergrowth,
+        undergrowthOf,
+        camera,
+        controls,
+        gui,
+        settings,
+        leavesAlive: () => leaves?.alive,
+      });
       // the picture of the card shows the wood grown in
       const settle = () => {
         if (display.isDisposed) return;
