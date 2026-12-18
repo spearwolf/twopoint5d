@@ -169,7 +169,7 @@ import {description, title} from './_gale-wood.json';
   const FOLK_SCALE = 1.6;
   /** the undergrowth fills the disc of this radius around the clearing; beyond, the haze takes it */
   const UNDERGROWTH_RADIUS = 120;
-  /** one seed for every planting of the undergrowth, so that the grass stays where no new trunk stands */
+  /** one seed for every planting of the undergrowth, so that the grass stays as it was where no new trunk stands */
   const UNDERGROWTH_SEED = 20261219;
 
   const preview = deferPreview();
@@ -396,7 +396,7 @@ import {description, title} from './_gale-wood.json';
         const wind = windAt(settings.wind);
         // no sway where the visitor asked for less motion
         if (reduceMotion) wind.treeAmplitude = wind.grassAmplitude = 0;
-        forest.update(renderer, view.position, reach(), now, wind);
+        forest.update(view.position, reach(), now, wind);
         if (forest.places !== plantedUnder) {
           plantedUnder = forest.places;
           undergrowth.replant(undergrowthOf(plantedUnder));

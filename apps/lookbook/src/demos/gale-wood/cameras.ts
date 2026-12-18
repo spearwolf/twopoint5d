@@ -1,6 +1,6 @@
 import {CameraProjection, CameraRig, type CameraTrackKey, type Stage2D} from '@spearwolf/twopoint5d';
-import {MapControls} from 'three/examples/jsm/controls/MapControls.js';
-import {PointerLockControls} from 'three/examples/jsm/controls/PointerLockControls.js';
+import {MapControls} from 'three/addons/controls/MapControls.js';
+import {PointerLockControls} from 'three/addons/controls/PointerLockControls.js';
 import {type Camera, Euler, MathUtils, Matrix4, PerspectiveCamera, Quaternion, Vector3} from 'three/webgpu';
 import {ignoredKey} from '~demos/utils/demoKeys';
 

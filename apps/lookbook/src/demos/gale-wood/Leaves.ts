@@ -1,7 +1,6 @@
 import {capacityOf, ParticleEmitter, type ParticleDef, type TextureAtlas} from '@spearwolf/twopoint5d';
 import {Object3D, type Camera, type Scene, type Texture, type Vector3} from 'three/webgpu';
-import {WIND_DIRECTION} from './Forest';
-import {windAt, type Wind} from './wind';
+import {WIND_DIRECTION, windAt, type Wind} from './wind';
 
 /** the frames of `leaves.json`: nine leaves, then three blossoms */
 export const FRAMES: readonly string[] = Array.from({length: 12}, (_, i) => `leaf-${i}`);

@@ -1,6 +1,9 @@
 /** the height of `fir_spire`, the tallest of the four trees, in metres (`## gale-wood` in `assets-src/README.md`) */
 export const FIR_HEIGHT = 11.7;
 
+/** the direction the wind blows on the ground, `(x, z)` */
+export const WIND_DIRECTION = [0.8, 0.6] as const;
+
 /**
  * The wind of the wood, one number of the page turned into what the waves of its sprite kinds are told.
  * Every field is written to the uniform of the same meaning of `wave()`:

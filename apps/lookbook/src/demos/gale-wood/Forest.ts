@@ -64,15 +64,14 @@ import {
   SRGBColorSpace,
   type Texture,
   Vector3,
-  type WebGPURenderer,
 } from 'three/webgpu';
 import {NearPalms, type PalmSphere, sphereAround} from '~demos/palm-grove/nearPalms';
-import type {TreePlace} from './plant';
-import type {Wind} from './wind';
+import {CHUNK_SIZE, type TreePlace} from './plant';
+import {FIR_HEIGHT, WIND_DIRECTION, type Wind} from './wind';
 import {woodShade} from './woodShade';
 
 /** the height of each tree in metres, in the order of `TREE_NAMES` (`## gale-wood` in `assets-src/README.md`) */
-export const TREE_HEIGHTS = [8.7, 5.8, 7.8, 11.7] as const;
+const TREE_HEIGHTS = [8.7, 5.8, 7.8, FIR_HEIGHT] as const;
 
 /**
  * Whether the trunk of each species, in the order of `TREE_NAMES`, is solid within its outlines up to the
@@ -82,10 +81,7 @@ export const TREE_HEIGHTS = [8.7, 5.8, 7.8, 11.7] as const;
 const SOLID_TRUNKS = [false, true, true, true] as const;
 
 /** the most trees drawn as models at a time */
-export const MESH_LIMIT = 120;
-
-/** the direction the wind blows on the ground, `(x, z)` */
-export const WIND_DIRECTION = [0.8, 0.6] as const;
+const MESH_LIMIT = 120;
 
 /** the blue haze of the far hills on the horizon row of `sky.webp`, on average: the colour behind the sky */
 export const HAZE = new Color('#475577');
@@ -95,9 +91,6 @@ const HAZE_NEAR = 80;
 const HAZE_FAR = 700;
 /** the foot of the far hills in `sky.webp`, 1.5° under the horizon, as the height of a unit direction */
 const HILLS_FOOT = -0.026;
-
-/** the side of a chunk of sprites, in metres */
-const CHUNK_SIZE = 120;
 
 /** the largest scale of a tree, see `scatterPalms()` */
 const LARGEST = 1.2;
@@ -230,6 +223,14 @@ interface Planting {
   phase: Phase | undefined;
 }
 
+/** What the flowers, the lanterns and the folk grow in step with: the forest, which dissolves them as it dissolves its trees. */
+export interface Growth {
+  /** whether nothing dissolves now */
+  readonly settled: boolean;
+  /** the dissolve of a plant standing at `(x, z)` now */
+  dissolveAt(x: number, z: number): number;
+}
+
 export interface ForestAssets {
   /** the four trees out of `trees.glb`, in the order of `TREE_NAMES` */
   trees: readonly Object3D[];
@@ -320,7 +321,7 @@ function outlineOf(points: readonly Vector3[], x: number, z: number): number[] {
  * sky and the haze. Everything is lit by `woodShade` and swayed by one wind. The trees are planted by
  * {@link plant} and {@link replant}, growing in by dissolving; the world stays.
  */
-export class Forest {
+export class Forest implements Growth {
   /** the direction towards the sun, for every model lit by `woodShade` */
   readonly #sun = uniform(new Vector3(0, 1, 0));
   readonly #scene: Scene;
@@ -543,7 +544,7 @@ export class Forest {
    * — none for a reach of 0 — and moves the dissolve of a planting on. Called before every frame, `time`
    * in seconds.
    */
-  update(_renderer: WebGPURenderer, camera: Vector3, reach: number, time: number, wind: Wind): void {
+  update(camera: Vector3, reach: number, time: number, wind: Wind): void {
     this.#now = time;
     this.#sky.position.copy(camera);
     for (const target of [...this.#looks, ...this.#nearTrees]) {

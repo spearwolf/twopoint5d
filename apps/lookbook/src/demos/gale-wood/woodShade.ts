@@ -3,10 +3,10 @@ import {add, dot, mix, mul, smoothstep, vec3} from 'three/tsl';
 import type {Node} from 'three/webgpu';
 
 /** the light in the shade, a soft violet, linear */
-export const SHADE_LIGHT = vec3(0.4, 0.3, 0.58);
+const SHADE_LIGHT = vec3(0.4, 0.3, 0.58);
 
 /** the light of the golden-hour sun, a golden warm white, linear */
-export const SUN_LIGHT = vec3(1.3, 1.02, 0.62);
+const SUN_LIGHT = vec3(1.3, 1.02, 0.62);
 
 /**
  * The one light of the wood: three soft steps from violet shade over a middle to the golden sun, by how far

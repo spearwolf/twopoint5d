@@ -40,7 +40,7 @@ import {
 import {dFdx, dFdy, float, length, log2, max, positionView, uniform} from 'three/tsl';
 import {atlasFrame} from '~demos/utils/atlasFrame';
 import {FolkSchedule, type FolkTree} from './folkSchedule';
-import type {Growth} from './Undergrowth';
+import type {Growth} from './Forest';
 
 /**
  * A folk: upright on its ground point, turned to the camera, its frames out of the animsMap, mirrored
@@ -336,7 +336,10 @@ export class Folk {
       this.#follow(forest.trunks);
       this.#trunkAt.clear();
       for (const trunk of forest.trunks) this.#trunkAt.set(placeKey(trunk), trunk);
-      this.#hideouts = forest.trunks.filter((trunk) => trunk.solid && narrowest(trunk, this.#bodyTop) >= this.#coverWidth);
+      // a trunk without bark low enough to outline has no bands, and would be the widest of all to narrowest()
+      this.#hideouts = forest.trunks.filter(
+        (trunk) => trunk.solid && trunk.bands.length > 0 && narrowest(trunk, this.#bodyTop) >= this.#coverWidth,
+      );
     }
     const eye = camera.getWorldPosition(this.#camera);
     const look = camera.getWorldDirection(this.#look);

@@ -21,14 +21,10 @@ import {
 import {vec3, vec4} from 'three/tsl';
 import {Group, type Node, type Scene, Sphere, type Texture, Vector3} from 'three/webgpu';
 import {atlasFrame} from '~demos/utils/atlasFrame';
-import {SeededRandom} from '~demos/utils/seededRandom';
-import {WIND_DIRECTION} from './Forest';
-import type {Place, Undergrowth as Planted} from './plant';
-import type {Wind} from './wind';
+import type {Growth} from './Forest';
+import {CHUNK_SIZE, type Plant, type Undergrowth as Planted} from './plant';
+import {WIND_DIRECTION, type Wind} from './wind';
 import {woodShade} from './woodShade';
-
-/** the side of a chunk of plants, in metres: the chunks of the trees */
-const CHUNK_SIZE = 120;
 
 /** a plant's foot is the middle of its bottom edge (`## gale-wood` in `assets-src/README.md`) */
 const ON_FOOT = [0.5, 0.5, 0, 0.5] as const;
@@ -60,17 +56,18 @@ interface Frames {
 /** how far a chunk's plants reach out of the disc around their feet: the widest plant, leaning, and its sway */
 const REACH = 2;
 
-/** the glow of a lantern: a warm amber over its own colour, twice as strong */
-const LANTERN_GLOW = [1, 0.62, 0.25, 2] as const;
+/**
+ * the glow of a lantern: a warm amber over its own colour, at its own strength. Without a glow map the
+ * whole sprite glows, stem included, so it stays low: at twice the strength the bell burns out into a
+ * blot in the bloom and loses its ribs
+ */
+const LANTERN_GLOW = [1, 0.62, 0.25, 1] as const;
 
 /**
  * cells of the dissolve noise across the quad of a flower; the trees' grain of 1.2 cells a metre would
  * take a flower away in one piece
  */
 const DISSOLVE_CELLS = 5;
-
-/** the seed of the frames and heights, the same at every planting, so the grass that stays stays as it was */
-const SEED = 1218;
 
 const UP = vec3(0, 1, 0) as unknown as Node<'vec3'>;
 
@@ -111,14 +108,6 @@ type GrassApi = SpriteKindApiOf<typeof GrassSprite>;
 type FlowerApi = SpriteKindApiOf<typeof FlowerSprite>;
 type LanternApi = SpriteKindApiOf<typeof LanternSprite>;
 
-/** What the flowers and the lanterns grow in step with: the forest, which dissolves them as it dissolves its trees. */
-export interface Growth {
-  /** whether nothing dissolves now */
-  readonly settled: boolean;
-  /** the dissolve of a plant standing at `(x, z)` now */
-  dissolveAt(x: number, z: number): number;
-}
-
 export interface UndergrowthAssets {
   /** `plants.json` */
   atlas: TextureAtlas;
@@ -140,10 +129,10 @@ interface Bloom {
 function chunksOf<Api extends GrassApi>(
   kind: SpriteKind<Api>,
   material: FeatureSpritesMaterial<Api>,
-  places: readonly Place[],
-  plant: (sprite: Api, place: Place) => void,
+  places: readonly Plant[],
+  plant: (sprite: Api, place: Plant) => void,
 ): FeatureSprites<Api>[] {
-  const squares = new Map<string, Place[]>();
+  const squares = new Map<string, Plant[]>();
   for (const place of places) {
     const key = `${Math.floor(place.x / CHUNK_SIZE)},${Math.floor(place.z / CHUNK_SIZE)}`;
     squares.get(key)?.push(place) ?? squares.set(key, [place]);
@@ -250,15 +239,16 @@ export class Undergrowth {
   }
 
   #plant({grass, flowers, lanterns}: Planted): void {
-    const random = new SeededRandom(SEED);
-    const sized = (sprite: GrassApi, {frames, shares}: Frames, {low, high}: PlantLook, {x, z}: Place) => {
-      let draw = random.next();
+    // the frame and the height come with the place, drawn where it was planted: a tuft that stays in a new
+    // planting keeps its look
+    const sized = (sprite: GrassApi, {frames, shares}: Frames, {low, high}: PlantLook, {x, z, pick, size}: Plant) => {
+      let draw = pick;
       let k = 0;
       while (k < frames.length - 1 && draw >= shares[k]!) draw -= shares[k++]!;
       const frame = frames[k]!;
       // the quad stands for the untrimmed frame, so it takes the shape of sourceSize
       const {w, h} = frame.data?.sourceSize ?? {w: frame.coords.width, h: frame.coords.height};
-      const height = random.range(low, high);
+      const height = low + (high - low) * size;
       sprite.setFrame(frame);
       sprite.setSize((height * w) / h, height);
       sprite.setPosition(x, 0, z);

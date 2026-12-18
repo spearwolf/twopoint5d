@@ -4,6 +4,9 @@ import {SeededRandom} from '~demos/utils/seededRandom';
 /** the four trees of the wood, the index is `TreePlace#species` */
 export const TREE_NAMES = ['tree_corkscrew', 'tree_lantern', 'tree_knot', 'fir_spire'] as const;
 
+/** the side of a chunk of sprites, in metres: the trees and the plants are cut into the same squares */
+export const CHUNK_SIZE = 120;
+
 /** the share of each species, in the order of `TREE_NAMES` */
 const SHARES = [0.3, 0.2, 0.25, 0.25] as const;
 
@@ -61,10 +64,18 @@ export interface UndergrowthOptions {
   seed: number;
 }
 
+/** A plant of the undergrowth: where it stands, and the draws that pick its look. */
+export interface Plant extends Place {
+  /** picks its frame by the shares of its kind, in [0, 1) */
+  pick: number;
+  /** picks its height between the lowest and the highest of its kind, in [0, 1) */
+  size: number;
+}
+
 export interface Undergrowth {
-  grass: Place[];
-  flowers: Place[];
-  lanterns: Place[];
+  grass: Plant[];
+  flowers: Plant[];
+  lanterns: Plant[];
 }
 
 /** the distance of the grass grid */
@@ -78,10 +89,15 @@ const LANTERN_CHANCE = 0.3;
 
 /**
  * Plants what grows between the trees: grass on a jittered grid, flowers in clumps, and the lanterns
- * (the glowing plants of the shade) in a ring around some of the trunks.
+ * (the glowing plants of the shade) in a ring around some of the trunks. Every place of the grid and of
+ * a clump draws its place and its look before it asks whether a trunk stands there, so the trees decide
+ * only which plants grow: a tuft that stays in a new forest keeps its place, frame and height.
  */
 export function plantUndergrowth({trees, radius, seed}: UndergrowthOptions): Undergrowth {
   const random = new SeededRandom(seed);
+  // the looks come from a generator of their own, so that the places stay those of the seed
+  const looks = new SeededRandom(seed + 1);
+  const look = (x: number, z: number): Plant => ({x, z, pick: looks.next(), size: looks.next()});
 
   // trees by cell of the widest reach, so that a plant asks only the 3 × 3 cells around it
   const cell = LANTERN_REACH;
@@ -102,17 +118,16 @@ export function plantUndergrowth({trees, radius, seed}: UndergrowthOptions): Und
   };
   const free = (x: number, z: number) => Math.hypot(x, z) <= radius && !onTrunk(x, z);
 
-  const grass: Place[] = [];
+  const grass: Plant[] = [];
   const cellsAcross = Math.ceil(radius / GRASS_STEP);
   for (let i = -cellsAcross; i <= cellsAcross; i++) {
     for (let j = -cellsAcross; j <= cellsAcross; j++) {
-      const x = (i + random.range(0.1, 0.9)) * GRASS_STEP;
-      const z = (j + random.range(0.1, 0.9)) * GRASS_STEP;
-      if (free(x, z)) grass.push({x, z});
+      const tuft = look((i + random.range(0.1, 0.9)) * GRASS_STEP, (j + random.range(0.1, 0.9)) * GRASS_STEP);
+      if (free(tuft.x, tuft.z)) grass.push(tuft);
     }
   }
 
-  const flowers: Place[] = [];
+  const flowers: Plant[] = [];
   const clumps = Math.round(Math.PI * radius * radius * FLOWER_CLUMPS_PER_M2);
   for (let c = 0; c < clumps; c++) {
     const angle = random.next() * Math.PI * 2;
@@ -123,20 +138,19 @@ export function plantUndergrowth({trees, radius, seed}: UndergrowthOptions): Und
     for (let f = 0; f < size; f++) {
       const a = random.next() * Math.PI * 2;
       const d = Math.sqrt(random.next()) * 0.7;
-      const x = cx + Math.sin(a) * d;
-      const z = cz + Math.cos(a) * d;
-      if (free(x, z)) flowers.push({x, z});
+      const flower = look(cx + Math.sin(a) * d, cz + Math.cos(a) * d);
+      if (free(flower.x, flower.z)) flowers.push(flower);
     }
   }
 
-  const lanterns: Place[] = [];
+  // the lanterns stand by the trees and change with them anyway
+  const lanterns: Plant[] = [];
   for (const tree of trees) {
     if (random.next() >= LANTERN_CHANCE) continue;
     const a = random.next() * Math.PI * 2;
     const d = random.range(TRUNK_CLEAR + 0.4, LANTERN_REACH);
-    const x = tree.x + Math.sin(a) * d;
-    const z = tree.z + Math.cos(a) * d;
-    if (free(x, z)) lanterns.push({x, z});
+    const lantern = look(tree.x + Math.sin(a) * d, tree.z + Math.cos(a) * d);
+    if (free(lantern.x, lantern.z)) lanterns.push(lantern);
   }
 
   return {grass, flowers, lanterns};

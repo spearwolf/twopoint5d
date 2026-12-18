@@ -38,6 +38,14 @@ describe('plantUndergrowth', () => {
     expect(under.flowers.length).toBeGreaterThan(0);
   });
 
+  it('keeps the place, frame and height of every tuft that stays in another forest', () => {
+    const other = plantUndergrowth({trees: plantForest({...FOREST, seed: 4}), radius: 60, seed: 5});
+    const before = new Map(under.grass.map((tuft) => [`${tuft.x},${tuft.z}`, tuft]));
+    const stayed = other.grass.filter((tuft) => before.has(`${tuft.x},${tuft.z}`));
+    expect(stayed.length).toBeGreaterThan(under.grass.length * 0.9);
+    for (const tuft of stayed) expect(tuft).toEqual(before.get(`${tuft.x},${tuft.z}`));
+  });
+
   it('sets the lanterns into the shade near trunks', () => {
     expect(under.lanterns.length).toBeGreaterThan(0);
     for (const {x, z} of under.lanterns) expect(nearest(x, z)).toBeLessThanOrEqual(3);
