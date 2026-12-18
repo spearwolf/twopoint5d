@@ -46,7 +46,7 @@ Where the build left the first draft, each stated now in the section named:
 13. **The cuts of `FrameHull` lie 204 entries to a row, at most 2048 rows**: a texture past the limit of the
     device makes the sprites vanish, under WebGL 2 without a word (§3.5).
 14. **The mask of `FrameHull` takes two cells a pixel, grown by a cell, at least half a pixel**: grown by a whole
-    pixel, the cut of a leaf of 12 × 16 texels takes 0.69 of its quad in place of 0.59 (§3.5).
+    pixel, the cut of the leaf of the browser test takes 0.570 of its quad in place of 0.505 (§3.5).
 
 A billboard shows one picture of a tree, and `tableFrame({views: n})` one of `n` around its axis.
 Both give themselves away as soon as the camera rises: from above, a palm is a star of fronds, and
@@ -76,9 +76,14 @@ Measures of success, each with what holds it:
   allocates nothing per frame. *Held:* 10 000 sprites of `palm_tall` in one `FeatureSprites` with
   `attributeUsage: {static: ['position']}`, under a camera that circles: one draw call a frame and 0 bytes
   written to a vertex buffer over 120 frames, under WebGPU and under WebGL 2; only the uniforms of the camera
-  change (headless Chromium 159 on the development machine, 2026-12-18; the draw calls from `renderer.info`,
-  the writes counted at `writeBuffer()` and `bufferSubData()`). `update()` of the impostor features allocates
-  nothing per call, held by `src/sprites/hot-path-allocations.spec.ts`.
+  change. Measured on 2026-12-18 in headless Chromium 159 through Playwright on the RTX 4070 Ti, the built
+  library, the sheet baked in the page, 1280 × 720, 30 frames before the 120 counted. The draw calls are
+  `renderer.info.render.drawCalls`: 2 a frame, 1 with the grove hidden — three's output pass to the canvas —,
+  so the grove is one. The bytes are counted by wrapping, under WebGPU, `device.queue.writeBuffer()` and
+  summing the writes into buffers whose `usage` has `GPUBufferUsage.VERTEX`, under WebGL 2 `bufferData()`
+  and `bufferSubData()` on `ARRAY_BUFFER`: 0 in 120 frames under both, against 2 280 and 7 680 bytes written
+  to the uniform buffers. `update()` of the impostor features allocates nothing per call, held by
+  `src/sprites/hot-path-allocations.spec.ts`.
 - The rasterized area is at most 0.55 of the square of the view, averaged over all directions, for
   the palm of the demo. *Held* for the palm of the demo read as the mean of its three growths: 0.45, 0.61 and
   0.48, 0.51 together (§2.3). `palm_young` alone stays above 0.55: a squat ball of fronds, its content grown
@@ -91,7 +96,8 @@ Measures of success, each with what holds it:
 - WebGPU and WebGL 2 draw the same picture, within the tolerance the browser tests use. *Held:* every case of
   both browser tests passes with one set of bounds under Chromium with WebGPU and under WebGL 2 in Chromium,
   Firefox and WebKit. The overlap with the mesh is 0.882 / 0.882 / 0.836 / 0.760 at 256 / 64 / 32 / 16 px
-  under WebGPU and 0.882 / 0.882 / 0.839 / 0.763 under WebGL 2 in Chromium (§4.4, 2026-12-17).
+  under WebGPU and 0.882 / 0.882 / 0.839 / 0.763 under WebGL 2 in Chromium, each the mean of 8 and 60 radii
+  off (§4.4, 2026-12-17).
 
 ## 2. Concepts
 
@@ -336,7 +342,9 @@ for (const {x, z} of places) {
   its clones would all follow the one skeleton. Bake its pose into a geometry first. A `BatchedMesh` is refused
   as well.
 - `uniforms` beside `...sheet.options` takes the place of `impostorSheet` and `impostorCenter`, the uniforms
-  that describe the sheet; the others are set with `setUniform()` or `bindUniform()`.
+  that describe the sheet; the others are set with `setUniform()` or `bindUniform()`. A radius of 0 in
+  `impostorSheet` draws nothing: `ImpostorScale` and `ImpostorPlacement` collapse every vertex onto the centre,
+  and the frame stays finite.
 
 ### 3.2 `ImpostorSpriteKind` and its features
 
@@ -375,7 +383,8 @@ feature that would pull the quad away from its pictures: `QuadSize`, `Shear`, `R
 
 Uniforms: `impostorSun` (homogeneous, as `shadowLight`; `lightOf()` binds it), `impostorSunColor`,
 `impostorSkyColor`, `impostorGroundColor`. `ImpostorLight` is a lambert sun over a sky and ground
-ambient. `impostorLight({shade})` takes a function `(albedo, normal, towardsSun) => Node<'vec3'>` in
+ambient. `impostorSun` with a `w` of 1 is a lamp, whose direction each sprite takes once, from its position.
+`impostorLight({shade})` takes a function `(albedo, normal, towardsSun) => Node<'vec3'>` in
 its place, for a look of one's own, which the page can give its meshes too.
 
 ### 3.4 `ImpostorShadowPass`
@@ -446,10 +455,10 @@ the content is rounded out to whole cells. The set cells are then grown along ea
 side that is a cell of half a pixel, as far as a linear filter reaches beyond the content; along a shorter
 side, where a pixel spans more cells, it is as many as make half a pixel. Past 32 pixels a cell is larger
 than half a pixel: along a side of 128 pixels the growth and the rounding out reach up to 4 pixels beyond
-the content. A leaf of 12 × 16 texels takes 0.59 of its quad so; grown by a whole pixel at one cell a pixel,
-0.69. The mask covers the part of the sprite a trimmed frame keeps, so the strip never reaches beyond it and
-the uv never samples a neighbour in the atlas. There is no far cut: ordinary sprites are usually small, and a
-strip of eight bands is cheap.
+the content. The leaf of `sprites-frame-hull.test.js`, 12 × 18 texels, takes 0.505 of its quad so; grown by
+a whole pixel at one cell a pixel, 0.570 (Chromium, 2026-12-18). The mask covers the part of the sprite a
+trimmed frame keeps, so the strip never reaches beyond it and the uv never samples a neighbour in the atlas.
+There is no far cut: ordinary sprites are usually small, and a strip of eight bands is cheap.
 
 The cuts lie one after the other in rows of 204, 2040 texels, at most 2048 rows: the measures every WebGL 2
 device takes, and within the 8192 of a WebGPU device that three requests without raised limits. A larger
@@ -491,7 +500,8 @@ One render call, not 144:
    `output` takes `vec4(diffuseColor.rgb · a, a)`, `surface` takes
    `vec4((n.xy · 0.5 + 0.5) · a, depth · a, a)`. `n` is the normal in the view of the picture, which
    is the view of the bake camera, so it needs no turn. It faces the camera, so its z follows from x
-   and y.
+   and y. `depth = z / (15/16) + 0.5`, `z` the height over the plane of the picture where a cell is 1 wide,
+   so that 0 to 1 spans the bounding sphere.
 3. Copy both textures with `copyTextureToTexture()` into the target of the sheet, which has neither
    multisampling nor a depth buffer, and makes the mipmaps on the copy. Then dispose the working
    target.
@@ -605,7 +615,7 @@ directions come first, the corners and the middles of the edges. A point that li
 last cell of every row it can reach from there is left out of the rest, since it widens nothing. How far it
 can reach is measured, not proven: up to 1/106 of the square of its way between two corners beyond the places
 it was seen at, in cells, with 5 views, and less with every other number; the margin is 1/96. With it, the
-strips of 175 objects each — balls, clouds, blobs, sticks, plates, lone points — were the same bit for bit as
+strips of 175 objects each — balls, clouds, blobs, sticks, plates, lone points — are the same bit for bit as
 without the drop, at 4, 5, 7, 9 and 12 views.
 
 **Points, not outlines.** The shader corrects its lookups by the depth, so it draws a part where it stands in
@@ -622,7 +632,7 @@ to 0.47, 0.61 and 0.49.
 
 **Checked.** No point of the model leaves its cut, from 6 000 random directions, with the camera far away, 10
 and 6 radii off, nor with sheets of 4 to 24 views and of 32 to 256 texels a cell, from 2 000. Dense content is
-the easy case, since one frond covers for the next. So the same was asked of thin parts alone, spikes from the
+the easy case, since one frond covers for the next. So thin parts alone are asked the same, spikes from the
 centre to radius 1 and single points at radius 1 and 0.9: 120 or more for each number of views from 4 to 13, 16,
 23 and 24, from up to 8 000 directions, half of them above 84° and a quarter above 89°.
 
