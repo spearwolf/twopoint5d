@@ -1078,7 +1078,8 @@ dialog.setPosition(16, 200);
 `wave(options)` moves the placed vertex along an axis of the mesh by a sine of time and of the
 instance position — one stage, two looks. `wave({weight: 'top'})` sways grass, trees, flags and
 seaweed: the top moves, the foot stays. `wave({weight: 'uniform'})` moves the whole sprite: the
-glyphs of a sine scroller, a bobbing row of coins.
+glyphs of a sine scroller, a bobbing row of coins. `wave({weight: 'height'})` sways by the height of
+the vertex above its instance position, which a model of a mesh kind and an impostor sway by alike.
 
 ```ts check
 import {
@@ -1133,6 +1134,9 @@ export function frame(seconds: number) {
 phase  = 2π · (waveFrequency · (x + z of instancePosition) − waveSpeed · time)
 weight = (1 − uv.y)²    for 'top', with uv the base uv: 1 at the top edge, 0 at the foot
        = 1              for 'uniform'
+       = clamp((vertex.y − instancePosition.y) / waveHeight, 0, 1)²    for 'height'
+axis   = (1, 0, 0) · (0, 1, 0) · (0, 0, 1)    for 'x', 'y', 'z'
+       = normalize(windDirection) along (x, 0, y)    for 'wind'
 vertex = vertex + axis · waveAmplitude · weight · sin(phase)
 ```
 
@@ -1144,9 +1148,18 @@ vertex = vertex + axis · waveAmplitude · weight · sin(phase)
   a row in the XY plane takes it from x, a field on the ground in the XZ plane gets a diagonal
   front. There is no phase or amplitude per sprite; a kind that needs one writes a mesh stage of its
   own, as `Banner` under "A grid base" does.
-- **The axis** is `'x'` for `'top'` and `'y'` for `'uniform'`; `wave({weight: 'top', axis: 'z'})`
+- **The axis** is `'x'` for `'top'` and `'height'`, `'y'` for `'uniform'`; `wave({weight: 'top', axis: 'z'})`
   takes another. It is an axis of the mesh, after the placement: wind blows along X whichever way a
-  billboard faces.
+  billboard faces. `axis: 'wind'` moves along `(windDirection.x, 0, windDirection.y)` on the ground:
+  `windDirection` is a `vec2` that starts at `[1, 0]`, is normalized in the stage — its length counts
+  nothing, `waveAmplitude` is the strength — and is shared, so a kind or a field turns the wind with
+  one `setUniform('windDirection', x, z)`.
+- **The height** weighs the vertex as it is placed: `'height'` reads neither the frame nor the uv, so
+  it runs on a model of `FeatureMeshes` and on an impostor sprite alike, where `'top'` is the top of
+  an image and a mesh kind refuses it: `on a mesh kind the top of the image means nothing — take wave({weight: 'height'})`.
+  `waveHeight`, in units of the mesh and 1 to start, is the height at which the sway is full; above
+  it the weight stays 1. Set it to the height of the model and the top sways by the amplitude, the
+  foot stands. A model and its impostor with the same uniforms sway by the same amount.
 - **Quad or grid.** On the quad `'top'` is a shear — the two top corners move by the full amount,
   the bottom ones stay. On `gridBase({columns: 1, rows: n})` every row line moves by its own weight,
   halfway up a quarter of the top's amount: the sprite bends. `'uniform'` moves every vertex alike,
@@ -1159,9 +1172,41 @@ vertex = vertex + axis · waveAmplitude · weight · sin(phase)
 - **One wave per kind.** Every form is named `wave`, and `defineSprite()` refuses a second:
   `a kind takes one wave — pick one weight and one axis, or write a mesh stage of your own for a second motion`.
   `wave()` answers one frozen feature per set of options and refuses options without a `weight`, an
-  unknown weight and an unknown axis with a `TypeError`.
+  unknown weight (the three are `'top'`, `'uniform'` and `'height'`) and an unknown axis with a `TypeError`.
 - **Passes** draw the mesh stages of the kind, so a shadow or a reflection sways with its sprite; a
   pass that wants it still leaves the wave out, `without: ['wave']`.
+
+From a breeze to a storm: a field of models that sway by their height, the amplitude swelled over
+time and the wind turned.
+
+```ts check
+import {BoxGeometry, MeshStandardMaterial} from 'three/webgpu';
+import {defineMeshKind, FeatureMeshes, InstancePosition, wave} from '@spearwolf/twopoint5d';
+
+const Reed = defineMeshKind({features: [InstancePosition, wave({weight: 'height', axis: 'wind'})]});
+
+// 3 units high, the foot on its instance position
+const geometry = new BoxGeometry(0.2, 3, 0.2).translate(0, 1.5, 0);
+const reeds = new FeatureMeshes(Reed, {
+  parts: [{geometry, material: new MeshStandardMaterial({color: 0x6a9f4a})}],
+  capacity: 400,
+  uniforms: {waveHeight: 3, waveFrequency: 1 / 12, waveSpeed: 1 / 4},
+});
+for (let i = 0; i < 400; i++) {
+  reeds.createInstance()?.setPosition((i % 20) * 1.5, 0, Math.floor(i / 20) * 1.5);
+}
+
+export function frame(seconds: number) {
+  // a breeze of 0.1 units, a gust every 20 seconds that swells to 1.2: a storm
+  const gust = Math.max(0, Math.sin((seconds / 20) * Math.PI)) ** 4;
+  reeds.setUniform('waveAmplitude', 0.1 + 1.1 * gust);
+  // the wind veers by a turn in 90 seconds; its length counts nothing
+  const turn = (seconds / 90) * 2 * Math.PI;
+  reeds.setUniform('windDirection', Math.cos(turn), Math.sin(turn));
+  reeds.setUniform('time', seconds);
+  reeds.update();
+}
+```
 
 ### Fade and flash
 

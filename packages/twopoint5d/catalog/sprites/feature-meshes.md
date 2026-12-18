@@ -26,6 +26,8 @@ combinesWith:
     why: "`instance.visible = 0` hides one model and keeps its place in the pool — the moment its impostor or another form takes over."
   - id: fade-and-flash
     why: "A fade and a flash act on the lit colour of the model, so a hit turns a lit crate white and a fade lets a tree grow in, whatever the light."
+  - id: waves
+    why: "A reed, a tree or a banner of your own model sways by `wave({weight: 'height'})`, weighed by the height above its foot — `'top'` is the top of an image and a mesh kind refuses it."
   - id: tint
     why: "A tint colours a model on top of its vertex colours: the `color` of `Tint` and the vertex colours of a `.glb` both stay on the geometry."
 ---

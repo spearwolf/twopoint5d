@@ -19,6 +19,8 @@ interface Values {
   waveAmplitude?: number;
   waveFrequency?: number;
   waveSpeed?: number;
+  waveHeight?: number;
+  windDirection?: readonly [number, number];
   time?: number;
 }
 
@@ -34,7 +36,15 @@ const waved = (
     ...(mirror != null && {mirror: vec2(...mirror) as unknown as Node<'vec2'>}),
   });
   const {instancePosition: _position, uv: _uv, ...given} = values;
-  const uniforms: Record<string, number> = {waveAmplitude: 1, waveFrequency: 1, waveSpeed: 1, time: 0, ...given};
+  const uniforms: Record<string, number | readonly [number, number]> = {
+    waveAmplitude: 1,
+    waveFrequency: 1,
+    waveSpeed: 1,
+    waveHeight: 1,
+    windDirection: [1, 0],
+    time: 0,
+    ...given,
+  };
   return evaluateNode(
     feature.mesh!.transform(vec3(...position) as unknown as Node<'vec3'>, {
       ...context,
@@ -43,7 +53,10 @@ const waved = (
         if (name === 'uv') return uniform(new Vector2(...values.uv)) as unknown as Node<T>;
         throw new Error(`no value for the attribute "${name}"`);
       },
-      uniform: <T extends string>(name: string) => uniform(uniforms[name]!) as unknown as Node<T>,
+      uniform: <T extends string>(name: string) => {
+        const value = uniforms[name]!;
+        return (typeof value === 'number' ? uniform(value) : uniform(new Vector2(...value))) as unknown as Node<T>;
+      },
     }),
   ) as number[];
 };
@@ -83,21 +96,21 @@ describe('wave()', () => {
 
   test('refuses options that are no object, a missing or unknown weight and an unknown axis', () => {
     const takes =
-      "wave: takes {weight: 'top' | 'uniform'} — wave({weight: 'top'}) sways grass, wave({weight: 'uniform'}) moves the glyphs of a scroller";
+      "wave: takes {weight: 'top' | 'uniform' | 'height'} — wave({weight: 'top'}) sways grass, wave({weight: 'uniform'}) moves the glyphs of a scroller, wave({weight: 'height'}) sways models";
     expect(() => wave(undefined as unknown as WaveOptions)).toThrow(new TypeError(takes));
     expect(() => wave('top' as unknown as WaveOptions)).toThrow(new TypeError(takes));
     expect(() => wave({} as WaveOptions)).toThrow(new TypeError(takes));
     expect(() => wave({weight: 'bottom'} as unknown as WaveOptions)).toThrow(
-      new TypeError(`wave: the weight "bottom" is neither 'top' nor 'uniform'`),
+      new TypeError(`wave: the weight "bottom" is none of 'top', 'uniform' or 'height'`),
     );
     expect(() => wave({weight: 'top', axis: 'w'} as unknown as WaveOptions)).toThrow(
-      new TypeError(`wave: the axis "w" is none of 'x', 'y', 'z'`),
+      new TypeError(`wave: the axis "w" is none of 'x', 'y', 'z' or 'wind'`),
     );
     expect(() => wave({weight: NaN} as unknown as WaveOptions)).toThrow(
-      new TypeError(`wave: the weight NaN is neither 'top' nor 'uniform'`),
+      new TypeError(`wave: the weight NaN is none of 'top', 'uniform' or 'height'`),
     );
     expect(() => wave({weight: 'top', axis: NaN} as unknown as WaveOptions)).toThrow(
-      new TypeError(`wave: the axis NaN is none of 'x', 'y', 'z'`),
+      new TypeError(`wave: the axis NaN is none of 'x', 'y', 'z' or 'wind'`),
     );
   });
 
@@ -152,6 +165,61 @@ describe('wave()', () => {
     expect(offsetAt(3, 0)).toBeCloseTo(-1, 6);
     // half a wave per second: after a second the crest at x = 1 has moved 2 units on, to x = 3
     expect(offsetAt(3, 0, 1)).toBeCloseTo(1, 6);
+  });
+
+  test('takes the weight height: the square of the height above the instance position over waveHeight, clamped', () => {
+    const sway = wave({weight: 'height'});
+    expect(sway).toBe(wave({weight: 'height', axis: 'x'}));
+    expect(sway).not.toBe(wave({weight: 'top'}));
+    expect(sway.uniforms).toEqual({
+      waveAmplitude: 1,
+      waveFrequency: 1,
+      waveSpeed: 1,
+      time: {value: 0, shared: true},
+      waveHeight: 1,
+    });
+    // phase π/2: the sine is 1; the foot at y = 2, a height of 4 for the full amount
+    const at = (y: number) =>
+      waved(sway, [0, y, 0], {instancePosition: [0, 2, 0], uv: [0, 0], waveAmplitude: 4, waveHeight: 4, time: -0.25});
+
+    expectClose(at(2), [0, 2, 0]);
+    expectClose(at(4), [1, 4, 0]);
+    expectClose(at(6), [4, 6, 0]);
+    // above waveHeight and below the foot the weight stays within 0 and 1
+    expectClose(at(20), [4, 20, 0]);
+    expectClose(at(-3), [0, -3, 0]);
+  });
+
+  test('takes the axis wind with a shared windDirection', () => {
+    const gust = wave({weight: 'height', axis: 'wind'});
+    expect(gust.uniforms).toEqual({
+      waveAmplitude: 1,
+      waveFrequency: 1,
+      waveSpeed: 1,
+      time: {value: 0, shared: true},
+      waveHeight: 1,
+      windDirection: {value: [1, 0], shared: true},
+    });
+    expect(gust).not.toBe(wave({weight: 'height'}));
+    const at = (windDirection: readonly [number, number]) =>
+      waved(gust, [0, 1, 0], {instancePosition: [0, 0, 0], uv: [0, 0], waveAmplitude: 2, time: -0.25, windDirection});
+
+    // normalized, along (x, 0, y)
+    expectClose(at([3, 0]), [2, 1, 0]);
+    expectClose(at([0, 5]), [0, 1, 2]);
+    expectClose(at([1, 1]), [Math.SQRT2, 1, Math.SQRT2]);
+  });
+
+  test('refuses wave top on a mesh kind naming height', () => {
+    expect(() => wave({weight: 'top'}).checkKind!({base: undefined, features: [wave({weight: 'top'})]})).toThrow(
+      "on a mesh kind the top of the image means nothing — take wave({weight: 'height'})",
+    );
+    expect(() => wave({weight: 'height'}).checkKind!({base: undefined, features: [wave({weight: 'height'})]})).not.toThrow();
+    expect(() => wave({weight: 'uniform'}).checkKind!({base: undefined, features: [wave({weight: 'uniform'})]})).not.toThrow();
+  });
+
+  test('refuses an unknown weight naming the three', () => {
+    expect(() => wave({weight: 'middle'} as unknown as WaveOptions)).toThrow("is none of 'top', 'uniform' or 'height'");
   });
 
   test('holds one time with AnimatedFrames in a kind', () => {

@@ -1,4 +1,4 @@
-import {add, mix, mul, sin, sub, vec3} from 'three/tsl';
+import {add, clamp, div, mix, mul, normalize, sin, sub, vec3} from 'three/tsl';
 import {describeValue} from '../../utils/describeValue.js';
 import {defineFeature, MeshOrder, type SpriteFeature} from '../SpriteFeature.js';
 
@@ -8,14 +8,21 @@ export interface WaveOptions {
    * stays, weighted by `(1 − uv.y)²` of the base uv, so a sprite on `gridBase()` bends where one on
    * the quad shears. It is the top of the image: under `flipY` the bottom of the quad sways.
    * `'uniform'` moves the whole sprite — the glyphs of a sine scroller.
+   * `'height'` weighs by the height of the placed vertex above its instance position,
+   * `clamp(height / waveHeight, 0, 1)²`: it reads neither frame nor uv, so it sways a model of a
+   * mesh kind and an impostor sprite alike, where `'top'` is the top of an image.
    */
-  readonly weight: 'top' | 'uniform';
-  /** The axis of the mesh the vertices move along: `'x'` for `'top'`, `'y'` for `'uniform'` by default. */
-  readonly axis?: 'x' | 'y' | 'z';
+  readonly weight: 'top' | 'uniform' | 'height';
+  /**
+   * The axis of the mesh the vertices move along: `'x'` for `'top'` and `'height'`, `'y'` for
+   * `'uniform'` by default. `'wind'` moves along `(windDirection.x, 0, windDirection.y)`, the
+   * uniform `windDirection` normalized, on the ground.
+   */
+  readonly axis?: 'x' | 'y' | 'z' | 'wind';
 }
 
-const WEIGHTS: readonly string[] = ['top', 'uniform'];
-const AXES: readonly string[] = ['x', 'y', 'z'];
+const WEIGHTS: readonly string[] = ['top', 'uniform', 'height'];
+const AXES: readonly string[] = ['x', 'y', 'z', 'wind'];
 
 // one feature per set of options, as flatPlacement() keeps its placements
 const waves = new Map<string, SpriteFeature>();
@@ -29,6 +36,10 @@ const waves = new Map<string, SpriteFeature>();
  * vertex = vertex + axis · waveAmplitude · weight · sin(phase)
  * ```
  *
+ * The weight `'height'` is `clamp((vertex.y − instancePosition.y) / waveHeight, 0, 1)²`, `waveHeight`
+ * a uniform that starts at 1; the axis `'wind'` is the uniform `windDirection` (`vec2`, starts at
+ * `[1, 0]`, shared), normalized, along `(x, 0, y)`.
+ *
  * `waveAmplitude` is in units of the mesh, `waveFrequency` in waves per unit, `waveSpeed` in waves
  * per second; the wave runs towards +x. The uniforms belong to the kind and start at 1; `time` is
  * declared shared, so next to `AnimatedFrames` one `setUniform('time', t)` drives both.
@@ -37,20 +48,21 @@ const waves = new Map<string, SpriteFeature>();
  * `defineSprite()` refuses a second, naming the fix.
  *
  * @throws a `TypeError` for options without a weight, and for a weight or an axis it does not know
+ * @throws from `defineSprite()` and `defineMeshKind()` for `'top'` on a mesh kind, where it means nothing
  */
 export function wave(options: WaveOptions): SpriteFeature {
   if (options == null || typeof options !== 'object' || options.weight === undefined) {
     throw new TypeError(
-      "wave: takes {weight: 'top' | 'uniform'} — wave({weight: 'top'}) sways grass, wave({weight: 'uniform'}) moves the glyphs of a scroller",
+      "wave: takes {weight: 'top' | 'uniform' | 'height'} — wave({weight: 'top'}) sways grass, wave({weight: 'uniform'}) moves the glyphs of a scroller, wave({weight: 'height'}) sways models",
     );
   }
   const {weight} = options;
   if (!WEIGHTS.includes(weight)) {
-    throw new TypeError(`wave: the weight ${describeValue(weight)} is neither 'top' nor 'uniform'`);
+    throw new TypeError(`wave: the weight ${describeValue(weight)} is none of 'top', 'uniform' or 'height'`);
   }
-  const axis = options.axis ?? (weight === 'top' ? 'x' : 'y');
+  const axis = options.axis ?? (weight === 'uniform' ? 'y' : 'x');
   if (!AXES.includes(axis)) {
-    throw new TypeError(`wave: the axis ${describeValue(axis)} is none of 'x', 'y', 'z'`);
+    throw new TypeError(`wave: the axis ${describeValue(axis)} is none of 'x', 'y', 'z' or 'wind'`);
   }
 
   const key = `${weight}+${axis}`;
@@ -60,7 +72,10 @@ export function wave(options: WaveOptions): SpriteFeature {
       name: 'wave',
       requires: ['instancePosition'],
       // asked by defineSprite() when a second feature named wave is listed, before the plain refusal
-      checkKind: ({features}) => {
+      checkKind: ({base, features}) => {
+        if (weight === 'top' && base == null) {
+          throw new Error("on a mesh kind the top of the image means nothing — take wave({weight: 'height'})");
+        }
         if (features.filter(({name}) => name === 'wave').length > 1) {
           throw new Error(
             'a kind takes one wave — pick one weight and one axis, or write a mesh stage of your own for a second motion',
@@ -68,10 +83,19 @@ export function wave(options: WaveOptions): SpriteFeature {
         }
       },
       // shared: the time of AnimatedFrames, a bob or another feature of the kind is the wave's
-      uniforms: {waveAmplitude: 1, waveFrequency: 1, waveSpeed: 1, time: {value: 0, shared: true}},
+      uniforms: {
+        waveAmplitude: 1,
+        waveFrequency: 1,
+        waveSpeed: 1,
+        time: {value: 0, shared: true},
+        ...(weight === 'height' && {waveHeight: 1}),
+        ...(axis === 'wind' && {windDirection: {value: [1, 0] as const, shared: true}}),
+      },
       mesh: {
         order: MeshOrder.Offset,
-        transform: (position, {attribute, uniform, frame}) => {
+        transform: (position, ctx) => {
+          // frame stays unread unless the weight is 'top': on a mesh kind it throws
+          const {attribute, uniform} = ctx;
           const instance = attribute<'vec3'>('instancePosition');
           const along = add(instance.x, instance.z);
           const phase = mul(
@@ -84,8 +108,17 @@ export function wave(options: WaveOptions): SpriteFeature {
             // the quad. Upside down — Flip — the top of the image lies at the bottom of the quad, and
             // that end sways: a vine hanging from a ceiling
             const down = attribute<'vec2'>('uv').y;
-            const height = sub(1, frame.mirror != null ? mix(down, sub(1, down), frame.mirror.y) : down);
+            const height = sub(1, ctx.frame.mirror != null ? mix(down, sub(1, down), ctx.frame.mirror.y) : down);
             amount = mul(amount, mul(height, height));
+          }
+          if (weight === 'height') {
+            // above the foot, as placed: a model and an impostor stand on their instance position alike
+            const height = clamp(div(sub(position.y, instance.y), uniform<'float'>('waveHeight')), 0, 1);
+            amount = mul(amount, mul(height, height));
+          }
+          if (axis === 'wind') {
+            const wind = normalize(uniform<'vec2'>('windDirection'));
+            return add(position, vec3(mul(amount, wind.x), 0, mul(amount, wind.y)));
           }
           const offset = axis === 'x' ? vec3(amount, 0, 0) : axis === 'y' ? vec3(0, amount, 0) : vec3(0, 0, amount);
           return add(position, offset);

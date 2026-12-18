@@ -20,6 +20,8 @@ combinesWith:
     why: "`time` is shared: one `setUniform()` plays the animation and moves the wave."
   - id: flip
     why: "Under `flipY` the image hangs upside down and the bottom of the quad sways: a vine hanging from a ceiling."
+  - id: feature-meshes
+    why: "`wave({weight: 'height'})` sways a model of `FeatureMeshes` by the height above its foot, and an impostor beside it by the same, with the same uniforms."
   - id: bitmap-text
     why: "A text written once by `writeText()` into a kind with `wave({weight: 'uniform'})` rides the sine glyph by glyph: the sine scroller."
 variants:
@@ -29,6 +31,8 @@ variants:
   - name: Sine scroller
     description: "`wave({weight: 'uniform'})` moves every glyph whole along y."
     demo: sine-scroller
+  - name: Height
+    description: "`wave({weight: 'height'})`: models and impostors sway by the height above their foot; `axis: 'wind'` moves them along a `windDirection` on the ground."
   - name: Another axis
     description: "`wave({weight: 'top', axis: 'z'})` moves the vertices along another axis of the mesh."
 ---

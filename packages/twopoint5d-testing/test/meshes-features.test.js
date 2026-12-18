@@ -1,14 +1,21 @@
 /** @import {WebGPURenderer} from 'three/webgpu' */
 import {
   defineMeshKind,
+  defineSprite,
   Display,
   Fade,
   FeatureMeshes,
+  FeatureSprites,
+  FlatPlacement,
   Flash,
   InstancePosition,
   InstanceScale,
+  QuadBase,
+  QuadSize,
+  TextureColor,
   Tint,
   Visible,
+  wave,
   Yaw,
 } from '@spearwolf/twopoint5d';
 import {assert, expect} from 'chai';
@@ -31,10 +38,12 @@ import {
   isLitAt,
   isNearColor,
   keep,
+  makeColorTexture,
   makeContainer,
   readsTopDown,
   renderToPixels,
   rgbAt,
+  spawnSprite,
 } from './helpers/fixtures.js';
 
 // 8 world units across 64 pixels: one unit is 8 pixels
@@ -47,6 +56,12 @@ const WHITE = [255, 255, 255, 255];
 const PlacedKind = defineMeshKind({features: [InstancePosition, Yaw, InstanceScale, Visible]});
 const TintedKind = defineMeshKind({features: [InstancePosition, Tint]});
 const FadingKind = defineMeshKind({features: [InstancePosition, Fade, Flash]});
+const SwayingKind = defineMeshKind({features: [InstancePosition, wave({weight: 'height'})]});
+// what an impostor is placed as: a quad standing on its foot, flat in the XY plane
+const SwayingSpriteKind = defineSprite({
+  base: QuadBase,
+  features: [InstancePosition, FlatPlacement, QuadSize, TextureColor, wave({weight: 'height'})],
+});
 
 /**
  * A new instance of `meshes`. Fails the test where the pool is full and hands out none.
@@ -342,5 +357,64 @@ describe('meshes — the sprite features on models', function () {
     expect(isNearColor(atFirst(switched), [0, 255, 0]), `the second material: ${atFirst(switched)}`).to.be.true;
     expect(coverage(switched), 'the pixels covered with the second material').to.deep.equal(covered);
     expect(coverage(back), 'the pixels covered with the first material again').to.deep.equal(covered);
+  });
+
+  it('wave height sways a model and an impostor-like sprite alike', async function () {
+    const topDown = await readsTopDown(renderer, target);
+    // a model 1 unit wide and 2 high on its foot, a sprite of the same size on a flat placement with
+    // its pivot at the bottom edge: the placed vertex of both lies 2 units above the foot at the top, so
+    // wave({weight: 'height'}) weighs both alike. The quad of the sprite is a shear as the box is,
+    // so the same rows of the two pictures line up. Same uniforms, time and instance position
+    const geometry = keep(new BoxGeometry(1, 2, 1).translate(0, 1, 0));
+    const material = keep(new MeshBasicMaterial({color: 0xffffff}));
+    const meshes = keep(new FeatureMeshes(SwayingKind, {parts: [{geometry, material}], capacity: 1}));
+    spawnInstance(meshes).setPosition(-2, -1, 0);
+    const colorMap = keep(makeColorTexture([WHITE], 1, 1));
+    const sprites = keep(
+      new FeatureSprites(SwayingSpriteKind, {capacity: 1, textures: {colorMap}, baseArgs: [0.5, 0.5, 0, 0.5]}),
+    );
+    const sprite = spawnSprite(sprites);
+    sprite.setSize(1, 2);
+    sprite.setPosition(2, -1, 0);
+
+    // the instances stand 4 units apart: with a frequency of 0 the phase is that of the time alone,
+    // and a time of -0.25 makes the sine 1 for both
+    for (const holder of [meshes, sprites]) {
+      holder.setUniform('waveAmplitude', 1);
+      holder.setUniform('waveHeight', 2);
+      holder.setUniform('waveFrequency', 0);
+      holder.setUniform('waveSpeed', 1);
+      holder.setUniform('time', -0.25);
+    }
+
+    const scene = new Scene();
+    scene.add(meshes, sprites);
+    meshes.update();
+    sprites.update();
+    const pixels = await renderToPixels(renderer, scene, makeFrontCamera(), target);
+
+    /** The first lit column of the pixel row `fromTop` pixels below the top of the picture, within a half of it. */
+    const leftEdge = (/** @type {number} */ fromTop, /** @type {boolean} */ rightHalf) => {
+      const row = topDown ? fromTop : TARGET_SIZE - 1 - fromTop;
+      for (let x = rightHalf ? CENTER : 0; x < (rightHalf ? TARGET_SIZE : CENTER); x++) {
+        if (isLitAt(pixels, (row * TARGET_SIZE + x) * 4)) return x;
+      }
+      return -1;
+    };
+    // the foot lies at y = -1, 8 pixels under the middle of the picture, the top at y = 1, 8 above it
+    const footRow = CENTER + 1 * PIXELS_PER_UNIT - 1;
+    const topRow = CENTER - 1 * PIXELS_PER_UNIT + 1;
+    const modelFoot = leftEdge(footRow, false);
+    const spriteFoot = leftEdge(footRow, true);
+    expect(modelFoot, 'the foot of the model').to.be.at.least(0);
+    expect(spriteFoot, 'the foot of the sprite').to.be.at.least(0);
+    const modelSway = leftEdge(topRow, false) - modelFoot;
+    const spriteSway = leftEdge(topRow, true) - spriteFoot;
+
+    expect(modelSway, 'the top of the model moved by about the amplitude, 8 pixels').to.be.within(6, 8);
+    expect(
+      Math.abs(modelSway - spriteSway),
+      `the top of the model, ${modelSway}, against the sprite, ${spriteSway}`,
+    ).to.be.at.most(1);
   });
 });
