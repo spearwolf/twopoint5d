@@ -33,6 +33,7 @@ const DEMOS = [
   'pick-targets',
   'emissive-maze',
   'palm-grove',
+  'gale-wood',
   'landing',
 ];
 
