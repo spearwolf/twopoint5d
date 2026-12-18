@@ -30,13 +30,14 @@ import {
   Group,
   Mesh,
   MeshBasicNodeMaterial,
+  type Node,
   Object3D,
   type Scene,
   type Texture,
   Vector3,
   type WebGPURenderer,
 } from 'three/webgpu';
-import {dFdx, dFdy, float, length, log2, max, positionView} from 'three/tsl';
+import {dFdx, dFdy, float, length, log2, max, positionView, uniform} from 'three/tsl';
 import {atlasFrame} from '~demos/utils/atlasFrame';
 import {FolkSchedule, type FolkTree} from './folkSchedule';
 import type {Growth} from './Undergrowth';
@@ -218,6 +219,8 @@ export class Folk {
   #gatheredFrom: readonly FolkTree[] | undefined;
   /** how much larger than their size the folk are drawn now: 1 in cover, `OPEN_GROWTH` out of it */
   #growth = 1;
+  /** 1 while the alpha test eases with the mip level, out of cover; 0 in cover, where it stays 0.5 */
+  readonly #easeAlpha = uniform(0);
   readonly #stage: PickStage;
   readonly #picker: SpritePicker;
   readonly #picks: PickRegistry;
@@ -278,7 +281,7 @@ export class Folk {
       capacity: count,
       textures: {colorMap: texture, animsMap: this.#animsMap},
       uniforms: {time: 0},
-      alphaTestNode: alphaTestOf(PIXELS_PER_METRE / scale),
+      alphaTestNode: alphaTestOf(PIXELS_PER_METRE / (scale * OPEN_GROWTH), this.#easeAlpha),
     });
     this.#sprites.setUniform('dissolveScale', DISSOLVE_CELLS);
     this.#sprites.setUniform('dissolveEdgeColor', ...DISSOLVE_EDGE_COLOR);
@@ -353,6 +356,7 @@ export class Folk {
     const growth = open === undefined ? 1 : OPEN_GROWTH;
     if (growth !== this.#growth) {
       this.#growth = growth;
+      this.#easeAlpha.value = open === undefined ? 0 : 1;
       for (const sprite of this.#handles) {
         sprite.setSize(this.#width * growth, this.#height * growth);
         pool.touchVO(sprite, 'quadSize');
@@ -360,16 +364,22 @@ export class Folk {
     }
     for (const [index, folk] of this.schedule.folk.entries()) {
       const sprite = this.#handles[index]!;
-      const tree = open === undefined ? folk.tree && this.#trunkAt.get(placeKey(folk.tree)) : folk.tree;
+      const tree = folk.tree;
       if (tree === undefined) {
         sprite.dissolve = 1;
         continue;
       }
       const pose = this.#poseOf(index, time);
-      if (open !== undefined) {
+      // a found folk flashes and dissolves where it was found, in cover or out of it, whatever mode the
+      // camera goes into meanwhile: it is placed only while it is not gone
+      if (!folk.gone && open !== undefined) {
         this.#placeOpen(index, tree, eye);
-      } else {
-        const trunk = tree as FolkTrunk;
+      } else if (!folk.gone) {
+        const trunk = this.#trunkAt.get(placeKey(tree));
+        if (trunk === undefined) {
+          sprite.dissolve = 1;
+          continue;
+        }
         const [right, left] = this.#covers;
         if (!this.#cover(trunk, eye, 1, right) || !this.#cover(trunk, eye, -1, left)) continue;
         if (pose === 'hide') {
@@ -632,13 +642,15 @@ function narrowest(trunk: FolkTrunk, top: number): number {
 }
 
 /**
- * The alpha test of the folk, eased where a frame is drawn small: the mipmaps average a thin limb into
- * the ground, and a fixed test would cut a folk seen from the map down to a speck. The test falls by a
- * quarter for each mip level the frame is minified by, taken from how many texels of a frame of
- * `texelsPerMetre` one pixel covers, so near the camera it is the test of 0.5 as before.
+ * The alpha test of the folk, eased out of cover where a frame is drawn small: the mipmaps average a thin
+ * limb into the ground, and a fixed test would cut a folk seen from the map down to a speck. With `ease`
+ * at 1 the test falls by a quarter for each mip level the frame is minified by, taken from how many texels
+ * of a frame of `texelsPerMetre` (the size it is drawn at out of cover) one pixel covers. With `ease` at 0
+ * — in cover — it stays 0.5: a lower test would let the soft edge of a hidden folk show past the bark,
+ * and be picked there, since the picker copies the test.
  */
-function alphaTestOf(texelsPerMetre: number) {
+function alphaTestOf(texelsPerMetre: number, ease: Node<'float'>) {
   const texelsPerPixel = max(length(dFdx(positionView)), length(dFdy(positionView))).mul(texelsPerMetre);
   const level = log2(max(texelsPerPixel, 1));
-  return float(ALPHA_TEST).div(level.mul(ALPHA_TEST_EASE).add(1));
+  return float(ALPHA_TEST).div(level.mul(ALPHA_TEST_EASE).mul(ease).add(1));
 }

@@ -169,8 +169,12 @@ export interface Trunk {
 
 /** the corners of the outline of a {@link TrunkBand} */
 const OUTLINE_SIDES = 16;
-/** where the bands of {@link Trunk.bands} part, in metres of the tree's own space: as tall as the folk hiding there */
-const BAND_LEVELS = [0, 0.3, 0.6, 0.9, 1.2] as const;
+/**
+ * Where the bands of {@link Trunk.bands} part, in metres of the tree's own space: up to the top of the
+ * frame of a folk drawn 1.6 times its size, 1.76 m, under the smallest tree, scaled by 0.8 — 2.2 m here —,
+ * with a margin; above the last level the last band reaches up the whole trunk.
+ */
+const BAND_LEVELS = [0, 0.3, 0.6, 0.9, 1.2, 1.5, 1.8, 2.1, 2.4] as const;
 
 /** A tree as the page draws it: as a sprite in its chunk, or as a model near the camera. */
 interface Tree {
