@@ -1,15 +1,12 @@
 import {describeValue} from '../../utils/describeValue.js';
 import {expectDefined} from '../../utils/expectDefined.js';
 import {isRecord} from '../../utils/isRecord.js';
-import {isStringList} from '../../utils/isStringList.js';
-import {
-  cloneVertexObjectDescription,
-  type VertexAttributeUsageOverrides,
-} from '../../vertex-objects/cloneVertexObjectDescription.js';
+import type {VertexAttributeUsageOverrides} from '../../vertex-objects/cloneVertexObjectDescription.js';
 import {InstancedVertexObjectGeometry} from '../../vertex-objects/InstancedVertexObjectGeometry.js';
-import type {VertexObjectDescription, VO} from '../../vertex-objects/types.js';
+import type {VO} from '../../vertex-objects/types.js';
 import type {VertexObjectDescriptor} from '../../vertex-objects/VertexObjectDescriptor.js';
 import type {VertexObjectPool} from '../../vertex-objects/VertexObjectPool.js';
+import {checkAttributeUsage, descriptionWithUsage} from '../attributeUsage.js';
 import {checkSpriteKind, type SpriteKind} from '../defineSprite.js';
 import type {SpriteBaseVO} from '../SpriteBase.js';
 
@@ -53,44 +50,8 @@ function checkParameters(parameters: unknown): GrowthParameters {
   if (baseArgs != null && !Array.isArray(baseArgs)) {
     throw new TypeError(`${WHERE}: baseArgs is a list of arguments, got ${describeValue(baseArgs)}`);
   }
-  if (attributeUsage != null) {
-    if (!isRecord(attributeUsage)) {
-      throw new TypeError(`${WHERE}: attributeUsage must be an object, got ${describeValue(attributeUsage)}`);
-    }
-    for (const usage of ['dynamic', 'stream', 'static'] as const) {
-      const names = attributeUsage[usage];
-      if (names != null && !isStringList(names)) {
-        throw new TypeError(`${WHERE}: attributeUsage.${usage} is a list of names, got ${describeValue(names)}`);
-      }
-    }
-  }
+  checkAttributeUsage(attributeUsage, WHERE);
   return parameters as GrowthParameters;
-}
-
-function descriptionOf(
-  kind: SpriteKind,
-  attributeUsage: FeatureSpritesGeometryParameters['attributeUsage'],
-): VertexObjectDescription {
-  // without a usage of its own the geometry takes the description of the kind as it is, so that it
-  // shares the descriptor and the prototype of its sprites with every such geometry
-  if (attributeUsage == null) return kind.description;
-
-  // a set: a usage word may be named like an attribute of its own feature (`texCoords`)
-  const known = [...new Set([...Object.keys(kind.description.attributes), ...Object.keys(kind.usageAliases)])];
-  for (const name of [...(attributeUsage.dynamic ?? []), ...(attributeUsage.stream ?? []), ...(attributeUsage.static ?? [])]) {
-    if (!known.includes(name)) {
-      throw new Error(
-        `${WHERE}: attributeUsage names ${describeValue(name)}, which is neither an attribute nor a usage word of the sprite kind; it knows ${known.map(describeValue).join(', ')}`,
-      );
-    }
-  }
-
-  return cloneVertexObjectDescription(kind.description, {
-    dynamic: attributeUsage.dynamic,
-    stream: attributeUsage.stream,
-    static: attributeUsage.static,
-    alias: Object.fromEntries(Object.entries(kind.usageAliases).map(([word, targets]) => [word, [...targets]])),
-  });
 }
 
 /** The instanced geometry of a sprite kind: the base as base geometry, one instance per sprite. */
@@ -126,7 +87,11 @@ export class FeatureSpritesGeometry<Api extends object = object> extends Instanc
     const {capacity = DEFAULT_SPRITE_CAPACITY, attributeUsage} = options;
     const baseArgs = options.baseArgs ?? kind.base.defaultArgs;
 
-    super(options[growthDescriptor] ?? descriptionOf(kind as SpriteKind, attributeUsage), capacity, kind.base.description);
+    super(
+      options[growthDescriptor] ?? descriptionWithUsage(kind, attributeUsage, WHERE, 'sprite kind'),
+      capacity,
+      kind.base.description,
+    );
 
     this.kind = kind;
     this.name = 'twopoint5d.FeatureSpritesGeometry';

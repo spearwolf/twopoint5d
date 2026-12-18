@@ -1,28 +1,18 @@
-import {
-  type BufferGeometry,
-  Group,
-  type Material,
-  Matrix4,
-  Mesh,
-  type Object3D,
-  type Texture,
-  Vector3,
-  Vector4,
-} from 'three/webgpu';
+import {type BufferGeometry, Group, type Material, Matrix4, Mesh, type Object3D, type Texture} from 'three/webgpu';
+import {checkAttributeUsage, descriptionWithUsage} from '../sprites/attributeUsage.js';
 import type {SpriteUniformSource} from '../sprites/bindings/SpriteUniformSource.js';
+import {UniformBindings} from '../sprites/bindings/UniformBindings.js';
 import {SpriteResources, type SpriteUniformNode} from '../sprites/FeatureSprites/SpriteResources.js';
-import {thrownMessage} from '../sprites/runCheckKind.js';
 import type {SpriteUniformValue} from '../sprites/SpriteFeature.js';
 import {assertWholeNumber} from '../utils/assertWholeNumber.js';
 import {describeValue} from '../utils/describeValue.js';
 import {isRecord} from '../utils/isRecord.js';
-import {isStringList} from '../utils/isStringList.js';
 import {throwCollected} from '../utils/throwCollected.js';
-import {cloneVertexObjectDescription} from '../vertex-objects/cloneVertexObjectDescription.js';
 import {InstancedVOBufferGeometry} from '../vertex-objects/InstancedVOBufferGeometry.js';
-import type {VertexObjectDescription, VO} from '../vertex-objects/types.js';
-import {VertexObjectPool} from '../vertex-objects/VertexObjectPool.js';
+import type {VO} from '../vertex-objects/types.js';
+import type {VertexObjectPool} from '../vertex-objects/VertexObjectPool.js';
 import {checkMeshKind, type MeshKind} from './defineMeshKind.js';
+import {FeatureMeshesPool} from './FeatureMeshesPool.js';
 import {instanceAttributeNames} from './instanceAttributeNames.js';
 import {deriveMeshMaterial, disposeMeshMaterial, type FeatureMeshMaterial} from './meshMaterial.js';
 import {checkMaterial, resolveParts} from './resolveParts.js';
@@ -36,9 +26,9 @@ export interface FeatureMeshesPart {
 /** The options of {@link FeatureMeshes}. */
 export interface FeatureMeshesOptions {
   /**
-   * The model: an `Object3D` — every `Mesh` under it, itself included, is a part, its matrix relative
-   * to the root baked into its copy of the geometry — or the parts as a list. The geometries and the
-   * materials stay the caller's.
+   * The model: an `Object3D` — every visible `Mesh` under it, itself included, is a part, its matrix
+   * relative to the root baked into its copy of the geometry; an invisible object, and what lies under
+   * it, is no part — or the parts as a list. The geometries and the materials stay the caller's.
    */
   readonly parts: Object3D | readonly FeatureMeshesPart[];
   /** How many instances the meshes hold: a whole number of 1 or more. Fixed. */
@@ -61,59 +51,6 @@ export interface FeatureMeshesOptions {
 
 const WHERE = 'FeatureMeshes';
 const SET_MATERIALS = `${WHERE}#setMaterials()`;
-
-// one binding: the source and the vector of the uniform it writes, of one type, so that update()
-// hands each source its vector without a cast, walking the list by index
-type UniformBinding =
-  | {
-      readonly type: 'vec3';
-      readonly name: string;
-      readonly source: Extract<SpriteUniformSource, {type: 'vec3'}>;
-      readonly vector: Vector3;
-    }
-  | {
-      readonly type: 'vec4';
-      readonly name: string;
-      readonly source: Extract<SpriteUniformSource, {type: 'vec4'}>;
-      readonly vector: Vector4;
-    };
-
-const typeOfUniform = (node: SpriteUniformNode): string =>
-  node.value instanceof Vector4
-    ? 'vec4'
-    : node.value instanceof Vector3
-      ? 'vec3'
-      : typeof node.value === 'number'
-        ? 'float'
-        : 'vec2';
-
-// the instanced description of the kind, with the usage the caller asks for, by the names of the features
-function descriptionOf(kind: MeshKind, attributeUsage: FeatureMeshesOptions['attributeUsage']): VertexObjectDescription {
-  if (attributeUsage == null) return kind.description;
-  if (!isRecord(attributeUsage as unknown)) {
-    throw new TypeError(`${WHERE}: attributeUsage must be an object, got ${describeValue(attributeUsage)}`);
-  }
-  const known = [...new Set([...Object.keys(kind.description.attributes), ...Object.keys(kind.usageAliases)])];
-  for (const usage of ['static', 'dynamic', 'stream'] as const) {
-    const names = attributeUsage[usage];
-    if (names == null) continue;
-    if (!isStringList(names))
-      throw new TypeError(`${WHERE}: attributeUsage.${usage} is a list of names, got ${describeValue(names)}`);
-    for (const name of names) {
-      if (!known.includes(name)) {
-        throw new Error(
-          `${WHERE}: attributeUsage names ${describeValue(name)}, which is neither an attribute nor a usage word of the mesh kind; it knows ${known.map(describeValue).join(', ')}`,
-        );
-      }
-    }
-  }
-  return cloneVertexObjectDescription(kind.description, {
-    static: attributeUsage.static?.slice(),
-    dynamic: attributeUsage.dynamic?.slice(),
-    stream: attributeUsage.stream?.slice(),
-    alias: Object.fromEntries(Object.entries(kind.usageAliases).map(([word, targets]) => [word, [...targets]])),
-  });
-}
 
 /**
  * A mesh kind drawn over models of one's own: a `Group` with one `Mesh` per part of the model, every
@@ -141,21 +78,21 @@ export class FeatureMeshes<Api extends object = object> extends Group {
   readonly #resolve: (name: string) => string | undefined;
   // per part, the material derived from each source it was given: a source given again is not derived anew
   readonly #derived: Map<Material, FeatureMeshMaterial>[];
-  // walked by index, so that update() needs no iterator
-  readonly #bindings: UniformBinding[] = [];
+  readonly #bindings = new UniformBindings(WHERE, 'these meshes');
   readonly #worldToLocal = new Matrix4();
   #warnedFull = false;
   #disposed = false;
 
   /**
    * @throws a `TypeError` for a kind that did not come from `defineMeshKind()`, for options that are no
-   *   object, for `parts` that are neither an `Object3D` nor a list, a part whose geometry is no
+   *   object, for `parts` that are neither an `Object3D` nor a list, a `SkinnedMesh`, an `InstancedMesh`
+   *   or a `BatchedMesh` under it, a part whose geometry is no
    *   `BufferGeometry` or whose material is no single three.js material, for an `attributeUsage` that
    *   is no object of lists of names and for a material a mesh kind cannot draw; a `RangeError` for a
    *   `capacity` that is no whole number of 1 or more; an `Error` for parts without a single mesh, a
    *   part without a `position` attribute, a name in `attributeUsage` the kind does not know, an
    *   instance attribute named like a base attribute whose rename would change the properties of the
-   *   instance, and a stage that reads the frame or the uv of a sprite; and what `SpriteResources`
+   *   instance or whose new name is taken, and a stage that reads the frame or the uv of a sprite; and what `SpriteResources`
    *   refuses of `uniforms` and `textures`. A constructor that throws leaves nothing behind it built.
    */
   constructor(kind: MeshKind<Api>, options: FeatureMeshesOptions) {
@@ -164,10 +101,11 @@ export class FeatureMeshes<Api extends object = object> extends Group {
       throw new TypeError(`${WHERE}: the options must be an object, got ${describeValue(options)}`);
     }
     const capacity = assertWholeNumber(options.capacity, WHERE, 'capacity', 1);
+    checkAttributeUsage(options.attributeUsage, WHERE);
     const parts = resolveParts(options.parts, WHERE);
     const baseNames = new Set(parts.flatMap(({geometry}) => Object.keys(geometry.attributes)));
-    const {description, resolve} = instanceAttributeNames(
-      descriptionOf(kind, options.attributeUsage),
+    const {description, resolve, renamed} = instanceAttributeNames(
+      descriptionWithUsage(kind, options.attributeUsage, WHERE, 'mesh kind'),
       kind.features,
       baseNames,
       WHERE,
@@ -192,7 +130,7 @@ export class FeatureMeshes<Api extends object = object> extends Group {
     this.#resolve = resolve;
     this.#derived = parts.map(({material}, i) => new Map([[material, materials[i]!]]));
     // the pool is handed to every geometry, so none of them disposes it: it is this group's
-    const pool = new VertexObjectPool<Api & VO>(description, capacity);
+    const pool = new FeatureMeshesPool<Api & VO>(description, capacity, renamed);
     this.#pool = pool;
     // copied: the copy of a geometry clones its attributes, so the geometry of the caller is left as it is
     this.#geometries = parts.map(({geometry}) => new InstancedVOBufferGeometry(pool, capacity, geometry));
@@ -257,33 +195,12 @@ export class FeatureMeshes<Api extends object = object> extends Group {
    *   than the uniform, and for something that is no source; nothing is bound then
    */
   bindUniform(name: string, source: SpriteUniformSource): void {
-    if (source == null || typeof source.write !== 'function' || (source.type !== 'vec3' && source.type !== 'vec4')) {
-      throw new TypeError(
-        `${WHERE}: bindUniform(${describeValue(name)}) takes a source with a type of vec3 or vec4 and a write(), got ${describeValue(source)}`,
-      );
-    }
-    const uniforms = this.#resources?.uniforms;
-    if (uniforms == null) return;
-    // an own entry only: a name such as "constructor" is no uniform
-    const node = Object.hasOwn(uniforms, name) ? uniforms[name] : undefined;
-    if (node == null) throw new TypeError(`${WHERE}: no feature of these meshes declares the uniform ${describeValue(name)}`);
-    const {value} = node;
-    let binding: UniformBinding;
-    if (source.type === 'vec3' && value instanceof Vector3) binding = {type: 'vec3', name, source, vector: value};
-    else if (source.type === 'vec4' && value instanceof Vector4) binding = {type: 'vec4', name, source, vector: value};
-    else
-      throw new TypeError(
-        `${WHERE}: the uniform ${describeValue(name)} is a ${typeOfUniform(node)}, and the source bound to it writes a ${source.type}`,
-      );
-    const at = this.#bindings.findIndex((bound) => bound.name === name);
-    if (at === -1) this.#bindings.push(binding);
-    else this.#bindings[at] = binding;
+    this.#bindings.bind(name, source, this.#resources?.uniforms);
   }
 
   /** Ends the binding of `name`; the uniform keeps the value written last. Does nothing without one. */
   unbindUniform(name: string): void {
-    const at = this.#bindings.findIndex((bound) => bound.name === name);
-    if (at !== -1) this.#bindings.splice(at, 1);
+    this.#bindings.unbind(name);
   }
 
   /** The texture `name` — `undefined` while it is unset, and once disposed. */
@@ -356,24 +273,10 @@ export class FeatureMeshes<Api extends object = object> extends Group {
    */
   update(): void {
     let errors: unknown[] | undefined;
-    const bindings = this.#bindings;
-    if (bindings.length > 0) {
+    if (this.#bindings.size > 0) {
       // the renderer refreshes the world matrices only inside render(), after this call
       this.updateWorldMatrix(true, false);
-      const worldToLocal = this.#worldToLocal.copy(this.matrixWorld).invert();
-      for (let i = 0; i < bindings.length; i++) {
-        const binding = bindings[i]!;
-        try {
-          if (binding.type === 'vec3') binding.source.write(binding.vector, worldToLocal);
-          else binding.source.write(binding.vector, worldToLocal);
-        } catch (error) {
-          (errors ??= []).push(
-            new Error(`${WHERE}: the source bound to the uniform ${describeValue(binding.name)} threw: ${thrownMessage(error)}`, {
-              cause: error,
-            }),
-          );
-        }
-      }
+      errors = this.#bindings.write(this.#worldToLocal.copy(this.matrixWorld).invert(), errors);
     }
     // every part reads the pool through three.js buffers of its own, so each uploads what was written
     const geometries = this.#geometries;
@@ -411,7 +314,7 @@ export class FeatureMeshes<Api extends object = object> extends Group {
     }
     this.#meshes = Object.freeze([]);
     this.#geometries = [];
-    this.#bindings.length = 0;
+    this.#bindings.clear();
 
     // handed to the geometries, which left it alone
     this.#pool?.dispose();

@@ -33,7 +33,7 @@ combinesWith:
 `FeatureSprites` draws your pictures, `FeatureMeshes` draws your models — with the same features. A
 model of one's own — the parts of a `.glb`, or geometries built in code — is drawn many times, one draw
 call per part however many copies, and every copy is a handle with the methods a sprite of the same
-features has: `setPosition()`, `yaw`, `scale`, `visible`, `setFlash()`. The materials of the model stay
+features has: `setPosition()`, `yaw`, `scale`, `visible`, `setColor()`. The materials of the model stay
 as they are and light it; the colour features act on the lit result.
 
 ## Good for

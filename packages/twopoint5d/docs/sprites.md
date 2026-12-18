@@ -3040,8 +3040,9 @@ renderer.setAnimationLoop((now) => {
 ```
 
 - **`parts` takes an `Object3D` as well**: `parts: gltf.scene.getObjectByName('oak')!` makes every
-  `Mesh` under it a part, each where it sits relative to that root — a crown on a trunk, three
-  apples in the crown. The root's own place in its scene does not count.
+  visible `Mesh` under it a part, each where it sits relative to that root — a crown on a trunk,
+  three apples in the crown; a mirrored one keeps its faces outward. The root's own place in its
+  scene does not count, and an invisible object, with what lies under it, is no part.
 - **`yaw` turns the model about +Y, its normals included**, so a turned tree is lit from the same
   side as an unturned one. `scale` is one number for every axis. There is no other turn.
 - **`yaw`, `scale`, `visible` and the tint are static**, the position is dynamic, as on a sprite
@@ -3074,9 +3075,8 @@ light. A fragment whose alpha the stages bring to 0.001 or below is not drawn.
 **A base attribute and an instance attribute of one name both stay.** A `.glb` names its vertex
 colours `color`, and so does `Tint`. The geometry keeps the vertex colours under `color`, where the
 material reads them, and stores the tint as `instance_color`; a stage that asks for `color` gets
-the tint. The handle and `attributeUsage` keep the name of the feature — `setColorValues()`,
-`attributeUsage: {dynamic: ['color']}`. The pool knows the attribute by its geometry name only: mark
-a changed tint with `instancePool.touchVO(tree)`, without a name, or make it dynamic.
+the tint. The handle, `attributeUsage` and `instancePool.touchVO()` keep the name of the feature —
+`setColorValues()`, `attributeUsage: {dynamic: ['color']}`, `instancePool.touchVO(tree, 'color')`.
 
 What is refused, and when:
 
@@ -3085,9 +3085,11 @@ What is refused, and when:
 - `new FeatureMeshes()` and `setMaterials()`: a stage that reads `ctx.frame` or `ctx.uv`, naming the
   feature — `wave({weight: 'top'})` reads the uv of the quad.
 - `new FeatureMeshes()`: parts that hold no `Mesh`; a part without a `position` attribute, or with a
-  list of materials; an instance attribute named like a base attribute whose new name would change
-  the handle — an attribute of one value under its own name, or one whose `get…()` and `set…()`
-  take their names from it: rename the attribute of the feature.
+  list of materials; a `SkinnedMesh` — every instance would stand in its bind pose —, an
+  `InstancedMesh` or a `BatchedMesh` among the parts; an instance attribute named like a base
+  attribute whose new name would change the handle — an attribute of one value under its own name,
+  or one whose `get…()` and `set…()` take their names from it — or whose new name `instance_<name>`
+  is taken already: rename the attribute of the feature.
 - A material that is neither a node material nor one of `MeshBasicMaterial`, `MeshLambertMaterial`,
   `MeshPhongMaterial`, `MeshStandardMaterial`, `MeshPhysicalMaterial` and `MeshToonMaterial`.
 
@@ -3119,8 +3121,8 @@ Who owns what:
 
 The instances are placed in the shader. three.js sees each part as the model at the origin, so
 frustum culling is off on every part, and `raycast()` sees only the model at the origin, never an
-instance. Every part uploads the
-instances that were written to buffers of its own: a model of three parts uploads them three times.
+instance. Every part uploads the written instances into buffers of its own: a model of three parts
+uploads them three times.
 
 ## Presets
 

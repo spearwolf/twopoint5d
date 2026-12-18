@@ -1,4 +1,4 @@
-import {type Camera, Matrix4, Mesh, type Texture, Vector2, Vector3, Vector4} from 'three/webgpu';
+import {type Camera, Matrix4, Mesh, type Texture} from 'three/webgpu';
 import type {VO, VOSortKey, VOSortKeyName, VOSortOptions} from '../../vertex-objects/types.js';
 import type {VertexObjectPool} from '../../vertex-objects/VertexObjectPool.js';
 import {assertWholeNumberOrInfinity} from '../../utils/assertWholeNumberOrInfinity.js';
@@ -8,12 +8,12 @@ import {isRecord} from '../../utils/isRecord.js';
 import {throwCollected} from '../../utils/throwCollected.js';
 import {VertexObjects} from '../../vertex-objects/VertexObjects.js';
 import type {SpriteUniformSource} from '../bindings/SpriteUniformSource.js';
+import {callerError, UniformBindings} from '../bindings/UniformBindings.js';
 import {checkFeature} from '../checkFeature.js';
 import {checkSpriteKind, type SpriteKind} from '../defineSprite.js';
 import type {SpritePass} from '../passes/definePass.js';
 import {checkPass, checkPassFeatures, passFeatures, placementOfPass} from '../passes/passFeatures.js';
 import {resolvedUniformName, stageFeaturesOf} from '../passes/passUniformNames.js';
-import {thrownMessage} from '../runCheckKind.js';
 import type {SpriteFeature} from '../SpriteFeature.js';
 import {
   DEFAULT_SPRITE_CAPACITY,
@@ -64,13 +64,6 @@ export interface FeatureSpritesOptions<Api extends object = object>
    */
   passes?: readonly SpritePass[];
 }
-
-// what code of the caller threw, as an Error in the words of `where`; a refusal that names `where`
-// already — uniform() of a pass hook asked for a name no feature declares — goes on as it is
-const callerError = (where: string, error: unknown): unknown =>
-  error instanceof Error && error.message.startsWith(`${where} `)
-    ? error
-    : new Error(`${where} threw: ${thrownMessage(error)}`, {cause: error});
 
 /**
  * The mesh of one pass of a {@link FeatureSprites}: its child, over the geometry of the sprites — it
@@ -144,31 +137,6 @@ export type SpriteSortKeyName<Api> = {[K in keyof Api]-?: Api[K] extends number 
 // a record of pass meshes by pass name: without a prototype, a pass named "__proto__" or
 // "constructor" is an own entry like any other instead of a write to Object.prototype's members
 const passRecord = <Api extends object>(): Record<string, FeatureSpritesPass<Api>> => Object.create(null);
-
-const typeOfUniform = (node: SpriteUniformNode): string =>
-  node.value instanceof Vector4
-    ? 'vec4'
-    : node.value instanceof Vector3
-      ? 'vec3'
-      : node.value instanceof Vector2
-        ? 'vec2'
-        : 'float';
-
-// one binding: the source and the vector of the uniform it writes, of one type, so that update()
-// hands each source its vector without a cast, walking the list by index
-type UniformBinding =
-  | {
-      readonly type: 'vec3';
-      readonly name: string;
-      readonly source: Extract<SpriteUniformSource, {type: 'vec3'}>;
-      readonly vector: Vector3;
-    }
-  | {
-      readonly type: 'vec4';
-      readonly name: string;
-      readonly source: Extract<SpriteUniformSource, {type: 'vec4'}>;
-      readonly vector: Vector4;
-    };
 
 const definedKeys = (record: object): string[] =>
   Object.entries(record)
@@ -357,8 +325,7 @@ export class FeatureSprites<Api extends object = object> extends VertexObjects<F
   #resources: SpriteResources | undefined;
   #passes: Record<string, FeatureSpritesPass<Api>> = Object.freeze(passRecord<Api>());
   #judgedPasses: readonly FeatureSpritesPass<Api>[] = [];
-  // walked by index, so that update() needs no iterator
-  readonly #bindings: UniformBinding[] = [];
+  readonly #bindings = new UniformBindings(WHERE, 'these sprites or their passes');
   readonly #worldToSprites = new Matrix4();
   #disposed = false;
   // createSprite() says once that the pool is full, or — under grow — that it grew
@@ -679,37 +646,12 @@ export class FeatureSprites<Api extends object = object> extends VertexObjects<F
    *   bound then
    */
   bindUniform(name: string, source: SpriteUniformSource): void {
-    if (source == null || typeof source.write !== 'function' || (source.type !== 'vec3' && source.type !== 'vec4')) {
-      throw new TypeError(
-        `${WHERE}: bindUniform(${describeValue(name)}) takes a source with a type of vec3 or vec4 and a write(), got ${describeValue(source)}`,
-      );
-    }
-    const material = this.#material;
-    // name and type of the uniform are not judged once disposed: the uniforms went with the material
-    if (material == null) return;
-    // an own entry only: a name such as "constructor" is no uniform
-    const node = Object.hasOwn(material.uniforms, name) ? material.uniforms[name] : undefined;
-    if (node == null) {
-      throw new TypeError(`${WHERE}: no feature of these sprites or their passes declares the uniform ${describeValue(name)}`);
-    }
-    const {value} = node;
-    let binding: UniformBinding;
-    if (source.type === 'vec3' && value instanceof Vector3) binding = {type: 'vec3', name, source, vector: value};
-    else if (source.type === 'vec4' && value instanceof Vector4) binding = {type: 'vec4', name, source, vector: value};
-    else
-      throw new TypeError(
-        `${WHERE}: the uniform ${describeValue(name)} is a ${typeOfUniform(node)}, and the source bound to it writes a ${source.type}`,
-      );
-    const at = this.#bindings.findIndex((bound) => bound.name === name);
-    if (at === -1) this.#bindings.push(binding);
-    else this.#bindings[at] = binding;
+    this.#bindings.bind(name, source, this.#material?.uniforms);
   }
 
   /** Ends the binding of `name`; the uniform keeps the value written last. Does nothing without one. */
   unbindUniform(name: string): void {
-    const at = this.#bindings.findIndex((bound) => bound.name === name);
-    if (at === -1) return;
-    this.#bindings.splice(at, 1);
+    this.#bindings.unbind(name);
   }
 
   /** The texture `name` — `undefined` while it is unset, and once disposed. */
@@ -749,20 +691,10 @@ export class FeatureSprites<Api extends object = object> extends VertexObjects<F
    */
   override update(): void {
     let errors: unknown[] | undefined;
-    const bindings = this.#bindings;
-    if (bindings.length > 0 && this.#material != null) {
+    if (this.#bindings.size > 0 && this.#material != null) {
       // the renderer refreshes the world matrices only inside render(), after this call
       this.updateWorldMatrix(true, false);
-      const worldToSprites = this.#worldToSprites.copy(this.matrixWorld).invert();
-      for (let i = 0; i < bindings.length; i++) {
-        const binding = bindings[i]!;
-        try {
-          if (binding.type === 'vec3') binding.source.write(binding.vector, worldToSprites);
-          else binding.source.write(binding.vector, worldToSprites);
-        } catch (error) {
-          (errors ??= []).push(callerError(`${WHERE}: the source bound to the uniform ${describeValue(binding.name)}`, error));
-        }
-      }
+      errors = this.#bindings.write(this.#worldToSprites.copy(this.matrixWorld).invert(), errors);
     }
     const judged = this.#judgedPasses;
     for (let i = 0; i < judged.length; i++) {
@@ -811,7 +743,7 @@ export class FeatureSprites<Api extends object = object> extends VertexObjects<F
     }
     this.#passes = Object.freeze(passRecord<Api>());
     this.#judgedPasses = [];
-    this.#bindings.length = 0;
+    this.#bindings.clear();
 
     // what was built here goes, whatever stands in its slot; what stands in a slot without being built
     // here is let go of, not disposed

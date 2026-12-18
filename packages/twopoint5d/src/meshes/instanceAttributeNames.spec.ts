@@ -59,4 +59,29 @@ describe('instanceAttributeNames()', () => {
       'FeatureMeshes: feature "probe" names its attribute "color" as the base geometry names one, and renaming it would change the properties of the instance — rename the attribute of the feature',
     );
   });
+
+  test('refuses a new name a base attribute holds already', () => {
+    expect(() =>
+      instanceAttributeNames(Kind.description, Kind.features, new Set(['position', 'color', 'instance_color']), 'FeatureMeshes'),
+    ).toThrow(
+      'FeatureMeshes: feature "tint" names its attribute "color" as the base geometry names one, and the base geometry names one "instance_color" as well, the name it would be stored under — rename the attribute of the feature',
+    );
+  });
+
+  test('refuses a new name an attribute of the kind holds already', () => {
+    const Probe = defineFeature({name: 'probe', attributes: {instance_color: {size: 1}}});
+    const ProbeKind = defineMeshKind({features: [InstancePosition, Tint, Probe]});
+
+    expect(() =>
+      instanceAttributeNames(ProbeKind.description, ProbeKind.features, new Set(['position', 'color']), 'FeatureMeshes'),
+    ).toThrow(
+      'FeatureMeshes: feature "tint" names its attribute "color" as the base geometry names one, and feature "probe" names one "instance_color", the name it would be stored under — rename one of the two',
+    );
+  });
+
+  test('answers the geometry name of every renamed attribute by its feature name', () => {
+    const {renamed} = instanceAttributeNames(Kind.description, Kind.features, new Set(['position', 'color']), 'FeatureMeshes');
+
+    expect([...renamed]).toEqual([['color', 'instance_color']]);
+  });
 });

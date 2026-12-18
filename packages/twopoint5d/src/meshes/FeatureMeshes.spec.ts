@@ -1,10 +1,14 @@
 import {getEffectsCount, getSignalsCount} from '@spearwolf/signalize';
 import {
+  BatchedMesh,
   Box3,
+  type BufferAttribute,
   BoxGeometry,
   BufferGeometry,
   Float32BufferAttribute,
   Group,
+  InstancedMesh,
+  type InterleavedBufferAttribute,
   type Material,
   Mesh,
   MeshBasicMaterial,
@@ -14,6 +18,7 @@ import {
   type NodeMaterial,
   Object3D,
   ShaderMaterial,
+  SkinnedMesh,
   Texture,
   Vector3,
   type Vector4,
@@ -111,6 +116,65 @@ describe('FeatureMeshes', () => {
     fm.dispose();
   });
 
+  test('keeps the winding of a mirrored part', () => {
+    const root = new Object3D();
+    const indexed = box();
+    indexed.scale.set(-1, 1, 1);
+    const flat = new Mesh(new BoxGeometry(1, 1, 1).toNonIndexed(), new MeshStandardMaterial());
+    flat.scale.set(1, 1, -1);
+    root.add(indexed, flat);
+
+    const fm = new FeatureMeshes(Tree, {parts: root, capacity: 1});
+
+    const source = indexed.geometry.index!;
+    const copy = partGeometry(fm, 0).index!;
+    expect([copy.getX(0), copy.getX(1), copy.getX(2)]).toEqual([source.getX(0), source.getX(2), source.getX(1)]);
+    // without an index the second and the third corner of every triangle swap their places
+    const from = flat.geometry.getAttribute('position');
+    const to = partGeometry(fm, 1).getAttribute('position');
+    expect([to.getX(1), to.getY(1), to.getZ(1)]).toEqual([from.getX(2), from.getY(2), -from.getZ(2)]);
+    expect([to.getX(2), to.getY(2), to.getZ(2)]).toEqual([from.getX(1), from.getY(1), -from.getZ(1)]);
+    fm.dispose();
+  });
+
+  test('takes the visible meshes alone', () => {
+    const root = new Object3D();
+    const hidden = box();
+    hidden.visible = false;
+    const hiddenGroup = new Group();
+    hiddenGroup.visible = false;
+    hiddenGroup.add(box());
+    root.add(box(), hidden, hiddenGroup);
+
+    const fm = new FeatureMeshes(Tree, {parts: root, capacity: 1});
+
+    expect(fm.meshes).toHaveLength(1);
+    fm.dispose();
+  });
+
+  test('refuses a SkinnedMesh, an InstancedMesh and a BatchedMesh as a part', () => {
+    const under = (mesh: Mesh) => {
+      const root = new Object3D();
+      root.add(box(), mesh);
+      return root;
+    };
+
+    expect(
+      () => new FeatureMeshes(Tree, {parts: under(new SkinnedMesh(new BoxGeometry(), new MeshStandardMaterial())), capacity: 1}),
+    ).toThrow(
+      'FeatureMeshes: part 1 is a SkinnedMesh, whose instances would all stand in its bind pose — bake its pose into a geometry first',
+    );
+    expect(
+      () =>
+        new FeatureMeshes(Tree, {parts: under(new InstancedMesh(new BoxGeometry(), new MeshStandardMaterial(), 4)), capacity: 1}),
+    ).toThrow(
+      'FeatureMeshes: part 1 is an InstancedMesh, whose copies would be drawn as one — hand in its geometry and make each copy an instance',
+    );
+    expect(
+      () => new FeatureMeshes(Tree, {parts: under(new BatchedMesh(1, 24, 36, new MeshStandardMaterial())), capacity: 1}),
+    ).toThrow('FeatureMeshes: part 1 is a BatchedMesh, whose geometries cannot be drawn as one part — hand in meshes');
+  });
+
   test('writes an instance once and every part sees it', () => {
     const fm = new FeatureMeshes(Tree, {parts: threeParts(), capacity: 4});
     const instance = fm.createInstance()!;
@@ -168,6 +232,31 @@ describe('FeatureMeshes', () => {
     expect([instance.r, instance.g, instance.b, instance.a]).toEqual([1, 0, 0, 1]);
     // the tint stage of the derived material reads the instance colour under its geometry name
     expect(attributeNamesOf(colorGraphOf(fm.meshes[0]!.material as NodeMaterial))).toContain('instance_color');
+    fm.dispose();
+  });
+
+  test('touches a renamed attribute by its feature name', () => {
+    const fm = new FeatureMeshes(Tree, {
+      parts: [{geometry: colouredBox(), material: new MeshStandardMaterial({vertexColors: true})}],
+      capacity: 2,
+    });
+    const instance = fm.createInstance()!;
+    fm.update();
+    const tint = partGeometry(fm).getAttribute('instance_color') as InterleavedBufferAttribute | BufferAttribute;
+    const buffer = 'isInterleavedBufferAttribute' in tint ? tint.data : tint;
+    // what three does as it uploads: the ranges of the first update() are gone
+    buffer.clearUpdateRanges();
+    const version = buffer.version;
+
+    // a static attribute: a write alone reaches no gpu
+    instance.setColorValues([1, 0, 0, 1]);
+    fm.update();
+    expect(buffer.version).toBe(version);
+
+    fm.instancePool!.touchVO(instance, 'color');
+    fm.update();
+    expect(buffer.version).toBe(version + 1);
+    expect(buffer.updateRanges).toHaveLength(1);
     fm.dispose();
   });
 
