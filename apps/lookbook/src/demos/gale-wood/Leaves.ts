@@ -22,6 +22,16 @@ const BLOSSOM_SIZE: readonly [number, number] = [0.12, 0.3];
 const DRIFT = 3;
 /** the leaves of a wind are made anew when its speed has changed by this factor */
 const REBUILD_FACTOR = 1.25;
+/** the sets of leaves that may fly out at a time, beside the live one */
+const MAX_RETIRED = 2;
+
+function free(set: readonly ParticleEmitter[]): void {
+  for (const emitter of set) {
+    emitter.removeFromParent();
+    emitter.dispose();
+  }
+}
+
 /** a long frame is cut here, in seconds, so that a hidden tab cannot birth more leaves than the capacity holds */
 const MAX_STEP = 0.1;
 
@@ -63,7 +73,8 @@ export class Leaves {
   readonly #options: LeavesOptions;
   readonly #origin = new Object3D();
   #live: ParticleEmitter[] = [];
-  #retired: ParticleEmitter[] = [];
+  // the sets that have stopped emitting and fly out, the oldest first
+  #retired: ParticleEmitter[][] = [];
   #builtSpeed = 0;
 
   constructor(scene: Scene, options: LeavesOptions) {
@@ -73,7 +84,12 @@ export class Leaves {
 
   /** The leaves alive at the moment. */
   get alive(): number {
-    return [...this.#live, ...this.#retired].reduce((sum, emitter) => sum + emitter.alive, 0);
+    return [...this.#live, ...this.#retired.flat()].reduce((sum, emitter) => sum + emitter.alive, 0);
+  }
+
+  /** The sets of emitters alive: the live one and those flying out, at most `MAX_RETIRED + 1`. */
+  get sets(): number {
+    return (this.#live.length > 0 ? 1 : 0) + this.#retired.length;
   }
 
   update(cameraPosition: Vector3, wind: Wind, deltaSeconds: number, camera: Camera): void {
@@ -91,11 +107,10 @@ export class Leaves {
     );
     const dt = Math.min(deltaSeconds, MAX_STEP);
     for (const emitter of this.#live) emitter.step(dt, camera);
-    this.#retired = this.#retired.filter((emitter) => {
-      emitter.step(dt, camera);
-      if (emitter.alive > 0) return true;
-      emitter.removeFromParent();
-      emitter.dispose();
+    this.#retired = this.#retired.filter((set) => {
+      for (const emitter of set) emitter.step(dt, camera);
+      if (set.some((emitter) => emitter.alive > 0)) return true;
+      free(set);
       return false;
     });
   }
@@ -118,15 +133,17 @@ export class Leaves {
 
   #retire(): void {
     for (const emitter of this.#live) emitter.hold(false);
-    this.#retired.push(...this.#live);
+    if (this.#live.length === 0) return;
+    this.#retired.push(this.#live);
     this.#live = [];
+    // sweeping the slider must not stack sets, 12 draws each: the oldest goes at once
+    while (this.#retired.length > MAX_RETIRED) free(this.#retired.shift()!);
   }
 
   dispose(): void {
-    for (const emitter of [...this.#live, ...this.#retired]) {
-      emitter.removeFromParent();
-      emitter.dispose();
-    }
-    this.#live = this.#retired = [];
+    free(this.#live);
+    for (const set of this.#retired) free(set);
+    this.#live = [];
+    this.#retired = [];
   }
 }

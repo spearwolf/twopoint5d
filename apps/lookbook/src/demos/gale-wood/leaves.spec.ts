@@ -1,6 +1,7 @@
-import {capacityOf} from '@spearwolf/twopoint5d';
+import {capacityOf, TextureAtlas, TextureCoords} from '@spearwolf/twopoint5d';
+import {PerspectiveCamera, Scene, Texture, Vector3} from 'three/webgpu';
 import {describe, expect, it} from 'vitest';
-import {FRAMES, leafDef} from './Leaves';
+import {FRAMES, Leaves, leafDef} from './Leaves';
 import {windAt} from './wind';
 
 describe('leafDef', () => {
@@ -42,5 +43,36 @@ describe('leafDef', () => {
   it('draws a blossom smaller than a leaf', () => {
     const size = (frame: string) => leafDef(windAt(0.5), frame).size as readonly [number, number];
     expect(size('leaf-10')[1]).toBeLessThan(size('leaf-0')[1]);
+  });
+});
+
+describe('Leaves', () => {
+  const atlas = new TextureAtlas<unknown>();
+  const root = new TextureCoords(0, 0, 512, 512);
+  for (const [i, frame] of FRAMES.entries()) atlas.add(frame, new TextureCoords(root, i * 16, 0, 16, 16));
+  const wind = (strength: number) => windAt(strength);
+
+  it('retires the set of an old wind, and never keeps more than the cap of sets', () => {
+    const scene = new Scene();
+    const leaves = new Leaves(scene, {atlas, texture: new Texture()});
+    const camera = new PerspectiveCamera();
+    const position = new Vector3();
+    // a storm has leaves in the air after a second, so the set of it flies out when the wind drops
+    for (let i = 0; i < 10; i++) leaves.update(position, wind(1), 0.1, camera);
+    expect(leaves.sets).toBe(1);
+    leaves.update(position, wind(0), 0.1, camera);
+    expect(leaves.sets).toBe(2);
+    // sweeping the slider: each step is a rebuild, and the oldest sets are let go of at once
+    // every change of the wind retires a set that still flies
+    let most = 0;
+    for (const strength of [1, 0.5, 0.2, 1, 0.5, 0.2, 1, 0.5, 0.2]) {
+      for (let i = 0; i < 20; i++) leaves.update(position, wind(strength), 0.1, camera);
+      most = Math.max(most, leaves.sets);
+      expect(leaves.sets).toBeLessThanOrEqual(3);
+    }
+    expect(most).toBe(3);
+    leaves.dispose();
+    expect(leaves.sets).toBe(0);
+    expect(scene.children).toHaveLength(0);
   });
 });
