@@ -1,0 +1,559 @@
+import {
+  defineMeshKind,
+  defineSprite,
+  Dissolve,
+  FeatureMeshes,
+  FeatureSprites,
+  FeatureSpritesMaterial,
+  gridBase,
+  ImpostorColor,
+  ImpostorHull,
+  ImpostorPlacement,
+  ImpostorScale,
+  type ImpostorSheet,
+  ImpostorSurface,
+  ImpostorView,
+  impostorLight,
+  InstancePosition,
+  InstanceScale,
+  type MeshInstanceOf,
+  type MeshKindApiOf,
+  type SpriteKindApiOf,
+  type SpriteOf,
+  Visible,
+  wave,
+  Yaw,
+} from '@spearwolf/twopoint5d';
+import {
+  equirectUV,
+  mul,
+  normalize,
+  normalWorld,
+  positionLocal,
+  positionWorld,
+  texture,
+  uniform,
+  vec3,
+  vec4,
+  vertexColor,
+} from 'three/tsl';
+import {
+  BackSide,
+  type BufferAttribute,
+  type BufferGeometry,
+  Color,
+  Fog,
+  Group,
+  type Material,
+  Matrix4,
+  Mesh,
+  MeshBasicNodeMaterial,
+  type Node,
+  type Object3D,
+  PlaneGeometry,
+  RepeatWrapping,
+  type Scene,
+  Sphere,
+  SphereGeometry,
+  SRGBColorSpace,
+  type Texture,
+  Vector3,
+  type WebGPURenderer,
+} from 'three/webgpu';
+import {NearPalms, type PalmSphere, sphereAround} from '~demos/palm-grove/nearPalms';
+import type {TreePlace} from './plant';
+import type {Wind} from './wind';
+import {woodShade} from './woodShade';
+
+/** the height of each tree in metres, in the order of `TREE_NAMES` (`## gale-wood` in `assets-src/README.md`) */
+export const TREE_HEIGHTS = [8.7, 5.8, 7.8, 11.7] as const;
+
+/** the most trees drawn as models at a time */
+export const MESH_LIMIT = 120;
+
+/** the direction the wind blows on the ground, `(x, z)` */
+export const WIND_DIRECTION = [0.8, 0.6] as const;
+
+/** the colour the depth fades into: the blue-violet haze of the far hills on the horizon row of `sky.webp` */
+export const HAZE = new Color('#6e687f');
+
+/** the side of a chunk of sprites, in metres */
+const CHUNK_SIZE = 120;
+
+/** the largest scale of a tree, see `scatterPalms()` */
+const LARGEST = 1.2;
+
+/** metres of forest floor per tile of `ground.webp` */
+const GROUND_TILE = 6;
+
+/** how long the old forest takes to dissolve out, and the new one to grow in, in seconds */
+const LEAVE_SECONDS = 0.8;
+const GROW_SECONDS = 1.5;
+
+/** the share of a phase one tree takes to dissolve; the rest is its wait, by its distance to the camera */
+const OWN_SHARE = 0.5;
+
+/** the trees this far from the camera and farther wait the longest */
+const STAGGER_REACH = 160;
+
+/** cells of the dissolve noise per metre of a model; a sprite takes as many across its quad, which is two radii wide */
+const NOISE_PER_METRE = 1.2;
+
+const SWAY = wave({weight: 'height', axis: 'wind'});
+
+/** An impostor tree lit by the light of the wood, swayed by the wind, planted by dissolving, hidden where its model takes over. */
+const TreeSprite = defineSprite({
+  base: gridBase({columns: 1, rows: 8}),
+  features: [
+    InstancePosition,
+    Yaw,
+    ImpostorScale,
+    ImpostorView,
+    ImpostorHull,
+    ImpostorSurface,
+    ImpostorPlacement,
+    ImpostorColor,
+    impostorLight({shade: woodShade}),
+    SWAY,
+    Dissolve,
+    Visible,
+  ],
+});
+
+/** The model of the same tree, swayed and dissolved by the same features as its sprite. */
+const TreeMesh = defineMeshKind({features: [InstancePosition, Yaw, InstanceScale, SWAY, Dissolve]});
+
+type TreeSprites = FeatureSprites<SpriteKindApiOf<typeof TreeSprite>>;
+type TreeMaterial = FeatureSpritesMaterial<SpriteKindApiOf<typeof TreeSprite>>;
+type TreeMeshes = FeatureMeshes<MeshKindApiOf<typeof TreeMesh>>;
+
+/** The trunk of a tree as an upright cylinder, for what must not see through it. */
+export interface Trunk {
+  x: number;
+  z: number;
+  radius: number;
+  height: number;
+}
+
+/** A tree as the page draws it: as a sprite in its chunk, or as a model near the camera. */
+interface Tree {
+  readonly place: TreePlace;
+  readonly chunk: TreeSprites;
+  readonly sprite: SpriteOf<typeof TreeSprite>;
+}
+
+/** A dissolve running over the whole forest: out, or in. */
+interface Phase {
+  readonly leaving: boolean;
+  readonly seconds: number;
+  /** the time it started at, taken at the first update after it was asked for */
+  start?: number;
+  /** each tree's dissolve when it started */
+  from?: Float32Array;
+  /** each tree's wait, by its distance to the camera */
+  wait?: Float32Array;
+}
+
+/** The trees of one planting: the places, the chunks of sprites, which trees are models now, and how far each is dissolved. */
+interface Planting {
+  readonly places: readonly TreePlace[];
+  readonly spheres: readonly PalmSphere[];
+  readonly near: NearPalms;
+  readonly chunks: TreeSprites[];
+  readonly trees: Tree[];
+  /** the model instance of each tree drawn as a model now, by its index in `places` */
+  readonly instances: Map<number, MeshInstanceOf<typeof TreeMesh>>;
+  readonly dissolve: Float32Array;
+  phase: Phase | undefined;
+}
+
+export interface ForestAssets {
+  /** the four trees out of `trees.glb`, in the order of `TREE_NAMES` */
+  trees: readonly Object3D[];
+  ground: Texture;
+  sky: Texture;
+}
+
+/** Puts a sprite or a model instance where `place` says: the same position, yaw and scale into both. */
+const stand = (
+  tree: {setPosition(x: number, y: number, z: number): void; yaw: number; scale: number},
+  {x, z, yaw, scale}: TreePlace,
+): void => {
+  tree.setPosition(x, 0, z);
+  tree.yaw = yaw;
+  tree.scale = scale;
+};
+
+const UP = new Vector3(0, 1, 0);
+
+/**
+ * The trunk of a tree in its own space, measured from the vertices of its bark: the axis and radius of
+ * the bark below 1.5 m, and the highest bark within twice that radius of the axis, so that branches
+ * reaching out do not make the cylinder taller.
+ */
+function trunkOf(tree: Object3D): Trunk {
+  tree.updateMatrixWorld(true);
+  const toTree = new Matrix4().copy(tree.matrixWorld).invert();
+  const points: Vector3[] = [];
+  tree.traverse((part) => {
+    if (!(part instanceof Mesh) || (part.material as Material).name !== 'bark') return;
+    const toLocal = new Matrix4().multiplyMatrices(toTree, part.matrixWorld);
+    const position = (part.geometry as BufferGeometry).getAttribute('position') as BufferAttribute;
+    for (let i = 0; i < position.count; i++) points.push(new Vector3().fromBufferAttribute(position, i).applyMatrix4(toLocal));
+  });
+  const low = points.filter(({y}) => y < 1.5);
+  if (low.length === 0) return {x: 0, z: 0, radius: 0.3, height: 2};
+  const x = low.reduce((sum, p) => sum + p.x, 0) / low.length;
+  const z = low.reduce((sum, p) => sum + p.z, 0) / low.length;
+  const radius = low.reduce((sum, p) => sum + Math.hypot(p.x - x, p.z - z), 0) / low.length;
+  const height = Math.max(...points.filter((p) => Math.hypot(p.x - x, p.z - z) < 2 * radius).map(({y}) => y));
+  return {x, z, radius, height};
+}
+
+/**
+ * The forest of the wood: the trees as impostors in chunks of one `FeatureSprites` per species and
+ * square, the trees near the camera as models in one `FeatureMeshes` per species, the forest floor, the
+ * sky and the haze. Everything is lit by `woodShade` and swayed by one wind. The trees are planted by
+ * {@link plant} and {@link replant}, growing in by dissolving; the world stays.
+ */
+export class Forest {
+  /** the direction towards the sun, for every model lit by `woodShade` */
+  readonly #sun = uniform(new Vector3(0, 1, 0));
+  readonly #scene: Scene;
+  readonly #group = new Group();
+  readonly #nearTrees: TreeMeshes[];
+  /** the trunk of each species in its own space */
+  readonly #trunks: Trunk[];
+  readonly #sky: Mesh;
+  readonly #materials: Material[] = [];
+  readonly #geometries: BufferGeometry[] = [];
+  readonly #dirtyChunks = new Set<TreeSprites>();
+  #sheets: readonly ImpostorSheet[] = [];
+  /** the material of each species' sprites, built from its sheet */
+  #looks: TreeMaterial[] = [];
+  #planting: Planting | undefined;
+  /** the places to plant once the forest of now has dissolved out */
+  #pending: readonly TreePlace[] | undefined;
+  #towardsSun = new Vector3(0, 1, 0);
+
+  constructor(scene: Scene, {trees, ground, sky}: ForestAssets) {
+    this.#scene = scene;
+    scene.add(this.#group);
+
+    // --- the models near the camera, at most MESH_LIMIT of each species -----------------------------
+    this.#trunks = trees.map(trunkOf);
+    this.#nearTrees = trees.map((tree, species) => {
+      const meshes: TreeMeshes = new FeatureMeshes(TreeMesh, {parts: tree, capacity: MESH_LIMIT});
+      // one per part, in the order FeatureMeshes takes its parts in
+      const lit: Material[] = [];
+      tree.traverseVisible((part) => {
+        if (!(part instanceof Mesh)) return;
+        const source = part.material as Material & {map: Texture};
+        lit.push(this.#lit(source, source.map));
+      });
+      meshes.setMaterials(lit);
+      // the top of each tree sways by the full amplitude of the wind and no part of it farther
+      meshes.setUniform('waveHeight', TREE_HEIGHTS[species]!);
+      meshes.setUniform('dissolveScale', NOISE_PER_METRE);
+      meshes.setUniform('windDirection', ...WIND_DIRECTION);
+      // the page gives each part a sphere around the near trees in #handOver(); nothing is drawn before
+      for (const mesh of meshes.meshes) mesh.frustumCulled = true;
+      this.#group.add(meshes);
+      return meshes;
+    });
+
+    // --- the world: ground, sky, haze ---------------------------------------------------------------
+    ground.colorSpace = SRGBColorSpace;
+    ground.wrapS = ground.wrapT = RepeatWrapping;
+    ground.anisotropy = 16;
+    const floor = this.#own(new MeshBasicNodeMaterial());
+    const earth = texture(ground, mul(positionWorld.xz, 1 / GROUND_TILE)).rgb as unknown as Node<'vec3'>;
+    floor.colorNode = vec4(woodShade(earth, vec3(0, 1, 0) as unknown as Node<'vec3'>, this.#sun), 1);
+    const plane = new Mesh(this.#ownGeometry(new PlaneGeometry(6000, 6000).rotateX(-Math.PI / 2)), floor);
+
+    sky.colorSpace = SRGBColorSpace;
+    const dome = this.#own(new MeshBasicNodeMaterial({side: BackSide, depthWrite: false, fog: false}));
+    dome.colorNode = texture(sky, equirectUV(normalize(positionLocal)));
+    this.#sky = new Mesh(this.#ownGeometry(new SphereGeometry(1500, 64, 32)), dome);
+    this.#sky.renderOrder = -1;
+
+    this.#group.add(plane, this.#sky);
+    scene.fog = new Fog(HAZE, 80, 700);
+  }
+
+  /**
+   * Plants the trees at `places`, each of the species of its sheet in `sheets` (in the order of
+   * `TREE_NAMES`), in place of the trees before, at once; they grow in by dissolving. The sheets stay the
+   * caller's and are drawn until the next `plant()` or {@link dispose}.
+   */
+  plant(places: readonly TreePlace[], sheets: readonly ImpostorSheet[]): void {
+    this.#uproot();
+    this.#pending = undefined;
+    for (const look of this.#looks) look.dispose();
+    this.#sheets = sheets;
+    this.#looks = sheets.map((sheet, species) => {
+      const look = new FeatureSpritesMaterial(TreeSprite, {...sheet.options});
+      look.setUniform('waveHeight', TREE_HEIGHTS[species]!);
+      // the quad of a sprite is a unit across and covers two radii of the tree: the same grain as on the model
+      look.setUniform('dissolveScale', NOISE_PER_METRE * 2 * sheet.radius);
+      look.setUniform('windDirection', ...WIND_DIRECTION);
+      return look;
+    });
+    this.#applySun();
+    this.#build(places);
+  }
+
+  /**
+   * Plants the trees at `places` with the sheets of the last {@link plant}: the forest of now dissolves
+   * out over 0.8 s, then the new one grows in over 1.5 s, both staggered by the distance to the camera.
+   * Asked again before the new one stands, the last places asked for win; a forest that was growing in
+   * dissolves out from where it got to.
+   */
+  replant(places: readonly TreePlace[]): void {
+    if (this.#sheets.length === 0) throw new Error('Forest: replant() needs the sheets of a plant() first');
+    this.#pending = places;
+    const planting = this.#planting;
+    if (planting === undefined) {
+      this.#pending = undefined;
+      this.#build(places);
+    } else if (!planting.phase?.leaving) {
+      planting.phase = {leaving: true, seconds: LEAVE_SECONDS};
+    }
+  }
+
+  /** whether the forest stands whole: no dissolve runs and no planting waits */
+  get settled(): boolean {
+    return this.#pending === undefined && this.#planting?.phase === undefined;
+  }
+
+  /** the places of the trees planted now */
+  get places(): readonly TreePlace[] {
+    return this.#planting?.places ?? [];
+  }
+
+  /** how many trees are drawn as models now */
+  get meshCount(): number {
+    return this.#planting?.near.near.size ?? 0;
+  }
+
+  /** the trunks of the trees drawn as models now, as upright cylinders where they stand */
+  get trunks(): readonly Trunk[] {
+    const planting = this.#planting;
+    if (planting === undefined) return [];
+    return [...planting.near.near].map((index) => {
+      const {x, z, yaw, scale, species} = planting.places[index]!;
+      const trunk = this.#trunks[species]!;
+      const axis = new Vector3(trunk.x, 0, trunk.z).applyAxisAngle(UP, yaw).multiplyScalar(scale);
+      return {x: x + axis.x, z: z + axis.z, radius: trunk.radius * scale, height: trunk.height * scale};
+    });
+  }
+
+  /**
+   * Puts the sun at `elevation` above the horizon and `azimuth` from +x towards +z, both in radians: the
+   * light of the sprites, the models and the ground, and the glow of the sky.
+   */
+  setSun(elevation: number, azimuth: number): void {
+    this.#towardsSun.set(Math.cos(azimuth) * Math.cos(elevation), Math.sin(elevation), Math.sin(azimuth) * Math.cos(elevation));
+    this.#sun.value.copy(this.#towardsSun);
+    this.#applySun();
+    // the glow of sky.webp lies towards +x of the dome
+    this.#sky.rotation.y = -azimuth;
+  }
+
+  #applySun(): void {
+    const {x, y, z} = this.#towardsSun;
+    for (const look of this.#looks) look.setUniform('impostorSun', x, y, z, 0);
+  }
+
+  /**
+   * Sways the trees in `wind`, hands the trees nearer than `reach` radii to the camera over to the models
+   * — none for a reach of 0 — and moves the dissolve of a planting on. Called before every frame, `time`
+   * in seconds.
+   */
+  update(_renderer: WebGPURenderer, camera: Vector3, reach: number, time: number, wind: Wind): void {
+    this.#sky.position.copy(camera);
+    for (const target of [...this.#looks, ...this.#nearTrees]) {
+      target.setUniform('time', time);
+      target.setUniform('waveAmplitude', wind.treeAmplitude);
+      target.setUniform('waveFrequency', wind.frequency);
+      target.setUniform('waveSpeed', wind.speed);
+    }
+
+    let planting = this.#planting;
+    // taken before the dissolve moves on, so that the frame a phase ends in uploads its last values too
+    const animating = planting?.phase !== undefined;
+    if (planting?.phase && this.#dissolve(planting, camera, time)) {
+      // the old forest is gone: the new one is planted and starts to grow in with the next frame
+      this.#uproot();
+      const places = this.#pending;
+      this.#pending = undefined;
+      planting = places === undefined ? undefined : this.#build(places);
+    }
+    if (planting === undefined) return;
+
+    const handOver = planting.near.update(camera, reach);
+    if (handOver) this.#handOver(planting);
+    if (animating) {
+      for (const chunk of planting.chunks) chunk.update();
+    } else {
+      for (const chunk of this.#dirtyChunks) chunk.update();
+    }
+    this.#dirtyChunks.clear();
+    if (handOver || animating) for (const meshes of this.#nearTrees) meshes.update();
+  }
+
+  /** Moves the dissolve of each tree on and writes it into sprite and model; answers whether a forest dissolving out is gone. */
+  #dissolve(planting: Planting, camera: Vector3, time: number): boolean {
+    const phase = planting.phase!;
+    const {dissolve, places, trees, instances} = planting;
+    if (phase.start === undefined) {
+      phase.start = time;
+      phase.from = dissolve.slice();
+      phase.wait = Float32Array.from(
+        places,
+        ({x, z}) => (1 - OWN_SHARE) * phase.seconds * Math.min(1, Math.hypot(x - camera.x, z - camera.z) / STAGGER_REACH),
+      );
+    }
+    const elapsed = time - phase.start;
+    const own = OWN_SHARE * phase.seconds;
+    for (let i = 0; i < dissolve.length; i++) {
+      const progress = Math.min(Math.max((elapsed - phase.wait![i]!) / own, 0), 1);
+      const from = phase.from![i]!;
+      dissolve[i] = phase.leaving ? from + (1 - from) * progress : from * (1 - progress);
+      trees[i]!.sprite.dissolve = dissolve[i]!;
+    }
+    for (const [index, instance] of instances) instance.dissolve = dissolve[index]!;
+    if (elapsed < phase.seconds) return false;
+    planting.phase = undefined;
+    return phase.leaving;
+  }
+
+  /** Builds the chunks of a planting, every tree dissolved, ready to grow in. */
+  #build(places: readonly TreePlace[]): Planting {
+    const spheres = places.map(({x, z, yaw, scale, species}) => {
+      const {center, radius} = this.#sheets[species]!;
+      const middle = new Vector3().copy(center).applyAxisAngle(UP, yaw).multiplyScalar(scale);
+      return {x: x + middle.x, y: middle.y, z: z + middle.z, radius: radius * scale};
+    });
+    // kept before anything is built, so that what was built before a throw goes with the next uproot
+    const planting: Planting = {
+      places,
+      spheres,
+      near: new NearPalms(spheres, MESH_LIMIT),
+      chunks: [],
+      trees: [],
+      instances: new Map(),
+      dissolve: new Float32Array(places.length).fill(1),
+      phase: {leaving: false, seconds: GROW_SECONDS},
+    };
+    this.#planting = planting;
+
+    const squares = new Map<string, TreePlace[]>();
+    for (const place of places) {
+      const key = `${Math.floor(place.x / CHUNK_SIZE)},${Math.floor(place.z / CHUNK_SIZE)},${place.species}`;
+      squares.get(key)?.push(place) ?? squares.set(key, [place]);
+    }
+    const reach = this.#sheets.map((sheet) => LARGEST * (sheet.center.length() + sheet.radius));
+    const treeOf = new Map<TreePlace, Tree>();
+    for (const square of squares.values()) {
+      const species = square[0]!.species;
+      const chunk: TreeSprites = new FeatureSprites(TreeSprite, {
+        capacity: square.length,
+        material: this.#looks[species]!,
+        attributeUsage: {static: ['position']},
+      });
+      planting.chunks.push(chunk);
+      for (const place of square) {
+        const sprite = chunk.createSprite()!;
+        stand(sprite, place);
+        sprite.dissolve = 1;
+        treeOf.set(place, {place, chunk, sprite});
+      }
+      chunk.update();
+      // what three.js tests against the view: the feet of the trees and the reach of the largest
+      const sphere = new Sphere().setFromPoints(square.map(({x, z}) => new Vector3(x, 0, z)));
+      sphere.radius += reach[species]!;
+      chunk.geometry!.boundingSphere = sphere;
+      chunk.frustumCulled = true;
+      this.#group.add(chunk);
+    }
+    planting.trees.push(...places.map((place) => treeOf.get(place)!));
+    return planting;
+  }
+
+  /** Takes the trees of now away, their chunks and their model instances. */
+  #uproot(): void {
+    const planting = this.#planting;
+    if (planting === undefined) return;
+    this.#planting = undefined;
+    this.#dirtyChunks.clear();
+    for (const chunk of planting.chunks) {
+      chunk.removeFromParent();
+      chunk.dispose();
+    }
+    for (const [index, instance] of planting.instances) this.#nearTrees[planting.places[index]!.species]!.freeInstance(instance);
+    planting.instances.clear();
+    for (const meshes of this.#nearTrees) meshes.update();
+  }
+
+  #handOver({near, trees, places, spheres, instances, dissolve}: Planting): void {
+    for (const index of near.left) {
+      this.#nearTrees[places[index]!.species]!.freeInstance(instances.get(index)!);
+      instances.delete(index);
+      this.#show(trees[index]!, 1);
+    }
+    for (const index of near.entered) {
+      const place = places[index]!;
+      // never undefined: NearPalms picks at most MESH_LIMIT trees in all, freed instances went first, and
+      // each species holds MESH_LIMIT
+      const instance = this.#nearTrees[place.species]!.createInstance()!;
+      stand(instance, place);
+      instance.dissolve = dissolve[index]!;
+      instances.set(index, instance);
+      this.#show(trees[index]!, 0);
+    }
+    this.#nearTrees.forEach((meshes, species) => {
+      const indices = [...near.near].filter((index) => places[index]!.species === species);
+      const sphere = sphereAround(spheres, indices, new Sphere());
+      for (const {geometry} of meshes.meshes) (geometry.boundingSphere ??= new Sphere()).copy(sphere);
+    });
+  }
+
+  #show({chunk, sprite}: Tree, visible: 0 | 1): void {
+    sprite.visible = visible;
+    chunk.spritePool!.touchVO(sprite, 'visible');
+    this.#dirtyChunks.add(chunk);
+  }
+
+  /** A material of the glb, lit by `woodShade`: its map times the vertex colour, alpha test and sides kept. */
+  #lit(source: Material, map: Texture): MeshBasicNodeMaterial {
+    const material = this.#own(new MeshBasicNodeMaterial({side: source.side, alphaTest: source.alphaTest}));
+    const texel = texture(map);
+    const albedo = mul(texel.rgb, vertexColor().rgb) as unknown as Node<'vec3'>;
+    material.colorNode = vec4(woodShade(albedo, normalWorld as unknown as Node<'vec3'>, this.#sun), texel.a);
+    return material;
+  }
+
+  #own<M extends Material>(material: M): M {
+    this.#materials.push(material);
+    return material;
+  }
+
+  #ownGeometry<G extends BufferGeometry>(geometry: G): G {
+    this.#geometries.push(geometry);
+    return geometry;
+  }
+
+  /** Releases what the forest built; the sheets, the glb and the textures stay the caller's. */
+  dispose(): void {
+    this.#uproot();
+    this.#pending = undefined;
+    this.#group.removeFromParent();
+    this.#scene.fog = null;
+    for (const look of this.#looks) look.dispose();
+    this.#looks = [];
+    for (const meshes of this.#nearTrees) meshes.dispose();
+    for (const material of this.#materials) material.dispose();
+    for (const geometry of this.#geometries) geometry.dispose();
+  }
+}

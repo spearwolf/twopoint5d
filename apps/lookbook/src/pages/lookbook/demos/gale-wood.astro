@@ -1,0 +1,290 @@
+---
+import Layout from '~layouts/VanillaDemo.astro';
+import {description, title} from './_gale-wood.json';
+---
+
+<Layout title={title} description={description} fullscreenCanvas>
+  <demo-ui>
+    <p class="status fixed" data-status role="status">planting the wood …</p>
+    <div class="hud fixed bottom-4 left-4">
+      <p class="numbers" data-numbers aria-live="off"></p>
+      <p class="help">drag: turn · wheel: nearer · right drag: move</p>
+    </div>
+  </demo-ui>
+</Layout>
+
+<style>
+  body {
+    background: #6e687f;
+    color: #3b2a3f;
+  }
+  canvas {
+    touch-action: none;
+  }
+  .status,
+  .hud p {
+    font-family: monospace;
+    padding: 0.3em 0.6em;
+    color: #f8e8d4;
+    background: rgba(59 42 63 / 72%);
+    border-radius: 4px;
+    pointer-events: none;
+  }
+  .status {
+    font-size: 95%;
+    top: calc(var(--demo-nav-bar-height) + 1rem);
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  .status[hidden] {
+    display: none;
+  }
+  .hud {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.3rem;
+    max-width: calc(100vw - 2rem);
+    pointer-events: none;
+  }
+  .hud p {
+    margin: 0;
+    font-size: 80%;
+  }
+  .numbers:empty {
+    display: none;
+  }
+</style>
+
+<script>
+  import {on, Priority} from '@spearwolf/eventize';
+  import {
+    bakeImpostor,
+    CameraProjection,
+    Display,
+    type ImpostorSheet,
+    OnDisplayRenderFrame,
+    Stage2D,
+    StageRenderer,
+  } from '@spearwolf/twopoint5d';
+  import GUI from 'lil-gui';
+  import {type GLTF, GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+  import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
+  import {
+    type BufferGeometry,
+    type Material,
+    MathUtils,
+    Mesh,
+    PerspectiveCamera,
+    type Texture,
+    TextureLoader,
+  } from 'three/webgpu';
+  import {Forest, HAZE} from '~demos/gale-wood/Forest';
+  import {plantForest, TREE_NAMES} from '~demos/gale-wood/plant';
+  import {windAt} from '~demos/gale-wood/wind';
+  import {meshDistance} from '~demos/palm-grove/nearPalms';
+  import assetsUrl from '~demos/utils/assetsUrl';
+  import {onDemoInit} from '~demos/utils/demoInit';
+  import {DemoParts} from '~demos/utils/demoParts';
+  import {deferPreview} from '~demos/utils/demoPreview';
+  import {getDemoUi} from '~demos/utils/demoUi';
+  import {getFullscreenCanvas} from '~demos/utils/fullscreenCanvas';
+
+  /** how many trees the wood has */
+  const TREES = 4000;
+  /** the least distance between two trees */
+  const MIN_DISTANCE = 6;
+  /** the open ground the camera starts in */
+  const CLEARING = {x: 0, z: 0, r: 16};
+  /** the golden hour: the sun low, from the south-west of the clearing */
+  const SUN_ELEVATION = MathUtils.degToRad(14);
+  const SUN_AZIMUTH = MathUtils.degToRad(-35);
+  /** the wind at the start, from a breeze (0) to a storm (1) */
+  const WIND = 0.35;
+  /** the sheets of the trees: 12 × 12 views of 128 texels */
+  const VIEWS = 12;
+  const CELL_SIZE = 128;
+  /** a texel of a sheet may cover this many device pixels before the model takes over */
+  const ZOOM = 1.5;
+  /** how fast the camera goes round the clearing, in turns a minute */
+  const TURNS_A_MINUTE = 0.6;
+  /** how often the line of numbers is written, in seconds */
+  const REPORT_EVERY = 0.25;
+  const SEED = 20261218;
+
+  const preview = deferPreview();
+  const canvas = getFullscreenCanvas();
+  const display = new Display(canvas);
+  const status = document.querySelector<HTMLElement>('[data-status]')!;
+  const numbers = document.querySelector<HTMLElement>('[data-numbers]')!;
+
+  // authored for 16:9; a narrow screen keeps the height of the frame and cuts its sides
+  const camera = new PerspectiveCamera(50, 16 / 9, 0.3, 4000);
+  const stage = new Stage2D(new CameraProjection(camera, {fit: 'cover'}));
+  const stageRenderer = new StageRenderer(display).setClearColor(HAZE).add(stage);
+  display.onDispose(() => {
+    stageRenderer.dispose();
+    stage.dispose();
+  });
+
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  let reduceMotion = motion.matches;
+
+  /** Loads `file` of the demo's assets; a failure names the file. */
+  function load<T>(file: string, loader: {loadAsync(url: string): Promise<T>}): Promise<T> {
+    return loader.loadAsync(assetsUrl(`gale-wood/${file}`)).catch((error: unknown) => {
+      throw new Error(`could not load ${file}`, {cause: error});
+    });
+  }
+
+  onDemoInit(display, 'gale-wood', async ({renderer}) => {
+    let failed = false;
+    try {
+      const textures = new TextureLoader();
+      const [trees, ground, sky] = await Promise.all([
+        load<GLTF>('trees.glb', new GLTFLoader()),
+        load<Texture>('ground.webp', textures),
+        load<Texture>('sky.webp', textures),
+      ]);
+      const geometries = new Set<BufferGeometry>();
+      const materials = new Set<Material>();
+      trees.scene.traverse((object) => {
+        if (!(object instanceof Mesh)) return;
+        geometries.add(object.geometry);
+        for (const material of [object.material].flat()) materials.add(material);
+      });
+      const freeAssets = () => {
+        for (const geometry of geometries) geometry.dispose();
+        for (const material of materials) {
+          (material as Material & {map?: Texture | null}).map?.dispose();
+          material.dispose();
+        }
+        ground.dispose();
+        sky.dispose();
+      };
+      if (display.isDisposed) {
+        freeAssets();
+        return;
+      }
+      const parts = new DemoParts(display);
+      parts.onDispose(freeAssets);
+
+      const treeNodes = TREE_NAMES.map((name) => {
+        const node = trees.scene.getObjectByName(name);
+        if (node === undefined) throw new Error(`trees.glb has no node named ${name}`);
+        return node;
+      });
+
+      // the sheets, one per species, baked one per frame behind the status line; released with the page
+      const sheets: ImpostorSheet[] = [];
+      parts.onDispose(() => {
+        for (const sheet of sheets) sheet.dispose();
+      });
+      for (const node of treeNodes) {
+        // a nextFrame() rejects on dispose
+        await display.nextFrame().catch(() => undefined);
+        if (display.isDisposed) return;
+        const sheet = await bakeImpostor(renderer, node, {views: VIEWS, cellSize: CELL_SIZE});
+        if (display.isDisposed) {
+          sheet.dispose();
+          return;
+        }
+        sheets.push(sheet);
+      }
+
+      const forest = parts.keep(new Forest(stage.scene, {trees: treeNodes, ground, sky}));
+      forest.setSun(SUN_ELEVATION, SUN_AZIMUTH);
+      let seed = SEED;
+      const placesOf = (seed: number) => plantForest({count: TREES, minDistance: MIN_DISTANCE, clearings: [CLEARING], seed});
+      forest.plant(placesOf(seed), sheets);
+      status.hidden = true;
+
+      const settings = {
+        wind: WIND,
+        replant: () => forest.replant(placesOf(++seed)),
+      };
+
+      // --- the panel ---------------------------------------------------------------------------------
+      const gui = new GUI({container: getDemoUi(), title: 'gale-wood'});
+      parts.onDispose(() => gui.destroy());
+      if (matchMedia('(max-width: 640px)').matches) gui.close();
+      gui.add(settings, 'wind', 0, 1, 0.01).name('wind: breeze → storm');
+      gui.add(settings, 'replant').name('replant');
+
+      // --- the camera ----------------------------------------------------------------------------------
+      // a slow round of the clearing, looking across it into the wood; a drag takes over and the round
+      // goes on from there. The camera modes of a fuller panel take the place of these controls.
+      const controls = new OrbitControls(camera, canvas);
+      parts.onDispose(() => controls.dispose());
+      controls.target.set(CLEARING.x, 3.2, CLEARING.z);
+      camera.position.set(CLEARING.x + 11, 2.4, CLEARING.z + 7);
+      controls.minDistance = 3;
+      controls.maxDistance = 500;
+      // a little above the horizon, to look up into the crowns; the floor below keeps the camera out of the ground
+      controls.maxPolarAngle = Math.PI / 2 + 0.15;
+      const moveWithMotion = () => {
+        controls.autoRotate = !reduceMotion;
+        // the glide after a drag is motion too
+        controls.enableDamping = !reduceMotion;
+      };
+      controls.autoRotateSpeed = TURNS_A_MINUTE * 2;
+      moveWithMotion();
+      const listeners = new AbortController();
+      parts.onDispose(() => listeners.abort());
+      motion.addEventListener(
+        'change',
+        () => {
+          reduceMotion = motion.matches;
+          moveWithMotion();
+        },
+        {signal: listeners.signal},
+      );
+
+      const reach = () => meshDistance({radius: 1, cellSize: CELL_SIZE, fov: camera.fov, height: canvas.height, zoom: ZOOM});
+
+      // --- the line of numbers -----------------------------------------------------------------------
+      let callsBefore = 0;
+      let trianglesBefore = 0;
+      let reportedAt = Number.NEGATIVE_INFINITY;
+
+      on(display, OnDisplayRenderFrame, Priority.High, ({now, deltaTime}) => {
+        controls.update(deltaTime);
+        camera.position.y = Math.max(camera.position.y, 1.2);
+        const wind = windAt(settings.wind);
+        // no sway where the visitor asked for less motion
+        if (reduceMotion) wind.treeAmplitude = 0;
+        forest.update(renderer, camera.position, reach(), now, wind);
+        callsBefore = renderer.info.render.drawCalls;
+        trianglesBefore = renderer.info.render.triangles;
+      });
+
+      // after the stage has drawn
+      on(display, OnDisplayRenderFrame, Priority.Low, ({now}) => {
+        if (now - reportedAt < REPORT_EVERY) return;
+        reportedAt = now;
+        const {drawCalls, triangles} = renderer.info.render;
+        numbers.textContent = `${forest.places.length} trees · ${forest.meshCount} as models · ${drawCalls - callsBefore} draws · ${((triangles - trianglesBefore) / 1000).toFixed(0)} k triangles`;
+      });
+
+      Object.assign(window, {display, renderer, forest, camera, controls, gui, settings});
+      // the picture of the card shows the wood grown in
+      const settle = () => {
+        if (display.isDisposed) return;
+        if (forest.settled) preview.ready(display);
+        else display.nextFrame().then(settle, () => undefined);
+      };
+      settle();
+    } catch (error) {
+      if (display.isDisposed) return;
+      failed = true;
+      // biome-ignore lint/suspicious/noConsole: a failure names its cause in the devtools, beside the status line
+      console.error('gale-wood: planting the wood failed', error);
+      status.textContent = error instanceof Error ? error.message : String(error);
+      status.hidden = false;
+    } finally {
+      if (!failed) status.hidden = true;
+    }
+  });
+
+  await display.start();
+</script>
