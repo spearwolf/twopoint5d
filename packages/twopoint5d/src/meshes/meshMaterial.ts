@@ -1,18 +1,16 @@
 import {createEffect, type Effect, SignalGroup} from '@spearwolf/signalize';
-import {attribute, Fn, normalLocal, output, positionLocal, tangentLocal, type texture} from 'three/tsl';
+import {attribute, Fn, normalLocal, positionLocal, property, tangentLocal} from 'three/tsl';
 import type {Material, Node, NodeBuilder, NodeMaterial} from 'three/webgpu';
 import type {SpriteResources} from '../sprites/FeatureSprites/SpriteResources.js';
 import type {SpriteFeature, SpriteShaderContext} from '../sprites/SpriteFeature.js';
-import {frameContextFor} from '../sprites/stageContext.js';
+import {frameContextFor, handTexturesToSamples, isStageActive, type KeptSample} from '../sprites/stageContext.js';
 import {describeValue} from '../utils/describeValue.js';
 import {expectDefined} from '../utils/expectDefined.js';
 import {checkMeshKind, type MeshKind} from './defineMeshKind.js';
 import {placeModelVertex, turnModelNormal} from './meshPlacement.js';
 import {toNodeMaterial} from './toNodeMaterial.js';
 
-type TextureNode = ReturnType<typeof texture>;
 type Scope = 'position' | 'color';
-const SCOPES: readonly Scope[] = ['position', 'color'];
 
 /** A node material {@link deriveMeshMaterial} made. @internal */
 export type FeatureMeshMaterial = NodeMaterial & {readonly isFeatureMeshMaterial: true};
@@ -34,12 +32,12 @@ const discardClear = /*@__PURE__*/ Fn(([color]: [Node<'vec4'>]) => {
 
 /**
  * The node material a part of a mesh kind is drawn with, derived from `source`, which stays as it is
- * (see `toNodeMaterial()`): `positionNode` the mesh stages over the built-in placement of the source's
- * `positionNode`, or of `positionLocal`; `outputNode` the colour stages over the source's `outputNode`,
- * or the lit `output`, fragments of an alpha of 0.001 or less discarded; the normal — and a tangent —
- * turned by the yaw of the placement. A feature whose textures are not all set drops out of the graphs
- * until they are, as on `FeatureSpritesMaterial`. `resources` and `resolveAttribute` — the geometry
- * name of an attribute of the kind — are the caller's; {@link disposeMeshMaterial} tears it down.
+ * (see `toNodeMaterial()`): `positionNode` the mesh stages over the built-in placement of
+ * `positionLocal`; the colour stages on the lit colour, before fog and premultiplied alpha, fragments
+ * of an alpha of 0.001 or less discarded; the normal — and a tangent — turned by the yaw of the
+ * placement. A feature whose textures are not all set drops out of the graphs until they are, as on
+ * `FeatureSpritesMaterial`. `resources` and `resolveAttribute` — the geometry name of an attribute of
+ * the kind — are the caller's; {@link disposeMeshMaterial} tears it down.
  * @internal
  *
  * @throws a `TypeError` for a kind that did not come from `defineMeshKind()` and for a source
@@ -58,22 +56,16 @@ export function deriveMeshMaterial(
   Object.defineProperty(material, 'isFeatureMeshMaterial', {value: true, enumerable: true});
 
   const {features, pipeline} = kind;
-  const samples: Record<Scope, {name: string; node: TextureNode}[]> = {position: [], color: []};
-  // a node of the caller's own is what the features build on
-  const basePosition = (material.positionNode as Node<'vec3'> | null) ?? positionLocal;
-  const baseOutput = (material.outputNode as Node<'vec4'> | null) ?? output;
+  const samples: Record<Scope, KeptSample[]> = {position: [], color: []};
+  // the lit colour as setupOutput() is handed it, a variable the colour graph is built over before
+  // there is a colour to read
+  const litColor = property('vec4', 'featureMeshLitColor') as unknown as Node<'vec4'>;
+  // the colour stages over litColor, with the discard; built by the colour effect
+  let colorNode: Node<'vec4'> | undefined;
 
   // an attribute of the built-in placement: the kind lists its feature, so the caller resolves it
   const placementAttribute = <T extends string>(name: string): Node<T> =>
     attribute<T>(expectDefined(resolveAttribute(name), `the geometry name of the attribute ${describeValue(name)}`));
-
-  // a tracked read: the graphs rebuild when the shape of a texture of the feature changes
-  const isActive = (feature: SpriteFeature): boolean => {
-    for (const textureName of Object.keys(feature.textures ?? {})) {
-      if (resources.shapeOf(textureName) === undefined) return false;
-    }
-    return true;
-  };
 
   const refuse = (feature: SpriteFeature, what: string) => () => {
     throw new Error(
@@ -103,14 +95,25 @@ export function deriveMeshMaterial(
     };
   }
 
+  // the lit colour is three's to make: the stages take it where setupOutput() is handed it, ahead of
+  // fog and premultiplied alpha. The colour graph lives beside the …Node properties three hashes into the
+  // key of a program, so the key carries it as well
+  const {setupOutput, customProgramCacheKey} = material;
+  material.setupOutput = (builder: NodeBuilder, outputNode: Node): Node => {
+    litColor.assign(outputNode);
+    return setupOutput.call(material, builder, expectDefined(colorNode, 'the colour graph'));
+  };
+  material.customProgramCacheKey = (): string =>
+    `${customProgramCacheKey.call(material)}|${expectDefined(colorNode, 'the colour graph').getCacheKey(true)}`;
+
   // an effect whose first run throws stays alive in the group it is attached to, so a throw releases the group
   try {
     const positionEffect = createEffect(
       () => {
         samples.position.length = 0;
-        let position = placeModelVertex(basePosition, features, placementAttribute);
+        let position = placeModelVertex(positionLocal, features, placementAttribute);
         for (const feature of pipeline.mesh) {
-          if (isActive(feature)) position = feature.mesh!.transform(position, stageContext(feature, 'position'));
+          if (isStageActive(resources, feature)) position = feature.mesh!.transform(position, stageContext(feature, 'position'));
         }
         material.positionNode = position;
         material.needsUpdate = true;
@@ -121,32 +124,17 @@ export function deriveMeshMaterial(
     const colorEffect = createEffect(
       () => {
         samples.color.length = 0;
-        let color = baseOutput;
+        let color = litColor;
         for (const feature of pipeline.color) {
-          if (isActive(feature)) color = feature.color!.transform(color, stageContext(feature, 'color'));
+          if (isStageActive(resources, feature)) color = feature.color!.transform(color, stageContext(feature, 'color'));
         }
-        material.outputNode = discardClear(color) as unknown as Node<'vec4'>;
+        colorNode = discardClear(color) as unknown as Node<'vec4'>;
         material.needsUpdate = true;
       },
       {attach: material},
     );
 
-    // three reads the value of a texture node at run time, so a texture of the same kind takes no
-    // rebuild; a change of the shape rebuilds the graphs above from the current texture as well
-    const textureValueEffect = createEffect(
-      () => {
-        for (const textureName of resources.textureNames) {
-          const value = resources.getTexture(textureName);
-          if (value == null) continue;
-          for (const scope of SCOPES) {
-            for (const sample of samples[scope]) {
-              if (sample.name === textureName) sample.node.value = value;
-            }
-          }
-        }
-      },
-      {attach: material},
-    );
+    const textureValueEffect = createEffect(() => handTexturesToSamples(resources, samples), {attach: material});
 
     effectsOf.set(material, [positionEffect, colorEffect, textureValueEffect]);
   } catch (error) {
@@ -159,8 +147,8 @@ export function deriveMeshMaterial(
 
 /**
  * Tears down the effects of a material {@link deriveMeshMaterial} made, then disposes it; the source
- * and the resources stay the caller's. `positionNode` and `outputNode` keep their last node. A second
- * call does nothing. @internal
+ * and the resources stay the caller's. `positionNode` and the colour graph keep their last node. A
+ * second call does nothing. @internal
  */
 export function disposeMeshMaterial(material: NodeMaterial): void {
   const effects = effectsOf.get(material);

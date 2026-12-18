@@ -8,7 +8,7 @@ import {
   SignalGroup,
   type SignalReader,
 } from '@spearwolf/signalize';
-import {add, attribute, float, materialOpacity, mrt, mul, sub, type texture, vec3, vec4} from 'three/tsl';
+import {add, attribute, float, materialOpacity, mrt, mul, sub, vec3, vec4} from 'three/tsl';
 import {type Node, type NodeBuilder, NodeMaterial, type NodeMaterialParameters, type Texture} from 'three/webgpu';
 import {describeValue} from '../../utils/describeValue.js';
 import {isRecord} from '../../utils/isRecord.js';
@@ -27,7 +27,7 @@ import {
   type SpriteUniformValue,
 } from '../SpriteFeature.js';
 import {buildSpritePipeline, type SpritePipeline} from '../spritePipeline.js';
-import {frameContextFor} from '../stageContext.js';
+import {frameContextFor, handTexturesToSamples, isStageActive, type KeptSample} from '../stageContext.js';
 import {SpriteResources, type SpriteUniformNode} from './SpriteResources.js';
 
 /**
@@ -62,11 +62,9 @@ export interface FeatureSpritesMaterialParameters extends Omit<NodeMaterialParam
   pass?: SpritePass;
 }
 
-type TextureNode = ReturnType<typeof texture>;
 type GraphScope = 'frame' | 'position' | 'color';
 // the graphs whose stages read ctx.uv
 type StageScope = 'position' | 'color';
-const SCOPES: readonly GraphScope[] = ['frame', 'position', 'color'];
 
 const WHERE = 'FeatureSpritesMaterial';
 
@@ -172,7 +170,7 @@ export class FeatureSpritesMaterial<Api extends object = object> extends NodeMat
   readonly #attributeNames: ReadonlySet<string>;
   readonly #ownsResources: boolean;
   readonly #placement: Signal<SpriteFeature>;
-  readonly #samples: Record<GraphScope, {name: string; node: TextureNode}[]> = {frame: [], position: [], color: []};
+  readonly #samples: Record<GraphScope, KeptSample[]> = {frame: [], position: [], color: []};
   // ctx.uv of the graph being built, built by the first stage that reads it
   readonly #uv: Record<StageScope, Node<'vec2'> | undefined> = {position: undefined, color: undefined};
   readonly #frame: SignalReader<SpriteFrameNodes>;
@@ -268,9 +266,12 @@ export class FeatureSpritesMaterial<Api extends object = object> extends NodeMat
           this.#samples.frame.length = 0;
           const feature = this.#pipeline.frame;
           let frame =
-            feature != null && this.#isActive(feature) ? feature.frame!(this.#frameContext(feature, 'frame')) : defaultFrame();
+            feature != null && isStageActive(this.resources, feature)
+              ? feature.frame!(this.#frameContext(feature, 'frame'))
+              : defaultFrame();
           for (const stage of this.#pipeline.frameStage) {
-            if (this.#isActive(stage)) frame = stage.frameStage!.transform(frame, this.#frameContext(stage, 'frame'));
+            if (isStageActive(this.resources, stage))
+              frame = stage.frameStage!.transform(frame, this.#frameContext(stage, 'frame'));
           }
           return frame;
         },
@@ -287,12 +288,12 @@ export class FeatureSpritesMaterial<Api extends object = object> extends NodeMat
           let position: Node<'vec3'> = attribute<'vec3'>('position');
           if (frame.trim != null) position = trimShift(position, attribute<'vec2'>('uv'), frame.trim);
           for (const feature of this.#pipeline.local) {
-            if (this.#isActive(feature))
+            if (isStageActive(this.resources, feature))
               position = feature.local!.transform(position, this.#shaderContext(feature, 'position', frame));
           }
           position = placementFeature.placement!(position, this.#shaderContext(placementFeature, 'position', frame));
           for (const feature of this.#pipeline.mesh) {
-            if (this.#isActive(feature))
+            if (isStageActive(this.resources, feature))
               position = feature.mesh!.transform(position, this.#shaderContext(feature, 'position', frame));
           }
 
@@ -310,22 +311,23 @@ export class FeatureSpritesMaterial<Api extends object = object> extends NodeMat
 
           const source = this.#pipeline.colorSource;
           let color =
-            source != null && this.#isActive(source)
+            source != null && isStageActive(this.resources, source)
               ? source.colorSource!(frame, this.#shaderContext(source, 'color', frame))
               : vec4(0.5, 0.5, 0.5, 1);
           // the color of the sprite itself, before the stages a pass recolors it with as a whole
           let ownColor: Node<'vec4'> | undefined;
           for (const feature of this.#pipeline.color) {
             if (ownColor === undefined && feature.color!.order >= ColorOrder.Pass) ownColor = color;
-            if (this.#isActive(feature)) color = feature.color!.transform(color, this.#shaderContext(feature, 'color', frame));
+            if (isStageActive(this.resources, feature))
+              color = feature.color!.transform(color, this.#shaderContext(feature, 'color', frame));
           }
 
           const emissionSource = this.#pipeline.emissionSource;
-          if (emissionSource != null && this.#isActive(emissionSource)) {
+          if (emissionSource != null && isStageActive(this.resources, emissionSource)) {
             ownColor ??= color;
             let emission = emissionSource.emissionSource!(frame, this.#emissionContext(emissionSource, frame, ownColor));
             for (const feature of this.#pipeline.emission) {
-              if (this.#isActive(feature))
+              if (isStageActive(this.resources, feature))
                 emission = feature.emission!.transform(emission, this.#emissionContext(feature, frame, ownColor));
             }
             // written straight, with the coverage beside it: the blending of the material weighs it
@@ -341,23 +343,8 @@ export class FeatureSpritesMaterial<Api extends object = object> extends NodeMat
         {attach: this},
       );
 
-      // three reads the value of a texture node at run time and binds a new texture on its own, so
-      // this takes no needsUpdate. On a change of the shape the graphs above build new nodes from the
-      // current texture as well; whichever runs first, both end with the new texture in every node
-      this.#textureValueEffect = createEffect(
-        () => {
-          for (const textureName of this.resources.textureNames) {
-            const value = this.resources.getTexture(textureName);
-            if (value == null) continue;
-            for (const scope of SCOPES) {
-              for (const sample of this.#samples[scope]) {
-                if (sample.name === textureName) sample.node.value = value;
-              }
-            }
-          }
-        },
-        {attach: this},
-      );
+      // takes no needsUpdate: three binds a texture of the same kind on its own
+      this.#textureValueEffect = createEffect(() => handTexturesToSamples(this.resources, this.#samples), {attach: this});
     } catch (error) {
       // the group goes first, the opposite of dispose(): an effect whose first run threw never
       // reached its field and is reachable only through the group, and it has to be gone before
@@ -366,14 +353,6 @@ export class FeatureSpritesMaterial<Api extends object = object> extends NodeMat
       if (this.#ownsResources) this.resources.dispose();
       throw error;
     }
-  }
-
-  // a tracked read: the graphs rebuild when the shape of a texture of the feature changes
-  #isActive(feature: SpriteFeature): boolean {
-    for (const textureName of Object.keys(feature.textures ?? {})) {
-      if (this.resources.shapeOf(textureName) === undefined) return false;
-    }
-    return true;
   }
 
   #frameContext(feature: SpriteFeature, scope: GraphScope): SpriteFrameContext {
@@ -408,7 +387,8 @@ export class FeatureSpritesMaterial<Api extends object = object> extends NodeMat
     if (uv == null) {
       uv = attribute<'vec2'>('uv');
       for (const feature of this.#pipeline.uv) {
-        if (this.#isActive(feature)) uv = feature.uv!.transform(uv, {...this.#frameContext(feature, scope), frame, uv});
+        if (isStageActive(this.resources, feature))
+          uv = feature.uv!.transform(uv, {...this.#frameContext(feature, scope), frame, uv});
       }
       this.#uv[scope] = uv;
     }

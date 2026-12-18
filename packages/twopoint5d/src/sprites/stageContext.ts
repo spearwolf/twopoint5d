@@ -6,6 +6,45 @@ import type {SpriteFeature, SpriteFrameContext} from './SpriteFeature.js';
 
 type TextureNode = ReturnType<typeof texture>;
 
+/** A texture node a graph keeps under the name of its texture, so the value effect can hand it a new texture. */
+export interface KeptSample {
+  readonly name: string;
+  readonly node: TextureNode;
+}
+
+/**
+ * Whether every texture `feature` declares is set — with `needsImage`, has an image —, so that its
+ * stages take part in a graph. A tracked read: a graph built in an effect rebuilds when the shape of
+ * such a texture changes.
+ */
+export function isStageActive(resources: SpriteResources, feature: SpriteFeature): boolean {
+  for (const textureName of Object.keys(feature.textures ?? {})) {
+    if (resources.shapeOf(textureName) === undefined) return false;
+  }
+  return true;
+}
+
+/**
+ * Hands every kept sample the texture now set under its name — the body of the value effect of a
+ * material. Three reads the value of a texture node at run time and binds a new texture on its own, so
+ * a texture of the same kind takes no rebuild; on a change of the shape the graphs build new nodes from
+ * the current texture as well, and whichever runs first, both end with the new texture in every node.
+ */
+export function handTexturesToSamples(
+  resources: SpriteResources,
+  samples: Readonly<Record<string, readonly KeptSample[]>>,
+): void {
+  for (const textureName of resources.textureNames) {
+    const value = resources.getTexture(textureName);
+    if (value == null) continue;
+    for (const kept of Object.values(samples)) {
+      for (const sample of kept) {
+        if (sample.name === textureName) sample.node.value = value;
+      }
+    }
+  }
+}
+
 /** What a material hands the context of a stage: the kind it draws, its resources and where texture nodes are kept. */
 export interface StageContextHost {
   /** The subject of the messages, e.g. `'FeatureSpritesMaterial'`. */

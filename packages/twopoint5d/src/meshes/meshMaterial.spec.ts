@@ -1,5 +1,5 @@
 import {getEffectsCount} from '@spearwolf/signalize';
-import {float, mul, normalLocal, setCurrentStack, stack, tangentLocal, vec3} from 'three/tsl';
+import {float, mul, normalLocal, output, setCurrentStack, stack, tangentLocal, vec3, vec4} from 'three/tsl';
 import {
   BufferGeometry,
   Float32BufferAttribute,
@@ -7,6 +7,7 @@ import {
   MeshStandardNodeMaterial,
   type Node,
   type NodeBuilder,
+  type NodeMaterial,
   Texture,
 } from 'three/webgpu';
 import {describe, expect, test} from 'vitest';
@@ -42,6 +43,30 @@ const probeMesh = (read: 'frame' | 'uv') =>
     },
   });
 
+// the colour graph as three meets it: setupOutput() handed the lit colour, with the stack of the
+// fragment open and the fog of the scene, if any, on the builder
+const setupOutputOf = (material: NodeMaterial, fogNode: Node | null = null) => {
+  const lit = vec4(0.25, 0.5, 0.75, 1) as unknown as Node;
+  const fragmentStack = stack();
+  setCurrentStack(fragmentStack);
+  try {
+    const result = material.setupOutput({fogNode} as unknown as NodeBuilder, lit);
+    // @types/three leaves out the two nodes of an AssignNode
+    return {lit, result, statements: fragmentStack.nodes as unknown as {targetNode?: Node; sourceNode?: Node}[]};
+  } finally {
+    setCurrentStack(null);
+  }
+};
+
+// the call of the discard function setupOutput() hands on, and the colour graph that goes into it
+const colorCallOf = (material: NodeMaterial) => {
+  const call = setupOutputOf(material).result as unknown as {
+    shaderNode: {jsFunc(inputs: unknown): Node};
+    rawInputs: Node[];
+  };
+  return {call, color: call.rawInputs[0]!};
+};
+
 // constants for the attributes of the placement, so the graph evaluates on the cpu
 const constants =
   (values: Readonly<Record<string, number | readonly number[]>>) =>
@@ -65,7 +90,7 @@ describe('deriveMeshMaterial()', () => {
     disposeMeshMaterial(material);
   });
 
-  test('builds a positionNode and an outputNode', () => {
+  test('builds a positionNode and a colour graph', () => {
     const {material} = derive(kind);
 
     expect(material.isFeatureMeshMaterial).toBe(true);
@@ -73,7 +98,7 @@ describe('deriveMeshMaterial()', () => {
     expect(attributeNamesOf(material.positionNode!)).toEqual(
       expect.arrayContaining(['instancePosition', 'yaw', 'scale', 'visible']),
     );
-    expect(attributeNamesOf(material.outputNode!)).toContain('color');
+    expect(attributeNamesOf(colorCallOf(material).color)).toContain('color');
     disposeMeshMaterial(material);
   });
 
@@ -103,7 +128,7 @@ describe('deriveMeshMaterial()', () => {
     const gainKind = defineMeshKind({features: [InstancePosition, gain]});
     const {resources, material} = derive(gainKind);
 
-    expect(nodesOf(material.outputNode!).has(resources.uniforms['gain'] as unknown as Node)).toBe(true);
+    expect(nodesOf(colorCallOf(material).color).has(resources.uniforms['gain'] as unknown as Node)).toBe(true);
     disposeMeshMaterial(material);
   });
 
@@ -115,8 +140,9 @@ describe('deriveMeshMaterial()', () => {
     const probeKind = defineMeshKind({features: [InstancePosition, probe]});
     const {material} = derive(probeKind, undefined, (name) => (name === 'color' ? 'instance_color' : name));
 
-    expect(attributeNamesOf(material.outputNode!)).toContain('instance_color');
-    expect(attributeNamesOf(material.outputNode!)).not.toContain('color');
+    const {color} = colorCallOf(material);
+    expect(attributeNamesOf(color)).toContain('instance_color');
+    expect(attributeNamesOf(color)).not.toContain('color');
     disposeMeshMaterial(material);
   });
 
@@ -129,17 +155,20 @@ describe('deriveMeshMaterial()', () => {
     const mappedKind = defineMeshKind({features: [InstancePosition, mapped]});
     const {resources, material} = derive(mappedKind);
     const texture = new Texture();
-    expect(samplesTexture(material.outputNode!, texture)).toBe(false);
+    const keyWithout = material.customProgramCacheKey();
+    expect(samplesTexture(colorCallOf(material).color, texture)).toBe(false);
 
     resources.setTexture('probeMap', texture);
-    expect(samplesTexture(material.outputNode!, texture)).toBe(true);
+    const {color} = colorCallOf(material);
+    expect(samplesTexture(color, texture)).toBe(true);
+    // a new program: three tells programs apart by this key
+    expect(material.customProgramCacheKey()).not.toBe(keyWithout);
 
     // a texture of the same kind takes its place in the node without a rebuild
-    const outputNode = material.outputNode;
     const next = new Texture();
     resources.setTexture('probeMap', next);
-    expect(material.outputNode).toBe(outputNode);
-    expect(samplesTexture(material.outputNode!, next)).toBe(true);
+    expect(colorCallOf(material).color).toBe(color);
+    expect(samplesTexture(color, next)).toBe(true);
     disposeMeshMaterial(material);
   });
 
@@ -162,7 +191,7 @@ describe('deriveMeshMaterial()', () => {
   test('discards the fragments the colour stages leave at an alpha of 0.001 or less', () => {
     const {material} = derive(kind);
     // the call of a TSL function, whose body three runs at the build with the stack of the fragment open
-    const call = material.outputNode as unknown as {shaderNode: {jsFunc(inputs: unknown): Node}; rawInputs: Node[]};
+    const {call} = colorCallOf(material);
     const fragmentStack = stack();
     setCurrentStack(fragmentStack);
     let result: Node;
@@ -181,6 +210,26 @@ describe('deriveMeshMaterial()', () => {
     // the colour after the stages goes on unchanged
     expect(result).toBe(call.rawInputs[0]);
     expect(attributeNamesOf(result)).toContain('color');
+    disposeMeshMaterial(material);
+  });
+
+  test('runs the colour stages on the lit colour, before fog', () => {
+    const {material} = derive(kind);
+    expect(Object.hasOwn(material, 'setupOutput')).toBe(true);
+    const fog = vec4(0.5, 0.5, 0.5, 1) as unknown as Node;
+    const {lit, result, statements} = setupOutputOf(material, fog);
+
+    // the lit colour lands in the variable the colour graph reads
+    const litAssign = statements.find(({sourceNode}) => sourceNode === lit);
+    expect(litAssign).toBeDefined();
+    // three's fog takes the colour graph: it is assigned to output, and the fog is what goes on
+    const fogged = statements.find(({targetNode}) => targetNode === output);
+    expect(fogged).toBeDefined();
+    const {color} = colorCallOf(material);
+    expect((fogged!.sourceNode as unknown as {rawInputs: Node[]}).rawInputs[0]).toBe(color);
+    expect(nodesOf(color).has(litAssign!.targetNode!)).toBe(true);
+    expect(attributeNamesOf(color)).toContain('color');
+    expect(nodesOf(result).has(fog)).toBe(true);
     disposeMeshMaterial(material);
   });
 
