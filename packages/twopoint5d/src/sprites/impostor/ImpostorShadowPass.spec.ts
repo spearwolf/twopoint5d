@@ -22,7 +22,7 @@ import {
 import {PlanarShadow} from '../passes/PlanarShadow.js';
 import {ShadowMask} from '../passes/ShadowMask.js';
 import {QuadBase} from '../SpriteBase.js';
-import {FrameOrder} from '../SpriteFeature.js';
+import {defineFeature, FrameOrder} from '../SpriteFeature.js';
 import {ImpostorColor} from './ImpostorColor.js';
 import {ImpostorHull} from './ImpostorHull.js';
 import {ImpostorSpriteKind} from './impostorKind.js';
@@ -34,7 +34,7 @@ import {ImpostorView} from './ImpostorView.js';
 
 const SHEET = {impostorSheet: [12, 128, 2, 0], impostorCenter: [0, 1, 0]} as const;
 
-const textures = () => ({impostorColor: new Texture(), impostorSurface: new Texture(), impostorHull: new DataTexture()});
+const textures = () => ({impostorColor: new Texture(), impostorSurface: new Texture(), impostorHulls: new DataTexture()});
 
 // a kind of one's own: tinted, without a light
 const TintedKind = defineSprite({
@@ -191,8 +191,30 @@ describe('the other passes over an impostor', () => {
     );
   });
 
-  test('ReflectionPass does not refuse it', () => {
-    const sprites = new FeatureSprites(ImpostorSpriteKind, {capacity: 1, passes: [ReflectionPass]});
+  test('ReflectionPass refuses it, and names no pass in its place', () => {
+    expect(() => new FeatureSprites(ImpostorSpriteKind, {capacity: 1, passes: [ReflectionPass]})).toThrow(
+      new Error(
+        'FeatureSprites: feature "mirrorAtPlane" of pass "reflection": it mirrors the sprite as it stands, and of an impostor it would mirror the pictures the camera sees, too large and without the alpha test of the sheet — no ready-made pass mirrors an impostor yet',
+      ),
+    );
+  });
+
+  test("a mirror pass of one's own that leaves out ImpostorView is not refused", () => {
+    // the frame of the camera under another name: what a pass that mirrors an impostor would bring in its place
+    const MirroredView = defineFeature({
+      name: 'mirroredImpostorView',
+      requires: ImpostorView.requires,
+      uniforms: ImpostorView.uniforms,
+      frame: ImpostorView.frame,
+    });
+    const ImpostorReflectionPass = definePass({
+      ...ReflectionPass,
+      features: [MirroredView, ...ReflectionPass.features],
+      without: ['impostorView'],
+    });
+
+    const sprites = new FeatureSprites(ImpostorSpriteKind, {capacity: 1, textures: textures(), passes: [ImpostorReflectionPass]});
+
     expect(Object.keys(sprites.passes)).toEqual(['reflection']);
     sprites.dispose();
   });

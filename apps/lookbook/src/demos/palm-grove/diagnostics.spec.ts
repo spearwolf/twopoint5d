@@ -3,6 +3,7 @@ import {describe, expect, it} from 'vitest';
 import {
   countSprites,
   eyeInPalm,
+  hullRowsOf,
   palmOnRay,
   rectangleHulls,
   reportLine,
@@ -91,6 +92,42 @@ describe('eyeInPalm', () => {
     expect(eye.x).toBeCloseTo(20, 9);
     expect(eye.y).toBeCloseTo(0, 9);
     expect(eye.z).toBeCloseTo(0, 9);
+  });
+});
+
+describe('hullRowsOf', () => {
+  // a sheet of 3 views: 2 · (3 − 1)² = 8 triangles, a row of ten texels each
+  const rowsOf3 = () => new Float32Array(8 * TEXELS * 4);
+
+  it('answers the floats of a texture one row of ten texels per triangle of the sheet', () => {
+    const data = rowsOf3();
+    expect(hullRowsOf({data, width: TEXELS, height: 8}, 3)).toBe(data);
+  });
+
+  it.each([
+    ['no image', null, 'hullRowsOf: the texture of the cuts holds no rows of floats'],
+    [
+      'bytes',
+      {data: new Uint8Array(8 * TEXELS * 4), width: TEXELS, height: 8},
+      'hullRowsOf: the texture of the cuts holds no rows of floats',
+    ],
+    [
+      'a texture of another width',
+      {data: new Float32Array(4 * 20 * 4), width: 20, height: 4},
+      'hullRowsOf: the texture of the cuts is 20 × 4 texels, not 10 × 8 — a row of 10 texels for each of the 8 triangles of a sheet of 3 views',
+    ],
+    [
+      'a texture of fewer rows',
+      {data: new Float32Array(2 * TEXELS * 4), width: TEXELS, height: 2},
+      'hullRowsOf: the texture of the cuts is 10 × 2 texels, not 10 × 8 — a row of 10 texels for each of the 8 triangles of a sheet of 3 views',
+    ],
+    [
+      'floats that do not fill the texture',
+      {data: new Float32Array(5), width: TEXELS, height: 8},
+      'hullRowsOf: the texture of the cuts holds 5 floats, not the 320 of 10 × 8 texels',
+    ],
+  ])('refuses %s', (_, image, message) => {
+    expect(() => hullRowsOf(image, 3)).toThrow(new Error(message));
   });
 });
 

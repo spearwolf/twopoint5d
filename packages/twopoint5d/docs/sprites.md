@@ -235,7 +235,7 @@ flags.dispose();
 | `Visible` | `visible` (static) | `visible` | mesh, `Hide` | shown, 1 |
 | `ImpostorScale` | `scale` (static); uniform `impostorSheet` (shared) | `scale` | local, `Scale` | 1 |
 | `ImpostorView` | — (uniforms `impostorSheet`, `impostorCenter` shared; requires `InstancePosition`, `Yaw`, `ImpostorScale`) | — | frame | — |
-| `ImpostorHull` | — (texture `impostorHull`; requires `ImpostorView`; base `gridBase({columns: 1, rows: 8})`) | — | frame stage, `Hull`, and local, `Slice` | — |
+| `ImpostorHull` | — (texture `impostorHulls`; requires `ImpostorView`; base `gridBase({columns: 1, rows: 8})`) | — | frame stage, `Hull`, and local, `Slice` | — |
 | `ImpostorSurface` | — (texture `impostorSurface`; uniform `impostorSheet` shared) | — | frame stage, `Surface` | — |
 | `ImpostorPlacement` | — (uniform `impostorCenter` shared; requires `InstancePosition`, `Yaw`, `ImpostorScale`) | — | placement | — |
 | `ImpostorColor` | — (texture `impostorColor`; uniform `impostorSheet` shared) | — | color source | — |
@@ -2665,7 +2665,7 @@ lists the same features and adds others:
 | `InstancePosition`, `Yaw` | where the object stands, and its turn about +Y |
 | `ImpostorScale` | `scale` of the sprite handle, 1 for a new sprite, 0 draws nothing |
 | `ImpostorView` | picks the three pictures nearest to the direction of the camera, and how much each counts |
-| `ImpostorHull` | cuts the sprite to what those pictures show; texture `impostorHull` |
+| `ImpostorHull` | cuts the sprite to what those pictures show; texture `impostorHulls` |
 | `ImpostorSurface` | finds the point of the object a pixel shows, so that all three pictures are read at that point, and its normal; texture `impostorSurface` |
 | `ImpostorPlacement` | turns the sprite to the camera, about the middle of the object |
 | `ImpostorColor` | blends the three pictures; texture `impostorColor` |
@@ -2760,7 +2760,7 @@ light = mix(impostorGroundColor, impostorSkyColor, normal.y / 2 + 1/2) + imposto
 
 | uniform | start value | |
 | --- | --- | --- |
-| `impostorSun` | `[-0.4, 1, -0.3, 0]` | `[x, y, z, 0]` a direction towards the sun, `[x, y, z, 1]` the position of a lamp, in the local space of the sprites; `bindUniform('impostorSun', lightOf(sun))` follows a light of the scene |
+| `impostorSun` | `[-0.4, 1, -0.3, 0]` | `[x, y, z, 0]` a direction towards the sun, `[x, y, z, 1]` the position of a lamp, in the local space of the sprites; `bindUniform('impostorSun', lightOf(sun))` follows a light of the scene. `[0, 0, 0, 0]`, or a lamp where the sprite stands, gives no direction, and the ambient alone lights the sprite |
 | `impostorSunColor` | `[0.75, 0.72, 0.65]` | linear |
 | `impostorSkyColor` | `[0.35, 0.4, 0.5]` | linear |
 | `impostorGroundColor` | `[0.25, 0.2, 0.15]` | linear |
@@ -2942,7 +2942,9 @@ export function plantForest(sheet: ImpostorSheet, places: readonly Vector3[], pa
   that touch meet in a straight line, and what stands inside a crown is in front of it or behind it.
 - **Empty pixels cost, fewer of them.** Every pixel of the strip a sprite is cut to runs the shader, with
   nine texture reads, the ones the object leaves open between its fronds included.
-- **No reflection.** No ready-made pass mirrors an impostor yet; `BillboardReflectionPass` refuses one.
+- **No reflection.** No ready-made pass mirrors an impostor yet; `ReflectionPass` and
+  `BillboardReflectionPass` refuse one, and so does a pass of your own that brings `MirrorAtPlane` and
+  keeps `ImpostorView`.
   For the shadow, see "The shadow of an impostor" above.
 - **No error for a lack of memory.** A sheet the GPU has no memory for stays empty, and the bake
   answers as if all were well. Compare the table above with the devices you draw on.
@@ -3414,8 +3416,8 @@ be worked out by hand — see "Binding uniforms to the scene graph" below:
 | pass | features | uniforms (start value) | what it draws |
 | --- | --- | --- | --- |
 | `ShadowPass` | `LightFacingPlacement`, `PlanarShadow`, `ShadowMask` | `shadowLight` (`[-0.4, 1, -0.3, 0]`), `groundPlane` (`[0, 1, 0, 0]`), `shadowColor` (`[0, 0, 0, 0.5]`) | the sprite turned to face the light, projected from `shadowLight` onto `groundPlane` — along a direction towards the light (`w = 0`) or from a point light (`w = 1`) — in `shadowColor`, its alpha multiplied by the alpha of the sprite; the shadow does not glow, whatever the sprite emits |
-| `ReflectionPass` | `MirrorAtPlane`, `Darken` | `mirrorPlane` (`[0, 1, 0, 0]`), `reflectionColor` (`[0.5, 0.5, 0.5, 0.5]`) | the sprite mirrored at `mirrorPlane`, `p − 2 · (dot(n, p) − d) · n / dot(n, n)`, its color multiplied by `reflectionColor`, alpha included — the reflection of a flat sprite; it glows as dimmed as it is drawn, the emission times `reflectionColor.rgb` |
-| `BillboardReflectionPass` | `MirroredBillboardPlacement`, `MirrorAtPlane`, `Darken` | as `ReflectionPass` | the reflection of a billboard: facing the camera, as large as the sprite on screen, flipped across the mirror — in `reflectionColor`, and glowing dimmed by it |
+| `ReflectionPass` | `MirrorAtPlane`, `Darken` | `mirrorPlane` (`[0, 1, 0, 0]`), `reflectionColor` (`[0.5, 0.5, 0.5, 0.5]`) | the sprite mirrored at `mirrorPlane`, `p − 2 · (dot(n, p) − d) · n / dot(n, n)`, its color multiplied by `reflectionColor`, alpha included — the reflection of a flat sprite; it glows as dimmed as it is drawn, the emission times `reflectionColor.rgb`; refuses an impostor kind |
+| `BillboardReflectionPass` | `MirroredBillboardPlacement`, `MirrorAtPlane`, `Darken` | as `ReflectionPass` | the reflection of a billboard: facing the camera, as large as the sprite on screen, flipped across the mirror — in `reflectionColor`, and glowing dimmed by it; refuses an impostor kind |
 | `SegmentShadowPass` | `PlanarShadow`, `ShadowMask` | as `ShadowPass` | the sprite projected as it lies, not turned to the light — the shadow of a segment sprite, or of a decal; named `shadow`; it does not glow |
 | `ImpostorShadowPass` | `ImpostorLightView`, `PlanarShadow`, `ShadowMask`; leaves out `ImpostorView` | as `ShadowPass` | the shadow of an impostor: the object as the light sees it, projected from `shadowLight` onto `groundPlane`, starting at its foot — see "The shadow of an impostor"; named `shadow`; it does not glow |
 
@@ -3427,7 +3429,7 @@ Which pass suits which placement:
 | `BillboardPlacement` | `ShadowPass` | `BillboardReflectionPass` |
 | `AxisBillboardPlacement`, `axisBillboardPlacement()` | `ShadowPass` | `ReflectionPass` |
 | `SegmentPlacement`, `segmentPlacement()` | `SegmentShadowPass` — the segment projected as it lies; `ShadowPass` refuses the kind | `ReflectionPass` for `'plane'`; facing the camera, the mirrored ribbon thins out towards a camera 45° above the mirror; `BillboardReflectionPass` refuses the kind |
-| `ImpostorPlacement` | `ImpostorShadowPass`, the object as the light sees it; `ShadowPass` and `SegmentShadowPass` refuse the kind | none yet; `BillboardReflectionPass` refuses the kind |
+| `ImpostorPlacement` | `ImpostorShadowPass`, the object as the light sees it; `ShadowPass` and `SegmentShadowPass` refuse the kind | none yet; `ReflectionPass` and `BillboardReflectionPass` refuse the kind |
 
 `ShadowPass` turns every sprite to the light, whatever its placement, so an axis billboard throws
 the shadow a flat or a spherical one throws. An axis billboard stands along its axis, so in a mirror

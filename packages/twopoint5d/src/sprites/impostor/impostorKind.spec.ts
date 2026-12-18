@@ -28,14 +28,14 @@ describe('ImpostorSpriteKind', () => {
   test('builds a graph with all textures: one texel of the cut, six of the surface and three of the colour, lit', () => {
     const impostorColor = new Texture();
     const impostorSurface = new Texture();
-    const impostorHull = new DataTexture();
-    const material = new FeatureSpritesMaterial(ImpostorSpriteKind, {textures: {impostorColor, impostorSurface, impostorHull}});
+    const impostorHulls = new DataTexture();
+    const material = new FeatureSpritesMaterial(ImpostorSpriteKind, {textures: {impostorColor, impostorSurface, impostorHulls}});
 
     const textures = texturesOf(material);
     expect(textures.filter((value) => value === impostorSurface)).toHaveLength(6);
     expect(textures.filter((value) => value === impostorColor)).toHaveLength(3);
     expect(nodesOf(material.colorNode!).has(material.uniforms['impostorSun']!)).toBe(true);
-    expect(lookupsOf(material.positionNode!).map(({value}) => value)).toEqual([impostorHull]);
+    expect(lookupsOf(material.positionNode!).map(({value}) => value)).toEqual([impostorHulls]);
     material.dispose();
   });
 
@@ -56,7 +56,7 @@ describe('ImpostorSpriteKind', () => {
   });
 
   test('takes another sheet of the same kind without a rebuild', () => {
-    const makeTextures = () => ({impostorColor: new Texture(), impostorSurface: new Texture(), impostorHull: new DataTexture()});
+    const makeTextures = () => ({impostorColor: new Texture(), impostorSurface: new Texture(), impostorHulls: new DataTexture()});
     const before = makeTextures();
     const after = makeTextures();
     const material = new FeatureSpritesMaterial(ImpostorSpriteKind, {textures: before});

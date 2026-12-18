@@ -1,8 +1,24 @@
+import {describeValue} from '../utils/describeValue.js';
+import {gridBase} from './GridBase.js';
+import type {SpriteBase} from './SpriteBase.js';
+
 /** The bands of a strip, one above the other. @internal */
 export const HULL_BANDS = 8;
 
 /** The texels of a cut: the lines between, above and below the bands, then the rectangle. @internal */
 export const HULL_TEXELS = HULL_BANDS + 2;
+
+/**
+ * The part of a `checkKind` that every feature cutting a sprite to a strip shares, so that all refuse
+ * another base in the same words: throws unless `base` is `gridBase({columns: 1, rows: 8})`, whose nine
+ * lines the strip moves. @internal
+ */
+export function checkHullBase(base: SpriteBase): void {
+  if (base === gridBase({columns: 1, rows: HULL_BANDS})) return;
+  throw new Error(
+    `needs the base gridBase({columns: 1, rows: ${HULL_BANDS}}), not ${describeValue(base.name)} — build the kind on it: defineSprite({base: gridBase({columns: 1, rows: ${HULL_BANDS}}), features})`,
+  );
+}
 
 // how many rows a line between two bands is tried away from where it lies, up and down
 const FARTHEST_MOVE = 3;

@@ -52,8 +52,11 @@ export class SheetView {
         material.needsUpdate = true;
         const before = renderer.getRenderTarget();
         renderer.setRenderTarget(target);
-        quad.render(renderer);
-        renderer.setRenderTarget(before);
+        try {
+          quad.render(renderer);
+        } finally {
+          renderer.setRenderTarget(before);
+        }
         const read = await renderer.readRenderTargetPixelsAsync(target, 0, 0, side, side);
         if (gone()) return;
         const pixels = new Uint8ClampedArray(read.buffer, read.byteOffset, read.byteLength);

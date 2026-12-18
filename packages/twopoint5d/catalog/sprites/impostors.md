@@ -84,7 +84,8 @@ throws their shadows on the ground in one more.
 - Objects that fade or blend at their edges — smoke, glass: an impostor is cut out by its alpha test;
   [Axis billboards](axis-billboards.md) of a blended picture.
 - A shadow on uneven ground: `ImpostorShadowPass` projects onto one plane.
-- A reflection in a mirror or on water: no ready-made pass mirrors an impostor yet.
+- A reflection in a mirror or on water: no ready-made pass mirrors an impostor yet, and `ReflectionPass`
+  and `BillboardReflectionPass` refuse one.
 
 ## Saves you from
 

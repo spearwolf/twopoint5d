@@ -1,9 +1,8 @@
 import {add, mix, mul, round, select, vec2, vec3} from 'three/tsl';
 import {describeValue} from '../../utils/describeValue.js';
-import {gridBase} from '../GridBase.js';
 import {texCoordsFromIndex} from '../node-utils.js';
 import {defineFeature, FrameOrder, LocalOrder} from '../SpriteFeature.js';
-import {HULL_BANDS, HULL_TEXELS} from '../cutHull.js';
+import {checkHullBase, HULL_BANDS, HULL_TEXELS} from '../cutHull.js';
 import {impostorIn} from './impostorNodes.js';
 
 // Below this height of the uncut square on the screen, in device pixels, the strip is one rectangle: the
@@ -27,7 +26,7 @@ const REFUSED: ReadonlyMap<string, string> = new Map([
 
 /**
  * Cuts the square of an impostor to its content: the nine lines of the base `gridBase({columns: 1, rows:
- * 8})` move to the cut the sheet holds for the three pictures in view, as the texture `impostorHull`. The
+ * 8})` move to the cut the sheet holds for the three pictures in view, as the texture `impostorHulls`. The
  * strip of eight bands between them covers all the object shows and little else. Where the uncut square is
  * less than 16 device pixels high on the screen, all lines but the last lie on the first, and the tight
  * rectangle around the content is left. Without the texture the sprite is the full square.
@@ -38,13 +37,9 @@ const REFUSED: ReadonlyMap<string, string> = new Map([
 export const ImpostorHull = defineFeature({
   name: 'impostorHull',
   requires: ['impostorView'],
-  textures: {impostorHull: {needsImage: true}},
+  textures: {impostorHulls: {needsImage: true}},
   checkKind: ({base, features}) => {
-    if (base !== gridBase({columns: 1, rows: HULL_BANDS})) {
-      throw new Error(
-        `needs the base gridBase({columns: 1, rows: ${HULL_BANDS}}), not ${describeValue(base.name)} — build the kind on it: defineSprite({base: gridBase({columns: 1, rows: ${HULL_BANDS}}), features})`,
-      );
-    }
+    checkHullBase(base);
     for (const {name} of features) {
       const reason = REFUSED.get(name);
       if (reason !== undefined) throw new Error(`cannot stand beside feature ${describeValue(name)}, which ${reason}`);
@@ -62,7 +57,7 @@ export const ImpostorHull = defineFeature({
       // a row of the texture per record
       const index = add(mul(impostor.record, HULL_TEXELS), select(far, RECTANGLE, line)).toInt();
       // (y, left, right, 0) of a line, or (top, left, right, bottom) of the rectangle
-      const cut = sample('impostorHull', texCoordsFromIndex(textureSize('impostorHull'), index));
+      const cut = sample('impostorHulls', texCoordsFromIndex(textureSize('impostorHulls'), index));
       const y = select(far.and(line.equal(HULL_BANDS)), cut.w, cut.x);
       return {...frame, impostor: {...impostor, quad: vec2(mix(cut.y, cut.z, uv.x), y)}};
     },

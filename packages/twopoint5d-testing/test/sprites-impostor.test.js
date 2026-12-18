@@ -376,7 +376,7 @@ describe('sprites — octahedral impostors', function () {
   /** A sprite of `sheet` that paints every pixel it covers. @param {ImpostorSheet} sheet */
   function makePainted(sheet) {
     const {uniforms, textures} = sheet.options;
-    const options = {capacity: 1, uniforms, textures: {impostorHull: textures.impostorHull}};
+    const options = {capacity: 1, uniforms, textures: {impostorHulls: textures.impostorHulls}};
     const painted = keep(new FeatureSprites(PaintedKind, options));
     spawnSprite(painted);
     painted.update();
@@ -418,7 +418,7 @@ describe('sprites — octahedral impostors', function () {
     const strip = makeImpostor(UnlitKind, treeSheet).sprites;
     const painted = makePainted(treeSheet);
     const square = makeImpostor(UnlitKind, treeSheet).sprites;
-    square.setTexture('impostorHull', undefined);
+    square.setTexture('impostorHulls', undefined);
     const sum = {covered: 0, lost: 0, outside: 0, unreached: 0, differing: 0};
     for (const [azimuth, elevation] of directions) {
       const camera = cameraFrom(directionOf(azimuth, elevation), treeSheet, {fov});
@@ -502,7 +502,7 @@ describe('sprites — octahedral impostors', function () {
     const {into, fov} = makeViewOf(height);
     const strip = makePainted(treeSheet);
     const square = makePainted(treeSheet);
-    square.setTexture('impostorHull', undefined);
+    square.setTexture('impostorHulls', undefined);
     let cut = 0;
     let full = 0;
     for (const [azimuth, elevation] of DIRECTIONS) {

@@ -27,7 +27,7 @@ describe('ImpostorSheet', () => {
     const {options} = sheet;
 
     expect(options).toEqual({
-      textures: {impostorColor: target.textures[0], impostorSurface: target.textures[1], impostorHull: hull},
+      textures: {impostorColor: target.textures[0], impostorSurface: target.textures[1], impostorHulls: hull},
       uniforms: {impostorSheet: [4, 32, 2.5, 0], impostorCenter: [1, 2, 3]},
       alphaTest: 0.5,
     });
@@ -52,7 +52,7 @@ describe('ImpostorSheet', () => {
 
     expect(sprites.getTexture('impostorColor')).toBe(target.textures[0]);
     expect(sprites.getTexture('impostorSurface')).toBe(target.textures[1]);
-    expect(sprites.getTexture('impostorHull')).toBe(hull);
+    expect(sprites.getTexture('impostorHulls')).toBe(hull);
     expect(sprites.material!.uniforms['impostorSheet']!.value).toMatchObject({x: 4, y: 32, z: 2.5, w: 0});
     expect(sprites.material!.uniforms['impostorCenter']!.value).toMatchObject({x: 1, y: 2, z: 3});
     expect(sprites.material!.alphaTest).toBe(0.5);

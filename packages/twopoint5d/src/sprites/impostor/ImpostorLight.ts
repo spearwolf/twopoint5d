@@ -1,9 +1,9 @@
-import {add, dot, max, mix, mul, normalize, sub, vec4} from 'three/tsl';
+import {add, div, dot, length, max, mix, mul, sub, vec4} from 'three/tsl';
 import type {Node} from 'three/webgpu';
 import {describeValue} from '../../utils/describeValue.js';
-import {isObject} from '../../utils/isObject.js';
+import {isRecord} from '../../utils/isRecord.js';
 import {ColorOrder, defineFeature, type SpriteFeature, type SpriteShaderContext} from '../SpriteFeature.js';
-import {flat} from './impostorNodes.js';
+import {flat, NOTHING} from './impostorNodes.js';
 
 /**
  * Lights a colour: `albedo` as the materials of the object have it, the unit `normal` of the object and
@@ -44,8 +44,10 @@ const lightWith = (shadeOf: (ctx: SpriteShaderContext) => ImpostorShade): Sprite
         const normal = ctx.frame.impostor?.normal;
         if (normal === undefined) return color;
         const sun = ctx.uniform<'vec4'>('impostorSun');
-        // one direction for the whole sprite: a lamp is far away against the size of the object
-        const towardsSun = flat(normalize(sub(sun.xyz, mul(ctx.attribute<'vec3'>('instancePosition'), sun.w))));
+        // one direction for the whole sprite: a lamp is far away against the size of the object. A sun of no
+        // direction, or a lamp on the sprite, gives none, and the ambient alone lights the colour
+        const towards = sub(sun.xyz, mul(ctx.attribute<'vec3'>('instancePosition'), sun.w));
+        const towardsSun = flat(div(towards, max(length(towards), NOTHING)));
         return vec4(shadeOf(ctx)(color.rgb, normal, towardsSun), color.a);
       },
     },
@@ -63,7 +65,7 @@ const lightWith = (shadeOf: (ctx: SpriteShaderContext) => ImpostorShade): Sprite
  * @throws a `TypeError` for options that are no object and for a `shade` that is no function
  */
 export function impostorLight(options?: ImpostorLightOptions): SpriteFeature {
-  if (options !== undefined && !isObject(options as unknown)) {
+  if (options !== undefined && !isRecord(options as unknown)) {
     throw new TypeError(`impostorLight: the options must be an object, {shade?}, got ${describeValue(options)}`);
   }
   const shade = options?.shade;

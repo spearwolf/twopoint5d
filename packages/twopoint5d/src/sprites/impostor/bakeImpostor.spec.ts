@@ -194,6 +194,8 @@ describe('bakeImpostor()', () => {
     const viewsMessage = (got: string) => new RangeError(`bakeImpostor: views must be a whole number from 4 to 24, got ${got}`);
     const cellSizeMessage = (got: string) =>
       new RangeError(`bakeImpostor: cellSize must be a power of 2 from 32 to 512, got ${got}`);
+    const optionsMessage = (got: string) =>
+      new TypeError(`bakeImpostor: the options must be an object, {views?, cellSize?}, got ${got}`);
     const noMesh = new TypeError('bakeImpostor: object holds no visible mesh');
     const noRadius = (got: string) =>
       new RangeError(`bakeImpostor: the radius of the bounding sphere of object must be a finite number above 0, got ${got}`);
@@ -209,8 +211,9 @@ describe('bakeImpostor()', () => {
       ['a cellSize below 32', makeTips, {cellSize: 16}, cellSizeMessage('16')],
       ['a cellSize above 512', makeTips, {cellSize: 1024}, cellSizeMessage('1024')],
       ['a cellSize that is no number', makeTips, {cellSize: '64'}, cellSizeMessage('"64"')],
-      ['options that are no object', makeTips, 12, new TypeError('bakeImpostor: the options must be an object, got 12')],
-      ['options that are null', makeTips, null, new TypeError('bakeImpostor: the options must be an object, got null')],
+      ['options that are no object', makeTips, 12, optionsMessage('12')],
+      ['options that are null', makeTips, null, optionsMessage('null')],
+      ['options that are a list', makeTips, [], optionsMessage('[]')],
       ['an object that is no Object3D', () => ({}), SMALL, new TypeError('bakeImpostor: object must be an Object3D, got {}')],
       ['an object without a mesh', () => new Group().add(new PointLight()), SMALL, noMesh],
       ['an object whose mesh is hidden', () => new Group().add(hidden()), SMALL, noMesh],
@@ -638,7 +641,7 @@ describe('bakeImpostor()', () => {
 
     for (const backend of [WEBGPU, WEBGL2]) {
       const sheet = await bakeImpostor(makeRenderer({backend, isCovered}).renderer, makeTips(), SMALL);
-      const hull = sheet.options.textures.impostorHull as DataTexture;
+      const hull = sheet.options.textures.impostorHulls as DataTexture;
       expect(hull.image.data).toEqual(expected);
       expect([hull.image.width, hull.image.height]).toEqual([HULL_TEXELS, 18]);
       expect([hull.format, hull.type, hull.colorSpace]).toEqual([RGBAFormat, FloatType, NoColorSpace]);

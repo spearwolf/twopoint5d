@@ -34,7 +34,7 @@ combinesWith:
   - id: segments
     why: "`SegmentShadowPass` projects every segment onto the ground as it lies, and `ReflectionPass` mirrors it in the plane; the other two passes refuse a kind of segments."
   - id: impostors
-    why: "`ImpostorShadowPass` throws the shadow of an impostor as the light sees the object, from its foot; `ShadowPass`, `SegmentShadowPass` and `BillboardReflectionPass` refuse an impostor, and no ready-made pass mirrors one yet."
+    why: "`ImpostorShadowPass` throws the shadow of an impostor as the light sees the object, from its foot; `ShadowPass`, `SegmentShadowPass`, `ReflectionPass` and `BillboardReflectionPass` refuse an impostor, and no ready-made pass mirrors one yet."
   - id: draw-order
     why: A pass draws the slots of the sprites in their sorted order, so one sort before `update()` serves the sprites and their shadow.
   - id: writing-a-feature
@@ -91,7 +91,7 @@ frame the sprite shows.
 - A kind of segments under `ShadowPass` or `BillboardReflectionPass`: both refuse it —
   `SegmentShadowPass` and `ReflectionPass` draw it.
 - The reflection of [impostors](impostors.md): no ready-made pass mirrors one yet, and
-  `BillboardReflectionPass` refuses them. Their shadow is `ImpostorShadowPass`; `ShadowPass` and
+  `ReflectionPass` and `BillboardReflectionPass` refuse them. Their shadow is `ImpostorShadowPass`; `ShadowPass` and
   `SegmentShadowPass` refuse them.
 
 ## Saves you from

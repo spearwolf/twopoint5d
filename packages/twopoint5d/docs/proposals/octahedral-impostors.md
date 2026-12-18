@@ -32,8 +32,9 @@ Where the build left the first draft, each stated now in the section named:
    so the published class could be called without arguments; `bakeImpostor()` alone builds a sheet (§3.1).
 8. **`ImpostorShadowPass` leaves out `impostorView` alone and brings an alpha test of its own**: `without`
    refuses a name the kind does not hold, and a pass material has no alpha test of the sprites (§3.4).
-9. **No ready-made pass mirrors an impostor, and `BillboardReflectionPass` names none**: `ReflectionPass` mirrors
-   `palm_tall` 1.3 to 1.4 times too large (§3.4). Open.
+9. **No ready-made pass mirrors an impostor, and both reflection passes refuse one, naming none**: `ReflectionPass`
+   would mirror `palm_tall` 1.3 to 1.4 times too large, so `MirrorAtPlane` refuses every fold that keeps
+   `ImpostorView` (§3.4). Open.
 10. **The demo throws its shadows into three maps, not one**: a single map of 8192² (85 MB) still broke into
     stairs near a camera on a phone, and a near and a far map left the far map's 0.61 m texels wherever the
     near one did not reach, from above nearly everywhere (§8.3).
@@ -308,7 +309,7 @@ declare class ImpostorSheet {
 }
 
 interface ImpostorSpriteOptions {
-  readonly textures: {impostorColor: Texture; impostorSurface: Texture; impostorHull: Texture};
+  readonly textures: {impostorColor: Texture; impostorSurface: Texture; impostorHulls: Texture};
   readonly uniforms: {impostorSheet: [views, cellSize, radius, 0]; impostorCenter: [x, y, z]};
   readonly alphaTest: 0.5;
 }
@@ -362,7 +363,7 @@ export const ImpostorSpriteKind = defineSprite({
 | --- | --- | --- |
 | `ImpostorScale` | attribute `scale`, 1 for a new sprite; `local` at `LocalOrder.Scale` | one factor: an uneven scale would not match the pictures |
 | `ImpostorView` | `frame` | direction, triangle, weights and frame of the quad, for the camera |
-| `ImpostorHull` | `frameStage` in the band `FrameOrder.Hull` (200), texture `impostorHull`; `local` at `LocalOrder.Slice` | reads the cut, and moves the lines of the base to it |
+| `ImpostorHull` | `frameStage` in the band `FrameOrder.Hull` (200), texture `impostorHulls`; `local` at `LocalOrder.Slice` | reads the cut, and moves the lines of the base to it |
 | `ImpostorSurface` | `frameStage` in the band `FrameOrder.Surface` (300), texture `impostorSurface` | where the three pictures are read, corrected by the depth; how far each is trusted there; the normal |
 | `ImpostorPlacement` | `placement` | lays the quad across the direction of the view |
 | `ImpostorColor` | `colorSource`, texture `impostorColor` | the three samples of the colour |
@@ -371,7 +372,7 @@ export const ImpostorSpriteKind = defineSprite({
 Each texture belongs to one feature, and what several of them need travels in the frame, as
 `SpriteFrameNodes.impostor` of the exported type `ImpostorFrameNodes`; the measures of the sheet travel in the
 shared uniforms `impostorSheet` and `impostorCenter`, which every feature that reads them declares. A feature
-whose texture is unset drops out: without `impostorHull` the sprite is the full square, without
+whose texture is unset drops out: without `impostorHulls` the sprite is the full square, without
 `impostorSurface` it is blended without depth and stays unlit.
 
 A kind of one's own lists these and adds `Tint`, `Fade`, `Flash`, `Visible` or a mesh stage that
@@ -421,14 +422,15 @@ differs lies at the tips of the fronds.
 
 `ShadowPass` refuses an impostor kind and names this pass, and so does `SegmentShadowPass`, which keeps
 the frame the camera sees: `PlanarShadow` refuses every fold that still holds `ImpostorView`.
-`BillboardReflectionPass` refuses it as well. All refuse by the name of the feature, so that the passes
-do not carry the impostor into every bundle.
+`BillboardReflectionPass` and `ReflectionPass` refuse it as well: `MirrorAtPlane` refuses every fold that
+still holds `ImpostorView`, and a pass of one's own that leaves it out passes. All refuse by the name of
+the feature, so that the passes do not carry the impostor into every bundle.
 
 **Open: the reflection.** No ready-made pass mirrors an impostor yet. `ReflectionPass` has no alpha
 test, for the same cause as above — a pass material is built without the options of the sprites — and
 mirrors `palm_tall` 1.3 to 1.4 times as large, from 25° and 10° above the mirror; it also mirrors the
-sprite as the camera sees it, edge on at 45°. `BillboardReflectionPass` names no pass in its place, and
-`ReflectionPass` does not refuse it. The roadmap lists the pass under "Open after the build".
+sprite as the camera sees it, edge on at 45°. So both reflection passes refuse an impostor kind and name
+no pass in its place. The roadmap lists the pass under "Open after the build".
 
 ### 3.5 `FrameHull` — the cut for ordinary sprites
 
@@ -545,7 +547,7 @@ view     = toEye with y ≥ 0, normalized                                     be
 cell     = encode(view) → cell (i, j), upper or lower triangle, three weights
 quad     = right, up across view, right along the horizon                  the basis every picture was taken with
 level    = log2(cellSize · 15/16 / height in pixels), 0 to log2(cellSize) − 3   one mip level for the whole sprite
-line     = impostorHull at row: triangle, texel: line of the vertex        height, left, right
+line     = impostorHulls at row: triangle, texel: line of the vertex        height, left, right
 ```
 
 The point of the vertex on the quad, `P`, from the centre of the object in radii, is the one value the
@@ -966,7 +968,7 @@ How the page builds it, through the public API alone:
 
 - **Palms.** Planting anew scatters the count, rebuilds the chunks, the near palms and the shadows of all
   three maps, and releases the planting before; the world — sand, sky, dish, the maps themselves — stays.
-- **Draw as.** The cut is `impostorHull` of the sheet. The rectangle is a texture of the page in the same
+- **Draw as.** The cut is `impostorHulls` of the sheet. The rectangle is a texture of the page in the same
   layout and of the same kind, every line laid on the rectangle texel of its row, the last on its bottom,
   as the library folds a strip far away: `setTexture()` takes it without a new shader. The square is the
   material without the texture, which builds the shaders anew.

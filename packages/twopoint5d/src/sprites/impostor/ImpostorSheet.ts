@@ -12,7 +12,7 @@ export interface ImpostorSpriteOptions {
     /** Its normal and its depth in each picture, weighed by the coverage. */
     readonly impostorSurface: Texture;
     /** The strips the sprites are cut to. */
-    readonly impostorHull: Texture;
+    readonly impostorHulls: Texture;
   };
   readonly uniforms: {
     /** `[views, cellSize, radius, 0]` */
@@ -71,7 +71,7 @@ export class ImpostorSheet {
     this.#target = target;
     const [impostorColor, impostorSurface] = target.textures as [Texture, Texture];
     this.#options = deepFreeze<ImpostorSpriteOptions>({
-      textures: {impostorColor, impostorSurface, impostorHull: hull},
+      textures: {impostorColor, impostorSurface, impostorHulls: hull},
       uniforms: {impostorSheet: [views, cellSize, radius, 0], impostorCenter: [center.x, center.y, center.z]},
       alphaTest: IMPOSTOR_ALPHA_TEST,
     });
@@ -97,6 +97,6 @@ export class ImpostorSheet {
     this.#disposed = true;
     // three frees the textures of a target along with it
     this.#target.dispose();
-    this.#options.textures.impostorHull.dispose();
+    this.#options.textures.impostorHulls.dispose();
   }
 }

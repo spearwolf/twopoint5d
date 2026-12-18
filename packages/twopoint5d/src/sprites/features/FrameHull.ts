@@ -4,8 +4,8 @@ import {FrameTable} from '../../texture/FrameTable.js';
 import {describeValue} from '../../utils/describeValue.js';
 import {isFiniteNumber} from '../../utils/isFiniteNumber.js';
 import {isObject} from '../../utils/isObject.js';
-import {cutHull, HULL_BANDS, HULL_TEXELS} from '../cutHull.js';
-import {gridBase} from '../GridBase.js';
+import {isRecord} from '../../utils/isRecord.js';
+import {checkHullBase, cutHull, HULL_BANDS, HULL_TEXELS} from '../cutHull.js';
 import {texCoordsFromIndex} from '../node-utils.js';
 import {defineFeature, LocalOrder, type SpriteShaderContext, UvOrder} from '../SpriteFeature.js';
 import {isTableFrame} from './TableFrame.js';
@@ -138,7 +138,7 @@ export function bakeFrameHulls(
       `${WHERE}: table must be a FrameTable, got ${describeValue(table)} — FrameTable.fromAtlas(atlas) or new FrameTable(frames)`,
     );
   }
-  if (options !== undefined && !isObject(options as unknown)) {
+  if (options !== undefined && !isRecord(options as unknown)) {
     throw new TypeError(`${WHERE}: the options must be an object, {alphaTest?}, got ${describeValue(options)}`);
   }
   const alphaTest = options?.alphaTest ?? DEFAULT_ALPHA_TEST;
@@ -264,11 +264,7 @@ export const FrameHull = defineFeature({
   name: 'frameHull',
   textures: {frameHulls: {needsImage: true}},
   checkKind: ({base, features}) => {
-    if (base !== gridBase({columns: 1, rows: HULL_BANDS})) {
-      throw new Error(
-        `needs the base gridBase({columns: 1, rows: ${HULL_BANDS}}), not ${describeValue(base.name)} — build the kind on it: defineSprite({base: gridBase({columns: 1, rows: ${HULL_BANDS}}), features})`,
-      );
-    }
+    checkHullBase(base);
     if (!features.some(isTableFrame)) {
       throw new Error(
         'cuts the frames of a frame table, and the kind holds no TableFrame — add TableFrame, or tableFrame({views}) for frames with views',

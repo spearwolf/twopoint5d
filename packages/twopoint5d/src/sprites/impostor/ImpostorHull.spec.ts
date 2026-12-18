@@ -76,7 +76,7 @@ const cutFrame = ({line, side, height, record = 1}: Vertex) => {
       record: float(record) as unknown as Node<'float'>,
     },
   };
-  const ctx = stubShaderContext(before, {uv: [side, line / HULL_BANDS]}, {impostorHull: hull});
+  const ctx = stubShaderContext(before, {uv: [side, line / HULL_BANDS]}, {impostorHulls: hull});
   return {before, after: ImpostorHull.frameStage!.transform(before, ctx), sampled: ctx.sampled};
 };
 
@@ -96,7 +96,7 @@ describe('ImpostorHull', () => {
   test('sits in the bands of the cut, and needs the view and the texture of the cuts', () => {
     expect(ImpostorHull.name).toBe('impostorHull');
     expect(ImpostorHull.requires).toEqual(['impostorView']);
-    expect(Object.keys(ImpostorHull.textures!)).toEqual(['impostorHull']);
+    expect(Object.keys(ImpostorHull.textures!)).toEqual(['impostorHulls']);
     expect(ImpostorHull.frameStage!.order).toBe(FrameOrder.Hull);
     expect(ImpostorHull.local!.order).toBe(LocalOrder.Slice);
   });
@@ -131,7 +131,7 @@ describe('ImpostorHull', () => {
     const {before, after, sampled} = cutFrame({line: 3, side: 1, height: 100});
 
     expect({...after, impostor: {...after.impostor, quad: before.impostor!.quad}}).toEqual(before);
-    expect(sampled).toEqual([{name: 'impostorHull'}]);
+    expect(sampled).toEqual([{name: 'impostorHulls'}]);
   });
 
   test('moves the vertex to where the quad says, and keeps its z', () => {
@@ -151,7 +151,7 @@ describe('ImpostorHull', () => {
 
   describe('in a material', () => {
     test('reads the texture in the vertex graph alone, and one node serves the vertex and the fragments', () => {
-      const textures = {impostorHull: hull, impostorColor: new Texture(), impostorSurface: new Texture()};
+      const textures = {impostorHulls: hull, impostorColor: new Texture(), impostorSurface: new Texture()};
       const material = new FeatureSpritesMaterial(ImpostorSpriteKind, {textures});
       const readsOf = (root: Node) => [...textureBasesOf(root)].filter(({value}) => value === hull);
 
@@ -171,9 +171,9 @@ describe('ImpostorHull', () => {
 
       expect(samplesTexture(material.positionNode!, hull)).toBe(false);
       expect(textureBasesOf(material.positionNode!).size).toBe(0);
-      material.setTexture('impostorHull', hull);
+      material.setTexture('impostorHulls', hull);
       expect(samplesTexture(material.positionNode!, hull)).toBe(true);
-      material.setTexture('impostorHull', undefined);
+      material.setTexture('impostorHulls', undefined);
       expect(textureBasesOf(material.positionNode!).size).toBe(textureBasesOf(square.positionNode!).size);
       material.dispose();
       square.dispose();

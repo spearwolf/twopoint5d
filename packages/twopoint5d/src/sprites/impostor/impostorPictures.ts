@@ -6,7 +6,9 @@ import {flat, type ImpostorFrameNodes, PICTURE_SHARE} from './impostorNodes.js';
 import {decodeViewNode, viewRightNode} from './octahedron.js';
 
 // how far from its middle a picture is read, in halves of its width: about half the margin past its edge, so
-// that a point outside the picture never reads the neighbour
+// that a point outside the picture reads the margin, 17/1024 of a cell short of the neighbour. The linear filter
+// reaches half a texel further, which stays in the cell while a cell is 32 texels or more; at the two smallest
+// mip levels, cells of 16 and 8 texels, a lookup at the limit takes 0.23 and 0.37 of its value from the neighbour
 const FARTHEST = 33 / 32;
 
 // The ray falls towards the plane of a picture at this rate at least. It runs away from the eye, not from

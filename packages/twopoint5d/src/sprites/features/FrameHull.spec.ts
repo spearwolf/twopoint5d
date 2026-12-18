@@ -276,6 +276,7 @@ describe('bakeFrameHulls()', () => {
 
     test.each([
       ['options of 5', 5, new TypeError('bakeFrameHulls: the options must be an object, {alphaTest?}, got 5')],
+      ['options that are a list', [], new TypeError('bakeFrameHulls: the options must be an object, {alphaTest?}, got []')],
       [
         'an alphaTest above 1',
         {alphaTest: 1.5},

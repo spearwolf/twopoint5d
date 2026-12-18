@@ -81,6 +81,13 @@ describe('impostorLight()', () => {
     expectNear(lit([0, 0, 1], {sun: [0, 5, 0, 0], feature}), [ALBEDO[0], ALBEDO[1] + 1, ALBEDO[2] + 1, 0.75]);
   });
 
+  test('a sun of no direction, or a lamp on the sprite, leaves the ambient alone', () => {
+    const ambient = [...ALBEDO.map((albedo, i) => albedo * SKY[i]!), 0.75];
+
+    expectNear(lit([0, 1, 0], {sun: [0, 0, 0, 0]}), ambient);
+    expectNear(lit([0, 1, 0], {sun: [10, 2, -3, 1], position: [10, 2, -3]}), ambient);
+  });
+
   test('without a normal the colour stays unlit', () => {
     expect(ImpostorLight.color!.transform(color, stubShaderContext())).toBe(color);
     expect(ImpostorLight.color!.transform(color, stubShaderContext(impostorFixture()))).toBe(color);
@@ -90,6 +97,7 @@ describe('impostorLight()', () => {
     [null, 'null'],
     [5, '5'],
     ['sun', '"sun"'],
+    [[], '[]'],
   ])('refuses options of %o that are no object', (options, shown) => {
     expect(() => impostorLight(options as never)).toThrow(
       new TypeError(`impostorLight: the options must be an object, {shade?}, got ${shown}`),

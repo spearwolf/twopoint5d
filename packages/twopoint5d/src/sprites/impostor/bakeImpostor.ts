@@ -256,7 +256,7 @@ function turnRowsAround(pixels: Uint8Array, size: number): Uint8Array {
 /** The cuts as the vertex shader loads them: one row per triangle of pictures. */
 function hullTextureOf(hulls: Float32Array<ArrayBuffer>): DataTexture {
   const texture = new DataTexture(hulls, HULL_TEXELS, hulls.length / (HULL_TEXELS * 4), RGBAFormat, FloatType);
-  texture.name = 'twopoint5d.impostorHull';
+  texture.name = 'twopoint5d.impostorHulls';
   texture.needsUpdate = true;
   return texture;
 }
@@ -291,8 +291,9 @@ export async function bakeImpostor(
   }
   if (!renderer.initialized) throw new Error(`${WHERE}: the renderer is not initialized — await renderer.init() first`);
   if (!isObject3D(object)) throw new TypeError(`${WHERE}: object must be an Object3D, got ${describeValue(object)}`);
-  if (!isRecord(options as unknown))
-    throw new TypeError(`${WHERE}: the options must be an object, got ${describeValue(options)}`);
+  if (!isRecord(options as unknown)) {
+    throw new TypeError(`${WHERE}: the options must be an object, {views?, cellSize?}, got ${describeValue(options)}`);
+  }
   const {views = 12, cellSize = 128} = options;
   if (!Number.isInteger(views) || views < 4 || views > 24) {
     throw new RangeError(`${WHERE}: views must be a whole number from 4 to 24, got ${describeValue(views)}`);

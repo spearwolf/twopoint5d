@@ -12,7 +12,7 @@ export interface XYZ {
 /** How the sprites of the grove are cut: to their strip, to the tight rectangle, or not at all. */
 export type DrawAs = 'cut' | 'rectangle' | 'square';
 
-/** texels per row of `impostorHull`: nine lines and the rectangle */
+/** texels per row of `impostorHulls`: nine lines and the rectangle */
 export const HULL_TEXELS = 10;
 
 /** the lines of a cut, from the top */
@@ -27,7 +27,7 @@ export interface SheetCells {
   cells: [[number, number], [number, number], [number, number]];
   /** sum to 1 */
   weights: [number, number, number];
-  /** the row of `impostorHull` for the three */
+  /** the row of `impostorHulls` for the three */
   record: number;
 }
 
@@ -70,8 +70,38 @@ export function eyeInPalm(eye: XYZ, {x, z, yaw, scale}: PalmPlace, center: XYZ):
   return {x: cos * dx - sin * dz, y: dy, z: sin * dx + cos * dz};
 }
 
+/** The image of a `DataTexture`, as far as it is known. */
+export interface HullImage {
+  readonly data?: unknown;
+  readonly width?: unknown;
+  readonly height?: unknown;
+}
+
 /**
- * The cuts of a sheet as tight rectangles, in the layout of `impostorHull`: in every row the lines lie on
+ * The floats of the texture `impostorHulls` of a sheet of `views × views` pictures, which the library does not
+ * document: one row of {@link HULL_TEXELS} texels per triangle of pictures, `2 · (views − 1)²` rows, none
+ * wrapped. Throws where the texture is laid out otherwise, before the page reads a row at the wrong place.
+ */
+export function hullRowsOf(image: HullImage | null | undefined, views: number): Float32Array {
+  const data = image?.data;
+  if (!(data instanceof Float32Array)) throw new Error('hullRowsOf: the texture of the cuts holds no rows of floats');
+  const rows = 2 * (views - 1) ** 2;
+  const {width, height} = image!;
+  if (width !== HULL_TEXELS || height !== rows) {
+    throw new Error(
+      `hullRowsOf: the texture of the cuts is ${String(width)} × ${String(height)} texels, not ${HULL_TEXELS} × ${rows} — a row of ${HULL_TEXELS} texels for each of the ${rows} triangles of a sheet of ${views} views`,
+    );
+  }
+  if (data.length !== HULL_TEXELS * rows * 4) {
+    throw new Error(
+      `hullRowsOf: the texture of the cuts holds ${data.length} floats, not the ${HULL_TEXELS * rows * 4} of ${HULL_TEXELS} × ${rows} texels`,
+    );
+  }
+  return data;
+}
+
+/**
+ * The cuts of a sheet as tight rectangles, in the layout of `impostorHulls`: in every row the lines lie on
  * the top of the rectangle of that row, the last on its bottom, as the library folds a strip far away.
  * The rectangle texel stays.
  */

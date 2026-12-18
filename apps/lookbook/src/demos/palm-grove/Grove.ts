@@ -69,7 +69,7 @@ import {
   Vector3,
   type WebGPURenderer,
 } from 'three/webgpu';
-import {type DrawAs, HULL_TEXELS, rectangleHulls, type SheetShape} from './diagnostics';
+import {type DrawAs, HULL_TEXELS, type HullImage, hullRowsOf, rectangleHulls, type SheetShape} from './diagnostics';
 import {GroundShade} from './GroundShade';
 import {NearPalms, type PalmSphere} from './nearPalms';
 import {COUNT_ONE, INK_LINES, INK_WEIGHTS, PalmInk} from './palmInks';
@@ -203,12 +203,9 @@ interface NearGrowth {
 /** The far map reaches this far past the outermost palm, for its shadow under a low sun, in metres. */
 const rimOf = (places: readonly PalmPlace[]): number => Math.max(...places.map(({x, z}) => Math.hypot(x, z))) + SHADOW_REACH;
 
-/** The rows of floats a sheet cuts its sprites by, out of its texture `impostorHull`. */
-const hullsOf = (sheet: ImpostorSheet): Float32Array => {
-  const data = (sheet.options.textures.impostorHull.image as {data?: unknown} | null)?.data;
-  if (!(data instanceof Float32Array)) throw new Error('Grove: the impostorHull of a sheet holds no rows of floats');
-  return data;
-};
+/** The rows of floats a sheet cuts its sprites by, out of its texture `impostorHulls`. */
+const hullsOf = (sheet: ImpostorSheet): Float32Array =>
+  hullRowsOf(sheet.options.textures.impostorHulls.image as HullImage | null, sheet.views);
 
 /**
  * The grove: the palms as impostors in chunks of one `FeatureSprites` per growth and square, the palms near
@@ -446,7 +443,7 @@ export class Grove {
   }
 
   /**
-   * How the sprites are cut: to their strip (`impostorHull` of the sheet), to the tight rectangle of the
+   * How the sprites are cut: to their strip (`impostorHulls` of the sheet), to the tight rectangle of the
    * same strip (a texture of the same kind, which the materials take without a new shader), or not at all
    * (no texture, which builds the shaders anew).
    */
@@ -472,8 +469,8 @@ export class Grove {
   #applyLook(): void {
     const view = this.#view;
     for (const look of this.#planting?.looks ?? []) {
-      const hull = {cut: look.sheet.options.textures.impostorHull, rectangle: look.rectangles, square: undefined}[this.#drawAs];
-      for (const material of [look.picture, look.inked, look.overdraw]) material.setTexture('impostorHull', hull);
+      const hull = {cut: look.sheet.options.textures.impostorHulls, rectangle: look.rectangles, square: undefined}[this.#drawAs];
+      for (const material of [look.picture, look.inked, look.overdraw]) material.setTexture('impostorHulls', hull);
       look.inked.setUniform('palmInk', view === 'weights' ? INK_WEIGHTS : INK_LINES);
     }
     for (const [chunk, look] of this.#planting?.chunks ?? []) {
