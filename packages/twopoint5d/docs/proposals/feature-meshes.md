@@ -1,8 +1,38 @@
 # Proposal: feature meshes — the sprite features on models of one's own
 
-Status: **specified** — agreed on 2026-12-18; the build follows it. Nothing is built. Its first
-client is a new lookbook demo, `gale-wood` (§8); its second is the demo `palm-grove`, whose mesh palms
-move onto it (§7, phase C).
+Status: **phase A, B implemented** — see the guide parts
+["Features on models of your own: `FeatureMeshes`"](../sprites.md#features-on-models-of-your-own-featuremeshes),
+["Waves: sway and scroller"](../sprites.md#waves-sway-and-scroller) and
+["Dissolve"](../sprites.md#dissolve) in `docs/sprites.md`; held by the specs in `src/meshes/`,
+`src/sprites/features/InstanceScale.spec.ts`, `Wave.spec.ts` and `Dissolve.spec.ts` and by the browser test
+[`meshes-features.test.js`](../../../twopoint5d-testing/test/meshes-features.test.js). Open: phase C, the demo
+`palm-grove` on `FeatureMeshes`, phase D, the demo `gale-wood` (§8), and phase E, the agent package (§7).
+
+Where the build left the first draft, each stated now in the section named:
+
+1. **`InstanceScale` and `ImpostorScale` stay two features sharing the attribute name `scale`**: a hand-over writes
+   one value into both (§3.3).
+2. **The parts share the pool's typed array, not three.js buffer objects**: each part builds its own buffer over
+   it, so one `update()` uploads the written ranges once per part, N times for N parts; a single upload would
+   need a change to the vertex objects. Accepted: the near models are few (§4.1).
+3. **A material that is no node material is converted as three's `NodeLibrary#fromMaterial` does it**: a node
+   class by `material.type` for MeshBasic, Lambert, Phong, Standard, Physical and Toon, every enumerable key
+   copied except the renderer's `_listeners`, a fresh uuid — it shares `color`, `userData` and the like with the
+   source; a node material is cloned. The yaw turns the normal in a `setupPosition` override, where three turns
+   the normals of its own instancing (§4.2).
+4. **The colour stages run on the lit colour inside a `setupOutput` override**, before fog and premultiplied
+   alpha, and the program cache key carries the colour graph (§4.3).
+5. **A colliding instance attribute is stored as `instance_<name>`**: the pool resolves feature names in
+   `touchVO()`, so `touchVO(instance, 'color')` holds; a rename that would change the properties of the instance,
+   or whose target name is taken, is refused (§2.5).
+6. **Parts from an `Object3D` are its visible meshes (`traverseVisible`)**: a `SkinnedMesh`, an `InstancedMesh` and
+   a `BatchedMesh` are refused, and a mirrored part (negative determinant) keeps its winding (§3.1, §5).
+7. **`wave({weight: 'top'})` is refused on a mesh kind by its `checkKind`**, which names `'height'` (§3.4).
+8. **The noise of `Dissolve` is a value noise over a sin-based hash**: deterministic on a device, not bit-identical
+   across GPUs (§3.5).
+9. **The context of a mesh stage throws on reading `ctx.frame` and `ctx.uv`**: destructuring them counts as a
+   read (§2.2).
+10. **Every item of §12 answered moves into its section**; what stays open stays listed there.
 
 ## 1. Goal
 
@@ -71,7 +101,8 @@ The slots a mesh kind takes and refuses:
 | `emissionSource`, `emission` | refused in this proposal | §11 |
 
 A feature that reads `ctx.frame` or `ctx.uv` from a stage is refused when the graph of a mesh
-material is built, naming the feature: `wave({weight: 'top'})` reads the uv of the quad and the
+material is built, naming the feature — the stage context throws on the read, and destructuring the
+property counts as one: `wave({weight: 'top'})` reads the uv of the quad and the
 mirror of the frame, and on a model it says to take `wave({weight: 'height'})` (§3.4). No feature
 carries a marker of where it runs: the slots it fills and the context it reads decide.
 
@@ -113,8 +144,11 @@ refusing it, since a tinted tree with vertex colours is an ordinary case:
   that name exists, the base attribute otherwise — the feature's view of its own data wins;
 - the base attribute stays where the material reads it — `vertexColor()` reads the vertex colours of
   the model, untouched;
-- on the geometry the instance attribute is stored under a name of its own that no base attribute
-  takes; how it is named is the builder's.
+- on the geometry a clashing instance attribute is stored as `instance_<name>`; the pool of
+  `FeatureMeshes` resolves feature names in `touchVO()`, so the sprite idiom `touchVO(instance, 'color')`
+  marks it. A rename that would change the properties of the instance handle (an attribute of one
+  value, or one whose `get…()` and `set…()` take their names from it) or whose target name a base
+  or instance attribute holds already is refused, naming the feature.
 
 The handle API and `attributeUsage` keep the feature's names (`color`, `visible`, `scale`), so a
 sprite and a model instance of the same features are written alike.
@@ -145,8 +179,10 @@ oaks.setUniform('waveAmplitude', 0.4);
 oaks.setUniform('time', t);
 ```
 
-- `parts` takes an `Object3D` (every `Mesh` under it, each with its world matrix relative to the root
-  baked into its copy of the geometry) or a list `{geometry, material}[]`.
+- `parts` takes an `Object3D` (every visible `Mesh` under it, found by `traverseVisible()`, each with
+  its world matrix relative to the root baked into its copy of the geometry; a mirrored part, whose
+  matrix has a negative determinant, keeps its winding) or a list `{geometry, material}[]`. A
+  `SkinnedMesh`, an `InstancedMesh` and a `BatchedMesh` are refused.
 - `FeatureMeshes extends Group`; its children are one `Mesh` per part, all over one pool.
 - The handle API mirrors `FeatureSprites` by name where the meaning is the same: `createInstance()` /
   `freeInstance()` beside `createSprite()` / `freeSprite()`, `instancePool` beside `spritePool`,
@@ -170,9 +206,9 @@ the weight of §3.4. A feature of one's own runs on both if it keeps to the slot
 ### 3.3 `InstanceScale`
 
 A data feature: one float `scale` per instance, 1 for a new one, read by the built-in placement of
-a mesh kind. On a sprite kind no placement reads it; the impostor keeps `ImpostorScale`, and the
-page of a hand-over writes the one value into both. Whether the two become one feature is left to
-the builder (§12).
+a mesh kind. On a sprite kind no placement reads it; the impostor keeps `ImpostorScale`. The two
+stay two features that share the attribute name `scale`, so a hand-over writes the one value into
+`sprite.scale` and `instance.scale` alike.
 
 ### 3.4 `wave({weight: 'height'})`
 
@@ -189,6 +225,9 @@ XZ plane held by the shared uniform `windDirection` (a vec2, normalized by the s
 the wind of `palm-grove` blows diagonally, and a forest whose wind turns needs no rebuild. Gusts stay
 the page's: it swells `waveAmplitude` over time, as `swaying-grass` does — the guide's recipe shows
 it, from a breeze to a storm.
+
+`weight: 'top'` on a mesh kind is refused by the `checkKind` of the feature, which names
+`'height'`.
 
 It reads no frame and no uv, so it runs on a mesh kind and on an impostor sprite alike — the sway of
 a tree is one feature for its model and its impostor. The phase stays `waveFrequency · (x + z) −
@@ -208,29 +247,34 @@ A new feature, the first written for both forms from the start:
   above it is mixed towards the edge colour.
 
 The base position is the same on every frame of a sprite and every pose of a model, so the pattern
-holds still while the object moves. The noise function is the builder's (§12).
+holds still while the object moves. The noise is a value noise over a sin-based hash: the same on
+every frame and deterministic on a device, not bit-identical across GPUs.
 
 ## 4. How it works
 
 ### 4.1 The geometry
 
 One `InstancedVOBufferGeometry` per part, over one `VertexObjectPool` built from the kind's instanced
-description. The pool's buffers are uploaded once per `update()` for all parts. That several
-geometries share the pool's buffers without each uploading them again is to be confirmed by the
-build (§12).
+description. The parts share the typed array of the pool, not three.js buffer objects: each part
+builds a buffer of its own over it, so one `update()` uploads the written ranges once per part — a
+model of three parts uploads them three times. A single upload would need a change to the vertex
+objects; the near models are few, and it is left as it is.
 
 ### 4.2 The material
 
 For each part, `FeatureMeshes` derives a node material from the one handed in:
 
 - a `NodeMaterial` is cloned;
-- any other material is turned into its node equivalent by the means three.js offers; which those
-  are under both renderers is to be confirmed by the build (§12).
+- any other material is converted as `NodeLibrary#fromMaterial` of three.js does it: the node class
+  by `material.type` (MeshBasic, Lambert, Phong, Standard, Physical, Toon), every enumerable key
+  copied except `_listeners` of the renderer, a fresh uuid. The copy shares `color`, `userData` and
+  the like with the source; a material of another type is refused.
 
 On the derived material:
 
 - `positionNode` = the mesh stages over the built-in placement of `positionLocal`;
-- the normal is turned by the yaw of the placement;
+- the normal and the tangent are turned by the yaw of the placement in a `setupPosition` override,
+  in the vertex stack, where three.js turns the normals of its own instancing;
 - the colour stages act on the lit colour (§4.3);
 - the uniforms and textures of the features are held as in `FeatureSpritesMaterial`, with the same
   rebuild rules.
@@ -242,7 +286,9 @@ into a module both materials use; the sprite material keeps its behaviour, held 
 
 On a sprite, the colour stages run on the colour of its source, and a light (`impostorLight`) is
 itself a stage at `ColorOrder.Light`. On a model the material lights the colour, and the colour
-stages run on the result: a tint tints the lit model, a flash whitens it, a dissolve cuts it. The
+stages run on the result, inside a `setupOutput` override that hands them the lit colour before fog
+and premultiplied alpha: a tint tints the lit model, a flash whitens it, a dissolve cuts it. The
+program cache key carries the colour graph (`customProgramCacheKey`). The
 band `Light` is thereby empty on a mesh kind; a feature that lights in that band reads the frame of
 an impostor and is refused (§2.2).
 
@@ -262,7 +308,7 @@ the same.
   - a mesh kind without `InstancePosition`;
   - a feature with a slot a mesh kind refuses (§2.2), naming the slot;
   - a stage that reads `ctx.frame` or `ctx.uv` on a mesh material, naming the feature;
-  - `parts` without a single `Mesh`;
+  - `parts` without a single `Mesh`; a `SkinnedMesh`, an `InstancedMesh` or a `BatchedMesh` as a part;
   - a part whose geometry lacks `position`.
 
 ## 6. Approaches considered
@@ -421,13 +467,7 @@ So that an agent reading the package sees at once what the feature is for and us
 
 ## 12. Left to the builder
 
-To be confirmed by the build and written into the sections named:
+Open after phases A and B:
 
-- that several `InstancedVOBufferGeometry`s over one pool upload its buffers once (§4.1);
-- how a material of a `.glb` that is no node material becomes one under both renderers (§4.2);
-- how the colour stages reach the lit colour of a node material — the output node or another hook —
-  under both renderers, and how a cut fragment of `Dissolve` is discarded (§4.3, §3.5);
-- whether `InstanceScale` and `ImpostorScale` become one feature (§3.3);
-- the noise of `Dissolve` (§3.5);
 - whether three's shadow maps take the `positionNode` of a mesh kind (§11 leaves passes out; the demo's
   ground shade is the builder's choice: a shade of its own as in `palm-grove`, or painted).
