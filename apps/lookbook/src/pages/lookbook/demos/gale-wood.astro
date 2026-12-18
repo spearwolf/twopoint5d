@@ -61,11 +61,13 @@ import {description, title} from './_gale-wood.json';
   import {
     bakeImpostor,
     CameraProjection,
+    createEmissiveBloom,
     Display,
     type ImpostorSheet,
     OnDisplayRenderFrame,
     Stage2D,
     StageRenderer,
+    TextureStore,
   } from '@spearwolf/twopoint5d';
   import GUI from 'lil-gui';
   import {type GLTF, GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -80,7 +82,8 @@ import {description, title} from './_gale-wood.json';
     TextureLoader,
   } from 'three/webgpu';
   import {Forest, HAZE} from '~demos/gale-wood/Forest';
-  import {plantForest, TREE_NAMES} from '~demos/gale-wood/plant';
+  import {plantForest, plantUndergrowth, TREE_NAMES, type TreePlace} from '~demos/gale-wood/plant';
+  import {Undergrowth} from '~demos/gale-wood/Undergrowth';
   import {windAt} from '~demos/gale-wood/wind';
   import {meshDistance} from '~demos/palm-grove/nearPalms';
   import assetsUrl from '~demos/utils/assetsUrl';
@@ -111,6 +114,10 @@ import {description, title} from './_gale-wood.json';
   /** how often the line of numbers is written, in seconds */
   const REPORT_EVERY = 0.25;
   const SEED = 20261218;
+  /** the undergrowth fills the disc of this radius around the clearing; beyond, the haze takes it */
+  const UNDERGROWTH_RADIUS = 120;
+  /** one seed for every planting of the undergrowth, so that the grass stays where no new trunk stands */
+  const UNDERGROWTH_SEED = 20261219;
 
   const preview = deferPreview();
   const canvas = getFullscreenCanvas();
@@ -122,6 +129,8 @@ import {description, title} from './_gale-wood.json';
   const camera = new PerspectiveCamera(50, 16 / 9, 0.3, 4000);
   const stage = new Stage2D(new CameraProjection(camera, {fit: 'cover'}));
   const stageRenderer = new StageRenderer(display).setClearColor(HAZE).add(stage);
+  // only what emits blooms: the lanterns of the undergrowth (`Emissive`), not the golden light of the wood
+  stage.postProcess = createEmissiveBloom({strength: 0.8, radius: 0.4});
   display.onDispose(() => {
     stageRenderer.dispose();
     stage.dispose();
@@ -141,11 +150,21 @@ import {description, title} from './_gale-wood.json';
     let failed = false;
     try {
       const textures = new TextureLoader();
-      const [trees, ground, sky] = await Promise.all([
+      // the atlas of the plants: crisp painted art, so sRGB and mipmaps, three's trilinear filter left as it is
+      const store = new TextureStore(renderer);
+      store.parse({items: {plants: {atlasUrl: 'gale-wood/plants.json', texture: ['srgb', 'mipmaps']}}}, {baseUrl: assetsUrl('')});
+      const plantsAtlas = store.getAsync('plants', ['atlas', 'texture']).catch((error: unknown) => {
+        throw new Error('could not load plants.json', {cause: error});
+      });
+      const [trees, ground, sky, [atlas, plants]] = await Promise.all([
         load<GLTF>('trees.glb', new GLTFLoader()),
         load<Texture>('ground.webp', textures),
         load<Texture>('sky.webp', textures),
-      ]);
+        plantsAtlas,
+      ]).catch((error: unknown) => {
+        store.dispose();
+        throw error;
+      });
       const geometries = new Set<BufferGeometry>();
       const materials = new Set<Material>();
       trees.scene.traverse((object) => {
@@ -161,6 +180,7 @@ import {description, title} from './_gale-wood.json';
         }
         ground.dispose();
         sky.dispose();
+        store.dispose();
       };
       if (display.isDisposed) {
         freeAssets();
@@ -197,6 +217,12 @@ import {description, title} from './_gale-wood.json';
       let seed = SEED;
       const placesOf = (seed: number) => plantForest({count: TREES, minDistance: MIN_DISTANCE, clearings: [CLEARING], seed});
       forest.plant(placesOf(seed), sheets);
+      const undergrowthOf = (trees: readonly TreePlace[]) =>
+        plantUndergrowth({trees, radius: UNDERGROWTH_RADIUS, seed: UNDERGROWTH_SEED});
+      const undergrowth = parts.keep(new Undergrowth(stage.scene, {atlas, texture: plants}, undergrowthOf(forest.places)));
+      undergrowth.setSun(forest.towardsSun);
+      // the undergrowth is planted anew when the forest is: when a replant has dissolved the old trees out
+      let plantedUnder = forest.places;
       status.hidden = true;
 
       const settings = {
@@ -252,8 +278,13 @@ import {description, title} from './_gale-wood.json';
         camera.position.y = Math.max(camera.position.y, 1.2);
         const wind = windAt(settings.wind);
         // no sway where the visitor asked for less motion
-        if (reduceMotion) wind.treeAmplitude = 0;
+        if (reduceMotion) wind.treeAmplitude = wind.grassAmplitude = 0;
         forest.update(renderer, camera.position, reach(), now, wind);
+        if (forest.places !== plantedUnder) {
+          plantedUnder = forest.places;
+          undergrowth.replant(undergrowthOf(plantedUnder));
+        }
+        undergrowth.update(wind, now, forest);
         callsBefore = renderer.info.render.drawCalls;
         trianglesBefore = renderer.info.render.triangles;
       });
@@ -263,10 +294,11 @@ import {description, title} from './_gale-wood.json';
         if (now - reportedAt < REPORT_EVERY) return;
         reportedAt = now;
         const {drawCalls, triangles} = renderer.info.render;
-        numbers.textContent = `${forest.places.length} trees · ${forest.meshCount} as models · ${drawCalls - callsBefore} draws · ${((triangles - trianglesBefore) / 1000).toFixed(0)} k triangles`;
+        const {grass, flowers, lanterns} = undergrowth.counts;
+        numbers.textContent = `${forest.places.length} trees · ${forest.meshCount} as models · ${grass} grass · ${flowers + lanterns} flowers · ${drawCalls - callsBefore} draws · ${((triangles - trianglesBefore) / 1000).toFixed(0)} k triangles`;
       });
 
-      Object.assign(window, {display, renderer, forest, camera, controls, gui, settings});
+      Object.assign(window, {display, renderer, forest, undergrowth, undergrowthOf, camera, controls, gui, settings});
       // the picture of the card shows the wood grown in
       const settle = () => {
         if (display.isDisposed) return;

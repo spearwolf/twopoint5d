@@ -152,6 +152,28 @@ interface Phase {
   from?: Float32Array;
   /** each tree's wait, by its distance to the camera */
   wait?: Float32Array;
+  /** where the camera stood on the ground when it started: the stagger counts the distance from here */
+  origin?: {x: number; z: number};
+  /** the grow phase a leave cut short: each tree dissolves out from where that one had got to */
+  readonly before?: Phase;
+}
+
+/** The wait of a plant at `(x, z)` in a started `phase`: the nearer the camera, the sooner it goes. */
+const waitIn = ({seconds, origin}: Phase, x: number, z: number): number =>
+  (1 - OWN_SHARE) * seconds * Math.min(1, Math.hypot(x - origin!.x, z - origin!.z) / STAGGER_REACH);
+
+/** How far a plant at `(x, z)` with `wait` has got through a started `phase` at `time`, from 0 to 1. */
+const progressIn = ({start, seconds}: Phase, wait: number, time: number): number =>
+  Math.min(Math.max((time - start! - wait) / (OWN_SHARE * seconds), 0), 1);
+
+/** The dissolve of a plant at `(x, z)` at `time` under `phase`, worked out as the trees of the phase get theirs. */
+function dissolveIn(phase: Phase | undefined, x: number, z: number, time: number): number {
+  if (phase === undefined) return 0;
+  // a grow phase starts from a planting dissolved whole; a leave from where a grow it cut short had got to
+  const from = phase.leaving ? (phase.before ? dissolveIn(phase.before, x, z, phase.start ?? time) : 0) : 1;
+  if (phase.start === undefined) return from;
+  const progress = progressIn(phase, waitIn(phase, x, z), time);
+  return phase.leaving ? from + (1 - from) * progress : from * (1 - progress);
 }
 
 /** The trees of one planting: the places, the chunks of sprites, which trees are models now, and how far each is dissolved. */
@@ -240,6 +262,8 @@ export class Forest {
   /** the trunks of the trees drawn as models now, built when the hand-over changes them, not when read */
   #nearTrunks: readonly Trunk[] = [];
   #trunksVersion = 0;
+  /** the time of the last update */
+  #now = 0;
 
   constructor(scene: Scene, {trees, ground, sky}: ForestAssets) {
     this.#scene = scene;
@@ -325,13 +349,24 @@ export class Forest {
       this.#pending = undefined;
       this.#build(places);
     } else if (!planting.phase?.leaving) {
-      planting.phase = {leaving: true, seconds: LEAVE_SECONDS};
+      planting.phase = {leaving: true, seconds: LEAVE_SECONDS, before: planting.phase};
     }
   }
 
   /** whether the forest stands whole: no dissolve runs and no planting waits */
   get settled(): boolean {
     return this.#pending === undefined && this.#planting?.phase === undefined;
+  }
+
+  /**
+   * The dissolve a plant standing at `(x, z)` has now, as if it were a tree of the forest: 0 for a forest
+   * that stands whole, 1 for none or one that has not grown in yet, and in between under the same timing
+   * and the same stagger by the distance to the camera as the trees. What grows with the trees — the
+   * flowers, the lanterns — reads it after each {@link update} and grows in and out with them.
+   */
+  dissolveAt(x: number, z: number): number {
+    const planting = this.#planting;
+    return planting === undefined ? 1 : dissolveIn(planting.phase, x, z, this.#now);
   }
 
   /** the places of the trees planted now */
@@ -381,6 +416,11 @@ export class Forest {
     this.#sky.rotation.y = -azimuth;
   }
 
+  /** the direction towards the sun of the last {@link setSun}, for what the forest does not draw itself */
+  get towardsSun(): Readonly<Vector3> {
+    return this.#towardsSun;
+  }
+
   #applySun(): void {
     const {x, y, z} = this.#towardsSun;
     for (const look of this.#looks) look.setUniform('impostorSun', x, y, z, 0);
@@ -392,6 +432,7 @@ export class Forest {
    * in seconds.
    */
   update(_renderer: WebGPURenderer, camera: Vector3, reach: number, time: number, wind: Wind): void {
+    this.#now = time;
     this.#sky.position.copy(camera);
     for (const target of [...this.#looks, ...this.#nearTrees]) {
       target.setUniform('time', time);
@@ -429,16 +470,13 @@ export class Forest {
     const {dissolve, places, trees, instances} = planting;
     if (phase.start === undefined) {
       phase.start = time;
+      phase.origin = {x: camera.x, z: camera.z};
       phase.from = dissolve.slice();
-      phase.wait = Float32Array.from(
-        places,
-        ({x, z}) => (1 - OWN_SHARE) * phase.seconds * Math.min(1, Math.hypot(x - camera.x, z - camera.z) / STAGGER_REACH),
-      );
+      phase.wait = Float32Array.from(places, ({x, z}) => waitIn(phase, x, z));
     }
     const elapsed = time - phase.start;
-    const own = OWN_SHARE * phase.seconds;
     for (let i = 0; i < dissolve.length; i++) {
-      const progress = Math.min(Math.max((elapsed - phase.wait![i]!) / own, 0), 1);
+      const progress = progressIn(phase, phase.wait![i]!, time);
       const from = phase.from![i]!;
       dissolve[i] = phase.leaving ? from + (1 - from) * progress : from * (1 - progress);
       trees[i]!.sprite.dissolve = dissolve[i]!;
