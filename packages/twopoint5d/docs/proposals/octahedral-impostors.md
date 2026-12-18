@@ -858,22 +858,26 @@ How the page builds it, through the public API alone:
 - **Overdraw.** A material per growth on the kind of the grove, additive, without depth test or depth
   write, its alpha test set below 0 and its `outputNode` a count of one, so that every fragment of the
   strip counts once; the mesh palms get one of their own. The material takes the material slot of each
-  chunk. A `postProcess` of the stage turns the counts into the ramp, pale yellow at 12; the world is
-  hidden meanwhile.
+  chunk. A `postProcess` of the stage turns the counts into the ramp, pale yellow at 12, and the legend
+  is the same ramp as a CSS gradient; the world is hidden meanwhile.
 - **Cut and weights.** A second kind, the features of the grove and a color stage of the page after the
   light: the lines between the bands and the two sides of the strip by the base `uv`, a pixel to each
   side, drawn where the strip has no content as well; or each of the three pictures, read where
   `ImpostorSurface` says the pixel's point lies, in its ink by its coverage times its weight. Its
   geometry is that of the grove, so its material takes the slot as well.
 - **Sheet.** Bakes again with the views and the cell chosen; the sheets before are disposed before the
-  bake, so that two sets are never in memory at once. Twenty bakes in a row leave `renderer.info.memory`
-  where it was: 179 MB of textures before and after at 12 × 128.
-- **The line** reports the palms drawn (sprites whose bounding sphere meets the view and are not hidden,
-  plus the mesh palms), the draws and triangles `renderer.info` counts for the stage, without those of
-  the shadow maps, the area the strips cover, summed over the sprites in view from the rows of the cuts
-  in use and their height on the screen (folded below 16 px), and the median GPU time of the last 30
-  frames from `trackTimestamp`, or "GPU time not reported". At the start, 1440 × 900, the strips cover
-  0.76 screens, the rectangles 1.16 and the squares 1.71: 0.44 and 0.68 of the square, as §2.3 measured.
+  bake, so that two sets are never in memory at once; the textures of `renderer.info.memory` do not grow
+  over twenty bakes in a row. Cells of 256 are offered only where `navigator.deviceMemory` says 8 GB, as
+  the start rule has it. A bake that fails releases the sheets it made, falls back to the views and the
+  cell of the last bake that worked, plants with them and says so in the status line.
+- **The line** reports the palms drawn (sprites whose square lies on the screen, at least in part, and
+  that are not hidden, plus the mesh palms), the draws and triangles `renderer.info` counts for the stage,
+  without those of the shadow maps, the area the strips cover on the screen — for each sprite in view the
+  area of its strip, from the row of the cut in use and its height on the screen (folded below 16 px),
+  times the share of its square on the screen; a sprite whose middle lies behind the camera is left out —,
+  and the median GPU time of the last 30 frames from `trackTimestamp`, or "GPU time not reported". At the
+  start, 1440 × 900, the strips cover 0.71 screens, the rectangles 1.07 and the squares 1.58:
+  0.45 and 0.68 of the square, as §2.3 measured.
 - **The sheet view.** Each sheet is drawn once after the bake into a picture of 384² and read back into a
   2D canvas; the three cells of the palm under the pointer — the nearest bounding sphere the ray meets —
   come from the formulas of §2.1 and the yaw of the palm, and are marked in the inks of the weights view.

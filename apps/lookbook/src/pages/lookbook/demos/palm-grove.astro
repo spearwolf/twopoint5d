@@ -139,7 +139,7 @@ import {description, title} from './_palm-grove.json';
   import {countSprites, type DrawAs, eyeInPalm, palmOnRay, reportLine, sheetCells} from '~demos/palm-grove/diagnostics';
   import {Grove, type GroveView, PALM_NAMES} from '~demos/palm-grove/Grove';
   import {meshDistance} from '~demos/palm-grove/nearPalms';
-  import {OVERDRAW_FULL, OVERDRAW_INKS, OVERDRAW_VIOLET_AT, overdrawRamp} from '~demos/palm-grove/palmInks';
+  import {OVERDRAW_FULL, overdrawGradient, overdrawRamp} from '~demos/palm-grove/palmInks';
   import {type PalmPlace, scatterPalms} from '~demos/palm-grove/scatter';
   import {SheetView} from '~demos/palm-grove/sheetView';
   import assetsUrl from '~demos/utils/assetsUrl';
@@ -209,8 +209,7 @@ import {description, title} from './_palm-grove.json';
   const sheetView = new SheetView(sheetFigure.querySelector('canvas')!);
 
   // the legend of the overdraw view, in the inks of its ramp
-  document.querySelector<HTMLElement>('[data-ramp]')!.style.background =
-    `linear-gradient(90deg, ${OVERDRAW_INKS[0]}, ${OVERDRAW_INKS[1]} ${OVERDRAW_VIOLET_AT * 100}%, ${OVERDRAW_INKS[2]})`;
+  document.querySelector<HTMLElement>('[data-ramp]')!.style.background = overdrawGradient();
   document.querySelector<HTMLElement>('[data-ramp-full]')!.textContent = String(OVERDRAW_FULL);
 
   // authored for 16:9; a narrow screen keeps the height of the frame and cuts its sides
@@ -295,7 +294,7 @@ import {description, title} from './_palm-grove.json';
         hour: START_HOUR,
       };
 
-      // the sheets in use, released with the page; a bake again disposes them first
+      // the sheets in use, released with the page; a bake again disposes them first, and so does a bake that fails
       let sheets: ImpostorSheet[] = [];
       parts.onDispose(() => {
         for (const sheet of sheets) sheet.dispose();
@@ -322,6 +321,8 @@ import {description, title} from './_palm-grove.json';
         } catch (error) {
           // a bake or a read back the page left while the GPU worked on it is no failure
           if (display.isDisposed) return false;
+          for (const sheet of sheets) sheet.dispose();
+          sheets = [];
           throw error;
         } finally {
           status.hidden = true;
@@ -368,27 +369,51 @@ import {description, title} from './_palm-grove.json';
       // out of the way of the picture on a phone
       if (matchMedia('(max-width: 640px)').matches) gui.close();
       const showSheet = () => {
-        sheetFigure.hidden = gui._closed;
+        sheetFigure.hidden = gui.domElement.classList.contains('lil-closed');
       };
       gui.onOpenClose(showSheet);
       showSheet();
 
-      /** Plants the grove anew — after a bake again with `bakeAgain` —, the panel locked meanwhile. */
+      /** the views and the cell of the last bake that worked, to fall back to */
+      let baked = {views: settings.views, cellSize: settings.cellSize};
+
+      /**
+       * Plants the grove anew — after a bake again with `bakeAgain`, or where no whole set of sheets is left
+       * —, the panel locked meanwhile. A bake that fails falls back to the sheet of the last bake that
+       * worked and says so in the status line.
+       */
       let busy = false;
       const replant = async (bakeAgain: boolean) => {
         if (busy) return;
         busy = true;
+        status.hidden = true;
         for (const controller of gui.controllersRecursive()) controller.disable();
         try {
-          if (bakeAgain) {
+          let note: string | undefined;
+          if (bakeAgain || sheets.length < palmNodes.length) {
             // the old sheets go before the new ones are baked: never both in memory at once
             grove.uproot();
             sheetView.clear();
             for (const sheet of sheets) sheet.dispose();
             sheets = [];
-            if (!(await bake())) return;
+            try {
+              if (!(await bake())) return;
+              baked = {views: settings.views, cellSize: settings.cellSize};
+            } catch (error) {
+              if (display.isDisposed) return;
+              // biome-ignore lint/suspicious/noConsole: a bake that fails names its error in the devtools, beside the status line
+              console.error(`palm-grove: the bake of ${settings.views} × ${settings.cellSize} failed`, error);
+              note = `the bake of ${settings.views} × ${settings.cellSize} failed (${error instanceof Error ? error.message : String(error)}); back to ${baked.views} × ${baked.cellSize}`;
+              Object.assign(settings, baked);
+              for (const controller of gui.controllersRecursive()) controller.updateDisplay();
+              if (!(await bake())) return;
+            }
           }
           grove.plant(plantGrove(), sheets);
+          if (note !== undefined) {
+            status.textContent = note;
+            status.hidden = false;
+          }
         } catch (error) {
           if (display.isDisposed) return;
           // biome-ignore lint/suspicious/noConsole: a planting that fails names its error in the devtools, beside the status line
@@ -424,8 +449,10 @@ import {description, title} from './_palm-grove.json';
         .add(settings, 'views', [8, 12, 16])
         .name('views')
         .onChange(() => replant(true));
+      // cells of 256 take 100 MB and more a palm, and some 0.6 to 1.1 GB while they are baked: only where
+      // the start rule would bake them, on a device that says it has 8 GB
       sheetFolder
-        .add(settings, 'cellSize', [64, 128, 256])
+        .add(settings, 'cellSize', roomy ? [64, 128, 256] : [64, 128])
         .name('cell')
         .onChange(() => replant(true));
       gui.add(settings, 'meshes').name('meshes near the camera');

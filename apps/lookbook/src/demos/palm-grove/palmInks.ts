@@ -17,7 +17,7 @@ import {
   sub,
   vec4,
 } from 'three/tsl';
-import type {Node, TextureNode} from 'three/webgpu';
+import {Color, type Node, type TextureNode} from 'three/webgpu';
 
 /** The inks of the three pictures a sprite is blended from, in the weights view and on the sheet view. */
 export const PICTURE_INKS = ['#35b8c4', '#d8559a', '#f0c24b'] as const;
@@ -89,9 +89,14 @@ export const PalmInk = defineFeature({
   },
 });
 
+const smoothstep01 = (from: number, to: number, x: number): number => {
+  const t = Math.min(Math.max((x - from) / (to - from), 0), 1);
+  return t * t * (3 - 2 * t);
+};
+
 /**
  * The overdraw view as a post-process of the stage: the counts the materials of the view added up, as a
- * ramp from ink over violet to pale yellow.
+ * ramp from ink over violet to pale yellow, blended in linear colour; {@link overdrawGradient} is its legend.
  */
 export const overdrawRamp: StagePostProcess = {
   build: ({pass}) => {
@@ -105,3 +110,17 @@ export const overdrawRamp: StagePostProcess = {
     return vec4(ramp, 1);
   },
 };
+
+/** The legend of {@link overdrawRamp} as a CSS gradient: the same ramp, worked out at 25 stops. */
+export function overdrawGradient(): string {
+  const [ink, violet, pale] = OVERDRAW_INKS.map((hex) => new Color(hex));
+  const stops = Array.from({length: 25}, (_, i) => {
+    const share = i / 24;
+    const at = ink!
+      .clone()
+      .lerp(violet!, smoothstep01(0, OVERDRAW_VIOLET_AT, share))
+      .lerp(pale!, smoothstep01(OVERDRAW_VIOLET_AT, 1, share));
+    return `#${at.getHexString()} ${(share * 100).toFixed(1)}%`;
+  });
+  return `linear-gradient(90deg, ${stops.join(', ')})`;
+}

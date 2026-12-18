@@ -69,7 +69,7 @@ import {
   Vector3,
   type WebGPURenderer,
 } from 'three/webgpu';
-import {type DrawAs, rectangleHulls, type SheetShape} from './diagnostics';
+import {type DrawAs, HULL_TEXELS, rectangleHulls, type SheetShape} from './diagnostics';
 import {GroundShade} from './GroundShade';
 import {NearPalms, type PalmSphere} from './nearPalms';
 import {COUNT_ONE, INK_LINES, INK_WEIGHTS, PalmInk} from './palmInks';
@@ -81,9 +81,6 @@ export const PALM_NAMES = ['palm_tall', 'palm_young', 'palm_pair'] as const;
 
 /** the most palms drawn as meshes at a time */
 export const MESH_LIMIT = 150;
-
-/** texels per row of `impostorHull` */
-const HULL_TEXELS = 10;
 
 /** the side of a chunk of sprites, in metres */
 const CHUNK_SIZE = 120;

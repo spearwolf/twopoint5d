@@ -1,4 +1,4 @@
-import {Frustum, Matrix4, type PerspectiveCamera, type Ray, Sphere, Vector3} from 'three/webgpu';
+import {type PerspectiveCamera, type Ray, Sphere, Vector3} from 'three/webgpu';
 import type {PalmSphere} from './nearPalms';
 import type {PalmPlace} from './scatter';
 
@@ -13,7 +13,7 @@ export interface XYZ {
 export type DrawAs = 'cut' | 'rectangle' | 'square';
 
 /** texels per row of `impostorHull`: nine lines and the rectangle */
-const HULL_TEXELS = 10;
+export const HULL_TEXELS = 10;
 
 /** the lines of a cut, from the top */
 const HULL_LINES = 9;
@@ -115,16 +115,21 @@ export interface SheetShape {
   hulls?: Float32Array;
 }
 
-const frustum = new Frustum();
-const viewProjection = new Matrix4();
 const sphere = new Sphere();
 const middle = new Vector3();
+const onScreen = new Vector3();
+
+/** how much of `[from, from + size]` lies within `[0, end]` */
+const overlap = (from: number, size: number, end: number): number => Math.max(0, Math.min(from + size, end) - Math.max(from, 0));
 
 /**
- * The palms drawn as sprites in the view of `camera`, and the area their strips cover on a screen of
- * `width × height` device pixels, in screens: the pixels the sprites shade, each counted as often as a
- * sprite covers it. A palm counts where its bounding sphere meets the view, and is not `hidden` behind
- * its mesh.
+ * The palms drawn as sprites on a screen of `width × height` device pixels, seen by `camera`, and the
+ * area their strips cover on it, in screens: the pixels the sprites shade, each counted as often as a
+ * sprite covers it. A palm counts where its square lies on the screen, at least in part, and it is not
+ * `hidden` behind its mesh. Its area is that of its strip times the share of its square on the screen,
+ * so a strip half off the screen counts half, whatever part of it the screen cuts off. A palm whose middle
+ * lies at or behind the camera is left out: its square stands across the direction to the camera, through
+ * that middle, behind it.
  */
 export function countSprites({
   places,
@@ -141,7 +146,6 @@ export function countSprites({
   width: number;
   height: number;
 }): {palms: number; screens: number} {
-  frustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   const eye = camera.getWorldPosition(new Vector3());
   const view = camera.matrixWorldInverse.elements;
   // the height of the screen over that of the view, one unit away
@@ -158,13 +162,17 @@ export function countSprites({
       center.y * place.scale,
       place.z + (cos * center.z - sin * center.x) * place.scale,
     );
-    if (!frustum.intersectsSphere(sphere.set(middle, radius * place.scale))) return;
-    palms++;
     const depth = -(view[2]! * middle.x + view[6]! * middle.y + view[10]! * middle.z + view[14]!);
     if (depth <= 0) return;
     const side = (2 * radius * place.scale * pixelsAtOne) / depth;
+    onScreen.copy(middle).project(camera);
+    const left = ((onScreen.x + 1) / 2) * width - side / 2;
+    const top = ((1 - onScreen.y) / 2) * height - side / 2;
+    const seen = overlap(left, side, width) * overlap(top, side, height);
+    if (seen <= 0) return;
+    palms++;
     const {record} = sheetCells(views, eyeInPalm(eye, place, center));
-    pixels += side * side * stripShare(hulls, record, side < FOLD_BELOW);
+    pixels += seen * stripShare(hulls, record, side < FOLD_BELOW);
   });
   return {palms, screens: pixels / (width * height)};
 }

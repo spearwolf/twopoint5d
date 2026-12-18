@@ -159,9 +159,36 @@ describe('countSprites', () => {
     expect(counted.screens).toBeCloseTo(0.01, 9);
   });
 
-  it('counts a palm the camera stands in, without an area', () => {
+  it('leaves out a palm whose middle lies at or behind the camera: its square stands behind the camera', () => {
     const counted = countSprites({places: [at(0, 0)], shapes: [square], hidden: new Set(), camera, width: 100, height: 100});
-    expect(counted).toEqual({palms: 1, screens: 0});
+    expect(counted).toEqual({palms: 0, screens: 0});
+  });
+
+  it('counts the part of a square that lies on the screen: half of one that stands half off it', () => {
+    // its middle 10 off on the left edge of the view, a square of 10 px of which 5 lie on the screen
+    const counted = countSprites({places: [at(-10, -10)], shapes: [square], hidden: new Set(), camera, width: 100, height: 100});
+    expect(counted.palms).toBe(1);
+    expect(counted.screens).toBeCloseTo(0.005, 9);
+  });
+
+  it('counts nothing of a square wholly off the screen, though its bounding sphere still reaches into the view', () => {
+    // the square spans -11 to -1 px; the sphere of radius 1 lies 0.85 from the left plane of the view
+    const counted = countSprites({
+      places: [at(-11.2, -10)],
+      shapes: [square],
+      hidden: new Set(),
+      camera,
+      width: 100,
+      height: 100,
+    });
+    expect(counted).toEqual({palms: 0, screens: 0});
+  });
+
+  it('counts at most the screen for a square larger than it', () => {
+    // its middle half a unit straight ahead, a square of 200 px over a screen of 100
+    const level: SheetShape = {...square, center: {x: 0, y: 0, z: 0}};
+    const counted = countSprites({places: [at(0, -0.5)], shapes: [level], hidden: new Set(), camera, width: 100, height: 100});
+    expect(counted.screens).toBeCloseTo(1, 9);
   });
 
   it('leaves out the palms behind the camera and those drawn as meshes', () => {
