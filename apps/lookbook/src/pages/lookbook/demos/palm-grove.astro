@@ -6,7 +6,15 @@ import {description, title} from './_palm-grove.json';
 <Layout title={title} description={description} fullscreenCanvas>
   <demo-ui>
     <p class="status fixed" data-status role="status">loading the grove …</p>
-    <p class="help fixed bottom-4 left-4">drag: turn · wheel: nearer · right drag: move — any of them ends the flight</p>
+    <figure class="sheet fixed" data-sheet hidden>
+      <canvas width="384" height="384" aria-hidden="true"></canvas>
+      <figcaption data-sheet-caption>point at a palm</figcaption>
+    </figure>
+    <div class="hud fixed bottom-4 left-4">
+      <p class="numbers" data-numbers aria-live="off"></p>
+      <p class="legend" data-legend hidden>overdraw <span class="ramp" data-ramp></span> <span data-ramp-full></span> and more</p>
+      <p class="help">drag: turn · wheel: nearer · right drag: move — any of them ends the flight</p>
+    </div>
   </demo-ui>
 </Layout>
 
@@ -19,28 +27,99 @@ import {description, title} from './_palm-grove.json';
     touch-action: none;
   }
   .status,
-  .help {
+  .hud p,
+  .sheet figcaption {
     font-family: monospace;
-    font-size: 95%;
-    padding: 0.4em 0.7em;
+    padding: 0.3em 0.6em;
     color: #f5e6d3;
-    background: rgba(59 42 63 / 70%);
+    background: rgba(59 42 63 / 72%);
     border-radius: 4px;
     pointer-events: none;
   }
   .status {
+    font-size: 95%;
     top: calc(var(--demo-nav-bar-height) + 1rem);
     left: 50%;
     transform: translateX(-50%);
   }
-  .status[hidden] {
+  .status[hidden],
+  .sheet[hidden],
+  .legend[hidden] {
     display: none;
+  }
+  .hud {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.3rem;
+    max-width: calc(100vw - 2rem);
+    pointer-events: none;
+  }
+  .hud p {
+    margin: 0;
+    font-size: 80%;
+  }
+  .numbers:empty {
+    display: none;
+  }
+  .ramp {
+    display: inline-block;
+    width: 6em;
+    height: 0.8em;
+    vertical-align: middle;
+    border-radius: 2px;
+  }
+  .sheet {
+    right: 1rem;
+    bottom: 1rem;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.3rem;
+    pointer-events: none;
+  }
+  .sheet canvas {
+    width: 192px;
+    height: 192px;
+    border-radius: 4px;
+    box-shadow: 0 0 0 2px rgba(59 42 63 / 72%);
+  }
+  .sheet figcaption {
+    font-size: 75%;
+    max-width: 192px;
+  }
+  /* on a phone the sheet stands top left, beside the open panel */
+  @media (max-width: 640px) {
+    .sheet {
+      bottom: auto;
+      top: calc(var(--demo-nav-bar-height) + 0.5rem);
+      left: 1rem;
+      right: auto;
+      align-items: flex-start;
+    }
+    .sheet canvas {
+      width: 104px;
+      height: 104px;
+    }
+    .sheet figcaption {
+      max-width: 104px;
+    }
   }
 </style>
 
 <script>
   import {on, Priority} from '@spearwolf/eventize';
-  import {bakeImpostor, CameraProjection, Display, OnDisplayRenderFrame, Stage2D, StageRenderer} from '@spearwolf/twopoint5d';
+  import {
+    bakeImpostor,
+    CameraProjection,
+    Display,
+    type ImpostorSheet,
+    OnDisplayRenderFrame,
+    Stage2D,
+    StageRenderer,
+  } from '@spearwolf/twopoint5d';
+  import GUI from 'lil-gui';
   import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
   import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
   import {
@@ -51,26 +130,37 @@ import {description, title} from './_palm-grove.json';
     MathUtils,
     Mesh,
     PerspectiveCamera,
+    Raycaster,
     type Texture,
     TextureLoader,
+    Vector2,
     Vector3,
   } from 'three/webgpu';
-  import {Grove, PALM_NAMES} from '~demos/palm-grove/Grove';
+  import {countSprites, type DrawAs, eyeInPalm, palmOnRay, reportLine, sheetCells} from '~demos/palm-grove/diagnostics';
+  import {Grove, type GroveView, PALM_NAMES} from '~demos/palm-grove/Grove';
   import {meshDistance} from '~demos/palm-grove/nearPalms';
+  import {OVERDRAW_FULL, OVERDRAW_INKS, OVERDRAW_VIOLET_AT, overdrawRamp} from '~demos/palm-grove/palmInks';
   import {type PalmPlace, scatterPalms} from '~demos/palm-grove/scatter';
+  import {SheetView} from '~demos/palm-grove/sheetView';
   import assetsUrl from '~demos/utils/assetsUrl';
   import {onDemoInit} from '~demos/utils/demoInit';
   import {DemoParts} from '~demos/utils/demoParts';
   import {deferPreview} from '~demos/utils/demoPreview';
+  import {getDemoUi} from '~demos/utils/demoUi';
   import {getFullscreenCanvas} from '~demos/utils/fullscreenCanvas';
 
-  /** how many palms the grove has */
+  /** how many palms the grove has at the start */
   const PALMS = 5000;
   /** the least distance between two palms */
   const MIN_DISTANCE = 7;
-  /** the sun, low in the late afternoon */
+  /** the sun at the start, low in the late afternoon */
   const SUN_ELEVATION = MathUtils.degToRad(25);
   const SUN_AZIMUTH = MathUtils.degToRad(-32);
+  /** the hour the sun stands there; it rises at 6 and sets at 18, and turns 15° an hour */
+  const START_HOUR = 16.5;
+  const HOUR_TURN = MathUtils.degToRad(15);
+  /** how high the sun stands at noon, so that it stands at SUN_ELEVATION at START_HOUR */
+  const SUN_HIGHEST = SUN_ELEVATION / Math.sin((Math.PI * (START_HOUR - 6)) / 12);
   /** how far the wind bends the crowns */
   const SWAY = 0.12;
   /** the dish, which the scatter keeps out of, and the open sand the camera starts on */
@@ -80,6 +170,10 @@ import {description, title} from './_palm-grove.json';
   const FLIGHT_SECONDS = 40;
   /** how far the flight strays from the dish, in metres */
   const FLIGHT_REACH = 60;
+  /** how often the line of numbers is written, in seconds */
+  const REPORT_EVERY = 0.25;
+  /** the GPU times of this many frames make the median the line shows */
+  const GPU_FRAMES = 30;
 
   // the flight: from low in the clearing of the dish, past it, up over the crowns and around the grove
   const FLIGHT_EYE = new CatmullRomCurve3(
@@ -105,8 +199,19 @@ import {description, title} from './_palm-grove.json';
 
   const preview = deferPreview();
   const canvas = getFullscreenCanvas();
-  const display = new Display(canvas);
+  // the GPU time of a frame, for the line of numbers, where the device reports it
+  const display = new Display(canvas, {trackTimestamp: true});
   const status = document.querySelector<HTMLElement>('[data-status]')!;
+  const numbers = document.querySelector<HTMLElement>('[data-numbers]')!;
+  const legend = document.querySelector<HTMLElement>('[data-legend]')!;
+  const sheetFigure = document.querySelector<HTMLElement>('[data-sheet]')!;
+  const sheetCaption = document.querySelector<HTMLElement>('[data-sheet-caption]')!;
+  const sheetView = new SheetView(sheetFigure.querySelector('canvas')!);
+
+  // the legend of the overdraw view, in the inks of its ramp
+  document.querySelector<HTMLElement>('[data-ramp]')!.style.background =
+    `linear-gradient(90deg, ${OVERDRAW_INKS[0]}, ${OVERDRAW_INKS[1]} ${OVERDRAW_VIOLET_AT * 100}%, ${OVERDRAW_INKS[2]})`;
+  document.querySelector<HTMLElement>('[data-ramp-full]')!.textContent = String(OVERDRAW_FULL);
 
   // authored for 16:9; a narrow screen keeps the height of the frame and cuts its sides
   const camera = new PerspectiveCamera(50, 16 / 9, 0.3, 4000);
@@ -119,6 +224,12 @@ import {description, title} from './_palm-grove.json';
 
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   let reduceMotion = motion.matches;
+
+  /** The sun at `hour`: elevation and azimuth, in radians. */
+  const sunAt = (hour: number): [number, number] => [
+    SUN_HIGHEST * Math.sin((Math.PI * (hour - 6)) / 12),
+    SUN_AZIMUTH + (hour - START_HOUR) * HOUR_TURN,
+  ];
 
   onDemoInit(display, 'palm-grove', async ({renderer}) => {
     try {
@@ -157,7 +268,6 @@ import {description, title} from './_palm-grove.json';
       const parts = new DemoParts(display);
       parts.onDispose(freeAssets);
 
-      // the bake runs in the page, one palm per frame behind the status line
       const palmNodes = PALM_NAMES.map((name) => {
         const node = palms.scene.getObjectByName(name);
         if (node === undefined) throw new Error(`palms.glb has no node named ${name}`);
@@ -173,24 +283,59 @@ import {description, title} from './_palm-grove.json';
       if (display.isDisposed) return;
       const tall = canvas.height > 1000;
       const roomy = ((navigator as Navigator & {deviceMemory?: number}).deviceMemory ?? 0) >= 8;
-      const cellSize = tall && roomy ? 256 : 128;
       const zoom = tall && !roomy ? 2 : 1.5;
 
-      const sheets = [];
-      for (const [i, node] of palmNodes.entries()) {
-        status.textContent = `baking palm ${i + 1} of ${palmNodes.length} …`;
-        // the status line paints, and the page breathes between two palms; a nextFrame() rejects on dispose
-        await display.nextFrame().catch(() => undefined);
-        if (display.isDisposed) return;
-        const sheet = await bakeImpostor(renderer, node, {cellSize});
-        if (display.isDisposed) {
-          sheet.dispose();
-          return;
+      const settings = {
+        palms: PALMS,
+        drawAs: 'cut' as DrawAs,
+        show: 'picture' as GroveView,
+        views: 12,
+        cellSize: tall && roomy ? 256 : 128,
+        meshes: true,
+        hour: START_HOUR,
+      };
+
+      // the sheets in use, released with the page; a bake again disposes them first
+      let sheets: ImpostorSheet[] = [];
+      parts.onDispose(() => {
+        for (const sheet of sheets) sheet.dispose();
+      });
+
+      /** Bakes the three palms one per frame behind the status line; answers false where the page left meanwhile. */
+      const bake = async (): Promise<boolean> => {
+        status.hidden = false;
+        try {
+          for (const [i, node] of palmNodes.entries()) {
+            status.textContent = `baking palm ${i + 1} of ${palmNodes.length} …`;
+            // the status line paints, and the page breathes between two palms; a nextFrame() rejects on dispose
+            await display.nextFrame().catch(() => undefined);
+            if (display.isDisposed) return false;
+            const sheet = await bakeImpostor(renderer, node, {views: settings.views, cellSize: settings.cellSize});
+            if (display.isDisposed) {
+              sheet.dispose();
+              return false;
+            }
+            sheets.push(sheet);
+          }
+          await sheetView.load(renderer, sheets, () => display.isDisposed);
+          return !display.isDisposed;
+        } catch (error) {
+          // a bake or a read back the page left while the GPU worked on it is no failure
+          if (display.isDisposed) return false;
+          throw error;
+        } finally {
+          status.hidden = true;
         }
-        sheets.push(parts.keep(sheet));
-      }
+      };
+
       const reachOf = (radius: number) =>
-        meshDistance({radius, cellSize, fov: (stage.camera as PerspectiveCamera).fov, height: canvas.height, zoom});
+        meshDistance({
+          radius,
+          cellSize: settings.cellSize,
+          fov: (stage.camera as PerspectiveCamera).fov,
+          height: canvas.height,
+          zoom,
+        });
 
       // the scatter keeps out of the dish; three palms grow through it at the spots the dish marks
       const spot = (n: number) => {
@@ -198,9 +343,9 @@ import {description, title} from './_palm-grove.json';
         if (node === undefined) throw new Error(`dish.glb has no node named palm_spot_${n}`);
         return node.position;
       };
-      const places: PalmPlace[] = [
+      const plantGrove = (): PalmPlace[] => [
         ...scatterPalms({
-          count: PALMS,
+          count: settings.palms,
           minDistance: MIN_DISTANCE,
           clearings: [DISH_CLEARING, START_CLEARING],
           // within reach of the flight, the largest palm at its largest
@@ -212,9 +357,84 @@ import {description, title} from './_palm-grove.json';
         {x: spot(3).x, z: spot(3).z, yaw: 2.1, scale: 1, growth: 1},
       ];
 
-      const grove = parts.keep(new Grove(stage.scene, places, {sheets, palms: palmNodes, dish: dish.scene, sand, sky}));
-      grove.setSun(SUN_ELEVATION, SUN_AZIMUTH);
+      if (!(await bake())) return;
+      const grove = parts.keep(new Grove(stage.scene, {palms: palmNodes, dish: dish.scene, sand, sky}));
+      grove.setSun(...sunAt(settings.hour));
+      grove.plant(plantGrove(), sheets);
 
+      // --- the panel ---------------------------------------------------------------------------------
+      const gui = new GUI({container: getDemoUi(), title: 'palm grove'});
+      parts.onDispose(() => gui.destroy());
+      // out of the way of the picture on a phone
+      if (matchMedia('(max-width: 640px)').matches) gui.close();
+      const showSheet = () => {
+        sheetFigure.hidden = gui._closed;
+      };
+      gui.onOpenClose(showSheet);
+      showSheet();
+
+      /** Plants the grove anew — after a bake again with `bakeAgain` —, the panel locked meanwhile. */
+      let busy = false;
+      const replant = async (bakeAgain: boolean) => {
+        if (busy) return;
+        busy = true;
+        for (const controller of gui.controllersRecursive()) controller.disable();
+        try {
+          if (bakeAgain) {
+            // the old sheets go before the new ones are baked: never both in memory at once
+            grove.uproot();
+            sheetView.clear();
+            for (const sheet of sheets) sheet.dispose();
+            sheets = [];
+            if (!(await bake())) return;
+          }
+          grove.plant(plantGrove(), sheets);
+        } catch (error) {
+          if (display.isDisposed) return;
+          // biome-ignore lint/suspicious/noConsole: a planting that fails names its error in the devtools, beside the status line
+          console.error('palm-grove: planting the grove failed', error);
+          status.textContent = `planting the grove failed: ${error instanceof Error ? error.message : String(error)}`;
+          status.hidden = false;
+        } finally {
+          busy = false;
+          if (!display.isDisposed) for (const controller of gui.controllersRecursive()) controller.enable();
+        }
+      };
+
+      gui
+        .add(settings, 'palms', 1000, 20_000, 1000)
+        .name('palms')
+        .onFinishChange(() => replant(false));
+      gui
+        .add(settings, 'drawAs', ['cut', 'rectangle', 'square'])
+        .name('draw as')
+        .onChange((drawAs: DrawAs) => {
+          grove.drawAs = drawAs;
+        });
+      gui
+        .add(settings, 'show', ['picture', 'overdraw', 'cut', 'weights'])
+        .name('show')
+        .onChange((show: GroveView) => {
+          grove.view = show;
+          stage.postProcess = show === 'overdraw' ? overdrawRamp : undefined;
+          legend.hidden = show !== 'overdraw';
+        });
+      const sheetFolder = gui.addFolder('sheet: bakes again');
+      sheetFolder
+        .add(settings, 'views', [8, 12, 16])
+        .name('views')
+        .onChange(() => replant(true));
+      sheetFolder
+        .add(settings, 'cellSize', [64, 128, 256])
+        .name('cell')
+        .onChange(() => replant(true));
+      gui.add(settings, 'meshes').name('meshes near the camera');
+      gui
+        .add(settings, 'hour', 7, 17.25, 0.25)
+        .name('hour of the day')
+        .onChange((hour: number) => grove.setSun(...sunAt(hour)));
+
+      // --- the camera ----------------------------------------------------------------------------------
       // the visitor takes over from the flight with the first input, and never sees the camera under the sand
       const controls = new OrbitControls(camera, canvas);
       parts.onDispose(() => controls.dispose());
@@ -246,9 +466,13 @@ import {description, title} from './_palm-grove.json';
       };
       const listeners = new AbortController();
       parts.onDispose(() => listeners.abort());
-      // in the capture phase, so that the controls take the very input that ends the flight
+      // in the capture phase, so that the controls take the very input that ends the flight; an input in
+      // the panel moves no camera, and ends no flight
+      const endFlightUnlessPanel = (event: Event) => {
+        if (!(event.target instanceof Node && gui.domElement.contains(event.target))) endFlight();
+      };
       for (const type of ['pointerdown', 'wheel', 'keydown', 'touchstart'] as const) {
-        window.addEventListener(type, endFlight, {capture: true, signal: listeners.signal});
+        window.addEventListener(type, endFlightUnlessPanel, {capture: true, signal: listeners.signal});
       }
       // a change of the preference takes effect at once: the flight ends, the crowns and the glide stop
       motion.addEventListener(
@@ -261,6 +485,52 @@ import {description, title} from './_palm-grove.json';
         {signal: listeners.signal},
       );
 
+      // --- the palm under the pointer, for the sheet view --------------------------------------------
+      let pointer: Vector2 | undefined;
+      const toPointer = (event: PointerEvent) => {
+        const rect = canvas.getBoundingClientRect();
+        pointer = new Vector2(
+          ((event.clientX - rect.left) / rect.width) * 2 - 1,
+          -((event.clientY - rect.top) / rect.height) * 2 + 1,
+        );
+      };
+      canvas.addEventListener('pointermove', toPointer, {signal: listeners.signal});
+      canvas.addEventListener('pointerdown', toPointer, {signal: listeners.signal});
+      canvas.addEventListener(
+        'pointerleave',
+        () => {
+          pointer = undefined;
+        },
+        {signal: listeners.signal},
+      );
+      const raycaster = new Raycaster();
+      const markPalmUnderPointer = () => {
+        if (pointer !== undefined) raycaster.setFromCamera(pointer, camera);
+        const index = pointer === undefined ? undefined : palmOnRay(raycaster.ray, grove.spheres);
+        const place = index === undefined ? undefined : grove.places[index];
+        const sheet = place === undefined ? undefined : sheets[place.growth];
+        if (place === undefined || sheet === undefined) {
+          sheetView.show(undefined);
+          sheetCaption.textContent = 'point at a palm';
+          return;
+        }
+        const cells = sheetCells(sheet.views, eyeInPalm(camera.position, place, sheet.center));
+        sheetView.show(place.growth, cells);
+        const meshNow = grove.meshPalms.has(index!) ? ' · a mesh now' : '';
+        sheetCaption.textContent = `${PALM_NAMES[place.growth]} · cells ${cells.cells.map(([i, j]) => `${i},${j}`).join(' ')}${meshNow}`;
+      };
+
+      // --- the line of numbers -----------------------------------------------------------------------
+      // the draws and triangles of the shadow maps, drawn before the stage, are left out of the line
+      let shadowCalls = 0;
+      let shadowTriangles = 0;
+      let reportedAt = Number.NEGATIVE_INFINITY;
+      const gpuTimes: number[] = [];
+      let gpuFrames = 0;
+      let gpuResolving = false;
+      const backend = renderer.backend as {trackTimestamp?: boolean; hasTimestamp?: boolean};
+      const tracksGpuTime = () => backend.trackTimestamp === true && backend.hasTimestamp === true;
+
       on(display, OnDisplayRenderFrame, Priority.High, ({now, deltaTime}) => {
         if (flight !== undefined) {
           flight = Math.min(1, flight + deltaTime / FLIGHT_SECONDS);
@@ -270,11 +540,55 @@ import {description, title} from './_palm-grove.json';
           controls.update(deltaTime);
           camera.position.y = Math.max(camera.position.y, 1.2);
         }
-        const reach = reachOf(1);
-        grove.update(renderer, camera.position, reach, now, reduceMotion ? 0 : SWAY);
+        grove.update(renderer, camera.position, settings.meshes ? reachOf(1) : 0, now, reduceMotion ? 0 : SWAY);
+        shadowCalls = renderer.info.render.drawCalls;
+        shadowTriangles = renderer.info.render.triangles;
       });
 
-      Object.assign(window, {display, grove, camera, controls});
+      // after the stage has drawn
+      on(display, OnDisplayRenderFrame, Priority.Low, ({now}) => {
+        const {drawCalls, triangles} = renderer.info.render;
+        // the queries of the frames passed over while one resolves go into the next, three sums them
+        gpuFrames++;
+        if (tracksGpuTime() && !gpuResolving) {
+          gpuResolving = true;
+          const frames = gpuFrames;
+          gpuFrames = 0;
+          renderer.resolveTimestampsAsync('render').then(
+            (ms) => {
+              gpuResolving = false;
+              if (ms === undefined || !(ms > 0)) return;
+              gpuTimes.push(ms / frames);
+              if (gpuTimes.length > GPU_FRAMES) gpuTimes.shift();
+            },
+            () => {
+              gpuResolving = false;
+            },
+          );
+        }
+        if (now - reportedAt < REPORT_EVERY) return;
+        reportedAt = now;
+        if (!sheetFigure.hidden) markPalmUnderPointer();
+        stage.camera?.updateMatrixWorld();
+        const counted = countSprites({
+          places: grove.places,
+          shapes: grove.sheetShapes,
+          hidden: grove.meshPalms,
+          camera: stage.camera as PerspectiveCamera,
+          width: canvas.width,
+          height: canvas.height,
+        });
+        const sorted = [...gpuTimes].sort((a, b) => a - b);
+        numbers.textContent = reportLine({
+          palms: counted.palms + grove.meshCount,
+          draws: drawCalls - shadowCalls,
+          triangles: triangles - shadowTriangles,
+          screens: counted.screens,
+          gpuMs: sorted.length > 0 ? sorted[Math.floor(sorted.length / 2)] : undefined,
+        });
+      });
+
+      Object.assign(window, {display, grove, camera, controls, gui, settings, replant});
       preview.ready(display);
     } finally {
       // built or failed, the status line goes; a failure writes a line of its own

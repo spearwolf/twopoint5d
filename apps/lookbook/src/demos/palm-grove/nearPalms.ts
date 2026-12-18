@@ -95,3 +95,22 @@ export class NearPalms {
     return true;
   }
 }
+
+/** the least half of the side of the near shadow map, in metres: 3 cm a texel */
+export const NEAR_HALF = 32;
+
+/** the near map shrinks a step only once the camera has sunk this far below it, so that it does not flip at the step */
+const SHRINK_BELOW = 0.85;
+
+/**
+ * Half the side of the near shadow map of `GroundShade` for a camera `height` metres above the sand: the
+ * next power of two at or above it, 32 m at least and never wider than `extent`, the half of the far map.
+ * It grows as soon as the camera rises past a step, and shrinks from `current` only once the camera has
+ * sunk 15 % below the step, so that a camera hovering at a step does not redraw the map in full again and
+ * again.
+ */
+export function nearMapHalf(height: number, current: number, extent: number): number {
+  const step = (h: number) => Math.min(2 ** Math.ceil(Math.log2(Math.max(NEAR_HALF, h))), extent);
+  const grown = step(height);
+  return grown >= current ? grown : Math.max(grown, step(height / SHRINK_BELOW));
+}

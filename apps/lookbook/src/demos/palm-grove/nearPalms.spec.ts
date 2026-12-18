@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {meshDistance, NearPalms, type PalmSphere} from './nearPalms';
+import {meshDistance, NearPalms, nearMapHalf, type PalmSphere} from './nearPalms';
 
 describe('meshDistance', () => {
   it('is where a texel of a cell of 128 covers 1.5 device pixels, for a palm of radius 5', () => {
@@ -91,5 +91,32 @@ describe('NearPalms', () => {
     const near = new NearPalms(row(10, 1), 3);
     near.update({x: 4.2, y: 5, z: 0}, 100);
     expect([...near.near].sort()).toEqual([3, 4, 5]);
+  });
+});
+
+describe('nearMapHalf', () => {
+  it('is 32 m near the sand', () => {
+    expect(nearMapHalf(2, 32, 600)).toBe(32);
+  });
+
+  it('grows to the next power of two as soon as the camera rises past a step, by several steps at once', () => {
+    expect(nearMapHalf(32, 32, 600)).toBe(32);
+    expect(nearMapHalf(33, 32, 600)).toBe(64);
+    expect(nearMapHalf(100, 32, 600)).toBe(128);
+  });
+
+  it('shrinks only once the camera has sunk 15 % below the step, so that it does not flip at the step', () => {
+    expect(nearMapHalf(30, 64, 600)).toBe(64);
+    expect(nearMapHalf(27.3, 64, 600)).toBe(64);
+    expect(nearMapHalf(27.1, 64, 600)).toBe(32);
+    expect(nearMapHalf(60, 128, 600)).toBe(128);
+    expect(nearMapHalf(54, 128, 600)).toBe(64);
+    expect(nearMapHalf(20, 128, 600)).toBe(32);
+  });
+
+  it('is never wider than the far map', () => {
+    expect(nearMapHalf(2000, 32, 600)).toBe(600);
+    expect(nearMapHalf(500, 600, 600)).toBe(600);
+    expect(nearMapHalf(430, 600, 600)).toBe(512);
   });
 });

@@ -26,9 +26,10 @@ import {
   Scene,
   UnsignedByteType,
   Vector2,
-  type Vector3,
+  Vector3,
   type WebGPURenderer,
 } from 'three/webgpu';
+import {NEAR_HALF, nearMapHalf} from './nearPalms';
 import type {PalmPlace} from './scatter';
 
 /** Blends by the larger value, so that two shadows over each other are no darker than one. */
@@ -47,9 +48,6 @@ const blendByMax = <M extends Material>(material: M): M =>
 
 /** texels along each side of every map */
 const MAP_SIZE = 2048;
-
-/** the least half of the side of the near map, in metres: 3 cm a texel */
-const NEAR_HALF = 32;
 
 /** half the side of the middle map, in metres: 19 cm a texel */
 const MIDDLE_HALF = 192;
@@ -137,14 +135,7 @@ class ShadeMap {
   }
 }
 
-export interface GroundShadeOptions {
-  sheets: readonly ImpostorSheet[];
-  places: readonly PalmPlace[];
-  /** the dish, unturned at the origin, whose shadow falls into the same maps */
-  dish: BufferGeometry;
-  /** half the width of the square around the origin that the far map covers */
-  extent: number;
-}
+type ShadowSprites = FeatureSprites<SpriteKindApiOf<typeof ImpostorSpriteKind>>;
 
 /**
  * Where the shadows of the grove lie on the sand, in three maps seen from straight above, each 2048²:
@@ -160,25 +151,38 @@ export interface GroundShadeOptions {
  * reads the near map, fading into the middle map, fading into the far map. `ImpostorShadowPass` draws every
  * palm into all three, whether the palm is drawn as a mesh or as a sprite, so its shadow never changes at
  * the hand-over; the dish adds its mesh, flattened onto the ground along the sun. Shadows that overlap blend
- * by the larger value and do not darken each other.
+ * by the larger value and do not darken each other. The maps stay when the palms are planted anew.
  */
 export class GroundShade {
   readonly #scene = new Scene();
-  readonly #far: ShadeMap;
+  readonly #far = new ShadeMap(NEAR_HALF, 0);
   readonly #middle = new ShadeMap(MIDDLE_HALF, 0);
   readonly #near = new ShadeMap(NEAR_HALF, 4);
   /** 1 while the middle map is wider than the near map, 0 once the near map covers it */
   readonly #middleInUse = uniform(1);
-  readonly #extent: number;
-  readonly #shadows: FeatureSprites<SpriteKindApiOf<typeof ImpostorSpriteKind>>[];
+  readonly #towardsSun = new Vector3(0, 1, 0);
+  #extent = NEAR_HALF;
+  #shadows: ShadowSprites[] = [];
   readonly #dish: Mesh<BufferGeometry, MeshBasicNodeMaterial>;
 
-  constructor({sheets, places, dish, extent}: GroundShadeOptions) {
-    this.#extent = extent;
-    this.#far = new ShadeMap(extent, 0);
+  /** `dish` is the dish, unturned at the origin, whose shadow falls into the same maps. */
+  constructor(dish: BufferGeometry) {
+    const dishShadow = blendByMax(new MeshBasicNodeMaterial({color: 0xffffff, side: DoubleSide}));
+    this.#dish = new Mesh(dish, dishShadow);
+    this.#dish.matrixAutoUpdate = false;
+    this.#scene.add(this.#dish);
+  }
 
-    // one mesh per growth over the whole grove; its sprites are hidden, only their shadow is drawn
-    this.#shadows = sheets.map((sheet, growth) => {
+  /**
+   * Throws the shadows of the palms at `places`, one mesh per growth over the whole grove, in place of
+   * those before; `extent` is half the width of the square around the origin that the far map covers.
+   */
+  plant(sheets: readonly ImpostorSheet[], places: readonly PalmPlace[], extent: number): void {
+    this.uproot();
+    this.#extent = extent;
+    this.#far.follow(0, 0, extent, 0);
+    // its sprites are hidden, only their shadow is drawn
+    for (const [growth, sheet] of sheets.entries()) {
       const own = places.filter((place) => place.growth === growth);
       const shadows = new FeatureSprites(ImpostorSpriteKind, {
         capacity: Math.max(own.length, 1),
@@ -186,6 +190,7 @@ export class GroundShade {
         attributeUsage: {static: ['position']},
         passes: [ImpostorShadowPass],
       });
+      this.#shadows.push(shadows);
       shadows.material!.visible = false;
       blendByMax(shadows.passes['shadow']!.material);
       shadows.setUniform('shadowColor', 1, 1, 1, 1);
@@ -196,13 +201,18 @@ export class GroundShade {
         palm.scale = scale;
       }
       this.#scene.add(shadows);
-      return shadows;
-    });
+    }
+    this.setSun(this.#towardsSun);
+  }
 
-    const dishShadow = blendByMax(new MeshBasicNodeMaterial({color: 0xffffff, side: DoubleSide}));
-    this.#dish = new Mesh(dish, dishShadow);
-    this.#dish.matrixAutoUpdate = false;
-    this.#scene.add(this.#dish);
+  /** Takes the shadows of the palms away; the dish keeps its own. */
+  uproot(): void {
+    for (const shadows of this.#shadows) {
+      shadows.removeFromParent();
+      shadows.dispose();
+    }
+    this.#shadows = [];
+    this.#dirty();
   }
 
   /**
@@ -216,6 +226,7 @@ export class GroundShade {
 
   /** Points the shadows away from `towardsSun`, a unit vector to the sun; every map is drawn again. */
   setSun(towardsSun: Vector3): void {
+    this.#towardsSun.copy(towardsSun);
     for (const shadows of this.#shadows) {
       shadows.setUniform('shadowLight', towardsSun.x, towardsSun.y, towardsSun.z, 0);
       shadows.update();
@@ -225,6 +236,10 @@ export class GroundShade {
       new Matrix4().set(1, -towardsSun.x / towardsSun.y, 0, 0, 0, 0, 0, 0.01, 0, -towardsSun.z / towardsSun.y, 1, 0, 0, 0, 0, 1),
     );
     this.#dish.matrixWorldNeedsUpdate = true;
+    this.#dirty();
+  }
+
+  #dirty(): void {
     this.#far.dirty = true;
     this.#middle.dirty = true;
     this.#near.dirty = true;
@@ -232,7 +247,7 @@ export class GroundShade {
 
   /** Moves the near and the middle map along with the camera, and sizes the near map by its height. */
   follow(camera: Vector3): void {
-    const half = Math.min(2 ** Math.ceil(Math.log2(Math.max(NEAR_HALF, camera.y))), this.#extent);
+    const half = nearMapHalf(camera.y, this.#near.half, this.#extent);
     this.#near.follow(camera.x, camera.z, half, half / 8);
     this.#middle.follow(camera.x, camera.z, MIDDLE_HALF, MIDDLE_REDRAW);
     this.#middleInUse.value = half < MIDDLE_HALF ? 1 : 0;
@@ -259,7 +274,7 @@ export class GroundShade {
   }
 
   dispose(): void {
-    for (const shadows of this.#shadows) shadows.dispose();
+    this.uproot();
     this.#dish.material.dispose();
     for (const map of [this.#far, this.#middle, this.#near]) map.target.dispose();
   }

@@ -348,7 +348,7 @@ the static site. The library is pulled in as `workspace:*`, so a change in
 
 `pnpm nx test lookbook` runs the specs of the logic helpers under `src/demos/` — the
 seeded random, the json checks, the loading of the files, the rigs and the clocks of the
-stage mask demos, the scatter and the hand-over of the palm grove — with Vitest, under Node without a DOM; the demo pages themselves are
+stage mask demos, the scatter, the hand-over, the near shadow map and the panel's counts and cells of the palm grove — with Vitest, under Node without a DOM; the demo pages themselves are
 left to the preview generator. `pnpm nx run lookbook:coverage` runs them once with
 coverage, held to the thresholds in `vitest.config.ts`, and is part of the gate through
 `pnpm test:coverage`. The thresholds count only the modules that `coverage.include` names

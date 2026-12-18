@@ -817,7 +817,9 @@ meshes, and the panel can bake again with other options.
     mipmaps of a multisampled target empty): 64 m wide near the sand (3 cm a texel), and as wide as
     twice the next power of two at or above the camera's height, so that a camera 120 m up sees
     12.5 cm texels below it and not the far map; drawn again each time the camera has moved an eighth of
-    its half, and when its size steps: 4.2 MB and 16.8 MB of samples.
+    its half, and when its size steps: 4.2 MB and 16.8 MB of samples. It grows as soon as the camera
+    rises past a step and shrinks only once the camera has sunk 15 % below it, so that a camera hovering
+    at 32, 64 or 128 m does not redraw it in full again and again.
   - 32 MB in all. The near and the middle map follow the camera on their texel grid, so that they do
     not swim. The sand reads the near map, fading into the middle map, fading into the far map, each
     over the outer quarter of the inner map's half, so that every rim lies on the outer map alone.
@@ -844,6 +846,37 @@ meshes, and the panel can bake again with other options.
 A line of text reports palms drawn, triangles, the shaded area in screens, and the GPU time where
 the device reports it. A small view of the sheet with the three cells in use marks the palm under
 the pointer.
+
+How the page builds it, through the public API alone:
+
+- **Palms.** Planting anew scatters the count, rebuilds the chunks, the near palms and the shadows of all
+  three maps, and releases the planting before; the world — sand, sky, dish, the maps themselves — stays.
+- **Draw as.** The cut is `impostorHull` of the sheet. The rectangle is a texture of the page in the same
+  layout and of the same kind, every line laid on the rectangle texel of its row, the last on its bottom,
+  as the library folds a strip far away: `setTexture()` takes it without a new shader. The square is the
+  material without the texture, which builds the shaders anew.
+- **Overdraw.** A material per growth on the kind of the grove, additive, without depth test or depth
+  write, its alpha test set below 0 and its `outputNode` a count of one, so that every fragment of the
+  strip counts once; the mesh palms get one of their own. The material takes the material slot of each
+  chunk. A `postProcess` of the stage turns the counts into the ramp, pale yellow at 12; the world is
+  hidden meanwhile.
+- **Cut and weights.** A second kind, the features of the grove and a color stage of the page after the
+  light: the lines between the bands and the two sides of the strip by the base `uv`, a pixel to each
+  side, drawn where the strip has no content as well; or each of the three pictures, read where
+  `ImpostorSurface` says the pixel's point lies, in its ink by its coverage times its weight. Its
+  geometry is that of the grove, so its material takes the slot as well.
+- **Sheet.** Bakes again with the views and the cell chosen; the sheets before are disposed before the
+  bake, so that two sets are never in memory at once. Twenty bakes in a row leave `renderer.info.memory`
+  where it was: 179 MB of textures before and after at 12 × 128.
+- **The line** reports the palms drawn (sprites whose bounding sphere meets the view and are not hidden,
+  plus the mesh palms), the draws and triangles `renderer.info` counts for the stage, without those of
+  the shadow maps, the area the strips cover, summed over the sprites in view from the rows of the cuts
+  in use and their height on the screen (folded below 16 px), and the median GPU time of the last 30
+  frames from `trackTimestamp`, or "GPU time not reported". At the start, 1440 × 900, the strips cover
+  0.76 screens, the rectangles 1.16 and the squares 1.71: 0.44 and 0.68 of the square, as §2.3 measured.
+- **The sheet view.** Each sheet is drawn once after the bake into a picture of 384² and read back into a
+  2D canvas; the three cells of the palm under the pointer — the nearest bounding sphere the ray meets —
+  come from the formulas of §2.1 and the yaw of the palm, and are marked in the inks of the weights view.
 
 `_palm-grove.json` carries the tags, `pnpm lookbook:generate-previews --only=palm-grove` the
 preview.

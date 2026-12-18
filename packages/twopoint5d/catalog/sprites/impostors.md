@@ -24,6 +24,7 @@ exports:
   - ImpostorLightView
 assets: [gltf-model]
 builds: [strategy-2-5d, website-visual, demo-effects]
+demos: [palm-grove]
 guide:
   - sprites.md#impostors-a-3d-object-as-a-sprite
   - sprites.md#a-grove-of-palms
