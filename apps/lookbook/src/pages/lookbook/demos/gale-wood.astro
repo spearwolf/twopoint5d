@@ -6,9 +6,16 @@ import {description, title} from './_gale-wood.json';
 <Layout title={title} description={description} fullscreenCanvas>
   <demo-ui>
     <p class="status fixed" data-status role="status">planting the wood …</p>
+    <div class="crosshair fixed" data-crosshair hidden aria-hidden="true"></div>
     <div class="hud fixed bottom-4 left-4">
       <p class="numbers" data-numbers aria-live="off"></p>
-      <p class="help">drag: turn · wheel: nearer · right drag: move · click: a blue folk peeking out</p>
+      <div class="modes" role="group" aria-label="camera">
+        <button type="button" data-mode="flight" aria-pressed="false">flight</button>
+        <button type="button" data-mode="map" aria-pressed="false">map</button>
+        <button type="button" data-mode="walk" aria-pressed="false">on foot</button>
+        <button type="button" data-mode="fly" aria-pressed="false">flying</button>
+      </div>
+      <p class="help" data-help></p>
     </div>
   </demo-ui>
 </Layout>
@@ -54,6 +61,50 @@ import {description, title} from './_gale-wood.json';
   .numbers:empty {
     display: none;
   }
+  .modes {
+    display: flex;
+    gap: 0.3rem;
+    pointer-events: auto;
+  }
+  .modes button {
+    font-family: monospace;
+    font-size: 80%;
+    padding: 0.3em 0.7em;
+    color: #f8e8d4;
+    background: rgba(59 42 63 / 72%);
+    border: 1px solid transparent;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .modes button[aria-pressed='true'] {
+    color: #3b2a3f;
+    background: #f3c98b;
+  }
+  .modes button:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  .modes button:focus-visible {
+    outline: 2px solid #f3c98b;
+    outline-offset: 2px;
+  }
+  /* the cross in the middle of the picture that picks on foot and in flight, open in the middle so that it
+     hides no peeking head */
+  .crosshair {
+    top: 50%;
+    left: 50%;
+    width: 22px;
+    height: 22px;
+    margin: -11px 0 0 -11px;
+    pointer-events: none;
+    background:
+      linear-gradient(to bottom, #f8e8d4 35%, transparent 35% 65%, #f8e8d4 65%) center / 2px 100% no-repeat,
+      linear-gradient(to right, #f8e8d4 35%, transparent 35% 65%, #f8e8d4 65%) center / 100% 2px no-repeat;
+    filter: drop-shadow(0 0 1px rgba(59 42 63 / 90%));
+  }
+  .crosshair[hidden] {
+    display: none;
+  }
 </style>
 
 <script>
@@ -71,7 +122,6 @@ import {description, title} from './_gale-wood.json';
   } from '@spearwolf/twopoint5d';
   import GUI from 'lil-gui';
   import {type GLTF, GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-  import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
   import {
     type BufferGeometry,
     type Material,
@@ -81,6 +131,7 @@ import {description, title} from './_gale-wood.json';
     type Texture,
     TextureLoader,
   } from 'three/webgpu';
+  import {type CameraMode, Cameras} from '~demos/gale-wood/cameras';
   import {Folk} from '~demos/gale-wood/Folk';
   import {Forest, HAZE} from '~demos/gale-wood/Forest';
   import {Leaves} from '~demos/gale-wood/Leaves';
@@ -111,8 +162,6 @@ import {description, title} from './_gale-wood.json';
   const CELL_SIZE = 128;
   /** a texel of a sheet may cover this many device pixels before the model takes over */
   const ZOOM = 1.5;
-  /** how fast the camera goes round the clearing, in turns a minute */
-  const TURNS_A_MINUTE = 0.6;
   /** how often the line of numbers is written, in seconds */
   const REPORT_EVERY = 0.25;
   const SEED = 20261218;
@@ -126,7 +175,17 @@ import {description, title} from './_gale-wood.json';
   const display = new Display(canvas);
   const status = document.querySelector<HTMLElement>('[data-status]')!;
   const numbers = document.querySelector<HTMLElement>('[data-numbers]')!;
+  const help = document.querySelector<HTMLElement>('[data-help]')!;
+  const crosshair = document.querySelector<HTMLElement>('[data-crosshair]')!;
+  const modeButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-mode]')];
 
+  /** what the help line says in each mode */
+  const HELP: Record<CameraMode, string> = {
+    flight: 'lean back — any input ends the flight · click: a blue folk peeking out',
+    map: 'drag: move · right drag: turn · wheel: nearer · click: a blue folk peeking out',
+    walk: 'click: look round (Esc lets go) · WASD: walk · click with the cross on a blue folk',
+    fly: 'click: look round (Esc lets go) · WASD: fly · Space / Shift: up / down · click with the cross on a blue folk',
+  };
   // authored for 16:9; a narrow screen keeps the height of the frame and cuts its sides
   const camera = new PerspectiveCamera(50, 16 / 9, 0.3, 4000);
   const stage = new Stage2D(new CameraProjection(camera, {fit: 'cover'}));
@@ -261,16 +320,6 @@ import {description, title} from './_gale-wood.json';
       const foundDisplay = gui.add(tally, 'found').name('folk found').disable();
 
       // --- the camera ----------------------------------------------------------------------------------
-      // a slow round of the clearing, looking across it into the wood; a drag takes over and the round
-      // goes on from there. The camera modes of a fuller panel take the place of these controls.
-      const controls = new OrbitControls(camera, canvas);
-      parts.onDispose(() => controls.dispose());
-      controls.target.set(CLEARING.x, 4.2, CLEARING.z);
-      camera.position.set(CLEARING.x + 7, 2.2, CLEARING.z + 5);
-      controls.minDistance = 3;
-      controls.maxDistance = 500;
-      // a little above the horizon, to look up into the crowns; the floor below keeps the camera out of the ground
-      controls.maxPolarAngle = Math.PI / 2 + 0.15;
       // under reduced motion no leaf flies: no emitter at all
       let leaves: Leaves | undefined;
       parts.onDispose(() => leaves?.dispose());
@@ -279,31 +328,46 @@ import {description, title} from './_gale-wood.json';
           leaves?.dispose();
           leaves = undefined;
         } else leaves ??= new Leaves(stage.scene, {atlas: leafAtlas, texture: leafTexture});
-        controls.autoRotate = !reduceMotion;
-        // the glide after a drag is motion too
-        controls.enableDamping = !reduceMotion;
       };
-      controls.autoRotateSpeed = TURNS_A_MINUTE * 2;
       moveWithMotion();
+
+      const showMode = (mode: CameraMode) => {
+        for (const button of modeButtons) {
+          button.setAttribute('aria-pressed', String(button.dataset['mode'] === mode));
+          // no flight where the visitor asked for less motion
+          button.disabled = button.dataset['mode'] === 'flight' && reduceMotion;
+        }
+        help.textContent = HELP[mode];
+        crosshair.hidden = mode !== 'walk' && mode !== 'fly';
+      };
+      // the flight on load, the map under reduced motion
+      const cameras = parts.keep(new Cameras({stage, camera, canvas, reduceMotion: () => reduceMotion, onMode: showMode}));
+      showMode(cameras.mode);
       const listeners = new AbortController();
       parts.onDispose(() => listeners.abort());
+      for (const button of modeButtons) {
+        button.addEventListener('click', () => (cameras.mode = button.dataset['mode'] as CameraMode), {signal: listeners.signal});
+      }
       motion.addEventListener(
         'change',
         () => {
           reduceMotion = motion.matches;
           moveWithMotion();
+          if (reduceMotion && cameras.mode === 'flight') cameras.mode = 'map';
+          showMode(cameras.mode);
         },
         {signal: listeners.signal},
       );
 
-      // a click picks, a drag turns the camera: a press that moved more than a few pixels is no click
+      // a click picks, a drag moves the camera: a press that moved more than a few pixels is no click.
+      // With the pointer locked the cross in the middle picks.
       let pressedAt = {x: Number.NaN, y: Number.NaN};
       canvas.addEventListener('pointerdown', ({offsetX: x, offsetY: y}) => (pressedAt = {x, y}), {signal: listeners.signal});
       canvas.addEventListener(
         'click',
         async ({offsetX: x, offsetY: y}) => {
-          if (Math.hypot(x - pressedAt.x, y - pressedAt.y) > 6) return;
-          if (await folk.pick({x, y}, canvas.getBoundingClientRect())) {
+          if (!cameras.locked && Math.hypot(x - pressedAt.x, y - pressedAt.y) > 6) return;
+          if (await folk.pick(cameras.pickPoint({x, y}), canvas.getBoundingClientRect())) {
             tally.found = folk.found;
             foundDisplay.updateDisplay();
           }
@@ -319,19 +383,20 @@ import {description, title} from './_gale-wood.json';
       let reportedAt = Number.NEGATIVE_INFINITY;
 
       on(display, OnDisplayRenderFrame, Priority.High, ({now, deltaTime}) => {
-        controls.update(deltaTime);
-        camera.position.y = Math.max(camera.position.y, 1.2);
+        cameras.update(deltaTime);
+        // the camera the picture is seen through: the rig's in the flight, whose pose is the one of the last frame
+        const view = cameras.view;
         const wind = windAt(settings.wind);
         // no sway where the visitor asked for less motion
         if (reduceMotion) wind.treeAmplitude = wind.grassAmplitude = 0;
-        forest.update(renderer, camera.position, reach(), now, wind);
+        forest.update(renderer, view.position, reach(), now, wind);
         if (forest.places !== plantedUnder) {
           plantedUnder = forest.places;
           undergrowth.replant(undergrowthOf(plantedUnder));
         }
         undergrowth.update(wind, now, forest);
-        folk.update(camera, now, forest);
-        leaves?.update(camera.position, wind, deltaTime, camera);
+        folk.update(view, now, forest);
+        leaves?.update(view.position, wind, deltaTime, view);
         callsBefore = renderer.info.render.drawCalls;
         trianglesBefore = renderer.info.render.triangles;
       });
@@ -348,12 +413,13 @@ import {description, title} from './_gale-wood.json';
       Object.assign(window, {
         display,
         renderer,
+        stage,
         forest,
         undergrowth,
         undergrowthOf,
         folk,
         camera,
-        controls,
+        cameras,
         gui,
         settings,
         leavesAlive: () => leaves?.alive,
