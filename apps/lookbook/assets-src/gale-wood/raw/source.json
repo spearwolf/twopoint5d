@@ -1,0 +1,149 @@
+{
+  "about": "Curated ComfyUI sources of the gale-wood art. Painted once, three or four seeds a picture, the best kept; `pnpm lookbook:assets` reads these files and never runs ComfyUI.",
+  "generated": "2026-12-18",
+  "pipeline": [
+    {
+      "step": "text to image",
+      "tool": "raw/comfy-t2i.py zimage <seed> <W>x<H> <out.png> \"<prompt>\"",
+      "comfyui": "0.46.0",
+      "models": {
+        "unet": "z_image_turbo_int8_convrot.safetensors (Comfy-Org/z_image_turbo, SHA256 be517ebd…8635)",
+        "clip": "qwen_3_4b_fp8_mixed.safetensors, type lumina2 (SHA256 72450b19…8f15)",
+        "vae": "ae.safetensors (SHA256 afc8e282…9e38)"
+      },
+      "sampler": {
+        "ModelSamplingAuraFlow.shift": 3,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "steps": 9,
+        "cfg": 1.0,
+        "denoise": 1.0,
+        "latent": "EmptySD3LatentImage",
+        "batch_size": 1
+      },
+      "negative": "photo, photograph, 3d render, text, watermark, signature, frame, blurry (without effect at cfg 1, kept for the record)"
+    },
+    {
+      "step": "remove background",
+      "when": "backgroundRemoved",
+      "tool": "~/ai/comfyui/setup/scripts/comfy-remove-background <in.png> <out.png>",
+      "workflow": "workflows/remove-background.api.json",
+      "model": "background_removal/birefnet.safetensors (BiRefNet, Comfy-Org/BiRefNet, SHA256 9ab37426…a154)"
+    },
+    {
+      "step": "store",
+      "tool": "sharp: WebP quality 90, alpha quality 100, at the size rendered"
+    }
+  ],
+  "files": [
+    {
+      "file": "stamps-dab.webp",
+      "seed": 11,
+      "size": "1024x1024",
+      "prompt": "a sheet of separate short acrylic paint brush dabs on pure white paper, each dab isolated with white space around it, thick impasto, visible bristle marks, round and oval dabs of different sizes, warm ochre paint, flat top view scan",
+      "backgroundRemoved": false,
+      "use": "a sheet of single strokes; stamps.mjs cuts them out and paint.mjs dabs them"
+    },
+    {
+      "file": "stamps-sweep.webp",
+      "seed": 12,
+      "size": "1024x1024",
+      "prompt": "a sheet of separate long curved acrylic paint brush sweeps on pure white paper, each stroke isolated with white space around it, thick impasto, visible bristle marks, tapering ends, warm ochre paint, flat top view scan",
+      "backgroundRemoved": false,
+      "use": "a sheet of single strokes; stamps.mjs cuts them out and paint.mjs dabs them"
+    },
+    {
+      "file": "stamps-dry.webp",
+      "seed": 12,
+      "size": "1024x1024",
+      "prompt": "a sheet of separate dry brush acrylic paint strokes on pure white paper, each stroke isolated with white space around it, scratchy broken bristle texture, rough edges, warm ochre paint, flat top view scan",
+      "backgroundRemoved": false,
+      "use": "a sheet of single strokes; stamps.mjs cuts them out and paint.mjs dabs them"
+    },
+    {
+      "file": "lantern-1.webp",
+      "seed": 11,
+      "size": "1024x1024",
+      "prompt": "a single strange glowing lantern flower, a drooping bell shaped blossom like a paper lantern with warm light inside, curled thin stem, rose and amber petals, acrylic painting, thick visible brush strokes, painterly game art, isolated on plain flat white background",
+      "backgroundRemoved": true
+    },
+    {
+      "file": "lantern-2.webp",
+      "seed": 13,
+      "size": "1024x1024",
+      "prompt": "a single strange plant with three small glowing round seed lanterns hanging from a spiral curled stalk, amber light inside thin orange skins, acrylic painting, thick visible brush strokes, painterly game art, isolated on plain flat white background",
+      "backgroundRemoved": true
+    },
+    {
+      "file": "flower-1.webp",
+      "seed": 24,
+      "size": "1024x1024",
+      "prompt": "a single strange flower on a tall thin stem that winds in a loose spiral, topped by a flat round disc blossom seen slightly from the side like a small plate, coral and rose rings on the disc, acrylic painting, thick visible brush strokes, painterly game art, isolated on plain flat white background",
+      "backgroundRemoved": true
+    },
+    {
+      "file": "flower-2.webp",
+      "seed": 12,
+      "size": "1024x1024",
+      "prompt": "a small clump of strange flowers whose closed buds look like sleeping eyes with eyelashes, ochre and orange, short stems, acrylic painting, thick visible brush strokes, painterly game art, side view, isolated on plain flat white background",
+      "backgroundRemoved": true
+    },
+    {
+      "file": "flower-3.webp",
+      "seed": 13,
+      "size": "1024x1024",
+      "prompt": "a single strange flower with curled ribbon petals twisting upward like a corkscrew, violet and rose, thin stem with two leaves, acrylic painting, thick visible brush strokes, painterly game art, side view, isolated on plain flat white background",
+      "backgroundRemoved": true
+    },
+    {
+      "file": "flower-4.webp",
+      "seed": 12,
+      "size": "1024x1024",
+      "prompt": "a low clump of strange round puffball flowers on thin wobbly stems, pale yellow and peach, acrylic painting, thick visible brush strokes, painterly game art, side view, isolated on plain flat white background",
+      "backgroundRemoved": true
+    },
+    {
+      "file": "grass-1.webp",
+      "seed": 13,
+      "size": "1024x1024",
+      "prompt": "a single tuft of tall autumn grass, ochre and olive and rust blades, side view, acrylic painting, thick visible brush strokes, painterly game art, isolated on plain flat white background",
+      "backgroundRemoved": true
+    },
+    {
+      "file": "grass-2.webp",
+      "seed": 11,
+      "size": "1024x1024",
+      "prompt": "a single tuft of short curly autumn grass with curled blade tips, olive green and orange, side view, acrylic painting, thick visible brush strokes, painterly game art, isolated on plain flat white background",
+      "backgroundRemoved": true
+    },
+    {
+      "file": "grass-3.webp",
+      "seed": 12,
+      "size": "1024x1024",
+      "prompt": "a single tuft of feathery seed grass with soft plumes, pale ochre and rose, side view, acrylic painting, thick visible brush strokes, painterly game art, isolated on plain flat white background",
+      "backgroundRemoved": true
+    },
+    {
+      "file": "leaves.webp",
+      "seed": 12,
+      "size": "1024x1024",
+      "prompt": "a sheet of separate single autumn leaves and small blossoms scattered on pure white paper, each isolated with white space around it, orange ochre rose and red leaves, some curled, acrylic painting, thick visible brush strokes, painterly game art, flat top view",
+      "backgroundRemoved": true
+    },
+    {
+      "file": "sky.webp",
+      "seed": 22,
+      "size": "1536x768",
+      "prompt": "a wide painted evening sky, the sun is hidden below the horizon, warm peach and golden afterglow along the horizon, soft rose clouds in long horizontal bands, violet and dusty blue higher up, a faint blue haze of far forest hills along the very bottom edge, acrylic painting, broad horizontal brush strokes, painterly game art background",
+      "backgroundRemoved": false
+    },
+    {
+      "file": "folk-concept.webp",
+      "seed": 23,
+      "size": "1024x1024",
+      "prompt": "character design sheet of a small strange forest creature in deep cobalt blue, stick thin arms and legs much longer than its tiny angular body, hunched and shy, a head shaped like a long narrow sharp diamond with two huge blank white eyes, jagged angular silhouette like a cut paper puppet, a ragged cape of dark blue triangular leaves, stop motion puppet look, acrylic painting, visible brush strokes, front view and side view, full body, isolated on plain flat white background",
+      "backgroundRemoved": true,
+      "use": "the reference the folk of blender_folk.py are modelled after; no generator reads it"
+    }
+  ]
+}
