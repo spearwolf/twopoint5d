@@ -500,6 +500,24 @@ describe('defineSprite()', () => {
       expect(() => defineSprite(null as never)).toThrow(TypeError);
     });
 
+    test('keeps the order of the checks when a kind has two faults', () => {
+      const flatBase: SpriteBase = {
+        name: 'flatBase',
+        description: {attributes: {position: {size: 2}, uv: {size: 2}}},
+        defaultArgs: [],
+      };
+      const u1 = defineFeature({name: 'u1', uniforms: {time: 0}});
+      const u2 = defineFeature({name: 'u2', uniforms: {time: 1}});
+
+      // a malformed feature before the base contract
+      expect(() => defineSprite({base: flatBase, features: [{name: 7} as never]})).toThrow(/^defineSprite: /);
+      expect(() => defineSprite({base: flatBase, features: [{name: 7} as never]})).not.toThrow(/needs a position attribute/);
+      // the base contract before the names
+      expect(() => defineSprite({base: flatBase, features: [position, position]})).toThrow(/needs a position attribute/);
+      // a missing placement before a duplicate uniform
+      expect(() => defineSprite({base: QuadBase, features: [position, u1, u2]})).toThrow(/no feature contributes a placement/);
+    });
+
     test('a base that breaks the contract', () => {
       const flatBase: SpriteBase = {
         name: 'flatBase',

@@ -116,18 +116,21 @@ export function defineSprite<const F extends readonly SpriteFeature[]>(options: 
     throw new TypeError(`${WHERE}: features is a list of features, got ${describeValue(options.features)}`);
   }
   const features: readonly SpriteFeature[] = Object.freeze([...options.features]);
-  assertSpriteBase(base);
-  const {description, usageAliases, pipeline} = mergeFeatures(features, base, WHERE);
-  if (pipeline.placement === undefined) {
-    throw new Error(
-      `${WHERE}: no feature contributes a placement stage; a sprite kind holds exactly one — FlatPlacement, GroundPlacement, another flatPlacement(), BillboardPlacement, axisBillboardPlacement() or segmentPlacement()`,
-    );
-  }
-  if (pipeline.placement.textures != null) {
-    throw new Error(
-      `${WHERE}: feature ${describeValue(pipeline.placement.name)} contributes the placement and declares textures; the placement runs always and cannot wait for a texture`,
-    );
-  }
+  const {description, usageAliases, pipeline} = mergeFeatures(features, base, WHERE, {
+    afterFeatures: () => assertSpriteBase(base),
+    afterPipeline: ({placement}) => {
+      if (placement === undefined) {
+        throw new Error(
+          `${WHERE}: no feature contributes a placement stage; a sprite kind holds exactly one — FlatPlacement, GroundPlacement, another flatPlacement(), BillboardPlacement, axisBillboardPlacement() or segmentPlacement()`,
+        );
+      }
+      if (placement.textures != null) {
+        throw new Error(
+          `${WHERE}: feature ${describeValue(placement.name)} contributes the placement and declares textures; the placement runs always and cannot wait for a texture`,
+        );
+      }
+    },
+  });
 
   for (const feature of features) runCheckKind(feature, {base, features}, `${WHERE}: feature ${describeValue(feature.name)}`);
 

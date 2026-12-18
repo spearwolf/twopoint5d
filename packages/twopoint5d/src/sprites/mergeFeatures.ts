@@ -175,13 +175,22 @@ export interface MergedFeatures {
  * Checks and merges `features` for a kind with the base `base`, or without one: every feature on its
  * own, unique names, `requires`, the pipeline, the declarations, attributes, usage aliases, methods
  * and the layout of the merged description. Throws in the words of `where`. The placement checks and
- * the `checkKind` pass of the kind stay with the caller. @internal
+ * the `checkKind` pass of the kind stay with the caller; its checks of the base and of the pipeline
+ * run through `hooks`, at the places the order of checks puts them: `afterFeatures` after every
+ * feature has passed on its own, `afterPipeline` once the pipeline stands. @internal
  */
-export function mergeFeatures(features: readonly SpriteFeature[], base: SpriteBase | undefined, where: string): MergedFeatures {
+export function mergeFeatures(
+  features: readonly SpriteFeature[],
+  base: SpriteBase | undefined,
+  where: string,
+  hooks?: {readonly afterFeatures?: () => void; readonly afterPipeline?: (pipeline: SpritePipeline) => void},
+): MergedFeatures {
   for (const feature of features) checkFeature(feature, where);
+  hooks?.afterFeatures?.();
   assertFeatureNames(base, features, where);
 
   const pipeline = buildSpritePipeline(features, where);
+  hooks?.afterPipeline?.(pipeline);
   collectSpriteDeclarations(features, where);
 
   const {attributes, attributeOwners} = mergeAttributes(features, base, where);
