@@ -1303,6 +1303,168 @@ ground, its width, the triangles of both meshes together (at most 20 000) and th
 | `sand.webp` | 1024 × 1024 | the bed of a dried-out lake, sand over a pale crust: ripples across v from one wind along v, each with a long slope, a pale crest and a short cool lee, two fields of them that take turns so that a crest forks and ends; brush strokes along the ripples, grains. Tiles without a seam on both axes; nothing in it stands out alone. Linear filtering, mipmaps and sRGB; made for about 8 m a tile |
 | `sky.webp` | 4096 × 2048 | three.js's equirectangular layout. Dusty late light, warm and low around the middle column — towards +x for an untouched texture, turn the dome to put it where the sun is —, violet and blue away from it, veils of dust and the far dunes at the horizon, broad horizontal brushwork. No sun disc. The first row is the one colour of the zenith, the last that of the nadir, and the left and right edge meet |
 
+## gale-wood
+
+The painted forest of the demo `gale-wood` in the wind, from `gale-wood/generate.mjs`, `paint.mjs`,
+`stamps.mjs`, `blender_trees.py`, `blender_folk.py` and `paint-world.mjs`: four strange tree species,
+made to be drawn as meshes up close and as octahedral impostors (`bakeImpostor()`) farther off, the small
+blue folk that peeks out from behind them, grass, flowers and lantern flowers as sprites, leaves and
+blossoms for the particles, the forest floor and the evening sky.
+
+Who holds the brush, by surface. **Blender** builds every shape from seeded `bpy` scripts: the trees, and
+the folk as a model whose frames it renders, so the frames of an animation agree with each other.
+**ComfyUI** painted the curated sources under `gale-wood/raw/`, each recorded in `raw/source.json` with
+model, seed and prompt; no generator runs it. They are three sheets of single acrylic brush strokes on
+white paper, the motifs of the plants and leaves cut free, the sky, and the concept of the folk, which no
+generator reads. **Code** paints the surfaces that tile: `stamps.mjs` cuts the strokes out of their
+sheets, and `paint.mjs` dabs them as the bark, the leaf cards of the crowns, the ground and the skin of the
+folk, so the tiles close by construction. `paint-world.mjs` lays the sky around the horizon and cuts the
+plants and the leaves free, and the generator packs the atlases. As in `palm-grove`, no texture carries
+the sun: the golden light, the violet shade and the soft steps are the light function of the demo, so a
+tree looks the same as a model and as an impostor. The one exception is the folk, see below.
+
+The textures of the trees, the `.glb` and the frames of the folk land in `gale-wood/.render-cache/`
+(ignored by git), and `--skip-render` reuses them when `trees.glb` and all 13 frames are there.
+`trees.glb` comes out the same byte for byte on every run (compared over two runs with Blender 5.3.1).
+The folk is rendered with Eevee, which needs a GPU, and gives the same picture but not always the same
+bytes, on one machine: in two of six runs one pixel of one frame was off by 1/255. Everything else comes
+from code and repeats byte for byte over the same cache. The generator checks the nodes of the trees, their
+feet, heights and triangles (2 000 to 6 000 each), that the bark of each tree stays in its strip, the
+materials and their `alphaMode`, the frames of the folk in the cache, the frame names of every atlas, that
+no frame is blank, that each plant stands in the middle of its frame, that the ground tiles and the sky
+closes, and that all outputs together stay within 6 MB (about 3.6 MB). It prints the measures of each
+tree, from which the table below is written.
+
+| file | size | what |
+| --- | --- | --- |
+| `trees.glb` | about 1.3 MB, at most 2.5 MB | four meshes, three materials, two WebP textures (`EXT_texture_webp`, required) |
+| `folk.webp` | 1024 × 1024, about 0.2 MB | the frames of the folk, trimmed, straight alpha, packed 4 pixels apart (`lib/pack.mjs`) |
+| `folk.json` | | TexturePacker "JSON (Hash)", trimmed |
+| `plants.webp` | 2048 × 1024, about 0.6 MB | grass, flowers and lantern flowers, trimmed, packed 4 pixels apart |
+| `plants.json` | | TexturePacker "JSON (Hash)", trimmed |
+| `leaves.webp` | 512 × 512, about 0.07 MB | twelve leaves and blossoms for the particles, untrimmed, packed 4 pixels apart |
+| `leaves.json` | | TexturePacker "JSON (Hash)", untrimmed |
+| `ground.webp` | 1024 × 1024, about 0.6 MB | the forest floor, tiling, opaque, near-lossless |
+| `sky.webp` | 4096 × 2048, about 0.9 MB | the evening sky, equirectangular, opaque, near-lossless |
+
+The three atlases are WebP of quality 92 with lossless alpha. Unlike the pixel art of the other demos, the
+clear and the half-clear pixels of a frame carry the colour of the nearest opaque pixel and not 0: the
+cut-outs kept the white of the paper in their soft edges, which would show as a pale fringe, and the clear
+pixels carry the colour of the motif into the mipmaps. Each stored rect reaches 2 pixels past its motif,
+so the linear filter does not pull the clear black between frames into its edge. Load the atlases through
+`atlasUrl` with `["linear", "srgb"]`, the ground with `["linear", "srgb", "flipy"]` and `"repeat"`, and
+the sky as an equirectangular sRGB texture. These are crisp painted textures, not pixel art: linear
+filtering, mipmaps and sRGB throughout.
+
+**The trees.** Units are metres, y up. The top-level nodes are found by their names
+(`gltf.scene.getObjectByName()`), each unturned and unscaled, its foot at its own origin at y = 0. All four
+stand in the same place, so a page shows one at a time or moves them:
+
+| node | triangles | width × height × depth | bounding radius | what |
+| --- | --- | --- | --- | --- |
+| `tree_corkscrew` | 3678 | 4.2 × 8.7 × 5.0 | 4.46 | a trunk that winds one and a half turns of a helix up to 5.4 m, then a slowly winding leader with six tilted, offset discs of leaves, orange and ochre in turn, each domed on top and darker beneath |
+| `tree_lantern` | 4926 | 6.1 × 5.8 × 6.3 | 3.64 | a short bulbous trunk, six long branches that arch up and hang down, rose leaves hanging from them like curtains, and twelve spindle pods (0.74–0.86 m) under them like closed eyes |
+| `tree_knot` | 2992 | 5.7 × 7.8 × 4.5 | 4.23 | a trunk that splits at about 1.2 m and joins again at about 4.1 m, leaving a hole to look through, and four offset round puffs of orange-red leaves on visible branches |
+| `fir_spire` | 4676 | 5.6 × 11.7 × 5.4 | 6.21 | a fir of 84 boughs on a spiral, 14 to a turn, each turn from long to short like a spiral stair; each bough a fan of three twigs whose tips curl up |
+
+The bounding radius is that of `ImpostorSheet#radius`: the farthest vertex from the centre of the box.
+Every primitive has normals, one UV set and a vertex colour that multiplies the texture. The vertex
+colours carry what belongs to the tree as a whole, darker hearts, undersides and lower boughs, the tint of
+each disc, puff or bough, and no sun. The normals of the leaf cards lean out of the body they belong to (the
+disc, the puff, the curtain, the cone of the fir), so a crown takes the light as one body.
+
+| material | `alphaMode` | sides | what |
+| --- | --- | --- | --- |
+| `bark` | opaque | front | the trunks and branches |
+| `leaves` | `MASK`, cutoff 0.4 | double | the leaf cards of every crown, and the needles of the fir |
+| `pods` | opaque | front | the pods of `tree_lantern` alone; it samples the last card of the lantern row of `leaves` |
+
+| texture | size | what |
+| --- | --- | --- |
+| `bark` | 1024 × 1024 | four strips 256 wide, one per species in the order `tree_corkscrew`, `tree_lantern`, `tree_knot`, `fir_spire`, each closed left to right and top to bottom. A trunk maps one turn onto the u range of its strip, inset by 1.5 pixels on each side, and is cut into rings whose v runs from 0 to 1, so the bark repeats up the trunk without leaving its strip. The sampler wraps (`REPEAT`, the exporter's default), but nothing relies on it: the u of a trunk never reaches the edge of its strip, and the generator checks it. A page must not rely on the wrap across strips either: tiling the bark further would run into the next species. At the smallest mip levels the strips bleed into each other a little, which the inset does not prevent |
+| `leaves` | 2048 × 2048 | one row of four cards 512 × 512 per species, in the order of the bark strips; the last card of the lantern row is its pod, opaque, for `pods`. The clear pixels keep the colour of the leaves, so the mipmaps do not darken the edges |
+
+**The folk.** A puppet 0.9 m tall, angular and spindly: a head like a long, narrow, sharp diamond, two
+huge blank white eyes, a tiny body, stick-thin long arms and legs, a ragged cape of dark blue triangular
+leaves. It copies no existing character. Blender renders it orthographic, straight from the front, at 256
+× 384 pixels. A frame shows 1.1 m high and 0.733 m wide (349 pixels per metre). The ground point under the
+figure lies 35 % of the width from the left and 4 % of the height above the bottom (`anchorY` 0.96,
+counted from the top, pixel (89.6, 368.6)).
+
+The figure leans out to image +x, which is its own left as it faces the camera; a page that wants it to
+peek out on the other side flips the sprite. The cover it hides behind is not rendered. Its edge is the
+**cover line**, a vertical line at u = 0.5818 of the frame, 0.17 m right of the ground point: a page puts
+the right edge of the trunk's silhouette there, in front of the folk. Frames `peek-00` to `peek-03` show
+nothing to the right of it. From `peek-04` the head comes out and the leading hand takes hold of the edge.
+In `peek-07` the head, both eyes, a shoulder and that hand are out.
+
+The frames are packed trimmed to the box of the figure, 2 pixels wider all round. `spriteSourceSize` and
+`sourceSize` keep where each box lay in its frame of 256 × 384, the same for every frame. A sprite sized by
+`sourceSize` (the trim margins of `AtlasFrame`) keeps feet and cover line in place from frame to frame,
+and the anchor and the cover line above are shares of that untrimmed frame.
+
+The light of the folk is baked, the one texture of the demo that carries the sun, because a sprite cannot
+be relit. Three soft steps from a sun at the front left, a violet shade, the cobalt and a warm light, times
+the brush strokes of its painted skin, and a warm rim on the right and top of the silhouette. A page draws
+the folk unlit, or with a light that leaves its colour alone.
+
+| frames | what |
+| --- | --- |
+| `peek-00` … `peek-07` | leaning out from behind the cover: `peek-00` upright, arms at rest, wholly behind the cover line; then the whole upper body leans out from the hips, the head in line with the spine and cocked back a little, curious, from `peek-04`. Played forwards and back, it leans out and hides again. `peek-00` stands ready to creep out, a hand at its chest: as a rest pose in the open, `peek-07` or `blink-00` reads better |
+| `blink-00` … `blink-03` | the pose of `peek-07`, its lids coming down over the eyes: open, half shut, shut, half shut. `blink-00` is `peek-07`, so peek, blink and peek back run on without a jump |
+| `hide-00` | squatting low with the cape pulled shut round it, a bundle of leaves with only the head and the eyes over the collar |
+
+**The plants.** Grass, flowers and lantern flowers that ComfyUI painted at 1024 × 1024, cut free with
+BiRefNet, kept at half that size. Each frame is untrimmed in `sourceSize`, its foot in the middle of the
+bottom edge: anchor the sprite at u 0.5 of its width, at the bottom. The foot is where the paint of the
+lowest tenth of the plant lies, weighted by its alpha, and the frame reaches as far on both sides of it as
+the plant does on its wider side. The packer trims the empty side again, so a frame that leans far to one
+side is twice as wide in `sourceSize` as in the sheet. The painting gives no size in metres: the page picks
+the height of each kind.
+
+| frame | source size | what |
+| --- | --- | --- |
+| `grass-0` | 616 × 460 | a tuft of tall autumn grass, ochre, olive and rust blades, seed heads arching out |
+| `grass-1` | 440 × 423 | a tuft of shorter curly grass, olive and orange, a few pale blue-white dabs of paint at its foot |
+| `grass-2` | 836 × 491 | a plume of feathery seed grass, pale ochre and rose, leaning far to the right of its foot |
+| `flower-0` | 224 × 465 | a flat round disc blossom, coral and rose rings, on a thin stem that winds in a loose spiral |
+| `flower-1` | 422 × 419 | a clump of buds like sleeping eyes with lashes, ochre and orange, on short stems |
+| `flower-2` | 324 × 449 | a flower of curled ribbon petals, violet and rose, on a thin stem with two leaves |
+| `flower-3` | 496 × 430 | a low clump of round puffballs, pale yellow and peach, on thin wobbly stems |
+| `lantern-0` | 506 × 445 | a bell-shaped lantern blossom, rose and amber, lit from within, hanging from a hooked stem that rises left of it |
+| `lantern-1` | 306 × 493 | three small round amber seed lanterns, lit from within, hanging from a spiral stalk |
+
+The lanterns are painted with their light inside, and there is no glow map. With `Emissive` alone a
+sprite glows in its own colour all over, stem included, so give the lanterns a low `emissionIntensity`,
+or add an `EmissiveMap` atlas laid out like `plants.webp` should only the bulbs glow.
+
+**The leaves.** The single leaves and blossoms of `raw/leaves.webp`, each an island of paint larger than a
+speck, the largest first, cut out with its soft edge, kept at half size, the leaf in the middle of its
+frame. Untrimmed, the pivot in the middle:
+
+| frame | size | what |
+| --- | --- | --- |
+| `leaf-0` … `leaf-8` | about 110 to 145 × 110 to 150 | maple leaves with their stalks, turned every way: orange (`leaf-0`, `-1`, `-2`, `-4`, `-6`), orange-red (`leaf-5`, `-7`) and crimson (`leaf-3`, `-8`) |
+| `leaf-9` … `leaf-11` | about 48 × 48 | small five-petalled blossoms, orange and yellow with a red edge and a dark heart |
+
+**The ground.** `ground.webp`, 1024 × 1024, tiles without a seam on both axes and is made for about 6 m a
+tile. It is a calm floor that lies under the grass, the flowers and the trees without competing with them:
+broad low strokes of umber-ochre earth, moss worked into it in the same values, and fallen leaves, few and
+large, in drifts. Nothing in it stands out alone.
+
+**The sky.** `sky.webp`, 4096 × 2048, is three.js's equirectangular layout. The painting of
+`raw/sky.webp` (1536 × 768), an evening sky with the sun just below the horizon, a golden afterglow, rose
+clouds in long bands and violet higher up, is laid as the band around the horizon and stretched to the
+full turn. A row of the painting becomes 1.25 rows of the picture, so its clouds stretch about 2.1 times as
+far across as up. Its far blue hills and the dark forest in front of them sit on the horizon row (row
+1024). There is no sun disc. The warmest part of the afterglow is in the middle column, which is towards +x
+for an untouched texture (three.js maps u = 0.5 to +x, u = 0.75 to +z); turn the dome to put it where the
+light of the demo comes from. The right edge fades over a tenth of the width into the mirror of the left
+edge, so the two meet at −x. Above the painting, from about 50° up, the sky fades into the one colour of
+its top rows, a lavender blue, and below the forest into a dark haze-blue, that of its bottom rows. The
+first row is the one colour of the zenith, the last that of the nadir. It is near-lossless WebP, as the
+ground is, because the lossy coder would open a seam at the border.
+
 ## landing
 
 The art of the landing page of twopoint5d.dev, from `landing/generate.mjs`, `critter.mjs`,

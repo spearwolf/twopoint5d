@@ -152,7 +152,7 @@ function checkDish(glb) {
  * between neighbouring columns, between neighbouring rows]`, the last two the mean over the picture.
  * @param {Buffer} webp
  */
-async function edges(webp) {
+export async function edges(webp) {
   const {data, info} = await sharp(webp).raw().toBuffer({resolveWithObject: true});
   const {width, height, channels} = info;
   const px = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ c) => data[(y * width + x) * channels + c];
@@ -173,7 +173,7 @@ async function edges(webp) {
 }
 
 /** Whether a seam is no wider than the steps between neighbours inside the picture. */
-const closes = (/** @type {number} */ seam, /** @type {number} */ inside) => seam <= 2 * inside + 0.1;
+export const closes = (/** @type {number} */ seam, /** @type {number} */ inside) => seam <= 2 * inside + 0.1;
 
 /**
  * The sand tiles without a seam; the sky closes left and right, and its first and last row are one

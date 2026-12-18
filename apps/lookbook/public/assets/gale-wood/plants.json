@@ -1,0 +1,193 @@
+{
+  "frames": {
+    "grass-0": {
+      "frame": {
+        "x": 936,
+        "y": 4,
+        "w": 495,
+        "h": 460
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 495,
+        "h": 460
+      },
+      "sourceSize": {
+        "w": 616,
+        "h": 460
+      }
+    },
+    "grass-1": {
+      "frame": {
+        "x": 741,
+        "y": 501,
+        "w": 429,
+        "h": 423
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 11,
+        "y": 0,
+        "w": 429,
+        "h": 423
+      },
+      "sourceSize": {
+        "w": 440,
+        "h": 423
+      }
+    },
+    "grass-2": {
+      "frame": {
+        "x": 267,
+        "y": 4,
+        "w": 437,
+        "h": 491
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 399,
+        "y": 0,
+        "w": 437,
+        "h": 491
+      },
+      "sourceSize": {
+        "w": 836,
+        "h": 491
+      }
+    },
+    "flower-0": {
+      "frame": {
+        "x": 708,
+        "y": 4,
+        "w": 224,
+        "h": 465
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 224,
+        "h": 465
+      },
+      "sourceSize": {
+        "w": 224,
+        "h": 465
+      }
+    },
+    "flower-1": {
+      "frame": {
+        "x": 1174,
+        "y": 501,
+        "w": 416,
+        "h": 419
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 416,
+        "h": 419
+      },
+      "sourceSize": {
+        "w": 422,
+        "h": 419
+      }
+    },
+    "flower-2": {
+      "frame": {
+        "x": 1435,
+        "y": 4,
+        "w": 321,
+        "h": 449
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 321,
+        "h": 449
+      },
+      "sourceSize": {
+        "w": 324,
+        "h": 449
+      }
+    },
+    "flower-3": {
+      "frame": {
+        "x": 299,
+        "y": 501,
+        "w": 438,
+        "h": 430
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 438,
+        "h": 430
+      },
+      "sourceSize": {
+        "w": 496,
+        "h": 430
+      }
+    },
+    "lantern-0": {
+      "frame": {
+        "x": 4,
+        "y": 501,
+        "w": 291,
+        "h": 445
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 215,
+        "y": 0,
+        "w": 291,
+        "h": 445
+      },
+      "sourceSize": {
+        "w": 506,
+        "h": 445
+      }
+    },
+    "lantern-1": {
+      "frame": {
+        "x": 4,
+        "y": 4,
+        "w": 259,
+        "h": 493
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 259,
+        "h": 493
+      },
+      "sourceSize": {
+        "w": 306,
+        "h": 493
+      }
+    }
+  },
+  "meta": {
+    "image": "plants.webp",
+    "format": "RGBA8888",
+    "size": {
+      "w": 2048,
+      "h": 1024
+    },
+    "scale": "1"
+  }
+}
