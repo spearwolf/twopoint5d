@@ -1219,9 +1219,10 @@ and shows the figure as the camera of the render saw it. The runner stands 1.85 
 
 ## palm-grove
 
-The palms of the demo `palm-grove`, from `palm-grove/generate.mjs`, `paint.mjs` and
-`blender_palms.py`: three date palms, painted and modelled by code, made to be drawn as meshes up close
-and as octahedral impostors (`bakeImpostor()`) farther off.
+The palms of the demo `palm-grove` and the world around them, from `palm-grove/generate.mjs`,
+`paint.mjs`, `blender_palms.py`, `paint-world.mjs` and `blender_dish.py`: three date palms, painted and
+modelled by code, made to be drawn as meshes up close and as octahedral impostors (`bakeImpostor()`)
+farther off, and the sand, the sky and the radio telescope dish they grow through.
 
 `paint.mjs` paints every leaflet, date and scale of bark as a brush stroke with bristles of its own, at
 twice the size, scaled down. `blender_palms.py` winds the trunks as a lattice of rhombs, the stumps of
@@ -1236,6 +1237,9 @@ and the size of the file.
 | file | size | what |
 | --- | --- | --- |
 | `palms.glb` | about 1.2 MB | three meshes, three materials, two WebP textures (`EXT_texture_webp`, required) |
+| `dish.glb` | about 0.9 MB | the dish and the drift of sand against it, two materials, one WebP texture (`EXT_texture_webp`, required), three empties |
+| `sand.webp` | about 0.4 MB | 1024 × 1024, tiling |
+| `sky.webp` | about 0.8 MB | 4096 × 2048, equirectangular |
 
 Units are metres, y up. The top-level nodes are found by their names
 (`gltf.scene.getObjectByName()`), each unturned and unscaled, its foot at its own origin at y = 0 — all
@@ -1263,6 +1267,41 @@ crown takes the light as one round body.
 | --- | --- | --- |
 | `fronds` | 2048 × 2048 | rows of 512: a full green frond, one with gaps, a dry one, and in the last row a bunch of dates and the spear of unopened leaves, 1024 wide each. Stalk on the left, tip on the right. The clear pixels keep the colour of the leaves, so the mipmaps do not darken the edges |
 | `bark` | 1024 × 512 | eight scales of 256 × 256: six old ones and, last in the second row, two young ones for the neck of the trunk |
+
+**The world.** `paint-world.mjs` paints sand, sky and the paint of the dish with the brush of
+`paint.mjs`, so that they belong to the same hand as the palms, and like them without sun or cast
+shadow. Code paints them, not ComfyUI: the tiles close by construction (the brush and the noise wrap
+around the picture), the dish's texture fits its cells exactly, and every byte comes again on every run.
+`blender_dish.py` builds the dish. Dish, sand and sky stay below 3 MB together, which the generator
+checks along with the rest below. Sand and sky are near-lossless WebP: the lossy coder treats the border
+of a picture apart from its other side and opens a seam there that the painting does not have.
+
+`dish.glb` — a radio telescope reflector 14 m across and 2.66 m deep, long out of use: a nearly closed
+bowl of panels sitting edge to edge on 24 radial trusses tied by hoops, a few panels gone or hanging from
+their upper edge, a hub behind the vertex, and the receiver cabin over the bowl on four slender legs from
+the rim, one of them broken, its upper part hanging, the cabin sagged and askew. The cabin is an octagonal
+drum of darker metal with a conical roof, a feed horn pointing down into the bowl, a hatch, a railing on top
+and the stub of a ladder. Decades in the sand show in the paint and in the vertex colours: the rim is a band
+of rust, the legs are rusted at their feet, the panels beside a gap and in the outer ring are rusted through
+at their edges, a few whole panels are darker, cooler or yellowed, and everything up to 3.2 m above the sand
+is dusted in its colour. Its axis stands 60° above
+the horizon and looks towards +z turned 20° towards −x, so that a camera low in front looks into the bowl;
+it has fallen 10° to the side, its low rim and the hub under the sand, its vertex 0.3 m above it,
+everything below cut off at y = 0. Units are
+metres, y up, the origin on the ground under the vertex. The generator checks the nodes, the cut at the
+ground, its width, the triangles of both meshes together (at most 20 000) and the materials.
+
+| node | triangles | what |
+| --- | --- | --- |
+| `dish` | 8092 | reflector, rim, trusses, hub, legs and cabin, 14.2 × 6.3 × 11.4 m (x × y × z). Material `dish`, opaque, one-sided: `dish.webp` times the vertex colour. A panel is a front and a back wound against each other, 3 cm apart; draw it one-sided |
+| `drift` | 1808 | the sand blown against the dish along its cut, up to 0.42 m high, 2 m wide on each side. Material `sand`, a plain colour without texture: the page draws it in the sand of its ground, from the world position, so that it meets the plane without an edge |
+| `palm_spot_1` … `_3` | — | empties on the ground (y = 0) where a palm grows through the dish: nothing of the dish stands within 0.42 m of the vertical line above them, which `blender_dish.py` checks. At (x, z): over `palm_spot_1` (1.96, −3.36) the reflector is 4.2 m up, over `palm_spot_2` (−1.08, −3.11) 3.4 m, over `palm_spot_3` (−2.80, −0.50), low in the bowl, 1.0 m. The clearing fits an upright trunk: `palm_tall` over the first two, `palm_young` over the third; the leaning trunks of `palm_pair` reach beyond it |
+
+| texture | size | what |
+| --- | --- | --- |
+| `dish` | 1024 × 1024 | in the upper half eight panels of 256 × 256, pale grey-white metal, six from fresh to worn, one rusted through at its edges and one all over: thin seams, bolts, and few but wide runs of rust, dark umber where they start at a bolt or seam and orange-brown as they fray out downwards, never in blotches; `blender_dish.py` turns each panel's picture so that its down is down in the world. Then the bare back of a panel and the darker plates of the cabin, with the same runs; then a painted and a rusted strip of steel of 1024 × 128 for the beams, u along the beam |
+| `sand.webp` | 1024 × 1024 | the bed of a dried-out lake, sand over a pale crust: ripples across v from one wind along v, each with a long slope, a pale crest and a short cool lee, two fields of them that take turns so that a crest forks and ends; brush strokes along the ripples, grains. Tiles without a seam on both axes; nothing in it stands out alone. Linear filtering, mipmaps and sRGB; made for about 8 m a tile |
+| `sky.webp` | 4096 × 2048 | three.js's equirectangular layout. Dusty late light, warm and low around the middle column — towards +x for an untouched texture, turn the dome to put it where the sun is —, violet and blue away from it, veils of dust and the far dunes at the horizon, broad horizontal brushwork. No sun disc. The first row is the one colour of the zenith, the last that of the nadir, and the left and right edge meet |
 
 ## landing
 

@@ -28,8 +28,8 @@ import {hex, Rng, valueNoise} from '../lib/image.mjs';
 /** The textures are painted twice as large and scaled down, which smooths every edge. */
 const SUPER = 2;
 
-const clamp01 = (/** @type {number} */ v) => Math.max(0, Math.min(1, v));
-const ramp = (/** @type {string[]} */ ...colours) => colours.map((c) => hex(c).slice(0, 3));
+export const clamp01 = (/** @type {number} */ v) => Math.max(0, Math.min(1, v));
+export const ramp = (/** @type {string[]} */ ...colours) => colours.map((c) => hex(c).slice(0, 3));
 
 const GREEN = ramp('#123c44', '#185651', '#24735f', '#459268', '#8bb45a', '#d2c964', '#f6e29a');
 const SPRING = ramp('#24604f', '#47854f', '#7ba655', '#abbd62', '#dcd68c');
@@ -39,17 +39,23 @@ const BARK = ramp('#33242b', '#54393a', '#7b5444', '#a27453', '#c59a6e', '#e2c19
 const STUB = ramp('#4d3a30', '#7f5a3c', '#b07e48', '#cfa35c', '#dcc27a', '#efe0a8');
 const DATES = ramp('#5c2420', '#93391f', '#c95c22', '#e98a2e', '#f8bd57', '#ffe6a0');
 
-/** A canvas of straight RGBA, `width × height` pixels of the finished texture. */
-class Canvas {
+/**
+ * A canvas of straight RGBA, `width × height` pixels of the finished texture. With `wrap` a stroke that
+ * leaves it at one edge comes back in at the other, so that the picture tiles along that axis.
+ */
+export class Canvas {
   /**
    * @param {number} width
    * @param {number} height
    * @param {string} ground the colour under the strokes, clear but carried into the mipmaps
    * @param {number} [alpha] the alpha of the ground
+   * @param {{x?: boolean, y?: boolean}} [wrap]
    */
-  constructor(width, height, ground, alpha = 0) {
+  constructor(width, height, ground, alpha = 0, wrap = {}) {
     this.width = width * SUPER;
     this.height = height * SUPER;
+    this.wrapX = wrap.x ?? false;
+    this.wrapY = wrap.y ?? false;
     this.data = new Uint8ClampedArray(this.width * this.height * 4);
     const [r, g, b] = hex(ground);
     for (let i = 0; i < this.data.length; i += 4) this.data.set([r, g, b, alpha], i);
@@ -77,8 +83,10 @@ class Canvas {
         const tx = (1 - t) * (x1 - x0) + t * (x2 - x1);
         const ty = (1 - t) * (y1 - y0) + t * (y2 - y1);
         const length = Math.hypot(tx, ty) || 1;
-        const x = Math.round(a * x0 + b * x1 + c * x2 - (ty / length) * v * w);
-        const y = Math.round(a * y0 + b * y1 + c * y2 + (tx / length) * v * w);
+        let x = Math.round(a * x0 + b * x1 + c * x2 - (ty / length) * v * w);
+        let y = Math.round(a * y0 + b * y1 + c * y2 + (tx / length) * v * w);
+        if (this.wrapX) x = ((x % this.width) + this.width) % this.width;
+        if (this.wrapY) y = ((y % this.height) + this.height) % this.height;
         if (x < 0 || y < 0 || x >= this.width || y >= this.height) continue;
         const streak = 0.7 * valueNoise(v * 4 + 31, t * 2.5, seed) + 0.3 * valueNoise(v * 11 + 57, t * 6, seed + 3);
         this.#put((y * this.width + x) * 4, ramp, tone(t, v) + (streak - 0.5) * 2 * bristle, opacity);
@@ -128,7 +136,7 @@ class Canvas {
 }
 
 /** A leaflet: quickly broad, long at its width, pointed. */
-const LEAFLET = (/** @type {number} */ t) => Math.min(1, 0.35 + t * 3.2) * (1 - t ** 3.2) ** 0.8;
+export const LEAFLET = (/** @type {number} */ t) => Math.min(1, 0.35 + t * 3.2) * (1 - t ** 3.2) ** 0.8;
 
 /**
  * One frond, its stalk on the left, its tip on the right, its rib along the middle: 4 times as long as
@@ -423,7 +431,7 @@ function scale(seed, ramp, light) {
  * @param {number} height
  * @param {[{width: number, height: number, data: Buffer}, number, number][]} parts each with its left and top
  */
-function sheet(width, height, parts) {
+export function sheet(width, height, parts) {
   const data = Buffer.alloc(width * height * 4);
   for (const [part, left, top] of parts) {
     for (let y = 0; y < part.height; y++) {

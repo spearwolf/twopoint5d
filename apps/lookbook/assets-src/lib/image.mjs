@@ -136,22 +136,24 @@ function hash2(x, y, seed) {
 const smooth = (t) => t * t * (3 - 2 * t);
 
 /**
- * Value noise in [0, 1], periodic in x with `periodX` cells when given (seamless horizontal tiling).
+ * Value noise in [0, 1], periodic in x with `periodX` cells when given (seamless horizontal tiling),
+ * and in y with `periodY` cells.
  * @param {number} x
  * @param {number} y
  * @param {number} seed
  * @param {number} [periodX]
+ * @param {number} [periodY]
  */
-export function valueNoise(x, y, seed, periodX) {
+export function valueNoise(x, y, seed, periodX, periodY) {
   const x0 = Math.floor(x);
   const y0 = Math.floor(y);
   const fx = smooth(x - x0);
   const fy = smooth(y - y0);
-  const wrap = (/** @type {number} */ v) => (periodX ? ((v % periodX) + periodX) % periodX : v);
-  const a = hash2(wrap(x0), y0, seed);
-  const b = hash2(wrap(x0 + 1), y0, seed);
-  const c = hash2(wrap(x0), y0 + 1, seed);
-  const d = hash2(wrap(x0 + 1), y0 + 1, seed);
+  const wrap = (/** @type {number} */ v, /** @type {number | undefined} */ p) => (p ? ((v % p) + p) % p : v);
+  const a = hash2(wrap(x0, periodX), wrap(y0, periodY), seed);
+  const b = hash2(wrap(x0 + 1, periodX), wrap(y0, periodY), seed);
+  const c = hash2(wrap(x0, periodX), wrap(y0 + 1, periodY), seed);
+  const d = hash2(wrap(x0 + 1, periodX), wrap(y0 + 1, periodY), seed);
   return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
 }
 
