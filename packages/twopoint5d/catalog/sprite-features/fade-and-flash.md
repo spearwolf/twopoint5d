@@ -26,6 +26,8 @@ combinesWith:
     why: "A flash glows by brightening the sprite; `Emissive` glows without changing its colour."
   - id: feature-meshes
     why: "In a mesh kind the same `Fade` and `Flash` run on models of one's own, so a hit flashes a model and a sprite alike."
+  - id: dissolve
+    why: "A dissolve cuts the object through a noise, and its edge glows like a flash that follows the cut; a fade only lowers the alpha of the whole."
 variants:
   - name: Spawn and death
     description: "`fade` from 0 to 1 and back: the new ones fade in, the dead fade out."

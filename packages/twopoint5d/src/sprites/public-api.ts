@@ -13,6 +13,7 @@ export {
   type AxisBillboardPlacementOptions,
 } from './features/AxisBillboardPlacement.js';
 export {BillboardPlacement} from './features/BillboardPlacement.js';
+export {Dissolve, type DissolveApi} from './features/Dissolve.js';
 export {Emissive, type EmissiveApi, EmissiveMap} from './features/Emissive.js';
 export {Fade, type FadeApi} from './features/Fade.js';
 export {FlatPlacement, flatPlacement, type FlatPlacementOptions, GroundPlacement} from './features/FlatPlacement.js';

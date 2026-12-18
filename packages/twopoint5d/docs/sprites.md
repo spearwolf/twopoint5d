@@ -1257,6 +1257,63 @@ enemies.dispose();
   `ColorOrder.Pass`, so a fading sprite throws a fading shadow, a flashing one a plain shadow, and
   its reflection flashes darkened.
 
+### Dissolve
+
+`Dissolve` cuts a sprite or a model through a noise: `dissolve` is 0 for a whole object and 1 for a
+gone one, and in between the fragments where a 3D noise of the base position lies under it are dropped, a band
+of `dissolveEdge` above the cut glowing in `dissolveEdgeColor`. It is written for both forms, a sprite
+kind and a mesh kind: the same feature, the same attribute.
+
+```ts check
+import {
+  defineMeshKind,
+  defineSprite,
+  Dissolve,
+  FeatureMeshes,
+  FeatureSprites,
+  FlatPlacement,
+  InstancePosition,
+  QuadBase,
+  QuadSize,
+  TextureColor,
+} from '@spearwolf/twopoint5d';
+import {BoxGeometry, MeshStandardMaterial, Texture} from 'three/webgpu';
+
+const Crystal = defineSprite({
+  base: QuadBase,
+  features: [InstancePosition, FlatPlacement, QuadSize, TextureColor, Dissolve],
+});
+const Rock = defineMeshKind({features: [InstancePosition, Dissolve]});
+
+const crystals = new FeatureSprites(Crystal, {capacity: 10, textures: {colorMap: new Texture()}});
+const rocks = new FeatureMeshes(Rock, {
+  parts: [{geometry: new BoxGeometry(1, 1, 1), material: new MeshStandardMaterial()}],
+  capacity: 10,
+});
+const crystal = crystals.createSprite();
+const rock = rocks.createInstance();
+
+// both grow in over a second: ease dissolve from 1 to 0
+export function frame(seconds: number) {
+  const dissolve = 1 - Math.min(seconds, 1);
+  if (crystal != null) crystal.dissolve = dissolve;
+  if (rock != null) rock.dissolve = dissolve;
+  crystals.update();
+  rocks.update();
+}
+```
+
+- `dissolve` is a **dynamic** attribute, 0 for a new sprite or instance; every `update()` uploads it.
+- The uniforms belong to the kind: `dissolveScale` (4, noise cells per unit of the base position),
+  `dissolveEdge` (0.06, the width of the glowing band in noise values) and `dissolveEdgeColor`
+  (`[1, 0.6, 0.2]`). The base position is quad space on a sprite, a unit across for a `QuadBase`, and
+  model space on a model, so a sprite takes a larger `dissolveScale` for the same grain.
+- The stage writes alpha 0 where it cuts: the alpha test of a sprite and the discard of a model
+  drop those fragments, whether the material is transparent or not. The edge colour shows only while
+  `dissolve` is above 0, so a whole object carries no rim.
+- It acts in `ColorOrder.Dissolve` (400), after `Fade` and `Flash` and before the passes, so a
+  shadow follows what is left.
+
 ### Showing and hiding sprites
 
 A window of a game's UI closes, an inventory slot empties, a cursor leaves the screen, and a moment

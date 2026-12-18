@@ -3,6 +3,7 @@ import {
   defineMeshKind,
   defineSprite,
   Display,
+  Dissolve,
   Fade,
   FeatureMeshes,
   FeatureSprites,
@@ -33,6 +34,8 @@ import {
 } from 'three/webgpu';
 import {
   compareWithModel,
+  countColor,
+  countLit,
   disposeDisplay,
   disposeKept,
   isLitAt,
@@ -56,6 +59,11 @@ const WHITE = [255, 255, 255, 255];
 const PlacedKind = defineMeshKind({features: [InstancePosition, Yaw, InstanceScale, Visible]});
 const TintedKind = defineMeshKind({features: [InstancePosition, Tint]});
 const FadingKind = defineMeshKind({features: [InstancePosition, Fade, Flash]});
+const DissolvingKind = defineMeshKind({features: [InstancePosition, Dissolve]});
+const DissolvingSpriteKind = defineSprite({
+  base: QuadBase,
+  features: [InstancePosition, FlatPlacement, QuadSize, TextureColor, Dissolve],
+});
 const SwayingKind = defineMeshKind({features: [InstancePosition, wave({weight: 'height'})]});
 // what an impostor is placed as: a quad standing on its foot, flat in the XY plane
 const SwayingSpriteKind = defineSprite({
@@ -416,5 +424,59 @@ describe('meshes — the sprite features on models', function () {
       Math.abs(modelSway - spriteSway),
       `the top of the model, ${modelSway}, against the sprite, ${spriteSway}`,
     ).to.be.at.most(1);
+  });
+
+  describe('Dissolve', function () {
+    /**
+     * A white square of 6 × 6 units, 48 × 48 pixels, as a model and as a sprite, one render for each form,
+     * both centred, at `dissolve`.
+     *
+     * @param {number} dissolve
+     * @returns {Promise<{model: Uint8Array, sprite: Uint8Array}>}
+     */
+    async function renderDissolved(dissolve) {
+      const geometry = keep(new BoxGeometry(6, 6, 0.1));
+      const material = keep(new MeshBasicMaterial({color: 0xffffff}));
+      const meshes = keep(new FeatureMeshes(DissolvingKind, {parts: [{geometry, material}], capacity: 1}));
+      spawnInstance(meshes).dissolve = dissolve;
+      const colorMap = keep(makeColorTexture([WHITE], 1, 1));
+      const sprites = keep(new FeatureSprites(DissolvingSpriteKind, {capacity: 1, textures: {colorMap}}));
+      // the noise lies on the base position, a unit quad here against the 6 units of the model: as many cells
+      sprites.setUniform('dissolveScale', 24);
+      const sprite = spawnSprite(sprites);
+      sprite.setSize(6, 6);
+      sprite.dissolve = dissolve;
+
+      meshes.update();
+      sprites.update();
+      const render = async (/** @type {FeatureMeshes<any> | FeatureSprites<any>} */ holder) => {
+        const scene = new Scene();
+        scene.add(holder);
+        return renderToPixels(renderer, scene, makeFrontCamera(), target);
+      };
+      return {model: await render(meshes), sprite: await render(sprites)};
+    }
+
+    it('dissolve 0 draws whole and 1 draws nothing, on a sprite and a model', async function () {
+      const whole = await renderDissolved(0);
+      const gone = await renderDissolved(1);
+
+      for (const form of /** @type {const} */ (['model', 'sprite'])) {
+        expect(countLit(whole[form]), `the pixels of the whole ${form}`).to.equal(48 * 48);
+        expect(countLit(gone[form]), `the pixels of the dissolved ${form}`).to.equal(0);
+      }
+    });
+
+    it('dissolve 0.5 cuts about half the pixels and colours an edge', async function () {
+      const half = await renderDissolved(0.5);
+
+      // the target holds the colours as the shader wrote them, as the other tests of this file read them: the
+      // edge colour [1, 0.6, 0.2] is [255, 153, 51] in bytes, within the tolerance of 2 of countColor()
+      for (const form of /** @type {const} */ (['model', 'sprite'])) {
+        const share = countLit(half[form]) / (48 * 48);
+        expect(share, `the share of the ${form} that remains`).to.be.within(0.35, 0.65);
+        expect(countColor(half[form], [255, 153, 51]), `the edge pixels of the ${form}`).to.be.at.least(1);
+      }
+    });
   });
 });

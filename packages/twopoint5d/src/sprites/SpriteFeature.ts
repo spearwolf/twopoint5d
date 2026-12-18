@@ -289,6 +289,7 @@ export const ColorOrder = Object.freeze({
   Mask: 150,
   Fade: 200,
   Flash: 300,
+  Dissolve: 400,
   Pass: 1000,
 } as const);
 
