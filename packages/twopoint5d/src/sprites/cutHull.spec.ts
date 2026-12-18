@@ -1,7 +1,7 @@
 import {describe, expect, test} from 'vitest';
 
-import {areaOf, FLOATS, outside, readCut, rectangleAreaOf} from '../../testing/hullFixtures.js';
-import {seeded} from '../../testing/impostorFixtures.js';
+import {areaOf, FLOATS, outside, readCut, rectangleAreaOf} from '../testing/hullFixtures.js';
+import {seeded} from '../testing/impostorFixtures.js';
 import {cutHull} from './cutHull.js';
 
 const cut = (mask: Uint8Array, size: number) => {

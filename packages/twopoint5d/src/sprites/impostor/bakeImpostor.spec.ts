@@ -39,7 +39,7 @@ import {describe, expect, test, vi} from 'vitest';
 
 import {evaluateNode} from '../../testing/spriteGraph.js';
 import {bakeImpostor, type BakeImpostorOptions, surfaceTexel} from './bakeImpostor.js';
-import {HULL_TEXELS} from './cutHull.js';
+import {HULL_TEXELS} from '../cutHull.js';
 import {cutImpostorHulls} from './impostorHulls.js';
 import {PICTURE_SHARE} from './impostorNodes.js';
 import {cellDirection, viewBasis} from './octahedron.js';

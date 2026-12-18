@@ -1,4 +1,4 @@
-import {HULL_BANDS, HULL_TEXELS} from '../sprites/impostor/cutHull.js';
+import {HULL_BANDS, HULL_TEXELS} from '../sprites/cutHull.js';
 
 /** The floats of one cut. */
 export const FLOATS = HULL_TEXELS * 4;

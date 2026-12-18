@@ -3,7 +3,7 @@ import {describeValue} from '../../utils/describeValue.js';
 import {gridBase} from '../GridBase.js';
 import {texCoordsFromIndex} from '../node-utils.js';
 import {defineFeature, FrameOrder, LocalOrder} from '../SpriteFeature.js';
-import {HULL_BANDS, HULL_TEXELS} from './cutHull.js';
+import {HULL_BANDS, HULL_TEXELS} from '../cutHull.js';
 import {impostorIn} from './impostorNodes.js';
 
 // Below this height of the uncut square on the screen, in device pixels, the strip is one rectangle: the

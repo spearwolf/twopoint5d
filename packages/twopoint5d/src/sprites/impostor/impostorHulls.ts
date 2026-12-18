@@ -1,5 +1,5 @@
 import {Vector3} from 'three/webgpu';
-import {cutHull, HULL_TEXELS} from './cutHull.js';
+import {cutHull, HULL_TEXELS} from '../cutHull.js';
 import {PICTURE_SHARE} from './impostorNodes.js';
 import {decodeView, triangleIndex, viewBasis} from './octahedron.js';
 

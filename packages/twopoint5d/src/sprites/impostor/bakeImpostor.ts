@@ -31,7 +31,7 @@ import {describeValue} from '../../utils/describeValue.js';
 import {isObject3D} from '../../utils/isObject3D.js';
 import {isPowerOf2} from '../../utils/isPowerOf2.js';
 import {isRecord} from '../../utils/isRecord.js';
-import {HULL_TEXELS} from './cutHull.js';
+import {HULL_TEXELS} from '../cutHull.js';
 import {ImpostorSheet} from './ImpostorSheet.js';
 import {cutImpostorHulls} from './impostorHulls.js';
 import {PICTURE_SHARE} from './impostorNodes.js';

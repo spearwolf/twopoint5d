@@ -18,7 +18,7 @@ import {FeatureSpritesMaterial} from '../FeatureSprites/FeatureSpritesMaterial.j
 import {gridBase} from '../GridBase.js';
 import {QuadBase, type SpriteBase} from '../SpriteBase.js';
 import {FrameOrder, LocalOrder, type SpriteFeature, type SpriteFrameNodes} from '../SpriteFeature.js';
-import {HULL_BANDS, HULL_TEXELS} from './cutHull.js';
+import {HULL_BANDS, HULL_TEXELS} from '../cutHull.js';
 import {ImpostorHull} from './ImpostorHull.js';
 import {ImpostorSpriteKind} from './impostorKind.js';
 import {ImpostorPlacement} from './ImpostorPlacement.js';
