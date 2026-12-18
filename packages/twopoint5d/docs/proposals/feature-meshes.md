@@ -392,9 +392,10 @@ wind and the same dissolve.
   shadows in a soft violet; a haze into the depth. Lantern-like flowers glow in the shade (sprites
   with `Emissive` under a bloom).
 - **Technique: acrylic game art.** Painted textures with visible brush strokes, flat lighting in a
-  few soft steps (as `palmShade` lights the grove), a warm rim. No outlines from a shader; the
+  few soft steps (as `palmShade` lights the grove). No outlines from a shader; the
   look comes from the textures and the light function of the demo. The private NPR package of the
-  maintainer is not used.
+  maintainer is not used. The warm rim once planned here is left out: an `ImpostorShade` is not told
+  the view direction, and a rim taken from the camera position would light a sprite and its model apart.
 - **The inhabitants: strange, not round.** Twisted and spiral trunks, crowns in odd shapes, fruit
   bodies that look like closed eyes, lantern flowers. The blue folk are angular and spindly, with
   long limbs, pointed silhouettes and large blank eyes — gothic with a touch of cute. Their
@@ -439,9 +440,11 @@ proposal of its own.
 
 ### 8.5 The measures
 
-- Draw calls per frame do not grow with the number of trees, grass tufts or folk: they are a sum
-  over kinds, parts and chunks, as in `palm-grove`; the demo shows them in its panel through
-  `renderer.info`.
+- Draw calls per frame grow with the area of the wood in view, not with how densely it is planted:
+  they are a sum over kinds, parts and the chunks in view, as in `palm-grove`, so more grass in the
+  same chunks adds none, while more trees at the same least distance cover more ground and add the
+  draws of its chunks (120 → 160 in the clearing at 12 000 trees, below). The demo shows them in its
+  panel through `renderer.info`.
 - The forest holds 6 000 trees at least 4.5 m apart around a clearing of 12 m, 30 333 tufts of grass and
   2 423 flowers and lanterns in a disc of 120 m round it, and at most 120 trees as models.
 - Measured on 2026-12-19 on the machine the earlier checks of `gale-wood` ran on (an NVIDIA GeForce
@@ -487,6 +490,7 @@ proposal of its own.
     tiles close by construction; it cuts the motifs free, cleans their alpha edges and packs the atlases.
   - As in `palm-grove`, no texture carries the sun: the golden light, the violet shade and the soft
     steps are the light function of the demo, so a tree looks the same as a model and as an impostor.
+    The one exception are the folk: a sprite cannot be relit, so the light of their frames is baked.
 
 ## 9. Tests
 
