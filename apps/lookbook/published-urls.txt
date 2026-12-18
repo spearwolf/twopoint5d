@@ -47,6 +47,7 @@
 /atlas/sprite-features/writing-a-feature/
 /atlas/sprites/axis-billboards/
 /atlas/sprites/draw-order/
+/atlas/sprites/feature-meshes/
 /atlas/sprites/feature-sprites/
 /atlas/sprites/flat-sprites-and-billboards/
 /atlas/sprites/grid-base/

@@ -1,0 +1,58 @@
+---
+id: feature-meshes
+title: Feature meshes — the sprite features on your own models
+topic: sprites
+since: unreleased
+exports:
+  - FeatureMeshes
+  - FeatureMeshesOptions
+  - FeatureMeshesPart
+  - defineMeshKind
+  - MeshKind
+  - MeshInstanceOf
+  - MeshKindApiOf
+  - InstanceScale
+  - InstanceScaleApi
+assets: [gltf-model]
+builds: [strategy-2-5d, website-visual]
+guide:
+  - sprites.md#a-forest-of-your-own-models
+  - sprites.md#what-runs-on-a-mesh-kind
+  - sprites.md#the-instances-their-uniforms-and-materials
+combinesWith:
+  - id: impostors
+    why: "The near trees as `FeatureMeshes` and the far ones as impostors, with `InstancePosition`, `Yaw` and the `scale` of both under one attribute name: the hand-over writes the same values into the model and the sprite."
+  - id: visibility
+    why: "`instance.visible = 0` hides one model and keeps its place in the pool — the moment its impostor or another form takes over."
+  - id: fade-and-flash
+    why: "A fade and a flash act on the lit colour of the model, so a hit turns a lit crate white and a fade lets a tree grow in, whatever the light."
+  - id: tint
+    why: "A tint colours a model on top of its vertex colours: the `color` of `Tint` and the vertex colours of a `.glb` both stay on the geometry."
+---
+
+`FeatureSprites` draws your pictures, `FeatureMeshes` draws your models — with the same features. A
+model of one's own — the parts of a `.glb`, or geometries built in code — is drawn many times, one draw
+call per part however many copies, and every copy is a handle with the methods a sprite of the same
+features has: `setPosition()`, `yaw`, `scale`, `visible`, `setFlash()`. The materials of the model stay
+as they are and light it; the colour features act on the lit result.
+
+## Good for
+
+- Many instances of one's own `.glb` models that sway, fade, flash or dissolve: a forest, a field of
+  rocks, a row of lanterns.
+- The near models of an impostor forest, written with the same features as the impostors far off.
+- The props of a 2.5D scene — crates, barrels, fences — placed and coloured per copy.
+
+## Not for
+
+- A single model: a plain `Mesh` of three.js.
+- Skinned characters: all copies would follow one skeleton; frames rendered from several sides,
+  [Frames out of a table](../sprite-features/table-frame.md).
+- Picking or raycasting an instance: the instances are placed in the shader, and three.js sees only the
+  model at the origin.
+
+## Saves you from
+
+An `InstancedMesh` with an `InstancedBufferAttribute` per effect, a `positionNode` that turns and moves
+every vertex by hand with its normal turned alike, and a second copy of every sprite effect — sway,
+fade, flash — written on the material of the model.

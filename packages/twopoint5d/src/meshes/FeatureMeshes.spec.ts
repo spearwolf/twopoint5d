@@ -1,0 +1,507 @@
+import {getEffectsCount, getSignalsCount} from '@spearwolf/signalize';
+import {
+  Box3,
+  BoxGeometry,
+  BufferGeometry,
+  Float32BufferAttribute,
+  Group,
+  type Material,
+  Mesh,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
+  type Node,
+  type NodeBuilder,
+  type NodeMaterial,
+  Object3D,
+  ShaderMaterial,
+  Texture,
+  Vector3,
+  type Vector4,
+} from 'three/webgpu';
+import {setCurrentStack, stack, vec4} from 'three/tsl';
+import {describe, expect, test, vi} from 'vitest';
+
+import {attributeNamesOf} from '../testing/spriteGraph.js';
+import {InstancePosition} from '../sprites/features/InstancePosition.js';
+import {InstanceScale} from '../sprites/features/InstanceScale.js';
+import {Tint} from '../sprites/features/Tint.js';
+import {Visible} from '../sprites/features/Visible.js';
+import {Yaw} from '../sprites/features/Yaw.js';
+import {defineFeature} from '../sprites/SpriteFeature.js';
+import type {InstancedVOBufferGeometry} from '../vertex-objects/InstancedVOBufferGeometry.js';
+import {defineMeshKind} from './defineMeshKind.js';
+import {FeatureMeshes} from './FeatureMeshes.js';
+import {deriveMeshMaterial} from './meshMaterial.js';
+
+vi.mock('./meshMaterial.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./meshMaterial.js')>();
+  return {...actual, deriveMeshMaterial: vi.fn(actual.deriveMeshMaterial)};
+});
+
+const Tree = defineMeshKind({features: [InstancePosition, Yaw, InstanceScale, Visible, Tint]});
+
+const Lamp = defineFeature({name: 'lamp', uniforms: {lampColor: [1, 1, 1], glow: 0}, textures: {glowMap: {}}});
+const LampKind = defineMeshKind({features: [InstancePosition, Lamp]});
+
+const box = (x = 0, y = 0, z = 0, material: Material = new MeshStandardMaterial()) => {
+  const mesh = new Mesh(new BoxGeometry(1, 1, 1), material);
+  mesh.position.set(x, y, z);
+  return mesh;
+};
+
+const threeParts = () => {
+  const root = new Object3D();
+  root.add(box(0, 0, 0), box(0, 1, 0), box(0, 2, 0));
+  return root;
+};
+
+const colouredBox = () => {
+  const geometry = new BoxGeometry(1, 1, 1);
+  geometry.setAttribute('color', new Float32BufferAttribute(new Array(geometry.attributes['position']!.count * 3).fill(0.5), 3));
+  return geometry;
+};
+
+// the colour graph as three meets it: setupOutput() handed the lit colour with the stack of the fragment open
+const colorGraphOf = (material: NodeMaterial): Node => {
+  setCurrentStack(stack());
+  try {
+    return material.setupOutput({fogNode: null} as unknown as NodeBuilder, vec4(1, 1, 1, 1) as unknown as Node);
+  } finally {
+    setCurrentStack(null);
+  }
+};
+
+const partGeometry = <Api extends object>(fm: FeatureMeshes<Api>, i = 0) => fm.meshes[i]!.geometry as InstancedVOBufferGeometry;
+
+describe('FeatureMeshes', () => {
+  test('builds one mesh per part over one pool', () => {
+    const fm = new FeatureMeshes(Tree, {parts: threeParts(), capacity: 10});
+
+    expect(fm.isFeatureMeshes).toBe(true);
+    expect(fm).toBeInstanceOf(Group);
+    expect(fm.kind).toBe(Tree);
+    expect(fm.meshes).toHaveLength(3);
+    for (const mesh of fm.meshes) {
+      expect((mesh.geometry as InstancedVOBufferGeometry).instancedPool).toBe(fm.instancePool);
+      expect(mesh.parent).toBe(fm);
+      expect(mesh.frustumCulled).toBe(false);
+      expect((mesh.material as Material & {isFeatureMeshMaterial?: boolean}).isFeatureMeshMaterial).toBe(true);
+    }
+    expect(fm.instancePool!.capacity).toBe(10);
+    fm.dispose();
+  });
+
+  test('bakes the offset of a nested part into its copy', () => {
+    const root = new Object3D();
+    // the transform of the root itself does not count: the parts land relative to it
+    root.position.set(50, 0, 0);
+    const group = new Group();
+    group.position.set(1, 0, 0);
+    const child = box(0, 2, 0);
+    group.add(child);
+    root.add(group);
+
+    const fm = new FeatureMeshes(Tree, {parts: root, capacity: 1});
+
+    const center = new Box3().setFromBufferAttribute(partGeometry(fm).getAttribute('position') as never).getCenter(new Vector3());
+    expect(center.toArray()).toEqual([1, 2, 0]);
+    // the caller's geometry stays where it was
+    child.geometry.computeBoundingBox();
+    expect(child.geometry.boundingBox!.getCenter(new Vector3()).toArray()).toEqual([0, 0, 0]);
+    fm.dispose();
+  });
+
+  test('writes an instance once and every part sees it', () => {
+    const fm = new FeatureMeshes(Tree, {parts: threeParts(), capacity: 4});
+    const instance = fm.createInstance()!;
+
+    instance.setPosition(3, 0, 4);
+    fm.update();
+
+    for (let i = 0; i < 3; i++) {
+      const attribute = partGeometry(fm, i).getAttribute('instancePosition');
+      expect([attribute.getX(0), attribute.getY(0), attribute.getZ(0)]).toEqual([3, 0, 4]);
+      expect(partGeometry(fm, i).instanceCount).toBe(1);
+    }
+    fm.dispose();
+  });
+
+  test('uploads the written instances on every part', () => {
+    // the parts read one pool, each through three.js buffers of its own: every part marks the same ranges
+    const fm = new FeatureMeshes(Tree, {parts: threeParts(), capacity: 4});
+    for (let i = 0; i < 4; i++) fm.createInstance();
+    fm.update();
+    const buffers = fm.meshes.map((mesh) => {
+      const attribute = (mesh.geometry as InstancedVOBufferGeometry).getAttribute('instancePosition');
+      return 'isInterleavedBufferAttribute' in attribute ? attribute.data : attribute;
+    });
+    const versions = buffers.map((buffer) => buffer.version);
+
+    fm.update();
+
+    expect(new Set(buffers).size).toBe(3);
+    expect(new Set(buffers.map((buffer) => buffer.array)).size).toBe(1);
+    for (let i = 0; i < 3; i++) {
+      expect(buffers[i]!.version).toBe(versions[i]! + 1);
+      expect(buffers[i]!.updateRanges).toEqual(buffers[0]!.updateRanges);
+    }
+    fm.dispose();
+  });
+
+  test('keeps the vertex colours of a part under Tint', () => {
+    const fm = new FeatureMeshes(Tree, {
+      parts: [{geometry: colouredBox(), material: new MeshStandardMaterial({vertexColors: true})}],
+      capacity: 2,
+    });
+    const geometry = partGeometry(fm);
+
+    expect(geometry.getAttribute('color').itemSize).toBe(3);
+    expect(geometry.getAttribute('color').getX(0)).toBe(0.5);
+
+    const instance = fm.createInstance()!;
+    instance.setColorValues([1, 0, 0, 1]);
+    fm.update();
+
+    const tint = geometry.getAttribute('instance_color');
+    expect([tint.getX(0), tint.getY(0), tint.getZ(0), tint.getW(0)]).toEqual([1, 0, 0, 1]);
+    expect(geometry.getAttribute('color').getX(0)).toBe(0.5);
+    expect([instance.r, instance.g, instance.b, instance.a]).toEqual([1, 0, 0, 1]);
+    // the tint stage of the derived material reads the instance colour under its geometry name
+    expect(attributeNamesOf(colorGraphOf(fm.meshes[0]!.material as NodeMaterial))).toContain('instance_color');
+    fm.dispose();
+  });
+
+  test('refuses a clash that would rename the properties of an instance', () => {
+    const Probe = defineFeature({name: 'probe', attributes: {color: {size: 4}}});
+    const ProbeKind = defineMeshKind({features: [InstancePosition, Probe]});
+
+    expect(
+      () => new FeatureMeshes(ProbeKind, {parts: [{geometry: colouredBox(), material: new MeshStandardMaterial()}], capacity: 1}),
+    ).toThrow(
+      'FeatureMeshes: feature "probe" names its attribute "color" as the base geometry names one, and renaming it would change the properties of the instance — rename the attribute of the feature',
+    );
+  });
+
+  test('warns once when full and answers undefined', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const fm = new FeatureMeshes(Tree, {parts: threeParts(), capacity: 2});
+
+    expect(fm.createInstance()).toBeDefined();
+    expect(fm.createInstance()).toBeDefined();
+    expect(fm.createInstance()).toBeUndefined();
+    expect(fm.createInstance()).toBeUndefined();
+
+    expect(warn).toHaveBeenCalledExactlyOnceWith('FeatureMeshes: all 2 instances are in use — raise capacity');
+    fm.dispose();
+  });
+
+  test('freeInstance() gives a slot back', () => {
+    const fm = new FeatureMeshes(Tree, {parts: threeParts(), capacity: 2});
+    const first = fm.createInstance()!;
+    fm.createInstance();
+
+    fm.freeInstance(first);
+
+    expect(fm.instancePool!.usedCount).toBe(1);
+    fm.dispose();
+  });
+
+  test('setMaterials() back and forth derives each source once', () => {
+    const fm = new FeatureMeshes(Tree, {parts: threeParts(), capacity: 2});
+    const instance = fm.createInstance()!;
+    instance.setPosition(1, 2, 3);
+    const derive = vi.mocked(deriveMeshMaterial);
+    derive.mockClear();
+    const a = new MeshStandardMaterial();
+    const b = new MeshBasicMaterial();
+
+    fm.setMaterials(a);
+    fm.setMaterials(b);
+    const derivedOfB = fm.meshes.map((mesh) => mesh.material);
+    fm.setMaterials(a);
+    fm.setMaterials(b);
+
+    expect(derive).toHaveBeenCalledTimes(6);
+    fm.meshes.forEach((mesh, i) => expect(mesh.material).toBe(derivedOfB[i]));
+    expect(fm.instancePool!.usedCount).toBe(1);
+    expect([instance.x, instance.y, instance.z]).toEqual([1, 2, 3]);
+    fm.dispose();
+  });
+
+  test('setMaterials() takes one material per part', () => {
+    const fm = new FeatureMeshes(Tree, {parts: threeParts(), capacity: 1});
+    const sources = [new MeshStandardMaterial(), new MeshBasicMaterial(), new MeshStandardMaterial()];
+
+    const derive = vi.mocked(deriveMeshMaterial);
+    derive.mockClear();
+    fm.setMaterials(sources);
+
+    // part i derives from source i
+    expect(derive.mock.calls.map(([, source]) => source)).toEqual(sources);
+    expect(new Set(fm.meshes.map((mesh) => mesh.material)).size).toBe(3);
+    fm.dispose();
+  });
+
+  test('setMaterials() refuses a list of another length and a material it cannot draw, and keeps what it held', () => {
+    const fm = new FeatureMeshes(Tree, {parts: threeParts(), capacity: 1});
+    const before = fm.meshes.map((mesh) => mesh.material);
+
+    expect(() => fm.setMaterials([new MeshStandardMaterial()])).toThrow(
+      'FeatureMeshes#setMaterials(): takes one material, or a list of 3 — one per part —, got a list of 1',
+    );
+    expect(() => fm.setMaterials([new MeshStandardMaterial(), new MeshStandardMaterial(), null as never])).toThrow(
+      'FeatureMeshes#setMaterials(): material 2 must be a three.js Material, got null',
+    );
+
+    fm.meshes.forEach((mesh, i) => expect(mesh.material).toBe(before[i]));
+    fm.dispose();
+  });
+
+  test('a derive that throws in setMaterials() releases what it derived and keeps what it held', () => {
+    const fm = new FeatureMeshes(Tree, {parts: threeParts(), capacity: 1});
+    const before = fm.meshes.map((mesh) => mesh.material);
+    const effects = getEffectsCount();
+    const fresh = new MeshStandardMaterial();
+
+    // the first part derives a material for `fresh`, the second cannot draw a ShaderMaterial
+    expect(() => fm.setMaterials([fresh, new ShaderMaterial(), fresh])).toThrow(/cannot draw a ShaderMaterial/);
+
+    expect(getEffectsCount()).toBe(effects);
+    fm.meshes.forEach((mesh, i) => expect(mesh.material).toBe(before[i]));
+    // the material derived in the call that threw is not kept: a later call derives anew
+    vi.mocked(deriveMeshMaterial).mockClear();
+    fm.setMaterials(fresh);
+    expect(deriveMeshMaterial).toHaveBeenCalledTimes(3);
+    fm.dispose();
+  });
+
+  test('refuses parts without a Mesh, a part without position, a list of materials and a bad capacity', () => {
+    expect(() => new FeatureMeshes(Tree, {parts: new Object3D(), capacity: 1})).toThrow('FeatureMeshes: the parts hold no Mesh');
+    expect(() => new FeatureMeshes(Tree, {parts: [], capacity: 1})).toThrow('FeatureMeshes: the parts hold no Mesh');
+    expect(
+      () =>
+        new FeatureMeshes(Tree, {
+          parts: [
+            {geometry: new BoxGeometry(), material: new MeshStandardMaterial()},
+            {geometry: new BufferGeometry(), material: new MeshStandardMaterial()},
+          ],
+          capacity: 1,
+        }),
+    ).toThrow('FeatureMeshes: part 1 has no position attribute');
+    expect(
+      () => new FeatureMeshes(Tree, {parts: [{geometry: {} as never, material: new MeshStandardMaterial()}], capacity: 1}),
+    ).toThrow('FeatureMeshes: part 0 must have a BufferGeometry, got {}');
+    const multi = new Mesh(new BoxGeometry(), [new MeshStandardMaterial(), new MeshStandardMaterial()]);
+    expect(() => new FeatureMeshes(Tree, {parts: multi, capacity: 1})).toThrow(
+      'FeatureMeshes: part 0 must have a three.js Material, got [MeshStandardMaterial, MeshStandardMaterial]',
+    );
+    expect(() => new FeatureMeshes(Tree, {parts: threeParts(), capacity: 0})).toThrow(
+      'FeatureMeshes: capacity must be a whole number of 1 or more, got 0',
+    );
+    expect(() => new FeatureMeshes(Tree, null as never)).toThrow('FeatureMeshes: the options must be an object, got null');
+    expect(() => new FeatureMeshes({} as never, {parts: threeParts(), capacity: 1})).toThrow(
+      'FeatureMeshes: the kind must be a mesh kind from defineMeshKind(), got {}',
+    );
+  });
+
+  test('a constructor that throws leaves no effect and no signal behind', () => {
+    const effects = getEffectsCount();
+    const signals = getSignalsCount();
+
+    expect(
+      () =>
+        new FeatureMeshes(Tree, {
+          parts: [
+            {geometry: new BoxGeometry(), material: new MeshStandardMaterial()},
+            {geometry: new BoxGeometry(), material: new ShaderMaterial()},
+          ],
+          capacity: 1,
+        }),
+    ).toThrow(/cannot draw a ShaderMaterial/);
+
+    expect(getEffectsCount()).toBe(effects);
+    expect(getSignalsCount()).toBe(signals);
+  });
+
+  describe('attributeUsage', () => {
+    test('takes the names of the features, also for a renamed attribute', () => {
+      const fm = new FeatureMeshes(Tree, {
+        parts: [{geometry: colouredBox(), material: new MeshStandardMaterial()}],
+        capacity: 1,
+        attributeUsage: {dynamic: ['color', 'yaw']},
+      });
+
+      expect(fm.instancePool!.descriptor.attributes.get('instance_color')!.usageType).toBe('dynamic');
+      expect(fm.instancePool!.descriptor.attributes.get('yaw')!.usageType).toBe('dynamic');
+      fm.dispose();
+    });
+
+    test('refuses a name the kind does not know and a list that is no list', () => {
+      expect(() => new FeatureMeshes(Tree, {parts: threeParts(), capacity: 1, attributeUsage: {dynamic: ['size']}})).toThrow(
+        'FeatureMeshes: attributeUsage names "size", which is neither an attribute nor a usage word of the mesh kind; it knows "instancePosition", "yaw", "scale", "visible", "color"',
+      );
+      expect(() => new FeatureMeshes(Tree, {parts: threeParts(), capacity: 1, attributeUsage: {stream: 'yaw' as never}})).toThrow(
+        'FeatureMeshes: attributeUsage.stream is a list of names, got "yaw"',
+      );
+      expect(() => new FeatureMeshes(Tree, {parts: threeParts(), capacity: 1, attributeUsage: 1 as never})).toThrow(
+        'FeatureMeshes: attributeUsage must be an object, got 1',
+      );
+    });
+  });
+
+  describe('uniforms and textures', () => {
+    test('one set of resources for every part, started from the options', () => {
+      const glowMap = new Texture();
+      const fm = new FeatureMeshes(LampKind, {parts: threeParts(), capacity: 1, uniforms: {glow: 0.5}, textures: {glowMap}});
+
+      expect(fm.uniforms!['glow']!.value).toBe(0.5);
+      expect(fm.getTexture('glowMap')).toBe(glowMap);
+
+      fm.setUniform('lampColor', 1, 0.5, 0.25);
+      expect((fm.uniforms!['lampColor']!.value as Vector3).toArray()).toEqual([1, 0.5, 0.25]);
+
+      const other = new Texture();
+      fm.setTexture('glowMap', other);
+      expect(fm.getTexture('glowMap')).toBe(other);
+      expect(() => fm.touchTexture('glowMap')).not.toThrow();
+      fm.dispose();
+    });
+
+    test('bindUniform() writes the uniform with every update(), in the local space of the group', () => {
+      const fm = new FeatureMeshes(LampKind, {parts: threeParts(), capacity: 1});
+      fm.position.set(10, 0, 0);
+      const write = vi.fn((out: Vector3, worldToLocal) => out.set(20, 0, 0).applyMatrix4(worldToLocal));
+
+      fm.bindUniform('lampColor', {type: 'vec3', write});
+      fm.update();
+
+      expect((fm.uniforms!['lampColor']!.value as Vector3).toArray()).toEqual([10, 0, 0]);
+
+      fm.unbindUniform('lampColor');
+      fm.unbindUniform('lampColor');
+      fm.update();
+      expect(write).toHaveBeenCalledOnce();
+      fm.dispose();
+    });
+
+    test('bindUniform() replaces a binding of the same name', () => {
+      const fm = new FeatureMeshes(LampKind, {parts: threeParts(), capacity: 1});
+      const first = vi.fn();
+      const second = vi.fn((out: Vector3) => out.set(1, 2, 3));
+
+      fm.bindUniform('lampColor', {type: 'vec3', write: first});
+      fm.bindUniform('lampColor', {type: 'vec3', write: second});
+      fm.update();
+
+      expect(first).not.toHaveBeenCalled();
+      expect(second).toHaveBeenCalledOnce();
+      fm.dispose();
+    });
+
+    test('bindUniform() refuses an unknown name, a source of another type and something that is no source', () => {
+      const fm = new FeatureMeshes(LampKind, {parts: threeParts(), capacity: 1});
+
+      expect(() => fm.bindUniform('nope', {type: 'vec3', write: () => {}})).toThrow(
+        'FeatureMeshes: no feature of these meshes declares the uniform "nope"',
+      );
+      expect(() => fm.bindUniform('glow', {type: 'vec3', write: () => {}})).toThrow(
+        'FeatureMeshes: the uniform "glow" is a float, and the source bound to it writes a vec3',
+      );
+      expect(() => fm.bindUniform('lampColor', {type: 'vec4', write: (_out: Vector4) => {}})).toThrow(
+        'FeatureMeshes: the uniform "lampColor" is a vec3, and the source bound to it writes a vec4',
+      );
+      expect(() => fm.bindUniform('lampColor', {} as never)).toThrow(
+        'FeatureMeshes: bindUniform("lampColor") takes a source with a type of vec3 or vec4 and a write(), got {}',
+      );
+      fm.dispose();
+    });
+
+    test('a source that throws stops no upload and is thrown after it', () => {
+      const fm = new FeatureMeshes(LampKind, {parts: threeParts(), capacity: 1});
+      fm.createInstance()!.setPosition(1, 2, 3);
+      fm.bindUniform('lampColor', {
+        type: 'vec3',
+        write: () => {
+          throw new Error('boom');
+        },
+      });
+
+      expect(() => fm.update()).toThrow('FeatureMeshes: the source bound to the uniform "lampColor" threw: boom');
+      expect(partGeometry(fm, 2).instanceCount).toBe(1);
+      fm.dispose();
+    });
+  });
+
+  describe('dispose()', () => {
+    test('dispose() leaves geometries and source materials of the caller alive', () => {
+      const geometry = new BoxGeometry();
+      const source = new MeshStandardMaterial();
+      const other = new MeshBasicMaterial();
+      const geometryDispose = vi.spyOn(geometry, 'dispose');
+      const sourceDispose = vi.spyOn(source, 'dispose');
+      const otherDispose = vi.spyOn(other, 'dispose');
+      const scene = new Object3D();
+      const fm = new FeatureMeshes(Tree, {parts: [{geometry, material: source}], capacity: 1});
+      scene.add(fm);
+      const derivedOfSource = fm.meshes[0]!.material as Material;
+      fm.setMaterials(other);
+      const derivedOfOther = fm.meshes[0]!.material as Material;
+      const derivedDisposes = [vi.spyOn(derivedOfSource, 'dispose'), vi.spyOn(derivedOfOther, 'dispose')];
+      const partDispose = vi.spyOn(partGeometry(fm), 'dispose');
+      const poolDispose = vi.spyOn(fm.instancePool!, 'dispose');
+
+      fm.dispose();
+
+      expect(geometryDispose).not.toHaveBeenCalled();
+      expect(sourceDispose).not.toHaveBeenCalled();
+      expect(otherDispose).not.toHaveBeenCalled();
+      for (const dispose of derivedDisposes) expect(dispose).toHaveBeenCalledOnce();
+      expect(partDispose).toHaveBeenCalledOnce();
+      expect(poolDispose).toHaveBeenCalledOnce();
+      expect(fm.parent).toBeNull();
+      expect(fm.children).toHaveLength(0);
+    });
+
+    test('behaves as documented after dispose(), and a second call does nothing', () => {
+      const fm = new FeatureMeshes(LampKind, {parts: threeParts(), capacity: 1});
+      const instance = fm.createInstance()!;
+
+      fm.dispose();
+      fm.dispose();
+
+      expect(fm.meshes).toHaveLength(0);
+      expect(fm.instancePool).toBeUndefined();
+      expect(fm.createInstance()).toBeUndefined();
+      expect(fm.uniforms).toBeUndefined();
+      expect(fm.getTexture('glowMap')).toBeUndefined();
+      expect(() => {
+        fm.freeInstance(instance);
+        fm.update();
+        fm.setUniform('glow', 1);
+        fm.setTexture('glowMap', new Texture());
+        fm.touchTexture('glowMap');
+        fm.bindUniform('glow', {type: 'vec3', write: () => {}});
+        fm.unbindUniform('glow');
+        fm.setMaterials(new MeshStandardMaterial());
+      }).not.toThrow();
+      expect(() => fm.bindUniform('glow', {} as never)).toThrow(/takes a source/);
+      expect(() => fm.setMaterials([new MeshStandardMaterial()])).toThrow(/a list of 3/);
+    });
+
+    test('does not leak signals or effects', () => {
+      const signals = getSignalsCount();
+      const effects = getEffectsCount();
+
+      const fm = new FeatureMeshes(LampKind, {parts: threeParts(), capacity: 1});
+      fm.setMaterials(new MeshBasicMaterial());
+
+      expect(getSignalsCount()).toBeGreaterThan(signals);
+      expect(getEffectsCount()).toBeGreaterThan(effects);
+
+      fm.dispose();
+
+      expect(getSignalsCount()).toBe(signals);
+      expect(getEffectsCount()).toBe(effects);
+    });
+  });
+});

@@ -2969,6 +2969,159 @@ bake that fails leaves nothing behind, and the renderer is as it was before the 
 `impostorLight()` throws a `TypeError` for options that are no object and a `shade` that is no
 function.
 
+## Features on models of your own: `FeatureMeshes`
+
+`FeatureSprites` draws your pictures, `FeatureMeshes` draws your models — with the same features. A
+model of one's own — the parts of a `.glb`, or geometries built in code, each with its material — is
+drawn many times, one draw call per part however many copies, and every copy is a handle with the
+methods a sprite of the same features has: `setPosition()`, `yaw`, `scale`, `visible`, `setColor()`.
+Crates, lanterns, rocks, the props of a 2.5D scene, a forest without any impostor, or the near trees
+of one with impostors far off.
+
+### A forest of your own models
+
+A tree of two parts, a trunk and a crown, planted 400 times, each turned, sized and some of them
+coloured by autumn:
+
+```ts check
+import {defineMeshKind, FeatureMeshes, InstancePosition, InstanceScale, Tint, Visible, Yaw} from '@spearwolf/twopoint5d';
+import {
+  BoxGeometry,
+  Color,
+  ConeGeometry,
+  DirectionalLight,
+  HemisphereLight,
+  MeshStandardMaterial,
+  PerspectiveCamera,
+  Scene,
+  WebGPURenderer,
+} from 'three/webgpu';
+
+const renderer = new WebGPURenderer({canvas: document.querySelector('canvas')!, antialias: true});
+await renderer.init();
+const scene = new Scene();
+scene.background = new Color('#cfe3d0');
+const camera = new PerspectiveCamera(45, 16 / 9, 0.5, 500);
+scene.add(new HemisphereLight('#fff6e0', '#4a5a3a', 1.5));
+const sun = new DirectionalLight('#ffe2b0', 2.5);
+sun.position.set(-20, 30, 10);
+scene.add(sun);
+
+const Tree = defineMeshKind({features: [InstancePosition, Yaw, InstanceScale, Visible, Tint]});
+
+// the foot of the model at (0, 0, 0): an instance stands on its position
+const forest = new FeatureMeshes(Tree, {
+  parts: [
+    {geometry: new BoxGeometry(0.25, 1.2, 0.25).translate(0, 0.6, 0), material: new MeshStandardMaterial({color: '#6b4a2e'})},
+    {geometry: new ConeGeometry(0.9, 2, 7).translate(0, 2.2, 0), material: new MeshStandardMaterial({color: '#3f7a3a'})},
+  ],
+  capacity: 400,
+});
+scene.add(forest);
+
+const autumn = new Color(1, 0.7, 0.4);
+for (let i = 0; i < 400; i++) {
+  const angle = Math.random() * Math.PI * 2;
+  const distance = 60 * Math.sqrt(Math.random()); // evenly over a disc
+  const tree = forest.createInstance()!;
+  tree.setPosition(Math.sin(angle) * distance, 0, Math.cos(angle) * distance);
+  tree.yaw = Math.random() * Math.PI * 2;
+  tree.scale = 0.7 + Math.random() * 0.6;
+  if (Math.random() < 0.3) tree.setColor(autumn); // the tint multiplies the lit colour of both parts
+}
+
+renderer.setAnimationLoop((now) => {
+  const angle = now * 0.0001;
+  camera.position.set(Math.sin(angle) * 80, 25, Math.cos(angle) * 80);
+  camera.lookAt(0, 0, 0);
+  forest.update(); // uploads what changed, for every part
+  renderer.render(scene, camera);
+});
+```
+
+- **`parts` takes an `Object3D` as well**: `parts: gltf.scene.getObjectByName('oak')!` makes every
+  `Mesh` under it a part, each where it sits relative to that root — a crown on a trunk, three
+  apples in the crown. The root's own place in its scene does not count.
+- **`yaw` turns the model about +Y, its normals included**, so a turned tree is lit from the same
+  side as an unturned one. `scale` is one number for every axis. There is no other turn.
+- **`yaw`, `scale`, `visible` and the tint are static**, the position is dynamic, as on a sprite
+  (see "Uploads: static and dynamic attributes"); `attributeUsage: {dynamic: ['yaw']}` for trees
+  that turn every frame.
+- **`tree.visible = 0`** hides one tree and keeps its place in the pool, for the moment its impostor
+  takes over.
+
+### What runs on a mesh kind
+
+`defineMeshKind({features})` merges the features as `defineSprite()` does, without a base: the base
+is the geometry of each part. The slots a mesh kind takes:
+
+| slot | on a mesh kind |
+| --- | --- |
+| `attributes`, `methods`, `initialize`, `uniforms`, `textures`, `requires`, `checkKind` | as on a sprite; `checkKind` is shown a kind whose `base` is `undefined` |
+| `mesh` | taken, after the built-in placement: the stage reads the vertex placed in the local space of the `FeatureMeshes` |
+| `color` | taken, on the lit colour of the material |
+| `frame`, `frameStage`, `local`, `uv`, `colorSource`, `placement` | refused: a model has no frame, no quad space and no colour source, and its placement is built in |
+| `emissionSource`, `emission` | refused: a mesh kind has no emission yet |
+
+The placement is built in and reads the data features the kind lists: `InstancePosition` — every
+mesh kind needs it —, `Yaw` and `InstanceScale`, by the attribute names an impostor of the same
+object reads, so a hand-over writes the same values into both.
+
+**The colour stages run after the light.** The material lights the model, and `Tint`, `Fade` and
+`Flash` act on the result, ahead of fog: a tint tints the lit model, a flash whitens it whatever the
+light. A fragment whose alpha the stages bring to 0.001 or below is not drawn.
+
+**A base attribute and an instance attribute of one name both stay.** A `.glb` names its vertex
+colours `color`, and so does `Tint`. The geometry keeps the vertex colours under `color`, where the
+material reads them, and stores the tint as `instance_color`; a stage that asks for `color` gets
+the tint. The handle and `attributeUsage` keep the name of the feature — `setColorValues()`,
+`attributeUsage: {dynamic: ['color']}`. The pool knows the attribute by its geometry name only: mark
+a changed tint with `instancePool.touchVO(tree)`, without a name, or make it dynamic.
+
+What is refused, and when:
+
+- `defineMeshKind()`: a kind without `InstancePosition`; a feature that fills a slot a mesh kind
+  refuses, naming the slot.
+- `new FeatureMeshes()` and `setMaterials()`: a stage that reads `ctx.frame` or `ctx.uv`, naming the
+  feature — `wave({weight: 'top'})` reads the uv of the quad.
+- `new FeatureMeshes()`: parts that hold no `Mesh`; a part without a `position` attribute, or with a
+  list of materials; an instance attribute named like a base attribute whose new name would change
+  the handle — an attribute of one value under its own name, or one whose `get…()` and `set…()`
+  take their names from it: rename the attribute of the feature.
+- A material that is neither a node material nor one of `MeshBasicMaterial`, `MeshLambertMaterial`,
+  `MeshPhongMaterial`, `MeshStandardMaterial`, `MeshPhysicalMaterial` and `MeshToonMaterial`.
+
+A feature of your own runs on both forms when it keeps to these slots (see "Writing a feature").
+
+### The instances, their uniforms and materials
+
+The handle API mirrors the one of `FeatureSprites` by name: `createInstance()` and
+`freeInstance()`, `instancePool`, `update()`, `setUniform()`, `bindUniform()`, `unbindUniform()`,
+`getTexture()`, `setTexture()` and `touchTexture()`. `uniforms` and `textures` in the options start
+the uniforms and textures every part reads. `capacity` is fixed: a full pool answers `undefined`
+from `createInstance()` and says so once on the console. `meshes` holds the mesh of each part, the
+children of the group.
+
+`setMaterials(source)` draws the same instances with other materials — one for every part, or a
+list of one per part. Each part derives its material from a source once and keeps it, so a view
+switched back and forth derives nothing anew, and the instances stay where they stand.
+
+Who owns what:
+
+- **The geometries are yours.** Each part draws a copy, with its place relative to the root baked
+  in; `dispose()` releases the copies and leaves yours alive.
+- **The materials are yours.** Each part draws with a node material derived from the one handed in:
+  a node material is cloned; a material that is no node material is converted as three's renderer
+  converts it, and shares its colour objects and `userData` with the source. A change to the
+  colour of the source therefore shows on the derived material. `dispose()` releases every derived
+  material, never a source.
+- **The textures of the features are yours**, as on sprites.
+
+The instances are placed in the shader. three.js sees each part as the model at the origin, so
+frustum culling is off on every part, and `raycast()` sees only the model at the origin, never an
+instance. Every part uploads the
+instances that were written to buffers of its own: a model of three parts uploads them three times.
+
 ## Presets
 
 Two kinds ship ready-made, with the layout, the names and the start values of the textured and the
@@ -3224,6 +3377,10 @@ it: a stage that divides by it takes `max(size, 1)`. Every stage after the frame
 the frame after the frame stages, and `uv`, the uv after the uv stages — built the first time a
 stage of a graph reads it, so a graph that never reads it builds no uv stage; in a uv stage `uv` is
 the stage's own input. `attribute('uv')` stays the base uv, where the vertex lies on the base.
+
+A feature runs on a mesh kind of `FeatureMeshes` as well when it fills only `mesh` and `color`
+slots — besides attributes, methods, uniforms and textures — and reads neither `ctx.frame` nor
+`ctx.uv` (see "Features on models of your own: `FeatureMeshes`").
 
 `sample()` builds its lookup when the graph is built, and the material keeps the node to hand it
 a new texture of the same kind. A lookup made inside a TSL `Fn`, `If` or `Loop` callback, which

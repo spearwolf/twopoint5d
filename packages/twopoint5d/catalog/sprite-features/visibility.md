@@ -18,6 +18,8 @@ combinesWith:
     why: A closed window hides with its size and its border kept, and comes back as it was.
   - id: impostors
     why: "With `Visible` in a kind of one's own, the impostor of a tree the camera comes close to is hidden, and the mesh takes its place."
+  - id: feature-meshes
+    why: "`Visible` in a mesh kind hides a model of one's own as it hides a sprite, so the model and its impostor hand over by one flag each."
 variants:
   - name: Windows that close
     description: "`visible = 0` and the attribute `visible` marked; the size stays, and `visible = 1` shows it again."

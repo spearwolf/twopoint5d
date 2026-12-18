@@ -44,6 +44,8 @@ combinesWith:
     why: "A pick hits the trunk of a baked tree and not the empty corner beside it, from every side the camera sees it."
   - id: shadows-and-reflections
     why: "`passes: [ImpostorShadowPass]` throws the shadow of each object as the sun sees it, from its foot, whatever the camera sees."
+  - id: feature-meshes
+    why: "The near trees as `FeatureMeshes` and the far ones as impostors, with `InstancePosition`, `Yaw` and the `scale` of both under one attribute name: the hand-over writes the same values into the model and the sprite."
 variants:
   - name: A forest that stands still
     description: "`attributeUsage: {static: ['position']}`: the trees go up to the GPU once, and a frame uploads nothing."
@@ -79,8 +81,8 @@ throws their shadows on the ground in one more.
 
 - A camera that keeps its height, pixel art, and characters with animations: frames rendered from
   several sides, [Frames out of a table](../sprite-features/table-frame.md).
-- An object the camera comes close to, or a few dozen of them: the mesh itself, or an `InstancedMesh`
-  of three.js.
+- An object the camera comes close to, or a few dozen of them: the mesh itself, or many copies as
+  [Feature meshes](feature-meshes.md).
 - Objects that fade or blend at their edges — smoke, glass: an impostor is cut out by its alpha test;
   [Axis billboards](axis-billboards.md) of a blended picture.
 - A shadow on uneven ground: `ImpostorShadowPass` projects onto one plane.

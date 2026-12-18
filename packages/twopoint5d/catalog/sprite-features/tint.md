@@ -20,6 +20,8 @@ combinesWith:
     why: "A colour stage of one's own in the gap before `ColorOrder.Tint` is coloured by the tint: a statue turned grey, tinted blue."
   - id: bloom
     why: "With `threshold: 1` only what is brighter than white blooms: a tint above 1 makes a neon sign or a saber glow, and everything at or below white stays sharp."
+  - id: feature-meshes
+    why: "A tint colours a model on top of its vertex colours: the `color` of `Tint` and the vertex colours of a `.glb` both stay on the geometry."
 variants:
   - name: Shaded in the dark
     description: "`setColorValues()` below 1 shades the art by the light of the scene."
