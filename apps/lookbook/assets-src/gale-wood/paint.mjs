@@ -37,8 +37,11 @@ const KNOT_LEAF = ramp('#5a1c22', '#8b2a24', '#bb4226', '#dd632f', '#f08b45', '#
 const NEEDLES = ramp('#131a29', '#1a2f3f', '#21464e', '#2e595d', '#475a71', '#665a88', '#87719f');
 const POD = ramp('#5a2440', '#893a50', '#bd5b59', '#de8862', '#f2b677', '#fde0a8');
 const SEAM = ramp('#1f1028', '#3a1c38', '#5c2c48');
-const EARTH = ramp('#38262a', '#583a2f', '#785233', '#986c3f', '#b68850', '#d2a666');
-const MOSS = ramp('#383224', '#51492d', '#6b6035', '#857841', '#9d8f52', '#b5a66a');
+const EARTH = ramp('#4a3329', '#5f4330', '#745436', '#89653e', '#9c7648');
+const MOSS = ramp('#463b29', '#5a4f31', '#6e6339', '#827442', '#94854f');
+const FALLEN_OCHRE = ramp('#6a4a2e', '#886236', '#a37a44', '#b99056');
+const FALLEN_ROSE = ramp('#683a3a', '#82504c', '#9c665c', '#b17e6e');
+const FALLEN_ORANGE = ramp('#704230', '#8e5634', '#a86c3e', '#bd834e');
 const FOLK = ramp('#0b0f2e', '#131b46', '#1b295f', '#243777', '#2f4e8e', '#4868a6', '#6886be');
 
 const WRAP = {x: true, y: true};
@@ -59,7 +62,7 @@ const WRAP = {x: true, y: true};
  * @param {number} [o.contrast]
  * @param {number} [o.opacity]
  */
-function dab(c, rng, stamps, {x, y, angle, length, ramp, tone, stretch = 1, contrast = 0.6, opacity = 1}) {
+function dab(c, rng, stamps, {x, y, angle, length, ramp: colours, tone, stretch = 1, contrast = 0.6, opacity = 1}) {
   const stamp = rng.pick(stamps);
   c.dab({
     stamp,
@@ -67,7 +70,7 @@ function dab(c, rng, stamps, {x, y, angle, length, ramp, tone, stretch = 1, cont
     y,
     angle,
     scale: length / stamp.width / stretch,
-    ramp,
+    ramp: colours,
     toneShift: tone - 0.5,
     stretch,
     contrast,
@@ -488,64 +491,58 @@ export function paintLeaves() {
 // ——— ground and folk ———
 
 /**
- * `ground`, 1024 × 1024, tiling, about 6 m a tile: umber-ochre earth in broad strokes, moss in patches,
- * fallen leaves and twigs.
+ * `ground`, 1024 × 1024, tiling, about 6 m a tile: a calm floor that lies under the grass, the flowers and
+ * the trees without competing with them — broad, low strokes of umber-ochre earth, moss worked into it in
+ * the same values, and fallen leaves, few and large, in drifts.
  * @returns {Picture}
  */
 export function paintGround() {
-  const c = new StampCanvas(1024, 1024, '#6a4a32', 255, WRAP);
+  const c = new StampCanvas(1024, 1024, '#6e5034', 255, WRAP);
   const rng = new Rng(701);
-  // where the moss grows and where the earth lies darker, in cells that repeat with the tile
-  const moss = (/** @type {number} */ x, /** @type {number} */ y) =>
-    0.65 * valueNoise((x / 1024) * 4, (y / 1024) * 4, 71, 4, 4) + 0.35 * valueNoise((x / 1024) * 9, (y / 1024) * 9, 72, 9, 9);
-  const at = () => {
-    const [x, y] = [rng.range(0, 1024), rng.range(0, 1024)];
-    return {x, y, angle: rng.range(0, Math.PI * 2), m: moss(x, y)};
-  };
-  for (let i = 0; i < 700; i++) {
-    const {m, ...place} = at();
+  /** Value noise in cells that repeat with the tile. */
+  const cells = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ n, /** @type {number} */ seed) =>
+    valueNoise((x / 1024) * n, (y / 1024) * n, seed, n, n);
+  const at = () => ({x: rng.range(0, 1024), y: rng.range(0, 1024), angle: rng.range(0, Math.PI * 2)});
+  // the earth: few tones, large strokes, the value barely moving over the tile
+  for (let i = 0; i < 420; i++) {
+    const place = at();
+    const tone = 0.46 + 0.08 * (cells(place.x, place.y, 3, 74) - 0.5) + rng.range(-0.04, 0.04);
     const stamps = rng.next() < 0.5 ? SWEEP : DRY;
-    dab(c, rng, stamps, {
-      ...place,
-      length: rng.range(140, 260),
-      ramp: EARTH,
-      tone: 0.62 - 0.4 * m + rng.range(-0.1, 0.1),
-      contrast: 0.6,
-    });
+    dab(c, rng, stamps, {...place, length: rng.range(260, 420), stretch: 1.5, ramp: EARTH, tone, contrast: 0.3});
   }
-  for (let i = 0; i < 5200; i++) {
-    const {m, ...place} = at();
-    if (m < 0.56 + rng.range(0, 0.1)) continue;
-    dab(c, rng, DAB, {
-      ...place,
-      length: rng.range(16, 34),
-      ramp: MOSS,
-      tone: 0.25 + (m - 0.56) * 1.6 + rng.range(-0.1, 0.1),
-      contrast: 0.5,
-    });
+  // the moss, in the values of the earth, so it changes the colour of the floor and not its brightness;
+  // the patches are small and many, so none of them stands out where the tile repeats
+  for (let i = 0; i < 360; i++) {
+    const place = at();
+    if (cells(place.x, place.y, 8, 71) < 0.5 + rng.range(0, 0.25)) continue;
+    const look = {ramp: MOSS, tone: rng.range(0.4, 0.56), stretch: 1.4, contrast: 0.4, opacity: 0.45};
+    dab(c, rng, DRY, {...place, length: rng.range(140, 260), ...look});
   }
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 36; i++) {
     const {x, y, angle} = at();
-    const length = rng.range(24, 60);
+    const length = rng.range(30, 70);
     c.stroke({
       from: [x, y],
       to: [x + Math.cos(angle) * length, y + Math.sin(angle) * length],
       bend: rng.range(-0.15, 0.15),
-      width: rng.range(1.6, 2.6),
+      width: rng.range(1.6, 2.4),
       ramp: EARTH,
-      tone: () => 0.15,
-      bristle: 0.2,
+      tone: () => 0.26,
+      bristle: 0.15,
       seed: rng.int(1, 1e6),
     });
   }
-  // the fallen leaves lie in drifts, rose more than orange, a little dulled on the earth
-  const fallen = [CORK_LEAF, LANTERN_LEAF, KNOT_LEAF, LANTERN_LEAF];
-  for (let i = 0; i < 1400; i++) {
-    const {m, ...place} = at();
-    if (valueNoise((place.x / 1024) * 6, (place.y / 1024) * 6, 73, 6, 6) < 0.55 + rng.range(-0.1, 0.1)) continue;
-    const round = rng.next() < 0.6;
-    const look = {ramp: rng.pick(fallen), tone: rng.range(0.18, 0.52) - 0.1 * m, contrast: 0.5};
-    dab(c, rng, round ? DAB : DRY, {...place, length: round ? rng.range(12, 22) : rng.range(18, 30), ...look});
+  // the fallen leaves: long, leaf-shaped dabs in muted colours, a few everywhere and more in many small
+  // drifts that the wind turned one way, overlapping there
+  const fallen = [FALLEN_OCHRE, FALLEN_ROSE, FALLEN_ORANGE, FALLEN_ROSE];
+  for (let i = 0; i < 900; i++) {
+    const {x, y} = at();
+    const drift = cells(x, y, 7, 73);
+    if (rng.next() > 0.1 + 0.55 * Math.min(1, Math.max(0, (drift - 0.45) / 0.3))) continue;
+    const angle = drift * 9 + rng.pick([-0.5, 0, 0.5, Math.PI]) + rng.range(-0.15, 0.15);
+    const round = rng.next() < 0.5;
+    const look = {ramp: rng.pick(fallen), tone: rng.range(0.26, 0.56), contrast: 0.45};
+    dab(c, rng, round ? DAB : DRY, {x, y, angle, length: rng.range(34, 54), stretch: round ? 1.9 : 1.5, ...look});
   }
   return c.finish();
 }

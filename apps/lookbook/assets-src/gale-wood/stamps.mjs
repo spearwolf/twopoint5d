@@ -199,15 +199,17 @@ function pyramid(stamp) {
  * @property {number} x where its middle lands, in pixels of the finished texture
  * @property {number} y
  * @property {number} [angle] the direction of the stroke, in radians from +x
- * @property {number} [scale] pixels of the finished texture per pixel of the sheet
+ * @property {number} [scale] pixels of the finished texture per pixel of the sheet, across the stroke; along
+ *   it the same times `stretch`
  * @property {number[][]} ramp the colours, dark to light
  * @property {number} [toneShift] added to the tone of the stamp before the ramp is read
- * @property {number} [stretch] how much longer the stroke is drawn than `scale` makes it, along its
- *   direction only, where the bristle marks run, so that they stay bristle marks
+ * @property {number} [stretch] a factor on the length of the stroke alone, its width kept: the bristle
+ *   marks run along a stroke, so they stay bristle marks when it is drawn longer
  * @property {number} [contrast] how far the tone of the stamp spreads around the middle of the ramp; at 1
  *   the colour is read at `stamp.tone + toneShift`
  * @property {number} [opacity]
- * @property {number} seed mirrors the stamp across its stroke or not
+ * @property {number} seed decides whether the stamp is mirrored across its stroke; the same seed, the same
+ *   dab
  */
 
 /** A canvas that paints with the stamps; it wraps, finishes and keeps its ground as `Canvas` does. */
