@@ -127,13 +127,31 @@ type TreeSprites = FeatureSprites<SpriteKindApiOf<typeof TreeSprite>>;
 type TreeMaterial = FeatureSpritesMaterial<SpriteKindApiOf<typeof TreeSprite>>;
 type TreeMeshes = FeatureMeshes<MeshKindApiOf<typeof TreeMesh>>;
 
-/** The trunk of a tree as an upright cylinder, for what must not see through it. */
+/** The outline of a trunk between two heights: a convex polygon as x, z pairs, in order around the trunk. */
+export interface TrunkBand {
+  bottom: number;
+  top: number;
+  corners: readonly number[];
+}
+
+/** The trunk of a tree, for what must not see through it: an upright cylinder, and the outlines of its bark low down. */
 export interface Trunk {
   x: number;
   z: number;
   radius: number;
   height: number;
+  /**
+   * The outlines of the bark in the bands of {@link BAND_LEVELS}, from the ground up, the last one up to
+   * `height`: the trunks are twisted, knotted and flared, and their silhouette reaches twice as far out
+   * as `radius` on one side and not on another, and at one height and not at another.
+   */
+  bands: readonly TrunkBand[];
 }
+
+/** the corners of the outline of a {@link TrunkBand} */
+export const OUTLINE_SIDES = 16;
+/** where the bands of {@link Trunk.bands} part, in metres of the tree's own space: as tall as the folk hiding there */
+const BAND_LEVELS = [0, 0.3, 0.6, 0.9, 1.2] as const;
 
 /** A tree as the page draws it: as a sprite in its chunk, or as a model near the camera. */
 interface Tree {
@@ -224,14 +242,53 @@ function trunkOf(tree: Object3D): Trunk {
     for (let i = 0; i < position.count; i++) points.push(new Vector3().fromBufferAttribute(position, i).applyMatrix4(toLocal));
   });
   const low = points.filter(({y}) => y < 1.5);
-  if (low.length === 0) return {x: 0, z: 0, radius: 0.3, height: 2};
+  if (low.length === 0) return {x: 0, z: 0, radius: 0.3, height: 2, bands: []};
   const x = low.reduce((sum, p) => sum + p.x, 0) / low.length;
   const z = low.reduce((sum, p) => sum + p.z, 0) / low.length;
   const radius = low.reduce((sum, p) => sum + Math.hypot(p.x - x, p.z - z), 0) / low.length;
   // a loop, not Math.max(...): a dense bark would pass more arguments than a call takes
   let height = 0;
   for (const p of points) if (Math.hypot(p.x - x, p.z - z) < 2 * radius && p.y > height) height = p.y;
-  return {x, z, radius, height};
+  const bands = BAND_LEVELS.slice(1).map((top, k): TrunkBand => {
+    const bottom = BAND_LEVELS[k]!;
+    return {
+      bottom,
+      top,
+      corners: outlineOf(
+        points.filter(({y}) => y >= bottom && y < top),
+        x,
+        z,
+      ),
+    };
+  });
+  // the last band reaches up the whole trunk, for what looks down at it
+  bands[bands.length - 1]!.top = Math.max(height, BAND_LEVELS.at(-1)!);
+  return {x, z, radius, height, bands};
+}
+
+/**
+ * The convex polygon of {@link OUTLINE_SIDES} corners around `points` that touches them from every one
+ * of as many directions, centred on `(x, z)`: the corners are where the lines that touch the points from
+ * two neighbouring directions cross. It holds the points, and its silhouette matches theirs from those
+ * directions and lies at most 2 % outside it in between.
+ */
+function outlineOf(points: readonly Vector3[], x: number, z: number): number[] {
+  const step = (Math.PI * 2) / OUTLINE_SIDES;
+  // how far the points reach from the centre towards each direction
+  const reach = Array.from({length: OUTLINE_SIDES}, (_, k) => {
+    const nx = Math.cos(k * step);
+    const nz = Math.sin(k * step);
+    let most = 0.05;
+    for (const p of points) most = Math.max(most, (p.x - x) * nx + (p.z - z) * nz);
+    return most;
+  });
+  return reach.flatMap((here, k) => {
+    // the crossing of the lines n_k · p = here and n_k+1 · p = next
+    const next = reach[(k + 1) % OUTLINE_SIDES]!;
+    const [ax, az, bx, bz] = [Math.cos(k * step), Math.sin(k * step), Math.cos((k + 1) * step), Math.sin((k + 1) * step)];
+    const det = ax * bz - az * bx;
+    return [x + (here * bz - next * az) / det, z + (ax * next - bx * here) / det];
+  });
 }
 
 /**
@@ -379,7 +436,7 @@ export class Forest {
     return this.#planting?.near.near.size ?? 0;
   }
 
-  /** the trunks of the trees drawn as models now, as upright cylinders where they stand */
+  /** the trunks of the trees drawn as models now, where they stand */
   get trunks(): readonly Trunk[] {
     return this.#nearTrunks;
   }
@@ -398,8 +455,19 @@ export class Forest {
     this.#nearTrunks = [...(planting?.near.near ?? [])].map((index) => {
       const {x, z, yaw, scale, species} = planting!.places[index]!;
       const trunk = this.#trunks[species]!;
+      const bands = trunk.bands.map(({bottom, top, corners}) => {
+        const placed: number[] = [];
+        for (let k = 0; k < corners.length; k += 2) {
+          axis
+            .set(corners[k]!, 0, corners[k + 1]!)
+            .applyAxisAngle(UP, yaw)
+            .multiplyScalar(scale);
+          placed.push(x + axis.x, z + axis.z);
+        }
+        return {bottom: bottom * scale, top: top * scale, corners: placed};
+      });
       axis.set(trunk.x, 0, trunk.z).applyAxisAngle(UP, yaw).multiplyScalar(scale);
-      return {x: x + axis.x, z: z + axis.z, radius: trunk.radius * scale, height: trunk.height * scale};
+      return {x: x + axis.x, z: z + axis.z, radius: trunk.radius * scale, height: trunk.height * scale, bands};
     });
     this.#trunksVersion++;
   }

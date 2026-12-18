@@ -8,7 +8,7 @@ import {description, title} from './_gale-wood.json';
     <p class="status fixed" data-status role="status">planting the wood …</p>
     <div class="hud fixed bottom-4 left-4">
       <p class="numbers" data-numbers aria-live="off"></p>
-      <p class="help">drag: turn · wheel: nearer · right drag: move</p>
+      <p class="help">drag: turn · wheel: nearer · right drag: move · click: a blue folk peeking out</p>
     </div>
   </demo-ui>
 </Layout>
@@ -81,6 +81,7 @@ import {description, title} from './_gale-wood.json';
     type Texture,
     TextureLoader,
   } from 'three/webgpu';
+  import {Folk} from '~demos/gale-wood/Folk';
   import {Forest, HAZE} from '~demos/gale-wood/Forest';
   import {Leaves} from '~demos/gale-wood/Leaves';
   import {plantForest, plantUndergrowth, TREE_NAMES, type TreePlace} from '~demos/gale-wood/plant';
@@ -158,6 +159,7 @@ import {description, title} from './_gale-wood.json';
           items: {
             plants: {atlasUrl: 'gale-wood/plants.json', texture: ['srgb', 'mipmaps']},
             leaves: {atlasUrl: 'gale-wood/leaves.json', texture: ['srgb', 'mipmaps']},
+            folk: {atlasUrl: 'gale-wood/folk.json', texture: ['srgb', 'mipmaps']},
           },
         },
         {baseUrl: assetsUrl('')},
@@ -168,12 +170,16 @@ import {description, title} from './_gale-wood.json';
       const leavesAtlas = store.getAsync('leaves', ['atlas', 'texture']).catch((error: unknown) => {
         throw new Error('could not load leaves.json', {cause: error});
       });
-      const [trees, ground, sky, [atlas, plants], [leafAtlas, leafTexture]] = await Promise.all([
+      const folkAtlas = store.getAsync('folk', ['atlas', 'texture']).catch((error: unknown) => {
+        throw new Error('could not load folk.json', {cause: error});
+      });
+      const [trees, ground, sky, [atlas, plants], [leafAtlas, leafTexture], [folkFrames, folkTexture]] = await Promise.all([
         load<GLTF>('trees.glb', new GLTFLoader()),
         load<Texture>('ground.webp', textures),
         load<Texture>('sky.webp', textures),
         plantsAtlas,
         leavesAtlas,
+        folkAtlas,
       ]).catch((error: unknown) => {
         store.dispose();
         throw error;
@@ -236,6 +242,7 @@ import {description, title} from './_gale-wood.json';
       undergrowth.setSun(forest.towardsSun);
       // the undergrowth is planted anew when the forest is: when a replant has dissolved the old trees out
       let plantedUnder = forest.places;
+      const folk = parts.keep(new Folk(stage.scene, {atlas: folkFrames, texture: folkTexture}, renderer, stage));
       status.hidden = true;
 
       const settings = {
@@ -249,6 +256,9 @@ import {description, title} from './_gale-wood.json';
       if (matchMedia('(max-width: 640px)').matches) gui.close();
       gui.add(settings, 'wind', 0, 1, 0.01).name('wind: breeze → storm');
       gui.add(settings, 'replant').name('replant');
+      // quiet: a number in the panel, not announced
+      const tally = {found: 0};
+      const foundDisplay = gui.add(tally, 'found').name('folk found').disable();
 
       // --- the camera ----------------------------------------------------------------------------------
       // a slow round of the clearing, looking across it into the wood; a drag takes over and the round
@@ -286,6 +296,21 @@ import {description, title} from './_gale-wood.json';
         {signal: listeners.signal},
       );
 
+      // a click picks, a drag turns the camera: a press that moved more than a few pixels is no click
+      let pressedAt = {x: Number.NaN, y: Number.NaN};
+      canvas.addEventListener('pointerdown', ({offsetX: x, offsetY: y}) => (pressedAt = {x, y}), {signal: listeners.signal});
+      canvas.addEventListener(
+        'click',
+        async ({offsetX: x, offsetY: y}) => {
+          if (Math.hypot(x - pressedAt.x, y - pressedAt.y) > 6) return;
+          if (await folk.pick({x, y}, canvas.getBoundingClientRect())) {
+            tally.found = folk.found;
+            foundDisplay.updateDisplay();
+          }
+        },
+        {signal: listeners.signal},
+      );
+
       const reach = () => meshDistance({radius: 1, cellSize: CELL_SIZE, fov: camera.fov, height: canvas.height, zoom: ZOOM});
 
       // --- the line of numbers -----------------------------------------------------------------------
@@ -305,6 +330,7 @@ import {description, title} from './_gale-wood.json';
           undergrowth.replant(undergrowthOf(plantedUnder));
         }
         undergrowth.update(wind, now, forest);
+        folk.update(camera, now, forest);
         leaves?.update(camera.position, wind, deltaTime, camera);
         callsBefore = renderer.info.render.drawCalls;
         trianglesBefore = renderer.info.render.triangles;
@@ -325,6 +351,7 @@ import {description, title} from './_gale-wood.json';
         forest,
         undergrowth,
         undergrowthOf,
+        folk,
         camera,
         controls,
         gui,
