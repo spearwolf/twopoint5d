@@ -8,20 +8,7 @@ import {
   SignalGroup,
   type SignalReader,
 } from '@spearwolf/signalize';
-import {
-  add,
-  attribute,
-  float,
-  materialOpacity,
-  mrt,
-  mul,
-  sub,
-  texture,
-  textureSize as textureSizeOf,
-  vec2,
-  vec3,
-  vec4,
-} from 'three/tsl';
+import {add, attribute, float, materialOpacity, mrt, mul, sub, type texture, vec3, vec4} from 'three/tsl';
 import {type Node, type NodeBuilder, NodeMaterial, type NodeMaterialParameters, type Texture} from 'three/webgpu';
 import {describeValue} from '../../utils/describeValue.js';
 import {isRecord} from '../../utils/isRecord.js';
@@ -40,6 +27,7 @@ import {
   type SpriteUniformValue,
 } from '../SpriteFeature.js';
 import {buildSpritePipeline, type SpritePipeline} from '../spritePipeline.js';
+import {frameContextFor} from '../stageContext.js';
 import {SpriteResources, type SpriteUniformNode} from './SpriteResources.js';
 
 /**
@@ -389,65 +377,16 @@ export class FeatureSpritesMaterial<Api extends object = object> extends NodeMat
   }
 
   #frameContext(feature: SpriteFeature, scope: GraphScope): SpriteFrameContext {
-    const where = `${WHERE}: feature ${describeValue(feature.name)}`;
-    const ownTexture = (textureName: string) => {
-      // an own key only: a name such as "toString" is no texture of the feature
-      if (!Object.hasOwn(feature.textures ?? {}, textureName)) {
-        throw new Error(`${where} reads the texture ${describeValue(textureName)}, which it does not declare`);
-      }
-    };
-    return {
-      attribute: <T extends string>(attributeName: string) => {
-        if (!this.#attributeNames.has(attributeName)) {
-          throw new Error(`${where} reads the attribute ${describeValue(attributeName)}, which the sprite kind does not hold`);
-        }
-        return attribute<T>(attributeName);
+    return frameContextFor(
+      {
+        where: WHERE,
+        features: this.#features,
+        resources: this.resources,
+        resolveAttribute: (name) => (this.#attributeNames.has(name) ? name : undefined),
+        keepSample: (name, node) => this.#samples[scope].push({name, node}),
       },
-      // the resources hold the union `SpriteUniformNode`; the context promises the `Node<T>` the feature names
-      uniform: <T extends string>(uniformName: string) => this.resources.uniform(uniformName, where) as unknown as Node<T>,
-      sample: (textureName, uv) => {
-        ownTexture(textureName);
-        // the feature is active, so its texture is set: the node starts with it, and the value
-        // effect hands it every later texture of the same kind
-        const node = texture(this.resources.peekTexture(textureName)!, uv);
-        this.#samples[scope].push({name: textureName, node});
-        return node;
-      },
-      // the size of a texture of another feature as well: a stage that reads it does not wait for it
-      textureSize: (textureName) => {
-        const declaring = this.#features.find(({textures}) => textures != null && Object.hasOwn(textures, textureName));
-        if (declaring == null) {
-          throw new Error(
-            `${where} reads the size of the texture ${describeValue(textureName)}, which no feature of these sprites declares`,
-          );
-        }
-        // a texture that needs its image counts as set once the image has measures, which the uniform
-        // holds; and the uniform is (0, 0) for a texture of another feature that is unset — a tracked
-        // read of its shape, so that setting it builds the graph anew
-        if (declaring.textures![textureName]!.needsImage === true || this.resources.shapeOf(textureName) === undefined) {
-          return this.resources.textureSize(textureName);
-        }
-        // the size of the texture the shader binds, read on the gpu: it follows an image that arrives
-        // or changes after the texture was set, and a texture of the same kind through the value effect
-        const node = texture(this.resources.peekTexture(textureName)!);
-        this.#samples[scope].push({name: textureName, node});
-        // a uvec2 that @types/three types as a plain Node, which no vec2() overload takes; vec2() converts it
-        return vec2(textureSizeOf(node) as unknown as Node<'vec2'>);
-      },
-      colorSpace: (textureName) => {
-        const declaring = this.#features.find(({textures}) => textures != null && Object.hasOwn(textures, textureName));
-        if (declaring == null) {
-          throw new Error(
-            `${where} reads the color space of the texture ${describeValue(textureName)}, which no feature of these sprites declares`,
-          );
-        }
-        // shapeOf() is the tracked read: the shape key carries the colour space, so a texture in another
-        // one builds the graph anew, and it is undefined while the texture is unset or waits for its image
-        return this.resources.shapeOf(textureName) === undefined
-          ? undefined
-          : this.resources.peekTexture(textureName)!.colorSpace;
-      },
-    };
+      feature,
+    );
   }
 
   #shaderContext(feature: SpriteFeature, scope: StageScope, frame: SpriteFrameNodes): SpriteShaderContext {
