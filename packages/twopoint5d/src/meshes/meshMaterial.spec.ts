@@ -1,0 +1,248 @@
+import {getEffectsCount} from '@spearwolf/signalize';
+import {float, mul, normalLocal, setCurrentStack, stack, tangentLocal, vec3} from 'three/tsl';
+import {
+  BufferGeometry,
+  Float32BufferAttribute,
+  Mesh,
+  MeshStandardNodeMaterial,
+  type Node,
+  type NodeBuilder,
+  Texture,
+} from 'three/webgpu';
+import {describe, expect, test} from 'vitest';
+
+import {attributeNamesOf, evaluateNode, nodesOf, operatorOf, samplesTexture} from '../testing/spriteGraph.js';
+import {SpriteResources} from '../sprites/FeatureSprites/SpriteResources.js';
+import {InstancePosition} from '../sprites/features/InstancePosition.js';
+import {InstanceScale} from '../sprites/features/InstanceScale.js';
+import {Tint} from '../sprites/features/Tint.js';
+import {Visible} from '../sprites/features/Visible.js';
+import {Yaw} from '../sprites/features/Yaw.js';
+import {ColorOrder, defineFeature, MeshOrder, type SpriteFeature} from '../sprites/SpriteFeature.js';
+import {defineMeshKind, type MeshKind} from './defineMeshKind.js';
+import {deriveMeshMaterial, disposeMeshMaterial} from './meshMaterial.js';
+import {placeModelVertex, turnModelNormal} from './meshPlacement.js';
+
+const identity = (name: string): string => name;
+
+const derive = (kind: MeshKind, source = new MeshStandardNodeMaterial(), resolve = identity) => {
+  const resources = new SpriteResources(kind.features);
+  return {source, resources, material: deriveMeshMaterial(kind, source, resources, resolve)};
+};
+
+const probeMesh = (read: 'frame' | 'uv') =>
+  defineFeature({
+    name: 'probe',
+    mesh: {
+      order: MeshOrder.Offset,
+      transform: (position, ctx) => {
+        void ctx[read];
+        return position;
+      },
+    },
+  });
+
+// constants for the attributes of the placement, so the graph evaluates on the cpu
+const constants =
+  (values: Readonly<Record<string, number | readonly number[]>>) =>
+  <T extends string>(name: string): Node<T> => {
+    const value = values[name]!;
+    return (typeof value === 'number' ? float(value) : vec3(...(value as [number, number, number]))) as never;
+  };
+
+describe('deriveMeshMaterial()', () => {
+  const kind = defineMeshKind({features: [InstancePosition, Yaw, InstanceScale, Visible, Tint]});
+
+  test('leaves the source material untouched', () => {
+    const source = new MeshStandardNodeMaterial();
+    const {positionNode, outputNode, version} = source;
+    const {material} = derive(kind, source);
+
+    expect(material).not.toBe(source);
+    expect(source.positionNode).toBe(positionNode);
+    expect(source.outputNode).toBe(outputNode);
+    expect(source.version).toBe(version);
+    disposeMeshMaterial(material);
+  });
+
+  test('builds a positionNode and an outputNode', () => {
+    const {material} = derive(kind);
+
+    expect(material.isFeatureMeshMaterial).toBe(true);
+    expect(material).toBeInstanceOf(MeshStandardNodeMaterial);
+    expect(attributeNamesOf(material.positionNode!)).toEqual(
+      expect.arrayContaining(['instancePosition', 'yaw', 'scale', 'visible']),
+    );
+    expect(attributeNamesOf(material.outputNode!)).toContain('color');
+    disposeMeshMaterial(material);
+  });
+
+  test('throws for a stage that reads the frame', () => {
+    const probeKind = defineMeshKind({features: [InstancePosition, probeMesh('frame')]});
+    expect(() => derive(probeKind)).toThrow(/feature "probe" reads the frame of a sprite, which a model does not have/);
+  });
+
+  test('throws for a stage that reads the uv', () => {
+    const probeKind = defineMeshKind({features: [InstancePosition, probeMesh('uv')]});
+    expect(() => derive(probeKind)).toThrow(/feature "probe" reads the uv of a sprite, which a model does not have/);
+  });
+
+  test('a derive that throws leaves no effect behind', () => {
+    const before = getEffectsCount();
+    const probeKind = defineMeshKind({features: [InstancePosition, probeMesh('frame')]});
+    expect(() => derive(probeKind)).toThrow();
+    expect(getEffectsCount()).toBe(before);
+  });
+
+  test('reads a uniform of a feature through the shared resources', () => {
+    const gain = defineFeature({
+      name: 'gain',
+      uniforms: {gain: 2},
+      color: {order: ColorOrder.Tint, transform: (color, {uniform}) => mul(color, uniform<'float'>('gain'))},
+    });
+    const gainKind = defineMeshKind({features: [InstancePosition, gain]});
+    const {resources, material} = derive(gainKind);
+
+    expect(nodesOf(material.outputNode!).has(resources.uniforms['gain'] as unknown as Node)).toBe(true);
+    disposeMeshMaterial(material);
+  });
+
+  test('reads an instance attribute under its resolved geometry name', () => {
+    const probe = defineFeature({
+      name: 'probe',
+      color: {order: ColorOrder.Tint, transform: (color, {attribute}) => mul(color, attribute<'vec4'>('color'))},
+    });
+    const probeKind = defineMeshKind({features: [InstancePosition, probe]});
+    const {material} = derive(probeKind, undefined, (name) => (name === 'color' ? 'instance_color' : name));
+
+    expect(attributeNamesOf(material.outputNode!)).toContain('instance_color');
+    expect(attributeNamesOf(material.outputNode!)).not.toContain('color');
+    disposeMeshMaterial(material);
+  });
+
+  test('skips a stage while its texture is unset and builds it in once the texture is set', () => {
+    const mapped = defineFeature({
+      name: 'mapped',
+      textures: {probeMap: {}},
+      color: {order: ColorOrder.Tint, transform: (color, {sample}) => mul(color, sample('probeMap', vec3(0, 0, 0).xy))},
+    });
+    const mappedKind = defineMeshKind({features: [InstancePosition, mapped]});
+    const {resources, material} = derive(mappedKind);
+    const texture = new Texture();
+    expect(samplesTexture(material.outputNode!, texture)).toBe(false);
+
+    resources.setTexture('probeMap', texture);
+    expect(samplesTexture(material.outputNode!, texture)).toBe(true);
+
+    // a texture of the same kind takes its place in the node without a rebuild
+    const outputNode = material.outputNode;
+    const next = new Texture();
+    resources.setTexture('probeMap', next);
+    expect(material.outputNode).toBe(outputNode);
+    expect(samplesTexture(material.outputNode!, next)).toBe(true);
+    disposeMeshMaterial(material);
+  });
+
+  test('disposeMeshMaterial() tears down its effects and leaves the source and the resources alive', () => {
+    const before = getEffectsCount();
+    const source = new MeshStandardNodeMaterial();
+    const disposed: string[] = [];
+    source.addEventListener('dispose', () => disposed.push('source'));
+    const {resources, material} = derive(kind, source);
+    material.addEventListener('dispose', () => disposed.push('material'));
+    expect(getEffectsCount()).toBeGreaterThan(before);
+
+    disposeMeshMaterial(material);
+    disposeMeshMaterial(material);
+    expect(getEffectsCount()).toBe(before);
+    expect(disposed).toEqual(['material']);
+    expect(resources.isDisposed).toBe(false);
+  });
+
+  test('discards the fragments the colour stages leave at an alpha of 0.001 or less', () => {
+    const {material} = derive(kind);
+    // the call of a TSL function, whose body three runs at the build with the stack of the fragment open
+    const call = material.outputNode as unknown as {shaderNode: {jsFunc(inputs: unknown): Node}; rawInputs: Node[]};
+    const fragmentStack = stack();
+    setCurrentStack(fragmentStack);
+    let result: Node;
+    try {
+      result = call.shaderNode.jsFunc(call.rawInputs);
+    } finally {
+      setCurrentStack(null);
+    }
+    const discard = (fragmentStack.nodes as unknown as {condNode?: Node; ifNode?: {snippet: string}}[]).find(
+      ({ifNode}) => ifNode?.snippet === 'discard',
+    );
+    expect(discard).toBeDefined();
+    const test = operatorOf(discard!.condNode);
+    expect(test.op).toBe('<=');
+    expect(evaluateNode(test.bNode)).toBe(0.001);
+    // the colour after the stages goes on unchanged
+    expect(result).toBe(call.rawInputs[0]);
+    expect(attributeNamesOf(result)).toContain('color');
+    disposeMeshMaterial(material);
+  });
+
+  test('turns the normal and the tangent by yaw in the vertex stack of setupPosition()', () => {
+    const {material} = derive(kind);
+    const geometry = new BufferGeometry();
+    for (const name of ['position', 'normal']) geometry.setAttribute(name, new Float32BufferAttribute([0, 0, 1], 3));
+    geometry.setAttribute('tangent', new Float32BufferAttribute([1, 0, 0, 1], 4));
+    // the stack setupVertex() opens for setupPosition(), as three's own instancing assigns into it
+    const vertexStack = stack();
+    setCurrentStack(vertexStack);
+    try {
+      material.setupPosition({object: new Mesh(), geometry} as unknown as NodeBuilder);
+    } finally {
+      setCurrentStack(null);
+    }
+    // @types/three leaves out the two nodes of an AssignNode
+    const assigns = vertexStack.nodes as unknown as {targetNode: Node; sourceNode: Node}[];
+    for (const target of [normalLocal, tangentLocal]) {
+      const assign = assigns.find(({targetNode}) => targetNode === target);
+      expect(assign).toBeDefined();
+      expect(attributeNamesOf(assign!.sourceNode)).toContain('yaw');
+    }
+    disposeMeshMaterial(material);
+  });
+
+  test('leaves the normal of a kind without Yaw to three', () => {
+    const {material} = derive(defineMeshKind({features: [InstancePosition, InstanceScale]}));
+    expect(Object.hasOwn(material, 'setupPosition')).toBe(false);
+    disposeMeshMaterial(material);
+  });
+
+  test('refuses a kind that did not come from defineMeshKind()', () => {
+    expect(() => derive({...kind} as MeshKind)).toThrow(/FeatureMeshes: the kind must be a mesh kind from defineMeshKind\(\)/);
+  });
+});
+
+describe('placeModelVertex()', () => {
+  const features: readonly SpriteFeature[] = [InstancePosition, Yaw, InstanceScale];
+
+  test('scales, then turns by yaw in the sense of Object3D.rotation.y, then moves', () => {
+    const attribute = constants({scale: 2, yaw: Math.PI / 2, instancePosition: [10, 0, 0]});
+    const placed = evaluateNode(placeModelVertex(vec3(1, 0, 0) as unknown as Node<'vec3'>, features, attribute)) as number[];
+    // +X turned a quarter about +Y lands on -Z, as Object3D.rotation.y = π/2 turns it
+    expect(placed.map((x) => Math.round(x * 1e6) / 1e6)).toEqual([10, 0, -2]);
+  });
+
+  test('reads neither scale nor yaw that the kind does not list', () => {
+    const read: string[] = [];
+    const attribute = <T extends string>(name: string): Node<T> => {
+      read.push(name);
+      return vec3(1, 2, 3) as never;
+    };
+    placeModelVertex(vec3(0, 0, 0) as unknown as Node<'vec3'>, [InstancePosition], attribute);
+    expect(read).toEqual(['instancePosition']);
+    expect(turnModelNormal(vec3(0, 0, 1) as unknown as Node<'vec3'>, [InstancePosition], attribute)).toBeDefined();
+    expect(read).toEqual(['instancePosition']);
+  });
+
+  test('turns the normal by the same yaw', () => {
+    const attribute = constants({yaw: Math.PI / 2});
+    const normal = evaluateNode(turnModelNormal(vec3(0, 0, 1) as unknown as Node<'vec3'>, features, attribute)) as number[];
+    expect(normal.map((x) => Math.round(x * 1e6) / 1e6)).toEqual([1, 0, 0]);
+  });
+});

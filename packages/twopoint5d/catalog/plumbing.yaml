@@ -42,3 +42,7 @@
   reason: claimed by the feature-meshes entry, which lands with FeatureMeshes
 - name: MeshKindApiOf
   reason: claimed by the feature-meshes entry, which lands with FeatureMeshes
+- name: InstanceScale
+  reason: claimed by the feature-meshes entry, which lands with FeatureMeshes
+- name: InstanceScaleApi
+  reason: claimed by the feature-meshes entry, which lands with FeatureMeshes

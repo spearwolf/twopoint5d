@@ -20,6 +20,7 @@ export {Flip, type FlipApi} from './features/Flip.js';
 export {type BakeFrameHullsOptions, bakeFrameHulls, FrameHull} from './features/FrameHull.js';
 export {Flash, type FlashApi} from './features/Flash.js';
 export {InstancePosition, type InstancePositionApi} from './features/InstancePosition.js';
+export {InstanceScale, type InstanceScaleApi} from './features/InstanceScale.js';
 export {NineSlice, type NineSliceApi, type SliceInsets} from './features/NineSlice.js';
 export {Orientation, type OrientationApi} from './features/Orientation.js';
 export {PaletteSwap, paletteSwap, type PaletteSwapApi, type PaletteSwapOptions} from './features/PaletteSwap.js';

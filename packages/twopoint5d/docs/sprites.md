@@ -233,6 +233,7 @@ flags.dispose();
 | `Emissive` | `emission` (dynamic) | `emissionR`, `emissionG`, `emissionB`, `emissionIntensity`, `setEmission(r, g, b, intensity)` | emission source | white, intensity 1 |
 | `EmissiveMap` | — (texture `emissiveMap`; requires `Emissive`) | — | emission, `EmissionOrder.Base` | — |
 | `Visible` | `visible` (static) | `visible` | mesh, `Hide` | shown, 1 |
+| `InstanceScale` | `scale` (static) | `scale` | — (read by the built-in placement of a mesh kind) | 1 |
 | `ImpostorScale` | `scale` (static); uniform `impostorSheet` (shared) | `scale` | local, `Scale` | 1 |
 | `ImpostorView` | — (uniforms `impostorSheet`, `impostorCenter` shared; requires `InstancePosition`, `Yaw`, `ImpostorScale`) | — | frame | — |
 | `ImpostorHull` | — (texture `impostorHulls`; requires `ImpostorView`; base `gridBase({columns: 1, rows: 8})`) | — | frame stage, `Hull`, and local, `Slice` | — |
