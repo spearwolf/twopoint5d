@@ -44,10 +44,10 @@ const QuadKind = kindOf(FEATURES);
 const PaintedCutKind = kindOf([InstancePosition, FlatPlacement, QuadSize, TableFrame, FrameHull]);
 const PaintedQuadKind = kindOf([InstancePosition, FlatPlacement, QuadSize, TableFrame]);
 
-// a leaf of 12 × 16 texels on a stem, its colours running across and down, every fifth texel half
+// a leaf of 12 × 18 texels on a stem, its colours running across and down, every fifth texel half
 // transparent, with a clear margin all around: its content lies in the columns 2 to 9 and the rows 1 to 14
 const WIDTH = 12;
-const HEIGHT = 16;
+const HEIGHT = 18;
 const leafAlphaAt = (/** @type {number} */ x, /** @type {number} */ y) => {
   const inLeaf = ((x - 5.5) / 4) ** 2 + ((y - 9) / 5.8) ** 2 < 1;
   const inStem = x === 6 && y >= 1 && y <= 4;
@@ -58,7 +58,8 @@ const LEAF = Array.from({length: WIDTH * HEIGHT}, (_, i) => {
   const [x, y] = [i % WIDTH, Math.floor(i / WIDTH)];
   return [40 + x * 18, 30 + y * 13, 200 - x * 9, leafAlphaAt(x, y)];
 });
-// one column more on the right than the content needs: margins of 2 and 1 texels, so a mix-up of the sides shows
+// one column more on the right than the content needs: margins of 2 and 1 texels to the left and the right, of 1
+// and 3 above and below, so a mix-up of the sides shows
 const BOX = {x: 2, y: 1, w: 9, h: 14};
 
 /**
@@ -129,8 +130,8 @@ describe('sprites — FrameHull', function () {
     return renderToPixels(renderer, scene, camera, target);
   }
 
-  // the share of the quad the strip draws; the leaf itself takes 0.39 of the untrimmed quad and 0.6 of the trimmed one
-  const UNTRIMMED = /** @type {const} */ ([0.55, 0.62]);
+  // the share of the quad the strip draws; the leaf itself takes 0.35 of the untrimmed quad and 0.6 of the trimmed one
+  const UNTRIMMED = /** @type {const} */ ([0.47, 0.54]);
   const TRIMMED = /** @type {const} */ ([0.77, 0.84]);
   const CASES = /** @type {const} */ ([
     ['upright', {frameIndex: 0}, UNTRIMMED],

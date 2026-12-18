@@ -94,7 +94,7 @@ copy.
 | **directed billboards** | open | only spherical billboards | **§4.2 axis billboards** — high value |
 | **nine-patch sprites** | open | not possible: a quad of four vertices cannot keep corners | **§4.7 grid base, uv stage, `NineSlice`** |
 | **ropes?!** | open | not possible without a mesh of one's own | **§4.3 segment sprites**; rope physics stays out (§5) |
-| **imposters (grass, trees, ..)** | open | a billboard can stand in for a tree; no sway, no view-dependent frame | **§4.6 directional frames**, **§4.8 wave/sway**; octahedral impostors: [`octahedral-impostors.md`](octahedral-impostors.md) |
+| **imposters (grass, trees, ..)** | open | a billboard can stand in for a tree; no sway, no view-dependent frame | **§4.6 directional frames**, **§4.8 wave/sway**; octahedral impostors, built: [`octahedral-impostors.md`](octahedral-impostors.md) |
 | **sprite picking ?** | open | `FeatureSprites` is not raycastable — the vertices are placed in the shader | **§4.10 GPU picking** |
 | **2d sprites with emissive glow** | open | bloom exists for a whole stage | **§4.13** — a recipe first, then the feature: [`emissive-glow.md`](emissive-glow.md) |
 
@@ -617,7 +617,7 @@ silent. Lower-medium priority; first make the full pool loud (a one-time warning
 
 | idea | why not |
 | --- | --- |
-| octahedral impostors with an offline baking pipeline | a tool and a file format beside the library; directional frames (§4.6) are the answer for a camera that keeps its height. Baked at load, behind the feature model, they are specified in [`octahedral-impostors.md`](octahedral-impostors.md), which replaces this row |
+| octahedral impostors with an offline baking pipeline | a tool and a file format beside the library; directional frames (§4.6) are the answer for a camera that keeps its height. Baked at load, behind the feature model, they are built — [`octahedral-impostors.md`](octahedral-impostors.md), which replaces this row |
 | rope physics in the library | game logic; every game wants its own constraints. The library draws segments (§4.3) |
 | CPU picking | cannot follow the stages of a feature it does not know; GPU picking (§4.10) can |
 | a mitered ribbon/trail mesh | a mesh class of its own; segment sprites with round caps cover ropes and tracers |
@@ -683,7 +683,8 @@ and the free-tex-packer card once its fixture exists.
 
 ## 8. Open after the build
 
-What the build and its seven lookbook demos left open. None of it is scheduled; each item names
+What the build and its seven lookbook demos left open; the last two rows are what the build of
+[`octahedral-impostors.md`](octahedral-impostors.md) left. None of it is scheduled; each item names
 the demo that ran into it, and each would get a proposal of its own before it is built.
 
 | what | why | surfaced by |
@@ -694,3 +695,5 @@ the demo that ran into it, and each would get a proposal of its own before it is
 | per-sprite visibility — *built:* `Visible`, [`sprite-visibility.md`](sprite-visibility.md) | a sprite is hidden by a size or an alpha of 0, which costs its values and still runs its vertices | `ui-panels` |
 | the `Emissive` feature and a selective bloom (§4.13) — *built:* [`emissive-glow.md`](emissive-glow.md) | the bloom goes by luminance, so a saturated red or pink glow needs a large factor and a glow cannot come from an emission map | `swaying-grass`, `sine-scroller` |
 | texture arrays, KTX2, `Ballistic` (§4.17) — the row "later" of §6 | each waits for a scene that needs it: mipmapped tiles, large painted atlases, a thousand sparks | — |
+| a pass that mirrors an impostor | `ReflectionPass` draws an impostor without the alpha test of its sheet and as the camera sees it, `palm_tall` 1.3 to 1.4 times too large; `BillboardReflectionPass` refuses an impostor kind and names no pass in its place ([`octahedral-impostors.md`](octahedral-impostors.md) §3.4) | — |
+| a lone point at the rim of the quad of an impostor, kept in its strip | the raster of the cut knows a point to half a cell, so one in the outermost 0.004 radii of the quad may come out just beyond it and be left out: one of 120 thin parts with 10 views, one of 240 with 13, none with 12, the default; counting what lies up to a cell beyond the quad in the cell at its edge would keep it, and may change the strips of 12 views ([`octahedral-impostors.md`](octahedral-impostors.md) §4.3) | — |

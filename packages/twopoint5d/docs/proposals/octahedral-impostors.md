@@ -1,18 +1,52 @@
 # Proposal: octahedral impostors — a 3D object as one sprite, cut to its content
 
-Status: **phase A implemented** — the impostor with its bake, its blend and its light (§3.1 to §3.3,
-§4.1, §4.2, §4.4), documented in
-["Impostors: a 3D object as a sprite"](../sprites.md#impostors-a-3d-object-as-a-sprite) and held by the
-specs in `src/sprites/impostor/` and by
-[`sprites-impostor.test.js`](../../../twopoint5d-testing/test/sprites-impostor.test.js). Of phase B the
-cut is built, the bake that works it out (§4.3) and `ImpostorHull` that draws by it (§2.3, §2.4), and
-measured on two GPUs.
-Of phase C
-the shadow is built, `ImpostorShadowPass` (§3.4), documented in
-["The shadow of an impostor"](../sprites.md#the-shadow-of-an-impostor). Open are the demo (§8, phase C)
-and the cut of ordinary sprites (§3.5, phase D). It replaces the verdict "octahedral impostors: not
-recommended" of [`sprite-and-texture-roadmap.md`](sprite-and-texture-roadmap.md) §5; §2.5 says what
-changed.
+Status: **implemented** — see the guide part
+["Impostors: a 3D object as a sprite"](../sprites.md#impostors-a-3d-object-as-a-sprite) with
+["The shadow of an impostor"](../sprites.md#the-shadow-of-an-impostor), and
+["Cut to the content: `FrameHull`"](../sprites.md#cut-to-the-content-framehull) in `docs/sprites.md`; held by
+the specs in `src/sprites/impostor/`, `src/sprites/cutHull.spec.ts` and `src/sprites/features/FrameHull.spec.ts`
+and by the browser tests
+[`sprites-impostor.test.js`](../../../twopoint5d-testing/test/sprites-impostor.test.js) and
+[`sprites-frame-hull.test.js`](../../../twopoint5d-testing/test/sprites-frame-hull.test.js); shown in the
+lookbook demo `palm-grove`, `/lookbook/demos/palm-grove` (§8). Open: a pass that mirrors an impostor (§3.4)
+and a lone point at the rim of the quad (§4.3), both listed in §8 of
+[`sprite-and-texture-roadmap.md`](sprite-and-texture-roadmap.md). It replaces the verdict "octahedral
+impostors: not recommended" of that proposal's §5; §2.5 says what changed.
+
+Where the build left the first draft, each stated now in the section named:
+
+1. **The far cut lies at 16 px, not 32**: the fastest of 16, 32 and 64 px in each view, or as fast, and 7 % faster
+   than 32 px on the Radeon where the sprites are small (§2.4).
+2. **The strip stays though the RTX draws it 1 % slower than the rectangle in view B**: within the spread, and the
+   weak GPU, which stands for phones and laptops, draws it faster in both views (§2.3, §7).
+3. **The blend trusts each picture by how near its surface lies to the point, divides by at least 0.05 in place of
+   adding 0.1, spreads its threshold by ±0.1 in place of ±0.2, and raises no alpha with the level**: set on the
+   palms, they take away a stray arc under the foot and the doubled fronds (§4.4).
+4. **The fragment works out where its ray meets each plane, from one interpolated point of the quad**, in place
+   of a homogeneous varying per picture: the depth correction casts that ray anyway (§2.2, §4.2).
+5. **The cut is made from points in space with their depth, from the surface texture, for a far camera and one 6
+   radii off, over as many directions per triangle as the content moves**: outlines in the plane of a picture
+   and seven directions let content out of the strip (§4.1, §4.3).
+6. **`cutHull.ts` lies in `src/sprites/`**, since `FrameHull` cuts by it too, without the impostor (§5).
+7. **`ImpostorSheet` is exported as a type**: the declarations of the build leave out its internal constructor,
+   so the published class could be called without arguments; `bakeImpostor()` alone builds a sheet (§3.1).
+8. **`ImpostorShadowPass` leaves out `impostorView` alone and brings an alpha test of its own**: `without`
+   refuses a name the kind does not hold, and a pass material has no alpha test of the sprites (§3.4).
+9. **No ready-made pass mirrors an impostor, and `BillboardReflectionPass` names none**: `ReflectionPass` mirrors
+   `palm_tall` 1.3 to 1.4 times too large (§3.4). Open.
+10. **The demo throws its shadows into three maps, not one**: a single map of 8192² (85 MB) still broke into
+    stairs near a camera on a phone, and a near and a far map left the far map's 0.61 m texels wherever the
+    near one did not reach, from above nearly everywhere (§8.3).
+11. **The demo bakes at 256 texels on a canvas above 1000 device pixels where the device has 8 GB, and elsewhere
+    lets a texel cover 2 pixels and plants 10 m apart near the flight**: the hand-over lies as much farther out
+    as the canvas is higher, and the number of meshes grows with its square (§8.3).
+12. **`wave({weight: 'top'})` beside `FrameHull` is documented, not refused**: the uv follows the vertex and
+    nothing is cut off, only the profile of the bend changes, and swaying grass is the main case of the cut
+    (§3.5).
+13. **The cuts of `FrameHull` lie 204 entries to a row, at most 2048 rows**: a texture past the limit of the
+    device makes the sprites vanish, under WebGL 2 without a word (§3.5).
+14. **The mask of `FrameHull` takes two cells a pixel, grown by a cell, at least half a pixel**: grown by a whole
+    pixel, the cut of a leaf of 12 × 16 texels takes 0.69 of its quad in place of 0.59 (§3.5).
 
 A billboard shows one picture of a tree, and `tableFrame({views: n})` one of `n` around its axis.
 Both give themselves away as soon as the camera rises: from above, a palm is a star of fronds, and
@@ -36,15 +70,28 @@ as the content behind it, worked out from the pictures once and looked up by the
 | the fill rate | the content-cut strip, automatic, with no knob to set | 2.3, 4.3 |
 | ordinary sprites with much empty frame | `FrameHull`: the same cut for the frames of a frame table | 3.5 |
 
-Measures of success, each checked in the phase that builds it (§7):
+Measures of success, each with what holds it:
 
 - A forest of 10 000 sprites of one object is one draw call, uploads nothing per frame, and
-  allocates nothing per frame.
+  allocates nothing per frame. *Held:* 10 000 sprites of `palm_tall` in one `FeatureSprites` with
+  `attributeUsage: {static: ['position']}`, under a camera that circles: one draw call a frame and 0 bytes
+  written to a vertex buffer over 120 frames, under WebGPU and under WebGL 2; only the uniforms of the camera
+  change (headless Chromium 159 on the development machine, 2026-12-18; the draw calls from `renderer.info`,
+  the writes counted at `writeBuffer()` and `bufferSubData()`). `update()` of the impostor features allocates
+  nothing per call, held by `src/sprites/hot-path-allocations.spec.ts`.
 - The rasterized area is at most 0.55 of the square of the view, averaged over all directions, for
-  the palm of the demo.
+  the palm of the demo. *Held* for the palm of the demo read as the mean of its three growths: 0.45, 0.61 and
+  0.48, 0.51 together (§2.3). `palm_young` alone stays above 0.55: a squat ball of fronds, its content grown
+  by one cell takes 0.57 of the square already, and no strip covers less than that. At the start of the demo
+  the strips cover 0.45 of the squares on the screen (§8.4); the browser test holds the tree of §4.4 to 0.55.
 - Under a camera that circles at constant height no sprite pops: between two frames of the orbit the
-  picture changes by at most twice the median change. The mesh itself reaches 1.1 times (§4.4).
-- WebGPU and WebGL 2 draw the same picture, within the tolerance the browser tests use.
+  picture changes by at most twice the median change. *Held:* 1.27 times at most, against 1.12 for the mesh
+  itself, the worst of orbits at 25° and 45° on the four subjects of §4.4 under WebGPU on the RTX 4070 Ti, 1.35
+  under WebGL 2 (2026-12-17); "does not pop" in `sprites-impostor.test.js` holds it to 2 under every launcher.
+- WebGPU and WebGL 2 draw the same picture, within the tolerance the browser tests use. *Held:* every case of
+  both browser tests passes with one set of bounds under Chromium with WebGPU and under WebGL 2 in Chromium,
+  Firefox and WebKit. The overlap with the mesh is 0.882 / 0.882 / 0.836 / 0.760 at 256 / 64 / 32 / 16 px
+  under WebGPU and 0.882 / 0.882 / 0.839 / 0.763 under WebGL 2 in Chromium (§4.4, 2026-12-17).
 
 ## 2. Concepts
 
@@ -82,9 +129,8 @@ weights blend their pictures. At a border between triangles the weight of the pi
 is 0, so the blend is continuous. Three pictures are enough; the bilinear alternative takes four.
 
 Each picture lies in a plane of its own, across the direction it was taken from. The fragment looks
-each one up where its own ray meets that plane, so the three pictures agree about where the trunk
-stands. The lookup is a projective map of the quad, so it is carried as a homogeneous `vec3` per
-picture, linear in the vertex and exact after the division in the fragment (§4.2).
+each one up where its ray, from the eye through its place on the quad, meets that plane, exactly at every
+pixel (§4.2), so the three pictures agree about where the trunk stands.
 
 That is right for what lies in the plane. A frond that reaches out of it stands at a different place
 in each picture, no picture alone carries more than half of the weight, and the alpha test cuts the
@@ -128,8 +174,7 @@ view shows. The same on the three palms of the demo (§8.2):
 | | **strip, 8 bands** | **0.47** | **0.48** | **0.48** | **0.52** | **0.48** |
 | | content | 0.35 | 0.37 | 0.38 | 0.42 | 0.38 |
 
-The mean of the three strips is 0.51. `palm_young` alone stays above the 0.55 of §1: it is a squat ball of
-fronds, and its content grown by one cell takes 0.57 already.
+The mean of the three strips is 0.51, the measure of §1.
 
 **On the GPU.** A grove of 10 000 of these palms, the three in equal shares on a disc of radius 400 m, at least
 4 m apart, yaw random, scale 0.8 to 1.2, drawn at 1920 × 1080 with a field of view of 40°. View A stands
@@ -186,7 +231,8 @@ Sixteen triangles on a palm ten pixels high cost more than they save: a GPU shad
 2 pixels, and a sliver fills few of them. Below a height on the screen the vertex shader folds the
 inner lines onto the top one, and the tight rectangle of the same triangle of cells remains: two
 triangles with area, fourteen without. The same geometry, the same draw call, no popping, since both
-shapes cover all the content. The threshold is a constant, 16 px.
+shapes cover all the content. The threshold is a constant, `LEAST_STRIP_HEIGHT` in `ImpostorHull.ts`:
+16 device pixels.
 
 Measured as in §2.3, in ms. View C sees the whole grove from 900 m, at 30° above the horizon: the squares of the
 palms are 5 to 37 px high, half of them less than 16 px, and all but 1 % less than 32 px.
@@ -243,15 +289,22 @@ export function bakeImpostor(
   options?: BakeImpostorOptions,
 ): Promise<ImpostorSheet>;
 
-export class ImpostorSheet {
+// exported as a type: bakeImpostor() builds every sheet
+declare class ImpostorSheet {
   readonly views: number;
   readonly cellSize: number;
   /** The bounding sphere of the object, in the space of the object. */
   readonly center: Readonly<Vector3>;
   readonly radius: number;
-  /** What `new FeatureSprites(ImpostorSpriteKind, …)` takes: textures, uniforms and `alphaTest: 0.5`. */
+  /** What `new FeatureSprites(ImpostorSpriteKind, …)` takes; throws once the sheet is disposed. */
   readonly options: ImpostorSpriteOptions;
   dispose(): void;
+}
+
+interface ImpostorSpriteOptions {
+  readonly textures: {impostorColor: Texture; impostorSurface: Texture; impostorHull: Texture};
+  readonly uniforms: {impostorSheet: [views, cellSize, radius, 0]; impostorCenter: [x, y, z]};
+  readonly alphaTest: 0.5;
 }
 ```
 
@@ -277,9 +330,13 @@ for (const {x, z} of places) {
   stands on the position of its sprite.
 - The bake takes the colour of the materials before any light, with maps, vertex colours and alpha
   test. An object of `MeshBasicMaterial`s with painted or baked light keeps it.
-- The object is read as it stands, off the scene: the caller's object, its parent and its materials
-  are not touched. A `SkinnedMesh` is refused: its clones would all follow the one skeleton. Bake
-  its pose into a geometry first.
+- The object is read as it stands, off the scene: the caller's object, its parent, its geometries and its
+  materials are not touched. Its visible meshes are baked, an `InstancedMesh` with every instance; of an `LOD`
+  the first level, the finest; lights, lines, points and sprites are passed over. A `SkinnedMesh` is refused:
+  its clones would all follow the one skeleton. Bake its pose into a geometry first. A `BatchedMesh` is refused
+  as well.
+- `uniforms` beside `...sheet.options` takes the place of `impostorSheet` and `impostorCenter`, the uniforms
+  that describe the sheet; the others are set with `setUniform()` or `bindUniform()`.
 
 ### 3.2 `ImpostorSpriteKind` and its features
 
@@ -297,15 +354,17 @@ export const ImpostorSpriteKind = defineSprite({
 | --- | --- | --- |
 | `ImpostorScale` | attribute `scale`, 1 for a new sprite; `local` at `LocalOrder.Scale` | one factor: an uneven scale would not match the pictures |
 | `ImpostorView` | `frame` | direction, triangle, weights and frame of the quad, for the camera |
-| `ImpostorHull` | `frameStage` at the new band `FrameOrder.Hull` (200), texture `impostorHull`; `local` at `LocalOrder.Slice` | reads the cut, and moves the lines of the base to it |
-| `ImpostorSurface` | `frameStage` at the new band `FrameOrder.Surface` (300), texture `impostorSurface` | where the three pictures are read, corrected by the depth; how far each is trusted there; the normal |
+| `ImpostorHull` | `frameStage` in the band `FrameOrder.Hull` (200), texture `impostorHull`; `local` at `LocalOrder.Slice` | reads the cut, and moves the lines of the base to it |
+| `ImpostorSurface` | `frameStage` in the band `FrameOrder.Surface` (300), texture `impostorSurface` | where the three pictures are read, corrected by the depth; how far each is trusted there; the normal |
 | `ImpostorPlacement` | `placement` | lays the quad across the direction of the view |
 | `ImpostorColor` | `colorSource`, texture `impostorColor` | the three samples of the colour |
-| `ImpostorLight` | `color` at the new band `ColorOrder.Light` (120) | the light on the normal |
+| `ImpostorLight` | `color` in the band `ColorOrder.Light` (120) | the light on the normal |
 
 Each texture belongs to one feature, and what several of them need travels in the frame, as
-`SpriteFrameNodes.impostor`. A feature whose texture is unset drops out: without `impostorHull` the
-sprite is the full square, without `impostorSurface` it is blended without depth and stays unlit.
+`SpriteFrameNodes.impostor` of the exported type `ImpostorFrameNodes`; the measures of the sheet travel in the
+shared uniforms `impostorSheet` and `impostorCenter`, which every feature that reads them declares. A feature
+whose texture is unset drops out: without `impostorHull` the sprite is the full square, without
+`impostorSurface` it is blended without depth and stays unlit.
 
 A kind of one's own lists these and adds `Tint`, `Fade`, `Flash`, `Visible` or a mesh stage that
 sways. `ImpostorHull` refuses, through its `checkKind`, a base other than the strip, and every
@@ -321,9 +380,9 @@ its place, for a look of one's own, which the page can give its meshes too.
 
 ### 3.4 `ImpostorShadowPass`
 
-Built. `ShadowPass` turns each sprite to the light about its origin but keeps the frame the camera sees,
-so the shadow of an impostor changed its outline as the camera moved, and a palm with its foot at its
-origin threw half of its shadow towards the sun. `ImpostorShadowPass` is
+`ShadowPass` turns each sprite to the light about its origin but keeps the frame the camera sees: the
+shadow of an impostor would change its outline as the camera moves, and a palm with its foot at its origin
+would throw half of its shadow towards the sun. `ImpostorShadowPass` is
 `definePass({...ShadowPass, features: [ImpostorLightView, PlanarShadow, ShadowMask], without:
 ['impostorView']})` and an alpha test of its own:
 
@@ -339,12 +398,17 @@ origin threw half of its shadow towards the sun. `ImpostorShadowPass` is
   of the frame in a frame stage after `FrameOrder.Surface` instead, and `ImpostorLight`, which lights only
   where the frame has a normal, leaves the colour as it is; `ShadowMask` replaces it anyway. The shadow
   reads six samples of the surface and three of the colour, and none of the light's uniforms.
-- A pass material is built without the options of the sprites, so it had no alpha test of 0.5, and
-  `ImpostorColor`, which spreads its threshold around `materialAlphaTest`, would have drawn every texel
-  with any coverage: the shadows of the three palms would cover 1.25 to 1.45 times as many pixels. The
+- A pass material is built without the options of the sprites. Without an alpha test of 0.5 of its own,
+  `ImpostorColor`, which spreads its threshold around `materialAlphaTest`, would draw every texel with any
+  coverage: the shadows of the three palms would cover 1.25 to 1.45 times as many pixels. So the
   pass brings `alphaTest: 0.5` for that threshold and `alphaTestNode: float(0.001)` for the test
   itself, since the alpha of the shadow is that of `shadowColor`, 0.5 by default, which a test at 0.5
   would throw away.
+
+Measured against the meshes of the three palms flattened along the same light, from straight above,
+four azimuths each: the overlap is 0.85 / 0.89 / 0.93 for `palm_tall` at 20° / 35° / 70°, 0.90 / 0.94
+/ 0.96 for `palm_young` and 0.86 / 0.89 / 0.93 for `palm_pair`, under WebGPU and WebGL 2 alike. What
+differs lies at the tips of the fronds.
 
 `ShadowPass` refuses an impostor kind and names this pass, and so does `SegmentShadowPass`, which keeps
 the frame the camera sees: `PlanarShadow` refuses every fold that still holds `ImpostorView`.
@@ -354,12 +418,8 @@ do not carry the impostor into every bundle.
 **Open: the reflection.** No ready-made pass mirrors an impostor yet. `ReflectionPass` has no alpha
 test, for the same cause as above — a pass material is built without the options of the sprites — and
 mirrors `palm_tall` 1.3 to 1.4 times as large, from 25° and 10° above the mirror; it also mirrors the
-sprite as the camera sees it, edge on at 45°. `BillboardReflectionPass` names no pass in its place.
-
-Measured against the meshes of the three palms flattened along the same light, from straight above,
-four azimuths each: the overlap is 0.85 / 0.89 / 0.93 for `palm_tall` at 20° / 35° / 70°, 0.90 / 0.94
-/ 0.96 for `palm_young` and 0.86 / 0.89 / 0.93 for `palm_pair`, under WebGPU and WebGL 2 alike. What
-differs lies at the tips of the fronds.
+sprite as the camera sees it, edge on at 45°. `BillboardReflectionPass` names no pass in its place, and
+`ReflectionPass` does not refuse it. The roadmap lists the pass under "Open after the build".
 
 ### 3.5 `FrameHull` — the cut for ordinary sprites
 
@@ -371,12 +431,13 @@ const Bush = defineSprite({
 });
 ```
 
-One cut per entry of a `FrameTable`, worked out by the code of §4.3 from the alpha of the image,
-looked up by the index `TableFrame` has anyway. It also serves blended sprites, since the strip
-covers no pixel twice. `TableFrame` hands its index on in `SpriteFrameNodes` for it. `FrameHull` is
-a local and a uv stage: `TextureColor` samples by the uv, which has to move along with the vertex.
-The cut is measured on the untrimmed sprite, so on a trimmed frame the uv stage takes the margins
-out again.
+One cut per entry of a `FrameTable`, worked out by `cutHull()` of §4.3 from the alpha of the image —
+`bakeFrameHulls(table, image, {alphaTest})`, by default every pixel with an alpha above 0 —, looked up by the
+index `TableFrame` has anyway. Its `checkKind` refuses another base and a kind without `TableFrame`. It
+also serves blended sprites, since the strip covers no pixel twice. `TableFrame` hands its index on in
+`SpriteFrameNodes` for it. `FrameHull` is a local and a uv stage: `TextureColor` samples by the uv, which
+has to move along with the vertex. The cut is measured on the untrimmed sprite, so on a trimmed frame the uv
+stage takes the margins out again.
 
 The mask of a frame is its alpha on a square of `n = min(64, round(2 · p))` cells, `p` the pixels along the
 longer side of the drawn frame: a cell is set where any pixel at or above the alpha test overlaps it, so
@@ -385,10 +446,10 @@ the content is rounded out to whole cells. The set cells are then grown along ea
 side that is a cell of half a pixel, as far as a linear filter reaches beyond the content; along a shorter
 side, where a pixel spans more cells, it is as many as make half a pixel. Past 32 pixels a cell is larger
 than half a pixel: along a side of 128 pixels the growth and the rounding out reach up to 4 pixels beyond
-the content. The leaf of the browser test, 12 × 16 texels, takes 0.59 of its quad so; grown by a whole
-pixel at one cell a pixel, it took 0.69. The mask covers the part of the sprite a trimmed frame keeps, so
-the strip never reaches beyond it and the uv never samples a neighbour in the atlas. There is no far cut:
-ordinary sprites are usually small, and a strip of eight bands is cheap.
+the content. A leaf of 12 × 16 texels takes 0.59 of its quad so; grown by a whole pixel at one cell a pixel,
+0.69. The mask covers the part of the sprite a trimmed frame keeps, so the strip never reaches beyond it and
+the uv never samples a neighbour in the atlas. There is no far cut: ordinary sprites are usually small, and a
+strip of eight bands is cheap.
 
 The cuts lie one after the other in rows of 204, 2040 texels, at most 2048 rows: the measures every WebGL 2
 device takes, and within the 8192 of a WebGPU device that three requests without raised limits. A larger
@@ -409,11 +470,13 @@ plants each and by its size. On 2026-12-18 under all four launchers of the brows
 
 The bake takes 10 to 12 ms for the sheet of 128 × 256 from an `ImageBitmap`. 1 100 plants under a
 perspective camera as the demo has it, without the wind, at 512 × 512: of 136 797 lit pixels 61 differ in
-Firefox and WebKit, of 136 813 lit pixels 886 to 898 in Chromium, nearly all colour for colour at the edges between texels,
-with about as many gained as lost; 6 to 8 pixels of a plant lie beyond every strip in Chromium, each on an
-edge the frame and its strip share, none in Firefox and WebKit. Flat and off the grid of the pixels the
-picture is the same to the pixel. The demo stays on `AtlasFrame`: its kind switches between four bases,
-and `wave({weight: 'top'})` weighs by the base uv, so its plants would bend at other heights once cut.
+Firefox and WebKit, of 136 813 lit pixels 886 to 898 in Chromium, nearly all colour for colour at the edges
+between texels, with about as many gained as lost; 6 to 8 pixels of a plant lie beyond every strip in
+Chromium, each on an edge the frame and its strip share, none in Firefox and WebKit. Flat and off the grid of
+the pixels the picture is the same to the pixel. The demo stays on `AtlasFrame`: its kind switches between four
+bases, and `wave({weight: 'top'})` weighs by the base uv, so its plants would bend at other heights once cut.
+Beside `FrameHull` that wave is documented, not refused: the uv follows the vertex and nothing is cut off, only
+the profile of the bend changes.
 
 ## 4. How it works
 
@@ -463,27 +526,27 @@ A sheet larger than the limit of the device is refused before anything is drawn.
 ### 4.2 The vertex shader
 
 `ImpostorView` is the frame slot, because the frame is the one thing the vertex and the fragment
-graph share. `SpriteFrameNodes` gains an optional `impostor` with the nodes the other features read:
+graph share. `SpriteFrameNodes` has an optional `impostor`, of the type `ImpostorFrameNodes`, with the nodes
+the other features read:
 
 ```
 toEye    = R_y(−yaw) · (eye − (position + scale · R_y(yaw) · center))      eye: the camera, or the light of the pass
-cell     = encode(toEye) → cell (i, j), upper or lower triangle, three weights
-quad     = right, up across toEye, with up towards +Y                      the basis every picture was taken with
-level    = log2(cellSize / height of the sprite in pixels), clamped        one mip level for the whole sprite
-line     = textureLoad(impostorHull, (row of the vertex, triangle))        height, left, right
-view k   = homogeneous point of the vertex on the plane of picture k       for k = 1, 2, 3
+view     = toEye with y ≥ 0, normalized                                     below the horizon, as at the horizon
+cell     = encode(view) → cell (i, j), upper or lower triangle, three weights
+quad     = right, up across view, right along the horizon                  the basis every picture was taken with
+level    = log2(cellSize · 15/16 / height in pixels), 0 to log2(cellSize) − 3   one mip level for the whole sprite
+line     = impostorHull at row: triangle, texel: line of the vertex        height, left, right
 ```
 
-With `P` the vertex and `C` the eye, both from the centre of the object, and `n` the direction of a
-picture, the point in its plane is `C · w − dot(C, n) · (P − C)` over `w = dot(P − C, n)`. Both are
-linear in `P`, so the varying is exact. An orthographic camera has a direction in place of `C` and
-`w = 1`.
+The point of the vertex on the quad, `P`, from the centre of the object in radii, is the one value the
+fragment gets interpolated. Eye, cells, weights, level and the cosine and sine of the yaw are the same for the
+whole sprite and travel `flat`. The fragment casts its ray `D` from the eye through `P` and finds where it meets
+the plane of each picture, `P − (dot(P, n) / dot(D, n)) · D` with `n` the direction of the picture and
+`dot(D, n)` kept off 0 (§4.4): exact at every pixel, with one varying where a projective lookup per picture
+would take three. An orthographic camera has a direction in place of the eye, with a `w` of 0.
 
 A point may lie outside its picture although the cut lets it through, since the cut covers three. It
 is clamped to the margin of the cell, or it would read the neighbour.
-
-Cells, weights, level, eye and yaw are the same for the whole sprite and travel `flat`. The three
-points and the vertex itself, which the fragment needs for its ray, are interpolated.
 
 The ray starts where the fragment lies on the quad, so the cut is made in the frame: the frame stage of
 `ImpostorHull` puts the moved vertex in the place of `impostor.quad`, and its local stage moves the vertex
@@ -497,8 +560,8 @@ of another one or none, so that the sprite would vanish, seen from single sides 
 
 ### 4.3 The cut
 
-Plain TypeScript, no GPU. `cutHull.ts` cuts any mask into a strip and knows nothing of impostors (steps 4
-and 5); `impostorHulls.ts` makes the masks out of the pictures (steps 1 to 3).
+Plain TypeScript, no GPU. `src/sprites/cutHull.ts` cuts any mask into a strip and knows nothing of impostors
+(steps 4 and 5); `impostorHulls.ts` makes the masks out of the pictures (steps 1 to 3).
 
 1. Shrink each picture to 64 × 64, a cell set when any of its texels is. A set cell of picture `k` at
    `(a, b)` stands for two points in space, `X = a · r_k + b · u_k + h · n_k`, with `h = 2 · depth − 1` the
@@ -595,9 +658,10 @@ WebKit, on the main thread at load. Without the drop it would be a third more.
 
 1. Three samples of the surface, read in the planes of the pictures at the mip level where a cell is
    32 texels wide, or at that of the sprite if it is coarser: coverage `a` and depth. Each depth gives
-   the distance `t` along the ray of the fragment at which that picture sees the object. The ray falls
-   towards the plane of a picture at a rate of 0.1 at least, or a picture it runs along would carry `t`
-   away.
+   the distance `t` along the ray of the fragment at which that picture sees the object. The slope of the
+   ray against the plane of a picture, `dot(D, n)`, is kept at or below −0.1 (`LEAST_SLOPE` in
+   `impostorPictures.ts`), so that a ray along the plane of a picture — with few views and a near eye, or an
+   eye almost straight below — gives a finite `t` and does not carry the shared one away.
 2. One shared distance, `t = Σ(w · a · t) / max(Σ(w · a), 0.05)`. The point of the ray at that distance
    is projected into all three pictures.
 3. Three samples of the surface there, at the level of the sprite. They give the normal, turned by the
@@ -617,7 +681,7 @@ under the foot of a palm and doubles its fronds into a fan. A picture that shows
 point shows another part of the object. It knows nothing about the point, so what it covers counts
 neither for the coverage nor against it. To count it as empty space tears the crown open: the overlap at the same
 tolerance is 0.80 in place of 0.87, and 0.84 where only a surface behind the point counts as empty (both
-before the coarse search, with a threshold spread by ±0.2). `s` never reaches 0, so where all three
+without the coarse search, with a threshold spread by ±0.2). `s` never reaches 0, so where all three
 cover the point in full and none is trusted, they still close the surface.
 
 What a texel leaves open does count against the coverage, also where its picture is not trusted: `E` has
@@ -731,15 +795,20 @@ Opaque with an alpha test, never transparent: depth is written, so a forest need
 ## 5. Module, ownership, refusals
 
 `src/sprites/impostor/`: `bakeImpostor.ts`, `ImpostorSheet.ts`, `octahedron.ts` (encode, decode,
-triangle, basis, each in TypeScript and TSL, held to each other by a test), `cutHull.ts`,
-`impostorHulls.ts`, the features and the pass. Public through `src/sprites/public-api.ts`.
+triangle, basis, each in TypeScript and TSL, held to each other by a test), `impostorHulls.ts`,
+`impostorNodes.ts` (the frame of an impostor, `flat()`), `impostorPictures.ts` (the three pictures as the
+fragment sees them), a file per feature, `impostorKind.ts` and `ImpostorShadowPass.ts`. Beside them
+`src/sprites/cutHull.ts`, which `FrameHull` in `src/sprites/features/` takes as well, and
+`src/sprites/passes/refuseImpostors.ts`, the refusal of the passes that do not fit. Public through
+`src/sprites/public-api.ts`.
 
 - The sheet is the caller's and owns its three textures; `FeatureSprites` disposes none of them.
-- `bakeImpostor()` leaves the renderer as it found it — render target, MRT, clear colour,
-  `autoClear` — also when it throws, and then disposes what it built.
-- Refused, in the words the repository uses: options out of their range, an object without a mesh or
-  with a `SkinnedMesh`, an object whose bounding sphere is empty or not finite, a renderer not yet
-  initialized, a sheet above the texture limit of the device.
+- `bakeImpostor()` gives the renderer back as it found it — render target, MRT, clear colour,
+  `autoClear` — by the time it returns its promise, also when it fails, and then disposes what it built.
+- Refused, in the words the repository uses: a renderer that is no `WebGPURenderer` or not yet
+  initialized, options out of their range, an object without a visible mesh or with a `SkinnedMesh` or a
+  `BatchedMesh`, an object whose bounding sphere is empty or not finite, a sheet above the texture limit of
+  the device.
 
 ## 6. Approaches considered
 
@@ -756,13 +825,15 @@ triangle, basis, each in TypeScript and TSL, held to each other by a test), `cut
 
 ## 7. Phases
 
-| phase | builds | done when |
+Every phase is built.
+
+| phase | built | held by |
 | --- | --- | --- |
-| **0** — a throwaway spike, **done** | the bake in one render call with two outputs, the read-back, `flat` varyings, samples by level; beyond that the projection of §4.2 and the blend of §4.4 | all hold under WebGPU on a GPU and under WebGL 2 in Chromium, Firefox and WebKit. It changed §4.1 (the copy before the mipmaps), §4.2 (the clamp) and §4.4 (the depth, until then a later phase) |
-| **A** — the impostor | `octahedron.ts`, `bakeImpostor()`, the kind without the cut, the blend with depth, the light; `palms.glb` of §8.2, the subject the later phases measure; specs, browser test, guide, catalog | the measure "no popping" and "both renderers alike" of §1 |
-| **B** — the cut, **done** | `cutHull.ts`, `ImpostorHull`, the far cut at 16 px | the area measure of §1 on the palms of the demo; the GPU time of 10 000 palms with the strip against the tight rectangle, by the rule of §2.3: the strip stays. Measured and left out: the two savings of §4.4 |
-| **C** — shadow and demo | `ImpostorShadowPass`; the lookbook demo (§8) | the demo runs with its panel, preview and assets |
-| **D** — ordinary sprites | `bakeFrameHulls()`, `FrameHull` | `swaying-grass` draws the same picture with less area |
+| **0** — a throwaway spike | the bake in one render call with two outputs, the read-back, `flat` varyings, samples by level, the projection of §4.2 and the blend of §4.4; none of it is in the repository | all of it held under WebGPU on a GPU and under WebGL 2 in Chromium, Firefox and WebKit, and §4.1, §4.2 and §4.4 follow it |
+| **A** — the impostor | `octahedron.ts`, `bakeImpostor()`, the kind, the blend with depth and trust, the light; `palms.glb` of §8.2, the subject the later phases measure; specs, browser test, guide, catalog | the measures "no popping" and "both renderers alike" of §1 |
+| **B** — the cut | `cutHull.ts`, `impostorHulls.ts`, `ImpostorHull`, the far cut at 16 px | the area measure of §1; the GPU time of 10 000 palms with the strip against the tight rectangle, by the rule of §2.3: the strip stays. Measured and left out: the two savings of §4.4 |
+| **C** — shadow and demo | `ImpostorShadowPass`; the lookbook demo (§8) | the demo with its panel, preview and assets |
+| **D** — ordinary sprites | `bakeFrameHulls()`, `FrameHull` | the plants of `swaying-grass` draw the same picture on 0.557 of their quads (§3.5); the demo itself stays on `AtlasFrame` |
 
 ## 8. Lookbook demo: `palm-grove`
 
@@ -822,12 +893,12 @@ meshes, and the panel can bake again with other options.
   has moved 1 m; a mesh palm goes back to its sprite only beyond 1.1 times the reach, so that it
   does not flicker. On a canvas 900 device pixels high, at a field of view of 50°, the hand-over lies
   10.7 radii out at 128 texels: 61 m for `palm_tall` at scale 1. On a canvas twice as high it lies
-  twice as far, and the number of meshes grows with the square of it: in the first build, sheets of
-  128 turned 481 palms into meshes at 1440 × 900 with a pixel ratio of 2, and 422 at 390 × 844. So
-  a canvas higher than 1000 device pixels bakes at 256 where `navigator.deviceMemory` says 8 GB;
-  elsewhere a texel may cover 2 pixels, and the palms within reach of the flight — 60 m around the
-  dish plus the reach of the largest palm — stand 10 m apart in place of 7. The grove keeps its
-  5 000 palms either way. The most meshes at a time over the whole flight of 40 s:
+  twice as far, and the number of meshes grows with the square of it: without the rule below and without
+  the budget, sheets of 128 and palms 7 m apart give 481 meshes at 1440 × 900 with a pixel ratio of 2, and
+  422 at 390 × 844 (measured on 2026-12-18). So a canvas higher than 1000 device pixels bakes at 256 where
+  `navigator.deviceMemory` says 8 GB; elsewhere a texel may cover 2 pixels, and the palms within reach of
+  the flight — 60 m around the dish plus the reach of the largest palm — stand 10 m apart in place of 7.
+  The grove keeps its 5 000 palms either way. The most meshes at a time over the whole flight of 40 s:
 
   | canvas | sheets | a texel up to | palms apart near the flight | most meshes |
   | --- | --- | --- | --- | --- |
@@ -860,9 +931,6 @@ meshes, and the panel can bake again with other options.
   - 32 MB in all. The near and the middle map follow the camera on their texel grid, so that they do
     not swim. The sand reads the near map, fading into the middle map, fading into the far map, each
     over the outer quarter of the inner map's half, so that every rim lies on the outer map alone.
-  - Before: a single map of 8192² (85 MB) still broke into stairs of 15 to 20 pixels at the feet of a
-    camera on a phone, and two maps (near and far) left the far map's 0.61 m texels wherever the near
-    map did not reach — from above, nearly everywhere.
 - **Wind**: a small sway of the crowns as a mesh stage of the page. The shadows stay still.
 - **Stage**: `Stage2D` with a `CameraProjection` in a `StageRenderer`, `OrbitControls` kept above
   the sand, a flight at the start that any input ends, and under `prefers-reduced-motion` neither
@@ -924,27 +992,48 @@ preview.
 
 ## 9. Tests
 
-**Vitest.** `octahedron.spec.ts`: encode and decode are inverse over a grid and at the corners,
-weights sum to 1 and are continuous across every edge, the triangle is the one of the cut.
-`cutHull.spec.ts`: no set cell outside the strip, on random blobs, a thin diagonal, a single texel
-and an empty picture; never larger than the tight rectangle. `impostorHulls.spec.ts`: the area of a fixture
-palm held to a number, and no point of it outside its cut from any direction, nor one of a lone spike or a
-lone point at the rim. Feature and pass specs for graph, refusals and `checkKind`; a spec that the renderer state
-survives a bake that throws. The allocation spec of the sprites covers `scale` and `yaw`.
+**Vitest**, beside the sources, every file of `src/sprites/impostor/` at full coverage:
 
-**Browser** (`sprites-impostor.test.js`, WebGPU and WebGL 2): an object of six coloured sides shows
-the right colour from each cell; the drawn impostor against the drawn mesh from directions on and
-between cells, as a share of differing pixels; cut on and off give the same picture; a `yaw` turns
-picture and light; the shadow does not change when the camera moves; an orthographic camera; a
-moved, turned and evenly scaled mesh; `SpritePicker` hits the trunk and not the empty corner.
+- `octahedron.spec.ts`: encode and decode are inverse over a grid and at the corners, a direction below the
+  horizon or at it stays on the sheet, the weights sum to 1, rebuild the point and are continuous across every
+  edge, no direction lies farther from a picture than the table of §2.1 says, and the TSL nodes answer what
+  the functions answer.
+- `src/sprites/cutHull.spec.ts`: every set cell covered, on random blobs, a thin diagonal, a single cell and a
+  trunk with a crown; never larger than the tight rectangle; an empty mask gives a strip without area.
+  `impostorHulls.spec.ts`: one cut per triangle, the fixture palm of §2.3 at half of its square, and no point
+  of it outside its cut from any direction, nor a lone spike or a lone point at the rim, beside the zenith of
+  odd sheets as well.
+- A spec per feature and for the pass — graph, bands, the frame they pass on, refusals and `checkKind`;
+  `bakeImpostor.spec.ts` with every refusal, the bounding sphere of nested, instanced, morphed and `LOD`
+  objects, the renderer given back when `render()` throws and when the read-back rejects, the rows of WebGL 2
+  turned around. `src/sprites/hot-path-allocations.spec.ts` covers `scale`, `yaw` and `update()` of the
+  impostor features.
+- `src/sprites/features/FrameHull.spec.ts`: the cuts of a table read texel for texel, 204 to a row, turned,
+  trimmed and mirrored frames, the alpha test, the growth of a narrow frame, every refusal.
+- In the lookbook, `scatter.spec.ts`, `nearPalms.spec.ts` and `diagnostics.spec.ts` of
+  `apps/lookbook/src/demos/palm-grove/`.
+
+**Browser**, every case under Chromium with WebGPU and under WebGL 2 in Chromium, Firefox and WebKit.
+`sprites-impostor.test.js`: an object of six coloured sides shows the face the camera looks at; the
+impostor covers what the mesh covers, draws nothing away from it and does not pop; a `yaw` turns picture and
+light, and the normals are those of the mesh; an object with nested transforms, a hidden child and an
+alpha-tested map, an orthographic camera, a moved, turned and evenly scaled mesh and a target half the size;
+an eye at the zenith, below the ground and inside the sphere; the cut and the far cut change no pixel, also
+from below the horizon, the strip is watertight, covers at most 0.55 of the square, and below 16 pixels is
+one rectangle; the shadow is that of the mesh, starts at the foot and does not change with the camera;
+`SpritePicker` hits the trunk and misses the empty corner; a display that renders during a bake draws its own
+scene. `sprites-frame-hull.test.js`: a leaf upright, turned, trimmed, flipped and blended draws the same
+pixels with and without `FrameHull`, on less of its quad.
 
 ## 10. Docs and agent package
 
-A part "Impostors: a 3D object as a sprite" in `docs/sprites.md` — scenario and recipe first, then
-the table of options, the limits (6 radii, memory, opaque only) and the forest recipe —, with
-figures under `docs/images/sprites/`; the slots and bands in "The pipeline". Catalog:
-`sprites/impostors.md`, and `sprite-features/table-frame.md` names it under "Not for". A row in the
-skill's table; `CHANGELOG.md`.
+The part "Impostors: a 3D object as a sprite" in `docs/sprites.md` — scenario and recipe first, then the
+options, the features, the light, the shadow, the forest in patches, the limits (6 radii, memory, opaque only)
+and who disposes what —, with figures under `docs/images/sprites/`; the slots and bands in "The pipeline",
+and "Cut to the content: `FrameHull`". Catalog: `sprites/impostors.md` with the demo,
+`sprite-features/frame-hull.md`, and `sprite-features/table-frame.md` names the impostors under "Not for".
+Rows in the skill's table; `CHANGELOG.md`. `apps/lookbook/published-urls.txt` records the two catalog pages
+and the anchor of the guide part.
 
 ## 11. Left out
 

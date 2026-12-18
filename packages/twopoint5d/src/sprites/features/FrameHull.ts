@@ -239,7 +239,7 @@ const pointOf = (entry: Node<'float'>, {attribute, frame, sample, textureSize}: 
   const side = mirror != null ? mix(uv.x, sub(1, uv.x), mirror.x) : uv.x;
   const line = round(mul(uv.y, HULL_BANDS));
   const mirroredLine = mirror != null ? mix(line, sub(HULL_BANDS, line), mirror.y) : line;
-  // (y, left, right, 0) of the line, a row of the texture per entry
+  // (y, left, right, 0) of the line, found by its index: the cuts lie one after the other, ENTRIES_PER_ROW to a row
   const cut = sample(
     'frameHulls',
     texCoordsFromIndex(textureSize('frameHulls'), add(mul(entry, HULL_TEXELS), mirroredLine).toInt()),
