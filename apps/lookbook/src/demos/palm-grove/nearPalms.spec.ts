@@ -1,5 +1,6 @@
+import {Sphere, Vector3} from 'three/webgpu';
 import {describe, expect, it} from 'vitest';
-import {meshDistance, NearPalms, nearMapHalf, type PalmSphere} from './nearPalms';
+import {meshDistance, NearPalms, nearMapHalf, type PalmSphere, sphereAround} from './nearPalms';
 
 describe('meshDistance', () => {
   it('is where a texel of a cell of 128 covers 1.5 device pixels, for a palm of radius 5', () => {
@@ -118,5 +119,29 @@ describe('nearMapHalf', () => {
     expect(nearMapHalf(2000, 32, 600)).toBe(600);
     expect(nearMapHalf(500, 600, 600)).toBe(600);
     expect(nearMapHalf(430, 600, 600)).toBe(512);
+  });
+});
+
+describe('sphereAround()', () => {
+  it('answers the one sphere for one palm', () => {
+    const s = sphereAround([{x: 3, y: 4, z: 5, radius: 2}], [0], new Sphere());
+    expect(s.center.toArray()).toEqual([3, 4, 5]);
+    expect(s.radius).toBe(2);
+  });
+
+  it('encloses every palm named, whole', () => {
+    const palms = [
+      {x: 0, y: 0, z: 0, radius: 1},
+      {x: 10, y: 0, z: 0, radius: 1},
+      {x: 50, y: 0, z: 50, radius: 9}, // not named
+    ];
+    const s = sphereAround(palms, [0, 1], new Sphere());
+    expect(s.center.toArray()).toEqual([5, 0, 0]);
+    expect(s.radius).toBeCloseTo(6);
+  });
+
+  it('is empty for no palm, whatever the target held', () => {
+    const target = new Sphere(new Vector3(1, 1, 1), 4);
+    expect(sphereAround([{x: 0, y: 0, z: 0, radius: 1}], [], target).isEmpty()).toBe(true);
   });
 });

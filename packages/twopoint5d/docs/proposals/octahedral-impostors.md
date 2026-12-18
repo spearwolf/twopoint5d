@@ -898,7 +898,8 @@ meshes, and the panel can bake again with other options.
   the count needs at the least distance — 5 000 palms 7 m apart reach out some 590 m — the density
   falls towards the rim, and the disc grows further where clearings take room.
 - **Near palms are meshes.** Where a texel of a sheet would cover more than 1.5 pixels, the page
-  hides the sprite (`Visible`) and draws the palm in an `InstancedMesh`. Both are lit by one
+  hides the sprite (`Visible`) and draws the palm as its model in a `FeatureMeshes`
+  (`feature-meshes.md` §1), whose mesh kind lists the sway of the sprite kind. Both are lit by one
   function, handed to `impostorLight({shade})`: three soft steps of light, warm to violet. Nearer
   than 6 radii a palm is a mesh whatever that rule gives.
 - **The budget of meshes**: at most 150 at a time, the nearest first, picked again when the camera

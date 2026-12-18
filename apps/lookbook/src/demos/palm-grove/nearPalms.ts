@@ -1,3 +1,5 @@
+import {Sphere} from 'three/webgpu';
+
 /**
  * The distance below which a texel of the sheet covers more than `zoom` device pixels: the square around
  * a palm of `radius` is sharp while it is no higher on the screen than 15/16 of `cellSize`. Never nearer
@@ -29,6 +31,23 @@ export interface PalmSphere {
   y: number;
   z: number;
   radius: number;
+}
+
+/**
+ * Sets `target` to the sphere around the palms of `spheres` that `indices` name — empty for none. The page
+ * gives it to the geometry of each mesh part, so three.js culls the near palms of each growth
+ * against the view.
+ */
+export function sphereAround(spheres: readonly PalmSphere[], indices: Iterable<number>, target: Sphere): Sphere {
+  target.makeEmpty();
+  const palm = new Sphere();
+  for (const index of indices) {
+    const {x, y, z, radius} = spheres[index]!;
+    palm.center.set(x, y, z);
+    palm.radius = radius;
+    target.union(palm);
+  }
+  return target;
 }
 
 /** how far the camera moves before the near palms are picked again, in metres */

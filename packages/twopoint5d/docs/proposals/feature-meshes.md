@@ -1,12 +1,12 @@
 # Proposal: feature meshes — the sprite features on models of one's own
 
-Status: **phase A, B implemented** — see the guide parts
+Status: **phase A, B, C implemented** — see the guide parts
 ["Features on models of your own: `FeatureMeshes`"](../sprites.md#features-on-models-of-your-own-featuremeshes),
 ["Waves: sway and scroller"](../sprites.md#waves-sway-and-scroller) and
 ["Dissolve"](../sprites.md#dissolve) in `docs/sprites.md`; held by the specs in `src/meshes/`,
 `src/sprites/features/InstanceScale.spec.ts`, `Wave.spec.ts` and `Dissolve.spec.ts` and by the browser test
-[`meshes-features.test.js`](../../../twopoint5d-testing/test/meshes-features.test.js). Open: phase C, the demo
-`palm-grove` on `FeatureMeshes`, phase D, the demo `gale-wood` (§8), and phase E, the agent package (§7).
+[`meshes-features.test.js`](../../../twopoint5d-testing/test/meshes-features.test.js). Phase C: the `Grove.ts` of `palm-grove` draws its near palms as one `FeatureMeshes` per growth.
+Open: phase D, the demo `gale-wood` (§8), and phase E, the agent package (§7).
 
 Where the build left the first draft, each stated now in the section named:
 
@@ -42,12 +42,12 @@ impostors. An impostor is one partner it pairs well with, through shared data ra
 code (§2.3), and the case that showed the need:
 
 A scene of twopoint5d draws its far things as sprites and impostors and its near things as models:
-the palms of `palm-grove` are impostors far off and `InstancedMesh`es near the camera. Everything a
+the palms of `palm-grove` are impostors far off and models near the camera. Everything a
 palm *does* — sway in the wind, hide where the other form takes over, fade in, flash when hit — has
-to look the same in both forms, or the hand-over shows. Today a feature runs on sprites only, so
-every such effect is written twice: once as a feature, once by hand on the material of the model,
-with its own attribute for the per-instance data and its own uniform. `Grove.ts` does exactly that
-for the sway (`PalmSway` and the `positionNode` of `#nearGrowth()`, sharing only `swayOffset()`).
+to look the same in both forms, or the hand-over shows. Without `FeatureMeshes` such an effect is
+written twice: once as a feature, once by hand on the material of the model, with its own attribute
+for the per-instance data and its own uniform. `palm-grove` lists its `PalmSway` in the sprite kind
+and in the mesh kind of its palms, so the sway is written once.
 
 `FeatureMeshes` closes the gap: **a feature is written once and runs on sprites and on models.**
 A model of one's own — a `BufferGeometry` from a `.glb` with its material — is drawn instanced, one
@@ -302,8 +302,9 @@ an impostor and is refused (§2.2).
 ### 4.4 Draw calls
 
 One draw call per part, and one per pass of three.js that draws it (a shadow map, if one is used).
-`palm-grove` today draws at most 3 × 3 mesh draw calls for its near palms; after phase C it draws
-the same.
+`palm-grove` draws at most 3 × 3 mesh draw calls for its near palms, none for a growth without near
+palms (three.js skips a draw of no instances), and culls them by a sphere around the near palms of
+each growth.
 
 ## 5. Module, ownership, refusals
 
@@ -351,9 +352,16 @@ the same.
 | --- | --- | --- |
 | **A** — the core | `defineMeshKind()`, `FeatureMeshes`, the derived material, the built-in placement, `InstanceScale`; `InstancePosition`, `Yaw`, `Visible`, `Tint`, `Fade`, `Flash` on meshes; the refusals of §5; guide section, catalog entry, specs, browser test | a model of three parts draws 1 000 instances in 3 draw calls under both renderers, and each listed feature looks the same on a model as on a sprite |
 | **B** — features for both | `wave({weight: 'height'})`, `Dissolve`; their guide sections and catalog entries | the browser test shows a sprite and a model swaying and dissolving alike |
-| **C** — `palm-grove` onto it | the mesh palms become a `FeatureMeshes` of a mesh kind with `PalmSway`; `swayOffset()`'s second wiring, the `feet` attribute and the matrix composition of `#handOver()` go | the demo looks as before, with the same draw counts, and the sway is one feature listed in both kinds |
+| **C** — `palm-grove` onto it | the near palms are a `FeatureMeshes` per growth of a mesh kind that lists the sprite kind's `PalmSway`; the hand-over writes one place into sprite and instance | the demo looks as with an `InstancedMesh` per part, with the same draw counts, and the sway is one feature listed in both kinds |
 | **D** — `gale-wood` | the demo of §8, its assets and their generators | the measures of §8.5 |
 | **E** — the agent package | the skill recipe of §10, `CAPABILITIES.md` through the catalog | §10 |
+
+Phase C was measured on 2026-12-18 against a reference build of the same page with an `InstancedMesh`
+per part: the four views of `palm-grove` (near, away, overdraw, high) draw 81, 92, 79 and 33 calls and
+283 356, 304 968, 279 386 and 28 288 triangles, with 54, 54, 54 and 0 palms as meshes, as the reference
+does, under WebGPU (Chromium) and WebGL 2 (Firefox) alike; their pictures differ from the reference's by
+at most 0.022 % of the frame (225 of 1 024 000 pixels), all of it in the animated bar at the top of the
+page.
 
 Every phase carries its own guide text and catalog entry; none waits for E. The guide and catalog
 grow in the same commit as the feature they describe.

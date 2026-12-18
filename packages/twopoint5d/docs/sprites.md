@@ -3239,6 +3239,9 @@ The instances are placed in the shader. three.js sees each part as the model at 
 frustum culling is off on every part, and the instances are no raycast targets: a part answers no
 ray at all. Every part holds its own GPU copy of the instance buffers and uploads the written
 instances into it: a model of three parts holds them three times and uploads them three times.
+A page that knows where its instances stand gives the geometry of each part
+(`meshes[i].geometry.boundingSphere`) a sphere around them and turns `frustumCulled` back on, as a
+patch of sprites does ([A forest in patches](#a-forest-in-patches)).
 
 ## Presets
 

@@ -1,6 +1,8 @@
 import {
   defineFeature,
+  defineMeshKind,
   defineSprite,
+  FeatureMeshes,
   FeatureSprites,
   FeatureSpritesMaterial,
   gridBase,
@@ -13,6 +15,9 @@ import {
   ImpostorView,
   impostorLight,
   InstancePosition,
+  InstanceScale,
+  type MeshInstanceOf,
+  type MeshKindApiOf,
   MeshOrder,
   type SpriteKindApiOf,
   type SpriteOf,
@@ -23,7 +28,6 @@ import {
   add,
   equirectUV,
   float,
-  instancedBufferAttribute,
   mix,
   mul,
   normalize,
@@ -48,16 +52,12 @@ import {
   FloatType,
   Fog,
   Group,
-  InstancedBufferAttribute,
-  InstancedMesh,
   type Material,
-  Matrix4,
   Mesh,
   MeshBasicNodeMaterial,
   type Node,
   type Object3D,
   PlaneGeometry,
-  Quaternion,
   RepeatWrapping,
   RGBAFormat,
   type Scene,
@@ -65,13 +65,12 @@ import {
   SphereGeometry,
   SRGBColorSpace,
   type Texture,
-  Vector2,
   Vector3,
   type WebGPURenderer,
 } from 'three/webgpu';
 import {type DrawAs, HULL_TEXELS, type HullImage, hullRowsOf, rectangleHulls, type SheetShape} from './diagnostics';
 import {GroundShade} from './GroundShade';
-import {NearPalms, type PalmSphere} from './nearPalms';
+import {NearPalms, type PalmSphere, sphereAround} from './nearPalms';
 import {COUNT_ONE, INK_LINES, INK_WEIGHTS, PalmInk} from './palmInks';
 import {inShadow, palmShade} from './palmShade';
 import {chunkPalms, type PalmPlace} from './scatter';
@@ -149,7 +148,11 @@ const GrovePalm = defineSprite({base: gridBase({columns: 1, rows: 8}), features:
  */
 const InkedPalm = defineSprite({base: gridBase({columns: 1, rows: 8}), features: [...PALM_FEATURES, PalmInk]});
 
+/** The model of the same palm, swayed by the same feature as its sprite. */
+const PalmMesh = defineMeshKind({features: [InstancePosition, Yaw, InstanceScale, PalmSway]});
+
 type GroveApi = SpriteKindApiOf<typeof GrovePalm>;
+type PalmMeshes = FeatureMeshes<MeshKindApiOf<typeof PalmMesh>>;
 type GrovePalmSprites = FeatureSprites<GroveApi>;
 
 /** What the sprites of the grove show: the picture, how often each pixel is shaded, the cut, or the weights of the three pictures. */
@@ -175,6 +178,8 @@ interface Planting {
   readonly looks: GrowthLook[];
   readonly chunks: Map<GrovePalmSprites, GrowthLook>;
   readonly palms: Palm[];
+  /** the mesh instance of each palm drawn as a mesh now, by its index in `places` */
+  readonly instances: Map<number, MeshInstanceOf<typeof PalmMesh>>;
 }
 
 export interface GroveAssets {
@@ -193,12 +198,15 @@ interface Palm {
   readonly sprite: SpriteOf<typeof GrovePalm>;
 }
 
-/** The mesh palms of one growth: an `InstancedMesh` per mesh of the palm, and the foot of each copy for the sway. */
-interface NearGrowth {
-  readonly meshes: InstancedMesh[];
-  readonly locals: Matrix4[];
-  readonly feet: InstancedBufferAttribute;
-}
+/** Puts a sprite or a model instance where `place` says: the same position, yaw and scale into both. */
+const stand = (
+  palm: {setPosition(x: number, y: number, z: number): void; yaw: number; scale: number},
+  {x, z, yaw, scale}: PalmPlace,
+): void => {
+  palm.setPosition(x, 0, z);
+  palm.yaw = yaw;
+  palm.scale = scale;
+};
 
 /** The far map reaches this far past the outermost palm, for its shadow under a low sun, in metres. */
 const rimOf = (places: readonly PalmPlace[]): number => Math.max(...places.map(({x, z}) => Math.hypot(x, z))) + SHADOW_REACH;
@@ -209,20 +217,18 @@ const hullsOf = (sheet: ImpostorSheet): Float32Array =>
 
 /**
  * The grove: the palms as impostors in chunks of one `FeatureSprites` per growth and square, the palms near
- * the camera as meshes, the dish they grow through, the sand with the shadows of `GroundShade`, the sky and
- * the haze. Everything is lit by `palmShade`. The palms are planted by {@link plant}, anew as often as the
+ * the camera as models in one `FeatureMeshes` per growth, the dish they grow through, the sand with the
+ * shadows of `GroundShade`, the sky and the haze. Everything is lit by `palmShade`. The palms are planted by {@link plant}, anew as often as the
  * page asks; the world stays.
  */
 export class Grove {
   /** the direction towards the sun, for every material lit by `palmShade` */
   readonly #sun = uniform(new Vector3(0, 1, 0));
-  /** `[time, strength]` of the sway, for the mesh palms; the sprites hold their own */
-  readonly #sway = uniform(new Vector2(0, 0));
   readonly #scene: Scene;
   readonly #group = new Group();
-  readonly #nearGrowths: NearGrowth[];
-  /** the material each mesh of the near palms is lit with, for when the overdraw view gives it back */
-  readonly #litMeshes = new Map<InstancedMesh, Material>();
+  readonly #nearGrowths: PalmMeshes[];
+  /** the material each part of the near palms is lit with, one per part, for when the overdraw view gives it back */
+  readonly #litParts = new Map<PalmMeshes, Material[]>();
   readonly #meshOverdraw: MeshBasicNodeMaterial;
   readonly #materials: Material[] = [];
   readonly #geometries: BufferGeometry[] = [];
@@ -249,12 +255,29 @@ export class Grove {
         depthTest: false,
         depthWrite: false,
         side: DoubleSide,
+        fog: false,
       }),
     );
-    this.#meshOverdraw.outputNode = COUNT_ONE;
+    // a source with its own outputNode is refused by FeatureMeshes, so the count goes in the colour
+    this.#meshOverdraw.colorNode = COUNT_ONE;
     // three draws a transparent material of both sides twice, one side at a time; once draws as many fragments
     this.#meshOverdraw.forceSinglePass = true;
-    this.#nearGrowths = palms.map((palm) => this.#nearGrowth(palm));
+    this.#nearGrowths = palms.map((palm) => {
+      const growth: PalmMeshes = new FeatureMeshes(PalmMesh, {parts: palm, capacity: MESH_LIMIT});
+      // one per part, in the order FeatureMeshes takes its parts in
+      const lit: Material[] = [];
+      palm.traverseVisible((part) => {
+        if (!(part instanceof Mesh)) return;
+        const source = part.material as Material & {map: Texture};
+        lit.push(this.#lit(source, source.map));
+      });
+      growth.setMaterials(lit);
+      // the page gives each part a sphere around the near palms in #handOver(); nothing is drawn before
+      for (const mesh of growth.meshes) mesh.frustumCulled = true;
+      this.#litParts.set(growth, lit);
+      this.#group.add(growth);
+      return growth;
+    });
 
     // --- the world: dish, sand, sky, haze --------------------------------------------------------------
     const dishMesh = dish.getObjectByName('dish') as Mesh<BufferGeometry, Material>;
@@ -320,6 +343,7 @@ export class Grove {
       looks: [],
       chunks: new Map(),
       palms: [],
+      instances: new Map(),
     };
     this.#planting = planting;
 
@@ -372,9 +396,7 @@ export class Grove {
       planting.chunks.set(chunk, look);
       for (const place of chunkPlaces) {
         const sprite = chunk.createSprite()!;
-        sprite.setPosition(place.x, 0, place.z);
-        sprite.yaw = place.yaw;
-        sprite.scale = place.scale;
+        stand(sprite, place);
         palmOf.set(place, {place, chunk, sprite});
       }
       chunk.update();
@@ -408,7 +430,9 @@ export class Grove {
       overdraw.dispose();
       rectangles.dispose();
     }
-    for (const {meshes} of this.#nearGrowths) for (const mesh of meshes) mesh.count = 0;
+    for (const [index, instance] of planting.instances) this.#nearGrowths[planting.places[index]!.growth]!.freeInstance(instance);
+    planting.instances.clear();
+    for (const palms of this.#nearGrowths) palms.update();
     this.#shade.uproot();
   }
 
@@ -482,7 +506,7 @@ export class Grove {
         weights: look.inked as unknown as FeatureSpritesMaterial<GroveApi>,
       }[view];
     }
-    for (const [mesh, lit] of this.#litMeshes) mesh.material = view === 'overdraw' ? this.#meshOverdraw : lit;
+    for (const [palms, lit] of this.#litParts) palms.setMaterials(view === 'overdraw' ? this.#meshOverdraw : lit);
     for (const object of this.#world) object.visible = view !== 'overdraw';
   }
 
@@ -520,38 +544,33 @@ export class Grove {
     this.#shade.follow(camera);
     this.#shade.render(renderer);
     for (const material of this.#spriteMaterials()) material.setUniform('palmSway', time, swayStrength);
-    this.#sway.value.set(time, swayStrength);
+    for (const palms of this.#nearGrowths) palms.setUniform('palmSway', time, swayStrength);
     if (this.#planting?.near.update(camera, reach)) this.#handOver(this.#planting);
   }
 
-  #handOver({near, palms}: Planting): void {
-    for (const index of near.entered) this.#show(palms[index]!, 0);
-    for (const index of near.left) this.#show(palms[index]!, 1);
+  #handOver({near, palms, places, spheres, instances}: Planting): void {
+    for (const index of near.left) {
+      this.#nearGrowths[places[index]!.growth]!.freeInstance(instances.get(index)!);
+      instances.delete(index);
+      this.#show(palms[index]!, 1);
+    }
+    for (const index of near.entered) {
+      const place = places[index]!;
+      // never undefined: NearPalms picks at most MESH_LIMIT palms in all, freed instances went first, and each
+      // growth holds MESH_LIMIT
+      const instance = this.#nearGrowths[place.growth]!.createInstance()!;
+      stand(instance, place);
+      instances.set(index, instance);
+      this.#show(palms[index]!, 0);
+    }
     for (const chunk of this.#dirtyChunks) chunk.update();
     this.#dirtyChunks.clear();
 
-    const counts = this.#nearGrowths.map(() => 0);
-    const at = new Matrix4();
-    const placed = new Matrix4();
-    const turn = new Quaternion();
-    const up = new Vector3(0, 1, 0);
-    const scale = new Vector3();
-    const foot = new Vector3();
-    for (const index of near.near) {
-      const {x, z, yaw, scale: size, growth} = palms[index]!.place;
-      const {meshes, locals, feet} = this.#nearGrowths[growth]!;
-      const k = counts[growth]!++;
-      at.compose(foot.set(x, 0, z), turn.setFromAxisAngle(up, yaw), scale.setScalar(size));
-      meshes.forEach((mesh, m) => mesh.setMatrixAt(k, placed.multiplyMatrices(at, locals[m]!)));
-      feet.setXYZ(k, x, 0, z);
-    }
-    this.#nearGrowths.forEach(({meshes, feet}, growth) => {
-      for (const mesh of meshes) {
-        mesh.count = counts[growth]!;
-        mesh.instanceMatrix.needsUpdate = true;
-        mesh.computeBoundingSphere();
-      }
-      feet.needsUpdate = true;
+    this.#nearGrowths.forEach((growth, g) => {
+      const indices = [...near.near].filter((index) => places[index]!.growth === g);
+      const sphere = sphereAround(spheres, indices, new Sphere());
+      for (const {geometry} of growth.meshes) (geometry.boundingSphere ??= new Sphere()).copy(sphere);
+      growth.update();
     });
   }
 
@@ -559,32 +578,6 @@ export class Grove {
     sprite.visible = visible;
     chunk.spritePool!.touchVO(sprite, 'visible');
     this.#dirtyChunks.add(chunk);
-  }
-
-  #nearGrowth(palm: Object3D): NearGrowth {
-    palm.updateWorldMatrix(true, true);
-    const toPalm = palm.matrixWorld.clone().invert();
-    const feet = new InstancedBufferAttribute(new Float32Array(MESH_LIMIT * 3), 3);
-    const foot = instancedBufferAttribute(feet) as unknown as Node<'vec3'>;
-    const meshes: InstancedMesh[] = [];
-    const locals: Matrix4[] = [];
-    palm.traverse((part) => {
-      if (!(part instanceof Mesh)) return;
-      const source = part.material as Material & {map: Texture; alphaTest: number};
-      const material = this.#lit(source, source.map);
-      // after the instance matrix: positionLocal is where the vertex stands in the grove
-      material.positionNode = add(
-        positionLocal,
-        swayOffset(sub(positionLocal.y, foot.y) as unknown as Node<'float'>, foot, this.#sway as unknown as Node<'vec2'>),
-      );
-      const mesh = new InstancedMesh(part.geometry, material, MESH_LIMIT);
-      mesh.count = 0;
-      meshes.push(mesh);
-      locals.push(toPalm.clone().multiply(part.matrixWorld));
-      this.#litMeshes.set(mesh, material);
-      this.#group.add(mesh);
-    });
-    return {meshes, locals, feet};
   }
 
   /** A material of the glb, lit by `palmShade`: its map times the vertex colour, alpha test and sides kept. */
@@ -611,10 +604,7 @@ export class Grove {
     this.uproot();
     this.#group.removeFromParent();
     this.#scene.fog = null;
-    for (const {meshes, feet} of this.#nearGrowths) {
-      for (const mesh of meshes) mesh.dispose();
-      feet.dispose();
-    }
+    for (const palms of this.#nearGrowths) palms.dispose();
     for (const material of this.#materials) material.dispose();
     for (const geometry of this.#geometries) geometry.dispose();
     this.#shade.dispose();
