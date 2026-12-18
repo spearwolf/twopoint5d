@@ -378,6 +378,31 @@ a local and a uv stage: `TextureColor` samples by the uv, which has to move alon
 The cut is measured on the untrimmed sprite, so on a trimmed frame the uv stage takes the margins
 out again.
 
+The mask of a frame is its alpha at two cells a pixel along its longer side, up to 64 cells, grown by a
+cell — half a pixel, as far as a linear filter reaches —, and along a side where a pixel spans more than
+two cells by as many as make half a pixel. The leaf of the browser test, 12 × 16 texels, takes 0.59 of its
+quad so; grown by a whole pixel at one cell a pixel, it took 0.69. The mask covers the part of the sprite a trimmed frame keeps, so the
+strip never reaches beyond it and the uv never samples a neighbour in the atlas. There is no far cut:
+ordinary sprites are usually small, and a strip of eight bands is cheap.
+
+**Measured on the plants of `swaying-grass`.** The 18 frames of `meadow.png`, baked with `alphaTest: 0.5`
+and drawn flat at four pixels a texel, with and without `FrameHull`, weighted by how often the meadow
+plants each and by its size. On 2026-12-18 under all four launchers of the browser tests:
+
+| | share of the quads |
+| --- | --- |
+| the strips, all plants | 0.557 |
+| the strips, plant by plant | 0.477 (`bluebell`) to 0.655 (`tuft-0`) |
+| the content itself | 0.364 |
+
+The bake takes 10 to 12 ms for the sheet of 128 × 256 from an `ImageBitmap`. 1 100 plants under a
+perspective camera as the demo has it, without the wind, at 512 × 512: of 136 813 lit pixels 61 differ in
+Firefox and WebKit and 886 to 898 in Chromium, nearly all colour for colour at the edges between texels,
+with about as many gained as lost; 6 to 8 pixels of a plant lie beyond every strip in Chromium, each on an
+edge the frame and its strip share, none in Firefox and WebKit. Flat and off the grid of the pixels the
+picture is the same to the pixel. The demo stays on `AtlasFrame`: its kind switches between four bases,
+and `wave({weight: 'top'})` weighs by the base uv, so its plants would bend at other heights once cut.
+
 ## 4. How it works
 
 ### 4.1 The bake

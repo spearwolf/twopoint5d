@@ -173,4 +173,34 @@ describe('tableFrame()', () => {
     expect(texelsRead(2.5)).toEqual([0, 10, 11, 12]);
     expect(texelsRead(1.5)).toEqual([0, 7, 8, 9]);
   });
+
+  /** The frame a feature answers out of a table of 64 × 1 that holds `entries` entries, and where it samples the table. */
+  const frameOf = (feature: typeof TableFrame, frameIndex: number, entries = 16) => {
+    const uvs: Node<'vec2'>[] = [];
+    const frame = feature.frame!({
+      ...stubShaderContext(),
+      attribute: <T extends string>(name: string) => uniform(name === 'frameIndex' ? frameIndex : 0) as unknown as Node<T>,
+      sample: (_name, uv) => {
+        uvs.push(uv);
+        return vec4(entries, 0, 0, 0) as unknown as Node<'vec4'>;
+      },
+      textureSize: () => vec2(64, 1) as unknown as Node<'vec2'>,
+    });
+    return {frame, uvs};
+  };
+
+  test('hands on the entry it reads the frame from, held to the table', () => {
+    const entryOf = (frameIndex: number) => evaluateNode(frameOf(TableFrame, frameIndex).frame.entry!);
+    expect(entryOf(2.5)).toBe(3);
+    expect(entryOf(7)).toBe(7);
+    expect(entryOf(99)).toBe(15);
+    expect(entryOf(-4)).toBe(0);
+  });
+
+  test('with views the entry is the one of the view the camera sees, the one the frame is read from', () => {
+    const {frame, uvs} = frameOf(tableFrame({views: 8}), 1);
+    expect(nodesOf(frame.entry!).has(cameraPosition)).toBe(true);
+    // the three texels of the frame are read at 1 + 3 · entry, the header at 0
+    expect(uvs.filter((uv) => nodesOf(uv).has(frame.entry!))).toHaveLength(3);
+  });
 });

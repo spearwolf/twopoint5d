@@ -72,8 +72,9 @@ const viewOf = (
  * `tableFrame()` is {@link TableFrame}.
  *
  * The frame slot reads the header of the table and the three texels of the frame — tex coords, diagonal
- * flip, trim margins — so turned and trimmed frames draw as `AtlasFrame` draws them. Until the table has an
- * image the sprite shows the whole color map.
+ * flip, trim margins — so turned and trimmed frames draw as `AtlasFrame` draws them, and hands on the entry
+ * of the table it read them from as `entry`, for `FrameHull`. Until the table has an image the sprite shows
+ * the whole color map.
  *
  * `tableFrame({views: n})` requires `instancePosition` and `yaw`: the `n` views of a frame are `n`
  * consecutive entries of the table, view 0 first, so that frame `f` seen in view `v` is entry `f · n + v`.
@@ -126,19 +127,26 @@ export function tableFrame(options?: TableFrameOptions): SpriteFeature<TableFram
         }
         // an entry outside the table shows its first or its last frame; with views this covers only a
         // table of fewer entries than views
-        const entry = clamp(index, float(0), lastEntry).toInt();
-        const first = add(mul(entry, TEXELS_PER_FRAME), 1).toInt();
+        const entry = clamp(index, float(0), lastEntry);
+        const first = add(mul(entry.toInt(), TEXELS_PER_FRAME), 1).toInt();
 
         return {
           texCoords: lookup(first),
           flipDiagonal: lookup(add(first, 1).toInt()).z,
           trim: lookup(add(first, 2).toInt()),
+          entry,
         };
       },
     });
     features.set(key, feature);
   }
   return feature;
+}
+
+/** Whether `feature` is `TableFrame` or another form of `tableFrame()`. @internal */
+export function isTableFrame(feature: SpriteFeature): boolean {
+  for (const form of features.values()) if (form === feature) return true;
+  return false;
 }
 
 /** The plain frame out of a frame table, without views: `tableFrame()`. */

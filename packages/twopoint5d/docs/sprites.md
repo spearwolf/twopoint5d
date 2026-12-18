@@ -44,10 +44,10 @@ emission: emissionSource(frame, ctx.color) ─▶ emission stages ─▶ the emi
 | `frame` | 0 or 1 | `AtlasFrame`, `AnimatedFrames`, `TableFrame`, `tableFrame()`, `ImpostorView`; `ImpostorLightView` (passes) |
 | `frameStage` | any, by `order` | `Flip`, `ImpostorHull`, `ImpostorSurface`; `ImpostorLightView` (passes) |
 | trim shift | built in, runs when the frame has trim margins | — |
-| `local` | any, by `order` | `Anchor`, `NineSlice`, `ImpostorHull`, `QuadSize`, `ImpostorScale`, `Shear`, `Rotation` |
+| `local` | any, by `order` | `Anchor`, `NineSlice`, `ImpostorHull`, `FrameHull`, `QuadSize`, `ImpostorScale`, `Shear`, `Rotation` |
 | `placement` | exactly 1 | `FlatPlacement`, `GroundPlacement`, `flatPlacement()`, `BillboardPlacement`, `AxisBillboardPlacement`, `axisBillboardPlacement()`, `SegmentPlacement`, `segmentPlacement()`, `ImpostorPlacement`; `LightFacingPlacement`, `MirroredBillboardPlacement` (passes) |
 | `mesh` | any, by `order` | `wave()`, `Visible`; `PlanarShadow`, `MirrorAtPlane` (passes) |
-| `uv` | any, by `order` | `NineSlice` |
+| `uv` | any, by `order` | `NineSlice`, `FrameHull` |
 | `colorSource` | 0 or 1; without one the sprite is flat grey | `TextureColor`, `RepeatingTextureColor`, `ImpostorColor` |
 | `color` | any, by `order` | `PaletteSwap`, `paletteSwap()`, `Tint`, `ImpostorLight`, `impostorLight()`, `Fade`, `Flash`, `ShadowMask`, `Darken` (passes) |
 | `emissionSource` | 0 or 1; without one the sprite gives off no light | — |
@@ -222,6 +222,7 @@ flags.dispose();
 | `AtlasFrame` | `texCoords`, `texFlipDiagonal`, `texTrim` (static), word `texCoords` for all three | `s`, `t`, `u`, `v`, `texFlipDiagonal`, `trimLeft` … `trimBottom`, `setTexCoords()`, `setTexTrim()`, `setFrame()`, `setPreparedFrame()` | frame | all 0 |
 | `AnimatedFrames` | `anim` (static): `animId`, `animOffset`; uniform `time` (shared); texture `animsMap` | `animId`, `animOffset` | frame | 0, 0 |
 | `TableFrame`, `tableFrame(options)` | `frameIndex` (static); texture `frameTable` | `frameIndex` | frame | 0 |
+| `FrameHull` | — (texture `frameHulls`; needs `TableFrame` or `tableFrame()`; base `gridBase({columns: 1, rows: 8})`) | — | local, `Slice`; uv, `Slice` | — |
 | `Flip` | `flip` (static) | `flipX`, `flipY`, `setFlip()` | frame stage, `Flip` | unflipped, 0, 0 |
 | `TextureColor` | — (texture `colorMap`) | — | color source | — |
 | `RepeatingTextureColor` | — (texture `colorMap`; requires `InstancePosition`, `SegmentEnd`, `QuadSize`) | — | color source | — |
@@ -811,6 +812,79 @@ export function frame(time: number) {
   the front view, whatever the yaw.
 - The camera is the one that renders: a `ShadowPass` and a `ReflectionPass` show the view the camera
   sees, as the games of the genre do. A frame stage runs after the view is picked.
+
+### Cut to the content: `FrameHull`
+
+Most of the quad around a blade of grass, a reed or a flower is empty, and every pixel of it runs the
+fragment shader for nothing — thousands of times over in a meadow the camera stands in. `FrameHull` cuts
+each sprite to the content of its frame: the quad becomes a strip of eight bands one above the other, each
+about as wide as the content of the frame is there. The picture stays the same.
+
+```ts check
+import {
+  axisBillboardPlacement,
+  bakeFrameHulls,
+  defineSprite,
+  FeatureSprites,
+  FrameHull,
+  FrameTable,
+  gridBase,
+  InstancePosition,
+  QuadSize,
+  TableFrame,
+  type TextureAtlas,
+  TextureColor,
+} from '@spearwolf/twopoint5d';
+import type {Texture} from 'three/webgpu';
+
+declare const atlas: TextureAtlas; // meadow.json
+declare const colorMap: Texture; // meadow.png, nearest
+declare const image: ImageBitmap; // meadow.png, decoded
+
+const Plant = defineSprite({
+  base: gridBase({columns: 1, rows: 8}),
+  features: [InstancePosition, axisBillboardPlacement(), QuadSize, TableFrame, FrameHull, TextureColor],
+});
+
+const plants = FrameTable.fromAtlas(atlas);
+// both textures are the caller's: dispose them with the sprites
+const frameTable = plants.bakeDataTexture();
+const frameHulls = bakeFrameHulls(plants, image, {alphaTest: 0.5});
+const meadow = new FeatureSprites(Plant, {capacity: 1000, textures: {colorMap, frameTable, frameHulls}, alphaTest: 0.5});
+
+const reed = meadow.createSprite()!;
+reed.setSize(1.1, 5.6);
+reed.frameIndex = plants.indexOf('reed-0');
+```
+
+- **The bake.** `bakeFrameHulls(table, image)` reads the alpha of the image the frames of the table were cut
+  from — an image, a bitmap or a canvas at its measures, or its pixels as `getImageData()` answers them —
+  and answers a texture with one cut per entry of the table, frames times views for `tableFrame({views})`.
+  A pixel counts as content from an alpha of 1/255 on, every pixel the default alpha test draws; hand in
+  the `alphaTest` of the material where it cuts away more. The bake runs once, at load: about 11 ms in the
+  browser for the 18 plants of the lookbook's `swaying-grass`. A new table needs a new bake. An image
+  smaller than the atlas its frames lie in is refused.
+- **What it saves.** The content is grown by half a texel, as far as a linear filter reaches, and the strip
+  follows it. The strips of the plants of `swaying-grass` take 0.56 of their quads, counted as often and as
+  large as the meadow shows them, from 0.48 to 0.66 plant by plant, where the plants themselves take 0.36.
+  A frame its content fills saves little; one without content draws nothing.
+- **Every frame alike.** A turned frame, a trimmed one — the strip lies within the part the packer kept —,
+  a frame `Flip` mirrors, and blended sprites with `transparent: true`: the strip draws no pixel twice.
+- **The kind.** `FrameHull` sits on `gridBase({columns: 1, rows: 8})` beside `TableFrame` or a form of
+  `tableFrame()`; `defineSprite()` refuses another base and a kind without a frame table, naming the fix.
+  It moves the lines of the base before `QuadSize` scales the sprite, and the uv along with them, so
+  `Anchor`, `Shear`, `Rotation` and the `baseArgs` work as on the quad. Without the texture the sprite is
+  the full quad.
+- **It costs vertices.** A sprite is 18 vertices and 16 triangles in place of 4 and 2: worth it where the
+  sprites cover many pixels and much of their quads is empty.
+- A mesh stage of your own that bends the sprite moves the lines between the bands, which lie where the
+  content is, not evenly: `wave({weight: 'top'})` weighs by the `uv` of the base and bends a cut plant at
+  other heights than a whole one; `wave({weight: 'uniform'})` fits.
+- A table of more entries than the device takes rows of a texture fails at the upload: 2048 on every
+  WebGL 2 device.
+
+An impostor is cut to the same strip, to what its three pictures show (see "Impostors: a 3D object as a
+sprite").
 
 ### Flip
 
@@ -3079,9 +3153,11 @@ The fields, and the rules `defineFeature()` and `defineSprite()` hold them to:
   `NearestFilter` for `magFilter` or `minFilter`; a texture whose image a loader fills in later is
   judged when `touchTexture()` re-reads it. A name no feature declares is passed over.
 - **`frame`** — the frame slot, at most one feature per kind: answers `texCoords`, and optionally
-  `flipDiagonal`, `trim`, `mirror` and `impostor`, read by both pipelines. `impostor` carries, for a
+  `flipDiagonal`, `trim`, `mirror`, `impostor` and `entry`, read by both pipelines. `impostor` carries, for a
   sprite that shows an object from every side, the pictures it is blended from and the quad they are
-  drawn on; of the built-in frame features `ImpostorView` answers it.
+  drawn on; of the built-in frame features `ImpostorView` answers it. `entry` is the entry of the frame
+  table the frame was read from, for a stage that reads more of it, as `FrameHull` reads its cut;
+  `TableFrame` and `tableFrame()` answer it.
 - **`frameStage`** — a stage `{order, transform(frame, ctx)}` on the frame, after the frame slot —
   or the defaults, without a frame feature — and before anything reads it. It answers a whole
   frame: one with no business with `flipDiagonal`, `trim` or `impostor` passes them on, `{...frame,

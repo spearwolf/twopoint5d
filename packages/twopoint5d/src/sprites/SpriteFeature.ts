@@ -24,6 +24,12 @@ export interface SpriteFrameNodes {
    * an object from every side. Default: none, the sprite shows the one frame of `texCoords`.
    */
   readonly impostor?: ImpostorFrameNodes;
+  /**
+   * The entry of the frame table the frame was read from — with views, `frame · views + view` —, for a
+   * stage that reads more of that entry: `FrameHull` reads its cut. `TableFrame` and `tableFrame()` answer
+   * it. Default: none.
+   */
+  readonly entry?: Node<'float'>;
 }
 
 /**
@@ -243,8 +249,8 @@ export function defineFeature<Api extends object = object>(feature: SpriteFeatur
 
 /**
  * The order bands of the local stages; the gaps take stages of your own. `Slice` moves the grid lines of
- * the base — the inner ones of a nine-slice, those of an impostor to its cut —, in the unit quad before
- * `Scale`.
+ * the base — the inner ones of a nine-slice, those of an impostor or of a frame to its cut —, in the unit
+ * quad before `Scale`.
  */
 export const LocalOrder = Object.freeze({Anchor: 100, Flip: 150, Slice: 175, Scale: 200, Shear: 300, Rotate: 400} as const);
 
@@ -256,7 +262,10 @@ export const LocalOrder = Object.freeze({Anchor: 100, Flip: 150, Slice: 175, Sca
  */
 export const FrameOrder = Object.freeze({Flip: 100, Hull: 200, Surface: 300} as const);
 
-/** The order bands of the uv stages. `Slice` moves the inner grid lines of a nine-slice. */
+/**
+ * The order bands of the uv stages. `Slice` moves the grid lines of the uv — the inner ones of a nine-slice,
+ * those of a frame to its cut.
+ */
 export const UvOrder = Object.freeze({Slice: 100} as const);
 
 /**
