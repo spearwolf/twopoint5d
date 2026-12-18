@@ -80,14 +80,24 @@ async function render() {
   runBlender('blender_folk.py');
 }
 
-/** Every frame of the folk is in the cache, 256 × 384 with an alpha channel. */
+/**
+ * Every frame of the folk is in the cache, 256 × 384 with an alpha channel and something drawn on it,
+ * and `folk.json` beside them names the cover line the peek leans past.
+ */
 async function checkFolk() {
   for (const file of FOLK_FRAMES) {
     const name = path.relative(CACHE, file);
     check(fs.existsSync(file), `blender_folk.py rendered ${name}`);
-    const {width, height, hasAlpha} = await sharp(file).metadata();
+    const image = sharp(file);
+    const {width, height, hasAlpha} = await image.metadata();
     check(width === 256 && height === 384 && hasAlpha, `${name} is 256 × 384 with alpha, not ${width} × ${height}`);
+    const {channels} = await image.stats();
+    check((channels[3]?.max ?? 0) > 0, `${name} is not blank`);
   }
+  const meta = path.join(CACHE, 'folk', 'folk.json');
+  check(fs.existsSync(meta), 'blender_folk.py wrote folk/folk.json');
+  const {coverU} = JSON.parse(fs.readFileSync(meta, 'utf8'));
+  check(typeof coverU === 'number' && coverU > 0 && coverU < 1, `folk.json has a cover line within the frame, not ${coverU}`);
 }
 
 /**

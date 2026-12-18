@@ -12,12 +12,14 @@ only those, for a look while the figure is worked on.
 
 - `peek` 0–7: the figure stands hidden beside cover that is not rendered, the cover lying on the
   image left of a vertical line `COVER_X` metres right of the ground point (`coverU` in `folk.json`,
-  as a share of the width); frame 0 stands wholly left of the line, then the fingers of
-  its left hand creep round the edge and the head follows, until in frame 7 head, eyes and that hand
-  are out on the right of the line. It leans to image +x, which is the figure's own left, as it faces
-  the camera; a page that wants the other side mirrors the sprite. Played forwards and back, it leans
-  out and hides again.
-- `blink` 0–3: the pose of `peek` 7, the eyes open, half shut, shut, half shut; `blink` 0 is `peek` 7.
+  as a share of the width); frame 0 stands upright, arms at rest, wholly left of the line. Then the
+  whole upper body leans out, hinged at the hips over knees that give a little, the head in line with
+  the spine; from about frame 4 the leading hand comes up and takes hold of the edge, and in frame 7
+  head, eyes, a shoulder and that hand are out on the right of the line, the head cocked a little back,
+  curious. It leans to image +x, which is the figure's own left, as it faces the camera; a page that
+  wants the other side mirrors the sprite. Played forwards and back, it leans out and hides again.
+- `blink` 0–3: the pose of `peek` 7; a dark lid comes down over each eye — open, half shut, shut, half
+  shut. `blink` 0 is `peek` 7.
 - `hide` 0: squatting low with the cape pulled shut round it, a bundle of leaves: only the head and
   the eyes look out over the collar.
 
@@ -27,8 +29,9 @@ point is, and a ramp turns that into three soft steps of the paint — a violet 
 warm light —, times the brush strokes of the skin; a warm rim from the back right lies on the
 silhouette, computed from the normal, so it needs no second light. The view transform is Standard, so
 the ramp's colours land in the frame as they are written. Eevee renders the same pose to the same
-pixels on every run on one machine, and the PNGs carry no date, so the bytes agree too; the only random
-numbers are the seeded ones that place the leaves of the cape.
+pixels on one machine — now and then one pixel of one frame differs by one level, the GPU's rounding —,
+and the PNGs carry no date, so the bytes agree as far as the pixels do; the only random numbers are the
+seeded ones that place the leaves of the cape.
 
 The camera is orthographic, straight from the front, `ORTHO` metres high; the ground point under the
 figure lands at `ANCHOR_U` of the frame width from its left edge and `ANCHOR_V` of its height from its
@@ -402,17 +405,26 @@ def ring(count, width, depth, z, back=1.0):
 
 def build_head(parent):
     """A long, narrow diamond 0.276 m high: eight facets above a belt at 0.11 m, eight below, its top
-    leaning a little back; two huge blank eyes on the front facets, which a blink flattens."""
+    leaning a little back; two huge blank eyes on the front facets. Each eye has a lid: a dark shell a
+    little larger than the eye, half a sphere, that lies round the back of the eye while it is open and
+    swings down over its front to shut it. Eye and lid sit in one squashed joint, so the lid turns on
+    the eye's own surface."""
     head_h = 0.276
     belt = ring(8, 0.07, 0.05, 0.11, back=1.15)
     bm = rings_solid([belt], apex_top=(0, 0.014, head_h), apex_bottom=(0, -0.004, 0.0))
     mesh_object('head', bm, 'skin', parent)
-    eyes = {}
+    lids = []
     for side, sx in (('l', 1), ('r', -1)):
         pivot = joint(f'eye_{side}', parent, (sx * 0.033, -0.038, 0.122), rotation=(0, 0, sx * 24))
-        ball('eye', pivot, (0, 0, 0), 0.032, scale=(1.0, 0.42, 1.06), name=f'eye_{side}')
-        eyes[side] = pivot
-    return eyes
+        pivot.scale = (1.0, 0.42, 1.06)
+        ball('eye', pivot, (0, 0, 0), 0.032, name=f'eye_{side}')
+        lid = joint(f'lid_{side}', pivot, (0, 0, 0))
+        bm = bmesh.new()
+        bmesh.ops.create_uvsphere(bm, u_segments=32, v_segments=16, radius=0.0345)
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < -1e-6], context='VERTS')
+        mesh_object(f'lid_{side}', bm, 'joint', lid, smooth=True)
+        lids.append(lid)
+    return lids
 
 
 def build_hand(parent, name):
@@ -481,9 +493,9 @@ def build_folk(root):
     cape = rig['cape'] = joint('cape', chest, (0, 0, 0.03))
     rig['wrap'] = build_cape(cape, rng)
     neck = rig['neck'] = joint('neck', chest, (0, 0, 0.05))
-    rig['neck_stick'] = stick('skin', neck, (0, 0, 0.065), 0.075, 0.0085, 0.01, name='neck')
+    stick('skin', neck, (0, 0, 0.065), 0.075, 0.0085, 0.01, name='neck')
     head = rig['head'] = joint('head', neck, (0, 0, 0.06))
-    rig['eyes'] = build_head(head)
+    rig['lids'] = build_head(head)
 
     for side, sx in (('l', 1), ('r', -1)):
         shoulder = rig[f'shoulder_{side}'] = joint(f'shoulder_{side}', chest, (sx * 0.05, 0, 0.0))
@@ -522,7 +534,6 @@ def stand(rig):
     """The rest pose: upright, arms hanging a little out, fingers loose, eyes open."""
     for name in ('hips', 'spine', 'chest', 'cape', 'neck', 'head'):
         rig[name].rotation_euler = (0, 0, 0)
-    stretch(rig, 0.0)
     rig['hips'].location = (0, 0, HIPS_Z)
     rig['cape'].scale = (1, 1, 1)
     for obj in rig['wrap']:
@@ -536,14 +547,14 @@ def stand(rig):
         rig[f'hip_{side}'].rotation_euler = degrees(0, -sx * 2.5, 0)
         rig[f'knee_{side}'].rotation_euler = (0, 0, 0)
         rig[f'ankle_{side}'].rotation_euler = degrees(0, sx * 2.5, 0)
-    blink(rig, 1.0)
+    blink(rig, -90)
 
 
-def blink(rig, open_):
-    """`open_` 1 is wide open, 0 shut: the eye flattens towards a line a little below its middle."""
-    for pivot in rig['eyes'].values():
-        pivot.scale = (1, 1, max(0.06, open_))
-        pivot.location.z = 0.122 - 0.008 * (1 - open_)
+def blink(rig, lid):
+    """Turns both lids about the eye's horizontal axis by `lid` degrees: at -90 the shell lies behind the
+    eye, which is open; at 0 it covers the upper half; at 95 the front of the eye is shut."""
+    for joint_ in rig['lids']:
+        joint_.rotation_euler = (math.radians(lid), 0, 0)
 
 
 def reach(upper, lower, target, pole, lengths):
@@ -582,52 +593,48 @@ def level(joint_, turn=0.0, frame=None, share=1.0):
     joint_.rotation_euler = joint_.rotation_euler.to_quaternion().slerp(local, share).to_euler('XYZ')
 
 
-def stretch(rig, extra):
-    """Draws the neck out by `extra` metres, as a puppet maker swaps in a longer neck between frames."""
-    rig['head'].location.z = 0.06 + extra
-    rig['neck_stick'].location.z = 0.065 + extra
-    rig['neck_stick'].scale.z = (0.075 + extra) / 0.075
-
-
 def peek(rig, t):
-    """The lean out from behind the cover at `t` (0 hidden … 1 out): the hand first, then the head.
+    """The lean out from behind the cover at `t` (0 hidden … 1 out). The whole upper body leans, hinged
+    at the hips over knees that give a little, the head in line with the spine and at the end cocked a
+    little back the other way, curious; from about frame 4 the leading hand comes up and takes hold of
+    the edge of the cover. The arms hang at rest until then.
 
     A positive turn about y leans a joint's top towards image +x."""
     stand(rig)
-    hand = smoothstep(0.0, 0.55, t)
-    lean = smoothstep(0.15, 1.0, t)
-    # the hips slide towards the edge and the body bends over them a little; most of the way out is
-    # the long neck, stretching sideways — the shoulders stay behind the cover
-    tilt = (2 * lean, 8 * lean, 6 * lean)  # hips, spine, chest
+    lean = smoothstep(0.1, 1.0, t)
+    grip = smoothstep(0.45, 0.95, t)
+    tilt = (18 * lean, 14 * lean, 10 * lean)  # hips, spine, chest
     body = sum(tilt)
-    rig['hips'].location.x = 0.03 * lean
+    rig['hips'].location = (0.04 * lean, 0, HIPS_Z - 0.02 * lean)
     rig['hips'].rotation_euler = degrees(0, tilt[0], 0)
     rig['spine'].rotation_euler = degrees(0, tilt[1], 0)
     rig['chest'].rotation_euler = degrees(0, tilt[2], 0)
-    rig['cape'].rotation_euler = degrees(0, -0.5 * body, 0)
-    rig['neck'].rotation_euler = degrees(0, 26 * lean, 0)
-    stretch(rig, 0.035 * lean)
-    # the head cocks a little further and turns back towards the camera: curious, not stiff
-    rig['head'].rotation_euler = degrees(0, 4 * lean, -8 * lean)
-    # the legs stay planted: they lean back against the slide of the hips, the right foot lifts a little
+    # the cape swings part of the way back towards the plumb line: it is cloth
+    rig['cape'].rotation_euler = degrees(0, -0.45 * body, 0)
+    rig['neck'].rotation_euler = degrees(0, -2 * lean, 0)
+    rig['head'].rotation_euler = degrees(0, -8 * grip, -6 * grip)
+    # the feet stay where they stood; as the hips sink the knees bend forwards
     for side, sx in (('l', 1), ('r', -1)):
-        lift = 0.02 * lean if side == 'r' else 0.0
-        reach(rig[f'hip_{side}'], rig[f'knee_{side}'], (sx * 0.042, 0.01 * lean if lift else 0, 0.012 + lift),
-              (0, -1, 0), (THIGH, SHIN))
+        reach(rig[f'hip_{side}'], rig[f'knee_{side}'], (sx * 0.042, 0, 0.012), (0, -1, 0), (THIGH, SHIN))
         level(rig[f'ankle_{side}'])
-    # the left hand (image right) creeps round the edge of the cover below the head, its elbow kept
-    # behind the cover, so what shows is a hand holding on to the edge
-    reach(rig['shoulder_l'], rig['elbow_l'], (COVER_X - 0.07 + 0.078 * hand, -0.04, 0.42 + 0.05 * hand),
-          (-0.5, 0.5, -0.7), (0.165, 0.157))
-    # the hand points up and leans onto the edge, palm to the camera, its three fingers spread in the
-    # picture and curled a little back: a hand that reads at a glance. Its local -z is where the
-    # fingers point; turned half round x, its local x stays the image x
-    level(rig['wrist_l'], frame=Matrix.Rotation(math.radians(-16), 3, 'Y') @ Matrix.Rotation(math.pi, 3, 'X'),
-          share=hand)
+    # both arms hang plumb from the leaning shoulders, the elbows a little bent ...
+    bpy.context.view_layer.update()
+    arms = (0.165, 0.157)
+    for side, sx in (('l', 1), ('r', -1)):
+        shoulder = rig[f'shoulder_{side}'].matrix_world.translation
+        rest = shoulder + Vector((sx * 0.03, -0.02, -0.31))
+        target = rest
+        if side == 'l':
+            # ... until the leading hand rises and takes hold of the edge of the cover beside the head
+            hold = Vector((COVER_X + 0.035, -0.04, 0.6))
+            target = rest.lerp(hold, grip)
+        reach(rig[f'shoulder_{side}'], rig[f'elbow_{side}'], target, (sx * 0.3, 1, -0.4), arms)
+    # the hand holds the edge: fingers pointing back across the edge to image -x, spread up and down,
+    # curling away round the cover. Its local -z is where the fingers point, -y where they curl
+    holding = Matrix(((0, 0, 1), (0, -1, 0), (1, 0, 0))).transposed()
+    level(rig['wrist_l'], frame=holding, share=grip)
     for knuckle in rig['fingers_l']:
-        knuckle.rotation_euler.x = math.radians(-12 - 26 * hand)
-    # the right arm hangs straight down from the leaning shoulder, out of sight behind the cover
-    rig['shoulder_r'].rotation_euler = degrees(-4, 9 - body, 0)
+        knuckle.rotation_euler.x = math.radians(-12 - 48 * grip)
 
 
 def hide(rig):
@@ -657,7 +664,7 @@ def pose(rig, anim, frame):
         peek(rig, frame / (ANIMATIONS['peek'] - 1))
     elif anim == 'blink':
         peek(rig, 1.0)
-        blink(rig, (1.0, 0.45, 0.0, 0.45)[frame])
+        blink(rig, (-90, 0, 95, 0)[frame])
     else:
         hide(rig)
 
@@ -672,6 +679,10 @@ def main():
     add_light()
     add_camera(scene)
     rig = build_folk(joint('folk', None, (0, 0, 0)))
+    names = [f'{anim}-{frame:02d}' for anim, count in ANIMATIONS.items() for frame in range(count)]
+    unknown = sorted(set(ONLY or []) - set(names))
+    if unknown:
+        sys.exit(f'no such frames: {", ".join(unknown)}; the frames are {", ".join(names)}')
     frames = []
     for anim, count in ANIMATIONS.items():
         for frame in range(count):
@@ -683,12 +694,14 @@ def main():
             scene.render.filepath = os.path.join(OUT, f'{name}.png')
             bpy.ops.render.render(write_still=True)
             frames.append(name)
+    print(f'rendered {len(frames)} frames')
+    if ONLY:
+        return  # a look at some frames leaves folk.json as the last full run wrote it
     width = ORTHO * WIDTH / HEIGHT
     with open(os.path.join(OUT, 'folk.json'), 'w') as file:
         json.dump({'width': WIDTH, 'height': HEIGHT, 'metresHigh': ORTHO, 'anchorU': ANCHOR_U,
                    'anchorV': ANCHOR_V, 'coverU': round(ANCHOR_U + COVER_X / width, 4), 'frames': frames},
                   file, indent=2)
-    print(f'rendered {len(frames)} frames')
 
 
 main()
