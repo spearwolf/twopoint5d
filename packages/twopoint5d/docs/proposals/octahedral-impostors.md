@@ -804,17 +804,26 @@ meshes, and the panel can bake again with other options.
   to 0.46 s at 256 under WebGPU, measured there alone (Chromium on the development machine), one palm
   per frame behind the status line.
 - **Shadows without stacking.** Overlapping transparent shadows add up to black in a dense grove.
-  The page draws `ImpostorShadowPass` from above into two maps of one channel with `MaxEquation`
-  blending, and the sand reads them. One `FeatureSprites` per growth, over the whole grove and
-  shown only to those cameras, draws every palm into both, mesh or sprite, and the dish adds its
-  mesh flattened along the sun. The **far map**, 2048² over the whole grove with mipmaps (0.6 m a
-  texel for 5 000 palms, 5.6 MB), is drawn only when the sun moves. The **near map**, 2048² over 64 m
-  around the camera (3 cm a texel) with four samples a pixel and no mipmaps (WebGL 2 leaves the
-  mipmaps of a multisampled target empty), follows the camera on its texel grid, so that it does not
-  swim, and is drawn again each time the camera has moved 4 m and when the sun moves; 4 MB and 16 MB
-  of samples. The sand reads the near map where it covers and fades into the far map over the outer
-  quarter of its half, from 22 m to 30 m off its middle. A single map of 8192² (85 MB), the first
-  build, still broke into stairs of 15 to 20 pixels at the feet of a camera on a phone.
+  The page draws `ImpostorShadowPass` from above into three maps of one channel, each 2048², with
+  `MaxEquation` blending, and the sand reads them. One `FeatureSprites` per growth, over the whole
+  grove and shown only to those cameras, draws every palm into all three, mesh or sprite, and the dish
+  adds its mesh flattened along the sun.
+  - The **far map** over the whole grove (0.61 m a texel for 5 000 palms), with mipmaps, drawn only
+    when the sun moves: 5.6 MB.
+  - The **middle map** over 384 m around the camera (19 cm a texel), with mipmaps, drawn again each
+    time the camera has moved 16 m: 5.6 MB. While the near map is as wide as it or wider, it is
+    neither read nor drawn.
+  - The **near map** around the camera with four samples a pixel and no mipmaps (WebGL 2 leaves the
+    mipmaps of a multisampled target empty): 64 m wide near the sand (3 cm a texel), and as wide as
+    twice the next power of two at or above the camera's height, so that a camera 120 m up sees
+    12.5 cm texels below it and not the far map; drawn again each time the camera has moved an eighth of
+    its half, and when its size steps: 4.2 MB and 16.8 MB of samples.
+  - 32 MB in all. The near and the middle map follow the camera on their texel grid, so that they do
+    not swim. The sand reads the near map, fading into the middle map, fading into the far map, each
+    over the outer quarter of the inner map's half, so that every rim lies on the outer map alone.
+  - Before: a single map of 8192² (85 MB) still broke into stairs of 15 to 20 pixels at the feet of a
+    camera on a phone, and two maps (near and far) left the far map's 0.61 m texels wherever the near
+    map did not reach — from above, nearly everywhere.
 - **Wind**: a small sway of the crowns as a mesh stage of the page. The shadows stay still.
 - **Stage**: `Stage2D` with a `CameraProjection` in a `StageRenderer`, `OrbitControls` kept above
   the sand, a flight at the start that any input ends, and under `prefers-reduced-motion` neither

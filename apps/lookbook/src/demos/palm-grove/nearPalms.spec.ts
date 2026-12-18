@@ -49,16 +49,16 @@ describe('NearPalms', () => {
     const near = new NearPalms(
       [
         {x: 10, y: 5, z: 0, radius: 1},
-        {x: -11.6, y: 5, z: 0, radius: 1},
+        {x: -10.6, y: 5, z: 0, radius: 1},
       ],
       150,
     );
     near.update({x: 1, y: 5, z: 0}, 10);
     expect([...near.near]).toEqual([0]);
-    // 10.5 m off: within 1.1 times the reach it stays, and the other palm, 10.1 m off, does not come
+    // 10.5 m off: within 1.1 times the reach it stays; the other palm, 10.1 m off, beyond the reach, does not come
     expect(near.update({x: -0.5, y: 5, z: 0}, 10)).toBe(false);
     expect([...near.near]).toEqual([0]);
-    // 12 m off: it goes
+    // 12 m off it goes, and the other, 8.6 m off, comes
     near.update({x: -2, y: 5, z: 0}, 10);
     expect([...near.near]).toEqual([1]);
   });

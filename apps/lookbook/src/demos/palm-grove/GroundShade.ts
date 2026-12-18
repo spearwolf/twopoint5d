@@ -5,7 +5,7 @@ import {
   ImpostorSpriteKind,
   type SpriteKindApiOf,
 } from '@spearwolf/twopoint5d';
-import {abs, max, mix, smoothstep, sub, texture, uniform} from 'three/tsl';
+import {abs, max, mix, mul, smoothstep, sub, texture, uniform} from 'three/tsl';
 import {
   type BufferGeometry,
   Color,
@@ -45,56 +45,95 @@ const blendByMax = <M extends Material>(material: M): M =>
     blendDstAlpha: OneFactor,
   });
 
-/** texels along each side of either map */
+/** texels along each side of every map */
 const MAP_SIZE = 2048;
 
-/** half the side of the near map, in metres: 3 cm a texel */
+/** the least half of the side of the near map, in metres: 3 cm a texel */
 const NEAR_HALF = 32;
 
-/** how far the camera moves before the near map follows it and is drawn again, in metres */
-const NEAR_REDRAW = 4;
+/** half the side of the middle map, in metres: 19 cm a texel */
+const MIDDLE_HALF = 192;
 
-/** One map of the shadows: a square of ground seen from straight above, 1 in shadow and 0 in the sun. */
+/** how far the camera moves before the middle map follows it and is drawn again, in metres */
+const MIDDLE_REDRAW = 16;
+
+/**
+ * One map of the shadows: a square of ground seen from straight above, 1 in shadow and 0 in the sun, that
+ * may follow the camera and change its size.
+ */
 class ShadeMap {
   readonly target: RenderTarget;
   readonly camera: OrthographicCamera;
   /** the middle of the square on the ground, for the shader */
   readonly center = uniform(new Vector2());
-  readonly half: number;
+  /** half its side, for the shader */
+  readonly halfSide = uniform(1);
   dirty = true;
+  #at: Vector2 | undefined;
 
   constructor(half: number, samples: number) {
-    this.half = half;
     this.target = new RenderTarget(MAP_SIZE, MAP_SIZE, {
       format: RedFormat,
       type: UnsignedByteType,
       depthBuffer: false,
       samples,
       // a multisampled target gets no mipmaps: WebGL 2 leaves them empty after the resolve. The near map
-      // that takes the samples is seen magnified, and hands over to the far map before it shrinks much
+      // that takes the samples is seen magnified, and hands over to the middle map before it shrinks much
       generateMipmaps: samples === 0,
       minFilter: samples === 0 ? LinearMipmapLinearFilter : LinearFilter,
     });
     // straight down, +x to the right and -z up: the texture is the ground as a map
-    this.camera = new OrthographicCamera(-half, half, half, -half, 0, 200);
+    this.camera = new OrthographicCamera(-1, 1, 1, -1, 0, 200);
     this.camera.up.set(0, 0, -1);
-    this.placeAt(0, 0);
+    this.#resize(half);
+    this.#placeAt(0, 0);
   }
 
-  placeAt(x: number, z: number): void {
+  get half(): number {
+    return this.halfSide.value;
+  }
+
+  /**
+   * Moves the map to `x`, `z` on its texel grid, so that it does not swim, once the camera has gone `redraw`
+   * metres from where it was drawn; at once for another `half`.
+   */
+  follow(x: number, z: number, half: number, redraw: number): void {
+    if (half !== this.half) {
+      this.#resize(half);
+      this.#at = undefined;
+    }
+    const texel = (2 * half) / MAP_SIZE;
+    const at = new Vector2(Math.round(x / texel) * texel, Math.round(z / texel) * texel);
+    if (this.#at !== undefined && at.distanceTo(this.#at) < redraw) return;
+    this.#at = at;
+    this.#placeAt(at.x, at.y);
+  }
+
+  /** the map at `xz`, a world position on the ground; v of the texture runs along +z, as the camera's down */
+  read(xz: Node<'vec2'>): Node<'float'> {
+    const uv = sub(xz, this.center).div(mul(this.halfSide, 2)).add(0.5);
+    return texture(this.target.texture, uv).r as unknown as Node<'float'>;
+  }
+
+  /** 1 inside the map, falling to 0 over the outer quarter of its half, from 0.7 to 0.95 of it */
+  weight(xz: Node<'vec2'>): Node<'float'> {
+    const off = abs(sub(xz, this.center));
+    return sub(1, smoothstep(mul(this.halfSide, 0.7), mul(this.halfSide, 0.95), max(off.x, off.y))) as unknown as Node<'float'>;
+  }
+
+  #resize(half: number): void {
+    this.halfSide.value = half;
+    Object.assign(this.camera, {left: -half, right: half, top: half, bottom: -half});
+    this.camera.updateProjectionMatrix();
+    this.dirty = true;
+  }
+
+  #placeAt(x: number, z: number): void {
     this.center.value.set(x, z);
     this.camera.position.set(x, 100, z);
     this.camera.lookAt(x, 0, z);
     this.camera.updateMatrixWorld();
     this.dirty = true;
-  }
-
-  /** the map at `xz`, a world position on the ground; v of the texture runs along +z, as the camera's down */
-  read(xz: Node<'vec2'>): Node<'float'> {
-    const uv = sub(xz, this.center)
-      .div(2 * this.half)
-      .add(0.5);
-    return texture(this.target.texture, uv).r as unknown as Node<'float'>;
   }
 }
 
@@ -108,23 +147,34 @@ export interface GroundShadeOptions {
 }
 
 /**
- * Where the shadows of the grove lie on the sand, in two maps seen from straight above: a far one over the
- * whole grove, drawn when the sun moves, and a near one of 64 m around the camera, 3 cm a texel with four
- * samples a pixel, which follows the camera on its texel grid, so that it does not swim, and is drawn again
- * each time the camera has moved 4 m. `ImpostorShadowPass` draws every palm into both, whether the palm is
- * drawn as a mesh or as a sprite, so its shadow never changes at the hand-over; the dish adds its mesh,
- * flattened onto the ground along the sun. Shadows that overlap blend by the larger value and do not darken
- * each other.
+ * Where the shadows of the grove lie on the sand, in three maps seen from straight above, each 2048²:
+ *
+ * - the far map over the whole grove, with mipmaps, drawn when the sun moves;
+ * - the middle map of 384 m around the camera, 19 cm a texel, with mipmaps, drawn again each time the camera
+ *   has moved 16 m;
+ * - the near map around the camera with four samples a pixel, 64 m wide on the ground and as wide as the
+ *   next power of two above the height of the camera, so that a camera high up sees it sharp as well;
+ *   drawn again each time the camera has moved an eighth of its half, and when it changes its size.
+ *
+ * The near and the middle map follow the camera on their texel grid, so that they do not swim. The sand
+ * reads the near map, fading into the middle map, fading into the far map. `ImpostorShadowPass` draws every
+ * palm into all three, whether the palm is drawn as a mesh or as a sprite, so its shadow never changes at
+ * the hand-over; the dish adds its mesh, flattened onto the ground along the sun. Shadows that overlap blend
+ * by the larger value and do not darken each other.
  */
 export class GroundShade {
   readonly #scene = new Scene();
   readonly #far: ShadeMap;
+  readonly #middle = new ShadeMap(MIDDLE_HALF, 0);
   readonly #near = new ShadeMap(NEAR_HALF, 4);
+  /** 1 while the middle map is wider than the near map, 0 once the near map covers it */
+  readonly #middleInUse = uniform(1);
+  readonly #extent: number;
   readonly #shadows: FeatureSprites<SpriteKindApiOf<typeof ImpostorSpriteKind>>[];
   readonly #dish: Mesh<BufferGeometry, MeshBasicNodeMaterial>;
-  #nearAt: Vector2 | undefined;
 
   constructor({sheets, places, dish, extent}: GroundShadeOptions) {
+    this.#extent = extent;
     this.#far = new ShadeMap(extent, 0);
 
     // one mesh per growth over the whole grove; its sprites are hidden, only their shadow is drawn
@@ -156,16 +206,15 @@ export class GroundShade {
   }
 
   /**
-   * How deep in shadow the ground is at `xz`, a world position on the ground: 0 in the sun, 1 in shadow. The
-   * near map where it covers, fading into the far map over the outer quarter of its half.
+   * How deep in shadow the ground is at `xz`, a world position on the ground: 0 in the sun, 1 in shadow. Each
+   * map fades into the next one out inside its own square, so that every rim lies on the outer map alone.
    */
   shadeAt(xz: Node<'vec2'>): Node<'float'> {
-    const off = abs(sub(xz, this.#near.center));
-    const near = sub(1, smoothstep(NEAR_HALF * 0.7, NEAR_HALF * 0.95, max(off.x, off.y)));
-    return mix(this.#far.read(xz), this.#near.read(xz), near) as unknown as Node<'float'>;
+    const middle = mix(this.#far.read(xz), this.#middle.read(xz), mul(this.#middle.weight(xz), this.#middleInUse));
+    return mix(middle, this.#near.read(xz), this.#near.weight(xz)) as unknown as Node<'float'>;
   }
 
-  /** Points the shadows away from `towardsSun`, a unit vector to the sun; both maps are drawn again. */
+  /** Points the shadows away from `towardsSun`, a unit vector to the sun; every map is drawn again. */
   setSun(towardsSun: Vector3): void {
     for (const shadows of this.#shadows) {
       shadows.setUniform('shadowLight', towardsSun.x, towardsSun.y, towardsSun.z, 0);
@@ -177,26 +226,28 @@ export class GroundShade {
     );
     this.#dish.matrixWorldNeedsUpdate = true;
     this.#far.dirty = true;
+    this.#middle.dirty = true;
     this.#near.dirty = true;
   }
 
-  /** Moves the near map to the camera, on its texel grid, once the camera has gone 4 m from where it was drawn. */
+  /** Moves the near and the middle map along with the camera, and sizes the near map by its height. */
   follow(camera: Vector3): void {
-    const texel = (2 * NEAR_HALF) / MAP_SIZE;
-    const at = new Vector2(Math.round(camera.x / texel) * texel, Math.round(camera.z / texel) * texel);
-    if (this.#nearAt !== undefined && at.distanceTo(this.#nearAt) < NEAR_REDRAW) return;
-    this.#nearAt = at;
-    this.#near.placeAt(at.x, at.y);
+    const half = Math.min(2 ** Math.ceil(Math.log2(Math.max(NEAR_HALF, camera.y))), this.#extent);
+    this.#near.follow(camera.x, camera.z, half, half / 8);
+    this.#middle.follow(camera.x, camera.z, MIDDLE_HALF, MIDDLE_REDRAW);
+    this.#middleInUse.value = half < MIDDLE_HALF ? 1 : 0;
   }
 
   /** Draws the maps whose sun or place changed since they were drawn last. */
   render(renderer: WebGPURenderer): void {
-    if (!this.#far.dirty && !this.#near.dirty) return;
+    // a middle map the near map covers is not read, and drawn only once it is read again
+    const maps = this.#middleInUse.value === 1 ? [this.#far, this.#middle, this.#near] : [this.#far, this.#near];
+    if (!maps.some((map) => map.dirty)) return;
     const target = renderer.getRenderTarget();
     const clearColor = renderer.getClearColor(new Color());
     const clearAlpha = renderer.getClearAlpha();
     renderer.setClearColor(0x000000, 0);
-    for (const map of [this.#far, this.#near]) {
+    for (const map of maps) {
       if (!map.dirty) continue;
       map.dirty = false;
       renderer.setRenderTarget(map.target);
@@ -210,7 +261,6 @@ export class GroundShade {
   dispose(): void {
     for (const shadows of this.#shadows) shadows.dispose();
     this.#dish.material.dispose();
-    this.#far.target.dispose();
-    this.#near.target.dispose();
+    for (const map of [this.#far, this.#middle, this.#near]) map.target.dispose();
   }
 }
