@@ -206,7 +206,9 @@ function trunkOf(tree: Object3D): Trunk {
   const x = low.reduce((sum, p) => sum + p.x, 0) / low.length;
   const z = low.reduce((sum, p) => sum + p.z, 0) / low.length;
   const radius = low.reduce((sum, p) => sum + Math.hypot(p.x - x, p.z - z), 0) / low.length;
-  const height = Math.max(...points.filter((p) => Math.hypot(p.x - x, p.z - z) < 2 * radius).map(({y}) => y));
+  // a loop, not Math.max(...): a dense bark would pass more arguments than a call takes
+  let height = 0;
+  for (const p of points) if (Math.hypot(p.x - x, p.z - z) < 2 * radius && p.y > height) height = p.y;
   return {x, z, radius, height};
 }
 
@@ -235,6 +237,9 @@ export class Forest {
   /** the places to plant once the forest of now has dissolved out */
   #pending: readonly TreePlace[] | undefined;
   #towardsSun = new Vector3(0, 1, 0);
+  /** the trunks of the trees drawn as models now, built when the hand-over changes them, not when read */
+  #nearTrunks: readonly Trunk[] = [];
+  #trunksVersion = 0;
 
   constructor(scene: Scene, {trees, ground, sky}: ForestAssets) {
     this.#scene = scene;
@@ -313,7 +318,10 @@ export class Forest {
     if (this.#sheets.length === 0) throw new Error('Forest: replant() needs the sheets of a plant() first');
     this.#pending = places;
     const planting = this.#planting;
-    if (planting === undefined) {
+    const ungrown = planting?.phase !== undefined && !planting.phase.leaving && planting.phase.start === undefined;
+    if (planting === undefined || ungrown) {
+      // nothing has grown in yet, so there is nothing to dissolve out first
+      this.#uproot();
       this.#pending = undefined;
       this.#build(places);
     } else if (!planting.phase?.leaving) {
@@ -338,14 +346,27 @@ export class Forest {
 
   /** the trunks of the trees drawn as models now, as upright cylinders where they stand */
   get trunks(): readonly Trunk[] {
-    const planting = this.#planting;
-    if (planting === undefined) return [];
-    return [...planting.near.near].map((index) => {
-      const {x, z, yaw, scale, species} = planting.places[index]!;
+    return this.#nearTrunks;
+  }
+
+  /**
+   * Counts up each time {@link trunks} changes — a hand-over, a planting, an uproot —, so that a reader
+   * every frame moves what follows the trunks only when this differs from the count it saw last.
+   */
+  get trunksVersion(): number {
+    return this.#trunksVersion;
+  }
+
+  /** Builds {@link trunks} anew from the near trees of `planting`, none for no planting. */
+  #placeTrunks(planting: Planting | undefined): void {
+    const axis = new Vector3();
+    this.#nearTrunks = [...(planting?.near.near ?? [])].map((index) => {
+      const {x, z, yaw, scale, species} = planting!.places[index]!;
       const trunk = this.#trunks[species]!;
-      const axis = new Vector3(trunk.x, 0, trunk.z).applyAxisAngle(UP, yaw).multiplyScalar(scale);
+      axis.set(trunk.x, 0, trunk.z).applyAxisAngle(UP, yaw).multiplyScalar(scale);
       return {x: x + axis.x, z: z + axis.z, radius: trunk.radius * scale, height: trunk.height * scale};
     });
+    this.#trunksVersion++;
   }
 
   /**
@@ -494,6 +515,7 @@ export class Forest {
     for (const [index, instance] of planting.instances) this.#nearTrees[planting.places[index]!.species]!.freeInstance(instance);
     planting.instances.clear();
     for (const meshes of this.#nearTrees) meshes.update();
+    this.#placeTrunks(undefined);
   }
 
   #handOver({near, trees, places, spheres, instances, dissolve}: Planting): void {
@@ -517,6 +539,7 @@ export class Forest {
       const sphere = sphereAround(spheres, indices, new Sphere());
       for (const {geometry} of meshes.meshes) (geometry.boundingSphere ??= new Sphere()).copy(sphere);
     });
+    this.#placeTrunks(this.#planting);
   }
 
   #show({chunk, sprite}: Tree, visible: 0 | 1): void {

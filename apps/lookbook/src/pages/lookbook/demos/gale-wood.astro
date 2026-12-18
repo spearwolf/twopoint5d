@@ -91,11 +91,11 @@ import {description, title} from './_gale-wood.json';
   import {getFullscreenCanvas} from '~demos/utils/fullscreenCanvas';
 
   /** how many trees the wood has */
-  const TREES = 4000;
+  const TREES = 6000;
   /** the least distance between two trees */
-  const MIN_DISTANCE = 6;
+  const MIN_DISTANCE = 4.5;
   /** the open ground the camera starts in */
-  const CLEARING = {x: 0, z: 0, r: 16};
+  const CLEARING = {x: 0, z: 0, r: 12};
   /** the golden hour: the sun low, from the south-west of the clearing */
   const SUN_ELEVATION = MathUtils.degToRad(14);
   const SUN_AZIMUTH = MathUtils.degToRad(-35);
@@ -216,8 +216,8 @@ import {description, title} from './_gale-wood.json';
       // goes on from there. The camera modes of a fuller panel take the place of these controls.
       const controls = new OrbitControls(camera, canvas);
       parts.onDispose(() => controls.dispose());
-      controls.target.set(CLEARING.x, 3.2, CLEARING.z);
-      camera.position.set(CLEARING.x + 11, 2.4, CLEARING.z + 7);
+      controls.target.set(CLEARING.x, 4.2, CLEARING.z);
+      camera.position.set(CLEARING.x + 7, 2.2, CLEARING.z + 5);
       controls.minDistance = 3;
       controls.maxDistance = 500;
       // a little above the horizon, to look up into the crowns; the floor below keeps the camera out of the ground
