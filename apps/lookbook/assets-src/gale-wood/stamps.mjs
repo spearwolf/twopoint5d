@@ -24,7 +24,7 @@ const MIN_AREA = 400;
 /** How thin a bridge of spatter between two strokes may be, in pixels of the sheet, to be cut. */
 const BRIDGE = 4;
 
-const smoothstep = (/** @type {number} */ a, /** @type {number} */ b, /** @type {number} */ v) => {
+export const smoothstep = (/** @type {number} */ a, /** @type {number} */ b, /** @type {number} */ v) => {
   const t = clamp01((v - a) / (b - a));
   return t * t * (3 - 2 * t);
 };

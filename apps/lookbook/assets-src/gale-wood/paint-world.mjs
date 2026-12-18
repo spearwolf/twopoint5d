@@ -6,7 +6,7 @@ import sharp from 'sharp';
 import {Img} from '../lib/image.mjs';
 import {ASSETS_SRC} from '../lib/output.mjs';
 import {pack} from '../lib/pack.mjs';
-import {clamp01} from '../palm-grove/paint.mjs';
+import {smoothstep} from './stamps.mjs';
 
 /** @typedef {import('./paint.mjs').Picture} Picture */
 /** @typedef {import('../lib/pack.mjs').PackInput} PackInput */
@@ -44,11 +44,6 @@ const MARGIN = 2;
 const OPAQUE = 250;
 /** The share of a plant's height, from its lowest pixel up, whose paint says where its foot is. */
 const FOOT_BAND = 0.1;
-
-const smoothstep = (/** @type {number} */ a, /** @type {number} */ b, /** @type {number} */ v) => {
-  const t = clamp01((v - a) / (b - a));
-  return t * t * (3 - 2 * t);
-};
 
 /**
  * The mean colour of the rows `y0` to `y1` (exclusive) of an RGB picture.

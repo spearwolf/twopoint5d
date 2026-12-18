@@ -46,16 +46,17 @@ function blender() {
 }
 
 /**
- * Runs one of the Blender scripts on the cache.
- * @param {string} script
+ * Runs a Blender script headless, with the cache directory as its one argument; gale-wood runs its
+ * scripts through it too.
+ * @param {string} script the path of the script
+ * @param {string} cache
  */
-function runBlender(script) {
+export function runBlender(script, cache) {
   // without --python-exit-code Blender answers 0 for a script that threw
-  const run = spawnSync(
-    blender(),
-    ['-b', '--factory-startup', '--python-exit-code', '1', '--python', path.join(HERE, script), '--', CACHE],
-    {encoding: 'utf8', maxBuffer: 64 * 1024 * 1024},
-  );
+  const run = spawnSync(blender(), ['-b', '--factory-startup', '--python-exit-code', '1', '--python', script, '--', cache], {
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  });
   if (run.status !== 0)
     throw new Error(`blender failed (${run.status}):\n${run.stdout.slice(-2000)}\n${run.stderr.slice(-2000)}`);
 }
@@ -68,8 +69,8 @@ async function render() {
   fs.writeFileSync(path.join(CACHE, 'dish.webp'), await paintDish());
   fs.writeFileSync(path.join(CACHE, 'sand.webp'), await paintSand());
   fs.writeFileSync(path.join(CACHE, 'sky.webp'), await paintSky());
-  runBlender('blender_palms.py');
-  runBlender('blender_dish.py');
+  runBlender(path.join(HERE, 'blender_palms.py'), CACHE);
+  runBlender(path.join(HERE, 'blender_dish.py'), CACHE);
 }
 
 /**

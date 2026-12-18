@@ -4,7 +4,6 @@
 // frames of its animations into the cache; `paint-world.mjs` lays the painted sky around the horizon and
 // cuts the plants and the leaves free. The generator packs the atlases and checks every output. README.md
 // documents the files.
-import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
@@ -12,7 +11,7 @@ import {texturePackerHash} from '../lib/formats.mjs';
 import {Img} from '../lib/image.mjs';
 import {ASSETS_SRC, check} from '../lib/output.mjs';
 import {pack} from '../lib/pack.mjs';
-import {closes, edges} from '../palm-grove/generate.mjs';
+import {closes, edges, runBlender} from '../palm-grove/generate.mjs';
 import {paintBark, paintFolkSkin, paintGround, paintLeaves, SPECIES} from './paint.mjs';
 import {bleed, boxOf, makeSky, packLeaves, packPlants} from './paint-world.mjs';
 
@@ -50,8 +49,10 @@ const FOLK_NAMES = Object.entries(FOLK).flatMap(([anim, count]) =>
 );
 const FOLK_FRAMES = FOLK_NAMES.map((name) => path.join(CACHE, 'folk', `${name}.png`));
 const PLANT_NAMES = ['grass-0', 'grass-1', 'grass-2', 'flower-0', 'flower-1', 'flower-2', 'flower-3', 'lantern-0', 'lantern-1'];
-/** How many leaves the particles get, at least and at most. */
-const LEAF_COUNT = [8, 12];
+/** How many leaves the particles get: the page draws twelve frames, nine leaves and then three blossoms (`Leaves.ts`). */
+const LEAF_COUNT = 12;
+/** The cover line of the folk as a share of the frame, which the page writes down as `COVER_LINE` in `Folk.ts`. */
+const COVER_U = 0.5818;
 
 /**
  * @param {Picture} picture
@@ -88,34 +89,14 @@ function seamlessWebp({width, height, data}) {
     .toBuffer();
 }
 
-function blender() {
-  const which = spawnSync('which', ['blender'], {encoding: 'utf8'});
-  return which.status === 0 ? which.stdout.trim() : '/usr/bin/blender';
-}
-
-/**
- * Runs one of the Blender scripts on the cache.
- * @param {string} script
- */
-function runBlender(script) {
-  // without --python-exit-code Blender answers 0 for a script that threw
-  const run = spawnSync(
-    blender(),
-    ['-b', '--factory-startup', '--python-exit-code', '1', '--python', path.join(HERE, script), '--', CACHE],
-    {encoding: 'utf8', maxBuffer: 64 * 1024 * 1024},
-  );
-  if (run.status !== 0)
-    throw new Error(`blender failed (${run.status}):\n${run.stdout.slice(-2000)}\n${run.stderr.slice(-2000)}`);
-}
-
 async function render() {
   fs.rmSync(CACHE, {recursive: true, force: true});
   fs.mkdirSync(CACHE, {recursive: true});
   fs.writeFileSync(path.join(CACHE, 'bark.webp'), await webp(paintBark(), false));
   fs.writeFileSync(path.join(CACHE, 'leaves.webp'), await webp(paintLeaves(), true));
   fs.writeFileSync(path.join(CACHE, 'folk-skin.webp'), await webp(paintFolkSkin(), false));
-  runBlender('blender_trees.py');
-  runBlender('blender_folk.py');
+  runBlender(path.join(HERE, 'blender_trees.py'), CACHE);
+  runBlender(path.join(HERE, 'blender_folk.py'), CACHE);
 }
 
 /**
@@ -135,7 +116,10 @@ async function checkFolk() {
   const meta = path.join(CACHE, 'folk', 'folk.json');
   check(fs.existsSync(meta), 'blender_folk.py wrote folk/folk.json');
   const {coverU} = JSON.parse(fs.readFileSync(meta, 'utf8'));
-  check(typeof coverU === 'number' && coverU > 0 && coverU < 1, `folk.json has a cover line within the frame, not ${coverU}`);
+  check(
+    typeof coverU === 'number' && Math.abs(coverU - COVER_U) < 1e-4,
+    `folk.json has the cover line ${COVER_U} the page knows, not ${coverU}`,
+  );
 }
 
 /**
@@ -356,7 +340,7 @@ export async function generate(out, opts = {}) {
   checkFeet(plants);
   const leaves = await packLeaves();
   const count = leaves.frames.length;
-  check(count >= LEAF_COUNT[0] && count <= LEAF_COUNT[1], `leaves.webp has ${LEAF_COUNT.join(' to ')} leaves, not ${count}`);
+  check(count === LEAF_COUNT, `leaves.webp has ${LEAF_COUNT} leaves, not ${count}`);
   checkAtlas(
     leaves,
     'leaves.webp',
