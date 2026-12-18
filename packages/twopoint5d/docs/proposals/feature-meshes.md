@@ -442,8 +442,18 @@ proposal of its own.
   it.
 - Every asset has its generator under `apps/lookbook/assets-src/` and its output committed under
   `apps/lookbook/public/assets/gale-wood/`, documented in `apps/lookbook/assets-src/README.md`.
-  Models come from Blender, painted textures and the sprites of the folk from the local image
-  pipeline, through the asset skills.
+  Who holds the brush, by surface (agreed 2026-12-18):
+  - **Blender** builds every shape — the trees, the firs and the folk — from seeded `bpy` scripts, as
+    `blender_palms.py` does. The folk are a model whose frames Blender renders, as the figures of
+    `emissive-maze`, so that the frames of their animation agree with each other.
+  - **ComfyUI** paints, as curated sources under `assets-src/gale-wood/raw/` with a `source.json` each;
+    no generator calls it. It paints brush stamps — bristle strokes and smears of acrylic in a few
+    widths — and the single motifs: blossoms, lantern flowers, leaves, the sky, the paint of the folk.
+  - **Code** paints the surfaces that tile — bark, ground, the swatches of the crowns — with the brush
+    of `palm-grove/paint.mjs`, dabbing the stamps of ComfyUI instead of its synthetic bristles, so the
+    tiles close by construction; it cuts the motifs free, cleans their alpha edges and packs the atlases.
+  - As in `palm-grove`, no texture carries the sun: the golden light, the violet shade and the soft
+    steps are the light function of the demo, so a tree looks the same as a model and as an impostor.
 
 ## 9. Tests
 
