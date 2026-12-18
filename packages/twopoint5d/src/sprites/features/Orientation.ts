@@ -43,7 +43,7 @@ const orientationScratch: [qx: number, qy: number, qz: number, qw: number] = [0,
 /**
  * The orientation of a sprite as a unit quaternion — any tilt, where `Yaw` turns about +Y alone.
  * Data alone: a placement of `flatPlacement({orientation: 'quaternion'})` reads it, every other
- * placement leaves it be.
+ * placement leaves it be; a mesh kind refuses it, naming `Yaw`.
  */
 export const Orientation = defineFeature<OrientationApi>({
   name: 'orientation',

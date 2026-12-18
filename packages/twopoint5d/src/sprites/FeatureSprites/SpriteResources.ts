@@ -285,14 +285,15 @@ export class SpriteResources {
   }
 
   /**
-   * The uniform `name`, for a stage; throws in the words of `where` for a name no feature declares.
-   * Keeps answering it once disposed: the uniforms outlive `dispose()`.
+   * The uniform `name`, for a stage; throws in the words of `where` for a name no feature declares,
+   * naming the `holders` of the features. Keeps answering it once disposed: the uniforms outlive
+   * `dispose()`.
    */
-  uniform(name: string, where: string): SpriteUniformNode {
+  uniform(name: string, where: string, holders = 'these sprites'): SpriteUniformNode {
     // an own entry only: a name such as "constructor" is no uniform
     const node = Object.hasOwn(this.uniforms, name) ? this.uniforms[name] : undefined;
     if (node == null)
-      throw new Error(`${where} reads the uniform ${describeValue(name)}, which no feature of these sprites declares`);
+      throw new Error(`${where} reads the uniform ${describeValue(name)}, which no feature of ${holders} declares`);
     return node;
   }
 

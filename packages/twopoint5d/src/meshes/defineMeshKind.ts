@@ -31,7 +31,9 @@ export type MeshKindApiOf<K> = K extends MeshKind<infer Api> ? Api : never;
 
 const WHERE = 'defineMeshKind';
 
-const QUAD_REASON = 'a mesh has no frame, no quad space and no colour source';
+const QUAD_REASON =
+  'a mesh has no frame, no quad space and no colour source; leave the feature out of the mesh kind, or draw it with defineSprite()';
+const EMISSION_REASON = 'a mesh kind has no emission yet; leave the feature out of the mesh kind';
 
 /**
  * The slots of a feature that a mesh kind refuses, with the reason; the order is the one the refusals
@@ -54,9 +56,17 @@ const REFUSED_REASONS: Readonly<Record<(typeof MESH_REFUSED_SLOTS)[number], stri
   local: QUAD_REASON,
   uv: QUAD_REASON,
   colorSource: QUAD_REASON,
-  placement: 'its placement is built in: the position of an instance moves the whole model',
-  emissionSource: 'a mesh kind has no emission yet',
-  emission: 'a mesh kind has no emission yet',
+  placement:
+    'its placement is built in: the position of an instance moves the whole model; leave the feature out — InstancePosition, Yaw and InstanceScale place a model',
+  emissionSource: EMISSION_REASON,
+  emission: EMISSION_REASON,
+};
+
+// data features whose placement a mesh kind does not have, by name, with the fix: listed, they would do
+// nothing without a word, since the built-in placement reads InstancePosition, Yaw and InstanceScale alone
+const UNREAD_DATA: Readonly<Record<string, string>> = {
+  orientation: 'take Yaw, which turns a model about +Y',
+  segmentEnd: 'a model has no segment; leave the feature out of the mesh kind',
 };
 
 // every kind defineMeshKind() hands out; a copy, or an object of the same shape, ran none of the checks
@@ -78,8 +88,10 @@ export function checkMeshKind(kind: unknown, where: string): asserts kind is Mes
  * quad. Checks, in this order, and throws naming the features involved: the options — an object with
  * an iterable of features —, the merge as `defineSprite()` does it (every feature on its own, names,
  * `requires`, pipeline, declarations, attributes, layout), the slots a mesh refuses — `frame`,
- * `frameStage`, `local`, `uv`, `colorSource`, `placement` and the two emission slots —, `InstancePosition`
- * — and last the `checkKind` of every feature, which sees a kind whose `base` is `undefined`.
+ * `frameStage`, `local`, `uv`, `colorSource`, `placement` and the two emission slots — and the data
+ * features no placement of a mesh kind reads — `Orientation`, naming `Yaw`, and `SegmentEnd` —, feature by
+ * feature, then `InstancePosition` — and last the `checkKind` of every feature, which sees a kind whose
+ * `base` is `undefined`.
  */
 export function defineMeshKind<const F extends readonly SpriteFeature[]>(options: {
   readonly features: F;
@@ -91,7 +103,10 @@ export function defineMeshKind<const F extends readonly SpriteFeature[]>(options
     throw new TypeError(`${WHERE}: features is a list of features, got ${describeValue(options.features)}`);
   }
   const features: readonly SpriteFeature[] = Object.freeze([...options.features]);
-  const {description, usageAliases, pipeline} = mergeFeatures(features, undefined, WHERE);
+  const {description, usageAliases, pipeline} = mergeFeatures(features, undefined, WHERE, undefined, {
+    kind: 'mesh kind',
+    instance: 'instance',
+  });
 
   for (const feature of features) {
     for (const slot of MESH_REFUSED_SLOTS) {
@@ -100,6 +115,11 @@ export function defineMeshKind<const F extends readonly SpriteFeature[]>(options
           `${WHERE}: feature ${describeValue(feature.name)} fills the ${slot} slot, which a mesh kind does not take — ${REFUSED_REASONS[slot]}`,
         );
       }
+    }
+    if (Object.hasOwn(UNREAD_DATA, feature.name)) {
+      throw new Error(
+        `${WHERE}: feature ${describeValue(feature.name)} is data the built-in placement of a mesh kind does not read — ${UNREAD_DATA[feature.name]}`,
+      );
     }
   }
   if (!features.some(({name}) => name === 'instancePosition')) {

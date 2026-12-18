@@ -25,7 +25,7 @@ combinesWith:
   - id: visibility
     why: "`instance.visible = 0` hides one model and keeps its place in the pool — the moment its impostor or another form takes over."
   - id: fade-and-flash
-    why: "A fade and a flash act on the lit colour of the model, so a hit turns a lit crate white and a fade lets a tree grow in, whatever the light."
+    why: "A flash acts on the lit colour of the model, so a hit turns a crate white even on its side away from the sun; a fade blends a model in or out where its source material is `transparent`."
   - id: dissolve
     why: "The noise of `Dissolve` lies in the model space of each part, so the parts of a tree or a crate dissolve as one pattern."
   - id: waves
@@ -52,8 +52,8 @@ as they are and light it; the colour features act on the lit result.
 - A single model: a plain `Mesh` of three.js.
 - Skinned characters: all copies would follow one skeleton; frames rendered from several sides,
   [Frames out of a table](../sprite-features/table-frame.md).
-- Picking or raycasting an instance: the instances are placed in the shader, and three.js sees only the
-  model at the origin.
+- Picking or raycasting an instance: the instances are placed in the shader, and the parts answer no
+  ray at all.
 
 ## Saves you from
 

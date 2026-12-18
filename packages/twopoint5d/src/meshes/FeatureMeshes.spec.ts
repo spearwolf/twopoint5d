@@ -17,6 +17,7 @@ import {
   type NodeBuilder,
   type NodeMaterial,
   Object3D,
+  Raycaster,
   ShaderMaterial,
   SkinnedMesh,
   Texture,
@@ -149,6 +150,46 @@ describe('FeatureMeshes', () => {
     const fm = new FeatureMeshes(Tree, {parts: root, capacity: 1});
 
     expect(fm.meshes).toHaveLength(1);
+    fm.dispose();
+  });
+
+  test('says so when the root itself is invisible', () => {
+    const root = threeParts();
+    root.visible = false;
+    expect(() => new FeatureMeshes(Tree, {parts: root, capacity: 1})).toThrow(
+      new Error('FeatureMeshes: the root object is invisible — traverseVisible() finds no part; set its visible to true'),
+    );
+  });
+
+  test('refuses a part with morph targets, in either form', () => {
+    const morphed = () => {
+      const geometry = new BoxGeometry();
+      geometry.morphAttributes['position'] = [geometry.getAttribute('position').clone()];
+      return geometry;
+    };
+    const root = new Object3D();
+    root.add(box(), new Mesh(morphed(), new MeshStandardMaterial()));
+    const refusal =
+      'FeatureMeshes: part 1 has morph targets, whose instances would all stand in its base pose — bake the pose into a geometry first';
+
+    expect(() => new FeatureMeshes(Tree, {parts: root, capacity: 1})).toThrow(new TypeError(refusal));
+    expect(
+      () =>
+        new FeatureMeshes(Tree, {
+          parts: [
+            {geometry: new BoxGeometry(), material: new MeshStandardMaterial()},
+            {geometry: morphed(), material: new MeshStandardMaterial()},
+          ],
+          capacity: 1,
+        }),
+    ).toThrow(new TypeError(refusal));
+  });
+
+  test('the parts are no raycast targets: an instance is not where three sees the model', () => {
+    const fm = new FeatureMeshes(Tree, {parts: threeParts(), capacity: 1});
+    // the model at the origin, straight in the ray
+    const hits = new Raycaster(new Vector3(0, 0, 10), new Vector3(0, 0, -1)).intersectObject(fm, true);
+    expect(hits).toEqual([]);
     fm.dispose();
   });
 
@@ -393,6 +434,17 @@ describe('FeatureMeshes', () => {
     );
   });
 
+  test('a constructor that throws after the derive leaves no effect and no signal behind', () => {
+    const effects = getEffectsCount();
+    const signals = getSignalsCount();
+
+    // no typed array holds a pool of so many instances
+    expect(() => new FeatureMeshes(Tree, {parts: threeParts(), capacity: 1e20})).toThrow(RangeError);
+
+    expect(getEffectsCount()).toBe(effects);
+    expect(getSignalsCount()).toBe(signals);
+  });
+
   test('a constructor that throws leaves no effect and no signal behind', () => {
     const effects = getEffectsCount();
     const signals = getSignalsCount();
@@ -575,6 +627,17 @@ describe('FeatureMeshes', () => {
       }).not.toThrow();
       expect(() => fm.bindUniform('glow', {} as never)).toThrow(/takes a source/);
       expect(() => fm.setMaterials([new MeshStandardMaterial()])).toThrow(/a list of 3/);
+    });
+
+    test('fires the dispose event of the group once', () => {
+      const fm = new FeatureMeshes(Tree, {parts: threeParts(), capacity: 1});
+      const disposed = vi.fn();
+      fm.addEventListener('dispose', disposed);
+
+      fm.dispose();
+      fm.dispose();
+
+      expect(disposed).toHaveBeenCalledOnce();
     });
 
     test('does not leak signals or effects', () => {

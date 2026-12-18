@@ -4,6 +4,8 @@ import {describe, expect, expectTypeOf, test} from 'vitest';
 import {Fade} from '../sprites/features/Fade.js';
 import {Flash} from '../sprites/features/Flash.js';
 import {InstancePosition} from '../sprites/features/InstancePosition.js';
+import {Orientation} from '../sprites/features/Orientation.js';
+import {SegmentEnd} from '../sprites/features/SegmentEnd.js';
 import {Tint} from '../sprites/features/Tint.js';
 import {Visible} from '../sprites/features/Visible.js';
 import {Yaw, type YawApi} from '../sprites/features/Yaw.js';
@@ -33,7 +35,8 @@ describe('defineMeshKind()', () => {
     expect(() => defineMeshKind({features: 5 as never})).toThrow(/defineMeshKind: features is a list of features, got 5/);
   });
 
-  const quadReason = /no frame, no quad space and no colour source/;
+  const quadReason =
+    /— a mesh has no frame, no quad space and no colour source; leave the feature out of the mesh kind, or draw it with defineSprite\(\)$/;
   const refused: [string, ReturnType<typeof defineFeature>, RegExp][] = [
     [
       'frame',
@@ -44,15 +47,51 @@ describe('defineMeshKind()', () => {
     ['local', defineFeature({name: 'probe', local: {order: 1, transform: identity}}), quadReason],
     ['uv', defineFeature({name: 'probe', uv: {order: 1, transform: identity}}), quadReason],
     ['colorSource', defineFeature({name: 'probe', colorSource: (frame) => frame.texCoords}), quadReason],
-    ['placement', defineFeature({name: 'probe', placement: (local) => add(local, local)}), /its placement is built in/],
-    ['emissionSource', defineFeature({name: 'probe', emissionSource: (_frame, {color}) => color.rgb}), /emission/],
-    ['emission', defineFeature({name: 'probe', emission: {order: 1, transform: identity}}), /emission/],
+    [
+      'placement',
+      defineFeature({name: 'probe', placement: (local) => add(local, local)}),
+      /its placement is built in: the position of an instance moves the whole model; leave the feature out — InstancePosition, Yaw and InstanceScale place a model$/,
+    ],
+    [
+      'emissionSource',
+      defineFeature({name: 'probe', emissionSource: (_frame, {color}) => color.rgb}),
+      /a mesh kind has no emission yet; leave the feature out of the mesh kind$/,
+    ],
+    [
+      'emission',
+      defineFeature({name: 'probe', emission: {order: 1, transform: identity}}),
+      /a mesh kind has no emission yet; leave the feature out of the mesh kind$/,
+    ],
   ];
   test.each(refused)('refuses a feature in the %s slot', (slot, probe, reason) => {
     expect(() => defineMeshKind({features: [InstancePosition, probe]})).toThrow(
       new RegExp(`feature "probe" fills the ${slot} slot, which a mesh kind does not take`),
     );
     expect(() => defineMeshKind({features: [InstancePosition, probe]})).toThrow(reason);
+  });
+
+  test('refuses Orientation, naming Yaw, and SegmentEnd: data no placement of a mesh kind reads', () => {
+    expect(() => defineMeshKind({features: [InstancePosition, Orientation]})).toThrow(
+      new Error(
+        'defineMeshKind: feature "orientation" is data the built-in placement of a mesh kind does not read — take Yaw, which turns a model about +Y',
+      ),
+    );
+    expect(() => defineMeshKind({features: [InstancePosition, SegmentEnd]})).toThrow(
+      new Error(
+        'defineMeshKind: feature "segmentEnd" is data the built-in placement of a mesh kind does not read — a model has no segment; leave the feature out of the mesh kind',
+      ),
+    );
+  });
+
+  test('says mesh kind and instance where the merge refuses', () => {
+    const needy = defineFeature({name: 'needy', requires: ['tint']});
+    expect(() => defineMeshKind({features: [InstancePosition, needy]})).toThrow(
+      new Error('defineMeshKind: feature "needy" requires feature "tint", which this mesh kind does not hold'),
+    );
+    const twin = defineFeature({name: 'twin', attributes: {position2: {components: ['x', 'y', 'z']}}});
+    expect(() => defineMeshKind({features: [InstancePosition, twin]})).toThrow(
+      /features "instancePosition" and "twin" both give the instance the property "x"/,
+    );
   });
 
   test('shows checkKind a kind without a base', () => {

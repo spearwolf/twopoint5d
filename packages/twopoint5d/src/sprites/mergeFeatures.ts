@@ -14,7 +14,22 @@ import {runCheckKind} from './runCheckKind.js';
 import type {SpriteFeature} from './SpriteFeature.js';
 import {buildSpritePipeline, type SpritePipeline} from './spritePipeline.js';
 
-function assertFeatureNames(base: SpriteBase | undefined, features: readonly SpriteFeature[], where: string): void {
+/** How the messages of a merge name the kind and one of its instances. @internal */
+export interface MergeNouns {
+  /** `'sprite kind'`, `'mesh kind'`. */
+  readonly kind: string;
+  /** `'sprite'`, `'instance'`. */
+  readonly instance: string;
+}
+
+const SPRITE_NOUNS: MergeNouns = {kind: 'sprite kind', instance: 'sprite'};
+
+function assertFeatureNames(
+  base: SpriteBase | undefined,
+  features: readonly SpriteFeature[],
+  where: string,
+  nouns: MergeNouns,
+): void {
   const names = new Map<string, SpriteFeature>();
   for (const feature of features) {
     const first = names.get(feature.name);
@@ -30,14 +45,14 @@ function assertFeatureNames(base: SpriteBase | undefined, features: readonly Spr
     for (const required of feature.requires ?? []) {
       if (!names.has(required)) {
         throw new Error(
-          `${where}: feature ${describeValue(feature.name)} requires feature ${describeValue(required)}, which this sprite kind does not hold`,
+          `${where}: feature ${describeValue(feature.name)} requires feature ${describeValue(required)}, which this ${nouns.kind} does not hold`,
         );
       }
     }
   }
 }
 
-function mergeAttributes(features: readonly SpriteFeature[], base: SpriteBase | undefined, where: string) {
+function mergeAttributes(features: readonly SpriteFeature[], base: SpriteBase | undefined, where: string, nouns: MergeNouns) {
   // without a prototype: Object.assign() below writes an attribute named __proto__ as a key of its
   // own here, where on {} it would set the prototype
   const attributes: VertexAttributesType = Object.create(null);
@@ -67,11 +82,11 @@ function mergeAttributes(features: readonly SpriteFeature[], base: SpriteBase | 
       const owner = propertyOwners.get(name);
       if (owner === feature.name)
         throw new Error(
-          `${where}: feature ${describeValue(feature.name)} gives the sprite the property ${describeValue(name)} twice`,
+          `${where}: feature ${describeValue(feature.name)} gives the ${nouns.instance} the property ${describeValue(name)} twice`,
         );
       if (owner != null)
         throw new Error(
-          `${where}: features ${describeValue(owner)} and ${describeValue(feature.name)} both give the sprite the property ${describeValue(name)}`,
+          `${where}: features ${describeValue(owner)} and ${describeValue(feature.name)} both give the ${nouns.instance} the property ${describeValue(name)}`,
         );
       propertyOwners.set(name, feature.name);
     }
@@ -141,6 +156,7 @@ function checkLayout(
   features: readonly SpriteFeature[],
   attributeOwners: Map<string, string>,
   where: string,
+  nouns: MergeNouns,
 ): void {
   for (const feature of features) {
     if (feature.attributes == null) continue;
@@ -160,7 +176,7 @@ function checkLayout(
       .filter(([attribute]) => message.includes(describeValue(attribute)))
       .map(([attribute, feature]) => `attribute ${describeValue(attribute)} of feature ${describeValue(feature)}`)
       .join(', ');
-    throw new Error(`${where}: the features do not fit into one sprite — ${involved}: ${message}`, {cause: error});
+    throw new Error(`${where}: the features do not fit into one ${nouns.instance} — ${involved}: ${message}`, {cause: error});
   }
 }
 
@@ -177,23 +193,25 @@ export interface MergedFeatures {
  * and the layout of the merged description. Throws in the words of `where`. The placement checks and
  * the `checkKind` pass of the kind stay with the caller; its checks of the base and of the pipeline
  * run through `hooks`, at the places the order of checks puts them: `afterFeatures` after every
- * feature has passed on its own, `afterPipeline` once the pipeline stands. @internal
+ * feature has passed on its own, `afterPipeline` once the pipeline stands. `nouns` name the kind and
+ * an instance in the messages, a sprite kind and a sprite by default. @internal
  */
 export function mergeFeatures(
   features: readonly SpriteFeature[],
   base: SpriteBase | undefined,
   where: string,
   hooks?: {readonly afterFeatures?: () => void; readonly afterPipeline?: (pipeline: SpritePipeline) => void},
+  nouns: MergeNouns = SPRITE_NOUNS,
 ): MergedFeatures {
   for (const feature of features) checkFeature(feature, where);
   hooks?.afterFeatures?.();
-  assertFeatureNames(base, features, where);
+  assertFeatureNames(base, features, where, nouns);
 
   const pipeline = buildSpritePipeline(features, where);
   hooks?.afterPipeline?.(pipeline);
   collectSpriteDeclarations(features, where);
 
-  const {attributes, attributeOwners} = mergeAttributes(features, base, where);
+  const {attributes, attributeOwners} = mergeAttributes(features, base, where, nouns);
   const usageAliases = mergeUsageAliases(features, attributeOwners, where);
   // Object.fromEntries() writes every name, __proto__ included, as a property of its own, where
   // Object.assign() onto {} would set the prototype; mergeAttributes() has refused a name two
@@ -207,7 +225,7 @@ export function mergeFeatures(
   const description = deepFreeze(
     cloneVertexObjectDescription({attributes, methods, basePrototype: initializerPrototype(features)}),
   );
-  checkLayout(description, features, attributeOwners, where);
+  checkLayout(description, features, attributeOwners, where, nouns);
 
   return {description, usageAliases, pipeline};
 }

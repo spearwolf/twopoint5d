@@ -317,6 +317,31 @@ describe('meshes — the sprite features on models', function () {
       const flashedRgb = frontRgbAt(pixels, topDown, 0, 0);
       expect(isNearColor(flashedRgb, [255, 128, 128]), `the flashed model: ${flashedRgb}`).to.be.true;
     });
+
+    it('Flash acts after the light: a face turned away from it flashes white', async function () {
+      const topDown = await readsTopDown(renderer, target);
+      const geometry = keep(new BoxGeometry(2, 2, 2));
+      const material = keep(new MeshLambertMaterial({color: 0xff0000}));
+      const meshes = keep(new FeatureMeshes(FadingKind, {parts: [{geometry, material}], capacity: 1}));
+      const flashed = spawnInstance(meshes);
+
+      const scene = new Scene();
+      scene.add(meshes);
+      // from behind the box: the face the camera sees is turned away from the light
+      const light = new DirectionalLight(0xffffff, 2);
+      light.position.set(0, 0, -10);
+      scene.add(light);
+      const camera = makeFrontCamera();
+      meshes.update();
+      const darkRgb = frontRgbAt(await renderToPixels(renderer, scene, camera, target), topDown, 0, 0);
+      flashed.setFlash(1, 1, 1, 1);
+      meshes.update();
+      const flashedRgb = frontRgbAt(await renderToPixels(renderer, scene, camera, target), topDown, 0, 0);
+
+      expect(isNearColor(darkRgb, BLACK), `the face turned away from the light: ${darkRgb}`).to.be.true;
+      // a flash before the light would whiten the colour of a face no light reaches, which would stay dark
+      expect(isNearColor(flashedRgb, WHITE), `the flashed face: ${flashedRgb}`).to.be.true;
+    });
   });
 
   it('setMaterials() keeps the instances in place', async function () {

@@ -210,6 +210,30 @@ describe('wave()', () => {
     expectClose(at([1, 1]), [Math.SQRT2, 1, Math.SQRT2]);
   });
 
+  test('a zero windDirection is calm, not NaN, and a waveHeight of 0 stays finite', () => {
+    const gust = wave({weight: 'height', axis: 'wind'});
+    const calm = waved(gust, [0, 1, 0], {
+      instancePosition: [0, 0, 0],
+      uv: [0, 0],
+      waveAmplitude: 2,
+      time: -0.25,
+      windDirection: [0, 0],
+    });
+    expectClose(calm, [0, 1, 0]);
+    // even at an amplitude of 0, where a NaN would still poison the vertex
+    expectClose(
+      waved(gust, [0, 1, 0], {instancePosition: [0, 0, 0], uv: [0, 0], waveAmplitude: 0, windDirection: [0, 0]}),
+      [0, 1, 0],
+    );
+
+    const sway = wave({weight: 'height'});
+    const flat = (y: number) =>
+      waved(sway, [0, y, 0], {instancePosition: [0, 2, 0], uv: [0, 0], waveAmplitude: 4, waveHeight: 0, time: -0.25});
+    // the foot stays, everything above it sways by the full amount
+    expectClose(flat(2), [0, 2, 0]);
+    expectClose(flat(2.5), [4, 2.5, 0]);
+  });
+
   test('refuses wave top on a mesh kind naming height', () => {
     expect(() => wave({weight: 'top'}).checkKind!({base: undefined, features: [wave({weight: 'top'})]})).toThrow(
       "on a mesh kind the top of the image means nothing — take wave({weight: 'height'})",

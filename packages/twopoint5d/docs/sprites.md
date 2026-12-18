@@ -246,10 +246,12 @@ flags.dispose();
 it and bring nothing but their placement stage, so one stands in for another on a live material
 (see "Flat sprites and billboards"). `setPosition(x, y)` without a `z` keeps the `z` the sprite
 has. `Yaw` and `Orientation` are data alone as well: a placement of
-`flatPlacement({orientation: 'yaw'})` and the frame slot of `tableFrame({views})` read the one,
-only a placement of `flatPlacement({orientation: 'quaternion'})` the other (see "Planes and
-turns" and "Frames out of a table: `tableFrame()`"). An impostor turns by its `Yaw` as well (see
-"Impostors: a 3D object as a sprite").
+`flatPlacement({orientation: 'yaw'})`, the frame slot of `tableFrame({views})` and the built-in
+placement of a mesh kind read the one, only a placement of `flatPlacement({orientation:
+'quaternion'})` the other — a mesh kind refuses `Orientation` and names `Yaw` (see "Planes and
+turns", "Frames out of a table: `tableFrame()`" and "Features on models of your own:
+`FeatureMeshes`"). An impostor turns by its `Yaw` as well (see "Impostors: a 3D object as a
+sprite").
 
 `BillboardPlacement` maps the x and y of the local vertex — trimmed, scaled, sheared and turned
 already — onto the camera's right and up vectors in the local space of the mesh, so a mesh or its
@@ -1142,8 +1144,10 @@ vertex = vertex + axis · waveAmplitude · weight · sin(phase)
 
 - **Units.** `waveAmplitude` is in units of the mesh, `waveFrequency` in waves per unit of the mesh,
   `waveSpeed` in waves per second; the wave runs towards +x at `waveSpeed / waveFrequency` units per
-  second, a negative speed the other way. The three uniforms belong to the kind and start at 1 —
-  set them through `uniforms` or `setUniform()`; `bindUniform()` binds them like any other.
+  second, a negative speed the other way. The uniforms belong to the kind: `waveAmplitude`,
+  `waveFrequency` and `waveSpeed` start at 1, `time` at 0, and the weight `'height'` adds
+  `waveHeight` at 1, the axis `'wind'` `windDirection` at `[1, 0]` — set them through `uniforms` or
+  `setUniform()`; `bindUniform()` binds them like any other.
 - **The phase** comes from `x + z` of the instance position, so a field does not sway in lockstep:
   a row in the XY plane takes it from x, a field on the ground in the XZ plane gets a diagonal
   front. There is no phase or amplitude per sprite; a kind that needs one writes a mesh stage of its
@@ -1152,13 +1156,13 @@ vertex = vertex + axis · waveAmplitude · weight · sin(phase)
   takes another. It is an axis of the mesh, after the placement: wind blows along X whichever way a
   billboard faces. `axis: 'wind'` moves along `(windDirection.x, 0, windDirection.y)` on the ground:
   `windDirection` is a `vec2` that starts at `[1, 0]`, is normalized in the stage — its length counts
-  nothing, `waveAmplitude` is the strength — and is shared, so a kind or a field turns the wind with
-  one `setUniform('windDirection', x, z)`.
+  nothing, `waveAmplitude` is the strength, and a zero direction is calm — and is shared, so a kind
+  or a field turns the wind with one `setUniform('windDirection', x, z)`.
 - **The height** weighs the vertex as it is placed: `'height'` reads neither the frame nor the uv, so
   it runs on a model of `FeatureMeshes` and on an impostor sprite alike, where `'top'` is the top of
   an image and a mesh kind refuses it: `on a mesh kind the top of the image means nothing — take wave({weight: 'height'})`.
   `waveHeight`, in units of the mesh and 1 to start, is the height at which the sway is full; above
-  it the weight stays 1. Set it to the height of the model and the top sways by the amplitude, the
+  it the weight stays 1, and at 0 everything above the foot sways by the full amount. Set it to the height of the model and the top sways by the amplitude, the
   foot stands. A model and its impostor with the same uniforms sway by the same amount.
 - **Quad or grid.** On the quad `'top'` is a shear — the two top corners move by the full amount,
   the bottom ones stay. On `gridBase({columns: 1, rows: n})` every row line moves by its own weight,
@@ -3174,7 +3178,9 @@ object reads, so a hand-over writes the same values into both.
 
 **The colour stages run after the light.** The material lights the model, and `Tint`, `Fade` and
 `Flash` act on the result, ahead of fog: a tint tints the lit model, a flash whitens it whatever the
-light. A fragment whose alpha the stages bring to 0.001 or below is not drawn.
+light. A fragment whose alpha the stages bring to 0.001 or below is not drawn. A fade between 0 and
+1 blends only where the source material is `transparent: true` — on an opaque one the model stays
+whole until it vanishes at 0.001; `Dissolve` cuts an opaque model away instead.
 
 **A base attribute and an instance attribute of one name both stay.** A `.glb` names its vertex
 colours `color`, and so does `Tint`. The geometry keeps the vertex colours under `color`, where the
@@ -3185,17 +3191,22 @@ the tint. The handle, `attributeUsage` and `instancePool.touchVO()` keep the nam
 What is refused, and when:
 
 - `defineMeshKind()`: a kind without `InstancePosition`; a feature that fills a slot a mesh kind
-  refuses, naming the slot.
+  refuses, naming the slot; `Orientation`, which the built-in placement does not read — it names
+  `Yaw` —, and `SegmentEnd`.
 - `new FeatureMeshes()` and `setMaterials()`: a stage that reads `ctx.frame` or `ctx.uv`, naming the
   feature — `wave({weight: 'top'})` reads the uv of the quad.
-- `new FeatureMeshes()`: parts that hold no `Mesh`; a part without a `position` attribute, or with a
-  list of materials; a `SkinnedMesh` — every instance would stand in its bind pose —, an
+- `new FeatureMeshes()`: parts that hold no `Mesh` — an invisible root is named as the cause —; a
+  part without a `position` attribute, with a list of materials, or with morph targets — every
+  instance would stand in the base pose —; a `SkinnedMesh` — in its bind pose, likewise —, an
   `InstancedMesh` or a `BatchedMesh` among the parts; an instance attribute named like a base
   attribute whose new name would change the handle — an attribute of one value under its own name,
   or one whose `get…()` and `set…()` take their names from it — or whose new name `instance_<name>`
   is taken already: rename the attribute of the feature.
 - A material that is neither a node material nor one of `MeshBasicMaterial`, `MeshLambertMaterial`,
-  `MeshPhongMaterial`, `MeshStandardMaterial`, `MeshPhysicalMaterial` and `MeshToonMaterial`.
+  `MeshPhongMaterial`, `MeshStandardMaterial`, `MeshPhysicalMaterial` and `MeshToonMaterial`; a node
+  material that sets its own `positionNode`, `vertexNode`, `outputNode` or `fragmentNode`, which
+  would overwrite or bypass the placement or the colour stages: write it as a mesh or colour stage
+  of a feature.
 
 A feature of your own runs on both forms when it keeps to these slots (see "Writing a feature").
 
@@ -3220,13 +3231,14 @@ Who owns what:
   a node material is cloned; a material that is no node material is converted as three's renderer
   converts it, and shares its colour objects and `userData` with the source. A change to the
   colour of the source therefore shows on the derived material. `dispose()` releases every derived
-  material, never a source.
+  material, never a source. A `clone()` of a derived material keeps the placed vertex but drops the
+  turned normal and the colour stages; hand the source to `setMaterials()` instead.
 - **The textures of the features are yours**, as on sprites.
 
 The instances are placed in the shader. three.js sees each part as the model at the origin, so
-frustum culling is off on every part, and `raycast()` sees only the model at the origin, never an
-instance. Every part uploads the written instances into buffers of its own: a model of three parts
-uploads them three times.
+frustum culling is off on every part, and the instances are no raycast targets: a part answers no
+ray at all. Every part holds its own GPU copy of the instance buffers and uploads the written
+instances into it: a model of three parts holds them three times and uploads them three times.
 
 ## Presets
 
@@ -3486,7 +3498,8 @@ the stage's own input. `attribute('uv')` stays the base uv, where the vertex lie
 
 A feature runs on a mesh kind of `FeatureMeshes` as well when it fills only `mesh` and `color`
 slots — besides attributes, methods, uniforms and textures — and reads neither `ctx.frame` nor
-`ctx.uv` (see "Features on models of your own: `FeatureMeshes`").
+`ctx.uv`; destructuring them out of the context — `({frame}) => …` — counts as a read (see
+"Features on models of your own: `FeatureMeshes`").
 
 `sample()` builds its lookup when the graph is built, and the material keeps the node to hand it
 a new texture of the same kind. A lookup made inside a TSL `Fn`, `If` or `Loop` callback, which

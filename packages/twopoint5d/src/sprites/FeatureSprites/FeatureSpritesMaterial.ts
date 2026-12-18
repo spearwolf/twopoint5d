@@ -359,6 +359,8 @@ export class FeatureSpritesMaterial<Api extends object = object> extends NodeMat
     return frameContextFor(
       {
         where: WHERE,
+        kindNoun: 'sprite kind',
+        holders: 'these sprites',
         features: this.#features,
         resources: this.resources,
         resolveAttribute: (name) => (this.#attributeNames.has(name) ? name : undefined),

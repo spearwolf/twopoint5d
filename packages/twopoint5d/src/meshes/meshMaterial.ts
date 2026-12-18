@@ -20,6 +20,17 @@ const WHERE = 'FeatureMeshes';
 // the default alpha test of the sprites, here after the colour stages, so that a faded model draws nothing
 const ALPHA_CUT = 0.001;
 
+// the nodes of a source the derived material would draw wrong without a word, with the reason: three
+// takes vertexNode in place of the placed vertex, outputNode in place of what setupOutput() answers, and a
+// fragmentNode in place of the lit colour — an OutputStructNode of one even reaches the colour graph as a struct
+const OWN_NODES: readonly (readonly [property: 'positionNode' | 'vertexNode' | 'outputNode' | 'fragmentNode', reason: string])[] =
+  [
+    ['positionNode', 'which the placement of the instances would overwrite'],
+    ['vertexNode', 'which would bypass the placement of the instances'],
+    ['outputNode', 'which would replace the colour the colour stages leave'],
+    ['fragmentNode', 'which would replace the lit colour the colour stages run on'],
+  ];
+
 // the effects of every derived material that is not disposed, in the order they are torn down
 const effectsOf = new WeakMap<NodeMaterial, readonly Effect[]>();
 
@@ -37,10 +48,13 @@ const discardClear = /*@__PURE__*/ Fn(([color]: [Node<'vec4'>]) => {
  * of an alpha of 0.001 or less discarded; the normal — and a tangent — turned by the yaw of the
  * placement. A feature whose textures are not all set drops out of the graphs until they are, as on
  * `FeatureSpritesMaterial`. `resources` and `resolveAttribute` — the geometry name of an attribute of
- * the kind — are the caller's; {@link disposeMeshMaterial} tears it down.
+ * the kind — are the caller's; {@link disposeMeshMaterial} tears it down. The hooks of the normal and
+ * of the colour are properties of the material itself, which `clone()` does not copy: a clone keeps the
+ * placed vertex and drops the turned normal and the colour stages, so the caller never clones one.
  * @internal
  *
- * @throws a `TypeError` for a kind that did not come from `defineMeshKind()` and for a source
+ * @throws a `TypeError` for a kind that did not come from `defineMeshKind()`, for a source that sets
+ *   its own `positionNode`, `vertexNode`, `outputNode` or `fragmentNode` and for a source
  *   `toNodeMaterial()` refuses, an `Error` naming the feature for a stage that reads `ctx.frame` or
  *   `ctx.uv`, which a model does not have, and what the context of a stage refuses. A derive that
  *   throws leaves no effect behind.
@@ -52,6 +66,14 @@ export function deriveMeshMaterial(
   resolveAttribute: (name: string) => string | undefined,
 ): FeatureMeshMaterial {
   checkMeshKind(kind, WHERE);
+  // read off the source before the copy: a converted material copies these keys as well
+  for (const [property, reason] of OWN_NODES) {
+    if ((source as Partial<NodeMaterial>)[property] != null) {
+      throw new TypeError(
+        `${WHERE}: the material sets its own ${property}, ${reason} — write it as a mesh or colour stage of a feature`,
+      );
+    }
+  }
   const material = toNodeMaterial(source, WHERE);
   Object.defineProperty(material, 'isFeatureMeshMaterial', {value: true, enumerable: true});
 
@@ -69,14 +91,22 @@ export function deriveMeshMaterial(
 
   const refuse = (feature: SpriteFeature, what: string) => () => {
     throw new Error(
-      `${WHERE}: feature ${describeValue(feature.name)} reads the ${what} of a sprite, which a model does not have`,
+      `${WHERE}: feature ${describeValue(feature.name)} reads the ${what} of a sprite, which a model does not have — read neither ctx.frame nor ctx.uv in a stage meant for models; destructuring them counts as a read`,
     );
   };
 
   const stageContext = (feature: SpriteFeature, scope: Scope): SpriteShaderContext =>
     Object.defineProperties(
       frameContextFor(
-        {where: WHERE, features, resources, resolveAttribute, keepSample: (name, node) => samples[scope].push({name, node})},
+        {
+          where: WHERE,
+          kindNoun: 'mesh kind',
+          holders: 'these meshes',
+          features,
+          resources,
+          resolveAttribute,
+          keepSample: (name, node) => samples[scope].push({name, node}),
+        },
         feature,
       ),
       {frame: {enumerable: true, get: refuse(feature, 'frame')}, uv: {enumerable: true, get: refuse(feature, 'uv')}},

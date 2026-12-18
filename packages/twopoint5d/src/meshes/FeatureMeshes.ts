@@ -60,8 +60,8 @@ const SET_MATERIALS = `${WHERE}#setMaterials()`;
  * stays the caller's and is never changed; so does every geometry handed in. Call {@link update} once
  * per frame before rendering.
  *
- * The instances are placed in the shader: three's frustum culling and `raycast()` see only the model
- * at the origin, so culling is off on every part.
+ * The instances are placed in the shader: three's frustum culling would see only the model at the
+ * origin, so culling is off on every part, and no part is a raycast target — a ray hits no instance.
  */
 export class FeatureMeshes<Api extends object = object> extends Group {
   /** Marks a `FeatureMeshes`, as the `is…` flags of three do. */
@@ -86,14 +86,16 @@ export class FeatureMeshes<Api extends object = object> extends Group {
   /**
    * @throws a `TypeError` for a kind that did not come from `defineMeshKind()`, for options that are no
    *   object, for `parts` that are neither an `Object3D` nor a list, a `SkinnedMesh`, an `InstancedMesh`
-   *   or a `BatchedMesh` under it, a part whose geometry is no
-   *   `BufferGeometry` or whose material is no single three.js material, for an `attributeUsage` that
-   *   is no object of lists of names and for a material a mesh kind cannot draw; a `RangeError` for a
-   *   `capacity` that is no whole number of 1 or more; an `Error` for parts without a single mesh, a
-   *   part without a `position` attribute, a name in `attributeUsage` the kind does not know, an
-   *   instance attribute named like a base attribute whose rename would change the properties of the
-   *   instance or whose new name is taken, and a stage that reads the frame or the uv of a sprite; and what `SpriteResources`
-   *   refuses of `uniforms` and `textures`. A constructor that throws leaves nothing behind it built.
+   *   or a `BatchedMesh` under it, a part whose geometry is no `BufferGeometry`, one with morph targets
+   *   or one whose material is no single three.js material, for an `attributeUsage` that is no object of
+   *   lists of names, for a material a mesh kind cannot draw and for one that sets its own
+   *   `positionNode`, `vertexNode`, `outputNode` or `fragmentNode`; a `RangeError` for a `capacity` that
+   *   is no whole number of 1 or more, and for one too large for a typed array; an `Error` for parts
+   *   without a single mesh — naming an invisible root —, a part without a `position` attribute, a name
+   *   in `attributeUsage` the kind does not know, an instance attribute named like a base attribute
+   *   whose rename would change the properties of the instance or whose new name is taken, and a stage
+   *   that reads the frame or the uv of a sprite; and what `SpriteResources` refuses of `uniforms` and
+   *   `textures`. A constructor that throws leaves nothing behind it built.
    */
   constructor(kind: MeshKind<Api>, options: FeatureMeshesOptions) {
     checkMeshKind(kind, WHERE);
@@ -129,15 +131,29 @@ export class FeatureMeshes<Api extends object = object> extends Group {
     this.#resources = resources;
     this.#resolve = resolve;
     this.#derived = parts.map(({material}, i) => new Map([[material, materials[i]!]]));
-    // the pool is handed to every geometry, so none of them disposes it: it is this group's
-    const pool = new FeatureMeshesPool<Api & VO>(description, capacity, renamed);
+    let pool: FeatureMeshesPool<Api & VO> | undefined;
+    const geometries: InstancedVOBufferGeometry[] = [];
+    try {
+      // the pool is handed to every geometry, so none of them disposes it: it is this group's
+      pool = new FeatureMeshesPool<Api & VO>(description, capacity, renamed);
+      // copied: the copy of a geometry clones its attributes, so the geometry of the caller is left as it is
+      for (const {geometry} of parts) geometries.push(new InstancedVOBufferGeometry(pool, capacity, geometry));
+    } catch (error) {
+      // a pool or a copy too large for a typed array: what is built so far goes, as before super()
+      for (const geometry of geometries) geometry.dispose();
+      pool?.dispose();
+      for (const material of materials) disposeMeshMaterial(material);
+      resources.dispose();
+      throw error;
+    }
     this.#pool = pool;
-    // copied: the copy of a geometry clones its attributes, so the geometry of the caller is left as it is
-    this.#geometries = parts.map(({geometry}) => new InstancedVOBufferGeometry(pool, capacity, geometry));
+    this.#geometries = geometries;
     this.#meshes = Object.freeze(
-      this.#geometries.map((geometry, i) => {
+      geometries.map((geometry, i) => {
         const mesh = new Mesh(geometry, materials[i]);
         mesh.frustumCulled = false;
+        // three would hit the model at the origin, where no instance need stand: a part answers no ray
+        mesh.raycast = () => {};
         return mesh;
       }),
     );
@@ -225,8 +241,9 @@ export class FeatureMeshes<Api extends object = object> extends Group {
    * caller's. Once disposed it turns away what it turns away otherwise and changes nothing.
    *
    * @throws a `TypeError` for a list of another length than the parts, for an entry that is no three.js
-   *   material and for a material a mesh kind cannot draw, and an `Error` for a stage that reads the frame
-   *   or the uv of a sprite; every part keeps its material then
+   *   material, for a material a mesh kind cannot draw and for one that sets its own `positionNode`,
+   *   `vertexNode`, `outputNode` or `fragmentNode`, and an `Error` for a stage that reads the frame or
+   *   the uv of a sprite; every part keeps its material then
    */
   setMaterials(source: Material | readonly Material[]): void {
     const count = this.#derived.length;
@@ -288,8 +305,8 @@ export class FeatureMeshes<Api extends object = object> extends Group {
    * Releases what this group built: the mesh of every part with its geometry — a copy, the geometry
    * of the caller stays alive —, every material derived from a source — the sources stay the caller's
    * —, the pool and the uniforms and textures, and drops every binding. The group leaves the scene
-   * graph first, and every mesh leaves the group and fires three's `dispose` event, so the renderer
-   * drops what it built for it. Afterwards `meshes` is empty, `instancePool`, `uniforms`,
+   * graph first and fires three's `dispose` event, once; every mesh leaves the group and fires the
+   * event as well, so the renderer drops what it built for it. Afterwards `meshes` is empty, `instancePool`, `uniforms`,
    * `createInstance()` and `getTexture()` answer `undefined`, and `freeInstance()`, `update()`,
    * `setUniform()`, `setTexture()`, `touchTexture()` and `unbindUniform()` do nothing; `bindUniform()`
    * and `setMaterials()` change nothing and still turn away what they turn away. A second call does
@@ -302,6 +319,9 @@ export class FeatureMeshes<Api extends object = object> extends Group {
     // a mesh without geometry and material cannot be rendered, so the group leaves the scene graph
     // before it gives them up
     this.removeFromParent();
+    // three's dispose event of the group, first: a listener sees it with its parts still in place, and
+    // the release below cannot keep it from firing
+    super.dispose();
     for (const mesh of this.#meshes) {
       mesh.removeFromParent();
       // three's dispose event: the renderer drops the render objects of the mesh

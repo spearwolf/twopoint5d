@@ -38,15 +38,18 @@ export function checkMaterial(material: unknown, refusal: string): asserts mater
  *
  * @throws a `TypeError` in the words of `where` for parts that are neither an `Object3D` nor a list,
  *   for a `SkinnedMesh`, an `InstancedMesh` or a `BatchedMesh` under the `Object3D`, for a part whose
- *   geometry is no `BufferGeometry` and for one whose material is no single three.js material; an
- *   `Error` for parts without a single mesh and for a part without a `position` attribute
+ *   geometry is no `BufferGeometry`, for one with morph targets and for one whose material is no single
+ *   three.js material; an `Error` for parts without a single mesh — naming an invisible root — and for a
+ *   part without a `position` attribute
  */
 export function resolveParts(parts: Object3D | readonly FeatureMeshesPart[], where: string): FeatureMeshesPart[] {
   let resolved: FeatureMeshesPart[];
+  let invisibleRoot = false;
   if (Array.isArray(parts)) {
     resolved = [...parts];
   } else if (isObject(parts) && parts['isObject3D'] === true) {
     const root = parts as Object3D;
+    invisibleRoot = !root.visible;
     // the world matrices as they stand now, the parents of the root included
     root.updateWorldMatrix(true, true);
     const rootInverse = new Matrix4().copy(root.matrixWorld).invert();
@@ -64,7 +67,13 @@ export function resolveParts(parts: Object3D | readonly FeatureMeshesPart[], whe
     throw new TypeError(`${where}: parts is an Object3D or a list of {geometry, material}, got ${describeValue(parts)}`);
   }
 
-  if (resolved.length === 0) throw new Error(`${where}: the parts hold no Mesh`);
+  if (resolved.length === 0) {
+    throw new Error(
+      invisibleRoot
+        ? `${where}: the root object is invisible — traverseVisible() finds no part; set its visible to true`
+        : `${where}: the parts hold no Mesh`,
+    );
+  }
   resolved.forEach((part, i) => {
     if (!isObject(part)) throw new TypeError(`${where}: part ${i} must be {geometry, material}, got ${describeValue(part)}`);
     const {geometry, material} = part;
@@ -74,6 +83,12 @@ export function resolveParts(parts: Object3D | readonly FeatureMeshesPart[], whe
       );
     }
     if (!(geometry as BufferGeometry).hasAttribute('position')) throw new Error(`${where}: part ${i} has no position attribute`);
+    // the mesh of a part morphs nothing: every instance would stand in the base pose without a word
+    if (Object.values((geometry as BufferGeometry).morphAttributes).some((targets) => targets.length > 0)) {
+      throw new TypeError(
+        `${where}: part ${i} has morph targets, whose instances would all stand in its base pose — bake the pose into a geometry first`,
+      );
+    }
     checkMaterial(material, `${where}: part ${i} must have`);
   });
   return resolved;

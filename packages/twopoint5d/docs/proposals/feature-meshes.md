@@ -221,10 +221,14 @@ weight = clamp((vertex.y − instancePosition.y) / waveHeight, 0, 1)²
 ```
 
 Beside the axes `'x'`, `'y'` and `'z'`, `axis: 'wind'` moves the vertex along a direction in the
-XZ plane held by the shared uniform `windDirection` (a vec2, normalized by the stage, start `[1, 0]`):
+XZ plane held by the shared uniform `windDirection` (a vec2, normalized by the stage, start `[1, 0]`;
+the stage divides by `max(length, ε)`, so a zero direction is calm, not NaN):
 the wind of `palm-grove` blows diagonally, and a forest whose wind turns needs no rebuild. Gusts stay
 the page's: it swells `waveAmplitude` over time, as `swaying-grass` does — the guide's recipe shows
 it, from a breeze to a storm.
+
+`waveHeight` is floored at ε as well: at 0 the foot stays and everything above it sways by the full
+amount, never 0/0.
 
 `weight: 'top'` on a mesh kind is refused by the `checkKind` of the feature, which names
 `'height'`.
@@ -256,8 +260,9 @@ every frame and deterministic on a device, not bit-identical across GPUs.
 
 One `InstancedVOBufferGeometry` per part, over one `VertexObjectPool` built from the kind's instanced
 description. The parts share the typed array of the pool, not three.js buffer objects: each part
-builds a buffer of its own over it, so one `update()` uploads the written ranges once per part — a
-model of three parts uploads them three times. A single upload would need a change to the vertex
+builds a buffer of its own over it, so each part holds its own GPU copy of the instance buffers — N×
+the memory for N parts — and one `update()` uploads the written ranges once per part — a model of
+three parts uploads them three times. A single upload would need a change to the vertex
 objects; the near models are few, and it is left as it is.
 
 ### 4.2 The material
@@ -279,8 +284,10 @@ On the derived material:
 - the uniforms and textures of the features are held as in `FeatureSpritesMaterial`, with the same
   rebuild rules.
 
-The shared code of `FeatureSpritesMaterial` — merging uniforms, the stage order, the context — moves
-into a module both materials use; the sprite material keeps its behaviour, held by its specs.
+The code both materials share lives in `src/sprites/stageContext.ts` — the context of a stage, which
+names the kind and its holders in its refusals (`sprite kind`, `these sprites`; `mesh kind`, `these
+meshes`), and whether a stage is active by its textures —, the merge of the features of both kinds
+in `src/sprites/mergeFeatures.ts`; the sprite material keeps its behaviour, held by its specs.
 
 ### 4.3 Colour after the light
 
@@ -300,16 +307,28 @@ the same.
 
 ## 5. Module, ownership, refusals
 
-- `src/meshes/`: `defineMeshKind.ts`, `FeatureMeshes.ts`, `FeatureMeshesMaterial.ts`, the built-in
-  placement, specs beside them; `InstanceScale` and `Dissolve` in `src/sprites/features/`, since they
+- `src/meshes/`: `defineMeshKind.ts`, `FeatureMeshes.ts`, `FeatureMeshesPool.ts` (the pool that
+  marks a renamed attribute by its feature name), `meshMaterial.ts` (the derived material),
+  `toNodeMaterial.ts` (the clone or conversion of the source), `meshPlacement.ts` (the built-in
+  placement), `resolveParts.ts` (the parts of an `Object3D` or a list, checked) and
+  `instanceAttributeNames.ts` (the `instance_<name>` renames), specs beside them; `InstanceScale` and `Dissolve` in `src/sprites/features/`, since they
   are features like the others. Exported from the package root and from `public-api.ts` of the new
   module, as the other modules do.
 - Refusals, each a `TypeError` or `Error` that names the kind or feature and the fix:
   - a mesh kind without `InstancePosition`;
   - a feature with a slot a mesh kind refuses (§2.2), naming the slot;
-  - a stage that reads `ctx.frame` or `ctx.uv` on a mesh material, naming the feature;
-  - `parts` without a single `Mesh`; a `SkinnedMesh`, an `InstancedMesh` or a `BatchedMesh` as a part;
+  - `Orientation`, which the built-in placement does not read, naming `Yaw`, and `SegmentEnd`;
+  - a stage that reads `ctx.frame` or `ctx.uv` on a mesh material, naming the feature —
+    destructuring counts as a read;
+  - a source material that sets its own `positionNode`, `vertexNode`, `outputNode` or
+    `fragmentNode`: three would overwrite the placement, bypass it, replace the staged colour or the
+    lit colour the stages run on; the fix is a mesh or colour stage of a feature;
+  - `parts` without a single `Mesh`, naming an invisible root; a `SkinnedMesh`, an `InstancedMesh` or
+    a `BatchedMesh` as a part; a part with morph targets;
   - a part whose geometry lacks `position`.
+- A part mesh answers no ray: three would hit the model at the origin, where no instance need stand.
+  A `clone()` of a derived material keeps the placed vertex and drops the turned normal and the colour
+  stages; `FeatureMeshes` never clones one.
 
 ## 6. Approaches considered
 

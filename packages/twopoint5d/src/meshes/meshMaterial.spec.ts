@@ -26,7 +26,11 @@ import {placeModelVertex, turnModelNormal} from './meshPlacement.js';
 
 const identity = (name: string): string => name;
 
-const derive = (kind: MeshKind, source = new MeshStandardNodeMaterial(), resolve = identity) => {
+const derive = (
+  kind: MeshKind,
+  source = new MeshStandardNodeMaterial(),
+  resolve: (name: string) => string | undefined = identity,
+) => {
   const resources = new SpriteResources(kind.features);
   return {source, resources, material: deriveMeshMaterial(kind, source, resources, resolve)};
 };
@@ -102,14 +106,70 @@ describe('deriveMeshMaterial()', () => {
     disposeMeshMaterial(material);
   });
 
+  const readFix = ' — read neither ctx.frame nor ctx.uv in a stage meant for models; destructuring them counts as a read';
+
   test('throws for a stage that reads the frame', () => {
     const probeKind = defineMeshKind({features: [InstancePosition, probeMesh('frame')]});
-    expect(() => derive(probeKind)).toThrow(/feature "probe" reads the frame of a sprite, which a model does not have/);
+    expect(() => derive(probeKind)).toThrow(
+      new Error(`FeatureMeshes: feature "probe" reads the frame of a sprite, which a model does not have${readFix}`),
+    );
   });
 
   test('throws for a stage that reads the uv', () => {
     const probeKind = defineMeshKind({features: [InstancePosition, probeMesh('uv')]});
-    expect(() => derive(probeKind)).toThrow(/feature "probe" reads the uv of a sprite, which a model does not have/);
+    expect(() => derive(probeKind)).toThrow(
+      new Error(`FeatureMeshes: feature "probe" reads the uv of a sprite, which a model does not have${readFix}`),
+    );
+  });
+
+  test('throws for a stage that destructures the frame out of its context', () => {
+    const probe = defineFeature({
+      name: 'probe',
+      mesh: {
+        order: MeshOrder.Offset,
+        transform: (position, {attribute, frame}) => (frame == null ? position : attribute<'vec3'>('instancePosition')),
+      },
+    });
+    expect(() => derive(defineMeshKind({features: [InstancePosition, probe]}))).toThrow(/reads the frame of a sprite/);
+  });
+
+  test('names the mesh kind and its meshes where a stage reads what the kind does not hold', () => {
+    const reading = (read: 'attribute' | 'uniform') =>
+      defineFeature({
+        name: 'probe',
+        color: {
+          order: ColorOrder.Tint,
+          transform: (color, ctx) =>
+            mul(color, read === 'attribute' ? ctx.attribute<'vec4'>('nope') : ctx.uniform<'vec4'>('nope')),
+        },
+      });
+    // the caller resolves the attributes of the kind alone
+    const holding = (name: string) => (name === 'nope' ? undefined : name);
+    expect(() => derive(defineMeshKind({features: [InstancePosition, reading('attribute')]}), undefined, holding)).toThrow(
+      new Error('FeatureMeshes: feature "probe" reads the attribute "nope", which the mesh kind does not hold'),
+    );
+    expect(() => derive(defineMeshKind({features: [InstancePosition, reading('uniform')]}))).toThrow(
+      new Error('FeatureMeshes: feature "probe" reads the uniform "nope", which no feature of these meshes declares'),
+    );
+  });
+
+  const ownNodes: [property: 'positionNode' | 'vertexNode' | 'outputNode' | 'fragmentNode', reason: string][] = [
+    ['positionNode', 'which the placement of the instances would overwrite'],
+    ['vertexNode', 'which would bypass the placement of the instances'],
+    ['outputNode', 'which would replace the colour the colour stages leave'],
+    ['fragmentNode', 'which would replace the lit colour the colour stages run on'],
+  ];
+  test.each(ownNodes)('refuses a source that sets its own %s, naming the fix', (property, reason) => {
+    const source = new MeshStandardNodeMaterial();
+    source[property] = vec4(1, 0, 0, 1) as never;
+    const before = getEffectsCount();
+
+    expect(() => derive(kind, source)).toThrow(
+      new TypeError(
+        `FeatureMeshes: the material sets its own ${property}, ${reason} — write it as a mesh or colour stage of a feature`,
+      ),
+    );
+    expect(getEffectsCount()).toBe(before);
   });
 
   test('a derive that throws leaves no effect behind', () => {

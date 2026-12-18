@@ -49,6 +49,10 @@ export function handTexturesToSamples(
 export interface StageContextHost {
   /** The subject of the messages, e.g. `'FeatureSpritesMaterial'`. */
   readonly where: string;
+  /** The kind as the messages name it: `'sprite kind'`, `'mesh kind'`. */
+  readonly kindNoun: string;
+  /** What the features belong to, as the messages name it: `'these sprites'`, `'these meshes'`. */
+  readonly holders: string;
   readonly features: readonly SpriteFeature[];
   readonly resources: SpriteResources;
   /** The geometry name a stage's attribute name resolves to, or `undefined` for a name the kind does not hold. */
@@ -73,12 +77,13 @@ export function frameContextFor(host: StageContextHost, feature: SpriteFeature):
     attribute: <T extends string>(attributeName: string) => {
       const resolved = host.resolveAttribute(attributeName);
       if (resolved === undefined) {
-        throw new Error(`${where} reads the attribute ${describeValue(attributeName)}, which the sprite kind does not hold`);
+        throw new Error(`${where} reads the attribute ${describeValue(attributeName)}, which the ${host.kindNoun} does not hold`);
       }
       return attribute<T>(resolved);
     },
     // the resources hold the union `SpriteUniformNode`; the context promises the `Node<T>` the feature names
-    uniform: <T extends string>(uniformName: string) => host.resources.uniform(uniformName, where) as unknown as Node<T>,
+    uniform: <T extends string>(uniformName: string) =>
+      host.resources.uniform(uniformName, where, host.holders) as unknown as Node<T>,
     sample: (textureName, uv) => {
       ownTexture(textureName);
       // the feature is active, so its texture is set: the node starts with it, and the value
@@ -92,7 +97,7 @@ export function frameContextFor(host: StageContextHost, feature: SpriteFeature):
       const declaring = host.features.find(({textures}) => textures != null && Object.hasOwn(textures, textureName));
       if (declaring == null) {
         throw new Error(
-          `${where} reads the size of the texture ${describeValue(textureName)}, which no feature of these sprites declares`,
+          `${where} reads the size of the texture ${describeValue(textureName)}, which no feature of ${host.holders} declares`,
         );
       }
       // a texture that needs its image counts as set once the image has measures, which the uniform
@@ -112,7 +117,7 @@ export function frameContextFor(host: StageContextHost, feature: SpriteFeature):
       const declaring = host.features.find(({textures}) => textures != null && Object.hasOwn(textures, textureName));
       if (declaring == null) {
         throw new Error(
-          `${where} reads the color space of the texture ${describeValue(textureName)}, which no feature of these sprites declares`,
+          `${where} reads the color space of the texture ${describeValue(textureName)}, which no feature of ${host.holders} declares`,
         );
       }
       // shapeOf() is the tracked read: the shape key carries the colour space, so a texture in another

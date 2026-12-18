@@ -1,4 +1,4 @@
-import {add, clamp, div, mix, mul, normalize, sin, sub, vec3} from 'three/tsl';
+import {add, clamp, div, length, max, mix, mul, sin, sub, vec3} from 'three/tsl';
 import {describeValue} from '../../utils/describeValue.js';
 import {defineFeature, MeshOrder, type SpriteFeature} from '../SpriteFeature.js';
 
@@ -22,6 +22,10 @@ export interface WaveOptions {
 }
 
 const WEIGHTS: readonly string[] = ['top', 'uniform', 'height'];
+
+// the floor of a length and a height the stage divides by: a zero wind direction stays calm, a waveHeight
+// of 0 sways all of the model above its foot, and neither turns a vertex into NaN
+const EPSILON = 1e-6;
 const AXES: readonly string[] = ['x', 'y', 'z', 'wind'];
 
 // one feature per set of options, as flatPlacement() keeps its placements
@@ -37,8 +41,9 @@ const waves = new Map<string, SpriteFeature>();
  * ```
  *
  * The weight `'height'` is `clamp((vertex.y − instancePosition.y) / waveHeight, 0, 1)²`, `waveHeight`
- * a uniform that starts at 1; the axis `'wind'` is the uniform `windDirection` (`vec2`, starts at
- * `[1, 0]`, shared), normalized, along `(x, 0, y)`.
+ * a uniform that starts at 1 — at 0 or below, everything above the foot sways by the full amount; the
+ * axis `'wind'` is the uniform `windDirection` (`vec2`, starts at `[1, 0]`, shared), normalized, along
+ * `(x, 0, y)` — a zero direction is calm.
  *
  * `waveAmplitude` is in units of the mesh, `waveFrequency` in waves per unit, `waveSpeed` in waves
  * per second; the wave runs towards +x. The uniforms belong to the kind and start at 1; `time` is
@@ -113,11 +118,12 @@ export function wave(options: WaveOptions): SpriteFeature {
           }
           if (weight === 'height') {
             // above the foot, as placed: a model and an impostor stand on their instance position alike
-            const height = clamp(div(sub(position.y, instance.y), uniform<'float'>('waveHeight')), 0, 1);
+            const height = clamp(div(sub(position.y, instance.y), max(uniform<'float'>('waveHeight'), EPSILON)), 0, 1);
             amount = mul(amount, mul(height, height));
           }
           if (axis === 'wind') {
-            const wind = normalize(uniform<'vec2'>('windDirection'));
+            const direction = uniform<'vec2'>('windDirection');
+            const wind = div(direction, max(length(direction), EPSILON));
             return add(position, vec3(mul(amount, wind.x), 0, mul(amount, wind.y)));
           }
           const offset = axis === 'x' ? vec3(amount, 0, 0) : axis === 'y' ? vec3(0, amount, 0) : vec3(0, 0, amount);
