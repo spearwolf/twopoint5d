@@ -240,7 +240,8 @@ export class Folk {
         sprite: this.#handles[index]!,
         enabled: () => {
           const folk = this.schedule.folk[index]!;
-          return !folk.gone && folk.tree !== undefined;
+          // not one dissolved away, with its tree in a replant: its anchor would still take the tolerance
+          return !folk.gone && folk.tree !== undefined && this.#handles[index]!.dissolve < 1;
         },
       });
     }

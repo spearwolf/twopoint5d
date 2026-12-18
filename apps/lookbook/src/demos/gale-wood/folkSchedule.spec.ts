@@ -78,17 +78,23 @@ describe('FolkSchedule', () => {
     expect(schedule.found).toBe(2);
   });
 
-  it('moves a folk whose tree left the list, but not in the middle of a peek', () => {
+  it('moves a folk whose tree left the list at once, ending a peek in the middle', () => {
     const schedule = scheduleOf();
-    const folk = schedule.folk[0]!;
-    const tree = folk.tree!;
+    const tree = schedule.folk[0]!.tree!;
     const without = RING.filter((t) => !sameTree(t, tree));
-    // in the middle of its peek it stays
-    schedule.update(folk.peekAt + PEEK / 2, without, VIEW);
-    expect(sameTree(schedule.folk[0]!.tree, tree)).toBe(true);
-    // once the peek is over it goes to a tree of the list
-    schedule.update(folk.peekAt + PEEK + 0.01, without, VIEW);
+    // in the middle of its peek its tree leaves: no prism stands there any more, so it dives back now
+    const time = schedule.folk[0]!.peekAt + PEEK / 2;
+    expect(schedule.isPeeking(0, time)).toBe(true);
+    schedule.update(time, without, VIEW);
     expect(without.some((t) => sameTree(t, schedule.folk[0]!.tree))).toBe(true);
+    expect(schedule.isPeeking(0, time)).toBe(false);
+    expect(schedule.folk[0]!.peekAt - time).toBeGreaterThanOrEqual(3);
+  });
+
+  it('leaves a folk without a tree when its tree left and none is free, as after an uproot', () => {
+    const schedule = scheduleOf();
+    schedule.update(schedule.folk[0]!.peekAt + PEEK / 2, [], VIEW);
+    expect(schedule.folk.every(({tree, gone}) => gone || tree === undefined)).toBe(true);
   });
 
   it('leaves folk without a tree while there are too few trees, and finds none of them', () => {

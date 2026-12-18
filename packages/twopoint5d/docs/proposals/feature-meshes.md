@@ -422,9 +422,12 @@ demo (§11).
 - **WASD on foot and in flight**, with `PointerLockControls` of three.js: a crosshair in the middle of
   the screen picks.
 - **Picking the folk**: the folk are sprite targets of a `PickRegistry` through a `SpritePicker`;
-  the trunks of the near trees are registered as its occluders, as invisible proxy cylinders that
-  follow the near models, so a folk hidden wholly behind a trunk is not taken through it. A model of a
-  `FeatureMeshes` is no raycast target itself (§11).
+  the trunks of the near trees are registered as its occluders, as invisible proxy prisms of the
+  outlines of their bark in bands up to the height of the folk, that follow the near models, so a folk
+  hidden wholly behind a trunk is not taken through it. Prisms, not cylinders: the silhouette of these
+  twisted, knotted and flared trunks reaches up to twice their mean radius, so a cylinder let clicks
+  through the bark and hid peeks that were out. A model of a `FeatureMeshes` is no raycast target
+  itself (§11).
 - A panel: the wind (breeze → storm), the camera mode, replant, a quiet count of the folk found.
 
 The controls of three.js stay in the demo; a 3D walk or fly control of the library would be a

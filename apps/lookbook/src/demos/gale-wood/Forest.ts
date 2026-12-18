@@ -128,28 +128,26 @@ type TreeMaterial = FeatureSpritesMaterial<SpriteKindApiOf<typeof TreeSprite>>;
 type TreeMeshes = FeatureMeshes<MeshKindApiOf<typeof TreeMesh>>;
 
 /** The outline of a trunk between two heights: a convex polygon as x, z pairs, in order around the trunk. */
-export interface TrunkBand {
+interface TrunkBand {
   bottom: number;
   top: number;
   corners: readonly number[];
 }
 
-/** The trunk of a tree, for what must not see through it: an upright cylinder, and the outlines of its bark low down. */
+/** The trunk of a tree, for what must not see through it: where it stands, and the outlines of its bark low down. */
 export interface Trunk {
   x: number;
   z: number;
-  radius: number;
-  height: number;
   /**
    * The outlines of the bark in the bands of {@link BAND_LEVELS}, from the ground up, the last one up to
-   * `height`: the trunks are twisted, knotted and flared, and their silhouette reaches twice as far out
-   * as `radius` on one side and not on another, and at one height and not at another.
+   * the top of the trunk: the trunks are twisted, knotted and flared, and their silhouette reaches twice
+   * as far out as their mean radius on one side and not on another, and at one height and not at another.
    */
   bands: readonly TrunkBand[];
 }
 
 /** the corners of the outline of a {@link TrunkBand} */
-export const OUTLINE_SIDES = 16;
+const OUTLINE_SIDES = 16;
 /** where the bands of {@link Trunk.bands} part, in metres of the tree's own space: as tall as the folk hiding there */
 const BAND_LEVELS = [0, 0.3, 0.6, 0.9, 1.2] as const;
 
@@ -227,9 +225,9 @@ const stand = (
 const UP = new Vector3(0, 1, 0);
 
 /**
- * The trunk of a tree in its own space, measured from the vertices of its bark: the axis and radius of
- * the bark below 1.5 m, and the highest bark within twice that radius of the axis, so that branches
- * reaching out do not make the cylinder taller.
+ * The trunk of a tree in its own space, measured from the vertices of its bark: the axis of the bark
+ * below 1.5 m, and the outlines of its bands, the last one up to the highest bark within twice the mean
+ * radius of the axis, so that branches reaching out do not make the trunk taller.
  */
 function trunkOf(tree: Object3D): Trunk {
   tree.updateMatrixWorld(true);
@@ -242,7 +240,7 @@ function trunkOf(tree: Object3D): Trunk {
     for (let i = 0; i < position.count; i++) points.push(new Vector3().fromBufferAttribute(position, i).applyMatrix4(toLocal));
   });
   const low = points.filter(({y}) => y < 1.5);
-  if (low.length === 0) return {x: 0, z: 0, radius: 0.3, height: 2, bands: []};
+  if (low.length === 0) return {x: 0, z: 0, bands: []};
   const x = low.reduce((sum, p) => sum + p.x, 0) / low.length;
   const z = low.reduce((sum, p) => sum + p.z, 0) / low.length;
   const radius = low.reduce((sum, p) => sum + Math.hypot(p.x - x, p.z - z), 0) / low.length;
@@ -263,7 +261,7 @@ function trunkOf(tree: Object3D): Trunk {
   });
   // the last band reaches up the whole trunk, for what looks down at it
   bands[bands.length - 1]!.top = Math.max(height, BAND_LEVELS.at(-1)!);
-  return {x, z, radius, height, bands};
+  return {x, z, bands};
 }
 
 /**
@@ -467,7 +465,7 @@ export class Forest {
         return {bottom: bottom * scale, top: top * scale, corners: placed};
       });
       axis.set(trunk.x, 0, trunk.z).applyAxisAngle(UP, yaw).multiplyScalar(scale);
-      return {x: x + axis.x, z: z + axis.z, radius: trunk.radius * scale, height: trunk.height * scale, bands};
+      return {x: x + axis.x, z: z + axis.z, bands};
     });
     this.#trunksVersion++;
   }

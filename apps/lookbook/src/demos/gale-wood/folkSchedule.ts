@@ -54,7 +54,7 @@ const sameTree = (a: FolkTree, b: FolkTree) => a.x === b.x && a.z === b.z;
  * runs in a spec. A folk peeks out from behind its tree every 3 to 8 s. Found, it is gone for 4 to 8 s
  * and turns up at another tree, one away from where the camera looks, so that it does not appear in
  * plain sight. The trees come from the page, the trees near the camera; a folk whose tree leaves that
- * list moves to another once its peek is over, and while it hides it is behind its trunk anyway.
+ * list moves to another at once, a peek cut short, since the page keeps occluders for the near trees alone.
  */
 export class FolkSchedule<Tree extends FolkTree = FolkTree> {
   readonly folk: readonly Folk<Tree>[];
@@ -91,7 +91,7 @@ export class FolkSchedule<Tree extends FolkTree = FolkTree> {
 
   /** Moves the folk on to `time`, among `trees`, the camera at `view`. Called before every frame. */
   update(time: number, trees: readonly Tree[], view: FolkView): void {
-    for (const [index, folk] of this.folk.entries()) {
+    for (const folk of this.folk) {
       if (folk.gone) {
         if (time < folk.returnAt) continue;
         folk.gone = false;
@@ -105,9 +105,11 @@ export class FolkSchedule<Tree extends FolkTree = FolkTree> {
         continue;
       }
       const tree = folk.tree;
-      if (this.isPeeking(index, time)) continue;
-      if (!trees.some((t) => sameTree(t, tree))) folk.tree = this.#pick(trees, view, tree);
-      if (time >= folk.peekAt + this.#peekLength) folk.peekAt = time + this.#random.range(...PAUSE);
+      if (!trees.some((t) => sameTree(t, tree))) {
+        // its trunk is no near tree any more and has no occluder: it dives back, a peek ends early
+        folk.tree = this.#pick(trees, view, tree);
+        folk.peekAt = time + this.#random.range(...PAUSE);
+      } else if (time >= folk.peekAt + this.#peekLength) folk.peekAt = time + this.#random.range(...PAUSE);
     }
   }
 
