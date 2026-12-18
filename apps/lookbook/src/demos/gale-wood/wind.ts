@@ -21,10 +21,10 @@ export interface Wind {
   leafSpeed: number;
 }
 
-const BREEZE: Wind = {treeAmplitude: 0.2, grassAmplitude: 0.08, frequency: 0.05, speed: 0.15, leafRate: 0.3, leafSpeed: 0.5};
+const BREEZE: Wind = {treeAmplitude: 0.2, grassAmplitude: 0.08, frequency: 0.05, speed: 0.15, leafRate: 0.15, leafSpeed: 0.5};
 
 // a storm bends the top of a fir of FIR_HEIGHT by 1.4 m, under the 1.5 m a tree may give
-const STORM: Wind = {treeAmplitude: 1.4, grassAmplitude: 0.5, frequency: 0.12, speed: 0.6, leafRate: 6, leafSpeed: 5};
+const STORM: Wind = {treeAmplitude: 1.4, grassAmplitude: 0.5, frequency: 0.12, speed: 0.6, leafRate: 70, leafSpeed: 5};
 
 /** The wind for a strength from 0 (a breeze) to 1 (a storm); beyond, it is clamped. Every field rises with it. */
 export function windAt(strength: number): Wind {
@@ -35,7 +35,8 @@ export function windAt(strength: number): Wind {
     grassAmplitude: lerp('grassAmplitude'),
     frequency: lerp('frequency'),
     speed: lerp('speed'),
-    leafRate: lerp('leafRate'),
+    // a breeze lets go of a handful, a storm of a snowfall of leaves: the rate rises with the square of the strength
+    leafRate: BREEZE.leafRate + (STORM.leafRate - BREEZE.leafRate) * t * t,
     leafSpeed: lerp('leafSpeed'),
   };
 }

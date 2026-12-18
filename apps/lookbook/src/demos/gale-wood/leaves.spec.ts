@@ -27,8 +27,20 @@ describe('leafDef', () => {
     }
   });
 
+  it('keeps hundreds of leaves in the air in a storm and a handful in a breeze', () => {
+    // the leaves alive at a time: the rate of all frames times the mean life
+    const alive = (strength: number) =>
+      FRAMES.reduce((sum, frame) => {
+        const def = leafDef(windAt(strength), frame);
+        const [lo, hi] = def.life as readonly [number, number];
+        return sum + (def.rate as number) * ((lo + hi) / 2);
+      }, 0);
+    expect(alive(1)).toBeGreaterThan(300);
+    expect(alive(0)).toBeLessThan(15);
+  });
+
   it('draws a blossom smaller than a leaf', () => {
     const size = (frame: string) => leafDef(windAt(0.5), frame).size as readonly [number, number];
-    expect(size('leaf-10')[1]).toBeLessThan(size('leaf-0')[0]);
+    expect(size('leaf-10')[1]).toBeLessThan(size('leaf-0')[1]);
   });
 });

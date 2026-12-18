@@ -7,13 +7,19 @@ import {windAt, type Wind} from './wind';
 export const FRAMES: readonly string[] = Array.from({length: 12}, (_, i) => `leaf-${i}`);
 const LEAVES = 9;
 
-/** the box the leaves fly in, around the camera and upwind of it, in metres */
-const BOX = {width: 40, height: 20, depth: 40};
-/** the height of a leaf and of a blossom, in metres; a frame of the atlas is as high as its picture */
-const LEAF_SIZE: readonly [number, number] = [0.35, 0.55];
-const BLOSSOM_SIZE: readonly [number, number] = [0.14, 0.22];
-/** how far a leaf may drift up or down over its life, in metres: it stays above the ground and under the box */
-const DRIFT = 4;
+/**
+ * Where the leaves are born, around the point `UPWIND` metres upwind of the camera: half the extents of
+ * the box in metres. Born near the camera they fly past it, so the air within 15 m of the eye is the densest.
+ */
+const AREA = [12, 3, 12] as const;
+const UPWIND = 14;
+/** how far a leaf flies over its life, in metres */
+const TRAVEL = 30;
+/** the height of a leaf and of a blossom, in metres; a frame of the atlas is as high as its picture; the biggest pass close */
+const LEAF_SIZE: readonly [number, number] = [0.3, 0.8];
+const BLOSSOM_SIZE: readonly [number, number] = [0.12, 0.3];
+/** how far a leaf may wander up or down over its life, in metres: it stays above the ground */
+const DRIFT = 3;
 /** the leaves of a wind are made anew when its speed has changed by this factor */
 const REBUILD_FACTOR = 1.25;
 /** a long frame is cut here, in seconds, so that a hidden tab cannot birth more leaves than the capacity holds */
@@ -26,16 +32,17 @@ const MAX_STEP = 0.1;
 export function leafDef(wind: Wind, frame: string): ParticleDef {
   const [dx, dz] = WIND_DIRECTION;
   const speed = wind.leafSpeed;
-  const life = BOX.width / speed;
+  const life = TRAVEL / speed;
   return {
     rate: wind.leafRate / FRAMES.length,
     life: [life * 0.8, life * 1.2],
     size: FRAMES.indexOf(frame) < LEAVES ? LEAF_SIZE : BLOSSOM_SIZE,
-    area: [BOX.width / 2, BOX.height / 4, BOX.depth / 2],
-    velocity: [dx * speed, 0, dz * speed],
+    area: AREA,
+    // a leaf sinks two metres on its way
+    velocity: [dx * speed, -2 / life, dz * speed],
     // gusts: a leaf is a little faster or slower than the wind, and wanders up and down
     spread: [0.2 * speed, DRIFT / life, 0.2 * speed],
-    spin: 2.5,
+    spin: 4,
     fade: [0.08, 0.12],
     frame,
   };
@@ -48,7 +55,7 @@ export interface LeavesOptions {
 
 /**
  * Leaves and blossoms that tear off and fly with the wind: twelve emitters, one per picture, in a box
- * around the camera. An emitter's def is fixed, so a wind that has changed much is a new set of
+ * upwind of the camera. An emitter's def is fixed, so a wind that has changed much is a new set of
  * emitters; the old set stops emitting and flies out.
  */
 export class Leaves {
@@ -75,9 +82,13 @@ export class Leaves {
       this.#retire();
       this.#build(wind);
     }
-    // the births are upwind of the camera, so that the box ahead of the leaves is the one around the camera
+    // the births are upwind of the camera, at the height of its eye as long as that is near the ground
     const [dx, dz] = WIND_DIRECTION;
-    this.#origin.position.set(cameraPosition.x - dx * BOX.width * 0.5, BOX.height / 2, cameraPosition.z - dz * BOX.depth * 0.5);
+    this.#origin.position.set(
+      cameraPosition.x - dx * UPWIND,
+      Math.min(cameraPosition.y, 10) + AREA[1] + 0.5,
+      cameraPosition.z - dz * UPWIND,
+    );
     const dt = Math.min(deltaSeconds, MAX_STEP);
     for (const emitter of this.#live) emitter.step(dt, camera);
     this.#retired = this.#retired.filter((emitter) => {
