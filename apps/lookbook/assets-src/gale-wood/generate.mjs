@@ -1,12 +1,13 @@
-// gale-wood: the painted forest of the demo gale-wood. `paint.mjs` paints the bark and the leaf cards
-// with the stamps of `stamps.mjs`, `blender_trees.py` models the four tree species in Blender and
-// exports them as one `.glb`. README.md documents the files.
+// gale-wood: the painted forest of the demo gale-wood. `paint.mjs` paints the bark, the leaf cards and
+// the skin of the folk with the stamps of `stamps.mjs`, `blender_trees.py` models the four tree species
+// in Blender and exports them as one `.glb`, `blender_folk.py` models the folk and renders the frames of
+// its animations into the cache. README.md documents the files.
 import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
 import {ASSETS_SRC, check} from '../lib/output.mjs';
-import {paintBark, paintLeaves, SPECIES} from './paint.mjs';
+import {paintBark, paintFolkSkin, paintLeaves, SPECIES} from './paint.mjs';
 
 /** @typedef {import('../lib/output.mjs').Output} Output */
 /** @typedef {import('./paint.mjs').Picture} Picture */
@@ -31,6 +32,11 @@ const TRIANGLES = [2000, 6000];
 /** The height of each species, in metres, from the table of the brief the trees are modelled to. */
 const HEIGHTS = {tree_corkscrew: [8, 9], tree_lantern: [5, 6], tree_knot: [7, 8], fir_spire: [10, 12]};
 const MAX_BYTES = 2.5 * 1024 * 1024;
+/** The animations of the folk and their frame counts, as `blender_folk.py` renders them. */
+const FOLK = {peek: 8, blink: 4, hide: 1};
+const FOLK_FRAMES = Object.entries(FOLK).flatMap(([anim, count]) =>
+  Array.from({length: count}, (_, i) => path.join(CACHE, 'folk', `${anim}-${String(i).padStart(2, '0')}.png`)),
+);
 
 /**
  * @param {Picture} picture
@@ -69,7 +75,19 @@ async function render() {
   fs.mkdirSync(CACHE, {recursive: true});
   fs.writeFileSync(path.join(CACHE, 'bark.webp'), await webp(paintBark(), false));
   fs.writeFileSync(path.join(CACHE, 'leaves.webp'), await webp(paintLeaves(), true));
+  fs.writeFileSync(path.join(CACHE, 'folk-skin.webp'), await webp(paintFolkSkin(), false));
   runBlender('blender_trees.py');
+  runBlender('blender_folk.py');
+}
+
+/** Every frame of the folk is in the cache, 256 × 384 with an alpha channel. */
+async function checkFolk() {
+  for (const file of FOLK_FRAMES) {
+    const name = path.relative(CACHE, file);
+    check(fs.existsSync(file), `blender_folk.py rendered ${name}`);
+    const {width, height, hasAlpha} = await sharp(file).metadata();
+    check(width === 256 && height === 384 && hasAlpha, `${name} is 256 × 384 with alpha, not ${width} × ${height}`);
+  }
 }
 
 /**
@@ -119,8 +137,10 @@ function checkTree({nodes, meshes, materials, accessors}, name) {
  * @param {{skipRender?: boolean}} [opts]
  */
 export async function generate(out, opts = {}) {
-  const cached = fs.existsSync(path.join(CACHE, TREES));
+  const cached = [path.join(CACHE, TREES), ...FOLK_FRAMES].every((file) => fs.existsSync(file));
   if (!opts.skipRender || !cached) await render();
+  // the frames stay in the cache: packing them into the atlas of the folk is a later step
+  await checkFolk();
 
   const glb = fs.readFileSync(path.join(CACHE, TREES));
   const gltf = gltfJson(glb, TREES);
