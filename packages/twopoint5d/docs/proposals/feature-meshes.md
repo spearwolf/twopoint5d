@@ -1,0 +1,433 @@
+# Proposal: feature meshes — the sprite features on models of one's own
+
+Status: **specified** — agreed on 2026-12-18; the build follows it. Nothing is built. Its first
+client is a new lookbook demo, `gale-wood` (§8); its second is the demo `palm-grove`, whose mesh palms
+move onto it (§7, phase C).
+
+## 1. Goal
+
+`FeatureMeshes` stands on its own: a model of one's own, many times, with sprite features — props
+of a 2.5D game, crates, lanterns, rocks, a forest without any impostor. It knows nothing of
+impostors. An impostor is one partner it pairs well with, through shared data rather than shared
+code (§2.3), and the case that showed the need:
+
+A scene of twopoint5d draws its far things as sprites and impostors and its near things as models:
+the palms of `palm-grove` are impostors far off and `InstancedMesh`es near the camera. Everything a
+palm *does* — sway in the wind, hide where the other form takes over, fade in, flash when hit — has
+to look the same in both forms, or the hand-over shows. Today a feature runs on sprites only, so
+every such effect is written twice: once as a feature, once by hand on the material of the model,
+with its own attribute for the per-instance data and its own uniform. `Grove.ts` does exactly that
+for the sway (`PalmSway` and the `positionNode` of `#nearGrowth()`, sharing only `swayOffset()`).
+
+`FeatureMeshes` closes the gap: **a feature is written once and runs on sprites and on models.**
+A model of one's own — a `BufferGeometry` from a `.glb` with its material — is drawn instanced, one
+draw call per part however many instances, and every instance is a handle with the same methods a
+sprite of the same features has: `setPosition()`, `yaw`, `visible`, `setFlash()`, `dissolve`.
+
+What a reader should take away in one line, and what the catalog entry and the skill recipe lead
+with (§10): *`FeatureSprites` draws your pictures, `FeatureMeshes` draws your models — with the
+same features.*
+
+The measures of the goal:
+
+- one draw call per part of a model per `FeatureMeshes`, independent of the number of instances;
+- a feature that runs on both forms is one `defineFeature()`, listed in a sprite kind and in a mesh
+  kind, with no code of the page between them;
+- a feature that cannot run on a model is refused when the kind is defined or its material built,
+  with a message that names the feature and the fix — never drawn wrong;
+- the hand-over of `palm-grove` writes the same attribute values into the sprite and into the mesh
+  instance, nothing converted (§7, phase C).
+
+## 2. Concepts
+
+### 2.1 What the library already has
+
+- **Instancing a geometry of one's own.** `InstancedVOBufferGeometry` takes a `BufferGeometry` as
+  its base and a vertex object pool for the instances (`src/vertex-objects/InstancedVOBufferGeometry.ts`,
+  the constructor form `[pool | descriptor | description, capacity, BufferGeometry]`). The base
+  attributes — `position`, `normal`, `uv`, `color` — are copied as they are; the instance data lives
+  in the pool. Nothing in the library uses this form with features yet.
+- **Several geometries over one pool.** `InstancedVertexObjectGeometry` takes an existing
+  `VertexObjectPool` for its instances, so a second geometry over the same pool draws the same
+  instances, the data written once ([`pool-groups.md`](pool-groups.md) §1, "Not for"). A model of
+  three parts — trunk, crown, fruit — is three geometries over one pool: one handle per tree.
+- **The feature contract** ([`sprite-features.md`](sprite-features.md),
+  `src/sprites/SpriteFeature.ts`): attributes, methods, uniforms, textures, and stages in slots. Of
+  the slots, `mesh` (after the placement, in the local space of the mesh), `color` and the data-only
+  features (`InstancePosition`, `Yaw`) mean the same on a model as on a quad.
+
+### 2.2 A mesh kind
+
+`defineMeshKind({features})` merges features as `defineSprite()` does — names, requires, uniforms,
+the one instanced description — but has no base: the base is the geometry handed to `FeatureMeshes`.
+The slots a mesh kind takes and refuses:
+
+| slot | on a mesh kind | why |
+| --- | --- | --- |
+| `attributes`, `methods`, `initialize`, `uniforms`, `textures`, `requires`, `checkKind` | taken | data and handle work the same |
+| `mesh` | taken, after the placement | the slot of sway, hide, mirror; reads the vertex in the local space of the mesh |
+| `color` | taken, on the lit colour of the material (§4.3) | tint, fade, flash, dissolve act on what the material made |
+| `frame`, `frameStage`, `local`, `uv`, `colorSource`, `placement` | refused | a model has no frame, no quad space and no colour source; its colour is its material's, its placement is built in (§2.3) |
+| `emissionSource`, `emission` | refused in this proposal | §11 |
+
+A feature that reads `ctx.frame` or `ctx.uv` from a stage is refused when the graph of a mesh
+material is built, naming the feature: `wave({weight: 'top'})` reads the uv of the quad and the
+mirror of the frame, and on a model it says to take `wave({weight: 'height'})` (§3.4). No feature
+carries a marker of where it runs: the slots it fills and the context it reads decide.
+
+`checkKind` is shown a `SpriteKindShape` whose `base` is `undefined` for a mesh kind, so a feature
+that only makes sense on a quad can say so in its own words.
+
+### 2.3 The placement is built in
+
+A sprite kind picks one placement — billboard, flat, axis, impostor — that maps the quad into the
+mesh. A model needs one placement only: turn, scale, move. `FeatureMeshes` builds it in and reads
+the data features the kind lists:
+
+- `InstancePosition` — required in every mesh kind; `defineMeshKind()` refuses a kind without it;
+- `Yaw` — optional, a turn about +Y;
+- `InstanceScale` — new, optional, one uniform scale per instance (§3.3).
+
+The placement turns the **normal** with the same yaw, so a lit material stays lit right. The data
+features are the ones an impostor of the same object lists, by the same attribute names, so the
+hand-over copies values 1:1. A full rotation per instance is left out (§11).
+
+### 2.4 Who owns what
+
+- The **geometry** handed in stays the caller's; its attributes are copied into the instanced
+  geometry, as `InstancedVOBufferGeometry` does today.
+- The **material** handed in stays the caller's and is never changed: `FeatureMeshes` derives its own
+  from it (§4.2) and disposes that one with itself. The same instances can be drawn with another
+  source material later — `setMaterials()` (§3.1) — as the overdraw view of `palm-grove` swaps the
+  material of its near palms (`Grove.ts`, `#applyLook()`).
+- Textures declared by features stay the caller's, as on sprites.
+
+### 2.5 Names of base and instance attributes
+
+A geometry of one's own brings attributes the quad of a sprite does not: a `.glb` names its vertex
+colours `color`, and `Tint` names its instance colour `color` too. `InstancedVOBufferGeometry` lets
+the later route cover the other without a word. `FeatureMeshes` resolves the clash instead of
+refusing it, since a tinted tree with vertex colours is an ordinary case:
+
+- a stage that asks `ctx.attribute(name)` gets the **instance** attribute of a feature where one of
+  that name exists, the base attribute otherwise — the feature's view of its own data wins;
+- the base attribute stays where the material reads it — `vertexColor()` reads the vertex colours of
+  the model, untouched;
+- on the geometry the instance attribute is stored under a name of its own that no base attribute
+  takes; how it is named is the builder's.
+
+The handle API and `attributeUsage` keep the feature's names (`color`, `visible`, `scale`), so a
+sprite and a model instance of the same features are written alike.
+
+## 3. API
+
+### 3.1 `defineMeshKind()` and `FeatureMeshes`
+
+```ts
+const Tree = defineMeshKind({
+  features: [InstancePosition, Yaw, InstanceScale, wave({weight: 'height'}), Dissolve, Visible, Flash],
+});
+
+const oaks = new FeatureMeshes(Tree, {
+  parts: gltf.scene.getObjectByName('oak_curl'), // an Object3D: every Mesh under it is a part
+  capacity: 400,
+});
+scene.add(oaks); // a Group with one mesh per part
+
+const oak = oaks.createInstance()!;
+oak.setPosition(12, 0, -40);
+oak.yaw = 1.2;
+oak.scale = 1.1;
+oak.dissolve = 1; // invisible, then eased to 0 by the page: it grows in
+oaks.update(); // uploads what changed, as FeatureSprites#update() does
+
+oaks.setUniform('waveAmplitude', 0.4);
+oaks.setUniform('time', t);
+```
+
+- `parts` takes an `Object3D` (every `Mesh` under it, each with its world matrix relative to the root
+  baked into its copy of the geometry) or a list `{geometry, material}[]`.
+- `FeatureMeshes extends Group`; its children are one `Mesh` per part, all over one pool.
+- The handle API mirrors `FeatureSprites` by name where the meaning is the same: `createInstance()` /
+  `freeInstance()` beside `createSprite()` / `freeSprite()`, `instancePool` beside `spritePool`,
+  `update()`, `setUniform()`, `bindUniform()`, `unbindUniform()`, `getTexture()`, `setTexture()`,
+  `touchTexture()`, `attributeUsage`, `dispose()`.
+- `setMaterials(source)` — a material or one per part — draws the same instances with other source
+  materials, derived as in §4.2; the derived materials are kept per source and disposed with the
+  `FeatureMeshes`, so a view switched back and forth derives each once.
+- `capacity` is fixed; a full pool warns once, as `FeatureSprites` does before it grows. Growth is
+  left out (§11).
+- Types: `MeshKind<Api>`, `MeshKindApiOf<K>`, `MeshInstanceOf<K>`, `FeatureMeshesOptions`, beside the
+  sprite types of the same pattern.
+
+### 3.2 Features that run on both
+
+These existing features are made to run on a mesh kind, each checked by a spec and a browser test
+on both forms (§9): `InstancePosition`, `Yaw`, `Visible`, `Tint`, `Fade`, `Flash`, and `wave()` with
+the weight of §3.4. A feature of one's own runs on both if it keeps to the slots of §2.2 —
+[`sprites.md`](../sprites.md), "Writing a feature", gains the rule.
+
+### 3.3 `InstanceScale`
+
+A data feature: one float `scale` per instance, 1 for a new one, read by the built-in placement of
+a mesh kind. On a sprite kind no placement reads it; the impostor keeps `ImpostorScale`, and the
+page of a hand-over writes the one value into both. Whether the two become one feature is left to
+the builder (§12).
+
+### 3.4 `wave({weight: 'height'})`
+
+A third weight beside `'top'` and `'uniform'`: the offset grows with the square of the height of
+the vertex above the instance position, over a uniform `waveHeight` (the height at which the full
+amplitude is reached, in units of the mesh):
+
+```text
+weight = clamp((vertex.y − instancePosition.y) / waveHeight, 0, 1)²
+```
+
+Beside the axes `'x'`, `'y'` and `'z'`, `axis: 'wind'` moves the vertex along a direction in the
+XZ plane held by the shared uniform `windDirection` (a vec2, normalized by the stage, start `[1, 0]`):
+the wind of `palm-grove` blows diagonally, and a forest whose wind turns needs no rebuild. Gusts stay
+the page's: it swells `waveAmplitude` over time, as `swaying-grass` does — the guide's recipe shows
+it, from a breeze to a storm.
+
+It reads no frame and no uv, so it runs on a mesh kind and on an impostor sprite alike — the sway of
+a tree is one feature for its model and its impostor. The phase stays `waveFrequency · (x + z) −
+waveSpeed · time`, so one gust front runs through grass on `'top'`, impostors and models on
+`'height'`, as long as they share the uniforms.
+
+### 3.5 `Dissolve`
+
+A new feature, the first written for both forms from the start:
+
+- attribute `dissolve`, dynamic: 0 whole, 1 gone;
+- uniforms `dissolveScale` (noise cells per unit), `dissolveEdge` (width of the glowing edge, in the
+  units of the threshold), `dissolveEdgeColor` (vec3, may exceed 1 for a bloom);
+- a colour stage in a new band `ColorOrder.Dissolve` after `Flash`: a value noise over the **base
+  position** of the vertex — the quad space on a sprite, the model space on a mesh — scaled by
+  `dissolveScale`; a fragment whose noise lies below `dissolve` is cut, one within `dissolveEdge`
+  above it is mixed towards the edge colour.
+
+The base position is the same on every frame of a sprite and every pose of a model, so the pattern
+holds still while the object moves. The noise function is the builder's (§12).
+
+## 4. How it works
+
+### 4.1 The geometry
+
+One `InstancedVOBufferGeometry` per part, over one `VertexObjectPool` built from the kind's instanced
+description. The pool's buffers are uploaded once per `update()` for all parts. That several
+geometries share the pool's buffers without each uploading them again is to be confirmed by the
+build (§12).
+
+### 4.2 The material
+
+For each part, `FeatureMeshes` derives a node material from the one handed in:
+
+- a `NodeMaterial` is cloned;
+- any other material is turned into its node equivalent by the means three.js offers; which those
+  are under both renderers is to be confirmed by the build (§12).
+
+On the derived material:
+
+- `positionNode` = the mesh stages over the built-in placement of `positionLocal`;
+- the normal is turned by the yaw of the placement;
+- the colour stages act on the lit colour (§4.3);
+- the uniforms and textures of the features are held as in `FeatureSpritesMaterial`, with the same
+  rebuild rules.
+
+The shared code of `FeatureSpritesMaterial` — merging uniforms, the stage order, the context — moves
+into a module both materials use; the sprite material keeps its behaviour, held by its specs.
+
+### 4.3 Colour after the light
+
+On a sprite, the colour stages run on the colour of its source, and a light (`impostorLight`) is
+itself a stage at `ColorOrder.Light`. On a model the material lights the colour, and the colour
+stages run on the result: a tint tints the lit model, a flash whitens it, a dissolve cuts it. The
+band `Light` is thereby empty on a mesh kind; a feature that lights in that band reads the frame of
+an impostor and is refused (§2.2).
+
+### 4.4 Draw calls
+
+One draw call per part, and one per pass of three.js that draws it (a shadow map, if one is used).
+`palm-grove` today draws at most 3 × 3 mesh draw calls for its near palms; after phase C it draws
+the same.
+
+## 5. Module, ownership, refusals
+
+- `src/meshes/`: `defineMeshKind.ts`, `FeatureMeshes.ts`, `FeatureMeshesMaterial.ts`, the built-in
+  placement, specs beside them; `InstanceScale` and `Dissolve` in `src/sprites/features/`, since they
+  are features like the others. Exported from the package root and from `public-api.ts` of the new
+  module, as the other modules do.
+- Refusals, each a `TypeError` or `Error` that names the kind or feature and the fix:
+  - a mesh kind without `InstancePosition`;
+  - a feature with a slot a mesh kind refuses (§2.2), naming the slot;
+  - a stage that reads `ctx.frame` or `ctx.uv` on a mesh material, naming the feature;
+  - `parts` without a single `Mesh`;
+  - a part whose geometry lacks `position`.
+
+## 6. Approaches considered
+
+- **A material helper** (`featureMeshMaterial(material, features)`): applies the stages and holds the
+  uniforms, and leaves the instances to the caller's `InstancedMesh`. Smallest, with a precedent in
+  `sampleAtlasFrame()`. Not taken: every per-instance value — dissolve, flash, hide — stays hand-made,
+  which is the double wiring this proposal is for, and the instances get no handle a sprite would
+  recognise.
+- **`FeatureMeshes`** — taken: it costs a class and a pool of its own, which
+  [`sprite-and-texture-roadmap.md`](sprite-and-texture-roadmap.md) §2 asks such an idea to earn. It
+  earns it by symmetry: the pool, the geometry over a geometry of one's own and the feature contract
+  exist; what is new is the material and the built-in placement.
+- **A model as a sprite base**: a `SpriteBase` built from the geometry. Not taken: normals and vertex
+  colours would have to run through every stage, and the material of the `.glb` would be replaced by
+  a sprite material that knows none of it.
+
+## 7. Phases
+
+| phase | what | done when |
+| --- | --- | --- |
+| **A** — the core | `defineMeshKind()`, `FeatureMeshes`, the derived material, the built-in placement, `InstanceScale`; `InstancePosition`, `Yaw`, `Visible`, `Tint`, `Fade`, `Flash` on meshes; the refusals of §5; guide section, catalog entry, specs, browser test | a model of three parts draws 1 000 instances in 3 draw calls under both renderers, and each listed feature looks the same on a model as on a sprite |
+| **B** — features for both | `wave({weight: 'height'})`, `Dissolve`; their guide sections and catalog entries | the browser test shows a sprite and a model swaying and dissolving alike |
+| **C** — `palm-grove` onto it | the mesh palms become a `FeatureMeshes` of a mesh kind with `PalmSway`; `swayOffset()`'s second wiring, the `feet` attribute and the matrix composition of `#handOver()` go | the demo looks as before, with the same draw counts, and the sway is one feature listed in both kinds |
+| **D** — `gale-wood` | the demo of §8, its assets and their generators | the measures of §8.5 |
+| **E** — the agent package | the skill recipe of §10, `CAPABILITIES.md` through the catalog | §10 |
+
+Every phase carries its own guide text and catalog entry; none waits for E. The guide and catalog
+grow in the same commit as the feature they describe.
+
+## 8. Lookbook demo: `gale-wood`
+
+Working title; the name is open.
+
+### 8.1 What it is
+
+A large, painted forest in the wind, cosy to look at and strange in its inhabitants. One slider
+drives the wind from a breeze to a storm; trees, grass and flowers sway under one gust front;
+leaves and blossoms tear off and fly. Small blue folk hide among the trees; a click makes one flash
+and dissolve, and it turns up elsewhere later. Trees and flowers grow in by dissolving when the
+forest is planted.
+
+It is the showcase of the whole library in one scene: models (`FeatureMeshes`) near the camera,
+impostors far off, sprites for grass, flowers and folk, particles for leaves — all under the same
+wind and the same dissolve.
+
+### 8.2 The look
+
+- **Mood: cosy and happy.** Golden-hour light, warm autumn colours — orange, ochre, rose — with
+  shadows in a soft violet; a haze into the depth. Lantern-like flowers glow in the shade (sprites
+  with `Emissive` under a bloom).
+- **Technique: acrylic game art.** Painted textures with visible brush strokes, flat lighting in a
+  few soft steps (as `palmShade` lights the grove), a warm rim. No outlines from a shader; the
+  look comes from the textures and the light function of the demo. The private NPR package of the
+  maintainer is not used.
+- **The inhabitants: strange, not round.** Twisted and spiral trunks, crowns in odd shapes, fruit
+  bodies that look like closed eyes, lantern flowers. The blue folk are angular and spindly, with
+  long limbs, pointed silhouettes and large blank eyes — gothic with a touch of cute. Their
+  attitude borrows from the ink-and-shadow worlds of independent and stop-motion animation; they
+  copy no existing character: no horned mask, no pumpkin king, no white caps or mushroom houses.
+- **No classic fantasy set dressing**: no elves, castles, dragons or runes.
+
+### 8.3 What it draws
+
+| element | drawn as | features |
+| --- | --- | --- |
+| trees, 2 to 3 strange species | `FeatureMeshes` near the camera, impostors far off | `wave({weight: 'height'})`, `Dissolve`, `Visible` for the hand-over |
+| firs, 1 to 2 species | as the trees | as the trees |
+| grass tufts | sprites on `gridBase()` | `wave({weight: 'top'})` |
+| flowers, lantern flowers | sprites | `wave({weight: 'top'})`, `Dissolve`, `Emissive` on the lanterns |
+| the blue folk | animated sprites | `AnimatedFrames` (peeking), `Flash`, `Dissolve`, picked through a `PickRegistry` (§8.4) |
+| leaves and blossoms | `ParticleEmitter` | emission rate and speed from the wind |
+| ground, sky | meshes of the demo | — |
+
+The near/far hand-over follows the pattern of `palm-grove`: a budget of near models, the nearest
+first, picked again after the camera moved, with a margin against flicker. It stays code of the
+demo (§11).
+
+### 8.4 The camera and the controls
+
+- **An automatic flight** on load, through `CameraRig` and `rig.track()`: lean back and watch.
+- **A map view** from above, with `MapControls` of three.js: pan and zoom, click the folk with the
+  pointer.
+- **WASD on foot and in flight**, with `PointerLockControls` of three.js: a crosshair in the middle of
+  the screen picks.
+- **Picking the folk**: the folk are sprite targets of a `PickRegistry` through a `SpritePicker`;
+  the trunks of the near trees are registered as its occluders, as invisible proxy cylinders that
+  follow the near models, so a folk hidden wholly behind a trunk is not taken through it. A model of a
+  `FeatureMeshes` is no raycast target itself (§11).
+- A panel: the wind (breeze → storm), the camera mode, replant, a quiet count of the folk found.
+
+The controls of three.js stay in the demo; a 3D walk or fly control of the library would be a
+proposal of its own.
+
+### 8.5 The measures
+
+- Draw calls per frame do not grow with the number of trees, grass tufts or folk: they are a sum
+  over kinds, parts and chunks, as in `palm-grove`; the demo shows them in its panel through
+  `renderer.info`.
+- The forest holds some thousands of trees and the grass to fill it; the exact numbers and the frame
+  budget are set by the build on the machines `palm-grove` was measured on, and written into this
+  section.
+- The demo runs under WebGPU and WebGL 2; on phones the adaptive resolution of the display carries
+  it.
+- Every asset has its generator under `apps/lookbook/assets-src/` and its output committed under
+  `apps/lookbook/public/assets/gale-wood/`, documented in `apps/lookbook/assets-src/README.md`.
+  Models come from Blender, painted textures and the sprites of the folk from the local image
+  pipeline, through the asset skills.
+
+## 9. Tests
+
+- Specs in `src/meshes/`: the merge of a mesh kind and every refusal of §5; the handle API; the
+  shared pool across parts (one write, every part sees it); the derived material leaves the source
+  material untouched.
+- Specs for `InstanceScale`, `wave({weight: 'height'})` and `Dissolve` beside the other features.
+- The allocation specs cover `FeatureMeshes#update()` as they cover `FeatureSprites#update()`.
+- A browser test in `packages/twopoint5d-testing`, under WebGPU and WebGL 2: a model of several
+  parts with each feature of §3.2 and §3.5 beside a sprite of the same features, compared by pixels;
+  the draw count of 1 000 instances.
+- The lookbook's demo metadata names `gale-wood` with the exports it constructs, as the existing
+  check over demos and exports requires.
+
+## 10. Docs and agent package
+
+So that an agent reading the package sees at once what the feature is for and uses it:
+
+- **Guide**: a section "Features on models of your own: `FeatureMeshes`" in
+  [`docs/sprites.md`](../sprites.md), user-first — a forest of `.glb` trees in the wind as the first
+  recipe, the hand-over from an impostor as the second, then the cheat sheet of what runs on a mesh
+  kind, then the reference. "Writing a feature" gains the rule of §2.2.
+- **Catalog**: an entry for `FeatureMeshes` whose "Good for" names the cases an agent searches by
+  — "my own 3D models, many of them, with sway / fade / flash / dissolve", "the near models of an
+  impostor forest", "props of a 2.5D game"; "Not for" names a single model (a plain `Mesh`) and
+  skinned characters. Entries for `Dissolve` and the new weight of `wave()`. `combinesWith` links
+  impostors, waves, visibility, fade and flash.
+- **Skill**: a recipe in `skills/using-twopoint5d/references/recipes.md` — "Your own 3D models with
+  the sprite features" — because agents read the capability map and the recipes far more often than
+  catalog entries (briefing eval of 2026-12-09).
+- **Briefing eval** (optional, the maintainer's call: it costs runs): a brief "a forest of my
+  `.glb` trees, swaying, growing in" counts whether an agent reaches for `FeatureMeshes` or hand-rolls
+  an `InstancedMesh` with its own attributes.
+
+## 11. Left out
+
+- **Emission on a mesh kind**: the lanterns glow as sprites. A model that writes the `emissive`
+  output under MRT is a step of its own.
+- **A full rotation per instance** (`Orientation`): trees and props turn about +Y.
+- **Growing capacity**: a fixed capacity with a warning, as sprites had before they grew.
+- **Picking a model instance**, and raycasting it: the instances are placed in the shader, so three's
+  `raycast()` sees only the base geometry at the origin. A page that needs the models as occluders
+  registers proxies (§8.4); picking and raycasting instances are a step of their own.
+- **Skinned models**: instancing a skeleton is out of reach of this design.
+- **The near/far hand-over as a library feature**: after `gale-wood` it is written twice, in two
+  demos; that makes it the next candidate, in a proposal of its own.
+- **Passes** (shadow, reflection) of a mesh kind.
+
+## 12. Left to the builder
+
+To be confirmed by the build and written into the sections named:
+
+- that several `InstancedVOBufferGeometry`s over one pool upload its buffers once (§4.1);
+- how a material of a `.glb` that is no node material becomes one under both renderers (§4.2);
+- how the colour stages reach the lit colour of a node material — the output node or another hook —
+  under both renderers, and how a cut fragment of `Dissolve` is discarded (§4.3, §3.5);
+- whether `InstanceScale` and `ImpostorScale` become one feature (§3.3);
+- the noise of `Dissolve` (§3.5);
+- whether three's shadow maps take the `positionNode` of a mesh kind (§11 leaves passes out; the demo's
+  ground shade is the builder's choice: a shade of its own as in `palm-grove`, or painted).

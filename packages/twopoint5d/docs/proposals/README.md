@@ -132,6 +132,7 @@ scheduled, and each item would get a proposal of its own before it is built.
 | [`particles.md`](particles.md) | `ParticleEmitter` — CPU particles from a plain-data `ParticleDef`, drawn as billboards in one mesh: emission while a condition holds, puffs, bursts on its rising edge, splashes, a `Motion` for drawing on demand, `share` for reduced motion |
 | [`emissive-glow.md`](emissive-glow.md) | `Emissive` — a second output `emissive` of a sprite through MRT, from a map or a value per sprite, glowing in reflections; `createEmissiveBloom()` on one stage; an emission ramp over the life of a particle |
 | [`octahedral-impostors.md`](octahedral-impostors.md) | `bakeImpostor()` and `ImpostorSpriteKind` — a 3D object as one sprite seen from the whole upper hemisphere, three baked views blended, drawn as a strip of bands cut to its content; `ImpostorShadowPass`, `FrameHull` for ordinary sprites, the lookbook demo `palm-grove` |
+| [`feature-meshes.md`](feature-meshes.md) | `FeatureMeshes` and `defineMeshKind()` — models of one's own drawn instanced, one draw call per part, every instance a handle with the sprite features; `wave({weight: 'height'})`, `Dissolve`, the lookbook demo `gale-wood` |
 | [`pick-targets.md`](pick-targets.md) | `PickRegistry` — pick targets per stage: a ray against hit boxes and occluders, a touch tolerance to the nearest visible anchor, sprite targets through a `SpritePicker`, the top layer of a `StageDirector`, `project()` for markers |
 
 A new proposal is a file of its own here, named after its subject, with a row in this table.
