@@ -598,7 +598,7 @@ describe('defineSprite()', () => {
 
   describe('checkKind', () => {
     test('is called once with the base and the features of the kind, after the other checks', () => {
-      const seen: {base: SpriteBase; names: string[]}[] = [];
+      const seen: {base: SpriteBase | undefined; names: string[]}[] = [];
       const watcher = defineFeature({
         name: 'watcher',
         checkKind: ({base, features}) => {

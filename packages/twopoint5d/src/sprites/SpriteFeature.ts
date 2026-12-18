@@ -230,7 +230,8 @@ export interface SpriteFeature<Api extends object = object> {
 
 /** What {@link SpriteFeature.checkKind} is shown of a kind: its base and its features. */
 export interface SpriteKindShape {
-  readonly base: SpriteBase;
+  /** The base of a sprite kind; `undefined` for a mesh kind, whose base is the geometry of each part. */
+  readonly base: SpriteBase | undefined;
   readonly features: readonly SpriteFeature[];
 }
 

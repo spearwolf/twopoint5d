@@ -11,3 +11,4 @@ export * from './vertex-objects/public-api.js';
 export * from './stage-art/public-api.js';
 export * from './particles/public-api.js';
 export * from './picking/public-api.js';
+export * from './meshes/public-api.js';

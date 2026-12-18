@@ -13,10 +13,10 @@ export const HULL_TEXELS = HULL_BANDS + 2;
  * another base in the same words: throws unless `base` is `gridBase({columns: 1, rows: 8})`, whose nine
  * lines the strip moves. @internal
  */
-export function checkHullBase(base: SpriteBase): void {
+export function checkHullBase(base: SpriteBase | undefined): void {
   if (base === gridBase({columns: 1, rows: HULL_BANDS})) return;
   throw new Error(
-    `needs the base gridBase({columns: 1, rows: ${HULL_BANDS}}), not ${describeValue(base.name)} — build the kind on it: defineSprite({base: gridBase({columns: 1, rows: ${HULL_BANDS}}), features})`,
+    `needs the base gridBase({columns: 1, rows: ${HULL_BANDS}}), not ${describeValue(base?.name)} — build the kind on it: defineSprite({base: gridBase({columns: 1, rows: ${HULL_BANDS}}), features})`,
   );
 }
 

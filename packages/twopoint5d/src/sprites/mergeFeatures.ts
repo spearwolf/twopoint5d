@@ -21,7 +21,7 @@ function assertFeatureNames(base: SpriteBase | undefined, features: readonly Spr
     if (first != null) {
       // the forms of one factory — wave() — share a name: the check of the first may say what to do
       // about a second, before the refusal that only names the name
-      runCheckKind(first, {base: base as SpriteBase, features}, `${where}: feature ${describeValue(feature.name)}`);
+      runCheckKind(first, {base, features}, `${where}: feature ${describeValue(feature.name)}`);
       throw new Error(`${where}: two features are named ${describeValue(feature.name)}`);
     }
     names.set(feature.name, feature);
@@ -50,7 +50,7 @@ function mergeAttributes(features: readonly SpriteFeature[], base: SpriteBase | 
       // an own key only: a name such as "toString" is no attribute of the base
       if (base != null && Object.hasOwn(base.description.attributes, name)) {
         throw new Error(
-          `${where}: feature ${describeValue(feature.name)} declares the attribute ${describeValue(name)}, which the base ${describeValue(base?.name)} holds already`,
+          `${where}: feature ${describeValue(feature.name)} declares the attribute ${describeValue(name)}, which the base ${describeValue(base.name)} holds already`,
         );
       }
       const owner = attributeOwners.get(name);
