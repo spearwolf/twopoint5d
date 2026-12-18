@@ -864,10 +864,10 @@ reed.frameIndex = plants.indexOf('reed-0');
   the `alphaTest` of the material where it cuts away more. The bake runs once, at load: about 11 ms in the
   browser for the 18 plants of the lookbook's `swaying-grass`. A new table needs a new bake. An image
   smaller than the atlas its frames lie in is refused.
-- **What it saves.** The content is grown by half a texel, as far as a linear filter reaches, and the strip
-  follows it. The strips of the plants of `swaying-grass` take 0.56 of their quads, counted as often and as
-  large as the meadow shows them, from 0.48 to 0.66 plant by plant, where the plants themselves take 0.36.
-  A frame its content fills saves little; one without content draws nothing.
+- **What it saves.** The content is grown by at least half a texel, as far as a linear filter reaches, and
+  the strip follows it. The strips of the plants of `swaying-grass` take 0.56 of their quads, counted as
+  often and as large as the meadow shows them, from 0.48 to 0.66 plant by plant, where the plants
+  themselves take 0.36. A frame its content fills saves little; one without content draws nothing.
 - **Every frame alike.** A turned frame, a trimmed one — the strip lies within the part the packer kept —,
   a frame `Flip` mirrors, and blended sprites with `transparent: true`: the strip draws no pixel twice.
 - **The kind.** `FrameHull` sits on `gridBase({columns: 1, rows: 8})` beside `TableFrame` or a form of
@@ -880,8 +880,8 @@ reed.frameIndex = plants.indexOf('reed-0');
 - A mesh stage of your own that bends the sprite moves the lines between the bands, which lie where the
   content is, not evenly: `wave({weight: 'top'})` weighs by the `uv` of the base and bends a cut plant at
   other heights than a whole one; `wave({weight: 'uniform'})` fits.
-- A table of more entries than the device takes rows of a texture fails at the upload: 2048 on every
-  WebGL 2 device.
+- A table holds up to 417 792 entries for `FrameHull`: their cuts fit into a texture every device takes.
+  `bakeFrameHulls()` refuses a larger one; split it into several tables, each with its sprites.
 
 An impostor is cut to the same strip, to what its three pictures show (see "Impostors: a 3D object as a
 sprite").

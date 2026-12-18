@@ -53,14 +53,29 @@ afterEach(() => {
 });
 
 describe('bakeFrameHulls()', () => {
-  test('bakes a row of the cut for each entry of the table, in floats, read texel for texel', () => {
+  test('bakes the cuts of the entries one after the other, in floats, read texel for texel', () => {
     const texture = bakeFrameHulls(new FrameTable([TRIANGLE, EMPTY, TRIANGLE]), sheet);
 
-    expect([texture.image.width, texture.image.height]).toEqual([HULL_TEXELS, 3]);
+    expect([texture.image.width, texture.image.height]).toEqual([3 * HULL_TEXELS, 1]);
     expect([texture.format, texture.type]).toEqual([RGBAFormat, FloatType]);
     expect(texture.name).toBe('twopoint5d.FrameHulls');
     expect(texture.version).toBeGreaterThan(0);
     expect(cutsOf(texture).subarray(2 * FLOATS)).toEqual(cutsOf(texture).subarray(0, FLOATS));
+  });
+
+  test('lays 204 cuts in a row, so that 2048 rows, which every device takes, hold 417 792 entries', () => {
+    const texture = bakeFrameHulls(new FrameTable([...new Array<TextureCoords>(204).fill(EMPTY), TRIANGLE]), sheet);
+
+    expect([texture.image.width, texture.image.height]).toEqual([2040, 2]);
+    // the last entry starts the second row, and the rest of it stays empty
+    expect(cutsOf(texture).subarray(204 * FLOATS, 205 * FLOATS)).toEqual(
+      cutsOf(bakeFrameHulls(new FrameTable([TRIANGLE]), sheet)),
+    );
+    expect(
+      cutsOf(texture)
+        .subarray(205 * FLOATS)
+        .every((value) => value === 0),
+    ).toBe(true);
   });
 
   test('cuts a frame whose content is a triangle to a strip around it', () => {
@@ -246,6 +261,14 @@ describe('bakeFrameHulls()', () => {
       );
     });
 
+    test('a table of more entries than 2048 rows hold', () => {
+      expect(() => bakeFrameHulls(new FrameTable(new Array<TextureCoords>(417_793).fill(EMPTY)), sheet)).toThrow(
+        new RangeError(
+          'bakeFrameHulls: a table of 417793 entries — the cuts of at most 417792 fit into 2048 rows, which every device takes; split the table',
+        ),
+      );
+    });
+
     test('takes an image larger than its atlas: the frames lie where their tex coords say', () => {
       const twice = imageOf(128, 64, (x, y) => (x < 64 && x <= y ? 255 : 0));
       expect(() => bakeFrameHulls(new FrameTable([TRIANGLE]), twice)).not.toThrow();
@@ -379,6 +402,11 @@ describe('FrameHull', () => {
       const [across, below] = pointOf({line: HULL_BANDS - vertex.line, side: vertex.side});
       expectNear(placedAt(vertex, mirrorOf(0, 1)), [across - 0.5, below - 0.5], `top for bottom, line ${vertex.line}`);
     }
+  });
+
+  test('hands the uv on as a varying: worked out per vertex, a color source that reads it per fragment reads it right', () => {
+    const uv = FrameHull.uv!.transform(vec2(0, 0) as unknown as Node<'vec2'>, contextOf({line: 2, side: 1}));
+    expect((uv as unknown as {isVaryingNode?: boolean}).isVaryingNode).toBe(true);
   });
 
   test('leaves a frame that comes from no table as it is', () => {

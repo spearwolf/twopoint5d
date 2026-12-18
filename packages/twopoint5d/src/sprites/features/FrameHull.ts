@@ -1,4 +1,4 @@
-import {add, div, mix, mul, round, sub, vec2, vec3} from 'three/tsl';
+import {add, div, mix, mul, round, sub, varying, vec2, vec3} from 'three/tsl';
 import {DataTexture, FloatType, type Node, RGBAFormat} from 'three/webgpu';
 import {FrameTable} from '../../texture/FrameTable.js';
 import {describeValue} from '../../utils/describeValue.js';
@@ -32,6 +32,12 @@ const FLOATS = HULL_TEXELS * 4;
 const TEXELS_PER_ENTRY = 3;
 // one row for the bake of the table, whatever its size: it is read here, never uploaded
 const ONE_ROW = 2 ** 24;
+// The cuts lie one after the other in rows of 2040 texels, at most 2048 rows: the measures every WebGL 2 device
+// takes, and below the 8192 of a WebGPU device without raised limits. A texture beyond the limit of the device
+// fails at the upload, and the sprites vanish, under WebGL 2 without a word
+const GUARANTEED_TEXTURE_SIZE = 2048;
+const ENTRIES_PER_ROW = Math.floor(GUARANTEED_TEXTURE_SIZE / HULL_TEXELS);
+const MAX_ENTRIES = ENTRIES_PER_ROW * GUARANTEED_TEXTURE_SIZE;
 // what a boundary may miss by: the tex coords are float32, times the pixels of the image
 const EPS = 1e-3;
 
@@ -108,18 +114,19 @@ const cellSpan = (pixel: number, pixels: number, start: number, extent: number, 
  * `OffscreenCanvas` and read back, or its pixels as `getImageData()` answers them, read as they are.
  *
  * A frame is cut at two cells a pixel along its longer side, up to 64 cells, a cell set where a pixel at or
- * above the alpha test covers it, and the content is grown by half a pixel, as far as a linear filter
- * reaches beyond it — by a cell where a cell is larger. A frame without content gets a strip without area.
- * The cut lies on the untrimmed sprite, within the part of it a trimmed frame covers.
+ * above the alpha test covers it, and the content is grown by a cell, which is at least half a pixel, as far
+ * as a linear filter reaches beyond it. A frame without content gets a strip without area. The cut lies on
+ * the untrimmed sprite, within the part of it a trimmed frame covers.
  *
- * The answer is a float `DataTexture` of one row of ten texels for each entry of the table,
- * in the order of the index of `TableFrame` — with views, frames times views as the table holds them. Every
- * call builds a new texture and keeps no reference to it: the caller owns it and disposes it. A table of
- * more entries than the device takes rows of a texture fails at the upload, 2048 on every WebGL 2 device.
+ * The answer is a float `DataTexture` of ten texels for each entry of the table, in the order of the index of
+ * `TableFrame` — with views, frames times views as the table holds them —, 204 entries to a row and at most
+ * 2048 rows, which every device takes: up to 417 792 entries. Every call builds a new texture and keeps no
+ * reference to it: the caller owns it and disposes it.
  *
  * @throws a `TypeError` for a `table` that is no `FrameTable`, pixels that are not four bytes a pixel of
  *   their measures and options that are no object; a `RangeError` for an `alphaTest` that is no number from
- *   0 to 1 and an image smaller than the atlas the frames lie in; an `Error` for an image without measures
+ *   0 to 1, a table of more than 417 792 entries and an image smaller than the atlas the frames lie in; an
+ *   `Error` for an image without measures
  */
 export function bakeFrameHulls(
   table: FrameTable,
@@ -138,6 +145,11 @@ export function bakeFrameHulls(
   if (!isFiniteNumber(alphaTest) || alphaTest < 0 || alphaTest > 1) {
     throw new RangeError(`${WHERE}: alphaTest must be a number from 0 to 1, got ${describeValue(alphaTest)}`);
   }
+  if (table.size > MAX_ENTRIES) {
+    throw new RangeError(
+      `${WHERE}: a table of ${table.size} entries — the cuts of at most ${MAX_ENTRIES} fit into ${GUARANTEED_TEXTURE_SIZE} rows, which every device takes; split the table`,
+    );
+  }
   const {data, width, height} = checkedPixels(image);
 
   // the entries as the shader reads them
@@ -145,7 +157,9 @@ export function bakeFrameHulls(
   const entries = bake.image.data as Float32Array;
   bake.dispose();
 
-  const hulls = new Float32Array(table.size * FLOATS);
+  const columns = Math.min(table.size, ENTRIES_PER_ROW) * HULL_TEXELS;
+  const rows = Math.ceil(table.size / ENTRIES_PER_ROW);
+  const hulls = new Float32Array(columns * rows * 4);
   const mask = new Uint8Array(MASK_SIZE * MASK_SIZE);
   const grown = new Uint8Array(MASK_SIZE * MASK_SIZE);
   for (let entry = 0; entry < table.size; entry++) {
@@ -210,7 +224,7 @@ export function bakeFrameHulls(
     hulls[rectangle + 3] = toY(hulls[rectangle + 3]!);
   }
 
-  const texture = new DataTexture(hulls, HULL_TEXELS, table.size, RGBAFormat, FloatType);
+  const texture = new DataTexture(hulls, columns, rows, RGBAFormat, FloatType);
   texture.name = 'twopoint5d.FrameHulls';
   texture.needsUpdate = true;
   return texture;
@@ -278,10 +292,12 @@ export const FrameHull = defineFeature({
     transform: (uv, ctx) => {
       const {entry, trim} = ctx.frame;
       if (entry == null) return uv;
-      // the uv runs across the frame, which covers the part of the sprite between its trim margins
+      // the uv runs across the frame, which covers the part of the sprite between its trim margins. The line
+      // of a vertex is known at the vertex alone: the uv is worked out there and interpolated, which is exact
+      // within each triangle, for a color source that reads it per fragment as well
       const point = pointOf(entry, ctx);
       const inFrame = trim != null ? div(sub(point, trim.xy), sub(1, add(trim.xy, trim.zw))) : point;
-      return add(uv, sub(inFrame, ctx.attribute<'vec2'>('uv')));
+      return varying(add(uv, sub(inFrame, ctx.attribute<'vec2'>('uv'))));
     },
   },
 });

@@ -58,7 +58,8 @@ const LEAF = Array.from({length: WIDTH * HEIGHT}, (_, i) => {
   const [x, y] = [i % WIDTH, Math.floor(i / WIDTH)];
   return [40 + x * 18, 30 + y * 13, 200 - x * 9, leafAlphaAt(x, y)];
 });
-const BOX = {x: 2, y: 1, w: 8, h: 14};
+// one column more on the right than the content needs: margins of 2 and 1 texels, so a mix-up of the sides shows
+const BOX = {x: 2, y: 1, w: 9, h: 14};
 
 /**
  * The sheet of the leaf: `upright`, `turned` as TexturePacker lays a turned sprite in, and `trimmed`, the
@@ -106,9 +107,9 @@ describe('sprites — FrameHull', function () {
    *
    * @param {ReturnType<typeof kindOf>} kind
    * @param {Record<string, DataTexture>} textures
-   * @param {{frameIndex: number, flipX?: number, fade?: number, transparent?: boolean}} options
+   * @param {{frameIndex: number, flipX?: number, flipY?: number, fade?: number, transparent?: boolean}} options
    */
-  async function draw(kind, textures, {frameIndex, flipX = 0, fade = 1, transparent = false}) {
+  async function draw(kind, textures, {frameIndex, flipX = 0, flipY = 0, fade = 1, transparent = false}) {
     const sprites = keep(new FeatureSprites(kind, {capacity: 1, textures, transparent}));
     // every kind here has a size, a position and a frame index; a flip and a fade only those that draw a color
     const sprite = /** @type {QuadSizeApi & InstancePositionApi & TableFrameApi & Partial<FlipApi & FadeApi>} */ (
@@ -118,6 +119,7 @@ describe('sprites — FrameHull', function () {
     sprite.setPosition(0.0137, -0.017);
     sprite.frameIndex = frameIndex;
     if ('flipX' in sprite) sprite.flipX = flipX;
+    if ('flipY' in sprite) sprite.flipY = flipY;
     if ('fade' in sprite) sprite.fade = fade;
     const scene = new Scene();
     scene.add(sprites);
@@ -127,14 +129,16 @@ describe('sprites — FrameHull', function () {
     return renderToPixels(renderer, scene, camera, target);
   }
 
-  // the share of the quad the strip draws; the leaf itself takes 0.39 of the untrimmed quad and 0.67 of the trimmed one
+  // the share of the quad the strip draws; the leaf itself takes 0.39 of the untrimmed quad and 0.6 of the trimmed one
   const UNTRIMMED = /** @type {const} */ ([0.55, 0.62]);
-  const TRIMMED = /** @type {const} */ ([0.82, 0.88]);
+  const TRIMMED = /** @type {const} */ ([0.77, 0.84]);
   const CASES = /** @type {const} */ ([
     ['upright', {frameIndex: 0}, UNTRIMMED],
     ['turned', {frameIndex: 1}, UNTRIMMED],
     ['trimmed', {frameIndex: 2}, TRIMMED],
-    ['trimmed and flipped', {frameIndex: 2, flipX: 1}, TRIMMED],
+    ['trimmed and flipped left for right', {frameIndex: 2, flipX: 1}, TRIMMED],
+    ['trimmed and flipped top for bottom', {frameIndex: 2, flipY: 1}, TRIMMED],
+    ['turned and flipped left for right', {frameIndex: 1, flipX: 1}, UNTRIMMED],
     ['turned, blended at a fade of 0.5', {frameIndex: 1, fade: 0.5, transparent: true}, UNTRIMMED],
     ['trimmed, blended at a fade of 0.5', {frameIndex: 2, fade: 0.5, transparent: true}, TRIMMED],
   ]);
