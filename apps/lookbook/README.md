@@ -1,6 +1,6 @@
 # twopoint5d lookbook
 
-The living documentation of `@spearwolf/twopoint5d`: 49 runnable demos, each linked to its
+The living documentation of `@spearwolf/twopoint5d`: 54 runnable demos, each linked to its
 own source, searchable by tags.
 
 ## Running it
@@ -41,8 +41,8 @@ demo and runs the demo live on a click, one at a time.
 ## What's in `src/`
 
 - `pages/lookbook/index.astro` — the overview page, the only page using `Layout.astro`
-- `pages/lookbook/demos/<name>.astro` — 49 demo pages, all built on `VanillaDemo.astro`
-- `pages/lookbook/demos/_<name>.json` — 49 metadata files, one per demo page
+- `pages/lookbook/demos/<name>.astro` — 54 demo pages, all built on `VanillaDemo.astro`
+- `pages/lookbook/demos/_<name>.json` — 54 metadata files, one per demo page
 - `pages/docs/` — the guides of the library under `/docs/`
 - `pages/atlas/` — the feature catalog under `/atlas/`
 - `pages/try.astro` — the Probierstube under `/try/`; it maps the catalog refs of the code panel to
@@ -65,7 +65,7 @@ demo and runs the demo live on a click, one at a time.
 - `styles/`
 
 Three path aliases resolve into `src/`: `~components/*`, `~layouts/*` and `~demos/*`,
-declared in `tsconfig.json`. All 49 demo pages import through them.
+declared in `tsconfig.json`. All 54 demo pages import through them.
 
 ## Generated assets
 
@@ -348,7 +348,7 @@ the static site. The library is pulled in as `workspace:*`, so a change in
 
 `pnpm nx test lookbook` runs the specs of the logic helpers under `src/demos/` — the
 seeded random, the json checks, the loading of the files, the rigs and the clocks of the
-stage mask demos — with Vitest, under Node without a DOM; the demo pages themselves are
+stage mask demos, the scatter and the hand-over of the palm grove — with Vitest, under Node without a DOM; the demo pages themselves are
 left to the preview generator. `pnpm nx run lookbook:coverage` runs them once with
 coverage, held to the thresholds in `vitest.config.ts`, and is part of the gate through
 `pnpm test:coverage`. The thresholds count only the modules that `coverage.include` names

@@ -1,0 +1,269 @@
+---
+import Layout from '~layouts/VanillaDemo.astro';
+import {description, title} from './_palm-grove.json';
+---
+
+<Layout title={title} description={description} fullscreenCanvas>
+  <demo-ui>
+    <p class="status fixed" data-status role="status">loading the grove …</p>
+    <p class="help fixed bottom-4 left-4">drag: turn · wheel: nearer · right drag: move — any of them ends the flight</p>
+  </demo-ui>
+</Layout>
+
+<style>
+  body {
+    background: #d6b5a0;
+    color: #3b2a3f;
+  }
+  canvas {
+    touch-action: none;
+  }
+  .status,
+  .help {
+    font-family: monospace;
+    font-size: 95%;
+    padding: 0.4em 0.7em;
+    color: #f5e6d3;
+    background: rgba(59 42 63 / 70%);
+    border-radius: 4px;
+    pointer-events: none;
+  }
+  .status {
+    top: calc(var(--demo-nav-bar-height) + 1rem);
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  .status[hidden] {
+    display: none;
+  }
+</style>
+
+<script>
+  import {on, Priority} from '@spearwolf/eventize';
+  import {bakeImpostor, CameraProjection, Display, OnDisplayRenderFrame, Stage2D, StageRenderer} from '@spearwolf/twopoint5d';
+  import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+  import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
+  import {
+    type BufferGeometry,
+    CatmullRomCurve3,
+    Color,
+    type Material,
+    MathUtils,
+    Mesh,
+    PerspectiveCamera,
+    type Texture,
+    TextureLoader,
+    Vector3,
+  } from 'three/webgpu';
+  import {Grove, PALM_NAMES} from '~demos/palm-grove/Grove';
+  import {meshDistance} from '~demos/palm-grove/nearPalms';
+  import {type PalmPlace, scatterPalms} from '~demos/palm-grove/scatter';
+  import assetsUrl from '~demos/utils/assetsUrl';
+  import {onDemoInit} from '~demos/utils/demoInit';
+  import {DemoParts} from '~demos/utils/demoParts';
+  import {deferPreview} from '~demos/utils/demoPreview';
+  import {getFullscreenCanvas} from '~demos/utils/fullscreenCanvas';
+
+  // The hand-over budget: at most MESH_LIMIT palms are meshes at a time. With sheets of 128 texels the
+  // hand-over lies some 60 m out on a screen 900 device pixels high, and twice as far on one twice as high,
+  // where it would take hundreds of palms. There the sheets are baked at 256 — three of them take 300 MB —
+  // where the device says it has 8 GB; elsewhere a texel may cover 2 pixels and the grove stands thinner.
+  const tallScreen = screen.height * Math.min(devicePixelRatio, 2) > 1100;
+  const roomy = ((navigator as Navigator & {deviceMemory?: number}).deviceMemory ?? 0) >= 8;
+  /** texels along each side of a picture of the sheets */
+  const CELL_SIZE = tallScreen && roomy ? 256 : 128;
+  /** a palm is a mesh where a texel of its sheet would cover more device pixels than this */
+  const ZOOM = tallScreen && !roomy ? 2 : 1.5;
+  /** the least distance between two palms */
+  const MIN_DISTANCE = tallScreen && !roomy ? 10 : 7;
+  /** the sun, low in the late afternoon */
+  const SUN_ELEVATION = MathUtils.degToRad(25);
+  const SUN_AZIMUTH = MathUtils.degToRad(-32);
+  /** how far the wind bends the crowns */
+  const SWAY = 0.12;
+  /** the dish, which the scatter keeps out of, and the open sand the camera starts on */
+  const DISH_CLEARING = {x: -0.4, z: 1.7, r: 11};
+  const START_CLEARING = {x: -7, z: 17, r: 10};
+  /** the flight at the start, in seconds */
+  const FLIGHT_SECONDS = 40;
+
+  // the flight: from low in the clearing of the dish, past it, up over the crowns and around the grove
+  const FLIGHT_EYE = new CatmullRomCurve3(
+    [
+      [-7, 2, 19],
+      [-15, 2.6, 6],
+      [-17, 6, -9],
+      [-6, 15, -24],
+      [18, 28, -30],
+      [44, 40, -4],
+      [48, 36, 32],
+      [12, 24, 42],
+    ].map(([x, y, z]) => new Vector3(x, y, z)),
+  );
+  const FLIGHT_LOOK = new CatmullRomCurve3(
+    [
+      [3, 4.2, -20],
+      [2, 3.6, -8],
+      [0, 3, 0],
+      [0, 3, 0],
+    ].map(([x, y, z]) => new Vector3(x, y, z)),
+  );
+
+  const preview = deferPreview();
+  const canvas = getFullscreenCanvas();
+  const display = new Display(canvas);
+  const status = document.querySelector<HTMLElement>('[data-status]')!;
+
+  // authored for 16:9; a narrow screen keeps the height of the frame and cuts its sides
+  const camera = new PerspectiveCamera(50, 16 / 9, 0.3, 4000);
+  const stage = new Stage2D(new CameraProjection(camera, {fit: 'cover'}));
+  const stageRenderer = new StageRenderer(display).setClearColor(new Color('#d6b5a0')).add(stage);
+  display.onDispose(() => {
+    stageRenderer.dispose();
+    stage.dispose();
+  });
+
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  onDemoInit(display, 'palm-grove', async ({renderer}) => {
+    try {
+      const gltf = new GLTFLoader();
+      const textures = new TextureLoader();
+      const [palms, dish, sand, sky] = await Promise.all([
+        gltf.loadAsync(assetsUrl('palm-grove/palms.glb')),
+        gltf.loadAsync(assetsUrl('palm-grove/dish.glb')),
+        textures.loadAsync(assetsUrl('palm-grove/sand.webp')),
+        textures.loadAsync(assetsUrl('palm-grove/sky.webp')),
+      ]);
+      // collected now: the grove takes the dish and the drift out of their scene and gives them materials
+      // of its own, which it releases itself
+      const geometries = new Set<BufferGeometry>();
+      const materials = new Set<Material>();
+      for (const {scene} of [palms, dish]) {
+        scene.traverse((object) => {
+          if (!(object instanceof Mesh)) return;
+          geometries.add(object.geometry);
+          for (const material of [object.material].flat()) materials.add(material);
+        });
+      }
+      const freeAssets = () => {
+        for (const geometry of geometries) geometry.dispose();
+        for (const material of materials) {
+          (material as Material & {map?: Texture | null}).map?.dispose();
+          material.dispose();
+        }
+        sand.dispose();
+        sky.dispose();
+      };
+      if (display.isDisposed) {
+        freeAssets();
+        return;
+      }
+      const parts = new DemoParts(display);
+      parts.onDispose(freeAssets);
+
+      // the bake runs in the page, one palm per frame behind the status line
+      const palmNodes = PALM_NAMES.map((name) => {
+        const node = palms.scene.getObjectByName(name);
+        if (node === undefined) throw new Error(`palms.glb has no node named ${name}`);
+        return node;
+      });
+      const sheets = [];
+      for (const [i, node] of palmNodes.entries()) {
+        status.textContent = `baking palm ${i + 1} of ${palmNodes.length} …`;
+        await display.nextFrame();
+        if (display.isDisposed) return;
+        const sheet = await bakeImpostor(renderer, node, {cellSize: CELL_SIZE});
+        if (display.isDisposed) {
+          sheet.dispose();
+          return;
+        }
+        sheets.push(parts.keep(sheet));
+      }
+
+      // the scatter keeps out of the dish; three palms grow through it at the spots the dish marks
+      const spot = (n: number) => {
+        const node = dish.scene.getObjectByName(`palm_spot_${n}`);
+        if (node === undefined) throw new Error(`dish.glb has no node named palm_spot_${n}`);
+        return node.position;
+      };
+      const places: PalmPlace[] = [
+        ...scatterPalms({
+          count: 5000,
+          radius: 300,
+          minDistance: MIN_DISTANCE,
+          clearings: [DISH_CLEARING, START_CLEARING],
+          seed: 20261218,
+        }),
+        {x: spot(1).x, z: spot(1).z, yaw: 0.6, scale: 1, growth: 0},
+        {x: spot(2).x, z: spot(2).z, yaw: 2.4, scale: 0.9, growth: 0},
+        {x: spot(3).x, z: spot(3).z, yaw: 2.1, scale: 1, growth: 1},
+      ];
+
+      const grove = parts.keep(new Grove(stage.scene, places, {sheets, palms: palmNodes, dish: dish.scene, sand, sky}));
+      grove.setSun(SUN_ELEVATION, SUN_AZIMUTH);
+
+      // the visitor takes over from the flight with the first input, and never sees the camera under the sand
+      const controls = new OrbitControls(camera, canvas);
+      parts.onDispose(() => controls.dispose());
+      controls.enableDamping = true;
+      controls.minDistance = 3;
+      controls.maxDistance = 500;
+      // a little above the horizon, as the start of the flight looks up into the crowns; the floor below
+      // keeps the camera out of the sand
+      controls.maxPolarAngle = Math.PI / 2 + 0.1;
+
+      const look = new Vector3();
+      const flyTo = (t: number) => {
+        const along = MathUtils.smootherstep(t, 0, 1);
+        FLIGHT_EYE.getPoint(along, camera.position);
+        FLIGHT_LOOK.getPoint(along, look);
+        camera.lookAt(look);
+      };
+      flyTo(0);
+      let flight = reduceMotion ? undefined : 0;
+      controls.target.copy(look);
+      controls.enabled = flight === undefined;
+
+      const endFlight = () => {
+        if (flight === undefined) return;
+        flight = undefined;
+        controls.target.copy(look);
+        controls.enabled = true;
+      };
+      const listeners = new AbortController();
+      parts.onDispose(() => listeners.abort());
+      // in the capture phase, so that the controls take the very input that ends the flight
+      for (const type of ['pointerdown', 'wheel', 'keydown', 'touchstart'] as const) {
+        window.addEventListener(type, endFlight, {capture: true, signal: listeners.signal});
+      }
+
+      on(display, OnDisplayRenderFrame, Priority.High, ({now, deltaTime}) => {
+        if (flight !== undefined) {
+          flight = Math.min(1, flight + deltaTime / FLIGHT_SECONDS);
+          flyTo(flight);
+          if (flight === 1) endFlight();
+        } else {
+          controls.update(deltaTime);
+          camera.position.y = Math.max(camera.position.y, 1.2);
+        }
+        const reach = meshDistance({
+          radius: 1,
+          cellSize: CELL_SIZE,
+          fov: (stage.camera as PerspectiveCamera).fov,
+          height: canvas.height,
+          zoom: ZOOM,
+        });
+        grove.update(renderer, camera.position, reach, now, reduceMotion ? 0 : SWAY);
+      });
+
+      Object.assign(window, {display, grove, camera, controls});
+      preview.ready(display);
+    } finally {
+      // built or failed, the status line goes; a failure writes a line of its own
+      status.hidden = true;
+    }
+  });
+
+  await display.start();
+</script>

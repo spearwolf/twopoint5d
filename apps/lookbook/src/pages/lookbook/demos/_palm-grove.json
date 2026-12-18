@@ -1,0 +1,21 @@
+{
+  "title": "palm grove",
+  "shortDescription": "Five thousand date palms on the bed of a dried-out lake, around a radio telescope dish half sunk in the sand: each palm a 3D model baked in the page from 144 directions and drawn as one sprite cut to its content, the near ones as meshes, with their shadows on the sand and a flight over the crowns",
+  "description": "Three date palms out of a `.glb` — a tall one, a young one and a leaning pair — are baked in the page by `bakeImpostor()`, each into a sheet of 12 × 12 pictures from the upper half of the sphere around it: 128 texels a picture, or 256 on a screen higher than 1100 device pixels where the device reports 8 GB, so that the hand-over stays near enough to keep the meshes under 150. Five thousand of them stand in the grove as sprites of a kind of the page: the features of `ImpostorSpriteKind`, lit by `impostorLight({shade})` in three soft steps from violet shade to the warm sun, a sway of the crowns as a mesh stage that goes by the height of the vertex above the foot, and `Visible`. The grove is planted in chunks of 80 × 80 m, one `FeatureSprites` per growth and chunk with a material shared by the chunks and a bounding sphere, so three.js drops the chunks out of view ([A forest in patches](https://github.com/spearwolf/twopoint5d/blob/main/packages/twopoint5d/docs/sprites.md#a-forest-in-patches)).\n\nWhere a texel of a sheet would cover more than 1.5 device pixels — 2 on a tall screen without the memory for 256, where the palms also stand 10 m apart in place of 7 —, and always nearer than six radii, the palm is drawn as its mesh in an `InstancedMesh`, lit by the same function, and its sprite is hidden; the near palms are picked again each time the camera has moved a metre. The shadows come from `ImpostorShadowPass`, drawn from straight above into one texture with `MaxEquation`, so that shadows over each other do not darken twice, and the sand reads it; the dish lays its mesh into the same texture, flattened along the sun. It is drawn once, as long as the sun stands ([The shadow of an impostor](https://github.com/spearwolf/twopoint5d/blob/main/packages/twopoint5d/docs/sprites.md#the-shadow-of-an-impostor)).\n\nA flight at the start rises from the clearing of the dish over the crowns; any input ends it and hands the camera to the orbit controls. Under `prefers-reduced-motion` there is no flight and no sway.",
+  "url": "/lookbook/demos/palm-grove",
+  "tags": [
+    "bakeImpostor",
+    "ImpostorSpriteKind",
+    "ImpostorShadowPass",
+    "impostorLight",
+    "Visible",
+    "FeatureSprites",
+    "FeatureSpritesMaterial",
+    "CameraProjection",
+    "Stage2D",
+    "StageRenderer",
+    "Display",
+    "vanilla",
+    "demo"
+  ]
+}
