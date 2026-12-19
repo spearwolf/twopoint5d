@@ -10,6 +10,7 @@ import {ImpostorLight} from '../sprites/impostor/ImpostorLight.js';
 import {ImpostorScale} from '../sprites/impostor/ImpostorScale.js';
 import {ImpostorShadowPass} from '../sprites/impostor/ImpostorShadowPass.js';
 import {definePass, type SpritePass} from '../sprites/passes/definePass.js';
+import {collectSpriteDeclarations, sizeOfUniformValue} from '../sprites/spriteDeclarations.js';
 import {resolvedUniformName} from '../sprites/passes/passUniformNames.js';
 import type {SpriteFeature} from '../sprites/SpriteFeature.js';
 import {describeValue} from '../utils/describeValue.js';
@@ -33,6 +34,10 @@ export interface ImpostorFieldKinds {
   readonly spriteUniforms: ReadonlySet<string>;
   /** The uniforms the features of the mesh kind declare. */
   readonly meshUniforms: ReadonlySet<string>;
+  /** How many numbers each uniform of `spriteUniforms` takes. */
+  readonly spriteUniformSizes: ReadonlyMap<string, number>;
+  /** How many numbers each uniform of `meshUniforms` takes. */
+  readonly meshUniformSizes: ReadonlyMap<string, number>;
 }
 
 /** One attribute the hand-over copies from the sprite into the model instance. @internal */
@@ -148,6 +153,11 @@ export function impostorFieldKinds(
   const shadowPass = definePass({...ImpostorShadowPass, without: [...ImpostorShadowPass.without!, 'fieldNear']});
 
   const spriteKindUniforms = uniformsOf(spriteKind.features, new Set());
+  const sizesOf = (features: readonly SpriteFeature[], into = new Map<string, number>(), rename = (name: string) => name) => {
+    for (const [name, {value}] of collectSpriteDeclarations(features, WHERE).uniforms)
+      into.set(rename(name), sizeOfUniformValue(value));
+    return into;
+  };
   return Object.freeze({
     spriteKind,
     meshKind,
@@ -156,6 +166,10 @@ export function impostorFieldKinds(
     spriteKindUniforms,
     spriteUniforms: uniformsOf(shadowPass.features, new Set(spriteKindUniforms), (name) => resolvedUniformName(shadowPass, name)),
     meshUniforms: uniformsOf(meshKind.features, new Set()),
+    spriteUniformSizes: sizesOf(shadowPass.features, sizesOf(spriteKind.features), (name) =>
+      resolvedUniformName(shadowPass, name),
+    ),
+    meshUniformSizes: sizesOf(meshKind.features),
   });
 }
 

@@ -16,14 +16,13 @@ import {
 import {on} from '@spearwolf/eventize';
 import {afterEach, describe, expect, expectTypeOf, test, vi} from 'vitest';
 
-import {OnFieldChange} from '../events.js';
 import {FeatureMeshes} from '../meshes/FeatureMeshes.js';
 import {Dissolve} from '../sprites/features/Dissolve.js';
 import {Tint} from '../sprites/features/Tint.js';
 import {wave} from '../sprites/features/Wave.js';
 import {Yaw} from '../sprites/features/Yaw.js';
 import {ImpostorSheet} from '../sprites/impostor/ImpostorSheet.js';
-import {ImpostorField, type ImpostorFieldChange, type ImpostorFieldHandle} from './ImpostorField.js';
+import {ImpostorField, type ImpostorFieldChange, type ImpostorFieldHandle, OnFieldChange} from './ImpostorField.js';
 import {impostorFieldKinds} from './impostorFieldKinds.js';
 import {SpriteField} from './SpriteField.js';
 
@@ -930,6 +929,22 @@ describe('ImpostorField', () => {
     });
   });
 
+  describe('a value no form takes', () => {
+    test('is refused at the call on a field without species, and recorded nowhere', () => {
+      const field = new ImpostorField({features: [Dissolve], chunkSize: 50, nearLimit: 4, reach: 9});
+      expect(() => field.setUniform('dissolveScale', Number.NaN)).toThrow(TypeError);
+      expect(() => field.setUniform('dissolveScale', 1, 2)).toThrow('takes a finite number');
+      expect(() => field.setUniform('impostorSun', 1, 2, 3, Number.POSITIVE_INFINITY, {form: 'sprite'})).toThrow(
+        '4 finite numbers',
+      );
+
+      field.addSpecies('oak', {sheet: makeSheet(), parts: makeParts()});
+      field.plant('oak', [{x: 0, y: 0, z: 0}]);
+      expect(spriteFieldsOf(field)[0]!.chunks[0]!.uniforms!['dissolveScale']!.value).toBe(4);
+      expect(meshesOf(field)[0]!.uniforms!['dissolveScale']!.value).toBe(4);
+    });
+  });
+
   describe('reading the objects', () => {
     const forest = () => {
       const {field} = oakField();
@@ -1051,7 +1066,23 @@ describe('ImpostorField', () => {
       expect(change!.freed).toEqual([oaks[0]]);
       expect(change!.moved).toEqual([oaks[1]]);
       expect(change!.hidden).toEqual([oaks[2]]);
-      expect([...change!.written].sort()).toEqual(['fir', 'oak']);
+      expect([...change!.written]).toEqual(['fir']);
+    });
+
+    test('a dissolve write on one species and a move on another: written the one, moved the other', () => {
+      const {field} = oakField();
+      field.addSpecies('fir', {sheet: makeSheet(), parts: makeParts()});
+      const [oak] = field.plant('oak', [{x: 0, y: 0, z: 0}]);
+      const [fir] = field.plant('fir', [{x: 5, y: 0, z: 0}]);
+      field.update(camera);
+      const changes = listening(field);
+
+      oak!.dissolve = 0.5;
+      fir!.setPosition(6, 0, 0);
+      field.update(camera);
+
+      expect([...changes[0]!.written]).toEqual(['oak']);
+      expect(changes[0]!.moved).toEqual([fir]);
     });
 
     test('written names the species whose handles wrote another value', () => {

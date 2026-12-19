@@ -1,6 +1,5 @@
 import {emitStrict, type EventizedObject, eventize} from '@spearwolf/eventize';
 import {type Camera, Group, type Material, type PerspectiveCamera, Sphere, Vector2, Vector3} from 'three/webgpu';
-import {OnFieldChange} from '../events.js';
 import {FeatureMeshes, type FeatureMeshesOptions} from '../meshes/FeatureMeshes.js';
 import type {SpriteApiOf} from '../sprites/defineSprite.js';
 import type {InstancePosition} from '../sprites/features/InstancePosition.js';
@@ -26,6 +25,9 @@ import {copyPlan, type ImpostorFieldCopy, type ImpostorFieldKinds, impostorField
 import {NearPick, reachOf} from './nearPick.js';
 import {ObjectCache} from './objectCache.js';
 import {liveSpriteOf, SpriteField, type SpriteFieldHandle} from './SpriteField.js';
+
+/** The event `ImpostorField#update()` emits, with an {@link ImpostorFieldChange}. */
+export const OnFieldChange = 'fieldChange';
 
 const WHERE = 'ImpostorField';
 const NEW = 'new ImpostorField()';
@@ -99,7 +101,11 @@ export interface ImpostorFieldChange<Api extends object = object> {
   readonly moved: readonly ImpostorFieldHandle<Api>[];
   /** The objects whose `visible` is another, either way. */
   readonly hidden: readonly ImpostorFieldHandle<Api>[];
-  /** The names of the species whose objects were written to, whatever the attribute. */
+  /**
+   * The names of the species with an object written to whose place and `visible` stayed as they were. An
+   * object that moved or changed `visible` is in `moved` or `hidden` alone, even if it wrote another
+   * value in the same frame: an approximation.
+   */
   readonly written: ReadonlySet<string>;
 }
 
@@ -701,9 +707,10 @@ export class ImpostorField<
       handle[writtenKey] = false;
       // a handle freed since its write has left the cache
       if (handle.alive) {
-        this.#reread(handle);
-        handle[speciesKey].wrote = true;
-        this.#wrote = true;
+        if (!this.#reread(handle)) {
+          handle[speciesKey].wrote = true;
+          this.#wrote = true;
+        }
       }
     }
     this.#writtenCount = 0;
@@ -780,6 +787,8 @@ export class ImpostorField<
     else if (typeof b === 'object' && b !== null) [reach, b] = [b, undefined];
     else if (typeof a === 'object' && a !== null) [reach, a] = [a, undefined];
     const forms = this.#formsOf(where, name, reach);
+    // without a species no form checks the value: the field does, so that the record holds none a species refuses
+    if (this.#speciesList.length === 0) this.#assertValue(where, name, forms, x, a as number, b as number, c as number);
     for (let i = 0; i < this.#speciesList.length; i++) {
       const species = this.#speciesList[i]!;
       if (only !== undefined && species !== only) continue;
@@ -787,6 +796,24 @@ export class ImpostorField<
       if ((forms & MODEL_FORM) !== 0) species.meshes.setUniform(name, x, a as number, b as number, c as number);
     }
     if (only === undefined) this.#recordValue(name, forms, x, a as number, b as number, c as number);
+  }
+
+  // the count and the finiteness of the numbers, as the uniforms of the forms would refuse them
+  #assertValue(where: string, name: string, forms: number, x: number, y?: number, z?: number, w?: number): void {
+    const given = w !== undefined ? 4 : z !== undefined ? 3 : y !== undefined ? 2 : 1;
+    const numbers = [x, y, z, w].slice(0, given);
+    for (const [form, sizes] of [
+      [SPRITE_FORM, this.#kinds.spriteUniformSizes],
+      [MODEL_FORM, this.#kinds.meshUniformSizes],
+    ] as const) {
+      if ((forms & form) === 0) continue;
+      const size = sizes.get(name)!;
+      if (given !== size || !numbers.every(Number.isFinite)) {
+        throw new TypeError(
+          `${where}: the uniform ${describeValue(name)} takes ${size === 1 ? 'a finite number' : `${size} finite numbers`}, got ${describeValue(given === 1 ? x : numbers)}`,
+        );
+      }
+    }
   }
 
   // the record of `name` for the forms of a call, which a species added later replays
@@ -958,7 +985,7 @@ export class ImpostorField<
 
   // the placement of an object as its sprite holds it now, into the cache; a move, a turn, a new size
   // or a hide picks again, and sets the spheres of the parts anew for a near object
-  #reread(handle: Planted): void {
+  #reread(handle: Planted): boolean {
     const sprite = handle[spriteKey];
     const index = handle[indexKey];
     const cache = this.#cache;
@@ -969,12 +996,13 @@ export class ImpostorField<
       sprite.yaw !== cache.yaw[index] ||
       sprite.scale !== cache.scale[index];
     const shown = sprite.visible !== cache.visible[index];
-    if (!moved && !shown) return;
+    if (!moved && !shown) return false;
     if (moved) this.#moved.push(handle);
     if (shown) this.#hidden.push(handle);
     this.#place(handle);
     this.#pick.invalidate();
     if (handle[instanceKey] !== undefined) this.#boundsDirty = true;
+    return true;
   }
 
   // the placement of an object and its bounding sphere where it stands — the centre of the sheet turned
