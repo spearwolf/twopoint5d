@@ -14,6 +14,7 @@ import {assertFinite} from '../utils/assertFinite.js';
 import {assertFiniteAtLeast} from '../utils/assertFiniteAtLeast.js';
 import {assertPositiveFinite} from '../utils/assertPositiveFinite.js';
 import {assertWholeNumber} from '../utils/assertWholeNumber.js';
+import {describeThreeValue} from '../utils/describeThreeValue.js';
 import {describeValue} from '../utils/describeValue.js';
 import {isRecord} from '../utils/isRecord.js';
 import {expectDefined} from '../utils/expectDefined.js';
@@ -678,12 +679,18 @@ export class ImpostorField<
    *
    * @param renderer the height of its drawing buffer works the reach out of `texelZoom`; a field of a
    *   fixed `reach` does without it
-   * @throws a `TypeError` with `texelZoom` for a camera that is no `PerspectiveCamera` and for a missing
-   *   renderer, before anything is read; what the `update()` of a sprite field or a model and a listener
-   *   of `OnFieldChange` throw, once every other ran — several as an `AggregateError`
+   * @throws a `TypeError` for a camera that is no three.js `Camera`, and with `texelZoom` for a camera
+   *   that is no `PerspectiveCamera` and for a missing renderer, before anything is read; a `RangeError`,
+   *   once the frame's work is done, for an object written a scale that is no finite number of 0 or
+   *   more — the object stays out of the pick, never a model, until a later write gives it a scale of
+   *   0 or more; what the `update()` of a sprite field or a model and a listener of `OnFieldChange`
+   *   throw, once every other ran. Several as an `AggregateError`
    */
   update(camera: Camera, renderer?: {getDrawingBufferSize(target: Vector2): Vector2}): void {
     if (this.#disposed) return;
+    if ((camera as {isCamera?: unknown} | null | undefined)?.isCamera !== true) {
+      throw new TypeError(`${UPDATE}: the camera is no three.js Camera, got ${describeThreeValue(camera, 'isObject3D')}`);
+    }
     this.#updateReach(camera, renderer);
     let errors: unknown[] | undefined;
     const written = this.#written;
@@ -692,11 +699,15 @@ export class ImpostorField<
       written[i] = undefined;
       handle[writtenKey] = false;
       // a handle freed since its write has left the cache
-      if (handle.alive) {
+      if (!handle.alive) continue;
+      try {
         if (!this.#reread(handle)) {
           handle[speciesKey].wrote = true;
           this.#wrote = true;
         }
+      } catch (error) {
+        // a refused scale leaves the object read and out of the pick; the list and the frame go on
+        (errors ??= []).push(error);
       }
     }
     this.#writtenCount = 0;
@@ -733,7 +744,9 @@ export class ImpostorField<
         (errors ??= []).push(error);
       }
     }
-    if (errors !== undefined) throwCollected(errors, `${UPDATE}: more than one sprite field or model threw`);
+    if (errors !== undefined) {
+      throwCollected(errors, `${UPDATE}: more than one scale was refused or sprite field or model threw`);
+    }
   }
 
   /**
@@ -994,7 +1007,8 @@ export class ImpostorField<
   }
 
   // the placement of an object as its sprite holds it now, into the cache; a move, a turn, a new size
-  // or a hide picks again, and sets the spheres of the parts anew for a near object
+  // or a hide picks again, and sets the spheres of the parts anew for a near object. Throws, once the
+  // object is read, for a scale #place() keeps out of the pick
   #reread(handle: Planted): boolean {
     const sprite = handle[spriteKey];
     const index = handle[indexKey];
@@ -1009,15 +1023,21 @@ export class ImpostorField<
     if (!moved && !shown) return false;
     if (moved) this.#moved.push(handle);
     if (shown) this.#hidden.push(handle);
-    this.#place(handle);
+    const usable = this.#place(handle);
     this.#pick.invalidate();
     if (handle[instanceKey] !== undefined) this.#boundsDirty = true;
+    if (!usable) {
+      throw new RangeError(
+        `${UPDATE}: an object of the species ${describeValue(handle[speciesKey].view.name)} has a scale of ${describeValue(sprite.scale)} — a scale is a finite number of 0 or more`,
+      );
+    }
     return true;
   }
 
   // the placement of an object and its bounding sphere where it stands — the centre of the sheet turned
-  // about the up axis and scaled from the foot, as Vector3#applyAxisAngle() turns it — into the cache
-  #place(handle: Planted): void {
+  // about the up axis and scaled from the foot, as Vector3#applyAxisAngle() turns it — into the cache;
+  // answers whether the scale is one the field can use
+  #place(handle: Planted): boolean {
     const sprite = handle[spriteKey];
     const species = handle[speciesKey];
     const index = handle[indexKey];
@@ -1036,8 +1056,12 @@ export class ImpostorField<
     cache.cy[index] = y + centerY * scale;
     cache.cz[index] = z + (centerZ * cos - centerX * sin) * scale;
     cache.radius[index] = species.radius * scale;
-    cache.hidden[index] = visible < SHOWN_FROM ? 1 : 0;
-    this.#widen(species, scale);
+    // a handle writes its sprite unchecked: a scale that is no finite number of 0 or more keeps the
+    // object out of the pick and the chunks as wide as they are. Inline, as update() reads every write
+    const usable = scale >= 0 && scale < Number.POSITIVE_INFINITY;
+    cache.hidden[index] = visible < SHOWN_FROM || !usable ? 1 : 0;
+    if (usable) this.#widen(species, scale);
+    return usable;
   }
 
   // the last object of the cache takes the slot of a freed one, its near flag with it

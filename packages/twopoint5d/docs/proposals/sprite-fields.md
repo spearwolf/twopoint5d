@@ -74,6 +74,11 @@ Where the build of phases A and B left the first draft, each stated now in the s
     lose the API of the others (§3.2).
 23. **The shadow of a chunk costs two draw calls**: three draws the transparent, double-sided material of a
     shadow pass in two passes (§4.4).
+24. **`update()` refuses a scale written through a handle** that is no finite number of 0 or more — the
+    handle writes its sprite unchecked —, with a `RangeError` once the frame's work is done, as a refused move
+    of a `SpriteField`: the object is kept out of the pick and its chunks keep their extent until a later write
+    gives it a scale of 0 or more. `update()` also refuses a camera that is no three.js `Camera`, before a
+    write is read (§5).
 
 ## 1. Goal
 

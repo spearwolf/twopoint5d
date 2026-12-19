@@ -26,7 +26,7 @@ export class ObjectCache<Handle> {
   visible = new Float32Array(FIRST_SIZE);
   species = new Uint16Array(FIRST_SIZE);
   // the bounding sphere of the object where it stands, its reach as a multiple of the radius, and 1 for
-  // an object hidden through visible, which is never near
+  // an object hidden through visible or of a refused scale, which is never near
   cx = new Float32Array(FIRST_SIZE);
   cy = new Float32Array(FIRST_SIZE);
   cz = new Float32Array(FIRST_SIZE);

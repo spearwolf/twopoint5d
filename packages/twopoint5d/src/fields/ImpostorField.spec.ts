@@ -410,7 +410,7 @@ describe('ImpostorField', () => {
     const error = errorOf(() => field.update(camera));
     expect(error).toBeInstanceOf(AggregateError);
     expect((error as AggregateError).errors).toHaveLength(2);
-    expect(error.message).toBe('ImpostorField#update(): more than one sprite field or model threw');
+    expect(error.message).toBe('ImpostorField#update(): more than one scale was refused or sprite field or model threw');
 
     spriteUpdate.mockRestore();
     const sprites = vi.spyOn(SpriteField.prototype, 'update');
@@ -1129,20 +1129,30 @@ describe('ImpostorField', () => {
       expect(changes[0]!.moved).toEqual([]);
     });
 
-    test('no change, no event', () => {
+    test('a write of the same value reports the species written', () => {
       const {field} = oakField();
       const [handle] = field.plant('oak', [{x: 0, y: 0, z: 0}]);
       field.update(camera);
       const changes = listening(field);
 
-      field.update(camera);
       handle!.x = handle!.x;
       field.update(camera);
 
       expect(changes).toHaveLength(1);
       expect(changes[0]!.moved).toEqual([]);
+      expect([...changes[0]!.written]).toEqual(['oak']);
+    });
+
+    test('a frame without a write emits nothing', () => {
+      const {field} = oakField();
+      field.plant('oak', [{x: 0, y: 0, z: 0}]);
       field.update(camera);
-      expect(changes).toHaveLength(1);
+      const changes = listening(field);
+
+      field.update(camera);
+      field.update(cameraAt(0, 3, 14));
+
+      expect(changes).toHaveLength(0);
     });
 
     test('a plant freed before update() is reported freed only', () => {
@@ -1351,6 +1361,73 @@ describe('ImpostorField', () => {
       expect(() => field.createInstance('oak', far)).toThrow('SpriteField#createInstance(): the place lies outside the squares');
       expect(spriteFieldsOf(field)[0]!.chunks).toHaveLength(0);
       field.update(camera);
+    });
+
+    for (const [scale, quoted] of [
+      [Number.NaN, 'NaN'],
+      [Number.POSITIVE_INFINITY, 'Infinity'],
+      [-1, '-1'],
+    ] as const) {
+      test(`a ${quoted} scale written through a handle is refused once, and the next update() runs`, () => {
+        const {field} = oakField();
+        const [sprites] = spriteFieldsOf(field);
+        const view = cameraAt(0, 3, 14);
+        const [handle, other] = field.plant('oak', [
+          {x: 0, y: 0, z: 0},
+          {x: 0, y: 0, z: 1},
+        ]);
+        field.update(view);
+        expect(modelCount(field)).toBe(2);
+
+        handle!.scale = scale;
+        const spriteUpdate = vi.spyOn(SpriteField.prototype, 'update');
+        const error = errorOf(() => field.update(view));
+        expect(error).toBeInstanceOf(RangeError);
+        expect(error.message).toBe(
+          `ImpostorField#update(): an object of the species "oak" has a scale of ${quoted} — a scale is a finite number of 0 or more`,
+        );
+        // thrown after the frame's work: the sprite fields updated, the object kept out of the pick
+        expect(spriteUpdate).toHaveBeenCalledTimes(1);
+        expect(fieldNearOf(field, handle!)).toBe(0);
+        expect(fieldNearOf(field, other!)).toBe(1);
+        expect(modelCount(field)).toBe(1);
+        expect(sprites!.extent).toBeCloseTo(7);
+
+        expect(() => field.update(view)).not.toThrow();
+        other!.dissolve = 0.5;
+        expect(() => field.update(view)).not.toThrow();
+        expect(modelCount(field)).toBe(1);
+
+        // a later valid write brings it back
+        handle!.scale = 1;
+        field.update(view);
+        expect(modelCount(field)).toBe(2);
+        expect(fieldNearOf(field, handle!)).toBe(1);
+      });
+    }
+
+    test('update() of a camera that is no three.js Camera, before a write is consumed', () => {
+      const {field} = oakField();
+      const [handle] = field.plant('oak', [{x: 0, y: 0, z: 0}]);
+      field.update(camera);
+      const changes: ImpostorFieldChange[] = [];
+      on(field, OnFieldChange, (change: ImpostorFieldChange) => changes.push(change));
+
+      handle!.setPosition(1, 0, 0);
+      for (const [given, quoted] of [
+        [undefined, 'undefined'],
+        [{}, '{}'],
+        [new Group(), 'Group'],
+      ] as const) {
+        const error = errorOf(() => field.update(given as never));
+        expect(error).toBeInstanceOf(TypeError);
+        expect(error.message).toBe(`ImpostorField#update(): the camera is no three.js Camera, got ${quoted}`);
+      }
+      expect(changes).toHaveLength(0);
+
+      field.update(camera);
+      expect(changes).toHaveLength(1);
+      expect(changes[0]!.moved).toEqual([handle]);
     });
   });
 });
