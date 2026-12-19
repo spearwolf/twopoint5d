@@ -1,4 +1,4 @@
-import {type Camera, Group, type Material, Sphere, type Vector2} from 'three/webgpu';
+import {type Camera, Group, type Material, type PerspectiveCamera, Sphere, Vector2, Vector3} from 'three/webgpu';
 import {FeatureMeshes, type FeatureMeshesOptions} from '../meshes/FeatureMeshes.js';
 import type {SpriteApiOf} from '../sprites/defineSprite.js';
 import type {InstancePosition} from '../sprites/features/InstancePosition.js';
@@ -13,10 +13,16 @@ import {assertPositiveFinite} from '../utils/assertPositiveFinite.js';
 import {assertWholeNumber} from '../utils/assertWholeNumber.js';
 import {describeValue} from '../utils/describeValue.js';
 import {isRecord} from '../utils/isRecord.js';
+import {expectDefined} from '../utils/expectDefined.js';
 import {throwCollected} from '../utils/throwCollected.js';
+import type {VO} from '../vertex-objects/types.js';
+import type {VertexObjectPool} from '../vertex-objects/VertexObjectPool.js';
+import {VOUtils} from '../vertex-objects/VOUtils.js';
 import {createHandleClass, type FieldHandle, type HandleHost} from './fieldHandle.js';
 import {copyPlan, type ImpostorFieldCopy, type ImpostorFieldKinds, impostorFieldKinds} from './impostorFieldKinds.js';
-import {SpriteField, type SpriteFieldHandle} from './SpriteField.js';
+import {NearPick, reachOf} from './nearPick.js';
+import {ObjectCache} from './objectCache.js';
+import {liveSpriteOf, SpriteField, type SpriteFieldHandle} from './SpriteField.js';
 
 const WHERE = 'ImpostorField';
 const NEW = 'new ImpostorField()';
@@ -30,8 +36,12 @@ const PLACE = '{x, y, z, yaw?, scale?}';
 
 // the species index of an object is kept in a Uint16Array
 const MAX_SPECIES = 2 ** 16;
-// the first size of the object cache, doubled whenever it is full
-const FIRST_CACHE_SIZE = 16;
+
+// the near objects are picked again once the camera has moved a twentieth — 5 % — of the shortest
+// near distance, so an object becomes a model at most 5 % late, whatever the scale of the scene
+const REPICK_SHARE = 20;
+// an object whose visible lies below this is hidden, and never near
+const SHOWN_FROM = 0.5;
 
 // a shadow up to two heights long — a sun above about 27° — stays inside the culled sphere of a chunk
 const SHADOW_EXTENT = 3;
@@ -104,6 +114,23 @@ const indexKey = Symbol('index');
 const spriteKey = Symbol('sprite');
 const speciesKey = Symbol('species');
 const writtenKey = Symbol('written');
+const instanceKey = Symbol('instance');
+const nearKey = Symbol('near');
+
+// where the copy of one attribute reads in a sprite pool and writes in the instance pool: the offset
+// in the slot and the stride of a slot, the same for every pool of a kind
+interface CopyLayout {
+  readonly spriteBuffer: string;
+  readonly spriteOffset: number;
+  readonly spriteStride: number;
+  readonly meshBuffer: string;
+  readonly meshOffset: number;
+  readonly meshStride: number;
+  readonly size: number;
+}
+
+// what a copy reads of a pool to lay itself out
+type PoolLayout = Pick<VertexObjectPool<object>, 'buffer' | 'descriptor'>;
 
 interface Species {
   readonly view: ImpostorFieldSpecies;
@@ -112,8 +139,20 @@ interface Species {
   readonly meshes: FeatureMeshes<object>;
   // what a model instance is filled with from the sprite, by attribute
   readonly copies: readonly ImpostorFieldCopy[];
+  // the copies resolved against the first sprite pool copied from
+  layouts: readonly CopyLayout[] | undefined;
   // |sheet.center| + sheet.radius: the reach of the object out of its foot at scale 1
   readonly size: number;
+  // the bounding sphere of the sheet at scale 1, read once: a sheet may be disposed while the field lives
+  readonly centerX: number;
+  readonly centerY: number;
+  readonly centerZ: number;
+  readonly radius: number;
+  readonly cellSize: number;
+  // the near distance as a multiple of the radius: the fixed reach, or worked out in update() — NaN before
+  reach: number;
+  // the sphere around the near objects of the species, which each part is culled against
+  readonly bound: Sphere;
   // the largest scale planted or written so far, at least 1
   maxScale: number;
   // built at the first plant, from the prototype of the handles of the species' sprite field
@@ -140,6 +179,10 @@ type Planted = FieldHandle<object> & {
   [speciesKey]: Species;
   // whether the handle stands in the list of the handles written since the last update()
   [writtenKey]: boolean;
+  // the model instance of a near object: the pool keeps it pointing at its slot when another is freed
+  [instanceKey]: VO | undefined;
+  // the place of a near object in the list of the near objects
+  [nearKey]: number;
 };
 
 /**
@@ -162,21 +205,26 @@ export class ImpostorField<
 
   readonly #kinds: ImpostorFieldKinds;
   readonly #shadow: boolean;
+  // the fixed reach, or undefined for one worked out of texelZoom
+  readonly #reach: number | undefined;
+  readonly #texelZoom: number;
   readonly #species = new Map<string, Species>();
   // the same species in a dense array, for the loops of every frame: a loop over the map builds an iterator
   readonly #speciesList: Species[] = [];
   readonly #host: HandleHost<object>;
 
-  // the object cache, one slot per live object, dense: a freed object's slot takes the last object
-  #count = 0;
-  #handles: (Planted | undefined)[] = [];
-  #x = new Float32Array(FIRST_CACHE_SIZE);
-  #y = new Float32Array(FIRST_CACHE_SIZE);
-  #z = new Float32Array(FIRST_CACHE_SIZE);
-  #yaw = new Float32Array(FIRST_CACHE_SIZE);
-  #scale = new Float32Array(FIRST_CACHE_SIZE);
-  #visible = new Float32Array(FIRST_CACHE_SIZE);
-  #speciesOf = new Uint16Array(FIRST_CACHE_SIZE);
+  // one slot per live object, dense: a freed object's slot takes the last object
+  readonly #cache = new ObjectCache<Planted>();
+  readonly #pick: NearPick;
+  // the near objects, dense: one that goes off takes the last one into its place
+  readonly #near: Planted[] = [];
+  // how far the camera moves before the next pick, worked out in update()
+  #step = Number.POSITIVE_INFINITY;
+  // whether the spheres of the parts are to be set around the near objects again
+  #boundsDirty = false;
+  readonly #cameraAt = new Vector3();
+  readonly #bufferSize = new Vector2();
+  readonly #objectSphere = new Sphere();
 
   // the handles written to since the last update(), each once: the first #writtenCount entries, as
   // SpriteField keeps them
@@ -213,6 +261,9 @@ export class ImpostorField<
     this.nearLimit = nearLimit;
     this.#kinds = kinds;
     this.#shadow = shadow ?? false;
+    this.#reach = reach;
+    this.#texelZoom = texelZoom ?? 1;
+    this.#pick = new NearPick(nearLimit);
     this.#host = {
       spriteOf: (handle) => (handle as Planted)[spriteKey] as never,
       spriteToWrite: (handle) => {
@@ -257,6 +308,7 @@ export class ImpostorField<
       passes: this.#shadow ? [shadowPass] : undefined,
     });
     let meshes: FeatureMeshes<object> | undefined;
+    let copies: readonly ImpostorFieldCopy[];
     try {
       meshes = new FeatureMeshes(meshKind, {
         parts,
@@ -264,6 +316,12 @@ export class ImpostorField<
         attributeUsage: {static: Object.keys(meshKind.description.attributes)},
       });
       if (materials !== undefined) meshes.setMaterials(materials);
+      // the base attributes of the parts: what the geometry of a part holds beside the instance attributes
+      const instanceNames = new Set(meshes.instancePool!.descriptor.attributeNames);
+      const baseNames = new Set(
+        meshes.meshes.flatMap(({geometry}) => Object.keys(geometry.attributes).filter((key) => !instanceNames.has(key))),
+      );
+      copies = copyPlan(this.#kinds, baseNames);
     } catch (error) {
       meshes?.dispose();
       sprites.dispose();
@@ -274,11 +332,6 @@ export class ImpostorField<
       mesh.frustumCulled = true;
       mesh.geometry.boundingSphere = new Sphere();
     }
-    // the base attributes of the parts: what the geometry of a part holds beside the instance attributes
-    const instanceNames = new Set(meshes.instancePool!.descriptor.attributeNames);
-    const baseNames = new Set(
-      meshes.meshes.flatMap(({geometry}) => Object.keys(geometry.attributes).filter((key) => !instanceNames.has(key))),
-    );
 
     const view: ImpostorFieldSpecies = Object.freeze({name, sheet, parts});
     const species: Species = {
@@ -286,8 +339,16 @@ export class ImpostorField<
       index: this.#speciesList.length,
       sprites,
       meshes,
-      copies: copyPlan(this.#kinds, baseNames),
+      copies,
+      layouts: undefined,
       size,
+      centerX: sheet.center.x,
+      centerY: sheet.center.y,
+      centerZ: sheet.center.z,
+      radius: sheet.radius,
+      cellSize: sheet.cellSize,
+      reach: this.#reach ?? Number.NaN,
+      bound: new Sphere(),
       maxScale: 1,
       Handle: undefined,
     };
@@ -329,7 +390,7 @@ export class ImpostorField<
     if (this.#disposed) return [];
 
     const sprites = record.sprites.plant(places) as unknown as SpriteFieldHandle<Placement>[];
-    this.#reserve(this.#count + sprites.length);
+    this.#cache.reserve(this.#cache.count + sprites.length);
     return sprites.map((sprite, i) => this.#adopt(record, sprite, yaws[i]!, scales[i]!) as unknown as ImpostorFieldHandle<Api>);
   }
 
@@ -350,19 +411,23 @@ export class ImpostorField<
     if (this.#disposed) throw new Error(`${CREATE}: the field is disposed`);
 
     const sprite = record.sprites.createInstance(place.x, place.y, place.z) as unknown as SpriteFieldHandle<Placement>;
-    this.#reserve(this.#count + 1);
+    this.#cache.reserve(this.#cache.count + 1);
     return this.#adopt(record, sprite, yaw, scale) as unknown as ImpostorFieldHandle<Api>;
   }
 
   /**
-   * Takes the object of `handle` away, in both forms; its `alive` is `false`, its accessors read the
-   * values it had, and every write and every method call throws from then on. Does nothing for a freed
-   * handle and for a handle of another field.
+   * Takes the object of `handle` away, in both forms — a model goes back to the pool, and the next
+   * `update()` picks the near objects again —; its `alive` is `false`, its accessors read the values it
+   * had, and every write and every method call throws from then on. Does nothing for a freed handle and
+   * for a handle of another field.
    */
   freeInstance(handle: ImpostorFieldHandle<Api>): void {
     const planted = handle as unknown as Planted | null | undefined;
     const species = planted?.[speciesKey];
     if (species === undefined || this.#speciesList[species.index] !== species || !planted!.alive) return;
+    // alive is a field anyone may write: only the handle in its own slot is this field's live object
+    if (this.#cache.handles[planted![indexKey]] !== planted) return;
+    if (planted![instanceKey] !== undefined) this.#leave(planted!);
     species.sprites.freeInstance(planted![spriteKey]);
     planted!.alive = false;
     this.#release(planted!);
@@ -373,13 +438,26 @@ export class ImpostorField<
    * `Object3D#clear()`, which it overrides, it leaves a child the caller added.
    */
   override clear(): this {
-    for (const species of this.#speciesList) species.sprites.clear();
-    const handles = this.#handles;
-    for (let i = 0; i < this.#count; i++) {
+    for (const handle of this.#near) {
+      handle[speciesKey].meshes.freeInstance(handle[instanceKey]!);
+      handle[instanceKey] = undefined;
+    }
+    this.#near.length = 0;
+    for (const species of this.#speciesList) {
+      species.sprites.clear();
+      species.bound.makeEmpty();
+      for (const mesh of species.meshes.meshes) mesh.geometry.boundingSphere?.makeEmpty();
+    }
+    this.#boundsDirty = false;
+    const cache = this.#cache;
+    const {handles} = cache;
+    for (let i = 0; i < cache.count; i++) {
       handles[i]!.alive = false;
       handles[i] = undefined;
     }
-    this.#count = 0;
+    cache.count = 0;
+    this.#pick.near.fill(0);
+    this.#pick.invalidate();
     // every handle is freed: the list lets go of them
     this.#written.fill(undefined, 0, this.#writtenCount);
     this.#writtenCount = 0;
@@ -388,13 +466,21 @@ export class ImpostorField<
 
   /**
    * Call it once per frame, before rendering: reads what was written through the handles since the
-   * last call, widens the reach of a species' chunks where a larger scale was written, then updates
-   * every sprite field and every model, each uploading what was marked.
+   * last call, widens the reach of a species' chunks where a larger scale was written, picks the near
+   * objects — again only once the camera moved 5 % of the shortest near distance, or after a plant, a
+   * free, a move, a hide or a changed reach —, hands over between sprite and model, sets the sphere of
+   * every part around the near objects of its species, then updates every sprite field and every
+   * model, each uploading what was marked. Once disposed it does nothing.
    *
-   * @throws what the `update()` of a sprite field or a model throws, once every other ran — several as
-   *   an `AggregateError`
+   * @param renderer the height of its drawing buffer works the reach out of `texelZoom`; a field of a
+   *   fixed `reach` does without it
+   * @throws a `TypeError` with `texelZoom` for a camera that is no `PerspectiveCamera` and for a missing
+   *   renderer, before anything is read; what the `update()` of a sprite field or a model throws, once
+   *   every other ran — several as an `AggregateError`
    */
-  update(_camera: Camera, _renderer?: {getDrawingBufferSize(target: Vector2): Vector2}): void {
+  update(camera: Camera, renderer?: {getDrawingBufferSize(target: Vector2): Vector2}): void {
+    if (this.#disposed) return;
+    this.#updateReach(camera, renderer);
     let errors: unknown[] | undefined;
     const written = this.#written;
     for (let i = 0; i < this.#writtenCount; i++) {
@@ -405,6 +491,19 @@ export class ImpostorField<
       if (handle.alive) this.#reread(handle);
     }
     this.#writtenCount = 0;
+
+    // the camera in the space of the field, where the objects stand
+    const at = this.worldToLocal(camera.getWorldPosition(this.#cameraAt));
+    const cache = this.#cache;
+    const pick = this.#pick;
+    if (
+      pick.pick(at.x, at.y, at.z, this.#step, cache.count, cache.cx, cache.cy, cache.cz, cache.radius, cache.reach, cache.hidden)
+    ) {
+      // going off first: a full set of models never runs out of instances
+      for (let k = 0; k < pick.leftCount; k++) this.#leave(cache.handles[pick.left[k]!]!);
+      for (let k = 0; k < pick.enteredCount; k++) this.#enter(cache.handles[pick.entered[k]!]!);
+    }
+    if (this.#boundsDirty) this.#bound();
 
     const list = this.#speciesList;
     for (let i = 0; i < list.length; i++) {
@@ -480,11 +579,15 @@ export class ImpostorField<
     const handle = new Handle();
     handle[spriteKey] = sprite;
     handle[speciesKey] = species;
-    const index = this.#count++;
+    const cache = this.#cache;
+    const index = cache.count++;
     handle[indexKey] = index;
-    this.#handles[index] = handle;
-    this.#speciesOf[index] = species.index;
-    this.#reread(handle);
+    cache.handles[index] = handle;
+    cache.species[index] = species.index;
+    cache.reach[index] = species.reach;
+    this.#place(handle);
+    // a plant in front of a camera that stands is near in the next update()
+    this.#pick.invalidate();
     return handle;
   }
 
@@ -508,64 +611,204 @@ export class ImpostorField<
       [spriteKey]: SpriteFieldHandle<Placement> | undefined = undefined;
       [speciesKey]: Species | undefined = undefined;
       [writtenKey] = false;
+      [instanceKey]: VO | undefined = undefined;
+      [nearKey] = 0;
     } as unknown as new () => Planted;
     return species.Handle;
   }
 
-  // room for `count` objects in the cache, doubled as often as needed
-  #reserve(count: number): void {
-    let size = this.#x.length;
-    if (count <= size) return;
-    while (size < count) size *= 2;
-    const grown = <A extends Float32Array | Uint16Array>(array: A, next: A): A => {
-      next.set(array);
-      return next;
-    };
-    this.#x = grown(this.#x, new Float32Array(size));
-    this.#y = grown(this.#y, new Float32Array(size));
-    this.#z = grown(this.#z, new Float32Array(size));
-    this.#yaw = grown(this.#yaw, new Float32Array(size));
-    this.#scale = grown(this.#scale, new Float32Array(size));
-    this.#visible = grown(this.#visible, new Float32Array(size));
-    this.#speciesOf = grown(this.#speciesOf, new Uint16Array(size));
+  // the reach of every species for this frame — the fixed one, or worked out of texelZoom, the camera
+  // and the drawing buffer — and the step of the pick; a reach that changed reaches every object of the
+  // species and picks again
+  #updateReach(camera: Camera, renderer: {getDrawingBufferSize(target: Vector2): Vector2} | undefined): void {
+    let fov = 0;
+    let height = 0;
+    if (this.#reach === undefined) {
+      if ((camera as Partial<PerspectiveCamera> | null)?.isPerspectiveCamera !== true) {
+        throw new TypeError(`${UPDATE}: texelZoom needs a PerspectiveCamera — give the field a fixed reach for another camera`);
+      }
+      if (typeof renderer?.getDrawingBufferSize !== 'function') {
+        throw new TypeError(
+          `${UPDATE}: texelZoom needs the renderer, for the height of the drawing buffer — give update() the renderer or the field a fixed reach`,
+        );
+      }
+      // the field of view the projection draws with, a zoom of the camera included
+      fov = (camera as PerspectiveCamera).getEffectiveFOV();
+      height = renderer.getDrawingBufferSize(this.#bufferSize).y;
+    }
+    const list = this.#speciesList;
+    let step = Number.POSITIVE_INFINITY;
+    let changed = false;
+    for (let i = 0; i < list.length; i++) {
+      const species = list[i]!;
+      const reach = this.#reach ?? reachOf(species.cellSize, fov, height, this.#texelZoom);
+      if (reach !== species.reach) {
+        species.reach = reach;
+        changed = true;
+      }
+      step = Math.min(step, (reach * species.radius) / REPICK_SHARE);
+    }
+    this.#step = step;
+    if (!changed) return;
+    const cache = this.#cache;
+    for (let i = 0; i < cache.count; i++) cache.reach[i] = list[cache.species[i]!]!.reach;
+    this.#pick.invalidate();
   }
 
-  // the placement of an object as its sprite holds it now, into the cache
+  // the placement of an object as its sprite holds it now, into the cache; a move, a turn, a new size
+  // or a hide picks again, and sets the spheres of the parts anew for a near object
   #reread(handle: Planted): void {
     const sprite = handle[spriteKey];
     const index = handle[indexKey];
-    this.#x[index] = sprite.x;
-    this.#y[index] = sprite.y;
-    this.#z[index] = sprite.z;
-    this.#yaw[index] = sprite.yaw;
-    const scale = sprite.scale;
-    this.#scale[index] = scale;
-    this.#visible[index] = sprite.visible;
-    this.#widen(handle[speciesKey], scale);
+    const cache = this.#cache;
+    if (
+      sprite.x === cache.x[index] &&
+      sprite.y === cache.y[index] &&
+      sprite.z === cache.z[index] &&
+      sprite.yaw === cache.yaw[index] &&
+      sprite.scale === cache.scale[index] &&
+      sprite.visible === cache.visible[index]
+    ) {
+      return;
+    }
+    this.#place(handle);
+    this.#pick.invalidate();
+    if (handle[instanceKey] !== undefined) this.#boundsDirty = true;
   }
 
-  // the last object of the cache takes the slot of a freed one
+  // the placement of an object and its bounding sphere where it stands — the centre of the sheet turned
+  // about the up axis and scaled from the foot, as Vector3#applyAxisAngle() turns it — into the cache
+  #place(handle: Planted): void {
+    const sprite = handle[spriteKey];
+    const species = handle[speciesKey];
+    const index = handle[indexKey];
+    const cache = this.#cache;
+    const {x, y, z, yaw, scale, visible} = sprite;
+    cache.x[index] = x;
+    cache.y[index] = y;
+    cache.z[index] = z;
+    cache.yaw[index] = yaw;
+    cache.scale[index] = scale;
+    cache.visible[index] = visible;
+    const cos = Math.cos(yaw);
+    const sin = Math.sin(yaw);
+    const {centerX, centerY, centerZ} = species;
+    cache.cx[index] = x + (centerX * cos + centerZ * sin) * scale;
+    cache.cy[index] = y + centerY * scale;
+    cache.cz[index] = z + (centerZ * cos - centerX * sin) * scale;
+    cache.radius[index] = species.radius * scale;
+    cache.hidden[index] = visible < SHOWN_FROM ? 1 : 0;
+    this.#widen(species, scale);
+  }
+
+  // the last object of the cache takes the slot of a freed one, its near flag with it
   #release(handle: Planted): void {
     const index = handle[indexKey];
-    const last = --this.#count;
-    const handles = this.#handles;
-    if (index !== last) {
-      const moved = handles[last]!;
-      handles[index] = moved;
-      moved[indexKey] = index;
-      this.#x[index] = this.#x[last]!;
-      this.#y[index] = this.#y[last]!;
-      this.#z[index] = this.#z[last]!;
-      this.#yaw[index] = this.#yaw[last]!;
-      this.#scale[index] = this.#scale[last]!;
-      this.#visible[index] = this.#visible[last]!;
-      this.#speciesOf[index] = this.#speciesOf[last]!;
-    }
-    handles[last] = undefined;
+    const cache = this.#cache;
+    const last = cache.remove(index);
+    if (index !== last) cache.handles[index]![indexKey] = index;
+    this.#pick.moveIndex(last, index);
+    this.#pick.invalidate();
   }
 
-  // every write through a handle: update() reads the object once
+  // an object comes near: a model instance of its species, filled from the sprite, stands in for it
+  #enter(handle: Planted): void {
+    // never undefined: those that go off go first, and each species holds nearLimit instances
+    handle[instanceKey] = expectDefined(handle[speciesKey].meshes.createInstance(), 'a model instance');
+    handle[nearKey] = this.#near.length;
+    this.#near.push(handle);
+    this.#copy(handle);
+    (handle[spriteKey] as unknown as {fieldNear: number}).fieldNear = 1;
+    this.#boundsDirty = true;
+  }
+
+  // an object goes off: its model instance goes back, its sprite — never out of date — is drawn again
+  #leave(handle: Planted): void {
+    handle[speciesKey].meshes.freeInstance(handle[instanceKey]!);
+    handle[instanceKey] = undefined;
+    const near = this.#near;
+    const last = near.pop()!;
+    if (last !== handle) {
+      near[handle[nearKey]] = last;
+      last[nearKey] = handle[nearKey];
+    }
+    (handle[spriteKey] as unknown as {fieldNear: number}).fieldNear = 0;
+    this.#boundsDirty = true;
+  }
+
+  // every instance attribute of the mesh kind from the sprite of a near object into its model instance,
+  // straight from buffer to buffer, as SpriteField#follow() reads a position
+  #copy(handle: Planted): void {
+    const species = handle[speciesKey];
+    const instance = handle[instanceKey]!;
+    const live = liveSpriteOf(handle[spriteKey])!;
+    const spritePool = live.pool;
+    const spriteSlot = VOUtils.getIndex(live.sprite);
+    const meshPool = species.meshes.instancePool!;
+    const meshSlot = VOUtils.getIndex(instance);
+    const layouts = species.layouts ?? this.#layoutsOf(species, spritePool, meshPool);
+    const spriteBuffers = spritePool.buffer.buffers;
+    const meshBuffers = meshPool.buffer.buffers;
+    for (let i = 0; i < layouts.length; i++) {
+      const layout = layouts[i]!;
+      const from = spriteBuffers.get(layout.spriteBuffer)!.typedArray!;
+      const into = meshBuffers.get(layout.meshBuffer)!.typedArray!;
+      const f = spriteSlot * layout.spriteStride + layout.spriteOffset;
+      const t = meshSlot * layout.meshStride + layout.meshOffset;
+      for (let k = 0; k < layout.size; k++) into[t + k] = from[f + k]!;
+    }
+    meshPool.touchVO(instance);
+  }
+
+  // the copies of a species resolved against its pools, once: every pool of a kind lays out alike
+  #layoutsOf(species: Species, spritePool: PoolLayout, meshPool: PoolLayout): readonly CopyLayout[] {
+    const resolve = (pool: PoolLayout, name: string) => {
+      const layout = pool.buffer.bufferAttributes.get(name)!;
+      const record = pool.buffer.buffers.get(layout.bufferName)!;
+      return {buffer: layout.bufferName, offset: layout.offset, stride: pool.descriptor.vertexCount * record.itemSize};
+    };
+    species.layouts = species.copies.map(({sprite, mesh, size}) => {
+      const from = resolve(spritePool, sprite);
+      const into = resolve(meshPool, mesh);
+      return {
+        spriteBuffer: from.buffer,
+        spriteOffset: from.offset,
+        spriteStride: from.stride,
+        meshBuffer: into.buffer,
+        meshOffset: into.offset,
+        meshStride: into.stride,
+        size,
+      };
+    });
+    return species.layouts;
+  }
+
+  // the sphere of each part around the near objects of its species — empty for none —, so three culls
+  // the models of each species against the view
+  #bound(): void {
+    const list = this.#speciesList;
+    for (let i = 0; i < list.length; i++) list[i]!.bound.makeEmpty();
+    const cache = this.#cache;
+    const sphere = this.#objectSphere;
+    const near = this.#near;
+    for (let i = 0; i < near.length; i++) {
+      const handle = near[i]!;
+      const index = handle[indexKey];
+      sphere.center.set(cache.cx[index]!, cache.cy[index]!, cache.cz[index]!);
+      sphere.radius = cache.radius[index]!;
+      handle[speciesKey].bound.union(sphere);
+    }
+    for (let i = 0; i < list.length; i++) {
+      const {bound, meshes} = list[i]!;
+      const parts = meshes.meshes;
+      for (let j = 0; j < parts.length; j++) parts[j]!.geometry.boundingSphere!.copy(bound);
+    }
+    this.#boundsDirty = false;
+  }
+
+  // every write through a handle: a near object's model takes it at once, and update() reads the object once
   #noteWrite(handle: Planted): void {
+    if (handle[instanceKey] !== undefined) this.#copy(handle);
     if (handle[writtenKey]) return;
     handle[writtenKey] = true;
     this.#written[this.#writtenCount++] = handle;

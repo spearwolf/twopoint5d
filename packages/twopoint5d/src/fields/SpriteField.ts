@@ -111,17 +111,23 @@ type Planted<Api extends object> = FieldHandle<Api> & {
   [writtenKey]: boolean;
 };
 
+// the answer of liveSpriteOf(), overwritten by each call: an impostor field reads it on every write to a near object
+const live: {sprite: unknown; pool: unknown} = {sprite: undefined, pool: undefined};
+
 /**
  * @internal The live sprite of a handle of any {@link SpriteField} and the pool it lives in;
- * `undefined` for a freed handle. The pool is read at each call: a growth replaces it.
+ * `undefined` for a freed handle. The pool is read at each call: a growth replaces it. One record,
+ * overwritten by the next call — read it before calling again.
  */
 export function liveSpriteOf<Api extends object>(
   handle: SpriteFieldHandle<Api>,
-): {sprite: Api & VO; pool: VertexObjectPool<Api & VO>} | undefined {
+): {readonly sprite: Api & VO; readonly pool: VertexObjectPool<Api & VO>} | undefined {
   const planted = handle as unknown as Planted<Api>;
   const sprite = planted[spriteKey];
   if (sprite === undefined) return undefined;
-  return {sprite, pool: planted[chunkKey]!.sprites.spritePool as VertexObjectPool<Api & VO>};
+  live.sprite = sprite;
+  live.pool = planted[chunkKey]!.sprites.spritePool;
+  return live as {sprite: Api & VO; pool: VertexObjectPool<Api & VO>};
 }
 
 /**

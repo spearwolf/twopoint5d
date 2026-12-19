@@ -1,17 +1,22 @@
 import {
   BoxGeometry,
   DataTexture,
+  Float32BufferAttribute,
   Group,
   Mesh,
   MeshBasicNodeMaterial,
+  OrthographicCamera,
   PerspectiveCamera,
   RenderTarget,
+  Sphere,
+  type Vector2,
   Vector3,
 } from 'three/webgpu';
 import {afterEach, describe, expect, expectTypeOf, test, vi} from 'vitest';
 
 import {FeatureMeshes} from '../meshes/FeatureMeshes.js';
 import {Dissolve} from '../sprites/features/Dissolve.js';
+import {Tint} from '../sprites/features/Tint.js';
 import {Yaw} from '../sprites/features/Yaw.js';
 import {ImpostorSheet} from '../sprites/impostor/ImpostorSheet.js';
 import {ImpostorField, type ImpostorFieldHandle} from './ImpostorField.js';
@@ -47,12 +52,36 @@ const spriteHandleOf = (field: Group, handle: {x: number; z: number}, species = 
   return found[0]!;
 };
 
-const oakField = (options: {shadow?: boolean} = {}) => {
+const oakField = (options: {shadow?: boolean; nearLimit?: number; reach?: number} = {}) => {
   const field = new ImpostorField({features: [Dissolve], chunkSize: 50, nearLimit: 4, reach: 9, ...options});
   const sheet = makeSheet();
   const parts = makeParts();
   field.addSpecies('oak', {sheet, parts});
   return {field, sheet, parts};
+};
+
+const cameraAt = (x: number, y: number, z: number) => {
+  const at = new PerspectiveCamera();
+  at.position.set(x, y, z);
+  return at;
+};
+
+// the objects drawn as models now, over every species
+const modelCount = (field: Group) => meshesOf(field).reduce((sum, meshes) => sum + meshes.instancePool!.usedCount, 0);
+
+// the values of attribute `name` of every model instance of a species, slot after slot
+const instanceValues = (field: Group, name: string, species = 0) => {
+  const pool = meshesOf(field)[species]!.instancePool!;
+  return Array.from(pool.buffer.toAttributeArrays([name], 0, pool.usedCount)[name]!);
+};
+
+const fieldNearOf = (field: Group, handle: {x: number; z: number}, species = 0) =>
+  spriteHandleOf(field, handle, species)['fieldNear'];
+
+// the sphere of an object of the sheet of makeSheet() — centre (0, 3, 4), radius 2 — standing at (x, y, z)
+const sphereOf = (x: number, y: number, z: number, yaw = 0, scale = 1) => {
+  const centre = new Vector3(0, 3, 4).applyAxisAngle(new Vector3(0, 1, 0), yaw).multiplyScalar(scale);
+  return new Sphere(centre.add(new Vector3(x, y, z)), 2 * scale);
 };
 
 const errorOf = (fn: () => unknown): Error => {
@@ -202,6 +231,24 @@ describe('ImpostorField', () => {
     expect(spriteFieldsOf(other)[0]!.chunks).toHaveLength(1);
   });
 
+  test('a freed handle whose alive is forged frees nothing of another object', () => {
+    const {field} = oakField();
+    const [a, b] = field.plant('oak', [
+      {x: 0, y: 0, z: 0},
+      {x: 5, y: 0, z: 0},
+    ]);
+    field.freeInstance(a!);
+    (a as {alive: boolean}).alive = true;
+
+    field.freeInstance(a!);
+
+    expect(b!.alive).toBe(true);
+    field.update(cameraAt(5, 3, 10));
+    expect(b!.x).toBe(5);
+    expect(modelCount(field)).toBe(1);
+    expect(fieldNearOf(field, b!)).toBe(1);
+  });
+
   test('a handle freed after a write is passed over by update()', () => {
     const {field} = oakField();
     const [a, b] = field.plant('oak', [
@@ -218,15 +265,18 @@ describe('ImpostorField', () => {
     expect(spriteFieldsOf(field)[0]!.extent).toBeCloseTo(2 * 7);
   });
 
-  test('clear() frees every object and keeps the species and the children of the caller', () => {
+  test('clear() frees every object, near ones included, and keeps the species and the children of the caller', () => {
     const {field} = oakField();
     const own = new Group();
     field.add(own);
     const handles = field.plant('oak', [
       {x: 0, y: 0, z: 0},
+      {x: 1, y: 0, z: 0},
       {x: 80, y: 0, z: 80},
     ]);
     handles[0]!.dissolve = 0.5;
+    field.update(cameraAt(0, 3, 10));
+    expect(modelCount(field)).toBe(2);
 
     expect(field.clear()).toBe(field);
 
@@ -234,6 +284,7 @@ describe('ImpostorField', () => {
     expect(handles[0]!.dissolve).toBe(0.5);
     expect(spriteFieldsOf(field)[0]!.chunks).toHaveLength(0);
     expect(meshesOf(field)[0]!.instancePool!.usedCount).toBe(0);
+    for (const mesh of meshesOf(field)[0]!.meshes) expect(mesh.geometry.boundingSphere!.isEmpty()).toBe(true);
     expect(own.parent).toBe(field);
     field.update(camera);
     const [again] = field.plant('oak', [{x: 1, y: 0, z: 1}]);
@@ -275,7 +326,9 @@ describe('ImpostorField', () => {
       'ImpostorField#createInstance(): the field is disposed',
     );
     expect(() => field.addSpecies('elm', {sheet, parts})).toThrow('ImpostorField#addSpecies(): the field is disposed');
+    const spriteUpdate = vi.spyOn(SpriteField.prototype, 'update');
     expect(() => field.update(camera)).not.toThrow();
+    expect(spriteUpdate).not.toHaveBeenCalled();
     // the sheet stays usable
     expect(sheet.options.textures.impostorColor).toBeDefined();
   });
@@ -363,6 +416,277 @@ describe('ImpostorField', () => {
     type Plain = ReturnType<ImpostorField['createInstance']>;
     expectTypeOf<Plain>().toExtend<ImpostorFieldHandle<{yaw: number; scale: number; visible: number}>>();
     expectTypeOf<Plain>().not.toHaveProperty('dissolve');
+  });
+
+  describe('the near objects', () => {
+    test('an object within reach is a model, its sprite collapsed', () => {
+      const {field} = oakField();
+      const [near, far] = field.plant('oak', [
+        {x: 0, y: 0, z: 0},
+        {x: 200, y: 0, z: 0},
+      ]);
+
+      // 5 radii from the middle of the sphere, the reach is 9
+      field.update(cameraAt(0, 3, 14));
+
+      expect(meshesOf(field)[0]!.instancePool!.usedCount).toBe(1);
+      expect(fieldNearOf(field, near!)).toBe(1);
+      expect(fieldNearOf(field, far!)).toBe(0);
+    });
+
+    test("the hand-over copies every attribute of the mesh kind, a feature of one's own included", () => {
+      const {field} = oakField();
+      const view = cameraAt(0, 3, 1000);
+      const [handle] = field.plant('oak', [{x: 1, y: 0, z: 2}]);
+      handle!.dissolve = 0.3;
+      handle!.yaw = 1.2;
+      handle!.scale = 0.9;
+      field.update(view);
+      expect(modelCount(field)).toBe(0);
+
+      view.position.set(1, 3, 16);
+      field.update(view);
+
+      expect(modelCount(field)).toBe(1);
+      expect(instanceValues(field, 'instancePosition')).toEqual([1, 0, 2]);
+      expect(instanceValues(field, 'dissolve')[0]).toBeCloseTo(0.3);
+      expect(instanceValues(field, 'yaw')[0]).toBeCloseTo(1.2);
+      expect(instanceValues(field, 'scale')[0]).toBeCloseTo(0.9);
+      expect(instanceValues(field, 'visible')).toEqual([1]);
+    });
+
+    test('a renamed attribute reaches the model', () => {
+      const field = new ImpostorField({features: [Tint], chunkSize: 50, nearLimit: 2, reach: 9});
+      const geometry = new BoxGeometry(1, 1, 1);
+      geometry.setAttribute(
+        'color',
+        new Float32BufferAttribute(new Float32Array(geometry.getAttribute('position').count * 3), 3),
+      );
+      field.addSpecies('oak', {sheet: makeSheet(), parts: new Mesh(geometry, new MeshBasicNodeMaterial())});
+      const view = cameraAt(0, 3, 1000);
+      const [handle] = field.plant('oak', [{x: 0, y: 0, z: 0}]);
+      handle!.setColorValues(0.25, 0.5, 0.75, 1);
+      field.update(view);
+
+      view.position.set(0, 3, 14);
+      field.update(view);
+      expect(instanceValues(field, 'instance_color')).toEqual([0.25, 0.5, 0.75, 1]);
+
+      handle!.setColorValues(1, 0.5, 0.25, 0.5);
+      expect(instanceValues(field, 'instance_color')).toEqual([1, 0.5, 0.25, 0.5]);
+    });
+
+    test('writes while near reach both forms; going off leaves the sprite current and frees the instance', () => {
+      const {field} = oakField();
+      const view = cameraAt(0, 3, 14);
+      const [handle] = field.plant('oak', [{x: 0, y: 0, z: 0}]);
+      field.update(view);
+      const touch = vi.spyOn(meshesOf(field)[0]!.instancePool!, 'touchVO');
+
+      handle!.dissolve = 0.7;
+      handle!.setPosition(1, 0, 1);
+
+      // the model has the value before the next update()
+      expect(instanceValues(field, 'dissolve')[0]).toBeCloseTo(0.7);
+      expect(instanceValues(field, 'instancePosition')).toEqual([1, 0, 1]);
+      expect(touch).toHaveBeenCalled();
+      field.update(view);
+      expect(modelCount(field)).toBe(1);
+
+      // beyond 1.1 times the reach of 18
+      view.position.set(1, 3, 25);
+      field.update(view);
+
+      expect(modelCount(field)).toBe(0);
+      const sprite = spriteHandleOf(field, handle!);
+      expect(sprite['fieldNear']).toBe(0);
+      expect(sprite['dissolve']).toBeCloseTo(0.7);
+      expect([sprite['x'], sprite['z']]).toEqual([1, 1]);
+    });
+
+    test('a plant in front of a still camera is near at once', () => {
+      const {field} = oakField();
+      const view = cameraAt(0, 3, 14);
+      field.update(view);
+      field.update(view);
+
+      const [handle] = field.plant('oak', [{x: 0, y: 0, z: 0}]);
+      field.update(view);
+
+      expect(modelCount(field)).toBe(1);
+      expect(fieldNearOf(field, handle!)).toBe(1);
+    });
+
+    test('the limit holds over all species', () => {
+      const {field, sheet, parts} = oakField({nearLimit: 10});
+      field.addSpecies('fir', {sheet, parts});
+      const handles = Array.from({length: 40}, (_, i) =>
+        field.createInstance(i % 2 === 0 ? 'oak' : 'fir', {x: i * 0.5, y: 0, z: 0}),
+      );
+      const create = vi.spyOn(FeatureMeshes.prototype, 'createInstance');
+      const view = cameraAt(0, 3, 6);
+
+      for (const x of [10.1, 4.1, 15.1, 0.1]) {
+        view.position.x = x;
+        field.update(view);
+
+        expect(modelCount(field), `camera at ${x}`).toBe(10);
+        // the ten nearest feet, every one of them within reach
+        const nearest = [...handles].sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x)).slice(0, 10);
+        const near = handles.filter((handle) => fieldNearOf(field, handle, handle.species === 'oak' ? 0 : 1) === 1);
+        expect(new Set(near)).toEqual(new Set(nearest));
+      }
+      expect(create.mock.results.every(({value}) => value !== undefined)).toBe(true);
+    });
+
+    test('the camera picks again after 5 % of the shortest near distance', () => {
+      // radius 2, reach 10: near within 20, the step is 1
+      const {field} = oakField({reach: 10});
+      const [handle] = field.plant('oak', [{x: 0, y: 0, z: 0}]);
+      const view = cameraAt(0, 3, 4 + 20.5);
+      field.update(view);
+      expect(modelCount(field)).toBe(0);
+
+      view.position.z -= 0.9;
+      field.update(view);
+      expect(modelCount(field)).toBe(0);
+
+      view.position.z = 4 + 19.5;
+      field.update(view);
+      expect(modelCount(field)).toBe(1);
+      expect(fieldNearOf(field, handle!)).toBe(1);
+    });
+
+    test('visible = 0 hides both forms; a hidden object goes back to its sprite', () => {
+      const {field} = oakField();
+      const view = cameraAt(0, 3, 14);
+      const [handle] = field.plant('oak', [{x: 0, y: 0, z: 0}]);
+      field.update(view);
+
+      handle!.visible = 0;
+      expect(instanceValues(field, 'visible')).toEqual([0]);
+      field.update(view);
+
+      expect(modelCount(field)).toBe(0);
+      expect(spriteHandleOf(field, handle!)['visible']).toBe(0);
+      expect(fieldNearOf(field, handle!)).toBe(0);
+
+      handle!.visible = 1;
+      field.update(view);
+      expect(modelCount(field)).toBe(1);
+    });
+
+    test('a near object freed gives its model back', () => {
+      const {field} = oakField({nearLimit: 1});
+      const view = cameraAt(0, 3, 10);
+      const [a, b] = field.plant('oak', [
+        {x: 0, y: 0, z: 0},
+        {x: 3, y: 0, z: 0},
+      ]);
+      a!.dissolve = 0.5;
+      field.update(view);
+      expect(fieldNearOf(field, a!)).toBe(1);
+
+      field.freeInstance(a!);
+
+      expect(modelCount(field)).toBe(0);
+      expect(a!.dissolve).toBe(0.5);
+      expect(() => {
+        a!.dissolve = 1;
+      }).toThrow('ImpostorField: the handle was freed — check handle.alive before writing');
+      // the camera stands, but the pick runs again
+      field.update(view);
+      expect(modelCount(field)).toBe(1);
+      expect(fieldNearOf(field, b!)).toBe(1);
+    });
+
+    test('an object swapped into the slot of a freed one is picked where it stands', () => {
+      const {field} = oakField();
+      const view = cameraAt(3, 3, 10);
+      const [a, b, c] = field.plant('oak', [
+        {x: 0, y: 0, z: 0},
+        {x: 200, y: 0, z: 0},
+        {x: 6, y: 0, z: 0},
+      ]);
+      field.update(view);
+      expect(modelCount(field)).toBe(2);
+      const create = vi.spyOn(FeatureMeshes.prototype, 'createInstance');
+
+      // c takes the slot of b, its model with it
+      field.freeInstance(b!);
+      field.update(view);
+      expect(modelCount(field)).toBe(2);
+      expect(create).not.toHaveBeenCalled();
+
+      // c within reach, a not
+      view.position.set(20, 3, 4);
+      field.update(view);
+      expect(modelCount(field)).toBe(1);
+      expect(fieldNearOf(field, c!)).toBe(1);
+      expect(fieldNearOf(field, a!)).toBe(0);
+    });
+
+    test('texelZoom works the reach out of the sheet, the camera and the drawing buffer', () => {
+      const field = new ImpostorField({chunkSize: 50, nearLimit: 4});
+      field.addSpecies('oak', {sheet: makeSheet(), parts: makeParts()});
+      field.plant('oak', [{x: 0, y: 0, z: 0}]);
+      let height = 1080;
+      const renderer = {getDrawingBufferSize: (target: Vector2) => target.set(1920, height)};
+      // cellSize 16, fov 50, 1080 pixels high: a reach of 154 radii, 309 for the radius 2
+      const view = cameraAt(0, 3, 204);
+
+      field.update(view, renderer);
+      expect(modelCount(field)).toBe(1);
+
+      // half as high, half the reach: 200 lies beyond 1.1 times 154, the camera standing
+      height = 540;
+      field.update(view, renderer);
+      expect(modelCount(field)).toBe(0);
+    });
+
+    test('texelZoom needs a perspective camera and the renderer', () => {
+      const field = new ImpostorField({chunkSize: 50, nearLimit: 4, texelZoom: 2});
+      const renderer = {getDrawingBufferSize: (target: Vector2) => target.set(1920, 1080)};
+      expect(() => field.update(new OrthographicCamera(), renderer)).toThrow(
+        'ImpostorField#update(): texelZoom needs a PerspectiveCamera — give the field a fixed reach for another camera',
+      );
+      expect(() => field.update(camera)).toThrow(
+        'ImpostorField#update(): texelZoom needs the renderer, for the height of the drawing buffer — give update() the renderer or the field a fixed reach',
+      );
+      // a fixed reach needs neither
+      expect(() => oakField().field.update(new OrthographicCamera())).not.toThrow();
+    });
+
+    test('the parts are culled around the near objects', () => {
+      const {field} = oakField();
+      const view = cameraAt(0, 3, 12);
+      const [a, b] = field.plant('oak', [
+        {x: -2, y: 0, z: 0, yaw: 0.5},
+        {x: 3, y: 1, z: 1, scale: 1.5},
+      ]);
+      field.plant('oak', [{x: 300, y: 0, z: 0}]);
+      field.update(view);
+      expect(modelCount(field)).toBe(2);
+
+      const spheres = [sphereOf(a!.x, a!.y, a!.z, a!.yaw), sphereOf(b!.x, b!.y, b!.z, 0, b!.scale)];
+      for (const mesh of meshesOf(field)[0]!.meshes) {
+        const bound = mesh.geometry.boundingSphere!;
+        for (const sphere of spheres) {
+          expect(bound.center.distanceTo(sphere.center) + sphere.radius).toBeLessThanOrEqual(bound.radius + 1e-4);
+        }
+      }
+
+      // a near object that moves takes the sphere with it
+      b!.setPosition(4, 1, 1);
+      field.update(view);
+      const moved = sphereOf(4, 1, 1, 0, 1.5);
+      const bound = meshesOf(field)[0]!.meshes[0]!.geometry.boundingSphere!;
+      expect(bound.center.distanceTo(moved.center) + moved.radius).toBeLessThanOrEqual(bound.radius + 1e-4);
+
+      view.position.set(0, 3, 500);
+      field.update(view);
+      for (const mesh of meshesOf(field)[0]!.meshes) expect(mesh.geometry.boundingSphere!.isEmpty()).toBe(true);
+    });
   });
 
   describe('refusals', () => {
