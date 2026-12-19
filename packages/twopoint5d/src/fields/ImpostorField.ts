@@ -6,6 +6,7 @@ import type {InstanceScale} from '../sprites/features/InstanceScale.js';
 import type {Visible} from '../sprites/features/Visible.js';
 import type {Yaw} from '../sprites/features/Yaw.js';
 import {ImpostorSheet} from '../sprites/impostor/ImpostorSheet.js';
+import type {SpriteUniformSource} from '../sprites/bindings/SpriteUniformSource.js';
 import type {SpriteFeature} from '../sprites/SpriteFeature.js';
 import {assertFinite} from '../utils/assertFinite.js';
 import {assertFiniteAtLeast} from '../utils/assertFiniteAtLeast.js';
@@ -31,6 +32,14 @@ const SPECIES = 'ImpostorField#species()';
 const PLANT = 'ImpostorField#plant()';
 const CREATE = 'ImpostorField#createInstance()';
 const UPDATE = 'ImpostorField#update()';
+const SET_UNIFORM = 'ImpostorField#setUniform()';
+const SET_SPECIES_UNIFORM = 'ImpostorFieldSpecies#setUniform()';
+const BIND_UNIFORM = 'ImpostorField#bindUniform()';
+const UNBIND_UNIFORM = 'ImpostorField#unbindUniform()';
+
+// the forms a uniform call reaches, as bits of a number: a call allocates no list
+const SPRITE_FORM = 1;
+const MODEL_FORM = 2;
 
 const PLACE = '{x, y, z, yaw?, scale?}';
 
@@ -102,8 +111,27 @@ export interface ImpostorSpeciesOptions {
   readonly materials?: Material | readonly Material[];
 }
 
-/** A species as {@link ImpostorField.species} answers it, read only. */
-export interface ImpostorFieldSpecies {
+/**
+ * Narrows a uniform call to one form of the objects: the `'sprite'` of the impostors or the `'model'` —
+ * for a uniform a feature reads in another space per form, `Dissolve` for one.
+ */
+export interface UniformReach {
+  readonly form?: 'sprite' | 'model';
+}
+
+/** The writing of uniforms: the name, one to four numbers and the reach, which may be left out. */
+export interface UniformWriter {
+  setUniform(name: string, x: number, reach?: UniformReach): void;
+  setUniform(name: string, x: number, y: number, reach?: UniformReach): void;
+  setUniform(name: string, x: number, y: number, z: number, reach?: UniformReach): void;
+  setUniform(name: string, x: number, y: number, z: number, w: number, reach?: UniformReach): void;
+}
+
+/**
+ * A species as {@link ImpostorField.species} answers it: its name, its sheet and its parts, read only,
+ * and `setUniform()`, which writes the materials of this species alone.
+ */
+export interface ImpostorFieldSpecies extends UniformWriter {
   readonly name: string;
   readonly sheet: ImpostorSheet;
   readonly parts: FeatureMeshesOptions['parts'];
@@ -204,6 +232,8 @@ export class ImpostorField<
   readonly nearLimit: number;
 
   readonly #kinds: ImpostorFieldKinds;
+  // the uniforms the sprite form declares: those of the shadow pass only with `shadow`
+  readonly #spriteUniforms: ReadonlySet<string>;
   readonly #shadow: boolean;
   // the fixed reach, or undefined for one worked out of texelZoom
   readonly #reach: number | undefined;
@@ -261,6 +291,9 @@ export class ImpostorField<
     this.nearLimit = nearLimit;
     this.#kinds = kinds;
     this.#shadow = shadow ?? false;
+    this.#spriteUniforms = this.#shadow
+      ? kinds.spriteUniforms
+      : new Set(kinds.spriteKind.features.flatMap((feature) => Object.keys(feature.uniforms ?? {})));
     this.#reach = reach;
     this.#texelZoom = texelZoom ?? 1;
     this.#pick = new NearPick(nearLimit);
@@ -333,7 +366,19 @@ export class ImpostorField<
       mesh.geometry.boundingSphere = new Sphere();
     }
 
-    const view: ImpostorFieldSpecies = Object.freeze({name, sheet, parts});
+    const view: ImpostorFieldSpecies = Object.freeze({
+      name,
+      sheet,
+      parts,
+      setUniform: (
+        name: string,
+        x: number,
+        a?: number | UniformReach,
+        b?: number | UniformReach,
+        c?: number | UniformReach,
+        d?: UniformReach,
+      ) => this.#setUniform(SET_SPECIES_UNIFORM, species, name, x, a, b, c, d),
+    });
     const species: Species = {
       view,
       index: this.#speciesList.length,
@@ -356,6 +401,65 @@ export class ImpostorField<
     this.#speciesList.push(species);
     this.add(sprites, meshes);
     return view;
+  }
+
+  /**
+   * Writes a uniform of the materials of every species, sprite and model alike: one
+   * `setUniform('waveAmplitude', …)` sways both forms. Without `reach` the call reaches every form
+   * that declares the name; `{form}` narrows it. A species added later starts at the uniform's default.
+   * Does nothing for a species once disposed.
+   *
+   * @throws a `TypeError` for a name no feature of the field declares — the uniforms of the shadow pass
+   *   count with `shadow` only —, for a `form` that declares none of that name and for a `form` that is
+   *   neither `'sprite'` nor `'model'`; what `SpriteField#setUniform()` and `FeatureMeshes#setUniform()`
+   *   refuse of the value, in their words. Nothing is written then
+   */
+  setUniform(name: string, x: number, reach?: UniformReach): void;
+  setUniform(name: string, x: number, y: number, reach?: UniformReach): void;
+  setUniform(name: string, x: number, y: number, z: number, reach?: UniformReach): void;
+  setUniform(name: string, x: number, y: number, z: number, w: number, reach?: UniformReach): void;
+  setUniform(
+    name: string,
+    x: number,
+    a?: number | UniformReach,
+    b?: number | UniformReach,
+    c?: number | UniformReach,
+    d?: UniformReach,
+  ): void {
+    this.#setUniform(SET_UNIFORM, undefined, name, x, a, b, c, d);
+  }
+
+  /**
+   * Binds the uniform `name` to `source` in every form that declares it, or in the form `reach` names:
+   * each `update()` of a sprite field and of a model writes it, in the local space of the field — all
+   * lie at its origin. A binding of the same name is replaced; the nodes a source reads stay the caller's.
+   * A species added later is not bound.
+   *
+   * @throws what {@link setUniform} refuses of the name and the form, and what
+   *   `SpriteField#bindUniform()` and `FeatureMeshes#bindUniform()` refuse, in their words
+   */
+  bindUniform(name: string, source: SpriteUniformSource, reach?: UniformReach): void {
+    const forms = this.#formsOf(BIND_UNIFORM, name, reach);
+    for (let i = 0; i < this.#speciesList.length; i++) {
+      const species = this.#speciesList[i]!;
+      if ((forms & SPRITE_FORM) !== 0) species.sprites.bindUniform(name, source);
+      if ((forms & MODEL_FORM) !== 0) species.meshes.bindUniform(name, source);
+    }
+  }
+
+  /**
+   * Ends the binding of `name` in every form that declares it, or in the form `reach` names; the
+   * uniform keeps the value written last.
+   *
+   * @throws what {@link setUniform} refuses of the name and the form
+   */
+  unbindUniform(name: string, reach?: UniformReach): void {
+    const forms = this.#formsOf(UNBIND_UNIFORM, name, reach);
+    for (let i = 0; i < this.#speciesList.length; i++) {
+      const species = this.#speciesList[i]!;
+      if ((forms & SPRITE_FORM) !== 0) species.sprites.unbindUniform(name);
+      if ((forms & MODEL_FORM) !== 0) species.meshes.unbindUniform(name);
+    }
   }
 
   /**
@@ -538,6 +642,49 @@ export class ImpostorField<
       species.sprites.dispose();
       species.meshes.dispose();
     }
+  }
+
+  // the trailing reach is the one argument after the value that is an object, whatever the count of numbers
+  #setUniform(
+    where: string,
+    only: Species | undefined,
+    name: string,
+    x: number,
+    a: number | UniformReach | undefined,
+    b: number | UniformReach | undefined,
+    c: number | UniformReach | undefined,
+    d: UniformReach | undefined,
+  ): void {
+    let reach: UniformReach | undefined;
+    if (typeof d === 'object' && d !== null) reach = d;
+    else if (typeof c === 'object' && c !== null) [reach, c] = [c, undefined];
+    else if (typeof b === 'object' && b !== null) [reach, b] = [b, undefined];
+    else if (typeof a === 'object' && a !== null) [reach, a] = [a, undefined];
+    const forms = this.#formsOf(where, name, reach);
+    for (let i = 0; i < this.#speciesList.length; i++) {
+      const species = this.#speciesList[i]!;
+      if (only !== undefined && species !== only) continue;
+      if ((forms & SPRITE_FORM) !== 0) species.sprites.setUniform(name, x, a as number, b as number, c as number);
+      if ((forms & MODEL_FORM) !== 0) species.meshes.setUniform(name, x, a as number, b as number, c as number);
+    }
+  }
+
+  // the forms a call reaches: those of the reach that declare the name, or all that do without one
+  #formsOf(where: string, name: string, reach: UniformReach | undefined): number {
+    const form = reach?.form;
+    if (form !== undefined && form !== 'sprite' && form !== 'model') {
+      throw new TypeError(`${where}: the form must be 'sprite' or 'model', got ${describeValue(form)}`);
+    }
+    const sprite = this.#spriteUniforms.has(name);
+    const model = this.#kinds.meshUniforms.has(name);
+    if (form === undefined) {
+      if (!sprite && !model) throw new TypeError(`${where}: no feature of the field declares the uniform ${describeValue(name)}`);
+      return (sprite ? SPRITE_FORM : 0) | (model ? MODEL_FORM : 0);
+    }
+    if (!(form === 'sprite' ? sprite : model)) {
+      throw new TypeError(`${where}: the ${form} declares no uniform ${describeValue(name)}`);
+    }
+    return form === 'sprite' ? SPRITE_FORM : MODEL_FORM;
   }
 
   #speciesNamed(name: string, where: string): Species {

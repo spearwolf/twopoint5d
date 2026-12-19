@@ -11,15 +11,18 @@ import {
   Sphere,
   type Vector2,
   Vector3,
+  type Vector4,
 } from 'three/webgpu';
 import {afterEach, describe, expect, expectTypeOf, test, vi} from 'vitest';
 
 import {FeatureMeshes} from '../meshes/FeatureMeshes.js';
 import {Dissolve} from '../sprites/features/Dissolve.js';
 import {Tint} from '../sprites/features/Tint.js';
+import {wave} from '../sprites/features/Wave.js';
 import {Yaw} from '../sprites/features/Yaw.js';
 import {ImpostorSheet} from '../sprites/impostor/ImpostorSheet.js';
 import {ImpostorField, type ImpostorFieldHandle} from './ImpostorField.js';
+import {impostorFieldKinds} from './impostorFieldKinds.js';
 import {SpriteField} from './SpriteField.js';
 
 afterEach(() => {
@@ -626,6 +629,41 @@ describe('ImpostorField', () => {
       expect(fieldNearOf(field, a!)).toBe(0);
     });
 
+    test('a near handle writes the model instance where FeatureMeshes moved it', () => {
+      const {field} = oakField();
+      const view = cameraAt(3, 3, 10);
+      const [a, c] = field.plant('oak', [
+        {x: 0, y: 0, z: 0},
+        {x: 6, y: 0, z: 0},
+      ]);
+      field.update(view);
+      expect(modelCount(field)).toBe(2);
+
+      // the instance of c takes the slot of a
+      field.freeInstance(a!);
+      field.update(view);
+      expect(modelCount(field)).toBe(1);
+      c!.dissolve = 0.3;
+
+      expect(instanceValues(field, 'dissolve')).toHaveLength(1);
+      expect(instanceValues(field, 'dissolve')[0]).toBeCloseTo(0.3);
+    });
+
+    test('setPosition() of a far object into reach, in front of a still camera, makes it a model at the next update()', () => {
+      const {field} = oakField();
+      const view = cameraAt(0, 3, 14);
+      const [handle] = field.plant('oak', [{x: 200, y: 0, z: 0}]);
+      field.update(view);
+      field.update(view);
+      expect(modelCount(field)).toBe(0);
+
+      handle!.setPosition(0, 0, 0);
+      field.update(view);
+
+      expect(modelCount(field)).toBe(1);
+      expect(fieldNearOf(field, handle!)).toBe(1);
+    });
+
     test('texelZoom works the reach out of the sheet, the camera and the drawing buffer', () => {
       const field = new ImpostorField({chunkSize: 50, nearLimit: 4});
       field.addSpecies('oak', {sheet: makeSheet(), parts: makeParts()});
@@ -686,6 +724,177 @@ describe('ImpostorField', () => {
       view.position.set(0, 3, 500);
       field.update(view);
       for (const mesh of meshesOf(field)[0]!.meshes) expect(mesh.geometry.boundingSphere!.isEmpty()).toBe(true);
+    });
+  });
+
+  describe('uniforms', () => {
+    const waving = (options: {shadow?: boolean} = {}) => {
+      const field = new ImpostorField({
+        features: [Dissolve, wave({weight: 'height'})],
+        chunkSize: 50,
+        nearLimit: 4,
+        reach: 9,
+        ...options,
+      });
+      const parts = makeParts();
+      field.addSpecies('oak', {sheet: makeSheet(), parts});
+      field.addSpecies('fir', {sheet: makeSheet(), parts});
+      field.plant('oak', [
+        {x: 0, y: 0, z: 0},
+        {x: 80, y: 0, z: 0},
+      ]);
+      field.plant('fir', [{x: 0, y: 0, z: 0}]);
+      return field;
+    };
+    // the value of a uniform in every chunk of a species' sprite field, and in its model
+    const spriteValues = (field: Group, name: string, species = 0) =>
+      spriteFieldsOf(field)[species]!.chunks.map((chunk) => chunk.uniforms![name]!.value);
+    const modelValue = (field: Group, name: string, species = 0) => meshesOf(field)[species]!.uniforms![name]!.value;
+    const triple = (value: unknown) => (value as Vector3).toArray();
+
+    const constant = {
+      type: 'vec3' as const,
+      write: (out: Vector3) => {
+        out.set(1, 2, 3);
+      },
+    };
+
+    test('setUniform() reaches both forms of every species', () => {
+      const field = waving();
+      field.setUniform('waveAmplitude', 0.4);
+
+      for (const species of [0, 1]) {
+        for (const value of spriteValues(field, 'waveAmplitude', species)) expect(value).toBeCloseTo(0.4);
+        expect(modelValue(field, 'waveAmplitude', species)).toBeCloseTo(0.4);
+      }
+    });
+
+    test('the species reach writes one species', () => {
+      const field = waving();
+      field.species('oak').setUniform('waveHeight', 8.7);
+
+      for (const value of spriteValues(field, 'waveHeight', 0)) expect(value).toBeCloseTo(8.7);
+      expect(modelValue(field, 'waveHeight', 0)).toBeCloseTo(8.7);
+      for (const value of spriteValues(field, 'waveHeight', 1)) expect(value).toBe(1);
+      expect(modelValue(field, 'waveHeight', 1)).toBe(1);
+    });
+
+    test('a form narrows the reach', () => {
+      const field = waving();
+      field.setUniform('dissolveScale', 2.4, {form: 'sprite'});
+      field.species('fir').setUniform('dissolveScale', 7, {form: 'model'});
+
+      for (const value of spriteValues(field, 'dissolveScale', 0)) expect(value).toBeCloseTo(2.4);
+      expect(modelValue(field, 'dissolveScale', 0)).toBe(4);
+      for (const value of spriteValues(field, 'dissolveScale', 1)) expect(value).toBeCloseTo(2.4);
+      expect(modelValue(field, 'dissolveScale', 1)).toBeCloseTo(7);
+    });
+
+    test('the reach follows one to four numbers', () => {
+      const field = waving();
+      field.setUniform('dissolveEdgeColor', 0.5, 0.25, 0.125, {form: 'model'});
+      field.setUniform('impostorSun', 1, 2, 3, 4, {form: 'sprite'});
+
+      expect(triple(modelValue(field, 'dissolveEdgeColor'))).toEqual([0.5, 0.25, 0.125]);
+      for (const value of spriteValues(field, 'dissolveEdgeColor')) expect(triple(value)).toEqual([1, 0.6, 0.2]);
+      for (const value of spriteValues(field, 'impostorSun')) expect((value as Vector4).toArray()).toEqual([1, 2, 3, 4]);
+    });
+
+    test('a sprite-only uniform needs no form', () => {
+      const field = waving();
+      expect(() => field.setUniform('impostorSun', 0, 1, 0, 0)).not.toThrow();
+
+      for (const value of spriteValues(field, 'impostorSun')) expect((value as Vector4).toArray()).toEqual([0, 1, 0, 0]);
+      expect(meshesOf(field)[0]!.uniforms!['impostorSun']).toBeUndefined();
+    });
+
+    test('bindUniform() binds where the name is declared, unbindUniform() ends it', () => {
+      const field = waving();
+      field.bindUniform('dissolveEdgeColor', constant);
+      field.bindUniform('impostorSunColor', {type: 'vec3', write: (out: Vector3) => void out.set(4, 5, 6)}, {form: 'sprite'});
+      field.update(camera);
+
+      for (const species of [0, 1]) {
+        for (const value of spriteValues(field, 'dissolveEdgeColor', species)) expect(triple(value)).toEqual([1, 2, 3]);
+        expect(triple(modelValue(field, 'dissolveEdgeColor', species))).toEqual([1, 2, 3]);
+      }
+      for (const value of spriteValues(field, 'impostorSunColor')) expect(triple(value)).toEqual([4, 5, 6]);
+
+      field.unbindUniform('dissolveEdgeColor');
+      field.setUniform('dissolveEdgeColor', 9, 8, 7);
+      field.update(camera);
+
+      for (const value of spriteValues(field, 'dissolveEdgeColor')) expect(triple(value)).toEqual([9, 8, 7]);
+      expect(triple(modelValue(field, 'dissolveEdgeColor'))).toEqual([9, 8, 7]);
+      for (const value of spriteValues(field, 'impostorSunColor')) expect(triple(value)).toEqual([4, 5, 6]);
+
+      field.unbindUniform('impostorSunColor', {form: 'sprite'});
+      field.setUniform('impostorSunColor', 1, 1, 1);
+      field.update(camera);
+      for (const value of spriteValues(field, 'impostorSunColor')) expect(triple(value)).toEqual([1, 1, 1]);
+    });
+
+    test('with shadow the uniforms of the shadow pass are the sprites', () => {
+      const field = waving({shadow: true});
+      field.setUniform('shadowLight', 1, 2, 3, 0);
+      field.setUniform('groundPlane', 0, 1, 0, 2, {form: 'sprite'});
+
+      const [chunk] = spriteFieldsOf(field)[0]!.chunks;
+      expect((chunk!.uniforms!['shadowLight']!.value as Vector4).toArray()).toEqual([1, 2, 3, 0]);
+      expect((chunk!.uniforms!['groundPlane']!.value as Vector4).toArray()).toEqual([0, 1, 0, 2]);
+      expect(() => field.setUniform('shadowLight', 1, 2, 3, 0, {form: 'model'})).toThrow(
+        'ImpostorField#setUniform(): the model declares no uniform "shadowLight"',
+      );
+    });
+
+    test('without shadow the uniforms of the shadow pass are declared by no form', () => {
+      const field = waving();
+      for (const name of ['shadowLight', 'groundPlane']) {
+        expect(() => field.setUniform(name, 0, 1, 0, 0)).toThrow(
+          `ImpostorField#setUniform(): no feature of the field declares the uniform "${name}"`,
+        );
+      }
+      expect(() => field.setUniform('shadowLight', 0, 1, 0, 0, {form: 'sprite'})).toThrow(
+        'ImpostorField#setUniform(): the sprite declares no uniform "shadowLight"',
+      );
+      expect(() => field.bindUniform('shadowLight', {type: 'vec4', write: () => undefined})).toThrow(
+        'ImpostorField#bindUniform(): no feature of the field declares the uniform "shadowLight"',
+      );
+    });
+
+    test('a near object keeps its shadow: the pass leaves out fieldNear, not visible', () => {
+      const {shadowPass} = impostorFieldKinds([Dissolve], undefined);
+      expect(shadowPass.without).toEqual(expect.arrayContaining(['impostorView', 'fieldNear']));
+      expect(shadowPass.without).not.toContain('visible');
+
+      const field = waving({shadow: true});
+      for (const chunk of spriteFieldsOf(field)[0]!.chunks) expect(chunk.passes['shadow']).toBeDefined();
+    });
+
+    test('the refusals come in the words of the field, and of SpriteField for the value', () => {
+      const field = waving();
+      expect(() => field.setUniform('nope', 1)).toThrow(
+        new TypeError('ImpostorField#setUniform(): no feature of the field declares the uniform "nope"'),
+      );
+      expect(() => field.species('oak').setUniform('nope', 1)).toThrow(
+        'ImpostorFieldSpecies#setUniform(): no feature of the field declares the uniform "nope"',
+      );
+      expect(() => field.setUniform('impostorSun', 1, 2, 3, 4, {form: 'model'})).toThrow(
+        new TypeError('ImpostorField#setUniform(): the model declares no uniform "impostorSun"'),
+      );
+      expect(() => field.setUniform('waveAmplitude', 1, {form: 'both' as 'sprite'})).toThrow(
+        `ImpostorField#setUniform(): the form must be 'sprite' or 'model', got "both"`,
+      );
+      expect(() => field.unbindUniform('nope')).toThrow(
+        'ImpostorField#unbindUniform(): no feature of the field declares the uniform "nope"',
+      );
+      expect(() => field.bindUniform('impostorSun', {type: 'vec4', write: () => undefined}, {form: 'model'})).toThrow(
+        'ImpostorField#bindUniform(): the model declares no uniform "impostorSun"',
+      );
+
+      const spriteWords = errorOf(() => spriteFieldsOf(field)[0]!.setUniform('waveAmplitude', 'x' as unknown as number));
+      expect(errorOf(() => field.setUniform('waveAmplitude', 'x' as unknown as number)).message).toBe(spriteWords.message);
+      expect(spriteValues(field, 'waveAmplitude')[0]).toBe(1);
     });
   });
 
