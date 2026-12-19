@@ -1,0 +1,703 @@
+# Proposal: sprite fields and impostor fields — standing scenery in chunks, models near, impostors far, endless
+
+Status: **specified**
+
+## 1. Goal
+
+A forest, a meadow, a field of rocks, the scenery of a level: thousands of standing things, cut into
+squares of the ground so that only the squares in view are drawn and only the squares written to are
+uploaded. The trees among them are drawn as the model itself near the camera and as an impostor sprite
+far off. Today a page builds all of it by hand, and both lookbook demos that need it write it again:
+`palm-grove` (`Grove.ts`, `nearPalms.ts`) and `gale-wood` (`Forest.ts`, which imports `NearPalms` from
+the folder of `palm-grove`, and `Undergrowth.ts`). Each cuts its sprites into chunks of 120 m and sizes,
+bounds and uploads them; each picks the near trees, hands them over between a sprite in its chunk and an
+instance of a `FeatureMeshes`, writes the place into both forms, copies what else a tree carries
+(`gale-wood` copies `dissolve` by hand), and keeps the bounding spheres of the parts in step.
+
+Two layers take that over, each built once with its edge cases:
+
+- **`SpriteField`** — standing sprites of one kind in chunks: grass, flowers, lanterns, rocks as
+  billboards, impostors. **The chunks are the field's, never the page's.**
+- **`ImpostorField`** — standing objects of one's own models, each drawn as a model near the camera and
+  as an impostor far off, its impostors a `SpriteField` per species. **The hand-over is the field's,
+  never the page's.**
+
+What a reader should take away in one line, and what the catalog entries and the skill recipe lead with:
+*`FeatureSprites` draws your pictures, `FeatureMeshes` your models; `SpriteField` lays your pictures out
+over the ground in chunks, `ImpostorField` your models — near as models, far as impostors, with the same
+features.*
+
+The measures of the goal:
+
+- a page writes no chunk: no square, no capacity, no bounding sphere, no list of chunks to upload;
+- a page writes no hand-over: no near set, no `visible` toggled, no `touchVO()`, no copy of a value
+  between the forms;
+- a value written through a handle of an `ImpostorField` — a feature's own as well as the placement —
+  shows in the form the object has now and in the form it takes later, without the page naming the
+  attribute;
+- a feature listed once runs on both forms; one that cannot is refused when the field is built,
+  naming the feature and the form;
+- the near trees keep the shadow their impostor throws, so nothing jumps where the forms meet;
+- a scene authored in Blender with instanced trees becomes a field with one call (`plantFrom()`);
+- a click finds the object under the pointer, model or impostor alike (`pick()`);
+- a field without an end grows around the camera and frees what lies behind, every layer in step,
+  through the streaming `Map2D` already has (§2.10);
+- `gale-wood` draws its trees through an `ImpostorField` and its grass, flowers and lanterns through
+  `SpriteField`s, `hacker-wood` its trees through an `ImpostorField`, and neither writes any of the
+  above (§8, §9).
+
+`palm-grove` keeps its own chunks and hand-over. It is the demo of how an impostor works inside: its
+views — the overdraw, the cut, the weights, the cut by strip, rectangle or square — swap the materials
+and textures of its chunks and the materials of its near palms (`Grove.ts`, `#applyLook()`). On a field
+those belong to the field, and opening them to a page would add public surface for diagnostics alone.
+The way a user builds scenery is shown by the two other demos.
+
+## 2. Concepts
+
+### 2.1 What the library already has
+
+- **The two forms.** `ImpostorSpriteKind` and its features (`octahedral-impostors.md` §3.2) draw an
+  object out of an `ImpostorSheet` from every side; `defineMeshKind()` and `FeatureMeshes`
+  (`feature-meshes.md` §3.1) draw the model, one draw call per part.
+- **Shared names.** `InstancePosition`, `Yaw` and the `scale` of `ImpostorScale` and `InstanceScale`
+  are one attribute name in both kinds (`feature-meshes.md` §2.3, deviation 1), and a feature that
+  fills only the `mesh` and `color` slots runs on both kinds (`feature-meshes.md` §2.2).
+- **Pools that grow.** `FeatureSprites` with `grow: true` builds a larger geometry when its pool is full
+  (`growing-capacity.md`).
+- **The shadow.** `ImpostorShadowPass` (`octahedral-impostors.md` §3.4) projects the outline the light
+  sees onto a plane, one draw call per mesh; a pass leaves features of the kind out by name
+  (`without`, `src/sprites/passes/definePass.ts`).
+- **Hiding.** `Visible` collapses a sprite in every pass, its shadow included
+  (`src/sprites/features/Visible.ts`).
+- **Streaming over a grid.** `Map2D` asks a visibilitor each frame which cells of a grid on its XZ
+  plane are needed — `RectangularVisibilityArea` a rectangle around the view center,
+  `CameraBasedVisibility` what the frustum reaches —, nearest first, and hands each cell that enters
+  to a factory (`IMapTileFactory#createTile()`) and each that leaves back (`destroyTile()`); a factory
+  without room answers `noTileCapacity` and is asked again in the next frame (`src/map2d/types.ts`,
+  `docs/map2d.md`). A view that stands still costs no pass.
+
+### 2.2 A sprite field and its chunks
+
+A `SpriteField` is a `Group` that draws standing sprites of **one** sprite kind. It cuts the ground into
+squares of `chunkSize` and draws the sprites of each square as one `FeatureSprites`, a **chunk**, with a
+bounding sphere around the feet of its sprites widened by `extent` — how far a sprite reaches out of its
+foot, leaning and swaying — and `frustumCulled` on, as both demos do. The chunks share one material, so
+the shader is built once and a uniform is set once for all.
+
+The ground is the XZ plane of the field: a sprite belongs to the square its `InstancePosition` lies in,
+whatever its height. A kind without `InstancePosition` is refused.
+
+Every sprite of a field is reached through a **handle**, an object of the field, not the sprite itself:
+the handle forwards every accessor and method of the kind's API to the sprite where it lives now, so a
+sprite moved into another square — another chunk, another slot — keeps its handle.
+
+### 2.3 Chunks that grow and go
+
+How large a chunk is follows how sprites come:
+
+- **Planted in bulk, sized at once.** `plant()` (§3.1) and `plantFrom()` (§3.3) see every place before
+  they build, and give each chunk the capacity of its square, as both demos do today (`#build()` in
+  `Grove.ts` and `Forest.ts`).
+- **Added one by one, grown.** `createInstance()` puts the sprite into the chunk of its square; a full
+  chunk grows (`grow: true`), a square without a chunk gets one. So `createInstance()` never answers
+  `undefined` for want of room. A growth rebuilds that one chunk, cheap at a few hundred sprites, and
+  the field writes nothing on the console about it: the growth message of `FeatureSprites` is for a
+  page that sized its pool itself.
+- **An empty chunk goes.** When the last sprite of a square is freed, its chunk is disposed and costs
+  neither memory nor a draw call. `clear()` frees every sprite and chunk at once, for a field planted
+  anew, as `gale-wood` replants its forest.
+- **A chunk does not shrink.** A partly empty chunk keeps its size and hands its free slots to the next
+  sprite of its square; shrinking it would move its sprites, which standing scenery seldom needs.
+
+### 2.4 Standing sprites only
+
+A sprite of a field stands still: `position` is a static attribute of every chunk, as both demos set it
+(`attributeUsage: {static: ['position']}`). `setPosition()` after it is planted is allowed; a sprite
+moved into another square moves into that square's chunk, and its handle stays the same. It is not meant
+for every frame. Moving sprites are not built (§11).
+
+### 2.5 An impostor field: species, objects, two forms
+
+An `ImpostorField` is a `Group` that holds **species** — one object of one's own each, a palm, an oak —
+and **objects**, each one standing copy of a species with its own place, turn, size and feature values.
+A species is a sheet baked from the object and the parts of the model (`feature-meshes.md` §3.1,
+`parts`). For each species the field draws:
+
+- the impostors as a `SpriteField` of the field's impostor kind (§3.2), its `extent` worked out from the
+  sheet — the reach of `sheet.center` and `sheet.radius` at the largest scale planted;
+- the models as one `FeatureMeshes` of capacity `nearLimit`, the bounding sphere of each part set around
+  the near objects of the species.
+
+The chunks, their growth and their culling are the sprite fields'; the impostor field adds the pick of
+the near objects and the hand-over.
+
+### 2.6 The sprite is the truth
+
+Every object has its sprite, all the time. A handle writes every value into the sprite; while the object
+is near, it writes the same value into its model instance too. When an object comes near, the field
+copies every instance attribute of the mesh kind from the sprite into the new model instance, by name:
+the shared names of §2.1 make that a copy, nothing converted, and a feature of one's own goes with it
+without the page naming its attributes. When the object goes off, nothing is copied back: the sprite
+never stopped being current.
+
+Writes while near land twice. They concern at most `nearLimit` objects, a few hundred of thousands.
+
+### 2.7 The hand-over hides through a flag of its own
+
+The field does not hide the sprite of a near object through `visible`: it lists a feature of its own,
+`FieldNear` (a name for the build), whose static attribute is set while the model stands in for the
+sprite and whose mesh stage collapses the sprite as `Visible` does. The shadow pass of the field leaves
+`FieldNear` out (`without`), so a near object keeps throwing the shadow of its impostor while its model
+is drawn. `visible` stays the page's: `visible = 0` on a handle hides the object in both forms, its
+shadow included.
+
+### 2.8 Which objects are near
+
+The field picks the near objects as `NearPalms` does (`palm-grove/nearPalms.ts`), and takes its
+edge cases with it:
+
+- an object is near when the middle of its bounding sphere lies nearer to the camera than `reach`
+  times its radius; of those, the nearest `nearLimit` are models;
+- a model goes back to its sprite only beyond 1.1 times the reach, so nothing flickers at the line;
+- the pick runs again once the camera has moved **5 % of the shortest near distance** — the reach times
+  the radius of the smallest species: a near distance of 40 m picks again every 2 m, so an object
+  becomes a model at most 5 % late, whatever the scale of the scene. Both demos take a fixed 1 m,
+  which holds only for objects a few metres high;
+- the pick runs again at once when the reach changes (a resize, a zoom, a new `texelZoom`) and when
+  objects are planted, freed or moved, so an object planted in front of the camera is a model in the
+  next frame; turning the camera changes nothing, since only the distance counts;
+- freed instances are handed out first, so `createInstance()` of a `FeatureMeshes` never answers
+  `undefined`; the models never grow, since no more than `nearLimit` are ever near;
+- `reach` is worked out by default as `meshDistance()` does it (`palm-grove/nearPalms.ts`): the
+  distance at which a texel of the sheet covers more than `texelZoom` device pixels, from the radius,
+  the `cellSize` of the sheet, the field of view and the height of the drawing buffer — never nearer
+  than 6 radii, where an impostor blurs whatever its cell. An option sets a fixed reach instead.
+
+### 2.9 The object under the pointer
+
+`ImpostorField#pick()` finds the object a ray hits, whichever form it has, since the field knows the
+place, turn and size of every object and the geometry of every species. The ray is tested against the
+bounding spheres of the chunks, then of their objects, then, for the objects it passes, exactly: brought
+into the model space of the object and tested against the geometry of its parts, as three tests a
+`Mesh`. The nearest hit wins. The model is tested at rest — the sway of a wave and the cut of a dissolve
+are left out —, which a click on a tree does not notice. A hidden object (`visible = 0`) is not hit.
+
+A `SpriteField` has no pick of its own: `SpritePicker` finds a sprite on the GPU, and the field hands it
+its chunks (`chunks`, a read-only list).
+
+### 2.10 An endless field
+
+An endless field is a field planted square by square as the camera nears and freed behind it. It is
+built of what the library has: a `Map2D` whose grid is the chunk grid of the field, and a factory of the
+library, `FieldSquares`, that plants a square into the field when `Map2D` hands it in and frees it when
+`Map2D` takes it back:
+
+- the places of a square come from a function of the page, `(col, row) => places`; a function that
+  answers the same places for the same square every time — the natural scattering of
+  `natural-scatter.md` does — gives back the same field wherever the camera returns;
+- the visibilitor is the page's, as on every `Map2D`; the recipe takes a `RectangularVisibilityArea`
+  around the camera, so the field stands all around it and turning the camera plants nothing — the
+  chunks out of view are culled as always. `CameraBasedVisibility` reaches to the horizon but frees
+  what lies behind the camera;
+- `frustumBoxScale` and the margin of the rectangle keep a square at the rim from flickering in and
+  out; nearest first, the squares at the camera come before those at the rim;
+- planting a square costs time — the places of dense grass alone take tens of milliseconds
+  (`natural-scatter.md` §4) —, so every `FieldSquares` works under a **time budget** of milliseconds a
+  frame, shared by all the factories handed the same `PlantingBudget` (3 ms to start): a square whose
+  places come from a `Scatter` is worked out in steps (`squareJob()`), resumed in the next frame, and
+  planted once its places are whole; a factory out of budget answers `noTileCapacity`, which `Map2D`
+  asks for again in the next frame. No frame works past the budget by more than one step;
+- layers that share a reach share a `Map2D`, and grow and free in the same frames. A layer that reaches
+  less far takes a `Map2D` of its own with a smaller rectangle: the trees of `gale-wood` stand out to
+  the haze, about 700 m, its grass only some 200 m around the camera, where the haze has not taken it;
+- a square that grows in can dissolve in: `FieldSquares` hands each new handle to an optional `init`,
+  which may set `dissolve = 1`, and runs it down over `growIn` seconds where the kind lists `Dissolve`;
+- **a replant** — another function of places, a new seed — goes through `replant(places, {seconds})`:
+  the objects of every square dissolve out, staggered by their distance to the camera, where the kind
+  lists `Dissolve` (at once where not), then the squares are planted anew from the new function and
+  dissolve in. `gale-wood`'s replant is this call.
+
+**Handles of a freed square.** Values a page wrote to an object of a square are gone once the square is
+freed: the square comes back as its function plants it. A freed handle says so — `handle.alive` is
+`false` — and `FieldSquares` calls an optional `onFree(handle)` before it frees, so a page that keeps
+handles — of a dissolve it runs, of the trunks its figures hide behind — lets go of them.
+
+## 3. API
+
+The names are those of the proposal; the build may sharpen them, and the guide states the final ones.
+
+### 3.1 `SpriteField`
+
+```ts
+const grass = new SpriteField(GrassSprite, {
+  chunkSize: 120, // the side of a square, in units of the scene
+  extent: 1.6, // how far a sprite reaches out of its foot, leaning and swaying
+  textures: {colorMap: atlas},
+  uniforms: {waveAmplitude: 0.2},
+});
+scene.add(grass);
+
+// the places first, so every chunk is built at its size; then each sprite written once
+grass.plant(places, (plant, {x, z}, i) => {
+  plant.setFrame(frameOf(i));
+  plant.setSize(1, 1.4);
+});
+
+grass.update(); // once per frame: uploads the chunks written to
+```
+
+- **The options** are those of `FeatureSprites` that all chunks share — `textures`, `uniforms`,
+  `transparent`, `alphaTest`, `attributeUsage`, `passes` — beside `chunkSize` and `extent`, both
+  required: they hang on the scale of the scene, and no default fits a meadow and a city alike.
+  `capacity` and `grow` are the field's (§2.3).
+- **`plant(places, init?)`** plants a sprite at each place — `places` a list of `{x, y, z}` —, sizing
+  every chunk to its square, then calls `init` with each handle; it answers the handles in the order of
+  `places`.
+- **`createInstance(x, y, z)`** plants one sprite and answers its handle, its chunk grown where needed;
+  `freeInstance(handle)` takes it away; `clear()` takes every sprite away.
+- **The handle** has the API of the kind, `setPosition()` included (§2.4).
+- **`forEachWithin(x, z, radius, callback)`** calls back with every handle whose foot lies within the
+  circle, reading only the chunks the circle touches — a free spot is found without a list of one's own.
+- **`chunks`**, read only: the `FeatureSprites` of the field now, for a `SpritePicker`.
+- **`update()`** uploads the chunks written to since the last call. A field draws nothing before its
+  first `update()`, as a `FeatureSprites` does.
+- **Uniforms and textures** — `setUniform()`, `bindUniform()`, `setTexture()` — reach the shared
+  material, so every chunk at once.
+- **`dispose()`** releases the chunks and the material; never a texture of the caller.
+
+### 3.2 `ImpostorField`
+
+```ts
+const forest = new ImpostorField({
+  // listed once, run on the sprite and on the model; refused if one cannot run on both
+  features: [wave({weight: 'height', axis: 'wind'}), Dissolve, Flash, Tint],
+  // on the sprite only: the light of the impostor, matched by hand to the model's materials
+  spriteFeatures: [impostorLight({shade: woodShade})],
+  chunkSize: 120,
+  nearLimit: 150, // models at a time, over all species
+  texelZoom: 2, // or reach: 9, a fixed multiple of the radius
+  shadow: true, // the impostor shadow, of every object, near ones included
+});
+scene.add(forest);
+
+forest.addSpecies('oak', {sheet: oakSheet, parts: gltf.scene.getObjectByName('oak')!, materials});
+
+const oaks = forest.plant('oak', places); // places: {x, y, z, yaw, scale}[]
+const tree = forest.createInstance('oak', {x: 12, y: 0, z: -40, yaw: 1.2, scale: 0.9});
+tree.dissolve = 1;
+
+forest.update(camera, renderer); // once per frame: the pick, the hand-over, the uploads
+```
+
+- **The kinds are the field's.** The sprite kind lists the impostor features of `ImpostorSpriteKind`,
+  `spriteFeatures` in the place of `ImpostorLight`, then `features`, `Visible` and `FieldNear`; the mesh
+  kind lists `InstancePosition`, `Yaw`, `InstanceScale`, `features` and `Visible`. A handle therefore
+  always has `setPosition()`, `yaw`, `scale` and `visible`, and the methods of `features`.
+- **`spriteFeatures` are the sprite's alone**: the light of the impostor. Its look and the look of the
+  model's materials are the page's to match, as both demos do with one light function for both
+  (`palmShade`, `woodShade`).
+- **`materials`** of a species: one source material per part, or one for all, handed to `setMaterials()`
+  of its `FeatureMeshes`; without it the materials of the parts.
+- **`addSpecies()`** takes a name, a sheet and the parts; the sheet and the parts stay the caller's
+  (`docs/resource-lifecycle.md`). Baking stays outside, through `bakeImpostor()`, which needs the
+  renderer and is async — except in `plantFrom()` (§3.3).
+- **`plant(species, places)`** plants many objects at once, as `SpriteField#plant()` does, and answers
+  their handles in the order of `places`. A procedural forest such as `gale-wood`'s plants through it.
+- **`createInstance(species, place)`** answers the handle of one new object; `freeInstance(handle)` takes
+  the object away, in both forms; `clear()` takes every object away.
+- **`update(camera, renderer)`**, once per frame before the draw: picks the near objects, hands over,
+  sets the bounding spheres, uploads the chunks that changed and the meshes. The renderer gives the
+  height of the drawing buffer for the reach.
+- **Uniforms** have three reaches. `forest.setUniform()` and `bindUniform()` reach every material of
+  the field, sprite and model: one `setUniform('waveAmplitude', …)` sways both forms.
+  `forest.species('oak').setUniform()` reaches the materials of one species — `waveHeight` is the height
+  of its model, as `gale-wood` sets it per species today (`Forest.ts`, `TREE_HEIGHTS`). An optional
+  form narrows either to the sprites or the models, `setUniform('dissolveScale', v, {form: 'sprite'})`,
+  for a uniform a feature reads in another space per form: `Dissolve` samples quad space on a sprite and
+  model space on a model (`src/sprites/features/Dissolve.ts`), so `gale-wood` gives the sprite
+  `NOISE_PER_METRE · 2 · radius` and the model `NOISE_PER_METRE`. The field converts nothing itself; it
+  knows no feature. The guide names the uniforms of the library's features that differ per form.
+- **Reading the objects**: `forEach(callback)` over every object, `forEachWithin(x, z, radius, callback)`
+  over those whose foot lies in a circle — reading only the chunks it touches —, `forEachNear(callback)`
+  over the near ones: `gale-wood` places proxies of the trunks near its folk, `hacker-wood` asks whether a
+  spot is free. A handle names its `species` and says whether it is `alive`.
+- **The species** — `forest.species('oak')` — answers its `sheet` and its `parts`, read only, beside its
+  `setUniform()`.
+- **Change events**, through `@spearwolf/eventize` as the library's other events: `OnFieldChange` with
+  the species and the handles planted, freed, moved or hidden since the last `update()`, emitted once per
+  `update()` that had any, and the set of species whose handles wrote a dynamic attribute in that frame.
+  The ground shadow map of `scenery-effects.md` keeps its mirror of the field in step through them.
+- **`dispose()`** releases its sprite fields, the meshes, the materials the field derived and the
+  `InstancedMesh` of §3.3 it built; never a sheet, a part, a material or an object of the caller.
+
+### 3.3 `plantFrom()` — an impostor field out of a loaded scene
+
+```ts
+const gltf = await new GLTFLoader().loadAsync('/assets/hacker-wood.glb');
+await forest.plantFrom(renderer, gltf.scene.getObjectByName('oaks')!, {species: 'oak', straighten: false});
+```
+
+`ImpostorField#plantFrom(renderer, object, options)` turns the copies of one object in a scene into
+objects of the field:
+
+- **What it takes.** An `InstancedMesh`, as `GLTFLoader` makes one per primitive of a node with
+  `EXT_mesh_gpu_instancing` (`three/examples/jsm/loaders/GLTFLoader.js`, the extension's
+  `createNodeMesh()`); a `Group` of such meshes of one count, which `GLTFLoader` makes for a node of
+  several materials — each mesh a part; or an `Object3D` whose children are `Mesh`es sharing one
+  geometry and material, as linked duplicates arrive without the extension — each child a copy.
+- **The species.** `options.species` names a species added before; without it `plantFrom()` adds one
+  under the name of the object, its parts the geometry and material of the meshes, its sheet baked
+  with `bakeImpostor(renderer, …)` and `options.bake`. That makes it async.
+- **The places.** Each copy's matrix — the instance matrix after the world matrix of the object,
+  brought into the local space of the field — is taken apart into position, yaw and one scale, and the
+  straight copies are planted through `plant()`.
+- **Taken out of the scene.** The object is removed from its parent, not disposed: it stays the
+  caller's. Otherwise the straight copies would stand twice.
+- **The answer** is the list of handles planted, in the order of the copies.
+
+**A copy that is tilted** — a turn about any axis but +Y, or a scale that differs between the axes,
+beyond a tolerance of about 0.5° and 0.5 % for Blender's rounding — cannot be drawn by a field: its
+impostor holds no pictures from below, and the model would jump at the hand-over. `straighten`
+decides what happens to it:
+
+| `straighten` | a tilted copy | console |
+| --- | --- | --- |
+| not given | stays tilted, in an `InstancedMesh` the field builds of the tilted copies | one warning per field |
+| `false` | stays tilted, as above | none |
+| `true` | stands upright in the field, its tilt dropped, its scale the mean of its axes | none |
+
+The `InstancedMesh` of the tilted copies shares the geometry of the object and draws with the source
+materials of the species where it has `materials` — so a tilted tree looks as its straight neighbours
+do — and with the material of the object otherwise; it lies in the group of the field and is disposed
+with it. A tilted copy is no object of the field: no handle, and none of the features — it does not
+sway, dissolve, flash or throw the field's shadow. The warning says so, names the object and the
+count, and both ways to silence it, and lists only the features the field has:
+
+```text
+ImpostorField: 3 copies of "oaks" are tilted and stay as they are — no sway, no dissolve, no handle;
+plantFrom(…, {straighten: true}) stands them upright in the field, {straighten: false} keeps them
+tilted without this warning
+```
+
+It is written once per field, however many `plantFrom()` calls bring tilted copies.
+
+Authoring in Blender (the manual of the glTF exporter, "GPU Instances"): the option **GPU Instances**
+under "Data – Scene Graph" writes `EXT_mesh_gpu_instancing` for objects that share one mesh data, are
+children of one object and have no children themselves; the instances of Geometry Nodes export too,
+marked experimental. The guide carries this as a recipe.
+
+### 3.4 `pick()`
+
+```ts
+const raycaster = new Raycaster();
+raycaster.setFromCamera(pointer, camera);
+const hit = forest.pick(raycaster.ray); // {handle, point, distance} or undefined
+```
+
+`ImpostorField#pick(ray)` answers the nearest object the ray hits, by §2.9, with the point and its
+distance along the ray; `undefined` where it hits none. The ray is in world space.
+
+### 3.5 `FieldSquares` — an endless field through `Map2D`
+
+```ts
+const map = new Map2D();
+map.tileWidth = map.tileHeight = forest.chunkSize; // one cell of the map is one square of the field
+map.visibilitor = new RectangularVisibilityArea(); // a square around the view center…
+// …which follows the camera: the TSDoc of Map2D#centerX names what the center means per visibilitor
+
+map.addTileRenderer(new Map2DTileRenderer(new FieldSquares(forest, (col, row) => treesOf(col, row))));
+map.addTileRenderer(new Map2DTileRenderer(new FieldSquares(grass, (col, row) => grassOf(col, row))));
+scene.add(map);
+
+// once per frame, the map before the fields
+map.update();
+forest.update(camera, renderer);
+grass.update();
+```
+
+- **`new FieldSquares(field, places, options)`** is an `IMapTileFactory` of `Map2D`: a `SpriteField` or
+  an `ImpostorField`, and the function that answers the places of a square — for an impostor field each
+  place names its species. `options.budget`, a `PlantingBudget`, is the time budget it shares with the
+  other factories handed the same one (a budget of its own, 3 ms a frame, without it);
+  `options.init(handle, place)` is called for each object planted, `options.onFree(handle)` before one is
+  freed, `options.growIn` the seconds of a dissolve in.
+- **`replant(places, {seconds})`** swaps the function of places: the objects dissolve out over
+  `seconds`, staggered by their distance to the camera, and the squares are planted anew (§2.10).
+- **Places from a `Scatter`.** Handed `scatter` instead of a function — `new FieldSquares(forest,
+  {scatter: trees})` —, the factory works the places of a square out in steps by `squareJob()` under its
+  budget.
+- **The grid must match.** `map.tileWidth` and `tileHeight` are the field's `chunkSize`, `xOffset` and
+  `yOffset` 0, so a cell of the map is a square of the field; `FieldSquares` refuses another grid on the
+  first square it is handed, naming the two sizes.
+- **Freed with the square.** `destroyTile()` frees the objects of the square, and its empty chunk goes
+  (§2.3).
+- The field may hold objects planted outside the map as well; `FieldSquares` frees only what it planted.
+
+## 4. How it works
+
+### 4.1 The handles
+
+A handle of a `SpriteField` holds the chunk and the slot of its sprite and forwards the kind's API to
+it; a move into another square frees the slot, takes one in the new chunk, copies the sprite's values
+and points the handle anew. Static attributes written through a handle are marked (`touchVO()`) and the
+chunk joins the set `update()` uploads.
+
+A handle of an `ImpostorField` holds the handle of its sprite in the species' sprite field and, while
+near, its model instance; its accessors and methods are those of the mesh kind's API, each writing into
+the sprite and, while near, into the instance.
+
+### 4.2 The hand-over
+
+On `update()`, when the pick changed:
+
+1. for each object that went off: free its model instance, clear `FieldNear` on its sprite, mark it;
+2. for each object that came near: take a model instance, copy every instance attribute of the mesh
+   kind from the sprite, set `FieldNear`, mark it;
+3. set the bounding sphere of each part of each species around its near objects;
+4. upload the marked chunks and the meshes.
+
+Going off comes first, so a full set of models never runs out of instances.
+
+### 4.3 The shadow
+
+With `shadow`, every chunk of an impostor field draws a pass of `ImpostorShadowPass` that also leaves
+`FieldNear` out (`definePass({...ImpostorShadowPass, without: ['impostorView', 'fieldNear']})`). The
+light and the ground plane are uniforms of the field. A near object throws the shadow of its impostor,
+swaying and dissolving with it, since passes draw the mesh stages of the kind; nothing changes at the
+hand-over. The shadow falls on the plane alone — not on another object, not on grass sprites — and the
+tilted copies of §3.3 throw none.
+
+### 4.4 Draw calls and uploads
+
+A sprite field draws one call per chunk in view, and one more per pass. An impostor field draws, per
+species, the calls of its sprite field, one more per chunk in view for the shadow, and one per part for
+the models. A frame without a write and without a change of the pick uploads nothing.
+
+## 5. Module, ownership, refusals
+
+A module of its own beside `src/meshes/`, re-exported through its `public-api.ts`.
+
+Refused, in the words of the library's rules (`AGENTS.md`, "Error and warning messages"):
+
+- `new SpriteField()`: a kind without `InstancePosition`; a `chunkSize` or `extent` that is not positive
+  and finite; options `FeatureSprites` refuses, with its message;
+- `new ImpostorField()`: a feature of `features` that cannot run on a mesh kind or on the sprite kind,
+  naming the feature and the form; a feature in `spriteFeatures` that is no light of an impostor slot
+  the field leaves open; a `nearLimit` that is no whole number of 1 or more; a `chunkSize`, `texelZoom`
+  or `reach` that is not positive and finite;
+- `addSpecies()`: a name taken; parts `FeatureMeshes` refuses, with its message;
+- `plant()`, `createInstance()`: a place whose coordinates are not finite; a species not added, naming
+  the species and listing those that are;
+- `plantFrom()`: an object that holds no copies in any of the three forms of §3.3; a `species` not
+  added; copies whose parts differ from the parts of the named species;
+- `pick()`: a ray that is no `Ray` or holds a coordinate that is not finite;
+- `FieldSquares`: a grid of the map other than the chunk grid of the field; a place of an impostor field
+  that names no species added; a budget that is not positive and finite; `replant()` seconds that are
+  negative or not finite.
+
+## 6. Approaches considered
+
+- **The chunks inside `ImpostorField` alone**: the grass, flowers and lanterns of `gale-wood` would keep
+  their hand-written chunks, and an endless field (§11) would have to be built twice or would change the
+  public surface of `ImpostorField` later. Rejected for one `SpriteField` under both.
+- **A coordinator over the page's own chunks and meshes**: the page keeps building them and registers
+  each object; the coordinator picks and hands over. Rejected: half the code stays the page's, and the
+  edge cases of chunks, uploads and culling with it.
+- **A store of the field's own, both forms views of it**: a third vertex object pool beside the two
+  the forms have, more memory, more code, nothing gained over the sprite as the truth.
+- **Only the shown form holds the values, copied both ways at each hand-over**: fewer uploads while
+  near, but two copy paths, and the way back can lose an attribute the copy forgot.
+- **Model shadows through three's shadow maps**: whether they take the `positionNode` of a mesh kind
+  is open (`feature-meshes.md` §12), and the shadow would jump at the hand-over.
+
+Chosen: a sprite field for the chunks of any kind, an impostor field on top of it, the sprite as the
+truth (§2.6), the impostor shadow for every object (§4.3).
+
+## 7. Phases
+
+| phase | what | done when |
+| --- | --- | --- |
+| **A** — `SpriteField` | chunks, handles, sizing, growth, empty chunks, moves, `forEachWithin()`, uploads; guide section, catalog entry, specs, browser test | 100 000 billboards over a square kilometre draw only the chunks in view, a frame without a write uploads nothing, and the specs of §10 hold, under both renderers |
+| **B** — `ImpostorField` | species, the impostor sprite fields, the pick of the near objects, the hand-over, `FieldNear`, `shadow`; guide section, catalog entry, specs, browser test | a field of two species of 5 000 objects hands over under a moving camera without a page line of hand-over, and a near object looks and shadows as its impostor did, under both renderers |
+| **C** — `plantFrom()` and `pick()` | the three forms of §3.3, the tilt rule and its warning, the bake of a species; the pick of §2.9 | a `.glb` with `EXT_mesh_gpu_instancing`, a tilted copy among the straight ones, plants as §3.3 says in each of the three `straighten` cases; a click hits the object under it, near and far |
+| **D** — the endless field | `FieldSquares`, its guide section — the recipe of an endless forest with a rectangle around the camera — catalog entry, specs, browser test | a camera flying 10 km in a straight line meets a field that stands all around it and frees what lies behind, no frame working past the time budget by more than one step, and a square it returns to stands as before; a replant dissolves out and in |
+| **E** — `gale-wood` onto the fields | §8 | the measures of §8 |
+| **F** — `hacker-wood` | the demo of §9, its assets and their generators | the measures of §9 |
+| **G** — the agent package | the skill recipe, the catalog entries' `handRolled`, `CAPABILITIES.md` through the catalog | as `feature-meshes.md` §10 |
+
+**Order with its neighbours.** Phases A to C come first. Then [`natural-scatter.md`](natural-scatter.md)
+and [`scenery-effects.md`](scenery-effects.md) are built, each whole. Phases D to G follow: the endless
+field of `gale-wood` plants through the natural scattering, its light comes from the scenery effects,
+and the trees of `hacker-wood` glitch through `Glitch`. No demo waits on a part that is not built.
+
+## 8. `gale-wood`: onto the fields — endless, scattered, lit
+
+Its trees become an `ImpostorField`; its grass, flowers and lanterns, cut into the same squares
+(`CHUNK_SIZE` in `plant.ts`), become one `SpriteField` per kind. The folk stay the page's: a few figures
+that move are no field.
+
+**Endless.** The forest no longer ends at the rim of a disc. A `Map2D` with a `RectangularVisibilityArea`
+around the camera grows the trees out to the haze; a second, smaller one grows the grass, flowers and
+lanterns some 200 m around it; both share one `PlantingBudget`, and both free what lies behind. A
+square grows in through `Dissolve`.
+
+**Cameras that leave the clearing.** Today the cameras are held to the clearing: walk and fly within
+110 m (`REACH`, `clampToReach()` in `gale-wood/cameras.ts`), the map within 70 m (`MAP_REACH`), the
+flight along fixed poses around it. Those holds go: the walk, the WASD flight and the map go as far as
+the visitor wants, and the flight takes a long route out into the forest and back, so that the forest
+is seen to have no end. The route runs along a lane the scattering keeps clear — a band of zero density
+through `density.fn` (`natural-scatter.md` §11), as the clearing at the origin is kept — so no trunk
+stands in the path of the camera. Walking does not collide with trunks, as today.
+
+**Scattered as a forest grows.** The places of each square come from the natural scattering of
+`natural-scatter.md`: thickets and clearings out of a noise, groves of one species out of Voronoi cells,
+mixed at their borders, closer where it is dense, the old trees in the middle of a grove; the grass and
+flowers dense in the clearings and at the rims, sparse under the crowns, never in a trunk, the lanterns
+gathered at the trunks (`natural-scatter.md` §2.4). The replant of today becomes a new seed through
+`replant()`: the forest dissolves out and the new one grows in where the camera is. The folk find their
+trunks through `forEachWithin()`.
+
+**Lit.** The preview reads flat: the crowns are lit alike inside and out, nothing darkens the foot of a
+tree, the grass is as bright between the trunks as in the open, and the light lies evenly over the
+ground; `woodShade` knows three steps of how far a surface faces the sun and no more. The move brings:
+
+1. **Shadows on the ground, the grass and the folk**: the ground shadow map of `scenery-effects.md`,
+   drawn from the impostor pictures of every tree, near ones included, and read by the ground, the
+   grass, the flowers and the folk. It takes the place of the planar pass (`shadow` stays off), since
+   the grass would otherwise stand bright in a dark shadow.
+2. **Ambient occlusion baked in Blender** into the vertex colours of the trees: the inside of a crown and
+   the foot of a trunk darken. The impostor bakes it along, so model and sprite agree; it costs nothing
+   at run time.
+3. **Wandering patches of light**: the light patches of `scenery-effects.md` drift over the ground, the
+   grass and the trees with the wind.
+4. **The wind** of the panel through `windAt()` of `scenery-effects.md`, in the place of `wind.ts`.
+
+Measures: under each camera mode the field stands all around the camera and a square never shows its
+planting as a hitch; the draws stay those of the chunks in view plus the shadow map's own; no chunk,
+hand-over or scatter code is left in `Forest.ts`, `Undergrowth.ts` or `plant.ts`; the pictures show
+groves and clearings, shadows under every tree, near and far, on ground and grass alike, and no jump of
+light or shadow at the hand-over.
+
+## 9. Lookbook demo: `hacker-wood`
+
+Working title. The demo of `plantFrom()`: a scene authored in Blender, its trees instanced, loaded as one
+`.glb` and turned into a field with one call per species.
+
+### 9.1 The scene
+
+A **neon night wood**. A hooded figure sits cross-legged in a clearing and types on a laptop whose
+screen throws a magenta light. Now and then it lifts its head, looks into the camera — at the visitor —
+and fires a burst of glowing green ASCII characters at them: a cloud that swirls slowly towards the
+camera, grows, and passes through it, fading before the near plane cuts it.
+
+The camera circles the clearing slowly, nearer and farther, brushing past single trees, so the
+hand-over shows; the visitor can drag to look around at any time. The figure turns its head to wherever
+the camera is and fires where the visitor is now.
+
+The trees are not real, and a click shows it: the tree under the pointer — found by `pick()`, model or
+impostor — **glitches away**, its `glitch` running from 0 to 1 in about half a second (`Glitch` of
+`scenery-effects.md`: bands slipping sideways, fringes of cyan and magenta, flicker, blocks dropping
+out), and **reappears elsewhere, rendered anew**: moved with `setPosition()` to a free spot in view —
+found by `findPlace()` of a `Scatter` of the wood's ground (`natural-scatter.md` §3), asking the field's
+`forEachWithin()` whether the spot is free of neighbours —, its `glitch` running back from 1 to 0. Its
+handle stays the same.
+
+### 9.2 The look
+
+One style for every part, built in Blender (the user's concept images under
+`docs/hacker-wood/` are the mood, not the models):
+
+- **Trees**: dark, twisted silhouettes as if drawn in ink, with bone-white masks and bulbs, lit by the
+  neon of the scene; they do not glow themselves — a mesh kind has no emission (`feature-meshes.md` §11)
+  and a sheet bakes none, so a glow on a tree would change at the hand-over. Three or four species: a
+  large gnarled tree with a mask in its roots, a tree of bulbs, tall stalks with pale lamp caps, a fern
+  of pale leaves. Designed anew: no character or creature of an existing game.
+- **Ground**: a dark, faintly reflecting floor with a grid of glowing cyan and magenta lines that fade
+  into the haze.
+- **The figure**: a hood over a hidden face, blue strands of hair, a laptop with a magenta screen; parts
+  of its own — body, head, hands, laptop — moved in code, so no skeleton is needed (a single model is a
+  plain `Mesh`, as the catalog says).
+- **Shading**: one flat cel shading for trees, figure and ground. What glows is outside the field: the
+  green characters, sprites with `Emissive` under `createEmissiveBloom()`; the laptop screen and the
+  lines of the grid, bright in their materials, and under the bloom where a plain material can write
+  its `emissive` output (§12).
+
+### 9.3 What it draws
+
+- the trees: the instanced objects of the `.glb`, planted with `plantFrom()`, a few tilted ones among
+  them to show the rule of §3.3, with `shadow` and `Glitch` among their features; a click through
+  `pick()`;
+- the characters: sprites of a bitmap font with `Emissive` and bloom; their swirl is the demo's own
+  motion — a turn about the line from the figure to the camera, closing on the camera — since
+  `ParticleDef` has `velocity`, `spread`, `gravity` and `spin` but no swirl
+  (`src/particles/particleDef.ts`);
+- the figure as a plain `Mesh` group; the floor as a plane with its grid in the material.
+
+### 9.4 The measures
+
+The draws stay flat as trees are added and grow only with the chunks in view; the hand-over shows no
+jump of shape or shadow; a burst passes through the camera without a cut at the near plane; a click on
+any tree, near or far, glitches it away and in again at a free spot in view, its shadow with it. The demo's
+metadata names the exports it constructs, as the check over demos and exports requires; its assets are
+generated under `apps/lookbook/assets-src/hacker-wood/` and documented in that directory's `README.md`.
+
+## 10. Tests
+
+- Specs of `SpriteField`: a sprite in the chunk of its square, the XZ plane whatever the height; chunks
+  sized by `plant()`, grown by `createInstance()`, disposed when empty, `clear()`; a sprite moved into
+  another chunk keeps its handle and its values; the bounding spheres with `extent`; `update()` uploads
+  only the chunks written to; `dispose()` and ownership; every refusal of §5.
+- Specs of `ImpostorField`: the pick and its hysteresis, the step of the camera relative to the shortest
+  near distance, the pick at once after a plant, a free or a move, the limit; the hand-over copies every
+  attribute of the mesh kind, a feature of one's own included; writes while near reach both forms;
+  `visible` hides both and `FieldNear` only the sprite; the three reaches of a uniform; freeing;
+  `dispose()` and ownership; every refusal of §5.
+- Specs for `plantFrom()`: the three input forms, the matrix taken apart, the tolerance, each
+  `straighten` case and the one warning per field.
+- Specs for `pick()`: the nearest of two objects in a row, a ray past the crown through a gap, a hidden
+  object, near and far forms alike.
+- Specs for `FieldSquares`: a square planted on `createTile()` and freed on `destroyTile()`, the shared
+  time budget and `noTileCapacity`, a `Scatter` job resumed across frames, the grid refused, objects
+  planted outside the map left alone, a square returned to planted as before, `onFree` and `alive`,
+  `replant()` dissolving out and in.
+- Specs for the reading and the events of `ImpostorField`: `forEach()`, `forEachWithin()`, `species()`,
+  `OnFieldChange` once per `update()` with what changed.
+- The allocation specs cover `update()` of both fields in a frame without a write and without a change
+  of the pick.
+- Browser tests under WebGPU and WebGL 2: the chunks of a sprite field culled against the view; a near
+  object and the same object as an impostor compared by pixels, its shadow present in both forms; the
+  draw count of each field.
+
+## 11. Not built
+
+Later, by decision — each a step of its own once the fields have proved themselves:
+
+- **Moving objects** — units, animals, rolling barrels. They would need sprites without chunks, with
+  a dynamic `position`, and a pick of the near objects every frame; the sprite as the truth carries
+  over unchanged.
+- **Markers in the `.glb`** — `plantAll(scene)`: custom properties in Blender, exported as glTF
+  `extras` and read by `GLTFLoader` into `userData` (`GLTFLoader.js`, `assignExtrasToUserData()`),
+  name the objects that become a field. Their schema would be a contract the library keeps.
+
+Not built, and why:
+
+- **Shrinking a chunk** that has grown and emptied in part: its sprites would move into a smaller one.
+  Standing scenery seldom frees in part, and an empty chunk goes (§2.3).
+- **A cross-fade or dither at the hand-over**: the switch is a cut, hidden by the reach of §2.8.
+- **Tilted objects in an impostor field**: an impostor holds no pictures from below.
+- **A pick of the swaying or dissolving model**: `pick()` tests the model at rest (§2.9); a click on a
+  tree does not notice the difference.
+- **Instance attributes out of the `.glb`** (`instanceColor`, `_TINT`): a feature names its own
+  attributes, and no demo needs a mapping from the names of a file.
+
+## 12. Left to the builder
+
+- how the pick finds its candidates once a field is large: over the chunks within the largest reach
+  instead of over every object;
+- how the chunks of a field share one material while an impostor field gives them a shadow pass:
+  `FeatureSprites` refuses a material handed in beside `passes` (`src/sprites/FeatureSprites/FeatureSprites.ts`)
+  — the build lifts that for the field, or gives each chunk a material of its own over shared uniforms;
+- the attributes an `ImpostorShadowPass` copy needs to name in `without` besides `fieldNear`;
+- whether the laptop screen and the grid of `hacker-wood`, plain materials outside the field, write the
+  `emissive` output `createEmissiveBloom()` reads (`src/stage/emissiveBloom.ts`), or stay bright without
+  bloom.

@@ -83,7 +83,8 @@ caught up.
 
 ## What is still open
 
-There is no roadmap file. What is open lives in the proposals themselves:
+[`docs/roadmap.md`](../roadmap.md) lists what is scheduled, in the order it is built, each step a phase of
+a proposal, ticked off as it is done. Beyond it, what is open lives in the proposals themselves:
 
 - a proposal whose status is `idea, not scheduled`, `design sketch`, `proposed` or `specified`;
 - the sections of a proposal that collect open questions or what it leaves for later — for
@@ -133,6 +134,9 @@ scheduled, and each item would get a proposal of its own before it is built.
 | [`emissive-glow.md`](emissive-glow.md) | `Emissive` — a second output `emissive` of a sprite through MRT, from a map or a value per sprite, glowing in reflections; `createEmissiveBloom()` on one stage; an emission ramp over the life of a particle |
 | [`octahedral-impostors.md`](octahedral-impostors.md) | `bakeImpostor()` and `ImpostorSpriteKind` — a 3D object as one sprite seen from the whole upper hemisphere, three baked views blended, drawn as a strip of bands cut to its content; `ImpostorShadowPass`, `FrameHull` for ordinary sprites, the lookbook demo `palm-grove` |
 | [`feature-meshes.md`](feature-meshes.md) | `FeatureMeshes` and `defineMeshKind()` — models of one's own drawn instanced, one draw call per part, every instance a handle with the sprite features; `wave({weight: 'height'})`, `Dissolve`, the lookbook demo `gale-wood` |
+| [`sprite-fields.md`](sprite-fields.md) | `SpriteField` — standing sprites of one kind in chunks of the ground, sized, grown, culled and uploaded by the field; `ImpostorField` on top of it — standing objects drawn as models near the camera and as impostors far off, one handle per object, the hand-over and the impostor shadow the field's; `plantFrom()` out of an instanced `.glb`; `gale-wood` onto the fields, the lookbook demo `hacker-wood` |
+| [`natural-scatter.md`](natural-scatter.md) | `Scatter` — places that grow as a forest grows: thickets and clearings out of a noise, groves out of Voronoi cells, spacing and size by place, undergrowth under its trees; the same places for the same ground, seamless across the squares of an endless field |
+| [`scenery-effects.md`](scenery-effects.md) | `GroundShadowMap` — the shadows of impostors on the ground and what stands low on it; `LightPatches` — light that drifts over a still scene; `windAt()` — breeze to storm as the uniforms of `wave()`; `Glitch` — an object that breaks up like a broken render, on sprites and models |
 | [`pick-targets.md`](pick-targets.md) | `PickRegistry` — pick targets per stage: a ray against hit boxes and occluders, a touch tolerance to the nearest visible anchor, sprite targets through a `SpritePicker`, the top layer of a `StageDirector`, `project()` for markers |
 
 A new proposal is a file of its own here, named after its subject, with a row in this table.

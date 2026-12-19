@@ -1,0 +1,64 @@
+# Roadmap
+
+What is scheduled, in the order it is built. Each step is one phase of a proposal: the proposal is the
+spec, this file only says what comes when and what is done. A step is ticked off in the commit that
+finishes it, and every step gets an implementation plan of its own before its build starts.
+
+The order holds the dependencies: no demo waits on a part that is not built
+([`sprite-fields.md`](proposals/sprite-fields.md) §7, "Order with its neighbours").
+
+## Scheduled: fields, natural scattering, scenery effects
+
+**1 — The fields**
+
+- [ ] **`SpriteField`** — standing sprites of one kind in chunks of the ground: sized, grown, culled,
+  uploaded by the field ([`sprite-fields.md`](proposals/sprite-fields.md) §7, phase A)
+- [ ] **`ImpostorField`** — models near the camera, impostors far off, one handle per object, the
+  impostor shadow; reading the objects, change events (`sprite-fields.md` §7, phase B)
+- [ ] **`plantFrom()` and `pick()`** — an impostor field out of an instanced `.glb`, the tilt rule; the
+  object under the pointer (`sprite-fields.md` §7, phase C)
+
+**2 — Natural scattering**
+
+- [ ] **`Scatter`** — thickets and clearings, groves, spacing and size by place, seamless across
+  squares, `squareJob()`, `findPlace()` ([`natural-scatter.md`](proposals/natural-scatter.md) §7, phase A)
+- [ ] **Layers** — undergrowth that follows the trees: `under`, `avoid`, `around` (`natural-scatter.md`
+  §7, phase B)
+
+**3 — Scenery effects**
+
+- [ ] **`GroundShadowMap`** — the shadows of impostors on the ground and what stands low on it
+  ([`scenery-effects.md`](proposals/scenery-effects.md) §8, phase A)
+- [ ] **`LightPatches`** — light that drifts over a still scene (`scenery-effects.md` §8, phase B)
+- [ ] **`windAt()`** — breeze to storm as the uniforms of `wave()` (`scenery-effects.md` §8, phase C)
+- [ ] **`Glitch`** — an object that breaks up like a broken render, on sprites and models
+  (`scenery-effects.md` §8, phase D)
+
+**4 — The endless field**
+
+- [ ] **`FieldSquares`** — an endless field through `Map2D`, a rectangle around the camera, a shared
+  time budget, `replant()` (`sprite-fields.md` §7, phase D)
+
+**5 — The demos**
+
+- [ ] **`gale-wood` onto the fields** — endless, scattered as a forest grows, lit and shadowed, its
+  cameras free (`sprite-fields.md` §7, phase E; §8)
+- [ ] **`hacker-wood`** — the neon night wood out of a `.glb`, the figure and its burst of characters,
+  trees that glitch away on a click (`sprite-fields.md` §7, phase F; §9)
+
+**6 — The agent package**
+
+- [ ] **Skill, catalog, capability map** for all of the above (`sprite-fields.md` §7, phase G;
+  `natural-scatter.md` §9)
+
+## Optional, the maintainer's call
+
+- [ ] **Briefing eval of feature meshes** — a brief "a forest of my `.glb` trees, swaying, growing in"
+  counts whether an agent reaches for `FeatureMeshes` or hand-rolls an `InstancedMesh`
+  ([`feature-meshes.md`](proposals/feature-meshes.md) §10); it costs runs.
+
+## Done
+
+- [x] **Feature meshes**, phases A to E — `FeatureMeshes`, `defineMeshKind()`, `wave({weight: 'height'})`,
+  `Dissolve`, `palm-grove` onto it, the demo `gale-wood`, the skill recipe
+  ([`feature-meshes.md`](proposals/feature-meshes.md) §7)
