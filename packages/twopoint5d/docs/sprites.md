@@ -3318,7 +3318,9 @@ renderer.setAnimationLoop((now) => {
   view.
 - **`extent`** widens the bounding sphere of each chunk around the feet of its sprites. Make it the
   farthest any sprite reaches from its foot — its size, an anchor, a sway. Too small, and a sprite at
-  the edge of a square vanishes at the edge of the view before it leaves the picture.
+  the edge of a square vanishes at the edge of the view before it leaves the picture. The passes of a
+  chunk are culled with the same sphere, so `extent` covers what a pass draws as well — the length of
+  a shadow.
 - **The options of `FeatureSprites` pass through** to every chunk: `textures`, `uniforms`, `baseArgs`,
   `attributeUsage`, `passes` and the three.js material parameters.
 - **Every attribute is static**, the ones a feature makes dynamic by default as well — `Fade`,
@@ -3414,7 +3416,8 @@ material the field builds, so the shader is built once and a uniform is written 
 `passes` every chunk builds its own material from the options, as `FeatureSprites` refuses a material
 beside passes; the field writes each `setUniform()` and `setTexture()` into every chunk and starts a
 chunk built later with the values written last — `setTexture(name, undefined)` unsets the texture
-for the later ones as well.
+for the later ones as well, and after `unbindUniform()` a later chunk starts with the value the binding
+wrote last.
 
 What is refused, and when:
 
@@ -3428,8 +3431,9 @@ What is refused, and when:
   with a `TypeError`; with a `RangeError` an `x`, `y` or `z` that is no finite number, a place outside
   the squares a field tells apart — `floor(x / chunkSize)` and `floor(z / chunkSize)` within
   [-33554432, 33554431] — and a square that would hold more than 2^24 sprites, the most a chunk
-  holds, each before anything is planted; and what `FeatureSprites` refuses of a chunk, with nothing
-  of the call left built.
+  holds, each before anything is planted; what `FeatureSprites` refuses of a chunk, with nothing
+  of the call left built; and what `init` throws, as it throws — `init` is called no further, every
+  sprite stays planted, and a handle `init` was not handed is reached through `forEachWithin()` alone.
 - `createInstance()`: the same coordinates and places with a `RangeError`, and a square whose chunk
   holds 2^24 sprites, and an `Error` once the field is disposed; nothing is planted then.
 - `forEachWithin()`: an `x` or a `z` that is no finite number and a `radius` that is no finite number
@@ -3439,7 +3443,8 @@ What is refused, and when:
 - `update()` throws for a sprite written to a place it cannot move to — outside the squares a field
   tells apart, or into a full square —, a `RangeError`, several as an `AggregateError`. It throws once
   the moves it could make, the bounds and the uploads of the frame are done: the sprite stays in the
-  chunk it was in, and its next write to a place within moves it.
+  chunk it was in, and its next write to a place within moves it. What a chunk's `update()` throws —
+  a bound source, a `visible` hook of a pass — comes out with them, once every chunk has uploaded.
 
 ### Who owns what, and what it costs
 
@@ -3448,8 +3453,8 @@ What is refused, and when:
   bound source reads and the kind stay yours. Afterwards `chunks` is empty, `plant()` plants nothing
   and answers an empty list, `createInstance()` throws, the uniform and texture calls do nothing, and
   a second `dispose()` does nothing.
-- **One draw call per chunk in view, and one more per pass.** A chunk outside the view is not drawn;
-  a square without sprites has no chunk at all.
+- **One draw call per chunk in view, and one more per pass.** A chunk outside the view is not drawn,
+  its passes neither; a square without sprites has no chunk at all.
 - **A frame without a write uploads nothing** — but for an attribute `attributeUsage` names
   `dynamic` or `stream`, which every `update()` uploads —, and one without a move allocates nothing.
   A write uploads the sprite it went to, in its chunk; a move copies the values of one sprite into another

@@ -1,4 +1,4 @@
-import {Group, Sphere, type Texture} from 'three/webgpu';
+import {Group, Sphere, type Texture, type Vector4} from 'three/webgpu';
 import type {SpriteUniformSource} from '../sprites/bindings/SpriteUniformSource.js';
 import {packTileCoords} from '../map2d/packedTileKey.js';
 import {checkAttributeUsage} from '../sprites/attributeUsage.js';
@@ -61,7 +61,10 @@ export interface SpriteFieldOptions<Api extends object>
   extends Omit<FeatureSpritesOptions<Api>, 'geometry' | 'material' | 'capacity' | 'grow' | 'maxCapacity'> {
   /** The side of a square of the ground, in units of the scene; a finite number above 0. */
   chunkSize: number;
-  /** How far a sprite reaches out of its foot, leaning and swaying; a finite number above 0. */
+  /**
+   * How far a sprite reaches out of its foot, leaning and swaying — and what a pass draws of it, the
+   * length of a shadow: the passes of a chunk are culled with its sphere; a finite number above 0.
+   */
   extent: number;
   /**
    * Every attribute of the kind is static on every chunk — a feature that is dynamic by default as
@@ -91,12 +94,18 @@ interface Chunk<Api extends object> {
   boundsDirty: boolean;
 }
 
+// the values of a freed sprite: one array per attribute over the slots of its chunk — a clear() copies
+// each chunk out once —, and the slot of the sprite in them
+interface LastValues {
+  readonly arrays: Record<string, TypedArray | undefined>;
+  readonly slot: number;
+}
+
 type Planted<Api extends object> = FieldHandle<Api> & {
   alive: boolean;
   [chunkKey]: Chunk<Api> | undefined;
   [spriteKey]: (Api & VO) | undefined;
-  // the values of the sprite when it was freed, one array per attribute
-  [lastValuesKey]: Record<string, TypedArray | undefined> | undefined;
+  [lastValuesKey]: LastValues | undefined;
   // whether the handle stands in the list of the handles written since the last update()
   [writtenKey]: boolean;
 };
@@ -119,7 +128,7 @@ export class SpriteField<Api extends object> extends Group {
   readonly kind: SpriteKind<Api>;
   /** The side of a square of the ground, in units of the scene. */
   readonly chunkSize: number;
-  /** How far a sprite reaches out of its foot, leaning and swaying. */
+  /** How far a sprite reaches out of its foot, leaning and swaying, and what a pass draws of it. */
   readonly extent: number;
 
   readonly #chunks = new Map<number, Chunk<Api>>();
@@ -135,7 +144,7 @@ export class SpriteField<Api extends object> extends Group {
   #reference: FeatureSprites<Api> | undefined;
   // with passes every chunk has a material of its own: the last uniform values and textures by name, and
   // the bindings, which live on the sprites in either case; a chunk built later starts with them
-  readonly #uniformValues = new Map<string, readonly [number, number?, number?, number?]>();
+  readonly #uniformValues = new Map<string, [number, number?, number?, number?]>();
   readonly #textures = new Map<string, Texture>();
   readonly #bindings = new Map<string, SpriteUniformSource>();
   readonly #Handle: new () => Planted<Api>;
@@ -219,7 +228,7 @@ export class SpriteField<Api extends object> extends Group {
     this.#Handle = class extends Base {
       [chunkKey]: Chunk<Api> | undefined = undefined;
       [spriteKey]: (Api & VO) | undefined = undefined;
-      [lastValuesKey]: Record<string, TypedArray | undefined> | undefined = undefined;
+      [lastValuesKey]: LastValues | undefined = undefined;
       [writtenKey] = false;
     } as unknown as new () => Planted<Api>;
   }
@@ -240,8 +249,10 @@ export class SpriteField<Api extends object> extends Group {
    *   that is no function, a `RangeError` for a place whose `x`, `y` or `z` is no finite number, for
    *   a place outside the squares a field tells apart — `floor(x / chunkSize)` and
    *   `floor(z / chunkSize)` within [-33554432, 33554431] — and for a square that would hold more
-   *   sprites than a chunk holds, 2^24 — each before anything is planted —, and what
-   *   `FeatureSprites` refuses of a chunk, with nothing of this call left built
+   *   sprites than a chunk holds, 2^24 — each before anything is planted —, what
+   *   `FeatureSprites` refuses of a chunk, with nothing of this call left built, and what `init`
+   *   throws, as it throws: `init` is called no further, every sprite stays planted, and the handles
+   *   `init` was not handed are reached through {@link forEachWithin} alone
    */
   plant(
     places: readonly SpriteFieldPlace[],
@@ -263,8 +274,9 @@ export class SpriteField<Api extends object> extends Group {
       const x = assertFinite(place['x'], PLANT, `places[${i}].x`);
       const y = assertFinite(place['y'], PLANT, `places[${i}].y`);
       const z = assertFinite(place['z'], PLANT, `places[${i}].z`);
-      const col = Math.floor(x / this.chunkSize);
-      const row = Math.floor(z / this.chunkSize);
+      // the square of the foot as stored, in float32, where update() and forEachWithin() read it
+      const col = Math.floor(Math.fround(x) / this.chunkSize);
+      const row = Math.floor(Math.fround(z) / this.chunkSize);
       if (!isSquare(col, row)) {
         throw new RangeError(`${PLANT}: places[${i}] lies ${OUTSIDE_SQUARES}, got ${describeValue({x, y, z})}`);
       }
@@ -317,8 +329,8 @@ export class SpriteField<Api extends object> extends Group {
     assertFinite(x, CREATE, 'x');
     assertFinite(y, CREATE, 'y');
     assertFinite(z, CREATE, 'z');
-    const col = Math.floor(x / this.chunkSize);
-    const row = Math.floor(z / this.chunkSize);
+    const col = Math.floor(Math.fround(x) / this.chunkSize);
+    const row = Math.floor(Math.fround(z) / this.chunkSize);
     if (!isSquare(col, row))
       throw new RangeError(`${CREATE}: the place lies ${OUTSIDE_SQUARES}, got ${describeValue({x, y, z})}`);
     if (this.#disposed) throw new Error(`${CREATE}: the field is disposed`);
@@ -386,15 +398,18 @@ export class SpriteField<Api extends object> extends Group {
   }
 
   /**
-   * Takes the sprite of `handle` away; the handle reads the values the sprite had and refuses every
-   * write from then on, its `alive` is `false`. The chunk the sprite leaves empty is disposed. Does
-   * nothing for a freed handle and for a handle of another field.
+   * Takes the sprite of `handle` away; its `alive` is `false`, its accessors read the values the
+   * sprite had, and every write and every method call — one that only reads included — throws from
+   * then on. The chunk the sprite leaves empty is disposed. Does nothing for a freed handle and for a
+   * handle of another field.
    */
   freeInstance(handle: SpriteFieldHandle<Api>): void {
     if (!(handle instanceof this.#Handle) || !handle.alive) return;
     const chunk = handle[chunkKey]!;
     const sprite = handle[spriteKey]!;
-    this.#retire(handle);
+    const {buffer} = chunk.sprites.spritePool!;
+    const slot = VOUtils.getIndex(sprite);
+    this.#retire(handle, buffer.toAttributeArrays(buffer.attributeNames as string[], slot, slot + 1), 0);
     chunk.handles.delete(handle);
     if (chunk.handles.size === 0) {
       this.#dropChunk(chunk);
@@ -410,11 +425,17 @@ export class SpriteField<Api extends object> extends Group {
    */
   override clear(): this {
     for (const chunk of this.#chunkList) {
-      for (const handle of chunk.handles) this.#retire(handle);
+      // the values of every sprite of the chunk at once, shared by its handles
+      const pool = chunk.sprites.spritePool!;
+      const arrays = pool.buffer.toAttributeArrays(pool.buffer.attributeNames as string[], 0, pool.usedCount);
+      for (const handle of chunk.handles) this.#retire(handle, arrays, VOUtils.getIndex(handle[spriteKey]!));
       chunk.sprites.dispose();
     }
     this.#chunks.clear();
     this.#chunkList.length = 0;
+    // every handle is freed: the list lets go of them, which forEachWithin() has read before a callback runs
+    this.#written.fill(undefined, 0, this.#writtenCount);
+    this.#writtenCount = 0;
     return this;
   }
 
@@ -427,8 +448,9 @@ export class SpriteField<Api extends object> extends Group {
    *
    * @throws a `RangeError`, once every chunk is updated, for a handle written to a place outside the
    *   squares a field tells apart, or into a square whose chunk holds 2^24 sprites; its sprite stays
-   *   in the chunk it was in, and a later write to a place within moves it. Several as an
-   *   `AggregateError`
+   *   in the chunk it was in, and a later write to a place within moves it. What the `update()` of a
+   *   chunk throws — a bound source or a `visible` hook of a pass — keeps neither another chunk nor
+   *   its own upload from the frame, and comes out with them. Several as an `AggregateError`
    */
   update(): void {
     let errors: unknown[] | undefined;
@@ -454,8 +476,15 @@ export class SpriteField<Api extends object> extends Group {
       const chunk = chunks[i]!;
       if (chunk.boundsDirty || chunk.sprites.geometry !== chunk.sphereGeometry) this.#bound(chunk);
     }
-    for (let i = 0; i < chunks.length; i++) chunks[i]!.sprites.update();
-    if (errors !== undefined) throwCollected(errors, `${UPDATE}: more than one handle could not move into its square`);
+    for (let i = 0; i < chunks.length; i++) {
+      try {
+        chunks[i]!.sprites.update();
+      } catch (error) {
+        // a chunk throws after its own upload: the chunks after it upload and write their bindings as well
+        (errors ??= []).push(error);
+      }
+    }
+    if (errors !== undefined) throwCollected(errors, `${UPDATE}: more than one move was refused or chunk threw`);
   }
 
   /**
@@ -493,7 +522,7 @@ export class SpriteField<Api extends object> extends Group {
     if (reference === undefined) return;
     reference.setUniform(name, x, y, z, w);
     if (this.#material !== undefined) return;
-    this.#uniformValues.set(name, [x, y, z, w]);
+    this.#recordUniform(name, x, y, z, w);
     const chunks = this.#chunkList;
     for (let i = 0; i < chunks.length; i++) chunks[i]!.sprites.setUniform(name, x, y, z, w);
   }
@@ -515,11 +544,18 @@ export class SpriteField<Api extends object> extends Group {
     for (let i = 0; i < chunks.length; i++) chunks[i]!.sprites.bindUniform(name, source);
   }
 
-  /** Ends the binding of `name` on every chunk; the uniform keeps the value written last. Does nothing without one. */
+  /**
+   * Ends the binding of `name` on every chunk; the uniform keeps the value written last, and with
+   * `passes` a chunk built later starts with it. Does nothing without one.
+   */
   unbindUniform(name: string): void {
     this.#reference?.unbindUniform(name);
-    this.#bindings.delete(name);
     const chunks = this.#chunkList;
+    if (this.#bindings.delete(name) && this.#material === undefined && chunks.length > 0) {
+      // the binding wrote every chunk alike; without a chunk it wrote none, and the record stands
+      const value = chunks[0]!.sprites.uniforms![name]!.value as Vector4;
+      this.#recordUniform(name, value.x, value.y, value.z, value.w);
+    }
     for (let i = 0; i < chunks.length; i++) chunks[i]!.sprites.unbindUniform(name);
   }
 
@@ -560,6 +596,8 @@ export class SpriteField<Api extends object> extends Group {
   #createChunk(key: number, col: number, row: number, capacity: number): Chunk<Api> {
     const sprites = new FeatureSprites(this.kind, {...this.#chunkOptions, capacity, grow: true});
     sprites.frustumCulled = true;
+    // a pass mesh draws the geometry of the chunk, its sphere included, also once a growth replaced it
+    for (const mesh of Object.values(sprites.passes)) mesh.frustumCulled = true;
     // the field grows its chunks on purpose: the note is for a page that sized its pool itself
     sprites.muteGrowthNote();
     const chunk: Chunk<Api> = {
@@ -720,15 +758,27 @@ export class SpriteField<Api extends object> extends Group {
     return dx * dx + dz * dz <= radius * radius;
   }
 
-  // frees the handle, keeping the values of its sprite; the sprite itself stays in its chunk
-  #retire(handle: Planted<Api>): void {
-    const sprite = handle[spriteKey]!;
-    const {buffer} = handle[chunkKey]!.sprites.spritePool!;
-    const slot = VOUtils.getIndex(sprite);
-    handle[lastValuesKey] = buffer.toAttributeArrays(buffer.attributeNames as string[], slot, slot + 1);
+  // the record of the uniform `name`, overwritten in place: setUniform() runs every frame
+  #recordUniform(name: string, x: number, y?: number, z?: number, w?: number): void {
+    const values = this.#uniformValues.get(name);
+    if (values === undefined) {
+      this.#uniformValues.set(name, [x, y, z, w]);
+    } else {
+      values[0] = x;
+      values[1] = y;
+      values[2] = z;
+      values[3] = w;
+    }
+  }
+
+  // frees the handle, keeping the values of its sprite — `slot` in `arrays`; the sprite itself stays in
+  // its chunk
+  #retire(handle: Planted<Api>, arrays: Record<string, TypedArray | undefined>, slot: number): void {
+    handle[lastValuesKey] = {arrays, slot};
     handle[chunkKey] = undefined;
     handle[spriteKey] = undefined;
-    // an entry in the list of the written handles stays: update() passes over a freed handle
+    // an entry in the list of the written handles stays until update() or clear(): update() passes over
+    // a freed handle
     handle.alive = false;
   }
 
@@ -736,7 +786,14 @@ export class SpriteField<Api extends object> extends Group {
     const sprite = handle[spriteKey];
     if (sprite !== undefined) return sprite;
     if (this.#scratchHolds !== handle) {
-      this.#scratch.buffer.copyAttributes(handle[lastValuesKey] as Record<string, TypedArray>, 0);
+      const {arrays, slot} = handle[lastValuesKey]!;
+      const {descriptor} = this.#scratch;
+      const values: Record<string, TypedArray> = {};
+      for (const [name, array] of Object.entries(arrays)) {
+        const length = descriptor.getAttribute(name)!.size * descriptor.vertexCount;
+        values[name] = array!.subarray(slot * length, (slot + 1) * length);
+      }
+      this.#scratch.buffer.copyAttributes(values, 0);
       this.#scratchHolds = handle;
     }
     return this.#scratchSprite;

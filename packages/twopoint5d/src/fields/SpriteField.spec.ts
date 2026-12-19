@@ -16,6 +16,7 @@ import {Tint} from '../sprites/features/Tint.js';
 import {ReflectionPass, ShadowPass} from '../sprites/passes/passPresets.js';
 import {QuadBase} from '../sprites/SpriteBase.js';
 import {defineFeature} from '../sprites/SpriteFeature.js';
+import {VertexObjectBuffer} from '../vertex-objects/VertexObjectBuffer.js';
 import {SpriteField, type SpriteFieldOptions, type SpriteFieldPlace} from './SpriteField.js';
 
 // how many more chunks FeatureSprites builds before it refuses, so that a test can make it refuse
@@ -125,6 +126,24 @@ describe('SpriteField', () => {
     field.dispose();
   });
 
+  test('a place within float32 rounding below a border lands in the square its stored foot says', () => {
+    const field = makeField();
+    // stored as float32, 120 - 1e-6 is 120, the first value of square 1
+    const below = 120 - 1e-6;
+    expect(Math.fround(below)).toBe(120);
+    const [planted] = field.plant([at(below, 0, 5)]);
+    const created = field.createInstance(below, 0, 5);
+    const [neighbour] = field.plant([at(130, 0, 5)]);
+
+    expect(field.chunks).toHaveLength(1);
+    expect([planted!.x, created.x, neighbour!.x]).toEqual([120, 120, 130]);
+    // a circle whose box starts at square 1 finds both, on its rim
+    const found = new Set<unknown>();
+    field.forEachWithin(125.5, 5, 5.5, (handle) => found.add(handle));
+    expect(found).toEqual(new Set([planted, created, neighbour]));
+    field.dispose();
+  });
+
   test('plant() sizes each chunk to its square', () => {
     const field = makeField();
     field.plant([...square(50, 0), ...square(7, 120)]);
@@ -146,6 +165,22 @@ describe('SpriteField', () => {
     expect(calls.map(([, place, index]) => [place, index])).toEqual(places.map((place, i) => [place, i]));
     expect(calls.map(([handle]) => handle)).toEqual(handles);
     expect(handles.map((handle) => handle.x)).toEqual([1, 130, 2]);
+    field.dispose();
+  });
+
+  test('an init that throws leaves every sprite planted, reached through forEachWithin()', () => {
+    const field = makeField();
+
+    expect(() =>
+      field.plant([at(1, 0, 1), at(2, 0, 2), at(130, 0, 1)], (_handle, _place, i) => {
+        if (i === 1) throw new Error('init broke');
+      }),
+    ).toThrow('init broke');
+
+    expect(field.chunks.map((chunk) => chunk.spritePool!.usedCount)).toEqual([2, 1]);
+    const found: unknown[] = [];
+    field.forEachWithin(0, 0, 1000, (handle) => found.push(handle));
+    expect(found).toHaveLength(3);
     field.dispose();
   });
 
@@ -259,6 +294,23 @@ describe('SpriteField', () => {
     field.dispose();
   });
 
+  test('every pass mesh of a chunk is culled with the sphere of the chunk, also after a growth', () => {
+    const field = new SpriteField(TexturedKind, {chunkSize: 120, extent: 2, passes: [ShadowPass]});
+    for (let i = 0; i < 64; i++) field.createInstance(i, 0, 5);
+    const [chunk] = field.chunks;
+    const shadow = chunk!.passes['shadow']!;
+    expect(shadow.frustumCulled).toBe(true);
+
+    field.createInstance(100, 3, 110);
+    field.update();
+
+    expect(chunk!.spritePool!.capacity).toBe(128);
+    expect(shadow.frustumCulled).toBe(true);
+    expect(shadow.geometry).toBe(chunk!.geometry);
+    expectSphereHoldsFeet(chunk as unknown as FeatureSprites<Api>, 2);
+    field.dispose();
+  });
+
   test('plant() into a square that has a chunk puts the sprite there', () => {
     const field = makeField();
     field.plant([at(1, 0, 1)]);
@@ -357,6 +409,45 @@ describe('SpriteField', () => {
     field.dispose();
   });
 
+  test('clear() copies the values of each chunk out once, and every freed handle reads its own', () => {
+    const field = makeField();
+    const places = [at(1, 0, 1), at(2, 0, 2), at(3, 0, 3), at(4, 0, 4), at(130, 0, 1), at(131, 0, 2), at(1, 0, 130)];
+    const handles = field.plant(places, (handle, _place, i) => handle.setSize(i + 1, 10 * (i + 1)));
+    // the last sprite of the first chunk moves into the slot of the one freed
+    field.freeInstance(handles[1]!);
+    const kept = handles.filter((_, i) => i !== 1);
+    const copied = vi.spyOn(VertexObjectBuffer.prototype, 'toAttributeArrays');
+
+    field.clear();
+
+    expect(copied).toHaveBeenCalledTimes(3);
+    for (const handle of kept) {
+      const i = handles.indexOf(handle);
+      expect([handle.x, handle.z, handle.width, handle.height]).toEqual([places[i]!.x, places[i]!.z, i + 1, 10 * (i + 1)]);
+    }
+    field.dispose();
+  });
+
+  test('clear() lets go of the handles written since the last update()', async () => {
+    const gc = (globalThis as {gc?: () => void}).gc;
+    expect(gc, 'the workers run with --expose-gc').toBeTypeOf('function');
+    const field = makeField();
+    field.plant([at(5, 0, 5)]);
+    // planted, written and cleared in a scope of its own, so that nothing in this test holds it
+    const ref = ((): WeakRef<object> => {
+      const [handle] = field.plant([at(1, 0, 1)]);
+      handle!.setSize(2, 2);
+      field.clear();
+      return new WeakRef(handle!);
+    })();
+    // a WeakRef keeps its target alive until the job it was made in has ended
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    gc!();
+
+    expect(ref.deref(), 'the written handle').toBeUndefined();
+    field.dispose();
+  });
+
   test('update() updates every chunk', () => {
     const field = makeField();
     field.plant([at(1, 0, 1), at(130, 0, 1)]);
@@ -365,6 +456,46 @@ describe('SpriteField', () => {
     field.update();
 
     for (const spy of spies) expect(spy).toHaveBeenCalledTimes(1);
+    field.dispose();
+  });
+
+  test('a chunk whose update() throws stops neither the uploads of the chunks after it nor the refusal of a move', () => {
+    const field = new SpriteField(DissolvingKind, {chunkSize: 120, extent: 2});
+    const [moved, , later] = field.plant([at(1, 0, 1), at(2, 0, 2), at(130, 0, 1)]);
+    let broken = false;
+    field.bindUniform('dissolveEdgeColor', {
+      type: 'vec3',
+      write: (out: Vector3) => {
+        if (broken) throw new Error('the source broke');
+        out.set(0, 0, 0);
+      },
+    });
+    field.update();
+    const second = field.chunks[1]!;
+    const versions = () => versionsOf(field).slice(-Object.keys(second.geometry!.attributes).length);
+    expect(second.spritePool!.getVO(0)!.x).toBe(130);
+    const before = versions();
+
+    broken = true;
+    moved!.x = 120 * 2 ** 25;
+    later!.setSize(3, 3);
+
+    let thrown: unknown;
+    try {
+      field.update();
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toBeInstanceOf(AggregateError);
+    const messages = (thrown as AggregateError).errors.map((error: Error) => error.message);
+    expect(messages).toHaveLength(3);
+    expect(messages.filter((message) => message.includes('a handle was moved outside the squares'))).toHaveLength(1);
+    expect(
+      messages.filter((message) => message.includes('dissolveEdgeColor') && message.includes('the source broke')),
+    ).toHaveLength(2);
+    // the chunk after the one that threw first uploaded the write of the frame
+    expect(versions()).not.toEqual(before);
     field.dispose();
   });
 
@@ -818,15 +949,17 @@ describe('SpriteField', () => {
 
     test('a place outside the squares a field tells apart', () => {
       const field = makeField();
-      // a square is told apart from another in [-2^25, 2^25 - 1], the range of packTileCoords()
+      // a square is told apart from another in [-2^25, 2^25 - 1], the range of packTileCoords(); a
+      // foot is stored as float32, which steps by 256 this far out
       const lowest = -120 * 2 ** 25;
+      const below = lowest - 256;
 
       expect(() => field.plant([at(1, 0, 1), at(120 * 2 ** 25, 0, 0)])).toThrow(
         'SpriteField#plant(): places[1] lies outside the squares a field tells apart — floor(x / chunkSize) and floor(z / chunkSize) must lie within [-33554432, 33554431], got {x: 4026531840, y: 0, z: 0}',
       );
-      expect(() => field.plant([at(0, 0, lowest - 1)])).toThrow('SpriteField#plant(): places[0] lies outside the squares');
-      expect(() => field.createInstance(0, 0, lowest - 1)).toThrow(
-        'SpriteField#createInstance(): the place lies outside the squares a field tells apart — floor(x / chunkSize) and floor(z / chunkSize) must lie within [-33554432, 33554431], got {x: 0, y: 0, z: -4026531841}',
+      expect(() => field.plant([at(0, 0, below)])).toThrow('SpriteField#plant(): places[0] lies outside the squares');
+      expect(() => field.createInstance(0, 0, below)).toThrow(
+        'SpriteField#createInstance(): the place lies outside the squares a field tells apart — floor(x / chunkSize) and floor(z / chunkSize) must lie within [-33554432, 33554431], got {x: 0, y: 0, z: -4026532096}',
       );
       expectNothingBuilt(field);
 
@@ -953,6 +1086,21 @@ describe('SpriteField', () => {
 
       expect(field.chunks).toHaveLength(3);
       for (const chunk of field.chunks) expect((uniform(chunk, 'groundPlane') as Vector4).toArray()).toEqual([9, 9, 9, 9]);
+      field.dispose();
+    });
+
+    test('after unbindUniform() with passes a chunk built later starts at the value the binding wrote last', () => {
+      const field = new SpriteField(TexturedKind, {chunkSize: 120, extent: 2, passes: [ShadowPass]});
+      field.createInstance(5, 0, 5);
+      field.bindUniform('groundPlane', constant);
+      field.update();
+
+      field.unbindUniform('groundPlane');
+      field.createInstance(500, 0, 5);
+      field.update();
+
+      expect(field.chunks).toHaveLength(2);
+      for (const chunk of field.chunks) expect((uniform(chunk, 'groundPlane') as Vector4).toArray()).toEqual([1, 2, 3, 4]);
       field.dispose();
     });
 

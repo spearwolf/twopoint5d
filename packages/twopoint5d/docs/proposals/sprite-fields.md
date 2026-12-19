@@ -18,7 +18,8 @@ Where the build of phase A left the first draft, each stated now in the section 
 4. **Moves are made in `update()`**: a write across the border of a square marks the handle, and `update()`
    moves its sprite. A move that cannot be made leaves the sprite in its chunk, and `update()` throws a
    `RangeError` — several as an `AggregateError` — once the bounds and uploads of the frame are done; the
-   next write moves it (§2.4, §4.1).
+   next write moves it. What a chunk's `update()` throws keeps no other chunk from its upload and comes out
+   with them (§2.4, §4.1).
 5. **`forEachWithin()` counts a handle written into the circle before `update()` moves it**, and allocates one
    list per call (§3.1).
 6. **More refusals than §5 drafted**: a place whose square lies outside the range the packed square key tells
@@ -116,7 +117,8 @@ The way a user builds scenery is shown by the two other demos.
 A `SpriteField` is a `Group` that draws standing sprites of **one** sprite kind. It cuts the ground into
 squares of `chunkSize` and draws the sprites of each square as one `FeatureSprites`, a **chunk**, with a
 bounding sphere around the feet of its sprites widened by `extent` — how far a sprite reaches out of its
-foot, leaning and swaying — and `frustumCulled` on, as both demos do. Without `passes` the chunks share
+foot, leaning and swaying, and what a pass draws of it, the length of a shadow — and `frustumCulled` on, as
+both demos do; the pass meshes of a chunk are culled with the same sphere. Without `passes` the chunks share
 one material, so the shader is built once and a uniform is set once for all; with `passes`, which
 `FeatureSprites` takes only beside a material of its own, each chunk builds its own and the field writes a
 uniform into every chunk (§3.1).

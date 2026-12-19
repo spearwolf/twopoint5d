@@ -5,6 +5,8 @@ import {BillboardPlacement} from '../sprites/features/BillboardPlacement.js';
 import {Fade} from '../sprites/features/Fade.js';
 import {InstancePosition} from '../sprites/features/InstancePosition.js';
 import {QuadSize} from '../sprites/features/QuadSize.js';
+import {TextureColor} from '../sprites/features/TextureColor.js';
+import {ShadowPass} from '../sprites/passes/passPresets.js';
 import {QuadBase} from '../sprites/SpriteBase.js';
 import {measureSettledBytes} from '../testing/measureSettledBytes.js';
 import type {VertexObjectDescription} from '../vertex-objects/types.js';
@@ -90,6 +92,22 @@ describe('SpriteField on the hot path', () => {
     const bytesPerWrite = bytesPerRound / handles.length;
 
     expect(bytesPerWrite, `${bytesPerWrite.toFixed(2)} bytes per write`).toBeLessThan(BYTES_PER_CALL_LIMIT);
+    field.dispose();
+  });
+
+  test('setUniform() on a field with passes allocates nothing per call', async () => {
+    const Textured = defineSprite({base: QuadBase, features: [InstancePosition, BillboardPlacement, QuadSize, TextureColor]});
+    const field = new SpriteField(Textured, {chunkSize: 100, extent: 2, passes: [ShadowPass]});
+    for (let i = 0; i < 10; i++) field.createInstance(i * 100, 0, 0);
+    expect(field.chunks).toHaveLength(10);
+
+    // whole numbers from the counter alone: a fraction worked out here would be boxed by the round
+    const bytesPerRound = await measureSettledBytes(() => {
+      for (let i = 0; i < CALLS; i++) field.setUniform('shadowColor', i & 1, 0, 0, 1);
+    });
+    const bytesPerCall = bytesPerRound / CALLS;
+
+    expect(bytesPerCall, `${bytesPerCall.toFixed(2)} bytes per call`).toBeLessThan(BYTES_PER_CALL_LIMIT);
     field.dispose();
   });
 });
