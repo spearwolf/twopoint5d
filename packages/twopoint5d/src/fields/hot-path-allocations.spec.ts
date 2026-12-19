@@ -1,9 +1,16 @@
 import {describe, expect, test} from 'vitest';
 
+import {defineSprite} from '../sprites/defineSprite.js';
+import {BillboardPlacement} from '../sprites/features/BillboardPlacement.js';
+import {Fade} from '../sprites/features/Fade.js';
+import {InstancePosition} from '../sprites/features/InstancePosition.js';
+import {QuadSize} from '../sprites/features/QuadSize.js';
+import {QuadBase} from '../sprites/SpriteBase.js';
 import {measureSettledBytes} from '../testing/measureSettledBytes.js';
 import type {VertexObjectDescription} from '../vertex-objects/types.js';
 import {VertexObjectPool} from '../vertex-objects/VertexObjectPool.js';
 import {createHandleClass, type HandleHost} from './fieldHandle.js';
+import {SpriteField} from './SpriteField.js';
 
 // a call that allocates anything costs 16 B at least; the allocation-free paths of the sprites
 // measured below 0.4 B per call when this limit was set
@@ -31,5 +38,44 @@ describe('field handles on the hot path', () => {
 
     expect(bytesPerCall, `${bytesPerCall.toFixed(2)} bytes per call`).toBeLessThan(BYTES_PER_CALL_LIMIT);
     pool.dispose();
+  });
+});
+
+describe('SpriteField on the hot path', () => {
+  const Kind = defineSprite({base: QuadBase, features: [InstancePosition, BillboardPlacement, QuadSize, Fade]});
+
+  // 10 chunks of 100 sprites each, a row of squares of the ground
+  const plantField = () => {
+    const field = new SpriteField(Kind, {chunkSize: 100, extent: 2, attributeUsage: {dynamic: ['fade']}});
+    const handles = [];
+    for (let i = 0; i < 1000; i++) handles.push(field.createInstance(Math.floor(i / 100) * 100 + (i % 100), 0, 0));
+    return {field, handles};
+  };
+
+  test('update() of a field without a write allocates nothing', async () => {
+    const {field, handles} = plantField();
+    expect(handles.length).toBe(1000);
+
+    const bytesPerRound = await measureSettledBytes(() => {
+      for (let i = 0; i < CALLS; i++) field.update();
+    });
+    const bytesPerCall = bytesPerRound / CALLS;
+
+    expect(bytesPerCall, `${bytesPerCall.toFixed(2)} bytes per call`).toBeLessThan(BYTES_PER_CALL_LIMIT);
+    field.dispose();
+  });
+
+  test('writing values through 1 000 handles and update() allocates nothing', async () => {
+    const {field, handles} = plantField();
+
+    // whole numbers from the counter alone: a fraction worked out here would be boxed by the round
+    const bytesPerRound = await measureSettledBytes(() => {
+      for (let i = 0; i < handles.length; i++) handles[i]!.fade = i & 1;
+      field.update();
+    });
+    const bytesPerWrite = bytesPerRound / handles.length;
+
+    expect(bytesPerWrite, `${bytesPerWrite.toFixed(2)} bytes per write`).toBeLessThan(BYTES_PER_CALL_LIMIT);
+    field.dispose();
   });
 });
