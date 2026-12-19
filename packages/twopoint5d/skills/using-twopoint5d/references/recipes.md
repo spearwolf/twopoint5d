@@ -340,7 +340,7 @@ A strategy or simulation game on a tilted map.
 2. [Tile maps](https://twopoint5d.dev/atlas/tile-maps/tile-map/) — the ground under a camera that looks down at it.
 3. [Flat sprites and billboards](https://twopoint5d.dev/atlas/sprites/flat-sprites-and-billboards/) and [axis billboards](https://twopoint5d.dev/atlas/sprites/axis-billboards/) — units that stand upright and face the camera.
 4. [Draw order](https://twopoint5d.dev/atlas/sprites/draw-order/) — `sortByViewDepth()` for sprites that blend.
-5. [Shadows and reflections](https://twopoint5d.dev/atlas/sprites/shadows-and-reflections/) — a pass over the same sprites, one draw call each.
+5. [Shadows and reflections](https://twopoint5d.dev/atlas/sprites/shadows-and-reflections/) — a pass over the same sprites, two draw calls each.
 6. [Picking](https://twopoint5d.dev/atlas/sprites/sprite-picking/) — which unit is under the pointer.
 7. [Atlases built at run time](https://twopoint5d.dev/atlas/textures/dynamic-atlas/) — labels and names packed into one texture.
 8. [A clear between two stages](https://twopoint5d.dev/atlas/stages/clear-stage/) — the HUD drawn over the world, not behind its depth.

@@ -3454,7 +3454,8 @@ What is refused, and when:
   bound source reads and the kind stay yours. Afterwards `chunks` is empty, `plant()` plants nothing
   and answers an empty list, `createInstance()` throws, the uniform and texture calls do nothing, and
   a second `dispose()` does nothing.
-- **One draw call per chunk in view, and one more per pass.** A chunk outside the view is not drawn,
+- **One draw call per chunk in view, and those of each pass** — two for every ready-made pass, whose
+  transparent, double-sided material three draws in two passes. A chunk outside the view is not drawn,
   its passes neither; a square without sprites has no chunk at all.
 - **A frame without a write uploads nothing** — but for an attribute `attributeUsage` names
   `dynamic` or `stream`, which every `update()` uploads —, and one without a move allocates nothing.
@@ -4102,7 +4103,9 @@ features whose stages the pass adds, the features of the kind whose stages it le
 before the sprites. `FeatureSprites` builds a child mesh for every pass in its `passes` option:
 the same pool and the same geometry, a material of its own, built from the features of the kind
 without those `without` names plus the features of the pass. The sprite data goes up to the gpu
-once per frame, whatever the number of passes; each pass costs one draw call.
+once per frame, whatever the number of passes. A ready-made pass costs two draw calls: its material is
+transparent and double-sided, which three draws in two passes; a pass of your own with an opaque or a
+single-sided material costs one.
 
 Projections and mirrors are `mesh` stages: they work on the placed vertex, after the placement. A
 pass may bring a placement of its own, which takes the place of the placement of the sprites for

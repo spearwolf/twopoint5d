@@ -29,7 +29,7 @@ import {
   Scene,
   Vector3,
 } from 'three/webgpu';
-import {disposeKept, isLitAt, keep, makeContainer, renderToPixels, spawnSprite} from './helpers/fixtures.js';
+import {countLit, disposeKept, isLitAt, keep, makeContainer, renderToPixels, spawnSprite} from './helpers/fixtures.js';
 
 const SIZE = 256;
 const UP = new Vector3(0, 1, 0);
@@ -233,10 +233,18 @@ describe('fields — models near, impostors far', function () {
     const shares = [];
     for (const [azimuth, elevation] of DIRECTIONS) {
       const camera = cameraFrom(directionOf(azimuth, elevation), treeSheet);
+      const what = `from ${azimuth}°, ${elevation}°`;
       const model = await draw(near, camera);
-      expect(nearOf(near), `from ${azimuth}°, ${elevation}°: the near objects of the near field`).to.have.length(1);
+      expect(nearOf(near), `${what}: the near objects of the near field`).to.have.length(1);
+      // the models out of the picture: what is left is the impostor of the near object, which the GPU collapses
+      const models = near.children.filter((child) => child instanceof FeatureMeshes);
+      for (const meshes of models) meshes.visible = false;
+      const left = await draw(near, camera);
+      for (const meshes of models) meshes.visible = true;
+      expect(countLit(model), `${what}: the lit pixels of the model`).to.be.above(100);
+      expect(countLit(left), `${what}: the lit pixels of the near field without its models`).to.equal(0);
       const impostor = await draw(far, camera);
-      expect(nearOf(far), `from ${azimuth}°, ${elevation}°: the near objects of the far field`).to.have.length(0);
+      expect(nearOf(far), `${what}: the near objects of the far field`).to.have.length(0);
       shares.push(overlap(model, impostor));
     }
     const mean = shares.reduce((sum, share) => sum + share, 0) / shares.length;
@@ -397,13 +405,13 @@ describe('fields — models near, impostors far', function () {
       return {calls, chunks, near: nearOf(field).length};
     };
 
-    // what the shadow of one chunk costs, as for sprites of their own with the pass: three draws its
-    // transparent, double-sided material in two calls
+    // what the shadow of one chunk costs, as for sprites of their own with the pass: two calls, since
+    // three draws its transparent, double-sided material in two passes
     const alone = keep(new FeatureSprites(ImpostorSpriteKind, {capacity: 1, ...boxSheet.options, passes: [ImpostorShadowPass]}));
     spawnSprite(alone);
     alone.update();
     const shadow = callsOf(alone) - 1;
-    expect(shadow, 'the draw calls of the shadow of sprites of their own').to.be.at.least(1);
+    expect(shadow, 'the draw calls of the shadow of sprites of their own').to.equal(2);
 
     const far = drawCalls(NEVER_NEAR);
     expect(far.chunks, 'the chunks of the trees and of the boxes').to.deep.equal([2, 4]);

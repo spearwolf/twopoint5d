@@ -70,7 +70,7 @@ sheet as sprites: each blends the three pictures nearest to the direction of the
 point of the object a pixel shows, and is lit per pixel by the normals of the object. Each sprite is cut
 to what its pictures show, so that most of the empty pixels around a tree are never drawn.
 Thousands of copies are one draw call, however many triangles the object has, and `ImpostorShadowPass`
-throws their shadows on the ground in one more.
+throws their shadows on the ground in two more.
 
 ## Good for
 

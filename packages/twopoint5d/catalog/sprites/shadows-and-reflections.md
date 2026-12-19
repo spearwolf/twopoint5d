@@ -67,7 +67,7 @@ A pass is another way to draw the sprites of a kind: a child mesh over the same 
 with a material of its own that projects or mirrors the placed vertex and recolours the sprite.
 Five ship — a shadow turned to the light, a shadow as the sprite lies, the shadow of an impostor as the
 light sees the object, a reflection of flat sprites and one of billboards. The sprite data goes up once
-a frame for all of them, each pass costs one draw call, and the shadow of an animated sprite shows the
+a frame for all of them, each pass costs two draw calls, and the shadow of an animated sprite shows the
 frame the sprite shows.
 
 ## Good for
