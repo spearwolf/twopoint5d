@@ -50,13 +50,18 @@ const errorOf = (fn: () => unknown): Error => {
 };
 
 // ImpostorScale and InstanceScale both hold scale at size 1; a field whose ImpostorScale held it otherwise
-// stands in for a future feature that holds an attribute otherwise per form
+// stands in for a future feature that holds an attribute otherwise per form. The module cache is reset
+// first, so the import below loads impostorFieldKinds anew, on the mock, whichever test ran before; a
+// module the cache kept would be the one imported above, built on the real ImpostorScale
 const kindsWithImpostorScaleOf = async (attributes: object) => {
+  vi.resetModules();
   vi.doMock('../sprites/impostor/ImpostorScale.js', async (importOriginal) => {
     const actual = await importOriginal<typeof import('../sprites/impostor/ImpostorScale.js')>();
     return {...actual, ImpostorScale: {...actual.ImpostorScale, attributes}};
   });
-  return (await import('./impostorFieldKinds.js')).impostorFieldKinds;
+  const {impostorFieldKinds: kindsOf} = await import('./impostorFieldKinds.js');
+  expect(kindsOf).not.toBe(impostorFieldKinds);
+  return kindsOf;
 };
 
 afterEach(() => {
