@@ -86,6 +86,8 @@ export class SpriteField<Api extends object> extends Group {
   readonly extent: number;
 
   readonly #chunks = new Map<number, Chunk<Api>>();
+  // the same chunks in a dense array, for the loops of every frame: a loop over the map builds an iterator
+  readonly #chunkList: Chunk<Api>[] = [];
   // what every chunk is built with beside its capacity
   readonly #chunkOptions: FeatureSpritesOptions<Api>;
   // the material every chunk shares; undefined with passes, where each chunk builds its own
@@ -176,7 +178,7 @@ export class SpriteField<Api extends object> extends Group {
 
   /** The chunks of the field now, one `FeatureSprites` per square that holds sprites: a fresh frozen array per read. */
   get chunks(): readonly FeatureSprites<Api>[] {
-    return Object.freeze(Array.from(this.#chunks.values(), (chunk) => chunk.sprites));
+    return Object.freeze(this.#chunkList.map((chunk) => chunk.sprites));
   }
 
   /**
@@ -254,17 +256,19 @@ export class SpriteField<Api extends object> extends Group {
    * freed. Unlike `Object3D#clear()`, which it overrides, it leaves a child the caller added.
    */
   override clear(): this {
-    for (const chunk of this.#chunks.values()) {
+    for (const chunk of this.#chunkList) {
       for (const handle of chunk.handles) this.#retire(handle);
       chunk.sprites.dispose();
     }
     this.#chunks.clear();
+    this.#chunkList.length = 0;
     return this;
   }
 
   /** Updates every chunk — see `FeatureSprites#update()`. Call it once per frame, before rendering. */
   update(): void {
-    for (const chunk of this.#chunks.values()) chunk.sprites.update();
+    const chunks = this.#chunkList;
+    for (let i = 0; i < chunks.length; i++) chunks[i]!.sprites.update();
     this.#written.clear();
   }
 
@@ -293,12 +297,17 @@ export class SpriteField<Api extends object> extends Group {
     sprites.frustumCulled = true;
     const chunk: Chunk<Api> = {key, sprites, handles: new Set()};
     this.#chunks.set(key, chunk);
+    this.#chunkList.push(chunk);
     this.add(sprites);
     return chunk;
   }
 
   #dropChunk(chunk: Chunk<Api>): void {
     this.#chunks.delete(chunk.key);
+    // the last chunk takes the place of the one that goes
+    const list = this.#chunkList;
+    const last = list.pop()!;
+    if (last !== chunk) list[list.indexOf(chunk)] = last;
     // leaves the field as it goes
     chunk.sprites.dispose();
   }
