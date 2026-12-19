@@ -3320,7 +3320,8 @@ renderer.setAnimationLoop((now) => {
   farthest any sprite reaches from its foot — its size, an anchor, a sway. Too small, and a sprite at
   the edge of a square vanishes at the edge of the view before it leaves the picture. The passes of a
   chunk are culled with the same sphere, so `extent` covers what a pass draws as well — the length of
-  a shadow.
+  a shadow. `extent` may be set later, when a larger sprite is planted: the next `update()` sets
+  every sphere anew; a value that is no finite number above 0 throws a `RangeError`, the old one stays.
 - **The options of `FeatureSprites` pass through** to every chunk: `textures`, `uniforms`, `baseArgs`,
   `attributeUsage`, `passes` and the three.js material parameters.
 - **Every attribute is static**, the ones a feature makes dynamic by default as well — `Fade`,

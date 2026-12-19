@@ -24,6 +24,7 @@ const PLANT = 'SpriteField#plant()';
 const CREATE = 'SpriteField#createInstance()';
 const WITHIN = 'SpriteField#forEachWithin()';
 const UPDATE = 'SpriteField#update()';
+const EXTENT = 'SpriteField#extent';
 
 // the capacity of a chunk built for one sprite — by createInstance() or a move —, which grows from there
 const GROWING_CAPACITY = 64;
@@ -111,6 +112,19 @@ type Planted<Api extends object> = FieldHandle<Api> & {
 };
 
 /**
+ * @internal The live sprite of a handle of any {@link SpriteField} and the pool it lives in;
+ * `undefined` for a freed handle. The pool is read at each call: a growth replaces it.
+ */
+export function liveSpriteOf<Api extends object>(
+  handle: SpriteFieldHandle<Api>,
+): {sprite: Api & VO; pool: VertexObjectPool<Api & VO>} | undefined {
+  const planted = handle as unknown as Planted<Api>;
+  const sprite = planted[spriteKey];
+  if (sprite === undefined) return undefined;
+  return {sprite, pool: planted[chunkKey]!.sprites.spritePool as VertexObjectPool<Api & VO>};
+}
+
+/**
  * Standing sprites of one kind, cut into squares of the ground — the XZ plane of the field, whatever
  * the height of a sprite. The sprites of a square are drawn by one `FeatureSprites`, a chunk, culled
  * against the view; without `passes` every chunk draws with one material the field builds, so the
@@ -128,9 +142,8 @@ export class SpriteField<Api extends object> extends Group {
   readonly kind: SpriteKind<Api>;
   /** The side of a square of the ground, in units of the scene. */
   readonly chunkSize: number;
-  /** How far a sprite reaches out of its foot, leaning and swaying, and what a pass draws of it. */
-  readonly extent: number;
 
+  #extent: number;
   readonly #chunks = new Map<number, Chunk<Api>>();
   // the same chunks in a dense array, for the loops of every frame: a loop over the map builds an iterator
   readonly #chunkList: Chunk<Api>[] = [];
@@ -212,7 +225,7 @@ export class SpriteField<Api extends object> extends Group {
     this.name = 'twopoint5d.SpriteField';
     this.kind = kind;
     this.chunkSize = chunkSize;
-    this.extent = extent;
+    this.#extent = extent;
     this.#material = material;
     this.#reference = probe;
     this.#chunkOptions = chunkOptions;
@@ -231,6 +244,22 @@ export class SpriteField<Api extends object> extends Group {
       [lastValuesKey]: LastValues | undefined = undefined;
       [writtenKey] = false;
     } as unknown as new () => Planted<Api>;
+  }
+
+  /**
+   * How far a sprite reaches out of its foot, leaning and swaying, and what a pass draws of it. Set
+   * it later when a larger sprite is planted: the next {@link update} sets every sphere anew.
+   *
+   * @throws a `RangeError` for a value that is no finite number above 0; the old value stays
+   */
+  get extent(): number {
+    return this.#extent;
+  }
+
+  set extent(value: number) {
+    assertPositiveFinite(value, EXTENT, 'extent');
+    this.#extent = value;
+    for (const chunk of this.#chunkList) chunk.boundsDirty = true;
   }
 
   /** The chunks of the field now, one `FeatureSprites` per square that holds sprites: a fresh frozen array per read. */
@@ -739,7 +768,7 @@ export class SpriteField<Api extends object> extends Group {
     const dz = maxZ - minZ;
     const {sphere} = chunk;
     sphere.center.set((minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2);
-    sphere.radius = Math.sqrt(dx * dx + dy * dy + dz * dz) / 2 + this.extent;
+    sphere.radius = Math.sqrt(dx * dx + dy * dy + dz * dz) / 2 + this.#extent;
     geometry.boundingSphere = sphere;
     chunk.sphereGeometry = geometry;
     chunk.boundsDirty = false;

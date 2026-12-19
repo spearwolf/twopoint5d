@@ -17,7 +17,7 @@ import {ReflectionPass, ShadowPass} from '../sprites/passes/passPresets.js';
 import {QuadBase} from '../sprites/SpriteBase.js';
 import {defineFeature} from '../sprites/SpriteFeature.js';
 import {VertexObjectBuffer} from '../vertex-objects/VertexObjectBuffer.js';
-import {SpriteField, type SpriteFieldOptions, type SpriteFieldPlace} from './SpriteField.js';
+import {liveSpriteOf, SpriteField, type SpriteFieldOptions, type SpriteFieldPlace} from './SpriteField.js';
 
 // how many more chunks FeatureSprites builds before it refuses, so that a test can make it refuse
 // in the middle of a plant()
@@ -670,6 +670,42 @@ describe('SpriteField', () => {
       expect(added).not.toHaveBeenCalled();
       const moved = chunk!.geometry!.boundingSphere!;
       expect([moved.center.toArray(), moved.radius]).toEqual([[10, 0, 10], 12]);
+      field.dispose();
+    });
+
+    test('extent set later widens every sphere on the next update()', () => {
+      const field = makeField();
+      field.plant([at(10, 0, 10), at(130, 0, 10)]);
+      field.update();
+      const before = field.chunks.map((chunk) => chunk.geometry!.boundingSphere!.radius);
+
+      field.extent = 10;
+      field.update();
+
+      expect(field.extent).toBe(10);
+      expect(field.chunks.map((chunk) => chunk.geometry!.boundingSphere!.radius)).toEqual(before.map((radius) => radius + 8));
+      field.dispose();
+    });
+
+    test('extent refuses what is no finite number above 0', () => {
+      const field = makeField();
+      expect(() => (field.extent = -1)).toThrow(RangeError);
+      expect(() => (field.extent = -1)).toThrow('SpriteField#extent: extent must be');
+      expect(() => (field.extent = Number.NaN)).toThrow('SpriteField#extent: extent must be');
+      expect(field.extent).toBe(2);
+      field.dispose();
+    });
+
+    test('liveSpriteOf() answers the sprite and pool of a live handle, undefined for a freed one', () => {
+      const field = makeField();
+      const [handle] = field.plant([at(10, 0, 10)]);
+      const live = liveSpriteOf(handle!)!;
+
+      expect(live.pool).toBe(field.chunks[0]!.spritePool);
+      expect(live.sprite).toBe(live.pool.getVO(0));
+
+      field.freeInstance(handle!);
+      expect(liveSpriteOf(handle!)).toBeUndefined();
       field.dispose();
     });
 
