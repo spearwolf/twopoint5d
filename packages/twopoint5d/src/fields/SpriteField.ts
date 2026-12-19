@@ -1,4 +1,5 @@
-import {Group, Sphere} from 'three/webgpu';
+import {Group, Sphere, type Texture} from 'three/webgpu';
+import type {SpriteUniformSource} from '../sprites/bindings/SpriteUniformSource.js';
 import {packTileCoords} from '../map2d/packedTileKey.js';
 import {checkAttributeUsage} from '../sprites/attributeUsage.js';
 import {checkSpriteKind, type SpriteKind} from '../sprites/defineSprite.js';
@@ -118,6 +119,15 @@ export class SpriteField<Api extends object> extends Group {
   readonly #chunkOptions: FeatureSpritesOptions<Api>;
   // the material every chunk shares; undefined with passes, where each chunk builds its own
   #material: FeatureSpritesMaterial<Api> | undefined;
+  // a chunk of one sprite that never joins the field: it holds the material of the field — the shared one,
+  // or with passes one of its own — so that setUniform() and the others refuse in the words of
+  // FeatureSprites with no chunk built, and getTexture() answers then
+  #reference: FeatureSprites<Api> | undefined;
+  // with passes every chunk has a material of its own: the last uniform values and textures by name, and
+  // the bindings, which live on the sprites in either case; a chunk built later starts with them
+  readonly #uniformValues = new Map<string, readonly [number, number?, number?, number?]>();
+  readonly #textures = new Map<string, Texture>();
+  readonly #bindings = new Map<string, SpriteUniformSource>();
   readonly #Handle: new () => Planted<Api>;
   // the handles written to since the last update(), each once: the first #writtenCount entries. A
   // Set's clear() lets go of its table, and the writes of the next frame would allocate it anew
@@ -177,7 +187,6 @@ export class SpriteField<Api extends object> extends Group {
     // every chunk cuts its sprites to a descriptor of its own on the same kind and usage, so the
     // layout of the probe — its accessors, its attribute names — is the layout of every chunk
     const descriptor = probe.spritePool!.descriptor;
-    probe.dispose();
 
     super();
     this.name = 'twopoint5d.SpriteField';
@@ -185,6 +194,7 @@ export class SpriteField<Api extends object> extends Group {
     this.chunkSize = chunkSize;
     this.extent = extent;
     this.#material = material;
+    this.#reference = probe;
     this.#chunkOptions = chunkOptions;
     this.#scratch = new VertexObjectPool<Api & VO>(descriptor, 1);
     this.#scratchSprite = expectDefined(this.#scratch.createVO(), 'the scratch sprite');
@@ -449,8 +459,91 @@ export class SpriteField<Api extends object> extends Group {
     this.removeFromParent();
     super.dispose();
     this.clear();
+    this.#reference?.dispose();
+    this.#reference = undefined;
     this.#material?.dispose();
     this.#material = undefined;
+    this.#uniformValues.clear();
+    this.#textures.clear();
+    this.#bindings.clear();
+  }
+
+  /**
+   * Writes a uniform of every chunk at once: without `passes` the chunks share one material and it
+   * is written once, with `passes` every chunk is written and a chunk built later starts with the
+   * value. A `setUniform()` on a bound name holds until the next {@link update}. Does nothing once
+   * disposed.
+   *
+   * @throws what `FeatureSprites#setUniform()` refuses — a name the kind does not declare, a value
+   *   of another type —, in its words, with nothing written
+   */
+  setUniform(name: string, x: number, y?: number, z?: number, w?: number): void {
+    const reference = this.#reference;
+    if (reference === undefined) return;
+    reference.setUniform(name, x, y, z, w);
+    if (this.#material !== undefined) return;
+    this.#uniformValues.set(name, [x, y, z, w]);
+    const chunks = this.#chunkList;
+    for (let i = 0; i < chunks.length; i++) chunks[i]!.sprites.setUniform(name, x, y, z, w);
+  }
+
+  /**
+   * Binds the uniform `name` to `source` on every chunk and on every chunk built later: each
+   * {@link update} writes it, in the local space of the field — the chunks lie at its origin. A
+   * binding of the same name is replaced. The nodes a source reads stay the caller's. Does nothing
+   * once disposed.
+   *
+   * @throws what `FeatureSprites#bindUniform()` refuses, in its words, with nothing bound
+   */
+  bindUniform(name: string, source: SpriteUniformSource): void {
+    const reference = this.#reference;
+    if (reference === undefined) return;
+    reference.bindUniform(name, source);
+    this.#bindings.set(name, source);
+    const chunks = this.#chunkList;
+    for (let i = 0; i < chunks.length; i++) chunks[i]!.sprites.bindUniform(name, source);
+  }
+
+  /** Ends the binding of `name` on every chunk; the uniform keeps the value written last. Does nothing without one. */
+  unbindUniform(name: string): void {
+    this.#reference?.unbindUniform(name);
+    this.#bindings.delete(name);
+    const chunks = this.#chunkList;
+    for (let i = 0; i < chunks.length; i++) chunks[i]!.sprites.unbindUniform(name);
+  }
+
+  /** The texture `name` as {@link setTexture} set it — also while the field has no chunk; `undefined` while it is unset, and once disposed. */
+  getTexture(name: string): Texture | undefined {
+    return this.#reference?.getTexture(name);
+  }
+
+  /**
+   * Sets the texture `name` for every chunk, as {@link setUniform} writes a uniform; it stays the
+   * caller's, and `dispose()` leaves it alone. Does nothing once disposed.
+   *
+   * @throws what `FeatureSprites#setTexture()` refuses — a value that is no three.js Texture,
+   *   `undefined` and `null` apart, which unset it; an unknown name —, in its words, with nothing set
+   */
+  setTexture(name: string, texture: Texture | undefined): void {
+    const reference = this.#reference;
+    if (reference === undefined) return;
+    reference.setTexture(name, texture);
+    if (this.#material !== undefined) return;
+    if (texture == null) this.#textures.delete(name);
+    else this.#textures.set(name, texture);
+    const chunks = this.#chunkList;
+    for (let i = 0; i < chunks.length; i++) chunks[i]!.sprites.setTexture(name, texture);
+  }
+
+  /**
+   * Re-reads the texture `name` in every chunk once a loader filled in its image or its filters
+   * changed; see `FeatureSprites#touchTexture()`. Does nothing once disposed.
+   */
+  touchTexture(name: string): void {
+    this.#reference?.touchTexture(name);
+    if (this.#material !== undefined) return;
+    const chunks = this.#chunkList;
+    for (let i = 0; i < chunks.length; i++) chunks[i]!.sprites.touchTexture(name);
   }
 
   #createChunk(key: number, col: number, row: number, capacity: number): Chunk<Api> {
@@ -468,6 +561,14 @@ export class SpriteField<Api extends object> extends Group {
       sphereGeometry: undefined,
       boundsDirty: true,
     };
+    try {
+      for (const [name, [x, y, z, w]] of this.#uniformValues) sprites.setUniform(name, x, y, z, w);
+      for (const [name, texture] of this.#textures) sprites.setTexture(name, texture);
+      for (const [name, source] of this.#bindings) sprites.bindUniform(name, source);
+    } catch (error) {
+      sprites.dispose();
+      throw error;
+    }
     this.#chunks.set(key, chunk);
     this.#chunkList.push(chunk);
     this.add(sprites);

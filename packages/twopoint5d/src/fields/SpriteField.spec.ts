@@ -1,4 +1,4 @@
-import {Group, Texture, Vector3} from 'three/webgpu';
+import {Group, Texture, Vector3, type Vector4} from 'three/webgpu';
 import {afterEach, describe, expect, test, vi} from 'vitest';
 
 import {defineSprite} from '../sprites/defineSprite.js';
@@ -6,10 +6,12 @@ import {FeatureSprites} from '../sprites/FeatureSprites/FeatureSprites.js';
 import {FeatureSpritesMaterial} from '../sprites/FeatureSprites/FeatureSpritesMaterial.js';
 import {BillboardPlacement} from '../sprites/features/BillboardPlacement.js';
 import {InstancePosition} from '../sprites/features/InstancePosition.js';
+import {Dissolve} from '../sprites/features/Dissolve.js';
+import {wave} from '../sprites/features/Wave.js';
 import {QuadSize} from '../sprites/features/QuadSize.js';
 import {TextureColor} from '../sprites/features/TextureColor.js';
 import {Tint} from '../sprites/features/Tint.js';
-import {ReflectionPass} from '../sprites/passes/passPresets.js';
+import {ReflectionPass, ShadowPass} from '../sprites/passes/passPresets.js';
 import {QuadBase} from '../sprites/SpriteBase.js';
 import {defineFeature} from '../sprites/SpriteFeature.js';
 import {SpriteField, type SpriteFieldOptions, type SpriteFieldPlace} from './SpriteField.js';
@@ -41,6 +43,13 @@ const WithoutPosition = defineSprite({
   base: QuadBase,
   features: [defineFeature({name: 'fixedPlacement', placement: (local) => local}), QuadSize],
 });
+
+const WavingKind = defineSprite({
+  base: QuadBase,
+  features: [InstancePosition, BillboardPlacement, QuadSize, wave({weight: 'top'})],
+});
+
+const DissolvingKind = defineSprite({base: QuadBase, features: [InstancePosition, BillboardPlacement, QuadSize, Dissolve]});
 
 type Api = NonNullable<(typeof Kind)['__api']>;
 
@@ -823,6 +832,157 @@ describe('SpriteField', () => {
         'SpriteField#forEachWithin(): callback must be a function, got "each"',
       );
       field.dispose();
+    });
+  });
+
+  describe('uniforms, textures and bindings', () => {
+    const uniform = (sprites: Pick<FeatureSprites, 'uniforms'>, name: string) => sprites.uniforms![name]!.value;
+    const wavingField = (options: Record<string, unknown> = {}) =>
+      new SpriteField(WavingKind, {chunkSize: 120, extent: 2, ...options});
+    const constant = {
+      type: 'vec4' as const,
+      write: (out: Vector4) => {
+        out.set(1, 2, 3, 4);
+      },
+    };
+
+    test('setUniform() reaches every chunk at once', () => {
+      const field = wavingField();
+      field.plant([at(5, 0, 5), at(200, 0, 5)]);
+
+      field.setUniform('waveAmplitude', 0.4);
+
+      expect(field.chunks).toHaveLength(2);
+      for (const chunk of field.chunks) expect(uniform(chunk, 'waveAmplitude')).toBeCloseTo(0.4);
+      field.dispose();
+    });
+
+    test('a chunk built later starts with the uniforms and textures set before', () => {
+      const field = new SpriteField(TexturedKind, {chunkSize: 120, extent: 2, passes: [ShadowPass]});
+      const texture = new Texture();
+      field.setUniform('shadowColor', 0.25, 0.5, 0.75, 1);
+      field.setTexture('colorMap', texture);
+      field.createInstance(5, 0, 5);
+
+      field.createInstance(500, 0, 5);
+
+      expect(field.chunks).toHaveLength(2);
+      for (const chunk of field.chunks) {
+        expect((uniform(chunk, 'shadowColor') as Vector4).toArray()).toEqual([0.25, 0.5, 0.75, 1]);
+        expect(chunk.getTexture('colorMap')).toBe(texture);
+        expect(chunk.passes['shadow']!.material.uniforms['shadowColor']!.value).toBe(uniform(chunk, 'shadowColor'));
+      }
+      field.dispose();
+    });
+
+    test('bindUniform() writes on update(), unbindUniform() ends it — for chunks built before and after', () => {
+      const field = new SpriteField(TexturedKind, {chunkSize: 120, extent: 2, passes: [ShadowPass]});
+      field.createInstance(5, 0, 5);
+      field.bindUniform('groundPlane', constant);
+      field.createInstance(500, 0, 5);
+
+      field.update();
+
+      for (const chunk of field.chunks) expect((uniform(chunk, 'groundPlane') as Vector4).toArray()).toEqual([1, 2, 3, 4]);
+
+      field.unbindUniform('groundPlane');
+      field.setUniform('groundPlane', 9, 9, 9, 9);
+      field.update();
+      field.createInstance(900, 0, 5);
+      field.update();
+
+      expect(field.chunks).toHaveLength(3);
+      for (const chunk of field.chunks) expect((uniform(chunk, 'groundPlane') as Vector4).toArray()).toEqual([9, 9, 9, 9]);
+      field.dispose();
+    });
+
+    test('bindUniform() without passes writes the shared material, for chunks built before and after', () => {
+      const field = new SpriteField(DissolvingKind, {chunkSize: 120, extent: 2});
+      const colour = {
+        type: 'vec3' as const,
+        write: (out: Vector3) => {
+          out.set(0.1, 0.2, 0.3);
+        },
+      };
+      field.createInstance(5, 0, 5);
+      field.bindUniform('dissolveEdgeColor', colour);
+      field.createInstance(500, 0, 5);
+
+      field.update();
+
+      expect(field.chunks).toHaveLength(2);
+      for (const chunk of field.chunks) {
+        expect((uniform(chunk, 'dissolveEdgeColor') as Vector3).toArray().map((v) => Math.round(v * 10))).toEqual([1, 2, 3]);
+      }
+      field.dispose();
+    });
+
+    test('getTexture() answers what setTexture() set, also without a chunk; touchTexture() reaches every material', () => {
+      for (const passes of [undefined, [ShadowPass]]) {
+        const field = new SpriteField(TexturedKind, {chunkSize: 120, extent: 2, passes});
+        const texture = new Texture();
+        expect(field.getTexture('colorMap')).toBeUndefined();
+
+        field.setTexture('colorMap', texture);
+        expect(field.getTexture('colorMap')).toBe(texture);
+
+        field.plant([at(5, 0, 5), at(200, 0, 5)]);
+        const touched = field.chunks.map((chunk) => vi.spyOn(chunk.material!, 'touchTexture'));
+        field.touchTexture('colorMap');
+        // without passes the chunks share one material: touched once, which every chunk sees
+        for (const spy of touched) expect(spy).toHaveBeenCalledWith('colorMap');
+        if (passes === undefined) expect(field.chunks[0]!.material).toBe(field.chunks[1]!.material);
+
+        field.dispose();
+        expect(field.getTexture('colorMap')).toBeUndefined();
+      }
+    });
+
+    test('the refusals of FeatureSprites come through with its message, also without a chunk', () => {
+      for (const passes of [undefined, [ShadowPass]]) {
+        const field = new SpriteField(TexturedKind, {chunkSize: 120, extent: 2, passes});
+        const sprites = new FeatureSprites(TexturedKind, {passes});
+        const refused = (call: (target: Pick<SpriteField<object>, 'setUniform' | 'bindUniform' | 'setTexture'>) => void) => {
+          let expected: unknown;
+          try {
+            call(sprites);
+          } catch (error) {
+            expected = error;
+          }
+          expect(expected).toBeInstanceOf(Error);
+          expect(() => call(field)).toThrow((expected as Error).message);
+        };
+        refused((t) => t.setUniform('nope', 1));
+        refused((t) => t.bindUniform('nope', constant));
+        refused((t) => t.setTexture('colorMap', {} as never));
+        sprites.dispose();
+        field.dispose();
+      }
+    });
+
+    test('setTexture(name, undefined) clears the texture, and a chunk built later starts without it', () => {
+      const field = new SpriteField(TexturedKind, {chunkSize: 120, extent: 2, passes: [ShadowPass]});
+      field.setTexture('colorMap', new Texture());
+      field.setTexture('colorMap', undefined);
+
+      field.createInstance(5, 0, 5);
+
+      expect(field.getTexture('colorMap')).toBeUndefined();
+      expect(field.chunks[0]!.getTexture('colorMap')).toBeUndefined();
+      field.dispose();
+    });
+
+    test('a disposed field does nothing', () => {
+      const field = wavingField();
+      field.dispose();
+
+      expect(() => {
+        field.setUniform('waveAmplitude', 1);
+        field.bindUniform('waveAmplitude', constant);
+        field.unbindUniform('waveAmplitude');
+        field.setTexture('x', new Texture());
+        field.touchTexture('x');
+      }).not.toThrow();
     });
   });
 });
