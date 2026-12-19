@@ -30,6 +30,12 @@ Where the build of phase A left the first draft, each stated now in the section 
    answers `getTexture()` (§4.1).
 8. **`update()` updates every chunk**, and each uploads only what was marked: the written handles stand in a
    dense list with a flag per handle rather than a set of chunks, so a frame allocates nothing (§4.1).
+9. **Every attribute is static, not `position` alone**: a feature that is dynamic by default — `Fade`, `Flash`,
+   `Rotation`, `Emissive` — would upload in every chunk every frame, and a frame without a write would not be
+   free (§4.4). An attribute the caller names in `attributeUsage.dynamic` or `stream` keeps that usage; a raw
+   write into a sprite of a chunk, past its handle, reaches the GPU only for such an attribute (§2.4).
+10. **`chunks` answers a fresh frozen array per read**, and **`plant()` on a disposed field answers `[]`** once
+    its arguments are checked (§3.1).
 
 ## 1. Goal
 
@@ -142,8 +148,11 @@ How large a chunk is follows how sprites come:
 
 ### 2.4 Standing sprites only
 
-A sprite of a field stands still: `position` is a static attribute of every chunk, as both demos set it
-(`attributeUsage: {static: ['position']}`). `setPosition()` after it is planted is allowed; a sprite
+A sprite of a field stands still: every attribute of its kind is static on every chunk — `position`, as both
+demos set it (`attributeUsage: {static: ['position']}`), and also one a feature makes dynamic by default,
+`Fade`, `Flash`, `Rotation` —, unless `attributeUsage` names it `dynamic` or `stream`. A write through a
+handle marks its sprite (§4.1); a raw write into a sprite of a chunk, past its handle, reaches the GPU only
+for an attribute named so. `setPosition()` after it is planted is allowed; a sprite
 moved into another square moves into that square's chunk in the next `update()`, and its handle stays the
 same. A move that cannot be made — a place outside the squares the field tells apart, a full square —
 leaves the sprite in its chunk, and `update()` throws once the rest of the frame is done; the next write
@@ -282,11 +291,12 @@ grass.update(); // once per frame: uploads the chunks written to
 - **The options** are those of `FeatureSprites` that all chunks share — `textures`, `uniforms`,
   `transparent`, `alphaTest`, `attributeUsage`, `passes` — beside `chunkSize` and `extent`, both
   required: they hang on the scale of the scene, and no default fits a meadow and a city alike.
+  Every attribute is static unless named `dynamic` or `stream` (§2.4).
   `geometry`, `material`, `capacity`, `grow` and `maxCapacity` are the field's (§2.3) and refused. Without
   `passes` the chunks share one material the field builds; with `passes` each chunk builds its own.
 - **`plant(places, init?)`** plants a sprite at each place — `places` a list of `{x, y, z}` —, sizing
   every chunk to its square, then calls `init` with each handle; it answers the handles in the order of
-  `places`.
+  `places`. On a disposed field it checks its arguments and answers `[]`.
 - **`createInstance(x, y, z)`** plants one sprite and answers its handle, its chunk grown where needed —
   a square without a chunk gets one of 64; `freeInstance(handle)` takes it away; `clear()` takes every
   sprite away. `clear()` overrides three's `Object3D#clear()` and leaves a child the caller added.
@@ -524,7 +534,9 @@ tilted copies of §3.3 throw none.
 
 A sprite field draws one call per chunk in view, and one more per pass. An impostor field draws, per
 species, the calls of its sprite field, one more per chunk in view for the shadow, and one per part for
-the models. A frame without a write and without a change of the pick uploads nothing.
+the models. A frame without a write and without a change of the pick uploads nothing: a sprite field keeps
+every attribute static unless the caller names it `dynamic` or `stream` (§2.4), and uploads only the sprites
+written through their handles.
 
 ## 5. Module, ownership, refusals
 

@@ -7,6 +7,8 @@ import {FeatureSpritesMaterial} from '../sprites/FeatureSprites/FeatureSpritesMa
 import {BillboardPlacement} from '../sprites/features/BillboardPlacement.js';
 import {InstancePosition} from '../sprites/features/InstancePosition.js';
 import {Dissolve} from '../sprites/features/Dissolve.js';
+import {Fade} from '../sprites/features/Fade.js';
+import {Flash} from '../sprites/features/Flash.js';
 import {wave} from '../sprites/features/Wave.js';
 import {QuadSize} from '../sprites/features/QuadSize.js';
 import {TextureColor} from '../sprites/features/TextureColor.js';
@@ -50,6 +52,15 @@ const WavingKind = defineSprite({
 });
 
 const DissolvingKind = defineSprite({base: QuadBase, features: [InstancePosition, BillboardPlacement, QuadSize, Dissolve]});
+
+// fade and flash are dynamic by default: a FeatureSprites uploads them with every update()
+const FlashingKind = defineSprite({base: QuadBase, features: [InstancePosition, BillboardPlacement, QuadSize, Fade, Flash]});
+
+// the version of the buffer behind every attribute of every chunk, which counts its uploads
+const versionsOf = <A extends object>(field: SpriteField<A>) =>
+  field.chunks.flatMap((chunk) =>
+    Object.values(chunk.geometry!.attributes).map((attr) => ('isInterleavedBufferAttribute' in attr ? attr.data : attr).version),
+  );
 
 type Api = NonNullable<(typeof Kind)['__api']>;
 
@@ -167,6 +178,55 @@ describe('SpriteField', () => {
     expect(chunk!.frustumCulled).toBe(true);
     expect(chunk!.parent).toBe(field);
     expect(chunk!.spritePool!.descriptor.getAttribute('instancePosition')!.usageType).toBe('static');
+    field.dispose();
+  });
+
+  test('every attribute is static unless attributeUsage names it dynamic or stream', () => {
+    const usageOf = <A extends object>(field: SpriteField<A>, name: string) =>
+      field.chunks[0]!.spritePool!.descriptor.getAttribute(name)!.usageType;
+    const plain = new SpriteField(FlashingKind, {chunkSize: 120, extent: 2});
+    plain.plant([at(1, 0, 1)]);
+    const named = new SpriteField(FlashingKind, {
+      chunkSize: 120,
+      extent: 2,
+      attributeUsage: {dynamic: ['fade'], stream: ['flash']},
+    });
+    named.plant([at(1, 0, 1)]);
+
+    expect(['instancePosition', 'quadSize', 'fade', 'flash'].map((name) => usageOf(plain, name))).toEqual([
+      'static',
+      'static',
+      'static',
+      'static',
+    ]);
+    expect(['instancePosition', 'fade', 'flash'].map((name) => usageOf(named, name))).toEqual(['static', 'dynamic', 'stream']);
+    plain.dispose();
+    named.dispose();
+  });
+
+  test('a frame without a write uploads nothing, for a kind whose features are dynamic by default as well', () => {
+    const field = new SpriteField(FlashingKind, {chunkSize: 120, extent: 2});
+    const [handle] = field.plant([at(1, 0, 1), at(130, 0, 1)]);
+    field.update();
+    const first = versionsOf(field);
+
+    field.update();
+    expect(versionsOf(field)).toEqual(first);
+
+    handle!.fade = 0.5;
+    field.update();
+    expect(versionsOf(field)).not.toEqual(first);
+    field.dispose();
+  });
+
+  test('an attribute named dynamic is uploaded by every update()', () => {
+    const field = new SpriteField(FlashingKind, {chunkSize: 120, extent: 2, attributeUsage: {dynamic: ['fade']}});
+    field.plant([at(1, 0, 1)]);
+    field.update();
+    const first = versionsOf(field);
+
+    field.update();
+    expect(versionsOf(field)).not.toEqual(first);
     field.dispose();
   });
 

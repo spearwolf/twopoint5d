@@ -3320,8 +3320,13 @@ renderer.setAnimationLoop((now) => {
   farthest any sprite reaches from its foot — its size, an anchor, a sway. Too small, and a sprite at
   the edge of a square vanishes at the edge of the view before it leaves the picture.
 - **The options of `FeatureSprites` pass through** to every chunk: `textures`, `uniforms`, `baseArgs`,
-  `attributeUsage`, `passes` and the three.js material parameters. `position` is static on every
-  chunk: a frame uploads no place that did not change.
+  `attributeUsage`, `passes` and the three.js material parameters.
+- **Every attribute is static**, the ones a feature makes dynamic by default as well — `Fade`,
+  `Flash`, `Rotation`: the sprites of a field stand, and a frame without a write uploads nothing. A
+  write through a handle marks its sprite for the next `update()`. An attribute named in
+  `attributeUsage: {dynamic: […]}` or `stream` is uploaded with every `update()` instead — for a
+  value written into most sprites every frame, or straight into a sprite of a chunk past its handle,
+  which reaches the GPU only for such an attribute.
 
 ### What a field takes off your hands
 
@@ -3359,8 +3364,11 @@ renderer.setAnimationLoop((now) => {
   `getTexture()` and `touchTexture()` reach every chunk at once, the chunks built later included.
   `bindUniform()` writes in the local space of the field, where the chunks lie.
 - **`chunks`**, read only: the `FeatureSprites` of the field now, for a `SpritePicker`. A pick answers
-  a sprite of a chunk, not its handle: read it, and write through the handle, which `forEachWithin()`
-  at the foot of the sprite finds — a write straight into a chunk is neither moved nor uploaded.
+  a sprite of a chunk, not its handle. `forEachWithin(sprite.x, sprite.z, radius, …)` with a small
+  `radius` above 0 calls back with the handles around its foot, and the picked one is the handle whose
+  `x` and `z` equal the sprite's. Write through that handle: a write straight into a sprite of a chunk
+  is never moved into another square, and reaches the GPU only for an attribute named `dynamic` or
+  `stream`.
 
 A lantern set where the path has room, and the one the player picks up taken away:
 
@@ -3423,7 +3431,7 @@ What is refused, and when:
   holds, each before anything is planted; and what `FeatureSprites` refuses of a chunk, with nothing
   of the call left built.
 - `createInstance()`: the same coordinates and places with a `RangeError`, and a square whose chunk
-  holds 2^24 sprites; nothing is planted then.
+  holds 2^24 sprites, and an `Error` once the field is disposed; nothing is planted then.
 - `forEachWithin()`: an `x` or a `z` that is no finite number and a `radius` that is no finite number
   above 0, with a `RangeError`; a `callback` that is no function, with a `TypeError`.
 - `setUniform()`, `bindUniform()` and `setTexture()`: what `FeatureSprites` refuses — a name the kind
@@ -3442,8 +3450,9 @@ What is refused, and when:
   a second `dispose()` does nothing.
 - **One draw call per chunk in view, and one more per pass.** A chunk outside the view is not drawn;
   a square without sprites has no chunk at all.
-- **A frame without a write uploads nothing**, and one without a move allocates nothing. A write
-  uploads the sprite it went to, in its chunk; a move copies the values of one sprite into another
+- **A frame without a write uploads nothing** — but for an attribute `attributeUsage` names
+  `dynamic` or `stream`, which every `update()` uploads —, and one without a move allocates nothing.
+  A write uploads the sprite it went to, in its chunk; a move copies the values of one sprite into another
   chunk; a growth rebuilds that one chunk.
 - **`chunks` and `forEachWithin()` allocate** — a fresh frozen array per read of `chunks`, one list per
   call of `forEachWithin()`: read them when something happens, not for every sprite of every frame.

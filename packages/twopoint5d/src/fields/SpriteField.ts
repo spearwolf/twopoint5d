@@ -63,6 +63,13 @@ export interface SpriteFieldOptions<Api extends object>
   chunkSize: number;
   /** How far a sprite reaches out of its foot, leaning and swaying; a finite number above 0. */
   extent: number;
+  /**
+   * Every attribute of the kind is static on every chunk — a feature that is dynamic by default as
+   * well, `Fade`, `Flash`, `Rotation` — so that a frame without a write uploads nothing: a write
+   * through a handle marks its sprite. An attribute or usage word named in `dynamic` or `stream` is
+   * uploaded with every `update()` instead, for a value written straight into a sprite of a chunk.
+   */
+  attributeUsage?: FeatureSpritesOptions<Api>['attributeUsage'];
 }
 
 // a handle keeps its place under symbol keys, which no name of a sprite API meets
@@ -100,6 +107,9 @@ type Planted<Api extends object> = FieldHandle<Api> & {
  * against the view; without `passes` every chunk draws with one material the field builds, so the
  * shader is built once. Every sprite is reached through a handle, an object of the field that
  * forwards the API of the kind to the sprite.
+ *
+ * Every attribute is static unless `attributeUsage` names it `dynamic` or `stream`: a frame without
+ * a write uploads nothing.
  *
  * The field owns its chunks and the material it built; a texture handed in stays the caller's.
  * Call {@link update} once per frame before rendering.
@@ -166,8 +176,9 @@ export class SpriteField<Api extends object> extends Group {
       );
     }
     checkAttributeUsage(attributeUsage, NEW);
-    // a sprite of a field stands still
-    const usage = {...attributeUsage, static: [...(attributeUsage?.static ?? []), 'position']};
+    // a sprite of a field stands still, and a frame without a write uploads nothing: every attribute is
+    // static, a feature's dynamic default included; a name in dynamic or stream wins over static
+    const usage = {...attributeUsage, static: [...(attributeUsage?.static ?? []), ...Object.keys(kind.description.attributes)]};
 
     // FeatureSprites refuses a material handed in beside passes, so with passes every chunk builds its own
     const material = passes == null || passes.length === 0 ? new FeatureSpritesMaterial(kind, materialParameters) : undefined;

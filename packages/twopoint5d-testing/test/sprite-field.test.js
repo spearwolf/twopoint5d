@@ -3,6 +3,8 @@ import {
   BillboardPlacement,
   defineSprite,
   Display,
+  Fade,
+  Flash,
   FlatPlacement,
   InstancePosition,
   QuadBase,
@@ -21,6 +23,8 @@ const CENTER = TARGET_SIZE / 2;
 const Billboard = defineSprite({base: QuadBase, features: [InstancePosition, BillboardPlacement, QuadSize]});
 // flat on the XY plane, flat grey without a colour source: seen from the front, a square where it stands
 const Card = defineSprite({base: QuadBase, features: [InstancePosition, FlatPlacement, QuadSize]});
+// fade and flash are dynamic by default: a FeatureSprites of this kind uploads them with every update()
+const FadingCard = defineSprite({base: QuadBase, features: [InstancePosition, FlatPlacement, QuadSize, Fade, Flash]});
 
 describe('fields — standing sprites in chunks of the ground', function () {
   /** @type {Display} */
@@ -148,7 +152,7 @@ describe('fields — standing sprites in chunks of the ground', function () {
 
   it('a frame without a write uploads nothing', function () {
     const places = Array.from({length: 1000}, (_, i) => ({x: (i % 40) * 3, y: 0, z: Math.floor(i / 40) * 3}));
-    const field = keep(new SpriteField(Card, {chunkSize: 30, extent: 1}));
+    const field = keep(new SpriteField(FadingCard, {chunkSize: 30, extent: 1}));
     const handles = field.plant(places, (card) => card.setSize(1, 1));
     const scene = new Scene();
     scene.add(field);
@@ -172,7 +176,7 @@ describe('fields — standing sprites in chunks of the ground', function () {
     // a write shows in the versions: the check above can see an upload
     const handle = handles[500];
     assert.exists(handle, 'a handle of the field');
-    handle.setSize(2, 2);
+    handle.fade = 0.5;
     field.update();
     expect(versions(), 'the versions after a frame with a write').to.not.deep.equal(first);
   });

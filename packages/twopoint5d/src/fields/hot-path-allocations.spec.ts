@@ -44,9 +44,10 @@ describe('field handles on the hot path', () => {
 describe('SpriteField on the hot path', () => {
   const Kind = defineSprite({base: QuadBase, features: [InstancePosition, BillboardPlacement, QuadSize, Fade]});
 
-  // 10 chunks of 100 sprites each, a row of squares of the ground
-  const plantField = () => {
-    const field = new SpriteField(Kind, {chunkSize: 100, extent: 2, attributeUsage: {dynamic: ['fade']}});
+  // 10 chunks of 100 sprites each, a row of squares of the ground; fade dynamic, or static as a field
+  // makes every attribute by default
+  const plantField = (dynamic: string[] = ['fade']) => {
+    const field = new SpriteField(Kind, {chunkSize: 100, extent: 2, attributeUsage: {dynamic}});
     const handles = [];
     for (let i = 0; i < 1000; i++) handles.push(field.createInstance(Math.floor(i / 100) * 100 + (i % 100), 0, 0));
     return {field, handles};
@@ -69,6 +70,19 @@ describe('SpriteField on the hot path', () => {
     const {field, handles} = plantField();
 
     // whole numbers from the counter alone: a fraction worked out here would be boxed by the round
+    const bytesPerRound = await measureSettledBytes(() => {
+      for (let i = 0; i < handles.length; i++) handles[i]!.fade = i & 1;
+      field.update();
+    });
+    const bytesPerWrite = bytesPerRound / handles.length;
+
+    expect(bytesPerWrite, `${bytesPerWrite.toFixed(2)} bytes per write`).toBeLessThan(BYTES_PER_CALL_LIMIT);
+    field.dispose();
+  });
+
+  test('writing a static attribute through 1 000 handles and update() allocates nothing', async () => {
+    const {field, handles} = plantField([]);
+
     const bytesPerRound = await measureSettledBytes(() => {
       for (let i = 0; i < handles.length; i++) handles[i]!.fade = i & 1;
       field.update();
