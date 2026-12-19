@@ -495,6 +495,8 @@ export class ImpostorField<
    */
   bindUniform(name: string, source: SpriteUniformSource, reach?: UniformReach): void {
     const forms = this.#formsOf(BIND_UNIFORM, name, reach);
+    // without a species no form checks the source: the field does, so that the record holds none a species refuses
+    if (this.#speciesList.length === 0) this.#assertSource(name, forms, source);
     for (let i = 0; i < this.#speciesList.length; i++) {
       const species = this.#speciesList[i]!;
       if ((forms & SPRITE_FORM) !== 0) species.sprites.bindUniform(name, source);
@@ -796,6 +798,25 @@ export class ImpostorField<
       if ((forms & MODEL_FORM) !== 0) species.meshes.setUniform(name, x, a as number, b as number, c as number);
     }
     if (only === undefined) this.#recordValue(name, forms, x, a as number, b as number, c as number);
+  }
+
+  // a source with a write() and the type of the uniform in each form it reaches: vec3 or vec4
+  #assertSource(name: string, forms: number, source: SpriteUniformSource): void {
+    if (source == null || typeof source.write !== 'function' || (source.type !== 'vec3' && source.type !== 'vec4')) {
+      throw new TypeError(
+        `${BIND_UNIFORM}: bindUniform(${describeValue(name)}) takes a source with a type of vec3 or vec4 and a write(), got ${describeValue(source)}`,
+      );
+    }
+    for (const [form, sizes] of [
+      [SPRITE_FORM, this.#kinds.spriteUniformSizes],
+      [MODEL_FORM, this.#kinds.meshUniformSizes],
+    ] as const) {
+      if ((forms & form) !== 0 && sizes.get(name) !== (source.type === 'vec3' ? 3 : 4)) {
+        throw new TypeError(
+          `${BIND_UNIFORM}: the uniform ${describeValue(name)} takes ${sizes.get(name)} numbers, and the source bound to it writes a ${source.type}`,
+        );
+      }
+    }
   }
 
   // the count and the finiteness of the numbers, as the uniforms of the forms would refuse them

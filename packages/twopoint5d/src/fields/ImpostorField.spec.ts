@@ -945,6 +945,23 @@ describe('ImpostorField', () => {
     });
   });
 
+  describe('bindUniform without species', () => {
+    test('refuses and records nothing', () => {
+      const field = new ImpostorField({features: [Dissolve], chunkSize: 50, nearLimit: 4, reach: 9});
+      const vec3 = {type: 'vec3' as const, write: () => undefined};
+      const vec4 = {type: 'vec4' as const, write: () => undefined};
+      expect(() => field.bindUniform('dissolveEdgeColor', 'x' as never)).toThrow('takes a source with a type of vec3 or vec4');
+      expect(() => field.bindUniform('dissolveEdgeColor', {type: 'vec3'} as never)).toThrow(TypeError);
+      expect(() => field.bindUniform('dissolveEdgeColor', vec4)).toThrow('the source bound to it writes a vec4');
+      expect(() => field.bindUniform('dissolveEdgeColor', vec3, {form: 'model'})).not.toThrow();
+      field.unbindUniform('dissolveEdgeColor');
+
+      field.addSpecies('oak', {sheet: makeSheet(), parts: makeParts()});
+      field.addSpecies('fir', {sheet: makeSheet(), parts: makeParts()});
+      expect(meshesOf(field)).toHaveLength(2);
+    });
+  });
+
   describe('reading the objects', () => {
     const forest = () => {
       const {field} = oakField();
