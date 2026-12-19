@@ -149,4 +149,23 @@ describe('createHandleClass()', () => {
     expect(handle.withParenDefault(undefined, 5)).toEqual([9, 5]);
     expect(host.written).toHaveBeenCalledTimes(4);
   });
+
+  test('a handle class over the prototype of a handle class forwards every argument as well', () => {
+    class Source {
+      withRest(...values: number[]) {
+        return values;
+      }
+      withDefault(a: number, b = 10) {
+        return [a, b];
+      }
+    }
+    const sprite = new Source();
+    const inner = handleOver(sprite, sprite);
+    const outer = handleOver(inner.handle, inner.handle);
+
+    expect(outer.handle.withRest(1, 2, 3)).toEqual([1, 2, 3]);
+    expect(outer.handle.withDefault(1, 2)).toEqual([1, 2]);
+    expect(inner.host.written).toHaveBeenCalledTimes(2);
+    expect(outer.host.written).toHaveBeenCalledTimes(2);
+  });
 });

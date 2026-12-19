@@ -277,9 +277,10 @@ function forwarderOf(fn: Fn, host: Host): Fn {
   // a false positive of hasDefaultOrRest() only costs an allocation per call, never a wrong value
   const make = hasDefaultOrRest(fn) ? undefined : FORWARDERS[fn.length];
   if (make !== undefined) return make(fn, host);
-  return function (this: FieldHandle<never>) {
-    // biome-ignore lint/complexity/noArguments: a source of more than sixteen values, with a default or a rest parameter has no fixed parameters to declare
-    const result = Reflect.apply(fn, host.spriteToWrite(this), arguments);
+  // a rest parameter rather than `arguments`, which allocates as well: a handle class built over the
+  // prototype of this one reads it from the source and forwards every argument in turn
+  return function (this: FieldHandle<never>, ...args: unknown[]) {
+    const result = Reflect.apply(fn, host.spriteToWrite(this), args);
     host.written(this);
     return result;
   };
