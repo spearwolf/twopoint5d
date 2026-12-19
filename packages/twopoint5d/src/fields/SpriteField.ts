@@ -314,7 +314,8 @@ export class SpriteField<Api extends object> extends Group {
   /**
    * Calls `callback` with every handle whose foot lies within the circle of `radius` around
    * `(x, z)` on the ground — `(hx − x)² + (hz − z)² ≤ radius²`, whatever the height —, reading only
-   * the chunks whose squares the circle touches. The order is unspecified. The callback may free,
+   * the chunks whose squares the circle touches; a handle written to a new place counts there before
+   * {@link update} moves it into the chunk of its square. The order is unspecified. The callback may free,
    * plant and write: it runs once the circle is read, and a handle freed before its turn is left out.
    *
    * @throws a `RangeError` for an `x` or a `z` that is no finite number and a `radius` that is no
@@ -348,6 +349,15 @@ export class SpriteField<Api extends object> extends Group {
           this.#collectWithin(chunk, x, z, radius, found);
         }
       }
+    }
+    // a handle written across a border stays in the chunk it left until update(): a written handle in a
+    // chunk outside the box is tested on its own, one inside was tested with its chunk
+    const written = this.#written;
+    for (let i = 0; i < this.#writtenCount; i++) {
+      const handle = written[i]!;
+      if (!handle.alive) continue;
+      const {col, row} = handle[chunkKey]!;
+      if ((col < col0 || col > col1 || row < row0 || row > row1) && this.#isWithin(handle, x, z, radius)) found.push(handle);
     }
     for (const handle of found) {
       if (handle.alive) callback(handle);
@@ -407,7 +417,14 @@ export class SpriteField<Api extends object> extends Group {
       written[i] = undefined;
       handle[writtenKey] = false;
       // a handle freed since its write has no sprite to move
-      if (handle.alive) errors = this.#follow(handle, errors);
+      if (!handle.alive) continue;
+      try {
+        errors = this.#follow(handle, errors);
+      } catch (error) {
+        // a chunk FeatureSprites refuses to build or grow leaves the sprite where it was, as a refused
+        // move does; the list, the bounds and the uploads of the frame go on
+        (errors ??= []).push(error);
+      }
     }
     this.#writtenCount = 0;
 
@@ -579,13 +596,16 @@ export class SpriteField<Api extends object> extends Group {
   }
 
   #collectWithin(chunk: Chunk<Api>, x: number, z: number, radius: number, found: Planted<Api>[]): void {
-    const r2 = radius * radius;
     for (const handle of chunk.handles) {
-      const foot = handle[spriteKey] as unknown as InstancePositionApi;
-      const dx = foot.x - x;
-      const dz = foot.z - z;
-      if (dx * dx + dz * dz <= r2) found.push(handle);
+      if (this.#isWithin(handle, x, z, radius)) found.push(handle);
     }
+  }
+
+  #isWithin(handle: Planted<Api>, x: number, z: number, radius: number): boolean {
+    const foot = handle[spriteKey] as unknown as InstancePositionApi;
+    const dx = foot.x - x;
+    const dz = foot.z - z;
+    return dx * dx + dz * dz <= radius * radius;
   }
 
   // frees the handle, keeping the values of its sprite; the sprite itself stays in its chunk

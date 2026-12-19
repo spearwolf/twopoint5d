@@ -525,6 +525,33 @@ describe('SpriteField', () => {
       expect(handle!.x).toBe(140);
       field.dispose();
     });
+    test('a chunk FeatureSprites refuses for a move leaves the sprite where it was and update() working', () => {
+      const field = makeField();
+      const [handle, other] = field.plant([at(10, 0, 10), at(20, 0, 10)]);
+      const [chunk] = field.chunks;
+      const updated = vi.spyOn(chunk!, 'update');
+      refusal.chunksLeft = 0;
+
+      handle!.x = 130;
+      other!.x = 30;
+
+      expect(() => field.update()).toThrow('FeatureSprites: refused for the test');
+      // the frame went on: the bounds hold both sprites, the chunk uploaded
+      expect(field.chunks).toEqual([chunk]);
+      expect(chunk!.spritePool!.usedCount).toBe(2);
+      expect(handle!.x).toBe(130);
+      expectSphereHoldsFeet(chunk!, 2);
+      expect(updated).toHaveBeenCalledTimes(1);
+
+      // the list of the written handles is empty again: the next update() runs clean
+      refusal.chunksLeft = Number.POSITIVE_INFINITY;
+      expect(() => field.update()).not.toThrow();
+      expect(updated).toHaveBeenCalledTimes(2);
+      handle!.x = 131;
+      field.update();
+      expect(field.chunks).toHaveLength(2);
+      field.dispose();
+    });
   });
 
   describe('forEachWithin()', () => {
@@ -555,6 +582,25 @@ describe('SpriteField', () => {
       expect(new Set(within(field, 0, 0, 2))).toEqual(new Set(handles.slice(0, 4)));
       // a circle wider than the field reads every chunk
       expect(new Set(within(field, 0, 0, 1e12))).toEqual(new Set(handles));
+      field.dispose();
+    });
+
+    test('counts a handle written to a new place there before update() moves it, and each once', () => {
+      const field = makeField();
+      const [arrived, left, stays] = field.plant([at(500, 0, 500), at(1, 0, 1), at(2, 0, 2)]);
+
+      // into the circle from a square the circle does not touch, out of it within a touched chunk
+      arrived!.setPosition(3, 0, 3);
+      left!.setPosition(300, 0, 1);
+      stays!.setSize(2, 2);
+
+      const found = within(field, 0, 0, 5);
+      expect(found).toHaveLength(2);
+      expect(new Set(found)).toEqual(new Set([arrived, stays]));
+
+      field.update();
+      expect(new Set(within(field, 0, 0, 5))).toEqual(new Set([arrived, stays]));
+      expect(within(field, 300, 1, 1)).toEqual([left]);
       field.dispose();
     });
 
