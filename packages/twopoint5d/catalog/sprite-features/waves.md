@@ -24,6 +24,8 @@ combinesWith:
     why: "`wave({weight: 'height'})` sways a model of `FeatureMeshes` by the height above its foot, and an impostor beside it by the same, with the same uniforms."
   - id: bitmap-text
     why: "A text written once by `writeText()` into a kind with `wave({weight: 'uniform'})` rides the sine glyph by glyph: the sine scroller."
+  - id: sprite-field
+    why: "A meadow of a `SpriteField` sways by `wave({weight: 'top'})`: one `setUniform('time', t)` reaches every chunk, and the phase taken from the place keeps the squares out of lockstep."
 variants:
   - name: Sway
     description: "`wave({weight: 'top'})`: the top moves, the foot stays — grass, reeds, flowers."

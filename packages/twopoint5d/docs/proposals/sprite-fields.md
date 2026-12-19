@@ -1,6 +1,35 @@
 # Proposal: sprite fields and impostor fields — standing scenery in chunks, models near, impostors far, endless
 
-Status: **specified**
+Status: **phase A implemented** — see the guide part
+["Fields: standing sprites in chunks: `SpriteField`"](../sprites.md#fields-standing-sprites-in-chunks-spritefield)
+in `docs/sprites.md`; held by the specs in `src/fields/` and by the browser test
+[`sprite-field.test.js`](../../../twopoint5d-testing/test/sprite-field.test.js). Phases B to G are open.
+
+Where the build of phase A left the first draft, each stated now in the section named:
+
+1. **With `passes` every chunk has a material of its own**: `FeatureSprites` refuses a material beside passes,
+   so the field records the values of `setUniform()` and the textures of `setTexture()` and starts every chunk
+   built later with them; `bindUniform()` binds on every chunk in both cases, since a binding lives on the
+   sprites. Without `passes` the chunks share one material as drafted (§2.2, §3.1).
+2. **A freed handle reads, and refuses every call**: `alive` is `false`, its accessors answer the last values
+   of its sprite, and every write and every method call — one that only reads included — throws
+   `SpriteField: the handle was freed — check handle.alive before writing` (§3.1).
+3. **`clear()` overrides three's `Object3D#clear()`** and leaves a child the caller added (§3.1).
+4. **Moves are made in `update()`**: a write across the border of a square marks the handle, and `update()`
+   moves its sprite. A move that cannot be made leaves the sprite in its chunk, and `update()` throws a
+   `RangeError` — several as an `AggregateError` — once the bounds and uploads of the frame are done; the
+   next write moves it (§2.4, §4.1).
+5. **`forEachWithin()` counts a handle written into the circle before `update()` moves it**, and allocates one
+   list per call (§3.1).
+6. **More refusals than §5 drafted**: a place whose square lies outside the range the packed square key tells
+   apart, `floor(x / chunkSize)` and `floor(z / chunkSize)` within [-2^25, 2^25 − 1]; a square that would hold
+   more than 2^24 sprites, the bound a chunk grows to; `createInstance()` on a disposed field; options that
+   hold `geometry`, `material`, `capacity`, `grow` or `maxCapacity` (§5).
+7. **The field keeps a chunk of one sprite out of the scene**, built in the constructor: it refuses the options
+   and checks every uniform and texture call in the words of `FeatureSprites` before any chunk exists, and
+   answers `getTexture()` (§4.1).
+8. **`update()` updates every chunk**, and each uploads only what was marked: the written handles stand in a
+   dense list with a flag per handle rather than a set of chunks, so a frame allocates nothing (§4.1).
 
 ## 1. Goal
 
@@ -81,8 +110,10 @@ The way a user builds scenery is shown by the two other demos.
 A `SpriteField` is a `Group` that draws standing sprites of **one** sprite kind. It cuts the ground into
 squares of `chunkSize` and draws the sprites of each square as one `FeatureSprites`, a **chunk**, with a
 bounding sphere around the feet of its sprites widened by `extent` — how far a sprite reaches out of its
-foot, leaning and swaying — and `frustumCulled` on, as both demos do. The chunks share one material, so
-the shader is built once and a uniform is set once for all.
+foot, leaning and swaying — and `frustumCulled` on, as both demos do. Without `passes` the chunks share
+one material, so the shader is built once and a uniform is set once for all; with `passes`, which
+`FeatureSprites` takes only beside a material of its own, each chunk builds its own and the field writes a
+uniform into every chunk (§3.1).
 
 The ground is the XZ plane of the field: a sprite belongs to the square its `InstancePosition` lies in,
 whatever its height. A kind without `InstancePosition` is refused.
@@ -113,8 +144,10 @@ How large a chunk is follows how sprites come:
 
 A sprite of a field stands still: `position` is a static attribute of every chunk, as both demos set it
 (`attributeUsage: {static: ['position']}`). `setPosition()` after it is planted is allowed; a sprite
-moved into another square moves into that square's chunk, and its handle stays the same. It is not meant
-for every frame. Moving sprites are not built (§11).
+moved into another square moves into that square's chunk in the next `update()`, and its handle stays the
+same. A move that cannot be made — a place outside the squares the field tells apart, a full square —
+leaves the sprite in its chunk, and `update()` throws once the rest of the frame is done; the next write
+moves it. It is not meant for every frame. Moving sprites are not built (§11).
 
 ### 2.5 An impostor field: species, objects, two forms
 
@@ -249,20 +282,29 @@ grass.update(); // once per frame: uploads the chunks written to
 - **The options** are those of `FeatureSprites` that all chunks share — `textures`, `uniforms`,
   `transparent`, `alphaTest`, `attributeUsage`, `passes` — beside `chunkSize` and `extent`, both
   required: they hang on the scale of the scene, and no default fits a meadow and a city alike.
-  `capacity` and `grow` are the field's (§2.3).
+  `geometry`, `material`, `capacity`, `grow` and `maxCapacity` are the field's (§2.3) and refused. Without
+  `passes` the chunks share one material the field builds; with `passes` each chunk builds its own.
 - **`plant(places, init?)`** plants a sprite at each place — `places` a list of `{x, y, z}` —, sizing
   every chunk to its square, then calls `init` with each handle; it answers the handles in the order of
   `places`.
-- **`createInstance(x, y, z)`** plants one sprite and answers its handle, its chunk grown where needed;
-  `freeInstance(handle)` takes it away; `clear()` takes every sprite away.
-- **The handle** has the API of the kind, `setPosition()` included (§2.4).
+- **`createInstance(x, y, z)`** plants one sprite and answers its handle, its chunk grown where needed —
+  a square without a chunk gets one of 64; `freeInstance(handle)` takes it away; `clear()` takes every
+  sprite away. `clear()` overrides three's `Object3D#clear()` and leaves a child the caller added.
+- **The handle** (`SpriteFieldHandle`) has the API of the kind, `setPosition()` included (§2.4), and `alive`.
+  A freed handle answers its accessors with the last values of its sprite; every write and every method
+  call throws.
 - **`forEachWithin(x, z, radius, callback)`** calls back with every handle whose foot lies within the
   circle, reading only the chunks the circle touches — a free spot is found without a list of one's own.
-- **`chunks`**, read only: the `FeatureSprites` of the field now, for a `SpritePicker`.
+  A handle written to a place in another square counts there before `update()` moves it. One list is
+  allocated per call.
+- **`chunks`**, read only: the `FeatureSprites` of the field now, for a `SpritePicker`; a fresh frozen
+  array per read.
 - **`update()`** uploads the chunks written to since the last call. A field draws nothing before its
   first `update()`, as a `FeatureSprites` does.
-- **Uniforms and textures** — `setUniform()`, `bindUniform()`, `setTexture()` — reach the shared
-  material, so every chunk at once.
+- **Uniforms and textures** — `setUniform()`, `bindUniform()`, `unbindUniform()`, `setTexture()`,
+  `getTexture()`, `touchTexture()` — reach every chunk at once: the shared material without `passes`; with
+  `passes` every chunk, and a chunk built later starts with the values and textures set last. A binding is
+  set on every chunk in both cases.
 - **`dispose()`** releases the chunks and the material; never a texture of the caller.
 
 ### 3.2 `ImpostorField`
@@ -439,8 +481,19 @@ grass.update();
 
 A handle of a `SpriteField` holds the chunk and the slot of its sprite and forwards the kind's API to
 it; a move into another square frees the slot, takes one in the new chunk, copies the sprite's values
-and points the handle anew. Static attributes written through a handle are marked (`touchVO()`) and the
-chunk joins the set `update()` uploads.
+and points the handle anew, in `update()`. Static attributes written through a handle are marked
+(`touchVO()`) and the handle joins the list of handles written since the last `update()` — a dense array
+and a flag per handle, since a `Set` lets go of its table on `clear()` and the next frame's writes would
+allocate it anew. `update()` moves the handles of that list whose square changed, sets the bounds of the
+chunks that changed or grew, and updates every chunk, each uploading only what was marked.
+
+A freed handle keeps the values of its sprite, copied out as it is freed; a read through it copies them
+into a pool of one slot that the field holds, so every accessor answers them. Every setter and method goes
+to the live sprite only, and throws for a freed handle.
+
+The field builds a chunk of one sprite in its constructor that never joins the scene: it refuses the
+options as every chunk would, holds the material of the field, and checks every `setUniform()`,
+`bindUniform()` and `setTexture()` in the words of `FeatureSprites` before any chunk exists.
 
 A handle of an `ImpostorField` holds the handle of its sprite in the species' sprite field and, while
 near, its model instance; its accessors and methods are those of the mesh kind's API, each writing into
@@ -480,7 +533,14 @@ A module of its own beside `src/meshes/`, re-exported through its `public-api.ts
 Refused, in the words of the library's rules (`AGENTS.md`, "Error and warning messages"):
 
 - `new SpriteField()`: a kind without `InstancePosition`; a `chunkSize` or `extent` that is not positive
-  and finite; options `FeatureSprites` refuses, with its message;
+  and finite; options that hold `geometry`, `material`, `capacity`, `grow` or `maxCapacity`; options
+  `FeatureSprites` refuses, with its message;
+- `SpriteField#plant()`, `#createInstance()`: a place whose square lies outside what the packed square key
+  tells apart, `floor(x / chunkSize)` and `floor(z / chunkSize)` within [-2^25, 2^25 − 1]; a square that
+  would hold more than 2^24 sprites; `createInstance()` on a disposed field;
+- `SpriteField#update()`: a handle written to a place it cannot move to, after the frame's work, as §2.4
+  says;
+- a freed handle of a `SpriteField`: every write and every method call;
 - `new ImpostorField()`: a feature of `features` that cannot run on a mesh kind or on the sprite kind,
   naming the feature and the form; a feature in `spriteFeatures` that is no light of an impostor slot
   the field leaves open; a `nearLimit` that is no whole number of 1 or more; a `chunkSize`, `texelZoom`

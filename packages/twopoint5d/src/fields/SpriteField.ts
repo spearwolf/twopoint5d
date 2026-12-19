@@ -50,7 +50,7 @@ export interface SpriteFieldPlace {
  * A sprite of a {@link SpriteField}: the API of its kind, forwarded to the sprite wherever it lives
  * now, and `alive` — `false` once the sprite is freed.
  */
-export type SpriteFieldHandle<Api extends object> = FieldHandle<Api>;
+export type SpriteFieldHandle<Api extends object> = Api & {readonly alive: boolean};
 
 /**
  * The options of a {@link SpriteField}: those of `FeatureSprites` that every chunk shares, beside

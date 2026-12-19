@@ -3243,6 +3243,213 @@ A page that knows where its instances stand gives the geometry of each part
 (`meshes[i].geometry.boundingSphere`) a sphere around them and turns `frustumCulled` back on, as a
 patch of sprites does ([A forest in patches](#a-forest-in-patches)).
 
+## Fields: standing sprites in chunks: `SpriteField`
+
+`FeatureSprites` draws your pictures; `SpriteField` lays them out over the ground in chunks. A
+meadow, a field of rocks, the lanterns along a path, the scenery of a level: thousands of standing
+sprites of one kind, cut into squares of the ground, so that only the squares in view are drawn and
+only the squares written to are uploaded. The field builds, sizes, grows, bounds and disposes the
+chunks; the page plants places and writes sprites.
+
+### A meadow of billboards
+
+Forty thousand tufts of grass over a square of 400 units, upright to the camera and swaying at their
+tops, and a camera that circles the meadow close to the ground:
+
+```ts check
+import {
+  AxisBillboardPlacement,
+  defineSprite,
+  InstancePosition,
+  QuadBase,
+  QuadSize,
+  SpriteField,
+  TextureColor,
+  TextureFactory,
+  wave,
+} from '@spearwolf/twopoint5d';
+import {Color, PerspectiveCamera, Scene, WebGPURenderer} from 'three/webgpu';
+
+const renderer = new WebGPURenderer({canvas: document.querySelector('canvas')!, antialias: true});
+await renderer.init();
+const scene = new Scene();
+scene.background = new Color('#bcd7e8');
+const camera = new PerspectiveCamera(50, 16 / 9, 0.5, 400);
+const factory = new TextureFactory(renderer, ['linear', 'mipmaps', 'srgb']);
+
+// a tuft that stands upright and sways at its top
+const Tuft = defineSprite({
+  base: QuadBase,
+  features: [InstancePosition, AxisBillboardPlacement, QuadSize, TextureColor, wave({weight: 'top'})],
+});
+
+const meadow = new SpriteField(Tuft, {
+  chunkSize: 50, // the side of a square of the ground, in units of the scene
+  extent: 1.6, // how far a tuft reaches out of its foot: its height, half its width, the sway at its top
+  baseArgs: [0.5, 0.5, 0, 0.5], // the foot on the ground: the pivot at the bottom edge
+  textures: {colorMap: await factory.loadAsync('/assets/tuft.png')},
+  uniforms: {waveAmplitude: 0.3, waveFrequency: 1 / 15, waveSpeed: 1 / 3},
+  alphaTest: 0.5,
+});
+scene.add(meadow);
+
+// the places first, so every chunk is built at the size of its square; then each tuft written once
+const places = Array.from({length: 40_000}, () => ({x: (Math.random() - 0.5) * 400, y: 0, z: (Math.random() - 0.5) * 400}));
+meadow.plant(places, (tuft) => {
+  const height = 0.6 + Math.random() * 0.6;
+  tuft.setSize(height * 0.8, height);
+});
+
+renderer.setAnimationLoop((now) => {
+  const angle = now * 0.00005;
+  camera.position.set(Math.sin(angle) * 120, 6, Math.cos(angle) * 120);
+  camera.lookAt(0, 0, 0);
+  meadow.setUniform('time', now / 1000); // one material for every chunk: set once
+  meadow.update(); // once per frame, before the render
+  renderer.render(scene, camera);
+});
+```
+
+- **The ground is the XZ plane of the field.** A sprite belongs to the square its foot — its
+  `InstancePosition` — lies in, `floor(x / chunkSize)` and `floor(z / chunkSize)`, whatever its
+  height. A kind without `InstancePosition` is refused.
+- **`chunkSize` and `extent` are required**: they hang on the scale of the scene, and no default fits a
+  meadow and a city alike. Larger squares cost fewer draw calls, smaller ones cull closer to the
+  view.
+- **`extent`** widens the bounding sphere of each chunk around the feet of its sprites. Make it the
+  farthest any sprite reaches from its foot — its size, an anchor, a sway. Too small, and a sprite at
+  the edge of a square vanishes at the edge of the view before it leaves the picture.
+- **The options of `FeatureSprites` pass through** to every chunk: `textures`, `uniforms`, `baseArgs`,
+  `attributeUsage`, `passes` and the three.js material parameters. `position` is static on every
+  chunk: a frame uploads no place that did not change.
+
+### What a field takes off your hands
+
+- **Chunks.** One `FeatureSprites` per square that holds sprites, a child of the field, with a bounding
+  sphere around the feet of its sprites widened by `extent` and `frustumCulled` on, so three.js leaves
+  out the squares the camera does not see.
+- **Sizing and growth.** `plant(places, init?)` sees every place before it builds, gives each new chunk
+  the capacity of its square and answers the handles in the order of `places`, after `init` has been
+  called with each handle, its place and its index. `createInstance(x, y, z)` plants one: a square
+  without a chunk gets one of 64 sprites, and a full chunk grows to twice its capacity, without a note
+  on the console — it never answers `undefined`. A chunk does not shrink; its free slots go to the
+  next sprite of its square.
+- **Empty chunks go.** `freeInstance(handle)` takes a sprite away and disposes the chunk it leaves
+  empty. `clear()` takes every sprite away and disposes every chunk, for a field planted anew; unlike
+  three's `Object3D#clear()` it leaves a child you added yourself.
+- **Moves.** A sprite written to a place in another square moves into that square's chunk in the next
+  `update()`, a chunk built where there is none, the chunk it left disposed where it is empty. Its
+  handle stays the same, and so do its values. A field is for standing sprites: a move is meant for
+  now and then, not for every frame.
+- **Bounds and uploads.** `update()` once per frame, before the render: it makes the moves, sets the
+  bounding sphere of every chunk whose sprites changed and uploads what was written. A field draws
+  nothing before its first `update()`.
+- **The handle.** Every sprite is reached through a handle, an object of the field: it has the API of
+  the kind — `setPosition()`, `setSize()`, `x`, `y`, `z` and every method and accessor the features
+  bring — and forwards it to the sprite wherever it lives now. `alive` is `false` once the sprite is
+  freed; the handle then reads the values the sprite had, and every write and every method call —
+  one that only reads included — throws `SpriteField: the handle was freed — check handle.alive before writing`.
+- **The circle around a spot.** `forEachWithin(x, z, radius, callback)` calls back with every handle
+  whose foot lies within the circle on the ground, `(hx − x)² + (hz − z)² ≤ radius²`, whatever its
+  height, reading only the chunks whose squares the circle touches — a free spot is found without a
+  list of your own. A handle written to a new place counts there already, before `update()` moves
+  it. The order is unspecified; the callback may free, plant and write, and a handle freed before its
+  turn is left out.
+- **Uniforms and textures.** `setUniform()`, `bindUniform()`, `unbindUniform()`, `setTexture()`,
+  `getTexture()` and `touchTexture()` reach every chunk at once, the chunks built later included.
+  `bindUniform()` writes in the local space of the field, where the chunks lie.
+- **`chunks`**, read only: the `FeatureSprites` of the field now, for a `SpritePicker`. A pick answers
+  a sprite of a chunk, not its handle: read it, and write through the handle, which `forEachWithin()`
+  at the foot of the sprite finds — a write straight into a chunk is neither moved nor uploaded.
+
+A lantern set where the path has room, and the one the player picks up taken away:
+
+```ts check
+import {
+  AxisBillboardPlacement,
+  defineSprite,
+  InstancePosition,
+  QuadBase,
+  QuadSize,
+  SpriteField,
+  type SpriteFieldHandle,
+  type SpriteKindApiOf,
+} from '@spearwolf/twopoint5d';
+
+const Lantern = defineSprite({base: QuadBase, features: [InstancePosition, AxisBillboardPlacement, QuadSize]});
+type LanternApi = SpriteKindApiOf<typeof Lantern>;
+
+const lanterns = new SpriteField(Lantern, {chunkSize: 40, extent: 1, baseArgs: [0.5, 0.5, 0, 0.5]});
+
+export function setLantern(x: number, z: number): SpriteFieldHandle<LanternApi> | undefined {
+  let taken = false;
+  lanterns.forEachWithin(x, z, 3, () => {
+    taken = true;
+  });
+  if (taken) return undefined; // another lantern stands within 3 units
+  const lantern = lanterns.createInstance(x, 0, z);
+  lantern.setSize(0.4, 0.9);
+  return lantern;
+}
+
+export function pickUp(lantern: SpriteFieldHandle<LanternApi>) {
+  lanterns.freeInstance(lantern); // lantern.alive is false from here on
+}
+```
+
+### The options and what is refused
+
+`new SpriteField(kind, options)` takes the options of `FeatureSprites` that every chunk shares, beside
+`chunkSize` and `extent`. `geometry`, `material`, `capacity`, `grow` and `maxCapacity` are the
+field's: it builds, sizes and grows its chunks itself. Without `passes` every chunk draws with one
+material the field builds, so the shader is built once and a uniform is written once for all. With
+`passes` every chunk builds its own material from the options, as `FeatureSprites` refuses a material
+beside passes; the field writes each `setUniform()` and `setTexture()` into every chunk and starts a
+chunk built later with the values written last — `setTexture(name, undefined)` unsets the texture
+for the later ones as well.
+
+What is refused, and when:
+
+- `new SpriteField()`: a kind that did not come from `defineSprite()`, a kind without
+  `InstancePosition`, options that are no object or that hold `geometry`, `material`, `capacity`,
+  `grow` or `maxCapacity`, and an `attributeUsage` that is no object, with a `TypeError`; a
+  `chunkSize` or an `extent` that is no finite number above 0 with a `RangeError`; and what
+  `FeatureSprites` and its material refuse of the options, in their words. A constructor that throws
+  leaves nothing built.
+- `plant()`: `places` that are no list, a place that is no object and an `init` that is no function,
+  with a `TypeError`; with a `RangeError` an `x`, `y` or `z` that is no finite number, a place outside
+  the squares a field tells apart — `floor(x / chunkSize)` and `floor(z / chunkSize)` within
+  [-33554432, 33554431] — and a square that would hold more than 2^24 sprites, the most a chunk
+  holds, each before anything is planted; and what `FeatureSprites` refuses of a chunk, with nothing
+  of the call left built.
+- `createInstance()`: the same coordinates and places with a `RangeError`, and a square whose chunk
+  holds 2^24 sprites; nothing is planted then.
+- `forEachWithin()`: an `x` or a `z` that is no finite number and a `radius` that is no finite number
+  above 0, with a `RangeError`; a `callback` that is no function, with a `TypeError`.
+- `setUniform()`, `bindUniform()` and `setTexture()`: what `FeatureSprites` refuses — a name the kind
+  does not declare, a value of another type —, in its words, with nothing written.
+- `update()` throws for a sprite written to a place it cannot move to — outside the squares a field
+  tells apart, or into a full square —, a `RangeError`, several as an `AggregateError`. It throws once
+  the moves it could make, the bounds and the uploads of the frame are done: the sprite stays in the
+  chunk it was in, and its next write to a place within moves it.
+
+### Who owns what, and what it costs
+
+- **The field owns its chunks and the material it built**; `dispose()` releases them, takes the field
+  out of the scene graph and frees every handle, as `clear()` does. A texture handed in, the nodes a
+  bound source reads and the kind stay yours. Afterwards `chunks` is empty, `plant()` plants nothing
+  and answers an empty list, `createInstance()` throws, the uniform and texture calls do nothing, and
+  a second `dispose()` does nothing.
+- **One draw call per chunk in view, and one more per pass.** A chunk outside the view is not drawn;
+  a square without sprites has no chunk at all.
+- **A frame without a write uploads nothing**, and one without a move allocates nothing. A write
+  uploads the sprite it went to, in its chunk; a move copies the values of one sprite into another
+  chunk; a growth rebuilds that one chunk.
+- **`chunks` and `forEachWithin()` allocate** — a fresh frozen array per read of `chunks`, one list per
+  call of `forEachWithin()`: read them when something happens, not for every sprite of every frame.
+- **One more `FeatureSprites` of one sprite**, never in the scene, holds the material of the field, so
+  that a uniform or a texture is checked and kept while the field has no chunk.
+
 ## Presets
 
 Two kinds ship ready-made, with the layout, the names and the start values of the textured and the

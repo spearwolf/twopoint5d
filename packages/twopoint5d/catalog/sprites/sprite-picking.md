@@ -24,6 +24,8 @@ combinesWith:
     why: "`art.mesh` goes to a `SpritePicker` as it is, and `art.layerOf()` of the hit sprite names the layer under the pointer, pixel-exact through the clear parts of a layer."
   - id: impostors
     why: "A pick hits the trunk of a baked tree and not the empty corner beside it, from every side the camera sees it."
+  - id: sprite-field
+    why: "`field.chunks` goes to a `SpritePicker` as it is; the pick answers the sprite of a chunk, and `forEachWithin()` at its foot finds its handle."
 variants:
   - name: A click that hits
     description: A pick on the click, and the enemy the GPU drew under the pointer flashes; a click beside its body hits nothing.

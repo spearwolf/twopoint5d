@@ -1,0 +1,58 @@
+---
+id: sprite-field
+title: Sprite fields — standing sprites in chunks of the ground
+topic: sprites
+since: unreleased
+exports:
+  - SpriteField
+  - SpriteFieldOptions
+  - SpriteFieldHandle
+  - SpriteFieldPlace
+builds: [strategy-2-5d, boomer-shooter, website-visual]
+guide:
+  - sprites.md#fields-standing-sprites-in-chunks-spritefield
+  - sprites.md#a-meadow-of-billboards
+  - sprites.md#what-a-field-takes-off-your-hands
+  - sprites.md#the-options-and-what-is-refused
+  - sprites.md#who-owns-what-and-what-it-costs
+combinesWith:
+  - id: feature-sprites
+    why: "Every chunk is a `FeatureSprites` of the kind: the options, features and passes of the field reach each one, and `chunks` hands them out."
+  - id: sprite-picking
+    why: "`field.chunks` goes to a `SpritePicker` as it is; the pick answers the sprite of a chunk, and `forEachWithin()` at its foot finds its handle."
+  - id: waves
+    why: "A meadow of a `SpriteField` sways by `wave({weight: 'top'})`: one `setUniform('time', t)` reaches every chunk, and the phase taken from the place keeps the squares out of lockstep."
+variants:
+  - name: Planted at once
+    description: "`plant()` sees every place before it builds, so each chunk is built at the size of its square."
+  - name: Added one by one
+    description: "`createInstance()` puts a sprite into the chunk of its square and grows a full chunk; it never answers `undefined`."
+  - name: A free spot
+    description: "`forEachWithin()` calls back with the sprites within a circle on the ground, reading only the chunks the circle touches."
+---
+
+`FeatureSprites` draws your pictures; `SpriteField` lays them out over the ground in chunks. Thousands
+of standing sprites of one kind are cut into squares of the ground, one `FeatureSprites` per square,
+so only the squares in view are drawn and only the squares written to are uploaded. The field builds,
+sizes, grows, bounds and disposes the chunks, and every sprite is a handle that keeps working when its
+sprite moves into another square.
+
+## Good for
+
+- A meadow of grass tufts and flowers that sways in the wind under a camera close to the ground.
+- A field of rocks, bushes or lanterns over a wide map.
+- The standing scenery of a level — signs, crates, plants — planted from a list of places.
+
+## Not for
+
+- Sprites that move every frame — units, bullets, sparks: a [FeatureSprites](feature-sprites.md),
+  or [Particles](particles.md).
+- A handful of sprites that all fit in the view: one [FeatureSprites](feature-sprites.md) is one
+  draw call.
+
+## Saves you from
+
+A `Map` of patches keyed by `floor(x / size)` and `floor(z / size)`, a `FeatureSprites` per patch
+sized to its count, a `Sphere` around the feet of its sprites widened by their reach with
+`frustumCulled` turned on, the list of patches to `update()`, and a sprite carried from one patch to
+the next with the patch it emptied disposed.

@@ -18,6 +18,8 @@ combinesWith:
     why: "A `colorMap` of the sprites takes `nearest` and `srgb` and leaves `flipy` out: every atlas of the library is read with `flipY = false`, and with `flipy` every frame is read from the wrong place."
   - id: sprite-material
     why: "`textures`, `uniforms` and `placement` on the mesh go to the material it builds, and `setTexture()`, `setUniform()` and `touchTexture()` pass through to it."
+  - id: sprite-field
+    why: "A `SpriteField` cuts the sprites of one kind into squares of the ground, one `FeatureSprites` each, and sizes, culls and uploads them itself."
 variants:
   - name: A capacity that fits
     description: "`capacity` sizes the pool; a full pool answers `undefined` and says so once on the console, naming the fix."
