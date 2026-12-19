@@ -444,6 +444,11 @@ export class FeatureSprites<Api extends object = object> extends VertexObjects<F
     return undefined;
   }
 
+  /** Silences the note of the first growth, for an owner that grows the sprites on purpose — a `SpriteField` its chunks. @internal */
+  muteGrowthNote(): void {
+    this.#notedGrowth = true;
+  }
+
   // builds the grown geometry before anything switches, so that a throw leaves the sprites as they were
   #grow(capacity: number): FeatureSpritesGeometry<Api> {
     const old = this.geometry!;

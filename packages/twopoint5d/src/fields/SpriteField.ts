@@ -1,8 +1,9 @@
-import {Group} from 'three/webgpu';
+import {Group, Sphere} from 'three/webgpu';
 import {packTileCoords} from '../map2d/packedTileKey.js';
 import {checkAttributeUsage} from '../sprites/attributeUsage.js';
 import {checkSpriteKind, type SpriteKind} from '../sprites/defineSprite.js';
-import {FeatureSprites, type FeatureSpritesOptions} from '../sprites/FeatureSprites/FeatureSprites.js';
+import {FeatureSprites, type FeatureSpritesOptions, MAX_SPRITES_PER_MESH} from '../sprites/FeatureSprites/FeatureSprites.js';
+import type {FeatureSpritesGeometry} from '../sprites/FeatureSprites/FeatureSpritesGeometry.js';
 import {FeatureSpritesMaterial} from '../sprites/FeatureSprites/FeatureSpritesMaterial.js';
 import {InstancePosition, type InstancePositionApi} from '../sprites/features/InstancePosition.js';
 import {assertFinite} from '../utils/assertFinite.js';
@@ -10,6 +11,7 @@ import {assertPositiveFinite} from '../utils/assertPositiveFinite.js';
 import {describeValue} from '../utils/describeValue.js';
 import {expectDefined} from '../utils/expectDefined.js';
 import {isRecord} from '../utils/isRecord.js';
+import {throwCollected} from '../utils/throwCollected.js';
 import type {TypedArray, VO} from '../vertex-objects/types.js';
 import {VertexObjectPool} from '../vertex-objects/VertexObjectPool.js';
 import {VOUtils} from '../vertex-objects/VOUtils.js';
@@ -18,6 +20,20 @@ import {createHandleClass, type FieldHandle, type HandleHost} from './fieldHandl
 const WHERE = 'SpriteField';
 const NEW = 'new SpriteField()';
 const PLANT = 'SpriteField#plant()';
+const CREATE = 'SpriteField#createInstance()';
+const WITHIN = 'SpriteField#forEachWithin()';
+const UPDATE = 'SpriteField#update()';
+
+// the capacity of a chunk built for one sprite — by createInstance() or a move —, which grows from there
+const GROWING_CAPACITY = 64;
+
+// packTileCoords() keys the squares in [-2^25, 2^25 - 1] apart and folds every other onto one of them
+const SQUARE_MIN = -(2 ** 25);
+const SQUARE_MAX = 2 ** 25 - 1;
+const OUTSIDE_SQUARES = `outside the squares a field tells apart — floor(x / chunkSize) and floor(z / chunkSize) must lie within [${SQUARE_MIN}, ${SQUARE_MAX}]`;
+
+const isSquare = (col: number, row: number): boolean =>
+  col >= SQUARE_MIN && col <= SQUARE_MAX && row >= SQUARE_MIN && row <= SQUARE_MAX;
 
 // the options a field decides for every chunk itself
 const FIELD_OPTIONS = ['geometry', 'material', 'capacity', 'grow', 'maxCapacity'] as const;
@@ -52,11 +68,19 @@ export interface SpriteFieldOptions<Api extends object>
 const chunkKey = Symbol('chunk');
 const spriteKey = Symbol('sprite');
 const lastValuesKey = Symbol('lastValues');
+const writtenKey = Symbol('written');
 
 interface Chunk<Api extends object> {
   readonly key: number;
+  readonly col: number;
+  readonly row: number;
   readonly sprites: FeatureSprites<Api>;
   readonly handles: Set<Planted<Api>>;
+  // the sphere around the feet of the sprites, widened by extent, and the geometry it was set on: a
+  // growth puts another geometry into the slot
+  readonly sphere: Sphere;
+  sphereGeometry: FeatureSpritesGeometry<Api> | undefined;
+  boundsDirty: boolean;
 }
 
 type Planted<Api extends object> = FieldHandle<Api> & {
@@ -65,6 +89,8 @@ type Planted<Api extends object> = FieldHandle<Api> & {
   [spriteKey]: (Api & VO) | undefined;
   // the values of the sprite when it was freed, one array per attribute
   [lastValuesKey]: Record<string, TypedArray | undefined> | undefined;
+  // whether the handle stands in the list of the handles written since the last update()
+  [writtenKey]: boolean;
 };
 
 /**
@@ -93,8 +119,10 @@ export class SpriteField<Api extends object> extends Group {
   // the material every chunk shares; undefined with passes, where each chunk builds its own
   #material: FeatureSpritesMaterial<Api> | undefined;
   readonly #Handle: new () => Planted<Api>;
-  // the handles written to since the last update()
-  readonly #written = new Set<Planted<Api>>();
+  // the handles written to since the last update(), each once: the first #writtenCount entries. A
+  // Set's clear() lets go of its table, and the writes of the next frame would allocate it anew
+  readonly #written: (Planted<Api> | undefined)[] = [];
+  #writtenCount = 0;
   // a pool of one slot on the layout of every chunk, plain memory without a gpu side: a freed handle
   // reads the values it had out of its sprite here, which outlives dispose()
   readonly #scratch: VertexObjectPool<Api & VO>;
@@ -164,15 +192,14 @@ export class SpriteField<Api extends object> extends Group {
     const host: HandleHost<Api> = {
       spriteOf: (handle) => this.#spriteOf(handle as Planted<Api>),
       spriteToWrite: (handle) => this.#spriteToWrite(handle as Planted<Api>),
-      written: (handle) => {
-        this.#written.add(handle as Planted<Api>);
-      },
+      written: (handle) => this.#noteWrite(handle as Planted<Api>),
     };
     const Base = createHandleClass<Api>(descriptor.voPrototype, host) as unknown as new () => object;
     this.#Handle = class extends Base {
       [chunkKey]: Chunk<Api> | undefined = undefined;
       [spriteKey]: (Api & VO) | undefined = undefined;
       [lastValuesKey]: Record<string, TypedArray | undefined> | undefined = undefined;
+      [writtenKey] = false;
     } as unknown as new () => Planted<Api>;
   }
 
@@ -189,9 +216,11 @@ export class SpriteField<Api extends object> extends Group {
    *
    * @returns the handles, in the order of `places`
    * @throws a `TypeError` for `places` that are no list, a place that is no object and an `init`
-   *   that is no function, a `RangeError` for a place whose `x`, `y` or `z` is no finite number —
-   *   each before anything is planted —, and what `FeatureSprites` refuses of a chunk, with nothing
-   *   of this call left built
+   *   that is no function, a `RangeError` for a place whose `x`, `y` or `z` is no finite number, for
+   *   a place outside the squares a field tells apart — `floor(x / chunkSize)` and
+   *   `floor(z / chunkSize)` within [-33554432, 33554431] — and for a square that would hold more
+   *   sprites than a chunk holds, 2^24 — each before anything is planted —, and what
+   *   `FeatureSprites` refuses of a chunk, with nothing of this call left built
    */
   plant(
     places: readonly SpriteFieldPlace[],
@@ -204,36 +233,125 @@ export class SpriteField<Api extends object> extends Group {
       throw new TypeError(`${PLANT}: init must be a function, got ${describeValue(init)}`);
     }
     const keys = new Array<number>(places.length);
-    const counts = new Map<number, number>();
+    const squares = new Map<number, {col: number; row: number; count: number}>();
     for (let i = 0; i < places.length; i++) {
       const place: unknown = places[i];
       if (!isRecord(place)) {
         throw new TypeError(`${PLANT}: places[${i}] must be an object {x, y, z}, got ${describeValue(place)}`);
       }
       const x = assertFinite(place['x'], PLANT, `places[${i}].x`);
-      assertFinite(place['y'], PLANT, `places[${i}].y`);
+      const y = assertFinite(place['y'], PLANT, `places[${i}].y`);
       const z = assertFinite(place['z'], PLANT, `places[${i}].z`);
-      const key = this.#squareOf(x, z);
+      const col = Math.floor(x / this.chunkSize);
+      const row = Math.floor(z / this.chunkSize);
+      if (!isSquare(col, row)) {
+        throw new RangeError(`${PLANT}: places[${i}] lies ${OUTSIDE_SQUARES}, got ${describeValue({x, y, z})}`);
+      }
+      const key = packTileCoords(col, row);
       keys[i] = key;
-      counts.set(key, (counts.get(key) ?? 0) + 1);
+      const square = squares.get(key);
+      if (square === undefined) squares.set(key, {col, row, count: 1});
+      else square.count++;
+    }
+    // a chunk refuses a sprite only beyond its maxCapacity, so plant() refuses before it builds
+    for (const [key, {col, row, count}] of squares) {
+      const chunk = this.#chunks.get(key);
+      const held = (chunk === undefined ? 0 : chunk.sprites.spritePool!.usedCount) + count;
+      if (held > MAX_SPRITES_PER_MESH) {
+        throw new RangeError(
+          `${PLANT}: the square (${col}, ${row}) would hold ${held} sprites, more than the ${MAX_SPRITES_PER_MESH} a chunk holds — give the field a smaller chunkSize`,
+        );
+      }
     }
     if (this.#disposed) return [];
 
     const built: Chunk<Api>[] = [];
     try {
-      for (const [key, count] of counts) {
-        if (!this.#chunks.has(key)) built.push(this.#createChunk(key, count));
+      for (const [key, {col, row, count}] of squares) {
+        if (!this.#chunks.has(key)) built.push(this.#createChunk(key, col, row, count));
       }
     } catch (error) {
       for (const chunk of built) this.#dropChunk(chunk);
       throw error;
     }
 
-    const handles = places.map((place, i) => this.#plantAt(this.#chunks.get(keys[i]!)!, place));
+    const handles = places.map(({x, y, z}, i) => this.#plantAt(this.#chunks.get(keys[i]!)!, x, y, z));
     if (init !== undefined) {
       for (let i = 0; i < handles.length; i++) init(handles[i]!, places[i]!, i);
     }
     return handles;
+  }
+
+  /**
+   * Plants one sprite at `(x, y, z)`, in the chunk of its square: a square without a chunk gets one
+   * of 64 sprites, and a full chunk grows to twice its capacity, without a note on the console. Never
+   * answers `undefined`.
+   *
+   * @throws a `RangeError` for an `x`, `y` or `z` that is no finite number, for a place outside the
+   *   squares a field tells apart — `floor(x / chunkSize)` and `floor(z / chunkSize)` within
+   *   [-33554432, 33554431] — and for a square whose chunk holds 2^24 sprites, the most a chunk
+   *   holds; an `Error` once disposed. Nothing is planted then
+   */
+  createInstance(x: number, y: number, z: number): SpriteFieldHandle<Api> {
+    assertFinite(x, CREATE, 'x');
+    assertFinite(y, CREATE, 'y');
+    assertFinite(z, CREATE, 'z');
+    const col = Math.floor(x / this.chunkSize);
+    const row = Math.floor(z / this.chunkSize);
+    if (!isSquare(col, row))
+      throw new RangeError(`${CREATE}: the place lies ${OUTSIDE_SQUARES}, got ${describeValue({x, y, z})}`);
+    if (this.#disposed) throw new Error(`${CREATE}: the field is disposed`);
+    const key = packTileCoords(col, row);
+    const chunk = this.#chunks.get(key) ?? this.#createChunk(key, col, row, GROWING_CAPACITY);
+    if (chunk.sprites.spritePool!.usedCount >= MAX_SPRITES_PER_MESH) {
+      throw new RangeError(
+        `${CREATE}: the square (${col}, ${row}) is full — a chunk holds at most ${MAX_SPRITES_PER_MESH} sprites; give the field a smaller chunkSize`,
+      );
+    }
+    return this.#plantAt(chunk, x, y, z);
+  }
+
+  /**
+   * Calls `callback` with every handle whose foot lies within the circle of `radius` around
+   * `(x, z)` on the ground — `(hx − x)² + (hz − z)² ≤ radius²`, whatever the height —, reading only
+   * the chunks whose squares the circle touches. The order is unspecified. The callback may free,
+   * plant and write: it runs once the circle is read, and a handle freed before its turn is left out.
+   *
+   * @throws a `RangeError` for an `x` or a `z` that is no finite number and a `radius` that is no
+   *   finite number above 0, a `TypeError` for a `callback` that is no function
+   */
+  forEachWithin(x: number, z: number, radius: number, callback: (handle: SpriteFieldHandle<Api>) => void): void {
+    assertFinite(x, WITHIN, 'x');
+    assertFinite(z, WITHIN, 'z');
+    assertPositiveFinite(radius, WITHIN, 'radius');
+    if (typeof callback !== 'function') {
+      throw new TypeError(`${WITHIN}: callback must be a function, got ${describeValue(callback)}`);
+    }
+    const size = this.chunkSize;
+    const col0 = Math.floor((x - radius) / size);
+    const col1 = Math.floor((x + radius) / size);
+    const row0 = Math.floor((z - radius) / size);
+    const row1 = Math.floor((z + radius) / size);
+    const found: Planted<Api>[] = [];
+    const chunks = this.#chunkList;
+    if ((col1 - col0 + 1) * (row1 - row0 + 1) <= chunks.length && isSquare(col0, row0) && isSquare(col1, row1)) {
+      for (let row = row0; row <= row1; row++) {
+        for (let col = col0; col <= col1; col++) {
+          const chunk = this.#chunks.get(packTileCoords(col, row));
+          if (chunk !== undefined) this.#collectWithin(chunk, x, z, radius, found);
+        }
+      }
+    } else {
+      // a box of more squares than there are chunks — or beyond the squares told apart — reads the chunks instead
+      for (const chunk of chunks) {
+        if (chunk.col >= col0 && chunk.col <= col1 && chunk.row >= row0 && chunk.row <= row1) {
+          this.#collectWithin(chunk, x, z, radius, found);
+        }
+      }
+    }
+    for (const handle of found) {
+      if (handle.alive) callback(handle);
+    }
   }
 
   /**
@@ -247,8 +365,12 @@ export class SpriteField<Api extends object> extends Group {
     const sprite = handle[spriteKey]!;
     this.#retire(handle);
     chunk.handles.delete(handle);
-    if (chunk.handles.size === 0) this.#dropChunk(chunk);
-    else chunk.sprites.freeSprite(sprite);
+    if (chunk.handles.size === 0) {
+      this.#dropChunk(chunk);
+    } else {
+      chunk.sprites.freeSprite(sprite);
+      chunk.boundsDirty = true;
+    }
   }
 
   /**
@@ -265,11 +387,37 @@ export class SpriteField<Api extends object> extends Group {
     return this;
   }
 
-  /** Updates every chunk — see `FeatureSprites#update()`. Call it once per frame, before rendering. */
+  /**
+   * Call it once per frame, before rendering. Moves every sprite written across the border of its
+   * square since the last call into the chunk of its new square — a chunk built where missing, the
+   * chunk it left disposed where it emptied, its handle the same —, sets the bounding sphere of
+   * every chunk whose sprites changed or that grew, then updates every chunk — see
+   * `FeatureSprites#update()`. Allocates nothing in a frame without a move.
+   *
+   * @throws a `RangeError`, once every chunk is updated, for a handle written to a place outside the
+   *   squares a field tells apart, or into a square whose chunk holds 2^24 sprites; its sprite stays
+   *   in the chunk it was in, and a later write to a place within moves it. Several as an
+   *   `AggregateError`
+   */
   update(): void {
+    let errors: unknown[] | undefined;
+    const written = this.#written;
+    for (let i = 0; i < this.#writtenCount; i++) {
+      const handle = written[i]!;
+      written[i] = undefined;
+      handle[writtenKey] = false;
+      // a handle freed since its write has no sprite to move
+      if (handle.alive) errors = this.#follow(handle, errors);
+    }
+    this.#writtenCount = 0;
+
     const chunks = this.#chunkList;
+    for (let i = 0; i < chunks.length; i++) {
+      const chunk = chunks[i]!;
+      if (chunk.boundsDirty || chunk.sprites.geometry !== chunk.sphereGeometry) this.#bound(chunk);
+    }
     for (let i = 0; i < chunks.length; i++) chunks[i]!.sprites.update();
-    this.#written.clear();
+    if (errors !== undefined) throwCollected(errors, `${UPDATE}: more than one handle could not move into its square`);
   }
 
   /**
@@ -288,14 +436,21 @@ export class SpriteField<Api extends object> extends Group {
     this.#material = undefined;
   }
 
-  #squareOf(x: number, z: number): number {
-    return packTileCoords(Math.floor(x / this.chunkSize), Math.floor(z / this.chunkSize));
-  }
-
-  #createChunk(key: number, capacity: number): Chunk<Api> {
+  #createChunk(key: number, col: number, row: number, capacity: number): Chunk<Api> {
     const sprites = new FeatureSprites(this.kind, {...this.#chunkOptions, capacity, grow: true});
     sprites.frustumCulled = true;
-    const chunk: Chunk<Api> = {key, sprites, handles: new Set()};
+    // the field grows its chunks on purpose: the note is for a page that sized its pool itself
+    sprites.muteGrowthNote();
+    const chunk: Chunk<Api> = {
+      key,
+      col,
+      row,
+      sprites,
+      handles: new Set(),
+      sphere: new Sphere(),
+      sphereGeometry: undefined,
+      boundsDirty: true,
+    };
     this.#chunks.set(key, chunk);
     this.#chunkList.push(chunk);
     this.add(sprites);
@@ -312,15 +467,125 @@ export class SpriteField<Api extends object> extends Group {
     chunk.sprites.dispose();
   }
 
-  #plantAt(chunk: Chunk<Api>, place: SpriteFieldPlace): Planted<Api> {
-    // a chunk grows and never refuses below its maxCapacity of 2 ** 24 sprites
+  #plantAt(chunk: Chunk<Api>, x: number, y: number, z: number): Planted<Api> {
+    // a chunk grows and refuses only at its maxCapacity, which every caller checks before
     const sprite = expectDefined(chunk.sprites.createSprite(), 'a sprite of the chunk');
-    (sprite as unknown as InstancePositionApi).setInstancePosition(place.x, place.y, place.z);
+    (sprite as unknown as InstancePositionApi).setInstancePosition(x, y, z);
     const handle = new this.#Handle();
     handle[chunkKey] = chunk;
     handle[spriteKey] = sprite;
     chunk.handles.add(handle);
+    chunk.boundsDirty = true;
     return handle;
+  }
+
+  // every write through a handle: static attributes reach the gpu only once marked, and update()
+  // looks at the square of the handle once
+  #noteWrite(handle: Planted<Api>): void {
+    handle[chunkKey]!.sprites.spritePool!.touchVO(handle[spriteKey]!);
+    if (handle[writtenKey]) return;
+    handle[writtenKey] = true;
+    this.#written[this.#writtenCount++] = handle;
+  }
+
+  // moves the sprite of a written handle into the chunk of the square it stands in now, and marks the
+  // bounds that changed; answers the errors with the refusal of a move added
+  #follow(handle: Planted<Api>, errors: unknown[] | undefined): unknown[] | undefined {
+    const chunk = handle[chunkKey]!;
+    const sprite = handle[spriteKey]!;
+    chunk.boundsDirty = true;
+    // the position straight from the buffer: a getter V8 leaves un-inlined boxes the fraction it answers
+    const pool = chunk.sprites.spritePool!;
+    const layout = pool.buffer.bufferAttributes.get('instancePosition')!;
+    const record = pool.buffer.buffers.get(layout.bufferName)!;
+    const positions = record.typedArray!;
+    const slot = VOUtils.getIndex(sprite);
+    const p = slot * pool.descriptor.vertexCount * record.itemSize + layout.offset;
+    const col = Math.floor(positions[p]! / this.chunkSize);
+    const row = Math.floor(positions[p + 2]! / this.chunkSize);
+    if (col === chunk.col && row === chunk.row) return errors;
+
+    const stays = '; its sprite stays in the chunk it was in';
+    if (!isSquare(col, row)) {
+      const place = {x: positions[p]!, y: positions[p + 1]!, z: positions[p + 2]!};
+      (errors ??= []).push(
+        new RangeError(`${UPDATE}: a handle was moved ${OUTSIDE_SQUARES}, got ${describeValue(place)}${stays}`),
+      );
+      return errors;
+    }
+    const key = packTileCoords(col, row);
+    const target = this.#chunks.get(key) ?? this.#createChunk(key, col, row, GROWING_CAPACITY);
+    if (target.sprites.spritePool!.usedCount >= MAX_SPRITES_PER_MESH) {
+      (errors ??= []).push(
+        new RangeError(
+          `${UPDATE}: a handle was moved into the square (${col}, ${row}), which is full — a chunk holds at most ${MAX_SPRITES_PER_MESH} sprites${stays}`,
+        ),
+      );
+      return errors;
+    }
+    const next = expectDefined(target.sprites.createSprite(), 'a sprite of the chunk');
+    // read after createSprite(): a growth replaces the pool of the target
+    const into = target.sprites.spritePool!;
+    const values = pool.buffer.toAttributeArrays(pool.buffer.attributeNames as string[], slot, slot + 1);
+    into.buffer.copyAttributes(values as Record<string, TypedArray>, VOUtils.getIndex(next));
+    into.touchVO(next);
+
+    chunk.handles.delete(handle);
+    if (chunk.handles.size === 0) this.#dropChunk(chunk);
+    else chunk.sprites.freeSprite(sprite);
+    target.handles.add(handle);
+    target.boundsDirty = true;
+    handle[chunkKey] = target;
+    handle[spriteKey] = next;
+    return errors;
+  }
+
+  // the sphere around the feet of the sprites — the centre of the box of their instancePosition and
+  // half its diagonal — widened by extent, read straight from the buffer as #follow() reads it
+  #bound(chunk: Chunk<Api>): void {
+    const geometry = chunk.sprites.geometry!;
+    const pool = geometry.instancedPool;
+    const layout = pool.buffer.bufferAttributes.get('instancePosition')!;
+    const record = pool.buffer.buffers.get(layout.bufferName)!;
+    const positions = record.typedArray!;
+    const stride = pool.descriptor.vertexCount * record.itemSize;
+    let minX = Number.POSITIVE_INFINITY;
+    let minY = Number.POSITIVE_INFINITY;
+    let minZ = Number.POSITIVE_INFINITY;
+    let maxX = Number.NEGATIVE_INFINITY;
+    let maxY = Number.NEGATIVE_INFINITY;
+    let maxZ = Number.NEGATIVE_INFINITY;
+    // a chunk holds a sprite at least: an empty one is dropped
+    for (let i = 0, p = layout.offset; i < pool.usedCount; i++, p += stride) {
+      const x = positions[p]!;
+      const y = positions[p + 1]!;
+      const z = positions[p + 2]!;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+      if (z < minZ) minZ = z;
+      if (z > maxZ) maxZ = z;
+    }
+    const dx = maxX - minX;
+    const dy = maxY - minY;
+    const dz = maxZ - minZ;
+    const {sphere} = chunk;
+    sphere.center.set((minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2);
+    sphere.radius = Math.sqrt(dx * dx + dy * dy + dz * dz) / 2 + this.extent;
+    geometry.boundingSphere = sphere;
+    chunk.sphereGeometry = geometry;
+    chunk.boundsDirty = false;
+  }
+
+  #collectWithin(chunk: Chunk<Api>, x: number, z: number, radius: number, found: Planted<Api>[]): void {
+    const r2 = radius * radius;
+    for (const handle of chunk.handles) {
+      const foot = handle[spriteKey] as unknown as InstancePositionApi;
+      const dx = foot.x - x;
+      const dz = foot.z - z;
+      if (dx * dx + dz * dz <= r2) found.push(handle);
+    }
   }
 
   // frees the handle, keeping the values of its sprite; the sprite itself stays in its chunk
@@ -331,8 +596,8 @@ export class SpriteField<Api extends object> extends Group {
     handle[lastValuesKey] = buffer.toAttributeArrays(buffer.attributeNames as string[], slot, slot + 1);
     handle[chunkKey] = undefined;
     handle[spriteKey] = undefined;
+    // an entry in the list of the written handles stays: update() passes over a freed handle
     handle.alive = false;
-    this.#written.delete(handle);
   }
 
   #spriteOf(handle: Planted<Api>): Api & VO {

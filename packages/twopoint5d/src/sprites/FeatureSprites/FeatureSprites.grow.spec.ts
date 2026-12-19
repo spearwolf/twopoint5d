@@ -281,6 +281,18 @@ describe('FeatureSprites with grow: true', () => {
       expect(info.mock.calls[0]![0]).toMatch(/^FeatureSprites "bullets": the pool was full at 0 sprites and grew to 1 —/);
       sprites.dispose();
     });
+
+    test("muteGrowthNote() silences the first growth's note", () => {
+      const info = quiet();
+      const sprites = new FeatureSprites(TexturedSpriteKind, {capacity: 1, grow: true});
+      sprites.muteGrowthNote();
+
+      for (let i = 0; i < 3; i++) sprites.createSprite();
+
+      expect(sprites.spritePool!.capacity).toBe(4);
+      expect(info).not.toHaveBeenCalled();
+      sprites.dispose();
+    });
   });
 
   describe('maxCapacity', () => {
