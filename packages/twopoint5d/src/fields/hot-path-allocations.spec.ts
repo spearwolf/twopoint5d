@@ -21,6 +21,9 @@ describe('field handles on the hot path', () => {
     const Handle = createHandleClass(Object.getPrototypeOf(sprite) as object, host as unknown as HandleHost<object>);
     const handle = new Handle() as unknown as {setPosition(...values: number[]): void};
 
+    // the generated setter declares sixteen parameters, so the 16-parameter forwarder is the one measured
+    expect(sprite.setPosition.length).toBe(16);
+
     const bytesPerRound = await measureSettledBytes(() => {
       for (let i = 0; i < CALLS; i++) handle.setPosition(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16);
     });

@@ -258,11 +258,27 @@ const FORWARDERS: readonly ((fn: Fn, host: Host) => Fn)[] = [
     },
 ];
 
+// whether the parameter list of `fn` holds a default or a rest parameter, read from its source:
+// `fn.length` stops at the first default and leaves a rest parameter out
+function hasDefaultOrRest(fn: Fn): boolean {
+  const source = Function.prototype.toString.call(fn);
+  const open = source.indexOf('(');
+  if (open < 0) return false;
+  let depth = 0;
+  for (let i = open; i < source.length; i++) {
+    const c = source[i];
+    if (c === '(') depth++;
+    else if (c === ')' && --depth === 0) return /=|\.\.\./.test(source.slice(open, i));
+  }
+  return false;
+}
+
 function forwarderOf(fn: Fn, host: Host): Fn {
-  const make = FORWARDERS[fn.length];
+  // a false positive of hasDefaultOrRest() only costs an allocation per call, never a wrong value
+  const make = hasDefaultOrRest(fn) ? undefined : FORWARDERS[fn.length];
   if (make !== undefined) return make(fn, host);
   return function (this: FieldHandle<never>) {
-    // biome-ignore lint/complexity/noArguments: a source that reads more than sixteen values has no parameters to declare
+    // biome-ignore lint/complexity/noArguments: a source of more than sixteen values, with a default or a rest parameter has no fixed parameters to declare
     const result = Reflect.apply(fn, host.spriteToWrite(this), arguments);
     host.written(this);
     return result;

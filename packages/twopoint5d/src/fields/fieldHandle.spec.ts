@@ -127,4 +127,26 @@ describe('createHandleClass()', () => {
     }
     expect(host.written).toHaveBeenCalledTimes(18);
   });
+
+  test('forwards every argument of a source with a default or a rest parameter', () => {
+    class Source {
+      withDefault(a: number, b = 10, c?: number) {
+        return [a, b, c];
+      }
+      withRest(...values: number[]) {
+        return values;
+      }
+      withParenDefault(a = (1 + 2) * 3, b?: number) {
+        return [a, b];
+      }
+    }
+    const sprite = new Source();
+    const {handle, host} = handleOver(sprite, sprite);
+
+    expect(handle.withDefault(1, 2, 3)).toEqual([1, 2, 3]);
+    expect(handle.withDefault(1)).toEqual([1, 10, undefined]);
+    expect(handle.withRest(1, 2, 3)).toEqual([1, 2, 3]);
+    expect(handle.withParenDefault(undefined, 5)).toEqual([9, 5]);
+    expect(host.written).toHaveBeenCalledTimes(4);
+  });
 });
