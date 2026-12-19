@@ -1,3 +1,13 @@
+import {
+  BoxGeometry,
+  DataTexture,
+  Mesh,
+  MeshBasicNodeMaterial,
+  PerspectiveCamera,
+  RenderTarget,
+  Vector3,
+  type Vector2,
+} from 'three/webgpu';
 import {describe, expect, test} from 'vitest';
 
 import {defineSprite} from '../sprites/defineSprite.js';
@@ -6,12 +16,17 @@ import {Fade} from '../sprites/features/Fade.js';
 import {InstancePosition} from '../sprites/features/InstancePosition.js';
 import {QuadSize} from '../sprites/features/QuadSize.js';
 import {TextureColor} from '../sprites/features/TextureColor.js';
+import {FeatureMeshes} from '../meshes/FeatureMeshes.js';
 import {ShadowPass} from '../sprites/passes/passPresets.js';
+import {Dissolve} from '../sprites/features/Dissolve.js';
+import {wave} from '../sprites/features/Wave.js';
+import {ImpostorSheet} from '../sprites/impostor/ImpostorSheet.js';
 import {QuadBase} from '../sprites/SpriteBase.js';
 import {measureSettledBytes} from '../testing/measureSettledBytes.js';
 import type {VertexObjectDescription} from '../vertex-objects/types.js';
 import {VertexObjectPool} from '../vertex-objects/VertexObjectPool.js';
 import {createHandleClass, type HandleHost} from './fieldHandle.js';
+import {ImpostorField} from './ImpostorField.js';
 import {SpriteField} from './SpriteField.js';
 
 // a call that allocates anything costs 16 B at least; the allocation-free paths of the sprites
@@ -104,6 +119,100 @@ describe('SpriteField on the hot path', () => {
     // whole numbers from the counter alone: a fraction worked out here would be boxed by the round
     const bytesPerRound = await measureSettledBytes(() => {
       for (let i = 0; i < CALLS; i++) field.setUniform('shadowColor', i & 1, 0, 0, 1);
+    });
+    const bytesPerCall = bytesPerRound / CALLS;
+
+    expect(bytesPerCall, `${bytesPerCall.toFixed(2)} bytes per call`).toBeLessThan(BYTES_PER_CALL_LIMIT);
+    field.dispose();
+  });
+});
+
+describe('ImpostorField on the hot path', () => {
+  // two species of 1 000 objects each; 20 stand near the camera, 10 of each species, the rest a thousand
+  // units off, far beyond the reach of 309 that texelZoom 1 works out at 1 080 pixels
+  const plantField = () => {
+    const field = new ImpostorField({features: [Dissolve, wave({weight: 'height'})], chunkSize: 50, nearLimit: 20});
+    const makeSheet = () =>
+      new ImpostorSheet({
+        target: new RenderTarget(64, 64, {count: 2}),
+        hull: new DataTexture(),
+        views: 4,
+        cellSize: 16,
+        center: new Vector3(0, 3, 4),
+        radius: 2,
+      });
+    const near = [];
+    const far = [];
+    for (const name of ['oak', 'fir']) {
+      field.addSpecies(name, {sheet: makeSheet(), parts: new Mesh(new BoxGeometry(1, 1, 1), new MeshBasicNodeMaterial())});
+      const places = Array.from({length: 1000}, (_, i) => ({x: i < 10 ? i : 1000 + i, y: 0, z: 0}));
+      const handles = field.plant(name, places);
+      near.push(...handles.slice(0, 10));
+      far.push(...handles.slice(10));
+    }
+    const camera = new PerspectiveCamera();
+    camera.position.set(5, 3, 20);
+    const renderer = {getDrawingBufferSize: (target: Vector2) => target.set(1920, 1080)};
+    field.update(camera, renderer);
+    // 20 models stand: the near objects of both species
+    const models = field.children.reduce(
+      (sum, child) => sum + (child instanceof FeatureMeshes ? child.instancePool!.usedCount : 0),
+      0,
+    );
+    expect(models).toBe(20);
+    return {field, near, far, camera, renderer};
+  };
+
+  test('ImpostorField#update() with a still camera and no write allocates nothing', async () => {
+    const {field, camera, renderer} = plantField();
+
+    const bytesPerRound = await measureSettledBytes(() => {
+      for (let i = 0; i < CALLS; i++) field.update(camera, renderer);
+    });
+    const bytesPerCall = bytesPerRound / CALLS;
+
+    expect(bytesPerCall, `${bytesPerCall.toFixed(2)} bytes per call`).toBeLessThan(BYTES_PER_CALL_LIMIT);
+    field.dispose();
+  });
+
+  test('writing whole numbers through near and far handles and update() allocates nothing', async () => {
+    const {field, near, far, camera, renderer} = plantField();
+    const handles = [...near, ...far.slice(0, 480)] as unknown as {dissolve: number}[];
+    expect(handles).toHaveLength(500);
+
+    // 4 000 writes to one update(): a frame with a write reports it, which builds the change of the event
+    // once; whole numbers from the counter alone, a fraction worked out here would be boxed by the round
+    const bytesPerRound = await measureSettledBytes(() => {
+      for (let pass = 0; pass < 8; pass++) {
+        for (let i = 0; i < handles.length; i++) handles[i]!.dissolve = i & 1;
+      }
+      field.update(camera, renderer);
+    });
+    const bytesPerWrite = bytesPerRound / 4000;
+
+    expect(bytesPerWrite, `${bytesPerWrite.toFixed(2)} bytes per write`).toBeLessThan(BYTES_PER_CALL_LIMIT);
+    field.dispose();
+  });
+
+  test('setUniform() without a reach allocates nothing', async () => {
+    const {field} = plantField();
+
+    const bytesPerRound = await measureSettledBytes(() => {
+      for (let i = 0; i < CALLS; i++) field.setUniform('waveAmplitude', i & 1);
+    });
+    const bytesPerCall = bytesPerRound / CALLS;
+
+    expect(bytesPerCall, `${bytesPerCall.toFixed(2)} bytes per call`).toBeLessThan(BYTES_PER_CALL_LIMIT);
+    field.dispose();
+  });
+
+  test('setUniform() with a reach object allocates nothing', async () => {
+    const {field} = plantField();
+    // created once: the call is measured, not the literal
+    const reach = {form: 'sprite'} as const;
+
+    const bytesPerRound = await measureSettledBytes(() => {
+      for (let i = 0; i < CALLS; i++) field.setUniform('waveAmplitude', i & 1, reach);
     });
     const bytesPerCall = bytesPerRound / CALLS;
 

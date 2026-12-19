@@ -294,7 +294,9 @@ export class ImpostorField<
   // the near objects, dense: one that goes off takes the last one into its place
   readonly #near: Planted[] = [];
   // how far the camera moves before the next pick, worked out in update()
-  #step = Number.POSITIVE_INFINITY;
+  // the field of view and the buffer height the reaches were last worked out for
+  #reachFov = Number.NaN;
+  #reachHeight = Number.NaN;
   // whether the spheres of the parts are to be set around the near objects again
   #boundsDirty = false;
   readonly #cameraAt = new Vector3();
@@ -721,9 +723,7 @@ export class ImpostorField<
     const at = this.worldToLocal(camera.getWorldPosition(this.#cameraAt));
     const cache = this.#cache;
     const pick = this.#pick;
-    if (
-      pick.pick(at.x, at.y, at.z, this.#step, cache.count, cache.cx, cache.cy, cache.cz, cache.radius, cache.reach, cache.hidden)
-    ) {
+    if (pick.pick(at, cache.count, cache.cx, cache.cy, cache.cz, cache.radius, cache.reach, cache.hidden)) {
       // going off first: a full set of models never runs out of instances
       for (let k = 0; k < pick.leftCount; k++) this.#leave(cache.handles[pick.left[k]!]!);
       for (let k = 0; k < pick.enteredCount; k++) this.#enter(cache.handles[pick.entered[k]!]!);
@@ -988,16 +988,23 @@ export class ImpostorField<
     const list = this.#speciesList;
     let step = Number.POSITIVE_INFINITY;
     let changed = false;
+    // a reach answers a fraction, which a call not inlined boxes: it is worked out again only when
+    // the view changed, or for a species added since
+    const stale = fov !== this.#reachFov || height !== this.#reachHeight;
+    this.#reachFov = fov;
+    this.#reachHeight = height;
     for (let i = 0; i < list.length; i++) {
       const species = list[i]!;
-      const reach = this.#reach ?? reachOf(species.cellSize, fov, height, this.#texelZoom);
+      let reach = species.reach;
+      if (this.#reach === undefined && (stale || Number.isNaN(reach)))
+        reach = reachOf(species.cellSize, fov, height, this.#texelZoom);
       if (reach !== species.reach) {
         species.reach = reach;
         changed = true;
       }
       step = Math.min(step, (reach * species.radius) / REPICK_SHARE);
     }
-    this.#step = step;
+    this.#pick.step = step;
     if (!changed) return;
     const cache = this.#cache;
     for (let i = 0; i < cache.count; i++) cache.reach[i] = list[cache.species[i]!]!.reach;

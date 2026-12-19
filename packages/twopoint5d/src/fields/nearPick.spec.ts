@@ -18,8 +18,19 @@ const row = (xs: readonly number[], reach = 10, radius = 1) => {
 
 type Row = ReturnType<typeof row>;
 
-const pickAt = (pick: NearPick, x: number, objects: Row, step = 1) =>
-  pick.pick(x, 0, 0, step, objects.count, objects.cx, objects.cy, objects.cz, objects.radius, objects.reach, objects.hidden);
+const pickAt = (pick: NearPick, x: number, objects: Row, step = 1) => {
+  pick.step = step;
+  return pick.pick(
+    {x, y: 0, z: 0},
+    objects.count,
+    objects.cx,
+    objects.cy,
+    objects.cz,
+    objects.radius,
+    objects.reach,
+    objects.hidden,
+  );
+};
 
 const nearOf = (pick: NearPick, count: number) => Array.from({length: count}, (_, i) => i).filter((i) => pick.near[i] === 1);
 const enteredOf = (pick: NearPick) => Array.from(pick.entered.subarray(0, pick.enteredCount)).sort();

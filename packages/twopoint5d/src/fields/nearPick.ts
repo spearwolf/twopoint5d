@@ -34,6 +34,8 @@ export class NearPick {
   #enteredCount = 0;
   #leftCount = 0;
   #stale = true;
+  /** How far the camera moves before the next pick runs; set before {@link pick}. */
+  step = Number.POSITIVE_INFINITY;
   #atX = 0;
   #atY = 0;
   #atZ = 0;
@@ -74,17 +76,14 @@ export class NearPick {
   }
 
   /**
-   * Picks again when invalidated or when the camera moved `step` or more since the last pick. `count`
+   * Picks again when invalidated or when the camera moved {@link step} or more since the last pick. `count`
    * objects: `cx`, `cy`, `cz` the sphere centres, `radius` the sphere radii, `reach` the multiple of
    * each, `hidden` 1 for an object never near.
    *
    * @returns whether the near set changed; {@link entered} and {@link left} hold the change
    */
   pick(
-    camX: number,
-    camY: number,
-    camZ: number,
-    step: number,
+    cam: {readonly x: number; readonly y: number; readonly z: number},
     count: number,
     cx: Float32Array,
     cy: Float32Array,
@@ -93,6 +92,12 @@ export class NearPick {
     reach: Float32Array,
     hidden: Uint8Array,
   ): boolean {
+    // the camera comes as an object and the step as a property: a number handed to a call that is not
+    // inlined is boxed, and the camera of each frame is a fraction
+    const step = this.step;
+    const camX = cam.x;
+    const camY = cam.y;
+    const camZ = cam.z;
     const mx = camX - this.#atX;
     const my = camY - this.#atY;
     const mz = camZ - this.#atZ;
