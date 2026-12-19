@@ -27,7 +27,9 @@ export interface ImpostorFieldKinds {
   readonly shadowPass: SpritePass;
   /** The names of the mesh kind's API: own properties of its vertex object prototype chain, `constructor` left out. */
   readonly apiNames: ReadonlySet<string>;
-  /** The uniforms the features of the sprite kind and of the shadow pass declare, the latter as the pass reads them. */
+  /** The uniforms the features of the sprite kind declare: the sprite form without its shadow pass. */
+  readonly spriteKindUniforms: ReadonlySet<string>;
+  /** `spriteKindUniforms` and the uniforms of the shadow pass, as the pass reads them. */
   readonly spriteUniforms: ReadonlySet<string>;
   /** The uniforms the features of the mesh kind declare. */
   readonly meshUniforms: ReadonlySet<string>;
@@ -145,14 +147,14 @@ export function impostorFieldKinds(
 
   const shadowPass = definePass({...ImpostorShadowPass, without: [...ImpostorShadowPass.without!, 'fieldNear']});
 
+  const spriteKindUniforms = uniformsOf(spriteKind.features, new Set());
   return Object.freeze({
     spriteKind,
     meshKind,
     shadowPass,
     apiNames,
-    spriteUniforms: uniformsOf(shadowPass.features, uniformsOf(spriteKind.features, new Set()), (name) =>
-      resolvedUniformName(shadowPass, name),
-    ),
+    spriteKindUniforms,
+    spriteUniforms: uniformsOf(shadowPass.features, new Set(spriteKindUniforms), (name) => resolvedUniformName(shadowPass, name)),
     meshUniforms: uniformsOf(meshKind.features, new Set()),
   });
 }

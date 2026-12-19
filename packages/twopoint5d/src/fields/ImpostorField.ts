@@ -1,4 +1,6 @@
+import {emitStrict, type EventizedObject, eventize} from '@spearwolf/eventize';
 import {type Camera, Group, type Material, type PerspectiveCamera, Sphere, Vector2, Vector3} from 'three/webgpu';
+import {OnFieldChange} from '../events.js';
 import {FeatureMeshes, type FeatureMeshesOptions} from '../meshes/FeatureMeshes.js';
 import type {SpriteApiOf} from '../sprites/defineSprite.js';
 import type {InstancePosition} from '../sprites/features/InstancePosition.js';
@@ -36,6 +38,9 @@ const SET_UNIFORM = 'ImpostorField#setUniform()';
 const SET_SPECIES_UNIFORM = 'ImpostorFieldSpecies#setUniform()';
 const BIND_UNIFORM = 'ImpostorField#bindUniform()';
 const UNBIND_UNIFORM = 'ImpostorField#unbindUniform()';
+const FOR_EACH = 'ImpostorField#forEach()';
+const WITHIN = 'ImpostorField#forEachWithin()';
+const FOR_EACH_NEAR = 'ImpostorField#forEachNear()';
 
 // the forms a uniform call reaches, as bits of a number: a call allocates no list
 const SPRITE_FORM = 1;
@@ -79,6 +84,24 @@ export interface ImpostorFieldPlace {
  * the object, `alive` — `false` once the object is freed — and the name of its `species`.
  */
 export type ImpostorFieldHandle<Api extends object = object> = Api & {readonly alive: boolean; readonly species: string};
+
+/**
+ * What changed in an {@link ImpostorField} since its last `update()`, as `OnFieldChange` reports it. A
+ * handle planted and freed in between is in `freed` alone, one freed after a write in `freed` alone.
+ */
+export interface ImpostorFieldChange<Api extends object = object> {
+  readonly field: ImpostorField<never, Api>;
+  /** The objects planted. */
+  readonly planted: readonly ImpostorFieldHandle<Api>[];
+  /** The objects freed, `clear()` and `dispose()` included. */
+  readonly freed: readonly ImpostorFieldHandle<Api>[];
+  /** The objects whose foot, turn or size is another. */
+  readonly moved: readonly ImpostorFieldHandle<Api>[];
+  /** The objects whose `visible` is another, either way. */
+  readonly hidden: readonly ImpostorFieldHandle<Api>[];
+  /** The names of the species whose objects were written to, whatever the attribute. */
+  readonly written: ReadonlySet<string>;
+}
 
 /** The options of an {@link ImpostorField}. */
 export interface ImpostorFieldOptions<Features extends SpriteFeature = SpriteFeature> {
@@ -185,7 +208,13 @@ interface Species {
   maxScale: number;
   // built at the first plant, from the prototype of the handles of the species' sprite field
   Handle: (new () => Planted) | undefined;
+  // whether an object of the species was written to since the last update()
+  wrote: boolean;
 }
+
+// the numbers of a uniform call, and the record of one name per form: the sprite's and the model's
+type UniformValue = [number, number?, number?, number?];
+type PerForm<T> = [sprite: T | undefined, model: T | undefined];
 
 // the placement a handle of the sprite field reads, with the names of the mesh kind
 interface Placement {
@@ -213,6 +242,10 @@ type Planted = FieldHandle<object> & {
   [nearKey]: number;
 };
 
+// biome-ignore lint/correctness/noUnusedVariables: a merged declaration repeats the type parameters of the class
+export interface ImpostorField<Features extends SpriteFeature = never, Api extends object = ImpostorFieldApiOf<Features>>
+  extends EventizedObject {}
+
 /**
  * Standing objects of one's own models, each drawn as an impostor of its species far off: a `Group`
  * that holds, per species, a `SpriteField` of the field's impostor kind over the species' sheet and a
@@ -221,6 +254,9 @@ type Planted = FieldHandle<object> & {
  *
  * The field owns its sprite fields, its meshes and every material it derived; a sheet, a part and a
  * material handed in stay the caller's. Call {@link update} once per frame before rendering.
+ *
+ * The field is eventized: every `update()` that found a plant, a free, a move, a write of `visible` or a
+ * write to a species emits `OnFieldChange` once, after its uploads, with an {@link ImpostorFieldChange}.
  */
 export class ImpostorField<
   Features extends SpriteFeature = never,
@@ -234,6 +270,9 @@ export class ImpostorField<
   readonly #kinds: ImpostorFieldKinds;
   // the uniforms the sprite form declares: those of the shadow pass only with `shadow`
   readonly #spriteUniforms: ReadonlySet<string>;
+  // what the field-level setUniform() and bindUniform() wrote and bound, per form, for a species added later
+  readonly #uniformValues = new Map<string, PerForm<UniformValue>>();
+  readonly #bindings = new Map<string, PerForm<SpriteUniformSource>>();
   readonly #shadow: boolean;
   // the fixed reach, or undefined for one worked out of texelZoom
   readonly #reach: number | undefined;
@@ -260,6 +299,14 @@ export class ImpostorField<
   // SpriteField keeps them
   readonly #written: (Planted | undefined)[] = [];
   #writtenCount = 0;
+  // the sprites of the objects, to find an object where a sprite field found its sprite
+  readonly #bySprite = new Map<object, Planted>();
+  // what happened since the last update(), taken over by the next change event
+  #planted: Planted[] = [];
+  #freed: Planted[] = [];
+  #moved: Planted[] = [];
+  #hidden: Planted[] = [];
+  #wrote = false;
   #disposed = false;
 
   /**
@@ -286,14 +333,13 @@ export class ImpostorField<
     const kinds = impostorFieldKinds(features, spriteFeatures);
 
     super();
+    eventize(this);
     this.name = 'twopoint5d.ImpostorField';
     this.chunkSize = chunkSize;
     this.nearLimit = nearLimit;
     this.#kinds = kinds;
     this.#shadow = shadow ?? false;
-    this.#spriteUniforms = this.#shadow
-      ? kinds.spriteUniforms
-      : new Set(kinds.spriteKind.features.flatMap((feature) => Object.keys(feature.uniforms ?? {})));
+    this.#spriteUniforms = this.#shadow ? kinds.spriteUniforms : kinds.spriteKindUniforms;
     this.#reach = reach;
     this.#texelZoom = texelZoom ?? 1;
     this.#pick = new NearPick(nearLimit);
@@ -355,6 +401,7 @@ export class ImpostorField<
         meshes.meshes.flatMap(({geometry}) => Object.keys(geometry.attributes).filter((key) => !instanceNames.has(key))),
       );
       copies = copyPlan(this.#kinds, baseNames);
+      this.#replay(sprites, meshes);
     } catch (error) {
       meshes?.dispose();
       sprites.dispose();
@@ -396,6 +443,7 @@ export class ImpostorField<
       bound: new Sphere(),
       maxScale: 1,
       Handle: undefined,
+      wrote: false,
     };
     this.#species.set(name, species);
     this.#speciesList.push(species);
@@ -406,7 +454,8 @@ export class ImpostorField<
   /**
    * Writes a uniform of the materials of every species, sprite and model alike: one
    * `setUniform('waveAmplitude', …)` sways both forms. Without `reach` the call reaches every form
-   * that declares the name; `{form}` narrows it. A species added later starts at the uniform's default.
+   * that declares the name; `{form}` narrows it. A species added later takes the value, as a chunk of a
+   * sprite field built later does; the call of a species' own `setUniform()` is not kept for it.
    * Does nothing for a species once disposed.
    *
    * @throws a `TypeError` for a name no feature of the field declares — the uniforms of the shadow pass
@@ -433,7 +482,7 @@ export class ImpostorField<
    * Binds the uniform `name` to `source` in every form that declares it, or in the form `reach` names:
    * each `update()` of a sprite field and of a model writes it, in the local space of the field — all
    * lie at its origin. A binding of the same name is replaced; the nodes a source reads stay the caller's.
-   * A species added later is not bound.
+   * A species added later is bound as well.
    *
    * @throws what {@link setUniform} refuses of the name and the form, and what
    *   `SpriteField#bindUniform()` and `FeatureMeshes#bindUniform()` refuse, in their words
@@ -445,11 +494,14 @@ export class ImpostorField<
       if ((forms & SPRITE_FORM) !== 0) species.sprites.bindUniform(name, source);
       if ((forms & MODEL_FORM) !== 0) species.meshes.bindUniform(name, source);
     }
+    const record = this.#record(this.#bindings, name);
+    if ((forms & SPRITE_FORM) !== 0) record[0] = source;
+    if ((forms & MODEL_FORM) !== 0) record[1] = source;
   }
 
   /**
    * Ends the binding of `name` in every form that declares it, or in the form `reach` names; the
-   * uniform keeps the value written last.
+   * uniform keeps the value written last, and a species added later is not bound.
    *
    * @throws what {@link setUniform} refuses of the name and the form
    */
@@ -460,6 +512,56 @@ export class ImpostorField<
       if ((forms & SPRITE_FORM) !== 0) species.sprites.unbindUniform(name);
       if ((forms & MODEL_FORM) !== 0) species.meshes.unbindUniform(name);
     }
+    const record = this.#bindings.get(name);
+    if (record === undefined) return;
+    if ((forms & SPRITE_FORM) !== 0) record[0] = undefined;
+    if ((forms & MODEL_FORM) !== 0) record[1] = undefined;
+    if (record[0] === undefined && record[1] === undefined) this.#bindings.delete(name);
+  }
+
+  /**
+   * Calls `callback` with every object, in no particular order. The callback may free, plant and write:
+   * it runs once the objects are read, and a handle freed before its turn is left out.
+   *
+   * @throws a `TypeError` for a `callback` that is no function
+   */
+  forEach(callback: (handle: ImpostorFieldHandle<Api>) => void): void {
+    this.#assertCallback(callback, FOR_EACH);
+    const {handles, count} = this.#cache;
+    this.#visit(handles.slice(0, count) as Planted[], callback);
+  }
+
+  /**
+   * Calls `callback` with every object whose foot lies in the circle of `radius` about `x`, `z` — in the
+   * space of the field —, reading only the chunks the circle touches, over all species. Freedom of the
+   * callback as in {@link forEach}.
+   *
+   * @throws a `RangeError` for an `x` or a `z` that is no finite number and a `radius` that is no
+   *   finite number above 0, a `TypeError` for a `callback` that is no function
+   */
+  forEachWithin(x: number, z: number, radius: number, callback: (handle: ImpostorFieldHandle<Api>) => void): void {
+    assertFinite(x, WITHIN, 'x');
+    assertFinite(z, WITHIN, 'z');
+    assertPositiveFinite(radius, WITHIN, 'radius');
+    this.#assertCallback(callback, WITHIN);
+    const found: Planted[] = [];
+    const collect = (sprite: object) => {
+      const handle = this.#bySprite.get(sprite);
+      if (handle !== undefined) found.push(handle);
+    };
+    const list = this.#speciesList;
+    for (let i = 0; i < list.length; i++) list[i]!.sprites.forEachWithin(x, z, radius, collect);
+    this.#visit(found, callback);
+  }
+
+  /**
+   * Calls `callback` with every object drawn as a model now. Freedom of the callback as in {@link forEach}.
+   *
+   * @throws a `TypeError` for a `callback` that is no function
+   */
+  forEachNear(callback: (handle: ImpostorFieldHandle<Api>) => void): void {
+    this.#assertCallback(callback, FOR_EACH_NEAR);
+    this.#visit(this.#near.slice(), callback);
   }
 
   /**
@@ -534,6 +636,7 @@ export class ImpostorField<
     if (planted![instanceKey] !== undefined) this.#leave(planted!);
     species.sprites.freeInstance(planted![spriteKey]);
     planted!.alive = false;
+    this.#freed.push(planted!);
     this.#release(planted!);
   }
 
@@ -549,6 +652,7 @@ export class ImpostorField<
     this.#near.length = 0;
     for (const species of this.#speciesList) {
       species.sprites.clear();
+      species.wrote = false;
       species.bound.makeEmpty();
       for (const mesh of species.meshes.meshes) mesh.geometry.boundingSphere?.makeEmpty();
     }
@@ -557,14 +661,17 @@ export class ImpostorField<
     const {handles} = cache;
     for (let i = 0; i < cache.count; i++) {
       handles[i]!.alive = false;
+      this.#freed.push(handles[i]!);
       handles[i] = undefined;
     }
     cache.count = 0;
+    this.#bySprite.clear();
     this.#pick.near.fill(0);
     this.#pick.invalidate();
     // every handle is freed: the list lets go of them
     this.#written.fill(undefined, 0, this.#writtenCount);
     this.#writtenCount = 0;
+    this.#wrote = false;
     return this;
   }
 
@@ -574,13 +681,14 @@ export class ImpostorField<
    * objects — again only once the camera moved 5 % of the shortest near distance, or after a plant, a
    * free, a move, a hide or a changed reach —, hands over between sprite and model, sets the sphere of
    * every part around the near objects of its species, then updates every sprite field and every
-   * model, each uploading what was marked. Once disposed it does nothing.
+   * model, each uploading what was marked, and emits `OnFieldChange` if anything changed since the last
+   * call. Once disposed it does nothing.
    *
    * @param renderer the height of its drawing buffer works the reach out of `texelZoom`; a field of a
    *   fixed `reach` does without it
    * @throws a `TypeError` with `texelZoom` for a camera that is no `PerspectiveCamera` and for a missing
-   *   renderer, before anything is read; what the `update()` of a sprite field or a model throws, once
-   *   every other ran — several as an `AggregateError`
+   *   renderer, before anything is read; what the `update()` of a sprite field or a model and a listener
+   *   of `OnFieldChange` throw, once every other ran — several as an `AggregateError`
    */
   update(camera: Camera, renderer?: {getDrawingBufferSize(target: Vector2): Vector2}): void {
     if (this.#disposed) return;
@@ -592,7 +700,11 @@ export class ImpostorField<
       written[i] = undefined;
       handle[writtenKey] = false;
       // a handle freed since its write has left the cache
-      if (handle.alive) this.#reread(handle);
+      if (handle.alive) {
+        this.#reread(handle);
+        handle[speciesKey].wrote = true;
+        this.#wrote = true;
+      }
     }
     this.#writtenCount = 0;
 
@@ -619,6 +731,13 @@ export class ImpostorField<
       }
       try {
         species.meshes.update();
+      } catch (error) {
+        (errors ??= []).push(error);
+      }
+    }
+    if (this.#planted.length + this.#freed.length + this.#moved.length + this.#hidden.length > 0 || this.#wrote) {
+      try {
+        this.#report();
       } catch (error) {
         (errors ??= []).push(error);
       }
@@ -666,6 +785,39 @@ export class ImpostorField<
       if (only !== undefined && species !== only) continue;
       if ((forms & SPRITE_FORM) !== 0) species.sprites.setUniform(name, x, a as number, b as number, c as number);
       if ((forms & MODEL_FORM) !== 0) species.meshes.setUniform(name, x, a as number, b as number, c as number);
+    }
+    if (only === undefined) this.#recordValue(name, forms, x, a as number, b as number, c as number);
+  }
+
+  // the record of `name` for the forms of a call, which a species added later replays
+  #record<T>(records: Map<string, PerForm<T>>, name: string): PerForm<T> {
+    let record = records.get(name);
+    if (record === undefined) records.set(name, (record = [undefined, undefined]));
+    return record;
+  }
+
+  // the numbers of a call, overwritten in place: setUniform() runs every frame
+  #recordValue(name: string, forms: number, x: number, y?: number, z?: number, w?: number): void {
+    const record = this.#record(this.#uniformValues, name);
+    for (let form = 0; form < 2; form++) {
+      if ((forms & (SPRITE_FORM << form)) === 0) continue;
+      const kept = (record[form] ??= [x]);
+      kept[0] = x;
+      kept[1] = y;
+      kept[2] = z;
+      kept[3] = w;
+    }
+  }
+
+  // what the field wrote and bound so far, into the sprite field and the model of a new species
+  #replay(sprites: SpriteField<object>, meshes: FeatureMeshes<object>): void {
+    for (const [name, [sprite, model]] of this.#uniformValues) {
+      if (sprite !== undefined) sprites.setUniform(name, ...(sprite as [number]));
+      if (model !== undefined) meshes.setUniform(name, ...(model as [number]));
+    }
+    for (const [name, [sprite, model]] of this.#bindings) {
+      if (sprite !== undefined) sprites.bindUniform(name, sprite);
+      if (model !== undefined) meshes.bindUniform(name, model);
     }
   }
 
@@ -730,6 +882,8 @@ export class ImpostorField<
     const index = cache.count++;
     handle[indexKey] = index;
     cache.handles[index] = handle;
+    this.#bySprite.set(sprite, handle);
+    this.#planted.push(handle);
     cache.species[index] = species.index;
     cache.reach[index] = species.reach;
     this.#place(handle);
@@ -808,16 +962,16 @@ export class ImpostorField<
     const sprite = handle[spriteKey];
     const index = handle[indexKey];
     const cache = this.#cache;
-    if (
-      sprite.x === cache.x[index] &&
-      sprite.y === cache.y[index] &&
-      sprite.z === cache.z[index] &&
-      sprite.yaw === cache.yaw[index] &&
-      sprite.scale === cache.scale[index] &&
-      sprite.visible === cache.visible[index]
-    ) {
-      return;
-    }
+    const moved =
+      sprite.x !== cache.x[index] ||
+      sprite.y !== cache.y[index] ||
+      sprite.z !== cache.z[index] ||
+      sprite.yaw !== cache.yaw[index] ||
+      sprite.scale !== cache.scale[index];
+    const shown = sprite.visible !== cache.visible[index];
+    if (!moved && !shown) return;
+    if (moved) this.#moved.push(handle);
+    if (shown) this.#hidden.push(handle);
     this.#place(handle);
     this.#pick.invalidate();
     if (handle[instanceKey] !== undefined) this.#boundsDirty = true;
@@ -852,6 +1006,7 @@ export class ImpostorField<
   #release(handle: Planted): void {
     const index = handle[indexKey];
     const cache = this.#cache;
+    this.#bySprite.delete(handle[spriteKey]);
     const last = cache.remove(index);
     if (index !== last) cache.handles[index]![indexKey] = index;
     this.#pick.moveIndex(last, index);
@@ -951,6 +1106,44 @@ export class ImpostorField<
       for (let j = 0; j < parts.length; j++) parts[j]!.geometry.boundingSphere!.copy(bound);
     }
     this.#boundsDirty = false;
+  }
+
+  #assertCallback(callback: unknown, where: string): void {
+    if (typeof callback !== 'function')
+      throw new TypeError(`${where}: callback must be a function, got ${describeValue(callback)}`);
+  }
+
+  // the handles of a list read before, left out once freed: a callback may free any of them
+  #visit(list: Planted[], callback: (handle: ImpostorFieldHandle<Api>) => void): void {
+    for (let i = 0; i < list.length; i++) {
+      if (list[i]!.alive) callback(list[i] as unknown as ImpostorFieldHandle<Api>);
+    }
+  }
+
+  // emits what changed since the last update(), the lists handed over: a frame without a change builds none
+  #report(): void {
+    const written = new Set<string>();
+    for (const species of this.#speciesList) {
+      if (!species.wrote) continue;
+      species.wrote = false;
+      written.add(species.view.name);
+    }
+    this.#wrote = false;
+    // a handle freed since is reported freed alone
+    const alive = ({alive}: Planted) => alive;
+    const change = {
+      field: this,
+      planted: this.#planted.filter(alive),
+      freed: this.#freed,
+      moved: this.#moved.filter(alive),
+      hidden: this.#hidden.filter(alive),
+      written,
+    } as unknown as ImpostorFieldChange<Api>;
+    this.#planted = [];
+    this.#freed = [];
+    this.#moved = [];
+    this.#hidden = [];
+    emitStrict(this, OnFieldChange, change);
   }
 
   // every write through a handle: a near object's model takes it at once, and update() reads the object once

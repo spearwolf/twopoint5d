@@ -154,13 +154,16 @@ describe('impostorFieldKinds', () => {
   });
 
   test('uniform names per form', () => {
-    const {spriteUniforms, meshUniforms} = impostorFieldKinds([wave({weight: 'height'})], undefined);
+    const {spriteUniforms, spriteKindUniforms, meshUniforms} = impostorFieldKinds([wave({weight: 'height'})], undefined);
 
     expect(spriteUniforms.has('waveHeight')).toBe(true);
     expect(meshUniforms.has('waveHeight')).toBe(true);
     expect(spriteUniforms.has('impostorSun')).toBe(true);
     expect(meshUniforms.has('impostorSun')).toBe(false);
     expect(spriteUniforms.has('shadowLight')).toBe(true);
+    expect(spriteKindUniforms.has('impostorSun')).toBe(true);
+    expect(spriteKindUniforms.has('waveHeight')).toBe(true);
+    expect(spriteKindUniforms.has('shadowLight')).toBe(false);
     expect(meshUniforms.has('shadowLight')).toBe(false);
   });
 

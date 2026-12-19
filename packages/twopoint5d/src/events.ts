@@ -2,6 +2,7 @@ import type {Camera, Scene} from 'three/webgpu';
 import type {PanControl2D} from './controls/PanControl2D.js';
 import type {Display} from './display/Display.js';
 import type {DisplayEventProps, DisplayFullscreenChangeProps} from './display/types.js';
+import type {ImpostorFieldChange} from './fields/ImpostorField.js';
 import type {PickRegistry} from './picking/PickRegistry.js';
 import type {Canvas2DStage} from './stage/Canvas2DStage.js';
 import type {IProjection} from './stage/IProjection.js';
@@ -21,6 +22,12 @@ import type {StageTransition} from './stage/StageTransition.js';
 // `On`: `IDisplayResize` for `OnDisplayResize`
 
 // ------------------------------------------------------------
+
+export const OnFieldChange = 'fieldChange';
+
+export interface IFieldChange {
+  [OnFieldChange](change: ImpostorFieldChange): void;
+}
 
 export const OnDisplayResize = 'displayResize';
 export const OnDisplayRenderFrame = 'displayRenderFrame';

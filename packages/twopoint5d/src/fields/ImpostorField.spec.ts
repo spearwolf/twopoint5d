@@ -13,15 +13,17 @@ import {
   Vector3,
   type Vector4,
 } from 'three/webgpu';
+import {on} from '@spearwolf/eventize';
 import {afterEach, describe, expect, expectTypeOf, test, vi} from 'vitest';
 
+import {OnFieldChange} from '../events.js';
 import {FeatureMeshes} from '../meshes/FeatureMeshes.js';
 import {Dissolve} from '../sprites/features/Dissolve.js';
 import {Tint} from '../sprites/features/Tint.js';
 import {wave} from '../sprites/features/Wave.js';
 import {Yaw} from '../sprites/features/Yaw.js';
 import {ImpostorSheet} from '../sprites/impostor/ImpostorSheet.js';
-import {ImpostorField, type ImpostorFieldHandle} from './ImpostorField.js';
+import {ImpostorField, type ImpostorFieldChange, type ImpostorFieldHandle} from './ImpostorField.js';
 import {impostorFieldKinds} from './impostorFieldKinds.js';
 import {SpriteField} from './SpriteField.js';
 
@@ -895,6 +897,232 @@ describe('ImpostorField', () => {
       const spriteWords = errorOf(() => spriteFieldsOf(field)[0]!.setUniform('waveAmplitude', 'x' as unknown as number));
       expect(errorOf(() => field.setUniform('waveAmplitude', 'x' as unknown as number)).message).toBe(spriteWords.message);
       expect(spriteValues(field, 'waveAmplitude')[0]).toBe(1);
+    });
+
+    test('what the field wrote and bound replays on a species added later; a species view is not recorded', () => {
+      const field = waving();
+      field.setUniform('waveAmplitude', 0.4);
+      field.setUniform('dissolveScale', 2.4, {form: 'sprite'});
+      field.species('oak').setUniform('waveHeight', 8.7);
+      field.bindUniform('dissolveEdgeColor', constant);
+      field.addSpecies('elm', {sheet: makeSheet(), parts: makeParts()});
+      field.plant('elm', [{x: 0, y: 0, z: 0}]);
+      field.update(camera);
+
+      for (const value of spriteValues(field, 'waveAmplitude', 2)) expect(value).toBeCloseTo(0.4);
+      expect(modelValue(field, 'waveAmplitude', 2)).toBeCloseTo(0.4);
+      for (const value of spriteValues(field, 'dissolveScale', 2)) expect(value).toBeCloseTo(2.4);
+      expect(modelValue(field, 'dissolveScale', 2)).toBe(4);
+      expect(modelValue(field, 'waveHeight', 2)).toBe(1);
+      expect(triple(modelValue(field, 'dissolveEdgeColor', 2))).toEqual([1, 2, 3]);
+      for (const value of spriteValues(field, 'dissolveEdgeColor', 2)) expect(triple(value)).toEqual([1, 2, 3]);
+    });
+
+    test('unbindUniform() takes the binding out of the record', () => {
+      const field = waving();
+      field.bindUniform('dissolveEdgeColor', constant);
+      field.unbindUniform('dissolveEdgeColor', {form: 'model'});
+      field.addSpecies('elm', {sheet: makeSheet(), parts: makeParts()});
+      field.update(camera);
+
+      expect(triple(modelValue(field, 'dissolveEdgeColor', 2))).not.toEqual([1, 2, 3]);
+      for (const value of spriteValues(field, 'dissolveEdgeColor', 2)) expect(triple(value)).toEqual([1, 2, 3]);
+    });
+  });
+
+  describe('reading the objects', () => {
+    const forest = () => {
+      const {field} = oakField();
+      field.addSpecies('fir', {sheet: makeSheet(), parts: makeParts()});
+      const oaks = field.plant('oak', [
+        {x: 0, y: 0, z: 0},
+        {x: 10, y: 0, z: 0},
+        {x: 200, y: 0, z: 0},
+      ]);
+      const firs = field.plant('fir', [{x: 3, y: 0, z: 0}]);
+      return {field, oaks, firs};
+    };
+    const collect = (visit: (callback: (handle: ImpostorFieldHandle) => void) => void) => {
+      const found: ImpostorFieldHandle[] = [];
+      visit((handle) => found.push(handle));
+      return found;
+    };
+
+    test('forEach() visits every object once', () => {
+      const {field, oaks, firs} = forest();
+      const found = collect((callback) => field.forEach(callback));
+
+      expect(found).toHaveLength(4);
+      expect(new Set(found)).toEqual(new Set([...oaks, ...firs]));
+    });
+
+    test('forEachWithin() finds the objects in the circle over species', () => {
+      const {field, oaks, firs} = forest();
+      const found = collect((callback) => field.forEachWithin(2, 0, 5, callback));
+
+      expect(new Set(found)).toEqual(new Set([oaks[0], firs[0]]));
+      expect(found.map(({species}) => species).sort()).toEqual(['fir', 'oak']);
+    });
+
+    test('forEachNear() visits the models', () => {
+      const {field, oaks} = forest();
+      field.update(cameraAt(200, 3, 14));
+
+      expect(collect((callback) => field.forEachNear(callback))).toEqual([oaks[2]]);
+    });
+
+    test('a callback may free: the handles it frees before their turn are left out', () => {
+      const {field, oaks, firs} = forest();
+      const seen: unknown[] = [];
+      field.forEach((handle) => {
+        seen.push(handle);
+        for (const other of [...oaks, ...firs]) if (other !== handle) field.freeInstance(other);
+      });
+      expect(seen).toHaveLength(1);
+
+      field.update(cameraAt(0, 3, 14));
+      const near: unknown[] = [];
+      field.forEachNear((handle) => {
+        near.push(handle);
+        field.freeInstance(handle);
+      });
+      expect(near.length).toBeLessThanOrEqual(1);
+      expect(field.forEachNear(() => undefined)).toBeUndefined();
+    });
+
+    test('a freed object is read no more', () => {
+      const {field, oaks} = forest();
+      field.freeInstance(oaks[0]!);
+
+      expect(collect((callback) => field.forEach(callback))).not.toContain(oaks[0]);
+      expect(collect((callback) => field.forEachWithin(0, 0, 5, callback))).toHaveLength(1);
+    });
+
+    test('the refusals of SpriteField#forEachWithin(), under the name of the field', () => {
+      const {field} = forest();
+      const none = () => undefined;
+      expect(() => field.forEachWithin(Number.NaN, 0, 1, none)).toThrow(
+        'ImpostorField#forEachWithin(): x must be a finite number',
+      );
+      expect(() => field.forEachWithin(0, 0, 0, none)).toThrow('ImpostorField#forEachWithin(): radius');
+      expect(() => field.forEachWithin(0, 0, 1, 'f' as never)).toThrow(
+        new TypeError('ImpostorField#forEachWithin(): callback must be a function, got "f"'),
+      );
+      expect(() => field.forEach(1 as never)).toThrow(
+        new TypeError('ImpostorField#forEach(): callback must be a function, got 1'),
+      );
+      expect(() => field.forEachNear(1 as never)).toThrow(
+        new TypeError('ImpostorField#forEachNear(): callback must be a function, got 1'),
+      );
+    });
+  });
+
+  describe('OnFieldChange', () => {
+    const listening = (field: ImpostorField<never>) => {
+      const changes: ImpostorFieldChange[] = [];
+      on(field, OnFieldChange, (change: ImpostorFieldChange) => changes.push(change));
+      return changes;
+    };
+
+    test('comes once per update with what changed', () => {
+      const {field} = oakField();
+      field.addSpecies('fir', {sheet: makeSheet(), parts: makeParts()});
+      const changes = listening(field);
+      const oaks = field.plant('oak', [
+        {x: 0, y: 0, z: 0},
+        {x: 10, y: 0, z: 0},
+        {x: 20, y: 0, z: 0},
+      ]);
+      const [fir] = field.plant('fir', [{x: 5, y: 0, z: 0}]);
+      field.update(camera);
+      changes.length = 0;
+
+      field.freeInstance(oaks[0]!);
+      oaks[1]!.setPosition(11, 0, 1);
+      oaks[2]!.visible = 0;
+      fir!.dissolve = 0.5;
+      const [planted] = field.plant('oak', [{x: 30, y: 0, z: 0}]);
+      field.update(camera);
+
+      expect(changes).toHaveLength(1);
+      const [change] = changes;
+      expect(change!.field).toBe(field);
+      expect(change!.planted).toEqual([planted]);
+      expect(change!.freed).toEqual([oaks[0]]);
+      expect(change!.moved).toEqual([oaks[1]]);
+      expect(change!.hidden).toEqual([oaks[2]]);
+      expect([...change!.written].sort()).toEqual(['fir', 'oak']);
+    });
+
+    test('written names the species whose handles wrote another value', () => {
+      const {field} = oakField();
+      field.addSpecies('fir', {sheet: makeSheet(), parts: makeParts()});
+      const [oak] = field.plant('oak', [{x: 0, y: 0, z: 0}]);
+      field.plant('fir', [{x: 5, y: 0, z: 0}]);
+      field.update(camera);
+      const changes = listening(field);
+
+      oak!.dissolve = 0.5;
+      field.update(camera);
+
+      expect(changes).toHaveLength(1);
+      expect([...changes[0]!.written]).toEqual(['oak']);
+      expect(changes[0]!.moved).toEqual([]);
+    });
+
+    test('no change, no event', () => {
+      const {field} = oakField();
+      const [handle] = field.plant('oak', [{x: 0, y: 0, z: 0}]);
+      field.update(camera);
+      const changes = listening(field);
+
+      field.update(camera);
+      handle!.x = handle!.x;
+      field.update(camera);
+
+      expect(changes).toHaveLength(1);
+      expect(changes[0]!.moved).toEqual([]);
+      field.update(camera);
+      expect(changes).toHaveLength(1);
+    });
+
+    test('a plant freed before update() is reported freed only', () => {
+      const {field} = oakField();
+      const changes = listening(field);
+      const [handle] = field.plant('oak', [{x: 0, y: 0, z: 0}]);
+      handle!.setPosition(1, 0, 0);
+      field.freeInstance(handle!);
+      field.update(camera);
+
+      expect(changes).toHaveLength(1);
+      expect(changes[0]!.planted).toEqual([]);
+      expect(changes[0]!.moved).toEqual([]);
+      expect(changes[0]!.freed).toEqual([handle]);
+    });
+
+    test('clear() reports every object freed', () => {
+      const {field} = oakField();
+      const handles = field.plant('oak', [
+        {x: 0, y: 0, z: 0},
+        {x: 4, y: 0, z: 0},
+      ]);
+      field.update(camera);
+      const changes = listening(field);
+      field.clear();
+      field.update(camera);
+
+      expect(changes[0]!.freed).toEqual(handles);
+    });
+
+    test('a listener that throws comes out of update() after the uploads', () => {
+      const {field} = oakField();
+      on(field, OnFieldChange, () => {
+        throw new Error('listener');
+      });
+      field.plant('oak', [{x: 0, y: 0, z: 0}]);
+
+      expect(() => field.update(camera)).toThrow('listener');
+      expect(spriteFieldsOf(field)[0]!.chunks[0]!.spritePool!.usedCount).toBe(1);
     });
   });
 
