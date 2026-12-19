@@ -110,6 +110,8 @@
 /docs/sprites/#animated-frames
 /docs/sprites/#aseprite-sheets
 /docs/sprites/#axis-billboards
+/docs/sprites/#dissolve
+/docs/sprites/#features-on-models-of-your-own-featuremeshes
 /docs/sprites/#featuresprites
 /docs/sprites/#frames-out-of-a-table-tableframe
 /docs/sprites/#frames-out-of-an-atlas
@@ -117,6 +119,7 @@
 /docs/sprites/#impostors-a-3d-object-as-a-sprite
 /docs/sprites/#picking-which-sprite-is-under-the-pointer
 /docs/sprites/#uploads-static-and-dynamic-attributes
+/docs/sprites/#waves-sway-and-scroller
 /docs/stage-art/#a-click-on-a-layer
 /docs/stage-art/#a-painted-scene-made-deep
 /docs/stage-art/#a-scene-out-of-an-aseprite-file

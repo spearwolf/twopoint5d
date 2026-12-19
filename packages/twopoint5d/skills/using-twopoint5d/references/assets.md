@@ -171,16 +171,23 @@ A 3D model in glTF or GLB format.
 - **Read by:** the `GLTFLoader` of three.js (`three/addons/loaders/GLTFLoader.js`), as the guide
   loads it. Its scene goes into `stage.scene`, its cameras into `CameraProjection`
   ([a 3D scene through the cameras of a .glb](https://twopoint5d.dev/docs/stages/#a-3d-scene-through-the-cameras-of-a-glb)).
-  One object of it, drawn thousands of times, goes through `bakeImpostor()`
-  ([impostors](https://twopoint5d.dev/docs/sprites/#impostors-a-3d-object-as-a-sprite)).
+  One object of it, drawn many times as the model itself, goes into `FeatureMeshes` as its `parts`
+  ([features on models of your own](https://twopoint5d.dev/docs/sprites/#features-on-models-of-your-own-featuremeshes));
+  drawn thousands of times far off, through `bakeImpostor()`
+  ([impostors](https://twopoint5d.dev/docs/sprites/#impostors-a-3d-object-as-a-sprite)) — near models and far
+  impostors share their position, yaw and scale.
 - **Taken by:** [looking through a camera](https://twopoint5d.dev/atlas/stages/camera-projection/),
   [the camera rig](https://twopoint5d.dev/atlas/camera/camera-rig/) (a move to the next viewpoint),
   [camera tracks](https://twopoint5d.dev/atlas/camera/camera-track/) (a camera animated in Blender,
-  scrubbed by a scroll), [impostors](https://twopoint5d.dev/atlas/sprites/impostors/) (a tree, a rock:
-  one object as thousands of sprites).
+  scrubbed by a scroll), [feature meshes](https://twopoint5d.dev/atlas/sprites/feature-meshes/) (trees,
+  rocks, crates: one model many times, swaying, fading, flashing, dissolving with the sprite features),
+  [impostors](https://twopoint5d.dev/atlas/sprites/impostors/) (a tree, a rock: one object as thousands of
+  sprites).
 - **Ask:** which of its cameras are the viewpoints, which animations move a camera, and the aspect
   they were authored for. For an impostor: which node is the object, whether its origin lies at its
-  foot, and how close the camera comes — nearer than 6 of its radii it is the place of the mesh.
+  foot, and how close the camera comes — nearer than 6 of its radii it is the place of the mesh. For
+  `FeatureMeshes`: the same node and foot, how many copies at most (`capacity` is fixed), and whether
+  the model is skinned or has morph targets — both are refused, every copy would stand in the base pose.
 
 ## Bitmap font
 

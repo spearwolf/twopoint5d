@@ -1,9 +1,9 @@
 # Recipes: what to combine for a build
 
-One section per build of the catalog (`catalog/kinds.yaml`, "I build …" in `CAPABILITIES.md`). Each
-lists the entries to combine **in the order they are set up**, with their atlas pages, and the code
-of one guide section that shows the core of it. The code is copied from the guides and compiles
-against the version this skill ships with.
+One section per build of the catalog (`catalog/kinds.yaml`, "I build …" in `CAPABILITIES.md`), and a
+last one for models of your own, which any build may draw. Each lists the entries to combine **in the
+order they are set up**, with their atlas pages, and the code of one guide section that shows the core
+of it. The code is taken from the guides and compiles against the version this skill ships with.
 
 Most recipes start from the same frame — a `Display`, a `StageRenderer` handed that display (a
 `StageDirector` where layers change), a `Stage2D` with a projection, a `TextureStore` for the art
@@ -582,4 +582,84 @@ document.querySelector('#next-room')!.addEventListener('click', () => {
 await display.start();
 
 export {director, display, stage};
+```
+
+## Your own 3D models with the sprite features
+
+`FeatureSprites` draws your pictures, `FeatureMeshes` draws your models — with the same features. Many
+copies of one model of your own — a forest of `.glb` trees, a field of rocks, the crates and lanterns
+of a 2.5D scene, the near trees of an impostor forest — each placed, turned, sized, swaying, fading,
+flashing or dissolving on its own, one draw call per part of the model however many copies.
+
+1. [Feature meshes](https://twopoint5d.dev/atlas/sprites/feature-meshes/) — `defineMeshKind({features})` lists the features without a base, and `new FeatureMeshes(kind, {parts, capacity})` draws them on the parts: an `Object3D` out of a `.glb`, every visible `Mesh` under it a part, or a list of `{geometry, material}`. `InstancePosition` is required; `Yaw` and `InstanceScale` turn and size every copy. The materials stay yours and light the model.
+2. [Waves](https://twopoint5d.dev/atlas/sprite-features/waves/) — `wave({weight: 'height', axis: 'wind'})`: a tree sways by its height above its foot, a breeze or a storm by `waveAmplitude`, the wind turned by `windDirection`. `'top'` is the top of an image, and a mesh kind refuses it.
+3. [Fade and flash](https://twopoint5d.dev/atlas/sprite-features/fade-and-flash/) and [tint](https://twopoint5d.dev/atlas/sprite-features/tint/) — they act on the lit colour, so a flash whitens a crate on its shady side too; a fade between 0 and 1 blends only where the source material is `transparent: true`.
+4. [Dissolve](https://twopoint5d.dev/atlas/sprite-features/dissolve/) — a copy grows in or burns away through a noise, on an opaque material as well; `dissolve` 1 is gone, 0 whole.
+5. [Showing and hiding](https://twopoint5d.dev/atlas/sprite-features/visibility/) — `instance.visible = 0` hides one copy and keeps its place in the pool.
+6. [Impostors](https://twopoint5d.dev/atlas/sprites/impostors/) — the far copies of the same object as sprites, thousands in one call. `InstancePosition`, `Yaw` and the `scale` of both read the same attribute names, so the hand-over writes the same `setPosition()`, `yaw` and `scale` into the model and into the sprite, and hides the form that leaves with `visible = 0`.
+7. [Writing a feature](https://twopoint5d.dev/atlas/sprite-features/writing-a-feature/) — a feature of your own that fills only the `mesh` and `color` slots runs on a sprite kind and a mesh kind alike: list it in both, and the effect is written once.
+
+- The foot of the model lies at `(0, 0, 0)` of its root: a copy stands on its position. `yaw` is the only turn, about +Y.
+- `capacity` is fixed; a full pool answers `undefined` from `createInstance()`. Call `update()` once per frame — it uploads what the copies wrote, for every part.
+- The copies are placed in the shader: frustum culling is off on every part, and neither picking nor a raycaster hits a copy.
+- Not for one model alone (a plain `Mesh` of three.js), nor for skinned characters or morph targets, which the constructor refuses.
+
+Guide: [features on models of your own](https://twopoint5d.dev/docs/sprites/#features-on-models-of-your-own-featuremeshes), [waves](https://twopoint5d.dev/docs/sprites/#waves-sway-and-scroller), [dissolve](https://twopoint5d.dev/docs/sprites/#dissolve).
+
+```ts check
+import {defineMeshKind, Dissolve, FeatureMeshes, InstancePosition, InstanceScale, type MeshInstanceOf, Visible, wave, Yaw} from '@spearwolf/twopoint5d';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {Color, DirectionalLight, HemisphereLight, PerspectiveCamera, Scene, WebGPURenderer} from 'three/webgpu';
+
+const renderer = new WebGPURenderer({canvas: document.querySelector('canvas')!, antialias: true});
+await renderer.init();
+const scene = new Scene();
+scene.background = new Color('#cfe3d0');
+const camera = new PerspectiveCamera(45, 16 / 9, 0.5, 500);
+camera.position.set(0, 25, 80);
+camera.lookAt(0, 0, 0);
+scene.add(new HemisphereLight('#fff6e0', '#4a5a3a', 1.5));
+const sun = new DirectionalLight('#ffe2b0', 2.5);
+sun.position.set(-20, 30, 10);
+scene.add(sun);
+
+// placed, turned, sized, hidden, swaying by the height, grown in through a noise
+const Tree = defineMeshKind({
+  features: [InstancePosition, Yaw, InstanceScale, Visible, wave({weight: 'height', axis: 'wind'}), Dissolve],
+});
+
+const gltf = await new GLTFLoader().loadAsync('/assets/trees.glb');
+const forest = new FeatureMeshes(Tree, {
+  parts: gltf.scene.getObjectByName('oak')!, // every visible Mesh under it is a part: one draw call each
+  capacity: 2000,
+  uniforms: {waveHeight: 6, waveFrequency: 1 / 12, waveSpeed: 1 / 4}, // 6: the height of the oak
+});
+scene.add(forest);
+
+const trees: MeshInstanceOf<typeof Tree>[] = [];
+for (let i = 0; i < 2000; i++) {
+  const angle = Math.random() * Math.PI * 2;
+  const distance = 60 * Math.sqrt(Math.random()); // evenly over a disc
+  const tree = forest.createInstance()!;
+  tree.setPosition(Math.sin(angle) * distance, 0, Math.cos(angle) * distance); // the foot of the oak
+  tree.yaw = Math.random() * Math.PI * 2;
+  tree.scale = 0.7 + Math.random() * 0.6;
+  trees.push(tree);
+}
+
+renderer.setAnimationLoop((now) => {
+  const seconds = now / 1000;
+  if (seconds < 3) {
+    trees.forEach((tree, i) => {
+      // tree i starts i / 2000 seconds in and grows in over two: dissolve from 1 to 0
+      tree.dissolve = Math.min(Math.max(1 - (seconds - i / 2000) / 2, 0), 1);
+    });
+  }
+  // a breeze of 0.1 units, a gust every 20 seconds that swells to a storm
+  const gust = Math.max(0, Math.sin((seconds / 20) * Math.PI)) ** 4;
+  forest.setUniform('waveAmplitude', 0.1 + 1.1 * gust);
+  forest.setUniform('time', seconds);
+  forest.update(); // uploads what the trees wrote, for every part
+  renderer.render(scene, camera);
+});
 ```

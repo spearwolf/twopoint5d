@@ -1,13 +1,14 @@
 # Proposal: feature meshes — the sprite features on models of one's own
 
-Status: **phase A, B, C, D implemented** — see the guide parts
+Status: **phase A, B, C, D, E implemented** — see the guide parts
 ["Features on models of your own: `FeatureMeshes`"](../sprites.md#features-on-models-of-your-own-featuremeshes),
 ["Waves: sway and scroller"](../sprites.md#waves-sway-and-scroller) and
 ["Dissolve"](../sprites.md#dissolve) in `docs/sprites.md`; held by the specs in `src/meshes/`,
 `src/sprites/features/InstanceScale.spec.ts`, `Wave.spec.ts` and `Dissolve.spec.ts` and by the browser test
 [`meshes-features.test.js`](../../../twopoint5d-testing/test/meshes-features.test.js). Phase C: the `Grove.ts` of `palm-grove` draws its near palms as one `FeatureMeshes` per growth.
 Phase D: the lookbook demo `gale-wood` (§8), its assets and their generators, measured in §8.5.
-Open: phase E, the agent package (§7).
+Phase E: the recipe "Your own 3D models with the sprite features" of the skill `using-twopoint5d` (§10).
+Open: the briefing eval of §10, the maintainer's call.
 
 Where the build left the first draft, each stated now in the section named:
 
@@ -366,6 +367,12 @@ page.
 
 Phase D was measured on 2026-12-19: the draws of `gale-wood` hold when its grass is doubled and grow
 only with the chunks in view when its trees are; the numbers stand in §8.5.
+
+Phase E was written on 2026-12-19: the capability map lists `FeatureMeshes` under "glTF model", "2.5D
+strategy game" and "Website visual" through its catalog entry since phase A; the skill gained the
+recipe "Your own 3D models with the sprite features", a row of `SKILL.md`'s table for the hand-rolled
+`InstancedMesh`, a line among its combinations, and `FeatureMeshes` in the glTF section of
+`references/assets.md`.
 
 Every phase carries its own guide text and catalog entry; none waits for E. The guide and catalog
 grow in the same commit as the feature they describe.

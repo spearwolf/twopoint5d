@@ -33,6 +33,11 @@ combinesWith:
     why: "A reed, a tree or a banner of your own model sways by `wave({weight: 'height'})`, weighed by the height above its foot — `'top'` is the top of an image and a mesh kind refuses it."
   - id: tint
     why: "A tint colours a model on top of its vertex colours: the `color` of `Tint` and the vertex colours of a `.glb` both stay on the geometry."
+handRolled:
+  - pattern: '\bnew\s+InstancedMesh\b'
+    says: instanced models of your own
+    hit: 'const trees = new InstancedMesh(geometry, material, 2000);'
+    miss: 'const tree = new Mesh(geometry, material);'
 ---
 
 `FeatureSprites` draws your pictures, `FeatureMeshes` draws your models — with the same features. A
