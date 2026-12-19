@@ -3637,8 +3637,8 @@ no value; two uniforms of the library's features take another value per form or 
 
   ```ts
   const perUnit = 3; // noise cells per unit of the model
-  forest.setUniform('dissolveScale', perUnit, {form: 'model'});
-  forest.species('oak').setUniform('dissolveScale', perUnit * 2 * oakSheet.radius, {form: 'sprite'});
+  grove.setUniform('dissolveScale', perUnit, {form: 'model'});
+  grove.species('tall').setUniform('dissolveScale', perUnit * 2 * tallSheet.radius, {form: 'sprite'});
   ```
 
 - **`waveHeight` of `wave({weight: 'height'})`** is the height at which the sway is full, the same on
@@ -3726,9 +3726,13 @@ What is refused, and when:
 - `forEach()`, `forEachWithin()` and `forEachNear()`: a `callback` that is no function, with a
   `TypeError`; `forEachWithin()` also an `x` or a `z` that is no finite number and a `radius` that is no
   finite number above 0, with a `RangeError`.
-- `update()` with `texelZoom`: a camera that is no `PerspectiveCamera` and a missing renderer, with a
-  `TypeError`, before anything is read. What a sprite field, a model or a listener of `OnFieldChange`
-  throws comes out once every other ran, several as an `AggregateError`.
+- `update()`: a camera that is no three.js `Camera`, and with `texelZoom` one that is no
+  `PerspectiveCamera` and a missing renderer, with a `TypeError`, before anything is read. A `scale`
+  written through a handle that is no finite number of 0 or more — the handle writes its sprite
+  unchecked — with a `RangeError` once the frame is done: the object is kept out of the pick, never a
+  model, its chunks as wide as they were, and its sprite draws what that scale makes of it, until a
+  later write gives it a scale of 0 or more. What a sprite field, a model or a listener of
+  `OnFieldChange` throws comes out once every other ran; several as an `AggregateError`.
 
 ### Who owns what in an impostor field, and what it costs
 
