@@ -36,6 +36,8 @@ guide:
   - sprites.md#a-forest-in-patches
   - sprites.md#the-limits-of-an-impostor
 combinesWith:
+  - id: impostor-field
+    why: "An `ImpostorField` takes a sheet and the model it was baked from per species, and draws the impostors in chunks and the near objects as models, without a hand-over of your own."
   - id: uniform-bindings
     why: "`bindUniform('impostorSun', lightOf(sun))` lights the impostors by the sun that lights the meshes of the scene."
   - id: visibility

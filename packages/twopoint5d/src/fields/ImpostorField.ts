@@ -7,6 +7,7 @@ import type {InstanceScale} from '../sprites/features/InstanceScale.js';
 import type {Visible} from '../sprites/features/Visible.js';
 import type {Yaw} from '../sprites/features/Yaw.js';
 import {ImpostorSheet} from '../sprites/impostor/ImpostorSheet.js';
+import {type ImpostorFieldChange, OnFieldChange} from '../events.js';
 import type {SpriteUniformSource} from '../sprites/bindings/SpriteUniformSource.js';
 import type {SpriteFeature} from '../sprites/SpriteFeature.js';
 import {assertFinite} from '../utils/assertFinite.js';
@@ -25,9 +26,6 @@ import {copyPlan, type ImpostorFieldCopy, type ImpostorFieldKinds, impostorField
 import {NearPick, reachOf} from './nearPick.js';
 import {ObjectCache} from './objectCache.js';
 import {liveSpriteOf, SpriteField, type SpriteFieldHandle} from './SpriteField.js';
-
-/** The event `ImpostorField#update()` emits, with an {@link ImpostorFieldChange}. */
-export const OnFieldChange = 'fieldChange';
 
 const WHERE = 'ImpostorField';
 const NEW = 'new ImpostorField()';
@@ -62,13 +60,13 @@ const SHOWN_FROM = 0.5;
 // a shadow up to two heights long — a sun above about 27° — stays inside the culled sphere of a chunk
 const SHADOW_EXTENT = 3;
 
-type BaseFeatures = typeof InstancePosition | typeof Yaw | typeof InstanceScale | typeof Visible;
-
 /**
- * The API of a handle of an {@link ImpostorField} whose `features` are `Features`: `setPosition()`,
+ * The API of a handle of an {@link ImpostorField} whose `features` are the list `Features`: `setPosition()`,
  * `x`, `y`, `z`, `yaw`, `scale` and `visible`, and the API of the features.
  */
-export type ImpostorFieldApiOf<Features extends SpriteFeature> = SpriteApiOf<readonly (BaseFeatures | Features)[]>;
+export type ImpostorFieldApiOf<Features extends readonly SpriteFeature[]> = SpriteApiOf<
+  readonly (typeof InstancePosition | typeof Yaw | typeof InstanceScale | typeof Visible | Features[number])[]
+>;
 
 /** Where an object of an {@link ImpostorField} stands: its foot, its turn about the up axis and its size. */
 export interface ImpostorFieldPlace {
@@ -87,32 +85,10 @@ export interface ImpostorFieldPlace {
  */
 export type ImpostorFieldHandle<Api extends object = object> = Api & {readonly alive: boolean; readonly species: string};
 
-/**
- * What changed in an {@link ImpostorField} since its last `update()`, as `OnFieldChange` reports it. A
- * handle planted and freed in between is in `freed` alone, one freed after a write in `freed` alone.
- */
-export interface ImpostorFieldChange<Api extends object = object> {
-  readonly field: ImpostorField<never, Api>;
-  /** The objects planted. */
-  readonly planted: readonly ImpostorFieldHandle<Api>[];
-  /** The objects freed, `clear()` and `dispose()` included. */
-  readonly freed: readonly ImpostorFieldHandle<Api>[];
-  /** The objects whose foot, turn or size is another. */
-  readonly moved: readonly ImpostorFieldHandle<Api>[];
-  /** The objects whose `visible` is another, either way. */
-  readonly hidden: readonly ImpostorFieldHandle<Api>[];
-  /**
-   * The names of the species with an object written to whose place and `visible` stayed as they were. An
-   * object that moved or changed `visible` is in `moved` or `hidden` alone, even if it wrote another
-   * value in the same frame: an approximation.
-   */
-  readonly written: ReadonlySet<string>;
-}
-
 /** The options of an {@link ImpostorField}. */
-export interface ImpostorFieldOptions<Features extends SpriteFeature = SpriteFeature> {
+export interface ImpostorFieldOptions<Features extends readonly SpriteFeature[] = readonly SpriteFeature[]> {
   /** Listed once, run on the sprite and on the model; refused if one cannot run on both. */
-  readonly features?: readonly Features[];
+  readonly features?: Features;
   /** The light of the impostor, in the place of `ImpostorLight`: the sprite's alone. */
   readonly spriteFeatures?: readonly SpriteFeature[];
   /** The side of a square of the ground, in units of the scene; a finite number above 0. */
@@ -148,22 +124,19 @@ export interface UniformReach {
   readonly form?: 'sprite' | 'model';
 }
 
-/** The writing of uniforms: the name, one to four numbers and the reach, which may be left out. */
-export interface UniformWriter {
+/**
+ * A species as {@link ImpostorField.species} answers it: its name, its sheet and its parts, read only,
+ * and `setUniform()`, which writes the materials of this species alone — the name, one to four numbers
+ * and the reach, which may be left out.
+ */
+export interface ImpostorFieldSpecies {
+  readonly name: string;
+  readonly sheet: ImpostorSheet;
+  readonly parts: FeatureMeshesOptions['parts'];
   setUniform(name: string, x: number, reach?: UniformReach): void;
   setUniform(name: string, x: number, y: number, reach?: UniformReach): void;
   setUniform(name: string, x: number, y: number, z: number, reach?: UniformReach): void;
   setUniform(name: string, x: number, y: number, z: number, w: number, reach?: UniformReach): void;
-}
-
-/**
- * A species as {@link ImpostorField.species} answers it: its name, its sheet and its parts, read only,
- * and `setUniform()`, which writes the materials of this species alone.
- */
-export interface ImpostorFieldSpecies extends UniformWriter {
-  readonly name: string;
-  readonly sheet: ImpostorSheet;
-  readonly parts: FeatureMeshesOptions['parts'];
 }
 
 // a handle keeps its object under symbol keys, which no name of a sprite API meets
@@ -248,15 +221,19 @@ type Planted = FieldHandle<object> & {
   [nearKey]: number;
 };
 
-// biome-ignore lint/correctness/noUnusedVariables: a merged declaration repeats the type parameters of the class
-export interface ImpostorField<Features extends SpriteFeature = never, Api extends object = ImpostorFieldApiOf<Features>>
-  extends EventizedObject {}
+export interface ImpostorField<
+  Features extends readonly SpriteFeature[] = readonly [],
+  // biome-ignore lint/correctness/noUnusedVariables: a merged declaration repeats the type parameters of the class
+  Api extends object = ImpostorFieldApiOf<Features>,
+> extends EventizedObject {}
 
 /**
  * Standing objects of one's own models, each drawn as an impostor of its species far off: a `Group`
  * that holds, per species, a `SpriteField` of the field's impostor kind over the species' sheet and a
  * `FeatureMeshes` of the field's mesh kind of `nearLimit` instances. Every object has its sprite all the
- * time, and its handle writes into it: the sprite is the truth.
+ * time, and its handle writes into it: the sprite is the truth. While an object is near, the field copies
+ * every instance attribute of the mesh kind from its sprite into its model instance, by name, at the
+ * hand-over and at every later write. An object whose `visible` lies below 0.5 is never near.
  *
  * The field owns its sprite fields, its meshes and every material it derived; a sheet, a part and a
  * material handed in stay the caller's. Call {@link update} once per frame before rendering.
@@ -265,7 +242,7 @@ export interface ImpostorField<Features extends SpriteFeature = never, Api exten
  * write to a species emits `OnFieldChange` once, after its uploads, with an {@link ImpostorFieldChange}.
  */
 export class ImpostorField<
-  Features extends SpriteFeature = never,
+  const Features extends readonly SpriteFeature[] = readonly [],
   Api extends object = ImpostorFieldApiOf<Features>,
 > extends Group {
   /** The side of a square of the ground, in units of the scene. */
@@ -415,9 +392,11 @@ export class ImpostorField<
       sprites.dispose();
       throw error;
     }
-    // nothing is drawn before an object comes near: every part is culled against a sphere that holds nothing
+    // nothing is drawn before an object comes near: every part is hidden, its sphere empty. Hidden, not
+    // culled alone: three's frustum lets an empty sphere through where the origin lies inside the view
     for (const mesh of meshes.meshes) {
       mesh.frustumCulled = true;
+      mesh.visible = false;
       mesh.geometry.boundingSphere = new Sphere();
     }
 
@@ -664,7 +643,10 @@ export class ImpostorField<
       species.sprites.clear();
       species.wrote = false;
       species.bound.makeEmpty();
-      for (const mesh of species.meshes.meshes) mesh.geometry.boundingSphere?.makeEmpty();
+      for (const mesh of species.meshes.meshes) {
+        mesh.visible = false;
+        mesh.geometry.boundingSphere?.makeEmpty();
+      }
     }
     this.#boundsDirty = false;
     const cache = this.#cache;
@@ -1141,8 +1123,8 @@ export class ImpostorField<
     return species.layouts;
   }
 
-  // the sphere of each part around the near objects of its species — empty for none —, so three culls
-  // the models of each species against the view
+  // the sphere of each part around the near objects of its species, so three culls the models of each
+  // species against the view; a species without a near object hides its parts
   #bound(): void {
     const list = this.#speciesList;
     for (let i = 0; i < list.length; i++) list[i]!.bound.makeEmpty();
@@ -1159,7 +1141,11 @@ export class ImpostorField<
     for (let i = 0; i < list.length; i++) {
       const {bound, meshes} = list[i]!;
       const parts = meshes.meshes;
-      for (let j = 0; j < parts.length; j++) parts[j]!.geometry.boundingSphere!.copy(bound);
+      const shown = !bound.isEmpty();
+      for (let j = 0; j < parts.length; j++) {
+        parts[j]!.visible = shown;
+        parts[j]!.geometry.boundingSphere!.copy(bound);
+      }
     }
     this.#boundsDirty = false;
   }

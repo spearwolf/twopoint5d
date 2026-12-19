@@ -3609,6 +3609,7 @@ without `On`: `IStageResize` for `OnStageResize`, `IDisplayRenderFrame` for `OnD
 | `Canvas2DStage` | `OnCanvas2DStageRender` | from every `render()`, before the upload: draw here |
 | `Canvas2DStage` | `OnCanvas2DStageDispose` | once, from `dispose()` |
 | `PickRegistry` | `OnPickTargetsChanged` | with the registry, after every change of its targets or occluders — see [Pointing at things](#pointing-at-things) |
+| `ImpostorField` | `OnFieldChange` | from `update()`, once, when anything changed since the last one: `{field, planted, freed, moved, hidden, written}` — see [Fields of your own models](sprites.md#reading-the-objects-and-their-changes) |
 
 `OnStageUpdateFrame` hands every frame the same props object, rewritten: copy what you need to
 keep. So does `OnStageCameraPlaced` for every placement.

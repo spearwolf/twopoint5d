@@ -25,6 +25,8 @@ guide:
   - sprites.md#binding-uniforms-to-the-scene-graph
   - sprites.md#segments-ropes-chains-lasers
 combinesWith:
+  - id: impostor-field
+    why: "An `ImpostorField` with `shadow: true` gives every chunk an `ImpostorShadowPass`, and a near object keeps throwing the shadow of its impostor while its model is drawn."
   - id: uniform-bindings
     why: "`planeOf()` and `lightOf()` write `groundPlane`, `mirrorPlane` and `shadowLight` every frame, wherever the ground, the light and the sprites move."
   - id: flat-sprites-and-billboards

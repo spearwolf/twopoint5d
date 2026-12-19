@@ -1,11 +1,13 @@
 # Proposal: sprite fields and impostor fields — standing scenery in chunks, models near, impostors far, endless
 
-Status: **phase A implemented** — see the guide part
+Status: **phases A and B implemented** — see the guide parts
 ["Fields: standing sprites in chunks: `SpriteField`"](../sprites.md#fields-standing-sprites-in-chunks-spritefield)
-in `docs/sprites.md`; held by the specs in `src/fields/` and by the browser test
-[`sprite-field.test.js`](../../../twopoint5d-testing/test/sprite-field.test.js). Phases B to G are open.
+and ["Fields of your own models: `ImpostorField`"](../sprites.md#fields-of-your-own-models-impostorfield)
+in `docs/sprites.md`; held by the specs in `src/fields/` and by the browser tests
+[`sprite-field.test.js`](../../../twopoint5d-testing/test/sprite-field.test.js) and
+[`impostor-field.test.js`](../../../twopoint5d-testing/test/impostor-field.test.js). Phases C to G are open.
 
-Where the build of phase A left the first draft, each stated now in the section named:
+Where the build of phases A and B left the first draft, each stated now in the section named:
 
 1. **With `passes` every chunk has a material of its own**: `FeatureSprites` refuses a material beside passes,
    so the field records the values of `setUniform()` and the textures of `setTexture()` and starts every chunk
@@ -37,6 +39,41 @@ Where the build of phase A left the first draft, each stated now in the section 
    write into a sprite of a chunk, past its handle, reaches the GPU only for such an attribute (§2.4).
 10. **`chunks` answers a fresh frozen array per read**, and **`plant()` on a disposed field answers `[]`** once
     its arguments are checked (§3.1).
+11. **Writes while near are a copy**: a handle writes the sprite, and while the object is near the field copies
+    every instance attribute of the mesh kind from the sprite into its model instance, by name — the hand-over
+    and every later write take the same path (§2.6, §4.1).
+12. **The handle forwards the sprite's own accessors, limited to the names of the mesh kind's API**: `fieldNear`
+    and the impostor's own attributes are not on it (§3.2).
+13. **Moves and hides are found in `update()`**, by comparing the placement and `visible` of each object
+    written to since the last call with the field's cache (§2.8).
+14. **A hidden object (`visible` below 0.5) is never near** (§2.8).
+15. **`texelZoom` defaults to 1**; `reach` beside `texelZoom` is refused; with `texelZoom`, `update()` refuses a
+    camera that is no `PerspectiveCamera` and a call without a renderer; the field of view is
+    `camera.getEffectiveFOV()`, so a zoom changes the reach (§2.8).
+16. **The repick step is 5 % of the shortest near distance over the species at scale 1**,
+    `min(reach · sheet.radius) / 20` (§2.8).
+17. **A species' sprite field takes `extent = maxScale · (|sheet.center| + sheet.radius)`, times 3 with
+    `shadow`** — a shadow up to two heights long, a sun above about 27°, stays inside the culled sphere;
+    `maxScale` is the largest scale planted or written, at least 1, and `SpriteField#extent` can be set for
+    it (§2.5, §4.3).
+18. **`OnFieldChange` carries `{field, planted, freed, moved, hidden, written}`**: `hidden` every handle whose
+    `visible` changed either way; `written` the species with a written handle whose placement and `visible`
+    did not change in that frame — a handle that moved and wrote another value counts as moved only; a
+    handle planted and freed between two updates is reported freed only. The event, its payload type
+    `ImpostorFieldChange` and its listener interface `IFieldChange` live in `src/events.ts` (§3.2).
+19. **Uniforms**: without `shadow`, the uniforms of the shadow pass are declared by no form and refused;
+    values and bindings set on the whole field replay on a species added later; on a field without species
+    a value or a source a form would refuse is refused at the call (§3.2).
+20. **The pick runs over every object of the field**, from dense arrays of its sphere centres and radii, on
+    the frames it picks again (§2.8, §12).
+21. **A species without a near object hides its parts**: three's frustum lets an empty bounding sphere through
+    where the origin of the field lies inside the view, so the parts are culled around the near objects and
+    `visible` is off while there are none (§2.5, §4.2).
+22. **The type parameter of `ImpostorField` is the list of `features`**, inferred as a tuple: a union of the
+    features would collapse into `SpriteFeature` beside `wave()`, whose API is `object`, and the handle would
+    lose the API of the others (§3.2).
+23. **The shadow of a chunk costs two draw calls**: three draws the transparent, double-sided material of a
+    shadow pass in two passes (§4.4).
 
 ## 1. Goal
 
@@ -184,7 +221,9 @@ the shared names of §2.1 make that a copy, nothing converted, and a feature of 
 without the page naming its attributes. When the object goes off, nothing is copied back: the sprite
 never stopped being current.
 
-Writes while near land twice. They concern at most `nearLimit` objects, a few hundred of thousands.
+A write while near is copied: the handle writes the sprite, and the field copies every instance attribute
+of the mesh kind from the sprite into the model instance, by name — the same path as the hand-over. It
+concerns at most `nearLimit` objects, a few hundred of thousands.
 
 ### 2.7 The hand-over hides through a flag of its own
 
@@ -207,15 +246,20 @@ edge cases with it:
   the radius of the smallest species: a near distance of 40 m picks again every 2 m, so an object
   becomes a model at most 5 % late, whatever the scale of the scene. Both demos take a fixed 1 m,
   which holds only for objects a few metres high;
-- the pick runs again at once when the reach changes (a resize, a zoom, a new `texelZoom`) and when
-  objects are planted, freed or moved, so an object planted in front of the camera is a model in the
+- the pick runs again at once when the reach changes (a resize, a zoom) and when objects are planted,
+  freed, moved or hidden — `update()` finds a move or a hide by comparing the placement and `visible` of
+  each object written to with the field's cache —, so an object planted in front of the camera is a model in the
   next frame; turning the camera changes nothing, since only the distance counts;
 - freed instances are handed out first, so `createInstance()` of a `FeatureMeshes` never answers
   `undefined`; the models never grow, since no more than `nearLimit` are ever near;
 - `reach` is worked out by default as `meshDistance()` does it (`palm-grove/nearPalms.ts`): the
-  distance at which a texel of the sheet covers more than `texelZoom` device pixels, from the radius,
-  the `cellSize` of the sheet, the field of view and the height of the drawing buffer — never nearer
-  than 6 radii, where an impostor blurs whatever its cell. An option sets a fixed reach instead.
+  distance at which a texel of the sheet covers more than `texelZoom` device pixels — 1 by default —,
+  from the radius, the `cellSize` of the sheet, the field of view the camera draws with
+  (`getEffectiveFOV()`) and the height of the drawing buffer — never nearer than 6 radii, where an
+  impostor blurs whatever its cell. `reach` sets a fixed one instead, refused beside `texelZoom`; with
+  `texelZoom`, `update()` refuses a camera that is no `PerspectiveCamera` and a call without a renderer;
+- an object whose `visible` lies below 0.5 is never near;
+- the pick runs over every object of the field, from dense arrays of its sphere centres and radii.
 
 ### 2.9 The object under the pointer
 
@@ -378,8 +422,9 @@ forest.update(camera, renderer); // once per frame: the pick, the hand-over, the
 - **The species** — `forest.species('oak')` — answers its `sheet` and its `parts`, read only, beside its
   `setUniform()`.
 - **Change events**, through `@spearwolf/eventize` as the library's other events: `OnFieldChange` with
-  the species and the handles planted, freed, moved or hidden since the last `update()`, emitted once per
-  `update()` that had any, and the set of species whose handles wrote a dynamic attribute in that frame.
+  `{field, planted, freed, moved, hidden, written}` — the handles planted, freed, moved or changed in
+  `visible` since the last `update()`, and the names of the species with a handle written to whose
+  placement and `visible` stayed as they were —, emitted once per `update()` that had any.
   The ground shadow map of `scenery-effects.md` keeps its mirror of the field in step through them.
 - **`dispose()`** releases its sprite fields, the meshes, the materials the field derived and the
   `InstancedMesh` of §3.3 it built; never a sheet, a part, a material or an object of the caller.
@@ -534,9 +579,10 @@ tilted copies of §3.3 throw none.
 
 ### 4.4 Draw calls and uploads
 
-A sprite field draws one call per chunk in view, and one more per pass. An impostor field draws, per
-species, the calls of its sprite field, one more per chunk in view for the shadow, and one per part for
-the models. A frame without a write and without a change of the pick uploads nothing: a sprite field keeps
+A sprite field draws one call per chunk in view, and those of each pass — two for a shadow pass, whose
+transparent, double-sided material three draws in two passes. An impostor field draws, per species, the
+calls of its sprite field, two more per chunk in view for the shadow, and one per part for the models
+while one of its objects is near. A frame without a write and without a change of the pick uploads nothing: a sprite field keeps
 every attribute static unless the caller names it `dynamic` or `stream` (§2.4), and uploads only the sprites
 written through their handles.
 
@@ -766,12 +812,11 @@ Not built, and why:
 
 ## 12. Left to the builder
 
-- how the pick finds its candidates once a field is large: over the chunks within the largest reach
-  instead of over every object;
-- how the chunks of a field share one material while an impostor field gives them a shadow pass:
-  `FeatureSprites` refuses a material handed in beside `passes` (`src/sprites/FeatureSprites/FeatureSprites.ts`)
-  — the build lifts that for the field, or gives each chunk a material of its own over shared uniforms;
-- the attributes an `ImpostorShadowPass` copy needs to name in `without` besides `fieldNear`;
+Settled by the build: the pick runs over every object, from dense arrays (deviation 20) — a pick over
+the chunks within the largest reach waits for a field where the loop shows in a profile; with `passes` every chunk has a material of its own (deviation 1); and the shadow
+pass of an impostor field leaves out what `ImpostorShadowPass` leaves out, and `fieldNear`
+(`src/fields/impostorFieldKinds.ts`). Still open:
+
 - whether the laptop screen and the grid of `hacker-wood`, plain materials outside the field, write the
   `emissive` output `createEmissiveBloom()` reads (`src/stage/emissiveBloom.ts`), or stay bright without
   bloom.

@@ -16,6 +16,8 @@ guide:
   - sprites.md#the-options-and-what-is-refused
   - sprites.md#who-owns-what-and-what-it-costs
 combinesWith:
+  - id: impostor-field
+    why: "An `ImpostorField` draws the impostors of each species through a `SpriteField` and adds the models near the camera, the hand-over between the two forms and their shadow."
   - id: feature-sprites
     why: "Every chunk is a `FeatureSprites` of the kind: the options, features and passes of the field reach each one, and `chunks` hands them out."
   - id: sprite-picking

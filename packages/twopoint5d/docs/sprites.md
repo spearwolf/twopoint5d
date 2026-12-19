@@ -3465,6 +3465,300 @@ What is refused, and when:
 - **One more `FeatureSprites` of one sprite**, never in the scene, holds the material of the field, so
   that a uniform or a texture is checked and kept while the field has no chunk.
 
+## Fields of your own models: `ImpostorField`
+
+`SpriteField` lays your pictures out over the ground in chunks; `ImpostorField` lays out your models —
+near the camera as the model itself, far off as its impostor, with the same features. A forest, an
+orchard, rocks and ruins of your own `.glb`: thousands of standing objects of a few species, each one
+handle, whichever form it has. The field plants every object as an impostor in chunks of the ground,
+picks the objects near the camera, draws them as models, hands them back as they fall behind, and
+throws the impostor shadow of every one of them. The page plants places and writes objects.
+
+### A forest of two species
+
+Ten thousand palms of two species out of one `.glb`, swaying in the wind, some of them tinted, their
+shadows on the ground, under a camera that circles the grove close to the crowns:
+
+```ts check
+import {bakeImpostor, ImpostorField, lightOf, Tint, wave} from '@spearwolf/twopoint5d';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {
+  Color,
+  DirectionalLight,
+  HemisphereLight,
+  Mesh,
+  MeshStandardMaterial,
+  PerspectiveCamera,
+  PlaneGeometry,
+  Scene,
+  WebGPURenderer,
+} from 'three/webgpu';
+
+const renderer = new WebGPURenderer({canvas: document.querySelector('canvas')!, antialias: true});
+await renderer.init();
+const scene = new Scene();
+scene.background = new Color('#cfe0e8');
+const camera = new PerspectiveCamera(50, 16 / 9, 0.5, 1500);
+scene.add(new HemisphereLight('#fff6e0', '#4a5a3a', 1.5));
+const sun = new DirectionalLight('#ffe2b0', 2.5);
+sun.position.set(-40, 60, 30);
+scene.add(sun);
+// the ground the shadows fall on: the plane y = 0
+scene.add(new Mesh(new PlaneGeometry(1200, 1200).rotateX(-Math.PI / 2), new MeshStandardMaterial({color: '#9a9a62'})));
+
+// a species is the model and a sheet baked from it; both stay yours
+const palms = await new GLTFLoader().loadAsync('/assets/palms.glb');
+const tall = palms.scene.getObjectByName('palm_tall')!;
+const young = palms.scene.getObjectByName('palm_young')!;
+const tallSheet = await bakeImpostor(renderer, tall);
+const youngSheet = await bakeImpostor(renderer, young);
+
+const grove = new ImpostorField({
+  features: [wave({weight: 'height', axis: 'wind'}), Tint], // listed once: they run on the impostor and on the model
+  chunkSize: 100, // the side of a square of the ground, in units of the scene
+  nearLimit: 150, // how many objects are models at a time, over both species
+  shadow: true, // the impostor shadow of every object, the near ones included
+});
+scene.add(grove);
+grove.addSpecies('tall', {sheet: tallSheet, parts: tall});
+grove.addSpecies('young', {sheet: youngSheet, parts: young});
+
+// places over a disc of 500, each turned and sized
+const placesOf = (count: number) =>
+  Array.from({length: count}, () => {
+    const angle = Math.random() * Math.PI * 2;
+    const distance = 500 * Math.sqrt(Math.random());
+    return {x: Math.sin(angle) * distance, y: 0, z: Math.cos(angle) * distance, yaw: Math.random() * Math.PI * 2, scale: 0.7 + Math.random() * 0.6};
+  });
+grove.plant('tall', placesOf(4000));
+const autumn = new Color(1, 0.8, 0.5);
+for (const palm of grove.plant('young', placesOf(6000))) {
+  if (Math.random() < 0.2) palm.setColor(autumn); // a write shows in the form the palm has now and in the one it takes later
+}
+
+// the sun lights the impostors and throws every shadow; the models are lit by the lights of the scene
+grove.bindUniform('impostorSun', lightOf(sun));
+grove.bindUniform('shadowLight', lightOf(sun));
+grove.setUniform('shadowColor', 0.15, 0.2, 0.1, 0.45);
+grove.setUniform('waveAmplitude', 0.2); // one call sways both forms of both species
+grove.setUniform('waveFrequency', 1 / 40);
+grove.species('tall').setUniform('waveHeight', 9); // the height of each model, where the sway is full
+grove.species('young').setUniform('waveHeight', 4);
+
+renderer.setAnimationLoop((now) => {
+  const angle = now * 0.00005;
+  camera.position.set(Math.sin(angle) * 300, 14, Math.cos(angle) * 300);
+  camera.lookAt(0, 0, 0);
+  grove.setUniform('time', now / 1000);
+  grove.update(camera, renderer); // once per frame, before the render: the pick, the hand-over, the uploads
+  renderer.render(scene, camera);
+});
+```
+
+- **A species** is a name, a sheet out of `bakeImpostor()` and the parts of the model as `FeatureMeshes`
+  takes them — an `Object3D` out of a `.glb` or a list of `{geometry, material}`, its foot at the origin.
+  `materials` draws the parts with other materials, one for every part or a list of one per part. Bake
+  the sheet from the same object: the field hands over between the two, so they have to match.
+- **A place** is `{x, y, z, yaw?, scale?}`: the foot on the ground, the turn about the up axis and the
+  size, `yaw` 0 and `scale` 1 where it leaves them out. The ground is the XZ plane of the field, as in a
+  `SpriteField`.
+- **`update(camera, renderer)`** once per frame, before the render. A field draws nothing before its
+  first `update()`.
+
+### Near and far: what the field does
+
+- **The kinds.** The field builds an impostor kind and a mesh kind out of `features`. The impostor kind
+  holds the features of `ImpostorSpriteKind` — its light replaced by `spriteFeatures` where you give
+  them — then `features` and `Visible`; the mesh kind holds `InstancePosition`, `Yaw`, `InstanceScale`,
+  `features` and `Visible`. A feature that cannot run on both is refused when the field is built,
+  naming the form. `spriteFeatures` light the impostor alone — `impostorLight({shade})`, a colour stage
+  of your own —; matching that light to the materials of the model is yours.
+- **The chunks.** Every species draws its impostors through a `SpriteField` of the field's
+  `chunkSize`, one chunk per square that holds objects, culled against the view. Its chunks reach as far
+  as the largest object of the species planted or written so far, three times as far with `shadow`.
+- **The near pick.** An object is near when the middle of its bounding sphere lies nearer to the camera
+  than `reach` times its radius — the radius of the sheet times its `scale`. Of those, the nearest
+  `nearLimit` over all species are models. A model goes back to its impostor only beyond 1.1 times the
+  reach, so nothing flickers at the line. The field picks again once the camera has moved 5 % of the
+  shortest near distance of its species at scale 1, `min(reach · sheet.radius) / 20`, and at once after a
+  plant, a free, a move, a change of `visible` or of the reach: an object planted in front of the camera
+  is a model in the next frame. Turning the camera changes nothing; only the distance counts.
+- **The reach.** By default the field works it out per species from `texelZoom`: the distance at which
+  a texel of the sheet covers more than `texelZoom` device pixels — 1 by default —, from the `cellSize`
+  of the sheet, the field of view the camera draws with (`getEffectiveFOV()`, so a zoom changes it) and
+  the height of the drawing buffer of the renderer, never nearer than 6 radii, where an impostor blurs
+  whatever its cell. A resize or a zoom picks again. `reach: 9` fixes it instead, as a multiple of the
+  radius, for every species; such a field needs no renderer and takes any camera.
+- **The hand-over.** An object that comes near takes a model instance of its species, filled from its
+  impostor, and its impostor is hidden; one that goes off gives the instance back and its impostor is
+  drawn again. Every object keeps its impostor the whole time, and every write lands there: while the
+  object is near, the field copies each instance attribute of the mesh kind from the impostor into the
+  model, by name — at the hand-over and at every later write. A feature of your own goes along without
+  being named. `nearLimit` instances per species, freed ones handed out first: the models never run out.
+- **The bounds.** The parts of a species are culled against a sphere around its near objects; a species
+  without a near object draws no model at all.
+- **The shadow.** With `shadow: true` every chunk throws the `ImpostorShadowPass` shadow of its objects,
+  the near ones included: a near object keeps throwing the shadow of its impostor while its model is
+  drawn, swaying and dissolving with it, so nothing jumps at the hand-over. Its uniforms —
+  `shadowLight`, `groundPlane` and `shadowColor`, as under "The shadow of an impostor" — are uniforms of
+  the field. The shadow falls on the plane alone, not on another object.
+- **The handle.** Every object is a handle: `setPosition()`, `x`, `y`, `z`, `yaw`, `scale`, `visible`
+  and the methods and accessors of `features` — the API of the mesh kind, no more —, beside `species`,
+  the name of its species, and `alive`. `visible = 0` hides the object in both forms, its shadow
+  included; an object whose `visible` lies below 0.5 is never near. `freeInstance(handle)` takes the
+  object away in both forms; `alive` is then `false`, the handle reads the values it had, and every
+  write and every method call throws `ImpostorField: the handle was freed — check handle.alive before writing`.
+  `clear()` frees every object and keeps the species; unlike three's `Object3D#clear()` it leaves a
+  child you added yourself.
+- **Moves are for now and then.** A write to `x`, `z`, `yaw` or `scale` moves the object in the next
+  `update()`, into the chunk of another square where it crossed a border, and picks again. A field is
+  for standing objects, not for objects that move every frame.
+
+### Uniforms in three reaches
+
+- **The field**: `grove.setUniform()` and `bindUniform()` write every form of every species that
+  declares the name — one `setUniform('waveAmplitude', …)` sways impostors and models alike. A species
+  added later takes the values and bindings set so far. `unbindUniform()` ends a binding; the uniform
+  keeps the value written last. `bindUniform()` writes in the local space of the field.
+- **A species**: `grove.species('tall').setUniform()` writes the impostors and the models of that one
+  species. `species(name)` answers its `name`, its `sheet` and its `parts` as well, read only.
+- **A form**: a last argument `{form: 'sprite'}` or `{form: 'model'}` narrows either call to the
+  impostors or the models.
+
+A name no form declares is refused, and so is a form that declares none of that name. The uniforms of
+the shadow pass exist only with `shadow: true`. Every call answers to the forms that declare the name:
+`impostorSun` and the other uniforms of the impostor light reach the impostors alone. The field converts
+no value; two uniforms of the library's features take another value per form or per species:
+
+- **`dissolveScale` of `Dissolve`** counts noise cells per unit of quad space on an impostor and per
+  unit of the model on a model, and an impostor's quad is about `2 · sheet.radius` across. For the same
+  grain give the impostor that many times the model's value:
+
+  ```ts
+  const perUnit = 3; // noise cells per unit of the model
+  forest.setUniform('dissolveScale', perUnit, {form: 'model'});
+  forest.species('oak').setUniform('dissolveScale', perUnit * 2 * oakSheet.radius, {form: 'sprite'});
+  ```
+
+- **`waveHeight` of `wave({weight: 'height'})`** is the height at which the sway is full, the same on
+  both forms, but another for each species: set it per species to the height of its model, as the
+  recipe does.
+
+### Reading the objects and their changes
+
+- **`forEach(callback)`** calls back with every object, **`forEachWithin(x, z, radius, callback)`** with
+  those whose foot lies within the circle on the ground, reading only the chunks it touches, over all
+  species, and **`forEachNear(callback)`** with those drawn as models now. The order is unspecified; the
+  callback may free, plant and write, and a handle freed before its turn is left out. A free spot for a
+  new object, or the near trunks a walking figure must not pass through, are found without a list of
+  your own.
+- **`OnFieldChange`** — `update()` emits it once, after its uploads, when anything changed since the
+  last one, with `{field, planted, freed, moved, hidden, written}`: the handles planted, freed — by
+  `freeInstance()`, `clear()` or `dispose()` —, moved and changed in `visible` either way, and `written`,
+  the names of the species with a handle written to whose place and `visible` stayed as they were. A
+  handle planted and freed between two updates is in `freed` alone; one that moved and wrote another
+  value in the same frame is in `moved` alone. A frame without a change emits nothing.
+
+```ts check
+import {on} from '@spearwolf/eventize';
+import {type ImpostorField, OnFieldChange} from '@spearwolf/twopoint5d';
+
+// the field of the recipe above
+declare const grove: ImpostorField;
+
+// a mirror of the objects, kept in step with the field
+const mirror = new Set<object>();
+on(grove, OnFieldChange, ({planted, freed}) => {
+  for (const handle of planted) mirror.add(handle);
+  for (const handle of freed) mirror.delete(handle);
+});
+
+// is the spot at x, z free of trunks within 2 units?
+export function isFree(x: number, z: number): boolean {
+  let free = true;
+  grove.forEachWithin(x, z, 2, () => {
+    free = false;
+  });
+  return free;
+}
+```
+
+### The options of an impostor field and what is refused
+
+`new ImpostorField(options)`:
+
+| option | | default |
+| --- | --- | --- |
+| `chunkSize` | the side of a square of the ground, in units of the scene; required | — |
+| `nearLimit` | how many objects are models at a time, over all species; required | — |
+| `features` | the features both forms run | none |
+| `spriteFeatures` | the light of the impostor, in the place of `ImpostorLight` | `ImpostorLight` |
+| `texelZoom` | how many device pixels a texel of a sheet may cover before its object becomes a model | 1 |
+| `reach` | a fixed near distance, a multiple of the radius, in the place of `texelZoom` | — |
+| `shadow` | the impostor shadow of every object | `false` |
+
+`addSpecies(name, {sheet, parts, materials?})` adds a species and answers it as `species(name)` does.
+
+What is refused, and when:
+
+- `new ImpostorField()`: options that are no object, `reach` beside `texelZoom` and a `shadow` that is no
+  boolean, with a `TypeError`; a `chunkSize`, `texelZoom` or `reach` that is no finite number above 0
+  and a `nearLimit` that is no whole number of 1 or more, with a `RangeError`; `features` or
+  `spriteFeatures` that are no list, a feature in `features` the field lists itself — `InstancePosition`,
+  `Yaw`, `InstanceScale`, `ImpostorScale`, `Visible` — and a feature in `spriteFeatures` that brings
+  attributes or methods or fills another slot than `color`, with a `TypeError`; a feature either form
+  refuses, naming the form, with an `Error`.
+- `addSpecies()`: a name that is no string, options that are no object and a sheet that is no
+  `ImpostorSheet`, with a `TypeError`; a name taken, a disposed sheet and a disposed field, with an
+  `Error`; and what `FeatureMeshes` refuses of `parts` and `materials`, in its words. Nothing is built then.
+- `plant()` and `createInstance()`: a species not added, listing those that are, with an `Error`;
+  `places` that are no list and a place that is no object, with a `TypeError`; a place whose `x`, `y`,
+  `z` or `yaw` is no finite number or whose `scale` is no finite number of 0 or more, with a
+  `RangeError`; and what `SpriteField#plant()` refuses of the squares, in its words. Nothing is planted
+  then. Once disposed, `plant()` plants nothing and answers an empty list, `createInstance()` throws.
+- `species()`: a name not added, listing those that are.
+- `setUniform()`, `bindUniform()` and `unbindUniform()`: a name no form declares, a form that declares
+  none of that name and a form that is neither `'sprite'` nor `'model'`, with a `TypeError`; a value of
+  another count or one that is no finite number, and a source of another type than the uniform, in the
+  words of `FeatureSprites` and `FeatureMeshes` — on a field without species in the field's own. Nothing
+  is written then.
+- `forEach()`, `forEachWithin()` and `forEachNear()`: a `callback` that is no function, with a
+  `TypeError`; `forEachWithin()` also an `x` or a `z` that is no finite number and a `radius` that is no
+  finite number above 0, with a `RangeError`.
+- `update()` with `texelZoom`: a camera that is no `PerspectiveCamera` and a missing renderer, with a
+  `TypeError`, before anything is read. What a sprite field, a model or a listener of `OnFieldChange`
+  throws comes out once every other ran, several as an `AggregateError`.
+
+### Who owns what in an impostor field, and what it costs
+
+- **The field owns its sprite fields, its models and every material it derived**; `dispose()` releases
+  them, takes the field out of the scene graph and frees every handle, as `clear()` does. A sheet, a
+  part and a material handed in stay yours: dispose the field first, then the sheets. Afterwards
+  `plant()` plants nothing, `createInstance()` and `addSpecies()` throw, `update()` does nothing, and a
+  second `dispose()` does nothing.
+- **Draw calls, per species**: one per chunk in view — the calls of its sprite field —, with `shadow`
+  those of its shadow pass for each chunk in view — two, since three draws the transparent,
+  double-sided material of a shadow in two passes —, and one per part of the model while any of its
+  objects is near. A palm of three parts with a shadow is, over 12 chunks in view, 12 + 24 + 3 calls.
+- **Uploads**: a frame without a write and without a change of the pick uploads nothing, and allocates
+  nothing. A write uploads the impostor it went to and, while the object is near, its model instance; a
+  hand-over uploads the instances it filled.
+- **The pick** runs over every object of the field, on the frames it picks again: its cost grows with
+  the number of objects, not with the number of species.
+- **`forEach()`, `forEachNear()` and `forEachWithin()` allocate** a list per call, and each
+  `OnFieldChange` its lists: read them when something happens, not for every object of every frame.
+
+### What an impostor field does not do
+
+- **Tilted objects.** An object stands upright, turned about the up axis alone: an impostor holds no
+  pictures from below.
+- **A cross-fade at the hand-over.** The switch from impostor to model is a cut, hidden by the reach:
+  keep `texelZoom` at 1 or below for a hand-over nobody sees, or raise it to draw fewer models.
+- **Moving objects.** Units, animals, rolling barrels move every frame; draw them through `FeatureMeshes`
+  or `FeatureSprites` of your own. A field moves an object now and then.
+- **Long shadows.** A shadow longer than two heights of its object — a sun lower than about 27° — can
+  leave the sphere its chunk is culled against, and vanish at the edge of the view before its object.
+
 ## Presets
 
 Two kinds ship ready-made, with the layout, the names and the start values of the textured and the

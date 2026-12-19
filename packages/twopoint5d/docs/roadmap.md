@@ -13,7 +13,7 @@ The order holds the dependencies: no demo waits on a part that is not built
 
 - [x] **`SpriteField`** — standing sprites of one kind in chunks of the ground: sized, grown, culled,
   uploaded by the field ([`sprite-fields.md`](proposals/sprite-fields.md) §7, phase A)
-- [ ] **`ImpostorField`** — models near the camera, impostors far off, one handle per object, the
+- [x] **`ImpostorField`** — models near the camera, impostors far off, one handle per object, the
   impostor shadow; reading the objects, change events (`sprite-fields.md` §7, phase B)
 - [ ] **`plantFrom()` and `pick()`** — an impostor field out of an instanced `.glb`, the tilt rule; the
   object under the pointer (`sprite-fields.md` §7, phase C)

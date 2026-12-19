@@ -21,6 +21,8 @@ guide:
   - sprites.md#what-runs-on-a-mesh-kind
   - sprites.md#the-instances-their-uniforms-and-materials
 combinesWith:
+  - id: impostor-field
+    why: "An `ImpostorField` draws the near objects of each species as a `FeatureMeshes`, picks them as the camera moves and fills each instance from the impostor it takes over from."
   - id: impostors
     why: "The near trees as `FeatureMeshes` and the far ones as impostors, with `InstancePosition`, `Yaw` and the `scale` of both under one attribute name: the hand-over writes the same values into the model and the sprite."
   - id: visibility

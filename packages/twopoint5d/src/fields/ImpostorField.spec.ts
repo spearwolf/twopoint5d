@@ -22,7 +22,8 @@ import {Tint} from '../sprites/features/Tint.js';
 import {wave} from '../sprites/features/Wave.js';
 import {Yaw} from '../sprites/features/Yaw.js';
 import {ImpostorSheet} from '../sprites/impostor/ImpostorSheet.js';
-import {ImpostorField, type ImpostorFieldChange, type ImpostorFieldHandle, OnFieldChange} from './ImpostorField.js';
+import {type ImpostorFieldChange, OnFieldChange} from '../events.js';
+import {ImpostorField, type ImpostorFieldHandle} from './ImpostorField.js';
 import {impostorFieldKinds} from './impostorFieldKinds.js';
 import {SpriteField} from './SpriteField.js';
 
@@ -111,9 +112,10 @@ describe('ImpostorField', () => {
     expect(meshes!.instancePool!.capacity).toBe(4);
     expect(field.nearLimit).toBe(4);
     expect(field.chunkSize).toBe(50);
-    // nothing near, nothing drawn: every part is culled against a sphere that holds nothing
+    // nothing near, nothing drawn: every part is hidden, its sphere empty
     for (const mesh of meshes!.meshes) {
       expect(mesh.frustumCulled).toBe(true);
+      expect(mesh.visible).toBe(false);
       expect(mesh.geometry.boundingSphere!.isEmpty()).toBe(true);
     }
   });
@@ -288,7 +290,10 @@ describe('ImpostorField', () => {
     expect(handles[0]!.dissolve).toBe(0.5);
     expect(spriteFieldsOf(field)[0]!.chunks).toHaveLength(0);
     expect(meshesOf(field)[0]!.instancePool!.usedCount).toBe(0);
-    for (const mesh of meshesOf(field)[0]!.meshes) expect(mesh.geometry.boundingSphere!.isEmpty()).toBe(true);
+    for (const mesh of meshesOf(field)[0]!.meshes) {
+      expect(mesh.visible).toBe(false);
+      expect(mesh.geometry.boundingSphere!.isEmpty()).toBe(true);
+    }
     expect(own.parent).toBe(field);
     field.update(camera);
     const [again] = field.plant('oak', [{x: 1, y: 0, z: 1}]);
@@ -709,6 +714,7 @@ describe('ImpostorField', () => {
 
       const spheres = [sphereOf(a!.x, a!.y, a!.z, a!.yaw), sphereOf(b!.x, b!.y, b!.z, 0, b!.scale)];
       for (const mesh of meshesOf(field)[0]!.meshes) {
+        expect(mesh.visible).toBe(true);
         const bound = mesh.geometry.boundingSphere!;
         for (const sphere of spheres) {
           expect(bound.center.distanceTo(sphere.center) + sphere.radius).toBeLessThanOrEqual(bound.radius + 1e-4);
@@ -722,9 +728,14 @@ describe('ImpostorField', () => {
       const bound = meshesOf(field)[0]!.meshes[0]!.geometry.boundingSphere!;
       expect(bound.center.distanceTo(moved.center) + moved.radius).toBeLessThanOrEqual(bound.radius + 1e-4);
 
+      // without a near object the parts are hidden: three's frustum lets an empty sphere through where the
+      // origin lies inside the view
       view.position.set(0, 3, 500);
       field.update(view);
-      for (const mesh of meshesOf(field)[0]!.meshes) expect(mesh.geometry.boundingSphere!.isEmpty()).toBe(true);
+      for (const mesh of meshesOf(field)[0]!.meshes) {
+        expect(mesh.visible).toBe(false);
+        expect(mesh.geometry.boundingSphere!.isEmpty()).toBe(true);
+      }
     });
   });
 

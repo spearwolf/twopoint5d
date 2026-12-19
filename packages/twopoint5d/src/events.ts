@@ -2,6 +2,7 @@ import type {Camera, Scene} from 'three/webgpu';
 import type {PanControl2D} from './controls/PanControl2D.js';
 import type {Display} from './display/Display.js';
 import type {DisplayEventProps, DisplayFullscreenChangeProps} from './display/types.js';
+import type {ImpostorField, ImpostorFieldHandle} from './fields/ImpostorField.js';
 import type {PickRegistry} from './picking/PickRegistry.js';
 import type {Canvas2DStage} from './stage/Canvas2DStage.js';
 import type {IProjection} from './stage/IProjection.js';
@@ -358,4 +359,39 @@ export const OnPickTargetsChanged = 'pickTargetsChanged';
 
 export interface IPickTargetsChanged {
   [OnPickTargetsChanged](registry: PickRegistry): void;
+}
+
+// ------------------------------------------------------------
+
+/**
+ * Emitted by `ImpostorField#update()`, once, after its uploads, when anything changed since the last
+ * call — a plant, a free, a move, a write of `visible` or a write to a species —, with an
+ * {@link ImpostorFieldChange}.
+ */
+export const OnFieldChange = 'fieldChange';
+
+/**
+ * What changed in an {@link ImpostorField} since its last `update()`, as `OnFieldChange` reports it. A
+ * handle planted and freed in between is in `freed` alone, one freed after a write in `freed` alone.
+ */
+export interface ImpostorFieldChange<Api extends object = object> {
+  readonly field: ImpostorField<never, Api>;
+  /** The objects planted. */
+  readonly planted: readonly ImpostorFieldHandle<Api>[];
+  /** The objects freed, `clear()` and `dispose()` included. */
+  readonly freed: readonly ImpostorFieldHandle<Api>[];
+  /** The objects whose foot, turn or size is another. */
+  readonly moved: readonly ImpostorFieldHandle<Api>[];
+  /** The objects whose `visible` is another, either way. */
+  readonly hidden: readonly ImpostorFieldHandle<Api>[];
+  /**
+   * The names of the species with an object written to whose place and `visible` stayed as they were. An
+   * object that moved or changed `visible` is in `moved` or `hidden` alone, even if it wrote another
+   * value in the same frame: an approximation.
+   */
+  readonly written: ReadonlySet<string>;
+}
+
+export interface IFieldChange {
+  [OnFieldChange](change: ImpostorFieldChange): void;
 }

@@ -52,6 +52,7 @@
 /atlas/sprites/feature-sprites/
 /atlas/sprites/flat-sprites-and-billboards/
 /atlas/sprites/grid-base/
+/atlas/sprites/impostor-field/
 /atlas/sprites/impostors/
 /atlas/sprites/particles/
 /atlas/sprites/segments/
