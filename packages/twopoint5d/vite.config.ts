@@ -75,6 +75,7 @@ export default defineConfig({
         lines: 83,
         'src/controls/**': {statements: 90, branches: 74, functions: 89, lines: 92},
         'src/display/**': {statements: 82, branches: 73, functions: 81, lines: 84},
+        'src/fields/**': {statements: 95, branches: 88, functions: 98, lines: 96},
         'src/map2d/**': {statements: 93, branches: 91, functions: 91, lines: 94},
         'src/meshes/**': {statements: 95, branches: 88, functions: 98, lines: 96},
         'src/particles/**': {statements: 95, branches: 88, functions: 98, lines: 96},
