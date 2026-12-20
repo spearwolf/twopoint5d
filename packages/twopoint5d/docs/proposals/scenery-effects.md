@@ -6,7 +6,7 @@ Status: **phases A and B implemented** — see the guide sections
 held by the specs in [`src/ground-shadows/`](../../src/ground-shadows/) and in
 [`src/sprites/impostor/LightPatches.spec.ts`](../../src/sprites/impostor/LightPatches.spec.ts) and by
 [`ground-shadow-map.test.js`](../../../twopoint5d-testing/test/ground-shadow-map.test.js) and
-`light-patches.test.js` under WebGPU and WebGL 2. Phases C and D are open.
+[`light-patches.test.js`](../../../twopoint5d-testing/test/light-patches.test.js) under WebGPU and WebGL 2. Phases C and D are open.
 
 Where the build of phase A left the first draft, each stated now in the section named:
 
