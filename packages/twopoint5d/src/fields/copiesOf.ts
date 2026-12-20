@@ -1,0 +1,154 @@
+import {Matrix4, Quaternion, Vector3} from 'three/webgpu';
+import type {BufferGeometry, Material, Mesh, Object3D} from 'three/webgpu';
+
+import type {FeatureMeshesPart} from '../meshes/FeatureMeshes.js';
+import {describeThreeValue} from '../utils/describeThreeValue.js';
+
+// Blender writes a rotation in float degrees and a scale in float32, so an object drawn straight
+// carries an up axis a hair off +Y and axis scales a hair apart; below these a copy stands straight
+const TILT_DEGREES = 0.5;
+const SCALE_SPREAD = 0.005;
+
+const MIN_UP_Y = Math.cos((TILT_DEGREES * Math.PI) / 180);
+const TWO_PI = 2 * Math.PI;
+
+/** The copies of one object of a scene: the parts of one copy and the world matrix of each copy. @internal */
+export interface FieldCopies {
+  /** `object.name` */
+  readonly name: string;
+  /** the geometry and material of each mesh of a copy, in the order of the meshes; they stay the caller's */
+  readonly parts: readonly FeatureMeshesPart[];
+  /** the matrix each copy is drawn with, in world space, in the order of the copies */
+  readonly matrices: readonly Matrix4[];
+}
+
+interface InstancedLike extends Mesh {
+  readonly isInstancedMesh: true;
+  readonly count: number;
+  readonly instanceMatrix: {readonly array: ArrayLike<number>};
+}
+
+const isObject3D = (value: unknown): value is Object3D => (value as Object3D | undefined)?.isObject3D === true;
+const isInstanced = (object: Object3D): object is InstancedLike => (object as Partial<InstancedLike>).isInstancedMesh === true;
+const isPlainMesh = (object: Object3D): object is Mesh => (object as Partial<Mesh>).isMesh === true && !isInstanced(object);
+
+const instanceMatrices = (mesh: InstancedLike, base: Matrix4, count: number): Matrix4[] => {
+  const copies: Matrix4[] = [];
+  const local = new Matrix4();
+  for (let i = 0; i < count; i++) {
+    local.fromArray(mesh.instanceMatrix.array, i * 16);
+    copies.push(new Matrix4().multiplyMatrices(base, local));
+  }
+  return copies;
+};
+
+/** @throws TypeError for an object in none of the three forms, Error for a group mesh not at the group's origin, RangeError for a matrix that is not finite @internal */
+export function copiesOf(object: unknown, where: string): FieldCopies {
+  const refuse = (): never => {
+    throw new TypeError(
+      `${where}: the object holds no copies — plantFrom() takes an InstancedMesh, a Group of InstancedMeshes of one count, or an Object3D whose children are Meshes of one geometry and one material, got ${describeThreeValue(object, 'isObject3D')}`,
+    );
+  };
+  if (!isObject3D(object)) return refuse();
+  object.updateWorldMatrix(true, true);
+
+  let parts: FeatureMeshesPart[];
+  let matrices: Matrix4[];
+  const children = object.children;
+
+  if (isInstanced(object)) {
+    if (object.count < 1) return refuse();
+    parts = [{geometry: object.geometry as BufferGeometry, material: object.material as Material}];
+    matrices = instanceMatrices(object, object.matrixWorld, object.count);
+  } else if (isPlainMesh(object) || children.length === 0) {
+    return refuse();
+  } else if (children.every(isInstanced)) {
+    const meshes = children as InstancedLike[];
+    const first = meshes[0] as InstancedLike;
+    const count = first.count;
+    if (count < 1 || meshes.some((mesh) => mesh.count !== count)) return refuse();
+    meshes.forEach((mesh, i) => {
+      mesh.updateMatrix();
+      if (!mesh.matrix.equals(IDENTITY)) {
+        throw new Error(
+          `${where}: mesh ${i} of the group "${object.name}" is moved, turned or scaled within it — the meshes of an instanced node stand at its origin`,
+        );
+      }
+    });
+    parts = meshes.map((mesh) => ({geometry: mesh.geometry as BufferGeometry, material: mesh.material as Material}));
+    matrices = instanceMatrices(first, object.matrixWorld, count);
+  } else if (children.every((child) => isPlainMesh(child) && child.children.length === 0)) {
+    const meshes = children as Mesh[];
+    const {geometry, material} = meshes[0] as Mesh;
+    if (meshes.some((mesh) => mesh.geometry !== geometry || mesh.material !== material)) return refuse();
+    parts = [{geometry, material: material as Material}];
+    matrices = meshes.map((mesh) => mesh.matrixWorld.clone());
+  } else {
+    return refuse();
+  }
+
+  matrices.forEach((matrix, i) => {
+    if (!matrix.elements.every(Number.isFinite)) {
+      throw new RangeError(`${where}: copy ${i} of "${object.name}" has a matrix that is not finite`);
+    }
+  });
+  return {name: object.name, parts, matrices};
+}
+
+const IDENTITY = new Matrix4();
+
+/** One copy's matrix in the local space of a field, taken apart by the tilt rule. @internal */
+export interface CopyPlace {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  /** in (−π, π] */
+  readonly yaw: number;
+  /** the mean of the absolute axis scales */
+  readonly scale: number;
+  readonly tilted: boolean;
+}
+
+const position = new Vector3();
+const quaternion = new Quaternion();
+const axes = new Vector3();
+
+/**
+ * The place of a copy: its position, the twist of its turn about +Y as `yaw`, the mean of its
+ * absolute axis scales as `scale`. It is `tilted` when the determinant is below 0 (a mirror), when
+ * its up axis leans from +Y by more than {@link TILT_DEGREES}, or when its largest axis scale
+ * exceeds its smallest by more than {@link SCALE_SPREAD}. A copy scaled to 0 stands straight.
+ * @internal
+ */
+export function placeOfCopy(matrix: Matrix4): CopyPlace {
+  // decompose() answers a singular matrix with scale 1, so a copy scaled to 0 is read off the elements
+  const e = matrix.elements;
+  if (
+    e[0] === 0 &&
+    e[1] === 0 &&
+    e[2] === 0 &&
+    e[4] === 0 &&
+    e[5] === 0 &&
+    e[6] === 0 &&
+    e[8] === 0 &&
+    e[9] === 0 &&
+    e[10] === 0
+  ) {
+    return {x: e[12], y: e[13], z: e[14], yaw: 0, scale: 0, tilted: false};
+  }
+  matrix.decompose(position, quaternion, axes);
+  const {x, y, z} = position;
+  const sx = Math.abs(axes.x);
+  const sy = Math.abs(axes.y);
+  const sz = Math.abs(axes.z);
+  const largest = Math.max(sx, sy, sz);
+
+  const {x: qx, y: qy, z: qz, w: qw} = quaternion;
+  let yaw = 2 * Math.atan2(qy, qw);
+  if (yaw > Math.PI) yaw -= TWO_PI;
+  else if (yaw <= -Math.PI) yaw += TWO_PI;
+
+  const tilted =
+    matrix.determinant() < 0 || 1 - 2 * (qx * qx + qz * qz) < MIN_UP_Y || largest > (1 + SCALE_SPREAD) * Math.min(sx, sy, sz);
+  return {x, y, z, yaw, scale: (sx + sy + sz) / 3, tilted};
+}
