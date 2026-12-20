@@ -119,7 +119,8 @@ export function glitchCell(
  * the flat right from the foot, drop out — none at glitch 0, which leaves the colour as it is, all at 1.
  * The colour stage reads the height of the fragment through `positionLocal`, the vertex as the mesh
  * stages left it, and takes it absolute, so a reflection at the foot glitches as its object does; at the
- * foot itself, where a sprite lying flat on the ground sits whole, it draws no fringe line. It reads neither frame nor uv, so it runs on a sprite kind and a mesh kind alike.
+ * foot itself, where a sprite lying flat on the ground sits whole, it draws no fringe line. It reads neither
+ * frame nor uv, so it runs on a sprite kind and a mesh kind alike.
  *
  * A pass that projects, as `ShadowPass` does, draws the mesh stage before its projection, so the shadow
  * slips band by band with its object, and runs the colour stage before `ShadowMask`, so the blocks drop

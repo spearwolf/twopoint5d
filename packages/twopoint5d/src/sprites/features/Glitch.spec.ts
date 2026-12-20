@@ -323,6 +323,22 @@ describe('Glitch', () => {
       rgbOf(1.35).forEach((value, i) => expect(value).toBeLessThan(rgbOf(1.2)[i]!));
     });
 
+    test('the brightness jumps from step to step', () => {
+      // band 2 over 1 … 1.5, at 1.2 in the light part of a scanline. The fringe line at 1.02 shows which
+      // fringe colour a step draws for the band (the same tint), so the steps are grouped by it; within a
+      // group only the flicker is left to tell the rgb apart
+      const rgbs = new Map<string, string[]>();
+      for (let step = 0; step < 20; step++) {
+        const values = {glitch: 0.5, time: step / 12 + 0.01};
+        const fringe = JSON.stringify(colorOf(1.02, values).slice(0, 3));
+        rgbs.set(fringe, [...(rgbs.get(fringe) ?? []), JSON.stringify(colorOf(1.2, values).slice(0, 3))]);
+      }
+      const groups = [...rgbs.values()].filter((group) => group.length > 1);
+
+      expect(groups.length).toBeGreaterThan(0);
+      for (const group of groups) expect(new Set(group).size).toBeGreaterThan(1);
+    });
+
     test('turns no fragment below the foot nor at it into solid fringe colour', () => {
       const fringes = [
         [0, 1, 1],

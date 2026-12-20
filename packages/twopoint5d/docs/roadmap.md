@@ -31,7 +31,7 @@ The order holds the dependencies: no demo waits on a part that is not built
   ([`scenery-effects.md`](proposals/scenery-effects.md) §8, phase A)
 - [x] **`LightPatches`** — light that drifts over a still scene (`scenery-effects.md` §8, phase B)
 - [x] **`windAt()`** — breeze to storm as the uniforms of `wave()` (`scenery-effects.md` §8, phase C)
-- [ ] **`Glitch`** — an object that breaks up like a broken render, on sprites and models
+- [x] **`Glitch`** — an object that breaks up like a broken render, on sprites and models
   (`scenery-effects.md` §8, phase D)
 
 **4 — The endless field**

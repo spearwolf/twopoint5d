@@ -1446,9 +1446,9 @@ const TreeSprite = defineSprite({
   features: [InstancePosition, FlatPlacement, QuadSize, TextureColor, Glitch],
 });
 
-// 3 units high, the foot on the instance position
+// 3 units high in eight rows of vertices, the foot on the instance position
 const trees = new FeatureMeshes(Tree, {
-  parts: [{geometry: new BoxGeometry(1, 3, 1).translate(0, 1.5, 0), material: new MeshStandardMaterial()}],
+  parts: [{geometry: new BoxGeometry(1, 3, 1, 1, 8, 1).translate(0, 1.5, 0), material: new MeshStandardMaterial()}],
   capacity: 10,
   uniforms: {glitchHeight: 3},
 });
@@ -1496,7 +1496,9 @@ export function frame(seconds: number) {
   the height of each vertex, on a sprite by the height of the vertex its grid base places — eight rows of a
   grid base for eight bands. A model's own vertex rows carry the slip, so a box of one segment shears as one
   piece. The fringe line and the blocks are drawn in the fragment by the same height, so the band edges
-  stand hard on both forms whatever the geometry.
+  stand hard on both forms whatever the geometry. Put the foot on the instance position, with
+  `baseArgs: [0.5, 0.5, 0, 0.5]` on `gridBase` or an `Anchor` at (0.5, 1): the default base centres the
+  sprite, and its lower half below the foot then slips as band 0 and repeats the bands above in its colour.
 - The slip runs along the right of the camera, flattened onto the ground: it never changes the height of a
   vertex, and with it its band.
 - The stages: the mesh stage runs at `MeshOrder.Offset + 50` (150), after `wave()` and before a shadow or a
@@ -1515,8 +1517,9 @@ export function frame(seconds: number) {
   the same on both forms, as `waveHeight` (see "Uniforms in three reaches"). Under a camera high above the
   horizon the quad of an impostor leans towards it, and its bands lie a little closer to the centre than the
   model's.
-- The arrangement of the bands and blocks is the same on every frame of one browser but not across browsers or
-  devices (`sin` of large arguments is not specified to the bit); a sprite and a model agree on one engine.
+- The same `time` and instance give the same bands and blocks on one browser and device, but another
+  arrangement across browsers or devices (`sin` of large arguments is not specified to the bit); a sprite and
+  a model agree on one engine.
 - There is no true channel offset: a stage of a feature reads no neighbouring pixel, so the fringes are
   coloured bands, not shifted channels.
 
@@ -4864,8 +4867,8 @@ grassSprites.setUniform('groundShadeDarkness', 0.6);
 - **When it draws.** `setSun()`, a mesh added, removed or moved, a field added, removed, moved or
   disposed: every map at once. A plant, a free, a move or a change of `visible` in a field: every map that
   sees the object's shadow, at once — the old place and the new one for a move. A written attribute, a
-  dissolve, a running glitch: the near map at once, the middle and far maps at most four times a second, and the last step
-  within 250 ms though nothing is written after it. A sun at or below the horizon casts nothing — every
+  dissolve, a running glitch: the near map at once, the middle and far maps at most four times a
+  second, and the last step within 250 ms though nothing is written after it. A sun at or below the horizon casts nothing — every
   map is drawn once, empty, and nothing a field or a mesh does draws until the sun is up again. A still
   frame draws nothing and leaves the renderer untouched; a frame that draws draws far, middle, near and
   hands the renderer back with the target and the clear colour and alpha it had.
