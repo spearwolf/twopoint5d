@@ -7,7 +7,8 @@ import {testBrowser} from './helpers/fixtures.js';
 // one square of ground, about 10 000 trees, placed by Math.random() on the left and by Scatter on the
 // right. "A forest with its undergrowth": the glade of its recipe, the crowns of the trees, the grass,
 // the flowers and the lanterns. A plain run asserts and writes nothing; with TWOPOINT5D_WRITE_STILLS=1
-// Chromium writes each canvas as the guide's image.
+// Chromium writes each canvas as the guide's image. A write run rewrites both stills, and the forest
+// still's left panel (Math.random()) changes on every run — revert it unless meant.
 
 const SIDE = 1100; // the square of ground, tuned for about 10 000 places
 const PANEL = 600;

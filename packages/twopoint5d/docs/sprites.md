@@ -4107,6 +4107,7 @@ const green = places.filter((place) => place.species !== 'lantern');
 const grass = plantAtlas.frame('grass')!;
 const flower = plantAtlas.frame('flower')!;
 plants.plant(green, (plant, _place, i) => {
+  // the callback's place has no `species` or `scale`; green[i] is the place as Scatter answered it
   const {species, scale} = green[i]!;
   plant.setFrame(species === 'flower' ? flower : grass);
   plant.setSize(0.8 * scale, scale);
@@ -4123,7 +4124,7 @@ renderer.setAnimationLoop(() => {
 
 ![The glade of 120 units from above: the trees as pale green crowns with a dark trunk, the grass as small
 dark green marks, the flowers pink, the lanterns orange. The grass is thick in the clearings and thin among
-the groves; the lanterns stand in rings at the foot of the trees and only here and there in the open](images/scatter/undergrowth-still.png)
+the groves; the lanterns stand in rings at the foot of the trees, fewer in the open](images/scatter/undergrowth-still.png)
 
 The still is drawn from the options above over the same square: a tree as its trunk and a crown of two
 units times its scale, a mark per tuft, flower and lantern.
@@ -4147,7 +4148,7 @@ units times its scale, a mark per tuft, flower and lantern.
   which read places or a species.
 - **Seamless and in steps.** `avoid` and `around` read the places of the trees around the rectangle asked,
   widened by the farthest a layer reaches; those places are seamless, so the undergrowth fits square by
-  square as the trees do. The trees are worked once for all the layers and species that name them, and a
+  square as the trees do. The trees are worked once per square (per job) for all the layers and species that name them, and a
   `squareJob()` of the undergrowth works their rows first, under the same deadline. An undergrowth may
   follow another undergrowth; a scatter cannot follow itself, since it exists only once its options are
   read.
@@ -4208,9 +4209,9 @@ export function scatterSome() {
 **`findPlace(x, z, radius, isFree)`** answers a place within `radius` of `(x, z)` where the density
 and the layers let one stand and `isFree(x, z, spacing)` agrees, or `undefined`: a tree moved to a free
 spot, a new one planted by hand. The places an `avoid` or an `around` reads it asks of their scatter's
-`placesWithin()`, once per call. It tries the candidates of the grid around the point, nearest first, a tie by cell
-— z, then x —, so the same call answers the same place, and builds the place as `placesWithin()` builds
-it. It does not thin: what stands already is for `isFree` to judge, and `spacing` is the spacing at the
+`placesWithin()`, once per call. It tries the candidates of the grid around the point, nearest first, a
+tie by cell — z, then x —, so the same call answers the same place, and builds the place as
+`placesWithin()` builds it. It does not thin: what stands already is for `isFree` to judge, and `spacing` is the spacing at the
 candidate, what `spacingAt()` answers there. A field's `forEachWithin()` asks the field:
 
 ```ts check
@@ -4275,8 +4276,8 @@ What is refused, and when:
   `scale.byAge` without groves, an `under`, `avoid` or `around` that is no object — of the scatter or of
   a species — and a `scatter` in them that is no `Scatter`, with a `TypeError`; with a `RangeError` an
   `under.shade` outside −1 to 1, an `avoid.radius` or an `around.weight` that is no finite number above
-  0, an `around.from` below 0 or not finite, an `around.to` that is not a finite number above `from`, a species
-  entry that is neither a finite number above 0 nor an object with such a `weight`, a
+  0, an `around.from` below 0 or not finite, an `around.to` that is not a finite number above `from`, a
+  species entry that is neither a finite number above 0 nor an object with such a `weight`, a
   `seed` that is no whole number, a value of `spacing` or `scale.range` that is no finite number above 0
   or a first one larger than the second, a `density.scale` or `groves.size` that is no finite number
   above 0, a `groves.mix` that is no finite number of 0 or more, `octaves` that are no whole number of 1

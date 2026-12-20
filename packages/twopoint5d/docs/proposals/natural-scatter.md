@@ -92,7 +92,8 @@ Where the build of phase B settled the layers, numbered on:
     cell (§3).
 26. **The still of phase B** is drawn by the same renderer-free test: the glade of 120 units of the
     guide's recipe — trees as crowns, grass, flowers and lanterns as marks —, written to
-    `docs/images/scatter/undergrowth-still.png` under the same `TWOPOINT5D_WRITE_STILLS=1` rule. It asserts
+    `docs/images/scatter/undergrowth-still.png` under the same `TWOPOINT5D_WRITE_STILLS=1` rule; a write run rewrites both stills, and the forest
+    still's left panel changes on every run (revert it unless meant). It asserts
     the figures of §7 against controls: grass in the clearing patches of a 12 × 12 grid (no tree density at
     the middle) above twice that in the grove patches (0.5 or more) and above twice the same ratio without
     `under`; no place closer than `avoid.radius` to a tree; lanterns within `around.to` of a tree at least
