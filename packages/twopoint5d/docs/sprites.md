@@ -4035,7 +4035,8 @@ holds about 10 000 trees; the square of 600 units of the example plants some 3 5
   neighbours, so a field planted square by square as the camera comes shows no seam.
 - **`squareJob(col, row, size)`** is the same work in steps, for a square whose places cost more than a
   frame — a grass at a spacing below 1 tests tens of thousands of candidates in a square of 120 units.
-  `job.step(deadline)` works grid row by grid row, reads `performance.now()` after each and returns once
+  `job.step(deadline)` works grid row by grid row — first the rows of the places that an `avoid` or an
+  `around` reads from another scatter, then its own —, reads `performance.now()` after each and returns once
   a read is at or past `deadline`, so it works past its deadline by one row at most; it works at least
   one row per call and answers `true` when the job is done. `job.places` holds the places then — those
   of `placesOfSquare()`, bit for bit — and an empty list before; `job.done` tells which. A job comes
@@ -4079,8 +4080,9 @@ export function scatterSome() {
 ```
 
 **`findPlace(x, z, radius, isFree)`** answers a place within `radius` of `(x, z)` where the density
-lets one stand and `isFree(x, z, spacing)` agrees, or `undefined`: a tree moved to a free spot, a new
-one planted by hand. It tries the candidates of the grid around the point, nearest first, a tie by cell
+and the layers let one stand and `isFree(x, z, spacing)` agrees, or `undefined`: a tree moved to a free
+spot, a new one planted by hand. The places an `avoid` or an `around` reads it asks of their scatter's
+`placesWithin()`, once per call. It tries the candidates of the grid around the point, nearest first, a tie by cell
 — z, then x —, so the same call answers the same place, and builds the place as `placesWithin()` builds
 it. It does not thin: what stands already is for `isFree` to judge, and `spacing` is the spacing at the
 candidate, what `spacingAt()` answers there. A field's `forEachWithin()` asks the field:
@@ -4122,16 +4124,18 @@ export function plantNear(x: number, z: number) {
 | `groves.mix` | the width of the mixed band at the border of two groves | 0 |
 | `groves.species` | `{name: weight}`: one species per grove, drawn by weight | — |
 | `species` | `{name: weight}`: a species per place, drawn by weight, where there are no groves | — |
-| species entry | in `species` and `groves.species` a weight is a number or `{weight, under?, avoid?, around?}`: the layers of an entry replace the scatter's layer of the same name for this species | — |
+| species entry | in `species` and `groves.species` a weight is a number or `{weight, under?, avoid?, around?}`: the layers of an entry replace the scatter's layer of the same name for this species — its own `under` in the stand test of its candidates, while `densityAt()` and `spacingAt()` keep the scatter's | — |
 | `under` | `{scatter, shade}`, `shade` from −1 to 1: the density becomes `min(1, density · (1 − shade · the density of scatter))` — undergrowth thins under dense trees, a negative `shade` thickens it | — |
-| `avoid` | `{scatter, radius}`: no place closer than `radius` to a place of `scatter` | — |
-| `around` | `{scatter, from, to, weight}`: where a place of `scatter` lies `from` to `to` away, `weight` is added to the density, once however many lie in reach | — |
+| `avoid` | `{scatter, radius}`: no place closer than `radius` to a place of `scatter`, in units of the ground whatever the scale of that place | — |
+| `around` | `{scatter, from, to, weight}`: where a place of `scatter` lies from `from` to `to` away, both included, `weight` is added to the density a candidate stands by, up to 1 and once however many lie in reach | — |
 | `scale.range` | `[smallest, largest]`, the scale of a place; required with `scale` | `[1, 1]` without `scale` |
 | `scale.byAge` | the old trees of a grove large, the young ones small; needs `groves` | `false` |
 | `heightAt` | `(x, z) => y`, the `y` of a place | `y` 0 |
 
 `densityAt()` and `spacingAt()` include the scatter's own `under` — it is a field, read at a point — and
-not `avoid`, `around` or the layers of a species, which read places or a species.
+not `avoid`, `around` or the layers of a species, which read places or a species; the spacing of a place
+is always that of `spacingAt()`. `avoid` and `around` read the places of their scatter around the
+rectangle asked, and those are seamless, so the undergrowth is seamless across squares as well.
 
 The species stand in exactly one place: in `groves.species` or in `species`. Without `density` the ground
 is even, without `groves` there is one mix of species everywhere — a plain scatter with a least distance.

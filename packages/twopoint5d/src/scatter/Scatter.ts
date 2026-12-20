@@ -5,8 +5,18 @@ import {assertWholeNumber} from '../utils/assertWholeNumber.js';
 import {describeValue} from '../utils/describeValue.js';
 import {isRecord} from '../utils/isRecord.js';
 import {drawIndex, groveCell, groveSpecies} from './groves.js';
-import {fractalNoise, hashUnit, SALT} from './hash.js';
-import {candidateOf, type Candidate, placeOf, ScatterJob} from './ScatterJob.js';
+import {hashUnit, SALT} from './hash.js';
+import {
+  type Candidate,
+  candidateOf,
+  type NearPlaces,
+  nearPlaces,
+  nearRectangle,
+  ownDensityOf,
+  placeOf,
+  ScatterJob,
+  shaded,
+} from './ScatterJob.js';
 
 const SUBJECT = 'new Scatter()';
 
@@ -115,8 +125,13 @@ export interface ScatterData {
   readonly under?: ScatterUnder;
   /** Per species index, beside `species.names`: the layers that hold for it. */
   readonly speciesLayers: readonly ScatterLayers[];
-  /** The distinct other scatters that an `avoid` or an `around` of the scatter or of a species names. */
-  readonly others: readonly Scatter[];
+  /** The layers of every species where all have the same, so that a candidate need not draw its species first. */
+  readonly sharedLayers?: ScatterLayers;
+  /**
+   * The distinct other scatters whose places an `avoid` or an `around` that holds for a species
+   * reads, each with its validated data and the farthest any of those layers reads: `radius`, `to`.
+   */
+  readonly others: readonly {readonly scatter: Scatter; readonly data: ScatterData; readonly reach: number}[];
 }
 
 function layerScatter(value: unknown, name: string): Scatter {
@@ -278,6 +293,13 @@ export class Scatter {
       throw new TypeError(`${SUBJECT}: heightAt must be a function, got ${describeValue(heightAt)}`);
     }
 
+    const reaches = new Map<Scatter, number>();
+    for (const {avoid, around} of species.layers) {
+      if (avoid !== undefined) reaches.set(avoid.scatter, Math.max(avoid.radius, reaches.get(avoid.scatter) ?? 0));
+      if (around !== undefined) reaches.set(around.scatter, Math.max(around.to, reaches.get(around.scatter) ?? 0));
+    }
+    const [first] = species.layers;
+
     this.#data = {
       seed,
       spacingMin,
@@ -290,9 +312,8 @@ export class Scatter {
       heightAt,
       under: own.under,
       speciesLayers: species.layers,
-      others: [...new Set([own, ...species.layers].flatMap((layers) => [layers.avoid?.scatter, layers.around?.scatter]))].filter(
-        (scatter): scatter is Scatter => scatter !== undefined,
-      ),
+      sharedLayers: species.layers.every((layers) => layers === first) ? first : undefined,
+      others: [...reaches].map(([scatter, reach]) => ({scatter, data: scatter.#data, reach})),
     };
   }
 
@@ -303,24 +324,8 @@ export class Scatter {
    * and the layers of a species read places and species, not a point, and are not in it.
    */
   densityAt(x: number, z: number): number {
-    const density = this.#ownDensity(x, z);
-    const {under} = this.#data;
-    return under === undefined ? density : Math.min(1, density * (1 - under.shade * under.scatter.densityAt(x, z)));
-  }
-
-  #ownDensity(x: number, z: number): number {
-    const {noise, densityFn, seed} = this.#data;
-    let density = 1;
-    if (noise !== undefined) {
-      const n = fractalNoise(x, z, noise.scale, noise.octaves, seed);
-      density = noise.clearings > 0 ? (noise.clearings >= 1 ? 0 : Math.max(0, (n - noise.clearings) / (1 - noise.clearings))) : n;
-    }
-    if (densityFn === undefined) return density;
-    const shaped = densityFn(x, z, density);
-    if (typeof shaped !== 'number' || !(shaped >= 0 && shaped <= 1)) {
-      throw new RangeError(`Scatter: density.fn must answer a number from 0 to 1, got ${describeValue(shaped)}`);
-    }
-    return shaped;
+    const data = this.#data;
+    return shaded(ownDensityOf(data, x, z), data.under, x, z);
   }
 
   /**
@@ -363,10 +368,12 @@ export class Scatter {
   }
 
   /**
-   * A place within `radius` of (x, z) where the density lets one stand and `isFree(x, z, spacing)`
-   * agrees, or undefined. Tries the candidates of the grid cells around the point, nearest first, a
-   * tie by cell (z, then x), so the same call answers the same place. The place is built as
-   * `placesWithin()` builds it; the thinning does not run — what stands already is for `isFree` to judge.
+   * A place within `radius` of (x, z) where the density and the layers let one stand and
+   * `isFree(x, z, spacing)` agrees, or undefined. Tries the candidates of the grid cells around the
+   * point, nearest first, a tie by cell (z, then x), so the same call answers the same place. The
+   * place is built as `placesWithin()` builds it; the thinning does not run — what stands already is
+   * for `isFree` to judge. The places an `avoid` or an `around` reads are asked of their scatter's
+   * `placesWithin()`, once per call.
    */
   findPlace(
     x: number,
@@ -383,9 +390,17 @@ export class Scatter {
     const cell = data.spacingMin / Math.SQRT2;
     const tries: {ix: number; iz: number; d2: number; candidate: Candidate}[] = [];
     const scratch: Candidate = {x: 0, z: 0, spacing: 0, priority: 0};
-    for (let iz = Math.floor((z - radius) / cell) - 1, izEnd = Math.floor((z + radius) / cell) + 1; iz <= izEnd; iz++) {
-      for (let ix = Math.floor((x - radius) / cell) - 1, ixEnd = Math.floor((x + radius) / cell) + 1; ix <= ixEnd; ix++) {
-        if (!candidateOf(this, data, ix, iz, scratch)) continue;
+    const ixFrom = Math.floor((x - radius) / cell) - 1;
+    const izFrom = Math.floor((z - radius) / cell) - 1;
+    const ixEnd = Math.floor((x + radius) / cell) + 1;
+    const izEnd = Math.floor((z + radius) / cell) + 1;
+    const near: NearPlaces[] = data.others.map(({scatter, reach}) => {
+      const rectangle = nearRectangle(data, ixFrom, izFrom, ixEnd + 1, izEnd + 1, reach);
+      return nearPlaces(scatter.placesWithin(...rectangle), rectangle, reach);
+    });
+    for (let iz = izFrom; iz <= izEnd; iz++) {
+      for (let ix = ixFrom; ix <= ixEnd; ix++) {
+        if (!candidateOf(this, data, ix, iz, scratch, near)) continue;
         const dx = scratch.x - x;
         const dz = scratch.z - z;
         const d2 = dx * dx + dz * dz;
