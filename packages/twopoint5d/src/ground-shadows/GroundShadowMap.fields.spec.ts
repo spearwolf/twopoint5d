@@ -16,6 +16,7 @@ import {afterEach, beforeEach, describe, expect, expectTypeOf, it, vi} from 'vit
 import {ImpostorField, type ImpostorFieldHandle, liveObjectSpriteOf} from '../fields/ImpostorField.js';
 import {FeatureSprites} from '../sprites/FeatureSprites/FeatureSprites.js';
 import {Dissolve} from '../sprites/features/Dissolve.js';
+import {Glitch} from '../sprites/features/Glitch.js';
 import {wave} from '../sprites/features/Wave.js';
 import {LightPatches} from '../sprites/impostor/LightPatches.js';
 import {ImpostorSheet} from '../sprites/impostor/ImpostorSheet.js';
@@ -57,6 +58,7 @@ type Handle = ImpostorFieldHandle<{
   visible: number;
   dissolve: number;
   pulse: number;
+  glitch: number;
   setPosition(x: number, y: number, z: number): void;
 }>;
 
@@ -383,6 +385,44 @@ describe('GroundShadowMap with impostor fields', () => {
     w.frame(5000);
     const hidden = run(6000);
     for (const half of ALL) expect(hidden.get(half)).toEqual([]);
+  });
+
+  describe('with Glitch', () => {
+    const glitching = () => {
+      const w = settled([wave({weight: 'height', axis: 'wind'}), Glitch]);
+      w.field.setUniform('waveAmplitude', 0);
+      w.frame(-1000);
+      const run = (from: number) => {
+        const drawn = new Map<number, number[]>(ALL.map((half) => [half, []]));
+        for (let at = from; at < from + 1000; at += 16) {
+          w.field.setUniform('time', at / 1000);
+          for (const half of w.frame(at)) drawn.get(half)!.push(at);
+        }
+        return drawn;
+      };
+      return {...w, run};
+    };
+
+    it('a running glitch redraws the middle and far maps at most four times a second', () => {
+      const w = glitching();
+      w.tree.glitch = 0.5;
+      const running = w.run(0);
+      expect(running.get(16)).toHaveLength(63);
+      for (const half of [64, 512]) {
+        const times = running.get(half)!;
+        expect(times.length).toBeGreaterThanOrEqual(4);
+        expect(times.length).toBeLessThanOrEqual(5);
+        for (let i = 1; i < times.length; i++) expect(times[i]! - times[i - 1]!).toBeGreaterThanOrEqual(250);
+      }
+    });
+
+    it.each([0, 1])('a glitch at %d does not run', (value) => {
+      const w = glitching();
+      w.tree.glitch = value;
+      w.frame(2000);
+      const still = w.run(3000);
+      for (const half of ALL) expect(still.get(half)).toEqual([]);
+    });
   });
 
   it('the map follows the field matrix', () => {
