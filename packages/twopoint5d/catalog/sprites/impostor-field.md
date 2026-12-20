@@ -7,6 +7,7 @@ exports:
   - ImpostorField
   - ImpostorFieldOptions
   - ImpostorFieldHandle
+  - ImpostorFieldHit
   - ImpostorFieldPlace
   - ImpostorSpeciesOptions
   - PlantFromOptions
@@ -25,6 +26,7 @@ guide:
   - sprites.md#near-and-far-what-the-field-does
   - sprites.md#uniforms-in-three-reaches
   - sprites.md#reading-the-objects-and-their-changes
+  - sprites.md#the-object-under-the-pointer-pick
   - sprites.md#the-options-of-an-impostor-field-and-what-is-refused
   - sprites.md#who-owns-what-in-an-impostor-field-and-what-it-costs
   - sprites.md#what-an-impostor-field-does-not-do
@@ -72,5 +74,6 @@ the shadow of every object. `OnFieldChange` reports what was planted, freed, mov
 
 The set of near objects picked again as the camera moves, `visible` toggled on a sprite and its model
 at every hand-over, `touchVO()` after each write, values copied by hand between the two forms, the
-bounding spheres of the near models kept around them, and the instance matrices of a `.glb` taken
+bounding spheres of the near models kept around them, a raycast of your own over thousands of objects
+in two forms, and the instance matrices of a `.glb` taken
 apart into places by hand.

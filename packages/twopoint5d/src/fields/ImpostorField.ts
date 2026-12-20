@@ -9,6 +9,8 @@ import {
   Mesh,
   type Object3D,
   type PerspectiveCamera,
+  Quaternion,
+  Ray,
   Sphere,
   Vector2,
   Vector3,
@@ -42,6 +44,7 @@ import {createHandleClass, type FieldHandle, type HandleHost} from './fieldHandl
 import {copyPlan, type ImpostorFieldCopy, type ImpostorFieldKinds, impostorFieldKinds} from './impostorFieldKinds.js';
 import {NearPick, reachOf} from './nearPick.js';
 import {ObjectCache} from './objectCache.js';
+import {type PickPart, pickPartsOf, raycastParts} from './pickParts.js';
 import {liveSpriteOf, SpriteField, type SpriteFieldHandle} from './SpriteField.js';
 
 const WHERE = 'ImpostorField';
@@ -51,6 +54,7 @@ const SPECIES = 'ImpostorField#species()';
 const PLANT = 'ImpostorField#plant()';
 const CREATE = 'ImpostorField#createInstance()';
 const PLANT_FROM = 'ImpostorField#plantFrom()';
+const PICK = 'ImpostorField#pick()';
 const TILTED_NAME = 'twopoint5d.ImpostorField.tilted';
 const UPDATE = 'ImpostorField#update()';
 const SET_UNIFORM = 'ImpostorField#setUniform()';
@@ -86,6 +90,15 @@ const SHADOW_EXTENT = 3;
 export type ImpostorFieldApiOf<Features extends readonly SpriteFeature[]> = SpriteApiOf<
   readonly (typeof InstancePosition | typeof Yaw | typeof InstanceScale | typeof Visible | Features[number])[]
 >;
+
+/** What {@link ImpostorField.pick} answers. */
+export interface ImpostorFieldHit<Api extends object = object> {
+  readonly handle: ImpostorFieldHandle<Api>;
+  /** Where the ray meets the model, in world space; a new vector, the caller's. */
+  readonly point: Vector3;
+  /** How far along the ray, in world units. */
+  readonly distance: number;
+}
 
 /** Where an object of an {@link ImpostorField} stands: its foot, its turn about the up axis and its size. */
 export interface ImpostorFieldPlace {
@@ -202,6 +215,8 @@ interface Species {
   layouts: readonly CopyLayout[] | undefined;
   // |sheet.center| + sheet.radius: the reach of the object out of its foot at scale 1
   readonly size: number;
+  // the parts a pick tests, built by the first pick that tests the species
+  pickParts: PickPart[] | undefined;
   // the source materials of the model, as addSpecies() had them: what a tilted copy of the species is drawn with
   readonly materials: Material | readonly Material[] | undefined;
   // the sheet plantFrom() baked for the species: the field's own, disposed with it
@@ -461,6 +476,7 @@ export class ImpostorField<
       layouts: undefined,
       size,
       materials,
+      pickParts: undefined,
       ownedSheet: undefined,
       centerX: sheet.center.x,
       centerY: sheet.center.y,
@@ -592,6 +608,71 @@ export class ImpostorField<
   forEachNear(callback: (handle: ImpostorFieldHandle<Api>) => void): void {
     this.#assertCallback(callback, FOR_EACH_NEAR);
     this.#visit(this.#near.slice(), callback);
+  }
+
+  /**
+   * The nearest object a world-space `ray` hits, whatever form it is drawn in: each object is tested as
+   * its model stands at rest at its place — the swaying and dissolving of the shader are not followed —
+   * through three's `Mesh#raycast()`, so the `side` of a material counts. It sees each object where the
+   * last {@link update} read it, or where it was planted since; a write counts from the next `update()`.
+   * An object hidden through `visible`, one of scale 0 and a tilted copy of {@link plantFrom} are not hit.
+   * It runs over every object and allocates: for a click, not for every frame. A disposed field answers
+   * `undefined`.
+   *
+   * @returns the handle, the point in world space and its distance from the origin of the ray
+   * @throws a `TypeError` for a `ray` that is no three.js `Ray`, a `RangeError` for one with a coordinate
+   *   that is not finite or a direction of length 0
+   */
+  pick(ray: Ray): ImpostorFieldHit<Api> | undefined {
+    const {origin, direction} = (isRecord(ray as unknown) ? ray : {}) as Partial<Ray>;
+    if (!origin?.isVector3 || !direction?.isVector3) {
+      throw new TypeError(`${PICK}: the ray must be a three.js Ray, got ${describeValue(ray)}`);
+    }
+    if (!origin.toArray().every(Number.isFinite) || !direction.toArray().every(Number.isFinite)) {
+      throw new RangeError(
+        `${PICK}: the ray must hold finite numbers, got origin ${describeValue(origin.toArray())} and direction ${describeValue(direction.toArray())}`,
+      );
+    }
+    if (direction.lengthSq() === 0) throw new RangeError(`${PICK}: the direction of the ray has a length of 0`);
+    if (this.#disposed) return undefined;
+
+    this.updateWorldMatrix(true, false);
+    const world = new Ray(origin.clone(), direction.clone().normalize());
+    // the sphere test in the space of the field, where the cache keeps the spheres
+    const local = world.clone().applyMatrix4(new Matrix4().copy(this.matrixWorld).invert());
+    const sphere = this.#objectSphere;
+    const cache = this.#cache;
+    const place = new Matrix4();
+    const yaw = new Quaternion();
+    const at = new Vector3();
+    const up = new Vector3(0, 1, 0);
+    const size = new Vector3();
+    let best: {point: Vector3; distance: number} | undefined;
+    let bestHandle: Planted | undefined;
+    for (let i = 0; i < cache.count; i++) {
+      const scale = cache.scale[i]!;
+      if (cache.hidden[i] === 1 || scale === 0) continue;
+      sphere.center.set(cache.cx[i]!, cache.cy[i]!, cache.cz[i]!);
+      sphere.radius = cache.radius[i]!;
+      if (!local.intersectsSphere(sphere)) continue;
+      const handle = cache.handles[i]!;
+      const species = handle[speciesKey];
+      species.pickParts ??= pickPartsOf(species.meshes.meshes);
+      // the placement of the model: scale, a turn about +Y by yaw, the position — then the field
+      place.compose(
+        at.set(cache.x[i]!, cache.y[i]!, cache.z[i]!),
+        yaw.setFromAxisAngle(up, cache.yaw[i]!),
+        size.setScalar(scale),
+      );
+      place.premultiply(this.matrixWorld);
+      const hit = raycastParts(species.pickParts, place, world);
+      if (hit !== undefined && (best === undefined || hit.distance < best.distance)) {
+        best = hit;
+        bestHandle = handle;
+      }
+    }
+    if (best === undefined) return undefined;
+    return {handle: bestHandle as unknown as ImpostorFieldHandle<Api>, point: best.point.clone(), distance: best.distance};
   }
 
   /**

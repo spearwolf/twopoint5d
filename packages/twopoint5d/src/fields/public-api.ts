@@ -2,6 +2,7 @@ export {
   ImpostorField,
   type ImpostorFieldApiOf,
   type ImpostorFieldHandle,
+  type ImpostorFieldHit,
   type ImpostorFieldOptions,
   type ImpostorFieldPlace,
   type ImpostorFieldSpecies,

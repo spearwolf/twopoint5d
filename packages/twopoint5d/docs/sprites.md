@@ -3788,6 +3788,40 @@ export function isFree(x: number, z: number): boolean {
 }
 ```
 
+### The object under the pointer: `pick()`
+
+**`pick(ray)`** answers the nearest object a world-space ray hits as `{handle, point, distance}`, or
+`undefined`: a click on a tree, whether it is drawn as a model or as an impostor. It tests each object as
+its model stands at rest at the object's place — turned by its `yaw`, scaled by its `scale`, under the
+matrix of the field — through three's `Mesh#raycast()`, so a hit means the model's own triangles and the
+`side` of its materials counts. `point` is where the ray meets the model and `distance` how far along the
+ray, both in world space; the point is a new vector, yours.
+
+```ts check
+import {Vector2, type PerspectiveCamera, type Raycaster} from 'three/webgpu';
+import type {Dissolve, ImpostorField} from '@spearwolf/twopoint5d';
+
+// the field of the recipe above, listing Dissolve, the camera it is seen through and a raycaster of three.js
+declare const grove: ImpostorField<readonly [typeof Dissolve]>;
+declare const camera: PerspectiveCamera;
+declare const raycaster: Raycaster;
+
+const pointer = new Vector2();
+
+addEventListener('pointerdown', (event) => {
+  // the pointer as normalized device coordinates, -1 to 1
+  pointer.set((event.clientX / innerWidth) * 2 - 1, -(event.clientY / innerHeight) * 2 + 1);
+  raycaster.setFromCamera(pointer, camera);
+  const hit = grove.pick(raycaster.ray);
+  if (hit) hit.handle.dissolve = 1;
+});
+```
+
+What it sees is the model at rest — the sway and the dissolve of the shader are not followed — of every
+object of the field, each where the last `update()` read it, or where it was planted since: a write
+through a handle counts from the next `update()`. An object whose `visible` lies below 0.5, one of scale
+0 and a tilted copy of `plantFrom()` are not hit.
+
 ### The options of an impostor field and what is refused
 
 `new ImpostorField(options)`:
@@ -3839,6 +3873,8 @@ What is refused, and when:
   with an `Error`, both before the bake; what `bakeImpostor()` and `addSpecies()` refuse, in their words;
   and what `plant()` refuses. Nothing is planted then, the object stays in its parent, and a baked sheet
   is disposed; a species added stays where only `plant()` refused the places.
+- `pick()`: a `ray` that is no three.js `Ray`, with a `TypeError`; a ray with a coordinate that is not a
+  finite number, and a direction of length 0, with a `RangeError`. Once disposed it answers `undefined`.
 - `species()`: a name not added, listing those that are.
 - `setUniform()`, `bindUniform()` and `unbindUniform()`: a name no form declares, a form that declares
   none of that name and a form that is neither `'sprite'` nor `'model'`, with a `TypeError`; a value of
@@ -3878,11 +3914,15 @@ What is refused, and when:
   hand-over uploads the instances it filled.
 - **The pick** runs over every object of the field, on the frames it picks again: its cost grows with
   the number of objects, not with the number of species.
+- **`pick()` runs over every object and allocates** — a sphere test per object and a ray test per object
+  it passes —: it is for a click, not for every frame.
 - **`forEach()`, `forEachNear()` and `forEachWithin()` allocate** a list per call, and each
   `OnFieldChange` its lists: read them when something happens, not for every object of every frame.
 
 ### What an impostor field does not do
 
+- **A pick of the swaying or dissolving model.** `pick()` tests the model at rest: the sway of `wave()`
+  and the dissolve are shader work, which the ray does not see.
 - **Tilted objects.** An object stands upright, turned about the up axis alone: an impostor holds no
   pictures from below. A tilted copy of `plantFrom()` is kept as a plain `InstancedMesh` — no handle, no
   feature, no shadow of the field — or stood upright.
