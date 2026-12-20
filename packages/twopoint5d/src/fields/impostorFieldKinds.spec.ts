@@ -4,6 +4,7 @@ import {afterEach, describe, expect, test, vi} from 'vitest';
 
 import {evaluateNode, stubShaderContext} from '../testing/spriteGraph.js';
 import {Dissolve} from '../sprites/features/Dissolve.js';
+import {Glitch} from '../sprites/features/Glitch.js';
 import {InstancePosition} from '../sprites/features/InstancePosition.js';
 import {InstanceScale} from '../sprites/features/InstanceScale.js';
 import {Tint} from '../sprites/features/Tint.js';
@@ -13,7 +14,9 @@ import {Yaw} from '../sprites/features/Yaw.js';
 import {ImpostorScale} from '../sprites/impostor/ImpostorScale.js';
 import {impostorLight} from '../sprites/impostor/ImpostorLight.js';
 import {ImpostorShadowPass} from '../sprites/impostor/ImpostorShadowPass.js';
+import {passFeatures} from '../sprites/passes/passFeatures.js';
 import {defineFeature, MeshOrder} from '../sprites/SpriteFeature.js';
+import {buildSpritePipeline} from '../sprites/spritePipeline.js';
 import {FieldNear} from './FieldNear.js';
 import {copyPlan, impostorFieldKinds} from './impostorFieldKinds.js';
 
@@ -151,6 +154,25 @@ describe('impostorFieldKinds', () => {
       mesh: 'color',
       size: 4,
     });
+  });
+
+  test('Glitch runs on both forms of an impostor field and in its shadow pass', () => {
+    const {spriteKind, meshKind, shadowPass, apiNames} = impostorFieldKinds([Glitch], undefined);
+    const shadow = buildSpritePipeline(passFeatures(spriteKind, shadowPass, 'spec'), 'spec');
+    const names = (stages: readonly {name: string}[]) => stages.map(({name}) => name);
+    const before = (stages: string[], first: string, then: string) => {
+      expect(stages).toEqual(expect.arrayContaining([first, then]));
+      expect(stages.indexOf(first)).toBeLessThan(stages.indexOf(then));
+    };
+
+    for (const kind of [spriteKind, meshKind]) {
+      expect(kind.features.map(({name}) => name)).toContain('glitch');
+      expect(names(kind.pipeline.mesh)).toContain('glitch');
+      expect(names(kind.pipeline.color)).toContain('glitch');
+    }
+    expect(apiNames.has('glitch')).toBe(true);
+    before(names(shadow.mesh), 'glitch', 'planarShadow');
+    before(names(shadow.color), 'glitch', 'shadowMask');
   });
 
   test('uniform names per form', () => {
