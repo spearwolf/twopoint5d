@@ -1406,6 +1406,49 @@ describe('ImpostorField', () => {
       });
     }
 
+    test('a NaN scale is refused once; a later write of another value reports the object written, not moved', () => {
+      const {field} = oakField();
+      const view = cameraAt(0, 3, 14);
+      const changes: ImpostorFieldChange[] = [];
+      on(field, OnFieldChange, (change: ImpostorFieldChange) => changes.push(change));
+      const [handle] = field.plant('oak', [{x: 0, y: 0, z: 0}]);
+      field.update(view);
+      changes.length = 0;
+
+      handle!.scale = Number.NaN;
+      expect(errorOf(() => field.update(view))).toBeInstanceOf(RangeError);
+      // the report comes before the refusal is thrown, once the frame's work is done
+      expect(changes).toHaveLength(1);
+      expect(changes[0]!.moved).toEqual([handle]);
+
+      changes.length = 0;
+      handle!.dissolve = 0.5;
+      expect(() => field.update(view)).not.toThrow();
+      expect(changes).toHaveLength(1);
+      expect(changes[0]!.moved).toEqual([]);
+      expect(changes[0]!.written).toEqual(new Set(['oak']));
+    });
+
+    test('a NaN visible is reported hidden once', () => {
+      const {field} = oakField();
+      const view = cameraAt(0, 3, 14);
+      const changes: ImpostorFieldChange[] = [];
+      on(field, OnFieldChange, (change: ImpostorFieldChange) => changes.push(change));
+      const [handle] = field.plant('oak', [{x: 0, y: 0, z: 0}]);
+      field.update(view);
+      changes.length = 0;
+
+      handle!.visible = Number.NaN;
+      field.update(view);
+      expect(changes[0]!.hidden).toEqual([handle]);
+
+      changes.length = 0;
+      handle!.dissolve = 0.5;
+      field.update(view);
+      expect(changes[0]!.hidden).toEqual([]);
+      expect(changes[0]!.written).toEqual(new Set(['oak']));
+    });
+
     test('update() of a camera that is no three.js Camera, before a write is consumed', () => {
       const {field} = oakField();
       const [handle] = field.plant('oak', [{x: 0, y: 0, z: 0}]);

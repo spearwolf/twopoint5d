@@ -1013,13 +1013,14 @@ export class ImpostorField<
     const sprite = handle[spriteKey];
     const index = handle[indexKey];
     const cache = this.#cache;
+    // Object.is: a NaN written once is read once, not again at every later write to the object
     const moved =
-      sprite.x !== cache.x[index] ||
-      sprite.y !== cache.y[index] ||
-      sprite.z !== cache.z[index] ||
-      sprite.yaw !== cache.yaw[index] ||
-      sprite.scale !== cache.scale[index];
-    const shown = sprite.visible !== cache.visible[index];
+      !Object.is(sprite.x, cache.x[index]) ||
+      !Object.is(sprite.y, cache.y[index]) ||
+      !Object.is(sprite.z, cache.z[index]) ||
+      !Object.is(sprite.yaw, cache.yaw[index]) ||
+      !Object.is(sprite.scale, cache.scale[index]);
+    const shown = !Object.is(sprite.visible, cache.visible[index]);
     if (!moved && !shown) return false;
     if (moved) this.#moved.push(handle);
     if (shown) this.#hidden.push(handle);
