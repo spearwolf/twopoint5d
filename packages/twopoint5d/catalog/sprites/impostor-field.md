@@ -44,7 +44,7 @@ combinesWith:
   - id: ground-shadow-map
     why: "A forest of your own models casts its shadows on the ground and on the grass at its foot through a `GroundShadowMap`, near objects included, so nothing jumps at the hand-over."
   - id: light-patches
-    why: "`LightPatches` listed once in `features` darkens the near models and the far impostors alike, so nothing jumps at the hand-over."
+    why: "`LightPatches` listed once in `features` darkens the near models and the far impostors by the same patches."
 variants:
   - name: Out of an instanced `.glb`
     description: "`plantFrom()` plants the copies of an `InstancedMesh`, a group of them or linked duplicates, into a species of `species` or one it adds and bakes under the name of the object; a tilted copy stays tilted or is stood upright."

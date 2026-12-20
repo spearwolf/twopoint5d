@@ -1386,14 +1386,16 @@ export function frame(seconds: number) {
 
 - `windDirection` and `time` are declared shared, exactly as `wave()` and `AnimatedFrames` declare them: a
   kind with a `wave({axis: 'wind'})` holds one of each, and one `setUniform('windDirection', 0, 1)` turns
-  sway and drift alike. A zero `windDirection` holds the patches still; the patches drift towards it.
+  sway and drift alike. A zero `windDirection` holds the patches still, otherwise they drift towards `+windDirection`.
 - It reads three's `positionWorld`, the placed vertex carried to the fragment, so a sprite and a model
-  standing in one patch darken alike; on an impostor that is the point on its quad, which a patch of
-  30 units does not tell from the model's surface.
+  standing in one patch darken alike; an impostor darkens by the patch at its quad. Near a patch edge —
+  a few units wide at the default scale — that can differ from its model's by up to the full shade,
+  visible as a step at the hand-over on large objects. The arrangement of the patches is the same on
+  every frame of one browser but not across browsers or devices (`sin` of large arguments is not
+  specified to the bit), so don't compose a still scene around a particular patch.
 - In an `ImpostorField`, list it in `features`, which puts it on the impostor and on the model; in
   `spriteFeatures` it would darken the impostor alone. In a field that a `GroundShadowMap` reads it darkens
-  the trees and the ground but stays out of the shadow map, as it changes no shadow, and one
-  `windDirection` write turns sway and drift alike.
+  the trees and the ground but stays out of the shadow map, as it changes no shadow.
 - It acts in `ColorOrder.Light + 10` (130): after `ImpostorLight` and the tint, before `Mask`, `Fade`,
   `Flash` and `Dissolve`, so a flash stays white and the ember edge of a dissolve stays bright inside a
   patch. A pass's colour stage (`ShadowMask`, `Darken`) runs after it and has the last word. It leaves the
@@ -1402,7 +1404,9 @@ export function frame(seconds: number) {
   `lit · lightPatchesAt(positionWorld, sprites.uniforms)`. `uniforms` is a record of nodes by name, the
   `uniforms` of sprites or meshes with `LightPatches` — a later `setUniform()` reaches the material — or
   `uniform()` nodes of your own under `lightPatchesScale`, `lightPatchesShade`, `lightPatchesSpeed`,
-  `windDirection` and `time` for a scene without any feature. It throws a `TypeError` for a `position`
+  `windDirection` and `time` for a scene without any feature. An `ImpostorField` or a `SpriteField` holds no `uniforms` record of
+  its own: give the ground `uniform()` nodes of your own, starting at the defaults, and write them wherever
+  you call `field.setUniform()`. It throws a `TypeError` for a `position`
   that is no node, for `uniforms` that are no object (the `undefined` of a disposed holder too) and for
   the first name that holds no node.
 - The values are not checked: a `lightPatchesShade` above 1 brightens, a negative `lightPatchesSpeed`

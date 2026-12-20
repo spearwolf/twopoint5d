@@ -36,12 +36,14 @@ export function patchLight(position: Node<'vec3'>, read: <T extends string>(name
 /**
  * The light factor of the patches of `LightPatches` at a world position, in `[lightPatchesShade, 1]`
  * (1 in the light): multiply a plain material's lit colour by it to darken it as the feature darkens
- * a sprite or model — `material.colorNode = lit.mul(lightPatchesAt(positionWorld, sprites.uniforms))`,
+ * a sprite or model — `material.colorNode = lit.mul(lightPatchesAt(positionWorld, sprites.uniforms!))`,
  * `positionWorld` from `three/tsl`. The height of the position is not read.
  *
  * `uniforms` holds the nodes `lightPatchesScale`, `lightPatchesShade`, `lightPatchesSpeed`,
  * `windDirection` and `time` — the `uniforms` of sprites or meshes with `LightPatches`, so that a
- * later `setUniform()` reaches the material, or `uniform()` nodes of one's own.
+ * later `setUniform()` reaches the material, or `uniform()` nodes of one's own. An `ImpostorField` or a
+ * `SpriteField` holds no `uniforms` record of its own: for a ground beside one, give it `uniform()` nodes
+ * of your own, starting at the defaults, and write them wherever you call `field.setUniform()`.
  *
  * @throws a `TypeError` for a position that is no node, uniforms that are no object (`undefined` after
  * `dispose()`) and a missing name or a value under it that is no node
@@ -101,8 +103,9 @@ export function shadeByPatches(
  * `Flash` and `Dissolve`: a flash stays white and the ember edge of a dissolve stays bright in a patch.
  * It reads three's `positionWorld`, the placed vertex — swayed by `wave()` too — carried to the fragment,
  * with no attribute of the kind. On an impostor the fragment lies on the camera-facing quad through the
- * object, not on the model's surface; a patch of 30 units does not show the difference, and nothing
- * jumps at the hand-over.
+ * object, not on the model's surface: an impostor darkens by the patch at its quad. Near a patch edge —
+ * a few units wide at the default scale — that can differ from its model's by up to the full shade,
+ * visible as a step at the hand-over on large objects.
  *
  * Written for both forms: listed in an impostor field's `features` it runs on the impostor and on the
  * model, in `spriteFeatures` it would darken the impostor alone. It leaves the emission slots alone: an

@@ -13,7 +13,7 @@ combinesWith:
   - id: feature-meshes
     why: "One `LightPatches` feature darkens a model of one's own and its sprite stand-in by the same patch where they stand."
   - id: impostor-field
-    why: "`LightPatches` listed once in `features` darkens the near models and the far impostors alike, so nothing jumps at the hand-over."
+    why: "`LightPatches` listed once in `features` darkens the near models and the far impostors by the same patches."
   - id: ground-shadow-map
     why: "The shadows of the trees lie still; the patches of light drift over them, over the trees and over the ground."
 ---

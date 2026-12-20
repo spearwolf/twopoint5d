@@ -221,6 +221,19 @@ describe('light patches — a sprite, a model and a plain plane darken alike', f
     );
   });
 
+  it('after ten hours of drift the plane still shows full shade and full light', async function () {
+    const {plane, setUniform} = makeForms();
+    setUniform('time', 36_000);
+    const pixels = await render(plane);
+    const dark = await referenceOf(0.65);
+    const white = await referenceOf(1);
+
+    const shaded = countNear(pixels, dark, 3);
+    const lit = countNear(pixels, white, 2);
+    expect(shaded, `the pixels in full shade, at ${dark}`).to.be.at.least(0.05 * PIXELS);
+    expect(lit, `the pixels in full light, at ${white}`).to.be.at.least(0.05 * PIXELS);
+  });
+
   it('a zero windDirection holds the patches still', async function () {
     const {plane, setUniform} = makeForms();
     setUniform('windDirection', 0, 0);

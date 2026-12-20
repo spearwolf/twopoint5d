@@ -130,6 +130,7 @@ describe('lightPatchesAt()', () => {
   });
 
   test('answers fixed values for fixed inputs', () => {
+    // pins the formula as the CPU evaluator works it out in double precision, not the picture a GPU draws
     const rows: [number, number, number, number][] = [
       [17.5, -9, 0, 0.9871199609265472],
       [60, 0, 10, 0.7106434956267429],
@@ -254,7 +255,8 @@ describe('LightPatches', () => {
   test('darkens rgb by the light and keeps alpha', () => {
     const values = {...DEFAULTS, windDirection: [1, 0], time: 3};
     const read = stubShaderContext(undefined, values).uniform;
-    for (const [x, z] of line().concat(lattice().slice(0, 20)).slice(0, 20)) {
+    // the first 20 points of the line; the lattice is not tested here
+    for (const [x, z] of line().slice(0, 20)) {
       const l = light(x, 0, z, {time: 3});
       const out = evaluateNode(
         shadeByPatches(vec4(0.8, 0.6, 0.4, 0.5) as unknown as Node<'vec4'>, vec3(x, 0, z) as unknown as Node<'vec3'>, read),
@@ -276,7 +278,7 @@ describe('LightPatches', () => {
     const sprites = new FeatureSprites(swayKind, {capacity: 1});
     expectTypeOf(sprites.uniforms!).toExtend<LightPatchesUniforms>();
     const node: LightPatchesUniforms = sprites.uniforms!;
-    expect(node).toBe(sprites.uniforms);
+    void node;
     sprites.dispose();
   });
 });

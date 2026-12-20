@@ -29,7 +29,7 @@ The order holds the dependencies: no demo waits on a part that is not built
 
 - [x] **`GroundShadowMap`** — the shadows of impostors on the ground and what stands low on it
   ([`scenery-effects.md`](proposals/scenery-effects.md) §8, phase A)
-- [ ] **`LightPatches`** — light that drifts over a still scene (`scenery-effects.md` §8, phase B)
+- [x] **`LightPatches`** — light that drifts over a still scene (`scenery-effects.md` §8, phase B)
 - [ ] **`windAt()`** — breeze to storm as the uniforms of `wave()` (`scenery-effects.md` §8, phase C)
 - [ ] **`Glitch`** — an object that breaks up like a broken render, on sprites and models
   (`scenery-effects.md` §8, phase D)

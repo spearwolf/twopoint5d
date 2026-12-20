@@ -278,7 +278,7 @@ export class GroundShadowMap {
    *
    * @throws a `TypeError` for what is no three.js `Vector3`; a `RangeError` for one that holds a number
    *   that is not finite or has a length of 0. The sun stays as it was. Once disposed it still refuses such
-   *   input and keeps the sun it is given, but draws nothing
+   *   input, still takes the sun it is given, but draws nothing
    */
   setSun(towardsSun: Vector3): void {
     if ((towardsSun as {isVector3?: unknown} | null | undefined)?.isVector3 !== true) {

@@ -6,7 +6,8 @@ Status: **phases A and B implemented** — see the guide sections
 held by the specs in [`src/ground-shadows/`](../../src/ground-shadows/) and in
 [`src/sprites/impostor/LightPatches.spec.ts`](../../src/sprites/impostor/LightPatches.spec.ts) and by
 [`ground-shadow-map.test.js`](../../../twopoint5d-testing/test/ground-shadow-map.test.js) and
-[`light-patches.test.js`](../../../twopoint5d-testing/test/light-patches.test.js) under WebGPU and WebGL 2. Phases C and D are open.
+[`light-patches.test.js`](../../../twopoint5d-testing/test/light-patches.test.js) under WebGPU
+and WebGL 2. Phases C and D are open.
 
 Where the build of phase A left the first draft, each stated now in the section named:
 
@@ -41,7 +42,7 @@ Where the build of phase A left the first draft, each stated now in the section 
 
 Where the build of phase B sharpened the first draft, each stated now in the section named:
 
-1. **The world position of a fragment is three's `positionWorld` on both forms**: on a sprite kind and on a mesh kind the material's `positionNode` is the placed vertex — after the placement and every mesh stage, `wave()` included — carried to the fragment, so no attribute and no varying of the kind. On an impostor the fragment lies on the camera-facing quad, its XZ off the model's by at most the half width of the object, which a patch does not show (§11).
+1. **The world position of a fragment is three's `positionWorld` on both forms**: on a sprite kind and on a mesh kind the material's `positionNode` is the placed vertex — after the placement and every mesh stage, `wave()` included — carried to the fragment, so no attribute and no varying of the kind. An impostor darkens by the patch at its quad, whose XZ lies off the model's; near a patch edge — a few units wide at the default scale — that can differ from the model's by up to the full shade, visible as a step at the hand-over on large objects (§11).
 2. **The stage runs at `ColorOrder.Light + 10` (130)**: after `ImpostorLight` and the tint, before `Mask`, `Fade`, `Flash`, `Dissolve` and the passes, so a flash stays white and the ember edge of a dissolve stays bright in a patch; the public `ColorOrder` gets no new band (§3).
 3. **Defaults**: `lightPatchesScale` 30 (units, the width of a cell of the noise), `lightPatchesShade` 0.65, `lightPatchesSpeed` 2 (units per second along the wind); `windDirection` is normalized with the floor `1e-6` of `wave()`, so a zero direction holds the patches still (§3).
 4. **The light factor** is `1 − coverage · (1 − lightPatchesShade)`, the coverage a smooth step of two octaves of a 2D slice of the 3D value noise of `Dissolve`, scrolled towards `+wind`; the height of the position is not read (§3).
