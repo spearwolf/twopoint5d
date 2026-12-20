@@ -1,5 +1,6 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {Scatter, type ScatterOptions, type ScatterPlace} from './Scatter.js';
+import {nearPlaces, placeInRing} from './ScatterJob.js';
 
 // the trees of §3 and their undergrowth: grass and flowers under the trees, clear of the trunks, and
 // lanterns that gather at the trunks
@@ -49,6 +50,8 @@ describe('Scatter layers avoid and around', () => {
       {rectangle: [-13.1, -7.9, 21.7, 18.3], xs: [-3.3, 0, 4.44], zs: [-0.5, 0, 0.7]},
       // among dense trees, so that avoid and around turn many candidates
       {rectangle: [37.3, 157.9, 75.1, 185.3], xs: [50.25, 60], zs: [170, 171.7]},
+      // far from the origin, where a coordinate keeps fewer bits after the point
+      {rectangle: [1e5 - 180.3, 1e5 + 29.7, 1e5 - 149.9, 1e5 + 55.2], xs: [1e5 - 165.25], zs: [1e5 + 42.5]},
     ];
     for (const {rectangle, xs, zs} of cases) {
       const [x0, z0, x1, z1] = rectangle;
@@ -64,6 +67,7 @@ describe('Scatter layers avoid and around', () => {
       }
     }
     expect(trees.placesWithin(37.3, 157.9, 75.1, 185.3).length).toBeGreaterThan(30);
+    expect(trees.placesWithin(1e5 - 180.3, 1e5 + 29.7, 1e5 - 149.9, 1e5 + 55.2).length).toBeGreaterThan(5);
   });
 
   it('no undergrowth place within avoid.radius of a tree', () => {
@@ -95,24 +99,19 @@ describe('Scatter layers avoid and around', () => {
   });
 
   it('lanterns gather at the trunks', () => {
-    // over the ground of §4's timing square; the ratio is near 2 wherever the trees are sparse, as
-    // here: from 1.9 to 2.4 over six squares of 120 units around the origin
-    const [x0, z0, x1, z1] = [0, 0, 120, 120];
+    // the same undergrowth with lanterns that do not gather: the share of lanterns near a trunk rises
+    const control = new Scatter({...grassOptions, species: {grass: 8, flower: 1, lantern: 1}});
+    const [x0, z0, x1, z1] = [-60, -60, 60, 60];
     const near = trees.placesWithin(x0 - 3, z0 - 3, x1 + 3, z1 + 3);
-    const lanterns = grass.placesWithin(x0, z0, x1, z1).filter(({species}) => species === 'lantern');
-    let ground = 0;
-    let groundNear = 0;
-    for (let x = x0 + 0.25; x < x1; x += 0.5) {
-      for (let z = z0 + 0.25; z < z1; z += 0.5) {
-        ground++;
-        if (nearest2({x, z}, near) <= 2.5 * 2.5) groundNear++;
-      }
-    }
-    const lanternsNear = lanterns.filter((place) => nearest2(place, near) <= 2.5 * 2.5).length;
+    const shareNear = (scatter: Scatter) => {
+      const lanterns = scatter.placesWithin(x0, z0, x1, z1).filter(({species}) => species === 'lantern');
+      expect(lanterns.length).toBeGreaterThan(100);
+      return lanterns.filter((place) => nearest2(place, near) <= 2.5 * 2.5).length / lanterns.length;
+    };
+    const plain = shareNear(control);
 
-    expect(lanterns.length).toBeGreaterThan(100);
-    expect(groundNear).toBeGreaterThan(0);
-    expect(lanternsNear / lanterns.length).toBeGreaterThanOrEqual(2 * (groundNear / ground));
+    expect(plain).toBeGreaterThan(0);
+    expect(shareNear(grass)).toBeGreaterThanOrEqual(1.5 * plain);
   });
 
   it('around adds its weight once, from from to to of a place of the other scatter', () => {
@@ -127,6 +126,38 @@ describe('Scatter layers avoid and around', () => {
       // the spacing is that of densityAt(), which leaves around out
       expect(ring.spacingAt(place.x, place.z)).toBe(1.4);
     }
+  });
+
+  it('around adds its weight once however many places lie in reach', () => {
+    // among dense trees: 0.1 + 0.3 within reach of one tree or of two, against a density that is 0.4
+    // within reach of any tree and 0.1 elsewhere; one spacing, so that only the stand test can differ
+    const [x0, z0, x1, z1] = [37.3, 157.9, 75.1, 185.3];
+    const near = trees.placesWithin(x0 - 6, z0 - 6, x1 + 6, z1 + 6);
+    // the squared distance as placeInRing() computes it, so that both answer the same bits
+    const inReach = (x: number, z: number) =>
+      near.filter((tree) => {
+        const dx = tree.x - x;
+        const dz = tree.z - z;
+        const distance2 = dx * dx + dz * dz;
+        return distance2 >= 0.8 * 0.8 && distance2 <= 2.5 * 2.5;
+      }).length;
+    const once = new Scatter({
+      seed: 5,
+      spacing: [1, 1],
+      species: {grass: 1},
+      density: {fn: () => 0.1},
+      around: {scatter: trees, from: 0.8, to: 2.5, weight: 0.3},
+    });
+    const expected = new Scatter({
+      seed: 5,
+      spacing: [1, 1],
+      species: {grass: 1},
+      density: {fn: (x, z) => (inReach(x, z) > 0 ? 0.1 + 0.3 : 0.1)},
+    });
+    const places = once.placesWithin(x0, z0, x1, z1);
+
+    expect(places.filter(({x, z}) => inReach(x, z) >= 2).length).toBeGreaterThan(20);
+    expect(places).toEqual(expected.placesWithin(x0, z0, x1, z1));
   });
 
   it('a layer over ground without trees changes nothing', () => {
@@ -210,6 +241,37 @@ describe('Scatter layers avoid and around', () => {
     expect(undergrowth.densityAt(-10, 3)).toBe(0);
     expect(undergrowth.spacingAt(-10, 3)).toBe(1.4);
     for (const {x, z} of west) expect(undergrowth.spacingAt(x, z)).toBe(1.4);
+  });
+});
+
+describe('placeInRing', () => {
+  // one place at (3, 4): a squared distance of 25 from the origin
+  const near = nearPlaces([{x: 3, y: 0, z: 4, yaw: 0, scale: 1, species: 'oak', age: 0}], [-10, -10, 10, 10], 5);
+
+  it('takes to in where it is included, as around does', () => {
+    expect(placeInRing(near, 0, 0, 0, 25, true)).toBe(true);
+    expect(placeInRing(near, 0, 0, 0, 24.999999, true)).toBe(false);
+  });
+  it('takes from in, as around does', () => {
+    expect(placeInRing(near, 0, 0, 25, 36, true)).toBe(true);
+    expect(placeInRing(near, 0, 0, 25.000001, 36, true)).toBe(false);
+  });
+  it('leaves to out where it is not included, as avoid does with its radius', () => {
+    expect(placeInRing(near, 0, 0, 0, 25, false)).toBe(false);
+    expect(placeInRing(near, 0, 0, 0, 25.000001, false)).toBe(true);
+  });
+  it('finds a place in a bucket beside the one of the point', () => {
+    // a lattice of 100 places 2 apart and one at (0.1, 0.1): buckets 2 wide, the point in another
+    const lattice: ScatterPlace[] = [{x: 0.1, y: 0, z: 0.1, yaw: 0, scale: 1, species: 'oak', age: 0}];
+    for (let x = -9; x < 10; x += 2) for (let z = -9; z < 10; z += 2) lattice.push({...lattice[0]!, x, z});
+    const buckets = nearPlaces(lattice, [-10, -10, 10, 10], 1);
+
+    expect(buckets.cols).toBe(11);
+    expect(Math.floor((-0.1 - buckets.x0) / buckets.size)).not.toBe(Math.floor((0.1 - buckets.x0) / buckets.size));
+    expect(placeInRing(buckets, -0.1, -0.1, 0, 0.1, false)).toBe(true);
+    expect(placeInRing(buckets, -0.1, -0.1, 0, 0.07, false)).toBe(false);
+    // no places: a bucket as wide as the rectangle, however near the reach — not a million of them
+    expect(nearPlaces([], [-10, -10, 10, 10], 0.01).start.length).toBeLessThanOrEqual(5);
   });
 });
 

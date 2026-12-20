@@ -98,8 +98,11 @@ export function nearPlaces(
   return {x0, z0, size, cols, rows, start, xs, zs};
 }
 
-/** Whether a place of `near` lies at a squared distance from `from2` to `to2` of (x, z), `to2` itself in or not. */
-function placeInRing(near: NearPlaces, x: number, z: number, from2: number, to2: number, toIncluded: boolean): boolean {
+/**
+ * Whether a place of `near` lies at a squared distance from `from2` to `to2` of (x, z), `from2` itself
+ * in and `to2` in where `toIncluded`. Not part of the public API.
+ */
+export function placeInRing(near: NearPlaces, x: number, z: number, from2: number, to2: number, toIncluded: boolean): boolean {
   const {x0, z0, size, cols, rows, start, xs, zs} = near;
   const col = Math.floor((x - x0) / size);
   const row = Math.floor((z - z0) / size);
@@ -388,6 +391,7 @@ export class ScatterJob {
       }
     }
   }
+
   #thinRow(row: number): void {
     const xs = this.#x;
     const zs = this.#z;
