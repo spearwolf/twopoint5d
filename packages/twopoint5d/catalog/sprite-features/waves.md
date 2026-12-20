@@ -28,6 +28,8 @@ combinesWith:
     why: "A meadow of a `SpriteField` sways by `wave({weight: 'top'})`: one `setUniform('time', t)` reaches every chunk, and the phase taken from the place keeps the squares out of lockstep."
   - id: light-patches
     why: "One `windDirection` and one `time` turn the sway and the drift: the patches of light drift the way the grass leans."
+  - id: wind
+    why: "`windAt(strength)` answers `waveAmplitude`, `waveFrequency` and `waveSpeed` of a layer from one number: a breeze at 0, a storm at 1."
 variants:
   - name: Sway
     description: "`wave({weight: 'top'})`: the top moves, the foot stays — grass, reeds, flowers."

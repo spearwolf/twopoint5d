@@ -32,16 +32,22 @@ const DEFAULTS = {
   speed: [0.15, 0.6],
 } as const satisfies Required<WindOptions>;
 
-const KEYS = Object.keys(DEFAULTS) as (keyof typeof DEFAULTS)[];
+type WindKey = keyof typeof DEFAULTS;
+const KEYS: readonly string[] = Object.keys(DEFAULTS);
 const KNOWN = KEYS.map((key) => describeValue(key));
 
-function readRange(options: WindOptions, key: keyof typeof DEFAULTS): WindRange {
+function readRange(options: WindOptions, key: WindKey): WindRange {
   const range: unknown = options[key];
   if (range === undefined) return DEFAULTS[key];
   if (!Array.isArray(range) || range.length !== 2) {
     throw new TypeError(`windAt(): ${key} must be a pair [breeze, storm] of numbers, got ${describeValue(range)}`);
   }
   return [assertFinite(range[0], 'windAt()', `${key}[0]`), assertFinite(range[1], 'windAt()', `${key}[1]`)];
+}
+
+function blend(options: WindOptions, key: WindKey, t: number): number {
+  const [breeze, storm] = readRange(options, key);
+  return breeze * (1 - t) + storm * t;
 }
 
 /**
@@ -56,7 +62,7 @@ function readRange(options: WindOptions, key: keyof typeof DEFAULTS): WindRange 
  * result with `setUniform('waveAmplitude', …)` and its two siblings `waveFrequency` and `waveSpeed`;
  * `strength` and `eased` are for values of the page's own. A range left out takes its default, the
  * trees of a wood — `{amplitude: [0.08, 0.5]}` alone gives grass its own bend in the wave of the wood.
- * Any finite pair is a range: an equal pair is a constant, a storm below the breeze falls with the
+ * Any finite pair is a range: an equal pair is a constant, to rounding, a storm below the breeze falls with the
  * strength, a negative speed runs the wave the other way.
  *
  * Answers a fresh object per call, no state: meant for a slider or a gust per frame, not for a loop
@@ -73,15 +79,17 @@ export function windAt(strength: number, options?: WindOptions): WindValues {
     throw new TypeError(`windAt(): options must be an object, got ${describeValue(options)}`);
   }
   for (const key of Object.keys(opts)) {
-    if (!(KEYS as string[]).includes(key)) {
+    if (!KEYS.includes(key)) {
       throw new TypeError(
         `windAt(): unknown option ${describeValue(key)} — the options are ${KNOWN.slice(0, -1).join(', ')} and ${KNOWN[KNOWN.length - 1]}`,
       );
     }
   }
-  const blend = (key: keyof typeof DEFAULTS): number => {
-    const [breeze, storm] = readRange(opts, key);
-    return breeze * (1 - t) + storm * t;
+  return {
+    amplitude: blend(opts, 'amplitude', t),
+    frequency: blend(opts, 'frequency', t),
+    speed: blend(opts, 'speed', t),
+    strength: t,
+    eased: t * t,
   };
-  return {amplitude: blend('amplitude'), frequency: blend('frequency'), speed: blend('speed'), strength: t, eased: t * t};
 }

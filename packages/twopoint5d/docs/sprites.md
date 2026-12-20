@@ -1212,6 +1212,103 @@ export function frame(seconds: number) {
 }
 ```
 
+### Wind: `windAt()`
+
+One number from a breeze to a storm, and the sway of every plant to match: `windAt(strength)` answers
+the `waveAmplitude`, `waveFrequency` and `waveSpeed` of one layer for a `strength` from 0 to 1. A wood
+and its meadow take the same strength and each its own amplitude — a tree sways by a small share of its
+height, grass by most of its own.
+
+```ts check
+import {
+  AtlasFrame,
+  defineMeshKind,
+  defineSprite,
+  FeatureSprites,
+  FlatPlacement,
+  gridBase,
+  InstancePosition,
+  QuadSize,
+  TextureColor,
+  wave,
+  windAt,
+} from '@spearwolf/twopoint5d';
+
+// the trees sway by their height, the grass by the top of its image, both along the wind
+const Tree = defineSprite({
+  base: gridBase({columns: 1, rows: 4}),
+  features: [InstancePosition, FlatPlacement, QuadSize, AtlasFrame, TextureColor, wave({weight: 'height', axis: 'wind'})],
+});
+const Grass = defineSprite({
+  base: gridBase({columns: 1, rows: 4}),
+  features: [InstancePosition, FlatPlacement, QuadSize, AtlasFrame, TextureColor, wave({weight: 'top', axis: 'wind'})],
+});
+
+const forest = new FeatureSprites(Tree, {capacity: 200, baseArgs: [0.5, 0.5, 0, 0.5]});
+const meadow = new FeatureSprites(Grass, {capacity: 2000, baseArgs: [0.5, 0.5, 0, 0.5]});
+
+// the rate of the falling leaves, written where the page's own particles read it
+let leafRate = 2;
+
+export function setWind(strength: number, seconds: number) {
+  const trees = windAt(strength, {amplitude: [0.2, 1.4]});
+  forest.setUniform('waveAmplitude', trees.amplitude);
+  forest.setUniform('waveFrequency', trees.frequency);
+  forest.setUniform('waveSpeed', trees.speed);
+
+  const grass = windAt(strength, {amplitude: [0.08, 0.5]});
+  meadow.setUniform('waveAmplitude', grass.amplitude);
+  meadow.setUniform('waveFrequency', grass.frequency);
+  meadow.setUniform('waveSpeed', grass.speed);
+
+  leafRate = 2 + 30 * trees.eased;
+
+  forest.setUniform('time', seconds);
+  meadow.setUniform('time', seconds);
+  forest.update();
+  meadow.update();
+}
+
+export function currentLeafRate() {
+  return leafRate;
+}
+```
+
+The result is `{amplitude, frequency, speed, strength, eased}`, a fresh plain object per call:
+
+```text
+t      = clamp(strength, 0, 1)
+value  = breeze · (1 − t) + storm · t      for amplitude, frequency and speed
+eased  = t²
+```
+
+| Option      | Default        | Unit                  | Result      | Written to      |
+| ----------- | -------------- | --------------------- | ----------- | --------------- |
+| `amplitude` | `[0.2, 1.4]`   | metres at the top     | `amplitude` | `waveAmplitude` |
+| `frequency` | `[0.05, 0.12]` | waves per metre       | `frequency` | `waveFrequency` |
+| `speed`     | `[0.15, 0.6]`  | waves per second      | `speed`     | `waveSpeed`     |
+
+- **Two curves.** `strength` is the clamped input, the linear curve of amplitude, frequency and speed;
+  `eased` is its square, for a rate that rises faster than the sway — the leaves of a gale, `2 + 30 · eased`
+  — while a speed of the leaves that grows with the sway takes `strength`.
+- **The defaults** are the trees of a wood. A range left out takes its default on its own, so
+  `{amplitude: [0.08, 0.5]}` gives grass its amplitude and the wave of the wood. The ends are the given
+  numbers to the last bit: `windAt(0)` is the breeze, `windAt(1)` the storm.
+- **A strength beyond the ends** is clamped, −1 is 0 and 2 is 1, as the end of a slider is, and
+  `strength` of the result shows the clamped value. A strength that is no finite number — `NaN`,
+  `±Infinity`, a string, `undefined` — is refused with a `RangeError`.
+- **A range** is a pair of two finite numbers, `[breeze, storm]`; anything else is refused, a wrong
+  shape with a `TypeError`, a non-finite end with a `RangeError`. Any finite pair is allowed: an equal
+  pair is a constant, a storm below the breeze falls with the strength, a negative speed runs the wave the
+  other way.
+- **Options** that are no object and a key other than `amplitude`, `frequency` and `speed` are refused
+  with a `TypeError` that names the three, so `ampltude` does not leave the default in place unseen.
+- **Cost.** One small object per call, no state: for a slider or a gust per frame, not for a loop over
+  sprites.
+
+A tree sways by a small share of its height in a storm and grass by most of its own, so each layer gets
+its own `amplitude`.
+
 ### Fade and flash
 
 `Fade` multiplies the alpha of a sprite by its `fade`: spawning, dying, fog of war. `Flash` mixes

@@ -46,6 +46,7 @@
 /atlas/sprite-features/tint/
 /atlas/sprite-features/visibility/
 /atlas/sprite-features/waves/
+/atlas/sprite-features/wind/
 /atlas/sprite-features/writing-a-feature/
 /atlas/sprites/axis-billboards/
 /atlas/sprites/draw-order/
