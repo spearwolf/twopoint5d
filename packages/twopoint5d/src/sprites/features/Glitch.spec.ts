@@ -323,6 +323,27 @@ describe('Glitch', () => {
       rgbOf(1.35).forEach((value, i) => expect(value).toBeLessThan(rgbOf(1.2)[i]!));
     });
 
+    test('turns no fragment below the foot nor at it into solid fringe colour', () => {
+      const fringes = [
+        [0, 1, 1],
+        [1, 0, 1],
+      ];
+      // −0.3 mirrors the middle of band 0; −0.5 would mirror the border at 0.5, whose line a reflection carries
+      for (let step = 0; step < 10; step++) {
+        for (const height of [-0.3, 0]) {
+          const rgb = colorOf(height, {glitch: 0.5, time: step / 12 + 0.01}).slice(0, 3);
+          expect(fringes).not.toContainEqual(rgb);
+        }
+      }
+    });
+
+    test('a fragment mirrored below the foot glitches as the one above it', () => {
+      // band borders of a glitchHeight of 4 lie every 0.5; the same step, the same instance
+      for (const height of [0.02, 0.3, 0.48, 0.5, 0.52, 1.35, 2, 3.9]) {
+        expect(colorOf(-height, {glitch: 0.5}, 0.7)).toEqual(colorOf(height, {glitch: 0.5}, 0.7));
+      }
+    });
+
     test('a glitchHeight of 0 keeps the colour finite', () => {
       for (const height of [-1, 0, 0.3, 2]) {
         expect(colorOf(height, {glitch: 0.5, glitchHeight: 0}, 0.7).every(Number.isFinite)).toBe(true);

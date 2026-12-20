@@ -1,4 +1,5 @@
 import {
+  abs,
   add,
   clamp,
   div,
@@ -117,7 +118,8 @@ export function glitchCell(
  * a line of pure fringe colour runs along its bottom, and blocks a band high and as wide, counted along
  * the flat right from the foot, drop out — none at glitch 0, which leaves the colour as it is, all at 1.
  * The colour stage reads the height of the fragment through `positionLocal`, the vertex as the mesh
- * stages left it. It reads neither frame nor uv, so it runs on a sprite kind and a mesh kind alike.
+ * stages left it, and takes it absolute, so a reflection at the foot glitches as its object does; at the
+ * foot itself, where a sprite lying flat on the ground sits whole, it draws no fringe line. It reads neither frame nor uv, so it runs on a sprite kind and a mesh kind alike.
  *
  * A pass that projects, as `ShadowPass` does, draws the mesh stage before its projection, so the shadow
  * slips band by band with its object, and runs the colour stage before `ShadowMask`, so the blocks drop
@@ -162,8 +164,11 @@ export const Glitch = defineFeature<GlitchApi>({
   color: {
     order: ColorOrder.Dissolve + 50,
     transform: (color, ctx) => {
-      // positionLocal.y is the placed height: glitchCell() takes the foot off itself
-      const {band, u, bands, stepSeed} = glitchCell(positionLocal.y, ctx);
+      // the height above the foot, taken absolute: a reflection mirrored at the foot carries the bands of
+      // its object; glitchCell() takes the foot off the placed height it is handed
+      const foot = ctx.attribute<'vec3'>('instancePosition').y;
+      const above = abs(sub(positionLocal.y, foot));
+      const {band, u, bands, stepSeed} = glitchCell(add(foot, above) as Node<'float'>, ctx);
       const amount = clamp(ctx.attribute<'float'>('glitch'), 0, 1);
       const on = step(EPSILON, amount);
 
@@ -176,7 +181,8 @@ export const Glitch = defineFeature<GlitchApi>({
       const tinted = mix(scanned, fringe, mul(TINT, amount));
       // 1 in the bottom of the band; u − band dips to −0.001 at the border the bias counts to the band above
       const inLine = sub(1, step(FRINGE_LINE, sub(u, band)));
-      const rgb = mix(tinted, fringe, mul(on, inLine));
+      // no line at the foot itself: a sprite lying flat on the ground sits there whole
+      const rgb = mix(tinted, fringe, mul(mul(on, inLine), step(EPSILON, above)));
 
       const blockWidth = div(max(ctx.uniform<'float'>('glitchHeight'), EPSILON), bands);
       const along = dot(sub(positionLocal, ctx.attribute<'vec3'>('instancePosition')), glitchRight());
