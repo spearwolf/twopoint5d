@@ -34,7 +34,7 @@ describe('ImpostorFieldInternals.kindOf', () => {
     const {spriteKind, features} = ImpostorFieldInternals.kindOf(field);
     const names = spriteKind.features.map((feature) => feature.name);
     for (const name of ['impostorView', 'dissolve', 'visible', 'fieldNear']) expect(names).toContain(name);
-    expect(names).not.toContain('ImpostorShadowPass');
+    for (const name of ['impostorLightView', 'planarShadow']) expect(names).not.toContain(name);
     expect(features).toEqual([Dissolve]);
     field.dispose();
 

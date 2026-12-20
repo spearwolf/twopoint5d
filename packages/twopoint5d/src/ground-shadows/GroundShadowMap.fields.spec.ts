@@ -254,6 +254,13 @@ describe('GroundShadowMap with impostor fields', () => {
     expect(w.mirrorOf(w.oak)!.spritePool!.usedCount).toBe(3);
   });
 
+  it('an object planted high above the ground redraws the map its shifted shadow falls into', () => {
+    const w = settled();
+    // at y = 60 the shadow shifts by (24, 18): from a foot outside the near map into it
+    w.field.plant('oak', [{x: -30, y: 60, z: -10}]);
+    expect(w.frame()).toEqual(ALL);
+  });
+
   it('a freed object redraws the maps that saw it', () => {
     const w = settled();
     w.field.freeInstance(w.tree as never);

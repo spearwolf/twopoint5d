@@ -326,18 +326,40 @@ describe('GroundShadowMap', () => {
     expect(redrawn()).toEqual([]);
   });
 
+  it('removeMesh lets the renderer free the proxy once, and keeps the mesh, its geometry and material', () => {
+    const {map, camera, renderer} = drawn();
+    const caster = box();
+    map.addMesh(caster);
+    map.update(camera, renderer);
+    const proxy = renderer.draws[0]!.scene.children[0] as Mesh;
+    const freed = vi.fn();
+    proxy.addEventListener('dispose', freed);
+    const geometryDispose = vi.spyOn(caster.geometry, 'dispose');
+    const materialDispose = vi.spyOn(caster.material, 'dispose');
+    map.removeMesh(caster);
+    map.removeMesh(caster);
+    expect(freed).toHaveBeenCalledTimes(1);
+    expect(geometryDispose).not.toHaveBeenCalled();
+    expect(materialDispose).not.toHaveBeenCalled();
+  });
+
   it('a mesh given another geometry casts the new one', () => {
     const {map, camera, renderer} = drawn();
     const caster = box();
     map.addMesh(caster);
     map.update(camera, renderer);
     const proxy = renderer.draws[0]!.scene.children[0] as Mesh;
+    const freed = vi.fn();
+    proxy.addEventListener('dispose', freed);
+    const oldGeometryDispose = vi.spyOn(caster.geometry, 'dispose');
 
     (caster as Mesh).geometry = new SphereGeometry();
     renderer.reset();
     map.update(camera, renderer);
     expect(renderer.halvesDrawn()).toEqual([512, 64, 16]);
     expect(proxy.geometry).toBe(caster.geometry);
+    expect(freed).toHaveBeenCalledTimes(1);
+    expect(oldGeometryDispose).not.toHaveBeenCalled();
     renderer.reset();
     map.update(camera, renderer);
     expect(renderer.halvesDrawn()).toEqual([]);
@@ -432,6 +454,9 @@ describe('GroundShadowMap', () => {
     map.dispose();
     for (const spy of spies) expect(spy).toHaveBeenCalledTimes(1);
     expect(() => map.addMesh(box())).toThrow(new Error('GroundShadowMap#addMesh(): the map is disposed'));
+    expect(() => map.setSun(new Vector3(1, 1, 0))).not.toThrow();
+    expect(() => map.remove({} as never)).not.toThrow();
+    expect(() => map.removeMesh(caster)).not.toThrow();
     expect(() => map.shadeAt(vec2(0, 0) as unknown as Node<'vec2'>)).toThrow(
       new Error('GroundShadowMap#shadeAt(): the map is disposed'),
     );

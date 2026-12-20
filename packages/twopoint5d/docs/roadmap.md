@@ -27,7 +27,7 @@ The order holds the dependencies: no demo waits on a part that is not built
 
 **3 — Scenery effects**
 
-- [ ] **`GroundShadowMap`** — the shadows of impostors on the ground and what stands low on it
+- [x] **`GroundShadowMap`** — the shadows of impostors on the ground and what stands low on it
   ([`scenery-effects.md`](proposals/scenery-effects.md) §8, phase A)
 - [ ] **`LightPatches`** — light that drifts over a still scene (`scenery-effects.md` §8, phase B)
 - [ ] **`windAt()`** — breeze to storm as the uniforms of `wave()` (`scenery-effects.md` §8, phase C)

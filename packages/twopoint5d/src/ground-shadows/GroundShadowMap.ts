@@ -200,7 +200,7 @@ export class GroundShadowMap {
     this.#changedEverywhere(false);
   }
 
-  /** Takes the objects of `field` out of every map; a field not added does nothing. */
+  /** Takes the objects of `field` out of every map; a field not added does nothing, and once disposed neither does anything else. */
   remove(field: ImpostorField<never, object>): void {
     const mirror = this.#mirrorOf.get(field);
     if (mirror === undefined) return;
@@ -253,7 +253,11 @@ export class GroundShadowMap {
     this.#meshChanged();
   }
 
-  /** Takes the shadow of `mesh` out of every map; a mesh not added does nothing. */
+  /**
+   * Takes the shadow of `mesh` out of every map and frees the renderer's state of its proxy; a mesh not
+   * added does nothing, and once disposed nothing happens either. The mesh, its geometry and its material
+   * stay the caller's.
+   */
   removeMesh(mesh: Mesh): void {
     const proxy = this.#proxyOf.get(mesh);
     if (proxy === undefined) return;
@@ -262,6 +266,8 @@ export class GroundShadowMap {
     this.#meshes.splice(at, 1);
     this.#proxies.splice(at, 1);
     proxy.removeFromParent();
+    // the renderer holds one render object per proxy, geometry included, until the proxy says it is gone
+    proxy.dispatchEvent({type: 'dispose'});
     this.#meshChanged();
   }
 
@@ -271,7 +277,8 @@ export class GroundShadowMap {
    * of `PlanarShadow`.
    *
    * @throws a `TypeError` for what is no three.js `Vector3`; a `RangeError` for one that holds a number
-   *   that is not finite or has a length of 0. The sun stays as it was
+   *   that is not finite or has a length of 0. The sun stays as it was. Once disposed it still refuses such
+   *   input and otherwise does nothing
    */
   setSun(towardsSun: Vector3): void {
     if ((towardsSun as {isVector3?: unknown} | null | undefined)?.isVector3 !== true) {
@@ -383,6 +390,8 @@ export class GroundShadowMap {
         const proxy = this.#proxies[i]!;
         // a geometry given to the mesh after addMesh() is followed, and drawn as a moved mesh is
         if (proxy.geometry !== mesh.geometry) {
+          // the render objects built on the old geometry go; the caller's geometry stays theirs
+          proxy.dispatchEvent({type: 'dispose'});
           proxy.geometry = mesh.geometry;
           this.#redrawAll();
         }

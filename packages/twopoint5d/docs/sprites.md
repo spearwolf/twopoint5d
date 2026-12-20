@@ -4333,8 +4333,8 @@ const places = wood.placesWithin(-200, -200, 200, 200);
 
 ## Shadows on the ground: `GroundShadowMap`
 
-The shadows of your impostors on the ground and on everything standing low on it. A tree of an
-`ImpostorField` throws the shadow of its impostor onto the ground by itself, but the ground, the grass
+The shadows of your impostors on the ground and on everything standing low on it. With `shadow: true`, a tree
+of an `ImpostorField` throws the shadow of its impostor onto the ground by itself, but the ground, the grass
 at its foot and the folk walking under it cannot read that shadow. `GroundShadowMap` draws the shadows
 of every object of an added field, the near ones included, and of meshes of your own flattened along the
 sun, into three maps seen from straight above — near the camera, around it and over the whole ground —
@@ -4437,8 +4437,11 @@ renderer.setAnimationLoop((now) => {
 - **Three maps, one reader.** The near map follows the camera sharp and fades into the middle map,
   which fades into the far map over the whole ground; `shadeAt()` mixes the three, so a ground never
   shows a seam. The sections below say what each draws and when.
-- **The sun.** `setSun()` takes the direction towards the sun and normalizes it. By default it is `normalize(-0.4, 1, -0.3)`, the default `shadowLight` of `PlanarShadow`; a field
-  whose `shadowLight` holds the same direction throws the same shadow as the map.
+- **The sun.** `setSun()` takes the direction towards the sun and normalizes it. By default it is
+  `normalize(-0.4, 1, -0.3)`, the default `shadowLight` of `PlanarShadow`; a field whose `shadowLight`
+  holds the same direction throws the same shadow as the map. A ground reads `shadeAt()` *or* the field
+  draws `shadow: true`, not both, or the ground darkens twice; the grass's `groundShade()` matches either
+  when the sun has the same direction.
 - **The ground is the plane y = 0.** Impostors, grass and figures stand on it; a hill takes the shadow
   laid onto that plane.
 
@@ -4480,8 +4483,8 @@ shade.removeMesh(well);
   material, its transparent parts and the mesh's `visible` play no part. A mesh casts while it is added.
 - **Still yours.** The map draws a proxy of its own over your geometry; the mesh, its geometry and its
   material stay yours, and `dispose()` of the map leaves them as they are. A geometry you give the mesh
-  later is followed in the next `update()`, which draws every map as for a moved mesh. Adding a mesh twice adds it
-  once; removing one not added does nothing.
+  later is followed in the next `update()`, which draws every map as for a moved mesh. Adding a mesh
+  twice adds it once; removing one not added does nothing.
 
 ### Grass, flowers and folk in the shadow: `groundShade()`
 
@@ -4616,12 +4619,12 @@ What is refused, and when:
 - `addMesh()`: what is no three.js `Mesh`, and an `InstancedMesh`, a `BatchedMesh` or a `SkinnedMesh`,
   with a `TypeError`; a call once the map is disposed, with an `Error`.
 - `setSun()`: what is no three.js `Vector3`, with a `TypeError`; one that holds a number that is not
-  finite or has a length of 0, with a `RangeError`. The sun stays as it was.
+  finite or has a length of 0, with a `RangeError`. The sun stays as it was. Once the map is disposed
+  it still refuses such input and otherwise does nothing; so do `remove()` and `removeMesh()`.
 - `update()`: a camera that is no three.js `Camera` and a renderer that is no `WebGPURenderer`, with a
   `TypeError`. Once the map is disposed it does nothing.
 - `shadeAt()`: an `xz` that is no TSL node, with a `TypeError`; a call once the map is disposed, with an
   `Error`.
-
 - `groundShade()`: what is no `GroundShadowMap`, with a `TypeError`; a disposed map, with an `Error`.
 
 `dispose()` releases the three targets, the sprites that mirror the fields and the material of the mesh
@@ -4634,7 +4637,7 @@ the shadows of the trees in three dimensions, which impostors cannot cast into e
 copies `plantFrom()` keeps as they are cast nothing, as they throw no shadow of the field either. A
 uniform bound through `bindUniform()` is not followed; write it with `setUniform()` where the shadows are
 to follow it. The ground is the plane y = 0 of the world, and a hill takes the shadow laid onto that
-plane. There is one sun, and it is a direction: no point light, no second sun. A fading object casts a
+plane; an object off y = 0 casts its shadow shifted along the sun onto it. There is one sun, and it is a direction: no point light, no second sun. A fading object casts a
 whole shadow, since blending by the larger value ignores the alpha; `Dissolve`, which cuts the object
 away, cuts its shadow with it.
 

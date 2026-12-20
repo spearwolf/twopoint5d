@@ -286,6 +286,7 @@ export class FieldMirror {
   }
 
   // copies the slot of the object at `at` entry by entry and counts it running or not; answers whether an entry differed
+  // the field writes `fieldNear` at a hand-over outside its change notes, so the next write to a species may find its handed-over copies different once
   #refresh(species: MirroredSpecies, at: number): boolean {
     const copy = species.copies[at]!;
     const live = liveObjectSpriteOf(species.handles[at]!)!;
@@ -336,10 +337,12 @@ export class FieldMirror {
     const slope = this.#host.sunSlope;
     if (Number.isNaN(slope)) return;
     const e = this.#field.matrixWorld.elements;
+    // a foot off y = 0 shifts its shadow along the sun by its height times the slope
+    const worldY = e[1]! * x + e[5]! * y + e[9]! * z + e[13]!;
     this.#host.changedAt(
       e[0]! * x + e[4]! * y + e[8]! * z + e[12]!,
       e[2]! * x + e[6]! * y + e[10]! * z + e[14]!,
-      species.size * scale * this.#worldScale * (1 + slope),
+      species.size * scale * this.#worldScale * (1 + slope) + Math.abs(worldY) * slope,
       throttled,
     );
   }
