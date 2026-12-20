@@ -41,7 +41,7 @@ combinesWith:
     why: "`shadow: true` throws the `ImpostorShadowPass` shadow of every object, the near ones included, so nothing jumps where a model takes over from its impostor."
 variants:
   - name: Out of an instanced `.glb`
-    description: "`plantFrom(renderer, object, {species, straighten, bake})` plants the copies of an `InstancedMesh`, a group of them or linked duplicates, into a species of `species` or one it adds and bakes under the name of the object; a tilted copy stays tilted or is stood upright."
+    description: "`plantFrom()` plants the copies of an `InstancedMesh`, a group of them or linked duplicates, into a species of `species` or one it adds and bakes under the name of the object; a tilted copy stays tilted or is stood upright."
   - name: The reach out of the screen
     description: "By default an object becomes a model where a texel of its sheet would cover more than `texelZoom` device pixels, worked out from the camera and the renderer."
   - name: A fixed reach
@@ -55,6 +55,8 @@ over the ground in chunks, `ImpostorField` your models — near as models, far a
 features. Every object is one handle, whichever form it has: the field picks the objects near the
 camera, hands them over between impostor and model, keeps the values of both forms in step and throws
 the shadow of every object. `OnFieldChange` reports what was planted, freed, moved or hidden.
+`plantFrom()` turns an instanced `.glb` node into a field in one call, `pick()` finds the object under the
+pointer, model or impostor.
 
 ## Good for
 
@@ -73,7 +75,5 @@ the shadow of every object. `OnFieldChange` reports what was planted, freed, mov
 ## Saves you from
 
 The set of near objects picked again as the camera moves, `visible` toggled on a sprite and its model
-at every hand-over, `touchVO()` after each write, values copied by hand between the two forms, the
-bounding spheres of the near models kept around them, a raycast of your own over thousands of objects
-in two forms, and the instance matrices of a `.glb` taken
-apart into places by hand.
+at every hand-over, values copied by hand between the two forms, a raycast of your own over thousands
+of objects in two forms, and the instance matrices of a `.glb` taken apart into places by hand.

@@ -3801,7 +3801,7 @@ ray, both in world space; the point is a new vector, yours.
 import {Vector2, type PerspectiveCamera, type Raycaster, type WebGPURenderer} from 'three/webgpu';
 import type {Dissolve, ImpostorField} from '@spearwolf/twopoint5d';
 
-// the field of the recipe above, listing Dissolve, the camera it is seen through and a raycaster of three.js
+// a field like the grove above, here one that lists Dissolve, the camera it is seen through and a raycaster of three.js
 declare const grove: ImpostorField<readonly [typeof Dissolve]>;
 declare const camera: PerspectiveCamera;
 declare const raycaster: Raycaster;
@@ -3822,7 +3822,7 @@ renderer.domElement.addEventListener('pointerdown', (event) => {
 What it sees is the model at rest — the sway and the dissolve of the shader are not followed — of every
 object of the field, each where the last `update()` read it, or where it was planted since: a write
 through a handle counts from the next `update()`. An object whose `visible` lies below 0.5, one of scale
-0 and a tilted copy of `plantFrom()` are not hit.
+0 and a tilted copy of `plantFrom()` are not hit, and do not stop the ray: a click on a tilted copy finds the object behind it.
 
 ### The options of an impostor field and what is refused
 

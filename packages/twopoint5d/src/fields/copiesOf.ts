@@ -2,6 +2,7 @@ import {Matrix4, Quaternion, Vector3} from 'three/webgpu';
 import type {BufferGeometry, Material, Mesh, Object3D} from 'three/webgpu';
 
 import type {FeatureMeshesPart} from '../meshes/FeatureMeshes.js';
+import {describeValue} from '../utils/describeValue.js';
 import {describeThreeValue} from '../utils/describeThreeValue.js';
 
 // Blender writes a rotation in float degrees and a scale in float32, so an object drawn straight
@@ -69,10 +70,9 @@ export function copiesOf(object: unknown, where: string): FieldCopies {
     const count = first.count;
     if (count < 1 || meshes.some((mesh) => mesh.count !== count)) return refuse();
     meshes.forEach((mesh, i) => {
-      mesh.updateMatrix();
       if (!mesh.matrix.equals(IDENTITY)) {
         throw new Error(
-          `${where}: mesh ${i} of the group "${object.name}" is moved, turned or scaled within it — the meshes of an instanced node stand at its origin`,
+          `${where}: mesh ${i} of the group ${describeValue(object.name)} is moved, turned or scaled within it — the meshes of an instanced node stand at its origin`,
         );
       }
     });
@@ -90,7 +90,7 @@ export function copiesOf(object: unknown, where: string): FieldCopies {
 
   matrices.forEach((matrix, i) => {
     if (!matrix.elements.every(Number.isFinite)) {
-      throw new RangeError(`${where}: copy ${i} of "${object.name}" has a matrix that is not finite`);
+      throw new RangeError(`${where}: copy ${i} of ${describeValue(object.name)} has a matrix that is not finite`);
     }
   });
   return {name: object.name, parts, matrices};

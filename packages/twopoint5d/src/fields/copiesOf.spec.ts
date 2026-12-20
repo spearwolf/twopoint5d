@@ -12,6 +12,7 @@ import {
 } from 'three/webgpu';
 import {describe, expect, test} from 'vitest';
 
+import {describeValue} from '../utils/describeValue.js';
 import {copiesOf, placeOfCopy} from './copiesOf.js';
 
 const WHERE = 'ImpostorField#plantFrom()';
@@ -189,6 +190,14 @@ describe('copiesOf', () => {
       expect(() => copiesOf(group, WHERE)).toThrow(
         'ImpostorField#plantFrom(): mesh 1 of the group "oaks" is moved, turned or scaled within it — the meshes of an instanced node stand at its origin',
       );
+    });
+
+    test('a name with a quote comes out as describeValue gives it', () => {
+      const mesh = instanced(1);
+      mesh.name = 'the "old" oak';
+      mesh.setMatrixAt(0, new Matrix4().makeTranslation(NaN, 0, 0));
+      expect(() => copiesOf(mesh, WHERE)).toThrow(`copy 0 of ${describeValue(mesh.name)} has a matrix`);
+      expect(describeValue(mesh.name)).not.toBe(`"${mesh.name}"`);
     });
 
     test('a matrix that is not finite is refused with a RangeError', () => {

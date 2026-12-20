@@ -626,7 +626,9 @@ export class ImpostorField<
   pick(ray: Ray): ImpostorFieldHit<Api> | undefined {
     const {origin, direction} = (isRecord(ray as unknown) ? ray : {}) as Partial<Ray>;
     if (!origin?.isVector3 || !direction?.isVector3) {
-      throw new TypeError(`${PICK}: the ray must be a three.js Ray, got ${describeValue(ray)}`);
+      throw new TypeError(
+        `${PICK}: the ray must be a three.js Ray, got ${describeValue(ray)} — of a Raycaster, pass raycaster.ray`,
+      );
     }
     if (!origin.toArray().every(Number.isFinite) || !direction.toArray().every(Number.isFinite)) {
       throw new RangeError(
@@ -748,10 +750,12 @@ export class ImpostorField<
    * @param renderer read only where a sheet is baked
    * @returns the handles of the planted copies, in the order of the copies, tilted ones left out
    * @throws (rejects with) a `TypeError` for `options` that are no object, a `species` that is no string,
-   *   a `straighten` that is no boolean and a `bake` beside `species`; what `copiesOf()` refuses of the
-   *   object; an `Error` for a species not added, for parts that differ from the species' — their count,
-   *   the vertices or the indices of a part —, for an object without a name or one whose name is a species
-   *   already; what `bakeImpostor()` and `addSpecies()` refuse; and what `plant()` refuses. Nothing is
+   *   a `straighten` that is no boolean, a `bake` beside `species` and an object that is none of the three
+   *   forms — an `InstancedMesh`, a group of them of one count, `Mesh`es sharing one geometry and material —;
+   *   a `RangeError` for a copy whose matrix is not finite; an `Error` for a mesh of a group that is moved,
+   *   turned or scaled within it, for a species not added, for parts that differ from the species' — their
+   *   count, the vertices or the indices of a part —, for an object without a name or one whose name is a
+   *   species already; what `bakeImpostor()` and `addSpecies()` refuse; and what `plant()` refuses. Nothing is
    *   planted then, the object stays in its parent; a species added stays where only `plant()` refused
    */
   async plantFrom(

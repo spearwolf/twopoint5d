@@ -226,7 +226,9 @@ describe('ImpostorField#pick()', () => {
       const field = grove();
       for (const ray of [undefined, null, {}, {origin: new Vector3(), direction: 1}, 'ray']) {
         expect(() => field.pick(ray as never)).toThrow(TypeError);
-        expect(() => field.pick(ray as never)).toThrow(/^ImpostorField#pick\(\): the ray must be a three\.js Ray, got /);
+        expect(() => field.pick(ray as never)).toThrow(
+          /^ImpostorField#pick\(\): the ray must be a three\.js Ray, got .* — of a Raycaster, pass raycaster\.ray$/,
+        );
       }
     });
 
