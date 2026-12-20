@@ -304,6 +304,9 @@ describe('GroundShadowMap', () => {
     expect(scene.children).toHaveLength(1);
     const proxy = scene.children[0] as Mesh;
     expect(proxy.geometry).toBe(caster.geometry);
+    // the near camera sees layer 1, the middle and the far camera layer 2: a proxy lies on both
+    expect(renderer.draws.map(({camera}) => camera.layers.mask)).toEqual([1 << 2, 1 << 2, 1 << 1]);
+    for (const {camera} of renderer.draws) expect(proxy.layers.test(camera.layers)).toBe(true);
     // the default sun, normalize(−0.4, 1, −0.3), lays a point 2 above the ground 0.8 along x and 0.6 along z
     expect(new Vector3(0, 2, 0).applyMatrix4(proxy.matrix).toArray()).toEqual(flattened(0.8, 0, 0.6));
     expect(redrawn()).toEqual([]);

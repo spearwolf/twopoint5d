@@ -1,6 +1,9 @@
 import {abs, max, mul, smoothstep, sub, texture, uniform} from 'three/tsl';
 import {
+  CustomBlending,
   LinearFilter,
+  MaxEquation,
+  OneFactor,
   LinearMipmapLinearFilter,
   type Node,
   OrthographicCamera,
@@ -9,6 +12,19 @@ import {
   UnsignedByteType,
   Vector2,
 } from 'three/webgpu';
+
+/** The material parameters of everything drawn into a map: blended by the larger value, so that two shadows over each other are no darker than one. */
+export const BLEND_BY_MAX = {
+  transparent: true,
+  blending: CustomBlending,
+  blendEquation: MaxEquation,
+  blendEquationAlpha: MaxEquation,
+  // WebGPU takes no other factors with max
+  blendSrc: OneFactor,
+  blendDst: OneFactor,
+  blendSrcAlpha: OneFactor,
+  blendDstAlpha: OneFactor,
+} as const;
 
 /** A camera sunk below this share of a step shrinks the near map; hovering at a step does not redraw it in full. */
 const SHRINK_BELOW = 0.85;

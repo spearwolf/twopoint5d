@@ -2,28 +2,27 @@ import {mix, mul, uniform} from 'three/tsl';
 import {
   type Camera,
   Color,
-  CustomBlending,
   DoubleSide,
-  type Material,
   Matrix4,
-  MaxEquation,
   Mesh,
   MeshBasicNodeMaterial,
   type Node,
-  OneFactor,
   Scene,
   Vector3,
   type WebGPURenderer,
 } from 'three/webgpu';
+import {ImpostorField} from '../fields/ImpostorField.js';
 import {assertPositiveFinite} from '../utils/assertPositiveFinite.js';
 import {describeThreeValue} from '../utils/describeThreeValue.js';
 import {describeValue} from '../utils/describeValue.js';
 import {isPowerOf2} from '../utils/isPowerOf2.js';
 import {isRecord} from '../utils/isRecord.js';
 import {unfilledInternal} from '../utils/unfilledInternal.js';
-import {nearHalfFor, ShadeMap} from './ShadeMap.js';
+import {FieldMirror, type FieldMirrorHost, NEAR_LAYER, REST_LAYER} from './FieldMirror.js';
+import {BLEND_BY_MAX, nearHalfFor, ShadeMap} from './ShadeMap.js';
 
 const NEW = 'new GroundShadowMap()';
+const ADD = 'GroundShadowMap#add()';
 const ADD_MESH = 'GroundShadowMap#addMesh()';
 const SET_SUN = 'GroundShadowMap#setSun()';
 const UPDATE = 'GroundShadowMap#update()';
@@ -45,20 +44,6 @@ const RENDERER_CALLS = [
   'clear',
   'render',
 ] as const;
-
-/** Blends by the larger value, so that two shadows over each other are no darker than one. */
-const blendByMax = <M extends Material>(material: M): M =>
-  Object.assign(material, {
-    transparent: true,
-    blending: CustomBlending,
-    blendEquation: MaxEquation,
-    blendEquationAlpha: MaxEquation,
-    // WebGPU takes no other factors with max
-    blendSrc: OneFactor,
-    blendDst: OneFactor,
-    blendSrcAlpha: OneFactor,
-    blendDstAlpha: OneFactor,
-  });
 
 export interface GroundShadowMapOptions {
   /** Texels along each side of every map: a power of two from 256 to 8192; 2048 by default. */
@@ -98,10 +83,12 @@ export const GroundShadowMapInternals: {
  * map of `farHalf` about the origin, or around the camera with `endless`. The near and middle maps fade
  * out over 0.7 → 0.95 of their half into the next map out, the far map into the sun over its outer 5 %.
  *
- * Meshes of one's own cast into every map, flattened onto the ground along the sun. `update()` draws a
- * map only when what it shows changed: the sun, a mesh, or its place, which follows the camera on the
- * map's texel grid. The map owns its targets and the proxies of its meshes; a mesh, its geometry and
- * its material stay the caller's.
+ * The objects of an added `ImpostorField` cast as the light sees their impostors, kept in step by the
+ * field's change events; meshes of one's own cast flattened onto the ground along the sun. `update()`
+ * draws a map only when what it shows changed or moves: the sun, an object or a mesh, or its place,
+ * which follows the camera on the map's texel grid. The map owns its targets, the sprites that mirror its
+ * fields and the proxies of its meshes; a field, its sheets, a mesh, its geometry and its material stay
+ * the caller's.
  */
 export class GroundShadowMap {
   readonly #nearHalf: number;
@@ -119,11 +106,14 @@ export class GroundShadowMap {
   readonly #towardsSun = new Vector3(-0.4, 1, -0.3).normalize();
   /** Lays a point onto the ground along the sun. */
   readonly #flatten = new Matrix4();
-  readonly #proxyMaterial = blendByMax(new MeshBasicNodeMaterial({color: 0xffffff, side: DoubleSide}));
+  readonly #proxyMaterial = new MeshBasicNodeMaterial({color: 0xffffff, side: DoubleSide, ...BLEND_BY_MAX});
   readonly #proxyOf = new Map<Mesh, Mesh>();
   // dense, side by side: update() walks arrays, not the map
   readonly #meshes: Mesh[] = [];
   readonly #proxies: Mesh[] = [];
+  readonly #mirrorOf = new Map<ImpostorField<never, object>, FieldMirror>();
+  readonly #mirrors: FieldMirror[] = [];
+  readonly #host: FieldMirrorHost;
   readonly #cameraAt = new Vector3();
   readonly #matrix = new Matrix4();
   readonly #clearColor = new Color();
@@ -168,7 +158,56 @@ export class GroundShadowMap {
     this.#middle = new ShadeMap(mapSize, middleHalf, 0);
     this.#near = new ShadeMap(mapSize, nearHalf, 4);
     this.#maps = [this.#far, this.#middle, this.#near];
+    this.#near.camera.layers.set(NEAR_LAYER);
+    this.#middle.camera.layers.set(REST_LAYER);
+    this.#far.camera.layers.set(REST_LAYER);
     this.#setFlatten();
+    const map = this;
+    this.#host = {
+      changedAt: (x, z, reach, throttled) => this.#changedAt(x, z, reach, throttled),
+      changedEverywhere: (nearOnly) => this.#changedEverywhere(nearOnly),
+      get sunSlope() {
+        const {x, y, z} = map.#towardsSun;
+        return y > 0 ? Math.hypot(x, z) / y : Number.NaN;
+      },
+      fieldDisposed: (field) => this.remove(field),
+    };
+  }
+
+  /**
+   * Casts the objects of `field` into every map from the next `update()` on, as the light sees their
+   * impostors — near ones included —, and keeps them in step through the field's change events: a
+   * plant, a free, a move or a hide draws every map that sees the object at once; a written attribute —
+   * a dissolve — the near map at once and the middle and far maps at most four times a second. The near
+   * map sways with the field's `wave`; the middle and far maps show the trees at rest. Uniforms set
+   * through the field's and a species' `setUniform()` are followed. A field disposed leaves the map.
+   * Adding a field added does nothing.
+   *
+   * @param field stays the caller's, with its sheets
+   * @throws a `TypeError` for what is no `ImpostorField`; an `Error` once disposed
+   */
+  add(field: ImpostorField<never, object>): void {
+    if (this.#disposed) throw new Error(`${ADD}: the map is disposed`);
+    if (!(field instanceof ImpostorField)) {
+      throw new TypeError(`${ADD}: the field must be an ImpostorField, got ${describeThreeValue(field, 'isObject3D')}`);
+    }
+    if (this.#mirrorOf.has(field)) return;
+    const mirror = new FieldMirror(field, this.#host);
+    mirror.setSun(this.#towardsSun);
+    this.#mirrorOf.set(field, mirror);
+    this.#mirrors.push(mirror);
+    this.#scene.add(mirror.group);
+    this.#changedEverywhere(false);
+  }
+
+  /** Takes the objects of `field` out of every map; a field not added does nothing. */
+  remove(field: ImpostorField<never, object>): void {
+    const mirror = this.#mirrorOf.get(field);
+    if (mirror === undefined) return;
+    this.#mirrorOf.delete(field);
+    this.#mirrors.splice(this.#mirrors.indexOf(mirror), 1);
+    mirror.dispose();
+    this.#changedEverywhere(false);
   }
 
   /**
@@ -204,6 +243,9 @@ export class GroundShadowMap {
     // the flatten stretches the bounding sphere beyond what culling assumes
     proxy.frustumCulled = false;
     proxy.visible = this.#sunUp();
+    // the near camera sees layer 1, the middle and the far camera layer 2
+    proxy.layers.set(NEAR_LAYER);
+    proxy.layers.enable(REST_LAYER);
     this.#proxyOf.set(mesh, proxy);
     this.#meshes.push(mesh);
     this.#proxies.push(proxy);
@@ -245,6 +287,7 @@ export class GroundShadowMap {
     this.#setFlatten();
     const up = this.#sunUp();
     for (const proxy of this.#proxies) proxy.visible = up;
+    for (const mirror of this.#mirrors) mirror.setSun(this.#towardsSun);
     this.#redrawAll();
   }
 
@@ -266,10 +309,11 @@ export class GroundShadowMap {
   }
 
   /**
-   * Moves the maps along with `camera` and draws, far, middle and near, each whose sun, meshes or place
-   * changed since its last draw; a still frame draws nothing. Call it after the fields' `update()`. The
-   * renderer is handed back with the target and the clear colour and alpha it had. A camera at a
-   * position that is not finite moves no map. Once disposed it does nothing.
+   * Moves the maps along with `camera` and draws, far, middle and near, each whose sun, objects, meshes
+   * or place changed since its last draw, or that shows a field swaying or dissolving; a still frame
+   * draws nothing. Call it after the fields' `update()`. The renderer is handed back with the target
+   * and the clear colour and alpha it had. A camera at a position that is not finite moves no map. Once
+   * disposed it does nothing.
    *
    * @throws a `TypeError` for a camera that is no three.js `Camera` and a renderer that lacks a call of
    *   {@link GroundShadowRenderer}
@@ -284,20 +328,39 @@ export class GroundShadowMap {
     }
     const now = performance.now();
     camera.getWorldPosition(this.#cameraAt);
+    this.#sync();
     this.#decide(now);
     this.#draw(renderer, now);
   }
 
-  /** Releases the targets and the material of the mesh proxies; a mesh stays the caller's. A second call does nothing. */
+  /** Releases the targets, the sprites that mirror the fields and the material of the mesh proxies; a field and a mesh stay the caller's. A second call does nothing. */
   dispose(): void {
     if (this.#disposed) return;
     this.#disposed = true;
     for (const map of this.#maps) map.dispose();
+    for (const mirror of this.#mirrors) mirror.dispose();
+    this.#mirrorOf.clear();
+    this.#mirrors.length = 0;
     this.#proxyMaterial.dispose();
     this.#scene.clear();
     this.#proxyOf.clear();
     this.#meshes.length = 0;
     this.#proxies.length = 0;
+  }
+
+  /** Follows every field: its matrix and uniforms; a sway draws the near map, an object running with time every map, throttled. */
+  #sync(): void {
+    const mirrors = this.#mirrors;
+    const up = this.#sunUp();
+    for (let i = 0; i < mirrors.length; i++) {
+      const {timeAdvanced, swaying, running} = mirrors[i]!.sync();
+      if (!up || !timeAdvanced) continue;
+      if (swaying || running) this.#near.dirty = true;
+      if (running) {
+        this.#middle.pending = true;
+        this.#far.pending = true;
+      }
+    }
   }
 
   /** Sets `dirty` per map from the camera's move, the near map's size, the meshes and the pending delay. */
@@ -347,6 +410,8 @@ export class GroundShadowMap {
       if (map.dirty && (middleInUse || map !== this.#middle)) drawing = true;
     }
     if (!drawing) return;
+    const mirrors = this.#mirrors;
+    for (let i = 0; i < mirrors.length; i++) mirrors[i]!.updateSprites();
     const target = renderer.getRenderTarget();
     renderer.getClearColor(this.#clearColor);
     const clearAlpha = renderer.getClearAlpha();
@@ -380,6 +445,24 @@ export class GroundShadowMap {
   /** A mesh added, removed or moved draws every map while the sun is up; nothing casts while it is down. */
   #meshChanged(): void {
     if (this.#sunUp()) this.#redrawAll();
+  }
+
+  /** An object of a field changed at (x, z): every map that sees its shadow draws, at once or — the middle and far maps of a written attribute — throttled. */
+  #changedAt(x: number, z: number, reach: number, throttled: boolean): void {
+    const maps = this.#maps;
+    for (let i = 0; i < maps.length; i++) {
+      const map = maps[i]!;
+      if (!map.sees(x, z, reach)) continue;
+      if (throttled && map !== this.#near) map.pending = true;
+      else map.dirty = true;
+    }
+  }
+
+  /** A field added, removed, moved or disposed, or a uniform followed changed: nothing casts while the sun is down. */
+  #changedEverywhere(nearOnly: boolean): void {
+    if (!this.#sunUp()) return;
+    if (nearOnly) this.#near.dirty = true;
+    else this.#redrawAll();
   }
 
   #redrawAll(): void {

@@ -4410,10 +4410,27 @@ grassSprites.setUniform('groundShadeDarkness', 0.6);
   map outside it.
 - **Blending by the larger value.** The shadows are drawn in white on a clear of 0 and blend by the
   larger value: two shadows over each other are no darker than one, and the map stays within 0 and 1.
-- **When it draws.** `setSun()`, a mesh added, removed or moved: every map at once. A sun at or below
-  the horizon casts nothing — every map is drawn once, empty. A still frame draws nothing and leaves the
-  renderer untouched; a frame that draws draws far, middle, near and hands the renderer back with the
-  target and the clear colour and alpha it had.
+- **The objects of a field, as the light sees them.** An added `ImpostorField` casts the impostor
+  shadow of every object, the near ones included: a near object keeps casting the shadow of its impostor
+  while its model is drawn, so nothing changes at the hand-over. The near map sways with the field's
+  `wave()`, dissolves with `Dissolve` and leaves out what `visible` hides, in every frame in which
+  something of it moves. The middle and far maps show the trees at rest, unswayed, dissolving and hiding
+  as the near map does.
+- **Uniforms followed.** What the field's `setUniform()` and a species' `setUniform()` write reaches the
+  maps in the next `update()`: a uniform of `wave()` draws the near map, `time` draws nothing by itself,
+  and any other draws every map. `time` running draws the near map in every frame while the field sways —
+  a `waveAmplitude` other than 0 —, and nothing while it is calm.
+- **When it draws.** `setSun()`, a mesh added, removed or moved, a field added, removed, moved or
+  disposed: every map at once. A plant, a free, a move or a change of `visible` in a field: every map that
+  sees the object's shadow, at once — the old place and the new one for a move. A written attribute, a
+  dissolve: the near map at once, the middle and far maps at most four times a second, and the last step
+  within 250 ms though nothing is written after it. A sun at or below the horizon casts nothing — every
+  map is drawn once, empty, and nothing a field or a mesh does draws until the sun is up again. A still
+  frame draws nothing and leaves the renderer untouched; a frame that draws draws far, middle, near and
+  hands the renderer back with the target and the clear colour and alpha it had.
+- **The cost of a write.** A write to an object makes the map compare every object of its species with
+  its copy, slot by slot, in the field's next `update()`: nothing for a dissolve over a few hundred trees,
+  worth knowing for a species of many thousands written in every frame.
 - **Call it after the fields.** `update(camera, renderer)` belongs in the frame after the fields'
   `update()` and before the scene is drawn.
 
@@ -4429,12 +4446,29 @@ grassSprites.setUniform('groundShadeDarkness', 0.6);
 | `mapSize` | the texels along each side of every map, a power of two from 256 to 8192 | 2048 |
 | `endless` | the far map follows the camera, for a field planted square by square | `false` |
 
+`add(field)` casts the objects of an `ImpostorField` into every map from the next `update()` on, and
+`remove(field)` takes them out again. Adding a field twice adds it once; removing one not added does
+nothing; a field disposed leaves the map by itself. The field and its sheets stay yours:
+
+```ts
+const shadows = new GroundShadowMap({nearHalf: 16, middleHalf: 192, farHalf: 2048});
+shadows.add(grove);
+
+// every frame: the fields first, whose changes the map reads, then the map
+grove.update(camera, renderer);
+shadows.update(camera, renderer);
+
+shadows.remove(grove); // its shadows leave every map
+```
+
 What is refused, and when:
 
 - `new GroundShadowMap()`: options that are no object and an `endless` that is no boolean, with a
   `TypeError`; a `mapSize` that is no power of two from 256 to 8192, a half that is no finite number
   above 0, a `nearHalf` larger than `middleHalf` and a `middleHalf` larger than `farHalf`, with a
   `RangeError`. Nothing is built then.
+- `add()`: what is no `ImpostorField`, with a `TypeError`; a call once the map is disposed, with an
+  `Error`.
 - `addMesh()`: what is no three.js `Mesh`, and an `InstancedMesh`, a `BatchedMesh` or a `SkinnedMesh`,
   with a `TypeError`; a call once the map is disposed, with an `Error`.
 - `setSun()`: what is no three.js `Vector3`, with a `TypeError`; one that holds a number that is not
@@ -4446,7 +4480,19 @@ What is refused, and when:
 
 - `groundShade()`: what is no `GroundShadowMap`, with a `TypeError`; a disposed map, with an `Error`.
 
-`dispose()` releases the three targets and the material of the mesh proxies; a second call does nothing.
+`dispose()` releases the three targets, the sprites that mirror the fields and the material of the mesh
+proxies — a field, its sheets and a mesh stay yours —; a second call does nothing.
+
+### What a ground shadow map does not do
+
+The map lies on the ground, so a crown in the shadow of its neighbour stays in the sun: that would take
+the shadows of the trees in three dimensions, which impostors cannot cast into each other. The tilted
+copies `plantFrom()` keeps as they are cast nothing, as they throw no shadow of the field either. A
+uniform bound through `bindUniform()` is not followed; write it with `setUniform()` where the shadows are
+to follow it. The ground is the plane y = 0 of the world, and a hill takes the shadow laid onto that
+plane. There is one sun, and it is a direction: no point light, no second sun. A fading object casts a
+whole shadow, since blending by the larger value ignores the alpha; `Dissolve`, which cuts the object
+away, cuts its shadow with it.
 
 ## Presets
 
