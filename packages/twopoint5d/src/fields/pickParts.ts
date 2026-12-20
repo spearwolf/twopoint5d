@@ -33,7 +33,7 @@ export function pickPartsOf(meshes: readonly Mesh[]): PickPart[] {
 
 let scratch: Mesh | undefined;
 // what the scratch mesh holds between calls: nothing of a field
-const NOTHING = {geometry: new BufferGeometry(), material: new MeshBasicMaterial()};
+let nothing: {geometry: BufferGeometry; material: Material} | undefined;
 let raycaster: Raycaster | undefined;
 
 /**
@@ -47,20 +47,24 @@ export function raycastParts(
   matrixWorld: Matrix4,
   ray: Ray,
 ): {point: Vector3; distance: number} | undefined {
-  scratch ??= new Mesh();
+  nothing ??= {geometry: new BufferGeometry(), material: new MeshBasicMaterial()};
+  scratch ??= new Mesh(nothing.geometry, nothing.material);
   raycaster ??= new Raycaster();
   scratch.matrixWorld.copy(matrixWorld);
   raycaster.ray.copy(ray);
   let best: {point: Vector3; distance: number} | undefined;
-  for (const {geometry, material} of parts) {
-    scratch.geometry = geometry;
-    scratch.material = material;
-    const hits: {point: Vector3; distance: number}[] = [];
-    scratch.raycast(raycaster, hits as never);
-    for (const hit of hits)
-      if (best === undefined || hit.distance < best.distance) best = {point: hit.point, distance: hit.distance};
+  try {
+    for (const {geometry, material} of parts) {
+      scratch.geometry = geometry;
+      scratch.material = material;
+      const hits: {point: Vector3; distance: number}[] = [];
+      scratch.raycast(raycaster, hits as never);
+      for (const hit of hits)
+        if (best === undefined || hit.distance < best.distance) best = {point: hit.point, distance: hit.distance};
+    }
+  } finally {
+    scratch.geometry = nothing.geometry;
+    scratch.material = nothing.material;
   }
-  scratch.geometry = NOTHING.geometry;
-  scratch.material = NOTHING.material;
   return best;
 }
