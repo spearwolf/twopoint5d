@@ -52,6 +52,7 @@ export {type BakeImpostorOptions, bakeImpostor} from './impostor/bakeImpostor.js
 export {ImpostorColor} from './impostor/ImpostorColor.js';
 export {ImpostorHull} from './impostor/ImpostorHull.js';
 export {ImpostorLight, type ImpostorLightOptions, type ImpostorShade, impostorLight} from './impostor/ImpostorLight.js';
+export {LightPatches, type LightPatchesUniforms, lightPatchesAt} from './impostor/LightPatches.js';
 export {ImpostorPlacement} from './impostor/ImpostorPlacement.js';
 export {ImpostorScale, type ImpostorScaleApi} from './impostor/ImpostorScale.js';
 export type {ImpostorSheet, ImpostorSpriteOptions} from './impostor/ImpostorSheet.js';

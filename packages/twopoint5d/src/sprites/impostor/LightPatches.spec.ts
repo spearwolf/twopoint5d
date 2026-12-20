@@ -229,9 +229,17 @@ describe('LightPatches', () => {
       expect(names.filter((name) => name === 'time')).toHaveLength(1);
       holder.setUniform('windDirection', 0, 1);
       expect(holder.uniforms!['windDirection']!.value).toEqual({x: 0, y: 1});
-      // the sway and the patches read this one node
-      expect(holder.uniforms!['windDirection']).toBe(holder.uniforms!['windDirection']);
       holder.dispose();
+    }
+  });
+
+  test('the stage of the wave and the stage of the patches read the same windDirection and time nodes', () => {
+    const ctx = stubShaderContext();
+    const sway = nodesOf(wave({weight: 'height', axis: 'wind'}).mesh!.transform(vec3(0, 1, 0) as unknown as Node<'vec3'>, ctx));
+    const patches = nodesOf(LightPatches.color!.transform(vec4(1, 1, 1, 1) as unknown as Node<'vec4'>, ctx));
+    for (const name of ['windDirection', 'time']) {
+      expect(sway.has(ctx.uniform(name))).toBe(true);
+      expect(patches.has(ctx.uniform(name))).toBe(true);
     }
   });
 

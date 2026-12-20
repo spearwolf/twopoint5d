@@ -36,6 +36,7 @@
 /atlas/sprite-features/fade-and-flash/
 /atlas/sprite-features/flip/
 /atlas/sprite-features/frame-hull/
+/atlas/sprite-features/light-patches/
 /atlas/sprite-features/nine-slice/
 /atlas/sprite-features/palette-swap/
 /atlas/sprite-features/position-and-size/

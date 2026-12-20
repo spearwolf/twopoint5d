@@ -1,10 +1,12 @@
 # Proposal: scenery effects — ground shadows, patches of light, wind, glitch
 
-Status: **phase A implemented** — see the guide section
-["Shadows on the ground: `GroundShadowMap`"](../sprites.md#shadows-on-the-ground-groundshadowmap) in
-`docs/sprites.md`; held by the specs in [`src/ground-shadows/`](../../src/ground-shadows/) and by
-[`ground-shadow-map.test.js`](../../../twopoint5d-testing/test/ground-shadow-map.test.js) under WebGPU and
-WebGL 2. Phases B to D are open.
+Status: **phases A and B implemented** — see the guide sections
+["Shadows on the ground: `GroundShadowMap`"](../sprites.md#shadows-on-the-ground-groundshadowmap) and
+["Patches of light: `LightPatches`"](../sprites.md#patches-of-light-lightpatches) in `docs/sprites.md`;
+held by the specs in [`src/ground-shadows/`](../../src/ground-shadows/) and in
+[`src/sprites/impostor/LightPatches.spec.ts`](../../src/sprites/impostor/LightPatches.spec.ts) and by
+[`ground-shadow-map.test.js`](../../../twopoint5d-testing/test/ground-shadow-map.test.js) and
+`light-patches.test.js` under WebGPU and WebGL 2. Phases C and D are open.
 
 Where the build of phase A left the first draft, each stated now in the section named:
 
@@ -17,7 +19,7 @@ Where the build of phase A left the first draft, each stated now in the section 
 7. **The reader**: near and middle fade out over 0.7 → 0.95 of their half; `shadeAt(xz)` mixes far, middle and near; shadows blend by `MaxEquation` in white on a clear of 0 (§2.1, §2.2).
 8. **The mirror** of a species is one `FeatureSprites` of the field's own kind, sprites hidden, drawing two copies of `ImpostorShadowPass` in white — `groundShadowNear` and `groundShadowRest` (without `wave`) — told apart by layers (§2.1).
 9. **Keeping in step**: `add()` mirrors what `forEach()` reads; `OnFieldChange` copies planted, moved and hidden objects, frees the freed, compares the species written; the field's `dispose` event removes it (§2.1).
-10. **The maps that see an object**: its shadow lies within a `reach` of its foot, and a map sees it when its square plus `reach` holds the foot; a move asks for the old place and the new one (§2.1).
+10. **The maps that see an object**: its shadow lies within a `reach` of its foot, and a map sees it when its square plus `reach` holds the foot, the reach including the foot's height times the sun's slope; a move asks for the old place and the new one (§2.1).
 11. **At once or throttled**: plants, frees, moves, hides, `setSun()`, mesh changes and the uniforms the rest pass draws — every map that sees it, at once; a written attribute — the near map at once, the middle and far maps at most every 250 ms, the last step included (§2.1).
 12. **Motion**: `time` alone draws nothing; the near map draws while a `waveAmplitude` other than 0 or an object that runs sways, and the other maps go pending when an object runs, field-wide (§2.1).
 13. **The hook for `Glitch`**: `RUNS_WITH_TIME`, a table from attribute name to the test of a value that changes its shadow by itself, empty in phase A (§5.2).
@@ -36,6 +38,21 @@ Where the build of phase A left the first draft, each stated now in the section 
 26. An `InstancedMesh`, a `BatchedMesh` or a `SkinnedMesh` is refused by its flags, since three.js gives an `InstancedMesh` the `type` `Mesh` (§6).
 27. A species sways when its `waveAmplitude` uniform is not 0 — read by that name (§2.1).
 28. A hand-over writes `fieldNear` outside the field's change notes, so the next write to that species may cost one extra throttled draw, never a missed one (§2.1).
+
+Where the build of phase B sharpened the first draft, each stated now in the section named:
+
+1. **The world position of a fragment is three's `positionWorld` on both forms**: on a sprite kind and on a mesh kind the material's `positionNode` is the placed vertex — after the placement and every mesh stage, `wave()` included — carried to the fragment, so no attribute and no varying of the kind. On an impostor the fragment lies on the camera-facing quad, its XZ off the model's by at most the half width of the object, which a patch does not show (§11).
+2. **The stage runs at `ColorOrder.Light + 10` (130)**: after `ImpostorLight` and the tint, before `Mask`, `Fade`, `Flash`, `Dissolve` and the passes, so a flash stays white and the ember edge of a dissolve stays bright in a patch; the public `ColorOrder` gets no new band (§3).
+3. **Defaults**: `lightPatchesScale` 30 (units, the width of a cell of the noise), `lightPatchesShade` 0.65, `lightPatchesSpeed` 2 (units per second along the wind); `windDirection` is normalized with the floor `1e-6` of `wave()`, so a zero direction holds the patches still (§3).
+4. **The light factor** is `1 − coverage · (1 − lightPatchesShade)`, the coverage a smooth step of two octaves of a 2D slice of the 3D value noise of `Dissolve`, scrolled towards `+wind`; the height of the position is not read (§3).
+5. **`lightPatchesAt()` answers the light factor, not an amount of shadow**: the material multiplies, `lit · lightPatchesAt(…)`, unlike `shadeAt()`, which answers an amount to mix by (§3).
+6. **`lightPatchesAt(position, uniforms)`** takes a record of nodes by name and reads the five uniforms from it at the call; it throws a `TypeError` for a `position` that is no node, for `uniforms` that are no object (`undefined` after `dispose()` included) and for the first name without a node (§6).
+7. **`LightPatches` is a constant feature, as `Dissolve` is**: no attribute, no `requires`, no `checkKind`, the `color` slot alone, so every sprite kind and mesh kind and both forms of an `ImpostorField` take it; in `features` it runs on impostor and model, in `spriteFeatures` on the impostor alone; the emission slots stay untouched and a pass's colour stage has the last word (§3, §6).
+8. **The uniform values are not checked**: a feature declares no refusals of its own — a `lightPatchesShade` above 1 brightens, a negative speed drifts against the wind, a scale of 0 or less is floored (§6).
+9. **Module**: `src/sprites/impostor/LightPatches.ts`, re-exported through `src/sprites/public-api.ts` beside `ImpostorLight`; `LightPatchesUniforms` is `Readonly<Record<string, Node>>` (§6).
+10. **The guide section** is "Patches of light: `LightPatches`" after "Dissolve" in `docs/sprites.md`, the catalog entry `catalog/sprite-features/light-patches.md` (§8).
+11. **The browser test** draws the ground from straight above: the same 32 × 32 square as a sprite of `GroundPlacement`, as a model of a mesh kind and as a plain plane, all white, each in a render of its own, compared pixel by pixel under patches of `lightPatchesScale` 6 (§8).
+12. **`LightPatches` stays out of the shadow map**: it is in the `LEFT_OUT` list of the mirror, as it changes no shadow and a `windDirection` write must not redraw every map (§2.1, §3).
 
 ## 1. Goal
 

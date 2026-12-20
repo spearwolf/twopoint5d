@@ -26,6 +26,8 @@ combinesWith:
     why: "A text written once by `writeText()` into a kind with `wave({weight: 'uniform'})` rides the sine glyph by glyph: the sine scroller."
   - id: sprite-field
     why: "A meadow of a `SpriteField` sways by `wave({weight: 'top'})`: one `setUniform('time', t)` reaches every chunk, and the phase taken from the place keeps the squares out of lockstep."
+  - id: light-patches
+    why: "One `windDirection` and one `time` turn the sway and the drift: the patches of light drift the way the grass leans."
 variants:
   - name: Sway
     description: "`wave({weight: 'top'})`: the top moves, the foot stays — grass, reeds, flowers."

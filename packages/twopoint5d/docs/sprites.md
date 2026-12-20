@@ -1320,6 +1320,97 @@ export function frame(seconds: number) {
 - It acts in `ColorOrder.Dissolve` (400), after `Fade` and `Flash` and before the passes, so a
   shadow follows what is left.
 
+### Patches of light: `LightPatches`
+
+Light that moves over a still scene: `LightPatches` darkens a sprite or a model by slow patches of cloud
+and leaf shadow that drift over the ground with the wind. It is a colour stage that reads the world
+position of the fragment, so it runs on a sprite kind and a mesh kind alike, and `lightPatchesAt()` darkens
+a plain material, the ground, by the same factor.
+
+```ts check
+import {
+  defineMeshKind,
+  defineSprite,
+  FeatureMeshes,
+  FeatureSprites,
+  FlatPlacement,
+  InstancePosition,
+  LightPatches,
+  lightPatchesAt,
+  QuadBase,
+  QuadSize,
+  TextureColor,
+} from '@spearwolf/twopoint5d';
+import {color, positionWorld, vec4} from 'three/tsl';
+import {BoxGeometry, Mesh, MeshStandardMaterial, MeshStandardNodeMaterial, PlaneGeometry, Texture} from 'three/webgpu';
+
+const Crystal = defineSprite({
+  base: QuadBase,
+  features: [InstancePosition, FlatPlacement, QuadSize, TextureColor, LightPatches],
+});
+const Rock = defineMeshKind({features: [InstancePosition, LightPatches]});
+
+const crystals = new FeatureSprites(Crystal, {capacity: 10, textures: {colorMap: new Texture()}});
+const rocks = new FeatureMeshes(Rock, {
+  parts: [{geometry: new BoxGeometry(1, 1, 1), material: new MeshStandardMaterial()}],
+  capacity: 10,
+});
+
+// the ground multiplies its colour by the light of the very same patches
+const groundMaterial = new MeshStandardNodeMaterial();
+groundMaterial.colorNode = vec4(color(0x5a7a3a).mul(lightPatchesAt(positionWorld, crystals.uniforms!)), 1);
+export const ground = new Mesh(new PlaneGeometry(200, 200).rotateX(-Math.PI / 2), groundMaterial);
+
+// one clock for all: the ground follows the node of the crystals
+export function frame(seconds: number) {
+  crystals.setUniform('time', seconds);
+  rocks.setUniform('time', seconds);
+}
+```
+
+- The uniforms belong to the kind: `lightPatchesScale` (30, units, the width of a cell of the noise and
+  about the size of one patch), `lightPatchesShade` (0.65, the light inside a patch) and
+  `lightPatchesSpeed` (2, units per second along the wind).
+- The light is a factor between `lightPatchesShade` and 1, and the stage multiplies `rgb` by it. Two
+  octaves of a 2D slice of the value noise of `Dissolve`, scrolled along the normalized `windDirection`
+  and cut through a smooth step, make the patches; the height of the position is not read:
+
+  ```text
+  wind     = windDirection / max(length(windDirection), 1e-6)
+  q        = (position.xz − wind · (lightPatchesSpeed · time)) / max(lightPatchesScale, 1e-6)
+  n        = (2 · noise(q.x, q.y, 0) + noise(2 · q.x + 5.2, 2 · q.y + 1.3, 0)) / 3
+  t        = clamp((n − 0.45) / 0.15, 0, 1)
+  coverage = t · t · (3 − 2 · t)
+  light    = 1 − coverage · (1 − lightPatchesShade)
+  ```
+
+- `windDirection` and `time` are declared shared, exactly as `wave()` and `AnimatedFrames` declare them: a
+  kind with a `wave({axis: 'wind'})` holds one of each, and one `setUniform('windDirection', 0, 1)` turns
+  sway and drift alike. A zero `windDirection` holds the patches still; the patches drift towards it.
+- It reads three's `positionWorld`, the placed vertex carried to the fragment, so a sprite and a model
+  standing in one patch darken alike; on an impostor that is the point on its quad, which a patch of
+  30 units does not tell from the model's surface.
+- In an `ImpostorField`, list it in `features`, which puts it on the impostor and on the model; in
+  `spriteFeatures` it would darken the impostor alone. In a field that a `GroundShadowMap` reads it darkens
+  the trees and the ground but stays out of the shadow map, as it changes no shadow, and one
+  `windDirection` write turns sway and drift alike.
+- It acts in `ColorOrder.Light + 10` (130): after `ImpostorLight` and the tint, before `Mask`, `Fade`,
+  `Flash` and `Dissolve`, so a flash stays white and the ember edge of a dissolve stays bright inside a
+  patch. A pass's colour stage (`ShadowMask`, `Darken`) runs after it and has the last word. It leaves the
+  emission slots alone: `Emissive` gives off the darkened colour, an `EmissiveMap` glow does not dim.
+- `lightPatchesAt(position, uniforms)` answers the factor to multiply by, not an amount to mix by:
+  `lit · lightPatchesAt(positionWorld, sprites.uniforms)`. `uniforms` is a record of nodes by name, the
+  `uniforms` of sprites or meshes with `LightPatches` — a later `setUniform()` reaches the material — or
+  `uniform()` nodes of your own under `lightPatchesScale`, `lightPatchesShade`, `lightPatchesSpeed`,
+  `windDirection` and `time` for a scene without any feature. It throws a `TypeError` for a `position`
+  that is no node, for `uniforms` that are no object (the `undefined` of a disposed holder too) and for
+  the first name that holds no node.
+- The values are not checked: a `lightPatchesShade` above 1 brightens, a negative `lightPatchesSpeed`
+  drifts against the wind, a `lightPatchesScale` of 0 or less is floored and draws the finest grain
+  instead of `NaN`.
+- On the ground, `shadeAt()` of "Shadows on the ground: `GroundShadowMap`" mixes the shadows of the trees
+  and `lightPatchesAt()` multiplies the patches over both.
+
 ### Showing and hiding sprites
 
 A window of a game's UI closes, an inventory slot empties, a cursor leaves the screen, and a moment
@@ -4637,9 +4728,9 @@ the shadows of the trees in three dimensions, which impostors cannot cast into e
 copies `plantFrom()` keeps as they are cast nothing, as they throw no shadow of the field either. A
 uniform bound through `bindUniform()` is not followed; write it with `setUniform()` where the shadows are
 to follow it. The ground is the plane y = 0 of the world, and a hill takes the shadow laid onto that
-plane; an object off y = 0 casts its shadow shifted along the sun onto it. There is one sun, and it is a direction: no point light, no second sun. A fading object casts a
-whole shadow, since blending by the larger value ignores the alpha; `Dissolve`, which cuts the object
-away, cuts its shadow with it.
+plane; an object off y = 0 casts its shadow shifted along the sun onto it. There is one sun, and it is a
+direction: no point light, no second sun. A fading object casts a whole shadow, since blending by the
+larger value ignores the alpha; `Dissolve`, which cuts the object away, cuts its shadow with it.
 
 ## Presets
 
