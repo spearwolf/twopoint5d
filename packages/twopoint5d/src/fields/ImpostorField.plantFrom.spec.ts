@@ -6,19 +6,23 @@ import {
   Matrix4,
   Mesh,
   MeshBasicNodeMaterial,
+  type Object3D,
   PerspectiveCamera,
   PlaneGeometry,
   Quaternion,
   RenderTarget,
   Vector3,
 } from 'three/webgpu';
-import {afterEach, describe, expect, test, vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, test, vi} from 'vitest';
 
 import {FeatureMeshes} from '../meshes/FeatureMeshes.js';
+import {bakeImpostor} from '../sprites/impostor/bakeImpostor.js';
 import {Dissolve} from '../sprites/features/Dissolve.js';
 import {wave} from '../sprites/features/Wave.js';
 import {ImpostorSheet} from '../sprites/impostor/ImpostorSheet.js';
 import {ImpostorField} from './ImpostorField.js';
+
+vi.mock('../sprites/impostor/bakeImpostor.js', () => ({bakeImpostor: vi.fn()}));
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -36,6 +40,12 @@ const makeSheet = () =>
     center: new Vector3(0, 3, 4),
     radius: 2,
   });
+
+const bakeMock = vi.mocked(bakeImpostor);
+beforeEach(() => {
+  bakeMock.mockReset();
+  bakeMock.mockImplementation(async () => makeSheet());
+});
 
 const treeGeometry = () => new BoxGeometry(1, 2, 1).translate(0, 1, 0);
 const treePart = () => new Mesh(treeGeometry(), new MeshBasicNodeMaterial());
@@ -109,7 +119,6 @@ describe('ImpostorField#plantFrom() into a species added before', () => {
     const field = oakField();
     field.position.set(100, 0, 0);
     field.rotation.y = 0.5;
-    field.updateMatrixWorld(true);
     const parent = new Group();
     parent.position.set(110, 0, 0);
     const world = [copy(1, 0, 2, 0.3), copy(-3, 1, 5, 1)];
@@ -314,12 +323,12 @@ describe('ImpostorField#plantFrom() refusals', () => {
   const refused = async (options: unknown, object: unknown, error: ErrorConstructor | TypeErrorConstructor, message: RegExp) => {
     const field = oakField();
     const parent = new Group();
-    if (object instanceof Group || (object as InstancedMesh | undefined)?.isInstancedMesh) parent.add(object as Group);
+    if ((object as Object3D | undefined)?.isObject3D) parent.add(object as Object3D);
     await expect(plantFrom(field, object, options)).rejects.toThrow(error);
     await expect(plantFrom(field, object, options)).rejects.toThrow(message);
     expect(countOf(field)).toBe(0);
     expect(tiltedMeshesOf(field)).toHaveLength(0);
-    if (parent.children.length > 0) expect((object as Group).parent).toBe(parent);
+    if (parent.children.length > 0) expect((object as Object3D).parent).toBe(parent);
   };
 
   test.each([
@@ -381,20 +390,173 @@ describe('ImpostorField#plantFrom() refusals', () => {
   test('parts that differ in their vertices', async () => {
     const field = new ImpostorField({features: [Dissolve], chunkSize: 50, nearLimit: 4, reach: 9});
     field.addSpecies('oak', {sheet: makeSheet(), parts: new Mesh(new PlaneGeometry(1, 1), new MeshBasicNodeMaterial())});
-    await expect(plantFrom(field as never, instancedOaks([copy(0, 0, 0)]), {species: 'oak'})).rejects.toThrow(
+    const oaks = instancedOaks([copy(0, 0, 0)]);
+    const parent = new Group().add(oaks);
+    await expect(plantFrom(field as never, oaks, {species: 'oak'})).rejects.toThrow(
       /the parts of "oaks" differ from the parts of the species "oak": part 0 holds 24 vertices against 4/,
     );
     expect(countOf(field as never)).toBe(0);
+    expect(oaks.parent).toBe(parent);
   });
 
   test('parts that differ in their indices', async () => {
     const field = oakField();
     const oaks = instancedOaks([copy(0, 0, 0)]);
     oaks.geometry.setIndex(Array.from(oaks.geometry.index!.array).slice(0, 30));
+    const parent = new Group().add(oaks);
     await expect(plantFrom(field, oaks, {species: 'oak'})).rejects.toThrow(/part 0 holds 30 indices against 36/);
+    expect(oaks.parent).toBe(parent);
   });
 
-  test('no species yet: the branch without one is not built', async () => {
-    await refused({}, instancedOaks([copy(0, 0, 0)]), Error, /^ImpostorField#plantFrom\(\): /);
+  test('a geometry without position is a difference, not a crash', async () => {
+    const field = oakField();
+    const oaks = instancedOaks([copy(0, 0, 0)]);
+    oaks.geometry.deleteAttribute('position');
+    const parent = new Group().add(oaks);
+    await expect(plantFrom(field, oaks, {species: 'oak'})).rejects.toThrow(/part 0 holds no position/);
+    expect(oaks.parent).toBe(parent);
+  });
+});
+
+describe('ImpostorField#plantFrom() adds a species and bakes it', () => {
+  const renderer = {isWebGPURenderer: true};
+  const bakeInto = (field: ImpostorField<never>, object: unknown, options?: unknown) =>
+    (field as unknown as {plantFrom(r: unknown, o: unknown, p?: unknown): Promise<{[key: string]: number | string}[]>}).plantFrom(
+      renderer,
+      object,
+      options,
+    );
+  const emptyField = () => new ImpostorField({features: [Dissolve], chunkSize: 50, nearLimit: 4, reach: 9} as never);
+
+  test('without species, plantFrom() adds one under the name of the object, its sheet baked with options.bake', async () => {
+    const sheet = makeSheet();
+    bakeMock.mockResolvedValueOnce(sheet);
+    const field = emptyField();
+    const oaks = instancedOaks([copy(1, 0, 2), copy(3, 0, 4)]);
+    const handles = await bakeInto(field, oaks, {bake: {views: 8}});
+
+    expect(bakeMock).toHaveBeenCalledTimes(1);
+    const [rendererArg, model, bakeOptions] = bakeMock.mock.calls[0]!;
+    expect(rendererArg).toBe(renderer);
+    expect(bakeOptions).toEqual({views: 8});
+    const meshes = (model as Group).children as Mesh[];
+    expect(meshes).toHaveLength(1);
+    expect(meshes[0]!.geometry).toBe(oaks.geometry);
+    expect(meshes[0]!.material).toBe(oaks.material);
+    expect(meshes[0]!.position.lengthSq()).toBe(0);
+
+    const species = field.species('oaks');
+    expect(species.sheet).toBe(sheet);
+    expect(species.parts).toEqual([{geometry: oaks.geometry, material: oaks.material}]);
+    expect(handles).toHaveLength(2);
+    expect(handles[0]!['species']).toBe('oaks');
+    expect(countOf(field as never)).toBe(2);
+  });
+
+  test('the field disposes the sheet it baked, never one handed in', async () => {
+    const field = emptyField();
+    const handedIn = makeSheet();
+    const handedInDispose = vi.spyOn(handedIn, 'dispose');
+    field.addSpecies('oak', {sheet: handedIn, parts: treePart()});
+    const baked = makeSheet();
+    const bakedDispose = vi.spyOn(baked, 'dispose');
+    bakeMock.mockResolvedValueOnce(baked);
+    await bakeInto(field as never, instancedOaks([copy(0, 0, 0)]));
+    expect(bakedDispose).not.toHaveBeenCalled();
+    field.dispose();
+    expect(bakedDispose).toHaveBeenCalledTimes(1);
+    expect(handedInDispose).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    [
+      'bake beside species',
+      {species: 'oak', bake: {views: 8}},
+      'oaks',
+      TypeError,
+      /^ImpostorField#plantFrom\(\): bake bakes the sheet of a species plantFrom\(\) adds — leave it out beside species/,
+    ],
+    [
+      'an object without a name',
+      {},
+      '',
+      Error,
+      /^ImpostorField#plantFrom\(\): the object has no name to name its species after — name it, or give options.species/,
+    ],
+    [
+      'a name taken',
+      {},
+      'oak',
+      Error,
+      /^ImpostorField#plantFrom\(\): the species "oak" is added already — give species: "oak" to plant into it/,
+    ],
+  ])('the refusals before the bake bake nothing: %s', async (_name, options, name, error, message) => {
+    const field = oakField();
+    const oaks = instancedOaks([copy(0, 0, 0)], name);
+    const parent = new Group().add(oaks);
+    await expect(bakeInto(field as never, oaks, options)).rejects.toThrow(error);
+    await expect(bakeInto(field as never, oaks, options)).rejects.toThrow(message);
+    expect(bakeMock).not.toHaveBeenCalled();
+    expect(oaks.parent).toBe(parent);
+    expect(countOf(field as never)).toBe(0);
+  });
+
+  test('what bakeImpostor rejects comes through; nothing is added or planted', async () => {
+    bakeMock.mockRejectedValueOnce(new TypeError('renderer must be a WebGPURenderer'));
+    const field = emptyField();
+    const oaks = instancedOaks([copy(0, 0, 0)]);
+    const parent = new Group().add(oaks);
+    await expect(bakeInto(field as never, oaks)).rejects.toThrow(new TypeError('renderer must be a WebGPURenderer'));
+    expect(() => field.species('oaks')).toThrow();
+    expect(oaks.parent).toBe(parent);
+    expect(countOf(field as never)).toBe(0);
+  });
+
+  test('a refusal of addSpecies() after the bake disposes the sheet', async () => {
+    const sheet = makeSheet();
+    const sheetDispose = vi.spyOn(sheet, 'dispose');
+    bakeMock.mockResolvedValueOnce(sheet);
+    const field = emptyField();
+    const oaks = new InstancedMesh(treeGeometry(), [new MeshBasicNodeMaterial(), new MeshBasicNodeMaterial()], 1);
+    oaks.name = 'oaks';
+    oaks.setMatrixAt(0, copy(0, 0, 0));
+    const parent = new Group().add(oaks);
+    await expect(bakeInto(field as never, oaks)).rejects.toThrow(/material/i);
+    expect(sheetDispose).toHaveBeenCalledTimes(1);
+    expect(() => field.species('oaks')).toThrow();
+    expect(oaks.parent).toBe(parent);
+  });
+
+  test('a field disposed during the bake answers [] and disposes the sheet', async () => {
+    const sheet = makeSheet();
+    const sheetDispose = vi.spyOn(sheet, 'dispose');
+    let resolve!: (sheet: ImpostorSheet) => void;
+    bakeMock.mockReturnValueOnce(new Promise<ImpostorSheet>((r) => (resolve = r)));
+    const field = emptyField();
+    const oaks = instancedOaks([copy(0, 0, 0)]);
+    const parent = new Group().add(oaks);
+    const planting = bakeInto(field as never, oaks);
+    field.dispose();
+    resolve(sheet);
+    await expect(planting).resolves.toEqual([]);
+    expect(sheetDispose).toHaveBeenCalledTimes(1);
+    expect(oaks.parent).toBe(parent);
+  });
+
+  test('a species of the same name added during the bake is refused, the sheet disposed', async () => {
+    const sheet = makeSheet();
+    const sheetDispose = vi.spyOn(sheet, 'dispose');
+    let resolve!: (sheet: ImpostorSheet) => void;
+    bakeMock.mockReturnValueOnce(new Promise<ImpostorSheet>((r) => (resolve = r)));
+    const field = emptyField();
+    const oaks = instancedOaks([copy(0, 0, 0)]);
+    const parent = new Group().add(oaks);
+    const planting = bakeInto(field as never, oaks);
+    field.addSpecies('oaks', {sheet: makeSheet(), parts: treePart()});
+    resolve(sheet);
+    await expect(planting).rejects.toThrow(/the species "oaks" is added already/);
+    expect(sheetDispose).toHaveBeenCalledTimes(1);
+    expect(oaks.parent).toBe(parent);
+    expect(countOf(field as never)).toBe(0);
   });
 });

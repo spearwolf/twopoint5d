@@ -39,7 +39,7 @@ combinesWith:
     why: "`shadow: true` throws the `ImpostorShadowPass` shadow of every object, the near ones included, so nothing jumps where a model takes over from its impostor."
 variants:
   - name: Out of an instanced `.glb`
-    description: "`plantFrom(renderer, object, {species, straighten})` plants the copies of an `InstancedMesh`, a group of them or linked duplicates; a tilted copy stays tilted or is stood upright."
+    description: "`plantFrom(renderer, object, {species, straighten, bake})` plants the copies of an `InstancedMesh`, a group of them or linked duplicates, into a species of `species` or one it adds and bakes under the name of the object; a tilted copy stays tilted or is stood upright."
   - name: The reach out of the screen
     description: "By default an object becomes a model where a texel of its sheet would cover more than `texelZoom` device pixels, worked out from the camera and the renderer."
   - name: A fixed reach

@@ -6,14 +6,16 @@ import {
   InstancedMesh,
   Matrix4,
   type Material,
+  Mesh,
   type Object3D,
   type PerspectiveCamera,
   Sphere,
   Vector2,
   Vector3,
+  type WebGPURenderer,
 } from 'three/webgpu';
 import {FeatureMeshes, type FeatureMeshesOptions, type FeatureMeshesPart} from '../meshes/FeatureMeshes.js';
-import type {BakeImpostorOptions} from '../sprites/impostor/bakeImpostor.js';
+import {bakeImpostor, type BakeImpostorOptions} from '../sprites/impostor/bakeImpostor.js';
 import type {SpriteApiOf} from '../sprites/defineSprite.js';
 import type {InstancePosition} from '../sprites/features/InstancePosition.js';
 import type {InstanceScale} from '../sprites/features/InstanceScale.js';
@@ -202,6 +204,8 @@ interface Species {
   readonly size: number;
   // the source materials of the model, as addSpecies() had them: what a tilted copy of the species is drawn with
   readonly materials: Material | readonly Material[] | undefined;
+  // the sheet plantFrom() baked for the species: the field's own, disposed with it
+  ownedSheet: ImpostorSheet | undefined;
   // the bounding sphere of the sheet at scale 1, read once: a sheet may be disposed while the field lives
   readonly centerX: number;
   readonly centerY: number;
@@ -457,6 +461,7 @@ export class ImpostorField<
       layouts: undefined,
       size,
       materials,
+      ownedSheet: undefined,
       centerX: sheet.center.x,
       centerY: sheet.center.y,
       centerZ: sheet.center.z,
@@ -655,36 +660,49 @@ export class ImpostorField<
    * it is mirrored: with `straighten` left out it stays tilted, in an `InstancedMesh` per part that is a
    * child of the field and its own — no handle, no feature, no shadow — and the first such call of a
    * field warns once; `straighten: false` keeps it tilted without the warning, `true` stands it upright.
-   * Once disposed it plants nothing and answers an empty list, the object left in its parent.
+   * Without `species` it adds one under the name of the object, its parts the copy's geometries and
+   * materials and its sheet `bakeImpostor(renderer, …, options.bake)`; the field owns that sheet and
+   * disposes it. Once disposed it plants nothing and answers an empty list, the object left in its parent.
    *
    * @param renderer read only where a sheet is baked
    * @returns the handles of the planted copies, in the order of the copies, tilted ones left out
-   * @throws (rejects with) a `TypeError` for `options` that are no object, a `species` that is no string
-   *   and a `straighten` that is no boolean; what `copiesOf()` refuses of the object; an `Error` for a
-   *   species not added and for parts that differ from the species' — their count, the vertices or the
-   *   indices of a part —; and what `plant()` refuses. Nothing is planted then, the object stays in its parent
+   * @throws (rejects with) a `TypeError` for `options` that are no object, a `species` that is no string,
+   *   a `straighten` that is no boolean and a `bake` beside `species`; what `copiesOf()` refuses of the
+   *   object; an `Error` for a species not added, for parts that differ from the species' — their count,
+   *   the vertices or the indices of a part —, for an object without a name or one whose name is a species
+   *   already; what `bakeImpostor()` and `addSpecies()` refuse; and what `plant()` refuses. Nothing is
+   *   planted then, the object stays in its parent; a species added stays where only `plant()` refused
    */
-  async plantFrom(_renderer: unknown, object: Object3D, options: PlantFromOptions = {}): Promise<ImpostorFieldHandle<Api>[]> {
+  async plantFrom(
+    renderer: WebGPURenderer,
+    object: Object3D,
+    options: PlantFromOptions = {},
+  ): Promise<ImpostorFieldHandle<Api>[]> {
     if (!isRecord(options as unknown)) {
       throw new TypeError(`${PLANT_FROM}: the options must be an object {species, straighten}, got ${describeValue(options)}`);
     }
-    const {species, straighten} = options;
+    const {species, straighten, bake} = options;
     if (species !== undefined && typeof species !== 'string') {
       throw new TypeError(`${PLANT_FROM}: species must be a string, got ${describeValue(species)}`);
     }
     if (straighten !== undefined && typeof straighten !== 'boolean') {
       throw new TypeError(`${PLANT_FROM}: straighten must be true or false, got ${describeValue(straighten)}`);
     }
+    if (species !== undefined && bake !== undefined) {
+      throw new TypeError(`${PLANT_FROM}: bake bakes the sheet of a species plantFrom() adds — leave it out beside species`);
+    }
     const copies = copiesOf(object, PLANT_FROM);
-    if (species === undefined)
-      throw new Error(`${PLANT_FROM}: name the species the copies of ${describeValue(copies.name)} are planted into`);
-    const record = this.#speciesNamed(species, PLANT_FROM);
+    let record: Species | undefined;
+    if (species !== undefined) record = this.#speciesNamed(species, PLANT_FROM);
+    else this.#checkNewName(copies.name);
     if (this.#disposed) return [];
-    const differs = this.#partsDiffer(copies.parts, record);
-    if (differs !== undefined) {
-      throw new Error(
-        `${PLANT_FROM}: the parts of ${describeValue(copies.name)} differ from the parts of the species ${describeValue(species)}: ${differs}`,
-      );
+    if (record !== undefined) {
+      const differs = this.#partsDiffer(copies.parts, record);
+      if (differs !== undefined) {
+        throw new Error(
+          `${PLANT_FROM}: the parts of ${describeValue(copies.name)} differ from the parts of the species ${describeValue(species)}: ${differs}`,
+        );
+      }
     }
 
     this.updateWorldMatrix(true, false);
@@ -698,7 +716,26 @@ export class ImpostorField<
       else straight.push(place);
     });
 
-    const handles = straight.length > 0 ? this.plant(species, straight) : [];
+    if (record === undefined) {
+      const model = new Group();
+      for (const {geometry, material} of copies.parts) model.add(new Mesh(geometry, material));
+      const sheet = await bakeImpostor(renderer, model, bake);
+      try {
+        if (this.#disposed) {
+          sheet.dispose();
+          return [];
+        }
+        this.#checkNewName(copies.name);
+        this.addSpecies(copies.name, {sheet, parts: copies.parts});
+      } catch (error) {
+        sheet.dispose();
+        throw error;
+      }
+      record = this.#species.get(copies.name)!;
+      record.ownedSheet = sheet;
+    }
+
+    const handles = straight.length > 0 ? this.plant(record.view.name, straight) : [];
     if (kept.length > 0) {
       this.#keepTilted(copies.parts, record.materials, kept);
       if (straighten === undefined) this.#warnTilted(copies.name, kept.length);
@@ -728,7 +765,8 @@ export class ImpostorField<
 
   /**
    * Takes every object away, for a field planted anew; every handle is freed. The species stay. Unlike
-   * `Object3D#clear()`, which it overrides, it leaves a child the caller added.
+   * `Object3D#clear()`, which it overrides, it leaves a child the caller added. It also removes and
+   * disposes the tilted `InstancedMesh`es of `plantFrom()`.
    */
   override clear(): this {
     for (const mesh of this.#tilted) {
@@ -854,7 +892,8 @@ export class ImpostorField<
    * Releases every sprite field, every model and the materials the field derived; a sheet, a part and
    * a material handed in stay the caller's. Every handle is freed, as by {@link clear}. The field leaves
    * the scene graph first and fires three's `dispose` event. Afterwards `plant()` plants nothing and
-   * `createInstance()` and `addSpecies()` throw. A second call does nothing.
+   * `createInstance()` and `addSpecies()` throw. A second call does nothing. It also removes and
+   * disposes the tilted `InstancedMesh`es of `plantFrom()` and the sheets it baked.
    */
   override dispose(): void {
     if (this.#disposed) return;
@@ -865,6 +904,7 @@ export class ImpostorField<
     for (const species of this.#speciesList) {
       species.sprites.dispose();
       species.meshes.dispose();
+      species.ownedSheet?.dispose();
     }
   }
 
@@ -983,6 +1023,18 @@ export class ImpostorField<
     return form === 'sprite' ? SPRITE_FORM : MODEL_FORM;
   }
 
+  // the name a species plantFrom() adds takes: the name of the object, free
+  #checkNewName(name: string): void {
+    if (name === '') {
+      throw new Error(`${PLANT_FROM}: the object has no name to name its species after — name it, or give options.species`);
+    }
+    if (this.#species.has(name)) {
+      throw new Error(
+        `${PLANT_FROM}: the species ${describeValue(name)} is added already — give species: ${describeValue(name)} to plant into it`,
+      );
+    }
+  }
+
   // what differs between the parts of a planted object and the model of a species: their count, then per part
   // the vertices and the indices — undefined where they are alike
   #partsDiffer(parts: readonly {readonly geometry: BufferGeometry}[], species: Species): string | undefined {
@@ -993,7 +1045,9 @@ export class ImpostorField<
     for (let i = 0; i < parts.length; i++) {
       const {geometry} = parts[i]!;
       const model = models[i]!.geometry;
-      const [vertices, modelVertices] = [geometry.attributes['position']!.count, model.attributes['position']!.count];
+      const position = geometry.attributes['position'];
+      if (position === undefined) return `part ${i} holds no position`;
+      const [vertices, modelVertices] = [position.count, model.attributes['position']!.count];
       if (vertices !== modelVertices) return `part ${i} holds ${vertices} vertices against ${modelVertices}`;
       const [index, modelIndex] = [geometry.index?.count, model.index?.count];
       if (index !== modelIndex) return `part ${i} holds ${indices(index)} against ${indices(modelIndex)}`;

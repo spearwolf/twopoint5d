@@ -3569,8 +3569,32 @@ renderer.setAnimationLoop((now) => {
 ### A wood out of Blender: `plantFrom()`
 
 A wood authored in Blender with GPU instances — one node of a few hundred oaks — becomes a field with one
-call. `plantFrom()` takes the copies of the node apart into places, plants them and takes the node out of
-the scene, so they do not stand twice:
+call. `plantFrom()` adds a species named after the node, bakes its sheet, takes the copies of the node
+apart into places, plants them and takes the node out of the scene, so they do not stand twice:
+
+```ts check
+import {Dissolve, ImpostorField} from '@spearwolf/twopoint5d';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {Scene, WebGPURenderer} from 'three/webgpu';
+
+const renderer = new WebGPURenderer({canvas: document.querySelector('canvas')!, antialias: true});
+await renderer.init();
+const scene = new Scene();
+
+const gltf = await new GLTFLoader().loadAsync('/assets/hacker-wood.glb');
+scene.add(gltf.scene); // the rest of the .glb stays; the node moves into the field
+
+const forest = new ImpostorField({features: [Dissolve], chunkSize: 100, nearLimit: 100});
+scene.add(forest);
+
+// the node 'oaks' (EXT_mesh_gpu_instancing): its species "oaks" is added and baked, every copy planted
+const handles = await forest.plantFrom(renderer, gltf.scene.getObjectByName('oaks')!, {bake: {cellSize: 256}});
+console.log(`${handles.length} oaks planted`);
+forest.species('oaks').setUniform('dissolveScale', 1);
+```
+
+The second way names a species added before — for a sheet baked once and shared by several fields, or
+materials of your own — and plants into it; a copy that leans is stood upright:
 
 ```ts check
 import {bakeImpostor, ImpostorField} from '@spearwolf/twopoint5d';
@@ -3582,7 +3606,8 @@ await renderer.init();
 const scene = new Scene();
 
 const gltf = await new GLTFLoader().loadAsync('/assets/hacker-wood.glb');
-const oaks = gltf.scene.getObjectByName('oaks') as InstancedMesh; // the node with EXT_mesh_gpu_instancing
+scene.add(gltf.scene);
+const oaks = gltf.scene.getObjectByName('oaks') as InstancedMesh;
 
 // a species is the model and a sheet baked from it: one copy of the oaks, at the origin
 const oak = new Mesh(oaks.geometry, oaks.material as Material);
@@ -3592,7 +3617,6 @@ const forest = new ImpostorField({chunkSize: 100, nearLimit: 100});
 scene.add(forest);
 forest.addSpecies('oak', {sheet, parts: [{geometry: oaks.geometry, material: oaks.material as Material}]});
 
-// every copy becomes an object of the species; a copy that leans is stood upright
 const handles = await forest.plantFrom(renderer, oaks, {species: 'oak', straighten: true});
 console.log(`${handles.length} oaks planted`);
 ```
@@ -3610,8 +3634,12 @@ console.log(`${handles.length} oaks planted`);
 - **The answer** is the list of the handles planted, in the order of the copies; the tilted copies that
   stay tilted have none.
 - **The species** is one added before and named in `species`: its model must have the parts of the
-  object — as many, and per part as many vertices and indices. Without `species`, the species is added
-  and baked for you; `bake` is what `bakeImpostor()` takes, for the sheet of an added species, see below.
+  object — as many, and per part as many vertices and indices. Without `species`, the field adds one
+  under the name of the object — so the object needs a name, free among the species — whose parts are
+  the geometries and materials of the object, and bakes its sheet with `bakeImpostor(renderer, …,
+  bake)`; `bake` is what `bakeImpostor()` takes. The sheet is the field's, disposed with it. The
+  renderer is read only for that bake. A field disposed while the bake runs plants nothing and answers
+  an empty list; a species of that name added meanwhile is refused; in both the baked sheet is disposed.
 
 **A copy is tilted** when its up axis leans more than 0.5° from +Y, when one axis scale exceeds another
 by more than 0.5 %, or when it is mirrored — a tolerance that swallows what Blender rounds. A field draws
@@ -3624,7 +3652,7 @@ tilted copy:
 | `false` | stays tilted, as above | none |
 | `true` | stands upright in the field, its tilt dropped, its scale the mean of its axes | none |
 
-The `InstancedMesh` of the tilted copies — one per part, named `twopoint5d.ImpostorField.tilted`, a child
+The `InstancedMesh` of the tilted copies — one per part and call, named `twopoint5d.ImpostorField.tilted`, a child
 of the field — shares the geometry of the object and draws with the materials of the species where it has
 `materials`, with those of the object otherwise. It is no object of the field: no handle, none of the
 features, no shadow of the field. The warning names the object, counts the copies and lists what they
@@ -3782,7 +3810,7 @@ export function isFree(x: number, z: number): boolean {
 | --- | --- | --- |
 | `species` | a species added before | — |
 | `straighten` | a tilted copy: left out keeps it tilted with one warning, `false` keeps it silently, `true` stands it upright | left out |
-| `bake` | the sheet of an added species, see below | — |
+| `bake` | what `bakeImpostor()` takes, for the sheet of the species added without `species`; refused beside `species` | — |
 
 What is refused, and when:
 
@@ -3802,12 +3830,15 @@ What is refused, and when:
   `RangeError`; and what `SpriteField#plant()` refuses of the squares, in its words. Nothing is planted
   then. Once disposed, `plant()` plants nothing and answers an empty list, `createInstance()` throws.
 - `plantFrom()`, which rejects and never throws: `options` that are no object, a `species` that is no
-  string and a `straighten` that is no boolean, with a `TypeError`; an object that is none of the three
+  string, a `straighten` that is no boolean and a `bake` beside `species`, with a `TypeError`; an object that is none of the three
   forms, with a `TypeError`, a mesh of a group that is moved, turned or scaled within it, with an
   `Error`, and a copy whose matrix is not finite, with a `RangeError`; a species not added, listing
   those that are, and parts that differ from the species' — named by what differs, as in `2 parts
-  against 1` or `part 0 holds 24 vertices against 8`, parts counted from 0 —, with an `Error`; and what
-  `plant()` refuses. Nothing is planted then, and the object stays in its parent.
+  against 1`, `part 0 holds 24 vertices against 8` or `part 0 holds no position`, parts counted from 0
+  —, with an `Error`; without `species` an object without a name and a name that is a species already,
+  with an `Error`, both before the bake; what `bakeImpostor()` and `addSpecies()` refuse, in their words;
+  and what `plant()` refuses. Nothing is planted then, the object stays in its parent, and a baked sheet
+  is disposed; a species added stays where only `plant()` refused the places.
 - `species()`: a name not added, listing those that are.
 - `setUniform()`, `bindUniform()` and `unbindUniform()`: a name no form declares, a form that declares
   none of that name and a form that is neither `'sprite'` nor `'model'`, with a `TypeError`; a value of
@@ -3832,9 +3863,12 @@ What is refused, and when:
   part and a material handed in stay yours: dispose the field first, then the sheets. Afterwards
   `plant()` plants nothing, `createInstance()` and `addSpecies()` throw, `update()` does nothing, and a
   second `dispose()` does nothing.
-- **The tilted copies of `plantFrom()`** are the field's: it builds an `InstancedMesh` per part, owns it
-  and disposes it with `clear()` and `dispose()`; the object, its geometries and its materials stay
-  yours and are never disposed.
+- **The tilted copies of `plantFrom()`** are the field's: it builds an `InstancedMesh` per part and call,
+  owns it and disposes it with `clear()` and `dispose()`; the object, its geometries and its materials
+  stay yours and are never disposed. The tilted meshes draw the geometry of the object and the materials
+  of the species or the object: dispose those only after `clear()` or `dispose()` of the field.
+- **A sheet `plantFrom()` baked** is the field's: `dispose()` disposes it after the sprite fields that
+  read it. A sheet handed to `addSpecies()` stays yours.
 - **Draw calls, per species**: one per chunk in view — the calls of its sprite field —, with `shadow`
   those of its shadow pass for each chunk in view — two, since three draws the transparent,
   double-sided material of a shadow in two passes —, and one per part of the model while any of its
