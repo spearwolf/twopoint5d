@@ -52,6 +52,7 @@
 /atlas/sprites/feature-sprites/
 /atlas/sprites/flat-sprites-and-billboards/
 /atlas/sprites/grid-base/
+/atlas/sprites/ground-shadow-map/
 /atlas/sprites/impostor-field/
 /atlas/sprites/impostors/
 /atlas/sprites/particles/
@@ -154,4 +155,3 @@
 /docs/textures/#the-catalog
 /docs/textures/#who-owns-the-texture
 /llms.txt
-/atlas/sprites/ground-shadow-map/

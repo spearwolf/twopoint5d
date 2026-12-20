@@ -24,10 +24,9 @@ combinesWith:
     why: "A meadow of a kind with `groundShade()` takes the shadow of the ground at the foot of each tuft, and a field planted square by square keeps its far map with `endless`."
 ---
 
-`GroundShadowMap` draws the shadows of the objects of your impostor fields, and of meshes of your own
-flattened along the sun, into three maps seen from straight above, and answers how deep the shadow lies at
-any point of the ground. A plain ground material reads it with `shadeAt()`, a sprite or a model with the
-feature `groundShade()`. The maps draw only in the frames in which something they show changed or moves.
+The shadows of your impostors on the ground and on everything standing low on it. `GroundShadowMap` draws
+them, and meshes of your own flattened along the sun, into three maps seen from straight above; a plain
+ground reads the depth of the shadow with `shadeAt()`, a sprite or a model with `groundShade()`.
 
 ## Good for
 
