@@ -21,6 +21,7 @@ describe('Scatter layer refusals', () => {
     expect(make({under: {scatter: trees, shade: 1.5}})).toThrow('new Scatter(): under.shade must be a number from -1 to 1');
     expect(make({under: {scatter: trees, shade: -1.1}})).toThrow('new Scatter(): under.shade');
     expect(make({under: {scatter: trees, shade: NaN}})).toThrow('new Scatter(): under.shade');
+    expect(make({under: {scatter: trees, shade: 'x'}})).toThrow('new Scatter(): under.shade');
   });
   it('refuses an avoid.radius that is not positive finite', () => {
     expect(make({avoid: {scatter: trees, radius: 0}})).toThrow('new Scatter(): avoid.radius must be a finite number above 0');
@@ -50,6 +51,7 @@ describe('Scatter layer refusals', () => {
     expect(make({species: {grass: {weight: -2}}})).toThrow('new Scatter(): species["grass"].weight');
   });
   it('refuses broken layers of a species, naming the species', () => {
+    expect(make({species: {grass: {weight: 1, under: 3}}})).toThrow('new Scatter(): species["grass"].under');
     expect(make({species: {grass: {weight: 1, under: {scatter: trees, shade: 2}}}})).toThrow(
       'new Scatter(): species["grass"].under.shade',
     );
