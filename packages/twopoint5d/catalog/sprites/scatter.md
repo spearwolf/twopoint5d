@@ -1,0 +1,58 @@
+---
+id: scatter
+title: Natural scattering — places that grow as a forest grows
+topic: sprites
+since: unreleased
+exports:
+  - Scatter
+  - ScatterJob
+  - ScatterOptions
+  - ScatterPlace
+  - ScatterGrove
+builds: [strategy-2-5d, website-visual]
+guide:
+  - sprites.md#natural-scattering-scatter
+  - sprites.md#a-forest-that-grows-in-groves
+  - sprites.md#squares-steps-and-a-free-spot
+  - sprites.md#the-options-of-a-scatter-and-what-is-refused
+  - sprites.md#what-a-scatter-does-not-do
+combinesWith:
+  - id: sprite-field
+    why: "A meadow, a field of rocks or of lanterns planted from `placesWithin()` grows in thickets and clearings instead of an even spread, and each place goes to `SpriteField#plant()` as it is."
+  - id: impostor-field
+    why: "A place carries the `species` of its grove, its `yaw` and its `scale`, so a forest of your own models is planted species by species, and the field's `forEachWithin()` is the `isFree` of `findPlace()`."
+variants:
+  - name: Groves
+    description: "`groves` gives each cell of a Voronoi diagram one species, mixed within `mix` of a border, and `scale.byAge` makes the trees in its middle large."
+  - name: A species per place
+    description: "`species` beside the groves draws a species by weight at each place: a meadow of grass and flowers."
+  - name: Square by square, in steps
+    description: "`squareJob()` works the places of a square grid row by grid row until a deadline, so a dense square spreads over frames."
+  - name: A free spot
+    description: "`findPlace()` answers a place near a point where the density lets one stand and the page's `isFree` agrees, or `undefined`."
+---
+
+`Scatter` answers the places of a forest — groves, thickets and clearings — the same wherever you ask,
+for `plant()` and for every square of an endless field. It reads a density, the groves and a spacing at
+each point of the ground, never a list of what it placed, so the same seed answers the same places on
+every machine and two squares side by side fit to the last bit. It imports nothing of three.js and runs
+in a worker as well.
+
+## Good for
+
+- A forest of a few species in groves of their own, with thickets and clearings, under a camera that
+  flies over it.
+- A meadow whose grass grows in patches, a field of rocks that thins out towards its rim.
+- The places of every square of an endless field, each answered on its own, without a seam.
+- A tree moved to a free spot, or a new one planted by hand where the forest has room.
+
+## Not for
+
+- Places a level designer sets by hand — a wood laid out in Blender as GPU instances:
+  `plantFrom()` of [Impostor fields](impostor-field.md).
+
+## Saves you from
+
+Darts thrown with a least distance into a disc and thinned towards its rim, a die per tree for its
+species, a margin around each square and the seams where the darts of two squares meet, and a seeded
+random of your own so that the forest comes back the same.

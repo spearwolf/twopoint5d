@@ -24,6 +24,8 @@ combinesWith:
     why: "`field.chunks` goes to a `SpritePicker` as it is; the pick answers the sprite of a chunk, and `forEachWithin()` at its foot finds its handle."
   - id: waves
     why: "A meadow of a `SpriteField` sways by `wave({weight: 'top'})`: one `setUniform('time', t)` reaches every chunk, and the phase taken from the place keeps the squares out of lockstep."
+  - id: scatter
+    why: "A `Scatter` lays out the places a field plants — tufts dense in a thicket, none in a clearing — and answers a square the same whether it is planted alone or beside its neighbours."
 variants:
   - name: Planted at once
     description: "`plant()` sees every place before it builds, so each chunk is built at the size of its square."

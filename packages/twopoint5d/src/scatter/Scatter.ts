@@ -183,7 +183,11 @@ export class Scatter {
     return shaped;
   }
 
-  /** The species of the grove at a point and its age, 0 … 1; without groves the age is 0 and the species is drawn by the point's hash. */
+  /**
+   * The species of the grove at a point and its age, 0 … 1. Without groves the age is 0 and the
+   * species is drawn by the hash of the unit square the point lies in, while a place draws by the
+   * hash of its grid cell: without groves the answer does not predict the species of a place there.
+   */
   groveAt(x: number, z: number): ScatterGrove {
     const {groves, species, seed} = this.#data;
     if (groves === undefined) {

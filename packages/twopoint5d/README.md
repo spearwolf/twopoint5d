@@ -33,6 +33,9 @@ Thousands of textured sprites in 3D space, drawn in a single draw call.
   camera looks at it from.
 - **Impostors.** A 3D object, baked while the page loads, becomes a sprite that looks right from
   every side and from above: a forest of thousands of trees in a single draw call.
+- **Natural scattering.** The places of a forest from a seed — groves of one kind, thickets and
+  clearings, the old trees large in the middle — the same for every square of the ground, so a field
+  planted square by square shows no seam.
 - **Ropes, chains and lasers.** A sprite stretched between two points, with its texture
   repeating along the length instead of stretching.
 - **Animation.** Frame-based animations that loop, play once or play back and forth, with

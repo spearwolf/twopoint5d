@@ -1,6 +1,47 @@
 # Proposal: natural scattering — places that grow as a forest grows, seamless across squares
 
-Status: **specified**
+Status: **phase A implemented** — see the guide part
+["Natural scattering: `Scatter`"](../sprites.md#natural-scattering-scatter) with its subsections
+["A forest that grows in groves"](../sprites.md#a-forest-that-grows-in-groves),
+["Squares, steps and a free spot"](../sprites.md#squares-steps-and-a-free-spot) and
+["The options of a scatter and what is refused"](../sprites.md#the-options-of-a-scatter-and-what-is-refused)
+in `docs/sprites.md`; held by the specs in `src/scatter/`. The still of 10 000 trees of §7 is open, and so is phase B.
+
+Where the build of phase A sharpened the first draft, each with the section it settles:
+
+1. **The thinning compares against the larger spacing of the two**: a candidate falls when a candidate the
+   density lets stand, of higher priority, lies closer than `max(own spacing, its spacing)`. That makes §8 "no
+   two places closer than the spacing at either" true; the search reach stays `spacing[1]` (§2.2).
+2. **`densityAt()` answers the density after `clearings`**: the noise `n` (0 … 1) becomes
+   `clearings > 0 ? max(0, (n − clearings) / (1 − clearings)) : n`, so a clearing reads 0 and a thicket thins
+   smoothly to its rim. A candidate stands where its stand hash is below `densityAt()` (§2.1, §2.2).
+3. **`density.fn(x, z, density)`**, the hook of §10 and §11, replaces the density: it gets the density of
+   decision 2 (1 where `density.scale` is left out) and answers the density at the point; an answer that is not
+   finite or outside 0 … 1 throws `Scatter: density.fn must answer a number from 0 to 1, got …` — no clamping,
+   invalid input is refused. `density.scale` is required unless `fn` is given (§3, §11).
+4. **Species live in exactly one place**: in `groves.species` (one per grove) or in `species` beside it (drawn
+   by weight at each place); both, or neither, is refused (§3).
+5. **`age` is 0 without `groves`**, and `scale.byAge` without `groves` is refused
+   (`new Scatter(): scale.byAge needs groves`) (§2.1, §5).
+6. **Defaults**: `density.octaves` 3, `density.clearings` 0, `groves.mix` 0, `scale` `{range: [1, 1]}`,
+   `heightAt` none (`y` 0) (§3).
+7. **A place is `{x, y, z, yaw, scale, species, age}`** — the comment of §3 leaves out `y`, its bullet names
+   it —; it fits `SpriteField#plant()` and `ImpostorField#plant()` as it is (§3).
+8. **The still of §7 is drawn on a 2D canvas** by a renderer-free browser test — two panels, the same 10 000
+   trees placed by `Math.random()` and by `Scatter`, a dot per tree coloured by species — and written to
+   `docs/images/scatter/forest-still.png` only when the run sets `TWOPOINT5D_WRITE_STILLS=1`; a plain run
+   asserts and writes nothing (§7).
+9. **`spacingAt(x, z)` is public**: the spacing at a point, for the page's `isFree` and checks of its own
+   (§3).
+10. **A `density.fn` beside a missing `scale` still has its `clearings` and `octaves` validated** (§5).
+11. **`heightAt`'s answer must be a finite number**: one that is not throws
+    `Scatter: heightAt must answer a finite number, got …` (§3, §5).
+12. **`ScatterJob#step()` refuses a deadline that is `NaN` or no number** — ±`Infinity` are allowed, and
+    `Infinity` finishes the job —, and a job whose step threw refuses every later step
+    (`ScatterJob#step(): the job threw in an earlier step and cannot go on — start a new squareJob()`) (§3, §5).
+13. **Without `groves`, `groveAt()` draws its species by the hash of the unit square of the point**, while a
+    place draws by the hash of its grid cell — so without groves `groveAt().species` does not predict the
+    species of a place there (§3).
 
 ## 1. Goal
 

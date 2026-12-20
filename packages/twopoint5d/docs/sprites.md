@@ -3937,6 +3937,251 @@ What is refused, and when:
 - **Long shadows.** A shadow longer than two heights of its object — a sun lower than about 27° — can
   leave the sphere its chunk is culled against, and vanish at the edge of the view before its object.
 
+## Natural scattering: `Scatter`
+
+`Scatter` answers the places of a forest — groves, thickets and clearings — the same wherever you ask,
+for `plant()` and for every square of an endless field. A scatter by `Math.random()` looks like a tree
+nursery: the same density everywhere, every species mixed with every other. A `Scatter` reads values
+over the ground at each point — a density, the groves, a spacing — and never a list of what it placed,
+so the same seed answers the same places for the same ground on every machine, whichever rectangle
+asks. It imports nothing of three.js and nothing of the DOM, so it runs in a worker as well as on the
+page.
+
+### A forest that grows in groves
+
+Oaks, firs and birches over a square of 600 units, each species in groves of its own, thickets and
+clearings between them, the old trees large in the middle of a grove and the young ones small at its
+rim, planted into an `ImpostorField` species by species:
+
+```ts check
+import {bakeImpostor, ImpostorField, Scatter} from '@spearwolf/twopoint5d';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {Color, HemisphereLight, PerspectiveCamera, Scene, WebGPURenderer} from 'three/webgpu';
+
+const renderer = new WebGPURenderer({canvas: document.querySelector('canvas')!, antialias: true});
+await renderer.init();
+const scene = new Scene();
+scene.background = new Color('#cfe0e8');
+scene.add(new HemisphereLight('#fff6e0', '#4a5a3a', 2));
+const camera = new PerspectiveCamera(50, 16 / 9, 0.5, 1500);
+
+const trees = new Scatter({
+  seed: 7,
+  density: {scale: 180, octaves: 3, clearings: 0.3}, // a feature of the noise about 180 units across; below 0.3 a clearing
+  groves: {size: 60, mix: 8, species: {oak: 3, fir: 2, birch: 1}}, // groves about 60 units across, one species each by weight
+  spacing: [3, 9], // the least distance between two trees where it is densest, and where it is sparsest
+  scale: {range: [0.7, 1.3], byAge: true}, // large in the middle of a grove, small at its rim
+});
+
+// a species of the field per species of the scatter: the model and a sheet baked from it
+const models = await new GLTFLoader().loadAsync('/assets/forest.glb');
+const forest = new ImpostorField({chunkSize: 100, nearLimit: 150});
+scene.add(forest);
+const names = ['oak', 'fir', 'birch'];
+for (const name of names) {
+  const model = models.scene.getObjectByName(name)!;
+  forest.addSpecies(name, {sheet: await bakeImpostor(renderer, model), parts: model});
+}
+
+// the places of a square of 600 units: each goes to plant() as it is, with its yaw and its scale
+const places = trees.placesWithin(-300, -300, 300, 300);
+for (const name of names) forest.plant(name, places.filter((place) => place.species === name));
+
+renderer.setAnimationLoop((now) => {
+  const angle = now * 0.00005;
+  camera.position.set(Math.sin(angle) * 250, 20, Math.cos(angle) * 250);
+  camera.lookAt(0, 0, 0);
+  forest.update(camera, renderer);
+  renderer.render(scene, camera);
+});
+```
+
+<!-- still: images/scatter/forest-still.png (scatter-still.test.js) -->
+
+- **The density** is a value noise over the ground, 0 to 1, of `octaves` octaves and a feature about
+  `scale` units across. Below `clearings` it is 0 — a clearing —, above it rises from 0 again, so a
+  thicket thins out towards its rim instead of ending at a line. A candidate stands where a hash of its
+  own lies below the density. `densityAt(x, z)` reads it; without `density` it is 1 everywhere.
+- **The groves** are the cells of a Voronoi diagram over jittered seed points about `size` apart, each
+  of one species of `groves.species`, drawn by weight from the hash of its cell. Within `mix` units of
+  the border of two groves a place may take the species of the neighbour — half of the places on the
+  border, none at `mix` —, so groves meet in a mixed band instead of a line. The **age** of a place is 1
+  at the seed point of its grove and 0 on its border. `groveAt(x, z)` answers `{species, age}`.
+- **The spacing** is the least distance between two places: `spacing[0]` where the density is 1,
+  `spacing[1]` where it is 0, linear between — close in a thicket, single trees at its rim. Of two
+  candidates closer than the larger of their two spacings, the one of higher priority, a hash of its
+  cell, stands: no two places lie closer than the spacing at either. `spacingAt(x, z)` reads it.
+- **A place** is `{x, y, z, yaw, scale, species, age}`: `y` is `heightAt(x, z)`, 0 without it; `yaw`
+  lies from 0 to 2π; `scale` within `scale.range`, three quarters by age and a quarter by hash where
+  `byAge` is set, by hash alone otherwise. It goes to `SpriteField#plant()` and `ImpostorField#plant()`
+  as it is.
+- **Without groves** `species` beside them draws a species by weight at each place, and every age is
+  0. `groveAt()` then draws by the hash of the unit square the point lies in, while a place draws by the
+  hash of its grid cell: without groves `groveAt().species` does not predict the species of a place
+  there.
+- **`placesWithin(x0, z0, x1, z1)`** answers the places with `x0 ≤ x < x1` and `z0 ≤ z < z1`, ordered by
+  their grid cell — row by row in z, along a row in x. The same rectangle answers the same list, and
+  two rectangles side by side answer the places of their union, to the last bit.
+
+### Squares, steps and a free spot
+
+- **`placesOfSquare(col, row, size)`** is `placesWithin()` of the square `col`, `row` of a grid of
+  `size`, from `col · size` to `(col + 1) · size` on both axes. A square answered on its own fits its
+  neighbours, so a field planted square by square as the camera comes shows no seam.
+- **`squareJob(col, row, size)`** is the same work in steps, for a square whose places cost more than a
+  frame — a grass at a spacing below 1 tests tens of thousands of candidates in a square of 120 units.
+  `job.step(deadline)` works grid row by grid row, reads `performance.now()` after each and returns once
+  a read is at or past `deadline`, so it works past its deadline by one row at most; it works at least
+  one row per call and answers `true` when the job is done. `job.places` holds the places then — those
+  of `placesOfSquare()`, bit for bit — and an empty list before; `job.done` tells which. A job comes
+  from `squareJob()` alone.
+- **Off the main thread.** A page that wants the work out of its frames altogether builds its `Scatter`
+  in a worker and posts the places back: a place is a plain object of numbers and a string.
+
+The squares around the camera, four milliseconds of every frame for the scatter, each square planted
+in the frame its job is done:
+
+```ts check
+import type {ImpostorField, Scatter, ScatterJob, ScatterPlace} from '@spearwolf/twopoint5d';
+
+// the scatter and the field of the forest above
+declare const trees: Scatter;
+declare const forest: ImpostorField;
+
+const SQUARE = 120;
+const BUDGET = 4; // milliseconds of every frame
+
+// five by five squares around the origin, worked one after another
+const pending: ScatterJob[] = [];
+for (let row = -2; row <= 2; row++) {
+  for (let col = -2; col <= 2; col++) pending.push(trees.squareJob(col, row, SQUARE));
+}
+
+function plantSquare(places: readonly ScatterPlace[]) {
+  for (const name of ['oak', 'fir', 'birch']) forest.plant(name, places.filter((place) => place.species === name));
+}
+
+// called once per frame from the frame loop, before forest.update()
+export function scatterSome() {
+  const deadline = performance.now() + BUDGET;
+  while (pending.length > 0 && performance.now() < deadline) {
+    const job = pending[0]!;
+    if (!job.step(deadline)) break; // the budget is spent: on with this job in the next frame
+    plantSquare(job.places);
+    pending.shift();
+  }
+}
+```
+
+**`findPlace(x, z, radius, isFree)`** answers a place within `radius` of `(x, z)` where the density
+lets one stand and `isFree(x, z, spacing)` agrees, or `undefined`: a tree moved to a free spot, a new
+one planted by hand. It tries the candidates of the grid around the point, nearest first, a tie by cell
+— z, then x —, so the same call answers the same place, and builds the place as `placesWithin()` builds
+it. It does not thin: what stands already is for `isFree` to judge, and `spacing` is the spacing at the
+candidate, what `spacingAt()` answers there. A field's `forEachWithin()` asks the field:
+
+```ts check
+import type {ImpostorField, Scatter} from '@spearwolf/twopoint5d';
+
+// the scatter and the field of the forest above
+declare const trees: Scatter;
+declare const forest: ImpostorField;
+
+// a tree planted by hand within 10 units of a click, where no tree stands within the spacing there
+export function plantNear(x: number, z: number) {
+  const place = trees.findPlace(x, z, 10, (px, pz, spacing) => {
+    let free = true;
+    forest.forEachWithin(px, pz, spacing, () => {
+      free = false;
+    });
+    return free;
+  });
+  if (place !== undefined) forest.plant(place.species, [place]); // the species of the grove there
+  return place;
+}
+```
+
+### The options of a scatter and what is refused
+
+`new Scatter(options)`:
+
+| option | | default |
+| --- | --- | --- |
+| `seed` | a whole number: the same seed over the same ground answers the same places; required | — |
+| `spacing` | `[densest, sparsest]`, the least distance between two places where the density is 1 and where it is 0; required | — |
+| `density.scale` | the size of a feature of the noise, in units of the ground; required unless `fn` is given | — |
+| `density.octaves` | the octaves of the noise | 3 |
+| `density.clearings` | from 0 to 1: below it the density is 0, above it rises from 0 | 0 |
+| `density.fn` | `(x, z, density) => density`, gets the density — 1 without `scale` — and answers the one that counts, from 0 to 1 | — |
+| `groves.size` | how far apart the middles of two groves lie, about; required with `groves` | — |
+| `groves.mix` | the width of the mixed band at the border of two groves | 0 |
+| `groves.species` | `{name: weight}`: one species per grove, drawn by weight | — |
+| `species` | `{name: weight}`: a species per place, drawn by weight, where there are no groves | — |
+| `scale.range` | `[smallest, largest]`, the scale of a place | `[1, 1]` |
+| `scale.byAge` | the old trees of a grove large, the young ones small; needs `groves` | `false` |
+| `heightAt` | `(x, z) => y`, the `y` of a place | `y` 0 |
+
+The species stand in exactly one place: in `groves.species` or in `species`. Without `density` the ground
+is even, without `groves` there is one mix of species everywhere — a plain scatter with a least distance.
+
+What is refused, and when:
+
+- `new Scatter()`: options that are no object, a `spacing` that is not two numbers, a `density`,
+  `groves` or `scale` that is no object, a `density` with neither `scale` nor `fn`, a `density.fn` or a
+  `heightAt` that is no function, weights that are no object, species in `groves.species` and in
+  `species` or in neither, and `scale.byAge` without groves, with a `TypeError`; with a `RangeError` a
+  `seed` that is no whole number, a value of `spacing` or `scale.range` that is no finite number above 0
+  or a first one larger than the second, a `density.scale` or `groves.size` that is no finite number
+  above 0, a `groves.mix` that is no finite number of 0 or more, `octaves` that are no whole number of 1
+  or more, `clearings` outside 0 to 1, a weight that is no finite number above 0, and weights that name
+  no species. `octaves` and `clearings` are checked beside a `density.fn` without `scale` as well.
+- `placesWithin()`: a coordinate that is no finite number and a rectangle whose end lies before its
+  start, with a `RangeError`. A rectangle of no width answers an empty list.
+- `placesOfSquare()` and `squareJob()`: a `col` or a `row` that is no whole number and a `size` that is
+  no finite number above 0, with a `RangeError`.
+- `findPlace()`: an `x` or a `z` that is no finite number and a `radius` that is no finite number above
+  0, with a `RangeError`; an `isFree` that is no function, with a `TypeError`.
+- `ScatterJob#step()`: a `deadline` that is no number or `NaN`, with a `TypeError` — `Infinity` finishes
+  the job in one call —; and every step after one that threw, with an `Error`:
+  `ScatterJob#step(): the job threw in an earlier step and cannot go on — start a new squareJob()`.
+- **What the page's own functions answer**, nothing clamped: a `density.fn` answer that is no number from
+  0 to 1 throws `Scatter: density.fn must answer a number from 0 to 1, got …` out of every call that reads
+  the density, and a `heightAt` answer that is no finite number `Scatter: heightAt must answer a finite
+  number, got …` out of every call that builds a place, both `RangeError`s.
+
+### What a scatter does not do
+
+- **A count of places, a boundary of the area.** A forest has a density, not a number: a page that wants
+  a disc or a count masks the density through `density.fn`, or takes what a rectangle answers.
+- **Paths, rivers, roads.** There is no vocabulary of shapes: a page multiplies a mask of its own into the
+  density through `density.fn`.
+- **Slopes and altitude.** The ground is flat: a terrain folds its slope into `density.fn` and its height
+  into `heightAt`.
+
+`density.fn` is read at a point and nowhere else, so a function of `x`, `z` and the density alone keeps
+the squares seamless. A wood within a disc of 200 units that thins out over its last 40, a path 6 units
+wide through it:
+
+```ts check
+import {Scatter} from '@spearwolf/twopoint5d';
+
+const wood = new Scatter({
+  seed: 3,
+  density: {
+    scale: 120,
+    fn: (x, z, density) => {
+      const rim = Math.min(1, Math.max(0, (200 - Math.hypot(x, z)) / 40)); // 1 inside 160, 0 beyond 200
+      const path = Math.abs(z) < 3 ? 0 : 1; // the path along z = 0
+      return density * rim * path;
+    },
+  },
+  species: {pine: 1},
+  spacing: [4, 10],
+});
+
+const places = wood.placesWithin(-200, -200, 200, 200);
+```
+
 ## Presets
 
 Two kinds ship ready-made, with the layout, the names and the start values of the textured and the

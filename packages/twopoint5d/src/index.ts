@@ -13,3 +13,4 @@ export * from './particles/public-api.js';
 export * from './picking/public-api.js';
 export * from './meshes/public-api.js';
 export * from './fields/public-api.js';
+export * from './scatter/public-api.js';

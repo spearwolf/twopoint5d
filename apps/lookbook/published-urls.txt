@@ -55,6 +55,7 @@
 /atlas/sprites/impostor-field/
 /atlas/sprites/impostors/
 /atlas/sprites/particles/
+/atlas/sprites/scatter/
 /atlas/sprites/segments/
 /atlas/sprites/shadows-and-reflections/
 /atlas/sprites/sprite-field/
