@@ -25,6 +25,7 @@ import {
   makeContainer,
   readsTopDown,
   renderToPixels,
+  spawnInstance,
   spawnSprite,
 } from './helpers/fixtures.js';
 
@@ -35,6 +36,7 @@ const PIXELS_PER_UNIT = 16;
 const CENTER = TARGET_SIZE / 2;
 const AREA = 32 * 64;
 const LEFT_EDGE = 48;
+const RIGHT_EDGE = 79;
 const BANDS = 8;
 const HEIGHT = 4;
 const FOOT_Y = -2;
@@ -46,19 +48,6 @@ const Sprite = defineSprite({
   base: gridBase({columns: 1, rows: BANDS}),
   features: [InstancePosition, FlatPlacement, QuadSize, TextureColor, Glitch],
 });
-
-/**
- * A new instance of `meshes`. Fails the test where the pool is full and hands out none.
- *
- * @template {object} T
- * @param {{createInstance(): T | undefined}} meshes
- * @returns {T}
- */
-function spawnInstance(meshes) {
-  const instance = meshes.createInstance();
-  assert.exists(instance, 'an instance of meshes with room left');
-  return instance;
-}
 
 /** An orthographic camera on the XY plane, looking along -z: a world point `(x, y)` lands `(x, y)` units from the centre. */
 function makeFrontCamera() {
@@ -189,29 +178,42 @@ describe('Glitch — a sprite and a model of one object glitch alike', function 
     const {differing, union} = coverageDiff(model, sprite);
     expect(differing / union, `the pixels only one of the two lights, ${differing} of ${union}`).to.be.at.most(0.03);
 
-    /** The first lit column of the pixel row `fromTop` pixels below the top of the picture, or -1. */
-    const firstLit = (/** @type {Uint8Array} */ pixels, /** @type {number} */ fromTop) => {
+    /** The first and the last lit column of the pixel row `fromTop` pixels below the top of the picture, -1 for none. */
+    const litColumns = (/** @type {Uint8Array} */ pixels, /** @type {number} */ fromTop) => {
       const row = topDown ? fromTop : TARGET_SIZE - 1 - fromTop;
+      let first = -1;
+      let last = -1;
       for (let x = 0; x < TARGET_SIZE; x++) {
-        if (isLitAt(pixels, (row * TARGET_SIZE + x) * 4)) return x;
+        if (!isLitAt(pixels, (row * TARGET_SIZE + x) * 4)) continue;
+        if (first < 0) first = x;
+        last = x;
       }
-      return -1;
+      return {first, last};
     };
     /** @type {string[]} */
     const apart = [];
+    // off column 48 by a slip or by dropped leading blocks, which lie on a grid of 8 pixels from the foot
+    /** @type {number[]} */
+    const broken = [];
+    // a lit pixel outside the columns 48 … 79 of the whole object: only a slip puts one there
     /** @type {number[]} */
     const slipped = [];
     for (let band = 0; band < BANDS; band++) {
       // the middle of the band, a quarter of a unit above its bottom border
       const y = FOOT_Y + ((band + 0.5) * HEIGHT) / BANDS;
       const fromTop = Math.floor(CENTER - y * PIXELS_PER_UNIT);
-      const modelColumn = firstLit(model, fromTop);
-      const spriteColumn = firstLit(sprite, fromTop);
-      if (modelColumn < 0 || spriteColumn < 0) continue;
+      const modelRow = litColumns(model, fromTop);
+      const spriteRow = litColumns(sprite, fromTop);
+      if (modelRow.first < 0 || spriteRow.first < 0) continue;
+      const modelColumn = modelRow.first;
+      const spriteColumn = spriteRow.first;
       if (Math.abs(modelColumn - spriteColumn) > 1) apart.push(`band ${band}: model ${modelColumn}, sprite ${spriteColumn}`);
-      if (Math.abs(modelColumn - LEFT_EDGE) >= 2 && Math.abs(spriteColumn - LEFT_EDGE) >= 2) slipped.push(band);
+      if (Math.abs(modelColumn - LEFT_EDGE) >= 2 && Math.abs(spriteColumn - LEFT_EDGE) >= 2) broken.push(band);
+      const outside = (/** @type {{first: number, last: number}} */ lit) => lit.first < LEFT_EDGE || lit.last > RIGHT_EDGE;
+      if (outside(modelRow) && outside(spriteRow)) slipped.push(band);
     }
     expect(apart, 'the bands whose first lit column differs by more than a pixel').to.deep.equal([]);
-    expect(slipped.length, `the bands off the unglitched column ${LEFT_EDGE} in both, ${slipped}`).to.be.at.least(3);
+    expect(broken.length, `the bands off the unglitched column ${LEFT_EDGE} in both, ${broken}`).to.be.at.least(3);
+    expect(slipped.length, `the bands lit beyond the whole object in both, ${slipped}`).to.be.at.least(1);
   });
 });

@@ -457,6 +457,19 @@ export function spawnVO(pool) {
 }
 
 /**
+ * A new instance of `meshes`. Fails the test where the pool is full and hands out none.
+ *
+ * @template {object} T
+ * @param {{createInstance(): T | undefined}} meshes
+ * @returns {T}
+ */
+export function spawnInstance(meshes) {
+  const instance = meshes.createInstance();
+  assert.exists(instance, 'an instance of meshes with room left');
+  return instance;
+}
+
+/**
  * A new sprite of `sprites`. Fails the test where the mesh is full and hands out none.
  *
  * @template T

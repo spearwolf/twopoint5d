@@ -46,6 +46,7 @@ import {
   readsTopDown,
   renderToPixels,
   rgbAt,
+  spawnInstance,
   spawnSprite,
 } from './helpers/fixtures.js';
 
@@ -70,19 +71,6 @@ const SwayingSpriteKind = defineSprite({
   base: QuadBase,
   features: [InstancePosition, FlatPlacement, QuadSize, TextureColor, wave({weight: 'height'})],
 });
-
-/**
- * A new instance of `meshes`. Fails the test where the pool is full and hands out none.
- *
- * @template {object} T
- * @param {{createInstance(): T | undefined}} meshes
- * @returns {T}
- */
-function spawnInstance(meshes) {
-  const instance = meshes.createInstance();
-  assert.exists(instance, 'an instance of meshes with room left');
-  return instance;
-}
 
 describe('meshes — the sprite features on models', function () {
   /** @type {Display} */

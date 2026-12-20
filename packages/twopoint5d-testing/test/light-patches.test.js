@@ -34,6 +34,7 @@ import {
   makeContainer,
   renderToPixels,
   rgbAt,
+  spawnInstance,
   spawnSprite,
   valueAt,
 } from './helpers/fixtures.js';
@@ -54,19 +55,6 @@ const Ground = defineSprite({
   features: [InstancePosition, GroundPlacement, QuadSize, TextureColor, LightPatches],
 });
 const Model = defineMeshKind({features: [InstancePosition, LightPatches]});
-
-/**
- * A new instance of `meshes`. Fails the test where the pool is full and hands out none.
- *
- * @template {object} T
- * @param {{createInstance(): T | undefined}} meshes
- * @returns {T}
- */
-function spawnInstance(meshes) {
-  const instance = meshes.createInstance();
-  assert.exists(instance, 'an instance of meshes with room left');
-  return instance;
-}
 
 /** An orthographic camera above the XZ ground, looking down: a world point `(x, y, z)` lands at `(x, -z)` of the view. */
 function makeTopCamera() {
