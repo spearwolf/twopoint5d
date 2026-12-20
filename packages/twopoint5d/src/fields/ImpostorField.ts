@@ -679,7 +679,9 @@ export class ImpostorField<
     options: PlantFromOptions = {},
   ): Promise<ImpostorFieldHandle<Api>[]> {
     if (!isRecord(options as unknown)) {
-      throw new TypeError(`${PLANT_FROM}: the options must be an object {species, straighten}, got ${describeValue(options)}`);
+      throw new TypeError(
+        `${PLANT_FROM}: the options must be an object {species, straighten, bake}, got ${describeValue(options)}`,
+      );
     }
     const {species, straighten, bake} = options;
     if (species !== undefined && typeof species !== 'string') {

@@ -521,10 +521,14 @@ describe('ImpostorField#plantFrom() adds a species and bakes it', () => {
     oaks.name = 'oaks';
     oaks.setMatrixAt(0, copy(0, 0, 0));
     const parent = new Group().add(oaks);
-    await expect(bakeInto(field as never, oaks)).rejects.toThrow(/material/i);
+    await expect(bakeInto(field as never, oaks)).rejects.toThrow(
+      /^FeatureMeshes: part 0 must have a three\.js Material, got \[MeshBasicNodeMaterial, MeshBasicNodeMaterial\]/,
+    );
     expect(sheetDispose).toHaveBeenCalledTimes(1);
     expect(() => field.species('oaks')).toThrow();
     expect(oaks.parent).toBe(parent);
+    expect(countOf(field as never)).toBe(0);
+    expect(tiltedMeshesOf(field)).toHaveLength(0);
   });
 
   test('a field disposed during the bake answers [] and disposes the sheet', async () => {
