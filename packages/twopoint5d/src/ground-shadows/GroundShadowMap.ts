@@ -20,6 +20,7 @@ import {describeThreeValue} from '../utils/describeThreeValue.js';
 import {describeValue} from '../utils/describeValue.js';
 import {isPowerOf2} from '../utils/isPowerOf2.js';
 import {isRecord} from '../utils/isRecord.js';
+import {unfilledInternal} from '../utils/unfilledInternal.js';
 import {nearHalfFor, ShadeMap} from './ShadeMap.js';
 
 const NEW = 'new GroundShadowMap()';
@@ -79,6 +80,18 @@ export type GroundShadowRenderer = Pick<
 >;
 
 /**
+ * The bridge from `groundShade()` to the state of a map, filled by `GroundShadowMap`'s `static` block.
+ *
+ * @internal
+ */
+export const GroundShadowMapInternals: {
+  /** Whether `dispose()` has been called on the map. */
+  isDisposed(map: GroundShadowMap): boolean;
+} = {
+  isDisposed: unfilledInternal('GroundShadowMapInternals.isDisposed()'),
+};
+
+/**
  * The shadows on the ground — the plane y = 0 of the world — in three maps seen from straight above,
  * 1 in shadow and 0 in the sun: the near map around the camera, as wide as the camera is high and at
  * least `nearHalf`, with four samples a pixel; the middle map of `middleHalf` around the camera; the far
@@ -115,6 +128,10 @@ export class GroundShadowMap {
   readonly #matrix = new Matrix4();
   readonly #clearColor = new Color();
   #disposed = false;
+
+  static {
+    GroundShadowMapInternals.isDisposed = (map) => map.#disposed;
+  }
 
   /**
    * @throws a `TypeError` for options that are no object and an `endless` that is no boolean; a

@@ -1,7 +1,7 @@
-import {modelWorldMatrix, mul, vec2, vec4} from 'three/tsl';
+import {modelWorldMatrix, mul, vec4} from 'three/tsl';
 import {ColorOrder, defineFeature, type SpriteFeature} from '../sprites/SpriteFeature.js';
 import {describeValue} from '../utils/describeValue.js';
-import {GroundShadowMap} from './GroundShadowMap.js';
+import {GroundShadowMap, GroundShadowMapInternals} from './GroundShadowMap.js';
 
 // one feature per map, as wave() keeps its features per set of options
 const features = new WeakMap<GroundShadowMap, SpriteFeature>();
@@ -25,13 +25,9 @@ export function groundShade(map: GroundShadowMap): SpriteFeature {
   if (!(map instanceof GroundShadowMap)) {
     throw new TypeError(`groundShade: the map must be a GroundShadowMap, got ${describeValue(map)}`);
   }
+  if (GroundShadowMapInternals.isDisposed(map)) throw new Error('groundShade: the map is disposed');
   const known = features.get(map);
   if (known !== undefined) return known;
-  try {
-    map.shadeAt(vec2(0, 0));
-  } catch {
-    throw new Error('groundShade: the map is disposed');
-  }
   const feature = defineFeature({
     name: 'groundShade',
     requires: ['instancePosition'],

@@ -64,4 +64,11 @@ describe('groundShade', () => {
     map.dispose();
     expect(() => groundShade(map)).toThrow(new Error('groundShade: the map is disposed'));
   });
+
+  it('refuses a map disposed after its feature was built', () => {
+    const map = make();
+    groundShade(map);
+    map.dispose();
+    expect(() => groundShade(map)).toThrow(new Error('groundShade: the map is disposed'));
+  });
 });
