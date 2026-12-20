@@ -11,6 +11,7 @@ const SCALE_SPREAD = 0.005;
 
 const MIN_UP_Y = Math.cos((TILT_DEGREES * Math.PI) / 180);
 const TWO_PI = 2 * Math.PI;
+const IDENTITY = new Matrix4();
 
 /** The copies of one object of a scene: the parts of one copy and the world matrix of each copy. @internal */
 export interface FieldCopies {
@@ -95,8 +96,6 @@ export function copiesOf(object: unknown, where: string): FieldCopies {
   return {name: object.name, parts, matrices};
 }
 
-const IDENTITY = new Matrix4();
-
 /** One copy's matrix in the local space of a field, taken apart by the tilt rule. @internal */
 export interface CopyPlace {
   readonly x: number;
@@ -121,20 +120,16 @@ const axes = new Vector3();
  * @internal
  */
 export function placeOfCopy(matrix: Matrix4): CopyPlace {
-  // decompose() answers a singular matrix with scale 1, so a copy scaled to 0 is read off the elements
-  const e = matrix.elements;
-  if (
-    e[0] === 0 &&
-    e[1] === 0 &&
-    e[2] === 0 &&
-    e[4] === 0 &&
-    e[5] === 0 &&
-    e[6] === 0 &&
-    e[8] === 0 &&
-    e[9] === 0 &&
-    e[10] === 0
-  ) {
-    return {x: e[12], y: e[13], z: e[14], yaw: 0, scale: 0, tilted: false};
+  // decompose() answers a singular matrix with scale 1 and a turn of nothing, so a copy squashed
+  // flat on an axis is read off the columns: tilted unless all three are 0, its yaw from the X
+  // column (turned about +Y it is (cos, 0, −sin)), else from the Z column ((sin, 0, cos))
+  const e = matrix.elements as unknown as number[];
+  const lx = Math.hypot(e[0] as number, e[1] as number, e[2] as number);
+  const ly = Math.hypot(e[4] as number, e[5] as number, e[6] as number);
+  const lz = Math.hypot(e[8] as number, e[9] as number, e[10] as number);
+  if (lx === 0 || ly === 0 || lz === 0) {
+    const yaw = lx > 0 ? Math.atan2(-(e[2] as number), e[0] as number) : lz > 0 ? Math.atan2(e[8] as number, e[10] as number) : 0;
+    return {x: e[12] as number, y: e[13] as number, z: e[14] as number, yaw, scale: (lx + ly + lz) / 3, tilted: lx + ly + lz > 0};
   }
   matrix.decompose(position, quaternion, axes);
   const {x, y, z} = position;

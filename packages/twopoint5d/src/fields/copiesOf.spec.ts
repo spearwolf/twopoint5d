@@ -70,6 +70,23 @@ describe('placeOfCopy', () => {
     expect(place.yaw).toBeCloseTo(0.8, 6);
   });
 
+  test('a copy squashed to 0 on one axis is tilted, its yaw and scale read off the columns', () => {
+    const place = placeOfCopy(matrix(aboutY(1), [1, 0, 1]));
+    expect(place.tilted).toBe(true);
+    expect(place.scale).toBeCloseTo(2 / 3, 6);
+    expect(place.yaw).toBeCloseTo(1, 6);
+  });
+
+  test('a copy squashed to 0 on two axes is tilted', () => {
+    const onlyZ = placeOfCopy(matrix(aboutY(1), [0, 0, 2]));
+    expect(onlyZ).toMatchObject({tilted: true});
+    expect(onlyZ.scale).toBeCloseTo(2 / 3, 6);
+    expect(onlyZ.yaw).toBeCloseTo(1, 6);
+    const onlyX = placeOfCopy(matrix(aboutY(-2), [3, 0, 0]));
+    expect(onlyX.yaw).toBeCloseTo(-2, 6);
+    expect(onlyX.scale).toBeCloseTo(1, 6);
+  });
+
   test('a copy scaled to 0 stands straight at scale 0', () => {
     const place = placeOfCopy(matrix(aboutY(1), [0, 0, 0], [1, 2, 3]));
     expect(place).toMatchObject({x: 1, y: 2, z: 3, scale: 0, yaw: 0, tilted: false});
