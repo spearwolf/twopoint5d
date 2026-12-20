@@ -1,0 +1,161 @@
+import {float, uniform, vec2, vec3} from 'three/tsl';
+import type {Node} from 'three/webgpu';
+import {describe, expect, test} from 'vitest';
+
+import {evaluateNode} from '../../testing/spriteGraph.js';
+import {lightPatchesAt} from './LightPatches.js';
+
+interface Values {
+  lightPatchesScale: number;
+  lightPatchesShade: number;
+  lightPatchesSpeed: number;
+  windDirection: [number, number];
+  time: number;
+}
+
+const DEFAULTS: Values = {lightPatchesScale: 30, lightPatchesShade: 0.65, lightPatchesSpeed: 2, windDirection: [1, 0], time: 0};
+
+const uniformsOf = (values: Partial<Values> = {}): Record<string, Node> => {
+  const v = {...DEFAULTS, ...values};
+  return {
+    lightPatchesScale: float(v.lightPatchesScale),
+    lightPatchesShade: float(v.lightPatchesShade),
+    lightPatchesSpeed: float(v.lightPatchesSpeed),
+    windDirection: vec2(...v.windDirection),
+    time: float(v.time),
+  };
+};
+
+const light = (x: number, y: number, z: number, values: Partial<Values> = {}): number =>
+  evaluateNode(lightPatchesAt(vec3(x, y, z), uniformsOf(values))) as number;
+
+// 100 × 100 points over 10 · scale
+const lattice = (scale = 30): [number, number][] => {
+  const step = scale / 10;
+  return Array.from({length: 10_000}, (_, i) => [(i % 100) * step, Math.floor(i / 100) * step]);
+};
+const line = (scale = 30): [number, number][] =>
+  lattice(scale)
+    .slice(0, 100)
+    .map(([x], i) => [x!, i * (scale / 10) * 1.3]);
+
+describe('lightPatchesAt()', () => {
+  test('answers 1 everywhere at lightPatchesShade 1', () => {
+    for (const [x, z] of lattice()) expect(light(x, 0, z, {lightPatchesShade: 1})).toBeCloseTo(1, 9);
+  });
+
+  test('answers between lightPatchesShade and 1, and reaches both', () => {
+    const values = lattice().map(([x, z]) => light(x, 0, z));
+    for (const value of values) {
+      expect(value).toBeGreaterThanOrEqual(0.65 - 1e-9);
+      expect(value).toBeLessThanOrEqual(1 + 1e-9);
+    }
+    expect(values.filter((value) => Math.abs(value - 0.65) < 1e-6).length).toBeGreaterThanOrEqual(500);
+    expect(values.filter((value) => Math.abs(value - 1) < 1e-6).length).toBeGreaterThanOrEqual(500);
+  });
+
+  test('is smooth', () => {
+    for (const [x, z] of lattice().slice(0, 1000)) {
+      expect(Math.abs(light(x, 0, z) - light(x + 0.03, 0, z))).toBeLessThan(0.01);
+    }
+  });
+
+  test('ignores the height', () => {
+    for (const [x, z] of line()) expect(light(x, -3, z)).toBe(light(x, 40, z));
+  });
+
+  test('drifts along windDirection by lightPatchesSpeed · time', () => {
+    for (const [x, z] of line()) {
+      expect(light(x, 0, z, {windDirection: [0.6, 0.8], time: 7.5})).toBeCloseTo(
+        light(x - 0.6 * 15, 0, z - 0.8 * 15, {windDirection: [0.6, 0.8], time: 0}),
+        9,
+      );
+    }
+  });
+
+  test('normalizes windDirection', () => {
+    for (const [x, z] of line())
+      expect(light(x, 0, z, {windDirection: [3, 0], time: 4})).toBeCloseTo(light(x, 0, z, {time: 4}), 9);
+  });
+
+  test('a zero windDirection holds the patches still', () => {
+    for (const [x, z] of line()) {
+      expect(light(x, 0, z, {windDirection: [0, 0], time: 1000})).toBe(light(x, 0, z, {windDirection: [0, 0], time: 0}));
+    }
+  });
+
+  test('lightPatchesScale stretches the patches', () => {
+    for (const [x, z] of line()) expect(light(2 * x, 0, 2 * z, {lightPatchesScale: 60})).toBeCloseTo(light(x, 0, z), 9);
+  });
+
+  test('a lightPatchesScale of 0 answers a finite light', () => {
+    for (const scale of [0, -5]) {
+      for (const [x, z] of line().slice(0, 20)) {
+        const value = light(x, 0, z, {lightPatchesScale: scale});
+        expect(Number.isFinite(value)).toBe(true);
+        expect(value).toBeGreaterThanOrEqual(0.65 - 1e-9);
+        expect(value).toBeLessThanOrEqual(1 + 1e-9);
+      }
+    }
+  });
+
+  test('stays within lightPatchesShade and 1 far from the origin and after hours', () => {
+    const near = [
+      [10_000, -7_500],
+      ...line()
+        .slice(0, 20)
+        .map(([x, z]) => [10_000 + x!, -7_500 + z!]),
+    ] as [number, number][];
+    for (const [x, z] of near) {
+      for (const time of [0, 36_000]) {
+        const value = light(x, 0, z, {time});
+        expect(value).toBeGreaterThanOrEqual(0.65 - 1e-9);
+        expect(value).toBeLessThanOrEqual(1 + 1e-9);
+      }
+    }
+  });
+
+  test('answers fixed values for fixed inputs', () => {
+    const rows: [number, number, number, number][] = [
+      [17.5, -9, 0, 0.9871199609265472],
+      [60, 0, 10, 0.7106434956267429],
+      [62, 3, 10, 0.6994503377794122],
+      [58, 2, 8, 0.6790173728687431],
+      [3, 4, 0, 1],
+      [-22, 61, 3.5, 0.65],
+    ];
+    for (const [x, z, time, expected] of rows) expect(light(x, 0, z, {time})).toBeCloseTo(expected, 12);
+  });
+
+  test('refuses a position that is no node', () => {
+    expect(() => lightPatchesAt([1, 2, 3] as never, uniformsOf())).toThrow(
+      new TypeError('lightPatchesAt: position must be a node of three/tsl, got [1, 2, 3]'),
+    );
+  });
+
+  test.each([[undefined], [null], [5]])('refuses uniforms that are no object: %s', (value) => {
+    expect(() => lightPatchesAt(vec3(0, 0, 0), value as never)).toThrow(TypeError);
+    expect(() => lightPatchesAt(vec3(0, 0, 0), value as never)).toThrow(
+      new RegExp(`^lightPatchesAt: uniforms must be an object of nodes by name.*got ${String(value)}$`),
+    );
+  });
+
+  test.each(['lightPatchesScale', 'lightPatchesShade', 'lightPatchesSpeed', 'windDirection', 'time'])(
+    'refuses a missing uniform, naming it: %s',
+    (name) => {
+      const message = `lightPatchesAt: uniforms holds no node "${name}" — hand in the uniforms of sprites or meshes with LightPatches, or a node of your own`;
+      const {[name]: _gone, ...rest} = uniformsOf();
+      expect(() => lightPatchesAt(vec3(0, 0, 0), rest)).toThrow(new TypeError(message));
+      expect(() => lightPatchesAt(vec3(0, 0, 0), {...rest, [name]: 0 as never})).toThrow(new TypeError(message));
+    },
+  );
+
+  test('reads a uniform node it is handed, so a later write reaches it', () => {
+    const time = uniform(0);
+    const node = lightPatchesAt(vec3(60, 0, 0), {...uniformsOf(), time});
+    const before = evaluateNode(node);
+    time.value = 10;
+    expect(evaluateNode(node)).toBe(light(60, 0, 0, {time: 10}));
+    expect(evaluateNode(node)).not.toBe(before);
+  });
+});
