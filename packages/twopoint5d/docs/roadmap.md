@@ -20,7 +20,7 @@ The order holds the dependencies: no demo waits on a part that is not built
 
 **2 — Natural scattering**
 
-- [ ] **`Scatter`** — thickets and clearings, groves, spacing and size by place, seamless across
+- [x] **`Scatter`** — thickets and clearings, groves, spacing and size by place, seamless across
   squares, `squareJob()`, `findPlace()` ([`natural-scatter.md`](proposals/natural-scatter.md) §7, phase A)
 - [ ] **Layers** — undergrowth that follows the trees: `under`, `avoid`, `around` (`natural-scatter.md`
   §7, phase B)

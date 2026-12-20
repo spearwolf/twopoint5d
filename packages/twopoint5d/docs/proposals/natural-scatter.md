@@ -5,7 +5,8 @@ Status: **phase A implemented** — see the guide part
 ["A forest that grows in groves"](../sprites.md#a-forest-that-grows-in-groves),
 ["Squares, steps and a free spot"](../sprites.md#squares-steps-and-a-free-spot) and
 ["The options of a scatter and what is refused"](../sprites.md#the-options-of-a-scatter-and-what-is-refused)
-in `docs/sprites.md`; held by the specs in `src/scatter/`. The still of 10 000 trees of §7 is open, and so is phase B.
+in `docs/sprites.md`; held by the specs in `src/scatter/` and, for the still of 10 000 trees of §7, by `scatter-still.test.js` in
+`twopoint5d-testing` (groves of 110 units in the still, so that a patch of its 20 × 20 grid holds one grove). Phase B is open.
 
 Where the build of phase A sharpened the first draft, each with the section it settles:
 
@@ -30,7 +31,9 @@ Where the build of phase A sharpened the first draft, each with the section it s
 8. **The still of §7 is drawn on a 2D canvas** by a renderer-free browser test — two panels, the same 10 000
    trees placed by `Math.random()` and by `Scatter`, a dot per tree coloured by species — and written to
    `docs/images/scatter/forest-still.png` only when the run sets `TWOPOINT5D_WRITE_STILLS=1`; a plain run
-   asserts and writes nothing (§7).
+   asserts and writes nothing (§7). The test asserts the figures the still shows: clearings in at least a tenth
+   of the patches of a 20 × 20 grid, groves where the main species holds above 0.8 of a patch's trees and the
+   `Math.random()` panel below 0.7.
 9. **`spacingAt(x, z)` is public**: the spacing at a point, for the page's `isFree` and checks of its own
    (§3).
 10. **A `density.fn` beside a missing `scale` still has its `clearings` and `octaves` validated** (§5).

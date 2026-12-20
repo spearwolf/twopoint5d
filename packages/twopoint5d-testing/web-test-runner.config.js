@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import {esbuildPlugin} from '@web/dev-server-esbuild';
 import {defaultReporter} from '@web/test-runner';
@@ -103,6 +104,7 @@ const RENDERER_FREE_FILES = [
   'test/pan-control-pointer-target.test.js',
   'test/pan-control-stylesheet-root.test.js',
   'test/pan-control-switch-off.test.js',
+  'test/scatter-still.test.js',
   'test/stylesheets.test.js',
   'test/texture-store-on.test.js',
 ];
@@ -178,6 +180,28 @@ function pageScreenshotPlugin() {
       const clip = /** @type {{clip?: {x: number, y: number, width: number, height: number}} | undefined} */ (payload)?.clip;
       const png = await launcher.getPage(session.id).screenshot({type: 'png', clip});
       return png.toString('base64');
+    },
+  };
+}
+
+const FOREST_STILL = path.resolve(import.meta.dirname, '../twopoint5d/docs/images/scatter/forest-still.png');
+
+/**
+ * The server command `write-forest-still`, which test/scatter-still.test.js sends with the PNG of
+ * its canvas in base64: it writes the guide's still of the forest, but only when the run sets
+ * `TWOPOINT5D_WRITE_STILLS=1` — a plain run and the gate write nothing. It answers whether it wrote.
+ *
+ * @returns {import('@web/test-runner').TestRunnerPlugin}
+ */
+function forestStillPlugin() {
+  return {
+    name: 'forest-still',
+    executeCommand({command, payload}) {
+      if (command !== 'write-forest-still') return undefined;
+      if (process.env.TWOPOINT5D_WRITE_STILLS !== '1') return false;
+      fs.mkdirSync(path.dirname(FOREST_STILL), {recursive: true});
+      fs.writeFileSync(FOREST_STILL, Buffer.from(/** @type {string} */ (payload), 'base64'));
+      return true;
     },
   };
 }
@@ -294,7 +318,7 @@ export default {
   // (`CI` is set by GitHub Actions) those blocks would only lengthen the log.
   reporters: [defaultReporter({reportTestResults: true, reportTestProgress: !process.env.CI}), skippedTestsReporter()],
   filterBrowserLogs: ({type, args}) => !(type === 'warn' && args[0] === WEBGL2_FALLBACK_WARNING),
-  plugins: [esbuildPlugin({target: 'auto'}), pageScreenshotPlugin()],
+  plugins: [esbuildPlugin({target: 'auto'}), pageScreenshotPlugin(), forestStillPlugin()],
   // Every test file that renders runs under all four launchers; the files of RENDERER_FREE_FILES
   // run under three. Which backend a browser would pick on its own depends on the machine —
   // headless Chromium has no WebGPU without a flag, headless Firefox has no adapter at all, and

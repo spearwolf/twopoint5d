@@ -3996,7 +3996,9 @@ renderer.setAnimationLoop((now) => {
 });
 ```
 
-<!-- still: images/scatter/forest-still.png (scatter-still.test.js) -->
+![The same square of ground with about 10 000 trees in two panels, a dot per tree coloured by species. Left, an
+even scatter by `Math.random()`: the three species mixed everywhere, no gap. Right, `Scatter` with groves and
+clearings: a species to a grove, thickets between bare patches of ground](images/scatter/forest-still.png)
 
 - **The density** is a value noise over the ground, 0 to 1, of `octaves` octaves and a feature about
   `scale` units across. Below `clearings` it is 0 — a clearing —, above it rises from 0 again, so a
