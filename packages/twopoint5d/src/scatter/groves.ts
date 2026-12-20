@@ -75,6 +75,16 @@ export function drawIndex(cumulative: readonly number[], unit: number): number {
   return index;
 }
 
+/** The index of the species of a grove cell, drawn by weight from the hash of the cell. */
+export function groveSpeciesIndex(
+  groves: {readonly cumulative: readonly number[]},
+  cellX: number,
+  cellZ: number,
+  seed: number,
+): number {
+  return drawIndex(groves.cumulative, hashUnit(cellX, cellZ, seed, SALT.groveSpecies));
+}
+
 /** The species of a grove cell, drawn by weight from the hash of the cell. */
 export function groveSpecies(
   groves: {readonly names: readonly string[]; readonly cumulative: readonly number[]},
@@ -82,5 +92,5 @@ export function groveSpecies(
   cellZ: number,
   seed: number,
 ): string {
-  return groves.names[drawIndex(groves.cumulative, hashUnit(cellX, cellZ, seed, SALT.groveSpecies))]!;
+  return groves.names[groveSpeciesIndex(groves, cellX, cellZ, seed)]!;
 }

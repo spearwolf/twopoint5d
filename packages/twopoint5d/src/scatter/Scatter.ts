@@ -23,15 +23,52 @@ export interface ScatterOptions {
    */
   density?: {scale?: number; octaves?: number; clearings?: number; fn?: (x: number, z: number, density: number) => number};
   /** Groves of about `size` units, each of one species by weight; `mix` is the width of the mixed band at a border. */
-  groves?: {size: number; mix?: number; species: Readonly<Record<string, number>>};
+  groves?: {size: number; mix?: number; species: Readonly<Record<string, number | ScatterSpecies>>};
   /** The species drawn by weight at each place, where there are no groves. */
-  species?: Readonly<Record<string, number>>;
+  species?: Readonly<Record<string, number | ScatterSpecies>>;
   /** The least distance between two places where the density is highest and where it is lowest. */
   spacing: readonly [number, number];
   /** The size of a place, larger with the age of its grove where `byAge` is set. */
   scale?: {range: readonly [number, number]; byAge?: boolean};
   /** The `y` of a place; 0 without it. */
   heightAt?: (x: number, z: number) => number;
+  /** The density of this scatter shaded by the density of another: its undergrowth. */
+  under?: ScatterUnder;
+  /** No place closer than `radius` to a place of another scatter. */
+  avoid?: ScatterAvoid;
+  /** `weight` more density where a place of another scatter lies from `from` to `to` away. */
+  around?: ScatterAround;
+}
+
+/** The density of the scatter times `1 − shade ·` the density of `scatter`; a `shade` below 0 thickens. */
+export interface ScatterUnder {
+  scatter: Scatter;
+  /** −1 … 1. */
+  shade: number;
+}
+
+export interface ScatterAvoid {
+  scatter: Scatter;
+  /** Positive and finite. */
+  radius: number;
+}
+
+export interface ScatterAround {
+  scatter: Scatter;
+  /** 0 or more. */
+  from: number;
+  /** Above `from`. */
+  to: number;
+  /** Positive and finite; added once, however many places lie in reach. */
+  weight: number;
+}
+
+/** A species with its own layers: they replace the layers of the scatter of the same name for this species. */
+export interface ScatterSpecies {
+  weight: number;
+  under?: ScatterUnder;
+  avoid?: ScatterAvoid;
+  around?: ScatterAround;
 }
 
 export interface ScatterPlace {
@@ -48,6 +85,13 @@ export interface ScatterGrove {
   readonly species: string;
   /** 0 … 1: 1 in the middle of a grove, 0 at its border. */
   readonly age: number;
+}
+
+/** The layers that hold for a species, its own ones over those of the scatter; not part of the public API. */
+export interface ScatterLayers {
+  readonly under?: ScatterUnder;
+  readonly avoid?: ScatterAvoid;
+  readonly around?: ScatterAround;
 }
 
 /** The validated options of a `Scatter`, in the shapes the hot loops of `ScatterJob` want; not part of the public API. */
@@ -67,20 +111,96 @@ export interface ScatterData {
   };
   readonly scale: {readonly min: number; readonly max: number; readonly byAge: boolean};
   readonly heightAt?: (x: number, z: number) => number;
+  /** The `under` of the scatter itself: part of its density. */
+  readonly under?: ScatterUnder;
+  /** Per species index, beside `species.names`: the layers that hold for it. */
+  readonly speciesLayers: readonly ScatterLayers[];
+  /** The distinct other scatters that an `avoid` or an `around` of the scatter or of a species names. */
+  readonly others: readonly Scatter[];
 }
 
-function weigh(weights: unknown, name: string): {names: string[]; cumulative: number[]} {
+function layerScatter(value: unknown, name: string): Scatter {
+  if (!(value instanceof Scatter))
+    throw new TypeError(`${SUBJECT}: ${name}.scatter must be a Scatter, got ${describeValue(value)}`);
+  return value;
+}
+
+/** What a layer, a species entry or the options may hold, each of it still unchecked. */
+interface Unchecked {
+  under?: unknown;
+  avoid?: unknown;
+  around?: unknown;
+  scatter?: unknown;
+  shade?: unknown;
+  radius?: unknown;
+  from?: unknown;
+  to?: unknown;
+  weight?: unknown;
+}
+
+function layerObject(value: unknown, name: string): Unchecked {
+  if (!isRecord(value)) throw new TypeError(`${SUBJECT}: ${name} must be an object, got ${describeValue(value)}`);
+  return value;
+}
+
+/** The layers `under`, `avoid` and `around` of `source`, named `<prefix>under` and so on in a refusal. */
+function parseLayers(source: Unchecked, prefix: string): ScatterLayers {
+  const layers: {under?: ScatterUnder; avoid?: ScatterAvoid; around?: ScatterAround} = {};
+  if (source.under !== undefined) {
+    const name = `${prefix}under`;
+    const under = layerObject(source.under, name);
+    const scatter = layerScatter(under.scatter, name);
+    const shade = under.shade;
+    if (typeof shade !== 'number' || !(shade >= -1 && shade <= 1)) {
+      throw new RangeError(`${SUBJECT}: ${name}.shade must be a number from -1 to 1, got ${describeValue(shade)}`);
+    }
+    layers.under = {scatter, shade};
+  }
+  if (source.avoid !== undefined) {
+    const name = `${prefix}avoid`;
+    const avoid = layerObject(source.avoid, name);
+    const scatter = layerScatter(avoid.scatter, name);
+    layers.avoid = {scatter, radius: assertPositiveFinite(avoid.radius, SUBJECT, `${name}.radius`)};
+  }
+  if (source.around !== undefined) {
+    const name = `${prefix}around`;
+    const around = layerObject(source.around, name);
+    const scatter = layerScatter(around.scatter, name);
+    const from = assertFiniteAtLeast(around.from, SUBJECT, `${name}.from`, 0);
+    const to = assertFinite(around.to, SUBJECT, `${name}.to`);
+    if (!(to > from))
+      throw new RangeError(`${SUBJECT}: ${name}.to must be a finite number above from, got ${to} and from ${from}`);
+    layers.around = {scatter, from, to, weight: assertPositiveFinite(around.weight, SUBJECT, `${name}.weight`)};
+  }
+  return layers;
+}
+
+function weigh(
+  weights: unknown,
+  name: string,
+  own: ScatterLayers,
+): {names: string[]; cumulative: number[]; layers: ScatterLayers[]} {
   if (!isRecord(weights)) throw new TypeError(`${SUBJECT}: ${name} must be an object of weights, got ${describeValue(weights)}`);
   const names: string[] = [];
   const cumulative: number[] = [];
+  const layers: ScatterLayers[] = [];
   let total = 0;
-  for (const [species, weight] of Object.entries(weights)) {
-    total += assertPositiveFinite(weight, SUBJECT, `${name}[${describeValue(species)}]`);
+  for (const [species, entry] of Object.entries(weights)) {
+    const entryName = `${name}[${describeValue(species)}]`;
+    if (isRecord(entry)) {
+      const object: Unchecked = entry;
+      total += assertPositiveFinite(object.weight, SUBJECT, `${entryName}.weight`);
+      const mine = parseLayers(object, `${entryName}.`);
+      layers.push({under: mine.under ?? own.under, avoid: mine.avoid ?? own.avoid, around: mine.around ?? own.around});
+    } else {
+      total += assertPositiveFinite(entry, SUBJECT, entryName);
+      layers.push(own);
+    }
     names.push(species);
     cumulative.push(total);
   }
   if (names.length === 0) throw new RangeError(`${SUBJECT}: ${name} needs at least one species`);
-  return {names, cumulative};
+  return {names, cumulative, layers};
 }
 
 function pair(value: unknown, name: string): [number, number] {
@@ -108,6 +228,7 @@ export class Scatter {
     const {density, groves, scale, heightAt} = options;
     const seed = assertWholeNumber(options.seed, SUBJECT, 'seed');
     const [spacingMin, spacingMax] = pair(options.spacing, 'spacing');
+    const own = parseLayers(options, '');
 
     let noise: {scale: number; octaves: number; clearings: number} | undefined;
     let densityFn: NonNullable<ScatterOptions['density']>['fn'];
@@ -130,7 +251,7 @@ export class Scatter {
       }
     }
 
-    let groveData: {size: number; mix: number; names: string[]; cumulative: number[]} | undefined;
+    let groveData: {size: number; mix: number; names: string[]; cumulative: number[]; layers: ScatterLayers[]} | undefined;
     if (groves !== undefined) {
       if (!isRecord(groves)) throw new TypeError(`${SUBJECT}: groves must be an object, got ${describeValue(groves)}`);
       const size = assertPositiveFinite(groves.size, SUBJECT, 'groves.size');
@@ -138,9 +259,9 @@ export class Scatter {
       if (options.species !== undefined) {
         throw new TypeError(`${SUBJECT}: species stand in groves.species or in species, not in both`);
       }
-      groveData = {size, mix, ...weigh(groves.species, 'groves.species')};
+      groveData = {size, mix, ...weigh(groves.species, 'groves.species', own)};
     }
-    const species = groveData ?? (options.species === undefined ? undefined : weigh(options.species, 'species'));
+    const species = groveData ?? (options.species === undefined ? undefined : weigh(options.species, 'species', own));
     if (species === undefined) throw new TypeError(`${SUBJECT}: species needs groves.species or species, got neither`);
 
     let scaleMin = 1;
@@ -167,14 +288,27 @@ export class Scatter {
       groves: groveData,
       scale: {min: scaleMin, max: scaleMax, byAge: scale?.byAge === true},
       heightAt,
+      under: own.under,
+      speciesLayers: species.layers,
+      others: [...new Set([own, ...species.layers].flatMap((layers) => [layers.avoid?.scatter, layers.around?.scatter]))].filter(
+        (scatter): scatter is Scatter => scatter !== undefined,
+      ),
     };
   }
 
   /**
    * The density at a point, 0 … 1: the noise, 0 below `clearings` and rising from there, then
-   * shaped by `density.fn` where there is one; 1 without `density`.
+   * shaped by `density.fn` where there is one; 1 without `density`; then shaded by `under`, where
+   * there is one: `min(1, density · (1 − shade · the density of its scatter))`. `avoid`, `around`
+   * and the layers of a species read places and species, not a point, and are not in it.
    */
   densityAt(x: number, z: number): number {
+    const density = this.#ownDensity(x, z);
+    const {under} = this.#data;
+    return under === undefined ? density : Math.min(1, density * (1 - under.shade * under.scatter.densityAt(x, z)));
+  }
+
+  #ownDensity(x: number, z: number): number {
     const {noise, densityFn, seed} = this.#data;
     let density = 1;
     if (noise !== undefined) {

@@ -9,6 +9,10 @@ exports:
   - ScatterOptions
   - ScatterPlace
   - ScatterGrove
+  - ScatterUnder
+  - ScatterAvoid
+  - ScatterAround
+  - ScatterSpecies
 builds: [strategy-2-5d, website-visual]
 guide:
   - sprites.md#natural-scattering-scatter
@@ -26,6 +30,8 @@ variants:
     description: "`groves` gives each cell of a Voronoi diagram one species, mixed within `mix` of a border, and `scale.byAge` makes the trees in its middle large."
   - name: A species per place
     description: "`species` beside the groves draws a species by weight at each place: a meadow of grass and flowers."
+  - name: An undergrowth
+    description: "`under: {scatter, shade}` thins this scatter where the trees of another are dense — a negative `shade` thickens it — and a species entry `{weight, under?, avoid?, around?}` takes layers of its own."
   - name: Square by square, in steps
     description: "`squareJob()` works the places of a square grid row by grid row until a deadline, so a dense square spreads over frames."
   - name: A free spot

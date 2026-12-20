@@ -1,5 +1,5 @@
 import {describeValue} from '../utils/describeValue.js';
-import {drawIndex, groveCell, groveSpecies} from './groves.js';
+import {drawIndex, groveCell, groveSpeciesIndex} from './groves.js';
 import {hashUnit, SALT} from './hash.js';
 import type {Scatter, ScatterData, ScatterPlace} from './Scatter.js';
 
@@ -36,22 +36,28 @@ export function candidateOf(scatter: Scatter, data: ScatterData, ix: number, iz:
 }
 
 /**
- * The place a candidate of grid cell `ix`, `iz` becomes at (x, z): its turn, its species — of its
- * grove, within `mix` of a border perhaps of the grove across it —, its age, size and height. Read
- * from the hashes of the cell and the fields at the point alone. Not part of the public API.
+ * The index, into `data.species`, of the species a candidate of grid cell `ix`, `iz` at (x, z) has —
+ * of its grove, within `mix` of a border perhaps of the grove across it. Read from the hashes of
+ * the cell and the groves at the point alone, so it is known before the candidate is thinned. The
+ * one place the species is drawn: `placeOf()` and the layers of a species both ask here. Not part of the public API.
+ */
+export function speciesIndexOf(data: ScatterData, x: number, z: number, ix: number, iz: number): number {
+  const {seed, groves} = data;
+  if (groves === undefined) return drawIndex(data.species.cumulative, hashUnit(ix, iz, seed, SALT.placeSpecies));
+  const {cellX, cellZ, nextX, nextZ, border} = groveCell(x, z, groves.size, seed);
+  const mixed = border < groves.mix && hashUnit(ix, iz, seed, SALT.mix) < 0.5 * (1 - border / groves.mix);
+  return mixed ? groveSpeciesIndex(groves, nextX, nextZ, seed) : groveSpeciesIndex(groves, cellX, cellZ, seed);
+}
+
+/**
+ * The place a candidate of grid cell `ix`, `iz` becomes at (x, z): its turn, its species, its age,
+ * size and height. Read from the hashes of the cell and the fields at the point alone. Not part of
+ * the public API.
  */
 export function placeOf(data: ScatterData, x: number, z: number, ix: number, iz: number): ScatterPlace {
   const {seed, groves, scale} = data;
-  let species: string;
-  let age = 0;
-  if (groves === undefined) {
-    species = data.species.names[drawIndex(data.species.cumulative, hashUnit(ix, iz, seed, SALT.placeSpecies))]!;
-  } else {
-    const {cellX, cellZ, nextX, nextZ, border, age: groveAge} = groveCell(x, z, groves.size, seed);
-    const mixed = border < groves.mix && hashUnit(ix, iz, seed, SALT.mix) < 0.5 * (1 - border / groves.mix);
-    species = mixed ? groveSpecies(groves, nextX, nextZ, seed) : groveSpecies(groves, cellX, cellZ, seed);
-    age = groveAge;
-  }
+  const species = data.species.names[speciesIndexOf(data, x, z, ix, iz)]!;
+  const age = groves === undefined ? 0 : groveCell(x, z, groves.size, seed).age;
   let y = 0;
   if (data.heightAt !== undefined) {
     y = data.heightAt(x, z);

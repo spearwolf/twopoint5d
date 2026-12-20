@@ -4122,9 +4122,16 @@ export function plantNear(x: number, z: number) {
 | `groves.mix` | the width of the mixed band at the border of two groves | 0 |
 | `groves.species` | `{name: weight}`: one species per grove, drawn by weight | — |
 | `species` | `{name: weight}`: a species per place, drawn by weight, where there are no groves | — |
+| species entry | in `species` and `groves.species` a weight is a number or `{weight, under?, avoid?, around?}`: the layers of an entry replace the scatter's layer of the same name for this species | — |
+| `under` | `{scatter, shade}`, `shade` from −1 to 1: the density becomes `min(1, density · (1 − shade · the density of scatter))` — undergrowth thins under dense trees, a negative `shade` thickens it | — |
+| `avoid` | `{scatter, radius}`: no place closer than `radius` to a place of `scatter` | — |
+| `around` | `{scatter, from, to, weight}`: where a place of `scatter` lies `from` to `to` away, `weight` is added to the density, once however many lie in reach | — |
 | `scale.range` | `[smallest, largest]`, the scale of a place; required with `scale` | `[1, 1]` without `scale` |
 | `scale.byAge` | the old trees of a grove large, the young ones small; needs `groves` | `false` |
 | `heightAt` | `(x, z) => y`, the `y` of a place | `y` 0 |
+
+`densityAt()` and `spacingAt()` include the scatter's own `under` — it is a field, read at a point — and
+not `avoid`, `around` or the layers of a species, which read places or a species.
 
 The species stand in exactly one place: in `groves.species` or in `species`. Without `density` the ground
 is even, without `groves` there is one mix of species everywhere — a plain scatter with a least distance.
@@ -4135,7 +4142,11 @@ What is refused, and when:
   a `density`, `groves` or `scale` that is no object, a `density` with neither `scale` nor `fn`, a
   `density.fn` or a `heightAt` that is no function, weights that are no object, species in
   `groves.species` and in `species` or in neither, a `scale.byAge` that is not `true` or `false`, and
-  `scale.byAge` without groves, with a `TypeError`; with a `RangeError` a
+  `scale.byAge` without groves, an `under`, `avoid` or `around` that is no object — of the scatter or of
+  a species — and a `scatter` in them that is no `Scatter`, with a `TypeError`; with a `RangeError` an
+  `under.shade` outside −1 to 1, an `avoid.radius` or an `around.weight` that is no finite number above
+  0, an `around.from` below 0 or not finite, an `around.to` that is not a finite number above `from`, a species
+  entry that is neither a finite number above 0 nor an object with such a `weight`, a
   `seed` that is no whole number, a value of `spacing` or `scale.range` that is no finite number above 0
   or a first one larger than the second, a `density.scale` or `groves.size` that is no finite number
   above 0, a `groves.mix` that is no finite number of 0 or more, `octaves` that are no whole number of 1
