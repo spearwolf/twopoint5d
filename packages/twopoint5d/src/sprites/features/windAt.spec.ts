@@ -57,7 +57,7 @@ describe('windAt', () => {
   it('refuses a strength that is not a finite number', () => {
     for (const bad of [NaN, Infinity, -Infinity, '0.5', undefined]) {
       expect(() => windAt(bad as never)).toThrow(RangeError);
-      expect(() => windAt(bad as never)).toThrow(/^windAt\(\): strength must be a finite number, got /);
+      expect(() => windAt(bad as never)).toThrow(/^windAt: strength must be a finite number, got /);
     }
     expect(() => windAt('0.5' as never)).toThrow(/got "0.5"$/);
   });
@@ -80,8 +80,7 @@ describe('windAt', () => {
     for (const [key, value, shown] of cases) {
       const call = () => windAt(0.5, {[key]: value} as never);
       expect(call).toThrow(TypeError);
-      expect(call).toThrow(new RegExp(`^windAt\\(\\): ${key} must be a pair \\[breeze, storm\\] of numbers, got `));
-      expect(call).toThrow(new RegExp(`got ${shown.replace(/[[\]{}()]/g, '\\$&')}$`));
+      expect(call).toThrow(new TypeError(`windAt: ${key} must be a pair [breeze, storm] of numbers, got ${shown}`));
     }
     expect(() => windAt(0.5, {amplitude: undefined})).not.toThrow();
     expect(windAt(0.5, {amplitude: undefined})).toEqual(windAt(0.5));
@@ -89,20 +88,18 @@ describe('windAt', () => {
 
   it('refuses a range with a non-finite end', () => {
     expect(() => windAt(0.5, {amplitude: [0, NaN]})).toThrow(RangeError);
-    expect(() => windAt(0.5, {amplitude: [0, NaN]})).toThrow(/^windAt\(\): amplitude\[1\] must be a finite number, got NaN/);
-    expect(() => windAt(0.5, {speed: [Infinity, 1]})).toThrow(/^windAt\(\): speed\[0\] must be a finite number, got Infinity/);
-    expect(() => windAt(0.5, {frequency: ['1', 2] as never})).toThrow(
-      /^windAt\(\): frequency\[0\] must be a finite number, got "1"/,
-    );
+    expect(() => windAt(0.5, {amplitude: [0, NaN]})).toThrow(/^windAt: amplitude\[1\] must be a finite number, got NaN/);
+    expect(() => windAt(0.5, {speed: [Infinity, 1]})).toThrow(/^windAt: speed\[0\] must be a finite number, got Infinity/);
+    expect(() => windAt(0.5, {frequency: ['1', 2] as never})).toThrow(/^windAt: frequency\[0\] must be a finite number, got "1"/);
   });
 
   it('refuses options that are no object and keys it does not know', () => {
     expect(() => windAt(0.5, null as never)).toThrow(TypeError);
-    expect(() => windAt(0.5, null as never)).toThrow(/^windAt\(\): options must be an object/);
-    expect(() => windAt(0.5, 5 as never)).toThrow(/^windAt\(\): options must be an object/);
+    expect(() => windAt(0.5, null as never)).toThrow(/^windAt: options must be an object/);
+    expect(() => windAt(0.5, 5 as never)).toThrow(/^windAt: options must be an object/);
     expect(() => windAt(0.5, {ampltude: [0, 1]} as never)).toThrow(TypeError);
     expect(() => windAt(0.5, {ampltude: [0, 1]} as never)).toThrow(
-      /^windAt\(\): unknown option "ampltude" — the options are "amplitude", "frequency" and "speed"/,
+      /^windAt: unknown option "ampltude" — the options are "amplitude", "frequency" and "speed"/,
     );
   });
 

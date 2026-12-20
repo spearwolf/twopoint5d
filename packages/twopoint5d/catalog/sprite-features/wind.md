@@ -25,7 +25,7 @@ hands back the strength and its square for values of the page's own.
 ## Not for
 
 - A wave that is the sprite's own motion rather than a wind: [Waves](waves.md).
-- A different motion per plant: a mesh stage of one's own, written without a link.
+- A different motion per plant: a mesh stage of one's own ([Writing a feature](writing-a-feature.md)).
 
 ## Saves you from
 

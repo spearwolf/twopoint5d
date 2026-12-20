@@ -1222,7 +1222,6 @@ height, grass by most of its own.
 ```ts check
 import {
   AtlasFrame,
-  defineMeshKind,
   defineSprite,
   FeatureSprites,
   FlatPlacement,
@@ -1244,7 +1243,8 @@ const Grass = defineSprite({
   features: [InstancePosition, FlatPlacement, QuadSize, AtlasFrame, TextureColor, wave({weight: 'top', axis: 'wind'})],
 });
 
-const forest = new FeatureSprites(Tree, {capacity: 200, baseArgs: [0.5, 0.5, 0, 0.5]});
+// waveHeight is the height of the trees, where the sway is full
+const forest = new FeatureSprites(Tree, {capacity: 200, baseArgs: [0.5, 0.5, 0, 0.5], uniforms: {waveHeight: 9}});
 const meadow = new FeatureSprites(Grass, {capacity: 2000, baseArgs: [0.5, 0.5, 0, 0.5]});
 
 // the rate of the falling leaves, written where the page's own particles read it
@@ -1291,7 +1291,8 @@ eased  = t²
 - **Two curves.** `strength` is the clamped input, the linear curve of amplitude, frequency and speed;
   `eased` is its square, for a rate that rises faster than the sway — the leaves of a gale, `2 + 30 · eased`
   — while a speed of the leaves that grows with the sway takes `strength`.
-- **The defaults** are the trees of a wood. A range left out takes its default on its own, so
+- **The defaults** are the trees of a wood in metres, 6 to 12 m high with `waveHeight` at their height;
+  a scene of another scale passes ranges of its own. A range left out takes its default on its own, so
   `{amplitude: [0.08, 0.5]}` gives grass its amplitude and the wave of the wood. The ends are the given
   numbers to the last bit: `windAt(0)` is the breeze, `windAt(1)` the storm.
 - **A strength beyond the ends** is clamped, −1 is 0 and 2 is 1, as the end of a slider is, and
@@ -1299,15 +1300,12 @@ eased  = t²
   `±Infinity`, a string, `undefined` — is refused with a `RangeError`.
 - **A range** is a pair of two finite numbers, `[breeze, storm]`; anything else is refused, a wrong
   shape with a `TypeError`, a non-finite end with a `RangeError`. Any finite pair is allowed: an equal
-  pair is a constant, a storm below the breeze falls with the strength, a negative speed runs the wave the
+  pair is a constant (to rounding), a storm below the breeze falls with the strength, a negative speed runs the wave the
   other way.
 - **Options** that are no object and a key other than `amplitude`, `frequency` and `speed` are refused
   with a `TypeError` that names the three, so `ampltude` does not leave the default in place unseen.
 - **Cost.** One small object per call, no state: for a slider or a gust per frame, not for a loop over
   sprites.
-
-A tree sways by a small share of its height in a storm and grass by most of its own, so each layer gets
-its own `amplitude`.
 
 ### Fade and flash
 

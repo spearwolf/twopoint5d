@@ -59,14 +59,14 @@ Where the build of phase B sharpened the first draft, each stated now in the sec
 
 Where the build of phase C sharpened the first draft, each stated now in the section named:
 
-1. **`gale-wood` keeps its own `wind.ts` in this phase.** The demo is not changed; the roadmap step "`gale-wood` onto the fields" moves it onto `windAt()` together with the wind panel. Until then the library spec pins the numbers of `wind.ts` by hand (`matches the trees of gale-wood/wind.ts at 0, 0.5 and 1`), so the copy cannot drift unseen (§8).
+1. **`gale-wood` keeps its own `wind.ts` in this phase.** The demo is not changed; the roadmap step "`gale-wood` onto the fields" moves it onto `windAt()` together with the wind panel. Until then the library spec pins the numbers of `wind.ts` by hand (`matches the trees of gale-wood/wind.ts at 0, 0.5 and 1`), so `windAt()` cannot drift from the numbers `wind.ts` has today; a change of `wind.ts` is caught only once roadmap step 5 moves the demo onto `windAt()` (§8).
 2. **The result is `{amplitude, frequency, speed, strength, eased}`**, a fresh plain object per call, not frozen, not shared; `amplitude`, `frequency`, `speed` go to `waveAmplitude`, `waveFrequency`, `waveSpeed` (§4).
 3. **`strength` is the clamped input and `eased` its square.** `wind.ts` has two curves: amplitude, frequency, speed and the leaf speed are linear in the strength, the leaf rate rises with its square; `strength` makes the leaf speed (`0.5 + 4.5 · strength`) reachable on its linear curve (§4).
 4. **The option names are `amplitude`, `frequency`, `speed`**, each a pair `[breeze, storm]` in the units of the uniform it feeds (metres, waves per metre, waves per second) (§4).
 5. **Defaults are the trees of `wind.ts`**: `amplitude [0.2, 1.4]`, `frequency [0.05, 0.12]`, `speed [0.15, 0.6]`; a range left out takes its default on its own, so `{amplitude: [0.08, 0.5]}` gives grass the amplitude of grass and the wave of the wood (§4).
 6. **Blend is `breeze · (1 − t) + storm · t`**, not `breeze + (storm − breeze) · t`: the ends are the given numbers to the last bit (§4, §9).
 7. **A strength outside 0 … 1 is clamped**, as a slider's end is; `strength` of the result shows the clamped value. A strength that is no finite number is refused with a `RangeError` (§4, §9).
-8. **A range is refused unless it is an array of exactly two finite numbers** (`TypeError` for the shape, `RangeError` for a non-finite end). Any finite pair is allowed: an equal pair is a constant, to rounding, a pair with the storm below the breeze falls with the strength, a negative speed runs the wave the other way (§4, §9).
+8. **A range is refused unless it is an array of exactly two finite numbers** (`TypeError` for the shape, `RangeError` for a non-finite end). Any finite pair is allowed: an equal pair is a constant (to rounding), a pair with the storm below the breeze falls with the strength, a negative speed runs the wave the other way (§4, §9).
 9. **Options that are no object, and a key other than `amplitude`, `frequency` and `speed`, are refused with a `TypeError`** naming the known keys, so a typo does not leave the defaults in place unseen (§4, §9).
 10. **The types are `WindValues` (the result), `WindOptions` and `WindRange`** (`readonly [breeze: number, storm: number]`), so no name of the demo's `Wind` is taken by accident (§6).
 
