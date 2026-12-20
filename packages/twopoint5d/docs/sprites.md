@@ -4117,7 +4117,7 @@ export function plantNear(x: number, z: number) {
 | `groves.mix` | the width of the mixed band at the border of two groves | 0 |
 | `groves.species` | `{name: weight}`: one species per grove, drawn by weight | — |
 | `species` | `{name: weight}`: a species per place, drawn by weight, where there are no groves | — |
-| `scale.range` | `[smallest, largest]`, the scale of a place | `[1, 1]` |
+| `scale.range` | `[smallest, largest]`, the scale of a place; required with `scale` | `[1, 1]` without `scale` |
 | `scale.byAge` | the old trees of a grove large, the young ones small; needs `groves` | `false` |
 | `heightAt` | `(x, z) => y`, the `y` of a place | `y` 0 |
 
