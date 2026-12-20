@@ -1,0 +1,57 @@
+// Integer hashes and a value noise on them: `Math.imul`, shifts and `>>> 0` only, so every engine
+// answers the same bits. No `Math.sin`, no `Math.random()`.
+
+const TWO_POW_32 = 4294967296;
+
+// a stretch about the middle: a sum of octaves crowds around 0.5, this spreads it over most of [0, 1]
+const STRETCH = 2;
+
+/** An unsigned 32-bit hash of two cell coordinates, a seed and a salt that tells the uses apart. */
+export function hash2(ix: number, iz: number, seed: number, salt: number): number {
+  let h =
+    0x9e3779b9 ^
+    Math.imul(ix | 0, 0x85ebca6b) ^
+    Math.imul(iz | 0, 0xc2b2ae35) ^
+    Math.imul(seed | 0, 0x27d4eb2f) ^
+    Math.imul(salt | 0, 0x165667b1);
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16;
+  return h >>> 0;
+}
+
+/** `hash2` mapped to [0, 1). */
+export function hashUnit(ix: number, iz: number, seed: number, salt: number): number {
+  return hash2(ix, iz, seed, salt) / TWO_POW_32;
+}
+
+const fade = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
+
+function valueNoise(x: number, z: number, seed: number, salt: number): number {
+  const ix = Math.floor(x);
+  const iz = Math.floor(z);
+  const fx = fade(x - ix);
+  const fz = fade(z - iz);
+  const a = hashUnit(ix, iz, seed, salt);
+  const b = hashUnit(ix + 1, iz, seed, salt);
+  const c = hashUnit(ix, iz + 1, seed, salt);
+  const d = hashUnit(ix + 1, iz + 1, seed, salt);
+  return a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz;
+}
+
+/** Value noise of `octaves` octaves at (x, z) in units of `scale`, in [0, 1], smooth (quintic fade). */
+export function fractalNoise(x: number, z: number, scale: number, octaves: number, seed: number): number {
+  let sum = 0;
+  let amplitudes = 0;
+  let amplitude = 1;
+  let frequency = 1 / scale;
+  for (let octave = 0; octave < octaves; octave++) {
+    sum += amplitude * valueNoise(x * frequency, z * frequency, seed, octave);
+    amplitudes += amplitude;
+    amplitude /= 2;
+    frequency *= 2;
+  }
+  return Math.min(1, Math.max(0, (sum / amplitudes - 0.5) * STRETCH + 0.5));
+}
