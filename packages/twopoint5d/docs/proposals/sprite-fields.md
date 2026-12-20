@@ -1,13 +1,16 @@
 # Proposal: sprite fields and impostor fields — standing scenery in chunks, models near, impostors far, endless
 
-Status: **phases A and B implemented** — see the guide parts
-["Fields: standing sprites in chunks: `SpriteField`"](../sprites.md#fields-standing-sprites-in-chunks-spritefield)
-and ["Fields of your own models: `ImpostorField`"](../sprites.md#fields-of-your-own-models-impostorfield)
+Status: **phases A, B and C implemented** — see the guide parts
+["Fields: standing sprites in chunks: `SpriteField`"](../sprites.md#fields-standing-sprites-in-chunks-spritefield),
+["Fields of your own models: `ImpostorField`"](../sprites.md#fields-of-your-own-models-impostorfield) with its subsections
+["A wood out of Blender: `plantFrom()`"](../sprites.md#a-wood-out-of-blender-plantfrom) and
+["The object under the pointer: `pick()`"](../sprites.md#the-object-under-the-pointer-pick)
 in `docs/sprites.md`; held by the specs in `src/fields/` and by the browser tests
-[`sprite-field.test.js`](../../../twopoint5d-testing/test/sprite-field.test.js) and
-[`impostor-field.test.js`](../../../twopoint5d-testing/test/impostor-field.test.js). Phases C to G are open.
+[`sprite-field.test.js`](../../../twopoint5d-testing/test/sprite-field.test.js),
+[`impostor-field.test.js`](../../../twopoint5d-testing/test/impostor-field.test.js) and
+[`impostor-field-plant-from.test.js`](../../../twopoint5d-testing/test/impostor-field-plant-from.test.js). Phases D to G are open.
 
-Where the build of phases A and B left the first draft, each stated now in the section named:
+Where the build of phases A, B and C left the first draft, each stated now in the section named:
 
 1. **With `passes` every chunk has a material of its own**: `FeatureSprites` refuses a material beside passes,
    so the field records the values of `setUniform()` and the textures of `setTexture()` and starts every chunk
@@ -79,6 +82,62 @@ Where the build of phases A and B left the first draft, each stated now in the s
     of a `SpriteField`: the object is kept out of the pick and its chunks keep their extent until a later write
     gives it a scale of 0 or more. `update()` also refuses a camera that is no three.js `Camera`, before a
     write is read (§5).
+25. **Writes compare with `Object.is`**: `update()` finds a move or a hide by `!Object.is(sprite.value, cache[value])`,
+    so a `NaN` written once is reported — and a `NaN` scale refused — once, not again at every later write to the
+    object (§2.8, §5).
+26. **The tilt rule** works on a copy's matrix in the local space of the field, taken apart by `Matrix4#decompose()`: a
+    copy is tilted when its determinant is below 0 (a mirror), when its turned up axis leans from +Y by more than 0.5°
+    or when its largest axis scale exceeds its smallest by more than 0.5 %. Its yaw is the twist of the quaternion
+    about +Y, brought into (−π, π]; its one scale is the mean of the absolute axis scales, for a straight copy and for
+    one `straighten: true` stands upright alike. A copy scaled to 0 on every axis is straight, scale 0, yaw 0 (§3.3).
+27. **Three forms of object** are read (`copiesOf()`): an `InstancedMesh` — one part —; a `Group` of
+    `InstancedMesh`es of one `count`, each at the group's origin unturned and unscaled as `GLTFLoader` builds them — a
+    part each, the copies read off the first —; an `Object3D` of plain `Mesh`es without children sharing one geometry
+    and one material — one part, each child a copy. Anything else is refused. The world matrices are refreshed first,
+    and a matrix with a number that is not finite is refused (§3.3).
+28. **A species `plantFrom()` adds is named after the object**: an empty name is refused, a name taken is refused with
+    the hint to name the species in `species`; its parts are the geometries and materials of the copy's meshes and
+    its sheet `bakeImpostor(renderer, model, options.bake)` of a `Group` of plain `Mesh`es of those parts, built for the
+    bake and dropped after it. The field owns that sheet and disposes it in `dispose()`; `bake` beside `species` is
+    refused; `renderer` is read only where a bake runs (§3.3, §3.4).
+29. **Parts differ from a named species** when their count differs from the count of its model meshes, or part by part
+    the vertex count or the index count does (§3.3).
+30. **The tilted copies are one `InstancedMesh` per part**, named `twopoint5d.ImpostorField.tilted`, children of the
+    field in its local space, with the geometry of the part and the source material of the species for that part where
+    `addSpecies()` had `materials`, the part's material otherwise. `clear()` and `dispose()` take them out of the field
+    and dispose them — which frees only their own `instanceMatrix` —, so a field planted anew keeps no half of the old
+    planting (§4.3, §3.2).
+31. **The warning is written once per field** through `console.warn`, only where `straighten` is left out and a call
+    brought tilted copies. Its list names `sway` for a `wave` feature and the `name` of every other feature, then
+    `shadow` with `shadow: true`, then always `handle`; one copy is singular (§3.3, §5).
+32. **`plantFrom()` is `async`, so every refusal rejects**: it checks the options, reads the copies, checks the species
+    and works out every place before anything changes. A bake follows; a field disposed meanwhile, or a species of that
+    name added meanwhile, disposes the baked sheet and resolves `[]` or rejects; a refusal of `addSpecies()` disposes
+    it and rejects. Then it plants the straight copies, builds the tilted meshes, warns and takes the object out of
+    its parent (never disposing it) — also where every copy was tilted. A refusal of `plant()` itself leaves a species
+    `plantFrom()` added in place. The answer is the handles in the order of the copies, tilted ones left out unless
+    stood upright (§3.3, §5).
+33. **`pick()` runs over every object**, from the dense sphere arrays of the object cache, not over the chunk spheres
+    first as drafted: a chunk's sphere is set only in `update()`, the object spheres at every plant, and the loop is
+    that of the near pick (deviation 20). It sees each object where the last `update()` read it, or where it was
+    planted since (§2.9, §12).
+34. **The exact test of a pick is three's `Mesh#raycast()`** on a scratch `Mesh` per part: a geometry that shares the
+    `position`, the `index` and the `drawRange` of the part's model geometry with bounds of its own, the material the
+    part is drawn with — so its `side` counts —, placed as the built-in mesh placement places it. The ray stays in world
+    space; `point` and `distance` are world space, `distance` from the ray's origin. Near and far objects are tested
+    alike, the model at rest at the object's place (§2.9).
+35. **Not hit**: an object whose `visible` lies below 0.5, one of a refused scale and one of scale 0. `pick()`
+    refreshes the field's world matrix, allocates — it is for a click, not every frame — and answers `undefined` once
+    disposed. A ray is an object whose `origin` and `direction` are three.js `Vector3`s; a coordinate that is not
+    finite and a direction of length 0 are refused (§2.9, §5).
+36. **The browser test builds its `.glb` at test time**: `GLTFExporter` registers its `EXT_mesh_gpu_instancing` writer
+    by default and writes an `InstancedMesh` as a node with the extension, and `GLTFLoader` reads it back; no binary
+    file, no generator, no LFS, and the test asserts the extension is in the file (§10).
+37. **A copy scaled to 0 on one or two axes** — not all three — is tilted; its scale is the mean of the column
+    lengths, its yaw read off its X column, else its Z column (§3.3).
+38. **On a disposed field `plantFrom()` resolves `[]`** once the options, the copies and the species are checked, before
+    the parts are compared: a disposed field holds no model meshes to compare with (§3.3, deviation 32).
+39. **Refusal messages count** copies, meshes and parts from 0 (§5).
 
 ## 1. Goal
 
@@ -817,7 +876,7 @@ Not built, and why:
 
 ## 12. Left to the builder
 
-Settled by the build: the pick runs over every object, from dense arrays (deviation 20) — a pick over
+Settled by the build: the pick runs over every object, from dense arrays (deviations 20 and 33), so the chunk-sphere pre-test §2.9 drafts is not built — a pick over
 the chunks within the largest reach waits for a field where the loop shows in a profile; with `passes` every chunk has a material of its own (deviation 1); and the shadow
 pass of an impostor field leaves out what `ImpostorShadowPass` leaves out, and `fieldNear`
 (`src/fields/impostorFieldKinds.ts`). Still open:
