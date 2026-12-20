@@ -1,0 +1,47 @@
+---
+id: ground-shadow-map
+title: Ground shadows — the shadows of your impostors on the ground and on what stands low
+topic: sprites
+since: unreleased
+exports:
+  - GroundShadowMap
+  - GroundShadowMapOptions
+  - GroundShadowRenderer
+  - groundShade
+builds: [strategy-2-5d, website-visual]
+guide:
+  - sprites.md#shadows-on-the-ground-groundshadowmap
+  - sprites.md#a-forest-that-shadows-its-ground-and-its-grass
+  - sprites.md#grass-flowers-and-folk-in-the-shadow-groundshade
+  - sprites.md#an-endless-field-and-meshes-of-your-own
+  - sprites.md#what-the-map-draws-and-when
+  - sprites.md#the-options-of-a-ground-shadow-map-and-what-is-refused
+  - sprites.md#what-a-ground-shadow-map-does-not-do
+combinesWith:
+  - id: impostor-field
+    why: "Every object of an added `ImpostorField` casts into the map, the near ones included, swaying and dissolving as the field draws them, so a shadow on the ground never jumps at the hand-over."
+  - id: sprite-field
+    why: "A meadow of a kind with `groundShade()` takes the shadow of the ground at the foot of each tuft, and a field planted square by square keeps its far map with `endless`."
+---
+
+`GroundShadowMap` draws the shadows of the objects of your impostor fields, and of meshes of your own
+flattened along the sun, into three maps seen from straight above, and answers how deep the shadow lies at
+any point of the ground. A plain ground material reads it with `shadeAt()`, a sprite or a model with the
+feature `groundShade()`. The maps draw only in the frames in which something they show changed or moves.
+
+## Good for
+
+- The shadows of a forest on its ground, on the grass at its foot and on the folk walking under it.
+- A dish, a hut or a well of your own casting beside the trees, flattened into the same maps.
+- A field planted square by square as the camera travels, whose shadows follow it.
+
+## Not for
+
+- The shadow of a crown on another tree, or on a sprite's crown: the real shadow maps of three.js for real
+  meshes, which impostors cannot take part in.
+
+## Saves you from
+
+Three render targets seen from above that follow the camera on their texel grid, a mirror of the forest
+kept in step with its plants, frees and writes, the blend by the larger value so two shadows are no darker
+than one, and the reader that fades from one map into the next.

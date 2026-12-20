@@ -26,6 +26,8 @@ combinesWith:
     why: "A meadow of a `SpriteField` sways by `wave({weight: 'top'})`: one `setUniform('time', t)` reaches every chunk, and the phase taken from the place keeps the squares out of lockstep."
   - id: scatter
     why: "A `Scatter` lays out the places a field plants — tufts dense in a thicket, none in a clearing — and answers a square the same whether it is planted alone or beside its neighbours."
+  - id: ground-shadow-map
+    why: "A meadow takes the shadow of the ground at the foot of each tuft with `groundShade()` of a `GroundShadowMap`, which a field planted square by square follows with `endless`."
 variants:
   - name: Planted at once
     description: "`plant()` sees every place before it builds, so each chunk is built at the size of its square."

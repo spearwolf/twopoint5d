@@ -3706,7 +3706,8 @@ instances of Geometry Nodes export as well, marked experimental there.
   the near ones included: a near object keeps throwing the shadow of its impostor while its model is
   drawn, swaying and dissolving with it, so nothing jumps at the hand-over. Its uniforms —
   `shadowLight`, `groundPlane` and `shadowColor`, as under "The shadow of an impostor" — are uniforms of
-  the field. The shadow falls on the plane alone, not on another object.
+  the field. The shadow falls on the plane alone, not on another object; the ground, the grass and the
+  folk read it through [`GroundShadowMap`](#shadows-on-the-ground-groundshadowmap).
 - **The handle.** Every object is a handle: `setPosition()`, `x`, `y`, `z`, `yaw`, `scale`, `visible`
   and the methods and accessors of `features` — the API of the mesh kind, no more —, beside `species`,
   the name of its species, and `alive`. `visible = 0` hides the object in both forms, its shadow
@@ -4332,20 +4333,139 @@ const places = wood.placesWithin(-200, -200, 200, 200);
 
 ## Shadows on the ground: `GroundShadowMap`
 
+The shadows of your impostors on the ground and on everything standing low on it. A tree of an
+`ImpostorField` throws the shadow of its impostor onto the ground by itself, but the ground, the grass
+at its foot and the folk walking under it cannot read that shadow. `GroundShadowMap` draws the shadows
+of every object of an added field, the near ones included, and of meshes of your own flattened along the
+sun, into three maps seen from straight above — near the camera, around it and over the whole ground —
+and answers `shadeAt(xz)`, a number from 0 in the sun to 1 in shadow, to any material and to the feature
+`groundShade()`. The maps draw only in the frames in which something they show changed or moves.
+
+### A forest that shadows its ground and its grass
+
+A forest of impostors, a meadow of grass and a ground of plain material, all in the shadow of the same
+sun:
+
+```ts check
+import {
+  AxisBillboardPlacement,
+  bakeImpostor,
+  defineSprite,
+  groundShade,
+  GroundShadowMap,
+  ImpostorField,
+  InstancePosition,
+  QuadBase,
+  QuadSize,
+  SpriteField,
+  TextureColor,
+  TextureFactory,
+  wave,
+} from '@spearwolf/twopoint5d';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {mix, mul, positionWorld} from 'three/tsl';
+import {
+  Color,
+  HemisphereLight,
+  Mesh,
+  MeshStandardNodeMaterial,
+  PerspectiveCamera,
+  PlaneGeometry,
+  Scene,
+  Vector3,
+  WebGPURenderer,
+} from 'three/webgpu';
+
+const renderer = new WebGPURenderer({canvas: document.querySelector('canvas')!, antialias: true});
+await renderer.init();
+const scene = new Scene();
+scene.background = new Color('#cfe0e8');
+scene.add(new HemisphereLight('#fff6e0', '#4a5a3a', 2));
+const camera = new PerspectiveCamera(50, 16 / 9, 0.5, 1500);
+
+// the map: the half of the side of each of its three squares, in units of the scene
+const shadows = new GroundShadowMap({nearHalf: 16, middleHalf: 192, farHalf: 1024});
+shadows.setSun(new Vector3(-0.4, 1, -0.3)); // towards the sun; this is the default
+
+// the forest: impostors of a tree baked from a model
+const models = await new GLTFLoader().loadAsync('/assets/forest.glb');
+const oak = models.scene.getObjectByName('oak')!;
+const forest = new ImpostorField({chunkSize: 100, nearLimit: 100});
+scene.add(forest);
+forest.addSpecies('oak', {sheet: await bakeImpostor(renderer, oak), parts: oak});
+forest.plant(
+  'oak',
+  Array.from({length: 600}, () => ({x: (Math.random() - 0.5) * 800, y: 0, z: (Math.random() - 0.5) * 800})),
+);
+shadows.add(forest); // its objects cast into every map from the next update() on
+
+// the meadow: a grass that takes the shadow at the foot of each tuft
+const Grass = defineSprite({
+  base: QuadBase,
+  features: [InstancePosition, AxisBillboardPlacement, QuadSize, TextureColor, wave({weight: 'top'}), groundShade(shadows)],
+});
+const factory = new TextureFactory(renderer, ['linear', 'mipmaps', 'srgb']);
+const meadow = new SpriteField(Grass, {
+  chunkSize: 50,
+  extent: 1.6,
+  baseArgs: [0.5, 0.5, 0, 0.5],
+  textures: {colorMap: await factory.loadAsync('/assets/tuft.png')},
+  alphaTest: 0.5,
+});
+scene.add(meadow);
+meadow.plant(
+  Array.from({length: 20_000}, () => ({x: (Math.random() - 0.5) * 400, y: 0, z: (Math.random() - 0.5) * 400})),
+  (tuft) => tuft.setSize(0.8, 1),
+);
+
+// the ground: a plain material that reads the map itself
+const ground = new MeshStandardNodeMaterial({color: '#9a9a62'});
+ground.colorNode = mix(ground.color, new Color('#2a3a22'), mul(shadows.shadeAt(positionWorld.xz), 0.5));
+scene.add(new Mesh(new PlaneGeometry(2000, 2000).rotateX(-Math.PI / 2), ground));
+
+renderer.setAnimationLoop((now) => {
+  const angle = now * 0.00005;
+  camera.position.set(Math.sin(angle) * 120, 6, Math.cos(angle) * 120);
+  camera.lookAt(0, 0, 0);
+  forest.update(camera, renderer); // the fields first: the map reads what they report
+  meadow.update();
+  shadows.update(camera, renderer); // draws the maps that need it, then hands the renderer back
+  renderer.render(scene, camera);
+});
+```
+
+- **Three maps, one reader.** The near map follows the camera sharp and fades into the middle map,
+  which fades into the far map over the whole ground; `shadeAt()` mixes the three, so a ground never
+  shows a seam. The sections below say what each draws and when.
+- **The sun.** `setSun()` takes the direction towards the sun and normalizes it. By default it is `normalize(-0.4, 1, -0.3)`, the default `shadowLight` of `PlanarShadow`; a field
+  whose `shadowLight` holds the same direction throws the same shadow as the map.
+- **The ground is the plane y = 0.** Impostors, grass and figures stand on it; a hill takes the shadow
+  laid onto that plane.
+
 ### An endless field and meshes of your own
 
 The far map covers the square of half `farHalf` about the origin and never moves: right for a field
 planted once over a ground of known size. A field planted square by square as the camera travels has no
 such square, and `endless: true` lets the far map follow the camera as the middle map does:
 
-```ts
+```ts check
+import {GroundShadowMap} from '@spearwolf/twopoint5d';
+
 const shade = new GroundShadowMap({nearHalf: 16, middleHalf: 192, farHalf: 2048, endless: true});
 ```
 
 A mesh of your own — a well, a hut, a dish — casts into the same maps. `addMesh()` takes it, flattened
 onto the ground along the sun at its world matrix, and `removeMesh()` takes it out again:
 
-```ts
+```ts check
+import type {GroundShadowMap} from '@spearwolf/twopoint5d';
+import {type BufferGeometry, Mesh, type MeshStandardNodeMaterial, type Scene} from 'three/webgpu';
+
+declare const scene: Scene;
+declare const shade: GroundShadowMap;
+declare const wellGeometry: BufferGeometry;
+declare const wellMaterial: MeshStandardNodeMaterial;
+
 const well = new Mesh(wellGeometry, wellMaterial);
 scene.add(well);
 shade.addMesh(well); // its shadow lies in every map from the next update() on
@@ -4369,7 +4489,24 @@ What stands low takes the shadow of the ground at its foot: `groundShade(shadows
 that darkens a sprite or a model by `shadeAt()` at the foot of each instance, after the light. A grass
 kind and the mesh kind of a figure take the same feature:
 
-```ts
+```ts check
+import {
+  defineMeshKind,
+  defineSprite,
+  FlatPlacement,
+  groundShade,
+  type GroundShadowMap,
+  type FeatureSprites,
+  InstancePosition,
+  QuadBase,
+  QuadSize,
+  TextureColor,
+  wave,
+} from '@spearwolf/twopoint5d';
+
+declare const shadows: GroundShadowMap;
+declare const grassSprites: FeatureSprites;
+
 const grass = defineSprite({
   base: QuadBase,
   features: [InstancePosition, FlatPlacement, QuadSize, TextureColor, wave({weight: 'top'}), groundShade(shadows)],
@@ -4450,7 +4587,14 @@ grassSprites.setUniform('groundShadeDarkness', 0.6);
 `remove(field)` takes them out again. Adding a field twice adds it once; removing one not added does
 nothing; a field disposed leaves the map by itself. The field and its sheets stay yours:
 
-```ts
+```ts check
+import {GroundShadowMap, type ImpostorField} from '@spearwolf/twopoint5d';
+import type {PerspectiveCamera, WebGPURenderer} from 'three/webgpu';
+
+declare const grove: ImpostorField;
+declare const camera: PerspectiveCamera;
+declare const renderer: WebGPURenderer;
+
 const shadows = new GroundShadowMap({nearHalf: 16, middleHalf: 192, farHalf: 2048});
 shadows.add(grove);
 

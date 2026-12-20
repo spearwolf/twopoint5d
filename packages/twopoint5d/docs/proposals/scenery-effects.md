@@ -1,6 +1,39 @@
 # Proposal: scenery effects — ground shadows, patches of light, wind, glitch
 
-Status: **specified**
+Status: **phase A implemented** — see the guide section
+["Shadows on the ground: `GroundShadowMap`"](../sprites.md#shadows-on-the-ground-groundshadowmap) in
+`docs/sprites.md`; held by the specs in [`src/ground-shadows/`](../../src/ground-shadows/). Phases B to D are open.
+
+Where the build of phase A left the first draft, each stated now in the section named:
+
+1. **A module of its own, `src/ground-shadows/`**: the map reads `src/fields/`, which imports `src/sprites/impostor/`, so it cannot live there; its coverage threshold is that of `src/fields/**` (§6).
+2. **The ground is the plane y = 0 of the world**: the maps look straight down, `groundPlane` stays `[0, 1, 0, 0]`, and a shadow is projected onto that plane along the sun (§2.1).
+3. **Options**: `nearHalf`, `middleHalf` and `farHalf` are required, as `chunkSize` and `extent` of a field are; `mapSize` is 2048 and `endless` `false` by default; a `middleHalf` larger than `farHalf` is refused as well, the far map being the outermost (§2.3, §6).
+4. **The far map**: without `endless` the square of half `farHalf` about the origin, never moving; with `endless: true` it follows the camera; its read fades to the sun over its outer 5 % (§2.1).
+5. **The near map's half** is `nearHalf · 2^k`, the least `k` that reaches the camera's height, at most `farHalf`; it shrinks a step once the camera is below 0.85 of it; the middle map is neither read nor drawn while the near half is `middleHalf` or more (§2.1).
+6. **Follow and redraw**: each centre snaps to its texel grid and moves once the camera is the redraw distance from the centre drawn last — near `half / 8`, middle `middleHalf / 8`, endless far `farHalf / 8`; a move or resize draws that map (§2.1).
+7. **The reader**: near and middle fade out over 0.7 → 0.95 of their half; `shadeAt(xz)` mixes far, middle and near; shadows blend by `MaxEquation` in white on a clear of 0 (§2.1, §2.2).
+8. **The mirror** of a species is one `FeatureSprites` of the field's own kind, sprites hidden, drawing two copies of `ImpostorShadowPass` in white — `groundShadowNear` and `groundShadowRest` (without `wave`) — told apart by layers (§2.1).
+9. **Keeping in step**: `add()` mirrors what `forEach()` reads; `OnFieldChange` copies planted, moved and hidden objects, frees the freed, compares the species written; the field's `dispose` event removes it (§2.1).
+10. **The maps that see an object**: its shadow lies within a `reach` of its foot, and a map sees it when its square plus `reach` holds the foot; a move asks for the old place and the new one (§2.1).
+11. **At once or throttled**: plants, frees, moves, hides, `setSun()`, mesh changes and the uniforms the rest pass draws — every map that sees it, at once; a written attribute — the near map at once, the middle and far maps at most every 250 ms, the last step included (§2.1).
+12. **Motion**: `time` alone draws nothing; the near map draws while a `waveAmplitude` other than 0 or an object that runs sways, and the other maps go pending when an object runs, field-wide (§2.1).
+13. **The hook for `Glitch`**: `RUNS_WITH_TIME`, a table from attribute name to the test of a value that changes its shadow by itself, empty in phase A (§5.2).
+14. **Uniforms followed**: the uniforms of the field's features, read per species from what `setUniform()` wrote; one only the near pass draws draws the near map, `time` nothing, any other every map; `bindUniform()` is not followed (§2.1).
+15. **The sun** is `normalize(-0.4, 1, -0.3)` by default; `setSun()` normalizes and refuses what is no `Vector3`, not finite or of length 0; a sun at or below the horizon casts nothing (§2.3, §6).
+16. **`addMesh()`** takes a plain `Mesh`, drawn as a flattened proxy over the caller's geometry with one white double-sided material, its matrix read in every `update()`; it casts while added, whatever its `visible` (§2.3).
+17. **Idempotent, and after `dispose()`**: adding what is added and removing what is not do nothing; a disposed map's `update()` does nothing, and `add()`, `addMesh()`, `shadeAt()` and `groundShade()` throw (§2.3, §6).
+18. **`groundShade(map)`** is one feature per map, `requires: ['instancePosition']`, with the uniform `groundShadeDarkness` (0.4), a colour stage after the light that darkens by `shadeAt()` at the instance's foot, on a sprite kind and a mesh kind alike (§2.2, §11).
+19. **`update(camera, renderer)`** takes a `GroundShadowRenderer`, draws far, middle, near and hands the renderer back with its target and clear colour and alpha; it follows the fields' `update()` (§2.3).
+20. **No allocation spec** in phase A: a frame that draws nothing allocates nothing by construction (§9).
+21. **What casts none**: the tilted copies of `plantFrom()`; a fading object casts a whole shadow, since blending by the larger value ignores the alpha (§2.1).
+22. A map's redraw distance is measured from the camera to the centre placed last, not from the camera's snapped place (§2.1).
+23. A camera at a position that is not finite moves no map and draws nothing for it — no refusal, a camera is a per-frame measure (§2.3).
+24. A mesh given another geometry after `addMesh()` casts the new one, every map redrawn (§2.3).
+25. While the sun is at or below the horizon, adding, removing or moving a mesh draws nothing (§2.1).
+26. An `InstancedMesh`, a `BatchedMesh` or a `SkinnedMesh` is refused by its flags, since three.js gives an `InstancedMesh` the `type` `Mesh` (§6).
+27. A species sways when its `waveAmplitude` uniform is not 0 — read by that name (§2.1).
+28. A hand-over writes `fieldNear` outside the field's change notes, so the next write to that species may cost one extra throttled draw, never a missed one (§2.1).
 
 ## 1. Goal
 
