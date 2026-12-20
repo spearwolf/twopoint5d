@@ -1,4 +1,13 @@
-import {BufferGeometry, type Material, type Matrix4, Mesh, Raycaster, type Ray, type Vector3} from 'three/webgpu';
+import {
+  BufferGeometry,
+  type Material,
+  MeshBasicMaterial,
+  type Matrix4,
+  Mesh,
+  Raycaster,
+  type Ray,
+  type Vector3,
+} from 'three/webgpu';
 
 /** @internal One part of a model as a pick tests it: its geometry and the material it is drawn with. */
 export interface PickPart {
@@ -23,6 +32,8 @@ export function pickPartsOf(meshes: readonly Mesh[]): PickPart[] {
 }
 
 let scratch: Mesh | undefined;
+// what the scratch mesh holds between calls: nothing of a field
+const NOTHING = {geometry: new BufferGeometry(), material: new MeshBasicMaterial()};
 let raycaster: Raycaster | undefined;
 
 /**
@@ -49,5 +60,7 @@ export function raycastParts(
     for (const hit of hits)
       if (best === undefined || hit.distance < best.distance) best = {point: hit.point, distance: hit.distance};
   }
+  scratch.geometry = NOTHING.geometry;
+  scratch.material = NOTHING.material;
   return best;
 }

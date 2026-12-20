@@ -3798,19 +3798,21 @@ matrix of the field — through three's `Mesh#raycast()`, so a hit means the mod
 ray, both in world space; the point is a new vector, yours.
 
 ```ts check
-import {Vector2, type PerspectiveCamera, type Raycaster} from 'three/webgpu';
+import {Vector2, type PerspectiveCamera, type Raycaster, type WebGPURenderer} from 'three/webgpu';
 import type {Dissolve, ImpostorField} from '@spearwolf/twopoint5d';
 
 // the field of the recipe above, listing Dissolve, the camera it is seen through and a raycaster of three.js
 declare const grove: ImpostorField<readonly [typeof Dissolve]>;
 declare const camera: PerspectiveCamera;
 declare const raycaster: Raycaster;
+declare const renderer: WebGPURenderer;
 
 const pointer = new Vector2();
 
-addEventListener('pointerdown', (event) => {
-  // the pointer as normalized device coordinates, -1 to 1
-  pointer.set((event.clientX / innerWidth) * 2 - 1, -(event.clientY / innerHeight) * 2 + 1);
+renderer.domElement.addEventListener('pointerdown', (event) => {
+  // the pointer as normalized device coordinates, -1 to 1, within the canvas
+  const {left, top, width, height} = renderer.domElement.getBoundingClientRect();
+  pointer.set(((event.clientX - left) / width) * 2 - 1, -((event.clientY - top) / height) * 2 + 1);
   raycaster.setFromCamera(pointer, camera);
   const hit = grove.pick(raycaster.ray);
   if (hit) hit.handle.dissolve = 1;

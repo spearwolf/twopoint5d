@@ -517,9 +517,11 @@ describe('ImpostorField#plantFrom() adds a species and bakes it', () => {
     const sheetDispose = vi.spyOn(sheet, 'dispose');
     bakeMock.mockResolvedValueOnce(sheet);
     const field = emptyField();
-    const oaks = new InstancedMesh(treeGeometry(), [new MeshBasicNodeMaterial(), new MeshBasicNodeMaterial()], 1);
+    const oaks = new InstancedMesh(treeGeometry(), [new MeshBasicNodeMaterial(), new MeshBasicNodeMaterial()], 2);
     oaks.name = 'oaks';
     oaks.setMatrixAt(0, copy(0, 0, 0));
+    // a tilted copy too: it would be built as a tilted mesh, were it not for the refusal
+    oaks.setMatrixAt(1, tiltedCopy(9, 0));
     const parent = new Group().add(oaks);
     await expect(bakeInto(field as never, oaks)).rejects.toThrow(
       /^FeatureMeshes: part 0 must have a three\.js Material, got \[MeshBasicNodeMaterial, MeshBasicNodeMaterial\]/,

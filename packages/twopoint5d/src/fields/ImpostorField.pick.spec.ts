@@ -30,13 +30,13 @@ afterEach(() => {
 });
 
 // a sheet whose sphere holds the parts: centre (0, 1, 0), radius 1.25
-const makeSheet = (radius = 1.25) =>
+const makeSheet = (radius = 1.25, center = new Vector3(0, 1, 0)) =>
   new ImpostorSheet({
     target: new RenderTarget(64, 64, {count: 2}),
     hull: new DataTexture(),
     views: 4,
     cellSize: 16,
-    center: new Vector3(0, 1, 0),
+    center,
     radius,
   });
 
@@ -49,10 +49,10 @@ const boxGeometry = () => new BoxGeometry(1, 2, 1).translate(0, 1, 0);
 type Part = Mesh<BufferGeometry, MeshBasicNodeMaterial>;
 const boxPart = () => new Mesh(boxGeometry(), new MeshBasicNodeMaterial());
 
-const grove = (options: {reach?: number; parts?: Part | Part[]; radius?: number} = {}) => {
-  const {parts = boxPart(), radius, ...rest} = options;
+const grove = (options: {reach?: number; parts?: Part | Part[]; radius?: number; center?: Vector3} = {}) => {
+  const {parts = boxPart(), radius, center, ...rest} = options;
   const field = new ImpostorField({features: [Dissolve], chunkSize: 50, nearLimit: 4, reach: 9, ...rest});
-  field.addSpecies('oak', {sheet: makeSheet(radius), parts});
+  field.addSpecies('oak', {sheet: makeSheet(radius, center), parts});
   return field;
 };
 
@@ -90,13 +90,19 @@ describe('ImpostorField#pick()', () => {
   });
 
   test('the yaw, the scale and the place of an object count', () => {
-    const field = grove();
-    // the box is square: turned a quarter its face stays 0.5 from the middle, at scale 2 it is 1
+    // a box off the axis, x 0.5 to 1.5, its sphere centred on it: a turn of a quarter about +Y carries
+    // +x to -z, so at scale 2 and place x 3 it stands at x 2 to 4, y 0 to 4, z -3 to -1
+    const field = grove({
+      parts: new Mesh(new BoxGeometry(1, 2, 1).translate(1, 1, 0), new MeshBasicNodeMaterial()),
+      center: new Vector3(1, 1, 0),
+    });
     const [handle] = field.plant('oak', [{x: 3, y: 0, z: 0, yaw: Math.PI / 2, scale: 2}]);
-    const hit = field.pick(alongMinusZ(3, 3))!;
+    const hit = field.pick(alongMinusZ(3, 2))!;
     expect(hit.handle).toBe(handle);
-    expect(hit.point.z).toBeCloseTo(1, 5);
-    expect(field.pick(alongMinusZ(3, 4.5))).toBeUndefined();
+    expect(hit.point.z).toBeCloseTo(-1, 5);
+    expect(hit.distance).toBeCloseTo(11, 5);
+    expect(field.pick(alongMinusZ(3, 5))).toBeUndefined();
+    expect(field.pick(alongMinusZ(0, 2))).toBeUndefined();
   });
 
   test('a ray through a gap between the parts passes the object and hits the one behind', () => {
@@ -135,6 +141,9 @@ describe('ImpostorField#pick()', () => {
       const field = grove({reach});
       const [handle] = handleOf(field, [0, 0, 0]);
       field.update(view);
+      let near = 0;
+      field.forEachNear(() => near++);
+      expect(near).toBe(reach === 1000 ? 1 : 0);
       const hit = field.pick(alongMinusZ())!;
       expect(hit.handle).toBe(handle);
       return hit;
