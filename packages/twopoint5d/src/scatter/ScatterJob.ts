@@ -5,6 +5,35 @@ import type {Scatter, ScatterData, ScatterPlace} from './Scatter.js';
 
 const NO_PLACES: readonly ScatterPlace[] = Object.freeze([]);
 
+/** The candidate of a grid cell that the density lets stand, with the density's spacing there. */
+export interface Candidate {
+  x: number;
+  z: number;
+  spacing: number;
+  /** Against the thinning: of two candidates too close, the higher priority stands. */
+  priority: number;
+}
+
+/**
+ * Makes the candidate of grid cell `ix`, `iz` into `out` from the hashes of the cell and the density
+ * at its point alone, and answers whether the density lets it stand. The one place a candidate is
+ * made, so that `ScatterJob` and `Scatter#findPlace()` try the same bits. Not part of the public API.
+ */
+export function candidateOf(scatter: Scatter, data: ScatterData, ix: number, iz: number, out: Candidate): boolean {
+  const {seed, spacingMin, spacingMax} = data;
+  const cell = spacingMin / Math.SQRT2;
+  const x = (ix + hashUnit(ix, iz, seed, SALT.candidateX)) * cell;
+  const z = (iz + hashUnit(ix, iz, seed, SALT.candidateZ)) * cell;
+  const density = scatter.densityAt(x, z);
+  if (!(hashUnit(ix, iz, seed, SALT.stand) < density)) return false;
+  out.x = x;
+  out.z = z;
+  // the expression of Scatter#spacingAt(), so that both answer the same bits
+  out.spacing = spacingMax + (spacingMin - spacingMax) * density;
+  out.priority = hashUnit(ix, iz, seed, SALT.priority);
+  return true;
+}
+
 /**
  * The place a candidate of grid cell `ix`, `iz` becomes at (x, z): its turn, its species — of its
  * grove, within `mix` of a border perhaps of the grove across it —, its age, size and height. Read
@@ -22,11 +51,16 @@ export function placeOf(data: ScatterData, x: number, z: number, ix: number, iz:
     species = mixed ? groveSpecies(groves, nextX, nextZ, seed) : groveSpecies(groves, cellX, cellZ, seed);
     age = groveAge;
   }
+  let y = 0;
+  if (data.heightAt !== undefined) {
+    y = data.heightAt(x, z);
+    if (!Number.isFinite(y)) throw new RangeError(`Scatter: heightAt must answer a finite number, got ${describeValue(y)}`);
+  }
   const unit = hashUnit(ix, iz, seed, SALT.scale);
   const t = scale.byAge ? 0.75 * age + 0.25 * unit : unit;
   return {
     x,
-    y: data.heightAt?.(x, z) ?? 0,
+    y,
     z,
     yaw: hashUnit(ix, iz, seed, SALT.yaw) * 2 * Math.PI,
     scale: scale.min + (scale.max - scale.min) * t,
@@ -49,7 +83,6 @@ export class ScatterJob {
   readonly #z0: number;
   readonly #x1: number;
   readonly #z1: number;
-  readonly #cell: number;
   /** How many cells away a candidate within `spacing[1]` may lie. */
   readonly #reach: number;
   /** The widened grid: its first cell and its size in cells. */
@@ -68,6 +101,7 @@ export class ScatterJob {
   readonly #places: ScatterPlace[] = [];
   #rowsWorked = 0;
   #done = false;
+  #threw = false;
 
   /** @internal */
   constructor(scatter: Scatter, data: ScatterData, x0: number, z0: number, x1: number, z1: number) {
@@ -78,7 +112,6 @@ export class ScatterJob {
     this.#x1 = x1;
     this.#z1 = z1;
     const cell = data.spacingMin / Math.SQRT2;
-    this.#cell = cell;
     this.#reach = Math.ceil(data.spacingMax / cell);
     const empty = !(x0 < x1 && z0 < z1);
     this.#ix0 = Math.floor((x0 - data.spacingMax) / cell);
@@ -113,11 +146,20 @@ export class ScatterJob {
     if (typeof deadline !== 'number' || Number.isNaN(deadline)) {
       throw new TypeError(`ScatterJob#step(): deadline must be a number, got ${describeValue(deadline)}`);
     }
+    if (this.#threw) {
+      throw new Error('ScatterJob#step(): the job threw in an earlier step and cannot go on — start a new squareJob()');
+    }
     if (this.#done) return true;
     for (;;) {
       const row = this.#rowsWorked++;
-      if (row < this.#height) this.#standRow(row);
-      else this.#thinRow(this.#thinRow0 + row - this.#height);
+      try {
+        if (row < this.#height) this.#standRow(row);
+        else this.#thinRow(this.#thinRow0 + row - this.#height);
+      } catch (error) {
+        // the row is counted but not worked: going on would leave its cells at zero, phantom places
+        this.#threw = true;
+        throw error;
+      }
       const now = performance.now();
       if (this.#rowsWorked === this.#height + this.#thinRows) {
         this.#done = true;
@@ -128,21 +170,15 @@ export class ScatterJob {
   }
 
   #standRow(row: number): void {
-    const {seed, spacingMin, spacingMax} = this.#data;
-    const scatter = this.#scatter;
-    const cell = this.#cell;
+    const candidate: Candidate = {x: 0, z: 0, spacing: 0, priority: 0};
     const iz = this.#iz0 + row;
     let i = row * this.#width;
     for (let ix = this.#ix0, end = ix + this.#width; ix < end; ix++, i++) {
-      const x = (ix + hashUnit(ix, iz, seed, SALT.candidateX)) * cell;
-      const z = (iz + hashUnit(ix, iz, seed, SALT.candidateZ)) * cell;
-      const density = scatter.densityAt(x, z);
-      if (hashUnit(ix, iz, seed, SALT.stand) < density) {
-        this.#x[i] = x;
-        this.#z[i] = z;
-        // the expression of Scatter#spacingAt(), so that both answer the same bits
-        this.#spacing[i] = spacingMax + (spacingMin - spacingMax) * density;
-        this.#priority[i] = hashUnit(ix, iz, seed, SALT.priority);
+      if (candidateOf(this.#scatter, this.#data, ix, iz, candidate)) {
+        this.#x[i] = candidate.x;
+        this.#z[i] = candidate.z;
+        this.#spacing[i] = candidate.spacing;
+        this.#priority[i] = candidate.priority;
       } else {
         this.#x[i] = Number.NaN;
       }

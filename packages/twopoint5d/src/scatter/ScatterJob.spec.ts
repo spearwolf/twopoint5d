@@ -243,3 +243,43 @@ describe('Scatter#placesOfSquare and Scatter#squareJob', () => {
     expect(() => job.step('soon' as unknown as number)).toThrow('ScatterJob#step(): deadline must be a number');
   });
 });
+
+describe('ScatterJob after a throw', () => {
+  it('a job that threw in a step refuses every later step', () => {
+    let calls = 0;
+    const flaky = new Scatter({
+      seed: 4,
+      density: {
+        fn: () => {
+          if (++calls === 40) throw new Error('flaky density');
+          return 1;
+        },
+      },
+      spacing: [2, 2],
+      species: {grass: 1},
+    });
+    const job = flaky.squareJob(0, 0, 60);
+
+    expect(() => job.step(Infinity)).toThrow('flaky density');
+    expect(() => job.step(Infinity)).toThrow(
+      'ScatterJob#step(): the job threw in an earlier step and cannot go on — start a new squareJob()',
+    );
+    expect(job.done).toBe(false);
+  });
+});
+
+describe('Scatter heightAt', () => {
+  it('refuses an answer that is not a finite number', () => {
+    for (const answer of [Number.NaN, undefined, Infinity, '3']) {
+      const bumpy = new Scatter({seed: 4, spacing: [2, 2], species: {grass: 1}, heightAt: () => answer as number});
+
+      expect(() => bumpy.placesWithin(0, 0, 20, 20)).toThrow(/^Scatter: heightAt must answer a finite number, got /);
+    }
+  });
+
+  it('is 0 where no heightAt is given', () => {
+    const flat = new Scatter({seed: 4, spacing: [2, 2], species: {grass: 1}});
+
+    expect(flat.placesWithin(0, 0, 20, 20).every((place) => place.y === 0)).toBe(true);
+  });
+});

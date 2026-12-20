@@ -6,7 +6,7 @@ import {describeValue} from '../utils/describeValue.js';
 import {isRecord} from '../utils/isRecord.js';
 import {drawIndex, groveCell, groveSpecies} from './groves.js';
 import {fractalNoise, hashUnit, SALT} from './hash.js';
-import {ScatterJob} from './ScatterJob.js';
+import {candidateOf, type Candidate, placeOf, ScatterJob} from './ScatterJob.js';
 
 const SUBJECT = 'new Scatter()';
 
@@ -216,6 +216,42 @@ export class Scatter {
     job.step(Infinity);
     // the job is dropped here, so its list is the caller's
     return job.places as ScatterPlace[];
+  }
+
+  /**
+   * A place within `radius` of (x, z) where the density lets one stand and `isFree(x, z, spacing)`
+   * agrees, or undefined. Tries the candidates of the grid cells around the point, nearest first, a
+   * tie by cell (z, then x), so the same call answers the same place. The place is built as
+   * `placesWithin()` builds it; the thinning does not run — what stands already is for `isFree` to judge.
+   */
+  findPlace(
+    x: number,
+    z: number,
+    radius: number,
+    isFree: (x: number, z: number, spacing: number) => boolean,
+  ): ScatterPlace | undefined {
+    const subject = 'Scatter#findPlace()';
+    assertFinite(x, subject, 'x');
+    assertFinite(z, subject, 'z');
+    assertPositiveFinite(radius, subject, 'radius');
+    if (typeof isFree !== 'function') throw new TypeError(`${subject}: isFree must be a function, got ${describeValue(isFree)}`);
+    const data = this.#data;
+    const cell = data.spacingMin / Math.SQRT2;
+    const tries: {ix: number; iz: number; d2: number; candidate: Candidate}[] = [];
+    for (let iz = Math.floor((z - radius) / cell) - 1, izEnd = Math.floor((z + radius) / cell) + 1; iz <= izEnd; iz++) {
+      for (let ix = Math.floor((x - radius) / cell) - 1, ixEnd = Math.floor((x + radius) / cell) + 1; ix <= ixEnd; ix++) {
+        const candidate: Candidate = {x: 0, z: 0, spacing: 0, priority: 0};
+        if (!candidateOf(this, data, ix, iz, candidate)) continue;
+        const d2 = (candidate.x - x) ** 2 + (candidate.z - z) ** 2;
+        if (d2 <= radius * radius) tries.push({ix, iz, d2, candidate});
+      }
+    }
+    // the rows and cells were walked in cell order, so a stable sort keeps the tie-break
+    tries.sort((a, b) => a.d2 - b.d2);
+    for (const {ix, iz, candidate} of tries) {
+      if (isFree(candidate.x, candidate.z, candidate.spacing)) return placeOf(data, candidate.x, candidate.z, ix, iz);
+    }
+    return undefined;
   }
 
   /** `placesWithin()` of the square `col`, `row` of a grid of `size`. */
