@@ -37,6 +37,8 @@ combinesWith:
     why: "A tint colours a model on top of its vertex colours: the `color` of `Tint` and the vertex colours of a `.glb` both stay on the geometry."
   - id: light-patches
     why: "One `LightPatches` feature darkens a model of one's own and its sprite stand-in by the same patch where they stand."
+  - id: glitch
+    why: "One `Glitch` feature drives a mesh kind and a sprite kind alike: a model of one's own and its sprite stand-in slip in the same bands by the same attribute."
 handRolled:
   - pattern: '\bnew\s+InstancedMesh\b'
     says: instanced models of your own

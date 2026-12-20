@@ -389,8 +389,7 @@ describe('GroundShadowMap with impostor fields', () => {
 
   describe('with Glitch', () => {
     const glitching = () => {
-      const w = settled([wave({weight: 'height', axis: 'wind'}), Glitch]);
-      w.field.setUniform('waveAmplitude', 0);
+      const w = settled([Glitch]);
       w.frame(-1000);
       const run = (from: number) => {
         const drawn = new Map<number, number[]>(ALL.map((half) => [half, []]));

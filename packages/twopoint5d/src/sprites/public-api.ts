@@ -20,6 +20,7 @@ export {FlatPlacement, flatPlacement, type FlatPlacementOptions, GroundPlacement
 export {Flip, type FlipApi} from './features/Flip.js';
 export {type BakeFrameHullsOptions, bakeFrameHulls, FrameHull} from './features/FrameHull.js';
 export {Flash, type FlashApi} from './features/Flash.js';
+export {Glitch, type GlitchApi} from './features/Glitch.js';
 export {InstancePosition, type InstancePositionApi} from './features/InstancePosition.js';
 export {InstanceScale, type InstanceScaleApi} from './features/InstanceScale.js';
 export {NineSlice, type NineSliceApi, type SliceInsets} from './features/NineSlice.js';

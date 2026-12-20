@@ -1,15 +1,16 @@
 # Proposal: scenery effects — ground shadows, patches of light, wind, glitch
 
-Status: **phases A, B and C implemented** — see the guide sections
+Status: **phases A, B, C and D implemented** — see the guide sections
 ["Shadows on the ground: `GroundShadowMap`"](../sprites.md#shadows-on-the-ground-groundshadowmap),
 ["Patches of light: `LightPatches`"](../sprites.md#patches-of-light-lightpatches) and
-["Wind: `windAt()`"](../sprites.md#wind-windat) in `docs/sprites.md`;
+["Wind: `windAt()`"](../sprites.md#wind-windat) and ["Glitch"](../sprites.md#glitch) in `docs/sprites.md`;
 held by the specs in [`src/ground-shadows/`](../../src/ground-shadows/), in
 [`src/sprites/impostor/LightPatches.spec.ts`](../../src/sprites/impostor/LightPatches.spec.ts) and in
-[`src/sprites/features/windAt.spec.ts`](../../src/sprites/features/windAt.spec.ts) and by
-[`ground-shadow-map.test.js`](../../../twopoint5d-testing/test/ground-shadow-map.test.js) and
-[`light-patches.test.js`](../../../twopoint5d-testing/test/light-patches.test.js) under WebGPU
-and WebGL 2. Phase D is open.
+[`src/sprites/features/windAt.spec.ts`](../../src/sprites/features/windAt.spec.ts) and
+[`src/sprites/features/Glitch.spec.ts`](../../src/sprites/features/Glitch.spec.ts) and by
+[`ground-shadow-map.test.js`](../../../twopoint5d-testing/test/ground-shadow-map.test.js),
+[`light-patches.test.js`](../../../twopoint5d-testing/test/light-patches.test.js) and
+`glitch.test.js` under WebGPU and WebGL 2.
 
 Where the build of phase A left the first draft, each stated now in the section named:
 
@@ -69,6 +70,24 @@ Where the build of phase C sharpened the first draft, each stated now in the sec
 8. **A range is refused unless it is an array of exactly two finite numbers** (`TypeError` for the shape, `RangeError` for a non-finite end). Any finite pair is allowed: an equal pair is a constant (to rounding), a pair with the storm below the breeze falls with the strength, a negative speed runs the wave the other way (§4, §9).
 9. **Options that are no object, and a key other than `amplitude`, `frequency` and `speed`, are refused with a `TypeError`** naming the known keys, so a typo does not leave the defaults in place unseen (§4, §9).
 10. **The types are `WindValues` (the result), `WindOptions` and `WindRange`** (`readonly [breeze: number, storm: number]`), so no name of the demo's `Wind` is taken by accident (§6).
+
+Where the build of phase D sharpened the first draft, each stated now in the section named:
+
+1. **Colour order**: the colour stage runs at `ColorOrder.Dissolve + 50` (450), after `Dissolve` and before `ColorOrder.Pass`, with no new key on `ColorOrder`; it breaks up what the dissolve left, its glowing edge included, both only lower the alpha so the cut is the same in either order, and a pass's `ShadowMask` runs after both (§11).
+2. **Mesh order**: the mesh stage runs at `MeshOrder.Offset + 50` (150), after `wave()` and before `MeshOrder.Project` (`PlanarShadow`), `Mirror` and `Hide`: a shadow and a reflection slip with their object, a hidden object still collapses (§5.2).
+3. **The right of the camera on a mesh kind** is `cameraRightLocal()`, in the local space of the mesh after the built-in placement, flattened onto the ground with its length floored at `1e-6`, so a shift never changes the height of a vertex and with it its band (§5.2, §11).
+4. **Height above the foot**: the mesh stage takes `position.y − instancePosition.y` of the placed vertex, the colour stage the height of three's `positionLocal` varying, the vertex as the mesh stages left it (§5.2).
+5. **Band**: `B = max(floor(glitchBands), 1)`, the band `min(floor(u + 0.001), B − 1)` of `u = clamp(h / max(glitchHeight, 1e-6), 0, 1) · B`; the bias of a thousandth of a band puts a vertex on a border into the band above on both forms (§5.1).
+6. **Hash**: the sine hash of `Dissolve` through its internal `cellHash`, inputs kept small by wrapping the step at 4096; the arrangement is the same on every frame of one engine but not across browsers or devices, and a sprite and a model agree on one engine (§5.2).
+7. **Defaults**: `glitchBands` 8, `glitchHeight` 1, `glitchShift` 0.25 units, `glitchRate` 12; `glitchColors` became the two uniforms `glitchColorA` `[0, 1, 1]` and `glitchColorB` `[1, 0, 1]`, since a uniform of a feature is a float or a vec2 to vec4 and holds no pair of colours (§5.3).
+8. **Shift and amount**: the stages read `clamp(glitch, 0, 1)`, so an easing that overshoots glitches as at its end; the shift is `glitchShift · glitch · (2 · draw − 1)` along the flat right (§5.1).
+9. **The look**: every term is scaled by the glitch or by `step(1e-6, glitch)`, so glitch 0 leaves the colour bit for bit — flicker, four scanlines a band, a band tint of 0.35, a fringe line of the bottom 0.15 of a band, blocks a band high and as wide, all of them gone at 1 (§5.1).
+10. **In a pass that projects** the shadow slips band by band with its object, and the colour stage runs before `ShadowMask`, so blocks drop the shadow's coverage and all of it goes at 1; the shadow reads the projected height, near the foot, so it breaks up with its object, not block for block (§5.2).
+11. **`GroundShadowMap`**: a glitch counts as running through the hook of phase A, `RUNS_WITH_TIME`, with `glitch` between 0 and 1; the hook is state-based, so a held glitch keeps redrawing — the near map in every frame, the middle and far maps four times a second — while `time` runs and is written (§2.1, §5.2).
+12. **`glitchHeight` on an `ImpostorField`** is set per species, as `waveHeight`, the same value on both forms (§5.3).
+13. **Impostor bands** lie by the height of the quad vertex `ImpostorPlacement` placed; under a camera far above the horizon the quad leans and its bands lie a little closer to the centre than the model's, so the browser test compares under a level camera (§5.2, §8).
+14. **The colour stage reads the absolute height above the foot**, so a reflection mirrored at the foot glitches as its object does and nothing below the foot turns solid fringe; the fringe line is gated off at the foot itself, where a sprite lying flat on the ground sits whole (§5.2).
+15. **In a `GroundShadowMap`** the shadow of a glitching object slips its bands along world `+x`, the right of the map's camera, not the viewer's (§2.1, §5.2).
 
 ## 1. Goal
 

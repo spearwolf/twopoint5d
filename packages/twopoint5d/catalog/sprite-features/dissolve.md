@@ -13,6 +13,8 @@ combinesWith:
     why: "A dissolve cuts holes through a noise where a fade lowers the alpha of the whole, and its edge glows like a flash that moves with the cut."
   - id: feature-meshes
     why: "One `Dissolve` feature drives a mesh kind and a sprite kind alike: a model of one's own and its sprite stand-in grow in or burn away by the same attribute."
+  - id: glitch
+    why: "A glitch breaks up what a dissolve leaves, the glowing edge of the cut included: an object that burns away can flicker and slip while it goes."
 variants:
   - name: Growing in
     description: "`dissolve` eased from 1 to 0 over a second: the object builds itself out of the noise."

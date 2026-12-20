@@ -277,8 +277,6 @@ describe('LightPatches', () => {
   test('takes the uniforms of a holder as LightPatchesUniforms', () => {
     const sprites = new FeatureSprites(swayKind, {capacity: 1});
     expectTypeOf(sprites.uniforms!).toExtend<LightPatchesUniforms>();
-    const node: LightPatchesUniforms = sprites.uniforms!;
-    void node;
     sprites.dispose();
   });
 });

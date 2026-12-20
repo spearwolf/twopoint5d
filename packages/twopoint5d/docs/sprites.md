@@ -1300,8 +1300,8 @@ eased  = t²
   `±Infinity`, a string, `undefined` — is refused with a `RangeError`.
 - **A range** is a pair of two finite numbers, `[breeze, storm]`; anything else is refused, a wrong
   shape with a `TypeError`, a non-finite end with a `RangeError`. Any finite pair is allowed: an equal
-  pair is a constant (to rounding), a storm below the breeze falls with the strength, a negative speed runs the wave the
-  other way.
+  pair is a constant (to rounding), a storm below the breeze falls with the strength, a negative speed
+  runs the wave the other way.
 - **Options** that are no object and a key other than `amplitude`, `frequency` and `speed` are refused
   with a `TypeError` that names the three, so `ampltude` does not leave the default in place unseen.
 - **Cost.** One small object per call, no state: for a slider or a gust per frame, not for a loop over
@@ -1415,6 +1415,111 @@ export function frame(seconds: number) {
 - It acts in `ColorOrder.Dissolve` (400), after `Fade` and `Flash` and before the passes, so a
   shadow follows what is left.
 
+### Glitch
+
+`Glitch` breaks a sprite or a model up like a broken render: bands of it slip sideways, fringes of cyan and
+magenta run along their edges, the brightness flickers, scanlines cross it and blocks drop out. `glitch` is 0
+for a whole object and 1 for a gone one. It is written for both forms, a sprite kind and a mesh kind: the same
+feature, the same attribute, and the bands lie alike on both.
+
+```ts check
+import {
+  defineMeshKind,
+  defineSprite,
+  FeatureMeshes,
+  FeatureSprites,
+  FlatPlacement,
+  Glitch,
+  gridBase,
+  InstancePosition,
+  InstanceScale,
+  QuadSize,
+  TextureColor,
+  Yaw,
+} from '@spearwolf/twopoint5d';
+import {BoxGeometry, MeshStandardMaterial, Texture} from 'three/webgpu';
+
+// eight bands: a model slips by its height, and eight rows of a grid base slip the same way on its sprite
+const Tree = defineMeshKind({features: [InstancePosition, Yaw, InstanceScale, Glitch]});
+const TreeSprite = defineSprite({
+  base: gridBase({columns: 1, rows: 8}),
+  features: [InstancePosition, FlatPlacement, QuadSize, TextureColor, Glitch],
+});
+
+// 3 units high, the foot on the instance position
+const trees = new FeatureMeshes(Tree, {
+  parts: [{geometry: new BoxGeometry(1, 3, 1).translate(0, 1.5, 0), material: new MeshStandardMaterial()}],
+  capacity: 10,
+  uniforms: {glitchHeight: 3},
+});
+const sprites = new FeatureSprites(TreeSprite, {
+  capacity: 10,
+  textures: {colorMap: new Texture()},
+  baseArgs: [0.5, 0.5, 0, 0.5],
+  uniforms: {glitchHeight: 3},
+});
+const tree = trees.createInstance();
+const stand = sprites.createSprite();
+stand?.setSize(1, 3);
+let moved = false;
+
+// it breaks up over half a second, steps aside while it is gone and comes back over half a second
+export function frame(seconds: number) {
+  const glitch = seconds < 1 ? Math.min(seconds / 0.5, 1) : Math.max(1 - (seconds - 1) / 0.5, 0);
+  if (seconds >= 0.5 && !moved) {
+    tree?.setPosition(4, 0, 0);
+    stand?.setPosition(4, 0, 0);
+    moved = true;
+  }
+  if (tree != null) tree.glitch = glitch;
+  if (stand != null) stand.glitch = glitch;
+  trees.setUniform('time', seconds);
+  sprites.setUniform('time', seconds);
+  trees.update();
+  sprites.update();
+}
+```
+
+- `glitch` is a **dynamic** attribute, 0 for a new sprite or instance; every `update()` uploads it. A value
+  beyond the ends acts as the end, so an easing that overshoots glitches as at its end.
+- The uniforms belong to the kind: `glitchBands` (8, whole bands, at least one), `glitchHeight` (1, the height
+  the bands cover, in units of the mesh), `glitchShift` (0.25, the largest slip, in units of the mesh),
+  `glitchRate` (12, steps per second) and the two fringe colours `glitchColorA` (`[0, 1, 1]`, cyan) and
+  `glitchColorB` (`[1, 0, 1]`, magenta). `time` is declared shared, exactly as `wave()` and `AnimatedFrames`
+  declare it: one `setUniform('time', t)` on a holder drives all three.
+- What `glitch` does, each term scaled by it: every band slips along the right of the camera by its own draw
+  of up to `glitchShift · glitch`, drawn anew at every step; the brightness jumps from step to step; four
+  scanlines a band darken it; each band takes a tint of its fringe colour, and the bottom of every band runs
+  a line of pure fringe colour; blocks a band high and as wide drop out. At 0 the colour is left exactly as it
+  is, at 1 every block is gone.
+- The bands are cut by the **height above the foot**, `instancePosition.y`, up to `glitchHeight`: on a model by
+  the height of each vertex, on a sprite by the height of the vertex its grid base places — eight rows of a
+  grid base for eight bands. A model's own vertex rows carry the slip, so a box of one segment shears as one
+  piece. The fringe line and the blocks are drawn in the fragment by the same height, so the band edges
+  stand hard on both forms whatever the geometry.
+- The slip runs along the right of the camera, flattened onto the ground: it never changes the height of a
+  vertex, and with it its band.
+- The stages: the mesh stage runs at `MeshOrder.Offset + 50` (150), after `wave()` and before a shadow or a
+  reflection projects, so those slip with their object. The colour stage runs at `ColorOrder.Dissolve + 50`
+  (450), after `Dissolve` and before the passes, so it breaks up the glowing edge of a dissolve as well; both
+  only lower the alpha, so the cut is the same in either order.
+- The colour stage reads the height above the foot as an absolute value, so a reflection mirrored at the foot
+  glitches as its object does, and nothing below the foot turns solid fringe.
+- A shadow follows its object. A `ShadowPass` slips its shadow band by band and runs the colour stage before
+  `ShadowMask`, so blocks drop the shadow's coverage and all of it goes at 1; it reads the projected height,
+  near the foot, so its blocks are not the object's block for block. In a `GroundShadowMap` the shadow of a
+  glitching object slips its bands along world `+x`, the right of the map's camera, not the viewer's; the near
+  map draws again in every frame while a `glitch` between 0 and 1 runs with `time` and the middle and far maps
+  at most four times a second, whether it is written or held.
+- In an `ImpostorField`, list it in `features`; set `glitchHeight` per species, to the height of its model,
+  the same on both forms, as `waveHeight` (see "Uniforms in three reaches"). Under a camera high above the
+  horizon the quad of an impostor leans towards it, and its bands lie a little closer to the centre than the
+  model's.
+- The arrangement of the bands and blocks is the same on every frame of one browser but not across browsers or
+  devices (`sin` of large arguments is not specified to the bit); a sprite and a model agree on one engine.
+- There is no true channel offset: a stage of a feature reads no neighbouring pixel, so the fringes are
+  coloured bands, not shifted channels.
+
 ### Patches of light: `LightPatches`
 
 Light that moves over a still scene: `LightPatches` darkens a sprite or a model by slow patches of cloud
@@ -1481,7 +1586,8 @@ export function frame(seconds: number) {
 
 - `windDirection` and `time` are declared shared, exactly as `wave()` and `AnimatedFrames` declare them: a
   kind with a `wave({axis: 'wind'})` holds one of each, and one `setUniform('windDirection', 0, 1)` turns
-  sway and drift alike. A zero `windDirection` holds the patches still, otherwise they drift towards `+windDirection`.
+  sway and drift alike. A zero `windDirection` holds the patches still, otherwise they drift towards
+  `+windDirection`.
 - It reads three's `positionWorld`, the placed vertex carried to the fragment, so a sprite and a model
   standing in one patch darken alike; an impostor darkens by the patch at its quad. Near a patch edge —
   a few units wide at the default scale — that can differ from its model's by up to the full shade,
@@ -1499,11 +1605,11 @@ export function frame(seconds: number) {
   `lit · lightPatchesAt(positionWorld, sprites.uniforms)`. `uniforms` is a record of nodes by name, the
   `uniforms` of sprites or meshes with `LightPatches` — a later `setUniform()` reaches the material — or
   `uniform()` nodes of your own under `lightPatchesScale`, `lightPatchesShade`, `lightPatchesSpeed`,
-  `windDirection` and `time` for a scene without any feature. An `ImpostorField` or a `SpriteField` holds no `uniforms` record of
-  its own: give the ground `uniform()` nodes of your own, starting at the defaults, and write them wherever
-  you call `field.setUniform()`. It throws a `TypeError` for a `position`
-  that is no node, for `uniforms` that are no object (the `undefined` of a disposed holder too) and for
-  the first name that holds no node.
+  `windDirection` and `time` for a scene without any feature. An `ImpostorField` or a `SpriteField` holds
+  no `uniforms` record of its own: give the ground `uniform()` nodes of your own, starting at the
+  defaults, and write them wherever you call `field.setUniform()`. `lightPatchesAt()` throws a `TypeError`
+  for a `position` that is no node, for `uniforms` that are no object (the `undefined` of a disposed
+  holder too) and for the first name that holds no node.
 - The values are not checked: a `lightPatchesShade` above 1 brightens, a negative `lightPatchesSpeed`
   drifts against the wind, a `lightPatchesScale` of 0 or less is floored and draws the finest grain
   instead of `NaN`.
@@ -3924,7 +4030,7 @@ instances of Geometry Nodes export as well, marked experimental there.
 A name no form declares is refused, and so is a form that declares none of that name. The uniforms of
 the shadow pass exist only with `shadow: true`. Every call answers to the forms that declare the name:
 `impostorSun` and the other uniforms of the impostor light reach the impostors alone. The field converts
-no value; two uniforms of the library's features take another value per form or per species:
+no value; three uniforms of the library's features take another value per form or per species:
 
 - **`dissolveScale` of `Dissolve`** counts noise cells per unit of quad space on an impostor and per
   unit of the model on a model, and an impostor's quad is about `2 · sheet.radius` across. For the same
@@ -3939,6 +4045,9 @@ no value; two uniforms of the library's features take another value per form or 
 - **`waveHeight` of `wave({weight: 'height'})`** is the height at which the sway is full, the same on
   both forms, but another for each species: set it per species to the height of its model, as the
   recipe does.
+
+- **`glitchHeight` of `Glitch`** is the height the bands cover, the same on both forms, and another for
+  each species: set it per species to the height of its model, as `waveHeight`.
 
 ### Reading the objects and their changes
 
@@ -4743,17 +4852,19 @@ grassSprites.setUniform('groundShadeDarkness', 0.6);
 - **The objects of a field, as the light sees them.** An added `ImpostorField` casts the impostor
   shadow of every object, the near ones included: a near object keeps casting the shadow of its impostor
   while its model is drawn, so nothing changes at the hand-over. The near map sways with the field's
-  `wave()`, dissolves with `Dissolve` and leaves out what `visible` hides, in every frame in which
-  something of it moves. The middle and far maps show the trees at rest, unswayed, dissolving and hiding
-  as the near map does.
+  `wave()`, dissolves with `Dissolve`, glitches with `Glitch` and leaves out what `visible` hides, in every
+  frame in which something of it moves. The middle and far maps show the trees at rest, unswayed, dissolving,
+  glitching and hiding as the near map does. A glitching object's shadow slips its bands along world `+x`, the
+  right of the map's camera, not the viewer's.
 - **Uniforms followed.** What the field's `setUniform()` and a species' `setUniform()` write reaches the
   maps in the next `update()`: a uniform of `wave()` draws the near map, `time` draws nothing by itself,
   and any other draws every map. `time` running draws the near map in every frame while the field sways —
-  a `waveAmplitude` other than 0 —, and nothing while it is calm.
+  a `waveAmplitude` other than 0 — or an object glitches, a `glitch` between 0 and 1 held or written, and
+  nothing while it is calm; the middle and far maps follow a held glitch at most four times a second.
 - **When it draws.** `setSun()`, a mesh added, removed or moved, a field added, removed, moved or
   disposed: every map at once. A plant, a free, a move or a change of `visible` in a field: every map that
   sees the object's shadow, at once — the old place and the new one for a move. A written attribute, a
-  dissolve: the near map at once, the middle and far maps at most four times a second, and the last step
+  dissolve, a running glitch: the near map at once, the middle and far maps at most four times a second, and the last step
   within 250 ms though nothing is written after it. A sun at or below the horizon casts nothing — every
   map is drawn once, empty, and nothing a field or a mesh does draws until the sun is up again. A still
   frame draws nothing and leaves the renderer untouched; a frame that draws draws far, middle, near and
@@ -4829,7 +4940,8 @@ uniform bound through `bindUniform()` is not followed; write it with `setUniform
 to follow it. The ground is the plane y = 0 of the world, and a hill takes the shadow laid onto that
 plane; an object off y = 0 casts its shadow shifted along the sun onto it. There is one sun, and it is a
 direction: no point light, no second sun. A fading object casts a whole shadow, since blending by the
-larger value ignores the alpha; `Dissolve`, which cuts the object away, cuts its shadow with it.
+larger value ignores the alpha; `Dissolve`, which cuts the object away, cuts its shadow with it, and
+`Glitch` breaks it up and takes it away with the object.
 
 ## Presets
 
