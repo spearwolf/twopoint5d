@@ -10,7 +10,7 @@ held by the specs in [`src/ground-shadows/`](../../src/ground-shadows/), in
 [`src/sprites/features/Glitch.spec.ts`](../../src/sprites/features/Glitch.spec.ts) and by
 [`ground-shadow-map.test.js`](../../../twopoint5d-testing/test/ground-shadow-map.test.js),
 [`light-patches.test.js`](../../../twopoint5d-testing/test/light-patches.test.js) and
-`glitch.test.js` under WebGPU and WebGL 2.
+[`sprites-glitch.test.js`](../../../twopoint5d-testing/test/sprites-glitch.test.js) under WebGPU and WebGL 2.
 
 Where the build of phase A left the first draft, each stated now in the section named:
 
