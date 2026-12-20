@@ -238,12 +238,12 @@ export class Scatter {
     const data = this.#data;
     const cell = data.spacingMin / Math.SQRT2;
     const tries: {ix: number; iz: number; d2: number; candidate: Candidate}[] = [];
+    const scratch: Candidate = {x: 0, z: 0, spacing: 0, priority: 0};
     for (let iz = Math.floor((z - radius) / cell) - 1, izEnd = Math.floor((z + radius) / cell) + 1; iz <= izEnd; iz++) {
       for (let ix = Math.floor((x - radius) / cell) - 1, ixEnd = Math.floor((x + radius) / cell) + 1; ix <= ixEnd; ix++) {
-        const candidate: Candidate = {x: 0, z: 0, spacing: 0, priority: 0};
-        if (!candidateOf(this, data, ix, iz, candidate)) continue;
-        const d2 = (candidate.x - x) ** 2 + (candidate.z - z) ** 2;
-        if (d2 <= radius * radius) tries.push({ix, iz, d2, candidate});
+        if (!candidateOf(this, data, ix, iz, scratch)) continue;
+        const d2 = (scratch.x - x) ** 2 + (scratch.z - z) ** 2;
+        if (d2 <= radius * radius) tries.push({ix, iz, d2, candidate: {...scratch}});
       }
     }
     // the rows and cells were walked in cell order, so a stable sort keeps the tie-break

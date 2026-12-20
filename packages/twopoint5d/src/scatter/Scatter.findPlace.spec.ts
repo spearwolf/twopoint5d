@@ -27,13 +27,11 @@ describe('Scatter#findPlace', () => {
       tried.push(Math.hypot(x - 10, z - 20));
       return tried.length === 6;
     });
-    const first = meadow.findPlace(10, 20, 12, () => true)!;
-    const [near] = meadow.placesWithin(first.x - 0.01, first.z - 0.01, first.x + 0.01, first.z + 0.01);
+    const [p] = meadow.placesWithin(0, 0, 40, 40);
 
     expect(tried).toEqual([...tried].sort((a, b) => a - b));
     expect(tried.length).toBe(6);
-    // the candidate is the job's one; thinning may drop it, never alter it
-    if (near) expect(near).toEqual(first);
+    expect(meadow.findPlace(p!.x, p!.z, 0.5, (x, z) => x === p!.x && z === p!.z)).toEqual(p);
   });
 
   it('answers the same place twice', () => {
