@@ -1,0 +1,190 @@
+import {describeValue} from '../utils/describeValue.js';
+import {drawIndex, groveCell, groveSpecies} from './groves.js';
+import {hashUnit, SALT} from './hash.js';
+import type {Scatter, ScatterData, ScatterPlace} from './Scatter.js';
+
+const NO_PLACES: readonly ScatterPlace[] = Object.freeze([]);
+
+/**
+ * The place a candidate of grid cell `ix`, `iz` becomes at (x, z): its turn, its species — of its
+ * grove, within `mix` of a border perhaps of the grove across it —, its age, size and height. Read
+ * from the hashes of the cell and the fields at the point alone. Not part of the public API.
+ */
+export function placeOf(data: ScatterData, x: number, z: number, ix: number, iz: number): ScatterPlace {
+  const {seed, groves, scale} = data;
+  let species: string;
+  let age = 0;
+  if (groves === undefined) {
+    species = data.species.names[drawIndex(data.species.cumulative, hashUnit(ix, iz, seed, SALT.placeSpecies))]!;
+  } else {
+    const {cellX, cellZ, nextX, nextZ, border, age: groveAge} = groveCell(x, z, groves.size, seed);
+    const mixed = border < groves.mix && hashUnit(ix, iz, seed, SALT.mix) < 0.5 * (1 - border / groves.mix);
+    species = mixed ? groveSpecies(groves, nextX, nextZ, seed) : groveSpecies(groves, cellX, cellZ, seed);
+    age = groveAge;
+  }
+  const unit = hashUnit(ix, iz, seed, SALT.scale);
+  const t = scale.byAge ? 0.75 * age + 0.25 * unit : unit;
+  return {
+    x,
+    y: data.heightAt?.(x, z) ?? 0,
+    z,
+    yaw: hashUnit(ix, iz, seed, SALT.yaw) * 2 * Math.PI,
+    scale: scale.min + (scale.max - scale.min) * t,
+    species,
+    age,
+  };
+}
+
+/**
+ * The places of a rectangle, worked grid row by grid row so that the work spreads over frames. Made
+ * by `Scatter#squareJob()`; answers what `Scatter#placesOfSquare()` does, bit for bit.
+ *
+ * Phase 1 makes the candidate of every cell of the rectangle widened by `spacing[1]`; phase 2 thins
+ * the candidates inside the rectangle against those around them (§2.2 of `natural-scatter.md`).
+ */
+export class ScatterJob {
+  readonly #scatter: Scatter;
+  readonly #data: ScatterData;
+  readonly #x0: number;
+  readonly #z0: number;
+  readonly #x1: number;
+  readonly #z1: number;
+  readonly #cell: number;
+  /** How many cells away a candidate within `spacing[1]` may lie. */
+  readonly #reach: number;
+  /** The widened grid: its first cell and its size in cells. */
+  readonly #ix0: number;
+  readonly #iz0: number;
+  readonly #width: number;
+  readonly #height: number;
+  /** The grid rows phase 2 works: those whose candidates may lie inside the rectangle. */
+  readonly #thinRow0: number;
+  readonly #thinRows: number;
+  /** Per cell of the widened grid; `x` is NaN where the density turned the candidate down. */
+  readonly #x: Float64Array;
+  readonly #z: Float64Array;
+  readonly #spacing: Float64Array;
+  readonly #priority: Float64Array;
+  readonly #places: ScatterPlace[] = [];
+  #rowsWorked = 0;
+  #done = false;
+
+  /** @internal */
+  constructor(scatter: Scatter, data: ScatterData, x0: number, z0: number, x1: number, z1: number) {
+    this.#scatter = scatter;
+    this.#data = data;
+    this.#x0 = x0;
+    this.#z0 = z0;
+    this.#x1 = x1;
+    this.#z1 = z1;
+    const cell = data.spacingMin / Math.SQRT2;
+    this.#cell = cell;
+    this.#reach = Math.ceil(data.spacingMax / cell);
+    const empty = !(x0 < x1 && z0 < z1);
+    this.#ix0 = Math.floor((x0 - data.spacingMax) / cell);
+    this.#iz0 = Math.floor((z0 - data.spacingMax) / cell);
+    this.#width = empty ? 0 : Math.floor((x1 + data.spacingMax) / cell) - this.#ix0 + 1;
+    this.#height = empty ? 0 : Math.floor((z1 + data.spacingMax) / cell) - this.#iz0 + 1;
+    // one row early: far from the origin, a candidate's z may round onto the top edge of its cell
+    this.#thinRow0 = Math.floor(z0 / cell) - 1 - this.#iz0;
+    this.#thinRows = empty ? 0 : Math.floor(z1 / cell) - Math.floor(z0 / cell) + 2;
+    const cells = this.#width * this.#height;
+    this.#x = new Float64Array(cells);
+    this.#z = new Float64Array(cells);
+    this.#spacing = new Float64Array(cells);
+    this.#priority = new Float64Array(cells);
+    this.#done = empty;
+  }
+
+  /** The places once `step()` answered true; an empty array before. */
+  get places(): readonly ScatterPlace[] {
+    return this.#done ? this.#places : NO_PLACES;
+  }
+
+  get done(): boolean {
+    return this.#done;
+  }
+
+  /**
+   * Works grid row by grid row, reading `performance.now()` once after each, until a read is at or
+   * past `deadline`; answers true when done. Works at least one row per call.
+   */
+  step(deadline: number): boolean {
+    if (typeof deadline !== 'number' || Number.isNaN(deadline)) {
+      throw new TypeError(`ScatterJob#step(): deadline must be a number, got ${describeValue(deadline)}`);
+    }
+    if (this.#done) return true;
+    for (;;) {
+      const row = this.#rowsWorked++;
+      if (row < this.#height) this.#standRow(row);
+      else this.#thinRow(this.#thinRow0 + row - this.#height);
+      const now = performance.now();
+      if (this.#rowsWorked === this.#height + this.#thinRows) {
+        this.#done = true;
+        return true;
+      }
+      if (now >= deadline) return false;
+    }
+  }
+
+  #standRow(row: number): void {
+    const {seed, spacingMin, spacingMax} = this.#data;
+    const scatter = this.#scatter;
+    const cell = this.#cell;
+    const iz = this.#iz0 + row;
+    let i = row * this.#width;
+    for (let ix = this.#ix0, end = ix + this.#width; ix < end; ix++, i++) {
+      const x = (ix + hashUnit(ix, iz, seed, SALT.candidateX)) * cell;
+      const z = (iz + hashUnit(ix, iz, seed, SALT.candidateZ)) * cell;
+      const density = scatter.densityAt(x, z);
+      if (hashUnit(ix, iz, seed, SALT.stand) < density) {
+        this.#x[i] = x;
+        this.#z[i] = z;
+        // the expression of Scatter#spacingAt(), so that both answer the same bits
+        this.#spacing[i] = spacingMax + (spacingMin - spacingMax) * density;
+        this.#priority[i] = hashUnit(ix, iz, seed, SALT.priority);
+      } else {
+        this.#x[i] = Number.NaN;
+      }
+    }
+  }
+
+  #thinRow(row: number): void {
+    const xs = this.#x;
+    const zs = this.#z;
+    const spacings = this.#spacing;
+    const priorities = this.#priority;
+    const width = this.#width;
+    const reach = this.#reach;
+    const rowFrom = Math.max(0, row - reach);
+    const rowTo = Math.min(this.#height - 1, row + reach);
+    for (let col = 0; col < width; col++) {
+      const i = row * width + col;
+      const x = xs[i]!;
+      const z = zs[i]!;
+      // NaN, a candidate turned down, fails both
+      if (!(x >= this.#x0 && x < this.#x1 && z >= this.#z0 && z < this.#z1)) continue;
+      const spacing = spacings[i]!;
+      const priority = priorities[i]!;
+      const colFrom = Math.max(0, col - reach);
+      const colTo = Math.min(width - 1, col + reach);
+      let stands = true;
+      search: for (let r = rowFrom; r <= rowTo; r++) {
+        for (let j = r * width + colFrom, end = r * width + colTo; j <= end; j++) {
+          // only a candidate of higher priority beats this one; the cell index breaks a tie
+          const other = priorities[j]!;
+          if (other < priority || (other === priority && j >= i)) continue;
+          const dx = xs[j]! - x;
+          const dz = zs[j]! - z;
+          const reachOf = Math.max(spacing, spacings[j]!);
+          // NaN for a candidate turned down: never closer
+          if (dx * dx + dz * dz < reachOf * reachOf) {
+            stands = false;
+            break search;
+          }
+        }
+      }
+      if (stands) this.#places.push(placeOf(this.#data, x, z, this.#ix0 + col, this.#iz0 + row));
+    }
+  }
+}

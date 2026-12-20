@@ -66,4 +66,17 @@ export const SALT = {
   groveSpecies: 103,
   /** The species drawn at a point where there are no groves. */
   pointSpecies: 104,
+  /** The point of a candidate within its grid cell. */
+  candidateX: 105,
+  candidateZ: 106,
+  /** The order of the thinning: of two candidates too close, the higher priority stands. */
+  priority: 107,
+  /** Against the density: a candidate stands where this is below it. */
+  stand: 108,
+  yaw: 109,
+  scale: 110,
+  /** Whether a place within `mix` of a border takes the species of the grove across it. */
+  mix: 111,
+  /** The species drawn at a place where there are no groves. */
+  placeSpecies: 112,
 } as const;

@@ -4,13 +4,16 @@ export interface GroveCell {
   /** The grove cell whose seed point is nearest. */
   cellX: number;
   cellZ: number;
+  /** The grove cell across the nearest border. */
+  nextX: number;
+  nextZ: number;
   /** The distance to the nearest bisector with another of the nine seed points. */
   border: number;
   /** 1 at the seed point, 0 on a border. */
   age: number;
 }
 
-const scratch: GroveCell = {cellX: 0, cellZ: 0, border: 0, age: 0};
+const scratch: GroveCell = {cellX: 0, cellZ: 0, nextX: 0, nextZ: 0, border: 0, age: 0};
 const pointX = new Float64Array(9);
 const pointZ = new Float64Array(9);
 
@@ -38,15 +41,40 @@ export function groveCell(x: number, z: number, size: number, seed: number): Gro
     }
   }
   let border = Infinity;
+  let next = 0;
   for (let i = 0; i < 9; i++) {
     if (i === nearest) continue;
     const between = Math.hypot(pointX[i]! - pointX[nearest]!, pointZ[i]! - pointZ[nearest]!);
     const distSq = (pointX[i]! - x) ** 2 + (pointZ[i]! - z) ** 2;
-    border = Math.min(border, (distSq - nearestSq) / (2 * between));
+    const toBisector = (distSq - nearestSq) / (2 * between);
+    if (toBisector < border) {
+      border = toBisector;
+      next = i;
+    }
   }
   scratch.cellX = cx + (nearest % 3) - 1;
   scratch.cellZ = cz + Math.floor(nearest / 3) - 1;
+  scratch.nextX = cx + (next % 3) - 1;
+  scratch.nextZ = cz + Math.floor(next / 3) - 1;
   scratch.border = border;
   scratch.age = border / (Math.sqrt(nearestSq) + border);
   return scratch;
+}
+
+/** The index a unit draws from cumulative weights; the last cumulative is the total. */
+export function drawIndex(cumulative: readonly number[], unit: number): number {
+  const target = unit * cumulative[cumulative.length - 1]!;
+  let index = 0;
+  while (index < cumulative.length - 1 && cumulative[index]! <= target) index++;
+  return index;
+}
+
+/** The species of a grove cell, drawn by weight from the hash of the cell. */
+export function groveSpecies(
+  groves: {readonly names: readonly string[]; readonly cumulative: readonly number[]},
+  cellX: number,
+  cellZ: number,
+  seed: number,
+): string {
+  return groves.names[drawIndex(groves.cumulative, hashUnit(cellX, cellZ, seed, SALT.groveSpecies))]!;
 }

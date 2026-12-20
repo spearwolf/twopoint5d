@@ -34,6 +34,12 @@ describe('Scatter constructor refusals', () => {
     expect(make({density: {scale: 10, clearings: 1.2}})).toThrow('new Scatter(): density.clearings must be a number from 0 to 1');
     expect(make({density: {scale: 10, clearings: -0.1}})).toThrow('new Scatter(): density.clearings');
   });
+  it('refuses clearings and octaves beside a density.fn without scale', () => {
+    const fn = (_x: number, _z: number, d: number) => d;
+
+    expect(make({density: {fn, clearings: 5}})).toThrow('new Scatter(): density.clearings must be a number from 0 to 1');
+    expect(make({density: {fn, octaves: 0}})).toThrow('new Scatter(): density.octaves must be a whole number of 1 or more');
+  });
   it('refuses a density.fn or a heightAt that is no function', () => {
     expect(make({density: {fn: 3}})).toThrow('new Scatter(): density.fn must be a function');
     expect(make({heightAt: 'flat'})).toThrow('new Scatter(): heightAt must be a function');

@@ -1,10 +1,12 @@
+import {assertFinite} from '../utils/assertFinite.js';
 import {assertFiniteAtLeast} from '../utils/assertFiniteAtLeast.js';
 import {assertPositiveFinite} from '../utils/assertPositiveFinite.js';
 import {assertWholeNumber} from '../utils/assertWholeNumber.js';
 import {describeValue} from '../utils/describeValue.js';
 import {isRecord} from '../utils/isRecord.js';
-import {groveCell} from './groves.js';
+import {drawIndex, groveCell, groveSpecies} from './groves.js';
 import {fractalNoise, hashUnit, SALT} from './hash.js';
+import {ScatterJob} from './ScatterJob.js';
 
 const SUBJECT = 'new Scatter()';
 
@@ -45,11 +47,13 @@ export interface ScatterGrove {
   readonly age: number;
 }
 
-/** What `ScatterJob` reads of a `Scatter` — the validated options, in the shapes the hot loops want. */
+/** The validated options of a `Scatter`, in the shapes the hot loops of `ScatterJob` want; not part of the public API. */
 export interface ScatterData {
   readonly seed: number;
   readonly spacingMin: number;
   readonly spacingMax: number;
+  readonly noise?: {readonly scale: number; readonly octaves: number; readonly clearings: number};
+  readonly densityFn?: (x: number, z: number, density: number) => number;
   /** Species names and their cumulative weights; the last cumulative is the total. */
   readonly species: {readonly names: readonly string[]; readonly cumulative: readonly number[]};
   readonly groves?: {
@@ -60,15 +64,6 @@ export interface ScatterData {
   };
   readonly scale: {readonly min: number; readonly max: number; readonly byAge: boolean};
   readonly heightAt?: (x: number, z: number) => number;
-}
-
-const dataOf = new WeakMap<Scatter, ScatterData>();
-
-/** The validated options of a `Scatter`, for the module's own jobs; not part of the public API. */
-export function scatterData(scatter: Scatter): ScatterData {
-  const data = dataOf.get(scatter);
-  if (data === undefined) throw new TypeError('scatterData(): not a Scatter');
-  return data;
 }
 
 function weigh(weights: unknown, name: string): {names: string[]; cumulative: number[]} {
@@ -97,26 +92,13 @@ function pair(value: unknown, name: string): [number, number] {
   return [first, second];
 }
 
-function drawIndex(cumulative: readonly number[], unit: number): number {
-  const target = unit * cumulative[cumulative.length - 1]!;
-  let index = 0;
-  while (index < cumulative.length - 1 && cumulative[index]! <= target) index++;
-  return index;
-}
-
 /**
  * Natural scattering: where things stand on the ground, answered from a value at each point and
  * never from a list of what was placed. Imports nothing of three.js and nothing of the DOM, so it
  * runs in a worker.
  */
 export class Scatter {
-  readonly #seed: number;
-  readonly #spacingMin: number;
-  readonly #spacingMax: number;
-  readonly #noise?: {scale: number; octaves: number; clearings: number};
-  readonly #densityFn?: (x: number, z: number, density: number) => number;
-  readonly #groves?: {size: number; names: string[]; cumulative: number[]};
-  readonly #species: {names: string[]; cumulative: number[]};
+  readonly #data: ScatterData;
 
   constructor(options: ScatterOptions) {
     if (!isRecord(options)) throw new TypeError(`${SUBJECT}: options must be an object, got ${describeValue(options)}`);
@@ -135,16 +117,13 @@ export class Scatter {
         throw new TypeError(`${SUBJECT}: density needs a scale or an fn`);
       }
       densityFn = density.fn;
+      const clearings = density.clearings ?? 0;
+      if (typeof clearings !== 'number' || !(clearings >= 0 && clearings <= 1)) {
+        throw new RangeError(`${SUBJECT}: density.clearings must be a number from 0 to 1, got ${describeValue(clearings)}`);
+      }
+      const octaves = assertWholeNumber(density.octaves ?? 3, SUBJECT, 'density.octaves', 1);
       if (density.scale !== undefined) {
-        const clearings = density.clearings ?? 0;
-        if (typeof clearings !== 'number' || !(clearings >= 0 && clearings <= 1)) {
-          throw new RangeError(`${SUBJECT}: density.clearings must be a number from 0 to 1, got ${describeValue(clearings)}`);
-        }
-        noise = {
-          scale: assertPositiveFinite(density.scale, SUBJECT, 'density.scale'),
-          octaves: assertWholeNumber(density.octaves ?? 3, SUBJECT, 'density.octaves', 1),
-          clearings,
-        };
+        noise = {scale: assertPositiveFinite(density.scale, SUBJECT, 'density.scale'), octaves, clearings};
       }
     }
 
@@ -172,22 +151,17 @@ export class Scatter {
       throw new TypeError(`${SUBJECT}: heightAt must be a function, got ${describeValue(heightAt)}`);
     }
 
-    this.#seed = seed;
-    this.#spacingMin = spacingMin;
-    this.#spacingMax = spacingMax;
-    this.#noise = noise;
-    this.#densityFn = densityFn;
-    this.#groves = groveData;
-    this.#species = {names: species.names, cumulative: species.cumulative};
-    dataOf.set(this, {
+    this.#data = {
       seed,
       spacingMin,
       spacingMax,
-      species: this.#species,
+      noise,
+      densityFn,
+      species: {names: species.names, cumulative: species.cumulative},
       groves: groveData,
       scale: {min: scaleMin, max: scaleMax, byAge: scale?.byAge === true},
       heightAt,
-    });
+    };
   }
 
   /**
@@ -195,14 +169,14 @@ export class Scatter {
    * shaped by `density.fn` where there is one; 1 without `density`.
    */
   densityAt(x: number, z: number): number {
-    const noise = this.#noise;
+    const {noise, densityFn, seed} = this.#data;
     let density = 1;
     if (noise !== undefined) {
-      const n = fractalNoise(x, z, noise.scale, noise.octaves, this.#seed);
+      const n = fractalNoise(x, z, noise.scale, noise.octaves, seed);
       density = noise.clearings > 0 ? (noise.clearings >= 1 ? 0 : Math.max(0, (n - noise.clearings) / (1 - noise.clearings))) : n;
     }
-    if (this.#densityFn === undefined) return density;
-    const shaped = this.#densityFn(x, z, density);
+    if (densityFn === undefined) return density;
+    const shaped = densityFn(x, z, density);
     if (typeof shaped !== 'number' || !(shaped >= 0 && shaped <= 1)) {
       throw new RangeError(`Scatter: density.fn must answer a number from 0 to 1, got ${describeValue(shaped)}`);
     }
@@ -211,18 +185,55 @@ export class Scatter {
 
   /** The species of the grove at a point and its age, 0 … 1; without groves the age is 0 and the species is drawn by the point's hash. */
   groveAt(x: number, z: number): ScatterGrove {
-    const groves = this.#groves;
+    const {groves, species, seed} = this.#data;
     if (groves === undefined) {
-      const unit = hashUnit(Math.floor(x), Math.floor(z), this.#seed, SALT.pointSpecies);
-      return {species: this.#species.names[drawIndex(this.#species.cumulative, unit)]!, age: 0};
+      const unit = hashUnit(Math.floor(x), Math.floor(z), seed, SALT.pointSpecies);
+      return {species: species.names[drawIndex(species.cumulative, unit)]!, age: 0};
     }
-    const {cellX, cellZ, age} = groveCell(x, z, groves.size, this.#seed);
-    const unit = hashUnit(cellX, cellZ, this.#seed, SALT.groveSpecies);
-    return {species: groves.names[drawIndex(groves.cumulative, unit)]!, age};
+    const {cellX, cellZ, age} = groveCell(x, z, groves.size, seed);
+    return {species: groveSpecies(groves, cellX, cellZ, seed), age};
   }
 
   /** The spacing at a point: `spacing[1]` at density 0, `spacing[0]` at density 1, linear. */
   spacingAt(x: number, z: number): number {
-    return this.#spacingMax + (this.#spacingMin - this.#spacingMax) * this.densityAt(x, z);
+    const {spacingMin, spacingMax} = this.#data;
+    return spacingMax + (spacingMin - spacingMax) * this.densityAt(x, z);
+  }
+
+  /**
+   * The places in the rectangle, `x0 ≤ x < x1`, `z0 ≤ z < z1`, ordered by their grid cell: row by
+   * row in z, along a row in x. Two rectangles side by side answer the places of their union.
+   */
+  placesWithin(x0: number, z0: number, x1: number, z1: number): ScatterPlace[] {
+    const subject = 'Scatter#placesWithin()';
+    assertFinite(x0, subject, 'x0');
+    assertFinite(z0, subject, 'z0');
+    assertFinite(x1, subject, 'x1');
+    assertFinite(z1, subject, 'z1');
+    if (x0 > x1) throw new RangeError(`${subject}: x0 must be a number not larger than x1, got ${x0} and ${x1}`);
+    if (z0 > z1) throw new RangeError(`${subject}: z0 must be a number not larger than z1, got ${z0} and ${z1}`);
+    const job = new ScatterJob(this, this.#data, x0, z0, x1, z1);
+    job.step(Infinity);
+    // the job is dropped here, so its list is the caller's
+    return job.places as ScatterPlace[];
+  }
+
+  /** `placesWithin()` of the square `col`, `row` of a grid of `size`. */
+  placesOfSquare(col: number, row: number, size: number): ScatterPlace[] {
+    const job = this.#squareJob(col, row, size, 'Scatter#placesOfSquare()');
+    job.step(Infinity);
+    return job.places as ScatterPlace[];
+  }
+
+  /** The work of `placesOfSquare()` in steps under a deadline, answering the same places bit for bit. */
+  squareJob(col: number, row: number, size: number): ScatterJob {
+    return this.#squareJob(col, row, size, 'Scatter#squareJob()');
+  }
+
+  #squareJob(col: number, row: number, size: number, subject: string): ScatterJob {
+    assertWholeNumber(col, subject, 'col');
+    assertWholeNumber(row, subject, 'row');
+    assertPositiveFinite(size, subject, 'size');
+    return new ScatterJob(this, this.#data, col * size, row * size, (col + 1) * size, (row + 1) * size);
   }
 }
