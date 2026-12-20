@@ -1,12 +1,14 @@
 # Proposal: natural scattering — places that grow as a forest grows, seamless across squares
 
-Status: **phase A implemented** — see the guide part
+Status: **phases A and B implemented** — see the guide part
 ["Natural scattering: `Scatter`"](../sprites.md#natural-scattering-scatter) with its subsections
 ["A forest that grows in groves"](../sprites.md#a-forest-that-grows-in-groves),
+["A forest with its undergrowth"](../sprites.md#a-forest-with-its-undergrowth),
 ["Squares, steps and a free spot"](../sprites.md#squares-steps-and-a-free-spot) and
 ["The options of a scatter and what is refused"](../sprites.md#the-options-of-a-scatter-and-what-is-refused)
-in `docs/sprites.md`; held by the specs in `src/scatter/` and, for the still of 10 000 trees of §7, by `scatter-still.test.js` in
-`twopoint5d-testing` (groves of 110 units in the still, so that a patch of its 20 × 20 grid holds one grove). Phase B is open.
+in `docs/sprites.md`; held by the specs in `src/scatter/` and, for the two stills of §7, by `scatter-still.test.js` in
+`twopoint5d-testing` (groves of 110 units in the still of phase A, so that a patch of its 20 × 20 grid holds one grove;
+the still of phase B draws the glade of the guide's recipe with its options as they stand).
 
 Where the build of phase A sharpened the first draft, each with the section it settles:
 
@@ -55,6 +57,46 @@ Where the build of phase A sharpened the first draft, each with the section it s
     refusal, the `seed` option says so (§3).
 17. **A `scale.byAge` that is not a boolean is refused** (`new Scatter(): scale.byAge must be true or false,
     got …`, a `TypeError`) (§5).
+
+Where the build of phase B settled the layers, numbered on:
+
+18. **`under.shade` takes −1 to 1**, not 0 to 1: §2.4 lets a negative shade thicken the undergrowth under
+    the trees. The layered density is `min(1, density · (1 − shade · the density of the trees))`; the `min`
+    is arithmetic of the layer, not a correction of input (§2.4, §5).
+19. **`around` adds `weight` once** where at least one place of the other scatter lies at a distance `d`
+    from `from` to `to`, both included (`from ≤ d ≤ to`), and the result is `min(1, density + weight)`;
+    several trees in reach do not add up. `weight` is positive and finite, `from` 0 or more, `to` above
+    `from` (§2.4, §5).
+20. **`avoid`** turns a candidate down when a place of the other scatter lies closer than `radius`
+    (`d < radius`, `radius` itself excluded); `radius` is positive and finite (§2.4, §5).
+21. **A species' own layer replaces the scatter's layer of the same name** for that species:
+    `species: {grass: 8, lantern: {weight: 1, around: {…}}}` — the grass follows the scatter's `under`,
+    `avoid` and `around`, the lantern its own `around` and the scatter's `under` and `avoid`. A species
+    entry is a positive finite number or `{weight, under?, avoid?, around?}`, in `species` and in
+    `groves.species` alike (§2.4, §3).
+22. **The species of a candidate is drawn before the thinning** — phase A's hashes fix it per cell —, so
+    its layers take part in the stand test, and the place keeps that species (§2.2, §2.4).
+23. **`densityAt()` and `spacingAt()` include the scatter's `under`** — a field, read at a point — and not
+    `avoid`, `around` or a species' own layer, which read places or a species; the spacing of a candidate
+    is that of `spacingAt()`. A species' own `under` replaces the scatter's in the stand test only (§3).
+24. **One inner job per other scatter**, shared by every layer and species that names it, covers the
+    job's widened cell grid plus the farthest those layers reach (`avoid.radius`, `around.to`) plus one
+    cell — a rounding margin: a candidate's x can round onto the edge of its cell, and `around` includes
+    `to`. The outer `step()` works its rows first, row by row under the same deadline, so "past the
+    deadline by at most one row" holds for the whole chain; an undergrowth of an undergrowth nests the
+    same way. The places of the other scatter are sorted into buckets of `max(2 · reach, √(area / count))`,
+    which changes no answer. A scatter cannot name itself: its options are read once, and a `Scatter`
+    exists only after its constructor (§2.4, §3).
+25. **`findPlace()` honours the layers** of the species a candidate draws: it asks the other scatter's
+    `placesWithin()` once per call, over the grid cells around the circle widened by the reach plus one
+    cell (§3).
+26. **The still of phase B** is drawn by the same renderer-free test: the glade of 120 units of the
+    guide's recipe — trees as crowns, grass, flowers and lanterns as marks —, written to
+    `docs/images/scatter/undergrowth-still.png` under the same `TWOPOINT5D_WRITE_STILLS=1` rule. It asserts
+    the figures of §7 against controls: grass in the clearing patches of a 12 × 12 grid (no tree density at
+    the middle) above twice that in the grove patches (0.5 or more) and above twice the same ratio without
+    `under`; no place closer than `avoid.radius` to a tree; lanterns within `around.to` of a tree at least
+    twice the share of the ground there and twice the share of lanterns without `around` (§7).
 
 ## 1. Goal
 

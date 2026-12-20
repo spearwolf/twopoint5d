@@ -184,23 +184,30 @@ function pageScreenshotPlugin() {
   };
 }
 
-const FOREST_STILL = path.resolve(import.meta.dirname, '../twopoint5d/docs/images/scatter/forest-still.png');
+// the stills of the guide's part "Natural scattering: `Scatter`"
+const SCATTER_STILLS = {
+  forest: path.resolve(import.meta.dirname, '../twopoint5d/docs/images/scatter/forest-still.png'),
+  undergrowth: path.resolve(import.meta.dirname, '../twopoint5d/docs/images/scatter/undergrowth-still.png'),
+};
 
 /**
- * The server command `write-forest-still`, which test/scatter-still.test.js sends with the PNG of
- * its canvas in base64: it writes the guide's still of the forest, but only when the run sets
- * `TWOPOINT5D_WRITE_STILLS=1` — a plain run and the gate write nothing. It answers whether it wrote.
+ * The server command `write-scatter-still`, which test/scatter-still.test.js sends with the name of a
+ * still and the PNG of its canvas in base64: it writes that still of the guide, but only when the run
+ * sets `TWOPOINT5D_WRITE_STILLS=1` — a plain run and the gate write nothing. It answers whether it wrote.
  *
  * @returns {import('@web/test-runner').TestRunnerPlugin}
  */
-function forestStillPlugin() {
+function scatterStillsPlugin() {
   return {
-    name: 'forest-still',
+    name: 'scatter-stills',
     executeCommand({command, payload}) {
-      if (command !== 'write-forest-still') return undefined;
+      if (command !== 'write-scatter-still') return undefined;
       if (process.env.TWOPOINT5D_WRITE_STILLS !== '1') return false;
-      fs.mkdirSync(path.dirname(FOREST_STILL), {recursive: true});
-      fs.writeFileSync(FOREST_STILL, Buffer.from(/** @type {string} */ (payload), 'base64'));
+      const {name, png} = /** @type {{name: keyof typeof SCATTER_STILLS, png: string}} */ (payload);
+      const file = SCATTER_STILLS[name];
+      if (file === undefined) throw new Error(`write-scatter-still: no still named ${JSON.stringify(name)}`);
+      fs.mkdirSync(path.dirname(file), {recursive: true});
+      fs.writeFileSync(file, Buffer.from(png, 'base64'));
       return true;
     },
   };
@@ -318,7 +325,7 @@ export default {
   // (`CI` is set by GitHub Actions) those blocks would only lengthen the log.
   reporters: [defaultReporter({reportTestResults: true, reportTestProgress: !process.env.CI}), skippedTestsReporter()],
   filterBrowserLogs: ({type, args}) => !(type === 'warn' && args[0] === WEBGL2_FALLBACK_WARNING),
-  plugins: [esbuildPlugin({target: 'auto'}), pageScreenshotPlugin(), forestStillPlugin()],
+  plugins: [esbuildPlugin({target: 'auto'}), pageScreenshotPlugin(), scatterStillsPlugin()],
   // Every test file that renders runs under all four launchers; the files of RENDERER_FREE_FILES
   // run under three. Which backend a browser would pick on its own depends on the machine —
   // headless Chromium has no WebGPU without a flag, headless Firefox has no adapter at all, and

@@ -4,7 +4,11 @@
   "root": "packages/twopoint5d-testing",
   "targets": {
     "test": {
-      "inputs": ["default", {"dependentTasksOutputFiles": "**/*", "transitive": true}]
+      "inputs": [
+        "default",
+        "{workspaceRoot}/packages/twopoint5d/src/**/fixtures/**/*",
+        {"dependentTasksOutputFiles": "**/*", "transitive": true}
+      ]
     },
     "typecheck": {
       "dependsOn": ["^build"],

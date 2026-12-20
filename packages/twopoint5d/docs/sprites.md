@@ -4028,6 +4028,130 @@ holds about 10 000 trees; the square of 600 units of the example plants some 3 5
   their grid cell — row by row in z, along a row in x. The same rectangle answers the same list, and
   two rectangles side by side answer the places of their union, to the last bit.
 
+### A forest with its undergrowth
+
+Grass, flowers and lanterns under the trees of a glade of 120 units: the grass thick in the clearings and
+thin under the groves, never in a trunk, the lanterns gathered at the foot of the trees. The undergrowth is
+a `Scatter` of its own — its own seed, spacing and species — that follows the trees through its layers.
+The trees go into an `ImpostorField`, grass and flowers into one `SpriteField`, the lanterns into another:
+
+```ts check
+import {
+  AtlasFrame,
+  AxisBillboardPlacement,
+  defineSprite,
+  type ImpostorField,
+  InstancePosition,
+  QuadBase,
+  QuadSize,
+  Scatter,
+  SpriteField,
+  TextureColor,
+  TextureStore,
+} from '@spearwolf/twopoint5d';
+import type {PerspectiveCamera, Scene, WebGPURenderer} from 'three/webgpu';
+
+// the renderer, the scene and the camera of the forest above, and an impostor field built as there,
+// with the species oak, fir and birch and nothing planted yet
+declare const renderer: WebGPURenderer;
+declare const scene: Scene;
+declare const camera: PerspectiveCamera;
+declare const forest: ImpostorField;
+
+// groves and clearings small enough that a glade of 120 units holds several of each
+const trees = new Scatter({
+  seed: 7,
+  density: {scale: 60, octaves: 3, clearings: 0.35},
+  groves: {size: 30, mix: 4, species: {oak: 3, fir: 2, birch: 1}},
+  spacing: [2.5, 7],
+  scale: {range: [0.7, 1.3], byAge: true},
+});
+
+const undergrowth = new Scatter({
+  seed: 12,
+  density: {scale: 15, octaves: 2}, // tufts in patches a few units across
+  spacing: [0.6, 1.4],
+  under: {scatter: trees, shade: 1}, // all of it in a clearing, none where the trees stand densest
+  avoid: {scatter: trees, radius: 0.8}, // no tuft and no lantern in a trunk
+  species: {
+    grass: 8,
+    flower: 1,
+    // a layer of its own: a lantern candidate 0.8 to 2.5 units from a tree always passes the stand test
+    lantern: {weight: 0.3, around: {scatter: trees, from: 0.8, to: 2.5, weight: 1}},
+  },
+});
+
+const [x0, z0, x1, z1] = [-60, -60, 60, 60];
+const standing = trees.placesWithin(x0, z0, x1, z1);
+for (const name of ['oak', 'fir', 'birch']) forest.plant(name, standing.filter((place) => place.species === name));
+
+// an atlas "plants" with the frames grass and flower, and an image "lantern"
+const store = new TextureStore(renderer);
+await store.loadAsync('/assets/undergrowth.json');
+const [plantAtlas, plantMap] = await store.getAsync('plants', ['atlas', 'texture']);
+const lanternMap = await store.getAsync('lantern', 'texture');
+
+const Plant = defineSprite({
+  base: QuadBase,
+  features: [InstancePosition, AxisBillboardPlacement, QuadSize, AtlasFrame, TextureColor],
+});
+const Lantern = defineSprite({base: QuadBase, features: [InstancePosition, AxisBillboardPlacement, QuadSize, TextureColor]});
+const foot = [0.5, 0.5, 0, 0.5]; // the pivot at the bottom edge
+
+const plants = new SpriteField(Plant, {chunkSize: 30, extent: 1.3, baseArgs: foot, textures: {colorMap: plantMap}, alphaTest: 0.5});
+const lanterns = new SpriteField(Lantern, {chunkSize: 30, extent: 0.6, baseArgs: foot, textures: {colorMap: lanternMap}, alphaTest: 0.5});
+scene.add(plants, lanterns);
+
+const places = undergrowth.placesWithin(x0, z0, x1, z1);
+const green = places.filter((place) => place.species !== 'lantern');
+const grass = plantAtlas.frame('grass')!;
+const flower = plantAtlas.frame('flower')!;
+plants.plant(green, (plant, _place, i) => {
+  const {species, scale} = green[i]!;
+  plant.setFrame(species === 'flower' ? flower : grass);
+  plant.setSize(0.8 * scale, scale);
+});
+lanterns.plant(places.filter((place) => place.species === 'lantern'), (lantern) => lantern.setSize(0.3, 0.6));
+
+renderer.setAnimationLoop(() => {
+  forest.update(camera, renderer);
+  plants.update();
+  lanterns.update();
+  renderer.render(scene, camera);
+});
+```
+
+![The glade of 120 units from above: the trees as pale green crowns with a dark trunk, the grass as small
+dark green marks, the flowers pink, the lanterns orange. The grass is thick in the clearings and thin among
+the groves; the lanterns stand in rings at the foot of the trees and only here and there in the open](images/scatter/undergrowth-still.png)
+
+The still is drawn from the options above over the same square: a tree as its trunk and a crown of two
+units times its scale, a mark per tuft, flower and lantern.
+
+- **`under: {scatter, shade}`** shades the density of the undergrowth by the density of the trees:
+  `min(1, density · (1 − shade · the density of the trees))`. `shade: 1` takes all of the grass away where
+  the trees stand densest and none of it in a clearing; a negative `shade` thickens the undergrowth under
+  the trees — plants of the shade. It reads a field at a point, so it is seamless by itself.
+- **`avoid: {scatter, radius}`** turns a candidate down where a tree stands closer than `radius`, whatever
+  the scale of the tree: no tuft in a trunk.
+- **`around: {scatter, from, to, weight}`** adds `weight` to the density a candidate stands by where a
+  tree lies from `from` to `to` away, both included — up to 1, and once however many trees are in reach.
+  With `weight: 1` a lantern in the ring always passes the stand test; the thinning still keeps it its
+  spacing from every other place.
+- **A species' own layer** replaces the scatter's layer of the same name for that species and leaves the
+  others: the lantern takes its own `around` and the scatter's `under` and `avoid`, grass and flowers the
+  scatter's alone. The species of a candidate is drawn before the thinning, so its layers take part in
+  its stand test, and the place keeps that species.
+- **`densityAt()` and `spacingAt()`** of the undergrowth include its `under` — under the trees the grass
+  stands farther apart as well as fewer — and leave out `avoid`, `around` and the layers of a species,
+  which read places or a species.
+- **Seamless and in steps.** `avoid` and `around` read the places of the trees around the rectangle asked,
+  widened by the farthest a layer reaches; those places are seamless, so the undergrowth fits square by
+  square as the trees do. The trees are worked once for all the layers and species that name them, and a
+  `squareJob()` of the undergrowth works their rows first, under the same deadline. An undergrowth may
+  follow another undergrowth; a scatter cannot follow itself, since it exists only once its options are
+  read.
+
 ### Squares, steps and a free spot
 
 - **`placesOfSquare(col, row, size)`** is `placesWithin()` of the square `col`, `row` of a grid of
@@ -4040,7 +4164,9 @@ holds about 10 000 trees; the square of 600 units of the example plants some 3 5
   a read is at or past `deadline`, so it works past its deadline by one row at most; it works at least
   one row per call and answers `true` when the job is done. `job.places` holds the places then — those
   of `placesOfSquare()`, bit for bit — and an empty list before; `job.done` tells which. A job comes
-  from `squareJob()` alone.
+  from `squareJob()` alone. It holds its grid only from its first `step()` to its end — made on the first
+  step, let go once the job is done or a step threw —, so a queue of jobs holds no grid but the one it
+  works on.
 - **Off the main thread.** A page that wants the work out of its frames altogether builds its `Scatter`
   in a worker and posts the places back: a place is a plain object of numbers and a string.
 
