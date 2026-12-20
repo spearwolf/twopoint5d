@@ -2,7 +2,9 @@
 
 Status: **phase A implemented** — see the guide section
 ["Shadows on the ground: `GroundShadowMap`"](../sprites.md#shadows-on-the-ground-groundshadowmap) in
-`docs/sprites.md`; held by the specs in [`src/ground-shadows/`](../../src/ground-shadows/). Phases B to D are open.
+`docs/sprites.md`; held by the specs in [`src/ground-shadows/`](../../src/ground-shadows/) and by
+[`ground-shadow-map.test.js`](../../../twopoint5d-testing/test/ground-shadow-map.test.js) under WebGPU and
+WebGL 2. Phases B to D are open.
 
 Where the build of phase A left the first draft, each stated now in the section named:
 

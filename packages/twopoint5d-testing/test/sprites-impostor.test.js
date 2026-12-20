@@ -49,6 +49,7 @@ import {
   countLit,
   diffPixels,
   disposeKept,
+  disposeObject,
   expectedBackend,
   isLitAt,
   isNearColor,
@@ -153,15 +154,6 @@ function makeTree() {
     tree.add(frond);
   }
   return tree;
-}
-
-/** Releases the geometries and the materials below `object`. @param {Object3D} object */
-function disposeObject(object) {
-  object.traverse((node) => {
-    if (!(node instanceof Mesh)) return;
-    node.geometry.dispose();
-    for (const material of [node.material].flat()) material.dispose();
-  });
 }
 
 /**

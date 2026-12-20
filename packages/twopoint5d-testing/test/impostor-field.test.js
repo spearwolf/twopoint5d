@@ -29,7 +29,17 @@ import {
   Scene,
   Vector3,
 } from 'three/webgpu';
-import {countLit, disposeKept, isLitAt, keep, makeContainer, renderToPixels, spawnSprite} from './helpers/fixtures.js';
+import {
+  countDark,
+  countLit,
+  disposeKept,
+  disposeObject,
+  isLitAt,
+  keep,
+  makeContainer,
+  renderToPixels,
+  spawnSprite,
+} from './helpers/fixtures.js';
 
 const SIZE = 256;
 const UP = new Vector3(0, 1, 0);
@@ -81,15 +91,6 @@ function makeBox() {
   return new Mesh(new BoxGeometry(1, 1.6, 0.7).translate(0, 0.8, 0), new MeshBasicMaterial({color: new Color(0.3, 0.5, 0.9)}));
 }
 
-/** Releases the geometries and the materials below `object`. @param {Object3D} object */
-function disposeObject(object) {
-  object.traverse((node) => {
-    if (!(node instanceof Mesh)) return;
-    node.geometry.dispose();
-    for (const material of [node.material].flat()) material.dispose();
-  });
-}
-
 /**
  * The unit vector towards an azimuth about +Y, 0 on +Z, and an elevation, both in degrees.
  *
@@ -131,13 +132,6 @@ function overlap(a, b) {
     if (inA || inB) either++;
   }
   return both / either;
-}
-
-/** The pixels a white ground shows dark: those of a black shadow. @param {ArrayLike<number>} pixels */
-function countDark(pixels) {
-  let dark = 0;
-  for (let i = 0; i < pixels.length; i += 4) if (!isLitAt(pixels, i)) dark++;
-  return dark;
 }
 
 /** The handles `forEachNear()` calls back with. @param {ImpostorField} field */

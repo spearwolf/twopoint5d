@@ -1,5 +1,5 @@
 /** @import {Display, IMap2DVisibilitor, TexturePackerJsonData, VertexObjectDescription} from '@spearwolf/twopoint5d' */
-/** @import {BufferAttribute, Camera, InterleavedBufferAttribute, RenderTarget, WebGPURenderer} from 'three/webgpu' */
+/** @import {BufferAttribute, Camera, InterleavedBufferAttribute, Object3D, RenderTarget, WebGPURenderer} from 'three/webgpu' */
 import {executeServerCommand} from '@web/test-runner-commands';
 import {assert, expect} from 'chai';
 import {
@@ -201,6 +201,20 @@ export function disposeKept() {
       teardownErrors.push(error);
     }
   }
+}
+
+/**
+ * Releases the geometries and the materials of the meshes below `object`, `object` included: the
+ * model a test builds and bakes itself.
+ *
+ * @param {Object3D} object
+ */
+export function disposeObject(object) {
+  object.traverse((node) => {
+    if (!(node instanceof Mesh)) return;
+    node.geometry.dispose();
+    for (const material of [node.material].flat()) material.dispose();
+  });
 }
 
 /**
@@ -832,6 +846,18 @@ export function countLit(pixels) {
     if (isLitAt(pixels, i)) lit++;
   }
   return lit;
+}
+
+/**
+ * How many pixels of a read-back target are dark: no brighter than the black clear color in any
+ * channel, by more than 16 — on a white ground, the pixels of a black shadow. Independent of the
+ * order in which a backend reads the rows back.
+ *
+ * @param {ArrayLike<number>} pixels
+ * @returns {number}
+ */
+export function countDark(pixels) {
+  return pixels.length / 4 - countLit(pixels);
 }
 
 /**
