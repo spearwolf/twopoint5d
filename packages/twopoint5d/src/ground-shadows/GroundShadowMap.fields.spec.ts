@@ -17,6 +17,7 @@ import {ImpostorField, type ImpostorFieldHandle, liveObjectSpriteOf} from '../fi
 import {FeatureSprites} from '../sprites/FeatureSprites/FeatureSprites.js';
 import {Dissolve} from '../sprites/features/Dissolve.js';
 import {wave} from '../sprites/features/Wave.js';
+import {LightPatches} from '../sprites/impostor/LightPatches.js';
 import {ImpostorSheet} from '../sprites/impostor/ImpostorSheet.js';
 import {defineFeature, type SpriteFeature} from '../sprites/SpriteFeature.js';
 import {recordingRenderer} from '../testing/recordingRenderer.js';
@@ -195,6 +196,15 @@ describe('GroundShadowMap with impostor fields', () => {
     const passes = calm.mirrorOf(calm.oak)!.passes;
     expect(passes['groundShadowNear']!.pass.without).toEqual(['impostorView', 'fieldNear']);
     expect(passes['groundShadowRest']!.pass.without).toEqual(['impostorView', 'fieldNear']);
+  });
+
+  it('a field with LightPatches leaves it out of both passes, and a wind write still draws the near map alone', () => {
+    const w = settled([wave({weight: 'height', axis: 'wind'}), LightPatches]);
+    const {groundShadowNear: near, groundShadowRest: rest} = w.mirrorOf(w.oak)!.passes;
+    expect(near!.pass.without).toEqual(['impostorView', 'fieldNear', 'lightPatches']);
+    expect(rest!.pass.without).toEqual(['impostorView', 'fieldNear', 'lightPatches', 'wave']);
+    w.field.setUniform('windDirection', 0, 1);
+    expect(w.frame()).toEqual([16]);
   });
 
   it('a field that reads the map is mirrored without groundShade', () => {

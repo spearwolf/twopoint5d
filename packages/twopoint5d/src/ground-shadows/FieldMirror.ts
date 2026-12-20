@@ -27,8 +27,9 @@ const CAPACITY = 64;
 // an object whose visible lies below this is hidden, as the field reads it
 const SHOWN_FROM = 0.5;
 // left out of both passes: the frame the camera sees, the hand-over flag — a near object casts as its
-// impostor, so nothing changes at the hand-over — and a read of the map the pass draws into
-const LEFT_OUT = ['impostorView', 'fieldNear', 'groundShade'] as const;
+// impostor, so nothing changes at the hand-over —, a read of the map the pass draws into, and the patches
+// of light, which change no coverage and would turn a windDirection write into an every-map redraw
+const LEFT_OUT = ['impostorView', 'fieldNear', 'groundShade', 'lightPatches'] as const;
 // left out of the rest pass as well: the middle and far maps show the trees at rest
 const NEAR_ONLY = 'wave';
 

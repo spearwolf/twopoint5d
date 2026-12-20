@@ -1,9 +1,23 @@
-import {float, uniform, vec2, vec3} from 'three/tsl';
-import type {Node} from 'three/webgpu';
-import {describe, expect, test} from 'vitest';
+import {float, positionWorld, uniform, vec2, vec3, vec4} from 'three/tsl';
+import {BoxGeometry, Mesh, MeshBasicMaterial, type Node} from 'three/webgpu';
+import {describe, expect, expectTypeOf, test} from 'vitest';
 
-import {evaluateNode} from '../../testing/spriteGraph.js';
-import {lightPatchesAt} from './LightPatches.js';
+import {impostorFieldKinds} from '../../fields/impostorFieldKinds.js';
+import {defineMeshKind} from '../../meshes/defineMeshKind.js';
+import {FeatureMeshes} from '../../meshes/FeatureMeshes.js';
+import {evaluateNode, nodesOf, stubShaderContext} from '../../testing/spriteGraph.js';
+import {defineSprite} from '../defineSprite.js';
+import {FeatureSprites} from '../FeatureSprites/FeatureSprites.js';
+import {AnimatedFrames} from '../features/AnimatedFrames.js';
+import {FlatPlacement} from '../features/FlatPlacement.js';
+import {InstancePosition} from '../features/InstancePosition.js';
+import {QuadSize} from '../features/QuadSize.js';
+import {TextureColor} from '../features/TextureColor.js';
+import {Tint} from '../features/Tint.js';
+import {wave} from '../features/Wave.js';
+import {QuadBase} from '../SpriteBase.js';
+import {ColorOrder} from '../SpriteFeature.js';
+import {LightPatches, type LightPatchesUniforms, lightPatchesAt, shadeByPatches} from './LightPatches.js';
 
 interface Values {
   lightPatchesScale: number;
@@ -157,5 +171,104 @@ describe('lightPatchesAt()', () => {
     time.value = 10;
     expect(evaluateNode(node)).toBe(light(60, 0, 0, {time: 10}));
     expect(evaluateNode(node)).not.toBe(before);
+  });
+});
+
+describe('LightPatches', () => {
+  const swayKind = defineSprite({
+    base: QuadBase,
+    features: [
+      InstancePosition,
+      FlatPlacement,
+      QuadSize,
+      AnimatedFrames,
+      TextureColor,
+      wave({weight: 'height', axis: 'wind'}),
+      LightPatches,
+    ],
+  });
+  const swayMeshKind = defineMeshKind({features: [InstancePosition, wave({weight: 'height', axis: 'wind'}), LightPatches]});
+
+  test('declares its uniforms, sharing windDirection and time', () => {
+    expect(LightPatches.name).toBe('lightPatches');
+    expect(LightPatches.uniforms).toEqual({
+      lightPatchesScale: 30,
+      lightPatchesShade: 0.65,
+      lightPatchesSpeed: 2,
+      windDirection: {value: [1, 0], shared: true},
+      time: {value: 0, shared: true},
+    });
+    for (const slot of ['attributes', 'textures', 'requires', 'checkKind', 'mesh', 'emission', 'emissionSource'] as const) {
+      expect(LightPatches[slot]).toBeUndefined();
+    }
+  });
+
+  test('runs after the light and before the mask', () => {
+    expect(LightPatches.color!.order).toBe(130);
+    expect(LightPatches.color!.order).toBeGreaterThan(ColorOrder.Light);
+    expect(LightPatches.color!.order).toBeLessThan(ColorOrder.Mask);
+  });
+
+  test('runs on a sprite kind and a mesh kind', () => {
+    const sprite = defineSprite({base: QuadBase, features: [InstancePosition, FlatPlacement, Tint, LightPatches]});
+    const mesh = defineMeshKind({features: [InstancePosition, LightPatches]});
+
+    expect(sprite.pipeline.color.map(({name}) => name)).toEqual(['tint', 'lightPatches']);
+    expect(mesh.pipeline.color.map(({name}) => name)).toEqual(['lightPatches']);
+  });
+
+  test('shares windDirection and time with wave() and AnimatedFrames', () => {
+    const sprites = new FeatureSprites(swayKind, {capacity: 1});
+    const meshes = new FeatureMeshes(swayMeshKind, {
+      parts: new Mesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial()),
+      capacity: 1,
+    });
+    for (const holder of [sprites, meshes]) {
+      const names = Object.keys(holder.uniforms!);
+      expect(names.filter((name) => name === 'windDirection')).toHaveLength(1);
+      expect(names.filter((name) => name === 'time')).toHaveLength(1);
+      holder.setUniform('windDirection', 0, 1);
+      expect(holder.uniforms!['windDirection']!.value).toEqual({x: 0, y: 1});
+      // the sway and the patches read this one node
+      expect(holder.uniforms!['windDirection']).toBe(holder.uniforms!['windDirection']);
+      holder.dispose();
+    }
+  });
+
+  test('an impostor field runs it on the impostor and on the model', () => {
+    const {spriteKind, meshKind, spriteKindUniforms, meshUniforms} = impostorFieldKinds([LightPatches], undefined);
+    for (const kind of [spriteKind, meshKind]) expect(kind.pipeline.color.map(({name}) => name)).toContain('lightPatches');
+    for (const uniforms of [spriteKindUniforms, meshUniforms]) {
+      for (const name of ['lightPatchesScale', 'lightPatchesShade', 'lightPatchesSpeed']) expect(uniforms.has(name)).toBe(true);
+    }
+  });
+
+  test('darkens rgb by the light and keeps alpha', () => {
+    const values = {...DEFAULTS, windDirection: [1, 0], time: 3};
+    const read = stubShaderContext(undefined, values).uniform;
+    for (const [x, z] of line().concat(lattice().slice(0, 20)).slice(0, 20)) {
+      const l = light(x, 0, z, {time: 3});
+      const out = evaluateNode(
+        shadeByPatches(vec4(0.8, 0.6, 0.4, 0.5) as unknown as Node<'vec4'>, vec3(x, 0, z) as unknown as Node<'vec3'>, read),
+      ) as number[];
+      expect(out[0]).toBeCloseTo(0.8 * l, 9);
+      expect(out[1]).toBeCloseTo(0.6 * l, 9);
+      expect(out[2]).toBeCloseTo(0.4 * l, 9);
+      expect(out[3]).toBeCloseTo(0.5, 9);
+    }
+  });
+
+  test('reads the world position of the fragment', () => {
+    const color = vec4(1, 1, 1, 1) as unknown as Node<'vec4'>;
+    const graph = LightPatches.color!.transform(color, stubShaderContext(undefined, {...DEFAULTS}));
+    expect(nodesOf(graph).has(positionWorld as unknown as Node)).toBe(true);
+  });
+
+  test('takes the uniforms of a holder as LightPatchesUniforms', () => {
+    const sprites = new FeatureSprites(swayKind, {capacity: 1});
+    expectTypeOf(sprites.uniforms!).toExtend<LightPatchesUniforms>();
+    const node: LightPatchesUniforms = sprites.uniforms!;
+    expect(node).toBe(sprites.uniforms);
+    sprites.dispose();
   });
 });

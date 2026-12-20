@@ -1,9 +1,10 @@
-import {add, clamp, div, length, max, mul, sub, vec2, vec3} from 'three/tsl';
+import {add, clamp, div, length, max, mul, positionWorld, sub, vec2, vec3, vec4} from 'three/tsl';
 import type {Node} from 'three/webgpu';
 import {describeThreeValue} from '../../utils/describeThreeValue.js';
 import {describeValue} from '../../utils/describeValue.js';
 import {isObject} from '../../utils/isObject.js';
 import {valueNoise} from '../features/valueNoise.js';
+import {ColorOrder, defineFeature} from '../SpriteFeature.js';
 
 /** The nodes lightPatchesAt() reads, by uniform name: the uniforms of sprites or meshes with LightPatches, or nodes of one's own. */
 export type LightPatchesUniforms = Readonly<Record<string, Node>>;
@@ -17,7 +18,9 @@ const NAMES = ['lightPatchesScale', 'lightPatchesShade', 'lightPatchesSpeed', 'w
 /**
  * The light factor of the patches, in `[lightPatchesShade, 1]`: two octaves of a 2D slice of the value
  * noise, scrolled along the normalized `windDirection` by `lightPatchesSpeed · time`, cut through a
- * smooth step. `read` answers a node for each of the five names. @internal
+ * smooth step. `read` answers a node for each of the five names.
+ *
+ * @internal
  */
 export function patchLight(position: Node<'vec3'>, read: <T extends string>(name: string) => Node<T>): Node<'float'> {
   const direction = read<'vec2'>('windDirection');
@@ -59,3 +62,65 @@ export function lightPatchesAt(position: Node<'vec3'>, uniforms: LightPatchesUni
   }
   return patchLight(position, <T extends string>(name: string) => uniforms[name] as Node<T>);
 }
+
+/**
+ * The stage of `LightPatches` with the position handed in: `vec4(color.rgb · patchLight(position, read), color.a)`.
+ *
+ * @internal
+ */
+export function shadeByPatches(
+  color: Node<'vec4'>,
+  position: Node<'vec3'>,
+  read: <T extends string>(name: string) => Node<T>,
+): Node<'vec4'> {
+  return vec4(mul(color.rgb, patchLight(position, read)), color.a);
+}
+
+/**
+ * Darkens a sprite and a model by slow patches of cloud and leaf shadow drifting over the ground with
+ * the wind, a colour stage that reads the world position of the fragment:
+ *
+ * ```text
+ * wind     = windDirection / max(length(windDirection), 1e-6)
+ * q        = (position.xz − wind · (lightPatchesSpeed · time)) / max(lightPatchesScale, 1e-6)
+ * n        = (2 · noise(q.x, q.y, 0) + noise(2 · q.x + 5.2, 2 · q.y + 1.3, 0)) / 3
+ * t        = clamp((n − 0.45) / 0.15, 0, 1)
+ * coverage = t · t · (3 − 2 · t)
+ * light    = 1 − coverage · (1 − lightPatchesShade)
+ * rgb      = rgb · light
+ * ```
+ *
+ * The uniforms belong to the kind and start at `lightPatchesScale` 30 (units, about the size of one
+ * patch), `lightPatchesShade` 0.65 (the light inside a patch) and `lightPatchesSpeed` 2 (units per
+ * second along the wind). `windDirection` (`vec2`, starts at `[1, 0]`) and `time` are declared shared
+ * exactly as `wave()` and `AnimatedFrames` declare them, so one `setUniform('windDirection', …)` turns
+ * sway and drift alike and one `setUniform('time', t)` drives all three. A zero `windDirection` holds the
+ * patches still; the uniform values are not checked.
+ *
+ * The stage runs at `ColorOrder.Light + 10`, after `ImpostorLight` and the tint, before `Mask`, `Fade`,
+ * `Flash` and `Dissolve`: a flash stays white and the ember edge of a dissolve stays bright in a patch.
+ * It reads three's `positionWorld`, the placed vertex — swayed by `wave()` too — carried to the fragment,
+ * with no attribute of the kind. On an impostor the fragment lies on the camera-facing quad through the
+ * object, not on the model's surface; a patch of 30 units does not show the difference, and nothing
+ * jumps at the hand-over.
+ *
+ * Written for both forms: listed in an impostor field's `features` it runs on the impostor and on the
+ * model, in `spriteFeatures` it would darken the impostor alone. It leaves the emission slots alone: an
+ * emission source that reads the colour (`Emissive`) gives off the darkened colour, an `EmissiveMap`
+ * glow does not dim. A pass's colour stage (`ShadowMask`, `Darken`) runs after it and has the last
+ * word. `lightPatchesAt()` darkens a plain material by the same factor.
+ */
+export const LightPatches = defineFeature({
+  name: 'lightPatches',
+  uniforms: {
+    lightPatchesScale: 30,
+    lightPatchesShade: 0.65,
+    lightPatchesSpeed: 2,
+    windDirection: {value: [1, 0], shared: true},
+    time: {value: 0, shared: true},
+  },
+  color: {
+    order: ColorOrder.Light + 10,
+    transform: (color, {uniform}) => shadeByPatches(color, positionWorld as Node<'vec3'>, uniform),
+  },
+});
