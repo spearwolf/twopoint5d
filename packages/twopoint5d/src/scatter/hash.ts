@@ -55,3 +55,15 @@ export function fractalNoise(x: number, z: number, scale: number, octaves: numbe
   }
   return Math.min(1, Math.max(0, (sum / amplitudes - 0.5) * STRETCH + 0.5));
 }
+
+/**
+ * The salts that tell the uses of a hash apart, all in one place so that no two draws read the same
+ * bits. The octaves of `fractalNoise` take the salts below 100 for themselves.
+ */
+export const SALT = {
+  groveJitterX: 101,
+  groveJitterZ: 102,
+  groveSpecies: 103,
+  /** The species drawn at a point where there are no groves. */
+  pointSpecies: 104,
+} as const;
