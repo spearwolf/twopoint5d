@@ -5,6 +5,7 @@ import {checkAttributeUsage} from '../sprites/attributeUsage.js';
 import {checkSpriteKind, type SpriteKind} from '../sprites/defineSprite.js';
 import {FeatureSprites, type FeatureSpritesOptions, MAX_SPRITES_PER_MESH} from '../sprites/FeatureSprites/FeatureSprites.js';
 import type {FeatureSpritesGeometry} from '../sprites/FeatureSprites/FeatureSpritesGeometry.js';
+import type {SpriteUniformNode} from '../sprites/FeatureSprites/SpriteResources.js';
 import {FeatureSpritesMaterial} from '../sprites/FeatureSprites/FeatureSpritesMaterial.js';
 import {InstancePosition, type InstancePositionApi} from '../sprites/features/InstancePosition.js';
 import {assertFinite} from '../utils/assertFinite.js';
@@ -13,6 +14,7 @@ import {describeValue} from '../utils/describeValue.js';
 import {expectDefined} from '../utils/expectDefined.js';
 import {isRecord} from '../utils/isRecord.js';
 import {throwCollected} from '../utils/throwCollected.js';
+import {unfilledInternal} from '../utils/unfilledInternal.js';
 import type {TypedArray, VO} from '../vertex-objects/types.js';
 import {VertexObjectPool} from '../vertex-objects/VertexObjectPool.js';
 import {VOUtils} from '../vertex-objects/VOUtils.js';
@@ -131,6 +133,17 @@ export function liveSpriteOf<Api extends object>(
 }
 
 /**
+ * Reads of a {@link SpriteField}, filled in by its `static` block. Not part of the public API.
+ * @internal
+ */
+export const SpriteFieldInternals: {
+  /** The uniform nodes of the field's reference chunk: every value `setUniform()` wrote; `undefined` once disposed. */
+  uniformsOf(field: SpriteField<object>): Readonly<Record<string, SpriteUniformNode>> | undefined;
+} = {
+  uniformsOf: unfilledInternal('SpriteFieldInternals.uniformsOf()'),
+};
+
+/**
  * Standing sprites of one kind, cut into squares of the ground — the XZ plane of the field, whatever
  * the height of a sprite. The sprites of a square are drawn by one `FeatureSprites`, a chunk, culled
  * against the view; without `passes` every chunk draws with one material the field builds, so the
@@ -167,6 +180,10 @@ export class SpriteField<Api extends object> extends Group {
   readonly #textures = new Map<string, Texture>();
   readonly #bindings = new Map<string, SpriteUniformSource>();
   readonly #Handle: new () => Planted<Api>;
+
+  static {
+    SpriteFieldInternals.uniformsOf = (field) => field.#reference?.uniforms;
+  }
   // the handles written to since the last update(), each once: the first #writtenCount entries. A
   // Set's clear() lets go of its table, and the writes of the next frame would allocate it anew
   readonly #written: (Planted<Api> | undefined)[] = [];

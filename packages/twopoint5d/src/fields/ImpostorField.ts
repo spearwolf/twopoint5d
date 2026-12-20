@@ -45,7 +45,10 @@ import {copyPlan, type ImpostorFieldCopy, type ImpostorFieldKinds, impostorField
 import {NearPick, reachOf} from './nearPick.js';
 import {ObjectCache} from './objectCache.js';
 import {type PickPart, pickPartsOf, raycastParts} from './pickParts.js';
-import {liveSpriteOf, SpriteField, type SpriteFieldHandle} from './SpriteField.js';
+import {liveSpriteOf, SpriteField, type SpriteFieldHandle, SpriteFieldInternals} from './SpriteField.js';
+import type {SpriteKind} from '../sprites/defineSprite.js';
+import type {SpriteUniformNode} from '../sprites/FeatureSprites/SpriteResources.js';
+import {unfilledInternal} from '../utils/unfilledInternal.js';
 
 const WHERE = 'ImpostorField';
 const NEW = 'new ImpostorField()';
@@ -269,6 +272,34 @@ type Planted = FieldHandle<object> & {
   [nearKey]: number;
 };
 
+/**
+ * Reads of an {@link ImpostorField} for the ground shadow map, filled in by its `static` block. Not
+ * part of the public API.
+ * @internal
+ */
+export const ImpostorFieldInternals: {
+  /** The sprite kind of the field's impostors and the features listed for both forms. */
+  kindOf(field: ImpostorField<never, object>): {
+    readonly spriteKind: SpriteKind<object>;
+    readonly features: readonly SpriteFeature[];
+  };
+  /** What the field's and the species' `setUniform()` wrote for the sprites of species `name`; `undefined` once disposed. */
+  spriteUniformsOf(field: ImpostorField<never, object>, name: string): Readonly<Record<string, SpriteUniformNode>> | undefined;
+} = {
+  kindOf: unfilledInternal('ImpostorFieldInternals.kindOf()'),
+  spriteUniformsOf: unfilledInternal('ImpostorFieldInternals.spriteUniformsOf()'),
+};
+
+/**
+ * @internal The live sprite of an object and its pool — `liveSpriteOf()` of its sprite handle;
+ * `undefined` once freed. One record, overwritten by the next call.
+ */
+export function liveObjectSpriteOf(
+  handle: ImpostorFieldHandle,
+): {readonly sprite: VO; readonly pool: VertexObjectPool<VO>} | undefined {
+  return liveSpriteOf<object>((handle as unknown as Planted)[spriteKey]);
+}
+
 export interface ImpostorField<
   Features extends readonly SpriteFeature[] = readonly [],
   // biome-ignore lint/correctness/noUnusedVariables: a merged declaration repeats the type parameters of the class
@@ -299,6 +330,13 @@ export class ImpostorField<
   readonly nearLimit: number;
 
   readonly #kinds: ImpostorFieldKinds;
+
+  static {
+    ImpostorFieldInternals.kindOf = (field) => ({spriteKind: field.#kinds.spriteKind, features: field.#features});
+    ImpostorFieldInternals.spriteUniformsOf = (field, name) =>
+      SpriteFieldInternals.uniformsOf(field.#speciesNamed(name, SPECIES).sprites);
+  }
+
   // the uniforms the sprite form declares: those of the shadow pass only with `shadow`
   readonly #spriteUniforms: ReadonlySet<string>;
   // what the field-level setUniform() and bindUniform() wrote and bound, per form, for a species added later
