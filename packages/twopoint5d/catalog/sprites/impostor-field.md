@@ -9,6 +9,7 @@ exports:
   - ImpostorFieldHandle
   - ImpostorFieldPlace
   - ImpostorSpeciesOptions
+  - PlantFromOptions
   - ImpostorFieldSpecies
   - ImpostorFieldApiOf
   - UniformReach
@@ -20,6 +21,7 @@ builds: [strategy-2-5d, website-visual]
 guide:
   - sprites.md#fields-of-your-own-models-impostorfield
   - sprites.md#a-forest-of-two-species
+  - sprites.md#a-wood-out-of-blender-plantfrom
   - sprites.md#near-and-far-what-the-field-does
   - sprites.md#uniforms-in-three-reaches
   - sprites.md#reading-the-objects-and-their-changes
@@ -36,6 +38,8 @@ combinesWith:
   - id: shadows-and-reflections
     why: "`shadow: true` throws the `ImpostorShadowPass` shadow of every object, the near ones included, so nothing jumps where a model takes over from its impostor."
 variants:
+  - name: Out of an instanced `.glb`
+    description: "`plantFrom(renderer, object, {species, straighten})` plants the copies of an `InstancedMesh`, a group of them or linked duplicates; a tilted copy stays tilted or is stood upright."
   - name: The reach out of the screen
     description: "By default an object becomes a model where a texel of its sheet would cover more than `texelZoom` device pixels, worked out from the camera and the renderer."
   - name: A fixed reach
@@ -54,6 +58,7 @@ the shadow of every object. `OnFieldChange` reports what was planted, freed, mov
 
 - A forest or an orchard of your own `.glb` trees under a camera that walks through it and flies over it.
 - Rocks, ruins and standing stones of a few species of your own models over a wide map.
+- A wood authored in Blender with GPU instances, turned into a field with one call.
 - The trees and buildings of a strategy map that the camera zooms in on, close enough to see the model.
 
 ## Not for
@@ -66,5 +71,6 @@ the shadow of every object. `OnFieldChange` reports what was planted, freed, mov
 ## Saves you from
 
 The set of near objects picked again as the camera moves, `visible` toggled on a sprite and its model
-at every hand-over, `touchVO()` after each write, values copied by hand between the two forms, and the
-bounding spheres of the near models kept around them.
+at every hand-over, `touchVO()` after each write, values copied by hand between the two forms, the
+bounding spheres of the near models kept around them, and the instance matrices of a `.glb` taken
+apart into places by hand.

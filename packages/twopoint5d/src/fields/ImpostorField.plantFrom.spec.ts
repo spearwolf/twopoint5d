@@ -1,0 +1,400 @@
+import {
+  BoxGeometry,
+  DataTexture,
+  Group,
+  InstancedMesh,
+  Matrix4,
+  Mesh,
+  MeshBasicNodeMaterial,
+  PerspectiveCamera,
+  PlaneGeometry,
+  Quaternion,
+  RenderTarget,
+  Vector3,
+} from 'three/webgpu';
+import {afterEach, describe, expect, test, vi} from 'vitest';
+
+import {FeatureMeshes} from '../meshes/FeatureMeshes.js';
+import {Dissolve} from '../sprites/features/Dissolve.js';
+import {wave} from '../sprites/features/Wave.js';
+import {ImpostorSheet} from '../sprites/impostor/ImpostorSheet.js';
+import {ImpostorField} from './ImpostorField.js';
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+const TILTED = 'twopoint5d.ImpostorField.tilted';
+const Y = new Vector3(0, 1, 0);
+
+const makeSheet = () =>
+  new ImpostorSheet({
+    target: new RenderTarget(64, 64, {count: 2}),
+    hull: new DataTexture(),
+    views: 4,
+    cellSize: 16,
+    center: new Vector3(0, 3, 4),
+    radius: 2,
+  });
+
+const treeGeometry = () => new BoxGeometry(1, 2, 1).translate(0, 1, 0);
+const treePart = () => new Mesh(treeGeometry(), new MeshBasicNodeMaterial());
+
+const cameraAt = (x: number, y: number, z: number) => {
+  const at = new PerspectiveCamera();
+  at.position.set(x, y, z);
+  return at;
+};
+
+const copy = (x: number, y: number, z: number, yaw = 0, scale = 1) =>
+  new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromAxisAngle(Y, yaw), new Vector3(scale, scale, scale));
+
+const tiltedCopy = (x: number, z: number, degrees = 20) =>
+  copy(x, 0, z).multiply(new Matrix4().makeRotationX((degrees * Math.PI) / 180));
+
+const instancedOaks = (matrices: Matrix4[], name = 'oaks') => {
+  const oaks = new InstancedMesh(treeGeometry(), new MeshBasicNodeMaterial(), matrices.length);
+  oaks.name = name;
+  matrices.forEach((matrix, i) => oaks.setMatrixAt(i, matrix));
+  return oaks;
+};
+
+const oakField = (options: Partial<ConstructorParameters<typeof ImpostorField>[0]> = {}) => {
+  const field = new ImpostorField({features: [Dissolve], chunkSize: 50, nearLimit: 4, reach: 9, ...options} as never);
+  field.addSpecies('oak', {sheet: makeSheet(), parts: treePart()});
+  return field;
+};
+
+const countOf = (field: ImpostorField<never>) => {
+  let count = 0;
+  field.forEach(() => count++);
+  return count;
+};
+const tiltedMeshesOf = (field: Group) =>
+  field.children.filter((child): child is InstancedMesh => (child as InstancedMesh).isInstancedMesh);
+const modelCount = (field: Group) =>
+  field.children.reduce((sum, child) => sum + (child instanceof FeatureMeshes ? child.instancePool!.usedCount : 0), 0);
+
+const plantFrom = (field: ImpostorField<never>, object: unknown, options?: unknown) =>
+  (field as unknown as {plantFrom(r: unknown, o: unknown, p?: unknown): Promise<{[key: string]: number | string}[]>}).plantFrom(
+    undefined,
+    object,
+    options,
+  );
+
+describe('ImpostorField#plantFrom() into a species added before', () => {
+  test('an InstancedMesh plants a straight object per copy, in the order of the copies', async () => {
+    const field = oakField();
+    const handles = await plantFrom(
+      field,
+      instancedOaks([copy(1, 2, 3, 0.5, 1.5), copy(-4, 0, 8, -1, 2), copy(10, 1, -6, 2.5, 0.5)]),
+      {
+        species: 'oak',
+      },
+    );
+    expect(handles).toHaveLength(3);
+    const expected = [
+      [1, 2, 3, 0.5, 1.5],
+      [-4, 0, 8, -1, 2],
+      [10, 1, -6, 2.5, 0.5],
+    ];
+    handles.forEach((handle, i) => {
+      for (const [j, key] of ['x', 'y', 'z', 'yaw', 'scale'].entries()) expect(handle[key]).toBeCloseTo(expected[i]![j]!, 5);
+      expect(handle['species']).toBe('oak');
+    });
+    expect(countOf(field)).toBe(3);
+  });
+
+  test('places are taken in the local space of the field, through the parents of the object', async () => {
+    const field = oakField();
+    field.position.set(100, 0, 0);
+    field.rotation.y = 0.5;
+    field.updateMatrixWorld(true);
+    const parent = new Group();
+    parent.position.set(110, 0, 0);
+    const world = [copy(1, 0, 2, 0.3), copy(-3, 1, 5, 1)];
+    const oaks = instancedOaks(world);
+    parent.add(oaks);
+    parent.updateMatrixWorld(true);
+
+    const handles = await plantFrom(field, oaks, {species: 'oak'});
+    handles.forEach((handle, i) => {
+      const at = field.worldToLocal(new Vector3(110, 0, 0).add(new Vector3().setFromMatrixPosition(world[i]!)));
+      expect(handle['x']).toBeCloseTo(at.x, 4);
+      expect(handle['y']).toBeCloseTo(at.y, 4);
+      expect(handle['z']).toBeCloseTo(at.z, 4);
+    });
+    expect(handles[0]!['yaw']).toBeCloseTo(0.3 - 0.5, 5);
+    expect(handles[1]!['yaw']).toBeCloseTo(1 - 0.5, 5);
+  });
+
+  test('the object leaves its parent and is not disposed', async () => {
+    const field = oakField();
+    const parent = new Group();
+    const oaks = instancedOaks([copy(0, 0, 0)]);
+    parent.add(oaks);
+    const geometry = vi.spyOn(oaks.geometry, 'dispose');
+    const material = vi.spyOn(oaks.material as MeshBasicNodeMaterial, 'dispose');
+    await plantFrom(field, oaks, {species: 'oak'});
+    expect(oaks.parent).toBeNull();
+    expect(geometry).not.toHaveBeenCalled();
+    expect(material).not.toHaveBeenCalled();
+  });
+
+  test('straighten left out: a tilted copy stays tilted in an InstancedMesh of the field, with one warning', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const field = oakField();
+    const tilted = tiltedCopy(20, 5);
+    const oaks = instancedOaks([copy(0, 0, 0), tilted, copy(40, 0, 0)]);
+    const handles = await plantFrom(field, oaks, {species: 'oak'});
+
+    expect(handles).toHaveLength(2);
+    const meshes = tiltedMeshesOf(field);
+    expect(meshes).toHaveLength(1);
+    const [mesh] = meshes as [InstancedMesh];
+    expect(mesh.count).toBe(1);
+    expect(mesh.name).toBe(TILTED);
+    expect(mesh.geometry).toBe(oaks.geometry);
+    expect(mesh.material).toBe(oaks.material);
+    const stored = new Matrix4();
+    mesh.getMatrixAt(0, stored);
+    stored.elements.forEach((value, i) => expect(value).toBeCloseTo(tilted.elements[i]!, 5));
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(
+      'ImpostorField: 1 copy of "oaks" is tilted and stays as it is — no dissolve, no handle; plantFrom(…, {straighten: true}) stands it upright in the field, {straighten: false} keeps it tilted without this warning',
+    );
+  });
+
+  test("the warning lists the field's features, its shadow and the handle", async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const field = oakField({features: [wave({weight: 'height'}), Dissolve], shadow: true} as never);
+    await plantFrom(field, instancedOaks([tiltedCopy(0, 0), tiltedCopy(5, 0), tiltedCopy(9, 0)]), {species: 'oak'});
+    expect(warn).toHaveBeenCalledWith(
+      'ImpostorField: 3 copies of "oaks" are tilted and stay as they are — no sway, no dissolve, no shadow, no handle; plantFrom(…, {straighten: true}) stands them upright in the field, {straighten: false} keeps them tilted without this warning',
+    );
+  });
+
+  test('the warning comes once per field', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const field = oakField();
+    await plantFrom(field, instancedOaks([tiltedCopy(0, 0)]), {species: 'oak'});
+    await plantFrom(field, instancedOaks([tiltedCopy(9, 0)]), {species: 'oak'});
+    expect(warn).toHaveBeenCalledTimes(1);
+    await plantFrom(oakField(), instancedOaks([tiltedCopy(0, 0)]), {species: 'oak'});
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
+
+  test('straighten: false keeps them tilted without a word', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const field = oakField();
+    const handles = await plantFrom(field, instancedOaks([tiltedCopy(0, 0), copy(9, 0, 0)]), {species: 'oak', straighten: false});
+    expect(handles).toHaveLength(1);
+    expect(tiltedMeshesOf(field)).toHaveLength(1);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  test('straighten: true stands every copy upright, its scale the mean of its axes', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const field = oakField();
+    const bent = new Matrix4().compose(
+      new Vector3(5, 0, 6),
+      new Quaternion().setFromAxisAngle(Y, 0.8).multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), 0.3)),
+      new Vector3(1, 1.2, 1.1),
+    );
+    const handles = await plantFrom(field, instancedOaks([copy(0, 0, 0), bent, tiltedCopy(9, 0)]), {
+      species: 'oak',
+      straighten: true,
+    });
+    expect(handles).toHaveLength(3);
+    expect(handles[1]!['yaw']).toBeCloseTo(0.8, 5);
+    expect(handles[1]!['scale']).toBeCloseTo(1.1, 5);
+    expect(tiltedMeshesOf(field)).toHaveLength(0);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  test("the tilted copies draw with the species' materials where it has them", async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const field = new ImpostorField({features: [Dissolve], chunkSize: 50, nearLimit: 4, reach: 9});
+    const materials = new MeshBasicNodeMaterial();
+    field.addSpecies('oak', {sheet: makeSheet(), parts: treePart(), materials});
+    await plantFrom(field as never, instancedOaks([tiltedCopy(0, 0)]), {species: 'oak'});
+    expect(tiltedMeshesOf(field)[0]!.material).toBe(materials);
+  });
+
+  test('a Group of InstancedMeshes is one object per copy, each mesh a part', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const field = new ImpostorField({features: [Dissolve], chunkSize: 50, nearLimit: 4, reach: 9});
+    const trunk = treeGeometry();
+    const crown = new BoxGeometry(2, 2, 2);
+    field.addSpecies('oak', {
+      sheet: makeSheet(),
+      parts: [
+        {geometry: trunk.clone(), material: new MeshBasicNodeMaterial()},
+        {geometry: crown.clone(), material: new MeshBasicNodeMaterial()},
+      ],
+    });
+    const matrices = [copy(0, 0, 0), tiltedCopy(20, 0), copy(40, 0, 0)];
+    const group = new Group();
+    group.name = 'oaks';
+    for (const geometry of [trunk, crown]) {
+      const mesh = new InstancedMesh(geometry, new MeshBasicNodeMaterial(), 3);
+      matrices.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
+      group.add(mesh);
+    }
+    const handles = await plantFrom(field as never, group, {species: 'oak'});
+    expect(handles).toHaveLength(2);
+    const meshes = tiltedMeshesOf(field);
+    expect(meshes.map((mesh) => mesh.count)).toEqual([1, 1]);
+    expect(meshes.map((mesh) => mesh.geometry)).toEqual([trunk, crown]);
+  });
+
+  test('linked duplicates plant a copy per child', async () => {
+    const field = oakField();
+    const geometry = treeGeometry();
+    const material = new MeshBasicNodeMaterial();
+    const oaks = new Group();
+    oaks.name = 'oaks';
+    for (const [x, z] of [
+      [0, 0],
+      [7, 3],
+    ] as const) {
+      const child = new Mesh(geometry, material);
+      child.position.set(x, 0, z);
+      oaks.add(child);
+    }
+    const handles = await plantFrom(field, oaks, {species: 'oak'});
+    expect(handles.map((handle) => [handle['x'], handle['z']])).toEqual([
+      [0, 0],
+      [7, 3],
+    ]);
+  });
+
+  test("the handles are the field's", async () => {
+    const field = oakField();
+    await plantFrom(field, instancedOaks([copy(0, 0, 0), copy(100, 0, 0), copy(200, 0, 0)]), {species: 'oak'});
+    field.update(cameraAt(0, 0, 5));
+    expect(modelCount(field)).toBe(1);
+  });
+
+  test("clear() and dispose() take the tilted copies away, the object's geometry and material stay", async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const field = oakField();
+    const oaks = instancedOaks([tiltedCopy(0, 0)]);
+    const geometry = vi.spyOn(oaks.geometry, 'dispose');
+    const material = vi.spyOn(oaks.material as MeshBasicNodeMaterial, 'dispose');
+    await plantFrom(field, oaks, {species: 'oak'});
+    const mesh = tiltedMeshesOf(field)[0]!;
+    const meshDispose = vi.spyOn(mesh, 'dispose');
+    field.clear();
+    expect(tiltedMeshesOf(field)).toHaveLength(0);
+    expect(meshDispose).toHaveBeenCalledTimes(1);
+
+    const other = oakField();
+    await plantFrom(other, instancedOaks([tiltedCopy(0, 0)]), {species: 'oak'});
+    const second = tiltedMeshesOf(other)[0]!;
+    const secondDispose = vi.spyOn(second, 'dispose');
+    other.dispose();
+    expect(secondDispose).toHaveBeenCalledTimes(1);
+    expect(geometry).not.toHaveBeenCalled();
+    expect(material).not.toHaveBeenCalled();
+  });
+
+  test('a disposed field answers [] and leaves the object in its parent', async () => {
+    const field = oakField();
+    field.dispose();
+    const parent = new Group();
+    const oaks = instancedOaks([copy(0, 0, 0)]);
+    parent.add(oaks);
+    expect(await plantFrom(field, oaks, {species: 'oak'})).toEqual([]);
+    expect(oaks.parent).toBe(parent);
+  });
+});
+
+describe('ImpostorField#plantFrom() refusals', () => {
+  const refused = async (options: unknown, object: unknown, error: ErrorConstructor | TypeErrorConstructor, message: RegExp) => {
+    const field = oakField();
+    const parent = new Group();
+    if (object instanceof Group || (object as InstancedMesh | undefined)?.isInstancedMesh) parent.add(object as Group);
+    await expect(plantFrom(field, object, options)).rejects.toThrow(error);
+    await expect(plantFrom(field, object, options)).rejects.toThrow(message);
+    expect(countOf(field)).toBe(0);
+    expect(tiltedMeshesOf(field)).toHaveLength(0);
+    if (parent.children.length > 0) expect((object as Group).parent).toBe(parent);
+  };
+
+  test.each([
+    ['null', null],
+    ['a string', 'oak'],
+  ])('options that are %s', async (_name, options) => {
+    await refused(
+      options,
+      instancedOaks([copy(0, 0, 0)]),
+      TypeError,
+      /^ImpostorField#plantFrom\(\): the options must be an object/,
+    );
+  });
+
+  test('a species that is no string', async () => {
+    await refused({species: 5}, instancedOaks([copy(0, 0, 0)]), TypeError, /species must be a string/);
+  });
+
+  test('a straighten that is no boolean', async () => {
+    await refused(
+      {species: 'oak', straighten: 'yes'},
+      instancedOaks([copy(0, 0, 0)]),
+      TypeError,
+      /straighten must be true or false/,
+    );
+  });
+
+  test('what copiesOf() refuses', async () => {
+    await refused(
+      {species: 'oak'},
+      new Mesh(treeGeometry(), new MeshBasicNodeMaterial()),
+      TypeError,
+      /^ImpostorField#plantFrom\(\): the object holds no copies/,
+    );
+  });
+
+  test('a species not added', async () => {
+    await refused(
+      {species: 'ash'},
+      instancedOaks([copy(0, 0, 0)]),
+      Error,
+      /^ImpostorField#plantFrom\(\): no species "ash" — the species are: "oak"/,
+    );
+  });
+
+  test('parts that differ in their count', async () => {
+    const group = new Group();
+    group.name = 'oaks';
+    for (const geometry of [treeGeometry(), treeGeometry()])
+      group.add(new InstancedMesh(geometry, new MeshBasicNodeMaterial(), 1));
+    await refused(
+      {species: 'oak'},
+      group,
+      Error,
+      /^ImpostorField#plantFrom\(\): the parts of "oaks" differ from the parts of the species "oak": 2 parts against 1/,
+    );
+  });
+
+  test('parts that differ in their vertices', async () => {
+    const field = new ImpostorField({features: [Dissolve], chunkSize: 50, nearLimit: 4, reach: 9});
+    field.addSpecies('oak', {sheet: makeSheet(), parts: new Mesh(new PlaneGeometry(1, 1), new MeshBasicNodeMaterial())});
+    await expect(plantFrom(field as never, instancedOaks([copy(0, 0, 0)]), {species: 'oak'})).rejects.toThrow(
+      /the parts of "oaks" differ from the parts of the species "oak": part 0 holds 24 vertices against 4/,
+    );
+    expect(countOf(field as never)).toBe(0);
+  });
+
+  test('parts that differ in their indices', async () => {
+    const field = oakField();
+    const oaks = instancedOaks([copy(0, 0, 0)]);
+    oaks.geometry.setIndex(Array.from(oaks.geometry.index!.array).slice(0, 30));
+    await expect(plantFrom(field, oaks, {species: 'oak'})).rejects.toThrow(/part 0 holds 30 indices against 36/);
+  });
+
+  test('no species yet: the branch without one is not built', async () => {
+    await refused({}, instancedOaks([copy(0, 0, 0)]), Error, /^ImpostorField#plantFrom\(\): /);
+  });
+});

@@ -3566,6 +3566,82 @@ renderer.setAnimationLoop((now) => {
 - **`update(camera, renderer)`** once per frame, before the render. A field draws nothing before its
   first `update()`.
 
+### A wood out of Blender: `plantFrom()`
+
+A wood authored in Blender with GPU instances — one node of a few hundred oaks — becomes a field with one
+call. `plantFrom()` takes the copies of the node apart into places, plants them and takes the node out of
+the scene, so they do not stand twice:
+
+```ts check
+import {bakeImpostor, ImpostorField} from '@spearwolf/twopoint5d';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {type InstancedMesh, type Material, Mesh, Scene, WebGPURenderer} from 'three/webgpu';
+
+const renderer = new WebGPURenderer({canvas: document.querySelector('canvas')!, antialias: true});
+await renderer.init();
+const scene = new Scene();
+
+const gltf = await new GLTFLoader().loadAsync('/assets/hacker-wood.glb');
+const oaks = gltf.scene.getObjectByName('oaks') as InstancedMesh; // the node with EXT_mesh_gpu_instancing
+
+// a species is the model and a sheet baked from it: one copy of the oaks, at the origin
+const oak = new Mesh(oaks.geometry, oaks.material as Material);
+const sheet = await bakeImpostor(renderer, oak);
+
+const forest = new ImpostorField({chunkSize: 100, nearLimit: 100});
+scene.add(forest);
+forest.addSpecies('oak', {sheet, parts: [{geometry: oaks.geometry, material: oaks.material as Material}]});
+
+// every copy becomes an object of the species; a copy that leans is stood upright
+const handles = await forest.plantFrom(renderer, oaks, {species: 'oak', straighten: true});
+console.log(`${handles.length} oaks planted`);
+```
+
+- **What it takes**, one object of the loaded scene in one of three forms: an `InstancedMesh`, as
+  `GLTFLoader` builds one for a node with `EXT_mesh_gpu_instancing`; a `Group` of `InstancedMesh`es of one
+  count, which is what a node of several materials becomes — each mesh a part of the model, the copies
+  read off the first; or an `Object3D` whose children are `Mesh`es of one geometry and one material,
+  linked duplicates without the extension — each child a copy. Any other object is refused.
+- **The places.** The matrix of each copy — its instance matrix after the world matrix of the object —
+  is brought into the space of the field, through every parent of the object and the field itself, and
+  taken apart into a position, a `yaw` and one `scale`, the mean of the three axis scales.
+- **The object leaves its parent**, so the copies do not stand twice, and stays yours: its geometry and
+  materials are never disposed. A disposed field plants nothing and leaves the object where it is.
+- **The answer** is the list of the handles planted, in the order of the copies; the tilted copies that
+  stay tilted have none.
+- **The species** is one added before and named in `species`: its model must have the parts of the
+  object — as many, and per part as many vertices and indices. Without `species`, the species is added
+  and baked for you; `bake` is what `bakeImpostor()` takes, for the sheet of an added species, see below.
+
+**A copy is tilted** when its up axis leans more than 0.5° from +Y, when one axis scale exceeds another
+by more than 0.5 %, or when it is mirrored — a tolerance that swallows what Blender rounds. A field draws
+only upright objects, an impostor holds no pictures from below, so `straighten` says what becomes of a
+tilted copy:
+
+| `straighten` | a tilted copy | console |
+| --- | --- | --- |
+| left out | stays tilted, in an `InstancedMesh` the field builds | one warning per field |
+| `false` | stays tilted, as above | none |
+| `true` | stands upright in the field, its tilt dropped, its scale the mean of its axes | none |
+
+The `InstancedMesh` of the tilted copies — one per part, named `twopoint5d.ImpostorField.tilted`, a child
+of the field — shares the geometry of the object and draws with the materials of the species where it has
+`materials`, with those of the object otherwise. It is no object of the field: no handle, none of the
+features, no shadow of the field. The warning names the object, counts the copies and lists what they
+lack — only what the field has:
+
+```text
+ImpostorField: 3 copies of "oaks" are tilted and stay as they are — no sway, no dissolve, no handle;
+plantFrom(…, {straighten: true}) stands them upright in the field, {straighten: false} keeps them
+tilted without this warning
+```
+
+It is written once per field, however many `plantFrom()` calls bring tilted copies.
+
+**In Blender**, the glTF exporter writes such a node where **Data – Scene Graph → GPU Instances** is on:
+for objects that share one mesh data, are children of one object and have no children of their own. The
+instances of Geometry Nodes export as well, marked experimental there.
+
 ### Near and far: what the field does
 
 - **The kinds.** The field builds an impostor kind and a mesh kind out of `features`. The impostor kind
@@ -3700,6 +3776,14 @@ export function isFree(x: number, z: number): boolean {
 
 `addSpecies(name, {sheet, parts, materials?})` adds a species and answers it as `species(name)` does.
 
+`await plantFrom(renderer, object, options?)` plants the copies of an instanced object:
+
+| option | | default |
+| --- | --- | --- |
+| `species` | a species added before | — |
+| `straighten` | a tilted copy: left out keeps it tilted with one warning, `false` keeps it silently, `true` stands it upright | left out |
+| `bake` | the sheet of an added species, see below | — |
+
 What is refused, and when:
 
 - `new ImpostorField()`: options that are no object, `reach` beside `texelZoom` and a `shadow` that is no
@@ -3717,6 +3801,13 @@ What is refused, and when:
   `z` or `yaw` is no finite number or whose `scale` is no finite number of 0 or more, with a
   `RangeError`; and what `SpriteField#plant()` refuses of the squares, in its words. Nothing is planted
   then. Once disposed, `plant()` plants nothing and answers an empty list, `createInstance()` throws.
+- `plantFrom()`, which rejects and never throws: `options` that are no object, a `species` that is no
+  string and a `straighten` that is no boolean, with a `TypeError`; an object that is none of the three
+  forms, with a `TypeError`, a mesh of a group that is moved, turned or scaled within it, with an
+  `Error`, and a copy whose matrix is not finite, with a `RangeError`; a species not added, listing
+  those that are, and parts that differ from the species' — named by what differs, as in `2 parts
+  against 1` or `part 0 holds 24 vertices against 8`, parts counted from 0 —, with an `Error`; and what
+  `plant()` refuses. Nothing is planted then, and the object stays in its parent.
 - `species()`: a name not added, listing those that are.
 - `setUniform()`, `bindUniform()` and `unbindUniform()`: a name no form declares, a form that declares
   none of that name and a form that is neither `'sprite'` nor `'model'`, with a `TypeError`; a value of
@@ -3741,6 +3832,9 @@ What is refused, and when:
   part and a material handed in stay yours: dispose the field first, then the sheets. Afterwards
   `plant()` plants nothing, `createInstance()` and `addSpecies()` throw, `update()` does nothing, and a
   second `dispose()` does nothing.
+- **The tilted copies of `plantFrom()`** are the field's: it builds an `InstancedMesh` per part, owns it
+  and disposes it with `clear()` and `dispose()`; the object, its geometries and its materials stay
+  yours and are never disposed.
 - **Draw calls, per species**: one per chunk in view — the calls of its sprite field —, with `shadow`
   those of its shadow pass for each chunk in view — two, since three draws the transparent,
   double-sided material of a shadow in two passes —, and one per part of the model while any of its
@@ -3756,7 +3850,10 @@ What is refused, and when:
 ### What an impostor field does not do
 
 - **Tilted objects.** An object stands upright, turned about the up axis alone: an impostor holds no
-  pictures from below.
+  pictures from below. A tilted copy of `plantFrom()` is kept as a plain `InstancedMesh` — no handle, no
+  feature, no shadow of the field — or stood upright.
+- **Instance attributes out of the `.glb`.** `instanceColor` or a `_TINT` of the extension is not read:
+  a feature names its own attribute, and a copy is planted with the values of its features at their start.
 - **A cross-fade at the hand-over.** The switch from impostor to model is a cut, hidden by the reach:
   keep `texelZoom` at 1 or below for a hand-over nobody sees, or raise it to draw fewer models.
 - **Moving objects.** Units, animals, rolling barrels move every frame; draw them through `FeatureMeshes`

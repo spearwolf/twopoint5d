@@ -116,7 +116,7 @@ const axes = new Vector3();
  * The place of a copy: its position, the twist of its turn about +Y as `yaw`, the mean of its
  * absolute axis scales as `scale`. It is `tilted` when the determinant is below 0 (a mirror), when
  * its up axis leans from +Y by more than {@link TILT_DEGREES}, or when its largest axis scale
- * exceeds its smallest by more than {@link SCALE_SPREAD}. A copy scaled to 0 stands straight.
+ * exceeds its smallest by more than {@link SCALE_SPREAD}. A copy scaled to 0 on every axis stands straight; one squashed on one or two axes is tilted.
  * @internal
  */
 export function placeOfCopy(matrix: Matrix4): CopyPlace {

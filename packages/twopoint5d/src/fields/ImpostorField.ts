@@ -1,6 +1,19 @@
 import {emitStrict, type EventizedObject, eventize} from '@spearwolf/eventize';
-import {type Camera, Group, type Material, type PerspectiveCamera, Sphere, Vector2, Vector3} from 'three/webgpu';
-import {FeatureMeshes, type FeatureMeshesOptions} from '../meshes/FeatureMeshes.js';
+import {
+  type BufferGeometry,
+  type Camera,
+  Group,
+  InstancedMesh,
+  Matrix4,
+  type Material,
+  type Object3D,
+  type PerspectiveCamera,
+  Sphere,
+  Vector2,
+  Vector3,
+} from 'three/webgpu';
+import {FeatureMeshes, type FeatureMeshesOptions, type FeatureMeshesPart} from '../meshes/FeatureMeshes.js';
+import type {BakeImpostorOptions} from '../sprites/impostor/bakeImpostor.js';
 import type {SpriteApiOf} from '../sprites/defineSprite.js';
 import type {InstancePosition} from '../sprites/features/InstancePosition.js';
 import type {InstanceScale} from '../sprites/features/InstanceScale.js';
@@ -22,6 +35,7 @@ import {throwCollected} from '../utils/throwCollected.js';
 import type {VO} from '../vertex-objects/types.js';
 import type {VertexObjectPool} from '../vertex-objects/VertexObjectPool.js';
 import {VOUtils} from '../vertex-objects/VOUtils.js';
+import {copiesOf, placeOfCopy} from './copiesOf.js';
 import {createHandleClass, type FieldHandle, type HandleHost} from './fieldHandle.js';
 import {copyPlan, type ImpostorFieldCopy, type ImpostorFieldKinds, impostorFieldKinds} from './impostorFieldKinds.js';
 import {NearPick, reachOf} from './nearPick.js';
@@ -34,6 +48,8 @@ const ADD = 'ImpostorField#addSpecies()';
 const SPECIES = 'ImpostorField#species()';
 const PLANT = 'ImpostorField#plant()';
 const CREATE = 'ImpostorField#createInstance()';
+const PLANT_FROM = 'ImpostorField#plantFrom()';
+const TILTED_NAME = 'twopoint5d.ImpostorField.tilted';
 const UPDATE = 'ImpostorField#update()';
 const SET_UNIFORM = 'ImpostorField#setUniform()';
 const SET_SPECIES_UNIFORM = 'ImpostorFieldSpecies#setUniform()';
@@ -117,6 +133,16 @@ export interface ImpostorSpeciesOptions {
   readonly materials?: Material | readonly Material[];
 }
 
+/** The options of {@link ImpostorField.plantFrom}. */
+export interface PlantFromOptions {
+  /** A species added before; without it plantFrom() adds one under the name of the object, its sheet baked. */
+  readonly species?: string;
+  /** A tilted copy: left out — kept tilted, one warning per field; `false` — kept tilted, silent; `true` — stood upright. */
+  readonly straighten?: boolean;
+  /** What bakeImpostor() bakes the sheet of an added species with; refused beside `species`. */
+  readonly bake?: BakeImpostorOptions;
+}
+
 /**
  * Narrows a uniform call to one form of the objects: the `'sprite'` of the impostors or the `'model'` —
  * for a uniform a feature reads in another space per form, `Dissolve` for one.
@@ -174,6 +200,8 @@ interface Species {
   layouts: readonly CopyLayout[] | undefined;
   // |sheet.center| + sheet.radius: the reach of the object out of its foot at scale 1
   readonly size: number;
+  // the source materials of the model, as addSpecies() had them: what a tilted copy of the species is drawn with
+  readonly materials: Material | readonly Material[] | undefined;
   // the bounding sphere of the sheet at scale 1, read once: a sheet may be disposed while the field lives
   readonly centerX: number;
   readonly centerY: number;
@@ -265,6 +293,11 @@ export class ImpostorField<
   // the same species in a dense array, for the loops of every frame: a loop over the map builds an iterator
   readonly #speciesList: Species[] = [];
   readonly #host: HandleHost<object>;
+  // the features of the field, to name what a tilted copy lacks
+  readonly #features: readonly SpriteFeature[];
+  // the copies plantFrom() kept tilted: one InstancedMesh per part and call, children of the field and its own
+  readonly #tilted: InstancedMesh[] = [];
+  #warnedTilted = false;
 
   // one slot per live object, dense: a freed object's slot takes the last object
   readonly #cache = new ObjectCache<Planted>();
@@ -324,6 +357,7 @@ export class ImpostorField<
     this.chunkSize = chunkSize;
     this.nearLimit = nearLimit;
     this.#kinds = kinds;
+    this.#features = features ?? [];
     this.#shadow = shadow ?? false;
     this.#spriteUniforms = this.#shadow ? kinds.spriteUniforms : kinds.spriteKindUniforms;
     this.#reach = reach;
@@ -422,6 +456,7 @@ export class ImpostorField<
       copies,
       layouts: undefined,
       size,
+      materials,
       centerX: sheet.center.x,
       centerY: sheet.center.y,
       centerZ: sheet.center.z,
@@ -612,6 +647,67 @@ export class ImpostorField<
   }
 
   /**
+   * Plants the copies of `object` — an instanced `.glb` node, its group of several materials or linked
+   * duplicates — as objects of `species`, each at the place of its copy in the local space of the field:
+   * its position, the twist of its turn about +Y as `yaw`, the mean of its axis scales as `scale`. The
+   * object leaves its parent and stays the caller's, its geometries and materials never disposed. A copy
+   * is tilted when its up axis leans more than 0.5° from +Y, its axis scales differ by more than 0.5 % or
+   * it is mirrored: with `straighten` left out it stays tilted, in an `InstancedMesh` per part that is a
+   * child of the field and its own — no handle, no feature, no shadow — and the first such call of a
+   * field warns once; `straighten: false` keeps it tilted without the warning, `true` stands it upright.
+   * Once disposed it plants nothing and answers an empty list, the object left in its parent.
+   *
+   * @param renderer read only where a sheet is baked
+   * @returns the handles of the planted copies, in the order of the copies, tilted ones left out
+   * @throws (rejects with) a `TypeError` for `options` that are no object, a `species` that is no string
+   *   and a `straighten` that is no boolean; what `copiesOf()` refuses of the object; an `Error` for a
+   *   species not added and for parts that differ from the species' — their count, the vertices or the
+   *   indices of a part —; and what `plant()` refuses. Nothing is planted then, the object stays in its parent
+   */
+  async plantFrom(_renderer: unknown, object: Object3D, options: PlantFromOptions = {}): Promise<ImpostorFieldHandle<Api>[]> {
+    if (!isRecord(options as unknown)) {
+      throw new TypeError(`${PLANT_FROM}: the options must be an object {species, straighten}, got ${describeValue(options)}`);
+    }
+    const {species, straighten} = options;
+    if (species !== undefined && typeof species !== 'string') {
+      throw new TypeError(`${PLANT_FROM}: species must be a string, got ${describeValue(species)}`);
+    }
+    if (straighten !== undefined && typeof straighten !== 'boolean') {
+      throw new TypeError(`${PLANT_FROM}: straighten must be true or false, got ${describeValue(straighten)}`);
+    }
+    const copies = copiesOf(object, PLANT_FROM);
+    if (species === undefined)
+      throw new Error(`${PLANT_FROM}: name the species the copies of ${describeValue(copies.name)} are planted into`);
+    const record = this.#speciesNamed(species, PLANT_FROM);
+    if (this.#disposed) return [];
+    const differs = this.#partsDiffer(copies.parts, record);
+    if (differs !== undefined) {
+      throw new Error(
+        `${PLANT_FROM}: the parts of ${describeValue(copies.name)} differ from the parts of the species ${describeValue(species)}: ${differs}`,
+      );
+    }
+
+    this.updateWorldMatrix(true, false);
+    const fieldInverse = this.matrixWorld.clone().invert();
+    const local = copies.matrices.map((matrix) => new Matrix4().multiplyMatrices(fieldInverse, matrix));
+    const straight: ImpostorFieldPlace[] = [];
+    const kept: Matrix4[] = [];
+    local.forEach((matrix) => {
+      const {tilted, ...place} = placeOfCopy(matrix);
+      if (tilted && straighten !== true) kept.push(matrix);
+      else straight.push(place);
+    });
+
+    const handles = straight.length > 0 ? this.plant(species, straight) : [];
+    if (kept.length > 0) {
+      this.#keepTilted(copies.parts, record.materials, kept);
+      if (straighten === undefined) this.#warnTilted(copies.name, kept.length);
+    }
+    object.removeFromParent();
+    return handles;
+  }
+
+  /**
    * Takes the object of `handle` away, in both forms — a model goes back to the pool, and the next
    * `update()` picks the near objects again —; its `alive` is `false`, its accessors read the values it
    * had, and every write and every method call throws from then on. Does nothing for a freed handle and
@@ -635,6 +731,11 @@ export class ImpostorField<
    * `Object3D#clear()`, which it overrides, it leaves a child the caller added.
    */
   override clear(): this {
+    for (const mesh of this.#tilted) {
+      this.remove(mesh);
+      mesh.dispose();
+    }
+    this.#tilted.length = 0;
     for (const handle of this.#near) {
       handle[speciesKey].meshes.freeInstance(handle[instanceKey]!);
       handle[instanceKey] = undefined;
@@ -880,6 +981,54 @@ export class ImpostorField<
       throw new TypeError(`${where}: the ${form} declares no uniform ${describeValue(name)}`);
     }
     return form === 'sprite' ? SPRITE_FORM : MODEL_FORM;
+  }
+
+  // what differs between the parts of a planted object and the model of a species: their count, then per part
+  // the vertices and the indices — undefined where they are alike
+  #partsDiffer(parts: readonly {readonly geometry: BufferGeometry}[], species: Species): string | undefined {
+    const models = species.meshes.meshes;
+    if (parts.length !== models.length)
+      return `${parts.length} ${parts.length === 1 ? 'part' : 'parts'} against ${models.length}`;
+    const indices = (count: number | undefined) => (count === undefined ? 'no index' : `${count} indices`);
+    for (let i = 0; i < parts.length; i++) {
+      const {geometry} = parts[i]!;
+      const model = models[i]!.geometry;
+      const [vertices, modelVertices] = [geometry.attributes['position']!.count, model.attributes['position']!.count];
+      if (vertices !== modelVertices) return `part ${i} holds ${vertices} vertices against ${modelVertices}`;
+      const [index, modelIndex] = [geometry.index?.count, model.index?.count];
+      if (index !== modelIndex) return `part ${i} holds ${indices(index)} against ${indices(modelIndex)}`;
+    }
+    return undefined;
+  }
+
+  // the tilted copies, one InstancedMesh per part, drawn with the species' source material of the part where it has one
+  #keepTilted(parts: readonly FeatureMeshesPart[], materials: Species['materials'], matrices: readonly Matrix4[]): void {
+    parts.forEach(({geometry, material}, i) => {
+      const mesh = new InstancedMesh(
+        geometry,
+        Array.isArray(materials) ? materials[i] : (materials ?? material),
+        matrices.length,
+      );
+      mesh.name = TILTED_NAME;
+      matrices.forEach((matrix, j) => mesh.setMatrixAt(j, matrix));
+      this.#tilted.push(mesh);
+      this.add(mesh);
+    });
+  }
+
+  #warnTilted(name: string, count: number): void {
+    if (this.#warnedTilted) return;
+    this.#warnedTilted = true;
+    const lacks = this.#features.map((feature) => (feature.name === 'wave' ? 'sway' : feature.name));
+    if (this.#shadow) lacks.push('shadow');
+    lacks.push('handle');
+    const no = lacks.map((word) => `no ${word}`).join(', ');
+    const [subject, them] =
+      count === 1 ? ['1 copy of', 'is tilted and stays as it is'] : [`${count} copies of`, 'are tilted and stay as they are'];
+    // biome-ignore lint/suspicious/noConsole: the warning to the developer is the point
+    console.warn(
+      `${WHERE}: ${subject} ${describeValue(name)} ${them} — ${no}; plantFrom(…, {straighten: true}) stands ${count === 1 ? 'it' : 'them'} upright in the field, {straighten: false} keeps ${count === 1 ? 'it' : 'them'} tilted without this warning`,
+    );
   }
 
   #speciesNamed(name: string, where: string): Species {
