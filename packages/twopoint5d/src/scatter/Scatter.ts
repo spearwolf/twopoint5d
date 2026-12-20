@@ -206,7 +206,11 @@ function weigh(
       const object: Unchecked = entry;
       total += assertPositiveFinite(object.weight, SUBJECT, `${entryName}.weight`);
       const mine = parseLayers(object, `${entryName}.`);
-      layers.push({under: mine.under ?? own.under, avoid: mine.avoid ?? own.avoid, around: mine.around ?? own.around});
+      layers.push(
+        mine.under || mine.avoid || mine.around
+          ? {under: mine.under ?? own.under, avoid: mine.avoid ?? own.avoid, around: mine.around ?? own.around}
+          : own,
+      );
     } else {
       total += assertPositiveFinite(entry, SUBJECT, entryName);
       layers.push(own);
