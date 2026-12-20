@@ -59,17 +59,16 @@ export class ShadeMap {
     return this.#centerZ;
   }
 
-  /** Snaps to the texel grid and moves once (x, z) is `redraw` from the centre; at once for another `half`. Sets dirty when it moves or resizes. */
+  /** Moves onto the texel grid once (x, z) is `redraw` from the centre; at once for another `half`. Sets dirty when it moves or resizes. */
   follow(x: number, z: number, half: number, redraw: number): void {
     if (half !== this.half) {
       this.#resize(half);
       this.#placed = false;
     }
+    // the camera's distance, not that of its snapped place: a texel short of the redraw distance stays
+    if (this.#placed && Math.hypot(x - this.#centerX, z - this.#centerZ) < redraw) return;
     const texel = (2 * half) / this.#mapSize;
-    const atX = Math.round(x / texel) * texel;
-    const atZ = Math.round(z / texel) * texel;
-    if (this.#placed && Math.hypot(atX - this.#centerX, atZ - this.#centerZ) < redraw) return;
-    this.#placeAt(atX, atZ);
+    this.#placeAt(Math.round(x / texel) * texel, Math.round(z / texel) * texel);
   }
 
   /** Whether a shadow within `reach` of (x, z) touches the square. */
@@ -115,7 +114,10 @@ export class ShadeMap {
 
 /** The near half for a camera `height` above the ground, from `current`: `nearHalf · 2^k`, the least step that reaches the camera, at most `farHalf`; shrinks a step only once the camera is below 0.85 of it. */
 export function nearHalfFor(height: number, current: number, nearHalf: number, farHalf: number): number {
-  const step = (h: number) => Math.min(nearHalf * 2 ** Math.ceil(Math.log2(Math.max(nearHalf, h) / nearHalf)), farHalf);
-  const grown = step(height);
-  return grown >= current ? grown : Math.max(grown, step(height / SHRINK_BELOW));
+  const grown = stepFor(height, nearHalf, farHalf);
+  return grown >= current ? grown : Math.max(grown, stepFor(height / SHRINK_BELOW, nearHalf, farHalf));
 }
+
+// a function of the module, not a closure of nearHalfFor(): a still frame of the map allocates nothing
+const stepFor = (height: number, nearHalf: number, farHalf: number): number =>
+  Math.min(nearHalf * 2 ** Math.ceil(Math.log2(Math.max(nearHalf, height) / nearHalf)), farHalf);

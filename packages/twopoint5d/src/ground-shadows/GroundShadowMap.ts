@@ -1,0 +1,376 @@
+import {mix, mul, uniform} from 'three/tsl';
+import {
+  type Camera,
+  Color,
+  CustomBlending,
+  DoubleSide,
+  type Material,
+  Matrix4,
+  MaxEquation,
+  Mesh,
+  MeshBasicNodeMaterial,
+  type Node,
+  OneFactor,
+  Scene,
+  Vector3,
+  type WebGPURenderer,
+} from 'three/webgpu';
+import {assertPositiveFinite} from '../utils/assertPositiveFinite.js';
+import {describeThreeValue} from '../utils/describeThreeValue.js';
+import {describeValue} from '../utils/describeValue.js';
+import {isPowerOf2} from '../utils/isPowerOf2.js';
+import {isRecord} from '../utils/isRecord.js';
+import {nearHalfFor, ShadeMap} from './ShadeMap.js';
+
+const NEW = 'new GroundShadowMap()';
+const ADD_MESH = 'GroundShadowMap#addMesh()';
+const SET_SUN = 'GroundShadowMap#setSun()';
+const UPDATE = 'GroundShadowMap#update()';
+const SHADE_AT = 'GroundShadowMap#shadeAt()';
+
+const MIN_MAP_SIZE = 256;
+const MAX_MAP_SIZE = 8192;
+
+/** A pending map is drawn once this many milliseconds have passed since its last draw. */
+const PENDING_DELAY = 250;
+
+/** The calls `update()` makes on its renderer. */
+const RENDERER_CALLS = [
+  'getRenderTarget',
+  'setRenderTarget',
+  'getClearColor',
+  'getClearAlpha',
+  'setClearColor',
+  'clear',
+  'render',
+] as const;
+
+/** Blends by the larger value, so that two shadows over each other are no darker than one. */
+const blendByMax = <M extends Material>(material: M): M =>
+  Object.assign(material, {
+    transparent: true,
+    blending: CustomBlending,
+    blendEquation: MaxEquation,
+    blendEquationAlpha: MaxEquation,
+    // WebGPU takes no other factors with max
+    blendSrc: OneFactor,
+    blendDst: OneFactor,
+    blendSrcAlpha: OneFactor,
+    blendDstAlpha: OneFactor,
+  });
+
+export interface GroundShadowMapOptions {
+  /** Texels along each side of every map: a power of two from 256 to 8192; 2048 by default. */
+  readonly mapSize?: number;
+  /** The least half of the side of the near map, in units of the scene. */
+  readonly nearHalf: number;
+  /** Half the side of the middle map, around the camera; not below nearHalf. */
+  readonly middleHalf: number;
+  /** Half the side of the far map: about the origin, or around the camera with `endless`; not below middleHalf. */
+  readonly farHalf: number;
+  /** The far map follows the camera, for a field planted square by square; false by default. */
+  readonly endless?: boolean;
+}
+
+/** What `GroundShadowMap#update()` calls on its renderer: a `WebGPURenderer` has it all. */
+export type GroundShadowRenderer = Pick<
+  WebGPURenderer,
+  'getRenderTarget' | 'setRenderTarget' | 'getClearColor' | 'getClearAlpha' | 'setClearColor' | 'clear' | 'render'
+>;
+
+/**
+ * The shadows on the ground — the plane y = 0 of the world — in three maps seen from straight above,
+ * 1 in shadow and 0 in the sun: the near map around the camera, as wide as the camera is high and at
+ * least `nearHalf`, with four samples a pixel; the middle map of `middleHalf` around the camera; the far
+ * map of `farHalf` about the origin, or around the camera with `endless`. The near and middle maps fade
+ * out over 0.7 → 0.95 of their half into the next map out, the far map into the sun over its outer 5 %.
+ *
+ * Meshes of one's own cast into every map, flattened onto the ground along the sun. `update()` draws a
+ * map only when what it shows changed: the sun, a mesh, or its place, which follows the camera on the
+ * map's texel grid. The map owns its targets and the proxies of its meshes; a mesh, its geometry and
+ * its material stay the caller's.
+ */
+export class GroundShadowMap {
+  readonly #nearHalf: number;
+  readonly #middleHalf: number;
+  readonly #farHalf: number;
+  readonly #endless: boolean;
+  readonly #far: ShadeMap;
+  readonly #middle: ShadeMap;
+  readonly #near: ShadeMap;
+  /** Far, middle, near: the order of the draws. */
+  readonly #maps: readonly ShadeMap[];
+  readonly #scene = new Scene();
+  /** 1 while the middle map is wider than the near map, 0 once the near map covers it. */
+  readonly #middleInUse = uniform(1);
+  readonly #towardsSun = new Vector3(-0.4, 1, -0.3).normalize();
+  /** Lays a point onto the ground along the sun. */
+  readonly #flatten = new Matrix4();
+  readonly #proxyMaterial = blendByMax(new MeshBasicNodeMaterial({color: 0xffffff, side: DoubleSide}));
+  readonly #proxyOf = new Map<Mesh, Mesh>();
+  // dense, side by side: update() walks arrays, not the map
+  readonly #meshes: Mesh[] = [];
+  readonly #proxies: Mesh[] = [];
+  readonly #cameraAt = new Vector3();
+  readonly #matrix = new Matrix4();
+  readonly #clearColor = new Color();
+  #disposed = false;
+
+  /**
+   * @throws a `TypeError` for options that are no object and an `endless` that is no boolean; a
+   *   `RangeError` for a `mapSize` that is no power of two from 256 to 8192, a half that is no finite
+   *   number above 0, a `nearHalf` larger than `middleHalf` and a `middleHalf` larger than `farHalf`
+   */
+  constructor(options: GroundShadowMapOptions) {
+    if (!isRecord(options as unknown)) {
+      throw new TypeError(`${NEW}: the options must be an object {nearHalf, middleHalf, farHalf}, got ${describeValue(options)}`);
+    }
+    const {mapSize = 2048, nearHalf, middleHalf, farHalf, endless = false} = options;
+    if (typeof mapSize !== 'number' || !isPowerOf2(mapSize) || mapSize < MIN_MAP_SIZE || mapSize > MAX_MAP_SIZE) {
+      throw new RangeError(
+        `${NEW}: mapSize must be a power of two from ${MIN_MAP_SIZE} to ${MAX_MAP_SIZE}, got ${describeValue(mapSize)}`,
+      );
+    }
+    assertPositiveFinite(nearHalf, NEW, 'nearHalf');
+    assertPositiveFinite(middleHalf, NEW, 'middleHalf');
+    assertPositiveFinite(farHalf, NEW, 'farHalf');
+    if (nearHalf > middleHalf) {
+      throw new RangeError(`${NEW}: nearHalf must not be larger than middleHalf, got ${nearHalf} and ${middleHalf}`);
+    }
+    if (middleHalf > farHalf) {
+      throw new RangeError(`${NEW}: middleHalf must not be larger than farHalf, got ${middleHalf} and ${farHalf}`);
+    }
+    if (typeof endless !== 'boolean') {
+      throw new TypeError(`${NEW}: endless must be true or false, got ${describeValue(endless)}`);
+    }
+    this.#nearHalf = nearHalf;
+    this.#middleHalf = middleHalf;
+    this.#farHalf = farHalf;
+    this.#endless = endless;
+    this.#far = new ShadeMap(mapSize, farHalf, 0);
+    this.#middle = new ShadeMap(mapSize, middleHalf, 0);
+    this.#near = new ShadeMap(mapSize, nearHalf, 4);
+    this.#maps = [this.#far, this.#middle, this.#near];
+    this.#setFlatten();
+  }
+
+  /**
+   * Casts the shadow of `mesh` into every map from the next `update()` on, flattened onto the ground
+   * along the sun at the mesh's world matrix, whatever its `visible`. Adding a mesh added does nothing.
+   *
+   * @param mesh stays the caller's, with its geometry and material
+   * @throws a `TypeError` for what is no three.js `Mesh` and for an `InstancedMesh`, a `BatchedMesh` and
+   *   a `SkinnedMesh`; an `Error` once disposed
+   */
+  addMesh(mesh: Mesh): void {
+    if (this.#disposed) throw new Error(`${ADD_MESH}: the map is disposed`);
+    if ((mesh as {isMesh?: unknown} | null | undefined)?.isMesh !== true) {
+      throw new TypeError(`${ADD_MESH}: the mesh must be a three.js Mesh, got ${describeThreeValue(mesh, 'isObject3D')}`);
+    }
+    // named by its flag: the type of an InstancedMesh is 'Mesh'
+    const kind = mesh as Partial<Record<'isInstancedMesh' | 'isBatchedMesh' | 'isSkinnedMesh', boolean>>;
+    const refused = kind.isInstancedMesh
+      ? 'InstancedMesh'
+      : kind.isBatchedMesh
+        ? 'BatchedMesh'
+        : kind.isSkinnedMesh
+          ? 'SkinnedMesh'
+          : '';
+    if (refused !== '') {
+      throw new TypeError(
+        `${ADD_MESH}: takes a plain Mesh, got ${refused} — the map flattens one geometry at its world matrix, not instances, batches or bones`,
+      );
+    }
+    if (this.#proxyOf.has(mesh)) return;
+    const proxy = new Mesh(mesh.geometry, this.#proxyMaterial);
+    proxy.matrixAutoUpdate = false;
+    // the flatten stretches the bounding sphere beyond what culling assumes
+    proxy.frustumCulled = false;
+    proxy.visible = this.#sunUp();
+    this.#proxyOf.set(mesh, proxy);
+    this.#meshes.push(mesh);
+    this.#proxies.push(proxy);
+    this.#scene.add(proxy);
+    this.#meshChanged();
+  }
+
+  /** Takes the shadow of `mesh` out of every map; a mesh not added does nothing. */
+  removeMesh(mesh: Mesh): void {
+    const proxy = this.#proxyOf.get(mesh);
+    if (proxy === undefined) return;
+    this.#proxyOf.delete(mesh);
+    const at = this.#proxies.indexOf(proxy);
+    this.#meshes.splice(at, 1);
+    this.#proxies.splice(at, 1);
+    proxy.removeFromParent();
+    this.#meshChanged();
+  }
+
+  /**
+   * Points the shadows away from `towardsSun`, a vector to the sun, normalized; every map is drawn
+   * again. A sun at or below the horizon casts nothing. By default `normalize(−0.4, 1, −0.3)`, the light
+   * of `PlanarShadow`.
+   *
+   * @throws a `TypeError` for what is no three.js `Vector3`; a `RangeError` for one that holds a number
+   *   that is not finite or has a length of 0. The sun stays as it was
+   */
+  setSun(towardsSun: Vector3): void {
+    if ((towardsSun as {isVector3?: unknown} | null | undefined)?.isVector3 !== true) {
+      throw new TypeError(`${SET_SUN}: towardsSun must be a three.js Vector3, got ${describeValue(towardsSun)}`);
+    }
+    const length = towardsSun.length();
+    if (!(length > 0 && Number.isFinite(length))) {
+      throw new RangeError(
+        `${SET_SUN}: towardsSun must hold finite numbers and have a length above 0, got ${describeValue(towardsSun.toArray())}`,
+      );
+    }
+    this.#towardsSun.copy(towardsSun).divideScalar(length);
+    this.#setFlatten();
+    const up = this.#sunUp();
+    for (const proxy of this.#proxies) proxy.visible = up;
+    this.#redrawAll();
+  }
+
+  /**
+   * How deep in shadow the ground is at `xz`, a world position on the ground: 0 in the sun, 1 in
+   * shadow. The near map fades into the middle one, the middle one into the far one, and the far one into
+   * the sun, each inside its own square.
+   *
+   * @throws a `TypeError` for an `xz` that is no TSL node; an `Error` once disposed
+   */
+  shadeAt(xz: Node<'vec2'>): Node<'float'> {
+    if (this.#disposed) throw new Error(`${SHADE_AT}: the map is disposed`);
+    if ((xz as {isNode?: unknown} | null | undefined)?.isNode !== true) {
+      throw new TypeError(`${SHADE_AT}: xz must be a TSL node, got ${describeThreeValue(xz, 'isNode')}`);
+    }
+    const far = mul(this.#far.read(xz), this.#far.weight(xz, 0.95, 1));
+    const middle = mix(far, this.#middle.read(xz), mul(this.#middle.weight(xz, 0.7, 0.95), this.#middleInUse));
+    return mix(middle, this.#near.read(xz), this.#near.weight(xz, 0.7, 0.95)) as unknown as Node<'float'>;
+  }
+
+  /**
+   * Moves the maps along with `camera` and draws, far, middle and near, each whose sun, meshes or place
+   * changed since its last draw; a still frame draws nothing. Call it after the fields' `update()`. The
+   * renderer is handed back with the target and the clear colour and alpha it had. A camera at a
+   * position that is not finite moves no map. Once disposed it does nothing.
+   *
+   * @throws a `TypeError` for a camera that is no three.js `Camera` and a renderer that lacks a call of
+   *   {@link GroundShadowRenderer}
+   */
+  update(camera: Camera, renderer: GroundShadowRenderer): void {
+    if (this.#disposed) return;
+    if ((camera as {isCamera?: unknown} | null | undefined)?.isCamera !== true) {
+      throw new TypeError(`${UPDATE}: the camera is no three.js Camera, got ${describeThreeValue(camera, 'isObject3D')}`);
+    }
+    if (!isGroundShadowRenderer(renderer)) {
+      throw new TypeError(`${UPDATE}: the renderer must be a three.js WebGPURenderer, got ${describeValue(renderer)}`);
+    }
+    const now = performance.now();
+    camera.getWorldPosition(this.#cameraAt);
+    this.#decide(now);
+    this.#draw(renderer, now);
+  }
+
+  /** Releases the targets and the material of the mesh proxies; a mesh stays the caller's. A second call does nothing. */
+  dispose(): void {
+    if (this.#disposed) return;
+    this.#disposed = true;
+    for (const map of this.#maps) map.dispose();
+    this.#proxyMaterial.dispose();
+    this.#scene.clear();
+    this.#proxyOf.clear();
+    this.#meshes.length = 0;
+    this.#proxies.length = 0;
+  }
+
+  /** Sets `dirty` per map from the camera's move, the near map's size, the meshes and the pending delay. */
+  #decide(now: number): void {
+    const {x, y, z} = this.#cameraAt;
+    if (Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z)) {
+      const half = nearHalfFor(y, this.#near.half, this.#nearHalf, this.#farHalf);
+      this.#near.follow(x, z, half, half / 8);
+      this.#middle.follow(x, z, this.#middleHalf, this.#middleHalf / 8);
+      if (this.#endless) this.#far.follow(x, z, this.#farHalf, this.#farHalf / 8);
+      const inUse = half < this.#middleHalf ? 1 : 0;
+      // a middle map read again is drawn at once: it was not drawn while covered
+      if (inUse === 1 && this.#middleInUse.value === 0) this.#middle.dirty = true;
+      this.#middleInUse.value = inUse;
+    }
+    if (this.#sunUp()) {
+      const meshes = this.#meshes;
+      for (let i = 0; i < meshes.length; i++) {
+        const mesh = meshes[i]!;
+        const proxy = this.#proxies[i]!;
+        mesh.updateWorldMatrix(true, false);
+        this.#matrix.multiplyMatrices(this.#flatten, mesh.matrixWorld);
+        if (this.#matrix.equals(proxy.matrix)) continue;
+        proxy.matrix.copy(this.#matrix);
+        proxy.matrixWorldNeedsUpdate = true;
+        this.#redrawAll();
+      }
+    }
+    const maps = this.#maps;
+    for (let i = 0; i < maps.length; i++) {
+      const map = maps[i]!;
+      if (map.pending && now - map.drawnAt >= PENDING_DELAY) map.dirty = true;
+    }
+  }
+
+  #draw(renderer: GroundShadowRenderer, now: number): void {
+    const maps = this.#maps;
+    const middleInUse = this.#middleInUse.value === 1;
+    let drawing = false;
+    for (let i = 0; i < maps.length; i++) {
+      const map = maps[i]!;
+      if (map.dirty && (middleInUse || map !== this.#middle)) drawing = true;
+    }
+    if (!drawing) return;
+    const target = renderer.getRenderTarget();
+    renderer.getClearColor(this.#clearColor);
+    const clearAlpha = renderer.getClearAlpha();
+    renderer.setClearColor(0x000000, 0);
+    for (let i = 0; i < maps.length; i++) {
+      const map = maps[i]!;
+      // a middle map the near map covers is not read, and drawn only once it is read again
+      if (!map.dirty || (!middleInUse && map === this.#middle)) continue;
+      map.dirty = false;
+      map.pending = false;
+      map.drawnAt = now;
+      renderer.setRenderTarget(map.target);
+      renderer.clear();
+      renderer.render(this.#scene, map.camera);
+    }
+    renderer.setRenderTarget(target);
+    renderer.setClearColor(this.#clearColor, clearAlpha);
+  }
+
+  #sunUp(): boolean {
+    return this.#towardsSun.y > 0;
+  }
+
+  /** The rows `x − (sx/sy)·y`, `0`, `z − (sz/sy)·y`: a point laid onto the ground along the sun. */
+  #setFlatten(): void {
+    if (!this.#sunUp()) return;
+    const {x, y, z} = this.#towardsSun;
+    this.#flatten.set(1, -x / y, 0, 0, 0, 0, 0, 0, 0, -z / y, 1, 0, 0, 0, 0, 1);
+  }
+
+  /** A mesh added, removed or moved draws every map while the sun is up; nothing casts while it is down. */
+  #meshChanged(): void {
+    if (this.#sunUp()) this.#redrawAll();
+  }
+
+  #redrawAll(): void {
+    const maps = this.#maps;
+    for (let i = 0; i < maps.length; i++) maps[i]!.dirty = true;
+  }
+}
+
+// a loop, not every(): a still frame allocates no closure
+function isGroundShadowRenderer(renderer: unknown): renderer is GroundShadowRenderer {
+  if (!isRecord(renderer)) return false;
+  for (let i = 0; i < RENDERER_CALLS.length; i++) {
+    if (typeof renderer[RENDERER_CALLS[i]!] !== 'function') return false;
+  }
+  return true;
+}

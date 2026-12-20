@@ -27,6 +27,18 @@ describe('ShadeMap', () => {
     expect(map.dirty).toBe(true);
   });
 
+  it('the redraw distance is the camera\u2019s, not that of its place on the grid', () => {
+    const map = new ShadeMap(256, 512, 0);
+    map.follow(0, 0, 512, 64);
+    map.dirty = false;
+    // 63.9 snaps to 64 on a grid of 4, yet the camera is short of 64
+    map.follow(63.9, 0, 512, 64);
+    expect(map.centerX).toBe(0);
+    expect(map.dirty).toBe(false);
+    map.follow(64.1, 0, 512, 64);
+    expect(map.centerX).toBe(64);
+  });
+
   it('another half resizes at once and marks the map', () => {
     const map = new ShadeMap(256, 16, 0);
     map.follow(0, 0, 16, 4);

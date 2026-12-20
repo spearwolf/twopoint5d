@@ -4330,6 +4330,96 @@ const wood = new Scatter({
 const places = wood.placesWithin(-200, -200, 200, 200);
 ```
 
+## Shadows on the ground: `GroundShadowMap`
+
+### An endless field and meshes of your own
+
+The far map covers the square of half `farHalf` about the origin and never moves: right for a field
+planted once over a ground of known size. A field planted square by square as the camera travels has no
+such square, and `endless: true` lets the far map follow the camera as the middle map does:
+
+```ts
+const shade = new GroundShadowMap({nearHalf: 16, middleHalf: 192, farHalf: 2048, endless: true});
+```
+
+A mesh of your own — a well, a hut, a dish — casts into the same maps. `addMesh()` takes it, flattened
+onto the ground along the sun at its world matrix, and `removeMesh()` takes it out again:
+
+```ts
+const well = new Mesh(wellGeometry, wellMaterial);
+scene.add(well);
+shade.addMesh(well); // its shadow lies in every map from the next update() on
+
+well.position.x = 12; // the map reads the world matrix in every update() and draws every map again
+shade.removeMesh(well);
+```
+
+- **A plain `Mesh` only.** The map flattens one geometry at one world matrix; an `InstancedMesh`, a
+  `BatchedMesh` and a `SkinnedMesh` are refused, since their instances, batches and bones are not that.
+- **Its silhouette, whatever its look.** The shadow is the geometry laid flat, drawn in white: the
+  material, its transparent parts and the mesh's `visible` play no part. A mesh casts while it is added.
+- **Still yours.** The map draws a proxy of its own over your geometry; the mesh, its geometry and its
+  material stay yours, and `dispose()` of the map leaves them as they are. Adding a mesh twice adds it
+  once; removing one not added does nothing.
+
+### What the map draws, and when
+
+- **Three maps.** Each is a square of `mapSize` × `mapSize` texels seen from straight above onto the
+  ground, the plane y = 0 of the world: 1 in shadow, 0 in the sun. The near map takes four samples a
+  pixel, the middle and the far map keep mipmaps.
+- **The near map grows with the camera.** Its half is `nearHalf · 2^k`, the least step that reaches the
+  camera's height above the ground, at most `farHalf`: a camera high up sees it sharp as well. It shrinks
+  a step only once the camera sinks below 0.85 of that step, so a camera hovering at a step does not draw
+  it anew in every frame.
+- **The middle map left out while covered.** Once the near map is `middleHalf` or wider, the middle map
+  is neither read nor drawn; it is drawn at once when it is read again.
+- **Following the camera.** The near and the middle map — and the far one with `endless` — follow the
+  camera on their texel grid, `2 · half / mapSize`, so the shadows do not swim. A map moves once the
+  camera is its redraw distance from the centre it was drawn at: the near map an eighth of its half, the
+  middle map `middleHalf / 8`, the endless far map `farHalf / 8`. A move or a new size draws that map. A
+  camera at a position that is not finite moves no map.
+- **The fades.** `shadeAt(xz)` reads the near map, fading into the middle map over 0.7 → 0.95 of its
+  half, the middle map fading into the far map over the same share of its own, and the far map fading
+  into the sun over its outer 5 %: nothing beyond the far map lies in shadow, and every rim lies on the
+  map outside it.
+- **Blending by the larger value.** The shadows are drawn in white on a clear of 0 and blend by the
+  larger value: two shadows over each other are no darker than one, and the map stays within 0 and 1.
+- **When it draws.** `setSun()`, a mesh added, removed or moved: every map at once. A sun at or below
+  the horizon casts nothing — every map is drawn once, empty. A still frame draws nothing and leaves the
+  renderer untouched; a frame that draws draws far, middle, near and hands the renderer back with the
+  target and the clear colour and alpha it had.
+- **Call it after the fields.** `update(camera, renderer)` belongs in the frame after the fields'
+  `update()` and before the scene is drawn.
+
+### The options of a ground shadow map and what is refused
+
+`new GroundShadowMap(options)`:
+
+| option | | default |
+| --- | --- | --- |
+| `nearHalf` | the least half of the side of the near map, in units of the scene; required | — |
+| `middleHalf` | half the side of the middle map, around the camera; not below `nearHalf`; required | — |
+| `farHalf` | half the side of the far map, about the origin or with `endless` around the camera; not below `middleHalf`; required | — |
+| `mapSize` | the texels along each side of every map, a power of two from 256 to 8192 | 2048 |
+| `endless` | the far map follows the camera, for a field planted square by square | `false` |
+
+What is refused, and when:
+
+- `new GroundShadowMap()`: options that are no object and an `endless` that is no boolean, with a
+  `TypeError`; a `mapSize` that is no power of two from 256 to 8192, a half that is no finite number
+  above 0, a `nearHalf` larger than `middleHalf` and a `middleHalf` larger than `farHalf`, with a
+  `RangeError`. Nothing is built then.
+- `addMesh()`: what is no three.js `Mesh`, and an `InstancedMesh`, a `BatchedMesh` or a `SkinnedMesh`,
+  with a `TypeError`; a call once the map is disposed, with an `Error`.
+- `setSun()`: what is no three.js `Vector3`, with a `TypeError`; one that holds a number that is not
+  finite or has a length of 0, with a `RangeError`. The sun stays as it was.
+- `update()`: a camera that is no three.js `Camera` and a renderer that is no `WebGPURenderer`, with a
+  `TypeError`. Once the map is disposed it does nothing.
+- `shadeAt()`: an `xz` that is no TSL node, with a `TypeError`; a call once the map is disposed, with an
+  `Error`.
+
+`dispose()` releases the three targets and the material of the mesh proxies; a second call does nothing.
+
 ## Presets
 
 Two kinds ship ready-made, with the layout, the names and the start values of the textured and the
