@@ -301,6 +301,11 @@ export class GroundShadowMap {
       for (let i = 0; i < meshes.length; i++) {
         const mesh = meshes[i]!;
         const proxy = this.#proxies[i]!;
+        // a geometry given to the mesh after addMesh() is followed, and drawn as a moved mesh is
+        if (proxy.geometry !== mesh.geometry) {
+          proxy.geometry = mesh.geometry;
+          this.#redrawAll();
+        }
         mesh.updateWorldMatrix(true, false);
         this.#matrix.multiplyMatrices(this.#flatten, mesh.matrixWorld);
         if (this.#matrix.equals(proxy.matrix)) continue;

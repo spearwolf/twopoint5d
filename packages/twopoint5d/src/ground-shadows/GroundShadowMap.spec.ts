@@ -2,6 +2,7 @@ import {vec2} from 'three/tsl';
 import {
   BatchedMesh,
   BoxGeometry,
+  SphereGeometry,
   Color,
   Group,
   InstancedMesh,
@@ -320,6 +321,23 @@ describe('GroundShadowMap', () => {
     expect(scene.children).toHaveLength(0);
     map.removeMesh(caster);
     expect(redrawn()).toEqual([]);
+  });
+
+  it('a mesh given another geometry casts the new one', () => {
+    const {map, camera, renderer} = drawn();
+    const caster = box();
+    map.addMesh(caster);
+    map.update(camera, renderer);
+    const proxy = renderer.draws[0]!.scene.children[0] as Mesh;
+
+    (caster as Mesh).geometry = new SphereGeometry();
+    renderer.reset();
+    map.update(camera, renderer);
+    expect(renderer.halvesDrawn()).toEqual([512, 64, 16]);
+    expect(proxy.geometry).toBe(caster.geometry);
+    renderer.reset();
+    map.update(camera, renderer);
+    expect(renderer.halvesDrawn()).toEqual([]);
   });
 
   it('a mesh casts whatever its visible', () => {

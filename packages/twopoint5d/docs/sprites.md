@@ -4359,8 +4359,34 @@ shade.removeMesh(well);
 - **Its silhouette, whatever its look.** The shadow is the geometry laid flat, drawn in white: the
   material, its transparent parts and the mesh's `visible` play no part. A mesh casts while it is added.
 - **Still yours.** The map draws a proxy of its own over your geometry; the mesh, its geometry and its
-  material stay yours, and `dispose()` of the map leaves them as they are. Adding a mesh twice adds it
+  material stay yours, and `dispose()` of the map leaves them as they are. A geometry you give the mesh
+  later is followed in the next `update()`, which draws every map as for a moved mesh. Adding a mesh twice adds it
   once; removing one not added does nothing.
+
+### Grass, flowers and folk in the shadow: `groundShade()`
+
+What stands low takes the shadow of the ground at its foot: `groundShade(shadows)` is a colour feature
+that darkens a sprite or a model by `shadeAt()` at the foot of each instance, after the light. A grass
+kind and the mesh kind of a figure take the same feature:
+
+```ts
+const grass = defineSprite({
+  base: QuadBase,
+  features: [InstancePosition, FlatPlacement, QuadSize, TextureColor, wave({weight: 'top'}), groundShade(shadows)],
+});
+const figure = defineMeshKind({features: [InstancePosition, groundShade(shadows)]});
+
+// 0.4 by default: 0 leaves the colour alone, 1 takes it to black in the deepest shadow
+grassSprites.setUniform('groundShadeDarkness', 0.6);
+```
+
+- **The foot, not the pixel.** The stage reads the map at `instancePosition` through the model's world
+  matrix, once per instance, so one blade or one figure is shaded evenly. That is why a tree takes none:
+  a shadow on its foot says nothing of its crown.
+- **One feature per map.** `groundShade(shadows)` answers the same feature every time; another map
+  another one.
+- **A ground of your own.** A plain material reads the map itself with `shadeAt(xz)` and mixes its own
+  darkness: `mix(color, shadowColor, mul(shadows.shadeAt(positionWorld.xz), 0.5))`.
 
 ### What the map draws, and when
 
@@ -4417,6 +4443,8 @@ What is refused, and when:
   `TypeError`. Once the map is disposed it does nothing.
 - `shadeAt()`: an `xz` that is no TSL node, with a `TypeError`; a call once the map is disposed, with an
   `Error`.
+
+- `groundShade()`: what is no `GroundShadowMap`, with a `TypeError`; a disposed map, with an `Error`.
 
 `dispose()` releases the three targets and the material of the mesh proxies; a second call does nothing.
 
