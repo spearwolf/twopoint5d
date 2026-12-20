@@ -1,5 +1,7 @@
 // Integer hashes and a value noise on them: `Math.imul`, shifts and `>>> 0` only, so every engine
-// answers the same bits. No `Math.sin`, no `Math.random()`.
+// answers the same bits. No `Math.sin`, no `Math.random()`. The floating point of `src/scatter/`
+// keeps to + − × / and `Math.sqrt`, which IEEE 754 rounds exactly on every engine: `**`,
+// `Math.hypot` and the transcendental functions ECMAScript leaves to the engine's approximation.
 
 const TWO_POW_32 = 4294967296;
 

@@ -45,6 +45,16 @@ Where the build of phase A sharpened the first draft, each with the section it s
 13. **Without `groves`, `groveAt()` draws its species by the hash of the unit square of the point**, while a
     place draws by the hash of its grid cell — so without groves `groveAt().species` does not predict the
     species of a place there (§3).
+14. **The floating point of `src/scatter/` is + − × / and `Math.sqrt` alone**, which IEEE 754 rounds exactly
+    on every engine — no `**`, no `Math.hypot`, nothing transcendental, which ECMAScript leaves to the engine.
+    `fixtures/forest-fingerprint.json` pins places and groves of the forest of §3 to the last bit, read by
+    `ScatterJob.spec.ts` and by `scatter-still.test.js` under Chromium, Firefox and WebKit (§1).
+15. **A `ScatterJob` allocates its grid on its first step and lets it go when it is done or a step threw**;
+    its `places` stay. A queue of jobs, one per square, holds no grid but the one it works on (§3).
+16. **Seeds equal modulo 2^32 answer the same places**: the hashes take the seed as a 32-bit integer; no
+    refusal, the `seed` option says so (§3).
+17. **A `scale.byAge` that is not a boolean is refused** (`new Scatter(): scale.byAge must be true or false,
+    got …`, a `TypeError`) (§5).
 
 ## 1. Goal
 

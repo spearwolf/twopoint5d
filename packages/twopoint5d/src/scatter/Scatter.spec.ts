@@ -72,6 +72,15 @@ describe('Scatter constructor refusals', () => {
   it('refuses scale.byAge without groves', () => {
     expect(make({scale: {range: [1, 2], byAge: true}})).toThrow('new Scatter(): scale.byAge needs groves');
   });
+  it('refuses a scale.byAge that is not true or false', () => {
+    for (const byAge of ['yes', 1, null]) {
+      expect(make({species: undefined, groves, scale: {range: [1, 2], byAge}})).toThrow(
+        /^new Scatter\(\): scale\.byAge must be true or false, got /,
+      );
+    }
+    expect(make({species: undefined, groves, scale: {range: [1, 2], byAge: 'yes'}})).toThrow(TypeError);
+    expect(make({species: undefined, groves, scale: {range: [1, 2], byAge: false}})).not.toThrow();
+  });
 });
 
 describe('Scatter#densityAt', () => {

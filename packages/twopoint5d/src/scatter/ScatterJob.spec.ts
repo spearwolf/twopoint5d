@@ -1,4 +1,5 @@
-import {describe, expect, it, vi} from 'vitest';
+import {readFileSync} from 'node:fs';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 import {groveCell} from './groves.js';
 import {Scatter, type ScatterOptions, type ScatterPlace} from './Scatter.js';
 
@@ -11,6 +12,28 @@ const forestOptions: ScatterOptions = {
 };
 const forest = new Scatter(forestOptions);
 const grass = new Scatter({seed: 8, density: {scale: 40, octaves: 2}, spacing: [0.6, 1.4], species: {grass: 8, flower: 1}});
+
+// the forest of §3 pinned to the last bit: twopoint5d-testing's scatter-still.test.js holds Chromium,
+// Firefox and WebKit to the same file, so a change of a single bit on any engine fails one of the two
+interface Fingerprint {
+  options: ScatterOptions;
+  rectangles: {rectangle: [number, number, number, number]; places: ScatterPlace[]}[];
+  groves: {
+    x: number;
+    z: number;
+    size: number;
+    cellX: number;
+    cellZ: number;
+    nextX: number;
+    nextZ: number;
+    border: number;
+    age: number;
+    species: string;
+  }[];
+}
+const fingerprint = JSON.parse(
+  readFileSync(new URL('./fixtures/forest-fingerprint.json', import.meta.url), 'utf8'),
+) as Fingerprint;
 
 const byZX = (places: readonly ScatterPlace[]) => [...places].sort((a, b) => a.z - b.z || a.x - b.x);
 
@@ -38,6 +61,50 @@ describe('Scatter#placesWithin', () => {
     for (const zm of [-0.5, 0, 77.7]) {
       const split = [...forest.placesWithin(x0, z0, x1, zm), ...forest.placesWithin(x0, zm, x1, z1)];
       expect(byZX(split)).toEqual(whole);
+    }
+  });
+
+  it('the union of two rectangles of the grass answers the places of both', () => {
+    const [x0, z0, x1, z1] = [-13.1, -7.9, 21.7, 18.3];
+    const whole = byZX(grass.placesWithin(x0, z0, x1, z1));
+
+    expect(whole.length).toBeGreaterThan(100);
+    const split = [...grass.placesWithin(x0, z0, 4.44, z1), ...grass.placesWithin(4.44, z0, x1, z1)];
+    expect(byZX(split)).toEqual(whole);
+    const splitZ = [...grass.placesWithin(x0, z0, x1, 0.7), ...grass.placesWithin(x0, 0.7, x1, z1)];
+    expect(byZX(splitZ)).toEqual(whole);
+  });
+
+  it('the union of two rectangles far from the origin answers the places of both', () => {
+    const [x0, z0, x1, z1] = [1e7 - 120.3, 1e7 + 40.1, 1e7 + 119.6, 1e7 + 281.2];
+    const whole = byZX(forest.placesWithin(x0, z0, x1, z1));
+
+    expect(whole.length).toBeGreaterThan(50);
+    const split = [...forest.placesWithin(x0, z0, 1e7 + 0.25, z1), ...forest.placesWithin(1e7 + 0.25, z0, x1, z1)];
+    expect(byZX(split)).toEqual(whole);
+    const splitZ = [...forest.placesWithin(x0, z0, x1, 1e7 + 160.5), ...forest.placesWithin(x0, 1e7 + 160.5, x1, z1)];
+    expect(byZX(splitZ)).toEqual(whole);
+
+    // a place whose z rounded onto the top edge of its grid cell, split exactly there: the rectangle
+    // above has to thin from one row below its first, or the place is lost
+    const [x, z] = [100000000497.87317, 100000015095.09671];
+    const cell = 3 / Math.SQRT2;
+    const around = byZX(forest.placesWithin(x - 30, z - 30, x + 30, z + 30));
+    expect(around.some((place) => place.x === x && place.z === z && Math.floor(z / cell) * cell === z)).toBe(true);
+    expect(byZX([...forest.placesWithin(x - 30, z - 30, x + 30, z), ...forest.placesWithin(x - 30, z, x + 30, z + 30)])).toEqual(
+      around,
+    );
+  });
+
+  it('answers the places of the fingerprint to the last bit', () => {
+    expect(fingerprint.options).toEqual(forestOptions);
+    for (const {rectangle, places} of fingerprint.rectangles) {
+      expect(places.length).toBeGreaterThan(0);
+      expect(forest.placesWithin(...rectangle)).toEqual(places);
+    }
+    for (const {x, z, size, species, ...cell} of fingerprint.groves) {
+      expect({...groveCell(x, z, size, forestOptions.seed)}).toEqual(cell);
+      expect(forest.groveAt(x, z)).toEqual({species, age: cell.age});
     }
   });
 
@@ -241,6 +308,76 @@ describe('Scatter#placesOfSquare and Scatter#squareJob', () => {
 
     expect(() => job.step(Number.NaN)).toThrow('ScatterJob#step(): deadline must be a number, got NaN');
     expect(() => job.step('soon' as unknown as number)).toThrow('ScatterJob#step(): deadline must be a number');
+  });
+});
+
+// the grids of the jobs as they are made: a ScatterJob news a Float64Array by its global name
+function trackGrids(): WeakRef<Float64Array>[] {
+  const grids: WeakRef<Float64Array>[] = [];
+  vi.stubGlobal(
+    'Float64Array',
+    class extends Float64Array {
+      constructor(length: number) {
+        super(length);
+        grids.push(new WeakRef(this));
+      }
+    },
+  );
+  return grids;
+}
+
+// whether every grid is gone after a full collection; a WeakRef holds its target until the turn ends
+async function collected(grids: WeakRef<Float64Array>[]): Promise<boolean> {
+  const {gc} = globalThis as {gc?: () => void};
+  expect(gc).toBeTypeOf('function');
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  gc!();
+  return grids.every((grid) => grid.deref() === undefined);
+}
+
+describe('ScatterJob memory', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('allocates its grid on the first step and lets it go when done; the places stay', async () => {
+    const expected = grass.placesOfSquare(0, 0, 120);
+    const grids = trackGrids();
+    const jobs = Array.from({length: 25}, (_, i) => grass.squareJob(i % 5, Math.floor(i / 5), 120));
+
+    expect(grids).toHaveLength(0);
+    const job = jobs[0]!;
+    expect(job.step(-Infinity)).toBe(false);
+    expect(grids).toHaveLength(4);
+    expect(job.step(Infinity)).toBe(true);
+    expect(grids).toHaveLength(4);
+    vi.unstubAllGlobals();
+
+    expect(await collected(grids)).toBe(true);
+    expect(job.places).toEqual(expected);
+    expect(job.step(Infinity)).toBe(true);
+  });
+
+  it('lets its grid go when a step threw', async () => {
+    const flaky = new Scatter({
+      seed: 4,
+      density: {
+        fn: () => {
+          throw new Error('flaky density');
+        },
+      },
+      spacing: [2, 2],
+      species: {grass: 1},
+    });
+    const grids = trackGrids();
+    const job = flaky.squareJob(0, 0, 60);
+
+    expect(() => job.step(Infinity)).toThrow('flaky density');
+    expect(grids).toHaveLength(4);
+    vi.unstubAllGlobals();
+
+    expect(await collected(grids)).toBe(true);
+    expect(job.places).toEqual([]);
   });
 });
 

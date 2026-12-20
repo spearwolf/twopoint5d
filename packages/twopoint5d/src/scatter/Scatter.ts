@@ -11,7 +11,10 @@ import {candidateOf, type Candidate, placeOf, ScatterJob} from './ScatterJob.js'
 const SUBJECT = 'new Scatter()';
 
 export interface ScatterOptions {
-  /** A whole number: the same seed over the same ground answers the same places. */
+  /**
+   * A whole number: the same seed over the same ground answers the same places. Seeds equal modulo
+   * 2^32 answer the same places: the hashes take the seed as a 32-bit integer.
+   */
   seed: number;
   /**
    * The density over the ground. `scale` is the size of a feature of the noise and is required
@@ -145,6 +148,9 @@ export class Scatter {
     if (scale !== undefined) {
       if (!isRecord(scale)) throw new TypeError(`${SUBJECT}: scale must be an object, got ${describeValue(scale)}`);
       [scaleMin, scaleMax] = pair(scale.range, 'scale.range');
+      if (scale.byAge !== undefined && typeof scale.byAge !== 'boolean') {
+        throw new TypeError(`${SUBJECT}: scale.byAge must be true or false, got ${describeValue(scale.byAge)}`);
+      }
       if (scale.byAge && groveData === undefined) throw new TypeError(`${SUBJECT}: scale.byAge needs groves`);
     }
     if (heightAt !== undefined && typeof heightAt !== 'function') {
@@ -246,7 +252,9 @@ export class Scatter {
     for (let iz = Math.floor((z - radius) / cell) - 1, izEnd = Math.floor((z + radius) / cell) + 1; iz <= izEnd; iz++) {
       for (let ix = Math.floor((x - radius) / cell) - 1, ixEnd = Math.floor((x + radius) / cell) + 1; ix <= ixEnd; ix++) {
         if (!candidateOf(this, data, ix, iz, scratch)) continue;
-        const d2 = (scratch.x - x) ** 2 + (scratch.z - z) ** 2;
+        const dx = scratch.x - x;
+        const dz = scratch.z - z;
+        const d2 = dx * dx + dz * dz;
         if (d2 <= radius * radius) tries.push({ix, iz, d2, candidate: {...scratch}});
       }
     }

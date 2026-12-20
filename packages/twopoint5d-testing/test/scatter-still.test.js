@@ -70,6 +70,27 @@ function drawPanel(ctx, trees, left, label) {
   ctx.fillText(label, left + PANEL / 2, PANEL + 22);
 }
 
+// The forest of §3 pinned to the last bit, the same file ScatterJob.spec.ts of twopoint5d holds Node to:
+// the places come out of + − × / and Math.sqrt alone, which every engine rounds alike, and this file
+// runs under Chromium, Firefox and WebKit.
+const FINGERPRINT = '/packages/twopoint5d/src/scatter/fixtures/forest-fingerprint.json';
+
+describe('Scatter — the same bits on every engine', function () {
+  it('answers the places and groves of the fingerprint to the last bit', async function () {
+    /** @type {{options: import('@spearwolf/twopoint5d').ScatterOptions, rectangles: Array<{rectangle: [number, number, number, number], places: import('@spearwolf/twopoint5d').ScatterPlace[]}>, groves: Array<{x: number, z: number, species: string, age: number}>}} */
+    const fingerprint = await (await fetch(FINGERPRINT)).json();
+    const forest = new Scatter(fingerprint.options);
+
+    expect(fingerprint.rectangles).to.have.length.above(0);
+    for (const {rectangle, places} of fingerprint.rectangles) {
+      expect(forest.placesWithin(...rectangle)).to.deep.equal(places);
+    }
+    for (const {x, z, species, age} of fingerprint.groves) {
+      expect(forest.groveAt(x, z)).to.deep.equal({species, age});
+    }
+  });
+});
+
 describe('Scatter — the still of groves and clearings', function () {
   it('puts groves and clearings beside an even scatter, and writes the still when asked', async function () {
     const scatter = new Scatter({

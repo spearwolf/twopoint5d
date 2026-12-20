@@ -4,6 +4,7 @@ import {hashUnit, SALT} from './hash.js';
 import type {Scatter, ScatterData, ScatterPlace} from './Scatter.js';
 
 const NO_PLACES: readonly ScatterPlace[] = Object.freeze([]);
+const NO_CELLS = new Float64Array(0);
 
 /** The candidate of a grid cell that the density lets stand, with the density's spacing there. */
 export interface Candidate {
@@ -93,11 +94,15 @@ export class ScatterJob {
   /** The grid rows phase 2 works: those whose candidates may lie inside the rectangle. */
   readonly #thinRow0: number;
   readonly #thinRows: number;
-  /** Per cell of the widened grid; `x` is NaN where the density turned the candidate down. */
-  readonly #x: Float64Array;
-  readonly #z: Float64Array;
-  readonly #spacing: Float64Array;
-  readonly #priority: Float64Array;
+  /**
+   * Per cell of the widened grid; `x` is NaN where the density turned the candidate down. Made by the
+   * first step and let go once the job is done or a step threw: a queue of jobs holds no grid but
+   * the one it works on.
+   */
+  #x = NO_CELLS;
+  #z = NO_CELLS;
+  #spacing = NO_CELLS;
+  #priority = NO_CELLS;
   readonly #places: ScatterPlace[] = [];
   #rowsWorked = 0;
   #done = false;
@@ -121,11 +126,6 @@ export class ScatterJob {
     // one row early: far from the origin, a candidate's z may round onto the top edge of its cell
     this.#thinRow0 = Math.floor(z0 / cell) - 1 - this.#iz0;
     this.#thinRows = empty ? 0 : Math.floor(z1 / cell) - Math.floor(z0 / cell) + 2;
-    const cells = this.#width * this.#height;
-    this.#x = new Float64Array(cells);
-    this.#z = new Float64Array(cells);
-    this.#spacing = new Float64Array(cells);
-    this.#priority = new Float64Array(cells);
     this.#done = empty;
   }
 
@@ -150,6 +150,13 @@ export class ScatterJob {
       throw new Error('ScatterJob#step(): the job threw in an earlier step and cannot go on — start a new squareJob()');
     }
     if (this.#done) return true;
+    if (this.#rowsWorked === 0) {
+      const cells = this.#width * this.#height;
+      this.#x = new Float64Array(cells);
+      this.#z = new Float64Array(cells);
+      this.#spacing = new Float64Array(cells);
+      this.#priority = new Float64Array(cells);
+    }
     for (;;) {
       const row = this.#rowsWorked++;
       try {
@@ -158,15 +165,21 @@ export class ScatterJob {
       } catch (error) {
         // the row is counted but not worked: going on would leave its cells at zero, phantom places
         this.#threw = true;
+        this.#releaseGrid();
         throw error;
       }
       const now = performance.now();
       if (this.#rowsWorked === this.#height + this.#thinRows) {
         this.#done = true;
+        this.#releaseGrid();
         return true;
       }
       if (now >= deadline) return false;
     }
+  }
+
+  #releaseGrid(): void {
+    this.#x = this.#z = this.#spacing = this.#priority = NO_CELLS;
   }
 
   #standRow(row: number): void {

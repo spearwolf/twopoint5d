@@ -4000,6 +4000,9 @@ renderer.setAnimationLoop((now) => {
 even scatter by `Math.random()`: the three species mixed everywhere, no gap. Right, `Scatter` with groves and
 clearings: a species to a grove, thickets between bare patches of ground](images/scatter/forest-still.png)
 
+The still is drawn over a square of 1 100 units with `groves.size: 110`, the rest as above, so that it
+holds about 10 000 trees; the square of 600 units of the example plants some 3 500.
+
 - **The density** is a value noise over the ground, 0 to 1, of `octaves` octaves and a feature about
   `scale` units across. Below `clearings` it is 0 — a clearing —, above it rises from 0 again, so a
   thicket thins out towards its rim instead of ending at a line. A candidate stands where a hash of its
@@ -4017,7 +4020,7 @@ clearings: a species to a grove, thickets between bare patches of ground](images
   lies from 0 to 2π; `scale` within `scale.range`, three quarters by age and a quarter by hash where
   `byAge` is set, by hash alone otherwise. It goes to `SpriteField#plant()` and `ImpostorField#plant()`
   as it is.
-- **Without groves** `species` beside them draws a species by weight at each place, and every age is
+- **Without groves**, the species of `species` are drawn by weight at each place, and every age is
   0. `groveAt()` then draws by the hash of the unit square the point lies in, while a place draws by the
   hash of its grid cell: without groves `groveAt().species` does not predict the species of a place
   there.
@@ -4109,7 +4112,7 @@ export function plantNear(x: number, z: number) {
 
 | option | | default |
 | --- | --- | --- |
-| `seed` | a whole number: the same seed over the same ground answers the same places; required | — |
+| `seed` | a whole number: the same seed over the same ground answers the same places, and seeds equal modulo 2^32 answer the same places; required | — |
 | `spacing` | `[densest, sparsest]`, the least distance between two places where the density is 1 and where it is 0; required | — |
 | `density.scale` | the size of a feature of the noise, in units of the ground; required unless `fn` is given | — |
 | `density.octaves` | the octaves of the noise | 3 |
@@ -4128,10 +4131,11 @@ is even, without `groves` there is one mix of species everywhere — a plain sca
 
 What is refused, and when:
 
-- `new Scatter()`: options that are no object, a `spacing` that is not two numbers, a `density`,
-  `groves` or `scale` that is no object, a `density` with neither `scale` nor `fn`, a `density.fn` or a
-  `heightAt` that is no function, weights that are no object, species in `groves.species` and in
-  `species` or in neither, and `scale.byAge` without groves, with a `TypeError`; with a `RangeError` a
+- `new Scatter()`: options that are no object, a `spacing` or a `scale.range` that is not two numbers,
+  a `density`, `groves` or `scale` that is no object, a `density` with neither `scale` nor `fn`, a
+  `density.fn` or a `heightAt` that is no function, weights that are no object, species in
+  `groves.species` and in `species` or in neither, a `scale.byAge` that is not `true` or `false`, and
+  `scale.byAge` without groves, with a `TypeError`; with a `RangeError` a
   `seed` that is no whole number, a value of `spacing` or `scale.range` that is no finite number above 0
   or a first one larger than the second, a `density.scale` or `groves.size` that is no finite number
   above 0, a `groves.mix` that is no finite number of 0 or more, `octaves` that are no whole number of 1

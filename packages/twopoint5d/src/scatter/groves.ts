@@ -34,7 +34,9 @@ export function groveCell(x: number, z: number, size: number, seed: number): Gro
     const pz = (iz + 0.25 + 0.5 * hashUnit(ix, iz, seed, SALT.groveJitterZ)) * size;
     pointX[i] = px;
     pointZ[i] = pz;
-    const distSq = (px - x) ** 2 + (pz - z) ** 2;
+    const dx = px - x;
+    const dz = pz - z;
+    const distSq = dx * dx + dz * dz;
     if (distSq < nearestSq) {
       nearestSq = distSq;
       nearest = i;
@@ -44,8 +46,12 @@ export function groveCell(x: number, z: number, size: number, seed: number): Gro
   let next = 0;
   for (let i = 0; i < 9; i++) {
     if (i === nearest) continue;
-    const between = Math.hypot(pointX[i]! - pointX[nearest]!, pointZ[i]! - pointZ[nearest]!);
-    const distSq = (pointX[i]! - x) ** 2 + (pointZ[i]! - z) ** 2;
+    const bx = pointX[i]! - pointX[nearest]!;
+    const bz = pointZ[i]! - pointZ[nearest]!;
+    const between = Math.sqrt(bx * bx + bz * bz);
+    const dx = pointX[i]! - x;
+    const dz = pointZ[i]! - z;
+    const distSq = dx * dx + dz * dz;
     const toBisector = (distSq - nearestSq) / (2 * between);
     if (toBisector < border) {
       border = toBisector;

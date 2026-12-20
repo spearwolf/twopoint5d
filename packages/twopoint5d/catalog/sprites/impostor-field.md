@@ -40,7 +40,7 @@ combinesWith:
   - id: shadows-and-reflections
     why: "`shadow: true` throws the `ImpostorShadowPass` shadow of every object, the near ones included, so nothing jumps where a model takes over from its impostor."
   - id: scatter
-    why: "A `Scatter` with groves hands each species the places of its own groves, old and large in their middle, and finds a free spot for a new tree through `findPlace()`, which asks the field's `forEachWithin()`."
+    why: "The field plants what a `Scatter` with groves answers — each species the places of its own groves, old and large in their middle — and tells a free spot for a new tree through `forEachWithin()`, on which the page builds the `isFree` of `findPlace()`."
 variants:
   - name: Out of an instanced `.glb`
     description: "`plantFrom()` plants the copies of an `InstancedMesh`, a group of them or linked duplicates, into a species of `species` or one it adds and bakes under the name of the object; a tilted copy stays tilted or is stood upright."
