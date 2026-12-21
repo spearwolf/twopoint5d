@@ -22,6 +22,8 @@ guide:
   - sprites.md#the-options-of-a-scatter-and-what-is-refused
   - sprites.md#what-a-scatter-does-not-do
 combinesWith:
+  - id: field-squares
+    why: "`{scatter}` as the places of a `FieldSquares`: each square a `Map2D` hands in is worked as a `squareJob()` row by row under the frame's budget and planted once whole, the forest growing around the camera without an end."
   - id: sprite-field
     why: "A meadow, a field of rocks or of lanterns planted from `placesWithin()` grows in thickets and clearings instead of an even spread — or as the undergrowth of a forest, thick in its clearings and gathered at its trunks —, and each place goes to `SpriteField#plant()` as it is."
   - id: impostor-field

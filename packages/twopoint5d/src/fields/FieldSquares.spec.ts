@@ -585,9 +585,9 @@ describe('FieldSquares', () => {
       `${NEW}: places must be a function (col, row) => places or {scatter}, got 42`,
     );
     expectRefusal(
-      () => new FieldSquares(field, {scatter: {}} as never),
+      () => new FieldSquares(field, {species: ['grass']} as never),
       TypeError,
-      `${NEW}: places must be a function (col, row) => places or {scatter}, got {scatter: {}}`,
+      `${NEW}: places must be a function (col, row) => places or {scatter}, got {species: ["grass"]}`,
     );
     expectRefusal(() => new FieldSquares(field, placesOf, 'x' as never), TypeError, `${NEW}: options must be an object, got "x"`);
     expectRefusal(

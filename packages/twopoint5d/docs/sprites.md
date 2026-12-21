@@ -4482,6 +4482,9 @@ units times its scale, a mark per tuft, flower and lantern.
   from `squareJob()` alone. It holds its grid only from its first `step()` to its end — made on the first
   step, let go once the job is done or a step threw —, so a queue of jobs holds no grid but the one it
   works on.
+- **Under a map.** A page whose field grows under a `Map2D` hands the scatter to `FieldSquares` as
+  `{scatter}`, which drives `squareJob()` itself under a shared budget (see "Endless fields:
+  `FieldSquares`"); the hand loop below stays for a page without one.
 - **Off the main thread.** A page that wants the work out of its frames altogether builds its `Scatter`
   in a worker and posts the places back: a place is a plain object of numbers and a string.
 
@@ -4662,15 +4665,14 @@ over a map of its own, both planted under one budget of 3 ms a frame:
 import {
   type Display,
   FieldSquares,
-  type FieldSquaresPlace,
   ImpostorField,
   type ImpostorSheet,
   Map2D,
   Map2DTileRenderer,
   PlantingBudget,
   RectangularVisibilityArea,
+  type Scatter,
   type SpriteField,
-  type SpriteFieldPlace,
 } from '@spearwolf/twopoint5d';
 import type {Object3D, PerspectiveCamera, Scene} from 'three/webgpu';
 
@@ -4681,9 +4683,9 @@ declare const camera: PerspectiveCamera;
 declare const oak: {sheet: ImpostorSheet; parts: Object3D};
 declare const fir: {sheet: ImpostorSheet; parts: Object3D};
 declare const grass: SpriteField<object>;
-// the places of a square: the same places for the same square every time
-declare function treesOf(col: number, row: number): FieldSquaresPlace<ImpostorField>[];
-declare function grassOf(col: number, row: number): SpriteFieldPlace[];
+// the Scatter of "A forest that grows in groves", and its undergrowth of grass and flowers
+declare const trees: Scatter;
+declare const undergrowth: Scatter;
 
 const forest = new ImpostorField({chunkSize: 100, nearLimit: 150});
 forest.addSpecies('oak', oak);
@@ -4693,19 +4695,21 @@ scene.add(forest, grass);
 const budget = new PlantingBudget(3); // 3 ms of every frame, shared by both layers
 
 // one cell of a map is one square of its field
-const trees = new Map2D();
-trees.tileWidth = trees.tileHeight = forest.chunkSize;
-trees.visibilitor = new RectangularVisibilityArea(1400, 1400); // trees out to about 700 units
-trees.addTileRenderer(new Map2DTileRenderer(new FieldSquares(forest, (col, row) => treesOf(col, row), {budget})));
+const treeMap = new Map2D();
+treeMap.tileWidth = treeMap.tileHeight = forest.chunkSize;
+treeMap.visibilitor = new RectangularVisibilityArea(1400, 1400); // trees out to about 700 units
+treeMap.addTileRenderer(new Map2DTileRenderer(new FieldSquares(forest, {scatter: trees}, {budget})));
 
 const meadow = new Map2D();
 meadow.tileWidth = meadow.tileHeight = grass.chunkSize;
 meadow.visibilitor = new RectangularVisibilityArea(400, 400); // grass out to about 200 units
-meadow.addTileRenderer(new Map2DTileRenderer(new FieldSquares(grass, (col, row) => grassOf(col, row), {budget})));
+meadow.addTileRenderer(
+  new Map2DTileRenderer(new FieldSquares(grass, {scatter: undergrowth, species: ['grass', 'flower']}, {budget})),
+);
 
 display.onRenderFrame(({renderer, deltaTime}) => {
   // the maps around the camera, in the local space of the fields
-  for (const map of [trees, meadow]) {
+  for (const map of [treeMap, meadow]) {
     map.centerX = camera.position.x;
     map.centerY = camera.position.z;
     map.update();
@@ -4745,9 +4749,15 @@ the planting happens in `budget.update(delta)`, once per frame, after `map.updat
 fields' `update()`.
 
 - **A step at a time.** The budget opens its `ms` for the frame, and each factory works in steps — one
-  call of your function of places, or one square planted —, reading `performance.now()` before each. A
-  frame never works past the budget by more than one step; places worked out once the time is up are
-  planted at the start of the next frame, not asked for again.
+  call of your function of places, one `step()` of a `Scatter`'s job, or one square planted —, reading
+  `performance.now()` before each. A frame never works past the budget by more than one step; places
+  worked out once the time is up are planted at the start of the next frame, not asked for again.
+- **A `Scatter` square is worked row by row.** With `{scatter}` in place of a function, the factory
+  starts `scatter.squareJob()` for a square and steps it until the first grid row past the deadline,
+  going on in the next frame; the square is planted once its places are whole. A started job keeps its
+  turn until its square is planted, so a factory holds one job at a time, and a square the map takes
+  back mid-job drops it. Two fields of one scatter each work its squares: the places are not shared
+  between factories.
 - **Nearest first.** A factory plants the pending square whose middle lies nearest to the middle of all
   the squares it holds — under a rectangle around the camera, the camera's own square, then the ring
   around it, and so on outwards.
@@ -4765,7 +4775,7 @@ fields' `update()`.
 | option | | default |
 | --- | --- | --- |
 | `field` | a `SpriteField` or an `ImpostorField`; it stays yours | — |
-| `places` | `(col, row) => places`: the places of the square from `col · chunkSize` to `(col + 1) · chunkSize` on X and from `row · chunkSize` on Z, in the local space of the field; a place of an `ImpostorField` names its `species` | — |
+| `places` | `(col, row) => places`: the places of the square from `col · chunkSize` to `(col + 1) · chunkSize` on X and from `row · chunkSize` on Z, in the local space of the field; a place of an `ImpostorField` names its `species`. Or `{scatter, species?}`: the places of a `Scatter` worked in steps, `species` a list of names that keeps the places of those species, and `init` handed the `ScatterPlace` | — |
 | `budget` | the `PlantingBudget` shared with other factories | one of its own of 3 ms |
 | `init` | `(handle, place) => void`, called with each object planted and its place, in the order of the places of its square | — |
 | `onFree` | `(handle) => void`, called with each object before it is freed, while its handle is alive | — |
@@ -4777,7 +4787,7 @@ What is refused, and when:
 
 | call | refused | error |
 | --- | --- | --- |
-| `new FieldSquares()` | a field that is no `SpriteField` or `ImpostorField`, `places` that are no function, options that are no object, a `budget` that is no `PlantingBudget`, an `init` or `onFree` that is no function | `TypeError` |
+| `new FieldSquares()` | a field that is no `SpriteField` or `ImpostorField`, `places` that are no function or `{scatter}`, a `scatter` that is no `Scatter`, `species` that are no list of one or more names, options that are no object, a `budget` that is no `PlantingBudget`, an `init` or `onFree` that is no function | `TypeError` |
 | `new FieldSquares()` | a disposed field | `Error` |
 | `createTile()` | a tile whose width or height is not the field's `chunkSize`; nothing is noted | `RangeError` |
 | `new PlantingBudget()` | an `ms` that is no finite number above 0 | `RangeError` |
@@ -4785,7 +4795,7 @@ What is refused, and when:
 | `PlantingBudget#update()` | an answer of `places` that is no list | `TypeError` |
 | `PlantingBudget#update()` | a place of an `ImpostorField` that names no species | `TypeError` |
 | `PlantingBudget#update()` | a place of a species the field has not, listing those it has | `Error` |
-| `PlantingBudget#update()` | what `places`, the field's `plant()` and `init` throw, in their words | as thrown |
+| `PlantingBudget#update()` | what `places`, a step of the `Scatter`, the field's `plant()` and `init` throw, in their words | as thrown |
 | `destroyTile()`, `dispose()` | what `onFree` throws, once every object is freed | as thrown |
 
 The errors of a frame's work come out of `PlantingBudget#update()` once the frame's other squares are

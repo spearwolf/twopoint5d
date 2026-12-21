@@ -17,12 +17,17 @@ guide:
   - sprites.md#the-time-budget-and-the-order-of-the-squares
   - sprites.md#the-options-of-the-squares-and-what-is-refused
 combinesWith:
+  - id: scatter
+    why: "`{scatter}` in place of a function of places: each square's `squareJob()` is worked grid row by grid row under the budget and planted once whole, `species` keeping the places of the species named, so a dense forest spreads over frames."
   - id: sprite-field
     why: "A meadow without an end: `FieldSquares` plants the squares a `Map2D` hands in around the camera into a `SpriteField` from a function of places, and frees those behind, their chunks with them."
   - id: impostor-field
     why: "A forest without an end: `FieldSquares` plants the squares a `Map2D` hands in around the camera into an `ImpostorField`, each place as its species, and frees those behind, the hand-over between model and impostor going on as always."
   - id: tile-map
     why: "`FieldSquares` is the factory of a `Map2DTileRenderer` that makes a field endless: the map's visibilitor decides which squares exist, on a grid of the field's `chunkSize`, and the factory plants and frees them."
+variants:
+  - name: Places from a Scatter, in steps
+    description: "`{scatter, species?}` in place of the function of places: the factory works the `squareJob()` of each square row by row within the frame's milliseconds, one job at a time, nearest square first."
 ---
 
 A field that grows around the camera and frees what lies behind: `FieldSquares` plants the squares a

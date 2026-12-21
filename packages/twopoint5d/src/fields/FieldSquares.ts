@@ -1,5 +1,7 @@
 import type {Object3D} from 'three/webgpu';
 import type {IMap2DTileCoords, IMapTileFactory} from '../map2d/types.js';
+import {Scatter, type ScatterPlace} from '../scatter/Scatter.js';
+import type {ScatterJob} from '../scatter/ScatterJob.js';
 import {describeThreeValue} from '../utils/describeThreeValue.js';
 import {describeValue} from '../utils/describeValue.js';
 import {isRecord} from '../utils/isRecord.js';
@@ -26,19 +28,30 @@ export type FieldSquaresPlace<Field> =
   Field extends ImpostorField<never, object> ? ImpostorFieldPlace & {readonly species: string} : SpriteFieldPlace;
 
 /**
- * The places of the square `(col, row)`, in the local space of the field: the square covers
- * `[col · chunkSize, (col + 1) · chunkSize)` on X and `[row · chunkSize, (row + 1) · chunkSize)` on Z.
- * A function that answers the same places for the same square every time gives back the same field
- * wherever the camera returns.
+ * Where the places of a square come from, in the local space of the field. The square `(col, row)`
+ * covers `[col · chunkSize, (col + 1) · chunkSize)` on X and `[row · chunkSize, (row + 1) · chunkSize)`
+ * on Z.
+ *
+ * - **A function** `(col, row) => places`. One that answers the same places for the same square every
+ *   time gives back the same field wherever the camera returns.
+ * - **`{scatter, species?}`**: the places of the square are those of `scatter.squareJob()`, worked row by
+ *   row under the budget, so a dense square spreads over frames. `species`, a list of names, keeps the
+ *   places of those species: one scatter's grass and its lanterns go to two fields. Each factory works
+ *   its own job, so two fields of one scatter work its squares twice.
  */
-export type FieldSquaresPlaces<Field> = (col: number, row: number) => readonly FieldSquaresPlace<Field>[];
+export type FieldSquaresPlaces<Field> =
+  | ((col: number, row: number) => readonly FieldSquaresPlace<Field>[])
+  | {readonly scatter: Scatter; readonly species?: readonly string[]};
 
-/** The options of a {@link FieldSquares}. */
-export interface FieldSquaresOptions<Field> {
+/**
+ * The options of a {@link FieldSquares}. `Place` is what `init` is handed: the place of the field, and
+ * with a `{scatter}` the `ScatterPlace`.
+ */
+export interface FieldSquaresOptions<Field, Place = FieldSquaresPlace<Field>> {
   /** The milliseconds a frame shares with the other factories handed the same budget; one of its own, of 3 ms, without it. */
   readonly budget?: PlantingBudget;
   /** Called with each object planted and its place, in the order of the places of its square. */
-  readonly init?: (handle: FieldSquaresHandle<Field>, place: FieldSquaresPlace<Field>) => void;
+  readonly init?: (handle: FieldSquaresHandle<Field>, place: Place) => void;
   /** Called with each object of a square before it is freed, while its handle is still alive. */
   readonly onFree?: (handle: FieldSquaresHandle<Field>) => void;
 }
@@ -54,6 +67,8 @@ interface Square {
   state: 'pending' | 'planted' | 'failed';
   // the places, once worked out and until they are planted
   places: readonly Place[] | undefined;
+  // a Scatter's job, from its first step until its places are whole
+  job: ScatterJob | undefined;
   // the objects planted for the square, wherever they stand now
   handles: readonly Handle[];
 }
@@ -86,7 +101,9 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
   /** The budget the squares are planted under: the one handed in, or one of the factory's own of 3 ms. */
   readonly budget: PlantingBudget;
 
-  readonly #places: FieldSquaresPlaces<Field>;
+  readonly #places: ((col: number, row: number) => unknown) | undefined;
+  readonly #scatter: Scatter | undefined;
+  readonly #species: ReadonlySet<string> | undefined;
   readonly #init: ((handle: Handle, place: Place) => void) | undefined;
   readonly #onFree: ((handle: Handle) => void) | undefined;
   readonly #impostors: boolean;
@@ -101,10 +118,21 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
 
   /**
    * @throws a `TypeError` for a field that is no `SpriteField` or `ImpostorField`, for `places` that
-   *   are no function, for options that are no object, a `budget` that is no `PlantingBudget` and an
+   *   are no function or `{scatter, species?}`, a `scatter` that is no `Scatter`, `species` that are no
+   *   list of one or more names, for options that are no object, a `budget` that is no `PlantingBudget` and an
    *   `init` or `onFree` that is no function; an `Error` for a disposed field. Nothing is built then
    */
-  constructor(field: Field, places: FieldSquaresPlaces<Field>, options: FieldSquaresOptions<Field> = {}) {
+  constructor(
+    field: Field,
+    places: (col: number, row: number) => readonly FieldSquaresPlace<Field>[],
+    options?: FieldSquaresOptions<Field>,
+  );
+  constructor(
+    field: Field,
+    places: {readonly scatter: Scatter; readonly species?: readonly string[]},
+    options?: FieldSquaresOptions<Field, ScatterPlace>,
+  );
+  constructor(field: Field, places: FieldSquaresPlaces<Field>, options: FieldSquaresOptions<Field, never> = {}) {
     const given: unknown = field;
     const impostors = given instanceof ImpostorField;
     if (!impostors && !(given instanceof SpriteField)) {
@@ -112,8 +140,24 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
         `${NEW}: field must be a SpriteField or an ImpostorField, got ${describeThreeValue(given, 'isObject3D')}`,
       );
     }
+    let scatter: Scatter | undefined;
+    let species: ReadonlySet<string> | undefined;
     if (typeof places !== 'function') {
-      throw new TypeError(`${NEW}: places must be a function (col, row) => places or {scatter}, got ${describeValue(places)}`);
+      const given: unknown = places;
+      if (!isRecord(given) || !('scatter' in given)) {
+        throw new TypeError(`${NEW}: places must be a function (col, row) => places or {scatter}, got ${describeValue(places)}`);
+      }
+      if (!(given['scatter'] instanceof Scatter)) {
+        throw new TypeError(`${NEW}: places.scatter must be a Scatter, got ${describeValue(given['scatter'])}`);
+      }
+      scatter = given['scatter'];
+      const names = given['species'];
+      if (names !== undefined) {
+        if (!Array.isArray(names) || names.length === 0 || !names.every((name) => typeof name === 'string')) {
+          throw new TypeError(`${NEW}: places.species must be a list of one or more species names, got ${describeValue(names)}`);
+        }
+        species = new Set<string>(names);
+      }
     }
     if (!isRecord(options as unknown)) {
       throw new TypeError(`${NEW}: options must be an object, got ${describeValue(options)}`);
@@ -132,7 +176,9 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
     this.#impostors = impostors;
     if (this.#fieldDisposed()) throw new Error(`${NEW}: the field is disposed`);
 
-    this.#places = places;
+    this.#places = typeof places === 'function' ? places : undefined;
+    this.#scatter = scatter;
+    this.#species = species;
     this.#init = init as ((handle: Handle, place: Place) => void) | undefined;
     this.#onFree = onFree as ((handle: Handle) => void) | undefined;
     this.budget = budget ?? new PlantingBudget();
@@ -156,7 +202,14 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
         `${WHERE}: the tiles of the map are ${describeValue(width)} × ${describeValue(height)}, the squares of the field ${describeValue(size)} — set tileWidth and tileHeight of the map to the field's chunkSize, and xOffset and yOffset to 0`,
       );
     }
-    const square: Square = {col: tileCoords.x, row: tileCoords.y, state: 'pending', places: undefined, handles: []};
+    const square: Square = {
+      col: tileCoords.x,
+      row: tileCoords.y,
+      state: 'pending',
+      places: undefined,
+      job: undefined,
+      handles: [],
+    };
     this.#squares.add(square);
     this.#pending++;
     return square;
@@ -221,7 +274,7 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
       const square = this.#current ?? this.#nearestPending();
       if (square === undefined) break;
       if (square.places === undefined) {
-        errors = this.#workOut(square, errors);
+        errors = this.#workOut(square, deadline, errors);
       } else {
         this.#current = undefined;
         errors = this.#plantSquare(square, errors);
@@ -260,19 +313,32 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
     return nearest;
   }
 
-  // one step: the places of a square, checked; a square whose places fail stays empty
-  #workOut(square: Square, errors: unknown[] | undefined): unknown[] | undefined {
+  // one step: the places of a square, checked — a call of the function, or a step of the scatter's job,
+  // which keeps its turn until its square is planted; a square whose places fail stays empty
+  #workOut(square: Square, deadline: number, errors: unknown[] | undefined): unknown[] | undefined {
     try {
-      const places: unknown = this.#places(square.col, square.row);
-      if (!Array.isArray(places)) {
-        throw new TypeError(
-          `${WHERE}: places(${square.col}, ${square.row}) must answer a list of places, got ${describeValue(places)}`,
-        );
+      let places: unknown;
+      if (this.#scatter === undefined) {
+        places = this.#places!(square.col, square.row);
+        if (!Array.isArray(places)) {
+          throw new TypeError(
+            `${WHERE}: places(${square.col}, ${square.row}) must answer a list of places, got ${describeValue(places)}`,
+          );
+        }
+      } else {
+        const job = (square.job ??= this.#scatter.squareJob(square.col, square.row, this.field.chunkSize));
+        this.#current = square;
+        if (!job.step(deadline)) return errors;
+        square.job = undefined;
+        const species = this.#species;
+        places = species === undefined ? job.places : job.places.filter((place) => species.has(place.species));
       }
-      if (this.#impostors) this.#checkSpecies(square, places);
+      if (this.#impostors) this.#checkSpecies(square, places as readonly unknown[]);
       square.places = places as readonly Place[];
       this.#current = square;
     } catch (error) {
+      if (this.#current === square) this.#current = undefined;
+      square.job = undefined;
       square.state = 'failed';
       this.#pending--;
       (errors ??= []).push(error);
