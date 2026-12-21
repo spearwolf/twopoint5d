@@ -248,6 +248,14 @@ describe('Glitch', () => {
   });
 
   describe('glitchCell()', () => {
+    test('two instances 0.5 apart, or at ±0.8, get different step seeds', () => {
+      const seedOf = (instancePosition: [number, number, number]) =>
+        evaluateNode(glitchCell(float(0) as unknown as Node<'float'>, contextOf({instancePosition})).stepSeed) as number;
+
+      expect(seedOf([0.2, 0, 0])).not.toBe(seedOf([0.7, 0, 0]));
+      expect(seedOf([-0.8, 0, 0])).not.toBe(seedOf([0.8, 0, 0]));
+    });
+
     test('a vertex on a band border belongs to the band above', () => {
       const values: Values = {glitchHeight: 4, glitchBands: 8, instancePosition: [0, 5, 0]};
 

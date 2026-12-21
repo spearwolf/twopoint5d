@@ -1,5 +1,7 @@
-import {add, bitXor, float, fract, ivec3, mix, mul, shiftRight, sub, uint, uvec3, vec3} from 'three/tsl';
+import {add, bitXor, float, floatBitsToUint, fract, ivec3, mix, mul, shiftRight, sub, uint, uvec3, vec3} from 'three/tsl';
 import type {Node} from 'three/webgpu';
+
+import {asUvec3} from '../typedNodes.js';
 
 const MULTIPLIER = uint(1664525);
 const INCREMENT = uint(1013904223);
@@ -18,8 +20,17 @@ const mixed = (v: Node<'uvec3'>): Node<'uvec3'> => {
  * every browser and device, with no texture to wait for.
  * @internal
  */
-export const cellHash = (corner: Node<'vec3'>): Node<'float'> => {
-  const first = mixed(uvec3(ivec3(corner)).mul(MULTIPLIER).add(INCREMENT));
+export const cellHash = (corner: Node<'vec3'>): Node<'float'> => hashOfWords(uvec3(ivec3(corner)));
+
+/**
+ * The hash of a position, in [0, 1), taken on the bits of its floats: two positions that differ in any bit —
+ * 0.5 apart, or at ±0.8, which `cellHash()` would truncate to one cell — hash apart, with no scale to choose.
+ * @internal
+ */
+export const positionHash = (position: Node<'vec3'>): Node<'float'> => hashOfWords(asUvec3(floatBitsToUint(position)));
+
+const hashOfWords = (words: Node<'uvec3'>): Node<'float'> => {
+  const first = mixed(words.mul(MULTIPLIER).add(INCREMENT));
   const folded = (word: Node<'uint'>) => bitXor(word, shiftRight(word, uint(16)));
   const v = mixed(uvec3(folded(first.x), folded(first.y), folded(first.z)));
   return float(shiftRight(v.x, uint(8))).div(16777216);

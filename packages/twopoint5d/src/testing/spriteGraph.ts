@@ -176,6 +176,10 @@ interface EvaluableNode {
   readonly value?: number | {toArray(): number[]};
   readonly components?: string;
   readonly op?: string;
+  /** The type a BitcastNode reads its node's bits as. */
+  readonly conversionType?: string;
+  /** The node a BitcastNode reads the bits of. */
+  readonly valueNode?: Node;
   /** The type of a constant or a join, as three names it: `uint`, `vec3`. */
   readonly nodeType?: string | null;
   readonly method?: string;
@@ -235,7 +239,7 @@ const isUnsigned = (node: EvaluableNode): boolean => {
   if (unsigned === undefined) {
     const of = (child: Node | undefined) => isUnsigned(child as unknown as EvaluableNode);
     unsigned =
-      /^u(int|vec)/.test(node.convertTo ?? node.nodeType ?? '') ||
+      /^u(int|vec)/.test(node.convertTo ?? node.conversionType ?? node.nodeType ?? '') ||
       (node.isSplitNode === true && of(node.node)) ||
       (node.isOperatorNode === true && (of(node.aNode) || of(node.bNode)));
     unsignedNodes.set(node, unsigned);
@@ -280,7 +284,7 @@ const roundHalfToEven = (x: number): number => {
 /**
  * Works out the value of a graph of constants and uniforms on the cpu: the arithmetic operators,
  * a mat4 uniform times a vec4 and a column of one, `%`, `<`, `==`, `&&`, `select()`, swizzles,
- * vectors joined from parts, varyings, the conversions to int, uint and float, `dot`, `cross`, `length`,
+ * vectors joined from parts, varyings, the conversions to int, uint and float, `floatBitsToUint()`, `dot`, `cross`, `length`,
  * `normalize`, `max`, `min`, `clamp`, `step`, `abs`, `round`, `floor`, `fract`, `log2`, `sqrt`,
  * `mix`, `negate`, `sin` and `cos`, and on a uint the bit operators `^` and `>>` and `+` and `*` modulo 2³² — what the frame, local, mesh, uv and color stages and the placements
  * are built from. `round` takes a half to the even neighbour, as WGSL
@@ -355,6 +359,10 @@ function evaluateUncached(
   // three marks a ConvertNode by its type alone, as it does a JoinNode
   if (node.type === 'ConvertNode' && CONVERSIONS[node.convertTo!] != null) {
     return zip(evaluate(node.node!), 0, CONVERSIONS[node.convertTo!]!);
+  }
+  // floatBitsToUint(): the bits of a float32, read as a uint
+  if (node.type === 'BitcastNode' && node.conversionType === 'uint') {
+    return zip(evaluate(node.valueNode!), 0, (x) => new Uint32Array(new Float32Array([x]).buffer)[0]!);
   }
   if (node.type === 'ConditionalNode') {
     const condition = evaluate(node.condNode!);

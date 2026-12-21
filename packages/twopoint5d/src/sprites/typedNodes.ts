@@ -11,6 +11,12 @@ import {describeThreeValue} from '../utils/describeThreeValue.js';
  */
 export const asVec3 = (node: Node): Node<'vec3'> => node as unknown as Node<'vec3'>;
 
+/**
+ * The uvec3 that `floatBitsToUint()` of a vec3 answers, which @types/three declares as a plain `BitcastNode`.
+ * @internal
+ */
+export const asUvec3 = (node: Node): Node<'uvec3'> => node as unknown as Node<'uvec3'>;
+
 /** The node `sample()` of a stage context answers, as the `TextureNode` it is. Throws for any other node. @internal */
 export function asTextureNode(node: Node<'vec4'>): TextureNode {
   if ((node as Partial<TextureNode>).isTextureNode !== true) {

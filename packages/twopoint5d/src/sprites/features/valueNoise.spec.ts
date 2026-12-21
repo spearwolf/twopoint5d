@@ -3,7 +3,7 @@ import type {Node} from 'three/webgpu';
 import {describe, expect, test} from 'vitest';
 
 import {evaluateNode, nodesOf} from '../../testing/spriteGraph.js';
-import {cellHash, valueNoise} from './valueNoise.js';
+import {cellHash, positionHash, valueNoise} from './valueNoise.js';
 
 // pcg3d (Jarzynski & Olano 2020) written out in 32-bit integer arithmetic, independent of the node graph
 const pcg3d = (x: number, y: number, z: number): number => {
@@ -56,6 +56,28 @@ describe('cellHash()', () => {
 
     expect(nodes.map((node) => node.method)).not.toContain('sin');
     expect(nodes.map((node) => node.op)).toEqual(expect.arrayContaining(['^', '>>']));
+  });
+});
+
+describe('positionHash()', () => {
+  const hash = (x: number, y: number, z: number) => evaluateNode(positionHash(vec3(x, y, z))) as number;
+
+  test('tells positions apart that lie in one cell or on the two sides of zero', () => {
+    expect(hash(0.2, 0, 0)).not.toBe(hash(0.7, 0, 0));
+    expect(hash(-0.8, 0, 0)).not.toBe(hash(0.8, 0, 0));
+    expect(hash(1.25, 3, -0.5)).not.toBe(hash(1.5, 3, -0.5));
+  });
+
+  test('answers a value in 0 … 1, the same for the same position', () => {
+    for (const [x, y, z] of [
+      [0, 0, 0],
+      [-0.8, 4.5, 2],
+      [123.456, -7, 0.001],
+    ] as const) {
+      expect(hash(x, y, z)).toBe(hash(x, y, z));
+      expect(hash(x, y, z)).toBeGreaterThanOrEqual(0);
+      expect(hash(x, y, z)).toBeLessThan(1);
+    }
   });
 });
 

@@ -30,8 +30,8 @@ Where the build left the first draft, each stated now in the section named:
 6. **Parts from an `Object3D` are its visible meshes (`traverseVisible`)**: a `SkinnedMesh`, an `InstancedMesh` and
    a `BatchedMesh` are refused, and a mirrored part (negative determinant) keeps its winding (§3.1, §5).
 7. **`wave({weight: 'top'})` is refused on a mesh kind by its `checkKind`**, which names `'height'` (§3.4).
-8. **The noise of `Dissolve` is a value noise over a sin-based hash**: deterministic on a device, not bit-identical
-   across GPUs (§3.5).
+8. **The noise of `Dissolve` is a value noise over an integer hash** (`pcg3d`): the same on every browser and
+   device (§3.5).
 9. **The context of a mesh stage throws on reading `ctx.frame` and `ctx.uv`**: destructuring them counts as a
    read (§2.2).
 10. **Every item of §12 answered moves into its section**; what stays open stays listed there.
@@ -253,8 +253,8 @@ A new feature, the first written for both forms from the start:
   above it is mixed towards the edge colour.
 
 The base position is the same on every frame of a sprite and every pose of a model, so the pattern
-holds still while the object moves. The noise is a value noise over a sin-based hash: the same on
-every frame and deterministic on a device, not bit-identical across GPUs.
+holds still while the object moves. The noise is a value noise over an integer hash (`pcg3d`): the same on
+every frame, every browser and every device.
 
 ## 4. How it works
 

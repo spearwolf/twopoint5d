@@ -21,7 +21,7 @@ import {
 import type {Node} from 'three/webgpu';
 import {cameraRightLocal} from '../cameraNodes.js';
 import {ColorOrder, defineFeature, MeshOrder, type SpriteFrameContext} from '../SpriteFeature.js';
-import {cellHash} from './valueNoise.js';
+import {cellHash, positionHash} from './valueNoise.js';
 
 export interface GlitchApi {
   /**
@@ -82,7 +82,7 @@ export function glitchRight(): Node<'vec3'> {
  * B        = max(floor(glitchBands), 1)
  * u        = clamp((height − foot) / max(glitchHeight, 1e-6), 0, 1) · B
  * band     = min(floor(u + 0.001), B − 1)
- * stepSeed = cellHash(mod(floor(time · glitchRate), 4096), cellHash(instancePosition) · 1024, 0) · 1024
+ * stepSeed = cellHash(mod(floor(time · glitchRate), 4096), positionHash(instancePosition) · 1024, 0) · 1024
  * ```
  * @internal
  */
@@ -101,7 +101,7 @@ export function glitchCell(
   const u = mul(clamp(div(above, max(uniform<'float'>('glitchHeight'), EPSILON)), 0, 1), bands) as Node<'float'>;
   const band = min(floor(add(u, BAND_BIAS)), sub(bands, 1)) as Node<'float'>;
   const step = mod(floor(mul(uniform<'float'>('time'), uniform<'float'>('glitchRate'))), STEP_WRAP);
-  const seed = cellHash(instance);
+  const seed = positionHash(instance);
   const stepSeed = mul(cellHash(vec3(step, mul(seed, SEED_SPREAD), 0) as Node<'vec3'>), SEED_SPREAD) as Node<'float'>;
   return {band, u, bands, stepSeed};
 }
