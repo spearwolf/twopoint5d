@@ -2,7 +2,7 @@ import {attribute, texture, textureSize as textureSizeOf, vec2} from 'three/tsl'
 import type {Node} from 'three/webgpu';
 import {describeValue} from '../utils/describeValue.js';
 import type {SpriteResources} from './FeatureSprites/SpriteResources.js';
-import type {SpriteFeature, SpriteFrameContext} from './SpriteFeature.js';
+import type {SpriteFeature, SpriteFrameContext, SpriteFrameNodes, SpriteShaderContext} from './SpriteFeature.js';
 
 type TextureNode = ReturnType<typeof texture>;
 
@@ -44,6 +44,16 @@ export function handTexturesToSamples(
     }
   }
 }
+
+/**
+ * Marks the context of a stage on a model, whose `frame` and `uv` refuse to be read: a stage written for
+ * both forms asks {@link spriteFrameOf} instead. @internal
+ */
+export const ON_A_MODEL = Symbol('onAModel');
+
+/** The frame of the sprite a stage draws, `undefined` on a model, where reading `ctx.frame` throws. @internal */
+export const spriteFrameOf = (ctx: SpriteShaderContext): SpriteFrameNodes | undefined =>
+  (ctx as SpriteShaderContext & {readonly [ON_A_MODEL]?: true})[ON_A_MODEL] ? undefined : ctx.frame;
 
 /** What a material hands the context of a stage: the kind it draws, its resources and where texture nodes are kept. */
 export interface StageContextHost {

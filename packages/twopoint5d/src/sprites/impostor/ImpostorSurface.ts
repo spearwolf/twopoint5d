@@ -2,7 +2,7 @@ import {add, div, dot, length, log2, max, mul, sqrt, sub, vec3} from 'three/tsl'
 import type {Node} from 'three/webgpu';
 import {defineFeature, FrameOrder} from '../SpriteFeature.js';
 import {flat, IMPOSTOR_UNIFORMS, impostorIn, NOTHING, turnedAboutY} from './impostorNodes.js';
-import {type ImpostorPicture, impostorPictures, perPicture, planeLookup, sampleSheet} from './impostorPictures.js';
+import {type ImpostorPicture, impostorPictures, perPicture, planeLookup, rayOfFragment, sampleSheet} from './impostorPictures.js';
 
 // the coverage the shared distance is divided by at least, so that a picture which hardly counts does not
 // decide the distance alone
@@ -47,7 +47,8 @@ const trustIn = ({heightAt}: ImpostorPicture, texel: Node<'vec4'>, distance: Nod
  * says at which distance along the ray it sees the object, and all three are read at the one distance
  * they come to together. So they agree about what reaches out of their planes — the fronds of a palm,
  * which a blend without depth draws at three places and loses. Answers these lookups as `at`, how far
- * each picture is to be trusted there as `trust`, and the `normal`, for the stages of the color.
+ * each picture is to be trusted there as `trust`, and the `normal`, for the stages of the color, and the
+ * point of the ray at that distance as `surface`, where `LightPatches` reads its patch.
  *
  * Its nodes are for the fragment stage.
  */
@@ -77,6 +78,7 @@ export const ImpostorSurface = defineFeature({
       const trust = perPicture((k) => trustIn(pictures[k], texels[k], distance));
       const normals = perPicture((k) => mul(coveredNormal(pictures[k], texels[k]), pictures[k].weight, trust[k]));
       const normal = add(normals[0], normals[1], normals[2]);
+      const {point, ray} = rayOfFragment(impostor);
 
       return {
         ...frame,
@@ -85,6 +87,7 @@ export const ImpostorSurface = defineFeature({
           at,
           trust: vec3(...trust),
           normal: turnedAboutY(div(normal, max(length(normal), NOTHING)), flat(impostor.turn)),
+          surface: add(point, mul(ray, distance)),
         },
       };
     },

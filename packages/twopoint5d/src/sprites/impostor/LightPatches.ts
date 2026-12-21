@@ -1,10 +1,13 @@
-import {add, clamp, div, length, max, mul, positionWorld, sub, vec2, vec3, vec4} from 'three/tsl';
+import {add, clamp, div, length, max, modelWorldMatrix, mul, positionWorld, sub, vec2, vec3, vec4} from 'three/tsl';
 import type {Node} from 'three/webgpu';
 import {describeThreeValue} from '../../utils/describeThreeValue.js';
 import {describeValue} from '../../utils/describeValue.js';
 import {isObject} from '../../utils/isObject.js';
 import {valueNoise} from '../features/valueNoise.js';
-import {ColorOrder, defineFeature} from '../SpriteFeature.js';
+import {ColorOrder, defineFeature, type SpriteShaderContext} from '../SpriteFeature.js';
+import {spriteFrameOf} from '../stageContext.js';
+import {flat, turnedAboutY} from './impostorNodes.js';
+import {rayOfFragment} from './impostorPictures.js';
 
 /** The nodes lightPatchesAt() reads, by uniform name: the uniforms of sprites or meshes with LightPatches, or nodes of one's own. */
 export type LightPatchesUniforms = Readonly<Record<string, Node>>;
@@ -78,6 +81,19 @@ export function shadeByPatches(
   return vec4(mul(color.rgb, patchLight(position, read)), color.a);
 }
 
+// The world position the patch is read at: three's positionWorld, and on an impostor whose frame knows
+// where its ray meets the object the point there. The placed quad point keeps what the mesh stages did to
+// it — the sway of wave() among them —, and the stretch of the ray from the quad to the surface follows it,
+// carried from the space of the object as the placement carries the quad: turned by the yaw, scaled by the
+// radius of the sprite and turned into the world with the mesh
+const patchPosition = (ctx: SpriteShaderContext): Node<'vec3'> => {
+  const impostor = spriteFrameOf(ctx)?.impostor;
+  if (impostor?.surface === undefined) return positionWorld as Node<'vec3'>;
+  const radius = mul(ctx.uniform<'vec4'>('impostorSheet').z, flat(ctx.attribute<'float'>('scale')));
+  const stretch = turnedAboutY(mul(sub(impostor.surface, rayOfFragment(impostor).point), radius), flat(impostor.turn));
+  return add(positionWorld, mul(modelWorldMatrix, vec4(stretch, 0)).xyz) as Node<'vec3'>;
+};
+
 /**
  * Darkens a sprite and a model by slow patches of cloud and leaf shadow drifting over the ground with
  * the wind, a colour stage that reads the world position of the fragment:
@@ -102,10 +118,11 @@ export function shadeByPatches(
  * The stage runs at `ColorOrder.Light + 10`, after `ImpostorLight` and the tint, before `Mask`, `Fade`,
  * `Flash` and `Dissolve`: a flash stays white and the ember edge of a dissolve stays bright in a patch.
  * It reads three's `positionWorld`, the placed vertex — swayed by `wave()` too — carried to the fragment,
- * with no attribute of the kind. On an impostor the fragment lies on the camera-facing quad through the
- * object, not on the model's surface: an impostor darkens by the patch at its quad. Near a patch edge —
- * a few units wide at the default scale — that can differ from its model's by up to the full shade,
- * visible as a step at the hand-over on large objects.
+ * with no attribute of the kind. The fragment of an impostor lies on the camera-facing quad through the
+ * object, off the model's surface: with `ImpostorSurface` in the kind the stage reads the patch where the
+ * ray of the fragment meets the object instead, the `surface` of the frame placed as the quad is — so an
+ * impostor darkens by the patch at the surface it shows, as its model does, and the hand-over keeps the
+ * patch. An impostor kind without `ImpostorSurface` darkens by the patch at its quad.
  *
  * Written for both forms: listed in an impostor field's `features` it runs on the impostor and on the
  * model, in `spriteFeatures` it would darken the impostor alone. It leaves the emission slots alone: an
@@ -124,6 +141,6 @@ export const LightPatches = defineFeature({
   },
   color: {
     order: ColorOrder.Light + 10,
-    transform: (color, {uniform}) => shadeByPatches(color, positionWorld as Node<'vec3'>, uniform),
+    transform: (color, ctx) => shadeByPatches(color, patchPosition(ctx), ctx.uniform),
   },
 });

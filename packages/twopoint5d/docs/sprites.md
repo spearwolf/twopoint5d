@@ -1592,10 +1592,13 @@ export function frame(seconds: number) {
   sway and drift alike. A zero `windDirection` holds the patches still, otherwise they drift towards
   `+windDirection`.
 - It reads three's `positionWorld`, the placed vertex carried to the fragment, so a sprite and a model
-  standing in one patch darken alike; an impostor darkens by the patch at its quad. Near a patch edge —
-  a few units wide at the default scale — that can differ from its model's by up to the full shade,
-  visible as a step at the hand-over on large objects. The arrangement of the patches is the same on
-  every browser and device, so a still scene can be composed around a particular patch.
+  standing in one patch darken alike. The fragment of an impostor lies on its camera-facing quad, off the
+  object; with `ImpostorSurface` in the kind, as in `ImpostorSpriteKind` and an `ImpostorField`, the stage
+  reads the patch where the ray of the fragment meets the object instead. An impostor darkens by the patch
+  at the surface it shows, as its model does, so the hand-over keeps the patch. What is left lies along
+  the edges of the object, where the depth the sheet carries is coarse: a patch edge that crosses one lies
+  a few pixels off the model's there. The arrangement of the patches is the same on every browser and
+  device, so a still scene can be composed around a particular patch.
 - In an `ImpostorField`, list it in `features`, which puts it on the impostor and on the model; in
   `spriteFeatures` it would darken the impostor alone. In a field that a `GroundShadowMap` reads it darkens
   the trees and the ground but stays out of the shadow map, as it changes no shadow.
@@ -3073,7 +3076,7 @@ lists the same features and adds others:
 | `ImpostorScale` | `scale` of the sprite handle, 1 for a new sprite, 0 draws nothing |
 | `ImpostorView` | picks the three pictures nearest to the direction of the camera, and how much each counts |
 | `ImpostorHull` | cuts the sprite to what those pictures show; texture `impostorHulls` |
-| `ImpostorSurface` | finds the point of the object a pixel shows, so that all three pictures are read at that point, and its normal; texture `impostorSurface` |
+| `ImpostorSurface` | finds the point of the object a pixel shows, so that all three pictures are read at that point — `LightPatches` reads its patch there —, and its normal; texture `impostorSurface` |
 | `ImpostorPlacement` | turns the sprite to the camera, about the middle of the object |
 | `ImpostorColor` | blends the three pictures; texture `impostorColor` |
 | `ImpostorLight`, `impostorLight()` | the light |
@@ -3146,7 +3149,8 @@ export const PaintedPalm = defineSprite({
   turn it with `yaw`, move it with its `position`.
 - `Tint` colours the object before the light falls on it, `Flash` mixes its colour in after it.
 - Without `ImpostorSurface`, or while its texture is unset, the three pictures are blended without
-  depth, so that thin parts go missing, and the sprite is drawn unlit. Nothing says so.
+  depth, so that thin parts go missing, the sprite is drawn unlit, and `LightPatches` darkens it by the
+  patch at its quad. Nothing says so.
 - What tells the copies of one object apart is their `yaw`, their `scale` and a `Tint`.
 - A mesh stage of your own that bends the sprite moves the lines between the bands. They lie where the
   object is, not evenly, so take the height of a vertex from its position, never from its `uv`:

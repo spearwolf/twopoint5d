@@ -1,10 +1,11 @@
-import {float, positionWorld, uniform, vec2, vec3, vec4} from 'three/tsl';
-import {BoxGeometry, Mesh, MeshBasicMaterial, type Node} from 'three/webgpu';
-import {describe, expect, expectTypeOf, test} from 'vitest';
+import {float, modelWorldMatrix, positionWorld, uniform, vec2, vec3, vec4} from 'three/tsl';
+import {BoxGeometry, Matrix4, Mesh, MeshBasicMaterial, type Node, Quaternion, type UniformNode, Vector3} from 'three/webgpu';
+import {describe, expect, expectTypeOf, test, vi} from 'vitest';
 
 import {impostorFieldKinds} from '../../fields/impostorFieldKinds.js';
 import {defineMeshKind} from '../../meshes/defineMeshKind.js';
 import {FeatureMeshes} from '../../meshes/FeatureMeshes.js';
+import {impostorFixture, rayOf} from '../../testing/impostorFixtures.js';
 import {evaluateNode, nodesOf, stubShaderContext} from '../../testing/spriteGraph.js';
 import {defineSprite} from '../defineSprite.js';
 import {FeatureSprites} from '../FeatureSprites/FeatureSprites.js';
@@ -18,6 +19,19 @@ import {wave} from '../features/Wave.js';
 import {QuadBase} from '../SpriteBase.js';
 import {ColorOrder} from '../SpriteFeature.js';
 import {LightPatches, type LightPatchesUniforms, lightPatchesAt, shadeByPatches} from './LightPatches.js';
+
+// what three fills in while it renders, as uniforms a spec writes
+vi.mock('three/tsl', async (importOriginal) => {
+  const tsl = await importOriginal<typeof import('three/tsl')>();
+  const three = await import('three/webgpu');
+  return {
+    ...tsl,
+    modelWorldMatrix: tsl.uniform(new three.Matrix4()),
+    positionWorld: tsl.uniform(new three.Vector3()),
+  };
+});
+
+const uniformValue = <T>(node: unknown) => (node as UniformNode<string, T>).value;
 
 interface Values {
   lightPatchesScale: number;
@@ -275,6 +289,105 @@ describe('LightPatches', () => {
     const color = vec4(1, 1, 1, 1) as unknown as Node<'vec4'>;
     const graph = LightPatches.color!.transform(color, stubShaderContext(undefined, {...DEFAULTS}));
     expect(nodesOf(graph).has(positionWorld as unknown as Node)).toBe(true);
+  });
+
+  describe('on an impostor', () => {
+    // a sprite of scale 1.5 at (10, 0, −4), turned by 0.7, of a sheet of radius 2 whose centre stands 0.5 over
+    // the origin of the object, in a mesh moved, turned and scaled by 3; patches of 0.8 units
+    const YAW = 0.7;
+    const SCALE = 1.5;
+    const RADIUS = 2;
+    const CENTER = new Vector3(0, 0.5, 0);
+    const INSTANCE = new Vector3(10, 0, -4);
+    const MESH = new Matrix4().compose(
+      new Vector3(-3, 1, 7),
+      new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), -0.4),
+      new Vector3(3, 3, 3),
+    );
+    const values = {...DEFAULTS, lightPatchesScale: 0.8, time: 2};
+    const SURFACE = new Vector3(0.2, 0.1, -0.6);
+
+    // a point of the space of the object in the world, as ImpostorPlacement and the mesh carry the quad
+    const placed = (point: Vector3) =>
+      point
+        .clone()
+        .multiplyScalar(RADIUS * SCALE)
+        .add(CENTER.clone().multiplyScalar(SCALE))
+        .applyAxisAngle(new Vector3(0, 1, 0), YAW)
+        .add(INSTANCE)
+        .applyMatrix4(MESH);
+
+    const shadeOn = (frame: ReturnType<typeof impostorFixture>) => {
+      const ctx = stubShaderContext(frame, {
+        ...values,
+        impostorSheet: [4, 128, RADIUS, 0],
+        impostorCenter: CENTER.toArray(),
+        scale: SCALE,
+        instancePosition: INSTANCE.toArray(),
+        yaw: YAW,
+      });
+      return LightPatches.color!.transform(vec4(1, 1, 1, 1) as unknown as Node<'vec4'>, ctx);
+    };
+
+    const withSurface = () => {
+      const frame = impostorFixture({yaw: YAW, quad: [0.6, -0.3]});
+      const surface = vec3(...SURFACE.toArray()) as unknown as Node<'vec3'>;
+      return {...frame, impostor: {...frame.impostor, surface}};
+    };
+
+    test('reads the patch where the ray meets the object, placed as the quad is, not at the quad', () => {
+      const frame = withSurface();
+      // the fragment as three places it: the point of the quad, carried into the world
+      const quad = placed(rayOf(frame.impostor).origin);
+      uniformValue<Vector3>(positionWorld).copy(quad);
+      uniformValue<Matrix4>(modelWorldMatrix).copy(MESH);
+
+      const there = placed(SURFACE);
+      const expected = light(there.x, there.y, there.z, values);
+      const [r, g, b, a] = evaluateNode(shadeOn(frame)) as number[];
+      expect([r, g, b]).toEqual([expect.closeTo(expected, 9), expect.closeTo(expected, 9), expect.closeTo(expected, 9)]);
+      expect(a).toBe(1);
+      expect(Math.abs(expected - light(quad.x, quad.y, quad.z, values))).toBeGreaterThan(0.05);
+    });
+
+    test('keeps what the mesh stages moved the quad by, a sway of wave() among them', () => {
+      const frame = withSurface();
+      const sway = new Vector3(-0.25, 0, -0.75);
+      const quad = placed(rayOf(frame.impostor).origin).add(sway);
+      uniformValue<Vector3>(positionWorld).copy(quad);
+      uniformValue<Matrix4>(modelWorldMatrix).copy(MESH);
+
+      const there = placed(SURFACE).add(sway);
+      const expected = light(there.x, there.y, there.z, values);
+      expect((evaluateNode(shadeOn(frame)) as number[])[0]).toBeCloseTo(expected, 9);
+      expect(Math.abs(expected - light(quad.x, quad.y, quad.z, values))).toBeGreaterThan(0.05);
+      expect(Math.abs(expected - light(...(placed(SURFACE).toArray() as [number, number, number]), values))).toBeGreaterThan(
+        0.05,
+      );
+    });
+
+    test('reads the surface point of the frame', () => {
+      const frame = withSurface();
+      expect(nodesOf(shadeOn(frame)).has(frame.impostor.surface)).toBe(true);
+    });
+
+    test('an impostor frame without a surface point — no ImpostorSurface in the kind — reads the patch at the quad', () => {
+      const frame = impostorFixture({yaw: YAW});
+      uniformValue<Vector3>(positionWorld).set(3, 0, -1.5);
+      uniformValue<Matrix4>(modelWorldMatrix).copy(MESH);
+
+      const graph = shadeOn(frame);
+      expect(nodesOf(graph).has(modelWorldMatrix as unknown as Node)).toBe(false);
+      expect((evaluateNode(graph) as number[])[0]).toBeCloseTo(light(3, 0, -1.5, values), 9);
+    });
+  });
+
+  test('builds on a model without reading the frame, which a model does not have', () => {
+    const meshes = new FeatureMeshes(defineMeshKind({features: [InstancePosition, LightPatches]}), {
+      parts: new Mesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial()),
+      capacity: 1,
+    });
+    meshes.dispose();
   });
 
   test('takes the uniforms of a holder as LightPatchesUniforms', () => {

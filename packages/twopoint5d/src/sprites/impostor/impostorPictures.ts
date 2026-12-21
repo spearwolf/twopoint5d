@@ -50,12 +50,30 @@ export interface ImpostorPicture {
   lookup(distance: Node<'float'>): Node<'vec2'>;
 }
 
+const rays = new WeakMap<Node, {readonly point: Node<'vec3'>; readonly ray: Node<'vec3'>}>();
+
+/**
+ * The ray of the fragment, in the space of the object: from `point`, where the fragment lies on the
+ * quad, along the unit vector `ray`, away from the eye. The same quad answers the same nodes — a frame
+ * holds one quad, and the stages that read the ray share its varying.
+ *
+ * @internal
+ */
+export const rayOfFragment = (impostor: ImpostorFrameNodes): {readonly point: Node<'vec3'>; readonly ray: Node<'vec3'>} => {
+  let found = rays.get(impostor.quad);
+  if (found === undefined) {
+    const {quad} = impostor;
+    const point = varying(add(mul(impostor.right, quad.x), mul(impostor.up, quad.y)));
+    const eye = flat(impostor.eye);
+    found = {point, ray: normalize(sub(mul(point, eye.w), eye.xyz))};
+    rays.set(quad, found);
+  }
+  return found;
+};
+
 /** The three pictures of `impostor`, for the fragment stage. @internal */
 export const impostorPictures = (impostor: ImpostorFrameNodes, views: Node<'float'>): PerPicture<ImpostorPicture> => {
-  const {quad} = impostor;
-  const point = varying(add(mul(impostor.right, quad.x), mul(impostor.up, quad.y)));
-  const eye = flat(impostor.eye);
-  const ray = normalize(sub(mul(point, eye.w), eye.xyz));
+  const {point, ray} = rayOfFragment(impostor);
   const weights = flat(impostor.weights);
 
   return perPicture((k) => {

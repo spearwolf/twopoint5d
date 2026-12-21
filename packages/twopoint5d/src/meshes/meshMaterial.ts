@@ -3,7 +3,7 @@ import {attribute, Fn, normalLocal, positionLocal, property, tangentLocal} from 
 import type {Material, Node, NodeBuilder, NodeMaterial} from 'three/webgpu';
 import type {SpriteResources} from '../sprites/FeatureSprites/SpriteResources.js';
 import type {SpriteFeature, SpriteShaderContext} from '../sprites/SpriteFeature.js';
-import {frameContextFor, handTexturesToSamples, isStageActive, type KeptSample} from '../sprites/stageContext.js';
+import {frameContextFor, handTexturesToSamples, isStageActive, type KeptSample, ON_A_MODEL} from '../sprites/stageContext.js';
 import {describeValue} from '../utils/describeValue.js';
 import {expectDefined} from '../utils/expectDefined.js';
 import {checkMeshKind, type MeshKind} from './defineMeshKind.js';
@@ -109,7 +109,11 @@ export function deriveMeshMaterial(
         },
         feature,
       ),
-      {frame: {enumerable: true, get: refuse(feature, 'frame')}, uv: {enumerable: true, get: refuse(feature, 'uv')}},
+      {
+        frame: {enumerable: true, get: refuse(feature, 'frame')},
+        uv: {enumerable: true, get: refuse(feature, 'uv')},
+        [ON_A_MODEL]: {value: true},
+      },
     ) as SpriteShaderContext;
 
   if (features.some(({name}) => name === 'yaw')) {

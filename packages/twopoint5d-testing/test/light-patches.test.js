@@ -1,33 +1,51 @@
-/** @import {Object3D, WebGPURenderer} from 'three/webgpu' */
+/** @import {ImpostorSheet} from '@spearwolf/twopoint5d' */
+/** @import {Camera, Object3D, WebGPURenderer} from 'three/webgpu' */
 import {
+  bakeImpostor,
   defineMeshKind,
   defineSprite,
   Display,
   FeatureMeshes,
   FeatureSprites,
   GroundPlacement,
+  gridBase,
+  ImpostorColor,
+  ImpostorHull,
+  ImpostorPlacement,
+  ImpostorScale,
+  ImpostorShadowPass,
+  ImpostorSurface,
+  ImpostorView,
   InstancePosition,
+  impostorLight,
   LightPatches,
   lightPatchesAt,
   QuadBase,
   QuadSize,
   TextureColor,
+  Yaw,
 } from '@spearwolf/twopoint5d';
 import {assert, expect} from 'chai';
 import {positionWorld, vec3, vec4} from 'three/tsl';
 import {
+  BoxGeometry,
+  MathUtils,
   Mesh,
   MeshBasicMaterial,
   MeshBasicNodeMaterial,
   OrthographicCamera,
+  PerspectiveCamera,
   PlaneGeometry,
   RenderTarget,
   Scene,
+  Vector3,
 } from 'three/webgpu';
 import {
+  countLit,
   diffPixels,
   disposeDisplay,
   disposeKept,
+  disposeObject,
   isNearColor,
   keep,
   makeColorTexture,
@@ -280,5 +298,161 @@ describe('light patches — a sprite, a model and a plain plane darken alike', f
       const rgb = rgbAt(pixels, TARGET_SIZE, x, topDown ? y : TARGET_SIZE - 1 - y);
       expect(isNearColor(rgb, [grey, grey, grey], 1), `the pixel (${x}, ${y}), grey ${grey}, read ${rgb}`).to.equal(true);
     }
+  });
+});
+
+describe('light patches — an impostor darkens by the patch at the surface it shows', function () {
+  // a white box of 1 × 1.6 × 0.7 under patches of 0.8 units: patch edges run across every side of it, and
+  // the quad of the impostor lies up to half a unit off the surface the model shows there
+  const IMPOSTOR_SIZE = 256;
+  const PATCH_SCALE = 0.8;
+  // unlit, so that the colour of either form is its albedo times the light of the patches
+  const UnlitImpostor = defineSprite({
+    base: gridBase({columns: 1, rows: 8}),
+    features: [
+      InstancePosition,
+      Yaw,
+      ImpostorScale,
+      ImpostorView,
+      ImpostorHull,
+      ImpostorSurface,
+      ImpostorPlacement,
+      ImpostorColor,
+      impostorLight({shade: (albedo) => albedo}),
+      LightPatches,
+    ],
+  });
+  const BoxModel = defineMeshKind({features: [InstancePosition, LightPatches]});
+
+  /** @type {HTMLElement} */
+  let host;
+  /** @type {Display} */
+  let display;
+  /** @type {WebGPURenderer} */
+  let renderer;
+  /** @type {RenderTarget} */
+  let target;
+  /** @type {Mesh} */
+  let box;
+  /** @type {ImpostorSheet} */
+  let sheet;
+
+  before(async () => {
+    host = makeContainer({width: 64, height: 64});
+    display = new Display(host);
+    await display.start();
+    assert.exists(display.renderer, 'the renderer of the display after start()');
+    renderer = display.renderer;
+    target = new RenderTarget(IMPOSTOR_SIZE, IMPOSTOR_SIZE);
+    box = new Mesh(new BoxGeometry(1, 1.6, 0.7), new MeshBasicMaterial({color: 0xffffff}));
+    sheet = await bakeImpostor(renderer, box);
+  });
+
+  afterEach(disposeKept);
+
+  after(() => {
+    sheet?.dispose();
+    if (box) disposeObject(box);
+    target?.dispose();
+    // not through disposeDisplay(): the hook that reports what it catches has run for the last time
+    display?.dispose();
+    host?.remove();
+  });
+
+  /** A camera 8 radii off the box, from an azimuth and an elevation in degrees. @param {number} azimuth @param {number} elevation */
+  function cameraFrom(azimuth, elevation) {
+    const camera = new PerspectiveCamera(16, 1, 0.05, 100);
+    const direction = new Vector3().setFromSphericalCoords(1, MathUtils.degToRad(90 - elevation), MathUtils.degToRad(azimuth));
+    camera.position.copy(direction).multiplyScalar(8 * sheet.radius);
+    camera.lookAt(0, 0, 0);
+    camera.updateMatrixWorld();
+    return camera;
+  }
+
+  /** The box as an impostor and as a model, both at the origin, under patches of `shade`. @param {number} shade */
+  function makeForms(shade) {
+    const sprites = keep(new FeatureSprites(UnlitImpostor, {capacity: 1, ...sheet.options}));
+    spawnSprite(sprites);
+    const meshes = keep(new FeatureMeshes(BoxModel, {parts: box, capacity: 1}));
+    spawnInstance(meshes).setPosition(0, 0, 0);
+    for (const holder of [sprites, meshes]) {
+      holder.setUniform('lightPatchesScale', PATCH_SCALE);
+      holder.setUniform('lightPatchesShade', shade);
+      holder.update();
+    }
+    return {sprites, meshes};
+  }
+
+  /** @param {Object3D} object @param {Camera} camera */
+  function draw(object, camera) {
+    const scene = new Scene();
+    scene.add(object);
+    return renderToPixels(renderer, scene, camera, target);
+  }
+
+  /**
+   * The light each pixel of a form gets: its grey under the patches over its grey under a shade of 1,
+   * `NaN` where the form under a shade of 1 is not bright — off the object or on its edge.
+   *
+   * @param {Uint8Array} shaded
+   * @param {Uint8Array} white
+   */
+  function lightOf(shaded, white) {
+    const light = new Float32Array(shaded.length / 4);
+    for (let i = 0; i < light.length; i++) {
+      const grey = (/** @type {Uint8Array} */ a) => (valueAt(a, i * 4) + valueAt(a, i * 4 + 1) + valueAt(a, i * 4 + 2)) / 3;
+      light[i] = grey(white) >= 200 ? grey(shaded) / grey(white) : Number.NaN;
+    }
+    return light;
+  }
+
+  it('an impostor and its model darken alike where a patch edge crosses the object', async function () {
+    const [patched, plain] = [makeForms(0.65), makeForms(1)];
+    const camera = cameraFrom(35, 30);
+    const impostor = lightOf(await draw(patched.sprites, camera), await draw(plain.sprites, camera));
+    const model = lightOf(await draw(patched.meshes, camera), await draw(plain.meshes, camera));
+
+    let compared = 0;
+    let apart = 0;
+    let shaded = 0;
+    let lit = 0;
+    for (let i = 0; i < model.length; i++) {
+      const m = valueAt(model, i);
+      const s = valueAt(impostor, i);
+      if (Number.isNaN(m) || Number.isNaN(s)) continue;
+      compared++;
+      apart += Math.abs(m - s);
+      if (m < 0.75) shaded++;
+      if (m > 0.95) lit++;
+    }
+    expect(compared, 'the pixels both forms cover').to.be.above(2000);
+    expect(shaded, 'the pixels of the model in shade').to.be.above(0.1 * compared);
+    expect(lit, 'the pixels of the model in light').to.be.above(0.1 * compared);
+    // The mean difference of the light of the two forms, measured on every browser and backend: 0.114
+    // where the impostor read the patch at its quad, 0.010 where it reads it at the surface it shows —
+    // what is left lies along the edges of the box, where the depth the sheet carries is coarse
+    expect(apart / compared, 'the mean difference of the light of impostor and model').to.be.below(0.02);
+  });
+
+  it('its shadow pass builds with LightPatches in the kind and throws the shadow of the box', async function () {
+    // the shadow alone, in white, on a layer of its own
+    const shadowLayer = 1;
+    const sprites = keep(new FeatureSprites(UnlitImpostor, {capacity: 1, ...sheet.options, passes: [ImpostorShadowPass]}));
+    spawnSprite(sprites);
+    const light = new Vector3(0.3, 1, 0.2).normalize();
+    sprites.setUniform('lightPatchesScale', PATCH_SCALE);
+    sprites.setUniform('shadowLight', light.x, light.y, light.z, 0);
+    sprites.setUniform('shadowColor', 1, 1, 1, 1);
+    sprites.update();
+    assert.exists(sprites.passes['shadow'], 'the shadow pass of the sprites');
+    sprites.passes['shadow'].layers.set(shadowLayer);
+    const camera = new OrthographicCamera(-2, 2, 2, -2, 0.1, 100);
+    camera.position.set(0, 20, 0);
+    camera.up.set(0, 0, -1);
+    camera.lookAt(0, 0, 0);
+    camera.layers.set(shadowLayer);
+
+    // 64 pixels a unit: the box covers 1 × 0.7 units of the ground from above, its shadow more
+    expect(countLit(await draw(sprites, camera)), 'the pixels of the shadow').to.be.above(2000);
   });
 });

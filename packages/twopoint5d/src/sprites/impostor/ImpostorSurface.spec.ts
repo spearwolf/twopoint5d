@@ -17,9 +17,10 @@ import {
   uvOf,
   VIEWS,
 } from '../../testing/impostorFixtures.js';
-import {evaluateNode, stubShaderContext} from '../../testing/spriteGraph.js';
+import {evaluateNode, nodesOf, stubShaderContext} from '../../testing/spriteGraph.js';
 import {FrameOrder} from '../SpriteFeature.js';
 import {flat} from './impostorNodes.js';
+import {rayOfFragment} from './impostorPictures.js';
 import {ImpostorSurface} from './ImpostorSurface.js';
 
 // what the bake writes for a surface at `height` along the view of its picture, seen head on
@@ -94,6 +95,7 @@ describe('ImpostorSurface', () => {
     const point = origin.addScaledVector(direction, t);
     expect(Math.abs(t)).toBeGreaterThan(0.1);
     impostor.at!.forEach((at, k) => expectNear(read(at), uvOf(cells[k]!, point).toArray()));
+    expectNear(read(impostor.surface!), point.toArray());
   });
 
   test('the distance is weighted by the coverage', () => {
@@ -111,6 +113,7 @@ describe('ImpostorSurface', () => {
     const {origin, direction} = rayOf(impostor);
     const point = origin.addScaledVector(direction, t);
     impostor.at!.forEach((at, k) => expectNear(read(at), uvOf(cells[k]!, point).toArray()));
+    expectNear(read(impostor.surface!), point.toArray());
   });
 
   test('a coverage that hardly counts moves the lookups by its share of 0.05', () => {
@@ -266,6 +269,7 @@ describe('ImpostorSurface', () => {
 
     const {origin} = rayOf(impostor);
     impostor.at!.forEach((at, k) => expectNear(read(at), uvOf(cellsOf(impostor)[k]!, origin).toArray()));
+    expectNear(read(impostor.surface!), origin.toArray());
     expect(read(impostor.normal!)).toEqual([0, 0, 0]);
     expect(read(impostor.trust!)).toEqual([1, 1, 1]);
   });
@@ -291,14 +295,27 @@ describe('ImpostorSurface', () => {
     },
   );
 
+  test('the surface point and the lookups start from one varying of the quad', () => {
+    const frame = impostorFixture();
+    const {surface, at} = ImpostorSurface.frameStage!.transform(frame, stubShaderContext(frame, SHEET_UNIFORMS)).impostor!;
+
+    const {point} = rayOfFragment(frame.impostor);
+    expect(nodesOf(surface!).has(point)).toBe(true);
+    expect(nodesOf(at![0]).has(point)).toBe(true);
+    expect(rayOfFragment({...frame.impostor})).toBe(rayOfFragment(frame.impostor));
+  });
+
   test('passes on the rest of the frame', () => {
     const frame = impostorFixture();
-    const {at, normal, trust, ...rest} = ImpostorSurface.frameStage!.transform(frame, stubShaderContext(frame, SHEET_UNIFORMS))
-      .impostor!;
+    const {at, normal, trust, surface, ...rest} = ImpostorSurface.frameStage!.transform(
+      frame,
+      stubShaderContext(frame, SHEET_UNIFORMS),
+    ).impostor!;
 
     expect(at).toHaveLength(3);
     expect(normal).toBeDefined();
     expect(trust).toBeDefined();
+    expect(surface).toBeDefined();
     expect(rest).toEqual(frame.impostor);
   });
 
