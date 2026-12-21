@@ -172,17 +172,17 @@ Where the build of phases A, B, C and D left the first draft, each stated now in
     in it would scroll; the page sets `map.centerX` and `centerY` to the camera's x and z in the field's local
     space (§3.5).
 47. **Square records are internal:** the factory signatures type a tile as `object`; `destroyTile()` and
-    `updateTile()` of an object that is not one of this factory's squares do nothing.
+    `updateTile()` of an object that is not one of this factory's squares do nothing (§3.5).
 48. **Places of an `ImpostorField` carry `species`**, every place of a square checked before any is planted; they
     are planted species by species in the order the species first appear, `init` called in the order of the
     places. The refusal lists the species through the internal `ImpostorFieldInternals.speciesNames()` (§3.5).
 49. **`{scatter, species?}`:** `species`, a list of names, keeps the places of those species, so one undergrowth's
-    grass and lanterns go to two fields (§8 needs three). Each factory works its own job, so two fields of one
+    grass and lanterns go to two fields (§8 plants three: trees, grass and lanterns). Each factory works its own job, so two fields of one
     scatter work its squares twice. The constructor takes places through three overloads — a function,
     `{scatter, species?}` and the union `FieldSquaresPlaces` — and `replant()` takes the union. After a replant
     `init` is handed the place of whichever source planted the square, so a `{scatter}` factory replanted with a
     function hands plain places; the type of `init`'s place under the `{scatter}` overload still says
-    `ScatterPlace`, a known gap documented in TSDoc and guide.
+    `ScatterPlace`, a known gap documented in TSDoc and guide (§3.5, §2.10).
 50. **`growIn` is self-contained:** with `growIn`, the factory writes `dissolve = 1` on each new handle before
     `init` and runs it linearly to 0 over `growIn` seconds, overwriting what `init` wrote to `dissolve`; the
     frame that plants leaves 1. A page that sets `growIn` and forgets the 1 would see nothing grow in, one that
@@ -206,7 +206,7 @@ Where the build of phases A, B, C and D left the first draft, each stated now in
     of a replant that frees at once (`seconds` 0, or a kind without `Dissolve`) come out of `replant()`; those of a
     square freed after dissolving out, out of `PlantingBudget#update()` (§5).
 53. **An `init` that disposes the factory or the field, or frees its square**, leaves the remaining handles of
-    that square without `init`: dead handles are skipped.
+    that square without `init`: dead handles are skipped (§3.5).
 54. **Lifecycle:** `new FieldSquares()` refuses a disposed field (`docs/resource-lifecycle.md` §3) through the new
     internals `SpriteFieldInternals.isDisposed()` and `ImpostorFieldInternals.isDisposed()`. `dispose()` frees
     every object it planted (`onFree` first), drops its pending squares, job and dissolves and leaves its
@@ -216,9 +216,9 @@ Where the build of phases A, B, C and D left the first draft, each stated now in
     the page moved into another square goes with the square it was planted for. `PlantingBudget` holds no
     resource and has no `dispose()` (§3.5).
 55. **`PlantingBudget#update(seconds)` refuses** seconds that are negative or not finite with a `RangeError`: a
-    frame loop's delta is not one of the layout measures of `AGENTS.md` that fall back silently.
+    frame loop's delta is not one of the layout measures of `AGENTS.md` that fall back silently (§3.5).
 56. **A place outside its square** is planted where it says and freed with the square it was planted for;
-    nothing checks it.
+    nothing checks it (§3.5).
 57. **The skill gets one row now**, as step 3's features did, and the roadmap's step 6 says the rows of steps 3
     and 4 are in (§7 row G).
 
