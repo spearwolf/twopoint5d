@@ -82,7 +82,7 @@ export function glitchRight(): Node<'vec3'> {
  * B        = max(floor(glitchBands), 1)
  * u        = clamp((height − foot) / max(glitchHeight, 1e-6), 0, 1) · B
  * band     = min(floor(u + 0.001), B − 1)
- * stepSeed = cellHash(mod(floor(time · glitchRate), 4096), positionHash(instancePosition) · 65536, 0) · 1024
+ * stepSeed = cellHash(mod(floor(time · glitchRate), 4096), positionHash(instancePosition) · 65536, 0) · 65536
  * ```
  * @internal
  */
