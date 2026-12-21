@@ -139,8 +139,11 @@ export function liveSpriteOf<Api extends object>(
 export const SpriteFieldInternals: {
   /** The uniform nodes of the field's reference chunk: every value `setUniform()` wrote; `undefined` once disposed. */
   uniformsOf(field: SpriteField<object>): Readonly<Record<string, SpriteUniformNode>> | undefined;
+  /** Whether `dispose()` has run on the field. */
+  isDisposed(field: SpriteField<object>): boolean;
 } = {
   uniformsOf: unfilledInternal('SpriteFieldInternals.uniformsOf()'),
+  isDisposed: unfilledInternal('SpriteFieldInternals.isDisposed()'),
 };
 
 /**
@@ -183,6 +186,7 @@ export class SpriteField<Api extends object> extends Group {
 
   static {
     SpriteFieldInternals.uniformsOf = (field) => field.#reference?.uniforms;
+    SpriteFieldInternals.isDisposed = (field) => field.#disposed;
   }
   // the handles written to since the last update(), each once: the first #writtenCount entries. A
   // Set's clear() lets go of its table, and the writes of the next frame would allocate it anew

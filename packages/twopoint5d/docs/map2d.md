@@ -130,6 +130,11 @@ A rectangle that covers more than `maxVisibleTiles` tiles of the grid, 10 000 un
 larger, or raise the limit. Or set `atLimit = 'cap'`: the area then keeps the tiles of a rectangle
 in its middle, no more than `maxVisibleTiles`, and warns once.
 
+A rectangle around the camera is also how a field of standing sprites or models becomes endless:
+`FieldSquares` is a factory of the library that plants the squares a map hands in into a
+`SpriteField` or an `ImpostorField` and frees those it takes back, on a grid of the field's
+`chunkSize` — see [sprites: endless fields](sprites.md#endless-fields-fieldsquares).
+
 The two visibilitors meet their limit in different ways. `CameraBasedVisibility` keeps the tiles
 nearest to the camera and warns once; `RectangularVisibilityArea` throws by default, and
 `update()` catches nothing a visibilitor throws, so the throw leaves the frame loop of the caller.

@@ -4644,6 +4644,161 @@ const wood = new Scatter({
 const places = wood.placesWithin(-200, -200, 200, 200);
 ```
 
+## Endless fields: `FieldSquares`
+
+A field without an end grows around the camera and frees what lies behind, every layer in step.
+`FieldSquares` is the factory of a `Map2D` that does it: the map decides which squares of the ground
+exist — those its visibilitor hands in around the camera —, and the factory plants each square into a
+`SpriteField` or an `ImpostorField` from a function of yours, `(col, row) => places`, and frees the
+objects of the squares the map takes back. A `PlantingBudget` decides when: planting costs time, so the
+squares are planted within a few milliseconds of every frame, nearest first.
+
+### An endless forest around the camera
+
+Oaks and firs out to about 700 units around the camera, and a meadow of grass out to 200, each layer
+over a map of its own, both planted under one budget of 3 ms a frame:
+
+```ts check
+import {
+  type Display,
+  FieldSquares,
+  type FieldSquaresPlace,
+  ImpostorField,
+  type ImpostorSheet,
+  Map2D,
+  Map2DTileRenderer,
+  PlantingBudget,
+  RectangularVisibilityArea,
+  type SpriteField,
+  type SpriteFieldPlace,
+} from '@spearwolf/twopoint5d';
+import type {Object3D, PerspectiveCamera, Scene} from 'three/webgpu';
+
+declare const display: Display;
+declare const scene: Scene;
+declare const camera: PerspectiveCamera;
+// the sheets and models of the two species, and a meadow of grass tufts
+declare const oak: {sheet: ImpostorSheet; parts: Object3D};
+declare const fir: {sheet: ImpostorSheet; parts: Object3D};
+declare const grass: SpriteField<object>;
+// the places of a square: the same places for the same square every time
+declare function treesOf(col: number, row: number): FieldSquaresPlace<ImpostorField>[];
+declare function grassOf(col: number, row: number): SpriteFieldPlace[];
+
+const forest = new ImpostorField({chunkSize: 100, nearLimit: 150});
+forest.addSpecies('oak', oak);
+forest.addSpecies('fir', fir);
+scene.add(forest, grass);
+
+const budget = new PlantingBudget(3); // 3 ms of every frame, shared by both layers
+
+// one cell of a map is one square of its field
+const trees = new Map2D();
+trees.tileWidth = trees.tileHeight = forest.chunkSize;
+trees.visibilitor = new RectangularVisibilityArea(1400, 1400); // trees out to about 700 units
+trees.addTileRenderer(new Map2DTileRenderer(new FieldSquares(forest, (col, row) => treesOf(col, row), {budget})));
+
+const meadow = new Map2D();
+meadow.tileWidth = meadow.tileHeight = grass.chunkSize;
+meadow.visibilitor = new RectangularVisibilityArea(400, 400); // grass out to about 200 units
+meadow.addTileRenderer(new Map2DTileRenderer(new FieldSquares(grass, (col, row) => grassOf(col, row), {budget})));
+
+display.onRenderFrame(({renderer, deltaTime}) => {
+  // the maps around the camera, in the local space of the fields
+  for (const map of [trees, meadow]) {
+    map.centerX = camera.position.x;
+    map.centerY = camera.position.z;
+    map.update();
+  }
+  budget.update(deltaTime); // plants what the maps handed in, within 3 ms
+  forest.update(camera, renderer);
+  grass.update();
+  renderer.render(scene, camera);
+});
+```
+
+- **The grid is the field's.** `tileWidth` and `tileHeight` of the map are the field's `chunkSize`, and
+  `xOffset` and `yOffset` stay 0, so that a cell of the map is a square of the field. `createTile()`
+  refuses a tile of another size; the offsets do not show in the tiles, and nothing checks them.
+- **The field stays where you put it.** The factory puts nothing into the node of its renderer, so the
+  map draws nothing of its own and need not be in the scene. The places are in the local space of the
+  field, and the map's `centerX` and `centerY` are the camera's `x` and `z` in that space — for a field
+  at the origin of the scene, the camera's position.
+- **A rectangle around the camera.** With a `RectangularVisibilityArea` the field stands all around the
+  camera, and turning it plants nothing: the chunks out of view are culled as always. The squares at the
+  camera are planted first, those at the rim last, so a rectangle a square or two larger than the reach
+  you want keeps the rim, where squares come and go, out of sight. `CameraBasedVisibility` reaches to the
+  horizon but frees what lies behind the camera, to plant it again when the camera turns.
+- **A freed square is gone.** Once the map takes a square back, its objects are freed, and what you
+  wrote to them with it: the square comes back as your function plants it. A handle of a freed square
+  says so, `handle.alive` is `false`, and `onFree(handle)` is called before each object is freed, so a
+  page that keeps handles lets go of them there.
+- **Objects planted outside are left alone.** The field may hold objects you planted with `plant()`
+  besides the map's; `FieldSquares` frees only what it planted, and an object goes with the square it
+  was planted for, wherever you moved it since.
+
+### The time budget and the order of the squares
+
+Working out the places of a square and planting them costs time, and a map hands in a whole rectangle
+of squares at once when it starts. So `createTile()` only takes note of a square and answers it at once;
+the planting happens in `budget.update(delta)`, once per frame, after `map.update()` and before the
+fields' `update()`.
+
+- **A step at a time.** The budget opens its `ms` for the frame, and each factory works in steps — one
+  call of your function of places, or one square planted —, reading `performance.now()` before each. A
+  frame never works past the budget by more than one step; places worked out once the time is up are
+  planted at the start of the next frame, not asked for again.
+- **Nearest first.** A factory plants the pending square whose middle lies nearest to the middle of all
+  the squares it holds — under a rectangle around the camera, the camera's own square, then the ring
+  around it, and so on outwards.
+- **One budget for several maps.** Factories handed the same `PlantingBudget` share its milliseconds,
+  whichever map they serve, and take turns going first, one further each frame, so the forest does not
+  starve the grass. A factory handed no budget works under one of its own of 3 ms, `squares.budget`,
+  and that one's `update()` is yours to call.
+- **Freeing is not budgeted.** The map takes a square back in `map.update()`, and its objects are freed
+  in that call.
+
+### The options of the squares and what is refused
+
+`new FieldSquares(field, places, options)`:
+
+| option | | default |
+| --- | --- | --- |
+| `field` | a `SpriteField` or an `ImpostorField`; it stays yours | — |
+| `places` | `(col, row) => places`: the places of the square from `col · chunkSize` to `(col + 1) · chunkSize` on X and from `row · chunkSize` on Z, in the local space of the field; a place of an `ImpostorField` names its `species` | — |
+| `budget` | the `PlantingBudget` shared with other factories | one of its own of 3 ms |
+| `init` | `(handle, place) => void`, called with each object planted and its place, in the order of the places of its square | — |
+| `onFree` | `(handle) => void`, called with each object before it is freed, while its handle is alive | — |
+
+The places of an `ImpostorField` are planted species by species. A place outside its square is planted
+where it says and freed with the square it was planted for.
+
+What is refused, and when:
+
+| call | refused | error |
+| --- | --- | --- |
+| `new FieldSquares()` | a field that is no `SpriteField` or `ImpostorField`, `places` that are no function, options that are no object, a `budget` that is no `PlantingBudget`, an `init` or `onFree` that is no function | `TypeError` |
+| `new FieldSquares()` | a disposed field | `Error` |
+| `createTile()` | a tile whose width or height is not the field's `chunkSize`; nothing is noted | `RangeError` |
+| `new PlantingBudget()` | an `ms` that is no finite number above 0 | `RangeError` |
+| `PlantingBudget#update()` | `seconds` that are no finite number of 0 or more, before anything is planted | `RangeError` |
+| `PlantingBudget#update()` | an answer of `places` that is no list | `TypeError` |
+| `PlantingBudget#update()` | a place of an `ImpostorField` that names no species | `TypeError` |
+| `PlantingBudget#update()` | a place of a species the field has not, listing those it has | `Error` |
+| `PlantingBudget#update()` | what `places`, the field's `plant()` and `init` throw, in their words | as thrown |
+| `destroyTile()`, `dispose()` | what `onFree` throws, once every object is freed | as thrown |
+
+The errors of a frame's work come out of `PlantingBudget#update()` once the frame's other squares are
+done, several as an `AggregateError`. Every place of a square is checked before any is planted, and a
+square whose places fail stays empty until the map hands it in anew; one whose `init` threw stays
+planted.
+
+`dispose()` frees every object the factory planted, `onFree` first, drops the squares not planted yet
+and leaves its budget; the field and the budget stay yours. Afterwards `createTile()` answers
+`undefined`, and `destroyTile()`, `update()` and a second `dispose()` do nothing. A field disposed
+under its squares plants nothing more, and its handles are dead, which the free passes over.
+`PlantingBudget` holds nothing to release and has no `dispose()`.
+
 ## Shadows on the ground: `GroundShadowMap`
 
 The shadows of your impostors on the ground and on everything standing low on it. With `shadow: true`, a tree

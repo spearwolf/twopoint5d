@@ -46,6 +46,8 @@ combinesWith:
     why: "A data provider, a tile factory or a visibilitor of one's own takes the place of a built-in part, and the streaming around it stays."
   - id: spatial-hash-grid
     why: "What stands on the ground goes into a grid by its `aabb`: `findWithin()` with the rectangle of the view answers the pickups to draw this frame, each once, and `clear()` lets go of a level for the next."
+  - id: field-squares
+    why: "`FieldSquares` is the factory of a `Map2DTileRenderer` that makes a field endless: the map's visibilitor decides which squares exist, on a grid of the field's `chunkSize`, and the factory plants and frees them."
 variants:
   - name: Under a camera
     description: "`map2d.visibilitor = new CameraBasedVisibility(camera)`: the tiles the frustum reaches, nearest first, out to the horizon of a tilted view."

@@ -280,8 +280,8 @@ type Planted = FieldHandle<object> & {
 };
 
 /**
- * Reads of an {@link ImpostorField} for the ground shadow map, filled in by its `static` block. Not
- * part of the public API.
+ * Reads of an {@link ImpostorField} for the ground shadow map and `FieldSquares`, filled in by its
+ * `static` block. Not part of the public API.
  * @internal
  */
 export const ImpostorFieldInternals: {
@@ -292,9 +292,15 @@ export const ImpostorFieldInternals: {
   };
   /** What the field's and the species' `setUniform()` wrote for the sprites of species `name`; `undefined` once disposed. */
   spriteUniformsOf(field: ImpostorField<never, object>, name: string): Readonly<Record<string, SpriteUniformNode>> | undefined;
+  /** Whether `dispose()` has run on the field. */
+  isDisposed(field: ImpostorField<never, object>): boolean;
+  /** The names of the species added, in the order they were added. */
+  speciesNames(field: ImpostorField<never, object>): readonly string[];
 } = {
   kindOf: unfilledInternal('ImpostorFieldInternals.kindOf()'),
   spriteUniformsOf: unfilledInternal('ImpostorFieldInternals.spriteUniformsOf()'),
+  isDisposed: unfilledInternal('ImpostorFieldInternals.isDisposed()'),
+  speciesNames: unfilledInternal('ImpostorFieldInternals.speciesNames()'),
 };
 
 /**
@@ -342,6 +348,8 @@ export class ImpostorField<
     ImpostorFieldInternals.kindOf = (field) => ({spriteKind: field.#kinds.spriteKind, features: field.#features});
     ImpostorFieldInternals.spriteUniformsOf = (field, name) =>
       SpriteFieldInternals.uniformsOf(field.#speciesNamed(name, SPECIES).sprites);
+    ImpostorFieldInternals.isDisposed = (field) => field.#disposed;
+    ImpostorFieldInternals.speciesNames = (field) => [...field.#species.keys()];
   }
 
   // the uniforms the sprite form declares: those of the shadow pass only with `shadow`

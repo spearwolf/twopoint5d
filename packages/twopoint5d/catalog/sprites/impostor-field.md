@@ -47,6 +47,8 @@ combinesWith:
     why: "`LightPatches` listed once in `features` darkens the near models and the far impostors by the same patches — an impostor reads its patch at the surface it shows, so the hand-over keeps the patch — and `lightPatchesAt(positionWorld, field.species('oak').uniforms!)` drifts the ground in step with every `setUniform()`."
   - id: glitch
     why: "`Glitch` listed once in `features` breaks up the near models and the far impostors in the same bands, and their shadows go with them."
+  - id: field-squares
+    why: "A forest without an end: `FieldSquares` plants the squares a `Map2D` hands in around the camera into an `ImpostorField`, each place as its species, and frees those behind, the hand-over between model and impostor going on as always."
 variants:
   - name: Out of an instanced `.glb`
     description: "`plantFrom()` plants the copies of an `InstancedMesh`, a group of them or linked duplicates, into a species of `species` or one it adds and bakes under the name of the object; a tilted copy stays tilted or is stood upright."

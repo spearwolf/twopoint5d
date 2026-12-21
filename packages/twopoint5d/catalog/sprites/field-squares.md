@@ -1,0 +1,50 @@
+---
+id: field-squares
+title: Endless fields — planted around the camera, freed behind it
+topic: sprites
+since: unreleased
+exports:
+  - FieldSquares
+  - PlantingBudget
+  - FieldSquaresOptions
+  - FieldSquaresPlaces
+  - FieldSquaresPlace
+  - FieldSquaresHandle
+builds: [strategy-2-5d, boomer-shooter, website-visual]
+guide:
+  - sprites.md#endless-fields-fieldsquares
+  - sprites.md#an-endless-forest-around-the-camera
+  - sprites.md#the-time-budget-and-the-order-of-the-squares
+  - sprites.md#the-options-of-the-squares-and-what-is-refused
+combinesWith:
+  - id: sprite-field
+    why: "A meadow without an end: `FieldSquares` plants the squares a `Map2D` hands in around the camera into a `SpriteField` from a function of places, and frees those behind, their chunks with them."
+  - id: impostor-field
+    why: "A forest without an end: `FieldSquares` plants the squares a `Map2D` hands in around the camera into an `ImpostorField`, each place as its species, and frees those behind, the hand-over between model and impostor going on as always."
+  - id: tile-map
+    why: "`FieldSquares` is the factory of a `Map2DTileRenderer` that makes a field endless: the map's visibilitor decides which squares exist, on a grid of the field's `chunkSize`, and the factory plants and frees them."
+---
+
+A field that grows around the camera and frees what lies behind: `FieldSquares` plants the squares a
+`Map2D` hands in into a `SpriteField` or an `ImpostorField`, from a function of yours that answers the
+places of a square, and frees the objects of the squares the map takes back. A `PlantingBudget` plants
+them within a few milliseconds of every frame, nearest first, shared by every layer handed the same
+budget.
+
+## Good for
+
+- A forest or a meadow under a camera that flies or walks without an end, the trees out to the haze and
+  the grass close around the camera, each layer over a map of its own.
+- A world whose scenery comes back the same wherever the camera returns, from a function of places such
+  as a `Scatter`'s squares.
+
+## Not for
+
+- A level of known size: plant it once with `plant()` of a [Sprite field](sprite-field.md) or an
+  [Impostor field](impostor-field.md).
+
+## Saves you from
+
+A queue of the squares around the camera, sorted nearest first, a deadline of your own against
+`performance.now()` that spreads their planting over frames, and a list of handles per square to free
+the square when it falls behind.

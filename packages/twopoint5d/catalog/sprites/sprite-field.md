@@ -30,6 +30,8 @@ combinesWith:
     why: "A meadow takes the shadow of the ground at the foot of each tuft with `groundShade()` of a `GroundShadowMap`, which a field planted square by square follows with `endless`."
   - id: light-patches
     why: "A meadow lies under drifting light: `LightPatches` listed once in `features` darkens each tuft, and its ground reads `lightPatchesAt(positionWorld, field.uniforms!)`, which follows every `setUniform()`."
+  - id: field-squares
+    why: "A meadow without an end: `FieldSquares` plants the squares a `Map2D` hands in around the camera into a `SpriteField` from a function of places, and frees those behind, their chunks with them."
 variants:
   - name: Planted at once
     description: "`plant()` sees every place before it builds, so each chunk is built at the size of its square."

@@ -53,6 +53,7 @@
 /atlas/sprites/draw-order/
 /atlas/sprites/feature-meshes/
 /atlas/sprites/feature-sprites/
+/atlas/sprites/field-squares/
 /atlas/sprites/flat-sprites-and-billboards/
 /atlas/sprites/grid-base/
 /atlas/sprites/ground-shadow-map/

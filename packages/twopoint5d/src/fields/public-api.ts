@@ -1,4 +1,11 @@
 export {
+  FieldSquares,
+  type FieldSquaresHandle,
+  type FieldSquaresOptions,
+  type FieldSquaresPlace,
+  type FieldSquaresPlaces,
+} from './FieldSquares.js';
+export {
   ImpostorField,
   type ImpostorFieldApiOf,
   type ImpostorFieldHandle,
@@ -10,4 +17,5 @@ export {
   type PlantFromOptions,
   type UniformReach,
 } from './ImpostorField.js';
+export {PlantingBudget} from './PlantingBudget.js';
 export {SpriteField, type SpriteFieldHandle, type SpriteFieldOptions, type SpriteFieldPlace} from './SpriteField.js';
