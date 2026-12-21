@@ -40,7 +40,6 @@ import {
 import {dFdx, dFdy, float, length, log2, max, positionView, uniform} from 'three/tsl';
 import {atlasFrame} from '~demos/utils/atlasFrame';
 import {FolkSchedule, type FolkTree} from './folkSchedule';
-import type {Growth} from './Forest';
 
 /**
  * A folk: upright on its ground point, turned to the camera, its frames out of the animsMap, mirrored
@@ -131,11 +130,16 @@ export interface FolkAssets {
   texture: Texture;
 }
 
+/** A tree a folk stands at, and how far it is dissolved now: a folk dissolves with its tree, and is gone once the tree is freed (1). */
+export interface FolkPlace extends FolkTree {
+  readonly dissolve: number;
+}
+
 /**
  * A trunk a folk hides behind: the outlines of its bark in bands from the ground up, each a convex
  * polygon as x, z pairs in order around it, the last band up to the top of the trunk.
  */
-export interface FolkTrunk extends FolkTree {
+export interface FolkTrunk extends FolkPlace {
   readonly bands: readonly {readonly bottom: number; readonly top: number; readonly corners: readonly number[]}[];
   /** whether the bark fills the outlines, so that nothing behind shows through a gap they cover */
   readonly solid: boolean;
@@ -153,12 +157,13 @@ interface Cover {
 
 /**
  * What the folk hide behind: the trunks of the trees near the camera, and a count that moves when they
- * change; and the places of all trees, which the folk stand at out of cover.
+ * change; and the trees around a point, which the folk stand at out of cover.
  */
-export interface FolkForest extends Growth {
+export interface FolkForest {
   readonly trunks: readonly FolkTrunk[];
   readonly trunksVersion: number;
-  readonly places: readonly FolkTree[];
+  /** the trees whose foot lies within `radius` of `(x, z)` */
+  treesWithin(x: number, z: number, radius: number): readonly FolkPlace[];
 }
 
 /**
@@ -186,7 +191,7 @@ export interface FolkForest extends Growth {
  * far out as their mean radius on one side, and a cylinder would let a click through the bark beyond it.
  */
 export class Folk {
-  readonly schedule = new FolkSchedule<FolkTree>({seed: SEED, peekLength: PEEK_LENGTH});
+  readonly schedule = new FolkSchedule<FolkPlace>({seed: SEED, peekLength: PEEK_LENGTH});
   /** the point the map looks at, where the folk stand out of cover; none while they hide */
   open: {readonly x: number; readonly z: number} | undefined;
   readonly #sprites: FeatureSpritesOf<typeof FolkSprite>;
@@ -213,10 +218,10 @@ export class Folk {
   /** the near trunks wide enough to hide a folk, and each near trunk by where it stands */
   #hideouts: FolkTrunk[] = [];
   readonly #trunkAt = new Map<string, FolkTrunk>();
-  /** the trees out of cover, around the point they were gathered at, from the places they were gathered from */
-  #openTrees: FolkTree[] = [];
+  /** the trees out of cover, around the point they were gathered at, under the trunks of the version they were gathered at */
+  #openTrees: readonly FolkPlace[] = [];
   readonly #gatheredAt = {x: Number.NaN, z: Number.NaN};
-  #gatheredFrom: readonly FolkTree[] | undefined;
+  #gatheredVersion = -1;
   /** how much larger than their size the folk are drawn now: 1 in cover, `OPEN_GROWTH` out of it */
   #growth = 1;
   /** 1 while the alpha test eases with the mip level, out of cover; 0 in cover, where it stays 0.5 */
@@ -327,7 +332,7 @@ export class Folk {
   /**
    * Moves the folk on to `time`, in seconds, as seen through `camera`, behind the trunks of `forest`,
    * dissolved with their trees as the forest grows in and out. Called before every frame, after the
-   * forest's update.
+   * trunks were gathered.
    */
   update(camera: Camera, time: number, forest: FolkForest): void {
     this.#time = time;
@@ -350,7 +355,7 @@ export class Folk {
     if (open === undefined) {
       this.schedule.update(time, this.#hideouts, {x: eye.x, z: eye.z, dirX: look.x, dirZ: look.z});
     } else {
-      this.#gather(open, forest.places);
+      this.#gather(open, forest);
       // no direction: from above every tree around the point is as much in view, so none is passed over
       this.schedule.update(time, this.#openTrees, {x: open.x, z: open.z, dirX: 0, dirZ: 0});
     }
@@ -417,7 +422,7 @@ export class Folk {
         flash = 1 - dissolve;
       }
       sprite.setFlash(...FLASH_COLOR, flash);
-      sprite.dissolve = Math.max(dissolve, forest.dissolveAt(tree.x, tree.z));
+      sprite.dissolve = Math.max(dissolve, tree.dissolve);
     }
     this.#sprites.setUniform('time', time);
     this.#sprites.update();
@@ -548,14 +553,14 @@ export class Folk {
     );
   }
 
-  /** Gathers the trees within `OPEN_REACH` of `open` out of `places`, anew when the point moved or the places changed. */
-  #gather(open: {readonly x: number; readonly z: number}, places: readonly FolkTree[]): void {
+  /** Gathers the trees within `OPEN_REACH` of `open` out of `forest`, anew when the point moved or the trunks changed. */
+  #gather(open: {readonly x: number; readonly z: number}, forest: FolkForest): void {
     const at = this.#gatheredAt;
-    if (places === this.#gatheredFrom && Math.hypot(open.x - at.x, open.z - at.z) < OPEN_REGATHER) return;
-    this.#gatheredFrom = places;
+    if (forest.trunksVersion === this.#gatheredVersion && Math.hypot(open.x - at.x, open.z - at.z) < OPEN_REGATHER) return;
+    this.#gatheredVersion = forest.trunksVersion;
     at.x = open.x;
     at.z = open.z;
-    this.#openTrees = places.filter((tree) => Math.hypot(tree.x - open.x, tree.z - open.z) <= OPEN_REACH);
+    this.#openTrees = forest.treesWithin(open.x, open.z, OPEN_REACH);
   }
 
   /**

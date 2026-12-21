@@ -6,11 +6,18 @@ import {
   defineSprite,
   Dissolve,
   Emissive,
-  FeatureSprites,
-  FeatureSpritesMaterial,
+  FieldSquares,
   gridBase,
   InstancePosition,
+  Map2D,
+  Map2DTileRenderer,
+  type PlantingBudget,
   QuadSize,
+  RectangularVisibilityArea,
+  type Scatter,
+  type ScatterPlace,
+  SpriteField,
+  type SpriteFieldHandle,
   type SpriteKind,
   type SpriteKindApiOf,
   type TextureAtlas,
@@ -19,10 +26,10 @@ import {
   wave,
 } from '@spearwolf/twopoint5d';
 import {vec3, vec4} from 'three/tsl';
-import {Group, type Node, type Scene, Sphere, type Texture, Vector3} from 'three/webgpu';
+import type {Camera, Node, Scene, Texture, Vector3} from 'three/webgpu';
 import {atlasFrame} from '~demos/utils/atlasFrame';
-import type {Growth} from './Forest';
-import {CHUNK_SIZE, type Plant, type Undergrowth as Planted} from './plant';
+import {GROW_IN, REPLANT} from './Forest';
+import {FLOWER_FRAMES, GRASS_FRAMES, LANTERN_FRAMES, UNDERGROWTH_SQUARE, undergrowthScatters} from './places';
 import {WIND_DIRECTION, type Wind} from './wind';
 import {woodShade} from './woodShade';
 
@@ -32,29 +39,24 @@ const ON_FOOT = [0.5, 0.5, 0, 0.5] as const;
 /** the painted plants have soft edges; cut at half, so that the depth test sorts them and nothing must be sorted */
 const ALPHA_TEST = 0.5;
 
-/**
- * The frames of each kind of plant with their shares, and its height in metres, picked at random in
- * between. The pale plume of `grass-2` is twice as wide as tall and would whiten the floor at a third.
- */
-const GRASS = {frames: {'grass-0': 0.45, 'grass-1': 0.4, 'grass-2': 0.15}, low: 0.4, high: 0.75} as const;
-const FLOWERS = {frames: {'flower-0': 1, 'flower-1': 1, 'flower-2': 1, 'flower-3': 1}, low: 0.45, high: 0.75} as const;
-const LANTERNS = {frames: {'lantern-0': 1, 'lantern-1': 1}, low: 1, high: 1.35} as const;
+/** how far a plant reaches out of its foot: the widest plant, leaning, and its sway */
+const EXTENT = 2;
 
-/** A kind of plant: its frames, each with its share, and its heights. */
-interface PlantLook {
-  readonly frames: Readonly<Record<string, number>>;
-  readonly low: number;
-  readonly high: number;
-}
+/** the undergrowth stands out to about 210 m around the camera, in squares of `UNDERGROWTH_SQUARE`; the haze takes the rest */
+const UNDERGROWTH_AREA = 420;
 
-/** The frames of a kind out of the atlas, each with its share of the whole. */
-interface Frames {
-  readonly frames: readonly TextureAtlasFrame[];
-  readonly shares: readonly number[];
-}
+/** the scale a scatter gives a plant, from the lowest to the highest of its kind (`undergrowthScatters()`) */
+const SCALE_LOW = 0.75;
+const SCALE_SPAN = 0.5;
 
-/** how far a chunk's plants reach out of the disc around their feet: the widest plant, leaning, and its sway */
-const REACH = 2;
+/** The kinds of plant, each with the frames its scatter picks and its height in metres from the lowest to the highest scale. */
+const LOOKS = {
+  grass: {frames: GRASS_FRAMES, low: 0.4, high: 0.75},
+  flowers: {frames: FLOWER_FRAMES, low: 0.45, high: 0.75},
+  lanterns: {frames: LANTERN_FRAMES, low: 1, high: 1.35},
+} as const;
+
+type Kind = keyof typeof LOOKS;
 
 /**
  * the glow of a lantern: a warm amber over its own colour, at its own strength. Without a glow map the
@@ -64,7 +66,7 @@ const REACH = 2;
 const LANTERN_GLOW = [1, 0.62, 0.25, 1] as const;
 
 /**
- * cells of the dissolve noise across the quad of a flower; the trees' grain of 1.2 cells a metre would
+ * cells of the dissolve noise across the quad of a plant; the trees' grain of 1.2 cells a metre would
  * take a flower away in one piece
  */
 const DISSOLVE_CELLS = 5;
@@ -85,8 +87,8 @@ const WoodLight = defineFeature({
   },
 });
 
-// upright on its foot, facing the camera, bent by the wind at its top along the wind of the trees; four rows
-// so that the stem bends
+// upright on its foot, facing the camera, bent by the wind at its top along the wind of the trees, and
+// growing in and out by dissolving; four rows so that the stem bends
 const PLANT = [
   InstancePosition,
   AxisBillboardPlacement,
@@ -95,117 +97,99 @@ const PLANT = [
   TextureColor,
   WoodLight,
   wave({weight: 'top', axis: 'wind'}),
+  Dissolve,
 ] as const;
 const BASE = gridBase({columns: 1, rows: 4});
 
-const GrassSprite = defineSprite({base: BASE, features: PLANT});
-/** a flower grows in and out with the trees */
-const FlowerSprite = defineSprite({base: BASE, features: [...PLANT, Dissolve]});
+/** a tuft of grass or a flower */
+const PlantSprite = defineSprite({base: BASE, features: PLANT});
 /** a lantern grows as a flower and glows; the bloom of the stage spreads its glow */
-const LanternSprite = defineSprite({base: BASE, features: [...PLANT, Dissolve, Emissive]});
+const LanternSprite = defineSprite({base: BASE, features: [...PLANT, Emissive]});
 
-type GrassApi = SpriteKindApiOf<typeof GrassSprite>;
-type FlowerApi = SpriteKindApiOf<typeof FlowerSprite>;
-type LanternApi = SpriteKindApiOf<typeof LanternSprite>;
+type PlantApi = SpriteKindApiOf<typeof PlantSprite>;
 
-export interface UndergrowthAssets {
+/** One kind of plant: its field, the squares that plant it and the tile renderer the map lays them out with. */
+interface Layer {
+  readonly field: Pick<SpriteField<object>, 'setUniform' | 'update' | 'dispose'>;
+  readonly squares: Pick<FieldSquares<SpriteField<object>>, 'replant' | 'dispose'>;
+  readonly tiles: Map2DTileRenderer;
+}
+
+export interface UndergrowthOptions {
   /** `plants.json` */
-  atlas: TextureAtlas;
+  readonly atlas: TextureAtlas;
   /** `plants.webp` */
-  texture: Texture;
-}
-
-/** A flower or a lantern, where it stands, to dissolve. */
-interface Bloom {
-  readonly x: number;
-  readonly z: number;
-  readonly sprite: {dissolve: number};
+  readonly texture: Texture;
+  /** the milliseconds of a frame the plants are planted in, shared with the trees */
+  readonly budget: PlantingBudget;
+  /** the scatter of the trees, which the plants grow under, around and away from */
+  readonly trees: Scatter;
 }
 
 /**
- * Builds the chunks of `places` in squares of {@link CHUNK_SIZE}, one `FeatureSprites` each sharing
- * `material`, with a bounding sphere around its plants so that three.js leaves the squares out of view.
- */
-function chunksOf<Api extends GrassApi>(
-  kind: SpriteKind<Api>,
-  material: FeatureSpritesMaterial<Api>,
-  places: readonly Plant[],
-  plant: (sprite: Api, place: Plant) => void,
-): FeatureSprites<Api>[] {
-  const squares = new Map<string, Plant[]>();
-  for (const place of places) {
-    const key = `${Math.floor(place.x / CHUNK_SIZE)},${Math.floor(place.z / CHUNK_SIZE)}`;
-    squares.get(key)?.push(place) ?? squares.set(key, [place]);
-  }
-  return [...squares.values()].map((square) => {
-    const chunk = new FeatureSprites(kind, {
-      capacity: square.length,
-      material,
-      baseArgs: ON_FOOT,
-      // the plants stand still: their places go up with them, and never again
-      attributeUsage: {static: ['position']},
-    });
-    for (const place of square) plant(chunk.createSprite()!, place);
-    chunk.update();
-    const sphere = new Sphere().setFromPoints(square.map(({x, z}) => new Vector3(x, 0, z)));
-    sphere.radius += REACH;
-    chunk.geometry!.boundingSphere = sphere;
-    chunk.frustumCulled = true;
-    return chunk;
-  });
-}
-
-/**
- * What grows under the trees: tufts of grass, strange flowers and lanterns that glow in the shade, as
- * sprites in chunks like the trees, bent by the same wind along the same direction, so that one gust
- * front runs through trees and grass alike. The flowers and the lanterns grow in and out with the trees
- * (`Growth`); the grass stays, and only moves off the trunks of a new planting while no tree stands.
+ * What grows under the trees: tufts of grass, strange flowers and lanterns that glow in the shade, one
+ * `SpriteField` each, planted endlessly around the camera through one `Map2D` of three `FieldSquares`
+ * under the page's budget, each from a `Scatter` of its own that follows the trees'. They grow in by
+ * dissolving, are bent by the same wind along the same direction as the trees, so one gust front runs
+ * through trees and grass alike, and are replanted with the trees.
  */
 export class Undergrowth {
-  readonly #group = new Group();
-  readonly #grassLook: FeatureSpritesMaterial<GrassApi>;
-  readonly #flowerLook: FeatureSpritesMaterial<FlowerApi>;
-  readonly #lanternLook: FeatureSpritesMaterial<LanternApi>;
-  readonly #frames: Record<'grass' | 'flowers' | 'lanterns', Frames>;
-  #grass: FeatureSprites<GrassApi>[] = [];
-  /** the chunks of the flowers and the lanterns, uploaded while they dissolve */
-  #blooming: (FeatureSprites<FlowerApi> | FeatureSprites<LanternApi>)[] = [];
-  #blooms: Bloom[] = [];
-  /** whether the last update wrote the dissolve: a planting moves until the update after it settled */
-  #growing = true;
-  #counts = {grass: 0, flowers: 0, lanterns: 0};
+  readonly #map = new Map2D();
+  readonly #layers: Record<Kind, Layer>;
+  readonly #counts = {grass: 0, flowers: 0, lanterns: 0};
 
-  constructor(scene: Scene, {atlas, texture}: UndergrowthAssets, places: Planted) {
-    const frames = ({frames}: PlantLook): Frames => {
-      const total = Object.values(frames).reduce((sum, share) => sum + share, 0);
-      return {
-        frames: Object.keys(frames).map((name) => atlasFrame(atlas, 'Undergrowth', name)),
-        shares: Object.values(frames).map((share) => share / total),
-      };
+  constructor(scene: Scene, {atlas, texture, budget, trees}: UndergrowthOptions) {
+    const scatters = undergrowthScatters(trees);
+    this.#map.tileWidth = this.#map.tileHeight = UNDERGROWTH_SQUARE;
+    this.#map.visibilitor = new RectangularVisibilityArea(UNDERGROWTH_AREA, UNDERGROWTH_AREA);
+
+    const layer = <Api extends PlantApi>(
+      kind: Kind,
+      sprite: SpriteKind<Api>,
+      more?: (plant: SpriteFieldHandle<Api>) => void,
+    ): Layer => {
+      const {frames, low, high} = LOOKS[kind];
+      // every frame of the kind looked up once, so a missing one names itself before anything is planted
+      const frameOf = new Map<string, TextureAtlasFrame>(
+        Object.keys(frames).map((name) => [name, atlasFrame(atlas, 'Undergrowth', name)]),
+      );
+      const field = new SpriteField(sprite, {
+        chunkSize: UNDERGROWTH_SQUARE,
+        extent: EXTENT,
+        textures: {colorMap: texture},
+        alphaTest: ALPHA_TEST,
+        baseArgs: ON_FOOT,
+      });
+      field.setUniform('dissolveScale', DISSOLVE_CELLS);
+      scene.add(field);
+      const squares = new FieldSquares(
+        field,
+        {scatter: scatters[kind]},
+        {
+          budget,
+          growIn: GROW_IN,
+          init: (plant, {species, scale}: ScatterPlace) => {
+            const frame = frameOf.get(species)!;
+            // the quad stands for the untrimmed frame, so it takes the shape of sourceSize
+            const {w, h} = frame.data?.sourceSize ?? {w: frame.coords.width, h: frame.coords.height};
+            const height = low + ((high - low) * (scale - SCALE_LOW)) / SCALE_SPAN;
+            plant.setFrame(frame);
+            plant.setSize((height * w) / h, height);
+            more?.(plant);
+            this.#counts[kind]++;
+          },
+          onFree: () => this.#counts[kind]--,
+        },
+      );
+      const tiles = new Map2DTileRenderer(squares);
+      this.#map.addTileRenderer(tiles);
+      return {field, squares, tiles};
     };
-    this.#frames = {grass: frames(GRASS), flowers: frames(FLOWERS), lanterns: frames(LANTERNS)};
-
-    const look = <Api extends GrassApi>(kind: SpriteKind<Api>): FeatureSpritesMaterial<Api> => {
-      const material = new FeatureSpritesMaterial(kind, {textures: {colorMap: texture}, alphaTest: ALPHA_TEST});
-      material.setUniform('windDirection', ...WIND_DIRECTION);
-      return material;
+    this.#layers = {
+      grass: layer('grass', PlantSprite),
+      flowers: layer('flowers', PlantSprite),
+      lanterns: layer('lanterns', LanternSprite, (lantern) => lantern.setEmission(...LANTERN_GLOW)),
     };
-    this.#grassLook = look(GrassSprite);
-    this.#flowerLook = look(FlowerSprite);
-    this.#lanternLook = look(LanternSprite);
-    for (const material of [this.#flowerLook, this.#lanternLook]) material.setUniform('dissolveScale', DISSOLVE_CELLS);
-
-    scene.add(this.#group);
-    this.#plant(places);
-  }
-
-  /** Lights the plants by the sun towards `towardsSun`, as the forest lights the floor. */
-  setSun({x, y, z}: Readonly<Vector3>): void {
-    for (const look of this.#looks) look.setUniform('woodSun', x, y, z);
-  }
-
-  get #looks() {
-    return [this.#grassLook, this.#flowerLook, this.#lanternLook] as const;
   }
 
   /** how many plants of each kind grow now */
@@ -213,81 +197,48 @@ export class Undergrowth {
     return this.#counts;
   }
 
+  /** Lays the squares of the plants out around `camera`; before the budget's update. */
+  follow(camera: Camera): void {
+    this.#map.centerX = camera.position.x;
+    this.#map.centerY = camera.position.z;
+    this.#map.update();
+  }
+
+  /** Sways the plants in `wind` and uploads what was planted and written. Called before every frame, after the budget's update, `time` in seconds. */
+  update(time: number, wind: Wind): void {
+    for (const {field} of Object.values(this.#layers)) {
+      field.setUniform('time', time);
+      field.setUniform('waveAmplitude', wind.grassAmplitude);
+      field.setUniform('waveFrequency', wind.frequency);
+      field.setUniform('waveSpeed', wind.speed);
+      field.setUniform('windDirection', ...WIND_DIRECTION);
+      field.update();
+    }
+  }
+
+  /** Plants the undergrowth of `trees` in place of the plants of now, dissolving out from `from` as the trees do. */
+  replant(trees: Scatter, from: {readonly x: number; readonly z: number}): void {
+    const scatters = undergrowthScatters(trees);
+    for (const kind of Object.keys(this.#layers) as Kind[]) {
+      this.#layers[kind].squares.replant({scatter: scatters[kind]}, {...REPLANT, from});
+    }
+  }
+
+  /** Lights the plants by the sun towards `towardsSun`, as the forest lights the floor. */
+  setSun({x, y, z}: Readonly<Vector3>): void {
+    for (const {field} of Object.values(this.#layers)) field.setUniform('woodSun', x, y, z);
+  }
+
   /**
-   * Sways the plants in `wind` and dissolves the flowers and lanterns as `growth` says. Called before every
-   * frame, after the forest's update, `time` in seconds.
+   * Releases what the undergrowth built: the squares before their tile renderers, the map and the fields,
+   * so that no square pending or dissolving reaches a disposed field. The atlas and its texture stay the
+   * caller's.
    */
-  update(wind: Wind, time: number, growth: Growth): void {
-    for (const look of this.#looks) {
-      look.setUniform('time', time);
-      look.setUniform('waveAmplitude', wind.grassAmplitude);
-      look.setUniform('waveFrequency', wind.frequency);
-      look.setUniform('waveSpeed', wind.speed);
-    }
-    const growing = !growth.settled;
-    // the update after the planting settled still writes, so that every flower ends whole
-    if (!growing && !this.#growing) return;
-    this.#growing = growing;
-    for (const {x, z, sprite} of this.#blooms) sprite.dissolve = growth.dissolveAt(x, z);
-    for (const chunk of this.#blooming) chunk.update();
-  }
-
-  /** Plants `places` in place of the plants of now, at once: the flowers and lanterns dissolved, to grow in with the trees. */
-  replant(places: Planted): void {
-    this.#uproot();
-    this.#plant(places);
-  }
-
-  #plant({grass, flowers, lanterns}: Planted): void {
-    // the frame and the height come with the place, drawn where it was planted: a tuft that stays in a new
-    // planting keeps its look
-    const sized = (sprite: GrassApi, {frames, shares}: Frames, {low, high}: PlantLook, {x, z, pick, size}: Plant) => {
-      let draw = pick;
-      let k = 0;
-      while (k < frames.length - 1 && draw >= shares[k]!) draw -= shares[k++]!;
-      const frame = frames[k]!;
-      // the quad stands for the untrimmed frame, so it takes the shape of sourceSize
-      const {w, h} = frame.data?.sourceSize ?? {w: frame.coords.width, h: frame.coords.height};
-      const height = low + (high - low) * size;
-      sprite.setFrame(frame);
-      sprite.setSize((height * w) / h, height);
-      sprite.setPosition(x, 0, z);
-    };
-
-    this.#grass = chunksOf(GrassSprite, this.#grassLook, grass, (sprite, place) =>
-      sized(sprite, this.#frames.grass, GRASS, place),
-    );
-    const flowerChunks = chunksOf(FlowerSprite, this.#flowerLook, flowers, (sprite, place) => {
-      sized(sprite, this.#frames.flowers, FLOWERS, place);
-      sprite.dissolve = 1;
-      this.#blooms.push({...place, sprite});
-    });
-    const lanternChunks = chunksOf(LanternSprite, this.#lanternLook, lanterns, (sprite, place) => {
-      sized(sprite, this.#frames.lanterns, LANTERNS, place);
-      sprite.dissolve = 1;
-      sprite.setEmission(...LANTERN_GLOW);
-      this.#blooms.push({...place, sprite});
-    });
-    this.#blooming = [...flowerChunks, ...lanternChunks];
-    this.#group.add(...this.#grass, ...this.#blooming);
-    this.#growing = true;
-    this.#counts = {grass: grass.length, flowers: flowers.length, lanterns: lanterns.length};
-  }
-
-  #uproot(): void {
-    for (const chunk of [...this.#grass, ...this.#blooming]) {
-      chunk.removeFromParent();
-      chunk.dispose();
-    }
-    this.#grass = [];
-    this.#blooming = [];
-    this.#blooms = [];
-  }
-
-  /** Releases what the undergrowth built; the atlas and its texture stay the caller's. */
   dispose(): void {
-    this.#uproot();
-    this.#group.removeFromParent();
-    for (const look of this.#looks) look.dispose();
+    const layers = Object.values(this.#layers);
+    for (const {squares} of layers) squares.dispose();
+    for (const {tiles} of layers) tiles.dispose();
+    this.#map.dispose();
+    for (const {field} of layers) field.dispose();
   }
 }

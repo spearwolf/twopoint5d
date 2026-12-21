@@ -116,6 +116,8 @@ import {description, title} from './_gale-wood.json';
     Display,
     type ImpostorSheet,
     OnDisplayRenderFrame,
+    OnFieldChange,
+    PlantingBudget,
     Stage2D,
     StageRenderer,
     TextureStore,
@@ -135,10 +137,10 @@ import {description, title} from './_gale-wood.json';
   import {Folk} from '~demos/gale-wood/Folk';
   import {Forest, HAZE} from '~demos/gale-wood/Forest';
   import {Leaves} from '~demos/gale-wood/Leaves';
-  import {plantForest, plantUndergrowth, TREE_NAMES, type TreePlace} from '~demos/gale-wood/plant';
+  import {TREE_NAMES} from '~demos/gale-wood/places';
+  import {NearTrunks, SOLID, trunkOf} from '~demos/gale-wood/trunks';
   import {Undergrowth} from '~demos/gale-wood/Undergrowth';
   import {windAt} from '~demos/gale-wood/wind';
-  import {meshDistance} from '~demos/palm-grove/nearPalms';
   import assetsUrl from '~demos/utils/assetsUrl';
   import {onDemoInit} from '~demos/utils/demoInit';
   import {DemoParts} from '~demos/utils/demoParts';
@@ -146,12 +148,6 @@ import {description, title} from './_gale-wood.json';
   import {getDemoUi} from '~demos/utils/demoUi';
   import {getFullscreenCanvas} from '~demos/utils/fullscreenCanvas';
 
-  /** how many trees the wood has */
-  const TREES = 6000;
-  /** the least distance between two trees */
-  const MIN_DISTANCE = 4.5;
-  /** the open ground the camera starts in */
-  const CLEARING = {x: 0, z: 0, r: 12};
   /** the golden hour: the sun low, from the south-west of the clearing */
   const SUN_ELEVATION = MathUtils.degToRad(14);
   const SUN_AZIMUTH = MathUtils.degToRad(-35);
@@ -160,17 +156,14 @@ import {description, title} from './_gale-wood.json';
   /** the sheets of the trees: 12 × 12 views of 128 texels */
   const VIEWS = 12;
   const CELL_SIZE = 128;
-  /** a texel of a sheet may cover this many device pixels before the model takes over */
-  const ZOOM = 1.5;
+  /** the milliseconds of a frame the wood is planted in behind the status line, and once it stands */
+  const LOAD_MS = 12;
+  const RUN_MS = 3;
   /** how often the line of numbers is written, in seconds */
   const REPORT_EVERY = 0.25;
   const SEED = 20261218;
   /** the folk at 1.6 times the size their frames are painted for, so that a peek reads from a few metres */
   const FOLK_SCALE = 1.6;
-  /** the undergrowth fills the disc of this radius around the clearing; beyond, the haze takes it */
-  const UNDERGROWTH_RADIUS = 120;
-  /** one seed for every planting of the undergrowth, so that the grass stays as it was where no new trunk stands */
-  const UNDERGROWTH_SEED = 20261219;
 
   const preview = deferPreview();
   const canvas = getFullscreenCanvas();
@@ -292,17 +285,19 @@ import {description, title} from './_gale-wood.json';
         sheets.push(sheet);
       }
 
-      const forest = parts.keep(new Forest(stage.scene, {trees: treeNodes, ground, sky}));
-      forest.setSun(SUN_ELEVATION, SUN_AZIMUTH);
+      // one budget for the trees and the three kinds of plant: fast while the status line hides the first fill
+      const budget = new PlantingBudget(LOAD_MS);
       let seed = SEED;
-      const placesOf = (seed: number) => plantForest({count: TREES, minDistance: MIN_DISTANCE, clearings: [CLEARING], seed});
-      forest.plant(placesOf(seed), sheets);
-      const undergrowthOf = (trees: readonly TreePlace[]) =>
-        plantUndergrowth({trees, radius: UNDERGROWTH_RADIUS, seed: UNDERGROWTH_SEED});
-      const undergrowth = parts.keep(new Undergrowth(stage.scene, {atlas, texture: plants}, undergrowthOf(forest.places)));
+      const forest = parts.keep(new Forest(stage.scene, {trees: treeNodes, sheets, ground, sky, budget, seed}));
+      forest.setSun(SUN_ELEVATION, SUN_AZIMUTH);
+      const undergrowth = parts.keep(new Undergrowth(stage.scene, {atlas, texture: plants, budget, trees: forest.scatter}));
       undergrowth.setSun(forest.towardsSun);
-      // the undergrowth is planted anew when the forest is: when a replant has dissolved the old trees out
-      let plantedUnder = forest.places;
+      // the trunks near the camera, gathered anew when trees are planted or freed, not when they only dissolve
+      const speciesTrunks = new Map(TREE_NAMES.map((name, i) => [name, trunkOf(treeNodes[i]!)]));
+      const trunks = new NearTrunks(forest.field, speciesTrunks, SOLID);
+      on(forest.field, OnFieldChange, ({planted, freed}) => {
+        if (planted.length > 0 || freed.length > 0) trunks.noteChange();
+      });
       const folk = parts.keep(
         new Folk(stage.scene, {atlas: folkFrames, texture: folkTexture}, renderer, stage, {scale: FOLK_SCALE}),
       );
@@ -310,7 +305,12 @@ import {description, title} from './_gale-wood.json';
 
       const settings = {
         wind: WIND,
-        replant: () => forest.replant(placesOf(++seed)),
+        // every layer dissolves out from the camera and the new one in: the plants follow the new trees
+        replant: () => {
+          const from = {x: cameras.view.position.x, z: cameras.view.position.z};
+          forest.replant(++seed, from);
+          undergrowth.replant(forest.scatter, from);
+        },
       };
 
       // --- the panel ---------------------------------------------------------------------------------
@@ -380,12 +380,13 @@ import {description, title} from './_gale-wood.json';
         {signal: listeners.signal},
       );
 
-      const reach = () => meshDistance({radius: 1, cellSize: CELL_SIZE, fov: camera.fov, height: canvas.height, zoom: ZOOM});
-
       // --- the line of numbers -----------------------------------------------------------------------
       let callsBefore = 0;
       let trianglesBefore = 0;
       let reportedAt = Number.NEGATIVE_INFINITY;
+      // the frames drawn until the wood first stands, and whether it has: the picture of the card shows it grown in
+      let frames = 0;
+      let stood = false;
 
       on(display, OnDisplayRenderFrame, Priority.High, ({now, deltaTime}) => {
         cameras.update(deltaTime);
@@ -396,14 +397,20 @@ import {description, title} from './_gale-wood.json';
         const wind = windAt(settings.wind);
         // no sway where the visitor asked for less motion
         if (reduceMotion) wind.treeAmplitude = wind.grassAmplitude = 0;
-        forest.update(view.position, reach(), now, wind);
-        if (forest.places !== plantedUnder) {
-          plantedUnder = forest.places;
-          undergrowth.replant(undergrowthOf(plantedUnder));
-        }
-        undergrowth.update(wind, now, forest);
-        folk.update(view, now, forest);
+        forest.follow(view);
+        undergrowth.follow(view);
+        budget.update(deltaTime);
+        forest.update(view, renderer, now, wind);
+        undergrowth.update(now, wind);
+        trunks.update(view.position);
+        folk.update(view, now, trunks);
         leaves?.update(view.position, wind, deltaTime, view);
+        // two frames at least, so that the maps have handed their squares in: a budget without one counts as settled
+        if (!stood && ++frames >= 2 && budget.settled) {
+          stood = true;
+          budget.ms = RUN_MS;
+          preview.ready(display);
+        }
         callsBefore = renderer.info.render.drawCalls;
         trianglesBefore = renderer.info.render.triangles;
       });
@@ -414,7 +421,7 @@ import {description, title} from './_gale-wood.json';
         reportedAt = now;
         const {drawCalls, triangles} = renderer.info.render;
         const {grass, flowers, lanterns} = undergrowth.counts;
-        numbers.textContent = `${forest.places.length} trees · ${forest.meshCount} as models · ${grass} grass · ${flowers + lanterns} flowers · ${drawCalls - callsBefore} draws · ${((triangles - trianglesBefore) / 1000).toFixed(0)} k triangles`;
+        numbers.textContent = `${forest.count} trees · ${forest.meshCount} as models · ${grass} grass · ${flowers + lanterns} flowers · ${drawCalls - callsBefore} draws · ${((triangles - trianglesBefore) / 1000).toFixed(0)} k triangles`;
       });
 
       Object.assign(window, {
@@ -423,7 +430,8 @@ import {description, title} from './_gale-wood.json';
         stage,
         forest,
         undergrowth,
-        undergrowthOf,
+        budget,
+        trunks,
         folk,
         camera,
         cameras,
@@ -431,13 +439,6 @@ import {description, title} from './_gale-wood.json';
         settings,
         leavesAlive: () => leaves?.alive,
       });
-      // the picture of the card shows the wood grown in
-      const settle = () => {
-        if (display.isDisposed) return;
-        if (forest.settled) preview.ready(display);
-        else display.nextFrame().then(settle, () => undefined);
-      };
-      settle();
     } catch (error) {
       if (display.isDisposed) return;
       failed = true;

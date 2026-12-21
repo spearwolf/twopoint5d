@@ -1,7 +1,7 @@
 import {CameraProjection, CameraRig, type CameraTrackKey, type Stage2D} from '@spearwolf/twopoint5d';
 import {MapControls} from 'three/addons/controls/MapControls.js';
 import {PointerLockControls} from 'three/addons/controls/PointerLockControls.js';
-import {type Camera, Euler, MathUtils, Matrix4, PerspectiveCamera, Quaternion, Vector3} from 'three/webgpu';
+import {Euler, MathUtils, Matrix4, PerspectiveCamera, Quaternion, Vector3} from 'three/webgpu';
 import {ignoredKey} from '~demos/utils/demoKeys';
 
 /** How the camera goes: the flight on its own, the map from above, on foot, or flying with WASD. */
@@ -218,9 +218,12 @@ export class Cameras {
     else if (mode === 'walk') this.#enterWalk();
   }
 
-  /** the camera the picture is seen through now: the rig's during the flight, else the source of the projection */
-  get view(): Camera {
-    return this.#rig?.camera ?? this.#camera;
+  /**
+   * the camera the picture is seen through now: the rig's during the flight, else the source of the
+   * projection. A perspective camera either way: the shots of the rig are perspective, and so is its camera
+   */
+  get view(): PerspectiveCamera {
+    return (this.#rig?.camera as PerspectiveCamera | undefined) ?? this.#camera;
   }
 
   /** whether the pointer is locked to look round */
