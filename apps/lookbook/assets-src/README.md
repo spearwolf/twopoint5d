@@ -26,8 +26,8 @@ the same bytes, and their sections say by how much.
 
 Requirements: Node (the repo's), `sharp` (a devDependency of the lookbook) to decode the
 committed raw images and to resize, and for `boomer-shooter-corridor`, `stage-masks` (its
-`matte-3d` and `portal`), `camera-rig-two-rooms`, `camera-rig-into-the-map`, `stage-art-machine`, `stage-art-depth`, `stage-art-layer-files`, `particles`, `pick-targets`, `emissive-maze` and `palm-grove` Blender on the PATH (tested with 5.2 LTS and 5.3 —
-`palm-grove` with 5.3 alone —, falls back to `/usr/bin/blender`), run headless with `-b --factory-startup`; for `stage-art-aseprite`,
+`matte-3d` and `portal`), `camera-rig-two-rooms`, `camera-rig-into-the-map`, `stage-art-machine`, `stage-art-depth`, `stage-art-layer-files`, `particles`, `pick-targets`, `emissive-maze`, `palm-grove`, `gale-wood` and `hacker-wood` Blender on the PATH (tested with 5.2 LTS and 5.3 —
+`palm-grove`, `gale-wood` and `hacker-wood` with 5.3 alone —, falls back to `/usr/bin/blender`), run headless with `-b --factory-startup`; for `stage-art-aseprite`,
 `stage-art-depth` and `landing` Aseprite — the binary `ASEPRITE` names, else `aseprite` on the PATH (tested with 1.3.17.2), run
 headless with `-b`. No
 network, no ComfyUI: images painted with ComfyUI are curated sources committed under
@@ -1476,6 +1476,94 @@ edge, so the two meet at −x. Above the painting, from about 50° up, the sky f
 its top rows, a lavender blue, and below the forest into a dark haze-blue, that of its bottom rows. The
 first row is the one colour of the zenith, the last that of the nadir. It is near-lossless WebP, as the
 ground is, because the lossy coder would open a seam at the border.
+
+## hacker-wood
+
+The wood of the demo `hacker-wood`, a neon night: four strange tree species, ink-dark with bone-white
+parts, planted as GPU instances in one file, from `hacker-wood/generate.mjs`, `blender_scene.py` and
+`trees.py`. **Blender** builds every shape from seeded `bpy` code and exports the file; nothing is
+painted, nothing rendered or baked, no texture: the colour of a tree is its vertex colour, and the light
+is the light function of the page, so a tree looks the same as a model and as an impostor. What glows in
+the demo lies outside the wood — the trees carry no emission.
+
+| file | what |
+| --- | --- |
+| `generate.mjs` | runs Blender, checks the file, writes it out |
+| `blender_scene.py` | the entry Blender runs: clears the scene, builds and plants the species, exports |
+| `trees.py` | the four species, the material `ink`, the lane and the planting |
+
+Blender writes `hacker-wood.glb` into `hacker-wood/.render-cache/` (ignored by git), and
+`--skip-render` reuses it. It comes out the same byte for byte on every run (compared over two runs with
+Blender 5.3.1): every random draw comes from `random.Random(20261221)` — the planting — or
+`random.Random(20261221 + k)`, one per species. The generator checks the nodes, the extension and the
+count of every species' instances, the mesh of each (one primitive of `ink` with `NORMAL` and `COLOR_0`,
+no second uv set, its foot at y = 0, its height and triangles in their bounds, at least 12 vertices in
+every eighth of its height, so `Glitch`'s eight bands slip on the model as on its impostor), that no image
+is in the file, every place of the planting rules below and the size of the file. It prints the measures
+of each species, from which the table below is written.
+
+| file | size | what |
+| --- | --- | --- |
+| `hacker-wood.glb` | about 0.5 MB, at most 1.5 MB | four nodes with `EXT_mesh_gpu_instancing` (in `extensionsUsed`, not required), one material, no texture |
+
+**The species.** Units are metres, y up. The top-level nodes are found by their names
+(`gltf.scene.getObjectByName()`). Each is an empty of Blender at the origin, unturned and unscaled, with
+no children: the exporter, with GPU Instances on, made it the holder of its mesh and of the instances,
+the copies' translation, rotation and scale. `GLTFLoader` builds each as one `InstancedMesh` of that name
+whose `count` is the number of copies. The mesh of a species stands at its own origin, its foot at y = 0;
+the box and the radius below are those of the mesh, unscaled:
+
+| node | copies (straight + tilted) | triangles | width × height × depth | bounding radius | least gap | lane clearance | what |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `maskwood` | 318 + 2 | 6459 | 8.9 × 10.2 × 7.2 | 6.40 | 7 | 5.0 | a fluted trunk that twists as it rises, six buttress roots, four limbs that reach out level and sagging, kink and bend up and end in scrolls, curling side twigs and hanging tendrils; between two roots, half sunk and leaning back against the trunk, a long bone-white mask, widest at the eyes, two slanted eye holes cut through it and six drip ridges running down from them |
+| `bulbtree` | 519 + 1 | 3572 | 3.7 × 7.2 × 3.3 | 4.18 | 4.5 | 2.4 | an S-leaning trunk whose five branches bend over into crooks, a pale egg-shaped bulb hanging from each, and the trunk itself ending in the highest crook with the largest bulb |
+| `lampstalks` | 698 + 2 | 2926 | 2.7 × 8.4 × 2.5 | 4.31 | 3.5 | 2.0 | four thin stalks, jointed like cane, out of one knot of roots, each capped by a tall pale bell, ink inside, with a scalloped hem whose points drip |
+| `paleferns` | 1400 + 0 | 1704 | 2.9 × 1.9 × 3.1 | 1.88 | 1.5 | 2.6 | a fan of eight pale fronds arching out, their leaflets as geometry (a front and a darker back 4 mm apart, no alpha cut), two of them still rolled up in fiddleheads |
+
+The bounding radius is that of `ImpostorSheet#radius`: the farthest vertex from the centre of the box.
+Below 3.3 m — the camera flies at 1.4 to 3.0 m — no species reaches farther from its axis than its lane
+clearance at the largest scale (1.2): the bulbtree 1.4 m, the lampstalks 1.1 m, the maskwood 3.7 m, the
+ferns 2.3 m at the low tips of their fronds.
+
+| material | sides | what |
+| --- | --- | --- |
+| `ink` | front | every tree: the vertex colour as the base colour, matt. Every part is closed or, as the leaflets and the bells, built of a front and a back, so nothing needs both sides |
+
+The vertex colours are sRGB `#15121c` ink with a violet `#2a1f3d` on the ridges of the fluted bark (less
+of it at the foot), `#e8e2d0` bone for the mask, the bulbs and the bells, `#9d9585` for the rim of the
+mask and the shaded hem of a bell, and `#cfd6c8` for the ferns, darker towards their crown. The walls of
+the eye holes and the inside of a bell are ink, so they read as holes.
+
+**The lane.** One closed curve that the generator and the page share; this section is its contract. On
+the ground plane of the page, three.js's (x, z):
+
+- `r(θ) = 24 + 9 sin 3θ` (15 to 33 m from the origin), the point `x = r cos θ`, `z = r sin θ`; the
+  camera's height on it `2.2 + 0.8 sin(2θ + 0.7)`, one round in 96 s;
+- `laneDistance(x, z)` is the ground distance to the closed polyline through the 720 points at
+  `θ_k = 2π k / 720`, k = 0 … 719, the last joined to the first: the least distance to any of its segments;
+- `CLEARING_RADIUS` = 14, `WOOD_RADIUS` = 170.
+
+**The planting.** Every copy stands on the ground (translation y = 0), inside `WOOD_RADIUS`, outside
+`CLEARING_RADIUS`, at least its species' lane clearance off the lane, and every two copies at least the
+mean of their species' least gaps apart. Its yaw is uniform, its scale uniform on its axes, 0.85 to 1.2.
+The disc thins out over its last 40 m (130 to 170 m, a smoothstep), and the species grow in groves: each
+has a value noise of 40 m cells, and a dart is kept with the chance `0.04 + 0.96 · smoothstep(0.3, 0.75,
+noise)`. The largest species are set out first. Set by hand before the darts: the five tilted copies, and
+eight `bulbtree`s and `lampstalks` that stand between their clearance and clearance + 1 m off the lane,
+so the flight brushes past them; with the darts' own, 16 copies brush the lane (the check asks for six).
+
+**The tilted copies.** Five copies lean, by the rule of `ImpostorField#plantFrom()`: their turned up axis
+leans from +y by more than 0.5°. A page plants them with `straighten: false`, so they stay as they are.
+Each stands 6 to 12 m off the lane, its top leaning across the line of sight from the lane and a little
+towards it, so the circling camera sees the lean:
+
+| species | lean | where |
+| --- | --- | --- |
+| `maskwood` | 11° | θ 0.52, 8 m inside the lane |
+| `maskwood` | 14° | θ 2.62, 9 m outside |
+| `bulbtree` | 9° | θ 4.70, 6.5 m inside |
+| `lampstalks` | 12° | θ 1.55, 7 m outside |
+| `lampstalks` | 16° | θ 3.70, 7.5 m outside |
 
 ## landing
 

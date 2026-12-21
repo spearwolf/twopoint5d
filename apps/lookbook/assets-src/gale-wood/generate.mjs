@@ -210,7 +210,7 @@ async function checkWorld(ground, sky) {
  * @param {string} name
  * @returns {{gltf: Gltf, bin: Buffer}}
  */
-function readGlb(glb, name) {
+export function readGlb(glb, name) {
   check(glb.readUInt32LE(0) === 0x46546c67, `${name} is a binary glTF`);
   check(glb.readUInt32LE(16) === 0x4e4f534a, `${name} starts with its JSON chunk`);
   const end = 20 + glb.readUInt32LE(12);
@@ -223,17 +223,18 @@ function readGlb(glb, name) {
 
 /**
  * Calls `visit` with each element of an accessor of floats of the given type (glTF writes `min` and
- * `max` for the positions alone, so the uv are read from the binary chunk).
+ * `max` for the positions alone, so the uv are read from the binary chunk). hacker-wood reads the
+ * instance rotations of its trees through it, as `VEC4`.
  * @param {Gltf} gltf
  * @param {Buffer} bin
  * @param {number} index
- * @param {'VEC2' | 'VEC3'} type
+ * @param {'VEC2' | 'VEC3' | 'VEC4'} type
  * @param {(element: number[]) => void} visit
  */
-function forEachFloat({accessors, bufferViews}, bin, index, type, visit) {
+export function forEachFloat({accessors, bufferViews}, bin, index, type, visit) {
   const accessor = accessors[index];
   check(accessor?.componentType === 5126 && accessor.type === type, `accessor ${index} holds float ${type}`);
-  const size = type === 'VEC2' ? 2 : 3;
+  const size = {VEC2: 2, VEC3: 3, VEC4: 4}[type];
   const view = bufferViews[accessor.bufferView];
   const [start, stride] = [(view.byteOffset ?? 0) + (accessor.byteOffset ?? 0), view.byteStride ?? size * 4];
   for (let i = 0; i < accessor.count; i++) {
