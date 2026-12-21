@@ -1584,7 +1584,9 @@ of it over the face and down the chest. The node `figure` is an empty at the ori
 (three.js's); its six children are plain meshes (no instancing), each placed at its pivot by a translation
 alone, no turn, no scale, so the page turns each part about its own origin from an identity rotation. The
 figure is 1.01 m high as it sits, 11 244 triangles in all (the check holds it to 1 to 1.15 m and 6 000 to
-14 000), its parts' points relative to their pivots; the box is that of the mesh. What moves each is
+14 000), its parts' points relative to their pivots; the box is that of the mesh. The check holds every
+pivot to the table within 1 mm, the box of the head around the neck it turns about, and the screen's uv
+to the corners and edges named below. What moves each is
 decision 14 of the plan, the page's work:
 
 | node | pivot (x, y, z) | width × height × depth | triangles | what | what moves it |
@@ -1593,8 +1595,8 @@ decision 14 of the plan, the page's work:
 | `figure_head` | (0, 0.72, 0), the neck | 0.36 × 0.44 × 0.37 | 3120 | the hood, its outside the hoodie's grey-violet, rolled over at the rim into a near-black inside, a cowl reaching down into the collar; a near-black head deep in it; 18 strands of blue hair falling out of the opening, dark at the roots | the head's turn towards the camera (yaw, about +y) and its pitch down to the laptop and up to the camera (about +x) |
 | `figure_hand_l` | (0.125, 0.29, 0.17), the left wrist | 0.09 × 0.06 × 0.11 | 236 | the hand on the keyboard: its back, the fingers curled down onto the keys, the thumb | the typing bob (up and down) |
 | `figure_hand_r` | (−0.125, 0.29, 0.17), the right wrist | 0.09 × 0.06 × 0.12 | 236 | the same, mirrored | the typing bob, alternating with the left |
-| `laptop` | (0, 0.225, 0.243), the middle of the base's underside | 0.33 × 0.23 × 0.29 | 88 | the base on the lap and the lid open by 105° (tilted 15° back from upright), its hinge at the far edge of the base, slate, chamfered | nothing |
-| `laptop_screen` | (0, 0.352, 0.383), the centre of the screen | 0.30 × 0.18 × 0.05 | 2 | one quad on the inside of the lid, facing the figure and 15° up, 0.30 × 0.185 m; uv (0, 0) at its bottom left as the figure sees it, u to the figure's right, v up the lid | nothing; the page draws the scrolling bars on it, and its centre is the place of the neon wash and of the pool of light on the floor |
+| `laptop` | (0, 0.225, 0.2425), the middle of the base's underside | 0.33 × 0.23 × 0.29 | 88 | the base on the lap and the lid open by 105° (tilted 15° back from upright), its hinge at the far edge of the base, slate, chamfered | nothing |
+| `laptop_screen` | (0, 0.3519, 0.3833), the centre of the screen | 0.30 × 0.18 × 0.05 | 2 | one quad on the inside of the lid, facing the figure and 15° up, 0.30 × 0.185 m; uv as in the file, glTF's convention: u = 0 along the figure's left edge, 1 along its right, v = 0 along the top edge of the screen, 1 along the bottom (by the hinge), so v runs down the lid | nothing; the page draws the scrolling bars on it, and its centre is the place of the neon wash and of the pool of light on the floor |
 
 The hoodie and the legs are two metaball families made into meshes, so where a trouser leg meets the
 hoodie the line stays crisp; every vertex takes the colour of the element that holds the most of it. The

@@ -350,7 +350,8 @@ def laptop():
 
 def screen_quad():
     """The screen: one quad on the inside of the lid, 1.5 cm in from its sides, uv 0 to 1 over it (u to the right
-    as the figure looks at it, v up), its origin its centre."""
+    as the figure looks at it, v up, in Blender; the glTF exporter flips v, so in the file v runs down the lid), its
+    origin its centre."""
     hinge, up, normal = lid_frame()
     width, height = BASE['width'] - 0.03, LID['length'] - 0.04
     centre = hinge + up * (0.02 + height / 2) + normal * 0.0008

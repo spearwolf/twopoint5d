@@ -44,6 +44,19 @@ const SCALE = [0.85, 1.2];
 
 /** The parts of the figure, decision 14 of the plan: the page moves each about its origin. */
 const PARTS = ['figure_body', 'figure_head', 'figure_hand_l', 'figure_hand_r', 'laptop', 'laptop_screen'];
+/**
+ * Where each part turns, the README's table of the parts: the seat, the neck, the wrists, the underside of the
+ * laptop's base and the centre of the screen (`figure.py` works it out from the hinge and the 105° lid).
+ * @type {Record<string, number[]>}
+ */
+const PIVOTS = {
+  figure_body: [0, 0.1, 0],
+  figure_head: [0, 0.72, 0],
+  figure_hand_l: [0.125, 0.29, 0.17],
+  figure_hand_r: [-0.125, 0.29, 0.17],
+  laptop: [0, 0.225, 0.2425],
+  laptop_screen: [0, 0.3519, 0.3833],
+};
 const SEATED_HEIGHT = [1, 1.15];
 const FIGURE_TRIANGLES = [6000, 14000];
 
@@ -208,15 +221,44 @@ function checkPlanting(copies) {
 }
 
 /**
+ * The uv of the screen as the page reads it, raw: 0 to 1 on both axes, v = 0 at the corners along its top edge
+ * (glTF's convention, the exporter flips Blender's v), u = 0 along the figure's left edge (+x), so u runs to the
+ * figure's right and v down the lid.
+ * @param {Parameters<typeof forEachFloat>[0]} raw
+ * @param {Buffer} bin
+ * @param {number} position
+ * @param {number} uv
+ */
+function checkScreenUv(raw, bin, position, uv) {
+  /** @type {number[][]} */
+  const points = [];
+  forEachFloat(raw, bin, position, 'VEC3', (p) => points.push(p));
+  let i = 0;
+  forEachFloat(raw, bin, uv, 'VEC2', ([u, v]) => {
+    const [x, y] = points[i++];
+    check(
+      [u, v].every((c) => c === 0 || c === 1),
+      `the screen's uv are its corners, 0 or 1, not (${u}, ${v})`,
+    );
+    check((v === 0) === y > 0, `v = 0 along the top edge of the screen, not (${u}, ${v}) at y ${y}`);
+    check((u === 0) === x > 0, `u = 0 along the figure's left edge of the screen, not (${u}, ${v}) at x ${x}`);
+  });
+  check(i === points.length && i === 4, `the screen is one quad of four corners, not ${i}`);
+}
+
+/**
  * The figure: an empty at the origin, unturned, with the six parts as its children, each a mesh of one
  * primitive with normals and vertex colours, placed at its pivot by a translation alone; `figure` the material
- * of every part but the screen, which alone has `screen` and a uv set; the screen within 1.2 m of the origin,
- * its centre 0.3 to 0.8 m high; the figure 1 to 1.15 m high as it sits, nothing below the floor, 6000 to 14 000
+ * of every part but the screen, which alone has `screen` and a uv set; every pivot that of `PIVOTS`, the
+ * head's box around its own; the screen within 1.2 m of the origin, its centre 0.3 to 0.8 m high, its uv 0 to 1
+ * over it, v = 0 along its top edge and u = 0 along the figure's left one (glTF's convention: v runs down); the figure 1 to 1.15 m high as it sits, nothing below the floor, 6000 to 14 000
  * triangles in all. Answers each part's measures for the README: its pivot, the triangles and the size of its
  * box.
  * @param {Gltf} gltf
+ * @param {Parameters<typeof forEachFloat>[0]} raw
+ * @param {Buffer} bin
  */
-function checkFigure(gltf) {
+function checkFigure(gltf, raw, bin) {
   const figure = gltf.nodes.find((n) => n.name === 'figure');
   check(figure !== undefined, `${GLB} has a node named figure`);
   check(
@@ -242,7 +284,17 @@ function checkFigure(gltf) {
     const want = screen ? 'screen' : 'figure';
     check(gltf.materials[material]?.name === want, `${name} is drawn with ${want}`);
     const pivot = node.translation ?? [0, 0, 0];
+    check(
+      pivot.every((v, k) => Math.abs(v - PIVOTS[name][k]) <= 1e-3),
+      `${name} turns about (${PIVOTS[name].join(', ')}), not (${pivot.join(', ')})`,
+    );
     const {min = [], max = []} = gltf.accessors[attributes.POSITION];
+    if (name === 'figure_head') {
+      check(
+        min.every((v, k) => v < 0 && max[k] > 0),
+        `the head's box lies around the neck it turns about, not from ${min.join(', ')} to ${max.join(', ')}`,
+      );
+    }
     const [low, high] = [min.map((v, k) => v + pivot[k]), max.map((v, k) => v + pivot[k])];
     top = Math.max(top, high[1]);
     bottom = Math.min(bottom, low[1]);
@@ -254,6 +306,7 @@ function checkFigure(gltf) {
       check(far <= 1.2, `the screen lies within 1.2 m of the origin, not ${far}`);
       // its centre, the origin of the quad, is the place of the screen's light on the page (decision 7)
       check(pivot[1] >= 0.3 && pivot[1] <= 0.8, `the screen's centre is 0.3 to 0.8 m high, not ${pivot[1]}`);
+      checkScreenUv(raw, bin, attributes.POSITION, attributes.TEXCOORD_0 ?? -1);
     }
   }
   check(top >= SEATED_HEIGHT[0] && top <= SEATED_HEIGHT[1], `the figure sits ${SEATED_HEIGHT.join(' to ')} m high, not ${top}`);
@@ -294,7 +347,7 @@ export async function generate(out, opts = {}) {
   }
   const brushing = checkPlanting(copies);
   console.log(`  ${brushing} copies brush the lane`);
-  const figure = checkFigure(gltf);
+  const figure = checkFigure(gltf, raw, bin);
   // the measures the README's table of the parts is written from
   for (const [name, {pivot, triangles, size}] of Object.entries(figure.parts)) {
     const at = pivot.map((v) => v.toFixed(3)).join(', ');
