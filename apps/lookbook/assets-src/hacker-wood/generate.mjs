@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {forEachFloat, readGlb} from '../gale-wood/generate.mjs';
 import {buildBitmapFont} from '../lib/bmfont.mjs';
-import {ASSETS_SRC, REPO_ROOT, check} from '../lib/output.mjs';
+import {ASSETS_SRC, check} from '../lib/output.mjs';
 import {TrueTypeFont} from '../lib/ttf.mjs';
 import {runBlender} from '../palm-grove/generate.mjs';
 
@@ -333,8 +333,8 @@ function checkFigure(gltf, raw, bin) {
  * The characters of the burst, decision 15 of the plan: printable ASCII of *Share Tech Mono*, rasterized
  * at four times 128 px/em and box-filtered down, white with the coverage as alpha. The face carries a name
  * of its own, the source's reserved name being 'Share'. Checks the chars, their place in the page, the
- * height of the M, the size of the page, that the edge of the M is anti-aliased, and that the built
- * library reads the JSON.
+ * height of the M, the size of the page and that the edge of the M is anti-aliased; `glyphs.spec.ts` of the
+ * page's modules has the library read the JSON.
  * @param {Output} out
  */
 async function glyphs(out) {
@@ -382,10 +382,6 @@ async function glyphs(out) {
   }
   check(soft * 5 >= edge, `at least a fifth of the edge pixels of the M are anti-aliased, ${soft} of ${edge}`);
   console.log(`  glyphs: ${sheet.width} × ${sheet.height}, the M ${m.width} × ${m.height}, ${soft} of ${edge} edge pixels soft`);
-  // what the page reads: the built library takes the JSON
-  const {BitmapFont} = await import(path.join(REPO_ROOT, 'packages/twopoint5d/dist/lib/text/BitmapFont.js'));
-  const [parsed] = BitmapFont.parse(built.json);
-  check(parsed.face === 'hacker-wood-glyphs', `BitmapFont.parse() reads the face, not ${parsed.face}`);
   out.png('glyphs.png', sheet);
   out.json('glyphs.json', built.json);
   out.copy('OFL.txt', path.join(FONT_DIR, 'OFL.txt'));

@@ -1628,7 +1628,7 @@ Load it with `linear` filtering, mipmaps and sRGB. The metrics, in pixels of the
 | 128 | 144 | 113 | 69 (monospaced, every char) | 57 × 91 at offset (6, 23) | 1024 × 512, glyphs 2 px apart |
 
 A frame is the char's rectangle in the page, `BitmapFont.parse()` of the built library reads it (checked by
-the generator, which needs the library built: `pnpm build:twopoint5d`); the frame of a char is found by its code point — `glyphs.json` has no kerning pairs. The
+`src/demos/hacker-wood/glyphs.spec.ts`); the frame of a char is found by its code point — `glyphs.json` has no kerning pairs. The
 generator checks the 94 chars, every glyph within the page, the `M` at least 70 px tall, the page at most
 1024 × 1024 and at least a fifth of the edge pixels of the `M` between 0 and 255 in alpha.
 
