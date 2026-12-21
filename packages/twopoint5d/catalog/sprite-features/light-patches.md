@@ -13,7 +13,7 @@ combinesWith:
   - id: feature-meshes
     why: "One `LightPatches` feature darkens a model of one's own and its sprite stand-in by the same patch where they stand."
   - id: impostor-field
-    why: "`LightPatches` listed once in `features` darkens the near models and the far impostors by the same patches."
+    why: "`LightPatches` listed once in `features` darkens the near models and the far impostors by the same patches: an impostor reads its patch at the surface it shows, so the hand-over keeps the patch."
   - id: sprite-field
     why: "A meadow of a `SpriteField` lies under drifting light: its ground reads `lightPatchesAt(positionWorld, field.uniforms!)` and follows every `setUniform()`."
   - id: ground-shadow-map
