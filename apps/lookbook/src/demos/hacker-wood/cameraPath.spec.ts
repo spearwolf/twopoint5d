@@ -1,6 +1,6 @@
 import {Vector3} from 'three';
 import {describe, expect, it} from 'vitest';
-import {CLEARING_RADIUS, laneDistance, PATH, pathAt} from './cameraPath';
+import {CLEARING_RADIUS, laneDistance, LOOK_AT, PATH, pathAt, poseAt} from './cameraPath';
 
 describe('cameraPath', () => {
   it('the path stays 15 to 33 m from the middle and 1.4 to 3.0 m high', () => {
@@ -41,5 +41,38 @@ describe('cameraPath', () => {
 
   it('the clearing and the rim', () => {
     expect(laneDistance(0, 0)).toBeGreaterThanOrEqual(CLEARING_RADIUS);
+  });
+
+  it('poseAt(0) stands at θ = 0.35', () => {
+    const pose = {position: new Vector3(), target: new Vector3()};
+    const expected = new Vector3();
+    poseAt(0, pose);
+    expect(pose.position.distanceTo(pathAt(0.35, expected))).toBeLessThan(1e-9);
+  });
+
+  it('the pose comes round after PATH.seconds', () => {
+    const a = {position: new Vector3(), target: new Vector3()};
+    const b = {position: new Vector3(), target: new Vector3()};
+    for (const seconds of [0, 10, 33.3, 90]) {
+      poseAt(seconds, a);
+      poseAt(seconds + PATH.seconds, b);
+      expect(a.position.distanceTo(b.position)).toBeLessThan(1e-9);
+    }
+  });
+
+  it('the camera never comes within 1.6 m of the line it flies', () => {
+    const pose = {position: new Vector3(), target: new Vector3()};
+    for (let k = 0; k < 200; k++) {
+      poseAt((PATH.seconds * k) / 200, pose);
+      // the lane is the one the wood keeps clear: the camera is on it (the polyline's chords cut the curve by a fraction of a millimetre), so no trunk stands closer than the clearance
+      expect(laneDistance(pose.position.x, pose.position.z)).toBeLessThan(0.01);
+    }
+  });
+
+  it("the target is the figure's head", () => {
+    const pose = {position: new Vector3(), target: new Vector3(1, 2, 3)};
+    poseAt(12, pose);
+    expect(pose.target.equals(LOOK_AT)).toBe(true);
+    expect(LOOK_AT.toArray()).toEqual([0, 0.95, 0]);
   });
 });

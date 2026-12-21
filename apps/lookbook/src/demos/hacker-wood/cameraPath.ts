@@ -1,4 +1,4 @@
-import type {Vector3} from 'three/webgpu';
+import {Vector3} from 'three/webgpu';
 
 /**
  * The camera lane, the contract of `## hacker-wood` in `assets-src/README.md` that the generator plants
@@ -17,6 +17,18 @@ export const WOOD_RADIUS = 170;
 export function pathAt(theta: number, out: Vector3): Vector3 {
   const r = PATH.radius + PATH.swing * Math.sin(PATH.lobes * theta);
   return out.set(r * Math.cos(theta), PATH.height + PATH.heightSwing * Math.sin(2 * theta + 0.7), r * Math.sin(theta));
+}
+
+/** what the camera looks at: the figure's head */
+export const LOOK_AT: Vector3 = new Vector3(0, 0.95, 0);
+
+/** where on the lane the flight starts, in radians */
+const START_THETA = 0.35;
+
+/** Writes the camera's pose `seconds` into the flight — `θ = 0.35 + 2π · seconds / PATH.seconds` — into `out`. */
+export function poseAt(seconds: number, out: {position: Vector3; target: Vector3}): void {
+  pathAt(START_THETA + (2 * Math.PI * seconds) / PATH.seconds, out.position);
+  out.target.copy(LOOK_AT);
 }
 
 // the corners of the polyline on the ground, x and z in turn

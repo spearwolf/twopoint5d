@@ -61,11 +61,12 @@ import {description, title} from './_hacker-wood.json';
     Stage2D,
     StageRenderer,
   } from '@spearwolf/twopoint5d';
+  import GUI from 'lil-gui';
   import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
   import {color, fog} from 'three/tsl';
   import {type BufferGeometry, type Material, Mesh, type Node, PerspectiveCamera, type Scene, Vector3} from 'three/webgpu';
-  import {pathAt} from '~demos/hacker-wood/cameraPath';
   import {Floor} from '~demos/hacker-wood/Floor';
+  import {HackerCamera} from '~demos/hacker-wood/HackerCamera';
   import {HAZE, HAZE_FACTOR} from '~demos/hacker-wood/hackerShade';
   import {Wood} from '~demos/hacker-wood/Wood';
   import assetsUrl from '~demos/utils/assetsUrl';
@@ -73,11 +74,8 @@ import {description, title} from './_hacker-wood.json';
   import {DemoParts} from '~demos/utils/demoParts';
   import {deferPreview} from '~demos/utils/demoPreview';
   import {getFullscreenCanvas} from '~demos/utils/fullscreenCanvas';
+  import {getDemoUi} from '~demos/utils/demoUi';
 
-  /** where the camera stands on the lane until it circles (Task 7 moves it) */
-  const START = 0.35;
-  /** what the camera looks at: the figure's head */
-  const HEAD = new Vector3(0, 0.95, 0);
   /** how often the line of numbers is written, in seconds */
   const REPORT_EVERY = 0.25;
 
@@ -89,8 +87,12 @@ import {description, title} from './_hacker-wood.json';
 
   // authored for 16:9; a narrow screen keeps the height of the frame and cuts its sides
   const camera = new PerspectiveCamera(55, 16 / 9, 0.1, 600);
-  pathAt(START, camera.position);
-  camera.lookAt(HEAD);
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  // under ?preview=1 the camera stands where the first shot is taken
+  const forPreview = new URLSearchParams(location.search).get('preview') === '1';
+  const hackerCamera = new HackerCamera({camera, canvas, reduceMotion: () => motion.matches, startSeconds: 0});
+  hackerCamera.circling = !forPreview;
+  display.onDispose(() => hackerCamera.dispose());
   const stage = new Stage2D(new CameraProjection(camera, {fit: 'cover'}));
   const stageRenderer = new StageRenderer(display).setClearColor(HAZE).add(stage);
   // only what emits blooms: the grid of the floor and the laptop's screen, never a tree
@@ -137,13 +139,20 @@ import {description, title} from './_hacker-wood.json';
       parts.keep(wood);
       parts.keep(new Floor(stage.scene, {lamp}));
 
+      // --- the panel ---------------------------------------------------------------------------------
+      const gui = new GUI({container: getDemoUi(), title: 'hacker-wood'});
+      parts.onDispose(() => gui.destroy());
+      if (matchMedia('(max-width: 640px)').matches) gui.close();
+      gui.add(hackerCamera, 'circling').name('circle');
+
       // --- the line of numbers -----------------------------------------------------------------------
       let callsBefore = 0;
       let trianglesBefore = 0;
       let reportedAt = Number.NEGATIVE_INFINITY;
       let stood = false;
 
-      on(display, OnDisplayRenderFrame, Priority.High, ({now}) => {
+      on(display, OnDisplayRenderFrame, Priority.High, ({now, deltaTime}) => {
+        hackerCamera.update(deltaTime);
         wood.update(camera, renderer, now);
         if (!stood) {
           stood = true;
@@ -162,7 +171,7 @@ import {description, title} from './_hacker-wood.json';
         numbers.textContent = `${wood.trees} trees · ${wood.models} as models · ${drawCalls - callsBefore} draws · ${((triangles - trianglesBefore) / 1000).toFixed(0)} k triangles`;
       });
 
-      Object.assign(window, {display, renderer, stage, camera, wood, forest: wood.field, gltf});
+      Object.assign(window, {display, renderer, stage, camera, hackerCamera, wood, forest: wood.field, gltf});
     } catch (error) {
       if (display.isDisposed) return;
       // biome-ignore lint/suspicious/noConsole: a failure names its cause in the devtools, beside the status line
