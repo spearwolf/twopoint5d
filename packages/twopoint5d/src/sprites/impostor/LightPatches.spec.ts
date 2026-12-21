@@ -53,12 +53,15 @@ const line = (scale = 30): [number, number][] =>
     .slice(0, 100)
     .map(([x], i) => [x!, i * (scale / 10) * 1.3]);
 
+// the integer hash is a graph of dozens of nodes, built and worked out sixteen times for each of the 10 000 points
+const LATTICE_TIMEOUT = 30_000;
+
 describe('lightPatchesAt()', () => {
-  test('answers 1 everywhere at lightPatchesShade 1', () => {
+  test('answers 1 everywhere at lightPatchesShade 1', {timeout: LATTICE_TIMEOUT}, () => {
     for (const [x, z] of lattice()) expect(light(x, 0, z, {lightPatchesShade: 1})).toBeCloseTo(1, 9);
   });
 
-  test('answers between lightPatchesShade and 1, and reaches both', () => {
+  test('answers between lightPatchesShade and 1, and reaches both', {timeout: LATTICE_TIMEOUT}, () => {
     const values = lattice().map(([x, z]) => light(x, 0, z));
     for (const value of values) {
       expect(value).toBeGreaterThanOrEqual(0.65 - 1e-9);
@@ -132,12 +135,12 @@ describe('lightPatchesAt()', () => {
   test('answers fixed values for fixed inputs', () => {
     // pins the formula as the CPU evaluator works it out in double precision, not the picture a GPU draws
     const rows: [number, number, number, number][] = [
-      [17.5, -9, 0, 0.9871199609265472],
-      [60, 0, 10, 0.7106434956267429],
-      [62, 3, 10, 0.6994503377794122],
-      [58, 2, 8, 0.6790173728687431],
-      [3, 4, 0, 1],
-      [-22, 61, 3.5, 0.65],
+      [17.5, -9, 0, 0.6688304933145617],
+      [60, 0, 10, 0.6571298963971324],
+      [62, 3, 10, 0.9163666792230816],
+      [58, 2, 8, 0.840787523354278],
+      [3, 4, 0, 0.65],
+      [-22, 61, 3.5, 1],
     ];
     for (const [x, z, time, expected] of rows) expect(light(x, 0, z, {time})).toBeCloseTo(expected, 12);
   });

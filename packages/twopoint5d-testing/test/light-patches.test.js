@@ -32,6 +32,7 @@ import {
   keep,
   makeColorTexture,
   makeContainer,
+  readsTopDown,
   renderToPixels,
   rgbAt,
   spawnInstance,
@@ -244,6 +245,40 @@ describe('light patches — a sprite, a model and a plain plane darken alike', f
     ])) {
       const pixels = await render(object);
       expect(countNear(pixels, white, 2), `the white pixels of the ${form}, at ${white}`).to.equal(PIXELS);
+    }
+  });
+
+  it('draws the same patches on every browser and backend', async function () {
+    // The grey of the plain plane, rows counted from the top of the picture, at fixed pixels under the default uniforms: shade, light and the
+    // blends between. The integer hash has no browser or GPU of its own, so one table holds for all;
+    // each channel is held to ±1.
+    /** @type {[number, number, number][]} */
+    const pinned = [
+      [8, 8, 166],
+      [40, 8, 197],
+      [56, 8, 250],
+      [72, 8, 254],
+      [24, 24, 166],
+      [72, 24, 249],
+      [8, 56, 172],
+      [40, 56, 241],
+      [56, 56, 235],
+      [72, 56, 168],
+      [88, 56, 203],
+      [104, 56, 209],
+      [56, 72, 184],
+      [56, 120, 191],
+      [88, 120, 243],
+      [120, 120, 255],
+    ];
+    const {plane} = makeForms();
+    const pixels = await render(plane);
+
+    const topDown = await readsTopDown(renderer, target);
+    for (const [x, y, grey] of pinned) {
+      // y counts from the top of the picture, whichever row order the backend read it back in
+      const rgb = rgbAt(pixels, TARGET_SIZE, x, topDown ? y : TARGET_SIZE - 1 - y);
+      expect(isNearColor(rgb, [grey, grey, grey], 1), `the pixel (${x}, ${y}), grey ${grey}, read ${rgb}`).to.equal(true);
     }
   });
 });

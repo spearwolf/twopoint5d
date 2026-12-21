@@ -176,6 +176,8 @@ interface EvaluableNode {
   readonly value?: number | {toArray(): number[]};
   readonly components?: string;
   readonly op?: string;
+  /** The type of a constant or a join, as three names it: `uint`, `vec3`. */
+  readonly nodeType?: string | null;
   readonly method?: string;
   readonly aNode?: Node;
   readonly bNode?: Node;
@@ -219,6 +221,28 @@ const texelOf = ({image: {data, width, height}}: DataTexture, [u, v]: number[]):
 const isMatrixTimesVector = (a: EvaluatedValue, b: EvaluatedValue): boolean =>
   typeof a !== 'number' && typeof b !== 'number' && a.length === 16 && b.length === 4;
 
+// a uint adds and multiplies modulo 2³²; the doubles of the evaluation would round a product of two of them
+const UNSIGNED_OPERATORS: Readonly<Record<string, (x: number, y: number) => number>> = {
+  '+': (x, y) => (x + y) >>> 0,
+  '*': (x, y) => Math.imul(x, y) >>> 0,
+};
+
+// whether the node holds uints: a constant, a join or a conversion of that type, or a part or an operation of one;
+// remembered per node, since a hash reuses its parts many times over
+const unsignedNodes = new WeakMap<object, boolean>();
+const isUnsigned = (node: EvaluableNode): boolean => {
+  let unsigned = unsignedNodes.get(node);
+  if (unsigned === undefined) {
+    const of = (child: Node | undefined) => isUnsigned(child as unknown as EvaluableNode);
+    unsigned =
+      /^u(int|vec)/.test(node.convertTo ?? node.nodeType ?? '') ||
+      (node.isSplitNode === true && of(node.node)) ||
+      (node.isOperatorNode === true && (of(node.aNode) || of(node.bNode)));
+    unsignedNodes.set(node, unsigned);
+  }
+  return unsigned;
+};
+
 const OPERATORS: Readonly<Record<string, (x: number, y: number) => number>> = {
   '+': (x, y) => x + y,
   '-': (x, y) => x - y,
@@ -228,6 +252,9 @@ const OPERATORS: Readonly<Record<string, (x: number, y: number) => number>> = {
   '<': (x, y) => (x < y ? 1 : 0),
   '==': (x, y) => (x === y ? 1 : 0),
   '&&': (x, y) => (x !== 0 && y !== 0 ? 1 : 0),
+  // on a uint: the bit operators work on 32 bits
+  '^': (x, y) => (x ^ y) >>> 0,
+  '>>': (x, y) => x >>> y,
   // floored, x − y · floor(x / y): the formula of three's tsl_mod_float on WGSL and of GLSL's mod()
   '%': (x, y) => x - y * Math.floor(x / y),
 };
@@ -236,7 +263,10 @@ const OPERATORS: Readonly<Record<string, (x: number, y: number) => number>> = {
 // to float hands the value on
 const CONVERSIONS: Readonly<Record<string, (x: number) => number>> = {
   int: Math.trunc,
+  ivec3: Math.trunc,
   uint: (x) => Math.max(0, Math.trunc(x)),
+  // the bits of an int kept, as WGSL's u32(i32) and GLSL's uint(int) do
+  uvec3: (x) => Math.trunc(x) >>> 0,
   float: (x) => x,
 };
 
@@ -252,7 +282,7 @@ const roundHalfToEven = (x: number): number => {
  * a mat4 uniform times a vec4 and a column of one, `%`, `<`, `==`, `&&`, `select()`, swizzles,
  * vectors joined from parts, varyings, the conversions to int, uint and float, `dot`, `cross`, `length`,
  * `normalize`, `max`, `min`, `clamp`, `step`, `abs`, `round`, `floor`, `fract`, `log2`, `sqrt`,
- * `mix`, `negate`, `sin` and `cos` — what the frame, local, mesh, uv and color stages and the placements
+ * `mix`, `negate`, `sin` and `cos`, and on a uint the bit operators `^` and `>>` and `+` and `*` modulo 2³² — what the frame, local, mesh, uv and color stages and the placements
  * are built from. `round` takes a half to the even neighbour, as WGSL
  * does; `%` is floored, as three's WGSL and GLSL's `mod()` are; a conversion to int or uint cuts
  * towards zero, and one to uint takes a negative value to 0. `materialOpacity` reads the `opacity`
@@ -319,7 +349,7 @@ function evaluateUncached(
         ),
       );
     }
-    return zip(a, b, OPERATORS[node.op!]!);
+    return zip(a, b, (isUnsigned(node) && UNSIGNED_OPERATORS[node.op!]) || OPERATORS[node.op!]!);
   }
   if (node.isArrayElementNode) return columnOf(evaluate(node.node!), evaluate(node.indexNode!) as number);
   // three marks a ConvertNode by its type alone, as it does a JoinNode

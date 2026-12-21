@@ -1411,7 +1411,8 @@ export function frame(seconds: number) {
   drop those fragments, whether the material is transparent or not. The edge colour shows only while
   `dissolve` is above 0, so a whole object carries no rim.
 - Value noise lies mostly between about 0.15 and 0.85, so the cut starts a little after `dissolve` 0 and
-  ends before 1; the two ends themselves are exact, whole at 0 and gone at 1.
+  ends before 1; the two ends themselves are exact, whole at 0 and gone at 1. The noise is built on an
+  integer hash, so the cut is the same on every browser and device.
 - It acts in `ColorOrder.Dissolve` (400), after `Fade` and `Flash` and before the passes, so a
   shadow follows what is left.
 
@@ -1517,9 +1518,8 @@ export function frame(seconds: number) {
   the same on both forms, as `waveHeight` (see "Uniforms in three reaches"). Under a camera high above the
   horizon the quad of an impostor leans towards it, and its bands lie a little closer to the centre than the
   model's.
-- The same `time` and instance give the same bands and blocks on one browser and device, but another
-  arrangement across browsers or devices (`sin` of large arguments is not specified to the bit); a sprite and
-  a model agree on one engine.
+- The same `time` and instance give the same bands and blocks on every browser and device, and a sprite and
+  a model agree.
 - There is no true channel offset: a stage of a feature reads no neighbouring pixel, so the fringes are
   coloured bands, not shifted channels.
 
@@ -1595,8 +1595,7 @@ export function frame(seconds: number) {
   standing in one patch darken alike; an impostor darkens by the patch at its quad. Near a patch edge —
   a few units wide at the default scale — that can differ from its model's by up to the full shade,
   visible as a step at the hand-over on large objects. The arrangement of the patches is the same on
-  every frame of one browser but not across browsers or devices (`sin` of large arguments is not
-  specified to the bit), so don't compose a still scene around a particular patch.
+  every browser and device, so a still scene can be composed around a particular patch.
 - In an `ImpostorField`, list it in `features`, which puts it on the impostor and on the model; in
   `spriteFeatures` it would darken the impostor alone. In a field that a `GroundShadowMap` reads it darkens
   the trees and the ground but stays out of the shadow map, as it changes no shadow.

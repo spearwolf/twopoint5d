@@ -24,7 +24,7 @@ variants:
 
 `Dissolve` cuts a sprite or a model through a 3D noise: `dissolve` runs from 0, whole, to 1, gone, and the
 fragments under the noise value are dropped, a band of `dissolveEdge` above the cut glowing in
-`dissolveEdgeColor`. No texture: the noise is worked out in the shader from the base position.
+`dissolveEdgeColor`. No texture: the noise is worked out in the shader from the base position, the same on every browser and device.
 
 ## Good for
 
