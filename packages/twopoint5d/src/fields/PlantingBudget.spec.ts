@@ -102,6 +102,26 @@ describe('PlantingBudget', () => {
     field.dispose();
   });
 
+  test('an update() called from an init plants the other factories once, and the frames after go on', () => {
+    const field = new SpriteField(Kind, {chunkSize: 10, extent: 1});
+    const budget = new PlantingBudget(10);
+    const places = (col: number) => [{x: 10 * col + 5, y: 0, z: 5}];
+    let nested = 0;
+    const first = new FieldSquares(field, places, {budget, init: () => nested++ === 0 && budget.update(0)});
+    const second = new FieldSquares(field, places, {budget});
+    const third = new FieldSquares(field, places, {budget});
+    for (const squares of [first, second, third]) squares.createTile(new Map2DTileCoords(0, 0, new AABB2(0, 0, 10, 10)));
+
+    budget.update(1 / 60);
+    expect(nested).toBe(1);
+    expect(field.chunks[0]!.spritePool!.usedCount).toBe(3);
+
+    second.createTile(new Map2DTileCoords(1, 0, new AABB2(10, 0, 10, 10)));
+    budget.update(1 / 60);
+    expect(field.chunks.reduce((sum, chunk) => sum + chunk.spritePool!.usedCount, 0)).toBe(4);
+    field.dispose();
+  });
+
   test('update() names no square in the message of several failures', () => {
     const field = new SpriteField(Kind, {chunkSize: 10, extent: 1});
     const squares = new FieldSquares(field, () => {

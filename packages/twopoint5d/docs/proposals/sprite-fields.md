@@ -154,9 +154,13 @@ Where the build of phases A, B, C and D left the first draft, each stated now in
     share it by `seconds`, then plants. A factory without `budget` builds its own of 3 ms. The dissolves and
     `destroyTile()`'s free are outside the budget (§3.5).
 42. **Nearest first:** a factory plants the pending square whose middle lies nearest to the middle of the
-    bounding box of all squares it holds, planted and pending, found by a linear scan. A started `Scatter` job
-    keeps its turn until its square is planted, so a factory holds at most one job grid. A factory with nothing
-    pending ends its share of the frame at once, without a scan over the squares held (§3.5).
+    bounding box of all squares it holds, planted and pending, found by a linear scan. Under a
+    `RectangularVisibilityArea` around the camera that middle is the camera's square; under
+    `CameraBasedVisibility` the squares held reach towards the horizon and it lies out in the view, so the
+    planting starts there, and a replant, whose `from` defaults to the same middle, passes `from` set to the
+    camera (decision 51). A started `Scatter` job keeps its turn until its square is planted, so a factory holds
+    at most one job grid. A factory with nothing pending ends its share of the frame at once, without a scan over
+    the squares held (§3.5).
 43. **A step** is one call of the places function, one `ScatterJob#step(deadline)` or one plant of a square;
     `performance.now() < deadline` is checked before each, so no frame passes its budget by more than one step —
     one grid row for a `Scatter`. Places worked out when the deadline has passed wait for the next frame's plant
@@ -176,13 +180,14 @@ Where the build of phases A, B, C and D left the first draft, each stated now in
 48. **Places of an `ImpostorField` carry `species`**, every place of a square checked before any is planted; they
     are planted species by species in the order the species first appear, `init` called in the order of the
     places. The refusal lists the species through the internal `ImpostorFieldInternals.speciesNames()` (§3.5).
-49. **`{scatter, species?}`:** `species`, a list of names, keeps the places of those species, so one undergrowth's
-    grass and lanterns go to two fields (§8 plants three: trees, grass and lanterns). Each factory works its own job, so two fields of one
-    scatter work its squares twice. The constructor takes places through three overloads — a function,
-    `{scatter, species?}` and the union `FieldSquaresPlaces` — and `replant()` takes the union. After a replant
-    `init` is handed the place of whichever source planted the square, so a `{scatter}` factory replanted with a
-    function hands plain places; the type of `init`'s place under the `{scatter}` overload still says
-    `ScatterPlace`, a known gap documented in TSDoc and guide (§3.5, §2.10).
+49. **`{scatter, species?}`:** `species`, a list of names, keeps the places of those species, so one
+    undergrowth's grass and lanterns go to two fields (§8 plants three: trees, grass and lanterns). Each factory
+    works its own job, so two fields of one scatter work its squares twice. The constructor takes places through
+    three overloads — a function, `{scatter, species?}` and the union `FieldSquaresPlaces` — and `replant()`
+    takes the union. A factory built from `{scatter}` is replanted from a `{scatter}` only: the `{scatter}`
+    overload types `init`'s place as `ScatterPlace`, which a function's places are not, so `replant()` refuses a
+    function there with a `TypeError` before anything changes. A factory built from a function may be replanted
+    from either, since a `ScatterPlace` is a place (§3.5, §2.10).
 50. **`growIn` is self-contained:** with `growIn`, the factory writes `dissolve = 1` on each new handle before
     `init` and runs it linearly to 0 over `growIn` seconds, overwriting what `init` wrote to `dissolve`; the
     frame that plants leaves 1. A page that sets `growIn` and forgets the 1 would see nothing grow in, one that

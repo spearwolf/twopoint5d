@@ -48,6 +48,12 @@ export class PlantingBudget {
   // the work of each factory, in the order it joined, and the one that goes first in the next frame
   readonly #works: PlantingWork[] = [];
   #first = 0;
+  // the copy of #works a frame loops over, its first #frameCount entries, refilled each frame so that
+  // update() allocates nothing: its length stays, since setting it to 0 would drop the backing store,
+  // and its entries are cleared after the frame, so it holds no factory between frames
+  readonly #frameWorks: (PlantingWork | undefined)[] = [];
+  // how many entries of #frameWorks a running update() loops over, 0 between frames
+  #frameCount = 0;
 
   static {
     PlantingBudgetInternals.join = (budget, work) => {
@@ -89,17 +95,33 @@ export class PlantingBudget {
   update(seconds: number): void {
     assertFiniteAtLeast(seconds, UPDATE, 'seconds', 0);
     if (this.#works.length === 0) return;
-    // a copy: an init or an onFree may dispose a factory, which leaves the list in the middle of the loop
-    const works = this.#works.slice();
+    // a copy: an init or an onFree may dispose a factory, which leaves the list in the middle of the loop;
+    // an update() called from inside a running one takes a copy of its own, the frame's being in use
+    const count = this.#works.length;
+    const nested = this.#frameCount > 0;
+    const works = nested ? this.#works.slice() : this.#frameWorks;
+    if (!nested) {
+      for (let i = 0; i < count; i++) works[i] = this.#works[i];
+      this.#frameCount = count;
+    }
     let errors: unknown[] | undefined;
-    for (const work of works) if (this.#works.includes(work)) errors = work.advance(seconds, errors);
-    const count = works.length;
-    const deadline = performance.now() + this.ms;
-    const first = this.#first;
-    this.#first = (first + 1) % count;
-    for (let i = 0; i < count; i++) {
-      const work = works[(first + i) % count]!;
-      if (this.#works.includes(work)) errors = work.plant(deadline, errors);
+    try {
+      for (let i = 0; i < count; i++) {
+        const work = works[i]!;
+        if (this.#works.includes(work)) errors = work.advance(seconds, errors);
+      }
+      const deadline = performance.now() + this.ms;
+      const first = this.#first;
+      this.#first = (first + 1) % count;
+      for (let i = 0; i < count; i++) {
+        const work = works[(first + i) % count]!;
+        if (this.#works.includes(work)) errors = work.plant(deadline, errors);
+      }
+    } finally {
+      if (!nested) {
+        for (let i = 0; i < count; i++) works[i] = undefined;
+        this.#frameCount = 0;
+      }
     }
     if (errors !== undefined) throwCollected(errors, `${UPDATE}: more than one step of the frame failed`);
   }

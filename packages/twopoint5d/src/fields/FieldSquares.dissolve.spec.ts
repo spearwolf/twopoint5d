@@ -620,4 +620,25 @@ describe('FieldSquares growing in and replanting', () => {
     expectRefusal(() => squares.replant(shiftedOf, {seconds: 1}), Error, `${REPLANT}: the squares are disposed`);
     field.dispose();
   });
+
+  test('a factory built from {scatter} refuses a replant from a function, leaving its places planted', () => {
+    const field = makeField();
+    const meadow = new Scatter({seed: 9, density: {scale: 30}, spacing: [1, 2], species: {grass: 1}});
+    const squares = new FieldSquares(field, {scatter: meadow}, {budget: roomy()});
+    squares.createTile(tile(0, 0));
+    squares.budget.update(0.5);
+    const before = standing(field);
+    // the field holds its places as 32-bit floats: the count is compared now, the places after the refusal
+    expect(before).toHaveLength(meadow.placesOfSquare(0, 0, 10).length);
+    expect(before.length).toBeGreaterThan(0);
+
+    expectRefusal(
+      () => squares.replant(shiftedOf, {seconds: 1}),
+      TypeError,
+      'FieldSquares#replant(): a FieldSquares built from {scatter} is replanted from a {scatter}, got [Function: shiftedOf]',
+    );
+    for (let frame = 0; frame < 4; frame++) squares.budget.update(0.5);
+    expect(standing(field)).toEqual(before);
+    field.dispose();
+  });
 });

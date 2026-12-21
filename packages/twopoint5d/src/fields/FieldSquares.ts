@@ -74,7 +74,12 @@ export interface FieldSquaresReplantOptions {
    * swaps at once.
    */
   readonly seconds: number;
-  /** The point the old field dissolves out from, in the local space of the field; the middle of the squares held without it. */
+  /**
+   * The point the old field dissolves out from, in the local space of the field; the middle of the
+   * squares held without it, which is the camera's square under a `RectangularVisibilityArea` around
+   * the camera but a point out in the view under `CameraBasedVisibility`, which passes the camera's
+   * `x` and `z` here.
+   */
   readonly from?: {readonly x: number; readonly z: number};
 }
 
@@ -144,6 +149,9 @@ function placesSourceOf(places: unknown, where: string): PlacesSource {
  * `SpriteField` or an `ImpostorField` and frees the objects of the squares the map takes back. A
  * square handed in is planted later, by the {@link budget}, nearest first and in steps, within the
  * milliseconds of a frame; `createTile()` only takes note of it, and never answers `noTileCapacity`.
+ * Nearest is nearest to the middle of the squares held: under a `RectangularVisibilityArea` around
+ * the camera the camera's own square, under `CameraBasedVisibility` a point out in the view, since the
+ * squares held reach towards the horizon — so a {@link replant} there passes `from` set to the camera.
  *
  * Once per frame, in this order: `map.update()`, `budget.update(delta)`, then the fields' `update()`.
  *
@@ -151,8 +159,11 @@ function placesSourceOf(places: unknown, where: string): PlacesSource {
  *   and `xOffset` and `yOffset` 0, so that a cell of the map is a square of the field. The sizes are
  *   checked with every square handed in; the offsets do not show in the tiles and are not checked.
  * - **The field stays where you put it.** The factory puts nothing into the node of its renderer, and
- *   the places are in the local space of the field. Set the map's `centerX` and `centerY` to the
- *   camera's `x` and `z` in that space.
+ *   the places are in the local space of the field. Under a `RectangularVisibilityArea`, set the map's
+ *   `centerX` and `centerY` to the camera's `x` and `z` in that space: the rectangle is laid out around
+ *   them. Under `CameraBasedVisibility` with `lookAtCenter = false`, its default, leave them at 0: the
+ *   camera's own position already drives the squares handed in, and feeding it in scrolls the ground
+ *   with the camera.
  * - **It frees only what it planted**: objects planted into the field outside the map are left alone,
  *   and an object goes with the square it was planted for, wherever it was moved since.
  *
@@ -173,6 +184,9 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
   readonly #init: ((handle: Handle, place: Place) => void) | undefined;
   readonly #onFree: ((handle: Handle) => void) | undefined;
   readonly #impostors: boolean;
+  // whether the constructor was handed {scatter}: its init is typed for a ScatterPlace, so a replant takes
+  // a {scatter} too
+  readonly #fromScatter: boolean;
   readonly #growIn: number | undefined;
   // whether the field's kind lists Dissolve
   readonly #dissolves: boolean;
@@ -244,6 +258,7 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
     }
 
     this.#source = source;
+    this.#fromScatter = source.scatter !== undefined;
     this.#growIn = growIn;
     this.#init = init as ((handle: Handle, place: Place) => void) | undefined;
     this.#onFree = onFree as ((handle: Handle) => void) | undefined;
@@ -314,19 +329,23 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
    * over `seconds / 2`. Squares not planted yet, a started `Scatter` job and squares whose places
    * failed are planted from `places`. Objects already dissolving out for an earlier replant keep their
    * run; the newest places win. On a kind without `Dissolve`, and with `seconds` 0, every square is
-   * freed at once. `init` is handed the place of whichever source planted the square: a factory built
-   * from `{scatter}` and replanted with a function hands it the function's places, which carry no
-   * `yaw`, `scale`, `species` or `age` unless the function answers them.
+   * freed at once. A factory built from `{scatter}` is replanted from a `{scatter}`, since its `init`
+   * is handed a `ScatterPlace`; one built from a function may be replanted from either.
    *
-   * @throws an `Error` once disposed; a `TypeError` for `places` the constructor refuses and for
-   *   options that are no object or a `from` that is none; a `RangeError` for `seconds` that are no
-   *   finite number of 0 or more and a `from.x` or `from.z` that is not finite. Nothing changes then.
-   *   What `onFree` throws while squares are freed at once, once every one is freed; several as an
-   *   `AggregateError`
+   * @throws an `Error` once disposed; a `TypeError` for `places` the constructor refuses, for a
+   *   function handed to a factory built from `{scatter}`, and for options that are no object or a
+   *   `from` that is none; a `RangeError` for `seconds` that are no finite number of 0 or more and a
+   *   `from.x` or `from.z` that is not finite. Nothing changes then. What `onFree` throws while squares
+   *   are freed at once, once every one is freed; several as an `AggregateError`
    */
   replant(places: FieldSquaresPlaces<Field>, options: FieldSquaresReplantOptions): void {
     if (this.#disposed) throw new Error(`${REPLANT}: the squares are disposed`);
     const source = placesSourceOf(places, REPLANT);
+    if (this.#fromScatter && source.scatter === undefined) {
+      throw new TypeError(
+        `${REPLANT}: a FieldSquares built from {scatter} is replanted from a {scatter}, got ${describeValue(places)}`,
+      );
+    }
     if (!isRecord(options as unknown)) {
       throw new TypeError(`${REPLANT}: options must be an object {seconds, from?}, got ${describeValue(options)}`);
     }

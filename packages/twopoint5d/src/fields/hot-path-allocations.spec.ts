@@ -26,7 +26,9 @@ import {measureSettledBytes} from '../testing/measureSettledBytes.js';
 import type {VertexObjectDescription} from '../vertex-objects/types.js';
 import {VertexObjectPool} from '../vertex-objects/VertexObjectPool.js';
 import {createHandleClass, type HandleHost} from './fieldHandle.js';
+import {FieldSquares} from './FieldSquares.js';
 import {ImpostorField} from './ImpostorField.js';
+import {PlantingBudget} from './PlantingBudget.js';
 import {SpriteField} from './SpriteField.js';
 
 // a call that allocates anything costs 16 B at least; the allocation-free paths of the sprites
@@ -217,6 +219,25 @@ describe('ImpostorField on the hot path', () => {
     const bytesPerCall = bytesPerRound / CALLS;
 
     expect(bytesPerCall, `${bytesPerCall.toFixed(2)} bytes per call`).toBeLessThan(BYTES_PER_CALL_LIMIT);
+    field.dispose();
+  });
+});
+
+describe('PlantingBudget on the hot path', () => {
+  test('update() of a budget whose factories have nothing pending allocates nothing', async () => {
+    const Kind = defineSprite({base: QuadBase, features: [InstancePosition, BillboardPlacement, QuadSize]});
+    const field = new SpriteField(Kind, {chunkSize: 100, extent: 2});
+    const budget = new PlantingBudget();
+    const squares = [0, 1].map(() => new FieldSquares(field, () => [], {budget}));
+
+    // a whole number of seconds: a fraction worked out here would be boxed by the round
+    const bytesPerRound = await measureSettledBytes(() => {
+      for (let i = 0; i < CALLS; i++) budget.update(0);
+    });
+    const bytesPerCall = bytesPerRound / CALLS;
+
+    expect(bytesPerCall, `${bytesPerCall.toFixed(2)} bytes per call`).toBeLessThan(BYTES_PER_CALL_LIMIT);
+    for (const factory of squares) factory.dispose();
     field.dispose();
   });
 });

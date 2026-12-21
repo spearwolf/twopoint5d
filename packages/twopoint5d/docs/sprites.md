@@ -4726,8 +4726,12 @@ display.onRenderFrame(({renderer, deltaTime}) => {
   refuses a tile of another size; the offsets do not show in the tiles, and nothing checks them.
 - **The field stays where you put it.** The factory puts nothing into the node of its renderer, so the
   map draws nothing of its own and need not be in the scene. The places are in the local space of the
-  field, and the map's `centerX` and `centerY` are the camera's `x` and `z` in that space — for a field
-  at the origin of the scene, the camera's position.
+  field. Under a `RectangularVisibilityArea`, the map's `centerX` and `centerY` are the camera's `x` and
+  `z` in that space — for a field at the origin of the scene, the camera's position —, since the
+  rectangle is laid out around them. Under `CameraBasedVisibility` with `lookAtCenter = false`, its
+  default, leave them at 0: the camera's own position already drives which squares are handed in, and
+  the camera fed into `centerX` and `centerY` would scroll the ground with the camera, on top of its own
+  motion.
 - **A rectangle around the camera.** With a `RectangularVisibilityArea` the field stands all around the
   camera, and turning it plants nothing: the chunks out of view are culled as always. The squares at the
   camera are planted first, those at the rim last, so a rectangle a square or two larger than the reach
@@ -4760,7 +4764,9 @@ fields' `update()`.
   between factories.
 - **Nearest first.** A factory plants the pending square whose middle lies nearest to the middle of all
   the squares it holds — under a rectangle around the camera, the camera's own square, then the ring
-  around it, and so on outwards.
+  around it, and so on outwards. Under `CameraBasedVisibility` the squares held reach from the camera
+  towards the horizon, so their middle, and the start of the planting, lies out in the view; a
+  `replant()` there passes `from` set to the camera, since its default is the same middle.
 - **One budget for several maps.** Factories handed the same `PlantingBudget` share its milliseconds,
   whichever map they serve, and take turns going first, one further each frame, so the forest does not
   starve the grass. A factory handed no budget works under one of its own of 3 ms, `squares.budget`,
@@ -4786,6 +4792,7 @@ declare const treeOptions: ScatterOptions;
 declare const grassOptions: ScatterOptions;
 
 const forest = new ImpostorField({features: [Dissolve], chunkSize: 100, nearLimit: 150});
+// addSpecies() and the maps as in "An endless forest around the camera"
 const woods = new Scatter(treeOptions);
 
 // each new tree dissolves in over 1.5 seconds, each new tuft over 1
@@ -4816,11 +4823,11 @@ button.addEventListener('click', () => {
   constructor's. Each object dissolves from where its `dissolve` stands to 1 over half of `seconds`,
   after a delay of up to the other half by its distance from `from` — a point in the local space of the
   field, by default the middle of the squares held, which under a rectangle around the camera is the
-  camera's square —, so the old field dissolves outwards from it. A square whose last object is gone is
-  freed, `onFree` first, and planted anew from the new places under the budget, dissolving in over
-  `growIn`, or over half of `seconds` without it. `init` is handed the place of whichever source
-  planted the square: squares of a factory built from `{scatter}` and replanted with a function hand it
-  plain places, without `yaw`, `scale`, `species` or `age` unless your function answers them.
+  camera's square; under `CameraBasedVisibility` pass the camera —, so the old field dissolves outwards
+  from it. A square whose last object is gone is freed, `onFree` first, and planted anew from the new
+  places under the budget, dissolving in over `growIn`, or over half of `seconds` without it. A factory
+  built from `{scatter}` is replanted from a `{scatter}`, since its `init` is handed a `ScatterPlace`,
+  and refuses a function; one built from a function may be replanted from either.
 - **At once without `Dissolve`.** On a kind without `Dissolve`, and with `seconds` 0, `replant()` frees
   every square at once, and the budget plants the new places from its next `update()` on.
 - **Nothing old is planted after a replant.** Squares not planted yet and a started `Scatter` job are
@@ -4841,7 +4848,7 @@ button.addEventListener('click', () => {
 | option | | default |
 | --- | --- | --- |
 | `field` | a `SpriteField` or an `ImpostorField`; it stays yours | — |
-| `places` | `(col, row) => places`: the places of the square from `col · chunkSize` to `(col + 1) · chunkSize` on X and from `row · chunkSize` on Z, in the local space of the field; a place of an `ImpostorField` names its `species`. Or `{scatter, species?}`: the places of a `Scatter` worked in steps, `species` a list of names that keeps the places of those species, and `init` handed the `ScatterPlace` | — |
+| `places` | `(col, row) => places`: the places of the square from `col · chunkSize` to `(col + 1) · chunkSize` on X and from `row · chunkSize` to `(row + 1) · chunkSize` on Z, in the local space of the field; a place of an `ImpostorField` names its `species`. Or `{scatter, species?}`: the places of a `Scatter` worked in steps, `species` a list of names that keeps the places of those species, and `init` handed the `ScatterPlace` | — |
 | `budget` | the `PlantingBudget` shared with other factories | one of its own of 3 ms |
 | `init` | `(handle, place) => void`, called with each object planted and its place, in the order of the places of its square | — |
 | `onFree` | `(handle) => void`, called with each object before it is freed, while its handle is alive | — |
@@ -4851,7 +4858,7 @@ button.addEventListener('click', () => {
 
 | option | | default |
 | --- | --- | --- |
-| `places` | the new places, in the forms of the constructor's | — |
+| `places` | the new places, in the forms of the constructor's; a `{scatter}` where the constructor was handed one | — |
 | `seconds` | the seconds of the swap: each object dissolves out over half of them, after a delay of up to the other half by its distance from `from`; 0 swaps at once | — |
 | `from` | `{x, z}`, the point the old field dissolves out from, in the local space of the field | the middle of the squares held |
 
@@ -4873,7 +4880,7 @@ What is refused, and when:
 | `PlantingBudget#update()` | a place of an `ImpostorField` that names no species | `TypeError` |
 | `PlantingBudget#update()` | a place of a species the field has not, listing those it has | `Error` |
 | `PlantingBudget#update()` | what `places`, a step of the `Scatter`, the field's `plant()` and `init` throw, in their words | as thrown |
-| `replant()` | `places` the constructor refuses, options that are no object, a `from` that is no object; nothing changes | `TypeError` |
+| `replant()` | `places` the constructor refuses, a function for a factory built from `{scatter}`, options that are no object, a `from` that is no object; nothing changes | `TypeError` |
 | `replant()` | `seconds` that are no finite number of 0 or more, a `from.x` or `from.z` that is not finite; nothing changes | `RangeError` |
 | `replant()` | a call after `dispose()` | `Error` |
 | `PlantingBudget#update()` | what `onFree` throws for a square freed after its replant, once the frame's other work is done | as thrown |
@@ -4886,9 +4893,9 @@ planted.
 
 `dispose()` frees every object the factory planted, `onFree` first, drops the squares not planted yet
 and the dissolves running, and leaves its budget; the field and the budget stay yours. Afterwards
-`createTile()` answers `undefined`, `destroyTile()`, `update()` and a second `dispose()` do nothing,
-and `replant()` throws. A field disposed under its squares plants nothing more, and its handles are
-dead, which the free and the dissolves pass over.
+`createTile()` answers `undefined`, `destroyTile()`, `updateTile()`, `update()` and a second
+`dispose()` do nothing, and `replant()` throws. A field disposed under its squares plants nothing more,
+and its handles are dead, which the free and the dissolves pass over.
 `PlantingBudget` holds nothing to release and has no `dispose()`.
 
 ## Shadows on the ground: `GroundShadowMap`
