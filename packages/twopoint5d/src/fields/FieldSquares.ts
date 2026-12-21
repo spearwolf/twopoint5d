@@ -94,6 +94,8 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
   readonly #squares = new Set<Square>();
   // the square whose places are worked out and wait for their plant: it keeps its turn
   #current: Square | undefined;
+  // how many of the squares held are still pending: a frame with none ends without a scan
+  #pending = 0;
   readonly #work: PlantingWork;
   #disposed = false;
 
@@ -156,6 +158,7 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
     }
     const square: Square = {col: tileCoords.x, row: tileCoords.y, state: 'pending', places: undefined, handles: []};
     this.#squares.add(square);
+    this.#pending++;
     return square;
   }
 
@@ -172,6 +175,7 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
   destroyTile(tile: object): void {
     const square = tile as Square;
     if (!this.#squares.delete(square)) return;
+    if (square.state === 'pending') this.#pending--;
     if (this.#current === square) this.#current = undefined;
     const errors = this.#free(square, undefined);
     if (errors !== undefined) throwCollected(errors, `${DESTROY}: more than one onFree threw`);
@@ -200,6 +204,7 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
     let errors: unknown[] | undefined;
     for (const square of this.#squares) errors = this.#free(square, errors);
     this.#squares.clear();
+    this.#pending = 0;
     this.#current = undefined;
     if (errors !== undefined) throwCollected(errors, `${DISPOSE}: more than one onFree threw`);
   }
@@ -212,7 +217,7 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
 
   // the work of a frame: one step at a time — the places of a square, or its plant — until the deadline
   #plant(deadline: number, errors: unknown[] | undefined): unknown[] | undefined {
-    while (!this.#disposed && !this.#fieldDisposed() && performance.now() < deadline) {
+    while (this.#pending > 0 && !this.#disposed && !this.#fieldDisposed() && performance.now() < deadline) {
       const square = this.#current ?? this.#nearestPending();
       if (square === undefined) break;
       if (square.places === undefined) {
@@ -269,6 +274,7 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
       this.#current = square;
     } catch (error) {
       square.state = 'failed';
+      this.#pending--;
       (errors ??= []).push(error);
     }
     return errors;
@@ -304,14 +310,18 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
       handles = this.#impostors ? this.#plantImpostors(places) : (this.field as SpriteField<object>).plant(places);
     } catch (error) {
       square.state = 'failed';
+      this.#pending--;
       (errors ??= []).push(error);
       return errors;
     }
     square.state = 'planted';
+    this.#pending--;
     square.handles = handles;
     const init = this.#init;
     if (init !== undefined) {
       for (let i = 0; i < handles.length; i++) {
+        // an init that freed the square, the factory or the field leaves the others dead
+        if (!handles[i]!.alive) continue;
         try {
           init(handles[i]!, places[i]!);
         } catch (error) {

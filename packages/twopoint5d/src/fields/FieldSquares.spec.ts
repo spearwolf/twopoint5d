@@ -709,4 +709,20 @@ describe('FieldSquares', () => {
     field.dispose();
     forest.dispose();
   });
+
+  test('an init that frees a handle of its square leaves the dead handle without init', () => {
+    const field = makeField();
+    const inited: number[] = [];
+    const squares = new FieldSquares(field, placesOf, {
+      init: (_handle, place) => {
+        inited.push(place.x + 100 * place.z);
+        if (inited.length === 1) field.forEachWithin(7.5, 2.5, 0.1, (other) => field.freeInstance(other));
+      },
+    });
+    squares.createTile(tile(0, 0));
+    squares.budget.update(1 / 60);
+    // the second place (7.5, 2.5) was freed by the first init
+    expect(inited).toEqual([2.5 + 250, 2.5 + 750, 7.5 + 750]);
+    field.dispose();
+  });
 });

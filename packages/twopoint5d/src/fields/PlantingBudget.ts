@@ -82,18 +82,18 @@ export class PlantingBudget {
    */
   update(seconds: number): void {
     assertFiniteAtLeast(seconds, UPDATE, 'seconds', 0);
-    const works = this.#works;
+    if (this.#works.length === 0) return;
+    // a copy: an init may dispose a factory, which leaves the list in the middle of the loop
+    const works = this.#works.slice();
     const count = works.length;
-    if (count === 0) return;
     const deadline = performance.now() + this.ms;
     const first = this.#first;
     this.#first = (first + 1) % count;
     let errors: unknown[] | undefined;
     for (let i = 0; i < count; i++) {
-      // an init that disposes a factory takes its work out of the list in the middle of the loop
-      const work = works[(first + i) % count];
-      if (work !== undefined) errors = work.plant(deadline, errors);
+      const work = works[(first + i) % count]!;
+      if (this.#works.includes(work)) errors = work.plant(deadline, errors);
     }
-    if (errors !== undefined) throwCollected(errors, `${UPDATE}: more than one square failed`);
+    if (errors !== undefined) throwCollected(errors, `${UPDATE}: more than one step of the frame failed`);
   }
 }

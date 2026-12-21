@@ -71,4 +71,32 @@ describe('PlantingBudget', () => {
     expect(field.chunks).toHaveLength(1);
     field.dispose();
   });
+
+  test('a factory disposed by an init before the current position does not make the last one miss the frame', () => {
+    const field = new SpriteField(Kind, {chunkSize: 10, extent: 1});
+    const budget = new PlantingBudget(10);
+    const places = () => [{x: 5, y: 0, z: 5}];
+    const first: FieldSquares<typeof field> = new FieldSquares(field, places, {budget, init: () => first.dispose()});
+    const second = new FieldSquares(field, places, {budget});
+    const third = new FieldSquares(field, places, {budget});
+    for (const squares of [first, second, third]) squares.createTile(new Map2DTileCoords(0, 0, new AABB2(0, 0, 10, 10)));
+
+    budget.update(1 / 60);
+    // the first one's square was freed with it; the second and the third are planted
+    expect(field.chunks[0]!.spritePool!.usedCount).toBe(2);
+    field.dispose();
+  });
+
+  test('update() names no square in the message of several failures', () => {
+    const field = new SpriteField(Kind, {chunkSize: 10, extent: 1});
+    const squares = new FieldSquares(field, () => {
+      throw new Error('boom');
+    });
+    squares.createTile(new Map2DTileCoords(0, 0, new AABB2(0, 0, 10, 10)));
+    squares.createTile(new Map2DTileCoords(1, 0, new AABB2(10, 0, 10, 10)));
+    const error = errorOf(() => squares.budget.update(1 / 60));
+    expect(error).toBeInstanceOf(AggregateError);
+    expect(error.message).toBe('PlantingBudget#update(): more than one step of the frame failed');
+    field.dispose();
+  });
 });
