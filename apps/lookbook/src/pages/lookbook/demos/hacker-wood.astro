@@ -8,6 +8,7 @@ import {description, title} from './_hacker-wood.json';
     <p class="status fixed" data-status role="status">growing the wood …</p>
     <div class="hud fixed bottom-4 left-4">
       <p class="numbers" data-numbers aria-live="off"></p>
+      <p class="help">drag: look around · click: a tree</p>
     </div>
   </demo-ui>
 </Layout>
@@ -39,6 +40,10 @@ import {description, title} from './_hacker-wood.json';
     display: none;
   }
   .hud {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.3rem;
     max-width: calc(100vw - 2rem);
     pointer-events: none;
   }
@@ -64,14 +69,26 @@ import {description, title} from './_hacker-wood.json';
   import GUI from 'lil-gui';
   import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
   import {color, fog} from 'three/tsl';
-  import {type BufferGeometry, type Material, Mesh, type Node, PerspectiveCamera, type Scene, type Vector3} from 'three/webgpu';
+  import {
+    type BufferGeometry,
+    type Material,
+    Mesh,
+    type Node,
+    PerspectiveCamera,
+    Raycaster,
+    type Scene,
+    Vector2,
+    type Vector3,
+  } from 'three/webgpu';
   import {BurstClock, flightAt} from '~demos/hacker-wood/burst';
   import {Bursts} from '~demos/hacker-wood/Bursts';
   import {Figure} from '~demos/hacker-wood/Figure';
   import {Floor} from '~demos/hacker-wood/Floor';
+  import {freeSpotInView, woodScatter} from '~demos/hacker-wood/freeSpot';
+  import {GlitchAway} from '~demos/hacker-wood/glitchAway';
   import {HackerCamera} from '~demos/hacker-wood/HackerCamera';
   import {HAZE, HAZE_FACTOR} from '~demos/hacker-wood/hackerShade';
-  import {Wood} from '~demos/hacker-wood/Wood';
+  import {type Tree, Wood} from '~demos/hacker-wood/Wood';
   import assetsUrl from '~demos/utils/assetsUrl';
   import {onDemoInit} from '~demos/utils/demoInit';
   import {DemoParts} from '~demos/utils/demoParts';
@@ -172,6 +189,37 @@ import {description, title} from './_hacker-wood.json';
       );
       gui.add(hackerCamera, 'circling').name('circle');
 
+      // --- a click glitches the tree under the pointer away and in again at a free spot in view ------------
+      // through the camera the stage draws with: the source's lens is fitted to the canvas, so the pixel under
+      // the pointer is the drawn camera's. A click glitches under reduced motion too: it is the visitor's own
+      const glitch = new GlitchAway<Tree>();
+      const spots = woodScatter();
+      const raycaster = new Raycaster();
+      const pointer = new Vector2();
+      // the seconds of the last frame, the clock a click starts its run by
+      let frameNow = 0;
+      const listeners = new AbortController();
+      parts.onDispose(() => listeners.abort());
+      canvas.addEventListener(
+        'click',
+        (event) => {
+          const view = stage.camera;
+          if (hackerCamera.isDrag(event) || view === undefined) return;
+          const {left, top, width, height} = canvas.getBoundingClientRect();
+          pointer.set(((event.clientX - left) / width) * 2 - 1, -((event.clientY - top) / height) * 2 + 1);
+          raycaster.setFromCamera(pointer, view);
+          const hit = wood.field.pick(raycaster.ray);
+          if (hit !== undefined) glitch.start(hit.handle, frameNow);
+        },
+        {signal: listeners.signal},
+      );
+      const placeFor = (tree: Tree) => {
+        const view = stage.camera;
+        return view instanceof PerspectiveCamera
+          ? freeSpotInView({scatter: spots, field: wood, camera: view, from: tree})
+          : undefined;
+      };
+
       // --- the line of numbers -----------------------------------------------------------------------
       let callsBefore = 0;
       let trianglesBefore = 0;
@@ -191,6 +239,8 @@ import {description, title} from './_hacker-wood.json';
         fireAsked = false;
         figure.update(now, deltaTime, camera, onFire);
         bursts.update(now, camera);
+        frameNow = now;
+        glitch.update(now, placeFor);
         wood.update(camera, renderer, now);
         if (!stood) {
           stood = true;
@@ -210,7 +260,19 @@ import {description, title} from './_hacker-wood.json';
         numbers.textContent = `${wood.trees} trees · ${wood.models} as models · ${drawCalls - callsBefore} draws · ${((triangles - trianglesBefore) / 1000).toFixed(0)} k triangles`;
       });
 
-      Object.assign(window, {display, renderer, stage, camera, hackerCamera, figure, wood, forest: wood.field, bursts, gltf});
+      Object.assign(window, {
+        display,
+        renderer,
+        stage,
+        camera,
+        hackerCamera,
+        figure,
+        wood,
+        forest: wood.field,
+        bursts,
+        glitch,
+        gltf,
+      });
     } catch (error) {
       if (display.isDisposed) return;
       // biome-ignore lint/suspicious/noConsole: a failure names its cause in the devtools, beside the status line

@@ -1,8 +1,16 @@
-import {type Display, Glitch, ImpostorField, impostorLight} from '@spearwolf/twopoint5d';
+import {
+  type Display,
+  Glitch,
+  ImpostorField,
+  type ImpostorFieldApiOf,
+  type ImpostorFieldHandle,
+  impostorLight,
+} from '@spearwolf/twopoint5d';
 import type {GLTF} from 'three/addons/loaders/GLTFLoader.js';
 import {
   type Camera,
   InstancedMesh,
+  Matrix4,
   type MeshBasicNodeMaterial,
   type Object3D,
   type Vector3,
@@ -23,6 +31,9 @@ const BAKE = {views: 12, cellSize: 128} as const;
 const SHADOW_COLOR = [0.002, 0, 0.006, 0.6] as const;
 
 type WoodField = ImpostorField<typeof FEATURES>;
+
+/** a tree of the wood: the handle of an object of its field */
+export type Tree = ImpostorFieldHandle<ImpostorFieldApiOf<typeof FEATURES>>;
 
 /**
  * The wood of the page: one `ImpostorField` planted out of `hacker-wood.glb`, one `plantFrom()` per species.
@@ -69,6 +80,8 @@ export class Wood {
       lit.dispose();
     };
     let trees = 0;
+    const tilted: {x: number; z: number}[] = [];
+    const matrix = new Matrix4();
     try {
       for (const name of SPECIES) {
         // a nextFrame() rejects on dispose
@@ -83,7 +96,19 @@ export class Wood {
         // the bands of the glitch cover the tree up to its top, on both forms
         const height = node.geometry.boundingBox!.max.y;
         trees += node.count;
-        await field.plantFrom(renderer, node, {straighten: false, materials: lit, bake: BAKE});
+        node.updateWorldMatrix(true, false);
+        const feet = Array.from({length: node.count}, (_, i) => {
+          const {elements} = node.getMatrixAt(i, matrix).premultiply(node.matrixWorld);
+          return {x: elements[12]!, z: elements[14]!};
+        });
+        const handles = await field.plantFrom(renderer, node, {straighten: false, materials: lit, bake: BAKE});
+        // the handles come in the order of the copies, the tilted ones left out: a copy no handle stands at is tilted
+        let next = 0;
+        for (const foot of feet) {
+          const handle = handles[next];
+          if (handle !== undefined && Math.abs(handle.x - foot.x) < 1e-3 && Math.abs(handle.z - foot.z) < 1e-3) next++;
+          else tilted.push(foot);
+        }
         if (display.isDisposed) {
           release();
           return undefined;
@@ -94,18 +119,30 @@ export class Wood {
       release();
       throw error;
     }
-    return new Wood(field, lit, trees);
+    return new Wood(field, lit, trees, tilted);
   }
 
   readonly field: WoodField;
   /** every tree that stands, the tilted copies included */
   readonly trees: number;
   readonly #lit: MeshBasicNodeMaterial;
+  /** the feet of the tilted copies, which stand outside the field's handles */
+  readonly #tilted: readonly {x: number; z: number}[];
 
-  private constructor(field: WoodField, lit: MeshBasicNodeMaterial, trees: number) {
+  private constructor(field: WoodField, lit: MeshBasicNodeMaterial, trees: number, tilted: readonly {x: number; z: number}[]) {
     this.field = field;
     this.#lit = lit;
     this.trees = trees;
+    this.#tilted = tilted;
+  }
+
+  /**
+   * Calls `callback` with every tree whose foot lies within `radius` of (`x`, `z`): the field's, as its
+   * `forEachWithin()` finds them, and the tilted copies, which it does not know — a free spot is free of both.
+   */
+  forEachWithin(x: number, z: number, radius: number, callback: (tree: object) => void): void {
+    this.field.forEachWithin(x, z, radius, callback);
+    for (const foot of this.#tilted) if (Math.hypot(foot.x - x, foot.z - z) <= radius) callback(foot);
   }
 
   /** how many trees are drawn as models now; reads the field, so for a report, not for every frame */

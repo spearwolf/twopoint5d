@@ -30,6 +30,8 @@ export default defineConfig({
         'src/demos/hacker-wood/burst.ts',
         'src/demos/hacker-wood/cameraPath.ts',
         'src/demos/hacker-wood/figurePose.ts',
+        'src/demos/hacker-wood/freeSpot.ts',
+        'src/demos/hacker-wood/glitchAway.ts',
         'src/demos/palm-grove/diagnostics.ts',
         'src/demos/palm-grove/nearPalms.ts',
         'src/demos/palm-grove/scatter.ts',
