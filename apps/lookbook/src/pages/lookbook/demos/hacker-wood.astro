@@ -1,0 +1,176 @@
+---
+import Layout from '~layouts/VanillaDemo.astro';
+import {description, title} from './_hacker-wood.json';
+---
+
+<Layout title={title} description={description} fullscreenCanvas>
+  <demo-ui>
+    <p class="status fixed" data-status role="status">growing the wood …</p>
+    <div class="hud fixed bottom-4 left-4">
+      <p class="numbers" data-numbers aria-live="off"></p>
+    </div>
+  </demo-ui>
+</Layout>
+
+<style>
+  body {
+    background: #1b1233;
+    color: #e8e2d0;
+  }
+  canvas {
+    touch-action: none;
+  }
+  .status,
+  .hud p {
+    font-family: monospace;
+    padding: 0.3em 0.6em;
+    color: #e8e2d0;
+    background: rgba(11 7 20 / 72%);
+    border-radius: 4px;
+    pointer-events: none;
+  }
+  .status {
+    font-size: 95%;
+    top: calc(var(--demo-nav-bar-height) + 1rem);
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  .status[hidden] {
+    display: none;
+  }
+  .hud {
+    max-width: calc(100vw - 2rem);
+    pointer-events: none;
+  }
+  .hud p {
+    margin: 0;
+    font-size: 80%;
+  }
+  .numbers:empty {
+    display: none;
+  }
+</style>
+
+<script>
+  import {on, Priority} from '@spearwolf/eventize';
+  import {
+    CameraProjection,
+    createEmissiveBloom,
+    Display,
+    OnDisplayRenderFrame,
+    Stage2D,
+    StageRenderer,
+  } from '@spearwolf/twopoint5d';
+  import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+  import {color, fog} from 'three/tsl';
+  import {type BufferGeometry, type Material, Mesh, type Node, PerspectiveCamera, type Scene, Vector3} from 'three/webgpu';
+  import {pathAt} from '~demos/hacker-wood/cameraPath';
+  import {Floor} from '~demos/hacker-wood/Floor';
+  import {HAZE, HAZE_FACTOR} from '~demos/hacker-wood/hackerShade';
+  import {Wood} from '~demos/hacker-wood/Wood';
+  import assetsUrl from '~demos/utils/assetsUrl';
+  import {onDemoInit} from '~demos/utils/demoInit';
+  import {DemoParts} from '~demos/utils/demoParts';
+  import {deferPreview} from '~demos/utils/demoPreview';
+  import {getFullscreenCanvas} from '~demos/utils/fullscreenCanvas';
+
+  /** where the camera stands on the lane until it circles (Task 7 moves it) */
+  const START = 0.35;
+  /** what the camera looks at: the figure's head */
+  const HEAD = new Vector3(0, 0.95, 0);
+  /** how often the line of numbers is written, in seconds */
+  const REPORT_EVERY = 0.25;
+
+  const preview = deferPreview();
+  const canvas = getFullscreenCanvas();
+  const display = new Display(canvas);
+  const status = document.querySelector<HTMLElement>('[data-status]')!;
+  const numbers = document.querySelector<HTMLElement>('[data-numbers]')!;
+
+  // authored for 16:9; a narrow screen keeps the height of the frame and cuts its sides
+  const camera = new PerspectiveCamera(55, 16 / 9, 0.1, 600);
+  pathAt(START, camera.position);
+  camera.lookAt(HEAD);
+  const stage = new Stage2D(new CameraProjection(camera, {fit: 'cover'}));
+  const stageRenderer = new StageRenderer(display).setClearColor(HAZE).add(stage);
+  // only what emits blooms: the grid of the floor and the laptop's screen, never a tree
+  stage.postProcess = createEmissiveBloom({strength: 1.1, radius: 0.45});
+  // the violet haze: three's typings know no fogNode on a scene, which the WebGPU renderer draws with
+  (stage.scene as Scene & {fogNode: Node | null}).fogNode = fog(color(HAZE), HAZE_FACTOR);
+  display.onDispose(() => {
+    stageRenderer.dispose();
+    stage.dispose();
+  });
+
+  onDemoInit(display, 'hacker-wood', async ({renderer}) => {
+    try {
+      const gltf = await new GLTFLoader().loadAsync(assetsUrl('hacker-wood/hacker-wood.glb')).catch((error: unknown) => {
+        throw new Error('could not load hacker-wood.glb', {cause: error});
+      });
+      // the nodes of the trees leave the scene for the field, their geometries and materials stay here
+      const geometries = new Set<BufferGeometry>();
+      const materials = new Set<Material>();
+      gltf.scene.traverse((object) => {
+        if (!(object instanceof Mesh)) return;
+        geometries.add(object.geometry);
+        for (const material of [object.material].flat()) materials.add(material);
+      });
+      const freeAssets = () => {
+        for (const geometry of geometries) geometry.dispose();
+        for (const material of materials) material.dispose();
+      };
+      if (display.isDisposed) {
+        freeAssets();
+        return;
+      }
+      const parts = new DemoParts(display);
+      parts.onDispose(freeAssets);
+      stage.scene.add(gltf.scene);
+      parts.onDispose(() => gltf.scene.removeFromParent());
+
+      const screen = gltf.scene.getObjectByName('laptop_screen');
+      if (screen === undefined) throw new Error('hacker-wood.glb has no node named laptop_screen');
+      const lamp = screen.getWorldPosition(new Vector3());
+
+      const wood = await Wood.plant(renderer, stage.scene, gltf, {lamp, display});
+      if (wood === undefined) return;
+      parts.keep(wood);
+      parts.keep(new Floor(stage.scene, {lamp}));
+
+      // --- the line of numbers -----------------------------------------------------------------------
+      let callsBefore = 0;
+      let trianglesBefore = 0;
+      let reportedAt = Number.NEGATIVE_INFINITY;
+      let stood = false;
+
+      on(display, OnDisplayRenderFrame, Priority.High, ({now}) => {
+        wood.update(camera, renderer, now);
+        if (!stood) {
+          stood = true;
+          status.hidden = true;
+          preview.ready(display);
+        }
+        callsBefore = renderer.info.render.drawCalls;
+        trianglesBefore = renderer.info.render.triangles;
+      });
+
+      // after the stage has drawn
+      on(display, OnDisplayRenderFrame, Priority.Low, ({now}) => {
+        if (now - reportedAt < REPORT_EVERY) return;
+        reportedAt = now;
+        const {drawCalls, triangles} = renderer.info.render;
+        numbers.textContent = `${wood.trees} trees · ${wood.models} as models · ${drawCalls - callsBefore} draws · ${((triangles - trianglesBefore) / 1000).toFixed(0)} k triangles`;
+      });
+
+      Object.assign(window, {display, renderer, stage, camera, wood, forest: wood.field, gltf});
+    } catch (error) {
+      if (display.isDisposed) return;
+      // biome-ignore lint/suspicious/noConsole: a failure names its cause in the devtools, beside the status line
+      console.error('hacker-wood: growing the wood failed', error);
+      status.textContent = error instanceof Error ? error.message : String(error);
+      status.hidden = false;
+    }
+  });
+
+  await display.start();
+</script>
