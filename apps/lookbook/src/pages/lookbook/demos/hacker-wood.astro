@@ -64,7 +64,9 @@ import {description, title} from './_hacker-wood.json';
   import GUI from 'lil-gui';
   import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
   import {color, fog} from 'three/tsl';
-  import {type BufferGeometry, type Material, Mesh, type Node, PerspectiveCamera, type Scene} from 'three/webgpu';
+  import {type BufferGeometry, type Material, Mesh, type Node, PerspectiveCamera, type Scene, type Vector3} from 'three/webgpu';
+  import {BurstClock, flightAt} from '~demos/hacker-wood/burst';
+  import {Bursts} from '~demos/hacker-wood/Bursts';
   import {Figure} from '~demos/hacker-wood/Figure';
   import {Floor} from '~demos/hacker-wood/Floor';
   import {HackerCamera} from '~demos/hacker-wood/HackerCamera';
@@ -76,6 +78,7 @@ import {description, title} from './_hacker-wood.json';
   import {deferPreview} from '~demos/utils/demoPreview';
   import {getFullscreenCanvas} from '~demos/utils/fullscreenCanvas';
   import {getDemoUi} from '~demos/utils/demoUi';
+  import {SeededRandom} from '~demos/utils/seededRandom';
 
   /** how often the line of numbers is written, in seconds */
   const REPORT_EVERY = 0.25;
@@ -134,6 +137,21 @@ import {description, title} from './_hacker-wood.json';
       const figure = parts.keep(new Figure(gltf, stage.scene));
       const {lamp} = figure;
 
+      const glyphs = await Bursts.loadFont(renderer);
+      if (display.isDisposed) {
+        glyphs.page.dispose();
+        return;
+      }
+      const bursts = parts.keep(new Bursts(stage.scene, glyphs));
+      const burstClock = new BurstClock(new SeededRandom(20261221));
+      // the moment the first burst left the hood: the preview waits for it to be halfway
+      let firstFiredAt = Number.NaN;
+      const onFire = (origin: Vector3, now: number) => {
+        // a call that was lifting as the visitor asked for less motion fires nothing
+        if (motion.matches) return;
+        if (bursts.fire(origin, now) && Number.isNaN(firstFiredAt)) firstFiredAt = now;
+      };
+
       const wood = await Wood.plant(renderer, stage.scene, gltf, {lamp, display});
       if (wood === undefined) return;
       parts.keep(wood);
@@ -143,6 +161,15 @@ import {description, title} from './_hacker-wood.json';
       const gui = new GUI({container: getDemoUi(), title: 'hacker-wood'});
       parts.onDispose(() => gui.destroy());
       if (matchMedia('(max-width: 640px)').matches) gui.close();
+      let fireAsked = false;
+      gui.add(
+        {
+          fire: () => {
+            fireAsked = true;
+          },
+        },
+        'fire',
+      );
       gui.add(hackerCamera, 'circling').name('circle');
 
       // --- the line of numbers -----------------------------------------------------------------------
@@ -153,13 +180,23 @@ import {description, title} from './_hacker-wood.json';
 
       on(display, OnDisplayRenderFrame, Priority.High, ({now, deltaTime}) => {
         hackerCamera.update(deltaTime);
-        figure.update(now, deltaTime, camera, () => undefined);
+        // switched on while a burst flies, reduced motion takes its glyphs at once. Asked every frame, not
+        // by a change listener: Chromium sends no change to a query whose matches is read every frame
+        const reduceMotion = motion.matches;
+        if (reduceMotion) bursts.clear();
+        // the panel's fire calls at once, the clock now and then; a call already lifting is not doubled
+        const due = burstClock.due(now, reduceMotion);
+        if ((fireAsked || due) && !reduceMotion && figure.call(now)) burstClock.fired(now);
+        fireAsked = false;
+        figure.update(now, deltaTime, camera, onFire);
+        bursts.update(now, camera);
         wood.update(camera, renderer, now);
         if (!stood) {
           stood = true;
           status.hidden = true;
-          preview.ready(display);
         }
+        // the shot shows the first burst halfway to the camera; under reduced motion none comes
+        if (reduceMotion || (!Number.isNaN(firstFiredAt) && flightAt(now - firstFiredAt) >= 0.5)) preview.ready(display);
         callsBefore = renderer.info.render.drawCalls;
         trianglesBefore = renderer.info.render.triangles;
       });
@@ -172,7 +209,7 @@ import {description, title} from './_hacker-wood.json';
         numbers.textContent = `${wood.trees} trees · ${wood.models} as models · ${drawCalls - callsBefore} draws · ${((triangles - trianglesBefore) / 1000).toFixed(0)} k triangles`;
       });
 
-      Object.assign(window, {display, renderer, stage, camera, hackerCamera, figure, wood, forest: wood.field, gltf});
+      Object.assign(window, {display, renderer, stage, camera, hackerCamera, figure, wood, forest: wood.field, bursts, gltf});
     } catch (error) {
       if (display.isDisposed) return;
       // biome-ignore lint/suspicious/noConsole: a failure names its cause in the devtools, beside the status line

@@ -27,6 +27,7 @@ export default defineConfig({
         'src/demos/utils/disposeMaterial.ts',
         'src/demos/utils/fetchAsset.ts',
         'src/demos/utils/seededRandom.ts',
+        'src/demos/hacker-wood/burst.ts',
         'src/demos/hacker-wood/cameraPath.ts',
         'src/demos/hacker-wood/figurePose.ts',
         'src/demos/palm-grove/diagnostics.ts',
