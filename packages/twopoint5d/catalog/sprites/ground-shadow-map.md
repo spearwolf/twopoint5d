@@ -22,6 +22,8 @@ combinesWith:
     why: "Every object of an added `ImpostorField` casts into the map, the near ones included, swaying and dissolving as the field draws them, so a shadow on the ground never jumps at the hand-over."
   - id: sprite-field
     why: "A meadow of a kind with `groundShade()` takes the shadow of the ground at the foot of each tuft, and a field planted square by square keeps its far map with `endless`."
+  - id: field-squares
+    why: "An `ImpostorField` that `FieldSquares` plants and frees square by square as the camera travels keeps its shadows, the far map following the camera with `endless: true`."
   - id: light-patches
     why: "The shadows of the trees lie still; the patches of light drift over them, over the trees and over the ground."
 ---

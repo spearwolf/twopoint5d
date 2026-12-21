@@ -36,7 +36,7 @@ The order holds the dependencies: no demo waits on a part that is not built
 
 **4 — The endless field**
 
-- [ ] **`FieldSquares`** — an endless field through `Map2D`, a rectangle around the camera, a shared
+- [x] **`FieldSquares`** — an endless field through `Map2D`, a rectangle around the camera, a shared
   time budget, `replant()` (`sprite-fields.md` §7, phase D)
 
 **5 — The demos**
@@ -49,7 +49,7 @@ The order holds the dependencies: no demo waits on a part that is not built
 **6 — The agent package**
 
 - [ ] **Skill, catalog, capability map** for all of the above (`sprite-fields.md` §7, phase G;
-  `natural-scatter.md` §9) — the skill rows of step 3 are in; the rest follows its steps
+  `natural-scatter.md` §9) — the skill rows of steps 3 and 4 are in; the rest follows its steps
 
 ## Optional, the maintainer's call
 

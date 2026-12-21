@@ -1,16 +1,22 @@
 # Proposal: sprite fields and impostor fields — standing scenery in chunks, models near, impostors far, endless
 
-Status: **phases A, B and C implemented** — see the guide parts
+Status: **phases A, B, C and D implemented** — see the guide parts
 ["Fields: standing sprites in chunks: `SpriteField`"](../sprites.md#fields-standing-sprites-in-chunks-spritefield),
 ["Fields of your own models: `ImpostorField`"](../sprites.md#fields-of-your-own-models-impostorfield) with its subsections
 ["A wood out of Blender: `plantFrom()`"](../sprites.md#a-wood-out-of-blender-plantfrom) and
-["The object under the pointer: `pick()`"](../sprites.md#the-object-under-the-pointer-pick)
-in `docs/sprites.md`; held by the specs in `src/fields/` and by the browser tests
+["The object under the pointer: `pick()`"](../sprites.md#the-object-under-the-pointer-pick), and
+["Endless fields: `FieldSquares`"](../sprites.md#endless-fields-fieldsquares) with its subsections
+["An endless forest around the camera"](../sprites.md#an-endless-forest-around-the-camera),
+["The time budget and the order of the squares"](../sprites.md#the-time-budget-and-the-order-of-the-squares),
+["Growing in and replanting"](../sprites.md#growing-in-and-replanting) and
+["The options of the squares and what is refused"](../sprites.md#the-options-of-the-squares-and-what-is-refused)
+in `docs/sprites.md`; held by the specs in `src/fields/` (`FieldSquares*.spec.ts`, `PlantingBudget.spec.ts`) and by the browser tests
 [`sprite-field.test.js`](../../../twopoint5d-testing/test/sprite-field.test.js),
-[`impostor-field.test.js`](../../../twopoint5d-testing/test/impostor-field.test.js) and
-[`impostor-field-plant-from.test.js`](../../../twopoint5d-testing/test/impostor-field-plant-from.test.js). Phases D to G are open.
+[`impostor-field.test.js`](../../../twopoint5d-testing/test/impostor-field.test.js),
+[`impostor-field-plant-from.test.js`](../../../twopoint5d-testing/test/impostor-field-plant-from.test.js) and
+[`field-squares.test.js`](../../../twopoint5d-testing/test/field-squares.test.js). Phases E to G are open.
 
-Where the build of phases A, B and C left the first draft, each stated now in the section named:
+Where the build of phases A, B, C and D left the first draft, each stated now in the section named:
 
 1. **With `passes` every chunk has a material of its own**: `FeatureSprites` refuses a material beside passes,
    so the field records the values of `setUniform()` and the textures of `setTexture()` and starts every chunk
@@ -138,6 +144,83 @@ Where the build of phases A, B and C left the first draft, each stated now in th
 38. **On a disposed field `plantFrom()` resolves `[]`** once the options, the copies and the species are checked, before
     the parts are compared, and leaves the object in its parent: a disposed field holds no model meshes to compare with (§3.3, deviation 32).
 39. **Refusal messages count** copies, meshes and parts from 0 (§5).
+40. **`createTile()` answers the square at once, never `noTileCapacity`; planting happens in `PlantingBudget#update()`.**
+    `Map2DTileRenderer` warns once on `noTileCapacity` in words meant for a full `TileSpritesGeometry`;
+    `RectangularVisibilityArea` hands new tiles row by row from a corner, so the camera's own square would come
+    last; a `replant()` plants squares the renderer already holds, outside any `createTile()`; and the dissolves
+    need a call per frame anyway. Map2D still decides which squares exist (§2.10, §3.5).
+41. **`PlantingBudget#update(seconds)` is the one frame call**, after `map.update()` and before the fields'
+    `update()`: it opens `ms` for the frame, advances every grow-in and replant dissolve of the factories that
+    share it by `seconds`, then plants. A factory without `budget` builds its own of 3 ms. The dissolves and
+    `destroyTile()`'s free are outside the budget (§3.5).
+42. **Nearest first:** a factory plants the pending square whose middle lies nearest to the middle of the
+    bounding box of all squares it holds, planted and pending, found by a linear scan. A started `Scatter` job
+    keeps its turn until its square is planted, so a factory holds at most one job grid. A factory with nothing
+    pending ends its share of the frame at once, without a scan over the squares held (§3.5).
+43. **A step** is one call of the places function, one `ScatterJob#step(deadline)` or one plant of a square;
+    `performance.now() < deadline` is checked before each, so no frame passes its budget by more than one step —
+    one grid row for a `Scatter`. Places worked out when the deadline has passed wait for the next frame's plant
+    (§3.5).
+44. **Factories of one budget take turns going first**, one further each frame in the order they joined, so a
+    forest's squares do not starve its grass. `update()` loops over a copy of the factories taken at its start
+    and skips one that left meanwhile (§3.5).
+45. **The grid check reads the size only:** `createTile()` compares `tileCoords.view.width` and `.height` with
+    `field.chunkSize`; `xOffset` and `yOffset` do not show in the tile coordinates, so TSDoc and guide require 0
+    and nothing checks it — narrower than §3.5's "refuses another grid".
+46. **`addToNode()` and `removeFromNode()` do nothing:** the field stays where the page put it, its places in its
+    local space. Under a `RectangularVisibilityArea` the renderer node moves with the view center, so a field put
+    in it would scroll; the page sets `map.centerX` and `centerY` to the camera's x and z in the field's local
+    space (§3.5).
+47. **Square records are internal:** the factory signatures type a tile as `object`; `destroyTile()` and
+    `updateTile()` of an object that is not one of this factory's squares do nothing.
+48. **Places of an `ImpostorField` carry `species`**, every place of a square checked before any is planted; they
+    are planted species by species in the order the species first appear, `init` called in the order of the
+    places. The refusal lists the species through the internal `ImpostorFieldInternals.speciesNames()` (§3.5).
+49. **`{scatter, species?}`:** `species`, a list of names, keeps the places of those species, so one undergrowth's
+    grass and lanterns go to two fields (§8 needs three). Each factory works its own job, so two fields of one
+    scatter work its squares twice. The constructor takes places through three overloads — a function,
+    `{scatter, species?}` and the union `FieldSquaresPlaces` — and `replant()` takes the union. After a replant
+    `init` is handed the place of whichever source planted the square, so a `{scatter}` factory replanted with a
+    function hands plain places; the type of `init`'s place under the `{scatter}` overload still says
+    `ScatterPlace`, a known gap documented in TSDoc and guide.
+50. **`growIn` is self-contained:** with `growIn`, the factory writes `dissolve = 1` on each new handle before
+    `init` and runs it linearly to 0 over `growIn` seconds, overwriting what `init` wrote to `dissolve`; the
+    frame that plants leaves 1. A page that sets `growIn` and forgets the 1 would see nothing grow in, one that
+    sets the 1 without `growIn` nothing at all, so §2.10's "init may set `dissolve = 1`" is replaced. `growIn` on
+    a kind without `Dissolve` is refused; `growIn: 0` dissolves nothing in and writes no `dissolve = 1` (§2.10).
+51. **`replant(places, {seconds, from?})`:** `from = {x, z}` in the field's local space, by default the middle of
+    the squares held; a `from` that is no object is refused with a `TypeError`. Each object dissolves from the
+    `dissolve` it holds to 1 over `seconds / 2`, starting after `seconds / 2 · d / dMax` (`d` its foot's distance
+    from `from` on the ground, `dMax` the farthest; delay 0 when `dMax` is 0). A square whose last object is gone
+    is freed, `onFree` first, and planted anew from the new places through the budget, dissolving in over
+    `growIn` where given, else over `seconds / 2` — a fade-in that comes out 0 plants without a dissolve-in.
+    Without `Dissolve`, and with `seconds` 0, every square is freed at once. Pending squares and a started job
+    are dropped and planted from the new places, and squares whose places failed are re-pended, so every square
+    ends with the newest places; objects already dissolving out keep their run (§2.10).
+52. **Errors in a frame's work** — a places function or a `Scatter` step that throws, an answer that is no list, a
+    refused place, what `plant()` refuses, an `init` or `onFree` that throws — leave the frame's other work going
+    and come out of `PlantingBudget#update()` once it is done, several as an `AggregateError` ("more than one
+    step of the frame failed"), as `SpriteField#update()` does (deviation 4). A square whose places failed stays
+    empty and is not tried again until the map hands it in anew; one whose `init` threw stays planted.
+    `destroyTile()` frees every handle of its square even when `onFree` throws, then throws. The `onFree` errors
+    of a replant that frees at once (`seconds` 0, or a kind without `Dissolve`) come out of `replant()`; those of a
+    square freed after dissolving out, out of `PlantingBudget#update()` (§5).
+53. **An `init` that disposes the factory or the field, or frees its square**, leaves the remaining handles of
+    that square without `init`: dead handles are skipped.
+54. **Lifecycle:** `new FieldSquares()` refuses a disposed field (`docs/resource-lifecycle.md` §3) through the new
+    internals `SpriteFieldInternals.isDisposed()` and `ImpostorFieldInternals.isDisposed()`. `dispose()` frees
+    every object it planted (`onFree` first), drops its pending squares, job and dissolves and leaves its
+    budget; afterwards `createTile()` answers `undefined`, `destroyTile()`, `updateTile()`, `update()` and a
+    second `dispose()` do nothing and `replant()` throws. A field disposed under its squares plants nothing and
+    its handles are dead, which the free and the dissolves pass over; so does a handle the page freed. A handle
+    the page moved into another square goes with the square it was planted for. `PlantingBudget` holds no
+    resource and has no `dispose()` (§3.5).
+55. **`PlantingBudget#update(seconds)` refuses** seconds that are negative or not finite with a `RangeError`: a
+    frame loop's delta is not one of the layout measures of `AGENTS.md` that fall back silently.
+56. **A place outside its square** is planted where it says and freed with the square it was planted for;
+    nothing checks it.
+57. **The skill gets one row now**, as step 3's features did, and the roadmap's step 6 says the rows of steps 3
+    and 4 are in (§7 row G).
 
 ## 1. Goal
 
@@ -884,3 +967,6 @@ pass of an impostor field leaves out what `ImpostorShadowPass` leaves out, and `
 - whether the laptop screen and the grid of `hacker-wood`, plain materials outside the field, write the
   `emissive` output `createEmissiveBloom()` reads (`src/stage/emissiveBloom.ts`), or stay bright without
   bloom.
+- a shared cache of the places of a square: two fields of one `Scatter` work its squares twice (decision 49).
+  It would belong in `sprite-fields` rather than in `FieldSquares`; step 5 revisits it if the fill of
+  `gale-wood` is too slow.

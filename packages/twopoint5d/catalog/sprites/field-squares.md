@@ -25,6 +25,8 @@ combinesWith:
     why: "A meadow without an end: `FieldSquares` plants the squares a `Map2D` hands in around the camera into a `SpriteField` from a function of places, and frees those behind, their chunks with them."
   - id: impostor-field
     why: "A forest without an end: `FieldSquares` plants the squares a `Map2D` hands in around the camera into an `ImpostorField`, each place as its species, and frees those behind, the hand-over between model and impostor going on as always."
+  - id: ground-shadow-map
+    why: "A forest planted square by square under a moving camera keeps its shadows: the `GroundShadowMap` mirrors what `FieldSquares` plants and frees, and `endless: true` lets its far map follow the camera."
   - id: tile-map
     why: "`FieldSquares` is the factory of a `Map2DTileRenderer` that makes a field endless: the map's visibilitor decides which squares exist, on a grid of the field's `chunkSize`, and the factory plants and frees them."
 variants:
