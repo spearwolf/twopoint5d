@@ -1,29 +1,30 @@
-import {capacityOf, TextureAtlas, TextureCoords} from '@spearwolf/twopoint5d';
+import {capacityOf, TextureAtlas, TextureCoords, windAt} from '@spearwolf/twopoint5d';
 import {PerspectiveCamera, Scene, Texture, Vector3} from 'three/webgpu';
 import {describe, expect, it} from 'vitest';
 import {FRAMES, Leaves, leafDef} from './Leaves';
-import {windAt} from './wind';
+
+const DIRECTION = [0.8, 0.6] as const;
 
 describe('leafDef', () => {
   it('lets go of more leaves, and faster, as the wind rises', () => {
-    const breeze = leafDef(windAt(0), FRAMES[0]!);
-    const storm = leafDef(windAt(1), FRAMES[0]!);
+    const breeze = leafDef(windAt(0), FRAMES[0]!, DIRECTION);
+    const storm = leafDef(windAt(1), FRAMES[0]!, DIRECTION);
     expect(storm.rate).toBeGreaterThan(breeze.rate as number);
     const speed = (def: typeof breeze) => Math.hypot(def.velocity![0], def.velocity![2]);
     expect(speed(storm)).toBeGreaterThan(speed(breeze));
   });
 
   it('carries the speed of the wind along its one direction', () => {
-    const [vx, , vz] = leafDef(windAt(1), FRAMES[0]!).velocity!;
+    const [vx, , vz] = leafDef(windAt(1), FRAMES[0]!, DIRECTION).velocity!;
     expect(vx / Math.hypot(vx, vz)).toBeCloseTo(0.8);
     expect(vz / Math.hypot(vx, vz)).toBeCloseTo(0.6);
   });
 
   it('holds in the capacity of the storm at every strength of the wind', () => {
     for (const frame of FRAMES) {
-      const storm = capacityOf(leafDef(windAt(1), frame));
+      const storm = capacityOf(leafDef(windAt(1), frame, DIRECTION));
       for (let strength = 0; strength <= 1; strength += 0.05) {
-        expect(capacityOf(leafDef(windAt(strength), frame))).toBeLessThanOrEqual(storm);
+        expect(capacityOf(leafDef(windAt(strength), frame, DIRECTION))).toBeLessThanOrEqual(storm);
       }
     }
   });
@@ -32,7 +33,7 @@ describe('leafDef', () => {
     // the leaves alive at a time: the rate of all frames times the mean life
     const alive = (strength: number) =>
       FRAMES.reduce((sum, frame) => {
-        const def = leafDef(windAt(strength), frame);
+        const def = leafDef(windAt(strength), frame, DIRECTION);
         const [lo, hi] = def.life as readonly [number, number];
         return sum + (def.rate as number) * ((lo + hi) / 2);
       }, 0);
@@ -41,7 +42,7 @@ describe('leafDef', () => {
   });
 
   it('draws a blossom smaller than a leaf', () => {
-    const size = (frame: string) => leafDef(windAt(0.5), frame).size as readonly [number, number];
+    const size = (frame: string) => leafDef(windAt(0.5), frame, DIRECTION).size as readonly [number, number];
     expect(size('leaf-10')[1]).toBeLessThan(size('leaf-0')[1]);
   });
 });
@@ -54,7 +55,7 @@ describe('Leaves', () => {
 
   it('retires the set of an old wind, and never keeps more than the cap of sets', () => {
     const scene = new Scene();
-    const leaves = new Leaves(scene, {atlas, texture: new Texture()});
+    const leaves = new Leaves(scene, {atlas, texture: new Texture(), windDirection: DIRECTION});
     const camera = new PerspectiveCamera();
     const position = new Vector3();
     // a storm has leaves in the air after a second, so the set of it flies out when the wind drops

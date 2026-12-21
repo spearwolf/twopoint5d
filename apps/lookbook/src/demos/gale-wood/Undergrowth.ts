@@ -26,6 +26,7 @@ import {
   type TextureAtlas,
   type TextureAtlasFrame,
   TextureColor,
+  type WindValues,
   wave,
 } from '@spearwolf/twopoint5d';
 import {vec3, vec4} from 'three/tsl';
@@ -33,7 +34,6 @@ import type {Camera, Node, Scene, Texture, Vector3} from 'three/webgpu';
 import {atlasFrame} from '~demos/utils/atlasFrame';
 import {GROW_IN, PATCHES_DRIFT, REPLANT, SHADOW_DARKNESS} from './Forest';
 import {FLOWER_FRAMES, GRASS_FRAMES, LANTERN_FRAMES, UNDERGROWTH_SCALE, UNDERGROWTH_SQUARE, undergrowthScatters} from './places';
-import {WIND_DIRECTION, type Wind} from './wind';
 import {woodShade} from './woodShade';
 
 /** a plant's foot is the middle of its bottom edge (`## gale-wood` in `assets-src/README.md`) */
@@ -138,6 +138,8 @@ export interface UndergrowthOptions {
   readonly trees: Scatter;
   /** the shadows of the trees, which darken every plant at its foot */
   readonly shadows: GroundShadowMap;
+  /** the direction the wind blows on the ground, `(x, z)` */
+  readonly windDirection: readonly [number, number];
 }
 
 /**
@@ -152,8 +154,10 @@ export class Undergrowth {
   readonly #map = new Map2D();
   readonly #layers: Record<Kind, Layer>;
   readonly #counts = {grass: 0, flowers: 0, lanterns: 0};
+  readonly #windDirection: readonly [number, number];
 
-  constructor(scene: Scene, {atlas, texture, budget, trees, shadows}: UndergrowthOptions) {
+  constructor(scene: Scene, {atlas, texture, budget, trees, shadows, windDirection}: UndergrowthOptions) {
+    this.#windDirection = windDirection;
     // every frame of every kind looked up first, so a missing one names itself before anything is built
     const frameOf = new Map(
       Object.values(LOOKS).flatMap(({frames}) =>
@@ -228,14 +232,14 @@ export class Undergrowth {
    * uploads what was planted and written. Called before every frame, after the budget's update, `time` in
    * seconds.
    */
-  update(time: number, wind: Wind, still: boolean): void {
+  update(time: number, wind: WindValues, still: boolean): void {
     for (const {field} of Object.values(this.#layers)) {
       field.setUniform('time', time);
       field.setUniform('lightPatchesSpeed', still ? 0 : PATCHES_DRIFT);
-      field.setUniform('waveAmplitude', wind.grassAmplitude);
+      field.setUniform('waveAmplitude', wind.amplitude);
       field.setUniform('waveFrequency', wind.frequency);
       field.setUniform('waveSpeed', wind.speed);
-      field.setUniform('windDirection', ...WIND_DIRECTION);
+      field.setUniform('windDirection', ...this.#windDirection);
       field.update();
     }
   }

@@ -121,6 +121,7 @@ import {description, title} from './_gale-wood.json';
     Stage2D,
     StageRenderer,
     TextureStore,
+    windAt,
   } from '@spearwolf/twopoint5d';
   import GUI from 'lil-gui';
   import {type GLTF, GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -140,7 +141,6 @@ import {description, title} from './_gale-wood.json';
   import {TREE_NAMES} from '~demos/gale-wood/places';
   import {NearTrunks, SOLID, trunkOf} from '~demos/gale-wood/trunks';
   import {Undergrowth} from '~demos/gale-wood/Undergrowth';
-  import {windAt} from '~demos/gale-wood/wind';
   import assetsUrl from '~demos/utils/assetsUrl';
   import {onDemoInit} from '~demos/utils/demoInit';
   import {DemoParts} from '~demos/utils/demoParts';
@@ -153,6 +153,10 @@ import {description, title} from './_gale-wood.json';
   const SUN_AZIMUTH = MathUtils.degToRad(-35);
   /** the wind at the start, from a breeze (0) to a storm (1) */
   const WIND = 0.35;
+  /** the direction the wind blows on the ground, `(x, z)` */
+  const WIND_DIRECTION = [0.8, 0.6] as const;
+  /** grass, flowers and lanterns bend less than a tree: the default of the other ranges, the amplitude of its own */
+  const GRASS_WIND = {amplitude: [0.08, 0.5]} as const;
   /** the sheets of the trees: 12 × 12 views of 128 texels */
   const VIEWS = 12;
   const CELL_SIZE = 128;
@@ -288,10 +292,19 @@ import {description, title} from './_gale-wood.json';
       // one budget for the trees and the three kinds of plant: fast while the status line hides the first fill
       const budget = new PlantingBudget(LOAD_MS);
       let seed = SEED;
-      const forest = parts.keep(new Forest(stage.scene, {trees: treeNodes, sheets, ground, sky, budget, seed}));
+      const forest = parts.keep(
+        new Forest(stage.scene, {trees: treeNodes, sheets, ground, sky, budget, seed, windDirection: WIND_DIRECTION}),
+      );
       forest.setSun(SUN_ELEVATION, SUN_AZIMUTH);
       const undergrowth = parts.keep(
-        new Undergrowth(stage.scene, {atlas, texture: plants, budget, trees: forest.scatter, shadows: forest.shadows}),
+        new Undergrowth(stage.scene, {
+          atlas,
+          texture: plants,
+          budget,
+          trees: forest.scatter,
+          shadows: forest.shadows,
+          windDirection: WIND_DIRECTION,
+        }),
       );
       undergrowth.setSun(forest.towardsSun);
       // the trunks near the camera, gathered anew when trees are planted or freed, not when they only dissolve
@@ -304,6 +317,7 @@ import {description, title} from './_gale-wood.json';
         new Folk(stage.scene, {atlas: folkFrames, texture: folkTexture}, renderer, stage, {
           scale: FOLK_SCALE,
           shadows: forest.shadows,
+          windDirection: WIND_DIRECTION,
         }),
       );
       status.hidden = true;
@@ -336,7 +350,7 @@ import {description, title} from './_gale-wood.json';
         if (reduceMotion) {
           leaves?.dispose();
           leaves = undefined;
-        } else leaves ??= new Leaves(stage.scene, {atlas: leafAtlas, texture: leafTexture});
+        } else leaves ??= new Leaves(stage.scene, {atlas: leafAtlas, texture: leafTexture, windDirection: WIND_DIRECTION});
       };
       moveWithMotion();
 
@@ -400,14 +414,15 @@ import {description, title} from './_gale-wood.json';
         // from the map the folk leave cover around the point it looks at
         folk.open = cameras.mapTarget;
         const wind = windAt(settings.wind);
+        const grassWind = windAt(settings.wind, GRASS_WIND);
         // no sway and no drifting light where the visitor asked for less motion
         const still = reduceMotion;
-        if (still) wind.treeAmplitude = wind.grassAmplitude = 0;
+        if (still) wind.amplitude = grassWind.amplitude = 0;
         forest.follow(view);
         undergrowth.follow(view);
         budget.update(deltaTime);
         forest.update(view, renderer, now, wind, still);
-        undergrowth.update(now, wind, still);
+        undergrowth.update(now, grassWind, still);
         trunks.update(view.position);
         folk.update(view, now, trunks, still);
         // after every field: the shadows read what the fields planted, freed and wrote

@@ -12,6 +12,7 @@ import {
   type PlantingBudget,
   RectangularVisibilityArea,
   type Scatter,
+  type WindValues,
   wave,
 } from '@spearwolf/twopoint5d';
 import {
@@ -56,8 +57,10 @@ import {
   type WebGPURenderer,
 } from 'three/webgpu';
 import {TREE_NAMES, TREE_SQUARE, treeScatter} from './places';
-import {FIR_HEIGHT, WIND_DIRECTION, type Wind} from './wind';
 import {woodShade} from './woodShade';
+
+/** the height of `fir_spire`, the tallest of the four trees, in metres (`## gale-wood` in `assets-src/README.md`); a storm's amplitude, 1.4 m, stays under the 1.5 m a tree may give */
+const FIR_HEIGHT = 11.7;
 
 /** the height of each tree in metres (`## gale-wood` in `assets-src/README.md`): where its sway is full */
 export const TREE_HEIGHTS: Readonly<Record<(typeof TREE_NAMES)[number], number>> = {
@@ -129,6 +132,8 @@ export interface ForestOptions {
   readonly budget: PlantingBudget;
   /** the seed of the first planting */
   readonly seed: number;
+  /** the direction the wind blows on the ground, `(x, z)` */
+  readonly windDirection: readonly [number, number];
 }
 
 /**
@@ -162,9 +167,11 @@ export class Forest {
   #scatter: Scatter;
   #towardsSun = new Vector3(0, 1, 0);
   #count = 0;
+  readonly #windDirection: readonly [number, number];
 
-  constructor(scene: Scene, {trees, sheets, ground, sky, budget, seed}: ForestOptions) {
+  constructor(scene: Scene, {trees, sheets, ground, sky, budget, seed, windDirection}: ForestOptions) {
     this.#scene = scene;
+    this.#windDirection = windDirection;
     scene.add(this.#group);
 
     // --- the trees -----------------------------------------------------------------------------------
@@ -278,14 +285,14 @@ export class Forest {
    * picks the trees drawn as models for `camera` and uploads what was planted and written. Called before
    * every frame, after the budget's update, `time` in seconds.
    */
-  update(camera: PerspectiveCamera, renderer: WebGPURenderer, time: number, wind: Wind, still: boolean): void {
+  update(camera: PerspectiveCamera, renderer: WebGPURenderer, time: number, wind: WindValues, still: boolean): void {
     const field = this.field;
     field.setUniform('time', time);
     field.setUniform('lightPatchesSpeed', still ? 0 : PATCHES_DRIFT);
-    field.setUniform('waveAmplitude', wind.treeAmplitude);
+    field.setUniform('waveAmplitude', wind.amplitude);
     field.setUniform('waveFrequency', wind.frequency);
     field.setUniform('waveSpeed', wind.speed);
-    field.setUniform('windDirection', ...WIND_DIRECTION);
+    field.setUniform('windDirection', ...this.#windDirection);
     field.update(camera, renderer);
   }
 

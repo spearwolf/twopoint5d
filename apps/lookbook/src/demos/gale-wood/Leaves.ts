@@ -1,6 +1,5 @@
-import {capacityOf, ParticleEmitter, type ParticleDef, type TextureAtlas} from '@spearwolf/twopoint5d';
+import {capacityOf, ParticleEmitter, windAt, type ParticleDef, type TextureAtlas, type WindValues} from '@spearwolf/twopoint5d';
 import {Object3D, type Camera, type Scene, type Texture, type Vector3} from 'three/webgpu';
-import {WIND_DIRECTION, windAt, type Wind} from './wind';
 
 /** the frames of `leaves.json`: nine leaves, then three blossoms */
 export const FRAMES: readonly string[] = Array.from({length: 12}, (_, i) => `leaf-${i}`);
@@ -12,6 +11,10 @@ const LEAVES = 9;
  */
 const AREA = [12, 3, 12] as const;
 const UPWIND = 14;
+/** the flying leaves per second the page lets go of, `[breeze, storm]`, along `WindValues#eased` */
+export const LEAF_RATE = [0.15, 70] as const;
+/** the speed of a flying leaf along the wind in metres per second, `[breeze, storm]`, along `WindValues#strength` */
+export const LEAF_SPEED = [0.5, 5] as const;
 /** how far a leaf flies over its life, in metres */
 const TRAVEL = 30;
 /** the height of a leaf and of a blossom, in metres; a frame of the atlas is as high as its picture; the biggest pass close */
@@ -34,16 +37,20 @@ function free(set: readonly ParticleEmitter[]): void {
 /** a long frame is cut here, in seconds, so that a hidden tab cannot birth more leaves than the capacity holds */
 const MAX_STEP = 0.1;
 
+function leafSpeed(wind: WindValues): number {
+  return LEAF_SPEED[0] + (LEAF_SPEED[1] - LEAF_SPEED[0]) * wind.strength;
+}
+
 /**
- * The particles of one frame of `leaves.json` in `wind`: the leaves of the wind share their rate between
+ * The particles of one frame of `leaves.json` in `wind`, flying along `direction` (`x, z`): the leaves of the wind share their rate between
  * the frames, and live as long as they need to cross the box at the speed of the wind.
  */
-export function leafDef(wind: Wind, frame: string): ParticleDef {
-  const [dx, dz] = WIND_DIRECTION;
-  const speed = wind.leafSpeed;
+export function leafDef(wind: WindValues, frame: string, direction: readonly [number, number]): ParticleDef {
+  const [dx, dz] = direction;
+  const speed = leafSpeed(wind);
   const life = TRAVEL / speed;
   return {
-    rate: wind.leafRate / FRAMES.length,
+    rate: (LEAF_RATE[0] + (LEAF_RATE[1] - LEAF_RATE[0]) * wind.eased) / FRAMES.length,
     life: [life * 0.8, life * 1.2],
     size: FRAMES.indexOf(frame) < LEAVES ? LEAF_SIZE : BLOSSOM_SIZE,
     area: AREA,
@@ -58,6 +65,8 @@ export function leafDef(wind: Wind, frame: string): ParticleDef {
 }
 
 export interface LeavesOptions {
+  /** the direction the wind blows on the ground, `(x, z)` */
+  windDirection: readonly [number, number];
   atlas: TextureAtlas<unknown>;
   texture: Texture;
 }
@@ -91,14 +100,14 @@ export class Leaves {
     return (this.#live.length > 0 ? 1 : 0) + this.#retired.length;
   }
 
-  update(cameraPosition: Vector3, wind: Wind, deltaSeconds: number, camera: Camera): void {
-    const speed = wind.leafSpeed;
+  update(cameraPosition: Vector3, wind: WindValues, deltaSeconds: number, camera: Camera): void {
+    const speed = leafSpeed(wind);
     if (Math.max(speed, this.#builtSpeed) / Math.min(speed, this.#builtSpeed) > REBUILD_FACTOR || this.#live.length === 0) {
       this.#retire();
       this.#build(wind);
     }
     // the births are upwind of the camera, at the height of its eye as long as that is near the ground
-    const [dx, dz] = WIND_DIRECTION;
+    const [dx, dz] = this.#options.windDirection;
     this.#origin.position.set(
       cameraPosition.x - dx * UPWIND,
       Math.min(cameraPosition.y, 10) + AREA[1] + 0.5,
@@ -114,15 +123,16 @@ export class Leaves {
     });
   }
 
-  #build(wind: Wind): void {
-    this.#builtSpeed = wind.leafSpeed;
+  #build(wind: WindValues): void {
+    this.#builtSpeed = leafSpeed(wind);
     // the storm sets the capacity: a rising wind never needs more
+    const {windDirection, ...emitterOptions} = this.#options;
     this.#live = FRAMES.map((frame) => {
-      const emitter = new ParticleEmitter(leafDef(wind, frame), {
-        ...this.#options,
+      const emitter = new ParticleEmitter(leafDef(wind, frame, windDirection), {
+        ...emitterOptions,
         name: frame,
         origin: this.#origin,
-        capacity: capacityOf(leafDef(windAt(1), frame)),
+        capacity: capacityOf(leafDef(windAt(1), frame, windDirection)),
       });
       emitter.hold(true);
       this.#scene.add(emitter);

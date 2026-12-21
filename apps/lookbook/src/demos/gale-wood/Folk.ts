@@ -44,7 +44,6 @@ import {dFdx, dFdy, float, length, log2, max, positionView, uniform} from 'three
 import {atlasFrame} from '~demos/utils/atlasFrame';
 import {PATCHES_DRIFT, SHADOW_DARKNESS} from './Forest';
 import {FolkSchedule, type FolkTree} from './folkSchedule';
-import {WIND_DIRECTION} from './wind';
 
 /**
  * The kind of a folk under the shadows of `shadows`: upright on its ground point, turned to the camera,
@@ -145,6 +144,8 @@ export interface FolkOptions {
   scale?: number;
   /** the shadows of the trees, which darken a folk at its foot */
   shadows: GroundShadowMap;
+  /** the direction the wind blows on the ground, `(x, z)` */
+  windDirection: readonly [number, number];
 }
 
 export interface FolkAssets {
@@ -229,6 +230,7 @@ export class Folk {
   readonly #animsMap: DataTexture;
   readonly #ids: Record<'peek' | 'blink' | 'hide' | 'stand', number>;
   /** the size of a folk in metres, and its cover line right of its ground point */
+  readonly #windDirection: readonly [number, number];
   readonly #width: number;
   readonly #height: number;
   readonly #coverLine: number;
@@ -275,7 +277,7 @@ export class Folk {
     {atlas, texture}: FolkAssets,
     renderer: WebGPURenderer,
     stage: PickStage,
-    {scale = 1, shadows}: FolkOptions,
+    {scale = 1, shadows, windDirection}: FolkOptions,
   ) {
     const peek = Array.from({length: 8}, (_, i) => `peek-0${i}`);
     for (const name of [...peek, 'blink-00', 'blink-01', 'blink-02', 'blink-03', 'hide-00']) atlasFrame(atlas, 'Folk', name);
@@ -292,6 +294,7 @@ export class Folk {
       hide: this.#anims.add('hide', {duration: 0}, atlas, ['hide-00']),
       stand: this.#anims.add('stand', {duration: 0}, atlas, ['peek-07']),
     };
+    this.#windDirection = windDirection;
     this.#animsMap = this.#anims.bakeDataTexture({renderer});
 
     // every frame shares the untrimmed size of 256 × 384, which the quad stands for
@@ -451,7 +454,7 @@ export class Folk {
       sprite.dissolve = Math.max(dissolve, tree.dissolve);
     }
     this.#sprites.setUniform('time', time);
-    this.#sprites.setUniform('windDirection', ...WIND_DIRECTION);
+    this.#sprites.setUniform('windDirection', ...this.#windDirection);
     this.#sprites.setUniform('lightPatchesSpeed', still ? 0 : PATCHES_DRIFT);
     this.#sprites.update();
   }

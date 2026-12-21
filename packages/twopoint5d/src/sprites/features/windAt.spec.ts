@@ -2,8 +2,8 @@ import {describe, expect, it} from 'vitest';
 import {windAt} from './windAt.js';
 
 describe('windAt', () => {
-  // the numbers are those of apps/lookbook/src/demos/gale-wood/wind.ts (BREEZE, STORM and its windAt())
-  it('matches the trees of gale-wood/wind.ts at 0, 0.5 and 1', () => {
+  // the numbers gale-wood's wind.ts had when the demo moved onto windAt()
+  it('matches the trees of gale-wood at 0, 0.5 and 1', () => {
     expect(windAt(0)).toEqual({amplitude: 0.2, frequency: 0.05, speed: 0.15, strength: 0, eased: 0});
     expect(windAt(1)).toEqual({amplitude: 1.4, frequency: 0.12, speed: 0.6, strength: 1, eased: 1});
     const mid = windAt(0.5);
@@ -14,7 +14,7 @@ describe('windAt', () => {
     expect(mid.eased).toBe(0.25);
   });
 
-  it('matches the grass of gale-wood/wind.ts at 0, 0.5 and 1', () => {
+  it('matches the grass of gale-wood at 0, 0.5 and 1', () => {
     const grass = {amplitude: [0.08, 0.5]} as const;
     expect(windAt(0, grass).amplitude).toBe(0.08);
     expect(windAt(1, grass).amplitude).toBe(0.5);
@@ -25,7 +25,7 @@ describe('windAt', () => {
     }
   });
 
-  it('matches the leaves of gale-wood/wind.ts at 0, 0.5 and 1', () => {
+  it('matches the leaves of gale-wood at 0, 0.5 and 1', () => {
     const rate = (s: number) => 0.15 + (70 - 0.15) * windAt(s).eased;
     expect(rate(0)).toBe(0.15);
     expect(rate(0.5)).toBeCloseTo(17.6125, 10);
