@@ -5,7 +5,7 @@ import {BURST, BurstClock, flightAt, type GlyphSeed, type GlyphState, glyphAt, g
 
 const camera = new Vector3(0, 2, 20);
 const origin = new Vector3(0, 1, 0);
-const state = (): GlyphState => ({x: 0, y: 0, z: 0, size: 0, fade: 0, s: 0});
+const state = (): GlyphState => ({x: 0, y: 0, z: 0, size: 0, fade: 0, glow: 0, s: 0});
 const at = (out: GlyphState) => new Vector3(out.x, out.y, out.z);
 /** the seconds into the flight at which a glyph passes the camera: s = 1 */
 const passAt = BURST.flight * 0.8 ** (1 / 0.85);
@@ -121,6 +121,26 @@ describe('burst', () => {
     expect(fromLine(at(out), origin, moved)).toBeLessThan(1e-9);
     glyphAt(seed, passAt, origin, moved, out);
     expect(at(out).distanceTo(moved)).toBeLessThan(1e-9);
+  });
+
+  it('glow is at most 1, never below its floor, and does not fall as the glyph is farther from the camera', () => {
+    const out = state();
+    const samples: [d: number, glow: number][] = [];
+    for (const seed of seeds(BURST.glyphs)) {
+      for (let k = 0; k / 30 <= BURST.flight; k++) {
+        glyphAt(seed, k / 30, origin, camera, out);
+        expect(out.glow).toBeLessThanOrEqual(1);
+        expect(out.glow).toBeGreaterThanOrEqual(BURST.glow.floor);
+        samples.push([at(out).distanceTo(camera), out.glow]);
+      }
+    }
+    samples.sort(([a], [b]) => a - b);
+    for (let i = 1; i < samples.length; i++) expect(samples[i]![1]).toBeGreaterThanOrEqual(samples[i - 1]![1] - 1e-12);
+    // at the camera it is the floor, far off it is whole
+    glyphAt({r0: 0, phi0: 0, spin: 1}, passAt, origin, camera, out);
+    expect(out.glow).toBeCloseTo(BURST.glow.floor, 9);
+    glyphAt({r0: 0, phi0: 0, spin: 1}, 0, origin, camera, out);
+    expect(out.glow).toBe(1);
   });
 
   it('the seeds lie within 0.9 m of the line and turn both ways', () => {

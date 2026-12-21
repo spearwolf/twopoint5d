@@ -37,7 +37,7 @@ const CAPACITY = 512;
 const IN_FLIGHT = 2;
 /** the green of the characters, picked in sRGB; `Color` holds it linear, as `Tint` multiplies */
 const TINT = new Color('#4dff9a');
-/** the glow: the glyph's own colour, three times as strong */
+/** the glow at a distance: the glyph's own colour, three times as strong; near the camera `glyphAt()`'s `glow` scales it down */
 const EMISSION = 3;
 /** the printable ASCII of the font, `## hacker-wood` in `assets-src/README.md` */
 const FIRST_CHAR = 33;
@@ -81,7 +81,7 @@ export class Bursts {
   readonly #heights: Float32Array;
   readonly #bursts: Burst[] = [];
   readonly #random = new SeededRandom(20261221);
-  readonly #state: GlyphState = {x: 0, y: 0, z: 0, size: 0, fade: 0, s: 0};
+  readonly #state: GlyphState = {x: 0, y: 0, z: 0, size: 0, fade: 0, glow: 0, s: 0};
   readonly #eye = new Vector3();
 
   /**
@@ -189,6 +189,7 @@ export class Bursts {
         glyph.setPosition(state.x, state.y, state.z);
         glyph.setSize(this.#widths[char]! * state.size, this.#heights[char]! * state.size);
         glyph.fade = state.fade;
+        glyph.setEmission(1, 1, 1, EMISSION * state.glow);
         burst.size[i] = state.size;
         burst.fade[i] = state.fade;
       }

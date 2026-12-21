@@ -5,8 +5,19 @@ import type {SeededRandom} from '../utils/seededRandom';
  * A burst of the figure: `glyphs` characters, each `flight` seconds on its way; its fade runs from 0 at
  * `nearFade[0]` metres from the camera to full at `nearFade[1]`; a glyph grows from `size[0]` to `size[1]`
  * metres as it closes on the camera.
+ *
+ * `glow` scales a glyph's emission down near the camera: whole beyond `glow.far` metres, `glow.floor` of it
+ * within `glow.near`, smoothly between. A glyph's area on the screen grows as 1/d² and the boxes of the
+ * cloud overlap many times near the pass, so at full emission the bloom saturates and washes the whole
+ * frame — trees included — green; the fade alone only starts within 2.2 m.
  */
-export const BURST = {glyphs: 180, flight: 4.2, nearFade: [0.35, 2.2], size: [0.1, 0.32]} as const;
+export const BURST = {
+  glyphs: 180,
+  flight: 4.2,
+  nearFade: [0.35, 2.2],
+  size: [0.1, 0.32],
+  glow: {floor: 0.15, near: 2, far: 12},
+} as const;
 
 /** the bursts come this many seconds after the clock's start, then every `every` seconds */
 const CLOCK = {first: 2.5, every: [9, 14]} as const;
@@ -18,13 +29,17 @@ export interface GlyphSeed {
   readonly spin: 1 | -1;
 }
 
-/** Where a glyph is: its middle, its size and fade, and how far along the line it runs (`s`, 1 at the camera). */
+/**
+ * Where a glyph is: its middle, its size and fade, the share of its emission it glows with (`glow`, see
+ * {@link BURST}), and how far along the line it runs (`s`, 1 at the camera).
+ */
 export interface GlyphState {
   x: number;
   y: number;
   z: number;
   size: number;
   fade: number;
+  glow: number;
   s: number;
 }
 
@@ -49,7 +64,8 @@ export function flightAt(t: number): number {
  * along the line from `origin` to `camera` — the camera's position now, so the cloud closes on the camera
  * wherever it moves and passes it at `s = 1` —, at `r0 · (0.15 + 1.6 s)` about the line, turned by
  * `phi0 + spin · 0.9 · t · (1 + s)`. Its fade is 0 for its first moment, within 0.35 m of the camera and
- * once it is well past it, so no glyph meets the near plane while it shows. Allocates nothing.
+ * once it is well past it, so no glyph meets the near plane while it shows; its glow falls to a floor
+ * as it nears the camera. Allocates nothing.
  */
 export function glyphAt(seed: GlyphSeed, t: number, origin: Vector3Like, camera: Vector3Like, out: GlyphState): GlyphState {
   const s = flightAt(t);
@@ -88,6 +104,8 @@ export function glyphAt(seed: GlyphSeed, t: number, origin: Vector3Like, camera:
   out.size = BURST.size[0] + (BURST.size[1] - BURST.size[0]) * Math.min(1, s);
   const d = Math.hypot(out.x - camera.x, out.y - camera.y, out.z - camera.z);
   out.fade = smoothstep(0, 0.25, t) * smoothstep(BURST.nearFade[0], BURST.nearFade[1], d) * (1 - smoothstep(1.1, 1.25, s));
+  const {floor, near, far} = BURST.glow;
+  out.glow = floor + (1 - floor) * smoothstep(near, far, d);
   return out;
 }
 

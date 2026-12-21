@@ -181,7 +181,8 @@ import {description, title} from './_hacker-wood.json';
       on(display, OnDisplayRenderFrame, Priority.High, ({now, deltaTime}) => {
         hackerCamera.update(deltaTime);
         // switched on while a burst flies, reduced motion takes its glyphs at once. Asked every frame, not
-        // by a change listener: Chromium sends no change to a query whose matches is read every frame
+        // by a change listener: under Playwright's emulation no change reached this query, which the page
+        // reads every frame, while a query made afresh got it
         const reduceMotion = motion.matches;
         if (reduceMotion) bursts.clear();
         // the panel's fire calls at once, the clock now and then; a call already lifting is not doubled
