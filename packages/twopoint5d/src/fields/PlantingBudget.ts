@@ -11,6 +11,11 @@ const UPDATE = 'PlantingBudget#update()';
  */
 export interface PlantingWork {
   /**
+   * Advances the dissolves of the factory by `seconds`, freeing the squares whose objects are gone;
+   * answers `errors` with what failed added, a list made where none was handed in.
+   */
+  advance(seconds: number, errors: unknown[] | undefined): unknown[] | undefined;
+  /**
    * Plants until `performance.now()` reaches `deadline`, checked before each step; answers `errors`
    * with what failed added, a list made where none was handed in.
    */
@@ -68,28 +73,30 @@ export class PlantingBudget {
   }
 
   /**
-   * Opens {@link ms} for this frame and lets each factory that shares the budget plant its pending
-   * squares, nearest first, one step at a time — one call of its function of places, one step of its
-   * `Scatter`'s job, or one square planted —, as long as `performance.now()` lies before the
-   * deadline: no frame works past it by more than one step. The factories take turns going first,
-   * one further each frame, in the order they joined.
+   * Advances the dissolves of each factory that shares the budget by `seconds` — the grow-ins and
+   * the replants, outside the budget's milliseconds —, then opens {@link ms} for this frame and lets
+   * each factory plant its pending squares, nearest first, one step at a time — one call of its
+   * function of places, one step of its `Scatter`'s job, or one square planted —, as long as
+   * `performance.now()` lies before the deadline: no frame works past it by more than one step. The
+   * factories take turns going first, one further each frame, in the order they joined.
    *
    * @param seconds the time since the last frame
    * @throws a `RangeError` for `seconds` that are no finite number of 0 or more, before anything is
    *   planted; what a factory's work threw — its function of places, a step of its `Scatter`, a
-   *   refusal of its places or of the field's `plant()`, an `init` —, once the frame's other work is
-   *   done. Several as an `AggregateError`
+   *   refusal of its places or of the field's `plant()`, an `init`, an `onFree` of a square freed
+   *   after its replant —, once the frame's other work is done. Several as an `AggregateError`
    */
   update(seconds: number): void {
     assertFiniteAtLeast(seconds, UPDATE, 'seconds', 0);
     if (this.#works.length === 0) return;
-    // a copy: an init may dispose a factory, which leaves the list in the middle of the loop
+    // a copy: an init or an onFree may dispose a factory, which leaves the list in the middle of the loop
     const works = this.#works.slice();
+    let errors: unknown[] | undefined;
+    for (const work of works) if (this.#works.includes(work)) errors = work.advance(seconds, errors);
     const count = works.length;
     const deadline = performance.now() + this.ms;
     const first = this.#first;
     this.#first = (first + 1) % count;
-    let errors: unknown[] | undefined;
     for (let i = 0; i < count; i++) {
       const work = works[(first + i) % count]!;
       if (this.#works.includes(work)) errors = work.plant(deadline, errors);

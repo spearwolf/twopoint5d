@@ -2,6 +2,9 @@ import type {Object3D} from 'three/webgpu';
 import type {IMap2DTileCoords, IMapTileFactory} from '../map2d/types.js';
 import {Scatter, type ScatterPlace} from '../scatter/Scatter.js';
 import type {ScatterJob} from '../scatter/ScatterJob.js';
+import {Dissolve} from '../sprites/features/Dissolve.js';
+import {assertFinite} from '../utils/assertFinite.js';
+import {assertFiniteAtLeast} from '../utils/assertFiniteAtLeast.js';
 import {describeThreeValue} from '../utils/describeThreeValue.js';
 import {describeValue} from '../utils/describeValue.js';
 import {isRecord} from '../utils/isRecord.js';
@@ -14,6 +17,7 @@ const WHERE = 'FieldSquares';
 const NEW = 'new FieldSquares()';
 const DESTROY = 'FieldSquares#destroyTile()';
 const DISPOSE = 'FieldSquares#dispose()';
+const REPLANT = 'FieldSquares#replant()';
 
 /** An object a {@link FieldSquares} planted: a handle of its field. */
 export type FieldSquaresHandle<Field> =
@@ -54,23 +58,85 @@ export interface FieldSquaresOptions<Field, Place = FieldSquaresPlace<Field>> {
   readonly init?: (handle: FieldSquaresHandle<Field>, place: Place) => void;
   /** Called with each object of a square before it is freed, while its handle is still alive. */
   readonly onFree?: (handle: FieldSquaresHandle<Field>) => void;
+  /**
+   * The seconds a new object dissolves in over: its `dissolve` is set to 1 before `init` and run
+   * down to 0 by the budget's `update()`, whatever `init` wrote to it. Needs `Dissolve` among the
+   * features of the field's kind.
+   */
+  readonly growIn?: number;
 }
 
-// what the factory reads of a handle and a place, whatever the field
-type Handle = {readonly alive: boolean};
+/** The options of {@link FieldSquares#replant}. */
+export interface FieldSquaresReplantOptions {
+  /**
+   * The seconds of the swap: each object dissolves out over half of them, after a delay of up to the
+   * other half by its distance from {@link from}. 0, or a field whose kind lists no `Dissolve`,
+   * swaps at once.
+   */
+  readonly seconds: number;
+  /** The point the old field dissolves out from, in the local space of the field; the middle of the squares held without it. */
+  readonly from?: {readonly x: number; readonly z: number};
+}
+
+// what the factory reads and writes of a handle and a place, whatever the field; `dissolve` only
+// where the kind lists Dissolve
+type Handle = {readonly alive: boolean; readonly x: number; readonly z: number; dissolve: number};
 type Place = SpriteFieldPlace & {readonly species?: unknown};
 
-// a square the map handed in: pending until it is planted, failed when its places could not be
+// where the places of the squares come from: a function, or the job of a scatter and the species kept
+interface PlacesSource {
+  readonly fn: ((col: number, row: number) => unknown) | undefined;
+  readonly scatter: Scatter | undefined;
+  readonly species: ReadonlySet<string> | undefined;
+}
+
+// a square the map handed in: pending until it is planted, failed when its places could not be,
+// leaving while its objects dissolve out for a replant, pending again once they are gone
 interface Square {
   readonly col: number;
   readonly row: number;
-  state: 'pending' | 'planted' | 'failed';
+  state: 'pending' | 'planted' | 'failed' | 'leaving';
   // the places, once worked out and until they are planted
   places: readonly Place[] | undefined;
   // a Scatter's job, from its first step until its places are whole
   job: ScatterJob | undefined;
   // the objects planted for the square, wherever they stand now
   handles: readonly Handle[];
+  // the seconds its next objects dissolve in over, undefined for none
+  fadeIn: number | undefined;
+  // while leaving, how many of its objects still dissolve out
+  running: number;
+}
+
+// a dissolve of one object from `from` to `to` over `duration` seconds once `delay` has passed; one
+// out names its leaving square, which it counts down when it ends
+interface DissolveRun {
+  readonly handle: Handle;
+  readonly square: Square | undefined;
+  readonly from: number;
+  readonly to: number;
+  readonly delay: number;
+  readonly duration: number;
+  elapsed: number;
+}
+
+// the places handed to the constructor or replant(), checked
+function placesSourceOf(places: unknown, where: string): PlacesSource {
+  if (typeof places === 'function') {
+    return {fn: places as (col: number, row: number) => unknown, scatter: undefined, species: undefined};
+  }
+  if (!isRecord(places) || !('scatter' in places)) {
+    throw new TypeError(`${where}: places must be a function (col, row) => places or {scatter}, got ${describeValue(places)}`);
+  }
+  const scatter = places['scatter'];
+  if (!(scatter instanceof Scatter)) {
+    throw new TypeError(`${where}: places.scatter must be a Scatter, got ${describeValue(scatter)}`);
+  }
+  const names = places['species'];
+  if (names !== undefined && (!Array.isArray(names) || names.length === 0 || !names.every((name) => typeof name === 'string'))) {
+    throw new TypeError(`${where}: places.species must be a list of one or more species names, got ${describeValue(names)}`);
+  }
+  return {fn: undefined, scatter, species: names === undefined ? undefined : new Set<string>(names)};
 }
 
 /**
@@ -90,9 +156,11 @@ interface Square {
  * - **It frees only what it planted**: objects planted into the field outside the map are left alone,
  *   and an object goes with the square it was planted for, wherever it was moved since.
  *
+ * With `growIn`, a new object dissolves in; {@link replant} dissolves the field out and the new one in.
+ *
  * The field, the budget and the functions handed in stay the caller's. After {@link dispose},
- * `createTile()` answers `undefined`, and `destroyTile()`, `updateTile()`, `update()` and a second
- * `dispose()` do nothing.
+ * `createTile()` answers `undefined`, `destroyTile()`, `updateTile()`, `update()` and a second
+ * `dispose()` do nothing, and `replant()` throws.
  */
 // biome-ignore lint/suspicious/noExplicitAny: SpriteField is invariant in its API, so only `any` admits a field of any kind
 export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, object>> implements IMapTileFactory<object> {
@@ -101,12 +169,15 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
   /** The budget the squares are planted under: the one handed in, or one of the factory's own of 3 ms. */
   readonly budget: PlantingBudget;
 
-  readonly #places: ((col: number, row: number) => unknown) | undefined;
-  readonly #scatter: Scatter | undefined;
-  readonly #species: ReadonlySet<string> | undefined;
+  #source: PlacesSource;
   readonly #init: ((handle: Handle, place: Place) => void) | undefined;
   readonly #onFree: ((handle: Handle) => void) | undefined;
   readonly #impostors: boolean;
+  readonly #growIn: number | undefined;
+  // whether the field's kind lists Dissolve
+  readonly #dissolves: boolean;
+  // the dissolves running, in no order
+  readonly #runs: DissolveRun[] = [];
   // the squares the map holds, in the order it handed them in
   readonly #squares = new Set<Square>();
   // the square whose places are worked out and wait for their plant: it keeps its turn
@@ -119,8 +190,9 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
   /**
    * @throws a `TypeError` for a field that is no `SpriteField` or `ImpostorField`, for `places` that
    *   are no function or `{scatter, species?}`, a `scatter` that is no `Scatter`, `species` that are no
-   *   list of one or more names, for options that are no object, a `budget` that is no `PlantingBudget` and an
-   *   `init` or `onFree` that is no function; an `Error` for a disposed field. Nothing is built then
+   *   list of one or more names, for options that are no object, a `budget` that is no `PlantingBudget`, an
+   *   `init` or `onFree` that is no function and a `growIn` on a kind without `Dissolve`; a `RangeError` for a
+   *   `growIn` that is no finite number of 0 or more; an `Error` for a disposed field. Nothing is built then
    */
   constructor(
     field: Field,
@@ -145,29 +217,11 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
         `${NEW}: field must be a SpriteField or an ImpostorField, got ${describeThreeValue(given, 'isObject3D')}`,
       );
     }
-    let scatter: Scatter | undefined;
-    let species: ReadonlySet<string> | undefined;
-    if (typeof places !== 'function') {
-      const given: unknown = places;
-      if (!isRecord(given) || !('scatter' in given)) {
-        throw new TypeError(`${NEW}: places must be a function (col, row) => places or {scatter}, got ${describeValue(places)}`);
-      }
-      if (!(given['scatter'] instanceof Scatter)) {
-        throw new TypeError(`${NEW}: places.scatter must be a Scatter, got ${describeValue(given['scatter'])}`);
-      }
-      scatter = given['scatter'];
-      const names = given['species'];
-      if (names !== undefined) {
-        if (!Array.isArray(names) || names.length === 0 || !names.every((name) => typeof name === 'string')) {
-          throw new TypeError(`${NEW}: places.species must be a list of one or more species names, got ${describeValue(names)}`);
-        }
-        species = new Set<string>(names);
-      }
-    }
+    const source = placesSourceOf(places, NEW);
     if (!isRecord(options as unknown)) {
       throw new TypeError(`${NEW}: options must be an object, got ${describeValue(options)}`);
     }
-    const {budget, init, onFree} = options;
+    const {budget, init, onFree, growIn} = options;
     if (budget !== undefined && !(budget instanceof PlantingBudget)) {
       throw new TypeError(`${NEW}: options.budget must be a PlantingBudget, got ${describeValue(budget)}`);
     }
@@ -177,17 +231,27 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
     if (onFree !== undefined && typeof onFree !== 'function') {
       throw new TypeError(`${NEW}: options.onFree must be a function, got ${describeValue(onFree)}`);
     }
+    if (growIn !== undefined) assertFiniteAtLeast(growIn, NEW, 'options.growIn', 0);
     this.field = field;
     this.#impostors = impostors;
     if (this.#fieldDisposed()) throw new Error(`${NEW}: the field is disposed`);
+    const features = impostors
+      ? ImpostorFieldInternals.kindOf(field as ImpostorField<never, object>).features
+      : (field as SpriteField<object>).kind.features;
+    this.#dissolves = features.includes(Dissolve);
+    if (growIn !== undefined && !this.#dissolves) {
+      throw new TypeError(`${NEW}: options.growIn needs Dissolve among the features of the field's kind`);
+    }
 
-    this.#places = typeof places === 'function' ? places : undefined;
-    this.#scatter = scatter;
-    this.#species = species;
+    this.#source = source;
+    this.#growIn = growIn;
     this.#init = init as ((handle: Handle, place: Place) => void) | undefined;
     this.#onFree = onFree as ((handle: Handle) => void) | undefined;
     this.budget = budget ?? new PlantingBudget();
-    this.#work = {plant: (deadline, errors) => this.#plant(deadline, errors)};
+    this.#work = {
+      advance: (seconds, errors) => this.#advance(seconds, errors),
+      plant: (deadline, errors) => this.#plant(deadline, errors),
+    };
     PlantingBudgetInternals.join(this.budget, this.#work);
   }
 
@@ -214,6 +278,8 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
       places: undefined,
       job: undefined,
       handles: [],
+      fadeIn: this.#growIn,
+      running: 0,
     };
     this.#squares.add(square);
     this.#pending++;
@@ -224,9 +290,9 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
   updateTile(_tile: object, _tileCoords: IMap2DTileCoords): void {}
 
   /**
-   * Frees the objects planted for the square, `onFree` called before each; a square not planted yet
-   * is never planted. An object the page freed already is passed over. Does nothing for an object
-   * that is no square of this factory.
+   * Frees the objects planted for the square, `onFree` called before each, at once also while they
+   * dissolve out for a replant; a square not planted yet is never planted. An object the page freed
+   * already is passed over. Does nothing for an object that is no square of this factory.
    *
    * @throws what `onFree` throws, once every object of the square is freed. Several as an `AggregateError`
    */
@@ -237,6 +303,89 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
     if (this.#current === square) this.#current = undefined;
     const errors = this.#free(square, undefined);
     if (errors !== undefined) throwCollected(errors, `${DESTROY}: more than one onFree threw`);
+  }
+
+  /**
+   * Swaps the places of the squares for `places`, which take the forms of the constructor's. Each
+   * object dissolves from the `dissolve` it holds to 1 over `seconds / 2`, starting after
+   * `seconds / 2 · d / dMax` — `d` its distance on the ground from `from`, `dMax` the farthest —, so
+   * the old field dissolves out from that point. A square whose last object is gone is freed,
+   * `onFree` first, and planted anew from `places` by the budget, dissolving in over `growIn`, else
+   * over `seconds / 2`. Squares not planted yet, a started `Scatter` job and squares whose places
+   * failed are planted from `places`. Objects already dissolving out for an earlier replant keep their
+   * run; the newest places win. On a kind without `Dissolve`, and with `seconds` 0, every square is
+   * freed at once.
+   *
+   * @throws an `Error` once disposed; a `TypeError` for `places` the constructor refuses and for
+   *   options that are no object or a `from` that is none; a `RangeError` for `seconds` that are no
+   *   finite number of 0 or more and a `from.x` or `from.z` that is not finite. Nothing changes then.
+   *   What `onFree` throws while squares are freed at once, once every one is freed; several as an
+   *   `AggregateError`
+   */
+  replant(places: FieldSquaresPlaces<Field>, options: FieldSquaresReplantOptions): void {
+    if (this.#disposed) throw new Error(`${REPLANT}: the squares are disposed`);
+    const source = placesSourceOf(places, REPLANT);
+    if (!isRecord(options as unknown)) {
+      throw new TypeError(`${REPLANT}: options must be an object {seconds, from?}, got ${describeValue(options)}`);
+    }
+    const seconds = assertFiniteAtLeast(options.seconds, REPLANT, 'seconds', 0);
+    let fromX: number;
+    let fromZ: number;
+    const from: unknown = options.from;
+    if (from === undefined) {
+      const middle = this.#middle();
+      fromX = (middle.col / 2) * this.field.chunkSize;
+      fromZ = (middle.row / 2) * this.field.chunkSize;
+    } else {
+      if (!isRecord(from)) throw new TypeError(`${REPLANT}: from must be an object {x, z}, got ${describeValue(from)}`);
+      fromX = assertFinite(from['x'], REPLANT, 'from.x');
+      fromZ = assertFinite(from['z'], REPLANT, 'from.z');
+    }
+
+    this.#source = source;
+    this.#current = undefined;
+    const half = seconds / 2;
+    const atOnce = !this.#dissolves || seconds === 0;
+    const fadeIn = this.#growIn ?? (atOnce ? undefined : half);
+    // the dissolves in end here: an object dissolves out from where its grow-in left it
+    const runs = this.#runs;
+    let kept = 0;
+    for (const run of runs) if (run.square !== undefined) runs[kept++] = run;
+    runs.length = kept;
+
+    let farthest = 0;
+    if (!atOnce) {
+      for (const square of this.#squares) {
+        if (square.state !== 'planted') continue;
+        for (const {alive, x, z} of square.handles) if (alive) farthest = Math.max(farthest, Math.hypot(x - fromX, z - fromZ));
+      }
+    }
+    let errors: unknown[] | undefined;
+    for (const square of this.#squares) {
+      square.places = undefined;
+      square.job = undefined;
+      square.fadeIn = fadeIn;
+      if (square.state === 'pending' || (square.state === 'leaving' && !atOnce)) continue;
+      if (square.state === 'planted' && !atOnce) {
+        for (const handle of square.handles) {
+          if (!handle.alive) continue;
+          const d = Math.hypot(handle.x - fromX, handle.z - fromZ);
+          const delay = farthest === 0 ? 0 : (half * d) / farthest;
+          runs.push({handle, square, from: handle.dissolve, to: 1, delay, duration: half, elapsed: 0});
+          square.running++;
+        }
+        if (square.running > 0) {
+          square.state = 'leaving';
+          continue;
+        }
+      }
+      // a square whose places failed, one without objects left, or one freed at once
+      square.state = 'pending';
+      square.running = 0;
+      this.#pending++;
+      errors = this.#free(square, errors);
+    }
+    if (errors !== undefined) throwCollected(errors, `${REPLANT}: more than one onFree threw`);
   }
 
   /** Does nothing: the squares are planted by the budget's `update()`. */
@@ -250,8 +399,8 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
 
   /**
    * Frees every object the factory planted, `onFree` called before each, drops the squares not
-   * planted yet and leaves the budget. The field and the budget stay the caller's. A second call
-   * does nothing.
+   * planted yet and the dissolves running, and leaves the budget. The field and the budget stay the
+   * caller's. A second call does nothing; `replant()` throws afterwards.
    *
    * @throws what `onFree` throws, once every object is freed. Several as an `AggregateError`
    */
@@ -262,6 +411,7 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
     let errors: unknown[] | undefined;
     for (const square of this.#squares) errors = this.#free(square, errors);
     this.#squares.clear();
+    this.#runs.length = 0;
     this.#pending = 0;
     this.#current = undefined;
     if (errors !== undefined) throwCollected(errors, `${DISPOSE}: more than one onFree threw`);
@@ -271,6 +421,44 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
     return this.#impostors
       ? ImpostorFieldInternals.isDisposed(this.field as ImpostorField<never, object>)
       : SpriteFieldInternals.isDisposed(this.field as SpriteField<object>);
+  }
+
+  // the dissolves of a frame, advanced by its seconds: a run ended is swap-removed, and a leaving square
+  // whose last run ends is freed and pending again
+  #advance(seconds: number, errors: unknown[] | undefined): unknown[] | undefined {
+    const runs = this.#runs;
+    let i = 0;
+    while (i < runs.length) {
+      const run = runs[i]!;
+      const {handle} = run;
+      // a handle freed by the page, with its square or with the field ends its run unwritten
+      let ended = !handle.alive;
+      if (!ended) {
+        run.elapsed += seconds;
+        const t = run.elapsed - run.delay;
+        if (t >= run.duration) {
+          handle.dissolve = run.to;
+          ended = true;
+        } else if (t > 0) {
+          handle.dissolve = run.from + ((run.to - run.from) * t) / run.duration;
+        }
+      }
+      if (!ended) {
+        i++;
+        continue;
+      }
+      // the last run, not advanced yet, takes its place
+      runs[i] = runs[runs.length - 1]!;
+      runs.pop();
+      const square = run.square;
+      // a square freed at once or taken back while it was leaving counts nothing down: its runs are stale
+      if (square !== undefined && square.state === 'leaving' && --square.running === 0 && this.#squares.has(square)) {
+        square.state = 'pending';
+        this.#pending++;
+        errors = this.#free(square, errors);
+      }
+    }
+    return errors;
   }
 
   // the work of a frame: one step at a time — the places of a square, or its plant — until the deadline
@@ -288,8 +476,8 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
     return errors;
   }
 
-  // the pending square whose middle lies nearest to the middle of the box of every square held
-  #nearestPending(): Square | undefined {
+  // the middle of the box of every square held, in squares and doubled, so in whole numbers
+  #middle(): {col: number; row: number} {
     let minCol = Number.POSITIVE_INFINITY;
     let maxCol = Number.NEGATIVE_INFINITY;
     let minRow = Number.POSITIVE_INFINITY;
@@ -300,9 +488,12 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
       if (row < minRow) minRow = row;
       if (row > maxRow) maxRow = row;
     }
-    // twice the middles, in whole numbers
-    const middleCol = minCol + maxCol + 1;
-    const middleRow = minRow + maxRow + 1;
+    return {col: minCol + maxCol + 1, row: minRow + maxRow + 1};
+  }
+
+  // the pending square whose middle lies nearest to the middle of the box of every square held
+  #nearestPending(): Square | undefined {
+    const {col: middleCol, row: middleRow} = this.#middle();
     let nearest: Square | undefined;
     let nearestDistance = Number.POSITIVE_INFINITY;
     for (const square of this.#squares) {
@@ -323,19 +514,19 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
   #workOut(square: Square, deadline: number, errors: unknown[] | undefined): unknown[] | undefined {
     try {
       let places: unknown;
-      if (this.#scatter === undefined) {
-        places = this.#places!(square.col, square.row);
+      const {fn, scatter, species} = this.#source;
+      if (scatter === undefined) {
+        places = fn!(square.col, square.row);
         if (!Array.isArray(places)) {
           throw new TypeError(
             `${WHERE}: places(${square.col}, ${square.row}) must answer a list of places, got ${describeValue(places)}`,
           );
         }
       } else {
-        const job = (square.job ??= this.#scatter.squareJob(square.col, square.row, this.field.chunkSize));
+        const job = (square.job ??= scatter.squareJob(square.col, square.row, this.field.chunkSize));
         this.#current = square;
         if (!job.step(deadline)) return errors;
         square.job = undefined;
-        const species = this.#species;
         places = species === undefined ? job.places : job.places.filter((place) => species.has(place.species));
       }
       if (this.#impostors) this.#checkSpecies(square, places as readonly unknown[]);
@@ -372,13 +563,17 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
     }
   }
 
-  // one step: the places of a square planted, then init called with each object
+  // one step: the places of a square planted, dissolve 1 written to each object where it dissolves in,
+  // then init called with each object
   #plantSquare(square: Square, errors: unknown[] | undefined): unknown[] | undefined {
     const places = square.places!;
     square.places = undefined;
     let handles: readonly Handle[];
     try {
-      handles = this.#impostors ? this.#plantImpostors(places) : (this.field as SpriteField<object>).plant(places);
+      // a handle of either field stands somewhere, and holds a dissolve where the kind lists Dissolve
+      handles = this.#impostors
+        ? this.#plantImpostors(places)
+        : ((this.field as SpriteField<object>).plant(places) as unknown as readonly Handle[]);
     } catch (error) {
       square.state = 'failed';
       this.#pending--;
@@ -388,6 +583,13 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
     square.state = 'planted';
     this.#pending--;
     square.handles = handles;
+    const fadeIn = square.fadeIn;
+    if (fadeIn !== undefined) {
+      for (const handle of handles) {
+        handle.dissolve = 1;
+        this.#runs.push({handle, square: undefined, from: 1, to: 0, delay: 0, duration: fadeIn, elapsed: 0});
+      }
+    }
     const init = this.#init;
     if (init !== undefined) {
       for (let i = 0; i < handles.length; i++) {
@@ -428,7 +630,7 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
       for (const handle of handles) if (handle !== undefined) field.freeInstance(handle);
       throw error;
     }
-    return handles;
+    return handles as unknown as Handle[];
   }
 
   // frees the objects of a square, onFree before each; one the page freed is passed over

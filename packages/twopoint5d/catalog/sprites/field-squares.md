@@ -10,11 +10,13 @@ exports:
   - FieldSquaresPlaces
   - FieldSquaresPlace
   - FieldSquaresHandle
+  - FieldSquaresReplantOptions
 builds: [strategy-2-5d, boomer-shooter, website-visual]
 guide:
   - sprites.md#endless-fields-fieldsquares
   - sprites.md#an-endless-forest-around-the-camera
   - sprites.md#the-time-budget-and-the-order-of-the-squares
+  - sprites.md#growing-in-and-replanting
   - sprites.md#the-options-of-the-squares-and-what-is-refused
 combinesWith:
   - id: scatter
@@ -28,6 +30,10 @@ combinesWith:
 variants:
   - name: Places from a Scatter, in steps
     description: "`{scatter, species?}` in place of the function of places: the factory works the `squareJob()` of each square row by row within the frame's milliseconds, one job at a time, nearest square first."
+  - name: Grown in
+    description: "`growIn` seconds on a kind with `Dissolve`: each new object starts at `dissolve` 1 and runs down to 0, so the squares at the rim dissolve in instead of popping up."
+  - name: Replanted
+    description: "`replant(places, {seconds, from?})` swaps the places — a new seed, another scatter —: the old objects dissolve out from a point outwards, each square is planted anew as its last object goes and dissolves in."
 ---
 
 A field that grows around the camera and frees what lies behind: `FieldSquares` plants the squares a
@@ -42,6 +48,8 @@ budget.
   the grass close around the camera, each layer over a map of its own.
 - A world whose scenery comes back the same wherever the camera returns, from a function of places such
   as a `Scatter`'s squares.
+- A world that changes under the camera: a new seed dissolves the old forest out from the camera and the
+  new one in, square by square.
 
 ## Not for
 
@@ -51,5 +59,5 @@ budget.
 ## Saves you from
 
 A queue of the squares around the camera, sorted nearest first, a deadline of your own against
-`performance.now()` that spreads their planting over frames, and a list of handles per square to free
-the square when it falls behind.
+`performance.now()` that spreads their planting over frames, a list of handles per square to free
+the square when it falls behind, and a list of the objects dissolving in or out, advanced every frame.

@@ -4,6 +4,7 @@ export {
   type FieldSquaresOptions,
   type FieldSquaresPlace,
   type FieldSquaresPlaces,
+  type FieldSquaresReplantOptions,
 } from './FieldSquares.js';
 export {
   ImpostorField,

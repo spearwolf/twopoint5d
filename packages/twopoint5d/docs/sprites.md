@@ -4768,6 +4768,68 @@ fields' `update()`.
 - **Freeing is not budgeted.** The map takes a square back in `map.update()`, and its objects are freed
   in that call.
 
+### Growing in and replanting
+
+A square that pops into the field is a square the camera notices. Where the kind of the field lists
+`Dissolve`, `growIn` lets each new object dissolve in, and `replant()` swaps the whole field for new
+places — a new seed, another scatter — by dissolving the old one out from a point and the new one in:
+
+```ts check
+import {Dissolve, FieldSquares, ImpostorField, Scatter, type ScatterOptions, type SpriteField} from '@spearwolf/twopoint5d';
+import type {PerspectiveCamera} from 'three/webgpu';
+
+declare const camera: PerspectiveCamera;
+declare const button: HTMLButtonElement;
+// a meadow whose sprite kind lists Dissolve, and the options of the two scatters
+declare const grass: SpriteField<object>;
+declare const treeOptions: ScatterOptions;
+declare const grassOptions: ScatterOptions;
+
+const forest = new ImpostorField({features: [Dissolve], chunkSize: 100, nearLimit: 150});
+const woods = new Scatter(treeOptions);
+
+// each new tree dissolves in over 1.5 seconds, each new tuft over 1
+const trees = new FieldSquares(forest, {scatter: woods}, {growIn: 1.5});
+const grasses = new FieldSquares(
+  grass,
+  {scatter: new Scatter({...grassOptions, under: {scatter: woods, shade: 0.9}})},
+  {budget: trees.budget, growIn: 1},
+);
+
+let next = treeOptions.seed;
+button.addEventListener('click', () => {
+  next++;
+  const newWoods = new Scatter({...treeOptions, seed: next});
+  // the old field dissolves out from the camera outwards over 3 seconds, the new one in behind it
+  const from = {x: camera.position.x, z: camera.position.z};
+  trees.replant({scatter: newWoods}, {seconds: 3, from});
+  grasses.replant({scatter: new Scatter({...grassOptions, seed: next, under: {scatter: newWoods, shade: 0.9}})}, {seconds: 3, from});
+});
+```
+
+- **`growIn` dissolves a new object in.** Each object a square plants starts at `dissolve` 1, written
+  before `init`, and runs down to 0 over `growIn` seconds, whatever `init` wrote to `dissolve`. The
+  frame that plants it leaves it at 1; each `budget.update(delta)` after lowers it by `delta`. A
+  `growIn` on a kind without `Dissolve` is refused, since there would be nothing to see.
+- **`replant(places, {seconds, from?})` swaps the places.** `places` takes the forms of the
+  constructor's. Each object dissolves from where its `dissolve` stands to 1 over half of `seconds`,
+  after a delay of up to the other half by its distance from `from` — a point in the local space of the
+  field, by default the middle of the squares held, which under a rectangle around the camera is the
+  camera's square —, so the old field dissolves outwards from it. A square whose last object is gone is
+  freed, `onFree` first, and planted anew from the new places under the budget, dissolving in over
+  `growIn`, or over half of `seconds` without it.
+- **At once without `Dissolve`.** On a kind without `Dissolve`, and with `seconds` 0, `replant()` frees
+  every square at once, and the budget plants the new places from its next `update()` on.
+- **Nothing old is planted after a replant.** Squares not planted yet and a started `Scatter` job are
+  planted from the new places, and a square whose places failed is tried again with them. A replant
+  during a replant lets the objects already dissolving out finish their run, from where they are; every
+  square ends with the newest places.
+- **What you wrote to an object goes with it.** The new objects of a square come as the new places and
+  `init` plant them; a page that keeps handles lets go of the old ones in `onFree`.
+- **A dissolve costs a write per object and frame.** `budget.update(delta)` advances every running
+  dissolve before it plants, outside its milliseconds: one write of `dissolve` per object growing in or
+  dissolving out, and none once they are done.
+
 ### The options of the squares and what is refused
 
 `new FieldSquares(field, places, options)`:
@@ -4779,6 +4841,15 @@ fields' `update()`.
 | `budget` | the `PlantingBudget` shared with other factories | one of its own of 3 ms |
 | `init` | `(handle, place) => void`, called with each object planted and its place, in the order of the places of its square | — |
 | `onFree` | `(handle) => void`, called with each object before it is freed, while its handle is alive | — |
+| `growIn` | the seconds a new object dissolves in over, its `dissolve` set to 1 before `init`; the kind of the field lists `Dissolve` | no grow-in |
+
+`squares.replant(places, {seconds, from?})`:
+
+| option | | default |
+| --- | --- | --- |
+| `places` | the new places, in the forms of the constructor's | — |
+| `seconds` | the seconds of the swap: each object dissolves out over half of them, after a delay of up to the other half by its distance from `from`; 0 swaps at once | — |
+| `from` | `{x, z}`, the point the old field dissolves out from, in the local space of the field | the middle of the squares held |
 
 The places of an `ImpostorField` are planted species by species. A place outside its square is planted
 where it says and freed with the square it was planted for.
@@ -4788,6 +4859,8 @@ What is refused, and when:
 | call | refused | error |
 | --- | --- | --- |
 | `new FieldSquares()` | a field that is no `SpriteField` or `ImpostorField`, `places` that are no function or `{scatter}`, a `scatter` that is no `Scatter`, `species` that are no list of one or more names, options that are no object, a `budget` that is no `PlantingBudget`, an `init` or `onFree` that is no function | `TypeError` |
+| `new FieldSquares()` | a `growIn` on a kind without `Dissolve` | `TypeError` |
+| `new FieldSquares()` | a `growIn` that is no finite number of 0 or more | `RangeError` |
 | `new FieldSquares()` | a disposed field | `Error` |
 | `createTile()` | a tile whose width or height is not the field's `chunkSize`; nothing is noted | `RangeError` |
 | `new PlantingBudget()` | an `ms` that is no finite number above 0 | `RangeError` |
@@ -4796,7 +4869,11 @@ What is refused, and when:
 | `PlantingBudget#update()` | a place of an `ImpostorField` that names no species | `TypeError` |
 | `PlantingBudget#update()` | a place of a species the field has not, listing those it has | `Error` |
 | `PlantingBudget#update()` | what `places`, a step of the `Scatter`, the field's `plant()` and `init` throw, in their words | as thrown |
-| `destroyTile()`, `dispose()` | what `onFree` throws, once every object is freed | as thrown |
+| `replant()` | `places` the constructor refuses, options that are no object, a `from` that is no object; nothing changes | `TypeError` |
+| `replant()` | `seconds` that are no finite number of 0 or more, a `from.x` or `from.z` that is not finite; nothing changes | `RangeError` |
+| `replant()` | a call after `dispose()` | `Error` |
+| `PlantingBudget#update()` | what `onFree` throws for a square freed after its replant, once the frame's other work is done | as thrown |
+| `destroyTile()`, `dispose()`, `replant()` | what `onFree` throws, once every object is freed | as thrown |
 
 The errors of a frame's work come out of `PlantingBudget#update()` once the frame's other squares are
 done, several as an `AggregateError`. Every place of a square is checked before any is planted, and a
@@ -4804,9 +4881,10 @@ square whose places fail stays empty until the map hands it in anew; one whose `
 planted.
 
 `dispose()` frees every object the factory planted, `onFree` first, drops the squares not planted yet
-and leaves its budget; the field and the budget stay yours. Afterwards `createTile()` answers
-`undefined`, and `destroyTile()`, `update()` and a second `dispose()` do nothing. A field disposed
-under its squares plants nothing more, and its handles are dead, which the free passes over.
+and the dissolves running, and leaves its budget; the field and the budget stay yours. Afterwards
+`createTile()` answers `undefined`, `destroyTile()`, `update()` and a second `dispose()` do nothing,
+and `replant()` throws. A field disposed under its squares plants nothing more, and its handles are
+dead, which the free and the dissolves pass over.
 `PlantingBudget` holds nothing to release and has no `dispose()`.
 
 ## Shadows on the ground: `GroundShadowMap`
