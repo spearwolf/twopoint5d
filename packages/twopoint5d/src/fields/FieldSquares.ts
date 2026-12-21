@@ -61,7 +61,7 @@ export interface FieldSquaresOptions<Field, Place = FieldSquaresPlace<Field>> {
   /**
    * The seconds a new object dissolves in over: its `dissolve` is set to 1 before `init` and run
    * down to 0 by the budget's `update()`, whatever `init` wrote to it. Needs `Dissolve` among the
-   * features of the field's kind.
+   * features of the field's kind. 0 dissolves nothing in.
    */
   readonly growIn?: number;
 }
@@ -314,7 +314,9 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
    * over `seconds / 2`. Squares not planted yet, a started `Scatter` job and squares whose places
    * failed are planted from `places`. Objects already dissolving out for an earlier replant keep their
    * run; the newest places win. On a kind without `Dissolve`, and with `seconds` 0, every square is
-   * freed at once.
+   * freed at once. `init` is handed the place of whichever source planted the square: a factory built
+   * from `{scatter}` and replanted with a function hands it the function's places, which carry no
+   * `yaw`, `scale`, `species` or `age` unless the function answers them.
    *
    * @throws an `Error` once disposed; a `TypeError` for `places` the constructor refuses and for
    *   options that are no object or a `from` that is none; a `RangeError` for `seconds` that are no
@@ -584,7 +586,8 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
     this.#pending--;
     square.handles = handles;
     const fadeIn = square.fadeIn;
-    if (fadeIn !== undefined) {
+    // a fade-in of 0 seconds dissolves nothing in, so the new objects show from their first frame
+    if (fadeIn !== undefined && fadeIn > 0) {
       for (const handle of handles) {
         handle.dissolve = 1;
         this.#runs.push({handle, square: undefined, from: 1, to: 0, delay: 0, duration: fadeIn, elapsed: 0});

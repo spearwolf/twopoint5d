@@ -4809,23 +4809,27 @@ button.addEventListener('click', () => {
 
 - **`growIn` dissolves a new object in.** Each object a square plants starts at `dissolve` 1, written
   before `init`, and runs down to 0 over `growIn` seconds, whatever `init` wrote to `dissolve`. The
-  frame that plants it leaves it at 1; each `budget.update(delta)` after lowers it by `delta`. A
-  `growIn` on a kind without `Dissolve` is refused, since there would be nothing to see.
+  frame that plants it leaves it at 1; each `budget.update(delta)` after lowers it by `delta / growIn`.
+  A `growIn` of 0 dissolves nothing in. A `growIn` on a kind without `Dissolve` is refused, since there
+  would be nothing to see.
 - **`replant(places, {seconds, from?})` swaps the places.** `places` takes the forms of the
   constructor's. Each object dissolves from where its `dissolve` stands to 1 over half of `seconds`,
   after a delay of up to the other half by its distance from `from` — a point in the local space of the
   field, by default the middle of the squares held, which under a rectangle around the camera is the
   camera's square —, so the old field dissolves outwards from it. A square whose last object is gone is
   freed, `onFree` first, and planted anew from the new places under the budget, dissolving in over
-  `growIn`, or over half of `seconds` without it.
+  `growIn`, or over half of `seconds` without it. `init` is handed the place of whichever source
+  planted the square: squares of a factory built from `{scatter}` and replanted with a function hand it
+  plain places, without `yaw`, `scale`, `species` or `age` unless your function answers them.
 - **At once without `Dissolve`.** On a kind without `Dissolve`, and with `seconds` 0, `replant()` frees
   every square at once, and the budget plants the new places from its next `update()` on.
 - **Nothing old is planted after a replant.** Squares not planted yet and a started `Scatter` job are
   planted from the new places, and a square whose places failed is tried again with them. A replant
   during a replant lets the objects already dissolving out finish their run, from where they are; every
   square ends with the newest places.
-- **What you wrote to an object goes with it.** The new objects of a square come as the new places and
-  `init` plant them; a page that keeps handles lets go of the old ones in `onFree`.
+- **What you wrote to an object goes with it.** Values you wrote to an old object are gone with it; the
+  new objects get only what their places and `init` give them. A page that keeps handles lets go of the
+  old ones in `onFree`.
 - **A dissolve costs a write per object and frame.** `budget.update(delta)` advances every running
   dissolve before it plants, outside its milliseconds: one write of `dissolve` per object growing in or
   dissolving out, and none once they are done.

@@ -1,3 +1,4 @@
+import {BoxGeometry, DataTexture, Mesh, MeshBasicNodeMaterial, RenderTarget, Vector3} from 'three/webgpu';
 import {afterEach, beforeEach, describe, expect, test, vi} from 'vitest';
 
 import {AABB2} from '../map2d/AABB2.js';
@@ -8,8 +9,9 @@ import {BillboardPlacement} from '../sprites/features/BillboardPlacement.js';
 import {Dissolve} from '../sprites/features/Dissolve.js';
 import {InstancePosition} from '../sprites/features/InstancePosition.js';
 import {QuadSize} from '../sprites/features/QuadSize.js';
+import {ImpostorSheet} from '../sprites/impostor/ImpostorSheet.js';
 import {QuadBase} from '../sprites/SpriteBase.js';
-import {FieldSquares} from './FieldSquares.js';
+import {FieldSquares, type FieldSquaresHandle} from './FieldSquares.js';
 import {ImpostorField} from './ImpostorField.js';
 import {PlantingBudget} from './PlantingBudget.js';
 import {SpriteField, type SpriteFieldHandle, type SpriteFieldPlace} from './SpriteField.js';
@@ -64,6 +66,17 @@ const standing = <Api extends object>(field: SpriteField<Api>) => {
 
 const sorted = (places: readonly SpriteFieldPlace[]) =>
   places.map(({x, y, z}) => ({x, y, z})).sort((a, b) => a.x - b.x || a.z - b.z);
+
+// a sheet as bakeImpostor() builds it, without a renderer
+const makeSheet = () =>
+  new ImpostorSheet({
+    target: new RenderTarget(64, 64, {count: 2}),
+    hull: new DataTexture(),
+    views: 4,
+    cellSize: 16,
+    center: new Vector3(0, 3, 4),
+    radius: 2,
+  });
 
 const errorOf = (fn: () => unknown): Error => {
   try {
@@ -437,6 +450,115 @@ describe('FieldSquares growing in and replanting', () => {
     // the square completed: planted anew
     expect(standing(field)).toEqual(sorted(shiftedOf(0, 0)));
     expect(handles).toHaveLength(4);
+    field.dispose();
+  });
+
+  test('a growIn of 0 dissolves nothing in, and neither does a replant whose fade-in comes out 0', () => {
+    const field = makeField();
+    let handles: Handle[] = [];
+    const inInit: number[] = [];
+    const squares = new FieldSquares(field, latticeOf, {
+      budget: roomy(),
+      growIn: 0,
+      init: (handle) => {
+        inInit.push(handle.dissolve);
+        handles.push(handle);
+      },
+    });
+    squares.createTile(tile(0, 0));
+    squares.budget.update(0.25);
+    // no dissolve 1 written: the new objects show from their first frame
+    expect(inInit).toEqual([0, 0, 0, 0]);
+    expect(dissolvesOf(handles)).toEqual([0, 0, 0, 0]);
+    handles = [];
+
+    squares.replant(shiftedOf, {seconds: 2});
+    for (let frame = 0; frame < 4; frame++) squares.budget.update(0.5);
+    expect(standing(field)).toEqual(sorted(shiftedOf(0, 0)));
+    expect(dissolvesOf(handles)).toEqual([0, 0, 0, 0]);
+    field.dispose();
+  });
+
+  test('an impostor field grows in and is replanted through the dissolve of its handles', () => {
+    const forest = new ImpostorField({features: [Dissolve], chunkSize: 10, nearLimit: 4, reach: 9});
+    forest.addSpecies('oak', {sheet: makeSheet(), parts: new Mesh(new BoxGeometry(1, 1, 1), new MeshBasicNodeMaterial())});
+    const oaksOf = (lattice: (col: number, row: number) => SpriteFieldPlace[]) => (col: number, row: number) =>
+      lattice(col, row).map((place) => ({...place, species: 'oak'}));
+    let trees: FieldSquaresHandle<typeof forest>[] = [];
+    const squares = new FieldSquares(forest, oaksOf(latticeOf), {
+      budget: roomy(),
+      growIn: 1,
+      init: (handle) => trees.push(handle),
+    });
+    squares.createTile(tile(0, 0));
+    squares.budget.update(0.5);
+    expect(trees.map((tree) => tree.dissolve)).toEqual([1, 1, 1, 1]);
+    squares.budget.update(0.5);
+    expect(trees.map((tree) => tree.dissolve)).toEqual([0.5, 0.5, 0.5, 0.5]);
+    squares.budget.update(0.5);
+    expect(trees.map((tree) => tree.dissolve)).toEqual([0, 0, 0, 0]);
+    const old = trees;
+    trees = [];
+
+    squares.replant(oaksOf(shiftedOf), {seconds: 2, from: {x: 2.5, z: 2.5}});
+    squares.budget.update(0.5);
+    expect(old.map((tree) => tree.dissolve)).toEqual([0.5, 0, 0, 0]);
+    for (let frame = 0; frame < 3; frame++) squares.budget.update(0.5);
+    expect(old.every((tree) => !tree.alive)).toBe(true);
+    expect(trees.map(({x, z}) => ({x, z}))).toEqual(shiftedOf(0, 0).map(({x, z}) => ({x, z})));
+    expect(trees.map((tree) => tree.dissolve)).toEqual([1, 1, 1, 1]);
+    squares.budget.update(0.5);
+    expect(trees.map((tree) => tree.dissolve)).toEqual([0.5, 0.5, 0.5, 0.5]);
+    squares.dispose();
+    forest.dispose();
+  });
+
+  test('an onFree that throws while a replant swaps at once frees the whole square and throws out of replant()', () => {
+    const field = makeField();
+    const handles: Handle[] = [];
+    const thrown = new Error('onFree threw');
+    let throwing = true;
+    const squares = new FieldSquares(field, latticeOf, {
+      budget: roomy(),
+      init: (handle) => handles.push(handle),
+      onFree: (handle) => {
+        if (throwing && handle === handles[1]) throw thrown;
+      },
+    });
+    squares.createTile(tile(0, 0));
+    squares.budget.update(0.5);
+    const old = [...handles];
+
+    expect(errorOf(() => squares.replant(shiftedOf, {seconds: 0}))).toBe(thrown);
+    expect(old.every((handle) => !handle.alive)).toBe(true);
+    throwing = false;
+    squares.budget.update(0.5);
+    expect(standing(field)).toEqual(sorted(shiftedOf(0, 0)));
+    field.dispose();
+  });
+
+  test('an onFree that throws after a square dissolved out frees the whole square, plants the new places and throws out of update()', () => {
+    const field = makeField();
+    const handles: Handle[] = [];
+    const thrown = new Error('onFree threw');
+    const squares = new FieldSquares(field, latticeOf, {
+      budget: roomy(),
+      init: (handle) => handles.push(handle),
+      onFree: (handle) => {
+        if (handle === old[1]) throw thrown;
+      },
+    });
+    squares.createTile(tile(0, 0));
+    squares.budget.update(0.5);
+    const old = [...handles];
+
+    squares.replant(shiftedOf, {seconds: 2});
+    for (let frame = 0; frame < 3; frame++) squares.budget.update(0.5);
+    expect(old.every((handle) => handle.alive)).toBe(true);
+    // at 2 s the square has dissolved out: freed, and planted anew in the same frame
+    expect(errorOf(() => squares.budget.update(0.5))).toBe(thrown);
+    expect(old.every((handle) => !handle.alive)).toBe(true);
+    expect(standing(field)).toEqual(sorted(shiftedOf(0, 0)));
     field.dispose();
   });
 
