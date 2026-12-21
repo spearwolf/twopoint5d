@@ -14,6 +14,8 @@ combinesWith:
     why: "One `LightPatches` feature darkens a model of one's own and its sprite stand-in by the same patch where they stand."
   - id: impostor-field
     why: "`LightPatches` listed once in `features` darkens the near models and the far impostors by the same patches."
+  - id: sprite-field
+    why: "A meadow of a `SpriteField` lies under drifting light: its ground reads `lightPatchesAt(positionWorld, field.uniforms!)` and follows every `setUniform()`."
   - id: ground-shadow-map
     why: "The shadows of the trees lie still; the patches of light drift over them, over the trees and over the ground."
 ---

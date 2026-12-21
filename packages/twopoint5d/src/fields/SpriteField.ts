@@ -288,7 +288,7 @@ export class SpriteField<Api extends object> extends Group {
   /**
    * The uniform nodes of the field's sprites, the ones {@link setUniform} writes — present from
    * construction, before the first plant, so a ground that reads them (`lightPatchesAt(positionWorld,
-   * sprites.uniforms)`) can be built first and follows every `setUniform()`; `undefined` once disposed.
+   * sprites.uniforms!)`) can be built first and follows every `setUniform()`; `undefined` once disposed.
    */
   get uniforms(): Readonly<Record<string, SpriteUniformNode>> | undefined {
     return this.#reference?.uniforms;

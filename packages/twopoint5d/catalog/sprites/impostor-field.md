@@ -44,7 +44,7 @@ combinesWith:
   - id: ground-shadow-map
     why: "A forest of your own models casts its shadows on the ground and on the grass at its foot through a `GroundShadowMap`, near objects included, so nothing jumps at the hand-over."
   - id: light-patches
-    why: "`LightPatches` listed once in `features` darkens the near models and the far impostors by the same patches, and `lightPatchesAt(positionWorld, field.species('oak').uniforms)` drifts the ground in step with every `setUniform()`."
+    why: "`LightPatches` listed once in `features` darkens the near models and the far impostors by the same patches, and `lightPatchesAt(positionWorld, field.species('oak').uniforms!)` drifts the ground in step with every `setUniform()`."
   - id: glitch
     why: "`Glitch` listed once in `features` breaks up the near models and the far impostors in the same bands, and their shadows go with them."
 variants:

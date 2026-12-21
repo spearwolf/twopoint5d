@@ -181,7 +181,7 @@ export interface ImpostorFieldSpecies {
   /**
    * The uniform nodes of the species' sprite form: the ones the field's `setUniform()` (without `reach`
    * or with `'sprite'`) and this species' `setUniform()` write, so a ground that reads them, as
-   * `lightPatchesAt(positionWorld, field.species('oak').uniforms)` does, follows every write. Present
+   * `lightPatchesAt(positionWorld, field.species('oak').uniforms!)` does, follows every write. Present
    * from `addSpecies()` on; `undefined` once the field is disposed.
    */
   readonly uniforms: Readonly<Record<string, SpriteUniformNode>> | undefined;

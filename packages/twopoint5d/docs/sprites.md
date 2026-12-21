@@ -4880,8 +4880,8 @@ grassSprites.setUniform('groundShadeDarkness', 0.6);
   disposed: every map at once. A plant, a free, a move or a change of `visible` in a field: every map that
   sees the object's shadow, at once — the old place and the new one for a move. A written attribute, a
   dissolve, a running glitch: the near map at once, the middle and far maps at most four times a
-  second, and the last step within 250 ms though nothing is written after it. A sun at or below the horizon casts nothing — every
-  map is drawn once, empty, and nothing a field or a mesh does draws until the sun is up again. A still
+  second, and the last step within 250 ms though nothing is written after it. A sun at or below the horizon casts
+  nothing — every map is drawn once, empty, and nothing a field or a mesh does draws until the sun is up again. A still
   frame draws nothing and leaves the renderer untouched; a frame that draws draws far, middle, near and
   hands the renderer back with the target and the clear colour and alpha it had.
 - **The cost of a write.** A write to an object makes the map compare every object of its species with
