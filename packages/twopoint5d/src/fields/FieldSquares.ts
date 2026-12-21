@@ -335,13 +335,13 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
    * object dissolves from the `dissolve` it holds to 1 over `seconds / 2`, starting after
    * `seconds / 2 · d / dMax` — `d` its distance on the ground from `from`, by default the point of
    * {@link setFocus} or the middle of the squares held, `dMax` the farthest —, so the old field
-   * dissolves out from that point. A square whose last object is gone is freed,
-   * `onFree` first, and planted anew from `places` by the budget, dissolving in over `growIn`, else
-   * over `seconds / 2`. Squares not planted yet, a started `Scatter` job and squares whose places
-   * failed are planted from `places`. Objects already dissolving out for an earlier replant keep their
-   * run; the newest places win. On a kind without `Dissolve`, and with `seconds` 0, every square is
-   * freed at once. A factory built from `{scatter}` is replanted from a `{scatter}`, since its `init`
-   * is handed a `ScatterPlace`; one built from a function may be replanted from either.
+   * dissolves out from that point. A square whose last object is gone is freed, `onFree` first, and
+   * planted anew from `places` by the budget, dissolving in over `growIn`, else over `seconds / 2`.
+   * Squares not planted yet, a started `Scatter` job and squares whose places failed are planted from
+   * `places`. Objects already dissolving out for an earlier replant keep their run; the newest places
+   * win. On a kind without `Dissolve`, and with `seconds` 0, every square is freed at once. A factory
+   * built from `{scatter}` is replanted from a `{scatter}`, since its `init` is handed a
+   * `ScatterPlace`; one built from a function may be replanted from either.
    *
    * @throws an `Error` once disposed; a `TypeError` for `places` the constructor refuses, for a
    *   function handed to a factory built from `{scatter}`, and for options that are no object or a

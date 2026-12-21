@@ -86,7 +86,9 @@ const BannerKind = defineSprite({
 
 - `vertexByInstancePosition()` (`src/sprites/node-utils.ts`) adds the instance position to the
   placed vertex; every form of `flatPlacement()` ends with it.
-- `BillboardPlacement` maps `local.x` and `local.y` onto the right and up of the camera.
+- `BillboardPlacement` maps `local.x` and `local.y` onto a right and an up vector built from the
+  look from the instance position to the camera position and the camera's up: it turns each sprite
+  toward the camera position.
 - A pass may bring a placement of its own: `ShadowPass` turns every sprite to the light with
   `LightFacingPlacement`, `BillboardReflectionPass` places billboards for their mirror image with
   `MirroredBillboardPlacement`. Both read only `local.x` and `local.y`, and both leave the placement

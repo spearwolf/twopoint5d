@@ -518,10 +518,12 @@ other. The playback of `AnimatedFrames` — loop, once, ping-pong, per-frame dur
 where 0 is not neutral: the tint starts white.
 
 `BillboardPlacement` maps the local vertex through `billboardVertexByInstancePosition()`. It
-receives the already trimmed, scaled, sheared and rotated vertex and lays its x and y onto the
-camera's right and up vectors in the local space of the mesh. It hands the helper a scale of
-`vec3(1, 1, 1)` for that reason; the helper's fallback to the `quadSize` attribute is for a caller
-of the public helper that hands it none.
+receives the already trimmed, scaled, sheared and rotated vertex and lays its x and y onto a right
+and an up vector built, in the local space of the mesh, from the look from the instance position
+to the camera position and the camera's up, so a sprite off the middle of the view turns slightly
+toward the camera position rather than lying in the plane of the view. It hands the helper a scale
+of `vec3(1, 1, 1)` for that reason; the helper's fallback to the `quadSize` attribute is for a
+caller of the public helper that hands it none.
 
 Billboards are a common case, not an exotic one, so `BillboardPlacement` is a first-class
 placement next to `FlatPlacement`. Neither declares data of its own: both require the

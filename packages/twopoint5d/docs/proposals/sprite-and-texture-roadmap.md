@@ -153,7 +153,7 @@ without them every project carries its own copy of the guide's example. Ship bot
 
 ### 4.2 Axis billboards — the card "directed billboards"
 
-`BillboardPlacement` is spherical: it maps the quad onto the camera's right and up. Under a 2.5D
+`BillboardPlacement` is spherical: it turns the quad toward the camera position. Under a 2.5D
 camera that looks down at 30–60°, a spherical billboard leans back with the camera, and a
 character standing on the ground seems to float or sink at its feet. The look of Doom, of Paper
 Mario, of every "sprites in a 3D world" game is the **cylindrical** billboard: it turns about an
