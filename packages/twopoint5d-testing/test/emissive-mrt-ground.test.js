@@ -18,8 +18,17 @@ import {
   TextureColor,
   Tint,
 } from '@spearwolf/twopoint5d';
-import {mrt, output, vec3, vec4} from 'three/tsl';
-import {Color, DataUtils, HalfFloatType, RenderPipeline, RenderTarget} from 'three/webgpu';
+import {emissive, mrt, output, vec3, vec4} from 'three/tsl';
+import {
+  Color,
+  DataUtils,
+  HalfFloatType,
+  Mesh,
+  MeshBasicNodeMaterial,
+  PlaneGeometry,
+  RenderPipeline,
+  RenderTarget,
+} from 'three/webgpu';
 import {
   diffPixels,
   disposeDisplay,
@@ -62,14 +71,14 @@ const GlowingKind = defineSprite({
 
 /**
  * The MRT of the emissive bloom without the bloom: the pass names `output` and `emissive`, the
- * default of `emissive` is no emission with the coverage of the fragment, and the stage shows its
- * `emissive` output instead of its color.
+ * default of `emissive` is the `emissive` of the material — zero where it sets none — with the
+ * coverage of the fragment, and the stage shows its `emissive` output instead of its color.
  *
  * @type {StagePostProcess}
  */
 const showEmissive = {
   build: ({pass}) => {
-    pass.setMRT(mrt({output, emissive: vec4(0, 0, 0, output.a)}));
+    pass.setMRT(mrt({output, emissive: vec4(emissive, output.a)}));
     return pass.getTextureNode('emissive');
   },
 };
@@ -193,6 +202,25 @@ describe('emissive — MRT through a stage post-process: the test of the ground'
 
     expect(at(pixels, -12)[0], `the glowing sprite: ${at(pixels, -12)}`).to.be.above(0.9 * 255);
     expect(isNearColor(at(pixels, 12), [0, 0, 0]), `the sprite without an emission source: ${at(pixels, 12)}`).to.be.true;
+  });
+
+  it('the emissive output carries the emissiveNode of a mesh', async function () {
+    // a plane 16 units square in the middle, with the emission of the node and no sprite
+    const stage = makeStage([]);
+    // three reads the emissiveNode of every node material; @types/three declares it on the lit ones only
+    const material = /** @type {MeshBasicNodeMaterial & {emissiveNode: Node | null}} */ (
+      keep(new MeshBasicNodeMaterial({color: 0x202020}))
+    );
+    material.emissiveNode = vec3(2, 0.5, 0);
+    stage.scene.add(new Mesh(keep(new PlaneGeometry(SPRITE_SIZE, SPRITE_SIZE)), material));
+    stage.postProcess = showEmissive;
+    const floats = await draw(stage, {float: true});
+
+    const where = at(floats, 0);
+    expect(where[0], `the red where the mesh is: ${where}`).to.be.closeTo(2, 0.01);
+    expect(where[1], `the green where the mesh is: ${where}`).to.be.closeTo(0.5, 0.01);
+    expect(where[2], `the blue where the mesh is: ${where}`).to.be.closeTo(0, 0.01);
+    expect(isNearColor(at(floats, 16), [0, 0, 0], 0.01), `beside it: ${at(floats, 16)}`).to.be.true;
   });
 
   it('a plain sprite in front hides the emission behind it', async function () {

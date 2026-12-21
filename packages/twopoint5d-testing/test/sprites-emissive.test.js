@@ -25,8 +25,18 @@ import {
   Tint,
   Visible,
 } from '@spearwolf/twopoint5d';
-import {mrt, output, vec4} from 'three/tsl';
-import {AdditiveBlending, Color, OrthographicCamera, RenderTarget} from 'three/webgpu';
+import {emissive, mrt, output, vec3, vec4} from 'three/tsl';
+import {
+  AdditiveBlending,
+  Color,
+  Mesh,
+  MeshBasicMaterial,
+  MeshBasicNodeMaterial,
+  MeshStandardMaterial,
+  OrthographicCamera,
+  PlaneGeometry,
+  RenderTarget,
+} from 'three/webgpu';
 import {
   diffPixels,
   disposeDisplay,
@@ -132,6 +142,17 @@ describe('sprites — Emissive and the emissive bloom of a stage', function () {
     return {sprites, sprite};
   }
 
+  /**
+   * A mesh of one's own, a plane 16 units square facing the camera in the middle of `stage`, drawn
+   * with `material`, which the test releases.
+   *
+   * @param {Stage2D} stage
+   * @param {import('three/webgpu').Material} material
+   */
+  function addMesh(stage, material) {
+    stage.scene.add(new Mesh(keep(new PlaneGeometry(SPRITE_SIZE, SPRITE_SIZE)), keep(material)));
+  }
+
   /** A renderer without a host that draws onto opaque black into a target of its own, 64 × 64. */
   function makeRenderer() {
     const target = keep(new RenderTarget(TARGET_SIZE, TARGET_SIZE));
@@ -204,7 +225,7 @@ describe('sprites — Emissive and the emissive bloom of a stage', function () {
     const colorOnly = makeStage({bloom: false});
     colorOnly.postProcess = {
       build: ({pass}) => {
-        pass.setMRT(mrt({output, emissive: vec4(0, 0, 0, output.a)}));
+        pass.setMRT(mrt({output, emissive: vec4(emissive, output.a)}));
         return pass;
       },
     };
@@ -229,6 +250,49 @@ describe('sprites — Emissive and the emissive bloom of a stage', function () {
 
     expect(isNearColor(at(pixels, CENTER), [255, 255, 255]), `the sprite, clamped to white: ${at(pixels, CENTER)}`).to.be.true;
     expect(isNearColor(at(pixels, PROBE_RIGHT), BLACK), `beside it: ${at(pixels, PROBE_RIGHT)}`).to.be.true;
+  });
+
+  it("a mesh of one's own with an emissiveNode glows", async function () {
+    const stage = makeStage();
+    // three reads the emissiveNode of every node material; @types/three declares it on the lit ones only
+    const material = /** @type {MeshBasicNodeMaterial & {emissiveNode: import('three/webgpu').Node | null}} */ (
+      new MeshBasicNodeMaterial({color: 0x202020})
+    );
+    material.emissiveNode = vec3(1, 0.2, 1).mul(4);
+    addMesh(stage, material);
+    const probe = at(await draw(stage), PROBE_RIGHT);
+
+    expect(probe[0], `the red 6 px beyond its edge: ${probe}`).to.be.above(30);
+    expect(probe[2], `the blue 6 px beyond its edge: ${probe}`).to.be.above(30);
+  });
+
+  it('a MeshStandardMaterial with an emissive colour glows by its intensity', async function () {
+    /** @param {number} emissiveIntensity */
+    const probeAt = async (emissiveIntensity) => {
+      const stage = makeStage();
+      addMesh(stage, new MeshStandardMaterial({emissive: 0xff40ff, emissiveIntensity}));
+      return at(await draw(stage), PROBE_RIGHT);
+    };
+    const bright = await probeAt(3);
+    const dark = await probeAt(0);
+
+    expect(bright[0], `at intensity 3, the red beside it: ${bright}`).to.be.above(30);
+    expect(bright[2], `at intensity 3, the blue beside it: ${bright}`).to.be.above(30);
+    expect(isNearColor(dark, BLACK), `at intensity 0, beside it: ${dark}`).to.be.true;
+  });
+
+  it('a mesh without emission does not glow', async function () {
+    for (const [what, material] of /** @type {const} */ ([
+      ['a white MeshBasicMaterial', new MeshBasicMaterial({color: 0xffffff})],
+      ['a MeshStandardMaterial of a black emissive', new MeshStandardMaterial({emissive: 0x000000})],
+    ])) {
+      const stage = makeStage();
+      addMesh(stage, material);
+      const pixels = await draw(stage);
+
+      expect(isNearColor(at(pixels, PROBE_RIGHT), BLACK), `${what}, beside it: ${at(pixels, PROBE_RIGHT)}`).to.be.true;
+      expect(isNearColor(at(pixels, PROBE_LEFT), BLACK), `${what}, left of it: ${at(pixels, PROBE_LEFT)}`).to.be.true;
+    }
   });
 
   it('a pure red emission at intensity 1 glows', async function () {

@@ -1,5 +1,5 @@
 import {bloom} from 'three/examples/jsm/tsl/display/BloomNode.js';
-import {max, mrt, min, output, vec4} from 'three/tsl';
+import {emissive, max, mrt, min, output, vec4} from 'three/tsl';
 import {BlendMode, MaterialBlending, type Node} from 'three/webgpu';
 import {assertFinite} from '../utils/assertFinite.js';
 import {describeValue} from '../utils/describeValue.js';
@@ -17,14 +17,18 @@ export interface EmissiveBloomOptions {
 }
 
 /**
- * A `StagePostProcess` that blooms what the sprites of a stage emit and nothing else: a stage
- * glows only where it says so, by `Emissive` and `EmissiveMap`, and not wherever its color is
- * bright.
+ * A `StagePostProcess` that blooms what the materials of a stage emit and nothing else: a stage
+ * glows only where it says so — by `Emissive` and `EmissiveMap` on a sprite, by the `emissive` of a
+ * mesh's material — and not wherever its color is bright.
  *
- * `build()` sets on its pass an MRT of `output` and `emissive`. The `emissive` output defaults,
- * for every material that writes no emission of its own, to no emission with the coverage of the
- * fragment, so that what is drawn in front of a glowing sprite hides its glow as it hides its
- * color. The `emissive` output blends as each material blends its color: an opaque material
+ * `build()` sets on its pass an MRT of `output` and `emissive`. The `emissive` output defaults to
+ * `vec4(emissive, output.a)`: the `emissive` property of three's TSL, with the coverage of the
+ * fragment. A node material fills that property from its `emissiveNode`, a lit material such as
+ * `MeshStandardMaterial` from `emissive × emissiveIntensity` and its `emissiveMap`, so a mesh of
+ * one's own glows by its material; a material that sets neither writes no emission, with its
+ * coverage, so that what is drawn in front of a glowing object hides its glow as it hides its
+ * color. A sprite kind with an emission source writes its own `emissive` in place of the default.
+ * The `emissive` output blends as each material blends its color: an opaque material
  * overwrites the glow behind it, a transparent one at half its coverage halves it, an additive one
  * leaves it. It runs `bloom()` of three.js over the `emissive` texture
  * with a threshold of 0, registers the release of the bloom through `onDispose`, and answers the
@@ -61,9 +65,9 @@ export function createEmissiveBloom(options?: EmissiveBloomOptions): StagePostPr
     build({pass, onDispose}: StagePostProcessInput): Node {
       // three.js draws an output of an MRT other than `output` without blending unless the MRT names
       // a blend mode for it: `emissive` takes the blending of each material, as `output` does
-      const emissive = mrt({output, emissive: vec4(0, 0, 0, output.a)});
-      emissive.setBlendMode('emissive', new BlendMode(MaterialBlending));
-      pass.setMRT(emissive);
+      const outputs = mrt({output, emissive: vec4(emissive, output.a)});
+      outputs.setBlendMode('emissive', new BlendMode(MaterialBlending));
+      pass.setMRT(outputs);
       const glow = bloom(pass.getTextureNode('emissive'), strength, radius, 0);
       onDispose(() => glow.dispose());
       // the output of three.js unpremultiplies, and turns a color of alpha 0 into black: where the

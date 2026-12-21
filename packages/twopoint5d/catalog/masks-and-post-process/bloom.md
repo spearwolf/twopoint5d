@@ -38,20 +38,24 @@ variants:
 handRolled:
   - pattern: 'mrt\(\{\s*output\s*,\s*emissive\b'
     says: a selective bloom built by hand from an MRT of the color and an emissive output
-    hit: "pass.setMRT(mrt({output, emissive: vec4(0, 0, 0, output.a)}));"
+    hit: "pass.setMRT(mrt({output, emissive: vec4(emissive, output.a)}));"
     miss: "pass.setMRT(mrt({output, normal: normalView}));"
 ---
 
 `createBloomOutputNodeBuilder()` answers a `buildOutputNode` for a `StageRenderer` with a pipeline:
 it adds the passes of the stages up and lays the bloom of three.js over the sum. The builder owns
 the bloom node it built, releases the one of the call before on every rebuild, and its last one in
-its own `dispose()`.
+its own `dispose()`. `createEmissiveBloom()` blooms one stage by what its materials emit and
+nothing else — the `Emissive` of a sprite, the `emissive` of a mesh's material.
 
 ## Good for
 
 - Neon signs, lasers, sparks and sabers that glow over a dark scene, under `threshold: 1`.
 - Glowing flowers in a meadow at dusk, and the light of a corridor's signs on a shooter.
 - A soft glow over a whole picture of bright sprites, a demo part or a page visual.
+- A screen, a lamp or the lines of a floor grid among meshes of your own that glow by their
+  material's `emissiveNode` or `emissive`, under `createEmissiveBloom()`, while bright colours stay
+  sharp.
 
 ## Not for
 
@@ -62,7 +66,7 @@ its own `dispose()`.
   its glow.
 - Glow out of an emission map, or a bloom of some sprites and not of others at the same brightness:
   `Emissive` on the kind and `stage.postProcess = createEmissiveBloom()` on the stage, which blooms
-  the `emissive` output of the sprites alone and keeps the layer transparent beyond its glow.
+  the `emissive` output of the stage alone and keeps the layer transparent beyond its glow.
 
 ## Saves you from
 
@@ -73,5 +77,6 @@ of the old graph would stay on the GPU.
 For a selective bloom, `createEmissiveBloom({strength, radius})` is a `StagePostProcess` of one
 stage: an MRT of `output` and `emissive` on its pass, the `emissive` texture bloomed with a
 threshold of 0, the glow added to the color and carrying its own coverage — and no hand-written MRT. A
-sprite glows where its kind has [Emissive](../sprite-features/emissive.md). For a glow beside
+sprite glows where its kind has [Emissive](../sprite-features/emissive.md), a mesh of your own where
+its material has an `emissiveNode` or an `emissive`. For a glow beside
 another effect, set the MRT yourself and read `pass.getTextureNode('emissive')`.

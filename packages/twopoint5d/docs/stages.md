@@ -1657,10 +1657,11 @@ does, brings a coverage of its own there.
 #### Glow only where it says so
 
 `createEmissiveBloom()` is a ready-made post-process for a stage whose sprites glow by
-`Emissive` and `EmissiveMap` (see "Glow: emissive sprites with bloom" in [sprites](sprites.md)): it
-blooms the `emissive` output of the sprites and nothing else, and adds the glow to the color of
-the stage. Its alpha is the alpha of the stage or, where the glow is brighter, the brightest
-channel of the glow up to 1, as in the recipe above: the halo shows where the stage draws nothing.
+`Emissive` and `EmissiveMap` (see "Glow: emissive sprites with bloom" in [sprites](sprites.md)), or
+whose meshes glow by the `emissive` of their material: it blooms the `emissive` output of the stage
+and nothing else, and adds the glow to the color of the stage. Its alpha is the alpha of the stage
+or, where the glow is brighter, the brightest channel of the glow up to 1, as in the recipe above:
+the halo shows where the stage draws nothing.
 
 ```ts
 level.postProcess = createEmissiveBloom({strength: 1.2, radius: 0.5});
@@ -1670,8 +1671,12 @@ level.postProcess = createEmissiveBloom({strength: 1.2, radius: 0.5});
   checked when the function is called, and options that are no object are refused with a
   `TypeError`. The object it answers is a description like every post-process: one serves several
   stages.
-- What a fragment emits not at all — a sprite without `Emissive`, a mesh of your own — emits
-  nothing, with its coverage, so that it hides a glow behind it as it hides its color.
+- A mesh of your own emits by its material: the `emissiveNode` of a node material,
+  `emissive × emissiveIntensity` and the `emissiveMap` of a lit one such as `MeshStandardMaterial`
+  — three's TSL property `emissive`, which the output takes as its default.
+- What a fragment emits not at all — a sprite without `Emissive`, a material that sets no
+  emission — emits nothing, with its coverage, so that it hides a glow behind it as it hides its
+  color.
 - Whoever wants glow and something else writes the same MRT by hand, see [more than the color:
   MRT](#more-than-the-color-mrt).
 
@@ -1734,23 +1739,25 @@ const inked: StagePostProcess = {
 ```
 
 **The output `emissive`.** The sprites of a kind with `Emissive` write their emission to the
-output named `emissive`; the name is part of the API. A post-process of your own that wants glow
-and something else sets an MRT with the same name, gives it the default and the blending below, and
-reads it with `pass.getTextureNode('emissive')`:
+output named `emissive`, and every other material its `emissive` through the default of that
+output; the name is part of the API. A post-process of your own that wants glow and something else
+sets an MRT with the same name, gives it the default and the blending below, and reads it with
+`pass.getTextureNode('emissive')`:
 
 ```ts check
 import type {StagePostProcess} from '@spearwolf/twopoint5d';
 import {bloom} from 'three/examples/jsm/tsl/display/BloomNode.js';
-import {max, min, mrt, normalView, output, vec4} from 'three/tsl';
+import {emissive, max, min, mrt, normalView, output, vec4} from 'three/tsl';
 import {BlendMode, MaterialBlending, type Node} from 'three/webgpu';
 
 declare function inkEdges(color: Node, normal: Node): Node<'vec4'>; // a TSL function of your own
 
 const inkedAndGlowing: StagePostProcess = {
   build: ({pass, onDispose}) => {
-    // the default of `emissive` is no emission with the coverage of the fragment: without the alpha,
-    // a fragment that writes no emission would not hide the glow behind it
-    const outputs = mrt({output, normal: normalView, emissive: vec4(0, 0, 0, output.a)});
+    // the default of `emissive` is the emissive of the material — zero where it sets none — with the
+    // coverage of the fragment: without the alpha, a fragment that writes no emission would not hide
+    // the glow behind it
+    const outputs = mrt({output, normal: normalView, emissive: vec4(emissive, output.a)});
     // the emission is written straight: it blends as the color of each material does
     outputs.setBlendMode('emissive', new BlendMode(MaterialBlending));
     pass.setMRT(outputs);
