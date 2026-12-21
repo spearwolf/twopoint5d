@@ -174,12 +174,14 @@ class Model:
             self.face(*(ids[v.index] for v in f.verts))
         bm.free()
 
-    def build(self, material):
-        """The mesh data block: faces wholly below the ground dropped, what reaches below it lifted onto it."""
+    def build(self, material, origin=(0, 0, 0)):
+        """The mesh data block: faces wholly below the ground dropped, what reaches below it lifted onto it, and
+        its points moved so that `origin` (where the model was built) is the origin of the mesh."""
         faces = [f for f in self.faces if max(self.co[i].z for i in f) > 1e-4]
         used = sorted({i for f in faces for i in f})
         index = {old: new for new, old in enumerate(used)}
-        co = [(self.co[i].x, self.co[i].y, max(0.0, self.co[i].z)) for i in used]
+        ox, oy, oz = origin
+        co = [(self.co[i].x - ox, self.co[i].y - oy, max(0.0, self.co[i].z) - oz) for i in used]
         mesh = bpy.data.meshes.new(self.name)
         mesh.from_pydata(co, [], [tuple(index[i] for i in f) for f in faces])
         mesh.polygons.foreach_set('use_smooth', [True] * len(faces))
@@ -189,7 +191,7 @@ class Model:
         mesh.materials.append(material)
         mesh.validate()
         triangles = sum(len(f) - 2 for f in faces)
-        height = max(c[2] for c in co)
+        height = max(c[2] for c in co) + oz
         print(f'{self.name}: {triangles} triangles, {len(co)} vertices, {height:.2f} m high')
         return mesh
 
@@ -603,9 +605,10 @@ def paleferns():
 # --- the material and the species -------------------------------------------------------------------
 
 
-def ink_material():
-    """`ink`: the vertex colour as the base colour, matt, one-sided."""
-    material = bpy.data.materials.new('ink')
+def vertex_material(name):
+    """A material of the vertex colour as the base colour, matt, one-sided: `ink` for every tree, `figure` and
+    `screen` for the figure."""
+    material = bpy.data.materials.new(name)
     material.use_nodes = True
     tree = material.node_tree
     bsdf = tree.nodes['Principled BSDF']
@@ -754,7 +757,8 @@ def set_out():
         direction = (to_lane * 0.4 + Vector((-to_lane.y, to_lane.x)) * turn).normalized()
         tilt = tilts[species].pop(0)
         assert 6 <= lane_distance(q.x, q.y) <= 12, f'tilted {species} {lane_distance(q.x, q.y):.2f} m off the lane'
-        assert put(species, q.x, q.y, tilt=tilt, lean=math.atan2(direction.y, direction.x))
+        if not put(species, q.x, q.y, tilt=tilt, lean=math.atan2(direction.y, direction.x)):
+            raise AssertionError(f'no place for the tilted {species} at θ {theta}')
 
     # the copies the flight brushes past, between their clearance and clearance + 1 m off the lane
     brushing = (('bulbtree', 0.15, 1), ('lampstalks', 0.95, 1), ('bulbtree', 2.0, 1), ('lampstalks', 2.75, -1),

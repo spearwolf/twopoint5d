@@ -1,6 +1,7 @@
 // hacker-wood: the neon night wood of the demo hacker-wood. `blender_scene.py` builds the four tree species
-// of `trees.py` in Blender, plants them as GPU instances and exports them as one `.glb`; the generator
-// checks the file against the node contract and the planting rules. README.md documents the files.
+// of `trees.py` in Blender, plants them as GPU instances, adds the figure of `figure.py` and exports them as
+// one `.glb`; the generator checks the file against the node contract, the planting rules and the parts of
+// the figure. README.md documents the files.
 import fs from 'node:fs';
 import path from 'node:path';
 import {forEachFloat, readGlb} from '../gale-wood/generate.mjs';
@@ -14,7 +15,7 @@ import {runBlender} from '../palm-grove/generate.mjs';
  * @typedef {object} Gltf
  * @property {{nodes: number[]}[]} scenes
  * @property {{name: string, mesh?: number, children?: number[], matrix?: number[], translation?: number[], rotation?: number[], scale?: number[], extensions?: {EXT_mesh_gpu_instancing?: {attributes: {TRANSLATION: number, ROTATION: number, SCALE: number}}}}[]} nodes
- * @property {{primitives: {attributes: {POSITION: number, NORMAL?: number, COLOR_0?: number, TEXCOORD_1?: number}, indices: number, material: number}[]}[]} meshes
+ * @property {{primitives: {attributes: {POSITION: number, NORMAL?: number, COLOR_0?: number, TEXCOORD_0?: number, TEXCOORD_1?: number}, indices: number, material: number}[]}[]} meshes
  * @property {{name: string}[]} materials
  * @property {{count: number, min?: number[], max?: number[]}[]} accessors
  * @property {unknown[]} [images]
@@ -39,6 +40,12 @@ const SPECIES = {
 };
 /** @typedef {keyof typeof SPECIES} Species */
 const NAMES = /** @type {Species[]} */ (Object.keys(SPECIES));
+const SCALE = [0.85, 1.2];
+
+/** The parts of the figure, decision 14 of the plan: the page moves each about its origin. */
+const PARTS = ['figure_body', 'figure_head', 'figure_hand_l', 'figure_hand_r', 'laptop', 'laptop_screen'];
+const SEATED_HEIGHT = [1, 1.15];
+const FIGURE_TRIANGLES = [6000, 14000];
 
 // the lane of decision 12, the contract in README.md: r(θ) = 24 + 9 sin 3θ, x = r cos θ, z = r sin θ
 const LANE = {radius: 24, swing: 9, lobes: 3, samples: 720};
@@ -149,6 +156,7 @@ function readCopies(gltf, raw, bin, name) {
   });
   forEachFloat(raw, bin, attributes.SCALE, 'VEC3', ([sx, sy, sz]) => {
     check(Math.max(sx, sy, sz) <= Math.min(sx, sy, sz) * 1.005, `every copy of ${name} is scaled alike on its axes`);
+    check(sx >= SCALE[0] - 1e-4 && sx <= SCALE[1] + 1e-4, `every copy of ${name} is scaled ${SCALE.join(' to ')}, not ${sx}`);
   });
   return {node, places};
 }
@@ -200,6 +208,64 @@ function checkPlanting(copies) {
 }
 
 /**
+ * The figure: an empty at the origin, unturned, with the six parts as its children, each a mesh of one
+ * primitive with normals and vertex colours, placed at its pivot by a translation alone; `figure` the material
+ * of every part but the screen, which alone has `screen` and a uv set; the screen within 1.2 m of the origin,
+ * its centre 0.3 to 0.8 m high; the figure 1 to 1.15 m high as it sits, nothing below the floor, 6000 to 14 000
+ * triangles in all. Answers each part's measures for the README: its pivot, the triangles and the size of its
+ * box.
+ * @param {Gltf} gltf
+ */
+function checkFigure(gltf) {
+  const figure = gltf.nodes.find((n) => n.name === 'figure');
+  check(figure !== undefined, `${GLB} has a node named figure`);
+  check(
+    figure.mesh === undefined && !figure.matrix && !figure.translation && !figure.rotation && !figure.scale,
+    'figure is an empty at the origin, unturned and unscaled',
+  );
+  const children = (figure.children ?? []).map((index) => gltf.nodes[index]);
+  const names = children.map((n) => n.name).sort();
+  check(names.join() === [...PARTS].sort().join(), `the children of figure are ${PARTS.join(', ')}, not ${names.join(', ')}`);
+  let [top, bottom, triangles] = [0, Number.POSITIVE_INFINITY, 0];
+  /** @type {Record<string, {pivot: number[], triangles: number, size: number[]}>} */
+  const parts = {};
+  for (const node of children) {
+    const {name} = node;
+    const screen = name === 'laptop_screen';
+    check(node.mesh !== undefined && !node.children?.length, `${name} is a mesh without children`);
+    check(!node.matrix && !node.rotation && !node.scale, `${name} is placed at its pivot by a translation alone`);
+    const {primitives} = gltf.meshes[node.mesh ?? -1];
+    check(primitives.length === 1, `${name} has one primitive, not ${primitives.length}`);
+    const [{attributes, indices, material}] = primitives;
+    for (const attribute of ['NORMAL', 'COLOR_0']) check(attribute in attributes, `${name} has ${attribute}`);
+    check('TEXCOORD_0' in attributes === screen, `${name} ${screen ? 'has' : 'has no'} uv set`);
+    const want = screen ? 'screen' : 'figure';
+    check(gltf.materials[material]?.name === want, `${name} is drawn with ${want}`);
+    const pivot = node.translation ?? [0, 0, 0];
+    const {min = [], max = []} = gltf.accessors[attributes.POSITION];
+    const [low, high] = [min.map((v, k) => v + pivot[k]), max.map((v, k) => v + pivot[k])];
+    top = Math.max(top, high[1]);
+    bottom = Math.min(bottom, low[1]);
+    const count = gltf.accessors[indices].count / 3;
+    triangles += count;
+    parts[name] = {pivot, triangles: count, size: max.map((v, k) => v - min[k])};
+    if (screen) {
+      const far = Math.hypot(...low.map((v, k) => Math.max(Math.abs(v), Math.abs(high[k]))));
+      check(far <= 1.2, `the screen lies within 1.2 m of the origin, not ${far}`);
+      // its centre, the origin of the quad, is the place of the screen's light on the page (decision 7)
+      check(pivot[1] >= 0.3 && pivot[1] <= 0.8, `the screen's centre is 0.3 to 0.8 m high, not ${pivot[1]}`);
+    }
+  }
+  check(top >= SEATED_HEIGHT[0] && top <= SEATED_HEIGHT[1], `the figure sits ${SEATED_HEIGHT.join(' to ')} m high, not ${top}`);
+  check(bottom >= -1e-3, `nothing of the figure lies below the floor, not ${bottom}`);
+  check(
+    triangles >= FIGURE_TRIANGLES[0] && triangles <= FIGURE_TRIANGLES[1],
+    `the figure has ${FIGURE_TRIANGLES.join(' to ')} triangles, not ${triangles}`,
+  );
+  return {parts, top, triangles};
+}
+
+/**
  * @param {Output} out
  * @param {{skipRender?: boolean}} [opts]
  */
@@ -214,7 +280,7 @@ export async function generate(out, opts = {}) {
   const {gltf: raw, bin} = readGlb(glb, GLB);
   const gltf = /** @type {Gltf} */ (/** @type {unknown} */ (raw));
   const top = gltf.scenes[0].nodes.map((index) => gltf.nodes[index].name).sort();
-  const names = [...NAMES].sort();
+  const names = [...NAMES, 'figure'].sort();
   check(top.join() === names.join(), `the top-level nodes of ${GLB} are ${names.join(', ')}, not ${top.join(', ')}`);
   check(gltf.extensionsUsed?.includes(INSTANCING) === true, `${GLB} names ${INSTANCING} in extensionsUsed`);
   check(!gltf.images?.length, `${GLB} carries no images`);
@@ -228,6 +294,13 @@ export async function generate(out, opts = {}) {
   }
   const brushing = checkPlanting(copies);
   console.log(`  ${brushing} copies brush the lane`);
+  const figure = checkFigure(gltf);
+  // the measures the README's table of the parts is written from
+  for (const [name, {pivot, triangles, size}] of Object.entries(figure.parts)) {
+    const at = pivot.map((v) => v.toFixed(3)).join(', ');
+    console.log(`  ${name}: pivot (${at}), ${triangles} triangles, ${size.map((v) => v.toFixed(2)).join(' × ')} m`);
+  }
+  console.log(`  the figure: ${figure.top.toFixed(3)} m high, ${figure.triangles} triangles`);
   check(glb.length <= MAX_BYTES, `${GLB} stays within 1.5 MB, not ${glb.length} bytes`);
   out.bytes(GLB, glb);
 }

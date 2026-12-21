@@ -1480,38 +1480,42 @@ ground is, because the lossy coder would open a seam at the border.
 ## hacker-wood
 
 The wood of the demo `hacker-wood`, a neon night: four strange tree species, ink-dark with bone-white
-parts, planted as GPU instances in one file, from `hacker-wood/generate.mjs`, `blender_scene.py` and
-`trees.py`. **Blender** builds every shape from seeded `bpy` code and exports the file; nothing is
-painted, nothing rendered or baked, no texture: the colour of a tree is its vertex colour, and the light
-is the light function of the page, so a tree looks the same as a model and as an impostor. What glows in
-the demo lies outside the wood — the trees carry no emission.
+parts, planted as GPU instances, and the hooded figure with its laptop in the clearing, in one file, from
+`hacker-wood/generate.mjs`, `blender_scene.py`, `trees.py` and `figure.py`. **Blender** builds every
+shape from seeded `bpy` code and exports the file; nothing is painted, nothing rendered or baked, no
+texture: the colour of a tree or a part of the figure is its vertex colour, and the light is the light
+function of the page, so a tree looks the same as a model and as an impostor. What glows in the demo lies
+outside the wood — the trees carry no emission.
 
 | file | what |
 | --- | --- |
 | `generate.mjs` | runs Blender, checks the file, writes it out |
-| `blender_scene.py` | the entry Blender runs: clears the scene, builds and plants the species, exports |
-| `trees.py` | the four species, the material `ink`, the lane and the planting |
+| `blender_scene.py` | the entry Blender runs: clears the scene, builds and plants the species, builds the figure, exports |
+| `trees.py` | the four species, the materials of vertex colour, the lane and the planting |
+| `figure.py` | the figure: the hoodie and the legs as metaballs, the hood and the hair, the hands, the laptop and its screen |
 
 Blender writes `hacker-wood.glb` into `hacker-wood/.render-cache/` (ignored by git), and
 `--skip-render` reuses it. It comes out the same byte for byte on every run (compared over two runs with
 Blender 5.3.1): every random draw comes from `random.Random(20261221)` — the planting — or
-`random.Random(20261221 + k)`, one per species. The generator checks the nodes, the extension and the
-count of every species' instances, the mesh of each (one primitive of `ink` with `NORMAL` and `COLOR_0`,
-no second uv set, its foot at y = 0, its height and triangles in their bounds, at least 12 vertices in
-every eighth of its height, so `Glitch`'s eight bands slip on the model as on its impostor), that no image
-is in the file, every place of the planting rules below and the size of the file. It prints the measures
-of each species, from which the table below is written.
+`random.Random(20261221 + k)`, one per species and per part of the figure. The generator checks the
+nodes, the extension and the count of every species' instances, the mesh of each (one primitive of `ink`
+with `NORMAL` and `COLOR_0`, no second uv set, its foot at y = 0, its height and triangles in their
+bounds, at least 12 vertices in every eighth of its height, so `Glitch`'s eight bands slip on the model as
+on its impostor), that no image is in the file, every place of the planting rules below, the parts of the
+figure as their section below says, and the size of the file. It prints the measures of each species and
+each part, from which the tables below are written.
 
 | file | size | what |
 | --- | --- | --- |
-| `hacker-wood.glb` | about 0.5 MB, at most 1.5 MB | four nodes with `EXT_mesh_gpu_instancing` (in `extensionsUsed`, not required), one material, no texture |
+| `hacker-wood.glb` | about 0.75 MB, at most 1.5 MB | five top-level nodes: four with `EXT_mesh_gpu_instancing` (in `extensionsUsed`, not required), and `figure` with its six parts; three materials, no texture |
 
-**The species.** Units are metres, y up. The top-level nodes are found by their names
-(`gltf.scene.getObjectByName()`). Each is an empty of Blender at the origin, unturned and unscaled, with
-no children: the exporter, with GPU Instances on, made it the holder of its mesh and of the instances,
-the copies' translation, rotation and scale. `GLTFLoader` builds each as one `InstancedMesh` of that name
-whose `count` is the number of copies. The mesh of a species stands at its own origin, its foot at y = 0;
-the box and the radius below are those of the mesh, unscaled:
+**The species.** Units are metres, y up. The top-level nodes `maskwood`, `bulbtree`, `lampstalks`,
+`paleferns` and `figure` are found by their names (`gltf.scene.getObjectByName()`). Each species is an
+empty of Blender at the origin, unturned and unscaled, with no children: the exporter, with GPU Instances
+on, made it the holder of its mesh and of the instances, the copies' translation, rotation and scale.
+`GLTFLoader` builds each as one `InstancedMesh` of that name whose `count` is the number of copies. The
+mesh of a species stands at its own origin, its foot at y = 0; the box and the radius below are those of
+the mesh, unscaled:
 
 | node | copies (straight + tilted) | triangles | width × height × depth | bounding radius | least gap | lane clearance | what |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -1528,6 +1532,8 @@ ferns 2.3 m at the low tips of their fronds.
 | material | sides | what |
 | --- | --- | --- |
 | `ink` | front | every tree: the vertex colour as the base colour, matt. Every part is closed or, as the leaflets and the bells, built of a front and a back, so nothing needs both sides |
+| `figure` | front | every part of the figure but the screen, as `ink`. The hood is a shell with an inside, rolled over at the rim, so it needs no back side either |
+| `screen` | front | the screen alone: the vertex colour, and an emissive `(0.9, 0.05, 0.6)` (the neon of the page) so it glows wherever the file is drawn without the page's own material |
 
 The vertex colours are sRGB `#15121c` ink with a violet `#2a1f3d` on the ridges of the fluted bark (less
 of it at the foot), `#e8e2d0` bone for the mask, the bulbs and the bells, `#9d9585` for the rim of the
@@ -1537,11 +1543,18 @@ the eye holes and the inside of a bell are ink, so they read as holes.
 **The lane.** One closed curve that the generator and the page share; this section is its contract. On
 the ground plane of the page, three.js's (x, z):
 
-- `r(θ) = 24 + 9 sin 3θ` (15 to 33 m from the origin), the point `x = r cos θ`, `z = r sin θ`; the
-  camera's height on it `2.2 + 0.8 sin(2θ + 0.7)`, one round in 96 s;
+- θ in radians; `r(θ) = 24 + 9 sin 3θ` (15 to 33 m from the origin), the point `x = r cos θ`,
+  `z = r sin θ`; the camera's height on it `2.2 + 0.8 sin(2θ + 0.7)`;
+- the camera travels the lane by increasing θ — from +x towards +z, clockwise as seen from above —, one
+  round in 96 s, starting at θ = 0.35 at t = 0: `θ(t) = 0.35 + 2π t / 96`, t in seconds; under reduced
+  motion and in the preview it stands at θ = 0.35;
 - `laneDistance(x, z)` is the ground distance to the closed polyline through the 720 points at
-  `θ_k = 2π k / 720`, k = 0 … 719, the last joined to the first: the least distance to any of its segments;
+  `θ_k = 2π k / 720`, k = 0 … 719, the last joined to the first: the least distance to any of its
+  segments, the distance to a segment that of the point's projection onto it, clamped to its ends;
 - `CLEARING_RADIUS` = 14, `WOOD_RADIUS` = 170.
+
+The translations of the instances in the `.glb` are already in this plane: a copy at translation
+`(x, 0, z)` stands at the page's `(x, z)`, as the loader reads it, with no turn or mirror between.
 
 **The planting.** Every copy stands on the ground (translation y = 0), inside `WOOD_RADIUS`, outside
 `CLEARING_RADIUS`, at least its species' lane clearance off the lane, and every two copies at least the
@@ -1564,6 +1577,34 @@ towards it, so the circling camera sees the lean:
 | `bulbtree` | 9° | θ 4.70, 6.5 m inside |
 | `lampstalks` | 12° | θ 1.55, 7 m outside |
 | `lampstalks` | 16° | θ 3.70, 7.5 m outside |
+
+**The figure.** A programmer in an oversized hoodie, sitting cross-legged on the floor at the origin with a
+laptop on the lap; the face is lost in the dark of a soft, rounded hood, blue strands of hair falling out
+of it over the face and down the chest. The node `figure` is an empty at the origin, unturned, facing +z
+(three.js's); its six children are plain meshes (no instancing), each placed at its pivot by a translation
+alone, no turn, no scale, so the page turns each part about its own origin from an identity rotation. The
+figure is 1.01 m high as it sits, 11 244 triangles in all (the check holds it to 1 to 1.15 m and 6 000 to
+14 000), its parts' points relative to their pivots; the box is that of the mesh. What moves each is
+decision 14 of the plan, the page's work:
+
+| node | pivot (x, y, z) | width × height × depth | triangles | what | what moves it |
+| --- | --- | --- | --- | --- | --- |
+| `figure_body` | (0, 0.1, 0), the seat | 0.83 × 0.73 × 0.62 | 7562 | the hoodie — hunched over the laptop, dropped shoulders, baggy sleeves to the wrists with darker cuffs, its front hanging over the lap and the thighs, its hem pooling on the floor, the bunched hood at the nape and a collar the hood sinks into, two pale drawstrings — and the crossed legs in dark trousers, the left shin in front, grey socks | the swivel of the whole figure after the camera (the page may turn `figure` itself) |
+| `figure_head` | (0, 0.72, 0), the neck | 0.36 × 0.44 × 0.37 | 3120 | the hood, its outside the hoodie's grey-violet, rolled over at the rim into a near-black inside, a cowl reaching down into the collar; a near-black head deep in it; 18 strands of blue hair falling out of the opening, dark at the roots | the head's turn towards the camera (yaw, about +y) and its pitch down to the laptop and up to the camera (about +x) |
+| `figure_hand_l` | (0.125, 0.29, 0.17), the left wrist | 0.09 × 0.06 × 0.11 | 236 | the hand on the keyboard: its back, the fingers curled down onto the keys, the thumb | the typing bob (up and down) |
+| `figure_hand_r` | (−0.125, 0.29, 0.17), the right wrist | 0.09 × 0.06 × 0.12 | 236 | the same, mirrored | the typing bob, alternating with the left |
+| `laptop` | (0, 0.225, 0.243), the middle of the base's underside | 0.33 × 0.23 × 0.29 | 88 | the base on the lap and the lid open by 105° (tilted 15° back from upright), its hinge at the far edge of the base, slate, chamfered | nothing |
+| `laptop_screen` | (0, 0.352, 0.383), the centre of the screen | 0.30 × 0.18 × 0.05 | 2 | one quad on the inside of the lid, facing the figure and 15° up, 0.30 × 0.185 m; uv (0, 0) at its bottom left as the figure sees it, u to the figure's right, v up the lid | nothing; the page draws the scrolling bars on it, and its centre is the place of the neon wash and of the pool of light on the floor |
+
+The hoodie and the legs are two metaball families made into meshes, so where a trouser leg meets the
+hoodie the line stays crisp; every vertex takes the colour of the element that holds the most of it. The
+hood turns within ±1.1 rad and pitches 0.45 rad down without opening a gap: its lower part, the cowl,
+stays sunk in the collar and the bunched hood at the nape. The figure's left is +x: it faces +z with y up.
+
+The vertex colours are sRGB `#c9c3cf` for the hoodie and the outside of the hood, `#948ca0` for the cuffs
+and the rolled rim of the hood, `#ebe7f0` for the drawstrings, `#463f52` for the trousers, `#8a8294` for
+the socks, `#050308` for the inside of the hood and the head in it, `#2f6bff` for the hair (`#0c1a52` at
+the roots), `#d9c2bb` for the hands, `#1a1a22` slate for the laptop and `#f43fcb` for the screen.
 
 ## landing
 
