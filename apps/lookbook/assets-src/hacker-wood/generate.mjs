@@ -5,7 +5,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {forEachFloat, readGlb} from '../gale-wood/generate.mjs';
-import {ASSETS_SRC, check} from '../lib/output.mjs';
+import {buildBitmapFont} from '../lib/bmfont.mjs';
+import {ASSETS_SRC, REPO_ROOT, check} from '../lib/output.mjs';
+import {TrueTypeFont} from '../lib/ttf.mjs';
 import {runBlender} from '../palm-grove/generate.mjs';
 
 /** @typedef {import('../lib/output.mjs').Output} Output */
@@ -57,6 +59,15 @@ const PIVOTS = {
   laptop: [0, 0.225, 0.2425],
   laptop_screen: [0, 0.3519, 0.3833],
 };
+const FONT_DIR = path.join(ASSETS_SRC, 'shared/fonts/share-tech-mono');
+const GLYPH_PAGE_MAX = 1024;
+/** The four neighbours of a pixel. */
+const AROUND = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+];
 const SEATED_HEIGHT = [1, 1.15];
 const FIGURE_TRIANGLES = [6000, 14000];
 
@@ -319,6 +330,68 @@ function checkFigure(gltf, raw, bin) {
 }
 
 /**
+ * The characters of the burst, decision 15 of the plan: printable ASCII of *Share Tech Mono*, rasterized
+ * at four times 128 px/em and box-filtered down, white with the coverage as alpha. The face carries a name
+ * of its own, the source's reserved name being 'Share'. Checks the chars, their place in the page, the
+ * height of the M, the size of the page, that the edge of the M is anti-aliased, and that the built
+ * library reads the JSON.
+ * @param {Output} out
+ */
+async function glyphs(out) {
+  const ppem = 128;
+  const codePoints = Array.from({length: 94}, (_, i) => 33 + i);
+  const font = new TrueTypeFont(path.join(FONT_DIR, 'ShareTechMono-Regular.ttf'));
+  const built = buildBitmapFont({
+    font,
+    pixelsPerEm: ppem,
+    supersample: 4,
+    scale: 1,
+    face: 'hacker-wood-glyphs',
+    page: 'glyphs.png',
+    codePoints,
+    style: {fill: () => [255, 255, 255, 255]},
+    lineHeight: Math.round(((font.ascender - font.descender) * ppem) / font.unitsPerEm),
+    base: Math.round((font.ascender * ppem) / font.unitsPerEm),
+  });
+  const {sheet, doc} = built;
+  check(doc.chars.length === 94, `glyphs.json has 94 chars, not ${doc.chars.length}`);
+  check(!doc.face.includes('Share'), `the face name ${doc.face} does not carry the reserved font name`);
+  check(
+    sheet.width <= GLYPH_PAGE_MAX && sheet.height <= GLYPH_PAGE_MAX,
+    `glyphs.png is at most ${GLYPH_PAGE_MAX} × ${GLYPH_PAGE_MAX}, not ${sheet.width} × ${sheet.height}`,
+  );
+  for (const c of doc.chars) {
+    const char = String.fromCharCode(c.id);
+    check(c.width > 0 && c.height > 0, `glyph ${char} has pixels`);
+    check(
+      c.x >= 0 && c.y >= 0 && c.x + c.width <= sheet.width && c.y + c.height <= sheet.height,
+      `glyph ${char} lies within the page`,
+    );
+  }
+  const m = doc.chars.find((c) => c.id === 0x4d);
+  check(m !== undefined && m.height >= 70, `the M is at least 70 px tall, not ${m?.height}`);
+  // an edge pixel of the M: covered, with a neighbour (four ways) that is less so
+  let [edge, soft] = [0, 0];
+  for (let y = m.y; y < m.y + m.height; y++) {
+    for (let x = m.x; x < m.x + m.width; x++) {
+      const a = sheet.alpha(x, y);
+      if (!a || !AROUND.some(([dx, dy]) => sheet.alpha(x + dx, y + dy) < a)) continue;
+      edge++;
+      if (a < 255) soft++;
+    }
+  }
+  check(soft * 5 >= edge, `at least a fifth of the edge pixels of the M are anti-aliased, ${soft} of ${edge}`);
+  console.log(`  glyphs: ${sheet.width} × ${sheet.height}, the M ${m.width} × ${m.height}, ${soft} of ${edge} edge pixels soft`);
+  // what the page reads: the built library takes the JSON
+  const {BitmapFont} = await import(path.join(REPO_ROOT, 'packages/twopoint5d/dist/lib/text/BitmapFont.js'));
+  const [parsed] = BitmapFont.parse(built.json);
+  check(parsed.face === 'hacker-wood-glyphs', `BitmapFont.parse() reads the face, not ${parsed.face}`);
+  out.png('glyphs.png', sheet);
+  out.json('glyphs.json', built.json);
+  out.copy('OFL.txt', path.join(FONT_DIR, 'OFL.txt'));
+}
+
+/**
  * @param {Output} out
  * @param {{skipRender?: boolean}} [opts]
  */
@@ -356,4 +429,5 @@ export async function generate(out, opts = {}) {
   console.log(`  the figure: ${figure.top.toFixed(3)} m high, ${figure.triangles} triangles`);
   check(glb.length <= MAX_BYTES, `${GLB} stays within 1.5 MB, not ${glb.length} bytes`);
   out.bytes(GLB, glb);
+  await glyphs(out);
 }

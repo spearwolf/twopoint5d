@@ -45,9 +45,9 @@ the lookbook's `assets:check`), and `pnpm lint` formats and lints them like ever
 | `lib/image.mjs` | `Img`, the RGBA canvas; colours, ramps, seeded `Rng`, value noise, Bayer dithering, ASCII pixel art |
 | `lib/pack.mjs` | shelf packer, with optional trimming or a box given per frame |
 | `lib/formats.mjs` | the JSON and text layouts: TexturePacker hash, free-tex-packer hash, Aseprite hash, BMFont text and JSON |
-| `lib/ttf.mjs` | a TrueType reader and rasterizer without anti-aliasing, for pixel fonts |
-| `lib/bmfont.mjs` | builds a BMFont from a pixel font |
-| `shared/fonts/press-start-2p/` | the source font of every bitmap font, with its licence |
+| `lib/ttf.mjs` | a TrueType reader and rasterizer without anti-aliasing, for pixel fonts — and, rasterizing larger, the source of `supersample` |
+| `lib/bmfont.mjs` | builds a BMFont from a font: a pixel font at native size or scaled up by a whole number, a vector face rasterized larger and box-filtered down (`supersample`) |
+| `shared/fonts/` | the source fonts of the bitmap fonts, one directory each with its licence: `press-start-2p/` (every pixel font), `share-tech-mono/` (the glyphs of `hacker-wood`) |
 | `<demo>/generate.mjs` | the generator of one demo |
 | `stage-masks/<demo>/` | the generators of the stage-masks demos, one directory each, run together by `stage-masks/generate.mjs` |
 
@@ -64,9 +64,12 @@ the lookbook's `assets:check`), and `pnpm lint` formats and lints them like ever
 - **Fonts** are AngelCode BMFont in two flavours with the same metrics: the text format (`.fnt`)
   and JSON in the layout of `parse-bmfont-ascii` / `load-bmfont` (`pages`, `chars`, `info`,
   `common`, `kernings`). One page each, `chnl=15`, no kerning pairs (the source font is
-  monospaced). They derive from *Press Start 2P* by CodeMan38 under the SIL Open Font License
-  1.1; the licence travels with them as `OFL.txt`, and — the font's name being reserved — the
-  derived faces carry names of their own.
+  monospaced). The pixel fonts derive from *Press Start 2P* by CodeMan38, the one exception from
+  *Share Tech Mono* by Carrois Type Design (`hacker-wood`, anti-aliased: its glyphs are rasterized
+  at four times the size and box-filtered down, with partial alpha, so it loads with `linear`
+  filtering); both under the SIL Open Font License 1.1. The licence travels with the font as
+  `OFL.txt`, and — the source names being reserved ('Share' for the second face) — the derived
+  faces carry names of their own.
 - **Palettes** for `PaletteSwap` are small PNGs: row 0 the source colours, each further row a
   replacement set of the same length. Every pixel of the image they belong to uses a row-0
   colour exactly, which the generator checks.
@@ -1480,7 +1483,7 @@ ground is, because the lossy coder would open a seam at the border.
 ## hacker-wood
 
 The wood of the demo `hacker-wood`, a neon night: four strange tree species, ink-dark with bone-white
-parts, planted as GPU instances, and the hooded figure with its laptop in the clearing, in one file, from
+parts, planted as GPU instances, and the hooded figure with its laptop in the clearing, in one file — and the glyphs of its burst, a bitmap font — from
 `hacker-wood/generate.mjs`, `blender_scene.py`, `trees.py` and `figure.py`. **Blender** builds every
 shape from seeded `bpy` code and exports the file; nothing is painted, nothing rendered or baked, no
 texture: the colour of a tree or a part of the figure is its vertex colour, and the light is the light
@@ -1508,6 +1511,9 @@ each part, from which the tables below are written.
 | file | size | what |
 | --- | --- | --- |
 | `hacker-wood.glb` | about 0.75 MB, at most 1.5 MB | five top-level nodes: four with `EXT_mesh_gpu_instancing` (in `extensionsUsed`, not required), and `figure` with its six parts; three materials, no texture |
+| `glyphs.png` | 1024 × 512 | the characters of the burst: white on clear, the coverage as alpha (see "The glyphs") |
+| `glyphs.json` | | BMFont JSON of `glyphs.png`, one page, 94 chars, face `hacker-wood-glyphs` |
+| `OFL.txt` | | the licence of the face the glyphs come from |
 
 **The species.** Units are metres, y up. The top-level nodes `maskwood`, `bulbtree`, `lampstalks`,
 `paleferns` and `figure` are found by their names (`gltf.scene.getObjectByName()`). Each species is an
@@ -1607,6 +1613,24 @@ The vertex colours are sRGB `#c9c3cf` for the hoodie and the outside of the hood
 and the rolled rim of the hood, `#ebe7f0` for the drawstrings, `#463f52` for the trousers, `#8a8294` for
 the socks, `#050308` for the inside of the hood and the head in it, `#2f6bff` for the hair (`#0c1a52` at
 the roots), `#d9c2bb` for the hands, `#1a1a22` slate for the laptop and `#f43fcb` for the screen.
+
+**The glyphs.** The characters the figure fires at the visitor: printable ASCII, code points 33–126 (94 chars,
+no space), of *Share Tech Mono* (Carrois Type Design, SIL OFL 1.1; `shared/fonts/share-tech-mono/`, fetched
+once from `google/fonts`, `ofl/sharetechmono/`). Its licence reserves the font name 'Share'; the face of the
+derived font is `hacker-wood-glyphs`, which does not carry it, and `OFL.txt` lies beside the files. The
+generator builds the font by `buildBitmapFont({supersample: 4})`: every glyph is rasterized at 512 px/em
+(`lib/ttf.mjs`, without anti-aliasing) and box-filtered 4 × 4 down to 128 px/em, so a pixel's alpha is its
+coverage in sixteenths of 255 and its colour is white. Straight alpha as everywhere; the clear pixels are 0.
+Load it with `linear` filtering, mipmaps and sRGB. The metrics, in pixels of the page:
+
+| `info.size` | `lineHeight` | `base` | `xadvance` | the `M` | the page |
+| --- | --- | --- | --- | --- | --- |
+| 128 | 144 | 113 | 69 (monospaced, every char) | 57 × 91 at offset (6, 23) | 1024 × 512, glyphs 2 px apart |
+
+A frame is the char's rectangle in the page, `BitmapFont.parse()` of the built library reads it (checked by
+the generator, which needs the library built: `pnpm build:twopoint5d`); the frame of a char is found by its code point — `glyphs.json` has no kerning pairs. The
+generator checks the 94 chars, every glyph within the page, the `M` at least 70 px tall, the page at most
+1024 × 1024 and at least a fifth of the edge pixels of the `M` between 0 and 255 in alpha.
 
 ## landing
 
