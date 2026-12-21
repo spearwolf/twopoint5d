@@ -6,6 +6,7 @@ import {
   Matrix4,
   Mesh,
   MeshBasicNodeMaterial,
+  type Material,
   type Object3D,
   PerspectiveCamera,
   PlaneGeometry,
@@ -13,14 +14,15 @@ import {
   RenderTarget,
   Vector3,
 } from 'three/webgpu';
-import {afterEach, beforeEach, describe, expect, test, vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, expectTypeOf, test, vi} from 'vitest';
 
 import {FeatureMeshes} from '../meshes/FeatureMeshes.js';
 import {bakeImpostor} from '../sprites/impostor/bakeImpostor.js';
 import {Dissolve} from '../sprites/features/Dissolve.js';
 import {wave} from '../sprites/features/Wave.js';
 import {ImpostorSheet} from '../sprites/impostor/ImpostorSheet.js';
-import {ImpostorField} from './ImpostorField.js';
+import {ImpostorField, type PlantFromOptions} from './ImpostorField.js';
+import type {ImpostorSpeciesOptions} from './ImpostorField.js';
 
 vi.mock('../sprites/impostor/bakeImpostor.js', () => ({bakeImpostor: vi.fn()}));
 
@@ -564,5 +566,128 @@ describe('ImpostorField#plantFrom() adds a species and bakes it', () => {
     expect(sheetDispose).toHaveBeenCalledTimes(1);
     expect(oaks.parent).toBe(parent);
     expect(countOf(field as never)).toBe(0);
+  });
+});
+
+describe('ImpostorField#plantFrom() takes the materials of the species it adds', () => {
+  const renderer = {isWebGPURenderer: true};
+  const bakeInto = (field: ImpostorField<never>, object: unknown, options?: unknown) =>
+    (field as unknown as {plantFrom(r: unknown, o: unknown, p?: unknown): Promise<{[key: string]: number | string}[]>}).plantFrom(
+      renderer,
+      object,
+      options,
+    );
+  const emptyField = () => new ImpostorField({features: [Dissolve], chunkSize: 50, nearLimit: 4, reach: 9} as never);
+  const litBy = (colorNode: unknown) => {
+    const material = new MeshBasicNodeMaterial();
+    material.colorNode = colorNode as never;
+    return material;
+  };
+  const modelsOf = (field: Group) => field.children.find((child): child is FeatureMeshes => child instanceof FeatureMeshes)!;
+  const twoParts = (name: string) => {
+    const group = new Group();
+    group.name = name;
+    for (const geometry of [treeGeometry(), new BoxGeometry(2, 2, 2)]) {
+      const mesh = new InstancedMesh(geometry, new MeshBasicNodeMaterial(), 1);
+      mesh.setMatrixAt(0, copy(0, 0, 0));
+      group.add(mesh);
+    }
+    return group;
+  };
+  // a three.js node stands for a colour; any distinct object does for what the material only carries
+  const [red, green] = [{name: 'red'}, {name: 'green'}];
+
+  test('adds its species with the materials given: one for all, one per part', async () => {
+    const one = emptyField();
+    await bakeInto(one as never, twoParts('maskwood'), {materials: litBy(red)});
+    const lit = modelsOf(one).meshes.map((mesh) => (mesh.material as MeshBasicNodeMaterial).colorNode);
+    expect(lit).toEqual([red, red]);
+
+    const each = emptyField();
+    await bakeInto(each as never, twoParts('maskwood'), {materials: [litBy(red), litBy(green)]});
+    const own = modelsOf(each).meshes.map((mesh) => (mesh.material as MeshBasicNodeMaterial).colorNode);
+    expect(own).toEqual([red, green]);
+  });
+
+  test('the sheet is baked of the object as it is, not of the materials given', async () => {
+    const field = emptyField();
+    const oaks = instancedOaks([copy(0, 0, 0)]);
+    await bakeInto(field as never, oaks, {materials: litBy(red)});
+    const [, model] = bakeMock.mock.calls[0]!;
+    expect(((model as Group).children[0] as Mesh).material).toBe(oaks.material);
+  });
+
+  test('the tilted copies draw with the materials given', async () => {
+    const field = emptyField();
+    const lit = litBy(red);
+    await bakeInto(field as never, instancedOaks([copy(0, 0, 0), tiltedCopy(9, 0)], 'maskwood'), {
+      straighten: false,
+      materials: lit,
+    });
+    expect(tiltedMeshesOf(field)[0]!.material).toBe(lit);
+    expect(tiltedMeshesOf(field)[0]!.name).toBe(TILTED);
+  });
+
+  describe('refuses', () => {
+    const refused = async (options: unknown, object: Object3D, error: ErrorConstructor, message: string) => {
+      const field = emptyField();
+      const parent = new Group().add(object);
+      await expect(bakeInto(field as never, object, options)).rejects.toThrow(error);
+      await expect(bakeInto(field as never, object, options)).rejects.toThrow(message);
+      expect(bakeMock).not.toHaveBeenCalled();
+      expect(object.parent).toBe(parent);
+      expect(() => field.species(object.name)).toThrow();
+    };
+
+    test('materials beside species', async () => {
+      const field = oakField();
+      const oaks = instancedOaks([copy(0, 0, 0)]);
+      const parent = new Group().add(oaks);
+      const options = {species: 'oak', materials: new MeshBasicNodeMaterial()};
+      await expect(bakeInto(field as never, oaks, options)).rejects.toThrow(TypeError);
+      await expect(bakeInto(field as never, oaks, options)).rejects.toThrow(
+        'ImpostorField#plantFrom(): materials are those of a species plantFrom() adds — leave them out beside species',
+      );
+      expect(bakeMock).not.toHaveBeenCalled();
+      expect(oaks.parent).toBe(parent);
+    });
+
+    test('a material that is none', async () => {
+      await refused(
+        {materials: 'red'},
+        instancedOaks([copy(0, 0, 0)]),
+        TypeError,
+        'ImpostorField#plantFrom(): materials must be a material or a list of one per part, got "red"',
+      );
+      await refused(
+        {materials: 5},
+        instancedOaks([copy(0, 0, 0)]),
+        TypeError,
+        'ImpostorField#plantFrom(): materials must be a material or a list of one per part, got 5',
+      );
+    });
+
+    test('a list entry that is none, named by its place', async () => {
+      await refused(
+        {materials: [new MeshBasicNodeMaterial(), 5]},
+        twoParts('maskwood'),
+        TypeError,
+        'ImpostorField#plantFrom(): materials[1] must be a material, got 5',
+      );
+    });
+
+    test('a list of another length than the parts', async () => {
+      await refused(
+        {materials: [new MeshBasicNodeMaterial(), new MeshBasicNodeMaterial()]},
+        instancedOaks([copy(0, 0, 0)], 'maskwood'),
+        RangeError,
+        'ImpostorField#plantFrom(): materials lists 2 materials for the 1 part of "maskwood"',
+      );
+    });
+  });
+
+  test('types materials as addSpecies does', () => {
+    expectTypeOf<PlantFromOptions['materials']>().toEqualTypeOf<ImpostorSpeciesOptions['materials']>();
+    expectTypeOf<PlantFromOptions['materials']>().toEqualTypeOf<Material | readonly Material[] | undefined>();
   });
 });

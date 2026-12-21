@@ -3887,9 +3887,10 @@ call. `plantFrom()` adds a species named after the node, bakes its sheet, takes 
 apart into places, plants them and takes the node out of the scene, so they do not stand twice:
 
 ```ts check
-import {Dissolve, ImpostorField} from '@spearwolf/twopoint5d';
+import {Dissolve, ImpostorField, type ImpostorShade, impostorLight} from '@spearwolf/twopoint5d';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {Scene, WebGPURenderer} from 'three/webgpu';
+import {dot, mix, mul, normalWorld, smoothstep, vec3, vec4, vertexColor} from 'three/tsl';
+import {MeshBasicNodeMaterial, Scene, WebGPURenderer} from 'three/webgpu';
 
 const renderer = new WebGPURenderer({canvas: document.querySelector('canvas')!, antialias: true});
 await renderer.init();
@@ -3898,11 +3899,28 @@ const scene = new Scene();
 const gltf = await new GLTFLoader().loadAsync('/assets/hacker-wood.glb');
 scene.add(gltf.scene); // the rest of the .glb stays; the node moves into the field
 
-const forest = new ImpostorField({features: [Dissolve], chunkSize: 100, nearLimit: 100});
+// one light for both forms: the impostors are lit by it, and so are the models, through their materials
+const shade: ImpostorShade = (albedo, normal, towardsMoon) =>
+  mul(albedo, mix(vec3(0.3, 0.25, 0.5), vec3(1.1, 1.0, 0.8), smoothstep(-0.2, 0.3, dot(normal, towardsMoon))));
+const moon = vec3(0.45, 0.77, 0.45);
+const lit = new MeshBasicNodeMaterial({vertexColors: true});
+lit.colorNode = vec4(shade(vertexColor().rgb, normalWorld, moon), 1);
+
+const forest = new ImpostorField({
+  features: [Dissolve],
+  spriteFeatures: [impostorLight({shade})],
+  chunkSize: 100,
+  nearLimit: 100,
+});
+forest.setUniform('impostorSun', 0.45, 0.77, 0.45, 0);
 scene.add(forest);
 
-// the node 'oaks' (EXT_mesh_gpu_instancing): its species "oaks" is added and baked, every copy planted
-const handles = await forest.plantFrom(renderer, gltf.scene.getObjectByName('oaks')!, {bake: {cellSize: 256}});
+// the node 'oaks' (EXT_mesh_gpu_instancing): its species "oaks" is added and baked, every copy planted;
+// its models draw with `lit`, which stays yours
+const handles = await forest.plantFrom(renderer, gltf.scene.getObjectByName('oaks')!, {
+  materials: lit,
+  bake: {cellSize: 256},
+});
 console.log(`${handles.length} oaks planted`);
 forest.species('oaks').setUniform('dissolveScale', 1);
 ```
@@ -3952,7 +3970,11 @@ console.log(`${handles.length} oaks planted`);
   under the name of the object — so the object needs a name, free among the species — whose parts are
   the geometries and materials of the object, and bakes its sheet with `bakeImpostor(renderer, …,
   bake)`; `bake` is what `bakeImpostor()` takes. The sheet is the field's, disposed with it. The
-  renderer is read only for that bake. A field disposed while the bake runs plants nothing and answers
+  renderer is read only for that bake. `materials` are the source materials of that species, as
+  `addSpecies()` takes them — one per part, in the order of the object's meshes, or one for all —: its
+  models and its tilted copies draw with them, so a field whose impostors are lit by
+  `impostorLight({shade})` lights its models by the same function. The sheet is baked of the object as it
+  is, and the materials stay yours. They are refused beside `species`, whose materials `addSpecies()` took. A field disposed while the bake runs plants nothing and answers
   an empty list; a species of that name added meanwhile is refused; in both the baked sheet is disposed.
 
 **A copy is tilted** when its up axis leans more than 0.5° from +Y, when one axis scale exceeds another
@@ -4168,6 +4190,7 @@ through a handle counts from the next `update()`. An object whose `visible` lies
 | `species` | a species added before | — |
 | `straighten` | a tilted copy: left out keeps it tilted with one warning, `false` keeps it silently, `true` stands it upright | left out |
 | `bake` | what `bakeImpostor()` takes, for the sheet of the species added without `species`; refused beside `species` | — |
+| `materials` | the source materials of the species added without `species`, one per part or one for all, as `addSpecies()` takes them; refused beside `species` | the materials of the object |
 
 What is refused, and when:
 
@@ -4187,9 +4210,11 @@ What is refused, and when:
   `RangeError`; and what `SpriteField#plant()` refuses of the squares, in its words. Nothing is planted
   then. Once disposed, `plant()` plants nothing and answers an empty list, `createInstance()` throws.
 - `plantFrom()`, which rejects and never throws: `options` that are no object, a `species` that is no
-  string, a `straighten` that is no boolean and a `bake` beside `species`, with a `TypeError`; an object that is none of the three
-  forms, with a `TypeError`, a mesh of a group that is moved, turned or scaled within it, with an
-  `Error`, and a copy whose matrix is not finite, with a `RangeError`; a species not added, listing
+  string, a `straighten` that is no boolean, a `bake` or `materials` beside `species`, `materials` that are
+  no material or list of materials — a list entry named as `materials[1]` — and an object that is none of the three
+  forms, with a `TypeError`; a mesh of a group that is moved, turned or scaled within it, with an
+  `Error`; a copy whose matrix is not finite and a list of `materials` of another length than the parts
+  of the object, with a `RangeError`; a species not added, listing
   those that are, and parts that differ from the species' — named by what differs, as in `2 parts
   against 1`, `part 0 holds 24 vertices against 8` or `part 0 holds no position`, parts counted from 0
   —, with an `Error`; without `species` an object without a name and a name that is a species already,

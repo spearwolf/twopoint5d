@@ -33,6 +33,7 @@ import {assertPositiveFinite} from '../utils/assertPositiveFinite.js';
 import {assertWholeNumber} from '../utils/assertWholeNumber.js';
 import {describeThreeValue} from '../utils/describeThreeValue.js';
 import {describeValue} from '../utils/describeValue.js';
+import {isObject} from '../utils/isObject.js';
 import {isRecord} from '../utils/isRecord.js';
 import {expectDefined} from '../utils/expectDefined.js';
 import {throwCollected} from '../utils/throwCollected.js';
@@ -159,6 +160,12 @@ export interface PlantFromOptions {
   readonly straighten?: boolean;
   /** What bakeImpostor() bakes the sheet of an added species with; refused beside `species`. */
   readonly bake?: BakeImpostorOptions;
+  /**
+   * The source materials of the species plantFrom() adds: one per part, in the order of the object's meshes, or
+   * one for all, as `addSpecies()` takes them; the tilted copies draw with them too. They stay the caller's.
+   * Refused beside `species`.
+   */
+  readonly materials?: Material | readonly Material[];
 }
 
 /**
@@ -801,14 +808,15 @@ export class ImpostorField<
    * field warns once; `straighten: false` keeps it tilted without the warning, `true` stands it upright.
    * Without `species` it adds one under the name of the object, its parts the copy's geometries and
    * materials and its sheet `bakeImpostor(renderer, …, options.bake)`; the field owns that sheet and
-   * disposes it. Once disposed it plants nothing and answers an empty list, the object left in its parent.
+   * disposes it. `options.materials` are the source materials of that species, as `addSpecies()` takes them,
+   * so its models and its tilted copies draw with them where the sheet is baked of the object's own. Once disposed it plants nothing and answers an empty list, the object left in its parent.
    *
    * @param renderer read only where a sheet is baked
    * @returns the handles of the planted copies, in the order of the copies, tilted ones left out
    * @throws (rejects with) a `TypeError` for `options` that are no object, a `species` that is no string,
-   *   a `straighten` that is no boolean, a `bake` beside `species` and an object that is none of the three
+   *   a `straighten` that is no boolean, a `bake` or `materials` beside `species`, `materials` that are no material or list of them, and an object that is none of the three
    *   forms — an `InstancedMesh`, a group of them of one count, `Mesh`es sharing one geometry and material —;
-   *   a `RangeError` for a copy whose matrix is not finite; an `Error` for a mesh of a group that is moved,
+   *   a `RangeError` for a copy whose matrix is not finite and a list of `materials` of another length than the parts; an `Error` for a mesh of a group that is moved,
    *   turned or scaled within it, for a species not added, for parts that differ from the species' — their
    *   count, the vertices or the indices of a part —, for an object without a name or one whose name is a
    *   species already; what `bakeImpostor()` and `addSpecies()` refuse; and what `plant()` refuses. Nothing is
@@ -821,10 +829,10 @@ export class ImpostorField<
   ): Promise<ImpostorFieldHandle<Api>[]> {
     if (!isRecord(options as unknown)) {
       throw new TypeError(
-        `${PLANT_FROM}: the options must be an object {species, straighten, bake}, got ${describeValue(options)}`,
+        `${PLANT_FROM}: the options must be an object {species, straighten, bake, materials}, got ${describeValue(options)}`,
       );
     }
-    const {species, straighten, bake} = options;
+    const {species, straighten, bake, materials} = options;
     if (species !== undefined && typeof species !== 'string') {
       throw new TypeError(`${PLANT_FROM}: species must be a string, got ${describeValue(species)}`);
     }
@@ -835,6 +843,7 @@ export class ImpostorField<
       throw new TypeError(`${PLANT_FROM}: bake bakes the sheet of a species plantFrom() adds — leave it out beside species`);
     }
     const copies = copiesOf(object, PLANT_FROM);
+    if (materials !== undefined) this.#checkPlantMaterials(materials, species, copies);
     let record: Species | undefined;
     if (species !== undefined) record = this.#speciesNamed(species, PLANT_FROM);
     else this.#checkNewName(copies.name);
@@ -869,7 +878,7 @@ export class ImpostorField<
           return [];
         }
         this.#checkNewName(copies.name);
-        this.addSpecies(copies.name, {sheet, parts: copies.parts});
+        this.addSpecies(copies.name, {sheet, parts: copies.parts, materials});
       } catch (error) {
         sheet.dispose();
         throw error;
@@ -1174,6 +1183,32 @@ export class ImpostorField<
     if (this.#species.has(name)) {
       throw new Error(
         `${PLANT_FROM}: the species ${describeValue(name)} is added already — give species: ${describeValue(name)} to plant into it`,
+      );
+    }
+  }
+
+  // the materials of plantFrom(): none beside a species, a material or a list of one per part
+  #checkPlantMaterials(materials: unknown, species: string | undefined, copies: {name: string; parts: readonly unknown[]}): void {
+    if (species !== undefined) {
+      throw new TypeError(`${PLANT_FROM}: materials are those of a species plantFrom() adds — leave them out beside species`);
+    }
+    const isMaterial = (value: unknown) => isObject(value) && value['isMaterial'] === true;
+    const wanted = 'materials must be a material or a list of one per part';
+    if (!Array.isArray(materials)) {
+      if (!isMaterial(materials))
+        throw new TypeError(`${PLANT_FROM}: ${wanted}, got ${describeThreeValue(materials, 'isMaterial')}`);
+      return;
+    }
+    const at = materials.findIndex((entry) => !isMaterial(entry));
+    if (at >= 0) {
+      throw new TypeError(
+        `${PLANT_FROM}: materials[${at}] must be a material, got ${describeThreeValue(materials[at], 'isMaterial')}`,
+      );
+    }
+    const count = copies.parts.length;
+    if (materials.length !== count) {
+      throw new RangeError(
+        `${PLANT_FROM}: materials lists ${materials.length} materials for the ${count} ${count === 1 ? 'part' : 'parts'} of ${describeValue(copies.name)}`,
       );
     }
   }
