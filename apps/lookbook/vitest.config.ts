@@ -28,6 +28,7 @@ export default defineConfig({
         'src/demos/utils/fetchAsset.ts',
         'src/demos/utils/seededRandom.ts',
         'src/demos/hacker-wood/cameraPath.ts',
+        'src/demos/hacker-wood/figurePose.ts',
         'src/demos/palm-grove/diagnostics.ts',
         'src/demos/palm-grove/nearPalms.ts',
         'src/demos/palm-grove/scatter.ts',

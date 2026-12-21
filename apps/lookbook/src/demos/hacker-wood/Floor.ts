@@ -18,6 +18,7 @@ import {
   positionWorld,
   smoothstep,
   sub,
+  uniform,
   vec2,
   vec3,
   vec4,
@@ -67,7 +68,7 @@ function gridLines(p: Node<'vec2'>, perPixel: Node<'vec2'>, spacing: number): No
 
 /**
  * The floor of the wood, made in the shader, no asset: a near-black violet lit by `hackerShade` from above,
- * a pool of the laptop's magenta around the screen, a grid of cyan and magenta lines that glows under the
+ * a pool of the laptop's magenta around the screen (`lamp`, read every frame), a grid of cyan and magenta lines that glows under the
  * stage's bloom and fades into the haze with it, and a sheen of the haze towards the horizon.
  */
 export class Floor {
@@ -92,7 +93,8 @@ export class Floor {
       vec3(0, 1, 0) as unknown as Node<'vec3'>,
       vec3(MOON.x, MOON.y, MOON.z),
     );
-    const d = div(length(sub(ground, vec2(lamp.x, lamp.z))), POOL.radius);
+    // the pool follows the screen as the figure turns
+    const d = div(length(sub(ground, uniform(lamp).xz)), POOL.radius);
     const pool = mul(neon, div(POOL.strength, add(1, mul(d, d))));
     const view = normalize(sub(positionWorld, cameraPosition));
     const sheen = vec3(HAZE.r, HAZE.g, HAZE.b).mul(pow(oneMinus(min(abs(view.y), float(1))), 4).mul(SHEEN));

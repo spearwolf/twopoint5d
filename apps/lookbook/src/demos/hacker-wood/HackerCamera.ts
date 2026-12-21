@@ -83,11 +83,6 @@ export class HackerCamera {
     canvas.addEventListener('pointercancel', release, {signal});
   }
 
-  /** the camera's azimuth about the figure, as the lane's θ: `atan2(z, x)` of its position */
-  get azimuth(): number {
-    return Math.atan2(this.#camera.position.z, this.#camera.position.x);
-  }
-
   /** Whether `event` moved more than 6 px from the press it ends (or follows), so that it is no click. */
   isDrag(event: PointerEvent | MouseEvent): boolean {
     return Math.hypot(event.clientX - this.#pressedAt.x, event.clientY - this.#pressedAt.y) > DRAG_PX;

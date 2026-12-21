@@ -64,7 +64,8 @@ import {description, title} from './_hacker-wood.json';
   import GUI from 'lil-gui';
   import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
   import {color, fog} from 'three/tsl';
-  import {type BufferGeometry, type Material, Mesh, type Node, PerspectiveCamera, type Scene, Vector3} from 'three/webgpu';
+  import {type BufferGeometry, type Material, Mesh, type Node, PerspectiveCamera, type Scene} from 'three/webgpu';
+  import {Figure} from '~demos/hacker-wood/Figure';
   import {Floor} from '~demos/hacker-wood/Floor';
   import {HackerCamera} from '~demos/hacker-wood/HackerCamera';
   import {HAZE, HAZE_FACTOR} from '~demos/hacker-wood/hackerShade';
@@ -130,9 +131,8 @@ import {description, title} from './_hacker-wood.json';
       stage.scene.add(gltf.scene);
       parts.onDispose(() => gltf.scene.removeFromParent());
 
-      const screen = gltf.scene.getObjectByName('laptop_screen');
-      if (screen === undefined) throw new Error('hacker-wood.glb has no node named laptop_screen');
-      const lamp = screen.getWorldPosition(new Vector3());
+      const figure = parts.keep(new Figure(gltf, stage.scene));
+      const {lamp} = figure;
 
       const wood = await Wood.plant(renderer, stage.scene, gltf, {lamp, display});
       if (wood === undefined) return;
@@ -153,6 +153,7 @@ import {description, title} from './_hacker-wood.json';
 
       on(display, OnDisplayRenderFrame, Priority.High, ({now, deltaTime}) => {
         hackerCamera.update(deltaTime);
+        figure.update(now, deltaTime, camera, () => undefined);
         wood.update(camera, renderer, now);
         if (!stood) {
           stood = true;
@@ -171,7 +172,7 @@ import {description, title} from './_hacker-wood.json';
         numbers.textContent = `${wood.trees} trees · ${wood.models} as models · ${drawCalls - callsBefore} draws · ${((triangles - trianglesBefore) / 1000).toFixed(0)} k triangles`;
       });
 
-      Object.assign(window, {display, renderer, stage, camera, hackerCamera, wood, forest: wood.field, gltf});
+      Object.assign(window, {display, renderer, stage, camera, hackerCamera, figure, wood, forest: wood.field, gltf});
     } catch (error) {
       if (display.isDisposed) return;
       // biome-ignore lint/suspicious/noConsole: a failure names its cause in the devtools, beside the status line

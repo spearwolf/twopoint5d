@@ -33,7 +33,8 @@ export class Wood {
   /**
    * Plants the four species of `gltf` into a new field in `scene`, one per frame, and answers the wood;
    * `undefined` once `display` is disposed meanwhile, nothing left behind. `lamp` is the place of the
-   * laptop's screen, the middle of the neon wash. The nodes leave the gltf's scene; their geometries and
+   * laptop's screen, the middle of the neon wash, read as it stands now: the figure's turn moves the screen
+   * by less than a metre, nothing a wash of 9 m shows. The nodes leave the gltf's scene; their geometries and
    * materials stay the page's.
    *
    * @throws (rejects with) an `Error` for a species the file lacks, and what `plantFrom()` refuses; the field
