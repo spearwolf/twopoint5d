@@ -99,6 +99,11 @@ import {description, title} from './_hacker-wood.json';
 
   /** how often the line of numbers is written, in seconds */
   const REPORT_EVERY = 0.25;
+  /**
+   * where the camera holds under ?preview=1, in seconds into its round: θ ≈ 3.2, the maskwood's mask in
+   * front and the figure in its pool beyond — at the start of the round a fern stands before the figure
+   */
+  const PREVIEW_SECONDS = 43.5;
 
   const preview = deferPreview();
   const canvas = getFullscreenCanvas();
@@ -109,9 +114,14 @@ import {description, title} from './_hacker-wood.json';
   // authored for 16:9; a narrow screen keeps the height of the frame and cuts its sides
   const camera = new PerspectiveCamera(55, 16 / 9, 0.1, 600);
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  // under ?preview=1 the camera stands where the first shot is taken
+  // under ?preview=1 the camera stands where the shot is taken
   const forPreview = new URLSearchParams(location.search).get('preview') === '1';
-  const hackerCamera = new HackerCamera({camera, canvas, reduceMotion: () => motion.matches, startSeconds: 0});
+  const hackerCamera = new HackerCamera({
+    camera,
+    canvas,
+    reduceMotion: () => motion.matches,
+    startSeconds: forPreview ? PREVIEW_SECONDS : 0,
+  });
   hackerCamera.circling = !forPreview;
   display.onDispose(() => hackerCamera.dispose());
   const stage = new Stage2D(new CameraProjection(camera, {fit: 'cover'}));

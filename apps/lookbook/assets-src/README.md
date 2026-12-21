@@ -1553,7 +1553,7 @@ the ground plane of the page, three.js's (x, z):
   `z = r sin θ`; the camera's height on it `2.2 + 0.8 sin(2θ + 0.7)`;
 - the camera travels the lane by increasing θ — from +x towards +z, clockwise as seen from above —, one
   round in 96 s, starting at θ = 0.35 at t = 0: `θ(t) = 0.35 + 2π t / 96`, t in seconds; under reduced
-  motion and in the preview it stands at θ = 0.35;
+  motion it stands at θ = 0.35, in the preview at t = 43.5 s (θ ≈ 3.2);
 - `laneDistance(x, z)` is the ground distance to the closed polyline through the 720 points at
   `θ_k = 2π k / 720`, k = 0 … 719, the last joined to the first: the least distance to any of its
   segments, the distance to a segment that of the point's projection onto it, clamped to its ends;
