@@ -32,7 +32,7 @@ import {
 import {vec3, vec4} from 'three/tsl';
 import type {Camera, Node, Scene, Texture, Vector3} from 'three/webgpu';
 import {atlasFrame} from '~demos/utils/atlasFrame';
-import {GROW_IN, PATCHES_DRIFT, REPLANT, SHADOW_DARKNESS} from './Forest';
+import {GROW_IN, PATCHES_DRIFT, PATCHES_SCALE, PATCHES_SHADE, REPLANT, SHADOW_DARKNESS} from './Forest';
 import {FLOWER_FRAMES, GRASS_FRAMES, LANTERN_FRAMES, UNDERGROWTH_SCALE, UNDERGROWTH_SQUARE, undergrowthScatters} from './places';
 import {woodShade} from './woodShade';
 
@@ -184,6 +184,8 @@ export class Undergrowth {
       });
       field.setUniform('dissolveScale', DISSOLVE_CELLS);
       field.setUniform('groundShadeDarkness', SHADOW_DARKNESS);
+      field.setUniform('lightPatchesShade', PATCHES_SHADE);
+      field.setUniform('lightPatchesScale', PATCHES_SCALE);
       scene.add(field);
       const squares = new FieldSquares(
         field,

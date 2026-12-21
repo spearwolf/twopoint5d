@@ -117,6 +117,13 @@ export const SHADOW_DARKNESS = 0.45;
  * under reduced motion. The drift is this times `time`, so a change moves every patch in one jump
  */
 export const PATCHES_DRIFT = LightPatches.uniforms!['lightPatchesSpeed'] as number;
+/**
+ * the light inside a patch, as a share of the light beside it: as deep as the shadow of a tree, so that a
+ * patch reads on the floor, the grass and the crowns without standing out from the shadows as a stain
+ */
+export const PATCHES_SHADE = 1 - SHADOW_DARKNESS;
+/** about the size of one patch of light, in metres: a patch spans a few crowns, a cloud's shadow rather than a leaf's */
+export const PATCHES_SCALE = 40;
 
 /**
  * the sway of a tree, its top by the full amplitude along the wind, its dissolve and the patches of light
@@ -204,6 +211,8 @@ export class Forest {
       species.setUniform('dissolveScale', NOISE_PER_METRE * 2 * sheet.radius, {form: 'sprite'});
       species.setUniform('dissolveScale', NOISE_PER_METRE, {form: 'model'});
     });
+    this.field.setUniform('lightPatchesShade', PATCHES_SHADE);
+    this.field.setUniform('lightPatchesScale', PATCHES_SCALE);
     this.#group.add(this.field);
     this.shadows.add(this.field);
 

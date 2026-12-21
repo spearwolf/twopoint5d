@@ -42,7 +42,7 @@ import {
 } from 'three/webgpu';
 import {dFdx, dFdy, float, length, log2, max, positionView, uniform} from 'three/tsl';
 import {atlasFrame} from '~demos/utils/atlasFrame';
-import {PATCHES_DRIFT, SHADOW_DARKNESS} from './Forest';
+import {PATCHES_DRIFT, PATCHES_SCALE, PATCHES_SHADE, SHADOW_DARKNESS} from './Forest';
 import {FolkSchedule, type FolkTree} from './folkSchedule';
 
 /**
@@ -319,6 +319,8 @@ export class Folk {
     this.#sprites.setUniform('dissolveScale', DISSOLVE_CELLS);
     this.#sprites.setUniform('dissolveEdgeColor', ...DISSOLVE_EDGE_COLOR);
     this.#sprites.setUniform('groundShadeDarkness', SHADOW_DARKNESS);
+    this.#sprites.setUniform('lightPatchesShade', PATCHES_SHADE);
+    this.#sprites.setUniform('lightPatchesScale', PATCHES_SCALE);
     this.#handles = Array.from({length: count}, () => {
       const sprite = this.#sprites.createSprite()!;
       sprite.setSize(this.#width, this.#height);
