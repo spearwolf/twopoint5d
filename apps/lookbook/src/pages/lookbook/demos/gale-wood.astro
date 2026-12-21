@@ -160,7 +160,7 @@ import {description, title} from './_gale-wood.json';
   /** the sheets of the trees: 12 × 12 views of 128 texels */
   const VIEWS = 12;
   const CELL_SIZE = 128;
-  /** the milliseconds of a frame the wood is planted in behind the status line, and once it stands */
+  /** the milliseconds of a frame the wood is planted in while the status line shows and after a replant, and once it stands */
   const LOAD_MS = 12;
   const RUN_MS = 3;
   /** how often the line of numbers is written, in seconds */
@@ -207,7 +207,6 @@ import {description, title} from './_gale-wood.json';
   }
 
   onDemoInit(display, 'gale-wood', async ({renderer}) => {
-    let failed = false;
     try {
       const textures = new TextureLoader();
       // the atlas of the plants: crisp painted art, so sRGB and mipmaps, three's trilinear filter left as it is
@@ -289,7 +288,7 @@ import {description, title} from './_gale-wood.json';
         sheets.push(sheet);
       }
 
-      // one budget for the trees and the three kinds of plant: fast while the status line hides the first fill
+      // one budget for the trees and the three kinds of plant: fast while the status line shows the first fill
       const budget = new PlantingBudget(LOAD_MS);
       let seed = SEED;
       const forest = parts.keep(
@@ -320,8 +319,9 @@ import {description, title} from './_gale-wood.json';
           windDirection: WIND_DIRECTION,
         }),
       );
-      status.hidden = true;
 
+      // a replant is planted at the load rate too, until the new wood stands
+      let refilling = false;
       const settings = {
         wind: WIND,
         // every layer dissolves out from the camera and the new one in: the plants follow the new trees
@@ -329,6 +329,8 @@ import {description, title} from './_gale-wood.json';
           const from = {x: cameras.view.position.x, z: cameras.view.position.z};
           forest.replant(++seed, from);
           undergrowth.replant(forest.scatter, from);
+          budget.ms = LOAD_MS;
+          refilling = true;
         },
       };
 
@@ -432,7 +434,12 @@ import {description, title} from './_gale-wood.json';
         if (!stood && ++frames >= 2 && budget.settled) {
           stood = true;
           budget.ms = RUN_MS;
+          status.hidden = true;
           preview.ready(display);
+        }
+        if (refilling && budget.settled) {
+          refilling = false;
+          budget.ms = RUN_MS;
         }
         callsBefore = renderer.info.render.drawCalls;
         trianglesBefore = renderer.info.render.triangles;
@@ -464,13 +471,10 @@ import {description, title} from './_gale-wood.json';
       });
     } catch (error) {
       if (display.isDisposed) return;
-      failed = true;
       // biome-ignore lint/suspicious/noConsole: a failure names its cause in the devtools, beside the status line
       console.error('gale-wood: planting the wood failed', error);
       status.textContent = error instanceof Error ? error.message : String(error);
       status.hidden = false;
-    } finally {
-      if (!failed) status.hidden = true;
     }
   });
 

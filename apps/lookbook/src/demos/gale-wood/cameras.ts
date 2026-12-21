@@ -77,12 +77,12 @@ export interface CamerasOptions {
  * The cameras go as far as the visitor wants: nothing holds them near the clearing. The flight is a
  * `CameraRig` on the stage with a track of the poses of `flightRoute()`, each a `CameraProjection` of a
  * camera of its own, fitted as the stage is fitted, and `rig.lerp()` runs it linearly on the clock in
- * a round of 150 s along the lane the scatter keeps clear of trees. Every other mode moves the source of the projection of the stage
- * with the controls of three.js: `MapControls` for the map, `PointerLockControls` to look round on
- * foot and in flight, and WASD of its own to move. Leaving the flight, the source takes the pose the
- * rig showed and the rig goes, so the stage looks through the same picture; entering it, the source
- * glides to the nearest pose of the flight and the rig takes over there. So every mode starts from
- * the picture as it is, without a jump.
+ * a round of 150 s along the lane the scatter keeps clear of trees. Every other mode moves the source of
+ * the projection of the stage with the controls of three.js: `MapControls` for the map,
+ * `PointerLockControls` to look round on foot and in flight, and WASD of its own to move. Leaving the
+ * flight, the source takes the pose the rig showed and the rig goes, so the stage looks through the
+ * same picture; entering it, the source glides to the nearest pose of the flight and the rig takes
+ * over there. So every mode starts from the picture as it is, without a jump.
  */
 export class Cameras {
   readonly #stage: Stage2D;

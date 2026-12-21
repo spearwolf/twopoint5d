@@ -229,8 +229,9 @@ export class Folk {
   readonly #anims: FrameBasedAnimations;
   readonly #animsMap: DataTexture;
   readonly #ids: Record<'peek' | 'blink' | 'hide' | 'stand', number>;
-  /** the size of a folk in metres, and its cover line right of its ground point */
+  /** the direction the wind blows on the ground, `(x, z)`, handed to the sprites each frame */
   readonly #windDirection: readonly [number, number];
+  /** the size of a folk in metres, and its cover line right of its ground point */
   readonly #width: number;
   readonly #height: number;
   readonly #coverLine: number;

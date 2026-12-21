@@ -242,7 +242,7 @@ Where the build of phases A to E left the first draft, each stated now in the se
 59. **The undergrowth is three `Scatter`s — grass, flowers, lanterns —**, each field fed `{scatter}` whole, its
     species the frame names of the atlas. No square is worked twice, so the shared cache of the places of a square
     is not built: the case it was for does not arise when each layer has its scatter, and flowers in clumps want a
-    density of their own anyway. The inner jobs of `avoid`, `under` and `around` repeat the squares of the trees,
+    density of their own anyway. The inner jobs of `avoid` and `around` repeat the squares of the trees,
     cheap at their spacing (§12, §8).
 60. **The trees** are `new Scatter({seed, density: {scale: 180, octaves: 3, clearings: 0.25, fn: (x, z, d) =>
     d * clearance(x, z)}, groves: {size: 60, mix: 8, species: {tree_corkscrew: 0.3, tree_lantern: 0.2, tree_knot:
@@ -272,8 +272,10 @@ Where the build of phases A to E left the first draft, each stated now in the se
     and under the sky, not in the clearing. A join of the flight from far away glides straight to the nearest pose
     (§8).
 65. **One `PlantingBudget` for the four factories**, 12 ms a frame (`LOAD_MS`) until the wood first stands, then
-    3 ms (`RUN_MS`): the first fill hides behind the status line and settles within the 30 s of the preview
-    generator. `PlantingBudget#ms` is settable for it (§3.5, §8).
+    3 ms (`RUN_MS`): the status line stays up until the wood first stands, so the first fill happens behind it,
+    and settles within the 30 s of the preview generator. A replant runs at `LOAD_MS` from the click until the
+    budget settles, then back at `RUN_MS`: at 3 ms the refill took about 6.5 s, at 12 ms about 3.7 s (headless
+    Chromium). `PlantingBudget#ms` is settable for it (§3.5, §8).
 66. **`PlantingBudget#settled`** tells when the wood stands: no square handed in waits for its plant, no job runs,
     no dissolve runs. The page switches to `RUN_MS` and lets the preview be taken from it (§3.5).
 67. **`replant(…, {reach})`:** an object's wait is `seconds / 2 · min(1, d / reach)`, `reach` by default the
@@ -333,7 +335,7 @@ Where the build of phases A to E left the first draft, each stated now in the se
     `demos` follow (§8).
 80. **The visual check tuned numbers only** — the patches of decision 73; the constants of `places.ts` and
     `lane.ts`, `SHADOW_DARKNESS`, `LOAD_MS` and `RUN_MS` stayed. Two finds outside the numbers were fixed on their
-    own: the haze read only the row of the hills' foot under it, a dark band of pale streaks along the horizon
+    own: the haze read only the row of the hills' foot under it, a dark band with pale streaks along the horizon
     seen from 38 m, and now fades into the even blue of the haze under the foot of the painted hills; and a folk
     follows the newest handle of its tree (decision 70). Measured against §8's measures: 30 s of flight at 60 Hz
     with the largest frame interval 1.01 times the median; the draws over one loop between 198 and 254, the
