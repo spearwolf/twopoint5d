@@ -3,63 +3,20 @@ import {MapControls} from 'three/addons/controls/MapControls.js';
 import {PointerLockControls} from 'three/addons/controls/PointerLockControls.js';
 import {Euler, MathUtils, Matrix4, PerspectiveCamera, Quaternion, Vector3} from 'three/webgpu';
 import {ignoredKey} from '~demos/utils/demoKeys';
+import {flightRoute} from './lane';
 
 /** How the camera goes: the flight on its own, the map from above, on foot, or flying with WASD. */
 export type CameraMode = 'flight' | 'map' | 'walk' | 'fly';
 
-type Point = readonly [x: number, y: number, z: number];
-
-/**
- * The poses of the flight round the clearing at the origin, where the eye stands and what it looks at:
- * low across the clearing, up out of it, over the crowns towards the sun and round, and down again.
- * The tallest tree reaches 14 m: out of the clearing the eye stays above 20 m, so that no stretch
- * between two poses runs through a trunk or a crown, whatever the planting.
- */
-const FLIGHT: readonly (readonly [eye: Point, look: Point])[] = [
-  [
-    [7, 2.2, 5],
-    [0, 4.2, 0],
-  ],
-  [
-    [-4, 1.8, 6],
-    [-20, 3, -8],
-  ],
-  [
-    [-6, 3, -4],
-    [6, 6, -25],
-  ],
-  [
-    [0, 20, 0],
-    [30, 8, -40],
-  ],
-  [
-    [40, 24, -30],
-    [100, 8, -75],
-  ],
-  [
-    [70, 26, 20],
-    [20, 8, 30],
-  ],
-  [
-    [8, 26, 10],
-    [0, 0, 0],
-  ],
-  [
-    [2, 6, 5],
-    [-10, 3, -12],
-  ],
-];
-/** one round of the flight, in seconds */
-const FLIGHT_SECONDS = 60;
+/** one round of the lane, in seconds: about 19 m/s along its 2.8 km */
+const FLIGHT_SECONDS = 150;
 /** the glide onto the flight from where the camera stands: metres a second, and its least and most seconds */
 const FLIGHT_JOIN = {speed: 10, least: 1.5, most: 6};
 
 /** the map looks down from this high, tilted this far off the vertical */
 const MAP_HEIGHT = 60;
 const MAP_TILT = MathUtils.degToRad(30);
-/** the map looks at a point within this many metres of the clearing: the undergrowth fills 120 m, the haze takes the rest */
-const MAP_REACH = 70;
-/** how far the camera of the map may come in and go out, and how flat it may look */
+/** how far the camera of the map may come in and go out, and how flat it may look: the map goes as far as the visitor drags it */
 const MAP_NEAREST = 6;
 const MAP_FARTHEST = 90;
 const MAP_FLATTEST = MathUtils.degToRad(72);
@@ -69,9 +26,7 @@ const EYE = 1.6;
 /** metres a second on foot and in flight */
 const WALK_SPEED = 3.5;
 const FLY_SPEED = 10;
-/** on foot and in flight the camera stays within this many metres of the clearing, where the wood looks full */
-const REACH = 110;
-/** the camera never goes lower than this, nor flies higher than that */
+/** the camera never goes lower than this, nor flies higher than that: off the ground and under the sky, not in the clearing */
 const FLOOR = 1.2;
 const CEILING = 150;
 /** the glide from the pose of one mode to that of the next, in seconds */
@@ -119,9 +74,10 @@ export interface CamerasOptions {
 /**
  * The cameras of the wood: an automatic flight, a map from above, a walk and a flight with WASD.
  *
- * The flight is a `CameraRig` on the stage with a track of the poses of {@link FLIGHT}, each a
- * `CameraProjection` of a camera of its own, fitted as the stage is fitted, and `rig.lerp()` runs it
- * on the clock in a round of 60 s. Every other mode moves the source of the projection of the stage
+ * The cameras go as far as the visitor wants: nothing holds them near the clearing. The flight is a
+ * `CameraRig` on the stage with a track of the poses of `flightRoute()`, each a `CameraProjection` of a
+ * camera of its own, fitted as the stage is fitted, and `rig.lerp()` runs it linearly on the clock in
+ * a round of 150 s along the lane the scatter keeps clear of trees. Every other mode moves the source of the projection of the stage
  * with the controls of three.js: `MapControls` for the map, `PointerLockControls` to look round on
  * foot and in flight, and WASD of its own to move. Leaving the flight, the source takes the pose the
  * rig showed and the rig goes, so the stage looks through the same picture; entering it, the source
@@ -158,7 +114,7 @@ export class Cameras {
     this.#reduceMotion = reduceMotion;
     this.#onMode = onMode;
 
-    this.#poses = FLIGHT.map(([eye, look]) => {
+    this.#poses = flightRoute().map(({eye, look}) => {
       const pose = new PerspectiveCamera(camera.fov, camera.aspect, camera.near, camera.far);
       pose.position.set(...eye);
       pose.lookAt(...look);
@@ -168,8 +124,8 @@ export class Cameras {
     // the fit of the stage, so that the picture of the rig is the one the stage shows once the rig is gone
     const shots = this.#poses.map((pose) => new CameraProjection(pose, {fit: 'cover'}));
     this.#track = [
-      ...shots.map((shot, i) => ({at: i / shots.length, shot, ease: 'ease-in-out' as const})),
-      {at: 1, shot: shots[0]!, ease: 'ease-in-out' as const},
+      ...shots.map((shot, i) => ({at: i / shots.length, shot, ease: 'linear' as const})),
+      {at: 1, shot: shots[0]!, ease: 'linear' as const},
     ];
 
     this.#look = new PointerLockControls(camera, canvas);
@@ -223,7 +179,8 @@ export class Cameras {
    * projection. A perspective camera either way: the shots of the rig are perspective, and so is its camera
    */
   get view(): PerspectiveCamera {
-    return (this.#rig?.camera as PerspectiveCamera | undefined) ?? this.#camera;
+    const camera = this.#rig?.camera;
+    return camera instanceof PerspectiveCamera ? camera : this.#camera;
   }
 
   /** whether the pointer is locked to look round */
@@ -322,7 +279,7 @@ export class Cameras {
 
   /**
    * Glides up to the map: over the point of the ground the camera looks at — straight ahead when it
-   * looks at no ground near —, within the reach of the map, from 60 m.
+   * looks at no ground near —, from 60 m.
    */
   #enterMap(): void {
     const camera = this.#camera;
@@ -337,8 +294,6 @@ export class Cameras {
       target.copy(camera.position).addScaledVector(forward, toGround);
     else target.copy(camera.position).addScaledVector(ahead, 25);
     target.y = 0;
-    const off = Math.hypot(target.x, target.z);
-    if (off > MAP_REACH) target.multiplyScalar(MAP_REACH / off);
 
     const position = target
       .clone()
@@ -350,8 +305,6 @@ export class Cameras {
       map.minDistance = MAP_NEAREST;
       map.maxDistance = MAP_FARTHEST;
       map.maxPolarAngle = MAP_FLATTEST;
-      // the map keeps to where the wood looks full: the point it looks at stays within its reach of the clearing
-      map.maxTargetRadius = MAP_REACH;
       map.target.copy(target);
       map.enableDamping = !this.#reduceMotion();
       map.update();
@@ -363,7 +316,6 @@ export class Cameras {
   #enterWalk(): void {
     const camera = this.#camera;
     const position = camera.position.clone().setY(EYE);
-    clampToReach(position);
     const yaw = new Euler().setFromQuaternion(camera.quaternion, 'YXZ').y;
     const quaternion = new Quaternion().setFromEuler(new Euler(0, yaw, 0, 'YXZ'));
     this.#glideTo(position, quaternion, GLIDE, () => {
@@ -426,7 +378,6 @@ export class Cameras {
     }
     if (walk) camera.position.y = EYE;
     else camera.position.y = MathUtils.clamp(camera.position.y, FLOOR, CEILING);
-    clampToReach(camera.position);
   }
 
   // --- inputs ------------------------------------------------------------------------------------
@@ -471,12 +422,4 @@ export class Cameras {
     // a key that moves the camera is the page's: no scroll, no button pressed by it
     event.preventDefault();
   }
-}
-
-/** Keeps `position` within {@link REACH} of the clearing. */
-function clampToReach(position: Vector3): void {
-  const off = Math.hypot(position.x, position.z);
-  if (off <= REACH) return;
-  position.x *= REACH / off;
-  position.z *= REACH / off;
 }
