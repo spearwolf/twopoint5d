@@ -1,6 +1,6 @@
 # Proposal: sprite fields and impostor fields — standing scenery in chunks, models near, impostors far, endless
 
-Status: **phases A, B, C and D implemented** — see the guide parts
+Status: **phases A, B, C, D and E implemented** — see the guide parts
 ["Fields: standing sprites in chunks: `SpriteField`"](../sprites.md#fields-standing-sprites-in-chunks-spritefield),
 ["Fields of your own models: `ImpostorField`"](../sprites.md#fields-of-your-own-models-impostorfield) with its subsections
 ["A wood out of Blender: `plantFrom()`"](../sprites.md#a-wood-out-of-blender-plantfrom) and
@@ -14,9 +14,11 @@ in `docs/sprites.md`; held by the specs in `src/fields/` (`FieldSquares*.spec.ts
 [`sprite-field.test.js`](../../../twopoint5d-testing/test/sprite-field.test.js),
 [`impostor-field.test.js`](../../../twopoint5d-testing/test/impostor-field.test.js),
 [`impostor-field-plant-from.test.js`](../../../twopoint5d-testing/test/impostor-field-plant-from.test.js) and
-[`field-squares.test.js`](../../../twopoint5d-testing/test/field-squares.test.js). Phases E to G are open.
+[`field-squares.test.js`](../../../twopoint5d-testing/test/field-squares.test.js); phase E is the lookbook demo
+`gale-wood` ([`gale-wood.astro`](../../../../apps/lookbook/src/pages/lookbook/demos/gale-wood.astro), its parts in
+[`src/demos/gale-wood/`](../../../../apps/lookbook/src/demos/gale-wood/)). Phases F and G are open.
 
-Where the build of phases A, B, C and D left the first draft, each stated now in the section named:
+Where the build of phases A to E left the first draft, each stated now in the section named:
 
 1. **With `passes` every chunk has a material of its own**: `FeatureSprites` refuses a material beside passes,
    so the field records the values of `setUniform()` and the textures of `setTexture()` and starts every chunk
@@ -233,6 +235,110 @@ Where the build of phases A, B, C and D left the first draft, each stated now in
     nothing checks it (§3.5).
 57. **The skill gets one row now**, as step 3's features did, and the roadmap's step 6 says the rows of steps 3
     and 4 are in (§7 row G).
+58. **Trees in squares of 120 m (`TREE_SQUARE`), the undergrowth in squares of 60 m (`UNDERGROWTH_SQUARE`)**, not
+    in the same squares as §8 drafted: a budget step is one square's `plant()` with its `init`s and cannot be cut
+    (decision 43), so a square of 120 m with some 10 000 tufts would be one step of several milliseconds — the
+    hitch §8 forbids; 60 m quarters it (§8).
+59. **The undergrowth is three `Scatter`s — grass, flowers, lanterns —**, each field fed `{scatter}` whole, its
+    species the frame names of the atlas. No square is worked twice, so the shared cache of the places of a square
+    is not built: the case it was for does not arise when each layer has its scatter, and flowers in clumps want a
+    density of their own anyway. The inner jobs of `avoid`, `under` and `around` repeat the squares of the trees,
+    cheap at their spacing (§12, §8).
+60. **The trees** are `new Scatter({seed, density: {scale: 180, octaves: 3, clearings: 0.25, fn: (x, z, d) =>
+    d * clearance(x, z)}, groves: {size: 60, mix: 8, species: {tree_corkscrew: 0.3, tree_lantern: 0.2, tree_knot:
+    0.25, fir_spire: 0.25}}, spacing: [4.5, 12], scale: {range: [0.8, 1.2], byAge: true}})` — the shares, the
+    least distance and the scale range of the wood before the fields (`treeScatter()` in `gale-wood/places.ts`)
+    (§8).
+61. **The undergrowth**, all three `avoid: {scatter: trees, radius: 0.8}`, seeded `UNDERGROWTH_SEED` 20261219, +1
+    and +2, the same across replants, so a replant moves a plant only where the trees moved: grass
+    `density: {scale: 40, octaves: 2}`, `under: {scatter: trees, shade: 0.6}`, `spacing: [1.1, 2.4]`; flowers in
+    clumps, `density: {scale: 14, octaves: 2, clearings: 0.55}`, `under: {scatter: trees, shade: 0.8}`,
+    `spacing: [0.7, 1.6]`; lanterns `density: {fn: () => LANTERN_BACKGROUND}`, `around: {scatter: trees, from: 1.2,
+    to: 3, weight: 0.5}`, `spacing: [2, 4]`. The background of the lanterns is 0.002, not the 0.04 the plan first
+    named: §8 gathers the lanterns at the trunks, and at 0.04 the even background swamped the ring in a sparse
+    wood — 32 % of the lanterns stood within 3 m of a trunk, at 0.002 81 to 89 % over two seeds. Every kind takes
+    `scale: {range: UNDERGROWTH_SCALE}` (`[0.75, 1.25]`, exported from `places.ts`), and a plant's height is
+    `low + (high − low) · (scale − 0.75) / 0.5` with the `low` and `high` of its kind, both derived from that
+    constant (§8).
+62. **The lane** is a circle of 450 m radius about (450, 0) — through the clearing at the origin, out to 900 m and
+    back —; `clearance(x, z)` is 0 within 12 m of it and rises smoothly to 1 over 8 m, the clearing a disc of 14 m
+    with an edge of 6 m, the smaller of the two counting. Written with `+ − × /` and `Math.sqrt` alone, as
+    `src/scatter/` is (`natural-scatter.md` decision 14), so every engine answers the same places (§8).
+63. **The flight** is `flightRoute()`: 48 poses round the lane, `ease: 'linear'`, a loop of 150 s (about 19 m/s);
+    the eye at 5 m in the lane, climbing to 38 m over the far half of the loop and down again, the look running
+    ahead along the route. The chord between two poses strays under 1 m from the circle, inside the lane (§8).
+64. **The holds go:** `REACH`, `clampToReach()`, `MAP_REACH`, the clamp of the map and its `maxTargetRadius`.
+    The floor, the ceiling and the nearest, farthest and flattest map stay: they keep the camera off the ground
+    and under the sky, not in the clearing. A join of the flight from far away glides straight to the nearest pose
+    (§8).
+65. **One `PlantingBudget` for the four factories**, 12 ms a frame (`LOAD_MS`) until the wood first stands, then
+    3 ms (`RUN_MS`): the first fill hides behind the status line and settles within the 30 s of the preview
+    generator. `PlantingBudget#ms` is settable for it (§3.5, §8).
+66. **`PlantingBudget#settled`** tells when the wood stands: no square handed in waits for its plant, no job runs,
+    no dissolve runs. The page switches to `RUN_MS` and lets the preview be taken from it (§3.5).
+67. **`replant(…, {reach})`:** an object's wait is `seconds / 2 · min(1, d / reach)`, `reach` by default the
+    farthest object. Layers of different extent — trees out to 750 m, grass to 210 m — stagger alike only with one
+    `reach`; with `d / dMax` a flower would leave long after the tree beside it. `gale-wood` passes
+    `{seconds: 0.8, reach: 160}` and `growIn` 1.5 s on all four factories (§2.10, §3.5).
+68. **The grass lists `Dissolve`** and grows in like the rest: a square of grass popping in at the camera is the
+    hitch §8 forbids, and the replant swaps every layer. With `Dissolve` the grass and the flowers are the same
+    kind, so they share one sprite kind (§2.10, §8).
+69. **The replant button replants all four layers** from the camera (`from` the x and z of the view): the
+    undergrowth follows the density and the places of the trees, which a new seed of the trees changes everywhere
+    (§2.10, §8).
+70. **The trunks for the folk:** `gale-wood/trunks.ts` holds the outlines of the trunks and `NearTrunks`, which
+    gathers the trunks within 30 m of the camera through `forEachWithin()` — again once the eye moved 2 m or the page
+    noted an `OnFieldChange` with planted or freed objects; a dissolve's `written` alone does not regather. A folk
+    dissolves with the handle of its tree, whole once the tree is freed, and follows the tree the latest gather
+    holds at its place, so a tree planted anew where the old one stood is the one it dissolves with (§8).
+71. **The line of numbers** counts trees and plants through `init` and `onFree` counters and the models through
+    `forEachNear()`; nothing else reads every object (§8).
+72. **Shadows:** `new GroundShadowMap({mapSize: 2048, nearHalf: 32, middleHalf: 192, farHalf: 1024, endless:
+    true})` with the forest added, the field's `shadow` off; `groundShade()` on grass, flowers, lanterns and folk
+    with `groundShadeDarkness` 0.45 (`SHADOW_DARKNESS`); the ground multiplies its lit colour by
+    `1 − SHADOW_DARKNESS · shadeAt(positionWorld.xz)`, so ground and grass darken alike (§8).
+73. **Patches of light** on the trees (`features`, both forms), grass, flowers, lanterns and folk — the folk beyond
+    §8's list, since a folk in a patch would stand bright on darkened grass —, and on the ground through
+    `lightPatchesAt(positionWorld, field.species(…).uniforms)`. `lightPatchesSpeed` stays at its default and is not
+    tied to the wind slider: the drift is speed times time, so a changing speed would jump every patch; under
+    reduced motion it is 0, one jump when the preference changes. At the default `lightPatchesShade` 0.65 the
+    patches hardly read, so the visual check set every field to `lightPatchesShade` 0.55 (`PATCHES_SHADE`,
+    `1 − SHADOW_DARKNESS`: a patch as deep as the shadow of a tree) and `lightPatchesScale` 40 (`PATCHES_SCALE`, a
+    patch spanning a few crowns) (§8).
+74. **The ground follows the camera**: the plane's x and z are the view's every frame, its texture reads
+    `positionWorld`, so nothing swims; the sky follows as before (§8).
+75. **Ambient occlusion is cast by rays in Blender's Python** (`mathutils.bvhtree.BVHTree` over the tree's own
+    triangles), not baked by Cycles: deterministic on any machine, no GPU, `trees.glb` the same byte for byte over
+    two runs. Per vertex 32 fixed directions on the hemisphere about its normal (a Fibonacci spiral), rays out to
+    3 m from the vertex lifted 1 cm along its normal, the ground plane counting as a hit; the vertex colour times
+    `1 − 0.6 · hits / 32`. The generator's check that the foot of a trunk is darker than its band at 1.8 to 2.5 m
+    leaves out `fir_spire`, whose boughs shade the whole trunk alike (0.327 against 0.327); the fir is occluded
+    as the others are (§8).
+76. **The wind:** `windAt(strength)` for the trees, `windAt(strength, {amplitude: [0.08, 0.5]})` for grass, flowers
+    and lanterns; the leaves take `rate = 0.15 + (70 − 0.15) · eased` and `speed = 0.5 + 4.5 · strength` — the
+    numbers of `wind.ts`, which goes. The direction `[0.8, 0.6]` is a constant of the page, handed to the forest,
+    the undergrowth, the folk and the leaves (§8).
+77. **The impostor field:** `features: [wave({weight: 'height', axis: 'wind'}), Dissolve, LightPatches]`,
+    `spriteFeatures: [impostorLight({shade: woodShade})]`, `chunkSize` 120, `nearLimit` 120, `texelZoom` 1.5; the
+    models lit by the page's `woodShade` materials through `addSpecies(…, {materials})`, `waveHeight` per species,
+    `dissolveScale` per form (§8).
+78. **`Cameras#view` is a `PerspectiveCamera`**: the rig's camera is the perspective camera of a
+    `CameraProjection`, and `ImpostorField#update()` with `texelZoom` refuses any other (§8).
+79. **The metadata** names what the page constructs or calls: the tags gain `ImpostorField`, `SpriteField`,
+    `FieldSquares`, `PlantingBudget`, `Map2D`, `Map2DTileRenderer`, `RectangularVisibilityArea`, `Scatter`,
+    `GroundShadowMap`, `groundShade`, `LightPatches`, `lightPatchesAt`, `windAt` and `defineFeature`, the
+    `AxisBillboardPlacement` the kinds list in place of the factory `axisBillboardPlacement`, and lose
+    `ImpostorSpriteKind`, `Visible`, `FeatureSpritesMaterial`, `FeatureMeshes`, `defineMeshKind` and
+    `InstanceScale`; the new tags join the "Sprites" category of `tag-categories.json`, and the catalog's
+    `demos` follow (§8).
+80. **The visual check tuned numbers only** — the patches of decision 73; the constants of `places.ts` and
+    `lane.ts`, `SHADOW_DARKNESS`, `LOAD_MS` and `RUN_MS` stayed. Two finds outside the numbers were fixed on their
+    own: the haze read only the row of the hills' foot under it, a dark band of pale streaks along the horizon
+    seen from 38 m, and now fades into the even blue of the haze under the foot of the painted hills; and a folk
+    follows the newest handle of its tree (decision 70). Measured against §8's measures: 30 s of flight at 60 Hz
+    with the largest frame interval 1.01 times the median; the draws over one loop between 198 and 254, the
+    largest 1.08 times the median and each far under the chunks plus the near model parts; the chunks of all fields
+    at the origin (809), some 3 km out on foot (811), back at the origin (809) and on the map 3.6 km out (833) (§8).
 
 ## 1. Goal
 
@@ -972,13 +1078,11 @@ Not built, and why:
 ## 12. Left to the builder
 
 Settled by the build: the pick runs over every object, from dense arrays (deviations 20 and 33), so the chunk-sphere pre-test §2.9 drafts is not built — a pick over
-the chunks within the largest reach waits for a field where the loop shows in a profile; with `passes` every chunk has a material of its own (deviation 1); and the shadow
+the chunks within the largest reach waits for a field where the loop shows in a profile; with `passes` every chunk has a material of its own (deviation 1); the shadow
 pass of an impostor field leaves out what `ImpostorShadowPass` leaves out, and `fieldNear`
-(`src/fields/impostorFieldKinds.ts`). Still open:
+(`src/fields/impostorFieldKinds.ts`); and no shared cache of the places of a square is built: `gale-wood` gives each layer of
+its undergrowth a `Scatter` of its own, so no square is worked twice, and the fill stands within the time budget (decision 59). Still open:
 
 - whether the laptop screen and the grid of `hacker-wood`, plain materials outside the field, write the
   `emissive` output `createEmissiveBloom()` reads (`src/stage/emissiveBloom.ts`), or stay bright without
   bloom.
-- a shared cache of the places of a square: two fields of one `Scatter` work its squares twice (decision 49).
-  It would belong in `sprite-fields` rather than in `FieldSquares`; step 5 revisits it if the fill of
-  `gale-wood` is too slow.
