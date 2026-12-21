@@ -153,14 +153,18 @@ Where the build of phases A, B, C and D left the first draft, each stated now in
     `update()`: it opens `ms` for the frame, advances every grow-in and replant dissolve of the factories that
     share it by `seconds`, then plants. A factory without `budget` builds its own of 3 ms. The dissolves and
     `destroyTile()`'s free are outside the budget (§3.5).
-42. **Nearest first:** a factory plants the pending square whose middle lies nearest to the middle of the
-    bounding box of all squares it holds, planted and pending, found by a linear scan. Under a
-    `RectangularVisibilityArea` around the camera that middle is the camera's square; under
-    `CameraBasedVisibility` the squares held reach towards the horizon and it lies out in the view, so the
-    planting starts there, and a replant, whose `from` defaults to the same middle, passes `from` set to the
-    camera (decision 51). A started `Scatter` job keeps its turn until its square is planted, so a factory holds
-    at most one job grid. A factory with nothing pending ends its share of the frame at once, without a scan over
-    the squares held (§3.5).
+42. **Nearest first:** a factory plants the pending square whose middle lies nearest to a point, found by a
+    linear scan: the focus of `setFocus(x, z)` — a point in the field's local space, two private numbers and a
+    flag, so a call per frame allocates nothing — while one is set, else the middle of the bounding box of all
+    squares it holds, planted and pending; `clearFocus()` goes back to that middle. The point is worked out once
+    per frame, at the first square the frame looks for. Under a `RectangularVisibilityArea` around the camera
+    the middle is the camera's square and needs no focus; under `CameraBasedVisibility` the squares held reach
+    towards the horizon and the middle lies out in the view, so the page sets the focus to the camera's `x` and
+    `z` every frame, which also gives a replant its `from` (decision 51). `setFocus()` refuses an `x` or a `z`
+    that is not finite with a `RangeError` and keeps the old focus; after `dispose()` both calls do nothing. A
+    started `Scatter` job keeps its turn until its square is planted, so a factory holds at most one job grid. A
+    factory with nothing pending ends its share of the frame at once, without a scan over the squares held
+    (§3.5).
 43. **A step** is one call of the places function, one `ScatterJob#step(deadline)` or one plant of a square;
     `performance.now() < deadline` is checked before each, so no frame passes its budget by more than one step —
     one grid row for a `Scatter`. Places worked out when the deadline has passed wait for the next frame's plant
@@ -193,11 +197,12 @@ Where the build of phases A, B, C and D left the first draft, each stated now in
     frame that plants leaves 1. A page that sets `growIn` and forgets the 1 would see nothing grow in, one that
     sets the 1 without `growIn` nothing at all, so §2.10's "init may set `dissolve = 1`" is replaced. `growIn` on
     a kind without `Dissolve` is refused; `growIn: 0` dissolves nothing in and writes no `dissolve = 1` (§2.10).
-51. **`replant(places, {seconds, from?})`:** `from = {x, z}` in the field's local space, by default the middle of
-    the squares held; a `from` that is no object is refused with a `TypeError`. Each object dissolves from the
-    `dissolve` it holds to 1 over `seconds / 2`, starting after `seconds / 2 · d / dMax` (`d` its foot's distance
-    from `from` on the ground, `dMax` the farthest; delay 0 when `dMax` is 0). A square whose last object is gone
-    is freed, `onFree` first, and planted anew from the new places through the budget, dissolving in over
+51. **`replant(places, {seconds, from?})`:** `from = {x, z}` in the field's local space, by default the focus
+    of `setFocus()` while one is set, else the middle of the squares held (decision 42); a `from` that is no
+    object is refused with a `TypeError`. Each object dissolves from the `dissolve` it holds to 1 over
+    `seconds / 2`, starting after `seconds / 2 · d / dMax` (`d` its foot's distance from `from` on the ground,
+    `dMax` the farthest; delay 0 when `dMax` is 0). A square whose last object is gone is freed, `onFree` first,
+    and planted anew from the new places through the budget, dissolving in over
     `growIn` where given, else over `seconds / 2` — a fade-in that comes out 0 plants without a dissolve-in.
     Without `Dissolve`, and with `seconds` 0, every square is freed at once. Pending squares and a started job
     are dropped and planted from the new places, and squares whose places failed are re-pended, so every square

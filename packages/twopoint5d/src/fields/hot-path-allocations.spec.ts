@@ -240,4 +240,23 @@ describe('PlantingBudget on the hot path', () => {
     for (const factory of squares) factory.dispose();
     field.dispose();
   });
+
+  test('FieldSquares#setFocus() and an idle update() of its budget allocate nothing', async () => {
+    const Kind = defineSprite({base: QuadBase, features: [InstancePosition, BillboardPlacement, QuadSize]});
+    const field = new SpriteField(Kind, {chunkSize: 100, extent: 2});
+    const squares = new FieldSquares(field, () => []);
+
+    // whole numbers from the counter alone: a fraction worked out here would be boxed by the round
+    const bytesPerRound = await measureSettledBytes(() => {
+      for (let i = 0; i < CALLS; i++) {
+        squares.setFocus(i, i & 7);
+        squares.budget.update(0);
+      }
+    });
+    const bytesPerCall = bytesPerRound / CALLS;
+
+    expect(bytesPerCall, `${bytesPerCall.toFixed(2)} bytes per call`).toBeLessThan(BYTES_PER_CALL_LIMIT);
+    squares.dispose();
+    field.dispose();
+  });
 });

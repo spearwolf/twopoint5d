@@ -32,6 +32,8 @@ combinesWith:
 variants:
   - name: Places from a Scatter, in steps
     description: "`{scatter, species?}` in place of the function of places: the factory works the `squareJob()` of each square row by row within the frame's milliseconds, one job at a time, nearest square first."
+  - name: Planted from the camera
+    description: "`setFocus(x, z)` with the camera's `x` and `z` every frame, under a `CameraBasedVisibility` whose squares reach to the horizon: the squares at the camera are planted first, and a `replant()` dissolves out from there."
   - name: Grown in
     description: "`growIn` seconds on a kind with `Dissolve`: each new object starts at `dissolve` 1 and runs down to 0, so the squares at the rim dissolve in instead of popping up."
   - name: Replanted

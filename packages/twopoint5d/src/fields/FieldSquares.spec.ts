@@ -176,6 +176,91 @@ describe('FieldSquares', () => {
     field.dispose();
   });
 
+  describe('a focus', () => {
+    // a 5 × 5 block of squares under a budget of 1 ms: one call of placesOf() a frame
+    const block = () => {
+      const field = makeField();
+      const budget = new PlantingBudget(1);
+      const squares = new FieldSquares(field, placesOf, {budget});
+      for (let row = 0; row < 5; row++) {
+        for (let col = 0; col < 5; col++) squares.createTile(tile(col, row));
+      }
+      return {field, budget, squares};
+    };
+
+    test('plants the pending square nearest to it first, its neighbours before the far corner', () => {
+      const {field, budget, squares} = block();
+      squares.setFocus(1, 1);
+      budget.update(1 / 60);
+      expect(calls).toEqual([[0, 0]]);
+
+      settle(budget, 30);
+      expect(calls).toHaveLength(25);
+      expect(calls.slice(1, 3).sort()).toEqual([
+        [0, 1],
+        [1, 0],
+      ]);
+      expect(calls[3]).toEqual([1, 1]);
+      expect(calls[24]).toEqual([4, 4]);
+      field.dispose();
+    });
+
+    test('a focus moved between frames moves the start of the planting with it', () => {
+      const {field, budget, squares} = block();
+      squares.setFocus(1, 1);
+      budget.update(1 / 60);
+      squares.setFocus(49, 49);
+      budget.update(1 / 60);
+      expect(calls).toEqual([
+        [0, 0],
+        [4, 4],
+      ]);
+      field.dispose();
+    });
+
+    test('clearFocus() plants from the middle of the squares held again', () => {
+      const {field, budget, squares} = block();
+      squares.setFocus(1, 1);
+      squares.clearFocus();
+      budget.update(1 / 60);
+      expect(calls).toEqual([[2, 2]]);
+      field.dispose();
+    });
+
+    test('setFocus() refuses a coordinate that is not finite and keeps the focus it had', () => {
+      const {field, budget, squares} = block();
+      squares.setFocus(1, 1);
+      const FOCUS = 'FieldSquares#setFocus()';
+      expectRefusal(() => squares.setFocus(Number.NaN, 49), RangeError, `${FOCUS}: x must be a finite number, got NaN`);
+      expectRefusal(
+        () => squares.setFocus(Number.POSITIVE_INFINITY, 49),
+        RangeError,
+        `${FOCUS}: x must be a finite number, got Infinity`,
+      );
+      expectRefusal(() => squares.setFocus(49, Number.NaN), RangeError, `${FOCUS}: z must be a finite number, got NaN`);
+      expectRefusal(
+        () => squares.setFocus(49, Number.NEGATIVE_INFINITY),
+        RangeError,
+        `${FOCUS}: z must be a finite number, got -Infinity`,
+      );
+      expectRefusal(() => squares.setFocus('49' as never, 49), RangeError, `${FOCUS}: x must be a finite number, got "49"`);
+      budget.update(1 / 60);
+      expect(calls).toEqual([[0, 0]]);
+      field.dispose();
+    });
+
+    test('setFocus() and clearFocus() do nothing once disposed', () => {
+      const {field, budget, squares} = block();
+      squares.dispose();
+      expect(() => squares.setFocus(1, 1)).not.toThrow();
+      expect(() => squares.setFocus(Number.NaN, 1)).not.toThrow();
+      expect(() => squares.clearFocus()).not.toThrow();
+      settle(budget);
+      expect(calls).toHaveLength(0);
+      field.dispose();
+    });
+  });
+
   test('no frame works past the budget by more than one step', () => {
     const field = makeField();
     const budget = new PlantingBudget(3);

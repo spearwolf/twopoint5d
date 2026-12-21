@@ -4736,7 +4736,8 @@ display.onRenderFrame(({renderer, deltaTime}) => {
   camera, and turning it plants nothing: the chunks out of view are culled as always. The squares at the
   camera are planted first, those at the rim last, so a rectangle a square or two larger than the reach
   you want keeps the rim, where squares come and go, out of sight. `CameraBasedVisibility` reaches to the
-  horizon but frees what lies behind the camera, to plant it again when the camera turns.
+  horizon but frees what lies behind the camera, to plant it again when the camera turns, and wants the
+  focus set to the camera every frame (see "Nearest first" below).
 - **A freed square is gone.** Once the map takes a square back, its objects are freed, and what you
   wrote to them with it: the square comes back as your function plants it. A handle of a freed square
   says so, `handle.alive` is `false`, and `onFree(handle)` is called before each object is freed, so a
@@ -4764,9 +4765,12 @@ fields' `update()`.
   between factories.
 - **Nearest first.** A factory plants the pending square whose middle lies nearest to the middle of all
   the squares it holds — under a rectangle around the camera, the camera's own square, then the ring
-  around it, and so on outwards. Under `CameraBasedVisibility` the squares held reach from the camera
-  towards the horizon, so their middle, and the start of the planting, lies out in the view; a
-  `replant()` there passes `from` set to the camera, since its default is the same middle.
+  around it, and so on outwards; the rectangle needs nothing more. Under `CameraBasedVisibility` the
+  squares held reach from the camera towards the horizon, so their middle lies out in the view; there
+  call `squares.setFocus(camera.position.x, camera.position.z)` every frame, before
+  `budget.update(delta)`: while a focus is set, the pending square nearest to it is planted first, and
+  a `replant()` without `from` dissolves out from it. The call allocates nothing; `clearFocus()` goes
+  back to the middle of the squares held.
 - **One budget for several maps.** Factories handed the same `PlantingBudget` share its milliseconds,
   whichever map they serve, and take turns going first, one further each frame, so the forest does not
   starve the grass. A factory handed no budget works under one of its own of 3 ms, `squares.budget`,
@@ -4822,12 +4826,12 @@ button.addEventListener('click', () => {
 - **`replant(places, {seconds, from?})` swaps the places.** `places` takes the forms of the
   constructor's. Each object dissolves from where its `dissolve` stands to 1 over half of `seconds`,
   after a delay of up to the other half by its distance from `from` — a point in the local space of the
-  field, by default the middle of the squares held, which under a rectangle around the camera is the
-  camera's square; under `CameraBasedVisibility` pass the camera —, so the old field dissolves outwards
-  from it. A square whose last object is gone is freed, `onFree` first, and planted anew from the new
-  places under the budget, dissolving in over `growIn`, or over half of `seconds` without it. A factory
-  built from `{scatter}` is replanted from a `{scatter}`, since its `init` is handed a `ScatterPlace`,
-  and refuses a function; one built from a function may be replanted from either.
+  field, by default the focus of `setFocus()` while one is set, else the middle of the squares held,
+  which under a rectangle around the camera is the camera's square —, so the old field dissolves
+  outwards from it. A square whose last object is gone is freed, `onFree` first, and planted anew from
+  the new places under the budget, dissolving in over `growIn`, or over half of `seconds` without it. A
+  factory built from `{scatter}` is replanted from a `{scatter}`, since its `init` is handed a
+  `ScatterPlace`, and refuses a function; one built from a function may be replanted from either.
 - **At once without `Dissolve`.** On a kind without `Dissolve`, and with `seconds` 0, `replant()` frees
   every square at once, and the budget plants the new places from its next `update()` on.
 - **Nothing old is planted after a replant.** Squares not planted yet and a started `Scatter` job are
@@ -4860,7 +4864,14 @@ button.addEventListener('click', () => {
 | --- | --- | --- |
 | `places` | the new places, in the forms of the constructor's; a `{scatter}` where the constructor was handed one | — |
 | `seconds` | the seconds of the swap: each object dissolves out over half of them, after a delay of up to the other half by its distance from `from`; 0 swaps at once | — |
-| `from` | `{x, z}`, the point the old field dissolves out from, in the local space of the field | the middle of the squares held |
+| `from` | `{x, z}`, the point the old field dissolves out from, in the local space of the field | the focus of `setFocus()`, else the middle of the squares held |
+
+The point the squares are planted from:
+
+| member | |
+| --- | --- |
+| `squares.setFocus(x, z)` | a point in the local space of the field, `x` and `z` on the ground: the pending square nearest to it is planted first, and a `replant()` without `from` dissolves out from it; allocates nothing, so a page calls it every frame with the camera's `x` and `z` |
+| `squares.clearFocus()` | back to the middle of the squares held, the default |
 
 The places of an `ImpostorField` are planted species by species. A place outside its square is planted
 where it says and freed with the square it was planted for.
@@ -4883,6 +4894,7 @@ What is refused, and when:
 | `replant()` | `places` the constructor refuses, a function for a factory built from `{scatter}`, options that are no object, a `from` that is no object; nothing changes | `TypeError` |
 | `replant()` | `seconds` that are no finite number of 0 or more, a `from.x` or `from.z` that is not finite; nothing changes | `RangeError` |
 | `replant()` | a call after `dispose()` | `Error` |
+| `setFocus()` | an `x` or a `z` that is not finite; the focus stays as it was | `RangeError` |
 | `PlantingBudget#update()` | what `onFree` throws for a square freed after its replant, once the frame's other work is done | as thrown |
 | `destroyTile()`, `dispose()`, `replant()` | what `onFree` throws, once every object is freed | as thrown |
 
@@ -4893,9 +4905,9 @@ planted.
 
 `dispose()` frees every object the factory planted, `onFree` first, drops the squares not planted yet
 and the dissolves running, and leaves its budget; the field and the budget stay yours. Afterwards
-`createTile()` answers `undefined`, `destroyTile()`, `updateTile()`, `update()` and a second
-`dispose()` do nothing, and `replant()` throws. A field disposed under its squares plants nothing more,
-and its handles are dead, which the free and the dissolves pass over.
+`createTile()` answers `undefined`, `destroyTile()`, `updateTile()`, `update()`, `setFocus()`,
+`clearFocus()` and a second `dispose()` do nothing, and `replant()` throws. A field disposed under its
+squares plants nothing more, and its handles are dead, which the free and the dissolves pass over.
 `PlantingBudget` holds nothing to release and has no `dispose()`.
 
 ## Shadows on the ground: `GroundShadowMap`

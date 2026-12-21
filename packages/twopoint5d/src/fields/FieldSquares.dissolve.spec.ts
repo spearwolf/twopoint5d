@@ -249,6 +249,45 @@ describe('FieldSquares growing in and replanting', () => {
     field.dispose();
   });
 
+  test('replant without from dissolves out from the focus, and from the middle again once it is cleared', () => {
+    const field = makeField();
+    const squares = new FieldSquares(field, latticeOf, {budget: roomy()});
+    for (let col = 0; col < 3; col++) squares.createTile(tile(col, 0));
+    // the objects standing once every swap is done, in no particular order
+    const settled = () => {
+      for (let i = 0; i < 20; i++) squares.budget.update(0.5);
+      const handles: Handle[] = [];
+      field.forEachWithin(0, 0, 1000, (handle) => handles.push(handle));
+      expect(handles).toHaveLength(12);
+      expect(dissolvesOf(handles)).toEqual(Array(12).fill(0));
+      return handles;
+    };
+    const started = (handles: readonly Handle[]) => handles.filter((handle) => handle.dissolve > 0);
+
+    // the object at the focus starts at once; the nearest others, 5 units off, after 1 · 5 / 25.5 s
+    let handles = settled();
+    squares.setFocus(2.5, 2.5);
+    squares.replant(shiftedOf, {seconds: 2});
+    squares.budget.update(0.1);
+    expect(started(handles).map(({x, z}) => ({x, z}))).toEqual([{x: 2.5, z: 2.5}]);
+
+    // a from handed in wins over the focus
+    handles = settled();
+    squares.replant(latticeOf, {seconds: 2, from: {x: 28.5, z: 7.5}});
+    squares.budget.update(0.1);
+    expect(started(handles).map(({x, z}) => ({x, z}))).toEqual([{x: 28.5, z: 7.5}]);
+
+    // cleared, the middle of the squares held: the middle square's objects start first
+    handles = settled();
+    squares.clearFocus();
+    squares.replant(shiftedOf, {seconds: 2});
+    squares.budget.update(0.5);
+    const middle = handles.filter((handle) => handle.x > 10 && handle.x < 20);
+    expect(middle).toHaveLength(4);
+    expect(started(handles)).toEqual(middle);
+    field.dispose();
+  });
+
   test('an object dissolves out from where its grow-in left it', () => {
     const field = makeField();
     const handles: Handle[] = [];

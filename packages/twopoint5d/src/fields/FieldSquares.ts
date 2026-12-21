@@ -18,6 +18,7 @@ const NEW = 'new FieldSquares()';
 const DESTROY = 'FieldSquares#destroyTile()';
 const DISPOSE = 'FieldSquares#dispose()';
 const REPLANT = 'FieldSquares#replant()';
+const FOCUS = 'FieldSquares#setFocus()';
 
 /** An object a {@link FieldSquares} planted: a handle of its field. */
 export type FieldSquaresHandle<Field> =
@@ -75,10 +76,10 @@ export interface FieldSquaresReplantOptions {
    */
   readonly seconds: number;
   /**
-   * The point the old field dissolves out from, in the local space of the field; the middle of the
-   * squares held without it, which is the camera's square under a `RectangularVisibilityArea` around
-   * the camera but a point out in the view under `CameraBasedVisibility`, which passes the camera's
-   * `x` and `z` here.
+   * The point the old field dissolves out from, in the local space of the field. Without it, the
+   * point of {@link FieldSquares#setFocus} while one is set, else the middle of the squares held —
+   * the camera's square under a `RectangularVisibilityArea` around the camera, but a point out in the
+   * view under `CameraBasedVisibility`, which sets the focus to the camera.
    */
   readonly from?: {readonly x: number; readonly z: number};
 }
@@ -149,9 +150,10 @@ function placesSourceOf(places: unknown, where: string): PlacesSource {
  * `SpriteField` or an `ImpostorField` and frees the objects of the squares the map takes back. A
  * square handed in is planted later, by the {@link budget}, nearest first and in steps, within the
  * milliseconds of a frame; `createTile()` only takes note of it, and never answers `noTileCapacity`.
- * Nearest is nearest to the middle of the squares held: under a `RectangularVisibilityArea` around
- * the camera the camera's own square, under `CameraBasedVisibility` a point out in the view, since the
- * squares held reach towards the horizon — so a {@link replant} there passes `from` set to the camera.
+ * Nearest is nearest to the point of {@link setFocus} while one is set, else to the middle of the
+ * squares held: under a `RectangularVisibilityArea` around the camera the camera's own square, under
+ * `CameraBasedVisibility` a point out in the view, since the squares held reach towards the horizon —
+ * so there the page calls `setFocus()` with the camera's `x` and `z` every frame.
  *
  * Once per frame, in this order: `map.update()`, `budget.update(delta)`, then the fields' `update()`.
  *
@@ -170,8 +172,8 @@ function placesSourceOf(places: unknown, where: string): PlacesSource {
  * With `growIn`, a new object dissolves in; {@link replant} dissolves the field out and the new one in.
  *
  * The field, the budget and the functions handed in stay the caller's. After {@link dispose},
- * `createTile()` answers `undefined`, `destroyTile()`, `updateTile()`, `update()` and a second
- * `dispose()` do nothing, and `replant()` throws.
+ * `createTile()` answers `undefined`, `destroyTile()`, `updateTile()`, `update()`, `setFocus()`,
+ * `clearFocus()` and a second `dispose()` do nothing, and `replant()` throws.
  */
 // biome-ignore lint/suspicious/noExplicitAny: SpriteField is invariant in its API, so only `any` admits a field of any kind
 export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, object>> implements IMapTileFactory<object> {
@@ -198,6 +200,14 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
   #current: Square | undefined;
   // how many of the squares held are still pending: a frame with none ends without a scan
   #pending = 0;
+  // the point of setFocus() in the local space of the field, while #focused
+  #focused = false;
+  #focusX = 0;
+  #focusZ = 0;
+  // the middle of the box of every square held, in squares and doubled, so in whole numbers, as
+  // #findMiddle() left it
+  #middleCol = 0;
+  #middleRow = 0;
   readonly #work: PlantingWork;
   #disposed = false;
 
@@ -323,8 +333,9 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
   /**
    * Swaps the places of the squares for `places`, which take the forms of the constructor's. Each
    * object dissolves from the `dissolve` it holds to 1 over `seconds / 2`, starting after
-   * `seconds / 2 · d / dMax` — `d` its distance on the ground from `from`, `dMax` the farthest —, so
-   * the old field dissolves out from that point. A square whose last object is gone is freed,
+   * `seconds / 2 · d / dMax` — `d` its distance on the ground from `from`, by default the point of
+   * {@link setFocus} or the middle of the squares held, `dMax` the farthest —, so the old field
+   * dissolves out from that point. A square whose last object is gone is freed,
    * `onFree` first, and planted anew from `places` by the budget, dissolving in over `growIn`, else
    * over `seconds / 2`. Squares not planted yet, a started `Scatter` job and squares whose places
    * failed are planted from `places`. Objects already dissolving out for an earlier replant keep their
@@ -353,10 +364,13 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
     let fromX: number;
     let fromZ: number;
     const from: unknown = options.from;
-    if (from === undefined) {
-      const middle = this.#middle();
-      fromX = (middle.col / 2) * this.field.chunkSize;
-      fromZ = (middle.row / 2) * this.field.chunkSize;
+    if (from === undefined && this.#focused) {
+      fromX = this.#focusX;
+      fromZ = this.#focusZ;
+    } else if (from === undefined) {
+      this.#findMiddle();
+      fromX = (this.#middleCol / 2) * this.field.chunkSize;
+      fromZ = (this.#middleRow / 2) * this.field.chunkSize;
     } else {
       if (!isRecord(from)) throw new TypeError(`${REPLANT}: from must be an object {x, z}, got ${describeValue(from)}`);
       fromX = assertFinite(from['x'], REPLANT, 'from.x');
@@ -407,6 +421,32 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
       errors = this.#free(square, errors);
     }
     if (errors !== undefined) throwCollected(errors, `${REPLANT}: more than one onFree threw`);
+  }
+
+  /**
+   * Sets the point the squares are planted from, in the local space of the field — `x` and `z` on the
+   * ground: while it is set, the pending square nearest to it is planted first, and a {@link replant}
+   * without `from` dissolves out from it. Under `CameraBasedVisibility` call it every frame with the
+   * camera's `x` and `z`, so the squares at the camera come first; it allocates nothing. Does nothing
+   * once disposed.
+   *
+   * @throws a `RangeError` for an `x` or a `z` that is not finite; the focus stays as it was
+   */
+  setFocus(x: number, z: number): void {
+    if (this.#disposed) return;
+    assertFinite(x, FOCUS, 'x');
+    assertFinite(z, FOCUS, 'z');
+    this.#focusX = x;
+    this.#focusZ = z;
+    this.#focused = true;
+  }
+
+  /**
+   * Clears the point of {@link setFocus}: the squares are planted from the middle of the squares held
+   * again, and a {@link replant} without `from` dissolves out from it. Does nothing once disposed.
+   */
+  clearFocus(): void {
+    this.#focused = false;
   }
 
   /** Does nothing: the squares are planted by the budget's `update()`. */
@@ -484,8 +524,26 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
 
   // the work of a frame: one step at a time — the places of a square, or its plant — until the deadline
   #plant(deadline: number, errors: unknown[] | undefined): unknown[] | undefined {
+    // the point nearest is measured from, in squares and doubled, worked out at the first square the
+    // frame looks for: the focus, or the middle of the squares held
+    let fromCol = Number.NaN;
+    let fromRow = Number.NaN;
     while (this.#pending > 0 && !this.#disposed && !this.#fieldDisposed() && performance.now() < deadline) {
-      const square = this.#current ?? this.#nearestPending();
+      let square = this.#current;
+      if (square === undefined) {
+        if (Number.isNaN(fromCol)) {
+          if (this.#focused) {
+            const size = this.field.chunkSize;
+            fromCol = (2 * this.#focusX) / size;
+            fromRow = (2 * this.#focusZ) / size;
+          } else {
+            this.#findMiddle();
+            fromCol = this.#middleCol;
+            fromRow = this.#middleRow;
+          }
+        }
+        square = this.#nearestPending(fromCol, fromRow);
+      }
       if (square === undefined) break;
       if (square.places === undefined) {
         errors = this.#workOut(square, deadline, errors);
@@ -497,8 +555,9 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
     return errors;
   }
 
-  // the middle of the box of every square held, in squares and doubled, so in whole numbers
-  #middle(): {col: number; row: number} {
+  // the middle of the box of every square held into #middleCol and #middleRow, two fields rather than
+  // an object answered, so that a frame allocates nothing for it
+  #findMiddle(): void {
     let minCol = Number.POSITIVE_INFINITY;
     let maxCol = Number.NEGATIVE_INFINITY;
     let minRow = Number.POSITIVE_INFINITY;
@@ -509,18 +568,19 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
       if (row < minRow) minRow = row;
       if (row > maxRow) maxRow = row;
     }
-    return {col: minCol + maxCol + 1, row: minRow + maxRow + 1};
+    this.#middleCol = minCol + maxCol + 1;
+    this.#middleRow = minRow + maxRow + 1;
   }
 
-  // the pending square whose middle lies nearest to the middle of the box of every square held
-  #nearestPending(): Square | undefined {
-    const {col: middleCol, row: middleRow} = this.#middle();
+  // the pending square whose middle lies nearest to (fromCol, fromRow), in squares and doubled: the
+  // middle of the square (col, row) lies at (2 · col + 1, 2 · row + 1)
+  #nearestPending(fromCol: number, fromRow: number): Square | undefined {
     let nearest: Square | undefined;
     let nearestDistance = Number.POSITIVE_INFINITY;
     for (const square of this.#squares) {
       if (square.state !== 'pending') continue;
-      const dc = 2 * square.col + 1 - middleCol;
-      const dr = 2 * square.row + 1 - middleRow;
+      const dc = 2 * square.col + 1 - fromCol;
+      const dr = 2 * square.row + 1 - fromRow;
       const distance = dc * dc + dr * dr;
       if (distance < nearestDistance) {
         nearest = square;
