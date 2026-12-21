@@ -38,6 +38,13 @@ export function treeScatter(seed: number): Scatter {
   });
 }
 
+/**
+ * The density of the lanterns away from every trunk. Lanterns gather at the trunks: `around` adds 0.5 within
+ * 1.2–3 m of a tree, so the background must stay small or it swamps the ring. At 0.04 only about a third of
+ * the lanterns stood within 3 m of a trunk; at 0.002 about four in five do, and a few strays remain in the open.
+ */
+export const LANTERN_BACKGROUND = 0.002;
+
 /** The three scatters of what grows under the trees. */
 export interface UndergrowthScatters {
   readonly grass: Scatter;
@@ -74,7 +81,7 @@ export function undergrowthScatters(trees: Scatter): UndergrowthScatters {
     }),
     lanterns: new Scatter({
       seed: UNDERGROWTH_SEED + 2,
-      density: {fn: () => 0.04},
+      density: {fn: () => LANTERN_BACKGROUND},
       around: {scatter: trees, from: 1.2, to: 3, weight: 0.5},
       avoid,
       spacing: [2, 4],
