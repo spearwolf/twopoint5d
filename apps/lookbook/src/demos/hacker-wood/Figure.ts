@@ -22,7 +22,7 @@ import {
 } from 'three/tsl';
 import {type Camera, Mesh, MeshBasicNodeMaterial, type Node, type Object3D, Vector3} from 'three/webgpu';
 import {followYaw, headYaw, LIFT, liftAt} from './figurePose';
-import {hackerShade, MOON} from './hackerShade';
+import {hackerShade, MOON_NODE} from './hackerShade';
 import {NeonWash} from './NeonWash';
 
 /** the parts of the figure that are lit, every one but the screen (`## hacker-wood` in `assets-src/README.md`) */
@@ -92,7 +92,7 @@ export class Figure {
     const facing = max(dot(normalWorld, div(toScreen, d)), 0);
     const near = div(d, SCREEN_LIGHT.radius);
     const screenLight = mul(neon, mul(facing, div(SCREEN_LIGHT.strength, add(1, mul(near, near)))));
-    const moonLit = hackerShade(albedo, normalWorld as unknown as Node<'vec3'>, vec3(MOON.x, MOON.y, MOON.z));
+    const moonLit = hackerShade(albedo, normalWorld as unknown as Node<'vec3'>, MOON_NODE);
     this.#lit.colorNode = vec4(add(moonLit, mul(albedo, screenLight)), 1);
 
     // rows of bars of code scrolling up the screen; uv v runs down from its top edge

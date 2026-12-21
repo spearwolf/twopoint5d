@@ -12,6 +12,9 @@ export const MOON = new Vector3(
   Math.sin(MOON_AZIMUTH) * Math.cos(MOON_ELEVATION),
 );
 
+/** {@link MOON} as a node, the `towardsMoon` the materials of the page hand {@link hackerShade} */
+export const MOON_NODE = vec3(MOON.x, MOON.y, MOON.z);
+
 /** the violet haze: the clear colour, and the fog the wood fades into */
 export const HAZE = new Color('#1b1233');
 
@@ -45,6 +48,6 @@ export const hackerShade: ImpostorShade = (albedo, normal, towardsMoon) => {
 export function litMaterial(): MeshBasicNodeMaterial {
   const material = new MeshBasicNodeMaterial();
   const albedo = vertexColor().rgb as unknown as Node<'vec3'>;
-  material.colorNode = vec4(hackerShade(albedo, normalWorld as unknown as Node<'vec3'>, vec3(MOON.x, MOON.y, MOON.z)), 1);
+  material.colorNode = vec4(hackerShade(albedo, normalWorld as unknown as Node<'vec3'>, MOON_NODE), 1);
   return material;
 }

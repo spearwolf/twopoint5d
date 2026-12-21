@@ -24,7 +24,7 @@ import {
   vec4,
 } from 'three/tsl';
 import {Mesh, MeshBasicNodeMaterial, type Node, type Object3D, PlaneGeometry, type Vector3} from 'three/webgpu';
-import {HAZE, HAZE_FACTOR, hackerShade, MOON} from './hackerShade';
+import {HAZE, HAZE_FACTOR, hackerShade, MOON_NODE} from './hackerShade';
 import {NeonWash} from './NeonWash';
 
 /** the floor reaches 600 m from the clearing every way, beyond the haze */
@@ -88,11 +88,7 @@ export class Floor {
     const lines = max(fine, coarse);
     const grid = mul(mix(FINE.color, COARSE.color, div(coarse, max(lines, 1e-4))), lines);
 
-    const lit = hackerShade(
-      BASE as unknown as Node<'vec3'>,
-      vec3(0, 1, 0) as unknown as Node<'vec3'>,
-      vec3(MOON.x, MOON.y, MOON.z),
-    );
+    const lit = hackerShade(BASE as unknown as Node<'vec3'>, vec3(0, 1, 0) as unknown as Node<'vec3'>, MOON_NODE);
     // the pool follows the screen as the figure turns
     const d = div(length(sub(ground, uniform(lamp).xz)), POOL.radius);
     const pool = mul(neon, div(POOL.strength, add(1, mul(d, d))));

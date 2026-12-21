@@ -84,7 +84,7 @@ import {description, title} from './_hacker-wood.json';
   import {Bursts} from '~demos/hacker-wood/Bursts';
   import {Figure} from '~demos/hacker-wood/Figure';
   import {Floor} from '~demos/hacker-wood/Floor';
-  import {freeSpotInView, ROOM, woodScatter} from '~demos/hacker-wood/freeSpot';
+  import {freeSpotInView, occlusionTest, ROOM, woodScatter} from '~demos/hacker-wood/freeSpot';
   import {GlitchAway} from '~demos/hacker-wood/glitchAway';
   import {HackerCamera} from '~demos/hacker-wood/HackerCamera';
   import {HAZE, HAZE_FACTOR} from '~demos/hacker-wood/hackerShade';
@@ -225,9 +225,15 @@ import {description, title} from './_hacker-wood.json';
       );
       const placeFor = (tree: Tree) => {
         const view = stage.camera;
-        return view instanceof PerspectiveCamera
-          ? freeSpotInView({scatter: spots, field: wood, camera: view, from: tree, room: ROOM[tree.species as Species]})
-          : undefined;
+        if (!(view instanceof PerspectiveCamera)) return undefined;
+        return freeSpotInView({
+          scatter: spots,
+          field: wood,
+          camera: view,
+          from: tree,
+          room: ROOM[tree.species as Species],
+          occluded: occlusionTest({field: wood.field, camera: view, moved: tree}),
+        });
       };
 
       // --- the line of numbers -----------------------------------------------------------------------
@@ -247,6 +253,9 @@ import {description, title} from './_hacker-wood.json';
         const due = burstClock.due(now, reduceMotion);
         if ((fireAsked || due) && !reduceMotion && figure.call(now)) burstClock.fired(now);
         fireAsked = false;
+        // under reduced motion the figure goes on typing — its hands bob, its screen scrolls — and a call
+        // already lifting finishes without a burst: small motion in place, while the camera stands and
+        // nothing flies at the visitor
         figure.update(now, deltaTime, camera, onFire);
         bursts.update(now, camera);
         frameNow = now;

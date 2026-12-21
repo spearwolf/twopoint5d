@@ -43,7 +43,9 @@ export class HackerCamera {
   #fromYaw = 0;
   #fromPitch = 0;
   #idle = 0;
-  #dragging = false;
+  /** the pointer that drags, one at a time; `undefined` while none does */
+  #pointerId: number | undefined = undefined;
+  /** where the last press began; kept past its release, since the click that follows reads it */
   #pressedAt = {x: Number.NaN, y: Number.NaN};
 
   constructor({camera, canvas, reduceMotion, startSeconds = 0}: HackerCameraOptions) {
@@ -56,8 +58,10 @@ export class HackerCamera {
     canvas.addEventListener(
       'pointerdown',
       (event) => {
+        // a second finger or a mouse button other than the main one starts no drag
+        if (this.#pointerId !== undefined || event.button !== 0) return;
         this.#pressedAt = {x: event.clientX, y: event.clientY};
-        this.#dragging = true;
+        this.#pointerId = event.pointerId;
         canvas.setPointerCapture(event.pointerId);
       },
       {signal},
@@ -65,7 +69,7 @@ export class HackerCamera {
     canvas.addEventListener(
       'pointermove',
       (event) => {
-        if (!this.#dragging) return;
+        if (event.pointerId !== this.#pointerId) return;
         // a drag across the canvas' height turns the view by the field of view
         const perPixel = MathUtils.degToRad(camera.fov) / Math.max(1, canvas.clientHeight);
         this.#yaw = MathUtils.clamp(this.#yaw + event.movementX * perPixel, -MAX_YAW, MAX_YAW);
@@ -74,8 +78,8 @@ export class HackerCamera {
       {signal},
     );
     const release = (event: PointerEvent) => {
-      if (!this.#dragging) return;
-      this.#dragging = false;
+      if (event.pointerId !== this.#pointerId) return;
+      this.#pointerId = undefined;
       this.#idle = 0;
       if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
     };
@@ -91,7 +95,7 @@ export class HackerCamera {
   /** Moves the camera on by `deltaTime` seconds. Called before every frame. */
   update(deltaTime: number): void {
     if (this.circling && !this.#reduceMotion()) this.#seconds = (this.#seconds + deltaTime) % PATH.seconds;
-    if (!this.#dragging && (this.#yaw !== 0 || this.#pitch !== 0)) {
+    if (this.#pointerId === undefined && (this.#yaw !== 0 || this.#pitch !== 0)) {
       if (this.#idle === 0) {
         this.#fromYaw = this.#yaw;
         this.#fromPitch = this.#pitch;
