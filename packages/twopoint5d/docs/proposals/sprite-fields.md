@@ -1,6 +1,6 @@
 # Proposal: sprite fields and impostor fields — standing scenery in chunks, models near, impostors far, endless
 
-Status: **phases A, B, C, D and E implemented** — see the guide parts
+Status: **phases A to F implemented** — see the guide parts
 ["Fields: standing sprites in chunks: `SpriteField`"](../sprites.md#fields-standing-sprites-in-chunks-spritefield),
 ["Fields of your own models: `ImpostorField`"](../sprites.md#fields-of-your-own-models-impostorfield) with its subsections
 ["A wood out of Blender: `plantFrom()`"](../sprites.md#a-wood-out-of-blender-plantfrom) and
@@ -16,9 +16,12 @@ in `docs/sprites.md`; held by the specs in `src/fields/` (`FieldSquares*.spec.ts
 [`impostor-field-plant-from.test.js`](../../../twopoint5d-testing/test/impostor-field-plant-from.test.js) and
 [`field-squares.test.js`](../../../twopoint5d-testing/test/field-squares.test.js); phase E is the lookbook demo
 `gale-wood` ([`gale-wood.astro`](../../../../apps/lookbook/src/pages/lookbook/demos/gale-wood.astro), its parts in
-[`src/demos/gale-wood/`](../../../../apps/lookbook/src/demos/gale-wood/)). Phases F and G are open.
+[`src/demos/gale-wood/`](../../../../apps/lookbook/src/demos/gale-wood/)); phase F is the lookbook demo `hacker-wood`
+([`hacker-wood.astro`](../../../../apps/lookbook/src/pages/lookbook/demos/hacker-wood.astro), its parts in
+[`src/demos/hacker-wood/`](../../../../apps/lookbook/src/demos/hacker-wood/), its assets generated under
+`apps/lookbook/assets-src/hacker-wood/`). Phase G is open.
 
-Where the build of phases A to E left the first draft, each stated now in the section named:
+Where the build of phases A to F left the first draft, each stated now in the section named:
 
 1. **With `passes` every chunk has a material of its own**: `FeatureSprites` refuses a material beside passes,
    so the field records the values of `setUniform()` and the textures of `setTexture()` and starts every chunk
@@ -341,6 +344,136 @@ Where the build of phases A to E left the first draft, each stated now in the se
     with the largest frame interval 1.01 times the median; the draws over one loop between 198 and 254, the
     largest 1.08 times the median and each far under the chunks plus the near model parts; the chunks of all fields
     at the origin (809), some 3 km out on foot (811), back at the origin (809) and on the map 3.6 km out (833) (§8).
+81. **The laptop screen and the grid glow under the bloom through their materials' own `emissive`**:
+    `createEmissiveBloom()` gives its `emissive` output the default `vec4(emissive, output.a)`, `emissive` being
+    three's TSL property that a `NodeMaterial` fills from its `emissiveNode`, or a lit material from `emissive ×
+    emissiveIntensity` and its `emissiveMap`, zero where a material sets none — three's own selective bloom reads
+    it, and a mesh of one's own glows without a page `mrtNode`. The demo's floor and screen are
+    `MeshBasicNodeMaterial`s with an `emissiveNode`, cast as `MeshBasicNodeMaterial & {emissiveNode: Node | null}`:
+    `@types/three` declares no such member though three reads it on every node material, and a
+    `MeshStandardNodeMaterial` would be lit by the scene's lights, which the demo's `colorNode` does itself (§12, §9.2).
+82. **`plantFrom(renderer, object, {materials})`** takes the source materials of the species it adds, one per part
+    in the order of the object's meshes or one for all, as `addSpecies()` takes them; refused beside `species`, as
+    `bake` is, and checked against the parts before the bake — so a field lit by `impostorLight({shade})` has models
+    lit by the same function in one call per species (§3.3, §9).
+83. **One `.glb`, `hacker-wood.glb`**: the top-level nodes `maskwood`, `bulbtree`, `lampstalks`, `paleferns` —
+    each an empty of Blender whose children share one mesh, exported with GPU Instances, so `GLTFLoader` builds one
+    `InstancedMesh` of that name — and `figure`, an empty with the plain meshes `figure_body`, `figure_head`,
+    `figure_hand_l`, `figure_hand_r`, `laptop`, `laptop_screen`, each with its origin at its pivot. Vertex colours
+    only, no texture; the materials `ink`, `figure` and `screen`. The file and its checks are documented in
+    `apps/lookbook/assets-src/README.md`, "hacker-wood" (§9.2).
+84. **Four species, designed anew**, ink-dark with bone-white parts: `maskwood` (320 copies, two of them tilted; a
+    broad oval mask, not a pointed hood, at its roots), `bulbtree` (520, one tilted), `lampstalks` (700, two tilted)
+    and `paleferns` (1 400), seeded 20261221 on a disc of 170 m that thins over its last 40 m, none in the clearing
+    of 14 m, the species in groves of a 40 m noise. Each has a least gap and a lane clearance of its own; **two
+    neighbours of different species stand at least the mean of their two gaps apart**, a rule the plan left open,
+    and the generator checks it (§9.1, §9.2).
+85. **Five tilted copies, `straighten: false`**: two maskwoods, a bulbtree and two lampstalks leaning 9° to 16°, 6
+    to 12 m off the lane, drawn with the species' `materials`, without handle, glitch or shadow; a click on one
+    finds the tree behind it. A console warning in a showcase reads as a fault, so the demo keeps them as they lean
+    (§3.3, §9.3).
+86. **One light, `hackerShade(albedo, normal, towardsMoon)`**: three steps from a violet shade to a cold moonlight
+    by `dot(normal, towardsMoon)`, plus a cyan light from below, the moon at elevation 50°, azimuth 135°; the
+    impostors through `impostorLight({shade: hackerShade})`, the models and the figure through a
+    `MeshBasicNodeMaterial` whose `colorNode` calls the same function. That material reads the vertex colour in its
+    `colorNode` and leaves the `vertexColors` flag off: three r187 multiplies by the vertex colour once more for
+    the flag, and the models came out darker than their impostors (§9.2).
+87. **The laptop's magenta on the trees is a feature of the page, `NeonWash`**, listed in `features`, so it runs on
+    both forms: a colour stage at `ColorOrder.Light + 10` multiplying the lit colour by `1 + neonColor · k`, `k = 1 /
+    (1 + (d / radius)²)`, `d` the ground distance from the object's foot to the screen, worked out in the vertex
+    stage and carried as one float varying. `ImpostorShade` gets no position, and a lamp direction per fragment
+    would differ between a model and its impostor (§9.2).
+88. **The field:** `features: [Glitch, NeonWash]`, `chunkSize` 64, `nearLimit` 120, `texelZoom` 1.5, `shadow:
+    true`; one `plantFrom(…, {straighten: false, materials, bake: {views: 12, cellSize: 128}})` per species behind the
+    status line; `glitchHeight` per species the top of its geometry's box; `shadowLight` towards the moon (§3.2, §9.3).
+89. **No `LightPatches`, no `GroundShadowMap`**: nothing low stands on the floor to receive a shadow map, and the
+    planar shadow of an impostor on a flat floor is the shadow §9.4 names. `NeonWash`'s varying beside `Glitch`,
+    `FieldNear` and the shadow pass compiles and draws under WebGL 2 (decision 103) (§9.3).
+90. **The floor is made in the shader**, no asset: a plane of 1 200 m; a base of `#0b0714` lit by `hackerShade`; a
+    grid of anti-aliased lines 0.035 m wide, cyan every 2 m and magenta every 8 m, faded where a cell falls below 3
+    to 6 pixels; a sheen of the haze for "faintly reflecting", no reflection pass. Tuned by eye against the plan:
+    the grid's `emissiveNode` is the grid × 0.3, times `1 − ` the haze's factor — at 2.2, and still at 1, the bloom
+    of a grid that fills much of the picture washed the floor between the lines grey-teal; the pool of magenta
+    around the screen is `0.25 / (1 + (d / 1.5)²)` — the long tail of `0.6 / (1 + (d / 3)²)` lit the whole clearing a
+    flat pink —; the shadow colour is `(0.002, 0, 0.006, 0.6)` — the floor lit by the moon is about `(0.0024, 0.0016,
+    0.008)` linear, so the plan's `(0.03, 0, 0.08)` drew shadows brighter than the ground (§9.2).
+91. **The haze**: clear colour and fog `#1b1233`, `rangeFogFactor(35, 200)` through the scene's `fogNode`; no sky
+    asset (§9.2).
+92. **The camera lane**: `r(θ) = 24 + 9 sin 3θ` (15 to 33 m), height `2.2 + 0.8 sin(2θ + 0.7)`, one round in 96 s,
+    looking at the figure's head; `laneDistance()` is the distance to the closed polyline of 720 points that the
+    generator and the page share. The polyline cuts the curve by some 4·10⁻⁴ m, so the spec holds a point of the
+    lane within 0.01 m of it, not 10⁻⁶ (§9.1).
+93. **A drag pulls the picture**: a press and drag turns the view by a yaw (±π) and a pitch (±1 rad) the way a
+    panorama is grabbed — dragged right, the view turns left —, not the pointer-lock mouse-look of `gale-wood`, a
+    different gesture; 4 s after the last drag it eases back over 2 s. A press that moved more than 6 px is no
+    click (§9.1).
+94. **The figure sits at the origin and turns after the camera**: the body follows its azimuth with a lag of 2.5 s,
+    the head within ±1.1 rad of the body, pitched down to the laptop while it types, the hands bobbing. A call lifts
+    the head over 0.6 s, fires at 1.4 s from the dark of the hood and lowers it again. The screen is a
+    `MeshBasicNodeMaterial` of scrolling magenta bars, its `emissiveNode` the same bars × 1.6 (not 2.5, tuned by
+    eye). The circling camera sees the back of the lid: the screen's light shows on the hoodie, the hands and the
+    pool on the floor, and its face blooms when a drag or the body's lag turns it into view. Under reduced motion
+    the figure keeps its small motion in place — the hands bob, the bars scroll, a call already lifting finishes
+    without a burst —: what reduced motion spares the visitor is the camera's flight and a cloud flying at them,
+    both stopped, while a figure frozen in mid-keystroke would read as a hung page (§9.1, §9.2).
+95. **The characters** are printable ASCII out of *Share Tech Mono* (SIL OFL 1.1), rasterized anti-aliased into
+    `glyphs.png` and `glyphs.json` under the face name `hacker-wood-glyphs`, its `OFL.txt` beside them;
+    `BitmapFont.parse()` reads them into glyphs and an atlas, and a lookbook spec checks the parse, so the generator
+    needs no built library. The kind: `QuadBase` with `InstancePosition`, `BillboardPlacement`, `QuadSize`,
+    `AtlasFrame`, `TextureColor`, `Tint`, `Fade`, `Emissive`, a `FeatureSprites` of 512, tinted `#4dff9a`, under
+    `createEmissiveBloom({strength: 1.1, radius: 0.45})`. **Their emission is 3 at a distance and falls near the
+    camera** to 0.15 of it within 2 m, smoothly from 12 m: at a fixed 3 the bloom washed the frame green over the
+    last 2 m, where §9.1 wants a cloud that passes through the camera (§9.2, §9.3).
+96. **The swirl and the near fade are the demo's own motion, on the CPU**: 180 glyphs a burst, each running `s = 1.25
+    · (t / 4.2)^0.85` along the line from the hood to the camera's position now, about that line at a radius that
+    grows with `s`, sized 0.10 to 0.32 m, their glyphs swapped now and then; the fade is 0 within 0.35 m of the
+    camera, so no glyph meets the near plane while it shows. The swirl writes every glyph's position each frame
+    anyway, so the fade is one more write in the same loop (§9.3).
+97. **Bursts come** 2.5 s after the wood stands, then every 9 to 14 s; the panel's `fire` calls one at once; a call
+    already lifting is not doubled, at most two fly at once, a long frame fires at most one. Under reduced motion
+    none comes, and switching it on clears the glyphs in flight (§9.1).
+98. **A click glitches a tree away**: `pick()` of the ray under the pointer through the camera the stage draws
+    with — fitted to the canvas, so the pixel under the pointer is its own —; a hit already glitching is ignored.
+    `glitch` runs 0 → 1 over 0.5 s, the tree stays gone 0.15 s, moves by `setPosition()` with the place's `yaw`,
+    and runs back over 0.5 s; its handle stays the same (§9.1).
+99. **The free spot in view** comes from `findPlace()` of a `Scatter` of the wood's ground (none in the clearing,
+    on the lane or at the rim). Amended against the plan, which aimed 22 m ahead and so into the clearing, where
+    moved trees piled up at its near edge: the search aims 24 m past the figure along the flattened view — 10 m
+    beyond the clearing's edge —, at most 60 m ahead, and 22 m ahead when the camera looks away from the figure;
+    the aim is moved sideways and along by a draw from the tree's own spot, so trees glitched one after another
+    spread over the view. Every spot keeps the moved tree's lane clearance and 4 m off the camera's line to the
+    figure. The stages, each tried before the next: within 16 m of the aim a spot in the frustum, at least 6 m from
+    the camera, that keeps **the mean of the two species' gaps** to every neighbour, the tilted copies included —
+    the planting rule of decision 84 — and that no nearer tree hides; the same with the scatter's spacing of 3.2 m
+    as the only gap, since the wood as planted seldom leaves a maskwood its 7 m in view; within 30 m of the tree's
+    own spot with the gaps of the first stage, without the view test; failing all, it glitches back where it stood.
+    The occlusion test casts `pick()` from the camera to the spot 1.5 m up and refuses a hit more than 1.5 m before
+    the spot; the moved tree still stands at its old spot, so the ray looks on past it. It runs last, over a spot
+    that passed every other test, since `pick()` walks the whole field (§9.1).
+100. **The preview** holds the camera 43.5 s into its round (θ ≈ 3.2) and is taken in the first frame in which
+    the first burst has `s ≥ 0.5`: the maskwood's mask in front, the figure in its pool under the cloud. At θ =
+    0.35, the start of the round, a fern stood between the camera and the figure (§9).
+101. **The line of numbers**: trees, models, draws and triangles every 0.25 s; the panel holds `fire` and `circle`;
+    the status line stays up while the sheets bake, and a failed load names the file (§9).
+102. **The metadata** names what the page and its modules construct or call, and the catalog entries
+    `impostor-field`, `glitch`, `bitmap-fonts`, `emissive`, `bloom`, `scatter` and `writing-a-feature` list the
+    demo; no new tag category (§9.4).
+103. **The measures, taken on 2026-12-21** in Chromium under WebGPU and in Firefox under WebGL 2, alike in both to
+     the draw and the metre: at a held pose 232 draws; 2 000 more `bulbtree`s planted from the scatter of the free
+     spots made 241 — 3 draws for each chunk newly in view: the two squares that held no `bulbtree` before, and one
+     whose chunk grew into the view —, the 19 more models adding triangles and no draw. A `bulbtree` 1 m outside its
+     reach and 1 m inside, seen from above, changed 8.21 % of the pixels of its crop and its shadow under WebGPU
+     (6.17 % under WebGL 2), no more than the same 2 m step between two impostor poses (8.43 %, 6.33 %); across the
+     reach in 0.5 m 3.61 % against 3.57 % (2.71 %, 2.68 %). Through a burst passing the camera the nearest shown
+     glyph stayed 0.19 m from it, above the near plane of 0.1 in every frame, and the frames at 100 ms show no cut
+     edge. A click on a model at 11 m and on an impostor at 52 m glitched each away, its shadow with it, and in at a
+     spot in view; under `prefers-reduced-motion` the glyphs were gone 0.2 s later, the camera stood and a click
+     still glitched. From six poses round the lane (θ 0.35, 1.2, 2.3, 3.2, 4.2 and 5.2, Chromium under WebGPU) every
+     tree in view within 70 m found a spot in view, 645 of 645: none fell back to its own spot, none stayed where it
+     stood. 54 maskwoods came back 2 times with their gaps kept and 52 times with the spacing alone, 85 `bulbtree`s
+     79 and 6 times, 178 `lampstalks` 177 times and once, 328 ferns always with their gaps; for 110 of them the
+     occlusion test passed over a spot a nearer tree hid. A maskwood clicked at 8.9 m came back 47.8 m out, in view
+     and unhidden (§9.4).
 
 ## 1. Goal
 
@@ -1083,8 +1216,7 @@ Settled by the build: the pick runs over every object, from dense arrays (deviat
 the chunks within the largest reach waits for a field where the loop shows in a profile; with `passes` every chunk has a material of its own (deviation 1); the shadow
 pass of an impostor field leaves out what `ImpostorShadowPass` leaves out, and `fieldNear`
 (`src/fields/impostorFieldKinds.ts`); and no shared cache of the places of a square is built: `gale-wood` gives each layer of
-its undergrowth a `Scatter` of its own, so no square is worked twice, and the fill stands within the time budget (decision 59). Still open:
-
-- whether the laptop screen and the grid of `hacker-wood`, plain materials outside the field, write the
-  `emissive` output `createEmissiveBloom()` reads (`src/stage/emissiveBloom.ts`), or stay bright without
-  bloom.
+its undergrowth a `Scatter` of its own, so no square is worked twice, and the fill stands within the time budget (decision 59); and the laptop
+screen and the grid of `hacker-wood`, plain materials outside the field, glow under the bloom: `createEmissiveBloom()` reads three's
+`emissive` of every material, which a node material fills from its `emissiveNode` (`src/stage/emissiveBloom.ts`, decision 81). Nothing
+is left open.

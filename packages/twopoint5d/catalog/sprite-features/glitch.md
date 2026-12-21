@@ -5,6 +5,7 @@ topic: sprite-features
 since: unreleased
 exports: [Glitch, GlitchApi]
 builds: [demo-effects]
+demos: [hacker-wood]
 guide:
   - sprites.md#glitch
 combinesWith:

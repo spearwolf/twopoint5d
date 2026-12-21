@@ -14,7 +14,7 @@ exports:
   - ScatterAround
   - ScatterSpecies
 builds: [strategy-2-5d, website-visual]
-demos: [gale-wood]
+demos: [gale-wood, hacker-wood]
 guide:
   - sprites.md#natural-scattering-scatter
   - sprites.md#a-forest-that-grows-in-groves
@@ -40,6 +40,7 @@ variants:
     description: "`squareJob()` works the places of a square grid row by grid row until a deadline, so a dense square spreads over frames."
   - name: A free spot
     description: "`findPlace()` answers a place near a point where the density lets one stand and the page's `isFree` agrees, or `undefined`."
+    demo: hacker-wood
 ---
 
 `Scatter` answers the places of a forest — groves, thickets and clearings — the same wherever you ask,

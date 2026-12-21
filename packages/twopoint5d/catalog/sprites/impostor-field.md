@@ -19,7 +19,7 @@ exports:
   - ImpostorFieldChange
 assets: [gltf-model]
 builds: [strategy-2-5d, website-visual]
-demos: [gale-wood]
+demos: [gale-wood, hacker-wood]
 guide:
   - sprites.md#fields-of-your-own-models-impostorfield
   - sprites.md#a-forest-of-two-species
@@ -53,12 +53,14 @@ combinesWith:
 variants:
   - name: Out of an instanced `.glb`
     description: "`plantFrom()` plants the copies of an `InstancedMesh`, a group of them or linked duplicates, into a species of `species` or one it adds and bakes under the name of the object, its models drawn with the `materials` given where they are lit as its impostors; a tilted copy stays tilted or is stood upright."
+    demo: hacker-wood
   - name: The reach out of the screen
     description: "By default an object becomes a model where a texel of its sheet would cover more than `texelZoom` device pixels, worked out from the camera and the renderer."
   - name: A fixed reach
     description: "`reach` sets the near distance as a multiple of the radius, for any camera and without a renderer."
   - name: Shadows on the ground
-    description: "`shadow: true` with `shadowLight` bound to the sun: every object throws the shadow of its impostor."
+    description: "`shadow: true` with `shadowLight` towards the light: every object throws the shadow of its impostor."
+    demo: hacker-wood
 ---
 
 `FeatureSprites` draws your pictures, `FeatureMeshes` your models; `SpriteField` lays your pictures out

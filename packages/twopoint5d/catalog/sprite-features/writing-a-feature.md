@@ -24,7 +24,7 @@ exports:
   - SpriteTextureDeclaration
   - SpriteUniformDeclaration
   - SpriteUniformValue
-demos: [cardboard-parade]
+demos: [cardboard-parade, hacker-wood]
 guide:
   - sprites.md#writing-a-feature
   - sprites.md#the-pipeline

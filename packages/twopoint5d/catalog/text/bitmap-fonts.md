@@ -13,7 +13,7 @@ exports:
   - BitmapFontGlyph
   - BitmapFontKerning
 assets: [bitmap-font]
-demos: [sine-scroller, ui-panels, stage-transitions-game-menu]
+demos: [sine-scroller, ui-panels, stage-transitions-game-menu, hacker-wood]
 guide:
   - text.md#bitmap-fonts
 combinesWith:
@@ -29,6 +29,7 @@ variants:
     description: "`BitmapFont.parse()` with `parentCoords` reads the glyphs at those coords of the image."
   - name: The glyphs as an atlas
     description: "The second answer of `parse()`, a `TextureAtlas` of one frame per char named by the char: `atlas.frame('A')`."
+    demo: hacker-wood
 ---
 
 `BitmapFont.parse()` reads a font in the AngelCode BMFont format — the text `.fnt`, the XML or the
