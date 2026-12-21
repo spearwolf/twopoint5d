@@ -809,18 +809,21 @@ export class ImpostorField<
    * Without `species` it adds one under the name of the object, its parts the copy's geometries and
    * materials and its sheet `bakeImpostor(renderer, …, options.bake)`; the field owns that sheet and
    * disposes it. `options.materials` are the source materials of that species, as `addSpecies()` takes them,
-   * so its models and its tilted copies draw with them where the sheet is baked of the object's own. Once disposed it plants nothing and answers an empty list, the object left in its parent.
+   * so its models and its tilted copies draw with them where the sheet is baked of the object's own. Once
+   * disposed it plants nothing and answers an empty list, the object left in its parent.
    *
    * @param renderer read only where a sheet is baked
    * @returns the handles of the planted copies, in the order of the copies, tilted ones left out
    * @throws (rejects with) a `TypeError` for `options` that are no object, a `species` that is no string,
-   *   a `straighten` that is no boolean, a `bake` or `materials` beside `species`, `materials` that are no material or list of them, and an object that is none of the three
-   *   forms — an `InstancedMesh`, a group of them of one count, `Mesh`es sharing one geometry and material —;
-   *   a `RangeError` for a copy whose matrix is not finite and a list of `materials` of another length than the parts; an `Error` for a mesh of a group that is moved,
-   *   turned or scaled within it, for a species not added, for parts that differ from the species' — their
-   *   count, the vertices or the indices of a part —, for an object without a name or one whose name is a
-   *   species already; what `bakeImpostor()` and `addSpecies()` refuse; and what `plant()` refuses. Nothing is
-   *   planted then, the object stays in its parent; a species added stays where only `plant()` refused
+   *   a `straighten` that is no boolean, a `bake` or `materials` beside `species`, `materials` that are no
+   *   material or list of them, and an object that is none of the three forms — an `InstancedMesh`, a group
+   *   of them of one count, `Mesh`es sharing one geometry and material —; a `RangeError` for a copy whose
+   *   matrix is not finite and a list of `materials` of another length than the parts; an `Error` for a mesh
+   *   of a group that is moved, turned or scaled within it, for a species not added, for parts that differ
+   *   from the species' — their count, the vertices or the indices of a part —, for an object without a name
+   *   or one whose name is a species already; what `bakeImpostor()` and `addSpecies()` refuse; and what
+   *   `plant()` refuses. Nothing is planted then, the object stays in its parent; a species added stays where
+   *   only `plant()` refused
    */
   async plantFrom(
     renderer: WebGPURenderer,
@@ -1208,7 +1211,7 @@ export class ImpostorField<
     const count = copies.parts.length;
     if (materials.length !== count) {
       throw new RangeError(
-        `${PLANT_FROM}: materials lists ${materials.length} materials for the ${count} ${count === 1 ? 'part' : 'parts'} of ${describeValue(copies.name)}`,
+        `${PLANT_FROM}: materials lists ${materials.length} ${materials.length === 1 ? 'material' : 'materials'} for the ${count} ${count === 1 ? 'part' : 'parts'} of ${describeValue(copies.name)}`,
       );
     }
   }

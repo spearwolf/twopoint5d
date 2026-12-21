@@ -1673,7 +1673,9 @@ level.postProcess = createEmissiveBloom({strength: 1.2, radius: 0.5});
   stages.
 - A mesh of your own emits by its material: the `emissiveNode` of a node material,
   `emissive × emissiveIntensity` and the `emissiveMap` of a lit one such as `MeshStandardMaterial`
-  — three's TSL property `emissive`, which the output takes as its default.
+  — three's TSL property `emissive`, which the output takes as its default. three adds that
+  emission to the mesh's color as well, so the mesh shows its emission in its color and blooms by
+  it.
 - What a fragment emits not at all — a sprite without `Emissive`, a material that sets no
   emission — emits nothing, with its coverage, so that it hides a glow behind it as it hides its
   color.

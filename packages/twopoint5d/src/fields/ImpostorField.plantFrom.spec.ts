@@ -683,6 +683,12 @@ describe('ImpostorField#plantFrom() takes the materials of the species it adds',
         RangeError,
         'ImpostorField#plantFrom(): materials lists 2 materials for the 1 part of "maskwood"',
       );
+      await refused(
+        {materials: [new MeshBasicNodeMaterial()]},
+        twoParts('maskwood'),
+        RangeError,
+        'ImpostorField#plantFrom(): materials lists 1 material for the 2 parts of "maskwood"',
+      );
     });
   });
 

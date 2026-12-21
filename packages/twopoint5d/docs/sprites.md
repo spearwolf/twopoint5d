@@ -3489,8 +3489,8 @@ whole until it vanishes at 0.001; `Dissolve` cuts an opaque model away instead.
 
 **A model glows by its material, its impostor does not.** A model whose source material has an
 `emissive` blooms under `createEmissiveBloom()` (see "Glow that is its own output"), the impostor
-baked from it emits nothing — keep the parts of an `ImpostorField` without emission, or the glow
-goes out where a model hands over to its impostor.
+baked from it emits nothing — give the source materials of an `ImpostorField`'s species no
+emission, or the glow goes out where a model hands over to its impostor.
 
 **A base attribute and an instance attribute of one name both stay.** A `.glb` names its vertex
 colours `color`, and so does `Tint`. The geometry keeps the vertex colours under `color`, where the
@@ -3903,7 +3903,8 @@ scene.add(gltf.scene); // the rest of the .glb stays; the node moves into the fi
 const shade: ImpostorShade = (albedo, normal, towardsMoon) =>
   mul(albedo, mix(vec3(0.3, 0.25, 0.5), vec3(1.1, 1.0, 0.8), smoothstep(-0.2, 0.3, dot(normal, towardsMoon))));
 const moon = vec3(0.45, 0.77, 0.45);
-const lit = new MeshBasicNodeMaterial({vertexColors: true});
+// the colorNode reads the vertex colour itself: with `vertexColors: true` three would multiply it in once more
+const lit = new MeshBasicNodeMaterial();
 lit.colorNode = vec4(shade(vertexColor().rgb, normalWorld, moon), 1);
 
 const forest = new ImpostorField({
@@ -6321,7 +6322,7 @@ import {Mesh, MeshBasicNodeMaterial, type Node, PlaneGeometry} from 'three/webgp
 const level = new Stage2D(new OrthographicProjection('xy|bottom-left'));
 level.postProcess = createEmissiveBloom({strength: 1.2, radius: 0.5});
 
-// a dark screen that glows magenta, four times as strong: the emissiveNode is what blooms. three reads
+// a screen that glows magenta, four times as strong: the emissiveNode is what blooms. three reads
 // the emissiveNode of every node material; @types/three declares it on the lit ones only
 const screenLook = new MeshBasicNodeMaterial({color: 0x202020}) as MeshBasicNodeMaterial & {emissiveNode: Node | null};
 screenLook.emissiveNode = vec3(1, 0.2, 1).mul(4);
@@ -6334,10 +6335,11 @@ screen.geometry.dispose();
 screenLook.dispose();
 ```
 
-- Only what a material emits blooms; its color stays what the color stages or the material made of
-  it. A sprite emits by `Emissive`, a mesh of one's own by the `emissive` of its material: the
+- Only what a material emits blooms. A sprite emits by `Emissive`, and its color stays what the
+  color stages made of it. A mesh of one's own emits by the `emissive` of its material: the
   `emissiveNode` of a node material, or `emissive × emissiveIntensity` and the `emissiveMap` of a
-  lit material such as `MeshStandardMaterial`. A sprite without `Emissive`, a tile, a mesh whose
+  lit material such as `MeshStandardMaterial`; three adds that emission to the mesh's color as
+  well, so the mesh shows its emission in its color and blooms by it. A sprite without `Emissive`, a tile, a mesh whose
   material sets no emission — a `MeshBasicMaterial`, a black `emissive` — emits nothing, and what
   is drawn in front of a glowing object hides its glow as it hides its color.
 - The glow blends as the color of its material does, in front and behind: an opaque material
