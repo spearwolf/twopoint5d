@@ -71,6 +71,23 @@ describe('ImpostorFieldInternals.spriteUniformsOf', () => {
   });
 });
 
+describe('ImpostorFieldSpecies#uniforms', () => {
+  test('uniforms answers the nodes the field and the species write, before a plant, and undefined once the field is disposed', () => {
+    const {field} = twoSpecies();
+    const oak = field.species('oak').uniforms!;
+    const birch = field.species('birch').uniforms!;
+    field.setUniform('dissolveScale', 3);
+    expect(oak['dissolveScale']!.value).toBe(3);
+    field.species('oak').setUniform('dissolveScale', 5);
+    expect(oak['dissolveScale']!.value).toBe(5);
+    expect(birch['dissolveScale']!.value).toBe(3);
+    field.setUniform('dissolveScale', 9, {form: 'model'});
+    expect(oak['dissolveScale']!.value).toBe(5);
+    field.dispose();
+    expect(field.species('oak').uniforms).toBeUndefined();
+  });
+});
+
 describe('liveObjectSpriteOf', () => {
   test('liveObjectSpriteOf answers the sprite of a live object and undefined once freed', () => {
     const {field} = twoSpecies();

@@ -1610,9 +1610,11 @@ export function frame(seconds: number) {
   `lit · lightPatchesAt(positionWorld, sprites.uniforms)`. `uniforms` is a record of nodes by name, the
   `uniforms` of sprites or meshes with `LightPatches` — a later `setUniform()` reaches the material — or
   `uniform()` nodes of your own under `lightPatchesScale`, `lightPatchesShade`, `lightPatchesSpeed`,
-  `windDirection` and `time` for a scene without any feature. An `ImpostorField` or a `SpriteField` holds
-  no `uniforms` record of its own: give the ground `uniform()` nodes of your own, starting at the
-  defaults, and write them wherever you call `field.setUniform()`. `lightPatchesAt()` throws a `TypeError`
+  `windDirection` and `time` for a scene without any feature. A `SpriteField` answers its record as
+  `sprites.uniforms` from construction on, an `ImpostorField` per species as
+  `field.species('oak').uniforms`, the nodes of its impostors: `lightPatchesAt(positionWorld,
+  field.species('oak').uniforms!)` follows every `field.setUniform()`, even before the first plant.
+  `lightPatchesAt()` throws a `TypeError`
   for a `position` that is no node, for `uniforms` that are no object (the `undefined` of a disposed
   holder too) and for the first name that holds no node.
 - The values are not checked: a `lightPatchesShade` above 1 brightens, a negative `lightPatchesSpeed`
@@ -3668,6 +3670,10 @@ renderer.setAnimationLoop((now) => {
 - **Uniforms and textures.** `setUniform()`, `bindUniform()`, `unbindUniform()`, `setTexture()`,
   `getTexture()` and `touchTexture()` reach every chunk at once, the chunks built later included.
   `bindUniform()` writes in the local space of the field, where the chunks lie.
+- **`uniforms`**, read only: the record of uniform nodes of the field's sprites, the very nodes
+  `setUniform()` writes — there from construction, before the first plant, so a ground that reads them
+  (`lightPatchesAt(positionWorld, sprites.uniforms!)`) follows every `setUniform()`; `undefined` once
+  disposed.
 - **`chunks`**, read only: the `FeatureSprites` of the field now, for a `SpritePicker`. A pick answers
   a sprite of a chunk, not its handle. `forEachWithin(sprite.x, sprite.z, radius, …)` with a small
   `radius` above 0 calls back with the handles around its foot, and the picked one is the handle whose
@@ -4029,7 +4035,10 @@ instances of Geometry Nodes export as well, marked experimental there.
   added later takes the values and bindings set so far. `unbindUniform()` ends a binding; the uniform
   keeps the value written last. `bindUniform()` writes in the local space of the field.
 - **A species**: `grove.species('tall').setUniform()` writes the impostors and the models of that one
-  species. `species(name)` answers its `name`, its `sheet` and its `parts` as well, read only.
+  species. `species(name)` answers its `name`, its `sheet` and its `parts` as well, read only, and its
+  `uniforms`: the record of nodes of the species' impostors, which this call and the field's
+  `setUniform()` (without `reach` or with `{form: 'sprite'}`) write, `undefined` once the field is
+  disposed. A ground reads it: `lightPatchesAt(positionWorld, grove.species('tall').uniforms!)`.
 - **A form**: a last argument `{form: 'sprite'}` or `{form: 'model'}` narrows either call to the
   impostors or the models.
 

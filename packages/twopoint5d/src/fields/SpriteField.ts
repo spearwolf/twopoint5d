@@ -285,6 +285,15 @@ export class SpriteField<Api extends object> extends Group {
     for (const chunk of this.#chunkList) chunk.boundsDirty = true;
   }
 
+  /**
+   * The uniform nodes of the field's sprites, the ones {@link setUniform} writes — present from
+   * construction, before the first plant, so a ground that reads them (`lightPatchesAt(positionWorld,
+   * sprites.uniforms)`) can be built first and follows every `setUniform()`; `undefined` once disposed.
+   */
+  get uniforms(): Readonly<Record<string, SpriteUniformNode>> | undefined {
+    return this.#reference?.uniforms;
+  }
+
   /** The chunks of the field now, one `FeatureSprites` per square that holds sprites: a fresh frozen array per read. */
   get chunks(): readonly FeatureSprites<Api>[] {
     return Object.freeze(this.#chunkList.map((chunk) => chunk.sprites));

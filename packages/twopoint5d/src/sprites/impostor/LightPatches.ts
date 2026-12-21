@@ -44,9 +44,9 @@ export function patchLight(position: Node<'vec3'>, read: <T extends string>(name
  *
  * `uniforms` holds the nodes `lightPatchesScale`, `lightPatchesShade`, `lightPatchesSpeed`,
  * `windDirection` and `time` — the `uniforms` of sprites or meshes with `LightPatches`, so that a
- * later `setUniform()` reaches the material, or `uniform()` nodes of one's own. An `ImpostorField` or a
- * `SpriteField` holds no `uniforms` record of its own: for a ground beside one, give it `uniform()` nodes
- * of your own, starting at the defaults, and write them wherever you call `field.setUniform()`.
+ * later `setUniform()` reaches the material, or `uniform()` nodes of one's own. For a ground beside a
+ * field hand in `sprites.uniforms` of a `SpriteField` or `field.species('oak').uniforms` of an
+ * `ImpostorField`: they follow every `field.setUniform()`.
  *
  * @throws a `TypeError` for a position that is no node, uniforms that are no object (`undefined` after
  * `dispose()`) and a missing name or a value under it that is no node

@@ -89,6 +89,19 @@ function expectSphereHoldsFeet(chunk: FeatureSprites<Api>, extent: number) {
 }
 
 describe('SpriteField', () => {
+  test('uniforms answers the nodes setUniform writes, from construction on, and undefined once disposed', () => {
+    const field = new SpriteField(DissolvingKind, {chunkSize: 120, extent: 2});
+    const nodes = field.uniforms!;
+    expect(nodes['dissolveScale']!.value).not.toBe(3);
+    field.setUniform('dissolveScale', 3);
+    expect(nodes['dissolveScale']!.value).toBe(3);
+    field.plant([at(5, 0, 5)]);
+    field.setUniform('dissolveScale', 7);
+    expect(field.uniforms!['dissolveScale']!.value).toBe(7);
+    field.dispose();
+    expect(field.uniforms).toBeUndefined();
+  });
+
   test('squares are floor(x / chunkSize), floor(z / chunkSize)', () => {
     const field = makeField();
     const handles = field.plant([at(-0.0001, 0, 5), at(120, 0, 5), at(5, 40, 5), at(-50, 0, 5), at(5, 0, 6)]);

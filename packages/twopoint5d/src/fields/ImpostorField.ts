@@ -178,6 +178,13 @@ export interface ImpostorFieldSpecies {
   readonly name: string;
   readonly sheet: ImpostorSheet;
   readonly parts: FeatureMeshesOptions['parts'];
+  /**
+   * The uniform nodes of the species' sprite form: the ones the field's `setUniform()` (without `reach`
+   * or with `'sprite'`) and this species' `setUniform()` write, so a ground that reads them, as
+   * `lightPatchesAt(positionWorld, field.species('oak').uniforms)` does, follows every write. Present
+   * from `addSpecies()` on; `undefined` once the field is disposed.
+   */
+  readonly uniforms: Readonly<Record<string, SpriteUniformNode>> | undefined;
   setUniform(name: string, x: number, reach?: UniformReach): void;
   setUniform(name: string, x: number, y: number, reach?: UniformReach): void;
   setUniform(name: string, x: number, y: number, z: number, reach?: UniformReach): void;
@@ -496,6 +503,9 @@ export class ImpostorField<
       name,
       sheet,
       parts,
+      get uniforms() {
+        return SpriteFieldInternals.uniformsOf(sprites);
+      },
       setUniform: (
         name: string,
         x: number,
