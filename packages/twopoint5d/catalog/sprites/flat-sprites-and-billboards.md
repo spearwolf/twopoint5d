@@ -39,7 +39,7 @@ variants:
     description: "`flatPlacement({orientation: 'quaternion'})` with `Orientation`: a signpost that leans, a fence panel that lies where it fell."
     demo: cardboard-parade
   - name: Facing the camera
-    description: "`BillboardPlacement` lays the quad onto the camera's right and up."
+    description: "`BillboardPlacement` turns the quad toward the camera position."
     demo: vector-balls
   - name: Swapped on a live material
     description: "`sprites.placement = BillboardPlacement`, and `FlatPlacement` back; three serves a shader it built before from its caches."

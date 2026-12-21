@@ -44,6 +44,7 @@ attributes under the names the sprites use — `position`, `instancePosition`, `
 
 ## Saves you from
 
-The add and multiply of an instanced vertex, the camera's right and up brought into the local space
-of the mesh, the lookup of a frame with its diagonal flip, and an integer column and row per texel
-index, where a float modulo picks the neighbouring texel at a width that is no power of two.
+The add and multiply of an instanced vertex, a billboard's right and up built from the look to the
+camera position and the camera's up in the local space of the mesh, the lookup of a frame with its
+diagonal flip, and an integer column and row per texel index, where a float modulo picks the
+neighbouring texel at a width that is no power of two.

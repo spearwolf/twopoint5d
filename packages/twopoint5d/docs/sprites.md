@@ -254,9 +254,11 @@ turns", "Frames out of a table: `tableFrame()`" and "Features on models of your 
 sprite").
 
 `BillboardPlacement` maps the x and y of the local vertex — trimmed, scaled, sheared and turned
-already — onto the camera's right and up vectors in the local space of the mesh, so a mesh or its
-parents may be moved, turned and scaled evenly on all axes and its billboards still face the
-camera. A scale that differs from axis to axis skews them.
+already — onto a right and an up vector built from the look from the instance position to the
+camera position and the camera's up, in the local space of the mesh: each sprite turns toward the
+camera position, so one off the middle of the view turns slightly toward it rather than lying in
+the plane of the view. A mesh or its parents may be moved, turned and scaled evenly on all axes and
+its billboards still face the camera. A scale that differs from axis to axis skews them.
 
 `Tint` multiplies the **linear** color: the color map decoded from sRGB, before the renderer
 encodes the result for the screen again. A dimming tint therefore looks brighter than its number —
@@ -2126,7 +2128,7 @@ that holds both swaps between the two.
 
 ### Axis billboards
 
-`BillboardPlacement` is spherical: it lays the quad onto the camera's right and up. Under a 2.5D
+`BillboardPlacement` is spherical: it turns the quad toward the camera position. Under a 2.5D
 camera that looks down at the scene, a spherical billboard leans back with the camera, and a
 character that stands on the ground seems to float or sink at its feet. An **axis billboard** — a
 cylindrical billboard — turns about an up axis of the mesh to face the camera and stays upright:

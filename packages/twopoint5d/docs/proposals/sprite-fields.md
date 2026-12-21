@@ -142,7 +142,8 @@ Where the build of phases A, B, C and D left the first draft, each stated now in
 37. **A copy scaled to 0 on one or two axes** — not all three — is tilted; its scale is the mean of the column
     lengths, its yaw read off its X column, else its Z column (§3.3).
 38. **On a disposed field `plantFrom()` resolves `[]`** once the options, the copies and the species are checked, before
-    the parts are compared, and leaves the object in its parent: a disposed field holds no model meshes to compare with (§3.3, deviation 32).
+    the parts are compared, and leaves the object in its parent: a disposed field holds no model meshes to compare
+    with (§3.3, deviation 32).
 39. **Refusal messages count** copies, meshes and parts from 0 (§5).
 40. **`createTile()` answers the square at once, never `noTileCapacity`; planting happens in `PlantingBudget#update()`.**
     `Map2DTileRenderer` warns once on `noTileCapacity` in words meant for a full `TileSpritesGeometry`;
