@@ -91,6 +91,17 @@ describe('FolkSchedule', () => {
     expect(schedule.folk[0]!.peekAt - time).toBeGreaterThanOrEqual(3);
   });
 
+  it('takes up the tree the list holds at its place now, so a tree planted again where it stood is the one it follows', () => {
+    const schedule = scheduleOf();
+    const peekAt = schedule.folk[0]!.peekAt;
+    // the same places, new objects: a square freed and planted again from the same scatter
+    const again = RING.map(({x, z}) => ({x, z}));
+    schedule.update(0.1, again, VIEW);
+    for (const {tree} of schedule.folk) expect(again).toContain(tree);
+    // it stays where it hides, its peek unchanged
+    expect(schedule.folk[0]!.peekAt).toBe(peekAt);
+  });
+
   it('leaves a folk without a tree when its tree left and none is free, as after an uproot', () => {
     const schedule = scheduleOf();
     schedule.update(schedule.folk[0]!.peekAt + PEEK / 2, [], VIEW);

@@ -55,6 +55,7 @@ const sameTree = (a: FolkTree, b: FolkTree) => a.x === b.x && a.z === b.z;
  * and turns up at another tree, one away from where the camera looks, so that it does not appear in
  * plain sight. The trees come from the page, the trees near the camera; a folk whose tree leaves that
  * list moves to another at once, a peek cut short, since the page keeps occluders for the near trees alone.
+ * A folk follows the tree the list holds at its place, so it dissolves with a tree planted there anew.
  */
 export class FolkSchedule<Tree extends FolkTree = FolkTree> {
   readonly folk: readonly Folk<Tree>[];
@@ -105,11 +106,16 @@ export class FolkSchedule<Tree extends FolkTree = FolkTree> {
         continue;
       }
       const tree = folk.tree;
-      if (!trees.some((t) => sameTree(t, tree))) {
+      const now = trees.find((t) => sameTree(t, tree));
+      if (now === undefined) {
         // its trunk is no near tree any more and has no occluder: it dives back, a peek ends early
         folk.tree = this.#pick(trees, view, tree);
         folk.peekAt = time + this.#random.range(...PAUSE);
-      } else if (time >= folk.peekAt + this.#peekLength) folk.peekAt = time + this.#random.range(...PAUSE);
+        continue;
+      }
+      // the tree of the list, not the one it was given: a tree freed and planted again at the same place is a new one
+      folk.tree = now;
+      if (time >= folk.peekAt + this.#peekLength) folk.peekAt = time + this.#random.range(...PAUSE);
     }
   }
 
