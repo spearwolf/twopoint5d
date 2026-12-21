@@ -1,9 +1,12 @@
 import {
   Dissolve,
   FieldSquares,
+  GroundShadowMap,
   ImpostorField,
   type ImpostorSheet,
   impostorLight,
+  LightPatches,
+  lightPatchesAt,
   Map2D,
   Map2DTileRenderer,
   type PlantingBudget,
@@ -95,8 +98,23 @@ const GROUND_TILE = 6;
 /** cells of the dissolve noise per metre of a model; a sprite takes as many across its quad, which is two radii wide */
 const NOISE_PER_METRE = 1.2;
 
-/** the sway of a tree, its top by the full amplitude along the wind, and its dissolve, on the impostor and on the model alike */
-const TREE_FEATURES = [wave({weight: 'height', axis: 'wind'}), Dissolve] as const;
+/**
+ * how far the shadow of a tree darkens what lies in it — the floor, a tuft, a flower, a lantern, a folk —:
+ * 0 leaves the colour alone, 1 takes it to black in the deepest shadow
+ */
+export const SHADOW_DARKNESS = 0.45;
+
+/**
+ * the drift of the patches of light along the wind, in metres a second: the default of `LightPatches`, 0
+ * under reduced motion. The drift is this times `time`, so a change moves every patch in one jump
+ */
+export const PATCHES_DRIFT = LightPatches.uniforms!['lightPatchesSpeed'] as number;
+
+/**
+ * the sway of a tree, its top by the full amplitude along the wind, its dissolve and the patches of light
+ * drifting over it, on the impostor and on the model alike
+ */
+const TREE_FEATURES = [wave({weight: 'height', axis: 'wind'}), Dissolve, LightPatches] as const;
 
 type TreeField = ImpostorField<typeof TREE_FEATURES>;
 
@@ -122,6 +140,11 @@ export interface ForestOptions {
 export class Forest {
   /** the trees, for what reads them: the trunks of the folk, the count of the models */
   readonly field: TreeField;
+  /**
+   * the shadows of the trees on the ground, which the floor reads and every low thing through
+   * `groundShade()`: the grass, the flowers, the lanterns and the folk
+   */
+  readonly shadows = new GroundShadowMap({mapSize: 2048, nearHalf: 32, middleHalf: 192, farHalf: 1024, endless: true});
   /** the direction towards the sun, for every model lit by `woodShade` */
   readonly #sun = uniform(new Vector3(0, 1, 0));
   readonly #scene: Scene;
@@ -130,6 +153,8 @@ export class Forest {
   readonly #tiles: Map2DTileRenderer;
   readonly #map = new Map2D();
   readonly #sky: Mesh;
+  /** the forest floor, under the camera wherever it goes: its texture, shadows and patches read the world position */
+  readonly #floor: Mesh;
   /** the turn of the sky dome about +Y, which the haze takes to read the sky where the dome shows it */
   readonly #skyTurn = uniform(0);
   readonly #materials: Material[] = [];
@@ -168,6 +193,7 @@ export class Forest {
       species.setUniform('dissolveScale', NOISE_PER_METRE, {form: 'model'});
     });
     this.#group.add(this.field);
+    this.shadows.add(this.field);
 
     this.#scatter = treeScatter(seed);
     this.#squares = new FieldSquares(
@@ -186,8 +212,12 @@ export class Forest {
     ground.anisotropy = 16;
     const floor = this.#own(new MeshBasicNodeMaterial());
     const earth = texture(ground, mul(positionWorld.xz, 1 / GROUND_TILE)).rgb as unknown as Node<'vec3'>;
-    floor.colorNode = vec4(woodShade(earth, vec3(0, 1, 0) as unknown as Node<'vec3'>, this.#sun), 1);
-    const plane = new Mesh(this.#ownGeometry(new PlaneGeometry(6000, 6000).rotateX(-Math.PI / 2)), floor);
+    // lit as a model is, under the same patches as the trees, and darkened in their shadows as the grass on it is
+    const shaded = woodShade(earth, vec3(0, 1, 0) as unknown as Node<'vec3'>, this.#sun);
+    const patches = lightPatchesAt(positionWorld as unknown as Node<'vec3'>, this.field.species(TREE_NAMES[0]).uniforms!);
+    const sunlit = this.shadows.shadeAt(positionWorld.xz).mul(SHADOW_DARKNESS).oneMinus();
+    floor.colorNode = vec4(mul(mul(shaded, patches), sunlit), 1);
+    this.#floor = new Mesh(this.#ownGeometry(new PlaneGeometry(6000, 6000).rotateX(-Math.PI / 2)), floor);
 
     sky.colorSpace = SRGBColorSpace;
     const dome = this.#own(new MeshBasicNodeMaterial({side: BackSide, depthWrite: false, fog: false}));
@@ -197,7 +227,7 @@ export class Forest {
     this.#sky = new Mesh(this.#ownGeometry(new SphereGeometry(1500, 64, 32)), dome);
     this.#sky.renderOrder = -1;
 
-    this.#group.add(plane, this.#sky);
+    this.#group.add(this.#floor, this.#sky);
     // The haze is the sky behind what it hides, read in the direction from the camera, and no lower than
     // the foot of the far hills painted just under the horizon: the floor beyond the wood fades into the
     // hills and their foot, the crowns against the sky into the sky, with no band of a haze of another
@@ -234,26 +264,34 @@ export class Forest {
     return count;
   }
 
-  /** Lays the squares of the trees out around `camera` and moves the sky with it; before the budget's update. */
+  /** Lays the squares of the trees out around `camera` and moves the floor and the sky with it; before the budget's update. */
   follow(camera: Camera): void {
     this.#map.centerX = camera.position.x;
     this.#map.centerY = camera.position.z;
     this.#map.update();
+    this.#floor.position.set(camera.position.x, 0, camera.position.z);
     this.#sky.position.copy(camera.position);
   }
 
   /**
-   * Sways the trees in `wind`, then picks the trees drawn as models for `camera` and uploads what was
-   * planted and written. Called before every frame, after the budget's update, `time` in seconds.
+   * Sways the trees in `wind` and drifts the patches of light over them, held still while `still`, then
+   * picks the trees drawn as models for `camera` and uploads what was planted and written. Called before
+   * every frame, after the budget's update, `time` in seconds.
    */
-  update(camera: PerspectiveCamera, renderer: WebGPURenderer, time: number, wind: Wind): void {
+  update(camera: PerspectiveCamera, renderer: WebGPURenderer, time: number, wind: Wind, still: boolean): void {
     const field = this.field;
     field.setUniform('time', time);
+    field.setUniform('lightPatchesSpeed', still ? 0 : PATCHES_DRIFT);
     field.setUniform('waveAmplitude', wind.treeAmplitude);
     field.setUniform('waveFrequency', wind.frequency);
     field.setUniform('waveSpeed', wind.speed);
     field.setUniform('windDirection', ...WIND_DIRECTION);
     field.update(camera, renderer);
+  }
+
+  /** Draws the shadows of the trees for `camera` where they changed; after the `update()` of every field, before the frame is drawn. */
+  drawShadows(camera: Camera, renderer: WebGPURenderer): void {
+    this.shadows.update(camera, renderer);
   }
 
   /**
@@ -267,13 +305,14 @@ export class Forest {
 
   /**
    * Puts the sun at `elevation` above the horizon and `azimuth` from +x towards +z, both in radians: the
-   * light of the impostors, the models and the ground, and the glow of the sky.
+   * light of the impostors, the models and the ground, the shadows of the trees, and the glow of the sky.
    */
   setSun(elevation: number, azimuth: number): void {
     this.#towardsSun.set(Math.cos(azimuth) * Math.cos(elevation), Math.sin(elevation), Math.sin(azimuth) * Math.cos(elevation));
     this.#sun.value.copy(this.#towardsSun);
     const {x, y, z} = this.#towardsSun;
     this.field.setUniform('impostorSun', x, y, z, 0);
+    this.shadows.setSun(this.#towardsSun);
     // the glow of sky.webp lies towards +x of the dome
     this.#sky.rotation.y = -azimuth;
     this.#skyTurn.value = azimuth;
@@ -304,14 +343,16 @@ export class Forest {
   }
 
   /**
-   * Releases what the forest built: the squares before their tile renderer, the map and the field, so that
-   * no square pending or dissolving reaches a disposed field; the lit materials after the field that draws
-   * them. The sheets, the glb and the textures stay the caller's.
+   * Releases what the forest built: the squares before their tile renderer, the map, the shadows and the
+   * field, so that no square pending or dissolving reaches a disposed field and the shadows let go of the
+   * field before it goes; the lit materials after the field that draws them. The sheets, the glb and the
+   * textures stay the caller's.
    */
   dispose(): void {
     this.#squares.dispose();
     this.#tiles.dispose();
     this.#map.dispose();
+    this.shadows.dispose();
     this.field.dispose();
     this.#group.removeFromParent();
     (this.#scene as Scene & {fogNode: Node | null}).fogNode = null;

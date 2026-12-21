@@ -290,7 +290,9 @@ import {description, title} from './_gale-wood.json';
       let seed = SEED;
       const forest = parts.keep(new Forest(stage.scene, {trees: treeNodes, sheets, ground, sky, budget, seed}));
       forest.setSun(SUN_ELEVATION, SUN_AZIMUTH);
-      const undergrowth = parts.keep(new Undergrowth(stage.scene, {atlas, texture: plants, budget, trees: forest.scatter}));
+      const undergrowth = parts.keep(
+        new Undergrowth(stage.scene, {atlas, texture: plants, budget, trees: forest.scatter, shadows: forest.shadows}),
+      );
       undergrowth.setSun(forest.towardsSun);
       // the trunks near the camera, gathered anew when trees are planted or freed, not when they only dissolve
       const speciesTrunks = new Map(TREE_NAMES.map((name, i) => [name, trunkOf(treeNodes[i]!)]));
@@ -299,7 +301,10 @@ import {description, title} from './_gale-wood.json';
         if (planted.length > 0 || freed.length > 0) trunks.noteChange();
       });
       const folk = parts.keep(
-        new Folk(stage.scene, {atlas: folkFrames, texture: folkTexture}, renderer, stage, {scale: FOLK_SCALE}),
+        new Folk(stage.scene, {atlas: folkFrames, texture: folkTexture}, renderer, stage, {
+          scale: FOLK_SCALE,
+          shadows: forest.shadows,
+        }),
       );
       status.hidden = true;
 
@@ -395,15 +400,18 @@ import {description, title} from './_gale-wood.json';
         // from the map the folk leave cover around the point it looks at
         folk.open = cameras.mapTarget;
         const wind = windAt(settings.wind);
-        // no sway where the visitor asked for less motion
-        if (reduceMotion) wind.treeAmplitude = wind.grassAmplitude = 0;
+        // no sway and no drifting light where the visitor asked for less motion
+        const still = reduceMotion;
+        if (still) wind.treeAmplitude = wind.grassAmplitude = 0;
         forest.follow(view);
         undergrowth.follow(view);
         budget.update(deltaTime);
-        forest.update(view, renderer, now, wind);
-        undergrowth.update(now, wind);
+        forest.update(view, renderer, now, wind, still);
+        undergrowth.update(now, wind, still);
         trunks.update(view.position);
-        folk.update(view, now, trunks);
+        folk.update(view, now, trunks, still);
+        // after every field: the shadows read what the fields planted, freed and wrote
+        forest.drawShadows(view, renderer);
         leaves?.update(view.position, wind, deltaTime, view);
         // two frames at least, so that the maps have handed their squares in: a budget without one counts as settled
         if (!stood && ++frames >= 2 && budget.settled) {

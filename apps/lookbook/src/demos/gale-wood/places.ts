@@ -45,6 +45,9 @@ export function treeScatter(seed: number): Scatter {
  */
 export const LANTERN_BACKGROUND = 0.002;
 
+/** the scale every plant of the undergrowth is given, from the lowest to the highest of its kind */
+export const UNDERGROWTH_SCALE = [0.75, 1.25] as const;
+
 /** The three scatters of what grows under the trees. */
 export interface UndergrowthScatters {
   readonly grass: Scatter;
@@ -59,7 +62,7 @@ export interface UndergrowthScatters {
  */
 export function undergrowthScatters(trees: Scatter): UndergrowthScatters {
   const avoid = {scatter: trees, radius: 0.8};
-  const scale = {range: [0.75, 1.25] as const};
+  const scale = {range: UNDERGROWTH_SCALE};
   return {
     grass: new Scatter({
       seed: UNDERGROWTH_SEED,

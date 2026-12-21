@@ -7,8 +7,11 @@ import {
   Dissolve,
   Emissive,
   FieldSquares,
+  type GroundShadowMap,
   gridBase,
+  groundShade,
   InstancePosition,
+  LightPatches,
   Map2D,
   Map2DTileRenderer,
   type PlantingBudget,
@@ -28,8 +31,8 @@ import {
 import {vec3, vec4} from 'three/tsl';
 import type {Camera, Node, Scene, Texture, Vector3} from 'three/webgpu';
 import {atlasFrame} from '~demos/utils/atlasFrame';
-import {GROW_IN, REPLANT} from './Forest';
-import {FLOWER_FRAMES, GRASS_FRAMES, LANTERN_FRAMES, UNDERGROWTH_SQUARE, undergrowthScatters} from './places';
+import {GROW_IN, PATCHES_DRIFT, REPLANT, SHADOW_DARKNESS} from './Forest';
+import {FLOWER_FRAMES, GRASS_FRAMES, LANTERN_FRAMES, UNDERGROWTH_SCALE, UNDERGROWTH_SQUARE, undergrowthScatters} from './places';
 import {WIND_DIRECTION, type Wind} from './wind';
 import {woodShade} from './woodShade';
 
@@ -45,9 +48,8 @@ const EXTENT = 2;
 /** the undergrowth stands out to about 210 m around the camera, in squares of `UNDERGROWTH_SQUARE`; the haze takes the rest */
 const UNDERGROWTH_AREA = 420;
 
-/** the scale a scatter gives a plant, from the lowest to the highest of its kind (`undergrowthScatters()`) */
-const SCALE_LOW = 0.75;
-const SCALE_SPAN = 0.5;
+/** the scale a scatter gives a plant, from the lowest to the highest of its kind */
+const [SCALE_LOW, SCALE_HIGH] = UNDERGROWTH_SCALE;
 
 /** The kinds of plant, each with the frames its scatter picks and its height in metres from the lowest to the highest scale. */
 const LOOKS = {
@@ -87,26 +89,36 @@ const WoodLight = defineFeature({
   },
 });
 
-// upright on its foot, facing the camera, bent by the wind at its top along the wind of the trees, and
-// growing in and out by dissolving; four rows so that the stem bends
-const PLANT = [
-  InstancePosition,
-  AxisBillboardPlacement,
-  QuadSize,
-  AtlasFrame,
-  TextureColor,
-  WoodLight,
-  wave({weight: 'top', axis: 'wind'}),
-  Dissolve,
-] as const;
+/** four rows, so that the stem bends */
 const BASE = gridBase({columns: 1, rows: 4});
 
-/** a tuft of grass or a flower */
-const PlantSprite = defineSprite({base: BASE, features: PLANT});
-/** a lantern grows as a flower and glows; the bloom of the stage spreads its glow */
-const LanternSprite = defineSprite({base: BASE, features: [...PLANT, Emissive]});
+/**
+ * The kinds of plant under the shadows of `shadows`: upright on its foot, facing the camera, bent by the
+ * wind at its top along the wind of the trees, growing in and out by dissolving, darkened by the shadow at
+ * its foot as the floor is, and under the patches of light that drift over trees and floor.
+ */
+function plantKinds(shadows: GroundShadowMap) {
+  const plant = [
+    InstancePosition,
+    AxisBillboardPlacement,
+    QuadSize,
+    AtlasFrame,
+    TextureColor,
+    WoodLight,
+    wave({weight: 'top', axis: 'wind'}),
+    Dissolve,
+    groundShade(shadows),
+    LightPatches,
+  ] as const;
+  return {
+    /** a tuft of grass or a flower */
+    plant: defineSprite({base: BASE, features: plant}),
+    /** a lantern grows as a flower and glows; the bloom of the stage spreads its glow */
+    lantern: defineSprite({base: BASE, features: [...plant, Emissive]}),
+  };
+}
 
-type PlantApi = SpriteKindApiOf<typeof PlantSprite>;
+type PlantApi = SpriteKindApiOf<ReturnType<typeof plantKinds>['plant']>;
 
 /** One kind of plant: its field, the squares that plant it and the tile renderer the map lays them out with. */
 interface Layer {
@@ -124,6 +136,8 @@ export interface UndergrowthOptions {
   readonly budget: PlantingBudget;
   /** the scatter of the trees, which the plants grow under, around and away from */
   readonly trees: Scatter;
+  /** the shadows of the trees, which darken every plant at its foot */
+  readonly shadows: GroundShadowMap;
 }
 
 /**
@@ -131,14 +145,22 @@ export interface UndergrowthOptions {
  * `SpriteField` each, planted endlessly around the camera through one `Map2D` of three `FieldSquares`
  * under the page's budget, each from a `Scatter` of its own that follows the trees'. They grow in by
  * dissolving, are bent by the same wind along the same direction as the trees, so one gust front runs
- * through trees and grass alike, and are replanted with the trees.
+ * through trees and grass alike, lie in the shadows of the trees and under their patches of light, and are
+ * replanted with the trees.
  */
 export class Undergrowth {
   readonly #map = new Map2D();
   readonly #layers: Record<Kind, Layer>;
   readonly #counts = {grass: 0, flowers: 0, lanterns: 0};
 
-  constructor(scene: Scene, {atlas, texture, budget, trees}: UndergrowthOptions) {
+  constructor(scene: Scene, {atlas, texture, budget, trees, shadows}: UndergrowthOptions) {
+    // every frame of every kind looked up first, so a missing one names itself before anything is built
+    const frameOf = new Map(
+      Object.values(LOOKS).flatMap(({frames}) =>
+        Object.keys(frames).map((name): [string, TextureAtlasFrame] => [name, atlasFrame(atlas, 'Undergrowth', name)]),
+      ),
+    );
+    const kinds = plantKinds(shadows);
     const scatters = undergrowthScatters(trees);
     this.#map.tileWidth = this.#map.tileHeight = UNDERGROWTH_SQUARE;
     this.#map.visibilitor = new RectangularVisibilityArea(UNDERGROWTH_AREA, UNDERGROWTH_AREA);
@@ -148,11 +170,7 @@ export class Undergrowth {
       sprite: SpriteKind<Api>,
       more?: (plant: SpriteFieldHandle<Api>) => void,
     ): Layer => {
-      const {frames, low, high} = LOOKS[kind];
-      // every frame of the kind looked up once, so a missing one names itself before anything is planted
-      const frameOf = new Map<string, TextureAtlasFrame>(
-        Object.keys(frames).map((name) => [name, atlasFrame(atlas, 'Undergrowth', name)]),
-      );
+      const {low, high} = LOOKS[kind];
       const field = new SpriteField(sprite, {
         chunkSize: UNDERGROWTH_SQUARE,
         extent: EXTENT,
@@ -161,6 +179,7 @@ export class Undergrowth {
         baseArgs: ON_FOOT,
       });
       field.setUniform('dissolveScale', DISSOLVE_CELLS);
+      field.setUniform('groundShadeDarkness', SHADOW_DARKNESS);
       scene.add(field);
       const squares = new FieldSquares(
         field,
@@ -172,7 +191,7 @@ export class Undergrowth {
             const frame = frameOf.get(species)!;
             // the quad stands for the untrimmed frame, so it takes the shape of sourceSize
             const {w, h} = frame.data?.sourceSize ?? {w: frame.coords.width, h: frame.coords.height};
-            const height = low + ((high - low) * (scale - SCALE_LOW)) / SCALE_SPAN;
+            const height = low + ((high - low) * (scale - SCALE_LOW)) / (SCALE_HIGH - SCALE_LOW);
             plant.setFrame(frame);
             plant.setSize((height * w) / h, height);
             more?.(plant);
@@ -186,9 +205,9 @@ export class Undergrowth {
       return {field, squares, tiles};
     };
     this.#layers = {
-      grass: layer('grass', PlantSprite),
-      flowers: layer('flowers', PlantSprite),
-      lanterns: layer('lanterns', LanternSprite, (lantern) => lantern.setEmission(...LANTERN_GLOW)),
+      grass: layer('grass', kinds.plant),
+      flowers: layer('flowers', kinds.plant),
+      lanterns: layer('lanterns', kinds.lantern, (lantern) => lantern.setEmission(...LANTERN_GLOW)),
     };
   }
 
@@ -204,10 +223,15 @@ export class Undergrowth {
     this.#map.update();
   }
 
-  /** Sways the plants in `wind` and uploads what was planted and written. Called before every frame, after the budget's update, `time` in seconds. */
-  update(time: number, wind: Wind): void {
+  /**
+   * Sways the plants in `wind`, drifts the patches of light over them, held still while `still`, and
+   * uploads what was planted and written. Called before every frame, after the budget's update, `time` in
+   * seconds.
+   */
+  update(time: number, wind: Wind, still: boolean): void {
     for (const {field} of Object.values(this.#layers)) {
       field.setUniform('time', time);
+      field.setUniform('lightPatchesSpeed', still ? 0 : PATCHES_DRIFT);
       field.setUniform('waveAmplitude', wind.grassAmplitude);
       field.setUniform('waveFrequency', wind.frequency);
       field.setUniform('waveSpeed', wind.speed);

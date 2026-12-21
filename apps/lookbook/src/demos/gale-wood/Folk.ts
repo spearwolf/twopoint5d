@@ -9,7 +9,10 @@ import {
   Flash,
   Flip,
   FrameBasedAnimations,
+  type GroundShadowMap,
+  groundShade,
   InstancePosition,
+  LightPatches,
   PickRegistry,
   type PickScreenPoint,
   type PickStage,
@@ -39,18 +42,37 @@ import {
 } from 'three/webgpu';
 import {dFdx, dFdy, float, length, log2, max, positionView, uniform} from 'three/tsl';
 import {atlasFrame} from '~demos/utils/atlasFrame';
+import {PATCHES_DRIFT, SHADOW_DARKNESS} from './Forest';
 import {FolkSchedule, type FolkTree} from './folkSchedule';
+import {WIND_DIRECTION} from './wind';
 
 /**
- * A folk: upright on its ground point, turned to the camera, its frames out of the animsMap, mirrored
- * when it peeks out to the left, flashing and dissolving when found. Its light is baked into the
- * frames, so it is drawn unlit.
+ * The kind of a folk under the shadows of `shadows`: upright on its ground point, turned to the camera,
+ * its frames out of the animsMap, mirrored when it peeks out to the left, flashing and dissolving when
+ * found. Its light is baked into the frames, so it is drawn unlit — but darkened by the shadow at its foot
+ * and under the patches of light, as the grass around it is, so that it does not stand bright on a dark
+ * floor.
  */
-const FolkSprite = defineSprite({
-  base: QuadBase,
-  features: [InstancePosition, AxisBillboardPlacement, QuadSize, Anchor, AnimatedFrames, TextureColor, Flip, Flash, Dissolve],
-});
-type FolkHandle = SpriteOf<typeof FolkSprite>;
+function folkSpriteOf(shadows: GroundShadowMap) {
+  return defineSprite({
+    base: QuadBase,
+    features: [
+      InstancePosition,
+      AxisBillboardPlacement,
+      QuadSize,
+      Anchor,
+      AnimatedFrames,
+      TextureColor,
+      Flip,
+      Flash,
+      Dissolve,
+      groundShade(shadows),
+      LightPatches,
+    ],
+  });
+}
+type FolkSprite = ReturnType<typeof folkSpriteOf>;
+type FolkHandle = SpriteOf<FolkSprite>;
 
 /** pixels of a frame per metre (`## gale-wood` in `assets-src/README.md`) */
 const PIXELS_PER_METRE = 349;
@@ -121,6 +143,8 @@ type Pose = 'hide' | 'out' | 'blink' | 'in' | 'found' | 'stand' | 'wink';
 export interface FolkOptions {
   /** the size of the folk against the size their frames are painted for; 1 by default */
   scale?: number;
+  /** the shadows of the trees, which darken a folk at its foot */
+  shadows: GroundShadowMap;
 }
 
 export interface FolkAssets {
@@ -186,15 +210,16 @@ export interface FolkForest {
  *
  * The folk are picked through a `PickRegistry` with a `SpritePicker`, pixel for pixel what the screen
  * shows; the trunks of the near trees are its occluders, as prisms of their outlines that are never
- * drawn — a model of a `FeatureMeshes` is no raycast target —, so a folk wholly behind a trunk is not
- * taken through it. A prism and not a cylinder: the silhouette of these trunks reaches up to twice as
- * far out as their mean radius on one side, and a cylinder would let a click through the bark beyond it.
+ * drawn — a model of the trees' `ImpostorField` is no raycast target —, so a folk wholly behind a trunk
+ * is not taken through it. A prism and not a cylinder: the silhouette of these trunks reaches up to
+ * twice as far out as their mean radius on one side, and a cylinder would let a click through the bark
+ * beyond it.
  */
 export class Folk {
   readonly schedule = new FolkSchedule<FolkPlace>({seed: SEED, peekLength: PEEK_LENGTH});
   /** the point the map looks at, where the folk stand out of cover; none while they hide */
   open: {readonly x: number; readonly z: number} | undefined;
-  readonly #sprites: FeatureSpritesOf<typeof FolkSprite>;
+  readonly #sprites: FeatureSpritesOf<FolkSprite>;
   readonly #handles: FolkHandle[];
   readonly #anchors: Object3D[];
   readonly #poses: Pose[];
@@ -250,7 +275,7 @@ export class Folk {
     {atlas, texture}: FolkAssets,
     renderer: WebGPURenderer,
     stage: PickStage,
-    {scale = 1}: FolkOptions = {},
+    {scale = 1, shadows}: FolkOptions,
   ) {
     const peek = Array.from({length: 8}, (_, i) => `peek-0${i}`);
     for (const name of [...peek, 'blink-00', 'blink-01', 'blink-02', 'blink-03', 'hide-00']) atlasFrame(atlas, 'Folk', name);
@@ -282,7 +307,7 @@ export class Folk {
     this.#coverWidth = (COVER_LINE - BODY_LEFT) * this.#width + this.#inset;
 
     const count = this.schedule.folk.length;
-    this.#sprites = new FeatureSprites(FolkSprite, {
+    this.#sprites = new FeatureSprites(folkSpriteOf(shadows), {
       capacity: count,
       textures: {colorMap: texture, animsMap: this.#animsMap},
       uniforms: {time: 0},
@@ -290,6 +315,7 @@ export class Folk {
     });
     this.#sprites.setUniform('dissolveScale', DISSOLVE_CELLS);
     this.#sprites.setUniform('dissolveEdgeColor', ...DISSOLVE_EDGE_COLOR);
+    this.#sprites.setUniform('groundShadeDarkness', SHADOW_DARKNESS);
     this.#handles = Array.from({length: count}, () => {
       const sprite = this.#sprites.createSprite()!;
       sprite.setSize(this.#width, this.#height);
@@ -331,10 +357,10 @@ export class Folk {
 
   /**
    * Moves the folk on to `time`, in seconds, as seen through `camera`, behind the trunks of `forest`,
-   * dissolved with their trees as the forest grows in and out. Called before every frame, after the
-   * trunks were gathered.
+   * dissolved with their trees as the forest grows in and out, under the patches of light, which stand
+   * still while `still`. Called before every frame, after the trunks were gathered.
    */
-  update(camera: Camera, time: number, forest: FolkForest): void {
+  update(camera: Camera, time: number, forest: FolkForest, still: boolean): void {
     this.#time = time;
     if (forest.trunksVersion !== this.#trunksVersion) {
       this.#trunksVersion = forest.trunksVersion;
@@ -425,6 +451,8 @@ export class Folk {
       sprite.dissolve = Math.max(dissolve, tree.dissolve);
     }
     this.#sprites.setUniform('time', time);
+    this.#sprites.setUniform('windDirection', ...WIND_DIRECTION);
+    this.#sprites.setUniform('lightPatchesSpeed', still ? 0 : PATCHES_DRIFT);
     this.#sprites.update();
   }
 
@@ -564,8 +592,8 @@ export class Folk {
   }
 
   /**
-   * Moves the prisms onto `trunks`, one per band of each, after a hand-over or a planting. Every outline
-   * has the same corners, so a prism once built serves every band after.
+   * Moves the prisms onto `trunks`, one per band of each, after the trunks were gathered anew. Every
+   * outline has the same corners, so a prism once built serves every band after.
    */
   #follow(trunks: readonly FolkTrunk[]): void {
     const proxies = this.#proxies.children as Mesh[];
