@@ -84,11 +84,11 @@ import {description, title} from './_hacker-wood.json';
   import {Bursts} from '~demos/hacker-wood/Bursts';
   import {Figure} from '~demos/hacker-wood/Figure';
   import {Floor} from '~demos/hacker-wood/Floor';
-  import {freeSpotInView, woodScatter} from '~demos/hacker-wood/freeSpot';
+  import {freeSpotInView, ROOM, woodScatter} from '~demos/hacker-wood/freeSpot';
   import {GlitchAway} from '~demos/hacker-wood/glitchAway';
   import {HackerCamera} from '~demos/hacker-wood/HackerCamera';
   import {HAZE, HAZE_FACTOR} from '~demos/hacker-wood/hackerShade';
-  import {type Tree, Wood} from '~demos/hacker-wood/Wood';
+  import {type Species, type Tree, Wood} from '~demos/hacker-wood/Wood';
   import assetsUrl from '~demos/utils/assetsUrl';
   import {onDemoInit} from '~demos/utils/demoInit';
   import {DemoParts} from '~demos/utils/demoParts';
@@ -196,15 +196,15 @@ import {description, title} from './_hacker-wood.json';
       const spots = woodScatter();
       const raycaster = new Raycaster();
       const pointer = new Vector2();
-      // the seconds of the last frame, the clock a click starts its run by
-      let frameNow = 0;
+      // the seconds of the last frame, the clock a click starts its run by; none before the first frame
+      let frameNow = Number.NaN;
       const listeners = new AbortController();
       parts.onDispose(() => listeners.abort());
       canvas.addEventListener(
         'click',
         (event) => {
           const view = stage.camera;
-          if (hackerCamera.isDrag(event) || view === undefined) return;
+          if (hackerCamera.isDrag(event) || view === undefined || Number.isNaN(frameNow)) return;
           const {left, top, width, height} = canvas.getBoundingClientRect();
           pointer.set(((event.clientX - left) / width) * 2 - 1, -((event.clientY - top) / height) * 2 + 1);
           raycaster.setFromCamera(pointer, view);
@@ -216,7 +216,7 @@ import {description, title} from './_hacker-wood.json';
       const placeFor = (tree: Tree) => {
         const view = stage.camera;
         return view instanceof PerspectiveCamera
-          ? freeSpotInView({scatter: spots, field: wood, camera: view, from: tree})
+          ? freeSpotInView({scatter: spots, field: wood, camera: view, from: tree, room: ROOM[tree.species as Species]})
           : undefined;
       };
 
