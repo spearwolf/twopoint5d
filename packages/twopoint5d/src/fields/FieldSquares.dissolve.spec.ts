@@ -621,7 +621,7 @@ describe('FieldSquares growing in and replanting', () => {
       [
         () => squares.replant(shiftedOf, undefined as never),
         TypeError,
-        `${REPLANT}: options must be an object {seconds, from?}, got undefined`,
+        `${REPLANT}: options must be an object {seconds, from?, reach?}, got undefined`,
       ],
       [
         () => squares.replant(shiftedOf, {seconds: 1, from: 1 as never}),

@@ -38,7 +38,7 @@ variants:
   - name: Grown in
     description: "`growIn` seconds on a kind with `Dissolve`: each new object starts at `dissolve` 1 and runs down to 0, so the squares at the rim dissolve in instead of popping up."
   - name: Replanted
-    description: "`replant(places, {seconds, from?})` swaps the places — a new seed, another scatter —: the old objects dissolve out from a point outwards, each square is planted anew as its last object goes and dissolves in."
+    description: "`replant(places, {seconds, from?, reach?})` swaps the places — a new seed, another scatter —: the old objects dissolve out from a point outwards, each square is planted anew as its last object goes and dissolves in."
 ---
 
 A field that grows around the camera and frees what lies behind: `FieldSquares` plants the squares a
@@ -65,4 +65,5 @@ budget.
 
 A queue of the squares around the camera, sorted nearest first, a deadline of your own against
 `performance.now()` that spreads their planting over frames, a list of handles per square to free
-the square when it falls behind, and a list of the objects dissolving in or out, advanced every frame, and a flag of your own for when the field stands.
+the square when it falls behind, a list of the objects dissolving in or out, advanced every frame, and
+a flag of your own for when the field stands.

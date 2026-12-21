@@ -353,9 +353,10 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
    *
    * @throws an `Error` once disposed; a `TypeError` for `places` the constructor refuses, for a
    *   function handed to a factory built from `{scatter}`, and for options that are no object or a
-   *   `from` that is none; a `RangeError` for `seconds` that are no finite number of 0 or more and a
-   *   `from.x` or `from.z` that is not finite. Nothing changes then. What `onFree` throws while squares
-   *   are freed at once, once every one is freed; several as an `AggregateError`
+   *   `from` that is none; a `RangeError` for `seconds` that are no finite number of 0 or more, a
+   *   `from.x` or `from.z` that is not finite and a `reach` that is no finite number above 0. Nothing
+   *   changes then. What `onFree` throws while squares are freed at once, once every one is freed;
+   *   several as an `AggregateError`
    */
   replant(places: FieldSquaresPlaces<Field>, options: FieldSquaresReplantOptions): void {
     if (this.#disposed) throw new Error(`${REPLANT}: the squares are disposed`);
@@ -366,7 +367,7 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
       );
     }
     if (!isRecord(options as unknown)) {
-      throw new TypeError(`${REPLANT}: options must be an object {seconds, from?}, got ${describeValue(options)}`);
+      throw new TypeError(`${REPLANT}: options must be an object {seconds, from?, reach?}, got ${describeValue(options)}`);
     }
     const seconds = assertFiniteAtLeast(options.seconds, REPLANT, 'seconds', 0);
     const reach = options.reach === undefined ? undefined : assertPositiveFinite(options.reach, REPLANT, 'reach');
