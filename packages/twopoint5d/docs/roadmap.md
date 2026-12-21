@@ -49,7 +49,7 @@ The order holds the dependencies: no demo waits on a part that is not built
 **6 — The agent package**
 
 - [ ] **Skill, catalog, capability map** for all of the above (`sprite-fields.md` §7, phase G;
-  `natural-scatter.md` §9)
+  `natural-scatter.md` §9) — the skill rows of step 3 are in; the rest follows its steps
 
 ## Optional, the maintainer's call
 

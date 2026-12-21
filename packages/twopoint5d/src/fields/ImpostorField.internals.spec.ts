@@ -83,6 +83,9 @@ describe('ImpostorFieldSpecies#uniforms', () => {
     expect(birch['dissolveScale']!.value).toBe(3);
     field.setUniform('dissolveScale', 9, {form: 'model'});
     expect(oak['dissolveScale']!.value).toBe(5);
+    field.setUniform('dissolveScale', 4, {form: 'sprite'});
+    expect(oak['dissolveScale']!.value).toBe(4);
+    expect(birch['dissolveScale']!.value).toBe(4);
     field.dispose();
     expect(field.species('oak').uniforms).toBeUndefined();
   });

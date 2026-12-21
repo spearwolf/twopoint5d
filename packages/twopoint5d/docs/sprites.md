@@ -1607,16 +1607,15 @@ export function frame(seconds: number) {
   patch. A pass's colour stage (`ShadowMask`, `Darken`) runs after it and has the last word. It leaves the
   emission slots alone: `Emissive` gives off the darkened colour, an `EmissiveMap` glow does not dim.
 - `lightPatchesAt(position, uniforms)` answers the factor to multiply by, not an amount to mix by:
-  `lit · lightPatchesAt(positionWorld, sprites.uniforms)`. `uniforms` is a record of nodes by name, the
+  `lit · lightPatchesAt(positionWorld, meadow.uniforms!)`. `uniforms` is a record of nodes by name, the
   `uniforms` of sprites or meshes with `LightPatches` — a later `setUniform()` reaches the material — or
   `uniform()` nodes of your own under `lightPatchesScale`, `lightPatchesShade`, `lightPatchesSpeed`,
   `windDirection` and `time` for a scene without any feature. A `SpriteField` answers its record as
-  `sprites.uniforms` from construction on, an `ImpostorField` per species as
+  `meadow.uniforms` from construction on, an `ImpostorField` per species as
   `field.species('oak').uniforms`, the nodes of its impostors: `lightPatchesAt(positionWorld,
   field.species('oak').uniforms!)` follows every `field.setUniform()`, even before the first plant.
-  `lightPatchesAt()` throws a `TypeError`
-  for a `position` that is no node, for `uniforms` that are no object (the `undefined` of a disposed
-  holder too) and for the first name that holds no node.
+  `lightPatchesAt()` throws a `TypeError` for a `position` that is no node, for `uniforms` that are no
+  object (the `undefined` of a disposed holder too) and for the first name that holds no node.
 - The values are not checked: a `lightPatchesShade` above 1 brightens, a negative `lightPatchesSpeed`
   drifts against the wind, a `lightPatchesScale` of 0 or less is floored and draws the finest grain
   instead of `NaN`.
@@ -3672,7 +3671,7 @@ renderer.setAnimationLoop((now) => {
   `bindUniform()` writes in the local space of the field, where the chunks lie.
 - **`uniforms`**, read only: the record of uniform nodes of the field's sprites, the very nodes
   `setUniform()` writes — there from construction, before the first plant, so a ground that reads them
-  (`lightPatchesAt(positionWorld, sprites.uniforms!)`) follows every `setUniform()`; `undefined` once
+  (`lightPatchesAt(positionWorld, meadow.uniforms!)`) follows every `setUniform()`; `undefined` once
   disposed.
 - **`chunks`**, read only: the `FeatureSprites` of the field now, for a `SpritePicker`. A pick answers
   a sprite of a chunk, not its handle. `forEachWithin(sprite.x, sprite.z, radius, …)` with a small
@@ -4880,10 +4879,11 @@ grassSprites.setUniform('groundShadeDarkness', 0.6);
   disposed: every map at once. A plant, a free, a move or a change of `visible` in a field: every map that
   sees the object's shadow, at once — the old place and the new one for a move. A written attribute, a
   dissolve, a running glitch: the near map at once, the middle and far maps at most four times a
-  second, and the last step within 250 ms though nothing is written after it. A sun at or below the horizon casts
-  nothing — every map is drawn once, empty, and nothing a field or a mesh does draws until the sun is up again. A still
-  frame draws nothing and leaves the renderer untouched; a frame that draws draws far, middle, near and
-  hands the renderer back with the target and the clear colour and alpha it had.
+  second, and the last step within 250 ms though nothing is written after it. A sun at or below the
+  horizon casts nothing — every map is drawn once, empty, and nothing a field or a mesh does draws until
+  the sun is up again. A still frame draws nothing and leaves the renderer untouched; a frame that draws
+  draws far, middle, near and hands the renderer back with the target and the clear colour and alpha it
+  had.
 - **The cost of a write.** A write to an object makes the map compare every object of its species with
   its copy, slot by slot, in the field's next `update()`: nothing for a dissolve over a few hundred trees,
   worth knowing for a species of many thousands written in every frame.

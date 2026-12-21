@@ -39,13 +39,13 @@ export function patchLight(position: Node<'vec3'>, read: <T extends string>(name
 /**
  * The light factor of the patches of `LightPatches` at a world position, in `[lightPatchesShade, 1]`
  * (1 in the light): multiply a plain material's lit colour by it to darken it as the feature darkens
- * a sprite or model — `material.colorNode = lit.mul(lightPatchesAt(positionWorld, sprites.uniforms!))`,
+ * a sprite or model — `material.colorNode = lit.mul(lightPatchesAt(positionWorld, field.uniforms!))`,
  * `positionWorld` from `three/tsl`. The height of the position is not read.
  *
  * `uniforms` holds the nodes `lightPatchesScale`, `lightPatchesShade`, `lightPatchesSpeed`,
  * `windDirection` and `time` — the `uniforms` of sprites or meshes with `LightPatches`, so that a
  * later `setUniform()` reaches the material, or `uniform()` nodes of one's own. For a ground beside a
- * field hand in `sprites.uniforms` of a `SpriteField` or `field.species('oak').uniforms` of an
+ * field hand in `uniforms` of a `SpriteField` or `field.species('oak').uniforms` of an
  * `ImpostorField`: they follow every `field.setUniform()`.
  *
  * @throws a `TypeError` for a position that is no node, uniforms that are no object (`undefined` after

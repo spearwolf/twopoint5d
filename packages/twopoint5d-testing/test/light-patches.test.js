@@ -267,8 +267,8 @@ describe('light patches — a sprite, a model and a plain plane darken alike', f
   });
 
   it('draws the same patches on every browser and backend', async function () {
-    // The grey of the plain plane, rows counted from the top of the picture, at fixed pixels under the default uniforms: shade, light and the
-    // blends between. The integer hash has no browser or GPU of its own, so one table holds for all;
+    // The grey of the plain plane at fixed pixels (rows counted from the top of the picture) under the
+    // default uniforms: shade, light and the blends between. The integer hash has no browser or GPU of its own, so one table holds for all;
     // each channel is held to ±1.
     /** @type {[number, number, number][]} */
     const pinned = [

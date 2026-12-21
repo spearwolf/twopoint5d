@@ -45,7 +45,7 @@ const BAND_BIAS = 0.001;
 const STEP_WRAP = 4096;
 
 // spreads a hash in [0, 1) over a range the next hash tells apart
-const SEED_SPREAD = 1024;
+const SEED_SPREAD = 65536;
 
 // the look of the colour stage, each term scaled by the glitch: the flicker scales the colour by up to
 // ±0.3 at glitch 1; 4 scanlines a band, the upper quarter of each darkened by up to 0.4; the band tinted
@@ -82,7 +82,7 @@ export function glitchRight(): Node<'vec3'> {
  * B        = max(floor(glitchBands), 1)
  * u        = clamp((height − foot) / max(glitchHeight, 1e-6), 0, 1) · B
  * band     = min(floor(u + 0.001), B − 1)
- * stepSeed = cellHash(mod(floor(time · glitchRate), 4096), positionHash(instancePosition) · 1024, 0) · 1024
+ * stepSeed = cellHash(mod(floor(time · glitchRate), 4096), positionHash(instancePosition) · 65536, 0) · 1024
  * ```
  * @internal
  */
