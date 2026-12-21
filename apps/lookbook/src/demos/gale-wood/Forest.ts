@@ -17,10 +17,12 @@ import {
 } from '@spearwolf/twopoint5d';
 import {
   cameraWorldMatrix,
+  color,
   cos,
   equirectUV,
   float,
   fog,
+  mix,
   mul,
   normalize,
   normalWorld,
@@ -29,6 +31,7 @@ import {
   positionWorld,
   rangeFogFactor,
   sin,
+  smoothstep,
   texture,
   uniform,
   vec3,
@@ -94,6 +97,8 @@ const HAZE_NEAR = 80;
 const HAZE_FAR = 700;
 /** the foot of the far hills in `sky.webp`, 1.5° under the horizon, as the height of a unit direction */
 const HILLS_FOOT = -0.026;
+/** the haze under the foot of the far hills turns to `HAZE` over this much of the height of a unit direction, about 1° */
+const HILLS_FADE = 0.018;
 
 /** metres of forest floor per tile of `ground.webp` */
 const GROUND_TILE = 6;
@@ -235,13 +240,16 @@ export class Forest {
     this.#sky.renderOrder = -1;
 
     this.#group.add(this.#floor, this.#sky);
-    // The haze is the sky behind what it hides, read in the direction from the camera, and no lower than
-    // the foot of the far hills painted just under the horizon: the floor beyond the wood fades into the
-    // hills and their foot, the crowns against the sky into the sky, with no band of a haze of another
-    // colour between the end of the floor and the painted horizon. The direction is turned into the space
-    // of the dome.
+    // The haze is the sky behind what it hides, read in the direction from the camera: the floor beyond the
+    // wood fades into the far hills painted just under the horizon, the crowns against the sky into the
+    // sky, with no band of a haze of another colour between the end of the floor and the painted horizon.
+    // Under the foot of the hills the painting ends, and what an eye above the crowns sees of the far
+    // floor lies there: it fades into the even blue of the haze over `HILLS_FADE`, where the row of the
+    // foot alone would stretch the hills and the gaps between them into dark and pale streaks. The
+    // direction is turned into the space of the dome.
     const view = normalize(cameraWorldMatrix.mul(vec4(positionView, 0)).xyz);
     const towards = normalize(vec3(view.x, view.y.max(HILLS_FOOT), view.z));
+    const underHills = smoothstep(0, 1, view.y.sub(HILLS_FOOT).div(-HILLS_FADE));
     const cosTurn = cos(this.#skyTurn);
     const sinTurn = sin(this.#skyTurn);
     const inDome = vec3(
@@ -249,7 +257,7 @@ export class Forest {
       towards.y,
       towards.z.mul(cosTurn).sub(towards.x.mul(sinTurn)),
     );
-    const skyBehind = texture(sky, equirectUV(inDome)).level(float(0)).rgb;
+    const skyBehind = mix(texture(sky, equirectUV(inDome)).level(float(0)).rgb, color(HAZE), underHills);
     // three's typings know no fogNode on a scene, which the WebGPU renderer draws with in place of scene.fog
     (scene as Scene & {fogNode: Node | null}).fogNode = fog(skyBehind, rangeFogFactor(HAZE_NEAR, HAZE_FAR));
   }
