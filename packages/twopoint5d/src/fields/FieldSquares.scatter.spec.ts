@@ -269,4 +269,18 @@ describe('FieldSquares with a Scatter', () => {
     );
     field.dispose();
   });
+
+  test('settled stays false while a Scatter job runs', () => {
+    const field = makeField();
+    const budget = new PlantingBudget(1);
+    const squares = new FieldSquares(field, {scatter: makeScatter()}, {budget});
+    squares.createTile(tile(0, 0));
+    budget.update(1 / 60);
+    expect(field.chunks).toHaveLength(0);
+    expect(budget.settled).toBe(false);
+    for (let frames = 0; field.chunks.length === 0 && frames < 1000; frames++) budget.update(1 / 60);
+    expect(field.chunks).toHaveLength(1);
+    expect(budget.settled).toBe(true);
+    field.dispose();
+  });
 });

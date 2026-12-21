@@ -134,4 +134,44 @@ describe('PlantingBudget', () => {
     expect(error.message).toBe('PlantingBudget#update(): more than one step of the frame failed');
     field.dispose();
   });
+
+  test('ms can be set between frames and refuses what the constructor refuses', () => {
+    const field = new SpriteField(Kind, {chunkSize: 10, extent: 1});
+    const budget = new PlantingBudget(3);
+    const squares = new FieldSquares(
+      field,
+      (col) => {
+        clock += 2;
+        return [{x: 10 * col + 5, y: 0, z: 5}];
+      },
+      {budget},
+    );
+    for (let col = 0; col < 20; col++) squares.createTile(new Map2DTileCoords(col, 0, new AABB2(10 * col, 0, 10, 10)));
+
+    budget.ms = 7;
+    expect(budget.ms).toBe(7);
+    const start = clock;
+    budget.update(1 / 60);
+    expect(clock - start).toBeGreaterThan(3 + 2);
+    expect(clock - start).toBeLessThanOrEqual(7 + 2);
+
+    for (const [ms, shown] of [
+      [0, '0'],
+      [-1, '-1'],
+      [Number.NaN, 'NaN'],
+      [Number.POSITIVE_INFINITY, 'Infinity'],
+    ] as const) {
+      const error = errorOf(() => {
+        budget.ms = ms;
+      });
+      expect(error).toBeInstanceOf(RangeError);
+      expect(error.message).toBe(`PlantingBudget#ms: ms must be a finite number above 0, got ${shown}`);
+      expect(budget.ms).toBe(7);
+    }
+    field.dispose();
+  });
+
+  test('settled is true without factories', () => {
+    expect(new PlantingBudget().settled).toBe(true);
+  });
 });

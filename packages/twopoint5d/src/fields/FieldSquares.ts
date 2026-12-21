@@ -5,6 +5,7 @@ import type {ScatterJob} from '../scatter/ScatterJob.js';
 import {Dissolve} from '../sprites/features/Dissolve.js';
 import {assertFinite} from '../utils/assertFinite.js';
 import {assertFiniteAtLeast} from '../utils/assertFiniteAtLeast.js';
+import {assertPositiveFinite} from '../utils/assertPositiveFinite.js';
 import {describeThreeValue} from '../utils/describeThreeValue.js';
 import {describeValue} from '../utils/describeValue.js';
 import {isRecord} from '../utils/isRecord.js';
@@ -82,6 +83,12 @@ export interface FieldSquaresReplantOptions {
    * view under `CameraBasedVisibility`, which sets the focus to the camera.
    */
   readonly from?: {readonly x: number; readonly z: number};
+  /**
+   * The distance on the ground from {@link from} at which an object waits the whole delay: the
+   * delay is `seconds / 2 · min(1, d / reach)`, so objects of fields of different extent stagger
+   * alike. Without it, the farthest object of the squares held is the reach.
+   */
+  readonly reach?: number;
 }
 
 // what the factory reads and writes of a handle and a place, whatever the field; `dissolve` only
@@ -276,6 +283,7 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
     this.#work = {
       advance: (seconds, errors) => this.#advance(seconds, errors),
       plant: (deadline, errors) => this.#plant(deadline, errors),
+      settled: () => this.#pending === 0 && this.#runs.length === 0,
     };
     PlantingBudgetInternals.join(this.budget, this.#work);
   }
@@ -333,8 +341,8 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
   /**
    * Swaps the places of the squares for `places`, which take the forms of the constructor's. Each
    * object dissolves from the `dissolve` it holds to 1 over `seconds / 2`, starting after
-   * `seconds / 2 · d / dMax` — `d` its distance on the ground from `from`, by default the point of
-   * {@link setFocus} or the middle of the squares held, `dMax` the farthest —, so the old field
+   * `seconds / 2 · min(1, d / reach)` — `d` its distance on the ground from `from`, by default the point
+   * of {@link setFocus} or the middle of the squares held, `reach` by default the farthest object —, so the old field
    * dissolves out from that point. A square whose last object is gone is freed, `onFree` first, and
    * planted anew from `places` by the budget, dissolving in over `growIn`, else over `seconds / 2`.
    * Squares not planted yet, a started `Scatter` job and squares whose places failed are planted from
@@ -361,6 +369,7 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
       throw new TypeError(`${REPLANT}: options must be an object {seconds, from?}, got ${describeValue(options)}`);
     }
     const seconds = assertFiniteAtLeast(options.seconds, REPLANT, 'seconds', 0);
+    const reach = options.reach === undefined ? undefined : assertPositiveFinite(options.reach, REPLANT, 'reach');
     let fromX: number;
     let fromZ: number;
     const from: unknown = options.from;
@@ -389,7 +398,7 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
     runs.length = kept;
 
     let farthest = 0;
-    if (!atOnce) {
+    if (!atOnce && reach === undefined) {
       for (const square of this.#squares) {
         if (square.state !== 'planted') continue;
         for (const {alive, x, z} of square.handles) if (alive) farthest = Math.max(farthest, Math.hypot(x - fromX, z - fromZ));
@@ -405,7 +414,7 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
         for (const handle of square.handles) {
           if (!handle.alive) continue;
           const d = Math.hypot(handle.x - fromX, handle.z - fromZ);
-          const delay = farthest === 0 ? 0 : (half * d) / farthest;
+          const delay = reach !== undefined ? half * Math.min(1, d / reach) : farthest === 0 ? 0 : (half * d) / farthest;
           runs.push({handle, square, from: handle.dissolve, to: 1, delay, duration: half, elapsed: 0});
           square.running++;
         }

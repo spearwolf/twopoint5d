@@ -877,4 +877,49 @@ describe('FieldSquares', () => {
     expect(inited).toEqual([2.5 + 250, 2.5 + 750, 7.5 + 750]);
     field.dispose();
   });
+
+  test('settled is false while a square waits for its plant and true once all are planted', () => {
+    const field = makeField();
+    const budget = new PlantingBudget(3);
+    const squares = new FieldSquares(field, placesOf, {budget});
+    squares.createTile(tile(0, 0));
+    squares.createTile(tile(1, 0));
+    expect(budget.settled).toBe(false);
+    budget.update(1 / 60);
+    expect(budget.settled).toBe(false);
+    settle(budget);
+    expect(budget.settled).toBe(true);
+    squares.createTile(tile(2, 0));
+    expect(budget.settled).toBe(false);
+    settle(budget);
+    expect(budget.settled).toBe(true);
+    field.dispose();
+  });
+
+  test('a square whose places failed leaves the budget settled', () => {
+    const field = makeField();
+    const budget = new PlantingBudget(3);
+    const squares = new FieldSquares(
+      field,
+      () => {
+        throw new Error('boom');
+      },
+      {budget},
+    );
+    squares.createTile(tile(0, 0));
+    expect(() => budget.update(1 / 60)).toThrow('boom');
+    expect(budget.settled).toBe(true);
+    field.dispose();
+  });
+
+  test('a disposed factory leaves the budget settled', () => {
+    const field = makeField();
+    const budget = new PlantingBudget(3);
+    const squares = new FieldSquares(field, placesOf, {budget});
+    squares.createTile(tile(0, 0));
+    expect(budget.settled).toBe(false);
+    squares.dispose();
+    expect(budget.settled).toBe(true);
+    field.dispose();
+  });
 });

@@ -64,4 +64,4 @@ budget.
 
 A queue of the squares around the camera, sorted nearest first, a deadline of your own against
 `performance.now()` that spreads their planting over frames, a list of handles per square to free
-the square when it falls behind, and a list of the objects dissolving in or out, advanced every frame.
+the square when it falls behind, and a list of the objects dissolving in or out, advanced every frame, and a flag of your own for when the field stands.

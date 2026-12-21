@@ -4777,6 +4777,13 @@ fields' `update()`.
   whichever map they serve, and take turns going first, one further each frame, so the forest does not
   starve the grass. A factory handed no budget works under one of its own of 3 ms, `squares.budget`,
   and that one's `update()` is yours to call.
+- **`ms` may be set between frames.** A page plants fast behind a loading screen —
+  `budget.ms = 12` — and slows down once the field stands — `budget.ms = 3`; the next `update()` reads
+  it, and a value that is no finite number above 0 is refused, `ms` keeping what it held.
+- **`settled` tells when the field stands.** `budget.settled` is `true` when no factory that shares the
+  budget holds a square handed in and not planted — pending, its places waiting, its `Scatter` job
+  running — nor a dissolve running, a grow-in or a replant. A square whose places failed counts as
+  settled, and a disposed factory has left the budget. Read it after `budget.update(delta)`.
 - **Freeing is not budgeted.** The map takes a square back in `map.update()`, and its objects are freed
   in that call.
 
@@ -4815,8 +4822,11 @@ button.addEventListener('click', () => {
   const newWoods = new Scatter({...treeOptions, seed: next});
   // the old field dissolves out from the camera outwards over 3 seconds, the new one in behind it
   const from = {x: camera.position.x, z: camera.position.z};
-  trees.replant({scatter: newWoods}, {seconds: 3, from});
-  grasses.replant({scatter: new Scatter({...grassOptions, seed: next, under: {scatter: newWoods, shade: 0.9}})}, {seconds: 3, from});
+  trees.replant({scatter: newWoods}, {seconds: 3, from, reach: 160});
+  grasses.replant(
+    {scatter: new Scatter({...grassOptions, seed: next, under: {scatter: newWoods, shade: 0.9}})},
+    {seconds: 3, from, reach: 160},
+  );
 });
 ```
 
@@ -4825,7 +4835,7 @@ button.addEventListener('click', () => {
   frame that plants it leaves it at 1; each `budget.update(delta)` after lowers it by `delta / growIn`.
   A `growIn` of 0 dissolves nothing in. A `growIn` on a kind without `Dissolve` is refused, since there
   would be nothing to see.
-- **`replant(places, {seconds, from?})` swaps the places.** `places` takes the forms of the
+- **`replant(places, {seconds, from?, reach?})` swaps the places.** `places` takes the forms of the
   constructor's. Each object dissolves from where its `dissolve` stands to 1 over half of `seconds`,
   after a delay of up to the other half by its distance from `from` — a point in the local space of the
   field, by default the focus of `setFocus()` while one is set, else the middle of the squares held,
@@ -4834,6 +4844,11 @@ button.addEventListener('click', () => {
   the new places under the budget, dissolving in over `growIn`, or over half of `seconds` without it. A
   factory built from `{scatter}` is replanted from a `{scatter}`, since its `init` is handed a
   `ScatterPlace`, and refuses a function; one built from a function may be replanted from either.
+- **`reach` staggers alike.** The delay is half of `seconds` times `min(1, d / reach)`, `d` the
+  distance of an object from `from`: an object `reach` away or farther waits the whole half. Without
+  it `reach` is the farthest object of the squares held, so layers of different extent — trees out to
+  750, grass to 210 — stagger alike only with one `reach` handed to each, and a flower does not leave
+  long after the tree beside it. A `reach` that is no finite number above 0 is refused.
 - **At once without `Dissolve`.** On a kind without `Dissolve`, and with `seconds` 0, `replant()` frees
   every square at once, and the budget plants the new places from its next `update()` on.
 - **Nothing old is planted after a replant.** Squares not planted yet and a started `Scatter` job are
@@ -4860,13 +4875,14 @@ button.addEventListener('click', () => {
 | `onFree` | `(handle) => void`, called with each object before it is freed, while its handle is alive | — |
 | `growIn` | the seconds a new object dissolves in over, its `dissolve` set to 1 before `init`; the kind of the field lists `Dissolve` | no grow-in |
 
-`squares.replant(places, {seconds, from?})`:
+`squares.replant(places, {seconds, from?, reach?})`:
 
 | option | | default |
 | --- | --- | --- |
 | `places` | the new places, in the forms of the constructor's; a `{scatter}` where the constructor was handed one | — |
 | `seconds` | the seconds of the swap: each object dissolves out over half of them, after a delay of up to the other half by its distance from `from`; 0 swaps at once | — |
 | `from` | `{x, z}`, the point the old field dissolves out from, in the local space of the field | the focus of `setFocus()`, else the middle of the squares held |
+| `reach` | the distance from `from` at which an object waits the whole delay; the delay grows with the distance up to it | the farthest object of the squares held |
 
 The point the squares are planted from:
 
@@ -4874,6 +4890,13 @@ The point the squares are planted from:
 | --- | --- |
 | `squares.setFocus(x, z)` | a point in the local space of the field, `x` and `z` on the ground: the pending square nearest to it is planted first, and a `replant()` without `from` dissolves out from it; allocates nothing, so a page calls it every frame with the camera's `x` and `z` |
 | `squares.clearFocus()` | back to the middle of the squares held, the default |
+
+The budget:
+
+| member | |
+| --- | --- |
+| `budget.ms` | the milliseconds of a frame's planting; set it between frames, the next `update()` reads it |
+| `budget.settled` | `true` when no square handed in waits for its plant and no dissolve runs; read it after `update()` |
 
 The places of an `ImpostorField` are planted species by species. A place outside its square is planted
 where it says and freed with the square it was planted for.
@@ -4887,14 +4910,14 @@ What is refused, and when:
 | `new FieldSquares()` | a `growIn` that is no finite number of 0 or more | `RangeError` |
 | `new FieldSquares()` | a disposed field | `Error` |
 | `createTile()` | a tile whose width or height is not the field's `chunkSize`; nothing is noted | `RangeError` |
-| `new PlantingBudget()` | an `ms` that is no finite number above 0 | `RangeError` |
+| `new PlantingBudget()`, `PlantingBudget#ms` | an `ms` that is no finite number above 0; `ms` keeps its value | `RangeError` |
 | `PlantingBudget#update()` | `seconds` that are no finite number of 0 or more, before anything is planted | `RangeError` |
 | `PlantingBudget#update()` | an answer of `places` that is no list | `TypeError` |
 | `PlantingBudget#update()` | a place of an `ImpostorField` that names no species | `TypeError` |
 | `PlantingBudget#update()` | a place of a species the field has not, listing those it has | `Error` |
 | `PlantingBudget#update()` | what `places`, a step of the `Scatter`, the field's `plant()` and `init` throw, in their words | as thrown |
 | `replant()` | `places` the constructor refuses, a function for a factory built from `{scatter}`, options that are no object, a `from` that is no object; nothing changes | `TypeError` |
-| `replant()` | `seconds` that are no finite number of 0 or more, a `from.x` or `from.z` that is not finite; nothing changes | `RangeError` |
+| `replant()` | `seconds` that are no finite number of 0 or more, a `from.x` or `from.z` that is not finite, a `reach` that is no finite number above 0; nothing changes | `RangeError` |
 | `replant()` | a call after `dispose()` | `Error` |
 | `setFocus()` | an `x` or a `z` that is not finite; the focus stays as it was | `RangeError` |
 | `PlantingBudget#update()` | what `onFree` throws for a square freed after its replant, once the frame's other work is done | as thrown |

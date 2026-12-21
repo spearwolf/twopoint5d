@@ -4,6 +4,7 @@ import {throwCollected} from '../utils/throwCollected.js';
 import {unfilledInternal} from '../utils/unfilledInternal.js';
 
 const NEW = 'new PlantingBudget()';
+const MS = 'PlantingBudget#ms';
 const UPDATE = 'PlantingBudget#update()';
 
 /**
@@ -20,6 +21,8 @@ export interface PlantingWork {
    * with what failed added, a list made where none was handed in.
    */
   plant(deadline: number, errors: unknown[] | undefined): unknown[] | undefined;
+  /** Whether the factory holds no square handed in and not planted, and no dissolve running. */
+  settled(): boolean;
 }
 
 /**
@@ -42,8 +45,7 @@ export const PlantingBudgetInternals: {
  * `update()`. It holds no resource and has no `dispose()`.
  */
 export class PlantingBudget {
-  /** The milliseconds a frame's planting may take, past which it works one step at most. */
-  readonly ms: number;
+  #ms: number;
 
   // the work of each factory, in the order it joined, and the one that goes first in the next frame
   readonly #works: PlantingWork[] = [];
@@ -75,7 +77,33 @@ export class PlantingBudget {
    * @throws a `RangeError` for an `ms` that is no finite number above 0
    */
   constructor(ms = 3) {
-    this.ms = assertPositiveFinite(ms, NEW, 'ms');
+    this.#ms = assertPositiveFinite(ms, NEW, 'ms');
+  }
+
+  /**
+   * The milliseconds a frame's planting may take, past which it works one step at most. May be set
+   * between frames — a page plants faster behind a loading screen and slower once the field stands —;
+   * the next {@link update} reads it.
+   *
+   * @throws a `RangeError` for a value that is no finite number above 0; `ms` keeps its value then
+   */
+  get ms(): number {
+    return this.#ms;
+  }
+
+  set ms(value: number) {
+    this.#ms = assertPositiveFinite(value, MS, 'ms');
+  }
+
+  /**
+   * Whether the field stands: no factory that shares the budget holds a square handed in and not
+   * planted — pending, its places waiting, its job running —, nor a running dissolve, a grow-in or a
+   * replant. A square whose places failed counts as settled, and a disposed factory has left the
+   * budget. Read it after {@link update}; it is `true` for a budget without factories.
+   */
+  get settled(): boolean {
+    for (const work of this.#works) if (!work.settled()) return false;
+    return true;
   }
 
   /**
@@ -110,7 +138,7 @@ export class PlantingBudget {
         const work = works[i]!;
         if (this.#works.includes(work)) errors = work.advance(seconds, errors);
       }
-      const deadline = performance.now() + this.ms;
+      const deadline = performance.now() + this.#ms;
       const first = this.#first;
       this.#first = (first + 1) % count;
       for (let i = 0; i < count; i++) {

@@ -680,4 +680,64 @@ describe('FieldSquares growing in and replanting', () => {
     expect(standing(field)).toEqual(before);
     field.dispose();
   });
+
+  test('settled waits for the grow-in and the replant', () => {
+    const field = makeField();
+    const budget = roomy();
+    const squares = new FieldSquares(field, latticeOf, {budget, growIn: 1});
+    squares.createTile(tile(0, 0));
+    budget.update(0.25);
+    expect(budget.settled).toBe(false);
+    // the first frame planted; the grow-in runs a second from there
+    for (let i = 0; i < 3; i++) budget.update(0.25);
+    expect(budget.settled).toBe(false);
+    budget.update(0.25);
+    expect(budget.settled).toBe(true);
+
+    squares.replant(shiftedOf, {seconds: 2});
+    expect(budget.settled).toBe(false);
+    for (let i = 0; i < 4; i++) budget.update(0.5);
+    // the old squares are gone and the new ones stand, still growing in
+    expect(budget.settled).toBe(false);
+    for (let i = 0; i < 2; i++) budget.update(0.5);
+    expect(budget.settled).toBe(true);
+    field.dispose();
+  });
+
+  test('replant with reach staggers by the distance up to reach and waits the most beyond', () => {
+    const field = new SpriteField(Kind, {chunkSize: 40, extent: 1});
+    const handles: Handle[] = [];
+    const wide = (col: number, row: number) => [0, 5, 10, 20].map((x) => ({x: 40 * col + x, y: 0, z: 40 * row}));
+    const squares = new FieldSquares(field, wide, {budget: roomy(), init: (handle) => handles.push(handle)});
+    squares.createTile(new Map2DTileCoords(0, 0, new AABB2(0, 0, 40, 40)));
+    squares.budget.update(0);
+
+    squares.replant(wide, {seconds: 2, from: {x: 0, z: 0}, reach: 10});
+    squares.budget.update(0.75);
+    expect(dissolvesOf(handles)).toEqual([0.75, 0.25, 0, 0]);
+    field.dispose();
+  });
+
+  test('replant refuses a reach that is not positive and finite', () => {
+    const field = makeField();
+    const squares = new FieldSquares(field, latticeOf, {budget: roomy()});
+    squares.createTile(tile(0, 0));
+    squares.budget.update(0.5);
+    const before = standing(field);
+    for (const [reach, shown] of [
+      [0, '0'],
+      [-1, '-1'],
+      [Number.NaN, 'NaN'],
+      [Number.POSITIVE_INFINITY, 'Infinity'],
+    ] as const) {
+      expectRefusal(
+        () => squares.replant(shiftedOf, {seconds: 2, reach}),
+        RangeError,
+        `FieldSquares#replant(): reach must be a finite number above 0, got ${shown}`,
+      );
+    }
+    for (let frame = 0; frame < 4; frame++) squares.budget.update(0.5);
+    expect(standing(field)).toEqual(before);
+    field.dispose();
+  });
 });
