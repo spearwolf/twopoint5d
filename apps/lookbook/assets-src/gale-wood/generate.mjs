@@ -24,7 +24,7 @@ import {bleed, boxOf, makeSky, packLeaves, packPlants} from './paint-world.mjs';
  * @typedef {object} Gltf
  * @property {{nodes: number[]}[]} scenes
  * @property {{name: string, mesh?: number, translation?: number[], rotation?: number[], scale?: number[]}[]} nodes
- * @property {{primitives: {attributes: {POSITION: number, TEXCOORD_0?: number}, indices: number, material: number}[]}[]} meshes
+ * @property {{primitives: {attributes: {POSITION: number, TEXCOORD_0?: number, COLOR_0?: number}, indices: number, material: number}[]}[]} meshes
  * @property {{name: string, alphaMode?: string, alphaCutoff?: number, doubleSided?: boolean}[]} materials
  * @property {{bufferView: number, byteOffset?: number, componentType: number, type: string, count: number, min?: number[], max?: number[]}[]} accessors
  * @property {{byteOffset?: number, byteStride?: number}[]} bufferViews
@@ -242,6 +242,61 @@ function forEachFloat({accessors, bufferViews}, bin, index, type, visit) {
 }
 
 /**
+ * Calls `visit` with the colour of each vertex of a `COLOR_0` accessor, its channels as shares of 1,
+ * whichever component type the exporter wrote: float, or normalized unsigned short or byte.
+ * @param {Gltf} gltf
+ * @param {Buffer} bin
+ * @param {number} index
+ * @param {(color: number[]) => void} visit
+ */
+function forEachColor({accessors, bufferViews}, bin, index, visit) {
+  const accessor = accessors[index];
+  check(accessor !== undefined && (accessor.type === 'VEC3' || accessor.type === 'VEC4'), `accessor ${index} holds colours`);
+  const readers = /** @type {Record<number, [number, (at: number) => number]>} */ ({
+    5126: [4, (at) => bin.readFloatLE(at)],
+    5123: [2, (at) => bin.readUInt16LE(at) / 65535],
+    5121: [1, (at) => bin.readUInt8(at) / 255],
+  });
+  const reader = readers[accessor.componentType];
+  check(reader !== undefined, `accessor ${index} holds float or normalized integer colours, not ${accessor.componentType}`);
+  const [bytes, read] = reader;
+  const size = accessor.type === 'VEC3' ? 3 : 4;
+  const view = bufferViews[accessor.bufferView];
+  const [start, stride] = [(view.byteOffset ?? 0) + (accessor.byteOffset ?? 0), view.byteStride ?? size * bytes];
+  for (let i = 0; i < accessor.count; i++) {
+    visit(Array.from({length: size}, (_, k) => read(start + i * stride + k * bytes)));
+  }
+}
+
+/**
+ * The mean luminance of the vertex colours of the bark vertices between the heights `from` and `to`
+ * (metres, y up).
+ * @param {Gltf} gltf
+ * @param {Buffer} bin
+ * @param {Gltf['meshes'][number]['primitives']} bark
+ * @param {number} from
+ * @param {number} to
+ */
+function barkLuminance(gltf, bin, bark, from, to) {
+  let [sum, count] = [0, 0];
+  for (const {attributes} of bark) {
+    /** @type {number[]} */
+    const heights = [];
+    forEachFloat(gltf, bin, attributes.POSITION, 'VEC3', ([, y = 0]) => heights.push(y));
+    let i = 0;
+    forEachColor(gltf, bin, attributes.COLOR_0 ?? -1, ([r = 0, g = 0, b = 0]) => {
+      const y = heights[i++] ?? Number.NaN;
+      if (y >= from && y < to) {
+        sum += 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        count++;
+      }
+    });
+  }
+  check(count > 0, `the bark has vertices from ${from} to ${to} m`);
+  return sum / count;
+}
+
+/**
  * One tree: a mesh at the origin, unturned, its foot at y = 0, its height and triangles within their
  * bounds, every primitive with normals, uv and a vertex colour, the pods on the lantern tree alone, and
  * its bark within the strip of its species. Answers its measures for the README: the triangles, the
@@ -283,6 +338,16 @@ function checkTree(gltf, bin, name) {
     });
   }
   check(u0 >= strip && u1 <= strip + 1 / SPECIES.length, `the bark of ${name} stays in its strip, not u ${u0} to ${u1}`);
+  const bark = primitives.filter((p) => materials[p.material].name === 'bark');
+  // the boughs of the fir hang from 1.3 m and shade its whole trunk about alike, so the foot has nothing to stand out from
+  if (name !== 'fir_spire') {
+    const foot = barkLuminance(gltf, bin, bark, 0, 0.3);
+    const above = barkLuminance(gltf, bin, bark, 1.8, 2.5);
+    check(
+      foot < above * 0.85,
+      `ambient occlusion darkens the foot of ${name}: ${foot.toFixed(3)} at the foot against ${above.toFixed(3)} above`,
+    );
+  }
   const centre = min.map((v, k) => (v + max[k]) / 2);
   let farthest = 0;
   for (const p of primitives) {

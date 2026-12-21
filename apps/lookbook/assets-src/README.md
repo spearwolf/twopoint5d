@@ -1325,12 +1325,13 @@ tree looks the same as a model and as an impostor. The one exception is the folk
 
 The textures of the trees, the `.glb` and the frames of the folk land in `gale-wood/.render-cache/`
 (ignored by git), and `--skip-render` reuses them when `trees.glb` and all 13 frames are there.
-`trees.glb` comes out the same byte for byte on every run (compared over two runs with Blender 5.3.1).
+`trees.glb` comes out the same byte for byte on every run (compared over two runs with Blender 5.3.1, also with the occlusion below).
 The folk is rendered with Eevee, which needs a GPU, and gives the same picture but not always the same
 bytes, on one machine: in two of six runs one pixel of one frame was off by 1/255. Everything else comes
 from code and repeats byte for byte over the same cache. The generator checks the nodes of the trees, their
-feet, heights and triangles (2 000 to 6 000 each), that the bark of each tree stays in its strip, the
-materials and their `alphaMode`, the frames of the folk in the cache, the frame names of every atlas, that
+feet, heights and triangles (2 000 to 6 000 each), that the bark of each tree stays in its strip, that
+the foot of each trunk is darker than its bark at 1.8 to 2.5 m (the fir excepted: its boughs shade the
+whole trunk alike), the materials and their `alphaMode`, the frames of the folk in the cache, the frame names of every atlas, that
 no frame is blank, that each plant stands in the middle of its frame, that the ground tiles and the sky
 closes, and that all outputs together stay within 6 MB (about 3.6 MB). It prints the measures of each
 tree, from which the table below is written.
@@ -1374,7 +1375,12 @@ The bounding radius is that of `ImpostorSheet#radius`: the farthest vertex from 
 Every primitive has normals, one UV set and a vertex colour that multiplies the texture. The vertex
 colours carry what belongs to the tree as a whole, darker hearts, undersides and lower boughs, the tint of
 each disc, puff or bough, and no sun. The normals of the leaf cards lean out of the body they belong to (the
-disc, the puff, the curtain, the cone of the fir), so a crown takes the light as one body.
+disc, the puff, the curtain, the cone of the fir), so a crown takes the light as one body. The vertex colours
+also carry ambient occlusion, cast by 32 rays per vertex over the tree's own triangles and the ground
+(`Tree.occlude()`, out to 3 m, `1 − 0.6 · hits / 32`): it darkens the inside of a crown and the foot of a
+trunk and leaves the outside as it was. It is baked into the colour before the export, so a model and the
+impostor sheets baked from it agree. Rays and not a Cycles bake, because they need no GPU and give the same
+bytes on every machine.
 
 | material | `alphaMode` | sides | what |
 | --- | --- | --- | --- |

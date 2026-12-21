@@ -18,7 +18,8 @@ bark repeats up the trunk without a sampler ever wrapping into the next strip. T
 quads, or strips along a rib for the fir, cut out by the alpha test. Their normals are turned partly
 towards the outside of the body they belong to — a disc, a puff, a curtain, the cone of the fir — so a
 crown takes the light as one body, with the cards still readable in it. The vertex colours carry what
-belongs to the tree as a whole: darker hearts and undersides, the tint of each disc, puff or bough.
+belongs to the tree as a whole: darker hearts and undersides, the tint of each disc, puff or bough, and the
+ambient occlusion `Tree.occlude()` casts by rays.
 
 Units are metres, the foot of each tree at its origin, Blender's z up becomes glTF's y up.
 """
@@ -30,6 +31,7 @@ import sys
 
 import bpy
 from mathutils import Matrix, Quaternion, Vector
+from mathutils.bvhtree import BVHTree
 
 OUT = sys.argv[sys.argv.index('--') + 1]
 UP = Vector((0, 0, 1))
@@ -44,6 +46,12 @@ BARK_INSET = 1.5 / 1024
 # the cards of leaves.webp are 512 of 2048 pixels; their edges are clear, so a small inset suffices
 CARD_INSET = 3 / 2048
 POD_CELL = (3, 1)
+
+# Ambient occlusion is cast by rays over the tree's own triangles and the ground, not baked by Cycles: it needs
+# no GPU, and the directions are fixed, so `trees.glb` stays the same byte for byte on every machine.
+OCCLUSION_RAYS = 32
+OCCLUSION_REACH = 3.0
+OCCLUSION_STRENGTH = 0.6
 
 
 def lerp(a, b, t):
@@ -92,6 +100,19 @@ def at_height(way, z):
 
 def turned(v, axis, angle):
     return Quaternion(axis, angle) @ v
+
+
+def hemisphere():
+    """`OCCLUSION_RAYS` directions on the hemisphere about +z, a Fibonacci spiral from its pole to its rim."""
+    out = []
+    for k in range(OCCLUSION_RAYS):
+        z = 1 - (k + 0.5) / OCCLUSION_RAYS
+        r = math.sqrt(1 - z * z)
+        out.append(Vector((r * math.cos(k * GOLDEN), r * math.sin(k * GOLDEN), z)))
+    return out
+
+
+HEMISPHERE = hemisphere()
 
 
 class Tree:
@@ -280,6 +301,26 @@ class Tree:
             for j in range(around):
                 self.tri(a_[j], a_[j + 1], b_[j + 1], PODS)
                 self.tri(a_[j], b_[j + 1], b_[j], PODS)
+
+    # --- occlusion ----------------------------------------------------------------------------------
+
+    def occlude(self):
+        """Darkens each vertex colour by the share of its rays that meet the tree or, going down, the ground within
+        `OCCLUSION_REACH`: the inside of a crown and the foot of a trunk. The alpha stays."""
+        bvh = BVHTree.FromPolygons(self.co, self.tris)
+        for i, (co, normal) in enumerate(zip(self.co, self.normal)):
+            origin = Vector(co) + normal * 0.01
+            turn = UP.rotation_difference(normal)
+            hits = 0
+            for d in HEMISPHERE:
+                direction = turn @ d
+                if bvh.ray_cast(origin, direction, OCCLUSION_REACH)[0] is not None or (
+                    direction.z < 0 and origin.z <= -direction.z * OCCLUSION_REACH
+                ):
+                    hits += 1
+            k = 1 - OCCLUSION_STRENGTH * hits / OCCLUSION_RAYS
+            r, g, b, a = self.color[i]
+            self.color[i] = (r * k, g * k, b * k, a)
 
     # --- the object ---------------------------------------------------------------------------------
 
@@ -651,6 +692,7 @@ def main():
     leaves = painted('leaves', 'leaves.webp', cutoff=0.4, both=True)
     pods = painted('pods', 'leaves.webp')
     for tree in (corkscrew(), lantern(), knot(), fir()):
+        tree.occlude()
         tree.build([bark, leaves, pods] if tree.name == 'tree_lantern' else [bark, leaves])
     bpy.ops.export_scene.gltf(
         filepath=os.path.join(OUT, 'trees.glb'),
