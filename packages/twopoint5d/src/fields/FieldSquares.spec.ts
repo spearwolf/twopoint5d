@@ -524,6 +524,19 @@ describe('FieldSquares', () => {
       field.dispose();
     });
 
+    test('a place of a field with no species added says none is', () => {
+      const field = new ImpostorField({features: [Dissolve], chunkSize: 10, nearLimit: 4, reach: 9});
+      const squares = new FieldSquares(field, treesOf);
+      squares.createTile(tile(0, 0));
+      expectRefusal(
+        () => squares.budget.update(1 / 60),
+        Error,
+        'FieldSquares: places[0] of the square (0, 0) names the species "oak", which the field has not — no species is added yet',
+      );
+      expect(objectsIn(field)).toBe(0);
+      field.dispose();
+    });
+
     test('a place without species is refused', () => {
       const field = forestField();
       const squares = new FieldSquares(field, (col, row) => placesOf(col, row) as FieldSquaresPlace<typeof field>[]);
@@ -644,6 +657,46 @@ describe('FieldSquares', () => {
     expect(onFree).toHaveBeenCalledTimes(4);
     expect(outside!.alive).toBe(true);
     expect(field.plant([{x: 1, y: 0, z: 1}])).toHaveLength(1);
+    field.dispose();
+  });
+
+  test('dispose() with an onFree that throws frees every object and throws after', () => {
+    const field = makeField();
+    const handles: Handle[] = [];
+    const thrown: Error[] = [];
+    let throwFor = new Set<number>();
+    const onFree = (handle: Handle) => {
+      const index = handles.indexOf(handle);
+      if (!throwFor.has(index)) return;
+      const error = new Error(`onFree ${index}`);
+      thrown.push(error);
+      throw error;
+    };
+
+    throwFor = new Set([1]);
+    let squares = new FieldSquares(field, placesOf, {init: (handle) => handles.push(handle), onFree});
+    squares.createTile(tile(0, 0));
+    squares.createTile(tile(1, 0));
+    settle(squares.budget);
+    expect(handles).toHaveLength(8);
+    expect(errorOf(() => squares.dispose())).toBe(thrown[0]);
+    expect(handles.every((handle) => !handle.alive)).toBe(true);
+    expect(field.chunks).toHaveLength(0);
+    expect(() => squares.dispose()).not.toThrow();
+
+    handles.length = 0;
+    thrown.length = 0;
+    throwFor = new Set([2, 5]);
+    squares = new FieldSquares(field, placesOf, {init: (handle) => handles.push(handle), onFree});
+    squares.createTile(tile(0, 0));
+    squares.createTile(tile(1, 0));
+    settle(squares.budget);
+    const error = errorOf(() => squares.dispose());
+    expect(error).toBeInstanceOf(AggregateError);
+    expect(error.message).toBe('FieldSquares#dispose(): more than one onFree threw');
+    expect((error as AggregateError).errors).toEqual(thrown);
+    expect(handles.every((handle) => !handle.alive)).toBe(true);
+    expect(field.chunks).toHaveLength(0);
     field.dispose();
   });
 
