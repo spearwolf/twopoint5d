@@ -104,6 +104,7 @@ describe('lightPatchesAt()', () => {
       expect(light(x, 0, z, {lightPatchesShade: 1})).toBeCloseTo(1, 9);
   });
 
+  // the integer hash of the patches is interpreted on the CPU at each of the 10 000 lattice points: ~3 s alone, more under coverage beside the other workers
   test('answers between lightPatchesShade and 1, and reaches both', () => {
     const values = lattice().map(([x, z]) => light(x, 0, z));
     for (const value of values) {
@@ -112,7 +113,7 @@ describe('lightPatchesAt()', () => {
     }
     expect(values.filter((value) => Math.abs(value - 0.65) < 1e-6).length).toBeGreaterThanOrEqual(500);
     expect(values.filter((value) => Math.abs(value - 1) < 1e-6).length).toBeGreaterThanOrEqual(500);
-  });
+  }, 20_000);
 
   test('is smooth', () => {
     for (const [x, z] of lattice().slice(0, 1000)) {
