@@ -53,7 +53,17 @@
         "Flip",
         "NineSlice",
         "BillboardReflectionPass",
-        "sorting"
+        "sorting",
+        "ImpostorField",
+        "SpriteField",
+        "FieldSquares",
+        "PlantingBudget",
+        "Scatter",
+        "GroundShadowMap",
+        "groundShade",
+        "LightPatches",
+        "lightPatchesAt",
+        "windAt"
       ]
     },
     {

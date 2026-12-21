@@ -5,6 +5,7 @@ topic: sprite-features
 since: unreleased
 exports: [windAt, WindOptions, WindRange, WindValues]
 builds: [demo-effects]
+demos: [gale-wood]
 guide:
   - sprites.md#wind-windat
 combinesWith:

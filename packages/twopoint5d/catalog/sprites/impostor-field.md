@@ -19,6 +19,7 @@ exports:
   - ImpostorFieldChange
 assets: [gltf-model]
 builds: [strategy-2-5d, website-visual]
+demos: [gale-wood]
 guide:
   - sprites.md#fields-of-your-own-models-impostorfield
   - sprites.md#a-forest-of-two-species

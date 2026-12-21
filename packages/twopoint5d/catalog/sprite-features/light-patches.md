@@ -5,6 +5,7 @@ topic: sprite-features
 since: unreleased
 exports: [LightPatches, lightPatchesAt, LightPatchesUniforms]
 builds: [demo-effects, strategy-2-5d]
+demos: [gale-wood]
 guide:
   - sprites.md#patches-of-light-lightpatches
 combinesWith:

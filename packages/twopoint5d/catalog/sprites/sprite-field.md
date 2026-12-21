@@ -9,6 +9,7 @@ exports:
   - SpriteFieldHandle
   - SpriteFieldPlace
 builds: [strategy-2-5d, boomer-shooter, website-visual]
+demos: [gale-wood]
 guide:
   - sprites.md#fields-standing-sprites-in-chunks-spritefield
   - sprites.md#a-meadow-of-billboards

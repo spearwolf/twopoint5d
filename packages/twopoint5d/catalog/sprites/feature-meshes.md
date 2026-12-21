@@ -15,7 +15,7 @@ exports:
   - InstanceScaleApi
 assets: [gltf-model]
 builds: [strategy-2-5d, website-visual]
-demos: [palm-grove, gale-wood]
+demos: [palm-grove]
 guide:
   - sprites.md#a-forest-of-your-own-models
   - sprites.md#what-runs-on-a-mesh-kind
