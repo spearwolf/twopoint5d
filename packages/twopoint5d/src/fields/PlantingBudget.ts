@@ -69,16 +69,16 @@ export class PlantingBudget {
 
   /**
    * Opens {@link ms} for this frame and lets each factory that shares the budget plant its pending
-   * squares, nearest first, one step at a time — one call of its function of places, or one square
-   * planted —, as long as `performance.now()` lies before the deadline: no frame works past it by
-   * more than one step. The factories take turns going first, one further each frame, in the order
-   * they joined.
+   * squares, nearest first, one step at a time — one call of its function of places, one step of its
+   * `Scatter`'s job, or one square planted —, as long as `performance.now()` lies before the
+   * deadline: no frame works past it by more than one step. The factories take turns going first,
+   * one further each frame, in the order they joined.
    *
    * @param seconds the time since the last frame
    * @throws a `RangeError` for `seconds` that are no finite number of 0 or more, before anything is
-   *   planted; what a factory's work threw — its function of places, a refusal of its places or of
-   *   the field's `plant()`, an `init` —, once the frame's other work is done. Several as an
-   *   `AggregateError`
+   *   planted; what a factory's work threw — its function of places, a step of its `Scatter`, a
+   *   refusal of its places or of the field's `plant()`, an `init` —, once the frame's other work is
+   *   done. Several as an `AggregateError`
    */
   update(seconds: number): void {
     assertFiniteAtLeast(seconds, UPDATE, 'seconds', 0);

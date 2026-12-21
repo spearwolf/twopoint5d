@@ -7,6 +7,7 @@ import {Map2D} from '../map2d/Map2D.js';
 import {Map2DTileCoords} from '../map2d/Map2DTileCoords.js';
 import {Map2DTileRenderer} from '../map2d/Map2DTileRenderer.js';
 import {RectangularVisibilityArea} from '../map2d/RectangularVisibilityArea.js';
+import type {ScatterPlace} from '../scatter/Scatter.js';
 import {defineSprite} from '../sprites/defineSprite.js';
 import {BillboardPlacement} from '../sprites/features/BillboardPlacement.js';
 import {Dissolve} from '../sprites/features/Dissolve.js';
@@ -14,7 +15,7 @@ import {InstancePosition} from '../sprites/features/InstancePosition.js';
 import {QuadSize} from '../sprites/features/QuadSize.js';
 import {ImpostorSheet} from '../sprites/impostor/ImpostorSheet.js';
 import {QuadBase} from '../sprites/SpriteBase.js';
-import {FieldSquares, type FieldSquaresPlace} from './FieldSquares.js';
+import {FieldSquares, type FieldSquaresPlace, type FieldSquaresPlaces} from './FieldSquares.js';
 import {ImpostorField, type ImpostorFieldHandle} from './ImpostorField.js';
 import {PlantingBudget} from './PlantingBudget.js';
 import {SpriteField, type SpriteFieldHandle, type SpriteFieldPlace} from './SpriteField.js';
@@ -708,6 +709,19 @@ describe('FieldSquares', () => {
     for (const squares of [sprites, trees, without]) squares.dispose();
     field.dispose();
     forest.dispose();
+  });
+
+  test('takes places typed as the union FieldSquaresPlaces', () => {
+    const field = makeField();
+    // a cast, so that the type is not narrowed to the function assigned
+    const places = placesOf as FieldSquaresPlaces<typeof field>;
+    const squares = new FieldSquares(field, places, {
+      init: (_handle, place) => expectTypeOf(place).toEqualTypeOf<SpriteFieldPlace | ScatterPlace>(),
+    });
+    squares.createTile(tile(0, 0));
+    squares.budget.update(1 / 60);
+    expect(spritesIn(field)).toBe(4);
+    field.dispose();
   });
 
   test('an init that frees a handle of its square leaves the dead handle without init', () => {

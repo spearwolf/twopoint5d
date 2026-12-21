@@ -132,6 +132,11 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
     places: {readonly scatter: Scatter; readonly species?: readonly string[]},
     options?: FieldSquaresOptions<Field, ScatterPlace>,
   );
+  constructor(
+    field: Field,
+    places: FieldSquaresPlaces<Field>,
+    options?: FieldSquaresOptions<Field, FieldSquaresPlace<Field> | ScatterPlace>,
+  );
   constructor(field: Field, places: FieldSquaresPlaces<Field>, options: FieldSquaresOptions<Field, never> = {}) {
     const given: unknown = field;
     const impostors = given instanceof ImpostorField;

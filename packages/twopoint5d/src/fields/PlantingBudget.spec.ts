@@ -72,6 +72,21 @@ describe('PlantingBudget', () => {
     field.dispose();
   });
 
+  test('a frame with every square planted reads the clock once, for its deadline', () => {
+    const field = new SpriteField(Kind, {chunkSize: 10, extent: 1});
+    const squares = new FieldSquares(field, (col) => [{x: 10 * col + 5, y: 0, z: 5}]);
+    squares.createTile(new Map2DTileCoords(0, 0, new AABB2(0, 0, 10, 10)));
+    squares.createTile(new Map2DTileCoords(1, 0, new AABB2(10, 0, 10, 10)));
+    squares.budget.update(1 / 60);
+    expect(field.chunks).toHaveLength(2);
+
+    const now = vi.mocked(performance.now);
+    now.mockClear();
+    squares.budget.update(1 / 60);
+    expect(now).toHaveBeenCalledTimes(1);
+    field.dispose();
+  });
+
   test('a factory disposed by an init before the current position does not make the last one miss the frame', () => {
     const field = new SpriteField(Kind, {chunkSize: 10, extent: 1});
     const budget = new PlantingBudget(10);
