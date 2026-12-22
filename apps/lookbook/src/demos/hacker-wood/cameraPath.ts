@@ -6,12 +6,12 @@ import {Vector3} from 'three/webgpu';
  * `x = r cos θ`, `z = r sin θ`; the height `height + heightSwing · sin(2θ + 0.7)`; one round in `seconds`;
  * the lane a closed polyline through `samples` points.
  */
-export const PATH = {radius: 24, swing: 9, lobes: 3, seconds: 96, height: 2.2, heightSwing: 0.8, samples: 720} as const;
+export const PATH = {radius: 13, swing: 3, lobes: 3, seconds: 96, height: 1.7, heightSwing: 0.4, samples: 720} as const;
 
-/** no trunk stands within this many metres of the origin, where the figure sits */
-export const CLEARING_RADIUS = 14;
+/** no trunk stands within this many metres of the origin, where the hacker sits */
+export const CLEARING_RADIUS = 7;
 /** the wood stands within this many metres of the origin */
-export const WOOD_RADIUS = 170;
+export const WOOD_RADIUS = 95;
 
 /** Writes the point of the lane at `theta` (radians) into `out`, the camera's height as its y, and answers `out`. */
 export function pathAt(theta: number, out: Vector3): Vector3 {
@@ -19,8 +19,8 @@ export function pathAt(theta: number, out: Vector3): Vector3 {
   return out.set(r * Math.cos(theta), PATH.height + PATH.heightSwing * Math.sin(2 * theta + 0.7), r * Math.sin(theta));
 }
 
-/** what the camera looks at: the figure's head */
-export const LOOK_AT: Vector3 = new Vector3(0, 0.95, 0);
+/** what the camera looks at: a point above the hacker's hood, so that the trees behind loom */
+export const LOOK_AT: Vector3 = new Vector3(0, 2.3, 0);
 
 /** where on the lane the flight starts, in radians */
 const START_THETA = 0.35;
@@ -56,4 +56,9 @@ export function laneDistance(x: number, z: number): number {
     least = Math.min(least, Math.hypot(x - ax - t * dx, z - az - t * dz));
   }
   return least;
+}
+
+/** Whether (`x`, `z`) lies on the hacker's side of the lane. */
+export function insideLane(x: number, z: number): boolean {
+  return Math.hypot(x, z) < PATH.radius + PATH.swing * Math.sin(PATH.lobes * Math.atan2(z, x));
 }

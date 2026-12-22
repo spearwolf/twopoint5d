@@ -43,7 +43,7 @@ The order holds the dependencies: no demo waits on a part that is not built
 
 - [x] **`gale-wood` onto the fields** — endless, scattered as a forest grows, lit and shadowed, its
   cameras free (`sprite-fields.md` §7, phase E; §8)
-- [x] **`hacker-wood`** — the neon night wood out of a `.glb`, the figure and its burst of characters,
+- [x] **`hacker-wood`** — the painted horror wood out of a `.glb`, the hacker and the serpents of characters,
   trees that glitch away on a click (`sprite-fields.md` §7, phase F; §9)
 
 **6 — The agent package**

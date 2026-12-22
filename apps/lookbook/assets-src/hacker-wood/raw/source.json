@@ -1,0 +1,210 @@
+{
+  "about": "Curated ComfyUI sources of the hacker-wood art. Painted once, some seeds a picture, the best kept; `pnpm lookbook:assets` reads these files and never runs ComfyUI.",
+  "generated": "2026-12-22",
+  "pipeline": [
+    {
+      "step": "text to image",
+      "when": "every file but hacker.webp",
+      "tool": "../gale-wood/raw/comfy-t2i.py zimage <seed> <W>x<H> <out.png> \"<prompt>\"",
+      "comfyui": "0.46.0",
+      "models": {
+        "unet": "z_image_turbo_int8_convrot.safetensors (Comfy-Org/z_image_turbo, SHA256 be517ebd…8635)",
+        "clip": "qwen_3_4b_fp8_mixed.safetensors, type lumina2 (SHA256 72450b19…8f15)",
+        "vae": "ae.safetensors (SHA256 afc8e282…9e38)"
+      },
+      "sampler": {
+        "ModelSamplingAuraFlow.shift": 3,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "steps": 9,
+        "cfg": 1
+      }
+    },
+    {
+      "step": "text to image",
+      "when": "hacker.webp",
+      "tool": "~/ai/comfyui/setup/scripts/comfy-anime -b 4 -s 1344x1024 --seed 71 -n \"text, logo, watermark, barefoot, bare legs, emblem, english text, smile, table\" \"<prompt>\" (the second of the batch)",
+      "model": "waiIllustriousSDXL_v170.safetensors (SHA256 f116b0c7…bd04)"
+    },
+    {
+      "step": "remove background",
+      "when": "backgroundRemoved",
+      "tool": "~/ai/comfyui/setup/scripts/comfy-remove-background <in.png> <out.png>",
+      "model": "background_removal/birefnet.safetensors (BiRefNet, SHA256 9ab37426…a154)"
+    },
+    {
+      "step": "store",
+      "tool": "sharp: WebP quality 90, alpha quality 100, at the size rendered"
+    }
+  ],
+  "files": [
+    {
+      "file": "bark.webp",
+      "seed": 42,
+      "size": "1024x1024",
+      "prompt": "bark pattern filling the whole frame edge to edge, dense torn vertical fibres and black cracks, sinewy ridges, small knots, cold slate blue with violet, flat even light, dark gothic horror game art, hand painted, ink outlines, visible hard brush strokes, high contrast",
+      "backgroundRemoved": false,
+      "use": "the bark of every tree"
+    },
+    {
+      "file": "bone.webp",
+      "seed": 1,
+      "size": "1024x1024",
+      "prompt": "seamless texture of old bone surface, cracked ivory, dark hairline fissures, pits, drips of black ink running down, flat frontal view filling the frame, even light, dark gothic horror game art, hand painted, ink outlines, visible hard brush strokes, high contrast",
+      "backgroundRemoved": false,
+      "use": "skulls, teeth and eggs"
+    },
+    {
+      "file": "litter.webp",
+      "seed": 13,
+      "size": "1024x1024",
+      "prompt": "flat lay photographed straight down, dense carpet of dead leaves in dark violet, teal and ink blue, thin black roots woven between them, a few small ivory bones and twigs, overhead pattern filling the whole frame, even light, no trunks, no horizon, dark gothic horror game art, hand painted, ink outlines, visible hard brush strokes, high contrast",
+      "backgroundRemoved": false,
+      "use": "the forest floor"
+    },
+    {
+      "file": "mud.webp",
+      "seed": 2,
+      "size": "1024x1024",
+      "prompt": "top down view of cracked wet black earth with puddles, deep branching cracks, pebbles and twigs, cold blue violet, even light, no horizon, texture filling the frame, dark gothic horror game art, hand painted, ink outlines, visible hard brush strokes, high contrast",
+      "backgroundRemoved": false,
+      "use": "the bare earth and its cracks"
+    },
+    {
+      "file": "moon.webp",
+      "seed": 43,
+      "size": "1024x1024",
+      "prompt": "a huge pale cold moon with craters that faintly resemble a skull, wisps of torn black ink clouds across it, deep violet night sky, dark gothic horror game art, hand painted, ink outlines, visible hard brush strokes, high contrast",
+      "backgroundRemoved": false,
+      "use": "the disc alone"
+    },
+    {
+      "file": "hacker.webp",
+      "seed": 71,
+      "size": "1344x1024",
+      "prompt": "1girl, solo, hacker, sitting on ground, indian style, symmetrical, oversized pale grey hoodie, hood up, very long blue hair, hair over face, faceless, shaded face, black pants, laptop on lap, back of laptop facing viewer, typing, head down, cables, tangled wires, two old monitors on ground with pink code, pink screen glow on clothes, teal shading, horror \\(theme\\), eerie, straight-on, from front, wide shot, simple background, white background, cel shading, bold lineart",
+      "backgroundRemoved": true,
+      "use": "the hacker"
+    },
+    {
+      "file": "bramble.webp",
+      "seed": 21,
+      "size": "832x1216",
+      "prompt": "a tall bramble of black thorny vines curling upwards like claws, near black violet with cold blue edges, isolated on plain flat white background, whole object in frame, side view, standing upright, dark gothic horror game art, hand painted, ink outlines, visible hard brush strokes, high contrast",
+      "backgroundRemoved": true,
+      "use": "thicket"
+    },
+    {
+      "file": "thorns.webp",
+      "seed": 22,
+      "size": "1024x1024",
+      "prompt": "a wide low tangle of black thorn branches with long spikes, near black violet with cold blue edges, isolated on plain flat white background, whole object in frame, side view, standing upright, dark gothic horror game art, hand painted, ink outlines, visible hard brush strokes, high contrast",
+      "backgroundRemoved": true,
+      "use": "thicket"
+    },
+    {
+      "file": "fern.webp",
+      "seed": 23,
+      "size": "1024x1024",
+      "prompt": "a ragged dead fern with sharp torn dark teal fronds and inky black stem, isolated on plain flat white background, whole object in frame, side view, standing upright, dark gothic horror game art, hand painted, ink outlines, visible hard brush strokes, high contrast",
+      "backgroundRemoved": true,
+      "use": "thicket"
+    },
+    {
+      "file": "agave.webp",
+      "seed": 24,
+      "size": "1024x1024",
+      "prompt": "a spiky agave bush of long black blade leaves with thin curling tendrils, dark indigo, isolated on plain flat white background, whole object in frame, side view, standing upright, dark gothic horror game art, hand painted, ink outlines, visible hard brush strokes, high contrast",
+      "backgroundRemoved": true,
+      "use": "thicket"
+    },
+    {
+      "file": "skullcaps.webp",
+      "seed": 25,
+      "size": "832x1216",
+      "prompt": "three thin stalks with small pale skull shaped mushroom caps dripping black ink, eerie fungus, isolated on plain flat white background, whole object in frame, side view, standing upright, dark gothic horror game art, hand painted, ink outlines, visible hard brush strokes, high contrast",
+      "backgroundRemoved": true,
+      "use": "thicket"
+    },
+    {
+      "file": "bones.webp",
+      "seed": 26,
+      "size": "1024x1024",
+      "prompt": "a heap of old ivory ribs and a cracked horned animal skull overgrown by black roots, isolated on plain flat white background, whole object in frame, side view, standing upright, dark gothic horror game art, hand painted, ink outlines, visible hard brush strokes, high contrast",
+      "backgroundRemoved": true,
+      "use": "thicket"
+    },
+    {
+      "file": "hand.webp",
+      "seed": 27,
+      "size": "1024x1024",
+      "prompt": "a clawed black root breaking out of the earth like a skeletal hand, isolated on plain flat white background, whole object in frame, side view, standing upright, dark gothic horror game art, hand painted, ink outlines, visible hard brush strokes, high contrast",
+      "backgroundRemoved": true,
+      "use": "thicket"
+    },
+    {
+      "file": "pale-0.webp",
+      "seed": 28,
+      "size": "832x1216",
+      "prompt": "a ghostly white plant with lance shaped pale leaves in pairs on a black stem, dark grass at its foot, isolated on plain flat white background, whole object in frame, side view, standing upright, dark gothic horror game art, hand painted, ink outlines, visible hard brush strokes, high contrast",
+      "backgroundRemoved": true,
+      "use": "thicket"
+    },
+    {
+      "file": "pale-1.webp",
+      "seed": 47,
+      "size": "832x1216",
+      "prompt": "a ghostly plant with lance shaped pale mint leaves in pairs on a black stem, black ink outlines, isolated on plain flat mid grey background, dark gothic horror game art, hand painted, ink outlines, visible hard brush strokes, high contrast",
+      "backgroundRemoved": true,
+      "use": "thicket"
+    },
+    {
+      "file": "grass.webp",
+      "seed": 29,
+      "size": "1024x1024",
+      "prompt": "a tuft of long dead black and dark teal grass blades, sharp, bent by wind, isolated on plain flat white background, whole object in frame, side view, standing upright, dark gothic horror game art, hand painted, ink outlines, visible hard brush strokes, high contrast",
+      "backgroundRemoved": true,
+      "use": "thicket"
+    },
+    {
+      "file": "vines.webp",
+      "seed": 30,
+      "size": "832x1216",
+      "prompt": "hanging black vines with torn strips of moss and small thorns, hanging down from the top edge, isolated on plain flat white background, dark gothic horror game art, hand painted, ink outlines, visible hard brush strokes, high contrast",
+      "backgroundRemoved": true,
+      "use": "thicket, hanging"
+    },
+    {
+      "file": "eye.webp",
+      "seed": 31,
+      "size": "1024x1024",
+      "prompt": "a strange black plant pod split open showing a pale eyeball bulb, curled thorny stems, isolated on plain flat white background, whole object in frame, side view, standing upright, dark gothic horror game art, hand painted, ink outlines, visible hard brush strokes, high contrast",
+      "backgroundRemoved": true,
+      "use": "thicket"
+    },
+    {
+      "file": "screen.webp",
+      "seed": 44,
+      "size": "1024x1024",
+      "prompt": "an old CRT monitor half sunk in the ground, overgrown by black thorny roots, cracked glowing hot pink screen, isolated on plain flat white background, whole object in frame, side view, dark gothic horror game art, hand painted, ink outlines, visible hard brush strokes, high contrast",
+      "backgroundRemoved": true,
+      "use": "thicket"
+    },
+    {
+      "file": "screens.webp",
+      "seed": 45,
+      "size": "1024x1024",
+      "prompt": "a pile of two broken old computer monitors strangled by black roots and cables, glowing hot pink screens, isolated on plain flat white background, whole object in frame, side view, dark gothic horror game art, hand painted, ink outlines, visible hard brush strokes, high contrast",
+      "backgroundRemoved": true,
+      "use": "thicket"
+    },
+    {
+      "file": "cables.webp",
+      "seed": 46,
+      "size": "1024x1024",
+      "prompt": "a tangle of black cables growing out of the ground like tentacles, plugs with small glowing pink lights at their ends, isolated on plain flat white background, whole object in frame, side view, dark gothic horror game art, hand painted, ink outlines, visible hard brush strokes, high contrast",
+      "backgroundRemoved": true,
+      "use": "thicket"
+    }
+  ]
+}

@@ -9,7 +9,7 @@ exports:
   - GroundShadowRenderer
   - groundShade
 builds: [strategy-2-5d, website-visual]
-demos: [gale-wood]
+demos: [gale-wood, hacker-wood]
 guide:
   - sprites.md#shadows-on-the-ground-groundshadowmap
   - sprites.md#a-forest-that-shadows-its-ground-and-its-grass

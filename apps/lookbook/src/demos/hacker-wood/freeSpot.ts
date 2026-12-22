@@ -1,6 +1,6 @@
 import {Scatter, type ScatterPlace} from '@spearwolf/twopoint5d';
 import {type Camera, Frustum, Matrix4, type PerspectiveCamera, Ray, Vector3} from 'three/webgpu';
-import {CLEARING_RADIUS, LOOK_AT, laneDistance, WOOD_RADIUS} from './cameraPath';
+import {insideLane, LOOK_AT, laneDistance, PATH, WOOD_RADIUS} from './cameraPath';
 import type {Species} from './Wood';
 
 /** what a tree of a species keeps free around it: its least gap to other trees and its clearance off the lane, in metres */
@@ -14,10 +14,10 @@ export interface Room {
  * trees stand at least the mean of their species' gaps apart, as the generator plants them
  */
 export const ROOM: Readonly<Record<Species, Room>> = {
-  maskwood: {gap: 7, clearance: 5},
-  bulbtree: {gap: 4.5, clearance: 2.4},
-  lampstalks: {gap: 3.5, clearance: 2},
-  paleferns: {gap: 1.5, clearance: 2.6},
+  mawtree: {gap: 6, clearance: 3.8},
+  clawtree: {gap: 1.5, clearance: 1.5},
+  hollowtree: {gap: 3, clearance: 2.2},
+  skullstalks: {gap: 2, clearance: 1.6},
 };
 const WIDEST_GAP = Math.max(...Object.values(ROOM).map(({gap}) => gap));
 
@@ -28,26 +28,25 @@ export interface Neighbour {
   readonly species?: string;
 }
 
-/** every moved tree keeps at least this far off the clearing's edge, off the lane and inside the rim of the wood, in metres */
-const CLEARING_MARGIN = 2;
-const LANE_CLEARANCE = 2.4;
+/** every moved tree keeps at least this far off the lane, on its outer side, and inside the rim of the wood, in metres */
+const LANE_CLEARANCE = 1.5;
 const RIM_MARGIN = 10;
 
 /**
- * the free spot in view is aimed at this far past the figure along the flattened view — 10 m beyond the clearing's
- * edge, 8 m beyond the margin moved trees keep off it —, but no farther ahead of the camera than `AHEAD_MAX`; 22 m
- * ahead when the camera looks away from the figure; within `AHEAD_RADIUS` of that aim
+ * the free spot in view is aimed at this far past the hacker along the flattened view — the lane's farthest point and
+ * 3 m more, the first rows of the wood behind it —, but no farther ahead of the camera than `AHEAD_MAX`; 9 m ahead when
+ * the camera looks away from the hacker; within `AHEAD_RADIUS` of that aim
  */
-const PAST_FIGURE = CLEARING_RADIUS + CLEARING_MARGIN + 8;
-const AHEAD_MAX = 60;
-const AHEAD_AWAY = 22;
-const AHEAD_RADIUS = 16;
+const PAST_HACKER = PATH.radius + PATH.swing + 3;
+const AHEAD_MAX = 34;
+const AHEAD_AWAY = 9;
+const AHEAD_RADIUS = 12;
 /** the aim of each tree is moved by up to this far sideways and along the view, drawn from the tree's own spot */
-const SPREAD_SIDE = 18;
-const SPREAD_ALONG = 8;
-/** a spot in view stands at least this far from the camera and from the line on the ground from it to the figure */
-const NEAREST = 6;
-const SIGHTLINE = 4;
+const SPREAD_SIDE = 11;
+const SPREAD_ALONG = 3;
+/** a spot in view stands at least this far from the camera and from the line on the ground from it to the hacker */
+const NEAREST = 4;
+const SIGHTLINE = 2.5;
 /** a spot is tested at this height above the ground: in the frustum, and for what hides it */
 const TEST_HEIGHT = 1.5;
 /** a tree whose model the ray to a spot meets within this far before the spot stands beside it rather than before it */
@@ -55,21 +54,20 @@ const OCCLUSION_MARGIN = 1.5;
 /** a look past the moved tree starts this far beyond where the ray met it, in metres */
 const PAST_MOVED = 0.01;
 /** failing a spot in view, one within this radius of the tree's own spot, in view or not */
-const OWN_RADIUS = 30;
+const OWN_RADIUS = 20;
 
 /**
- * Where a moved tree may stand: 0 within `CLEARING_RADIUS + 2` of the figure, within 2.4 m of the lane and beyond
+ * Where a moved tree may stand: 0 on the hacker's side of the lane, within 1.5 m of the lane and beyond
  * `WOOD_RADIUS − 10`, else 1.
  */
 export function woodDensity(x: number, z: number): number {
-  const r = Math.hypot(x, z);
-  if (r < CLEARING_RADIUS + CLEARING_MARGIN || r > WOOD_RADIUS - RIM_MARGIN) return 0;
+  if (Math.hypot(x, z) > WOOD_RADIUS - RIM_MARGIN || insideLane(x, z)) return 0;
   return laneDistance(x, z) < LANE_CLEARANCE ? 0 : 1;
 }
 
-/** The scatter the free spots of moved trees are found in: an even ground of one species, 3.2 m apart, masked by {@link woodDensity}. */
+/** The scatter the free spots of moved trees are found in: an even ground of one species, 1.6 m apart, masked by {@link woodDensity}. */
 export function woodScatter(): Scatter {
-  return new Scatter({seed: 20261221, spacing: [3.2, 3.2], density: {fn: woodDensity}, species: {tree: 1}});
+  return new Scatter({seed: 20261222, spacing: [1.6, 1.6], density: {fn: woodDensity}, species: {tree: 1}});
 }
 
 const frustum = new Frustum();
@@ -79,7 +77,7 @@ const point = new Vector3();
 const sight = new Ray();
 const spot = new Vector3();
 
-/** the ground distance from (`x`, `z`) to the line from the camera at (`cx`, `cz`) to the figure */
+/** the ground distance from (`x`, `z`) to the line from the camera at (`cx`, `cz`) to the hacker */
 function sightlineDistance(x: number, z: number, cx: number, cz: number): number {
   const dx = LOOK_AT.x - cx;
   const dz = LOOK_AT.z - cz;
@@ -94,17 +92,17 @@ function spotNoise(x: number, z: number, salt: number): number {
 }
 
 /**
- * A free spot for a tree that glitched away, a place of `scatter` at least `room.clearance` off the lane and 4 m off
- * the line on the ground from the camera to the figure. Its aim lies past the clearing — 24 m past the figure along
- * the flattened view, 10 m beyond the clearing's edge, at most 60 m ahead, 22 m ahead when the camera looks away from
- * the figure —, moved sideways and along by a draw from `from`, so that trees glitched one after another spread over
- * the view. The stages, each tried before the next:
+ * A free spot for a tree that glitched away, a place of `scatter` at least `room.clearance` off the lane and 2.5 m off
+ * the line on the ground from the camera to the hacker. Its aim lies behind the lane's far side — 19 m past the hacker
+ * along the flattened view, at most 34 m ahead, 9 m ahead when the camera looks away from the hacker —, moved sideways
+ * and along by a draw from `from`, so that trees glitched one after another spread over the view. The stages, each
+ * tried before the next:
  *
- * 1. within 16 m of that aim, in view — the point 1.5 m above the ground in the camera's frustum, at least 6 m from
+ * 1. within 12 m of that aim, in view — the point 1.5 m above the ground in the camera's frustum, at least 4 m from
  *    it, and not `occluded` —, no tree of `field` within its spacing or the mean of the two trees' gaps (`room.gap`
  *    for the moved one), whichever is larger;
  * 2. the same, the spacing the only gap: a wood too dense for the species' room;
- * 3. within 30 m of `from`, the tree's own spot, with the gaps of stage 1, without the view test;
+ * 3. within 20 m of `from`, the tree's own spot, with the gaps of stage 1, without the view test;
  * 4. `undefined`: the tree stays where it stood.
  *
  * The same call answers the same place. Reads the camera's world and projection matrices as they stand; asks
@@ -147,10 +145,10 @@ export function freeSpotInView({
     camera.reversedDepth,
   );
   camera.getWorldDirection(ahead).setY(0).normalize();
-  // how far along the view the figure stands
+  // how far along the view the hacker sits
   const along = ahead.x * (LOOK_AT.x - position.x) + ahead.z * (LOOK_AT.z - position.z);
   const distance =
-    (along > 0 ? Math.min(along + PAST_FIGURE, AHEAD_MAX) : AHEAD_AWAY) + SPREAD_ALONG * spotNoise(from.x, from.z, 1);
+    (along > 0 ? Math.min(along + PAST_HACKER, AHEAD_MAX) : AHEAD_AWAY) + SPREAD_ALONG * spotNoise(from.x, from.z, 1);
   const side = SPREAD_SIDE * spotNoise(from.x, from.z, 2);
   // the side is the flattened view turned a quarter about the up axis
   const aimX = position.x + ahead.x * distance - ahead.z * side;

@@ -22,7 +22,7 @@ export interface HackerCameraOptions {
 
 /**
  * The camera of the wood: it circles the clearing along the lane the wood keeps clear (`poseAt()`),
- * looking at the figure's head, and a drag looks around — a yaw and a pitch on top of that look — and
+ * looking over the hacker's hood, and a drag looks around — a yaw and a pitch on top of that look — and
  * eases back by itself 4 s after the last drag, over 2 s. With `circling` off or under reduced motion
  * the flight stands still; the drag still turns the view.
  */

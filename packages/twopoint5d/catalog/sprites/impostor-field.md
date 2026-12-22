@@ -60,7 +60,6 @@ variants:
     description: "`reach` sets the near distance as a multiple of the radius, for any camera and without a renderer."
   - name: Shadows on the ground
     description: "`shadow: true` with `shadowLight` towards the light: every object throws the shadow of its impostor."
-    demo: hacker-wood
 ---
 
 `FeatureSprites` draws your pictures, `FeatureMeshes` your models; `SpriteField` lays your pictures out

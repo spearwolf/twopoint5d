@@ -15,7 +15,7 @@ import {description, title} from './_hacker-wood.json';
 
 <style>
   body {
-    background: #1b1233;
+    background: #171334;
     color: #e8e2d0;
   }
   canvas {
@@ -65,29 +65,31 @@ import {description, title} from './_hacker-wood.json';
     OnDisplayRenderFrame,
     Stage2D,
     StageRenderer,
+    TextureStore,
   } from '@spearwolf/twopoint5d';
   import GUI from 'lil-gui';
   import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-  import {color, fog} from 'three/tsl';
   import {
     type BufferGeometry,
-    type Material,
     Mesh,
-    type Node,
+    type MeshStandardMaterial,
     PerspectiveCamera,
     Raycaster,
-    type Scene,
+    type Texture,
+    TextureLoader,
     Vector2,
     type Vector3,
   } from 'three/webgpu';
-  import {BurstClock, flightAt} from '~demos/hacker-wood/burst';
-  import {Bursts} from '~demos/hacker-wood/Bursts';
-  import {Figure} from '~demos/hacker-wood/Figure';
-  import {Floor} from '~demos/hacker-wood/Floor';
+  import {Floor, TRUNKS} from '~demos/hacker-wood/Floor';
   import {freeSpotInView, occlusionTest, ROOM, woodScatter} from '~demos/hacker-wood/freeSpot';
   import {GlitchAway} from '~demos/hacker-wood/glitchAway';
+  import {Hacker} from '~demos/hacker-wood/Hacker';
   import {HackerCamera} from '~demos/hacker-wood/HackerCamera';
-  import {HAZE, HAZE_FACTOR} from '~demos/hacker-wood/hackerShade';
+  import {HAZE, NightLight} from '~demos/hacker-wood/nightLight';
+  import {CallClock, SERPENT} from '~demos/hacker-wood/serpent';
+  import {Serpents} from '~demos/hacker-wood/Serpents';
+  import {Sky} from '~demos/hacker-wood/Sky';
+  import {Thicket} from '~demos/hacker-wood/Thicket';
   import {type Species, type Tree, Wood} from '~demos/hacker-wood/Wood';
   import assetsUrl from '~demos/utils/assetsUrl';
   import {onDemoInit} from '~demos/utils/demoInit';
@@ -99,11 +101,12 @@ import {description, title} from './_hacker-wood.json';
 
   /** how often the line of numbers is written, in seconds */
   const REPORT_EVERY = 0.25;
-  /**
-   * where the camera holds under ?preview=1, in seconds into its round: θ ≈ 3.2, the maskwood's mask in
-   * front and the figure in its pool beyond — at the start of the round a fern stands before the figure
-   */
-  const PREVIEW_SECONDS = 43.5;
+  /** where the camera holds under ?preview=1, in seconds into its round */
+  const PREVIEW_SECONDS = 52;
+  /** the visitor arrives where nothing stands between the lane and the hacker, in seconds into the round */
+  const START_SECONDS = 19;
+  /** the preview is taken this many seconds after the first serpents left: they rear up, about to strike */
+  const PREVIEW_SHOT = SERPENT.strikeAt - 0.2;
 
   const preview = deferPreview();
   const canvas = getFullscreenCanvas();
@@ -120,16 +123,14 @@ import {description, title} from './_hacker-wood.json';
     camera,
     canvas,
     reduceMotion: () => motion.matches,
-    startSeconds: forPreview ? PREVIEW_SECONDS : 0,
+    startSeconds: forPreview ? PREVIEW_SECONDS : START_SECONDS,
   });
   hackerCamera.circling = !forPreview;
   display.onDispose(() => hackerCamera.dispose());
   const stage = new Stage2D(new CameraProjection(camera, {fit: 'cover'}));
   const stageRenderer = new StageRenderer(display).setClearColor(HAZE).add(stage);
-  // only what emits blooms: the grid of the floor and the laptop's screen, never a tree
+  // only what emits blooms: the screens, the grid and the serpents, never a tree
   stage.postProcess = createEmissiveBloom({strength: 1.1, radius: 0.45});
-  // the violet haze: three's typings know no fogNode on a scene, which the WebGPU renderer draws with
-  (stage.scene as Scene & {fogNode: Node | null}).fogNode = fog(color(HAZE), HAZE_FACTOR);
   display.onDispose(() => {
     stageRenderer.dispose();
     stage.dispose();
@@ -137,20 +138,47 @@ import {description, title} from './_hacker-wood.json';
 
   onDemoInit(display, 'hacker-wood', async ({renderer}) => {
     try {
-      const gltf = await new GLTFLoader().loadAsync(assetsUrl('hacker-wood/hacker-wood.glb')).catch((error: unknown) => {
-        throw new Error('could not load hacker-wood.glb', {cause: error});
-      });
+      const named =
+        (file: string) =>
+        (error: unknown): never => {
+          throw new Error(`could not load ${file}`, {cause: error});
+        };
+      const picture = (file: string) => new TextureLoader().loadAsync(assetsUrl(`hacker-wood/${file}`)).catch(named(file));
+      const store = new TextureStore(renderer);
+      display.onDispose(() => store.dispose());
+      // crisp painted art: sRGB and mipmaps, three's trilinear filter left as it is
+      store.parse(
+        {
+          items: {
+            thicket: {atlasUrl: 'hacker-wood/thicket.json', texture: ['srgb', 'mipmaps']},
+            hacker: {imageUrl: 'hacker-wood/hacker.webp', texture: ['srgb', 'mipmaps']},
+          },
+        },
+        {baseUrl: assetsUrl('')},
+      );
+      const [gltf, [atlas, plants], hackerPicture, ...pictures] = await Promise.all([
+        new GLTFLoader().loadAsync(assetsUrl('hacker-wood/hacker-wood.glb')).catch(named('hacker-wood.glb')),
+        store.getAsync('thicket', ['atlas', 'texture']).catch(named('thicket.json')),
+        store.getAsync('hacker', 'texture').catch(named('hacker.webp')),
+        ...['litter.webp', 'litter-normal.webp', 'mud.webp', 'mud-normal.webp', 'moon.webp'].map(picture),
+      ]);
+      const [litter, litterNormal, mud, mudNormal, moon] = pictures as [Texture, Texture, Texture, Texture, Texture];
       // the nodes of the trees leave the scene for the field, their geometries and materials stay here
       const geometries = new Set<BufferGeometry>();
-      const materials = new Set<Material>();
+      const materials = new Set<MeshStandardMaterial>();
       gltf.scene.traverse((object) => {
         if (!(object instanceof Mesh)) return;
         geometries.add(object.geometry);
-        for (const material of [object.material].flat()) materials.add(material);
+        materials.add(object.material as MeshStandardMaterial);
       });
       const freeAssets = () => {
         for (const geometry of geometries) geometry.dispose();
-        for (const material of materials) material.dispose();
+        for (const material of materials) {
+          material.map?.dispose();
+          material.normalMap?.dispose();
+          material.dispose();
+        }
+        for (const texture of pictures) texture.dispose();
       };
       if (display.isDisposed) {
         freeAssets();
@@ -161,28 +189,32 @@ import {description, title} from './_hacker-wood.json';
       stage.scene.add(gltf.scene);
       parts.onDispose(() => gltf.scene.removeFromParent());
 
-      const figure = parts.keep(new Figure(gltf, stage.scene));
-      const {lamp} = figure;
+      const night = new NightLight();
+      const sky = parts.keep(new Sky(stage.scene, {moon}));
+      const hacker = parts.keep(new Hacker(stage.scene, {picture: hackerPicture, night}));
 
-      const glyphs = await Bursts.loadFont(renderer);
+      const glyphs = await Serpents.loadFont(renderer);
       if (display.isDisposed) {
         glyphs.page.dispose();
         return;
       }
-      const bursts = parts.keep(new Bursts(stage.scene, glyphs));
-      const burstClock = new BurstClock(new SeededRandom(20261221));
-      // the moment the first burst left the hood: the preview waits for it to be halfway
+      const serpents = parts.keep(new Serpents(stage.scene, glyphs, night));
+      const callClock = new CallClock(new SeededRandom(20261222));
+      // the moment the first serpents left the hood: the preview waits for them to rear up
       let firstFiredAt = Number.NaN;
       const onFire = (origin: Vector3, now: number) => {
         // a call that was lifting as the visitor asked for less motion fires nothing
         if (motion.matches) return;
-        if (bursts.fire(origin, now) && Number.isNaN(firstFiredAt)) firstFiredAt = now;
+        if (serpents.fire(origin, now) && Number.isNaN(firstFiredAt)) firstFiredAt = now;
       };
 
-      const wood = await Wood.plant(renderer, stage.scene, gltf, {lamp, display});
+      const wood = await Wood.plant(renderer, stage.scene, gltf, {night, display});
       if (wood === undefined) return;
       parts.keep(wood);
-      parts.keep(new Floor(stage.scene, {lamp}));
+      const {shadows} = wood;
+      const floor = parts.keep(new Floor(stage.scene, {textures: {litter, litterNormal, mud, mudNormal}, night, shadows}));
+      floor.setTrunks(wood.trunks(TRUNKS));
+      const thicket = parts.keep(new Thicket(stage.scene, {atlas, texture: plants, night, shadows, trees: wood.feet}));
 
       // --- the panel ---------------------------------------------------------------------------------
       const gui = new GUI({container: getDemoUi(), title: 'hacker-wood'});
@@ -244,29 +276,32 @@ import {description, title} from './_hacker-wood.json';
 
       on(display, OnDisplayRenderFrame, Priority.High, ({now, deltaTime}) => {
         hackerCamera.update(deltaTime);
-        // switched on while a burst flies, reduced motion takes its glyphs at once. Asked every frame, not
+        // switched on while serpents fly, reduced motion takes them and their light at once. Asked every frame, not
         // by a change listener: under Playwright's emulation no change reached this query, which the page
         // reads every frame, while a query made afresh got it
         const reduceMotion = motion.matches;
-        if (reduceMotion) bursts.clear();
-        // the panel's fire calls at once, the clock now and then; a call already lifting is not doubled
-        const due = burstClock.due(now, reduceMotion);
-        if ((fireAsked || due) && !reduceMotion && figure.call(now)) burstClock.fired(now);
+        if (reduceMotion) serpents.clear();
+        // the panel's fire calls at once, the clock now and then; a call already running is not doubled
+        const due = callClock.due(now, reduceMotion);
+        if ((fireAsked || due) && !reduceMotion && hacker.call(now)) callClock.fired(now);
         fireAsked = false;
-        // under reduced motion the figure goes on typing — its hands bob, its screen scrolls — and a call
-        // already lifting finishes without a burst: small motion in place, while the camera stands and
-        // nothing flies at the visitor
-        figure.update(now, deltaTime, camera, onFire);
-        bursts.update(now, camera);
+        // under reduced motion nothing sways, flickers or flies at the visitor, and the camera stands
+        hacker.update(now, camera, reduceMotion, onFire);
+        serpents.update(now, camera);
+        sky.update(reduceMotion ? 0 : now, camera.position);
+        floor.update(reduceMotion ? 0 : now);
+        thicket.update(now, reduceMotion);
         frameNow = now;
         glitch.update(now, placeFor);
+        // a tree that moved may have stood in the light of the screens, or stands in it now
+        if (glitch.running > 0) floor.setTrunks(wood.trunks(TRUNKS));
         wood.update(camera, renderer, now);
         if (!stood) {
           stood = true;
           status.hidden = true;
         }
-        // the shot shows the first burst halfway to the camera; under reduced motion none comes
-        if (reduceMotion || (!Number.isNaN(firstFiredAt) && flightAt(now - firstFiredAt) >= 0.5)) preview.ready(display);
+        // under reduced motion no serpent comes
+        if (reduceMotion || now - firstFiredAt >= PREVIEW_SHOT) preview.ready(display);
         callsBefore = renderer.info.render.drawCalls;
         trianglesBefore = renderer.info.render.triangles;
       });
@@ -276,7 +311,7 @@ import {description, title} from './_hacker-wood.json';
         if (now - reportedAt < REPORT_EVERY) return;
         reportedAt = now;
         const {drawCalls, triangles} = renderer.info.render;
-        numbers.textContent = `${wood.trees} trees · ${wood.models} as models · ${drawCalls - callsBefore} draws · ${((triangles - trianglesBefore) / 1000).toFixed(0)} k triangles`;
+        numbers.textContent = `${wood.trees} trees · ${wood.models} as models · ${thicket.count} plants · ${drawCalls - callsBefore} draws · ${((triangles - trianglesBefore) / 1000).toFixed(0)} k triangles`;
       });
 
       Object.assign(window, {
@@ -285,10 +320,12 @@ import {description, title} from './_hacker-wood.json';
         stage,
         camera,
         hackerCamera,
-        figure,
+        hacker,
         wood,
         forest: wood.field,
-        bursts,
+        thicket,
+        serpents,
+        night,
         glitch,
         gltf,
       });

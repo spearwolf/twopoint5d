@@ -2,10 +2,10 @@ import {Scatter} from '@spearwolf/twopoint5d';
 import {Frustum, Matrix4, PerspectiveCamera, type Ray, Sphere, Vector3} from 'three/webgpu';
 import {describe, expect, it} from 'vitest';
 import {SeededRandom} from '../utils/seededRandom';
-import {CLEARING_RADIUS, LOOK_AT, laneDistance, pathAt, WOOD_RADIUS} from './cameraPath';
+import {insideLane, LOOK_AT, laneDistance, pathAt, WOOD_RADIUS} from './cameraPath';
 import {freeSpotInView, occlusionTest, ROOM, woodScatter} from './freeSpot';
 
-/** the camera of the page at θ = 0.35, looking at the figure */
+/** the camera of the page at θ = 0.35, looking at the hacker */
 const cameraAt = (theta = 0.35, target: Vector3 = LOOK_AT) => {
   const camera = new PerspectiveCamera(55, 16 / 9, 0.1, 600);
   pathAt(theta, camera.position);
@@ -49,10 +49,10 @@ const stubPicks = (trees: readonly {handle: object; center: Vector3; radius: num
 /** nothing stands between the camera and any spot */
 const unoccluded = () => false;
 
-const SPACING = 3.2;
+const SPACING = 1.6;
 const SPECIES = Object.keys(ROOM) as (keyof typeof ROOM)[];
 
-/** the ground distance from (`x`, `z`) to the line from the camera to the figure */
+/** the ground distance from (`x`, `z`) to the line from the camera to the hacker */
 const fromSightline = (x: number, z: number, camera: PerspectiveCamera) => {
   const {x: cx, z: cz} = camera.position;
   const dx = LOOK_AT.x - cx;
@@ -61,7 +61,7 @@ const fromSightline = (x: number, z: number, camera: PerspectiveCamera) => {
   return Math.hypot(x - cx - t * dx, z - cz - t * dz);
 };
 
-/** the camera at each of 50 places of the lane, looking at the figure, up into the haze, out towards the rim, or anywhere */
+/** the camera at each of 50 places of the lane, looking at the hacker, up into the haze, out towards the rim, or anywhere */
 const fiftyPoses = () => {
   const random = new SeededRandom(20261221);
   return Array.from({length: 50}, (_, k) => {
@@ -79,7 +79,7 @@ const fiftyPoses = () => {
 };
 
 describe('freeSpotInView', () => {
-  it('answers a place in the frustum at least 6 m from the camera and free of trees within the spacing or the gap', () => {
+  it('answers a place in the frustum at least 4 m from the camera and free of trees within the spacing or the gap', () => {
     const camera = cameraAt();
     const points = new Scatter({seed: 7, spacing: [5, 5], species: {tree: 1}}).placesWithin(-80, -80, 80, 80);
     const scatter = woodScatter();
@@ -88,18 +88,18 @@ describe('freeSpotInView', () => {
       field: stubField({points}),
       camera,
       from: {x: 100, z: 100},
-      room: ROOM.lampstalks,
+      room: ROOM.skullstalks,
       occluded: unoccluded,
     });
     expect(place).toBeDefined();
     const {x, z} = place!;
     expect(frustumOf(camera).containsPoint(new Vector3(x, 1.5, z))).toBe(true);
-    expect(camera.position.distanceTo(new Vector3(x, 1.5, z))).toBeGreaterThanOrEqual(6);
+    expect(camera.position.distanceTo(new Vector3(x, 1.5, z))).toBeGreaterThanOrEqual(4);
     for (const point of points)
-      expect(Math.hypot(point.x - x, point.z - z)).toBeGreaterThan(Math.max(SPACING, ROOM.lampstalks.gap));
+      expect(Math.hypot(point.x - x, point.z - z)).toBeGreaterThan(Math.max(SPACING, ROOM.skullstalks.gap));
   });
 
-  it('never answers a place in the clearing, on the lane or on the sightline to the figure', () => {
+  it("never answers a place on the hacker's side of the lane, on the lane or on the sightline to the hacker", () => {
     const scatter = woodScatter();
     const field = stubField({});
     fiftyPoses().forEach((camera, k) => {
@@ -107,24 +107,24 @@ describe('freeSpotInView', () => {
       const place = freeSpotInView({scatter, field, camera, from: {x: 40 + k, z: -k}, room, occluded: unoccluded});
       expect(place).toBeDefined();
       const {x, z} = place!;
-      expect(Math.hypot(x, z)).toBeGreaterThanOrEqual(CLEARING_RADIUS + 2);
+      expect(insideLane(x, z)).toBe(false);
       expect(Math.hypot(x, z)).toBeLessThanOrEqual(WOOD_RADIUS - 10);
       expect(laneDistance(x, z)).toBeGreaterThanOrEqual(room.clearance);
-      expect(fromSightline(x, z, camera)).toBeGreaterThanOrEqual(4);
+      expect(fromSightline(x, z, camera)).toBeGreaterThanOrEqual(2.5);
     });
   });
 
-  it('a maskwood keeps 5 m off the lane and 7 m from every tree, in view the spacing at least, and finds a spot in view where bare ground has one', () => {
+  it('a mawtree keeps 3.8 m off the lane and 6 m from every tree, in view the spacing at least, and finds a spot in view where bare ground has one', () => {
     const scatter = woodScatter();
     const points = new Scatter({seed: 7, spacing: [6, 6], species: {tree: 1}}).placesWithin(-120, -120, 120, 120);
     const seen = (camera: PerspectiveCamera, x: number, z: number) => frustumOf(camera).containsPoint(new Vector3(x, 1.5, z));
     fiftyPoses().forEach((camera, k) => {
       const from = {x: 40 + k, z: -k};
-      const room = ROOM.maskwood;
+      const room = ROOM.mawtree;
       const place = freeSpotInView({scatter, field: stubField({points}), camera, from, room, occluded: unoccluded});
       expect(place).toBeDefined();
       const {x, z} = place!;
-      expect(laneDistance(x, z)).toBeGreaterThanOrEqual(5);
+      expect(laneDistance(x, z)).toBeGreaterThanOrEqual(3.8);
       const nearest = Math.min(...points.map((point) => Math.hypot(point.x - x, point.z - z)));
       expect(nearest).toBeGreaterThanOrEqual(seen(camera, x, z) ? SPACING : room.gap);
       // a camera looking up into the haze sees no ground near its aim, wood or not
@@ -135,20 +135,20 @@ describe('freeSpotInView', () => {
 
   it("keeps the mean of the two species' gaps from a tree of the wood, as the planting does", () => {
     const camera = cameraAt();
-    // ferns every 7 m: no spot is 7 m from all of them, but the middles of their squares are 4.95 m from the nearest
-    const ferns: {x: number; z: number; species: string}[] = [];
-    for (let x = -105; x <= 105; x += 7) for (let z = -105; z <= 105; z += 7) ferns.push({x, z, species: 'paleferns'});
+    // clawtrees every 5.5 m: no spot is 6 m from all of them, but the middles of their squares are 3.89 m from the nearest
+    const claws: {x: number; z: number; species: string}[] = [];
+    for (let x = -110; x <= 110; x += 5.5) for (let z = -110; z <= 110; z += 5.5) claws.push({x, z, species: 'clawtree'});
     const place = freeSpotInView({
       scatter: woodScatter(),
-      field: stubField({points: ferns}),
+      field: stubField({points: claws}),
       camera,
       from: {x: 40, z: 0},
-      room: ROOM.maskwood,
+      room: ROOM.mawtree,
       occluded: unoccluded,
     });
     expect(place).toBeDefined();
-    const nearest = Math.min(...ferns.map(({x, z}) => Math.hypot(x - place!.x, z - place!.z)));
-    expect(nearest).toBeGreaterThanOrEqual((ROOM.maskwood.gap + ROOM.paleferns.gap) / 2);
+    const nearest = Math.min(...claws.map(({x, z}) => Math.hypot(x - place!.x, z - place!.z)));
+    expect(nearest).toBeGreaterThanOrEqual((ROOM.mawtree.gap + ROOM.clawtree.gap) / 2);
   });
 
   it('trees glitched one after another spread over the view', () => {
@@ -161,7 +161,7 @@ describe('freeSpotInView', () => {
     // with nothing added between them, the trees aim at places of their own
     const alone = new Set<string>();
     froms.forEach((from, k) => {
-      const first = freeSpotInView({scatter, field: stubField({}), camera, from, room: ROOM.bulbtree, occluded: unoccluded});
+      const first = freeSpotInView({scatter, field: stubField({}), camera, from, room: ROOM.hollowtree, occluded: unoccluded});
       alone.add(`${first?.x},${first?.z}`);
       const place = freeSpotInView({
         scatter,
@@ -174,7 +174,7 @@ describe('freeSpotInView', () => {
       expect(place).toBeDefined();
       points.push(place!);
       cells.add(`${Math.floor(place!.x / 10)},${Math.floor(place!.z / 10)}`);
-      expect(fromSightline(place!.x, place!.z, camera)).toBeGreaterThanOrEqual(4);
+      expect(fromSightline(place!.x, place!.z, camera)).toBeGreaterThanOrEqual(2.5);
     });
     expect(cells.size).toBeGreaterThan(5);
     expect(alone.size).toBeGreaterThan(5);
@@ -189,10 +189,10 @@ describe('freeSpotInView', () => {
     const from = pathAt(0.35, new Vector3()).multiplyScalar(1.6);
     expect(inView(from.x, from.z)).toBe(false);
 
-    const room = ROOM.bulbtree;
+    const room = ROOM.hollowtree;
     const place = freeSpotInView({scatter, field: stubField({full: inView}), camera, from, room, occluded: unoccluded});
     expect(place).toBeDefined();
-    expect(Math.hypot(place!.x - from.x, place!.z - from.z)).toBeLessThanOrEqual(30);
+    expect(Math.hypot(place!.x - from.x, place!.z - from.z)).toBeLessThanOrEqual(20);
     expect(inView(place!.x, place!.z)).toBe(false);
 
     expect(
@@ -202,24 +202,24 @@ describe('freeSpotInView', () => {
 
   it("in view, a wood too dense for the species' gap leaves the spacing as the only gap, the lane clearance kept", () => {
     const camera = cameraAt();
-    // maskwoods every 6 m: no spot is 7 m from all of them, but the middles of their squares are 4.24 m from the nearest
+    // mawtrees every 6 m: no spot is 6 m from all of them, but the middles of their squares are 4.24 m from the nearest
     const trees: {x: number; z: number; species: string}[] = [];
-    for (let x = -120; x <= 120; x += 6) for (let z = -120; z <= 120; z += 6) trees.push({x, z, species: 'maskwood'});
+    for (let x = -120; x <= 120; x += 6) for (let z = -120; z <= 120; z += 6) trees.push({x, z, species: 'mawtree'});
     const place = freeSpotInView({
       scatter: woodScatter(),
       field: stubField({points: trees}),
       camera,
       from: {x: 40, z: 0},
-      room: ROOM.maskwood,
+      room: ROOM.mawtree,
       occluded: unoccluded,
     });
     expect(place).toBeDefined();
     const {x, z} = place!;
     expect(frustumOf(camera).containsPoint(new Vector3(x, 1.5, z))).toBe(true);
-    expect(laneDistance(x, z)).toBeGreaterThanOrEqual(ROOM.maskwood.clearance);
+    expect(laneDistance(x, z)).toBeGreaterThanOrEqual(ROOM.mawtree.clearance);
     const nearest = Math.min(...trees.map((tree) => Math.hypot(tree.x - x, tree.z - z)));
     expect(nearest).toBeGreaterThanOrEqual(SPACING);
-    expect(nearest).toBeLessThan(ROOM.maskwood.gap);
+    expect(nearest).toBeLessThan(ROOM.mawtree.gap);
   });
 
   it('passes over a spot in view that a nearer tree hides', () => {
@@ -227,7 +227,7 @@ describe('freeSpotInView', () => {
     const scatter = woodScatter();
     const field = stubField({});
     const from = {x: 40, z: 0};
-    const room = ROOM.bulbtree;
+    const room = ROOM.hollowtree;
     const first = freeSpotInView({scatter, field, camera, from, room, occluded: unoccluded})!;
     // a tree halfway between the camera and that spot
     const halfway = new Vector3(first.x, 1.5, first.z).lerp(camera.position, 0.5);
@@ -267,7 +267,7 @@ describe('freeSpotInView', () => {
     const frustum = frustumOf(camera);
     // every spot the stages in view could take is taken, the strip along the sightline left free
     const takenInView = (x: number, z: number) =>
-      frustum.containsPoint(new Vector3(x, 1.5, z)) && fromSightline(x, z, camera) >= 4;
+      frustum.containsPoint(new Vector3(x, 1.5, z)) && fromSightline(x, z, camera) >= 2.5;
     // the tree stood on the sightline, between the camera and the clearing
     const from = pathAt(0.35, new Vector3()).multiplyScalar(0.75);
     expect(fromSightline(from.x, from.z, camera)).toBeLessThan(0.01);
@@ -276,11 +276,11 @@ describe('freeSpotInView', () => {
       field: stubField({full: takenInView}),
       camera,
       from,
-      room: ROOM.paleferns,
+      room: ROOM.clawtree,
       occluded: unoccluded,
     });
     expect(place).toBeDefined();
-    expect(fromSightline(place!.x, place!.z, camera)).toBeGreaterThanOrEqual(4);
+    expect(fromSightline(place!.x, place!.z, camera)).toBeGreaterThanOrEqual(2.5);
   });
 
   it('the same call answers the same place', () => {
@@ -291,7 +291,7 @@ describe('freeSpotInView', () => {
       field,
       camera,
       from: {x: 40, z: 0},
-      room: ROOM.maskwood,
+      room: ROOM.mawtree,
       occluded: unoccluded,
     });
     const b = freeSpotInView({
@@ -299,7 +299,7 @@ describe('freeSpotInView', () => {
       field,
       camera,
       from: {x: 40, z: 0},
-      room: ROOM.maskwood,
+      room: ROOM.mawtree,
       occluded: unoccluded,
     });
     expect(a).toBeDefined();
