@@ -1507,7 +1507,7 @@ Every random draw comes from `random.Random(20261222)` or a seed derived from it
 extension and the count of every species' instances, the mesh of each (its primitives in the order `bark`, `bone`, each
 with `NORMAL`, `TEXCOORD_0` and `COLOR_0`, no second uv set, its foot at y = 0, its height and triangles in their
 bounds, at least 12 vertices in every eighth of its height, so `Glitch`'s eight bands slip on the model as on its
-impostor), every place of the planting rules below, the size of the pictures and that of all files together, 9 MB at
+impostor), every place of the planting rules below, the size of the pictures and that of them and the `.glb` together, 9 MB at
 most. It prints the measures of each species, from which the table below is written.
 
 | file | size | what |

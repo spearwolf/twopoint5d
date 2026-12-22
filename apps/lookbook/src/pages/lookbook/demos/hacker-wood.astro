@@ -186,11 +186,14 @@ import {description, title} from './_hacker-wood.json';
       }
       const parts = new DemoParts(display);
       parts.onDispose(freeAssets);
-      stage.scene.add(gltf.scene);
-      parts.onDispose(() => gltf.scene.removeFromParent());
+      // GLTFLoader turns the green of a normal map over for a mesh without tangents, but twice for an instanced one,
+      // which leaves it as it was: turned over here, once
+      for (const {normalScale} of materials) normalScale.y = -Math.abs(normalScale.y);
 
       const night = new NightLight();
       const sky = parts.keep(new Sky(stage.scene, {moon}));
+      // frames are drawn while the wood grows: the moon hangs in its place from the first on
+      sky.update(0, camera.position);
       const hacker = parts.keep(new Hacker(stage.scene, {picture: hackerPicture, night}));
 
       const glyphs = await Serpents.loadFont(renderer);
@@ -251,7 +254,10 @@ import {description, title} from './_hacker-wood.json';
           pointer.set(((event.clientX - left) / width) * 2 - 1, -((event.clientY - top) / height) * 2 + 1);
           raycaster.setFromCamera(pointer, view);
           const hit = wood.field.pick(raycaster.ray);
-          if (hit !== undefined) glitch.start(hit.handle, frameNow);
+          if (hit === undefined) return;
+          const {x, z} = hit.handle;
+          // a vine goes with the tree it hangs from
+          if (glitch.start(hit.handle, frameNow)) thicket.dropVine(x, z);
         },
         {signal: listeners.signal},
       );

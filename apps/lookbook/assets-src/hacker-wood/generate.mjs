@@ -272,7 +272,7 @@ async function paintSkins() {
  * @returns {Promise<{name: string, bytes: Buffer}[]>}
  */
 async function pictures() {
-  const files = [];
+  const files = /** @type {{name: string, bytes: Buffer}[]} */ ([]);
   for (const [name, gain, depth] of /** @type {const} */ ([
     ['litter', 1.25, 2.4],
     ['mud', 1.2, 3],
@@ -296,11 +296,18 @@ async function pictures() {
   check(hacker.width === 1352 && hacker.height === 616, `the hacker is 1352 × 616, not ${hacker.width} × ${hacker.height}`);
   files.push({name: 'hacker.webp', bytes: await cutWebp(hacker)});
   files.push({name: 'moon.webp', bytes: await (await cutMoon()).webp({quality: 88}).toBuffer()});
+  // the sizes the README names
+  for (const {name, bytes} of files) {
+    if (!name.endsWith('.webp') || name === 'hacker.webp') continue;
+    const side = name === 'thicket.webp' ? 2048 : name === 'moon.webp' ? 512 : 1024;
+    const {width: w, height: h} = await sharp(bytes).metadata();
+    check(w === side && h === side, `${name} is ${side} × ${side}, not ${w} × ${h}`);
+  }
   return files;
 }
 
 /**
- * The characters of the burst: printable ASCII of *Share Tech Mono*, rasterized
+ * The characters of the serpents: printable ASCII of *Share Tech Mono*, rasterized
  * at four times 128 px/em and box-filtered down, white with the coverage as alpha. The face carries a name
  * of its own, the source's reserved name being 'Share'. Checks the chars, their place in the page, the
  * height of the M, the size of the page and that the edge of the M is anti-aliased; `glyphs.spec.ts` of the
@@ -390,7 +397,7 @@ export async function generate(out, opts = {}) {
   check(glb.length <= MAX_GLB, `${GLB} stays within 2 MB, not ${glb.length} bytes`);
   const files = await pictures();
   const total = files.reduce((sum, {bytes}) => sum + bytes.length, glb.length);
-  check(total <= MAX_TOTAL, `the files stay within 9 MB together, not ${total} bytes`);
+  check(total <= MAX_TOTAL, `the .glb and the pictures stay within 9 MB together, not ${total} bytes`);
   out.bytes(GLB, glb);
   for (const {name, bytes} of files) {
     console.log(`  ${name}: ${bytes.length} bytes`);

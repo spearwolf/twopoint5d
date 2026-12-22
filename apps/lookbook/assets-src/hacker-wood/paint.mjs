@@ -117,7 +117,7 @@ function overItsMirror({width, height, data}) {
 
 /**
  * A painting as a square tile of `size` pixels that closes on both axes, its light evened out — the wide swings of
- * its brightness halved, or the tile shows — and lifted by `gain`. `inset` leaves a share of its border out. `mirrored` lays the picture over its mirror from top to
+ * its brightness taken down to two fifths, or the tile shows — and lifted by `gain`. `inset` leaves a share of its border out. `mirrored` lays the picture over its mirror from top to
  * bottom instead of closing it: the fibres of bark run on, where a seam across them would cut every one.
  * @param {string} name
  * @param {number} size

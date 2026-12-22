@@ -9,7 +9,7 @@ import {
   type ImpostorFieldHandle,
 } from '@spearwolf/twopoint5d';
 import type {GLTF} from 'three/addons/loaders/GLTFLoader.js';
-import {mul, normalMap, normalWorld, positionLocal, positionWorld, texture, vec4, vertexColor} from 'three/tsl';
+import {mul, normalMap, normalWorld, positionLocal, positionWorld, texture, vec2, vec4, vertexColor} from 'three/tsl';
 import {
   type Camera,
   InstancedMesh,
@@ -70,7 +70,7 @@ const nightFeature = (night: NightLight) =>
 function litMaterial(source: MeshStandardMaterial, night: NightLight): MeshBasicNodeMaterial {
   const material = new MeshBasicNodeMaterial();
   const albedo = mul(texture(source.map!).rgb, vertexColor().rgb) as unknown as Node<'vec3'>;
-  material.normalNode = normalMap(texture(source.normalMap!));
+  material.normalNode = normalMap(texture(source.normalMap!), vec2(source.normalScale.x, source.normalScale.y));
   const lit = night.shade(albedo, normalWorld as unknown as Node<'vec3'>, positionWorld as unknown as Node<'vec3'>);
   material.colorNode = vec4(lit, 1);
   return material;
@@ -211,7 +211,7 @@ export class Wood {
     for (const foot of this.#tilted) if (Math.hypot(foot.x - x, foot.z - z) <= radius) callback(foot);
   }
 
-  /** the foot of every tree */
+  /** the foot of every tree, and its species */
   get feet(): Neighbour[] {
     const feet: Neighbour[] = [];
     this.forEachWithin(0, 0, WOOD_RADIUS, ({x, z, species}) => feet.push({x, z, species}));

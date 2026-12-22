@@ -24,6 +24,7 @@ import type {Node, Object3D, Texture} from 'three/webgpu';
 import {atlasFrame} from '../utils/atlasFrame';
 import {SeededRandom} from '../utils/seededRandom';
 import {insideLane, laneDistance, PATH} from './cameraPath';
+import type {Neighbour} from './freeSpot';
 import type {NightLight} from './nightLight';
 import {screenGlow} from './screenGlow';
 
@@ -37,6 +38,10 @@ const REACH = 46;
 /** nothing grows within this many metres of the hacker, nor of the way of the camera */
 const HACKER_ROOM = 3.4;
 const LANE_ROOM = 0.7;
+/** behind the lane the thicket is a wall that thins out over this many metres */
+const WALL = 9;
+/** the species vines hang from, both taller than any vine hangs high */
+const HUNG = ['mawtree', 'clawtree'];
 /** how much of the moonlight a shadow takes from a plant */
 const DARKNESS = 0.93;
 
@@ -79,11 +84,12 @@ export function growthAt(x: number, z: number): number {
 export function thicketDensity(x: number, z: number, density: number): number {
   const r = Math.hypot(x, z);
   if (r < HACKER_ROOM || r > REACH) return 0;
-  const off = laneDistance(x, z);
+  // the lane is a walk over 720 segments: out here, past the wall, it makes no difference
+  const off = r > PATH.radius + PATH.swing + LANE_ROOM + WALL ? LANE_ROOM + WALL : laneDistance(x, z);
   if (off < LANE_ROOM) return 0;
   if (insideLane(x, z)) return density * 0.8;
   // the wall right behind the lane, thinning out into the mist
-  return Math.min(1, density + 0.75 * Math.max(0, 1 - (off - LANE_ROOM) / 9)) * (1 - 0.55 * (r / REACH));
+  return Math.min(1, density + 0.75 * Math.max(0, 1 - (off - LANE_ROOM) / WALL)) * (1 - 0.55 * (r / REACH));
 }
 
 /** four rows, so that a stem bends */
@@ -132,6 +138,7 @@ const plantKind = (night: NightLight, shadows: GroundShadowMap, sway: typeof Win
 
 type PlantKind = ReturnType<typeof plantKind>;
 type PlantField = SpriteField<SpriteKindApiOf<PlantKind>>;
+type PlantHandle = SpriteFieldHandle<SpriteKindApiOf<PlantKind>>;
 
 export interface ThicketOptions {
   /** `thicket.json` and `thicket.webp`; the texture stays the caller's */
@@ -140,8 +147,8 @@ export interface ThicketOptions {
   readonly night: NightLight;
   /** the shadows of the trees, which darken a plant at its foot */
   readonly shadows: GroundShadowMap;
-  /** the feet of the trees vines hang from */
-  readonly trees: readonly {readonly x: number; readonly z: number}[];
+  /** the trees, vines hang from some of them */
+  readonly trees: readonly Neighbour[];
 }
 
 /**
@@ -152,7 +159,10 @@ export interface ThicketOptions {
  */
 export class Thicket {
   readonly #fields: readonly PlantField[];
-  /** how many plants grow, the vines included */
+  readonly #hanging: PlantField;
+  /** the vines by the foot of the tree each hangs from */
+  readonly #vines: {readonly x: number; readonly z: number; readonly vine: PlantHandle}[] = [];
+  /** how many plants grew, the vines included */
   readonly count: number;
 
   constructor(scene: Object3D, {atlas, texture, night, shadows, trees}: ThicketOptions) {
@@ -161,7 +171,7 @@ export class Thicket {
     const field = this.#field(standing, texture, ON_FOOT);
     field.setUniform('waveFrequency', 0.5);
     field.setUniform('windDirection', 0.8, 0.6);
-    const size = (plant: SpriteFieldHandle<SpriteKindApiOf<PlantKind>>, frame: TextureAtlasFrame, height: number) => {
+    const size = (plant: PlantHandle, frame: TextureAtlasFrame, height: number) => {
       // the quad stands for the untrimmed frame, so it takes the shape of sourceSize; half of them are mirrored
       const {w, h} = frame.data?.sourceSize ?? {w: frame.coords.width, h: frame.coords.height};
       plant.setFrame(frame);
@@ -203,16 +213,19 @@ export class Thicket {
       }),
     );
 
-    // the vines hang from the lower branches, two or three metres over the visitor's head
+    // the vines hang among the branches, their ends over the visitor's head or down before the eyes
     const vines = this.#field(plantKind(night, shadows, Swing), texture, HANGING);
     const vine = atlasFrame(atlas, 'Thicket', 'vines');
-    for (const {x, z} of trees) {
-      if (laneDistance(x, z) > 20 || random.next() < 0.5) continue;
+    for (const {x, z, species} of trees) {
+      if (!HUNG.includes(species ?? '') || laneDistance(x, z) > 20 || random.next() < 0.5) continue;
       const [away, angle] = [random.range(0.3, 1.5), random.range(0, 2 * Math.PI)];
       const at = [x + away * Math.cos(angle), z + away * Math.sin(angle)] as const;
-      size(vines.createInstance(at[0], random.range(6.5, 9), at[1]), vine, random.range(2.6, 4.6));
+      const hanging = vines.createInstance(at[0], random.range(6.5, 9), at[1]);
+      size(hanging, vine, random.range(2.6, 4.6));
+      this.#vines.push({x, z, vine: hanging});
       count++;
     }
+    this.#hanging = vines;
     this.#fields = [field, vines];
     this.count = count;
     scene.add(...this.#fields);
@@ -226,6 +239,12 @@ export class Thicket {
       alphaTest: ALPHA_TEST,
       baseArgs,
     });
+  }
+
+  /** Takes away the vine of the tree whose foot is at (`x`, `z`), if one hangs there: the tree goes elsewhere. */
+  dropVine(x: number, z: number): void {
+    const i = this.#vines.findIndex((hung) => Math.hypot(hung.x - x, hung.z - z) < 0.01);
+    if (i >= 0) this.#hanging.freeInstance(this.#vines.splice(i, 1)[0]!.vine);
   }
 
   /** Sways the plants, held still while `still`; before every frame, `now` in seconds. */

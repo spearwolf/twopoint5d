@@ -148,7 +148,7 @@ class Model:
                 self.face(slot, ring[j], ring[j + 1], tip)
 
     def thorn(self, at, out, length, radius, tint=WHITE):
-        """A thorn of four sides out of `at` towards `out`."""
+        """A thorn of three sides out of `at` towards `out`."""
         out = out.normalized()
         side = out.orthogonal().normalized()
         front = out.cross(side)

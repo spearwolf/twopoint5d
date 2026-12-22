@@ -129,7 +129,8 @@ class Stand:
 
 
 def set_out():
-    """The places of every copy: the tilted copies and the ones that brush the lane first, set where the camera passes them, then the rest by darts — inside the disc, its rim thinning, out of the clearing
+    """The places of every copy: the tilted copies, the faces of the front row and the ones that brush the lane first, set where the camera
+    passes them, then the rest by darts — inside the disc, its rim thinning, out of the clearing
     and the lane, each species where its grove noise is high, every two trees at least the mean of their gaps
     apart. A tree is a dict of `species`, `x`, `z` (three.js's ground plane), `yaw`, `scale` and, tilted, `tilt`
     (degrees) and `lean` (the ground direction its top leans towards, as an angle)."""
