@@ -15,7 +15,6 @@ import {description, title} from './_first-sprite.json';
   import {Display, FeatureSprites, TexturedSpriteKind, TextureStore} from '@spearwolf/twopoint5d';
   import {PerspectiveCamera, Scene} from 'three/webgpu';
   import assetsUrl from '~demos/utils/assetsUrl';
-  import {atlasFrame} from '~demos/utils/atlasFrame';
   import {onDemoInit} from '~demos/utils/demoInit';
   import {DemoParts} from '~demos/utils/demoParts';
   import {deferPreview} from '~demos/utils/demoPreview';
@@ -23,10 +22,10 @@ import {description, title} from './_first-sprite.json';
 
   // the vertical field of view of the camera, in degrees
   const FIELD_OF_VIEW = 60;
-  // one world unit per pixel of the frame: from this far away the camera sees about 460
-  // units across the shorter side of the window, and the frame of 256 × 296 pixels stands
+  // one world unit per pixel of the image: from this far away the camera sees about 690
+  // units across the shorter side of the window, and the image of 512 × 512 pixels stands
   // in it with room to spare
-  const CAMERA_DISTANCE = 400;
+  const CAMERA_DISTANCE = 600;
 
   // the preview screenshot waits for the sprite, not for the default delay
   const preview = deferPreview();
@@ -48,11 +47,11 @@ import {description, title} from './_first-sprite.json';
   // the display does not wait for the promise of an async init: onDemoInit() catches a failed
   // load and shows it under the name of the demo, in the console and over the canvas
   onDemoInit(display, 'first-sprite', async ({renderer}) => {
-    // the catalog of the lookbook names each texture, the image behind it and its frames
+    // the catalog of the lookbook names each texture and the image behind it
     const store = new TextureStore(renderer);
-    const [atlas, texture] = await store
+    const [imageCoords, texture] = await store
       .loadAsync(assetsUrl('textures.json'))
-      .then(() => store.getAsync('splotchs', ['atlas', 'texture']))
+      .then(() => store.getAsync('monsterklinge', ['imageCoords', 'texture']))
       .catch((error: unknown) => {
         // a loader that fails disposes the store it built
         store.dispose();
@@ -69,17 +68,15 @@ import {description, title} from './_first-sprite.json';
     const parts = new DemoParts(display);
     parts.keep(store);
 
-    // splotchs-256x.json names the frame splotch0, 256 × 296 pixels
-    const frame = atlasFrame(atlas, 'first-sprite', 'splotch0');
-
-    // a mesh with room for one sprite, drawn with the texture of the atlas
+    // a mesh with room for one sprite, drawn with the texture
     // the mesh releases the material it built around the texture, the store the texture
     const sprites = parts.keep(new FeatureSprites(TexturedSpriteKind, {capacity: 1, textures: {colorMap: texture}}));
 
     // the mesh has room for one sprite, and this is the first to take it
     const sprite = sprites.createSprite()!;
-    sprite.setSize(frame.coords.width, frame.coords.height);
-    sprite.setFrame(frame);
+    sprite.setSize(imageCoords.width, imageCoords.height);
+    // the coordinates of the whole image
+    sprite.setTexCoords(imageCoords.getTexCoords());
 
     // upload what the sprite wrote into the buffers of the mesh
     sprites.update();

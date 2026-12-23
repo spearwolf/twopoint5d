@@ -75,6 +75,10 @@
       "imageUrl": "swaying-grass/meadow-ground.png",
       "texture": ["nearest", "flipy", "srgb", "repeat-s"]
     },
+    "monsterklinge": {
+      "imageUrl": "monsterklinge-3-512x.webp",
+      "texture": ["linear", "srgb"]
+    },
     "nightCityFacades": {
       "atlasUrl": "night-city/facades.json",
       "texture": ["mag-nearest", "srgb"]

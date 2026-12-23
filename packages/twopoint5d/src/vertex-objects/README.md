@@ -209,8 +209,8 @@ sprite `quadSize` (`width`, `height`), `texCoords`, `texFlipDiagonal`, `texTrim`
 `instancePosition` (`x`, `y`, `z`), `rotation` and `color`. Both descriptions are
 exported, `QuadBase.description` and `TexturedSpriteKind.description` for the textured
 sprites. The sprite of the `first-sprite` demo is one instance of it: `setSize()` writes
-`width` and `height`, `setFrame()` the `texCoords`, `texFlipDiagonal` and `texTrim` of a
-frame.
+`width` and `height`, `setTexCoords()` the `texCoords` of the image; with a frame of an atlas,
+`setFrame()` writes `texFlipDiagonal` and `texTrim` as well.
 
 ## Sorting a pool
 
