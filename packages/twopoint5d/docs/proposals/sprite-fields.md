@@ -1,6 +1,6 @@
 # Proposal: sprite fields and impostor fields — standing scenery in chunks, models near, impostors far, endless
 
-Status: **phases A to F implemented** — see the guide parts
+Status: **phases A to G implemented** — see the guide parts
 ["Fields: standing sprites in chunks: `SpriteField`"](../sprites.md#fields-standing-sprites-in-chunks-spritefield),
 ["Fields of your own models: `ImpostorField`"](../sprites.md#fields-of-your-own-models-impostorfield) with its subsections
 ["A wood out of Blender: `plantFrom()`"](../sprites.md#a-wood-out-of-blender-plantfrom) and
@@ -19,9 +19,10 @@ in `docs/sprites.md`; held by the specs in `src/fields/` (`FieldSquares*.spec.ts
 [`src/demos/gale-wood/`](../../../../apps/lookbook/src/demos/gale-wood/)); phase F is the lookbook demo `hacker-wood`
 ([`hacker-wood.astro`](../../../../apps/lookbook/src/pages/lookbook/demos/hacker-wood.astro), its parts in
 [`src/demos/hacker-wood/`](../../../../apps/lookbook/src/demos/hacker-wood/), its assets generated under
-`apps/lookbook/assets-src/hacker-wood/`). Phase G is open.
+`apps/lookbook/assets-src/hacker-wood/`); phase G is the recipe "A forest, a meadow, a field of rocks" of the skill
+`using-twopoint5d`, three rows of its table and the `handRolled` patterns of the catalog.
 
-Where the build of phases A to F left the first draft, each stated now in the section named:
+Where the build of phases A to G left the first draft, each stated now in the section named:
 
 1. **With `passes` every chunk has a material of its own**: `FeatureSprites` refuses a material beside passes,
    so the field records the values of `setUniform()` and the textures of `setTexture()` and starts every chunk
@@ -458,6 +459,18 @@ Where the build of phases A to F left the first draft, each stated now in the se
      state the painted wood that stands; its design is
      [`2026-12-22-hacker-wood-horror-design.md`](../../../../docs/superpowers/specs/2026-12-22-hacker-wood-horror-design.md)
      (§9).
+105. **The skill gets a recipe of its own for scenery over a wide ground**, "A forest, a meadow, a field of rocks":
+     `Scatter`, `ImpostorField`, `SpriteField`, `GroundShadowMap`, the wind and the endless field in the order they are set
+     up. "Your own 3D models with the sprite features" stays the recipe of `FeatureMeshes` (§7).
+106. **A raycaster is hand-rolled where it tests objects**: `pick(raycaster.ray)` needs a `Raycaster`, so the patterns of
+     `sprite-picking` and `pick-targets` look for `.intersectObject(s)(`, not for `new Raycaster` (§3.4).
+107. **"A forest in patches" of the guide plants a `SpriteField`** of `ImpostorSpriteKind`: a guide that keys patches by
+     `floor(x / size)` by hand recommends what the field takes off one's hands, and a pattern cannot hit recommended code.
+108. **`FieldSquares`, `GroundShadowMap`, `LightPatches`, `windAt()` and `Glitch` have no `handRolled` pattern**: the line
+     that tells a hand-rolled endless field, `performance.now() < deadline`, stands in the guide for a page without a map,
+     and the others have no line that tells them from ordinary code.
+109. **The patterns see `new THREE.X` as well as `new X`**, and the check that keeps them off recommended code reads the
+     skill beside the guides (`scripts/catalog/handRolledGuides.test.mjs`).
 
 ## 1. Goal
 

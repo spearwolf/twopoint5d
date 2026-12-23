@@ -8,7 +8,8 @@ Status: **phases A and B implemented** — see the guide part
 ["The options of a scatter and what is refused"](../sprites.md#the-options-of-a-scatter-and-what-is-refused)
 in `docs/sprites.md`; held by the specs in `src/scatter/` and, for the two stills of §7, by `scatter-still.test.js` in
 `twopoint5d-testing` (groves of 110 units in the still of phase A, so that a patch of its 20 × 20 grid holds one grove;
-the still of phase B draws the glade of the guide's recipe with its options as they stand).
+the still of phase B draws the glade of the guide's recipe with its options as they stand). The agent package of §9
+stands in the catalog entry `scatter` and in two recipes of the skill `using-twopoint5d`.
 
 Where the build of phase A sharpened the first draft, each with the section it settles:
 
@@ -103,9 +104,8 @@ Where the build of phase B settled the layers, numbered on:
 
 Both forest demos scatter their trees evenly: `scatterPalms()` (`palm-grove/scatter.ts`) throws darts
 with a least distance into a disc and thins them towards its rim, and `plantForest()`
-(`gale-wood/plant.ts`) draws the species of each place by a die. The guide's own examples spread a forest
-by `Math.sqrt(Math.random())` over a disc (`docs/sprites.md`, "A forest of your own models",
-"Impostors: a 3D object as a sprite"). The result looks like a tree nursery: the same density
+(`gale-wood/plant.ts`) draws the species of each place by a die. A forest spread by
+`Math.sqrt(Math.random())` over a disc is no better. The result looks like a tree nursery: the same density
 everywhere, every species mixed with every other.
 
 A forest grows otherwise: thickets and clearings, groves of one kind, old trees in the middle of a
@@ -299,10 +299,11 @@ Chosen: fields over the ground and a thinning by priority (§2.2), seamless by c
 
 - **Catalog**: an entry for `Scatter`, "Good for" a forest, a field of rocks, a meadow that grows as
   nature does, an endless field; "Not for" places a level designer sets by hand.
-- **`handRolled`**: `Math.sqrt(Math.random())`, the scatter over a disc — the guide's examples that use
-  it move to `Scatter`, since the catalog's patterns stay off the code of the guides
+- **`handRolled`**: `Math.sqrt(Math.random())`, the scatter over a disc — the examples of the guides and
+  the skill plant through `Scatter`, since the catalog's patterns stay off recommended code
   (`scripts/catalog/handRolledGuides.test.mjs`).
-- **Skill**: the recipe "Your own 3D models with the sprite features" plants through `Scatter`.
+- **Skill**: the recipes "A forest, a meadow, a field of rocks" and "Your own 3D models with the sprite
+  features" plant through `Scatter`, and a row of the table names it for a hand-thrown forest.
 
 ## 10. Not built, and why
 
