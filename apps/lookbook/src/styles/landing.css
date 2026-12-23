@@ -660,12 +660,101 @@ ul {
   color: var(--red);
 }
 
+/* Parallax: the mouse leans the camera of the [data-lean] it is on, from -1 at the left and top edge to 1
+   at the right and bottom (lean.ts). What is near slips away from the mouse, the further the nearer it
+   is; what is at the back goes a little with it. Two copies of a title lie further back still.
+   Registered, so that the lean itself can ease */
+@property --lean-x {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+@property --lean-y {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-lean] {
+    transition:
+      --lean-x 0.45s cubic-bezier(0.2, 0.8, 0.3, 1),
+      --lean-y 0.45s cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+
+  :is(.shelf > *, .jab-heading > span, .jab > p, .jab-beast, .panel, .bubble) {
+    translate: calc(var(--lean-x) * var(--slip)) calc(var(--lean-y) * var(--slip) * 0.7);
+  }
+
+  .shelf > :is(.wide, .frak),
+  .jab-heading > span {
+    --slip: 14px;
+    --back-x: calc(var(--lean-x) * 14px);
+    --back-y: calc(var(--lean-y) * 12px);
+    /* clear at rest, where the copies would show as a hairline around the letters */
+    --seen: calc(100% * min(1, 12 * max(var(--lean-x), -1 * var(--lean-x), var(--lean-y), -1 * var(--lean-y))));
+    text-shadow:
+      var(--back-x) var(--back-y) color-mix(in srgb, var(--copy-1) var(--seen), transparent),
+      calc(2 * var(--back-x)) calc(2 * var(--back-y)) color-mix(in srgb, var(--copy-2) var(--seen), transparent);
+  }
+
+  .shelf > img {
+    --slip: -28px;
+  }
+
+  .shelf > .shelf-line {
+    /* less than the gutter, so it never slips under the register */
+    --slip: -44px;
+  }
+
+  .shelf-atlas {
+    --copy-1: var(--ink);
+    --copy-2: var(--acid);
+  }
+
+  .shelf-docs {
+    --copy-1: var(--cyan);
+    --copy-2: var(--magenta);
+  }
+
+  /* the beast looks out from behind the headline, the panel hangs in front of all */
+  .jab {
+    --copy-1: var(--red);
+    --copy-2: var(--yellow);
+  }
+
+  .jab-heading > span:nth-child(2) {
+    --slip: -12px;
+    --copy-1: var(--ink);
+    --copy-2: var(--red);
+  }
+
+  .jab-beast {
+    --slip: 34px;
+  }
+
+  .jab > p {
+    --slip: -20px;
+  }
+
+  .panel {
+    --slip: -30px;
+  }
+
+  /* on top of the slip of the panel, whose own layers are in comicPanel.ts */
+  .bubble {
+    --slip: -16px;
+  }
+}
+
 /* ---- no splash screen ----------------------------------------------------------------------------------- */
 
 .jab {
   padding-top: 4rem;
   padding-bottom: 6rem;
-  overflow: hidden;
+  /* not hidden: a jump to the panel would scroll the section inside, away from its headline */
+  overflow: clip;
   background: var(--orange);
 }
 
@@ -695,66 +784,88 @@ ul {
   margin: -3rem auto -8rem 34%;
 }
 
+/* a panel cut out of a comic. Its sky and its ground are here, who is in it comicPanel.ts draws, which
+   knows the turn of the panel, the share of the ground and the reach of the canvas beyond the panel */
 .panel {
   position: relative;
   z-index: 2;
-  width: min(100%, 21rem);
-  height: 14rem;
-  margin-top: 2.5rem;
+  width: min(100%, 22rem);
+  height: 19rem;
+  margin-top: 4.5rem;
   border: 6px solid var(--paper);
-  background: #2a1440;
-  box-shadow: 0 0 0 4px var(--ink);
+  box-shadow:
+    0 0 0 4px var(--ink),
+    14px 14px 0 4px rgb(10 10 18 / 30%);
   transform: rotate(-2deg);
 }
 
-.panel-ground {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 40px;
-  background: var(--magenta);
-}
-
-/* the critter's place in the panel: it stands on the ground line, its shadow 6px below its feet */
 .comic-box {
-  position: absolute;
-  bottom: 34px;
-  left: 16px;
-  width: 96px;
-  height: 76px;
+  height: 100%;
+  background:
+    linear-gradient(transparent 54%, var(--ink) 54% calc(54% + 4px), var(--magenta) 0),
+    repeating-conic-gradient(from 4deg at 30% 60%, #2a1440 0 8deg, #43206b 8deg 16deg);
 }
 
-/* the still stands upright in the turned panel, as the critter of the running scene does */
-.comic-box > img {
+/* turned back, so the pixels stand upright in the turned panel; the still is the canvas of the desktop */
+.comic-box > :is(img, .comic-canvas) {
+  position: absolute;
+  bottom: -20px;
+  left: -20px;
+  max-width: none;
   rotate: 2deg;
 }
 
-.bubble {
-  position: absolute;
-  top: 1.2rem;
-  right: 1rem;
-  width: 11.5rem;
-  padding: 0.7rem 0.9rem;
-  border: 3px solid var(--ink);
-  border-radius: 50% / 40%;
-  background: var(--paper);
-  font-family: Bangers, cursive;
-  font-size: 1.2rem;
-  line-height: 1.1;
-  text-align: center;
+/* smaller in the lower panel of a phone, so that its horde stands on the ground there as well */
+.comic-box > img {
+  width: auto;
+  height: calc(100% + 40px);
 }
 
-.bubble-tail {
+/* the bubble hangs over the edge of the panel. Its outline and its tail are one shape, 320 × 194: the
+   ellipse for the words is its upper 150, the tail points at the critter in front */
+.bubble {
   position: absolute;
-  bottom: -14px;
-  left: 30px;
-  width: 22px;
-  height: 22px;
-  border-right: 3px solid var(--ink);
-  border-bottom: 3px solid var(--ink);
-  background: var(--paper);
-  transform: rotate(35deg) skewX(10deg);
+  top: -3rem;
+  right: -0.75rem;
+  z-index: 1;
+  width: 15.5rem;
+  aspect-ratio: 320 / 194;
+  color: var(--ink);
+  font-family: Bangers, cursive;
+  font-size: 1.2rem;
+  line-height: 1.05;
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
+}
+
+.bubble svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.bubble path {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 6;
+  stroke-linejoin: round;
+}
+
+.bubble span {
+  position: absolute;
+  /* the middle of the ellipse, right of the middle of the shape */
+  inset: 5% 8% 23% 14%;
+  display: grid;
+  place-content: center;
+}
+
+.bubble b {
+  color: var(--red);
+  font-weight: inherit;
+  font-size: 1.3em;
 }
 
 /* ---- the footer ------------------------------------------------------------------------------------------ */
@@ -783,8 +894,8 @@ ul {
 
 /* ---- the horde (horde.ts) ------------------------------------------------------------------------------- */
 
-/* A layer over the whole page, above everything on it, that no pointer ever hits: every link under a
-   critter stays clickable. Its canvas sits in the page — the script sets its top as the view moves —
+/* A layer over the whole page, above everything on it, that no pointer ever hits: the script asks for
+   itself whether a click is on a critter, and all others go to the page. Its canvas sits in the page — the script sets its top as the view moves —
    so it scrolls with the content; the layer clips it to the page, so it never makes the page longer */
 .horde-layer {
   position: absolute;
@@ -799,6 +910,11 @@ ul {
   left: 0;
   display: block;
   pointer-events: none;
+}
+
+.on-critter,
+.on-critter * {
+  cursor: pointer !important;
 }
 
 /* ---- wide ------------------------------------------------------------------------------------------------- */
@@ -898,7 +1014,8 @@ ul {
   }
 
   .trick {
-    min-height: 64rem;
+    /* the stack hangs lower the wider the window: down to the bottom of its caption, and the tear below that */
+    min-height: calc(43.5rem + 18vw + var(--tear));
     padding-top: 7rem;
     padding-bottom: 14rem;
   }
@@ -935,10 +1052,13 @@ ul {
     right: calc(var(--edge-right) + 2rem);
     bottom: 3.5rem;
     left: auto;
+    max-width: calc(55vw - var(--edge-right) - 4rem);
     font-size: 1.6rem;
   }
 
   .trick-text {
+    /* beside the stack, which takes the right 55vw */
+    max-width: min(34ch, 45vw - var(--gutter) - 2rem);
     margin-top: 3rem;
     font-size: 1.5rem;
   }
@@ -1199,19 +1319,21 @@ ul {
     position: absolute;
     right: calc(var(--edge-right) + 9vw);
     bottom: -11rem;
-    width: 36rem;
+    width: min(36rem, 40vw);
     margin: 0;
   }
 
   .panel {
-    width: 26rem;
-    height: 16rem;
-    margin-top: 3rem;
+    width: min(36rem, 46vw);
+    height: 24rem;
+    margin-top: 5.5rem;
   }
 
   .bubble {
-    width: 15rem;
-    font-size: 1.5rem;
+    top: -4rem;
+    right: -3rem;
+    width: 23rem;
+    font-size: 1.9rem;
   }
 }
 

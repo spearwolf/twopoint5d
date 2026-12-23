@@ -37,7 +37,7 @@ const {into, seed = 1, columns = 40, rows = 5} = Astro.props;
     z-index: 3;
     display: block;
     width: 100%;
-    height: clamp(5rem, 11vw, 12rem);
+    height: var(--tear);
     pointer-events: none;
     fill: var(--into);
   }

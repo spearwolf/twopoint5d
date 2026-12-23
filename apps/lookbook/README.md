@@ -229,7 +229,7 @@ agents. Class names of the pages must keep clear of Tailwind's utilities (`inlin
 
 `/` is a showcase, not documentation: `src/pages/index.astro` with its own layout
 `layouts/LandingLayout.astro` and the stylesheet `styles/landing.css`. The text and links are
-plain HTML; four `Display`s of the library draw the moving parts over it, and a page needs none of
+plain HTML; five `Display`s of the library draw the moving parts over it, and a page needs none of
 them to read.
 
 | Scene | Module | What it draws |
@@ -237,12 +237,17 @@ them to read.
 | hero | `src/landing/hero.ts` | the poster on top: five painted layers in depth as one `StageArt`. The pointer leans the camera, the scroll drives it in. The words of the headline are HTML, one half behind the canvas and one before it |
 | layer stack | `src/landing/layerStack.ts`, with `stackPose.ts` and `stackFraming.ts` | four planes in depth as stage art, turned by hover or swipe, swaying on its own |
 | sine scroller | `src/landing/scrollerBand.ts`, with `scrollerText.ts` | the band's text through `writeText()` and `wave()`, with a critter on it |
-| horde and comic critter | `src/landing/horde.ts`, with `hordeTracks.ts` and `critterTimeline.ts` | critters hopping along the top edge of every element with `data-ledge="<count> <height>"` (and `left` for a horde from the right), and the one in the comic panel, on a click-through canvas that scrolls with the page |
+| horde | `src/landing/horde.ts`, with `critterCrowd.ts` and `hordeTracks.ts` | critters hopping along the top edge of every element with `data-ledge="<crowd> <height>"` (critters per 1000 px of the page, the px of the highest hops, and `left` for a horde from the right), spread in packs and gaps by a noise, on a click-through canvas that scrolls with the page; a click breaks one up with the `Glitch` of the library, and it hops in anew |
+| comic panel | `src/landing/comicPanel.ts`, with `critterCrowd.ts`, `hordeTracks.ts` and `critterTimeline.ts` | a horde on the ground of the panel and the critter that speaks in front of it, both clickable; two layers of the parallax of its section |
+
+The two shelves, atlas and docs, and the section below them have a parallax in HTML: `lean.ts` writes where the mouse
+is on an element with `data-lean` into `--lean-x` and `--lean-y`, and `landing.css` slips its layers by them; the comic
+panel reads the same two for its canvas.
 
 `sceneHost.ts` is the lifecycle: it loads the scene code after the first paint, mounts each scene
 into its `[data-scene]` box (the horde alone mounts on `document.body`, as a click-through layer
 over the page), and puts the still back when a scene fails. `sceneShell.ts` is what
-all four scenes share: canvas, listeners, motion preference, lost-context wiring
+all five scenes share: canvas, listeners, motion preference, lost-context wiring
 and `dispose()`. `landingData.ts` computes the asset chips and the cut of the demo list for the
 wall of posters, so the demo count is never typed in. Under `prefers-reduced-motion: reduce` nothing
 sways, scrolls or hops; the critters stand and blink, and turning the stack by hand stays.
@@ -268,9 +273,9 @@ the canvas.
 | --- | --- |
 | `layer-stack` | under reduced motion, which holds the stack in the middle pose of its sway; in a box made large enough for the scene to frame the whole stack unpanned. The still is centred on the point the camera turns about; `landing.css` places and pans it as the scene frames that pose (`stackFraming.ts`, whose spec holds the two numbers of the stylesheet to it) |
 | `scroller` | in motion, at 1920 px, the band unturned: the text mid-wave, from the visible left edge of the band; a wider band shows black past it. The critter on the band sits outside the band's box and is left out |
-| `comic` | under reduced motion, at 1440 px, where no critter of the horde stands near the panel; the box unturned around the middle of the turned one, and `landing.css` turns the still back upright |
+| `comic` | under reduced motion, in a panel of the desktop's size, unturned: the whole canvas with the standing horde and the critter in front, on a clear ground; `landing.css` turns the still as it turns the canvas |
 
-A critter blinks now and then: the stack and the comic critter are taken nine times, 0.3 s
+A critter blinks now and then: the stack and the comic panel are taken nine times, 0.3 s
 apart, and the capture that came out most often — the open eye — is kept. A still is written only
 when its scene drew; one that fails keeps its old file, and the run exits with 1.
 `scripts/lookbook/landingStills.test.mjs` (`pnpm test:scripts`) fails when a still has no

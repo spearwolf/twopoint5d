@@ -1,132 +1,44 @@
-// The horde and the comic critter of the landing page: critters out of one sprite sheet, five colours
-// by palette swap, hopping along the top edge of every element with a `data-ledge`, each with a shadow
-// on its ground line; and one critter at twice the size in the comic panel, wobbling and blinking.
+// The horde of the landing page: critters hopping along the top edge of every element with a
+// `data-ledge` (critterCrowd.ts draws them, hordeTracks.ts says where they are). A click on one breaks
+// it up, and it hops in anew from the edge of the page.
 //
-// One canvas over the whole page draws them all, click-through. It is not `position: fixed`: it
-// sits absolutely in the page, the height of the view and a margin above and below, so the browser
-// scrolls it with the content — a fling on a phone scrolls off the main thread, and a fixed canvas
+// One canvas over the whole page draws them all. No pointer hits it: the listeners on the document ask
+// whether a critter is under the pointer, and everything else on the page works as without it. It is
+// not `position: fixed`: it sits absolutely in the page, the height of the view and a margin above and
+// below, so the browser scrolls it with the content — a fling on a phone scrolls off the main thread, and a fixed canvas
 // whose camera followed `scrollY` would trail it. When the view nears an edge of the canvas, the
 // canvas jumps to the scroll position (canvasWindow()), and the frame that moves it draws the
 // scene for its new place. An orthographic view maps one unit to one CSS pixel: the sprites live
 // in page coordinates, `y` negated, and a group shifts them into the window of the canvas.
-import {
-  AtlasFrame,
-  animationFrameAt,
-  defineSprite,
-  Display,
-  FeatureSprites,
-  FlatPlacement,
-  Flip,
-  FramePacer,
-  InstancePosition,
-  OrthographicProjection,
-  paletteSwap,
-  QuadBase,
-  QuadSize,
-  type SpriteOf,
-  Stage2D,
-  StageRenderer,
-  type TextureAtlasFrame,
-  TextureColor,
-  TextureStore,
-  Tint,
-} from '@spearwolf/twopoint5d';
-import {Color, DataTexture, Group, NearestFilter, RGBAFormat, SRGBColorSpace, UnsignedByteType} from 'three/webgpu';
-import assetsUrl from '~demos/utils/assetsUrl';
+import {Display, FramePacer, OrthographicProjection, Stage2D, StageRenderer} from '@spearwolf/twopoint5d';
+import {Color, Group} from 'three/webgpu';
 import {DemoParts} from '~demos/utils/demoParts';
-import {SeededRandom} from '~demos/utils/seededRandom';
-import {critterTimeline} from './critterTimeline.js';
-import {
-  type CritterPlace,
-  canvasWindow,
-  critterAt,
-  hopFrame,
-  hopSeconds,
-  type Ledge,
-  parseLedge,
-  runPhase,
-  type ShadowLook,
-  shadowOf,
-  type Track,
-  trackOnLedge,
-} from './hordeTracks.js';
+import {CritterCrowd, loadCritterArt, type Member} from './critterCrowd.js';
+import {canvasWindow, type Hopper, hordeOn, type Ledge, parseLedge} from './hordeTracks.js';
 import type {SceneEnv, SceneHandle} from './sceneHost.js';
 import {openSceneShell} from './sceneShell.js';
 
 const SUBJECT = 'horde';
-const BASE_URL = assetsUrl('landing/');
 
-// the critter's canvas, 32 × 32 pixels of the art: the horde at zoom 1, the comic critter at zoom 2
-const CRITTER = 32;
-const COMIC_ZOOM = 2;
-// the five colours, critter-palette.png rows 0 … 4; the comic critter is the green of row 0
-const COLORS = 5;
-// the comic critter's feet stand this far above the bottom of its box: the top of the panel's
-// ground (landing.css, .comic-box)
-const COMIC_FEET = 6;
+// seeded, so the horde is the same on every visit
+const SEED = 7;
 
-// the shadow: a dark ellipse 24 × 6 pixels of the art on the ground, under the feet a pixel down
-const SHADOW = {width: 24, height: 6, below: 1} as const;
+// the class on the root element while the mouse is on a critter (landing.css)
+const ON_CRITTER = 'on-critter';
 
-// the critters standing under reduced motion blink in this many groups, this many seconds apart
-const BLINK_GROUPS = 6;
-const BLINK_STEP = 0.45;
-
-// How far beyond its ledge a track's critters may be on screen. A critter rises above its ground
+// How far beyond its ledge the critters may be on screen. A critter rises above its ground
 // line by its hop and its own height, up to 150 + 32 pixels above the top of a ledge still below
 // the view; a shadow reaches a few pixels below the bottom of a ledge already above it. The root
 // of the observer reaches that far beyond the view
 const ROOM = {above: 32, below: 200} as const;
 
-// critters and shadows are pixels opaque or clear, drawn in order without depth: the shadows first.
-// The shadows blend by their opacity
-const CUT_OUT = {transparent: true, depthTest: false, depthWrite: false, alphaTest: 0.5} as const;
-const BLENDED = {transparent: true, depthTest: false, depthWrite: false, alphaTest: 0.01} as const;
-
-const CritterKind = defineSprite({
-  base: QuadBase,
-  features: [InstancePosition, FlatPlacement, QuadSize, AtlasFrame, TextureColor, Flip, paletteSwap({colors: 10})],
-});
-
-const ShadowKind = defineSprite({
-  base: QuadBase,
-  features: [InstancePosition, FlatPlacement, QuadSize, TextureColor, Tint],
-});
-
-type Critter = SpriteOf<typeof CritterKind>;
-type Shadow = SpriteOf<typeof ShadowKind>;
-
-/** The shadow's ellipse, black, opaque inside and clear outside, one texel per pixel of the art. */
-function shadowTexture(): DataTexture {
-  const {width, height} = SHADOW;
-  const data = new Uint8Array(width * height * 4);
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const dx = (x + 0.5 - width / 2) / (width / 2);
-      const dy = (y + 0.5 - height / 2) / (height / 2);
-      data[(y * width + x) * 4 + 3] = dx * dx + dy * dy <= 1 ? 0xff : 0;
-    }
-  }
-  const texture = new DataTexture(data, width, height, RGBAFormat, UnsignedByteType);
-  texture.colorSpace = SRGBColorSpace;
-  texture.magFilter = NearestFilter;
-  texture.minFilter = NearestFilter;
-  texture.needsUpdate = true;
-  return texture;
-}
-
-/** An even number of whole pixels near `size`: a sprite centred on a whole pixel keeps its edges on the grid. */
-const evenPixels = (size: number): number => 2 * Math.max(1, Math.round(size / 2));
-
 /**
  * Mounts the horde over `body` (the contract of `sceneHost.ts`, which hands the key `horde` the
- * body and restores no still for it): a layer over the whole page with the canvas in it. The still
- * of the comic panel is this scene's: hidden once the first frame is drawn, shown again as the
- * scene goes. Rejects — having taken down what it built — when the display cannot start, an asset
- * does not load or a `data-ledge` cannot be read.
+ * body and restores no still for it): a layer over the whole page with the canvas in it. Rejects —
+ * having taken down what it built — when the display cannot start, an asset does not load or a
+ * `data-ledge` cannot be read.
  */
 export async function mount(body: HTMLElement, env: SceneEnv): Promise<SceneHandle> {
-  const comicBox = document.querySelector<HTMLElement>('[data-scene="comic"]');
   const layer = document.createElement('div');
   layer.className = 'horde-layer';
   layer.setAttribute('aria-hidden', 'true');
@@ -138,8 +50,7 @@ export async function mount(body: HTMLElement, env: SceneEnv): Promise<SceneHand
     box: body,
     container: layer,
     className: 'horde-canvas',
-    still: comicBox?.querySelector('img') ?? null,
-    describedBy: comicBox ?? undefined,
+    still: null,
     onMotionChange: () => frames?.invalidate(),
   });
   const {canvas, signal, dispose} = shell;
@@ -204,169 +115,87 @@ export async function mount(body: HTMLElement, env: SceneEnv): Promise<SceneHand
     const world = new Group();
     stage.scene.add(world);
 
-    const store = parts.keep(new TextureStore(renderer));
-    store.parse(
-      {
-        defaultTextureClasses: ['nearest', 'srgb'],
-        items: {critter: {atlasUrl: 'critter.json', atlasAdapter: 'aseprite'}, palette: {imageUrl: 'critter-palette.png'}},
-      },
-      {baseUrl: BASE_URL},
-    );
-    const shadowMap = shadowTexture();
-    parts.onDispose(() => shadowMap.dispose());
-
-    const [[sheet, animations], palette] = await Promise.all([
-      store.getAsync('critter', ['texture', 'frameBasedAnimations']),
-      store.getAsync('palette', 'texture'),
-      display.start(),
-    ]);
+    const [art] = await Promise.all([loadCritterArt(parts, renderer), display.start()]);
     if (shell.isDisposed) return {dispose};
 
-    const hop = animations.animation('hop').frames;
-    const blink = animations.animation('blink');
-    const comicFrameAt = critterTimeline(animations.animation('wobble'), blink, (tag) => tag.frames);
+    // --- the critters ------------------------------------------------------------------------------
 
-    // --- the tracks ------------------------------------------------------------------------------
-
-    let tracks: Track[] = [];
-    // seconds per hop of each track
-    let hopTime: number[] = [];
-    // the comic critter's feet in the page
-    const comic = {x: 0, y: 0};
-
-    const readLayout = () => {
+    /** The horde of every ledge, where the layout of the page has the ledges now. */
+    const gather = (): Hopper[] => {
       const pageWidth = document.documentElement.clientWidth;
-      tracks = Array.from(ledges, ([element, ledge]) =>
-        trackOnLedge(ledge, element.getBoundingClientRect().top + window.scrollY, pageWidth),
+      return Array.from(ledges).flatMap(([element, ledge], i) =>
+        hordeOn(ledge, element.getBoundingClientRect().top + window.scrollY, pageWidth, SEED + i),
       );
-      hopTime = tracks.map(hopSeconds);
-      if (comicBox) {
-        // the middle of the box stays where it is as the panel turns; its own size is the unturned one
-        const box = comicBox.getBoundingClientRect();
-        comic.x = Math.round(box.left + box.width / 2);
-        comic.y = Math.round(box.top + window.scrollY + box.height / 2 + comicBox.offsetHeight / 2 - COMIC_FEET);
-      }
+    };
+
+    const crowd = new CritterCrowd(parts, art, gather().length);
+    world.add(crowd.group);
+
+    /** Reads where the ledges are and lets the horde in anew, the same for the same page. */
+    const readLayout = () => {
+      crowd.enter(gather());
       frames?.invalidate();
     };
     readLayout();
 
-    // --- the critters ------------------------------------------------------------------------------
+    // --- the pointer -------------------------------------------------------------------------------
 
-    const total = tracks.reduce((sum, {count}) => sum + count, 0) + 1;
-    const shadows = parts.keep(
-      new FeatureSprites(ShadowKind, {
-        capacity: total,
-        attributeUsage: {dynamic: ['size', 'color']},
-        textures: {colorMap: shadowMap},
-        ...BLENDED,
-      }),
-    );
-    shadows.name = 'shadows';
-    shadows.renderOrder = 0;
-    world.add(shadows);
-
-    const critters = parts.keep(
-      new FeatureSprites(CritterKind, {
-        capacity: total,
-        attributeUsage: {dynamic: ['texCoords', 'flip']},
-        // the position is the middle of the bottom edge: the pivot of the sheet, where the feet stand
-        baseArgs: [0.5, 0.5, 0, 0.5],
-        textures: {colorMap: sheet, palette},
-        ...CUT_OUT,
-      }),
-    );
-    critters.name = 'critters';
-    critters.renderOrder = 1;
-    world.add(critters);
-
-    // the horde: per critter its track, where it starts on it as a share of the track, and when it
-    // blinks. A share, so that a page that changes its width, and with it the number of hops of
-    // a track, keeps the critters spread along the whole of it. Seeded,
-    // so the horde lays out the same on every visit, and the five colours mixed along every track.
-    // The critters blink in a few groups rather than each on its own: standing, the scene draws only
-    // when a blink changes a frame, and 50 blinks of their own would change one in nearly every frame
-    const random = new SeededRandom(7);
-    const horde: {
-      track: number;
-      start: number;
-      blinkAt: number;
-      sprite: Critter;
-      shadow: Shadow;
-      frame?: TextureAtlasFrame<unknown>;
-    }[] = [];
-    tracks.forEach(({count}, track) => {
-      for (let k = 0; k < count; k++) {
-        const sprite = critters.createSprite()!;
-        sprite.setSize(CRITTER, CRITTER);
-        sprite.paletteRow = horde.length % COLORS;
-        const shadow = shadows.createSprite()!;
-        horde.push({
-          track,
-          start: (k + random.range(0.15, 0.85)) / count,
-          blinkAt: BLINK_STEP * Math.floor(random.range(0, BLINK_GROUPS)),
-          sprite,
-          shadow,
-        });
-      }
-    });
-
-    const comicSprite = comicBox ? critters.createSprite()! : undefined;
-    const comicShadow = comicBox ? shadows.createSprite()! : undefined;
-    let comicFrame: TextureAtlasFrame<unknown> | undefined;
-    if (comicSprite && comicShadow) {
-      comicSprite.setSize(CRITTER * COMIC_ZOOM, CRITTER * COMIC_ZOOM);
-      comicShadow.setSize(SHADOW.width * COMIC_ZOOM, SHADOW.height * COMIC_ZOOM);
-      comicShadow.a = shadowOf(0).opacity;
-    }
-
-    const at: CritterPlace = {x: 0, y: 0, air: 0, facingLeft: false};
-    const look: ShadowLook = {scale: 0, opacity: 0};
-
-    /** Puts every critter where it is `now`: hopping with motion, standing and blinking without. */
-    const pose = (now: number, motion: boolean): boolean => {
-      let changed = false;
-      for (const critter of horde) {
-        const track = tracks[critter.track]!;
-        const start = critter.start * (track.points.length - 1);
-        const run = motion ? now / hopTime[critter.track]! + start : start;
-        critterAt(track, runPhase(track, run), at);
-        // without motion the critter stands on the ground line under where its run would lift it
-        const ground = at.y + track.height * at.air;
-        const air = motion ? at.air : 0;
-        const feet = motion ? at.y : ground;
-        const frame = motion ? hop[hopFrame(run)]! : blink.frames[animationFrameAt(blink, now + critter.blinkAt)]!;
-        const {sprite, shadow} = critter;
-        sprite.setPosition(Math.round(at.x), -Math.round(feet), 0);
-        if (frame !== critter.frame) {
-          critter.frame = frame;
-          sprite.setFrame(frame);
-          changed = true;
-        }
-        sprite.flipX = at.facingLeft ? 1 : 0;
-        shadowOf(air, look);
-        shadow.setSize(evenPixels(SHADOW.width * look.scale), evenPixels(SHADOW.height * look.scale));
-        shadow.setPosition(Math.round(at.x), -(Math.round(ground) + SHADOW.below), 0);
-        shadow.a = look.opacity;
-      }
-      if (comicSprite && comicShadow) {
-        const frame = comicFrameAt(now, motion);
-        if (frame !== comicFrame) {
-          comicFrame = frame;
-          comicSprite.setFrame(frame);
-          changed = true;
-        }
-        comicSprite.setPosition(comic.x, -comic.y, 0);
-        comicShadow.setPosition(comic.x, -(comic.y + SHADOW.below * COMIC_ZOOM), 0);
-      }
-      return changed;
+    /** The critter in front of all others under a pointer, unless something above the horde is there: the register. */
+    const critterUnder = ({clientX, clientY, target, pointerType}: PointerEvent): Member | undefined => {
+      if (target instanceof Element && target.closest('.edge')) return undefined;
+      return crowd.memberAt(clientX + window.scrollX, clientY + window.scrollY, pointerType !== 'mouse');
     };
+
+    const {classList} = document.documentElement;
+    const breakUp = (critter: Member) => {
+      crowd.breakUp(critter);
+      frames?.invalidate();
+    };
+
+    // the critter the press went down on: the click that ends the press is its own, and not that of the
+    // link under it. A mouse hits as it goes down, before the critter has hopped on; a finger may be
+    // about to scroll, and hits with the click
+    let pressed: Member | undefined;
+    const listen = {capture: true, signal} as const;
+    document.addEventListener(
+      'pointerdown',
+      (event) => {
+        pressed = event.isPrimary && event.button === 0 ? critterUnder(event) : undefined;
+        if (pressed && event.pointerType === 'mouse') breakUp(pressed);
+      },
+      listen,
+    );
+    // no text selected and no link dragged along by a hit
+    document.addEventListener('mousedown', (event) => pressed && event.preventDefault(), listen);
+    document.addEventListener(
+      'click',
+      (event) => {
+        // a click of the keyboard or of a script, which no press came before, has a detail of 0
+        if (!pressed || event.detail === 0) return;
+        event.preventDefault();
+        event.stopPropagation();
+        breakUp(pressed);
+        pressed = undefined;
+      },
+      listen,
+    );
+
+    // where the mouse was last: the critters hop under it as it rests, so every frame looks again
+    let mouse: PointerEvent | undefined;
+    document.addEventListener('pointermove', (event) => (mouse = event.pointerType === 'mouse' ? event : undefined), {
+      passive: true,
+      signal,
+    });
+    document.documentElement.addEventListener('pointerleave', () => (mouse = undefined), {signal});
+    signal.addEventListener('abort', () => classList.remove(ON_CRITTER));
 
     // --- the frame loop ----------------------------------------------------------------------------
 
     frames = parts.keep(new FramePacer(display));
     frames.onFrame(({now}) => {
       const motion = shell.motion;
-      const changed = pose(now, motion);
+      const changed = crowd.pose(now, motion);
+      classList.toggle(ON_CRITTER, mouse !== undefined && critterUnder(mouse) !== undefined);
       // the hops run on and on; standing, a critter changes only as it blinks
       return motion ? 'steady' : changed;
     });
@@ -382,11 +211,8 @@ export async function mount(body: HTMLElement, env: SceneEnv): Promise<SceneHand
       sr.updateFrame(frame.now, frame.deltaTime, frame.frameNo);
       world.position.set(-stage.width / 2, top! + stage.height / 2, 0);
       if (frames!.shouldDraw(frame, moved)) {
-        critters.update();
-        shadows.update();
+        crowd.update();
         sr.renderTo(frame.renderer);
-        // the first frame is on the canvas: the still of the comic panel goes in the same frame
-        shell.shown();
       }
     });
 
@@ -400,8 +226,7 @@ export async function mount(body: HTMLElement, env: SceneEnv): Promise<SceneHand
       if (!shell.isDisposed) readLayout();
     });
 
-    // nothing to draw while neither a ledge, with the room of its hops, nor the comic
-    // panel is in view
+    // nothing to draw while no ledge, with the room of its hops, is in view
     const inView = new Set<Element>();
     const views = new IntersectionObserver(
       (entries) => {
@@ -410,11 +235,12 @@ export async function mount(body: HTMLElement, env: SceneEnv): Promise<SceneHand
           else inView.delete(entry.target);
         }
         display.pause = inView.size === 0;
+        // no frame looks for a critter under the mouse then
+        if (display.pause) classList.remove(ON_CRITTER);
       },
       {rootMargin: `${ROOM.above}px 0px ${ROOM.below}px 0px`},
     );
     for (const element of ledges.keys()) views.observe(element);
-    if (comicBox) views.observe(comicBox);
     observers.push(views);
 
     frames.invalidate();

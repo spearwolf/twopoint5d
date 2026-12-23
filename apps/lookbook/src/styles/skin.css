@@ -26,6 +26,9 @@
   --face-hand: 'Permanent Marker', cursive;
   --face-mono: 'IBM Plex Mono', ui-monospace, monospace;
 
+  /* the height of the tear between two floods (PixelEdge.astro) */
+  --tear: clamp(5rem, 11vw, 12rem);
+
   /* the room the register takes: a strip on the right edge, on a phone one along the bottom */
   --edge-right: 0px;
   --edge-bottom: 3.25rem;

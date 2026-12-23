@@ -35,8 +35,8 @@ const STACK_BOX = {width: 720, height: 400};
 // the poses the stack shows by the time the blink of the critter has come and gone once or more
 const STACK_SAMPLES = 9;
 const COMIC_SAMPLES = 9;
-// the comic critter is 64 CSS pixels wide, its shadow narrower (horde.ts)
-const COMIC_CRITTER = 64;
+// the inside of the comic panel on the desktop (landing.css, .panel, without its frame)
+const COMIC_BOX = {width: 564, height: 372};
 const SAMPLE_INTERVAL_MS = 300;
 // the scroller: a band as wide as a large desktop; narrower ones show its left part
 const SCROLLER_VIEW = {width: 1920, height: 1080};
@@ -188,38 +188,36 @@ async function scroller(page, timeoutMs) {
 }
 
 /**
- * The comic critter on the clear ground of its box, standing under reduced motion with its eye open.
+ * The horde of the comic panel and the critter in front of it, standing under reduced motion with their
+ * eyes open: the whole canvas, which reaches beyond the panel on every side. The panel is turned and the
+ * canvas turned back, so the still is taken upright, and landing.css turns it as it turns the canvas.
  *
  * @type {(page: Page, timeoutMs: number) => Promise<Buffer>}
  */
 async function comic(page, timeoutMs) {
-  await page.addStyleTag({content: `${ONLY_SCENES} .horde-canvas {visibility: visible !important}`});
-  await page.locator('.comic-box').evaluate((box) => box.scrollIntoView({block: 'center'}));
-  await untilDrawn(page, 'comic', timeoutMs);
-  await delay(SAMPLE_INTERVAL_MS);
-  // The panel is turned, the critter is not: the still is the box unturned around the middle of the
-  // turned one, on whole CSS pixels as the horde places the critter (horde.ts), and landing.css turns
-  // it back upright
-  const clip = await page.locator('.comic-box').evaluate((box) => {
-    const rect = box.getBoundingClientRect();
-    const {offsetWidth: width, offsetHeight: height} = /** @type {HTMLElement} */ (box);
-    return {
-      x: Math.round(rect.left + rect.width / 2) - width / 2,
-      y: Math.round(rect.top + rect.height / 2) - height / 2,
-      width,
-      height,
-    };
+  await page.addStyleTag({
+    content: `${ONLY_SCENES}
+      .panel {transform: none !important}
+      .comic-box {position: fixed !important; top: 40px !important; left: 40px !important; overflow: visible !important;
+        width: ${COMIC_BOX.width}px !important; height: ${COMIC_BOX.height}px !important; background: none !important}
+      .comic-canvas {visibility: visible !important; rotate: none !important}`,
   });
-  // the horde hops across the panel; on the desktop's tracks none comes near the box, and should one
-  // ever, its pixels would show beside the critter's own width
-  const {alpha, width, height} = await captureAlpha(page, clip);
-  const bounds = alphaBounds(alpha, width, height);
-  const side = ((clip.width - COMIC_CRITTER) / 2) * (width / clip.width);
-  if (!bounds) throw new Error('the comic critter drew nothing');
-  if (bounds.left < side || bounds.right > width - side) {
-    throw new Error('something beside the comic critter shows in its box: a critter of the horde?');
-  }
-  return captureSteadiest(page, clip, COMIC_SAMPLES);
+  await untilDrawn(page, 'comic', timeoutMs);
+  // the scene may have started in the box of the page: the display takes the new size in a frame
+  await page.waitForFunction(
+    ({width, height}) => {
+      const canvas = document.querySelector('.comic-canvas');
+      // as far beyond the box on either side (comicPanel.ts)
+      return canvas && canvas.clientWidth > width && canvas.clientWidth - width === canvas.clientHeight - height;
+    },
+    COMIC_BOX,
+    {timeout: timeoutMs},
+  );
+  await delay(SAMPLE_INTERVAL_MS);
+  const canvas = await boxOf(page, '.comic-canvas');
+  const {alpha, width, height} = await captureAlpha(page, canvas);
+  if (!alphaBounds(alpha, width, height)) throw new Error('the comic panel drew nothing');
+  return captureSteadiest(page, canvas, COMIC_SAMPLES);
 }
 
 /**
@@ -231,7 +229,6 @@ const TAKES = {
   // the desktop layout: the stack's box is set apart from it anyway
   'layer-stack': {view: {width: 1440, height: 900}, reducedMotion: 'reduce', take: layerStack},
   scroller: {view: SCROLLER_VIEW, reducedMotion: 'no-preference', take: scroller},
-  // the desktop: the box is the same at every width, and no critter of the horde stands near it there
   comic: {view: {width: 1440, height: 900}, reducedMotion: 'reduce', take: comic},
 };
 

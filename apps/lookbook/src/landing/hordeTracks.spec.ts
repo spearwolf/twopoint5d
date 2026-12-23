@@ -2,14 +2,20 @@ import {describe, expect, it} from 'vitest';
 import {
   canvasWindow,
   critterAt,
+  crowdAt,
+  GLITCH_SECONDS,
+  glitchAfter,
   HOP,
   hopFrame,
   hopSeconds,
+  hordeOn,
+  noiseAt,
   parseLedge,
+  reenter,
   runPhase,
   shadowOf,
+  stroll,
   type Track,
-  trackOnLedge,
 } from './hordeTracks';
 
 const track: Track = {
@@ -19,7 +25,6 @@ const track: Track = {
     {x: 50, y: 80},
   ],
   height: 60,
-  count: 4,
 };
 
 describe('critterAt()', () => {
@@ -98,7 +103,7 @@ describe('canvasWindow()', () => {
 
 describe('the hop clock', () => {
   it('takes longer for a higher hop', () => {
-    expect(hopSeconds({...track, height: 120})).toBeGreaterThan(hopSeconds(track));
+    expect(hopSeconds(120)).toBeGreaterThan(hopSeconds(60));
   });
 
   it('holds the phase on the landing point while the critter lands and crouches', () => {
@@ -128,9 +133,9 @@ describe('the hop clock', () => {
 });
 
 describe('parseLedge()', () => {
-  it('reads count, height and the way of the horde', () => {
-    expect(parseLedge('12 90')).toEqual({count: 12, height: 90, leftwards: false});
-    expect(parseLedge('8 140 left')).toEqual({count: 8, height: 140, leftwards: true});
+  it('reads crowd, height and the way of the horde', () => {
+    expect(parseLedge('12 90')).toEqual({crowd: 12, height: 90, leftwards: false});
+    expect(parseLedge('8 140 left')).toEqual({crowd: 8, height: 140, leftwards: true});
   });
 
   it('refuses what is no ledge', () => {
@@ -140,24 +145,106 @@ describe('parseLedge()', () => {
   });
 });
 
-describe('trackOnLedge()', () => {
+describe('noiseAt()', () => {
+  it('is smooth, in [0, 1) and the same for the same seed', () => {
+    for (let x = -3; x < 20; x += 0.01) {
+      const value = noiseAt(5, x);
+      expect(value).toBeGreaterThanOrEqual(0);
+      expect(value).toBeLessThan(1);
+      expect(Math.abs(noiseAt(5, x + 0.01) - value)).toBeLessThan(0.02);
+    }
+    expect(noiseAt(5, 1.3)).toBe(noiseAt(5, 1.3));
+    expect(noiseAt(5, 1.3)).not.toBe(noiseAt(6, 1.3));
+  });
+});
+
+describe('hordeOn()', () => {
+  const ledge = {crowd: 30, height: 120, leftwards: false};
+
   for (const width of [390, 1440, 2560]) {
-    it(`runs over a page ${width} px wide on the ground line, from beyond one edge to beyond the other`, () => {
-      const {points, count, height} = trackOnLedge({count: 12, height: 90, leftwards: false}, 700, width);
-      expect({count, height}).toEqual({count: 12, height: 90});
-      expect(points.every(({y}) => y === 700)).toBe(true);
-      // a critter is 32 px wide and enters unseen
-      expect(points[0]!.x).toBeLessThanOrEqual(-32);
-      expect(points.at(-1)!.x).toBeCloseTo(width + 40);
-      // the hops are all as far, and about as far as they are high
-      const hop = points[1]!.x - points[0]!.x;
-      expect(hop).toBeGreaterThan(60);
-      expect(hop).toBeLessThan(160);
+    it(`crowds a page ${width} px wide by its width, from beyond one edge to beyond the other`, () => {
+      const horde = hordeOn(ledge, 700, width, 7);
+      expect(horde).toHaveLength(Math.round(30 * (width / 1000)));
+      for (const {track} of horde) {
+        // a critter is 32 px wide and enters and leaves unseen
+        expect(track.points[0]!.x).toBeLessThanOrEqual(-32);
+        expect(track.points.at(-1)!.x).toBeGreaterThanOrEqual(width + 32);
+        expect(track.height).toBeLessThanOrEqual(120);
+        expect(track.points.every(({y}) => y >= 700 && y < 740)).toBe(true);
+      }
     });
   }
 
+  it('has at least one critter on the narrowest page', () => {
+    expect(hordeOn({...ledge, crowd: 1}, 0, 320, 7)).toHaveLength(1);
+  });
+
   it('comes from the right on a ledge that says so', () => {
-    const {points} = trackOnLedge({count: 1, height: 90, leftwards: true}, 0, 1000);
-    expect(points[0]!.x).toBeGreaterThan(points[1]!.x);
+    const {track} = hordeOn({...ledge, leftwards: true}, 0, 1000, 7)[0]!;
+    expect(track.points[0]!.x).toBeGreaterThanOrEqual(1032);
+    expect(track.points.at(-1)!.x).toBeLessThanOrEqual(-32);
+  });
+
+  it('is the same for the same seed, and another for another', () => {
+    expect(hordeOn(ledge, 0, 1440, 7)).toEqual(hordeOn(ledge, 0, 1440, 7));
+    expect(hordeOn(ledge, 0, 1440, 7)).not.toEqual(hordeOn(ledge, 0, 1440, 8));
+  });
+
+  it('stands in packs and gaps, as crowdAt() has them', () => {
+    const horde = hordeOn(ledge, 0, 20000, 7);
+    const places = horde.map(({track, start}) => critterAt(track, start / (track.points.length - 1)).x);
+    const inThePacks = places.filter((x) => crowdAt(7, x + 40) > 0.3).length;
+    let packs = 0;
+    for (let x = 0; x < 20000; x++) if (crowdAt(7, x) > 0.3) packs++;
+    // more of the horde than its even share is in the packs
+    expect(inThePacks / horde.length).toBeGreaterThan(1.4 * (packs / 20000));
+  });
+
+  it('draws those in front last', () => {
+    const grounds = hordeOn(ledge, 0, 1440, 7).map(({track}) => track.points[0]!.y);
+    expect(grounds).toEqual([...grounds].sort((a, b) => a - b));
+  });
+
+  it('takes as long for every track, so the packs stay together', () => {
+    const laps = hordeOn(ledge, 0, 1440, 7).map(({track, hopTime}) => hopTime * (track.points.length - 1));
+    for (const lap of laps) expect(lap).toBeCloseTo(laps[0]!);
+  });
+});
+
+describe('stroll()', () => {
+  it('keeps near the pace of the track and never runs back', () => {
+    for (const hopper of hordeOn({crowd: 30, height: 140, leftwards: false}, 0, 1440, 7)) {
+      let last = stroll(hopper, 0);
+      for (let now = 0.1; now < 60; now += 0.1) {
+        const run = stroll(hopper, now);
+        expect(run).toBeGreaterThan(last);
+        expect(Math.abs(run - hopper.start - now / hopper.hopTime)).toBeLessThanOrEqual(1.5);
+        last = run;
+      }
+    }
+  });
+});
+
+describe('reenter()', () => {
+  it('starts the critter beyond the edge it comes from, and lets it run on from there', () => {
+    for (const leftwards of [false, true]) {
+      for (const hopper of hordeOn({crowd: 10, height: 140, leftwards}, 0, 1440, 7)) {
+        reenter(hopper, 33);
+        const {x} = critterAt(hopper.track, runPhase(hopper.track, stroll(hopper, 33)));
+        // rounding may leave the run a hair before the start, which is the end of the track: unseen as well
+        expect(x <= -32 || x >= 1440 + 32).toBe(true);
+        expect(stroll(hopper, 33)).toBeCloseTo(0);
+        expect(stroll(hopper, 34)).toBeGreaterThan(0);
+      }
+    }
+  });
+});
+
+describe('glitchAfter()', () => {
+  it('shows at once and ends gone', () => {
+    expect(glitchAfter(0)).toBeGreaterThan(0.2);
+    expect(glitchAfter(GLITCH_SECONDS / 2)).toBeLessThan(1);
+    expect(glitchAfter(GLITCH_SECONDS)).toBe(1);
+    expect(glitchAfter(60)).toBe(1);
   });
 });

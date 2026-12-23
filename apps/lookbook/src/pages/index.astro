@@ -102,7 +102,7 @@ const description =
       <PixelEdge into="var(--acid)" seed={11} />
     </section>
 
-    <section class="agents" aria-labelledby="agents-heading" data-ledge="14 120">
+    <section class="agents" aria-labelledby="agents-heading" data-ledge="30 120">
       <h2 class="agents-heading" id="agents-heading">
         <span class="wide">Agents</span>
         <span class="frak">first class,</span>
@@ -157,34 +157,38 @@ const description =
       <PixelEdge into="var(--cyan)" seed={31} />
     </section>
 
-    <section class="shelves" data-ledge="10 90 left">
-      <a class="shelf shelf-atlas" href={atlasUrl}>
+    <section class="shelves" data-ledge="26 90 left">
+      <a class="shelf shelf-atlas" data-lean href={atlasUrl}>
         <span class="wide">Atlas</span>
         <span class="shelf-line hand"
           ><span class="bar">{features} features. what each is for, and when to keep your hands off it.</span></span
         >
         <img src={assetsUrl('poster/eye.webp')} width="788" height="1100" loading="lazy" alt="" />
       </a>
-      <a class="shelf shelf-docs" href={docsUrl}>
+      <a class="shelf shelf-docs" data-lean href={docsUrl}>
         <span class="frak">Docs</span>
         <span class="shelf-line hand">{GUIDES.length} guides. long ones. with pictures.</span>
       </a>
     </section>
 
-    <section class="jab" aria-labelledby="jab-heading" data-ledge="16 140">
+    <section class="jab" aria-labelledby="jab-heading" data-ledge="34 140" data-lean>
       <h2 class="jab-heading wide" id="jab-heading"><span>No splash</span> <span>screen.</span></h2>
       <p>No editor to install. No launcher, no seat license, no export button. Your game is a web page, and so is this one.</p>
       <div class="panel">
-        <div class="panel-ground" aria-hidden="true"></div>
         <div class="scene-box comic-box" data-scene="comic">
           <img
             src={makeUrl('images/landing/comic.webp')}
-            width="96"
-            height="76"
-            alt="The one-eyed critter stands in the comic panel."
+            width="604"
+            height="412"
+            alt="The one-eyed critter stands in front of a whole horde of its kind, in five colours."
           />
         </div>
-        <p class="bubble">one sprite sheet, human. the whole horde.<span class="bubble-tail" aria-hidden="true"></span></p>
+        <p class="bubble">
+          <svg viewBox="0 0 320 194" aria-hidden="true">
+            <path d="M82 135A145 70 0 1 1 128 147Q92 172 34 190Q72 162 82 135Z"></path>
+          </svg>
+          <span>one sprite sheet, human. <b>the whole horde.</b></span>
+        </p>
       </div>
       <img class="jab-beast" src={assetsUrl('poster/beast.webp')} width="730" height="1100" loading="lazy" alt="" />
     </section>
@@ -204,12 +208,16 @@ const description =
 <script>
   // the scene host: after the first paint it mounts the live scenes into their boxes, each scene's
   // code imported only then
+  import {leanAfterMouse} from '../landing/lean';
   import {startScenes} from '../landing/sceneHost';
+
+  leanAfterMouse();
 
   startScenes({
     hero: () => import('../landing/hero'),
     'layer-stack': () => import('../landing/layerStack'),
     scroller: () => import('../landing/scrollerBand'),
+    comic: () => import('../landing/comicPanel'),
     horde: () => import('../landing/horde'),
   });
 </script>
