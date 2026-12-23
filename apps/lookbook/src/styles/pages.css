@@ -1,0 +1,257 @@
+/*
+ * The docs, the atlas and the agents page, on the skin of the site (skin.css): a poster on top in the
+ * colour of the section, and text on paper below it. The text itself keeps still — a column of 70
+ * characters, black on paper —; what leaves the column is what is not read line by line: headings run
+ * on bars to the edge of the window, code and tables take the whole width.
+ */
+
+.page {
+  --flood: var(--paper);
+
+  position: relative;
+  overflow-x: clip;
+  background: var(--paper);
+  color: var(--ink);
+  color-scheme: light;
+  font-family: var(--face);
+  padding-bottom: var(--edge-bottom);
+}
+
+html:has(.page) {
+  background: var(--paper);
+  color-scheme: light;
+  scrollbar-color: var(--ink) transparent;
+}
+
+.page[data-section='atlas'] {
+  --flood: var(--cyan);
+}
+.page[data-section='agents'] {
+  --flood: var(--acid);
+}
+
+.page :is(a, button, summary, pre):focus-visible {
+  outline: 4px solid var(--red);
+  outline-offset: 2px;
+}
+
+.page-head {
+  position: relative;
+  /* the figure on a poster hangs over its side, and over its bottom edge */
+  overflow-x: clip;
+  padding: 6.5rem calc(var(--edge-right) + var(--gutter)) 3rem var(--gutter);
+  background:
+    radial-gradient(circle at center, rgb(10 10 18 / 16%) 1.4px, transparent 1.9px) 0 0 / 8px 8px,
+    var(--flood);
+}
+
+.page-body {
+  padding: 0 calc(var(--edge-right) + var(--gutter)) 6rem var(--gutter);
+}
+
+/* the way out for an agent, stamped over the corner of the poster */
+.agent-stamp {
+  position: absolute;
+  top: 1.6rem;
+  right: calc(var(--edge-right) + 1rem);
+  z-index: 4;
+  padding: 0.5rem 0.7rem;
+  border: 3px solid var(--ink);
+  background: var(--acid);
+  color: var(--ink);
+  font-family: var(--face-mono);
+  font-weight: 500;
+  font-size: 0.75rem;
+  line-height: 1.1;
+  max-width: calc(100% - 13.5rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform: rotate(3deg);
+}
+
+.page[data-section='agents'] .agent-stamp {
+  background: var(--paper);
+}
+
+.agent-stamp:hover {
+  background: var(--ink);
+  color: var(--acid);
+}
+
+.agent-stamp b {
+  font-weight: 700;
+}
+
+/* ---- the rendered Markdown, over prose.css -------------------------------------------------------- */
+
+.page .site-prose {
+  --prose-text: #17171f;
+  --prose-muted: #55555f;
+  --prose-heading: var(--ink);
+  --prose-link: var(--ink);
+  --prose-rule: var(--ink);
+
+  font-size: 1.0625rem;
+  line-height: 1.6;
+}
+
+.page .site-prose > :is(p, ul, ol, blockquote) {
+  max-width: 70ch;
+}
+
+.page .site-prose a {
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--red);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 0.18em;
+}
+
+.page .site-prose a:hover {
+  background: var(--ink);
+  color: var(--acid);
+}
+
+/* the title of a page stands on its poster */
+.page .site-prose > h1:first-child {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  clip-path: inset(50%);
+}
+
+/* a bar that starts at the text and runs out of the window */
+.page .site-prose h2 {
+  width: calc(100% + var(--edge-right) + var(--gutter));
+  margin: 4.5rem 0 1.75rem;
+  padding: 0.34em 0.4em 0.3em;
+  border: 0;
+  background: var(--ink);
+  color: var(--acid);
+  font-weight: 900;
+  font-stretch: 125%;
+  font-size: clamp(1.45rem, 3.4vw, 2.75rem);
+  letter-spacing: -0.035em;
+  line-height: 1;
+  scroll-margin-top: 1.5rem;
+}
+
+.page .site-prose h2 code {
+  background: none;
+  color: inherit;
+}
+
+.page .site-prose h3 {
+  margin: 3.25rem 0 0.9rem;
+  font-weight: 900;
+  font-stretch: 62%;
+  font-size: clamp(1.75rem, 2.6vw, 2.3rem);
+  letter-spacing: -0.01em;
+  line-height: 1;
+  scroll-margin-top: 1.5rem;
+}
+
+.page .site-prose h3::before {
+  display: inline-block;
+  width: 0.62em;
+  height: 0.62em;
+  margin-right: 0.4em;
+  background: var(--red);
+  content: '';
+}
+
+.page .site-prose h4 {
+  width: fit-content;
+  padding: 0.15em 0.4em;
+  background: var(--yellow);
+  font-weight: 800;
+  scroll-margin-top: 1.5rem;
+}
+
+.page .site-prose :not(pre) > code {
+  padding: 0.05em 0.3em;
+  border-radius: 0;
+  background: #dfdaca;
+  font-family: var(--face-mono);
+  font-size: 0.88em;
+}
+
+.page .site-prose a:hover code {
+  background: none;
+  color: inherit;
+}
+
+.page .site-prose pre {
+  margin: 1.75rem 0 2.25rem;
+  padding: 1.4rem 1.5rem;
+  border-left: 0.9rem solid var(--red);
+  border-radius: 0;
+  background: var(--ink) !important;
+  box-shadow: 10px 10px 0 #d6d1c2;
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+.page .site-prose pre code {
+  font-family: var(--face-mono);
+}
+
+.page .site-prose table {
+  margin: 1.75rem 0 2.25rem;
+  font-size: 0.95rem;
+}
+
+.page .site-prose :is(th, td) {
+  padding: 0.6rem 0.8rem;
+  border: 2px solid var(--ink);
+}
+
+.page .site-prose th {
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 800;
+}
+
+.page .site-prose blockquote {
+  padding: 0.4rem 0 0.4rem 1.2rem;
+  border-left: 0.6rem solid var(--magenta);
+  color: var(--prose-text);
+}
+
+.page .site-prose li::marker {
+  color: var(--red);
+  font-weight: 900;
+}
+
+/* the figures of the guides are drawn on white: pasted onto the paper, a little askew */
+.page .site-prose img {
+  border: 3px solid var(--ink);
+  background: #fff;
+  box-shadow: 10px 10px 0 var(--cyan);
+  transform: rotate(-0.4deg);
+}
+
+.page .site-prose hr {
+  border-top: 6px solid var(--ink);
+}
+
+@media (width >= 64rem) {
+  .page-head {
+    padding-top: 8rem;
+  }
+
+  .page-body.with-aside {
+    display: grid;
+    grid-template-columns: 15rem minmax(0, 1fr);
+    gap: 3.5rem;
+  }
+
+  .agent-stamp {
+    top: 2.2rem;
+    right: calc(var(--edge-right) + 2.5rem);
+    font-size: 0.95rem;
+  }
+}

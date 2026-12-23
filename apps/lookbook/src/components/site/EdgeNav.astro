@@ -1,0 +1,179 @@
+---
+// The navigation of the site: a register on the edge of the window, a tab for every section in the
+// colour of that section, each a quarter of the height on the right edge and, on a phone, a quarter of
+// the width along the bottom. The tab of the page at hand stands out of the row. Above everything runs
+// the rainbow line the demos have at the same place; the logo hangs from it as a sticker.
+//
+// The names of the view transition to a demo are here for the logo and the line, which both pages have
+// (README.md, "Navbar view transitions").
+import RainbowLine from '@spearwolf/astro-rainbow-line';
+import {lookbookUrl, makeUrl} from '~demos/utils/makeUrl';
+import twopoint5d from '../../images/twopoint5d-logo.svg?url';
+import {RAINBOW_COLORS} from '../rainbowColors';
+import '../../styles/skin.css';
+
+export interface Props {
+  section?: 'lookbook' | 'atlas' | 'docs' | 'agents';
+  /** the element a page with a view transition holds its first render for */
+  id?: string;
+}
+
+const {section, id} = Astro.props;
+
+const tabs = [
+  {section: 'lookbook', href: lookbookUrl},
+  {section: 'atlas', href: makeUrl('atlas/')},
+  {section: 'docs', href: makeUrl('docs/')},
+  {section: 'agents', href: makeUrl('agents/')},
+];
+---
+
+<div class="edge" id={id}>
+  <div class="edge-rainbow"><RainbowLine shadow colorSliceWidth={32} cycleColors={RAINBOW_COLORS} /></div>
+  <a class="edge-logo" href={makeUrl('')} aria-label="twopoint5d, to the front page">
+    <img src={twopoint5d} alt="" width="2325" height="556" />
+  </a>
+  <nav class="edge-tabs" aria-label="site">
+    {tabs.map((tab) => (
+      <a class="edge-tab" data-tab={tab.section} href={tab.href} aria-current={tab.section === section ? 'page' : undefined}>
+        <span>{tab.section}</span>
+      </a>
+    ))}
+  </nav>
+</div>
+
+<style>
+  .edge-rainbow {
+    --rainbow-line-height: 4px;
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 62;
+    height: var(--rainbow-line-height);
+    pointer-events: none;
+    view-transition-name: lb-rainbow;
+  }
+
+  .edge-logo {
+    position: absolute;
+    top: 0;
+    left: 0.75rem;
+    z-index: 61;
+    padding: 1.1rem 0.9rem 0.6rem;
+    background: var(--ink);
+    transform: rotate(-3deg);
+    transform-origin: 0 0;
+  }
+
+  .edge-logo:hover {
+    background: var(--violet);
+  }
+
+  .edge-logo img {
+    display: block;
+    width: 8.5rem;
+    height: auto;
+    view-transition-name: lb-logo;
+  }
+
+  .edge-tabs {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 60;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    height: var(--edge-bottom);
+  }
+
+  .edge-tab {
+    display: grid;
+    place-items: center;
+    border-top: 4px solid var(--ink);
+    background: var(--tab);
+    color: var(--ink);
+    font-family: var(--face);
+    font-weight: 900;
+    font-stretch: 100%;
+    font-size: 0.8rem;
+    letter-spacing: -0.03em;
+    line-height: 1;
+    text-decoration: none;
+    text-transform: uppercase;
+  }
+
+  .edge-tab + .edge-tab {
+    border-left: 4px solid var(--ink);
+  }
+
+  .edge-tab[data-tab='lookbook'] {
+    --tab: var(--magenta);
+  }
+  .edge-tab[data-tab='atlas'] {
+    --tab: var(--cyan);
+  }
+  .edge-tab[data-tab='docs'] {
+    --tab: var(--paper);
+  }
+  .edge-tab[data-tab='agents'] {
+    --tab: var(--acid);
+  }
+
+  .edge-tab:is(:hover, [aria-current]) {
+    background: var(--ink);
+    color: var(--tab);
+  }
+
+  .edge-tab:focus-visible,
+  .edge-logo:focus-visible {
+    outline: 4px solid var(--red);
+    outline-offset: -8px;
+  }
+
+  .edge-tab[aria-current] {
+    margin-top: -0.6rem;
+  }
+
+  @media (width >= 64rem) {
+    .edge-logo {
+      left: 1.5rem;
+      padding: 1.6rem 1.2rem 0.9rem;
+    }
+
+    .edge-logo img {
+      width: 13rem;
+    }
+
+    .edge-tabs {
+      inset: 4px 0 0 auto;
+      grid-template: repeat(4, 1fr) / 1fr;
+      width: var(--edge-right);
+      height: auto;
+    }
+
+    .edge-tab {
+      border-top: 0;
+      border-left: 4px solid var(--ink);
+      font-stretch: 125%;
+      font-size: clamp(1rem, 3.1vh, 1.9rem);
+      transition: margin 120ms steps(3);
+    }
+
+    .edge-tab span {
+      writing-mode: vertical-rl;
+    }
+
+    .edge-tab + .edge-tab {
+      border-top: 4px solid var(--ink);
+    }
+
+    .edge-tab:is(:hover, [aria-current]) {
+      margin-top: 0;
+      margin-left: -1rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .edge-tab {
+      transition: none;
+    }
+  }
+</style>

@@ -9,18 +9,25 @@ const {since} = Astro.props;
 const unreleased = isUnreleased(since);
 ---
 
-<span class:list={['since-badge inline-block rounded-full px-3 py-0.5 text-xs font-semibold', unreleased && 'unreleased']}>
+<span class:list={['since-badge', {unreleased}]}>
   {unreleased ? 'unreleased — in main, not on npm yet' : `since ${since}`}
 </span>
 
 <style>
   .since-badge {
-    color: var(--color-primary-highlight);
-    background-color: var(--color-background-lighter);
+    display: inline-block;
+    padding: 0.35rem 0.6rem;
+    background: var(--ink);
+    color: var(--paper);
+    font-family: var(--face-mono);
+    font-weight: 700;
+    font-size: 0.8rem;
+    line-height: 1;
+    transform: rotate(-1.5deg);
   }
 
   .since-badge.unreleased {
-    color: rgb(20 20 0);
-    background-color: #e5e500;
+    background: var(--yellow);
+    color: var(--ink);
   }
 </style>

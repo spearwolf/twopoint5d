@@ -1,7 +1,6 @@
 ---
 import {makeUrl} from '~demos/utils/makeUrl';
 import '../styles/global.css';
-import '../styles/theme.css';
 import '../styles/view-transitions.css';
 // the choreography of a view transition that ends on this layout: back from a demo to the
 // explorer. Only lookbook/index.astro uses this layout; a later page on it inherits that choreography
@@ -18,9 +17,10 @@ const {title} = Astro.props;
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/svg+xml" href={makeUrl('favicon.svg')} />
     <meta name="generator" content={Astro.generator} />
+    <link rel="alternate" type="text/plain" href={makeUrl('llms.txt')} title="this site for agents" />
     <title>{title}</title>
     <!-- the view transition from a demo takes its snapshot of this page once the navbar is parsed;
          a later page on this layout without the LookbookHeader renders when its document is parsed -->
@@ -30,3 +30,16 @@ const {title} = Astro.props;
     <slot />
   </body>
 </html>
+
+<style is:global>
+  html,
+  body {
+    background: var(--ink);
+  }
+
+  body {
+    overflow-x: clip;
+    color: var(--paper);
+    font-family: var(--face);
+  }
+</style>

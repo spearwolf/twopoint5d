@@ -19,39 +19,37 @@ const {id, href, title, body, image, tags, filterTags} = Astro.props;
 const previewImage = demoPreviewImageUrl(image);
 ---
 
-<li class="link-card relative invisible" data-demo-id={id}>
-  <a href={href} class="group aspect-10/7 block w-full overflow-hidden">
-    <img src={previewImage} class="card-image pointer-events-none h-full w-full object-cover group-hover:opacity-75" />
+<li class="link-card invisible" data-demo-id={id}>
+  <a class="card-link" href={href}>
+    <img src={previewImage} alt="" loading="lazy" width="1000" height="700" />
+    <h2 class="tight">{title}</h2>
   </a>
-  <h2 class="absolute inline-block top-0">
-    {title}
-  </h2>
-  <div class="description">
+  <div class="card-text">
     <Fragment set:html={marked.parse(body)} />
+    {tags && tags.length > 0 && (
+      <ul class="tags">
+        {tags.map((tag) => (
+          <li>
+            {filterTags?.has(tag) ? (
+              <button
+                type="button"
+                class="tag interactive"
+                data-tag={tag}
+                aria-pressed="false"
+                title={`filter the demos by ${tag}`}
+              >
+                {tag}
+              </button>
+            ) : (
+              <span class="tag" data-tag={tag}>
+                {tag}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    )}
   </div>
-  {tags && tags.length > 0 && (
-    <ul class="tags">
-      {tags.map((tag) => (
-        <li>
-          {filterTags?.has(tag) ? (
-            <button
-              type="button"
-              class="tag interactive"
-              data-tag={tag}
-              aria-pressed="false"
-              title={`filter the demos by ${tag}`}
-            >
-              {tag}
-            </button>
-          ) : (
-            <span class="tag" data-tag={tag}>
-              {tag}
-            </span>
-          )}
-        </li>
-      ))}
-    </ul>
-  )}
 </li>
 
 <script>
@@ -111,73 +109,164 @@ const previewImage = demoPreviewImageUrl(image);
 
 <style>
   .link-card {
-    border-radius: var(--card-border-radius);
-    background-color: var(--color-background-dark);
-    box-shadow: 0 0 0 6px var(--color-background-dark);
+    --sticker: var(--acid);
+    position: relative;
   }
 
   .link-card.hidden {
     display: none;
   }
 
-  .link-card > a {
-    color: var(--color-primary);
-    border-radius: var(--card-border-radius);
+  .link-card:nth-of-type(4n + 2) {
+    --sticker: var(--cyan);
+  }
+  .link-card:nth-of-type(4n + 3) {
+    --sticker: var(--magenta);
+  }
+  .link-card:nth-of-type(4n) {
+    --sticker: var(--paper);
   }
 
-  .link-card:is(:hover, :focus-within) > a {
-    box-shadow:
-      0 0 0px 2px var(--color-primary-highlight),
-      0 0 10px 10px rgba(235 239 247 / 9%);
+  .card-link {
+    position: relative;
+    display: block;
+    color: var(--ink);
   }
 
-  .link-card:is(:hover, :focus-within) h2 {
-    color: var(--color-primary-highlight);
+  img {
+    display: block;
+    width: 100%;
+    height: auto;
+    background: #1b1b28;
+    object-fit: cover;
   }
 
   h2 {
-    padding: 0.1em 0.6em;
-    font-size: 0.9rem;
-    font-weight: 600;
-    color: var(--color-primary);
-    background-color: rgba(0 0 0 / 80%);
-    border-top-left-radius: var(--card-border-radius);
-    border-bottom-right-radius: var(--card-border-radius);
+    position: absolute;
+    bottom: -0.25em;
+    left: 0.35em;
+    max-width: calc(100% - 0.7em);
+    padding: 0.16em 0.24em 0.06em;
+    background: var(--sticker);
+    font-size: 2.2rem;
   }
 
-  .description {
-    margin: 0.5rem 0.5em 0.8rem;
-    color: var(--color-primary);
-    font-size: 0.8rem;
+  .card-link:focus-visible {
+    outline: 5px solid var(--sticker);
+    outline-offset: 3px;
   }
 
+  .card-text {
+    padding: 1.4rem var(--gutter) 0;
+    color: var(--paper);
+    font-size: 0.95rem;
+    line-height: 1.4;
+  }
+
+  .card-text :global(code) {
+    font-family: var(--face-mono);
+    font-size: 0.92em;
+  }
+
+  /* on a phone the filter above has them all, and the page is long enough */
   .tags {
-    display: flex;
+    display: none;
     flex-wrap: wrap;
-    margin: -0.1rem -0.1rem 0.5rem;
+    gap: 0.35rem;
+    margin-top: 0.8rem;
   }
 
   .tag {
-    display: inline-block;
-    color: var(--color-primary);
-    background-color: var(--color-background-light);
-    margin: 0.1rem;
-    font-size: var(--tag-font-size);
-    padding: var(--tag-padding);
-    border-radius: var(--tag-border-radius);
-    /* box-shadow: 0 0 1px 1px var(--color-background-lighter); */
+    display: block;
+    padding: 0.25rem 0.4rem;
+    border: 2px solid currentColor;
+    font-family: var(--face-mono);
+    font-weight: 500;
+    font-size: 0.72rem;
+    line-height: 1;
   }
-  .tag.active {
-    color: var(--color-background-dark);
-    background-color: var(--color-primary);
-  }
+
+  .tag.active,
   .tag.interactive:is(:hover, :focus-visible) {
-    color: var(--color-primary-highlight);
-    box-shadow: 0 0 1px 1px var(--color-primary-highlight);
+    background: var(--sticker);
+    color: var(--ink);
     outline: none;
   }
-  .tag.interactive.active:is(:hover, :focus-visible) {
-    color: var(--color-primary);
-    background-color: var(--color-background-light);
+
+  /* on the wall the text of a poster lies on its picture, and comes with the pointer or the focus. A
+     finger has neither: there it stays away and the picture leads to the demo */
+  @media (width >= 48rem) {
+    .link-card {
+      transition: transform 120ms steps(3);
+    }
+
+    .card-link,
+    img {
+      height: 100%;
+    }
+
+    h2 {
+      font-size: 1.9rem;
+    }
+
+    .tags {
+      display: flex;
+    }
+
+    .link-card:nth-of-type(5n + 2) {
+      transform: rotate(-1deg);
+    }
+    .link-card:nth-of-type(5n + 4) {
+      transform: rotate(0.9deg);
+    }
+
+    .link-card:is(:hover, :focus-within) {
+      z-index: 5;
+      transform: scale(1.03);
+    }
+
+    .card-text {
+      position: absolute;
+      inset: auto 0 0;
+      z-index: 1;
+      max-height: 78%;
+      padding: 1rem 1.1rem 1.1rem;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+      background: var(--ink);
+      font-size: 0.88rem;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(1.5rem);
+      transition:
+        opacity 90ms,
+        transform 140ms steps(4);
+    }
+
+    .link-card:is(:hover, :focus-within) .card-text {
+      opacity: 1;
+      pointer-events: auto;
+      transform: none;
+    }
+
+    .link-card:is(:hover, :focus-within) h2 {
+      bottom: auto;
+      top: -0.2em;
+      z-index: 2;
+    }
+  }
+
+  @media (width >= 80rem) {
+    .link-card:is(:nth-of-type(13n + 2), :nth-of-type(13n + 7)) h2 {
+      font-size: 4rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .link-card,
+    .card-text {
+      transition: none;
+    }
   }
 </style>

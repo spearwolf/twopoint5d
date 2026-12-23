@@ -1,28 +1,23 @@
 ---
 import CloseDialogIcon from './icons/CloseDialogIcon.astro';
 import SearchIcon from './icons/SearchIcon.astro';
-import RainbowLine from '@spearwolf/astro-rainbow-line';
-import {RAINBOW_COLORS} from './rainbowColors';
 ---
 
-<button class="open-search-dialog-action inline-flex flex-row items-start justify-center gap-2">
+<button class="open-search-dialog-action">
   <SearchIcon />
-  <span class="leading-[2]">Ctrl K</span>
+  <span>Search</span>
+  <kbd>Ctrl K</kbd>
 </button>
 
-<dialog class="search-lookbook-dialog m-auto max-w-xl px-6 py-4 rounded-md backdrop-blur-xs">
-  <header class="flex flex-row items-center justify-end mb-4">
+<dialog class="search-lookbook-dialog m-auto max-w-3xl p-6">
+  <header class="flex flex-row items-start justify-between gap-4 mb-4">
+    <h1 class="wide">Find it</h1>
     <button aria-label="close search">
       <CloseDialogIcon />
     </button>
   </header>
 
-  <section class="mb-4">
-    <h1 class="text-l">Search lookbook</h1>
-    <RainbowLine colorSliceWidth={8} cycleDirection="left" cycleColors={RAINBOW_COLORS} />
-  </section>
-
-  <section class="search-body mb-4 text-sm text-slate-200">
+  <section class="search-body">
     <input
       type="search"
       class="search-input"
@@ -38,17 +33,40 @@ import {RAINBOW_COLORS} from './rainbowColors';
 
 <style>
   .open-search-dialog-action {
-    color: var(--color-primary);
-    background-color: var(--color-background-dark);
-    box-shadow: 0 0 1px 1px var(--color-background-light);
-    font-size: var(--tag-font-size);
-    padding: 0.2em 0.8em 0.2em 0.3em;
-    border-radius: 2em;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-top: 1rem;
+    padding: 0.7rem 0.9rem;
+    border: 4px solid var(--ink);
+    outline: 4px solid var(--acid);
+    background: var(--acid);
+    color: var(--ink);
+    font-weight: 900;
+    font-stretch: 125%;
+    font-size: 0.95rem;
+    line-height: 1;
+    text-transform: uppercase;
     view-transition-name: lb-search;
   }
 
-  .open-search-dialog-action:is(:hover, :focus-within) {
-    box-shadow: 0 0 1px 1px var(--color-primary-highlight);
+  .open-search-dialog-action:is(:hover, :focus-visible) {
+    background: var(--ink);
+    color: var(--acid);
+  }
+
+  .open-search-dialog-action kbd {
+    padding: 0.2rem 0.35rem;
+    background: var(--ink);
+    color: var(--acid);
+    font-family: var(--face-mono);
+    font-size: 0.7rem;
+  }
+
+  @media (hover: none) {
+    .open-search-dialog-action kbd {
+      display: none;
+    }
   }
 
   /* centered by the m-auto of the markup, which Tailwind's preflight would reset; it floats with
@@ -58,11 +76,15 @@ import {RAINBOW_COLORS} from './rainbowColors';
     --search-dialog-float: clamp(1rem, 7vh, 5rem);
     width: calc(100% - 2rem);
     max-height: calc(100dvh - 2 * var(--search-dialog-float));
-    background-color: rgba(18 22 25 / 75%);
-    color: #fff;
-    outline: 1px solid #e5e500;
-    box-shadow: 0 0 2px 3px rgba(0 0 0 / 20%);
-    text-shadow: none;
+    border: 6px solid var(--ink);
+    outline: 6px solid var(--paper);
+    background: var(--acid);
+    color: var(--ink);
+    color-scheme: light;
+  }
+
+  .search-lookbook-dialog h1 {
+    font-size: clamp(2.4rem, 8vw, 5rem);
   }
 
   .search-lookbook-dialog[open] {
@@ -80,71 +102,64 @@ import {RAINBOW_COLORS} from './rainbowColors';
 
   .search-input {
     width: 100%;
-    padding: 0.4em 0.8em;
-    color: #fff;
-    background-color: rgba(0 0 0 / 40%);
-    border-radius: 0.3em;
-    box-shadow: 0 0 1px 1px var(--color-primary-inactive);
+    padding: 0.7rem 0.9rem;
+    border: 4px solid var(--ink);
+    background: var(--paper);
+    color: var(--ink);
+    font-weight: 700;
+    font-size: 1.2rem;
+  }
+
+  .search-input::placeholder {
+    color: #6d6a60;
   }
 
   .search-input:focus {
-    outline: none;
-    box-shadow: 0 0 1px 1px #e5e500;
+    outline: 4px solid var(--red);
+    outline-offset: 0;
   }
 
   .search-results {
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
+    scrollbar-color: var(--ink) transparent;
   }
 
-  /* the transparent border keeps the items from shifting when the active one shows its frame */
   .search-results :global(li) {
-    padding: 0.3em 0.6em;
-    border: 1px solid transparent;
-    border-radius: 0.3em;
+    padding: 0.55rem 0.6rem;
+    border-top: 3px solid var(--ink);
   }
 
-  /* the title link carries the focus, the frame wraps the whole item including its tags */
+  /* the title link carries the focus, the bar covers the whole item including its tags */
   .search-results :global(li:has(> a:is(:hover, :focus))) {
-    border-color: #e5e500;
-    background-color: rgba(229 229 0 / 12%);
+    background: var(--ink);
+    color: var(--acid);
   }
 
   .search-results :global(a) {
-    color: var(--color-primary-highlight);
-    font-weight: 600;
-  }
-
-  .search-results :global(a:is(:hover, :focus)) {
-    color: #e5e500;
+    font-weight: 900;
+    font-size: 1.2rem;
+    line-height: 1.1;
     outline: none;
   }
 
   /* Enter opens the first result */
   .search-results :global(li:first-child > a::after) {
     content: ' ⏎';
-    color: var(--color-primary-inactive);
+    opacity: 0.6;
   }
 
   .search-results :global(.search-result-tags) {
     display: block;
-    font-size: var(--tag-font-size);
-    color: var(--color-primary);
+    margin-top: 0.2rem;
+    font-family: var(--face-mono);
+    font-weight: 500;
+    font-size: 0.75rem;
   }
 
   .search-lookbook-dialog::backdrop {
-    background: rgb(187, 0, 51);
-    background: linear-gradient(
-      22deg,
-      rgba(187, 0, 51, 0.66) 0%,
-      rgba(143, 0, 132, 0.66) 13%,
-      rgba(8, 101, 92, 0.66) 61%,
-      rgba(0, 96, 102, 0.66) 64%,
-      rgba(0, 35, 97, 0.66) 86%,
-      rgba(0, 2, 102, 0.66) 100%
-    );
-    backdrop-filter: blur(2px);
+    background: rgb(255 10 60 / 82%);
   }
 </style>
 

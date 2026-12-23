@@ -1,0 +1,44 @@
+---
+// The tear between two floods: the colour of the section below eats its way up into the one above, in
+// blocks that thin out towards the top. It stands on the bottom edge of the section it is written in,
+// which has to be positioned.
+import {tornPixels} from '../../site/tornPixels';
+
+export interface Props {
+  /** the colour of the section below, as a CSS value */
+  into: string;
+  /** another number, another tear */
+  seed?: number;
+  columns?: number;
+  rows?: number;
+}
+
+const {into, seed = 1, columns = 40, rows = 5} = Astro.props;
+---
+
+<svg
+  class="pixel-edge"
+  viewBox={`0 0 ${columns} ${rows}`}
+  preserveAspectRatio="none"
+  shape-rendering="crispEdges"
+  aria-hidden="true"
+  style={`--into: ${into}`}
+>
+  <path d={tornPixels(columns, rows, seed)}></path>
+</svg>
+
+<style>
+  .pixel-edge {
+    position: absolute;
+    right: 0;
+    /* a hair over the seam, which a fractional height would open */
+    bottom: -1px;
+    left: 0;
+    z-index: 3;
+    display: block;
+    width: 100%;
+    height: clamp(5rem, 11vw, 12rem);
+    pointer-events: none;
+    fill: var(--into);
+  }
+</style>

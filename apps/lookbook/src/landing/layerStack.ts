@@ -192,7 +192,13 @@ export async function mount(box: HTMLElement, env: SceneEnv): Promise<SceneHandl
   const {canvas, signal, dispose} = shell;
 
   try {
-    const display = shell.adopt(new Display(canvas, {pauseOutsideViewport: true, resizeToElement: box}));
+    const display = shell.adopt(
+      new Display(canvas, {
+        pauseOutsideViewport: true,
+        // by its layout, not by its box on the screen: a wide page shows the box scaled up (landing.css)
+        resizeTo: () => [box.clientWidth, box.clientHeight],
+      }),
+    );
     const renderer = display.renderer!;
 
     // what is built from here goes with the display, the last kept first

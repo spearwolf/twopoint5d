@@ -1,0 +1,88 @@
+---
+// Text to take along: a prompt, a command. The button puts it on the clipboard and says so.
+export interface Props {
+  text: string;
+  label?: string;
+}
+
+const {text, label = 'copy'} = Astro.props;
+---
+
+<div class="copy-block">
+  <pre tabindex="0"><code>{text}</code></pre>
+  <button type="button" data-copy={text}>{label}</button>
+</div>
+
+<style>
+  .copy-block {
+    position: relative;
+  }
+
+  pre {
+    margin: 0;
+    padding: 1.1rem 1.2rem 1.3rem;
+    overflow-x: auto;
+    color: inherit;
+    font-family: var(--face-mono);
+    font-weight: 500;
+    font-size: 0.95rem;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  code {
+    font-family: inherit;
+  }
+
+  button {
+    position: absolute;
+    right: -0.75rem;
+    bottom: -1rem;
+    padding: 0.55rem 0.8rem;
+    border: 3px solid var(--ink);
+    background: var(--copy, var(--red));
+    color: var(--copy-ink, var(--ink));
+    font-family: var(--face);
+    font-weight: 900;
+    font-stretch: 125%;
+    font-size: 0.85rem;
+    line-height: 1;
+    text-transform: uppercase;
+    transform: rotate(-4deg);
+    cursor: pointer;
+  }
+
+  button:hover {
+    background: var(--ink);
+    color: var(--copy, var(--red));
+  }
+
+  button:focus-visible {
+    outline: 4px solid var(--cyan);
+    outline-offset: 2px;
+  }
+</style>
+
+<script>
+  document.addEventListener('click', (event) => {
+    const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('button[data-copy]') : null;
+    if (!button) return;
+    const label = (button.dataset['label'] ??= button.textContent ?? '');
+    const say = (text: string) => {
+      button.textContent = text;
+      setTimeout(() => (button.textContent = label), 1600);
+    };
+    // no clipboard on a page served over plain HTTP: the text stands beside the button, selected
+    if (!navigator.clipboard) {
+      const source = button.previousElementSibling;
+      if (source) window.getSelection()?.selectAllChildren(source);
+      say('selected');
+      return;
+    }
+    navigator.clipboard.writeText(button.dataset['copy']!).then(
+      () => say('got it'),
+      () => say('no luck'),
+    );
+  });
+</script>

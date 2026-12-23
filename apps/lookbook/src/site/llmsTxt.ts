@@ -41,6 +41,8 @@ export function llmsTxt({summary, capabilities, guides, site}: LlmsTxtInput): st
     '',
     'Install it with `npm install @spearwolf/twopoint5d three @spearwolf/eventize @spearwolf/signalize`. twopoint5d is a feature set for an existing three.js project, not a three.js wrapper: lots of 2D sprites and billboards in a 3D scene.',
     '',
+    'Every guide and every page of the atlas is served as Markdown as well: put `.md` in place of the last slash of its URL.',
+    '',
     '## Docs',
     '',
     ...guides.map(({id, title}) => `- [${title}](${url(`docs/${id}/`)})`),

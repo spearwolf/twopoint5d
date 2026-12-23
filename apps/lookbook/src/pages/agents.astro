@@ -1,0 +1,265 @@
+---
+// The page for agents and for the humans who send them: what to install, the skill, the words to say,
+// and what an agent reads in which order. The commands are those of the README of the package.
+import {getCollection} from 'astro:content';
+import CopyBlock from '~components/site/CopyBlock.astro';
+import assetsUrl from '~demos/utils/assetsUrl';
+import {makeUrl} from '~demos/utils/makeUrl';
+import SiteLayout from '~layouts/SiteLayout.astro';
+import {INSTALL, LINK_SKILL, prompt} from '../site/agentCommands';
+import {GUIDES} from '../site/guides';
+
+const features = (await getCollection('catalog')).length;
+
+const steps = [
+  {
+    title: 'Install',
+    text: INSTALL,
+    note: 'The npm package ships the skill, the catalog and the guides, in the version you installed.',
+  },
+  {
+    title: 'Link',
+    text: LINK_SKILL,
+    note: 'From the root of your project. The link follows every upgrade, so the skill always describes the library you have. Commit it.',
+  },
+  {title: 'Say it', text: prompt(Astro.site!), note: 'Put your own art and your own game in. The rest your agent looks up.'},
+];
+
+const reads = [
+  {
+    name: 'CAPABILITIES.md',
+    href: makeUrl('llms.txt'),
+    what: 'Every feature in one line, by the art you have and by what you build. First.',
+  },
+  {name: 'catalog/', href: makeUrl('atlas/'), what: `${features} entries: good for, not for, and the code each one saves.`},
+  {name: 'docs/', href: makeUrl('docs/'), what: `${GUIDES.length} guides, one section at a time.`},
+];
+---
+
+<SiteLayout
+  title="Agents"
+  description="twopoint5d for coding agents: the skill in the package, llms.txt, and every page of the docs and the atlas as Markdown."
+  section="agents"
+  twin={makeUrl('llms.txt')}
+>
+  <div slot="head" class="agents-head">
+    <h1><span class="wide">Agents</span> <span class="frak">read here.</span></h1>
+    <p>
+      Your agent knows three.js from a thousand tutorials and writes the sprite batcher itself, again. This library comes with
+      what it needs to know better.
+    </p>
+    <img src={assetsUrl('poster/robot.webp')} width="826" height="1100" alt="" />
+  </div>
+
+  <ol class="steps">
+    {steps.map((step, i) => (
+      <li>
+        <h2>
+          <span class="frak" aria-hidden="true">
+            {i + 1}
+          </span>
+          <span class="wide">{step.title}</span>
+        </h2>
+        <div class="step-card">
+          <CopyBlock text={step.text} />
+        </div>
+        <p>{step.note}</p>
+      </li>
+    ))}
+  </ol>
+
+  <section class="reads">
+    <h2 class="tight">What it reads, in this order</h2>
+    <ol>
+      {reads.map((read) => (
+        <li>
+          <a class="wide" href={read.href}>
+            {read.name}
+          </a>
+          <span>{read.what}</span>
+        </li>
+      ))}
+    </ol>
+  </section>
+
+  <section class="you">
+    <h2 class="wide">You are the agent?</h2>
+    <p class="mono">
+      Skip the paint. <a href={makeUrl('llms.txt')}>/llms.txt</a> is the whole map in plain text. Every guide and every page of
+      the atlas has a twin in Markdown: put <b>.md</b> in place of the last slash, as in{' '}
+      <a href={makeUrl('docs/sprites.md')}>/docs/sprites.md</a>.
+    </p>
+  </section>
+</SiteLayout>
+
+<style>
+  .agents-head {
+    position: relative;
+  }
+
+  .agents-head h1 span {
+    display: block;
+    width: max-content;
+  }
+
+  .agents-head .wide {
+    margin-left: -0.05em;
+    font-size: 17.5vw;
+  }
+
+  .agents-head .frak {
+    margin: 0.02em 0 0 0.3em;
+    color: var(--red);
+    font-size: 20vw;
+  }
+
+  .agents-head p {
+    position: relative;
+    z-index: 2;
+    max-width: 32ch;
+    margin-top: 2rem;
+    font-weight: 700;
+    font-size: 1.3rem;
+    line-height: 1.25;
+  }
+
+  .agents-head img {
+    width: 90%;
+    height: auto;
+    margin: 0 -3rem -9rem auto;
+  }
+
+  .steps {
+    position: relative;
+    margin: 0 calc(-1 * var(--edge-right) - var(--gutter)) 0 calc(-1 * var(--gutter));
+    padding: 4rem calc(var(--edge-right) + var(--gutter)) 5rem var(--gutter);
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  .steps li + li {
+    margin-top: 4.5rem;
+  }
+
+  .steps h2 {
+    display: flex;
+    align-items: baseline;
+    gap: 0.2em;
+    font-size: clamp(2.6rem, 9vw, 7rem);
+  }
+
+  .steps h2 .frak {
+    color: var(--red);
+    font-size: 1.9em;
+  }
+
+  .step-card {
+    max-width: 56rem;
+    margin-top: 1rem;
+    border: 6px solid var(--paper);
+    background: var(--acid);
+    color: var(--ink);
+    transform: rotate(-0.6deg);
+  }
+
+  .steps li > p {
+    max-width: 44ch;
+    margin-top: 1.6rem;
+    font-weight: 600;
+    font-size: 1.1rem;
+    line-height: 1.35;
+  }
+
+  .reads {
+    padding: 5rem 0;
+  }
+
+  .reads h2 {
+    font-size: clamp(2.6rem, 8vw, 7rem);
+  }
+
+  .reads li {
+    margin-top: 1.75rem;
+    padding-top: 1.25rem;
+    border-top: 6px solid var(--ink);
+  }
+
+  .reads a {
+    display: block;
+    font-size: clamp(1.6rem, 6vw, 5rem);
+    line-height: 1;
+    text-transform: none;
+  }
+
+  .reads a:hover {
+    color: var(--red);
+  }
+
+  .reads span {
+    display: block;
+    margin-top: 0.7rem;
+    font-weight: 600;
+    font-size: 1.15rem;
+    line-height: 1.3;
+  }
+
+  .you {
+    margin: 0 calc(-1 * var(--edge-right) - var(--gutter)) -6rem calc(-1 * var(--gutter));
+    padding: 4rem calc(var(--edge-right) + var(--gutter)) 6rem var(--gutter);
+    background: var(--red);
+  }
+
+  .you h2 {
+    font-size: clamp(2.4rem, 8.4vw, 9rem);
+  }
+
+  .you p {
+    max-width: 62ch;
+    margin-top: 1.75rem;
+    font-size: 1.15rem;
+    line-height: 1.55;
+  }
+
+  .you a {
+    font-weight: 700;
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+  }
+
+  .you a:hover {
+    background: var(--ink);
+    color: var(--red);
+  }
+
+  @media (width >= 64rem) {
+    .agents-head {
+      min-height: 34rem;
+    }
+
+    .agents-head .wide {
+      font-size: 14vw;
+    }
+
+    .agents-head .frak {
+      margin-top: -0.06em;
+      font-size: 13vw;
+    }
+
+    .agents-head img {
+      position: absolute;
+      top: 1rem;
+      right: -2rem;
+      z-index: 1;
+      width: min(38vw, 44rem);
+      margin: 0;
+    }
+
+    .steps li:nth-child(2) {
+      margin-left: 18vw;
+    }
+
+    .steps li:nth-child(3) {
+      margin-left: 6vw;
+    }
+  }
+</style>

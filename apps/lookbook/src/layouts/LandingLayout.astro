@@ -1,17 +1,12 @@
 ---
-// The layout of the landing page at the root: the document and its head, the self-hosted faces of
-// the page and its stylesheet. It has none of the site header of `SiteLayout.astro` — the page
-// brings its own navigation — and loads none of the site's global styles.
-import '@fontsource/allerta-stencil/latin-400.css';
-import '@fontsource/anton/latin-400.css';
+// The layout of the landing page at the root: the document and its head, the register of the site on
+// the edge of the window (EdgeNav.astro, which brings the skin and its faces) and the stylesheet of the
+// page. It loads none of the global styles the other pages share.
 import '@fontsource/bangers/latin-400.css';
-import '@fontsource/ibm-plex-mono/latin-500.css';
-import '@fontsource/ibm-plex-mono/latin-700.css';
-import '@fontsource/permanent-marker/latin-400.css';
-import '@fontsource/rubik-wet-paint/latin-400.css';
-import '@fontsource/special-elite/latin-400.css';
+import EdgeNav from '~components/site/EdgeNav.astro';
 import {makeUrl} from '~demos/utils/makeUrl';
 import '../styles/landing.css';
+import '../styles/view-transitions.css';
 
 export interface Props {
   title: string;
@@ -27,12 +22,14 @@ const {title, description} = Astro.props;
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/svg+xml" href={makeUrl('favicon.svg')} />
+    <link rel="alternate" type="text/plain" href={makeUrl('llms.txt')} title="this site for agents" />
     <meta name="generator" content={Astro.generator} />
-    <meta name="theme-color" content="#1c1c21" />
+    <meta name="theme-color" content="#ff0a3c" />
     <title>{title}</title>
     <meta name="description" content={description} />
   </head>
   <body>
+    <EdgeNav />
     <slot />
   </body>
 </html>

@@ -1,35 +1,13 @@
 /*
- * The landing page at the root ("D · Beton-Zine", see
- * docs/superpowers/specs/2026-12-01-landing-page-design.md): a brutalist zine — things bleed off the
- * edge, overlap and sit at angles. Mobile first; the desktop layout from 1024px. The page never scrolls
- * sideways: `.wall` clips what bleeds, and only the lookbook strip scrolls inside itself.
+ * The landing page at the root, a poster wall: every section floods the window with one colour, type
+ * runs behind and before the art, things bleed over the edge and overlap their neighbours. The tokens,
+ * the faces and the shared pieces are those of skin.css. Mobile first; the wide layout from 64rem. The
+ * page never scrolls sideways: `.wall` clips what bleeds.
  */
 
 :root {
-  --ground: #1c1c21;
-  --paper: #f5f5f0;
-  --green: #b6ff3b;
-  --pink: #ff3d8b;
-  --yellow: #ffd400;
-  --ink: #000;
-  --xerox: #e4e1da;
-  --night: #2a1440;
-  --muted: #a9a9a2;
-  --soft: #d8d8d2;
-
-  --face-poster: 'Anton', 'Impact', sans-serif;
-  --face-stencil: 'Allerta Stencil', sans-serif;
-  --face-mono: 'IBM Plex Mono', ui-monospace, monospace;
-  --face-marker: 'Permanent Marker', cursive;
-  --face-drip: 'Rubik Wet Paint', cursive;
-  --face-xerox: 'Special Elite', 'Courier New', monospace;
-  --face-comic: 'Bangers', cursive;
-
-  /* where the text starts beside the logo on the left edge */
-  --edge: 112px;
-
   color-scheme: dark;
-  background-color: var(--ground);
+  background-color: var(--ink);
 }
 
 *,
@@ -42,9 +20,11 @@
 body {
   position: relative;
   margin: 0;
-  background-color: var(--ground);
-  color: var(--paper);
-  font-family: var(--face-xerox);
+  background-color: var(--ink);
+  color: var(--ink);
+  font-family: var(--face);
+  font-size: 1.0625rem;
+  line-height: 1.45;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -53,23 +33,15 @@ img {
 }
 
 a {
-  color: var(--green);
-}
-
-a:hover {
-  color: var(--pink);
+  color: inherit;
 }
 
 a:focus-visible {
-  outline: 3px solid var(--yellow);
+  outline: 4px solid var(--cyan);
   outline-offset: 3px;
 }
 
-p,
-h1,
-h2,
-ul,
-figure {
+:is(p, h1, h2, ul, figure, pre) {
   margin: 0;
 }
 
@@ -78,151 +50,27 @@ ul {
   list-style: none;
 }
 
-.marker {
-  font-family: var(--face-marker);
-}
-
-/* concrete: two dot grids over the ground */
 .wall {
   position: relative;
   /* Safari 15 has no clip */
   overflow-x: hidden;
   overflow-x: clip;
-  background-color: var(--ground);
-  background-image:
-    radial-gradient(circle at center, rgb(255 255 255 / 5%) 0.9px, transparent 1.4px),
-    radial-gradient(circle at center, rgb(0 0 0 / 35%) 1px, transparent 1.6px);
-  background-size:
-    6px 6px,
-    11px 11px;
-  background-position:
-    0 0,
-    3px 5px;
+  padding-bottom: var(--edge-bottom);
 }
 
-/* ---- the masthead: navigation, the logo along the left edge ------------------------------- */
-
-.site-nav {
-  position: absolute;
-  top: 0;
-  right: 0;
-  z-index: 5;
-  display: flex;
-  background: var(--ink);
-  font-family: var(--face-mono);
-  font-weight: 700;
-  font-size: 12px;
-}
-
-.site-nav a {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 9px;
-  text-decoration: none;
-}
-
-.site-nav a.site-nav-try {
-  padding: 0 10px;
-  background: var(--pink);
-  color: var(--ink);
-}
-
-.site-nav a.site-nav-try:hover {
-  background: var(--green);
-}
-
-/* the navbar logo, turned −90° so it reads upwards along the left edge */
-.edge-logo {
-  --logo-w: 440px;
-  --logo-h: 105px;
-  position: absolute;
-  top: 82px;
-  left: 0;
-  z-index: 3;
-  display: block;
-  width: var(--logo-w);
-  height: var(--logo-h);
-  transform-origin: 0 0;
-  transform: translateY(var(--logo-w)) rotate(-90deg);
-}
-
-.edge-logo img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  max-width: none;
-}
-
-.edge-bar {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 6px;
-  height: 560px;
-  background: var(--green);
-}
-
-/* ---- hero ------------------------------------------------------------------------------- */
-
-.hero-head {
+.wall > section {
   position: relative;
-  z-index: 2;
-  padding: 64px 0 0 var(--edge);
+  padding-right: calc(var(--edge-right) + var(--gutter));
+  padding-left: var(--gutter);
 }
 
-.kicker {
-  margin-bottom: 6px;
-  font-family: var(--face-mono);
-  font-weight: 500;
-  font-size: 11px;
-  letter-spacing: 1px;
-  color: var(--green);
+.slab-dark {
+  --slab: var(--ink);
+  --slab-ink: var(--paper);
+  --slab-shadow: var(--red);
 }
 
-.headline {
-  font-family: var(--face-poster);
-  font-weight: 400;
-  /* 112px from 390px on, where SPACE. (276px wide at 112px) ends 2px short of the right edge;
-     narrower phones scale it down, so that its period stays on the page */
-  font-size: min(112px, calc((100vw - var(--edge) - 2px) * 112 / 276));
-  line-height: 0.86;
-  letter-spacing: -1px;
-  white-space: nowrap;
-}
-
-.headline span {
-  display: block;
-}
-
-.headline-deep {
-  color: transparent;
-  -webkit-text-stroke: 3px var(--pink);
-}
-
-.headline-space {
-  color: var(--pink);
-}
-
-/* the older logo as a free sticker with a hard shadow */
-.sticker {
-  display: block;
-  width: 250px;
-  height: auto;
-  /* bleeds off the right edge by about 10px on every phone, as on the board */
-  margin: -12px 0 0 min(38px, calc(100% - 240px));
-  transform: rotate(9deg);
-  filter: drop-shadow(4px 5px 0 var(--ink));
-  position: relative;
-  z-index: 4;
-}
-
-.stack {
-  position: relative;
-  height: 400px;
-  margin-top: 70px;
-  touch-action: pan-y;
-}
+/* ---- the live scenes: a still, and the canvas that takes its place -------------------------- */
 
 .scene-box {
   position: relative;
@@ -239,7 +87,209 @@ ul {
   display: none;
 }
 
-/* room for a 320 × 216 plane, turned in perspective, with its label above it */
+/* ---- the hero --------------------------------------------------------------------------------- */
+
+.wall > .hero {
+  height: 100svh;
+  min-height: 40rem;
+  max-height: 72rem;
+  padding: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at center, rgb(10 10 18 / 22%) 1.6px, transparent 2.1px) 0 0 / 9px 9px,
+    linear-gradient(transparent 55%, #b3002c),
+    var(--red);
+}
+
+.hero-box {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  container-type: size;
+  pointer-events: none;
+}
+
+/* the still where the scene draws its picture: a box of 1120 × 1120 painted pixels whole, the 2600 ×
+   1300 of the painting around it, its bottom on the bottom of the hero (hero.ts, SAFE) */
+.hero-box > img {
+  --unit: min(100cqw / 1120, 100cqh / 1120);
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: calc(2600 * var(--unit));
+  max-width: none;
+  height: auto;
+  translate: -50% 0;
+  image-rendering: auto;
+}
+
+/* two classes here and below: a Display gives its canvas a class rule of its own */
+.hero-box > .hero-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  touch-action: auto;
+}
+
+.hero-words {
+  font-size: inherit;
+}
+
+.hero-back {
+  position: absolute;
+  top: 5.5rem;
+  left: -0.04em;
+  z-index: 1;
+  color: var(--acid);
+  font-size: 32vw;
+}
+
+.hero-back span {
+  display: block;
+}
+
+.hero-front {
+  position: absolute;
+  top: calc(5.5rem + 56vw);
+  left: 0.75rem;
+  z-index: 4;
+  color: var(--paper);
+  pointer-events: none;
+}
+
+.hero-front .wide {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: max-content;
+  padding: 0.06em 0.12em 0.08em;
+  background: var(--ink);
+  color: var(--cyan);
+  font-size: 13vw;
+  transform: rotate(-4deg);
+}
+
+.hero-front .frak {
+  display: block;
+  margin: -0.12em 0 0 0.3em;
+  font-size: 33vw;
+  filter: drop-shadow(5px 5px 0 var(--ink));
+}
+
+.hero-log {
+  position: absolute;
+  top: 1.5rem;
+  right: calc(var(--edge-right) + 1rem);
+  z-index: 3;
+  color: var(--paper);
+  font-size: 0.55rem;
+  line-height: 1.5;
+}
+
+.hero-note {
+  display: none;
+}
+
+.hero-act {
+  position: absolute;
+  bottom: 5.25rem;
+  left: 1rem;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.hero-act .slab {
+  padding: 0.8em 0.8em 0.7em;
+  font-size: 0.75rem;
+}
+
+.hero-lead {
+  position: absolute;
+  bottom: 100%;
+  display: none;
+}
+
+/* ---- the scroller band ------------------------------------------------------------------------ */
+
+.band-ground {
+  background: linear-gradient(var(--ink) 50%, var(--cyan) 50%);
+}
+
+/* The critter of the running scene sits on the band's top edge, in the canvas of the band, which
+   reaches 64 px above it (scrollerBand.ts): the clip keeps the still within the band and leaves
+   the room above it to the canvas */
+.scroller-band {
+  z-index: 4;
+  height: 84px;
+  margin: 0 -40px;
+  overflow: visible;
+  background: var(--ink);
+  transform: rotate(-3deg);
+  clip-path: polygon(0 -64px, 100% -64px, 100% 100%, 0 100%);
+}
+
+.scroller-band > .scroller-canvas {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  display: block;
+  pointer-events: none;
+}
+
+/* the still: the text from the visible left edge of the band on, past its bleed */
+.scroller-band > img {
+  position: absolute;
+  top: 50%;
+  left: 40px;
+  max-width: none;
+  transform: translateY(-50%);
+}
+
+/* ---- the trick: the layer stack ---------------------------------------------------------------- */
+
+.trick {
+  padding-top: 4.5rem;
+  padding-bottom: 9rem;
+  background: var(--cyan);
+}
+
+.trick-heading {
+  position: relative;
+  z-index: 1;
+  font-size: 15.5vw;
+}
+
+.trick-heading span {
+  display: block;
+  white-space: nowrap;
+}
+
+.trick-heading span:nth-child(2) {
+  margin-left: -0.35em;
+  color: var(--red);
+}
+
+.trick-heading .tight {
+  width: max-content;
+  margin-top: 0.1em;
+  padding: 0.08em 0.12em 0.02em;
+  background: var(--ink);
+  color: var(--cyan);
+  transform: rotate(-2deg);
+}
+
+.stack {
+  position: relative;
+  height: 400px;
+  margin: 1.5rem calc(-1 * var(--gutter)) 0;
+  background: #2a1440;
+  touch-action: pan-y;
+  clip-path: polygon(0 5%, 62% 0, 64% 4%, 100% 1%, 100% 95%, 41% 100%, 38% 96%, 0 98%);
+}
+
 .stack-box {
   position: absolute;
   inset: 0;
@@ -259,8 +309,7 @@ ul {
   translate: -50% -50%;
 }
 
-/* the canvas of the running scene over the still; a vertical swipe stays the page's scroll. Two
-   classes: a Display gives its canvas a class rule of its own, touch-action: none */
+/* a vertical swipe stays the page's scroll */
 .stack-box > .stack-canvas {
   position: absolute;
   top: 0;
@@ -269,187 +318,402 @@ ul {
   touch-action: pan-y;
 }
 
-.stack-caption {
+.stack figcaption {
   position: absolute;
-  top: 4px;
-  right: 16px;
+  right: 1.25rem;
+  bottom: 2rem;
+  left: 1.25rem;
   z-index: 2;
-  font-family: var(--face-mono);
-  font-weight: 500;
-  font-size: 10px;
-  line-height: 1.45;
-  color: var(--muted);
-  text-align: right;
+  color: var(--acid);
+  font-size: 1.1rem;
+  transform: rotate(-2deg);
   pointer-events: none;
 }
 
-.stack-caption span {
-  color: var(--green);
-}
-
-.stack-note {
-  position: absolute;
-  bottom: 8px;
-  left: 18px;
-  z-index: 2;
-  max-width: 250px;
-  font-size: 18px;
-  line-height: 1.2;
-  color: var(--green);
-  transform: rotate(-3deg);
-  pointer-events: none;
-}
-
-/* ---- the scroller band ------------------------------------------------------------------- */
-
-/* The critter of the running scene sits on the band's top edge, in the canvas of the band, which
-   reaches 64 px above it (scrollerBand.ts): the clip keeps the still within the band and leaves
-   the room above it to the canvas */
-.scroller-band {
-  height: 84px;
-  margin: 10px -40px 0;
-  overflow: visible;
-  background: var(--ink);
-  transform: rotate(-4deg);
-  clip-path: polygon(0 -64px, 100% -64px, 100% 100%, 0 100%);
-}
-
-/* nothing to touch on the band: a touch goes through the canvas to the page, which scrolls. Two
-   classes: a Display gives its canvas a class rule of its own, touch-action: none */
-.scroller-band > .scroller-canvas {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  display: block;
-  pointer-events: none;
-}
-
-/* the still: the text from the visible left edge of the band on, past its bleed */
-.scroller-band > img {
-  position: absolute;
-  top: 50%;
-  left: 40px;
-  max-width: none;
-  transform: translateY(-50%);
-}
-
-/* ---- the xerox scrap, "got assets?" and the chips ---------------------------------------- */
-
-.scrap {
-  margin: 16px -20px 0 46px;
-  /* the scrap bleeds 20px off the right edge; its text keeps 12px clear of it */
-  padding: 26px 32px 30px 20px;
-  background-color: var(--xerox);
-  background-image: radial-gradient(circle at center, rgb(17 17 17 / 18%) 0.8px, transparent 1.3px);
-  background-size: 5px 5px;
-  color: #111;
-  font-size: 16px;
-  line-height: 1.55;
-  transform: rotate(1.5deg);
-  clip-path: polygon(
-    0 4%,
-    7% 0,
-    15% 3%,
-    24% 0,
-    33% 4%,
-    44% 1%,
-    55% 4%,
-    66% 0,
-    77% 3%,
-    88% 0,
-    100% 3%,
-    98% 95%,
-    90% 100%,
-    79% 96%,
-    68% 100%,
-    56% 97%,
-    44% 100%,
-    33% 96%,
-    21% 100%,
-    10% 96%,
-    0 100%
-  );
-}
-
-.scrap-npm {
-  display: inline-block;
-  margin-top: 14px;
-  padding: 8px 10px;
-  background: #111;
-  color: var(--paper);
-  font-family: var(--face-mono);
+.trick-text {
+  max-width: 34ch;
+  margin-top: 2rem;
+  font-size: 1.25rem;
   font-weight: 700;
-  font-size: 14px;
   line-height: 1.3;
 }
 
-.scrap-npm span {
-  color: var(--pink);
+.trick-text code {
+  font-family: var(--face-mono);
+  font-size: 0.92em;
 }
 
-.assets {
-  position: relative;
-  margin-top: 64px;
-  padding: 0 0 0 0;
+/* ---- agents ------------------------------------------------------------------------------------- */
+
+.agents {
+  padding-top: 5rem;
+  padding-bottom: 12rem;
+  background: var(--acid);
 }
 
-.assets-got {
-  position: relative;
-  z-index: 1;
-  margin-left: 18px;
-  font-size: 24px;
-  color: var(--pink);
-  transform: rotate(-4deg);
-  transform-origin: left center;
-  width: fit-content;
+.agents-heading span {
+  display: block;
+  width: max-content;
 }
 
-.assets-drip {
+.agents-heading .wide {
+  margin-left: calc(-0.5 * var(--gutter));
+  font-size: 18.5vw;
+}
+
+.agents-heading .frak {
+  margin: 0.02em 0 0 0.35em;
+  color: var(--red);
+  font-size: 23vw;
+}
+
+.agents-heading .tight {
+  margin-top: 0.25em;
+  padding: 0.1em 0.2em 0.02em;
+  background: var(--ink);
+  color: var(--acid);
+  font-size: 9vw;
+}
+
+.agents-robot {
+  display: block;
+  width: 88%;
+  height: auto;
+  margin: -1rem -2rem -7rem auto;
+}
+
+/* a card of paper with the white edge of a sticker */
+.card {
   position: relative;
-  z-index: 1;
-  /* turned about its left end, so neither line loses a letter to the left edge */
-  margin: 2px 0 0 10px;
-  padding-right: 24px;
-  font-family: var(--face-drip);
-  font-weight: 400;
-  font-size: 44px;
+  z-index: 2;
+  border: 6px solid var(--paper);
+  background: var(--ink);
+  box-shadow:
+    0 0 0 4px var(--ink),
+    14px 14px 0 4px rgb(10 10 18 / 30%);
+  color: var(--acid);
+}
+
+.card-title {
+  padding: 0.55em 0.6em 0.5em;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 1.5rem;
+}
+
+.card-prompt {
+  transform: rotate(-1.5deg);
+}
+
+.card-files {
+  margin-top: 2.5rem;
+  background: var(--paper);
+  color: var(--ink);
+  transform: rotate(1.2deg);
+}
+
+.card-files .card-title {
+  background: var(--magenta);
+}
+
+.card-files li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 1.5rem;
+  padding: 0.7rem 1rem;
+  font-size: 0.85rem;
+}
+
+.card-files li + li {
+  border-top: 3px solid var(--ink);
+}
+
+.card-files :is(a, b) {
+  font-weight: 700;
+}
+
+.card-files a:hover {
+  background: var(--ink);
+  color: var(--acid);
+}
+
+.agents-more {
+  margin-top: 2.5rem;
+}
+
+.have {
+  margin-top: 3.5rem;
+}
+
+.have > p {
+  font-size: 1.6rem;
+  transform: rotate(-2deg);
+}
+
+.have ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 0.9rem;
+  margin-top: 0.6rem;
+}
+
+.have a {
+  font-weight: 900;
+  font-stretch: 62%;
+  font-size: 2.6rem;
+  letter-spacing: -0.02em;
   line-height: 1;
-  color: var(--green);
-  transform: rotate(-6deg);
-  transform-origin: left center;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.have li:nth-child(3n + 2) a {
+  font-stretch: 125%;
+  font-size: 1.9rem;
+}
+
+.have li:nth-child(4n + 3) a {
+  font-family: var(--face-frak);
+  font-weight: 400;
+  text-transform: none;
+}
+
+.have a:hover {
+  background: var(--ink);
+  color: var(--acid);
+}
+
+/* ---- the wall of posters -------------------------------------------------------------------------- */
+
+.wall > .posters {
+  padding-top: 3rem;
+  padding-bottom: 11rem;
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.posters-heading {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: baseline;
+  margin-left: calc(-0.4 * var(--gutter));
+  pointer-events: none;
+}
+
+.posters-heading .wide {
+  color: var(--magenta);
+  font-size: 23vw;
+}
+
+.posters-heading .frak {
+  margin-left: -0.28em;
+  font-size: 31vw;
+  mix-blend-mode: difference;
+}
+
+.posters ul {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 0.75rem;
+  margin: -1rem calc(-1 * var(--gutter)) 0;
+}
+
+.posters li {
+  grid-column: span 12;
+}
+
+.poster {
+  position: relative;
+  display: block;
+  color: var(--ink);
+  text-decoration: none;
+  transition: transform 140ms steps(4);
+}
+
+.poster img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.poster span {
+  position: absolute;
+  bottom: -0.3em;
+  left: 0.4em;
+  padding: 0.16em 0.24em 0.06em;
+  background: var(--sticker, var(--acid));
+  font-size: 1.9rem;
+}
+
+.posters li:nth-child(3n + 2) {
+  --sticker: var(--cyan);
+}
+.posters li:nth-child(3n) {
+  --sticker: var(--paper);
+}
+.posters li:nth-child(4n + 1) {
+  --sticker: var(--magenta);
+}
+
+.poster:is(:hover, :focus-visible) {
+  z-index: 5;
+  transform: scale(1.04) rotate(-1.5deg);
+}
+
+.poster-more a {
+  display: block;
+  padding: 1.5rem var(--gutter);
+  background: var(--red);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.poster-more .wide {
+  display: block;
+  font-size: 28vw;
+}
+
+.poster-more .hand {
+  font-size: 1.5rem;
+}
+
+.poster-more a:hover {
+  background: var(--acid);
+}
+
+@media (width < 64rem) {
+  .posters li:nth-child(4n + 2) {
+    grid-column: 1 / 8;
+  }
+  .posters li:nth-child(4n + 3) {
+    grid-column: 6 / -1;
+    margin-top: -2.5rem;
+  }
+  .posters li:is(:nth-child(4n + 2), :nth-child(4n + 3)) span {
+    font-size: 1.3rem;
+  }
+  .posters .poster-more {
+    grid-column: 1 / -1;
+    margin-top: 0;
+  }
+}
+
+/* ---- the shelves: atlas and docs --------------------------------------------------------------------- */
+
+.wall > .shelves {
+  display: grid;
+  padding: 0;
+  background: var(--paper);
+}
+
+.shelf {
+  position: relative;
+  display: block;
+  padding: 3rem calc(var(--edge-right) + var(--gutter)) 4rem var(--gutter);
+  text-decoration: none;
+}
+
+.shelf-atlas {
+  z-index: 1;
+  min-height: 34rem;
+  background: var(--cyan);
+  clip-path: polygon(0 0, 100% 0, 100% 90%, 0 100%);
+}
+
+.shelf-atlas > .wide {
+  display: block;
+  font-size: 25vw;
+  margin-left: calc(-0.5 * var(--gutter));
+}
+
+.shelf-atlas > img {
+  position: absolute;
+  right: -3rem;
+  bottom: -4rem;
+  width: 20rem;
+  height: auto;
+}
+
+.shelf-docs {
+  background: var(--paper);
+}
+
+.shelf-docs > .frak {
+  display: block;
+  font-size: 50vw;
+}
+
+.shelf-line {
+  position: relative;
+  z-index: 1;
+  display: block;
+  max-width: 17ch;
+  margin-top: 1rem;
+  font-size: 1.5rem;
+  transform: rotate(-2deg);
+}
+
+.shelf:hover > :is(.wide, .frak) {
+  color: var(--red);
+}
+
+/* ---- no splash screen ----------------------------------------------------------------------------------- */
+
+.jab {
+  padding-top: 4rem;
+  padding-bottom: 6rem;
+  overflow: hidden;
+  background: var(--orange);
+}
+
+.jab-heading {
+  font-size: 16vw;
+}
+
+.jab-heading span {
+  display: block;
+  margin-left: calc(-0.5 * var(--gutter));
+}
+
+.jab > p {
+  max-width: 30ch;
+  margin-top: 1.5rem;
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.jab-beast {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 70%;
+  height: auto;
+  margin: -3rem auto -8rem 34%;
 }
 
 .panel {
   position: relative;
-  width: 300px;
-  height: 250px;
-  margin: 24px 0 0 16px;
-  border: 4px solid var(--ink);
-  outline: 4px solid var(--paper);
-  background: var(--night);
-  overflow: hidden;
-  transform: rotate(2deg);
-}
-
-.panel-halftone {
-  position: absolute;
-  right: -40px;
-  bottom: -40px;
-  width: 170px;
-  height: 170px;
-  border-radius: 50%;
-  background-image: radial-gradient(circle at center, rgb(255 61 139 / 50%) 1.2px, transparent 1.8px);
-  background-size: 7px 7px;
+  z-index: 2;
+  width: min(100%, 21rem);
+  height: 14rem;
+  margin-top: 2.5rem;
+  border: 6px solid var(--paper);
+  background: #2a1440;
+  box-shadow: 0 0 0 4px var(--ink);
+  transform: rotate(-2deg);
 }
 
 .panel-ground {
-  --ground-h: 40px;
   position: absolute;
   right: 0;
   bottom: 0;
   left: 0;
-  height: var(--ground-h);
-  background: var(--pink);
+  height: 40px;
+  background: var(--magenta);
 }
 
 /* the critter's place in the panel: it stands on the ground line, its shadow 6px below its feet */
@@ -463,21 +727,20 @@ ul {
 
 /* the still stands upright in the turned panel, as the critter of the running scene does */
 .comic-box > img {
-  rotate: -2deg;
+  rotate: 2deg;
 }
 
 .bubble {
   position: absolute;
-  top: 30px;
-  left: 132px;
-  max-width: 140px;
-  padding: 9px 11px;
-  background: var(--paper);
-  color: var(--ink);
+  top: 1.2rem;
+  right: 1rem;
+  width: 11.5rem;
+  padding: 0.7rem 0.9rem;
   border: 3px solid var(--ink);
   border-radius: 50% / 40%;
-  font-family: var(--face-comic);
-  font-size: 18px;
+  background: var(--paper);
+  font-family: Bangers, cursive;
+  font-size: 1.2rem;
   line-height: 1.1;
   text-align: center;
 }
@@ -488,101 +751,37 @@ ul {
   left: 30px;
   width: 22px;
   height: 22px;
-  background: var(--paper);
   border-right: 3px solid var(--ink);
   border-bottom: 3px solid var(--ink);
+  background: var(--paper);
   transform: rotate(35deg) skewX(10deg);
 }
 
-a.cta {
+/* ---- the footer ------------------------------------------------------------------------------------------ */
+
+.footer {
   position: relative;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  width: fit-content;
-  min-height: 64px;
-  margin: -44px -8px 0 auto;
-  padding: 0 22px;
-  background: var(--green);
-  color: var(--ink);
-  border: 3px solid var(--ink);
-  text-decoration: none;
-  font-family: var(--face-stencil);
-  font-size: 24px;
-  transform: rotate(-3deg);
-  box-shadow: -6px 6px 0 var(--pink);
-}
-
-a.cta:hover {
-  background: var(--pink);
-  color: var(--ink);
-  box-shadow: -6px 6px 0 var(--green);
-}
-
-.assets-note {
-  max-width: 280px;
-  margin: 26px 0 0 18px;
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--soft);
-}
-
-.chips {
+  z-index: 3;
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin: 56px 14px 0;
-}
-
-.chips a {
-  display: inline-flex;
   align-items: center;
-  min-height: 44px;
-  padding: 0 10px;
-  text-decoration: none;
-}
-
-.chips li:nth-child(1) a {
-  background: var(--xerox);
-  color: #111;
-  transform: rotate(-2deg);
-}
-.chips li:nth-child(2) a {
-  background: var(--pink);
-  color: var(--ink);
-  transform: rotate(2deg);
-}
-.chips li:nth-child(3) a {
-  border: 2px solid var(--paper);
-  color: var(--paper);
-  transform: rotate(-1deg);
-}
-.chips li:nth-child(4) a {
+  justify-content: space-between;
+  gap: 1rem 3rem;
+  padding: 1.5rem calc(var(--edge-right) + var(--gutter)) 2.5rem var(--gutter);
   background: var(--ink);
-  color: var(--green);
-  transform: rotate(1.5deg);
-}
-.chips li:nth-child(5) a {
-  background: var(--xerox);
-  color: #111;
-  transform: rotate(-2.5deg);
-}
-.chips li:nth-child(6) a {
-  border: 2px solid var(--paper);
   color: var(--paper);
-  transform: rotate(1deg);
-}
-.chips li:nth-child(7) a {
-  background: var(--green);
-  color: var(--ink);
-  transform: rotate(-1.5deg);
+  font-size: 0.85rem;
 }
 
-.chips a:hover {
-  outline: 3px solid var(--pink);
+.footer a {
+  margin-right: 1.25rem;
 }
 
-/* ---- the horde (horde.ts) ------------------------------------------------------------------- */
+.footer a:hover {
+  color: var(--acid);
+}
+
+/* ---- the horde (horde.ts) ------------------------------------------------------------------------------- */
 
 /* A layer over the whole page, above everything on it, that no pointer ever hits: every link under a
    critter stays clickable. Its canvas sits in the page — the script sets its top as the view moves —
@@ -595,7 +794,6 @@ a.cta:hover {
   pointer-events: none;
 }
 
-/* two classes: a Display gives its canvas a class rule of its own */
 .horde-layer > .horde-canvas {
   position: absolute;
   left: 0;
@@ -603,599 +801,422 @@ a.cta:hover {
   pointer-events: none;
 }
 
-/* ---- the horde label and the lookbook strip ---------------------------------------------- */
+/* ---- wide ------------------------------------------------------------------------------------------------- */
 
-.horde-label {
-  position: relative;
-  z-index: 8;
-  width: fit-content;
-  margin: 72px 14px -8px auto;
-  padding: 4px 8px;
-  background: var(--ink);
-  font-family: var(--face-marker);
-  font-size: 15px;
-  color: var(--yellow);
-  transform: rotate(3deg);
-}
-
-.strip-head {
-  position: relative;
-}
-
-.strip-heading {
-  margin-left: 18px;
-  font-family: var(--face-poster);
-  font-weight: 400;
-  font-size: 64px;
-  line-height: 1;
-  color: transparent;
-  -webkit-text-stroke: 2px var(--paper);
-}
-
-.strip-count {
-  position: absolute;
-  top: 50px;
-  left: 200px;
-  font-size: 20px;
-  color: var(--green);
-  transform: rotate(-5deg);
-}
-
-.thumbs {
-  display: flex;
-  gap: 14px;
-  overflow-x: auto;
-  padding: 22px 18px 18px;
-  scrollbar-color: var(--paper) transparent;
-}
-
-.thumbs li {
-  flex: 0 0 auto;
-  display: flex;
-}
-
-.thumb {
-  display: block;
-  width: 200px;
-  border: 4px solid var(--ink);
-  background: var(--ink);
-  text-decoration: none;
-}
-
-.thumb img {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 10 / 7;
-  object-fit: cover;
-}
-
-.thumb span {
-  display: block;
-  padding: 6px 8px;
-  font-family: var(--face-mono);
-  font-weight: 500;
-  font-size: 11px;
-  color: var(--paper);
-}
-
-.thumbs li:nth-child(1) .thumb {
-  transform: rotate(-2deg);
-}
-.thumbs li:nth-child(2) .thumb {
-  background: var(--pink);
-  transform: rotate(1.5deg);
-}
-.thumbs li:nth-child(3) .thumb {
-  transform: rotate(-1deg);
-}
-.thumbs li:nth-child(4) .thumb {
-  background: var(--green);
-  transform: rotate(2deg);
-}
-.thumbs li:nth-child(5) .thumb {
-  transform: rotate(-1.5deg);
-}
-.thumbs li:nth-child(2) .thumb span,
-.thumbs li:nth-child(4) .thumb span {
-  color: var(--ink);
-}
-
-.thumb:hover {
-  border-color: var(--pink);
-}
-
-.thumb-more {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 150px;
-  border: 4px dashed var(--paper);
-  color: var(--paper);
-  text-decoration: none;
-  font-family: var(--face-poster);
-  font-size: 26px;
-  line-height: 1.1;
-  text-align: center;
-}
-
-/* ---- 01 / 02 / 03 ------------------------------------------------------------------------ */
-
-.rows {
-  margin-top: 40px;
-  border-bottom: 4px solid var(--paper);
-}
-
-.row {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  height: 110px;
-  border-top: 4px solid var(--paper);
-  color: var(--paper);
-  text-decoration: none;
-}
-
-.row-number {
-  font-family: var(--face-poster);
-  font-size: 96px;
-  line-height: 1;
-  color: transparent;
-}
-
-.row-title {
-  display: block;
-  font-family: var(--face-poster);
-  font-size: 30px;
-}
-
-.row-line {
-  display: block;
-  font-size: 13px;
-  line-height: 1.4;
-  color: var(--soft);
-}
-
-.row-atlas {
-  padding-left: 0;
-}
-.row-atlas .row-number {
-  -webkit-text-stroke: 2px var(--pink);
-}
-
-.row-lookbook {
-  flex-direction: row-reverse;
-  justify-content: flex-start;
-  padding-right: 18px;
-  background: var(--paper);
-  color: var(--ink);
-  text-align: right;
-}
-.row-lookbook .row-number {
-  color: var(--pink);
-}
-.row-lookbook .row-line {
-  color: var(--ink);
-}
-
-.row-docs {
-  padding-left: 40px;
-}
-.row-docs .row-number {
-  -webkit-text-stroke: 2px var(--green);
-}
-
-.row:hover .row-title {
-  color: var(--pink);
-}
-.row-lookbook:hover {
-  color: var(--ink);
-}
-
-/* ---- the jab ----------------------------------------------------------------------------- */
-
-.jab {
-  margin: 60px -10px 0;
-  padding: 24px 30px 26px;
-  background: var(--pink);
-  color: var(--ink);
-  transform: rotate(2deg);
-}
-
-.jab-heading {
-  font-family: var(--face-poster);
-  font-weight: 400;
-  font-size: 58px;
-  line-height: 0.92;
-}
-
-.jab p {
-  max-width: 320px;
-  margin-top: 12px;
-  font-size: 15px;
-  line-height: 1.5;
-}
-
-/* ---- footer ------------------------------------------------------------------------------ */
-
-.footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 76px;
-  margin-top: 30px;
-  padding: 0 16px;
-  font-family: var(--face-mono);
-  font-weight: 500;
-  font-size: 11px;
-  line-height: 1.4;
-  color: var(--muted);
-}
-
-.footer p {
-  max-width: 11.5em;
-}
-
-a.github {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 12px;
-  background: var(--ink);
-  color: var(--paper);
-  text-decoration: none;
-  font-weight: 700;
-  font-size: 12px;
-}
-
-a.github:hover {
-  color: var(--pink);
-}
-
-/* ---- desktop: the stack beside the headline, the Probierstube beside the scrap ----------- */
-
-@media (min-width: 1024px) {
-  :root {
-    --edge: clamp(170px, 13.2vw, 190px);
+@media (width >= 64rem) {
+  .hero-back {
+    top: 7rem;
+    left: -0.04em;
+    font-size: min(14.5vw, 26vh);
   }
 
-  .site-nav {
-    font-size: 15px;
+  .hero-back span:nth-child(2) {
+    margin-left: 0;
   }
 
-  .site-nav a {
-    min-height: 52px;
-    padding: 0 16px;
+  .hero-front {
+    top: auto;
+    right: calc(var(--edge-right) + 1.5rem);
+    bottom: 8vh;
+    left: auto;
+    text-align: right;
   }
 
-  .site-nav a.site-nav-try {
-    padding: 0 20px;
+  .hero-front .wide {
+    margin-left: auto;
+    font-size: min(7.5vw, 14vh);
+    transform: rotate(-5deg) translate(-0.3em, 0);
   }
 
-  /* the logo keeps to the height of the hero, which shrinks with the headline */
-  .edge-logo {
-    --logo-w: clamp(480px, 44.4vw, 640px);
-    --logo-h: calc(var(--logo-w) * 556 / 2325);
-    top: 86px;
+  .hero-front .frak {
+    margin: -0.08em 0 0;
+    font-size: min(23vw, 42vh);
+    filter: drop-shadow(10px 10px 0 var(--ink));
   }
 
-  .edge-bar {
-    width: 8px;
-    height: clamp(600px, 52.8vw, 760px);
+  .hero-log {
+    top: 1.1rem;
+    right: auto;
+    left: 18.5rem;
+    color: var(--ink);
+    font-weight: 700;
+    font-size: 0.66rem;
+    line-height: 1.35;
   }
 
-  .hero {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) clamp(440px, 40vw, 600px);
-    align-items: start;
-  }
-
-  .hero-head {
-    padding-top: 70px;
-  }
-
-  .kicker {
-    margin-bottom: 10px;
-    font-size: 15px;
-    letter-spacing: 2px;
-  }
-
-  .headline {
-    font-size: clamp(120px, 11.67vw, 168px);
-    letter-spacing: -2px;
-  }
-
-  .headline .headline-flat,
-  .headline .headline-art {
-    display: inline;
-  }
-
-  .headline-deep {
-    -webkit-text-stroke-width: 4px;
-  }
-
-  .sticker {
-    /* clear of the stack's column from 1024px on */
-    width: clamp(260px, 25vw, 360px);
-    /* low enough that its raised left end leaves the period of SPACE. free */
-    margin: 24px 0 0 clamp(100px, calc(46vw - 330px), 330px);
-    filter: drop-shadow(6px 7px 0 var(--ink));
-  }
-
-  .stack {
+  .hero-note {
+    position: absolute;
+    top: 47%;
+    left: 41%;
     z-index: 3;
-    height: clamp(480px, 42vw, 620px);
-    margin: 70px 0 0 0;
+    display: block;
+    font-size: 1.9rem;
+    transform: rotate(-8deg);
   }
 
-  .stack-caption {
-    top: 40px;
-    right: 24px;
-    font-size: 13px;
+  .hero-note-agent {
+    --bar: var(--magenta);
+    --bar-ink: var(--ink);
+    top: 41%;
+    left: 75%;
+    transform: rotate(5deg);
   }
 
-  .stack-note {
-    bottom: 30px;
-    left: 20px;
-    max-width: 360px;
-    font-size: 24px;
+  .hero-act {
+    bottom: 15vh;
+    left: var(--gutter);
+    flex-direction: column;
+    align-items: start;
+    gap: 1.25rem;
+    max-width: 25rem;
+  }
+
+  .hero-act .slab {
+    font-size: 1.15rem;
+  }
+
+  .hero-lead {
+    position: static;
+    display: block;
+    padding: 0.7rem 0.9rem;
+    background: var(--paper);
+    font-weight: 700;
+    line-height: 1.3;
+  }
+
+  .hero-box > img {
+    left: 60%;
   }
 
   .scroller-band {
     height: 120px;
-    margin: 30px -60px 0;
-    transform: rotate(-3deg);
+    margin: 0 -60px;
   }
 
   .scroller-band > img {
     left: 60px;
   }
 
-  .middle {
-    display: grid;
-    grid-template-columns: minmax(0, 560px) minmax(0, 680px);
-    grid-template-areas:
-      'scrap assets'
-      'chips assets';
-    grid-template-rows: auto 1fr;
-    justify-content: space-between;
-    column-gap: 40px;
-    padding: 80px 40px 0 clamp(60px, 7.6vw, 110px);
+  .trick {
+    min-height: 64rem;
+    padding-top: 7rem;
+    padding-bottom: 14rem;
   }
 
-  .scrap {
-    grid-area: scrap;
-    max-width: 500px;
-    margin: 0 0 0 30px;
-    padding: 34px 30px 38px;
-    font-size: 21px;
+  .trick-heading {
+    font-size: 11.5vw;
   }
 
-  .scrap-npm {
-    margin-top: 18px;
-    padding: 10px 14px;
-    font-size: 17px;
+  .trick-heading span:nth-child(2) {
+    margin-left: 0.6em;
   }
 
-  .chips {
-    grid-area: chips;
-    align-content: start;
-    gap: 12px;
-    margin: 50px 0 0;
+  .trick-heading .tight {
+    position: relative;
+    z-index: 3;
+    font-size: 1.25em;
   }
 
-  .chips a {
-    min-height: 52px;
-    padding: 0 16px;
-    font-size: 18px;
-  }
-
-  .assets {
-    grid-area: assets;
-    margin-top: 0;
-  }
-
-  .assets-got {
-    margin-left: 30px;
-    font-size: 34px;
-  }
-
-  .assets-drip {
+  .stack {
+    position: absolute;
+    top: calc(7rem + 18vw);
+    right: 0;
+    width: 55vw;
+    height: 38rem;
     margin: 0;
-    font-size: clamp(48px, 4.5vw, 66px);
-    transform: rotate(-5deg);
   }
 
-  .panel {
-    width: min(440px, 100%);
-    height: 300px;
-    margin: 36px 0 0 max(0px, min(40px, calc(100% - 440px)));
-    border-width: 5px;
-    outline-width: 5px;
+  .stack-box {
+    right: var(--edge-right);
+    scale: 1.45;
   }
 
-  .panel-halftone {
-    right: -50px;
-    bottom: -50px;
-    width: 220px;
-    height: 220px;
-    background-size: 9px 9px;
+  .stack figcaption {
+    right: calc(var(--edge-right) + 2rem);
+    bottom: 3.5rem;
+    left: auto;
+    font-size: 1.6rem;
   }
 
-  .panel-ground {
-    --ground-h: 50px;
+  .trick-text {
+    margin-top: 3rem;
+    font-size: 1.5rem;
   }
 
-  .comic-box {
-    bottom: 44px;
-    left: 30px;
-  }
-
-  .bubble {
-    top: 36px;
-    left: 200px;
-    max-width: 200px;
-    padding: 12px 14px;
-    font-size: 24px;
-  }
-
-  .bubble-tail {
-    bottom: -18px;
-    left: 40px;
-    width: 28px;
-    height: 28px;
-  }
-
-  a.cta {
-    min-height: 76px;
-    margin: -56px 0 0 auto;
-    padding: 0 30px;
-    font-size: 32px;
-    box-shadow: -8px 8px 0 var(--pink);
-  }
-
-  a.cta:hover {
-    box-shadow: -8px 8px 0 var(--green);
-  }
-
-  .assets-note {
-    max-width: 360px;
-    margin: 24px 0 0 60px;
-    font-size: 17px;
-  }
-
-  .horde-label {
-    margin: 50px 60px -10px auto;
-    padding: 6px 12px;
-    font-size: 20px;
-  }
-
-  .strip-heading {
-    margin-left: clamp(60px, 7.6vw, 110px);
-    font-size: 120px;
-    -webkit-text-stroke-width: 3px;
-  }
-
-  .strip-count {
-    top: 64px;
-    left: clamp(560px, 41.6vw, 600px);
-    font-size: 30px;
-  }
-
-  .thumbs {
-    gap: 18px;
-    padding: 26px 40px 22px clamp(60px, 7.6vw, 110px);
-  }
-
-  .thumb {
-    width: 236px;
-  }
-
-  .thumb span {
-    padding: 7px 10px;
-    font-size: 12px;
-  }
-
-  .thumb-more {
-    width: 170px;
-    font-size: 34px;
-  }
-
-  .rows {
+  .agents {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    margin-top: 40px;
-    border-top: 5px solid var(--paper);
-    border-bottom: 5px solid var(--paper);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 26rem) minmax(0, 13rem);
+    column-gap: 3rem;
+    align-items: start;
+    padding-top: 6rem;
+    padding-bottom: 17rem;
   }
 
-  .row {
-    gap: 18px;
-    height: 170px;
-    border-top: 0;
+  .agents-heading {
+    grid-column: 1 / -1;
+    position: relative;
+    z-index: 1;
   }
 
-  .row-number {
-    font-size: clamp(110px, 10.4vw, 150px);
+  .agents-heading .wide {
+    font-size: 17.2vw;
   }
 
-  .row-atlas .row-number,
-  .row-docs .row-number {
-    -webkit-text-stroke-width: 3px;
+  .agents-heading .frak {
+    position: relative;
+    z-index: 1;
+    margin: -0.3em 0 0 0.5em;
+    font-size: 11.5vw;
   }
 
-  .row-title {
-    font-size: 40px;
+  .agents-heading .tight {
+    margin: -0.35em 0 0 0.5em;
+    font-size: 5vw;
+    transform: rotate(-2deg);
   }
 
-  .row-line {
-    font-size: 16px;
+  /* he stands in front of his own headline */
+  .agents-robot {
+    position: absolute;
+    top: 13.5vw;
+    right: calc(var(--edge-right) - 2rem);
+    z-index: 2;
+    width: min(46vw, 50rem);
+    margin: 0;
   }
 
-  .row-atlas {
-    padding-left: clamp(60px, 7.6vw, 110px);
+  .card-prompt {
+    grid-column: 1;
+    margin-top: 4rem;
+    z-index: 3;
   }
 
-  .row-lookbook {
-    flex-direction: row;
-    justify-content: center;
-    padding-right: 0;
-    text-align: left;
+  .card-prompt pre {
+    font-size: 1.1rem;
   }
 
-  .row-docs {
-    padding-left: clamp(30px, 4.2vw, 60px);
+  .card-files {
+    grid-column: 2 / -1;
+    z-index: 3;
+    margin-top: 24rem;
+  }
+
+  .agents-more {
+    grid-column: 1;
+    grid-row: 3;
+    justify-self: start;
+    margin-top: -4rem;
+    font-size: 1.4rem;
+    z-index: 3;
+  }
+
+  .have {
+    grid-column: 1 / -1;
+    margin-top: 6rem;
+  }
+
+  .have > p {
+    font-size: 2.4rem;
+  }
+
+  .have ul {
+    gap: 0 2rem;
+  }
+
+  .have a {
+    font-size: 6.5vw;
+  }
+
+  .have li:nth-child(3n + 2) a {
+    font-size: 4.6vw;
+  }
+
+  .posters-heading .wide {
+    font-size: 16vw;
+  }
+
+  .posters-heading .frak {
+    font-size: 25vw;
+  }
+
+  .posters {
+    padding-top: 4rem;
+    padding-bottom: 16rem;
+  }
+
+  .posters ul {
+    grid-auto-rows: 7.2vw;
+    gap: 1.1rem;
+    margin: -6vw calc(-1 * var(--edge-right) - var(--gutter)) 0 calc(-1 * var(--gutter));
+    padding-right: var(--edge-right);
+  }
+
+  .poster,
+  .poster-more a {
+    height: 100%;
+  }
+
+  .poster span {
+    font-size: 2.6rem;
+  }
+
+  /* the labels keep to the corner their neighbours leave free */
+  .posters li:nth-child(1) {
+    z-index: 1;
+  }
+  .posters li:nth-child(1) span {
+    left: 24%;
+  }
+  .posters li:nth-child(4) span {
+    top: 0.5em;
+    right: -0.15em;
+    bottom: auto;
+    left: auto;
+  }
+  .posters li:is(:nth-child(3), :nth-child(8)) span {
+    right: 0.4em;
+    left: auto;
+  }
+
+  .posters li:nth-child(1) {
+    grid-area: 1 / 5 / span 6 / 13;
+  }
+  .posters li:nth-child(2) {
+    z-index: 2;
+    grid-area: 3 / 1 / span 5 / 6;
+    transform: rotate(-2deg);
+  }
+  .posters li:nth-child(3) {
+    grid-area: 7 / 6 / span 4 / 10;
+  }
+  .posters li:nth-child(4) {
+    z-index: 2;
+    grid-area: 6 / 10 / span 6 / 13;
+    transform: rotate(1.5deg);
+  }
+  .posters li:nth-child(5) {
+    grid-area: 8 / 1 / span 5 / 7;
+  }
+  .posters li:nth-child(6) {
+    z-index: 2;
+    grid-area: 11 / 6 / span 4 / 11;
+    transform: rotate(-1.5deg);
+  }
+  .posters li:nth-child(7) {
+    grid-area: 13 / 1 / span 4 / 6;
+  }
+  .posters li:nth-child(8) {
+    z-index: 1;
+    grid-area: 12 / 10 / span 3 / 13;
+  }
+  .posters .poster-more {
+    z-index: 3;
+    grid-area: 15 / 5 / span 3 / 13;
+    transform: rotate(1deg);
+  }
+
+  .poster-more a {
+    padding: 1.6vw 2.5rem;
+  }
+
+  .poster-more .wide {
+    font-size: 15vw;
+  }
+
+  .poster-more .hand {
+    position: absolute;
+    top: 2.5rem;
+    right: 2.5rem;
+    max-width: 8ch;
+    font-size: 2rem;
+    transform: rotate(4deg);
+  }
+
+  .wall > .shelves {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    background: var(--paper);
+  }
+
+  .shelf-atlas {
+    min-height: 52rem;
+    padding-top: 5rem;
+    padding-right: var(--gutter);
+    clip-path: polygon(0 0, 100% 0, 84% 100%, 0 100%);
+  }
+
+  .shelf-atlas > .wide {
+    font-size: 13.6vw;
+  }
+
+  .shelf-atlas > img {
+    right: 7rem;
+    bottom: -12rem;
+    width: 35rem;
+  }
+
+  .shelf-docs {
+    padding: 11rem calc(var(--edge-right) + var(--gutter)) 4rem 0;
+    text-align: right;
+  }
+
+  .shelf-docs > .frak {
+    margin-left: -8vw;
+    font-size: 27vw;
+  }
+
+  .shelf-line {
+    font-size: 2rem;
+  }
+
+  .shelf-docs .shelf-line {
+    margin-left: auto;
   }
 
   .jab {
-    display: flex;
-    align-items: center;
-    gap: 40px;
-    max-width: 1000px;
-    margin: 60px auto 0;
-    padding: 34px 50px 38px;
-    transform: rotate(1.5deg);
+    min-height: 72rem;
+    padding-top: 7rem;
   }
 
   .jab-heading {
-    flex: 0 0 auto;
-    font-size: 96px;
-    line-height: 0.9;
+    position: relative;
+    z-index: 2;
+    font-size: 15.5vw;
   }
 
-  .jab-heading span {
-    display: block;
+  .jab-heading span:nth-child(2) {
+    margin-left: 0.5em;
+    color: var(--paper);
   }
 
-  .jab p {
-    max-width: none;
-    margin-top: 0;
-    font-size: 19px;
+  .jab > p {
+    position: relative;
+    z-index: 2;
+    margin-top: 3rem;
+    font-size: 1.7rem;
   }
 
-  .footer {
-    min-height: 90px;
-    margin-top: 40px;
-    padding: 0 60px 0 clamp(60px, 7.6vw, 110px);
-    font-size: 14px;
+  .jab-beast {
+    position: absolute;
+    right: calc(var(--edge-right) + 9vw);
+    bottom: -11rem;
+    width: 36rem;
+    margin: 0;
   }
 
-  .footer p {
-    max-width: none;
+  .panel {
+    width: 26rem;
+    height: 16rem;
+    margin-top: 3rem;
   }
 
-  a.github {
-    gap: 10px;
-    min-height: 52px;
-    padding: 0 18px;
-    font-size: 15px;
+  .bubble {
+    width: 15rem;
+    font-size: 1.5rem;
   }
+}
 
-  a.github svg {
-    width: 22px;
-    height: 22px;
+@media (prefers-reduced-motion: reduce) {
+  .poster {
+    transition: none;
   }
 }

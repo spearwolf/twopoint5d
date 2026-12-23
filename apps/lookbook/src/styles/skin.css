@@ -1,0 +1,129 @@
+/*
+ * The skin of the site: what the landing page, the lookbook, the atlas, the docs and the agents page
+ * share. Every section floods the window with a colour of its own and is cut from the next by torn
+ * pixels (PixelEdge.astro); type bleeds, overlaps and leans; the way to every section is the register
+ * on the edge of the window (EdgeNav.astro). The demo pages keep their own look, in VanillaDemo.astro.
+ */
+@import '@fontsource-variable/archivo/wdth.css';
+@import '@fontsource/jacquard-24/latin-400.css';
+@import '@fontsource/permanent-marker/latin-400.css';
+@import '@fontsource/ibm-plex-mono/latin-500.css';
+@import '@fontsource/ibm-plex-mono/latin-700.css';
+
+:root {
+  --red: #ff0a3c;
+  --acid: #c8ff00;
+  --cyan: #19e3ff;
+  --magenta: #ff2bd0;
+  --orange: #ff8a00;
+  --yellow: #ffd400;
+  --violet: #2d12a0;
+  --ink: #0a0a12;
+  --paper: #f4f1e8;
+
+  --face: 'Archivo Variable', 'Arial Black', sans-serif;
+  --face-frak: 'Jacquard 24', 'Old English Text MT', serif;
+  --face-hand: 'Permanent Marker', cursive;
+  --face-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  /* the room the register takes: a strip on the right edge, on a phone one along the bottom */
+  --edge-right: 0px;
+  --edge-bottom: 3.25rem;
+  --gutter: 1.25rem;
+}
+
+@media (width >= 64rem) {
+  :root {
+    --edge-right: 4rem;
+    --edge-bottom: 0px;
+    --gutter: 3rem;
+  }
+}
+
+/* the widest and the narrowest cut of the one family, both at full weight */
+.wide {
+  font-family: var(--face);
+  font-weight: 900;
+  font-stretch: 125%;
+  letter-spacing: -0.045em;
+  line-height: 0.82;
+  text-transform: uppercase;
+}
+
+.tight {
+  font-family: var(--face);
+  font-weight: 900;
+  font-stretch: 62%;
+  letter-spacing: -0.02em;
+  line-height: 0.86;
+  text-transform: uppercase;
+}
+
+/* pixel blackletter */
+.frak {
+  font-family: var(--face-frak);
+  font-weight: 400;
+  line-height: 0.8;
+}
+
+.hand {
+  font-family: var(--face-hand);
+  line-height: 1.15;
+}
+
+.mono {
+  font-family: var(--face-mono);
+  font-weight: 500;
+}
+
+/* text on a bar of colour that follows it line by line */
+.bar {
+  padding: 0.05em 0.22em 0.09em;
+  background: var(--bar, var(--ink));
+  color: var(--bar-ink, var(--acid));
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* a slab to press */
+.slab {
+  display: inline-block;
+  padding: 0.85em 1.1em 0.8em;
+  border: 4px solid var(--ink);
+  background: var(--slab, var(--acid));
+  box-shadow: 8px 8px 0 var(--slab-shadow, var(--ink));
+  color: var(--slab-ink, var(--ink));
+  font-family: var(--face);
+  font-weight: 900;
+  font-stretch: 125%;
+  font-size: 1rem;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+  text-transform: uppercase;
+  transition:
+    translate 90ms steps(2),
+    box-shadow 90ms steps(2);
+}
+
+.slab:hover {
+  translate: 4px 4px;
+  box-shadow: 4px 4px 0 var(--slab-shadow, var(--ink));
+}
+
+.slab:active {
+  translate: 8px 8px;
+  box-shadow: 0 0 0 var(--slab-shadow, var(--ink));
+}
+
+/* the pages below keep clear of the register */
+.edge-room {
+  padding-right: var(--edge-right);
+  padding-bottom: var(--edge-bottom);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slab {
+    transition: none;
+  }
+}

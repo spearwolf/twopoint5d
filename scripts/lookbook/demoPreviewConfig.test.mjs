@@ -46,8 +46,8 @@ describe('the configuration of the preview generator', () => {
 
   it('takes screenshots in the aspect ratio of the card', () => {
     const card = fs.readFileSync(lookbookFile('components/Card.astro'), 'utf8');
-    const ratios = [...card.matchAll(/aspect-(\d+)\/(\d+)/g)].map(([, w, h]) => [Number(w), Number(h)]);
-    assert.equal(ratios.length, 1, 'Card.astro sets one aspect-<w>/<h> on its image');
+    const ratios = [...card.matchAll(/<img\b[^>]*\bwidth="(\d+)" height="(\d+)"/g)].map(([, w, h]) => [Number(w), Number(h)]);
+    assert.equal(ratios.length, 1, 'Card.astro writes one <img> with a width and a height');
     const [w = 0, h = 0] = ratios[0] ?? [];
     assert.equal(PREVIEW_WIDTH * h, PREVIEW_HEIGHT * w, `${PREVIEW_WIDTH}×${PREVIEW_HEIGHT} is not ${w}:${h}`);
   });

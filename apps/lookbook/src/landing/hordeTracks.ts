@@ -1,8 +1,8 @@
 /**
- * The tracks of the horde (docs/superpowers/specs/2026-12-01-landing-page-design.md, §3.3): where
- * the 50 critters hop, worked out from the layout of the page, and where a critter is at a given
- * moment of its run. Everything here is in CSS pixels in page coordinates, `y` down, and pure: the
- * scene (`horde.ts`) reads the rects and the clock, these functions turn them into positions.
+ * The tracks of the horde: where its critters hop, worked out from the layout of the page, and where a
+ * critter is at a given moment of its run. Everything here is in CSS pixels in page coordinates, `y`
+ * down, and pure: the scene (`horde.ts`) reads the rects and the clock, these functions turn them into
+ * positions.
  */
 
 /** A hop track: its landing points from one end to the other, the height of its hops, its critters. */
@@ -14,211 +14,31 @@ export type CritterPlace = {x: number; y: number; air: number; facingLeft: boole
 /** How the shadow of a critter is drawn: its size against the one on the ground, and its opacity. */
 export type ShadowLook = {scale: number; opacity: number};
 
-/** The page lays out its desktop from this width on (`landing.css`), and the horde takes its desktop tracks. */
-export const DESKTOP_MIN_WIDTH = 1024;
-
 /**
- * The `data-track-anchor` names of the sections the tracks hang on, top to bottom: the scroller
- * band, the comic panel, the asset chips, the horde label, the lookbook strip, the 01/02/03 rows.
+ * An element the horde hops along, its top edge the ground: `data-ledge="<count> <height>"` on the
+ * page, with `left` behind it for a horde that comes from the right.
  */
-export const TRACK_ANCHORS = ['scroller', 'panel', 'chips', 'horde-label', 'strip', 'rows'] as const;
-export type TrackAnchor = (typeof TRACK_ANCHORS)[number];
+export type Ledge = {count: number; height: number; leftwards: boolean};
 
-/**
- * Where a track hangs on an anchor: the `y` the anchor has on its board — its top, or its middle
- * for a section the page turns, whose bounding box grows at the top as it turns.
- */
-type AnchorRef = {anchor: TrackAnchor; y: number; middle?: true};
+/** Reads a `data-ledge` attribute. Throws for one that names no whole count and no height above 0. */
+export function parseLedge(value: string): Ledge {
+  const match = /^([1-9]\d*) ([1-9]\d*)( left)?$/.exec(value);
+  if (!match)
+    throw new Error(`parseLedge: a ledge is "<count> <height>" or "<count> <height> left", got ${JSON.stringify(value)}`);
+  return {count: Number(match[1]), height: Number(match[2]), leftwards: match[3] !== undefined};
+}
 
-/**
- * A track as its board drew it, in the board's page coordinates. Its points hang on `from`, moved
- * with it; with `to` as well, on both, so that the stretch between the two anchors is stretched
- * with the stretch of the page between them.
- */
-type TrackPlan = {from: AnchorRef; to?: AnchorRef; points: readonly (readonly [number, number])[]; height: number; count: number};
+// a critter re-enters with all of its 32 pixels beyond the edge of the page
+const BEYOND = 40;
+// how far a hop goes for its height
+const REACH = 1.15;
 
-type Board = {width: number; tracks: readonly TrackPlan[]};
-
-// The tracks of the phone board (design §3.3, docs/superpowers/specs/2026-12-01-landing-page-design.md),
-// a page 390 px wide. The first track starts at 420 rather than the board's 400, so that a critter
-// that re-enters there does so with all of its 32 px beyond the right edge
-const PHONE: Board = {
-  width: 390,
-  tracks: [
-    // from the right end of the scroller band down across the xerox scrap to the left edge
-    {
-      from: {anchor: 'scroller', y: 1052, middle: true},
-      to: {anchor: 'panel', y: 1446},
-      points: [
-        [420, 1100],
-        [330, 1150],
-        [262, 1185],
-        [190, 1240],
-        [118, 1275],
-        [48, 1320],
-        [-30, 1350],
-      ],
-      height: 60,
-      count: 12,
-    },
-    // left to right through the "got assets?" block, over the comic panel
-    {
-      from: {anchor: 'panel', y: 1446},
-      points: [
-        [-30, 1590],
-        [60, 1560],
-        [150, 1590],
-        [240, 1550],
-        [330, 1600],
-        [420, 1580],
-      ],
-      height: 110,
-      count: 10,
-    },
-    // a row of short hops on the horde label
-    {
-      from: {anchor: 'horde-label', y: 2066},
-      points: [
-        [-30, 2050],
-        [50, 2055],
-        [130, 2045],
-        [210, 2058],
-        [290, 2048],
-        [370, 2056],
-        [450, 2050],
-      ],
-      height: 95,
-      count: 16,
-    },
-    // from the right edge down over the lookbook strip into the 01/02/03 rows
-    {
-      from: {anchor: 'strip', y: 2090},
-      to: {anchor: 'rows', y: 2420},
-      points: [
-        [420, 2130],
-        [330, 2200],
-        [240, 2250],
-        [150, 2330],
-        [60, 2380],
-        [-30, 2420],
-      ],
-      height: 120,
-      count: 12,
-    },
-  ],
-};
-
-// The tracks of the desktop board, a page 1440 px wide
-const DESKTOP: Board = {
-  width: 1440,
-  tracks: [
-    // from the right end of the scroller band down across the xerox scrap to the chips
-    {
-      from: {anchor: 'scroller', y: 820, middle: true},
-      to: {anchor: 'chips', y: 1250},
-      points: [
-        [1480, 860],
-        [1330, 900],
-        [1180, 950],
-        [1030, 990],
-        [880, 1030],
-        [730, 1075],
-        [580, 1110],
-        [430, 1150],
-        [280, 1185],
-        [130, 1215],
-        [-40, 1250],
-      ],
-      height: 70,
-      count: 12,
-    },
-    // left to right under the chips and the comic panel, above the horde label
-    {
-      from: {anchor: 'panel', y: 1120},
-      to: {anchor: 'horde-label', y: 1530},
-      points: [
-        [-40, 1500],
-        [130, 1470],
-        [300, 1505],
-        [470, 1460],
-        [640, 1500],
-        [810, 1465],
-        [980, 1505],
-        [1150, 1470],
-        [1320, 1500],
-        [1480, 1480],
-      ],
-      height: 120,
-      count: 10,
-    },
-    // a row of short hops along the horde label, above the lookbook strip
-    {
-      from: {anchor: 'horde-label', y: 1530},
-      points: [
-        [-40, 1585],
-        [90, 1590],
-        [220, 1580],
-        [350, 1592],
-        [480, 1583],
-        [610, 1590],
-        [740, 1582],
-        [870, 1591],
-        [1000, 1584],
-        [1130, 1590],
-        [1260, 1583],
-        [1390, 1588],
-        [1500, 1585],
-      ],
-      height: 95,
-      count: 16,
-    },
-    // from the right edge down over the lookbook strip into the 01/02/03 rows
-    {
-      from: {anchor: 'strip', y: 1620},
-      to: {anchor: 'rows', y: 2020},
-      points: [
-        [1480, 1660],
-        [1290, 1730],
-        [1100, 1790],
-        [910, 1850],
-        [720, 1905],
-        [530, 1950],
-        [340, 1990],
-        [150, 2020],
-        [-40, 2045],
-      ],
-      height: 140,
-      count: 12,
-    },
-  ],
-};
-
-/**
- * The four tracks of the page, their points placed relative to the anchor rects they hang on:
- * `rects` as `getBoundingClientRect()` answers them at the scroll position `scrollY`, keyed by
- * {@link TRACK_ANCHORS}. A page narrower than {@link DESKTOP_MIN_WIDTH} takes the tracks of the
- * phone board, a wider one those of the desktop board; `x` is scaled from the board's width to
- * `pageWidth`.
- */
-export function tracksFromAnchors(rects: Record<string, DOMRectReadOnly>, scrollY: number, pageWidth: number): Track[] {
-  const board = pageWidth < DESKTOP_MIN_WIDTH ? PHONE : DESKTOP;
-  const sx = pageWidth / board.width;
-  const pageY = (ref: AnchorRef): number => {
-    const rect = rects[ref.anchor];
-    if (rect === undefined) {
-      throw new Error(`tracksFromAnchors: there is no rect for the anchor ${JSON.stringify(ref.anchor)}`);
-    }
-    return rect.top + scrollY + (ref.middle ? rect.height / 2 : 0);
-  };
-  return board.tracks.map(({from, to, points, height, count}) => {
-    const a = pageY(from);
-    const stretch = to === undefined ? 1 : (pageY(to) - a) / (to.y - from.y);
-    return {
-      points: points.map(([x, y]) => ({x: x * sx, y: a + (y - from.y) * stretch})),
-      height,
-      count,
-    };
-  });
+/** The track along a ledge: from one edge of the page to the other, on the ground line `y`. */
+export function trackOnLedge({count, height, leftwards}: Ledge, y: number, pageWidth: number): Track {
+  const way = pageWidth + 2 * BEYOND;
+  const hops = Math.max(2, Math.round(way / (height * REACH)));
+  const points = Array.from({length: hops + 1}, (_, i) => ({x: -BEYOND + (way * i) / hops, y}));
+  return {points: leftwards ? points.reverse() : points, height, count};
 }
 
 /**

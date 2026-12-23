@@ -19,12 +19,12 @@ const importsOf = (source) => [...source.matchAll(/^import\s+'([^']+)';/gm)].map
 // the components that make up the navbar of each page, and the names the design pairs between them
 const PAGES = {
   explorer: {
-    components: ['components/LookbookHeader.astro', 'components/SearchLookbook.astro'],
-    names: ['lb-curtain', 'lb-dialog', 'lb-logo', 'lb-rainbow', 'lb-search', 'lb-wordmark'],
+    components: ['components/LookbookHeader.astro', 'components/site/EdgeNav.astro', 'components/SearchLookbook.astro'],
+    names: ['lb-dialog', 'lb-logo', 'lb-rainbow', 'lb-search'],
   },
   demo: {
     components: ['components/DemoNavBar.astro'],
-    names: ['lb-caption-post', 'lb-caption-pre', 'lb-curtain', 'lb-demo-title', 'lb-dialog', 'lb-logo', 'lb-rainbow'],
+    names: ['lb-caption-post', 'lb-caption-pre', 'lb-demo-title', 'lb-dialog', 'lb-logo', 'lb-rainbow'],
   },
 };
 
@@ -89,6 +89,7 @@ describe('the navbar view transitions', () => {
 
   it('renders each component that carries names once per page', () => {
     assert.equal(count(src('pages/lookbook/index.astro'), '<LookbookHeader'), 1);
+    assert.equal(count(src('components/LookbookHeader.astro'), '<EdgeNav'), 1);
     assert.equal(count(src('components/LookbookHeader.astro'), '<SearchLookbook'), 1);
     assert.equal(count(src('layouts/VanillaDemo.astro'), '<DemoNavBar'), 1);
   });

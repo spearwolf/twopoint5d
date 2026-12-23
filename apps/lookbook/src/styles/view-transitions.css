@@ -1,5 +1,5 @@
-/* Cross-document view transitions between the explorer and the demos: the navbar morphs from
-   one shape to the other, everything else keeps the browser's default crossfade. The
+/* Cross-document view transitions between the pages of the site: the logo and the rainbow line, which
+   every page has, pass from one to the other, everything else keeps the browser's default crossfade. The
    pseudo-element tree of a transition lives in the new document and takes the new document's
    styles, so each layout imports the choreography of the direction that ends on it
    (view-transitions-into-demo.css, view-transitions-to-explorer.css), and both import this file:
@@ -58,13 +58,9 @@
   }
 }
 
-/* bottom to top above the root: the curtain and the line come down over the demo title, and
-   the logo lies over the captions, so "demo::" slides out from behind it */
+/* bottom to top above the root: the logo lies over the captions, so "demo::" slides out from behind it */
 ::view-transition-group(lb-demo-title) {
   z-index: 1;
-}
-::view-transition-group(lb-curtain) {
-  z-index: 2;
 }
 ::view-transition-group(lb-caption-pre),
 ::view-transition-group(lb-caption-post) {
@@ -76,25 +72,11 @@
 ::view-transition-group(lb-logo) {
   z-index: 5;
 }
-::view-transition-group(lb-wordmark),
 ::view-transition-group(lb-search) {
   z-index: 6;
 }
 ::view-transition-group(lb-dialog) {
   z-index: 7;
-}
-
-/* the roller blind: the group's height runs between the explorer's 64px header and the demo's
-   0px curtain, its top edge stays at 0 and the images stay anchored at the top, so the clip at
-   the bottom edge cuts the header background off from below as the blind rolls up and reveals it
-   from the top as it comes down. The other three sides leave room for the header's shadow. No
-   fade: the height is the only motion */
-::view-transition-group(lb-curtain) {
-  clip-path: inset(-32px -32px 0 -32px);
-}
-::view-transition-old(lb-curtain),
-::view-transition-new(lb-curtain) {
-  animation: none;
 }
 
 /* <rainbow-line> draws from a worker into an OffscreenCanvas and loads its script async, so on

@@ -1,6 +1,8 @@
 # twopoint5d.dev landing page — design
 
-Status: approved by the maintainer, 2026-12-01
+Status: approved by the maintainer, 2026-12-01. The look, the order of the page and the way into the
+Probierstube are superseded by `2026-12-23-site-redesign-design.md`; what this document says of the scenes, their host
+and their stills still holds.
 
 Part 6 of the launch (`2026-11-29-twopoint5d-dev-launch-design.md`, "Order of work inside the
 launch"). The umbrella design holds what this page shares with the rest of the site; this

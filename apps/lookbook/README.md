@@ -1,6 +1,6 @@
 # twopoint5d lookbook
 
-The living documentation of `@spearwolf/twopoint5d`: 54 runnable demos, each linked to its
+The living documentation of `@spearwolf/twopoint5d`: 56 runnable demos, each linked to its
 own source, searchable by tags.
 
 ## Running it
@@ -25,7 +25,9 @@ The app is the whole site, not only the lookbook:
 | `/lookbook/`, `/lookbook/demos/<name>/` | the explorer and the demos |
 | `/docs/`, `/docs/<guide>/` | the guides of the library |
 | `/atlas/`, `/atlas/<topic>/<id>/` | the feature catalog: the index by topic, "I have …" and "I build …", and a page per feature |
-| `/try/` | the Probierstube: a drop of the visitor's own art, drawn live beside the code that builds the same scene |
+| `/agents/` | for coding agents and whoever sends one: install, the skill, the words to say, what to read in which order |
+| `/llms.txt` | the library on one page of plain text |
+| `/docs/<guide>.md`, `/atlas/<topic>/<id>.md` | the Markdown twin of every guide and every atlas page (`src/site/markdownTwin.ts`), its links absolute and leading from twin to twin; the page names it in a `<link rel="alternate">` and on the stamp of its poster |
 
 These URLs are a contract: skills, articles and agents link to them. The docs and the atlas are
 read at build time from outside the app, through the content collections of
@@ -35,28 +37,22 @@ every such link while the Markdown is rendered — to a page of the site, or to 
 `main`. The Nx inputs of `build` and `typecheck` in `project.json` name every file the site reads
 from there, which `scripts/nxInputs/lookbookSiteInputs.test.mjs` (`pnpm test:scripts`) checks;
 without them Nx would replay an old site after a guide or an entry changed. The docs, the atlas
-and the Probierstube share `layouts/SiteLayout.astro`; a variant of an atlas page shows the preview image of its
+and the agents page share `layouts/SiteLayout.astro`; a variant of an atlas page shows the preview image of its
 demo and runs the demo live on a click, one at a time.
 
 ## What's in `src/`
 
 - `pages/lookbook/index.astro` — the overview page, the only page using `Layout.astro`
-- `pages/lookbook/demos/<name>.astro` — 54 demo pages, all built on `VanillaDemo.astro`
-- `pages/lookbook/demos/_<name>.json` — 54 metadata files, one per demo page
+- `pages/lookbook/demos/<name>.astro` — 56 demo pages, all built on `VanillaDemo.astro`
+- `pages/lookbook/demos/_<name>.json` — 56 metadata files, one per demo page
 - `pages/docs/` — the guides of the library under `/docs/`
 - `pages/atlas/` — the feature catalog under `/atlas/`
-- `pages/try.astro` — the Probierstube under `/try/`; it maps the catalog refs of the code panel to
-  their atlas pages at build time and fails the build on a ref the catalog lacks
-- `try/` — the Probierstube itself: `classifyDrop`, `guessGrid`, `palette`, `settings` and
-  `tryCode` — the logic, each with its Vitest spec, and `code-samples/`, the code `tryCode` writes for
-  the fixtures, compared byte for byte —, and the browser modules without specs: `readDrop` (every
-  file read in the page, nothing uploaded), `tryPage` (the one display, the lil-gui panel, the code
-  panel) and `scenes/`, one builder per view behind the `TrySceneBuilder` of `scenes/types.ts`
+- `pages/agents.astro` — the agents page; its commands are those of `site/agentCommands.ts`, which the landing page shows too
 - `demos/` — the demo code itself, TypeScript, grouped by demo; the three map2d demos
   share `map2d/`
 - `components/` — the lookbook UI: the card grid, the tag cloud, search, and
   `TexturePreview`, the texture preview of the demo pages
-- `components/site/` — the cards and badges of the atlas
+- `components/site/` — the pieces of the skin (`EdgeNav`, `PixelEdge`, `CopyBlock`), the cards and badges of the atlas
 - `content.config.ts` — the two collections read from `packages/twopoint5d/`
 - `site/` — the link mapping and the helpers of the two sections
 - `layouts/`
@@ -65,7 +61,7 @@ demo and runs the demo live on a click, one at a time.
 - `styles/`
 
 Three path aliases resolve into `src/`: `~components/*`, `~layouts/*` and `~demos/*`,
-declared in `tsconfig.json`. All 54 demo pages import through them.
+declared in `tsconfig.json`. All 56 demo pages import through them.
 
 ## Generated assets
 
@@ -167,7 +163,7 @@ together.
 Every card on the overview shows `public/images/demo-preview/<name>.webp`, `<name>` being
 the demo page. `pnpm lookbook:generate-previews` (from the repo root) writes them: it
 builds the lookbook, starts `astro preview` on a free port, opens each demo in
-Playwright's Chromium at 1000×700 — the `aspect-10/7` of the card — and saves a WebP
+Playwright's Chromium at 1000×700 — the 10:7 of the `<img>` of the card — and saves a WebP
 screenshot. `scripts/lookbook/demoPreviews.test.mjs` (`pnpm test:scripts`) fails when a demo
 has no image, an image has no demo, or an image has another size. Starting `astro preview`
 itself needs Linux or macOS: the run ends it through its process group, which Windows lacks.
@@ -212,35 +208,55 @@ example.
 `?preview=1` is the URL the generator opens: it hides the navbar like `?ui=0` and the
 `<demo-ui>` layer as well, so the image shows what the demo draws.
 
+## The skin
+
+The site is a wall of posters, not a template: every section floods the window with a colour of its own, type runs behind
+and before the art and bleeds over the edge, and nothing is a card in a grid. The design is
+`docs/superpowers/specs/2026-12-23-site-redesign-design.md`. What the pages share:
+
+| Piece | What it is |
+| --- | --- |
+| `styles/skin.css` | the colours, the faces and the small parts: `.wide` and `.tight` (Archivo at its widest and its narrowest), `.frak` (Jacquard 24, a pixel blackletter), `.hand`, `.mono`, `.bar`, `.slab`. `--edge-right` and `--edge-bottom` are the room the register takes |
+| `components/site/EdgeNav.astro` | the navigation: a register on the right edge of the window, along the bottom on a phone, a tab per section; the logo; the rainbow line |
+| `components/site/PixelEdge.astro` | the tear between two floods, worked out by `site/tornPixels.ts` as the page is built |
+| `styles/pages.css` | the docs, the atlas and the agents page: the poster on top, the text on paper |
+
+Every section has its colour, on its tab as on its pages: magenta the lookbook, cyan the atlas, paper the docs, acid the
+agents. Class names of the pages must keep clear of Tailwind's utilities (`inline`, `contents`, …), which the pages with
+`global.css` load as well.
+
 ## The landing page
 
 `/` is a showcase, not documentation: `src/pages/index.astro` with its own layout
 `layouts/LandingLayout.astro` and the stylesheet `styles/landing.css`. The text and links are
-plain HTML; three `Display`s of the library draw the moving parts over it, and a page needs none of
-them to read. The design is `docs/superpowers/specs/2026-12-01-landing-page-design.md`.
+plain HTML; four `Display`s of the library draw the moving parts over it, and a page needs none of
+them to read.
 
 | Scene | Module | What it draws |
 | --- | --- | --- |
-| layer stack (hero) | `src/landing/layerStack.ts`, with `stackPose.ts` and `stackFraming.ts` | four planes in depth as stage art, turned by hover or swipe, swaying on its own |
+| hero | `src/landing/hero.ts` | the poster on top: five painted layers in depth as one `StageArt`. The pointer leans the camera, the scroll drives it in. The words of the headline are HTML, one half behind the canvas and one before it |
+| layer stack | `src/landing/layerStack.ts`, with `stackPose.ts` and `stackFraming.ts` | four planes in depth as stage art, turned by hover or swipe, swaying on its own |
 | sine scroller | `src/landing/scrollerBand.ts`, with `scrollerText.ts` | the band's text through `writeText()` and `wave()`, with a critter on it |
-| horde and comic critter | `src/landing/horde.ts`, with `hordeTracks.ts` and `critterTimeline.ts` | 50 critters hopping on four tracks across the page, and the one in the comic panel, on a click-through canvas that scrolls with the page |
+| horde and comic critter | `src/landing/horde.ts`, with `hordeTracks.ts` and `critterTimeline.ts` | critters hopping along the top edge of every element with `data-ledge="<count> <height>"` (and `left` for a horde from the right), and the one in the comic panel, on a click-through canvas that scrolls with the page |
 
 `sceneHost.ts` is the lifecycle: it loads the scene code after the first paint, mounts each scene
 into its `[data-scene]` box (the horde alone mounts on `document.body`, as a click-through layer
 over the page), and puts the still back when a scene fails. `sceneShell.ts` is what
-all three scenes share: canvas, listeners, motion preference, lost-context wiring
+all four scenes share: canvas, listeners, motion preference, lost-context wiring
 and `dispose()`. `landingData.ts` computes the asset chips and the cut of the demo list for the
-lookbook strip, so the demo count is never typed in. Under `prefers-reduced-motion: reduce` nothing
+wall of posters, so the demo count is never typed in. Under `prefers-reduced-motion: reduce` nothing
 sways, scrolls or hops; the critters stand and blink, and turning the stack by hand stays.
 
-The art is generated by `assets-src/landing/generate.mjs` (`pnpm lookbook:assets --only=landing`)
-into `public/assets/landing/`, documented in `assets-src/README.md`, "landing". The fonts of the page
+The art is generated by `assets-src/landing/generate.mjs` and `assets-src/poster/generate.mjs`
+(`pnpm lookbook:assets --only=landing,poster`) into `public/assets/landing/` and `public/assets/poster/`, documented in
+`assets-src/README.md`, "landing" and "poster". The fonts of the page
 come from `@fontsource` packages and are self-hosted. The stills are covered in the next section.
 
 ## Landing page stills
 
-Each live scene of the landing page (`src/pages/index.astro`) has a still in its box:
-`public/images/landing/layer-stack.webp`, `scroller.webp` and `comic.webp`. A visitor sees it while
+Each live scene of the landing page (`src/pages/index.astro`) has a still in its box. That of the hero,
+`public/assets/poster/hero-still.webp`, is its layers laid flat by their generator. The others are taken from the
+running scenes: `public/images/landing/layer-stack.webp`, `scroller.webp` and `comic.webp`. A visitor sees it while
 the scene loads, and in its place for good without JavaScript, without WebGL 2, or after a lost
 context. `pnpm lookbook:generate-landing-stills` (from the repo root) takes them from the running
 scenes: it builds the lookbook, starts `astro preview`, opens the landing page in Playwright's
@@ -270,10 +286,9 @@ still, set the tag to half the size the run prints.
 
 ## Navbar view transitions
 
-Going from the explorer to a demo and back morphs the navbar through cross-document view
-transitions: the rainbow line rolls the explorer's header up into the top edge of the demo,
-and pulls it down over the demo title on the way back. Everything else crossfades. Both
-layouts opt in through `src/styles/view-transitions.css`, which also holds the timing, the
+Going from one page of the site to another crossfades through cross-document view transitions; the logo and
+the rainbow line, which every page has, pass from one to the other. Into a demo and back, the captions and the title
+of its navbar move too. All layouts opt in through `src/styles/view-transitions.css`, which also holds the timing, the
 keyframes and the rules both directions share.
 
 The pseudo-elements of a transition take the styles of the page it ends on. The demo layout
@@ -286,10 +301,9 @@ that owns the element:
 
 | Name | Explorer | Demo |
 | --- | --- | --- |
-| `lb-curtain` | the header (`LookbookHeader`) | `.demo-nav-curtain`, 0px high (`DemoNavBar`) |
-| `lb-rainbow` | the rainbow line under the header | the rainbow line at the top |
-| `lb-logo` | the twopoint5d logo | the twopoint5d logo |
-| `lb-wordmark`, `lb-search` | the lookbook wordmark, the search button | — |
+| `lb-rainbow` | the rainbow line at the top (`EdgeNav`) | the rainbow line at the top |
+| `lb-logo` | the twopoint5d logo (`EdgeNav`) | the twopoint5d logo |
+| `lb-search` | the search button | — |
 | `lb-caption-pre`, `lb-caption-post`, `lb-demo-title` | — | "a", "demo::", the title |
 | `lb-dialog` | the open search dialog | the open demo dialog |
 
@@ -321,44 +335,6 @@ browser:
 
 HTML-in-Canvas is young: the component asks for each method it calls before it relies on it, and
 any error of it ends in the plain frame, with a warning in the console.
-
-## The Probierstube
-
-`/try/` (`pages/try.astro`) takes the art a visitor drops — or picks through the file button of the drop zone —
-and draws it live beside the TypeScript that builds the same scene. No file leaves the browser, and nothing is
-stored: files are read through `File.text()`, `createImageBitmap()` and `URL.createObjectURL()`, and every object
-URL is revoked when its drop is replaced. The page owns one `Display` on one `<canvas>`, created once; a drop or a
-setting rebuilds the scene, never the display. `?debug=1` exposes `window.__try` with the renderer's info.
-
-The modules of `src/try/`:
-
-- `classifyDrop.ts` — which of the five formats a drop is (single image or sprite sheet, Aseprite, Aseprite split by
-  layers, TexturePacker, layer files), or the refusal, whose copy is fixed there; Tiled and LDtk are named as coming
-- `guessGrid.ts` — the tile grid of an image from its empty columns and rows
-- `palette.ts` — the colours of an image and the palette rows of a palette swap
-- `settings.ts` — the settings of the GUI per format, and the views that fit it (`viewsFor()`)
-- `tryCode.ts` — the code panel's TypeScript, from the input and the settings, with the catalog refs it links
-- `readDrop.ts` — reads the dropped files in the page into the `DroppedFile`s `classifyDrop()` takes, plus their pixels
-- `tryPage.ts` — the display, the lil-gui panel and the code panel
-- `scenes/` — one builder per view behind `TrySceneBuilder` of `scenes/types.ts`; `notice.ts` words the problems of a
-  `StageArt` as the one line the visitor reads
-
-The logic modules and `scenes/notice.ts` have Vitest specs (`pnpm nx test lookbook`); the browser modules do not.
-
-### Code samples as golden files
-
-`src/try/code-samples/*.ts` hold the code `tryCode()` writes for a fixture, one file per case. `tryCode.spec.ts`
-compares each byte for byte, and `astro check` type-checks them against the built library, so the code panel never
-shows a program that does not compile. A change to the generated code changes its sample in the same commit.
-
-### Adding a format
-
-1. A branch of `TryInput` and its recognition, with the refusal copy, in `classifyDrop.ts`, with specs.
-2. Its views in `viewsFor()` and its defaults in `settings.ts`.
-3. Its code in `tryCode.ts`, with a golden file in `code-samples/` and a case in `tryCode.spec.ts`; a feature the code
-   uses joins `CATALOG_REFS`.
-4. Its scene in the builders of `scenes/`, its label in `KIND_LABELS` and its GUI controls in `tryPage.ts`.
-5. A line in the refusal copy `READS`, so the page tells what it reads.
 
 ## Checks
 

@@ -6,7 +6,7 @@ const {demos, tags: filterTags} = loadMetadataForDemos();
 const filterTagNames = new Set(filterTags.keys());
 ---
 
-<ul role="list" class="grid grid-cols-demo-cards gap-x-4 gap-y-8 sm:gap-x-6 xl:gap-x-8">
+<ul role="list" class="demo-wall">
   {demos.map(({id, title, shortDescription, description, href, previewImage, tags}) => (
     <Card
       id={id}
@@ -19,3 +19,44 @@ const filterTagNames = new Set(filterTags.keys());
     />
   ))}
 </ul>
+
+<style>
+  .demo-wall {
+    display: grid;
+    gap: 2.75rem 0;
+  }
+
+  /* a wall pasted over with posters of five sizes. Thirteen demos fill four bands from edge to edge —
+     one large poster beside two, three alike, the first band mirrored, four small ones —, and the
+     fourteenth starts over; `dense` closes what a filter leaves open. Counted
+     by type: Astro writes the script of the first card between the items. A row is as high as makes a poster
+     as many rows tall as it is columns wide keep the 10:7 of its picture */
+  @media (width >= 48rem) {
+    .demo-wall {
+      --columns: 12;
+      --gap: 0.75rem;
+      --column: calc((100vw - var(--edge-right) - 2 * var(--gap)) / var(--columns));
+      grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+      grid-auto-flow: dense;
+      grid-auto-rows: calc(var(--column) * 0.7 - var(--gap) * 0.3);
+      gap: var(--gap);
+      padding: 0 var(--gap);
+    }
+
+    .demo-wall > :global(li) {
+      grid-area: span 4 / span 4;
+    }
+    .demo-wall > :global(li:is(:nth-of-type(13n + 1), :nth-of-type(13n + 9))) {
+      grid-area: span 3 / span 5;
+    }
+    .demo-wall > :global(li:is(:nth-of-type(13n + 2), :nth-of-type(13n + 7))) {
+      grid-area: span 7 / span 7;
+    }
+    .demo-wall > :global(li:is(:nth-of-type(13n + 3), :nth-of-type(13n + 8))) {
+      grid-area: span 4 / span 5;
+    }
+    .demo-wall > :global(li:is(:nth-of-type(13n + 10), :nth-of-type(13n + 11), :nth-of-type(13n + 12), :nth-of-type(13n + 13))) {
+      grid-area: span 3 / span 3;
+    }
+  }
+</style>

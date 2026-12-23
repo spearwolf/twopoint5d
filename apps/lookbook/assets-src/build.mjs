@@ -36,6 +36,7 @@ const DEMOS = [
   'gale-wood',
   'hacker-wood',
   'landing',
+  'poster',
 ];
 
 function parseArgs() {

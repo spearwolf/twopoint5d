@@ -42,17 +42,20 @@ describe('the lookbook strip of the landing page', () => {
     expect(() => lookbookStrip(demosNamed('a', 'b'), ['a', 'gone'])).toThrow(/^lookbookStrip: .*"gone"/);
   });
 
-  it('shows the five demos of the showcase, all of which the lookbook has', () => {
+  it('shows the eight demos of the showcase, all of which the lookbook has', () => {
     const {demos} = loadMetadataForDemos();
     expect(SHOWCASE_DEMOS).toEqual([
-      'stage-art-machine',
+      'hacker-wood',
       'boomer-shooter-corridor',
-      'cardboard-parade',
+      'palm-grove',
       'stage-masks-heat-haze',
       'platformer',
+      'stage-art-machine',
+      'instanced-quads',
+      'cardboard-parade',
     ]);
     const strip = lookbookStrip(demos);
     expect(strip.shown.map((d) => d.previewImage)).toEqual(SHOWCASE_DEMOS.map((name) => `${name}.webp`));
-    expect(strip.more).toBe(demos.length - 5);
+    expect(strip.more).toBe(demos.length - 8);
   });
 });

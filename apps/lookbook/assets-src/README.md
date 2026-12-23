@@ -1717,3 +1717,24 @@ Press Start 2P has no minus sign. The generator draws U+2212 as 8 × 8 pixel art
 font's `+` without its stem, row 3, columns 1–6 — the same pixels as its hyphen, as the plus is as
 wide as the hyphen in this font; the generator checks it against the `+`. Write the labels with it
 (`sky.png · z −210`), not with a hyphen, so the text stays the same in the page's HTML.
+
+## poster
+
+The figures the pages of the site are pasted up from, and the hero of the landing page, from
+`poster/generate.mjs`. **ComfyUI** painted the curated sources once, ink on white: the human, the agent, two
+beasts and the city under `poster/raw/`, each figure with its matte, recorded in `raw/source.json` with prompt and
+seed. The generator needs Node and sharp alone.
+
+- **Cut out.** The matte gives the body. The ink that flies free of it — splashes, thin lines —, which the network
+  dropped, comes back by its darkness: on white paper that is its coverage.
+- **Dyed.** Every pixel goes through a ramp picked by the hue it was painted in: the red armour of the agent turns
+  acid, its visor magenta, the green of the beasts magenta and cyan, the gray of the ink violet and cyan. The ramps
+  hold the colours of `src/styles/skin.css`; a colour changed there changes here.
+- **Stuck on.** The single figures and the human of the hero get the white edge of a die-cut sticker.
+- **Drawn by code.** The flames and the splinters, seeded.
+
+| file | is |
+| --- | --- |
+| `human.webp` (816 × 1100), `robot.webp` (826 × 1100), `beast.webp` (730 × 1100), `eye.webp` (788 × 1100) | the figures as stickers, trimmed |
+| `hero/city@900.webp`, `robot@260.webp`, `human.webp`, `flames@-160.webp`, `shards@-420.webp` | the layers of the hero, bottom first, each on the whole canvas of 2600 × 1300; the depth behind the plane of the figures stands in the name, as `StageArt` reads it |
+| `hero-still.webp` (2600 × 1300) | the same layers, flat: what the hero shows without its scene |

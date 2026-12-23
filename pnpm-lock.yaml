@@ -89,10 +89,7 @@ importers:
       '@astrojs/markdown-satteri':
         specifier: ^0.4.10
         version: 0.4.10
-      '@fontsource/allerta-stencil':
-        specifier: ^5.3.1
-        version: 5.3.1
-      '@fontsource/anton':
+      '@fontsource-variable/archivo':
         specifier: ^5.3.1
         version: 5.3.1
       '@fontsource/bangers':
@@ -101,13 +98,10 @@ importers:
       '@fontsource/ibm-plex-mono':
         specifier: ^5.3.2
         version: 5.3.2
+      '@fontsource/jacquard-24':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@fontsource/permanent-marker':
-        specifier: ^5.3.1
-        version: 5.3.1
-      '@fontsource/rubik-wet-paint':
-        specifier: ^5.3.1
-        version: 5.3.1
-      '@fontsource/special-elite':
         specifier: ^5.3.1
         version: 5.3.1
       '@spearwolf/astro-rainbow-line':
@@ -774,11 +768,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@fontsource/allerta-stencil@5.3.1':
-    resolution: {integrity: sha512-hZCzJv6vdVG0JEDwpExlkxbObvrZLZfrOl93hbZtWKgWRicxtzUkWIzEEQbrpn+13X4DypHyZnHpLljBFLvhLQ==}
-
-  '@fontsource/anton@5.3.1':
-    resolution: {integrity: sha512-pwBxmiujC534yqy9tn2AXtBTavn9tXFADurVOSJmcu6W3QFTNr4A9r+u/BP50dJBDljkByH+neXr7ISteKt0Fg==}
+  '@fontsource-variable/archivo@5.3.1':
+    resolution: {integrity: sha512-kslyKExv7f1/M2puYDcNKh7cqWIBkkjKguP4cX2luuXuAW4Ogzz9DFvm6g8p92sozdTBUaxum0KNyrLvZt+DYg==}
 
   '@fontsource/bangers@5.3.1':
     resolution: {integrity: sha512-L1n8Io4bVm2JwEMvjq3wjlkR40faOhC1/LH7A/3aIKVG8+6j/ynoCKjIoWN8riIP2cHdi4oMZ0Z8nvMD/AWIkg==}
@@ -786,14 +777,11 @@ packages:
   '@fontsource/ibm-plex-mono@5.3.2':
     resolution: {integrity: sha512-FTiS2Eikv25AeMo5qslJhEAV4VWzREQE37VzgXCd3ekccNCGaegEhJdj+rPTvAIxNbshImF1GzOcLFQR9d6T/w==}
 
+  '@fontsource/jacquard-24@5.3.1':
+    resolution: {integrity: sha512-hXSn00wV8t1VZhkXlNKu8hnDNIn2q4XWVy2YTAI4iXbWnmzImXV+LHW3ZYSXVT4D64dl4vXldBT1SWKxNGRqWA==}
+
   '@fontsource/permanent-marker@5.3.1':
     resolution: {integrity: sha512-SFmKIu0K0K5kV1nXKgkQy/xvWv9bxaTu4+Dtylo9tbE0PQZYgyR2L1Q5au0jX8oou+YK81hpwILA9z7/fgSy5w==}
-
-  '@fontsource/rubik-wet-paint@5.3.1':
-    resolution: {integrity: sha512-4J9zOSfwj+VoB7KeBxwxOG18YCW3VwiQoerzu9AMRUhqbI8Sb5n0jLPQ2k1YfvFm+OKOuGCmk1HCOmxqckaH9g==}
-
-  '@fontsource/special-elite@5.3.1':
-    resolution: {integrity: sha512-FhXVJhNc+h6NCekbrLItM74x7maX1qg0PxCYVjJ9E20a5O6qqXJcH9BMvzoZlt3Cha9+y0Yio7rTsGerK5eTQA==}
 
   '@hapi/bourne@3.0.0':
     resolution: {integrity: sha512-Waj1cwPXJDucOib4a3bAISsKJVb15MKi9IvmTI/7ssVEm6sywXGjVJDhl6/umt1pK1ZS7PacXU3A1PmFKHEZ2w==}
@@ -4750,19 +4738,15 @@ snapshots:
   '@esbuild/win32-x64@0.28.2':
     optional: true
 
-  '@fontsource/allerta-stencil@5.3.1': {}
-
-  '@fontsource/anton@5.3.1': {}
+  '@fontsource-variable/archivo@5.3.1': {}
 
   '@fontsource/bangers@5.3.1': {}
 
   '@fontsource/ibm-plex-mono@5.3.2': {}
 
+  '@fontsource/jacquard-24@5.3.1': {}
+
   '@fontsource/permanent-marker@5.3.1': {}
-
-  '@fontsource/rubik-wet-paint@5.3.1': {}
-
-  '@fontsource/special-elite@5.3.1': {}
 
   '@hapi/bourne@3.0.0': {}
 

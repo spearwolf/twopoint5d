@@ -218,6 +218,9 @@ a box that cannot run its scene shows a still instead (`public/images/landing/`,
 
 ### 3. The Probierstube (`/try`)
 
+> Taken out again on 2026-12-23 by the maintainer: the wrong direction for the site. See
+> `2026-12-23-site-redesign-design.md`.
+
 A visitor drops asset files onto the page and sees them running. Everything happens in the
 browser: no file leaves it, nothing is stored.
 

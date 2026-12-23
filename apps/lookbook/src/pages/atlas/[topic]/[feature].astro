@@ -2,12 +2,14 @@
 import {getCollection, render} from 'astro:content';
 import SinceBadge from '~components/site/SinceBadge.astro';
 import VariantCard from '~components/site/VariantCard.astro';
+import demoPreviewImageUrl from '~demos/utils/demoPreviewImageUrl';
 import {loadMetadataForDemos} from '~demos/utils/loadMetadataForDemos';
 import {makeUrl} from '~demos/utils/makeUrl';
 import SiteLayout from '~layouts/SiteLayout.astro';
 import {featureUrl, guideRefUrl, inlineMarkdown} from '../../../site/atlas';
 import {topics} from '../../../site/catalogVocabulary';
 import {guideHeadingText} from '../../../site/guideHeadings';
+import {twinPath} from '../../../site/markdownTwin';
 
 export async function getStaticPaths() {
   const entries = await getCollection('catalog');
@@ -19,6 +21,8 @@ export async function getStaticPaths() {
 
 const {entry} = Astro.props;
 const {data} = entry;
+// "Impostors — a 3D object as a sprite" is a name and what it is about
+const [name = data.title, about] = data.title.split(' — ', 2);
 const {Content} = await render(entry);
 
 const all = await getCollection('catalog');
@@ -49,24 +53,29 @@ const guideSections = await Promise.all(
 );
 ---
 
-<SiteLayout title={data.title} section="atlas">
-  <article class="max-w-5xl">
-    <header class="mb-8">
-      <p class="text-sm font-semibold">
-        <a class="text-slate-400 hover:text-white" href={makeUrl(`atlas/#topic-${data.topic}`)}>{topic?.title ?? data.topic}</a>
-      </p>
-      <h1 class="mt-1 text-4xl font-bold text-white">{data.title}</h1>
-      <div class="mt-3"><SinceBadge since={data.since} /></div>
-    </header>
+<SiteLayout title={data.title} section="atlas" twin={twinPath(featureUrl(entry.id))}>
+  <div slot="head" class="entry-head">
+    <p class="entry-topic frak"><a href={makeUrl(`atlas/#topic-${data.topic}`)}>{topic?.title ?? data.topic}</a></p>
+    <h1 class="entry-title">
+      {name}{about && <span class="sr-only"> — </span>}
+      {about && (
+        <span class="entry-about hand">
+          <span class="bar">{about}</span>
+        </span>
+      )}
+    </h1>
+    <SinceBadge since={data.since} />
+  </div>
 
-    <div class="site-prose max-w-3xl">
+  <article class="entry">
+    <div class="site-prose">
       <Content />
     </div>
 
     {variants.length > 0 && (
-      <section class="mt-14">
-        <h2 class="atlas-heading">Variants</h2>
-        <ul class="mt-5 grid gap-5 grid-cols-[repeat(auto-fill,minmax(16rem,1fr))]">
+      <section>
+        <h2 class="tight">Variants</h2>
+        <ul class="variants">
           {variants.map((variant) => (
             <VariantCard name={variant.name} description={variant.description} demo={variant.demo} />
           ))}
@@ -74,86 +83,270 @@ const guideSections = await Promise.all(
       </section>
     )}
 
-    {combinations.length > 0 && (
-      <section class="mt-14 max-w-3xl">
-        <h2 class="atlas-heading">Combines with</h2>
-        <ul class="mt-4 space-y-3">
-          {combinations.map((combination) => (
+    <div class="entry-more">
+      {combinations.length > 0 && (
+        <section class="more-combines">
+          <h2 class="tight">Combines with</h2>
+          <ul>
+            {combinations.map((combination) => (
+              <li>
+                <a href={combination.href}>{combination.title}</a>
+                <span class="md-line" set:html={inlineMarkdown(combination.why)} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {demos.length > 0 && (
+        <section class="more-demos">
+          <h2 class="tight">Demos</h2>
+          <ul>
+            {demos.map((demo) => (
+              <li>
+                <a href={demo.href}>
+                  <img src={demoPreviewImageUrl(demo.previewImage)} width="1000" height="700" loading="lazy" alt="" />
+                  <span>{demo.title}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {guideSections.length > 0 && (
+        <section class="more-guides">
+          <h2 class="tight">In the guides</h2>
+          <ul>
+            {guideSections.map((section) => (
+              <li>
+                <a href={section.href}>{section.text}</a>
+                <span class="mono">{section.guide}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section class="more-exports">
+        <h2 class="tight">Exports</h2>
+        <ul>
+          {data.exports.map((name) => (
             <li>
-              <a class="font-semibold text-[#e5e500] hover:underline" href={combination.href}>
-                {combination.title}
-              </a>
-              <span class="atlas-inline text-slate-300" set:html={` — ${inlineMarkdown(combination.why)}`} />
+              <code>{name}</code>
             </li>
           ))}
         </ul>
       </section>
-    )}
-
-    {demos.length > 0 && (
-      <section class="mt-14 max-w-3xl">
-        <h2 class="atlas-heading">Demos</h2>
-        <ul class="mt-4 space-y-2">
-          {demos.map((demo) => (
-            <li>
-              <a class="text-[#e5e500] hover:underline" href={demo.href}>
-                {demo.title}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </section>
-    )}
-
-    {guideSections.length > 0 && (
-      <section class="mt-14 max-w-3xl">
-        <h2 class="atlas-heading">In the guides</h2>
-        <ul class="mt-4 space-y-2">
-          {guideSections.map((section) => (
-            <li>
-              <a class="text-[#e5e500] hover:underline" href={section.href}>
-                {section.text}
-              </a>
-              <span class="text-sm text-slate-400"> — {section.guide}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-    )}
-
-    <section class="mt-14 max-w-3xl">
-      <h2 class="atlas-heading">Exports</h2>
-      <ul class="mt-4 flex flex-wrap gap-2">
-        {data.exports.map((name) => (
-          <li>
-            <code class="atlas-export rounded px-2 py-0.5 text-sm">{name}</code>
-          </li>
-        ))}
-      </ul>
-    </section>
+    </div>
   </article>
 </SiteLayout>
 
 <style>
-  .atlas-heading {
-    font-size: 1.6rem;
+  .entry-topic {
+    font-size: clamp(2.2rem, 5vw, 4.5rem);
+  }
+
+  .entry-topic a:hover {
+    color: var(--red);
+  }
+
+  .entry-title {
+    max-width: 22ch;
+    margin: 0.35em 0 0.45em;
+    font-weight: 900;
+    font-stretch: 100%;
+    font-size: clamp(2.6rem, 7.4vw, 7.5rem);
+    letter-spacing: -0.045em;
+    line-height: 0.9;
+    text-wrap: balance;
+  }
+
+  .entry-about {
+    display: block;
+    max-width: 34ch;
+    margin-top: 0.8em;
+    font-size: 0.36em;
+    font-weight: 400;
+    letter-spacing: 0;
+    line-height: 1.35;
+    transform: rotate(-1deg);
+  }
+
+  .entry {
+    padding-top: 2.5rem;
+  }
+
+  /* the lead of an entry, its first paragraph */
+  .entry > .site-prose > :global(p:first-child) {
+    max-width: 48ch;
+    font-weight: 600;
+    font-size: clamp(1.25rem, 2vw, 1.65rem);
+    line-height: 1.35;
+  }
+
+  /* yes, no, and what it spares you: the three verdicts of every entry, each in its colour */
+  .entry :global(.site-prose h2#good-for) {
+    background: var(--acid);
+    color: var(--ink);
+  }
+  .entry :global(.site-prose h2#not-for) {
+    background: var(--red);
+    color: var(--ink);
+  }
+  .entry :global(.site-prose h2#saves-you-from) {
+    background: var(--magenta);
+    color: var(--ink);
+  }
+
+  h2.tight {
+    font-size: clamp(2.6rem, 6vw, 5.5rem);
+  }
+
+  .entry > section {
+    margin-top: 5rem;
+  }
+
+  .variants {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+    gap: 2.25rem 1.75rem;
+    margin-top: 2rem;
+  }
+
+  .entry-more {
+    margin: 5rem calc(-1 * var(--edge-right) - var(--gutter)) -6rem calc(-1 * var(--gutter));
+  }
+
+  .entry-more > section {
+    padding: 2.5rem calc(var(--edge-right) + var(--gutter)) 3rem var(--gutter);
+  }
+
+  .entry-more ul {
+    margin-top: 1.25rem;
+  }
+
+  .more-combines {
+    background: var(--yellow);
+  }
+
+  .more-combines ul {
+    column-gap: 2.5rem;
+    columns: 24rem;
+  }
+
+  .more-combines li {
+    padding: 0.75rem 0;
+    border-top: 3px solid var(--ink);
+    break-inside: avoid;
+  }
+
+  .more-combines a,
+  .more-guides a {
+    display: block;
+    font-weight: 900;
+    font-size: 1.15rem;
+    line-height: 1.15;
+  }
+
+  .entry-more a:hover {
+    background: var(--ink);
+    color: var(--acid);
+  }
+
+  .md-line {
+    display: block;
+    margin-top: 0.25rem;
+    font-size: 0.95rem;
+    line-height: 1.4;
+  }
+
+  .md-line :global(code) {
+    font-family: var(--face-mono);
     font-weight: 700;
-    color: rgb(236 237 240);
-    padding-top: 1.5rem;
-    border-top: 1px solid rgb(52 55 63);
-  }
-
-  .atlas-inline :global(code) {
     font-size: 0.9em;
-    padding: 0.05em 0.3em;
-    border-radius: 0.25rem;
-    color: rgb(236 237 240);
-    background-color: var(--color-background-light);
   }
 
-  .atlas-export {
-    color: rgb(236 237 240);
-    background-color: var(--color-background-light);
+  .more-demos {
+    background: var(--ink);
+    color: var(--magenta);
+  }
+
+  .more-demos ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+  }
+
+  .more-demos li {
+    flex: 1 1 18rem;
+    max-width: 30rem;
+  }
+
+  .more-demos li:nth-child(even) {
+    transform: rotate(1.5deg);
+  }
+
+  .more-demos li:nth-child(odd) {
+    transform: rotate(-1deg);
+  }
+
+  .more-demos a {
+    position: relative;
+    display: block;
+  }
+
+  .more-demos img {
+    width: 100%;
+    height: auto;
+  }
+
+  .more-demos span {
+    position: absolute;
+    bottom: -0.4rem;
+    left: 0.6rem;
+    padding: 0.3rem 0.5rem 0.2rem;
+    background: var(--acid);
+    color: var(--ink);
+    font-weight: 900;
+    font-stretch: 62%;
+    font-size: 1.4rem;
+    line-height: 1;
+    text-transform: uppercase;
+  }
+
+  .more-guides {
+    background: var(--orange);
+  }
+
+  .more-guides li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 1rem;
+    padding: 0.6rem 0;
+    border-top: 3px solid var(--ink);
+  }
+
+  .more-exports {
+    background: var(--cyan);
+  }
+
+  .more-exports ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .more-exports code {
+    display: block;
+    padding: 0.3rem 0.55rem;
+    background: var(--ink);
+    color: var(--cyan);
+    font-family: var(--face-mono);
+    font-weight: 500;
+    font-size: 0.9rem;
+    overflow-wrap: anywhere;
   }
 </style>
 

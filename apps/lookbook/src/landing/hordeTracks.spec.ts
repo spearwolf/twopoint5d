@@ -2,15 +2,14 @@ import {describe, expect, it} from 'vitest';
 import {
   canvasWindow,
   critterAt,
-  DESKTOP_MIN_WIDTH,
   HOP,
   hopFrame,
   hopSeconds,
+  parseLedge,
   runPhase,
   shadowOf,
-  TRACK_ANCHORS,
   type Track,
-  tracksFromAnchors,
+  trackOnLedge,
 } from './hordeTracks';
 
 const track: Track = {
@@ -128,78 +127,37 @@ describe('the hop clock', () => {
   });
 });
 
-/** The rects of every anchor, `dy` below where a page of `width` lays them out. */
-const rects = (dy = 0, only?: string): Record<string, DOMRectReadOnly> =>
-  Object.fromEntries(
-    TRACK_ANCHORS.map((name, i) => {
-      const shift = only === undefined || only === name ? dy : 0;
-      return [name, {top: 1000 + 300 * i + shift, height: 100} as DOMRectReadOnly];
-    }),
-  );
+describe('parseLedge()', () => {
+  it('reads count, height and the way of the horde', () => {
+    expect(parseLedge('12 90')).toEqual({count: 12, height: 90, leftwards: false});
+    expect(parseLedge('8 140 left')).toEqual({count: 8, height: 140, leftwards: true});
+  });
 
-describe('tracksFromAnchors()', () => {
-  for (const width of [390, 1440]) {
-    describe(`on a page ${width} px wide`, () => {
-      it('lays out four tracks of 12, 10, 16 and 12 critters, 50 in all', () => {
-        const tracks = tracksFromAnchors(rects(), 0, width);
-        expect(tracks.map(({count}) => count)).toEqual([12, 10, 16, 12]);
-        expect(tracks.reduce((sum, {count}) => sum + count, 0)).toBe(50);
-        for (const t of tracks) {
-          expect(t.points.length).toBeGreaterThanOrEqual(6);
-          expect(t.height).toBeGreaterThan(0);
-        }
-      });
+  it('refuses what is no ledge', () => {
+    for (const value of ['', '12', '0 90', '12 0', '1.5 90', '12 90 up']) {
+      expect(() => parseLedge(value)).toThrow(/^parseLedge: .* got "/);
+    }
+  });
+});
 
-      it('moves every point by Δ when the anchors move by Δ', () => {
-        const before = tracksFromAnchors(rects(), 0, width);
-        const after = tracksFromAnchors(rects(37), 0, width);
-        before.forEach((t, i) => {
-          t.points.forEach((p, j) => {
-            expect(after[i]!.points[j]!.x).toBeCloseTo(p.x);
-            expect(after[i]!.points[j]!.y).toBeCloseTo(p.y + 37);
-          });
-        });
-      });
-
-      it('reads the rects in page coordinates: a scroll moves the rects, not the tracks', () => {
-        const before = tracksFromAnchors(rects(), 0, width);
-        const scrolled = tracksFromAnchors(rects(-500), 500, width);
-        scrolled.forEach((t, i) => {
-          t.points.forEach((p, j) => {
-            expect(p.y).toBeCloseTo(before[i]!.points[j]!.y);
-          });
-        });
-      });
-
-      it('runs every track from beyond one edge of the page to beyond the other', () => {
-        for (const t of tracksFromAnchors(rects(), 0, width)) {
-          const xs = t.points.map(({x}) => x);
-          expect(Math.min(...xs)).toBeLessThan(-16);
-          expect(Math.max(...xs)).toBeGreaterThan(width + 16);
-        }
-      });
+describe('trackOnLedge()', () => {
+  for (const width of [390, 1440, 2560]) {
+    it(`runs over a page ${width} px wide on the ground line, from beyond one edge to beyond the other`, () => {
+      const {points, count, height} = trackOnLedge({count: 12, height: 90, leftwards: false}, 700, width);
+      expect({count, height}).toEqual({count: 12, height: 90});
+      expect(points.every(({y}) => y === 700)).toBe(true);
+      // a critter is 32 px wide and enters unseen
+      expect(points[0]!.x).toBeLessThanOrEqual(-32);
+      expect(points.at(-1)!.x).toBeCloseTo(width + 40);
+      // the hops are all as far, and about as far as they are high
+      const hop = points[1]!.x - points[0]!.x;
+      expect(hop).toBeGreaterThan(60);
+      expect(hop).toBeLessThan(160);
     });
   }
 
-  it('moves only the tracks that hang on an anchor that moved', () => {
-    const before = tracksFromAnchors(rects(), 0, 390);
-    const after = tracksFromAnchors(rects(50, 'horde-label'), 0, 390);
-    // on a phone the third track hangs on the horde label alone, the others not at all
-    after[2]!.points.forEach((p, j) => {
-      expect(p.y).toBeCloseTo(before[2]!.points[j]!.y + 50);
-    });
-    for (const i of [0, 1, 3]) expect(after[i]).toEqual(before[i]);
-  });
-
-  it('takes the desktop tracks from the desktop width on', () => {
-    const phone = tracksFromAnchors(rects(), 0, DESKTOP_MIN_WIDTH - 1);
-    const desktop = tracksFromAnchors(rects(), 0, DESKTOP_MIN_WIDTH);
-    expect(desktop[0]!.points.length).toBeGreaterThan(phone[0]!.points.length);
-  });
-
-  it('refuses a missing anchor, by its name', () => {
-    const some = rects();
-    delete some['strip'];
-    expect(() => tracksFromAnchors(some, 0, 390)).toThrow('tracksFromAnchors: there is no rect for the anchor "strip"');
+  it('comes from the right on a ledge that says so', () => {
+    const {points} = trackOnLedge({count: 1, height: 90, leftwards: true}, 0, 1000);
+    expect(points[0]!.x).toBeGreaterThan(points[1]!.x);
   });
 });

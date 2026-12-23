@@ -1,72 +1,162 @@
 ---
 import {getCollection, render} from 'astro:content';
+import {makeUrl} from '~demos/utils/makeUrl';
 import SiteLayout from '~layouts/SiteLayout.astro';
 import {GUIDES} from '../../site/guides';
+import {twinPath} from '../../site/markdownTwin';
 
 export async function getStaticPaths() {
   const entries = await getCollection('guides');
-  return GUIDES.map(({id}) => {
+  return GUIDES.map(({id}, index) => {
     const entry = entries.find((candidate) => candidate.id === id);
     if (!entry) throw new Error(`docs: the guide ${id} is listed in guides.json but was not loaded`);
-    return {params: {guide: id}, props: {entry}};
+    return {params: {guide: id}, props: {entry, index}};
   });
 }
 
-const {entry} = Astro.props;
+const {entry, index} = Astro.props;
 const {Content, headings} = await render(entry);
 const title = headings.find(({depth}) => depth === 1)?.text ?? entry.id;
 const contents = headings.filter(({depth}) => depth === 2);
+// "Display: resolution and frame rate" is a name and what it is about
+const [name = title, about] = title.split(/:\s+/, 2);
+const next = GUIDES[(index + 1) % GUIDES.length]!;
 ---
 
-<SiteLayout title={title} section="docs">
+<SiteLayout title={title} section="docs" twin={twinPath(makeUrl(`docs/${entry.id}/`))}>
+  {/* the h1 is the one of the guide itself, which pages.css keeps for a reader of the outline */}
+  <div slot="head" class="guide-head" aria-hidden="true">
+    <span class="guide-number frak">{index + 1}</span>
+    <p class="guide-name wide" style={`--letters: ${Math.max(6, ...name.split(' ').map((word) => word.length))}`}>{name}</p>
+    {about && (
+      <p class="guide-about hand">
+        <span class="bar">{about}</span>
+      </p>
+    )}
+  </div>
+
   {contents.length > 0 && (
     <Fragment slot="aside">
-      <details class="docs-contents lg:hidden mb-6 rounded-lg px-4 py-3">
-        <summary class="cursor-pointer font-semibold">On this page</summary>
-        <ul class="mt-3 space-y-1.5 text-sm">
+      <details class="toc lg:hidden">
+        <summary class="tight">On this page</summary>
+        <ol>
           {contents.map(({slug, text}) => (
             <li>
               <a href={`#${slug}`}>{text}</a>
             </li>
           ))}
-        </ul>
+        </ol>
       </details>
-      <nav
-        aria-label="on this page"
-        class="docs-contents hidden lg:block sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto text-sm"
-      >
-        <p class="mb-3 font-semibold">On this page</p>
-        <ul class="space-y-1.5">
+      <nav aria-label="on this page" class="toc toc-side hidden lg:block">
+        <p class="tight">On this page</p>
+        <ol>
           {contents.map(({slug, text}) => (
             <li>
               <a href={`#${slug}`}>{text}</a>
             </li>
           ))}
-        </ul>
+        </ol>
       </nav>
     </Fragment>
   )}
 
-  <article class="site-prose max-w-3xl">
+  <article class="site-prose">
     <Content />
   </article>
+  <a class="guide-next" href={makeUrl(`docs/${next.id}/`)}><span class="hand">next:</span> <span class="wide">{next.id}</span></a>
 </SiteLayout>
 
 <style>
-  details.docs-contents {
-    background-color: var(--color-background-light);
+  .guide-head {
+    position: relative;
   }
 
-  .docs-contents a {
-    color: var(--color-primary);
+  .guide-number {
+    position: absolute;
+    right: 0;
+    bottom: -0.32em;
+    color: var(--red);
+    font-size: clamp(14rem, 34vw, 34rem);
+    line-height: 0.6;
   }
 
-  .docs-contents a:hover {
-    color: var(--color-primary-highlight);
+  /* as large as its longest word lets it run over the page; the wide cut is about 0.9 em a letter */
+  .guide-name {
+    position: relative;
+    margin-left: -0.05em;
+    font-size: min(13rem, calc((100vw - var(--edge-right) - 2 * var(--gutter)) / var(--letters) / 0.9));
+    overflow-wrap: anywhere;
   }
 
-  .docs-contents p,
-  .docs-contents summary {
-    color: var(--color-primary-highlight);
+  .guide-about {
+    position: relative;
+    max-width: 34ch;
+    margin-top: 1.5rem;
+    font-size: clamp(1.2rem, 2.4vw, 2rem);
+    line-height: 1.35;
+    transform: rotate(-1.5deg);
+  }
+
+  .toc > :first-child {
+    font-size: 1.6rem;
+  }
+
+  .toc ol {
+    margin-top: 0.9rem;
+  }
+
+  .toc li + li {
+    border-top: 2px solid var(--ink);
+  }
+
+  .toc a {
+    display: block;
+    padding: 0.38rem 0.3rem;
+    font-weight: 600;
+    font-stretch: 85%;
+    font-size: 0.95rem;
+    line-height: 1.2;
+  }
+
+  .toc a:hover {
+    background: var(--ink);
+    color: var(--acid);
+  }
+
+  details.toc {
+    margin: 0 calc(-1 * var(--gutter)) 2rem;
+    padding: 1rem var(--gutter);
+    background: var(--yellow);
+  }
+
+  .toc-side {
+    position: sticky;
+    top: 1.5rem;
+    max-height: calc(100vh - 3rem);
+    margin-top: 4.5rem;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  .guide-next {
+    display: block;
+    width: calc(100% + var(--edge-right) + var(--gutter));
+    margin-top: 6rem;
+    padding: 1.5rem;
+    overflow: hidden;
+    background: var(--red);
+    font-size: clamp(2.5rem, 9vw, 8rem);
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .guide-next .hand {
+    display: block;
+    font-size: 1.5rem;
+  }
+
+  .guide-next:hover {
+    background: var(--ink);
+    color: var(--red);
   }
 </style>

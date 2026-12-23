@@ -18,15 +18,18 @@ export interface LookbookStrip {
 }
 
 /**
- * The demos the strip shows before its "more" tile, by the name of their demo page (the name of
- * its preview image too), in the order of the strip: the showiest of the lookbook.
+ * The demos the wall of posters shows before its "more" poster, by the name of their demo page (the name of
+ * its preview image too), in the order of the wall: the showiest of the lookbook.
  */
 export const SHOWCASE_DEMOS: readonly string[] = [
-  'stage-art-machine',
+  'hacker-wood',
   'boomer-shooter-corridor',
-  'cardboard-parade',
+  'palm-grove',
   'stage-masks-heat-haze',
   'platformer',
+  'stage-art-machine',
+  'instanced-quads',
+  'cardboard-parade',
 ];
 
 /**

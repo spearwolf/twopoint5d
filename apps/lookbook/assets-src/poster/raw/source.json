@@ -1,0 +1,63 @@
+{
+  "about": "Curated ComfyUI sources of the poster art of the site. Painted once, three seeds a picture, the best kept; `pnpm lookbook:assets` reads these files and never runs ComfyUI.",
+  "generated": "2026-12-23",
+  "pipeline": [
+    {
+      "step": "text to image",
+      "tool": "~/ai/comfyui/setup/scripts/comfy-anime -b 3 -s <size> --seed <seed> -n \"<negative>\" \"<prompt>\"",
+      "model": "waiIllustriousSDXL_v170.safetensors (SHA256 f116b0c7…bd04)"
+    },
+    {
+      "step": "matte",
+      "when": "every file with a `<name>-matte.webp`",
+      "tool": "~/ai/comfyui/setup/scripts/comfy-remove-background <in.png> <out.png>, of which the alpha is kept as a gray image",
+      "model": "background_removal/birefnet.safetensors (BiRefNet, SHA256 9ab37426…a154)"
+    },
+    {
+      "step": "store",
+      "tool": "ImageMagick: the painting as WebP quality 92, the matte lossless"
+    }
+  ],
+  "files": [
+    {
+      "file": "human.webp",
+      "seed": 2501,
+      "pick": "first of the batch",
+      "size": "1024x1344",
+      "prompt": "1woman, solo, adult, mature female, punk, short spiky asymmetrical hair, white hair, large techwear jacket, cargo pants, combat boots, fingerless gloves, wielding a huge paintbrush like a sword, dynamic pose, jumping, foreshortening, from below, fierce grin, full body, limited palette, magenta and cyan and yellow, flat color, cel shading, thick black outlines, heavy black shadows, comic ink, high contrast, simple background, white background",
+      "negative": "text, logo, watermark, signature, gradient background, blurry, english text, bare legs, midriff, cleavage"
+    },
+    {
+      "file": "robot.webp",
+      "seed": 2502,
+      "pick": "first of the batch",
+      "size": "1024x1344",
+      "prompt": "no humans, robot, solo, bulky humanoid mecha, boxy head with glowing green visor, one eye, red and white armor, exposed cables, huge mechanical hands reaching forward, foreshortening, standing, full body, from below, dynamic pose, decals, limited palette, red and black and lime green, flat color, cel shading, thick black outlines, heavy black shadows, comic ink, high contrast, simple background, white background",
+      "negative": "text, logo, watermark, signature, gradient background, blurry, english text, bare legs, midriff, cleavage, 1girl, 1boy, human"
+    },
+    {
+      "file": "beast.webp",
+      "seed": 2503,
+      "pick": "second of the batch; a scrap of paper below its feet painted out of the matte",
+      "size": "1024x1344",
+      "prompt": "no humans, monster, one-eyed, round slimy creature, tentacle legs, huge single eye, wide grin, sharp teeth, green skin, cute but creepy, graffiti sticker, flat color, cel shading, thick black outlines, heavy black shadows, comic ink, high contrast, simple background, white background",
+      "negative": "text, logo, watermark, signature, gradient background, blurry, english text, bare legs, midriff, cleavage, 1girl, 1boy, human"
+    },
+    {
+      "file": "eye.webp",
+      "seed": 2503,
+      "pick": "third of the batch",
+      "size": "1024x1344",
+      "prompt": "the prompt of beast.webp",
+      "negative": "the negative of beast.webp"
+    },
+    {
+      "file": "city.webp",
+      "seed": 2504,
+      "pick": "first of the batch",
+      "size": "1536x864",
+      "prompt": "no humans, scenery, cyberpunk megacity, towering stacked slum apartments left and right, power lines, cables, antennas, air conditioners, neon signs, empty sky in the center, black and white, monochrome, comic ink, heavy solid black shadows, high contrast, detailed lineart, white sky",
+      "negative": "text, logo, watermark, human, person, color, gradient, blurry, sky detail"
+    }
+  ]
+}

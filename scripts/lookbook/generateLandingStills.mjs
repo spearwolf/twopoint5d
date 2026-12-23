@@ -140,7 +140,8 @@ async function layerStack(page, timeoutMs) {
   await page.addStyleTag({
     content: `${ONLY_SCENES}
       .stack-box {position: fixed !important; inset: auto !important; top: 0 !important; left: 0 !important;
-        width: ${STACK_BOX.width}px !important; height: ${STACK_BOX.height}px !important}
+        width: ${STACK_BOX.width}px !important; height: ${STACK_BOX.height}px !important; scale: none !important}
+      .stack {clip-path: none !important}
       .stack-canvas {visibility: visible !important}`,
   });
   await untilDrawn(page, 'layer-stack', timeoutMs);

@@ -7,8 +7,6 @@ const {demos, tags, tagCategories} = loadMetadataForDemos();
 
 <section class="tags select-none invisible" data-demo-count={demos.length}>
   <div class="tag-filter-bar">
-    {/* below the lg breakpoint the filter folds away behind this button; the sidebar above it
-        shows the plain heading instead */}
     <button type="button" class="toggle-tags-action" aria-expanded="false" aria-controls="tag-filter-body">
       <svg class="chevron" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
         <path
@@ -22,9 +20,8 @@ const {demos, tags, tagCategories} = loadMetadataForDemos();
       </svg>
       <span class="title">Filter demos</span>
     </button>
-    <h2 class="title">Filter demos</h2>
     <span class="tag-filter-summary"></span>
-    <button type="button" class="clear-tags-action inactive inline-flex flex-row items-start justify-center gap-2">
+    <button type="button" class="clear-tags-action inactive">
       <Fragment set:html={ClearActionIcon} /><span class="label">clear selection</span>
     </button>
   </div>
@@ -57,157 +54,122 @@ const {demos, tags, tagCategories} = loadMetadataForDemos();
 </section>
 
 <style>
+  .tags {
+    color: var(--ink);
+  }
+
   .tag-filter-bar {
-    position: sticky;
-    top: 0;
-    z-index: 1;
     display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0.5rem 0;
-    border-bottom: 1px dashed var(--color-primary-inactive);
-    background-color: var(--color-header-background);
-    backdrop-filter: blur(8px);
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 0.6rem 1rem;
   }
 
-  .tag-filter-bar .title {
-    font-weight: 600;
-    color: var(--color-primary);
-  }
-
-  .toggle-tags-action {
-    flex-shrink: 0;
+  .tag-filter-bar button {
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    padding: 0.2em 0.6em 0.2em 0.2em;
-    border-radius: 2em;
+    padding: 0.7rem 0.9rem;
+    border: 4px solid var(--ink);
+    outline: 4px solid var(--cyan);
+    background: var(--cyan);
+    font-weight: 900;
+    font-stretch: 125%;
+    font-size: 0.95rem;
+    line-height: 1;
+    text-transform: uppercase;
   }
-  .toggle-tags-action:is(:hover, :focus-visible) {
-    outline: none;
-    box-shadow: 0 0 1px 1px var(--color-primary-highlight);
+
+  .tag-filter-bar button:is(:hover, :focus-visible) {
+    background: var(--ink);
+    color: var(--cyan);
   }
+
   .toggle-tags-action .chevron {
-    color: var(--color-primary);
     transform: rotate(-90deg);
-    transition: transform 150ms ease-out;
   }
   .toggle-tags-action[aria-expanded='true'] .chevron {
     transform: none;
   }
 
+  .tag-filter-bar .clear-tags-action {
+    outline-color: var(--red);
+    background: var(--red);
+  }
+  .tag-filter-bar .clear-tags-action:is(:hover, :focus-visible) {
+    color: var(--red);
+  }
+  .tag-filter-bar .clear-tags-action.inactive {
+    display: none;
+  }
+
   .tag-filter-summary {
-    flex: 1;
+    align-self: center;
     min-width: 0;
     overflow: hidden;
-    white-space: nowrap;
+    color: var(--paper);
+    font-family: var(--face-mono);
+    font-weight: 500;
+    font-size: 0.85rem;
     text-overflow: ellipsis;
-    color: var(--color-primary-darker);
-    font-size: var(--tag-font-size);
+    white-space: nowrap;
   }
 
-  .clear-tags-action {
-    flex-shrink: 0;
-    color: var(--color-primary);
-    background-color: var(--color-background-light);
-    font-size: var(--tag-font-size);
-    padding: 0.2em 0.6em 0.2em 0.1em;
-    border-radius: 2em;
-  }
-  .clear-tags-action.inactive {
-    color: var(--color-primary-inactive);
-    background-color: transparent;
-    cursor: default;
-  }
-  .clear-tags-action:is(:hover, :focus-visible) {
-    outline: none;
-    box-shadow: 0 0 1px 1px var(--color-primary-highlight);
-  }
-  .clear-tags-action.inactive:is(:hover, :focus-visible) {
-    box-shadow: none;
-  }
-  .clear-tags-action .label {
-    line-height: 2;
+  .tag-filter-body {
+    margin-top: 1.25rem;
+    padding: 1.5rem 1.4rem 1.8rem;
+    background: var(--cyan);
   }
 
-  /* folded only below the lg breakpoint: the sidebar always shows the whole filter. There the
-     bar sticks to the page under the sticky header, in the sidebar to the top of its scroller */
-  @media (width < 64rem) {
-    .tag-filter-bar {
-      top: 4rem;
-      flex-wrap: wrap;
-      row-gap: 0;
-    }
-    /* the summary takes a line of its own under the toggle, where the selected tags have room */
-    .tag-filter-summary {
-      order: 1;
-      flex-basis: 100%;
-      padding-left: 1.6rem;
-    }
-    .clear-tags-action {
-      margin-left: auto;
-    }
-    .tag-filter-bar h2.title {
-      display: none;
-    }
-    .tags.collapsed .tag-filter-body {
-      display: none;
-    }
-  }
-
-  @media (width >= 64rem) {
-    .toggle-tags-action {
-      display: none;
-    }
-  }
-
-  .tags {
-    color: var(--color-primary);
-  }
-  .tag-cloud-filter {
-    display: flex;
-    flex-wrap: wrap;
-  }
-  .tag {
-    display: inline-block;
-    background-color: var(--color-background-light);
-    cursor: pointer;
-    margin: 0.3rem 0.3rem;
-    font-size: var(--tag-font-size);
-    padding: var(--tag-padding);
-    border-radius: var(--tag-border-radius);
-    box-shadow: 0 0 1px var(--color-background-lighter);
-  }
-  .tag.active {
-    color: var(--color-background-dark);
-    background-color: var(--color-primary);
-  }
-  .tag.inactive {
-    color: var(--color-primary-inactive);
-    background-color: var(--color-background);
-    box-shadow: 0 0 1px var(--color-background);
-  }
-  .tag:is(:hover, :focus-visible) {
-    outline: none;
-    color: var(--color-primary-highlight);
-    box-shadow: 0 0 1px 1px var(--color-primary-highlight);
-  }
-  .tag.active:is(:hover, :focus-visible) {
-    color: var(--color-primary);
-    background-color: var(--color-background-light);
-    box-shadow: 0 0 1px 1px var(--color-primary-highlight);
+  .tags.collapsed .tag-filter-body {
+    display: none;
   }
 
   .tag-category {
-    font-weight: 600;
-    margin-top: 1.5rem;
-    margin-bottom: 0.5rem;
-    color: var(--color-primary);
+    font-family: var(--face-frak);
+    font-size: 3rem;
+    line-height: 0.8;
   }
+
+  .tag-cloud-filter + .tag-category {
+    margin-top: 1.75rem;
+  }
+
   .tag-category-description {
-    margin-bottom: 0.5rem;
-    color: var(--color-primary);
-    font-size: var(--tag-font-size);
+    margin: 0.5rem 0 0;
+    font-weight: 600;
+    font-size: 0.95rem;
+  }
+
+  .tag-cloud-filter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    margin-top: 0.9rem;
+  }
+
+  .tag {
+    display: block;
+    padding: 0.4rem 0.55rem;
+    background: var(--ink);
+    color: var(--cyan);
+    font-family: var(--face-mono);
+    font-weight: 500;
+    font-size: 0.8rem;
+    line-height: 1;
+  }
+  .tag.inactive {
+    opacity: 0.4;
+  }
+  .tag.active {
+    background: var(--red);
+    color: var(--ink);
+    font-weight: 700;
+  }
+  .tag:is(:hover, :focus-visible) {
+    outline: 3px solid var(--ink);
+    outline-offset: 2px;
+    opacity: 1;
   }
 </style>
 
@@ -258,7 +220,7 @@ const {demos, tags, tagCategories} = loadMetadataForDemos();
       const shown = payload.filterById?.size ?? 0;
       const tags = Array.from(activeTags);
       $summary.textContent = `${shown} of ${demoCount} · ${tags.join(', ')}`;
-      // the line is cut off with an ellipsis in the narrow sidebar, the tooltip lists every tag
+      // the line is cut off with an ellipsis where the bar is narrow, the tooltip lists every tag
       $summary.title = [`${shown} of ${demoCount} demos match`, ...tags.map((tag) => `· ${tag}`)].join('\n');
     }
   }
@@ -347,7 +309,7 @@ const {demos, tags, tagCategories} = loadMetadataForDemos();
 
   document.addEventListener(EVENT_TOGGLE_TAG, ({detail: {tag}}) => toggle(tag));
 
-  // folded by default, so that on a narrow screen the demos come first
+  // folded by default, so that the demos come first
   setCollapsed(localStorage.getItem(STORAGE_KEY_TAGS_COLLAPSED) !== 'false');
 
   // the stored selection is recomputed from the markup, so a tag that no demo carries any more

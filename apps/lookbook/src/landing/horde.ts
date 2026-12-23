@@ -1,7 +1,6 @@
-// The horde and the comic critter of the landing page
-// (docs/superpowers/specs/2026-12-01-landing-page-design.md, §3.3): 50 critters out of one sprite
-// sheet, five colours by palette swap, hopping on four tracks across the page, each with a shadow on
-// its ground line; and one critter at twice the size in the comic panel, wobbling and blinking.
+// The horde and the comic critter of the landing page: critters out of one sprite sheet, five colours
+// by palette swap, hopping along the top edge of every element with a `data-ledge`, each with a shadow
+// on its ground line; and one critter at twice the size in the comic panel, wobbling and blinking.
 //
 // One canvas over the whole page draws them all, click-through. It is not `position: fixed`: it
 // sits absolutely in the page, the height of the view and a margin above and below, so the browser
@@ -41,15 +40,15 @@ import {
   type CritterPlace,
   canvasWindow,
   critterAt,
-  DESKTOP_MIN_WIDTH,
   hopFrame,
   hopSeconds,
+  type Ledge,
+  parseLedge,
   runPhase,
   type ShadowLook,
   shadowOf,
-  TRACK_ANCHORS,
   type Track,
-  tracksFromAnchors,
+  trackOnLedge,
 } from './hordeTracks.js';
 import type {SceneEnv, SceneHandle} from './sceneHost.js';
 import {openSceneShell} from './sceneShell.js';
@@ -73,9 +72,9 @@ const SHADOW = {width: 24, height: 6, below: 1} as const;
 const BLINK_GROUPS = 6;
 const BLINK_STEP = 0.45;
 
-// How far beyond its anchors a track's critters may be on screen. A critter rises above its ground
-// line by its hop and its own height, up to 150 + 32 pixels above the top of an anchor still below
-// the view; a shadow reaches a few pixels below the bottom of an anchor already above it. The root
+// How far beyond its ledge a track's critters may be on screen. A critter rises above its ground
+// line by its hop and its own height, up to 150 + 32 pixels above the top of a ledge still below
+// the view; a shadow reaches a few pixels below the bottom of a ledge already above it. The root
 // of the observer reaches that far beyond the view
 const ROOM = {above: 32, below: 200} as const;
 
@@ -120,21 +119,11 @@ function shadowTexture(): DataTexture {
 const evenPixels = (size: number): number => 2 * Math.max(1, Math.round(size / 2));
 
 /**
- * The width the tracks are laid out for. The page switches to its desktop layout by a media query,
- * which counts the scrollbar; the width of the page does not. So the width follows the query
- * across the edge, which a classic scrollbar would otherwise blur by its 15 pixels.
- */
-function trackWidth(desktop: MediaQueryList): number {
-  const width = document.documentElement.clientWidth;
-  return desktop.matches ? Math.max(width, DESKTOP_MIN_WIDTH) : Math.min(width, DESKTOP_MIN_WIDTH - 1);
-}
-
-/**
  * Mounts the horde over `body` (the contract of `sceneHost.ts`, which hands the key `horde` the
  * body and restores no still for it): a layer over the whole page with the canvas in it. The still
  * of the comic panel is this scene's: hidden once the first frame is drawn, shown again as the
  * scene goes. Rejects — having taken down what it built — when the display cannot start, an asset
- * does not load or an anchor of the tracks is missing.
+ * does not load or a `data-ledge` cannot be read.
  */
 export async function mount(body: HTMLElement, env: SceneEnv): Promise<SceneHandle> {
   const comicBox = document.querySelector<HTMLElement>('[data-scene="comic"]');
@@ -162,11 +151,9 @@ export async function mount(body: HTMLElement, env: SceneEnv): Promise<SceneHand
   });
 
   try {
-    const anchors = new Map<string, HTMLElement>();
-    for (const name of TRACK_ANCHORS) {
-      const element = document.querySelector<HTMLElement>(`[data-track-anchor="${name}"]`);
-      if (element === null) throw new Error(`${SUBJECT}: the page has no track anchor ${JSON.stringify(name)}`);
-      anchors.set(name, element);
+    const ledges = new Map<HTMLElement, Ledge>();
+    for (const element of document.querySelectorAll<HTMLElement>('[data-ledge]')) {
+      ledges.set(element, parseLedge(element.dataset['ledge']!));
     }
 
     // --- the window of the canvas ------------------------------------------------------------------
@@ -201,7 +188,7 @@ export async function mount(body: HTMLElement, env: SceneEnv): Promise<SceneHand
     // The display measures the canvas by the size worked out above. No pauseOutsideViewport: the
     // canvas follows the view, so whether it intersects the viewport says nothing of the critters —
     // and a canvas left behind by a fast fling would pause the very display that has to move it.
-    // The pause hangs on the anchors instead, see below. One buffer pixel per CSS pixel: the art is
+    // The pause hangs on the ledges instead, see below. One buffer pixel per CSS pixel: the art is
     // drawn at whole zooms of CSS pixels, and the browser scales the buffer up, pixelated
     const display = shell.adopt(new Display(canvas, {maxPixelRatio: 1, resizeTo: () => [width, height]}));
     display.styleImageRendering = 'pixelated';
@@ -241,8 +228,6 @@ export async function mount(body: HTMLElement, env: SceneEnv): Promise<SceneHand
 
     // --- the tracks ------------------------------------------------------------------------------
 
-    const desktop = window.matchMedia(`(min-width: ${DESKTOP_MIN_WIDTH}px)`);
-    const rects: Record<string, DOMRectReadOnly> = {};
     let tracks: Track[] = [];
     // seconds per hop of each track
     let hopTime: number[] = [];
@@ -250,8 +235,10 @@ export async function mount(body: HTMLElement, env: SceneEnv): Promise<SceneHand
     const comic = {x: 0, y: 0};
 
     const readLayout = () => {
-      for (const [name, element] of anchors) rects[name] = element.getBoundingClientRect();
-      tracks = tracksFromAnchors(rects, window.scrollY, trackWidth(desktop));
+      const pageWidth = document.documentElement.clientWidth;
+      tracks = Array.from(ledges, ([element, ledge]) =>
+        trackOnLedge(ledge, element.getBoundingClientRect().top + window.scrollY, pageWidth),
+      );
       hopTime = tracks.map(hopSeconds);
       if (comicBox) {
         // the middle of the box stays where it is as the panel turns; its own size is the unturned one
@@ -293,8 +280,8 @@ export async function mount(body: HTMLElement, env: SceneEnv): Promise<SceneHand
     world.add(critters);
 
     // the horde: per critter its track, where it starts on it as a share of the track, and when it
-    // blinks. A share, so that a switch between the phone's and the desktop's tracks, which have
-    // different numbers of hops, keeps the critters spread along the whole track. Seeded,
+    // blinks. A share, so that a page that changes its width, and with it the number of hops of
+    // a track, keeps the critters spread along the whole of it. Seeded,
     // so the horde lays out the same on every visit, and the five colours mixed along every track.
     // The critters blink in a few groups rather than each on its own: standing, the scene draws only
     // when a blink changes a frame, and 50 blinks of their own would change one in nearly every frame
@@ -405,7 +392,7 @@ export async function mount(body: HTMLElement, env: SceneEnv): Promise<SceneHand
 
     // --- the layout and the pause ------------------------------------------------------------------
 
-    // a reflow — a font swapped in, a turned phone, a resized window — moves the anchors
+    // a reflow — a font swapped in, a turned phone, a resized window — moves the ledges
     const resizes = new ResizeObserver(() => readLayout());
     resizes.observe(document.body);
     observers.push(resizes);
@@ -413,7 +400,7 @@ export async function mount(body: HTMLElement, env: SceneEnv): Promise<SceneHand
       if (!shell.isDisposed) readLayout();
     });
 
-    // nothing to draw while neither an anchor of a track, with the room of its hops, nor the comic
+    // nothing to draw while neither a ledge, with the room of its hops, nor the comic
     // panel is in view
     const inView = new Set<Element>();
     const views = new IntersectionObserver(
@@ -426,7 +413,7 @@ export async function mount(body: HTMLElement, env: SceneEnv): Promise<SceneHand
       },
       {rootMargin: `${ROOM.above}px 0px ${ROOM.below}px 0px`},
     );
-    for (const element of anchors.values()) views.observe(element);
+    for (const element of ledges.keys()) views.observe(element);
     if (comicBox) views.observe(comicBox);
     observers.push(views);
 

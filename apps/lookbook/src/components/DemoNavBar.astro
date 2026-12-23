@@ -28,8 +28,6 @@ const githubUrl = `https://github.com/spearwolf/twopoint5d/blob/main/apps/lookbo
 ---
 
 <div id="lb-demo-nav" class="demo-nav-bar">
-  <div class="demo-nav-curtain" aria-hidden="true"></div>
-
   <div class="progressive-blur" aria-hidden="true">
     <div></div>
     <div></div>
@@ -166,7 +164,7 @@ const githubUrl = `https://github.com/spearwolf/twopoint5d/blob/main/apps/lookbo
     inset: 0 0 auto 0;
     z-index: var(--demo-layer-nav-bar);
     --rainbow-line-height: var(--demo-nav-bar-rainbow-line-height);
-    /* as high as the line, like the explorer's container, so the view transition moves it */
+    /* as high as the line, like that of the EdgeNav, so the view transition moves it */
     height: var(--rainbow-line-height);
     view-transition-name: lb-rainbow;
   }
@@ -194,14 +192,6 @@ const githubUrl = `https://github.com/spearwolf/twopoint5d/blob/main/apps/lookbo
     display: none;
   }
 
-  /* the partner of the explorer's header in the view transition: no height and no paint of its
-     own, the explorer's header background rolls up into it and comes down out of it */
-  .demo-nav-curtain {
-    position: fixed;
-    inset: 0 0 auto 0;
-    height: 0;
-    view-transition-name: lb-curtain;
-  }
   .open-show-source-dialog-action img {
     view-transition-name: lb-logo;
   }
