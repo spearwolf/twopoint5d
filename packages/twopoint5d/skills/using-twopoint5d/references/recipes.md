@@ -740,7 +740,7 @@ renderer.domElement.addEventListener('pointerdown', (event) => {
 
 renderer.setAnimationLoop((now) => {
   const angle = now * 0.00005;
-  camera.position.set(Math.sin(angle) * 80, 6, Math.cos(angle) * 80);
+  camera.position.set(Math.sin(angle) * 80, 15, Math.cos(angle) * 80); // above the crowns: 9 high, scaled up to 1.3
   camera.lookAt(0, 4, 0);
 
   // a gust swells the sway; frequency and speed stay, or the waves would jump

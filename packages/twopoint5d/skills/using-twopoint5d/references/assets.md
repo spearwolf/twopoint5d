@@ -175,8 +175,9 @@ A 3D model in glTF or GLB format.
   ([features on models of your own](https://twopoint5d.dev/docs/sprites/#features-on-models-of-your-own-featuremeshes));
   drawn thousands of times far off, through `bakeImpostor()`
   ([impostors](https://twopoint5d.dev/docs/sprites/#impostors-a-3d-object-as-a-sprite)) — near models and far
-  impostors share their position, yaw and scale. A node of GPU instances (`EXT_mesh_gpu_instancing`) or a
-  group of linked duplicates goes whole into `ImpostorField#plantFrom()`
+  impostors share their position, yaw and scale. A node of GPU instances (`EXT_mesh_gpu_instancing`) goes
+  whole into `ImpostorField#plantFrom()`, and so do linked duplicates of one mesh with one material under
+  one parent; a model of several materials needs the GPU instances
   ([a wood out of Blender](https://twopoint5d.dev/docs/sprites/#a-wood-out-of-blender-plantfrom)).
 - **Taken by:** [looking through a camera](https://twopoint5d.dev/atlas/stages/camera-projection/),
   [the camera rig](https://twopoint5d.dev/atlas/camera/camera-rig/) (a move to the next viewpoint),

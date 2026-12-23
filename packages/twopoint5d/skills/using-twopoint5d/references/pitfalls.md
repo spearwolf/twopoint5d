@@ -140,7 +140,7 @@ guides name, assume the installed version lacks — check its exports before cal
   once the sprites are built
   ([impostors](https://twopoint5d.dev/docs/sprites/#impostors-a-3d-object-as-a-sprite)).
 - **A field with holes at the edge of the view.** The `extent` of a `SpriteField` is smaller than its
-  sprites reach out of their foot, so three.js culls a chunk that still shows. It covers the largest
+  sprites reach out of their foot, so three.js culls a chunk that still shows. It has to cover the largest
   sprite, its sway and what a pass draws of it, the length of a shadow
   ([sprite fields](https://twopoint5d.dev/docs/sprites/#fields-standing-sprites-in-chunks-spritefield)).
 - **A relief turned inside out on GPU instances.** The `GLTFLoader` of three r187 flips `normalScale.y`

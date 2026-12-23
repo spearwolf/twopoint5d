@@ -50,7 +50,10 @@ The patterns come from the eval's records and were run over the code of its 36 r
 | `new TextureLoader` | `textures/texture-factory` |
 | `uv.setXY()`, `getAttribute('uv')` | `sprite-features/atlas-frame` |
 | `new InstancedBufferGeometry` | `sprites/feature-sprites` |
-| `new Raycaster` | `sprites/sprite-picking` |
+| `.intersectObject()`, `.intersectObjects()` — a raycast against objects of one's own | `sprites/sprite-picking`, `stages/pick-targets` |
+| `new LOD` | `sprites/impostor-field` |
+| `Math.floor(z / …)` — patches of the ground keyed by hand | `sprites/sprite-field` |
+| `Math.sqrt(Math.random())` — places over a disc | `sprites/scatter` |
 | `.setSize(0, 0)`, or a size of `0` behind a condition — a sprite hidden by its size | `sprite-features/visibility` |
 | `Math.min()` of a container's width and height over the art's — a `contain` fit — unless it goes into `pixelZoom` | `stages/projections` |
 
@@ -90,7 +93,7 @@ there, it lists what the feature saves an agent from writing.
 - The catalog check (`scripts/catalog/`) compiles every `pattern`, refuses an empty `says`, and
   holds each pattern to its `hit` and `miss`.
 - `scripts/catalog/handRolledGuides.test.mjs` runs every pattern over the code blocks of the guides
-  and requires no hit: a pattern that flags what a guide recommends is narrowed.
+  and the skill and requires no hit: a pattern that flags what they recommend is narrowed.
 - `scripts/briefingEval/findHandRolled.test.mjs` holds the scanner — the order of hits, the folding
   of consecutive hits, lines of a CRLF file — and the patterns it collects from the entries;
   `countHandRolled.test.mjs` runs the count over a consumer directory of its own.

@@ -3312,7 +3312,8 @@ export function plantForest(sheet: ImpostorSheet, places: readonly ScatterPlace[
   same to the pixel.
 - `extent` widens the sphere three.js tests against the view, since it cannot see where the shader
   places the trees: too small, and a patch vanishes at the edge of the view while its trees still show.
-  With `passes: [ImpostorShadowPass]` it covers the length of the shadows as well.
+  With `passes: [ImpostorShadowPass]` it has to cover the length of the shadows as well: three times the
+  reach of the trees, as an `ImpostorField` takes it.
 - The patches share the uniforms, so the sun is set once, on the field. They also share its space:
   leave the field unturned, or turn the direction of the sun along.
 - A second kind of tree is a second sheet and a second field. Trees the camera comes close to, drawn

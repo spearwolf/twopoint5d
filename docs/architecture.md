@@ -709,7 +709,7 @@ briefing eval and the preview generator of the lookbook run under `node --test`
   `packages/twopoint5d/catalog/` to the library's exports, the lookbook demos, the guides
   and the changelog; the catalog is data that no compiler reads.
 - `scripts/catalog/handRolledGuides.test.mjs` holds the `handRolled` patterns of the
-  catalog off the code the guides recommend: a pattern that hit it would count the use of
+  catalog off the code the guides and the skill recommend: a pattern that hit it would count the use of
   the library as code written by hand.
 - `scripts/agentPackage/skill.test.mjs` holds the skill `using-twopoint5d` to the form of
   a folder that is installed on its own: its frontmatter and length, links that stay in
