@@ -23,9 +23,9 @@ variants:
   - name: Classes on a texture there is
     description: "`update()` applies the classes and answers the texture."
 handRolled:
-  - pattern: '\bnew\s+TextureLoader\b'
+  - pattern: '\bnew\s+(?:THREE\.)?TextureLoader\b'
     says: textures loaded by hand
-    hit: 'const loader = new TextureLoader();'
+    hit: 'const loader = new THREE.TextureLoader();'
     miss: 'const factory = new TextureFactory(renderer, [''nearest'']);'
 ---
 

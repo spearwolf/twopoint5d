@@ -28,10 +28,10 @@ variants:
   - name: A drag in stage units
     description: "`stagePoint()` turns the pointer into a point on the plane of the dragged thing's anchor, under any camera."
 handRolled:
-  - pattern: '\bnew Raycaster\(\)'
+  - pattern: '\.intersectObjects?\s*\('
     says: a raycaster of your own against hit boxes, with a distance check of your own for touch
-    hit: 'const raycaster = new Raycaster();'
-    miss: 'const picks = new PickRegistry();'
+    hit: 'const hits = raycaster.intersectObjects(enemies);'
+    miss: 'const hit = forest.pick(raycaster.ray);'
 ---
 
 A `PickRegistry` holds the things of your stages a player can point at — a drawer, a key, a dial —

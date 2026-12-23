@@ -37,10 +37,10 @@ variants:
     description: "A pick on every pointer move, and `art.layerOf()` of the hit sprite names the layer of stage art to light up."
     demo: stage-art-aseprite
 handRolled:
-  - pattern: '\bnew\s+Raycaster\b'
+  - pattern: '\.intersectObjects?\s*\('
     says: picking by a raycast of your own
-    hit: 'const raycaster = new Raycaster();'
-    miss: 'const hit = picker.pick(camera, pointer, sprites);'
+    hit: 'const hits = raycaster.intersectObjects(enemies);'
+    miss: 'const hit = forest.pick(raycaster.ray);'
 ---
 
 `SpritePicker` asks the GPU which sprite lies under the pointer: it draws the listed meshes into the

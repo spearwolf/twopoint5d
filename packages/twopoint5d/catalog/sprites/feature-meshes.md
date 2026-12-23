@@ -40,9 +40,9 @@ combinesWith:
   - id: glitch
     why: "One `Glitch` feature drives a mesh kind and a sprite kind alike: a model of one's own and its sprite stand-in slip in the same bands by the same attribute."
 handRolled:
-  - pattern: '\bnew\s+InstancedMesh\b'
+  - pattern: '\bnew\s+(?:THREE\.)?InstancedMesh\b'
     says: instanced models of your own
-    hit: 'const trees = new InstancedMesh(geometry, material, 2000);'
+    hit: 'const trees = new THREE.InstancedMesh(geometry, material, 2000);'
     miss: 'const tree = new Mesh(geometry, material);'
 ---
 

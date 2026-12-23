@@ -60,6 +60,11 @@ variants:
     description: "`reach` sets the near distance as a multiple of the radius, for any camera and without a renderer."
   - name: Shadows on the ground
     description: "`shadow: true` with `shadowLight` towards the light: every object throws the shadow of its impostor."
+handRolled:
+  - pattern: '\bnew\s+(?:THREE\.)?LOD\b'
+    says: a near and a far form of each object swapped by distance
+    hit: 'const lod = new THREE.LOD();'
+    miss: 'const forest = new ImpostorField({chunkSize: 100, nearLimit: 150});'
 ---
 
 `FeatureSprites` draws your pictures, `FeatureMeshes` your models; `SpriteField` lays your pictures out
