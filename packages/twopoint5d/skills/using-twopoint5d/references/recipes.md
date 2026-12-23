@@ -347,7 +347,7 @@ A strategy or simulation game on a tilted map.
 9. [Stage masks](https://twopoint5d.dev/atlas/masks-and-post-process/stage-masks/) — a fog of war over the level.
 10. [The camera rig](https://twopoint5d.dev/atlas/camera/camera-rig/) and [flights across a transition](https://twopoint5d.dev/atlas/camera/camera-flight/).
 11. [Drawing on demand](https://twopoint5d.dev/atlas/display/drawing-on-demand/) — no draw while the scene stands still.
-12. [Impostor fields](https://twopoint5d.dev/atlas/sprites/impostor-field/) with a [Scatter](https://twopoint5d.dev/atlas/sprites/scatter/) — forests and rocks out of your own models, under a camera that tilts and zooms in; [impostors](https://twopoint5d.dev/atlas/sprites/impostors/) alone where it never comes near. The recipe "A forest, a meadow, a field of rocks" below.
+12. [Impostor fields](https://twopoint5d.dev/atlas/sprites/impostor-field/) with a [Scatter](https://twopoint5d.dev/atlas/sprites/scatter/) — forests, towns and rocks out of your own models, under a camera that tilts and zooms in; [impostors](https://twopoint5d.dev/atlas/sprites/impostors/) alone where it never comes near. The recipe "Standing scenery over a wide ground" below.
 
 Guide: [picking](https://twopoint5d.dev/docs/sprites/#picking-which-sprite-is-under-the-pointer), [a fog of war](https://twopoint5d.dev/docs/stages/#a-fog-of-war-over-a-level).
 
@@ -556,7 +556,7 @@ A visual or an interactive effect on a web page.
 3. [The stage renderer](https://twopoint5d.dev/atlas/stages/stage-renderer/) and [a frame loop of your own](https://twopoint5d.dev/atlas/stages/stage-renderer-host/) — when the page already runs a loop: a `FramePacer` beside the renderer you draw.
 4. [Adaptive resolution](https://twopoint5d.dev/atlas/display/adaptive-resolution/) — beside drawing on demand it judges only the frames that drew.
 5. [Looking through a camera](https://twopoint5d.dev/atlas/stages/camera-projection/), [camera tracks](https://twopoint5d.dev/atlas/camera/camera-track/) (a page that scrolls through a scene), [the camera rig](https://twopoint5d.dev/atlas/camera/camera-rig/), [flights across a transition](https://twopoint5d.dev/atlas/camera/camera-flight/).
-6. A landscape behind the page — [impostor fields](https://twopoint5d.dev/atlas/sprites/impostor-field/), [sprite fields](https://twopoint5d.dev/atlas/sprites/sprite-field/), [natural scattering](https://twopoint5d.dev/atlas/sprites/scatter/): the recipe "A forest, a meadow, a field of rocks" below.
+6. A landscape behind the page — [impostor fields](https://twopoint5d.dev/atlas/sprites/impostor-field/), [sprite fields](https://twopoint5d.dev/atlas/sprites/sprite-field/), [natural scattering](https://twopoint5d.dev/atlas/sprites/scatter/): the recipe "Standing scenery over a wide ground" below.
 
 - A `StageRenderer` handed the display draws every frame and asks no pacer: put the stages under a director with `drawing: 'on-demand'`, or draw the renderer from a frame handler with a `FramePacer`.
 - What the director cannot see — a mesh moved outside a frame step, a model of your own loader — calls `director.frames.invalidate()`; the step that writes the uniform `time` answers `'steady'`.
@@ -585,25 +585,54 @@ await display.start();
 export {director, display, stage};
 ```
 
-## A forest, a meadow, a field of rocks
+## Standing scenery over a wide ground: a forest, a city, ruins, a meadow
 
-Standing scenery over a wide ground: thousands of trees out of a `.glb`, the grass under them, their
-shadows, the wind — planted once, or square by square around a camera that travels without an end.
+Many standing objects out of a few models or pictures: trees and grass, the houses and lanterns of a
+town, gravestones, statues, rocks, containers — planted once, or square by square around a camera that
+travels without an end. The code below grows a forest, since it shows every part at once; a town takes the
+same fields and leaves out the `Scatter` and the wind.
 
-1. [Natural scattering](https://twopoint5d.dev/atlas/sprites/scatter/) — where everything stands. One `Scatter` for the trees, a second that follows it for the undergrowth; `placesWithin()` answers a rectangle, the same every time.
-2. [Impostor fields](https://twopoint5d.dev/atlas/sprites/impostor-field/) — your own models: near the camera as the model, far off as an [impostor](https://twopoint5d.dev/atlas/sprites/impostors/) baked at load, one handle either way. `addSpecies()` and `plant()` per species; a wood laid out in Blender as GPU instances comes in with `plantFrom()`, without a `Scatter`.
-3. [Sprite fields](https://twopoint5d.dev/atlas/sprites/sprite-field/) — your pictures: grass, flowers, bushes, lanterns as billboards in chunks of the ground.
-4. [Ground shadows](https://twopoint5d.dev/atlas/sprites/ground-shadow-map/) — the forest on the ground (`shadeAt()`) and on the grass (`groundShade()`). For the ground alone, `shadow: true` on the field is enough; never both, or the ground darkens twice.
-5. [Waves](https://twopoint5d.dev/atlas/sprite-features/waves/) and [wind](https://twopoint5d.dev/atlas/sprite-features/wind/) — `weight: 'height'` for models, `'top'` for pictures, one strength for both layers. [Light patches](https://twopoint5d.dev/atlas/sprite-features/light-patches/) drift cloud shadow over all of it.
-6. [Dissolve](https://twopoint5d.dev/atlas/sprite-features/dissolve/) or [glitch](https://twopoint5d.dev/atlas/sprite-features/glitch/) — a tree that comes or goes, near or far. `dissolveScale` counts per unit of the model and per quad of the impostor, so set it per `form`, as below, or the grain jumps at the hand-over.
+It fits where
+
+- the objects **stand**: upright on the XZ plane, turned about their up axis alone. An impostor has no
+  pictures from below, so tumbling asteroids are no fit;
+- they **stay**: what moves every frame — units, vehicles, bullets — is [FeatureSprites](https://twopoint5d.dev/atlas/sprites/feature-sprites/) or [feature meshes](https://twopoint5d.dev/atlas/sprites/feature-meshes/), and an [impostor](https://twopoint5d.dev/atlas/sprites/impostors/) can be drawn there without a field;
+- there are **many of a few kinds**: each species costs a bake and a sheet, so a landmark that stands once is a plain `Mesh`.
+
+1. The places — a list of `{x, y, z, yaw?, scale?}`, from wherever the page has it: the grid of a city, a level file, a formula. For what grows or lies about, [natural scattering](https://twopoint5d.dev/atlas/sprites/scatter/): one `Scatter` for the trees, a second that follows it for the undergrowth; `placesWithin()` answers a rectangle, the same every time.
+2. [Impostor fields](https://twopoint5d.dev/atlas/sprites/impostor-field/) — your own models, trees or houses alike: near the camera as the model, far off as an [impostor](https://twopoint5d.dev/atlas/sprites/impostors/) baked at load, one handle either way. `addSpecies()` and `plant()` per species; a wood laid out in Blender as GPU instances comes in with `plantFrom()`, without a `Scatter`.
+3. [Sprite fields](https://twopoint5d.dev/atlas/sprites/sprite-field/) — your pictures: grass, flowers, bushes, lanterns, signs as billboards in chunks of the ground.
+4. [Ground shadows](https://twopoint5d.dev/atlas/sprites/ground-shadow-map/) — of the models on the ground (`shadeAt()`) and on the grass (`groundShade()`). For the ground alone, `shadow: true` on the field is enough; never both, or the ground darkens twice.
+5. [Waves](https://twopoint5d.dev/atlas/sprite-features/waves/) and [wind](https://twopoint5d.dev/atlas/sprite-features/wind/) — `weight: 'height'` for models, `'top'` for pictures, one strength for both layers; what does not sway leaves `wave()` out of its features. [Light patches](https://twopoint5d.dev/atlas/sprite-features/light-patches/) drift cloud shadow over all of it.
+6. [Dissolve](https://twopoint5d.dev/atlas/sprite-features/dissolve/) or [glitch](https://twopoint5d.dev/atlas/sprite-features/glitch/) — an object that comes or goes, near or far. `dissolveScale` counts per unit of the model and per quad of the impostor, so set it per `form`, as below, or the grain jumps at the hand-over.
 7. [Endless fields](https://twopoint5d.dev/atlas/sprites/field-squares/) — a camera without a border: `FieldSquares` under a `Map2D` plants the squares around it and frees those behind, a `PlantingBudget` keeping each frame within its milliseconds. Same scatters, same fields; `plant()` goes, and the shadow map takes `endless: true`.
 
 - `update()` once per frame, before the render: maps and budget first, then the fields, then the `GroundShadowMap`, which reads what the fields report.
-- The foot of a model lies at `(0, 0, 0)` of its root. The fields draw upright objects on the XZ plane; `yaw` is the only turn.
-- `nearLimit` is how many objects are models at a time, over all species; the rest are impostors, however near.
-- Units, bullets and everything that moves each frame: [FeatureSprites](https://twopoint5d.dev/atlas/sprites/feature-sprites/) or [feature meshes](https://twopoint5d.dev/atlas/sprites/feature-meshes/).
+- The foot of a model lies at `(0, 0, 0)` of its root.
+- The scene's lights light the models, uniforms light the impostors: write the one into the other, as below, or a plain wall changes its brightness at the hand-over.
+- `nearLimit` is how many objects are models at a time, over all species; the rest are impostors, however near: too few, and a house close by shows soft, frayed edges.
 
 Guide: [natural scattering](https://twopoint5d.dev/docs/sprites/#natural-scattering-scatter), [fields of your own models](https://twopoint5d.dev/docs/sprites/#fields-of-your-own-models-impostorfield), [a wood out of Blender](https://twopoint5d.dev/docs/sprites/#a-wood-out-of-blender-plantfrom), [sprite fields](https://twopoint5d.dev/docs/sprites/#fields-standing-sprites-in-chunks-spritefield), [ground shadows](https://twopoint5d.dev/docs/sprites/#shadows-on-the-ground-groundshadowmap), [endless fields](https://twopoint5d.dev/docs/sprites/#endless-fields-fieldsquares).
+
+Places of one's own — two rows of houses along a street, their fronts to it:
+
+```ts check
+import type {ImpostorField, ImpostorFieldPlace} from '@spearwolf/twopoint5d';
+
+// a field without `wave()`, the species 'house' and 'shop' added as the trees below; a front looks along +Z
+declare const town: ImpostorField;
+
+const street: ImpostorFieldPlace[] = [];
+for (let z = -280; z <= 280; z += 14) {
+  for (const side of [-1, 1]) {
+    street.push({x: side * 12, y: 0, z, yaw: (-side * Math.PI) / 2}); // yaw turns as Object3D.rotation.y does
+  }
+}
+town.plant('shop', street.filter((_, i) => i % 5 === 0));
+town.plant('house', street.filter((_, i) => i % 5 !== 0));
+```
+
+The forest, whole:
 
 ```ts check
 import {
@@ -645,10 +674,10 @@ const renderer = new WebGPURenderer({canvas: document.querySelector('canvas')!, 
 await renderer.init();
 const scene = new Scene();
 scene.background = new Color('#cfe0e8');
-scene.add(new HemisphereLight('#fff6e0', '#4a5a3a', 1.5));
+const sky = new HemisphereLight('#fff6e0', '#4a5a3a', 1.5);
 const sun = new DirectionalLight('#ffe2b0', 2.5);
 sun.position.set(-40, 100, -30);
-scene.add(sun);
+scene.add(sky, sun);
 const camera = new PerspectiveCamera(50, 16 / 9, 0.5, 1500);
 
 // 1. the places: oaks and firs in groves with clearings, the grass thick where they leave light
@@ -676,7 +705,16 @@ const forest = new ImpostorField({
   nearLimit: 150,
 });
 scene.add(forest);
-forest.bindUniform('impostorSun', lightOf(sun)); // the impostors take the sun that lights the models
+forest.bindUniform('impostorSun', lightOf(sun));
+// one light for both forms: a light of three.js counts by its colour times its intensity, over π
+for (const [name, color, intensity] of [
+  ['impostorSunColor', sun.color, sun.intensity],
+  ['impostorSkyColor', sky.color, sky.intensity],
+  ['impostorGroundColor', sky.groundColor, sky.intensity],
+] as const) {
+  const share = intensity / Math.PI;
+  forest.setUniform(name, color.r * share, color.g * share, color.b * share);
+}
 const models = await new GLTFLoader().loadAsync('/assets/forest.glb');
 const standing = trees.placesWithin(-300, -300, 300, 300); // some 3 500 trees
 for (const name of ['oak', 'fir']) {

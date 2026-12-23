@@ -79,6 +79,7 @@ pointer, model or impostor.
 
 - A forest or an orchard of your own `.glb` trees under a camera that walks through it and flies over it.
 - Rocks, ruins and standing stones of a few species of your own models over a wide map.
+- A town of a few house models along streets of your own layout, a graveyard, a yard of containers.
 - A wood authored in Blender with GPU instances, turned into a field with one call.
 - The trees and buildings of a strategy map that the camera zooms in on, close enough to see the model.
 

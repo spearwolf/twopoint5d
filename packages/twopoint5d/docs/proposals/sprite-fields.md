@@ -19,7 +19,7 @@ in `docs/sprites.md`; held by the specs in `src/fields/` (`FieldSquares*.spec.ts
 [`src/demos/gale-wood/`](../../../../apps/lookbook/src/demos/gale-wood/)); phase F is the lookbook demo `hacker-wood`
 ([`hacker-wood.astro`](../../../../apps/lookbook/src/pages/lookbook/demos/hacker-wood.astro), its parts in
 [`src/demos/hacker-wood/`](../../../../apps/lookbook/src/demos/hacker-wood/), its assets generated under
-`apps/lookbook/assets-src/hacker-wood/`); phase G is the recipe "A forest, a meadow, a field of rocks" of the skill
+`apps/lookbook/assets-src/hacker-wood/`); phase G is the recipe "Standing scenery over a wide ground" of the skill
 `using-twopoint5d`, three rows of its table and the `handRolled` patterns of the catalog.
 
 Where the build of phases A to G left the first draft, each stated now in the section named:
@@ -459,7 +459,8 @@ Where the build of phases A to G left the first draft, each stated now in the se
      state the painted wood that stands; its design is
      [`2026-12-22-hacker-wood-horror-design.md`](../../../../docs/superpowers/specs/2026-12-22-hacker-wood-horror-design.md)
      (§9).
-105. **The skill gets a recipe of its own for scenery over a wide ground**, "A forest, a meadow, a field of rocks":
+105. **The skill gets a recipe of its own, "Standing scenery over a wide ground"**, named for what the fields need — many
+     standing objects of a few models — and not for the forest its code grows; a town plants places of its own:
      `Scatter`, `ImpostorField`, `SpriteField`, `GroundShadowMap`, the wind and the endless field in the order they are set
      up. "Your own 3D models with the sprite features" stays the recipe of `FeatureMeshes` (§7).
 106. **A raycaster is hand-rolled where it tests objects**: `pick(raycaster.ray)` needs a `Raycaster`, so the patterns of

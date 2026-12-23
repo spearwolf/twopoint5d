@@ -302,7 +302,7 @@ Chosen: fields over the ground and a thinning by priority (§2.2), seamless by c
 - **`handRolled`**: `Math.sqrt(Math.random())`, the scatter over a disc — the examples of the guides and
   the skill plant through `Scatter`, since the catalog's patterns stay off recommended code
   (`scripts/catalog/handRolledGuides.test.mjs`).
-- **Skill**: the recipes "A forest, a meadow, a field of rocks" and "Your own 3D models with the sprite
+- **Skill**: the recipes "Standing scenery over a wide ground" and "Your own 3D models with the sprite
   features" plant through `Scatter`, and a row of the table names it for a hand-thrown forest.
 
 ## 10. Not built, and why
