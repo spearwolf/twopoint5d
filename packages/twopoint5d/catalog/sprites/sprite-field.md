@@ -43,9 +43,9 @@ variants:
   - name: A free spot
     description: "`forEachWithin()` calls back with the sprites within a circle on the ground, reading only the chunks the circle touches."
 handRolled:
-  - pattern: 'Math\.floor\(\s*[\w.]*\bz\s*\/'
+  - pattern: 'Math\.floor\(\s*\(?\s*[\w.]*(?<![hH])[zZ]\d*(?:\s*[-+][^()]*\))?\s*\/'
     says: patches of the ground keyed by x and z in a map of your own
-    hit: 'const key = `${Math.floor(x / PATCH)},${Math.floor(z / PATCH)}`;'
+    hit: 'const row = Math.floor((worldZ + HALF) / PATCH);'
     miss: 'const col = Math.floor(x / tileWidth);'
 ---
 

@@ -42,9 +42,9 @@ variants:
     description: "`findPlace()` answers a place near a point where the density lets one stand and the page's `isFree` agrees, or `undefined`."
     demo: hacker-wood
 handRolled:
-  - pattern: 'Math\.sqrt\(\s*Math\.random\(\)\s*\)'
+  - pattern: 'Math\.sqrt\(\s*(?:[\w.]*\.)?(?:\w*R|p?r)(?:andom|and|ng)(?:\.\w+)?\(\s*\)'
     says: places thrown evenly over a disc by your own dice
-    hit: 'const distance = 60 * Math.sqrt(Math.random());'
+    hit: 'const distance = 60 * Math.sqrt(this.rng.next());'
     miss: 'const distance = Math.sqrt(dx * dx + dz * dz);'
 ---
 

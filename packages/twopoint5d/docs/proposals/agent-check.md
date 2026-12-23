@@ -52,8 +52,8 @@ The patterns come from the eval's records and were run over the code of its 36 r
 | `new InstancedBufferGeometry` | `sprites/feature-sprites` |
 | `.intersectObject()`, `.intersectObjects()` — a raycast against objects of one's own | `sprites/sprite-picking`, `stages/pick-targets` |
 | `new LOD` | `sprites/impostor-field` |
-| `Math.floor(z / …)` — patches of the ground keyed by hand | `sprites/sprite-field` |
-| `Math.sqrt(Math.random())` — places over a disc | `sprites/scatter` |
+| `Math.floor(z / …)`, `Math.floor((z + …) / …)` — patches of the ground keyed by hand | `sprites/sprite-field` |
+| `Math.sqrt(Math.random())`, or of a generator of one's own — places over a disc | `sprites/scatter` |
 | `.setSize(0, 0)`, or a size of `0` behind a condition — a sprite hidden by its size | `sprite-features/visibility` |
 | `Math.min()` of a container's width and height over the art's — a `contain` fit — unless it goes into `pixelZoom` | `stages/projections` |
 
