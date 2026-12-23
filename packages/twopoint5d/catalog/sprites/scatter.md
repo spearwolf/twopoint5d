@@ -41,6 +41,11 @@ variants:
   - name: A free spot
     description: "`findPlace()` answers a place near a point where the density lets one stand and the page's `isFree` agrees, or `undefined`."
     demo: hacker-wood
+handRolled:
+  - pattern: 'Math\.sqrt\(\s*Math\.random\(\)\s*\)'
+    says: places thrown evenly over a disc by your own dice
+    hit: 'const distance = 60 * Math.sqrt(Math.random());'
+    miss: 'const distance = Math.sqrt(dx * dx + dz * dz);'
 ---
 
 `Scatter` answers the places of a forest — groves, thickets and clearings — the same wherever you ask,

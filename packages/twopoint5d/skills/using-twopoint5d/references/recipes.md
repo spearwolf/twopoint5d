@@ -592,12 +592,13 @@ of a 2.5D scene, the near trees of an impostor forest — each placed, turned, s
 flashing or dissolving on its own, one draw call per part of the model however many copies.
 
 1. [Feature meshes](https://twopoint5d.dev/atlas/sprites/feature-meshes/) — `defineMeshKind({features})` lists the features without a base, and `new FeatureMeshes(kind, {parts, capacity})` draws them on the parts: an `Object3D` out of a `.glb`, every visible `Mesh` under it a part, or a list of `{geometry, material}`. `InstancePosition` is required; `Yaw` and `InstanceScale` turn and size every copy. The materials stay yours and light the model.
-2. [Waves](https://twopoint5d.dev/atlas/sprite-features/waves/) — `wave({weight: 'height', axis: 'wind'})`: a tree sways by its height above its foot, a breeze or a storm by `waveAmplitude`, the wind turned by `windDirection`. `'top'` is the top of an image, and a mesh kind refuses it.
-3. [Fade and flash](https://twopoint5d.dev/atlas/sprite-features/fade-and-flash/) and [tint](https://twopoint5d.dev/atlas/sprite-features/tint/) — they act on the lit colour, so a flash whitens a crate on its shady side too; a fade between 0 and 1 blends only where the source material is `transparent: true`.
-4. [Dissolve](https://twopoint5d.dev/atlas/sprite-features/dissolve/) — a copy grows in or burns away through a noise, on an opaque material as well; `dissolve` 1 is gone, 0 whole. [Glitch](https://twopoint5d.dev/atlas/sprite-features/glitch/) breaks a copy up in bands with fringes instead, `glitch` 1 gone, 0 whole, the model and its impostor alike.
-5. [Showing and hiding](https://twopoint5d.dev/atlas/sprite-features/visibility/) — `instance.visible = 0` hides one copy and keeps its place in the pool.
-6. [Impostors](https://twopoint5d.dev/atlas/sprites/impostors/) — the far copies of the same object as sprites, thousands in one call. `InstancePosition`, `Yaw` and the `scale` of both read the same attribute names, so the hand-over writes the same `setPosition()`, `yaw` and `scale` into the model and into the sprite, and hides the form that leaves with `visible = 0`. An [ImpostorField](https://twopoint5d.dev/atlas/sprites/impostor-field/) does that hand-over itself — plant the objects once, and it draws the near ones as models and the rest as impostors.
-7. [Writing a feature](https://twopoint5d.dev/atlas/sprite-features/writing-a-feature/) — a feature of your own that fills only the `mesh` and `color` slots runs on a sprite kind and a mesh kind alike: list it in both, and the effect is written once.
+2. [Natural scattering](https://twopoint5d.dev/atlas/sprites/scatter/) — where the copies stand: thickets and clearings from a seed, a `yaw` and a `scale` per place.
+3. [Waves](https://twopoint5d.dev/atlas/sprite-features/waves/) — `wave({weight: 'height', axis: 'wind'})`: a tree sways by its height above its foot, a breeze or a storm by `waveAmplitude`, the wind turned by `windDirection`. `'top'` is the top of an image, and a mesh kind refuses it.
+4. [Fade and flash](https://twopoint5d.dev/atlas/sprite-features/fade-and-flash/) and [tint](https://twopoint5d.dev/atlas/sprite-features/tint/) — they act on the lit colour, so a flash whitens a crate on its shady side too; a fade between 0 and 1 blends only where the source material is `transparent: true`.
+5. [Dissolve](https://twopoint5d.dev/atlas/sprite-features/dissolve/) — a copy grows in or burns away through a noise, on an opaque material as well; `dissolve` 1 is gone, 0 whole. [Glitch](https://twopoint5d.dev/atlas/sprite-features/glitch/) breaks a copy up in bands with fringes instead, `glitch` 1 gone, 0 whole, the model and its impostor alike.
+6. [Showing and hiding](https://twopoint5d.dev/atlas/sprite-features/visibility/) — `instance.visible = 0` hides one copy and keeps its place in the pool.
+7. [Impostors](https://twopoint5d.dev/atlas/sprites/impostors/) — the far copies of the same object as sprites, thousands in one call. `InstancePosition`, `Yaw` and the `scale` of both read the same attribute names, so the hand-over writes the same `setPosition()`, `yaw` and `scale` into the model and into the sprite, and hides the form that leaves with `visible = 0`. An [ImpostorField](https://twopoint5d.dev/atlas/sprites/impostor-field/) does that hand-over itself — plant the objects once, and it draws the near ones as models and the rest as impostors.
+8. [Writing a feature](https://twopoint5d.dev/atlas/sprite-features/writing-a-feature/) — a feature of your own that fills only the `mesh` and `color` slots runs on a sprite kind and a mesh kind alike: list it in both, and the effect is written once.
 
 - The foot of the model lies at `(0, 0, 0)` of its root: a copy stands on its position. `yaw` is the only turn, about +Y.
 - `capacity` is fixed; a full pool answers `undefined` from `createInstance()`. Call `update()` once per frame — it uploads what the copies wrote, for every part.
@@ -607,7 +608,18 @@ flashing or dissolving on its own, one draw call per part of the model however m
 Guide: [features on models of your own](https://twopoint5d.dev/docs/sprites/#features-on-models-of-your-own-featuremeshes), [waves](https://twopoint5d.dev/docs/sprites/#waves-sway-and-scroller), [dissolve](https://twopoint5d.dev/docs/sprites/#dissolve).
 
 ```ts check
-import {defineMeshKind, Dissolve, FeatureMeshes, InstancePosition, InstanceScale, type MeshInstanceOf, Visible, wave, Yaw} from '@spearwolf/twopoint5d';
+import {
+  defineMeshKind,
+  Dissolve,
+  FeatureMeshes,
+  InstancePosition,
+  InstanceScale,
+  type MeshInstanceOf,
+  Scatter,
+  Visible,
+  wave,
+  Yaw,
+} from '@spearwolf/twopoint5d';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {Color, DirectionalLight, HemisphereLight, PerspectiveCamera, Scene, WebGPURenderer} from 'three/webgpu';
 
@@ -628,22 +640,29 @@ const Tree = defineMeshKind({
   features: [InstancePosition, Yaw, InstanceScale, Visible, wave({weight: 'height', axis: 'wind'}), Dissolve],
 });
 
+// where the oaks stand, some 1 100 of them, each with a turn and a size of its own
+const places = new Scatter({
+  seed: 7,
+  density: {scale: 30, clearings: 0.2},
+  spacing: [1.2, 3],
+  species: {oak: 1},
+  scale: {range: [0.7, 1.3]},
+}).placesWithin(-60, -60, 60, 60);
+
 const gltf = await new GLTFLoader().loadAsync('/assets/trees.glb');
 const forest = new FeatureMeshes(Tree, {
   parts: gltf.scene.getObjectByName('oak')!, // every visible Mesh under it is a part: one draw call each
-  capacity: 2000,
+  capacity: places.length,
   uniforms: {waveHeight: 6, waveFrequency: 1 / 12, waveSpeed: 1 / 4}, // 6: the height of the oak
 });
 scene.add(forest);
 
 const trees: MeshInstanceOf<typeof Tree>[] = [];
-for (let i = 0; i < 2000; i++) {
-  const angle = Math.random() * Math.PI * 2;
-  const distance = 60 * Math.sqrt(Math.random()); // evenly over a disc
+for (const {x, y, z, yaw, scale} of places) {
   const tree = forest.createInstance()!;
-  tree.setPosition(Math.sin(angle) * distance, 0, Math.cos(angle) * distance); // the foot of the oak
-  tree.yaw = Math.random() * Math.PI * 2;
-  tree.scale = 0.7 + Math.random() * 0.6;
+  tree.setPosition(x, y, z); // the foot of the oak
+  tree.yaw = yaw;
+  tree.scale = scale;
   trees.push(tree);
 }
 
@@ -651,8 +670,8 @@ renderer.setAnimationLoop((now) => {
   const seconds = now / 1000;
   if (seconds < 3) {
     trees.forEach((tree, i) => {
-      // tree i starts i / 2000 seconds in and grows in over two: dissolve from 1 to 0
-      tree.dissolve = Math.min(Math.max(1 - (seconds - i / 2000) / 2, 0), 1);
+      // tree i starts i / trees.length seconds in and grows in over two: dissolve from 1 to 0
+      tree.dissolve = Math.min(Math.max(1 - (seconds - i / trees.length) / 2, 0), 1);
     });
   }
   // a breeze of 0.1 units, a gust every 20 seconds that swells to a storm

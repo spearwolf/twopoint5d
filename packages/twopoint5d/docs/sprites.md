@@ -2930,8 +2930,9 @@ that the difference can be seen; at the size it is meant for, the two are hard t
 
 ### A grove of palms
 
-One palm out of a `.glb`, baked and planted 5 000 times, a sun, and a camera that circles the grove
-and rises over its crowns:
+One palm out of a `.glb`, baked and planted some 5 000 times in thickets and clearings (see
+[Natural scattering: `Scatter`](#natural-scattering-scatter)), a sun, and a camera that circles the grove and rises over
+its crowns:
 
 ```ts check
 import {
@@ -2941,6 +2942,7 @@ import {
   FeatureSprites,
   ImpostorSpriteKind,
   lightOf,
+  Scatter,
   Stage2D,
   StageRenderer,
 } from '@spearwolf/twopoint5d';
@@ -2958,20 +2960,27 @@ await display.start();
 const palms = await new GLTFLoader().loadAsync('/assets/palms.glb');
 const sheet = await bakeImpostor(display.renderer!, palms.scene.getObjectByName('palm_tall')!);
 
+// where the palms stand, each with a turn and a size of its own
+const places = new Scatter({
+  seed: 7,
+  density: {scale: 120, clearings: 0.2},
+  spacing: [2.5, 7],
+  species: {palm: 1},
+  scale: {range: [0.7, 1.3]},
+}).placesWithin(-280, -280, 280, 280);
+
 const grove = new FeatureSprites(ImpostorSpriteKind, {
-  capacity: 5000,
+  capacity: places.length,
   ...sheet.options, // the textures, the measures of the sheet and the alpha test
   attributeUsage: {static: ['position']}, // palms stay where they stand: nothing to upload per frame
 });
 stage.scene.add(grove);
 
-for (let i = 0; i < 5000; i++) {
-  const angle = Math.random() * Math.PI * 2;
-  const distance = 400 * Math.sqrt(Math.random()); // evenly over a disc
+for (const {x, y, z, yaw, scale} of places) {
   const palm = grove.createSprite()!;
-  palm.setPosition(Math.sin(angle) * distance, 0, Math.cos(angle) * distance);
-  palm.yaw = Math.random() * Math.PI * 2;
-  palm.scale = 0.7 + Math.random() * 0.6;
+  palm.setPosition(x, y, z);
+  palm.yaw = yaw;
+  palm.scale = scale;
 }
 
 // the sun that lights the meshes of the scene lights the palms as well
@@ -3393,11 +3402,12 @@ of one with impostors far off.
 
 ### A forest of your own models
 
-A tree of two parts, a trunk and a crown, planted 400 times, each turned, sized and some of them
-coloured by autumn:
+A tree of two parts, a trunk and a crown, planted some 400 times in thickets and clearings (see
+[Natural scattering: `Scatter`](#natural-scattering-scatter)), each turned, sized and some of them coloured by
+autumn:
 
 ```ts check
-import {defineMeshKind, FeatureMeshes, InstancePosition, InstanceScale, Tint, Visible, Yaw} from '@spearwolf/twopoint5d';
+import {defineMeshKind, FeatureMeshes, InstancePosition, InstanceScale, Scatter, Tint, Visible, Yaw} from '@spearwolf/twopoint5d';
 import {
   BoxGeometry,
   Color,
@@ -3422,24 +3432,31 @@ scene.add(sun);
 
 const Tree = defineMeshKind({features: [InstancePosition, Yaw, InstanceScale, Visible, Tint]});
 
+// where the trees stand, each with a turn and a size of its own
+const places = new Scatter({
+  seed: 7,
+  density: {scale: 30, clearings: 0.3},
+  spacing: [1.5, 3],
+  species: {tree: 1},
+  scale: {range: [0.7, 1.3]},
+}).placesWithin(-42, -42, 42, 42);
+
 // the foot of the model at (0, 0, 0): an instance stands on its position
 const forest = new FeatureMeshes(Tree, {
   parts: [
     {geometry: new BoxGeometry(0.25, 1.2, 0.25).translate(0, 0.6, 0), material: new MeshStandardMaterial({color: '#6b4a2e'})},
     {geometry: new ConeGeometry(0.9, 2, 7).translate(0, 2.2, 0), material: new MeshStandardMaterial({color: '#3f7a3a'})},
   ],
-  capacity: 400,
+  capacity: places.length,
 });
 scene.add(forest);
 
 const autumn = new Color(1, 0.7, 0.4);
-for (let i = 0; i < 400; i++) {
-  const angle = Math.random() * Math.PI * 2;
-  const distance = 60 * Math.sqrt(Math.random()); // evenly over a disc
+for (const {x, y, z, yaw, scale} of places) {
   const tree = forest.createInstance()!;
-  tree.setPosition(Math.sin(angle) * distance, 0, Math.cos(angle) * distance);
-  tree.yaw = Math.random() * Math.PI * 2;
-  tree.scale = 0.7 + Math.random() * 0.6;
+  tree.setPosition(x, y, z);
+  tree.yaw = yaw;
+  tree.scale = scale;
   if (Math.random() < 0.3) tree.setColor(autumn); // the tint multiplies the lit colour of both parts
 }
 
@@ -3791,11 +3808,12 @@ throws the impostor shadow of every one of them. The page plants places and writ
 
 ### A forest of two species
 
-Ten thousand palms of two species out of one `.glb`, swaying in the wind, some of them tinted, their
+Ten thousand palms of two species out of one `.glb`, each species in groves of its own (see
+[Natural scattering: `Scatter`](#natural-scattering-scatter)), swaying in the wind, some of them tinted, their
 shadows on the ground, under a camera that circles the grove close to the crowns:
 
 ```ts check
-import {bakeImpostor, ImpostorField, lightOf, Tint, wave} from '@spearwolf/twopoint5d';
+import {bakeImpostor, ImpostorField, lightOf, Scatter, Tint, wave} from '@spearwolf/twopoint5d';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {
   Color,
@@ -3838,16 +3856,17 @@ scene.add(grove);
 grove.addSpecies('tall', {sheet: tallSheet, parts: tall});
 grove.addSpecies('young', {sheet: youngSheet, parts: young});
 
-// places over a disc of 500, each turned and sized
-const placesOf = (count: number) =>
-  Array.from({length: count}, () => {
-    const angle = Math.random() * Math.PI * 2;
-    const distance = 500 * Math.sqrt(Math.random());
-    return {x: Math.sin(angle) * distance, y: 0, z: Math.cos(angle) * distance, yaw: Math.random() * Math.PI * 2, scale: 0.7 + Math.random() * 0.6};
-  });
-grove.plant('tall', placesOf(4000));
+// where the palms stand: a species to a grove, old and large in its middle, young and small at its rim
+const places = new Scatter({
+  seed: 7,
+  density: {scale: 180, clearings: 0.3},
+  groves: {size: 80, mix: 10, species: {tall: 2, young: 3}},
+  spacing: [2.5, 8],
+  scale: {range: [0.7, 1.3], byAge: true},
+}).placesWithin(-440, -440, 440, 440);
+grove.plant('tall', places.filter((place) => place.species === 'tall'));
 const autumn = new Color(1, 0.8, 0.5);
-for (const palm of grove.plant('young', placesOf(6000))) {
+for (const palm of grove.plant('young', places.filter((place) => place.species === 'young'))) {
   if (Math.random() < 0.2) palm.setColor(autumn); // a write shows in the form the palm has now and in the one it takes later
 }
 
