@@ -38,6 +38,8 @@ guide:
 combinesWith:
   - id: impostor-field
     why: "An `ImpostorField` takes a sheet and the model it was baked from per species, and draws the impostors in chunks and the near objects as models, without a hand-over of your own."
+  - id: sprite-field
+    why: "A `SpriteField` draws `ImpostorSpriteKind` in chunks of the ground: a forest that is only ever seen from afar, without the models an `ImpostorField` keeps for the near trees."
   - id: uniform-bindings
     why: "`bindUniform('impostorSun', lightOf(sun))` lights the impostors by the sun that lights the meshes of the scene."
   - id: visibility
@@ -52,7 +54,7 @@ variants:
   - name: A forest that stands still
     description: "`attributeUsage: {static: ['position']}`: the trees go up to the GPU once, and a frame uploads nothing."
   - name: A forest in patches
-    description: "One mesh per patch of ground over one shared material, each with a bounding sphere and `frustumCulled = true`, so that three.js leaves out what the camera does not see."
+    description: "A `SpriteField` of `ImpostorSpriteKind` cuts the forest into chunks of the ground, so that three.js leaves out what the camera does not see."
   - name: A shadow on the ground
     description: "`ImpostorShadowPass` with `shadowLight` bound to the sun that `impostorSun` follows: the outline of the object as the sun sees it, starting at its foot."
   - name: A light of one's own

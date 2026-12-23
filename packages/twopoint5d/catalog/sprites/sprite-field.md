@@ -19,6 +19,8 @@ guide:
 combinesWith:
   - id: impostor-field
     why: "An `ImpostorField` draws the impostors of each species through a `SpriteField` and adds the models near the camera, the hand-over between the two forms and their shadow."
+  - id: impostors
+    why: "A `SpriteField` draws `ImpostorSpriteKind` in chunks of the ground: a forest that is only ever seen from afar, without the models an `ImpostorField` keeps for the near trees."
   - id: feature-sprites
     why: "Every chunk is a `FeatureSprites` of the kind: the options, features and passes of the field reach each one, and `chunks` hands them out."
   - id: sprite-picking
@@ -40,6 +42,11 @@ variants:
     description: "`createInstance()` puts a sprite into the chunk of its square and grows a full chunk; it never answers `undefined`."
   - name: A free spot
     description: "`forEachWithin()` calls back with the sprites within a circle on the ground, reading only the chunks the circle touches."
+handRolled:
+  - pattern: 'Math\.floor\(\s*[\w.]*\bz\s*\/'
+    says: patches of the ground keyed by x and z in a map of your own
+    hit: 'const key = `${Math.floor(x / PATCH)},${Math.floor(z / PATCH)}`;'
+    miss: 'const col = Math.floor(x / tileWidth);'
 ---
 
 `FeatureSprites` draws your pictures; `SpriteField` lays them out over the ground in chunks. Thousands

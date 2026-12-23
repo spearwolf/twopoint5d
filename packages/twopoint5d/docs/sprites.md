@@ -3274,79 +3274,50 @@ display.onRenderFrame(({now}) => {
 - A kind of your own throws it as well, as long as it holds `ImpostorView`, which the pass replaces by
   the view of the light. The light of the kind plays no part in the shadow.
 - Shadows that overlap darken each other twice. In a dense grove keep the alpha of `shadowColor` low.
-- Sprites built with a `material` handed in take no passes, so the patches of "A forest in patches"
-  below throw no shadow. Throw it through one more `FeatureSprites` with the trees of every patch and
-  the pass, and hide its sprites: `shadows.material!.visible = false`.
+- Sprites built with a `material` handed in take no passes. A forest in patches takes the pass as an
+  option of its `SpriteField` (see "A forest in patches" below).
 
 ### A forest in patches
 
-One `FeatureSprites` draws all its sprites, also the ones behind the camera. Over a wide ground
-plant the trees in patches, a mesh each: three.js leaves out the patches the camera does not see,
-and draws the rest from the nearest to the farthest, so that the depth test drops what stands
-behind.
+One `FeatureSprites` draws all its sprites, also the ones behind the camera. Over a wide ground plant
+the trees into a `SpriteField` (see [Fields: standing sprites in chunks:
+`SpriteField`](#fields-standing-sprites-in-chunks-spritefield)): it cuts them into patches of the ground,
+a mesh each. three.js leaves out the patches the camera does not see and draws the rest from the nearest
+to the farthest, so that the depth test drops what stands behind.
 
 ```ts check
-import {FeatureSprites, FeatureSpritesMaterial, type ImpostorSheet, ImpostorSpriteKind} from '@spearwolf/twopoint5d';
-import {Group, Sphere, type Vector3} from 'three/webgpu';
+import {type ImpostorSheet, ImpostorSpriteKind, type ScatterPlace, SpriteField} from '@spearwolf/twopoint5d';
 
 const LARGEST = 1.3; // the largest scale of a tree
 
-export function plantForest(sheet: ImpostorSheet, places: readonly Vector3[], patchSize = 100) {
-  // one material for every patch: one shader, and one set of uniforms
-  const material = new FeatureSpritesMaterial(ImpostorSpriteKind, {...sheet.options});
-  material.setUniform('impostorSun', -0.5, 0.7, 0.4, 0);
+export function plantForest(sheet: ImpostorSheet, places: readonly ScatterPlace[]) {
+  const forest = new SpriteField(ImpostorSpriteKind, {
+    ...sheet.options,
+    chunkSize: 100, // the side of a patch of the ground
+    extent: LARGEST * (sheet.center.length() + sheet.radius), // the reach of the largest tree out of its foot
+  });
+  forest.setUniform('impostorSun', -0.5, 0.7, 0.4, 0); // once, for every patch
 
-  const patches = new Map<string, Vector3[]>();
-  for (const place of places) {
-    const key = `${Math.floor(place.x / patchSize)},${Math.floor(place.z / patchSize)}`;
-    const patch = patches.get(key);
-    if (patch) patch.push(place);
-    else patches.set(key, [place]);
-  }
-
-  const forest = new Group();
-  for (const patch of patches.values()) {
-    const trees = new FeatureSprites(ImpostorSpriteKind, {
-      capacity: patch.length,
-      material,
-      attributeUsage: {static: ['position']},
-    });
-    for (const place of patch) {
-      const tree = trees.createSprite()!;
-      tree.setPosition(place.x, place.y, place.z);
-      tree.yaw = Math.random() * Math.PI * 2;
-      tree.scale = 0.7 + Math.random() * (LARGEST - 0.7);
-    }
-    trees.update(); // once is enough: nothing in the patch changes afterwards
-
-    // the sphere three.js tests against the view: the feet of the trees, and the reach of the largest
-    const sphere = new Sphere().setFromPoints([...patch]);
-    sphere.radius += LARGEST * (sheet.center.length() + sheet.radius);
-    trees.geometry!.boundingSphere = sphere;
-    trees.frustumCulled = true;
-    forest.add(trees);
-  }
-
-  return {
-    forest,
-    material,
-    // the sheet stays the caller's
-    dispose() {
-      for (const trees of [...forest.children] as FeatureSprites[]) trees.dispose();
-      material.dispose();
-    },
-  };
+  forest.plant(places, (tree, _place, i) => {
+    const {yaw, scale} = places[i]!; // the place as Scatter answered it
+    tree.yaw = yaw;
+    tree.scale = scale;
+  });
+  return forest; // update() once per frame; the sheet stays the caller's
 }
 ```
 
 - 10 000 trees over a disc 1 200 units wide are some 130 patches of 100 by 100. A camera in the middle
   of them draws about 40, with less than a third of the 160 000 triangles, and the picture is the
   same to the pixel.
-- Both are needed: `frustumCulled = true`, which is off for sprites, and a bounding sphere, since
-  three.js cannot see where the shader places them.
-- The patches share the uniforms, so the sun is set once, on the material. They also share its
-  space: leave the patches and their group unturned, or turn the direction of the sun along.
-- A second kind of tree is a second sheet and a second forest.
+- `extent` widens the sphere three.js tests against the view, since it cannot see where the shader
+  places the trees: too small, and a patch vanishes at the edge of the view while its trees still show.
+  With `passes: [ImpostorShadowPass]` it covers the length of the shadows as well.
+- The patches share the uniforms, so the sun is set once, on the field. They also share its space:
+  leave the field unturned, or turn the direction of the sun along.
+- A second kind of tree is a second sheet and a second field. Trees the camera comes close to, drawn
+  there as the model itself, are an `ImpostorField` (see [Fields of your own models:
+  `ImpostorField`](#fields-of-your-own-models-impostorfield)).
 
 ### The limits of an impostor
 
@@ -3568,7 +3539,7 @@ ray at all. Every part holds its own GPU copy of the instance buffers and upload
 instances into it: a model of three parts holds them three times and uploads them three times.
 A page that knows where its instances stand gives the geometry of each part
 (`meshes[i].geometry.boundingSphere`) a sphere around them and turns `frustumCulled` back on, as a
-patch of sprites does ([A forest in patches](#a-forest-in-patches)).
+chunk of a `SpriteField` does ([Fields: standing sprites in chunks: `SpriteField`](#fields-standing-sprites-in-chunks-spritefield)).
 
 ## Fields: standing sprites in chunks: `SpriteField`
 
