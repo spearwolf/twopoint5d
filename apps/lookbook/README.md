@@ -301,6 +301,27 @@ row here and a place in both choreographies, or stays part of the root's crossfa
 Under `prefers-reduced-motion: reduce`, and in a browser without cross-document view
 transitions, navigation is a plain page switch.
 
+## The dialog of a demo
+
+The logo in the navbar of a demo opens its dialog (`DemoNavBar.astro`): the `description` of the
+demo's JSON beside the links, or above them on a narrow screen. The description is the part that
+scrolls. `Markdown.astro` renders it as the page is built, in the prose of the guides
+(`src/styles/prose.css`).
+
+The frame is the web component `<rainbow-frame>` (`src/components/rainbow-frame/`), a WebGL 2
+canvas without three.js that draws only while the dialog is open. What it does depends on the
+browser:
+
+| Browser | Frame | Content |
+| --- | --- | --- |
+| draws HTML into a canvas (HTML-in-Canvas, Chrome and Edge from 157) | flames | goes through the shader and glitches in a few patches, still real HTML |
+| WebGL 2 alone | flames | lies under the canvas, untouched |
+| `prefers-reduced-motion: reduce` | flames, as a still | lies under the canvas, untouched |
+| no WebGL 2, or the context is lost | a yellow line | untouched |
+
+HTML-in-Canvas is young: the component asks for each method it calls before it relies on it, and
+any error of it ends in the plain frame, with a warning in the console.
+
 ## The Probierstube
 
 `/try/` (`pages/try.astro`) takes the art a visitor drops — or picks through the file button of the drop zone —

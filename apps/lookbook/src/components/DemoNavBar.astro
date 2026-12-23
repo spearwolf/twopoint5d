@@ -1,7 +1,7 @@
 ---
-import {marked} from 'marked';
 import RainbowLine from '@spearwolf/astro-rainbow-line';
 import {lookbookUrl} from '~demos/utils/makeUrl';
+import Markdown from './Markdown.astro';
 import {RAINBOW_COLORS} from './rainbowColors';
 import twopoint5d from '../images/twopoint5d-logo.svg?url';
 import CloseDialogIcon from './icons/CloseDialogIcon.astro';
@@ -67,75 +67,48 @@ const githubUrl = `https://github.com/spearwolf/twopoint5d/blob/main/apps/lookbo
   </header>
 </div>
 
-<dialog
-  class="show-source-dialog m-auto w-full md:min-w-md max-w-xl px-6 py-4 rounded-md backdrop-blur-xs border-t border-b md:border-r md:border-l border-[#e5e500]"
->
-  <header class="flex flex-row items-center justify-between mb-4">
-    <figure class="flex items-center justify-start gap-1.5 text-slate-300">
-      <figcaption>a</figcaption>
-      <a href={lookbookUrl}>
-        <img class="h-8" src={twopoint5d} alt="twopoint5d" />
-      </a>
-      <figcaption>demo</figcaption>
-    </figure>
-    <button autofocus>
-      <CloseDialogIcon />
-    </button>
-  </header>
-
-  {title && (
-    <section class="demo-title mb-4">
-      <h1 class="text-l">{title}</h1>
-      <RainbowLine colorSliceWidth={8} cycleDirection="left" cycleColors={RAINBOW_COLORS} />
-    </section>
-  )}
-
-  <section class="demo-description mb-10 text-sm text-slate-200 [&>p]:mb-2 [&>p:last-child]:mb-0">
-    <Fragment set:html={marked.parse(description)} />
-  </section>
-
-  <nav class="mb-10 text-center">
-    <a
-      class="inline-flex items-center gap-1 py-1 pr-3 pl-1 rounded-md text-base font-semibold text-[#e5e500] hover:bg-slate-800"
-      href={lookbookUrl}
-    >
-      <NavArrowLeftIcon class="size-5" />
-      <span>Explore LookBook</span>
-    </a>
-  </nav>
-
-  <section class="text-center">
-    <h2 class="text-2xl">Explore Source Code</h2>
-    <p class="text-sm text-slate-200">Want to see how it is done?</p>
-    <ul class="max-w-xs mx-auto mt-4 mb-6">
-      {githubUrl && (
-        <li class="ring-1 ring-white rounded-md hover:bg-slate-800">
-          <a
-            class="flex flex-row justify-center items-center text-sm py-2 gap-2"
-            href={githubUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <GitHubInvertocatIcon class="h-10" />
-            <span>Show source on GitHub</span>
-            <span class="sr-only">(opens in a new tab)</span>
-            <OpenNewWindowIcon class="size-4 text-slate-400" />
+<dialog class="show-source-dialog m-auto" aria-labelledby="lb-dialog-title">
+  <rainbow-frame>
+    <div class="dialog-layout">
+      <header class="dialog-header">
+        <figure class="flex items-center justify-start gap-1.5 text-slate-300">
+          <figcaption>a</figcaption>
+          <a href={lookbookUrl} aria-label="twopoint5d lookbook">
+            <img class="h-8" src={twopoint5d} alt="twopoint5d" />
           </a>
-        </li>
-      )}
-    </ul>
+          <figcaption>demo</figcaption>
+        </figure>
+        <button class="dialog-close" type="button" aria-label="close" autofocus>
+          <CloseDialogIcon />
+        </button>
+      </header>
 
-    <a
-      class="flex justify-center items-center gap-1 mb-4 text-xs text-slate-400"
-      href="https://github.com/spearwolf/twopoint5d"
-      target="_blank"
-      rel="noopener noreferrer"
-    >
-      <span class="underline">Just take me to the project repository</span>
-      <span class="sr-only">(opens in a new tab)</span>
-      <OpenNewWindowIcon class="size-3.5" />
-    </a>
-  </section>
+      <h1 id="lb-dialog-title" class="dialog-title">{title}</h1>
+
+      <!-- the one part that scrolls, so the actions stay in view beside or below it -->
+      <section class="dialog-description" aria-label="description" tabindex="0">
+        <Markdown source={description} />
+      </section>
+
+      <nav class="dialog-actions" aria-label="demo links">
+        <a class="dialog-action dialog-action-primary" href={lookbookUrl}>
+          <NavArrowLeftIcon class="size-5" />
+          <span><span class="dialog-action-verb">Explore </span>LookBook</span>
+        </a>
+        <a class="dialog-action" href={githubUrl} target="_blank" rel="noopener noreferrer">
+          <GitHubInvertocatIcon class="size-5 shrink-0 [&>svg]:size-full" />
+          <span>Source code</span>
+          <span class="sr-only">of this demo on GitHub (opens in a new tab)</span>
+          <OpenNewWindowIcon class="size-4 opacity-60" />
+        </a>
+        <a class="dialog-repository" href="https://github.com/spearwolf/twopoint5d" target="_blank" rel="noopener noreferrer">
+          <span>Project repository</span>
+          <span class="sr-only">(opens in a new tab)</span>
+          <OpenNewWindowIcon class="size-3.5" />
+        </a>
+      </nav>
+    </div>
+  </rainbow-frame>
 </dialog>
 
 <style>
@@ -242,15 +215,219 @@ const githubUrl = `https://github.com/spearwolf/twopoint5d/blob/main/apps/lookbo
     view-transition-name: lb-demo-title;
   }
 
-  .demo-title {
-    --rainbow-line-height: 2px;
+  .show-source-dialog {
+    --rainbow-frame-max-height: calc(100dvh - 2rem);
+    width: calc(100% - 2rem);
+    max-width: none;
+    max-height: none;
+    overflow: hidden;
+    overscroll-behavior: contain;
+    border-radius: 0.75rem;
+    background-color: rgba(18 22 25 / 82%);
+    backdrop-filter: blur(8px);
+    color: #fff;
+    box-shadow: 0 1rem 4rem rgba(0 0 0 / 45%);
+    text-shadow: none;
+  }
+  rainbow-frame {
+    border-radius: inherit;
   }
 
-  .show-source-dialog {
-    background-color: rgba(18 22 25 / 75%);
+  /* one column on a narrow screen, the actions as a bar at the bottom; the padding leaves the
+     flames of the frame their room */
+  .dialog-layout {
+    --dialog-gap: 1.5rem;
+    display: grid;
+    grid-template: 'header' auto 'title' auto 'description' minmax(0, 1fr) 'actions' auto / minmax(0, 1fr);
+    min-height: 0;
+    padding: var(--dialog-gap);
+  }
+  .dialog-header {
+    grid-area: header;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .dialog-close {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin: -0.375rem -0.375rem -0.375rem 0;
+    border-radius: 0.5rem;
+  }
+  .dialog-title {
+    grid-area: title;
+    margin: 1rem 0 0.75rem;
+    font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2.25rem);
+    font-weight: 700;
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+  .dialog-description {
+    --color-background-light: rgb(255 255 255 / 10%);
+    grid-area: description;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(255 255 255 / 30%) transparent;
+    border-radius: 0.25rem;
+  }
+  .dialog-description :global(.site-prose) {
+    padding-right: 1rem;
+    font-size: 0.9375rem;
+  }
+  /* the text fades out at an edge it goes on behind */
+  @supports (animation-timeline: scroll()) {
+    .dialog-description {
+      --fade-size: 2.5rem;
+      scroll-padding-block: var(--fade-size);
+      mask:
+        linear-gradient(#000, #000) no-clip subtract,
+        linear-gradient(to bottom, #000, transparent) 0 0 / 100% var(--fade-top) no-repeat no-clip,
+        linear-gradient(to bottom, transparent, #000) 0 100% / 100% var(--fade-bottom) no-repeat no-clip;
+      animation:
+        dialog-fade-top linear both,
+        dialog-fade-bottom linear both;
+      animation-timeline: scroll(self block);
+      animation-range:
+        0 var(--fade-size),
+        calc(100% - var(--fade-size)) 100%;
+    }
+  }
+  @property --fade-top {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+  }
+  @property --fade-bottom {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+  }
+  @keyframes dialog-fade-top {
+    to {
+      --fade-top: var(--fade-size);
+    }
+  }
+  @keyframes dialog-fade-bottom {
+    from {
+      --fade-bottom: var(--fade-size);
+    }
+  }
+  .dialog-description :global(.site-prose > :last-child) {
+    margin-bottom: 0;
+  }
+
+  .dialog-actions {
+    grid-area: actions;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid rgb(255 255 255 / 14%);
+  }
+  .dialog-action {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid rgb(255 255 255 / 35%);
+    border-radius: 0.5rem;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+  .dialog-action:hover {
+    border-color: #fff;
+    background-color: rgb(255 255 255 / 10%);
+  }
+  .dialog-action-primary {
+    border-color: #e5e500;
+    background-color: #e5e500;
+    color: #14171c;
+  }
+  .dialog-action-primary:hover {
+    border-color: #ffff5c;
+    background-color: #ffff5c;
+  }
+  .dialog-repository {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    padding: 0.25rem;
+    font-size: 0.8125rem;
+    color: rgb(203 206 214);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .dialog-repository:hover {
     color: #fff;
-    box-shadow: 0 0 2px 3px rgba(0 0 0 / 20%);
-    text-shadow: none;
+  }
+  .dialog-close:hover {
+    background-color: rgb(255 255 255 / 12%);
+  }
+  .show-source-dialog :is(a, button, section):focus-visible {
+    outline: 2px solid #e5e500;
+    outline-offset: 2px;
+  }
+
+  /* the arrow says it where the two buttons share a phone's width */
+  @media (width < 30rem) {
+    .dialog-action-verb {
+      display: none;
+    }
+    .dialog-action {
+      padding-inline: 0.5rem;
+      font-size: 0.875rem;
+      white-space: nowrap;
+    }
+  }
+
+  /* the actions move beside the description */
+  @media (width >= 56rem) {
+    .show-source-dialog {
+      --rainbow-frame-max-height: calc(100dvh - 6rem);
+      width: min(68rem, 100% - 6rem);
+    }
+    .dialog-layout {
+      --dialog-gap: 2rem;
+      grid-template:
+        'header header' auto
+        'title title' auto
+        'description actions' minmax(0, 1fr) / minmax(0, 1fr) 16rem;
+      column-gap: 2rem;
+    }
+    .dialog-description :global(.site-prose) {
+      font-size: 1rem;
+    }
+    .dialog-actions {
+      grid-template-columns: 1fr;
+      align-content: start;
+      margin: 0;
+      padding: 0 0 0 2rem;
+      border-top: 0;
+      border-left: 1px solid rgb(255 255 255 / 14%);
+    }
+    .dialog-action {
+      justify-content: flex-start;
+      min-height: 3rem;
+      padding-inline: 1rem;
+    }
+    /* "opens elsewhere" sits at the end of the row */
+    .dialog-action :global(span:last-child:not(:first-child)[aria-hidden]) {
+      margin-left: auto;
+    }
+    .dialog-repository {
+      justify-content: flex-start;
+      padding-inline: 1rem;
+    }
   }
 
   /* fades out when "Explore LookBook" leaves the demo */
@@ -270,6 +447,8 @@ const githubUrl = `https://github.com/spearwolf/twopoint5d/blob/main/apps/lookbo
       rgba(0, 2, 102, 0.66) 100%
     );
     backdrop-filter: blur(2px);
+    overflow: hidden;
+    overscroll-behavior: contain;
   }
 
   .interactive-action:focus-visible {
@@ -278,10 +457,12 @@ const githubUrl = `https://github.com/spearwolf/twopoint5d/blob/main/apps/lookbo
 </style>
 
 <script>
+  import './rainbow-frame/RainbowFrame';
+
   // the dialog is written by the markup of this component
   const dialog = document.querySelector<HTMLDialogElement>('dialog.show-source-dialog')!;
   // the dialog carries its close button in the markup of this component
-  const closeButton = dialog.querySelector('button')!;
+  const closeButton = dialog.querySelector('button.dialog-close')!;
   const showButtons = document.querySelectorAll('button.open-show-source-dialog-action');
 
   for (const showButton of showButtons) {

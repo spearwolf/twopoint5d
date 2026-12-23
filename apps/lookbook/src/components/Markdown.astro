@@ -1,0 +1,15 @@
+---
+import {marked} from 'marked';
+import '../styles/prose.css';
+
+export interface Props {
+  source: string;
+}
+
+const {source} = Astro.props;
+---
+
+<!-- rendered as the page is built, in the prose of the guides -->
+<div class="site-prose">
+  <Fragment set:html={marked.parse(source)} />
+</div>
