@@ -139,11 +139,6 @@ html:has(.page) {
   scroll-margin-top: 1.5rem;
 }
 
-.page .site-prose h2 code {
-  background: none;
-  color: inherit;
-}
-
 .page .site-prose h3 {
   margin: 3.25rem 0 0.9rem;
   font-weight: 900;
@@ -179,6 +174,7 @@ html:has(.page) {
   font-size: 0.88em;
 }
 
+.page .site-prose h2 > code,
 .page .site-prose a:hover code {
   background: none;
   color: inherit;
