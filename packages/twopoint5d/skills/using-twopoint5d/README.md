@@ -12,7 +12,7 @@ the references load when a task needs them.
 | file | contents |
 | --- | --- |
 | `SKILL.md` | what the library is, where its depth lives, the table "before you write this yourself, check …", the core combinations, five pitfalls, a first sprite |
-| `references/recipes.md` | per kind of build — map, scroller, strategy game, shooter, adventure, demo effect, website visual — and for many copies of 3D models of one's own, the features to combine in order, with code |
+| `references/recipes.md` | per kind of build — map, scroller, strategy game, shooter, adventure, demo effect, website visual —, for a forest, a meadow or a field of rocks and for many copies of 3D models of one's own, the features to combine in order, with code |
 | `references/assets.md` | per kind of art — image, grid sheet, Aseprite, TexturePacker, layered art, eight-direction renders, glTF, bitmap font — the reader, the features, the questions to ask |
 | `references/pitfalls.md` | ownership and `dispose()`, refused input, the peer range of `three`, `three/webgpu`, GPU contexts, pixel art, unreleased features, rendering surprises |
 

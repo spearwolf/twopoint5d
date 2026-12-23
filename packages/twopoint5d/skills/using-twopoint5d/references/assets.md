@@ -175,19 +175,25 @@ A 3D model in glTF or GLB format.
   ([features on models of your own](https://twopoint5d.dev/docs/sprites/#features-on-models-of-your-own-featuremeshes));
   drawn thousands of times far off, through `bakeImpostor()`
   ([impostors](https://twopoint5d.dev/docs/sprites/#impostors-a-3d-object-as-a-sprite)) — near models and far
-  impostors share their position, yaw and scale.
+  impostors share their position, yaw and scale. A node of GPU instances (`EXT_mesh_gpu_instancing`) or a
+  group of linked duplicates goes whole into `ImpostorField#plantFrom()`
+  ([a wood out of Blender](https://twopoint5d.dev/docs/sprites/#a-wood-out-of-blender-plantfrom)).
 - **Taken by:** [looking through a camera](https://twopoint5d.dev/atlas/stages/camera-projection/),
   [the camera rig](https://twopoint5d.dev/atlas/camera/camera-rig/) (a move to the next viewpoint),
   [camera tracks](https://twopoint5d.dev/atlas/camera/camera-track/) (a camera animated in Blender,
   scrubbed by a scroll), [feature meshes](https://twopoint5d.dev/atlas/sprites/feature-meshes/) (trees,
   rocks, crates: one model many times, swaying, fading, flashing, dissolving with the sprite features),
   [impostors](https://twopoint5d.dev/atlas/sprites/impostors/) (a tree, a rock: one object as thousands of
-  sprites).
+  sprites), [impostor fields](https://twopoint5d.dev/atlas/sprites/impostor-field/) (a forest of a few
+  species: near the camera as the model, far off as its impostor).
 - **Ask:** which of its cameras are the viewpoints, which animations move a camera, and the aspect
   they were authored for. For an impostor: which node is the object, whether its origin lies at its
   foot, and how close the camera comes — nearer than 6 of its radii it is the place of the mesh. For
   `FeatureMeshes`: the same node and foot, how many copies at most (`capacity` is fixed), and whether
   the model is skinned or has morph targets — both are refused, every copy would stand in the base pose.
+  For a forest: whether it is laid out in the file or to be scattered, how large a tree is in units of the
+  scene, and whether copies lean — a field draws upright ones, and `straighten` says what becomes of the
+  others.
 
 ## Bitmap font
 

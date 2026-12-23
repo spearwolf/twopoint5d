@@ -1,7 +1,7 @@
 # Recipes: what to combine for a build
 
-One section per build of the catalog (`catalog/kinds.yaml`, "I build …" in `CAPABILITIES.md`), and a
-last one for models of your own, which any build may draw. Each lists the entries to combine **in the
+One section per build of the catalog (`catalog/kinds.yaml`, "I build …" in `CAPABILITIES.md`), and two
+last ones any build may draw on: the scenery of a wide ground, and models of your own. Each lists the entries to combine **in the
 order they are set up**, with their atlas pages, and the code of one guide section that shows the core
 of it. The code is taken from the guides and compiles against the version this skill ships with.
 
@@ -347,7 +347,7 @@ A strategy or simulation game on a tilted map.
 9. [Stage masks](https://twopoint5d.dev/atlas/masks-and-post-process/stage-masks/) — a fog of war over the level.
 10. [The camera rig](https://twopoint5d.dev/atlas/camera/camera-rig/) and [flights across a transition](https://twopoint5d.dev/atlas/camera/camera-flight/).
 11. [Drawing on demand](https://twopoint5d.dev/atlas/display/drawing-on-demand/) — no draw while the scene stands still.
-12. [Impostors](https://twopoint5d.dev/atlas/sprites/impostors/) — forests and rocks out of one 3D object, under a camera that tilts.
+12. [Impostor fields](https://twopoint5d.dev/atlas/sprites/impostor-field/) with a [Scatter](https://twopoint5d.dev/atlas/sprites/scatter/) — forests and rocks out of your own models, under a camera that tilts and zooms in; [impostors](https://twopoint5d.dev/atlas/sprites/impostors/) alone where it never comes near. The recipe "A forest, a meadow, a field of rocks" below.
 
 Guide: [picking](https://twopoint5d.dev/docs/sprites/#picking-which-sprite-is-under-the-pointer), [a fog of war](https://twopoint5d.dev/docs/stages/#a-fog-of-war-over-a-level).
 
@@ -556,6 +556,7 @@ A visual or an interactive effect on a web page.
 3. [The stage renderer](https://twopoint5d.dev/atlas/stages/stage-renderer/) and [a frame loop of your own](https://twopoint5d.dev/atlas/stages/stage-renderer-host/) — when the page already runs a loop: a `FramePacer` beside the renderer you draw.
 4. [Adaptive resolution](https://twopoint5d.dev/atlas/display/adaptive-resolution/) — beside drawing on demand it judges only the frames that drew.
 5. [Looking through a camera](https://twopoint5d.dev/atlas/stages/camera-projection/), [camera tracks](https://twopoint5d.dev/atlas/camera/camera-track/) (a page that scrolls through a scene), [the camera rig](https://twopoint5d.dev/atlas/camera/camera-rig/), [flights across a transition](https://twopoint5d.dev/atlas/camera/camera-flight/).
+6. A landscape behind the page — [impostor fields](https://twopoint5d.dev/atlas/sprites/impostor-field/), [sprite fields](https://twopoint5d.dev/atlas/sprites/sprite-field/), [natural scattering](https://twopoint5d.dev/atlas/sprites/scatter/): the recipe "A forest, a meadow, a field of rocks" below.
 
 - A `StageRenderer` handed the display draws every frame and asks no pacer: put the stages under a director with `drawing: 'on-demand'`, or draw the renderer from a frame handler with a `FramePacer`.
 - What the director cannot see — a mesh moved outside a frame step, a model of your own loader — calls `director.frames.invalidate()`; the step that writes the uniform `time` answers `'steady'`.
@@ -582,6 +583,178 @@ document.querySelector('#next-room')!.addEventListener('click', () => {
 await display.start();
 
 export {director, display, stage};
+```
+
+## A forest, a meadow, a field of rocks
+
+Standing scenery over a wide ground: thousands of trees out of a `.glb`, the grass under them, their
+shadows, the wind — planted once, or square by square around a camera that travels without an end.
+
+1. [Natural scattering](https://twopoint5d.dev/atlas/sprites/scatter/) — where everything stands. One `Scatter` for the trees, a second that follows it for the undergrowth; `placesWithin()` answers a rectangle, the same every time.
+2. [Impostor fields](https://twopoint5d.dev/atlas/sprites/impostor-field/) — your own models: near the camera as the model, far off as an [impostor](https://twopoint5d.dev/atlas/sprites/impostors/) baked at load, one handle either way. `addSpecies()` and `plant()` per species; a wood laid out in Blender as GPU instances comes in with `plantFrom()`, without a `Scatter`.
+3. [Sprite fields](https://twopoint5d.dev/atlas/sprites/sprite-field/) — your pictures: grass, flowers, bushes, lanterns as billboards in chunks of the ground.
+4. [Ground shadows](https://twopoint5d.dev/atlas/sprites/ground-shadow-map/) — the forest on the ground (`shadeAt()`) and on the grass (`groundShade()`). For the ground alone, `shadow: true` on the field is enough; never both, or the ground darkens twice.
+5. [Waves](https://twopoint5d.dev/atlas/sprite-features/waves/) and [wind](https://twopoint5d.dev/atlas/sprite-features/wind/) — `weight: 'height'` for models, `'top'` for pictures, one strength for both layers. [Light patches](https://twopoint5d.dev/atlas/sprite-features/light-patches/) drift cloud shadow over all of it.
+6. [Dissolve](https://twopoint5d.dev/atlas/sprite-features/dissolve/) or [glitch](https://twopoint5d.dev/atlas/sprite-features/glitch/) — a tree that comes or goes, near or far. `dissolveScale` counts per unit of the model and per quad of the impostor, so set it per `form`, as below, or the grain jumps at the hand-over.
+7. [Endless fields](https://twopoint5d.dev/atlas/sprites/field-squares/) — a camera without a border: `FieldSquares` under a `Map2D` plants the squares around it and frees those behind, a `PlantingBudget` keeping each frame within its milliseconds. Same scatters, same fields; `plant()` goes, and the shadow map takes `endless: true`.
+
+- `update()` once per frame, before the render: maps and budget first, then the fields, then the `GroundShadowMap`, which reads what the fields report.
+- The foot of a model lies at `(0, 0, 0)` of its root. The fields draw upright objects on the XZ plane; `yaw` is the only turn.
+- `nearLimit` is how many objects are models at a time, over all species; the rest are impostors, however near.
+- Units, bullets and everything that moves each frame: [FeatureSprites](https://twopoint5d.dev/atlas/sprites/feature-sprites/) or [feature meshes](https://twopoint5d.dev/atlas/sprites/feature-meshes/).
+
+Guide: [natural scattering](https://twopoint5d.dev/docs/sprites/#natural-scattering-scatter), [fields of your own models](https://twopoint5d.dev/docs/sprites/#fields-of-your-own-models-impostorfield), [a wood out of Blender](https://twopoint5d.dev/docs/sprites/#a-wood-out-of-blender-plantfrom), [sprite fields](https://twopoint5d.dev/docs/sprites/#fields-standing-sprites-in-chunks-spritefield), [ground shadows](https://twopoint5d.dev/docs/sprites/#shadows-on-the-ground-groundshadowmap), [endless fields](https://twopoint5d.dev/docs/sprites/#endless-fields-fieldsquares).
+
+```ts check
+import {
+  AxisBillboardPlacement,
+  bakeImpostor,
+  defineSprite,
+  Dissolve,
+  groundShade,
+  GroundShadowMap,
+  ImpostorField,
+  InstancePosition,
+  lightOf,
+  QuadBase,
+  QuadSize,
+  Scatter,
+  SpriteField,
+  TextureColor,
+  TextureFactory,
+  wave,
+  windAt,
+} from '@spearwolf/twopoint5d';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {mix, mul, positionWorld} from 'three/tsl';
+import {
+  Color,
+  DirectionalLight,
+  HemisphereLight,
+  Mesh,
+  MeshStandardNodeMaterial,
+  PerspectiveCamera,
+  PlaneGeometry,
+  Raycaster,
+  Scene,
+  Vector2,
+  WebGPURenderer,
+} from 'three/webgpu';
+
+const renderer = new WebGPURenderer({canvas: document.querySelector('canvas')!, antialias: true});
+await renderer.init();
+const scene = new Scene();
+scene.background = new Color('#cfe0e8');
+scene.add(new HemisphereLight('#fff6e0', '#4a5a3a', 1.5));
+const sun = new DirectionalLight('#ffe2b0', 2.5);
+sun.position.set(-40, 100, -30);
+scene.add(sun);
+const camera = new PerspectiveCamera(50, 16 / 9, 0.5, 1500);
+
+// 1. the places: oaks and firs in groves with clearings, the grass thick where they leave light
+const trees = new Scatter({
+  seed: 7,
+  density: {scale: 180, clearings: 0.3},
+  groves: {size: 60, mix: 8, species: {oak: 3, fir: 2}},
+  spacing: [3, 9],
+  scale: {range: [0.7, 1.3], byAge: true},
+});
+const tufts = new Scatter({
+  seed: 12,
+  density: {scale: 15, octaves: 2},
+  spacing: [0.8, 1.6],
+  under: {scatter: trees, shade: 0.9},
+  avoid: {scatter: trees, radius: 0.8}, // no tuft in a trunk
+  species: {grass: 1},
+  scale: {range: [0.7, 1.3]},
+});
+
+// 2. the forest: each tree a model near the camera and an impostor far off, one handle either way
+const forest = new ImpostorField({
+  features: [wave({weight: 'height', axis: 'wind'}), Dissolve],
+  chunkSize: 100,
+  nearLimit: 150,
+});
+scene.add(forest);
+forest.bindUniform('impostorSun', lightOf(sun)); // the impostors take the sun that lights the models
+const models = await new GLTFLoader().loadAsync('/assets/forest.glb');
+const standing = trees.placesWithin(-300, -300, 300, 300); // some 3 500 trees
+for (const name of ['oak', 'fir']) {
+  const model = models.scene.getObjectByName(name)!; // its foot at the origin
+  const sheet = await bakeImpostor(renderer, model);
+  const species = forest.addSpecies(name, {sheet, parts: model});
+  species.setUniform('waveHeight', 9); // the height of the model, where the sway is full
+  // one grain of the dissolve for both forms: per unit of the model, per quad of the impostor
+  species.setUniform('dissolveScale', 1, {form: 'model'});
+  species.setUniform('dissolveScale', 2 * sheet.radius, {form: 'sprite'});
+  forest.plant(name, standing.filter((place) => place.species === name));
+}
+
+// 3. the shadows of the forest, for the ground and for the grass
+const shadows = new GroundShadowMap({nearHalf: 16, middleHalf: 192, farHalf: 1024});
+shadows.setSun(sun.position); // towards the sun
+shadows.add(forest);
+const ground = new MeshStandardNodeMaterial({color: '#7d8a4e'});
+ground.colorNode = mix(ground.color, new Color('#2a3a22'), mul(shadows.shadeAt(positionWorld.xz), 0.5));
+scene.add(new Mesh(new PlaneGeometry(2000, 2000).rotateX(-Math.PI / 2), ground));
+
+// 4. the meadow around the middle: pictures in chunks of the ground
+const Tuft = defineSprite({
+  base: QuadBase,
+  features: [
+    InstancePosition,
+    AxisBillboardPlacement,
+    QuadSize,
+    TextureColor,
+    wave({weight: 'top', axis: 'wind'}),
+    groundShade(shadows),
+  ],
+});
+const meadow = new SpriteField(Tuft, {
+  chunkSize: 25,
+  extent: 2, // how far a tuft reaches out of its foot, its sway included
+  baseArgs: [0.5, 0.5, 0, 0.5], // the foot on the ground
+  textures: {colorMap: await new TextureFactory(renderer, ['linear', 'mipmaps', 'srgb']).loadAsync('/assets/tuft.png')},
+  alphaTest: 0.5,
+});
+scene.add(meadow);
+const grass = tufts.placesWithin(-100, -100, 100, 100); // some 8 000 tufts
+meadow.plant(grass, (tuft, _place, i) => tuft.setSize(0.8 * grass[i]!.scale, grass[i]!.scale));
+
+// 5. the wind: one strength for both layers, each with an amplitude of its own
+const {frequency, speed} = windAt(0.4);
+forest.setUniform('waveFrequency', frequency);
+forest.setUniform('waveSpeed', speed);
+meadow.setUniform('waveFrequency', frequency);
+meadow.setUniform('waveSpeed', speed);
+
+// 6. a click dissolves the tree under the pointer, model or impostor
+const raycaster = new Raycaster();
+renderer.domElement.addEventListener('pointerdown', (event) => {
+  const {left, top, width, height} = renderer.domElement.getBoundingClientRect();
+  const pointer = new Vector2(((event.clientX - left) / width) * 2 - 1, -((event.clientY - top) / height) * 2 + 1);
+  raycaster.setFromCamera(pointer, camera);
+  const hit = forest.pick(raycaster.ray);
+  if (hit) hit.handle.dissolve = 0.6;
+});
+
+renderer.setAnimationLoop((now) => {
+  const angle = now * 0.00005;
+  camera.position.set(Math.sin(angle) * 80, 6, Math.cos(angle) * 80);
+  camera.lookAt(0, 4, 0);
+
+  // a gust swells the sway; frequency and speed stay, or the waves would jump
+  const gust = 0.5 + 0.5 * Math.sin(now / 5000);
+  forest.setUniform('waveAmplitude', windAt(gust, {amplitude: [0.2, 1.4]}).amplitude);
+  meadow.setUniform('waveAmplitude', windAt(gust, {amplitude: [0.08, 0.5]}).amplitude);
+  forest.setUniform('time', now / 1000);
+  meadow.setUniform('time', now / 1000);
+
+  forest.update(camera, renderer); // the pick of the near trees, the hand-over, the uploads
+  meadow.update();
+  shadows.update(camera, renderer); // after the fields it reads
+  renderer.render(scene, camera);
+});
 ```
 
 ## Your own 3D models with the sprite features

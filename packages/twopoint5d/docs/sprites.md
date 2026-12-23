@@ -3949,6 +3949,10 @@ console.log(`${handles.length} oaks planted`);
   count, which is what a node of several materials becomes — each mesh a part of the model, the copies
   read off the first; or an `Object3D` whose children are `Mesh`es of one geometry and one material,
   linked duplicates without the extension — each child a copy. Any other object is refused.
+- **A normal map on GPU instances** comes in upside down where the mesh carries no tangents: the
+  `GLTFLoader` of three r187 flips `normalScale.y` for the mesh and once more for the `InstancedMesh` it
+  makes of it. Write `material.normalScale.y *= -1` once per material after the load, before
+  `plantFrom()` bakes it.
 - **The places.** The matrix of each copy — its instance matrix after the world matrix of the object —
   is brought into the space of the field, through every parent of the object and the field itself, and
   taken apart into a position, a `yaw` and one `scale`, the mean of the three axis scales.

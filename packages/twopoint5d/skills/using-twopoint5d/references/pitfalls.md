@@ -139,5 +139,13 @@ guides name, assume the installed version lacks — check its exports before cal
   that describe the sheet, and nothing reports it: set the sun with `setUniform()` or `bindUniform()`
   once the sprites are built
   ([impostors](https://twopoint5d.dev/docs/sprites/#impostors-a-3d-object-as-a-sprite)).
+- **A field with holes at the edge of the view.** The `extent` of a `SpriteField` is smaller than its
+  sprites reach out of their foot, so three.js culls a chunk that still shows. It covers the largest
+  sprite, its sway and what a pass draws of it, the length of a shadow
+  ([sprite fields](https://twopoint5d.dev/docs/sprites/#fields-standing-sprites-in-chunks-spritefield)).
+- **A relief turned inside out on GPU instances.** The `GLTFLoader` of three r187 flips `normalScale.y`
+  twice on the meshes of `EXT_mesh_gpu_instancing` that carry no tangents: write
+  `material.normalScale.y *= -1` once per material after the load, before `plantFrom()` bakes it
+  ([a wood out of Blender](https://twopoint5d.dev/docs/sprites/#a-wood-out-of-blender-plantfrom)).
 - **A new effect object per transition.** Each builds a shader on its first use; make the effects
   once and reuse them ([stage pitfalls](https://twopoint5d.dev/docs/stages/#pitfalls)).
