@@ -78,7 +78,8 @@
       "{workspaceRoot}/scripts/catalog/readCatalog.mjs",
       "{workspaceRoot}/scripts/catalog/markdown.mjs",
       "{workspaceRoot}/scripts/shared/guideFiles.mjs",
-      "{workspaceRoot}/scripts/shared/markdownFences.mjs"
+      "{workspaceRoot}/scripts/shared/markdownFences.mjs",
+      "{workspaceRoot}/scripts/shared/markdownLinks.mjs"
     ],
     "vitestDefaults": [
       "{projectRoot}/vite.config.js",
