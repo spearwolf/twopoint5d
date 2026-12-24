@@ -10,13 +10,13 @@ packages:
 catalog:
   '@spearwolf/eventize': ^6.3.0
   '@spearwolf/signalize': ^1.0.0
-  '@types/node': ^24.19.4
+  '@types/node': ^24.19.5
   '@types/three': ~0.187.0
   '@vitest/coverage-v8': ^5.1.2
-  playwright: ^1.65.2
-  rimraf: ^6.1.4
+  playwright: ^1.66.1
+  rimraf: ^6.1.6
   three: ~0.187.0
-  typescript: ^7.0.2
+  typescript: ^7.1.2
   vitest: ^5.1.2
   yaml: ^2.9.1
 
@@ -54,6 +54,11 @@ overrides:
   # ESM only, and both load it as ESM. Drop this entry once svgo and its css-select ask for
   # css-what >=8.1.0.
   'css-what@<8.1.0': ^8.1.0
+  # GHSA-67qx-9g9r-35qr, GHSA-42h4-gpjh-8xhf (high) and four moderate ones: svgo 4 (astro) asks for
+  # css-select ^6, whose domutils ^3 has no fix, the fix is domutils 4.1.0. css-select 7 asks for
+  # domutils ^4 and what fits it, and svgo calls its selectAll(), selectOne() and is() alone, with an
+  # adapter of its own. Drop this entry once svgo asks for css-select >=7.
+  'svgo>css-select': ^7.0.0
 
 # Advisories that no update and no override can answer. pnpm audit leaves them out, and with it
 # the audit step of CI and the audit filter of the deploy (docs/architecture.md §5). Each entry
@@ -75,3 +80,9 @@ auditConfig:
     # lookbook builds to a static site, so no request reaches unstorage. Drop this entry once
     # picomatch publishes a fix and an update or an override lifts both paths to it.
     - GHSA-fc5q-39xc-vjpf
+    # koa: no release fixes it — the advisory names no patched version, and 3.3.1, just past its
+    # range, reads the Host header as 3.3.0 does. koa runs in @web/dev-server-core alone, the local
+    # server of the browser tests: it reads neither host nor hostname, takes no more than the path
+    # and the session id from the URL of a request, and redirects nowhere. Drop this entry once koa
+    # publishes a fix that @web/dev-server-core takes.
+    - GHSA-hmmp-q352-cg4j

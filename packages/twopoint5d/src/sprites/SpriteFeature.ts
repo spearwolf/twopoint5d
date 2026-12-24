@@ -132,10 +132,7 @@ export interface SpriteTextureDeclaration {
 
 /** The start value of a uniform: a finite number is a `float`, 2 to 4 finite numbers a `vec2` to `vec4`. */
 export type SpriteUniformValue =
-  | number
-  | readonly [number, number]
-  | readonly [number, number, number]
-  | readonly [number, number, number, number];
+  number | readonly [number, number] | readonly [number, number, number] | readonly [number, number, number, number];
 
 /**
  * A uniform declared with options. `shared: true` lets several features declare the same name: the
