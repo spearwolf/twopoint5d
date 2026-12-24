@@ -41,11 +41,63 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- upgrade the `three` peer dependency to `~0.188.0` and `@types/three` to `~0.188.0` (**BREAKING**). See the Migration Guide
+- `AdaptiveResolution` measures the GPU time of a frame with the `GPUTimer` of three.js, in the place of `trackTimestamp` and `resolveTimestampsAsync()`, which three.js 0.188 has removed: `gpu-time` runs on every renderer whose device has timestamp queries, built with an option or not, covers the listeners of `OnDisplayRenderFrame` from the first to the last — a draw outside of them is not measured — and costs nothing while the controller holds still, is disabled or disposed. `Display` no longer hands `trackTimestamp: true` to the renderer it builds, and `trackTimestamp: false` beside `adaptiveResolution` no longer selects `frame-pacing` (**BREAKING**). See the Migration Guide
 - `SpriteKindShape#base`, what `checkKind` of a feature is shown, may be `undefined`: it is, for a mesh kind from `defineMeshKind()`, whose base is the geometry of each part; a `checkKind` of one's own that reads the base guards it
 
 ### Fixed
 
 - the recipe `glowing` in "A layer with a look of its own" of `docs/stages.md` answers the alpha of the stage or, where the glow is brighter, the brightest channel of the glow up to 1, `max(pass.a, min(max(glow.r, max(glow.g, glow.b)), 1))`: with the alpha of the stage alone, the output turned the halo to black where the stage draws nothing (see "A layer with a look of its own" in `docs/stages.md`)
+
+### Migration Guide
+
+#### The `three` peer dependency range
+
+**Before**
+
+```json
+{
+  "dependencies": {
+    "three": "~0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "~0.187.0"
+  }
+}
+```
+
+**After**
+
+```json
+{
+  "dependencies": {
+    "three": "~0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "~0.188.0"
+  }
+}
+```
+
+three.js 0.188 lights the materials of its own differently: `AmbientLight` and `HemisphereLight` reflect on a `MeshStandardMaterial`, and its ambient occlusion is weaker on bright surfaces. Sprites are not lit by them; models drawn by `FeatureMeshes`, `ImpostorField` or three.js itself may look brighter. See the [migration guide of three.js](https://github.com/mrdoob/three.js/wiki/Migration-Guide#187--188).
+
+#### `trackTimestamp` is gone
+
+**Before**
+
+```ts
+const renderer = new WebGPURenderer({canvas, trackTimestamp: true});
+const adaptive = new AdaptiveResolution(new Display(renderer));
+```
+
+**After**
+
+```ts
+const renderer = new WebGPURenderer({canvas});
+const adaptive = new AdaptiveResolution(new Display(renderer));
+```
+
+Leave `trackTimestamp` out of the options of `Display` as well. A controller that is to read the GPU time needs the draws of the frame in listeners of `OnDisplayRenderFrame`. GPU times of your own come from `new GPUTimer(renderer)` of `three/webgpu`, with `begin()` before the draws and `await end()` after them.
 
 ## [0.28.0] - 2026-12-11
 

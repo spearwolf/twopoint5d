@@ -121,7 +121,7 @@ function makeRenderer({
         if (!(node as Mesh).isMesh) return;
         const mesh = node as Mesh;
         meshes.push(mesh);
-        // three 0.187 does so for every mesh it sorts, which is its default
+        // three 0.188 does so for every mesh it sorts, which is its default
         if (mesh.geometry.boundingSphere === null) mesh.geometry.computeBoundingSphere();
       });
       const {autoClear, autoClearColor, autoClearDepth, autoClearStencil} = renderer;

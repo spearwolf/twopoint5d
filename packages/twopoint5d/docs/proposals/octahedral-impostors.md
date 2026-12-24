@@ -510,7 +510,7 @@ One render call, not 144:
 4. Read the surface texture back, which holds coverage and depth, and work out the cuts (§4.3), which go
    into a `DataTexture`. The rows come from the top under WebGPU and from the bottom under WebGL 2.
 
-The copy is not a detour. three 0.187 makes the mipmaps of a multisampled target under WebGL 2
+The copy is not a detour. three 0.188 makes the mipmaps of a multisampled target under WebGL 2
 before it resolves the samples (`WebGLBackend.finishRender()`), so every level above 0 stays empty.
 The copy also frees the multisampled buffers, the larger part of the memory of the bake.
 
@@ -993,7 +993,7 @@ How the page builds it, through the public API alone:
   without those of the shadow maps, the area the strips cover on the screen — for each sprite in view the
   area of its strip, from the row of the cut in use and its height on the screen (folded below 16 px),
   times the share of its square on the screen; a sprite whose middle lies behind the camera is left out —,
-  and the median GPU time of the last 30 frames from `trackTimestamp`, or "GPU time not reported". At the
+  and the median GPU time of the last 30 frames from a `GPUTimer`, or "GPU time not reported". At the
   start, 1440 × 900, the strips cover 0.71 screens, the rectangles 1.07 and the squares 1.58:
   0.45 and 0.68 of the square, as §2.3 measured.
 - **The sheet view.** Each sheet is drawn once after the bake into a picture of 384² and read back into a

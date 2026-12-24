@@ -23,7 +23,7 @@ const [sheet] = TexturePackerJson.parse({
 
 /** The values of the table, three `vec4` per frame. */
 const valuesOf = (table: AtlasFrameTable): number[][] =>
-  table.node.array.map((value) => (value as {toArray(): number[]}).toArray());
+  table.node.array!.map((value) => (value as {toArray(): number[]}).toArray());
 
 /** The three `vec4` the table holds for the frame at `index`. */
 const frameValuesOf = (table: AtlasFrameTable, index: number): number[][] => valuesOf(table).slice(index * 3, index * 3 + 3);
@@ -127,7 +127,7 @@ describe('AtlasFrameTable', () => {
   test('update() reads the frames again into the values it holds', () => {
     const coords = new TextureCoords(new TextureCoords(0, 0, 8, 4), 2, 0, 4, 2);
     const table = new AtlasFrameTable([coords]);
-    const before = table.node.array.slice();
+    const before = table.node.array!.slice();
 
     coords.flipDiagonal().flipHorizontal();
     table.update();
@@ -135,7 +135,7 @@ describe('AtlasFrameTable', () => {
     expect(frameValuesOf(table, 0)).toEqual([coords.getTexCoords(), [4, 2, 1, 0], [0, 0, 0, 0]]);
     // the same objects: three uploads the array it was built with
     expect(table.node.array).toHaveLength(3);
-    table.node.array.forEach((value, i) => expect(value).toBe(before[i]));
+    table.node.array!.forEach((value, i) => expect(value).toBe(before[i]));
   });
 
   test('the node is an array of vec4', () => {

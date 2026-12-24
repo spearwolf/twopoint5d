@@ -50,7 +50,7 @@ export interface PickPointer {
 }
 
 // the fields of a material that decide which fragments a sprite draws, copied to its pick material;
-// judged against the fields of a NodeMaterial of three 0.187.0, which SpritePicker.spec.ts holds
+// judged against the fields of a NodeMaterial of three 0.188.0, which SpritePicker.spec.ts holds
 /** @internal */
 export const DRAWN_FRAGMENTS = [
   'side',
@@ -79,7 +79,7 @@ const WHERE = 'SpritePicker#pick()';
 
 // three's projection for a reversed depth buffer is the plain one with its depth row turned over:
 // z' = w - z from the 0 … 1 of WebGPU, z' = (w - z) / 2 from the -1 … 1 of WebGL — the near plane
-// at 1, the far plane at 0 (three 0.187.0, Matrix4#makePerspective() and #makeOrthographic())
+// at 1, the far plane at 0 (three 0.188.0, Matrix4#makePerspective() and #makeOrthographic())
 // biome-ignore format: the matrix row by row
 const REVERSE_DEPTH_WEBGPU = new Matrix4().set(
   1, 0, 0, 0,
@@ -157,7 +157,7 @@ function isShown(object: Object3D): boolean {
   return true;
 }
 
-// what three takes from the ancestors of a mesh as it projects the scene (three 0.187.0,
+// what three takes from the ancestors of a mesh as it projects the scene (three 0.188.0,
 // StandardDrawingPipeline#project()): every group the camera sees sets the group order of what
 // lies below it, the nearest one last, and every enabled ClippingGroup among them adds its
 // planes, root first. Fills `clipping` and answers the group order
@@ -542,7 +542,7 @@ export class SpritePicker {
     const {renderer} = this;
     // a float target holds every whole number up to 2^24 exactly, which is MAX_SPRITES_PER_MESH, and
     // reads back under both backends. Under WebGL 2 an integer target reads back only as RGBA with
-    // 32-bit components (readPixels); three 0.187.0 passes the format of the texture on
+    // 32-bit components (readPixels); three 0.188.0 passes the format of the texture on
     const target = (this.#target ??= new RenderTarget(1, 1, {type: FloatType, depthBuffer: true}));
 
     const renderTarget = renderer.getRenderTarget();

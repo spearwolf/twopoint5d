@@ -133,7 +133,7 @@ describe('sprites — picking', function () {
       assert.exists(renderer, 'the renderer of the display with a reversed depth buffer');
       reversedPicker = new SpritePicker(renderer);
       if (reversed.isWebGPUBackend) {
-        // WebGL 2 falls back to a plain depth buffer without EXT_clip_control (three 0.187.0, WebGLBackend.js)
+        // WebGL 2 falls back to a plain depth buffer without EXT_clip_control (three 0.188.0, WebGLBackend.js)
         expect(renderer.reversedDepthBuffer, 'WebGPU takes a reversed depth buffer').to.be.true;
       }
       const {sprites, all} = makeSprites(FlatKind, [

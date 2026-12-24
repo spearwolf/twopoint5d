@@ -145,8 +145,8 @@ const trimShift = (position: Node<'vec3'>, uv: Node<'vec2'>, trim: Node<'vec4'>)
  * the `opacity` of the material, or its `opacityNode`, as three weighs the alpha of the color —,
  * to be blended as the material blends its color: an MRT that gives `emissive` the blending of the
  * material (as `createEmissiveBloom()` does) weighs it by the coverage on a transparent material and
- * lets an opaque one overwrite. The material hands that MRT to a build only while the renderer has an MRT set: without one
- * three.js would draw the `mrtNode` of a material in place of its color. During such a build it
+ * lets an opaque one overwrite. The material hands that MRT to a build only while the renderer has
+ * an MRT set: without one nothing reads the emission. During such a build it
  * joins an `mrtNode` of the caller and wins on `emissive`; a build without an MRT gets the caller's
  * `mrtNode` alone, as for a kind that emits nothing. `mrtNode` itself stays as the caller set it.
  */

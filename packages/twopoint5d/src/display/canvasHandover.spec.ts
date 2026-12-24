@@ -139,7 +139,7 @@ describe('canvasHandover', () => {
   });
 
   describe('a WebGL context that renderer.dispose() leaves alive', () => {
-    // as three 0.187.0 does for a canvas handed to its renderer: dispose() leaves the context be
+    // as three 0.188.0 does for a canvas handed to its renderer: dispose() leaves the context be
     const makeKeepingRenderer = () => {
       const canvas = makeCanvas();
       const state = {lost: false};

@@ -122,7 +122,8 @@ export function deriveMeshMaterial(
     const setupPosition = material.setupPosition;
     material.setupPosition = (builder: NodeBuilder): Node => {
       const position = setupPosition.call(material, builder);
-      const {geometry} = builder;
+      // null for a build without an object, a compute; a material is built for one
+      const geometry = builder.geometry!;
       if (geometry.hasAttribute('normal')) normalLocal.assign(turnModelNormal(normalLocal, features, placementAttribute));
       if (geometry.hasAttribute('tangent')) tangentLocal.assign(turnModelNormal(tangentLocal, features, placementAttribute));
       return position;

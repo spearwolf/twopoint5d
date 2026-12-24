@@ -5,8 +5,8 @@ import {CALLS, GPU_MS, makeAdaptiveResolutionRound, noMeasurement} from '../test
 import {measureSettledBytes} from '../testing/measureSettledBytes.js';
 import type {DisplayEventProps} from './types.js';
 
-// The listener of OnDisplayRenderFrame the controller subscribes, caught as it subscribes: a round
-// calls it directly, because emit() builds an array for the arguments of every event. The mock
+// The listeners of OnDisplayRenderFrame the controller subscribes, caught as it subscribes: a round
+// calls them directly, because emit() builds an array for the arguments of every event. The mock
 // lives in a file of its own so that it touches no other measurement
 const frameListeners = vi.hoisted(() => [] as ((props: DisplayEventProps) => void)[]);
 vi.mock('@spearwolf/eventize', async (importOriginal) => {

@@ -64,7 +64,7 @@ export const surfaceTexel = (normal: Node<'vec3'>, z: Node<'float'>, coverage: N
   vec4(mul(vec3(add(mul(normal.xy, 0.5), 0.5), add(div(z, PICTURE_SHARE), 0.5)), coverage), coverage);
 
 // Both outputs are premultiplied, also for a material that is not: what lies in front covers what lies
-// behind by its alpha, in the colour and in the surface alike. `CustomBlending`, as three 0.187 reads the
+// behind by its alpha, in the colour and in the surface alike. `CustomBlending`, as three 0.188 reads the
 // flag for premultiplied alpha of its other modes from a field `BlendMode` does not have
 const OVER = Object.assign(new BlendMode(CustomBlending), {blendSrc: OneFactor});
 
@@ -230,7 +230,7 @@ function fillSheet(renderer: WebGPURenderer, scene: Scene, views: number, sheet:
     .filter((geometry) => geometry.boundingSphere === null);
   try {
     drawPictures(renderer, scene, views, working);
-    // The copy makes the mipmaps. The working target cannot have them: under WebGL 2 three 0.187 makes the
+    // The copy makes the mipmaps. The working target cannot have them: under WebGL 2 three 0.188 makes the
     // mipmaps of a multisampled target before it resolves the samples, so every level above 0 stays empty
     renderer.initRenderTarget(sheet);
     working.textures.forEach((texture, k) => {

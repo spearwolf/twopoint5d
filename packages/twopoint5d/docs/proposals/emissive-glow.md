@@ -13,9 +13,9 @@ Where the build left the first draft:
    the material graph, so a map cannot be optional within `Emissive` (§3.1).
 2. **A material hands its emission to three only while the renderer has an MRT** — an override of
    `setup(builder)` in `FeatureSpritesMaterial`. Without an MRT the `mrtNode` of the caller passes
-   unchanged; under one the emission is merged into it. three 0.187 answers a material's `mrtNode`
-   alone as the output in a target without MRT, and naming `output` in it did not mend a plain render
-   target (§4.2).
+   unchanged; under one the emission is merged into it. Up to 0.187 three answered a material's
+   `mrtNode` alone as the output in a target without MRT, and naming `output` in it did not mend a
+   plain render target (§4.2); 0.188 keeps the color there, and nothing reads the emission.
 3. **The renaming of uniforms in the copy of a pass wraps the emission slots too** — `emissionSource`
    and `emission` read the renamed uniforms with the color of the context (§4.3).
 4. **The emission is written straight, `vec4(emission, color.a × opacity)`, and the output `emissive`
@@ -287,8 +287,8 @@ builds the program anew.
 ### 4.2 The MRT of the pass, and the default of every other material
 
 three.js merges the MRT of the pass with the `mrtNode` of each material it draws: the pass names
-every output and its default, a material overrides what it names (three 0.187,
-`src/materials/nodes/NodeMaterial.js`, the block `// MRT`, `mrt.merge(materialMRT)`). The emissive
+every output and its default, a material overrides what it names (three 0.188,
+`src/materials/nodes/NodeMaterial.js`, the block `// MRT`, `mrtNode.merge(materialMRT)`). The emissive
 bloom sets on its pass
 
 ```
@@ -304,7 +304,7 @@ whatever the order of their draws under the depth test).
 three.js draws an output of an MRT other than `output` without blending unless the MRT names a
 blend mode for it (`MRTNode#getBlendMode()`), so a fragment would overwrite the emission behind it
 whatever its coverage. The emissive bloom gives `emissive` the blending of the material
-(`new BlendMode(MaterialBlending)`), which both backends of three 0.187 resolve per attachment as
+(`new BlendMode(MaterialBlending)`), which both backends of three 0.188 resolve per attachment as
 they resolve `output` (`WebGPUPipelineUtils`, `WebGLState#setMRTBlending()`): the emission blends as
 the color of each material does, on both backends alike. An opaque material overwrites — under
 WebGL 2 three.js switches blending off for it, under WebGPU the material has no blend state —, the

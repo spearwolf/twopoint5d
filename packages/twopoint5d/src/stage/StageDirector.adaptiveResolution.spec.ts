@@ -16,7 +16,7 @@ const SETTLE = 30;
  * Every frame comes from the frame loop, 16.7 ms apart, and carries the display and its renderer.
  */
 function makeDisplay(resolutionScale: number) {
-  const renderer = {backend: {trackTimestamp: false, hasTimestamp: false}};
+  const renderer = {backend: {hasTimestamp: false}};
   const frameLoop = {frameNo: 0, longestRafInterval: 0};
   let frameNo = 0;
   const display = eventize({

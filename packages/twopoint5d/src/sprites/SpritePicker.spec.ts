@@ -213,7 +213,7 @@ const expectCloseTo = (actual: Matrix4, expected: Matrix4) => {
   actual.elements.forEach((value, i) => expect(value, `element ${i}`).toBeCloseTo(expected.elements[i]!, 12));
 };
 
-// the fields of a NodeMaterial of three 0.187.0 without its flags (is…) and its internals (_…):
+// the fields of a NodeMaterial of three 0.188.0 without its flags (is…) and its internals (_…):
 // DRAWN_FRAGMENTS is judged against them. A field three adds or renames fails here — judge it there
 const MATERIAL_FIELDS = [
   'allowOverride',
@@ -250,6 +250,7 @@ const MATERIAL_FIELDS = [
   'forceSinglePass',
   'fragmentNode',
   'geometryNode',
+  'lightMapNode',
   'lights',
   'lightsNode',
   'maskNode',

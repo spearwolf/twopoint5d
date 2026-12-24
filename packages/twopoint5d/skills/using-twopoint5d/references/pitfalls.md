@@ -143,7 +143,7 @@ guides name, assume the installed version lacks — check its exports before cal
   sprites reach out of their foot, so three.js culls a chunk that still shows. It has to cover the largest
   sprite, its sway and what a pass draws of it, the length of a shadow
   ([sprite fields](https://twopoint5d.dev/docs/sprites/#fields-standing-sprites-in-chunks-spritefield)).
-- **A relief turned inside out on GPU instances.** The `GLTFLoader` of three r187 flips `normalScale.y`
+- **A relief turned inside out on GPU instances.** The `GLTFLoader` of three r188 flips `normalScale.y`
   twice on the meshes of `EXT_mesh_gpu_instancing` that carry no tangents: write
   `material.normalScale.y *= -1` once per material after the load, before `plantFrom()` bakes it
   ([a wood out of Blender](https://twopoint5d.dev/docs/sprites/#a-wood-out-of-blender-plantfrom)).

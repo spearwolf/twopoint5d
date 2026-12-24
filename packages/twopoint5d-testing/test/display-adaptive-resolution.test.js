@@ -49,11 +49,13 @@ describe('Display — adaptiveResolution on a real renderer', function () {
     // every measurement the controller asks the renderer for
     const renderer = display.renderer;
     assert.exists(renderer, 'the renderer of the new display');
-    const resolveTimestampsAsync = renderer.resolveTimestampsAsync.bind(renderer);
+    // what the GPUTimer of three begins a measurement with, off its typings
+    const backend = /** @type {{beginTimer(): object | null}} */ (/** @type {unknown} */ (renderer.backend));
+    const beginTimer = backend.beginTimer.bind(backend);
     let measurements = 0;
-    renderer.resolveTimestampsAsync = (type) => {
+    backend.beginTimer = () => {
       measurements += 1;
-      return resolveTimestampsAsync(type);
+      return beginTimer();
     };
 
     const drawn = drawScene(display);
@@ -100,7 +102,7 @@ describe('Display — adaptiveResolution on a real renderer', function () {
     expect(display.resolutionScale, 'the scale of the display').to.equal(adaptive.scale);
   });
 
-  it('goes over to the pace of the frames once the scene stops drawing, although three answers the time it measured last', async () => {
+  it('goes over to the pace of the frames once the scene stops drawing', async () => {
     host = makeContainer({width: 320, height: 200});
     display = new Display(host, {adaptiveResolution: true});
     const adaptive = display.adaptiveResolution;

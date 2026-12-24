@@ -117,7 +117,7 @@ collected the mesh (§5):
   graph, the frame, the uv stages, the color source and every color stage are the sprite's own: the
   alpha that reaches the alpha test is the sprite's alpha, `Fade`, `Tint` and all.
 - **Then the id.** three's `outputNode` takes the place of the fragment's output after the color
-  node, the opacity and the alpha test have run (`NodeMaterial#setup()`, three 0.187.0): a fragment
+  node, the opacity and the alpha test have run (`NodeMaterial#setup()`, three 0.188.0): a fragment
   the alpha test drops is dropped here too, and what survives writes
   `vec4(instanceIndex + 1, meshNumber, 0, 1)`. Nothing after it — no color stage, no
   `ColorOrder.Pass` stage, no fog, no premultiplied alpha — can change the id. `instanceIndex`
@@ -194,7 +194,7 @@ A camera of the picker's own (a three `Camera`) draws one pixel:
   getter and sets it inside `render()`. Under a reversed depth buffer and a camera without reversed
   depth, the picker turns the projection over itself — three's reversed projection is the plain one
   with its depth row turned, `z' = w − z` from the 0 … 1 of WebGPU and `z' = (w − z)/2` from the
-  −1 … 1 of WebGL (three 0.187.0, `Matrix4#makePerspective()` and `#makeOrthographic()`); a camera
+  −1 … 1 of WebGL (three 0.188.0, `Matrix4#makePerspective()` and `#makeOrthographic()`); a camera
   three has drawn with is reversed already and taken as it is. The picker's camera takes the
   `coordinateSystem` of the renderer; under a reversed depth buffer the renderer marks it reversed
   and calls its `updateProjectionMatrix()`, which does nothing — the projection is the one handed
@@ -209,7 +209,7 @@ A `RenderTarget` of 1 × 1, `FloatType`, RGBA, with a depth buffer, built at the
 not integer**: a float holds every whole number up to 2²⁴ exactly — sixteen million sprites per mesh
 and as many meshes in a list; a mesh of more sprites is refused before the draw (§5), since two of
 its slots would read back as one — and is read back as `Float32Array` under both backends
-(`EXT_color_buffer_float`, which three's WebGL 2 backend enables). three 0.187.0 reads an integer
+(`EXT_color_buffer_float`, which three's WebGL 2 backend enables). three 0.188.0 reads an integer
 target back under both backends as well, under WebGL 2 as RGBA with 32-bit components alone:
 `WebGLTextureUtils#copyTextureToBuffer()` hands the format and the type of the texture on to
 `readPixels()`, and WebGL 2 guarantees an unsigned integer target no other combination. Such a

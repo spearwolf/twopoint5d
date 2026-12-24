@@ -1,6 +1,6 @@
 import type {WebGPURenderer} from 'three/webgpu';
 
-// The animation loop three runs on a renderer of its own. three 0.187.0 starts it with the first
+// The animation loop three runs on a renderer of its own. three 0.188.0 starts it with the first
 // render(), compute() or setAnimationLoop() with a callback, and each of these calls starts it
 // again after somebody has stopped it; it ticks on every animation frame of the page until
 // renderer.dispose(), and setAnimationLoop(null) only takes the callback out of it. three stops

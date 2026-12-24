@@ -3954,7 +3954,7 @@ console.log(`${handles.length} oaks planted`);
   read off the first; or an `Object3D` whose children are `Mesh`es of one geometry and one material,
   linked duplicates without the extension — each child a copy. Any other object is refused.
 - **A normal map on GPU instances** comes in upside down where the mesh carries no tangents: the
-  `GLTFLoader` of three r187 flips `normalScale.y` for the mesh and once more for the `InstancedMesh` it
+  `GLTFLoader` of three r188 flips `normalScale.y` for the mesh and once more for the `InstancedMesh` it
   makes of it. Write `material.normalScale.y *= -1` once per material after the load, before
   `plantFrom()` bakes it.
 - **The places.** The matrix of each copy — its instance matrix after the world matrix of the object —
