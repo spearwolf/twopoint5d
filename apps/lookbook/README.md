@@ -146,7 +146,9 @@ together.
    `shortDescription` (the text of the card), `description` (Markdown, the dialog of the
    demo page, and the card when there is no `shortDescription`), `order` (the position
    among the cards, ascending, 0 when missing) and `tags` are optional, per the `IDemo`
-   interface in the same file. The JSON names no image: the card shows
+   interface in the same file. The text over a poster never scrolls, since that would hold up the
+   wheel of the page: `Card.astro` shows the lines and the rows of tags that have room, those of the
+   tag filter first, and counts the rest (`+7`). The JSON names no image: the card shows
    `public/images/demo-preview/<name>.webp`. The dialog of a demo page links to the page's own source
    on GitHub; `DemoNavBar.astro` builds that link from the route, so the JSON carries
    none. A tag that starts with a capital letter names an export of

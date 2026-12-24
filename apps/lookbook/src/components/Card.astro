@@ -17,6 +17,9 @@ export interface Props {
 const {id, href, title, body, image, tags, filterTags} = Astro.props;
 
 const previewImage = demoPreviewImageUrl(image);
+
+// a poster shows as many tags as it has room for: those that lead somewhere come first
+const sortedTags = [...(tags ?? [])].sort((a, b) => Number(!!filterTags?.has(b)) - Number(!!filterTags?.has(a)));
 ---
 
 <li class="link-card invisible" data-demo-id={id}>
@@ -25,10 +28,10 @@ const previewImage = demoPreviewImageUrl(image);
     <h2 class="tight">{title}</h2>
   </a>
   <div class="card-text">
-    <Fragment set:html={marked.parse(body)} />
-    {tags && tags.length > 0 && (
+    <div class="card-body" set:html={marked.parse(body)} />
+    {sortedTags.length > 0 && (
       <ul class="tags">
-        {tags.map((tag) => (
+        {sortedTags.map((tag) => (
           <li>
             {filterTags?.has(tag) ? (
               <button
@@ -47,6 +50,7 @@ const previewImage = demoPreviewImageUrl(image);
             )}
           </li>
         ))}
+        <li class="more-tags" hidden />
       </ul>
     )}
   </div>
@@ -54,6 +58,7 @@ const previewImage = demoPreviewImageUrl(image);
 
 <script>
   import {EVENT_SHOW_DEMOS, EVENT_TOGGLE_TAG} from './constants.js';
+  import {countFittingTags} from './countFittingTags';
   import {getShowDemosConfig} from './LookBookApi';
   import type {LookBookShowDemosEvent} from './types';
 
@@ -104,6 +109,71 @@ const previewImage = demoPreviewImageUrl(image);
 
     // Make the card visible after JS is loaded and visibility is set
     $el.classList.remove('invisible');
+  });
+
+  /**
+   * Cuts the text of the cards to what their posters have room for: whole lines, then whole rows of tags and
+   * the number of those left out, or no tags at all. The text must not scroll instead, or it holds up the wheel of the page.
+   * All cards are written, then read, then written, so that the page is laid out once and not once per card.
+   */
+  function fitCardTexts($cards: Element[]) {
+    const cards = $cards.map(($card) => {
+      const $text = $card.querySelector<HTMLElement>('.card-text')!;
+      const $body = $text.querySelector<HTMLElement>('.card-body')!;
+      const $tags = Array.from($text.querySelectorAll<HTMLElement>('.tags > li:not(.more-tags)'));
+      const $more = $text.querySelector<HTMLElement>('.more-tags');
+      $body.style.removeProperty('--lines');
+      for (const $tag of $tags) $tag.hidden = false;
+      if ($more) {
+        $more.parentElement!.hidden = false;
+        $more.textContent = `+${$tags.length}`;
+        $more.hidden = false;
+      }
+      return {$text, $body, $tags, $more};
+    });
+
+    const fits = cards.map(({$text, $body, $tags, $more}) => {
+      const style = getComputedStyle($text);
+      // the offsets are whole pixels: what they round up, at most 2px, goes into the padding
+      const bottom = $text.clientHeight - parseFloat(style.paddingBottom) + 2;
+      const lines = Math.max(1, Math.floor((bottom - $body.offsetTop) / parseFloat(style.lineHeight)));
+      const $list = $more?.parentElement;
+      const count = $list
+        ? countFittingTags(
+            $tags.map(({offsetTop, offsetLeft, offsetWidth, offsetHeight}) => ({
+              top: offsetTop,
+              right: offsetLeft + offsetWidth,
+              bottom: offsetTop + offsetHeight,
+            })),
+            {
+              bottom,
+              right: $list.offsetLeft + $list.offsetWidth,
+              counterWidth: $more.offsetWidth + parseFloat(getComputedStyle($list).columnGap),
+            },
+          )
+        : 0;
+      // without room for a single row there is none for the counter either
+      const hasRow = $tags.length > 0 && $tags[0]!.offsetTop + $tags[0]!.offsetHeight <= bottom;
+      return {lines, count, hasRow};
+    });
+
+    cards.forEach(({$body, $tags, $more}, i) => {
+      const {lines, count, hasRow} = fits[i]!;
+      $body.style.setProperty('--lines', String(lines));
+      if (!$more) return;
+      $more.parentElement!.hidden = !hasRow;
+      const $left = $tags.slice(count);
+      for (const $tag of $left) $tag.hidden = true;
+      $more.hidden = $left.length === 0;
+      $more.textContent = `+${$left.length}`;
+      $more.title = $left.map(($tag) => $tag.textContent!.trim()).join(', ');
+    });
+  }
+
+  // a card the filter brings back changes its size as well. The fonts first: they decide what fits
+  const cardSizes = new ResizeObserver((entries) => fitCardTexts(entries.map(({target}) => target)));
+  document.fonts.ready.then(() => {
+    document.querySelectorAll('.link-card').forEach(($card) => cardSizes.observe($card));
   });
 </script>
 
@@ -176,6 +246,15 @@ const previewImage = demoPreviewImageUrl(image);
     margin-top: 0.8rem;
   }
 
+  .more-tags {
+    padding: 0.25rem 0;
+    border: 2px solid transparent;
+    font-family: var(--face-mono);
+    font-weight: 500;
+    font-size: 0.72rem;
+    line-height: 1;
+  }
+
   .tag {
     display: block;
     padding: 0.25rem 0.4rem;
@@ -231,9 +310,8 @@ const previewImage = demoPreviewImageUrl(image);
       z-index: 1;
       max-height: 78%;
       padding: 1rem 1.1rem 1.1rem;
-      overflow-y: auto;
-      overscroll-behavior: contain;
-      scrollbar-width: thin;
+      /* no scroll container, which would hold up the wheel of the page; the script cuts what has no room */
+      overflow: clip;
       background: var(--ink);
       font-size: 0.88rem;
       opacity: 0;
@@ -242,6 +320,13 @@ const previewImage = demoPreviewImageUrl(image);
       transition:
         opacity 90ms,
         transform 140ms steps(4);
+    }
+
+    .card-body {
+      display: -webkit-box;
+      overflow: clip;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: var(--lines, none);
     }
 
     .link-card:is(:hover, :focus-within) .card-text {

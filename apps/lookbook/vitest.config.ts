@@ -22,6 +22,7 @@ export default defineConfig({
       // the modules a spec holds, named one by one: a glob over src/demos would count the shader code
       // of every scene, which no spec reaches, and pull the thresholds down with it
       include: [
+        'src/components/countFittingTags.ts',
         'src/demos/utils/atlasFrame.ts',
         'src/demos/utils/checkJson.ts',
         'src/demos/utils/demoInit.ts',
