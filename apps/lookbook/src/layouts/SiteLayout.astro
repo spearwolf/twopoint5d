@@ -4,6 +4,7 @@
 // it, `aside` the contents beside the text from lg on. A page with a Markdown twin (site/markdownTwin.ts)
 // names it in its head and stamps the way there onto its poster.
 import EdgeNav from '~components/site/EdgeNav.astro';
+import SiteFooter from '~components/site/SiteFooter.astro';
 import {makeUrl} from '~demos/utils/makeUrl';
 import '../styles/global.css';
 import '../styles/prose.css';
@@ -55,5 +56,6 @@ const hasAside = Astro.slots.has('aside');
         <slot />
       </main>
     </div>
+    <SiteFooter />
   </body>
 </html>

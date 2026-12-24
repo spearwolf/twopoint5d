@@ -119,12 +119,6 @@
   box-shadow: 0 0 0 var(--slab-shadow, var(--ink));
 }
 
-/* the pages below keep clear of the register */
-.edge-room {
-  padding-right: var(--edge-right);
-  padding-bottom: var(--edge-bottom);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .slab {
     transition: none;

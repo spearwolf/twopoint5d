@@ -1,4 +1,5 @@
 ---
+import SiteFooter from '~components/site/SiteFooter.astro';
 import {makeUrl} from '~demos/utils/makeUrl';
 import '../styles/global.css';
 import '../styles/view-transitions.css';
@@ -28,6 +29,7 @@ const {title} = Astro.props;
   </head>
   <body class="antialiased">
     <slot />
+    <SiteFooter />
   </body>
 </html>
 

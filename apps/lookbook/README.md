@@ -52,7 +52,8 @@ demo and runs the demo live on a click, one at a time.
   share `map2d/`
 - `components/` — the lookbook UI: the card grid, the tag cloud, search, and
   `TexturePreview`, the texture preview of the demo pages
-- `components/site/` — the pieces of the skin (`EdgeNav`, `PixelEdge`, `CopyBlock`), the cards and badges of the atlas
+- `components/site/` — the pieces of the skin (`EdgeNav`, `PixelEdge`, `CopyBlock`, and `SiteFooter`, which the three
+  layouts put below every page but the demos), the cards and badges of the atlas
 - `content.config.ts` — the two collections read from `packages/twopoint5d/`
 - `site/` — the link mapping and the helpers of the two sections
 - `layouts/`

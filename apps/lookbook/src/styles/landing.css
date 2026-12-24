@@ -55,7 +55,6 @@ ul {
   /* Safari 15 has no clip */
   overflow-x: hidden;
   overflow-x: clip;
-  padding-bottom: var(--edge-bottom);
 }
 
 .wall > section {
@@ -866,30 +865,6 @@ ul {
   color: var(--red);
   font-weight: inherit;
   font-size: 1.3em;
-}
-
-/* ---- the footer ------------------------------------------------------------------------------------------ */
-
-.footer {
-  position: relative;
-  z-index: 3;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem 3rem;
-  padding: 1.5rem calc(var(--edge-right) + var(--gutter)) 2.5rem var(--gutter);
-  background: var(--ink);
-  color: var(--paper);
-  font-size: 0.85rem;
-}
-
-.footer a {
-  margin-right: 1.25rem;
-}
-
-.footer a:hover {
-  color: var(--acid);
 }
 
 /* ---- the horde (horde.ts) ------------------------------------------------------------------------------- */

@@ -1,0 +1,105 @@
+---
+// The footer of every page but the demos: who made this, how to install it, where it lives and under
+// which license. It is the last thing on the page and keeps the room for the register along the bottom
+// of a phone (EdgeNav.astro). A line of the page's own goes into the slot.
+import {makeUrl} from '~demos/utils/makeUrl';
+import spearwolf from '../../images/spearwolf-logo-white.svg?url';
+import GitHubInvertocatIcon from '../icons/GitHubInvertocatIcon.astro';
+import NpmIcon from '../icons/NpmIcon.astro';
+import CopyBlock from './CopyBlock.astro';
+
+const repositoryUrl = 'https://github.com/spearwolf/twopoint5d';
+---
+
+<footer class="site-footer mono">
+  <p class="footer-credit">
+    code, art &amp; website by
+    <a class="footer-logo" href="https://www.spearwolf.de">
+      <img src={spearwolf} alt="spearwolf" width="289" height="88" loading="lazy" />
+    </a>
+  </p>
+  <div class="footer-install">
+    <CopyBlock text="npm i @spearwolf/twopoint5d" />
+  </div>
+  <div class="footer-facts">
+    <div class="footer-links">
+      <a class="footer-icon" href={repositoryUrl} aria-label="twopoint5d on GitHub"><GitHubInvertocatIcon /></a>
+      <a class="footer-icon" href="https://www.npmjs.com/package/@spearwolf/twopoint5d" aria-label="twopoint5d on npm"
+        ><NpmIcon /></a
+      >
+      <a href={makeUrl('llms.txt')}>llms.txt</a>
+    </div>
+    <p>open source, <a href={`${repositoryUrl}/blob/main/LICENSE`}>Apache License 2.0</a></p>
+    <slot />
+  </div>
+</footer>
+
+<style>
+  .site-footer {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2.5rem 3rem;
+    padding: 2.5rem calc(var(--edge-right) + var(--gutter)) calc(var(--edge-bottom) + 2.5rem) var(--gutter);
+    background: var(--ink);
+    color: var(--paper);
+    font-size: 0.85rem;
+    line-height: 1.45;
+  }
+
+  .footer-logo {
+    display: block;
+    width: fit-content;
+    margin: 0.2rem 0 0 -0.5rem;
+    padding: 0.4rem 0.5rem;
+  }
+
+  .footer-logo:hover {
+    background: var(--violet);
+  }
+
+  .footer-logo img {
+    display: block;
+    width: 9rem;
+    height: auto;
+  }
+
+  /* the text of the block flush with the logo, and room for its button, which hangs over the corner */
+  .footer-install {
+    margin: 0 0.75rem 0 -1.2rem;
+  }
+
+  .footer-facts {
+    display: grid;
+    gap: 0.9rem;
+  }
+
+  .footer-links {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+  }
+
+  .footer-icon {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+
+  .site-footer a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+  }
+
+  .site-footer a:hover {
+    color: var(--acid);
+  }
+
+  .site-footer a:focus-visible {
+    outline: 4px solid var(--cyan);
+    outline-offset: 3px;
+  }
+</style>

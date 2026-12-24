@@ -1,0 +1,9 @@
+---
+import Icon from '../../images/npm-mark.svg?raw';
+
+const {class: classes} = Astro.props;
+---
+
+<div class={classes}>
+  <Fragment set:html={Icon} />
+</div>

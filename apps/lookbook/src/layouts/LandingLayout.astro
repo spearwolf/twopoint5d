@@ -4,6 +4,7 @@
 // page. It loads none of the global styles the other pages share.
 import '@fontsource/bangers/latin-400.css';
 import EdgeNav from '~components/site/EdgeNav.astro';
+import SiteFooter from '~components/site/SiteFooter.astro';
 import {makeUrl} from '~demos/utils/makeUrl';
 import '../styles/landing.css';
 import '../styles/view-transitions.css';
@@ -31,5 +32,6 @@ const {title, description} = Astro.props;
   <body>
     <EdgeNav />
     <slot />
+    <SiteFooter><p>this page is rendered with twopoint5d.</p></SiteFooter>
   </body>
 </html>
