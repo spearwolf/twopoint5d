@@ -631,14 +631,17 @@ perhaps drawn in part — and marked for upload like any change — the whole te
 `ImageBitmap` and a canvas of no size are refused by `add()` — with or without a size — and by
 `redraw()`, before anything is cleared. An image element that has loaded without a natural size, an
 SVG without `width` and `height`, is drawn at the size `add()` is given and by `redraw()` at the
-size of the frame; `add()` without a size refuses it. One that failed to load has no natural size
-either: `add()` refuses it without a size and takes no cell for it, `drawImage()` throws for it with
-one, and `redraw()` leaves the frame cleared. **`remove(name)`** clears the frame and lets go of its
-name and its cell. The frame keeps its id, and `atlas.get(id)` still answers it — its coords show
-the cell, cleared until another frame is packed into it, and that frame afterwards —, but it leaves
-the random draws of the atlas (`randomFrame()` and its siblings) and a table of every frame
-(`frameTable(atlas)`, `atlasFrameTable(atlas)`), and the message of a full atlas counts only the
-frames it holds. **`clear()`** starts over with a new `atlas`, frame ids from 0.
+size of the frame; `add()` without a size refuses it. Write both into the file where you can:
+browsers make a natural size up for such an SVG (150 × 150, 300 × 150), which `add()` then takes,
+and Firefox 162 squeezes one that has a `viewBox` of any other ratio than 2:1. One that failed to
+load has no natural size either: `add()` refuses it without a size and takes no cell for it,
+`drawImage()` throws for it with one, and `redraw()` leaves the frame cleared. **`remove(name)`**
+clears the frame and lets go of its name and its cell. The frame keeps its id, and `atlas.get(id)`
+still answers it — its coords show the cell, cleared until another frame is packed into it, and that
+frame afterwards —, but it leaves the random draws of the atlas (`randomFrame()` and its siblings)
+and a table of every frame (`frameTable(atlas)`, `atlasFrameTable(atlas)`), and the message of a
+full atlas counts only the frames it holds. **`clear()`** starts over with a new `atlas`, frame ids
+from 0.
 
 The atlas draws, clears and extrudes in canvas pixels whatever the caller left on `context` — a
 transform, a `globalAlpha`, a composite operation — and gives that state back afterwards, so the

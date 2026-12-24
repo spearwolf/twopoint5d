@@ -30,10 +30,7 @@ import {collectSpriteDeclarations, isUniformValue, sizeOfUniformValue, VECTOR_TY
 import type {SpriteFeature, SpriteUniformValue} from '../SpriteFeature.js';
 
 export type SpriteUniformNode =
-  | UniformNode<'float', number>
-  | UniformNode<'vec2', Vector2>
-  | UniformNode<'vec3', Vector3>
-  | UniformNode<'vec4', Vector4>;
+  UniformNode<'float', number> | UniformNode<'vec2', Vector2> | UniformNode<'vec3', Vector3> | UniformNode<'vec4', Vector4>;
 
 export interface SpriteResourcesOptions {
   /** The textures to start with, by declared name. They stay the caller's. */

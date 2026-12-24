@@ -76,8 +76,7 @@ export interface Slot {
  * @internal
  */
 export type OrderRef =
-  | {readonly side: 'layer' | 'from' | 'to'; readonly slot: number}
-  | {readonly side: 'mask'; readonly maskStage: number};
+  {readonly side: 'layer' | 'from' | 'to'; readonly slot: number} | {readonly side: 'mask'; readonly maskStage: number};
 
 /**
  * Every stage a director draws as a mask, and that director: a stage is the mask stage of one

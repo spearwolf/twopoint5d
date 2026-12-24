@@ -396,10 +396,12 @@ describe('texture — DynamicAtlas', function () {
   });
 
   it('draws an SVG image without a width and a height at the size add() gives it, and redraws it at the size of the frame', async () => {
+    // 2:1 on purpose: Firefox 162 lays an SVG that has a viewBox alone out in 300 × 150 and stretches that
+    // to the size it is drawn at, so an image of any other ratio comes out squeezed
     const svgImage = async (/** @type {string} */ color) => {
       const img = new Image();
       img.src = `data:image/svg+xml,${encodeURIComponent(
-        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 4"><rect width="4" height="4" fill="${color}"/></svg>`,
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 4"><rect width="8" height="4" fill="${color}"/></svg>`,
       )}`;
       await img.decode();
       return img;
@@ -408,14 +410,14 @@ describe('texture — DynamicAtlas', function () {
     const blue = await svgImage('rgb(0,0,255)');
 
     atlas = new DynamicAtlas({width: 16, height: 16});
-    const frame = atlas.add('icon', red, {width: 4, height: 4});
+    const frame = atlas.add('icon', red, {width: 8, height: 4});
     assert.exists(frame.data, 'the data of the frame');
-    expect(frame.data.frame).to.deep.equal({x: 1, y: 1, w: 4, h: 4});
+    expect(frame.data.frame).to.deep.equal({x: 1, y: 1, w: 8, h: 4});
 
     const pixelsOf = (/** @type {number[]} */ color) => {
       assert.exists(atlas, 'the atlas of the test');
-      const {data} = atlas.context.getImageData(1, 1, 4, 4);
-      for (let i = 0; i < 16; i++) {
+      const {data} = atlas.context.getImageData(1, 1, 8, 4);
+      for (let i = 0; i < 32; i++) {
         expect(Array.from(data.subarray(i * 4, i * 4 + 4)), `pixel ${i}`).to.deep.equal([...color, 255]);
       }
     };
