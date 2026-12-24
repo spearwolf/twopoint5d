@@ -30,6 +30,9 @@ export default defineConfig({
           // not be collected along with them.
           include: ['src/**/*.spec.ts'],
           exclude: [...configDefaults.exclude, allocationSpecs],
+          // the specs that work through thousands of points take 1 to 2 s, and past the default of 5 s
+          // under coverage on a busy CI runner
+          testTimeout: 30_000,
           // pinned to `src/` like the specs, for the same reason: `dist/` must not contribute a copy
           benchmark: {include: ['src/**/*.bench.ts']},
         },

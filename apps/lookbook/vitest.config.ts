@@ -13,6 +13,8 @@ export default defineConfig({
     // the preview generator
     include: ['src/**/*.spec.ts'],
     environment: 'node',
+    // the specs that plant a wood pass the default of 5 s under coverage on a busy CI runner
+    testTimeout: 30_000,
     restoreMocks: true,
     unstubGlobals: true,
     coverage: {
