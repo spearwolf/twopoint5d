@@ -126,6 +126,7 @@ import {description, title} from './_palm-grove.json';
     type BufferGeometry,
     CatmullRomCurve3,
     Color,
+    GPUTimer,
     type Material,
     MathUtils,
     Mesh,
@@ -199,8 +200,7 @@ import {description, title} from './_palm-grove.json';
 
   const preview = deferPreview();
   const canvas = getFullscreenCanvas();
-  // the GPU time of a frame, for the line of numbers, where the device reports it
-  const display = new Display(canvas, {trackTimestamp: true});
+  const display = new Display(canvas);
   const status = document.querySelector<HTMLElement>('[data-status]')!;
   const numbers = document.querySelector<HTMLElement>('[data-numbers]')!;
   const legend = document.querySelector<HTMLElement>('[data-legend]')!;
@@ -555,10 +555,10 @@ import {description, title} from './_palm-grove.json';
       let shadowTriangles = 0;
       let reportedAt = Number.NEGATIVE_INFINITY;
       const gpuTimes: number[] = [];
-      let gpuFrames = 0;
-      let gpuResolving = false;
-      const backend = renderer.backend as {trackTimestamp?: boolean; hasTimestamp?: boolean};
-      const tracksGpuTime = () => backend.trackTimestamp === true && backend.hasTimestamp === true;
+      // the GPU time of a frame, from the shadow maps to the stage; null where the device reports none
+      const gpuTimer = new GPUTimer(renderer);
+
+      on(display, OnDisplayRenderFrame, Priority.Max, () => gpuTimer.begin());
 
       on(display, OnDisplayRenderFrame, Priority.High, ({now, deltaTime}) => {
         if (flight !== undefined) {
@@ -577,24 +577,11 @@ import {description, title} from './_palm-grove.json';
       // after the stage has drawn
       on(display, OnDisplayRenderFrame, Priority.Low, ({now}) => {
         const {drawCalls, triangles} = renderer.info.render;
-        // the queries of the frames passed over while one resolves go into the next, three sums them
-        gpuFrames++;
-        if (tracksGpuTime() && !gpuResolving) {
-          gpuResolving = true;
-          const frames = gpuFrames;
-          gpuFrames = 0;
-          renderer.resolveTimestampsAsync('render').then(
-            (ms) => {
-              gpuResolving = false;
-              if (ms === undefined || !(ms > 0)) return;
-              gpuTimes.push(ms / frames);
-              if (gpuTimes.length > GPU_FRAMES) gpuTimes.shift();
-            },
-            () => {
-              gpuResolving = false;
-            },
-          );
-        }
+        void gpuTimer.end().then((timing) => {
+          if (!timing?.delta) return;
+          gpuTimes.push(timing.delta);
+          if (gpuTimes.length > GPU_FRAMES) gpuTimes.shift();
+        });
         if (now - reportedAt < REPORT_EVERY) return;
         reportedAt = now;
         if (!sheetFigure.hidden) markPalmUnderPointer();

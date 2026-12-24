@@ -2431,21 +2431,29 @@ describe('Display', () => {
      * `frames()` runs frames of the frame loop and lets a measurement come in after each.
      */
     function makeMeasuringDisplay(options?: DisplayParameters) {
-      const made = makeDisplay(options, undefined, {trackTimestamp: true, hasTimestamp: true});
       const gpu = {ms: 15, manual: false, pending: [] as ((ms: number) => void)[]};
-      const resolveTimestampsAsync = vi.fn(
-        (): Promise<number> =>
-          gpu.manual ? new Promise<number>((resolve) => gpu.pending.push(resolve)) : Promise.resolve(gpu.ms),
+      const endTimer = vi.fn(
+        (): Promise<{delta: number}> =>
+          gpu.manual
+            ? new Promise((resolve) => gpu.pending.push((ms) => resolve({delta: ms})))
+            : Promise.resolve({delta: gpu.ms}),
       );
-      Object.assign(made.renderer, {resolveTimestampsAsync});
+      // what the GPUTimer of three calls
+      const made = makeDisplay(options, undefined, {hasTimestamp: true, beginTimer: () => ({}), endTimer});
 
       let now = 1000;
       const frames = async (count: number) => {
         for (let i = 0; i < count; i++) {
           now += FRAME_MS;
-          // a display that draws in every frame
-          made.renderer.info.render.calls += 1;
-          made.frame(now);
+          // a display that draws in every frame, ahead of the listeners of a test
+          const undraw = once(made.display, OnDisplayRenderFrame, Priority.High, () => {
+            made.renderer.info.render.calls += 1;
+          });
+          try {
+            made.frame(now);
+          } finally {
+            undraw();
+          }
           await Promise.resolve();
           await Promise.resolve();
         }
@@ -2453,12 +2461,12 @@ describe('Display', () => {
       // the start and the first frame of a display let the controller settle anew, so the frames
       // until its first measurement are counted, not derived
       const framesUntilMeasured = async () => {
-        const calls = resolveTimestampsAsync.mock.calls.length;
-        for (let i = 0; i < 200 && resolveTimestampsAsync.mock.calls.length === calls; i++) await frames(1);
-        expect(resolveTimestampsAsync.mock.calls.length, 'the controller measures').toBe(calls + 1);
+        const calls = endTimer.mock.calls.length;
+        for (let i = 0; i < 200 && endTimer.mock.calls.length === calls; i++) await frames(1);
+        expect(endTimer.mock.calls.length, 'the controller measures').toBe(calls + 1);
       };
 
-      return {...made, gpu, resolveTimestampsAsync, frames, framesUntilMeasured};
+      return {...made, gpu, endTimer, frames, framesUntilMeasured};
     }
 
     it('lets go of the controller it built with dispose(): a measurement in flight writes nothing, and adaptiveResolution answers undefined', async () => {
@@ -2483,7 +2491,7 @@ describe('Display', () => {
     });
 
     it('a controller disposed on its own takes its listeners off the display and gives the scale back', async () => {
-      const {display, resolveTimestampsAsync, frames} = makeMeasuringDisplay();
+      const {display, endTimer, frames} = makeMeasuringDisplay();
       await display.start();
       const before = getSubscriptionCount(display);
 
@@ -2495,9 +2503,9 @@ describe('Display', () => {
 
       expect(getSubscriptionCount(display)).toBe(before);
       expect(display.resolutionScale).toBe(1);
-      resolveTimestampsAsync.mockClear();
+      endTimer.mockClear();
       await frames(60);
-      expect(resolveTimestampsAsync).not.toHaveBeenCalled();
+      expect(endTimer).not.toHaveBeenCalled();
     });
 
     it('answers a controller built with new AdaptiveResolution(display), and undefined after its dispose()', () => {
@@ -2554,18 +2562,18 @@ describe('Display', () => {
     });
 
     it('lets the frames after a restart of the display pass', async () => {
-      const {display, resolveTimestampsAsync, frames, framesUntilMeasured} = makeMeasuringDisplay({adaptiveResolution: true});
+      const {display, endTimer, frames, framesUntilMeasured} = makeMeasuringDisplay({adaptiveResolution: true});
       await display.start();
       await framesUntilMeasured();
 
       display.stop();
       await display.start();
-      resolveTimestampsAsync.mockClear();
+      endTimer.mockClear();
 
       await frames(30);
-      expect(resolveTimestampsAsync, 'the frames after the restart').not.toHaveBeenCalled();
+      expect(endTimer, 'the frames after the restart').not.toHaveBeenCalled();
       await frames(1);
-      expect(resolveTimestampsAsync).toHaveBeenCalledTimes(1);
+      expect(endTimer).toHaveBeenCalledTimes(1);
     });
   });
 

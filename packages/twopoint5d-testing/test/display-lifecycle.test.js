@@ -161,7 +161,7 @@ describe('Display — lifecycle', function () {
     display.pause = true;
     const pausedAt = info.frame;
 
-    // three 0.187.0 starts its loop from render() and from setAnimationLoop() with a callback
+    // three 0.188.0 starts its loop from render() and from setAnimationLoop() with a callback
     renderer.render(new Scene(), new PerspectiveCamera());
     let called = 0;
     await renderer.setAnimationLoop(() => ++called);

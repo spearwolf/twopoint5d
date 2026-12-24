@@ -513,9 +513,9 @@ export class PickRegistry {
   }
 
   // three keeps the camera of the last aim on the raycaster for Sprite#raycast(), and starts out with
-  // null there itself; @types/three 0.187 types the field without null
+  // null there itself
   #letGoOfCamera(): void {
-    (this.#raycaster as {camera: Camera | null}).camera = null;
+    this.#raycaster.camera = null;
   }
 
   // the nearest of the hit objects of the enabled targets and the occluders under the aimed ray

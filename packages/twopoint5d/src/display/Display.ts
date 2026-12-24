@@ -819,8 +819,6 @@ export class Display {
           // textured quads gain nothing from it; edges of geometry do
           antialias: false,
           powerPreference: 'high-performance',
-          // the GPU time of a frame is what the controller of adaptiveResolution reads first
-          ...(adaptiveResolution ? {trackTimestamp: true} : null),
           ...rendererOptions,
         } as CreateRendererParameters);
       } catch (error) {
@@ -1068,7 +1066,7 @@ export class Display {
    * well. three runs that loop from the first `render()`, `compute()` or `setAnimationLoop()` with
    * a callback on, on every animation frame of the page, and `setAnimationLoop(null)` only takes
    * the callback out of it; so the display stops the loop as it goes into the pause and starts it
-   * again as it runs. three 0.187 offers no public way to do so, and the display reaches the loop
+   * again as it runs. three 0.188 offers no public way to do so, and the display reaches the loop
    * through `renderer._animation`: a renderer without it keeps its loop running through the pause.
    * So does a renderer whose loop still carries a callback when the display would stop it — that
    * of another {@link FrameLoop} on the renderer, say. Before the first start the loop follows

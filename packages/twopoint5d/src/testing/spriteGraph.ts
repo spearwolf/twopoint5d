@@ -17,7 +17,7 @@ export const unwrap = (node: Node | null | undefined): Node => {
 };
 
 /**
- * The OperatorNode behind a TSL operator: three 0.187.0 answers the OperatorNode itself, and a
+ * The OperatorNode behind a TSL operator: three 0.188.0 answers the OperatorNode itself, and a
  * VarNode — that of `toVar()`, say — gives the one it holds as `node`. Throws as `unwrap()` does for
  * no node.
  */

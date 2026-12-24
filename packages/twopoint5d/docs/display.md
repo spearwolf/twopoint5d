@@ -1378,7 +1378,8 @@ controller takes the display over, and a value left out, or `undefined`, is the 
 The controller reads the cost of a frame in one of two ways, see `adaptive.method`:
 
 - **`gpu-time`**: the time the GPU spent on the frame, through the timestamp queries of three —
-  `timestamp-query` under WebGPU, `EXT_disjoint_timer_query_webgl2` under WebGL 2. The GPU may take
+  `timestamp-query` under WebGPU, `EXT_disjoint_timer_query_webgl2` under WebGL 2. A `GPUTimer` of
+  three runs from the first listener of `OnDisplayRenderFrame` to the last. The GPU may take
   80 % of the frame interval, 13.3 ms at 60 frames per second. A window of 12 measured frames is
   judged by its median, which a single spike does not move: above the budget the scale goes down a
   step, above 1.5 times the budget two. It goes up a step where the time of the window, scaled by
@@ -1412,23 +1413,16 @@ when the controller is disabled, or when the display goes over to a `pixelZoom`.
 
 What to know about it:
 
-- A display that builds its renderer asks it for `trackTimestamp: true`, which `gpu-time` needs. A
-  renderer handed to the constructor measures the GPU time where it was built with
-  `trackTimestamp: true`, as in the example below. A renderer built without it, a WebGPU adapter
-  without `timestamp-query` and a WebGL 2 without the timer extension — Android Chrome often hides
-  it — leave `frame-pacing`. A frame without a render call of the renderer has no GPU time: three
-  answers the time it measured last for it. So a renderer that draws nothing or resolves no GPU
-  time for 60 frames in a row — a loading screen that draws nothing — takes the controller over to
-  `frame-pacing`, after it has measured as well, and `gpuTime` answers `undefined`. It goes on
-  asking that renderer for the GPU time, and the first measurement of a frame that drew brings it
-  back to `gpu-time`; both changes let 30 frames settle.
-
-  A renderer the display built with `trackTimestamp: true` measures timestamps for its whole life:
-  while the controller holds still under a `pixelZoom`, after `adaptive.enabled = false` and after
-  `adaptive.dispose()` as well. three offers no way to take that back — the timestamp writes sit
-  on the render pass descriptor three keeps for the canvas. The cost is small. A display that is
-  to draw without them passes `trackTimestamp: false` beside `adaptiveResolution`, and the
-  controller reads the frame pacing then.
+- `gpu-time` needs no option of the renderer, one handed to the constructor included: it runs where
+  the device has timestamp queries. A WebGPU adapter without `timestamp-query` and a WebGL 2 without
+  the timer extension — Android Chrome often hides it — leave `frame-pacing`. A frame without a
+  render call in its listeners has no GPU time, and a draw outside of `OnDisplayRenderFrame` is not
+  measured. So a renderer that draws nothing there or resolves no GPU time for 60 frames in a row —
+  a loading screen that draws nothing — takes the controller over to `frame-pacing`, after it has
+  measured as well, and `gpuTime` answers `undefined`. It goes on measuring that renderer, and the
+  first measurement of a frame that drew brings it back to `gpu-time`; both changes let 30 frames
+  settle. While the controller holds still under a `pixelZoom`, after `adaptive.enabled = false` and
+  after `adaptive.dispose()` the renderer measures nothing.
 - `frame-pacing` cannot tell the GPU from the CPU. A load of the JavaScript takes the scale down as
   well, which helps nothing. Where it holds every frame to the same slower pace, the descent down
   to `minScale` brings the frames no sooner, and the controller goes back as above: the descent,
@@ -1447,7 +1441,8 @@ What to know about it:
   frame as drawn when either drew it; a display without a pacer is judged in every frame.
 - A frame that a display renders while it is not running — paused, or not started yet: a
   `renderFrame()` of your own — has no interval between animation frames: `frame-pacing` judges none
-  of them, `gpu-time` measures it like any other.
+  of them. Nor does `gpu-time` in a pause: three reads its queries back in its animation loop, which
+  stands still then.
 - `adaptive.enabled = false` holds it still and gives the display back the `resolutionScale` it had
   when the controller took over last; `true` takes over again, counting the windows toward the next
   step up from 0 while the pace it found and the waits it doubled stay. It takes over a scale that
@@ -1465,7 +1460,7 @@ The controller works without the option as well, on a display of one's own rende
 import {AdaptiveResolution, Display} from '@spearwolf/twopoint5d';
 import {WebGPURenderer} from 'three/webgpu';
 
-const renderer = new WebGPURenderer({canvas: document.querySelector('canvas')!, trackTimestamp: true});
+const renderer = new WebGPURenderer({canvas: document.querySelector('canvas')!});
 const display = new Display(renderer);
 const adaptive = new AdaptiveResolution(display, {targetFps: 30});
 display.adaptiveResolution; // adaptive: the controller that holds the display

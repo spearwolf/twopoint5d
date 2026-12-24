@@ -171,7 +171,7 @@ function liveContextOf(renderer: WebGPURenderer): {gl: WebGL2RenderingContext; e
   return gl != null && extension != null ? {gl, extension} : undefined;
 }
 
-// three 0.187.0 gives the WebGL context up in WebGLBackend.dispose() only for a canvas the
+// three 0.188.0 gives the WebGL context up in WebGLBackend.dispose() only for a canvas the
 // renderer has built itself. A display hands the renderer it builds a canvas, so the release
 // gives the context up after renderer.dispose() where it is still live — a renderer that has
 // built its own canvas has lost it in its dispose() already. A live context nobody draws to
@@ -399,9 +399,8 @@ export function releaseRenderer(renderer: WebGPURenderer, {init, handBack}: {ini
       () => {
         // a failed init has built nothing that renderer.dispose() would release but the
         // webglcontextlost listener three put on the canvas before it failed, and that listener
-        // goes here. renderer.dispose() itself stays uncalled: three 0.187.0 has it wait on the
-        // rejected init once more, and it would reject with the error the caller has heard
-        // through start() and the error event already
+        // goes here. renderer.dispose() itself stays uncalled: three 0.188.0 has it wait on the
+        // rejected init once more and then releases nothing, that listener included
         dropContextLostListener(renderer);
       },
     )

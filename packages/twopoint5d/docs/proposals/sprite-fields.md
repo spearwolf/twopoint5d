@@ -378,7 +378,7 @@ Where the build of phases A to G left the first draft, each stated now in the se
     reads `frame.impostor.normal` and the place of the fragment: `impostorLight({shade})` hands a shade no place, and a
     lamp needs one. The models take the same function in the `colorNode` of a `MeshBasicNodeMaterial`, the floor, the
     thicket and the hacker as well. That material reads the vertex colour itself and leaves the `vertexColors` flag off:
-    three r187 multiplies by the vertex colour once more for the flag. The page turns `normalScale.y` of the loaded
+    three r188 multiplies by the vertex colour once more for the flag. The page turns `normalScale.y` of the loaded
     materials over: `GLTFLoader` does so for a mesh without tangents, but twice for one with GPU instances, which leaves
     the relief inverted (§9.2).
 87. **What glows in a painting is found by its colour**: the feature `screenGlow()` of the page takes the hot pink of a

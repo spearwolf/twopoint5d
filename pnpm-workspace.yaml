@@ -11,11 +11,11 @@ catalog:
   '@spearwolf/eventize': ^6.3.0
   '@spearwolf/signalize': ^1.0.0
   '@types/node': ^24.19.5
-  '@types/three': ~0.187.0
+  '@types/three': ~0.188.0
   '@vitest/coverage-v8': ^5.1.2
   playwright: ^1.66.1
   rimraf: ^6.1.6
-  three: ~0.187.0
+  three: ~0.188.0
   typescript: ^7.1.2
   vitest: ^5.1.2
   yaml: ^2.9.1

@@ -647,12 +647,12 @@ outstanding release of a `hold()` does nothing, and the link that records what e
      either drew; a pacer that was not asked in this frame counts as no pacer. The record is
      internal; it is not an API.
    - **`frame-pacing` still probes the GPU time.** On a frame drawn after a skip it returns before
-     it judges the pace, but first asks the renderer for a GPU time as on every judged frame: a
+     it judges the pace, but takes the GPU time of the frame as on every judged frame: a
      controller that fell back from `gpu-time` (a renderer that drew nothing or resolved no time
      for a while) comes back to it with the first measurement of a frame that drew, the drawn frame
      of a steady animation included. A frame without a render call of the renderer has no GPU time
-     — three answers the time it measured last for it —, so the controller asks only once the
-     render calls of the renderer have moved since it asked last.
+     — the controller lets go of the measurement of a frame in which the render calls of the
+     renderer have not moved, without a wait for it.
 2. **`maxFps`** throttles the loop, the stride throttles draws. The stride is measured on the gaps
    of the frames the loop emits (§5.3), so under `maxFps: 30` a steady animation draws every
    frame. Held by a spec of phase A already.

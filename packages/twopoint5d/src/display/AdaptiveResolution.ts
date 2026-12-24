@@ -1,4 +1,5 @@
 import {on, once, Priority, type UnsubscribeFunc} from '@spearwolf/eventize';
+import {GPUTimer} from 'three/webgpu';
 import {OnDisplayDispose, OnDisplayRenderFrame, OnDisplayResize, OnDisplayRestart, OnDisplayStart} from '../events.js';
 import {assertPositiveFinite} from '../utils/assertPositiveFinite.js';
 import {isPositiveFinite} from '../utils/isPositiveFinite.js';
@@ -87,9 +88,11 @@ const medianOfWindow = (values: Float64Array): number => {
 
 // what the controller reads off the backend of three to know whether it measures GPU time
 interface TimestampBackend {
-  trackTimestamp?: boolean;
   hasTimestamp?: boolean;
 }
+
+// what a GPUTimer of three answers: null where the backend could not read its queries back
+type GpuTiming = Awaited<ReturnType<GPUTimer['end']>>;
 
 // the controller that holds a display: one at a time, from its constructor to its dispose() or the
 // dispose of the display
@@ -113,11 +116,11 @@ export function adaptiveResolutionOf(display: Display): AdaptiveResolution | und
  * The cost of a frame is read in one of two ways, see {@link AdaptiveResolution.method}:
  *
  * - **`gpu-time`** — the time the GPU spent on the frame, through the timestamp queries of three
- *   (`timestamp-query` under WebGPU, `EXT_disjoint_timer_query_webgl2` under WebGL 2). It needs a
- *   renderer built with `trackTimestamp: true`, which a display that builds its renderer with
- *   `adaptiveResolution` asks for. A renderer built with `trackTimestamp: true` measures
- *   timestamps for its whole life, while the controller holds still, after it is disabled and
- *   after its dispose as well. The GPU may take 80 % of the frame interval; a step up is taken
+ *   (`timestamp-query` under WebGPU, `EXT_disjoint_timer_query_webgl2` under WebGL 2), on every
+ *   renderer whose device has them. A `GPUTimer` runs from the first listener of
+ *   `OnDisplayRenderFrame` to the last, so a draw outside of them is not measured, and one
+ *   measurement at a time is in flight. While the controller holds still, is disabled or disposed,
+ *   the renderer measures nothing. The GPU may take 80 % of the frame interval; a step up is taken
  *   where the time, scaled by the pixels the display would draw at that step, stays below 90 % of
  *   that, three windows in a row. A step up that the next window takes back makes the next one
  *   wait twice as many windows, up to 300.
@@ -137,8 +140,8 @@ export function adaptiveResolutionOf(display: Display): AdaptiveResolution | und
  *   and a window of 30 —, 240 frames at a lower resolution, eight seconds at 30 frames per
  *   second. Once the frames come sooner again, the target counts again.
  *
- * A frame without a render call of the renderer has no GPU time: three answers the time it
- * measured last for it. A renderer that measures timestamps but draws nothing or resolves no GPU
+ * A frame without a render call of the renderer has no GPU time. A renderer that has timestamp
+ * queries but draws nothing in the listeners of the frame or resolves no GPU
  * time for 60 frames in a row takes the controller over to `frame-pacing`, after it has measured
  * as well, and only the measurement of a frame that drew brings it back to `gpu-time`.
  *
@@ -195,14 +198,16 @@ export class AdaptiveResolution {
   readonly #gpuSamples = new Float64Array(GPU_WINDOW);
   #gpuSampleCount = 0;
   #gpuTime?: number;
+  // the timer of the renderer of the display, and whether it runs: from the first listener of a
+  // frame to the controller's own, the last
+  #gpuTimer?: GPUTimer;
+  #gpuTiming = false;
   #gpuResolving = false;
   // the epoch the measurement in flight started in; one at a time is in flight
   #gpuResolvingEpoch = 0;
   #gpuSilentFrames = 0;
-  // The render calls of the renderer when the controller asked for the GPU time last. For a frame
-  // without a render call since then three answers the time it resolved before, which is no
-  // measurement
-  #gpuRenderCalls = -1;
+  // the render calls of the renderer when the timer began: a frame that adds none has no GPU time
+  #gpuRenderCalls = 0;
   #gpuGoodWindows = 0;
   #gpuStepUpWindows = GPU_STEP_UP_WINDOWS;
   // a step up whose window is still to come: that window tells whether it held
@@ -280,6 +285,8 @@ export class AdaptiveResolution {
     this.#takeOverScale();
 
     this.#unsubscribe = [
+      // before the listeners that draw the frame: the timer runs over all of them
+      on(display, OnDisplayRenderFrame, Priority.Max, this.#beginGpuTimer),
       // after the listeners that draw the frame: its measurement is in by then
       on(display, OnDisplayRenderFrame, Priority.Low, this.#onRenderFrame),
       on(display, [OnDisplayResize, OnDisplayStart, OnDisplayRestart], this.#settle),
@@ -304,7 +311,7 @@ export class AdaptiveResolution {
    * {@link AdaptiveResolution.dispose}, and once the display is disposed.
    *
    * A renderer that measures GPU time starts on `gpu-time`. A frame without a render call of the
-   * renderer has no GPU time — three answers the time it measured last for it. A renderer that
+   * renderer has no GPU time. A renderer that
    * draws nothing or resolves no GPU time for 60 frames in a row — a loading screen that draws
    * nothing — takes the controller over to `frame-pacing`, after it has measured as well, and the
    * controller goes on asking it for the GPU time: only the measurement of a frame that drew
@@ -372,6 +379,8 @@ export class AdaptiveResolution {
 
   #letGo(): void {
     this.#disposed = true;
+    // disposed by a listener of the frame: the controller's own does not come any more
+    void this.#endGpuTimer();
     for (const unsubscribe of this.#unsubscribe) unsubscribe();
     this.#unsubscribe = [];
     if (controllers.get(this.display) === this) controllers.delete(this.display);
@@ -444,6 +453,9 @@ export class AdaptiveResolution {
   };
 
   readonly #onRenderFrame = ({rawDeltaTime, frameNo}: DisplayEventProps): void => {
+    // whatever a listener of the frame has done to the controller, a timer that runs ends here
+    const timing = this.#endGpuTimer();
+
     if (!this.#enabled || isPositiveFinite(this.display.pixelZoom)) return;
 
     this.#method ??= this.#tracksGpuTime() ? 'gpu-time' : 'frame-pacing';
@@ -467,7 +479,7 @@ export class AdaptiveResolution {
     if (paced === 'skipped') return;
 
     if (this.#method === 'gpu-time') {
-      this.#sampleGpuTime();
+      this.#sampleGpuTime(timing);
       return;
     }
 
@@ -475,7 +487,7 @@ export class AdaptiveResolution {
     // may measure later: the first measurement of a frame that drew brings the controller back to
     // gpu-time. A frame that drew after a skip has a GPU time as well, a steady animation's every
     // second frame
-    if (this.#tracksGpuTime()) this.#probeGpuTime();
+    this.#awaitGpuTime(timing);
     // the interval to the frame before belongs to a frame that drew nothing
     if (paced === 'drawn') return;
     // a frame a display renders while it is not running — paused, or not started yet — lies
@@ -493,15 +505,15 @@ export class AdaptiveResolution {
 
   #tracksGpuTime(): boolean {
     const backend = (this.display.renderer as {backend?: TimestampBackend} | undefined)?.backend;
-    // WebGPU drops trackTimestamp without the timestamp-query feature, WebGL 2 has no timestamp
-    // without EXT_disjoint_timer_query_webgl2
-    return backend?.trackTimestamp === true && backend.hasTimestamp === true;
+    // WebGPU has timestamps with the timestamp-query feature, WebGL 2 with
+    // EXT_disjoint_timer_query_webgl2
+    return backend?.hasTimestamp === true;
   }
 
   // --- gpu-time ---
 
-  #sampleGpuTime(): void {
-    this.#probeGpuTime();
+  #sampleGpuTime(timing: Promise<GpuTiming> | undefined): void {
+    this.#awaitGpuTime(timing);
 
     this.#gpuSilentFrames += 1;
     if (this.#gpuSilentFrames > GPU_SILENT_FRAMES) {
@@ -512,24 +524,48 @@ export class AdaptiveResolution {
     }
   }
 
-  // asks the renderer for the GPU time of its frames, one measurement in flight at a time
-  #probeGpuTime(): void {
-    const renderer = this.display.renderer;
-    if (renderer != null && !this.#gpuResolving) {
-      // reads a number and allocates nothing; the queries of frames a measurement in flight
-      // passed over go into the next one, which three resolves afresh
-      const calls = renderer.info.render.calls;
-      if (calls === this.#gpuRenderCalls) return;
-      this.#gpuRenderCalls = calls;
-      this.#gpuResolving = true;
-      this.#gpuResolvingEpoch = this.#epoch;
-      renderer.resolveTimestampsAsync('render').then(this.#onGpuTime, this.#onGpuTimeFailed);
+  // starts the timer ahead of the listeners that draw the frame, one measurement in flight at a time
+  readonly #beginGpuTimer = (): void => {
+    if (
+      // a renderFrame() inside a frame: the timer of the outer one runs
+      this.#gpuTiming ||
+      this.#gpuResolving ||
+      !this.#enabled ||
+      this.#settleFrames > 0 ||
+      isPositiveFinite(this.display.pixelZoom) ||
+      !this.#tracksGpuTime()
+    ) {
+      return;
     }
+    const renderer = this.display.renderer!;
+    if (this.#gpuTimer?.renderer !== renderer) this.#gpuTimer = new GPUTimer(renderer);
+    this.#gpuTimer.begin();
+    this.#gpuTiming = true;
+    this.#gpuRenderCalls = renderer.info.render.calls;
+    this.#gpuResolvingEpoch = this.#epoch;
+  };
+
+  // Ends a timer that runs, and answers its measurement where the renderer has drawn since it began.
+  // The one of a frame that drew nothing is let go of without a wait for it: in flight, it would keep
+  // the next frame, one that draws, from being measured
+  #endGpuTimer(): Promise<GpuTiming> | undefined {
+    if (!this.#gpuTiming) return undefined;
+    this.#gpuTiming = false;
+    const timer = this.#gpuTimer!;
+    const timing = timer.end();
+    return timer.renderer.info.render.calls === this.#gpuRenderCalls ? undefined : timing;
+  }
+
+  #awaitGpuTime(timing: Promise<GpuTiming> | undefined): void {
+    if (timing === undefined) return;
+    this.#gpuResolving = true;
+    timing.then(this.#onGpuTime, this.#onGpuTimeFailed);
   }
 
   // the handlers of a measurement, built once: a measurement allocates no closure
-  readonly #onGpuTime = (ms: number | undefined): void => {
+  readonly #onGpuTime = (timing: GpuTiming): void => {
     this.#gpuResolving = false;
+    const ms = timing?.delta;
     // what holds #onRenderFrame still drops a measurement that comes in after it
     if (
       this.#disposed ||
