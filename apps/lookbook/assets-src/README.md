@@ -1633,6 +1633,7 @@ same byte for byte on every run with the same Aseprite.
 | `critter.png` | 134 × 134 | the sheet: 13 frames of 32 × 32, untrimmed, two pixels apart; opaque or clear, in palette row 0 colours |
 | `critter.json` | | Aseprite's json-hash, frame keys `"critter 0.aseprite"` … `"critter 12.aseprite"` in frame order, each with its `duration` (ms), with `meta.frameTags` and `meta.slices` |
 | `critter-palette.png` | 10 × 5 | the palette: row 0 the green source colours, rows 1–4 the pink, yellow, orange and violet critter |
+| `favicon.png` | 192 × 192 | the icon of the site, linked by every layout: the rest pose (frame 10) at six times its size, on a clear ground |
 
 Load the sheet with `atlasAdapter: 'aseprite'` (or `AsepriteJson.parse()`) and
 `["nearest", "srgb"]`, the palette as well with `nearest`, and draw at pixel zoom 1 or 2 only. The

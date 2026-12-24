@@ -45,7 +45,8 @@ function aseprite(args, cwd) {
 
 /**
  * The critter: its frames painted, laid out in an Aseprite file in a directory of its own, and
- * exported as `critter.png` and `critter.json`; its palette as `critter-palette.png`.
+ * exported as `critter.png` and `critter.json`; its palette as `critter-palette.png`; its rest pose
+ * as the site's `favicon.png`.
  * @param {Output} out
  */
 function critter(out) {
@@ -131,6 +132,12 @@ function critter(out) {
     variant.colours.forEach((c, x) => palette.set(x, y, hex(c)));
   });
   out.png('critter-palette.png', palette);
+
+  // the icon of the site: the rest pose, enlarged by a whole number, so a browser that takes it
+  // down to 32 pixels is back at the pixels of the frame
+  const rest = tags.find((tag) => tag.name === 'blink');
+  check(rest, 'the critter has a tag "blink", which opens with the rest pose');
+  out.png('favicon.png', images[rest.from].scale(6));
 
   const json = JSON.parse(fs.readFileSync(path.join(out.dir, 'critter.json'), 'utf8'));
   const keys = Object.keys(json.frames);
