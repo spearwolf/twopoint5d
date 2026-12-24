@@ -35,7 +35,9 @@ const guides = await Promise.all(
     {guides.map((guide) => (
       <li>
         <h2 class="wide">
-          <a href={guide.href}>{guide.name}</a>
+          <a href={guide.href}>
+            <span>{guide.name}</span>
+          </a>
         </h2>
         {guide.about && <p class="hand">{guide.about}</p>}
         <ul>
@@ -125,9 +127,10 @@ const guides = await Promise.all(
     display: block;
   }
 
-  /* the whole stripe leads to the guide, under the links to its sections */
+  /* the whole stripe leads to the guide, under the links to its sections and over the tilted line */
   h2 a::after {
     position: absolute;
+    z-index: 1;
     inset: 0;
     content: '';
   }
@@ -160,7 +163,21 @@ const guides = await Promise.all(
     color: var(--ink);
   }
 
-  .guides > li:has(h2 a:hover) h2 {
+  /* the title slides as long as the mouse is on its stripe. It is the span that moves: a translate on
+     the h2 or its link would make that the containing block of the ::after and shrink the link away
+     from under the mouse */
+  h2 span {
+    display: block;
+    transition: translate 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .guides > li:hover h2 span {
     translate: 0.12em 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .guides > li:hover h2 span {
+      translate: none;
+    }
   }
 </style>

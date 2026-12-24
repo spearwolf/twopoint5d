@@ -1,7 +1,8 @@
 ---
-// The footer of every page but the demos: who made this, how to install it, where it lives and under
-// which license. It is the last thing on the page and keeps the room for the register along the bottom
-// of a phone (EdgeNav.astro). A line of the page's own goes into the slot.
+// The footer of every page but the demos: who made this on the left, how to install it on a sticker that
+// leans over the upper edge, where it lives and under which license on the right. Too narrow for one row,
+// the last part goes below the others. It is the last thing on the page and keeps the room for the register
+// along the bottom of a phone (EdgeNav.astro). A line of the page's own goes into the slot.
 import {makeUrl} from '~demos/utils/makeUrl';
 import spearwolf from '../../images/spearwolf-logo-white.svg?url';
 import GitHubInvertocatIcon from '../icons/GitHubInvertocatIcon.astro';
@@ -14,9 +15,9 @@ const repositoryUrl = 'https://github.com/spearwolf/twopoint5d';
 <footer class="site-footer mono">
   <p class="footer-credit">
     code, art &amp; website by
-    <a class="footer-logo" href="https://www.spearwolf.de">
-      <img src={spearwolf} alt="spearwolf" width="289" height="88" loading="lazy" />
-    </a>
+    <a class="footer-logo" href="https://www.spearwolf.de"
+      ><img src={spearwolf} alt="spearwolf" width="289" height="88" loading="lazy" /></a
+    >
   </p>
   <div class="footer-install">
     <CopyBlock text="npm i @spearwolf/twopoint5d" />
@@ -42,18 +43,23 @@ const repositoryUrl = 'https://github.com/spearwolf/twopoint5d';
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 2.5rem 3rem;
-    padding: 2.5rem calc(var(--edge-right) + var(--gutter)) calc(var(--edge-bottom) + 2.5rem) var(--gutter);
+    gap: 2rem;
+    padding: 2rem calc(var(--edge-right) + var(--gutter)) calc(var(--edge-bottom) + 2rem) var(--gutter);
     background: var(--ink);
     color: var(--paper);
     font-size: 0.85rem;
     line-height: 1.45;
   }
 
+  .footer-credit {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 0.5rem;
+  }
+
   .footer-logo {
-    display: block;
-    width: fit-content;
-    margin: 0.2rem 0 0 -0.5rem;
+    margin-left: -0.5rem;
     padding: 0.4rem 0.5rem;
   }
 
@@ -63,18 +69,24 @@ const repositoryUrl = 'https://github.com/spearwolf/twopoint5d';
 
   .footer-logo img {
     display: block;
-    width: 9rem;
+    width: 9.5rem;
     height: auto;
   }
 
-  /* the text of the block flush with the logo, and room for its button, which hangs over the corner */
+  /* black on black, so below the others its text is flush with theirs, not its box */
   .footer-install {
-    margin: 0 0.75rem 0 -1.2rem;
+    margin-left: -1.2rem;
+    background: var(--ink);
+    transform: rotate(-2deg);
   }
 
   .footer-facts {
-    display: grid;
-    gap: 0.9rem;
+    display: flex;
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 2rem;
   }
 
   .footer-links {
@@ -86,6 +98,27 @@ const repositoryUrl = 'https://github.com/spearwolf/twopoint5d';
   .footer-icon {
     width: 2.25rem;
     height: 2.25rem;
+  }
+
+  @media (width >= 75rem) {
+    .site-footer {
+      gap: 1.5rem;
+    }
+
+    .footer-logo img {
+      width: 11rem;
+    }
+
+    .footer-install {
+      align-self: flex-start;
+      margin: -3.75rem 0 0;
+    }
+
+    .footer-facts {
+      flex: none;
+      flex-direction: column;
+      align-items: flex-end;
+    }
   }
 
   .site-footer a {

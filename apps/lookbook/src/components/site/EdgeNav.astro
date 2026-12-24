@@ -58,7 +58,7 @@ const tabs = [
     top: 0;
     left: 0.75rem;
     z-index: 61;
-    padding: 1.1rem 0.9rem 0.6rem;
+    padding: 0.9rem 0.3rem 0.4rem;
     background: var(--ink);
     transform: rotate(-3deg);
     transform-origin: 0 0;
@@ -70,8 +70,10 @@ const tabs = [
 
   .edge-logo img {
     display: block;
-    width: 8.5rem;
+    width: 9.5rem;
     height: auto;
+    /* against the tilt of the box, so the two do not lean in step */
+    transform: rotate(5deg);
     view-transition-name: lb-logo;
   }
 
@@ -135,11 +137,11 @@ const tabs = [
   @media (width >= 64rem) {
     .edge-logo {
       left: 1.5rem;
-      padding: 1.6rem 1.2rem 0.9rem;
+      padding: 1.2rem 0.4rem 0.6rem;
     }
 
     .edge-logo img {
-      width: 13rem;
+      width: 14.75rem;
     }
 
     .edge-tabs {
