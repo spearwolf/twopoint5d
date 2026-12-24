@@ -182,14 +182,9 @@ describe('cutImpostorHulls()', () => {
     expect(mean(rectangleAreaOf)).toBeLessThan(0.73);
   });
 
-  // 200 directions over the 89 900 points: ~6 s under coverage on a CI runner
-  test.each(CAMERAS)(
-    'no point of the palm leaves the cut, the camera %s',
-    (_name, perRadius) => {
-      expect(worstOver(palm, hulls, VIEWS, perRadius, hemisphereDirections(200, 5))).toBeLessThan(1e-6);
-    },
-    30_000,
-  );
+  test.each(CAMERAS)('no point of the palm leaves the cut, the camera %s', (_name, perRadius) => {
+    expect(worstOver(palm, hulls, VIEWS, perRadius, hemisphereDirections(200, 5))).toBeLessThan(1e-6);
+  });
 
   // In the crown a frond covers for its neighbour. A branch, a mast or a lone tip has none, and moves the
   // farthest from one direction to the next where the pictures roll
