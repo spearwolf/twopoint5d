@@ -46,7 +46,7 @@ const description =
           src={assetsUrl('poster/hero-still.webp')}
           width="2600"
           height="1300"
-          alt="A poster in five flat layers: a punk leaps out of a burning city with a paintbrush the size of a sword, beside a giant lime-green robot that winks and reaches out of the picture with both hands."
+          alt="A poster in four flat layers: a punk leaps out of a burning city with a paintbrush the size of a sword, beside a giant lime-green robot that winks and reaches out of the picture with both hands."
         />
       </div>
       {/* the words of the headline lie behind and before the canvas of the scene */}
@@ -65,6 +65,8 @@ const description =
         <a class="slab slab-dark" href={lookbookUrl}>{demos.length} demos, live</a>
       </div>
       <PixelEdge into="var(--ink)" seed={4} columns={48} rows={6} />
+      {/* the splinters fly in front of the words and the boxes, so their canvas lies over them */}
+      <div class="hero-shards" data-scene="hero-shards" aria-hidden="true"></div>
     </section>
 
     <div class="band-ground">
@@ -205,6 +207,7 @@ const description =
 
   startScenes({
     hero: () => import('../landing/hero'),
+    'hero-shards': () => import('../landing/heroShards'),
     'layer-stack': () => import('../landing/layerStack'),
     scroller: () => import('../landing/scrollerBand'),
     comic: () => import('../landing/comicPanel'),

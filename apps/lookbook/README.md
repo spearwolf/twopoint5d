@@ -235,12 +235,13 @@ agents. Class names of the pages must keep clear of Tailwind's utilities (`inlin
 
 `/` is a showcase, not documentation: `src/pages/index.astro` with its own layout
 `layouts/LandingLayout.astro` and the stylesheet `styles/landing.css`. The text and links are
-plain HTML; five `Display`s of the library draw the moving parts over it, and a page needs none of
+plain HTML; six `Display`s of the library draw the moving parts over it, and a page needs none of
 them to read.
 
 | Scene | Module | What it draws |
 | --- | --- | --- |
-| hero | `src/landing/hero.ts` | the poster on top: five painted layers in depth as one `StageArt`. The pointer leans the camera, the scroll drives it in. The words of the headline are HTML, one half behind the canvas and one before it |
+| hero | `src/landing/hero.ts`, with `heroCamera.ts` | the poster on top: four painted layers in depth as one `StageArt`. The pointer leans the camera, the scroll drives it in. The words of the headline are HTML, one half behind the canvas and one before it |
+| hero splinters | `src/landing/heroShards.ts`, with `heroCamera.ts` and `shardGeometry.ts` | crystals with a black outline that tumble in front of the words and the boxes of the hero, on a click-through canvas over them; they see the scene through the camera of the poster |
 | layer stack | `src/landing/layerStack.ts`, with `stackPose.ts` and `stackFraming.ts` | four planes in depth as stage art, turned by hover or swipe, swaying on its own |
 | sine scroller | `src/landing/scrollerBand.ts`, with `scrollerText.ts` | the band's text through `writeText()` and `wave()`, with a critter on it |
 | horde | `src/landing/horde.ts`, with `critterCrowd.ts` and `hordeTracks.ts` | critters hopping along the top edge of every element with `data-ledge="<crowd> <height>"` (critters per 1000 px of the page, the px of the highest hops, and `left` for a horde from the right), spread in packs and gaps by a noise, on a click-through canvas that scrolls with the page; a click breaks one up with the `Glitch` of the library, and it hops in anew |
@@ -253,7 +254,7 @@ panel reads the same two for its canvas.
 `sceneHost.ts` is the lifecycle: it loads the scene code after the first paint, mounts each scene
 into its `[data-scene]` box (the horde alone mounts on `document.body`, as a click-through layer
 over the page), and puts the still back when a scene fails. `sceneShell.ts` is what
-all five scenes share: canvas, listeners, motion preference, lost-context wiring
+all six scenes share: canvas, listeners, motion preference, lost-context wiring
 and `dispose()`. `landingData.ts` computes the asset chips and the cut of the demo list for the
 wall of posters, so the demo count is never typed in. Under `prefers-reduced-motion: reduce` nothing
 sways, scrolls or hops; the critters stand and blink, and turning the stack by hand stays.
@@ -265,7 +266,8 @@ come from `@fontsource` packages and are self-hosted. The stills are covered in 
 
 ## Landing page stills
 
-Each live scene of the landing page (`src/pages/index.astro`) has a still in its box. That of the hero,
+Each live scene of the landing page (`src/pages/index.astro`) has a still in its box, but for the horde and the
+splinters of the hero, which the page does without. That of the hero,
 `public/assets/poster/hero-still.webp`, is its layers laid flat by their generator. The others are taken from the
 running scenes: `public/images/landing/layer-stack.webp`, `scroller.webp` and `comic.webp`. A visitor sees it while
 the scene loads, and in its place for good without JavaScript, without WebGL 2, or after a lost

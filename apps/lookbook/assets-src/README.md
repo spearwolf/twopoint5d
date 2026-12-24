@@ -1732,10 +1732,10 @@ seed. The generator needs Node and sharp alone.
   acid, its visor magenta, the green of the beasts magenta and cyan, the gray of the ink violet and cyan. The ramps
   hold the colours of `src/styles/skin.css`; a colour changed there changes here.
 - **Stuck on.** The single figures and the human of the hero get the white edge of a die-cut sticker.
-- **Drawn by code.** The flames and the splinters, seeded.
+- **Drawn by code.** The flames, seeded.
 
 | file | is |
 | --- | --- |
 | `human.webp` (816 × 1100), `robot.webp` (826 × 1100), `beast.webp` (730 × 1100), `eye.webp` (788 × 1100) | the figures as stickers, trimmed |
-| `hero/city@900.webp`, `robot@260.webp`, `human.webp`, `flames@-160.webp`, `shards@-420.webp` | the layers of the hero, bottom first, each on the whole canvas of 2600 × 1300; the depth behind the plane of the figures stands in the name, as `StageArt` reads it |
-| `hero-still.webp` (2600 × 1300) | the same layers, flat: what the hero shows without its scene |
+| `hero/city@900.webp`, `robot@260.webp`, `human.webp`, `flames@-160.webp` | the layers of the hero, bottom first, each on the whole canvas of 2600 × 1300; the depth behind the plane of the figures stands in the name, as `StageArt` reads it |
+| `hero-still.webp` (2600 × 1300) | the same layers, flat: what the hero shows without its scene. The splinters in front of it are meshes, `src/landing/heroShards.ts` |

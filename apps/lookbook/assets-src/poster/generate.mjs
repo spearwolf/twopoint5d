@@ -1,8 +1,8 @@
 // poster: the figures and the backdrop the pages of the site are pasted up from — the human, the
 // agent, two beasts and the city. ComfyUI painted them once, ink on white (`raw/`, recorded in
 // `raw/source.json`); this file cuts them out, dyes them in the colours of the site, puts the paper
-// edge of a sticker around them, draws the flames and the shards, and lays the layers of the hero out
-// on one canvas, a file per depth. README.md documents the files.
+// edge of a sticker around them, draws the flames, and lays the layers of the hero out on one canvas,
+// a file per depth. README.md documents the files.
 import path from 'node:path';
 import sharp from 'sharp';
 import {Rng} from '../lib/image.mjs';
@@ -253,25 +253,6 @@ function flames() {
   );
 }
 
-/** Splinters of paper and glass in front of everything. */
-function shards() {
-  const {width: w, height: h} = HERO;
-  const rng = new Rng(9);
-  const colors = ['#c8ff00', PAPER, '#19e3ff', PAPER, '#ffd400'];
-  let out = '';
-  for (let i = 0; i < 26; i++) {
-    const x = rng.range(120, w - 120);
-    const y = rng.range(60, h - 260);
-    // clear of the faces in the middle
-    if (Math.abs(x - w / 2) < 420 && y > 120 && y < 760) continue;
-    const size = rng.range(18, 74);
-    out += `<path transform="translate(${x} ${y}) rotate(${rng.range(0, 360)})" d="M 0 ${-size} L ${size * rng.range(0.2, 0.45)} ${size * rng.range(-0.1, 0.3)} L ${size * rng.range(-0.1, 0.1)} ${size} L ${-size * rng.range(0.15, 0.35)} ${size * 0.1} Z" fill="${colors[i % colors.length]}"/>`;
-  }
-  return Buffer.from(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><g stroke="${INK}" stroke-width="4" stroke-linejoin="miter">${out}</g></svg>`,
-  );
-}
-
 /** @param {Output} out */
 export async function generate(out) {
   const human = await figure('human', ({hue, saturation}) => (saturation > 0.45 && hue > 40 && hue < 75 ? ACID : INK_TO_CYAN));
@@ -315,7 +296,6 @@ export async function generate(out) {
     ['robot@260', await layer([{input: robotCut, left: 1110, top: 92}])],
     ['human', await layer([{input: humanCut, left: 610, top: 170}])],
     ['flames@-160', await sharp(flames()).png().toBuffer()],
-    ['shards@-420', await sharp(shards()).png().toBuffer()],
   ];
   for (const [name, image] of layers)
     await sharp(image)

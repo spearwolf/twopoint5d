@@ -123,8 +123,17 @@ ul {
   image-rendering: auto;
 }
 
+/* over everything in the hero, and in the way of nothing */
+.hero-shards {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  overflow: hidden;
+  pointer-events: none;
+}
+
 /* two classes here and below: a Display gives its canvas a class rule of its own */
-.hero-box > .hero-canvas {
+:is(.hero-box, .hero-shards) > .hero-canvas {
   position: absolute;
   inset: 0;
   display: block;
