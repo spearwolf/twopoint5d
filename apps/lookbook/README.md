@@ -26,18 +26,20 @@ The app is the whole site, not only the lookbook:
 | `/docs/`, `/docs/<guide>/` | the guides of the library |
 | `/atlas/`, `/atlas/<topic>/<id>/` | the feature catalog: the index by topic, "I have …" and "I build …", and a page per feature |
 | `/agents/` | for coding agents and whoever sends one: install, the skill, the words to say, what to read in which order |
+| `/changelog/` | the changelog of the library, every release; the footer leads there, no tab of the register |
 | `/llms.txt` | the library on one page of plain text |
-| `/docs/<guide>.md`, `/atlas/<topic>/<id>.md` | the Markdown twin of every guide and every atlas page (`src/site/markdownTwin.ts`), its links absolute and leading from twin to twin; the page names it in a `<link rel="alternate">` and on the stamp of its poster |
+| `/docs/<guide>.md`, `/atlas/<topic>/<id>.md`, `/changelog.md` | the Markdown twin of every guide, every atlas page and the changelog (`src/site/markdownTwin.ts`), its links absolute and leading from twin to twin; the page names it in a `<link rel="alternate">` and on the stamp of its poster |
 
-These URLs are a contract: skills, articles and agents link to them. The docs and the atlas are
-read at build time from outside the app, through the content collections of
-`src/content.config.ts`: the guides `packages/twopoint5d/docs/guides.json` lists, and the entries of
-`packages/twopoint5d/catalog/`. Both link to each other as files; `src/site/siteLinks.ts` rewrites
+These URLs are a contract: skills, articles and agents link to them. The docs, the atlas and
+the changelog are read at build time from outside the app, through the content collections of
+`src/content.config.ts`: the guides `packages/twopoint5d/docs/guides.json` lists, the entries of
+`packages/twopoint5d/catalog/`, and `packages/twopoint5d/CHANGELOG.md`, which `src/site/changelog.ts`
+cuts into its releases. Guides and entries link to each other as files; `src/site/siteLinks.ts` rewrites
 every such link while the Markdown is rendered — to a page of the site, or to the file on GitHub at
 `main`. The Nx inputs of `build` and `typecheck` in `project.json` name every file the site reads
 from there, which `scripts/nxInputs/lookbookSiteInputs.test.mjs` (`pnpm test:scripts`) checks;
-without them Nx would replay an old site after a guide or an entry changed. The docs, the atlas
-and the agents page share `layouts/SiteLayout.astro`; a variant of an atlas page shows the preview image of its
+without them Nx would replay an old site after one of them changed. The docs, the atlas,
+the agents page and the changelog share `layouts/SiteLayout.astro`; a variant of an atlas page shows the preview image of its
 demo and runs the demo live on a click, one at a time.
 
 ## What's in `src/`
@@ -48,14 +50,15 @@ demo and runs the demo live on a click, one at a time.
 - `pages/docs/` — the guides of the library under `/docs/`
 - `pages/atlas/` — the feature catalog under `/atlas/`
 - `pages/agents.astro` — the agents page; its commands are those of `site/agentCommands.ts`, which the landing page shows too
+- `pages/changelog.astro` — the changelog of the library under `/changelog/`
 - `demos/` — the demo code itself, TypeScript, grouped by demo; the three map2d demos
   share `map2d/`
 - `components/` — the lookbook UI: the card grid, the tag cloud, search, and
   `TexturePreview`, the texture preview of the demo pages
 - `components/site/` — the pieces of the skin (`EdgeNav`, `PixelEdge`, `CopyBlock`, and `SiteFooter`, which the three
   layouts put below every page but the demos), the cards and badges of the atlas
-- `content.config.ts` — the two collections read from `packages/twopoint5d/`
-- `site/` — the link mapping and the helpers of the two sections
+- `content.config.ts` — the three collections read from `packages/twopoint5d/`
+- `site/` — the link mapping and the helpers of the docs, the atlas and the changelog
 - `layouts/`
 - `data/tag-categories.json` — the ordering of the tag cloud
 - `images/`

@@ -27,6 +27,7 @@
         "{workspaceRoot}/packages/twopoint5d/docs/guides.json",
         "{workspaceRoot}/packages/twopoint5d/docs/images/**/*",
         "{workspaceRoot}/packages/twopoint5d/catalog/**/*",
+        "{workspaceRoot}/packages/twopoint5d/CHANGELOG.md",
         "{workspaceRoot}/scripts/shared/markdownFences.mjs",
         "{workspaceRoot}/scripts/shared/markdownLinks.mjs",
         {"dependentTasksOutputFiles": "**/*", "transitive": true}

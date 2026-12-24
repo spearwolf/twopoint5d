@@ -1,5 +1,6 @@
-// The two sources the site renders from outside the app: the guides of the library under /docs/
-// and its feature catalog under /atlas/. The paths are relative to the root of the app.
+// The sources the site renders from outside the app: the guides of the library under /docs/, its
+// feature catalog under /atlas/ and its changelog at /changelog/. The paths are relative to the root
+// of the app.
 import {defineCollection} from 'astro:content';
 import {glob} from 'astro/loaders';
 import {z} from 'astro/zod';
@@ -7,6 +8,11 @@ import {GUIDES} from './site/guides';
 
 const guides = defineCollection({
   loader: glob({base: '../../packages/twopoint5d/docs', pattern: GUIDES.map(({file}) => file)}),
+});
+
+// one entry, the whole file; `src/site/changelog.ts` cuts it into its releases
+const changelog = defineCollection({
+  loader: glob({base: '../../packages/twopoint5d', pattern: 'CHANGELOG.md'}),
 });
 
 // `scripts/catalog/catalog.test.mjs` holds every entry to the rules of `catalog/README.md`; this
@@ -29,4 +35,4 @@ const catalog = defineCollection({
   }),
 });
 
-export const collections = {guides, catalog};
+export const collections = {guides, changelog, catalog};

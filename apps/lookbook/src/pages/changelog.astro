@@ -1,0 +1,688 @@
+---
+// The changelog of the library, `packages/twopoint5d/CHANGELOG.md` itself, cut into its releases by
+// site/changelog.ts. On top the wall: every version as large as it changed the library, and the way to it.
+// Below, a release with much to say gets its number across the window and its text on paper, beside a band
+// in the colour of what is told there, whose name stays on screen; a small one is a stripe of colour.
+import {getEntry} from 'astro:content';
+import PixelEdge from '~components/site/PixelEdge.astro';
+import SinceBadge from '~components/site/SinceBadge.astro';
+import assetsUrl from '~demos/utils/assetsUrl';
+import {makeUrl} from '~demos/utils/makeUrl';
+import SiteLayout from '~layouts/SiteLayout.astro';
+import {type Release, readChangelog} from '../site/changelog';
+import {twinPath} from '../site/markdownTwin';
+
+const rendered = (await getEntry('changelog', 'changelog'))?.rendered;
+if (!rendered) throw new Error('changelog: CHANGELOG.md of the library was not loaded');
+const {preamble, releases} = readChangelog(rendered.html);
+
+const FLOODS = ['red', 'yellow', 'cyan', 'magenta', 'acid', 'orange'];
+const floodOf = (index: number) => `var(--${FLOODS[index % FLOODS.length]})`;
+
+// a release whose whole text fits on a stripe of colour
+const isSmall = ({intro, parts}: Release) => parts.reduce((sum, {html}) => sum + html.length, intro.length) < 3000;
+
+const most = Math.max(...releases.map(({changes}) => changes));
+const stepsOf = (count: number) => `${count} ${count === 1 ? 'step' : 'steps'}`;
+const weightOf = ({changes}: Release) => Math.sqrt(changes / most).toFixed(3);
+---
+
+<SiteLayout
+  title="Changelog"
+  description="Every release of twopoint5d: what was added, changed, removed and fixed, and the way through every break."
+  section="changelog"
+  twin={twinPath(makeUrl('changelog/'))}
+>
+  <div slot="head" class="log-head">
+    <h1 aria-label="Changelog"><span class="wide">Change</span><span class="frak">log</span></h1>
+    <img src={assetsUrl('poster/human.webp')} width="816" height="1100" alt="" />
+    <div class="log-preamble" set:html={preamble} />
+    <PixelEdge into="var(--ink)" seed={41} columns={48} rows={6} />
+  </div>
+
+  <nav class="wall" aria-label="releases">
+    <ul>
+      {releases.map((release) => (
+        <li>
+          <a href={`#${release.id}`} style={`--weight: ${weightOf(release)}`}>
+            {release.version}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </nav>
+
+  <div class="releases">
+    {releases.map((release, index) =>
+      isSmall(release) ? (
+        <section class="stripe" id={release.id} style={`--flood: ${floodOf(index)}`}>
+          <header>
+            <h2 class="tight">
+              <a href={`#${release.id}`}>{release.version}</a>
+            </h2>
+            {release.date && (
+              <time class="hand" datetime={release.date}>
+                {release.date}
+              </time>
+            )}
+          </header>
+          <div class="stripe-text">
+            {release.intro && <div class="site-prose" set:html={release.intro} />}
+            {release.parts.map((part) => (
+              <>
+                <h3 class="tight" id={part.id}>
+                  {part.title}
+                </h3>
+                <div class="site-prose" set:html={part.html} />
+              </>
+            ))}
+          </div>
+        </section>
+      ) : (
+        <section class="release" id={release.id} style={`--flood: ${floodOf(index)}`}>
+          <header>
+            <h2 class="wide">
+              <a href={`#${release.id}`}>{release.version}</a>
+            </h2>
+            {release.date ? (
+              <time class="hand" datetime={release.date}>
+                <span class="bar">{release.date}</span>
+              </time>
+            ) : (
+              <SinceBadge since="unreleased" />
+            )}
+            <ul class="counts">
+              {release.parts.map((part) => (
+                <li>
+                  <a class="tight" data-kind={part.kind} href={`#${part.id}`}>
+                    {part.kind === 'migration-guide' ? `${part.title}, ${stepsOf(part.count)}` : `${part.count} ${part.title}`}
+                  </a>
+                </li>
+              ))}
+            </ul>
+            {release.intro && <div class="release-lead" set:html={release.intro} />}
+          </header>
+          {release.parts.map((part) =>
+            part.kind === 'migration-guide' ? (
+              <details class="migration" data-kind={part.kind}>
+                <summary>
+                  <h3 class="wide" id={part.id}>
+                    {part.title}
+                  </h3>
+                  <span class="hand">
+                    {release.version}, {stepsOf(part.count)}
+                  </span>
+                </summary>
+                <div class="site-prose" set:html={part.html} />
+              </details>
+            ) : (
+              <section class="part" data-kind={part.kind} data-version={release.version}>
+                <div class="part-band">
+                  <h3 class="tight" id={part.id}>
+                    {part.title} <span class="mono">{release.version}</span>
+                  </h3>
+                </div>
+                <div class="site-prose" set:html={part.html} />
+              </section>
+            ),
+          )}
+        </section>
+      ),
+    )}
+  </div>
+</SiteLayout>
+
+<script>
+  // a guide is closed from its bar, which stays on screen while its steps run by: the reader is then
+  // where the guide began, not where the page has moved up to
+  for (const guide of document.querySelectorAll<HTMLDetailsElement>('details.migration')) {
+    guide.addEventListener('toggle', () => {
+      if (!guide.open && guide.getBoundingClientRect().top < 0) guide.scrollIntoView();
+    });
+  }
+</script>
+
+<style>
+  /* ---- the poster ---------------------------------------------------------------------------------- */
+
+  .log-head {
+    margin: 0 calc(-1 * var(--edge-right) - var(--gutter)) -3rem calc(-1 * var(--gutter));
+    padding: 0 calc(var(--edge-right) + var(--gutter)) calc(var(--tear) + 1rem) var(--gutter);
+    position: relative;
+  }
+
+  .log-head h1 span {
+    display: block;
+    width: max-content;
+  }
+
+  .log-head h1 .wide {
+    margin-left: -0.05em;
+    font-size: 16.8vw;
+  }
+
+  .log-head h1 .frak {
+    position: relative;
+    z-index: 2;
+    margin: -0.12em 0 0 0.12em;
+    color: var(--violet);
+    font-size: 44vw;
+    line-height: 0.66;
+  }
+
+  .log-head img {
+    width: 84%;
+    height: auto;
+    margin: -5vw -2rem 0 auto;
+    position: relative;
+    z-index: 1;
+  }
+
+  .log-preamble {
+    position: relative;
+    z-index: 2;
+    max-width: 34ch;
+    margin-top: 1.5rem;
+    font-weight: 700;
+    font-size: 1.15rem;
+    line-height: 1.3;
+    overflow-wrap: break-word;
+  }
+
+  .log-preamble :global(p + p) {
+    margin-top: 0.8rem;
+  }
+
+  .log-preamble :global(a),
+  .release-lead :global(a) {
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+    text-underline-offset: 0.16em;
+  }
+
+  .log-preamble :global(a:hover) {
+    background: var(--ink);
+    color: var(--orange);
+  }
+
+  /* ---- the wall ------------------------------------------------------------------------------------ */
+
+  .wall,
+  .releases {
+    margin: 0 calc(-1 * var(--edge-right) - var(--gutter)) 0 calc(-1 * var(--gutter));
+  }
+
+  .wall {
+    padding: 2rem calc(var(--edge-right) + var(--gutter)) 4rem var(--gutter);
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  .wall ul {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.4rem 1.6rem;
+  }
+
+  .wall a {
+    display: block;
+    padding: 0.06em 0.05em;
+    font-family: var(--face);
+    font-weight: 900;
+    font-stretch: 62%;
+    font-size: calc(1.35rem + var(--weight) * clamp(5rem, 21vw, 22rem));
+    letter-spacing: -0.03em;
+    line-height: 0.8;
+    text-transform: uppercase;
+  }
+
+  .wall li:nth-child(3n + 2) a {
+    color: var(--acid);
+    font-stretch: 125%;
+    font-size: calc(1.15rem + var(--weight) * clamp(3rem, 13vw, 14rem));
+    letter-spacing: -0.06em;
+  }
+
+  .wall li:nth-child(5n + 3) a {
+    color: var(--magenta);
+  }
+
+  .wall li:nth-child(4n + 4) a {
+    color: var(--cyan);
+  }
+
+  .wall a:hover {
+    background: var(--paper);
+    color: var(--ink);
+  }
+
+  /* ---- a release ----------------------------------------------------------------------------------- */
+
+  .releases {
+    margin-bottom: -6rem;
+  }
+
+  .release {
+    position: relative;
+    background: var(--paper);
+  }
+
+  .release > header {
+    position: relative;
+    padding: 3.5rem calc(var(--edge-right) + var(--gutter)) 3rem var(--gutter);
+    overflow: hidden;
+    background:
+      radial-gradient(circle at center, rgb(10 10 18 / 16%) 1.4px, transparent 1.9px) 0 0 / 8px 8px,
+      var(--flood);
+  }
+
+  /* six characters, two of them dots, fill the window */
+  .release h2 {
+    margin-left: -0.05em;
+    font-size: calc((100vw - var(--edge-right) - var(--gutter)) / 3.9);
+    line-height: 0.76;
+    white-space: nowrap;
+  }
+
+  #unreleased h2 {
+    margin-bottom: 1.5rem;
+    font-size: calc((100vw - var(--edge-right) - 2 * var(--gutter)) / 8.6);
+  }
+
+  .release > header .hand {
+    display: block;
+    width: fit-content;
+    margin-top: 1.2rem;
+    font-size: clamp(1.3rem, 2.6vw, 2.4rem);
+    transform: rotate(-2deg);
+  }
+
+  .release-lead {
+    max-width: 62ch;
+    margin-top: 1.75rem;
+    font-weight: 650;
+    font-size: clamp(1.1rem, 1.5vw, 1.3rem);
+    line-height: 1.4;
+  }
+
+  .release-lead :global(p + p) {
+    margin-top: 0.8rem;
+  }
+
+  .release-lead :global(code) {
+    font-family: var(--face-mono);
+    font-weight: 700;
+    font-size: 0.9em;
+  }
+
+  .counts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-top: 1.75rem;
+  }
+
+  /* the colour of a part is the same all over the page */
+  [data-kind] {
+    --kind: var(--orange);
+    --kind-ink: var(--ink);
+  }
+  [data-kind='added'] {
+    --kind: var(--acid);
+  }
+  [data-kind='changed'] {
+    --kind: var(--cyan);
+  }
+  [data-kind='deprecated'] {
+    --kind: var(--yellow);
+  }
+  [data-kind='removed'] {
+    --kind: var(--red);
+  }
+  [data-kind='fixed'] {
+    --kind: var(--magenta);
+  }
+  [data-kind='migration-guide'] {
+    --kind: var(--ink);
+    --kind-ink: var(--acid);
+  }
+
+  .counts a {
+    display: block;
+    padding: 0.3em 0.45em 0.25em;
+    border: 4px solid var(--ink);
+    background: var(--kind);
+    color: var(--kind-ink);
+    font-size: 1.35rem;
+    letter-spacing: 0;
+    line-height: 1;
+  }
+
+  .counts li:nth-child(odd) {
+    transform: rotate(-1.5deg);
+  }
+
+  .counts a:hover {
+    background: var(--paper);
+    color: var(--ink);
+  }
+
+  .part-band {
+    background: var(--kind);
+  }
+
+  .part h3 {
+    position: sticky;
+    top: 4px;
+    scroll-margin-top: 4px;
+  }
+
+  .part h3 .mono {
+    font-weight: 700;
+    letter-spacing: 0;
+  }
+
+  .part > .site-prose {
+    padding: 2.5rem var(--gutter) 3.5rem;
+  }
+
+  /* an entry is a paragraph, often a long one */
+  .part > .site-prose > :global(ul > li + li) {
+    margin-top: 1.1rem;
+  }
+
+  .migration {
+    position: relative;
+  }
+
+  .migration summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.6rem 1.5rem;
+    padding: 1.6rem calc(var(--edge-right) + var(--gutter)) 1.5rem var(--gutter);
+    background: var(--ink);
+    color: var(--acid);
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .migration summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .migration summary h3 {
+    font-size: clamp(1.6rem, 6.2vw, 8rem);
+  }
+
+  .migration summary h3::after {
+    margin-left: 0.18em;
+    color: var(--red);
+    content: '+';
+  }
+
+  .migration[open] summary h3::after {
+    content: '−';
+  }
+
+  .migration summary .hand {
+    color: var(--paper);
+    font-size: clamp(1.1rem, 2vw, 1.7rem);
+  }
+
+  .migration summary:hover {
+    background: var(--acid);
+    color: var(--ink);
+  }
+
+  .migration summary:hover .hand {
+    color: var(--ink);
+  }
+
+  .migration summary:focus-visible {
+    outline-offset: -8px;
+  }
+
+  /* the way out of a long guide stays at hand, as a bar */
+  .migration[open] summary {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    padding-block: 1rem 0.8rem;
+  }
+
+  .migration[open] summary h3 {
+    font-size: clamp(1.3rem, 2.6vw, 2.2rem);
+  }
+
+  .migration[open] summary .hand {
+    font-size: 1.1rem;
+  }
+
+  .migration > .site-prose {
+    padding: 2rem calc(var(--edge-right) + var(--gutter)) 5rem var(--gutter);
+  }
+
+  .migration > .site-prose :global(h4) {
+    margin: 4rem 0 1rem;
+    font-size: clamp(1.2rem, 1.8vw, 1.6rem);
+    line-height: 1.15;
+    scroll-margin-top: 5.5rem;
+  }
+
+  .migration > .site-prose :global(h4 > code) {
+    padding: 0;
+    background: none;
+  }
+
+  .migration > .site-prose > :global(h4:first-child) {
+    margin-top: 1rem;
+  }
+
+  /* ---- a small one --------------------------------------------------------------------------------- */
+
+  .stripe {
+    position: relative;
+    padding: 1.75rem calc(var(--edge-right) + var(--gutter)) 2rem var(--gutter);
+    overflow: hidden;
+    background: var(--flood);
+  }
+
+  .stripe h2 {
+    margin-left: -0.04em;
+    font-size: clamp(5rem, 26vw, 8rem);
+    line-height: 0.78;
+  }
+
+  .stripe time {
+    display: block;
+    width: fit-content;
+    margin-top: 0.6rem;
+    font-size: 1.25rem;
+    transform: rotate(-2deg);
+  }
+
+  .stripe-text {
+    margin-top: 1.25rem;
+  }
+
+  .stripe-text h3 {
+    margin: 1rem 0 0.4rem;
+    font-size: 1.7rem;
+  }
+
+  .stripe-text h3:first-child {
+    margin-top: 0;
+  }
+
+  .stripe :global(.site-prose) {
+    font-size: 1.15rem;
+    font-weight: 600;
+  }
+
+  .stripe :global(.site-prose > :last-child) {
+    margin-bottom: 0;
+  }
+
+  .stripe :global(.site-prose li::marker) {
+    color: var(--ink);
+  }
+
+  .stripe :global(.site-prose :not(pre) > code) {
+    background: rgb(10 10 18 / 13%);
+  }
+
+  .stripe :global(.site-prose a) {
+    text-decoration-color: var(--ink);
+  }
+
+  .stripe :global(.site-prose blockquote) {
+    border-color: var(--ink);
+  }
+
+  .releases :global(.alert) {
+    display: block;
+    width: fit-content;
+    margin-bottom: 0.5rem;
+    padding: 0.2em 0.45em 0.15em;
+    background: var(--ink);
+    color: var(--acid);
+    font-weight: 900;
+    font-stretch: 125%;
+    font-size: 1.5em;
+    letter-spacing: -0.035em;
+    line-height: 1;
+    text-transform: uppercase;
+  }
+
+  /* ---- a phone: the band lies on top of its part ----------------------------------------------------- */
+
+  @media (width < 64rem) {
+    .part-band {
+      position: sticky;
+      top: 0;
+      z-index: 4;
+      padding: 0.8rem var(--gutter) 0.6rem;
+      border-block: 4px solid var(--ink);
+    }
+
+    .part h3 {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      position: static;
+      font-size: 2rem;
+      scroll-margin-top: 1rem;
+    }
+
+    .part h3 .mono {
+      font-size: 0.9rem;
+    }
+  }
+
+  @media (width >= 64rem) {
+    .log-head {
+      min-height: 46rem;
+    }
+
+    .log-head h1 .wide {
+      font-size: 15.2vw;
+    }
+
+    .log-head h1 .frak {
+      margin: -0.1em 0 0 0.5em;
+      font-size: 30vw;
+    }
+
+    .log-head img {
+      position: absolute;
+      top: -3rem;
+      right: calc(var(--edge-right) - 1rem);
+      width: min(43vw, 50rem);
+      margin: 0;
+    }
+
+    .log-preamble {
+      margin-top: 3rem;
+    }
+
+    /* the band runs down the whole part, its name standing up in it */
+    .part {
+      display: grid;
+      grid-template-columns: 9rem minmax(0, 1fr);
+    }
+
+    .part-band {
+      display: flex;
+      justify-content: center;
+      border-right: 4px solid var(--ink);
+    }
+
+    .part h3 {
+      align-self: flex-start;
+      display: flex;
+      align-items: center;
+      gap: 0.25em;
+      padding: 1.5rem 0;
+      font-size: min(7.5rem, 15vh);
+      line-height: 0.8;
+      white-space: nowrap;
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+    }
+
+    .part h3 .mono {
+      font-size: 1.1rem;
+    }
+
+    .part > .site-prose {
+      padding: 4rem calc(var(--edge-right) + var(--gutter)) 5rem 4rem;
+    }
+
+    /* the version, upright beside the text for as long as the part runs; code lies on top of it */
+    .part::after {
+      position: sticky;
+      top: 1.5rem;
+      grid-area: 1 / 2;
+      align-self: start;
+      justify-self: end;
+      margin: 1.5rem calc(var(--edge-right) + 1rem) 1.5rem 0;
+      color: color-mix(in srgb, var(--kind) 55%, var(--paper));
+      font-weight: 900;
+      font-stretch: 62%;
+      font-size: min(38vh, 22vw);
+      letter-spacing: -0.02em;
+      line-height: 0.76;
+      text-transform: uppercase;
+      white-space: nowrap;
+      writing-mode: vertical-rl;
+      content: attr(data-version) / '';
+    }
+
+    .part[data-version='Unreleased']::after {
+      font-size: min(17vh, 22vw);
+    }
+
+    .part > .site-prose {
+      position: relative;
+      z-index: 1;
+      grid-area: 1 / 2;
+    }
+
+    .stripe {
+      display: grid;
+      grid-template-columns: minmax(20rem, 34vw) minmax(0, 1fr);
+      gap: 3rem;
+      align-items: start;
+    }
+
+    .stripe h2 {
+      font-size: clamp(8rem, 14vw, 15rem);
+    }
+
+    .stripe-text {
+      margin-top: 0.4rem;
+    }
+  }
+</style>

@@ -14,7 +14,7 @@ them.
 | --- | --- |
 | `packages/twopoint5d` | the published library `@spearwolf/twopoint5d` — almost all work happens here |
 | `packages/twopoint5d-testing` | browser integration tests, each file that renders under WebGPU and under WebGL 2, kept out of the library so it stays Vitest-only, and the type check of the docs' marked code blocks |
-| `apps/lookbook` | the Astro site — lookbook, atlas, docs and the page for agents (`/agents/`), every guide and atlas page served as Markdown too — and the de-facto live documentation |
+| `apps/lookbook` | the Astro site — lookbook, atlas, docs, the page for agents (`/agents/`) and the changelog (`/changelog/`), every guide, every atlas page and the changelog served as Markdown too — and the de-facto live documentation |
 | `scripts` | the Node scripts — publish pipeline, CI cache server, the checks of the repo; as an Nx project only their type check |
 
 Nx tags select projects in the root scripts: `twopoint5d` (library + browser harness),
@@ -93,7 +93,7 @@ All from the repo root. Node `^24.16.0 || >=26.3.0` (no 25.x), pnpm `>=10.22.0` 
   constructs, one that holds the lookbook's pages and URLs to a site served from the root
   and the origin of the site's config to the one the package links (`siteBase.test.mjs`),
   one that holds the links and tables of the guides, one that asks Nx whether the site's
-  build sees every guide and catalog file it reads, one that asks Nx whether the
+  build sees every guide and catalog file and the changelog, one that asks Nx whether the
   lookbook's test and coverage targets see the out-of-app files its site modules import,
   one that holds the feature catalog under `packages/twopoint5d/catalog/` to the library's
   exports, the lookbook demos, the guides and the changelog, one that holds its

@@ -1,5 +1,5 @@
 ---
-// The layout of the docs, the atlas and the agents page: the register on the edge of the window
+// The layout of the docs, the atlas, the agents page and the changelog: the register on the edge of the window
 // (EdgeNav.astro), the flood of the section, and what the page writes. `head` is the poster on top of
 // it, `aside` the contents beside the text from lg on. A page with a Markdown twin (site/markdownTwin.ts)
 // names it in its head and stamps the way there onto its poster.
@@ -14,7 +14,7 @@ import '../styles/pages.css';
 export interface Props {
   title: string;
   description?: string;
-  section: 'docs' | 'atlas' | 'agents';
+  section: 'docs' | 'atlas' | 'agents' | 'changelog';
   /** the URL of the page as Markdown, or of the /llms.txt for a page that only leads on */
   twin?: string;
 }

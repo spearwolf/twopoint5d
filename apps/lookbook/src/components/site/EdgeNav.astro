@@ -13,7 +13,8 @@ import {RAINBOW_COLORS} from '../rainbowColors';
 import '../../styles/skin.css';
 
 export interface Props {
-  section?: 'lookbook' | 'atlas' | 'docs' | 'agents';
+  /** the changelog has no tab, the way there is in the footer */
+  section?: 'lookbook' | 'atlas' | 'docs' | 'agents' | 'changelog';
   /** the element a page with a view transition holds its first render for */
   id?: string;
 }

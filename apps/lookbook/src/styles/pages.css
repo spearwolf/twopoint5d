@@ -1,5 +1,5 @@
 /*
- * The docs, the atlas and the agents page, on the skin of the site (skin.css): a poster on top in the
+ * The docs, the atlas, the agents page and the changelog, on the skin of the site (skin.css): a poster on top in the
  * colour of the section, and text on paper below it. The text itself keeps still — a column of 70
  * characters, black on paper —; what leaves the column is what is not read line by line: headings run
  * on bars to the edge of the window, code and tables take the whole width.
@@ -27,6 +27,9 @@ html:has(.page) {
 }
 .page[data-section='agents'] {
   --flood: var(--acid);
+}
+.page[data-section='changelog'] {
+  --flood: var(--orange);
 }
 
 .page :is(a, button, summary, pre):focus-visible {
