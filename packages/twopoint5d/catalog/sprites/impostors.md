@@ -2,7 +2,7 @@
 id: impostors
 title: Impostors — a 3D object as a sprite, seen from every side and from above
 topic: sprites
-since: unreleased
+since: 0.29.0
 exports:
   - bakeImpostor
   - BakeImpostorOptions

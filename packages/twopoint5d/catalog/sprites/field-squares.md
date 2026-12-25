@@ -2,7 +2,7 @@
 id: field-squares
 title: Endless fields — planted around the camera, freed behind it
 topic: sprites
-since: unreleased
+since: 0.29.0
 exports:
   - FieldSquares
   - PlantingBudget

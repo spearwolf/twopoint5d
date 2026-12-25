@@ -2,7 +2,7 @@
 id: dissolve
 title: Dissolve
 topic: sprite-features
-since: unreleased
+since: 0.29.0
 exports: [Dissolve, DissolveApi]
 builds: [demo-effects]
 demos: [gale-wood]

@@ -2,7 +2,7 @@
 id: ground-shadow-map
 title: Ground shadows — the shadows of your impostors on the ground and on what stands low
 topic: sprites
-since: unreleased
+since: 0.29.0
 exports:
   - GroundShadowMap
   - GroundShadowMapOptions

@@ -2,7 +2,7 @@
 id: impostor-field
 title: Impostor fields — your own models near the camera, impostors far off
 topic: sprites
-since: unreleased
+since: 0.29.0
 exports:
   - ImpostorField
   - ImpostorFieldOptions

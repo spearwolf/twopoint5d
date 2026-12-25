@@ -2,7 +2,7 @@
 id: sprite-field
 title: Sprite fields — standing sprites in chunks of the ground
 topic: sprites
-since: unreleased
+since: 0.29.0
 exports:
   - SpriteField
   - SpriteFieldOptions

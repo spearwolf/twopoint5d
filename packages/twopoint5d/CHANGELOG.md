@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-25
+
+This release fills a wide ground with standing scenery: `bakeImpostor()` turns a model into pictures
+from every side, `FeatureMeshes` draws your own models many times with the features of the sprites,
+`ImpostorField` and `SpriteField` hold a forest or a meadow in chunks, `Scatter` says where it grows
+and `FieldSquares` plants it around a camera without an end. `GroundShadowMap`, `LightPatches`,
+`windAt()`, `Dissolve`, `Glitch` and the emission features with `createEmissiveBloom()` light it, move
+it and break it up. The `three` peer dependency moves to `~0.188.0`; the Migration Guide at the end of
+this section walks a project through it.
+
 ### Added
 
 - add the feature `Glitch` and its type `GlitchApi`, written for a sprite kind and a mesh kind alike: the dynamic attribute `glitch` (0 whole, 1 gone, 0 for a new sprite or instance; values beyond the ends act as the ends) breaks the object up like a broken render — its bands, cut by the height above the foot, slip along the right of the camera by a new draw every step, with fringes of two colours, flicker, scanlines and blocks dropping out. The uniforms are `glitchBands` (8), `glitchHeight` (1), `glitchShift` (0.25), `glitchRate` (12, steps per second), `glitchColorA` (`[0, 1, 1]`) and `glitchColorB` (`[1, 0, 1]`), and `time` is shared with `wave()` and `AnimatedFrames`. The mesh stage runs at `MeshOrder.Offset + 50` (150) and the colour stage at `ColorOrder.Dissolve + 50` (450), so the shadow of a pass and its reflection follow it, and a `GroundShadowMap` redraws its maps while a `glitch` between 0 and 1 runs (see "Glitch" in `docs/sprites.md`)
@@ -46,7 +56,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - add to the skill `using-twopoint5d` what two agents tripped over: a `StageRenderer` clears nothing without `setClearColor()` — its first example, the recipe "Platformer or top-down game" and the pitfalls say so —, and `resize-to="window"` on the canvas makes it follow the window
 - upgrade the `three` peer dependency to `~0.188.0` and `@types/three` to `~0.188.0` (**BREAKING**). See the Migration Guide
 - `AdaptiveResolution` measures the GPU time of a frame with the `GPUTimer` of three.js, in the place of `trackTimestamp` and `resolveTimestampsAsync()`, which three.js 0.188 has removed: `gpu-time` runs on every renderer whose device has timestamp queries, built with an option or not, covers the listeners of `OnDisplayRenderFrame` from the first to the last — a draw outside of them is not measured — and costs nothing while the controller holds still, is disabled or disposed. `Display` no longer hands `trackTimestamp: true` to the renderer it builds, and `trackTimestamp: false` beside `adaptiveResolution` no longer selects `frame-pacing` (**BREAKING**). See the Migration Guide
-- `SpriteKindShape#base`, what `checkKind` of a feature is shown, may be `undefined`: it is, for a mesh kind from `defineMeshKind()`, whose base is the geometry of each part; a `checkKind` of one's own that reads the base guards it
+- `SpriteKindShape#base`, what `checkKind` of a feature is shown, may be `undefined`: it is, for a mesh kind from `defineMeshKind()`, whose base is the geometry of each part; a `checkKind` of one's own that reads the base guards it (**BREAKING**). See the Migration Guide
 
 ### Fixed
 
@@ -101,6 +111,26 @@ const adaptive = new AdaptiveResolution(new Display(renderer));
 ```
 
 Leave `trackTimestamp` out of the options of `Display` as well. A controller that is to read the GPU time needs the draws of the frame in listeners of `OnDisplayRenderFrame`. GPU times of your own come from `new GPUTimer(renderer)` of `three/webgpu`, with `begin()` before the draws and `await end()` after them.
+
+#### The `base` in `checkKind` may be `undefined`
+
+Only for a sprite feature of your own whose `checkKind` reads `kind.base`: a mesh kind has none.
+
+**Before**
+
+```ts
+checkKind: (kind) => {
+  if (kind.base.name !== 'quad') throw new Error(`needs the quad, not ${kind.base.name}`);
+},
+```
+
+**After**
+
+```ts
+checkKind: (kind) => {
+  if (kind.base?.name !== 'quad') throw new Error(`needs the quad, not ${kind.base?.name}`);
+},
+```
 
 ## [0.28.0] - 2026-12-11
 

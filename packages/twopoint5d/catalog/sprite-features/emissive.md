@@ -2,7 +2,7 @@
 id: emissive
 title: Emissive glow
 topic: sprite-features
-since: unreleased
+since: 0.29.0
 exports: [Emissive, EmissiveApi, EmissiveMap]
 demos: [emissive-maze, hacker-wood]
 guide:

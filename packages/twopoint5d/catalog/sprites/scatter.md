@@ -2,7 +2,7 @@
 id: scatter
 title: Natural scattering — places that grow as a forest grows
 topic: sprites
-since: unreleased
+since: 0.29.0
 exports:
   - Scatter
   - ScatterJob

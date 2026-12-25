@@ -2,7 +2,7 @@
 id: feature-meshes
 title: Feature meshes — the sprite features on your own models
 topic: sprites
-since: unreleased
+since: 0.29.0
 exports:
   - FeatureMeshes
   - FeatureMeshesOptions

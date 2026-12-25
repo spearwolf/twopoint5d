@@ -2,7 +2,7 @@
 id: frame-hull
 title: Cut to the content — sprites that skip the empty part of their quad
 topic: sprite-features
-since: unreleased
+since: 0.29.0
 exports: [FrameHull, bakeFrameHulls, BakeFrameHullsOptions]
 assets: [texturepacker-atlas, aseprite-export]
 guide:

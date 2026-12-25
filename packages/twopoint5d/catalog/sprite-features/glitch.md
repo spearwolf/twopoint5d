@@ -2,7 +2,7 @@
 id: glitch
 title: Glitch
 topic: sprite-features
-since: unreleased
+since: 0.29.0
 exports: [Glitch, GlitchApi]
 builds: [demo-effects]
 demos: [hacker-wood]

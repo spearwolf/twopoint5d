@@ -2,7 +2,7 @@
 id: wind
 title: Wind from a breeze to a storm
 topic: sprite-features
-since: unreleased
+since: 0.29.0
 exports: [windAt, WindOptions, WindRange, WindValues]
 builds: [demo-effects]
 demos: [gale-wood]

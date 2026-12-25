@@ -2,7 +2,7 @@
 id: light-patches
 title: Patches of light drifting over a scene
 topic: sprite-features
-since: unreleased
+since: 0.29.0
 exports: [LightPatches, lightPatchesAt, LightPatchesUniforms]
 builds: [demo-effects, strategy-2-5d]
 demos: [gale-wood]
