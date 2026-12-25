@@ -45,7 +45,9 @@ export function applyEasingInPlace(spec: EasingSpec, slot: Float64Array): void {
   const t = slot[0]!;
   let e = t;
   if (typeof spec === 'function') {
-    e = spec(t);
+    // the plus makes the answer a number before it meets the fractions of the other branches: V8 14.6
+    // (Node 26) kept them all as heap numbers for its sake, even where no function is ever called
+    e = +spec(t);
   } else if (spec === 1) {
     e = t * t * t;
   } else if (spec === 2) {
@@ -55,7 +57,7 @@ export function applyEasingInPlace(spec: EasingSpec, slot: Float64Array): void {
     const u = 2 - 2 * t;
     e = t < 0.5 ? 4 * t * t * t : 1 - (u * u * u) / 2;
   }
-  // a comparison is false for NaN and for anything that is no number, so those fall on 0
+  // a comparison is false for NaN, so an answer that is no number falls on 0
   // biome-ignore lint/complexity/useMathMinMax: Math.min() and Math.max() carry NaN through, which the comparison drops
   slot[0] = e > 0 ? (e < 1 ? e : 1) : 0;
 }
