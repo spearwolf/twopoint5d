@@ -1,5 +1,7 @@
-// CAPABILITIES.md of the agent package: the feature catalog as one line per feature, grouped
-// by what the reader has (an asset kind), what they build (a build kind) and by topic.
+// CAPABILITIES.md of the agent package: the feature catalog as one line per feature by topic, then
+// the way into it by what the reader has (an asset kind) and what they build (a build kind). The
+// topics stand first, because a tool that fetches the map may hand on no more than its beginning —
+// Claude Code's WebFetch about 40 000 characters — and every feature has to stand in that part.
 import {SITE_ORIGIN} from './siteOrigin.mjs';
 
 /**
@@ -37,12 +39,15 @@ function toFeature(entry) {
   };
 }
 
+/** @param {string} title */
+const escaped = (title) => title.replace(/[[\]]/g, '\\$&');
+
 /**
  * @param {Feature} feature
- * @returns {string}
+ * @returns {string} the feature with its exports, as it stands by topic
  */
 function line(feature) {
-  const title = feature.title.replace(/[[\]]/g, '\\$&');
+  const title = escaped(feature.title);
   const exports = feature.exports.map((name) => `\`${name}\``).join(', ');
   const parts = [
     `[${title}](${SITE_ORIGIN}/atlas/${feature.topic}/${feature.id}/)`,
@@ -54,11 +59,20 @@ function line(feature) {
 }
 
 /**
+ * @param {Feature} feature
+ * @returns {string} the feature as it stands under a kind: its title and its file, the rest is by topic
+ */
+function pointer(feature) {
+  return `- ${escaped(feature.title)} · \`catalog/${feature.file}\`${feature.since === 'unreleased' ? ' · *unreleased*' : ''}`;
+}
+
+/**
  * @param {Feature[]} features
+ * @param {(feature: Feature) => string} write
  * @returns {string[]} the lines, sorted by title
  */
-function lines(features) {
-  return [...features].sort((a, b) => a.title.localeCompare(b.title, 'en')).map(line);
+function lines(features, write) {
+  return [...features].sort((a, b) => a.title.localeCompare(b.title, 'en')).map(write);
 }
 
 /**
@@ -72,7 +86,8 @@ export function capabilityMap({entries, topics, kinds, version}) {
   const out = [
     '# Capabilities of @spearwolf/twopoint5d',
     '',
-    `Version ${version}. One line per feature: its page in the atlas, its entry in this package, its exports.`,
+    `Version ${version}. One line per feature: its page in the atlas, its entry in this package, its exports —`,
+    'first by topic, then by the art you have and by what you build, there with title and entry alone.',
     'A feature marked *unreleased* is in `main` but in no published version yet.',
   ];
 
@@ -80,11 +95,12 @@ export function capabilityMap({entries, topics, kinds, version}) {
    * @param {string} heading
    * @param {readonly {title: string, description?: string}[]} groups
    * @param {Feature[][]} members the features of each group, in the order of the groups
+   * @param {(feature: Feature) => string} write
    */
-  const section = (heading, groups, members) => {
+  const section = (heading, groups, members, write) => {
     out.push('', `## ${heading}`);
     groups.forEach((group, index) => {
-      const groupLines = lines(members[index] ?? []);
+      const groupLines = lines(members[index] ?? [], write);
       if (groupLines.length === 0) return;
       out.push('', `### ${group.title}`, '');
       if (group.description) out.push(group.description, '');
@@ -93,19 +109,22 @@ export function capabilityMap({entries, topics, kinds, version}) {
   };
 
   section(
+    'By topic',
+    topics,
+    topics.map((topic) => features.filter((feature) => feature.topic === topic.id)),
+    line,
+  );
+  section(
     'I have …',
     kinds.assets,
     kinds.assets.map((kind) => features.filter((feature) => feature.assets.includes(kind.id))),
+    pointer,
   );
   section(
     'I build …',
     kinds.builds,
     kinds.builds.map((kind) => features.filter((feature) => feature.builds.includes(kind.id))),
-  );
-  section(
-    'By topic',
-    topics,
-    topics.map((topic) => features.filter((feature) => feature.topic === topic.id)),
+    pointer,
   );
 
   return `${out.join('\n')}\n`;

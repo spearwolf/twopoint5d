@@ -116,6 +116,11 @@ guides name, assume the installed version lacks — check its exports before cal
   `flash` and `segmentEnd` — changed after its first upload goes up only once marked:
   `spritePool.touchVO(sprite, 'quadSize')` for one sprite, `geometry.touch('quadSize')` for all
   ([uploads](https://twopoint5d.dev/docs/sprites/#uploads-static-and-dynamic-attributes)).
+- **Trails behind everything that moves.** A `StageRenderer` clears nothing by default: name a colour
+  with `setClearColor()`, or `setClearColor(null, 0)` for a canvas over the page
+  ([clearing](https://twopoint5d.dev/docs/stages/#clearing)).
+- **The canvas keeps its size when the window changes.** `resize-to="window"` on the canvas makes the
+  window the size source ([the display](https://twopoint5d.dev/atlas/display/display/)).
 - **A full pool.** `createSprite()` answers `undefined` once the pool is full and says so once on the
   console; give it the capacity it needs, or `grow: true`
   ([FeatureSprites](https://twopoint5d.dev/docs/sprites/#featuresprites)).

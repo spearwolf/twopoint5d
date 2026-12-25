@@ -24,7 +24,7 @@ Peers: `three` on a tilde range (one 0.x minor at a time), `@spearwolf/eventize`
 Read in this order and stop once the question is answered:
 
 1. `node_modules/@spearwolf/twopoint5d/CAPABILITIES.md` — **read it first.** Every feature in one
-   line, grouped by "I have …" (art), "I build …" and topic, with its catalog file and exports.
+   line by topic, with its catalog file and exports; below that by "I have …" (art) and "I build …".
 2. `node_modules/@spearwolf/twopoint5d/catalog/<topic>/<id>.md` — one entry per feature: Good for,
    Not for (with the entry to use instead), Saves you from, and what it combines with.
 3. `node_modules/@spearwolf/twopoint5d/docs/<guide>.md` — the guides: `display`, `stages`,
@@ -121,13 +121,16 @@ import {
   TextureFactory,
   TexturedSpriteKind,
 } from '@spearwolf/twopoint5d';
+import {Color} from 'three/webgpu';
 
-// the display owns the renderer and drives the frame loop
+// the display owns the renderer and drives the frame loop; <canvas id="canvas" resize-to="window">
+// fills the window and follows it
 const display = new Display(document.getElementById('canvas')!);
 
 // at least 800 × 600 units around the origin of the xy plane, y up
 const stage = new Stage2D(new OrthographicProjection('xy|bottom-left', {fit: 'contain', width: 800, height: 600}));
-new StageRenderer(display).add(stage);
+// it clears nothing unless told: without the colour every frame piles up on the last one
+new StageRenderer(display).setClearColor(new Color('#101018')).add(stage);
 
 display.onInit(async ({renderer}) => {
   // a colour map names srgb; without it the colours come out too bright

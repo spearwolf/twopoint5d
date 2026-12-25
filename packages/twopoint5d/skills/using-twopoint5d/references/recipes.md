@@ -160,6 +160,8 @@ A figure that walks, turns and plays its animations through a level.
 8. [Tile sets](https://twopoint5d.dev/atlas/textures/tile-sets/) and [tile maps](https://twopoint5d.dev/atlas/tile-maps/tile-map/) — the level, of any size: a data provider of one's own answers `0`, a hole, beyond its edges; `Map2D` lies on the XZ plane of its node, and `rotation.x = Math.PI / 2` turns it to face a side view.
 9. [The frame of an animation at a time](https://twopoint5d.dev/atlas/animation/animation-frame-at/) — the frame on screen on the CPU, for a hit box out of its slices.
 
+- `<canvas resize-to="window">` makes the window the size source: the game fills it and follows a resize ([sizes](https://twopoint5d.dev/atlas/display/display/)).
+- `new StageRenderer(display).setClearColor(new Color('#101018'))`: a `StageRenderer` clears nothing by default, and wherever the level leaves the screen open the frames pile up.
 - Movement takes `deltaTime` out of the frame event: seconds, the pauses of the display left out, cut at `display.maxDeltaTime`. A clock of one's own on `performance.now()` keeps counting while the tab sleeps.
 - `flip`, `anim`, `anchor` and `visible` are static: a change reaches the GPU once `spritePool.touchVO(sprite, name)` names it.
 - Under `'xy|bottom-left'` y points up; the floor at `y = 0` is where the anchor stands.

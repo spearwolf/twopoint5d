@@ -41,6 +41,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- change `CAPABILITIES.md`: the features by topic, one line each with page, entry and exports, stand first, so that a tool that hands on only the beginning of a long file still hands on every feature; below them "I have …" and "I build …" name title and entry alone, which shortens the file by more than two fifths
+- add to the skill `using-twopoint5d` what two agents tripped over: a `StageRenderer` clears nothing without `setClearColor()` — its first example, the recipe "Platformer or top-down game" and the pitfalls say so —, and `resize-to="window"` on the canvas makes it follow the window
 - upgrade the `three` peer dependency to `~0.188.0` and `@types/three` to `~0.188.0` (**BREAKING**). See the Migration Guide
 - `AdaptiveResolution` measures the GPU time of a frame with the `GPUTimer` of three.js, in the place of `trackTimestamp` and `resolveTimestampsAsync()`, which three.js 0.188 has removed: `gpu-time` runs on every renderer whose device has timestamp queries, built with an option or not, covers the listeners of `OnDisplayRenderFrame` from the first to the last — a draw outside of them is not measured — and costs nothing while the controller holds still, is disabled or disposed. `Display` no longer hands `trackTimestamp: true` to the renderer it builds, and `trackTimestamp: false` beside `adaptiveResolution` no longer selects `frame-pacing` (**BREAKING**). See the Migration Guide
 - `SpriteKindShape#base`, what `checkKind` of a feature is shown, may be `undefined`: it is, for a mesh kind from `defineMeshKind()`, whose base is the geometry of each part; a `checkKind` of one's own that reads the base guards it

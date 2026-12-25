@@ -35,6 +35,8 @@ const tileSets = entry(tileSetsData);
 const displayData = {id: 'display', title: 'Display', topic: 'display', since: '0.20.0', exports: ['Display']};
 const display = entry(displayData);
 
+const tileSetsPointer = '- Tile sets — a grid sheet cut into tiles · `catalog/textures/tile-sets.md`';
+
 /** @param {import('../catalog/readCatalog.mjs').CatalogEntry[]} entries */
 const render = (entries) => capabilityMap({entries, topics, kinds, version: '0.26.0'});
 
@@ -45,8 +47,13 @@ describe('capabilityMap', () => {
   it('a line names the atlas URL, the catalog file and the exports', () => {
     const text = render([tileSets]);
     assert.ok(text.startsWith('# Capabilities of @spearwolf/twopoint5d\n\nVersion 0.26.0.'));
+    assert.ok(text.includes(`### Textures and atlases\n\n${tileSetsLine}\n`));
+  });
+
+  it('a kind lists its features by title and entry', () => {
+    const text = render([tileSets]);
     assert.ok(
-      text.includes(`### Grid sprite sheet\n\nOne PNG with frames of equal size in rows and columns\n\n${tileSetsLine}\n`),
+      text.includes(`### Grid sprite sheet\n\nOne PNG with frames of equal size in rows and columns\n\n${tileSetsPointer}\n`),
     );
   });
 
@@ -55,14 +62,15 @@ describe('capabilityMap', () => {
     const text = render([two]);
     assert.ok(text.includes('### Grid sprite sheet'));
     assert.ok(text.includes('### Bitmap font'));
-    assert.equal(text.split(tileSetsLine).length - 1, 4); // two assets, one build, one topic
+    assert.equal(text.split(tileSetsLine).length - 1, 1); // its topic
+    assert.equal(text.split(tileSetsPointer).length - 1, 3); // two assets, one build
   });
 
   it('an entry without assets and builds stands only by topic', () => {
     const text = render([display]);
     assert.ok(text.includes('## By topic\n\n### Display'));
     assert.equal(text.split('atlas/display/display/').length - 1, 1);
-    assert.ok(text.includes('## I have …\n\n## I build …\n\n## By topic'));
+    assert.ok(text.includes('`catalog/display/display.md` · `Display`\n\n## I have …\n\n## I build …\n'));
   });
 
   it('an unreleased entry is marked', () => {
@@ -102,7 +110,9 @@ describe('capabilityMap', () => {
       ),
       version: '0.0.0',
     });
-    const byTopic = text.slice(text.indexOf('## By topic'));
+    const byTopic = text.slice(text.indexOf('## By topic'), text.indexOf('## I have …'));
+    // what a fetch tool hands on of a long page; /llms.txt puts about 1300 characters in front
+    assert.ok(text.indexOf('## I have …') < 38_000, 'every feature stands in the first 38 000 characters');
     for (const {dir, file} of catalog.entries) {
       assert.equal(byTopic.split(`\`catalog/${file}\``).length - 1, 1, `${dir}: ${file}`);
     }
