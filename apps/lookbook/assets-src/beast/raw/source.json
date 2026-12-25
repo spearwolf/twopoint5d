@@ -1,0 +1,61 @@
+{
+  "about": "Curated ComfyUI sources of the beast in 2.5D. Made once; `pnpm lookbook:assets` reads these files and never runs ComfyUI. The scripts are those of ~/ai/comfyui/setup/scripts.",
+  "generated": "2026-12-25",
+  "files": [
+    {
+      "file": "painting.webp",
+      "size": "1792x2352",
+      "from": "poster/raw/beast.webp (its prompt and seed: poster/raw/source.json)",
+      "tool": "comfy-restyle -c 0 -u 2 (Real-ESRGAN x4plus, 1.75 times the size)"
+    },
+    {
+      "file": "arm-left.webp",
+      "size": "912x1152",
+      "from": "painting.webp, 460x620+150+710, with a white border of 60",
+      "steps": [
+        {
+          "tool": "comfy-restyle (Qwen Image Edit 2511, Lightning)",
+          "seed": 11,
+          "pick": "second of the batch",
+          "prompt": "Only the single green monster arm with its hand, fingers and black claws, isolated on a plain white background. Remove all black ink shapes, black tendrils, drips and everything else around the arm. The green arm ends at the top in a clean cut. Keep comic ink lines and flat colors, same pose."
+        },
+        {"tool": "ImageMagick: the rest of a tentacle under the thumb painted white"},
+        {
+          "tool": "comfy-restyle",
+          "seed": 31,
+          "pick": "first of the batch",
+          "prompt": "All claws and fingernails are solid black. Everything else stays exactly the same."
+        }
+      ]
+    },
+    {
+      "file": "arm-right.webp",
+      "size": "880x1200",
+      "from": "painting.webp, 480x700+1140+560, with a white border of 60",
+      "steps": [
+        {
+          "tool": "comfy-restyle (Qwen Image Edit 2511, Lightning)",
+          "seed": 21,
+          "pick": "second of the batch",
+          "prompt": "Only the single green monster arm with its hand, fingers and black claws, isolated on a plain white background. Remove all black ink shapes, black tendrils, drips and everything else around the arm. The green arm ends at the top left in a clean cut. Keep comic ink lines and flat colors, same pose."
+        },
+        {"tool": "ImageMagick: scraps of ink at the shoulder painted white"}
+      ]
+    },
+    {
+      "file": "arm-left.glb, arm-right.glb",
+      "from": "arm-left.webp, arm-right.webp",
+      "tool": "comfy-image-to-3d -f 12000 --texture 2048 (Pixal3D), then Blender: the base colour as WebP kept, every other map dropped",
+      "seed": 7
+    },
+    {
+      "file": "skin.webp",
+      "size": "1790x466",
+      "from": "painting.webp, 130x420+757+1420, a stretch of the middle tentacle, turned level and scaled to 1280x416",
+      "tool": "comfy-restyle (Qwen Image Edit 2511, Lightning), cropped to 1790x466+0+94",
+      "seed": 61,
+      "pick": "first of the batch",
+      "prompt": "A horizontal strip of flat green slimy tentacle skin filling the whole image, with many round suction cups in a row along the bottom edge, comic ink hatching lines, black spots, glossy white cel shading highlights, no background, no white border"
+    }
+  ]
+}

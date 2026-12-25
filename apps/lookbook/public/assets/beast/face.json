@@ -1,0 +1,102 @@
+{
+  "frames": {
+    "none": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 400,
+        "h": 400
+      },
+      "rotated": false,
+      "trimmed": false
+    },
+    "face": {
+      "frame": {
+        "x": 400,
+        "y": 0,
+        "w": 400,
+        "h": 400
+      },
+      "rotated": false,
+      "trimmed": false
+    },
+    "pupil": {
+      "frame": {
+        "x": 800,
+        "y": 0,
+        "w": 400,
+        "h": 400
+      },
+      "rotated": false,
+      "trimmed": false
+    },
+    "lid-half": {
+      "frame": {
+        "x": 0,
+        "y": 400,
+        "w": 400,
+        "h": 400
+      },
+      "rotated": false,
+      "trimmed": false
+    },
+    "lid-shut": {
+      "frame": {
+        "x": 400,
+        "y": 400,
+        "w": 400,
+        "h": 400
+      },
+      "rotated": false,
+      "trimmed": false
+    },
+    "mouth-open": {
+      "frame": {
+        "x": 800,
+        "y": 400,
+        "w": 400,
+        "h": 400
+      },
+      "rotated": false,
+      "trimmed": false
+    },
+    "mouth-laugh": {
+      "frame": {
+        "x": 0,
+        "y": 800,
+        "w": 400,
+        "h": 400
+      },
+      "rotated": false,
+      "trimmed": false
+    },
+    "mouth-tongue": {
+      "frame": {
+        "x": 400,
+        "y": 800,
+        "w": 400,
+        "h": 400
+      },
+      "rotated": false,
+      "trimmed": false
+    },
+    "mouth-ooh": {
+      "frame": {
+        "x": 800,
+        "y": 800,
+        "w": 400,
+        "h": 400
+      },
+      "rotated": false,
+      "trimmed": false
+    }
+  },
+  "meta": {
+    "image": "face.webp",
+    "size": {
+      "w": 1200,
+      "h": 1200
+    },
+    "scale": "1"
+  }
+}

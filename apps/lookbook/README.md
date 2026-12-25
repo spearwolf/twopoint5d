@@ -250,6 +250,7 @@ them to read.
 | sine scroller | `src/landing/scrollerBand.ts`, with `scrollerText.ts` | the band's text through `writeText()` and `wave()`, with a critter on it |
 | horde | `src/landing/horde.ts`, with `critterCrowd.ts` and `hordeTracks.ts` | critters hopping along the top edge of every element with `data-ledge="<crowd> <height>"` (critters per 1000 px of the page, the px of the highest hops, and `left` for a horde from the right), spread in packs and gaps by a noise, on a click-through canvas that scrolls with the page; a click breaks one up with the `Glitch` of the library, and it hops in anew |
 | comic panel | `src/landing/comicPanel.ts`, with `critterCrowd.ts`, `hordeTracks.ts` and `critterTimeline.ts` | a horde on the ground of the panel and the critter that speaks in front of it, both clickable; two layers of the parallax of its section |
+| beast, gulper | `src/landing/beast.ts` and `gulper.ts`, what each is in numbers, with `creature.ts`, `creatureArt.ts`, `creatureMood.ts`, `beastMood.ts` and `gulperMood.ts`, in `components/site/Creature.astro`, which holds the box and starts the scene: a page writes `<Creature who="beast" class="…" />` and no more | the two monsters of the posters in 2.5D: a flat body and a face of sprites on the skeleton of a glTF model. The eye follows the pointer, the camera leans after it — after a finger too —, a click makes it jump; in a link the mouse that reaches it does. The beast is on the 404 as well, the gulper on the atlas |
 
 The two shelves, atlas and docs, and the section below them have a parallax in HTML: `lean.ts` writes where the mouse
 is on an element with `data-lean` into `--lean-x` and `--lean-y`, and `landing.css` slips its layers by them; the comic
@@ -258,7 +259,7 @@ panel reads the same two for its canvas.
 `sceneHost.ts` is the lifecycle: it loads the scene code after the first paint, mounts each scene
 into its `[data-scene]` box (the horde alone mounts on `document.body`, as a click-through layer
 over the page), and puts the still back when a scene fails. `sceneShell.ts` is what
-all six scenes share: canvas, listeners, motion preference, lost-context wiring
+all scenes share: canvas, listeners, motion preference, lost-context wiring
 and `dispose()`. `landingData.ts` computes the asset chips and the cut of the demo list for the
 wall of posters, so the demo count is never typed in. Under `prefers-reduced-motion: reduce` nothing
 sways, scrolls or hops; the critters stand and blink, and turning the stack by hand stays.

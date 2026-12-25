@@ -35,6 +35,8 @@ const DEMOS = [
   'palm-grove',
   'gale-wood',
   'hacker-wood',
+  'beast',
+  'gulper',
   'landing',
   'poster',
 ];

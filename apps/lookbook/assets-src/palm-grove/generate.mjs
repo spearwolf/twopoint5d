@@ -21,6 +21,8 @@ import {paintDish, paintSand, paintSky} from './paint-world.mjs';
  * @property {{name: string, alphaMode?: string, doubleSided?: boolean}[]} materials
  * @property {{count: number, min?: number[], max?: number[]}[]} accessors
  * @property {{mimeType: string}[]} images
+ * @property {{name: string}[]} [animations]
+ * @property {object[]} [skins]
  */
 
 const HERE = path.join(ASSETS_SRC, 'palm-grove');
@@ -79,7 +81,7 @@ async function render() {
  * @param {string} [name]
  * @returns {Gltf}
  */
-function gltfJson(glb, name = GLB) {
+export function gltfJson(glb, name = GLB) {
   check(glb.readUInt32LE(0) === 0x46546c67, `${name} is a binary glTF`);
   check(glb.readUInt32LE(16) === 0x4e4f534a, `${name} starts with its JSON chunk`);
   return JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString('utf8'));

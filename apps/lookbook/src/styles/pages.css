@@ -22,6 +22,9 @@ html:has(.page) {
   scrollbar-color: var(--ink) transparent;
 }
 
+.page:not([data-section]) {
+  --flood: var(--cyan);
+}
 .page[data-section='atlas'] {
   --flood: var(--cyan);
 }

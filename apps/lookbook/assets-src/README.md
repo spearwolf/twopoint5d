@@ -26,7 +26,7 @@ the same bytes, and their sections say by how much.
 
 Requirements: Node (the repo's), `sharp` (a devDependency of the lookbook) to decode the
 committed raw images and to resize, and for `boomer-shooter-corridor`, `stage-masks` (its
-`matte-3d` and `portal`), `camera-rig-two-rooms`, `camera-rig-into-the-map`, `stage-art-machine`, `stage-art-depth`, `stage-art-layer-files`, `particles`, `pick-targets`, `emissive-maze`, `palm-grove`, `gale-wood` and `hacker-wood` Blender on the PATH (tested with 5.2 LTS and 5.3 —
+`matte-3d` and `portal`), `camera-rig-two-rooms`, `camera-rig-into-the-map`, `stage-art-machine`, `stage-art-depth`, `stage-art-layer-files`, `particles`, `pick-targets`, `emissive-maze`, `palm-grove`, `gale-wood`, `hacker-wood`, `beast` and `gulper` Blender on the PATH (tested with 5.2 LTS and 5.3 —
 `palm-grove`, `gale-wood` and `hacker-wood` with 5.3 alone —, falls back to `/usr/bin/blender`), run headless with `-b --factory-startup`; for `stage-art-aseprite`,
 `stage-art-depth` and `landing` Aseprite — the binary `ASEPRITE` names, else `aseprite` on the PATH (tested with 1.3.17.2), run
 headless with `-b`. No
@@ -1606,6 +1606,61 @@ A frame is the char's rectangle in the page, `BitmapFont.parse()` of the built l
 `src/demos/hacker-wood/glyphs.spec.ts`); the frame of a char is found by its code point — `glyphs.json` has no kerning pairs. The
 generator checks the 94 chars, every glyph within the page, the `M` at least 70 px tall, the page at most
 1024 × 1024 and at least a fifth of the edge pixels of the `M` between 0 and 255 in alpha.
+
+## beast
+
+The beast of `poster` in 2.5D, for the landing page and the 404 (`src/landing/beast.ts`), from `beast/generate.mjs`. What it shares with `gulper` is in `beast/creature.mjs` and, for Blender, in `beast/flesh.py`. Its
+body of ink stays flat, its face is a sheet of sprites, and its two arms and four tentacles are a skinned model of at
+most 10 000 triangles. **ComfyUI** made the curated sources under `beast/raw/` once, recorded in `raw/source.json`: the
+painting enlarged, the arms cut free and modelled from their picture, the skin of the tentacles.
+
+- **The ink** (`ink.mjs`) is the painting without arms, tentacles and face, closed where those covered it, with the
+  paper edge of a sticker.
+- **The face** (`face.mjs`) is the painted one without its pupil; the pupil, the lids and the mouths are drawn by code.
+- **The flesh** (`blender_beast.py`): the tentacles are tubes along lines traced from the painting, with suckers; the
+  arms get one closed skin, 2250 triangles each, and the colours of their model baked in. At rest a camera 36 units in
+  front of the painting, 9.65 above the ground, sees what was painted, whatever the depth of a limb.
+- **Dyed** as `poster` dyes this beast: green turns magenta, the rest violet.
+
+A unit is 100 pixels of `raw/painting.webp`. The ground under the middle of the beast is the origin, +Z is towards the
+viewer.
+
+| file | is |
+| --- | --- |
+| `beast.glb` | one skinned mesh, one material with one picture (2048 × 2048, WebP), and the clips |
+| `ink.webp` (1177 × 1536) | the body with its paper edge, the whole painting with 21 of its pixels more on every side |
+| `face.webp`, `face.json` | cells of 400 × 400 on top of one another, each a square of 4.44 units: `none` (clear), `face`, `pupil` (in the middle of its cell, 0.355 below its place), `lid-half`, `lid-shut`, `mouth-open`, `mouth-laugh`, `mouth-tongue`, `mouth-ooh` |
+
+What a scene needs of `beast.glb`:
+
+| name | is |
+| --- | --- |
+| clip `idle` | 6 s, loops: it breathes twice, the tentacles swing, their ends curl, the fingers drum |
+| clip `boo` | 2.4 s, once: it ducks, goes for the viewer with both hands, wriggles and sinks back |
+| bone `body` | carries the arms; the ink above 9.5 units moves with it, on the ground nothing does |
+| bone `face` | the middle of the cells of the face |
+| `COLOR_0` | white is flesh, black has run into the ink; a viewer that multiplies it shows black shoulders |
+
+## gulper
+
+The second beast of `poster`, the eye in a mouth, in 2.5D as `beast` is, for the atlas and its shelf on the landing page
+(`src/landing/gulper.ts`), from `gulper/generate.mjs`. Its one source is the painting enlarged, `gulper/raw/painting.webp`;
+the skin of its tentacles is that of the beast, dyed cyan.
+
+- **The body** (`ink.mjs`) is the painting without its two tentacles and its iris, closed where those were. The scene
+  lets the painted head bulge out of the plane.
+- **The mouth** (`face.mjs`) bites in three steps: the painted teeth, moved towards one another column by column, with
+  lips drawn behind them. That is how the eye blinks.
+- **The flesh** (`blender_gulper.py`): two tentacles, their ends run into ink, on the kit of `beast`.
+
+A unit is 100 pixels of the painting, the origin the ground under the middle of the figure; the camera at rest is 36 units
+in front of it, 10.62 above the ground.
+
+| file | is |
+| --- | --- |
+| `gulper.glb` | one skinned mesh with the bones `body` and `face` and the clips `idle` (6 s, loops) and `boo` (2.4 s: it ducks, shoots up with both tentacles flung out, nods at three bites), as `beast.glb` has them |
+| `ink.webp` (1177 × 1536) | the body with its paper edge, the whole painting with 21 of its pixels more on every side |
+| `face.webp`, `face.json` | cells of 512 × 512, each a square of 8.6 units of the painting: `none` (clear, the painted open mouth), `iris` (in the middle of its cell), `bite-1`, `bite-2`, `bite-3` (shut) |
 
 ## landing
 

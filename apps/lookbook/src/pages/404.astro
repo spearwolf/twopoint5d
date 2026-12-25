@@ -1,0 +1,119 @@
+---
+// What GitHub Pages answers for a URL the site does not have. It is served at any depth, so every link
+// and every image in it starts at the root.
+import Creature from '~components/site/Creature.astro';
+import PixelEdge from '~components/site/PixelEdge.astro';
+import {lookbookUrl, makeUrl} from '~demos/utils/makeUrl';
+import SiteLayout from '~layouts/SiteLayout.astro';
+
+const ways = [
+  {href: lookbookUrl, name: 'Lookbook', what: 'the demos'},
+  {href: makeUrl('atlas/'), name: 'Atlas', what: 'every feature'},
+  {href: makeUrl('docs/'), name: 'Docs', what: 'the guides'},
+  {href: makeUrl('llms.txt'), name: 'llms.txt', what: 'you are an agent'},
+];
+---
+
+<SiteLayout title="404" description="This page does not exist.">
+  <div slot="head" class="lost-head">
+    <h1><span class="wide">404</span> <span class="hand">it ate the page.</span></h1>
+    <Creature who="beast" class="lost-beast" loading="eager" />
+    <PixelEdge into="var(--paper)" seed={404} columns={48} rows={6} />
+  </div>
+
+  <ul class="ways">
+    {ways.map(({href, name, what}) => (
+      <li>
+        <a href={href}>
+          <b class="wide">{name}</b> <span class="mono">{what}</span>
+        </a>
+      </li>
+    ))}
+  </ul>
+</SiteLayout>
+
+<style>
+  .lost-head {
+    position: relative;
+    margin: 0 calc(-1 * var(--edge-right) - var(--gutter)) -3rem calc(-1 * var(--gutter));
+    padding: 0 calc(var(--edge-right) + var(--gutter)) var(--tear) var(--gutter);
+  }
+
+  .lost-head h1 span {
+    display: block;
+    width: max-content;
+  }
+
+  .lost-head h1 .wide {
+    margin-left: -0.05em;
+    font-size: 34vw;
+  }
+
+  .lost-head h1 .hand {
+    position: relative;
+    z-index: 2;
+    margin-top: 0.4em;
+    padding: 0.1em 0.4em;
+    background: var(--ink);
+    color: var(--acid);
+    font-size: clamp(1.8rem, 6vw, 5.5rem);
+    transform: rotate(-3deg);
+  }
+
+  .lost-head :global(.lost-beast) {
+    width: min(70vw, 24rem);
+    margin: -3rem 0 0 auto;
+    z-index: 1;
+  }
+
+  .ways {
+    display: grid;
+    gap: 1.25rem;
+    padding-top: 2.5rem;
+  }
+
+  .ways a {
+    display: block;
+    padding: 1.1rem 1rem 1rem;
+    background: var(--ink);
+    color: var(--acid);
+  }
+
+  .ways a:hover {
+    background: var(--red);
+    color: var(--paper);
+  }
+
+  .ways b {
+    display: block;
+    font-size: clamp(1.4rem, 2.2vw, 2.2rem);
+  }
+
+  .ways .mono {
+    display: block;
+    margin-top: 0.6rem;
+    color: var(--paper);
+  }
+
+  @media (width >= 64rem) {
+    .lost-head {
+      min-height: 46vw;
+    }
+
+    .lost-head :global(.lost-beast) {
+      position: absolute;
+      right: calc(var(--edge-right) + 2rem);
+      bottom: 1rem;
+      width: 31vw;
+      margin: 0;
+    }
+
+    .lost-head h1 .wide {
+      font-size: 27vw;
+    }
+
+    .ways {
+      grid-template-columns: repeat(4, 1fr);
+    }
+  }
+</style>

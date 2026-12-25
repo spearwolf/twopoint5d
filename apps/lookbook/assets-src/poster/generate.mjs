@@ -16,13 +16,13 @@ import {ASSETS_SRC} from '../lib/output.mjs';
 const RAW = path.join(ASSETS_SRC, 'poster/raw');
 
 /** @param {string} color @returns {RGB} */
-const rgb = (color) => /** @type {RGB} */ ([1, 3, 5].map((i) => Number.parseInt(color.slice(i, i + 2), 16)));
+export const rgb = (color) => /** @type {RGB} */ ([1, 3, 5].map((i) => Number.parseInt(color.slice(i, i + 2), 16)));
 
 /** @param {[number, string][]} stops @returns {Ramp} */
 const ramp = (stops) => stops.map(([at, color]) => [at, rgb(color)]);
 
 // the same colours as apps/lookbook/src/styles/skin.css
-const INK = '#0a0a12';
+export const INK = '#0a0a12';
 const PAPER = '#f4f1e8';
 const VIOLET = '#2d12a0';
 
@@ -34,7 +34,7 @@ const INK_TO_CYAN = ramp([
   [0.75, '#c4f1ff'],
   [1, '#ffffff'],
 ]);
-const INK_TO_VIOLET = ramp([
+export const INK_TO_VIOLET = ramp([
   [0, INK],
   [0.09, INK],
   [0.3, VIOLET],
@@ -54,13 +54,13 @@ const VISOR = ramp([
   [0.7, '#ff2bd0'],
   [1, '#ff4fd8'],
 ]);
-const MAGENTA = ramp([
+export const MAGENTA = ramp([
   [0, INK],
   [0.3, '#8a0a86'],
   [0.62, '#ff2bd0'],
   [1, '#ffd6f6'],
 ]);
-const CYAN = ramp([
+export const CYAN = ramp([
   [0, INK],
   [0.3, '#0a4f9e'],
   [0.62, '#19e3ff'],
@@ -68,7 +68,7 @@ const CYAN = ramp([
 ]);
 
 /** @param {Ramp} stops @param {number} t @returns {RGB} */
-function sample(stops, t) {
+export function sample(stops, t) {
   let i = 1;
   while (i < stops.length - 1 && t > stops[i][0]) i++;
   const [from, a] = stops[i - 1];
@@ -78,7 +78,7 @@ function sample(stops, t) {
 }
 
 /** @param {number} r @param {number} g @param {number} b @returns {{hue: number, saturation: number, value: number, light: number}} */
-function measure(r, g, b) {
+export function measure(r, g, b) {
   const max = Math.max(r, g, b);
   const d = max - Math.min(r, g, b);
   let hue = 0;
@@ -89,6 +89,9 @@ function measure(r, g, b) {
   }
   return {hue: hue * 60, saturation: max === 0 ? 0 : d / max, value: max / 255, light: (0.3 * r + 0.59 * g + 0.11 * b) / 255};
 }
+
+/** Whether a colour of the painting is the green flesh of a beast. @param {ReturnType<typeof measure>} color */
+export const isGreen = ({hue, saturation, value}) => saturation > 0.16 && value > 0.22 && hue > 50 && hue < 175;
 
 /**
  * A figure cut out and dyed. The matte lost the ink that flies free of the body — splashes, thin
@@ -128,7 +131,7 @@ async function figure(name, rampOf) {
  *
  * @param {Buffer} alpha @param {number} width @param {number} height @param {number} radius
  */
-function grow(alpha, width, height, radius) {
+export function grow(alpha, width, height, radius) {
   const out = Buffer.alloc(width * height);
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
@@ -151,7 +154,7 @@ function grow(alpha, width, height, radius) {
  * @param {number} edge
  * @returns {Promise<Buffer>} PNG
  */
-async function sticker({data, width, height}, edge) {
+export async function sticker({data, width, height}, edge) {
   const pad = edge + 6;
   const extended = await sharp(data, {raw: {width, height, channels: 4}})
     .extend({top: pad, bottom: pad, left: pad, right: pad, background: {r: 0, g: 0, b: 0, alpha: 0}})
@@ -261,8 +264,6 @@ export async function generate(out) {
     if (saturation > 0.5 && value > 0.4 && hue > 90 && hue < 170) return VISOR;
     return INK_TO_VIOLET;
   });
-  const isGreen = (/** @type {ReturnType<typeof measure>} */ {hue, saturation, value}) =>
-    saturation > 0.16 && value > 0.22 && hue > 50 && hue < 175;
   const beast = await figure('beast', (color) => (isGreen(color) ? MAGENTA : INK_TO_VIOLET));
   const eye = await figure('eye', (color) => (isGreen(color) ? CYAN : INK_TO_VIOLET));
 

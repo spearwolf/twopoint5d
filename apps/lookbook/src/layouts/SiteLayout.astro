@@ -14,7 +14,8 @@ import '../styles/pages.css';
 export interface Props {
   title: string;
   description?: string;
-  section: 'docs' | 'atlas' | 'agents' | 'changelog';
+  /** the 404 belongs to none */
+  section?: 'docs' | 'atlas' | 'agents' | 'changelog';
   /** the URL of the page as Markdown, or of the /llms.txt for a page that only leads on */
   twin?: string;
 }

@@ -667,12 +667,11 @@ ul {
   margin-left: calc(-0.5 * var(--gutter));
 }
 
-.shelf-atlas > img {
+.shelf-atlas > .shelf-gulper {
   position: absolute;
   right: -3rem;
   bottom: -4rem;
   width: 20rem;
-  height: auto;
 }
 
 .shelf-docs {
@@ -737,7 +736,7 @@ ul {
       calc(2 * var(--back-x)) calc(2 * var(--back-y)) color-mix(in srgb, var(--copy-2) var(--seen), transparent);
   }
 
-  .shelf > img {
+  .shelf-gulper {
     --slip: -28px;
   }
 
@@ -1290,7 +1289,7 @@ ul {
     font-size: 13.6vw;
   }
 
-  .shelf-atlas > img {
+  .shelf-atlas > .shelf-gulper {
     right: 7rem;
     bottom: -12rem;
     width: 35rem;

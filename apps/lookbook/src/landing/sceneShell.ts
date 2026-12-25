@@ -121,8 +121,10 @@ export function openSceneShell({
       if (still) {
         // the hidden still leaves the accessibility tree with its alt, so the describer takes it over — a
         // container of the scene's own is hidden from assistive technology on purpose and is none
-        describer?.setAttribute('role', 'img');
-        describer?.setAttribute('aria-label', still.alt);
+        if (still.alt) {
+          describer?.setAttribute('role', 'img');
+          describer?.setAttribute('aria-label', still.alt);
+        }
         still.hidden = true;
       }
     },

@@ -1,0 +1,12 @@
+{
+  "about": "Curated source of the gulper in 2.5D. Made once; `pnpm lookbook:assets` reads it and never runs ComfyUI.",
+  "generated": "2026-12-25",
+  "files": [
+    {
+      "file": "painting.webp",
+      "size": "1792x2352",
+      "from": "poster/raw/eye.webp (its prompt and seed: poster/raw/source.json)",
+      "tool": "~/ai/comfyui/setup/scripts/comfy-restyle -c 0 -u 2 (Real-ESRGAN x4plus, 1.75 times the size)"
+    }
+  ]
+}

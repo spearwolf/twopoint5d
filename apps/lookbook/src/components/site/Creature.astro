@@ -1,0 +1,73 @@
+---
+// A creature of the site, alive: `<Creature who="beast" class="…" />` is all a page needs. The box holds the
+// still, and the component starts the scene that puts the living one over it (landing/creature.ts, by
+// landing/sceneHost.ts); the still stays where that cannot run. The page gives the box its width and its place,
+// by `class`. Each of them once a page: the scene host mounts the first box it finds.
+import assetsUrl from '~demos/utils/assetsUrl';
+
+const CREATURES = {
+  beast: {
+    still: 'poster/beast.webp',
+    width: 730,
+    alt: 'A one-eyed monster of black ink, with claws and tentacles in magenta, grins at you.',
+  },
+  gulper: {
+    still: 'poster/eye.webp',
+    width: 788,
+    alt: 'A monster on legs of ink, with two cyan tentacles, stares out of its wide open mouth, which holds its eye.',
+  },
+};
+
+export interface Props {
+  who: keyof typeof CREATURES;
+  class?: string;
+  loading?: 'lazy' | 'eager';
+  /** in place of the description of the creature; empty where it is decoration, as in a link with a name */
+  alt?: string;
+}
+
+const {who, class: className, loading = 'lazy'} = Astro.props;
+const {still, width, alt} = {...CREATURES[who], ...(Astro.props.alt !== undefined && {alt: Astro.props.alt})};
+---
+
+<div class:list={['creature-box', className]} data-scene={who} style={`aspect-ratio: ${width} / 1100`}>
+  <img src={assetsUrl(still)} width={width} height="1100" loading={loading} alt={alt} />
+</div>
+
+<script>
+  import {startScenes} from '../../landing/sceneHost';
+
+  startScenes({beast: () => import('../../landing/beast'), gulper: () => import('../../landing/gulper')});
+</script>
+
+<style is:global>
+  /* the box keeps the shape of the still while that is hidden */
+  /* without weight, so that the class of the page places it whatever comes first */
+  :where(.creature-box) {
+    position: relative;
+    /* a finger wipes across it to look around, and still scrolls the page */
+    touch-action: pan-y;
+  }
+
+  .creature-box > img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .creature-box > img[hidden] {
+    display: none;
+  }
+
+  /* beyond the box, for the hands of one as it jumps: MARGIN in creature.ts. It lets the pointer through
+     to what it reaches over; the box takes the clicks */
+  .creature-canvas {
+    position: absolute;
+    top: -12%;
+    left: -30%;
+    width: 160%;
+    max-width: none;
+    height: 124%;
+    pointer-events: none;
+  }
+</style>

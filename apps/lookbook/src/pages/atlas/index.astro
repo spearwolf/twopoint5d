@@ -1,7 +1,7 @@
 ---
+import Creature from '~components/site/Creature.astro';
 import {getCollection} from 'astro:content';
 import NewTag from '~components/site/NewTag.astro';
-import assetsUrl from '~demos/utils/assetsUrl';
 import {makeUrl} from '~demos/utils/makeUrl';
 import SiteLayout from '~layouts/SiteLayout.astro';
 import {featureUrl, groupByKind, groupByTopic, inlineMarkdown, isNew, isUnreleased} from '../../site/atlas';
@@ -71,7 +71,7 @@ const views = [
 >
   <div slot="head" class="atlas-head">
     <h1 class="wide">Atlas</h1>
-    <img src={assetsUrl('poster/eye.webp')} width="788" height="1100" alt="" />
+    <Creature who="gulper" class="atlas-gulper" loading="eager" />
     <p>
       {features.length} features: what each is for, when not to use it, what it combines with. How to use one is in the{' '}
       <a href={makeUrl('docs/')}>docs</a>.
@@ -127,9 +127,8 @@ const views = [
     font-size: 21vw;
   }
 
-  .atlas-head img {
+  .atlas-head :global(.atlas-gulper) {
     width: 80%;
-    height: auto;
     margin: -1rem -2rem -2rem auto;
   }
 
@@ -275,7 +274,7 @@ const views = [
       font-size: 19vw;
     }
 
-    .atlas-head img {
+    .atlas-head :global(.atlas-gulper) {
       position: absolute;
       top: 3rem;
       right: 0;

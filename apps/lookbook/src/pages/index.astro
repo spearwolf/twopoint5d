@@ -4,6 +4,7 @@
 // their scene, which the scene modules replace by a canvas while they run. The horde hops along the
 // top edge of the elements marked `data-ledge` (landing/hordeTracks.ts).
 import {getCollection} from 'astro:content';
+import Creature from '~components/site/Creature.astro';
 import CopyBlock from '~components/site/CopyBlock.astro';
 import PixelEdge from '~components/site/PixelEdge.astro';
 import assetsUrl from '~demos/utils/assetsUrl';
@@ -170,7 +171,7 @@ const description =
         <span class="shelf-line hand"
           ><span class="bar">{features} features. what each is for, and when to keep your hands off it.</span></span
         >
-        <img src={assetsUrl('poster/eye.webp')} width="788" height="1100" loading="lazy" alt="" />
+        <Creature who="gulper" class="shelf-gulper" alt="" />
       </a>
       <a class="shelf shelf-docs" data-lean href={docsUrl}>
         <span class="frak">Docs</span>
@@ -197,7 +198,7 @@ const description =
           <span>one sprite sheet, human. <b>the whole horde.</b></span>
         </p>
       </div>
-      <img class="jab-beast" src={assetsUrl('poster/beast.webp')} width="730" height="1100" loading="lazy" alt="" />
+      <Creature who="beast" class="jab-beast" />
     </section>
   </main>
 </LandingLayout>
