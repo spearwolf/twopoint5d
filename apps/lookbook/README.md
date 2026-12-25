@@ -34,11 +34,14 @@ These URLs are a contract: skills, articles and agents link to them. The docs, t
 the changelog are read at build time from outside the app, through the content collections of
 `src/content.config.ts`: the guides `packages/twopoint5d/docs/guides.json` lists, the entries of
 `packages/twopoint5d/catalog/`, and `packages/twopoint5d/CHANGELOG.md`, which `src/site/changelog.ts`
-cuts into its releases. Guides and entries link to each other as files; `src/site/siteLinks.ts` rewrites
+cuts into its releases. `/llms.txt` makes its capability map from the same entries. No page keeps a copy
+of these texts or reads one from the library's `dist/`, so the dev server shows a saved change at once,
+without a build. Guides and entries link to each other as files; `src/site/siteLinks.ts` rewrites
 every such link while the Markdown is rendered — to a page of the site, or to the file on GitHub at
 `main`. The Nx inputs of `build` and `typecheck` in `project.json` name every file the site reads
 from there, which `scripts/nxInputs/lookbookSiteInputs.test.mjs` (`pnpm test:scripts`) checks;
-without them Nx would replay an old site after one of them changed. The docs, the atlas,
+without them Nx would replay an old site after one of them changed. The same spec
+fails on a text imported from `dist/`. The docs, the atlas,
 the agents page and the changelog share `layouts/SiteLayout.astro`; a variant of an atlas page shows the preview image of its
 demo and runs the demo live on a click, one at a time.
 
@@ -353,8 +356,9 @@ any error of it ends in the plain frame, with a warning in the console.
 
 `pnpm nx typecheck lookbook` runs `astro check` over the `.astro` and `.ts` files of the
 lookbook and is part of the repo-wide `pnpm typecheck`. `pnpm nx build lookbook` builds
-the static site. The library is pulled in as `workspace:*`, so a change in
-`packages/twopoint5d` shows up here as soon as it's built.
+the static site. The library is pulled in as `workspace:*`, so a change to the code in
+`packages/twopoint5d/src` shows up here as soon as it's built (`pnpm build:twopoint5d`, also beside a
+running dev server); its docs, catalog and changelog need no build.
 
 `pnpm nx test lookbook` runs the specs of the logic helpers under `src/demos/` — the
 seeded random, the json checks, the loading of the files, the rigs and the clocks of the

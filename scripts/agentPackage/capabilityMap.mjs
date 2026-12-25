@@ -4,6 +4,7 @@ import {SITE_ORIGIN} from './siteOrigin.mjs';
 
 /**
  * @typedef {{id: string, title: string, description: string}} Kind
+ * @typedef {Pick<import('../catalog/readCatalog.mjs').CatalogEntry, 'file' | 'dir' | 'data'>} MapEntry what the map reads of an entry
  * @typedef {{title: string, topic: string, id: string, file: string, since: string, exports: string[], assets: string[], builds: string[]}} Feature
  */
 
@@ -16,7 +17,7 @@ function strings(value) {
 }
 
 /**
- * @param {import('../catalog/readCatalog.mjs').CatalogEntry} entry
+ * @param {MapEntry} entry
  * @returns {Feature}
  */
 function toFeature(entry) {
@@ -61,8 +62,8 @@ function lines(features) {
 }
 
 /**
- * @param {{entries: import('../catalog/readCatalog.mjs').CatalogEntry[], topics: {id: string, title: string}[],
- *   kinds: {assets: Kind[], builds: Kind[]}, version: string}} input
+ * @param {{entries: readonly MapEntry[], topics: readonly {id: string, title: string}[],
+ *   kinds: {assets: readonly Kind[], builds: readonly Kind[]}, version: string}} input
  * @returns {string} CAPABILITIES.md
  */
 export function capabilityMap({entries, topics, kinds, version}) {
@@ -77,7 +78,7 @@ export function capabilityMap({entries, topics, kinds, version}) {
 
   /**
    * @param {string} heading
-   * @param {{title: string, description?: string}[]} groups
+   * @param {readonly {title: string, description?: string}[]} groups
    * @param {Feature[][]} members the features of each group, in the order of the groups
    */
   const section = (heading, groups, members) => {

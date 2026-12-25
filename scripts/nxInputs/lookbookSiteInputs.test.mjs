@@ -3,7 +3,8 @@
 // at /changelog/, all read at build time from outside the app. Nx replays a cached build and type check as long as their inputs hash
 // the same, so this spec holds those inputs to the changelog and to every file git tracks in the two
 // directories (the proposals left out, which the site does not render): a changed guide or entry
-// builds the site again.
+// builds the site again. It holds the same for the files the modules and pages of the app import, and keeps
+// the texts of the site off the dist/ of the library.
 
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
@@ -68,30 +69,66 @@ it('the README and the changelog the URL contract reads are inputs of lookbook:b
   }
 });
 
-// The modules in `src/site/` import the guide list, the catalog vocabulary and the Markdown
-// fence reader from outside the app. The specs of the app replay from the Nx cache as long as
+// The modules in `src/site/` and their specs import the guide list, the catalog vocabulary, the README of
+// the package and the Markdown fence reader from outside the app. The specs of the app replay from the Nx cache as long as
 // their inputs hash the same, so each of these files has to be an input of `test` and `coverage`
 // too.
 const appDir = path.join(repoRoot, 'apps/lookbook');
 const siteDir = path.join(appDir, 'src/site');
 
-// Limit of the resolver: it reads single-quoted `import … from` lines in the top-level `src/site/*.ts` only (biome enforces single quotes).
-/** @returns {string[]} workspace-relative files outside the app that the modules of src/site/ import */
-const importedFromOutsideTheApp = () => {
+// Limit of the resolver: it reads single-quoted `import … from` lines only (biome enforces single quotes).
+/**
+ * @param {string[]} files absolute paths of modules and pages of the app
+ * @returns {string[]} workspace-relative files outside the app that they import
+ */
+const importedFromOutsideTheApp = (files) => {
   const found = new Set();
-  for (const name of fs.readdirSync(siteDir).filter((file) => file.endsWith('.ts'))) {
-    const source = fs.readFileSync(path.join(siteDir, name), 'utf8');
+  for (const file of files) {
+    const source = fs.readFileSync(file, 'utf8');
     for (const [, specifier = ''] of source.matchAll(/^\s*import\b[^'"]*?from\s+'(\.{1,2}\/[^']+)'/gm)) {
-      const resolved = path.resolve(siteDir, specifier.replace(/\?raw$/, ''));
+      const resolved = path.resolve(path.dirname(file), specifier.replace(/\?raw$/, ''));
       if (!resolved.startsWith(appDir + path.sep)) found.add(path.relative(repoRoot, resolved).split(path.sep).join('/'));
     }
   }
   return [...found].sort();
 };
 
+/** @param {string} dir @param {RegExp} pattern @param {boolean} [recursive] @returns {string[]} absolute paths */
+const filesIn = (dir, pattern, recursive = false) =>
+  fs
+    .readdirSync(dir, {recursive, encoding: 'utf8'})
+    .filter((file) => pattern.test(file))
+    .map((file) => path.join(dir, file));
+
+const LIBRARY_DIST = 'packages/twopoint5d/dist/';
+const importedByTheSite = importedFromOutsideTheApp(filesIn(path.join(appDir, 'src'), /(?<!\.spec)\.(ts|astro)$/, true));
+
+// The dist/ of the library is as old as its last build, and the dev server builds it only once, as it
+// starts: a text read from there is a second copy that lags behind its source. The manifest is the
+// exception, because only its built form has the peer ranges resolved.
+it('the site takes no text of the library from its dist/', () => {
+  assert.ok(importedByTheSite.length > 0, 'the import resolver found nothing, so it is broken');
+  assert.deepEqual(
+    importedByTheSite.filter((file) => file.startsWith(LIBRARY_DIST) && file !== `${LIBRARY_DIST}package.json`),
+    [],
+    'read these from their source in packages/twopoint5d/',
+  );
+});
+
+for (const target of ['build', 'typecheck']) {
+  it(`every source file the site imports from outside the app is an input of lookbook:${target}`, () => {
+    const inputs = new Set(targetInputs(`lookbook:${target}`));
+    assert.deepEqual(
+      importedByTheSite.filter((file) => !file.startsWith(LIBRARY_DIST) && !inputs.has(file)),
+      [],
+      `a change to these files leaves an old site in the Nx cache; add them to the inputs of the target in apps/lookbook/project.json`,
+    );
+  });
+}
+
 for (const target of ['test', 'coverage']) {
   it(`every file the site modules import from outside the app is an input of lookbook:${target}`, () => {
-    const imported = importedFromOutsideTheApp();
+    const imported = importedFromOutsideTheApp(filesIn(siteDir, /\.ts$/));
     assert.ok(imported.length > 0, 'the import resolver found nothing, so it is broken');
     const inputs = new Set(targetInputs(`lookbook:${target}`));
     assert.deepEqual(

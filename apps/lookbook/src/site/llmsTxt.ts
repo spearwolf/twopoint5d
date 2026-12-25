@@ -2,11 +2,12 @@
 // detail and sections of links. The capability map of the library is its last section.
 
 import {markdownLines} from '../../../../scripts/shared/markdownFences.mjs';
+import {INSTALL} from './agentCommands.js';
 
 export interface LlmsTxtInput {
   /** The one-line summary of the library: the `description` of its package.json. */
   summary: string;
-  /** The text of `dist/CAPABILITIES.md` of the library. */
+  /** The capability map of the library, which its package ships as `CAPABILITIES.md`. */
   capabilities: string;
   /** The guides in reading order, each with the H1 of its page. */
   guides: {id: string; title: string}[];
@@ -39,7 +40,7 @@ export function llmsTxt({summary, capabilities, guides, site}: LlmsTxtInput): st
     '',
     `> ${summary}`,
     '',
-    'Install it with `npm install @spearwolf/twopoint5d three @spearwolf/eventize @spearwolf/signalize`. twopoint5d is a feature set for an existing three.js project, not a three.js wrapper: lots of 2D sprites and billboards in a 3D scene.',
+    `Install it with \`${INSTALL}\`. twopoint5d is a feature set for an existing three.js project, not a three.js wrapper: lots of 2D sprites and billboards in a 3D scene.`,
     '',
     'Every guide and every page of the atlas is served as Markdown as well: put `.md` in place of the last slash of its URL.',
     '',

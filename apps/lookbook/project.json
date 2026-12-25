@@ -28,6 +28,9 @@
         "{workspaceRoot}/packages/twopoint5d/docs/images/**/*",
         "{workspaceRoot}/packages/twopoint5d/catalog/**/*",
         "{workspaceRoot}/packages/twopoint5d/CHANGELOG.md",
+        "{workspaceRoot}/packages/twopoint5d/package.json",
+        "{workspaceRoot}/scripts/agentPackage/capabilityMap.mjs",
+        "{workspaceRoot}/scripts/agentPackage/siteOrigin.mjs",
         "{workspaceRoot}/scripts/shared/markdownFences.mjs",
         "{workspaceRoot}/scripts/shared/markdownLinks.mjs",
         {"dependentTasksOutputFiles": "**/*", "transitive": true}
@@ -42,6 +45,9 @@
         "{workspaceRoot}/packages/twopoint5d/catalog/**/*",
         "{workspaceRoot}/packages/twopoint5d/README-pkg.md",
         "{workspaceRoot}/packages/twopoint5d/CHANGELOG.md",
+        "{workspaceRoot}/packages/twopoint5d/package.json",
+        "{workspaceRoot}/scripts/agentPackage/capabilityMap.mjs",
+        "{workspaceRoot}/scripts/agentPackage/siteOrigin.mjs",
         "{workspaceRoot}/scripts/shared/markdownFences.mjs",
         "{workspaceRoot}/scripts/shared/markdownLinks.mjs",
         {"dependentTasksOutputFiles": "**/*", "transitive": true}
@@ -55,6 +61,7 @@
         "{workspaceRoot}/packages/twopoint5d/docs/guides.json",
         "{workspaceRoot}/packages/twopoint5d/catalog/kinds.yaml",
         "{workspaceRoot}/packages/twopoint5d/catalog/topics.yaml",
+        "{workspaceRoot}/packages/twopoint5d/README-pkg.md",
         "{workspaceRoot}/scripts/shared/markdownFences.mjs",
         "{workspaceRoot}/scripts/shared/markdownLinks.mjs",
         {"dependentTasksOutputFiles": "**/*", "transitive": true}
@@ -70,6 +77,7 @@
         "{workspaceRoot}/packages/twopoint5d/docs/guides.json",
         "{workspaceRoot}/packages/twopoint5d/catalog/kinds.yaml",
         "{workspaceRoot}/packages/twopoint5d/catalog/topics.yaml",
+        "{workspaceRoot}/packages/twopoint5d/README-pkg.md",
         "{workspaceRoot}/scripts/shared/markdownFences.mjs",
         "{workspaceRoot}/scripts/shared/markdownLinks.mjs",
         {"dependentTasksOutputFiles": "**/*", "transitive": true}
