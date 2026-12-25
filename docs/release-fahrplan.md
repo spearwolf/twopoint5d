@@ -27,16 +27,18 @@ was als Nächstes zu tun ist. **M** heißt: macht der Maintainer selbst oder gib
 Zuerst das Paket: Es bringt die passende three-Version mit, und die Site beschreibt danach nichts mehr, was
 es auf npm nicht gibt.
 
-- [ ] Die offenen Änderungen auf `main` sind committet, `git status` ist leer
-- [ ] `[Unreleased]` in `packages/twopoint5d/CHANGELOG.md` durchlesen; der Migration Guide nennt jeden Bruch,
+- [x] Die offenen Änderungen auf `main` sind committet, `git status` ist leer
+- [x] `[Unreleased]` in `packages/twopoint5d/CHANGELOG.md` durchlesen; der Migration Guide nennt jeden Bruch,
       three 0.188 eingeschlossen
-- [ ] Release-Commit `chore: release twopoint5d v0.29.0` nach »Cutting a release« im Skill `updating-changelog`:
+- [x] Release-Commit `chore: release twopoint5d v0.29.0` nach »Cutting a release« im Skill `updating-changelog`:
       Changelog-Überschrift mit Datum und Absatz, `version` in `packages/twopoint5d/package.json`
-- [ ] Im selben Commit `since: unreleased` → `since: 0.29.0` in allen Katalogeinträgen
+- [x] Im selben Commit `since: unreleased` → `since: 0.29.0` in allen Katalogeinträgen
       (`git grep -l "since: unreleased" packages/twopoint5d/catalog`)
-- [ ] `pnpm run ci` ist grün
+- [x] `pnpm run ci` ist grün
 - [ ] **M** Push auf `main`. Der Push ist die Veröffentlichung: `deploy.yml` baut nach der CI, publiziert nach
       npm und setzt den Tag `v0.29.0`
+
+Vorbereitet am 2026-12-25. Geht der Push an einem anderen Tag raus, zieht das Datum der Changelog-Überschrift mit.
 
 **Abnahme**
 
