@@ -1,0 +1,15 @@
+---
+// The rainbow line above every page of the site and of the demos. Its colours run; for a visitor who asks
+// for reduced motion they stand still, which the element itself knows no switch for: a slice then takes
+// some 30 years to the next colour.
+import RainbowLine from '@spearwolf/astro-rainbow-line';
+import {RAINBOW_COLORS} from './rainbowColors';
+---
+
+<RainbowLine shadow colorSliceWidth={32} cycleColors={RAINBOW_COLORS} />
+
+<script>
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    for (const line of document.querySelectorAll('rainbow-line')) line.setAttribute('slice-cycle-time', '1e9');
+  }
+</script>

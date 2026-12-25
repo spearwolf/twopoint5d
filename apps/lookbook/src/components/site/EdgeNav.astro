@@ -6,10 +6,9 @@
 //
 // The names of the view transition to a demo are here for the logo and the line, which both pages have
 // (README.md, "Navbar view transitions").
-import RainbowLine from '@spearwolf/astro-rainbow-line';
 import {lookbookUrl, makeUrl} from '~demos/utils/makeUrl';
 import twopoint5d from '../../images/twopoint5d-logo.svg?url';
-import {RAINBOW_COLORS} from '../rainbowColors';
+import SiteRainbow from '../SiteRainbow.astro';
 import '../../styles/skin.css';
 
 export interface Props {
@@ -30,7 +29,7 @@ const tabs = [
 ---
 
 <div class="edge" id={id}>
-  <div class="edge-rainbow"><RainbowLine shadow colorSliceWidth={32} cycleColors={RAINBOW_COLORS} /></div>
+  <div class="edge-rainbow"><SiteRainbow /></div>
   <a class="edge-logo" href={makeUrl('')} aria-label="twopoint5d, to the front page">
     <img src={twopoint5d} alt="" width="2325" height="556" />
   </a>

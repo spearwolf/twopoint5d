@@ -1,8 +1,7 @@
 ---
-import RainbowLine from '@spearwolf/astro-rainbow-line';
 import {lookbookUrl} from '~demos/utils/makeUrl';
 import Markdown from './Markdown.astro';
-import {RAINBOW_COLORS} from './rainbowColors';
+import SiteRainbow from './SiteRainbow.astro';
 import twopoint5d from '../images/twopoint5d-logo.svg?url';
 import CloseDialogIcon from './icons/CloseDialogIcon.astro';
 import EnterFullscreenIcon from './icons/EnterFullscreenIcon.astro';
@@ -36,7 +35,7 @@ const githubUrl = `https://github.com/spearwolf/twopoint5d/blob/main/apps/lookbo
   </div>
 
   <div class="rainbow-line-container">
-    <RainbowLine shadow colorSliceWidth={32} cycleColors={RAINBOW_COLORS} />
+    <SiteRainbow />
   </div>
 
   <header class="lookbook-demo-header flex justify-start items-center gap-3 px-3 sm:gap-4 sm:px-4 lg:px-6">
