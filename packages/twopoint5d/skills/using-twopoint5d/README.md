@@ -28,13 +28,21 @@ never `../`, because the folder is installed on its own. Install the whole folde
 your project once, from the project root:
 
 ```sh
+npx skills sync --include '@spearwolf/twopoint5d' -a claude-code codex -y
+```
+
+[`skills`](https://github.com/vercel-labs/skills) links the skill of the package into `.agents/skills/`,
+where Codex and most other agents look, and from there into `.claude/skills/` for Claude Code. It runs on
+Windows, macOS and Linux. By hand, for Claude Code on macOS and Linux:
+
+```sh
 mkdir -p .claude/skills
 ln -s ../../node_modules/@spearwolf/twopoint5d/skills/using-twopoint5d .claude/skills/using-twopoint5d
 ```
 
-The link is relative, so it holds in every clone of the project, and it follows every upgrade of
-the library: the skill always describes the version you have installed. It works with npm and
-with pnpm, whose `node_modules/@spearwolf/twopoint5d` is a link itself. Commit the link if your
+The links are relative, so they hold in every clone of the project, and they follow every upgrade of
+the library: the skill always describes the version you have installed. They work with npm and
+with pnpm, whose `node_modules/@spearwolf/twopoint5d` is a link itself. Commit them if your
 team works with agents, and keep `node_modules` out of git as usual.
 
 A copy works too (`cp -r` instead of `ln -s`), also into `~/.claude/skills/` for every project of

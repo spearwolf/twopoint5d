@@ -1,0 +1,26 @@
+{
+  "name": "street-brawl",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "dev": "vite --port 5311 --strictPort",
+    "build": "vite build --base=./",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@spearwolf/eventize": "^6.3.0",
+    "@spearwolf/signalize": "^1.0.0",
+    "@spearwolf/twopoint5d": "file:../../pkg/spearwolf-twopoint5d-0.28.0.tgz",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.188.0",
+    "playwright": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

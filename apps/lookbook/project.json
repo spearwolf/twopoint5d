@@ -62,6 +62,9 @@
         "{workspaceRoot}/packages/twopoint5d/catalog/kinds.yaml",
         "{workspaceRoot}/packages/twopoint5d/catalog/topics.yaml",
         "{workspaceRoot}/packages/twopoint5d/README-pkg.md",
+        "{workspaceRoot}/packages/twopoint5d/skills/using-twopoint5d/SKILL.md",
+        "{workspaceRoot}/README.md",
+        "{workspaceRoot}/pnpm-workspace.yaml",
         "{workspaceRoot}/scripts/shared/markdownFences.mjs",
         "{workspaceRoot}/scripts/shared/markdownLinks.mjs",
         {"dependentTasksOutputFiles": "**/*", "transitive": true}
@@ -78,6 +81,9 @@
         "{workspaceRoot}/packages/twopoint5d/catalog/kinds.yaml",
         "{workspaceRoot}/packages/twopoint5d/catalog/topics.yaml",
         "{workspaceRoot}/packages/twopoint5d/README-pkg.md",
+        "{workspaceRoot}/packages/twopoint5d/skills/using-twopoint5d/SKILL.md",
+        "{workspaceRoot}/README.md",
+        "{workspaceRoot}/pnpm-workspace.yaml",
         "{workspaceRoot}/scripts/shared/markdownFences.mjs",
         "{workspaceRoot}/scripts/shared/markdownLinks.mjs",
         {"dependentTasksOutputFiles": "**/*", "transitive": true}

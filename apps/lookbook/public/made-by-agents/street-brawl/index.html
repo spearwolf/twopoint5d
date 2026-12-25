@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <title>Street Brawl</title>
+    <link rel="icon" href="data:," />
+    <script type="module" crossorigin src="./assets/index-DhZocgYC.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-BZJyG2pj.css">
+  </head>
+  <body>
+    <canvas id="game" resize-to="window" aria-label="Street Brawl game view"></canvas>
+    <header id="hud">
+      <div>HP <span id="hp" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="6"></span></div>
+      <div>BOTS <span id="bots"></span></div>
+    </header>
+    <p id="help">← → run · ↑ / Space jump · J punch · K kick (in the air: flying kick)</p>
+    <div id="message" hidden>
+      <h1></h1>
+      <p></p>
+      <button type="button">Play</button>
+    </div>
+    <nav id="touch" aria-label="Touch controls">
+      <div>
+        <button type="button" data-key="left" aria-label="Run left">◀</button>
+        <button type="button" data-key="right" aria-label="Run right">▶</button>
+      </div>
+      <div>
+        <button type="button" data-key="punch">PUNCH</button>
+        <button type="button" data-key="kick">KICK</button>
+        <button type="button" data-key="jump">JUMP</button>
+      </div>
+    </nav>
+  </body>
+</html>

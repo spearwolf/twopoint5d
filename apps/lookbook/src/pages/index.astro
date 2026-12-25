@@ -13,8 +13,8 @@ import {lookbookUrl, makeUrl} from '~demos/utils/makeUrl';
 import LandingLayout from '~layouts/LandingLayout.astro';
 import manifest from '../../../../packages/twopoint5d/dist/package.json';
 import {assetChips, lookbookStrip} from '../landing/landingData';
-import {prompt} from '../site/agentCommands';
 import {GUIDES} from '../site/guides';
+import {ORDERS, promptOf, resultOf} from '../site/sayIt';
 
 const {demos} = loadMetadataForDemos();
 const wall = lookbookStrip(demos);
@@ -24,6 +24,7 @@ const features = (await getCollection('catalog')).length;
 const atlasUrl = makeUrl('atlas/');
 const docsUrl = makeUrl('docs/');
 const agentsUrl = makeUrl('agents/');
+const order = ORDERS[0]!;
 
 const bootLog = [
   `[INIT] twopoint5d v${manifest.version}`,
@@ -113,20 +114,24 @@ const description =
       <img class="agents-robot" src={assetsUrl('poster/robot.webp')} width="826" height="1100" loading="lazy" alt="" />
       <div class="card card-prompt">
         <p class="card-title wide">Say this</p>
-        <CopyBlock text={prompt(Astro.site!)} />
+        <CopyBlock text={promptOf(order, Astro.site!)} />
       </div>
       <div class="card card-files">
         <p class="card-title wide">It reads this</p>
         <ul class="mono">
-          <li><a href={makeUrl('llms.txt')}>/llms.txt</a><span>the whole library on one page</span></li>
+          <li><a href={makeUrl('llms.txt')}>/llms.txt</a><span>every feature, a line each</span></li>
           <li><a href={makeUrl('docs/sprites.md')}>/docs/sprites.md</a><span>every guide, as Markdown</span></li>
           <li>
             <a href={makeUrl('atlas/sprites/impostors.md')}>/atlas/&hellip;.md</a
             ><span>{features} features: good for, not for</span>
           </li>
-          <li><b>SKILL.md</b><span>in the npm package, versioned with it</span></li>
+          <li><b>SKILL.md</b><span>in the npm package, of its version</span></li>
         </ul>
       </div>
+      <a class="came-back" href={`${agentsUrl}#say-it`}>
+        <img src={resultOf(order).picture} width="1280" height="800" loading="lazy" alt={order.alt} />
+        <span class="hand"><span class="bar">this came back. play it.</span></span>
+      </a>
       <a class="slab slab-dark agents-more" href={agentsUrl}>Set your agent up</a>
       <div class="have">
         <p class="hand">what have you got?</p>

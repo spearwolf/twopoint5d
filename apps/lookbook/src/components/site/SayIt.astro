@@ -1,0 +1,237 @@
+---
+// The words to say to an agent, and what came back: a tab per order, its prompt beside the game the agent
+// made of it, which starts when it is asked to. Without a script the picture leads to the game's own page.
+import CopyBlock from './CopyBlock.astro';
+import {KIT, ORDERS, promptOf, resultOf} from '../../site/sayIt';
+---
+
+<div class="say-it">
+  <fieldset>
+    <legend class="hand">what shall it be?</legend>
+    {ORDERS.map(({id, label}, i) => (
+      <label class="wide">
+        <input type="radio" name="say-it" value={id} checked={i === 0} />
+        <span>{label}</span>
+      </label>
+    ))}
+  </fieldset>
+  {ORDERS.map((order) => {
+    const {page, picture, code} = resultOf(order);
+    const {minutes, lines, model, date} = order.run;
+    return (
+      <div class="order" data-order={order.id}>
+        <div class="words">
+          <div class="step-card">
+            <CopyBlock text={promptOf(order, Astro.site!)} />
+          </div>
+          <p>
+            Paste it as it is. The art comes along: a fighter with ten moves, a bot in four colours, a city in three layers and a
+            tile set,{' '}
+            <a href={KIT} download>
+              as a zip
+            </a>
+            , free to use.
+          </p>
+        </div>
+        <figure>
+          <a class="play" href={page} data-play>
+            <img src={picture} width="1280" height="800" loading="lazy" alt={order.alt} />
+            <span class="wide">Play it</span>
+          </a>
+          <figcaption>
+            <b class="hand">this came back.</b>
+            <span class="mono">
+              One prompt, {minutes} minutes, {lines} lines. Nobody touched it since. {model}, {date}. <a href={code}>The code</a>
+            </span>
+          </figcaption>
+        </figure>
+      </div>
+    );
+  })}
+</div>
+
+<style>
+  fieldset {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem 0.8rem;
+    margin: 1.4rem 0 0;
+    padding: 0;
+    border: 0;
+  }
+
+  legend {
+    margin-bottom: 0.6rem;
+    padding: 0;
+    color: var(--acid);
+    font-size: 1.6rem;
+    transform: rotate(-1.5deg);
+  }
+
+  label {
+    cursor: pointer;
+  }
+
+  input {
+    position: absolute;
+    opacity: 0;
+  }
+
+  label span {
+    display: block;
+    padding: 0.7em 0.8em 0.6em;
+    border: 4px solid var(--paper);
+    font-size: 1.05rem;
+    line-height: 1;
+  }
+
+  label:hover span {
+    background: var(--paper);
+    color: var(--ink);
+  }
+
+  input:checked + span {
+    border-color: var(--magenta);
+    background: var(--magenta);
+    color: var(--ink);
+  }
+
+  input:focus-visible + span {
+    outline: 4px solid var(--cyan);
+    outline-offset: 3px;
+  }
+
+  .order {
+    display: none;
+    gap: 3rem;
+    margin-top: 1.6rem;
+  }
+
+  .say-it:has(input[value='street-brawl']:checked) [data-order='street-brawl'],
+  .say-it:has(input[value='website-hero']:checked) [data-order='website-hero'],
+  .say-it:has(input[value='title-screen']:checked) [data-order='title-screen'] {
+    display: grid;
+  }
+
+  .step-card {
+    border: 6px solid var(--paper);
+    background: var(--acid);
+    color: var(--ink);
+    transform: rotate(-0.6deg);
+  }
+
+  .words p {
+    max-width: 44ch;
+    margin-top: 1.8rem;
+    font-weight: 600;
+    font-size: 1.1rem;
+    line-height: 1.35;
+  }
+
+  .words a,
+  figcaption a {
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+  }
+
+  .words a:hover,
+  figcaption a:hover {
+    background: var(--acid);
+    color: var(--ink);
+  }
+
+  figure {
+    min-width: 0;
+    margin: 0;
+  }
+
+  .play,
+  figure :global(iframe) {
+    display: block;
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    border: 6px solid var(--paper);
+    box-shadow: 12px 12px 0 var(--magenta);
+  }
+
+  .play img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .play span {
+    position: absolute;
+    right: -0.6rem;
+    bottom: -1.1rem;
+    padding: 0.6em 0.7em 0.5em;
+    border: 4px solid var(--ink);
+    background: var(--red);
+    color: var(--ink);
+    font-size: clamp(1.4rem, 3vw, 2.4rem);
+    transform: rotate(-4deg);
+  }
+
+  .play:hover span {
+    background: var(--acid);
+  }
+
+  .play:focus-visible {
+    outline: 4px solid var(--cyan);
+    outline-offset: 4px;
+  }
+
+  figcaption {
+    display: grid;
+    gap: 0.4rem;
+    margin-top: 1.9rem;
+  }
+
+  figcaption b {
+    color: var(--acid);
+    font-weight: 400;
+    font-size: 1.6rem;
+    transform: rotate(-1deg);
+    transform-origin: left;
+  }
+
+  figcaption span {
+    max-width: 60ch;
+    font-size: 0.95rem;
+    line-height: 1.5;
+  }
+
+  @media (width >= 64rem) {
+    .order {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      align-items: start;
+    }
+  }
+</style>
+
+<script>
+  const playing = new Map<HTMLIFrameElement, HTMLAnchorElement>();
+
+  // the game takes the place of its picture, and the keys with it; a modified click opens it on its own
+  document.addEventListener('click', (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+    const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[data-play]') : null;
+    if (!link) return;
+    event.preventDefault();
+    const frame = document.createElement('iframe');
+    frame.src = link.href;
+    frame.title = link.querySelector('img')?.alt ?? '';
+    frame.addEventListener('load', () => frame.focus());
+    link.replaceWith(frame);
+    playing.set(frame, link);
+  });
+
+  // a game nobody looks at does not go on: another tab puts its picture back
+  document.addEventListener('change', (event) => {
+    if (!(event.target instanceof HTMLInputElement) || event.target.name !== 'say-it') return;
+    for (const [frame, link] of playing) frame.replaceWith(link);
+    playing.clear();
+  });
+</script>

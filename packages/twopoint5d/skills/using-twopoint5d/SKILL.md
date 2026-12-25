@@ -12,7 +12,7 @@ meshes of your own sit in the same `Scene`. It renders through the `WebGPURender
 `three/webgpu`, with WebGL 2 as the fallback; a `WebGLRenderer` is not supported. ESM only.
 
 ```sh
-npm install @spearwolf/twopoint5d three @spearwolf/eventize @spearwolf/signalize
+npm install @spearwolf/twopoint5d three@0.188 @spearwolf/eventize @spearwolf/signalize
 ```
 
 Peers: `three` on a tilde range (one 0.x minor at a time), `@spearwolf/eventize`,

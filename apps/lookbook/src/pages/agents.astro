@@ -6,34 +6,28 @@ import CopyBlock from '~components/site/CopyBlock.astro';
 import assetsUrl from '~demos/utils/assetsUrl';
 import {makeUrl} from '~demos/utils/makeUrl';
 import SiteLayout from '~layouts/SiteLayout.astro';
-import {INSTALL, LINK_SKILL, prompt} from '../site/agentCommands';
+import SayIt from '~components/site/SayIt.astro';
+import {INSTALL, LINK_SKILL, SYNC_SKILL} from '../site/agentCommands';
 import {GUIDES} from '../site/guides';
 
 const features = (await getCollection('catalog')).length;
-
-const steps = [
-  {
-    title: 'Install',
-    text: INSTALL,
-    note: 'The npm package ships the skill, the catalog and the guides, in the version you installed.',
-  },
-  {
-    title: 'Link',
-    text: LINK_SKILL,
-    note: 'From the root of your project. The link follows every upgrade, so the skill always describes the library you have. Commit it.',
-  },
-  {title: 'Say it', text: prompt(Astro.site!), note: 'Put your own art and your own game in. The rest your agent looks up.'},
-];
 
 const reads = [
   {
     name: 'CAPABILITIES.md',
     href: makeUrl('llms.txt'),
-    what: 'Every feature in one line, by the art you have and by what you build. First.',
+    what: 'Every feature in one line, then by the art you have and by what you build. First. Online as /llms.txt.',
   },
   {name: 'catalog/', href: makeUrl('atlas/'), what: `${features} entries: good for, not for, and the code each one saves.`},
   {name: 'docs/', href: makeUrl('docs/'), what: `${GUIDES.length} guides, one section at a time.`},
 ];
+
+// the sums of the last pass over all twelve briefs that judged a baseline, "The summary table" of the record
+const EVAL = {
+  without: 23,
+  with: '3 to 5',
+  record: 'https://github.com/spearwolf/twopoint5d/blob/main/docs/briefing-eval/records/2026-12-09-0.25.0-menus-recipe.md',
+};
 ---
 
 <SiteLayout
@@ -51,21 +45,41 @@ const reads = [
     <img src={assetsUrl('poster/robot.webp')} width="826" height="1100" alt="" />
   </div>
 
+  <section class="proof">
+    <p class="wide"><span>{EVAL.without}</span> <span class="frak">without,</span></p>
+    <p class="wide"><span>{EVAL.with}</span> <span class="frak">with.</span></p>
+    <p class="fine">
+      Twelve jobs, the same agent. Counted: what it wrote by hand although the library ships it, without the files below and in
+      three runs with them. Claude Sonnet 5.5, December 2026, on an early build of 0.26.{' '}
+      <a href={EVAL.record}>Every count, job by job</a>
+    </p>
+  </section>
+
   <ol class="steps">
-    {steps.map((step, i) => (
-      <li>
-        <h2>
-          <span class="frak" aria-hidden="true">
-            {i + 1}
-          </span>
-          <span class="wide">{step.title}</span>
-        </h2>
-        <div class="step-card">
-          <CopyBlock text={step.text} />
-        </div>
-        <p>{step.note}</p>
-      </li>
-    ))}
+    <li>
+      <h2><span class="frak" aria-hidden="true">1</span><span class="wide">Install</span></h2>
+      <div class="step-card"><CopyBlock text={INSTALL} /></div>
+      <p>
+        The package ships the skill, the catalog and the guides, in the version you installed. three.js is named with its version
+        because every release goes with one minor of it.
+      </p>
+    </li>
+    <li>
+      <h2><span class="frak" aria-hidden="true">2</span><span class="wide">Link</span></h2>
+      <div class="step-card"><CopyBlock text={SYNC_SKILL} /></div>
+      <p>
+        From the root of your project. The skill now lies where Claude Code looks, <code>.claude/skills</code>, and where Codex
+        and most others do, <code>.agents/skills</code>. Both are links: they follow every upgrade. Commit them.
+      </p>
+      <details>
+        <summary>By hand, for Claude Code on macOS and Linux</summary>
+        <div class="step-card"><CopyBlock text={LINK_SKILL} /></div>
+      </details>
+    </li>
+    <li id="say-it">
+      <h2><span class="frak" aria-hidden="true">3</span><span class="wide">Say it</span></h2>
+      <SayIt />
+    </li>
   </ol>
 
   <section class="reads">
@@ -85,8 +99,9 @@ const reads = [
   <section class="you">
     <h2 class="wide">You are the agent?</h2>
     <p class="mono">
-      Skip the paint. <a href={makeUrl('llms.txt')}>/llms.txt</a> is the whole map in plain text. Every guide and every page of
-      the atlas has a twin in Markdown: put <b>.md</b> in place of the last slash, as in{' '}
+      Skip the paint. <a href={makeUrl('llms.txt')}>/llms.txt</a> is the whole map in plain text, every feature in its first half.
+      The library is installed already? Then read its <b>CAPABILITIES.md</b> instead: that one is of your version. Every guide and
+      every feature of the atlas has a twin in Markdown: put <b>.md</b> in place of the last slash, as in{' '}
       <a href={makeUrl('docs/sprites.md')}>/docs/sprites.md</a>.
     </p>
   </section>
@@ -129,6 +144,42 @@ const reads = [
     margin: 0 -3rem -9rem auto;
   }
 
+  .proof {
+    margin: 0 calc(-1 * var(--edge-right) - var(--gutter)) 0 calc(-1 * var(--gutter));
+    padding: 3rem calc(var(--edge-right) + var(--gutter)) 3.5rem var(--gutter);
+    background: var(--magenta);
+  }
+
+  .proof .wide {
+    font-size: clamp(3.4rem, 13vw, 12rem);
+  }
+
+  .proof .wide + .wide {
+    margin-left: 0.6em;
+  }
+
+  .proof .frak {
+    text-transform: none;
+  }
+
+  .proof .fine {
+    max-width: 62ch;
+    margin-top: 1.8rem;
+    font-weight: 600;
+    font-size: 1.05rem;
+    line-height: 1.4;
+  }
+
+  .proof a {
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+  }
+
+  .proof a:hover {
+    background: var(--ink);
+    color: var(--magenta);
+  }
+
   .steps {
     position: relative;
     margin: 0 calc(-1 * var(--edge-right) - var(--gutter)) 0 calc(-1 * var(--gutter));
@@ -137,7 +188,7 @@ const reads = [
     color: var(--paper);
   }
 
-  .steps li + li {
+  .steps > li + li {
     margin-top: 4.5rem;
   }
 
@@ -168,6 +219,30 @@ const reads = [
     font-weight: 600;
     font-size: 1.1rem;
     line-height: 1.35;
+  }
+
+  .steps code {
+    font-family: var(--face-mono);
+    font-size: 0.92em;
+  }
+
+  .steps details {
+    max-width: 56rem;
+    margin-top: 1.4rem;
+  }
+
+  .steps summary {
+    width: max-content;
+    max-width: 100%;
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+    cursor: pointer;
+  }
+
+  .steps summary:hover {
+    background: var(--acid);
+    color: var(--ink);
   }
 
   .reads {
@@ -254,12 +329,8 @@ const reads = [
       margin: 0;
     }
 
-    .steps li:nth-child(2) {
+    .steps > li:nth-child(2) {
       margin-left: 18vw;
-    }
-
-    .steps li:nth-child(3) {
-      margin-left: 6vw;
     }
   }
 </style>

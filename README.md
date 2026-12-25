@@ -94,7 +94,7 @@ whole gate.
 ## Usage
 
 ```sh
-npm install @spearwolf/twopoint5d three @spearwolf/eventize @spearwolf/signalize
+npm install @spearwolf/twopoint5d three@0.188 @spearwolf/eventize @spearwolf/signalize
 ```
 
 `three`, `@spearwolf/eventize` and `@spearwolf/signalize` are peer dependencies: the

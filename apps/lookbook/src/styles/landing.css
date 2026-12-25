@@ -446,6 +446,36 @@ ul {
   color: var(--acid);
 }
 
+/* the game an agent made of the prompt, stuck on below it */
+.came-back {
+  display: block;
+  position: relative;
+  z-index: 2;
+  margin-top: 2.5rem;
+  border: 6px solid var(--paper);
+  box-shadow: 0 0 0 4px var(--ink);
+  transform: rotate(1.4deg);
+}
+
+.came-back img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.came-back > span {
+  position: absolute;
+  right: -0.4rem;
+  bottom: -0.9rem;
+  font-size: 1.4rem;
+  transform: rotate(-3deg);
+}
+
+.came-back:hover .bar {
+  --bar: var(--red);
+  --bar-ink: var(--ink);
+}
+
 .agents-more {
   margin-top: 2.5rem;
 }
@@ -1099,8 +1129,16 @@ ul {
     font-size: 1.1rem;
   }
 
+  .came-back {
+    grid-column: 2 / -1;
+    grid-row: 3;
+    z-index: 3;
+    margin-top: 3rem;
+  }
+
   .card-files {
     grid-column: 2 / -1;
+    grid-row: 2;
     z-index: 3;
     margin-top: 24rem;
   }
@@ -1109,7 +1147,7 @@ ul {
     grid-column: 1;
     grid-row: 3;
     justify-self: start;
-    margin-top: -4rem;
+    margin-top: 3.5rem;
     font-size: 1.4rem;
     z-index: 3;
   }

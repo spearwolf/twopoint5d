@@ -1,0 +1,43 @@
+html,
+body {
+  margin: 0;
+  overflow: hidden;
+  background: #12063c;
+}
+
+main {
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+canvas {
+  display: block;
+}
+
+header {
+  position: fixed;
+  top: clamp(1.5rem, 8vh, 6rem);
+  left: clamp(1.25rem, 6vw, 7rem);
+  right: 1.25rem;
+  pointer-events: none;
+  color: #fff;
+  font-family: Impact, 'Arial Narrow', 'Roboto Condensed', system-ui, sans-serif;
+}
+
+h1 {
+  max-width: 7em;
+  margin: 0;
+  font-size: clamp(3rem, 9vw, 8rem);
+  line-height: 0.95;
+  text-transform: uppercase;
+  text-shadow: 0.05em 0.05em 0 #ff2bd0, 0.1em 0.1em 0 #0b0614;
+}
+
+p {
+  margin: 1.5rem 0 0;
+  font-size: 1.25rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #19e3ff;
+}

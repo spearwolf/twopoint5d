@@ -15,6 +15,6 @@
     }
   },
   // Build output, vendored scripts and the coverage report are no source of the program;
-  // assets-src/tsconfig.json checks the asset generators.
-  "exclude": ["dist", "public", "coverage", "assets-src"]
+  // assets-src/tsconfig.json checks the asset generators; made-by-agents/ is what agents wrote, as they left it.
+  "exclude": ["dist", "public", "coverage", "assets-src", "made-by-agents"]
 }

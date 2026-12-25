@@ -18,6 +18,10 @@
       // @spearwolf/astro-rainbow-line loads it at runtime, so it is not dead weight even
       // though nothing in the repo references it (see AGENTS.md)
       "!apps/lookbook/public/js",
+      // the games coding agents made of the prompts of /agents/, kept as the agents left them, and
+      // their builds; see apps/lookbook/made-by-agents/README.md
+      "!apps/lookbook/made-by-agents/*",
+      "!apps/lookbook/public/made-by-agents",
       // report artifact, rewritten wholesale by its generator
       "!audit.html",
       // image assets, exported by the tools that drew them

@@ -563,7 +563,9 @@ peer conflict until that release is published. A bump takes these steps:
    version of `three`
    (`git grep -nE "three 0\.[0-9]+|r1[0-9]{2}|@types/three@" -- packages`) against the
    sources of the new release, and raise the minor that
-   `packages/twopoint5d/README-pkg.md` names;
+   `packages/twopoint5d/README-pkg.md` names, in its text and in the install command, which stands in
+   `README.md`, the skill's `SKILL.md` and `apps/lookbook/src/site/agentCommands.ts` as well
+   (`agentCommands.spec.ts` holds the four together);
 4. `pnpm run ci`;
 5. an entry under `### Changed` and a section "The `three` peer dependency range" in the
    `### Migration Guide` of `packages/twopoint5d/CHANGELOG.md`.

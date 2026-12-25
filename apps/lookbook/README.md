@@ -25,7 +25,7 @@ The app is the whole site, not only the lookbook:
 | `/lookbook/`, `/lookbook/demos/<name>/` | the explorer and the demos |
 | `/docs/`, `/docs/<guide>/` | the guides of the library |
 | `/atlas/`, `/atlas/<topic>/<id>/` | the feature catalog: the index by topic, "I have …" and "I build …", and a page per feature |
-| `/agents/` | for coding agents and whoever sends one: install, the skill, the words to say, what to read in which order |
+| `/agents/` | for coding agents and whoever sends one: install, the skill, prompts with the games agents made of them ([how](made-by-agents/README.md)), what to read in which order |
 | `/changelog/` | the changelog of the library, every release; the footer leads there, no tab of the register |
 | `/llms.txt` | the library on one page of plain text |
 | `/docs/<guide>.md`, `/atlas/<topic>/<id>.md`, `/changelog.md` | the Markdown twin of every guide, every atlas page and the changelog (`src/site/markdownTwin.ts`), its links absolute and leading from twin to twin; the page names it in a `<link rel="alternate">` and on the stamp of its poster |
