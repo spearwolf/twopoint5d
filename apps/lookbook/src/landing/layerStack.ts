@@ -77,7 +77,7 @@ const PLATES: Record<string, string> = {
   'sky.png': '#f5f5f0',
   'city-far.png': '#b6ff3b',
   'city-near.png': '#ff3d8b',
-  'critter.aseprite': '#ffd400',
+  'critter.png': '#ffd400',
 };
 
 // the glyphs of landing-8 are white with a black outline. A palette swap draws the letters black and

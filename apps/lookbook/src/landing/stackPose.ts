@@ -20,7 +20,7 @@ export const LAYERS: readonly StackLayer[] = [
   {file: 'sky.png', z: -210},
   {file: 'city-far.png', z: -120},
   {file: 'city-near.png', z: -30},
-  {file: 'critter.aseprite', z: 70},
+  {file: 'critter.png', z: 70},
 ];
 
 /**
