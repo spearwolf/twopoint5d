@@ -1793,6 +1793,6 @@ seed. The generator needs Node and sharp alone.
 
 | file | is |
 | --- | --- |
-| `human.webp` (816 × 1100), `robot.webp` (826 × 1100), `beast.webp` (730 × 1100), `eye.webp` (788 × 1100) | the figures as stickers, trimmed |
+| `human.webp` (816 × 1100), `robot.webp` (826 × 1100), `beast.webp` (753 × 1100), `eye.webp` (788 × 1100) | the figures as stickers, trimmed |
 | `hero/city@900.webp`, `robot@260.webp`, `human.webp`, `flames@-160.webp` | the layers of the hero, bottom first, each on the whole canvas of 2600 × 1300; the depth behind the plane of the figures stands in the name, as `StageArt` reads it |
 | `hero-still.webp` (2600 × 1300) | the same layers, flat: what the hero shows without its scene. The splinters in front of it are meshes, `src/landing/heroShards.ts` |

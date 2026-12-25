@@ -5,7 +5,7 @@ import {mountCreature} from './creature.js';
 
 export const mount = mountCreature({
   name: 'beast',
-  still: {width: 15.42, height: 23.23, middle: 9.29},
+  still: {width: 15.42, height: 22.52, middle: 9.64},
   // the painting, 1792 × 2352, with 21 pixels more on every side; x = 0 is its pixel 895, y = 0 its pixel 2140
   ink: {width: 18.34, height: 23.94, x: 0.01, y: 9.64},
   hips: 9.5,
