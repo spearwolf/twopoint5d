@@ -57,15 +57,13 @@ The order holds the dependencies: no demo waits on a part that is not built
   counts whether an agent reaches for `FeatureMeshes` or hand-rolls an `InstancedMesh`
   ([`feature-meshes.md`](proposals/feature-meshes.md) §10); it costs runs.
 
-- [ ] **The guide examples that never clear** — about two dozen blocks under `docs/` build
-  `new StageRenderer(display).add(stage)` without `setClearColor()`, so whatever moves in them leaves a
-  trail; the skill says so since 2026-12-25. Either the examples name a colour, or a `StageRenderer` on a
-  `Display` clears by default, which is a breaking change.
+- [ ] **The guide examples that never clear** — 21 complete examples start a display without
+  `setClearColor()`, so whatever moves in them leaves a trail. The examples, the background and three
+  ways out: [#73](https://github.com/spearwolf/twopoint5d/issues/73).
 
-- [ ] **A backdrop layer that repeats sideways** — one painted image, scrolled by a factor in whole pixels,
-  its copies placed by the library. Three agents out of three wrote it by hand on 2026-12-25
-  (`apps/lookbook/made-by-agents/README.md`), and so does the lookbook's `platformer` (`Backdrop.ts`):
-  `ParallaxProjection` is not for pixel art, and `RepeatingTextureColor` repeats along a segment only.
+- [ ] **A backdrop layer that repeats sideways** — people place copies of the image by hand, though a
+  `Map2D` with one large tile already does it to the pixel. The recipe, the catalog entries that lead in a
+  circle, and whether a helper class is worth it: [#74](https://github.com/spearwolf/twopoint5d/issues/74).
 
 ## Done
 
