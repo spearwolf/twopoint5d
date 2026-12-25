@@ -138,91 +138,93 @@ falling off to 0 at the edges. Every column is the same, so a strip repeats alon
 
 ## platformer
 
+A street fight in a neon city, in the colours of the site. Pixel art at a high resolution: one pixel of it
+is meant to be one CSS pixel or smaller.
+
 | file | format | what |
 | --- | --- | --- |
-| `fighter.png` (256 × 256) + `fighter.json` | Aseprite hash, trimmed | the kung-fu fighter, 24 frames |
-| `goblin.png` (128 × 128) + `goblin.json` | Aseprite hash, trimmed | the goblin, 13 frames, in palette row 0 colours |
-| `goblin-palette.png` (16 × 4) | palette | the goblin's source colours and its red, blue and green variants |
-| `sky.png`, `mountains.png`, `machines.png` (512 × 216 each) | image | three parallax layers, back to front |
-| `tiles.png` (64 × 128) + `tiles.json` | TexturePacker hash | the tile set |
+| `fighter.png` + `fighter.json` | Aseprite hash, trimmed | the fighter, 36 frames |
+| `bot.png` + `bot.json` | Aseprite hash, trimmed | the bot, 12 frames, in palette row 0 colours |
+| `bot-palette.png` (16 × 4) | palette | the bot's source colours and its acid, cyan and magenta variants |
+| `tiles.png` (256 × 256) | tile set, 64 × 64, four a row, no margin, no spacing | the street and what stands on it |
+| `bursts.png` + `bursts.json` | TexturePacker hash, untrimmed | the star of a hit, the dust of a landing |
+| `sky.png` (4096 × 1024), `skyline.png` (1366 × 640), `streets.png` (2772 × 1024) | image | three parallax layers, back to front |
+| `street-fight-kit.zip` | zip, stored | all of the above and a `README.md`: the starter kit of `/agents/` |
 
-Generators: `platformer/puppet.mjs` (capsule puppet with two-bone IK), `fighter.mjs`,
-`goblin.mjs` (palette and poses), `backdrop.mjs` (layers and tiles), `generate.mjs`.
+**ComfyUI** painted the curated sources once, ink on white: 26 poses of the fighter, six of the bot, two
+streets and a skyline under `platformer/raw/`, recorded in `raw/source.json` with prompt and seed. The
+poses of the fighter follow skeletons, which `raw/pose.py` draws. The generator needs Node and sharp alone.
+
+- **`dye.mjs`** — every pixel goes through a ramp picked by the hue it was painted in, the picture is drawn
+  small, takes the colours of a fixed palette, is opaque or clear, and gets the paper edge of a sticker, 2
+  pixels wide: it keeps dark clothes readable in front of a night city. The ramps hold the colours of
+  `src/styles/skin.css`; a colour changed there changes here.
+- **`fighter.mjs`, `bot.mjs`** — the paintings of each animation, their timing, where the feet stand. The
+  idle and the ride are one painting each, bent by a breath and a bob.
+- **`city.mjs`** — the streets are joined and closed to a ring along the cut of the least difference; every
+  piece of paper that is no sky takes a neon of its own; the sky and its moon are drawn, in halftone.
+- **`street.mjs`** — the tiles and the bursts, vectors set in hard pixels.
+- **`kit.mjs`** — the notes in the zip. They name every tag, tile id and size below: change them together.
 
 **The Aseprite sheets** follow Aseprite 1.3's `--format json-hash` export with `--trim
---list-tags --list-layers --list-slices`: frame keys `"fighter 0.aseprite"` … `"fighter
-23.aseprite"` in frame order, each with `frame`, `rotated`, `trimmed`, `spriteSourceSize`,
-`sourceSize` and `duration` (ms); `meta.app` is `https://www.aseprite.org/`, `meta.frameTags`
-holds `name`, `from`, `to` (inclusive), `direction`, `repeat` and `color`, `meta.slices` one slice
-`pivot`. `repeat` is Aseprite's "Repeat" field, written as Aseprite writes it — a string, `"1"`, and
-only on a tag where it is set: the one-shots carry `"repeat": "1"`, the loops none.
-Both characters face **right**; mirror them with `Flip`.
+--list-tags --list-layers --list-slices`: frame keys `"fighter 0.aseprite"` … in frame order, each with
+`frame`, `rotated`, `trimmed`, `spriteSourceSize`, `sourceSize` and `duration` (ms); `meta.app` is
+`https://www.aseprite.org/`, `meta.frameTags` holds `name`, `from`, `to` (inclusive), `direction`, `repeat`
+and `color`, `meta.slices` one slice `pivot` over the whole canvas. `repeat` is Aseprite's "Repeat" field,
+written as Aseprite writes it — a string, `"1"`, and only on a tag where it is set: the one-shots carry it,
+the loops none. Both figures face **right**; mirror them with `Flip`.
 
-**`fighter`** — a 70s martial-arts film hero in a yellow jumpsuit with black side stripes, black
-bowl cut, black slippers. Canvas (`sourceSize`) 64 × 64; frames trimmed to their pixels.
+**`fighter`** — orange ponytail, yellow jacket, red ribbon, violet cargo pants, cyan sneakers, about 235
+pixels tall. Canvas 384 × 304, `pivot {x: 176, y: 295}`, the ground below her. No frame carries the height of
+a jump: in the air her hips hold one height, a little above that of her run, and the game moves her.
 
-| tag | frames | direction | repeat | durations (ms) |
-| --- | --- | --- | --- | --- |
-| `idle` | 0–3 | `pingpong` | — | 160, 140, 140, 160 — fighting stance, breathing |
-| `walk` | 4–9 | `forward` | — | 100 each — a stride in guard |
-| `kick` | 10–14 | `forward` | `"1"` | 80, 70, **320**, 90, 110 — chamber, extend, the held high side kick (frame 12), re-chamber, stance |
-| `flying-kick` | 15–20 | `forward` | `"1"` | 100, 90, 90, **380**, 100, 140 — crouch, take-off, tuck, the held flying kick (frame 18), descent, landing |
-| `hit` | 21–23 | `forward` | `"1"` | 80, 180, 160 — recoil and recover |
+| tag | frames | repeat | durations (ms) |
+| --- | --- | --- | --- |
+| `idle` | 0–7 | — | 90 each — a breath |
+| `run` | 8–15 | — | 70 each — two steps |
+| `jump`, `fall` | 16, 17 | — | 100 — one frame each, held by the game |
+| `land` | 18 | `"1"` | 110 |
+| `punch` | 19–21 | `"1"` | 60, **170**, 80 |
+| `kick` | 22–26 | `"1"` | 60, 50, **250**, 70, 60 — chamber, unfold, the held high side kick, chamber |
+| `flying-kick` | 27–32 | `"1"` | 80, 70, 70, **360**, 100, 100 — crouch, take-off, tuck, the held kick, descent, landing |
+| `hit` | 33–34 | `"1"` | 90, 210 |
+| `win` | 35 | — | 100 |
 
-`kick`, `flying-kick` and `hit` are one-shots: their repeat of 1 is what `AsepriteJson` and the
-built-in `aseprite` adapter of `TextureStore` read as `playback: 'once'`, which holds the last
-frame. Slice `pivot`: one key at frame 0, bounds the whole canvas `{x: 0, y: 0, w: 64, h: 64}`,
-`pivot {x: 32, y: 63}` — the pixel the feet stand on, the middle of the bottom row; as an anchor,
-(0.5, 1) of the untrimmed frame. In `idle` and `walk` the soles are on row 63; the flying kick
-leaves the ground inside the canvas, so the pivot stays where the ground is.
+The longest frame of a strike is the one that hits.
 
-**`goblin`** — squat, big-eared, a spiked club over its shoulder, facing right. Canvas 56 × 48,
-trimmed. Slice `pivot`: bounds `{x: 0, y: 0, w: 56, h: 48}`, `pivot {x: 28, y: 47}`.
+**`bot`** — a clawed robot on one ball wheel. Canvas 384 × 304, `pivot {x: 184, y: 295}`.
 
-| tag | frames | direction | repeat | durations (ms) |
-| --- | --- | --- | --- | --- |
-| `walk` | 0–3 | `forward` | — | 130 each |
-| `attack` | 4–7 | `forward` | `"1"` | 140, 60, **260**, 140 — wind-up, swing, the held strike (frame 6), recover |
-| `hit` | 8–9 | `forward` | `"1"` | 90, 200 |
-| `die` | 10–12 | `forward` | `"1"` | 120, 120, 400 — falls on its back; holds the last frame, then `Fade` |
+| tag | frames | repeat | durations (ms) |
+| --- | --- | --- | --- |
+| `roll` | 0–5 | — | 80 each |
+| `attack` | 6–8 | `"1"` | 260, **280**, 90 — wind-up, the claw stretched out, back |
+| `hit` | 9 | `"1"` | 190 |
+| `die` | 10–11 | `"1"` | 130, 400 — topples, lies in a heap; holds the last frame, then `Fade` |
 
-**`goblin-palette.png`** — 16 entries, one row per variant. Every pixel of `goblin.png` is
-exactly one of the row-0 colours (checked by the generator); entries 0, 5 and 9–13 are the same in
-every row.
+**`bot-palette.png`** — 16 entries, one row per variant: white (the source), acid, cyan, magenta. Every pixel
+of `bot.png` is exactly one of the row-0 colours (checked by the generator). Entry 0 paints the ink, 1–3 the
+dark body, 4–7 the armour from dark to light, 8–11 its lights from dark to light, 12 the paper edge; 13–15 are
+free. The rows stand in `bot.mjs`.
 
-| entry | paints | row 0, olive (source) | row 1, red | row 2, blue | row 3, green |
-| --- | --- | --- | --- | --- | --- |
-| 0 | outline | `#1a1016` | `#1a1016` | `#1a1016` | `#1a1016` |
-| 1–3 | skin light, skin, skin shadow | `#a8b04a` `#788a2e` `#4c5a1e` | `#f07a5e` `#c0402e` `#782018` | `#86bcf0` `#4a74c0` `#2a4080` | `#8ee86a` `#44a838` `#22661e` |
-| 4 | eye | `#ffd23a` | `#fff27a` | `#ff5040` | `#ff3a3a` |
-| 5 | teeth, claws | `#f0e6c8` | = | = | = |
-| 6–8 | cloth light, cloth, cloth shadow | `#a8744a` `#7a4e30` `#4e301e` | `#6a6a7c` `#46465a` `#2a2a36` | `#a678c4` `#6e4490` `#40265a` | `#c89448` `#8a6020` `#563a12` |
-| 9–11 | club light, club, club shadow | `#c89a60` `#946a3c` `#5e4026` | = | = | = |
-| 12 | strap | `#2c1e1a` | = | = | = |
-| 13 | spikes | `#b8c0cc` | = | = | = |
-| 14 | mouth | `#6a1a22` | `#2a0a10` | `#401838` | `#5a1020` |
-| 15 | inner ear | `#d07a6a` | `#ffb0a0` | `#c8a8f4` | `#f0a080` |
+**`tiles.png`** — tile ids count from 1, row by row. One stands on the street, on the crates and on a beam,
+which fills the upper half of its tile.
 
-**The parallax layers** — 512 × 216 each, seamless horizontally (`RepeatingTextureColor` or two
-quads side by side), lit by a sunset low on the horizon.
+| | | | |
+| --- | --- | --- | --- |
+| 1 street, left end | 2 street | 3 street, tagged | 4 street, right end |
+| 5 wall, left end | 6 wall | 7 wall with pipes | 8 wall, right end |
+| 9 beam, left end | 10 beam | 11 beam, right end | 12 scaffold |
+| 13 crate | 14 crate, tagged | 15 fence | 16 neon sign |
 
-| layer | content | suggested scroll factor |
-| --- | --- | --- |
-| `sky.png` | opaque; a dithered dusk gradient (indigo to gold, horizon at y ≈ 176), stars, a ringed planet at (372, 64), a small moon at (118, 38) | 0.05 |
-| `mountains.png` | transparent above; alien crags with a pink rim light, the tallest spire reaching the top edge | 0.25 |
-| `machines.png` | transparent above; a machine city — towers with lit windows and red beacons, chimneys, domes, pipes — standing on a floor at y = 192, solid dark below | 0.5 |
+**`bursts`** — `burst-0` … `burst-3` (160 × 160), `dust-0` … `dust-2` (120 × 50), drawn about their middle.
 
-**`tiles`** — TexturePacker hash, untrimmed, a Turrican tech set in steel blue with a cyan glow
-strip and amber warning stripes. Tiles meet seamlessly on a 16-pixel grid.
+**The parallax layers** repeat sideways without a seam.
 
-| frame | size | what |
-| --- | --- | --- |
-| `ground-top`, `ground-top-left`, `ground-top-right` | 16 × 16 | the walkable top of the ground and its two ends |
-| `ground` | 16 × 16 | the fill below |
-| `platform`, `platform-left`, `platform-right` | 16 × 8 | a floating platform and its ends |
-| `girder` | 16 × 16 | a truss, stacks vertically under a platform |
-| `crate` | 16 × 16 | a tech crate with warning chevrons |
-| `lamp` | 16 × 16 | a lamp post with a cyan light, standing on the bottom edge |
+| layer | content | bottom edge above the street | scroll factor in the demo |
+| --- | --- | --- | --- |
+| `sky.png` | opaque, night to dusk in halftone, one moon; above it the sky goes on in `#12063c` | 0 | 0.04 |
+| `skyline.png` | towers in the haze | 90 | 0.18 |
+| `streets.png` | two streets and their neon, cables running out at the top | -30 | 0.5 |
 
 ## rope-bridge
 

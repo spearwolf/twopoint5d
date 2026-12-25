@@ -1,333 +1,216 @@
-// The kung-fu fighter: a 70s martial-arts film hero in a yellow jumpsuit with black side stripes,
-// black bowl cut and black slippers, seen from the side and facing right. Every frame is a pose
-// of the puppet; the animations are lists of poses with their durations.
-import {hex} from '../lib/image.mjs';
-import {add, bands, ik, Puppet} from './puppet.mjs';
+// The fighter: painted frame by frame (`raw/fighter/`, recorded in `raw/source.json`), dyed in the
+// colours of the site and laid out as an Aseprite sheet. Her idle is one painting that breathes.
+import path from 'node:path';
+import {hex, Img} from '../lib/image.mjs';
+import {ASSETS_SRC} from '../lib/output.mjs';
+import {dyed, edged, quantize, ramp} from './dye.mjs';
 
-/** @typedef {import('./puppet.mjs').Vec} Vec */
-/** @typedef {import('../lib/image.mjs').RGBA} RGBA */
+const RAW = path.join(ASSETS_SRC, 'platformer/raw/fighter');
 
-export const CANVAS = 64;
-/** the ground: the bottom edge of the canvas; the feet stand on row 63 */
-const G = CANVAS;
-/** the x of the pivot */
-const X0 = 32;
+/** Pixels of the sheet per pixel of a painting. */
+const SCALE = 0.34;
+/** The canvas of a frame, and the pixel her feet stand on. */
+export const CANVAS = {w: 384, h: 304};
+export const PIVOT = {x: 176, y: 295};
+// how high above the ground the hips of a frame in the air lie: a little higher than as she runs, so that
+// a stretched leg stays inside the canvas
+const HIPS = 130;
 
-const THIGH = 10;
-const SHIN = 9.5;
-const TORSO = 12;
-const NECK = 6;
-const HEAD_R = 6.2;
-const UPPER = 7.5;
-const FORE = 7;
+// apps/lookbook/src/styles/skin.css
+const INK = '#0a0a12';
+const PAPER = '#f4f1e8';
 
-const C = {
-  outline: hex('#140c14'),
-  hair: hex('#18121e'),
-  hairLit: hex('#3c3252'),
-  skin: [hex('#f6c08c'), hex('#d88c5c'), hex('#9a5634'), hex('#6e3a24')],
-  suit: [hex('#fff060'), hex('#f4c020'), hex('#b8800c'), hex('#7c5208')],
-  stripe: hex('#1c1620'),
-  shoe: hex('#26222e'),
-  shoeLit: hex('#4a4458'),
+const JACKET = ramp([
+  [0, INK],
+  [0.3, INK],
+  [0.55, '#d97a00'],
+  [0.8, '#ffd400'],
+  [1, '#ffd400'],
+]);
+const HAIR = ramp([
+  [0, INK],
+  [0.35, INK],
+  [0.65, '#c22a10'],
+  [0.95, '#ff6a1a'],
+  [1, '#ff8a00'],
+]);
+const RIBBON = ramp([
+  [0, INK],
+  [0.3, INK],
+  [0.6, '#a80030'],
+  [0.85, '#ff0a3c'],
+  [1, '#ff3d64'],
+]);
+const SHOES = ramp([
+  [0, INK],
+  [0.2, INK],
+  [0.4, '#0a86a8'],
+  [0.6, '#19e3ff'],
+  [1, '#c4f8ff'],
+]);
+// the gray of the pants and the white of paint, wraps and skin
+const GRAY = ramp([
+  [0, INK],
+  [0.12, INK],
+  [0.26, '#2d12a0'],
+  [0.4, '#4a2ad8'],
+  [0.62, '#8f7bff'],
+  [0.85, PAPER],
+  [1, '#ffffff'],
+]);
+
+const PALETTE = [
+  ...[INK, '#1c0f4a', '#2d12a0', '#4a2ad8', '#8f7bff', '#c9c2f0', PAPER, '#ffffff'],
+  ...['#7a4300', '#d97a00', '#ffd400', '#6e1410', '#c22a10', '#ff6a1a', '#ff8a00'],
+  ...['#5a0020', '#a80030', '#ff0a3c', '#ff3d64', '#0a4a62', '#0a86a8', '#19e3ff', '#c4f8ff'],
+].map(hex);
+
+/** @param {import('./dye.mjs').Measured} color */
+function rampOf({hue, saturation, value}) {
+  if (saturation < 0.22 || value < 0.16) return GRAY;
+  if (hue >= 40 && hue < 75) return JACKET;
+  if (hue >= 13 && hue < 40) return HAIR;
+  if (hue < 13 || hue > 330) return RIBBON;
+  if (hue > 150 && hue < 215) return SHOES;
+  return GRAY;
+}
+
+/**
+ * A painting: where her hips are in it, from the skeleton it was painted after, and whether she is
+ * in the air — then the hips hold their height, else her lowest pixel stands on the ground.
+ * @typedef {{hips: [number, number], air?: boolean}} Painting
+ */
+
+/** @type {Record<string, Painting>} */
+const PAINTINGS = {
+  'idle-0': {hips: [479, 561]},
+  'run-0': {hips: [479, 587]},
+  'run-1': {hips: [479, 554]},
+  'run-2': {hips: [479, 534]},
+  'run-3': {hips: [479, 558], air: true},
+  'run-4': {hips: [479, 587]},
+  'run-5': {hips: [479, 554]},
+  'run-6': {hips: [479, 534]},
+  'run-7': {hips: [479, 558], air: true},
+  'punch-0': {hips: [479, 561]},
+  'punch-1': {hips: [492, 575]},
+  'kick-0': {hips: [479, 524]},
+  'kick-1': {hips: [479, 523]},
+  'kick-2': {hips: [479, 523]},
+  'kick-4': {hips: [479, 523]},
+  'flying-kick-0': {hips: [479, 629]},
+  'flying-kick-1': {hips: [479, 445], air: true},
+  'flying-kick-2': {hips: [479, 530], air: true},
+  'flying-kick-3': {hips: [479, 596], air: true},
+  'flying-kick-5': {hips: [479, 497], air: true},
+  'jump-0': {hips: [479, 422], air: true},
+  'fall-0': {hips: [479, 436], air: true},
+  'land-0': {hips: [479, 638]},
+  'hit-0': {hips: [479, 538]},
+  'hit-1': {hips: [479, 557]},
+  'win-0': {hips: [479, 524]},
 };
 
-/**
- * @typedef {object} Leg
- * @property {Vec} ankle (dx from the pivot, height above the ground)
- * @property {number} [toe] the direction of the foot: 0 forward, 90 down, −90 up
- * @property {Vec} [bend] where the knee points
- */
+/** @typedef {{painting: string, breath?: number}} Pose `breath` from 0 to 1 goes once through a breath */
 
-/**
- * @typedef {object} Pose
- * @property {Vec} hip (dx from the pivot, height above the ground)
- * @property {number} lean the torso's tilt, positive forward
- * @property {number} [head] extra tilt of the head
- * @property {Leg} near the leg on the camera side
- * @property {Leg} far
- * @property {Vec} nearHand relative to the shoulder
- * @property {Vec} farHand
- */
+const breathing = 8;
 
-/**
- * @param {number} far 0 for a near part, 1 for a far one (one band darker)
- * @param {RGBA[]} ramp
- * @param {number} [stripe] the half width of the side stripe, in radii
- */
-function suitShade(far, ramp, stripe = 0.3) {
-  const base = bands(ramp[far], ramp[far + 1], ramp[far + 2]);
-  return (/** @type {Parameters<import('./puppet.mjs').Shade>[0]} */ at) => (Math.abs(at.across) < stripe ? C.stripe : base(at));
-}
-
-/**
- * @param {Puppet} p
- * @param {Vec} hip
- * @param {Leg} leg
- * @param {number} far
- */
-function drawLeg(p, hip, leg, far) {
-  const ankle = /** @type {Vec} */ ([X0 + leg.ankle[0], G - leg.ankle[1]]);
-  const {joint: knee, end} = ik(hip, ankle, THIGH, SHIN, leg.bend ?? [1, -0.15]);
-  const toeAngle = ((leg.toe ?? 0) * Math.PI) / 180;
-  const toe = /** @type {Vec} */ ([end[0] + Math.cos(toeAngle) * 4.5, end[1] + Math.sin(toeAngle) * 4.5]);
-  p.capsule(end, toe, 1.7, 1.5, bands(C.shoeLit, C.shoe, C.shoe));
-  p.capsule(knee, end, 2.6, 2.2, suitShade(far, C.suit));
-  p.capsule(hip, knee, 3.3, 2.7, suitShade(far, C.suit));
-}
-
-/**
- * @param {Puppet} p
- * @param {Vec} shoulder
- * @param {Vec} hand relative to the shoulder
- * @param {number} far
- */
-function drawArm(p, shoulder, hand, far) {
-  const {joint: elbow, end} = ik(shoulder, add(shoulder, hand), UPPER, FORE, [-0.4, 1]);
-  const wrist = /** @type {Vec} */ ([elbow[0] + (end[0] - elbow[0]) * 0.78, elbow[1] + (end[1] - elbow[1]) * 0.78]);
-  p.capsule(shoulder, elbow, 2.5, 2.1, suitShade(far, C.suit));
-  p.capsule(elbow, wrist, 2, 1.8, suitShade(far, C.suit));
-  p.disc(end, 2.1, bands(C.skin[far], C.skin[far + 1], C.skin[far + 2]));
-}
-
-/**
- * @param {Pose} pose
- * @returns {import('../lib/image.mjs').Img}
- */
-export function drawFighter(pose) {
-  // lit from the upper right: the fighter faces right, into the light
-  const p = new Puppet(CANVAS, CANVAS, [0.5, -0.85]);
-  const hip = /** @type {Vec} */ ([X0 + pose.hip[0], G - pose.hip[1]]);
-  const tilt = (pose.lean * Math.PI) / 180;
-  const dir = /** @type {Vec} */ ([Math.sin(tilt), -Math.cos(tilt)]);
-  const at = (/** @type {number} */ d) => /** @type {Vec} */ ([hip[0] + dir[0] * d, hip[1] + dir[1] * d]);
-  const neck = at(TORSO);
-  const shoulder = at(TORSO - 2.5);
-  const headTilt = ((pose.lean + (pose.head ?? 0)) * Math.PI) / 180;
-  const head = /** @type {Vec} */ ([neck[0] + Math.sin(headTilt) * NECK, neck[1] - Math.cos(headTilt) * NECK]);
-
-  drawArm(p, add(shoulder, [-1.5, 0]), pose.farHand, 1);
-  drawLeg(p, add(hip, [-1, 0]), pose.far, 1);
-  p.capsule(hip, at(TORSO - 1), 4.6, 5.2, suitShade(0, C.suit, 0.14));
-  drawLeg(p, hip, pose.near, 0);
-  p.capsule(neck, head, 2, 2, bands(C.skin[1], C.skin[1], C.skin[2]));
-
-  // the head: skin, a bowl cut over the brow and the back of the head, one eye looking ahead
-  const cos = Math.cos(-headTilt);
-  const sin = Math.sin(-headTilt);
-  const skin = bands(C.skin[0], C.skin[1], C.skin[2]);
-  p.disc(head, HEAD_R, (s) => {
-    const rx = s.nx * cos - s.ny * sin;
-    const ry = s.nx * sin + s.ny * cos;
-    if (ry < -0.2 || (rx < -0.15 && ry < 0.6)) return s.lit > 0.55 ? C.hairLit : C.hair;
-    return skin(s);
-  });
-  const local = (/** @type {number} */ x, /** @type {number} */ y) =>
-    /** @type {Vec} */ ([
-      head[0] + x * Math.cos(headTilt) - y * Math.sin(headTilt),
-      head[1] + x * Math.sin(headTilt) + y * Math.cos(headTilt),
-    ]);
-  const eye = local(3, 0.4);
-  p.img.set(eye[0], eye[1], C.hair);
-
-  drawArm(p, add(shoulder, [0.5, 0]), pose.nearHand, 0);
-  p.img.outline(C.outline);
-  return p.img;
-}
-
-/** The fighting stance, with a breath of `b` pixels. */
-const stance = (/** @type {number} */ b) =>
-  /** @type {Pose} */ ({
-    hip: [0, 19.5 - b],
-    lean: 8,
-    near: {ankle: [7, 2.5]},
-    far: {ankle: [-7, 2.5]},
-    nearHand: [8.5, 1 + b * 0.6],
-    farHand: [4.5, 2.5 + b * 0.4],
-  });
-
-/**
- * The animations in sheet order: name, Aseprite direction, Aseprite's "Repeat" (1 on the
- * one-shots, which play once and hold their last frame; absent loops), and per frame a pose and a
- * duration in milliseconds.
- * @type {{name: string, direction: 'forward' | 'pingpong', repeat?: number, color: string, frames: [Pose, number][]}[]}
- */
+/** @type {{name: string, direction: 'forward', repeat?: number, color: string, frames: [Pose, number][]}[]} */
 export const ANIMATIONS = [
   {
     name: 'idle',
-    direction: 'pingpong',
-    color: '#3f9fffff',
-    frames: [
-      [stance(0), 160],
-      [stance(0.5), 140],
-      [stance(1), 140],
-      [stance(1.5), 160],
-    ],
+    direction: 'forward',
+    color: '#19e3ffff',
+    frames: Array.from({length: breathing}, (_, i) => [{painting: 'idle-0', breath: i / breathing}, 90]),
   },
   {
-    name: 'walk',
+    name: 'run',
     direction: 'forward',
-    color: '#5fd35fff',
-    frames: Array.from({length: 6}, (_, i) => {
-      const phi = (i / 6) * Math.PI * 2;
-      const leg = (/** @type {number} */ a) =>
-        /** @type {Leg} */ ({ankle: [-6 * Math.cos(a), 2.5 + Math.max(0, Math.sin(a)) * 4]});
-      const lift = 1 - Math.abs(Math.cos(phi));
-      return /** @type {[Pose, number]} */ ([
-        {
-          hip: [0, 19.2 + lift * 1.2],
-          lean: 6,
-          near: leg(phi),
-          far: leg(phi + Math.PI),
-          nearHand: [8 - 1.5 * Math.cos(phi), 1.5],
-          farHand: [4.5 + 1.5 * Math.cos(phi), 3],
-        },
-        100,
-      ]);
-    }),
+    color: '#c8ff00ff',
+    frames: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [{painting: `run-${i}`}, 70]),
+  },
+  {name: 'jump', direction: 'forward', color: '#ff8a00ff', frames: [[{painting: 'jump-0'}, 100]]},
+  {name: 'fall', direction: 'forward', color: '#ff8a00ff', frames: [[{painting: 'fall-0'}, 100]]},
+  {name: 'land', direction: 'forward', repeat: 1, color: '#ff8a00ff', frames: [[{painting: 'land-0'}, 110]]},
+  {
+    name: 'punch',
+    direction: 'forward',
+    repeat: 1,
+    color: '#ff0a3cff',
+    frames: [
+      [{painting: 'punch-0'}, 60],
+      [{painting: 'punch-1'}, 170],
+      [{painting: 'punch-0'}, 80],
+    ],
   },
   {
     name: 'kick',
     direction: 'forward',
     repeat: 1,
-    color: '#ff7f3fff',
+    color: '#ff0a3cff',
     frames: [
-      [
-        {
-          hip: [-1, 19.5],
-          lean: -5,
-          near: {ankle: [4, 16], toe: 60, bend: [0.7, -0.7]},
-          far: {ankle: [-3, 2.5]},
-          nearHand: [6, 2],
-          farHand: [3.5, 3],
-        },
-        80,
-      ],
-      [
-        {
-          hip: [-1, 19.5],
-          lean: -15,
-          near: {ankle: [14, 22], toe: -10, bend: [0.2, -1]},
-          far: {ankle: [-3, 2.5]},
-          nearHand: [4, 3],
-          farHand: [1, 4],
-        },
-        70,
-      ],
-      [
-        {
-          hip: [-1, 19.5],
-          lean: -25,
-          near: {ankle: [20, 27], toe: -15, bend: [0.2, -1]},
-          far: {ankle: [-3, 2.5]},
-          nearHand: [3, 3],
-          farHand: [-2, 5],
-        },
-        320,
-      ],
-      [
-        {
-          hip: [-1, 19.5],
-          lean: -8,
-          near: {ankle: [5, 15], toe: 60, bend: [0.7, -0.7]},
-          far: {ankle: [-3, 2.5]},
-          nearHand: [6, 2],
-          farHand: [3.5, 3],
-        },
-        90,
-      ],
-      [{...stance(0), near: {ankle: [5, 2.5]}}, 110],
+      [{painting: 'kick-0'}, 60],
+      [{painting: 'kick-1'}, 50],
+      [{painting: 'kick-2'}, 250],
+      [{painting: 'kick-4'}, 70],
+      [{painting: 'kick-0'}, 60],
     ],
   },
   {
     name: 'flying-kick',
     direction: 'forward',
     repeat: 1,
-    color: '#ff3f6fff',
+    color: '#ff0a3cff',
     frames: [
-      [{hip: [0, 15], lean: 15, near: {ankle: [6, 2.5]}, far: {ankle: [-5, 2.5]}, nearHand: [7, 3], farHand: [4, 4]}, 100],
-      [
-        {
-          hip: [2, 27],
-          lean: 10,
-          near: {ankle: [5, 12], toe: 40},
-          far: {ankle: [-3, 8], toe: 50},
-          nearHand: [6, -2],
-          farHand: [3, 0],
-        },
-        90,
-      ],
-      [
-        {
-          hip: [4, 33],
-          lean: 0,
-          near: {ankle: [8, 24], toe: 30, bend: [0.6, -0.8]},
-          far: {ankle: [-2, 18], toe: 60},
-          nearHand: [6, 1],
-          farHand: [3, 2],
-        },
-        90,
-      ],
-      [
-        {
-          hip: [4, 32],
-          lean: -50,
-          head: 20,
-          near: {ankle: [24, 36], toe: -20, bend: [0, -1]},
-          far: {ankle: [-2, 26], toe: 70, bend: [1, 0.3]},
-          nearHand: [4, -1],
-          farHand: [-3, 3],
-        },
-        380,
-      ],
-      [
-        {
-          hip: [3, 24],
-          lean: -10,
-          near: {ankle: [10, 12], toe: 20},
-          far: {ankle: [-4, 8], toe: 50},
-          nearHand: [6, 0],
-          farHand: [3, 2],
-        },
-        100,
-      ],
-      [{hip: [1, 15], lean: 15, near: {ankle: [7, 2.5]}, far: {ankle: [-5, 2.5]}, nearHand: [7, 3], farHand: [4, 4]}, 140],
+      [{painting: 'flying-kick-0'}, 80],
+      [{painting: 'flying-kick-1'}, 70],
+      [{painting: 'flying-kick-2'}, 70],
+      [{painting: 'flying-kick-3'}, 360],
+      [{painting: 'flying-kick-5'}, 100],
+      [{painting: 'land-0'}, 100],
     ],
   },
   {
     name: 'hit',
     direction: 'forward',
     repeat: 1,
-    color: '#bf3fffff',
+    color: '#ff2bd0ff',
     frames: [
-      [
-        {
-          hip: [-2, 19],
-          lean: -18,
-          head: -15,
-          near: {ankle: [5, 2.5]},
-          far: {ankle: [-7, 2.5]},
-          nearHand: [-2, 8],
-          farHand: [-6, 4],
-        },
-        80,
-      ],
-      [
-        {
-          hip: [-4, 18],
-          lean: -25,
-          head: -20,
-          near: {ankle: [3, 2.5]},
-          far: {ankle: [-8, 2.5]},
-          nearHand: [-5, 7],
-          farHand: [-7, 2],
-        },
-        180,
-      ],
-      [{hip: [-2, 19], lean: -5, near: {ankle: [5, 2.5]}, far: {ankle: [-7, 2.5]}, nearHand: [6, 4], farHand: [3, 5]}, 160],
+      [{painting: 'hit-0'}, 90],
+      [{painting: 'hit-1'}, 210],
     ],
   },
+  {name: 'win', direction: 'forward', color: '#ffd400ff', frames: [[{painting: 'win-0'}, 100]]},
 ];
 
-/** The pixel the feet stand on, in canvas pixels: the `pivot` slice. */
-export const PIVOT = {x: X0, y: CANVAS - 1};
+/**
+ * A breath: the feet stay, everything above the knees sinks and rises, and what is behind her — hair,
+ * ribbon — sways a beat later.
+ * @param {number} phase 0 … 1
+ * @param {Painting} painting
+ * @returns {(x: number, y: number) => [number, number]}
+ */
+function breathe(phase, {hips: [hipX, hipY]}) {
+  const wave = (/** @type {number} */ late) => Math.sin((phase - late) * 2 * Math.PI);
+  return (x, y) => {
+    // 0 at the ankles, 1 from the hips up
+    const share = Math.min(1, Math.max(0, (hipY + 300 - y) / 300));
+    const behind = Math.min(1, Math.max(0, (hipX - 40 - x) / 260));
+    return [x + 9 * behind * wave(0.3), y - 9 * share * wave(0) - 10 * behind * wave(0.2)];
+  };
+}
+
+/** @param {Pose} pose @returns {Promise<Img>} */
+export async function drawFighter({painting: name, breath}) {
+  const painting = PAINTINGS[name];
+  const warp = breath === undefined ? undefined : breathe(breath, painting);
+  const small = quantize(await dyed(path.join(RAW, `${name}.webp`), rampOf, SCALE, warp), PALETTE);
+  const box = small.opaqueBounds();
+  if (!box) throw new Error(`platformer: the painting ${name} is empty`);
+  const left = PIVOT.x - Math.round(painting.hips[0] * SCALE);
+  // the edge of paper lies below her soles
+  const top = PIVOT.y - 1 - (painting.air ? HIPS + Math.round(painting.hips[1] * SCALE) : box.y + box.h);
+  const canvas = new Img(CANVAS.w, CANVAS.h);
+  canvas.blit(small, left, top);
+  return edged(canvas, hex(PAPER), 2);
+}

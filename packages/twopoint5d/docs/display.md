@@ -215,7 +215,8 @@ export {display, stage};
 
 `contain` shows at least the view it names, and more where the screen has another shape; `cover`
 with a `height` alone — `{fit: 'cover', height: 180, pixelSnap: true}` — fills the canvas with at
-most 180 lines of the art, as the platformer of the lookbook does.
+most 180 lines of the art. The platformer of the lookbook adds `maxPixelZoom: 1`: its art is fine enough
+for one CSS pixel per pixel, and a taller window shows more of the sky.
 
 What follows from it:
 

@@ -1684,7 +1684,7 @@ windows.dispose();
 
 ### Palette swap and colour cycling
 
-Team colours, enemy variants — the red goblin and the blue goblin from one sheet — and the colour
+Team colours, enemy variants — the acid bot and the cyan bot from one sheet — and the colour
 cycling of Deluxe Paint waterfalls. `PaletteSwap` draws each sprite in a row of a **palette**: a
 small image, row 0 the source colours, every row below a replacement set of the same length.
 Ordinary RGBA images, no indexed PNG.
@@ -1705,24 +1705,24 @@ import {
 
 // nearest, so every texel keeps its exact colour; upright, as every image of the library
 const factory = new TextureFactory(0, ['nearest']);
-const colorMap = await factory.loadAsync('platformer/goblin.png');
-const palette = await factory.loadAsync('platformer/goblin-palette.png'); // 16 × 4: olive, red, blue, green
+const colorMap = await factory.loadAsync('platformer/bot.png');
+const palette = await factory.loadAsync('platformer/bot-palette.png'); // 16 × 4: white, acid, cyan, magenta
 
-const Goblin = defineSprite({
+const Bot = defineSprite({
   base: QuadBase,
   features: [InstancePosition, FlatPlacement, QuadSize, AtlasFrame, TextureColor, PaletteSwap],
 });
-const goblins = new FeatureSprites(Goblin, {capacity: 32, textures: {colorMap, palette}});
+const bots = new FeatureSprites(Bot, {capacity: 32, textures: {colorMap, palette}});
 
-const red = goblins.createSprite()!;
-red.paletteRow = 1;
-const blue = goblins.createSprite()!;
-blue.paletteRow = 2;
+const acid = bots.createSprite()!;
+acid.paletteRow = 1;
+const cyan = bots.createSprite()!;
+cyan.paletteRow = 2;
 
 // colour cycling — the chrome font runs its entries 1 … 15 through the letters
 export function cycle(time: number) {
-  goblins.setUniform('paletteCycle', 1, 15);
-  goblins.setUniform('paletteShift', time * 12);
+  bots.setUniform('paletteCycle', 1, 15);
+  bots.setUniform('paletteShift', time * 12);
 }
 ```
 
@@ -1840,7 +1840,7 @@ export function hide(hidden: boolean) {
 - **The level** under it is a tile map (`docs/map2d.md`) of any size: a data provider of one's own
   (an `IMap2DTileDataProvider`) reads the level's tile ids and answers `0`, a hole, beyond its
   edges. A hit box is read from a slice of the frame on screen (see "Aseprite sheets").
-- The lookbook demo `platformer` plays this with a fighter, goblins and a backdrop.
+- The lookbook demo `platformer` plays this with a fighter, bots and a backdrop.
 
 ## Uploads: static and dynamic attributes
 

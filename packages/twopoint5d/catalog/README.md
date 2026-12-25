@@ -52,7 +52,7 @@ entries can also cycle, so the colours run through the art while it stands still
 
 ## Good for
 
-- Team colours and enemy variants — the red and the blue goblin from one sheet.
+- Team colours and enemy variants — the acid and the cyan bot from one sheet.
 - Pixel art and bitmap fonts whose water, fire or chrome shimmers by colour cycling.
 
 ## Not for

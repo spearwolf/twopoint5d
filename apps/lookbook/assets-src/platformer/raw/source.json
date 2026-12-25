@@ -1,0 +1,107 @@
+{
+  "about": "Curated ComfyUI sources of the platformer. Painted once; `pnpm lookbook:assets` reads the files beside this one and never runs ComfyUI.",
+  "generated": "2026-12-25",
+  "pipeline": [
+    {
+      "step": "text to image",
+      "tool": "~/ai/comfyui/setup/scripts/comfy-anime -b <batch> -s <size> --seed <seed> -n \"<negative>\" \"<prompt>\"",
+      "model": "waiIllustriousSDXL_v170.safetensors (SHA256 f116b0c7…bd04)"
+    },
+    {
+      "step": "poses",
+      "tool": "Qwen Image Edit 2511 (qwen_image_edit_2511_int8_convrot.safetensors) through ~/ai/comfyui/setup/workflows/restyle-qwen-edit.api.json without its Lightning LoRA: euler/simple, cfg 2.5, 12 steps, 1 megapixel. Picture 1 is the reference of the figure; for the fighter picture 2 is the skeleton of the frame, drawn by raw/pose.py"
+    },
+    {
+      "step": "matte",
+      "tool": "~/ai/comfyui/setup/scripts/comfy-remove-background (BiRefNet), and the white that reaches the border of the painting cleared — for the fighter save where the network is sure of a body —; pieces smaller than 1/150 of the figure dropped"
+    },
+    {
+      "step": "store",
+      "tool": "sharp: WebP quality 92, the alpha lossless"
+    }
+  ],
+  "fighter": {
+    "design": {
+      "seed": 7101,
+      "pick": "third of a batch of four",
+      "size": "1024x1344",
+      "prompt": "1woman, solo, adult, mature female, athletic, martial artist, street fighter, orange hair, high ponytail like a flame, undercut, face paint under one eye, confident fierce grin, oversized acid yellow bomber jacket, black turtleneck, baggy dark violet cargo pants, white hand wraps, chunky high-top sneakers with cyan glowing soles, long red ribbon belt trailing, headphones around neck, full body, side view, facing right, fighting stance, guard up, fists raised, limited palette, flat color, cel shading, thick black outlines, heavy black shadows, comic ink, high contrast, simple background, white background",
+      "negative": "text, logo, watermark, signature, gradient background, blurry, english text, bare legs, midriff, cleavage, blue hair, twin braids, multiple views"
+    },
+    "reference": {
+      "seed": 3,
+      "steps": 4,
+      "prompt": "Edit the picture: the sneakers become plain black high-top sneakers with yellow soles and cyan trim, without any logo or swoosh. The belt becomes one long bright red ribbon belt with two long trailing ends. Remove the shadow on the ground. Remove the emblem on the sleeve. Keep the woman, her face paint, her orange ponytail, her red headphones, her yellow jacket, her pose, the line art and the plain white background exactly as they are.",
+      "after": "with the Lightning LoRA, cfg 1; the head of the design laid over the result, which had grown a second pair of headphones"
+    },
+    "frames": {
+      "seed": "21; run-0 and punch-1 22, flying-kick-1 23",
+      "prompt": "The woman from image 1 takes exactly the body pose of the skeleton in image 2, side view, facing right. <what she does> Keep her face paint, orange ponytail, one pair of red headphones around her neck and nothing on her head, yellow jacket, red ribbon belt with long ends streaming to the left, dark baggy pants, white hand wraps and black-cyan sneakers with yellow soles. Same clean comic line art, flat colors, crisp thick black outlines, pure white background, no shadow, no motion lines.",
+      "what she does": {
+        "idle-0": "She stands in a fighting guard, knees bent, both feet flat on the ground, both wrapped fists raised in front of her chin.",
+        "kick-2": "She lands a high side kick to the right: the near leg fully stretched, sole of the shoe facing right, torso leaning back to the left, fierce shout.",
+        "run-0": "She sprints: the near leg lands in front, the other leg pushes off behind her, arms pumping.",
+        "run-2": "She sprints: standing on the near leg, the other knee passes it, heel kicked up behind, arms close to her body.",
+        "run-4": "She sprints: the far leg lands in front, the near leg pushes off behind her, arms pumping.",
+        "run-6": "She sprints: standing on the far leg, the near knee passes it, heel kicked up behind, arms close to her body.",
+        "flying-kick-3": "She is high in mid-air doing a flying side kick: the near leg stretched straight to the right, the other leg folded under her, fierce shout.",
+        "punch-1": "She throws a straight punch to the right in a deep lunge, shouting: the near arm fully stretched, the hand a tightly clenched round fist, knuckles forward, no finger extended.",
+        "jump-0": "She leaps up into the air, one knee high, one fist punching up.",
+        "fall-0": "She falls through the air, arms spread out for balance, knees bent, ponytail and ribbon blown upwards.",
+        "hit-0": "She is hit and thrown back: head snapped to the left, eyes shut, teeth clenched, arms loose.",
+        "win-0": "She stands upright, one fist raised to the sky, laughing.",
+        "run-1": "She sprints: weight on the bent near leg, the other foot kicked up behind her, arms pumping.",
+        "run-3": "She sprints, leaping: the far knee is high in front, the near leg stretched back, both feet off the ground.",
+        "run-5": "She sprints: weight on the bent far leg, the near foot kicked up behind her, arms pumping.",
+        "run-7": "She sprints, leaping: the near knee is high in front, the far leg stretched back, both feet off the ground.",
+        "punch-0": "She winds up for a punch: the near fist pulled back at her hip, the other fist guarding.",
+        "kick-0": "She chambers a kick: standing on one leg, the near knee pulled up high in front of her.",
+        "kick-1": "She starts a high side kick, the near leg half unfolded to the right.",
+        "kick-4": "She pulls the kicking leg back, the near knee still high.",
+        "flying-kick-0": "She crouches deep, arms swung back, about to jump.",
+        "flying-kick-1": "She takes off into the air, knee up, fists raised.",
+        "flying-kick-2": "She is high in mid-air, both knees pulled up, the near leg about to kick.",
+        "flying-kick-5": "She comes down from a jump, one knee bent, arms out for balance.",
+        "land-0": "She lands from a jump in a deep crouch, one hand near the ground.",
+        "hit-1": "She staggers backwards, leaning far to the left, eyes shut, in pain."
+      }
+    }
+  },
+  "bot": {
+    "design": {
+      "seed": 7311,
+      "pick": "first of a batch of three, mirrored",
+      "size": "1024x1024",
+      "prompt": "no humans, robot, solo, spherical drone, round ball-shaped robot, one huge round glowing red eye, angry armored eyelid, antennas, thrusters, white armor, black joints, stickers, from side, facing right, full body, centered, no arms, limited palette, flat color, cel shading, thick black outlines, heavy black shadows, comic ink, high contrast, simple background, white background",
+      "negative": "text, logo, watermark, signature, blurry, human, person, 1girl, 1boy, blood, splatter, shadow, multiple views, legs"
+    },
+    "frames": {
+      "seed": 31,
+      "megapixels": 0.9,
+      "prompt": "The robot from the image, side view, facing right. <what it does> Same slim white and black robot with orange-red accents, one big round eye on its black visor, thin antennas, big clawed hands, riding on one single large black ball wheel instead of legs. Same clean comic line art, flat colors, crisp thick black outlines, pure white background, no shadow, no ground, no motion lines.",
+      "what it does": {
+        "roll-0": "It rolls to the right on its ball wheel, body leaning forward, both claws held ready in front of its chest.",
+        "attack-0": "It winds up: upper body turned back, one claw raised high behind its head.",
+        "attack-1": "It strikes: body lunging forward, one long arm stretched straight to the right, claws spread wide.",
+        "hit-0": "It is hit: upper body thrown back to the left, arms flung up, head snapped back.",
+        "die-0": "It topples over backwards to the left off its ball wheel, limbs loose, eye flickering.",
+        "die-1": "It lies broken in a heap on the ground: torso, arms and head on the floor beside the ball wheel, the eye dark, a few bolts and springs around it."
+      }
+    }
+  },
+  "city": {
+    "size": "1536x640",
+    "store": "gray WebP, quality 90",
+    "street-a, street-b": {
+      "seed": 7401,
+      "pick": "street-a the second, street-b the first of a batch of two",
+      "prompt": "no humans, scenery, side view of a long row of dense cyberpunk city buildings, straight-on front view, stacked apartments, balconies, air conditioners, pipes, neon signs, billboards, water tanks, antennas on the roofs, cables, empty white sky, black and white, monochrome, comic ink, heavy solid black shadows, high contrast, detailed lineart"
+    },
+    "skyline": {
+      "seed": 7402,
+      "pick": "first of a batch of two",
+      "prompt": "no humans, scenery, distant cyberpunk megacity skyline, silhouettes of enormous towers, skyscrapers of different heights, antennas, elevated highway, empty white sky, straight-on side view, black and white, monochrome, comic ink, heavy solid black, high contrast"
+    },
+    "negative": "text, logo, watermark, signature, blurry, human, person, 1girl, 1boy, english text, gradient, sky detail; for the skyline foreground as well"
+  }
+}

@@ -1,135 +1,157 @@
 import {
   defineSprite,
   FeatureSprites,
+  type FeatureSpritesOf,
   FlatPlacement,
   InstancePosition,
   QuadBase,
   QuadSize,
   type SpriteOf,
-  type TextureAtlas,
   TextureColor,
   TexturedSpriteKind,
-  type FeatureSpritesOf,
+  type TileSet,
 } from '@spearwolf/twopoint5d';
 import {Group, type Texture} from 'three/webgpu';
-import {atlasFrame} from '~demos/utils/atlasFrame';
+import type {LayerImage} from './assets';
 
 // no frame feature: a layer sprite shows its whole texture
 const LayerKind = defineSprite({base: QuadBase, features: [InstancePosition, FlatPlacement, QuadSize, TextureColor]});
 
 type LayerSprite = SpriteOf<typeof LayerKind>;
 
-const LAYER_WIDTH = 512;
-const LAYER_HEIGHT = 216;
-// side by side, enough copies for a window 4096 art pixels wide
-const LAYER_COPIES = 8;
-const TILE = 16;
+const TILE = 64;
+// side by side, enough copies for a window at least 5000 art pixels wide
+const LAYER_COPIES = 6;
+
+// the tile ids of tiles.png, row by row from 1; what each shows stands in assets-src/README.md
+const STREET = 2;
+const STREET_TAG = 3;
+const WALL = 6;
+const WALL_PIPES = 7;
+const BEAM = {left: 9, middle: 10, right: 11} as const;
+const SCAFFOLD = 12;
+const CRATE = 13;
+const CRATE_TAG = 14;
+const FENCE = 15;
+const SIGN = 16;
 
 interface Layer {
   sprites: FeatureSpritesOf<typeof LayerKind>;
   copies: LayerSprite[];
-  /** How far the layer moves with the camera: 0 stands still on the screen, 1 moves with the floor. */
+  width: number;
+  /** How far the layer moves with the camera: 0 stands still on the screen, 1 moves with the street. */
+  scroll: number;
+}
+
+/** A layer: its image, how far its bottom edge lies above the street, and its pace. */
+interface LayerPlan extends LayerImage {
+  bottom: number;
   scroll: number;
 }
 
 export interface BackdropTextures {
-  sky: Texture;
-  mountains: Texture;
-  machines: Texture;
-  tiles: {atlas: TextureAtlas; colorMap: Texture};
+  sky: LayerImage;
+  skyline: LayerImage;
+  streets: LayerImage;
+  tiles: {tileSet: TileSet<unknown>; colorMap: Texture};
 }
 
 /**
- * The Turrican-style backdrop: three parallax layers — sky, alien crags, a machine city — and the
- * tech floor the fight takes place on, with lamps and crates behind the fighters. All of it is
- * pixel art at native resolution, the camera scales it by a whole number.
+ * The city the fight takes place in: three parallax layers — a sky in halftone, the towers, the streets
+ * and their neon — and the street itself out of the tile set, with crates, a beam on scaffolds and a
+ * fence behind the fighters.
  */
 export class Backdrop extends Group {
   readonly #layers: Layer[];
   readonly #tiles: FeatureSpritesOf<typeof TexturedSpriteKind>;
 
-  /**
-   * @param minX, maxX — the arena, in art pixels; the floor runs this far and a little beyond
-   * @param layerBottom — where the bottom edge of the parallax layers sits, the floor top at 0
-   */
-  constructor({sky, mountains, machines, tiles}: BackdropTextures, minX: number, maxX: number, layerBottom: number) {
+  /** @param minX, maxX — the arena, in art pixels; the street runs this far and a screen beyond */
+  constructor({sky, skyline, streets, tiles}: BackdropTextures, minX: number, maxX: number) {
     super();
     this.name = 'backdrop';
 
-    this.#layers = [
-      {texture: sky, scroll: 0.05},
-      {texture: mountains, scroll: 0.25},
-      {texture: machines, scroll: 0.5},
-    ].map(({texture, scroll}, i) => {
-      const sprites = new FeatureSprites(LayerKind, {capacity: LAYER_COPIES, textures: {colorMap: texture}});
+    const plans: LayerPlan[] = [
+      {...sky, bottom: 0, scroll: 0.04},
+      {...skyline, bottom: 90, scroll: 0.18},
+      {...streets, bottom: -30, scroll: 0.5},
+    ];
+    this.#layers = plans.map(({texture, width, height, bottom, scroll}, i) => {
+      const sprites = new FeatureSprites(LayerKind, {
+        capacity: LAYER_COPIES,
+        textures: {colorMap: texture},
+        transparent: true,
+      });
       sprites.name = `layer-${i}`;
       // back to front
       sprites.position.z = -30 + i;
       const copies: LayerSprite[] = [];
       for (let c = 0; c < LAYER_COPIES; c++) {
         const sprite = sprites.createSprite()!;
-        sprite.setSize(LAYER_WIDTH, LAYER_HEIGHT);
-        sprite.setPosition(0, layerBottom + LAYER_HEIGHT / 2);
+        sprite.setSize(width, height);
+        sprite.setPosition(0, bottom + height / 2);
         copies.push(sprite);
       }
       this.add(sprites);
-      return {sprites, copies, scroll};
+      return {sprites, copies, width, scroll};
     });
 
-    this.#tiles = this.#buildFloor(tiles, minX, maxX);
+    this.#tiles = this.#buildStreet(tiles, minX, maxX);
     this.add(this.#tiles);
   }
 
-  #buildFloor({atlas, colorMap}: BackdropTextures['tiles'], minX: number, maxX: number) {
-    const tiles = new FeatureSprites(TexturedSpriteKind, {capacity: 1024, textures: {colorMap}});
-    tiles.name = 'floor';
+  #buildStreet({tileSet, colorMap}: BackdropTextures['tiles'], minX: number, maxX: number) {
+    const tiles = new FeatureSprites(TexturedSpriteKind, {capacity: 1024, textures: {colorMap}, transparent: true});
+    tiles.name = 'street';
     tiles.position.z = -10;
 
-    const put = (frameName: string, left: number, bottom: number, shade = 1) => {
-      const frame = atlasFrame(atlas, 'Backdrop', frameName);
-      const {width, height} = frame.coords;
+    /** @param shade below 1 for what stands further back */
+    const put = (tileId: number, left: number, bottom: number, shade = 1) => {
       const tile = tiles.createSprite()!;
-      tile.setSize(width, height);
-      tile.setFrame(frame);
+      tile.setSize(TILE, TILE);
+      tile.setFrame(tileSet.frame(tileId));
       // the sprite stands on its middle: from the bottom left corner to there
-      tile.setPosition(left + width / 2, bottom + height / 2);
+      tile.setPosition(left + TILE / 2, bottom + TILE / 2);
       tile.setColorValues(shade, shade, shade, 1);
     };
 
-    // the floor: the walkable top at y = 0, three rows of fill below, a screen beyond each end
-    const from = Math.floor(minX / TILE) * TILE - 512;
-    const to = Math.ceil(maxX / TILE) * TILE + 512;
-    for (let x = from; x < to; x += TILE) {
-      put('ground-top', x, -TILE);
-      for (let row = 2; row <= 4; row++) put('ground', x, -TILE * row);
+    // behind the fight: a beam on scaffolds at both sides, a fence between them
+    const back = 0.6;
+    for (let x = -5 * TILE; x < 5 * TILE; x += TILE) put(FENCE, x, 0, back);
+    for (const [left, length] of [
+      [minX + 6 * TILE, 7],
+      [maxX - 14 * TILE, 8],
+    ] as const) {
+      const height = 4 * TILE;
+      for (const pillar of [1, length - 2]) {
+        for (let y = 0; y < height; y += TILE) put(SCAFFOLD, left + pillar * TILE, y, back);
+      }
+      // the beam fills the upper half of its tile
+      for (let i = 0; i < length; i++) {
+        put(i === 0 ? BEAM.left : i === length - 1 ? BEAM.right : BEAM.middle, left + i * TILE, height - TILE / 2, back);
+      }
+      put(SIGN, left + 3 * TILE, height + TILE / 2, 0.8);
+      put(CRATE_TAG, left + 5 * TILE, height + TILE / 2, back);
     }
 
-    // a girder bridge in the back, lamps along the floor, crates stacked at both ends of the arena
-    const back = 0.62;
-    for (let x = minX + 96; x < maxX - 96; x += 192) put('lamp', x, 0, 0.9);
-    for (const [left, length] of [
-      [minX + 150, 6],
-      [maxX - 330, 8],
-    ] as const) {
-      put('platform-left', left, 56, back);
-      for (let i = 1; i < length - 1; i++) put('platform', left + i * TILE, 56, back);
-      put('platform-right', left + (length - 1) * TILE, 56, back);
-      for (const pillar of [left + TILE, left + (length - 2) * TILE]) {
-        for (let y = 0; y < 56; y += TILE) put('girder', pillar, y, back);
-      }
+    // the street: the walkable top at y = 0, two rows of wall below, a screen and more beyond each end
+    const from = Math.floor(minX / TILE) * TILE - 40 * TILE;
+    const to = Math.ceil(maxX / TILE) * TILE + 40 * TILE;
+    for (let x = from, i = 0; x < to; x += TILE, i++) {
+      put(i % 7 === 3 ? STREET_TAG : STREET, x, -TILE);
+      put(i % 5 === 1 ? WALL_PIPES : WALL, x, -2 * TILE);
     }
-    for (const [x, height] of [
-      [minX, 4],
-      [minX + TILE, 2],
-      [minX + 2 * TILE, 1],
-      [maxX - TILE, 4],
-      [maxX - 2 * TILE, 2],
-      [maxX - 3 * TILE, 1],
-      [-40, 1],
-      [-24, 1],
-      [-32, 2],
+
+    // crates stacked at both ends of the arena, which the fighters do not pass
+    for (const [column, height] of [
+      [0, 4],
+      [1, 2],
+      [2, 1],
     ] as const) {
-      for (let i = 0; i < height; i++) put('crate', x, i * TILE, 0.8);
+      for (let i = 0; i < height; i++) {
+        const crate = (column + i) % 2 === 0 ? CRATE : CRATE_TAG;
+        put(crate, minX + column * TILE, i * TILE);
+        put(crate, maxX - (column + 1) * TILE, i * TILE);
+      }
     }
 
     tiles.update();
@@ -138,12 +160,12 @@ export class Backdrop extends Group {
 
   /** Moves each layer by its share of the camera, whole pixels only, its copies side by side. */
   update(cameraX: number, viewWidth: number): void {
-    for (const {sprites, copies, scroll} of this.#layers) {
+    for (const {sprites, copies, width, scroll} of this.#layers) {
       // a point u of the layer shows at x = u + cameraX · (1 − scroll)
       const shift = Math.round(cameraX * (1 - scroll));
-      const first = Math.floor((cameraX * scroll - viewWidth / 2) / LAYER_WIDTH);
+      const first = Math.floor((cameraX * scroll - viewWidth / 2) / width);
       for (let c = 0; c < copies.length; c++) {
-        copies[c]!.x = shift + (first + c) * LAYER_WIDTH + LAYER_WIDTH / 2;
+        copies[c]!.x = shift + (first + c) * width + width / 2;
       }
       sprites.update();
     }

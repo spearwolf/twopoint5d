@@ -74,10 +74,18 @@ files. Copy them into `public/` of the consumer, keeping their names, before the
 mkdir -p public && cp "$REPO/apps/lookbook/public/assets/<file>" public/
 ```
 
-Brief 5 is the "bought pack". Copy the whole folder `apps/lookbook/public/assets/platformer/`
+The files under `platformer/` come from the tag `v0.28.0`, not from the working tree: the demo got new
+art after it, and a run on other art would not compare with the records.
+
+```sh
+git -C "$REPO" archive v0.28.0 apps/lookbook/public/assets/platformer | tar -x --strip-components=4 -C "$EVAL"
+# → $EVAL/platformer/
+```
+
+Brief 5 is the "bought pack". Copy the whole folder `$EVAL/platformer/`
 to `pack/` in the consumer. It is the closest thing to a pack the repository has: a character
 atlas in Aseprite format, a second character with a palette, a tile set in TexturePacker format
-and three parallax layers (the "platformer" section of `assets-src/README.md`). That README is
+and three parallax layers (the "platformer" section of `assets-src/README.md` at that tag). That README is
 not copied: a bought pack does not come with notes about twopoint5d.
 
 ### 4. The run

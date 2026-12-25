@@ -4,6 +4,7 @@ import {
   type TextureAtlas,
   TextureStore,
   type TextureStoreData,
+  type TileSet,
 } from '@spearwolf/twopoint5d';
 import type {DataTexture, Texture, WebGPURenderer} from 'three/webgpu';
 import assetsUrl from '~demos/utils/assetsUrl';
@@ -14,20 +15,21 @@ import assetsUrl from '~demos/utils/assetsUrl';
  * and in sRGB, the palette alike, so both sides of the comparison lie in one colour space.
  *
  * The two Aseprite sheets are plain atlas items: the store reads `meta.app` of their json and picks
- * its built-in `aseprite` adapter, and the frame tags `idle`, `walk`, `kick` … arrive as the
- * `frameBasedAnimations` of the item. The one-shots — `kick`, `flying-kick`, `hit`, `attack`, `die`
- * — carry Aseprite's "Repeat" of 1, which the adapter reads as a `'once'` that holds its last frame.
+ * its built-in `aseprite` adapter, and the frame tags `idle`, `run`, `kick` … arrive as the
+ * `frameBasedAnimations` of the item. The one-shots — `punch`, `kick`, `flying-kick`, `hit`,
+ * `attack`, `die` — carry Aseprite's "Repeat" of 1, which the adapter reads as a `'once'` that holds its last frame.
  */
 const CATALOG: TextureStoreData = {
   defaultTextureClasses: ['nearest', 'srgb'],
   items: {
     fighter: {atlasUrl: 'fighter.json'},
-    goblin: {atlasUrl: 'goblin.json'},
-    goblinPalette: {imageUrl: 'goblin-palette.png'},
-    tiles: {atlasUrl: 'tiles.json'},
+    bot: {atlasUrl: 'bot.json'},
+    botPalette: {imageUrl: 'bot-palette.png'},
+    tiles: {imageUrl: 'tiles.png', tileSet: {tileWidth: 64, tileHeight: 64}},
+    bursts: {atlasUrl: 'bursts.json'},
     sky: {imageUrl: 'sky.png'},
-    mountains: {imageUrl: 'mountains.png'},
-    machines: {imageUrl: 'machines.png'},
+    skyline: {imageUrl: 'skyline.png'},
+    streets: {imageUrl: 'streets.png'},
   },
 };
 
@@ -42,13 +44,21 @@ export interface Sheet {
   anim(name: string): FrameBasedAnimationInfo;
 }
 
+/** The image of a parallax layer, and its size in pixels of the art. */
+export interface LayerImage {
+  texture: Texture;
+  width: number;
+  height: number;
+}
+
 export interface PlatformerAssets {
   store: TextureStore;
   fighter: Sheet;
-  goblin: Sheet;
-  goblinPalette: Texture;
-  tiles: {atlas: TextureAtlas; colorMap: Texture};
-  layers: {sky: Texture; mountains: Texture; machines: Texture};
+  bot: Sheet;
+  botPalette: Texture;
+  tiles: {tileSet: TileSet<unknown>; colorMap: Texture};
+  bursts: {atlas: TextureAtlas; colorMap: Texture};
+  layers: {sky: LayerImage; skyline: LayerImage; streets: LayerImage};
   /** Releases the store, which disposes the textures it built, and the baked animsMaps. */
   dispose(): void;
 }
@@ -77,35 +87,42 @@ function toSheet([atlas, colorMap, animations]: [TextureAtlas, Texture, FrameBas
   };
 }
 
+async function loadLayer(store: TextureStore, id: string): Promise<LayerImage> {
+  const [texture, {width, height}] = await store.getAsync(id, ['texture', 'imageCoords']);
+  return {texture, width, height};
+}
+
 export async function loadPlatformerAssets(renderer: WebGPURenderer): Promise<PlatformerAssets> {
   const store = new TextureStore(renderer);
 
   try {
     store.parse(CATALOG, {baseUrl: new URL(assetsUrl('platformer/'), location.href)});
 
-    const [fighterParts, goblinParts, [goblinPalette], [tilesAtlas, tilesMap], [sky], [mountains], [machines]] =
+    const [fighterParts, botParts, [botPalette], [tileSet, tilesMap], [burstAtlas, burstMap], sky, skyline, streets] =
       await Promise.all([
         store.getAsync('fighter', SHEET_PARTS),
-        store.getAsync('goblin', SHEET_PARTS),
-        store.getAsync('goblinPalette', ['texture']),
-        store.getAsync('tiles', ['atlas', 'texture']),
-        store.getAsync('sky', ['texture']),
-        store.getAsync('mountains', ['texture']),
-        store.getAsync('machines', ['texture']),
+        store.getAsync('bot', SHEET_PARTS),
+        store.getAsync('botPalette', ['texture']),
+        store.getAsync('tiles', ['tileSet', 'texture']),
+        store.getAsync('bursts', ['atlas', 'texture']),
+        loadLayer(store, 'sky'),
+        loadLayer(store, 'skyline'),
+        loadLayer(store, 'streets'),
       ]);
     const fighter = toSheet(fighterParts);
-    const goblin = toSheet(goblinParts);
+    const bot = toSheet(botParts);
 
     return {
       store,
       fighter,
-      goblin,
-      goblinPalette,
-      tiles: {atlas: tilesAtlas, colorMap: tilesMap},
-      layers: {sky, mountains, machines},
+      bot,
+      botPalette,
+      tiles: {tileSet, colorMap: tilesMap},
+      bursts: {atlas: burstAtlas, colorMap: burstMap},
+      layers: {sky, skyline, streets},
       dispose() {
         fighter.animsMap.dispose();
-        goblin.animsMap.dispose();
+        bot.animsMap.dispose();
         store.dispose();
       },
     };

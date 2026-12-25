@@ -31,7 +31,7 @@ const features = new Map<number, SpriteFeature<PaletteSwapApi>>();
 const TOLERANCE = 1 / 512;
 
 /**
- * Swaps the colours of the sprite for those of a row of the `palette`: the red goblin and the blue goblin
+ * Swaps the colours of the sprite for those of a row of the `palette`: the red enemy and the blue enemy
  * from one sheet, team colours, and — with `paletteShift` — the colour cycling of Deluxe Paint. Returns one
  * frozen feature per set of options; `paletteSwap()` is {@link PaletteSwap}.
  *

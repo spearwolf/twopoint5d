@@ -243,12 +243,12 @@ describe('sprites — PaletteSwap', function () {
     expect(grey, `the texel 25: ${darkGrey}`).to.be.true;
   });
 
-  it('draws the lookbook goblin in its red and its blue variant, texel for texel', async () => {
-    const goblinUrl = `${ASSETS}/platformer/goblin.png`;
-    const paletteUrl = `${ASSETS}/platformer/goblin-palette.png`;
+  it('draws the lookbook bot in its acid and its cyan variant, texel for texel', async () => {
+    const botUrl = `${ASSETS}/platformer/bot.png`;
+    const paletteUrl = `${ASSETS}/platformer/bot-palette.png`;
     const topDown = await readsTopDown(renderer, keep(new RenderTarget(64, 64)));
-    const [colorMap, palette] = [keep(await loadNearest(goblinUrl)), keep(await loadNearest(paletteUrl))];
-    const image = await texelsOf(goblinUrl);
+    const [colorMap, palette] = [keep(await loadNearest(botUrl)), keep(await loadNearest(paletteUrl))];
+    const image = await texelsOf(botUrl);
     const colours = await texelsOf(paletteUrl);
 
     const sprites = keep(new FeatureSprites(Swapped, {capacity: 1, textures: {colorMap, palette}}));
@@ -259,7 +259,8 @@ describe('sprites — PaletteSwap', function () {
       sprite.paletteRow = row;
       assert.exists(sprites.spritePool, 'the sprite pool');
       sprites.spritePool.touchVO(sprite, 'paletteRow');
-      const colorAt = await render(sprites, 128, topDown);
+      // the whole sheet, one pixel per texel
+      const colorAt = await render(sprites, Math.max(image.width, image.height), topDown);
       let checked = 0;
       /** @type {string[]} */
       const differing = [];
