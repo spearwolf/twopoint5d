@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {featureUrl, groupByKind, groupByTopic, guideRefUrl, inlineMarkdown, isUnreleased, liveDemoUrl} from './atlas.js';
+import {featureUrl, groupByKind, groupByTopic, guideRefUrl, inlineMarkdown, isNew, isUnreleased, liveDemoUrl} from './atlas.js';
 
 const entry = (id: string, title: string, topic: string, extra: {assets?: string[]; builds?: string[]} = {}) => ({
   id: `${topic}/${id}`,
@@ -41,6 +41,14 @@ describe('isUnreleased()', () => {
   it('tells a feature that is not on npm yet', () => {
     expect(isUnreleased('unreleased')).toBe(true);
     expect(isUnreleased('0.24.0')).toBe(false);
+  });
+});
+
+describe('isNew()', () => {
+  it('tells a feature of the latest release and one that is not on npm yet', () => {
+    expect(isNew('0.24.0', '0.24.0')).toBe(true);
+    expect(isNew('unreleased', '0.24.0')).toBe(true);
+    expect(isNew('0.23.0', '0.24.0')).toBe(false);
   });
 });
 

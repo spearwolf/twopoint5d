@@ -1,0 +1,20 @@
+---
+// The red mark of a feature that came with the latest release or after it (`isNew()` in site/atlas.ts).
+---
+
+<span class="new-tag">new</span>
+
+<style>
+  .new-tag {
+    display: inline-block;
+    padding: 0.18em 0.6em;
+    /* keeps the red apart from the magenta of the "I have …" view */
+    outline: 2px solid var(--ink);
+    background: var(--red);
+    color: var(--ink);
+    font-family: var(--face-mono);
+    font-weight: 700;
+    font-size: var(--new-tag-size, 0.75rem);
+    transform: rotate(3deg);
+  }
+</style>

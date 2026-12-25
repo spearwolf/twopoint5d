@@ -1,12 +1,15 @@
 ---
 import {getCollection} from 'astro:content';
+import NewTag from '~components/site/NewTag.astro';
 import assetsUrl from '~demos/utils/assetsUrl';
 import {makeUrl} from '~demos/utils/makeUrl';
 import SiteLayout from '~layouts/SiteLayout.astro';
-import {featureUrl, groupByKind, groupByTopic, inlineMarkdown, isUnreleased} from '../../site/atlas';
+import {featureUrl, groupByKind, groupByTopic, inlineMarkdown, isNew, isUnreleased} from '../../site/atlas';
 import {assetKinds, buildKinds, topics} from '../../site/catalogVocabulary';
+import {latestRelease} from '../../site/latestRelease';
 
 const entries = await getCollection('catalog');
+const latest = await latestRelease();
 
 // the first sentence of an entry's lead, the text before its first `## `
 const leadOf = (body: string | undefined): string => {
@@ -19,6 +22,7 @@ const features = entries.map((entry) => ({
   ...entry,
   href: featureUrl(entry.id),
   lead: inlineMarkdown(leadOf(entry.body)),
+  isNew: isNew(entry.data.since, latest),
   unreleased: isUnreleased(entry.data.since),
 }));
 
@@ -101,6 +105,7 @@ const views = [
             {group.entries.map((feature) => (
               <li>
                 <a href={feature.href}>{feature.data.title}</a>
+                {feature.isNew && <NewTag />}
                 {feature.unreleased && <span class="unreleased">unreleased</span>}
                 <p class="md-line" set:html={feature.lead} />
               </li>
@@ -227,6 +232,12 @@ const views = [
     line-height: 1.1;
   }
 
+  /* the tags of a feature */
+  .group li > :global(a + span),
+  .group li > :global(span + span) {
+    margin-left: 0.5rem;
+  }
+
   .group li > a:hover {
     background: var(--view-ink);
     color: var(--view);
@@ -234,7 +245,6 @@ const views = [
 
   .unreleased {
     display: inline-block;
-    margin-left: 0.5rem;
     padding: 0.12rem 0.4rem;
     background: var(--yellow);
     color: var(--ink);

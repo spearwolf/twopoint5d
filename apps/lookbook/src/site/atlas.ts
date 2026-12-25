@@ -46,6 +46,9 @@ export const inlineMarkdown = (text: string): string => inline.parseInline(text,
 /** Whether a feature is in `main` but on no published version yet. */
 export const isUnreleased = (since: string): boolean => since === 'unreleased';
 
+/** Whether a feature came with the latest release or after it. */
+export const isNew = (since: string, latestRelease: string): boolean => isUnreleased(since) || since === latestRelease;
+
 const byTitle = <E extends {data: {title: string}}>(a: E, b: E): number => a.data.title.localeCompare(b.data.title);
 
 /** The entries under each topic, in the order of the topics; a topic without entries is left out. */

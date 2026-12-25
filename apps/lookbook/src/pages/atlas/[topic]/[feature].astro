@@ -1,14 +1,16 @@
 ---
 import {getCollection, render} from 'astro:content';
+import NewTag from '~components/site/NewTag.astro';
 import SinceBadge from '~components/site/SinceBadge.astro';
 import VariantCard from '~components/site/VariantCard.astro';
 import demoPreviewImageUrl from '~demos/utils/demoPreviewImageUrl';
 import {loadMetadataForDemos} from '~demos/utils/loadMetadataForDemos';
 import {makeUrl} from '~demos/utils/makeUrl';
 import SiteLayout from '~layouts/SiteLayout.astro';
-import {featureUrl, guideRefUrl, inlineMarkdown} from '../../../site/atlas';
+import {featureUrl, guideRefUrl, inlineMarkdown, isNew} from '../../../site/atlas';
 import {topics} from '../../../site/catalogVocabulary';
 import {guideHeadingText} from '../../../site/guideHeadings';
+import {latestRelease} from '../../../site/latestRelease';
 import {twinPath} from '../../../site/markdownTwin';
 
 export async function getStaticPaths() {
@@ -24,6 +26,7 @@ const {data} = entry;
 // "Impostors — a 3D object as a sprite" is a name and what it is about
 const [name = data.title, about] = data.title.split(' — ', 2);
 const {Content} = await render(entry);
+const fresh = isNew(data.since, await latestRelease());
 
 const all = await getCollection('catalog');
 const titleOf = (id: string) => all.find((other) => other.data.id === id);
@@ -64,7 +67,10 @@ const guideSections = await Promise.all(
         </span>
       )}
     </h1>
-    <SinceBadge since={data.since} />
+    <p class="entry-tags">
+      {fresh && <NewTag />}
+      <SinceBadge since={data.since} />
+    </p>
   </div>
 
   <article class="entry">
@@ -143,6 +149,14 @@ const guideSections = await Promise.all(
 </SiteLayout>
 
 <style>
+  .entry-tags {
+    --new-tag-size: 1.1rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
   .entry-topic {
     font-size: clamp(2.2rem, 5vw, 4.5rem);
   }

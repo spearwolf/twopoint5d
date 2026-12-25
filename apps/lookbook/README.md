@@ -34,7 +34,8 @@ These URLs are a contract: skills, articles and agents link to them. The docs, t
 the changelog are read at build time from outside the app, through the content collections of
 `src/content.config.ts`: the guides `packages/twopoint5d/docs/guides.json` lists, the entries of
 `packages/twopoint5d/catalog/`, and `packages/twopoint5d/CHANGELOG.md`, which `src/site/changelog.ts`
-cuts into its releases. `/llms.txt` makes its capability map from the same entries. No page keeps a copy
+cuts into its releases. `/llms.txt` makes its capability map from the same entries. The atlas marks a feature
+*new* that came with the latest release of the changelog or after it (`isNew()` in `src/site/atlas.ts`). No page keeps a copy
 of these texts or reads one from the library's `dist/`, so the dev server shows a saved change at once,
 without a build. Guides and entries link to each other as files; `src/site/siteLinks.ts` rewrites
 every such link while the Markdown is rendered — to a page of the site, or to the file on GitHub at
