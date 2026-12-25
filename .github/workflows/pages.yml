@@ -1,0 +1,81 @@
+name: Pages
+
+# the site twopoint5d.dev, built from apps/lookbook. It follows every green CI run on main,
+# with a new version of the package or without one; by hand it builds the tip of main
+on:
+  workflow_run:
+    workflows: [Continuous Integration]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # one deployment at a time, and none is cut off halfway. Of the runs that wait only the
+  # newest stays: the site has one state, so the ones between need no deployment
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the site
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # only a push to this repository, or a run by hand on main, may name the commit of the site
+    if: >-
+      ${{ (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+      || (github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.event == 'push'
+      && github.event.workflow_run.head_repository.full_name == github.repository) }}
+    # reads the repository and holds no other right: the dependencies and their install
+    # scripts run in this job, away from the right to deploy
+    env:
+      # nothing in this job runs a browser
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # the commit the CI run tested; by hand there is none, and main it is
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+
+      # installs the pnpm that packageManager in package.json names
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+        timeout-minutes: 5
+
+      # the library first, then the site; the build checks every URL a published package
+      # links to (apps/lookbook/published-urls.txt)
+      - name: Build the site
+        run: pnpm nx run lookbook:build
+
+      - name: Hand the site to the deploy job
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: apps/lookbook/dist
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # checks nothing out and installs nothing
+    permissions:
+      pages: write
+      id-token: write # proves to Pages that the artifact comes from this run
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy the artifact
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

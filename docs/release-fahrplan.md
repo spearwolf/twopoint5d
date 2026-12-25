@@ -35,16 +35,17 @@ es auf npm nicht gibt.
 - [x] Im selben Commit `since: unreleased` → `since: 0.29.0` in allen Katalogeinträgen
       (`git grep -l "since: unreleased" packages/twopoint5d/catalog`)
 - [x] `pnpm run ci` ist grün
-- [ ] **M** Push auf `main`. Der Push ist die Veröffentlichung: `deploy.yml` baut nach der CI, publiziert nach
+- [x] **M** Push auf `main`. Der Push ist die Veröffentlichung: `deploy.yml` baut nach der CI, publiziert nach
       npm und setzt den Tag `v0.29.0`
 
-Vorbereitet am 2026-12-25. Geht der Push an einem anderen Tag raus, zieht das Datum der Changelog-Überschrift mit.
+Veröffentlicht am 2026-12-25. Zwischen dem grünen Deploy und der Version auf npm lagen rund sieben Minuten: npm
+verarbeitet das Paket erst.
 
 **Abnahme**
 
-- [ ] `npm view @spearwolf/twopoint5d version peerDependencies` zeigt 0.29.0 und three `~0.188.0`
-- [ ] In einem leeren Projekt und in einem mit `three@latest` läuft der Installationsbefehl von `/agents/` durch
-- [ ] `npx skills sync` und die `ln -s`-Variante von `/agents/` verlinken den Skill aus 0.29.0
+- [x] `npm view @spearwolf/twopoint5d version peerDependencies` zeigt 0.29.0 und three `~0.188.0`
+- [x] In einem leeren Projekt und in einem mit `three@latest` läuft der Installationsbefehl von `/agents/` durch
+- [x] `npx skills sync` und die `ln -s`-Variante von `/agents/` verlinken den Skill aus 0.29.0
 
 Eine veröffentlichte Version ist unveränderlich: Ein Fehler darin wird mit 0.29.1 behoben.
 
@@ -53,19 +54,20 @@ Eine veröffentlichte Version ist unveränderlich: Ein Fehler darin wird mit 0.2
 Ein eigener Workflow, kein Job in `deploy.yml`: Die Site geht nach jeder grünen CI auf `main` online, auch wenn
 keine neue Version erscheint.
 
-- [ ] `.github/workflows/pages.yml` anlegen
+- [x] `.github/workflows/pages.yml` anlegen
   - Auslöser und Schutz wie in `deploy.yml`: `workflow_run` der CI auf `main`, nur Erfolg, nur Push aus diesem
     Repo, Checkout von `head_sha`; dazu `workflow_dispatch` für den ersten Lauf
   - Job `build`, nur Leserechte: `pnpm install --frozen-lockfile`, `pnpm nx run lookbook:build`,
     `actions/upload-pages-artifact` mit `apps/lookbook/dist`
   - Job `deploy`: Environment `github-pages`, Rechte `pages: write` und `id-token: write`, sonst nichts
   - Actions per Commit-SHA pinnen wie in den anderen Workflows; `concurrency`-Gruppe `pages`
-- [ ] Eine `404.html` im Look der Site (`apps/lookbook/src/pages/404.astro`)
-- [ ] `docs/architecture.md` §4 beschreibt den Workflow
-- [ ] **M** Settings → Pages → Source: »GitHub Actions«
+- [x] Eine `404.html` im Look der Site (`apps/lookbook/src/pages/404.astro`)
+- [x] `docs/architecture.md` §4 beschreibt den Workflow
+- [ ] **M** Settings → Pages → Source: »GitHub Actions«, und zwar vor dem Push: Solange Pages aus ist, scheitert der
+      Job `deploy`
 - [ ] **M** Push; der erste Lauf ist grün
 
-**Größe:** Der Build hat rund 67 MB in 826 Dateien. Pages erlaubt 1 GB pro Site, empfiehlt höchstens 100 GB
+**Größe:** Das Artefakt hat rund 78 MB in 891 Dateien. Pages erlaubt 1 GB pro Site, empfiehlt höchstens 100 GB
 Traffic im Monat und bricht ein Deployment nach 10 Minuten ab.
 
 **Achtung:** `base` ist `/`. Unter `spearwolf.github.io/twopoint5d/` laufen Assets und Links deshalb ins Leere, die

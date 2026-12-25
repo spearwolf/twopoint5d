@@ -494,6 +494,25 @@ it — a version bump whose deploy waits behind another would never be published
   `GITHUB_TOKEN` of the workflow creates starts no CI run. Versions up to 0.21.2 carry
   no tag.
 
+`.github/workflows/pages.yml` puts the site on GitHub Pages, after every successful CI run on
+`main`, whether or not `deploy.yml` publishes a version; `workflow_dispatch` on `main` builds
+its tip by hand. The same condition as in `deploy.yml` lets only a push to this repository
+name the commit, `head_sha`. The runs share the concurrency group `pages` with the default
+queue: a running deployment is never cut off, and of the waiting runs the newest replaces the
+others, since the site has one state and no version to miss.
+
+- `build` holds no right but reading the repository. It installs the whole workspace and runs
+  `pnpm nx run lookbook:build` from source, without the Nx cache of the CI workflow; that
+  build fails on a URL of `apps/lookbook/published-urls.txt` that leads nowhere. It hands
+  `apps/lookbook/dist` on as the Pages artifact.
+- `deploy` holds `pages: write` and `id-token: write` and nothing else, in the environment
+  `github-pages`. It checks nothing out and installs nothing.
+
+The site is built for the root of `https://twopoint5d.dev`, `base: '/'`: under
+`spearwolf.github.io/twopoint5d/` its assets and links lead nowhere. The domain is a setting of
+the repository; a deployment through a workflow reads no `CNAME` file.
+`apps/lookbook/src/pages/404.astro` is what Pages answers for a URL the site does not have.
+
 Changes under `scripts/` are changes to the publish pipeline. Treat them accordingly.
 The exception is `scripts/ci/`: the cache server of the CI workflow, the lock of the
 local gate and the setup of the Git hooks (§3), the audit filter of the deploy's `build`
