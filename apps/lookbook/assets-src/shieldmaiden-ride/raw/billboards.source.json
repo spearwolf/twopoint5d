@@ -1,0 +1,36 @@
+{
+  "about": "Curated ComfyUI sources of the clouds and the wildflowers. Painted once; the generator reads these files and never runs ComfyUI.",
+  "generated": "2026-12-26",
+  "tool": "~/ai/comfyui/setup/scripts/comfy-anime, engine hassaku (hassakuMoss_v03_int8_convrot.safetensors), default steps and cfg; seeds count up from the first",
+  "clouds": {
+    "cloud": {
+      "seed": 1201,
+      "size": "1344x1024",
+      "count": 4,
+      "prompt": "no humans, scenery, cloud focus, single huge cumulus cloud, cumulonimbus, towering white fluffy cloud, flat cloud base, solid blue background, simple background, cel shading, painterly, anime background art, warm sunlight from the left, pale lavender shadows"
+    },
+    "bank": {
+      "seed": 1301,
+      "size": "1536x768",
+      "count": 3,
+      "prompt": "no humans, scenery, long horizontal cumulus cloud bank, row of puffy white clouds, flat cloud base, solid blue background, simple background, cel shading, anime background art, warm sunlight from the left, pale lavender shadows"
+    },
+    "negative": "sun, birds, ground, sea, grass, trees, text"
+  },
+  "flowers": {
+    "size": "768x1344",
+    "count": 2,
+    "cutout": "comfy-remove-background (birefnet_v2_dis5k), scaled to 1000 px",
+    "suffix": "simple background, white background, no humans, still life, botanical, full plant with stem and leaves, single plant, vertical, side view, cel shading, clean lineart, vivid colors, anime game asset",
+    "negative": "pot, vase, hands, text, multiple views, shadow, border, ground, grass field",
+    "prompts": {
+      "lupine": [1401, "purple lupine flower, tall flower spike"],
+      "fireweed": [1411, "pink fireweed, tall magenta wildflower, epilobium"],
+      "cotton": [1421, "cottongrass, eriophorum, white fluffy tufts on thin green stems, small bunch"],
+      "harebell": [1431, "blue harebell, bluebells on thin stems, small bunch"],
+      "daisy": [1441, "oxeye daisies, white petals yellow center, small bunch, thin stems"],
+      "poppy": [1451, "yellow arctic poppies, small bunch, thin stems"],
+      "rye": [1461, "wild tall grass with golden seed heads, bunch of slender grass stalks, ears of grass"]
+    }
+  }
+}

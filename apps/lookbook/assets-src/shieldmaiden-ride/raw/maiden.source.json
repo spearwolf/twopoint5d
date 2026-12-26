@@ -1,0 +1,68 @@
+{
+  "about": "Curated ComfyUI sources of the shieldmaiden. Made once; the build reads the three .glb files and never runs ComfyUI. The scripts are those of ~/ai/comfyui/setup/scripts.",
+  "generated": "2026-12-26",
+  "files": [
+    {
+      "file": "maiden-body.glb",
+      "used": "armour, sleeves and belt, everything above the skirt",
+      "steps": [
+        {
+          "result": "the concept, 1024x1536",
+          "tool": "comfy-anime -e wai (waiIllustriousSDXL_v170.safetensors, 28 steps and 20 more at 1.5 times the size, cfg 6, euler_ancestral)",
+          "seed": 977718056,
+          "prompt": "1girl, solo, adult woman, mature, tall, athletic, viking shieldmaiden, full body, standing, a-pose, arms spread away from body, legs apart, front view, straight-on, looking at viewer, proud, serious, blonde hair, hair up, braided bun, long bangs, blue eyes, winged helmet, black and gold tiara with white feather wings, steel breastplate, gold trim, blue gem brooch, white fur collar, pauldrons, short dark blue tunic, gold embroidery, long sleeves, leather bracers, gloves, dark leather trousers, belt, armored knee boots, fully clothed, simple background, white background, anime game character, cel shading, masterpiece, best quality, amazing quality",
+          "negative": "bad quality, worst quality, worst detail, sketch, censor, nsfw, angel wings, back wings, weapon, sword, multiple views, cape, shadow, black background"
+        },
+        {
+          "result": "the same cleaned up, 1056x1584, the first of two",
+          "tool": "comfy-restyle",
+          "seed": "not kept",
+          "prompt": "Remove the big feathered wings from her back completely, plain white background there. Remove the long hanging cloth panel between her legs; the blue tunic ends as a short split skirt at mid thigh with gold hem. Her trousers are matte dark brown leather riding trousers with stitched seams, not shiny. Keep face, winged helmet, hair, fur collar, golden armor, pose and drawing style exactly the same."
+        },
+        {
+          "result": "the same from behind, 1056x1584, the first of two",
+          "tool": "comfy-restyle",
+          "seed": "not kept",
+          "prompt": "Rotate the view to show the woman from directly behind: back of the head with a braided bun under the winged helmet, white fur collar, golden backplate and pauldrons, blue tunic with gold hem, brown belts, brown trousers, and golden boots. Keep the pose, figure height, framing, drawing style, and plain white background unchanged."
+        },
+        {
+          "result": "the model from both pictures, 60000 triangles",
+          "tool": "comfy-image-to-3d (Pixal3D), voxel 768, upsample 1536",
+          "seed": 14763279469156
+        },
+        {"result": "maiden-body.glb", "tool": "Blender: only the base colour kept, 2048x2048 as WebP"}
+      ]
+    },
+    {
+      "file": "maiden-legs.glb",
+      "used": "breeches, greaves and boots",
+      "steps": [
+        {
+          "result": "the model from the cleaned concept alone, 60000 triangles",
+          "tool": "comfy-image-to-3d (Pixal3D), voxel 768, upsample 1536",
+          "seed": 30921648835184
+        },
+        {"result": "maiden-legs.glb", "tool": "Blender: only the base colour kept, 2048x2048 as WebP"}
+      ]
+    },
+    {
+      "file": "maiden-head.glb",
+      "used": "the shape of face and ears; the face is painted by maiden-paint.mjs, the hair built by blender_maiden_head.py",
+      "steps": [
+        {
+          "result": "the portrait, 1024x1024, the second of three",
+          "tool": "comfy-anime -T none -b 3 -s 1024x1024 --seed 4300 (hassakuMoss_v03_int8_convrot.safetensors, 30 steps, cfg 4, er_sde)",
+          "seed": 4301,
+          "prompt": "1girl, solo, adult woman, anime screencap, anime coloring, blonde hair, hair slicked back, hair pulled back, short ponytail, forehead, large blue eyes, long eyelashes, small nose, soft face, blush, calm, proud, closed mouth, portrait, head, bare neck, facing viewer, straight-on, looking at viewer, symmetrical, simple background, white background. An exact front view of the head of a beautiful adult anime woman, a character of a modern anime action role-playing game with cel shading, with big expressive blue eyes, a small nose, a small mouth, soft cheeks and her blonde hair combed completely back from the forehead, on a plain white background with flat even lighting.",
+          "negative": "realistic, 3d, western comic, long face, hat, helmet, bangs, open mouth, smile, multiple views, shadow, side view, tilted head, child, loli, earrings, frown, angry, wrinkles"
+        },
+        {
+          "result": "the model, 60000 triangles",
+          "tool": "comfy-image-to-3d (Pixal3D) -f 60000, voxel 768, upsample 1536",
+          "seed": 77
+        },
+        {"result": "maiden-head.glb", "tool": "Blender: only the base colour kept, 1024x1024 as WebP"}
+      ]
+    }
+  ]
+}

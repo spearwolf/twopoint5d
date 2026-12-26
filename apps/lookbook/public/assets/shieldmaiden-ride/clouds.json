@@ -1,0 +1,153 @@
+{
+  "frames": {
+    "cloud-1": {
+      "frame": {
+        "x": 4,
+        "y": 4,
+        "w": 1000,
+        "h": 727
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 35,
+        "w": 1000,
+        "h": 727
+      },
+      "sourceSize": {
+        "w": 1000,
+        "h": 762
+      }
+    },
+    "cloud-2": {
+      "frame": {
+        "x": 1008,
+        "y": 4,
+        "w": 1000,
+        "h": 710
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 52,
+        "w": 1000,
+        "h": 710
+      },
+      "sourceSize": {
+        "w": 1000,
+        "h": 762
+      }
+    },
+    "cloud-3": {
+      "frame": {
+        "x": 4,
+        "y": 735,
+        "w": 1000,
+        "h": 705
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 57,
+        "w": 1000,
+        "h": 705
+      },
+      "sourceSize": {
+        "w": 1000,
+        "h": 762
+      }
+    },
+    "cloud-4": {
+      "frame": {
+        "x": 1008,
+        "y": 735,
+        "w": 941,
+        "h": 619
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 34,
+        "y": 112,
+        "w": 941,
+        "h": 619
+      },
+      "sourceSize": {
+        "w": 1000,
+        "h": 762
+      }
+    },
+    "bank-1": {
+      "frame": {
+        "x": 1008,
+        "y": 1444,
+        "w": 1000,
+        "h": 268
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 232,
+        "w": 1000,
+        "h": 268
+      },
+      "sourceSize": {
+        "w": 1000,
+        "h": 500
+      }
+    },
+    "bank-2": {
+      "frame": {
+        "x": 4,
+        "y": 1719,
+        "w": 1000,
+        "h": 227
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 189,
+        "w": 1000,
+        "h": 227
+      },
+      "sourceSize": {
+        "w": 1000,
+        "h": 500
+      }
+    },
+    "bank-3": {
+      "frame": {
+        "x": 4,
+        "y": 1444,
+        "w": 1000,
+        "h": 271
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 229,
+        "w": 1000,
+        "h": 271
+      },
+      "sourceSize": {
+        "w": 1000,
+        "h": 500
+      }
+    }
+  },
+  "meta": {
+    "image": "clouds.webp",
+    "format": "RGBA8888",
+    "size": {
+      "w": 2048,
+      "h": 2048
+    },
+    "scale": "1"
+  }
+}

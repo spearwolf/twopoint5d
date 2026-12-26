@@ -1,0 +1,29 @@
+{
+  "about": "Curated ComfyUI source of the unicorn. Made once; the build reads unicorn.glb and never runs ComfyUI. The scripts are those of ~/ai/comfyui/setup/scripts.",
+  "generated": "2026-12-26",
+  "file": "unicorn.glb",
+  "steps": [
+    {
+      "result": "the unicorn from the side, with mane and tail (1344x1152)",
+      "tool": "comfy-anime (waiIllustriousSDXL_v170.safetensors, 28 steps and 20 more at 1.5 times the size, cfg 6, euler_ancestral)",
+      "seed": 2625708515,
+      "prompt": "no humans, unicorn, white horse, single horn, long spiral golden horn, solo, full body, standing, side view, from side, profile, four legs visible, legs apart, muscular elegant horse, short braided mane, blue eyes, golden hooves, simple background, white background, anime game creature, cel shading, game asset, masterpiece, best quality, amazing quality",
+      "negative": "bad quality, worst quality, worst detail, sketch, censor, nsfw, wings, rider, saddle, multiple views, shadow, cropped"
+    },
+    {
+      "result": "the same without mane and tail, so that the body comes out whole",
+      "tool": "comfy-restyle -e qwen --megapixels 1.4 (qwen_image_edit_2511_int8_convrot.safetensors, 4 steps), the first of two",
+      "seed": "not kept",
+      "prompt": "Remove the golden mane, the braids, the forelock and the tail completely: a smooth white bald horse with a clean neck line, no hair, no tail. Keep the golden spiral horn, the ears, the blue eye, the golden hooves, the pose and the drawing style exactly the same."
+    },
+    {
+      "result": "the model, 40000 triangles",
+      "tool": "comfy-image-to-3d (Pixal3D), voxel 768, upsample 1536",
+      "seed": 19231145926365
+    },
+    {
+      "result": "unicorn.glb",
+      "tool": "Blender: vertices welded, pictures, UVs and normals dropped; the coat is painted by blender_unicorn_paint.py"
+    }
+  ]
+}

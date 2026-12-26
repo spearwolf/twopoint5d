@@ -1,0 +1,159 @@
+---
+import Layout from '~layouts/VanillaDemo.astro';
+import {description, title} from './_shieldmaiden-ride.json';
+---
+
+<Layout title={title} description={description} fullscreenCanvas>
+  <demo-ui>
+    <p class="status" data-status role="status">the grass is growing …</p>
+    <p class="hits" data-hits aria-live="polite" hidden></p>
+    <div class="help" data-help>
+      <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ride · <kbd>Shift</kbd> gallop · <kbd>R</kbd> rear</p>
+      <p>
+        <kbd>click</kbd> take the reins, then hold <kbd>left button</kbd> or <kbd>Space</kbd> to draw the bow · <kbd>Esc</kbd> let
+        go
+      </p>
+    </div>
+  </demo-ui>
+</Layout>
+
+<style>
+  body {
+    background: #a9d3dc;
+  }
+  canvas {
+    touch-action: none;
+  }
+  .status,
+  .help,
+  .hits {
+    position: fixed;
+    margin: 0;
+    color: #fffdf0;
+    text-shadow: 0 1px 6px rgb(18 60 70 / 65%);
+    pointer-events: none;
+  }
+  .status {
+    top: 50%;
+    left: 50%;
+    translate: -50% -50%;
+    font-size: 1.2rem;
+  }
+  .help {
+    bottom: 1.25rem;
+    left: 50%;
+    translate: -50% 0;
+    text-align: center;
+    font-size: 0.85rem;
+    line-height: 1.9;
+    transition: opacity 0.8s;
+  }
+  .help[data-quiet] {
+    opacity: 0;
+  }
+  .help p {
+    margin: 0;
+  }
+  .hits {
+    top: calc(var(--demo-nav-bar-height) + 1rem);
+    left: 50%;
+    translate: -50% 0;
+    font-size: 1.6rem;
+    font-weight: 700;
+  }
+  .status[hidden],
+  .hits[hidden] {
+    display: none;
+  }
+  kbd {
+    margin: 0 0.1em;
+    padding: 0.1em 0.45em;
+    border: 1px solid rgb(255 253 240 / 55%);
+    border-radius: 4px;
+    background: rgb(24 78 88 / 45%);
+    font: inherit;
+    font-size: 0.9em;
+  }
+</style>
+
+<script>
+  import {on, Priority} from '@spearwolf/eventize';
+  import {CameraProjection, Display, OnDisplayRenderFrame, Stage2D, StageRenderer} from '@spearwolf/twopoint5d';
+  import {Color, PerspectiveCamera} from 'three/webgpu';
+  import {finish} from '~demos/shieldmaiden-ride/finish';
+  import {Prairie} from '~demos/shieldmaiden-ride/Prairie';
+  import {onDemoInit} from '~demos/utils/demoInit';
+  import {DemoParts} from '~demos/utils/demoParts';
+  import {deferPreview} from '~demos/utils/demoPreview';
+  import {getFullscreenCanvas} from '~demos/utils/fullscreenCanvas';
+
+  /** the seconds without a hand on the reins after which the unicorn finds its own way */
+  const PATIENCE = 20;
+
+  const preview = deferPreview();
+  const canvas = getFullscreenCanvas();
+  const status = document.querySelector<HTMLElement>('[data-status]')!;
+  const help = document.querySelector<HTMLElement>('[data-help]')!;
+  const hits = document.querySelector<HTMLElement>('[data-hits]')!;
+
+  // one pixel of the buffer to a CSS pixel: the grass takes all the machine has, and its edges come out of the samples
+  const display = new Display(canvas, {maxPixelRatio: 1, antialias: true});
+  const camera = new PerspectiveCamera(50, 16 / 9, 0.12, 9000);
+  const stage = new Stage2D(new CameraProjection(camera, {fit: 'cover'}));
+  stage.postProcess = finish;
+  const stageRenderer = new StageRenderer(display).setClearColor(new Color('#a9d3dc')).add(stage);
+  display.onDispose(() => {
+    stageRenderer.dispose();
+    stage.dispose();
+  });
+
+  onDemoInit(display, 'shieldmaiden-ride', async ({renderer}) => {
+    const parts = new DemoParts(display);
+    const prairie = await Prairie.settle({
+      renderer,
+      scene: stage.scene,
+      canvas,
+      // between two steps of the start the page breathes, and the line of what it does is painted
+      say: async (line) => {
+        status.textContent = line;
+        await display.nextFrame().catch(() => undefined);
+        return !display.isDisposed;
+      },
+    });
+    if (prairie === undefined) return;
+    if (display.isDisposed) {
+      prairie.dispose();
+      return;
+    }
+    parts.keep(prairie);
+
+    let count = 0;
+    let shownAt = 0;
+    prairie.onHit = (ring) => {
+      count++;
+      hits.hidden = false;
+      hits.textContent = ring > 0.8 ? `bullseye! · ${count}` : `hit · ${count}`;
+      shownAt = performance.now();
+    };
+
+    // `?film=2` opens the film with that shot; the picture of the card is taken of the one that sees her face
+    const query = new URLSearchParams(location.search);
+    prairie.camera.film(Number(query.get('film') ?? (query.get('preview') === '1' ? 2 : 0)) || 0);
+    // no film for whom motion makes ill: the unicorn waits until it is ridden
+    const still = matchMedia('(prefers-reduced-motion: reduce)');
+    let frames = 0;
+    on(display, OnDisplayRenderFrame, Priority.High, ({now, deltaTime}) => {
+      const resting = !still.matches && (performance.now() - prairie.controls.touchedAt) / 1000 > PATIENCE;
+      prairie.update(stage.camera as PerspectiveCamera, renderer, now, Math.min(deltaTime, 0.1), resting);
+      if (resting || prairie.ride.speed < 0.1) help.removeAttribute('data-quiet');
+      else if (prairie.ride.speed > 6) help.setAttribute('data-quiet', '');
+      if (!hits.hidden && performance.now() - shownAt > 2600) hits.hidden = true;
+      if (++frames === 3) status.hidden = true;
+      // the picture of the card: a few strides into the film
+      if (frames === 200) preview.ready(display);
+    });
+    Object.assign(window, {display, renderer, stage, prairie, grass: prairie.grass, air: prairie.air, ready: true});
+  });
+
+  display.start();
+</script>

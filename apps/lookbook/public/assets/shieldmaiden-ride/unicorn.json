@@ -1,0 +1,52 @@
+{
+  "clips": {
+    "walk": {
+      "duration": 1.1,
+      "speed": 1.55,
+      "landings": {
+        "fl": 0.25,
+        "fr": 0.75,
+        "bl": 0,
+        "br": 0.5
+      }
+    },
+    "trot": {
+      "duration": 0.7,
+      "speed": 3.9,
+      "landings": {
+        "fl": 0.5,
+        "fr": 0,
+        "bl": 0,
+        "br": 0.5
+      }
+    },
+    "gallop": {
+      "duration": 0.5333,
+      "speed": 10,
+      "landings": {
+        "fl": 0.375,
+        "fr": 0.5,
+        "bl": 0,
+        "br": 0.125
+      }
+    },
+    "idle": {
+      "duration": 4,
+      "speed": 0,
+      "landings": {}
+    },
+    "rear": {
+      "duration": 2.4,
+      "speed": 0,
+      "landings": {
+        "fl": 0.86,
+        "fr": 0.89
+      }
+    },
+    "graze": {
+      "duration": 5,
+      "speed": 0,
+      "landings": {}
+    }
+  }
+}

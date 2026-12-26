@@ -26,8 +26,8 @@ the same bytes, and their sections say by how much.
 
 Requirements: Node (the repo's), `sharp` (a devDependency of the lookbook) to decode the
 committed raw images and to resize, and for `boomer-shooter-corridor`, `stage-masks` (its
-`matte-3d` and `portal`), `camera-rig-two-rooms`, `camera-rig-into-the-map`, `stage-art-machine`, `stage-art-depth`, `stage-art-layer-files`, `particles`, `pick-targets`, `emissive-maze`, `palm-grove`, `gale-wood`, `hacker-wood`, `beast` and `gulper` Blender on the PATH (tested with 5.2 LTS and 5.3 —
-`palm-grove`, `gale-wood` and `hacker-wood` with 5.3 alone —, falls back to `/usr/bin/blender`), run headless with `-b --factory-startup`; for `stage-art-aseprite`,
+`matte-3d` and `portal`), `camera-rig-two-rooms`, `camera-rig-into-the-map`, `stage-art-machine`, `stage-art-depth`, `stage-art-layer-files`, `particles`, `pick-targets`, `emissive-maze`, `palm-grove`, `gale-wood`, `hacker-wood`, `beast`, `gulper` and `shieldmaiden-ride` Blender on the PATH (tested with 5.2 LTS and 5.3 —
+`palm-grove`, `gale-wood`, `hacker-wood` and `shieldmaiden-ride` with 5.3 alone —, falls back to `/usr/bin/blender`), run headless with `-b --factory-startup`; for `stage-art-aseprite`,
 `stage-art-depth` and `landing` Aseprite — the binary `ASEPRITE` names, else `aseprite` on the PATH (tested with 1.3.17.2), run
 headless with `-b`. No
 network, no ComfyUI: images painted with ComfyUI are curated sources committed under
@@ -270,6 +270,87 @@ missing. `pier.mjs` looks up every pixel along its line of sight — a point `d`
 further right —, cuts the picture into tiles and keeps each one once. `pier.json` holds `tile`, `depth`, `shear`,
 `columns` (`height`, `holes` as from and to in depth) and the grid: `cols`, `rows`, `top` — its first row on a
 `Map2D` whose rows run down from y = 0 —, and `tiles`, the ids row by row, 0 for a clear one.
+
+
+## shieldmaiden-ride
+
+A Scandinavian prairie, what grows and stands on it, and the shieldmaiden who rides over it on a unicorn, from
+`shieldmaiden-ride/generate.mjs`. Each part has a generator of its own that also runs by itself, `node trees.mjs`,
+and leaves the other files alone. Trees and props are painted and modelled by code. **ComfyUI** made the concepts of
+the two figures, their raw 3D models, the clouds and the flowers, once; they lie under `shieldmaiden-ride/raw/` with a
+`*.source.json` each that holds model, prompt and seed. No generator runs ComfyUI. The land itself is no asset:
+`src/demos/shieldmaiden-ride/landscape.ts` works it out.
+
+Units are metres, y up; every node of `trees.glb` and `props.glb` stands with its foot at its own origin. No colour
+carries the sun or a cast shadow: the page lights everything.
+
+| file | what |
+| --- | --- |
+| `trees.glb` | six trees, materials `bark` (opaque) and `leaves` (`MASK` 0.4, double-sided) |
+| `props.glb` | stones, target, fence, longhouse, longship; one atlas material `props`, and `rune` (`MASK`) on the runestone |
+| `unicorn.glb`, `unicorn.json` | the unicorn, its gaits and when its hooves land |
+| `maiden.glb` | the shieldmaiden, her gear and her clips |
+| `clouds.webp`, `clouds.json` | TexturePacker hash: `cloud-1` … `cloud-4`, `bank-1` … `bank-3`, cut out of the blue by its saturation |
+| `flowers.webp`, `flowers.json` | TexturePacker hash: two pictures each of `lupine`, `fireweed`, `cotton`, `harebell`, `daisy`, `poppy` and `rye`, 500 px high, the foot in the middle of the bottom edge |
+
+**The trees.**
+
+| node | width × height × depth | triangles |
+| --- | --- | --- |
+| `birch` | 6.3 × 11.4 × 5.7 | 8100 |
+| `spruce` | 8.5 × 15.3 × 8.7 | 5784 |
+| `pine` | 9.1 × 13.5 × 8.9 | 9284 |
+| `rowan` | 5.1 × 6.3 × 5.3 | 6248 |
+| `oak` | 16.9 × 12.7 × 15.5 | 11222 |
+| `juniper` | 2.0 × 1.6 × 2.0 | 1288 |
+
+A card of leaves carries the normal of the cloud of foliage it belongs to, so a crown takes the light as a few big
+volumes. three turns the normal of a double-sided material round where it shows its back: draw and bake `leaves` with
+`normalNode = normalViewGeometry`. `COLOR_0` multiplies the texture and holds occlusion, dark hearts and a tint per
+clump. `TEXCOORD_1` is a weight for wind — x from 0 at the foot to 1 at the tips, y a phase per clump —, which the demo
+does not use: it sways models and impostors by one `wave()`. The bark repeats along v.
+
+**The props.**
+
+| node | width × height × depth | what |
+| --- | --- | --- |
+| `runestone` | 2.25 × 2.69 × 1.43 | the carving faces +z; its part `rune` is nearly white, tinted by the vertex colour, for a glow of the page |
+| `boulder_a`, `boulder_b`, `boulder_c` | up to 4.5 × 3.4 × 3.3 | granite, moss on top |
+| `target` | 1.6 × 1.8 × 1.3 | the face looks along +z, its middle at (0, 1.08, 0.17), the straw 0.58 m in radius |
+| `fence` | 5.6 × 1.5 × 0.3 | a piece of a skigard; repeats every 3 m along x, the slanted rails run into the next piece |
+| `longhouse` | 14.1 × 6.0 × 7.7 | the long side along x, a door in each gable |
+| `longship` | 18.8 × 10.2 × 6.1 | the bow towards +x, the keel at y = 0 |
+
+**The unicorn**, one skeleton, rest pose along +z with the soles on y = 0, 1.62 m at the withers.
+
+| node | triangles | what |
+| --- | --- | --- |
+| `body` | 24987 | the coat with the feathers of the fetlocks |
+| `horn`, `tack` | 2338, 17369 | left out, the file is a wild horse |
+| `eyes` | 1872 | paint them unlit, their highlights are in the picture |
+| `mane`, `tail` | 33548, 21220 | locks with a thickness of their own, on the bones `spring_…` |
+
+`COLOR_0` is no colour in both figures: red is metal, green hair, blue skin, alpha the width of the ink line. The bones
+`spring_<chain>_<index>` are keyed by no clip; the page swings them. `seat` is where the rider sits, `hoof_fl` … `hoof_br`
+are the soles. `unicorn.json` holds per clip the `duration`, the `speed` in m/s at which no hoof slides, and `landings`,
+the share of the cycle at which each hoof comes down. The clips are `idle`, `walk`, `trot`, `gallop`, `graze` and, once,
+`rear`; they are keyed at 60 a second, since at 30 the hooves of the gallop sank between two keys.
+
+**The shieldmaiden**, 1.76 m without the wings of her helmet. The origin of the file is the point she sits on, for the bone
+`seat` of the unicorn; the pose of the nodes is the ride, astride and along +z, so she rides without a clip as well.
+
+| node | triangles | what |
+| --- | --- | --- |
+| `body`, `head` | 26900, 11500 | the material of the face is `face`; a bone is called `head` too |
+| `outfit` | 32600 | tiara, wings, fur, brooches, gloves, breeches, skirt |
+| `hair` | 20900 | `spring_hair0` is the plait, 1 to 5 the loose hair, 6 and 7 the locks before the shoulders |
+| `cape` | 7400 | five chains `spring_cape0` … `4` of five bones, with a thickness: nothing is double-sided |
+| `bow`, `quiver`, `bowstring` | 1900, 1700, few | the bones `bow_grip`, `arrow_rest` and `string_nock` hold an arrow |
+| `shield`, `arrow` | — | plain meshes; the arrow is 0.8 m along +z, its nock at the origin |
+
+In `COLOR_0` a metal of 0.5 is a gem and a hair of 0.5 is fur. The clips `ride_idle`, `ride_walk`, `ride_trot` and
+`ride_gallop` keep the beat of the unicorn's; `aim_draw`, `aim_hold` and `aim_release` key the upper body alone and lie over
+them. The skirt falls by Blender's cloth simulation: another version of Blender may fold it a little otherwise.
 
 ## rope-bridge
 
