@@ -390,7 +390,18 @@ ul {
   margin: -1rem -2rem -7rem auto;
 }
 
-/* a card of paper with the white edge of a sticker */
+/* three panels, one below the other; on a wide window a page of a comic */
+.strip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: panel;
+}
+
+/* a card of paper with the white edge of a sticker, and its number on the corner */
 .card {
   position: relative;
   z-index: 2;
@@ -400,10 +411,28 @@ ul {
     0 0 0 4px var(--ink),
     14px 14px 0 4px rgb(10 10 18 / 30%);
   color: var(--acid);
+  counter-increment: panel;
+}
+
+.card::before {
+  content: counter(panel);
+  position: absolute;
+  top: -1.5rem;
+  left: -0.9rem;
+  z-index: 1;
+  padding: 0.22em 0.4em 0.18em;
+  border: 4px solid var(--ink);
+  background: var(--yellow);
+  color: var(--ink);
+  font-weight: 900;
+  font-stretch: 125%;
+  font-size: 2rem;
+  line-height: 1;
+  transform: rotate(-7deg);
 }
 
 .card-title {
-  padding: 0.55em 0.6em 0.5em;
+  padding: 0.55em 0.6em 0.5em 2.2em;
   background: var(--paper);
   color: var(--ink);
   font-size: 1.5rem;
@@ -414,7 +443,6 @@ ul {
 }
 
 .card-files {
-  margin-top: 2.5rem;
   background: var(--paper);
   color: var(--ink);
   transform: rotate(1.2deg);
@@ -446,32 +474,34 @@ ul {
   color: var(--acid);
 }
 
-/* the game an agent made of the prompt, stuck on below it */
-.came-back {
-  display: block;
-  position: relative;
-  z-index: 2;
-  margin-top: 2.5rem;
-  border: 6px solid var(--paper);
-  box-shadow: 0 0 0 4px var(--ink);
-  transform: rotate(1.4deg);
+/* the game an agent made of the prompt */
+.card-back {
+  transform: rotate(-1deg);
 }
 
-.came-back img {
+.card-back .card-title {
+  background: var(--cyan);
+}
+
+.card-back a,
+.card-back img {
   display: block;
+}
+
+.card-back img {
   width: 100%;
   height: auto;
 }
 
-.came-back > span {
+.card-back .hand {
   position: absolute;
   right: -0.4rem;
   bottom: -0.9rem;
-  font-size: 1.4rem;
+  font-size: 1.8rem;
   transform: rotate(-3deg);
 }
 
-.came-back:hover .bar {
+.card-back a:hover .bar {
   --bar: var(--red);
   --bar-ink: var(--ink);
 }
@@ -1097,16 +1127,11 @@ ul {
   }
 
   .agents {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 26rem) minmax(0, 13rem);
-    column-gap: 3rem;
-    align-items: start;
     padding-top: 6rem;
     padding-bottom: 17rem;
   }
 
   .agents-heading {
-    grid-column: 1 / -1;
     position: relative;
     z-index: 1;
   }
@@ -1128,52 +1153,84 @@ ul {
     transform: rotate(-2deg);
   }
 
-  /* he stands in front of his own headline */
+  /* he stands in front of his own headline, beside the first panel and behind the third */
   .agents-robot {
     position: absolute;
-    top: 13.5vw;
+    /* lower the narrower the window and so the longer the prompt: his feet reach the third panel */
+    top: max(13.5vw, 61rem - 66vw);
     right: calc(var(--edge-right) - 2rem);
     z-index: 2;
     width: min(46vw, 50rem);
     margin: 0;
   }
 
-  .card-prompt {
-    grid-column: 1;
+  /* the first row is cut 7 to 5, the robot in the 5, and the second 5 to 7 */
+  .strip {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 3.5rem 2.5rem;
     margin-top: 4rem;
+  }
+
+  .card {
     z-index: 3;
+  }
+
+  .card::before {
+    font-size: 2.8rem;
+  }
+
+  .card-title {
+    padding-left: max(2.4em, 4.4rem);
+    font-size: clamp(1.4rem, 2vw, 1.75rem);
+  }
+
+  .card-prompt {
+    grid-column: 1 / span 7;
   }
 
   .card-prompt pre {
-    font-size: 1.1rem;
+    font-size: clamp(0.9rem, 1.2vw, 1.1rem);
   }
 
-  .came-back {
-    grid-column: 2 / -1;
-    grid-row: 3;
-    z-index: 3;
-    margin-top: 3rem;
-  }
-
+  /* as high as the panel beside it, its four lines share the height */
   .card-files {
-    grid-column: 2 / -1;
-    grid-row: 2;
-    z-index: 3;
-    margin-top: 24rem;
+    display: flex;
+    flex-direction: column;
+    grid-column: 1 / span 5;
+  }
+
+  .card-files ul {
+    display: grid;
+    flex: 1;
+  }
+
+  .card-files li {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    justify-content: center;
+    gap: 0.25rem;
+    padding: 0.5rem 1.25rem;
+    font-size: clamp(0.8rem, 1.1vw, 1.6rem);
+  }
+
+  .card-files :is(a, b) {
+    align-self: start;
+    font-size: 1.35em;
+  }
+
+  .card-back {
+    grid-column: 6 / -1;
   }
 
   .agents-more {
-    grid-column: 1;
-    grid-row: 3;
-    justify-self: start;
-    margin-top: 3.5rem;
+    display: block;
+    width: max-content;
+    margin: 3.5rem 0 0 auto;
     font-size: 1.4rem;
-    z-index: 3;
   }
 
   .have {
-    grid-column: 1 / -1;
-    margin-top: 6rem;
+    margin-top: 3rem;
   }
 
   .have > p {
