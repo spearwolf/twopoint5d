@@ -1,6 +1,6 @@
 // A creature of the site, alive: the flat one of the still, in 2.5D (creatureArt.ts). It breathes, its limbs
 // swing, its eye follows the pointer and wanders without one, and a click makes it jump at the viewer; one that
-// is part of a link jumps as the mouse reaches the link, and leaves the click to it. The camera leans after the
+// is part of a link keeps that click from the link, which has the rest of its area. The camera leans after the
 // pointer, a finger that wipes across the box included; at rest it sees the picture of the still.
 // components/site/Creature.astro holds the box and starts the scene; beast.ts and gulper.ts say what each is.
 //
@@ -49,7 +49,14 @@ async function mount(spec: CreatureSpec, box: HTMLElement, env: SceneEnv): Promi
   try {
     // geometry has edges to smooth
     const display = shell.adopt(
-      new Display(canvas, {pauseOutsideViewport: true, resizeToElement: canvas, maxPixelRatio: 2, antialias: true}),
+      new Display(canvas, {
+        pauseOutsideViewport: true,
+        // by the box, never by the canvas: a display writes the size of its canvas into the inline style, and one
+        // that measures its own canvas keeps the size of the first frame for good
+        resizeTo: () => [box.clientWidth * (1 + 2 * MARGIN.x), box.clientHeight * (1 + 2 * MARGIN.y)],
+        maxPixelRatio: 2,
+        antialias: true,
+      }),
     );
     const parts = new DemoParts(display);
     const stage = parts.keep(
@@ -117,19 +124,20 @@ async function mount(spec: CreatureSpec, box: HTMLElement, env: SceneEnv): Promi
     window.addEventListener('pointerup', ({pointerType}) => pointerType !== 'mouse' && letGo(), {signal});
     window.addEventListener('pointercancel', letGo, {signal});
     document.documentElement.addEventListener('pointerleave', letGo, {signal});
-    const link = box.closest('a');
-    if (link) {
-      link.addEventListener('pointerenter', ({pointerType}) => pointerType === 'mouse' && jump(), {signal});
-    } else {
-      // the box takes the click, as the canvas reaches over the links of the page, and of the box an ellipse
-      // about the figure
-      const isOnFigure = ({clientX, clientY}: MouseEvent) => {
-        const {left, top, width, height} = box.getBoundingClientRect();
-        return Math.hypot((clientX - left) / width - 0.5, (clientY - top) / height - 0.5) < 0.48;
-      };
-      box.addEventListener('click', (event) => isOnFigure(event) && jump(), {signal});
-      box.addEventListener('pointermove', (event) => (box.style.cursor = isOnFigure(event) ? 'pointer' : ''), {signal});
-    }
+    // the box takes the click, as the canvas reaches over the links of the page, and of the box an ellipse
+    // about the figure
+    const isOnFigure = ({clientX, clientY}: MouseEvent) => {
+      const {left, top, width, height} = box.getBoundingClientRect();
+      return Math.hypot((clientX - left) / width - 0.5, (clientY - top) / height - 0.5) < 0.48;
+    };
+    const poke = (event: MouseEvent) => {
+      // one that cannot jump, and a click for a new tab, leave a link around the box to itself
+      if (!shell.motion || event.ctrlKey || event.metaKey || event.shiftKey || !isOnFigure(event)) return;
+      event.preventDefault();
+      jump();
+    };
+    box.addEventListener('click', poke, {signal});
+    box.addEventListener('pointermove', (event) => (box.style.cursor = isOnFigure(event) ? 'pointer' : ''), {signal});
 
     // --- the frame loop ------------------------------------------------------------------------------
 

@@ -643,6 +643,8 @@ ul {
 
 .wall > .shelves {
   display: grid;
+  /* the titles are wider than a phone, and are not to widen the shelves */
+  grid-template-columns: minmax(0, 1fr);
   padding: 0;
   background: var(--paper);
 }
@@ -656,7 +658,7 @@ ul {
 
 .shelf-atlas {
   z-index: 1;
-  min-height: 34rem;
+  padding-bottom: 0;
   background: var(--cyan);
   clip-path: polygon(0 0, 100% 0, 100% 90%, 0 100%);
 }
@@ -667,11 +669,19 @@ ul {
   margin-left: calc(-0.5 * var(--gutter));
 }
 
+/* in the flow, below the line: the shelf is as high as the creature needs it. Its feet are off the shelf */
 .shelf-atlas > .shelf-gulper {
-  position: absolute;
-  right: -3rem;
-  bottom: -4rem;
-  width: 20rem;
+  width: min(84%, 34rem);
+  margin: -1rem 0 -3rem auto;
+}
+
+/* room enough for it beside the line */
+@media (40rem <= width < 64rem) {
+  .shelf-atlas > .shelf-gulper {
+    width: 60%;
+    margin-top: -8rem;
+    margin-bottom: -1rem;
+  }
 }
 
 .shelf-docs {
@@ -693,8 +703,11 @@ ul {
   transform: rotate(-2deg);
 }
 
-.shelf:hover > :is(.wide, .frak) {
-  color: var(--red);
+/* not for a finger: its hover would stay after a tap on the creature */
+@media (hover: hover) {
+  .shelf:hover > :is(.wide, .frak) {
+    color: var(--red);
+  }
 }
 
 /* Parallax: the mouse leans the camera of the [data-lean] it is on, from -1 at the left and top edge to 1
@@ -815,10 +828,17 @@ ul {
 .jab-beast {
   position: relative;
   z-index: 1;
-  display: block;
-  width: 70%;
-  height: auto;
-  margin: -3rem auto -8rem 34%;
+  width: min(76%, 36rem);
+  /* less behind the panel on a phone, where that would hide the eye */
+  margin: max(-3rem, -5vw) 0 -7rem auto;
+}
+
+/* room enough for it beside the panel */
+@media (40rem <= width < 64rem) {
+  .jab-beast {
+    width: 56%;
+    margin-top: -8rem;
+  }
 }
 
 /* a panel cut out of a comic. Its sky and its ground are here, who is in it comicPanel.ts draws, which
@@ -1279,7 +1299,7 @@ ul {
   }
 
   .shelf-atlas {
-    min-height: 52rem;
+    min-height: max(52rem, 40vw);
     padding-top: 5rem;
     padding-right: var(--gutter);
     clip-path: polygon(0 0, 100% 0, 84% 100%, 0 100%);
@@ -1290,9 +1310,13 @@ ul {
   }
 
   .shelf-atlas > .shelf-gulper {
-    right: 7rem;
-    bottom: -12rem;
-    width: 35rem;
+    position: absolute;
+    right: 13%;
+    bottom: 0;
+    width: min(39vw, max(35rem, 25vw));
+    margin: 0;
+    /* a share of its own height, so that the same of it shows at every size */
+    transform: translateY(24%);
   }
 
   .shelf-docs {
@@ -1339,9 +1363,10 @@ ul {
   .jab-beast {
     position: absolute;
     right: calc(var(--edge-right) + 9vw);
-    bottom: -11rem;
-    width: min(36rem, 40vw);
+    bottom: 0;
+    width: min(36vw, max(36rem, 19vw));
     margin: 0;
+    transform: translateY(20%);
   }
 
   .panel {

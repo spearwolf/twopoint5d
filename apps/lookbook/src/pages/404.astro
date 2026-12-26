@@ -62,7 +62,8 @@ const ways = [
 
   .lost-head :global(.lost-beast) {
     width: min(70vw, 24rem);
-    margin: -3rem 0 0 auto;
+    /* less behind the line on a phone, where that would hide the eye */
+    margin: max(-3rem, -6vw) 0 0 auto;
     z-index: 1;
   }
 
