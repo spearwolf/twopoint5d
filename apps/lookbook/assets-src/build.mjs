@@ -18,6 +18,7 @@ const DEMOS = [
   'vector-balls',
   'sine-scroller',
   'platformer',
+  'boardwalk-brawl',
   'rope-bridge',
   'swaying-grass',
   'ui-panels',

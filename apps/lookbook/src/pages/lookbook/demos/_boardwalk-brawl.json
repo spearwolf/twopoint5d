@@ -1,0 +1,31 @@
+{
+  "title": "boardwalk brawl",
+  "shortDescription": "A belt scroller on a closed pleasure pier at dusk: a punk boxer walks into the depth of the boards, jumps over missing planks and boxes the harbour police with her bare fists — Aseprite sheets of photographed fighters, a slanted deck out of one Map2D, nine layers of parallax and a CCTV that gives the next squad away",
+  "description": "The harbour police has closed the pier, and Roxy wants to ring the bell of the boxing machine at its end. **Arrows** or **WASD** walk, into the depth as well; **J** punches — again and again for jab, cross, lunge and uppercut —, **space** jumps, a punch in the air dives, **R** starts over. On a phone a thumb anywhere walks. Without either the demo plays itself.\n\n**Boxes out of the art.** Both figures are Aseprite sheets, plain items of a `TextureStore` catalog; their tags arrive as `frameBasedAnimations`, durations and one-shots included. A punch counts only while its key frame, the one held longest, is on screen (`animationFrameAt()`), and it reaches as far as the trim of that frame; the body is the slice `body`. The switch *hit boxes* draws both. See [Aseprite sheets](https://github.com/spearwolf/twopoint5d/blob/main/packages/twopoint5d/docs/sprites.md#aseprite-sheets) and [Animated frames](https://github.com/spearwolf/twopoint5d/blob/main/packages/twopoint5d/docs/sprites.md#animated-frames).\n\n**One kind, two meshes.** `Anchor`, `AnimatedFrames`, `Flip`, `Tint`, `Flash` and `Fade` in one `defineSprite()`. The boxer marks a turn with `touchVO(sprite, 'flip')`, the police has `flip` among its dynamic attributes. *anchor* and *flip* switch both off. See [Flip](https://github.com/spearwolf/twopoint5d/blob/main/packages/twopoint5d/docs/sprites.md#flip) and [Anchor](https://github.com/spearwolf/twopoint5d/blob/main/packages/twopoint5d/docs/sprites.md#anchor).\n\n**The pier** is one `Map2D` turned to the camera. Its data provider answers the tiles the map draws and the deck the feet stand on: one plan, painted into slanted tiles by the generator. See [Tile maps](https://github.com/spearwolf/twopoint5d/blob/main/packages/twopoint5d/docs/map2d.md).\n\n**The depth** comes from `z` and one `ParallaxProjection` alone: sky, coast, coaster, a wheel whose gondolas hang upright, waves, booths, the pier, a swell, lamps and pennants before the camera, gulls and balloons between them. The haze is the fog of the scene. The camera follows through a `CameraRig`, comes closer on the catwalk and backs off before the wheel. See [Depth under a parallax projection](https://github.com/spearwolf/twopoint5d/blob/main/packages/twopoint5d/docs/stages.md#depth-under-a-parallax-projection).\n\n**The monitors** show a second scene, drawn into a `RenderTarget` with a camera an `OrthographicProjection` serves by hand: the deck, the boxer, and everybody who waits for her. See [Fitting the view](https://github.com/spearwolf/twopoint5d/blob/main/packages/twopoint5d/docs/stages.md#fitting-the-view).\n\nStars, sparks, dust, splinters, splashes and confetti are `ParticleEmitter`s. The figures and the fairground are AI-generated photographs (ComfyUI); no person or place in them exists.",
+  "url": "/lookbook/demos/boardwalk-brawl",
+  "tags": [
+    "FeatureSprites",
+    "AnimatedFrames",
+    "AsepriteJson",
+    "Flip",
+    "Anchor",
+    "Fade",
+    "Flash",
+    "Tint",
+    "ParallaxProjection",
+    "CameraRig",
+    "Map2D",
+    "RepeatingTilesProvider",
+    "ParticleEmitter",
+    "OrthographicProjection",
+    "Display",
+    "DisplayFullscreen",
+    "TextureStore",
+    "FrameBasedAnimations",
+    "TileSet",
+    "texture-atlas",
+    "textures",
+    "vanilla",
+    "demo"
+  ]
+}

@@ -1,0 +1,133 @@
+{
+  "frames": {
+    "machine": {
+      "frame": {
+        "x": 4,
+        "y": 4,
+        "w": 198,
+        "h": 560
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 198,
+        "h": 560
+      },
+      "sourceSize": {
+        "w": 198,
+        "h": 560
+      }
+    },
+    "tv": {
+      "frame": {
+        "x": 206,
+        "y": 4,
+        "w": 271,
+        "h": 394
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 271,
+        "h": 394
+      },
+      "sourceSize": {
+        "w": 271,
+        "h": 394
+      }
+    },
+    "crate": {
+      "frame": {
+        "x": 833,
+        "y": 4,
+        "w": 299,
+        "h": 170
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 299,
+        "h": 170
+      },
+      "sourceSize": {
+        "w": 299,
+        "h": 170
+      }
+    },
+    "barrel": {
+      "frame": {
+        "x": 685,
+        "y": 4,
+        "w": 144,
+        "h": 200
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 144,
+        "h": 200
+      },
+      "sourceSize": {
+        "w": 144,
+        "h": 200
+      }
+    },
+    "corndog": {
+      "frame": {
+        "x": 1136,
+        "y": 4,
+        "w": 28,
+        "h": 110
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 28,
+        "h": 110
+      },
+      "sourceSize": {
+        "w": 28,
+        "h": 110
+      }
+    },
+    "shadow": {
+      "frame": {
+        "x": 481,
+        "y": 4,
+        "w": 200,
+        "h": 200
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 200
+      },
+      "sourceSize": {
+        "w": 200,
+        "h": 200
+      }
+    }
+  },
+  "meta": {
+    "image": "props.webp",
+    "format": "RGBA8888",
+    "size": {
+      "w": 2048,
+      "h": 568
+    },
+    "scale": "1"
+  }
+}

@@ -226,6 +226,51 @@ which fills the upper half of its tile.
 | `skyline.png` | towers in the haze | 90 | 0.18 |
 | `streets.png` | two streets and their neon, cables running out at the top | -30 | 0.5 |
 
+## boardwalk-brawl
+
+A closed pleasure pier at dusk, a punk boxer and the harbour police, from `boardwalk-brawl/generate.mjs`.
+**ComfyUI** made the photographs once — the figures, the fairground, the sky and the sea under
+`boardwalk-brawl/raw/`, recorded in `raw/source.json` with prompt, seed and licence. Nobody and no place in them
+exists. The generator needs Node and sharp alone.
+
+| file | format | what |
+| --- | --- | --- |
+| `boxer.webp`, `boxer.json` | Aseprite hash, trimmed | the player |
+| `officer.webp`, `officer.json` | Aseprite hash, trimmed | the police |
+| `pier.webp` | tile set, 64 × 64, `padding: 2` | the pier; the padding repeats the border of each tile, so a `linear` filter meets no neighbour |
+| `pier.json` | see below | the plan and the tile ids |
+| `sky.webp` (2 × 1536 × 864), `coast.webp` (2 × 1536 × 640), `coaster.webp` (2 × 1024 × 350), `waves.webp` (2 × 1024 × 384) | tile sets of two | a strip and its mirror image: any order of the two meets without a seam. The sky runs into `#2a2350` at the top, the colour to clear with; the coast is clear above the haze of its horizon, the waves above their crest |
+| `fair.webp`, `fair.json` | TexturePacker hash | `gate`, `carousel`, `booth-a` … `booth-d`, `rim`, `gondola` and `legs` of the wheel, `lamp` (the iron dark, the globes lit), `bollard`, `gull-0`, `gull-1`, `balloon` and `bunting` (white, for `Tint`), `glow` |
+| `props.webp`, `props.json` | TexturePacker hash | `machine`, `tv` (its glass is dark: a screen goes over it), `crate`, `barrel`, `corndog`, `shadow` |
+| `particles.png`, `particles.json` | TexturePacker hash | `impact-0` … `impact-3`, `spark`, `puff`, `splinter`, `drop`, `paper-0` … `paper-3` |
+| `portrait-boxer.webp`, `portrait-officer.webp` (112 × 112) | image | the faces of the HUD |
+
+All of it is photographic: load with `["linear", "no-mipmaps", "srgb"]`.
+
+**The figures** stand on a canvas of 480 × 480 and face right. The slice `pivot` is the pixel under the feet,
+(208, 455), in every frame; the slice `body` has a key per frame, worked out from the silhouette: the columns that
+hold a good part of the figure, so an outstretched arm is no body. Draw them at 0.75 units a pixel.
+
+| tag | in | plays |
+| --- | --- | --- |
+| `idle` | both | ping-pong |
+| `walk` | both | loop |
+| `jab`, `cross`, `lunge`, `uppercut`, `dive` | `boxer` | once; the key frame, the fist at its farthest, is held longest |
+| `jump`, `win` | `boxer` | once, holds its last frame |
+| `windup`, `punch` | `officer` | once; the drawn-back fist, then the fist at its farthest is held longest |
+| `hurt` | both | once |
+| `stagger` | `officer` | once, runs into `fall` |
+| `fall` | both | once, holds its last frame: flat on the back |
+| `rise` | both | once: the frames of `fall`, `reverse` |
+
+Which frame of which clip a tag shows, and for how long, stands in `figures.mjs`.
+
+**The pier.** `pier-plan.mjs` is the level: the height of the deck per column of 64 units, and the planks that are
+missing. `pier.mjs` looks up every pixel along its line of sight — a point `d` deep lies `d` higher and `d / 2`
+further right —, cuts the picture into tiles and keeps each one once. `pier.json` holds `tile`, `depth`, `shear`,
+`columns` (`height`, `holes` as from and to in depth) and the grid: `cols`, `rows`, `top` — its first row on a
+`Map2D` whose rows run down from y = 0 —, and `tiles`, the ids row by row, 0 for a clear one.
+
 ## rope-bridge
 
 | file | format | what |

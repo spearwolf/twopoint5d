@@ -1,0 +1,442 @@
+---
+import {makeUrl} from '~demos/utils/makeUrl';
+import Layout from '~layouts/VanillaDemo.astro';
+import {description, title} from './_boardwalk-brawl.json';
+
+const portrait = (who: string) => makeUrl(`assets/boardwalk-brawl/portrait-${who}.webp`);
+---
+
+<Layout title={title} description={description} fullscreenCanvas>
+  <demo-ui>
+    <div class="bars">
+      <div class="who">
+        <img src={portrait('boxer')} alt="" width="56" height="56" />
+        <div>
+          <div class="name">Roxy</div>
+          <div class="bar" role="meter" aria-label="Health of Roxy" aria-valuemin="0" aria-valuemax="100">
+            <i class="health"></i>
+          </div>
+          <div class="score">0 down</div>
+        </div>
+      </div>
+      <div class="who opponent" hidden>
+        <img src={portrait('officer')} alt="" width="56" height="56" />
+        <div>
+          <div class="name">Harbour police</div>
+          <div class="bar"><i class="opponentHealth"></i></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="go" hidden>go <span aria-hidden="true">➜</span></div>
+    <div class="won" hidden>
+      <strong>The pier is yours</strong>
+      <button type="button" class="again">start over</button>
+    </div>
+
+    <details class="switches">
+      <summary>switches</summary>
+      <button type="button" data-switch="autoplay" aria-pressed="true">autoplay</button>
+      <button type="button" data-switch="pivot" aria-pressed="true">anchor at the pivot</button>
+      <button type="button" data-switch="flip" aria-pressed="true">flip</button>
+      <button type="button" data-switch="boxes" aria-pressed="false">hit boxes</button>
+      <button type="button" class="again">start over</button>
+    </details>
+
+    <p class="help">arrows or WASD to walk · <kbd>J</kbd> punch, again and again for a combination · <kbd>space</kbd> jump</p>
+    <div class="touch">
+      <button type="button" class="jump">jump</button>
+      <button type="button" class="punch">punch</button>
+    </div>
+  </demo-ui>
+</Layout>
+
+<style>
+  body {
+    background: #2b1f4d;
+    color: #fff3e2;
+  }
+  canvas {
+    touch-action: none;
+  }
+  demo-ui {
+    font:
+      600 0.95rem / 1.2 'Trebuchet MS',
+      system-ui,
+      sans-serif;
+    text-shadow: 0 1px 3px rgb(20 8 40 / 0.9);
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .bars {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.5rem 1rem;
+    pointer-events: none;
+  }
+  .who {
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
+    width: min(22rem, 48%);
+  }
+  .who > div {
+    flex: 1;
+    padding: 0.35rem 0.6rem;
+    border-radius: 3px;
+    background: rgb(30 16 58 / 0.62);
+  }
+  .who img {
+    border: 2px solid #fff3e2;
+    border-radius: 3px;
+    background: #3b2a63;
+  }
+  .who[hidden] {
+    display: none;
+  }
+  .opponent {
+    flex-direction: row-reverse;
+    text-align: right;
+  }
+  .name {
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    font-size: 0.8rem;
+  }
+  .bar {
+    height: 0.8rem;
+    margin: 0.2rem 0;
+    border: 2px solid #fff3e2;
+    background: #4a1230;
+  }
+  .bar i {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(#ffe27a, #ff8a3d);
+    transition: width 0.15s;
+  }
+  .opponent .bar i {
+    margin-left: auto;
+    background: linear-gradient(#9fd0ff, #2d6bff);
+  }
+  .score {
+    font-size: 0.8rem;
+  }
+  .go {
+    position: absolute;
+    top: 42%;
+    right: 1.2rem;
+    font-size: 2.2rem;
+    font-style: italic;
+    text-transform: uppercase;
+    color: #ffe27a;
+    pointer-events: none;
+    animation: blink 0.9s steps(2) infinite;
+  }
+  .go[hidden],
+  .won[hidden] {
+    display: none;
+  }
+  @keyframes blink {
+    50% {
+      opacity: 0.15;
+    }
+  }
+  .won {
+    position: absolute;
+    top: 22%;
+    left: 50%;
+    translate: -50% 0;
+    display: grid;
+    gap: 0.8rem;
+    justify-items: center;
+    text-align: center;
+  }
+  .won strong {
+    font-size: clamp(1.8rem, 6vw, 3.6rem);
+    font-style: italic;
+    color: #ffe27a;
+  }
+  button {
+    padding: 0.45rem 0.8rem;
+    border: 2px solid #fff3e2;
+    border-radius: 3px;
+    background: rgb(43 24 80 / 0.8);
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  button[aria-pressed='true'] {
+    background: #c8365a;
+  }
+  button:focus-visible {
+    outline: 3px solid #ffe27a;
+    outline-offset: 2px;
+  }
+  .switches {
+    position: absolute;
+    left: 1rem;
+    bottom: 1rem;
+  }
+  .switches summary {
+    cursor: pointer;
+    padding: 0.3rem 0;
+  }
+  .switches button {
+    display: block;
+    width: 100%;
+    margin-top: 0.35rem;
+    text-align: left;
+  }
+  .help {
+    position: absolute;
+    right: 1rem;
+    bottom: 0.8rem;
+    margin: 0;
+    font-size: 0.85rem;
+    pointer-events: none;
+  }
+  .help kbd {
+    padding: 0 0.3em;
+    border: 1px solid currentcolor;
+    border-radius: 3px;
+  }
+  .touch {
+    display: none;
+    position: absolute;
+    right: 1rem;
+    bottom: 1.4rem;
+    gap: 0.8rem;
+    align-items: flex-end;
+  }
+  .touch button {
+    width: 5rem;
+    height: 5rem;
+    border-radius: 50%;
+    touch-action: none;
+  }
+  .touch .punch {
+    margin-bottom: 1.8rem;
+    background: rgb(200 54 90 / 0.85);
+  }
+  @media (pointer: coarse) {
+    .help {
+      display: none;
+    }
+    .touch {
+      display: flex;
+    }
+  }
+  @media (width < 40rem) {
+    .bars {
+      padding: 0.4rem 0.6rem;
+    }
+    .who img {
+      width: 40px;
+      height: 40px;
+    }
+    .opponent .name {
+      font-size: 0.65rem;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .go {
+      animation: none;
+    }
+  }
+</style>
+
+<script>
+  import {on} from '@spearwolf/eventize';
+  import {
+    CameraRig,
+    Display,
+    OnStageUpdateFrame,
+    ParallaxProjection,
+    Stage2D,
+    StageRenderer,
+    type StageUpdateFrameProps,
+  } from '@spearwolf/twopoint5d';
+  import {Color} from 'three/webgpu';
+  import {loadBrawl, loadSheet} from '~demos/boardwalk-brawl/assets';
+  import {NO_WISHES} from '~demos/boardwalk-brawl/Boxer';
+  import {Brawl, DISTANCE, type Report} from '~demos/boardwalk-brawl/Brawl';
+  import {Controls} from '~demos/boardwalk-brawl/Controls';
+  import {Figure} from '~demos/boardwalk-brawl/Figure';
+  import {onDemoInit} from '~demos/utils/demoInit';
+  import {ignoredKey} from '~demos/utils/demoKeys';
+  import {DemoParts} from '~demos/utils/demoParts';
+  import {deferPreview} from '~demos/utils/demoPreview';
+  import {bindFullscreenButton} from '~demos/utils/fullscreenButton';
+  import {getFullscreenCanvas} from '~demos/utils/fullscreenCanvas';
+
+  /** without a key or a touch for this long, the demo plays itself again */
+  const IDLE_SECONDS = 6;
+  const PLAY_AGAIN_AFTER = 8;
+  /** the preview image holds the picture this long after the first blow, the star still burning */
+  const PREVIEW_AFTER_BLOW = 0.13;
+
+  const preview = deferPreview();
+  const isPreview = new URLSearchParams(location.search).get('preview') === '1';
+
+  const canvas = getFullscreenCanvas();
+  const display = new Display(canvas, {
+    forceWebGL: new URLSearchParams(location.search).has('forceWebGL'),
+    fullscreen: {onLandscape: true, fallback: 'pseudo'},
+  });
+  bindFullscreenButton(display);
+
+  // one perspective camera for everything: the pier on its plane, the layers before and behind it
+  const stage = new Stage2D(
+    new ParallaxProjection('xy|bottom-left', {
+      fit: 'contain',
+      width: 620,
+      height: 720,
+      maxPixelZoom: 2,
+      distanceToProjectionPlane: DISTANCE,
+    }),
+  );
+  const rig = new CameraRig(stage);
+  const stageRenderer = new StageRenderer(display).setClearColor(new Color('#2a2350'), 1).add(stage);
+  display.onDispose(() => {
+    rig.dispose();
+    stageRenderer.dispose();
+    stage.dispose();
+  });
+
+  const one = <T extends HTMLElement>(selector: string): T => {
+    const element = document.querySelector<T>(selector);
+    if (element == null) throw new Error(`boardwalk-brawl: the page has no ${selector}`);
+    return element;
+  };
+
+  onDemoInit(display, 'boardwalk-brawl', async ({renderer}) => {
+    const {store, level, assets} = await loadBrawl(renderer);
+    if (display.isDisposed) {
+      store.dispose();
+      return;
+    }
+    const parts = new DemoParts(display);
+    parts.keep(store);
+    const [boxer, officer] = [
+      await loadSheet(store, 'boxer', renderer, parts),
+      await loadSheet(store, 'officer', renderer, parts),
+    ];
+    if (display.isDisposed) return;
+
+    const brawl = parts.keep(new Brawl({...assets, boxer, officer}, level, stage, rig));
+    const controls = parts.keep(new Controls(canvas, {punch: one('.punch'), jump: one('.jump')}));
+    const listening = new AbortController();
+    parts.onDispose(() => listening.abort());
+    const {signal} = listening;
+
+    // --- less motion for whoever asks for it
+
+    const calm = matchMedia('(prefers-reduced-motion: reduce)');
+    const applyMotion = () => {
+      brawl.reducedMotion = calm.matches;
+      brawl.share = calm.matches ? 0.35 : 1;
+      Figure.flashStrength = calm.matches ? 0.3 : 1;
+    };
+    calm.addEventListener('change', applyMotion, {signal});
+    applyMotion();
+
+    // --- what the page shows
+
+    const health = one('.health');
+    const meter = one('.bar[role=meter]');
+    const opponent = one('.opponent');
+    const opponentHealth = one('.opponentHealth');
+    const score = one('.score');
+    const go = one('.go');
+    const won = one('.won');
+    const show = (report: Report) => {
+      health.style.width = `${report.health}%`;
+      meter.setAttribute('aria-valuenow', String(Math.round(report.health)));
+      opponent.hidden = report.opponent === undefined;
+      opponentHealth.style.width = `${(report.opponent ?? 0) * 100}%`;
+      score.textContent = `${report.downs} of ${report.officers} down`;
+      go.hidden = !report.go;
+      won.hidden = !report.won;
+    };
+    brawl.onReport = show;
+
+    // --- switches
+
+    const again = () => {
+      brawl.restart();
+      setPivot(pivotSwitch.getAttribute('aria-pressed') === 'true');
+    };
+    for (const button of document.querySelectorAll<HTMLElement>('button.again'))
+      button.addEventListener('click', again, {signal});
+    addEventListener(
+      'keydown',
+      (event) => {
+        if (event.code === 'KeyR' && !event.repeat && !ignoredKey(event)) again();
+      },
+      {signal},
+    );
+
+    const bindSwitch = (name: string, set: (on: boolean) => void): HTMLElement => {
+      const button = one(`[data-switch=${name}]`);
+      button.addEventListener(
+        'click',
+        () => {
+          const isOn = button.getAttribute('aria-pressed') !== 'true';
+          button.setAttribute('aria-pressed', String(isOn));
+          set(isOn);
+        },
+        {signal},
+      );
+      return button;
+    };
+    let autoplay = true;
+    bindSwitch('autoplay', (isOn) => {
+      autoplay = isOn;
+      if (isOn) controls.lastUsedAt = Number.NEGATIVE_INFINITY;
+    });
+    const setPivot = (isOn: boolean) => brawl.anchorAtPivot(isOn);
+    const pivotSwitch = bindSwitch('pivot', setPivot);
+    bindSwitch('flip', (isOn) => {
+      Figure.mirrors = isOn;
+    });
+    bindSwitch('boxes', (isOn) => brawl.showHitBoxes(isOn));
+    parts.onDispose(() => {
+      Figure.mirrors = true;
+    });
+
+    // --- the frame: input, game, the point the camera follows, the rig, the second picture …
+
+    let sinceBlow = 0;
+    if (isPreview) {
+      brawl.onBlow = () => {
+        sinceBlow ||= 1e-6;
+      };
+    }
+    const isHeld = () => sinceBlow > PREVIEW_AFTER_BLOW;
+
+    display.onRenderFrame((frame) => {
+      const deltaTime = isHeld() ? 0 : frame.deltaTime;
+      const wishes = controls.take();
+      const isPlayed = performance.now() - controls.lastUsedAt < IDLE_SECONDS * 1000;
+      const plays = autoplay && !isPlayed;
+      brawl.update(deltaTime, plays ? brawl.autopilot() : brawl.hasWon ? NO_WISHES : wishes);
+      if (plays && brawl.wonFor > PLAY_AGAIN_AFTER) again();
+      rig.step(deltaTime);
+      brawl.drawSurveillance(renderer);
+
+      if (sinceBlow > 0) sinceBlow += deltaTime;
+      if (isHeld()) preview.ready(display);
+    });
+
+    // … and, once the rig has written its camera, everything that looks through it
+    on(stage, OnStageUpdateFrame, ({deltaTime}: StageUpdateFrameProps) => brawl.beforeDraw(isHeld() ? 0 : deltaTime));
+
+    // biome-ignore lint/suspicious/noConsole: the demo logs to the devtools on purpose
+    console.log('boardwalk brawl', {brawl, stage, rig, level});
+  });
+
+  await display.start();
+</script>

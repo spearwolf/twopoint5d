@@ -1,0 +1,410 @@
+{
+  "about": "AI-made photographs, painted once with a local ComfyUI and curated by hand; no person, uniform or place in them exists. Cut out with BiRefNet v2. The build reads only the files beside this one.",
+  "scene": {
+    "scene/barrel.webp": {
+      "engine": "z-image-turbo",
+      "license": "Apache-2.0",
+      "seed": 31,
+      "prompt": "A photograph of an old wooden barrel with rusty iron hoops, slightly seen from above, shown exactly frontal straight-on with no perspective, complete and centered with empty space around it, on a plain flat light grey studio background, with no people, text, letters, numbers or signs."
+    },
+    "scene/bollard.webp": {
+      "engine": "z-image-turbo",
+      "license": "Apache-2.0",
+      "seed": 37,
+      "prompt": "Photograph of one single object in exactly frontal straight-on elevation view with no perspective, complete and centered with empty space around it, on a plain flat light grey studio background, with no people, no text, no letters, no numbers and no signs: a thick old wooden mooring post with heavy rope wound around it and a seagull sitting on top."
+    },
+    "scene/booth-a.webp": {
+      "engine": "z-image-turbo",
+      "license": "Apache-2.0",
+      "seed": 21,
+      "prompt": "A photograph of an old seaside fairground shooting gallery stall made of painted wood with a striped awning, with an open counter and shelves of plush toys and tin ducks inside, shown as one single object in an exactly frontal straight-on elevation view without perspective, complete and centered with empty space around it, on a plain flat light grey studio background, at dusk light with warm glowing light bulbs and weathered, faded paint in cream, coral red and teal."
+    },
+    "scene/booth-b.webp": {
+      "engine": "z-image-turbo",
+      "license": "Apache-2.0",
+      "seed": 22,
+      "prompt": "A photograph of one single object, exactly frontal straight-on elevation view, no perspective, complete and centered with empty space around it, on a plain flat light grey studio background, with no people, no text, no letters, no numbers and no signs. A closed seaside fairground ticket booth made of painted wood, narrow and tall with a small round roof, a shuttered window, and rows of light bulbs along the edges. Dusk light, warm glowing light bulbs, weathered and faded paint in cream, coral red and teal."
+    },
+    "scene/booth-c.webp": {
+      "engine": "z-image-turbo",
+      "license": "Apache-2.0",
+      "seed": 23,
+      "prompt": "Photograph of a single fortune teller's fairground booth made of dark wood with a purple velvet curtain, crescent moon ornaments and a glowing crystal ball in the window, shown in an exactly frontal straight-on elevation view with no perspective, complete and centered with empty space around it, against a plain flat light grey studio background. The booth is lit by dusk light and warm glowing light bulbs, with weathered and faded paint in cream, coral red and teal. No people, text, letters, numbers or signs appear in the image."
+    },
+    "scene/booth-d.webp": {
+      "engine": "z-image-turbo",
+      "license": "Apache-2.0",
+      "seed": 24,
+      "prompt": "A photograph of a seaside pier snack kiosk in exactly frontal straight-on elevation view with no perspective, the single object complete and centered with empty space around it, on a plain flat light grey studio background, with no people, text, letters, numbers or signs. The kiosk is made of painted wood with a rolled-down metal shutter, a striped awning and a string of light bulbs. Dusk light, warm glowing light bulbs, weathered and faded paint in cream, coral red and teal."
+    },
+    "scene/carousel.webp": {
+      "engine": "z-image-turbo",
+      "license": "Apache-2.0",
+      "seed": 25,
+      "prompt": "Photograph of an old carousel with a round striped canopy roof, wooden horses, mirrors and hundreds of light bulbs, shown in an exactly frontal straight-on elevation view, no perspective, complete and centered with empty space around it, on a plain flat light grey studio background, in dusk light with warm glowing light bulbs and weathered, faded paint in cream, coral red and teal, with no people, no text, no letters, no numbers and no signs."
+    },
+    "scene/coast.webp": {
+      "engine": "z-image-turbo",
+      "license": "Apache-2.0",
+      "seed": 12,
+      "prompt": "Telephoto photograph of a calm sea at dusk seen from a pier, with an exactly horizontal horizon at the upper third, a distant coastline with low dark hills and tiny town lights along the whole horizon, dark teal water below reflecting coral and gold sunset light, and a clear apricot sky above the horizon; the sea is empty of ships and no people are visible."
+    },
+    "scene/coaster.webp": {
+      "engine": "z-image-turbo",
+      "license": "Apache-2.0",
+      "seed": 14,
+      "prompt": "Photograph of the weathered white wooden lattice structure of an old roller coaster, seen exactly from the front as a side view, with long hills of track and trusses stretching across the whole width, against a plain flat light grey background, with no people and no text visible."
+    },
+    "scene/corndog.webp": {
+      "engine": "z-image-turbo",
+      "license": "Apache-2.0",
+      "seed": 32,
+      "prompt": "Photograph of one single object in an exactly frontal straight-on elevation view with no perspective, complete and centered with empty space around it, on a plain flat light grey studio background, with no people, no text, no letters, no numbers and no signs: a golden corn dog on a wooden stick with a line of mustard, lying diagonally."
+    },
+    "scene/crate.webp": {
+      "engine": "z-image-turbo",
+      "license": "Apache-2.0",
+      "seed": 30,
+      "prompt": "A photograph of a single old wooden shipping crate made of weathered planks with rope handles, shown exactly frontally in a straight-on elevation view with no perspective, slightly seen from above, complete and centered with empty space around it, against a plain flat light grey studio background, with no people, text, letters, numbers or signs."
+    },
+    "scene/gate.webp": {
+      "engine": "z-image-turbo",
+      "license": "Apache-2.0",
+      "seed": 26,
+      "prompt": "Photograph of one single object, exactly frontal straight-on elevation view, no perspective, complete and centered with empty space around it, plain flat light grey studio background, no people, no text, no letters, no numbers, no signs. A wide ornate entrance archway of an old amusement pier, two tall towers with onion domes connected by an arch with rows of light bulbs, passage open and empty in the middle. Dusk light, warm glowing light bulbs, weathered and faded paint in cream, coral red and teal."
+    },
+    "scene/gondola.webp": {
+      "engine": "z-image-turbo",
+      "license": "Apache-2.0",
+      "seed": 63,
+      "prompt": "A product photograph of one single object, exactly frontal straight-on view, no perspective, centered, on a plain flat light grey studio background: one passenger gondola of a ferris wheel, a round open tub painted coral red and cream for four people, above it a round umbrella-shaped roof held by four thin rods, with one short hanging rod at the very top. No wheel, no spokes, no people and no text are visible."
+    },
+    "scene/gull.webp": {
+      "engine": "z-image-turbo",
+      "license": "Apache-2.0",
+      "seed": 35,
+      "prompt": "A photograph of a single object, an exactly frontal straight-on elevation view with no perspective, complete and centered with empty space around it, on a plain flat light grey studio background, showing a flying seagull seen exactly from the side, facing right, wings raised high, with no people, no text, no letters, no numbers and no signs."
+    },
+    "scene/gull2.webp": {
+      "engine": "z-image-turbo",
+      "license": "Apache-2.0",
+      "seed": 36,
+      "prompt": "A photograph of one single object, an exactly frontal straight-on elevation view with no perspective, the subject complete and centered with empty space around it, on a plain flat light grey studio background, with no people, no text, no letters, no numbers and no signs. A flying seagull seen exactly from the side, facing right, its wings stretched down low."
+    },
+    "scene/lamp.webp": {
+      "engine": "z-image-turbo",
+      "license": "Apache-2.0",
+      "seed": 27,
+      "prompt": "A photograph of a tall old cast-iron pier street lamp with two round glowing globes, dark green iron, shown in an exactly frontal straight-on elevation view with no perspective, complete and centered with empty space around it on a plain flat light grey studio background, with no people, no text, no letters, no numbers and no signs."
+    },
+    "scene/legs.webp": {
+      "engine": "z-image-turbo",
+      "license": "Apache-2.0",
+      "seed": 45,
+      "prompt": "A photograph of one single object, seen in an exactly frontal straight-on elevation view with no perspective, complete and centered with empty space around it, on a plain flat light grey studio background, with no people and no text, letters, numbers or signs. The object is a tall cream-painted steel support frame shaped like the letter A, made of two slim lattice girders that meet at the top in a round bearing."
+    },
+    "scene/machine.webp": {
+      "engine": "z-image-turbo",
+      "license": "Apache-2.0",
+      "seed": 28,
+      "prompt": "A photograph of a vintage arcade boxing machine shown in an exact frontal straight-on elevation view with no perspective, complete and centered with empty space around it against a plain flat light grey studio background: a tall painted cabinet in coral red and cream with a round dial at the top, rows of light bulbs, and a black leather punching ball hanging from a short arm at the front."
+    },
+    "scene/planks.webp": {
+      "engine": "z-image-turbo",
+      "license": "Apache-2.0",
+      "seed": 61,
+      "prompt": "A flat orthographic top-down texture scan of a wooden deck with about sixteen narrow old weathered brown-grey planks side by side, every plank exactly vertical and exactly the same width from the top edge to the bottom edge, thin dark straight parallel seams, small nail heads, salt stains, worn varnish, warm evenly diffused light, no perspective, no vignette, filling the whole picture edge to edge.",
+      "note": "scaled to 512 × 512"
+    },
+    "scene/rim.webp": {
+      "engine": "z-image-turbo",
+      "license": "Apache-2.0",
+      "seed": 43,
+      "prompt": "A photograph of one single object, exactly frontal straight-on elevation view with no perspective, complete and centered with empty space around it, on a plain flat light grey studio background, with no people, no text, no letters, no numbers and no signs: the bare round steel wheel of an old ferris wheel with no gondolas or cabins attached and no legs or supports, consisting of one perfectly round double rim with cream-coloured steel spokes meeting in a round hub, and rows of small warm glowing light bulbs along the rim and the spokes.",
+      "note": "the upper half and the same half turned by 180°: the picture had legs"
+    },
+    "scene/sky.webp": {
+      "engine": "z-image-turbo",
+      "license": "Apache-2.0",
+      "seed": 11,
+      "prompt": "A wide photograph of a dramatic sunset sky only, with no ground, sea or sun disc visible: deep indigo and violet at the top, magenta and coral streaked clouds in the middle, glowing apricot and pale gold near the bottom edge. Soft long cloud bands, calm."
+    },
+    "scene/tv.webp": {
+      "engine": "z-image-turbo",
+      "license": "Apache-2.0",
+      "seed": 29,
+      "prompt": "A photograph of one single object, an old bulky CRT security monitor in a dark metal housing mounted on top of a steel pole, shown in an exactly frontal straight-on elevation view with no perspective, complete and centered with empty space around it, on a plain flat light grey studio background, the screen completely black and switched off, with no people, text, letters, numbers or signs."
+    }
+  },
+  "figures": {
+    "boxer": {
+      "character": "A young woman in her early twenties with a slim, athletic build, pale skin, oval face, dark eye makeup and black lipstick. Her black hair is long and swept over one side with shaved sections at both sides of the head. She wears a black cropped tank top with a white skull print, a studded black choker, ripped black denim shorts, black knee-high lace-up buckle boots, black wristbands on both wrists, and tattoos on both arms, fuller on her left.",
+      "look": "Photorealistic digital photograph with clean cut-out isolation on white, natural soft lighting, cool desaturated palette dominated by black, smooth realistic skin shading and fabric detail, natural slim body proportions.",
+      "poses": {
+        "engine": "flux3",
+        "license": "FLUX Kommunity License: outputs commercial below 5 M$ yearly revenue; look through them before publishing, mark them as AI-made where the law asks for it",
+        "canvas": "every pose at one scale on 832 × 832: the hips at x = 360, the ground at y = 790",
+        "of": {
+          "guard": {
+            "seed": 102,
+            "prompt": "Draw exactly the character shown in <ref_image_0> (full body) and <ref_image_1> (portrait) in a new pose: seen from the side, facing right, boxing guard stance: both fists raised in front of the chin, elbows tucked in, knees bent, left foot forward, right foot back, chin down, weight on the balls of the feet, small in the frame with lots of empty space around. One single full-body figure, complete from head to toe with empty space around it, natural anatomy. Identical face, hair, body proportions, clothes, colours and accessories. Plain flat uniform light grey background, no ground shadow, no text.",
+            "scale": 1.0,
+            "hip": 480,
+            "sole": 985
+          },
+          "jab": {
+            "seed": 211,
+            "prompt": "Draw exactly the character shown in <ref_image_0> (full body) and <ref_image_1> (portrait) in a new pose: seen exactly from the side, facing right, full figure from head to boots, boxing: throwing a straight left jab, the left arm completely stretched out horizontally to the right at shoulder height with a clenched fist, the right fist guarding the chin, left foot stepping forward, body leaning into the punch. One single full-body figure, complete from head to toe with empty space around it, natural anatomy. Identical face, hair, body proportions, clothes, colours and accessories. Plain flat uniform light grey background, no ground shadow, no text.",
+            "scale": 1.0,
+            "hip": 460,
+            "sole": 1000
+          },
+          "cross": {
+            "seed": 222,
+            "prompt": "Draw exactly the character shown in <ref_image_0> (full body) and <ref_image_1> (portrait) in a new pose: seen exactly from the side, facing right, full figure from head to boots, boxing: a powerful straight right cross at full extension, the right arm completely stretched out horizontally to the right with a clenched fist, hips and shoulders rotated, rear heel lifted, deep lunge on the front knee, left fist at the chin, teeth clenched. One single full-body figure, complete from head to toe with empty space around it, natural anatomy. Identical face, hair, body proportions, clothes, colours and accessories. Plain flat uniform light grey background, no ground shadow, no text.",
+            "scale": 0.97,
+            "hip": 460,
+            "sole": 955
+          },
+          "upwind": {
+            "seed": 232,
+            "prompt": "Draw exactly the character shown in <ref_image_0> (full body) and <ref_image_1> (portrait) in a new pose: seen exactly from the side, facing right, full figure from head to boots, boxing: crouching very low to wind up an uppercut, knees deeply bent, right fist pulled down next to the right hip, left fist at the chin, looking up to the right. One single full-body figure, complete from head to toe with empty space around it, natural anatomy. Identical face, hair, body proportions, clothes, colours and accessories. Plain flat uniform light grey background, no ground shadow, no text.",
+            "scale": 0.83,
+            "hip": 420,
+            "sole": 925
+          },
+          "upper": {
+            "seed": 242,
+            "prompt": "Draw exactly the character shown in <ref_image_0> (full body) and <ref_image_1> (portrait) in a new pose: seen exactly from the side, facing right, full figure from head to boots, boxing: end of a huge uppercut, the right fist high above the head, arm stretched up to the sky, body stretched on tiptoe, left fist at the chest, head tilted up. One single full-body figure, complete from head to toe with empty space around it, natural anatomy. Identical face, hair, body proportions, clothes, colours and accessories. Plain flat uniform light grey background, no ground shadow, no text.",
+            "scale": 1.03,
+            "hip": 520,
+            "sole": 985
+          },
+          "walk": {
+            "seed": 252,
+            "prompt": "Draw exactly the character shown in <ref_image_0> (full body) and <ref_image_1> (portrait) in a new pose: seen exactly from the side, facing right, full figure from head to boots, walking briskly to the right, long mid-stride with one leg far in front and one leg far behind, arms swinging with clenched fists, determined look. One single full-body figure, complete from head to toe with empty space around it, natural anatomy. Identical face, hair, body proportions, clothes, colours and accessories. Plain flat uniform light grey background, no ground shadow, no text.",
+            "scale": 1.0,
+            "hip": 500,
+            "sole": 985
+          },
+          "jump": {
+            "seed": 261,
+            "prompt": "Draw exactly the character shown in <ref_image_0> (full body) and <ref_image_1> (portrait) in a new pose: seen exactly from the side, facing right, full figure from head to boots, jumping high in the air, both feet off the ground, knees pulled up, fists raised in front of the chest, hair flying up. One single full-body figure, complete from head to toe with empty space around it, natural anatomy. Identical face, hair, body proportions, clothes, colours and accessories. Plain flat uniform light grey background, no ground shadow, no text.",
+            "scale": 1.02,
+            "hip": 462,
+            "sole": 985
+          },
+          "dive": {
+            "seed": 272,
+            "prompt": "Draw exactly the character shown in <ref_image_0> (full body) and <ref_image_1> (portrait) in a new pose: seen exactly from the side, facing right, full figure from head to boots, in mid-air, both feet off the ground, diving forward to the right with a superman punch, right fist stretched out forward and down, left fist pulled back, legs trailing behind. One single full-body figure, complete from head to toe with empty space around it, natural anatomy. Identical face, hair, body proportions, clothes, colours and accessories. Plain flat uniform light grey background, no ground shadow, no text.",
+            "scale": 0.95,
+            "hip": 460,
+            "sole": 985
+          },
+          "hurt": {
+            "seed": 281,
+            "prompt": "Draw exactly the character shown in <ref_image_0> (full body) and <ref_image_1> (portrait) in a new pose: seen exactly from the side, facing right, full figure from head to boots, being hit by a punch and staggering backwards to the left, head snapped back, torso bent backwards, arms flung up, one foot lifted, pained face. One single full-body figure, complete from head to toe with empty space around it, natural anatomy. Identical face, hair, body proportions, clothes, colours and accessories. Plain flat uniform light grey background, no ground shadow, no text.",
+            "scale": 1.0,
+            "hip": 600,
+            "sole": 990
+          },
+          "down": {
+            "seed": 291,
+            "prompt": "Draw exactly the character shown in <ref_image_0> (full body) and <ref_image_1> (portrait) in a new pose: seen exactly from the side, facing right, full figure from head to boots, lying flat on the back on the ground, knocked out, head on the left, boots on the right, arms spread, eyes closed. One single full-body figure, complete from head to toe with empty space around it, natural anatomy. Identical face, hair, body proportions, clothes, colours and accessories. Plain flat uniform light grey background, no ground shadow, no text.",
+            "scale": 1.0,
+            "hip": 490,
+            "sole": 600
+          },
+          "win": {
+            "seed": 301,
+            "prompt": "Draw exactly the character shown in <ref_image_0> (full body) and <ref_image_1> (portrait) in a new pose: seen exactly from the side, facing right, full figure from head to boots, standing upright in triumph, the right fist punched straight up into the sky, left fist on the hip, chin up, confident grin. One single full-body figure, complete from head to toe with empty space around it, natural anatomy. Identical face, hair, body proportions, clothes, colours and accessories. Plain flat uniform light grey background, no ground shadow, no text.",
+            "scale": 1.08,
+            "hip": 490,
+            "sole": 1000
+          }
+        }
+      },
+      "clips": {
+        "engine": "wan 2.2 i2v 14B",
+        "license": "Apache-2.0",
+        "fps": 16,
+        "of": {
+          "idle": {
+            "from": "guard",
+            "to": "guard",
+            "seed": 501,
+            "frames": 33,
+            "prompt": "A boxer in guard stance bounces lightly on the balls of her feet, fists up, shoulders swaying in a steady rhythm."
+          },
+          "walk": {
+            "from": "walk",
+            "to": "walk",
+            "seed": 502,
+            "frames": 33,
+            "prompt": "She walks briskly in place on the spot, seen from the side, full walking cycle with both legs passing each other, arms swinging, looking straight ahead to the right."
+          },
+          "jab": {
+            "from": "guard",
+            "to": "jab",
+            "seed": 503,
+            "frames": 17,
+            "prompt": "She throws one very fast straight jab to the right."
+          },
+          "cross": {
+            "from": "guard",
+            "to": "cross",
+            "seed": 504,
+            "frames": 17,
+            "prompt": "She lunges forward and throws one very fast, powerful straight punch to the right."
+          },
+          "uppercut": {
+            "from": "upwind",
+            "to": "upper",
+            "seed": 505,
+            "frames": 17,
+            "prompt": "She explodes upwards out of the crouch into one huge uppercut, the fist flying up."
+          },
+          "jump": {
+            "from": "guard",
+            "to": "jump",
+            "seed": 506,
+            "frames": 17,
+            "prompt": "She crouches slightly and jumps straight up, pulling up her knees."
+          },
+          "dive": {
+            "from": "jump",
+            "to": "dive",
+            "seed": 507,
+            "frames": 17,
+            "prompt": "In mid-air she lunges to the right with one flying punch."
+          },
+          "hurt": {
+            "from": "guard",
+            "to": "hurt",
+            "seed": 508,
+            "frames": 17,
+            "prompt": "She is hit by a punch, her head snaps back and she staggers backwards."
+          },
+          "fall": {
+            "from": "hurt",
+            "to": "down",
+            "seed": 509,
+            "frames": 33,
+            "prompt": "She loses her balance, falls backwards and lands flat on her back on the ground."
+          },
+          "win": {
+            "from": "guard",
+            "to": "win",
+            "seed": 510,
+            "frames": 17,
+            "prompt": "She lowers her guard and thrusts one fist up into the sky in triumph."
+          }
+        }
+      },
+      "frames": "<clip>-<frame>.webp, the frames figures.mjs names"
+    },
+    "officer": {
+      "character": "An adult woman in her late twenties with an athletic, broad-shouldered build, light olive skin, square jaw and a stern face. Her ash-blonde hair is tied in a tight low bun under a peaked police cap in dark navy with a glossy black visor and a plain silver star. She wears a bright royal-blue short-sleeved police uniform shirt buttoned to the collar, with a black tie, navy epaulettes and a plain silver star badge without letters, royal-blue uniform trousers with a black stripe down the side, a black leather duty belt with pouches, black fingerless leather gloves, and heavy black combat boots. No patches on the sleeves.",
+      "look": "Photorealistic digital photograph with clean cut-out isolation on white, natural soft lighting, cool desaturated palette dominated by royal blue, smooth realistic skin shading and fabric detail, natural slim body proportions.",
+      "poses": {
+        "engine": "flux3",
+        "license": "FLUX Kommunity License: outputs commercial below 5 M$ yearly revenue; look through them before publishing, mark them as AI-made where the law asks for it",
+        "canvas": "every pose at one scale on 832 × 832: the hips at x = 360, the ground at y = 790",
+        "of": {
+          "guard": {
+            "seed": 102,
+            "prompt": "Draw exactly the character shown in <ref_image_0> (full body) and <ref_image_1> (portrait) in a new pose: seen exactly from the side, facing right, full figure from head to boots, boxing guard stance: both gloved fists raised in front of the chin, elbows tucked in, knees bent, left foot forward, right foot back, chin down. One single full-body figure, complete from head to toe with empty space around it, natural anatomy. Identical face, hair, body proportions, clothes, colours and accessories. Plain flat uniform light grey background, no ground shadow, no text.",
+            "scale": 1.0,
+            "hip": 522,
+            "sole": 1000
+          },
+          "windup": {
+            "seed": 212,
+            "prompt": "Draw exactly the character shown in <ref_image_0> (full body) and <ref_image_1> (portrait) in a new pose: seen exactly from the side, facing right, full figure from head to boots, boxing: winding up a big right haymaker, right fist pulled far back behind the head, left arm stretched forward for aim, weight on the rear leg, torso twisted back. One single full-body figure, complete from head to toe with empty space around it, natural anatomy. Identical face, hair, body proportions, clothes, colours and accessories. Plain flat uniform light grey background, no ground shadow, no text.",
+            "scale": 0.97,
+            "hip": 500,
+            "sole": 975
+          },
+          "punch": {
+            "seed": 222,
+            "prompt": "Draw exactly the character shown in <ref_image_0> (full body) and <ref_image_1> (portrait) in a new pose: seen exactly from the side, facing right, full figure from head to boots, boxing: a powerful straight right punch at full extension, the right arm completely stretched out horizontally to the right with a clenched fist, deep lunge on the front knee, rear heel lifted, left fist at the chin. One single full-body figure, complete from head to toe with empty space around it, natural anatomy. Identical face, hair, body proportions, clothes, colours and accessories. Plain flat uniform light grey background, no ground shadow, no text.",
+            "scale": 0.98,
+            "hip": 500,
+            "sole": 945
+          },
+          "walk": {
+            "seed": 251,
+            "prompt": "Draw exactly the character shown in <ref_image_0> (full body) and <ref_image_1> (portrait) in a new pose: seen exactly from the side, facing right, full figure from head to boots, marching to the right, long mid-stride with one leg far in front and one leg far behind, clenched fists, stern look. One single full-body figure, complete from head to toe with empty space around it, natural anatomy. Identical face, hair, body proportions, clothes, colours and accessories. Plain flat uniform light grey background, no ground shadow, no text.",
+            "scale": 1.0,
+            "hip": 528,
+            "sole": 990
+          },
+          "hurt": {
+            "seed": 282,
+            "prompt": "Draw exactly the character shown in <ref_image_0> (full body) and <ref_image_1> (portrait) in a new pose: seen exactly from the side, facing right, full figure from head to boots, being hit by a punch and staggering backwards to the left, head snapped back, torso bent backwards, arms flung up, one foot lifted, pained face. One single full-body figure, complete from head to toe with empty space around it, natural anatomy. Identical face, hair, body proportions, clothes, colours and accessories. Plain flat uniform light grey background, no ground shadow, no text.",
+            "scale": 1.0,
+            "hip": 530,
+            "sole": 982
+          },
+          "down": {
+            "seed": 291,
+            "prompt": "Draw exactly the character shown in <ref_image_0> (full body) and <ref_image_1> (portrait) in a new pose: seen exactly from the side, facing right, full figure from head to boots, lying flat on the back on the ground, knocked out, head on the left, boots on the right, arms spread, eyes closed. One single full-body figure, complete from head to toe with empty space around it, natural anatomy. Identical face, hair, body proportions, clothes, colours and accessories. Plain flat uniform light grey background, no ground shadow, no text.",
+            "scale": 1.0,
+            "hip": 400,
+            "sole": 590
+          }
+        }
+      },
+      "clips": {
+        "engine": "wan 2.2 i2v 14B",
+        "license": "Apache-2.0",
+        "fps": 16,
+        "of": {
+          "idle": {
+            "from": "guard",
+            "to": "guard",
+            "seed": 601,
+            "frames": 33,
+            "prompt": "A police officer in boxing guard stance bounces lightly on her feet, gloved fists up, shoulders swaying in a steady rhythm."
+          },
+          "walk": {
+            "from": "walk",
+            "to": "walk",
+            "seed": 602,
+            "frames": 33,
+            "prompt": "She marches in place on the spot, seen from the side, full walking cycle with both legs passing each other, arms swinging, looking straight ahead to the right."
+          },
+          "windup": {
+            "from": "guard",
+            "to": "windup",
+            "seed": 603,
+            "frames": 17,
+            "prompt": "She winds up for a big punch, pulling her rear fist far back behind her head."
+          },
+          "punch": {
+            "from": "windup",
+            "to": "punch",
+            "seed": 604,
+            "frames": 17,
+            "prompt": "She throws the big punch, the fist flies forward to the right in one fast lunge."
+          },
+          "hurt": {
+            "from": "guard",
+            "to": "hurt",
+            "seed": 605,
+            "frames": 17,
+            "prompt": "She is hit by a punch, her head snaps back and she staggers backwards."
+          },
+          "fall": {
+            "from": "hurt",
+            "to": "down",
+            "seed": 606,
+            "frames": 33,
+            "prompt": "She loses her balance, falls backwards and lands flat on her back on the ground."
+          }
+        }
+      },
+      "frames": "<clip>-<frame>.webp, the frames figures.mjs names"
+    }
+  }
+}

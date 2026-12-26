@@ -1,6 +1,6 @@
 # twopoint5d lookbook
 
-The living documentation of `@spearwolf/twopoint5d`: 56 runnable demos, each linked to its
+The living documentation of `@spearwolf/twopoint5d`: 57 runnable demos, each linked to its
 own source, searchable by tags.
 
 ## Running it
@@ -49,8 +49,8 @@ demo and runs the demo live on a click, one at a time.
 ## What's in `src/`
 
 - `pages/lookbook/index.astro` — the overview page, the only page using `Layout.astro`
-- `pages/lookbook/demos/<name>.astro` — 56 demo pages, all built on `VanillaDemo.astro`
-- `pages/lookbook/demos/_<name>.json` — 56 metadata files, one per demo page
+- `pages/lookbook/demos/<name>.astro` — 57 demo pages, all built on `VanillaDemo.astro`
+- `pages/lookbook/demos/_<name>.json` — 57 metadata files, one per demo page
 - `pages/docs/` — the guides of the library under `/docs/`
 - `pages/atlas/` — the feature catalog under `/atlas/`
 - `pages/agents.astro` — the agents page; its commands are those of `site/agentCommands.ts`, which the landing page shows too
@@ -69,7 +69,7 @@ demo and runs the demo live on a click, one at a time.
 - `styles/`
 
 Three path aliases resolve into `src/`: `~components/*`, `~layouts/*` and `~demos/*`,
-declared in `tsconfig.json`. All 56 demo pages import through them.
+declared in `tsconfig.json`. All 57 demo pages import through them.
 
 ## Generated assets
 
