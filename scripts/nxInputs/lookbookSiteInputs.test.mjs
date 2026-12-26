@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import {createRequire} from 'node:module';
+import os from 'node:os';
 import path from 'node:path';
 import {it} from 'node:test';
 
@@ -34,16 +35,29 @@ const tracked = execFileSync(
   .split('\0')
   .filter(Boolean);
 
-/** @param {string} target @returns {string[]} the files `nx show target inputs` lists for it */
-const targetInputs = (target) =>
-  JSON.parse(
+/**
+ * The files `nx show target inputs` lists for a target. Nx ends its process without waiting for a pipe to
+ * drain, and the list of the lookbook is longer than a pipe holds: it goes through a file.
+ * @param {string} target
+ * @returns {string[]}
+ */
+const targetInputs = (target) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nx-inputs-'));
+  const file = path.join(dir, 'inputs.json');
+  const out = fs.openSync(file, 'w');
+  try {
     execFileSync(process.execPath, [nxBin, 'show', 'target', 'inputs', target, '--json'], {
       cwd: repoRoot,
-      encoding: 'utf8',
+      stdio: ['ignore', out, 'inherit'],
       // a spec starts no background daemon
       env: {...process.env, NX_DAEMON: 'false'},
-    }),
-  ).files;
+    });
+    return JSON.parse(fs.readFileSync(file, 'utf8')).files;
+  } finally {
+    fs.closeSync(out);
+    fs.rmSync(dir, {recursive: true, force: true});
+  }
+};
 
 for (const target of ['build', 'typecheck']) {
   it(`every tracked file of the guides and the catalog, and the changelog, is an input of lookbook:${target}`, () => {
