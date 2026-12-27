@@ -14,7 +14,7 @@ them.
 | --- | --- |
 | `packages/twopoint5d` | the published library `@spearwolf/twopoint5d` — almost all work happens here |
 | `packages/twopoint5d-testing` | browser integration tests, each file that renders under WebGPU and under WebGL 2, kept out of the library so it stays Vitest-only, and the type check of the docs' marked code blocks |
-| `apps/lookbook` | the Astro site — lookbook, atlas, docs, the page for agents (`/agents/`) and the changelog (`/changelog/`), every guide, every atlas page and the changelog served as Markdown too — and the de-facto live documentation |
+| `apps/lookbook` | the Astro site — lookbook, atlas, docs, the page for agents (`/agents/`), the changelog (`/changelog/`) and the credits (`/credits/`), every guide, every atlas page and the changelog served as Markdown too — and the de-facto live documentation |
 | `scripts` | the Node scripts — publish pipeline, CI cache server, the checks of the repo; as an Nx project only their type check |
 
 Nx tags select projects in the root scripts: `twopoint5d` (library + browser harness),
@@ -104,6 +104,7 @@ All from the repo root. Node `^24.16.0 || >=26.3.0` (no 25.x), pnpm `>=10.22.0` 
   build sees every file the agent package is made of, one that asks Nx whether the site's
   build sees the README and the changelog the URL contract reads, one that holds the
   preview images of the lookbook to its demos, ids and card size, one that holds the
+  credits of the site to the files it ships and the art its demos load, one that holds the
   stills of the landing page to the size of their `<img>`, one that holds the
   view-transition names of the lookbook's navbar to its two pages and the stylesheets to
   those names, one that asks Nx whether every tracked Markdown file is an input of the
@@ -259,7 +260,8 @@ explicit instruction.
 - **Creating assets.** Where the `asset-creation` skill is available in the local
   environment, it is cleared for use at any time, without asking first, for the lookbook
   demos, other demos and every asset the development of this project needs. An asset
-  that lands in the repo stays reproducible: its generator goes under
+  that lands in the repo gets its credit in `apps/lookbook/src/data/credits.json` — origin, tools,
+  license, the demos that load it; `assetCredits.test.mjs` fails otherwise — and stays reproducible: its generator goes under
   `apps/lookbook/assets-src/`, its output is documented in that directory's `README.md`,
   and both are committed together, as `pnpm lookbook:assets` above describes.
 - **The agent package and the URL contract.** The skill lives in

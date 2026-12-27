@@ -1,0 +1,277 @@
+---
+// Who made what the site shows, and what one may do with it: the library first, then all art by its origin,
+// the fonts, icons and marks among it, and the software below. All of it out of data/credits.json, which the
+// dialog of every demo reads as well.
+import AssetCredit from '~components/AssetCredit.astro';
+import PixelEdge from '~components/site/PixelEdge.astro';
+import assetsUrl from '~demos/utils/assetsUrl';
+import {makeUrl} from '~demos/utils/makeUrl';
+import SiteLayout from '~layouts/SiteLayout.astro';
+import {credits, licenseOf, ORIGINS, pictureOf, software} from '../site/credits';
+
+const groups = ORIGINS.map((group) => ({...group, credits: credits.filter(({origin}) => origin === group.origin)}));
+const licenseUrl = 'https://github.com/spearwolf/twopoint5d/blob/main/LICENSE';
+---
+
+<SiteLayout
+  title="Credits"
+  description="Who made the art, the fonts and the code of twopoint5d.dev, what an image model painted, and under which license each of it stands."
+  section="credits"
+>
+  <div slot="head" class="credits-head">
+    <h1 aria-label="Credits, where due"><span class="wide">Credits</span><span class="frak">where due.</span></h1>
+    <img src={assetsUrl('poster/beast.webp')} width="753" height="1100" alt="" />
+    <p>
+      The library and the code of this site are open source, <a href={licenseUrl}>Apache License 2.0</a>. The art is not all of
+      one kind. Here is who made it, what a machine painted, and what you may do with it.
+    </p>
+    <ul>
+      {groups.map(({origin, label, credits: {length}}) => (
+        <li>
+          <a href={`#${origin}`} class="tight" data-origin={origin}>
+            {length} {label}
+          </a>
+        </li>
+      ))}
+    </ul>
+    <PixelEdge into="var(--paper)" seed={27} columns={48} rows={6} />
+  </div>
+
+  {groups.map(({origin, label, text, credits: entries}) => (
+    <section class="origin" aria-labelledby={origin}>
+      <h2 class="wide" id={origin} data-origin={origin}>
+        {label}
+      </h2>
+      <p class="origin-text">{text}</p>
+      <ul class="credit-grid">
+        {entries.map((credit) => {
+          const picture = pictureOf(credit);
+          return (
+            <li id={credit.id}>
+              {picture && <img src={makeUrl(picture)} alt="" loading="lazy" decoding="async" />}
+              <AssetCredit credit={credit} heading="h3" />
+              {credit.demos && (
+                <p class="credit-demos">
+                  in{' '}
+                  {credit.demos.map((demo) => (
+                    <a href={makeUrl(`lookbook/demos/${demo}/`)}>{demo}</a>
+                  ))}
+                </p>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  ))}
+
+  <section class="origin" aria-labelledby="software">
+    <h2 class="wide" id="software">Software</h2>
+    <p class="origin-text">What the site is built with and runs on.</p>
+    <ul class="software">
+      {software.map((entry) => (
+        <li>
+          <a class="tight" href={entry.url}>
+            {entry.name}
+          </a>
+          <span>
+            {entry.by}, <a href={licenseOf(entry).url}>{licenseOf(entry).name}</a>
+          </span>
+        </li>
+      ))}
+    </ul>
+  </section>
+</SiteLayout>
+
+<style>
+  .credits-head {
+    position: relative;
+    margin: 0 calc(-1 * var(--edge-right) - var(--gutter)) -3rem calc(-1 * var(--gutter));
+    padding: 0 calc(var(--edge-right) + var(--gutter)) calc(var(--tear) + 1rem) var(--gutter);
+  }
+
+  .credits-head h1 span {
+    display: block;
+    width: max-content;
+  }
+
+  .credits-head h1 .wide {
+    margin-left: -0.05em;
+    font-size: 16.2vw;
+  }
+
+  .credits-head h1 .frak {
+    position: relative;
+    z-index: 2;
+    margin: 0.02em 0 0 0.3em;
+    color: var(--violet);
+    font-size: 19vw;
+  }
+
+  .credits-head img {
+    width: 62%;
+    height: auto;
+    margin: -4vw -1rem 0 auto;
+  }
+
+  .credits-head > p {
+    position: relative;
+    z-index: 2;
+    max-width: 36ch;
+    margin-top: 1.5rem;
+    font-weight: 700;
+    font-size: 1.2rem;
+    line-height: 1.3;
+  }
+
+  .credits-head ul {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-top: 1.75rem;
+  }
+
+  [data-origin='own'] {
+    --origin: var(--yellow);
+  }
+  [data-origin='ai'] {
+    --origin: var(--magenta);
+  }
+  [data-origin='code'] {
+    --origin: var(--cyan);
+  }
+  [data-origin='other'] {
+    --origin: var(--acid);
+  }
+
+  .credits-head ul a {
+    display: block;
+    padding: 0.4em 0.5em 0.35em;
+    border: 4px solid var(--ink);
+    background: var(--origin);
+    font-size: 1.35rem;
+    letter-spacing: 0;
+    line-height: 1;
+  }
+
+  .credits-head ul a:hover {
+    background: var(--ink);
+    color: var(--origin);
+  }
+
+  .origin {
+    margin-top: 4.5rem;
+  }
+
+  .origin:first-child {
+    margin-top: 3rem;
+  }
+
+  /* a bar that runs out of the window, as the headings of the guides do */
+  .origin h2 {
+    width: calc(100% + var(--edge-right) + var(--gutter));
+    padding: 0.34em 0.4em 0.3em;
+    background: var(--origin, var(--ink));
+    color: var(--ink);
+    font-size: clamp(1.45rem, 3.4vw, 2.75rem);
+    line-height: 1;
+    scroll-margin-top: 1.5rem;
+  }
+
+  #software {
+    color: var(--acid);
+  }
+
+  .origin-text {
+    max-width: 62ch;
+    margin: 1.25rem 0 2rem;
+    font-weight: 600;
+    font-size: 1.1rem;
+    line-height: 1.45;
+  }
+
+  .credit-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+    gap: 2.75rem 2rem;
+  }
+
+  .credit-grid li {
+    scroll-margin-top: 1.5rem;
+  }
+
+  /* light art and dark art alike stand out from the ink */
+  .credit-grid img {
+    width: 100%;
+    height: 12rem;
+    margin-bottom: 0.9rem;
+    padding: 0.75rem;
+    background: #34343f;
+    object-fit: contain;
+  }
+
+  .origin a {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.18em;
+  }
+
+  .origin :global(a:hover) {
+    background: var(--ink);
+    color: var(--acid);
+  }
+
+  .credit-demos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.75rem;
+    margin-top: 0.4rem;
+    font-size: 0.9375rem;
+    line-height: 1.6;
+  }
+
+  .software {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+    gap: 1.75rem 2rem;
+  }
+
+  .software li {
+    display: grid;
+    justify-items: start;
+    gap: 0.35rem;
+  }
+
+  .software .tight {
+    font-size: 2rem;
+    text-decoration: none;
+  }
+
+  @media (width >= 64rem) {
+    .credits-head {
+      min-height: 40rem;
+    }
+
+    .credits-head h1 .wide {
+      font-size: 12vw;
+    }
+
+    .credits-head h1 .frak {
+      font-size: 13vw;
+    }
+
+    .credits-head img {
+      position: absolute;
+      top: -2rem;
+      right: calc(var(--edge-right) + 1rem);
+      width: min(32vw, 34rem);
+      margin: 0;
+    }
+
+    .credits-head > p {
+      margin-top: 2.5rem;
+    }
+  }
+</style>

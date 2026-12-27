@@ -12,8 +12,8 @@ import SiteRainbow from '../SiteRainbow.astro';
 import '../../styles/skin.css';
 
 export interface Props {
-  /** the changelog has no tab, the way there is in the footer */
-  section?: 'lookbook' | 'atlas' | 'docs' | 'agents' | 'changelog';
+  /** the changelog and the credits have no tab, the way there is in the footer */
+  section?: 'lookbook' | 'atlas' | 'docs' | 'agents' | 'changelog' | 'credits';
   /** the element a page with a view transition holds its first render for */
   id?: string;
 }

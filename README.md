@@ -264,3 +264,7 @@ Copyright &copy; 2021-2026 by [Wolfger
 Schramm](mailto:wolfger@spearwolf.de?subject=[GitHub]%20twopoint5d).
 
 The source code is licensed under the [Apache-2.0 License](./LICENSE).
+
+The art of the lookbook and the site is not covered by it: each file has its maker and its license in
+[`apps/lookbook/src/data/credits.json`](apps/lookbook/src/data/credits.json), which the site shows at
+[twopoint5d.dev/credits](https://twopoint5d.dev/credits/) and in the dialog of each demo.

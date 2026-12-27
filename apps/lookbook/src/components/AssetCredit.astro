@@ -1,0 +1,90 @@
+---
+// One credit: what it is, where it comes from, who made it with what, and under which license. The dialog of
+// a demo and the page /credits/ show it, each in the colours of its surroundings.
+import {type Credit, licenseOf, makerOf, originLabel} from '../site/credits';
+
+export interface Props {
+  credit: Credit;
+  /** the tag of the title */
+  heading?: 'h2' | 'h3';
+}
+
+const {credit, heading: Heading = 'h2'} = Astro.props;
+const license = licenseOf(credit);
+---
+
+<article class="asset-credit" data-origin={credit.origin}>
+  <span class="credit-origin">{originLabel(credit.origin)}</span>
+  <Heading class="credit-title">{credit.title}</Heading>
+  <p>{makerOf(credit)}</p>
+  {credit.note && <p>{credit.note}</p>}
+  <p class="credit-terms">
+    {license.url ? (
+      <a href={license.url} target="_blank" rel="noopener noreferrer">
+        {license.name}
+      </a>
+    ) : (
+      <span>{license.name}</span>
+    )}
+    {credit.links?.map(({label, url}) => (
+      <a href={url} target="_blank" rel="noopener noreferrer">
+        {label}
+      </a>
+    ))}
+  </p>
+</article>
+
+<style>
+  .asset-credit {
+    display: grid;
+    justify-items: start;
+    gap: 0.3rem;
+    overflow-wrap: break-word;
+  }
+
+  /* the colour never says it alone, the label does */
+  .credit-origin {
+    padding: 0.2em 0.55em;
+    background: var(--origin);
+    color: #0a0a12;
+    font-weight: 700;
+    font-size: 0.8125rem;
+    line-height: 1.3;
+  }
+  [data-origin='own'] {
+    --origin: #ffd400;
+  }
+  [data-origin='ai'] {
+    --origin: #ff2bd0;
+  }
+  [data-origin='code'] {
+    --origin: #19e3ff;
+  }
+  [data-origin='other'] {
+    --origin: #c8ff00;
+  }
+
+  .credit-title {
+    font-weight: 700;
+    font-size: 1.125rem;
+    line-height: 1.25;
+  }
+
+  .asset-credit p {
+    max-width: 62ch;
+    font-size: 0.9375rem;
+    line-height: 1.45;
+  }
+
+  .credit-terms {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    font-weight: 700;
+  }
+
+  .credit-terms a {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+</style>

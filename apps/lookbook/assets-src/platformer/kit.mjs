@@ -2,7 +2,8 @@
 export const KIT_README = `# Street fight kit
 
 The art of the \`platformer\` demo of twopoint5d.dev: a fighter, a bot in four colours, a city in three
-layers, a tile set and the bursts of a hit. Apache-2.0, use it for whatever you like.
+layers, a tile set and the bursts of a hit. CC0 1.0, use it for whatever you like. Image models painted it, code
+drew it as pixel art: https://twopoint5d.dev/credits/#street-fight
 
 Pixel art at a high resolution: draw one pixel of the art as one CSS pixel or smaller, filtered
 \`nearest\`. The fighter is about 235 pixels tall. Every figure faces right.

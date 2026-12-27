@@ -63,6 +63,7 @@ export default defineConfig({
         'src/landing/stackPose.ts',
         'src/site/atlas.ts',
         'src/site/changelog.ts',
+        'src/site/credits.ts',
         'src/site/markdownTwin.ts',
         'src/site/siteLinks.ts',
         'src/site/urlContract.ts',

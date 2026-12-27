@@ -1,0 +1,779 @@
+{
+  "licenses": {
+    "all-rights-reserved": {
+      "name": "All rights reserved",
+      "text": "Look at it. For anything else, ask."
+    },
+    "CC0-1.0": {
+      "name": "CC0 1.0",
+      "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "text": "Take it, for anything, no credit needed."
+    },
+    "Apache-2.0": {
+      "name": "Apache-2.0",
+      "url": "https://www.apache.org/licenses/LICENSE-2.0"
+    },
+    "MIT": {
+      "name": "MIT",
+      "url": "https://opensource.org/license/mit"
+    },
+    "ISC": {
+      "name": "ISC",
+      "url": "https://opensource.org/license/isc-license-txt"
+    },
+    "OFL-1.1": {
+      "name": "SIL Open Font License 1.1",
+      "url": "https://openfontlicense.org"
+    },
+    "as-shown": {
+      "name": "The license of what they show"
+    },
+    "trademark": {
+      "name": "Trademarks of their owners"
+    }
+  },
+  "credits": [
+    {
+      "id": "monsterklinge",
+      "title": "Monsterklinge",
+      "origin": "own",
+      "license": "all-rights-reserved",
+      "files": ["public/assets/monsterklinge-3-512x.webp"],
+      "demos": ["first-sprite"],
+      "image": "public/assets/monsterklinge-3-512x.webp",
+      "note": "A painting."
+    },
+    {
+      "id": "nobinger",
+      "title": "Nobinger",
+      "origin": "own",
+      "license": "all-rights-reserved",
+      "files": ["public/assets/nobinger-anim-sheet.png", "public/assets/nobingers.json"],
+      "demos": ["animated-billboards", "animated-sprites", "sprite-reflection"],
+      "image": "public/assets/nobinger-anim-sheet.png",
+      "note": "Pixel art."
+    },
+    {
+      "id": "xtc-design",
+      "title": "xtc design",
+      "origin": "own",
+      "license": "all-rights-reserved",
+      "files": ["public/assets/xtc_design_spw96.png"],
+      "demos": ["display-minimal"],
+      "image": "public/assets/xtc_design_spw96.png",
+      "note": "An ink drawing, signed spw 96."
+    },
+    {
+      "id": "happy-wurm",
+      "title": "Happy Wurm",
+      "origin": "own",
+      "license": "all-rights-reserved",
+      "files": ["public/assets/happy-wurm-face.png"],
+      "image": "public/assets/happy-wurm-face.png"
+    },
+    {
+      "id": "ball-patterns",
+      "title": "Ball patterns",
+      "origin": "own",
+      "license": "all-rights-reserved",
+      "files": [
+        "public/assets/ball-patterns.png",
+        "public/assets/ball-patterns.json",
+        "public/assets/ball-pattern-rot--not-power-of-2.png"
+      ],
+      "demos": ["display-multi", "map2d-cam-visi", "textured-quads"],
+      "image": "public/assets/ball-patterns.png",
+      "note": "Pixel art, a tile in four colours."
+    },
+    {
+      "id": "glass-balls",
+      "title": "Glass balls",
+      "origin": "own",
+      "license": "all-rights-reserved",
+      "files": ["public/assets/glaskugeln-2-256x.png", "public/assets/glaskugeln.json"],
+      "demos": ["textured-quads-from-tileset"],
+      "image": "public/assets/glaskugeln-2-256x.png"
+    },
+    {
+      "id": "skin-ball",
+      "title": "Skin ball",
+      "origin": "own",
+      "license": "all-rights-reserved",
+      "files": ["public/assets/skinball-256.png"],
+      "demos": ["stage-nested-pipelines", "stage-postprocessing", "stage-projections", "textured-sprites"],
+      "image": "public/assets/skinball-256.png"
+    },
+    {
+      "id": "lab-walls",
+      "title": "Lab walls and digits",
+      "origin": "own",
+      "license": "all-rights-reserved",
+      "files": ["public/assets/lab-walls-tiles.png", "public/assets/lab-walls-tiles.json"],
+      "demos": ["textured-quads-from-texture-atlas"],
+      "image": "public/assets/lab-walls-tiles.png"
+    },
+    {
+      "id": "blue-ground",
+      "title": "Blue ground",
+      "origin": "own",
+      "license": "all-rights-reserved",
+      "files": ["public/assets/blue-ground-*"],
+      "demos": ["animated-billboards"],
+      "image": "public/assets/blue-ground-1024x.webp"
+    },
+    {
+      "id": "debug-tiles",
+      "title": "Debug tiles",
+      "origin": "own",
+      "license": "all-rights-reserved",
+      "files": ["public/assets/map2d-debug-tiles_4x256x256.png"],
+      "demos": ["map2d-rect-visi", "map2d-tile-sprites"],
+      "image": "public/assets/map2d-debug-tiles_4x256x256.png"
+    },
+    {
+      "id": "spearwolf-lettering",
+      "title": "SPEARWOLF lettering",
+      "origin": "own",
+      "license": "all-rights-reserved",
+      "files": ["public/assets/spearwolf-ahsh-*"],
+      "demos": ["stage-nested-pipelines"],
+      "image": "public/assets/spearwolf-ahsh-1504x359.png"
+    },
+    {
+      "id": "kastani",
+      "title": "Kastani, hills of skulls",
+      "origin": "own",
+      "license": "all-rights-reserved",
+      "files": ["public/assets/kastani/**"],
+      "image": "public/assets/kastani/skull-big-turquoise-2000px-brown.jpg"
+    },
+    {
+      "id": "splotches",
+      "title": "Splotches",
+      "origin": "own",
+      "license": "all-rights-reserved",
+      "files": ["public/assets/splotchs-256x.*"],
+      "image": "public/assets/splotchs-256x.png"
+    },
+    {
+      "id": "clouds",
+      "title": "Clouds",
+      "origin": "own",
+      "license": "all-rights-reserved",
+      "files": ["public/assets/clouds-2.*"],
+      "image": "public/assets/clouds-2.png"
+    },
+    {
+      "id": "fire-particles",
+      "title": "Fire particles",
+      "origin": "own",
+      "license": "all-rights-reserved",
+      "files": ["public/assets/fire-particles.*"],
+      "image": "public/assets/fire-particles.png"
+    },
+    {
+      "id": "hexagon-tiles",
+      "title": "Hexagon tiles",
+      "origin": "own",
+      "license": "all-rights-reserved",
+      "files": ["public/assets/fliesen-tile-1000x579.png"],
+      "image": "public/assets/fliesen-tile-1000x579.png"
+    },
+    {
+      "id": "blue-sky",
+      "title": "Blue sky",
+      "origin": "own",
+      "license": "all-rights-reserved",
+      "files": ["public/images/180516-blue-sky-2.jpg"],
+      "image": "public/images/180516-blue-sky-2.jpg"
+    },
+    {
+      "id": "logos",
+      "title": "The logos of twopoint5d and spearwolf",
+      "origin": "own",
+      "license": "all-rights-reserved",
+      "files": ["src/images/twopoint5d-logo.svg", "src/images/spearwolf-logo-white.svg"]
+    },
+    {
+      "id": "boardwalk-brawl",
+      "title": "The pier, the boxer and the police of boardwalk brawl",
+      "origin": "ai",
+      "license": "CC0-1.0",
+      "tools": ["FLUX 3", "Z-Image-Turbo", "Wan 2.2", "BiRefNet"],
+      "files": ["public/assets/boardwalk-brawl/**"],
+      "demos": ["boardwalk-brawl"],
+      "note": "Photographs nobody took: no person, uniform or place in them exists. Code cut the frames and built the pier."
+    },
+    {
+      "id": "shieldmaiden",
+      "title": "The shieldmaiden and her unicorn",
+      "origin": "ai",
+      "license": "CC0-1.0",
+      "tools": ["WAI-illustrious-SDXL v17", "Hassaku MOSS v0.3", "Qwen Image Edit 2511", "Pixal3D", "Blender", "Claude"],
+      "files": ["public/assets/shieldmaiden-ride/maiden.glb", "public/assets/shieldmaiden-ride/unicorn.*"],
+      "demos": ["shieldmaiden-ride"],
+      "note": "Concepts and raw models by image models; repainted, remodelled and rigged by code in Blender.",
+      "links": [
+        {
+          "label": "Hassaku MOSS",
+          "url": "https://civitai.com/models/3042737"
+        }
+      ]
+    },
+    {
+      "id": "prairie-sky-and-flowers",
+      "title": "Clouds and wildflowers of the prairie",
+      "origin": "ai",
+      "license": "CC0-1.0",
+      "tools": ["Hassaku MOSS v0.3", "BiRefNet"],
+      "files": ["public/assets/shieldmaiden-ride/clouds.*", "public/assets/shieldmaiden-ride/flowers.*"],
+      "demos": ["shieldmaiden-ride"],
+      "links": [
+        {
+          "label": "Hassaku MOSS",
+          "url": "https://civitai.com/models/3042737"
+        }
+      ]
+    },
+    {
+      "id": "street-fight",
+      "title": "The street fight: fighter, bots, neon city",
+      "origin": "ai",
+      "license": "CC0-1.0",
+      "tools": ["WAI-illustrious-SDXL v17", "Qwen Image Edit 2511", "BiRefNet"],
+      "files": ["public/assets/platformer/**"],
+      "demos": ["platformer"],
+      "note": "Painted by image models, dyed and drawn as pixel art by code. Yours to take, as the street fight kit of the agents page."
+    },
+    {
+      "id": "gale-wood",
+      "title": "The autumn wood",
+      "origin": "ai",
+      "license": "CC0-1.0",
+      "tools": ["Z-Image-Turbo", "BiRefNet", "Blender", "Claude"],
+      "files": ["public/assets/gale-wood/**"],
+      "demos": ["gale-wood"],
+      "note": "Brush strokes, bark and plants by an image model; the trees and the folk are modelled, the ground and the sky laid by code."
+    },
+    {
+      "id": "hacker-wood",
+      "title": "The horror wood and the hacker",
+      "origin": "ai",
+      "license": "CC0-1.0",
+      "tools": ["Z-Image-Turbo", "WAI-illustrious-SDXL v17", "BiRefNet", "Blender", "Claude"],
+      "files": [
+        "public/assets/hacker-wood/*.webp",
+        "public/assets/hacker-wood/hacker-wood.glb",
+        "public/assets/hacker-wood/thicket.json"
+      ],
+      "demos": ["hacker-wood"],
+      "note": "Bark, bone, moon and hacker by image models; the trees are modelled by code."
+    },
+    {
+      "id": "portraits",
+      "title": "Six portraits of the dungeon screen",
+      "origin": "ai",
+      "license": "CC0-1.0",
+      "tools": ["WAI-illustrious-SDXL v17", "BiRefNet"],
+      "files": ["public/assets/ui-panels/portraits/**"],
+      "demos": ["ui-panels"],
+      "image": "public/assets/ui-panels/portraits/witch.png"
+    },
+    {
+      "id": "spaceships",
+      "title": "Spaceships",
+      "origin": "ai",
+      "license": "CC0-1.0",
+      "tools": ["Midjourney"],
+      "files": ["public/assets/spaceships.*"],
+      "demos": ["stage-transitions-gallery", "stage-transitions-game-menu"]
+    },
+    {
+      "id": "poster-figures",
+      "title": "The figures of the posters",
+      "origin": "ai",
+      "license": "CC0-1.0",
+      "tools": ["WAI-illustrious-SDXL v17", "Qwen Image Edit 2511", "Pixal3D", "Real-ESRGAN", "BiRefNet", "Blender", "Claude"],
+      "files": ["public/assets/poster/**", "public/assets/beast/**", "public/assets/gulper/**"],
+      "image": "public/assets/poster/beast.webp",
+      "note": "The human, the robot, the two monsters and the burning city. Code dyed them and gave the monsters their moving limbs."
+    },
+    {
+      "id": "skulls-n-robots",
+      "title": "Skulls and robots",
+      "origin": "ai",
+      "license": "CC0-1.0",
+      "tools": ["Midjourney"],
+      "files": ["public/assets/skulls-n-robots*"],
+      "image": "public/assets/skulls-n-robots--natural.png"
+    },
+    {
+      "id": "sd-tiles",
+      "title": "Nine tiles",
+      "origin": "ai",
+      "license": "CC0-1.0",
+      "tools": ["Stable Diffusion"],
+      "files": ["public/assets/tiles-made-with-sd.png"],
+      "note": "Roots, moss and stone, made in December 2022."
+    },
+    {
+      "id": "made-by-agents",
+      "title": "The games agents made",
+      "origin": "ai",
+      "license": "Apache-2.0",
+      "tools": ["Claude Sonnet 5.6"],
+      "files": ["public/made-by-agents/**"],
+      "image": "public/made-by-agents/street-brawl.webp",
+      "note": "An agent wrote each from one prompt of the agents page. The art in them is the street fight kit, CC0."
+    },
+    {
+      "id": "night-city",
+      "title": "The night city",
+      "origin": "code",
+      "license": "CC0-1.0",
+      "tools": ["Claude"],
+      "files": ["public/assets/night-city/**"],
+      "demos": ["atlas-frames-on-meshes"],
+      "note": "Pixel art from the game prototype racing-into-night-city."
+    },
+    {
+      "id": "cardboard-parade",
+      "title": "The cardboard props",
+      "origin": "code",
+      "license": "CC0-1.0",
+      "tools": ["Blender", "Claude"],
+      "files": ["public/assets/cardboard/**"],
+      "demos": ["cardboard-parade"]
+    },
+    {
+      "id": "corridor",
+      "title": "The corridor and its stalker",
+      "origin": "code",
+      "license": "CC0-1.0",
+      "tools": ["Blender", "Claude"],
+      "files": ["public/assets/boomer-shooter-corridor/**"],
+      "demos": ["boomer-shooter-corridor"]
+    },
+    {
+      "id": "station-four",
+      "title": "Station 4 and its survey map",
+      "origin": "code",
+      "license": "CC0-1.0",
+      "tools": ["Blender", "Claude"],
+      "files": ["public/assets/camera-rig-into-the-map/**"],
+      "demos": ["camera-rig-into-the-map"]
+    },
+    {
+      "id": "night-shift",
+      "title": "The observatory of the night shift",
+      "origin": "code",
+      "license": "CC0-1.0",
+      "tools": ["Blender", "Claude"],
+      "files": ["public/assets/camera-rig-two-rooms/**"],
+      "demos": ["camera-rig-two-rooms", "drawing-on-demand"]
+    },
+    {
+      "id": "glowing-maze",
+      "title": "The glowing maze",
+      "origin": "code",
+      "license": "CC0-1.0",
+      "tools": ["Blender", "Claude"],
+      "files": ["public/assets/emissive-maze/**"],
+      "demos": ["emissive-maze"]
+    },
+    {
+      "id": "palm-grove",
+      "title": "The palm grove",
+      "origin": "code",
+      "license": "CC0-1.0",
+      "tools": ["Blender", "Claude"],
+      "files": ["public/assets/palm-grove/**"],
+      "demos": ["palm-grove"]
+    },
+    {
+      "id": "cold-night",
+      "title": "The yard and the particles of a cold night",
+      "origin": "code",
+      "license": "CC0-1.0",
+      "tools": ["Blender", "Claude"],
+      "files": ["public/assets/particles/**"],
+      "image": "public/images/demo-preview/particles.webp",
+      "demos": ["drawing-on-demand", "particles"]
+    },
+    {
+      "id": "specimen-room",
+      "title": "The specimen room",
+      "origin": "code",
+      "license": "CC0-1.0",
+      "tools": ["Blender", "Claude"],
+      "files": ["public/assets/pick-targets/**"],
+      "demos": ["pick-targets"]
+    },
+    {
+      "id": "rope-bridge",
+      "title": "The rope bridge and its cave",
+      "origin": "code",
+      "license": "CC0-1.0",
+      "tools": ["Claude"],
+      "files": ["public/assets/rope-bridge/**"],
+      "demos": ["rope-bridge"]
+    },
+    {
+      "id": "prairie",
+      "title": "Trees and props of the prairie",
+      "origin": "code",
+      "license": "CC0-1.0",
+      "tools": ["Blender", "Claude"],
+      "files": ["public/assets/shieldmaiden-ride/trees.glb", "public/assets/shieldmaiden-ride/props.glb"],
+      "demos": ["shieldmaiden-ride"]
+    },
+    {
+      "id": "oldschool-effects",
+      "title": "Copper bars, tunnel and light sabers",
+      "origin": "code",
+      "license": "CC0-1.0",
+      "tools": ["Claude"],
+      "files": [
+        "public/assets/sine-scroller/copper-bars.png",
+        "public/assets/sine-scroller/cycle-tunnel*",
+        "public/assets/sine-scroller/saber-glow.*"
+      ],
+      "demos": ["sine-scroller"]
+    },
+    {
+      "id": "vending-machine",
+      "title": "The night-shift machine",
+      "origin": "code",
+      "license": "CC0-1.0",
+      "tools": ["Aseprite", "Claude"],
+      "files": ["public/assets/stage-art-aseprite/**"],
+      "demos": ["stage-art-aseprite"]
+    },
+    {
+      "id": "drowned-platform",
+      "title": "The drowned platform",
+      "origin": "code",
+      "license": "CC0-1.0",
+      "tools": ["Blender", "Aseprite", "Claude"],
+      "files": ["public/assets/stage-art-depth/**"],
+      "demos": ["stage-art-depth"]
+    },
+    {
+      "id": "specimen-shelf",
+      "title": "The specimen shelf",
+      "origin": "code",
+      "license": "CC0-1.0",
+      "tools": ["Blender", "Claude"],
+      "files": ["public/assets/stage-art-layer-files/**"],
+      "demos": ["stage-art-layer-files"]
+    },
+    {
+      "id": "listening-machine",
+      "title": "The listening machine",
+      "origin": "code",
+      "license": "CC0-1.0",
+      "tools": ["Blender", "Claude"],
+      "files": ["public/assets/stage-art-machine/**"],
+      "demos": ["stage-art-machine"]
+    },
+    {
+      "id": "stage-masks",
+      "title": "The haunted rooms of the stage masks",
+      "origin": "code",
+      "license": "CC0-1.0",
+      "tools": ["Blender", "Claude"],
+      "files": ["public/assets/stage-masks/**"],
+      "demos": [
+        "stage-masks-flashlight",
+        "stage-masks-frozen",
+        "stage-masks-heat-haze",
+        "stage-masks-matte-3d",
+        "stage-masks-matte-ink",
+        "stage-masks-matte-threshold",
+        "stage-masks-portal",
+        "stage-masks-resolution",
+        "stage-masks-rift",
+        "stage-masks-shared",
+        "stage-masks-spotlight",
+        "stage-masks-without-director",
+        "stage-post-process-etching"
+      ]
+    },
+    {
+      "id": "night-meadow",
+      "title": "The night meadow",
+      "origin": "code",
+      "license": "CC0-1.0",
+      "tools": ["Claude"],
+      "files": ["public/assets/swaying-grass/**"],
+      "demos": ["swaying-grass"]
+    },
+    {
+      "id": "ui-panels",
+      "title": "Panels and item icons",
+      "origin": "code",
+      "license": "CC0-1.0",
+      "tools": ["Claude"],
+      "files": ["public/assets/ui-panels/panels.*", "public/assets/ui-panels/icons.*"],
+      "demos": ["ui-panels"]
+    },
+    {
+      "id": "vector-balls",
+      "title": "Vector balls",
+      "origin": "code",
+      "license": "CC0-1.0",
+      "tools": ["Claude"],
+      "files": ["public/assets/vector-balls/**"],
+      "demos": ["vector-balls"]
+    },
+    {
+      "id": "critter",
+      "title": "The one-eyed critter and its city",
+      "origin": "code",
+      "license": "CC0-1.0",
+      "tools": ["Aseprite", "Claude"],
+      "files": [
+        "public/assets/landing/city-*",
+        "public/assets/landing/critter*",
+        "public/assets/landing/favicon.png",
+        "public/assets/landing/sky.png"
+      ],
+      "image": "public/assets/landing/favicon.png"
+    },
+    {
+      "id": "texture-catalog",
+      "title": "The catalog of textures",
+      "origin": "code",
+      "license": "CC0-1.0",
+      "tools": ["Claude"],
+      "files": ["public/assets/textures.json"],
+      "note": "A list of file names, no picture."
+    },
+    {
+      "id": "screenshots",
+      "title": "Screenshots of the demos",
+      "origin": "code",
+      "license": "as-shown",
+      "tools": ["twopoint5d"],
+      "files": ["public/images/demo-preview/**", "public/images/landing/**"],
+      "image": "public/images/landing/comic.webp",
+      "note": "The cards of the lookbook and the stills of the front page."
+    },
+    {
+      "id": "guide-figures",
+      "title": "Figures of the guides",
+      "origin": "code",
+      "license": "Apache-2.0",
+      "tools": ["Claude"],
+      "files": ["../../packages/twopoint5d/docs/images/**"],
+      "note": "They ship in the npm package, under its license."
+    },
+    {
+      "id": "press-start-2p",
+      "title": "Press Start 2P",
+      "origin": "other",
+      "by": "The Press Start 2P Project Authors (CodeMan38)",
+      "license": "OFL-1.1",
+      "files": [
+        "public/assets/landing/landing-8.*",
+        "public/assets/landing/OFL.txt",
+        "public/assets/sine-scroller/chrome-32*",
+        "public/assets/sine-scroller/pixel-8.*",
+        "public/assets/sine-scroller/OFL.txt",
+        "public/assets/ui-panels/pixel-8.*",
+        "public/assets/ui-panels/OFL.txt"
+      ],
+      "demos": ["sine-scroller", "stage-transitions-gallery", "stage-transitions-game-menu", "ui-panels"],
+      "note": "Bitmap fonts drawn from it by code, the chrome colours included.",
+      "links": [
+        {
+          "label": "Google Fonts",
+          "url": "https://fonts.google.com/specimen/Press+Start+2P"
+        }
+      ]
+    },
+    {
+      "id": "share-tech-mono",
+      "title": "Share Tech Mono",
+      "origin": "other",
+      "by": "Carrois Type Design, Ralph du Carrois",
+      "license": "OFL-1.1",
+      "files": ["public/assets/hacker-wood/glyphs.*", "public/assets/hacker-wood/OFL.txt"],
+      "demos": ["hacker-wood"],
+      "note": "The glyphs of the burst, a bitmap font drawn from it by code.",
+      "links": [
+        {
+          "label": "carrois.com",
+          "url": "https://www.carrois.com"
+        }
+      ]
+    },
+    {
+      "id": "archivo",
+      "title": "Archivo",
+      "origin": "other",
+      "by": "The Archivo Project Authors",
+      "license": "OFL-1.1",
+      "packages": ["@fontsource-variable/archivo"],
+      "links": [
+        {
+          "label": "github.com",
+          "url": "https://github.com/Omnibus-Type/Archivo"
+        }
+      ]
+    },
+    {
+      "id": "bangers",
+      "title": "Bangers",
+      "origin": "other",
+      "by": "The Bangers Project Authors",
+      "license": "OFL-1.1",
+      "packages": ["@fontsource/bangers"],
+      "links": [
+        {
+          "label": "github.com",
+          "url": "https://github.com/googlefonts/bangers"
+        }
+      ]
+    },
+    {
+      "id": "ibm-plex-mono",
+      "title": "IBM Plex Mono",
+      "origin": "other",
+      "by": "IBM Corp.",
+      "license": "OFL-1.1",
+      "packages": ["@fontsource/ibm-plex-mono"],
+      "links": [
+        {
+          "label": "github.com",
+          "url": "https://github.com/IBM/plex"
+        }
+      ]
+    },
+    {
+      "id": "jacquard-24",
+      "title": "Jacquard 24",
+      "origin": "other",
+      "by": "The Soft Type Project Authors",
+      "license": "OFL-1.1",
+      "packages": ["@fontsource/jacquard-24"],
+      "links": [
+        {
+          "label": "github.com",
+          "url": "https://github.com/scfried/soft-type-jacquard"
+        }
+      ]
+    },
+    {
+      "id": "permanent-marker",
+      "title": "Permanent Marker",
+      "origin": "other",
+      "by": "Font Diner, Inc.",
+      "license": "Apache-2.0",
+      "packages": ["@fontsource/permanent-marker"],
+      "links": [
+        {
+          "label": "fonts.google.com",
+          "url": "https://fonts.google.com/specimen/Permanent+Marker"
+        }
+      ]
+    },
+    {
+      "id": "iconoir",
+      "title": "Iconoir",
+      "origin": "other",
+      "by": "Luca Burgio and the Iconoir contributors",
+      "license": "MIT",
+      "files": ["src/images/iconoir/*"],
+      "note": "The icons of the lookbook.",
+      "links": [
+        {
+          "label": "iconoir.com",
+          "url": "https://iconoir.com"
+        }
+      ]
+    },
+    {
+      "id": "marks",
+      "title": "The marks of GitHub and npm",
+      "origin": "other",
+      "by": "GitHub, Inc. and npm, Inc.",
+      "license": "trademark",
+      "files": ["src/images/github-mark-white.svg", "src/images/npm-mark.svg"],
+      "note": "They lead to the pages of twopoint5d there."
+    }
+  ],
+  "software": [
+    {
+      "name": "twopoint5d",
+      "by": "Wolfger Schramm",
+      "license": "Apache-2.0",
+      "url": "https://github.com/spearwolf/twopoint5d",
+      "packages": ["@spearwolf/twopoint5d"]
+    },
+    {
+      "name": "three.js",
+      "by": "three.js authors",
+      "license": "MIT",
+      "url": "https://threejs.org",
+      "packages": ["three"]
+    },
+    {
+      "name": "eventize",
+      "by": "Wolfger Schramm",
+      "license": "Apache-2.0",
+      "url": "https://github.com/spearwolf/eventize",
+      "packages": ["@spearwolf/eventize"]
+    },
+    {
+      "name": "signalize",
+      "by": "Wolfger Schramm",
+      "license": "Apache-2.0",
+      "url": "https://github.com/spearwolf/signalize",
+      "packages": ["@spearwolf/signalize"]
+    },
+    {
+      "name": "rainbow-line",
+      "by": "Wolfger Schramm",
+      "license": "Apache-2.0",
+      "url": "https://github.com/spearwolf/visual-fx-web-components",
+      "packages": ["@spearwolf/astro-rainbow-line"],
+      "files": ["public/js/rainbow-line-*.js"]
+    },
+    {
+      "name": "lil-gui",
+      "by": "George Michael Brower",
+      "license": "MIT",
+      "url": "https://lil-gui.georgealways.com",
+      "packages": ["lil-gui"]
+    },
+    {
+      "name": "Astro",
+      "by": "Fred K. Schott and contributors",
+      "license": "MIT",
+      "url": "https://astro.build",
+      "packages": ["astro", "@astrojs/markdown-satteri"]
+    },
+    {
+      "name": "Tailwind CSS",
+      "by": "Tailwind Labs, Inc.",
+      "license": "MIT",
+      "url": "https://tailwindcss.com",
+      "packages": ["tailwindcss", "@tailwindcss/vite"]
+    },
+    {
+      "name": "marked",
+      "by": "MarkedJS and Christopher Jeffrey",
+      "license": "MIT",
+      "url": "https://marked.js.org",
+      "packages": ["marked"]
+    },
+    {
+      "name": "yaml",
+      "by": "Eemeli Aro",
+      "license": "ISC",
+      "url": "https://eemeli.org/yaml/",
+      "packages": ["yaml"]
+    }
+  ]
+}

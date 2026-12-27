@@ -27,6 +27,7 @@ The app is the whole site, not only the lookbook:
 | `/atlas/`, `/atlas/<topic>/<id>/` | the feature catalog: the index by topic, "I have …" and "I build …", and a page per feature |
 | `/agents/` | for coding agents and whoever sends one: install, the skill, prompts with the games agents made of them ([how](made-by-agents/README.md)), what to read in which order |
 | `/changelog/` | the changelog of the library, every release; the footer leads there, no tab of the register |
+| `/credits/` | who made the art, the fonts and the software of the site, and under which license; the footer leads there |
 | `/llms.txt` | the library on one page of plain text |
 | `/docs/<guide>.md`, `/atlas/<topic>/<id>.md`, `/changelog.md` | the Markdown twin of every guide, every atlas page and the changelog (`src/site/markdownTwin.ts`), its links absolute and leading from twin to twin; the page names it in a `<link rel="alternate">` and on the stamp of its poster |
 
@@ -43,7 +44,7 @@ every such link while the Markdown is rendered — to a page of the site, or to 
 from there, which `scripts/nxInputs/lookbookSiteInputs.test.mjs` (`pnpm test:scripts`) checks;
 without them Nx would replay an old site after one of them changed. The same spec
 fails on a text imported from `dist/`. The docs, the atlas,
-the agents page and the changelog share `layouts/SiteLayout.astro`; a variant of an atlas page shows the preview image of its
+the agents page, the changelog and the credits share `layouts/SiteLayout.astro`; a variant of an atlas page shows the preview image of its
 demo and runs the demo live on a click, one at a time.
 
 ## What's in `src/`
@@ -55,6 +56,7 @@ demo and runs the demo live on a click, one at a time.
 - `pages/atlas/` — the feature catalog under `/atlas/`
 - `pages/agents.astro` — the agents page; its commands are those of `site/agentCommands.ts`, which the landing page shows too
 - `pages/changelog.astro` — the changelog of the library under `/changelog/`
+- `pages/credits.astro` — the credits under `/credits/`, out of `data/credits.json`
 - `demos/` — the demo code itself, TypeScript, grouped by demo; the three map2d demos
   share `map2d/`
 - `components/` — the lookbook UI: the card grid, the tag cloud, search, and
@@ -65,6 +67,7 @@ demo and runs the demo live on a click, one at a time.
 - `site/` — the link mapping and the helpers of the docs, the atlas and the changelog
 - `layouts/`
 - `data/tag-categories.json` — the ordering of the tag cloud
+- `data/credits.json` — origin, maker and license of every asset, see [Credits](#credits)
 - `images/`
 - `styles/`
 
@@ -91,6 +94,27 @@ together.
   the reference a demo is built from.
 - The cut-outs of the demo `cardboard-parade`: `assets-src/cardboard/` builds them in Blender and
   Python and writes `public/assets/cardboard/`. Its README says how to rerun it.
+
+## Credits
+
+`src/data/credits.json` says of every file the site ships where it comes from and what one may do with it.
+An entry covers a group of files of one origin, one maker and one license:
+
+| field | what |
+| --- | --- |
+| `id`, `title` | the anchor on `/credits/` and the name |
+| `origin` | `own` (the maintainer), `ai` (an image model painted it, whatever code did after), `code` (scripts drew it), `other` (somebody else) |
+| `license` | a key of `licenses` in the same file: `all-rights-reserved` for `own`, `CC0-1.0` for `ai` and `code` as a rule |
+| `by` | who made it; required for `other` |
+| `tools`, `note`, `links` | with what, a line about it, and where its maker is found (`{"label": …, "url": "https://…"}`) |
+| `files` | globs relative to `apps/lookbook/`; a file belongs to exactly one entry |
+| `demos` | the demos that load it: their dialog shows the entry on its tab "Credits" |
+| `image` | its picture on `/credits/`, below `public/`; without it the card of its first demo |
+| `packages` | the npm packages it comes from, for a font |
+
+`software` lists the libraries. `src/site/credits.ts` reads the file for the dialog and the page.
+`scripts/lookbook/assetCredits.test.mjs` (`pnpm test:scripts`) fails on a shipped file without a credit, on
+a demo that loads art its dialog does not credit, and on a dependency of the app that no entry names.
 
 ## Adding a demo
 
@@ -165,7 +189,9 @@ together.
    route and that a page which constructs a Display, a fullscreen Display or an
    AdaptiveResolution carries the tag `Display`, `DisplayFullscreen` or `AdaptiveResolution`; a class from three.js needs an entry with its reason there.
    `_textured-sprites.json` shows the full pattern.
-4. Generate its card image: `pnpm lookbook:generate-previews --only=<name>` writes
+4. Credit its art in `src/data/credits.json`: an entry for new files, the name of the demo in `demos` of
+   every entry whose files it loads; see [Credits](#credits).
+5. Generate its card image: `pnpm lookbook:generate-previews --only=<name>` writes
    `public/images/demo-preview/<name>.webp`; see [Preview images](#preview-images).
 
 ## Preview images
@@ -336,7 +362,8 @@ transitions, navigation is a plain page switch.
 ## The dialog of a demo
 
 The logo in the navbar of a demo opens its dialog (`DemoNavBar.astro`): the `description` of the
-demo's JSON beside the links, or above them on a narrow screen. The description is the part that
+demo's JSON beside the links, or above them on a narrow screen, and on a second tab the credits of the
+art the demo loads ([Credits](#credits)). The panel of the tab is the part that
 scrolls. `Markdown.astro` renders it as the page is built, in the prose of the guides
 (`src/styles/prose.css`).
 

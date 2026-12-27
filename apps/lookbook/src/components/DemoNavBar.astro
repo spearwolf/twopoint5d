@@ -1,5 +1,7 @@
 ---
-import {lookbookUrl} from '~demos/utils/makeUrl';
+import {lookbookUrl, makeUrl} from '~demos/utils/makeUrl';
+import {creditsOfDemo} from '../site/credits';
+import AssetCredit from './AssetCredit.astro';
 import Markdown from './Markdown.astro';
 import SiteRainbow from './SiteRainbow.astro';
 import twopoint5d from '../images/twopoint5d-logo.svg?url';
@@ -19,8 +21,9 @@ const {title, description = ''} = Astro.props;
 
 // every demo page lives at pages/lookbook/demos/<id>.astro and is served at /lookbook/demos/<id>/, so the
 // last segment of its path names the file its source link points at
-const id = Astro.url.pathname.split('/').filter(Boolean).at(-1);
+const id = Astro.url.pathname.split('/').filter(Boolean).at(-1)!;
 const githubUrl = `https://github.com/spearwolf/twopoint5d/blob/main/apps/lookbook/src/pages/lookbook/demos/${id}.astro`;
+const credits = creditsOfDemo(id);
 
 // TODO create and display a qr-code with link to demo (for mobile)
 //      see https://github.com/danielgjackson/qrcodejs
@@ -82,9 +85,24 @@ const githubUrl = `https://github.com/spearwolf/twopoint5d/blob/main/apps/lookbo
 
       <h1 id="lb-dialog-title" class="dialog-title">{title}</h1>
 
+      <div class="dialog-tabs" role="tablist" aria-label="about this demo">
+        <button id="lb-tab-about" type="button" role="tab" aria-selected="true">About</button>
+        <button id="lb-tab-credits" type="button" role="tab" aria-selected="false" tabindex="-1">Credits</button>
+      </div>
+
       <!-- the one part that scrolls, so the actions stay in view beside or below it -->
-      <section class="dialog-description" aria-label="description" tabindex="0">
+      <section class="dialog-panel" role="tabpanel" aria-labelledby="lb-tab-about" tabindex="0">
         <Markdown source={description} />
+      </section>
+      <section class="dialog-panel" role="tabpanel" aria-labelledby="lb-tab-credits" tabindex="0" inert>
+        <div class="dialog-credits">
+          {credits.length === 0 && <p>This demo loads no art: everything you see is drawn by its own code.</p>}
+          {credits.map((credit) => <AssetCredit credit={credit} />)}
+          <p>
+            The code of the demo is open source under the Apache License 2.0.{' '}
+            <a href={makeUrl('credits/')}>All credits of the site</a>
+          </p>
+        </div>
       </section>
 
       <nav class="dialog-actions" aria-label="demo links">
@@ -227,7 +245,7 @@ const githubUrl = `https://github.com/spearwolf/twopoint5d/blob/main/apps/lookbo
   .dialog-layout {
     --dialog-gap: 1.5rem;
     display: grid;
-    grid-template: 'header' auto 'title' auto 'description' minmax(0, 1fr) 'actions' auto / minmax(0, 1fr);
+    grid-template: 'header' auto 'title' auto 'tabs' auto 'panel' minmax(0, 1fr) 'actions' auto / minmax(0, 1fr);
     min-height: 0;
     padding: var(--dialog-gap);
   }
@@ -253,9 +271,32 @@ const githubUrl = `https://github.com/spearwolf/twopoint5d/blob/main/apps/lookbo
     line-height: 1.15;
     text-wrap: balance;
   }
-  .dialog-description {
+  .dialog-tabs {
+    grid-area: tabs;
+    display: flex;
+    gap: 1.5rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid rgb(255 255 255 / 14%);
+  }
+  .dialog-tabs button {
+    position: relative;
+    min-height: 2.75rem;
+    color: rgb(203 206 214);
+    font-weight: 600;
+  }
+  .dialog-tabs button:hover,
+  .dialog-tabs [aria-selected='true'] {
+    color: #fff;
+  }
+  .dialog-tabs [aria-selected='true']::after {
+    position: absolute;
+    inset: auto 0 -1px;
+    border-bottom: 3px solid #e5e500;
+    content: '';
+  }
+  .dialog-panel {
     --color-background-light: rgb(255 255 255 / 10%);
-    grid-area: description;
+    grid-area: panel;
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -263,22 +304,28 @@ const githubUrl = `https://github.com/spearwolf/twopoint5d/blob/main/apps/lookbo
     scrollbar-color: rgb(255 255 255 / 30%) transparent;
     border-radius: 0.25rem;
   }
-  .dialog-description :global(.site-prose) {
+  /* both panels lie in one cell: the dialog keeps its height, and the tabs their place, whichever shows */
+  .dialog-panel[inert] {
+    visibility: hidden;
+  }
+  .dialog-panel :global(.site-prose) {
     padding-right: 1rem;
     font-size: 0.9375rem;
   }
   /* the text fades out at an edge it goes on behind */
   @supports (animation-timeline: scroll()) {
-    .dialog-description {
+    .dialog-panel {
       --fade-size: 2.5rem;
       scroll-padding-block: var(--fade-size);
       mask:
         linear-gradient(#000, #000) no-clip subtract,
         linear-gradient(to bottom, #000, transparent) 0 0 / 100% var(--fade-top) no-repeat no-clip,
         linear-gradient(to bottom, transparent, #000) 0 100% / 100% var(--fade-bottom) no-repeat no-clip;
+      /* a duration, whatever its length: the minifier writes the one left out as 0s, and an animation of
+         0s stands at its end from the start */
       animation:
-        dialog-fade-top linear both,
-        dialog-fade-bottom linear both;
+        dialog-fade-top 1ms linear both,
+        dialog-fade-bottom 1ms linear both;
       animation-timeline: scroll(self block);
       animation-range:
         0 var(--fade-size),
@@ -305,8 +352,26 @@ const githubUrl = `https://github.com/spearwolf/twopoint5d/blob/main/apps/lookbo
       --fade-bottom: var(--fade-size);
     }
   }
-  .dialog-description :global(.site-prose > :last-child) {
+  .dialog-panel :global(.site-prose > :last-child) {
     margin-bottom: 0;
+  }
+
+  .dialog-credits {
+    display: grid;
+    gap: 1.75rem;
+    padding-right: 1rem;
+    color: rgb(203 206 214);
+  }
+  .dialog-credits :global(:is(.credit-title, a)) {
+    color: #fff;
+  }
+  .dialog-credits > p {
+    max-width: 62ch;
+    font-size: 0.9375rem;
+  }
+  .dialog-credits > p a {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
   }
 
   .dialog-actions {
@@ -390,10 +455,11 @@ const githubUrl = `https://github.com/spearwolf/twopoint5d/blob/main/apps/lookbo
       grid-template:
         'header header' auto
         'title title' auto
-        'description actions' minmax(0, 1fr) / minmax(0, 1fr) 16rem;
+        'tabs actions' auto
+        'panel actions' minmax(0, 1fr) / minmax(0, 1fr) 16rem;
       column-gap: 2rem;
     }
-    .dialog-description :global(.site-prose) {
+    .dialog-panel :global(.site-prose) {
       font-size: 1rem;
     }
     .dialog-actions {
@@ -463,4 +529,25 @@ const githubUrl = `https://github.com/spearwolf/twopoint5d/blob/main/apps/lookbo
   closeButton.addEventListener('click', () => {
     dialog.close();
   });
+
+  // selection follows the focus: the arrow keys show the other panel, Tab goes on into it
+  const tabs = [...dialog.querySelectorAll<HTMLElement>('[role=tab]')];
+  const select = (selected: HTMLElement) => {
+    for (const tab of tabs) {
+      tab.ariaSelected = String(tab === selected);
+      tab.tabIndex = tab === selected ? 0 : -1;
+      dialog.querySelector<HTMLElement>(`[aria-labelledby="${tab.id}"]`)!.inert = tab !== selected;
+    }
+  };
+  for (const [index, tab] of tabs.entries()) {
+    tab.addEventListener('click', () => select(tab));
+    tab.addEventListener('keydown', (event) => {
+      const step = {ArrowRight: 1, ArrowLeft: -1}[event.key];
+      if (!step) return;
+      event.preventDefault();
+      const next = tabs.at((index + step) % tabs.length)!;
+      select(next);
+      next.focus();
+    });
+  }
 </script>
