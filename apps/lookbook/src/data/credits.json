@@ -441,7 +441,7 @@
       "tools": ["Blender", "Claude"],
       "files": ["public/assets/particles/**"],
       "image": "public/images/demo-preview/particles.webp",
-      "demos": ["drawing-on-demand", "particles"]
+      "demos": ["drawing-on-demand", "drowned-district", "particles"]
     },
     {
       "id": "specimen-room",
@@ -469,6 +469,16 @@
       "tools": ["Blender", "Claude"],
       "files": ["public/assets/shieldmaiden-ride/trees.glb", "public/assets/shieldmaiden-ride/props.glb"],
       "demos": ["shieldmaiden-ride"]
+    },
+    {
+      "id": "drowned-district",
+      "title": "The drowned district in three ages",
+      "origin": "ai",
+      "license": "CC0-1.0",
+      "tools": ["Higgsfield", "GPT Image 2.6", "Nano Banana 2", "Multi-Image to 3D", "Meshy 7.1", "Claude"],
+      "files": ["public/assets/drowned-district/**"],
+      "demos": ["drowned-district"],
+      "note": "Walls, skies, signs, holograms and plants painted, the skiff, its pilot, the car and the airship modelled from pictures, all with Higgsfield; the towers are built by code. The diver is nobody, and the signs say nothing."
     },
     {
       "id": "long-shadows",
