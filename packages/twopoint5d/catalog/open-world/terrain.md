@@ -32,6 +32,8 @@ combinesWith:
     why: "A `Terrain` and the `FieldSquares` of a scene share one `PlantingBudget`: the land and what grows on it are worked out around the same viewer, within the same few milliseconds of a frame."
   - id: ground-shadow-map
     why: "The material of a `TerrainMesh` is the page's own, so the ground reads the shadows of the trees on it from the `GroundShadowMap` as any ground does."
+  - id: grass-field
+    why: "`ground: terrain` stands the blades of a `GrassField` on the hills of a `Terrain`, and its layers tell where a road leaves none and where they are dry."
 variants:
   - name: Out to the horizon
     description: "Several `levels`, fine tiles around the viewer inside coarse ones out to the haze, each run into the next without a crack."

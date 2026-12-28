@@ -38,6 +38,8 @@ combinesWith:
     why: "The frame step that calls `wind.update()` answers `'steady'`, and a land in the wind is drawn at the steady rate."
   - id: ground-tracks
     why: "Before the gusts come the tracks: grass with `bendByTracks()` and `bendByWind(wind, {weight: 'height'})` lies where something trod and catches little wind there."
+  - id: grass-field
+    why: "A meadow of single blades: a `GrassField` takes the `Wind` as an option, bends every blade in its gusts and brightens where one passes."
 variants:
   - name: On its foot
     description: "`bendByWind(wind)` for sprites, `{weight: 'height'}` for models and impostors: the foot stays, the top gives way."

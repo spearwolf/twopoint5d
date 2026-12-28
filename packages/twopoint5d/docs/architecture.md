@@ -464,6 +464,18 @@ drawn. The module imports `scatter/hash.ts` and `utils/`. `src/water/hot-path-al
 `update()` and `stir()` free of allocations. The guide is the section [Water](./open-world.md#water-water) of
 `docs/open-world.md`.
 
+### `grass/`
+
+A meadow of single blades. `grassRings.ts` holds the density by distance and the rings of patches, `grassBlades.ts` deals
+the blades of a cell out by rank along a scrambled Sobol sequence, `grassNodes.ts` is the shader: place, bend and colour of
+a blade in the vertex stage, and the colour of the turf. `GrassField` walks the patches from the coarsest ring down in
+`update()`, counts the blades of each from its nearest place, and writes the world matrices itself. Every ring holds the
+same blades in every cell, so a patch changes its ring without a blade that moves. A patch is a mesh with a geometry of its
+own over the buffers its ring shares, for its `instanceCount`: three builds a shader anew for each mesh that counts by
+`count`. The module reads the noise and the sway of `wind/`, `ground-tracks/` through `at()`, a terrain by its shape alone.
+`src/grass/hot-path-allocations.spec.ts` holds `update()` free of allocations. The guide is the section [A meadow of single
+blades](./open-world.md#a-meadow-of-single-blades-grassfield) of `docs/open-world.md`.
+
 ## 3. Resource lifecycle
 
 **Writing or changing a `dispose()` means reading

@@ -35,7 +35,8 @@ fields](sprites.md#endless-fields-fieldsquares).
 - [Tracks in the ground: `GroundTracks`](#tracks-in-the-ground-groundtracks) — footsteps, tyre marks and landings
   that stay and fade, and grass that bends out of the way
 
-<!-- toc: grass-field -->
+- [A meadow of single blades: `GrassField`](#a-meadow-of-single-blades-grassfield) — grass, wheat, reeds or glowing
+  blades around the camera, that bend in the wind, part around a walker and never end
 
 ## A ground with hills: `Terrain` and `TerrainMesh`
 
@@ -343,6 +344,7 @@ export function groundUnderPointer(): Vector3 | undefined {
   if (terrain.normal(x + dx, z + dz, normal).y < STEEPEST && heightAt(x + dx, z + dz) > heightAt(x, z)) return; // no way up
   ```
 
+- **Grass** takes the terrain as it is: `ground: terrain` of a [`GrassField`](#a-meadow-of-single-blades-grassfield).
 - **Water** takes the ground as a node, `(xz) => terrain.heightNode(xz)`. Where the coarsest level is not worked
   out yet, at the start and for a moment after a jump, that node answers what lay there before: whatever reads it
   fades by `terrain.heldNode(xz)`, which is 0 there. `terrain.onTile` hands out a `Box3` around the ground of each
@@ -433,7 +435,8 @@ the same time. `Wind` is that gust: a number from 0, calm, to 1, its crest, at e
 the same for the shader and for the page.
 
 - **What stands or hangs in it** — grass, trees, masts, banners, laundry — takes the feature
-  `bendByWind(wind)`, on sprites, impostors and models alike.
+  `bendByWind(wind)`, on sprites, impostors and models alike. A
+  [`GrassField`](#a-meadow-of-single-blades-grassfield) takes the wind as an option.
 - **A material of your own** — the ground that brightens under a gust, a flag, a cable — reads
   `wind.gustNode(xz)`.
 - **What the page moves** — smoke, dust, a cape, a glider, the volume of a howl — asks `wind.gustAt(x, z)`.
@@ -1012,8 +1015,8 @@ stands *before* it as you see it — a figure on the shore, a railing, the edge 
 it as a faint ghost beside its own outline. `inFront()` draws such an object after the water, and the ghost
 is gone. The part of it that lies under water then no longer shows, so do not name what wades.
 
-The mirror draws the scene a second time. `unmirrored()` leaves an object out of it: a field of grass
-nobody would miss in the lake, dust, the far side of a town.
+The mirror draws the scene a second time. `unmirrored()` leaves an object out of it: a
+[`GrassField`](#a-meadow-of-single-blades-grassfield) nobody would miss in the lake, dust, the far side of a town.
 
 ```ts check
 import type {Water} from '@spearwolf/twopoint5d';
@@ -2130,4 +2133,378 @@ once the map gets there.
 - **They know one floor.** A bridge and the path under it share their tracks; two `GroundTracks` keep them apart.
 - **They do not find the feet.** You say when one lands, and where.
 
-<!-- section: grass-field -->
+## A meadow of single blades: `GrassField`
+
+Grass out of painted tufts looks good from a camera some way off. Down in the meadow one wants blades: a few
+hundred thousand of them, each bent by the wind, thinning out with the distance without anybody noticing, on
+a ground that looks like grass where the last of them stands. `GrassField` is that meadow around the camera.
+It never ends, it needs no model and no texture, and it is as much a withered front garden, a field of wheat
+or a plain of glowing blades as a green pasture.
+
+![Three rings of patches around the camera: small patches with blades of five pieces near by, large ones with
+blades of three pieces farther out. Below, the same patch at three distances: fewer blades, each wider, and
+the ground takes over their colour](images/open-world/grass-field.svg)
+
+You say in functions of the place what grows where: how high, in which colour, in which light. The field does
+the rest.
+
+### A meadow in the wind
+
+Level ground, a wind, and a camera that flies over it for good:
+
+```ts check
+import {GrassField, Wind} from '@spearwolf/twopoint5d';
+import {color, mix, positionWorld} from 'three/tsl';
+import {Color, Fog, Mesh, MeshBasicNodeMaterial, PerspectiveCamera, PlaneGeometry, Scene, Timer, Vector3, WebGPURenderer} from 'three/webgpu';
+
+const renderer = new WebGPURenderer({canvas: document.querySelector('canvas')!, antialias: true});
+await renderer.init();
+const scene = new Scene();
+scene.background = new Color('#a9d3dc');
+scene.fog = new Fog('#a9d3dc', 100, 1400);
+const camera = new PerspectiveCamera(50, 16 / 9, 0.1, 2000);
+
+const wind = new Wind({direction: [0.86, 0.51], strength: 0.5});
+const grass = new GrassField({
+  wind,
+  // `up` runs from 0 at the root of a blade to 1 at its tip
+  color: (_xz, up) => mix(color('#3d8a4f'), color('#86a840'), up),
+});
+grass.setSun(new Vector3(-0.56, 0.56, -0.62));
+scene.add(grass);
+
+// the ground carries the colour of the meadow on where the blades end
+const ground = new Mesh(new PlaneGeometry(6000, 6000).rotateX(-Math.PI / 2), new MeshBasicNodeMaterial());
+ground.material.colorNode = grass.turfNode(positionWorld);
+scene.add(ground);
+
+const timer = new Timer();
+renderer.setAnimationLoop((now) => {
+  timer.update();
+  const seconds = Math.min(timer.getDelta(), 0.1);
+  camera.position.set(0, 2.2 + Math.sin(now / 4000), (-now / 1000) * 5);
+  camera.lookAt(0, 1.4, camera.position.z - 20);
+  ground.position.z = camera.position.z; // the plane travels along, the colour on it stands still
+  wind.update(seconds);
+  grass.update(camera); // after the camera has moved, before the draw
+  renderer.render(scene, camera);
+});
+```
+
+- **`turfNode()` belongs to it.** Between near blades it is dark soil, farther out the meadow itself, with the
+  gusts running on over it. Without it the meadow ends in a ring. It is a colour that is lit already, so the
+  ground is a `MeshBasicNodeMaterial`.
+- **Every length counts in blade heights.** `bladeHeight: 1` is a meadow in metres; a lawn takes 0.12, maize 2.6, a
+  scene of 48 pixels to the metre 48, and `reach`, `density` and `bladeWidth` need no other number for it.
+- **One `Wind`** bends the blades, runs over them as waves of light and moves [the trees](#trees-masts-and-what-stands-near-them)
+  and [the lake](#water-water) beside them.
+
+### On hills, with a lane behind the walker
+
+A [`Terrain`](#a-ground-with-hills-terrain-and-terrainmesh) goes in as it is, `ground: terrain`. A path without grass, the
+shadows of the trees and a [`GroundTracks`](#tracks-in-the-ground-groundtracks) that parts the blades come in as nodes:
+
+```ts check
+import {GrassField, GroundShadowMap, GroundTracks, Terrain, TerrainMesh, Wind} from '@spearwolf/twopoint5d';
+import {color, float, mix, positionWorld, sin, smoothstep, vec3} from 'three/tsl';
+import {
+  Color,
+  ConeGeometry,
+  Fog,
+  Mesh,
+  MeshBasicMaterial,
+  MeshBasicNodeMaterial,
+  type Node,
+  PerspectiveCamera,
+  Scene,
+  Timer,
+  Vector3,
+  WebGPURenderer,
+} from 'three/webgpu';
+
+const renderer = new WebGPURenderer({canvas: document.querySelector('canvas')!, antialias: true});
+await renderer.init();
+const scene = new Scene();
+scene.background = new Color('#d8c9a4');
+scene.fog = new Fog('#d8c9a4', 60, 540);
+const camera = new PerspectiveCamera(50, 16 / 9, 0.1, 1500);
+const towardsSun = new Vector3(0.7, 0.5, 0.5);
+
+const heightAt = (x: number, z: number) => 7 * Math.sin(x / 41) * Math.cos(z / 33);
+const terrain = new Terrain({heightAt});
+// a path that winds along z: 0 on it, 1 beside it
+const beside = (xz: Node<'vec2'>) => smoothstep(1.2, 2.4, xz.x.sub(sin(xz.y.div(19)).mul(6)).abs());
+
+const shadows = new GroundShadowMap({nearHalf: 24, middleHalf: 120, farHalf: 500, endless: true, heightAt});
+shadows.setSun(towardsSun);
+const tracks = new GroundTracks({size: 80, prints: {lane: {life: 60, radius: 0.35, push: 0.5, crush: 1}}});
+const legs = tracks.press({radius: 0.5, push: 1, crush: 0.5});
+
+const wind = new Wind({strength: 0.35});
+const grass = new GrassField({
+  ground: terrain,
+  wind,
+  tracks,
+  bladeHeight: 0.8,
+  height: beside, // none on the path
+  color: (_xz, up) => mix(color('#7a6a35'), color('#c9ad62'), up),
+  ears: () => float(0.05),
+  shade: '#7d7a6c',
+  // the shadows on the land lie on the blades as well
+  sunAt: (xz) => shadows.shadeAtPoint(vec3(xz.x, terrain.heightNode(xz), xz.y)).oneMinus(),
+});
+grass.setSun(towardsSun);
+scene.add(grass);
+
+const soil = new MeshBasicNodeMaterial();
+soil.colorNode = mix(color('#8d7350'), grass.turfNode(positionWorld), beside(positionWorld.xz));
+const ground = new TerrainMesh(terrain, soil);
+scene.add(ground);
+
+const pine = new ConeGeometry(2, 9, 8).translate(0, 4.5, 0);
+const bark = new MeshBasicMaterial({color: '#4a4632'});
+for (let i = 0; i < 40; i++) {
+  const [x, z] = [(i % 2 ? 1 : -1) * (12 + ((i * 7) % 30)), i * 13 - 260];
+  const tree = new Mesh(pine, bark);
+  tree.position.set(x, heightAt(x, z), z);
+  scene.add(tree);
+  shadows.addMesh(tree);
+}
+
+const timer = new Timer();
+let z = 40;
+renderer.setAnimationLoop(() => {
+  timer.update();
+  const seconds = Math.min(timer.getDelta(), 0.1);
+  const way = 1.6 * seconds;
+  z = z < -200 ? 40 : z - way;
+  const x = 6 * Math.sin(z / 19) + 5; // a walker beside the path
+  tracks.leave('lane', {x, z, yaw: Math.PI, length: way});
+  legs.x = x;
+  legs.z = z;
+
+  terrain.follow(x, z);
+  terrain.budget.update(0);
+  terrain.update(renderer); // first the land, then what stands on it
+  camera.position.set(x + 2, terrain.height(x + 2, z + 7) + 3, z + 7);
+  camera.lookAt(x, terrain.height(x, z) + 1, z);
+  wind.update(seconds);
+  tracks.follow(x, z);
+  tracks.update(seconds, renderer);
+  shadows.update(camera, renderer);
+  ground.update(camera);
+  grass.update(camera);
+  renderer.render(scene, camera);
+});
+```
+
+- **Without a `Terrain`** the ground is any object with `height(x, z)` and `heightNode(xz)`, and `normalNode(xz)` if it
+  has one: the field works the normal out by itself without it. Both have to answer the same height, or patches are
+  taken for out of sight that are not. Level ground at another height is a number: `ground: 30` for a roof.
+- **`height`** is how high the grass grows at a place, from 0 to 1. The same function mixes the soil into the
+  ground, so the two never part. In a large world it is a layer: `terrain.layerNode('land', xz).r`.
+- **Tracks** lay the blades down and push them aside. The field takes them as they are; it needs no
+  `bendByTracks()`.
+
+### Withered, ripe, glowing: grass for other worlds
+
+The shape and the colour are a handful of options. Four that share nothing but the class:
+
+```ts check
+import {GrassField, Wind} from '@spearwolf/twopoint5d';
+import {color, float, mix, mx_noise_float, smoothstep, vec3} from 'three/tsl';
+import {Color, type Node} from 'three/webgpu';
+
+const wind = new Wind({strength: 0.5});
+/** A noise by place, 0 to 1, whose spots are about `size` units wide. */
+const noise = (xz: Node<'vec2'>, size: number) => mx_noise_float(vec3(xz.x.div(size), 0, xz.y.div(size))).mul(0.5).add(0.5);
+
+// front gardens nobody has mown for years: droopy, patchy, stiff in the wind
+export const suburb = () =>
+  new GrassField({
+    wind,
+    bladeHeight: 0.7,
+    density: 260,
+    lean: 0.8,
+    bend: [0.4, 1.2],
+    height: (xz) => smoothstep(0.25, 0.6, noise(xz, 7)),
+    color: (xz, up) => mix(color('#6d5527'), color('#c9a55c'), up.mul(0.7).add(noise(xz, 9).mul(0.4))),
+    sunColor: new Color(1.15, 0.95, 0.7),
+    shade: '#8a7a70',
+  });
+
+// ripe wheat: thin stalks that stand upright, most of them with a head
+export const wheat = () =>
+  new GrassField({
+    wind,
+    bladeHeight: 1.1,
+    bladeWidth: 0.012,
+    density: 500,
+    lean: 0.12,
+    bend: [0.4, 1.1],
+    color: (_xz, up) => mix(color('#7f6a2a'), color('#d9ab45'), up),
+    ears: () => float(0.7),
+    earColor: '#e9c46a',
+  });
+
+// reeds and maize, taller than whoever walks in them: few, broad leaves
+export const maize = () =>
+  new GrassField({
+    wind,
+    bladeHeight: 2.6,
+    bladeWidth: 0.034,
+    density: 90,
+    bend: [0.3, 0.9],
+    color: (_xz, up) => mix(color('#2f6b2c'), color('#7fa63c'), up),
+  });
+
+// a plain of light: no sun falls on it, the tips glow, and a gust runs over it as a brighter wave
+export const neon = () =>
+  new GrassField({
+    wind,
+    lean: 0.1,
+    density: 260,
+    light: (tone) => tone,
+    color: (xz, up) => {
+      const hue = mix(color('#ff2bd6'), color('#19f0ff'), smoothstep(0.35, 0.65, noise(xz, 40)));
+      return mix(color('#0b0630'), hue.mul(1.4), up.mul(up));
+    },
+  });
+```
+
+- **Tufts on a dune, a verge, moss between slabs** are a `height` that is 0 for most places. A blade of height 0
+  shows nothing but costs its vertices: for a bed or a roof garden set the `area` as well, and the field draws
+  only there.
+- **What glows.** A colour brighter than white is emission, which `createEmissiveBloom()` picks up from the grass
+  as from any sign. `turfNode()` hands it on as a colour alone.
+- **The functions run for every vertex** of every blade, and `color`, `height`, `ears`, `sunAt` once more for every
+  pixel of the ground. Two reads of a texture are nothing, four octaves of noise are felt on a small GPU: bake
+  them into a texture.
+- **Several kinds.** Two fields over one ground work; reeds and flowers between the blades are
+  [sprites](sprites.md#fields-standing-sprites-in-chunks-spritefield).
+
+### Light, dusk and haze
+
+`sunAt`, `light`, `finish`, `sunColor` and `shade` mean what they mean for [`Water`](#the-options-of-the-water), so
+one set of functions lights the meadow and the lake in it. The lights of the scene do not reach the grass.
+
+- **`setSun(towardsSun)`** turns the light with the day. Below the horizon the grass lies in the `shade`.
+- **`setLook({sunColor, shade, earColor, shine})`** changes the colours of the light while the field stands: a
+  dusk, a storm, a flash of lightning. Every frame if you like, it writes uniforms.
+- **`light(color, sunlit, position)`** replaces the formula of the light, for a palette or a cel shader. A lamp or
+  headlights go in here, by the distance of `position` to them.
+- **`finish(color, position)`** has the last word on the blades, for a haze of your own, and takes the place of the
+  fog of the scene. `turfNode()` comes without it: put the same function around the colour of the whole ground.
+- **`shine`** is how much a gust brightens what it bends. That the two go together is what makes a wind
+  visible from afar; 0 turns it off, 2 suits a night.
+
+### How much grass a machine can take
+
+`quality`, above 0 to 1, is the number of blades. The fewer they are, the wider each is, so the meadow stays
+closed: at 0.25 the blades near the camera are visibly broader, farther off the difference is hard to find. Set it once for the
+machine, or let it follow the frame time in small steps, which the blades follow by growing and shrinking:
+
+```ts check
+import type {GrassField} from '@spearwolf/twopoint5d';
+
+/** Call it once per frame with the milliseconds the last frames took on average. */
+export function adapt(grass: GrassField, milliseconds: number) {
+  if (milliseconds > 18) grass.quality = Math.max(0.15, grass.quality * 0.99);
+  else if (milliseconds < 13) grass.quality = Math.min(1, grass.quality * 1.003);
+}
+```
+
+GPU milliseconds a frame for the meadow of the first recipe with its ground, at 1920 × 1080 under WebGPU, the camera at
+eye level; from 20 units up they differ by less than a tenth on the small one:
+
+| | blades drawn | GeForce RTX 4070 Ti | Radeon 610M, a graphics unit inside a CPU |
+| --- | --- | --- | --- |
+| the ground alone | 0 | 0.4 | 2.1 |
+| `quality` 1 | 930 000 | 1.2 to 1.7 | 30 |
+| `quality` 0.5 | 470 000 | 0.7 to 0.8 | 18 |
+| `quality` 0.25 | 230 000 | 0.5 to 0.7 | 11.5 |
+
+The processor takes 0.2 to 0.4 ms for all of it. Under WebGL 2 the GeForce needs as long. The Radeon stands for a laptop
+without a graphics card: start there at 0.25. No phone was measured; take a lower `quality` and a look at the
+frame time on the device itself.
+
+- **Vertices are what it costs**, not pixels: the blades are opaque, without an alpha test, and hide what lies behind
+  them. At 1280 × 720 the Radeon still takes 22 ms at a `quality` of 1. The
+  `quality` is the control, it counts nearly in proportion.
+- **`reach`** cuts the far patches off, which are thin already: half of it saves a quarter of the blades and a tenth of
+  the time. Below about 150 blade heights the end of the blades shows as a change of texture.
+- **A long lens** brings far grass near, so the field thickens there and costs more: a scope of 8° draws a third
+  more blades.
+- **`bladeCount`** says how many blades the last `update()` handed over.
+- **Memory**: 16 bytes for each of some 190 000 blades that all patches share, 3 MB, laid out in about 10 ms as the
+  field is built. Nothing is uploaded while the camera moves.
+- **In the mirror** of a `Water` the field is drawn once more: `water.unmirrored(grass)` leaves it out.
+
+### The options of a grass field
+
+`new GrassField(options)`, all of them optional:
+
+| option | default | what it is, and when to touch it |
+| --- | --- | --- |
+| `bladeHeight` | 1 | the height of a full-grown blade in units. The one number that fits the field to the scale of the scene |
+| `bladeWidth` | 0.021 | the width of a blade near the camera, in blade heights: 0.012 for stalks, 0.034 for leaves |
+| `density` | 420 | the blades on a square of one blade height, at the feet of the camera. 100 to 300 for dry or tall growth |
+| `reach` | 300 | how far blades grow, in blade heights |
+| `lean` | 0.33 | how far a blade goes over by itself, in radians from root to tip: 0 a rod, 0.8 withered |
+| `bend` | `[0.85, 2]` | how far a gust bends it, in a breeze and in a storm, in the same radians; less for stiff stalks. No blade goes over farther than 1.75 |
+| `area` | none | a rectangle `{x, z, width, depth}` in units that the grass keeps to |
+| `ground` | 0 | a height for level ground, or an object with `height(x, z)`, `heightNode(xz)` and, if it has one, `normalNode(xz)` |
+| `height` | 1 | `(xz) => node`: how high the grass grows, 0 to 1 |
+| `color` | a green | `(xz, up) => node`: the colour before any light, `up` 0 at the root to 1 at the tip |
+| `ears` | none | `(xz) => node`: the share of the blades with a seed head, 0 to 1 |
+| `wind` | none | a `Wind`; without one the blades stand still |
+| `tracks` | none | a `GroundTracks` whose presses and prints lay the blades down |
+| `sunAt` | 1 | `(xz) => node`: how much of the sun reaches the ground, 0 to 1 |
+| `light` | the formula | `(color, sunlit, position) => node`: by default the colour times a mix of `shade` and `sunColor` |
+| `finish` | none | `(color, position) => node`: the last word on the blades, in place of the fog |
+| `sunColor` | `Color(1.16, 1.08, 0.86)` | the light of the sun; a `Color` may be brighter than white |
+| `shade` | `Color(0.38, 0.56, 0.72)` | the light that is left in the shade |
+| `earColor` | `'#fbf3cf'` | the colour of the seed heads |
+| `shine` | 1 | how much a gust brightens what it bends |
+
+`xz` is the x and z of the world; a node of it is read in the vertex stage of the blades and in the fragment stage of
+the ground.
+
+| call | |
+| --- | --- |
+| `update(camera)` | lays the patches out; once per frame after the camera has moved, and once more before the draw of a second view |
+| `turfNode(position)` | the lit colour of the ground, `positionWorld` as a rule |
+| `quality` | above 0 to 1, written at any time |
+| `bladeCount` | the blades of the last `update()` |
+| `setSun(towardsSun)` | a `Vector3` of any length; `(−0.4, 1, −0.3)` at first, as for shadows and water |
+| `setLook(look)` | `sunColor`, `shade`, `earColor` and `shine` anew; what is left out stays |
+| `dispose()` | releases the geometries, the material and a texture |
+
+The field stands in the world, wherever in the scene graph it hangs: a transform on it or on its parents moves
+nothing. `visible` and `layers` work as on any object.
+
+### What a grass field refuses
+
+With a message that names the call, and nothing built or changed then:
+
+- `new GrassField()`: a `bladeHeight`, `bladeWidth`, `density` or `reach` that is not above 0 or not finite, a `lean`,
+  `bend` or `shine` below 0, a side of the `area` that is not above 0, with a `RangeError`; so a `density` and `reach`
+  that would take more than a million blades to be kept, with their number.
+- A `ground` that is no number and has no `height()` and `heightNode()`, a function that is none or answers no node, a
+  `wind` or `tracks` that is none, a colour that is none, with a `TypeError`; a disposed `wind` or `tracks` with an
+  `Error`. The functions are called once for it, so a mistake throws here and not as a black material later.
+- `quality`: what is not above 0 up to 1, with a `RangeError`.
+- `update()`: a camera that is no `PerspectiveCamera`. `turfNode()`: what is no TSL node, and a disposed field.
+
+`dispose()` leaves the ground, the wind and the tracks to you. Take `turfNode()` out of the material of the ground, or
+dispose that along with it. Afterwards `update()` does nothing.
+
+### What a grass field does not do
+
+- **It holds no single blade.** None can be picked, cut or counted. A mown lane is a texture the `height` reads, a
+  trodden one a `GroundTracks`.
+- **It casts no shadow.** The dark feet of the blades and `turfNode()` stand in for it.
+- **Blades grow along y.** On a steep slope they stand upright, and walls and ceilings stay bare.
+- **A `quality` that jumps** exchanges the blades at once; one that follows in steps does not show.
+- **From straight above and far off** it is a green ground: there `turfNode()` does nearly all of it, and a texture would do
+  as well.
