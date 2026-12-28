@@ -15,6 +15,7 @@ guide:
   - open-world.md#a-meadow-in-the-wind
   - open-world.md#on-hills-with-a-lane-behind-the-walker
   - open-world.md#withered-ripe-glowing-grass-for-other-worlds
+  - open-world.md#a-roof-garden-and-a-plain-that-glows
   - open-world.md#light-dusk-and-haze
   - open-world.md#how-much-grass-a-machine-can-take
   - open-world.md#the-options-of-a-grass-field
@@ -34,7 +35,7 @@ combinesWith:
   - id: sprite-field
     why: "Flowers, reeds and thistles of a `SpriteField` stand between the blades of a `GrassField`, each a thing one can count and move, in the same wind."
   - id: bloom
-    why: "A blade of a `GrassField` whose colour is brighter than white glows under `createEmissiveBloom()`, as a sign does."
+    why: "A blade of a `GrassField` whose colour is brighter than white glows under `createEmissiveBloom()`, as a sign does, and `turfGlowNode()` carries the glow on over the ground."
 variants:
   - name: On hills
     description: "`ground` takes a `Terrain` or an object that answers its height to the code and to the shader."
@@ -43,7 +44,7 @@ variants:
   - name: Withered, ripe, glowing
     description: "`lean`, `bend`, `bladeWidth`, `ears` and a `color` that runs from root to tip make a dead lawn, wheat, reeds or a plain of light of it."
   - name: A bed or a roof garden
-    description: "`area` keeps the grass to a rectangle, and nothing is drawn beside it."
+    description: "`area` keeps the grass to a rectangle; nothing is drawn beside it, and `turfNode()` shows the ground of the page there."
   - name: For a slower machine
     description: "`quality` takes blades away and widens the rest, while the page runs."
 handRolled:
@@ -59,7 +60,8 @@ handRolled:
 
 `GrassField` grows a meadow of single blades around the camera, that bends in the wind and never ends. The
 blades thin out with the distance and widen as they do, without one that pops up, and `turfNode()` gives the
-ground their colour, so there is no rim to be found.
+ground their colour, so there is no rim to be found. It draws once `update(camera)` runs in every frame, after the
+camera has moved; its lengths count in blade heights, the `area` alone in units of the scene.
 
 ## Good for
 

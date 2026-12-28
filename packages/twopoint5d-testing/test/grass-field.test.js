@@ -2,9 +2,18 @@
 /** @import {InstancedBufferGeometry, Node, Object3D, WebGPURenderer} from 'three/webgpu' */
 import {Display, GrassField, GroundTracks, Wind} from '@spearwolf/twopoint5d';
 import {assert, expect} from 'chai';
-import {mul, positionLocal, positionWorld, sin, step, vec3} from 'three/tsl';
-import {Mesh, MeshBasicNodeMaterial, PerspectiveCamera, PlaneGeometry, RenderTarget, Scene, Vector3} from 'three/webgpu';
-import {disposeKept, keep, makeContainer, readsTopDown, renderToPixels, rgbAt} from './helpers/fixtures.js';
+import {mix, mul, positionLocal, positionWorld, sin, step, vec3} from 'three/tsl';
+import {
+  FloatType,
+  Mesh,
+  MeshBasicNodeMaterial,
+  PerspectiveCamera,
+  PlaneGeometry,
+  RenderTarget,
+  Scene,
+  Vector3,
+} from 'three/webgpu';
+import {disposeKept, keep, makeContainer, readsTopDown, renderToPixels, rgbAt, valueAt} from './helpers/fixtures.js';
 
 const SIZE = 256;
 
@@ -205,34 +214,141 @@ describe('grass field — blades on the ground, in the wind and under feet', fun
     expect(all).to.deep.equal(some);
   });
 
-  it('the ground carries the colour of the field on at the rim', async () => {
-    const wind = keep(new Wind({strength: 0.4}));
-    const area = {x: 0, z: -170, width: 60, depth: 50};
-    const grass = keep(new GrassField({wind, area}));
-    const camera = new PerspectiveCamera(16, 1, 1, 1000);
-    camera.position.set(0, 16, 0);
-    camera.lookAt(0, 0, -170);
+  /**
+   * The colour of a strip of land at the rim, 155 to 205 blade heights away, in the gusts and in the calm: that of the
+   * field and that of the ground alone.
+   *
+   * @param {GrassFieldOptions} options
+   */
+  async function rimOf(options) {
+    const height = options.bladeHeight ?? 1;
+    const wind = keep(new Wind({strength: 0.6, size: 70 * height, direction: [0.8, 0.6]}));
+    const area = {x: 0, z: -180 * height, width: 90 * height, depth: 50 * height};
+    const grass = keep(new GrassField({...options, wind, area}));
+    const camera = new PerspectiveCamera(24, 1, 1, 1000);
+    camera.position.set(0, 24 * height, 0);
+    camera.lookAt(0, 0, -180 * height);
     const material = keep(new MeshBasicNodeMaterial());
     material.colorNode = grass.turfNode(positionWorld);
     const ground = new Mesh(keep(new PlaneGeometry(2000, 2000).rotateX(-Math.PI / 2)), material);
-    const colourOf = async (/** @type {Object3D[]} */ objects) => {
-      const scene = new Scene();
-      scene.add(...objects);
-      grass.update(camera);
-      const pixels = await renderToPixels(renderer, scene, camera, target);
-      const sum = [0, 0, 0];
-      for (let y = SIZE / 2 - 12; y < SIZE / 2 + 12; y++) {
-        for (let x = 40; x < SIZE - 40; x++) rgbAt(pixels, SIZE, x, y).forEach((value, i) => (sum[i] = (sum[i] ?? 0) + value));
-      }
-      return sum.map((value) => value / (24 * (SIZE - 80)));
+    const float = keep(new RenderTarget(SIZE, SIZE, {type: FloatType}));
+    const scene = new Scene();
+    scene.add(ground, grass);
+    const read = async () => {
+      renderer.setRenderTarget(float);
+      renderer.render(scene, camera);
+      renderer.setRenderTarget(null);
+      return Float32Array.from(/** @type {Float32Array} */ (await renderer.readRenderTargetPixelsAsync(float, 0, 0, SIZE, SIZE)));
     };
-    const turf = await colourOf([ground]);
-    const field = await colourOf([ground, grass]);
-    expect(grass.bladeCount, 'the blades drawn').to.be.above(1000);
-    expect(field, 'the blades show').to.not.deep.equal(turf);
-    turf.forEach((value, i) => {
-      expect(field[i], `channel ${i} of the field against ${value} of the ground`).to.be.closeTo(value, 0.15 * value);
+    const sums = {gust: {field: [0, 0, 0], turf: [0, 0, 0], count: 0}, calm: {field: [0, 0, 0], turf: [0, 0, 0], count: 0}};
+    const ray = new Vector3();
+    while (sums.gust.count < 2000 || sums.calm.count < 2000) {
+      wind.update(2.3 * height);
+      grass.update(camera);
+      expect(grass.bladeCount, 'the blades drawn').to.be.above(1000);
+      const field = await read();
+      grass.visible = false;
+      const turf = await read();
+      grass.visible = true;
+      for (let row = 0; row < SIZE; row++) {
+        for (let x = 0; x < SIZE; x++) {
+          ray
+            .set(((x + 0.5) / SIZE) * 2 - 1, 1 - ((row + 0.5) / SIZE) * 2, 0.5)
+            .unproject(camera)
+            .sub(camera.position);
+          const way = -camera.position.y / ray.y;
+          const [wx, wz] = [ray.x * way, ray.z * way];
+          // a blade shows before the ground some way behind it: the gusts are far wider than that, and the edge is left out
+          if (Math.abs(wx) > 38 * height || wz > -160 * height || wz < -195 * height) continue;
+          const gust = wind.gustAt(wx, wz);
+          const sum = gust > 0.8 ? sums.gust : gust < 0.05 ? sums.calm : undefined;
+          if (sum === undefined) continue;
+          sum.count++;
+          const i = ((topDown ? row : SIZE - 1 - row) * SIZE + x) * 4;
+          for (let k = 0; k < 3; k++) {
+            sum.field[k] = Number(sum.field[k]) + Number(field[i + k]);
+            sum.turf[k] = Number(sum.turf[k]) + Number(turf[i + k]);
+          }
+        }
+      }
+    }
+    return sums;
+  }
+
+  /** @type {[string, GrassFieldOptions][]} */
+  const looks = [
+    ['a meadow', {}],
+    ['a lawn', {bladeHeight: 0.12}],
+    [
+      'wheat',
+      {
+        bladeWidth: 0.012,
+        density: 500,
+        lean: 0.12,
+        bend: [0.4, 1.1],
+        color: (_xz, up) => mix(vec3(0.21, 0.14, 0.02), vec3(0.69, 0.41, 0.06), up),
+        ears: () => vec3(0.7).x,
+        earColor: '#e9c46a',
+      },
+    ],
+    ['a plain that glows', {lean: 0.1, density: 260, light: unlit, color: (_xz, up) => vec3(0.02, 1.2, 1.4).mul(up.mul(up))}],
+  ];
+  for (const [name, options] of looks) {
+    it(`the ground carries the colour of ${name} on at the rim, in the gusts as in the calm`, async () => {
+      const {gust, calm} = await rimOf(options);
+      for (const [weather, {field, turf, count}] of Object.entries({gust, calm})) {
+        for (let k = 0; k < 3; k++) {
+          const [blades, ground] = [Number(field[k]) / count, Number(turf[k]) / count];
+          if (ground < 0.02) continue;
+          expect(blades / ground, `channel ${k} in the ${weather}: ${blades} against ${ground}`).to.be.closeTo(1, 0.08);
+        }
+      }
+      const [windy, still] = [Number(gust.turf[1]) / gust.count, Number(calm.turf[1]) / calm.count];
+      expect(windy / still, 'the gust shows').to.be.above(1.1);
     });
+  }
+
+  it('shows no sparks at the rim under multisampling, where the blades are thinner than a pixel', async () => {
+    const samples = keep(new RenderTarget(SIZE, SIZE, {samples: 4}));
+    const grass = keep(new GrassField({bladeHeight: 0.12, area: {x: 0, z: -29, width: 8, depth: 16}}));
+    const material = keep(new MeshBasicNodeMaterial());
+    material.colorNode = grass.turfNode(positionWorld);
+    const ground = new Mesh(keep(new PlaneGeometry(200, 200).rotateX(-Math.PI / 2)), material);
+    const camera = new PerspectiveCamera(14, 1, 0.1, 500);
+    camera.position.set(0, 5, 0);
+    camera.lookAt(0, 0, -29);
+    const scene = new Scene();
+    scene.add(ground, grass);
+    grass.update(camera);
+    const plain = await renderToPixels(renderer, scene, camera, target);
+    const smooth = await renderToPixels(renderer, scene, camera, samples);
+    const brightest = (/** @type {Uint8Array} */ pixels) => {
+      let most = 0;
+      for (let i = 0; i < pixels.length; i += 4) most = Math.max(most, valueAt(pixels, i) + valueAt(pixels, i + 1));
+      return most;
+    };
+    expect(grass.bladeCount, 'the blades drawn').to.be.above(1000);
+    expect(brightest(smooth)).to.be.at.most(brightest(plain) * 1.1);
+  });
+
+  it('the turf ends with the area where it is told what lies beside, and hands its glow on apart', async () => {
+    const across = 12;
+    const grass = makeField({density: 1, area: {x: 0, z: 0, width: 6, depth: 6}, color: () => vec3(8, 8, 8), reach: 600});
+    const camera = lookAt([0, 0, 0], [0, 1, 0], across, 400);
+    grass.visible = false;
+    /** @param {Node<'vec3'>} color */
+    const groundOf = async (color) => {
+      const material = keep(new MeshBasicNodeMaterial());
+      material.colorNode = color;
+      const ground = new Mesh(keep(new PlaneGeometry(200, 200).rotateX(-Math.PI / 2)), material);
+      return draw(grass, camera, across, [ground]);
+    };
+    const painted = await groundOf(grass.turfNode(positionWorld, vec3(0.2, 0.2, 0.2)));
+    expect(painted.mean(0, 0, 3), 'the grass').to.equal(255);
+    expect(painted.mean(4.5, 0, 1), 'what lies beside').to.be.closeTo(51, 1);
+    const glow = await groundOf(grass.turfGlowNode(positionWorld).mul(0.1));
+    expect(glow.mean(0, 0, 3), 'the glow of the grass').to.be.within(30, 90);
+    expect(glow.mean(4.5, 0, 1), 'beside it').to.equal(0);
   });
 
   it('parts around a press and lies flat under it', async () => {

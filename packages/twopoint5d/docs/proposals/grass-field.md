@@ -30,6 +30,16 @@ behind it. Deviations of the build from the first draft of this spec, which the 
 - **The thinnest blade is a pixel wide**, by the size of the picture and not by a number for 1080 lines.
 - **Blades right before the eye** shrink by their distance to the lens, not to their root, so nobody who looks down stands
   in a bald ring, and maize closes around the camera.
+- **Blade and ground become one before the rim.** Between a fifth and three fifths of the `reach` the colour of a blade turns into
+  the very formula of `turfNode()`, seed heads, gusts and the light against the sun included. Two formulas tuned to each
+  other held in the calm and jumped in a gust.
+- **The colour is interpolated within the blade** (`centroid`). Under multisampling a pixel is shaded whose middle lies
+  beside a blade thinner than it, and the colour ran on beyond root and tip into white sparks at the rim. three's
+  `varyingProperty()` has no setter for it, so the module has a node of its own.
+- **`turfNode()` takes a second colour, `bare`**, for where the `height` is 0 and beside the `area`, and **`turfGlowNode()`**
+  hands over what of the turf is brighter than white, or the halo of a glowing plain ended with its blades.
+- **A seed head has joints of its own**, a thin stalk, a short wide head and two rows of grains drawn in the fragment
+  stage: wheat out of pale blades was yellow grass.
 - **What is trodden lies**: the crush lays a blade over and presses it flat instead of shortening it to a stub.
 - **`src/wind/` is read by two internals as well**: the angle of the sway, so that blades and trees swing at one pace, and
   the bytes of its noise, for the tufts.
@@ -141,7 +151,8 @@ grass.quality = slow ? 0.4 : 1;
     functions lights both; `earColor` and `shine` beside them.
 - **`update(camera)`** lays the patches out.
 - **`quality`**, 0 (excluded) to 1.
-- **`turfNode(position)`**: the lit colour of the ground under and behind the grass.
+- **`turfNode(position, bare?)`**: the lit colour of the ground under and behind the grass, `bare` where none grows;
+  **`turfGlowNode(position)`**: the part of it brighter than white.
 - **`bladeCount`**: the blades handed to the GPU in the last `update()`.
 - **`setSun(towardsSun)`**, **`setLook(look)`** for `sunColor`, `shade`, `earColor` and `shine`, **`dispose()`**. The ground, the wind and the tracks stay the caller's.
 
@@ -154,7 +165,7 @@ grass.quality = slow ? 0.4 : 1;
   range to spare, against the frustum, and counts the blades by the nearest place of that box. A patch where `height` is 0 everywhere cannot be told on the CPU; its blades shrink to
   nothing in the vertex stage and cost their vertices.
 - **Per vertex.** Place, bend and colour are worked out in the vertex stage; the fragment stage writes the colour
-  it is handed. There is no alpha test, so the depth test takes its full use.
+  it is handed, and draws the grains of a seed head. There is no alpha test, so the depth test takes its full use.
 - **The gust twice.** One read of `wind.gustNode()` bends a blade and brightens it. That the two go together is what
   makes the wind visible.
 - **Before the eye.** Blades right in front of the camera shrink away, or one blade would hide the picture.
@@ -205,9 +216,9 @@ Measured in GPU milliseconds a frame, the default field with its ground at 1920 
 | | blades | GeForce RTX 4070 Ti, WebGPU | the same, WebGL 2 | Radeon 610M, WebGPU |
 | --- | --- | --- | --- | --- |
 | the ground alone | 0 | 0.4 | 0.1 | 2.1 |
-| `quality` 1 | 930 000 | 1.2 to 1.7 | 1.1 | 30 |
-| `quality` 0.5 | 470 000 | 0.7 to 0.8 | 0.7 | 18 |
-| `quality` 0.25 | 230 000 | 0.5 to 0.7 | 0.5 | 11.5 |
+| `quality` 1 | 930 000 | 1.2 to 1.8 | 1.1 | 31 |
+| `quality` 0.5 | 470 000 | 0.7 to 1.1 | 0.7 | 18 |
+| `quality` 0.25 | 230 000 | 0.5 to 0.8 | 0.5 | 11.5 |
 
 Open: a phone, and the Radeon under WebGL 2, where its driver answers no times.
 

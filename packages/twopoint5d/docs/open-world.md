@@ -2260,7 +2260,8 @@ const grass = new GrassField({
   bladeHeight: 0.8,
   height: beside, // none on the path
   color: (_xz, up) => mix(color('#7a6a35'), color('#c9ad62'), up),
-  ears: () => float(0.05),
+  ears: () => float(0.02),
+  earColor: '#d9c489',
   shade: '#7d7a6c',
   // the shadows on the land lie on the blades as well
   sunAt: (xz) => shadows.shadeAtPoint(vec3(xz.x, terrain.heightNode(xz), xz.y)).oneMinus(),
@@ -2269,7 +2270,7 @@ grass.setSun(towardsSun);
 scene.add(grass);
 
 const soil = new MeshBasicNodeMaterial();
-soil.colorNode = mix(color('#8d7350'), grass.turfNode(positionWorld), beside(positionWorld.xz));
+soil.colorNode = grass.turfNode(positionWorld, color('#8d7350')); // the second colour shows where no grass grows
 const ground = new TerrainMesh(terrain, soil);
 scene.add(ground);
 
@@ -2313,8 +2314,8 @@ renderer.setAnimationLoop(() => {
 - **Without a `Terrain`** the ground is any object with `height(x, z)` and `heightNode(xz)`, and `normalNode(xz)` if it
   has one: the field works the normal out by itself without it. Both have to answer the same height, or patches are
   taken for out of sight that are not. Level ground at another height is a number: `ground: 30` for a roof.
-- **`height`** is how high the grass grows at a place, from 0 to 1. The same function mixes the soil into the
-  ground, so the two never part. In a large world it is a layer: `terrain.layerNode('land', xz).r`.
+- **`height`** is how high the grass grows at a place, from 0 to 1. `turfNode(position, bare)` goes by it as well and shows
+  `bare` where it answers 0, so blades and ground never part. `bare` is a lit colour, like the turf. In a large world it is a layer: `terrain.layerNode('land', xz).r`.
 - **Tracks** lay the blades down and push them aside. The field takes them as they are; it needs no
   `bendByTracks()`.
 
@@ -2384,16 +2385,58 @@ export const neon = () =>
   });
 ```
 
+- **Wheat, rye, reeds** are `ears`: a thin stalk with a head of grains on top. The share of the blades that carry one is
+  seen from afar as well, in the colour of the ground.
 - **Tufts on a dune, a verge, moss between slabs** are a `height` that is 0 for most places. A blade of height 0
-  shows nothing but costs its vertices: for a bed or a roof garden set the `area` as well, and the field draws
-  only there.
-- **What glows.** A colour brighter than white is emission, which `createEmissiveBloom()` picks up from the grass
-  as from any sign. `turfNode()` hands it on as a colour alone.
+  shows nothing but costs its vertices: for a bed or a roof garden take the `area`.
 - **The functions run for every vertex** of every blade, and `color`, `height`, `ears`, `sunAt` once more for every
   pixel of the ground. Two reads of a texture are nothing, four octaves of noise are felt on a small GPU: bake
   them into a texture.
 - **Several kinds.** Two fields over one ground work; reeds and flowers between the blades are
   [sprites](sprites.md#fields-standing-sprites-in-chunks-spritefield).
+
+### A roof garden and a plain that glows
+
+`area` keeps the blades to a rectangle, in units and not in blade heights, and draws nothing beside it. The ground is told
+with `bare` what it shows there; without it `turfNode()` answers grass everywhere, and the mask is yours to write:
+
+```ts check
+import {GrassField, type Wind} from '@spearwolf/twopoint5d';
+import {color, positionWorld} from 'three/tsl';
+import {Mesh, MeshBasicNodeMaterial, PlaneGeometry, type Scene} from 'three/webgpu';
+
+declare const scene: Scene;
+declare const wind: Wind;
+
+const ROOF = 30; // the roof lies 30 units up
+export const garden = new GrassField({wind, bladeHeight: 0.4, ground: ROOF, area: {x: 4, z: -2, width: 12, depth: 5}});
+scene.add(garden);
+
+const slabs = new MeshBasicNodeMaterial();
+slabs.colorNode = garden.turfNode(positionWorld, color('#8d8f94')); // grass in the bed, concrete around it
+const roof = new Mesh(new PlaneGeometry(40, 24).rotateX(-Math.PI / 2), slabs);
+roof.position.y = ROOF;
+scene.add(roof);
+```
+
+A colour brighter than white is emission, which
+[`createEmissiveBloom()`](sprites.md#glow-that-is-its-own-output-emissive-and-createemissivebloom) picks up from the
+blades as from any sign. For the ground to glow on beyond the last blade it hands its share over apart, in
+`turfGlowNode()`; without that the halo ends with the grass:
+
+```ts check
+import type {GrassField} from '@spearwolf/twopoint5d';
+import {positionWorld} from 'three/tsl';
+import {MeshBasicNodeMaterial, type Node} from 'three/webgpu';
+
+declare const neon: GrassField; // the plain of light above
+
+// three reads the emissiveNode of every node material; @types/three declares it on the lit ones only
+export const soil = new MeshBasicNodeMaterial() as MeshBasicNodeMaterial & {emissiveNode: Node | null};
+const glow = neon.turfGlowNode(positionWorld);
+soil.colorNode = neon.turfNode(positionWorld).sub(glow); // taken off here, or it would count twice
+soil.emissiveNode = glow;
+```
 
 ### Light, dusk and haze
 
@@ -2432,11 +2475,11 @@ eye level; from 20 units up they differ by less than a tenth on the small one:
 | | blades drawn | GeForce RTX 4070 Ti | Radeon 610M, a graphics unit inside a CPU |
 | --- | --- | --- | --- |
 | the ground alone | 0 | 0.4 | 2.1 |
-| `quality` 1 | 930 000 | 1.2 to 1.7 | 30 |
-| `quality` 0.5 | 470 000 | 0.7 to 0.8 | 18 |
-| `quality` 0.25 | 230 000 | 0.5 to 0.7 | 11.5 |
+| `quality` 1 | 930 000 | 1.2 to 1.8 | 31 |
+| `quality` 0.5 | 470 000 | 0.7 to 1.1 | 18 |
+| `quality` 0.25 | 230 000 | 0.5 to 0.8 | 11.5 |
 
-The processor takes 0.2 to 0.4 ms for all of it. Under WebGL 2 the GeForce needs as long. The Radeon stands for a laptop
+The processor takes 0.2 to 0.5 ms for all of it. Under WebGL 2 the GeForce needs as long. The Radeon stands for a laptop
 without a graphics card: start there at 0.25. No phone was measured; take a lower `quality` and a look at the
 frame time on the device itself.
 
@@ -2444,7 +2487,9 @@ frame time on the device itself.
   them. At 1280 × 720 the Radeon still takes 22 ms at a `quality` of 1. The
   `quality` is the control, it counts nearly in proportion.
 - **`reach`** cuts the far patches off, which are thin already: half of it saves a quarter of the blades and a tenth of
-  the time. Below about 150 blade heights the end of the blades shows as a change of texture.
+  the time. The blades take on the colour of
+  the ground between a fifth and three fifths of the `reach`, so below about 150 blade heights those not far from the camera
+  already look flat.
 - **A long lens** brings far grass near, so the field thickens there and costs more: a scope of 8° draws a third
   more blades.
 - **`bladeCount`** says how many blades the last `update()` handed over.
@@ -2464,7 +2509,7 @@ frame time on the device itself.
 | `reach` | 300 | how far blades grow, in blade heights |
 | `lean` | 0.33 | how far a blade goes over by itself, in radians from root to tip: 0 a rod, 0.8 withered |
 | `bend` | `[0.85, 2]` | how far a gust bends it, in a breeze and in a storm, in the same radians; less for stiff stalks. No blade goes over farther than 1.75 |
-| `area` | none | a rectangle `{x, z, width, depth}` in units that the grass keeps to |
+| `area` | none | a rectangle `{x, z, width, depth}` that the grass keeps to, in units, the one length here that is not in blade heights; the turf keeps to it with `bare` |
 | `ground` | 0 | a height for level ground, or an object with `height(x, z)`, `heightNode(xz)` and, if it has one, `normalNode(xz)` |
 | `height` | 1 | `(xz) => node`: how high the grass grows, 0 to 1 |
 | `color` | a green | `(xz, up) => node`: the colour before any light, `up` 0 at the root to 1 at the tip |
@@ -2485,7 +2530,8 @@ the ground.
 | call | |
 | --- | --- |
 | `update(camera)` | lays the patches out; once per frame after the camera has moved, and once more before the draw of a second view |
-| `turfNode(position)` | the lit colour of the ground, `positionWorld` as a rule |
+| `turfNode(position, bare)` | the lit colour of the ground, `positionWorld` as a rule; `bare`, a lit colour, shows where the `height` is 0 and beside the `area` |
+| `turfGlowNode(position)` | the part of it brighter than white, for the `emissiveNode` of the ground |
 | `quality` | above 0 to 1, written at any time |
 | `bladeCount` | the blades of the last `update()` |
 | `setSun(towardsSun)` | a `Vector3` of any length; `(−0.4, 1, −0.3)` at first, as for shadows and water |
@@ -2506,9 +2552,10 @@ With a message that names the call, and nothing built or changed then:
   `wind` or `tracks` that is none, a colour that is none, with a `TypeError`; a disposed `wind` or `tracks` with an
   `Error`. The functions are called once for it, so a mistake throws here and not as a black material later.
 - `quality`: what is not above 0 up to 1, with a `RangeError`.
-- `update()`: a camera that is no `PerspectiveCamera`. `turfNode()`: what is no TSL node, and a disposed field.
+- `update()`: a camera that is no `PerspectiveCamera`. `turfNode()` and `turfGlowNode()`:
+  what is no TSL node, and a disposed field.
 
-`dispose()` leaves the ground, the wind and the tracks to you. Take `turfNode()` out of the material of the ground, or
+`dispose()` leaves the ground, the wind and the tracks to you. Take the turf out of the material of the ground, or
 dispose that along with it. Afterwards `update()` does nothing.
 
 ### What a grass field does not do

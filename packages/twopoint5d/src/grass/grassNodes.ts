@@ -8,26 +8,36 @@ import {
   dot,
   Fn,
   float,
+  fwidth,
   length,
   max,
-  min,
   mix,
   modelWorldMatrix,
+  nodeObject,
   normalize,
   positionGeometry,
   pow,
-  screenSize,
   select,
   smoothstep,
   sqrt,
   step,
   texture,
   uniform,
-  varyingProperty,
   vec2,
   vec3,
+  vec4,
+  viewportSize,
 } from 'three/tsl';
-import {Color, type DataTexture, Vector3, type Vector4} from 'three/webgpu';
+import {
+  Color,
+  type DataTexture,
+  InterpolationSamplingMode,
+  InterpolationSamplingType,
+  type NodeBuilder,
+  PropertyNode,
+  Vector3,
+  type Vector4,
+} from 'three/webgpu';
 import type {GroundTracks} from '../ground-tracks/GroundTracks.js';
 import {cellHash} from '../sprites/features/valueNoise.js';
 import type {WindRange} from '../sprites/features/windAt.js';
@@ -37,6 +47,21 @@ import {CELL, FALL, POWER} from './grassRings.js';
 /** The types of three's nodes are lost at every swizzle; the graph below names its nodes plainly. */
 // biome-ignore lint/suspicious/noExplicitAny: see above
 export type N = any;
+
+/**
+ * three's `varyingProperty()`, read within the triangle. Under multisampling a pixel is shaded whose middle lies beside the
+ * blade that covers a corner of it; read at the middle, the colour would run on beyond root and tip, into sparks as bright
+ * as can be where the blades are flat.
+ */
+class CentroidVarying extends PropertyNode<'vec3'> {
+  override generate(builder: NodeBuilder): string {
+    const {PERSPECTIVE} = InterpolationSamplingType;
+    const from = builder as N;
+    const varying = from.getVaryingFromNode(this, this.name, 'vec3', PERSPECTIVE, InterpolationSamplingMode.CENTROID);
+    varying.needsInterpolation = true;
+    return from.getPropertyName(varying);
+  }
+}
 
 /** What the graph of a field reads and `GrassField` writes. */
 export const grassUniforms = () => ({
@@ -119,6 +144,36 @@ const throughAt = ({uniforms}: GrassGraph, view: N): N => {
   return pow(max(dot(view, sun), 0), 5).mul(smoothstep(0, 0.1, sun.y));
 };
 
+/** How flat a glance falls on the ground, 0 from above to 1: then the blades show their tips, from above their feet as well. */
+const flatAt = (view: N, normal: N): N => smoothstep(0.22, 0, dot(view, normal).abs());
+
+/**
+ * The meadow as one surface, seen from so far that no blade stands out: what the colour of a blade comes to at the end of
+ * the reach, and that of the ground beyond it. So the two meet in every gust, light and colour.
+ */
+const asOne = (flat: N) => ({
+  /** The height on the blades whose colour is seen. */
+  up: mix(0.56, 0.74, flat) as N,
+  /** How bright they are against a flat ground of their colour. */
+  gain: mix(0.98, 1.12, flat) as N,
+  /** What of the light of a gust and of a low sun is seen. */
+  shine: 0.24,
+  through: 0.25,
+});
+
+/** The share of the picture the seed heads cover from far: they stand above the rest, so at a flat glance a few are all one sees. */
+const headsSeen = (ears: N, flat: N): N => mix(ears.mul(0.4), ears.oneMinus().pow(2).oneMinus().mul(0.8), flat);
+
+/** The grains of a seed head, in two rows that lean to its tip: how bright they are. Where they are finer than a pixel their mean is left. */
+const grainsAt = (onHead: N): N => {
+  const rows: N = onHead.y.mul(60).toVar();
+  const aside: N = onHead.x.abs().toVar();
+  const grain = mix(0.62, 1.12, smoothstep(0, 0.55, rows.sub(aside.mul(0.9)).fract())).mul(
+    mix(0.78, 1, smoothstep(0.02, 0.2, aside)),
+  );
+  return mix(1, mix(0.95, grain, smoothstep(0.55, 0.2, fwidth(rows))), smoothstep(0.4, 0.8, onHead.z));
+};
+
 /** Where a vertex of a blade goes, in the space of its patch, and the colour it has there, in the varying `tone`. */
 export function grassBlade(graph: GrassGraph): {position: N; tone: N} {
   const {uniforms, bladeHeight: H, wind, tracks} = graph;
@@ -126,7 +181,10 @@ export function grassBlade(graph: GrassGraph): {position: N; tone: N} {
   const place: N = attribute('bladePlace', 'vec3');
   const look: N = attribute('bladeLook', 'vec4');
   const across: N = positionGeometry.x;
-  const tone: N = varyingProperty('vec3', 'grassTone');
+  const head: N = attribute('bladeHead', 'vec3');
+  const tone: N = nodeObject(new CentroidVarying('vec3', 'grassTone', true));
+  // across the blade, up it, and whether it is head
+  const onHead: N = nodeObject(new CentroidVarying('vec3', 'grassHead', true));
 
   const position: N = Fn(() => {
     const origin: N = (modelWorldMatrix as N)[3].xyz;
@@ -164,14 +222,11 @@ export function grassBlade(graph: GrassGraph): {position: N; tone: N} {
     // the thinning: a blade shrinks into the ground before the thickness has come down to its rank
     const thick: N = thickAt(graph, away).toVar();
     const stands: N = smoothstep(0, 0.2, float(1).sub(place.z.div(thick)));
-    const full: N = clamp(graph.height?.(root) ?? 1, 0, 1).toVar();
-    if (graph.area !== undefined) {
-      const area = uniform(graph.area) as N;
-      full.mulAssign(select(root.greaterThanEqual(area.xy).all().and(root.lessThanEqual(area.zw).all()), 1, 0));
-    }
+    const full: N = fullAt(graph, root).toVar();
     const tufts: N = tuftsAt(graph, root, (uv) => (texture(graph.noise, uv) as N).level(0)).toVar();
-    const eared: N = graph.ears === undefined ? float(0) : (step(look.x, (graph.ears(root) as N).sub(1 / 512)) as N).toVar();
-    const t: N = mix(positionGeometry.y, positionGeometry.z, eared).toVar();
+    const ears: N = clamp(graph.ears?.(root) ?? 0, 0, 1).toVar();
+    const eared: N = graph.ears === undefined ? float(0) : (step(look.x, ears.sub(1 / 512)) as N).toVar();
+    const t: N = mix(positionGeometry.y, head.x, eared).toVar();
     const tread: N = tracks?.at(root).toVar();
     const crush: N = tread === undefined ? float(0) : tread.z;
     const upright: N = full
@@ -216,9 +271,9 @@ export function grassBlade(graph: GrassGraph): {position: N; tone: N} {
       bend.addAssign((wind.directionNode as N).mul(push));
     }
     if (tread !== undefined) bend.addAssign(tread.xy.mul(1.75));
-    const far: N = length(bend).toVar();
-    const angle: N = clamp(far, 0.02, 1.75).toVar();
-    const lean: N = bend.div(max(far, 0.001)).toVar();
+    const over: N = length(bend).toVar();
+    const angle: N = clamp(over, 0.02, 1.75).toVar();
+    const lean: N = bend.div(max(over, 0.001)).toVar();
 
     // an arc of the length of the blade: the farther it goes over the lower its tip, and it never stretches
     const turn: N = angle.mul(t).toVar();
@@ -236,12 +291,11 @@ export function grassBlade(graph: GrassGraph): {position: N; tone: N} {
     const own: N = vec2(phase.mul(1.7).cos(), phase.mul(1.7).sin()).toVar();
     const side: N = normalize(mix(own.mul(select((dot(own, facing) as N).lessThan(0), -1, 1)), facing, 0.62) as N).toVar();
     // the fewer the wider, and never thinner than a pixel, which would flicker
-    const pixel = away.mul(H).div((cameraProjectionMatrix as N)[1].y.abs().mul((screenSize as N).y));
+    const pixel = away.mul(H).div((cameraProjectionMatrix as N)[1].y.abs().mul((viewportSize as N).y));
     const wide = max(thick.pow(-0.42).mul((graph.bladeWidth * H) / 2), pixel.mul(1.35)).mul(mix(0.75, 1.25, look.w));
     const leaf = float(1).sub(t.pow(1.8));
-    const ear = mix(0.2, 0.62, smoothstep(0.62, 0.76, t)).mul(smoothstep(1, 0.86, t));
     const half: N = wide
-      .mul(mix(leaf, ear, eared))
+      .mul(mix(leaf, head.y, eared))
       .mul(stands)
       .mul(smoothstep(0, 0.2, full))
       .mul(across);
@@ -257,100 +311,98 @@ export function grassBlade(graph: GrassGraph): {position: N; tone: N} {
     ).toVar();
     const at: N = from.add(origin).toVar();
 
-    // the colour, worked out here as well: a blade is too thin to need more
+    // the colour, worked out here as well: a blade is too thin to need more. Towards the end of the reach it becomes that
+    // of the ground beyond
     const light = lightOf(graph, at);
-    const normal = normalAt(graph, root, ground);
+    const normal: N = vec3(normalAt(graph, root, ground)).toVar();
+    const view: N = normalize(at.sub(cameraPosition)).toVar();
+    const flat: N = flatAt(normalize(eye.negate()), normal).toVar();
+    const far: N = smoothstep(graph.reach * 0.2, graph.reach * 0.6, away).toVar();
+    const one = asOne(flat);
     const flank = cross(vec3(side.x, 0, side.y), vec3(lean.x.mul(turn.sin()), turn.cos(), lean.y.mul(turn.sin())));
-    const rounded = normalize(mix(normal, normalize(flank).mul(select(flank.y.lessThan(0), -1, 1)), 0.22));
+    const rounded = normalize(mix(normal, normalize(flank).mul(select(flank.y.lessThan(0), -1, 1)), far.oneMinus().mul(0.22)));
     const sunlit: N = float(graph.sunAt?.(root) ?? 1).toVar();
     const lit: N = sunlit.mul(facingSun(graph, rounded)).toVar();
-    const albedo: N = vec3(graph.color(root, t))
+    const albedo: N = vec3(graph.color(root, mix(t, one.up, far)))
       .mul(mix(0.76, 1.24, tufts.x))
-      .mul(mix(0.85, 1.15, look.z))
       .toVar();
+    if (graph.ears !== undefined) {
+      const isHead: N = head.z.mul(eared).toVar();
+      const ripe = u.earColor.mul(mix(mix(0.6, 1.05, smoothstep(0.8, 0.95, t)), mix(0.8, 1, flat), far));
+      albedo.assign(mix(albedo, ripe, mix(isHead, headsSeen(ears, flat), far)));
+      onHead.assign(vec3(across, t, isHead.mul(far.oneMinus())));
+    }
+    albedo.mulAssign(mix(0.85, 1.15, look.z));
     const pale: N = paleOf(albedo).toVar();
     // far off the feet are hidden behind the next blades
-    const rise = smoothstep(0.08, 1, t.add(smoothstep(20, 150, away).mul(0.45)));
-    tone.assign(mix(light(albedo.mul(FOOT), lit.mul(0.6)), light(albedo, lit).mul(1.1), rise));
+    const rise = mix(smoothstep(0.08, 1, t.add(smoothstep(20, 150, away).mul(0.45))), 1, far);
+    tone.assign(mix(light(albedo.mul(FOOT), lit.mul(0.6)), light(albedo, lit).mul(mix(1.1, one.gain, far)), rise));
     if (wind !== undefined) {
-      tone.addAssign(light(pale, inGust(lit)).mul(gust.mul(t.mul(t)).mul(u.shine).mul(0.8)));
+      tone.addAssign(light(pale, inGust(lit)).mul(gust.mul(u.shine).mul(mix(t.mul(t).mul(0.8), one.shine, far))));
     }
     // against the sun the tips glow through
-    const view = normalize(at.sub(cameraPosition));
-    tone.addAssign(light(pale, sunlit).mul(throughAt(graph, view)).mul(sunlit).mul(t.mul(0.5)));
-    if (graph.ears !== undefined) {
-      const head = u.earColor.mul(mix(0.55, 1.1, smoothstep(0.6, 0.95, t)).mul(mix(0.8, 1.1, look.z)));
-      tone.assign(mix(tone, light(head, lit), smoothstep(0.55, 0.72, t).mul(eared).mul(0.9)));
-    }
+    tone.addAssign(
+      light(pale, sunlit)
+        .mul(throughAt(graph, view))
+        .mul(sunlit)
+        .mul(mix(t.mul(0.5), one.through, far)),
+    );
     // trodden grass lies in its own shade
     tone.mulAssign(float(1).sub(crush.mul(0.25)));
     if (graph.finish !== undefined) tone.assign(graph.finish(tone, at));
     return from;
   })();
-  return {position, tone};
+  return {position, tone: graph.ears === undefined ? tone : tone.mul(grainsAt(onHead))};
 }
 
-/** The colour of the ground under the grass and beyond the last blade. */
-export function turfColor(graph: GrassGraph, position: N): N {
+/** How much grass stands at a place, 0 to 1: the page's `height`, and nothing beyond the area. */
+const fullAt = ({height, area}: GrassGraph, xz: N): N => {
+  const full: N = clamp(height?.(xz) ?? 1, 0, 1);
+  if (area === undefined) return full;
+  const {xy: least, zw: most} = uniform(area) as N;
+  return select(xz.greaterThanEqual(least).all().and(xz.lessThanEqual(most).all()), full, 0);
+};
+
+/** The colour of the ground under the grass and beyond the last blade, and in w how much of the ground is grass. */
+function turfAt(graph: GrassGraph, at: N): N {
   const {uniforms, wind} = graph;
   const u = uniforms as N;
-  return Fn(() => {
-    const at: N = vec3(position).toVar();
-    const xz: N = at.xz;
-    const away: N = distance(cameraPosition, at).div(graph.bladeHeight).toVar();
-    const light = lightOf(graph, at);
-    const tufts: N = tuftsAt(graph, xz, (uv) => texture(graph.noise, uv)).toVar();
-    const sunlit: N = float(graph.sunAt?.(xz) ?? 1).toVar();
-    const normal: N = vec3(normalAt(graph, xz, float(graph.groundHeight(xz)))).toVar();
-    const lit: N = sunlit.mul(facingSun(graph, normal)).toVar();
-    const view: N = normalize(at.sub(cameraPosition)).toVar();
-    // at a flat glance the blades show their tips, from above their feet as well
-    const flat: N = smoothstep(0.22, 0, dot(view, normal).abs()).toVar();
-    const albedo: N = vec3(graph.color(xz, mix(0.56, 0.74, flat)))
-      .mul(mix(0.76, 1.24, tufts.x))
-      .toVar();
-    // near by the blades hide the soil and leave it dark between them; where they thin out it is the grass itself
-    const covered: N = smoothstep(0.35, 0.02, thickAt(graph, away)).toVar();
-    const full = clamp(graph.height?.(xz) ?? 1, 0, 1);
-    const open: N = max(covered, float(1).sub(full)).toVar();
-    const tone: N = mix(light(albedo.mul(FOOT), lit.mul(0.6)), light(albedo, lit).mul(mix(0.93, 1.03, flat)), open).toVar();
-    if (graph.ears !== undefined) {
-      const eared: N = clamp(graph.ears(xz), 0, 1).toVar();
-      // they stand above the rest: at a flat glance a few are all one sees
-      const seen = mix(eared.mul(0.4), float(1).sub(eared).pow(2).oneMinus().mul(0.8), flat).mul(covered);
-      tone.assign(
-        mix(
-          tone.mul(
-            eared
-              .mul(covered)
-              .mul(mix(-0.25, 0, flat))
-              .add(1),
-          ),
-          light(u.earColor.mul(mix(0.8, 1, flat)), lit),
-          seen,
-        ),
-      );
-    }
-    // the gusts run on beyond the last blade
-    if (wind !== undefined) {
-      tone.addAssign(
-        light(paleOf(albedo), inGust(lit)).mul(
-          (wind.gustNode(xz) as N)
-            .mul(covered)
-            .mul(full)
-            .mul(u.shine)
-            .mul(mix(0.4, 0.6, flat)),
-        ),
-      );
-    }
-    // against the sun it glows as the tips do
-    tone.addAssign(light(paleOf(albedo), sunlit).mul(throughAt(graph, view)).mul(sunlit).mul(covered.mul(full).mul(0.25)));
-    return tone;
-  })();
+  const xz: N = at.xz;
+  const away: N = distance(cameraPosition, at).div(graph.bladeHeight).toVar();
+  const light = lightOf(graph, at);
+  const tufts: N = tuftsAt(graph, xz, (uv) => texture(graph.noise, uv)).toVar();
+  const sunlit: N = float(graph.sunAt?.(xz) ?? 1).toVar();
+  const normal: N = vec3(normalAt(graph, xz, float(graph.groundHeight(xz)))).toVar();
+  const lit: N = sunlit.mul(facingSun(graph, normal)).toVar();
+  const view: N = normalize(at.sub(cameraPosition)).toVar();
+  const flat: N = flatAt(view, normal).toVar();
+  const one = asOne(flat);
+  const full: N = fullAt(graph, xz).toVar();
+  // near by the blades hide the soil and leave it dark between them; where they thin out it is the grass itself
+  const covered: N = smoothstep(0.35, 0.02, thickAt(graph, away)).toVar();
+  const open: N = max(covered, full.oneMinus()).toVar();
+  const albedo: N = vec3(graph.color(xz, one.up.mul(open)))
+    .mul(mix(0.76, 1.24, tufts.x))
+    .toVar();
+  if (graph.ears !== undefined) {
+    const seen = headsSeen(clamp(graph.ears(xz), 0, 1), flat).mul(covered);
+    albedo.assign(mix(albedo, u.earColor.mul(mix(0.8, 1, flat)), seen));
+  }
+  const tone: N = mix(light(albedo.mul(FOOT), lit.mul(0.6)), light(albedo, lit).mul(one.gain), open).toVar();
+  const pale: N = paleOf(albedo).toVar();
+  const grass: N = covered.mul(full).toVar();
+  // the gusts run on beyond the last blade
+  if (wind !== undefined) {
+    const gust: N = wind.gustNode(xz);
+    tone.addAssign(light(pale, inGust(lit)).mul(gust.mul(grass).mul(u.shine).mul(one.shine)));
+  }
+  // against the sun it glows as the tips do
+  tone.addAssign(light(pale, sunlit).mul(throughAt(graph, view)).mul(sunlit).mul(grass.mul(one.through)));
+  return vec4(tone, full);
 }
 
-/** The colour split at white: what is brighter is the emission, which a bloom of what the materials emit picks up. */
-export const splitAtWhite = (tone: N): {color: N; emissive: N} => ({
-  color: min(tone, 1),
-  emissive: max((tone as N).sub(1), 0),
-});
+/** The turf at a point of the ground: its colour, and in w how much grass grows there. */
+export const turf = (graph: GrassGraph, position: N): N => Fn(() => turfAt(graph, vec3(position).toVar()))().toVar();
+
+/** What of a colour is brighter than white: it is emission, which a bloom of what the materials emit picks up. */
+export const glowOf = (tone: N): N => max((tone as N).sub(1), 0);
