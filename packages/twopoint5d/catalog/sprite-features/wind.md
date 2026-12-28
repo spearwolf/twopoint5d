@@ -11,6 +11,8 @@ guide:
 combinesWith:
   - id: waves
     why: "The three results are the three uniforms of `wave()`, one `setUniform()` each, so the whole wood leans into the same gust."
+  - id: gusts
+    why: "`windAt()` turns a strength into the uniforms of `wave()`, for a whole layer at once; the gusts of a `Wind` are here and not yet there. One strength can drive both."
 ---
 
 One number from a breeze to a storm answers the amplitude, frequency and speed of the waves of a layer:
@@ -25,6 +27,7 @@ hands back the strength and its square for values of the page's own.
 
 ## Not for
 
+- A gust that is seen crossing the field, here and not yet there: [Gusts that run over the land](../open-world/gusts.md).
 - A wave that is the sprite's own motion rather than a wind: [Waves](waves.md).
 - A different motion per plant: a mesh stage of one's own ([Writing a feature](writing-a-feature.md)).
 

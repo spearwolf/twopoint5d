@@ -22,6 +22,8 @@ import {LightPatches} from '../sprites/impostor/LightPatches.js';
 import {ImpostorSheet} from '../sprites/impostor/ImpostorSheet.js';
 import {defineFeature, type SpriteFeature} from '../sprites/SpriteFeature.js';
 import {recordingRenderer} from '../testing/recordingRenderer.js';
+import {bendByWind} from '../wind/bendByWind.js';
+import {Wind} from '../wind/Wind.js';
 import {GroundShadowMap} from './GroundShadowMap.js';
 import {groundShade} from './groundShade.js';
 import {RUNS_WITH_TIME} from './runsWithTime.js';
@@ -255,6 +257,39 @@ describe('GroundShadowMap with impostor fields', () => {
     expect(w.frame()).toEqual([16]);
     expect(w.mirrorOf(w.birch)!.uniforms!['waveHeight']!.value).toBe(12);
     expect(w.mirrorOf(w.oak)!.uniforms!['waveHeight']!.value).toBe(1);
+  });
+
+  it('a field that bends in a wind draws the near map alone, whenever the wind has moved on', () => {
+    const wind = new Wind();
+    const w = settled([bendByWind(wind, {weight: 'height'}), Dissolve]);
+    const {groundShadowNear: near, groundShadowRest: rest} = w.mirrorOf(w.oak)!.passes;
+    expect(near!.pass.without).not.toContain('bendByWind');
+    expect(rest!.pass.without).toContain('bendByWind');
+    expect(w.frame()).toEqual([]);
+
+    wind.update(0.1);
+    expect(w.frame()).toEqual([16]);
+    expect(w.frame()).toEqual([]);
+    wind.strength = 0.9;
+    expect(w.frame()).toEqual([16]);
+    wind.update(0);
+    expect(w.frame()).toEqual([]);
+
+    w.field.species('birch').setUniform('windHeight', 12);
+    expect(w.frame()).toEqual([16]);
+    expect(w.mirrorOf(w.birch)!.uniforms!['windHeight']!.value).toBe(12);
+
+    // one species that bends is enough; none, and the wind blows for nothing
+    w.field.species('birch').setUniform('windBend', 0, 0);
+    expect(w.frame()).toEqual([16]);
+    wind.update(0.1);
+    expect(w.frame()).toEqual([16]);
+    w.field.setUniform('windBend', 0, 0);
+    expect(w.frame()).toEqual([16]);
+    wind.update(0.1);
+    expect(w.frame()).toEqual([]);
+    w.field.setUniform('windBend', 0, 1);
+    expect(w.frame()).toEqual([16]);
   });
 
   it('an object planted near the camera redraws every map, one far off the far map alone', () => {

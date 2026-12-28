@@ -100,9 +100,33 @@ alone, works on a flat ground too, and meets the others through a function or a 
 
 <!-- step: water -->
 
-- **Shadows from the foot, up and down the slope.** [Ground shadows](https://twopoint5d.dev/atlas/sprites/ground-shadow-map/) — `new GroundShadowMap({nearHalf, middleHalf, farHalf, endless: true, heightAt})` with the height function of your land, `setSun()` towards the sun, `add()` for the fields planted on it and `addMesh()` for a pylon, a wreck, a wall. The ground reads `shadeAtPoint(positionWorld)`, never `shadeAt(positionWorld.xz)`, which finds the shadow beside the foot on a hill; grass and folk take `groundShade(shadows)` and read by their height themselves. The lower the sun, the larger `farHalf`. A flat world leaves `heightAt` out and reads `shadeAt()`. [Shadows that follow the slope](https://twopoint5d.dev/docs/open-world/#shadows-that-follow-the-slope) is the whole page.
+5. [Shadows that follow the slope](https://twopoint5d.dev/atlas/sprites/ground-shadow-map/) — `new GroundShadowMap({nearHalf, middleHalf, farHalf, endless: true, heightAt})` with the height function of your land, `setSun()` towards the sun, `add()` for the fields planted on it and `addMesh()` for a pylon, a wreck, a wall. The ground reads `shadeAtPoint(positionWorld)`, never `shadeAt(positionWorld.xz)`, which finds the shadow beside the foot on a hill; grass and folk take `groundShade(shadows)` and read by their height themselves. The lower the sun, the larger `farHalf`. A flat world leaves `heightAt` out and reads `shadeAt()`. [Shadows that follow the slope](https://twopoint5d.dev/docs/open-world/#shadows-that-follow-the-slope) is the whole page.
 
-<!-- step: wind -->
+6. [Gusts that run over the land](https://twopoint5d.dev/atlas/open-world/gusts/) — one `Wind` for all that stands, hangs or flies in it: `bendByWind(wind)` for sprites on their foot, `{weight: 'height'}` for models and impostors with `windHeight` set to their height, `{weight: 'hang'}` for banners and laundry; `gustNode()` for the ground and a flag, `gustAt()` for dust, a cape, a glider. `size` is about how far the gusts lie apart in units: 45 for a land in metres, about 10 for a roof or a street; in a world of pixels `bend` grows with it. Grass that also takes `bendByTracks()` needs `{weight: 'height'}`; what travels takes `sway: 0`. Guide: [gusts](https://twopoint5d.dev/docs/open-world/#gusts-that-run-over-the-land-wind).
+
+   ```ts check
+   import {bendByWind, defineMeshKind, FeatureMeshes, InstancePosition, Wind, Yaw} from '@spearwolf/twopoint5d';
+   import {BoxGeometry, MeshStandardMaterial} from 'three/webgpu';
+
+   const wind = new Wind({direction: [0.8, 0.6], strength: 0.3});
+
+   // masts that give way in a gust, their foot at y = 0; rows of vertices along the height let them bend
+   const Mast = defineMeshKind({features: [InstancePosition, Yaw, bendByWind(wind, {weight: 'height', bend: [0.05, 0.6]})]});
+   const geometry = new BoxGeometry(0.2, 9, 0.2, 1, 12, 1).translate(0, 4.5, 0);
+   export const masts = new FeatureMeshes(Mast, {
+     parts: [{geometry, material: new MeshStandardMaterial({color: '#c8d0d4'})}],
+     capacity: 200,
+     uniforms: {windHeight: 9},
+   });
+
+   export function step(deltaTime: number, storm: number, glider: {x: number; z: number; push(x: number, z: number): void}) {
+     wind.strength = storm; // 0 a breeze, 1 a storm
+     wind.update(deltaTime); // once per frame, before what reads it
+     const gust = wind.gustAt(glider.x, glider.z); // the same gust the masts bend in
+     glider.push(wind.x * gust, wind.z * gust);
+     masts.update();
+   }
+   ```
 
 <!-- step: ground-tracks -->
 
@@ -626,7 +650,7 @@ It fits where
 2. [Impostor fields](https://twopoint5d.dev/atlas/sprites/impostor-field/) — your own models, trees or houses alike: near the camera as the model, far off as an [impostor](https://twopoint5d.dev/atlas/sprites/impostors/) baked at load, one handle either way. `addSpecies()` and `plant()` per species; a wood laid out in Blender as GPU instances comes in with `plantFrom()`, without a `Scatter`.
 3. [Sprite fields](https://twopoint5d.dev/atlas/sprites/sprite-field/) — your pictures: grass, flowers, bushes, lanterns, signs as billboards in chunks of the ground.
 4. [Ground shadows](https://twopoint5d.dev/atlas/sprites/ground-shadow-map/) — of the models on the ground (`shadeAt()`; on hills `heightAt` and `shadeAtPoint()`) and on the grass (`groundShade()`). For the ground alone, `shadow: true` on the field is enough; never both, or the ground darkens twice.
-5. [Waves](https://twopoint5d.dev/atlas/sprite-features/waves/) and [wind](https://twopoint5d.dev/atlas/sprite-features/wind/) — `weight: 'height'` for models, `'top'` for pictures, one strength for both layers; what does not sway leaves `wave()` out of its features. [Light patches](https://twopoint5d.dev/atlas/sprite-features/light-patches/) drift cloud shadow over all of it.
+5. [Waves](https://twopoint5d.dev/atlas/sprite-features/waves/) and [wind](https://twopoint5d.dev/atlas/sprite-features/wind/) — `weight: 'height'` for models, `'top'` for pictures, one strength for both layers; what does not sway leaves `wave()` out of its features. For gusts that are seen crossing the field, `bendByWind()` of a [`Wind`](https://twopoint5d.dev/atlas/open-world/gusts/) takes the place of `wave()` in both. [Light patches](https://twopoint5d.dev/atlas/sprite-features/light-patches/) drift cloud shadow over all of it.
 6. [Dissolve](https://twopoint5d.dev/atlas/sprite-features/dissolve/) or [glitch](https://twopoint5d.dev/atlas/sprite-features/glitch/) — an object that comes or goes, near or far. `dissolveScale` counts per unit of the model and per quad of the impostor, so set it per `form`, as below, or the grain jumps at the hand-over.
 7. [Endless fields](https://twopoint5d.dev/atlas/sprites/field-squares/) — a camera without a border: `FieldSquares` under a `Map2D` plants the squares around it and frees those behind, a `PlantingBudget` keeping each frame within its milliseconds. Same scatters, same fields; `plant()` goes, and the shadow map takes `endless: true`.
 

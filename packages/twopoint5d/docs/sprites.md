@@ -46,7 +46,7 @@ emission: emissionSource(frame, ctx.color) ─▶ emission stages ─▶ the emi
 | trim shift | built in, runs when the frame has trim margins | — |
 | `local` | any, by `order` | `Anchor`, `NineSlice`, `ImpostorHull`, `FrameHull`, `QuadSize`, `ImpostorScale`, `Shear`, `Rotation` |
 | `placement` | exactly 1 | `FlatPlacement`, `GroundPlacement`, `flatPlacement()`, `BillboardPlacement`, `AxisBillboardPlacement`, `axisBillboardPlacement()`, `SegmentPlacement`, `segmentPlacement()`, `ImpostorPlacement`; `LightFacingPlacement`, `MirroredBillboardPlacement` (passes) |
-| `mesh` | any, by `order` | `wave()`, `Visible`; `PlanarShadow`, `MirrorAtPlane` (passes) |
+| `mesh` | any, by `order` | `wave()`, `bendByWind()`, `Visible`; `PlanarShadow`, `MirrorAtPlane` (passes) |
 | `uv` | any, by `order` | `NineSlice`, `FrameHull` |
 | `colorSource` | 0 or 1; without one the sprite is flat grey | `TextureColor`, `RepeatingTextureColor`, `ImpostorColor` |
 | `color` | any, by `order` | `PaletteSwap`, `paletteSwap()`, `Tint`, `ImpostorLight`, `impostorLight()`, `Fade`, `Flash`, `ShadowMask`, `Darken` (passes) |
@@ -219,6 +219,7 @@ flags.dispose();
 | `Shear` | `shear` (dynamic) | `shearX`, `shearY`, `setShear()` | local, `Shear` | 0, 0 |
 | `Rotation` | `rotation` (dynamic) | `rotation` | local, `Rotate` | 0 |
 | `wave(options)` | — (uniforms `waveAmplitude`, `waveFrequency`, `waveSpeed`, `time` shared) | — | mesh, `Offset` | — |
+| `bendByWind(wind, options)` | — (uniforms `windBend`, `windHeight`) | — | mesh, `Offset` | — |
 | `AtlasFrame` | `texCoords`, `texFlipDiagonal`, `texTrim` (static), word `texCoords` for all three | `s`, `t`, `u`, `v`, `texFlipDiagonal`, `trimLeft` … `trimBottom`, `setTexCoords()`, `setTexTrim()`, `setFrame()`, `setPreparedFrame()` | frame | all 0 |
 | `AnimatedFrames` | `anim` (static): `animId`, `animOffset`; uniform `time` (shared); texture `animsMap` | `animId`, `animOffset` | frame | 0, 0 |
 | `TableFrame`, `tableFrame(options)` | `frameIndex` (static); texture `frameTable` | `frameIndex` | frame | 0 |
@@ -1087,6 +1088,8 @@ instance position — one stage, two looks. `wave({weight: 'top'})` sways grass,
 seaweed: the top moves, the foot stays. `wave({weight: 'uniform'})` moves the whole sprite: the
 glyphs of a sine scroller, a bobbing row of coins. `wave({weight: 'height'})` sways by the height of
 the vertex above its instance position, which a model of a mesh kind and an impostor sway by alike.
+For gusts that travel over a field and take everything on it along, see [gusts that run over the
+land](open-world.md#gusts-that-run-over-the-land-wind).
 
 ```ts check
 import {
@@ -1222,7 +1225,8 @@ export function frame(seconds: number) {
 One number from a breeze to a storm, and the sway of every plant to match: `windAt(strength)` answers
 the `waveAmplitude`, `waveFrequency` and `waveSpeed` of one layer for a `strength` from 0 to 1. A wood
 and its meadow take the same strength and each its own amplitude — a tree sways by a small share of its
-height, grass by most of its own.
+height, grass by most of its own. The strength holds for the whole field at once; a gust that is here
+and not yet there comes from a [`Wind`](open-world.md#gusts-that-run-over-the-land-wind).
 
 ```ts check
 import {
@@ -4086,7 +4090,7 @@ no value; three uniforms of the library's features take another value per form o
 
 - **`waveHeight` of `wave({weight: 'height'})`** is the height at which the sway is full, the same on
   both forms, but another for each species: set it per species to the height of its model, as the
-  recipe does.
+  recipe does. So is the `windHeight` of [`bendByWind()`](open-world.md#trees-masts-and-what-stands-near-them).
 
 - **`glitchHeight` of `Glitch`** is the height the bands cover, the same on both forms, and another for
   each species: set it per species to the height of its model, as `waveHeight`.
@@ -4268,8 +4272,8 @@ What is refused, and when:
 
 ### What an impostor field does not do
 
-- **A pick of the swaying or dissolving model.** `pick()` tests the model at rest: the sway of `wave()`
-  and the dissolve are shader work, which the ray does not see.
+- **A pick of the swaying or dissolving model.** `pick()` tests the model at rest: the sway of `wave()`,
+  the bend of `bendByWind()` and the dissolve are shader work, which the ray does not see.
 - **Tilted objects.** An object stands upright, turned about the up axis alone: an impostor holds no
   pictures from below. A tilted copy of `plantFrom()` is kept as a plain `InstancedMesh` — no handle, no
   feature, no shadow of the field — or stood upright.
@@ -5292,15 +5296,16 @@ grassSprites.setUniform('groundShadeDarkness', 0.6);
 - **The objects of a field, as the light sees them.** An added `ImpostorField` casts the impostor
   shadow of every object, the near ones included: a near object keeps casting the shadow of its impostor
   while its model is drawn, so nothing changes at the hand-over. The near map sways with the field's
-  `wave()`, dissolves with `Dissolve`, glitches with `Glitch` and leaves out what `visible` hides, in every
+  `wave()` or bends with its `bendByWind()`, dissolves with `Dissolve`, glitches with `Glitch` and leaves out what `visible` hides, in every
   frame in which something of it moves. The middle and far maps show the trees at rest, unswayed, dissolving,
   glitching and hiding as the near map does. A glitching object's shadow slips its bands along world `+x`, the
   right of the map's camera, not the viewer's.
 - **Uniforms followed.** What the field's `setUniform()` and a species' `setUniform()` write reaches the
-  maps in the next `update()`: a uniform of `wave()` draws the near map, `time` draws nothing by itself,
+  maps in the next `update()`: a uniform of `wave()` and of `bendByWind()` draws the near map, `time` draws nothing by itself,
   and any other draws every map. `time` running draws the near map in every frame while the field sways —
   a `waveAmplitude` other than 0 — or an object glitches, a `glitch` between 0 and 1 held or written, and
-  nothing while it is calm; the middle and far maps follow a held glitch at most four times a second.
+  nothing while it is calm; the middle and far maps follow a held glitch at most four times a second. A field
+  that bends in a `Wind` draws the near map whenever that wind has moved on or changed its strength.
 - **The sun turns in `update()`.** What `setSun()` was given reaches the maps and their readers together, in the
   next `update()`.
 - **When it draws.** `setSun()`, a mesh added, removed or moved, a field added, removed, moved or

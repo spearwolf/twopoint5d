@@ -1,6 +1,6 @@
 import {attribute, float, texture, uniform, vec2, vec3, vec4} from 'three/tsl';
 import type {Node, NodeBuilder, OperatorNode, TextureNode, VarNode} from 'three/webgpu';
-import {AttributeNode, type DataTexture, Texture} from 'three/webgpu';
+import {AttributeNode, type DataTexture, RepeatWrapping, Texture} from 'three/webgpu';
 
 import type {SpriteFrameNodes, SpriteShaderContext} from '../sprites/SpriteFeature.js';
 import {describeValue} from '../utils/describeValue.js';
@@ -214,12 +214,17 @@ const dotOf = (a: EvaluatedValue, b: EvaluatedValue): number => {
 // three keeps a matrix column by column, as a mat4 uniform answers it
 const columnOf = (matrix: EvaluatedValue, column: number): number[] => (matrix as number[]).slice(column * 4, column * 4 + 4);
 
-// the texel whose square holds the uv, row 0 at v = 0, the uv held to the edge
-const texelOf = ({image: {data, width, height}}: DataTexture, [u, v]: number[]): number[] => {
-  const x = Math.min(Math.max(Math.floor(u! * width), 0), width - 1);
-  const y = Math.min(Math.max(Math.floor(v! * height), 0), height - 1);
-  const at = (y * width + x) * 4;
-  return Array.from(data!.slice(at, at + 4));
+// the texel whose square holds the uv, row 0 at v = 0, the uv held to the edge — or wrapped, under
+// RepeatWrapping; bytes as the shares of 255 a normalized texture answers
+const texelOf = ({image: {data, width, height}, wrapS}: DataTexture, [u, v]: number[]): number[] => {
+  const place = (at: number, size: number) => {
+    const texel = Math.floor(at * size);
+    return wrapS === RepeatWrapping ? ((texel % size) + size) % size : Math.min(Math.max(texel, 0), size - 1);
+  };
+  const channels = data!.length / (width * height);
+  const at = (place(v!, height) * width + place(u!, width)) * channels;
+  const texel = Array.from(data!.slice(at, at + channels));
+  return data instanceof Uint8Array ? texel.map((byte) => byte / 255) : texel;
 };
 
 const isMatrixTimesVector = (a: EvaluatedValue, b: EvaluatedValue): boolean =>
@@ -293,7 +298,7 @@ const roundHalfToEven = (x: number): number => {
  * does; `%` is floored, as three's WGSL and GLSL's `mod()` are; a conversion to int or uint cuts
  * towards zero, and one to uint takes a negative value to 0. `materialOpacity` reads the `opacity`
  * of `material`, which three hands the node at its build. A sample reads the nearest texel of a
- * `DataTexture` of four floats a texel, whatever its level. Throws for any other node.
+ * `DataTexture` of floats or bytes, whatever its filter and its level. Throws for any other node.
  */
 export function evaluateNode(root: Node, material?: {readonly opacity: number}): EvaluatedValue {
   return evaluateCached(root, new Map(), material);
