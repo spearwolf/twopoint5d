@@ -119,7 +119,7 @@ guides name, assume the installed version lacks — check its exports before cal
 - **The ground of an open world is missing, and the console names a failed render pipeline.** Its material
   reads more than the 16 textures WebGPU takes in a stage: levels and layers of the `Terrain`, three of a
   `GroundShadowMap`, tracks, wind, turf, caustics and textures of its own. Put four values into one layer
-  instead of two layers ([what a terrain costs](https://twopoint5d.dev/docs/open-world/#what-a-terrain-costs-and-who-releases-what)).
+  instead of two layers ([what a terrain costs](https://twopoint5d.dev/docs/open-world/#what-a-terrain-costs-and-who-disposes-what)).
 - **Trails behind everything that moves.** A `StageRenderer` clears nothing by default: name a colour
   with `setClearColor()`, or `setClearColor(null, 0)` for a canvas over the page
   ([clearing](https://twopoint5d.dev/docs/stages/#clearing)).

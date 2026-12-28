@@ -2992,7 +2992,7 @@ one set of functions lights the meadow and the lake in it. The lights of the sce
 | `height` | `(xz) => node`: how high the grass grows, 0 to 1 | 1 | paths, clearings, a shore |
 | `color` | `(xz, up) => node`: the colour before any light, `up` 0 at the root to 1 at the tip | a green | always |
 | `ears` | `(xz) => node`: the share of the blades with a seed head, 0 to 1 | none | wheat, reeds |
-| `earLength` | 0.2 | how much of its stalk a seed head takes, above 0 to 1: 0.2 a thick ear of wheat, 0.5 a slender panicle of meadow grass, 0.8 a dry blade among green ones. The longer, the slimmer |
+| `earLength` | how much of its stalk a seed head takes, above 0 to 1; the longer, the slimmer | 0.2 | 0.2 a thick ear of wheat, 0.5 a slender panicle of meadow grass, 0.8 a dry blade among green ones |
 | `wind` | a `Wind`; without one the blades stand still | none | as soon as the scene has one |
 | `tracks` | a `GroundTracks` whose presses and prints lay the blades down | none | whoever walks or drives through it |
 | `sunAt` | `(xz) => node`: how much of the sun reaches the ground, 0 to 1 | 1 | shadows that lie on the meadow |

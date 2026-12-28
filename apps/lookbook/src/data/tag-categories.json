@@ -57,6 +57,7 @@
         "ImpostorField",
         "SpriteField",
         "FieldSquares",
+        "ObjectSquares",
         "PlantingBudget",
         "Scatter",
         "GroundShadowMap",
@@ -121,7 +122,6 @@
         "TileSpritesMaterial",
         "map2d",
         "NumberDataChunk2D",
-        "ObjectSquares",
         "PanControl2D",
         "RectangularVisibilityAreaHelpers",
         "TileSpritesFactory"
