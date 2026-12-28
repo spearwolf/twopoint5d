@@ -1,6 +1,8 @@
 # Proposal: object squares — things that stand on an endless ground, a few to a square
 
-Status: **specified** — nothing is built. The working model is the lookbook demo `shieldmaiden-ride`
+Status: **phase A implemented** — `PlantingBudget#join()` and `leave()` with `BudgetWork`, documented in the
+guide `sprites.md`, "The time budget and the order of the squares", and held by `PlantingBudget.spec.ts`;
+`ObjectSquares` is not built. The working model is the lookbook demo `shieldmaiden-ride`
 (`Finds.ts`: stones, targets, fences, longhouses and ships as the tiles of a `Map2D`).
 
 ## 1. Goal

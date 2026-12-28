@@ -6,6 +6,7 @@ since: 0.29.0
 exports:
   - FieldSquares
   - PlantingBudget
+  - BudgetWork
   - FieldSquaresOptions
   - FieldSquaresPlaces
   - FieldSquaresPlace
@@ -45,7 +46,7 @@ A field that grows around the camera and frees what lies behind: `FieldSquares` 
 `Map2D` hands in into a `SpriteField` or an `ImpostorField`, from a function of yours that answers the
 places of a square, and frees the objects of the squares the map takes back. A `PlantingBudget` plants
 them within a few milliseconds of every frame, nearest first, shared by every layer handed the same
-budget.
+budget — and by work of your own, a `BudgetWork` that joins it.
 
 ## Good for
 
@@ -53,6 +54,8 @@ budget.
   the grass close around the camera, each layer over a map of its own.
 - A world whose scenery comes back the same wherever the camera returns, from a function of places such
   as a `Scatter`'s squares.
+- A page that works something out of its own beside the plants, a path-finding or a mesh, and wants one
+  bound on the frame for all of it.
 - A world that changes under the camera: a new seed dissolves the old forest out from the camera and the
   new one in, square by square.
 

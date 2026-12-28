@@ -27,7 +27,7 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 [`terrain.md`](../packages/twopoint5d/docs/proposals/terrain.md) · braucht nichts
 
 - [x] **M** Freigabe: Der Boden darf Hügel haben (2026-12-28)
-- [ ] 1a. `PlantingBudget#join()`: eigene Arbeit im Zeitbudget
+- [x] 1a. `PlantingBudget#join()`: eigene Arbeit im Zeitbudget
       ([`object-squares.md`](../packages/twopoint5d/docs/proposals/object-squares.md) §7, Phase A)
 - [ ] 1b. `Terrain`: Höhen für Shader und CPU, nah und fern (Phase A)
 - [ ] 1c. `TerrainMesh`: der sichtbare Boden, auch für Klicks (Phase B, nach 1b)

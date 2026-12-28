@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- add `PlantingBudget#join(work)` and `leave(work)`, with the type `BudgetWork`: work of the page that comes in steps — `{step(deadline), settled}` — takes its turn within the milliseconds the `FieldSquares` of a scene share, and `settled` of the budget counts it in. A work whose step throws gets no further step in that frame, and the error comes out of `update()` once the other work is done; what has no `step()` or no `settled` of `true` or `false` is refused with a `TypeError` (see "The time budget and the order of the squares" in `docs/sprites.md`)
+
 ### Changed
 
 - perf: an eased move of a `CameraRig`, a `StageTransition` and `rampAt()` allocate nothing per frame on V8 14.6 (Node 26) either: it had kept the progress of every easing as a heap number, 16 to 96 bytes a call, since an easing may be a function of the caller

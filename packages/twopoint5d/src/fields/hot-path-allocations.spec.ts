@@ -259,4 +259,16 @@ describe('PlantingBudget on the hot path', () => {
     squares.dispose();
     field.dispose();
   });
+
+  test('update() with a joined work that is settled allocates nothing', async () => {
+    const budget = new PlantingBudget();
+    budget.join({step: () => {}, settled: true});
+
+    const bytesPerRound = await measureSettledBytes(() => {
+      for (let i = 0; i < CALLS; i++) budget.update(0);
+    });
+    const bytesPerCall = bytesPerRound / CALLS;
+
+    expect(bytesPerCall, `${bytesPerCall.toFixed(2)} bytes per call`).toBeLessThan(BYTES_PER_CALL_LIMIT);
+  });
 });

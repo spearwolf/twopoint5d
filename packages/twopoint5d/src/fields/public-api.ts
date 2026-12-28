@@ -18,5 +18,5 @@ export {
   type PlantFromOptions,
   type UniformReach,
 } from './ImpostorField.js';
-export {PlantingBudget} from './PlantingBudget.js';
+export {type BudgetWork, PlantingBudget} from './PlantingBudget.js';
 export {SpriteField, type SpriteFieldHandle, type SpriteFieldOptions, type SpriteFieldPlace} from './SpriteField.js';
