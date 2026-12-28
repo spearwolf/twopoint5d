@@ -11,6 +11,7 @@ import {
   PerspectiveCamera,
   Raycaster,
   Scene,
+  type Vector2,
   Vector3,
 } from 'three/webgpu';
 import {afterEach, describe, expect, test, vi} from 'vitest';
@@ -18,6 +19,11 @@ import {Water, type WaterOptions} from './Water.js';
 import type {WaterLook} from './waterLook.js';
 import * as nodes from './waterNodes.js';
 import * as textures from './waterTextures.js';
+
+interface MirrorUnderTest {
+  resolutionScale: number;
+  updateBefore(frame: unknown): void;
+}
 
 const waters: Water[] = [];
 const uniforms = new Map<Water, nodes.WaterUniforms>();
@@ -163,6 +169,12 @@ describe('Water', () => {
       expect(sees(water, lookOut(0, -3, 0, 5))).toBe(false);
     });
 
+    test('an eye between the still level and the crests has the water in sight, wherever it looks', () => {
+      const water = makeWater();
+      water.setWind(1, 0, 1);
+      expect(sees(water, lookOut(0, 0.02, 0, 0))).toBe(true);
+    });
+
     test('an area is in sight where the camera looks at it', () => {
       const water = makeWater({area: {x: 0, z: -30, width: 20, depth: 10}});
       expect(sees(water, lookOut())).toBe(true);
@@ -293,6 +305,58 @@ describe('Water', () => {
       expect(mesh.renderOrder).toBeGreaterThan(sheetOf(b).renderOrder);
       b.forget(mesh);
       expect(mesh.renderOrder).toBe(0);
+    });
+  });
+
+  describe('the mirror', () => {
+    /** The base of the mirror, as the material of the water samples it. */
+    const mirrorOf = (options: Partial<WaterOptions>) => {
+      const built = vi.spyOn(nodes, 'waterPosition');
+      const water = makeWater(options);
+      const {mirror} = built.mock.results.length ? (built.mock.calls.at(-1)![0] as {mirror?: (uv: unknown) => unknown}) : {};
+      return {water, mirror};
+    };
+
+    test('leaves out the water itself, other waters and what is unmirrored, and shows them again', () => {
+      const {water, mirror} = mirrorOf({mirror: {scale: 0.5}});
+      const other = makeWater({level: 5});
+      const [boat, hidden, mast] = [makeMesh(), makeMesh(), makeMesh()];
+      hidden.visible = false;
+      for (const mesh of [boat, hidden]) water.unmirrored(mesh);
+      const camera = lookOut();
+      for (const each of [water, other]) each.update(camera, 0);
+
+      const all = [sheetOf(water), sheetOf(other), boat, hidden, mast];
+      const seen: boolean[][] = [];
+      const target = {width: 400, height: 200};
+      const renderer = {
+        getDrawingBufferSize: (size: Vector2) => size.set(800, 400),
+        getRenderTarget: () => target,
+        getActiveCubeFace: () => 0,
+        getActiveMipmapLevel: () => 0,
+        getMRT: () => null,
+        getRenderObjectFunction: () => null,
+        getClearColor: (color: Color) => color,
+        getClearAlpha: () => 1,
+        getPixelRatio: () => 1,
+        getScissorTest: () => false,
+        setScissorTest: () => {},
+        setPixelRatio: () => {},
+        setMRT: () => {},
+        setRenderObjectFunction: () => {},
+        setClearColor: () => {},
+        setRenderTarget: () => {},
+        render: () => seen.push(all.map(({visible}) => visible)),
+      };
+      const base = (mirror!(vec2(0)) as {node: {reflector: MirrorUnderTest}}).node.reflector;
+      base.updateBefore({renderer, camera, scene: new Scene(), material: sheetOf(water).material});
+      expect(seen).toEqual([[false, false, false, false, true]]);
+      expect(all.map(({visible}) => visible)).toEqual([true, true, true, false, true]);
+      expect(base.resolutionScale).toBe(0.25); // half of a picture half as wide as the canvas
+    });
+
+    test('is not there without a scale', () => {
+      expect(mirrorOf({mirror: false}).mirror).toBeUndefined();
     });
   });
 
