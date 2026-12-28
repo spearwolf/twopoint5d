@@ -1,0 +1,212 @@
+# Proposal: object squares — things that stand on an endless ground, a few to a square
+
+Status: **proposed** — nothing is built. The working model is the lookbook demo `shieldmaiden-ride`
+(`Finds.ts`: stones, targets, fences, longhouses and ships as the tiles of a `Map2D`).
+
+## 1. Goal
+
+`FieldSquares` plants an endless field: hundreds of sprites or impostors of one kind to a square. What else
+stands on such a ground comes in ones and twos — a longhouse, a lamp, a trigger, a wall nobody rides through —
+and has no factory of the library. A page writes an `IMapTileFactory` of its own for it: four of its members
+stay empty, the work of a square lands in one frame, and there is a trap. The content of a factory is meant for
+the node of its renderer, and under a `RectangularVisibilityArea` that node travels with the center of the map:
+things set down in world coordinates float off as the rider rides on. `shieldmaiden-ride` had flying stones and
+targets that way until each of its factories got a group of its own.
+
+`ObjectSquares` is that factory: a function that sets down what stands in a square, and the square's own list
+of what to undo when the map takes it back.
+
+What a reader should take away in one line, and what the catalog entry leads with: *`ObjectSquares` sets down
+the houses, lamps and colliders of an endless world square by square, and takes them away again behind you.*
+
+The measures of the goal:
+
+- a page sets models down on an endless ground with one function and no class of its own;
+- a thing stands where it was put, wherever the center of the map goes;
+- whatever a square registered is gone with it, also when setting it down failed halfway;
+- squares, fields and the page's own work share the milliseconds of one `PlantingBudget`.
+
+## 2. Concepts
+
+### 2.1 A square and its things
+
+The map hands in a square; the budget has it made, nearest first; the map takes it back. The page's `make` gets
+the square with an empty group and adds what stands there. **Positions are those of the world the page thinks
+in**, not relative to the square: the groups stand at the origin of `root`, and `root` is moved by nobody but
+the page. So the place a function answers for a tree and the place it answers for a house are the same numbers.
+
+### 2.2 What is no `Object3D`
+
+A collider, a target an arrow can hit, an entry in a list of ships that rock on the swell: the page adds it
+where it keeps such things and tells the square how to take it away, `square.onFree(undo)`. Making and undoing
+stand side by side in the code, and what was registered before an error is undone like the rest. One function
+for the making and another for the freeing would need a value to carry between them, and a `make` that threw
+would have answered none.
+
+### 2.3 Work of the page's own in the budget
+
+A `PlantingBudget` shares its milliseconds among the `FieldSquares` handed to it, and among nothing else: what
+joins it is internal. The land and the far country of `shieldmaiden-ride` therefore keep clocks of their own,
+2.5 ms and 1.5 ms beside the 2.5 ms of the plants, and a frame that brings all three pays all three. The budget
+takes any work that comes in steps: the squares of this proposal, the tiles of a `Terrain`
+([`terrain.md`](terrain.md) §4), a path-finding of the page.
+
+## 3. API
+
+The names are those of the proposal; the build may sharpen them, and the guide states the final ones.
+
+```ts
+const finds = new ObjectSquares(
+  (square) => {
+    for (const {name, x, z, yaw, radius} of findsOf(square.col, square.row)) {
+      const model = models.getObjectByName(name)!.clone();
+      model.position.set(x, heightAt(x, z), z);
+      model.rotation.y = yaw;
+      square.group.add(model);
+
+      const collider = obstacles.add(x, z, radius);
+      square.onFree(() => obstacles.remove(collider));
+    }
+  },
+  {budget},
+);
+scene.add(finds.root);
+
+const map = new Map2D();
+map.tileWidth = map.tileHeight = 160;
+map.visibilitor = new RectangularVisibilityArea(1100, 1100);
+map.addTileRenderer(new Map2DTileRenderer(finds));
+
+// once per frame
+map.centerX = rider.x;
+map.centerY = rider.z;
+map.update();
+budget.update(delta);
+```
+
+- **`new ObjectSquares(make, {budget})`**, an `IMapTileFactory` of `Map2D`. Without a `budget` it has one of
+  its own, of 3 ms, as `FieldSquares` has.
+- **The square** handed to `make`: `col` and `row` in the grid of the map; `x`, `z`, `width` and `depth`, the
+  ground it covers; `group`, empty; `onFree(undo)`. The sizes are the map's, so there is no size to keep in
+  step with it.
+- **`root`**, a `Group` with the groups of the squares made. The page adds it to its scene, or to the map where
+  the map itself is moved or turned: the node that travels belongs to the renderer, not to the map.
+- **`setFocus(x, z)`**, **`clearFocus()`**: the point nearest is measured from, with the meaning and the default
+  of `FieldSquares#setFocus()`.
+- **`dispose()`** frees every square, takes `root` out of its parent and leaves the budget.
+
+```ts
+interface BudgetWork {
+  /** One step; it may look at `deadline`, a time of `performance.now()`, to cut a longer one short. */
+  step(deadline: number): void;
+  /** Whether nothing waits. */
+  readonly settled: boolean;
+}
+
+budget.join(work);
+budget.leave(work);
+```
+
+- **`PlantingBudget#join(work)`**: `update()` calls `step()` while the work is not settled and the milliseconds
+  last. The clock is the budget's, so a page writes none. `settled` of the budget counts the work in.
+- The name `PlantingBudget` stays: it is published, and planting is still what most of it goes into.
+
+## 4. How it works
+
+- **Handed in and taken back.** `createTile()` notes the square and answers it at once, never
+  `noTileCapacity`; the budget makes one square a step. A square taken back before its turn is never made, and
+  `make` never hears of it. A square freed calls its `onFree` functions, the last one registered first, and then
+  its group leaves `root`.
+- **Late to its own square.** A `make` may start something that ends later, the loading of a model. An
+  `onFree()` called on a square already freed calls its function at once, so what arrives too late is undone;
+  what is added to its group by then is seen by nobody.
+- **When something throws.** An error of `make` frees what the square holds so far, group and `onFree`, leaves
+  the square empty until the map hands it in anew, and comes out of `budget.update()` once the frame's other
+  work is done, as an error of `FieldSquares` does. An `onFree` that throws keeps no other from running;
+  `destroyTile()` and `dispose()` throw what was collected, several as an `AggregateError`.
+- **The budget and its works.** Each public work is wrapped in the internal form the fields use, which also
+  advances their dissolves. The works take turns going first, as they do now. One whose step throws gets no
+  further step in that frame, since a step that keeps failing would fill it with errors.
+- **Who uses which form.** `ObjectSquares` and `Terrain` join by the public `join()`, as a page would;
+  `FieldSquares` keeps the internal one for its dissolves. A second square of `ObjectSquares` therefore waits a
+  frame when the one before it fails.
+- **Made again.** There is no `replant()`: nothing here dissolves, and `Map2DTileRenderer#clearTiles()` already
+  gives every square back and has the next `map.update()` hand them all in again.
+
+### 4.1 Who owns what
+
+`ObjectSquares` owns `root` and the groups. It disposes no geometry, no material and no texture: clones of a
+model share them, and the first square left behind would take them from all others. What a `make` builds for one
+square alone it disposes itself: `square.onFree(() => geometry.dispose())`. The budget and the map stay the
+caller's.
+
+## 5. Module, refusals
+
+`src/fields/`, beside `FieldSquares` and `PlantingBudget`, whose rules it shares, re-exported through its
+`public-api.ts`.
+
+Refused, in the words of the library's rules (`AGENTS.md`, "Error and warning messages"):
+
+- `new ObjectSquares()`: a `make` that is no function; options that are no object; a `budget` that is no
+  `PlantingBudget`;
+- `onFree()`: what is no function;
+- `setFocus()`: coordinates that are not finite; the focus stays as it was;
+- `PlantingBudget#join()`: what has no `step()` or no `settled` that is `true` or `false`. A work that joined
+  already does nothing, and so does `leave()` for one that did not.
+
+After `dispose()`, `createTile()` answers `undefined`, and every other call does nothing.
+
+## 6. Approaches considered
+
+- **A recipe for an `IMapTileFactory` of one's own.** It exists as the catalog's "Tiles that are no sprites",
+  and it is what the demo followed, trap included. The empty members, the budget and the freeing after an error
+  are the same in every such factory.
+- **Another mode of `FieldSquares`.** Its handles, places, species and dissolves mean nothing to a house.
+- **A `make` that answers its things as a list**, for the factory to add and remove. It leaves the collider and
+  the entry in the page's list without a way to go.
+
+Chosen: a function per square with `onFree()` beside each thing it sets down (§2.2).
+
+## 7. Phases
+
+| phase | what | done when |
+| --- | --- | --- |
+| **A** — the budget | `join()`, `leave()`, `BudgetWork`; guide, specs | a work of the page and a `FieldSquares` take turns within one budget |
+| **B** — `ObjectSquares` | the factory, `root`, the focus; guide section with the recipe of §9, catalog entry, skill, specs | the measures of §1 hold in the specs |
+| **C** — the demo | `Finds.ts` onto it, under the budget of the plants | its spec, which rides to four places and checks that everything stands on the ground, passes with the factory's code gone |
+
+Phase A serves `Terrain` as well: whichever of the two proposals is built first brings it. The far country of
+the demo becomes a level of `Terrain` (`terrain.md` §2.3) and needs no `ObjectSquares`.
+
+## 8. Tests
+
+- Specs, all without a renderer: a thing keeps its world position while the center of the map moves; one square
+  a step, nearest to the middle, then to a focus; a square taken back before its turn is never made; a `make`
+  that throws after its second thing leaves neither; `onFree` in reverse order, all of them although one throws,
+  and at once on a square already freed; a `make` or an `onFree` that disposes the factory; `clearTiles()` makes
+  every square again; a work whose step throws lets the others go on, and one that joins or leaves during
+  `update()`; `settled`; every refusal of §5; no allocation of a frame in which nothing waits.
+- No browser test: it draws nothing.
+
+## 9. Agent package
+
+- **Catalog**: an entry for `ObjectSquares`, "Good for" houses, props, lamps, triggers and colliders of an endless
+  world; "Not for" hundreds of one kind to a square (`FieldSquares`), a level loaded in one piece. The entry on
+  tile map parts of one's own names it first for objects.
+- **Guide and skill**: the recipe sets down houses that block the way. The circles lie in a
+  `Map2DSpatialHashGrid`, each with the `aabb` around it; `findWithin(aabb, out)` answers those near the
+  walker, and a dozen lines push it out of them. The grid of the demo's `Obstacles.ts` is that index written again.
+
+## 10. Not built, and why
+
+- **A collider or an obstacle class.** The index is there (§9), and how a body is pushed out is the game's.
+- **A `make` that answers a promise.** The budget measures work on this thread, and waiting is none; §4 covers a
+  model that comes late. Models are better loaded before the first square asks for them.
+- **Growing in and out.** Set the view wide enough, or in the haze.
+- **Instancing equal models.** Beyond a few dozen of a kind, a field is the answer.
+
+## 11. Left to the builder
+
+- whether a lamp per square is worth a warning in the guide: a change in the number of lights may have three.js
+  build its materials anew, which is to be measured first;
+- whether `FieldSquares` and `ObjectSquares` share their search for the nearest square as a helper.

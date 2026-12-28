@@ -51,6 +51,12 @@ The order holds the dependencies: no demo waits on a part that is not built
 - [x] **Skill, catalog, capability map** for all of the above (`sprite-fields.md` §7, phase G;
   `natural-scatter.md` §9)
 
+## Scheduled: an open world with hills
+
+`Terrain`, `Wind`, `Water`, shadows on hills, `ObjectSquares`, `GroundTracks` and `GrassField`, in that order. Their
+steps, what each waits for and what is done stand in [`docs/fahrplan.md`](../../../docs/fahrplan.md) of the
+repository, and only there.
+
 ## Optional, the maintainer's call
 
 - [ ] **Briefing eval of feature meshes** — a brief "a forest of my `.glb` trees, swaying, growing in"

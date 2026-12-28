@@ -1,0 +1,252 @@
+# Proposal: water — a lake that shows its bed, mirrors its shore and runs up the beach
+
+Status: **proposed** — nothing is built. The working model is the lookbook demo `shieldmaiden-ride`
+(`Water.ts`, and the lake bed in `Ground.ts`), whose parts this proposal generalizes. What it says of three.js
+was read in the sources of 0.188.
+
+## 1. Goal
+
+A lake that looks like one is a dozen effects that have to agree: the bed shows through bent and turns blue
+with the depth, the shore stands on its head in it, foam runs up the sand, light dances on the ground below.
+Each is a known trick. Putting them together means copying the picture while it is drawn, a second camera, a
+drawing order that must not slip, and a shader of 100 lines. The library has none of it: `ReflectionPass` and
+`BillboardReflectionPass` mirror sprites, not a scene.
+
+three.js ships two waters, `WaterMesh` and `Water2Mesh` (`three/addons/objects/`). Both ask for normal maps
+the page has to bring, and neither knows how deep the water is: no blue in the depth, no foam, no shore.
+
+`Water` is that lake as one object. It asks for a level and, if there is one, the height of the ground.
+
+What a reader should take away in one line, and what the catalog entry leads with: *`Water` lays a lake into
+your scene: clear over its bed, blue in its depth, with foam on the shore and the world mirrored in it.*
+
+The measures of the goal:
+
+- a page with a scene and a sun has water in under 10 lines, without a texture of its own;
+- it works over any ground: a `Terrain`, a height written by hand, a mesh whose heights nobody knows;
+- no object of the page needs a `renderOrder` or a layer for it;
+- two waters at different levels stand in one scene;
+- a frame with no water in sight copies nothing and mirrors nothing;
+- a boat that asks for the height of the water rides the waves that are drawn;
+- `shieldmaiden-ride` stands on it and looks as it does today.
+
+## 2. Concepts
+
+### 2.1 A sheet, cut by the ground
+
+Water is a level sheet, fine around the eye and coarser towards its rim. It is larger than the lake: the
+ground rises through it, and that line is the shore. A sheet without an `area` travels with the eye to the
+horizon, for an endless land with lakes at one level. With an `area`, a rectangle on the ground, its vertices
+are held inside that rectangle: a mountain lake above the sea, a pond in a garden.
+
+### 2.2 What the ground tells
+
+`groundHeight` is a function from a place to the height of the ground there, as TSL nodes. `terrain.heightNode`
+([`terrain.md`](terrain.md) §3) is one; a page without a terrain writes its own. From it come:
+
+- the **depth** straight down, which stays the same from wherever one looks;
+- the **shore**: the depth over the slope of the bed is the distance to dry land, and foam runs along it. The
+  slope comes out of two more reads of `groundHeight` beside the place, so a page hands in one function, not two;
+- the calming of the swell in the shallows, and the check that keeps dry land out of the bent picture.
+
+Without `groundHeight` the water has the constant `depth` of its options everywhere. It bends, mirrors and
+swells, but has no foam line, and its edge is the hard line where the ground cuts it. That suits a harbour
+basin or a tank with straight walls.
+
+### 2.3 Seeing through
+
+The picture drawn so far is copied, and the water reads the copy a little beside each pixel, as far as the bent
+ray strikes the bed aside. On the way through, the light loses its red first, then green (`absorption`, a rate
+per metre and channel), and a `shallow` and a `deep` colour take its place.
+
+So the water has to come after everything that lies in it. The demo turns this round: whatever is under water
+gets a low `renderOrder` by hand, and what was forgotten is missing from the lake. The library makes the
+opposite the rule: **the water is drawn after every other opaque object**. Forgetting something costs at most a
+faint ghost of a tree on the shore, bent into the water beside its outline. `inFront(object)` has such an
+object drawn after the water, and the ghost is gone.
+
+Transparent objects come after all opaque ones in three.js. They stand before the water correctly, are hidden
+by it where they are lower, and never show through it.
+
+### 2.4 The mirror
+
+The scene is drawn a second time from below, into a target of its own size (`mirror: {scale: 0.5}`), and lies on
+the water the more the flatter one looks. It is the expensive half: everything mirrored is drawn twice.
+`mirror: false` leaves it out, and the water takes the `sky` colour instead.
+
+Everything is mirrored unless it is taken out: `unmirrored(object)` hides an object while the mirror is drawn.
+The meadow of the demo is one, 800 000 blades nobody would miss in the lake.
+
+### 2.5 The swell
+
+Four sine waves move the sheet, their direction spread around the wind. They are plain arithmetic, so the same
+function runs on the CPU: `height(x, z)` answers the surface as it is drawn. The demo's ships rock on sines of
+their own, beside the waves under them.
+
+Finer ripples only turn the light. They come out of two small tiling textures the module makes from noise.
+
+### 2.6 What stirs it
+
+Whoever wades sends rings out. The demo has one uniform for one rider; the library takes several, told anew in
+every frame: `stir(x, z, strength)`. The shader sums up `stirrers` of them, 8 by default. Beyond that, those
+nearest to the eye are kept, which the guide says. A splash is a stir whose strength the page lets fade.
+
+## 3. API
+
+The names are those of the proposal; the build may sharpen them, and the guide states the final ones.
+
+```ts
+const water = new Water({
+  level: -7,
+  groundHeight: (xz) => terrain.heightNode(xz),
+  // 1 in the sun, for the shadows that lie on it; on flat ground at y = 0 shadeAt(xz) does (shadows-on-hills.md §3)
+  sunAt: (xz) => shadows.shadeAtPoint(vec3(xz.x, -7, xz.y)).oneMinus(),
+  finish: (color, position) => haze(color, position), // the page's own haze
+});
+water.setSun(towardsSun);
+water.setWind(0.86, 0.51, 0.5); // x, z, strength
+water.unmirrored(meadow);
+water.inFront(reeds);
+scene.add(water);
+
+// the net of light on the bed belongs to the ground, which is the page's
+ground.colorNode = lit.add(water.causticsNode(positionWorld).mul(0.6));
+
+const tarn = new Water({level: 41, area: {x: 300, z: -80, width: 60, depth: 40}, mirror: false});
+
+// once per frame, before the draw
+water.stir(horse.x, horse.z, speed / 10);
+water.update(camera, seconds);
+boat.position.y = water.height(boat.position.x, boat.position.z);
+```
+
+- **`new Water(options)`**: `level` required. `area`, `groundHeight`, `depth` (3 without a ground), `mirror`
+  (`{scale: 0.5}` or `false`), `swell` (a factor on the height of the waves, 0 for a still pond), `foam`,
+  `stirrers`, and the look: `shallow`, `deep`, `sky`, `sunColor`, `shade`, `absorption`.
+- **The light of the page.** By default the water is lit by its own `sunColor` and `shade` and takes the fog of
+  the scene. `sunAt(xz)` says where the sun reaches it. `light(color, sunlit, position)` replaces how a colour is
+  lit, for a page with a cel shader or a painted palette, and `finish(color, position)` has the last word, for a
+  haze of one's own; with it the scene's fog is left out. The lights of three.js are not read.
+- **`update(camera, seconds)`** moves the sheet, sets the time and decides whether the water is drawn at all.
+- **`height(x, z)`** answers the surface in open water after the last `update()`. It knows nothing of the shore,
+  where the shader calms the waves.
+- **`causticsNode(position)`** is the light the waves gather at a point of the world, 0 above the level and
+  fading with the depth. It takes the whole point rather than its x and z, so that a hull or a rock is lit as the
+  ground is, with no height function needed.
+- **`inFront(object)`**, **`unmirrored(object)`** and **`forget(object)`**, which takes both back.
+- **`wet`**: a `Set<Box3>` of the parts of the ground that lie below the level, `undefined` by default. Once the
+  page has set one, the water is drawn only while a box of it is in sight, so an empty set draws none: that is dry
+  land all around. The tiles of a terrain fill it (`terrain.md` §3, `onTile`).
+- **`dispose()`** releases the sheet, its material, its textures, the copies and the mirror's targets, and gives
+  every object named in `inFront()` its drawing order back.
+
+## 4. How it works
+
+- **The copy** is three's `viewportTexture()`: at the moment the water is drawn it copies the target drawn into.
+  It works on the canvas, in the pass of a `Stage2D` with a `postProcess` and in a layer of a `StageDirector`
+  alike, takes the type of the target, so bright values survive, and reads the resolved picture where the target
+  is multisampled. The node keeps a clone of its texture for each target and frees them only in its own
+  `dispose()`; the texture handed in is not the one filled. `Water` therefore keeps the node and disposes it.
+  Every water has a node of its own: three's `viewportSharedTexture` copies once per draw, and the second lake
+  would not see the first.
+- **The order.** The mesh is opaque with a high `renderOrder`. `inFront()` sets a higher one on the meshes of the
+  object. A `renderOrder` on the object alone does not do it: three.js takes the order of the nearest `Group`,
+  so a group inside starts again at 0. Fields add meshes as they grow; those are followed through `childadded`.
+- **The mirror** is three's `reflector()` with `bounces: false`. It takes its size from the drawing buffer of the
+  renderer, not from the stage, so a stage drawn smaller gets a mirror larger than it needs. It switches the MRT
+  off and keeps the clear colour. `unmirrored()` sets `visible` to `false` around its draw; three has read the
+  flag for the outer picture by then.
+- **Once per frame.** Without bounces the mirror is drawn once per tick of three's own animation loop and
+  camera. A `Display` holds that loop in its pause, so a picture drawn then shows the last mirror. Phase B
+  settles whether that is right or the water has to draw its mirror itself.
+- **Nothing in sight.** `Water` is an `Object3D` that holds the mesh as a child. `update()` sets the child's
+  `visible` from the `area` and `wet` against the frustum; `water.visible` stays the page's. Copy and mirror hang
+  on the mesh being drawn, so a hidden mesh costs neither.
+- **Glow.** Under the MRT of `createEmissiveBloom()` the copy takes the first texture, `output`, which is the
+  colour. The sparks of the sun go into `emissiveNode` as well, so they glow there. A lamp under water keeps its
+  colour but loses its glow, since the water covers its emission; the mirror carries none either.
+
+## 5. Module, refusals
+
+A module of its own, `src/water/`, re-exported through its `public-api.ts`. It depends on no other module of the
+library but `src/utils/` and the hashes of `src/scatter/`; `Terrain` meets it through a function.
+
+Refused, in the words of the library's rules (`AGENTS.md`, "Error and warning messages"):
+
+- `new Water()`: a `level` that is not finite; an `area` whose sides are not positive and finite; `depth` that is
+  not positive; `mirror.scale` outside 0 (excluded) to 1; `swell` or `foam` below 0; `stirrers` that is no whole
+  number of 0 or more; an `absorption` without three finite rates of 0 or more; `groundHeight`, `sunAt`, `light`
+  or `finish` that is no function, or answers no node; `foam` above 0 without a `groundHeight`;
+- `setSun()`: as `GroundShadowMap#setSun()`; `setWind()`: numbers that are not finite, a direction of length 0,
+  a strength outside 0 to 1;
+- `stir()`, `height()`, `update()`: numbers that are not finite, and a camera that is no perspective camera;
+- `inFront()` and `unmirrored()`: what is no `Object3D`, and the water itself or an object that holds it.
+
+## 6. Approaches considered
+
+- **three's `WaterMesh` or `Water2Mesh` as they are.** They lack the depth, and everything that makes this lake
+  hangs on it. Their mirror is the same `reflector()`.
+- **The depth out of the depth buffer** instead of `groundHeight`. It needs no ground function, but measures along
+  the eye, so a shore moves its foam as the camera tilts, and it costs a second copy. Left for a page without a
+  ground function as an idea, not built.
+- **What is under water named by the page**, as in the demo. What is forgotten vanishes from the lake; under the
+  rule of §2.3 it leaves a faint ghost at worst.
+- **A layer for the mirror**, as in the demo. The layer is a number the page may use already, and the demo walks
+  all mirrored objects in every frame, because fields add meshes. A hidden object hides its children by itself.
+- **Water as a feature of `TerrainMesh`.** One mesh less, but no water without a terrain and one level for all.
+
+## 7. Phases
+
+| phase | what | done when |
+| --- | --- | --- |
+| **A** — the clear water | sheet, `area`, swell, `height()`, ripple textures, refraction, absorption, foam, `causticsNode()`, `stir()`, `inFront()`, `wet`; guide section, catalog entry, specs, browser tests | the measures of §1 hold but for mirror and demo; WebGPU and WebGL 2 show the same lake |
+| **B** — the mirror | `mirror`, `unmirrored()`, the sky colour without one, the mirror in a pause, two waters that see each other | the shore stands on its head at the right place in both renderers; the cost of copy and mirror is measured and stands in the guide |
+| **C** — the demo | `shieldmaiden-ride` on `Water`; `Water.ts` and the numbers `UNDER_WATER` and `WATER` go; the agent package of §9 | the preview of the demo looks as before, and its frame time is no higher |
+
+Phase A needs nothing of `terrain.md`. Phase C comes after the demo stands on `Terrain`.
+
+Unverified until a phase settles it: every effect under WebGL 2 (A, B); what the copy costs on a GPU that draws
+in tiles, where it ends a pass and begins another (A); the frame time of the mirror over a large field (B).
+
+## 8. Tests
+
+- Specs: `height()` against the sines worked out by hand, and `level` with `swell: 0`; the sheet holds its rim
+  inside `area`; `wet` and `area` against frustums that see and miss them, an empty `wet` and none; `stir()` beyond `stirrers` keeps the
+  nearest and forgets all with the next frame; `inFront()` reaches a mesh in a nested group and one added later,
+  and `forget()` and `dispose()` give the old order back; every refusal of §5; no allocation in a still frame.
+- Browser tests, under WebGPU and WebGL 2: a striped bed shows through and is shifted by a tilted surface; it
+  turns from its own colour to `deep` with the depth; foam lies on the shore and nowhere without a
+  `groundHeight`; an object beside the water leaves no ghost once it is `inFront()`; a red post stands on its
+  head in the mirror, and an unmirrored one does not; the same picture through a plain stage, a stage with
+  `createEmissiveBloom()` and a layer of a `StageDirector`, multisampled and not; no copy and no mirror pass
+  while nothing is in sight; two waters.
+
+## 9. Agent package
+
+- **Catalog**: an entry for `Water`, "Good for" a lake, a sea to the horizon, a pond, a harbour, a flooded
+  cellar; "Not for" a river with a slope, a waterfall, the view from under water, water in a flat 2D scene. The
+  entry `shadows-and-reflections` names it for mirroring a whole scene.
+- **`handRolled`**: `reflector(` and `new WaterMesh(`.
+- **Skill**: a recipe "A lake in a landscape"; the recipe of `terrain.md` §9 links it.
+
+## 10. Not built, and why
+
+- **Rivers with a slope and waterfalls.** The mirror and the sheet are one plane. A river needs a mesh along its
+  course and a flow, which is a feature of its own.
+- **The view from under water.** The surface from below, the fog and the light shafts share nothing with the
+  sheet but its waves.
+- **An orthographic camera.** The bending divides by the distance to the eye, and the clip plane of three's
+  mirror is worked out for a perspective.
+- **Waves that break, and water that things push aside.** The swell is a function of place and time, which is
+  why the CPU can answer it.
+- **Lakes that find their own shore.** Where water stands is decided by the ground and the level.
+- **Floating.** `height()` gives a boat its place; how it tips and drifts is the page's.
+
+## 11. Left to the builder
+
+- the numbers of the `renderOrder`, and whether a page may choose them;
+- whether two waters share the ripple textures, and whether they are made in the constructor or on first use;
+- whether the swell fades out with the distance to the eye, as in the demo, and `height()` with it;
+- how `unmirrored()` gets around the draw of the reflector: over its `updateBefore()` or the scene's
+  `onBeforeRender`;
+- how many sines the swell has, and whether a page sets them one by one.

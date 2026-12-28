@@ -929,6 +929,8 @@ grass.update();
 - **Freed with the square.** `destroyTile()` frees the objects of the square, and its empty chunk goes
   (§2.3).
 - The field may hold objects planted outside the map as well; `FieldSquares` frees only what it planted.
+- Things that are no field — houses, lamps, colliders — and work of the page's own in the budget are proposed in
+  [`object-squares.md`](object-squares.md).
 
 ## 4. How it works
 

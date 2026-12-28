@@ -1,0 +1,202 @@
+# Proposal: ground tracks — prints in the soil and grass that gives way
+
+Status: **proposed** — nothing is built. The working model is `Trail.ts` of the lookbook demo
+`shieldmaiden-ride`, which this proposal generalizes.
+
+## 1. Goal
+
+A figure that walks through grass and leaves it untouched seems to float. In `shieldmaiden-ride` the blades
+part around the legs of the unicorn, lie flat where it went and rise again, and the hooves leave their shape in
+the path. All of it comes out of one small map around the rider; blades, flowers and ground read it.
+
+`GroundTracks` is that map. It knows nothing of grass: it says at each place which way things are pushed, how
+far they are trodden down and how deep a print lies.
+
+What a reader should take away in one line, and what the catalog entry leads with: *`GroundTracks` lets
+footsteps, wheels and landings mark the ground: grass bends away, prints stay and fade.*
+
+The measures of the goal:
+
+- a `SpriteField` of grass gives way to a walker with one feature in its kind and three calls a frame;
+- 5000 prints cost one draw call per kind of print, and nothing is read back from the GPU;
+- a frame in which nobody moves and nothing fades draws nothing;
+- `shieldmaiden-ride` drops `Trail.ts` and looks as it does today.
+
+It works on world x and z alone: on the plane y = 0 as on the hills of [`terrain.md`](terrain.md), which it
+does not need.
+
+## 2. Concepts
+
+### 2.1 The map
+
+A square of `size` units around a viewer, seen from straight above, in half floats:
+
+| channel | what |
+| --- | --- |
+| red, green | the push along world x and z |
+| blue | crush, 0 upright to 1 flat |
+| alpha | soil, the depth of a print, 0 to 1 |
+
+It follows the viewer on its texel grid, so tracks do not swim, and fades to nothing over its outer 3 %.
+
+### 2.2 Prints and presses
+
+A **print** is left behind and fades: a hoof, a wheel, an arrow that struck. A **press** is what stands there
+now: a leg, a barrel. It lasts until it is freed.
+
+Every one is a quad on the ground, drawn anew into the cleared map. The age of a print is worked out in the
+shader from its time of birth, so a print is written once and never touched again.
+
+### 2.3 Kinds of prints
+
+What the prints of one sort share is their **kind**, named when the tracks are built: a shape, a life and a
+capacity. The demo gives each print its own life in one ring of 1600, so a herd's short prints push out the long
+ones of the rider. With a ring per kind that cannot happen, and since all prints of a ring live equally long,
+the oldest is always the one that ends first. When the ring is full, that one makes room.
+
+### 2.4 Prints that overlap
+
+Push and crush add up: two pushes from opposite sides cancel, and grass trodden twice lies flatter. The reader
+gets them bounded, the push to a length of 1 and the crush to 1. Soil takes the larger value, so two hoof prints
+over each other stay two prints; the demo adds them, and a trodden spot runs together into a blot.
+
+## 3. API
+
+The names are those of the proposal; the build may sharpen them, and the guide states the final ones.
+
+```ts
+const tracks = new GroundTracks({
+  size: 110,
+  mapSize: 2048,
+  prints: {
+    hoof: {life: 70, capacity: 1600, radius: 0.17, push: 0.4, crush: 1, soil: 1, shape: horseshoe},
+    wake: {life: 40, capacity: 1600, radius: 0.52, push: 0.34, crush: 0.6}, // no soil: a disc
+  },
+});
+
+const Grass = defineSprite({base, features: [...PLANT, bendByTracks(tracks), wave({weight: 'height'})]});
+ground.colorNode = mix(earth, soil, tracks.at(positionWorld.xz).w);
+
+tracks.leave('hoof', {x, z, yaw}); // as a hoof lands
+const leg = tracks.press({radius: 0.2, push: 0.75, crush: 0.6});
+
+// once per frame
+leg.x = foot.x;
+leg.z = foot.z;
+tracks.follow(rider.x, rider.z);
+tracks.update(delta, renderer);
+
+tracks.freePress(leg);
+```
+
+- **`new GroundTracks(options)`**: `prints` names the kinds; `life` in seconds is required, `capacity` 512,
+  `radius` 0.25, `push` 0, `crush` 1, `soil` 0 without them. `radius` is half the width of a print; its push
+  reaches three times as far.
+- **`leave(kind, {x, z, yaw, scale, strength, mirrored})`**: `scale` for the size, `strength` for all three
+  effects, `mirrored` for the left foot of a pair. All but `x` and `z` are optional.
+- **`press({radius, push, crush})`** answers a handle with `x`, `z`, `yaw`, `radius`, `push` and `crush`, to be
+  written at any time. The demo hands out slots 0 to 23 by hand between rider and herd. A leg in the air
+  writes `push` and `crush` 0. A press leaves no soil and is a disc.
+- **`shape`**: a function `(p) => node` in TSL, `p` from −1 to 1 across the print and ahead along its yaw,
+  that answers the depth of the soil from 0 to 1. Without it, a soft disc. A function may read a texture, so a
+  painted sole needs no option of its own.
+- **`at(xz)`**: the TSL node of the four channels at a world position, in the vertex and the fragment stage.
+- **`follow(x, z)`** moves the map, **`update(seconds, renderer)`** draws it if anything changed.
+- **`clear()`** takes every print away; presses stay.
+- **`bendByTracks(tracks)`**: a feature for a sprite kind and a mesh kind, one per tracks, as `groundShade()`
+  is one per map.
+- **`dispose()`** releases the map, the geometries and the materials (`resource-lifecycle.md`).
+
+## 4. How it works
+
+- **Drawing.** One `InstancedVertexObjectGeometry` per kind and one for the presses, in a scene of the tracks'
+  own. The pool brings the slots, the growth of the presses and the narrow uploads: a print is a static object
+  whose slot alone goes up (`touchVO()`), where the demo sends all 1600 again with each write.
+- **Not `FeatureSprites`.** It would save little more than the pool does and cannot write the map: three's
+  `NodeMaterial` clamps the colour it puts out at 0, and a push to the west is negative. The material here is a
+  `NodeMaterial` with a `fragmentNode`, which is written as it stands.
+- **Blending.** The colour channels add, the alpha takes the maximum, both with factors of one, the only ones
+  WebGPU allows with a maximum.
+- **When it draws.** On a print left, a press that changed, a step of the viewer onto another texel. A print
+  that fades over `s` seconds asks for a draw every `s / 64`, one step of its fade that no eye tells from the
+  next. A print still at full strength asks for none.
+- **The renderer** gets its target, clear colour and clear alpha back, as `GroundShadowMap` leaves it.
+- **Out of the map.** A print outside the square is clipped and stays in its ring: who comes back in time finds
+  it. A page with walkers far off leaves none for them.
+- **The bend.** A mesh stage that reads the map at the foot of the instance and moves each vertex by its height
+  above that foot: sideways along the push, down by the crush, at most as far as keeps the plant its length. It
+  runs at `MeshOrder.Offset − 10`, before `wave()`: `wave({weight: 'height'})` then weighs the lowered height,
+  so trodden grass hardly sways; `bendByWind()` ([`wind.md`](wind.md) §4) weighs it alike. The push is a direction of the world and is turned into the space of the mesh.
+- **Beside `GroundShadowMap`.** The shadow map mirrors the features of an `ImpostorField` and draws only on the
+  field's changes. It leaves `bendByTracks()` out by name, as it leaves out `groundShade`.
+
+## 5. Module, refusals
+
+A module of its own, `src/ground-tracks/`, re-exported through its `public-api.ts`. It shares no code with
+`src/ground-shadows/` but the pattern; a map of shadows changes with sun and objects, a map of tracks with time.
+
+Refused, in the words of the library's rules (`AGENTS.md`, "Error and warning messages"):
+
+- `new GroundTracks()`: a `size`, `life` or `radius` that is not positive and finite; a `mapSize` that is no
+  power of two from 256 to 8192; a `capacity` that is no whole number of 1 or more; `crush` or `soil` outside
+  0 to 1; a `push` that is not finite or below 0; a `shape` that is no function;
+- `leave()`: a kind that is not there, with the names that are; a place that is not finite;
+- a write of such a value to a press, and any write to one that was freed;
+- `at()` and `bendByTracks()` once disposed.
+
+A full ring is no error and warns of nothing: that the oldest print goes is what it is for.
+
+## 6. Approaches considered
+
+- **A map that keeps its content and darkens a little each frame.** Prints without a limit, but one fade for
+  all, a second target to copy when the viewer moves, and a rate that hangs on the frame rate.
+- **A tape written round and round, as the heights of `terrain.md` §2.2.** It saves the draw on a move, but
+  what fades has to be drawn again all the same.
+- **The shape as a frame of an atlas.** One draw for all kinds, but a texture to paint before the first
+  footprint. A function covers both.
+- **A list of figures as uniforms, read by every blade.** Fine for one walker without a trail, and what most
+  pages write by hand; its cost grows with figures times blades.
+
+Chosen: quads drawn anew, a ring per kind (§2.2, §2.3).
+
+## 7. Phases
+
+| phase | what | done when |
+| --- | --- | --- |
+| **A** — `GroundTracks` | the map, kinds, presses, `at()`; guide section, catalog entry, specs, browser tests | the measures of §1 on draws and uploads hold |
+| **B** — `bendByTracks()` | the feature on sprites and models; the guide's recipe of a walker through a meadow | a still shows a lane through grass that sways beside it |
+| **C** — the demo | `shieldmaiden-ride` onto it: `Trail.ts` goes, `Meadow.ts` and `Grass.ts` read `at()`; the agent package | the preview looks as before |
+
+Neither phase waits for `terrain.md`.
+
+## 8. Tests
+
+- Specs: a full ring gives up its oldest print and no other kind's; `leave()` uploads one slot; a still frame
+  draws and allocates nothing; a frame with a fading print draws at the steps of §4; a press freed is gone
+  with the next draw, and the handles of the others stay valid; every refusal of §5.
+- Browser tests, under WebGPU and WebGL 2, on a target read back: the push of a press points away from it on
+  all four sides; two presses side by side cancel between them; the soil of two prints over each other is the
+  larger; `yaw` and `mirrored`; the map after a step of the viewer shows the same prints at the same places; the
+  renderer's target and clear state are as before.
+- A browser test of `bendByTracks()` beside `wave()`, on a sprite kind and a mesh kind, in a mesh that is turned.
+
+## 9. Agent package
+
+- **Catalog**: an entry, "Good for" footprints, tyre marks, snow, grass that parts, the ring of a landing; "Not
+  for" marks that stay for good, tracks on walls, and shadows (`GroundShadowMap`).
+- **Skill**: a row "grass that gives way to a figure", and a step in the open-world recipe of `terrain.md` §9.
+
+## 10. Not built, and why
+
+- **Prints that displace the ground.** A deep print in snow wants a grid far finer than the 1.25 m of a terrain;
+  the soil channel darkens and lights a print, and at these sizes that is enough.
+- **Two floors.** A bridge and the path under it share their tracks. Two `GroundTracks` keep them apart.
+- **Tracks for good.** What has to stay belongs into a layer of the terrain or a decal.
+- **`GroundTracks` that finds the feet.** When a foot lands, only the animation of the page knows.
+
+## 11. Left to the builder
+
+- the exact arc of `bendByTracks()`, and whether its strength is a uniform;
+- whether the push of a print fades sooner than its soil;
+- how the largest `mapSize` pays off against a second, smaller map right at the viewer: 2048 texels over 110
+  units give a hoof of 0.34 units six texels.

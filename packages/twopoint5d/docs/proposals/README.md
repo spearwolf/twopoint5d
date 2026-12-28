@@ -84,7 +84,8 @@ caught up.
 ## What is still open
 
 [`docs/roadmap.md`](../roadmap.md) lists what is scheduled, in the order it is built, each step a phase of
-a proposal, ticked off as it is done. Beyond it, what is open lives in the proposals themselves:
+a proposal, ticked off as it is done; the steps of the open world stand in
+[`docs/fahrplan.md`](../../../../docs/fahrplan.md). Beyond it, what is open lives in the proposals themselves:
 
 - a proposal whose status is `idea, not scheduled`, `design sketch`, `proposed` or `specified`;
 - the sections of a proposal that collect open questions or what it leaves for later — for
@@ -138,5 +139,12 @@ scheduled, and each item would get a proposal of its own before it is built.
 | [`natural-scatter.md`](natural-scatter.md) | `Scatter` — places that grow as a forest grows: thickets and clearings out of a noise, groves out of Voronoi cells, spacing and size by place, undergrowth under its trees; the same places for the same ground, seamless across the squares of an endless field |
 | [`scenery-effects.md`](scenery-effects.md) | `GroundShadowMap` — the shadows of impostors on the ground and what stands low on it; `LightPatches` — light that drifts over a still scene; `windAt()` — breeze to storm as the uniforms of `wave()`; `Glitch` — an object that breaks up like a broken render, on sprites and models |
 | [`pick-targets.md`](pick-targets.md) | `PickRegistry` — pick targets per stage: a ray against hit boxes and occluders, a touch tolerance to the nearest visible anchor, sprite targets through a `SpritePicker`, the top layer of a `StageDirector`, `project()` for markers |
+| [`terrain.md`](terrain.md) | `Terrain` and `TerrainMesh` — an endless ground of hills out of a height function: heights in maps written round and round, near and far levels, layers of one's own, the same height for the shader and the page |
+| [`water.md`](water.md) | `Water` — a lake over its bed: swell, refraction, absorption by depth, foam on the shore, a mirror of the scene, a net of light for the ground, `height()` for boats |
+| [`shadows-on-hills.md`](shadows-on-hills.md) | `GroundShadowMap` on a ground that is not flat — `heightAt` and `shadeAtPoint()` |
+| [`object-squares.md`](object-squares.md) | `ObjectSquares` — houses, lamps and colliders of an endless world, square by square; `PlantingBudget#join()` for work of the page's own |
+| [`ground-tracks.md`](ground-tracks.md) | `GroundTracks` — prints that fade and what stands on the ground now, in a map from above; `bendByTracks()` — grass that gives way |
+| [`wind.md`](wind.md) | `Wind` — gusts that travel over the land, the same for the shader and the page; `bendByWind()` for sprites, impostors and models |
+| [`grass-field.md`](grass-field.md) | `GrassField` — a meadow of single blades around the camera, thinned out with the distance, in the wind and out of the way of tracks |
 
 A new proposal is a file of its own here, named after its subject, with a row in this table.

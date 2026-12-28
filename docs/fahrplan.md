@@ -1,0 +1,102 @@
+# Fahrplan: Open World
+
+Die Reihenfolge, in der die Bausteine einer offenen Landschaft in die Library kommen: Boden, Wind, Wasser,
+Schatten, Objekte, Spuren, Gras. Vorbild ist die Lookbook-Demo `shieldmaiden-ride`, die heute alles davon selbst
+baut und am Ende auf der Library steht.
+
+Hier steht, was als Nächstes zu tun ist und was erledigt ist. Wie ein Baustein aussieht, steht in seinem Proposal
+unter [`packages/twopoint5d/docs/proposals/`](../packages/twopoint5d/docs/proposals/README.md); bei Widerspruch
+gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdrücklich frei.
+
+## So arbeitet ein Agent diese Liste ab
+
+1. Den ersten offenen Schritt nehmen, dessen Voraussetzungen abgehakt sind. Ein Schritt ist eine Phase eines
+   Proposals und ein eigener Umsetzungsplan.
+2. Das Proposal ganz lesen, dann [`AGENTS.md`](../AGENTS.md). Gebaut wird erst, wenn das Proposal `specified` ist;
+   steht dort `proposed`, fehlt die Freigabe: fragen.
+3. Fertig ist ein Schritt, wenn die Spalte »done when« der Phase erfüllt ist, Guide, Katalog, Skill und Changelog
+   mitgezogen sind und `pnpm run ci` grün ist.
+4. Im selben Commit: den Schritt hier abhaken und die Statuszeile des Proposals nachziehen, samt der Stellen, an
+   denen der Bau vom Entwurf abweicht.
+5. Fällt unterwegs etwas auf, das nicht zum Schritt gehört: unten unter »Funde« eintragen.
+
+## Die Schritte
+
+### 1. Boden mit Hügeln: `Terrain`
+
+[`terrain.md`](../packages/twopoint5d/docs/proposals/terrain.md) · braucht nichts
+
+- [x] **M** Freigabe: Der Boden darf Hügel haben (2026-12-28)
+- [ ] 1a. `PlantingBudget#join()`: eigene Arbeit im Zeitbudget
+      ([`object-squares.md`](../packages/twopoint5d/docs/proposals/object-squares.md) §7, Phase A); mit `Terrain`
+      freigegeben, das darauf aufbaut
+- [ ] 1b. `Terrain`: Höhen für Shader und CPU, nah und fern (Phase A)
+- [ ] 1c. `TerrainMesh`: der sichtbare Boden, auch für Klicks (Phase B, nach 1b)
+- [ ] 1d. Die Demo auf `Terrain` (Phase C, nach 1c)
+
+### 2. Wind: `Wind`
+
+[`wind.md`](../packages/twopoint5d/docs/proposals/wind.md) · braucht nichts
+
+- [ ] **M** Freigabe
+- [ ] 2a. `Wind` und `bendByWind()` (Phase A)
+- [ ] 2b. Die Demo auf `Wind`; die Bäume folgen den Böen (Phase B)
+
+### 3. Wasser: `Water`
+
+[`water.md`](../packages/twopoint5d/docs/proposals/water.md) · 3a und 3b brauchen nichts
+
+- [ ] **M** Freigabe, samt Umfang: keine Flüsse mit Gefälle, keine Wasserfälle, keine Sicht unter Wasser
+- [ ] 3a. Klares Wasser: Wellen, Durchsicht, Tiefe, Gischt (Phase A)
+- [ ] 3b. Spiegelung (Phase B)
+- [ ] 3c. Die Demo auf `Water` (Phase C, nach 1d)
+
+### 4. Schatten auf Hügeln: `GroundShadowMap`
+
+[`shadows-on-hills.md`](../packages/twopoint5d/docs/proposals/shadows-on-hills.md) · braucht nichts
+
+- [ ] **M** Freigabe
+- [ ] 4a. `heightAt` und `shadeAtPoint()` (Phase A)
+- [ ] 4b. Die Demo ohne den flachen Zwillingswald (Phase B)
+
+### 5. Objekte pro Kachel: `ObjectSquares`
+
+[`object-squares.md`](../packages/twopoint5d/docs/proposals/object-squares.md) · braucht 1a
+
+- [ ] **M** Freigabe
+- [ ] 5a. `ObjectSquares` (Phase B)
+- [ ] 5b. `Finds.ts` der Demo darauf (Phase C)
+
+### 6. Spuren im Boden: `GroundTracks`
+
+[`ground-tracks.md`](../packages/twopoint5d/docs/proposals/ground-tracks.md) · braucht nichts
+
+- [ ] **M** Freigabe
+- [ ] 6a. `GroundTracks`: Abdrücke und was gerade dort steht (Phase A)
+- [ ] 6b. `bendByTracks()`: Pflanzen weichen aus (Phase B)
+- [ ] 6c. Die Demo auf `GroundTracks` (Phase C)
+
+### 7. Gras aus einzelnen Halmen: `GrassField`
+
+[`grass-field.md`](../packages/twopoint5d/docs/proposals/grass-field.md) · nutzt fast alles davor, darum zuletzt
+
+- [ ] **M** Freigabe
+- [ ] 7a. Halme im Wind auf flachem Boden, Kosten auf Desktop, Laptop und Handy gemessen (Phase A, nach 2a)
+- [ ] 7b. Auf Hügeln, mit Spuren und dem Boden darunter (Phase B, nach 6a)
+- [ ] 7c. Die Demo auf `GrassField` (Phase C, nach 1d, 2b, 4b und 6c)
+
+## Abnahme
+
+- [ ] `shieldmaiden-ride` sieht aus wie heute und ist nicht langsamer; von Hand gebaut sind nur noch Figuren, Himmel,
+      Berge und der Inhalt der Welt
+- [ ] Das Skill-Rezept »An open world with hills« führt von der Höhenfunktion bis zu Wasser, Schatten, Spuren und Gras
+- [ ] **M** Release
+
+## Funde
+
+- [ ] Unter `RectangularVisibilityArea` wandert der Node des `Map2DTileRenderer` mit der Kartenmitte; was eine eigene
+      Factory dort in Weltkoordinaten hinstellt, schwebt davon. Das fehlt im TSDoc von `IMapTileFactory#addToNode`
+      (`packages/twopoint5d/src/map2d/types.ts`), in `map2d.md` und im Katalogeintrag `tile-map-parts-of-your-own`.
+- [ ] `Water.ts` der Demo gibt beim `dispose()` eine unbenutzte Textur frei und nicht die Kopien, die
+      `viewportTexture()` anlegt. Erledigt sich mit 3c.
+- [ ] `Grass.ts` der Demo enthält in `#belongs()` ein wirkungsloses `from * 0`. Erledigt sich mit 7c.

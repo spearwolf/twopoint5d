@@ -315,7 +315,8 @@ Chosen: fields over the ground and a thinning by priority (§2.2), seamless by c
 - **Paths, rivers, roads** that clear a band through the forest: a page multiplies its own mask into the
   density through `density.fn` (§11) instead of a vocabulary of shapes in the library.
 - **Slopes and altitude** as factors of the density: the ground of the library is flat; a page with a
-  terrain folds its slope into `density.fn` and its height into `heightAt`.
+  terrain folds its slope into `density.fn` and its height into `heightAt`. A ground with hills is proposed in
+  [`terrain.md`](terrain.md), which hands `Scatter` that function.
 
 ## 11. Left to the builder
 
