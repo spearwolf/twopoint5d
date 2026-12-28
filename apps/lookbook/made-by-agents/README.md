@@ -24,13 +24,16 @@ result is never repaired by hand. A prompt that changes needs a new run.
 
 ## The runs
 
-All three on 2026-12-25 with Claude Sonnet 5.6, as subagents of Claude Code, on the library as built from
-`main` (0.28.0 and what `[Unreleased]` held), `three` 0.188. The first attempt each.
+The first three on 2026-12-25 on the library as built from `main` (0.28.0 and what `[Unreleased]` held),
+`open-world-walk` on 2026-12-29 (0.29.0 and what `[Unreleased]` held). All with Claude Sonnet 5.6, as subagents of
+Claude Code, `three` 0.188. The first attempt each at these words; `open-world-walk` had a trial before it, with a
+brief of its own and a log to write, whose findings went into the library and its guide.
 
 | | time | lines below `src/` | what the agent wrote by hand |
 | --- | --- | --- | --- |
 | `street-brawl` | 7:21 | 804 | input by keys and touch, collisions, combat, the bots, camera, backdrop copies, HUD |
 | `website-hero` | 4:23 | 257 | backdrop copies, easing of the pointer, the arc of the kick |
+| `open-world-walk` | 8:48 | 619 | height noise, sky and haze, the ruins, trees, crates and the walker as geometry, input, camera follow, the push out of a wall, the crates that stay gone |
 | `title-screen` | 8:47 | 388 | state of the menu and its input, lettering, movement of the bots, scroll offsets |
 
 No loader, shader or frame loop of their own in any of them. Looked at by hand in Chromium, under WebGPU

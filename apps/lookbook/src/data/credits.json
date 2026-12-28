@@ -407,7 +407,7 @@
       "tools": ["Claude Sonnet 5.6"],
       "files": ["public/made-by-agents/**"],
       "image": "public/made-by-agents/street-brawl.webp",
-      "note": "An agent wrote each from one prompt of the agents page. The art in them is the street fight kit, CC0."
+      "note": "An agent wrote each from one prompt of the agents page. The art in them is the street fight kit, CC0; the open world draws its own out of code."
     },
     {
       "id": "night-city",
