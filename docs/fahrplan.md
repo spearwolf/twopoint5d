@@ -99,7 +99,7 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 
 - [x] `shieldmaiden-ride` sieht aus wie heute und ist nicht langsamer; von Hand gebaut sind nur noch Figuren, Himmel,
       Berge und der Inhalt der Welt (2026-12-28: auf einer RTX 4070 Ti bei 1080p unter WebGPU in jeder Szene schneller,
-      ein Ritt im Mittel 10,6 statt 15,0 ms, unter WebGL 2 gleichauf)
+      ein Ritt im Mittel 10,9 statt 12,4 ms, unter WebGL 2 gleichauf)
 - [x] Das Skill-Rezept »An open world with hills« führt von der Höhenfunktion bis zu Wasser, Schatten, Spuren und Gras:
       »Open world« in `recipes.md`, mit einer ganzen Seite, die auch im Guide steht
 - [ ] **M** Release
