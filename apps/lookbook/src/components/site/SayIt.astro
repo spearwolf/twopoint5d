@@ -24,14 +24,20 @@ import {KIT, ORDERS, promptOf, resultOf} from '../../site/sayIt';
           <div class="step-card">
             <CopyBlock text={promptOf(order, Astro.site!)} />
           </div>
-          <p>
-            Paste it as it is. The art comes along: a fighter with ten moves, a bot in four colours, a city in three layers and a
-            tile set,{' '}
-            <a href={KIT} download>
-              as a zip
-            </a>
-            , free to use.
-          </p>
+          {order.art ? (
+            <p>
+              Paste it as it is. There is no art to bring: the land, the grass, the water and the wind come out of the library.
+            </p>
+          ) : (
+            <p>
+              Paste it as it is. The art comes along: a fighter with ten moves, a bot in four colours, a city in three layers and
+              a tile set,{' '}
+              <a href={KIT} download>
+                as a zip
+              </a>
+              , free to use.
+            </p>
+          )}
         </div>
         <figure>
           <a class="play" href={page} data-play>
@@ -109,7 +115,8 @@ import {KIT, ORDERS, promptOf, resultOf} from '../../site/sayIt';
 
   .say-it:has(input[value='street-brawl']:checked) [data-order='street-brawl'],
   .say-it:has(input[value='website-hero']:checked) [data-order='website-hero'],
-  .say-it:has(input[value='title-screen']:checked) [data-order='title-screen'] {
+  .say-it:has(input[value='title-screen']:checked) [data-order='title-screen'],
+  .say-it:has(input[value='open-world-walk']:checked) [data-order='open-world-walk'] {
     display: grid;
   }
 

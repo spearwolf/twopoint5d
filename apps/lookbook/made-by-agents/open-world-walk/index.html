@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Last Light</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #140f1c; font: 14px/1.4 system-ui, sans-serif; color: #f6e3c8; }
+  canvas { display: block; touch-action: none; outline: none; }
+  .hud, .hint, #loading, #stick, .vignette { position: fixed; pointer-events: none; user-select: none; }
+  .vignette { inset: 0; background: radial-gradient(ellipse at 50% 46%, transparent 52%, rgb(14 6 20 / .55) 100%); }
+  .hud { top: max(14px, env(safe-area-inset-top)); left: 16px; letter-spacing: .08em; text-shadow: 0 1px 4px #000; }
+  .hint { bottom: max(12px, env(safe-area-inset-bottom)); width: 100%; text-align: center; opacity: .75; text-shadow: 0 1px 4px #000; }
+  #loading { inset: 0; display: grid; place-items: center; background: #140f1c; letter-spacing: .3em; }
+  #stick { width: 116px; height: 116px; margin: -58px; border: 2px solid rgb(255 225 190 / .5); border-radius: 50%; display: none; }
+  #stick i { position: absolute; left: 36px; top: 36px; width: 44px; height: 44px; border-radius: 50%; background: rgb(255 225 190 / .5); }
+</style>
+</head>
+<body>
+<canvas id="canvas" resize-to="window" tabindex="0" aria-label="Walk through an open world at dusk"></canvas>
+<div class="vignette"></div>
+<div class="hud" aria-live="polite">LIGHTS GATHERED <b id="count">0</b></div>
+<div class="hint" id="hint">W S walk · A D turn · Shift run · drag to look around</div>
+<div id="stick"><i></i></div>
+<div id="loading">WAITING FOR DUSK</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

@@ -24,6 +24,8 @@ export interface Order {
   what: string;
   /** what happens in it */
   how: string;
+  /** the art it is made of, for the prompt, where it is not the starter kit */
+  art?: string;
   /** what its picture shows */
   alt: string;
   run: Run;
@@ -54,14 +56,23 @@ export const ORDERS: readonly Order[] = [
     alt: 'The title Neon Fist in yellow over a neon city, below it Start, Options and Quit, and robots in four colours that roll past.',
     run: {minutes: '8:47', lines: 388, model: 'Claude Sonnet 5.6', date: '25 December 2026'},
   },
+  {
+    id: 'open-world-walk',
+    label: 'an open world',
+    what: 'a walk through an open world at dusk',
+    art: 'No art to load: everything is simple geometry and colour, lit like a film.',
+    how: 'Hills without an end, dry grass up to the hips, gusts one can see coming, long shadows, ruined houses nobody walks through, and a lake that mirrors the sky. Third person, by keyboard and on a phone by touch; a trail stays in the grass. Glowing crates lie about, a collected one stays gone, and every start leads into the same world.',
+    alt: 'A walker in a red coat stands to the hips in golden grass above a lake that mirrors a violet evening sky; a ruin, bare trees and glowing crates, hills with more of them to the horizon.',
+    run: {minutes: '8:48', lines: 619, model: 'Claude Sonnet 5.6', date: '29 December 2026'},
+  },
 ];
 
 /** The words of an order. @param site the origin of the site */
-export const promptOf = ({what, how}: Pick<Order, 'what' | 'how'>, site: URL): string =>
+export const promptOf = ({what, how, art}: Pick<Order, 'what' | 'how' | 'art'>, site: URL): string =>
   [
     `Build me ${what} with @spearwolf/twopoint5d.`,
     'Read node_modules/@spearwolf/twopoint5d/CAPABILITIES.md first.',
-    `The art: download ${new URL(KIT, site).href} and unpack it into art/. Its README.md says what is in it.`,
+    art ?? `The art: download ${new URL(KIT, site).href} and unpack it into art/. Its README.md says what is in it.`,
     how,
     'Before you write a loader, a shader or a frame loop of your own: check whether the library ships it.',
     'Then open it in a browser and look at it before you tell me it works.',
