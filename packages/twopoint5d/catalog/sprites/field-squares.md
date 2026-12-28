@@ -11,7 +11,7 @@ exports:
   - FieldSquaresPlace
   - FieldSquaresHandle
   - FieldSquaresReplantOptions
-builds: [strategy-2-5d, boomer-shooter, website-visual]
+builds: [open-world, strategy-2-5d, boomer-shooter, website-visual]
 demos: [gale-wood]
 guide:
   - sprites.md#endless-fields-fieldsquares

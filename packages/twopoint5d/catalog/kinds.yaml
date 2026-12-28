@@ -30,6 +30,9 @@ builds:
   - id: endless-2d-map
     title: Endless 2D map
     description: A tile map that scrolls without an end
+  - id: open-world
+    title: Open world
+    description: A land in 3D to walk, drive or fly over, with hills, weather and no edge
   - id: parallax-scroller
     title: Parallax scroller
     description: Layers that move at different speeds behind the action

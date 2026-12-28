@@ -75,7 +75,7 @@ A sheet per colour variant, or a shader of your own that looks each texel up in 
 | `assets` | the art a decider has that the feature takes: ids of `assets` in `kinds.yaml` |
 | `builds` | what a decider builds that the feature serves: ids of `builds` in `kinds.yaml` |
 | `demos` | lookbook demos that show the feature: the `<id>` of `apps/lookbook/src/pages/lookbook/demos/_<id>.json` |
-| `guide` | the guide sections that document the feature, as `file.md#anchor` — a heading's GitHub slug in `sprites.md`, `text.md`, `map2d.md`, `display.md`, `textures.md`, `stages.md`, `stage-art.md` or `resource-lifecycle.md` |
+| `guide` | the guide sections that document the feature, as `file.md#anchor` — a heading's GitHub slug in `sprites.md`, `text.md`, `map2d.md`, `display.md`, `textures.md`, `stages.md`, `stage-art.md`, `open-world.md` or `resource-lifecycle.md` |
 | `combinesWith` | `id` of another entry and `why`, one line on what the two give together |
 | `variants` | `name`, a one-line `description`, and the `demo` that shows it where one does |
 | `handRolled` | what an agent writes instead of the feature, counted by the briefing eval (`scripts/briefingEval/countHandRolled.mjs`): `pattern`, a JavaScript regular expression over one line of source, without flags; `says`, the hint, from the reader's side; `hit` and `miss`, a line the pattern must match and one it must not |

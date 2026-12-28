@@ -81,8 +81,8 @@ describe('readCatalog', () => {
 
   it('reads the real vocabulary', () => {
     const {topics, kinds} = /** @type {any} */ (readCatalog());
-    assert.equal(topics.length, 14);
+    assert.equal(topics.length, 15);
     assert.equal(kinds.assets.length, 8);
-    assert.equal(kinds.builds.length, 9);
+    assert.equal(kinds.builds.length, 10);
   });
 });

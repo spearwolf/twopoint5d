@@ -9,6 +9,7 @@
 - {id: animation, title: Animation}
 - {id: text, title: Text}
 - {id: tile-maps, title: Tile maps}
+- {id: open-world, title: Open world}
 - {id: stage-art, title: Stage art}
 - {id: vertex-objects, title: Vertex objects}
 - {id: controls, title: Controls}

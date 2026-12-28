@@ -67,6 +67,7 @@ describe('checkCatalog', () => {
       'text.md',
       'map2d.md',
       'stage-art.md',
+      'open-world.md',
       'resource-lifecycle.md',
     ]);
   });

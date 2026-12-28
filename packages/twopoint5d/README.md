@@ -147,7 +147,8 @@ Thousands of textured sprites in 3D space, drawn in a single draw call.
   repository, see the [project README](../../README.md)
 - the guides: [sprites](docs/sprites.md), [text](docs/text.md), [tile maps](docs/map2d.md),
   [stages](docs/stages.md), [display: resolution and frame rate](docs/display.md),
-  [textures: texture classes](docs/textures.md),
+  [textures: texture classes](docs/textures.md), [stage art](docs/stage-art.md),
+  [open worlds](docs/open-world.md),
   [resource lifecycle](docs/resource-lifecycle.md),
   [architecture](docs/architecture.md)
 

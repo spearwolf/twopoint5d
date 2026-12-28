@@ -28,7 +28,7 @@ Read in this order and stop once the question is answered:
 2. `node_modules/@spearwolf/twopoint5d/catalog/<topic>/<id>.md` — one entry per feature: Good for,
    Not for (with the entry to use instead), Saves you from, and what it combines with.
 3. `node_modules/@spearwolf/twopoint5d/docs/<guide>.md` — the guides: `display`, `stages`,
-   `sprites`, `textures`, `text`, `map2d`, `stage-art`, `resource-lifecycle`. They are long:
+   `sprites`, `textures`, `text`, `map2d`, `stage-art`, `open-world`, `resource-lifecycle`. They are long:
    `grep -n '^#'` the file, then read the one section.
 4. Online, the same texts: `https://twopoint5d.dev/atlas/<topic>/<id>/` and
    `https://twopoint5d.dev/docs/<guide>/`. The site may show features newer than the installed

@@ -179,7 +179,9 @@ highly experimental. The written documentation:
   maps](packages/twopoint5d/docs/map2d.md), [display: resolution and frame
   rate](packages/twopoint5d/docs/display.md), [textures: texture
   classes](packages/twopoint5d/docs/textures.md), [stages: projections, layers and
-  post-processing](packages/twopoint5d/docs/stages.md)
+  post-processing](packages/twopoint5d/docs/stages.md), [stage
+  art](packages/twopoint5d/docs/stage-art.md), [open
+  worlds](packages/twopoint5d/docs/open-world.md)
 - [Vertex objects](packages/twopoint5d/src/vertex-objects/README.md)
 - [Resource lifecycle](packages/twopoint5d/docs/resource-lifecycle.md)
 - [Library architecture](packages/twopoint5d/docs/architecture.md) and

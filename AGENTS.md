@@ -413,7 +413,8 @@ libraries.
   [display](packages/twopoint5d/docs/display.md),
   [textures](packages/twopoint5d/docs/textures.md),
   [stages](packages/twopoint5d/docs/stages.md), [stage
-  art](packages/twopoint5d/docs/stage-art.md) — written for the users of the library;
+  art](packages/twopoint5d/docs/stage-art.md), [open
+  worlds](packages/twopoint5d/docs/open-world.md) — written for the users of the library;
   they describe the code as it is, with no internals and no history, and a new or changed
   feature changes its guide section and its catalog entry in the same commit
 - [Feature catalog](packages/twopoint5d/catalog/README.md) — written for deciders, human

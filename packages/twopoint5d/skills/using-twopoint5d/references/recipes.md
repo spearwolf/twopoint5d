@@ -87,6 +87,27 @@ export function frame() {
 export {tileRenderer, tileSprites};
 ```
 
+## Open world
+
+A land in 3D without an edge, to walk, drive or fly over. Take the steps you need: each block stands
+alone, works on a flat ground too, and meets the others through a function or a node.
+
+<!-- step: terrain -->
+
+<!-- step: plants -->
+
+<!-- step: object-squares -->
+
+<!-- step: water -->
+
+<!-- step: shadows -->
+
+<!-- step: wind -->
+
+<!-- step: ground-tracks -->
+
+<!-- step: grass-field -->
+
 ## Parallax scroller
 
 Layers that move at different speeds behind the action.
