@@ -8,7 +8,7 @@ exports:
   - SpriteFieldOptions
   - SpriteFieldHandle
   - SpriteFieldPlace
-builds: [strategy-2-5d, boomer-shooter, website-visual]
+builds: [open-world, strategy-2-5d, boomer-shooter, website-visual]
 demos: [gale-wood, hacker-wood]
 guide:
   - sprites.md#fields-standing-sprites-in-chunks-spritefield

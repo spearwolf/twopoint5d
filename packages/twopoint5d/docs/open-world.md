@@ -1,4 +1,4 @@
-# Open worlds
+# Open worlds: land, water, shadows, wind, tracks and grass
 
 An open world is a ground without an edge and everything that makes it one: hills, houses and walls that come
 and go, water, shadows that follow the slope, wind, tracks, grass. Each of these is a block of its own. None asks

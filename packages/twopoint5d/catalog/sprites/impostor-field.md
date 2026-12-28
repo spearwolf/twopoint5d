@@ -18,7 +18,7 @@ exports:
   - IFieldChange
   - ImpostorFieldChange
 assets: [gltf-model]
-builds: [strategy-2-5d, website-visual]
+builds: [open-world, strategy-2-5d, website-visual]
 demos: [gale-wood, hacker-wood]
 guide:
   - sprites.md#fields-of-your-own-models-impostorfield

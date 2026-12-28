@@ -13,7 +13,7 @@ exports:
   - ScatterAvoid
   - ScatterAround
   - ScatterSpecies
-builds: [strategy-2-5d, website-visual]
+builds: [open-world, strategy-2-5d, website-visual]
 demos: [gale-wood, hacker-wood]
 guide:
   - sprites.md#natural-scattering-scatter
