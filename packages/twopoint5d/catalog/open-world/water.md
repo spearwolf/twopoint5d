@@ -21,6 +21,8 @@ guide:
   - open-world.md#what-the-water-costs
   - open-world.md#what-the-water-does-not-do
 combinesWith:
+  - id: terrain
+    why: "A `Water` takes `heightNode()` of the `Terrain` as its ground, so the shallows, the foam and the depth follow the shore, and `onTile` tells which tiles lie low enough to be flooded."
   - id: gusts
     why: "`setWind(wind.x, wind.z, wind.strength)` hands one `Wind` to the lake: the waves run the way the grass on its shore bends, and rise with the same storm."
   - id: ground-shadow-map

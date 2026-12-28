@@ -4655,8 +4655,9 @@ What is refused, and when:
   a disc or a count masks the density through `density.fn`, or takes what a rectangle answers.
 - **Paths, rivers, roads.** There is no vocabulary of shapes: a page multiplies a mask of its own into the
   density through `density.fn`.
-- **Slopes and altitude.** The ground is flat: a terrain folds its slope into `density.fn` and its height
-  into `heightAt`.
+- **Slopes and altitude.** A scatter knows no hills by itself: hand it the height function of the ground as
+  `heightAt`, the one a [`Terrain`](open-world.md#a-ground-with-hills-terrain-and-terrainmesh) takes, and keep
+  trees off steep slopes and high places in `density.fn`.
 
 `density.fn` is read at a point and nowhere else, so a function of `x`, `z` and the density alone keeps
 the squares seamless. A wood within a disc of 200 units that thins out over its last 40, a path 6 units
@@ -4812,6 +4813,9 @@ fields' `update()`.
   budget to an [`ObjectSquares`](open-world.md#things-in-an-endless-world-objectsquares). A factory handed
   no budget works under one of its own of 3 ms, `squares.budget`,
   and that one's `update()` is yours to call.
+- **The ground shares it as well.** A
+  [`Terrain`](open-world.md#a-ground-with-hills-terrain-and-terrainmesh) handed the budget works its hills out
+  under it, in turns with the fields.
 - **Work of your own takes its turn too.** What a page works out bit by bit beside the plants — a
   path-finding, the mesh of a town — joins the budget with `budget.join(work)` instead of keeping a clock
   of its own on top: `work.step(deadline)` does one short step and is called while `work.settled` is

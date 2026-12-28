@@ -72,7 +72,7 @@ describe('PlantingBudget', () => {
     field.dispose();
   });
 
-  test('a frame with every square planted reads the clock once, for its deadline', () => {
+  test('a frame with every square planted reads no clock', () => {
     const field = new SpriteField(Kind, {chunkSize: 10, extent: 1});
     const squares = new FieldSquares(field, (col) => [{x: 10 * col + 5, y: 0, z: 5}]);
     squares.createTile(new Map2DTileCoords(0, 0, new AABB2(0, 0, 10, 10)));
@@ -83,7 +83,7 @@ describe('PlantingBudget', () => {
     const now = vi.mocked(performance.now);
     now.mockClear();
     squares.budget.update(1 / 60);
-    expect(now).toHaveBeenCalledTimes(1);
+    expect(now).not.toHaveBeenCalled();
     field.dispose();
   });
 

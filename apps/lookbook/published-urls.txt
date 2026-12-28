@@ -31,6 +31,7 @@
 /atlas/open-world/ground-tracks/
 /atlas/open-world/gusts/
 /atlas/open-world/object-squares/
+/atlas/open-world/terrain/
 /atlas/open-world/water/
 /atlas/sprite-features/anchor/
 /atlas/sprite-features/animated-frames/

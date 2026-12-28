@@ -16,6 +16,8 @@ guide:
   - open-world.md#what-the-object-squares-refuse-and-when-something-throws
   - open-world.md#what-object-squares-cost-and-who-disposes-what
 combinesWith:
+  - id: terrain
+    why: "Houses, lamps and colliders of `ObjectSquares` stand on the land by the height function the `Terrain` draws, both worked out within one `PlantingBudget`."
   - id: field-squares
     why: "One `PlantingBudget` for the houses and the plants: `ObjectSquares` sets down what comes in ones and twos, `FieldSquares` plants what comes in hundreds, and they take turns within the same milliseconds of a frame."
   - id: spatial-hash-grid

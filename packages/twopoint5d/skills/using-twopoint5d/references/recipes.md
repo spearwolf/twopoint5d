@@ -92,9 +92,79 @@ export {tileRenderer, tileSprites};
 A land in 3D without an edge, to walk, drive or fly over. Take the steps you need: each block stands
 alone, works on a flat ground too, and meets the others through a function or a node.
 
-<!-- step: terrain -->
+1. [Terrain](https://twopoint5d.dev/atlas/open-world/terrain/) — the ground: write the land as a function, `(x, z) => height`: noise, a height map sampled, terraces. Everything else hangs on that one function: the ground that is drawn, the trees planted on it, the feet that walk over it. A flat world skips this step.
 
-<!-- step: plants -->
+   ```ts check
+   import {PlantingBudget, Terrain, TerrainMesh} from '@spearwolf/twopoint5d';
+   import {color, mix, positionWorld, smoothstep} from 'three/tsl';
+   import {MeshStandardNodeMaterial, type Object3D, type PerspectiveCamera, type Scene, type WebGPURenderer} from 'three/webgpu';
+
+   declare const renderer: WebGPURenderer; // after await renderer.init()
+   declare const scene: Scene;
+   declare const camera: PerspectiveCamera;
+   declare const hero: Object3D;
+
+   export const heightAt = (x: number, z: number) => 25 * Math.sin(x / 140) * Math.cos(z / 110) + 4 * Math.sin(x / 31 + z / 23);
+
+   export const budget = new PlantingBudget(3); // the milliseconds a frame spends on new land and new plants
+   export const terrain = new Terrain({
+     heightAt,
+     budget,
+     levels: [
+       {tileSize: 80, view: 1120, texels: 64}, // a height every 1.25 units around the hero
+       {tileSize: 320, view: 3200, texels: 20}, // one every 16 out to the haze
+     ],
+   });
+
+   const material = new MeshStandardNodeMaterial({roughness: 1});
+   const steep = terrain.normalNode(positionWorld.xz).y.oneMinus();
+   material.colorNode = mix(color('#6d7350'), color('#6b625c'), smoothstep(0.05, 0.15, steep));
+   const ground = new TerrainMesh(terrain, material);
+   scene.add(ground);
+
+   export function frame(seconds: number) {
+     terrain.follow(hero.position.x, hero.position.z);
+     budget.update(seconds);
+     terrain.update(renderer); // from here on height() and the picture show the new land
+     hero.position.y = terrain.height(hero.position.x, hero.position.z);
+     ground.update(camera);
+   }
+   ```
+
+   - What moves asks `terrain.height()`, what is planted takes `heightAt` itself.
+   - Fog that closes before `view / 2` of the coarsest level hides where the land ends.
+   - What else hangs on the place, a road or moisture, is a layer: `layers: {land: {fill(x, z, height, out) {…}}}`, read
+     with `terrain.layerNode('land', positionWorld.xz)`.
+
+2. What grows and stands on it: the recipe "Standing scenery over a wide ground" below, with two changes: every [`Scatter`](https://twopoint5d.dev/atlas/sprites/scatter/) takes `heightAt`, and the [`FieldSquares`](https://twopoint5d.dev/atlas/sprites/field-squares/) take the budget of the terrain. Their maps follow the hero as the terrain does.
+
+   ```ts check
+   import {FieldSquares, type ImpostorField, Map2D, Map2DTileRenderer, type PlantingBudget, RectangularVisibilityArea, Scatter} from '@spearwolf/twopoint5d';
+
+   declare const heightAt: (x: number, z: number) => number;
+   declare const budget: PlantingBudget;
+   declare const forest: ImpostorField; // chunkSize 100, its species 'pine' added
+
+   const pines = new Scatter({
+     seed: 7,
+     spacing: [5, 14],
+     species: {pine: 1},
+     heightAt,
+     // none where the ground climbs more than 0.6 a unit
+     density: {fn: (x, z, density) => (Math.hypot(heightAt(x + 1, z) - heightAt(x, z), heightAt(x, z + 1) - heightAt(x, z)) > 0.6 ? 0 : density)},
+   });
+
+   export const woods = new Map2D();
+   woods.tileWidth = woods.tileHeight = forest.chunkSize;
+   woods.visibilitor = new RectangularVisibilityArea(900, 900);
+   woods.addTileRenderer(new Map2DTileRenderer(new FieldSquares(forest, {scatter: pines}, {budget})));
+
+   export function follow(x: number, z: number) {
+     woods.centerX = x;
+     woods.centerY = z;
+     woods.update(); // before budget.update()
+   }
+   ```
 
 3. [Things in an endless world](https://twopoint5d.dev/atlas/open-world/object-squares/) — houses, wrecks, colliders, triggers, sounds: one function says what stands in a square of the ground, `ObjectSquares` calls it for the squares around the player and undoes them behind. The function runs again on every return, so it draws from the square's `random()`, never from `Math.random()`. Draw first, then ask what the player changed — a door opened, a crate broken, kept by you in a `Set` under `col`, `row` and an index —, since a draw left out moves all that follow; a second `ObjectSquares` over the same grid takes a `seed` of its own. Positions are those of the world; objects go into `group`, everything else gets its way back through `onFree()`. No light in a `group`: each one that comes or goes has three.js build every lit material anew, a hitch of up to nearly a second; a fixed number of lights moves to the nearest lamps, or `renderer.lighting` is a `DynamicLighting` of three.js. Pushing the player out of the colliders, a neon city, triggers and sounds: [the guide](https://twopoint5d.dev/docs/open-world/#things-in-an-endless-world-objectsquares).
 
@@ -143,40 +213,38 @@ alone, works on a flat ground too, and meets the others through a function or a 
    }
    ```
 
-**Water.** [Water](https://twopoint5d.dev/atlas/open-world/water/) — one sheet the ground rises through. Hand it
-the height of the ground as nodes, tell it the sun and the wind, and move it once a frame. By its look it is a lake, a
-sea, a black street that mirrors its neon or a basin of sludge; nothing in the scene needs a `renderOrder`:
+4. [Water](https://twopoint5d.dev/atlas/open-world/water/) — one sheet the ground rises through. Hand it the height of the ground as nodes, tell it the sun and the wind, and move it once a frame. By its look it is a lake, a sea, a black street that mirrors its neon or a basin of sludge; nothing in the scene needs a `renderOrder`:
 
-```ts check
-import {Water} from '@spearwolf/twopoint5d';
-import {type Node, type Object3D, type PerspectiveCamera, type Scene, Vector3} from 'three/webgpu';
+   ```ts check
+   import {Water} from '@spearwolf/twopoint5d';
+   import {type Node, type Object3D, type PerspectiveCamera, type Scene, Vector3} from 'three/webgpu';
 
-declare const scene: Scene;
-declare const camera: PerspectiveCamera;
-declare const boat: Object3D;
-declare const wader: Object3D;
-declare const meadow: Object3D;
-/** The height of the ground at a place, as nodes. */
-declare function groundHeight(xz: Node<'vec2'>): Node<'float'>;
+   declare const scene: Scene;
+   declare const camera: PerspectiveCamera;
+   declare const boat: Object3D;
+   declare const wader: Object3D;
+   declare const meadow: Object3D;
+   /** The height of the ground at a place, as nodes: `(xz) => terrain.heightNode(xz)`. */
+   declare function groundHeight(xz: Node<'vec2'>): Node<'float'>;
 
-const lake = new Water({level: 0, groundHeight, shallow: '#2fa79a', deep: '#125a86'});
-lake.setSun(new Vector3(-0.5, 0.6, -0.6));
-lake.setWind(0.86, 0.51, 0.5); // with a `Wind` in the scene: (wind.x, wind.z, wind.strength), in every frame
-lake.unmirrored(meadow); // what nobody would miss in the mirror is not drawn twice
-scene.add(lake);
+   const lake = new Water({level: 0, groundHeight, shallow: '#2fa79a', deep: '#125a86'});
+   lake.setSun(new Vector3(-0.5, 0.6, -0.6));
+   lake.setWind(0.86, 0.51, 0.5); // with a `Wind` in the scene: (wind.x, wind.z, wind.strength), in every frame
+   lake.unmirrored(meadow); // what nobody would miss in the mirror is not drawn twice
+   scene.add(lake);
 
-export function frame(seconds: number) {
-  lake.stir(wader.position.x, wader.position.z, 0.6); // told anew in every frame
-  lake.update(camera, seconds); // after the camera has moved, before the draw
-  boat.position.y = lake.height(boat.position.x, boat.position.z);
-}
-```
+   export function frame(seconds: number) {
+     lake.stir(wader.position.x, wader.position.z, 0.6); // told anew in every frame
+     lake.update(camera, seconds); // after the camera has moved, before the draw
+     boat.position.y = lake.height(boat.position.x, boat.position.z);
+   }
+   ```
 
-- Without a slope — a harbour, a tank — leave `groundHeight` out and give a `depth`; an `area` holds a pond in its place.
-- The mirror costs what the scene costs: `mirror: false` with a `sky` colour for a puddle or a slow GPU.
-- A sign brighter than white glows in the water too, under `createEmissiveBloom()`.
+   - Without a slope — a harbour, a tank — leave `groundHeight` out and give a `depth`; an `area` holds a pond in its place.
+   - The mirror costs what the scene costs: `mirror: false` with a `sky` colour for a puddle or a slow GPU.
+   - A sign brighter than white glows in the water too, under `createEmissiveBloom()`.
 
-Guide: [water](https://twopoint5d.dev/docs/open-world/#water-water), [its options](https://twopoint5d.dev/docs/open-world/#the-options-of-the-water).
+   Guide: [water](https://twopoint5d.dev/docs/open-world/#water-water), [its options](https://twopoint5d.dev/docs/open-world/#the-options-of-the-water).
 
 5. [Shadows that follow the slope](https://twopoint5d.dev/atlas/sprites/ground-shadow-map/) — `new GroundShadowMap({nearHalf, middleHalf, farHalf, endless: true, heightAt})` with the height function of your land, `setSun()` towards the sun, `add()` for the fields planted on it and `addMesh()` for a pylon, a wreck, a wall. The ground reads `shadeAtPoint(positionWorld)`, never `shadeAt(positionWorld.xz)`, which finds the shadow beside the foot on a hill; grass and folk take `groundShade(shadows)` and read by their height themselves. The lower the sun, the larger `farHalf`. A flat world leaves `heightAt` out and reads `shadeAt()`. [Shadows that follow the slope](https://twopoint5d.dev/docs/open-world/#shadows-that-follow-the-slope) is the whole page.
 
