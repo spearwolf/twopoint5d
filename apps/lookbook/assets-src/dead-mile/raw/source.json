@@ -9,6 +9,7 @@
   "files": [
     {
       "file": "key-art.webp",
+      "retouched": "The first two words on the billboard came close to the name of a real brand: taken off with sharp, their place filled from the paper around them; ESTATES is left.",
       "model": "gpt_image_2_6",
       "job": "bd169e40-d9c8-434a-a8d8-d8883699e430",
       "date": "2026-12-28",
@@ -138,6 +139,7 @@
     },
     {
       "file": "posters.webp",
+      "retouched": "The first two words on poster 1 came close to the name of a real brand: taken off with sharp, their place filled from the paper around them; ESTATES is left.",
       "model": "gpt_image_2_6",
       "job": "79408021-17bc-47f9-816c-dae68fe1111a",
       "date": "2026-12-28",
