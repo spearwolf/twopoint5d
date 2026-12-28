@@ -629,6 +629,24 @@ describe('ObjectSquares', () => {
     squares.dispose();
   });
 
+  test('says nothing to a field of the page that hangs in the group: its shadow map would take it for gone', () => {
+    const budget = new PlantingBudget();
+    const field = new SpriteField(defineSprite({base: QuadBase, features: [InstancePosition, BillboardPlacement, QuadSize]}), {
+      chunkSize: 10,
+      extent: 1,
+    });
+    const gone = vi.fn();
+    (field as unknown as {addEventListener(type: string, listener: () => void): void}).addEventListener('dispose', gone);
+    const squares = new ObjectSquares(({group}) => group.add(field), {budget});
+    const made = squares.createTile(tile(0, 0))!;
+    budget.update(0);
+    expect(field.parent).not.toBe(null);
+    squares.destroyTile(made);
+    expect(gone).not.toHaveBeenCalled();
+    squares.dispose();
+    field.dispose();
+  });
+
   test('leaves what the renderer holds of an object that onFree() takes out of the group, for the next square', () => {
     const budget = new PlantingBudget();
     const clone = new Mesh(new BoxGeometry(), new MeshBasicNodeMaterial());

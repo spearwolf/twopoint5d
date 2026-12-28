@@ -1,4 +1,4 @@
-import {Group, type Object3D} from 'three/webgpu';
+import {Group, type Light, type Line, type Mesh, type Object3D, type Points, type Sprite} from 'three/webgpu';
 import type {IMap2DTileCoords, IMapTileFactory} from '../map2d/types.js';
 import {randomOfSquare} from '../scatter/hash.js';
 import {assertFinite} from '../utils/assertFinite.js';
@@ -98,8 +98,12 @@ const squareOf = ({x: col, y: row, view}: IMap2DTileCoords, seed: number): Squar
 };
 
 // three keeps what it built to draw a mesh until its material or the mesh itself says it is gone, and the clones of a model
-// share their material. The event alone, not dispose(), which would release what an InstancedMesh or a BatchedMesh holds
-const letGo = (object: Object3D): void => object.dispatchEvent({type: 'dispose'} as never);
+// share their material. The event alone, not dispose(), which would release what an InstancedMesh or a BatchedMesh holds.
+// Only to what three draws or lights with: a field of the page that hangs in the group would tell its shadow map that it is gone
+const letGo = (object: Object3D): void => {
+  const {isMesh, isLine, isPoints, isSprite, isLight} = object as Partial<Mesh & Line & Points & Sprite & Light>;
+  if (isMesh || isLine || isPoints || isSprite || isLight) object.dispatchEvent({type: 'dispose'} as never);
+};
 
 // undoes what was registered, the last one first, and takes the group out; a second call finds nothing to undo
 const free = (square: Square, errors: unknown[] | undefined): unknown[] | undefined => {
@@ -169,7 +173,9 @@ const free = (square: Square, errors: unknown[] | undefined): unknown[] | undefi
  *   in anew.
  *
  * It owns `root` and the groups, and disposes no geometry, material or texture: clones of a model share
- * them. What the renderer built to draw the objects still in the group goes with the square. A clone kept for the next
+ * them. What the renderer built to draw the objects still in the group goes with the square, but not the textures and buffers
+ * an object holds for itself: `onFree(() => mesh.skeleton.dispose())` for a `SkinnedMesh` with a skeleton of its own,
+ * `onFree(() => mesh.dispose())` for an `InstancedMesh`. A clone kept for the next
  * square is taken out of the group in `onFree()` and keeps it; one taken out for good, a crate that was collected, has it
  * let go by the page: `crate.traverse((part) => part.dispose())`. After {@link dispose}, `createTile()` answers `undefined`, and every other call does nothing.
  */

@@ -6,9 +6,16 @@ import {assertFinite} from '../utils/assertFinite.js';
 import {assertPositiveFinite} from '../utils/assertPositiveFinite.js';
 import {describeValue} from '../utils/describeValue.js';
 import {isRecord} from '../utils/isRecord.js';
+import {throwCollected} from '../utils/throwCollected.js';
 
 const NEW = 'new SquareWindow()';
 const FOLLOW = 'SquareWindow#follow()';
+
+// what a RectangularVisibilityArea hands out at most
+const MAX_SQUARES = 10_000;
+
+// all that Map2DTileRenderer calls, whatever the squares are
+const CALLS = ['addToNode', 'removeFromNode', 'createTile', 'updateTile', 'destroyTile', 'update'] as const;
 
 /** The options of {@link SquareWindow}, named as those of a level of a `Terrain`. */
 export interface SquareWindowOptions {
@@ -54,10 +61,11 @@ export class SquareWindow {
     const list: readonly unknown[] = Array.isArray(factories) ? factories : [factories];
     if (list.length === 0) throw new TypeError(`${NEW}: factories must hold one factory or more, got []`);
     for (const factory of list) {
-      const {createTile, destroyTile} = (factory ?? {}) as Partial<IMapTileFactory>;
-      if (typeof createTile !== 'function' || typeof destroyTile !== 'function') {
+      const given = (factory ?? {}) as Partial<IMapTileFactory>;
+      const missing = CALLS.filter((call) => typeof given[call] !== 'function');
+      if (missing.length > 0) {
         throw new TypeError(
-          `${NEW}: a factory must have a createTile() and a destroyTile(), as FieldSquares and ObjectSquares have, got ${describeValue(factory)}`,
+          `${NEW}: a factory must be an IMapTileFactory such as FieldSquares or ObjectSquares, got ${describeValue(factory)} without ${missing.map((call) => `${call}()`).join(', ')}`,
         );
       }
     }
@@ -95,11 +103,27 @@ export class SquareWindow {
     this.map.update();
   }
 
-  /** Gives every square back to the factories, which stay the caller's to dispose, before or after. A second call does nothing. */
+  /**
+   * Gives every square back to the factories, which stay the caller's to dispose, before or after. A second call does nothing.
+   *
+   * @throws what the factories throw as they take a square back, once all of them have every square; several as an
+   *   `AggregateError`
+   */
   dispose(): void {
     if (this.#disposed) return;
     this.#disposed = true;
-    this.map.dispose();
-    for (const renderer of this.#renderers) renderer.dispose();
+    const errors: unknown[] = [];
+    for (const renderer of this.#renderers) {
+      // one that throws goes on behind that square with the next call, so there are no more rounds than squares
+      for (let round = 0; round <= MAX_SQUARES && renderer.tileFactory !== null; round++) {
+        try {
+          renderer.dispose();
+        } catch (error) {
+          errors.push(error);
+        }
+      }
+    }
+    this.map.dispose(); // its renderers are spent, so nothing throws here
+    throwCollected(errors, 'SquareWindow#dispose(): more than one square threw as it was given back');
   }
 }

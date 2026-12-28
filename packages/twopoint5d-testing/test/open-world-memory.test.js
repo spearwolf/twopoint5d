@@ -25,7 +25,22 @@ import {
 } from '@spearwolf/twopoint5d';
 import {assert, expect} from 'chai';
 import {positionWorld} from 'three/tsl';
-import {BoxGeometry, Mesh, MeshBasicMaterial, MeshBasicNodeMaterial, PerspectiveCamera, RenderTarget, Scene} from 'three/webgpu';
+import {
+  Bone,
+  BoxGeometry,
+  Float32BufferAttribute,
+  InstancedMesh,
+  Matrix4,
+  Mesh,
+  MeshBasicMaterial,
+  MeshBasicNodeMaterial,
+  PerspectiveCamera,
+  RenderTarget,
+  Scene,
+  Skeleton,
+  SkinnedMesh,
+  Uint16BufferAttribute,
+} from 'three/webgpu';
 import {countLit, disposeKept, keep, makeContainer, renderToPixels} from './helpers/fixtures.js';
 
 const SQUARE = 20;
@@ -106,29 +121,61 @@ describe('open world — memory of the renderer over a long way', function () {
     camera.updateMatrixWorld();
   };
 
+  /** @param {World} world @param {(square: import('@spearwolf/twopoint5d').ObjectSquare) => void} make @returns {Step} */
+  const thingsOf = (world, make) => {
+    const things = keep(new ObjectSquares(make, {budget: world.budget}));
+    const window = keep(new SquareWindow(things, {tileSize: SQUARE, view: VIEW}));
+    world.scene.add(things.root);
+    return (x, z) => {
+      window.follow(x, z);
+      world.budget.update(0);
+      lookFrom(world, x, z);
+    };
+  };
+
   /** @type {Record<string, (world: World) => Step | Promise<Step>>} */
   const blocks = {
     'the clones of ObjectSquares'(world) {
       const material = keep(new MeshBasicMaterial());
       const crate = new Mesh(keep(new BoxGeometry(2, 2, 2)), material);
       crate.add(new Mesh(keep(new BoxGeometry(1, 1, 1)), material));
-      const things = keep(
-        new ObjectSquares(
-          ({x, z, group}) => {
-            const clone = crate.clone();
-            clone.position.set(x + 10, 0, z + 10);
-            group.add(clone);
-          },
-          {budget: world.budget},
+      return thingsOf(world, ({x, z, group}) => {
+        const clone = crate.clone();
+        clone.position.set(x + 10, 0, z + 10);
+        group.add(clone);
+      });
+    },
+    'walkers of ObjectSquares with bones of their own'(world) {
+      const material = keep(new MeshBasicMaterial());
+      const geometry = keep(new BoxGeometry(2, 4, 2));
+      const {count} = geometry.getAttribute('position');
+      geometry.setAttribute('skinIndex', new Uint16BufferAttribute(new Uint16Array(4 * count), 4));
+      geometry.setAttribute(
+        'skinWeight',
+        new Float32BufferAttribute(
+          Array.from({length: 4 * count}, (_, i) => +(i % 4 === 0)),
+          4,
         ),
       );
-      const window = keep(new SquareWindow(things, {tileSize: SQUARE, view: VIEW}));
-      world.scene.add(things.root);
-      return (x, z) => {
-        window.follow(x, z);
-        world.budget.update(0);
-        lookFrom(world, x, z);
-      };
+      return thingsOf(world, ({x, z, group, onFree}) => {
+        const walker = new SkinnedMesh(geometry, material);
+        const bone = new Bone();
+        walker.add(bone);
+        walker.bind(new Skeleton([bone]));
+        walker.position.set(x + 10, 0, z + 10);
+        group.add(walker);
+        onFree(() => walker.skeleton.dispose());
+      });
+    },
+    'the InstancedMesh of a square of ObjectSquares'(world) {
+      const material = keep(new MeshBasicMaterial());
+      const geometry = keep(new BoxGeometry(2, 2, 2));
+      return thingsOf(world, ({x, z, group, onFree}) => {
+        const stones = new InstancedMesh(geometry, material, 3);
+        for (let i = 0; i < 3; i++) stones.setMatrixAt(i, new Matrix4().makeTranslation(x + 4 + 5 * i, 0, z + 10));
+        group.add(stones);
+        onFree(() => stones.dispose());
+      });
     },
     'things of ObjectSquares with a geometry of their own, which throw shadows'(world) {
       const material = keep(new MeshBasicMaterial());

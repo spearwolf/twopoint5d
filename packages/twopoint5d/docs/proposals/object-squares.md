@@ -42,7 +42,8 @@ Where the build differs from the draft, and what it settled:
 - **The renderer lets go of what stood in a square.** three.js 0.188 keeps the render object of a mesh, with its uniform
   buffers, until the material or the mesh fires `dispose`; removed from the scene and with a disposed geometry it stays. A
   drive to and fro over the same land grew by some 2 000 buffers a lap in `dead-mile`. So the event is sent to every object
-  still in the group once the `onFree()` functions have run: the event alone, since `dispose()` of an `InstancedMesh` would
+  still in the group that three draws or lights with, once the `onFree()` functions have run: not to a field of the page,
+  which would tell its `GroundShadowMap` that it is gone, and the event alone, since `dispose()` of an `InstancedMesh` would
   release what the page may use again. A clone kept for the next square is taken out of the group in `onFree()` and keeps
   its buffers. `open-world-memory.test.js` walks to and fro over every block and holds the counts.
 - **`SquareWindow`** takes the scaffold every page wrote around it and around `FieldSquares`: a `Map2D`, a square
