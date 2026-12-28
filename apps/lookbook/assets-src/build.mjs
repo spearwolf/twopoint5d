@@ -20,6 +20,7 @@ const DEMOS = [
   'platformer',
   'boardwalk-brawl',
   'shieldmaiden-ride',
+  'ash-drift',
   'rope-bridge',
   'swaying-grass',
   'ui-panels',
@@ -39,6 +40,7 @@ const DEMOS = [
   'hacker-wood',
   'beast',
   'gulper',
+  'rooftop-duel',
   'landing',
   'poster',
 ];

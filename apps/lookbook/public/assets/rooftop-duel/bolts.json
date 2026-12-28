@@ -1,0 +1,93 @@
+{
+  "frames": {
+    "bolt-0": {
+      "frame": {
+        "x": 8,
+        "y": 8,
+        "w": 360,
+        "h": 805
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 360,
+        "h": 805
+      },
+      "sourceSize": {
+        "w": 360,
+        "h": 805
+      }
+    },
+    "bolt-1": {
+      "frame": {
+        "x": 376,
+        "y": 8,
+        "w": 154,
+        "h": 766
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 154,
+        "h": 766
+      },
+      "sourceSize": {
+        "w": 154,
+        "h": 766
+      }
+    },
+    "bolt-2": {
+      "frame": {
+        "x": 538,
+        "y": 8,
+        "w": 328,
+        "h": 732
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 328,
+        "h": 732
+      },
+      "sourceSize": {
+        "w": 328,
+        "h": 732
+      }
+    },
+    "bolt-3": {
+      "frame": {
+        "x": 874,
+        "y": 8,
+        "w": 237,
+        "h": 349
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 237,
+        "h": 349
+      },
+      "sourceSize": {
+        "w": 237,
+        "h": 349
+      }
+    }
+  },
+  "meta": {
+    "image": "bolts.webp",
+    "format": "RGBA8888",
+    "size": {
+      "w": 2048,
+      "h": 1024
+    },
+    "scale": "1"
+  }
+}

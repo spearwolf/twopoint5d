@@ -1,0 +1,511 @@
+---
+import '@fontsource/bangers/latin-400.css';
+import Layout from '~layouts/VanillaDemo.astro';
+import {description, title} from './_rooftop-duel.json';
+---
+
+<Layout title={title} description={description} fullscreenCanvas>
+  <demo-ui>
+    <div class="bars">
+      <div class="who">
+        <div class="name">Kite</div>
+        <div class="bar" role="meter" aria-label="Health of Kite" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+        <div class="wins" aria-hidden="true"><b></b><b></b></div>
+      </div>
+      <div class="who foe">
+        <div class="name">Anvil</div>
+        <div class="bar" role="meter" aria-label="Health of Anvil" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+        <div class="wins" aria-hidden="true"><b></b><b></b></div>
+      </div>
+    </div>
+
+    <div class="call" role="status" hidden><strong></strong><span></span></div>
+    <div class="gale" hidden></div>
+
+    <div class="wind">
+      <label for="strength">wind <output>breeze</output></label>
+      <canvas class="strip" aria-hidden="true"></canvas>
+      <input id="strength" type="range" min="0" max="1" step="0.01" value="0.22" />
+      <div class="switches">
+        <button type="button" data-do="turn">turn the storm <kbd>T</kbd></button>
+        <button type="button" data-do="chart" aria-pressed="false">chart the gusts <kbd>G</kbd></button>
+      </div>
+    </div>
+
+    <p class="help">
+      <kbd>A</kbd><kbd>D</kbd> walk · <kbd>W</kbd> jump · <kbd>J</kbd> punch · <kbd>K</kbd> kick · <kbd>L</kbd> dash ·
+      <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> round
+    </p>
+    <div class="touch">
+      <button type="button" data-act="dash">dash</button>
+      <button type="button" data-act="jump">jump</button>
+      <button type="button" data-act="punch">punch</button>
+      <button type="button" data-act="kick">kick</button>
+    </div>
+  </demo-ui>
+</Layout>
+
+<style>
+  body {
+    --ink: #0b0f1c;
+    --bone: #efe2cc;
+    --signal: #ff4326;
+    --petrol: #3c6a80;
+    background: var(--ink);
+    color: var(--bone);
+  }
+  canvas {
+    touch-action: none;
+  }
+  demo-ui {
+    font:
+      600 0.85rem / 1.2 system-ui,
+      sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .bars {
+    display: flex;
+    justify-content: space-between;
+    gap: 1.5rem;
+    padding: 0.4rem 1.6rem;
+    pointer-events: none;
+  }
+  .who {
+    width: min(27rem, 46%);
+  }
+  .foe {
+    text-align: right;
+  }
+  .name,
+  .call,
+  .gale,
+  .wind label {
+    font-family: Bangers, Impact, sans-serif;
+    font-weight: 400;
+    letter-spacing: 0.04em;
+    -webkit-text-stroke: 0.3em var(--ink);
+    paint-order: stroke fill;
+  }
+  .name {
+    font-size: 1.7rem;
+    line-height: 1;
+  }
+  .bar {
+    height: 1.05rem;
+    margin: 0.1rem 0 0.35rem;
+    overflow: hidden;
+    border: 3px solid var(--ink);
+    outline: 2px solid var(--bone);
+    outline-offset: -1px;
+    background: #6b1a14;
+    transform: skewX(-24deg);
+  }
+  .foe .bar {
+    transform: skewX(24deg);
+  }
+  .bar i {
+    display: block;
+    height: 100%;
+    background:
+      radial-gradient(circle, rgb(11 15 28 / 0.28) 28%, transparent 32%) 0 0 / 5px 5px,
+      var(--bone);
+    transition: width 0.12s;
+  }
+  .who:not(.foe) .bar i {
+    margin-left: auto;
+    background:
+      radial-gradient(circle, rgb(11 15 28 / 0.28) 28%, transparent 32%) 0 0 / 5px 5px,
+      var(--signal);
+  }
+  .wins {
+    display: flex;
+    gap: 0.45rem;
+    justify-content: flex-end;
+  }
+  .foe .wins {
+    justify-content: flex-start;
+  }
+  .wins b {
+    width: 0.8rem;
+    height: 0.8rem;
+    border: 2px solid var(--bone);
+    outline: 2px solid var(--ink);
+    rotate: 45deg;
+    background: var(--ink);
+  }
+  .wins b[data-won] {
+    background: var(--signal);
+  }
+  .call {
+    position: absolute;
+    top: 24%;
+    left: 50%;
+    display: grid;
+    justify-items: center;
+    translate: -50% 0;
+    rotate: -4deg;
+    text-align: center;
+    text-transform: uppercase;
+    pointer-events: none;
+    animation: slam 0.22s steps(4) both;
+  }
+  .call strong {
+    font-weight: 400;
+    font-size: clamp(3.4rem, 13vw, 9.5rem);
+    line-height: 0.86;
+    color: var(--signal);
+    text-shadow: 0.035em 0.035em 0 var(--bone);
+    -webkit-text-stroke-width: 0.09em;
+  }
+  .call span {
+    font-size: clamp(1.2rem, 3.4vw, 2.3rem);
+  }
+  .gale {
+    position: absolute;
+    top: 21%;
+    left: 50%;
+    translate: -50% 0;
+    rotate: 5deg;
+    font-size: clamp(1.6rem, 4vw, 2.8rem);
+    color: var(--bone);
+    text-transform: uppercase;
+    pointer-events: none;
+    animation: slam 0.16s steps(3) both;
+  }
+  .call[hidden],
+  .gale[hidden] {
+    display: none;
+  }
+  @keyframes slam {
+    from {
+      scale: 1.9;
+      opacity: 0;
+    }
+  }
+  .wind {
+    position: absolute;
+    left: 1.6rem;
+    bottom: 1.1rem;
+    width: 15.5rem;
+  }
+  .wind label {
+    display: block;
+    font-size: 1.25rem;
+    text-transform: uppercase;
+  }
+  .wind output {
+    color: var(--signal);
+  }
+  .strip {
+    display: block;
+    width: 100%;
+    height: 2.6rem;
+    border-bottom: 3px solid var(--bone);
+    filter: drop-shadow(0 0 2px var(--ink)) drop-shadow(0 0 2px var(--ink));
+  }
+  .wind input {
+    display: block;
+    width: 100%;
+    margin: 0.45rem 0 0.5rem;
+    accent-color: var(--signal);
+  }
+  .switches {
+    display: flex;
+    gap: 0.5rem;
+  }
+  button {
+    flex: 1;
+    padding: 0.4rem 0.5rem;
+    border: 2px solid var(--bone);
+    background: rgb(11 15 28 / 0.82);
+    color: inherit;
+    font: inherit;
+    font-size: 0.75rem;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  button[aria-pressed='true'] {
+    background: var(--signal);
+    color: var(--ink);
+  }
+  :is(button, input):focus-visible {
+    outline: 3px solid var(--signal);
+    outline-offset: 2px;
+  }
+  kbd {
+    display: inline-block;
+    min-width: 1.5em;
+    margin: 0 0.1em;
+    padding: 0.05em 0.35em;
+    border: 1px solid currentcolor;
+    text-align: center;
+    font: inherit;
+  }
+  .help {
+    position: absolute;
+    right: 1.6rem;
+    bottom: 1rem;
+    margin: 0;
+    padding: 0.35rem 0.6rem;
+    background: rgb(11 15 28 / 0.72);
+    font-size: 0.8rem;
+    pointer-events: none;
+  }
+  .touch {
+    display: none;
+    position: absolute;
+    right: 1rem;
+    bottom: 1.2rem;
+    grid-template-columns: repeat(2, 4.6rem);
+    gap: 0.7rem;
+  }
+  .touch button {
+    height: 4.6rem;
+    border-radius: 50%;
+    touch-action: none;
+  }
+  @media (pointer: coarse) {
+    .help {
+      display: none;
+    }
+    .touch {
+      display: grid;
+    }
+    .switches kbd {
+      display: none;
+    }
+  }
+  @media (width < 46rem) {
+    .bars {
+      gap: 0.8rem;
+      padding: 0.3rem 0.8rem;
+    }
+    .name {
+      font-size: 1.2rem;
+    }
+    .help {
+      display: none;
+    }
+    .wind {
+      left: 0.8rem;
+      width: 9.6rem;
+    }
+    .switches {
+      flex-direction: column;
+    }
+  }
+  /* a phone held across: the roof is the picture, the knobs step back */
+  @media (height < 30rem) {
+    .wind {
+      left: 0.8rem;
+      bottom: 0.5rem;
+      width: 11rem;
+    }
+    .strip {
+      height: 1.5rem;
+    }
+    .switches button {
+      padding: 0.25rem;
+      font-size: 0.62rem;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .call,
+    .gale {
+      animation: none;
+    }
+  }
+</style>
+
+<script>
+  import {on} from '@spearwolf/eventize';
+  import {
+    CameraRig,
+    Display,
+    OnStageUpdateFrame,
+    ParallaxProjection,
+    Stage2D,
+    StageRenderer,
+    type StageUpdateFrameProps,
+  } from '@spearwolf/twopoint5d';
+  import {Color} from 'three/webgpu';
+  import {loadDuel} from '~demos/rooftop-duel/assets';
+  import {Controls} from '~demos/rooftop-duel/Controls';
+  import {DISTANCE, Duel} from '~demos/rooftop-duel/Duel';
+  import {finish} from '~demos/rooftop-duel/finish';
+  import {type Report, ROUNDS} from '~demos/rooftop-duel/rounds';
+  import {WindStrip} from '~demos/rooftop-duel/WindStrip';
+  import {onDemoInit} from '~demos/utils/demoInit';
+  import {ignoredKey} from '~demos/utils/demoKeys';
+  import {DemoParts} from '~demos/utils/demoParts';
+  import {deferPreview} from '~demos/utils/demoPreview';
+  import {getFullscreenCanvas} from '~demos/utils/fullscreenCanvas';
+
+  /** without a key or a touch for this long, the page plays both of them */
+  const IDLE_SECONDS = 7;
+
+  const preview = deferPreview();
+  const query = new URLSearchParams(location.search);
+  const isPreview = query.get('preview') === '1';
+
+  const canvas = getFullscreenCanvas();
+  const display = new Display(canvas, {forceWebGL: query.has('forceWebGL'), maxPixelRatio: 2, antialias: true});
+
+  // metres on the plane of the fight, one perspective camera for it and the city behind
+  const stage = new Stage2D(
+    new ParallaxProjection('xy|bottom-left', {
+      fit: 'contain',
+      width: 6.4,
+      height: 5,
+      distanceToProjectionPlane: DISTANCE,
+      far: 260,
+    }),
+  );
+  stage.postProcess = finish;
+  const rig = new CameraRig(stage);
+  const stageRenderer = new StageRenderer(display).setClearColor(new Color('#0b0f1c'), 1).add(stage);
+  display.onDispose(() => {
+    rig.dispose();
+    stageRenderer.dispose();
+    stage.dispose();
+  });
+
+  const one = <T extends HTMLElement>(selector: string): T => {
+    const element = document.querySelector<T>(selector);
+    if (element == null) throw new Error(`rooftop-duel: the page has no ${selector}`);
+    return element;
+  };
+
+  onDemoInit(display, 'rooftop-duel', async ({renderer}) => {
+    const parts = new DemoParts(display);
+    const assets = await loadDuel(renderer, parts);
+    if (display.isDisposed) return;
+
+    const duel = parts.keep(new Duel(assets, stage, rig));
+    const {storm} = duel;
+    const controls = parts.keep(new Controls(canvas, document.querySelectorAll<HTMLElement>('.touch button')));
+    const listening = new AbortController();
+    parts.onDispose(() => listening.abort());
+    const {signal} = listening;
+
+    // --- less motion for whoever asks for it
+
+    const calm = matchMedia('(prefers-reduced-motion: reduce)');
+    const applyMotion = () => {
+      duel.isCalm = calm.matches;
+      duel.share = calm.matches ? 0.35 : 1;
+    };
+    calm.addEventListener('change', applyMotion, {signal});
+    applyMotion();
+
+    // --- what the page shows
+
+    const bars = [...document.querySelectorAll<HTMLElement>('.bar')];
+    const wins = [...document.querySelectorAll<HTMLElement>('.wins')];
+    const call = one('.call');
+    const gale = one('.gale');
+    const slider = one<HTMLInputElement>('#strength');
+    const weather = one('.wind output');
+    const strip = new WindStrip(one<HTMLCanvasElement>('.strip'));
+
+    const nameWeather = () => {
+      const value = Number(slider.value);
+      weather.textContent = value < 0.4 ? 'breeze' : value < 0.8 ? 'squall' : 'storm';
+    };
+    let round = -1;
+    const show = (report: Report) => {
+      for (const [i, bar] of bars.entries()) {
+        const health = report.health[i] ?? 0;
+        bar.setAttribute('aria-valuenow', String(Math.round(health)));
+        (bar.firstElementChild as HTMLElement).style.width = `${health}%`;
+        [...(wins[i]?.children ?? [])].forEach((mark, at) => mark.toggleAttribute('data-won', at < (report.wins[i] ?? 0)));
+      }
+      call.hidden = report.call === undefined;
+      if (report.call !== undefined) {
+        one('.call strong').textContent = report.call.big;
+        one('.call span').textContent = report.call.small;
+      }
+      gale.hidden = report.gale === undefined;
+      if (report.gale !== undefined) gale.textContent = `with the wind ×${report.gale.toFixed(1)}`;
+      if (report.round === round) return;
+      round = report.round;
+      slider.value = String(ROUNDS[round]?.strength ?? 0.5);
+      nameWeather();
+    };
+    duel.onReport = show;
+    duel.start(0);
+
+    // --- the knobs of the storm
+
+    slider.addEventListener(
+      'input',
+      () => {
+        storm.strength = Number(slider.value);
+        nameWeather();
+      },
+      {signal},
+    );
+    const turn = () => storm.turn();
+    const chartButton = one('[data-do=chart]');
+    const chart = () => {
+      duel.isCharted = !duel.isCharted;
+      chartButton.setAttribute('aria-pressed', String(duel.isCharted));
+    };
+    one('[data-do=turn]').addEventListener('click', turn, {signal});
+    chartButton.addEventListener('click', chart, {signal});
+    addEventListener(
+      'keydown',
+      (event) => {
+        if (event.repeat || ignoredKey(event)) return;
+        if (event.code === 'KeyT') turn();
+        else if (event.code === 'KeyG') chart();
+        else if (/^Digit[123]$/.test(event.code)) duel.start(Number(event.key) - 1);
+      },
+      {signal},
+    );
+
+    // --- the picture of the card: the storm in fast motion until a kick of hers lands with the wind behind it
+
+    let sinceKick = Number.NaN;
+    if (isPreview) {
+      duel.start(2);
+      duel.flashShare = 0;
+      duel.onBlow = (force, strike) => {
+        const [kite, anvil] = duel.fighters;
+        if (force > 1.45 && strike === 'kick' && kite.playing === 'kick' && anvil.x < 2) sinceKick = 0;
+      };
+    }
+    /** Whether the picture stands still. */
+    const holdsPicture = (): boolean => {
+      for (let i = 0; i < 8 && !(sinceKick > 0.11); i++) {
+        duel.update(1 / 60);
+        duel.beforeDraw(1 / 60);
+        sinceKick += 1 / 60;
+      }
+      return sinceKick > 0.11;
+    };
+
+    // --- the frame: input, fight, the rig …
+
+    display.onRenderFrame(({deltaTime}) => {
+      if (isPreview) {
+        if (holdsPicture()) preview.ready(display);
+        return;
+      }
+      const wishes = controls.take();
+      const isPlayed = performance.now() - controls.lastUsedAt < IDLE_SECONDS * 1000;
+      duel.update(deltaTime, isPlayed ? wishes : undefined);
+      strip.draw(storm, duel.fighters[0].x);
+    });
+
+    // … and, once the rig has written its camera, everything that looks through it
+    on(stage, OnStageUpdateFrame, ({deltaTime}: StageUpdateFrameProps) => duel.beforeDraw(isPreview ? 0 : deltaTime));
+
+    // biome-ignore lint/suspicious/noConsole: the demo logs to the devtools on purpose
+    console.log('rooftop duel', {duel, storm, stage, rig});
+    if (query.has('debug')) Object.assign(window, {duel, storm, stage, rig, display});
+  });
+
+  await display.start();
+</script>

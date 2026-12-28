@@ -626,6 +626,10 @@ A car that is shoved on a bridge, a howl whose volume follows the gust at the li
 gust drives over a street: the same line. A `ParticleEmitter` flies by the plain data of its def and is
 not blown about.
 
+The lookbook demo *rooftop duel* is a fight in one wind: washing, masts and weeds bend by `bendByWind()`, the wet
+roofs, the mist and the rain read `gustNode()`, and `gustAt()` drives a scarf, a coat and loose paper, carries a
+jump over the street, makes a kick hit harder and tells upwind of the fighters which gust comes next.
+
 ### Strength, speed and size for your scene
 
 `size` is about how far the gusts follow each other along the wind — a gust itself is some half as long,
@@ -754,7 +758,9 @@ alive.
 - **Drawing on demand.** The wind reports no motion by itself: the frame step that calls `wind.update()`
   answers `'steady'`, see [an animation that never ends](display.md#an-animation-that-never-ends).
 - **The direction does not turn**, since the fronts lie across it: turning them would sweep the whole
-  pattern around the origin of the world. A wind from elsewhere is another `Wind`, for the next scene.
+  pattern around the origin of the world. A wind from elsewhere is another `Wind`, for the next scene, or beside it: two
+  winds of the same settings, what bends once for each, and only the set of the wind that blows is drawn. With a
+  breeze of 0 in every `bend` all of it stands straight at `strength` 0, and the change falls into that lull.
 - **No lee.** Neither a hill nor a house shelters what stands behind it. A gust is flat over the ground,
   at every height the same.
 - **Who disposes what.** The wind is yours: `wind.dispose()` once the fields and materials that read it
@@ -1959,6 +1965,10 @@ export function roll(last: Wheel, x: number, z: number, slip: number, onGround: 
   speed, over that way, times the wheels. When it runs out, the tail of the track is cut off before it has faded.
 - **A skid on asphalt** is a kind with `depth` alone, read as dark rubber: `mix(asphalt, rubber, tracks.at(xz).w)`.
 
+The lookbook demo *ash drift* draws with a motorcycle: a kind for the rolling wheel and a broader one for the sliding, a crater
+with a shock ring under every landing, and the claws of its hunters, in ash, mud and snow, each ground with kinds of its own in
+one `GroundTracks`.
+
 ### A landing, a horde and what the ground is made of
 
 **The shock ring of a landing.** A press that grows and lets go within half a second blows everything outwards; a
@@ -2028,7 +2038,9 @@ ash.colorNode = mix(color('#8c8680'), color('#3a3532'), tracks.at(xz).w).add(slo
 
 Snow takes a pale blue for the depth and a `life` of minutes; wet sand a darker, shinier colour and a `life` of
 eight seconds, in which the water fills the print; ash something between the two. The same `at()` feeds a
-`roughnessNode` as well as a colour.
+`roughnessNode` as well as a colour. The lookbook demo *ash drift* goes further with the same map: a normal out of four reads,
+a wall that throws its shadow into the rut, a rim out of the crush, which reaches a little beyond the depth, and a mirror in
+whatever is pressed into the mud.
 
 ### What gives way: `bendByTracks()`
 

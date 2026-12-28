@@ -63,7 +63,9 @@
         "groundShade",
         "LightPatches",
         "lightPatchesAt",
-        "windAt"
+        "windAt",
+        "Wind",
+        "bendByWind"
       ]
     },
     {
