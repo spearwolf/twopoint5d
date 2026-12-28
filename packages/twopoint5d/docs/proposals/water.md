@@ -50,6 +50,9 @@ What the draft left to the builder: the numbers of the `renderOrder` are fixed; 
 first and released with the last; the swell fades out between 40 and 131 metres from the eye, `height()` with it;
 `unmirrored()` works in the `updateBefore()` of the reflector; the swell has four sines, which a page does not set.
 
+- **`isDisposed`** is public on every block of an open world, and an argument that is refused before `dispose()` is refused
+  after it as well, as `resource-lifecycle.md` asks. `disposed-blocks.spec.ts` holds it for all of them.
+
 ## 1. Goal
 
 A lake that looks like one is a dozen effects that have to agree: the bed shows through bent and turns blue

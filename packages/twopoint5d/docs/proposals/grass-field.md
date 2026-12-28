@@ -47,6 +47,8 @@ laptop. The meadow of the lookbook demo `shieldmaiden-ride`, once built by hand 
 - **What is trodden lies**: the crush lays a blade over and presses it flat instead of shortening it to a stub.
 - **`src/wind/` is read by two internals as well**: the angle of the sway, so that blades and trees swing at one pace, and
   the bytes of its noise, for the tufts.
+- **`isDisposed`** is public on every block of an open world, and an argument that is refused before `dispose()` is refused
+  after it as well, as `resource-lifecycle.md` asks. `disposed-blocks.spec.ts` holds it for all of them.
 
 ## 1. Goal
 

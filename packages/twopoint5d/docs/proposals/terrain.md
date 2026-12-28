@@ -41,6 +41,8 @@ Where the build left the first draft:
 - **The windows lag** (§4) by up to a quarter of a finest tile behind the point of `follow()`, so that pacing over a
   border works nothing out anew.
 - **`terrain.budget`** is public, as that of `FieldSquares`: the page calls the `update()` of one it did not make.
+- **`isDisposed`** is public on every block of an open world, and an argument that is refused before `dispose()` is refused
+  after it as well, as `resource-lifecycle.md` asks. `disposed-blocks.spec.ts` holds it for all of them.
 
 ## 1. Goal
 

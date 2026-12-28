@@ -29,6 +29,8 @@ Where the build of phase A left the first draft, each with the section that now 
    8 % of the time, over the land for a third. Read half a turn aside it has as many gusts as the land.
 10. **`drift` says how far the gusts have come** (§3), in units and not wrapped: the first page built on the wind added
     the same way up a second time, from the same speeds, to have its painted mist travel with the gusts.
+11. **`isDisposed`** is public on every block of an open world, and an argument that is refused before `dispose()` is
+    refused after it as well, as `resource-lifecycle.md` asks. `disposed-blocks.spec.ts` holds it for all of them.
 
 ## 1. Goal
 

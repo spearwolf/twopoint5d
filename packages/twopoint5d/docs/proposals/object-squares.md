@@ -48,6 +48,8 @@ Where the build differs from the draft, and what it settled:
 - **`SquareWindow`** takes the scaffold every page wrote around it and around `FieldSquares`: a `Map2D`, a square
   `RectangularVisibilityArea`, a `Map2DTileRenderer` for each factory. It is named by the words of a level of a `Terrain`,
   `tileSize`, `view` and `follow(x, z)`, owns the map and not the factories, and hands the map out.
+- **`isDisposed`** is public on every block of an open world, and an argument that is refused before `dispose()` is refused
+  after it as well, as `resource-lifecycle.md` asks. `disposed-blocks.spec.ts` holds it for all of them.
 
 ## 1. Goal
 
