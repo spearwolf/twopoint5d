@@ -27,6 +27,8 @@ combinesWith:
     why: "The builder is a `buildOutputNode` as it stands: on a `RenderPipeline` of the root it blooms everything, on the pipeline of a nested renderer one layer alone."
   - id: emissive
     why: "`Emissive` gives a sprite a glow of its own, without brightening its colour above white; `createEmissiveBloom()` on the stage blooms that glow alone."
+  - id: grass-field
+    why: "A blade of a `GrassField` whose colour is brighter than white glows under `createEmissiveBloom()`, as a sign does, and `turfGlowNode()` carries the glow on over the ground."
 variants:
   - name: Everything blooms
     description: "`createBloomOutputNodeBuilder()`: with `threshold` at its default of 0, every pixel of every stage goes into the bloom by its brightness."

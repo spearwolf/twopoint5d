@@ -34,6 +34,8 @@ combinesWith:
     why: "Both answer a node at a place of the ground, so one ground material reads the shadows and the prints, and one grass kind takes `groundShade()` and `bendByTracks()`."
   - id: gusts
     why: "Before the gusts come the tracks: grass with `bendByTracks()` and `bendByWind(wind, {weight: 'height'})` lies where something trod and catches little wind there."
+  - id: grass-field
+    why: "A `GrassField` takes the `GroundTracks` as an option: hundreds of thousands of blades part around a press and lie where something trod."
 variants:
   - name: Footprints
     description: "`leave()` with a `yaw` as a foot lands, `mirrored` for the other foot of the pair, the outline a function in TSL or a painted sole."
