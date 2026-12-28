@@ -63,7 +63,7 @@ describe('the blades of a grass field', () => {
       return {
         foot: joints[0]![0],
         tip: joints.at(-1)![0],
-        neck: joints.findLast(([, , is]) => is === 0)![0],
+        neck: joints.filter(([, , isHead]) => isHead === 0).at(-1)![0],
         width: Math.max(...joints.map(([, width]) => width)),
       };
     };
