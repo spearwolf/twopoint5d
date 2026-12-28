@@ -18,6 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - perf: `GroundShadowMap#update()` allocates nothing in a still frame, wherever the camera stands: it had boxed 96 bytes a call for a camera at fractional places
 - perf: an eased move of a `CameraRig`, a `StageTransition` and `rampAt()` allocate nothing per frame on V8 14.6 (Node 26) either: it had kept the progress of every easing as a heap number, 16 to 96 bytes a call, since an easing may be a function of the caller
 
+### Fixed
+
+- `GroundShadowMap#update()` hands the renderer back with its target and clear state when the renderer throws, as three does before its `init()` is through, and draws the maps with the next call
+
 ## [0.29.0] - 2026-12-25
 
 This release fills a wide ground with standing scenery: `bakeImpostor()` turns a model into pictures

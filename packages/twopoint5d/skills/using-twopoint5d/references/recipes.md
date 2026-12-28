@@ -122,7 +122,7 @@ const tracks = new GroundTracks({
   size: 80,
   prints: {
     boot: {life: 60, radius: 0.16, depth: 1, push: 0.3},
-    tyre: {life: 40, capacity: 2400, radius: 0.12, depth: 0.9, push: 0.3},
+    tyre: {life: 40, capacity: 3200, /* life · 40 units a second / 0.5 */ radius: 0.12, depth: 0.9, push: 0.3},
   },
 });
 
@@ -138,7 +138,8 @@ export function frame(seconds: number) {
 
   const [dx, dz] = [wheel.x - wheel.lastX, wheel.z - wheel.lastZ];
   const way = Math.hypot(dx, dz);
-  if (way > 0.25) {
+  // the direction and the length of the way since the last print; after a jump or a respawn set lastX and lastZ first
+  if (way > 0.5) {
     tracks.leave('tyre', {x: wheel.x, z: wheel.z, yaw: Math.atan2(dx, dz), length: way});
     [wheel.lastX, wheel.lastZ] = [wheel.x, wheel.z];
   }

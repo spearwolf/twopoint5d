@@ -219,6 +219,36 @@ describe('GroundTracks', () => {
     expect(frame()).toBe(0);
   });
 
+  it('a step away and back before the next update draws nothing', () => {
+    const {tracks, frame} = world();
+    tracks.follow(4, 4);
+    tracks.follow(0, 0);
+    expect(frame()).toBe(0);
+  });
+
+  it.each(['clear', 'render'] as const)('a renderer whose %s() throws gets its state back, and the next update draws', (call) => {
+    const {tracks, renderer} = world();
+    const target = new RenderTarget(4, 4);
+    renderer.setRenderTarget(target);
+    renderer.setClearColor(0x336699, 0.25);
+    // a print that fades is the reason to draw: it has to stay one
+    tracks.leave('boot', {x: 0, z: 0});
+    tracks.update(0, renderer);
+    renderer.reset();
+    vi.spyOn(renderer, call).mockImplementationOnce(() => {
+      throw new Error('not initialized');
+    });
+    expect(() => tracks.update(5, renderer)).toThrow('not initialized');
+    expect(renderer.getRenderTarget()).toBe(target);
+    expect(renderer.getClearColor(new Color() as never).getHex()).toBe(0x336699);
+    expect(renderer.getClearAlpha()).toBe(0.25);
+    expect(renderer.draws).toHaveLength(0);
+    tracks.update(0, renderer);
+    expect(renderer.draws).toHaveLength(1);
+    tracks.update(0, renderer);
+    expect(renderer.draws).toHaveLength(1);
+  });
+
   describe('prints', () => {
     it('write the values of the kind and their own', () => {
       const {tracks, boot, frame} = world();

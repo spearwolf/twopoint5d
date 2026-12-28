@@ -219,6 +219,24 @@ describe('GroundShadowMap', () => {
     expect(renderer.halvesDrawn()).toEqual([]);
   });
 
+  it.each(['clear', 'render'] as const)('a renderer whose %s() throws gets its state back, and the next update draws', (call) => {
+    const map = make();
+    const renderer = recordingRenderer();
+    const target = new RenderTarget(4, 4);
+    renderer.setRenderTarget(target);
+    renderer.setClearColor(0x336699, 0.25);
+    vi.spyOn(renderer, call).mockImplementationOnce(() => {
+      throw new Error('not initialized');
+    });
+    const camera = cameraAt(0, 5, 0);
+    expect(() => map.update(camera, renderer)).toThrow('not initialized');
+    expect(renderer.getRenderTarget()).toBe(target);
+    expect(renderer.getClearColor(new Color() as never).getHex()).toBe(0x336699);
+    expect(renderer.getClearAlpha()).toBe(0.25);
+    map.update(camera, renderer);
+    expect(renderer.halvesDrawn()).toEqual([512, 64, 16]);
+  });
+
   it('the near map follows after an eighth of its half, the middle map after a sixteenth of its side', () => {
     const {map, camera, renderer} = drawn();
     const step = (x: number) => {

@@ -526,19 +526,24 @@ export class GroundShadowMap {
     renderer.getClearColor(this.#clearColor);
     const clearAlpha = renderer.getClearAlpha();
     renderer.setClearColor(0x000000, 0);
-    for (let i = 0; i < maps.length; i++) {
-      const map = maps[i]!;
-      // a middle map the near map covers is not read, and drawn only once it is read again
-      if (!map.dirty || (!middleInUse && map === this.#middle)) continue;
-      map.dirty = false;
-      map.pending = false;
-      map.drawnAt = now;
-      renderer.setRenderTarget(map.target);
-      renderer.clear();
-      renderer.render(this.#scene, map.camera);
+    try {
+      for (let i = 0; i < maps.length; i++) {
+        const map = maps[i]!;
+        // a middle map the near map covers is not read, and drawn only once it is read again
+        if (!map.dirty || (!middleInUse && map === this.#middle)) continue;
+        renderer.setRenderTarget(map.target);
+        renderer.clear();
+        renderer.render(this.#scene, map.camera);
+        // once it is drawn: a renderer that throws leaves it to the next update()
+        map.dirty = false;
+        map.pending = false;
+        map.drawnAt = now;
+      }
+    } finally {
+      // three throws before its init() is through, and a page that goes on would draw its scene into a map
+      renderer.setRenderTarget(target);
+      renderer.setClearColor(this.#clearColor, clearAlpha);
     }
-    renderer.setRenderTarget(target);
-    renderer.setClearColor(this.#clearColor, clearAlpha);
   }
 
   #sunUp(): boolean {

@@ -84,7 +84,11 @@ export type GroundPrintShape = (p: Node<'vec2'>) => Node<'float'>;
 export interface GroundPrintKind {
   /** The seconds a print lasts: at full strength for the first 35 %, then fading. */
   readonly life: number;
-  /** How many prints of the kind there are at a time; the oldest makes room for the next. 512 by default. */
+  /**
+   * How many prints of the kind there are at a time; the oldest makes room for the next. `life` times the prints
+   * all who leave them make a second: 200 walkers at two steps a second fill the default in 1.3 seconds. 512 by
+   * default.
+   */
   readonly capacity?: number;
   /** Half the width of a print, in world units; 0.25 by default. Its push reaches three times as far. */
   readonly radius?: number;
@@ -106,8 +110,12 @@ export interface GroundPrint {
   /** The way it points, in radians, as `Object3D.rotation.y` of a figure that faces +z: `Math.atan2(dx, dz)`. 0 by default. */
   readonly yaw?: number;
   /**
-   * How far the print is drawn out behind its place, against its yaw, in world units: the way travelled since
-   * the last one. Prints left like this join into one even track at any speed. 0, a print of its own, by default.
+   * How far the print is drawn out behind its place, against its yaw, in world units, for a wheel or anything
+   * dragged: the way since its last print, with the `yaw` the direction of that same way, `Math.atan2(dx, dz)`, not
+   * the heading of the car. Prints left like this join into one even track at any speed. Leave none before there is
+   * a way — half a unit, say —, since one of length 0 is a round print, and a wheel at rest would fill the ring with
+   * them; after a jump or a respawn start anew from the new place, or a line is drawn across. 0, a print of its own,
+   * by default.
    */
   readonly length?: number;
   /** Multiplies the radius of the kind; 1 by default. */
@@ -134,7 +142,10 @@ export interface GroundPressOptions {
 export interface GroundTracksOptions<Kind extends string = string> {
   /** The side of the square around the viewer whose tracks are seen, in world units. */
   readonly size: number;
-  /** Texels along each side of the map: a power of two from 256 to 8192; 2048 by default. */
+  /**
+   * Texels along each side of the map: a power of two from 256 to 8192; 2048 by default. `size / mapSize` at most a
+   * third of the smallest radius: a print about as thin as a texel shows faintly or not at all.
+   */
   readonly mapSize?: number;
   /** The kinds of prints, by name; none for tracks of presses alone. */
   readonly prints?: Readonly<Record<Kind, GroundPrintKind>>;
@@ -180,7 +191,7 @@ interface Prints {
  * ground.colorNode = mix(snow, slush, tracks.at(positionWorld.xz).w);
  *
  * tracks.leave('boot', {x, z, yaw}); // as a foot lands
- * tracks.leave('tyre', {x, z, yaw, length: way}); // every half unit of the way, whatever the speed
+ * if (way > 0.5) tracks.leave('tyre', {x, z, yaw: Math.atan2(dx, dz), length: way}); // since the wheel's last print
  *
  * // once per frame, before the scene is drawn
  * tracks.follow(camera.position.x, camera.position.z);
@@ -198,7 +209,11 @@ export class GroundTracks<Kind extends string = string> {
   readonly #scene = new Scene();
   // the marks are placed by their own vertexNode; three asks for a camera all the same
   readonly #camera = new OrthographicCamera();
+  // the middle of the map as it was last drawn: what reads the map goes by it as well
   readonly #center = uniform(new Vector2());
+  // the middle of the next draw
+  #followedX = 0;
+  #followedZ = 0;
   readonly #time = uniform(0);
   readonly #prints = new Map<string, Prints>();
   // the same, side by side: update() walks an array, not the map
@@ -342,7 +357,8 @@ export class GroundTracks<Kind extends string = string> {
 
   /**
    * Moves the map: its middle goes to the texel at `(x, z)`, so tracks lie still while it travels. Hand it the
-   * place of what the camera looks at, or of the camera; the next {@link update} draws the map there. Once
+   * place of what the camera looks at, or of the camera; the next {@link update} draws the map there, and until
+   * then nothing moves. Two viewers take turns: `follow()` and `update(0, renderer)` before the scene of each. Once
    * disposed it does nothing.
    *
    * @throws a `RangeError` for an `x` or a `z` that is not finite; the map stays
@@ -352,12 +368,8 @@ export class GroundTracks<Kind extends string = string> {
     assertFinite(z, FOLLOW, 'z');
     if (this.#disposed) return;
     const texel = this.size / this.mapSize;
-    const cx = Math.round(x / texel) * texel;
-    const cz = Math.round(z / texel) * texel;
-    const center = this.#center.value;
-    if (cx === center.x && cz === center.y) return;
-    center.set(cx, cz);
-    this.#dirty = true;
+    this.#followedX = Math.round(x / texel) * texel;
+    this.#followedZ = Math.round(z / texel) * texel;
   }
 
   /**
@@ -377,7 +389,8 @@ export class GroundTracks<Kind extends string = string> {
       throw new TypeError(`${UPDATE}: the renderer must be a three.js WebGPURenderer, got ${describeValue(renderer)}`);
     }
     this.#now += seconds;
-    if (this.#dirty || this.#fades()) this.#draw(renderer);
+    const {x, y: z} = this.#center.value;
+    if (this.#dirty || x !== this.#followedX || z !== this.#followedZ || this.#fades()) this.#draw(renderer);
   }
 
   /** Takes every print of every kind away; the presses stay. Once disposed it does nothing. */
@@ -495,9 +508,11 @@ export class GroundTracks<Kind extends string = string> {
   }
 
   #draw(renderer: GroundTracksRenderer): void {
-    this.#dirty = false;
+    // until the map is drawn: a renderer that throws leaves it to the next update()
+    this.#dirty = true;
     this.#drawnAt = this.#now;
     this.#time.value = this.#now;
+    this.#center.value.set(this.#followedX, this.#followedZ);
     const kinds = this.#kinds;
     for (let i = 0; i < kinds.length; i++) {
       const {ring, geometry, mesh} = kinds[i]!;
@@ -511,12 +526,17 @@ export class GroundTracks<Kind extends string = string> {
     const target = renderer.getRenderTarget();
     renderer.getClearColor(this.#clearColor);
     const clearAlpha = renderer.getClearAlpha();
-    renderer.setRenderTarget(this.#target);
-    renderer.setClearColor(0x000000, 0);
-    renderer.clear();
-    renderer.render(this.#scene, this.#camera);
-    renderer.setRenderTarget(target);
-    renderer.setClearColor(this.#clearColor, clearAlpha);
+    try {
+      renderer.setRenderTarget(this.#target);
+      renderer.setClearColor(0x000000, 0);
+      renderer.clear();
+      renderer.render(this.#scene, this.#camera);
+      this.#dirty = false;
+    } finally {
+      // three throws before its init() is through, and a page that goes on would draw its scene into the map
+      renderer.setRenderTarget(target);
+      renderer.setClearColor(this.#clearColor, clearAlpha);
+    }
   }
 }
 

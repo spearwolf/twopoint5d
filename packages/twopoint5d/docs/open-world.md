@@ -289,7 +289,7 @@ renderer.setAnimationLoop((now) => {
 A wheel leaves a line and not dots. Print by print, that takes one every half radius: a tyre of 0.12 at 40 units
 a second would leave 670 a second. `length` draws a print out behind its place instead, by the way travelled
 since the last one. Prints left like that join into one even track — no gap, no bead at the joints, neither in the
-depth nor in the grass beside it — and one per frame is enough at any speed:
+depth nor in the grass beside it — and one every half unit is enough, or one a frame where a frame goes farther:
 
 ```ts check
 import {GroundTracks} from '@spearwolf/twopoint5d';
@@ -297,8 +297,8 @@ import {GroundTracks} from '@spearwolf/twopoint5d';
 const tracks = new GroundTracks({
   size: 80,
   prints: {
-    // one print a frame at most: 60 a second · 40 seconds · 2 wheels
-    tyre: {life: 40, capacity: 4800, radius: 0.12, depth: 0.9, crush: 1, push: 0.3},
+    // 40 seconds · 40 units a second / 0.5 units a print · 2 wheels
+    tyre: {life: 40, capacity: 6400, radius: 0.12, depth: 0.9, crush: 1, push: 0.3},
   },
 });
 
@@ -314,7 +314,7 @@ export function roll(last: Wheel, x: number, z: number, slip: number, onGround: 
   const dz = z - last.z;
   const way = Math.hypot(dx, dz);
   // a slow wheel waits until it has a way to draw: at a standstill it leaves nothing
-  if (onGround && way < 0.25) return;
+  if (onGround && way < 0.5) return;
   if (onGround) {
     // the way it moved, not the way it points: in a drift the two differ
     tracks.leave('tyre', {x, z, yaw: Math.atan2(dx, dz), length: way, strength: 0.35 + 0.65 * slip});
@@ -328,8 +328,8 @@ export function roll(last: Wheel, x: number, z: number, slip: number, onGround: 
   after a respawn.
 - **`length` is the way since the last print**, no more and no less. The two halves over a joint add up to one, so
   a chain is even, and a drawn-out print by itself is softer than a round one at both ends.
-- **How much room.** `capacity` is `life` times the prints a second. When it runs out the tail of the track ends
-  early; nothing else happens.
+- **How much room.** The least way of a print bounds their number at any frame rate: `capacity` is `life` times the top
+  speed, over that way, times the wheels. When it runs out, the tail of the track is cut off before it has faded.
 - **A skid on asphalt** is a kind with `depth` alone, read as dark rubber: `mix(asphalt, rubber, tracks.at(xz).w)`.
 
 ### A landing, a horde and what the ground is made of
@@ -361,7 +361,7 @@ export function land(x: number, z: number): (seconds: number) => boolean {
 ```
 
 **A horde.** Two hundred walkers at two steps a second for 40 seconds are 16 000 prints, which is one draw call. Leave
-the prints of those near the viewer alone, and give each its own look with `scale`, `strength` and `yaw`:
+prints only for the walkers near the viewer, and give each its own look with `scale`, `strength` and `yaw`:
 
 ```ts check
 import {GroundTracks} from '@spearwolf/twopoint5d';
@@ -415,7 +415,8 @@ push, down by the crush, and never farther from the foot than it was, so nothing
 - **How stiff.** The uniform `tracksStrength` starts at 1. A bush takes 0.3, and 0 lets everything pass:
   `bushes.setUniform('tracksStrength', 0.3)`.
 - **The mesh** may be moved, turned about its up axis and scaled evenly; the push stays one of the world.
-- **One feature per tracks**, like `groundShade()`: another `GroundTracks`, another feature.
+- **One bend per kind.** A second `bendByTracks()` in the same kind is refused. With two `GroundTracks`, one for boots and
+  one for lanes, the grass takes the one with the lanes; the ground may read both.
 - **A shader of your own** reads the same map: `tracks.at(xz)` works in the vertex and the fragment stage. A node read
   more than once goes into a `toVar()`.
 
@@ -490,7 +491,9 @@ once the map gets there.
 - **A print is written once.** Its age is worked out on the GPU, so leaving one uploads 32 bytes, and nothing is read back.
 - **Memory.** 8 bytes a texel: 8 MB at 1024, 32 MB at 2048, 128 MB at 4096. For sharp prints right at the viewer *and*
   a lane seen far off, two `GroundTracks` of 1024 — one with `size: 20` for the boots, one with `size: 160` for the
-  lanes — take half the memory of one at 2048.
+  lanes — take half the memory of one at 2048. The ground reads both, the grass bends by the second.
+- **Split screen** takes one `GroundTracks`: before the scene of each view call `follow()` with its viewer and
+  `update(0, renderer)`, and hand the seconds of the frame to one of the two updates only.
 - **`dispose()`** releases the map, its geometries and materials and frees every press; the renderer stays yours. Dispose
   the materials that read `at()` and the kinds with `bendByTracks()` along with it. Afterwards `leave()`,
   `follow()`, `update()`, `clear()` and `freePress()` do nothing, and `at()`, `press()` and `bendByTracks()` throw.

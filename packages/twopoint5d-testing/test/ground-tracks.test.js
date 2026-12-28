@@ -225,6 +225,20 @@ describe('ground tracks — prints in the ground and grass that gives way', func
     expect(at(-2, 0).depth).to.equal(0);
   });
 
+  it('follow() alone moves no print: the map and what reads it move together, with the next update', async () => {
+    const tracks = makeTracks({boot: {life: 60, radius: 0.3, depth: 1}});
+    tracks.leave('boot', {x: 0, z: 0});
+    tracks.update(0, renderer);
+    tracks.follow(1.5, -1);
+    const waiting = await readMap(tracks);
+    expect(waiting(0, 0).depth).to.be.closeTo(1, 0.01);
+    expect(waiting(1.5, -1).depth).to.equal(0);
+    tracks.update(0, renderer);
+    const drawn = await readMap(tracks);
+    expect(drawn(0, 0).depth).to.be.closeTo(1, 0.01);
+    expect(drawn(1.5, -1).depth).to.equal(0);
+  });
+
   it('after a step of the viewer the same prints lie at the same places, and nothing is seen at the rim', async () => {
     const tracks = makeTracks({boot: {life: 60, radius: 0.5, depth: 1, push: 0.5}});
     tracks.leave('boot', {x: 0.4, z: -0.7, yaw: 0.3});

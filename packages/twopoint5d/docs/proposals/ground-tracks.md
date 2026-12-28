@@ -98,7 +98,7 @@ const tracks = new GroundTracks({
   prints: {
     hoof: {life: 70, capacity: 1600, radius: 0.17, push: 0.4, crush: 1, depth: 1, shape: horseshoe},
     wake: {life: 40, capacity: 1600, radius: 0.52, push: 0.34, crush: 0.6}, // no depth: grass alone
-    tyre: {life: 40, capacity: 2400, radius: 0.12, depth: 0.9},
+    tyre: {life: 40, capacity: 3200, radius: 0.12, depth: 0.9},
   },
 });
 
@@ -106,7 +106,7 @@ const Grass = defineSprite({base, features: [...PLANT, bendByTracks(tracks), wav
 ground.colorNode = mix(earth, soil, tracks.at(positionWorld.xz).w);
 
 tracks.leave('hoof', {x, z, yaw}); // as a hoof lands
-tracks.leave('tyre', {x, z, yaw, length: way}); // once a frame, by the way travelled
+tracks.leave('tyre', {x, z, yaw: Math.atan2(dx, dz), length: way}); // the way since its last print, 0.5 at least
 const leg = tracks.press({radius: 0.2, push: 0.75, crush: 0.6});
 
 // once per frame
@@ -130,7 +130,8 @@ tracks.freePress(leg);
   that answers the depth from 0 to 1. Without it, a soft disc. A function may read a texture, so a
   painted sole needs no option of its own.
 - **`at(xz)`**: the TSL node of the four channels at a world position, in the vertex and the fragment stage.
-- **`follow(x, z)`** moves the map, **`update(seconds, renderer)`** draws it if anything changed.
+- **`follow(x, z)`** moves the map with the next draw, **`update(seconds, renderer)`** draws it if anything changed.
+  Between the two nothing moves, neither the map nor what `at()` reads.
 - **`clear()`** takes every print away; presses stay.
 - **`bendByTracks(tracks)`**: a feature for a sprite kind and a mesh kind, one per tracks, as `groundShade()`
   is one per map.
@@ -155,7 +156,8 @@ tracks.freePress(leg);
 - **The bend.** A mesh stage that reads the map at the foot of the instance and moves each vertex by its height
   above that foot, `h · (lean, √(1 − |lean|²) · (1 − 0.9 · crush))` with a lean of at most 0.95: sideways along the push,
   down by the crush, and never farther from the foot than it was. It runs at `MeshOrder.Offset − 10`, before `wave()`: `wave({weight: 'height'})` then weighs the lowered height,
-  so trodden grass hardly sways; `bendByWind()` ([`wind.md`](wind.md) §4) weighs it alike. The push is a direction of the world and is turned into the space of the mesh.
+  so trodden grass hardly sways; `bendByWind()` ([`wind.md`](wind.md) §4) with the weight `'height'` weighs it alike,
+  and refuses the weight `'top'` beside this feature. The push is a direction of the world and is turned into the space of the mesh.
 - **Beside `GroundShadowMap`.** The shadow map mirrors the features of an `ImpostorField` and draws only on the
   field's changes. It leaves `bendByTracks()` out by name, as it leaves out `groundShade`.
 
