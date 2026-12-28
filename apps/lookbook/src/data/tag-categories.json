@@ -152,8 +152,7 @@
         "NumberDataChunk2D",
         "PanControl2D",
         "RectangularVisibilityAreaHelpers",
-        "TileSpritesFactory",
-        "Map2DSpatialHashGrid"
+        "TileSpritesFactory"
       ]
     },
     {
