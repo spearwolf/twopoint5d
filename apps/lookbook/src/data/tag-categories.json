@@ -60,10 +60,14 @@
         "PlantingBudget",
         "Scatter",
         "GroundShadowMap",
+        "Terrain",
+        "TerrainMesh",
         "groundShade",
         "LightPatches",
         "lightPatchesAt",
-        "windAt"
+        "windAt",
+        "Wind",
+        "bendByWind"
       ]
     },
     {

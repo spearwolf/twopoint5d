@@ -450,11 +450,11 @@ describe('FieldSquares growing in and replanting', () => {
     expect(onFree).toHaveBeenCalledTimes(4);
     expect(newCalls).toBe(0);
     expect(field.chunks).toHaveLength(0);
-    // nothing is left pending: a frame reads the clock once, for its deadline
+    // nothing is left pending: a frame that has nothing to plant reads no clock
     const now = vi.mocked(performance.now);
     now.mockClear();
     squares.budget.update(0.5);
-    expect(now).toHaveBeenCalledTimes(1);
+    expect(now).not.toHaveBeenCalled();
     field.dispose();
   });
 

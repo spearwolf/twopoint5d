@@ -24,6 +24,11 @@ const FRONT_SHARE = 0.68;
 const RIPPLE_SHARE = 0.32;
 const RIPPLE_SPEED = 1.35;
 
+// The turn of the noise across the wind at the origin of the world. What stands still sees one line of the noise
+// pass by, again and again, and lines differ: this one has about as many gusts as the land has on average, so
+// that a stage around the origin gets its share.
+const LANE = 0.5;
+
 // the sum a gust starts at and is at its crest at, in a breeze, and how far a storm lowers each: a tenth
 // of the land lies in gusts in a breeze, a third in a storm
 const START = 0.62;
@@ -225,7 +230,7 @@ export class Wind {
     const along = x * dx + z * dz;
     const across = z * dx - x * dz;
     const run = this.#run.value;
-    const fronts = sampleGustNoise(this.#noise, along / this.#frontAlong - run.x, across / this.#frontAcross, 0);
+    const fronts = sampleGustNoise(this.#noise, along / this.#frontAlong - run.x, across / this.#frontAcross + LANE, 0);
     const ripples = sampleGustNoise(this.#noise, along / this.#rippleAlong - run.y, across / this.#rippleAcross, 1);
     const strength = this.#strength.value;
     const start = START - START_DROP * strength;
@@ -251,7 +256,7 @@ export class Wind {
     const across = sub(mul(xz.y, direction.x), mul(xz.x, direction.y)) as Node<'float'>;
     // level 0 by name: the vertex stage has no other, and both stages answer the same
     const read = (u: Node<'float'>, v: Node<'float'>) => texture(this.#texture, vec2(u, v)).level(float(0));
-    const fronts = read(sub(mul(along, 1 / this.#frontAlong), this.#run.x), mul(across, 1 / this.#frontAcross)).x;
+    const fronts = read(sub(mul(along, 1 / this.#frontAlong), this.#run.x), add(mul(across, 1 / this.#frontAcross), LANE)).x;
     const ripples = read(sub(mul(along, 1 / this.#rippleAlong), this.#run.y), mul(across, 1 / this.#rippleAcross)).y;
     const field = add(mul(fronts, FRONT_SHARE), mul(ripples, RIPPLE_SHARE)) as Node<'float'>;
     const start = sub(START, mul(this.strengthNode, START_DROP));

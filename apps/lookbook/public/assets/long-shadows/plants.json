@@ -1,0 +1,233 @@
+{
+  "frames": {
+    "grass-1": {
+      "frame": {
+        "x": 1242,
+        "y": 452,
+        "w": 586,
+        "h": 440
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 586,
+        "h": 440
+      },
+      "sourceSize": {
+        "w": 586,
+        "h": 440
+      }
+    },
+    "grass-2": {
+      "frame": {
+        "x": 1330,
+        "y": 6,
+        "w": 648,
+        "h": 440
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 648,
+        "h": 440
+      },
+      "sourceSize": {
+        "w": 648,
+        "h": 440
+      }
+    },
+    "grass-3": {
+      "frame": {
+        "x": 640,
+        "y": 452,
+        "w": 596,
+        "h": 440
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 596,
+        "h": 440
+      },
+      "sourceSize": {
+        "w": 596,
+        "h": 440
+      }
+    },
+    "grass-4": {
+      "frame": {
+        "x": 6,
+        "y": 452,
+        "w": 628,
+        "h": 440
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 628,
+        "h": 440
+      },
+      "sourceSize": {
+        "w": 628,
+        "h": 440
+      }
+    },
+    "grass-5": {
+      "frame": {
+        "x": 6,
+        "y": 6,
+        "w": 663,
+        "h": 440
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 663,
+        "h": 440
+      },
+      "sourceSize": {
+        "w": 663,
+        "h": 440
+      }
+    },
+    "grass-6": {
+      "frame": {
+        "x": 675,
+        "y": 6,
+        "w": 649,
+        "h": 440
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 649,
+        "h": 440
+      },
+      "sourceSize": {
+        "w": 649,
+        "h": 440
+      }
+    },
+    "thistle": {
+      "frame": {
+        "x": 6,
+        "y": 1264,
+        "w": 442,
+        "h": 360
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 442,
+        "h": 360
+      },
+      "sourceSize": {
+        "w": 442,
+        "h": 360
+      }
+    },
+    "reed": {
+      "frame": {
+        "x": 1048,
+        "y": 898,
+        "w": 503,
+        "h": 360
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 503,
+        "h": 360
+      },
+      "sourceSize": {
+        "w": 503,
+        "h": 360
+      }
+    },
+    "umbel": {
+      "frame": {
+        "x": 530,
+        "y": 898,
+        "w": 512,
+        "h": 360
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 360
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 360
+      }
+    },
+    "dock": {
+      "frame": {
+        "x": 6,
+        "y": 898,
+        "w": 518,
+        "h": 360
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 518,
+        "h": 360
+      },
+      "sourceSize": {
+        "w": 518,
+        "h": 360
+      }
+    },
+    "teasel": {
+      "frame": {
+        "x": 1557,
+        "y": 898,
+        "w": 454,
+        "h": 360
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 454,
+        "h": 360
+      },
+      "sourceSize": {
+        "w": 454,
+        "h": 360
+      }
+    }
+  },
+  "meta": {
+    "image": "plants.webp",
+    "format": "RGBA8888",
+    "size": {
+      "w": 2048,
+      "h": 2048
+    },
+    "scale": "1"
+  }
+}

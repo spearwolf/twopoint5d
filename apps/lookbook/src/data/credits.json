@@ -205,6 +205,33 @@
       "note": "Photographs nobody took: no person, uniform or place in them exists. Code cut the frames and built the pier."
     },
     {
+      "id": "ash-drift-courier",
+      "title": "The courier, the hunters and the barge",
+      "origin": "ai",
+      "license": "CC0-1.0",
+      "tools": ["Higgsfield", "GPT Image 2.6", "Multi-Image to 3D", "Blender", "Claude"],
+      "files": ["public/assets/ash-drift/bike.glb", "public/assets/ash-drift/rider.glb", "public/assets/ash-drift/world.glb"],
+      "demos": ["ash-drift"],
+      "note": "Designs and raw models by image models; wheels, lamps, poses and the legs of the hunters built by code in Blender."
+    },
+    {
+      "id": "ash-drift-paintings",
+      "title": "The city on the horizon, three grounds, reeds and dust",
+      "origin": "ai",
+      "license": "CC0-1.0",
+      "tools": ["Higgsfield", "GPT Image 2.6", "Claude"],
+      "files": [
+        "public/assets/ash-drift/sky.webp",
+        "public/assets/ash-drift/ash.webp",
+        "public/assets/ash-drift/mud.webp",
+        "public/assets/ash-drift/snow.webp",
+        "public/assets/ash-drift/reeds.*",
+        "public/assets/ash-drift/fx.*"
+      ],
+      "demos": ["ash-drift"],
+      "note": "Painted by an image model; joined into a ring, made seamless, cut and packed by code."
+    },
+    {
       "id": "shieldmaiden",
       "title": "The shieldmaiden and her unicorn",
       "origin": "ai",
@@ -217,6 +244,22 @@
         {
           "label": "Hassaku MOSS",
           "url": "https://civitai.com/models/3042737"
+        }
+      ]
+    },
+    {
+      "id": "rooftop-duel",
+      "title": "Kite, Anvil and the roofs in the storm",
+      "origin": "ai",
+      "license": "CC0-1.0",
+      "tools": ["Higgsfield", "GPT Image 2.6", "Claude"],
+      "files": ["public/assets/rooftop-duel/*"],
+      "demos": ["rooftop-duel"],
+      "note": "Two fighters in 24 poses each, the city, the cloth and the sky: painted by an image model after one key picture, cut out, brought to scale and packed by code.",
+      "links": [
+        {
+          "label": "Higgsfield",
+          "url": "https://higgsfield.ai"
         }
       ]
     },
@@ -436,6 +479,25 @@
       "files": ["public/assets/drowned-district/**"],
       "demos": ["drowned-district"],
       "note": "Walls, skies, signs, holograms and plants painted, the skiff, its pilot, the car and the airship modelled from pictures, all with Higgsfield; the towers are built by code. The diver is nobody, and the signs say nothing."
+    },
+    {
+      "id": "long-shadows",
+      "title": "The plain, the survivor and the dead of long shadows",
+      "origin": "ai",
+      "license": "CC0-1.0",
+      "tools": ["Higgsfield", "GPT Image 2.6", "Nano Banana 2", "Meshy", "Blender", "Claude"],
+      "files": [
+        "public/assets/long-shadows/survivor.glb",
+        "public/assets/long-shadows/suit.glb",
+        "public/assets/long-shadows/dress.glb",
+        "public/assets/long-shadows/hood.glb",
+        "public/assets/long-shadows/structures.glb",
+        "public/assets/long-shadows/*.webp",
+        "public/assets/long-shadows/plants.json"
+      ],
+      "demos": ["long-shadows"],
+      "note": "Figures, wreck, poster and surfaces by image and 3D models on Higgsfield; nobody drawn there exists. Code built the pylons, towers, fences and trees and taught the figures to walk.",
+      "links": [{"label": "higgsfield.ai", "url": "https://higgsfield.ai"}]
     },
     {
       "id": "oldschool-effects",

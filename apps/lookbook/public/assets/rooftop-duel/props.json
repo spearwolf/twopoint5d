@@ -1,0 +1,173 @@
+{
+  "frames": {
+    "tank": {
+      "frame": {
+        "x": 8,
+        "y": 8,
+        "w": 447,
+        "h": 732
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 447,
+        "h": 732
+      },
+      "sourceSize": {
+        "w": 447,
+        "h": 732
+      }
+    },
+    "hut": {
+      "frame": {
+        "x": 463,
+        "y": 8,
+        "w": 592,
+        "h": 656
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 592,
+        "h": 656
+      },
+      "sourceSize": {
+        "w": 592,
+        "h": 656
+      }
+    },
+    "vent": {
+      "frame": {
+        "x": 8,
+        "y": 1352,
+        "w": 516,
+        "h": 444
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 516,
+        "h": 444
+      },
+      "sourceSize": {
+        "w": 516,
+        "h": 444
+      }
+    },
+    "chimneys": {
+      "frame": {
+        "x": 1172,
+        "y": 748,
+        "w": 506,
+        "h": 568
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 506,
+        "h": 568
+      },
+      "sourceSize": {
+        "w": 506,
+        "h": 568
+      }
+    },
+    "fan": {
+      "frame": {
+        "x": 532,
+        "y": 1352,
+        "w": 512,
+        "h": 368
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 368
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 368
+      }
+    },
+    "billboard": {
+      "frame": {
+        "x": 8,
+        "y": 748,
+        "w": 664,
+        "h": 596
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 664,
+        "h": 596
+      },
+      "sourceSize": {
+        "w": 664,
+        "h": 596
+      }
+    },
+    "dish": {
+      "frame": {
+        "x": 680,
+        "y": 748,
+        "w": 484,
+        "h": 596
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 484,
+        "h": 596
+      },
+      "sourceSize": {
+        "w": 484,
+        "h": 596
+      }
+    },
+    "pipes": {
+      "frame": {
+        "x": 1063,
+        "y": 8,
+        "w": 454,
+        "h": 620
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 454,
+        "h": 620
+      },
+      "sourceSize": {
+        "w": 454,
+        "h": 620
+      }
+    }
+  },
+  "meta": {
+    "image": "props.webp",
+    "format": "RGBA8888",
+    "size": {
+      "w": 2048,
+      "h": 2048
+    },
+    "scale": "1"
+  }
+}

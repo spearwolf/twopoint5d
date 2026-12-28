@@ -1,0 +1,133 @@
+{
+  "frames": {
+    "reed-wide": {
+      "frame": {
+        "x": 6,
+        "y": 652,
+        "w": 733,
+        "h": 580
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 733,
+        "h": 580
+      },
+      "sourceSize": {
+        "w": 740,
+        "h": 580
+      }
+    },
+    "reed-tall": {
+      "frame": {
+        "x": 826,
+        "y": 6,
+        "w": 202,
+        "h": 629
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 18,
+        "y": 0,
+        "w": 202,
+        "h": 629
+      },
+      "sourceSize": {
+        "w": 220,
+        "h": 629
+      }
+    },
+    "reed-broken": {
+      "frame": {
+        "x": 745,
+        "y": 652,
+        "w": 585,
+        "h": 536
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 115,
+        "y": 0,
+        "w": 585,
+        "h": 536
+      },
+      "sourceSize": {
+        "w": 700,
+        "h": 536
+      }
+    },
+    "reed-cattail": {
+      "frame": {
+        "x": 6,
+        "y": 6,
+        "w": 375,
+        "h": 640
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 19,
+        "y": 0,
+        "w": 375,
+        "h": 640
+      },
+      "sourceSize": {
+        "w": 394,
+        "h": 640
+      }
+    },
+    "reed-plume": {
+      "frame": {
+        "x": 387,
+        "y": 6,
+        "w": 433,
+        "h": 631
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 29,
+        "y": 0,
+        "w": 433,
+        "h": 631
+      },
+      "sourceSize": {
+        "w": 462,
+        "h": 631
+      }
+    },
+    "reed-stalks": {
+      "frame": {
+        "x": 1034,
+        "y": 6,
+        "w": 458,
+        "h": 617
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 144,
+        "y": 0,
+        "w": 458,
+        "h": 617
+      },
+      "sourceSize": {
+        "w": 602,
+        "h": 617
+      }
+    }
+  },
+  "meta": {
+    "image": "reeds.webp",
+    "format": "RGBA8888",
+    "size": {
+      "w": 2048,
+      "h": 1238
+    },
+    "scale": "1"
+  }
+}

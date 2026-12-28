@@ -26,12 +26,12 @@ the same bytes, and their sections say by how much.
 
 Requirements: Node (the repo's), `sharp` (a devDependency of the lookbook) to decode the
 committed raw images and to resize, and for `boomer-shooter-corridor`, `stage-masks` (its
-`matte-3d` and `portal`), `camera-rig-two-rooms`, `camera-rig-into-the-map`, `stage-art-machine`, `stage-art-depth`, `stage-art-layer-files`, `particles`, `pick-targets`, `emissive-maze`, `palm-grove`, `gale-wood`, `hacker-wood`, `beast`, `gulper` and `shieldmaiden-ride` Blender on the PATH (tested with 5.2 LTS and 5.3 —
-`palm-grove`, `gale-wood`, `hacker-wood` and `shieldmaiden-ride` with 5.3 alone —, falls back to `/usr/bin/blender`), run headless with `-b --factory-startup`; for `stage-art-aseprite`,
+`matte-3d` and `portal`), `camera-rig-two-rooms`, `camera-rig-into-the-map`, `stage-art-machine`, `stage-art-depth`, `stage-art-layer-files`, `particles`, `pick-targets`, `emissive-maze`, `palm-grove`, `gale-wood`, `hacker-wood`, `beast`, `gulper`, `shieldmaiden-ride`, `ash-drift` and `long-shadows` Blender on the PATH (tested with 5.2 LTS and 5.3 —
+`palm-grove`, `gale-wood`, `hacker-wood`, `shieldmaiden-ride`, `ash-drift` and `long-shadows` with 5.3 alone —, falls back to `/usr/bin/blender`), run headless with `-b --factory-startup`; for `stage-art-aseprite`,
 `stage-art-depth` and `landing` Aseprite — the binary `ASEPRITE` names, else `aseprite` on the PATH (tested with 1.3.17.2), run
 headless with `-b`. No
-network, no ComfyUI and no Higgsfield: images painted with either are curated sources committed under
-`<demo>/raw/` next to a `source.json` that records prompt, seed, workflow and settings.
+network, no ComfyUI, no Higgsfield: what one of them made is a curated source committed under
+`<demo>/raw/` next to a `source.json` that records prompt, seed or job, workflow or model, and settings.
 
 `pnpm typecheck` checks the generators as JavaScript (`checkJs`, `assets-src/tsconfig.json`,
 the lookbook's `assets:check`), and `pnpm lint` formats and lints them like every other file.
@@ -272,6 +272,45 @@ further right —, cuts the picture into tiles and keeps each one once. `pier.js
 `Map2D` whose rows run down from y = 0 —, and `tiles`, the ids row by row, 0 for a clear one.
 
 
+## rooftop-duel
+
+Two fighters on the roof of a skyscraper, the roofs around them and a storm, from `rooftop-duel/generate.mjs`.
+**Higgsfield** (GPT Image 2.6) painted all of it once: first the key art, then every sheet after it, so that ink, dots
+and colours belong together. The curated pictures lie under `rooftop-duel/raw/`, recorded in `raw/source.json` with
+job, prompt, reference and date. Nobody and no place in them exists. The generator needs Node and sharp alone:
+`cutouts.mjs` takes the green screen away and cuts a sheet into its drawings, `figures.mjs` builds the fighters,
+`generate.mjs` everything else.
+
+| file | format | what |
+| --- | --- | --- |
+| `kite.webp`, `kite.json`, `anvil.webp`, `anvil.json` | Aseprite hash, trimmed, 4096 × 2048 | the fighters, 24 poses each |
+| `props.webp`, `props.json` | TexturePacker hash | what stands: `tank`, `hut`, `vent`, `chimneys`, `fan`, `billboard`, `dish`, `pipes` |
+| `soft.webp`, `soft.json` | TexturePacker hash | what bends: `banner-red`, `banner-petrol`, `sheet`, `top`, `trousers`, `hoodie`, `towel`, `shirt`, `tarp` hang straight down from their upper edge; `weed-0` … `weed-4` and `mast-0` … `mast-3` stand on the lower one |
+| `fx.webp`, `fx.json` | TexturePacker hash | `star`, `spark`, `swoosh`, `streak`, `puff`, `splash`, `blot`, `paper-0` … `paper-2`, `steam-0`, `steam-1` |
+| `bolts.webp`, `bolts.json` | TexturePacker hash | `bolt-0` … `bolt-3`, from the top down |
+| `scarf.webp` | image | a ribbon, tied at its left end |
+| `coat.webp`, `flap.webp`, `banner.webp` | image | cloth, held by the upper edge |
+| `floor.webp`, `facade.webp` (1024 × 1024) | image, tiles both ways | wet tar, its puddles in one plain petrol with blue far above red, which a shader can tell by; a wall of windows |
+| `parapet.webp` (2048 wide) | image, tiles along x | the edge of the roof, from its wet lip down |
+| `gust.webp` (2048 wide) | image, tiles along x | a front of mist, its crests blown to the right |
+| `sky.webp`, `skyline-far.webp`, `skyline-near.webp` (2560 wide) | image | clouds; two rows of towers on a clear ground |
+
+Load with `["linear", "mipmaps", "srgb"]`, the tiling ones with `"repeat"` as well. The frames lie 8 pixels apart.
+
+**The fighters** stand on a canvas of 1080 × 900 and face right, red light on their back, blue on their front. The four
+sheets of a fighter were painted at slightly different scales; `figures.mjs` evens them out by the size of the head and
+holds for each pose the ground under the hips and the points cloth is tied to, both read off the drawing by eye. The
+slice `pivot` is the ground, (440, 800), in every frame; in the air it stays as far below the belt as in the guard.
+`tie-0` is the nape of Kite, and the back end of Anvil's sash, `tie-1` its front end, a key per frame.
+
+| tag | plays |
+| --- | --- |
+| `idle`, `walk` | loop; `idle` holds two drawings, between which the page squeezes the figure |
+| `jab`, `cross`, `uppercut`, `kick`, `airkick` | once; the longest frame is the blow at its farthest |
+| `rise`, `tuck`, `fall`, `dash`, `land` | once, one pose each: a jump on its way up, at its height and down |
+| `hurt`, `doubled`, `thrown`, `down`, `getup` | once: hit in the face, in the stomach, off the feet, on the back, up again |
+| `win` | once, holds its last frame |
+
 ## shieldmaiden-ride
 
 A Scandinavian prairie, what grows and stands on it, and the shieldmaiden who rides over it on a unicorn, from
@@ -379,6 +418,83 @@ pictures the demo was built towards; the page does not load them.
 The cells of the walls, from the upper left: four lit windows, four dark ones, then concrete, pipes, ribbed metal, tiles,
 louvres, posters, fuse boxes and paint. In every window the glass begins 12 % in from the left and 13.5 % up, and is
 78 % wide and 73.5 % high; the demo sets it back in its frame.
+
+## ash-drift
+
+A courier on a heavy electric motorcycle on a dead lake bed outside a neon city, from `ash-drift/generate.mjs`. **Higgsfield**
+painted the pictures and made the raw models, once; they lie under `ash-drift/raw/`, and `raw/source.json` holds model, prompt,
+job, references and settings of each. `raw/key-art.webp` is the picture the scene is built after; no asset is cut out of it, nor
+of the pictures of the bike, the rider, the drone and the barge, which only the raw models were made from. No generator calls
+Higgsfield. The models go through Blender 5.3 (`blender_bike.py`, `blender_rider.py`, `blender_world.py`, what they share in
+`kit.py`), the pictures through sharp alone.
+
+Units are metres, y up, ahead is +z. The page lights everything; the names of the materials tell it how: `painted` and `courier`
+wear their picture, `plain` the vertex colours, `glow_volt` and `glow_white` shine.
+
+| file | what |
+| --- | --- |
+| `sky.webp` (6144 × 1092) | the ring of the horizon, all the way round: the city, 150° of it in the middle, the waste around the rest. The lower edge is 1° below the horizon, the upper one 63° above it; the picture closes at its left and right edge |
+| `ash.webp`, `mud.webp`, `snow.webp` (1024 × 1024) | the three grounds from straight above, without seams and without a light direction |
+| `reeds.webp`, `reeds.json` | TexturePacker hash: `reed-wide`, `reed-tall`, `reed-broken`, `reed-cattail`, `reed-plume`, `reed-stalks`, the foot in the middle of the bottom edge |
+| `fx.webp`, `fx.json` | TexturePacker hash, white and grey for a tint: `dust-0` … `dust-7`, `clod`, `shard`, `drop`, `spark` |
+| `bike.glb` | the motorcycle, 2.95 long, its wheels on y = 0 |
+| `rider.glb` | the courier, seated in the space of the bike |
+| `world.glb` | the barge and the hunter |
+
+**The bike.** `body` is the raw model without its wheels; `wheel_front` and `wheel_rear` are built by the script, 0.88 in
+diameter, their origin in the hub, and turn about x. `tail_lamp` spans the end of the deck, `head_lamp` the nose.
+
+**The rider** has the skeleton the model came with, `Hips` to `Head`, and five clips of one pose each, for blending: `ride`,
+`left` and `right` for the curves, `tuck` for the boost and `air`, standing on the pegs. In all of them the hands lie on the
+grips and the boots on the pegs. The fingers are rolled in by the script. The red of `COLOR_0` says how loose a strand of hair
+is, 0 at the scalp to 1 at the tips.
+
+**The world.** `barge` is 15 long and stands on y = 0; its deck climbs along +z from the ground to 3.5 at the bow, 4.5 wide
+between the stripes, and the railing at the bow is cut off for whoever takes off there. `drone` is the body of a hunter with its
+origin in the middle, the empties `hip_front_left`, `hip_front_right`, `hip_rear_left` and `hip_rear_right` its joints.
+`leg_upper` and `leg_lower` are the pieces of a leg, one unit long along +z from their origin, to be stretched from joint to joint.
+
+## long-shadows
+
+A plain at the last hour of the day, what people left standing on it, somebody who still walks there and the dead who
+follow, from `long-shadows/generate.mjs`. **Higgsfield** made the pictures and the raw models once — GPT Image 2.6 the
+key art, the wreck, the poster and the surfaces, Nano Banana 2 the figures, Meshy's `multi_image_to_3d` the five models
+with their bones —; they lie under `long-shadows/raw/` with prompts, jobs and settings in `source.json`.
+`raw/key-art.webp` is the picture the page was built towards. The generator needs Node, sharp and Blender 5.3: `paint.mjs`
+takes the colour out, `blender_structures.py` builds the structures, `blender_figures.py` teaches the figures to walk.
+
+Nothing carries a light or a cast shadow. The pictures are greys, 0 ink to 1 paper; what is redder than it is blue is
+the accent, which the page paints in its own vermilion. Units are metres, y up.
+
+| file | what |
+| --- | --- |
+| `ground.webp` (1024²), `road.webp` (512²) | tile both ways: dead grass from above; asphalt without its large patches, which would show how often it comes again |
+| `brush.webp` (1024²) | tiles both ways: the strokes of a nearly dry brush along u. The page frays the edge of every shadow with it |
+| `clouds.webp` | tiles along u: torn clouds as ink on paper |
+| `plants.webp`, `plants.json` | TexturePacker hash: `grass-1` … `grass-6`, 440 px high, `thistle`, `reed`, `umbel`, `dock` and `teasel`, 360 px; the foot in the middle of the bottom edge, the stalks ending at heights of their own |
+| `structures.glb` | everything that stands, see below |
+| `survivor.glb`, `suit.glb`, `dress.glb`, `hood.glb` | the figures, see below |
+
+**The structures.** Every hole light falls through is geometry, since a `GroundShadowMap` lays the mesh flat whatever its
+material: the lattices are single struts, and the poster is left out where its paper is torn. Each node stands at its own origin
+with its foot on y = 0. The materials `steel`, `sheet`, `bark` and `rock` are bare names the page dresses in ink, with
+`COLOR_0` as the lightness of a part; `poster` (`MASK`) and `car` carry their pictures.
+
+| node | height | what |
+| --- | --- | --- |
+| `pylon` | 26.5 | the arms along x, the whole leaning towards +x; `tips` in its extras are the four places a wire hangs from, x, y and z of each |
+| `tower` | 25.2 | the water tower, its tank stove in |
+| `billboard` | 10.8 | 15 m wide, reads towards +z |
+| `windpump`, `windwheel` | 10.8, 4.1 | the wheel lies about its hub, which sits at (0, 9.8, 0.55) of the pump, and turns about z |
+| `fence` | 1.4 | six posts over 10 m along x and what is left of the wires, its middle at the origin: a piece for every 12 m |
+| `car` | 1.4 | 4.3 m along x |
+| `tree_a`, `tree_b`, `tree_c` | 12.6, 7.6, 4.1 | dead wood |
+| `rock_a`, `rock_b` | 1.0, 0.5 | cut faces |
+
+**The figures** face +z, 1.8 m tall, their soles on y = 0 in every pose. The clips are keyed at 24 a second, one key a
+pose: `stand` (16 poses), `walk` (16) and `run` (12) of the survivor, `shamble` (10) of the others. The extras of the
+figure hold `<clip>_stride`, how far the soles carry it in one turn. The page takes the poses out one by one and shows each
+as a mesh of its own (`src/demos/long-shadows/poses.ts`).
 
 ## rope-bridge
 

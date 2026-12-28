@@ -1,0 +1,287 @@
+{
+  "about": "The sources of ash-drift, made once with Higgsfield (CLI `higgsfield`, `higgsfield generate create <model> …`) and curated; `pnpm lookbook:assets` reads these files and never calls Higgsfield. The pictures are stored as WebP of quality 90, the models as they came. key-art.webp is the picture the scene is built after; no asset is cut out of it.",
+  "files": [
+    {
+      "file": "key-art.webp",
+      "model": "gpt_image_2_6",
+      "job": "1057ddf5-8571-47b3-b0b0-82e203caa91c",
+      "date": "2026-12-28",
+      "settings": {
+        "aspect_ratio": "16:9",
+        "quality": "high",
+        "resolution": "2k"
+      },
+      "prompt": "Key art for a video game, anime title-sequence energy, hard cel-shaded graphic illustration with crisp edges and big flat shapes. A courier on a heavy low-slung electric motorcycle drifts hard across a dead lake bed covered in pale lilac-grey ash, seen from a low chase camera behind and to the side. Rider and bike lean deep into the curve. The bike is black graphite with hard angular armour plates in one signature colour, volt acid yellow-green, solid disc wheels, a thin horizontal volt tail lamp that draws a long glowing light ribbon behind it. The tyres carve wide curved sunken tracks into the ash with raised lit rims, sweeping loops and a donut circle lie behind it. Dust plume in sharp graphic anime smoke shapes. Clumps of dry reeds bend away flat from the bike. On the horizon a colossal megacity skyline burns in magenta, coral and cyan neon under a deep teal-black smoggy sky, low light raking across the ground so that every track shows as relief. Three spindly four-legged hunter drones with one red eye pursue in the distance. Limited palette: near black, lilac grey, coral magenta horizon glow, volt accent. No text, no logos."
+    },
+    {
+      "file": "sky-city.webp",
+      "model": "gpt_image_2_6",
+      "job": "27cba9ed-0fa1-458f-8027-4305d95ad2bf",
+      "date": "2026-12-28",
+      "references": ["key-art.webp"],
+      "settings": {
+        "aspect_ratio": "21:9",
+        "quality": "high",
+        "resolution": "4k"
+      },
+      "prompt": "Same hard cel-shaded anime graphic style, palette and lighting as the reference image. A pure background panorama for a game sky: only the horizon and the sky, no foreground, no ground in front, no vehicle, no people, no drones. A straight level horizon line runs along the very bottom edge of the picture, low dark hills on it. In the middle third a colossal megacity burns in magenta, coral and cyan neon with towers, elevated ring roads and glowing slabs, towers rise to at most half of the picture height; towards both sides the city thins out into dark low industrial outskirts, chimneys and power pylons in coral haze. Above, a deep teal-black smoggy sky with black smoke columns drifting to the left, coral-lit undersides near the horizon, the top quarter plain dark teal. No text, no signs, no logos."
+    },
+    {
+      "file": "sky-waste.webp",
+      "model": "gpt_image_2_6",
+      "job": "6a96ed3d-f82f-491e-9acd-d6e19cf06961",
+      "date": "2026-12-28",
+      "references": ["sky-city.webp"],
+      "settings": {
+        "aspect_ratio": "21:9",
+        "quality": "high",
+        "resolution": "4k"
+      },
+      "prompt": "Same hard cel-shaded anime graphic style, palette and lighting as the reference image. A pure background panorama for a game sky that continues the reference picture to the side, with the same horizon height at the very bottom edge and the same sky: no city centre here, only a wide dark wasteland horizon: low black hills, a row of far power pylons, two dead cooling towers, a few tiny cyan and coral lights, a burning refinery flare far off, thin coral haze along the horizon that is weaker than in the reference, teal-black smoggy sky with torn black smoke clouds, top quarter plain dark teal. No ground in front, no people, no text, no logos."
+    },
+    {
+      "file": "ash.webp",
+      "model": "gpt_image_2_6",
+      "job": "3d8db800-6ffb-4679-b349-6418e7077b02",
+      "date": "2026-12-28",
+      "settings": {
+        "aspect_ratio": "1:1",
+        "quality": "high",
+        "resolution": "2k"
+      },
+      "prompt": "Seamless tileable texture, seen exactly from straight above, flat orthographic, evenly lit without any light direction or cast shadow, no objects, uniform density all over, hard cel-shaded anime painting style with crisp shapes in few tones. Dry lake bed under a thin layer of fine pale lilac-grey ash: wind ripples, faint hairline cracks, tiny pebbles and flakes, low contrast, light lilac grey."
+    },
+    {
+      "file": "mud.webp",
+      "model": "gpt_image_2_6",
+      "job": "7eaf6916-bef4-40c3-8cd9-7e8744c780d3",
+      "date": "2026-12-28",
+      "settings": {
+        "aspect_ratio": "1:1",
+        "quality": "high",
+        "resolution": "2k"
+      },
+      "prompt": "Seamless tileable texture, seen exactly from straight above, flat orthographic, evenly lit without any light direction or cast shadow, no objects, uniform density all over, hard cel-shaded anime painting style with crisp shapes in few tones. Wet dark mud flat: smooth violet-brown black silt with softly swollen lumps, small irregular puddle shapes in flat darker tone, a few pebbles, low contrast, very dark."
+    },
+    {
+      "file": "snow.webp",
+      "model": "gpt_image_2_6",
+      "job": "580973df-5b6a-43fb-980f-f4c57ed0a1ff",
+      "date": "2026-12-28",
+      "settings": {
+        "aspect_ratio": "1:1",
+        "quality": "high",
+        "resolution": "2k"
+      },
+      "prompt": "Seamless tileable texture, seen exactly from straight above, flat orthographic, evenly lit without any light direction or cast shadow, no objects, uniform density all over, hard cel-shaded anime painting style with crisp shapes in few tones. Fresh wind-packed snow: soft drift waves, small crystalline crust edges, tiny dark grass tips here and there, pale blue white, low contrast."
+    },
+    {
+      "file": "reeds.webp",
+      "model": "gpt_image_2_6",
+      "job": "63db341d-3e4d-44be-a8a9-517c9d2c5cda",
+      "date": "2026-12-28",
+      "references": ["key-art.webp"],
+      "settings": {
+        "aspect_ratio": "3:2",
+        "background": "transparent",
+        "quality": "high",
+        "resolution": "2k"
+      },
+      "prompt": "Sprite sheet for a game on a fully transparent background: six separate clumps of dry dead reeds and rushes in two rows of three, evenly spaced, not touching each other. Each clump stands upright and grows from one narrow foot at its bottom, seen exactly from the side, tall thin blades and broken stalks, some with ragged seed heads, straight up with only slightly curved tips, one wide, one tall and thin, one with bent broken stalks. Hard cel-shaded anime style like the reference, crisp edges, dark umber and black shadow shapes with pale straw and dusty rose light edges. No ground, no shadow, no text."
+    },
+    {
+      "file": "fx.webp",
+      "model": "gpt_image_2_6",
+      "job": "8080d88b-1354-4066-9bfc-ac9b7e62e37b",
+      "date": "2026-12-28",
+      "references": ["key-art.webp"],
+      "settings": {
+        "aspect_ratio": "3:2",
+        "background": "transparent",
+        "quality": "high",
+        "resolution": "2k"
+      },
+      "prompt": "Effects sprite sheet for a game on a fully transparent background, three rows of four separate sprites in a regular grid, evenly spaced, not touching. Row one and row two: eight different billowing anime dust clouds, hard cel-shaded in exactly three flat tones of white and light grey, sharp graphic smoke outlines with curled lobes like in the reference. Row three: a jagged clod of earth in greys, a small sharp shard in greys, a white streaking splash drop shape with a long tail, a white four-pointed long thin spark star. Neutral white and grey only, no colour, no text, no ground."
+    },
+    {
+      "file": "bike-sketch.webp",
+      "model": "gpt_image_2_6",
+      "job": "128c736b-ed95-4b1d-9185-27c01cc82108",
+      "date": "2026-12-28",
+      "settings": {
+        "aspect_ratio": "16:9",
+        "quality": "high",
+        "resolution": "2k"
+      },
+      "prompt": "Concept design sheet picture of one original futuristic heavy electric motorcycle, exact side view facing left, whole vehicle in frame, plain light grey studio background, no rider. Long low stance, massive wheels with fat smooth tyres and solid angular disc hubs with three slanted cut-outs, wedge-shaped nose with one thin horizontal headlight blade, chunky faceted battery block as the body, exposed black swing arm, short stepped seat with a high knife-like tail fin, small handlebars, foot pegs. Hard-edged faceted armour plates like folded sheet metal, matte graphite black with large flat panels in acid volt yellow-green, a few worn scratches, small orange warning stripes. Not based on any known film or brand vehicle, no logos, no text. Clean cel-shaded game asset look, even lighting, sharp."
+    },
+    {
+      "file": "bike-side.webp",
+      "model": "gpt_image_2_6",
+      "job": "0d000065-7c13-45f6-87f4-d231807bd49a",
+      "date": "2026-12-28",
+      "references": ["bike-sketch.webp", "key-art.webp"],
+      "settings": {
+        "aspect_ratio": "16:9",
+        "quality": "high",
+        "resolution": "2k"
+      },
+      "prompt": "Edit the first image: the same motorcycle in the exact same side view on the same plain grey background, but the knife-like tail fin becomes a flat angular rear deck that carries a black and volt hard-shell courier case held by two straps, as in the second image, and the rear end of the deck holds one wide thin horizontal volt light bar as the tail lamp. The wheels are perfectly round. No rider. No text, no logos."
+    },
+    {
+      "file": "bike-front.webp",
+      "model": "gpt_image_2_6",
+      "job": "6cea7bf9-e6fe-45d2-82ad-eb4b94a13fab",
+      "date": "2026-12-28",
+      "references": ["bike-side.webp"],
+      "settings": {
+        "aspect_ratio": "1:1",
+        "quality": "high",
+        "resolution": "2k"
+      },
+      "prompt": "The exact same motorcycle as in the reference, same design, same colours, same courier case, no rider, upright and straight, orthographic view, whole vehicle in frame with margin, plain light grey studio background, even light, no text, no logos. Seen exactly from the front."
+    },
+    {
+      "file": "bike-rear.webp",
+      "model": "gpt_image_2_6",
+      "job": "cdb6777d-ad54-4578-b7f1-9530cdabbf2d",
+      "date": "2026-12-28",
+      "references": ["bike-side.webp"],
+      "settings": {
+        "aspect_ratio": "1:1",
+        "quality": "high",
+        "resolution": "2k"
+      },
+      "prompt": "The exact same motorcycle as in the reference, same design, same colours, same courier case, no rider, upright and straight, orthographic view, whole vehicle in frame with margin, plain light grey studio background, even light, no text, no logos. Seen exactly from behind: fat rear tyre, wide flat deck with the wide thin horizontal volt tail light bar, courier case on top."
+    },
+    {
+      "file": "bike-quarter.webp",
+      "model": "gpt_image_2_6",
+      "job": "435488f3-eb08-46c8-9c64-519e05b0007b",
+      "date": "2026-12-28",
+      "references": ["bike-side.webp"],
+      "settings": {
+        "aspect_ratio": "4:3",
+        "quality": "high",
+        "resolution": "2k"
+      },
+      "prompt": "The exact same motorcycle as in the reference, same design, same colours, same courier case, no rider, upright and straight, orthographic view, whole vehicle in frame with margin, plain light grey studio background, even light, no text, no logos. Seen in three-quarter view from behind left and a little above."
+    },
+    {
+      "file": "rider-front.webp",
+      "model": "gpt_image_2_6",
+      "job": "6fd31d11-98d7-492e-a21a-d6ecedabc794",
+      "date": "2026-12-28",
+      "references": ["key-art.webp"],
+      "settings": {
+        "aspect_ratio": "1:1",
+        "quality": "high",
+        "resolution": "2k"
+      },
+      "prompt": "Character model sheet figure for a 3D game asset, one single full-body figure, strict T-pose with arms stretched out horizontally to both sides, legs slightly apart, palms down, seen exactly from the front, plain light grey background, even light, hard cel-shaded anime style with crisp edges, no text. The courier of the reference picture: tough athletic adult, wild black shoulder-length hair swept back, black respirator half-mask with one volt stripe over mouth and nose, cropped black tactical jacket with volt acid yellow-green collar, shoulder panels and hem band, black cargo trousers tight at the shins, heavy black boots with volt straps, black gloves with volt knuckles. Slim silhouette, no bags, no loose straps, no weapons."
+    },
+    {
+      "file": "rider-back.webp",
+      "model": "gpt_image_2_6",
+      "job": "20d5d529-2157-4a7b-acae-13ffb6b67146",
+      "date": "2026-12-28",
+      "references": ["rider-front.webp"],
+      "settings": {
+        "aspect_ratio": "1:1",
+        "quality": "high",
+        "resolution": "2k"
+      },
+      "prompt": "The exact same character in the same strict T-pose at the same size and place in the picture, now seen exactly from behind: the back of the cropped jacket with one big volt angular chevron emblem without letters, volt collar and hem band, wild black shoulder-length hair from behind. Same style, same plain light grey background, no text."
+    },
+    {
+      "file": "drone.webp",
+      "model": "gpt_image_2_6",
+      "job": "df73edb9-2d4e-4ec8-9455-569561f21c78",
+      "date": "2026-12-28",
+      "references": ["key-art.webp"],
+      "settings": {
+        "aspect_ratio": "4:3",
+        "quality": "high",
+        "resolution": "2k"
+      },
+      "prompt": "Concept picture of one original hunter drone for a 3D game asset: only its body without any legs, a wedge-shaped faceted armoured hull like a horizontal arrowhead, matte black and dark lilac-grey metal, one big round red glowing eye lens in a hexagonal socket at the front, four stubby shoulder joints at the corners, two swept-back antenna blades on the back, small coral warning marks, hard cel-shaded anime style with crisp edges, three-quarter front view, plain light grey background, whole object in frame, no text, no logos."
+    },
+    {
+      "file": "barge.webp",
+      "model": "gpt_image_2_6",
+      "job": "403fee8f-3a7f-4ded-ab7f-5f761a4559ce",
+      "date": "2026-12-28",
+      "references": ["key-art.webp"],
+      "settings": {
+        "aspect_ratio": "16:9",
+        "quality": "high",
+        "resolution": "2k"
+      },
+      "prompt": "One stranded rusted small river barge wreck for a 3D game asset, broken off at its middle and half sunk into the ground so that its flat deck rises as a smooth straight launch ramp from the ground at the left up to the high square bow at the right, side view slightly from above, hull with peeling dark teal paint and rust, coral warning stripes along the edge of the deck, bent railing stumps, hard cel-shaded anime style with crisp edges and black shadow shapes, plain light grey background, no water, no ground, whole object in frame, no text."
+    },
+    {
+      "file": "bike.glb",
+      "model": "multi_image_to_3d",
+      "job": "8d607b26-1c96-4660-9a74-30460b28ec1f",
+      "date": "2026-12-28",
+      "references": ["bike-side.webp", "bike-quarter.webp", "bike-rear.webp", "bike-front.webp"],
+      "settings": {
+        "enable_animation": false,
+        "enable_rigging": false,
+        "should_remesh": true,
+        "should_texture": true,
+        "symmetry_mode": "on",
+        "target_polycount": 60000,
+        "topology": "triangle"
+      }
+    },
+    {
+      "file": "rider.glb",
+      "model": "multi_image_to_3d",
+      "job": "e7d0e1cc-c45d-4650-aecd-860d1c543d77",
+      "date": "2026-12-28",
+      "references": ["rider-front.webp", "rider-back.webp"],
+      "settings": {
+        "enable_animation": false,
+        "enable_rigging": true,
+        "pose_mode": "t-pose",
+        "should_remesh": true,
+        "should_texture": true,
+        "symmetry_mode": "auto",
+        "target_polycount": 36000,
+        "topology": "triangle"
+      }
+    },
+    {
+      "file": "drone.glb",
+      "model": "multi_image_to_3d",
+      "job": "3724c9f7-0894-4115-be69-0992c1d7a4cd",
+      "date": "2026-12-28",
+      "references": ["drone.webp"],
+      "settings": {
+        "enable_animation": false,
+        "enable_rigging": false,
+        "should_remesh": true,
+        "should_texture": true,
+        "symmetry_mode": "on",
+        "target_polycount": 12000,
+        "topology": "triangle"
+      }
+    },
+    {
+      "file": "barge.glb",
+      "model": "multi_image_to_3d",
+      "job": "4f876d9b-fef9-49fa-bc2b-46523bcdad18",
+      "date": "2026-12-28",
+      "references": ["barge.webp"],
+      "settings": {
+        "enable_animation": false,
+        "enable_rigging": false,
+        "should_remesh": true,
+        "should_texture": true,
+        "target_polycount": 16000,
+        "topology": "triangle"
+      }
+    }
+  ]
+}

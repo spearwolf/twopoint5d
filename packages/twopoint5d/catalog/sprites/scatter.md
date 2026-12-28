@@ -23,12 +23,16 @@ guide:
   - sprites.md#the-options-of-a-scatter-and-what-is-refused
   - sprites.md#what-a-scatter-does-not-do
 combinesWith:
+  - id: terrain
+    why: "One height function for both: a `Scatter` takes it as `heightAt`, so its trees stand on the hills the `Terrain` draws, wherever they are asked for."
   - id: field-squares
     why: "`{scatter}` as the places of a `FieldSquares`: each square a `Map2D` hands in is worked as a `squareJob()` row by row under the frame's budget and planted once whole, the forest growing around the camera without an end."
   - id: sprite-field
     why: "A meadow, a field of rocks or of lanterns planted from `placesWithin()` grows in thickets and clearings instead of an even spread — or as the undergrowth of a forest, thick in its clearings and gathered at its trunks —, and each place goes to `SpriteField#plant()` as it is."
   - id: impostor-field
     why: "A place carries the `species` of its grove, its `yaw` and its `scale`, so a forest of your own models is planted species by species, and the field's `forEachWithin()` is the `isFree` of `findPlace()`."
+  - id: object-squares
+    why: "A `Scatter` answers where rocks, huts or crates stand from a seed, so a square that comes back is set down as it was."
 variants:
   - name: Groves
     description: "`groves` gives each cell of a Voronoi diagram one species, mixed within `mix` of a border, and `scale.byAge` makes the trees in its middle large."

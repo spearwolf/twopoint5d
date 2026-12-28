@@ -27,10 +27,10 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 [`terrain.md`](../packages/twopoint5d/docs/proposals/terrain.md) · braucht nichts
 
 - [x] **M** Freigabe: Der Boden darf Hügel haben (2026-12-28)
-- [ ] 1a. `PlantingBudget#join()`: eigene Arbeit im Zeitbudget
+- [x] 1a. `PlantingBudget#join()`: eigene Arbeit im Zeitbudget
       ([`object-squares.md`](../packages/twopoint5d/docs/proposals/object-squares.md) §7, Phase A)
-- [ ] 1b. `Terrain`: Höhen für Shader und CPU, nah und fern (Phase A)
-- [ ] 1c. `TerrainMesh`: der sichtbare Boden, auch für Klicks (Phase B, nach 1b)
+- [x] 1b. `Terrain`: Höhen für Shader und CPU, nah und fern (Phase A)
+- [x] 1c. `TerrainMesh`: der sichtbare Boden, auch für Klicks (Phase B, nach 1b)
 - [ ] 1d. Die Demo auf `Terrain` (Phase C, nach 1c)
 
 ### 2. Wind: `Wind`
@@ -40,6 +40,7 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 - [x] **M** Freigabe (2026-12-28)
 - [x] 2a. `Wind` und `bendByWind()` (Phase A)
 - [ ] 2b. Die Demo auf `Wind`; die Bäume folgen den Böen (Phase B)
+- [x] Neue Lookbook-Demo `rooftop-duel`: ein Duell auf dem Dach, alles in einem Wind (2026-12-28)
 
 ### 3. Wasser: `Water`
 
@@ -58,6 +59,8 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 
 - [x] **M** Freigabe (2026-12-28)
 - [x] 4a. `heightAt` und `shadeAtPoint()` (Phase A)
+- [x] Neue Demo `long-shadows`: Endzeit-Ebene in Tusche, die Sonne zieht der Besucher, im Schatten verlieren die Toten
+      seine Spur
 - [ ] 4b. Die Demo ohne den flachen Zwillingswald (Phase B)
 
 ### 5. Objekte pro Kachel: `ObjectSquares`
@@ -65,7 +68,7 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 [`object-squares.md`](../packages/twopoint5d/docs/proposals/object-squares.md) · braucht 1a
 
 - [x] **M** Freigabe (2026-12-28)
-- [ ] 5a. `ObjectSquares` (Phase B)
+- [x] 5a. `ObjectSquares` (Phase B)
 - [ ] 5b. `Finds.ts` der Demo darauf (Phase C)
 
 ### 6. Spuren im Boden: `GroundTracks`
@@ -76,6 +79,7 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 - [x] 6a. `GroundTracks`: Abdrücke und was gerade dort steht (Phase A)
 - [x] 6b. `bendByTracks()`: Pflanzen weichen aus (Phase B)
 - [ ] 6c. Die Demo auf `GroundTracks` (Phase C)
+- [x] Neue Lookbook-Demo `ash-drift`: ein Motorrad zeichnet in Asche, Matsch und Schnee
 
 ### 7. Gras aus einzelnen Halmen: `GrassField`
 
@@ -95,9 +99,15 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 
 ## Funde
 
-- [ ] Unter `RectangularVisibilityArea` wandert der Node des `Map2DTileRenderer` mit der Kartenmitte; was eine eigene
+- [x] Unter `RectangularVisibilityArea` wandert der Node des `Map2DTileRenderer` mit der Kartenmitte; was eine eigene
       Factory dort in Weltkoordinaten hinstellt, schwebt davon. Das fehlt im TSDoc von `IMapTileFactory#addToNode`
       (`packages/twopoint5d/src/map2d/types.ts`), in `map2d.md` und im Katalogeintrag `tile-map-parts-of-your-own`.
+- [ ] `hash2()` in `packages/twopoint5d/src/scatter/hash.ts` gibt den Zellen (a, b) und (−a, −b) denselben Wert, wenn
+      a und b durch dieselbe Zweierpotenz teilbar sind, bei jedem Seed und Salt: In einem Gebiet um den Ursprung
+      betrifft das ein Drittel der Zellen (33,2 % von 200 × 200), von 0 bis 199 auf beiden Achsen keine. Ein
+      `Scatter` ist dort zum Teil punktsymmetrisch; gemessen (Dichte gegenüberliegender Punkte korreliert mit 0,35),
+      im Bild nicht aufgefallen. Der Fix ändert jede bestehende Welt und gehört in ein Release, das es ansagt;
+      `foldHash()` daneben mischt Wert für Wert und hat das nicht.
 - [ ] `Water.ts` der Demo gibt beim `dispose()` eine unbenutzte Textur frei und nicht die Kopien, die
       `viewportTexture()` anlegt. Erledigt sich mit 3c.
 - [ ] Die Schichtentabelle in `packages/twopoint5d/docs/architecture.md` §2 kennt `meshes/`, `fields/`, `scatter/` und

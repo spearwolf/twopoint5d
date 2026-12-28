@@ -21,6 +21,8 @@ const DEMOS = [
   'boardwalk-brawl',
   'shieldmaiden-ride',
   'drowned-district',
+  'ash-drift',
+  'long-shadows',
   'rope-bridge',
   'swaying-grass',
   'ui-panels',
@@ -40,6 +42,7 @@ const DEMOS = [
   'hacker-wood',
   'beast',
   'gulper',
+  'rooftop-duel',
   'landing',
   'poster',
 ];

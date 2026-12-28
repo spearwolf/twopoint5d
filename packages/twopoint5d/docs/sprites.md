@@ -4655,8 +4655,9 @@ What is refused, and when:
   a disc or a count masks the density through `density.fn`, or takes what a rectangle answers.
 - **Paths, rivers, roads.** There is no vocabulary of shapes: a page multiplies a mask of its own into the
   density through `density.fn`.
-- **Slopes and altitude.** The ground is flat: a terrain folds its slope into `density.fn` and its height
-  into `heightAt`.
+- **Slopes and altitude.** A scatter knows no hills by itself: hand it the height function of the ground as
+  `heightAt`, the one a [`Terrain`](open-world.md#a-ground-with-hills-terrain-and-terrainmesh) takes, and keep
+  trees off steep slopes and high places in `density.fn`.
 
 `density.fn` is read at a point and nowhere else, so a function of `x`, `z` and the density alone keeps
 the squares seamless. A wood within a disc of 200 units that thins out over its last 40, a path 6 units
@@ -4808,17 +4809,58 @@ fields' `update()`.
   back to the middle of the squares held.
 - **One budget for several maps.** Factories handed the same `PlantingBudget` share its milliseconds,
   whichever map they serve, and take turns going first, one further each frame, so the forest does not
-  starve the grass. A factory handed no budget works under one of its own of 3 ms, `squares.budget`,
+  starve the grass. The houses, lamps and colliders between the plants join in the same way: hand the
+  budget to an [`ObjectSquares`](open-world.md#things-in-an-endless-world-objectsquares). A factory handed
+  no budget works under one of its own of 3 ms, `squares.budget`,
   and that one's `update()` is yours to call.
+- **The ground shares it as well.** A
+  [`Terrain`](open-world.md#a-ground-with-hills-terrain-and-terrainmesh) handed the budget works its hills out
+  under it, in turns with the fields.
+- **Work of your own takes its turn too.** What a page works out bit by bit beside the plants — a
+  path-finding, the mesh of a town — joins the budget with `budget.join(work)` instead of keeping a clock
+  of its own on top: `work.step(deadline)` does one short step and is called while `work.settled` is
+  `false` and the milliseconds last, in turns with the factories. `budget.leave(work)` takes it out.
 - **`ms` may be set between frames.** A page plants fast behind a loading screen —
   `budget.ms = 12` — and slows down once the field stands — `budget.ms = 3`; the next `update()` reads
   it, and a value that is no finite number above 0 is refused, `ms` keeping what it held.
 - **`settled` tells when the field stands.** `budget.settled` is `true` when no factory that shares the
   budget holds a square handed in and not planted — pending, its places waiting, its `Scatter` job
   running — nor a dissolve running, a grow-in or a replant. A square whose places failed counts as
-  settled, and a disposed factory has left the budget. Read it after `budget.update(delta)`.
+  settled, and a disposed factory has left the budget. A work that joined counts by its own `settled`.
+  Read it after `budget.update(delta)`.
 - **Freeing is not budgeted.** The map takes a square back in `map.update()`, and its objects are freed
   in that call.
+
+A work of the page beside the fields, a flood of distances over a grid of streets, 200 cells a step:
+
+```ts check
+import {type BudgetWork, type PlantingBudget} from '@spearwolf/twopoint5d';
+
+declare const budget: PlantingBudget; // the one the FieldSquares of the scene share
+declare const streets: {neighbours(cell: number): number[]; exit: number; count: number};
+
+const steps = new Int32Array(streets.count).fill(-1);
+steps[streets.exit] = 0;
+const queue = [streets.exit];
+let next = 0;
+
+const flood: BudgetWork = {
+  step() {
+    for (const end = Math.min(queue.length, next + 200); next < end; next++) {
+      const cell = queue[next]!;
+      for (const neighbour of streets.neighbours(cell)) {
+        if (steps[neighbour] !== -1) continue;
+        steps[neighbour] = steps[cell]! + 1;
+        queue.push(neighbour);
+      }
+    }
+  },
+  get settled() {
+    return next === queue.length;
+  },
+};
+budget.join(flood); // budget.update(delta), once per frame, does the rest
+```
 
 ### Growing in and replanting
 
@@ -4929,7 +4971,9 @@ The budget:
 | member | |
 | --- | --- |
 | `budget.ms` | the milliseconds of a frame's planting; set it between frames, the next `update()` reads it |
-| `budget.settled` | `true` when no square handed in waits for its plant and no dissolve runs; read it after `update()` |
+| `budget.settled` | `true` when no square handed in waits for its plant, no dissolve runs and every work that joined is settled; read it after `update()` |
+| `budget.join(work)` | steps a work of your own, `{step(deadline), settled}`, in turns with the factories; one that joined already keeps its place |
+| `budget.leave(work)` | takes it out; does nothing for a work that did not join |
 
 The places of an `ImpostorField` are planted species by species. A place outside its square is planted
 where it says and freed with the square it was planted for.
@@ -4945,6 +4989,8 @@ What is refused, and when:
 | `createTile()` | a tile whose width or height is not the field's `chunkSize`; nothing is noted | `RangeError` |
 | `new PlantingBudget()`, `PlantingBudget#ms` | an `ms` that is no finite number above 0; `ms` keeps its value | `RangeError` |
 | `PlantingBudget#update()` | `seconds` that are no finite number of 0 or more, before anything is planted | `RangeError` |
+| `PlantingBudget#join()` | a work without a `step()` or without a `settled` of `true` or `false` | `TypeError` |
+| `PlantingBudget#update()` | what the `step()` of a work throws, once the frame's other work is done; that work gets no further step in the frame | as thrown |
 | `PlantingBudget#update()` | an answer of `places` that is no list | `TypeError` |
 | `PlantingBudget#update()` | a place of an `ImpostorField` that names no species | `TypeError` |
 | `PlantingBudget#update()` | a place of a species the field has not, listing those it has | `Error` |
@@ -5118,6 +5164,15 @@ shade.removeMesh(well);
 
 - **A plain `Mesh` only.** The map flattens one geometry at one world matrix; an `InstancedMesh`, a
   `BatchedMesh` and a `SkinnedMesh` are refused, since their instances, batches and bones are not that.
+- **A figure with bones** casts by its poses: work each out once, before the start, as a geometry of its own
+  through `SkinnedMesh#getVertexAttribute('position', i, target)`, which answers a vertex as the bones hold it,
+  draw a plain `Mesh` instead and give it the geometry of the pose of the moment. The map follows. Every pose
+  drawn redraws every map, as a moved mesh does. The lookbook demo `long-shadows` walks that way
+  (`poses.ts`), sixteen drawings to a turn of the walk.
+- **Only where it reaches.** A map leaves out a mesh whose shadow lies beyond it, by the `boundingSphere` of its
+  geometry: a hundred pylons over a wide land cost the near map only those around the camera. Call
+  `computeBoundingSphere()` after you wrote into the positions, as for any mesh of three.js, or set
+  `frustumCulled = false` to have it drawn into every map.
 - **Its silhouette, whatever its look.** The shadow is the geometry laid flat, drawn in white: the
   material, its transparent parts and the mesh's `visible` play no part. A mesh casts while it is added.
 - **Still yours.** The map draws a proxy of its own over your geometry; the mesh, its geometry and its
@@ -5227,6 +5282,43 @@ What to know before you set the sun low or the land steep:
   the middle and the far map went along. In a still frame the map draws nothing and allocates nothing of its own. A
   `heightAt` too long for the JavaScript engine to inline costs the numbers handed to it and back, measured at 48
   bytes a frame with `endless` and 64 without.
+
+### Crisp edges: shadows for a cel shader or in ink
+
+A ground that mixes its colour by `shadeAt()` shows soft edges, and nobody sees the texels of the map. A look with hard
+edges does: `step(0.5, shade)` draws every texel along the edge of a near shadow as a stair. Two things make the edge
+hard and smooth. Read the map at a few places about a texel apart and take their mean, and cut that mean with
+`smoothstep()` over the width of a pixel, `fwidth()`:
+
+```ts check
+import type {GroundShadowMap} from '@spearwolf/twopoint5d';
+import {cameraPosition, clamp, distance, Fn, fwidth, max, mix, positionWorld, smoothstep, vec3} from 'three/tsl';
+import {Color, MeshStandardNodeMaterial, type Node} from 'three/webgpu';
+
+declare const shadows: GroundShadowMap; // new GroundShadowMap({mapSize, nearHalf, …})
+const [mapSize, nearHalf] = [4096, 22];
+
+const crispShade = Fn(() => {
+  // the metres a texel of the near map covers, and a pixel of the screen far off
+  const wide = max(distance(cameraPosition, positionWorld).mul(0.0011), (2.2 * nearHalf) / mapSize);
+  const tap = (x: number, z: number) => shadows.shadeAtPoint(positionWorld.add(vec3(wide.mul(x), 0, wide.mul(z))));
+  const shade = tap(0, 0).add(tap(1, 0.4)).add(tap(-0.4, 1)).add(tap(-1, -0.4)).add(tap(0.4, -1)).mul(0.2).toVar();
+  const soft = clamp(fwidth(shade).mul(0.75), 0.04, 0.4);
+  return smoothstep(soft.oneMinus().sub(0.5), soft.add(0.5), shade);
+});
+
+const ground = new MeshStandardNodeMaterial({color: '#e9dcc8'});
+ground.colorNode = mix(ground.color, new Color('#191615'), crispShade() as unknown as Node<'float'>);
+```
+
+- **A texel of the near map** covers `2 · nearHalf / mapSize`: 1 cm for a `nearHalf` of 22 m at 4096. A smaller
+  `nearHalf` sharpens what lies at the feet, a larger `mapSize` everything; the near map grows with the height of the
+  camera, and its texels with it.
+- **The impostors of a field** cast the outline of their sheet, whose texel is about `2 · radius / cellSize` across and, under a low
+  sun, as many times longer as a pole's shadow is longer than the pole. The mean of five smooths that as well.
+- **An edge that frays**, as a dry brush leaves it: move the place that is read, not the threshold. Add a noise of a few
+  centimetres to `positionWorld.xz` before the taps, as the ground of the lookbook demo `long-shadows` does (`ink.ts`).
+- **The price** is five readings of the three maps for each pixel of the ground.
 
 ### Grass, flowers and folk in the shadow: `groundShade()`
 

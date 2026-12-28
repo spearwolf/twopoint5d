@@ -42,6 +42,7 @@ The stack is strictly bottom-up. A lower layer never imports from a higher one.
 
 ```
 controls/         input: the pan control
+terrain/          an endless ground from a height function, over the maps and the budget of the fields
 map2d/            Tiled-style streaming maps
 stage-art/        the layers of a painted scene as sprites, posed in artwork pixels
 text/             bitmap fonts, text laid out into sprites
