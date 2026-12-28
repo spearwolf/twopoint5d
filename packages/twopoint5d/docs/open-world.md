@@ -2950,6 +2950,10 @@ soil.emissiveNode = glow;
 one set of functions lights the meadow and the lake in it. The lights of the scene do not reach the grass.
 
 - **`setSun(towardsSun)`** turns the light with the day. Below the horizon the grass lies in the `shade`.
+- **A low sun leaves level grass mostly in the `shade`.** It is lit by how squarely the sun meets the ground: in full
+  from 38° above the horizon on, by four fifths at 27°, by half at 19° and by an eighth at 9°. For an evening that still
+  glows, hand `setSun()` a sun of about 27° and paint the one in the sky lower, or keep the true sun and give the
+  `shade` a brighter, warmer colour through `setLook()`.
 - **`setLook({sunColor, shade, earColor, shine})`** changes the colours of the light while the field stands: a
   dusk, a storm, a flash of lightning. Every frame if you like, it writes uniforms.
 - **`light(color, sunlit, position)`** replaces the formula of the light, for a palette or a cel shader. A lamp or
