@@ -20,6 +20,7 @@ const DEMOS = [
   'platformer',
   'boardwalk-brawl',
   'shieldmaiden-ride',
+  'ash-drift',
   'rope-bridge',
   'swaying-grass',
   'ui-panels',

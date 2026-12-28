@@ -26,12 +26,12 @@ the same bytes, and their sections say by how much.
 
 Requirements: Node (the repo's), `sharp` (a devDependency of the lookbook) to decode the
 committed raw images and to resize, and for `boomer-shooter-corridor`, `stage-masks` (its
-`matte-3d` and `portal`), `camera-rig-two-rooms`, `camera-rig-into-the-map`, `stage-art-machine`, `stage-art-depth`, `stage-art-layer-files`, `particles`, `pick-targets`, `emissive-maze`, `palm-grove`, `gale-wood`, `hacker-wood`, `beast`, `gulper` and `shieldmaiden-ride` Blender on the PATH (tested with 5.2 LTS and 5.3 —
-`palm-grove`, `gale-wood`, `hacker-wood` and `shieldmaiden-ride` with 5.3 alone —, falls back to `/usr/bin/blender`), run headless with `-b --factory-startup`; for `stage-art-aseprite`,
+`matte-3d` and `portal`), `camera-rig-two-rooms`, `camera-rig-into-the-map`, `stage-art-machine`, `stage-art-depth`, `stage-art-layer-files`, `particles`, `pick-targets`, `emissive-maze`, `palm-grove`, `gale-wood`, `hacker-wood`, `beast`, `gulper`, `shieldmaiden-ride` and `ash-drift` Blender on the PATH (tested with 5.2 LTS and 5.3 —
+`palm-grove`, `gale-wood`, `hacker-wood`, `shieldmaiden-ride` and `ash-drift` with 5.3 alone —, falls back to `/usr/bin/blender`), run headless with `-b --factory-startup`; for `stage-art-aseprite`,
 `stage-art-depth` and `landing` Aseprite — the binary `ASEPRITE` names, else `aseprite` on the PATH (tested with 1.3.17.2), run
 headless with `-b`. No
-network, no ComfyUI: images painted with ComfyUI are curated sources committed under
-`<demo>/raw/` next to a `source.json` that records prompt, seed, workflow and settings.
+network, no ComfyUI, no Higgsfield: what one of them made is a curated source committed under
+`<demo>/raw/` next to a `source.json` that records prompt, seed or job, workflow or model, and settings.
 
 `pnpm typecheck` checks the generators as JavaScript (`checkJs`, `assets-src/tsconfig.json`,
 the lookbook's `assets:check`), and `pnpm lint` formats and lints them like every other file.
@@ -351,6 +351,41 @@ the share of the cycle at which each hoof comes down. The clips are `idle`, `wal
 In `COLOR_0` a metal of 0.5 is a gem and a hair of 0.5 is fur. The clips `ride_idle`, `ride_walk`, `ride_trot` and
 `ride_gallop` keep the beat of the unicorn's; `aim_draw`, `aim_hold` and `aim_release` key the upper body alone and lie over
 them. The skirt falls by Blender's cloth simulation: another version of Blender may fold it a little otherwise.
+
+## ash-drift
+
+A courier on a heavy electric motorcycle on a dead lake bed outside a neon city, from `ash-drift/generate.mjs`. **Higgsfield**
+painted the pictures and made the raw models, once; they lie under `ash-drift/raw/`, and `raw/source.json` holds model, prompt,
+job, references and settings of each. `raw/key-art.webp` is the picture the scene is built after; no asset is cut out of it, nor
+of the pictures of the bike, the rider, the drone and the barge, which only the raw models were made from. No generator calls
+Higgsfield. The models go through Blender 5.3 (`blender_bike.py`, `blender_rider.py`, `blender_world.py`, what they share in
+`kit.py`), the pictures through sharp alone.
+
+Units are metres, y up, ahead is +z. The page lights everything; the names of the materials tell it how: `painted` and `courier`
+wear their picture, `plain` the vertex colours, `glow_volt` and `glow_white` shine.
+
+| file | what |
+| --- | --- |
+| `sky.webp` (6144 × 1092) | the ring of the horizon, all the way round: the city, 150° of it in the middle, the waste around the rest. The lower edge is 1° below the horizon, the upper one 63° above it; the picture closes at its left and right edge |
+| `ash.webp`, `mud.webp`, `snow.webp` (1024 × 1024) | the three grounds from straight above, without seams and without a light direction |
+| `reeds.webp`, `reeds.json` | TexturePacker hash: `reed-wide`, `reed-tall`, `reed-broken`, `reed-cattail`, `reed-plume`, `reed-stalks`, the foot in the middle of the bottom edge |
+| `fx.webp`, `fx.json` | TexturePacker hash, white and grey for a tint: `dust-0` … `dust-7`, `clod`, `shard`, `drop`, `spark` |
+| `bike.glb` | the motorcycle, 2.95 long, its wheels on y = 0 |
+| `rider.glb` | the courier, seated in the space of the bike |
+| `world.glb` | the barge and the hunter |
+
+**The bike.** `body` is the raw model without its wheels; `wheel_front` and `wheel_rear` are built by the script, 0.88 in
+diameter, their origin in the hub, and turn about x. `tail_lamp` spans the end of the deck, `head_lamp` the nose.
+
+**The rider** has the skeleton the model came with, `Hips` to `Head`, and five clips of one pose each, for blending: `ride`,
+`left` and `right` for the curves, `tuck` for the boost and `air`, standing on the pegs. In all of them the hands lie on the
+grips and the boots on the pegs. The fingers are rolled in by the script. The red of `COLOR_0` says how loose a strand of hair
+is, 0 at the scalp to 1 at the tips.
+
+**The world.** `barge` is 15 long and stands on y = 0; its deck climbs along +z from the ground to 3.5 at the bow, 4.5 wide
+between the stripes, and the railing at the bow is cut off for whoever takes off there. `drone` is the body of a hunter with its
+origin in the middle, the empties `hip_front_left`, `hip_front_right`, `hip_rear_left` and `hip_rear_right` its joints.
+`leg_upper` and `leg_lower` are the pieces of a leg, one unit long along +z from their origin, to be stretched from joint to joint.
 
 ## rope-bridge
 

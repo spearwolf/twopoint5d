@@ -74,6 +74,7 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 - [x] 6a. `GroundTracks`: Abdrücke und was gerade dort steht (Phase A)
 - [x] 6b. `bendByTracks()`: Pflanzen weichen aus (Phase B)
 - [ ] 6c. Die Demo auf `GroundTracks` (Phase C)
+- [x] Neue Lookbook-Demo `ash-drift`: ein Motorrad zeichnet in Asche, Matsch und Schnee
 
 ### 7. Gras aus einzelnen Halmen: `GrassField`
 
