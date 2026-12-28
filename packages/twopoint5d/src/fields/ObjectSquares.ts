@@ -97,6 +97,10 @@ const squareOf = ({x: col, y: row, view}: IMap2DTileCoords, seed: number): Squar
   return square;
 };
 
+// three keeps what it built to draw a mesh until its material or the mesh itself says it is gone, and the clones of a model
+// share their material. The event alone, not dispose(), which would release what an InstancedMesh or a BatchedMesh holds
+const letGo = (object: Object3D): void => object.dispatchEvent({type: 'dispose'} as never);
+
 // undoes what was registered, the last one first, and takes the group out; a second call finds nothing to undo
 const free = (square: Square, errors: unknown[] | undefined): unknown[] | undefined => {
   const undos = square.undos ?? [];
@@ -109,12 +113,13 @@ const free = (square: Square, errors: unknown[] | undefined): unknown[] | undefi
     }
   }
   square.group.removeFromParent();
+  square.group.traverse(letGo);
   return errors;
 };
 
 /**
  * Sets down the houses, lamps, colliders and triggers of an endless world square by square, and takes
- * them away again behind the camera: the factory of a `Map2D` for things that come in ones and twos.
+ * them away again behind the camera: the factory of a `SquareWindow`, or of any `Map2D`, for things that come in ones and twos.
  * (Hundreds of one kind to a square are planted by `FieldSquares`.)
  *
  * The map says which squares of the ground there are; `make` is called once with each, and adds what
@@ -139,15 +144,10 @@ const free = (square: Square, errors: unknown[] | undefined): unknown[] | undefi
  * );
  * scene.add(props.root);
  *
- * const map = new Map2D();
- * map.tileWidth = map.tileHeight = 120;
- * map.visibilitor = new RectangularVisibilityArea(900, 900);
- * map.addTileRenderer(new Map2DTileRenderer(props));
+ * const squares = new SquareWindow(props, {tileSize: 120, view: 900});
  *
  * // once per frame
- * map.centerX = car.x;
- * map.centerY = car.z;
- * map.update();
+ * squares.follow(car.x, car.z);
  * budget.update(deltaTime);
  * ```
  *
@@ -169,7 +169,9 @@ const free = (square: Square, errors: unknown[] | undefined): unknown[] | undefi
  *   in anew.
  *
  * It owns `root` and the groups, and disposes no geometry, material or texture: clones of a model share
- * them. After {@link dispose}, `createTile()` answers `undefined`, and every other call does nothing.
+ * them. What the renderer built to draw the objects still in the group goes with the square. A clone kept for the next
+ * square is taken out of the group in `onFree()` and keeps it; one taken out for good, a crate that was collected, has it
+ * let go by the page: `crate.traverse((part) => part.dispose())`. After {@link dispose}, `createTile()` answers `undefined`, and every other call does nothing.
  */
 export class ObjectSquares implements IMapTileFactory<object> {
   /**

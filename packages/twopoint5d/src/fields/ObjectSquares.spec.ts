@@ -1,4 +1,4 @@
-import {BoxGeometry, Mesh, MeshBasicNodeMaterial, Object3D, PerspectiveCamera, Scene, Vector3} from 'three/webgpu';
+import {BoxGeometry, Mesh, MeshBasicNodeMaterial, Object3D, PerspectiveCamera, Scene, Vector3, InstancedMesh} from 'three/webgpu';
 import {afterEach, beforeEach, describe, expect, expectTypeOf, test, vi} from 'vitest';
 
 import {AABB2} from '../map2d/AABB2.js';
@@ -593,6 +593,60 @@ describe('ObjectSquares', () => {
     const squares = new ObjectSquares(() => {});
     expect(squares.budget).toBeInstanceOf(PlantingBudget);
     expect(squares.budget.ms).toBe(3);
+  });
+
+  test('has the renderer let go of every object of a square given back, and disposes nothing of it', () => {
+    const budget = new PlantingBudget();
+    const gone: string[] = [];
+    const released = vi.fn();
+    const squares = new ObjectSquares(
+      ({group}) => {
+        const cart = new Object3D();
+        const [box, wheels] = [
+          new Mesh(new BoxGeometry(), new MeshBasicNodeMaterial()),
+          new InstancedMesh(new BoxGeometry(), new MeshBasicNodeMaterial(), 4),
+        ];
+        cart.add(box);
+        box.add(wheels);
+        group.add(cart);
+        for (const [name, mesh] of Object.entries({box, wheels})) {
+          (mesh as {addEventListener(type: string, listener: () => void): void}).addEventListener('dispose', () =>
+            gone.push(name),
+          );
+          mesh.geometry.addEventListener('dispose', released);
+          (mesh.material as MeshBasicNodeMaterial).addEventListener('dispose', released);
+        }
+        vi.spyOn(wheels, 'dispose').mockImplementation(released);
+      },
+      {budget},
+    );
+    const made = squares.createTile(tile(0, 0))!;
+    budget.update(0);
+    expect(gone).toEqual([]);
+    squares.destroyTile(made);
+    expect(gone).toEqual(['box', 'wheels']);
+    expect(released).not.toHaveBeenCalled();
+    squares.dispose();
+  });
+
+  test('leaves what the renderer holds of an object that onFree() takes out of the group, for the next square', () => {
+    const budget = new PlantingBudget();
+    const clone = new Mesh(new BoxGeometry(), new MeshBasicNodeMaterial());
+    const gone = vi.fn();
+    (clone as {addEventListener(type: string, listener: () => void): void}).addEventListener('dispose', gone);
+    const squares = new ObjectSquares(
+      ({group, onFree}) => {
+        group.add(clone);
+        onFree(() => clone.removeFromParent());
+      },
+      {budget},
+    );
+    const made = squares.createTile(tile(0, 0))!;
+    budget.update(0);
+    squares.destroyTile(made);
+    expect(clone.parent).toBe(null);
+    expect(gone).not.toHaveBeenCalled();
+    squares.dispose();
   });
 
   test('dispose() undoes every square, takes root out and leaves the budget and what the clones share', () => {
