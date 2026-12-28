@@ -9,7 +9,7 @@
 
 <p align="center">
   <b>
-    ultra fast rendering of 2D sprites in 3D space &bull; billboards &bull; texture atlas &bull; frame-based animations &bull; parallax &bull; tiled 2D maps &bull; pixelart
+    ultra fast rendering of 2D sprites in 3D space &bull; billboards &bull; texture atlas &bull; frame-based animations &bull; parallax &bull; tiled 2D maps &bull; open worlds without an edge &bull; pixelart
   </b>
 </p>
 
@@ -70,6 +70,31 @@ Obviously, textures can be loaded from _texture atlases_ or _tilesets_.
 > not the intention of this library, it rather wants to reduce and speed up the
 > developer's workload to do what he wants to do (but without hiding the rendering API
 > three.js).
+
+### Worlds without an edge
+
+The sprites have a land to stand in. You write a function that says how high a place lies, and the
+library makes an endless ground of it around whoever walks, drives or flies: `Terrain` for the
+hills, `Wind` for the gusts, `Water` for lakes and flooded streets, `GroundShadowMap` for shadows
+that follow the slope, `ObjectSquares` for houses and wrecks that come and go, `GroundTracks` for
+footprints and tyre marks, and `GrassField` for a meadow of single blades. Each is a block of its
+own and works alone, on level ground too. [Open worlds](packages/twopoint5d/docs/open-world.md) is
+the guide, and every block has a demo to play with:
+
+<table>
+  <tr>
+    <td><a href="https://twopoint5d.dev/lookbook/demos/terrace-glider/"><img src="apps/lookbook/public/images/demo-preview/terrace-glider.webp" alt="a glider over terraced fields" width="100%"></a></td>
+    <td><a href="https://twopoint5d.dev/lookbook/demos/drowned-district/"><img src="apps/lookbook/public/images/demo-preview/drowned-district.webp" alt="a skiff in a flooded neon street" width="100%"></a></td>
+    <td><a href="https://twopoint5d.dev/lookbook/demos/dead-mile/"><img src="apps/lookbook/public/images/demo-preview/dead-mile.webp" alt="a muscle car on an endless desert highway" width="100%"></a></td>
+    <td><a href="https://twopoint5d.dev/lookbook/demos/tall-grass/"><img src="apps/lookbook/public/images/demo-preview/tall-grass.webp" alt="a scavenger in a lawn grown to the shoulders" width="100%"></a></td>
+  </tr>
+  <tr>
+    <td><a href="https://twopoint5d.dev/lookbook/demos/ash-drift/"><img src="apps/lookbook/public/images/demo-preview/ash-drift.webp" alt="a motorcycle draws its tracks into ash" width="100%"></a></td>
+    <td><a href="https://twopoint5d.dev/lookbook/demos/rooftop-duel/"><img src="apps/lookbook/public/images/demo-preview/rooftop-duel.webp" alt="two fighters on a roof in the storm" width="100%"></a></td>
+    <td><a href="https://twopoint5d.dev/lookbook/demos/long-shadows/"><img src="apps/lookbook/public/images/demo-preview/long-shadows.webp" alt="a survivor among long shadows on hills" width="100%"></a></td>
+    <td><a href="https://twopoint5d.dev/lookbook/demos/shieldmaiden-ride/"><img src="apps/lookbook/public/images/demo-preview/shieldmaiden-ride.webp" alt="a rider on an endless prairie" width="100%"></a></td>
+  </tr>
+</table>
 
 _There are a few more features that this library offers to make the life of a creative
 web developer easier, but not to take all the fun out of discovering them, let's just

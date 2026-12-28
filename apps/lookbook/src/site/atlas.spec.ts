@@ -1,5 +1,16 @@
 import {describe, expect, it} from 'vitest';
-import {featureUrl, groupByKind, groupByTopic, guideRefUrl, inlineMarkdown, isNew, isUnreleased, liveDemoUrl} from './atlas.js';
+import {
+  featureUrl,
+  groupByKind,
+  groupByTopic,
+  guideRefUrl,
+  inlineMarkdown,
+  isNew,
+  isUnreleased,
+  leadOf,
+  liveDemoUrl,
+  plainText,
+} from './atlas.js';
 
 const entry = (id: string, title: string, topic: string, extra: {assets?: string[]; builds?: string[]} = {}) => ({
   id: `${topic}/${id}`,
@@ -89,5 +100,19 @@ describe('groupByKind()', () => {
     expect(groups.map(({kind}) => kind.id)).toEqual(['single-image', 'bitmap-font']);
     expect(groups[0]?.entries.map(({data}) => data.title)).toEqual(['Sprites', 'Text']);
     expect(groups[1]?.entries.map(({data}) => data.title)).toEqual(['Text']);
+  });
+});
+
+describe('leadOf() and plainText()', () => {
+  it('takes the first sentence of a page, over the end of its line and without its title', () => {
+    expect(leadOf('# Water\n\nA lake over\nits bed. And more.\n\n## Good for\n')).toBe('A lake over its bed.');
+    expect(leadOf('One line without an end\n\n## Good for\n\nMore. Of it.')).toBe('One line without an end');
+    expect(leadOf(undefined)).toBe('');
+  });
+
+  it('drops the marks of code, emphasis and links', () => {
+    expect(plainText('`Terrain` makes *hills*, see [the **guide**](open-world.md#hills)')).toBe(
+      'Terrain makes hills, see the guide',
+    );
   });
 });

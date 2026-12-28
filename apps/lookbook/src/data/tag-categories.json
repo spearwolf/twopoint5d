@@ -7,6 +7,28 @@
   },
   "categories": [
     {
+      "name": "Open world",
+      "tagId": "open-world",
+      "includeTags": [
+        "open world",
+        "Terrain",
+        "TerrainMesh",
+        "Wind",
+        "bendByWind",
+        "Water",
+        "GroundShadowMap",
+        "groundShade",
+        "ObjectSquares",
+        "ObjectSquare",
+        "GroundTracks",
+        "bendByTracks",
+        "GrassField",
+        "FieldSquares",
+        "PlantingBudget",
+        "Scatter"
+      ]
+    },
+    {
       "name": "Sprites",
       "tagId": "sprites",
       "includeTags": [
@@ -56,23 +78,29 @@
         "sorting",
         "ImpostorField",
         "SpriteField",
-        "FieldSquares",
-        "ObjectSquares",
-        "PlantingBudget",
-        "Scatter",
-        "GroundShadowMap",
-        "Terrain",
-        "TerrainMesh",
-        "groundShade",
         "LightPatches",
         "lightPatchesAt",
         "windAt",
-        "Wind",
-        "bendByWind",
-        "GroundTracks",
-        "bendByTracks",
-        "Water",
-        "GrassField"
+        "defineFeature",
+        "defineSprite",
+        "FeatureMeshes",
+        "defineMeshKind",
+        "bakeImpostor",
+        "impostorLight",
+        "ImpostorSpriteKind",
+        "ImpostorShadowPass",
+        "ImpostorHull",
+        "PlantFromOptions",
+        "ParticleEmitter",
+        "ParticleDef",
+        "capacityOf",
+        "Dissolve",
+        "Glitch",
+        "ColorOrder",
+        "InstancePosition",
+        "InstanceScale",
+        "Visible",
+        "PickRegistry"
       ]
     },
     {
@@ -124,7 +152,8 @@
         "NumberDataChunk2D",
         "PanControl2D",
         "RectangularVisibilityAreaHelpers",
-        "TileSpritesFactory"
+        "TileSpritesFactory",
+        "Map2DSpatialHashGrid"
       ]
     },
     {
@@ -153,7 +182,8 @@
         "createBloomOutputNodeBuilder",
         "createEmissiveBloom",
         "nested-renderers",
-        "post-processing"
+        "post-processing",
+        "StagePostProcess"
       ]
     },
     {
@@ -170,13 +200,14 @@
         "pixelate",
         "slide",
         "wipe",
-        "transitions"
+        "transitions",
+        "StageTransitionEffect"
       ]
     },
     {
       "name": "Stage masks",
       "tagId": "stage-masks",
-      "includeTags": ["StageMask", "createMaskNode", "matte", "masks"]
+      "includeTags": ["StageMask", "createMaskNode", "matte", "masks", "StageMaskSource", "StageMaskOptions"]
     },
     {
       "name": "Stage art",

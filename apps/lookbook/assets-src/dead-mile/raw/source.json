@@ -1,5 +1,6 @@
 {
   "about": "Curated results of Higgsfield for the demo dead-mile. Made once; `pnpm lookbook:assets` reads these files and never calls a model.",
+  "license": "CC0-1.0",
   "generated": "2026-12-28",
   "tool": "higgsfield CLI 1.2.5: higgsfield generate create <model> --prompt … --image <reference> …",
   "stored": {
@@ -139,15 +140,26 @@
     {
       "file": "posters.webp",
       "model": "gpt_image_2_6",
-      "job": "79408021-17bc-47f9-816c-dae68fe1111a",
+      "job": "13acc22b-1387-4f32-8511-99ded3a1d68e",
       "date": "2026-12-28",
-      "references": ["key-art.webp"],
+      "references": ["the picture of the first job, below"],
       "settings": {
         "aspect_ratio": "4:3",
         "resolution": "4k",
         "quality": "high"
       },
-      "prompt": "Sheet of six old roadside billboard posters for a video game, arranged in a perfectly regular grid of 2 columns and 3 rows filling the whole picture edge to edge, each poster exactly the same size, flat front view, thin plain black gaps between them. Faded 1960s advertising art, sun-bleached, stained, partly torn so that bare rusty steel shows in the holes. All brands invented. Poster 1: a smiling faceless suit in front of a suburban home, text \"TOMORROW LAND ESTATES\". Poster 2: a giant soda bottle, text \"FIZZ-O KEEPS YOU GOING\". Poster 3: a gas mask on a pin-up style silhouette, text \"BREATHE EASY WITH AIRCO-RITE\". Poster 4: a huge hamburger with a bite taken, text \"BIG LOU'S - NEXT EXIT 12 MILES\". Poster 5: a rocket over a desert, text \"SEE THE LAUNCH! BRING THE KIDS\". Poster 6: a bank vault, text \"YOUR FUTURE IS SAFE WITH US\", crossed out by acid-green spray paint reading \"LIARS\". Graphic novel art exactly in the style of the reference picture: hard black ink shapes, crisp brush-ink lines, flat two-tone cel shading with dry-brush edges, limited palette of rust brown, burnt orange, bone white and near-black. Acid chartreuse green only for the spray paint."
+      "prompt": "Edit this picture and change nothing but the lettering of three of the six posters. Keep the grid, every poster's size and place, the drawings, the torn paper, the rust, the colours and the ink style exactly as they are, pixel for pixel where possible. Top left poster: replace the words \"TOMORROW LAND ESTATES\" by \"GOODBYE ACRES\", on two lines, \"GOODBYE\" above \"ACRES\", in the same hand-painted slanted lettering at the same place. Middle left poster: replace the word \"AIRCO-RITE\" by \"LUNGWELL\" in the same lettering on the same dark bar, the line \"BREATHE EASY WITH\" stays. Middle right poster: replace the words \"BIG LOU'S-\" by \"THE LAST BITE\" in the same lettering inside the same pale shape, \"NEXT EXIT 12 MILES\" stays. The other three posters stay untouched.",
+      "first": {
+        "job": "79408021-17bc-47f9-816c-dae68fe1111a",
+        "references": ["key-art.webp"],
+        "settings": {
+          "aspect_ratio": "4:3",
+          "resolution": "4k",
+          "quality": "high"
+        },
+        "prompt": "Sheet of six old roadside billboard posters for a video game, arranged in a perfectly regular grid of 2 columns and 3 rows filling the whole picture edge to edge, each poster exactly the same size, flat front view, thin plain black gaps between them. Faded 1960s advertising art, sun-bleached, stained, partly torn so that bare rusty steel shows in the holes. All brands invented. Poster 1: a smiling faceless suit in front of a suburban home, text \"TOMORROW LAND ESTATES\". Poster 2: a giant soda bottle, text \"FIZZ-O KEEPS YOU GOING\". Poster 3: a gas mask on a pin-up style silhouette, text \"BREATHE EASY WITH AIRCO-RITE\". Poster 4: a huge hamburger with a bite taken, text \"BIG LOU'S - NEXT EXIT 12 MILES\". Poster 5: a rocket over a desert, text \"SEE THE LAUNCH! BRING THE KIDS\". Poster 6: a bank vault, text \"YOUR FUTURE IS SAFE WITH US\", crossed out by acid-green spray paint reading \"LIARS\". Graphic novel art exactly in the style of the reference picture: hard black ink shapes, crisp brush-ink lines, flat two-tone cel shading with dry-brush edges, limited palette of rust brown, burnt orange, bone white and near-black. Acid chartreuse green only for the spray paint.",
+        "why": "three of its names were taken: Tomorrowland, Airco and a burger restaurant called Big Lou's. The second job painted others over them"
+      }
     },
     {
       "file": "signs.webp",

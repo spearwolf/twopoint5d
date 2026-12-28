@@ -19,3 +19,6 @@ pnpm-debug.log*
 
 # macOS-specific files
 .DS_Store
+
+# what Blender rendered for a generator, made anew by it
+.render-cache/

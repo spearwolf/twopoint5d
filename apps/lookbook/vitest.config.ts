@@ -15,6 +15,8 @@ export default defineConfig({
     environment: 'node',
     // the specs that plant a wood pass the default of 5 s under coverage on a busy CI runner
     testTimeout: 30_000,
+    // a beforeAll() that works out a land for its specs is as slow there; the default is 10 s
+    hookTimeout: 30_000,
     restoreMocks: true,
     unstubGlobals: true,
     coverage: {

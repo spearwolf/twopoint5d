@@ -3,10 +3,16 @@ import DemoCardsGrid from '~components/DemoCardsGrid.astro';
 import LookbookHeader from '~components/LookbookHeader.astro';
 import LookbookMetadata from '~components/LookbookMetadata.astro';
 import TagCloudFilter from '~components/TagCloudFilter.astro';
+import {loadMetadataForDemos} from '~demos/utils/loadMetadataForDemos';
 import Layout from '~layouts/Layout.astro';
+
+const {demos} = loadMetadataForDemos();
 ---
 
-<Layout title="2.5d lookbook">
+<Layout
+  title="2.5d lookbook"
+  description={`${demos.length} demos of twopoint5d, all running live, each with its source: sprites, parallax, tile maps, stages, and open worlds without an edge.`}
+>
   <LookbookHeader />
   <LookbookMetadata />
   <nav class="filter" aria-label="filter the demos">

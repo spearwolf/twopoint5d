@@ -19,6 +19,10 @@ older one —, or the declarations of the package fail the type check with `Cann
 `npm view @spearwolf/twopoint5d peerDependencies` prints the peer ranges of a release; a
 first sprite and the docs are under [Usage](https://github.com/spearwolf/twopoint5d#usage).
 
+Sprites and billboards by the thousand, atlases, bitmap fonts, tile maps, parallax stages, and [open
+worlds](https://twopoint5d.dev/docs/open-world/) without an edge: hills, wind, water, shadows, tracks and grass
+as blocks of their own. The [lookbook](https://twopoint5d.dev/lookbook/) shows all of it running.
+
 ## For coding agents
 
 The package ships what an agent needs to pick the right feature before it writes one by hand:
