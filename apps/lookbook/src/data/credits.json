@@ -229,6 +229,7 @@
       "license": "CC0-1.0",
       "tools": ["Higgsfield", "GPT Image 2.6", "Claude"],
       "files": ["public/assets/tall-grass/*.webp"],
+      "image": "public/assets/tall-grass/device.webp",
       "demos": ["tall-grass"],
       "note": "Painted by an image model; joined into rings, made seamless and scaled by code."
     },
@@ -256,6 +257,7 @@
         "public/assets/ash-drift/reeds.*",
         "public/assets/ash-drift/fx.*"
       ],
+      "image": "public/assets/ash-drift/sky.webp",
       "demos": ["ash-drift"],
       "note": "Painted by an image model; joined into a ring, made seamless, cut and packed by code."
     },
