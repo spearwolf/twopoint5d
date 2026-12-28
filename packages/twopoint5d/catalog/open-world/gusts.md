@@ -54,6 +54,8 @@ variants:
   - name: On the page
     description: "`gustAt()` answers the same gust on the CPU: a push on dust, smoke, a cape or a glider, the volume of a howl."
     demo: rooftop-duel
+  - name: Travelling along
+    description: "`drift` says how far the gusts have come: mist, the shadows of clouds or a scrolling texture move by it and stay under the gust that carries them."
 handRolled:
   - pattern: '\bgust\w*\s*(?::\s*\w+\s*)?=[^=>].*(?:\b[a-zA-Z]*[nN]oise\w*|\bfbm|\bsmoothstep|\bsin)\s*\(.*\b(?:x|z|xz|along|pos\w*|world\w*)\b'
     says: a gust out of a sine or a noise of your own
@@ -72,6 +74,7 @@ at the same place. `bendByWind()` is the feature that bends sprites, impostors a
 - Streets and roofs: banners, laundry and signs that swing, a cable between two towers, a flag that
   flutters harder in a gust.
 - What the CPU moves in the same weather: dust over a road, smoke, a cape, a glider, a car shoved on a bridge.
+- Mist, rain and clouds that travel with the gusts at their speed.
 - A storm that comes up: the strength follows a slider or the story, and nothing jumps.
 
 ## Not for

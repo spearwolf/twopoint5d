@@ -626,6 +626,35 @@ A car that is shoved on a bridge, a howl whose volume follows the gust at the li
 gust drives over a street: the same line. A `ParticleEmitter` flies by the plain data of its def and is
 not blown about.
 
+What is no thing with a place but a picture that travels as a whole — a bank of mist, the shadows of clouds, dust
+painted on a street — takes `wind.drift`, how far the gusts have come so far, in units. A front in the mist then
+stays under the gust that carries it:
+
+```ts check
+import type {Wind} from '@spearwolf/twopoint5d';
+import {positionWorld, texture, uniform} from 'three/tsl';
+import {Color, MeshBasicNodeMaterial, type Texture, Vector2} from 'three/webgpu';
+
+const TILE = 60; // the picture repeats after 60 units, its texture with `wrapS` and `wrapT` on `RepeatWrapping`
+
+/** A sheet of mist over the ground that runs along with the gusts, thicker where one passes. */
+export function mistIn(wind: Wind, picture: Texture) {
+  const come = uniform(new Vector2()); // how far it has come, in pictures
+  const mist = new MeshBasicNodeMaterial({transparent: true, depthWrite: false, color: new Color('#c9d3d6')});
+  const xz = positionWorld.xz;
+  mist.opacityNode = texture(picture, xz.div(TILE).sub(come)).r.mul(wind.gustNode(xz).mul(0.7).add(0.1));
+
+  const wrapped = (way: number) => (way / TILE) % 1; // a small number stays exact on the GPU, however long it blows
+  const onFrame = () => {
+    come.value.set(wrapped(wind.x * wind.drift), wrapped(wind.z * wind.drift)); // after wind.update()
+  };
+  return {mist, onFrame};
+}
+```
+
+Clouds high above lag behind with a share of it, `0.3 * wind.drift`. A picture that stands upright along x, a wall of
+dust in a side view, is crossed by the fronts at `wind.drift / wind.x` where the wind blows at a slant.
+
 The lookbook demo *rooftop duel* is a fight in one wind: washing, masts and weeds bend by `bendByWind()`, the wet
 roofs, the mist and the rain read `gustNode()`, and `gustAt()` drives a scarf, a coat and loose paper, carries a
 jump over the street, makes a kick hit harder and tells upwind of the fighters which gust comes next.
@@ -706,6 +735,7 @@ alive.
 | `gustAt(x, z)` | the gust at a place, 0 to 1, on the CPU |
 | `gustNode(xz)` | the same as a TSL node, in the vertex and the fragment stage |
 | `x`, `z`, `strength` | the direction, of length 1, and the strength |
+| `drift` | how far the gusts have come along the direction since the wind was built, in units; it keeps growing |
 | `directionNode`, `strengthNode` | the same as nodes |
 | `dispose()` | releases the texture of the noise |
 
@@ -761,6 +791,10 @@ alive.
   pattern around the origin of the world. A wind from elsewhere is another `Wind`, for the next scene, or beside it: two
   winds of the same settings, what bends once for each, and only the set of the wind that blows is drawn. With a
   breeze of 0 in every `bend` all of it stands straight at `strength` 0, and the change falls into that lull.
+- **It comes round again.** The fronts repeat after eight times the `size` along the wind: with the defaults a place
+  sees the same row of them every 42 seconds at a strength of 0.5 and every 28 in a storm, on a roof with a `size` of
+  10 and `[3, 9]` every 13. The ripples over them run at another speed, so no round looks like the last; a
+  larger `size` or a slower `speed` makes it longer.
 - **No lee.** Neither a hill nor a house shelters what stands behind it. A gust is flat over the ground,
   at every height the same.
 - **Who disposes what.** The wind is yours: `wind.dispose()` once the fields and materials that read it

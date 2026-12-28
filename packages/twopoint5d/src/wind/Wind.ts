@@ -91,8 +91,8 @@ export const WindInternals: {
  * ```
  *
  * A gust is a place in a noise that drifts along the wind, a front wider across the wind than along it.
- * A stronger wind has more gusts, and they travel faster. The way they have come is added up by
- * {@link Wind.update}, so a change of the strength moves nothing by itself: it may follow a slider or a
+ * A stronger wind has more gusts, and they travel faster. The way they have come, {@link Wind.drift}, is added
+ * up by {@link Wind.update}, so a change of the strength moves nothing by itself: it may follow a slider or a
  * storm that comes up.
  *
  * The direction is fixed, since the fronts lie across it: turning them would sweep the whole pattern around
@@ -115,6 +115,7 @@ export class Wind {
   readonly #rippleAcross: number;
   readonly #noise = gustNoise();
   readonly #texture: DataTexture;
+  #drift = 0;
   #revision = 0;
   #disposed = false;
 
@@ -188,6 +189,17 @@ export class Wind {
     this.#revision++;
   }
 
+  /**
+   * How far the gusts have come along the direction since the wind was built, in units: 0 at first, and never
+   * less than before. What drifts along with them without being bent — mist, the shadows of clouds, a texture
+   * that scrolls — lies at its place plus `wind.x * wind.drift` and `wind.z * wind.drift`, or at a share of it
+   * where it should lag behind. It keeps growing; wrap it by the length after which your picture repeats before it
+   * goes into a uniform.
+   */
+  get drift(): number {
+    return this.#drift;
+  }
+
   /** The direction as a node, of length 1: x is the x of the world, y its z. */
   get directionNode(): Node<'vec2'> {
     return this.#directionNode;
@@ -210,6 +222,7 @@ export class Wind {
     const strength = this.#strength.value;
     const way = seconds * (this.#speed[0] + (this.#speed[1] - this.#speed[0]) * strength);
     const turn = seconds * (SWAY_BREEZE + (SWAY_STORM - SWAY_BREEZE) * strength);
+    this.#drift += way;
     const run = this.#run.value;
     run.x = (run.x + way / this.#frontAlong) % 1;
     run.y = (run.y + (way * RIPPLE_SPEED) / this.#rippleAlong) % 1;
