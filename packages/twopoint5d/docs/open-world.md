@@ -2822,6 +2822,10 @@ renderer.setAnimationLoop(() => {
   taken for out of sight that are not. Level ground at another height is a number: `ground: 30` for a roof.
 - **`height`** is how high the grass grows at a place, from 0 to 1. `turfNode(position, bare)` goes by it as well and shows
   `bare` where it answers 0, so blades and ground never part. `bare` is a lit colour, like the turf. In a large world it is a layer: `terrain.layerNode('land', xz).r`.
+- **A mown lane, a burnt patch** is a picture of the land from above that the page writes into: a `DataTexture` that `height`
+  reads, its texels set low where the mower goes, then `needsUpdate`. The same bytes tell your code where nobody can hide. The
+  lookbook demo *tall grass* mows so, in a suburb whose lawns have closed over fences and cars; what hunts there is seen by its
+  `GroundTracks` alone, and never leaves the high grass.
 - **Tracks** lay the blades down and push them aside. The field takes them as they are; it needs no
   `bendByTracks()`.
 
@@ -2893,6 +2897,9 @@ export const neon = () =>
 
 - **Wheat, rye, reeds** are `ears`: a thin stalk with a head of grains on top. The share of the blades that carry one is
   seen from afar as well, in the colour of the ground.
+- **From one world to the next while the page runs**: the two colours and the share of ears as uniforms that `color` and `ears`
+  read, and `setLook()` for the light. Mixed by the distance to a point, the new land runs over the old one as a wave, as in
+  *tall grass*, where a dead lawn turns into wheat, a wet spring and a simulation. One field does it: no shader is built anew.
 - **Tufts on a dune, a verge, moss between slabs** are a `height` that is 0 for most places. A blade of height 0
   shows nothing but costs its vertices: for a bed or a roof garden take the `area`.
 - **The functions run for every vertex** of every blade, and `color`, `height`, `ears`, `sunAt` once more for every

@@ -1,0 +1,280 @@
+{
+  "about": "The sources of tall-grass, made once with Higgsfield (CLI `higgsfield`, `higgsfield generate create <model> …`) and curated; `pnpm lookbook:assets` reads these files and never calls Higgsfield. The pictures are stored as WebP of quality 90, the models as they came. key-art.webp is the picture the scene is built after; no asset is cut out of it.",
+  "files": [
+    {
+      "file": "key-art.webp",
+      "model": "gpt_image_2_6",
+      "job": "9f875995-ed2f-4029-926f-33f49453b272",
+      "date": "2026-12-28",
+      "settings": {
+        "aspect_ratio": "16:9",
+        "quality": "high",
+        "resolution": "2k"
+      },
+      "prompt": "Key art for a tense survival video game, hard-edged inked graphic-novel illustration with cel shading, big flat shapes, crisp black ink spots, dramatic light. A dead American suburb ten years after everyone left: the lawns have grown shoulder-high and closed over the street, over fences and cars, a sea of dry ochre-yellow grass made of countless single thin blades under a huge storm-blue sky, the last low sun rakes in from the left under the cloud wall and lights the tips of the grass gold while the sky behind is almost slate black-blue. Roofs with holes and bare rafters, a leaning utility pole line with sagging cables, the roof of a sunken station wagon, a rusty swing set and a dead tree stand out of the grass like islands. In the lower third, seen from behind and low between the blades, a lone lean scavenger in a hooded short rain jacket in one signature colour, hot flare red leaning to pink, with a black backpack, crouches with shoulders just above the grass and looks out. Out in the field two dark narrow lanes of parted, pressed-down grass run towards the scavenger, at the tip of the nearer one only a row of long black reed-like quills, the crest of a lean arched back, breaks the surface like a fin. A gust runs over the lawn behind as a pale silver wave. Strictly limited palette: ochre, storm blue, ink black, and the flare red of the jacket only. No text, no logos, no blood."
+    },
+    {
+      "file": "comber.webp",
+      "model": "gpt_image_2_6",
+      "job": "3e9baca5-3ea6-430c-97c1-716abd6f41f1",
+      "date": "2026-12-28",
+      "settings": {
+        "aspect_ratio": "3:2",
+        "quality": "high",
+        "resolution": "2k"
+      },
+      "prompt": "Creature design for a survival video game, one single original creature, full body seen exactly from its left side, on a plain light grey background, hard-edged inked graphic-novel style with cel shading, big black shapes. A hunter that lives in tall dry grass and slips between the stalks: its body is extremely narrow like the blade of a knife seen from the front, but long and lean from the side, about four metres long, a deep keel chest, a hollow belly, a long whip-thin tail. Along the whole arched spine stands a high comb of long stiff upright quills that look exactly like dry black reeds with straw-coloured tips, highest over the shoulders. Four long thin many-jointed stilt legs, stretched in a full run close to the ground, feet like narrow hooks. The head is a long narrow vertical wedge like the blade of an axe, without eyes, without mouth, only one thin pale vertical slit at the front edge. Matte ink black with dry ochre streaks that break up the outline. More silhouette than detail. It resembles no known animal, monster, film or game creature. Not cute. No blood, no text."
+    },
+    {
+      "file": "sky-sun.webp",
+      "model": "gpt_image_2_6",
+      "job": "56088025-3540-464a-8d6f-e7a4c1883c5d",
+      "date": "2026-12-28",
+      "references": ["key-art.webp"],
+      "settings": {
+        "aspect_ratio": "21:9",
+        "quality": "high",
+        "resolution": "4k"
+      },
+      "prompt": "Same hard-edged inked graphic-novel style with cel shading, crisp black ink spots and palette as the reference picture. A pure background panorama for the sky of a game: only sky and the horizon, no foreground, no grass, no houses, no people, no poles. A straight level horizon line runs along the very bottom edge of the picture with a thin low strip of dark far wooded hills. In the middle, low above the horizon, the last sun burns through a narrow gap under a gigantic wall of storm clouds: molten gold and ochre light with hard inked cloud edges, sun rays, torn clouds lit from below. Towards the left and the right edge the gap closes and the sky becomes heavy slate storm blue with big flat inked cloud shapes. The upper third is dark blue-black storm cloud. Limited palette: storm blue, ink black, gold ochre. No text, no logos, no birds."
+    },
+    {
+      "file": "sky-storm.webp",
+      "model": "gpt_image_2_6",
+      "job": "a088dfb5-4a01-406f-8840-3aca1825fabb",
+      "date": "2026-12-28",
+      "references": ["sky-sun.webp"],
+      "settings": {
+        "aspect_ratio": "21:9",
+        "quality": "high",
+        "resolution": "4k"
+      },
+      "prompt": "Same hard cel-shaded inked graphic style, palette and lighting as the outer left and right thirds of the reference picture. A pure background panorama for a game sky that continues the reference to the side, with the same horizon height at the very bottom edge and the same thin strip of dark hills: no sun and no golden light here, only a colossal slate storm wall with big flat inked cloud shapes, a few grey rain curtains hanging down to the horizon far away, a slightly paler steel blue band right above the horizon. The upper third is dark blue-black storm cloud. Limited palette: storm blue, ink black. No text, no lightning, no birds."
+    },
+    {
+      "file": "sky-morning.webp",
+      "model": "gpt_image_2_6",
+      "job": "e041b4d8-f099-451c-a568-1cdce4cef14b",
+      "date": "2026-12-28",
+      "settings": {
+        "aspect_ratio": "21:9",
+        "quality": "high",
+        "resolution": "4k"
+      },
+      "prompt": "Hard-edged inked graphic-novel illustration with cel shading, big flat shapes, crisp ink lines. A pure background panorama for the sky of a game: only sky and the horizon, no foreground, no houses, no people. A straight level horizon line runs along the very bottom edge with a thin low strip of far blue-green wooded hills. A huge clear morning sky after a storm: saturated teal-turquoise above, pale mint near the horizon, a few towering hard-edged white and pale-peach cumulus clouds with sharp graphic shadow shapes in blue, very sparse, spread unevenly over the whole width. The upper third is plain deep turquoise. The left and right edges look alike. No text, no logos, no birds, nothing cute, no sun disc."
+    },
+    {
+      "file": "asphalt.webp",
+      "model": "gpt_image_2_6",
+      "job": "c94783c8-678d-4812-8e58-5b0c306d3484",
+      "date": "2026-12-28",
+      "settings": {
+        "aspect_ratio": "1:1",
+        "quality": "high",
+        "resolution": "2k"
+      },
+      "prompt": "Seamless tileable game texture, seen exactly from straight above, flat orthographic, evenly lit without light direction or cast shadow, uniform density all over, hard-edged inked graphic-novel painting with few flat tones. Old suburban asphalt a decade after it was given up: grey-brown, broken into irregular plates by dark cracks, dry dust and straw in the cracks, a few small stones. Low contrast, muted warm grey. No plants, no markings, no text."
+    },
+    {
+      "file": "burnt.webp",
+      "model": "gpt_image_2_6",
+      "job": "c61c59c9-9a57-4f92-910e-8524f65e192e",
+      "date": "2026-12-28",
+      "settings": {
+        "aspect_ratio": "1:1",
+        "quality": "high",
+        "resolution": "2k"
+      },
+      "prompt": "Seamless tileable game texture, seen exactly from straight above, flat orthographic, evenly lit without light direction or cast shadow, uniform density all over, hard-edged inked graphic-novel painting with few flat tones. Burnt ground after a grass fire: black and dark blue-grey ash, thin pale grey ash flakes, short charred stubble dots and stalks lying flat, a few cracks. Very dark, low contrast. No text."
+    },
+    {
+      "file": "device.webp",
+      "model": "gpt_image_2_6",
+      "job": "8c511ed3-67ee-4c8c-b7d8-25825553c3e0",
+      "date": "2026-12-28",
+      "references": ["key-art.webp"],
+      "settings": {
+        "aspect_ratio": "16:9",
+        "background": "transparent",
+        "quality": "high",
+        "resolution": "2k"
+      },
+      "prompt": "Front view, straight on, flat orthographic, of one handheld field instrument of a survivor, game interface art: a worn rectangular landscape-format steel and olive-drab plastic casing, repaired with black tape and wire, screwed corners, scratched. The left two thirds are one single big empty dark-green-black glass screen with rounded corners, completely blank. Right of it, from top to bottom: a round analogue wind gauge with a pale dial, no needle, no numbers, only tick marks, and below it one row of four small square rubber buttons without labels, the edges worn. A strip of flare red tape on one corner. Same hard-edged inked graphic-novel style with cel shading, crisp black ink spots and palette as the reference picture. Fully transparent background, whole device in frame filling the picture. No text, no letters, no numbers, no logos, no hands."
+    },
+    {
+      "file": "tree.webp",
+      "model": "gpt_image_2_6",
+      "job": "b3420696-1f50-4d38-8352-76857257f974",
+      "date": "2026-12-28",
+      "references": ["key-art.webp"],
+      "settings": {
+        "aspect_ratio": "1:1",
+        "quality": "high",
+        "resolution": "2k"
+      },
+      "prompt": "Asset reference for 3D modelling: one single big dead oak tree without a leaf, alone, seen straight from the side, whole tree in frame from the root flare to the last twig. A thick twisted trunk with a dark knot hole, few heavy crooked main branches that fork into bare claw-like branches, one main branch broken off short. Same hard-edged inked graphic-novel style with cel shading, crisp black ink spots and palette as the reference picture. No ground, no grass, plain light grey background, neutral even light, no cast shadow. No text."
+    },
+    {
+      "file": "scavenger-front.webp",
+      "model": "nano_banana_flash",
+      "job": "fc4e3f98-0a20-4e61-abf1-d2c30e7ab0e2",
+      "date": "2026-12-28",
+      "references": ["key-art.webp"],
+      "settings": {
+        "aspect_ratio": "3:4",
+        "resolution": "2k"
+      },
+      "prompt": "Character reference for 3D modelling: the scavenger of the reference picture, one adult person alone, full body from head to boots, seen exactly from the front, standing upright in a relaxed A-pose with straight arms held about 40 degrees away from the body, legs slightly apart, hands open. Lean, tough, worn. A short hooded rain jacket in hot flare red leaning to pink, hood up, a dark grey cloth mask over mouth and nose, tired hard eyes, dark hair falling out of the hood, black fingerless gloves, black work trousers with knee patches and a tool belt, heavy laced boots, black straps of a backpack. Same hard-edged inked graphic-novel style with cel shading, crisp black ink spots and palette as the reference picture. Plain light grey background, neutral even light, no cast shadow, whole figure in frame. No text, no logos, no weapon, no blood, not cute."
+    },
+    {
+      "file": "scavenger-back.webp",
+      "model": "nano_banana_flash",
+      "job": "932a1aab-43be-4d8d-8c2b-d04c21effde9",
+      "date": "2026-12-28",
+      "references": ["scavenger-front.webp"],
+      "settings": {
+        "aspect_ratio": "3:4",
+        "resolution": "2k"
+      },
+      "prompt": "The very same person as in the picture, same clothes, same pose, same size and same style, seen exactly from behind: hood up, a black worn backpack with straps and buckles, a rolled mat under it. Whole figure in frame, plain light grey background, neutral even light, no cast shadow. No text."
+    },
+    {
+      "file": "cottage.webp",
+      "model": "gpt_image_2_6",
+      "job": "8e19da54-5f23-4ac7-a81c-09cb3bd19062",
+      "date": "2026-12-28",
+      "references": ["key-art.webp"],
+      "settings": {
+        "aspect_ratio": "4:3",
+        "quality": "high",
+        "resolution": "2k"
+      },
+      "prompt": "Asset reference for 3D modelling: one single abandoned small American one-and-a-half storey wooden house, alone, seen in three-quarter view from the front left and slightly above, complete building in frame. White weathered clapboard with peeling paint, a gabled roof with ochre-brown shingles and large ragged holes that show dark rafters, a sagging front porch with four posts, railing and steps, one brick chimney, black empty windows with some boards nailed over them, a door hanging open to darkness. Same hard-edged inked graphic-novel style with cel shading, crisp black ink spots and palette as the reference picture. No plants, no grass, no ground, plain light grey background, neutral even light, no cast shadow. No text, no logos."
+    },
+    {
+      "file": "burnt-house.webp",
+      "model": "gpt_image_2_6",
+      "job": "7492b7ac-cfc7-4669-888a-ff01a4e75c54",
+      "date": "2026-12-28",
+      "references": ["key-art.webp"],
+      "settings": {
+        "aspect_ratio": "4:3",
+        "quality": "high",
+        "resolution": "2k"
+      },
+      "prompt": "Asset reference for 3D modelling: one single burnt-out American two-storey wooden suburban house, alone, seen in three-quarter view from the front left and slightly above, complete building in frame. Weathered pale clapboard scorched black at the windows, half of the gable roof collapsed so that a row of bare rafters stands like ribs against the air, the other half with dark slate-blue shingles, an attached garage with a roller door half open and bent, tall narrow windows black and empty. Same hard-edged inked graphic-novel style with cel shading, crisp black ink spots and palette as the reference picture. No plants, no grass, no ground, plain light grey background, neutral even light, no cast shadow. No text, no logos."
+    },
+    {
+      "file": "wagon.webp",
+      "model": "gpt_image_2_6",
+      "job": "ddec2273-9982-4946-b8c0-cc43d8782b16",
+      "date": "2026-12-28",
+      "references": ["key-art.webp"],
+      "settings": {
+        "aspect_ratio": "4:3",
+        "quality": "high",
+        "resolution": "2k"
+      },
+      "prompt": "Asset reference for 3D modelling: one single wrecked long American station wagon of the 1980s of an invented make, boxy, with a roof rack, alone, seen in three-quarter view from the front left and slightly above, whole car in frame. Faded cream paint eaten by big black and brown rust shapes, broken black windows, flat tyres, one door ajar. Same hard-edged inked graphic-novel style with cel shading, crisp black ink spots and palette as the reference picture. No plants, no ground, plain light grey background, neutral even light, no cast shadow. No brand, no text, no logos, no plate."
+    },
+    {
+      "file": "mower.webp",
+      "model": "gpt_image_2_6",
+      "job": "8ee693a8-7c56-4194-849f-d86f8253c1ad",
+      "date": "2026-12-28",
+      "references": ["key-art.webp"],
+      "settings": {
+        "aspect_ratio": "4:3",
+        "quality": "high",
+        "resolution": "2k"
+      },
+      "prompt": "Asset reference for 3D modelling: one single old rusty petrol push lawn mower, alone, seen in three-quarter view from the front left and slightly above, whole object in frame, with a long steel tube handle bar that rises to the back. Flat steel deck with flaking dark paint and rust, four wheels, a small exposed black engine with a pull starter, wrapped in wire and tape, a red cloth rag in flare red tied to the handle. Same hard-edged inked graphic-novel style with cel shading, crisp black ink spots and palette as the reference picture. No plants, no ground, plain light grey background, neutral even light, no cast shadow. No brand, no text, no logos."
+    },
+    {
+      "file": "scavenger.glb",
+      "model": "multi_image_to_3d",
+      "job": "44915a27-1c88-4548-be38-18fdc63f0e88",
+      "date": "2026-12-28",
+      "references": ["scavenger-front.webp", "scavenger-back.webp"],
+      "settings": {
+        "enable_animation": false,
+        "enable_rigging": true,
+        "pose_mode": "a-pose",
+        "rigging_height_meters": 1.78,
+        "should_texture": true,
+        "target_polycount": 40000
+      }
+    },
+    {
+      "file": "cottage.glb",
+      "model": "meshy_v7_1_image_to_3d",
+      "job": "772d873e-99e3-40b8-ad2a-4825935ff8ac",
+      "date": "2026-12-28",
+      "references": ["cottage.webp"],
+      "settings": {
+        "enable_animation": false,
+        "enable_rigging": false,
+        "geometry_resolution": "standard",
+        "pose_mode": "",
+        "rigging_height_meters": 1.7,
+        "should_remesh": true,
+        "should_texture": true,
+        "symmetry_mode": "auto",
+        "target_polycount": 40000,
+        "topology": "triangle"
+      }
+    },
+    {
+      "file": "burnt-house.glb",
+      "model": "meshy_v7_1_image_to_3d",
+      "job": "f44d33a2-3065-41ae-8650-545493794073",
+      "date": "2026-12-28",
+      "references": ["burnt-house.webp"],
+      "settings": {
+        "enable_animation": false,
+        "enable_rigging": false,
+        "geometry_resolution": "standard",
+        "pose_mode": "",
+        "rigging_height_meters": 1.7,
+        "should_remesh": true,
+        "should_texture": true,
+        "symmetry_mode": "auto",
+        "target_polycount": 40000,
+        "topology": "triangle"
+      }
+    },
+    {
+      "file": "wagon.glb",
+      "model": "meshy_v7_1_image_to_3d",
+      "job": "79bf8aa2-2007-48de-983e-b08de4241138",
+      "date": "2026-12-28",
+      "references": ["wagon.webp"],
+      "settings": {
+        "enable_animation": false,
+        "enable_rigging": false,
+        "geometry_resolution": "standard",
+        "pose_mode": "",
+        "rigging_height_meters": 1.7,
+        "should_remesh": true,
+        "should_texture": true,
+        "symmetry_mode": "off",
+        "target_polycount": 24000,
+        "topology": "triangle"
+      }
+    },
+    {
+      "file": "mower.glb",
+      "model": "multi_image_to_3d",
+      "job": "a25d6689-ffb1-42dc-8b9e-8144397f81df",
+      "date": "2026-12-28",
+      "references": ["mower.webp"],
+      "settings": {
+        "enable_animation": false,
+        "enable_rigging": false,
+        "should_texture": true,
+        "symmetry_mode": "on",
+        "target_polycount": 14000
+      }
+    }
+  ]
+}

@@ -23,6 +23,7 @@ const DEMOS = [
   'terrace-glider',
   'drowned-district',
   'ash-drift',
+  'tall-grass',
   'long-shadows',
   'dead-mile',
   'rope-bridge',

@@ -26,8 +26,8 @@ the same bytes, and their sections say by how much.
 
 Requirements: Node (the repo's), `sharp` (a devDependency of the lookbook) to decode the
 committed raw images and to resize, and for `boomer-shooter-corridor`, `stage-masks` (its
-`matte-3d` and `portal`), `camera-rig-two-rooms`, `camera-rig-into-the-map`, `stage-art-machine`, `stage-art-depth`, `stage-art-layer-files`, `particles`, `pick-targets`, `emissive-maze`, `palm-grove`, `gale-wood`, `hacker-wood`, `beast`, `gulper`, `shieldmaiden-ride`, `terrace-glider`, `ash-drift`, `long-shadows` and `dead-mile` Blender on the PATH (tested with 5.2 LTS and 5.3 —
-`palm-grove`, `gale-wood`, `hacker-wood`, `shieldmaiden-ride`, `terrace-glider`, `ash-drift`, `long-shadows` and `dead-mile` with 5.3 alone —, falls back to `/usr/bin/blender`), run headless with `-b --factory-startup`; for `stage-art-aseprite`,
+`matte-3d` and `portal`), `camera-rig-two-rooms`, `camera-rig-into-the-map`, `stage-art-machine`, `stage-art-depth`, `stage-art-layer-files`, `particles`, `pick-targets`, `emissive-maze`, `palm-grove`, `gale-wood`, `hacker-wood`, `beast`, `gulper`, `shieldmaiden-ride`, `terrace-glider`, `ash-drift`, `tall-grass`, `long-shadows` and `dead-mile` Blender on the PATH (tested with 5.2 LTS and 5.3 —
+`palm-grove`, `gale-wood`, `hacker-wood`, `shieldmaiden-ride`, `terrace-glider`, `ash-drift`, `tall-grass`, `long-shadows` and `dead-mile` with 5.3 alone —, falls back to `/usr/bin/blender`), run headless with `-b --factory-startup`; for `stage-art-aseprite`,
 `stage-art-depth` and `landing` Aseprite — the binary `ASEPRITE` names, else `aseprite` on the PATH (tested with 1.3.17.2), run
 headless with `-b`. No
 network, no ComfyUI, no Higgsfield: what one of them made is a curated source committed under
@@ -444,6 +444,43 @@ pictures the demo was built towards; the page does not load them.
 The cells of the walls, from the upper left: four lit windows, four dark ones, then concrete, pipes, ribbed metal, tiles,
 louvres, posters, fuse boxes and paint. In every window the glass begins 12 % in from the left and 13.5 % up, and is
 78 % wide and 73.5 % high; the demo sets it back in its frame.
+
+## tall-grass
+
+A suburb whose lawns nobody has mown for ten years, a scavenger who crosses it and the combers, which live in the grass, from
+`tall-grass/generate.mjs`. **Higgsfield** painted the pictures and made the raw models, once; they lie under `tall-grass/raw/`,
+and `raw/source.json` holds model, prompt, job, references and settings of each. `raw/key-art.webp` is the picture the scene is
+built after; no asset is cut out of it, nor of the pictures of the houses, the wagon, the mower and the scavenger, which only the
+raw models were made from. No generator calls Higgsfield. The models go through Blender 5.3: `blender_suburb.py`,
+`blender_scavenger.py` and `blender_comber.py`, which take what they share from `relief.py` and the `kit.py` of `ash-drift`; the
+pictures through sharp alone.
+
+Units are metres, y up, ahead is +z. The page lights everything; the names of the materials tell it how: `plain` wears the vertex
+colours, every other its picture.
+
+| file | what |
+| --- | --- |
+| `sky-storm.webp` (6144 × 1092) | the ring of the horizon under the storm, all the way round: the last sun, 170° of it from the left edge on, the storm around the rest. The lower edge lies 1.6° below the horizon, the upper one 62.4° above it; the sun stands at 0.236 of the width |
+| `sky-morning.webp` (3072 × 546) | the same ring on the morning after, one picture twice around |
+| `asphalt.webp`, `burnt.webp` (1024 × 1024) | the broken street and burnt ground from straight above, without seams and without a light direction |
+| `device.webp` (1100 × 616) | the case of the field device, with alpha: a blank screen, a dial without a needle, four blank buttons |
+| `suburb.glb` | what stands out of the grass |
+| `scavenger.glb` | the figure with its clips |
+| `comber.glb` | the comber |
+
+**The suburb.** Every node stands on y = 0 at the origin. `cottage`, `burnt-house` and `wagon` are raw models, turned to look
+along +z, brought to their height and thinned; each has a far form, `cottage-far` and so on, with a sixth of the triangles.
+`mower` has none. `tree` is a relief of its drawing whose branches lean ahead and back. `pole`, `fence` (2.5 along x), `swing`,
+`hoop` and `letterbox` are built by the script.
+
+**The scavenger** has the skeleton the model came with. The clips are worked out by the script as paths of the hands and feet.
+The name of each ends in the metres of two steps, by which the page plays it as fast as the ground goes by, 0 on the spot: `idle@0`,
+`walk@1.5`, `run@2.7`, `crouch@0`, `creep@1.05`, `push@1.2` with the hands on the bar of the mower, `throw@0`, `down@0`.
+
+**The comber** is a relief of `raw/comber.webp`, 3.5 long and as narrow as a hand is long: the farther a place lies from the
+outline, the thicker. Its shader moves it, by what the mesh carries: the red of `COLOR_0` is the stride of a leg, 0 at the hip to 1
+at the foot, the green its beat in the gait, the blue how far up its quill a place lies; `TEXCOORD_1` is the hip the leg swings
+about, ahead and up, in metres.
 
 ## ash-drift
 
