@@ -1,7 +1,28 @@
 # Proposal: ground tracks — prints in the soil and grass that gives way
 
-Status: **specified** — nothing is built. The working model is `Trail.ts` of the lookbook demo
-`shieldmaiden-ride`, which this proposal generalizes.
+Status: **phases A and B implemented** — see [`docs/open-world.md`](../open-world.md), "Tracks in the ground:
+`GroundTracks`"; `src/ground-tracks/` and `packages/twopoint5d-testing/test/ground-tracks.test.js`. Phase C, the
+demo, is open. The working model is `Trail.ts` of the lookbook demo `shieldmaiden-ride`, which this proposal
+generalizes. Deviations of the build from the first draft of this spec, which the sections below now state as
+built:
+
+- **`soil` is `depth`.** The fourth channel is how deep a print goes, into snow, ash and wet sand as into soil, or
+  how dark the rubber on asphalt is.
+- **`leave()` takes a `length`** (§2.5). A wheel leaves a line. Round prints every half radius do read as one, but a
+  tyre of 0.12 units at 40 units a second would leave 670 of them a second, and where the crush of a kind is below 1
+  they add up to more than one of them does. Drawn out by the way travelled, one print a frame covers any speed, and a
+  chain keeps exactly the crush and the push of its kind.
+- **A press has no `yaw`**: it is a disc, which looks the same whichever way it is turned. It has `alive` instead, as
+  the handles of the fields have.
+- **`prints` may be left out**, for tracks of presses alone, and `isDisposed` is public: whoever takes a
+  `GroundTracks`, as `bendByTracks()` does, has to refuse a disposed one.
+- **A push is drawn only where a kind has one.** Without it a print covers 1.35 radii instead of three.
+- **The strength of the bend is a uniform**, `tracksStrength`, 1 at the start: a bush gives way less than grass.
+- **The bend is a lean about the foot, not an arc.** An arc needs the height of the whole plant, which a stage does not
+  know; a lean by the height of each vertex keeps the length without it (§4).
+- **Push and depth fade alike.** What is to fade sooner is a kind of its own, as the wake of the demo is.
+- **Prints that no longer show cost nothing**: they collapse in the vertex stage, and a kind without one that shows is no
+  draw call.
 
 ## 1. Goal
 
@@ -35,7 +56,7 @@ A square of `size` units around a viewer, seen from straight above, in half floa
 | --- | --- |
 | red, green | the push along world x and z |
 | blue | crush, 0 upright to 1 flat |
-| alpha | soil, the depth of a print, 0 to 1 |
+| alpha | depth, how far a print goes into the ground, 0 to 1 |
 
 It follows the viewer on its texel grid, so tracks do not swim, and fades to nothing over its outer 3 %.
 
@@ -57,20 +78,27 @@ the oldest is always the one that ends first. When the ring is full, that one ma
 ### 2.4 Prints that overlap
 
 Push and crush add up: two pushes from opposite sides cancel, and grass trodden twice lies flatter. The reader
-gets them bounded, the push to a length of 1 and the crush to 1. Soil takes the larger value, so two hoof prints
+gets them bounded, the push to a length of 1 and the crush to 1. Depth takes the larger value, so two hoof prints
 over each other stay two prints; the demo adds them, and a trodden spot runs together into a blot.
 
-## 3. API
+### 2.5 Prints that join
 
-The names are those of the proposal; the build may sharpen them, and the guide states the final ones.
+A print with a `length` is drawn out behind its place, against its yaw. Its depth is that of its outline pulled
+along the way, and the larger value joins it to the next. Push and crush add up, so their halves over a joint have to
+add up to one: the profile across is weighed by `S(y + length) − S(y)`, with `y` the way ahead of the front end and `S`
+a smoothstep from one reach behind to one reach ahead. Over a chain that sum telescopes, whatever the lengths. The push
+of a drawn-out print goes straight aside.
+
+## 3. API
 
 ```ts
 const tracks = new GroundTracks({
   size: 110,
   mapSize: 2048,
   prints: {
-    hoof: {life: 70, capacity: 1600, radius: 0.17, push: 0.4, crush: 1, soil: 1, shape: horseshoe},
-    wake: {life: 40, capacity: 1600, radius: 0.52, push: 0.34, crush: 0.6}, // no soil: a disc
+    hoof: {life: 70, capacity: 1600, radius: 0.17, push: 0.4, crush: 1, depth: 1, shape: horseshoe},
+    wake: {life: 40, capacity: 1600, radius: 0.52, push: 0.34, crush: 0.6}, // no depth: grass alone
+    tyre: {life: 40, capacity: 2400, radius: 0.12, depth: 0.9},
   },
 });
 
@@ -78,6 +106,7 @@ const Grass = defineSprite({base, features: [...PLANT, bendByTracks(tracks), wav
 ground.colorNode = mix(earth, soil, tracks.at(positionWorld.xz).w);
 
 tracks.leave('hoof', {x, z, yaw}); // as a hoof lands
+tracks.leave('tyre', {x, z, yaw, length: way}); // once a frame, by the way travelled
 const leg = tracks.press({radius: 0.2, push: 0.75, crush: 0.6});
 
 // once per frame
@@ -90,15 +119,15 @@ tracks.freePress(leg);
 ```
 
 - **`new GroundTracks(options)`**: `prints` names the kinds; `life` in seconds is required, `capacity` 512,
-  `radius` 0.25, `push` 0, `crush` 1, `soil` 0 without them. `radius` is half the width of a print; its push
+  `radius` 0.25, `push` 0, `crush` 1, `depth` 0 without them. `radius` is half the width of a print; its push
   reaches three times as far.
-- **`leave(kind, {x, z, yaw, scale, strength, mirrored})`**: `scale` for the size, `strength` for all three
-  effects, `mirrored` for the left foot of a pair. All but `x` and `z` are optional.
-- **`press({radius, push, crush})`** answers a handle with `x`, `z`, `yaw`, `radius`, `push` and `crush`, to be
-  written at any time. The demo hands out slots 0 to 23 by hand between rider and herd. A leg in the air
-  writes `push` and `crush` 0. A press leaves no soil and is a disc.
+- **`leave(kind, {x, z, yaw, length, scale, strength, mirrored})`**: `length` for the way since the last print (§2.5),
+  `scale` for the size, `strength` for all three effects, `mirrored` for the left foot of a pair. All but `x` and `z` are optional.
+- **`press({x, z, radius, push, crush})`** answers a handle with the same five values, to be written at any time, and
+  `alive`. The demo hands out slots 0 to 23 by hand between rider and herd. A leg in the air
+  writes `push` and `crush` 0. A press leaves no depth and is a disc.
 - **`shape`**: a function `(p) => node` in TSL, `p` from −1 to 1 across the print and ahead along its yaw,
-  that answers the depth of the soil from 0 to 1. Without it, a soft disc. A function may read a texture, so a
+  that answers the depth from 0 to 1. Without it, a soft disc. A function may read a texture, so a
   painted sole needs no option of its own.
 - **`at(xz)`**: the TSL node of the four channels at a world position, in the vertex and the fragment stage.
 - **`follow(x, z)`** moves the map, **`update(seconds, renderer)`** draws it if anything changed.
@@ -124,8 +153,8 @@ tracks.freePress(leg);
 - **Out of the map.** A print outside the square is clipped and stays in its ring: who comes back in time finds
   it. A page with walkers far off leaves none for them.
 - **The bend.** A mesh stage that reads the map at the foot of the instance and moves each vertex by its height
-  above that foot: sideways along the push, down by the crush, at most as far as keeps the plant its length. It
-  runs at `MeshOrder.Offset − 10`, before `wave()`: `wave({weight: 'height'})` then weighs the lowered height,
+  above that foot, `h · (lean, √(1 − |lean|²) · (1 − 0.9 · crush))` with a lean of at most 0.95: sideways along the push,
+  down by the crush, and never farther from the foot than it was. It runs at `MeshOrder.Offset − 10`, before `wave()`: `wave({weight: 'height'})` then weighs the lowered height,
   so trodden grass hardly sways; `bendByWind()` ([`wind.md`](wind.md) §4) weighs it alike. The push is a direction of the world and is turned into the space of the mesh.
 - **Beside `GroundShadowMap`.** The shadow map mirrors the features of an `ImpostorField` and draws only on the
   field's changes. It leaves `bendByTracks()` out by name, as it leaves out `groundShade`.
@@ -138,7 +167,7 @@ A module of its own, `src/ground-tracks/`, re-exported through its `public-api.t
 Refused, in the words of the library's rules (`AGENTS.md`, "Error and warning messages"):
 
 - `new GroundTracks()`: a `size`, `life` or `radius` that is not positive and finite; a `mapSize` that is no
-  power of two from 256 to 8192; a `capacity` that is no whole number of 1 or more; `crush` or `soil` outside
+  power of two from 256 to 8192; a `capacity` that is no whole number of 1 or more; `crush` or `depth` outside
   0 to 1; a `push` that is not finite or below 0; a `shape` that is no function;
 - `leave()`: a kind that is not there, with the names that are; a place that is not finite;
 - a write of such a value to a press, and any write to one that was freed;
@@ -175,8 +204,8 @@ Neither phase waits for `terrain.md`.
   draws and allocates nothing; a frame with a fading print draws at the steps of §4; a press freed is gone
   with the next draw, and the handles of the others stay valid; every refusal of §5.
 - Browser tests, under WebGPU and WebGL 2, on a target read back: the push of a press points away from it on
-  all four sides; two presses side by side cancel between them; the soil of two prints over each other is the
-  larger; `yaw` and `mirrored`; the map after a step of the viewer shows the same prints at the same places; the
+  all four sides; two presses side by side cancel between them; the depth of two prints over each other is the
+  larger; prints every half radius and prints drawn out at 40 units a second read as one even track; `yaw` and `mirrored`; the map after a step of the viewer shows the same prints at the same places; the
   renderer's target and clear state are as before.
 - A browser test of `bendByTracks()` beside `wave()`, on a sprite kind and a mesh kind, in a mesh that is turned.
 
@@ -189,14 +218,22 @@ Neither phase waits for `terrain.md`.
 ## 10. Not built, and why
 
 - **Prints that displace the ground.** A deep print in snow wants a grid far finer than the 1.25 m of a terrain;
-  the soil channel darkens and lights a print, and at these sizes that is enough.
+  the depth darkens and lights a print, and at these sizes that is enough.
 - **Two floors.** A bridge and the path under it share their tracks. Two `GroundTracks` keep them apart.
 - **Tracks for good.** What has to stay belongs into a layer of the terrain or a decal.
 - **`GroundTracks` that finds the feet.** When a foot lands, only the animation of the page knows.
 
-## 11. Left to the builder
+## 11. Measured
 
-- the exact arc of `bendByTracks()`, and whether its strength is a uniform;
-- whether the push of a print fades sooner than its soil;
-- how the largest `mapSize` pays off against a second, smaller map right at the viewer: 2048 texels over 110
-  units give a hoof of 0.34 units six texels.
+On a GeForce RTX 4070 Ti under WebGPU, processor and GPU together, per draw of the map:
+
+| map | prints | ms |
+| --- | --- | --- |
+| 1024² | 5000 with a push of 0.4 | 0.07 |
+| 2048² | none | 0.07 |
+| 2048² | 5000 without a push | 0.09 |
+| 2048² | 5000 with a push of 0.4 | 0.11 |
+| 4096² | 5000 with a push of 0.4 | 0.35 |
+
+The texels count, not the prints. 2048 texels over 110 units give a hoof of 0.34 units six of them, for 32 MB; a second,
+smaller map right at the viewer is a second `GroundTracks`, which the guide names, and no option.

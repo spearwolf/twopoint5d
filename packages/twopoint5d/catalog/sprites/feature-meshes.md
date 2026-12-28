@@ -39,6 +39,8 @@ combinesWith:
     why: "One `LightPatches` feature darkens a model of one's own and its sprite stand-in by the same patch where they stand."
   - id: glitch
     why: "One `Glitch` feature drives a mesh kind and a sprite kind alike: a model of one's own and its sprite stand-in slip in the same bands by the same attribute."
+  - id: ground-tracks
+    why: "`bendByTracks()` serves a mesh kind as well: bushes, reeds and litter of your own models lean out of the way like the grass around them."
 handRolled:
   - pattern: '\bnew\s+(?:THREE\.)?InstancedMesh\b'
     says: instanced models of your own

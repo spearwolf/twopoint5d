@@ -71,8 +71,8 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 [`ground-tracks.md`](../packages/twopoint5d/docs/proposals/ground-tracks.md) · braucht nichts
 
 - [x] **M** Freigabe (2026-12-28)
-- [ ] 6a. `GroundTracks`: Abdrücke und was gerade dort steht (Phase A)
-- [ ] 6b. `bendByTracks()`: Pflanzen weichen aus (Phase B)
+- [x] 6a. `GroundTracks`: Abdrücke und was gerade dort steht (Phase A)
+- [x] 6b. `bendByTracks()`: Pflanzen weichen aus (Phase B)
 - [ ] 6c. Die Demo auf `GroundTracks` (Phase C)
 
 ### 7. Gras aus einzelnen Halmen: `GrassField`
@@ -98,4 +98,9 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
       (`packages/twopoint5d/src/map2d/types.ts`), in `map2d.md` und im Katalogeintrag `tile-map-parts-of-your-own`.
 - [ ] `Water.ts` der Demo gibt beim `dispose()` eine unbenutzte Textur frei und nicht die Kopien, die
       `viewportTexture()` anlegt. Erledigt sich mit 3c.
+- [ ] Die Schichtentabelle in `packages/twopoint5d/docs/architecture.md` §2 kennt `meshes/`, `fields/`, `scatter/` und
+      `ground-shadows/` nicht; die neuen Module der offenen Welt gehören mit hinein, am besten in einem Zug am Ende.
+- [ ] Die Prüfung, ob ein Renderer alle benötigten Aufrufe hat, und das Sichern von Target und Clear-State stehen
+      in `GroundShadowMap` und `GroundTracks` je einmal. Kommt ein dritter Baustein dazu, lohnt ein Helfer in
+      `src/utils/`.
 - [ ] `Grass.ts` der Demo enthält in `#belongs()` ein wirkungsloses `from * 0`. Erledigt sich mit 7c.

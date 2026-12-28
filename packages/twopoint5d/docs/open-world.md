@@ -25,7 +25,8 @@ fields](sprites.md#endless-fields-fieldsquares).
 
 <!-- toc: object-squares -->
 
-<!-- toc: ground-tracks -->
+- [Tracks in the ground: `GroundTracks`](#tracks-in-the-ground-groundtracks) — footsteps, tyre marks and landings
+  that stay and fade, and grass that bends out of the way
 
 <!-- toc: grass-field -->
 
@@ -39,6 +40,372 @@ fields](sprites.md#endless-fields-fieldsquares).
 
 <!-- section: object-squares -->
 
-<!-- section: ground-tracks -->
+## Tracks in the ground: `GroundTracks`
+
+Footsteps, wheels and landings mark the ground: grass bends out of the way and lies down where something
+trod, prints stay in snow, ash or wet sand and fade. `GroundTracks` draws all of it from straight above into
+one map around the viewer. The ground reads it with `at(xz)`, sprites and models take `bendByTracks(tracks)`,
+and thousands of prints cost one draw call per kind. Nothing is drawn in a frame in which nothing changes.
+
+![Left, a print of a boot and the three things it does: the depth inside its radius, the crush a little beyond
+it, the push up to three radii away. Middle, a press, which stands there now and lasts until it is freed. Right,
+a tyre: each print drawn out behind its place by the way travelled, so that they join into one
+line](images/open-world/ground-tracks.svg)
+
+Two words carry the whole of it. A **print** is left behind and fades: a boot, a tyre, an impact. A **press**
+is what stands there now: a leg, a wheel, the wave of a blast. Both do up to three things to the ground, and
+you choose which:
+
+- **push** — what grows around leans away from it, up to three radii out;
+- **crush** — what grows under it lies flat;
+- **depth** — it leaves a print in the ground itself. Prints only.
+
+### A walker who leaves prints and parts the grass
+
+Snow with grass in it, and somebody walking in a circle. The boots leave prints, the legs part the grass
+where they are now, and the lane behind stays for a while:
+
+```ts check
+import {
+  AxisBillboardPlacement,
+  bendByTracks,
+  defineSprite,
+  gridBase,
+  GroundTracks,
+  InstancePosition,
+  QuadSize,
+  SpriteField,
+  TextureColor,
+  TextureFactory,
+  wave,
+} from '@spearwolf/twopoint5d';
+import {color, max, mix, positionWorld, smoothstep, vec2} from 'three/tsl';
+import {
+  Color,
+  Mesh,
+  MeshBasicNodeMaterial,
+  type Node,
+  PerspectiveCamera,
+  PlaneGeometry,
+  Scene,
+  WebGPURenderer,
+} from 'three/webgpu';
+
+const renderer = new WebGPURenderer({canvas: document.querySelector('canvas')!, antialias: true});
+await renderer.init();
+const scene = new Scene();
+scene.background = new Color('#b9c6d4');
+const camera = new PerspectiveCamera(50, 16 / 9, 0.1, 500);
+
+// the outline of a boot, from −1 to 1 across and ahead: a sole and a heel behind it
+const boot = (p: Node<'vec2'>) => {
+  const sole = p.sub(vec2(0, 0.35)).mul(vec2(1.1, 0.72)).length();
+  const heel = p.sub(vec2(0, -0.6)).mul(vec2(1.1, 1)).length();
+  return max(smoothstep(0.36, 0.42, sole).oneMinus(), smoothstep(0.27, 0.32, heel).oneMinus());
+};
+
+const tracks = new GroundTracks({
+  size: 60, // the tracks within 30 units of the walker are seen
+  prints: {
+    boot: {life: 90, radius: 0.2, depth: 1, shape: boot},
+    lane: {life: 40, radius: 0.4, push: 0.5, crush: 0.9}, // no depth: it lays down the grass alone
+  },
+});
+
+// the ground reads the depth of the prints
+const snow = new MeshBasicNodeMaterial();
+snow.colorNode = mix(color('#dfe6ee'), color('#7f93ac'), tracks.at(positionWorld.xz).w);
+scene.add(new Mesh(new PlaneGeometry(400, 400).rotateX(-Math.PI / 2), snow));
+
+// the grass gives way: one feature in its kind. Rows in the base let a tuft bend in the wave
+const Grass = defineSprite({
+  base: gridBase({columns: 1, rows: 4}),
+  features: [
+    InstancePosition,
+    AxisBillboardPlacement,
+    QuadSize,
+    TextureColor,
+    bendByTracks(tracks),
+    wave({weight: 'height'}),
+  ],
+});
+const factory = new TextureFactory(renderer, ['linear', 'mipmaps', 'srgb']);
+const grass = new SpriteField(Grass, {
+  chunkSize: 20,
+  extent: 1.5,
+  baseArgs: [0.5, 0.5, 0, 0.5],
+  textures: {colorMap: await factory.loadAsync('/assets/tuft.png')},
+  alphaTest: 0.5,
+});
+grass.setUniform('waveAmplitude', 0.12);
+grass.setUniform('waveFrequency', 0.1);
+grass.plant(
+  Array.from({length: 12_000}, () => ({x: Math.random() * 24, y: 0, z: (Math.random() - 0.5) * 24})),
+  (tuft) => tuft.setSize(0.5, 0.6 + Math.random() * 0.4),
+);
+scene.add(grass);
+
+const legs = tracks.press({radius: 0.3, push: 0.8, crush: 0.4});
+const RING = 8; // the radius of the round the walker makes
+const STRIDE = 0.7; // from one foot to the next
+let way = 0;
+let steps = 0;
+let then = performance.now();
+
+renderer.setAnimationLoop((now) => {
+  const seconds = Math.min((now - then) / 1000, 0.1);
+  then = now;
+  way += 1.6 * seconds;
+
+  const angle = way / RING;
+  const [x, z] = [Math.cos(angle) * RING, Math.sin(angle) * RING];
+  // the way the walker faces: atan2(dx, dz) of the step, as rotation.y of a figure that looks along +z
+  const yaw = Math.atan2(-Math.sin(angle), Math.cos(angle));
+  legs.x = x;
+  legs.z = z;
+
+  if (way >= (steps + 1) * STRIDE) {
+    steps++;
+    const left = steps % 2 === 0;
+    const side = left ? 0.14 : -0.14;
+    // to the left of a figure of this yaw lies (cos yaw, −sin yaw)
+    tracks.leave('boot', {x: x + Math.cos(yaw) * side, z: z - Math.sin(yaw) * side, yaw, mirrored: left});
+    tracks.leave('lane', {x, z, yaw, length: STRIDE}); // drawn out over the step just made: a lane, not a row of dots
+  }
+
+  camera.position.set(x - 4, 7, z + 4);
+  camera.lookAt(x, 0, z);
+  grass.setUniform('time', now / 1000);
+  grass.update();
+  tracks.follow(x, z); // the map travels with the walker, the tracks lie still
+  tracks.update(seconds, renderer); // before the scene is drawn
+  renderer.render(scene, camera);
+});
+```
+
+- **When a foot lands, only you know.** The animation of the figure says it; the tracks take the place.
+- **A kind per job.** All prints of a kind live equally long and share one ring: the boots of a crowd in a kind
+  of their own never push the hero's out. What should fade sooner than something else is a kind of its own as
+  well, as the lane is here.
+- **A foot in the air** takes `push` and `crush` of 0 for as long, or is freed with `freePress()`.
+- **On hills** nothing changes: the tracks work on world x and z alone.
+
+### Tyre marks: one line at any speed
+
+A wheel leaves a line and not dots. Print by print, that takes one every half radius: a tyre of 0.12 at 40 units
+a second would leave 670 a second. `length` draws a print out behind its place instead, by the way travelled
+since the last one. Prints left like that join into one even track — no gap, no bead at the joints, neither in the
+depth nor in the grass beside it — and one per frame is enough at any speed:
+
+```ts check
+import {GroundTracks} from '@spearwolf/twopoint5d';
+
+const tracks = new GroundTracks({
+  size: 80,
+  prints: {
+    // one print a frame at most: 60 a second · 40 seconds · 2 wheels
+    tyre: {life: 40, capacity: 4800, radius: 0.12, depth: 0.9, crush: 1, push: 0.3},
+  },
+});
+
+/** The place of a wheel at its last print. */
+interface Wheel {
+  x: number;
+  z: number;
+}
+
+/** Call it per wheel and frame; `slip` from 0, rolling, to 1, sliding. */
+export function roll(last: Wheel, x: number, z: number, slip: number, onGround: boolean): void {
+  const dx = x - last.x;
+  const dz = z - last.z;
+  const way = Math.hypot(dx, dz);
+  // a slow wheel waits until it has a way to draw: at a standstill it leaves nothing
+  if (onGround && way < 0.25) return;
+  if (onGround) {
+    // the way it moved, not the way it points: in a drift the two differ
+    tracks.leave('tyre', {x, z, yaw: Math.atan2(dx, dz), length: way, strength: 0.35 + 0.65 * slip});
+  }
+  last.x = x;
+  last.z = z;
+}
+```
+
+- **In the air** the wheel leaves nothing, and `last` goes along, so no line is drawn over the jump. Do the same
+  after a respawn.
+- **`length` is the way since the last print**, no more and no less. The two halves over a joint add up to one, so
+  a chain is even, and a drawn-out print by itself is softer than a round one at both ends.
+- **How much room.** `capacity` is `life` times the prints a second. When it runs out the tail of the track ends
+  early; nothing else happens.
+- **A skid on asphalt** is a kind with `depth` alone, read as dark rubber: `mix(asphalt, rubber, tracks.at(xz).w)`.
+
+### A landing, a horde and what the ground is made of
+
+**The shock ring of a landing.** A press that grows and lets go within half a second blows everything outwards; a
+print stays:
+
+```ts check
+import type {GroundTracks} from '@spearwolf/twopoint5d';
+
+declare const tracks: GroundTracks<'crater'>;
+
+export function land(x: number, z: number): (seconds: number) => boolean {
+  tracks.leave('crater', {x, z});
+  const wave = tracks.press({x, z, radius: 0.5, push: 1.5, crush: 0});
+  let t = 0;
+  // call it every frame until it answers false
+  return (seconds) => {
+    t += seconds / 0.5;
+    if (t >= 1) {
+      tracks.freePress(wave);
+      return false;
+    }
+    wave.radius = 0.5 + 2.5 * t;
+    wave.push = 1.5 * (1 - t);
+    return true;
+  };
+}
+```
+
+**A horde.** Two hundred walkers at two steps a second for 40 seconds are 16 000 prints, which is one draw call. Leave
+the prints of those near the viewer alone, and give each its own look with `scale`, `strength` and `yaw`:
+
+```ts check
+import {GroundTracks} from '@spearwolf/twopoint5d';
+
+declare const horde: readonly {x: number; z: number; yaw: number; limp: number; footLanded: boolean}[];
+declare const viewer: {x: number; z: number};
+
+const tracks = new GroundTracks({
+  size: 80,
+  prints: {shuffle: {life: 40, capacity: 16_384, radius: 0.18, depth: 0.8}},
+});
+
+for (const {x, z, yaw, limp, footLanded} of horde) {
+  if (!footLanded || Math.hypot(x - viewer.x, z - viewer.z) > 50) continue;
+  // a foot dragged along leaves a stroke
+  tracks.leave('shuffle', {x, z, yaw, length: limp * 0.4, strength: 0.6 + 0.4 * Math.random()});
+}
+```
+
+**Snow, ash, wet sand.** The depth is a number from 0 to 1, and what it looks like is up to the material of the
+ground. Two more reads give a print a lit rim, which makes it look sunk in:
+
+```ts check
+import type {GroundTracks} from '@spearwolf/twopoint5d';
+import {color, mix, positionWorld, vec2} from 'three/tsl';
+import {MeshBasicNodeMaterial} from 'three/webgpu';
+
+declare const tracks: GroundTracks;
+
+const xz = positionWorld.xz;
+const toSun = vec2(0.03, 0.03); // a texel or two, towards the light
+const slope = tracks.at(xz.add(toSun)).w.sub(tracks.at(xz.sub(toSun)).w);
+
+const ash = new MeshBasicNodeMaterial();
+ash.colorNode = mix(color('#8c8680'), color('#3a3532'), tracks.at(xz).w).add(slope.mul(0.25));
+```
+
+Snow takes a pale blue for the depth and a `life` of minutes; wet sand a darker, shinier colour and a `life` of
+eight seconds, in which the water fills the print; ash something between the two. The same `at()` feeds a
+`roughnessNode` as well as a colour.
+
+### What gives way: `bendByTracks()`
+
+`bendByTracks(tracks)` is a feature for a sprite kind and a mesh kind: grass, reeds, bushes, litter, cables. It
+reads the tracks at the foot of each instance and lays every vertex over by its height above that foot: aside by the
+push, down by the crush, and never farther from the foot than it was, so nothing is stretched.
+
+- **Before the wind.** The stage runs before `wave()`, wherever you list it. With `wave({weight: 'height'})` trodden
+  grass hardly sways, since that weight finds it low; the weight `'top'` goes by the picture and sways it all the
+  same.
+- **How stiff.** The uniform `tracksStrength` starts at 1. A bush takes 0.3, and 0 lets everything pass:
+  `bushes.setUniform('tracksStrength', 0.3)`.
+- **The mesh** may be moved, turned about its up axis and scaled evenly; the push stays one of the world.
+- **One feature per tracks**, like `groundShade()`: another `GroundTracks`, another feature.
+- **A shader of your own** reads the same map: `tracks.at(xz)` works in the vertex and the fragment stage. A node read
+  more than once goes into a `toVar()`.
+
+### The options of ground tracks and what is refused
+
+`new GroundTracks({size, mapSize, prints})`:
+
+| option | | default | when to touch it |
+| --- | --- | --- | --- |
+| `size` | the side of the square around the viewer whose tracks are seen, in units; required | — | as far as a print is still seen; beyond, the outer 3 % fade out |
+| `mapSize` | the texels along each side, a power of two from 256 to 8192 | 2048 | a print wants six texels across: `size / mapSize` at most a third of its radius |
+| `prints` | the kinds of prints by name | none | leave it out for presses alone |
+
+A kind of `prints`:
+
+| option | | default | when to touch it |
+| --- | --- | --- | --- |
+| `life` | the seconds a print lasts: whole for 35 % of them, fading over the rest; required | — | 8 for wet sand, minutes for snow |
+| `capacity` | the prints there are at a time; the oldest makes room | 512 | `life` times the prints a second |
+| `radius` | half the width, in units | 0.25 | the size of the thing |
+| `push` | how far what grows around leans away, 0 or more; seen up to 1 | 0 | for a lane through grass |
+| `crush` | how flat it treads what grows there, 0 to 1 | 1 | 0 for a gust that only parts it |
+| `depth` | how deep it goes into the ground, 0 to 1 | 0 | for anything the ground is to show |
+| `shape` | the outline of the depth, in TSL: `(p) => node`, `p` from −1 to 1, `p.y` ahead and `p.x` to the left; may read a texture | a soft disc | for a boot, a hoof, a tread |
+
+`leave(kind, {x, z, …})`:
+
+| option | | default |
+| --- | --- | --- |
+| `x`, `z` | the place, in units of the world; required | — |
+| `yaw` | the way it points, as `rotation.y` of a figure that looks along +z: `Math.atan2(dx, dz)` | 0 |
+| `length` | how far it is drawn out behind its place: the way since the last print | 0 |
+| `scale` | times the radius of the kind | 1 |
+| `strength` | times its push, crush and depth, 0 to 1 | 1 |
+| `mirrored` | the shape flipped left to right, for the other foot | `false` |
+
+`press({x, z, radius, push, crush})` answers a handle with these five values, by default 0, 0, 0.25, 0 and 1, to be
+written at any time, and `alive`, `false` once `freePress(press)` took it off the ground. There is no limit to the
+number of presses.
+
+| call | |
+| --- | --- |
+| `follow(x, z)` | moves the map, in steps of a texel |
+| `update(seconds, renderer)` | ages the prints and draws the map if something changed; once per frame, before the scene |
+| `at(xz)` | the node of the four channels: `xy` the push, at most 1 long, `z` the crush and `w` the depth, 0 to 1 |
+| `clear()` | takes every print away; presses stay |
+| `dispose()`, `isDisposed` | see below |
+
+What is refused, with a message that names the call:
+
+- `new GroundTracks()`: options, `prints` or a kind that are no object and a `shape` that is no function, with a
+  `TypeError`; every number outside what the tables say, with a `RangeError`. Nothing is built then.
+- `leave()`: a kind the tracks were not built with, with an `Error` that lists those there are; a place that is not
+  finite and every other number outside the table, with a `RangeError`.
+- `press()` and a write to its handle: a value it cannot use, with a `RangeError`; a write once the press is freed, with
+  an `Error`. The press keeps what it held.
+- `follow()`, `update()` and `at()`: a place or seconds that are no such number, a renderer that is no
+  `WebGPURenderer`, an `xz` that is no TSL node.
+
+Two things that are no error: a full ring, which gives up its oldest print, and a print outside the map, which is seen
+once the map gets there.
+
+### What the tracks cost, and who releases what
+
+- **When it draws.** On a print left, a press put down, freed or written to another value, a step of `follow()` onto
+  another texel, and in 64 steps over the fade of a print: every 0.4 seconds for a `life` of 40. A print at full
+  strength asks for nothing, and a still frame draws nothing.
+- **What a draw costs.** One draw call per kind with a print that shows, and one for the presses. On a GeForce RTX 4070
+  Ti under WebGPU, processor and GPU together: 0.07 ms for an empty map of 2048 × 2048, 0.11 ms with 5000 prints that
+  push in it, 0.35 ms for the same prints at 4096 × 4096. The size of the map counts, the number of prints hardly
+  does.
+- **A print is written once.** Its age is worked out on the GPU, so leaving one uploads 32 bytes, and nothing is read back.
+- **Memory.** 8 bytes a texel: 8 MB at 1024, 32 MB at 2048, 128 MB at 4096. For sharp prints right at the viewer *and*
+  a lane seen far off, two `GroundTracks` of 1024 — one with `size: 20` for the boots, one with `size: 160` for the
+  lanes — take half the memory of one at 2048.
+- **`dispose()`** releases the map, its geometries and materials and frees every press; the renderer stays yours. Dispose
+  the materials that read `at()` and the kinds with `bendByTracks()` along with it. Afterwards `leave()`,
+  `follow()`, `update()`, `clear()` and `freePress()` do nothing, and `at()`, `press()` and `bendByTracks()` throw.
+
+### What ground tracks do not do
+
+- **They do not move the ground.** A print darkens and lights it; a trench would want a mesh far finer than a terrain is.
+- **They do not last.** What has to stay belongs into the texture of the ground, or is a decal.
+- **They know one floor.** A bridge and the path under it share their tracks; two `GroundTracks` keep them apart.
+- **They do not find the feet.** You say when one lands, and where.
 
 <!-- section: grass-field -->

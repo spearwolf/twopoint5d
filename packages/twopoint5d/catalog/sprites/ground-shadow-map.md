@@ -27,6 +27,8 @@ combinesWith:
     why: "An `ImpostorField` that `FieldSquares` plants and frees square by square as the camera travels keeps its shadows, the far map following the camera with `endless: true`."
   - id: light-patches
     why: "The shadows of the trees lie still; the patches of light drift over them, over the trees and over the ground."
+  - id: ground-tracks
+    why: "Both answer a node at a place of the ground, so one ground material reads the shadows and the prints, and one grass kind takes `groundShade()` and `bendByTracks()`."
 ---
 
 The shadows of your impostors on the ground and on everything standing low on it. `GroundShadowMap` draws

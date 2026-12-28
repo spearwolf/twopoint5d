@@ -5189,7 +5189,8 @@ grassSprites.setUniform('groundShadeDarkness', 0.6);
   `wave()`, dissolves with `Dissolve`, glitches with `Glitch` and leaves out what `visible` hides, in every
   frame in which something of it moves. The middle and far maps show the trees at rest, unswayed, dissolving,
   glitching and hiding as the near map does. A glitching object's shadow slips its bands along world `+x`, the
-  right of the map's camera, not the viewer's.
+  right of the map's camera, not the viewer's. An object that bends out of the way of
+  tracks (`bendByTracks()`) casts upright.
 - **Uniforms followed.** What the field's `setUniform()` and a species' `setUniform()` write reaches the
   maps in the next `update()`: a uniform of `wave()` draws the near map, `time` draws nothing by itself,
   and any other draws every map. `time` running draws the near map in every frame while the field sways —

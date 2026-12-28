@@ -104,7 +104,49 @@ alone, works on a flat ground too, and meets the others through a function or a 
 
 <!-- step: wind -->
 
-<!-- step: ground-tracks -->
+**Tracks.** [Ground tracks](https://twopoint5d.dev/atlas/open-world/ground-tracks/) — prints that stay and fade,
+grass that bends out of the way. Name the kinds of prints once, leave one as a foot lands, and draw a wheel's out by
+the way it travelled, or its line breaks up into dots:
+
+```ts check
+import {bendByTracks, defineSprite, GroundTracks, gridBase, AxisBillboardPlacement, InstancePosition, QuadSize, TextureColor, wave} from '@spearwolf/twopoint5d';
+import {color, mix, positionWorld} from 'three/tsl';
+import type {MeshStandardNodeMaterial, WebGPURenderer} from 'three/webgpu';
+
+declare const renderer: WebGPURenderer;
+declare const ground: MeshStandardNodeMaterial;
+declare const hero: {x: number; z: number; yaw: number; footLanded: boolean};
+declare const wheel: {x: number; z: number; lastX: number; lastZ: number};
+
+const tracks = new GroundTracks({
+  size: 80,
+  prints: {
+    boot: {life: 60, radius: 0.16, depth: 1, push: 0.3},
+    tyre: {life: 40, capacity: 2400, radius: 0.12, depth: 0.9, push: 0.3},
+  },
+});
+
+// the ground shows the prints, the grass gives way
+ground.colorNode = mix(color('#8a8f7a'), color('#3d3a33'), tracks.at(positionWorld.xz).w);
+export const Grass = defineSprite({
+  base: gridBase({columns: 1, rows: 4}),
+  features: [InstancePosition, AxisBillboardPlacement, QuadSize, TextureColor, bendByTracks(tracks), wave({weight: 'height'})],
+});
+
+export function frame(seconds: number) {
+  if (hero.footLanded) tracks.leave('boot', {x: hero.x, z: hero.z, yaw: hero.yaw});
+
+  const [dx, dz] = [wheel.x - wheel.lastX, wheel.z - wheel.lastZ];
+  const way = Math.hypot(dx, dz);
+  if (way > 0.25) {
+    tracks.leave('tyre', {x: wheel.x, z: wheel.z, yaw: Math.atan2(dx, dz), length: way});
+    [wheel.lastX, wheel.lastZ] = [wheel.x, wheel.z];
+  }
+
+  tracks.follow(hero.x, hero.z);
+  tracks.update(seconds, renderer); // before the scene is drawn; a still frame draws nothing
+}
+```
 
 <!-- step: grass-field -->
 

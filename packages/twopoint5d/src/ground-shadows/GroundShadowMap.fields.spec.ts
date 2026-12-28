@@ -22,6 +22,8 @@ import {LightPatches} from '../sprites/impostor/LightPatches.js';
 import {ImpostorSheet} from '../sprites/impostor/ImpostorSheet.js';
 import {defineFeature, type SpriteFeature} from '../sprites/SpriteFeature.js';
 import {recordingRenderer} from '../testing/recordingRenderer.js';
+import {bendByTracks} from '../ground-tracks/bendByTracks.js';
+import {GroundTracks} from '../ground-tracks/GroundTracks.js';
 import {GroundShadowMap} from './GroundShadowMap.js';
 import {groundShade} from './groundShade.js';
 import {RUNS_WITH_TIME} from './runsWithTime.js';
@@ -216,6 +218,13 @@ describe('GroundShadowMap with impostor fields', () => {
     map.add(w.field);
     expect(w.frame()).toEqual(ALL);
     for (const pass of Object.values(w.mirrorOf(w.oak)!.passes)) expect(pass.pass.without).toContain('groundShade');
+  });
+
+  it('a field that bends out of the way of tracks is mirrored upright', () => {
+    const tracks = new GroundTracks({size: 32, mapSize: 256});
+    const w = settled([bendByTracks(tracks)]);
+    for (const pass of Object.values(w.mirrorOf(w.oak)!.passes)) expect(pass.pass.without).toContain('bendByTracks');
+    tracks.dispose();
   });
 
   it('a still frame draws nothing', () => {

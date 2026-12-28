@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- add `GroundTracks` with the types `GroundTracksOptions`, `GroundTracksRenderer`, `GroundPrint`, `GroundPrintKind`, `GroundPrintShape`, `GroundPress` and `GroundPressOptions`: footsteps, wheels and landings mark the ground, drawn from straight above into one map around the viewer (`size` units across, `mapSize` 2048 texels by default). `leave(kind, {x, z, yaw, length, scale, strength, mirrored})` leaves a print that fades over the `life` of its kind — each kind a ring of its own `capacity` (512), a full one giving up its oldest —, `length` draws it out behind its place by the way travelled, so that the prints of a wheel join into one even line at any speed; `press()` answers a handle for what stands there now, until `freePress()`. `at(xz)` answers push, crush and depth as a node for the vertex and the fragment stage, `follow(x, z)` moves the map on its texel grid, and `update(seconds, renderer)` draws it only when something in it changed, one draw call per kind (see "Tracks in the ground: `GroundTracks`" in `docs/open-world.md`)
+- add the feature `bendByTracks(tracks)` for a sprite kind and a mesh kind: grass, bushes and litter lean out of the way of what comes and lie down where something trod, never longer than they were, before `wave()` at `MeshOrder.Offset − 10`; the uniform `tracksStrength` (1) sets how far. `GroundShadowMap` casts the objects of a field with the feature upright
+
 ### Changed
 
 - perf: an eased move of a `CameraRig`, a `StageTransition` and `rampAt()` allocate nothing per frame on V8 14.6 (Node 26) either: it had kept the progress of every easing as a heap number, 16 to 96 bytes a call, since an easing may be a function of the caller

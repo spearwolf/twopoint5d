@@ -30,6 +30,8 @@ combinesWith:
     why: "One `windDirection` and one `time` turn the sway and the drift: the patches of light drift the way the grass leans."
   - id: wind
     why: "`windAt(strength)` answers `waveAmplitude`, `waveFrequency` and `waveSpeed` of a layer from one number: a breeze at 0, a storm at 1."
+  - id: ground-tracks
+    why: "`bendByTracks()` runs before `wave()`, so with `wave({weight: 'height'})` trodden grass hardly sways and the grass beside it goes on."
 variants:
   - name: Sway
     description: "`wave({weight: 'top'})`: the top moves, the foot stays — grass, reeds, flowers."
