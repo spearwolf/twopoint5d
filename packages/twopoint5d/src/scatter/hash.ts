@@ -29,6 +29,28 @@ export function hashUnit(ix: number, iz: number, seed: number, salt: number): nu
   return hash2(ix, iz, seed, salt) / TWO_POW_32;
 }
 
+/**
+ * Folds one more whole number into a hash, answered as a signed 32-bit integer: a chain of it tells seed,
+ * column and row apart, with a mixing step for each. `hash2()` mixes only after its factors are XORed, so
+ * the cells (a, b) and (−a, −b) share a value wherever a and b are divisible by the same power of
+ * two, right around the origin where most worlds start. It stays as it is, since the places of every `Scatter` come from it.
+ */
+function foldHash(hash: number, value: number): number {
+  let h = Math.imul(hash ^ value, 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return h ^ (h >>> 16);
+}
+
+/**
+ * The numbers from 0 up to 1 of a square of the ground, one a call: the same ones in the same order for the
+ * same three whole numbers, each taken modulo 2^32.
+ */
+export function randomOfSquare(seed: number, col: number, row: number): () => number {
+  const start = foldHash(foldHash(foldHash(0x9e3779b9, seed), col), row);
+  let drawn = 0;
+  return () => (foldHash(start, drawn++) >>> 0) / TWO_POW_32;
+}
+
 /** The quintic fade of a value noise: 0 to 1 with a flat start and end. */
 export const fade = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
 

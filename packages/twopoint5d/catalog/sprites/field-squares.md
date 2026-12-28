@@ -6,6 +6,7 @@ since: 0.29.0
 exports:
   - FieldSquares
   - PlantingBudget
+  - BudgetWork
   - FieldSquaresOptions
   - FieldSquaresPlaces
   - FieldSquaresPlace
@@ -20,6 +21,8 @@ guide:
   - sprites.md#growing-in-and-replanting
   - sprites.md#the-options-of-the-squares-and-what-is-refused
 combinesWith:
+  - id: terrain
+    why: "A `Terrain` and the `FieldSquares` of a scene share one `PlantingBudget`: the land and what grows on it are worked out around the same viewer, within the same few milliseconds of a frame."
   - id: scatter
     why: "`{scatter}` in place of a function of places: each square's `squareJob()` is worked grid row by grid row under the budget and planted once whole, `species` keeping the places of the species named, so a dense forest spreads over frames."
   - id: sprite-field
@@ -30,6 +33,8 @@ combinesWith:
     why: "A forest planted square by square under a moving camera keeps its shadows: the `GroundShadowMap` mirrors what `FieldSquares` plants and frees, and `endless: true` lets its far map follow the camera."
   - id: tile-map
     why: "`FieldSquares` is the factory of a `Map2DTileRenderer` that makes a field endless: the map's visibilitor decides which squares exist, on a grid of the field's `chunkSize`, and the factory plants and frees them."
+  - id: object-squares
+    why: "One `PlantingBudget` for the houses and the plants: `ObjectSquares` sets down what comes in ones and twos, `FieldSquares` plants what comes in hundreds, and they take turns within the same milliseconds of a frame."
 variants:
   - name: Places from a Scatter, in steps
     description: "`{scatter, species?}` in place of the function of places: the factory works the `squareJob()` of each square row by row within the frame's milliseconds, one job at a time, nearest square first."
@@ -45,7 +50,7 @@ A field that grows around the camera and frees what lies behind: `FieldSquares` 
 `Map2D` hands in into a `SpriteField` or an `ImpostorField`, from a function of yours that answers the
 places of a square, and frees the objects of the squares the map takes back. A `PlantingBudget` plants
 them within a few milliseconds of every frame, nearest first, shared by every layer handed the same
-budget.
+budget — and by work of your own, a `BudgetWork` that joins it.
 
 ## Good for
 
@@ -53,11 +58,15 @@ budget.
   the grass close around the camera, each layer over a map of its own.
 - A world whose scenery comes back the same wherever the camera returns, from a function of places such
   as a `Scatter`'s squares.
+- A page that works something out of its own beside the plants, a path-finding or a mesh, and wants one
+  bound on the frame for all of it.
 - A world that changes under the camera: a new seed dissolves the old forest out from the camera and the
   new one in, square by square.
 
 ## Not for
 
+- Houses, lamps and colliders that come in ones and twos: [Things in an endless
+  world](../open-world/object-squares.md), under the same budget.
 - A level of known size: plant it once with `plant()` of a [Sprite field](sprite-field.md) or an
   [Impostor field](impostor-field.md).
 

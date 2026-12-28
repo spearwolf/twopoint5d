@@ -48,6 +48,8 @@ combinesWith:
     why: "What stands on the ground goes into a grid by its `aabb`: `findWithin()` with the rectangle of the view answers the pickups to draw this frame, each once, and `clear()` lets go of a level for the next."
   - id: field-squares
     why: "`FieldSquares` is the factory of a `Map2DTileRenderer` that makes a field endless: the map's visibilitor decides which squares exist, on a grid of the field's `chunkSize`, and the factory plants and frees them."
+  - id: object-squares
+    why: "`ObjectSquares` is the factory of a `Map2DTileRenderer` for things that are no tiles: the map's visibilitor decides which squares exist, and the function sets down what stands in each."
 variants:
   - name: Under a camera
     description: "`map2d.visibilitor = new CameraBasedVisibility(camera)`: the tiles the frustum reaches, nearest first, out to the horizon of a tilted view."
@@ -95,6 +97,7 @@ costs no pass over the tiles.
 - Units, pickups and props that stand on the map: sprites of their own
   ([FeatureSprites](../sprites/feature-sprites.md)), found in view by [a spatial hash
   grid](spatial-hash-grid.md).
+- A ground with hills: [Terrain](../open-world/terrain.md).
 - A backdrop painted as one picture: [Stage art](../stage-art/stage-art.md).
 
 ## Saves you from

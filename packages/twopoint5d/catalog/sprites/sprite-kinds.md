@@ -67,7 +67,8 @@ sprite with one feature more is a sprite of another kind.
   loop over more than four of them turns megamorphic — keep a hot loop to the sprites of one kind.
 - A look no built-in feature draws: a feature of one's own, written with `defineFeature()` —
   [Writing a feature](../sprite-features/writing-a-feature.md).
-- A shape that is no quad and no grid of quads — a mitred ribbon, a terrain: a mesh of its own.
+- A shape that is no quad and no grid of quads — a mitred ribbon: a mesh of its own. A ground with hills:
+  [Terrain](../open-world/terrain.md).
 
 ## Saves you from
 

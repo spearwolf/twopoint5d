@@ -42,6 +42,7 @@ The stack is strictly bottom-up. A lower layer never imports from a higher one.
 
 ```
 controls/         input: the pan control
+terrain/          an endless ground from a height function, over the maps and the budget of the fields
 map2d/            Tiled-style streaming maps
 stage-art/        the layers of a painted scene as sprites, posed in artwork pixels
 text/             bitmap fonts, text laid out into sprites
@@ -449,6 +450,19 @@ a standing view costs no pass over the tiles. `Map2DTileCoords`, `Map2DTileCoord
 and code that invents a second spelling reintroduces duplicate tiles. `chunk-quad-tree/`
 and `Map2DSpatialHashGrid` are the spatial indexes tile providers query; both empty an `out`
 array before they fill it. The guide is [`docs/map2d.md`](./map2d.md).
+
+### `water/`
+
+A sheet of water as one object. `Water` holds a mesh, hidden until `update()` finds it in sight, whose world matrix it
+writes itself. `waterNodes.ts` is its shader: the swell and the shore in the vertex stage; the bent copy of the
+picture, the loss of light, the mirror, the sparks and the foam in the fragment stage. `swell.ts` writes the waves as
+four vectors that shader and `height()` both read. `waterTextures.ts` makes two tiling textures from the integer hashes
+of `scatter/`, which all waters share and the last one releases. `InFront.ts` keeps the drawing order: the sheet is
+opaque with a high `renderOrder`, an object before it gets a higher one. The copy is three's `viewportTexture()`, the
+mirror its `reflector()`, whose `updateBefore()` the water wraps to leave objects out and to size it by the picture
+drawn. The module imports `scatter/hash.ts` and `utils/`. `src/water/hot-path-allocations.water.spec.ts` holds
+`update()` and `stir()` free of allocations. The guide is the section [Water](./open-world.md#water-water) of
+`docs/open-world.md`.
 
 ## 3. Resource lifecycle
 
