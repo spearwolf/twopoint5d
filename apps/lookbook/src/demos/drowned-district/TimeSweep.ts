@@ -38,6 +38,11 @@ export class TimeSweep {
     return this.progress < 1;
   }
 
+  /** The age it is around the boat, which the front passes soon after it has started. */
+  get around(): number {
+    return this.progress > 0.12 ? this.is : this.was;
+  }
+
   /** Sends the front out from a place. While one is on its way it answers `false`. */
   travel(age: number, x: number, z: number): boolean {
     if (this.travels || age === this.is) return false;

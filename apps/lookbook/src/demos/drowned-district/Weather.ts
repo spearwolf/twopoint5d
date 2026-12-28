@@ -52,33 +52,14 @@ const POLLEN: ParticleDef = {
   emission: [[0, '#ffcf70', 0.6]],
   frame: 'puff',
 };
-const SPRAY: ParticleDef = {
-  rate: 260,
-  life: [0.35, 0.8],
-  size: [0.02, 0.09],
-  area: [0.9, 0.05, 0.35],
-  velocity: [0, 2.3, 0],
-  spread: [1.5, 1.3, 1.5],
-  gravity: -8,
-  spin: 2,
-  opacity: 0.85,
-  fade: [0, 0.5],
-  frame: 'droplet',
-};
-const SPRAY_TINTS = ['#a9a4ff', '#c6e85a', '#fffaf0'];
-
 /** the drops whose rings are drawn at once, and how long one spreads, in seconds */
 const RINGS = 14;
 const RING_LIFE = 0.95;
 
-/** What falls and drifts in each age, the spray of the boat, and the rings of the rain. */
+/** What falls and drifts in each age, and the rings of the rain. */
 export class Weather {
   readonly #falling: readonly {readonly emitter: ParticleEmitter; readonly above: number}[];
-  /** one spray for each age: the tint of a def is fixed */
-  readonly #spray: readonly ParticleEmitter[];
   readonly #streak: Texture;
-  /** where the spray flies up: the stern of the boat */
-  readonly stern = new Object3D();
   readonly #rings = Array.from({length: RINGS}, () => ({x: 0, z: 0, age: RING_LIFE}));
   readonly #random = new SeededRandom(4);
   readonly #ahead = new Vector3();
@@ -92,7 +73,6 @@ export class Weather {
       {emitter: new ParticleEmitter(ASH, {...drops, origin: new Object3D()}), above: 2},
       {emitter: new ParticleEmitter(POLLEN, {...drops, material: light, origin: new Object3D()}), above: 2},
     ];
-    this.#spray = SPRAY_TINTS.map((tint) => new ParticleEmitter({...SPRAY, tint}, {...drops, origin: this.stern}));
     for (const emitter of this.emitters) {
       if (calm) emitter.share = 0.4;
       emitter.mesh.renderOrder = 80; // after the water, which would else be drawn over it
@@ -101,16 +81,15 @@ export class Weather {
   }
 
   get emitters(): ParticleEmitter[] {
-    return [...this.#falling.map(({emitter}) => emitter), ...this.#spray];
+    return this.#falling.map(({emitter}) => emitter);
   }
 
   /**
-   * `churn` is how hard the boat whips up the water, 0 to 1. The rings are told to the water anew in every frame, as
+   * The rings are told to the water anew in every frame, as
    * `Water#stir()` asks: a drop is a stir whose strength fades.
    */
-  update(sweep: TimeSweep, camera: PerspectiveCamera, water: Water, churn: number, seconds: number): void {
-    // the new weather comes in as the front has passed the boat
-    const age = sweep.progress > 0.12 ? sweep.is : sweep.was;
+  update(sweep: TimeSweep, camera: PerspectiveCamera, water: Water, seconds: number): void {
+    const age = sweep.around;
     const {x, y, z} = camera.position;
     this.#falling.forEach(({emitter, above}, i) => {
       const from = emitter.origin!;
@@ -118,10 +97,6 @@ export class Weather {
       from.updateMatrixWorld();
       emitter.hold(i === age);
       emitter.step(seconds, camera);
-    });
-    this.#spray.forEach((spray, i) => {
-      spray.hold(i === age && churn > 0.12);
-      spray.step(seconds, camera);
     });
     camera.getWorldDirection(this.#ahead).setY(0).normalize();
     const falls = age === 0;

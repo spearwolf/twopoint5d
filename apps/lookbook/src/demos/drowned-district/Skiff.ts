@@ -1,5 +1,5 @@
 import {max, positionLocal, sin, smoothstep, uniform, vec3} from 'three/tsl';
-import {Group, Mesh, type Scene} from 'three/webgpu';
+import {Color, Group, Mesh, type Scene} from 'three/webgpu';
 import type {CityLight} from './CityLight';
 import {type Course, headway, TOP_SPEED} from './drive';
 import {ModelMaterial, type Painted} from './models';
@@ -20,6 +20,8 @@ export class Skiff {
   readonly group = new Group();
   /** The height of the water under the middle of the hull, smoothed as its weight smooths it. */
   y = 0;
+  /** The light of the signs around it. */
+  readonly neon = new Color();
   readonly #hull: ModelMaterial;
   readonly #pilot: ModelMaterial;
   readonly #body = new Group();
@@ -88,7 +90,8 @@ export class Skiff {
     this.#rider.rotation.set(-this.#pitch * 0.6 - speed * 0.12, 0, -this.#roll * 0.3 + spin * 0.05);
     this.#flow.value += (speed - this.#flow.value) * (1 - Math.exp(-2.5 * seconds));
     this.#seconds.value = now;
-    neonAround(x, this.y + 1.6, z, this.#hull.neon.value).multiplyScalar(1.5);
+    neonAround(x, this.y + 1.6, z, this.neon);
+    this.#hull.neon.value.copy(this.neon).multiplyScalar(1.5);
     this.#pilot.neon.value.copy(this.#hull.neon.value);
   }
 

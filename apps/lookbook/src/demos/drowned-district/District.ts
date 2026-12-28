@@ -15,13 +15,14 @@ import {Patrol} from './Patrol';
 import {inside, LIFT} from './plan';
 import {Skiff} from './Skiff';
 import {Sky} from './Sky';
+import {Spray} from './Spray';
 import {type Caster, SunMap} from './SunMap';
 import {TimeSweep} from './TimeSweep';
 import {Weather} from './Weather';
 import {Wrecks} from './Wrecks';
 
 /** the wake: how many places of it are churned at once, how far apart they lie, and how long one lasts */
-const WAKE = {places: 9, apart: 0.12, life: 1.5};
+const WAKE = {places: 16, apart: 0.09, life: 2.1};
 
 /**
  * One flooded district in three ages. The street has one {@link Water} that lives through all of them: as the front of
@@ -48,10 +49,14 @@ export class District {
   readonly #patrol: Patrol;
   readonly #flotsam: Flotsam;
   readonly #weather: Weather;
+  readonly #spray: Spray;
   readonly #autopilot = new Autopilot();
   readonly #scene: Scene;
+  /** Whether somebody has asked for less motion. */
+  readonly #calm: boolean;
   readonly #wake = Array.from({length: WAKE.places}, () => ({x: 0, z: 0, age: WAKE.life, strength: 0}));
   #dropped = 0;
+  #side = 1;
   readonly #towardsLight = new Vector3();
   /** how long the autopilot has stayed on the lift, in seconds */
   #aloft = 0;
@@ -60,6 +65,7 @@ export class District {
 
   constructor(scene: Scene, art: DistrictArt, {age, calm}: {age: number; calm: boolean}) {
     this.#scene = scene;
+    this.#calm = calm;
     const {pictures, models} = art;
     const now = AGES[age]!;
     this.sweep = new TimeSweep(age);
@@ -73,7 +79,7 @@ export class District {
       // are the least that keeps the signs sharp
       mirror: {scale: 0.5},
       // the rings of the rain, the wake, and what drifts close by
-      stirrers: 26,
+      stirrers: 34,
       // what lies in the light: the sun between the towers, and at night the spot of the searchlight
       sunAt: (xz) => this.#light.onWater(xz),
     });
@@ -90,12 +96,13 @@ export class District {
     this.#flotsam = new Flotsam(scene, {barrel: pictures.barrel, walls: art.walls}, this.sweep, this.#light);
     this.skiff = new Skiff(scene, {hull: models.skiff, pilot: models.pilot}, this.sweep, this.#light);
     this.#weather = new Weather(scene, art.particles, calm);
+    this.#spray = new Spray(scene, art.splash);
     this.#casters = [...this.#city.casters];
     scene.fogNode = this.#light.haze();
     scene.add(this.water);
 
     // The mirror draws the scene a second time, so what it could never show stays out of it: the bed and the wrecks lie
-    // under the surface, and rain, spray and dust are too fine to be told from the ripples. What is left are the
+    // under the surface, and rain and dust are too fine to be told from the ripples. What is left are the
     // towers, the signs, the sky and what floats, and they are worth it.
     for (const mirror of [this.water, this.lift.water]) {
       for (const hidden of [this.#bed.mesh, this.#wrecks.group, ...this.#weather.emitters]) mirror.unmirrored(hidden);
@@ -201,9 +208,6 @@ export class District {
     this.skiff.update(course, this.heightAt, seconds, now);
 
     const speed = Math.max(0, headway(course)) / TOP_SPEED;
-    const [sin, cos] = [Math.sin(course.yaw), Math.cos(course.yaw)];
-    this.#weather.stern.position.set(course.x + sin * 3.1, this.skiff.y + 0.1, course.z + cos * 3.1);
-    this.#weather.stern.updateMatrixWorld();
     this.#churn(speed, seconds);
     this.#flotsam.shove(course.x, course.z, course.vx, course.vz);
     this.#flotsam.update(sweep, (x, z) => water.height(x, z), seconds, now);
@@ -218,7 +222,6 @@ export class District {
   /** After the camera of the frame stands, before it is drawn. */
   draw(camera: PerspectiveCamera, renderer: WebGPURenderer, seconds: number, now: number): void {
     const {sweep, water} = this;
-    const speed = Math.max(0, headway(this.course)) / TOP_SPEED;
     this.#patrol.update(sweep, this.course, water.level, camera.position, seconds, now);
     // at night the glitter on the water comes from the searchlight, by day from the sun
     const night = sweep.is === 0 ? sweep.progress : sweep.was === 0 ? 1 - sweep.progress : 0;
@@ -228,8 +231,10 @@ export class District {
       .lerp(SUN, 1 - night);
     water.setSun(this.#towardsLight);
     this.lift.water.setSun(this.#towardsLight);
+    const share = this.lift.carries ? 0 : this.#calm ? 0.4 : 1;
+    this.#spray.update(this.course, sweep.around, this.heightAt, this.skiff.neon, share, camera.position, seconds);
     this.#sky.update(camera.position, sweep);
-    this.#weather.update(sweep, camera, water, this.lift.carries ? 0 : speed, seconds);
+    this.#weather.update(sweep, camera, water, seconds);
     this.#sun.update(renderer, this.#casters);
     water.update(camera, now);
     this.lift.draw(camera, now);
@@ -239,6 +244,7 @@ export class District {
     this.#scene.fogNode = null;
     for (const part of [
       this.#weather,
+      this.#spray,
       this.skiff,
       this.#flotsam,
       this.#patrol,
@@ -271,7 +277,11 @@ export class District {
     if (this.#dropped > WAKE.apart && speed > 0.04) {
       this.#dropped = 0;
       const oldest = this.#wake.reduce((a, b) => (a.age > b.age ? a : b));
-      Object.assign(oldest, {x: course.x + sin * 3.2, z: course.z + cos * 3.2, age: 0, strength: Math.min(1, speed * 1.6)});
+      // by turns behind the one turbine and the other: two lines of foam that run into one
+      this.#side = -this.#side;
+      const aside = 1.25 * this.#side;
+      const [x, z] = [course.x + sin * 3 + cos * aside, course.z + cos * 3 - sin * aside];
+      Object.assign(oldest, {x, z, age: 0, strength: Math.min(1.5, 0.35 + speed * 1.9)});
     }
     for (const place of this.#wake) {
       place.age += seconds;

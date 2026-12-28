@@ -4,7 +4,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
+import {texturePackerHash} from '../lib/formats.mjs';
+import {Img} from '../lib/image.mjs';
 import {ASSETS_SRC, check} from '../lib/output.mjs';
+import {pack} from '../lib/pack.mjs';
 
 /** @typedef {import('../lib/output.mjs').Output} Output */
 
@@ -78,6 +81,106 @@ async function plants() {
 }
 
 /**
+ * The two sheets of splashes: how many lie in a row, how long a picture is from its foot to its tips in pixels, and the
+ * names, each with how far it leans from the upright, in degrees. Black wider than twice `ink` pixels is ground one sees
+ * through, what is narrower a line of ink; no tone is darker than `least`.
+ */
+const SPLASHES = [
+  {
+    file: 'splash',
+    columns: 4,
+    long: 320,
+    // thin water is light all through: no ink in it, and its greys are lifted
+    ink: 0,
+    least: 196,
+    names: {'sheet-1': 0, 'sheet-2': 0, 'sheet-3': 0, 'sheet-4': 0, 'jet-1': 0, 'jet-2': 0, drops: 27, crown: 0},
+  },
+  {
+    file: 'slime',
+    columns: 2,
+    long: 190,
+    ink: 6,
+    least: 0,
+    names: {'slime-1': 0, 'slime-2': 0, 'slime-3': 0, 'slime-4': 0},
+  },
+];
+/** Darker than this is ground, or ink. */
+const DARK = 38;
+/**
+ * Finds the ground in a grey picture: the black that is left where a square of `ink` pixels to each side fits into it.
+ * @param {Uint8Array} light
+ * @param {number} width
+ * @param {number} ink
+ */
+function groundOf(light, width, ink) {
+  const height = light.length / width;
+  const ground = new Uint8Array(light.length);
+  /** @param {(at: number) => boolean} holds @param {number} x @param {number} y */
+  const square = (holds, x, y) => {
+    for (let dy = -ink; dy <= ink; dy++) {
+      for (let dx = -ink; dx <= ink; dx++) {
+        const [px, py] = [x + dx, y + dy];
+        if (px >= 0 && py >= 0 && px < width && py < height && !holds(py * width + px)) return false;
+      }
+    }
+    return true;
+  };
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (!square((at) => light[at] < DARK, x, y)) continue;
+      for (let dy = -ink; dy <= ink; dy++) {
+        for (let dx = -ink; dx <= ink; dx++) {
+          const [px, py] = [x + dx, y + dy];
+          if (px >= 0 && py >= 0 && px < width && py < height) ground[py * width + px] = 1;
+        }
+      }
+    }
+  }
+  return ground;
+}
+
+/**
+ * The splashes cut off their black ground and laid on their side: the foot at the left, the tips at the right, as a
+ * segment sprite wants its picture. The ink between the lobes stays.
+ */
+async function splashes() {
+  const inputs = [];
+  for (const {file, columns, long, ink, least, names} of SPLASHES) {
+    const {width = 0, height = 0} = await raw(file).metadata();
+    const [w, h] = [Math.floor(width / columns), Math.floor(height / 2)];
+    for (const [i, [name, lean]] of Object.entries(names).entries()) {
+      const cut = await raw(file)
+        .extract({left: (i % columns) * w + 4, top: Math.floor(i / columns) * h + 4, width: w - 8, height: h - 8})
+        .png()
+        .toBuffer();
+      const upright = lean === 0 ? cut : await sharp(cut).rotate(-lean, {background: '#000'}).png().toBuffer();
+      const lying = await sharp(upright).rotate(90).png().toBuffer();
+      const {data, info} = await sharp(lying)
+        .trim({background: '#000', threshold: 60})
+        .greyscale()
+        .raw()
+        .toBuffer({resolveWithObject: true});
+      const light = Uint8Array.from({length: info.width * info.height}, (_, at) => data[at * info.channels]);
+      const ground = groundOf(light, info.width, ink);
+      const cutOut = new Uint8Array(light.length * 4);
+      // the rim of a shape mixes with the black behind it: it keeps the tone of the shape and gives way in its alpha
+      for (let at = 0; at < light.length; at++) {
+        const tone = ground[at] ? Math.max(150, least) : Math.max(least, light[at]);
+        cutOut.set([tone, tone, tone, ground[at] ? 0 : 255], at * 4);
+      }
+      const {data: small, info: size} = await sharp(cutOut, {raw: {width: info.width, height: info.height, channels: 4}})
+        .resize({width: name === 'crown' ? 200 : long})
+        .raw()
+        .toBuffer({resolveWithObject: true});
+      const img = new Img(size.width, size.height);
+      img.data.set(small);
+      inputs.push({name, img});
+    }
+  }
+  return pack(inputs, {padding: 4, width: 1024});
+}
+
+/**
  * A `.glb` with its one picture scaled down and stored anew.
  * @param {string} name
  * @param {number} side
@@ -141,6 +244,11 @@ export async function generate(out) {
   await raw('sail').resize(1024).webp({quality: 80}).toFile(out.path('sail.webp'));
   await raw('barrel').resize(1024, 512, {fit: 'fill'}).webp({quality: 80}).toFile(out.path('barrel.webp'));
   await (await plants()).webp({quality: 82, alphaQuality: 90}).toFile(out.path('plants.webp'));
+  const {sheet, frames} = await splashes();
+  await sharp(sheet.data, {raw: {width: sheet.width, height: sheet.height, channels: 4}})
+    .webp({quality: 84, alphaQuality: 92})
+    .toFile(out.path('splash.webp'));
+  out.json('splash.json', texturePackerHash(frames, {image: 'splash.webp', width: sheet.width, height: sheet.height}));
   for (const name of ['bed', 'sand']) await (await tile(name, 1024)).webp({quality: 80}).toFile(out.path(`${name}.webp`));
   for (const [name, [side, quality]] of Object.entries(MODELS)) out.bytes(`${name}.glb`, await lighter(name, side, quality));
 

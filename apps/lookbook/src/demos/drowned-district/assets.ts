@@ -24,6 +24,8 @@ const CATALOG: TextureStoreData = {
       ['signs', 'diver', 'oarfish', 'plants', 'sail', 'barrel'].map((name) => [name, {imageUrl: painting(name)}]),
     ),
     ...Object.fromEntries(['bed', 'sand'].map((name) => [name, {imageUrl: painting(name), texture: [...PAINTED, 'repeat']}])),
+    // the splashes keep the way of the atlas, their first row at the top
+    splash: {atlasUrl: assetsUrl('drowned-district/splash.json'), texture: ['srgb', 'linear', 'mipmaps', 'no-flipy']},
     // the drops and flakes of the demo "particles"
     particles: {atlasUrl: assetsUrl('particles/particles.json'), texture: ['srgb', 'linear', 'no-flipy']},
   },
@@ -37,6 +39,7 @@ export interface DistrictArt {
   readonly skies: readonly Texture[];
   readonly pictures: Readonly<Record<'signs' | 'diver' | 'oarfish' | 'plants' | 'sail' | 'barrel' | 'bed' | 'sand', Texture>>;
   readonly particles: {readonly atlas: TextureAtlas; readonly texture: Texture};
+  readonly splash: {readonly atlas: TextureAtlas; readonly texture: Texture};
   readonly models: Readonly<Record<(typeof MODELS)[number], Painted>>;
   dispose(): void;
 }
@@ -49,11 +52,12 @@ export async function loadArt(renderer: WebGPURenderer): Promise<DistrictArt> {
     const picture = (name: string) => store.getAsync(name, 'texture');
     const names = ['signs', 'diver', 'oarfish', 'plants', 'sail', 'barrel', 'bed', 'sand'] as const;
     const loader = new GLTFLoader();
-    const [walls, skies, pictures, [atlas, texture], models] = await Promise.all([
+    const [walls, skies, pictures, [atlas, texture], [splashAtlas, splashes], models] = await Promise.all([
       Promise.all(AGES.map((age) => picture(`walls-${age}`))),
       Promise.all(AGES.map((age) => picture(`sky-${age}`))),
       Promise.all(names.map(async (name) => [name, await picture(name)] as const)),
       store.getAsync('particles', ['atlas', 'texture']),
+      store.getAsync('splash', ['atlas', 'texture']),
       Promise.all(MODELS.map(async (name) => [name, readModel(await loader.loadAsync(model(name)), name)] as const)),
     ]);
     return {
@@ -61,6 +65,7 @@ export async function loadArt(renderer: WebGPURenderer): Promise<DistrictArt> {
       skies,
       pictures: Object.fromEntries(pictures) as DistrictArt['pictures'],
       particles: {atlas, texture},
+      splash: {atlas: splashAtlas, texture: splashes},
       models: Object.fromEntries(models) as DistrictArt['models'],
       dispose() {
         store.dispose();

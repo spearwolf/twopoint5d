@@ -396,7 +396,7 @@ them. The skirt falls by Blender's cloth simulation: another version of Blender 
 One flooded street in three ages, from `drowned-district/generate.mjs`. Every picture and every model comes from
 **Higgsfield**, made once; the curated results lie under `drowned-district/raw/` beside a `source.json` with the model,
 the prompt, the settings and the job of each. The generator scales them, closes the ground into tiles, cuts the plants
-off their paper and shrinks the pictures inside the models; it calls neither Higgsfield nor Blender. The towers are no
+off their paper and the splashes off their black, and shrinks the pictures inside the models; it calls neither Higgsfield nor Blender. The towers are no
 asset: `src/demos/drowned-district/City.ts` builds them. `key-neon`, `key-dead` and `key-solar` in `raw/` are the key
 pictures the demo was built towards; the page does not load them.
 
@@ -410,6 +410,7 @@ pictures the demo was built towards; the page does not load them.
 | `bed.webp`, `sand.webp` | 1024 × 1024 | tiles: cracked asphalt under drifts of sand, 7 m a tile, and the beach, 6 m |
 | `sail.webp` | 1024 × 1024 | solar glass, painted in the lower left triangle |
 | `barrel.webp` | 1024 × 512 | the side of a barrel, unrolled |
+| `splash.webp`, `splash.json` | 1024 wide | TexturePacker hash, greys for a tint, each picture lying on its side, the foot at the left and the tips at the right: `sheet-1` … `sheet-4` and `jet-1`, `jet-2` of torn water, `drops`, `crown`, and `slime-1` … `slime-4`, which keep their ink |
 | `skiff.glb` | 40 000 triangles, picture 2048 | the boat, its bow at −x, 1.9 units long |
 | `pilot.glb` | 14 000 triangles, picture 1024 | the smuggler, facing +z, 1.9 units high, both hands before them |
 | `car.glb` | 9000 triangles, picture 1024 | the wreck, its front at −x, 1.9 units long |

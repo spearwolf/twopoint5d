@@ -178,6 +178,32 @@
       }
     },
     {
+      "file": "splash.webp",
+      "use": "splash.webp",
+      "model": "gpt_image_2_6",
+      "job": "0f6dbb72-a4f2-426e-8df5-7beca2fc387f",
+      "date": "2026-12-28T20:48:13.712924Z",
+      "prompt": "A sheet of 8 separate splashes of water for a game, in a regular grid of 4 columns by 2 rows, each alone in its cell with clear black space around it, nothing touching a cell border, on a pure black background. Only white and pale grey water, no colour. Row 1, four torn sheets of water thrown up by a boat's turbine, seen from the side: each rises from the middle of the lower edge of its cell, fans out upwards into ragged torn fingers and flung droplets, asymmetrical, with holes and strands. Row 2: a narrow fast jet of water that breaks into elongated droplets towards its top; a second such jet, curved and forked; a loose cluster of elongated droplets and short streaks flying upwards; a low wide ragged crown splash. Inked comic-book game art, bold hard-edged shapes, black ink gaps between the strands, two or three flat grey tones, sharp, no soft blur, no round bubbles. No text, no grid lines.",
+      "settings": {
+        "aspect_ratio": "3:2",
+        "resolution": "2k",
+        "quality": "high"
+      }
+    },
+    {
+      "file": "slime.webp",
+      "use": "splash.webp",
+      "model": "gpt_image_2_6",
+      "job": "e09b3be4-6d7c-448c-9836-bd3da9f87bc1",
+      "date": "2026-12-28T20:54:33.153332Z",
+      "prompt": "A sheet of 4 separate splashes of thick heavy slime for a game, in a regular grid of 2 columns by 2 rows, each alone in its cell with clear black space around it, nothing touching a cell border, on a pure black background. Only light grey and mid grey slime with small white glossy highlights, no colour. Each is a wide, low, heavy lump of viscous sludge heaved up from the middle of the lower edge of its cell, wider than it is high, with fat bulging lobes, thick sagging strings and webs between them, a few big heavy torn clots and stretched blobs flying off. It must read as gooey tar-like slime, not as water, not as grass, no thin spikes. Inked comic-book game art, bold black ink contour inside the shapes, flat grey tones, hard edges, sharp. No text, no grid lines, nothing cute, no face.",
+      "settings": {
+        "aspect_ratio": "3:2",
+        "resolution": "2k",
+        "quality": "high"
+      }
+    },
+    {
       "file": "bed.webp",
       "use": "bed.webp",
       "model": "gpt_image_2_6",

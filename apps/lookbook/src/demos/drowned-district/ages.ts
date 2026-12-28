@@ -39,7 +39,7 @@ export const AGES: readonly [Age, Age, Age] = [
       swell: 0.55,
       ripples: 0.5,
       foam: 0.7,
-      foamColor: '#8a93d8',
+      foamColor: '#c3c9ff',
       sunColor: '#c8d4ff',
       shade: '#4a4f92',
     },
