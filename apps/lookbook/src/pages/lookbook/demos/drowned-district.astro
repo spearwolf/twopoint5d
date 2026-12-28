@@ -1,0 +1,334 @@
+---
+import Layout from '~layouts/VanillaDemo.astro';
+import {description, title} from './_drowned-district.json';
+---
+
+<Layout title={title} description={description} fullscreenCanvas>
+  <demo-ui>
+    <p class="status" data-status role="status">the street is filling up …</p>
+    <div class="hud" data-hud data-age="neon" hidden>
+      <div class="help" data-help>
+        <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> drive</p>
+        <p><kbd>T</kbd> next age <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></p>
+        <p><kbd>C</kbd> camera</p>
+        <p class="touch">hold to go · slide to steer · pull down to back off</p>
+        <p data-lift hidden>
+          <button type="button" data-lift-button><kbd>L</kbd> ride the lift</button>
+        </p>
+      </div>
+      <div class="time">
+        <output data-title for="age"></output>
+        <input id="age" type="range" min="0" max="2" step="1" value="0" aria-label="the age of the district" data-slider />
+        <div class="years" aria-hidden="true"><span>2091</span><span>2296</span><span>2740</span></div>
+      </div>
+      <pre class="look" data-look aria-hidden="true"></pre>
+    </div>
+  </demo-ui>
+</Layout>
+
+<style>
+  body {
+    background: #0a0a1c;
+  }
+  canvas {
+    touch-action: none;
+  }
+  .status,
+  .hud {
+    --ink: #f4f1ff;
+    --glow: #ff2fb4;
+    position: fixed;
+    margin: 0;
+    color: var(--ink);
+    font-family: ui-monospace, 'Cascadia Mono', Menlo, monospace;
+    text-shadow:
+      0 0 6px rgb(0 0 0 / 80%),
+      0 1px 2px rgb(0 0 0 / 90%);
+    pointer-events: none;
+  }
+  .hud[data-age='dead'] {
+    --glow: #c6f21c;
+  }
+  .hud[data-age='solar'] {
+    --glow: #ffd36b;
+  }
+  .status {
+    top: 50%;
+    left: 50%;
+    translate: -50% -50%;
+    letter-spacing: 0.08em;
+  }
+  .hud {
+    inset: auto 1.5rem 1.25rem;
+    display: grid;
+    grid-template-columns: 1fr minmax(16rem, 26rem) 1fr;
+    gap: 1.5rem;
+    align-items: end;
+    font-size: 0.75rem;
+    line-height: 1.7;
+  }
+  .status[hidden],
+  .hud[hidden],
+  .help [hidden] {
+    display: none;
+  }
+  .help {
+    transition: opacity 0.8s;
+  }
+  .help p {
+    margin: 0;
+  }
+  .time {
+    text-align: center;
+    pointer-events: auto;
+  }
+  .time output {
+    display: block;
+    font-size: 1.15rem;
+    font-weight: 700;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--glow);
+  }
+  .time input {
+    width: 100%;
+    height: 1.4rem;
+    margin: 0;
+    background: none;
+    appearance: none;
+    cursor: ew-resize;
+  }
+  .time input::-webkit-slider-runnable-track {
+    height: 3px;
+    background: var(--ink);
+    box-shadow: 0 0 4px rgb(0 0 0 / 80%);
+  }
+  .time input::-moz-range-track {
+    height: 3px;
+    background: var(--ink);
+  }
+  .time input::-webkit-slider-thumb {
+    width: 0.65rem;
+    height: 1.4rem;
+    margin-top: calc(1.5px - 0.7rem);
+    border: 0;
+    background: var(--glow);
+    clip-path: polygon(30% 0, 100% 0, 70% 100%, 0 100%);
+    appearance: none;
+  }
+  .time input::-moz-range-thumb {
+    width: 0.65rem;
+    height: 1.4rem;
+    border: 0;
+    border-radius: 0;
+    background: var(--glow);
+    clip-path: polygon(30% 0, 100% 0, 70% 100%, 0 100%);
+  }
+  .years {
+    display: flex;
+    justify-content: space-between;
+  }
+  .look {
+    margin: 0;
+    justify-self: end;
+    font: inherit;
+    text-align: right;
+    opacity: 0.85;
+  }
+  button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--glow);
+    font: inherit;
+    text-shadow: inherit;
+    pointer-events: auto;
+    cursor: pointer;
+  }
+  kbd {
+    margin-right: 0.25em;
+    padding: 0.05em 0.45em;
+    border: 1px solid currentcolor;
+    background: rgb(8 8 24 / 55%);
+    font: inherit;
+  }
+  .touch {
+    display: none;
+  }
+  @media (pointer: coarse) {
+    .help p:not([data-lift]) {
+      display: none;
+    }
+    .help .touch {
+      display: block;
+    }
+  }
+  @media (max-width: 760px) {
+    .hud {
+      grid-template-columns: 1fr;
+      gap: 0.5rem;
+    }
+    .look {
+      display: none;
+    }
+  }
+</style>
+
+<script>
+  import {on, Priority} from '@spearwolf/eventize';
+  import {
+    CameraProjection,
+    CameraRig,
+    createEmissiveBloom,
+    Display,
+    OnDisplayRenderFrame,
+    OnStageUpdateFrame,
+    Stage2D,
+    StageRenderer,
+    type StageUpdateFrameProps,
+  } from '@spearwolf/twopoint5d';
+  import {Color, type PerspectiveCamera} from 'three/webgpu';
+  import {AGES} from '~demos/drowned-district/ages';
+  import {loadArt} from '~demos/drowned-district/assets';
+  import {Controls} from '~demos/drowned-district/Controls';
+  import {District} from '~demos/drowned-district/District';
+  import {Shots} from '~demos/drowned-district/Shots';
+  import {onDemoInit} from '~demos/utils/demoInit';
+  import {DemoParts} from '~demos/utils/demoParts';
+  import {deferPreview} from '~demos/utils/demoPreview';
+  import {getFullscreenCanvas} from '~demos/utils/fullscreenCanvas';
+
+  /** the seconds without a hand on the bar after which the skiff drives itself */
+  const PATIENCE = 9;
+  /** how long the film stays in one age, in seconds */
+  const AGE_LASTS = 26;
+
+  const preview = deferPreview();
+  const canvas = getFullscreenCanvas();
+  const query = new URLSearchParams(location.search);
+  const $ = <T extends HTMLElement>(name: string) => document.querySelector<T>(`[data-${name}]`)!;
+  const [status, hud, title, look, liftLine] = ['status', 'hud', 'title', 'look', 'lift'].map((name) => $(name));
+  const slider = $<HTMLInputElement>('slider');
+
+  const display = new Display(canvas, {maxPixelRatio: 1, antialias: true});
+  const shots = new Shots();
+  const stage = new Stage2D(new CameraProjection(shots.camera, {fit: 'cover'}));
+  // the signs glow by what their material emits; the water hands on what it mirrors, so they glow in it a second time
+  stage.postProcess = createEmissiveBloom({strength: 0.55, radius: 0.55});
+  const stageRenderer = new StageRenderer(display).setClearColor(new Color('#0a0a1c')).add(stage);
+  display.onDispose(() => {
+    stageRenderer.dispose();
+    stage.dispose();
+  });
+
+  onDemoInit(display, 'drowned-district', async ({renderer}) => {
+    const art = await loadArt(renderer);
+    if (display.isDisposed) {
+      art.dispose();
+      return;
+    }
+    const parts = new DemoParts(display);
+    parts.keep(art);
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    // `?age=2` opens in the lagoon
+    const first = Math.min(2, Math.max(0, Math.floor(Number(query.get('age')) || 0)));
+    const district = parts.keep(new District(stage.scene, art, {age: first, calm: motion.matches}));
+
+    /** Shows the age it is; while a front is on its way the slider stays with it. */
+    const show = () => {
+      const {name, title: words, year} = AGES[district.age]!;
+      slider.value = String(district.age);
+      slider.setAttribute('aria-valuetext', `${year}, ${words}`);
+      hud!.dataset['age'] = name;
+      title!.textContent = words;
+    };
+    let ageBegan = 0;
+    let now = 0;
+    const byHand = (age: number) => {
+      ageBegan = now;
+      district.travel(age);
+      show();
+    };
+    const ride = () => {
+      if (district.onLift || district.lift.carries) district.lift.toggle();
+    };
+    const subject = () => ({...district.course, y: district.skiff.y});
+    const controls = parts.keep(
+      new Controls(canvas, {
+        KeyT: () => byHand((district.age + 1) % AGES.length),
+        Digit1: () => byHand(0),
+        Digit2: () => byHand(1),
+        Digit3: () => byHand(2),
+        KeyL: ride,
+        KeyC: () => shots.cut((shots.shot + 1) % 5, subject()),
+      }),
+    );
+    const listening = new AbortController();
+    parts.onDispose(() => listening.abort());
+    const touched = () => {
+      controls.touchedAt = performance.now();
+    };
+    slider.addEventListener(
+      'input',
+      () => {
+        touched();
+        byHand(Number(slider.value));
+      },
+      listening,
+    );
+    $('lift-button').addEventListener(
+      'click',
+      () => {
+        touched();
+        ride();
+      },
+      listening,
+    );
+
+    // the rig locks on to the camera of the film, and glides from the last shot to the one behind the boat
+    const rig = parts.keep(new CameraRig(stage));
+    rig.jump(shots.camera);
+
+    let films = false;
+    let frames = 0;
+    let written = 0;
+    on(display, OnDisplayRenderFrame, Priority.High, ({now: seconds, deltaTime}) => {
+      now = seconds;
+      const step = Math.min(deltaTime, 0.05);
+      const wish = controls.read();
+      // the boat drives itself once nobody has for a while; not for whom motion makes ill
+      const idle = !motion.matches && (performance.now() - controls.touchedAt) / 1000 > PATIENCE;
+      if (idle !== films) {
+        films = idle;
+        ageBegan = now;
+        if (!films) shots.cut(0, subject());
+      }
+      district.update(films ? district.pilot(step) : wish, step, now, motion.matches);
+      if (films) {
+        shots.roll(subject(), district.lift.carries);
+        if (now - ageBegan > AGE_LASTS) byHand((district.age + 1) % AGES.length);
+      }
+      shots.update(subject(), district.heightAt, district.eye, step, motion.matches);
+      rig.step(step);
+
+      liftLine!.hidden = !(district.onLift || district.lift.carries);
+      if (now - written > 0.2) {
+        written = now;
+        look!.textContent = district.describe();
+      }
+      if (++frames === 3) {
+        status!.hidden = true;
+        hud!.hidden = false;
+      }
+    });
+    // the rig has written the camera of this frame: now the water can lay itself out before it
+    on(stage, OnStageUpdateFrame, ({now: seconds, deltaTime}: StageUpdateFrameProps) => {
+      district.draw(stage.camera as PerspectiveCamera, renderer, Math.min(deltaTime, 0.05), seconds);
+      if (frames === 150) preview.ready(display);
+    });
+    show();
+    Object.assign(window, {display, renderer, stage, district, shots, controls, rig, ready: true});
+  });
+
+  display.start();
+</script>

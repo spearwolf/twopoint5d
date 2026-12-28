@@ -1,0 +1,391 @@
+{
+  "about": "Curated Higgsfield results behind the art of drowned-district, made with the Higgsfield CLI (`higgsfield generate create <model> …`). `pnpm lookbook:assets` reads these files and never calls Higgsfield. Pictures are stored as WebP of quality 82, the skiff as it came, the other models with their picture scaled from 2048 to 1024 pixels.",
+  "generated": "2026-12-28",
+  "files": [
+    {
+      "file": "key-neon.webp",
+      "use": "the key picture the demo was built towards; not loaded",
+      "model": "gpt_image_2_6",
+      "job": "e0656015-bc2a-496b-8ba7-e85d3a8ea7ae",
+      "date": "2026-12-28T19:56:55.578563Z",
+      "prompt": "Key art for a video game, first frame, 16:9. A flooded cyberpunk city canal at night, seen from a film camera just one metre above black water. A narrow avenue between colossal dark concrete towers, ten storeys and more, sinks straight into the water. The towers have deep relief: recessed window bays, thick vertical pilasters, balconies, pipes, air conditioners, cables and footbridges between them, a few warm and cyan lit windows. Tall vertical neon signs with invented abstract glyphs in hot magenta, acid yellow and cyan hang off the walls and stand on their heads in the black water as long broken streaks. Rain, small rain rings on the water. In the middle distance a huge translucent cyan hologram of a woman with a diving visor rises above the street. In the foreground, slightly right of centre, seen from behind: a flat, fast, wedge-shaped smuggler's skiff with an angular asymmetric hull, twin fan pods and one hooded pilot standing at the tiller, leaving a churned wake. A patrol airship far away casts a hard white searchlight cone down on the water. Thick blue-violet haze gives depth, layer behind layer. Hard graphic shapes, anime-influenced high-end game concept art, sharp, dramatic, limited palette: near-black blue, magenta as signature colour. No text in any real language, no logos, no brands.",
+      "settings": {
+        "aspect_ratio": "16:9",
+        "resolution": "2k",
+        "quality": "high"
+      }
+    },
+    {
+      "file": "key-dead.webp",
+      "use": "key picture of the second age; not loaded",
+      "model": "gpt_image_2_6",
+      "job": "6a389763-7745-432d-9100-7f658ca8228c",
+      "date": "2026-12-28T20:01:04.646104Z",
+      "prompt": "The same city canal, same camera, same towers, same bridge, same skiff and pilot, but two hundred years later: the city is dead. The towers are broken ruins with torn-off crowns, collapsed facades that show bare floor slabs and rebar, dark empty windows. No neon, no hologram, no rain; the signs hang dead, rusted and unlit. The water is now thick opaque poisonous sludge, sick luminous yellow-green, almost no reflection, with dirty foam scum along the walls and floating rusted barrels. Water level is lower: a dark tide line stains the walls. A sick pale-green sun in dense olive smog, layered haze. Limited palette: olive black, bone grey, toxic acid green as signature colour. Inked comic-book game art, bold black ink lines, hard cel shading, painted grime, anime-influenced, sharp. No text, no logos.",
+      "settings": {
+        "aspect_ratio": "16:9",
+        "resolution": "2k",
+        "quality": "high"
+      },
+      "references": ["key-neon.webp"]
+    },
+    {
+      "file": "key-solar.webp",
+      "use": "key picture of the third age; not loaded",
+      "model": "gpt_image_2_6",
+      "job": "15d7f55a-3a24-480c-9b07-e9e96cfe1bbc",
+      "date": "2026-12-28T20:01:10.297949Z",
+      "prompt": "The same city canal, same camera, same towers, same bridge, same skiff and pilot, but centuries later: a solarpunk lagoon. The ruined broken towers are overgrown with hanging gardens, vines, terraces of trees, and hung with large taut triangular sails of amber and teal solar glass. Clear warm shallow turquoise water: on its bright sandy bed one sees sunken cars, a street sign and cracked asphalt with road markings, a net of dancing caustic light on the bed and on the walls just above the water. Low golden sunlight in shafts between the towers, long blue shadows, high cumulus clouds, warm haze. At the right a sandy beach where the street rises. Limited palette: turquoise, sun gold, deep leaf green, coral accents. Inked comic-book game art, bold black ink lines, hard cel shading, painted grime, anime-influenced, sharp. No text, no logos, no fantasy, nothing cute.",
+      "settings": {
+        "aspect_ratio": "16:9",
+        "resolution": "2k",
+        "quality": "high"
+      },
+      "references": ["key-neon.webp"]
+    },
+    {
+      "file": "walls-neon.webp",
+      "use": "walls-neon.webp",
+      "model": "gpt_image_2_6",
+      "job": "dc7d65d1-c955-4245-936a-d1832d9223b2",
+      "date": "2026-12-28T19:59:21.258365Z",
+      "prompt": "A texture sheet for game buildings: one square picture divided into an exact regular grid of 4 columns by 4 rows, 16 equal square cells, edge to edge, no gaps, no margins. Every cell is a strictly frontal, orthographic, flat elevation of a 3 metre by 3 metre piece of facade of a run-down cyberpunk tower at night, lit evenly, no perspective, no cast light from outside. Row 1, four windows with a light on inside, each filling its cell inside a thick dark steel frame: a warm amber room with shelves and a hanging lamp; a cyan-lit room with server racks; a magenta-lit room behind half-lowered slats; a pale yellow stairwell with steel railing. Row 2, four dark windows inside thick steel frames: closed roller shutter; dark glass with faint blue reflections of a city; window with broken blinds and one tiny red lamp; window covered by riveted steel plate with a small porthole. Row 3, four wall pieces: stained cast concrete panels with bolt holes; dark concrete with vertical pipes and cables; ribbed dark metal cladding with rust streaks; small dark ceramic tiles with missing tiles. Row 4, four wall pieces: big ventilation louvres; concrete with torn posters with abstract shapes only; concrete with fuse boxes and conduits; wall with large abstract spray-painted zigzag shapes in dull violet. Inked comic-book game art, bold black ink lines, hard cel shading, painted grime, anime-influenced, sharp. Dark blue-grey and violet colours. No letters, no real writing.",
+      "settings": {
+        "aspect_ratio": "1:1",
+        "resolution": "4k",
+        "quality": "high"
+      }
+    },
+    {
+      "file": "walls-dead.webp",
+      "use": "walls-dead.webp",
+      "model": "gpt_image_2_6",
+      "job": "2540a123-de29-49bd-8503-86603405129f",
+      "date": "2026-12-28T20:01:13.311142Z",
+      "prompt": "The same texture sheet two hundred years later, a dead city. Keep the exact regular grid of 4 columns by 4 rows of equal square cells and keep every cell's frame, layout and position exactly where it is; strictly frontal, flat, orthographic, evenly lit. Every light is out: the windows are black holes with broken glass shards, bent slats, empty frames, bare rusted racks; all metal is eaten by rust, concrete is bone grey, cracked and spalled with exposed rebar, streaked with dirty olive green stains. Colours: bone grey, olive black, rust brown, a little toxic green slime. Inked comic-book game art, bold black ink lines, hard cel shading, painted grime, anime-influenced, sharp. No letters.",
+      "settings": {
+        "aspect_ratio": "1:1",
+        "resolution": "4k",
+        "quality": "high"
+      },
+      "references": ["walls-neon.webp"]
+    },
+    {
+      "file": "walls-solar.webp",
+      "use": "walls-solar.webp",
+      "model": "gpt_image_2_6",
+      "job": "20da4b6a-aef5-480e-9a45-e61f18a2541c",
+      "date": "2026-12-28T20:01:08.959437Z",
+      "prompt": "The same texture sheet centuries later, a solarpunk city in warm daylight that people have repaired and planted. Keep the exact regular grid of 4 columns by 4 rows of equal square cells and keep every cell's frame, layout and position exactly where it is; strictly frontal, flat, orthographic, evenly lit. The windows are open rooms again with warm wood, pale curtains, plants and copper lamps, new frames of oiled timber and brass; the closed windows carry dark blue solar glass or planted shutters; the wall pieces are sun-bleached warm sandstone-coloured concrete with ivy, moss, climbing vines and small blossom, mended with bronze seams; the graffiti wall is a mural of geometric sun rays in coral and teal. Colours: warm sand, deep leaf green, teal glass, coral accents. Inked comic-book game art, bold black ink lines, hard cel shading, painted grime, anime-influenced, sharp. No letters, nothing cute.",
+      "settings": {
+        "aspect_ratio": "1:1",
+        "resolution": "4k",
+        "quality": "high"
+      },
+      "references": ["walls-neon.webp"]
+    },
+    {
+      "file": "sky-neon.webp",
+      "use": "sky-neon.webp",
+      "model": "gpt_image_2_6",
+      "job": "a2645bb8-e595-4b01-8690-29f7ac0c1f74",
+      "date": "2026-12-28T20:01:46.01761Z",
+      "prompt": "A very wide panorama backdrop for a game: a cyberpunk megacity skyline at night, layer behind layer of colossal dark towers with small lit windows, fading into thick blue-violet haze, some small magenta and cyan signs, low clouds lit from below in violet, light rain. The skyline is seen straight on from water level, its towers rise to at most the middle of the picture, above it only clouded night sky. The lower edge is haze. The left and right edge match so that it can be repeated. Limited palette: near-black blue, violet, a little magenta. Inked comic-book game art, bold black ink lines, hard cel shading, painted grime, anime-influenced, sharp. No text, no logos, no people, no foreground.",
+      "settings": {
+        "aspect_ratio": "21:9",
+        "resolution": "4k",
+        "quality": "high"
+      }
+    },
+    {
+      "file": "sky-dead.webp",
+      "use": "sky-dead.webp",
+      "model": "gpt_image_2_6",
+      "job": "ec04728a-b434-472d-b1df-cfe76422a2b8",
+      "date": "2026-12-28T20:02:52.54661Z",
+      "prompt": "The very same skyline, same towers at the same places, two hundred years later: all lights out, broken jagged ruins with torn crowns and leaning cranes, no windows lit, in thick olive-green poisonous smog, a pale sick sun disc behind the smog in the middle, dirty yellow-green cloud banks. Same framing, left and right edge match. Limited palette: olive black, bone, acid green. Inked comic-book game art, bold black ink lines, hard cel shading, painted grime, anime-influenced, sharp. No text.",
+      "settings": {
+        "aspect_ratio": "21:9",
+        "resolution": "4k",
+        "quality": "high"
+      },
+      "references": ["sky-neon.webp"]
+    },
+    {
+      "file": "sky-solar.webp",
+      "use": "sky-solar.webp",
+      "model": "gpt_image_2_6",
+      "job": "496ce204-c43c-4619-916f-628f0685a80f",
+      "date": "2026-12-28T20:02:55.18814Z",
+      "prompt": "The very same skyline, same towers at the same places, centuries later: solarpunk. The ruined towers are green with trees and terraces and carry great amber and teal solar sails and slim wind turbines, warm golden morning haze between them, towering white and gold cumulus clouds in a clear turquoise-blue sky, sunbeams. Same framing, left and right edge match. Limited palette: turquoise, gold, deep green, a little coral. Inked comic-book game art, bold black ink lines, hard cel shading, painted grime, anime-influenced, sharp. No text, nothing cute.",
+      "settings": {
+        "aspect_ratio": "21:9",
+        "resolution": "4k",
+        "quality": "high"
+      },
+      "references": ["sky-neon.webp"]
+    },
+    {
+      "file": "signs.webp",
+      "use": "signs.webp",
+      "model": "gpt_image_2_6",
+      "job": "cc55eb4e-1e47-41be-bb62-ae410d51533b",
+      "date": "2026-12-28T19:59:21.397662Z",
+      "prompt": "A sheet of eight tall vertical neon signs for a cyberpunk city, strictly frontal, flat, on a pure black background, in one row of 8 equal columns, each sign centred in its column and filling almost the full height, all the same size, narrow upright format 1 to 4. Glowing flat neon shapes inside a thin neon outline frame: invented abstract glyphs made of slashes, wedges, dots, half circles and bars, no real letters of any alphabet. Colours: 1 hot magenta, 2 acid yellow, 3 cyan, 4 hot magenta with white, 5 orange-red, 6 cyan with magenta, 7 acid yellow with black hazard slashes, 8 violet. Crisp, hard-edged, flat bright colour, no glow, no blur, no wall, pure black between them.",
+      "settings": {
+        "aspect_ratio": "3:2",
+        "resolution": "2k",
+        "quality": "high"
+      }
+    },
+    {
+      "file": "diver.webp",
+      "use": "diver.webp",
+      "model": "gpt_image_2_6",
+      "job": "cbd2400f-4bbf-4fd6-b99b-cacaff9a80be",
+      "date": "2026-12-28T20:01:46.557591Z",
+      "prompt": "A huge advertising hologram, only cyan and white light on a pure black background: the bust of an adult woman diver in profile three-quarter view looking up and to the right, short wet windblown hair, square diving goggles, breathing hose around the neck, a hard confident face, drawn as glowing inked comic lines with flat translucent cyan areas and fine horizontal scan lines, the lower end of the bust dissolving into vertical data streaks. Original character. Everything that is not light is pure black. No text, no logo, no frame.",
+      "settings": {
+        "aspect_ratio": "3:4",
+        "resolution": "2k",
+        "quality": "high"
+      }
+    },
+    {
+      "file": "oarfish.webp",
+      "use": "oarfish.webp",
+      "model": "gpt_image_2_6",
+      "job": "ac46e088-6c37-428c-bdc5-cee682f531ff",
+      "date": "2026-12-28T20:01:42.555511Z",
+      "prompt": "A huge advertising hologram, only magenta and white light on a pure black background: a coiling deep-sea oarfish skeleton-dragonless long predatory fish with needle teeth, seen from the side, its body in one bold S curve, drawn as glowing inked comic lines with flat translucent magenta areas and fine horizontal scan lines, tail dissolving into vertical data streaks. Menacing, sleek, hard-edged. Everything that is not light is pure black. No text, no logo, no frame.",
+      "settings": {
+        "aspect_ratio": "1:1",
+        "resolution": "2k",
+        "quality": "high"
+      }
+    },
+    {
+      "file": "plants.webp",
+      "use": "plants.webp",
+      "model": "gpt_image_2_6",
+      "job": "2179984e-1c60-4ec5-8e36-91a2c65ec072",
+      "date": "2026-12-28T20:01:38.14739Z",
+      "prompt": "A sheet of 8 separate plant cut-outs for a game, in a regular grid of 4 columns by 2 rows, each plant alone in its cell with clear space around it, nothing touching a cell border, plain flat white background, no shadows. Row 1, four hanging plants that fall straight down from the top of their cell: a dense curtain of long ivy; a cascade of thin trailing vines with small coral blossoms; long string-like hanging succulents with broad leaves; a ragged curtain of moss and roots. Row 2, four plants that stand on the lower edge of their cell: a fan palm clump; a large fern with broad fronds; a wild shrub with coral flowers; tall reeds and grasses. Deep leaf green, teal shadows, warm sunlit edges. Inked comic-book game art, bold black ink lines, hard cel shading, anime-influenced, sharp. No pots, no text, nothing cute.",
+      "settings": {
+        "aspect_ratio": "3:2",
+        "resolution": "4k",
+        "quality": "high"
+      }
+    },
+    {
+      "file": "bed.webp",
+      "use": "bed.webp",
+      "model": "gpt_image_2_6",
+      "job": "d7d7c376-52fb-4de0-8445-0f7d72698fad",
+      "date": "2026-12-28T20:01:40.557066Z",
+      "prompt": "Seamless tileable game texture, seen exactly from straight above, orthographic: the drowned asphalt of an old city street, cracked into plates, pale sand drifted over it in ripples covering about half, small rubble, shells and bits of glass, faint worn remains of white paint. Even light, no shadows of large things, no perspective. Inked comic-book game art, bold black ink lines, hard cel shading, anime-influenced, sharp. No text.",
+      "settings": {
+        "aspect_ratio": "1:1",
+        "resolution": "2k",
+        "quality": "high"
+      }
+    },
+    {
+      "file": "sand.webp",
+      "use": "sand.webp",
+      "model": "gpt_image_2_6",
+      "job": "f801b805-3413-4694-be98-c3e1470f0883",
+      "date": "2026-12-28T20:01:44.335044Z",
+      "prompt": "Seamless tileable game texture, seen exactly from straight above, orthographic: pale warm beach sand with fine wind ripples, a few small shells, pebbles and dry bits of weed. Even light, no perspective, no large objects. Inked comic-book game art, bold black ink lines, hard cel shading, anime-influenced, sharp. No text.",
+      "settings": {
+        "aspect_ratio": "1:1",
+        "resolution": "2k",
+        "quality": "high"
+      }
+    },
+    {
+      "file": "sail.webp",
+      "use": "sail.webp",
+      "model": "gpt_image_2_6",
+      "job": "d4953e38-c676-4038-bf0e-d5e50691c423",
+      "date": "2026-12-28T20:01:37.949113Z",
+      "prompt": "A flat game texture, strictly frontal: a large triangular tensioned sail of solar glass, filling the square picture as a triangle with one corner at the lower left, one at the lower right and one at the top left, made of angular leaf-shaped cells of translucent amber, honey and teal photovoltaic glass, thin dark bronze lead lines between the cells, thin conductor lines, a strong bronze seam at the border, pure black outside the triangle. Inked comic-book game art, bold black ink lines, hard cel shading, anime-influenced, sharp. No text, no logos.",
+      "settings": {
+        "aspect_ratio": "1:1",
+        "resolution": "2k",
+        "quality": "high"
+      }
+    },
+    {
+      "file": "barrel.webp",
+      "use": "barrel.webp",
+      "model": "gpt_image_2_6",
+      "job": "70478c4b-48d7-4dd4-a86c-a872f5df293f",
+      "date": "2026-12-28T20:01:38.32107Z",
+      "prompt": "A flat game texture for the side of a steel barrel, unrolled, tileable from left to right, strictly frontal: rusted dark steel with two raised rolling hoops, a broad band of flaking acid-yellow paint with black diagonal hazard slashes, a warning mark of an invented abstract symbol made of wedges, streaks of glowing green slime running down from the top. Inked comic-book game art, bold black ink lines, hard cel shading, anime-influenced, sharp. No text, no letters.",
+      "settings": {
+        "aspect_ratio": "16:9",
+        "resolution": "1k",
+        "quality": "high"
+      }
+    },
+    {
+      "file": "skiff-front.webp",
+      "use": "view for skiff.glb",
+      "model": "gpt_image_2_6",
+      "job": "0111aa9d-ec4c-430f-929d-97e0c67d29cf",
+      "date": "2026-12-28T20:01:47.593062Z",
+      "prompt": "The smuggler's skiff from this picture, alone, without its pilot and without water: a full three-quarter view from the front left, slightly above, the whole craft in frame, on a plain light grey background, neutral even light, no shadow. A flat wedge-shaped angular hull of dark armoured plates with magenta paint panels, a sharp low bow, open cargo deck with strapped crates under a tarp, a steering bar on a post near the stern, two big round fan pods left and right of the stern, exhaust and a low light bar at the back. Hard edges, asymmetric details. Inked comic-book game art, bold black ink lines, hard cel shading, painted grime, anime-influenced, sharp. No text, no logos.",
+      "settings": {
+        "aspect_ratio": "4:3",
+        "resolution": "2k",
+        "quality": "high"
+      },
+      "references": ["key-neon.webp"]
+    },
+    {
+      "file": "skiff-stern.webp",
+      "use": "view for skiff.glb",
+      "model": "gpt_image_2_6",
+      "job": "172727c1-b02a-4338-8340-8c83d5f940cb",
+      "date": "2026-12-28T20:02:44.886216Z",
+      "prompt": "The very same craft as in this picture, same colours, same parts, seen exactly from behind and slightly above: the stern with the two round fan pods and the light bar, the whole craft in frame, plain light grey background, neutral even light, no shadow. No text.",
+      "settings": {
+        "aspect_ratio": "4:3",
+        "resolution": "2k",
+        "quality": "high"
+      },
+      "references": ["skiff-front.webp"]
+    },
+    {
+      "file": "skiff-side.webp",
+      "use": "view for skiff.glb",
+      "model": "gpt_image_2_6",
+      "job": "1dcf4f78-2b93-42cb-bb81-d55f54b75804",
+      "date": "2026-12-28T20:02:41.534753Z",
+      "prompt": "The very same craft as in this picture, same colours, same parts, seen exactly from its left side, straight on, orthographic, the whole craft in frame, plain light grey background, neutral even light, no shadow. No text.",
+      "settings": {
+        "aspect_ratio": "4:3",
+        "resolution": "2k",
+        "quality": "high"
+      },
+      "references": ["skiff-front.webp"]
+    },
+    {
+      "file": "skiff-top.webp",
+      "use": "view for skiff.glb",
+      "model": "gpt_image_2_6",
+      "job": "f6bf7967-5194-4081-876a-590d6026a102",
+      "date": "2026-12-28T20:02:40.760034Z",
+      "prompt": "The very same craft as in this picture, same colours, same parts, seen exactly from above, top view, orthographic, bow to the left, the whole craft in frame, plain light grey background, neutral even light, no shadow. No text.",
+      "settings": {
+        "aspect_ratio": "4:3",
+        "resolution": "2k",
+        "quality": "high"
+      },
+      "references": ["skiff-front.webp"]
+    },
+    {
+      "file": "pilot-front.webp",
+      "use": "view for pilot.glb",
+      "model": "nano_banana_flash",
+      "job": "d110e251-8a2c-4496-8abb-dba797d225c6",
+      "date": "2026-12-28T20:01:46.345755Z",
+      "prompt": "Character for 3D modelling: the hooded pilot from this picture, alone, full body, seen from the front in three-quarter view, standing with legs apart and slightly bent knees, both arms stretched forward and down as if holding a horizontal steering bar at hip height, hands closed, no bar and no vehicle. Dark hood and mask with a narrow visor, heavy waxed coat with belts and pouches, a short torn cape with magenta lining falling down the back, boots. An adult smuggler, hard and lean. Plain light grey background, neutral even light, whole figure in frame. Inked comic-book game art, bold black ink lines, hard cel shading, painted grime, anime-influenced, sharp. No text, no logos.",
+      "settings": {
+        "aspect_ratio": "3:4",
+        "resolution": "2k"
+      },
+      "references": ["key-neon.webp"]
+    },
+    {
+      "file": "pilot-back.webp",
+      "use": "view for pilot.glb",
+      "model": "nano_banana_flash",
+      "job": "66953141-b3a8-4a30-81f3-6c2c563d14e0",
+      "date": "2026-12-28T20:05:22.581524Z",
+      "prompt": "The very same character as in this picture, same clothes, same pose with both arms stretched forward, seen exactly from behind: the hood, the torn cape with its dark outside hanging down the back, the belts and boots. Whole figure in frame, plain light grey background, neutral even light. No text.",
+      "settings": {
+        "aspect_ratio": "3:4",
+        "resolution": "2k"
+      },
+      "references": ["pilot-front.webp"]
+    },
+    {
+      "file": "car.webp",
+      "use": "view for car.glb",
+      "model": "gpt_image_2_6",
+      "job": "7d816876-ae17-4a22-83bd-d077f686c00b",
+      "date": "2026-12-28T20:01:40.427596Z",
+      "prompt": "A wrecked wedge-shaped futuristic city car for 3D modelling, invented design with no brand, boxy angular 1980s cyberpunk sedan with flat windows, rusted, faded coral-red paint, dents, missing wheel cover, algae stains, seen in three-quarter view from the front left and slightly above, the whole car in frame, plain light grey background, neutral even light, no shadow. Inked comic-book game art, bold black ink lines, hard cel shading, painted grime, anime-influenced, sharp. No text, no logos, no plates.",
+      "settings": {
+        "aspect_ratio": "4:3",
+        "resolution": "2k",
+        "quality": "high"
+      }
+    },
+    {
+      "file": "airship.webp",
+      "use": "view for airship.glb",
+      "model": "gpt_image_2_6",
+      "job": "8a39cd22-9182-405e-bb92-65d5a9428462",
+      "date": "2026-12-28T20:01:40.966102Z",
+      "prompt": "A menacing patrol airship drone for 3D modelling, invented design: long flat angular armoured hull like a blade, dark blue-black steel, antennas, two ducted fans at the back, a large round searchlight under the nose, thin red lights, seen in three-quarter view from the front left and slightly below, whole craft in frame, plain light grey background, neutral even light, no shadow. Inked comic-book game art, bold black ink lines, hard cel shading, painted grime, anime-influenced, sharp. No text, no logos.",
+      "settings": {
+        "aspect_ratio": "16:9",
+        "resolution": "2k",
+        "quality": "high"
+      }
+    },
+    {
+      "file": "skiff.glb",
+      "use": "skiff.glb",
+      "model": "multi_image_to_3d",
+      "job": "f3ce799d-5821-4e5f-af34-b20672cbebef",
+      "date": "2026-12-28T20:05:33.00572Z",
+      "settings": {
+        "should_texture": "true",
+        "should_remesh": "true",
+        "target_polycount": "40000",
+        "topology": "triangle"
+      },
+      "references": ["skiff-front.webp", "skiff-stern.webp", "skiff-side.webp", "skiff-top.webp"]
+    },
+    {
+      "file": "pilot.glb",
+      "use": "pilot.glb",
+      "model": "multi_image_to_3d",
+      "job": "6561c59c-9b42-4e24-95f7-34e514cbd820",
+      "date": "2026-12-28T20:05:58.588406Z",
+      "settings": {
+        "should_texture": "true",
+        "should_remesh": "true",
+        "target_polycount": "14000",
+        "topology": "triangle)"
+      },
+      "references": ["pilot-front.webp", "pilot-back.webp"]
+    },
+    {
+      "file": "car.glb",
+      "use": "car.glb",
+      "model": "meshy_v7_1_image_to_3d",
+      "job": "5dea1ae6-5b6a-413f-bdb1-af584829c9ba",
+      "date": "2026-12-28T20:05:22.912469Z",
+      "settings": {
+        "target_polycount": "9000"
+      },
+      "references": ["car.webp"]
+    },
+    {
+      "file": "airship.glb",
+      "use": "airship.glb",
+      "model": "meshy_v7_1_image_to_3d",
+      "job": "44cfdb1f-49d2-4e33-b536-32fc7328c0a8",
+      "date": "2026-12-28T20:05:22.003102Z",
+      "settings": {
+        "target_polycount": "16000"
+      },
+      "references": ["airship.webp"]
+    }
+  ]
+}

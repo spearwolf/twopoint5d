@@ -9,6 +9,7 @@ exports:
   - WaterArea
   - WaterLook
 builds: [open-world, strategy-2-5d, website-visual, demo-effects]
+demos: [drowned-district]
 guide:
   - open-world.md#water-water
   - open-world.md#a-lake-in-a-landscape
@@ -40,8 +41,10 @@ variants:
     description: "`mirror: false`: the `sky` colour lies on the water, and the scene is drawn once."
   - name: A water that changes
     description: "`setLook()` and `level` while it lies in the scene: a storm, a spill, a cellar that fills."
+    demo: drowned-district
   - name: Something floats, something wades
     description: "`height()` answers the wave under a boat, `stir()` sends rings and foam out around a wader."
+    demo: drowned-district
 handRolled:
   - pattern: '\breflector\s*\('
     says: a mirror of your own under the water

@@ -49,6 +49,8 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 - [x] 3a. Klares Wasser: Wellen, Durchsicht, Tiefe, Gischt (Phase A)
 - [x] 3b. Spiegelung (Phase B)
 - [ ] 3c. Die Demo auf `Water` (Phase C, nach 1d)
+- [x] Neue Lookbook-Demo `drowned-district`: eine geflutete Straße in drei Zeitaltern, ein `Water`, das per
+      `setLook()` und `level` von der Neonflut über das tote Wasser zur Solarlagune wechselt, und ein zweites im Bootslift
 
 ### 4. Schatten auf Hügeln: `GroundShadowMap`
 
