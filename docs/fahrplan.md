@@ -29,8 +29,8 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 - [x] **M** Freigabe: Der Boden darf Hügel haben (2026-12-28)
 - [x] 1a. `PlantingBudget#join()`: eigene Arbeit im Zeitbudget
       ([`object-squares.md`](../packages/twopoint5d/docs/proposals/object-squares.md) §7, Phase A)
-- [ ] 1b. `Terrain`: Höhen für Shader und CPU, nah und fern (Phase A)
-- [ ] 1c. `TerrainMesh`: der sichtbare Boden, auch für Klicks (Phase B, nach 1b)
+- [x] 1b. `Terrain`: Höhen für Shader und CPU, nah und fern (Phase A)
+- [x] 1c. `TerrainMesh`: der sichtbare Boden, auch für Klicks (Phase B, nach 1b)
 - [ ] 1d. Die Demo auf `Terrain` (Phase C, nach 1c)
 
 ### 2. Wind: `Wind`
@@ -99,3 +99,5 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 - [ ] `Water.ts` der Demo gibt beim `dispose()` eine unbenutzte Textur frei und nicht die Kopien, die
       `viewportTexture()` anlegt. Erledigt sich mit 3c.
 - [ ] `Grass.ts` der Demo enthält in `#belongs()` ein wirkungsloses `from * 0`. Erledigt sich mit 7c.
+- [ ] Die Schichtenliste in `packages/twopoint5d/docs/architecture.md` §2 kennt `fields/`, `scatter/`, `meshes/` und
+      `ground-shadows/` nicht.

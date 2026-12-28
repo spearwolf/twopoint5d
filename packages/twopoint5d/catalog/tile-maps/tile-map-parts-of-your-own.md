@@ -62,8 +62,8 @@ result was worked out from have changed.
 
 - The ids of a level out of a Tiled map, a noise generator or a server, laid out by the tile sprites
   of the map.
-- Something other than a sprite per cell — a mesh of its own, a chunk of terrain — that comes and
-  goes with the view.
+- Something other than a sprite per cell — a mesh of its own, a light, a sound — that comes and goes
+  with the view.
 - A view of one's own: the cells in a radius around the player, or those the fog of war has lifted.
 - A visibilitor or a layout of one's own that recomputes only when its inputs changed —
   `Dependencies`, as the built-in visibilitors do.
@@ -74,6 +74,7 @@ result was worked out from have changed.
 
 - A pattern of ids repeated without an end, tiles in view of a camera or a rectangle: the built-in
   parts of [Tile maps](tile-map.md).
+- Chunks of a land with hills: [Terrain](../open-world/terrain.md).
 
 ## Saves you from
 

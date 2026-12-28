@@ -92,9 +92,84 @@ export {tileRenderer, tileSprites};
 A land in 3D without an edge, to walk, drive or fly over. Take the steps you need: each block stands
 alone, works on a flat ground too, and meets the others through a function or a node.
 
-<!-- step: terrain -->
+**The ground.** [Terrain](https://twopoint5d.dev/atlas/open-world/terrain/) — write the land as a function,
+`(x, z) => height`: noise, a height map sampled, terraces. Everything else hangs on that one function: the
+ground that is drawn, the trees planted on it, the feet that walk over it. A flat world skips this step.
 
-<!-- step: plants -->
+```ts check
+import {PlantingBudget, Terrain, TerrainMesh} from '@spearwolf/twopoint5d';
+import {color, mix, positionWorld, smoothstep} from 'three/tsl';
+import {MeshStandardNodeMaterial, type Object3D, type PerspectiveCamera, type Scene, type WebGPURenderer} from 'three/webgpu';
+
+declare const renderer: WebGPURenderer; // after await renderer.init()
+declare const scene: Scene;
+declare const camera: PerspectiveCamera;
+declare const hero: Object3D;
+
+export const heightAt = (x: number, z: number) => 25 * Math.sin(x / 140) * Math.cos(z / 110) + 4 * Math.sin(x / 31 + z / 23);
+
+export const budget = new PlantingBudget(3); // the milliseconds a frame spends on new land and new plants
+export const terrain = new Terrain({
+  heightAt,
+  budget,
+  levels: [
+    {tileSize: 80, view: 1120, texels: 64}, // a height every 1.25 units around the hero
+    {tileSize: 320, view: 3200, texels: 20}, // one every 16 out to the haze
+  ],
+});
+
+const material = new MeshStandardNodeMaterial({roughness: 1});
+const steep = terrain.normalNode(positionWorld.xz).y.oneMinus();
+material.colorNode = mix(color('#6d7350'), color('#6b625c'), smoothstep(0.05, 0.15, steep));
+const ground = new TerrainMesh(terrain, material);
+scene.add(ground);
+
+export function frame(seconds: number) {
+  terrain.follow(hero.position.x, hero.position.z);
+  budget.update(seconds);
+  terrain.update(renderer); // from here on height() and the picture show the new land
+  hero.position.y = terrain.height(hero.position.x, hero.position.z);
+  ground.update(camera);
+}
+```
+
+- What moves asks `terrain.height()`, what is planted takes `heightAt` itself.
+- Fog that closes before `view / 2` of the coarsest level hides where the land ends.
+- What else hangs on the place, a road or moisture, is a layer: `layers: {land: {fill(x, z, height, out) {…}}}`, read
+  with `terrain.layerNode('land', positionWorld.xz)`.
+
+**What grows and stands on it.** The recipe "Standing scenery over a wide ground" below, with two changes: every
+[`Scatter`](https://twopoint5d.dev/atlas/sprites/scatter/) takes `heightAt`, and the
+[`FieldSquares`](https://twopoint5d.dev/atlas/sprites/field-squares/) take the budget of the terrain. Their maps
+follow the hero as the terrain does.
+
+```ts check
+import {FieldSquares, type ImpostorField, Map2D, Map2DTileRenderer, type PlantingBudget, RectangularVisibilityArea, Scatter} from '@spearwolf/twopoint5d';
+
+declare const heightAt: (x: number, z: number) => number;
+declare const budget: PlantingBudget;
+declare const forest: ImpostorField; // chunkSize 100, its species 'pine' added
+
+const pines = new Scatter({
+  seed: 7,
+  spacing: [5, 14],
+  species: {pine: 1},
+  heightAt,
+  // none where the ground climbs more than 0.6 a unit
+  density: {fn: (x, z, density) => (Math.hypot(heightAt(x + 1, z) - heightAt(x, z), heightAt(x, z + 1) - heightAt(x, z)) > 0.6 ? 0 : density)},
+});
+
+export const woods = new Map2D();
+woods.tileWidth = woods.tileHeight = forest.chunkSize;
+woods.visibilitor = new RectangularVisibilityArea(900, 900);
+woods.addTileRenderer(new Map2DTileRenderer(new FieldSquares(forest, {scatter: pines}, {budget})));
+
+export function follow(x: number, z: number) {
+  woods.centerX = x;
+  woods.centerY = z;
+  woods.update(); // before budget.update()
+}
+```
 
 <!-- step: object-squares -->
 

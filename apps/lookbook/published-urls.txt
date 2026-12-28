@@ -28,6 +28,7 @@
 /atlas/masks-and-post-process/post-processing/
 /atlas/masks-and-post-process/stage-masks/
 /atlas/masks-and-post-process/stage-post-process/
+/atlas/open-world/terrain/
 /atlas/sprite-features/anchor/
 /atlas/sprite-features/animated-frames/
 /atlas/sprite-features/atlas-frame/

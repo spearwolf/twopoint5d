@@ -23,6 +23,8 @@ guide:
   - sprites.md#the-options-of-a-scatter-and-what-is-refused
   - sprites.md#what-a-scatter-does-not-do
 combinesWith:
+  - id: terrain
+    why: "One height function for both: a `Scatter` takes it as `heightAt`, so its trees stand on the hills the `Terrain` draws, wherever they are asked for."
   - id: field-squares
     why: "`{scatter}` as the places of a `FieldSquares`: each square a `Map2D` hands in is worked as a `squareJob()` row by row under the frame's budget and planted once whole, the forest growing around the camera without an end."
   - id: sprite-field

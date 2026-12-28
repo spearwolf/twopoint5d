@@ -21,6 +21,8 @@ guide:
   - sprites.md#growing-in-and-replanting
   - sprites.md#the-options-of-the-squares-and-what-is-refused
 combinesWith:
+  - id: terrain
+    why: "A `Terrain` and the `FieldSquares` of a scene share one `PlantingBudget`: the land and what grows on it are worked out around the same viewer, within the same few milliseconds of a frame."
   - id: scatter
     why: "`{scatter}` in place of a function of places: each square's `squareJob()` is worked grid row by grid row under the budget and planted once whole, `species` keeping the places of the species named, so a dense forest spreads over frames."
   - id: sprite-field

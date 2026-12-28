@@ -61,8 +61,9 @@ export const PlantingBudgetInternals: {
 
 /**
  * The milliseconds of a frame that everything shares which is worked out bit by bit around a moving
- * camera: the `FieldSquares` handed this budget and work of your own that {@link join}s it. Call {@link update} once per frame, after `map.update()` and before the fields'
- * `update()`. It holds no resource and has no `dispose()`.
+ * camera: the `FieldSquares` and the `Terrain` handed this budget, and work of your own that
+ * {@link join}s it. Call {@link update} once per frame, after `map.update()` and `terrain.follow()` and
+ * before the fields' `update()` and the terrain's. It holds no resource and has no `dispose()`.
  */
 export class PlantingBudget {
   #ms: number;

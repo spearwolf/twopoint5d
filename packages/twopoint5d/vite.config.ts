@@ -88,6 +88,7 @@ export default defineConfig({
         'src/sprites/**': {statements: 100, branches: 100, functions: 100, lines: 100},
         'src/stage/**': {statements: 94, branches: 88, functions: 95, lines: 95},
         'src/stage-art/**': {statements: 93, branches: 90, functions: 96, lines: 94},
+        'src/terrain/**': {statements: 96, branches: 95, functions: 96, lines: 96},
         'src/text/**': {statements: 98, branches: 98, functions: 98, lines: 98},
         'src/texture/**': {statements: 92, branches: 85, functions: 93, lines: 94},
         'src/utils/**': {statements: 88, branches: 89, functions: 83, lines: 87},

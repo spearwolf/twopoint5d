@@ -95,6 +95,7 @@ costs no pass over the tiles.
 - Units, pickups and props that stand on the map: sprites of their own
   ([FeatureSprites](../sprites/feature-sprites.md)), found in view by [a spatial hash
   grid](spatial-hash-grid.md).
+- A ground with hills: [Terrain](../open-world/terrain.md).
 - A backdrop painted as one picture: [Stage art](../stage-art/stage-art.md).
 
 ## Saves you from
