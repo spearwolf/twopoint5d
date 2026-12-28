@@ -272,6 +272,23 @@ describe('Terrain', () => {
       terrain.dispose();
     });
 
+    test('a renderer that throws leaves the tiles waiting for the next update()', () => {
+      const terrain = new Terrain({heightAt: hills, levels: TWO_LEVELS});
+      terrain.follow(0, 0);
+      terrain.budget.update(0);
+      const broken = {
+        copyTextureToTexture: () => {
+          throw new Error('not initialized');
+        },
+      };
+      expect(() => terrain.update(broken)).toThrow('not initialized');
+      expect(terrain.settled).toBe(false);
+      terrain.update(renderer);
+      expect(terrain.settled).toBe(true);
+      expect(terrain.height(3, 3)).toBeCloseTo(hills(3, 3), 5);
+      terrain.dispose();
+    });
+
     test('a tile left behind before its turn, in work or waiting is never uploaded', () => {
       const heightAt = vi.fn(() => {
         clock += 1;

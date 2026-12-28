@@ -60,11 +60,11 @@ describe('Terrain on the hot path', () => {
     const terrain = makeTerrain();
     const ground = new TerrainMesh(terrain, new MeshStandardNodeMaterial());
     const camera = new PerspectiveCamera();
-    camera.position.set(4, 10, 4);
+    camera.position.set(4.3, 10.7, 4.1);
     expectNothing(
       await measureSettledBytes(() => {
         for (let i = 0; i < CALLS; i++) {
-          terrain.follow(4, 4);
+          terrain.follow(4.3, 4.6);
           terrain.budget.update(0);
           terrain.update(renderer);
           ground.update(camera);

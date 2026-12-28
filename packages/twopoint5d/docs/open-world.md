@@ -96,7 +96,7 @@ renderer.setAnimationLoop((now) => {
 - **The order counts**: `follow()`, `budget.update()`, `terrain.update()`, then whatever reads the ground, then
   `ground.update()` and the draw. `height()` and the picture change in `terrain.update()`, both at once.
 - **The function is pure.** The same place answers the same height every time, so land left behind is let go
-  and comes back as it was. It is asked about a thousand times a millisecond: keep it to arithmetic.
+  and comes back as it was. It is asked a million times for the first view: keep it to arithmetic.
 - **The ground stands at the origin.** `heightAt` is asked in the coordinates of the world; leave the
   `TerrainMesh` unmoved and unturned.
 - **The land arrives.** In the first second it grows out of nothing, near first. A page that would rather show
@@ -314,7 +314,8 @@ export function groundUnderPointer(): Vector3 | undefined {
 
 - **`heightAt` for what is planted, `terrain.height()` for what moves.** The first answers everywhere and always
   the same, the second answers the ground that is drawn, a triangle between three samples. The two differ by what
-  a cell rounds off: sink a tree in by a few centimetres.
+  a cell rounds off: sink a tree in by a few centimetres. Beyond `fineWithin` the mesh leaves samples out, and
+  what stands there may hover or sink a little more, too far off to tell.
 - **Water** takes the ground as a node, `(xz) => terrain.heightNode(xz)`. `terrain.onTile` tells which tiles lie
   low enough to be flooded: it is called with a `Box3` around the ground of each tile as it arrives, and with the
   same box as it goes.

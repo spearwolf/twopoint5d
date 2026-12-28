@@ -255,13 +255,14 @@ export class Terrain {
     }
     if (this.#disposed) return;
     const waiting = this.#waiting;
-    for (let i = 0; i < waiting.length; i++) {
-      const tile = waiting[i]!;
+    while (waiting.length > 0) {
+      const tile = waiting[0]!;
+      // a renderer that throws leaves the tile waiting for the next call
       tile.level.take(renderer, tile);
+      waiting.shift();
       this.#serial++;
       this.#tell(tile, true);
     }
-    waiting.length = 0;
     for (let i = 0; i < this.#levels.length; i++) this.#levels[i]!.flush();
     this.#throwErrors('update()');
   }
