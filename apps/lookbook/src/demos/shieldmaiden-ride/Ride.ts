@@ -1,4 +1,4 @@
-import type {Terrain} from '@spearwolf/twopoint5d';
+import type {GroundPress, Terrain} from '@spearwolf/twopoint5d';
 import type {GLTF} from 'three/addons/loaders/GLTFLoader.js';
 import {type Bone, Group, type Material, MathUtils, type Object3D, Quaternion, Vector3} from 'three/webgpu';
 import type {Atmosphere} from './atmosphere';
@@ -8,7 +8,7 @@ import {speedOfDraw} from './flight';
 import {type Gaits, type GaitMix, gaitsAt, type Hoof, HOOVES, landingsBetween} from './gait';
 import {WATER_LEVEL} from './landscape';
 import {type SpringBall, SpringBones, type SpringSettings} from './SpringBones';
-import type {Trail} from './Trail';
+import type {Tracks} from './tracks';
 
 /** half the way between the hooves in front and behind, in metres */
 const HALF_STEP = 0.62;
@@ -65,7 +65,10 @@ export class Ride {
   readonly #tilt = new Group();
   readonly #land: Terrain;
   readonly #air: Atmosphere;
-  readonly #trail: Trail;
+  readonly #tracks: Tracks;
+  /** the legs in the grass at this moment, and the breast that parts it */
+  readonly #legs: Record<Hoof, GroundPress>;
+  readonly #breast: GroundPress;
   readonly #obstacles: Obstacles;
   readonly #gaits: Gaits;
   readonly #horse: ClipBlend;
@@ -95,11 +98,16 @@ export class Ride {
 
   constructor(
     {unicorn, maiden, gaits}: {unicorn: GLTF; maiden: GLTF | undefined; gaits: Gaits},
-    {land, air, trail, obstacles}: {land: Terrain; air: Atmosphere; trail: Trail; obstacles: Obstacles},
+    {land, air, tracks, obstacles}: {land: Terrain; air: Atmosphere; tracks: Tracks; obstacles: Obstacles},
   ) {
     this.#land = land;
     this.#air = air;
-    this.#trail = trail;
+    this.#tracks = tracks;
+    this.#legs = Object.fromEntries(HOOVES.map((hoof) => [hoof, tracks.press({radius: 0.2, crush: 0})])) as Record<
+      Hoof,
+      GroundPress
+    >;
+    this.#breast = tracks.press({radius: 0.42, crush: 0.25});
     this.#obstacles = obstacles;
     this.#gaits = gaits;
     this.mix = gaitsAt(0, gaits);
@@ -302,48 +310,22 @@ export class Ride {
         const bone = this.#hooves[hoof];
         if (bone === undefined) continue;
         bone.getWorldPosition(at);
-        this.#trail.leave({x: at.x, z: at.z, yaw: this.yaw, radius: 0.17, push: 0.4, crush: 1, soil: 1, life: 70});
-        // the grass between the prints stays bent for a while: the way she came
-        this.#trail.leave({
-          x: at.x,
-          z: at.z,
-          yaw: this.yaw,
-          radius: 0.52,
-          push: 0.34,
-          crush: 0.5 + 0.25 * hard,
-          soil: 0,
-          life: 40,
-        });
+        const print = {x: at.x, z: at.z, yaw: this.yaw};
+        this.#tracks.leave('hoof', print);
+        this.#tracks.leave('wake', {...print, strength: 0.7 + 0.3 * hard});
         this.onLanding?.(at, hard);
       }
     }
-    // what stands in the grass right now: the legs and the breast that parts it
-    HOOVES.forEach((hoof, slot) => {
+    for (const hoof of HOOVES) {
       const bone = this.#hooves[hoof];
-      if (bone === undefined) return;
+      if (bone === undefined) continue;
       bone.getWorldPosition(at);
       const low = 1 - MathUtils.smoothstep(at.y - this.#land.height(at.x, at.z), 0.1, 0.6);
-      this.#trail.press(slot, {
-        x: at.x,
-        z: at.z,
-        yaw: this.yaw,
-        radius: 0.2,
-        push: 0.75 * low,
-        crush: 0.6 * low,
-        soil: 0,
-        life: 1e6,
-      });
-    });
-    this.#trail.press(4, {
-      x: this.position.x + Math.sin(this.yaw) * 0.3,
-      z: this.position.z + Math.cos(this.yaw) * 0.3,
-      yaw: this.yaw,
-      radius: 0.42,
-      push: 0.35 + 0.3 * hard,
-      crush: 0.25,
-      soil: 0,
-      life: 1e6,
-    });
+      Object.assign(this.#legs[hoof], {x: at.x, z: at.z, push: 0.75 * low, crush: 0.6 * low});
+    }
+    this.#breast.x = this.position.x + Math.sin(this.yaw) * 0.3;
+    this.#breast.z = this.position.z + Math.cos(this.yaw) * 0.3;
+    this.#breast.push = 0.35 + 0.3 * hard;
   }
 
   /** Turns the upper body of the rider towards where the bow aims, an even share in every bone of the spine. */

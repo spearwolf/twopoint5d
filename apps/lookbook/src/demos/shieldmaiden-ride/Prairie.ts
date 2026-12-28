@@ -32,7 +32,7 @@ import {Obstacles} from './Obstacles';
 import {Ride} from './Ride';
 import {RideCamera} from './RideCamera';
 import {Sky} from './Sky';
-import {Trail} from './Trail';
+import {createTracks, type Tracks} from './tracks';
 import {UNDER_WATER} from './Water';
 import {Woods} from './Woods';
 
@@ -65,7 +65,7 @@ export class Prairie {
   readonly #scene: Scene;
   readonly #sky: Sky;
   readonly #ground: Ground;
-  readonly #trail: Trail;
+  readonly #tracks: Tracks;
   readonly #woods: Woods;
   readonly #clouds: Clouds;
   readonly #motes: Motes;
@@ -161,22 +161,22 @@ export class Prairie {
     this.#shadow = shadow;
     this.#woods = woods;
     this.#budget = budget;
-    this.#trail = keep(new Trail(air));
+    this.#tracks = keep(createTracks());
     this.#sky = keep(new Sky(air));
-    this.#ground = keep(new Ground(air, this.#trail));
-    this.grass = keep(new Grass(air, this.#trail));
+    this.#ground = keep(new Ground(air, this.#tracks));
+    this.grass = keep(new Grass(air, this.#tracks));
     this.#clouds = keep(new Clouds(assets.clouds.atlas, assets.clouds.texture));
-    this.#meadow = keep(new Meadow(air, this.#trail, assets.flowers.atlas, assets.flowers.texture, budget));
+    this.#meadow = keep(new Meadow(air, this.#tracks, assets.flowers.atlas, assets.flowers.texture, budget));
     this.#motes = keep(new Motes(air));
 
     this.#finds = keep(new Finds(assets.props.scene, air, obstacles, budget));
 
     const arrow = assets.maiden.scene.getObjectByName('arrow');
     if (arrow === undefined) throw new Error('maiden.glb has no node named arrow');
-    this.ride = keep(new Ride(assets, {land, air, trail: this.#trail, obstacles}));
+    this.ride = keep(new Ride(assets, {land, air, tracks: this.#tracks, obstacles}));
     this.ride.place(START.x, START.z, Math.PI);
     shadow.add(this.ride.root);
-    this.#herd = keep(new Herd(assets.unicorn, assets.gaits, {scene, land, air, trail: this.#trail, obstacles}));
+    this.#herd = keep(new Herd(assets.unicorn, assets.gaits, {scene, land, air, tracks: this.#tracks, obstacles}));
 
     this.#arrows = keep(new Arrows(land, air, loose(arrow), this.#finds.discs));
     scene.add(
@@ -213,7 +213,7 @@ export class Prairie {
         return;
       }
       this.#motes.burst(disc === undefined ? 'turf' : 'sparks', place);
-      this.#trail.leave({x: place.x, z: place.z, yaw: 0, radius: 0.4, push: 0.6, crush: 0.25, soil: 0, life: 9});
+      this.#tracks.leave('strike', {x: place.x, z: place.z});
       if (disc !== undefined) this.onHit?.(ring);
     };
   }
@@ -263,7 +263,8 @@ export class Prairie {
     this.grass.update(camera);
     this.#meadow.field.update();
     this.#woods.update(camera, renderer);
-    this.#trail.render(renderer, position.x, position.z);
+    this.#tracks.follow(position.x, position.z);
+    this.#tracks.update(delta, renderer);
     this.#shadow.render(renderer, this.#scene, this.ride.heart(heart).setY(position.y + 1.4));
   }
 

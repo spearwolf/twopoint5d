@@ -1,6 +1,7 @@
 import {
   AtlasFrame,
   AxisBillboardPlacement,
+  bendByTracks,
   bendByWind,
   ColorOrder,
   defineFeature,
@@ -18,12 +19,12 @@ import {
   type TextureAtlas,
   TextureColor,
 } from '@spearwolf/twopoint5d';
-import {clamp, distance, cameraPosition, float, positionWorld, smoothstep, vec3, vec4} from 'three/tsl';
+import {distance, cameraPosition, float, positionWorld, smoothstep, vec3, vec4} from 'three/tsl';
 import type {Texture, Vector3} from 'three/webgpu';
 import {atlasFrame} from '../utils/atlasFrame';
 import type {Atmosphere, N} from './atmosphere';
 import {type Flower, FLOWER_SQUARE, FLOWERS, flowersOf} from './places';
-import type {Trail} from './Trail';
+import type {Tracks} from './tracks';
 
 /** the height of each flower in metres at scale 1; they stand out of the grass, or nobody saw them */
 const HEIGHTS: Readonly<Record<Flower, number>> = {
@@ -41,7 +42,7 @@ const FLOWER_VIEW = 460;
 
 /**
  * The flowers between the grass: painted billboards on their foot. They bend in the same gusts and lean out of the
- * way of the same hooves as the blades, through a mesh stage of their own that reads the same nodes.
+ * way of the same hooves as the blades.
  */
 export class Meadow {
   readonly field;
@@ -49,27 +50,18 @@ export class Meadow {
   readonly #squares;
   readonly #tiles;
 
-  constructor(air: Atmosphere, trail: Trail, atlas: TextureAtlas, texture: Texture, budget: PlantingBudget) {
-    const Tread = defineFeature({
-      name: 'meadowTread',
+  constructor(air: Atmosphere, tracks: Tracks, atlas: TextureAtlas, texture: Texture, budget: PlantingBudget) {
+    const Rim = defineFeature({
+      name: 'meadowRim',
       requires: ['instancePosition'],
       mesh: {
         order: MeshOrder.Offset,
         transform: (position: N, {attribute}: N) => {
           const foot: N = attribute('instancePosition');
-          const rise = position.y.sub(foot.y).max(0);
-          const tread: N = trail.at(foot.xz);
-          const push = tread.xy.mul(0.9);
-          // the farther up, the farther out, and lower by what the bend takes
-          const bent = push.mul(rise).mul(rise.mul(0.75).add(0.35));
-          const drop = bent
-            .length()
-            .mul(0.32)
-            .add(rise.mul(clamp(tread.z, 0, 1)).mul(0.6));
           // beyond the reach of the eye a flower sinks into the grass and is never seen to pop
           const away = distance(cameraPosition, foot);
-          const gone = rise.mul(smoothstep(120, 190, away).add(smoothstep(2.2, 0.8, away)));
-          return position.add(vec3(bent.x, drop.negate().sub(gone), bent.y));
+          const gone = smoothstep(120, 190, away).add(smoothstep(2.2, 0.8, away));
+          return position.sub(vec3(0, position.y.sub(foot.y).max(0).mul(gone), 0));
         },
       },
     } as never);
@@ -93,7 +85,8 @@ export class Meadow {
         QuadSize,
         AtlasFrame,
         TextureColor,
-        Tread,
+        Rim,
+        bendByTracks(tracks),
         bendByWind(air.wind, {weight: 'height', bend: [0.1, 0.95]}),
         Light,
       ],

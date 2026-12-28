@@ -34,7 +34,7 @@ import {GRASS_REACH} from './Grass';
 import {NEAR_VIEW} from './land';
 import {PATH_EDGE, WATER_LEVEL} from './landscape';
 import {fbm, smoothstep as step01} from './noise';
-import type {Trail} from './Trail';
+import type {Tracks} from './tracks';
 import {causticsAt, UNDER_WATER, Water} from './Water';
 import {TREE_VIEW} from './Woods';
 
@@ -94,10 +94,10 @@ export class Ground extends Group {
   /** the tiles of the land with a lake in them */
   readonly #wet = new Set<Box3>();
 
-  constructor(air: Atmosphere, trail: Trail) {
+  constructor(air: Atmosphere, tracks: Tracks) {
     super();
     this.#air = air;
-    this.#land = new TerrainMesh(air.land, groundMaterial(air, trail));
+    this.#land = new TerrainMesh(air.land, groundMaterial(air, tracks));
     this.#land.renderOrder = UNDER_WATER;
     air.land.onTile = (box, arrived) => {
       if (arrived && box.min.y < WATER_LEVEL) this.#wet.add(box);
@@ -140,14 +140,14 @@ export class Ground extends Group {
 }
 
 /** The land in one material: near by it lies dark under the blades, farther out it is the grass, the paths and the woods itself. */
-function groundMaterial(air: Atmosphere, trail: Trail): MeshBasicNodeMaterial {
+function groundMaterial(air: Atmosphere, tracks: Tracks): MeshBasicNodeMaterial {
   const material = new MeshBasicNodeMaterial({fog: false});
   material.colorNode = Fn(() => {
     const at: N = positionWorld;
     const xz: N = at.xz;
     const height: N = air.land.heightNode(xz).toVar();
     const soil: N = air.land.layerNode('soil', xz).toVar();
-    const tread: N = trail.at(xz).toVar();
+    const hoofed: N = tracks.at(xz).w;
     const away: N = distance(cameraPosition, at).toVar();
     const grain: N = air.noiseAt(xz.div(7)).toVar();
     const strokes: N = air.noiseAt(xz.div(23)).a;
@@ -182,7 +182,7 @@ function groundMaterial(air: Atmosphere, trail: Trail): MeshBasicNodeMaterial {
     ).toVar();
     const base: N = mix(green, packed, path).toVar();
     // the prints of the hooves: soil laid bare, its rim in the light
-    const print = smoothstep(0.12, 0.6, tread.w);
+    const print = smoothstep(0.12, 0.6, hoofed);
     base.assign(mix(base, mix(color(PALETTE.soil), packed.mul(0.62), path), print.mul(0.85)));
 
     // the bed of the lakes: pale sand in ripples with dark weed on it, and the strip the water has just left

@@ -67,7 +67,9 @@
         "lightPatchesAt",
         "windAt",
         "Wind",
-        "bendByWind"
+        "bendByWind",
+        "GroundTracks",
+        "bendByTracks"
       ]
     },
     {

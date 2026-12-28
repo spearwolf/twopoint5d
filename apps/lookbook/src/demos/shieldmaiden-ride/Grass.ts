@@ -41,7 +41,7 @@ import {
 } from 'three/webgpu';
 import {type Atmosphere, type N, PALETTE} from './atmosphere';
 import {PATH_EDGE, WATER_LEVEL} from './landscape';
-import type {Trail} from './Trail';
+import type {Tracks} from './tracks';
 import {SeededRandom} from '../utils/seededRandom';
 
 /** One ring of grass: patches of one size and one blade, from `from` to `to` metres around the camera. */
@@ -136,12 +136,12 @@ export class Grass extends Group {
   /** the blades handed to the GPU for this frame */
   bladeCount = 0;
 
-  constructor(atmosphere: Atmosphere, trail: Trail) {
+  constructor(atmosphere: Atmosphere, tracks: Tracks) {
     super();
     this.#land = atmosphere.land;
     RINGS.forEach((ring, i) => {
       const base = i === 0 ? 1 : ring.blades / (DENSITY * ring.patch * ring.patch);
-      const material = grassMaterial(atmosphere, trail, ring, base);
+      const material = grassMaterial(atmosphere, tracks, ring, base);
       this.#materials.push(material);
       this.#patches.push({ring, base, geometry: patchGeometry(ring, 4711 + i), pool: []});
     });
@@ -215,7 +215,7 @@ export class Grass extends Group {
   }
 }
 
-function grassMaterial(air: Atmosphere, trail: Trail, ring: Ring, base: number): MeshBasicNodeMaterial {
+function grassMaterial(air: Atmosphere, tracks: Tracks, ring: Ring, base: number): MeshBasicNodeMaterial {
   const material = new MeshBasicNodeMaterial({side: DoubleSide, fog: false});
 
   const place: N = attribute('bladePlace', 'vec4');
@@ -240,7 +240,7 @@ function grassMaterial(air: Atmosphere, trail: Trail, ring: Ring, base: number):
     const height: N = air.land.heightNode(root).toVar();
     const soil: N = air.land.layerNode('soil', root).toVar();
     const growth: N = air.land.layerNode('growth', root).toVar();
-    const tread: N = trail.at(root).toVar();
+    const tread: N = tracks.at(root).toVar();
     const ground: N = vec3(root.x, height, root.y).toVar();
     const away: N = distance(cameraPosition, ground).toVar();
 

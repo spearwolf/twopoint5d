@@ -1,10 +1,9 @@
 # Proposal: ground tracks — prints in the soil and grass that gives way
 
-Status: **phases A and B implemented** — see [`docs/open-world.md`](../open-world.md), "Tracks in the ground:
-`GroundTracks`"; `src/ground-tracks/` and `packages/twopoint5d-testing/test/ground-tracks.test.js`. Phase C, the
-demo, is open. The working model is `Trail.ts` of the lookbook demo `shieldmaiden-ride`, which this proposal
-generalizes. Deviations of the build from the first draft of this spec, which the sections below now state as
-built:
+Status: **implemented** — see [`docs/open-world.md`](../open-world.md), "Tracks in the ground:
+`GroundTracks`"; `src/ground-tracks/` and `packages/twopoint5d-testing/test/ground-tracks.test.js`. The
+lookbook demo `shieldmaiden-ride`, whose hand-built map was the working model, stands on it (`tracks.ts`). Deviations of
+the build from the first draft of this spec, which the sections below now state as built:
 
 - **`soil` is `depth`.** The fourth channel is how deep a print goes, into snow, ash and wet sand as into soil, or
   how dark the rubber on asphalt is.
@@ -41,7 +40,7 @@ The measures of the goal:
 - a `SpriteField` of grass gives way to a walker with one feature in its kind and three calls a frame;
 - 5000 prints cost one draw call per kind of print, and nothing is read back from the GPU;
 - a frame in which nobody moves and nothing fades draws nothing;
-- `shieldmaiden-ride` drops `Trail.ts` and looks as it does today.
+- `shieldmaiden-ride` stands on it and looks as it did with a map of its own.
 
 It works on world x and z alone: on the plane y = 0 as on the hills of [`terrain.md`](terrain.md), which it
 does not need.
@@ -71,15 +70,15 @@ shader from its time of birth, so a print is written once and never touched agai
 ### 2.3 Kinds of prints
 
 What the prints of one sort share is their **kind**, named when the tracks are built: a shape, a life and a
-capacity. The demo gives each print its own life in one ring of 1600, so a herd's short prints push out the long
-ones of the rider. With a ring per kind that cannot happen, and since all prints of a ring live equally long,
+capacity. In one ring for all of them, each print with a life of its own, a herd's short prints would push out the
+long ones of the rider. With a ring per kind that cannot happen, and since all prints of a ring live equally long,
 the oldest is always the one that ends first. When the ring is full, that one makes room.
 
 ### 2.4 Prints that overlap
 
 Push and crush add up: two pushes from opposite sides cancel, and grass trodden twice lies flatter. The reader
 gets them bounded, the push to a length of 1 and the crush to 1. Depth takes the larger value, so two hoof prints
-over each other stay two prints; the demo adds them, and a trodden spot runs together into a blot.
+over each other stay two prints; added up, a trodden spot would run together into a blot.
 
 ### 2.5 Prints that join
 
@@ -124,7 +123,7 @@ tracks.freePress(leg);
 - **`leave(kind, {x, z, yaw, length, scale, strength, mirrored})`**: `length` for the way since the last print (§2.5),
   `scale` for the size, `strength` for all three effects, `mirrored` for the left foot of a pair. All but `x` and `z` are optional.
 - **`press({x, z, radius, push, crush})`** answers a handle with the same five values, to be written at any time, and
-  `alive`. The demo hands out slots 0 to 23 by hand between rider and herd. A leg in the air
+  `alive`. A leg in the air
   writes `push` and `crush` 0. A press leaves no depth and is a disc.
 - **`shape`**: a function `(p) => node` in TSL, `p` from −1 to 1 across the print and ahead along its yaw,
   that answers the depth from 0 to 1. Without it, a soft disc. A function may read a texture, so a
@@ -141,7 +140,7 @@ tracks.freePress(leg);
 
 - **Drawing.** One `InstancedVertexObjectGeometry` per kind and one for the presses, in a scene of the tracks'
   own. The pool brings the slots, the growth of the presses and the narrow uploads: a print is a static object
-  whose slot alone goes up (`touchVO()`), where the demo sends all 1600 again with each write.
+  whose slot alone goes up (`touchVO()`).
 - **Not `FeatureSprites`.** It would save little more than the pool does and cannot write the map: three's
   `NodeMaterial` clamps the colour it puts out at 0, and a push to the west is negative. The material here is a
   `NodeMaterial` with a `fragmentNode`, which is written as it stands.
@@ -196,7 +195,7 @@ Chosen: quads drawn anew, a ring per kind (§2.2, §2.3).
 | --- | --- | --- |
 | **A** — `GroundTracks` | the map, kinds, presses, `at()`; guide section, catalog entry, specs, browser tests | the measures of §1 on draws and uploads hold |
 | **B** — `bendByTracks()` | the feature on sprites and models; the guide's recipe of a walker through a meadow | a still shows a lane through grass that sways beside it |
-| **C** — the demo | `shieldmaiden-ride` onto it: `Trail.ts` goes, `Meadow.ts` and `Grass.ts` read `at()`; the agent package | the preview looks as before |
+| **C** — the demo, built | `shieldmaiden-ride` onto it: blades and ground read `at()`, the flowers take `bendByTracks()`; the agent package | the preview looks as before |
 
 Neither phase waits for `terrain.md`.
 
