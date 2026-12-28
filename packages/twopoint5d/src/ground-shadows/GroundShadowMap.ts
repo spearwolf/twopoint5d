@@ -8,6 +8,7 @@ import {
   MeshBasicNodeMaterial,
   type Node,
   Scene,
+  Sphere,
   Vector2,
   Vector3,
   type WebGPURenderer,
@@ -35,6 +36,15 @@ const MAX_MAP_SIZE = 8192;
 
 /** A pending map is drawn once this many milliseconds have passed since its last draw. */
 const PENDING_DELAY = 250;
+
+/**
+ * How much farther than three.js assumes a mesh laid flat reaches out of its middle, at most: three.js scales a bounding
+ * sphere by the longest axis of the matrix, and the flatten stretches between the axes.
+ */
+const FLAT_REACH = Math.sqrt(3);
+
+/** A mesh in the scene of the map, with a sphere of its own for three.js to cull it by. */
+type Proxy = Mesh & {boundingSphere: Sphere};
 
 /** The calls `update()` makes on its renderer. */
 const RENDERER_CALLS = [
@@ -140,10 +150,10 @@ export class GroundShadowMap {
   /** Lays a point onto the plane y = 0 along the sun. */
   readonly #flatten = new Matrix4();
   readonly #proxyMaterial = new MeshBasicNodeMaterial({color: 0xffffff, side: DoubleSide, ...BLEND_BY_MAX});
-  readonly #proxyOf = new Map<Mesh, Mesh>();
+  readonly #proxyOf = new Map<Mesh, Proxy>();
   // dense, side by side: update() walks arrays, not the map
   readonly #meshes: Mesh[] = [];
-  readonly #proxies: Mesh[] = [];
+  readonly #proxies: Proxy[] = [];
   readonly #mirrorOf = new Map<ImpostorField<never, object>, FieldMirror>();
   readonly #mirrors: FieldMirror[] = [];
   readonly #host: FieldMirrorHost;
@@ -253,7 +263,9 @@ export class GroundShadowMap {
 
   /**
    * Casts the shadow of `mesh` into every map from the next `update()` on, flattened onto the ground
-   * along the sun at the mesh's world matrix, whatever its `visible`. Adding a mesh added does nothing.
+   * along the sun at the mesh's world matrix, whatever its `visible`. Adding a mesh added does nothing. A map
+   * leaves out what lies beyond it, by the `boundingSphere` of the geometry; a mesh with `frustumCulled` off is
+   * drawn into every map.
    *
    * @param mesh stays the caller's, with its geometry and material
    * @throws a `TypeError` for what is no three.js `Mesh` and for an `InstancedMesh`, a `BatchedMesh` and
@@ -279,10 +291,8 @@ export class GroundShadowMap {
       );
     }
     if (this.#proxyOf.has(mesh)) return;
-    const proxy = new Mesh(mesh.geometry, this.#proxyMaterial);
+    const proxy = Object.assign(new Mesh(mesh.geometry, this.#proxyMaterial), {boundingSphere: new Sphere()});
     proxy.matrixAutoUpdate = false;
-    // the flatten stretches the bounding sphere beyond what culling assumes
-    proxy.frustumCulled = false;
     proxy.visible = this.#sunUp();
     // the near camera sees layer 1, the middle and the far camera layer 2
     proxy.layers.set(NEAR_LAYER);
@@ -522,6 +532,7 @@ export class GroundShadowMap {
     if (!drawing) return;
     const mirrors = this.#mirrors;
     for (let i = 0; i < mirrors.length; i++) mirrors[i]!.updateSprites();
+    this.#boundProxies();
     const target = renderer.getRenderTarget();
     renderer.getClearColor(this.#clearColor);
     const clearAlpha = renderer.getClearAlpha();
@@ -543,6 +554,19 @@ export class GroundShadowMap {
       // three throws before its init() is through, and a page that goes on would draw its scene into a map
       renderer.setRenderTarget(target);
       renderer.setClearColor(this.#clearColor, clearAlpha);
+    }
+  }
+
+  /** Has every map draw only the meshes whose shadow can reach it. A mesh its owner does not have culled is always drawn. */
+  #boundProxies(): void {
+    const meshes = this.#meshes;
+    for (let i = 0; i < meshes.length; i++) {
+      const {geometry, frustumCulled} = meshes[i]!;
+      const proxy = this.#proxies[i]!;
+      proxy.frustumCulled = frustumCulled;
+      if (!frustumCulled) continue;
+      if (geometry.boundingSphere === null) geometry.computeBoundingSphere();
+      proxy.boundingSphere.copy(geometry.boundingSphere!).radius *= FLAT_REACH;
     }
   }
 

@@ -4,19 +4,22 @@ import {
   BoxGeometry,
   SphereGeometry,
   Color,
+  Frustum,
   Group,
   InstancedMesh,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   type Node,
   PerspectiveCamera,
   RenderTarget,
   SkinnedMesh,
+  type Sphere,
   Vector2,
   Vector3,
 } from 'three/webgpu';
 import {describe, expect, it, vi} from 'vitest';
-import {recordingRenderer} from '../testing/recordingRenderer.js';
+import {type RecordedDraw, recordingRenderer} from '../testing/recordingRenderer.js';
 import {graphSignature, nodesOf, textureNodesOf} from '../testing/spriteGraph.js';
 import {GroundShadowMap, type GroundShadowMapOptions} from './GroundShadowMap.js';
 
@@ -417,6 +420,53 @@ describe('GroundShadowMap', () => {
     renderer.reset();
     map.update(camera, renderer);
     expect(renderer.halvesDrawn()).toEqual([]);
+  });
+
+  describe('a mesh beyond a map is left out of it', () => {
+    const inside = (map: RecordedDraw, proxy: Mesh): boolean => {
+      map.camera.updateMatrixWorld();
+      const view = new Matrix4().multiplyMatrices(map.camera.projectionMatrix, map.camera.matrixWorldInverse);
+      proxy.updateMatrixWorld();
+      return new Frustum().setFromProjectionMatrix(view, map.camera.coordinateSystem).intersectsObject(proxy);
+    };
+
+    it('drawn where its shadow reaches, near, middle and far', () => {
+      const {map, camera, renderer} = drawn();
+      const caster = box();
+      caster.position.set(100, 0, 0); // beyond the middle map of 64, within the far one of 512
+      map.addMesh(caster);
+      map.update(camera, renderer);
+      const [far, middle, near] = renderer.draws;
+      const proxy = far!.scene.children[0] as Mesh;
+      expect([far!, middle!, near!].map((draw) => inside(draw, proxy))).toEqual([true, false, false]);
+
+      caster.frustumCulled = false;
+      caster.position.x = 101;
+      renderer.reset();
+      map.update(camera, renderer);
+      expect(proxy.frustumCulled).toBe(false);
+    });
+
+    it('its sphere holds every corner of the shadow, however the mesh is turned and scaled and however low the sun', () => {
+      const {map, camera, renderer} = drawn();
+      const caster = new Mesh(new BoxGeometry(1, 9, 3).translate(0.5, 4.5, 0), new MeshBasicMaterial());
+      map.addMesh(caster);
+      const corners = caster.geometry.getAttribute('position');
+      for (let i = 0; i < 60; i++) {
+        caster.rotation.set(i * 0.7, i * 1.3, i * 2.1);
+        caster.scale.set(1 + (i % 3), 1 + (i % 4) * 0.5, 0.4);
+        map.setSun(new Vector3(Math.cos(i), 0.08 + (i % 5) * 0.4, Math.sin(i)));
+        renderer.reset();
+        map.update(camera, renderer);
+        const proxy = renderer.draws[0]!.scene.children[0] as Mesh & {boundingSphere: Sphere};
+        proxy.updateMatrixWorld();
+        const sphere = proxy.boundingSphere.clone().applyMatrix4(proxy.matrixWorld);
+        for (let k = 0; k < corners.count; k++) {
+          const corner = new Vector3().fromBufferAttribute(corners, k).applyMatrix4(proxy.matrixWorld);
+          expect(corner.distanceTo(sphere.center)).toBeLessThanOrEqual(sphere.radius + 1e-6);
+        }
+      }
+    });
   });
 
   it('a mesh casts whatever its visible', () => {
