@@ -136,5 +136,5 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
       Steile Terrassen, deren Stufen feiner sind als eine grobe Zelle, werden fern zu einem Zickzack, und die Seite kann nur
       `fineWithin` und `texels` hochdrehen (`terrace-glider`: 480 und 128, 2,5 Millionen Dreiecke statt 1). Ein drittes
       Argument, der Abstand der Samples, ließe die Funktion fern weglassen, was dort nicht hineinpasst. Gebaut am 2026-12-28
-      als `spacing`. In `terrace-glider` probiert und nicht übernommen: Dort malt der Boden seine Mauern nach der Normalen,
-      der Gewinn war im Bild nicht zu sehen.
+      als `spacing`. In `terrace-glider` probiert und nicht übernommen: Der Unterschied war im Bild kaum zu sehen, vermutlich
+      weil dort das Material die Terrassen aus einem Layer malt.
