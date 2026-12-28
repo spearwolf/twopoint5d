@@ -1961,6 +1961,10 @@ export function roll(last: Wheel, x: number, z: number, slip: number, onGround: 
   speed, over that way, times the wheels. When it runs out, the tail of the track is cut off before it has faded.
 - **A skid on asphalt** is a kind with `depth` alone, read as dark rubber: `mix(asphalt, rubber, tracks.at(xz).w)`.
 
+The lookbook demo *ash drift* draws with a motorcycle: a kind for the rolling wheel and a broader one for the sliding, a crater
+with a shock ring under every landing, and the claws of its hunters, in ash, mud and snow, each ground with kinds of its own in
+one `GroundTracks`.
+
 ### A landing, a horde and what the ground is made of
 
 **The shock ring of a landing.** A press that grows and lets go within half a second blows everything outwards; a
@@ -2030,7 +2034,9 @@ ash.colorNode = mix(color('#8c8680'), color('#3a3532'), tracks.at(xz).w).add(slo
 
 Snow takes a pale blue for the depth and a `life` of minutes; wet sand a darker, shinier colour and a `life` of
 eight seconds, in which the water fills the print; ash something between the two. The same `at()` feeds a
-`roughnessNode` as well as a colour.
+`roughnessNode` as well as a colour. The lookbook demo *ash drift* goes further with the same map: a normal out of four reads,
+a wall that throws its shadow into the rut, a rim out of the crush, which reaches a little beyond the depth, and a mirror in
+whatever is pressed into the mud.
 
 ### What gives way: `bendByTracks()`
 

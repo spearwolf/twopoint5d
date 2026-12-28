@@ -1,6 +1,6 @@
 # twopoint5d lookbook
 
-The living documentation of `@spearwolf/twopoint5d`: 59 runnable demos, each linked to its
+The living documentation of `@spearwolf/twopoint5d`: 60 runnable demos, each linked to its
 own source, searchable by tags.
 
 ## Running it

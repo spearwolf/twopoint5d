@@ -205,6 +205,33 @@
       "note": "Photographs nobody took: no person, uniform or place in them exists. Code cut the frames and built the pier."
     },
     {
+      "id": "ash-drift-courier",
+      "title": "The courier, the hunters and the barge",
+      "origin": "ai",
+      "license": "CC0-1.0",
+      "tools": ["Higgsfield", "GPT Image 2.6", "Multi-Image to 3D", "Blender", "Claude"],
+      "files": ["public/assets/ash-drift/bike.glb", "public/assets/ash-drift/rider.glb", "public/assets/ash-drift/world.glb"],
+      "demos": ["ash-drift"],
+      "note": "Designs and raw models by image models; wheels, lamps, poses and the legs of the hunters built by code in Blender."
+    },
+    {
+      "id": "ash-drift-paintings",
+      "title": "The city on the horizon, three grounds, reeds and dust",
+      "origin": "ai",
+      "license": "CC0-1.0",
+      "tools": ["Higgsfield", "GPT Image 2.6", "Claude"],
+      "files": [
+        "public/assets/ash-drift/sky.webp",
+        "public/assets/ash-drift/ash.webp",
+        "public/assets/ash-drift/mud.webp",
+        "public/assets/ash-drift/snow.webp",
+        "public/assets/ash-drift/reeds.*",
+        "public/assets/ash-drift/fx.*"
+      ],
+      "demos": ["ash-drift"],
+      "note": "Painted by an image model; joined into a ring, made seamless, cut and packed by code."
+    },
+    {
       "id": "shieldmaiden",
       "title": "The shieldmaiden and her unicorn",
       "origin": "ai",
