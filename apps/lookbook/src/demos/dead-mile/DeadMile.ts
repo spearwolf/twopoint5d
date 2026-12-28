@@ -171,7 +171,8 @@ export class DeadMile {
 
   /**
    * One of everything, below the ground and never culled: drawn while the page still loads, it has the shaders of the
-   * whole world built before the drive begins, and none of them on the road.
+   * whole world built before the drive begins, and none of them on the road. It leaves the scene and is not let go of: with
+   * the last thing drawn by a shader three.js throws the shader away, and a wreck miles ahead would have it built again.
    */
   #parade(): Group {
     const parade = new Group();
@@ -199,7 +200,6 @@ export class DeadMile {
     if (this.#rehearsal.frames-- > 0 || !this.budget.settled) return false;
     this.#rehearsal.parade.traverse((part) => {
       if (part instanceof SkinnedMesh) part.skeleton.dispose();
-      part.dispose();
     });
     this.#rehearsal.parade.removeFromParent();
     return true;

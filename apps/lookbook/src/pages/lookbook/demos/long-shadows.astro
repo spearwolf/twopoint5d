@@ -361,7 +361,8 @@ import {description, title} from './_long-shadows.json';
     controls.onTap = (x, y) => {
       const box = canvas.getBoundingClientRect();
       pointer.set(((x - box.left) / box.width) * 2 - 1, 1 - ((y - box.top) / box.height) * 2);
-      raycaster.setFromCamera(pointer, camera);
+      // the camera of the picture: `camera` is the shot, fitted into the window by the projection
+      raycaster.setFromCamera(pointer, stage.camera as PerspectiveCamera);
       target = raycaster.intersectObject(ground.mesh, false)[0]?.point;
     };
     const flatButton = element('flat');
