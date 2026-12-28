@@ -391,6 +391,35 @@ In `COLOR_0` a metal of 0.5 is a gem and a hair of 0.5 is fur. The clips `ride_i
 `ride_gallop` keep the beat of the unicorn's; `aim_draw`, `aim_hold` and `aim_release` key the upper body alone and lie over
 them. The skirt falls by Blender's cloth simulation: another version of Blender may fold it a little otherwise.
 
+## drowned-district
+
+One flooded street in three ages, from `drowned-district/generate.mjs`. Every picture and every model comes from
+**Higgsfield**, made once; the curated results lie under `drowned-district/raw/` beside a `source.json` with the model,
+the prompt, the settings and the job of each. The generator scales them, closes the ground into tiles, cuts the plants
+off their paper and the splashes off their black, and shrinks the pictures inside the models; it calls neither Higgsfield nor Blender. The towers are no
+asset: `src/demos/drowned-district/City.ts` builds them. `key-neon`, `key-dead` and `key-solar` in `raw/` are the key
+pictures the demo was built towards; the page does not load them.
+
+| file | size | what |
+| --- | --- | --- |
+| `walls-neon.webp`, `walls-dead.webp`, `walls-solar.webp` | 2048 × 2048 | 4 × 4 cells of 3 × 3 m of a wall, seen straight on; the same cells in each age |
+| `sky-neon.webp`, `sky-dead.webp`, `sky-solar.webp` | 3072 × 1180 | the skyline and its clouds, the same towers in each age; repeats along x, the horizon is the lower edge |
+| `signs.webp` | 1536 × 1020 | eight neon signs side by side on black, invented shapes; `SIGN_COLUMNS` in `City.ts` holds their edges |
+| `diver.webp`, `oarfish.webp` | 1024 wide | two holograms, light on black, to be added to the picture |
+| `plants.webp` | 2048 × 1365 | 4 × 2 plants with alpha: above ivy, blossom, succulents and moss, which hang from the upper edge of their cell; below palm, fern, hibiscus and reeds, which stand on the lower one |
+| `bed.webp`, `sand.webp` | 1024 × 1024 | tiles: cracked asphalt under drifts of sand, 7 m a tile, and the beach, 6 m |
+| `sail.webp` | 1024 × 1024 | solar glass, painted in the lower left triangle |
+| `barrel.webp` | 1024 × 512 | the side of a barrel, unrolled |
+| `splash.webp`, `splash.json` | 1024 wide | TexturePacker hash, greys for a tint, each picture lying on its side, the foot at the left and the tips at the right: `sheet-1` … `sheet-4` and `jet-1`, `jet-2` of torn water, `drops`, `crown`, and `slime-1` … `slime-4`, which keep their ink |
+| `skiff.glb` | 40 000 triangles, picture 2048 | the boat, its bow at −x, 1.9 units long |
+| `pilot.glb` | 14 000 triangles, picture 1024 | the smuggler, facing +z, 1.9 units high, both hands before them |
+| `car.glb` | 9000 triangles, picture 1024 | the wreck, its front at −x, 1.9 units long |
+| `airship.glb` | 16 000 triangles, picture 1024 | the patrol, its bow at −x, 1.9 units long |
+
+The cells of the walls, from the upper left: four lit windows, four dark ones, then concrete, pipes, ribbed metal, tiles,
+louvres, posters, fuse boxes and paint. In every window the glass begins 12 % in from the left and 13.5 % up, and is
+78 % wide and 73.5 % high; the demo sets it back in its frame.
+
 ## ash-drift
 
 A courier on a heavy electric motorcycle on a dead lake bed outside a neon city, from `ash-drift/generate.mjs`. **Higgsfield**
