@@ -38,26 +38,6 @@ export const fbm = (x: number, y: number, octaves: number, seed = 1, period = 0)
   return sum / weight;
 };
 
-/**
- * A net of threads, 1 on a thread to 0 in the middle of a mesh, one mesh per unit: the borders between the cells of
- * scattered points. It repeats after `period` meshes.
- */
-export const threads = (x: number, y: number, seed: number, period: number): number => {
-  const xi = Math.floor(x);
-  const yi = Math.floor(y);
-  let nearest = 9;
-  let second = 9;
-  for (let j = yi - 1; j <= yi + 1; j++) {
-    for (let i = xi - 1; i <= xi + 1; i++) {
-      const [u, v] = [wrapped(i, period), wrapped(j, period)];
-      const away = Math.hypot(i + 0.1 + 0.8 * hash(u, v, seed) - x, j + 0.1 + 0.8 * hash(u, v, seed + 1) - y);
-      if (away < nearest) [nearest, second] = [away, nearest];
-      else if (away < second) second = away;
-    }
-  }
-  return 1 - Math.min(1, second - nearest);
-};
-
 export const smoothstep = (from: number, to: number, x: number): number => {
   const t = Math.min(1, Math.max(0, (x - from) / (to - from)));
   return t * t * (3 - 2 * t);

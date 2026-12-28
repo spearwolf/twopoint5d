@@ -14,7 +14,7 @@ exports:
   - GroundPressOptions
   - bendByTracks
 builds: [open-world, character-in-a-level, strategy-2-5d, demo-effects]
-demos: [ash-drift]
+demos: [ash-drift, shieldmaiden-ride]
 guide:
   - open-world.md#tracks-in-the-ground-groundtracks
   - open-world.md#a-walker-who-leaves-prints-and-parts-the-grass

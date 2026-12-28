@@ -61,15 +61,28 @@ const HEAD_JOINTS: Readonly<Record<number, readonly (readonly [up: number, width
   ],
 };
 
+/** The share of the stalk that is head in {@link HEAD_JOINTS}: an ear of wheat. */
+export const EAR_LENGTH = 0.2;
+
+/** A joint for a head that takes `length` of the stalk: a longer one is slimmer, up to a blade that is dry from its root on. */
+function jointFor(length: number, [up, width, head]: readonly [up: number, width: number, head: number]): number[] {
+  const below = 1 - EAR_LENGTH;
+  const at = up <= below ? (up * (1 - length)) / below : 1 - ((1 - up) * length) / EAR_LENGTH;
+  return [at, head === 1 ? width * Math.sqrt(EAR_LENGTH / length) : width, head];
+}
+
 /** The strip of one blade: x from −1 to 1 across it, y from 0 at the root to 1 at the tip, which is a point; `head` is a joint of a stalk with a seed head. */
-function bladeStrip(pieces: number): {position: BufferAttribute; head: BufferAttribute; index: BufferAttribute} {
+function bladeStrip(
+  pieces: number,
+  earLength: number,
+): {position: BufferAttribute; head: BufferAttribute; index: BufferAttribute} {
   const position: number[] = [];
   const head: number[] = [];
   const index: number[] = [];
   for (let i = 0; i < pieces; i++) {
     position.push(-1, i / pieces, 0, 1, i / pieces, 0);
     // a ring of blades in 2 pieces has no heads
-    const joint = HEAD_JOINTS[pieces]?.[i] ?? [0, 0, 0];
+    const joint = jointFor(earLength, HEAD_JOINTS[pieces]?.[i] ?? [0, 0, 0]);
     head.push(...joint, ...joint);
     const a = i * 2;
     index.push(a, a + 1, a + 2);
@@ -93,8 +106,8 @@ export interface PatchBlades {
   readonly look: InstancedBufferAttribute;
 }
 
-/** Deals the blades of a ring out by rank, one to every cell of the patch in turn. `full` is the number of ranks of a full cell. */
-export function patchBlades({cells, ranks, pieces}: GrassRing, full: number): PatchBlades {
+/** Deals the blades of a ring out by rank, one to every cell of the patch in turn. `full` is the number of ranks of a full cell, `earLength` the share of a stalk that is seed head. */
+export function patchBlades({cells, ranks, pieces}: GrassRing, full: number, earLength = EAR_LENGTH): PatchBlades {
   const count = cells * cells * ranks;
   const place = new Float32Array(count * 3);
   const look = new Uint8Array(count * 4);
@@ -115,7 +128,7 @@ export function patchBlades({cells, ranks, pieces}: GrassRing, full: number): Pa
     }
   }
   return {
-    strip: bladeStrip(pieces),
+    strip: bladeStrip(pieces, earLength),
     place: new InstancedBufferAttribute(place, 3),
     look: new InstancedBufferAttribute(look, 4, true),
   };

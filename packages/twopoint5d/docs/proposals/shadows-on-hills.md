@@ -1,11 +1,11 @@
 # Proposal: shadows on hills — `GroundShadowMap` on a ground that is not flat
 
-Status: **phase A implemented** — see the guide sections
+Status: **implemented** — see the guide sections
 ["Shadows on hills and roofs"](../sprites.md#shadows-on-hills-and-roofs) in `docs/sprites.md` and
 ["Shadows that follow the slope"](../open-world.md#shadows-that-follow-the-slope) in `docs/open-world.md`; held by the
 specs in [`src/ground-shadows/`](../../src/ground-shadows/) and by
-[`ground-shadow-map.test.js`](../../../twopoint5d-testing/test/ground-shadow-map.test.js), "on hills". Phase B, the
-demo, is specified and not built. It extends `GroundShadowMap` ([`scenery-effects.md`](scenery-effects.md) §2).
+[`ground-shadow-map.test.js`](../../../twopoint5d-testing/test/ground-shadow-map.test.js), "on hills". The
+trees of the lookbook demo `shieldmaiden-ride` cast that way. It extends `GroundShadowMap` ([`scenery-effects.md`](scenery-effects.md) §2).
 
 Where the build of phase A departs from the draft:
 
@@ -36,9 +36,8 @@ Where the build of phase A departs from the draft:
 ## 1. Goal
 
 `GroundShadowMap` holds the shadows of trees and other standing things as they lie on the plane y = 0. On hills
-they lie wrong: a tree 20 m up throws its shadow 30 m beside its foot under a sun 34° high. `shieldmaiden-ride`
-gets around it with a second `ImpostorField`, planted at y = 0 and never drawn, that only casts
-(`Woods.ts`), and with a cache of its squares, so that the two fields do not scatter every tree twice.
+they lie wrong: a tree 20 m up throws its shadow 30 m beside its foot under a sun 34° high. The way around it is a
+second field, planted at y = 0 and never drawn, that only casts.
 
 The map already holds all it takes to do without them. Only the reader has to say how high its ground lies.
 
@@ -49,7 +48,7 @@ The measures of the goal:
 
 - a shadow starts at the foot of its tree and follows the slope it falls on;
 - a map without a height function draws and reads as it does today, to the last bit;
-- `shieldmaiden-ride` loses the twin field and the cache, and draws no more than before.
+- `shieldmaiden-ride` needs no second field that only casts, and draws no more than it did with one.
 
 ## 2. Concepts
 
@@ -144,7 +143,7 @@ warning messages"):
 
 ## 6. Approaches considered
 
-- **A flat twin of the field**, as the demo has it. It costs a second set of objects and a second `update()` a
+- **A flat twin of the field**, planted at y = 0 and never drawn. It costs a second set of objects and a second `update()` a
   frame, and its shadows have the shape they would have on flat ground: too long uphill, too short downhill.
 - **A shadow map with depth**, seen from the sun. It would know before from behind, let hills cast and shade the
   crowns too. But it needs the depth of every impostor in the shadow pass, a bias, and a filter over depths, and
@@ -160,9 +159,9 @@ Chosen: the shifted reader (§2.1).
 | phase | what | done when |
 | --- | --- | --- |
 | **A** — the map | `heightAt`, `shadeAtPoint()`, the centres, `groundShade()`; guide section, catalog entry, the skill's recipe of standing scenery | the tests of §8 pass, and the existing ones unchanged |
-| **B** — the demo | `Woods.ts` of `shieldmaiden-ride` without the twin and the cache; ground, grass, flowers and lake read with their height | shadows start at the feet in the preview, and the frame time is no higher |
+| **B** — the demo, built | `Woods.ts` of `shieldmaiden-ride` with one field that is drawn and casts; ground, grass, flowers and lake read with their height | shadows start at the feet in the preview, and the frame time is no higher |
 
-Phase A does not wait for `terrain.md`, and phase B works on the demo's own `Land` as well.
+Neither phase needs a `Terrain`; the demo hands the map the `height()` of its own.
 
 ## 8. Tests
 

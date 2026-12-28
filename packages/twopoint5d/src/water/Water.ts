@@ -22,12 +22,11 @@ import {assertAnswersNode} from '../utils/assertAnswersNode.js';
 import {assertFinite} from '../utils/assertFinite.js';
 import {assertFiniteAtLeast} from '../utils/assertFiniteAtLeast.js';
 import {assertPositiveFinite} from '../utils/assertPositiveFinite.js';
-import {assertShare} from '../utils/assertShare.js';
+import {assertPositiveShare, assertShare} from '../utils/assertShare.js';
 import {assertWholeNumber} from '../utils/assertWholeNumber.js';
 import {describeThreeValue} from '../utils/describeThreeValue.js';
 import {describeValue} from '../utils/describeValue.js';
 import {type GroundArea, readGroundArea} from '../utils/GroundArea.js';
-import {isFiniteNumber} from '../utils/isFiniteNumber.js';
 import {isNode} from '../utils/isNode.js';
 import {isObject3D} from '../utils/isObject3D.js';
 import {isRecord} from '../utils/isRecord.js';
@@ -626,8 +625,5 @@ function readMirror(mirror: unknown): number {
   if (mirror === false) return 0;
   if (!isRecord(mirror)) throw new TypeError(`${NEW}: mirror must be an object {scale} or false, got ${describeValue(mirror)}`);
   const {scale = 0.5} = mirror;
-  if (!isFiniteNumber(scale) || scale <= 0 || scale > 1) {
-    throw new RangeError(`${NEW}: mirror.scale must be a finite number above 0 and of 1 or less, got ${describeValue(scale)}`);
-  }
-  return scale;
+  return assertPositiveShare(scale, NEW, 'mirror.scale');
 }

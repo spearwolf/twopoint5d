@@ -1,11 +1,11 @@
 # Proposal: object squares — things that stand on an endless ground, a few to a square
 
-Status: **phase A implemented** — `PlantingBudget#join()` and `leave()` with `BudgetWork`, documented in the
+Status: **implemented** — `PlantingBudget#join()` and `leave()` with `BudgetWork`, documented in the
 guide `sprites.md`, "The time budget and the order of the squares", and held by `PlantingBudget.spec.ts`.
-**Phase B implemented** — `ObjectSquares` with `ObjectSquare` and `ObjectSquaresOptions`, documented in the
+`ObjectSquares` with `ObjectSquare` and `ObjectSquaresOptions`, documented in the
 guide `open-world.md`, "Things in an endless world: `ObjectSquares`", and held by `ObjectSquares.spec.ts`.
-Phase C, the demo, is open. The working model is the lookbook demo `shieldmaiden-ride` (`Finds.ts`: stones,
-targets, fences, longhouses and ships as the tiles of a `Map2D`).
+The lookbook demo `shieldmaiden-ride` sets its stones, targets, fences, longhouses and ships down with it
+(`Finds.ts`).
 
 Where the build differs from the draft, and what it settled:
 
@@ -81,9 +81,8 @@ would have answered none.
 
 ### 2.3 Work of the page's own in the budget
 
-A `PlantingBudget` shares its milliseconds among the `FieldSquares` handed to it, and among nothing else: what
-joins it is internal. The land and the far country of `shieldmaiden-ride` therefore keep clocks of their own,
-2.5 ms and 1.5 ms beside the 2.5 ms of the plants, and a frame that brings all three pays all three. The budget
+A `PlantingBudget` that shares its milliseconds among the `FieldSquares` handed to it, and among nothing else, is not enough. A page that works out a land and a far country beside its plants would keep a clock for each,
+and a frame that brings all three would pay all three. The budget
 takes any work that comes in steps: the squares of this proposal, the tiles of a `Terrain`
 ([`terrain.md`](terrain.md) §4), a path-finding of the page.
 
@@ -194,7 +193,7 @@ After `dispose()`, `createTile()` answers `undefined`, and every other call does
 ## 6. Approaches considered
 
 - **A recipe for an `IMapTileFactory` of one's own.** It exists as the catalog's "Tiles that are no sprites",
-  and it is what the demo followed, trap included. The empty members, the budget and the freeing after an error
+  and it leads into the trap of §1. The empty members, the budget and the freeing after an error
   are the same in every such factory.
 - **Another mode of `FieldSquares`.** Its handles, places, species and dissolves mean nothing to a house.
 - **A `make` that answers its things as a list**, for the factory to add and remove. It leaves the collider and
@@ -208,10 +207,10 @@ Chosen: a function per square with `onFree()` beside each thing it sets down (§
 | --- | --- | --- |
 | **A** — the budget | `join()`, `leave()`, `BudgetWork`; guide, specs | a work of the page and a `FieldSquares` take turns within one budget |
 | **B** — `ObjectSquares` | the factory, `root`, the focus; guide section with the recipe of §9, catalog entry, skill, specs | the measures of §1 hold in the specs |
-| **C** — the demo | `Finds.ts` onto it, under the budget of the plants | its spec, which rides to four places and checks that everything stands on the ground, passes with the factory's code gone |
+| **C** — the demo, built | `Finds.ts` onto it, under the budget of the plants | its spec, which rides to four places and checks that everything stands on the ground, passes with the factory's code gone |
 
 Phase A serves `Terrain` as well: whichever of the two proposals is built first brings it. The far country of
-the demo becomes a level of `Terrain` (`terrain.md` §2.3) and needs no `ObjectSquares`.
+the demo is a level of its `Terrain` (`terrain.md` §2.3) and needs no `ObjectSquares`.
 
 ## 8. Tests
 
@@ -231,7 +230,8 @@ the demo becomes a level of `Terrain` (`terrain.md` §2.3) and needs no `ObjectS
   tile map parts of one's own names it first for objects.
 - **Guide and skill**: the recipe sets down houses that block the way. The circles lie in a
   `Map2DSpatialHashGrid`, each with the `aabb` around it; `findWithin(aabb, out)` answers those near the
-  walker, and a dozen lines push it out of them. The grid of the demo's `Obstacles.ts` is that index written again.
+  walker, and a dozen lines push it out of them. The demo's `Obstacles.ts` does the same with its trunks and
+  stones.
 
 ## 10. Not built, and why
 

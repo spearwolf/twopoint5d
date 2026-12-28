@@ -1,16 +1,16 @@
+import type {GroundPress, Terrain} from '@spearwolf/twopoint5d';
 import type {GLTF} from 'three/addons/loaders/GLTFLoader.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {color} from 'three/tsl';
 import {Color, Group, type Material, MathUtils, type Object3D, Vector3} from 'three/webgpu';
 import {SeededRandom} from '../utils/seededRandom';
-import {type Atmosphere, WIND} from './atmosphere';
+import type {Atmosphere} from './atmosphere';
 import {ClipBlend, dress, INK} from './figures';
 import {type Gaits, gaitsAt} from './gait';
-import type {Land} from './Land';
 import {pathDistance, WATER_LEVEL} from './landscape';
 import {type Obstacles, turnBetween} from './Ride';
 import {SpringBones} from './SpringBones';
-import type {Trail} from './Trail';
+import type {Tracks} from './tracks';
 
 /** the coats of the wild horses, and of their manes: the dun of the fjord horses, chestnut, bay, black, grey */
 const COATS = [
@@ -41,7 +41,9 @@ interface Horse {
   /** the seconds since it was posed last */
   waited: number;
   readonly position: Vector3;
-  readonly slot: number;
+  readonly nth: number;
+  /** where it stands in the grass */
+  readonly press: GroundPress;
   /** its place in the herd, against the middle */
   readonly own: {x: number; z: number};
   yaw: number;
@@ -54,11 +56,11 @@ const wind = new Vector3();
 
 /** Wild horses that graze on the prairie, lift their heads and gallop off together as the unicorn comes near. */
 export class Herd {
-  readonly #group = new Group();
+  readonly root = new Group();
   readonly #horses: Horse[] = [];
   readonly #materials: Material[] = [];
-  readonly #land: Land;
-  readonly #trail: Trail;
+  readonly #land: Terrain;
+  readonly #air: Atmosphere;
   readonly #gaits: Gaits;
   readonly #obstacles: Obstacles;
   readonly #goal = {...PASTURE};
@@ -68,10 +70,16 @@ export class Herd {
   constructor(
     unicorn: GLTF,
     gaits: Gaits,
-    {scene, land, air, trail, obstacles}: {scene: Object3D; land: Land; air: Atmosphere; trail: Trail; obstacles: Obstacles},
+    {
+      scene,
+      land,
+      air,
+      tracks,
+      obstacles,
+    }: {scene: Object3D; land: Terrain; air: Atmosphere; tracks: Tracks; obstacles: Obstacles},
   ) {
     this.#land = land;
-    this.#trail = trail;
+    this.#air = air;
     this.#gaits = gaits;
     this.#obstacles = obstacles;
     const random = new SeededRandom(8);
@@ -103,7 +111,8 @@ export class Herd {
         ink,
         waited: 0,
         position,
-        slot: 8 + i,
+        nth: i,
+        press: tracks.press({x: position.x, z: position.z, radius: 0.45, push: 0.45, crush: 0.5}),
         own,
         yaw: random.range(0, Math.PI * 2),
         speed: 0,
@@ -111,9 +120,9 @@ export class Herd {
         graze: random.next(),
       };
       this.#horses.push(horse);
-      this.#group.add(root);
+      this.root.add(root);
     });
-    scene.add(this.#group);
+    scene.add(this.root);
   }
 
   update(delta: number, time: number, rider: Readonly<Vector3>, heading: number, eye: Readonly<Vector3>): void {
@@ -173,7 +182,7 @@ export class Herd {
   }
 
   #move(horse: Horse, delta: number, time: number, rider: Readonly<Vector3>, eye: Readonly<Vector3>): void {
-    const {position, own, clips, root, slot} = horse;
+    const {position, own, clips, root, nth, press} = horse;
     const dx = this.#goal.x + own.x - position.x;
     const dz = this.#goal.z + own.z - position.z;
     const left = Math.hypot(dx, dz);
@@ -208,7 +217,7 @@ export class Herd {
     const inked = seen < INKED;
     for (const hull of horse.ink) hull.visible = inked;
     horse.waited += delta;
-    if (seen > CALM && (this.#frame + slot) % 3 !== 0) return;
+    if (seen > CALM && (this.#frame + nth) % 3 !== 0) return;
     const elapsed = horse.waited;
     horse.waited = 0;
     const mix = gaitsAt(horse.speed, this.#gaits);
@@ -219,26 +228,18 @@ export class Herd {
     clips.apply();
     root.updateMatrixWorld(true);
     if (seen < 90) {
-      wind.set(WIND.x, 0, WIND.y).multiplyScalar(3);
+      this.#air.airAt(position.x, position.z, wind);
       wind.x -= Math.sin(horse.yaw) * horse.speed * 0.5;
       wind.z -= Math.cos(horse.yaw) * horse.speed * 0.5;
       horse.springs.update(delta, time, wind);
     }
-    this.#trail.press(slot, {
-      x: position.x,
-      z: position.z,
-      yaw: horse.yaw,
-      radius: 0.45,
-      push: 0.45,
-      crush: 0.5,
-      soil: 0,
-      life: 1e6,
-    });
+    press.x = position.x;
+    press.z = position.z;
   }
 
   dispose(): void {
     for (const {clips} of this.#horses) clips.dispose();
     for (const material of this.#materials) material.dispose();
-    this.#group.removeFromParent();
+    this.root.removeFromParent();
   }
 }

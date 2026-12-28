@@ -31,7 +31,7 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
       ([`object-squares.md`](../packages/twopoint5d/docs/proposals/object-squares.md) §7, Phase A)
 - [x] 1b. `Terrain`: Höhen für Shader und CPU, nah und fern (Phase A)
 - [x] 1c. `TerrainMesh`: der sichtbare Boden, auch für Klicks (Phase B, nach 1b)
-- [ ] 1d. Die Demo auf `Terrain` (Phase C, nach 1c)
+- [x] 1d. Die Demo auf `Terrain` (Phase C, nach 1c)
 - [x] Neue Lookbook-Demo `terrace-glider`: im Gleiter über Terrassenfelder, eine Kraterwüste und eine gestufte Stadt, drei
       Höhenfunktionen über derselben Schlucht, dazu die Kacheln offengelegt und der Pilot zu Fuß (2026-12-28)
 
@@ -41,7 +41,7 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 
 - [x] **M** Freigabe (2026-12-28)
 - [x] 2a. `Wind` und `bendByWind()` (Phase A)
-- [ ] 2b. Die Demo auf `Wind`; die Bäume folgen den Böen (Phase B)
+- [x] 2b. Die Demo auf `Wind`; die Bäume folgen den Böen (Phase B)
 - [x] Neue Lookbook-Demo `rooftop-duel`: ein Duell auf dem Dach, alles in einem Wind (2026-12-28)
 
 ### 3. Wasser: `Water`
@@ -51,7 +51,7 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 - [x] **M** Freigabe, samt Umfang: keine Flüsse mit Gefälle, keine Wasserfälle, keine Sicht unter Wasser (2026-12-28)
 - [x] 3a. Klares Wasser: Wellen, Durchsicht, Tiefe, Gischt (Phase A)
 - [x] 3b. Spiegelung (Phase B)
-- [ ] 3c. Die Demo auf `Water` (Phase C, nach 1d)
+- [x] 3c. Die Demo auf `Water` (Phase C, nach 1d)
 - [x] Neue Lookbook-Demo `drowned-district`: eine geflutete Straße in drei Zeitaltern, ein `Water`, das per
       `setLook()` und `level` von der Neonflut über das tote Wasser zur Solarlagune wechselt, und ein zweites im Bootslift
 
@@ -63,7 +63,7 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 - [x] 4a. `heightAt` und `shadeAtPoint()` (Phase A)
 - [x] Neue Demo `long-shadows`: Endzeit-Ebene in Tusche, die Sonne zieht der Besucher, im Schatten verlieren die Toten
       seine Spur
-- [ ] 4b. Die Demo ohne den flachen Zwillingswald (Phase B)
+- [x] 4b. Die Demo ohne den flachen Zwillingswald (Phase B)
 
 ### 5. Objekte pro Kachel: `ObjectSquares`
 
@@ -72,7 +72,7 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 - [x] **M** Freigabe (2026-12-28)
 - [x] 5a. `ObjectSquares` (Phase B)
 - [x] Neue Lookbook-Demo `dead-mile`: ein Highway ohne Ende, dessen Welt aus zwei `ObjectSquares` kommt
-- [ ] 5b. `Finds.ts` der Demo darauf (Phase C)
+- [x] 5b. `Finds.ts` der Demo darauf (Phase C)
 
 ### 6. Spuren im Boden: `GroundTracks`
 
@@ -81,7 +81,7 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 - [x] **M** Freigabe (2026-12-28)
 - [x] 6a. `GroundTracks`: Abdrücke und was gerade dort steht (Phase A)
 - [x] 6b. `bendByTracks()`: Pflanzen weichen aus (Phase B)
-- [ ] 6c. Die Demo auf `GroundTracks` (Phase C)
+- [x] 6c. Die Demo auf `GroundTracks` (Phase C)
 - [x] Neue Lookbook-Demo `ash-drift`: ein Motorrad zeichnet in Asche, Matsch und Schnee
 
 ### 7. Gras aus einzelnen Halmen: `GrassField`
@@ -92,13 +92,14 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 - [x] 7a. Halme im Wind auf flachem Boden, Kosten gemessen auf einer Desktop-Grafikkarte und einer in den Prozessor
       eingebauten Einheit, die für den Laptop steht; auf einem Handy nicht gemessen (Phase A, nach 2a)
 - [x] 7b. Auf Hügeln, mit Spuren und dem Boden darunter (Phase B, nach 6a)
-- [ ] 7c. Die Demo auf `GrassField` (Phase C, nach 1d, 2b, 4b und 6c)
+- [x] 7c. Die Demo auf `GrassField` (Phase C, nach 1d, 2b, 4b und 6c)
 - [x] Neue Lookbook-Demo `tall-grass`: eine zugewachsene Vorstadt, in deren Rasen etwas jagt
 
 ## Abnahme
 
-- [ ] `shieldmaiden-ride` sieht aus wie heute und ist nicht langsamer; von Hand gebaut sind nur noch Figuren, Himmel,
-      Berge und der Inhalt der Welt
+- [x] `shieldmaiden-ride` sieht aus wie heute und ist nicht langsamer; von Hand gebaut sind nur noch Figuren, Himmel,
+      Berge und der Inhalt der Welt (2026-12-28: auf einer RTX 4070 Ti bei 1080p unter WebGPU in jeder Szene schneller,
+      ein Ritt im Mittel 10,6 statt 15,0 ms, unter WebGL 2 gleichauf)
 - [x] Das Skill-Rezept »An open world with hills« führt von der Höhenfunktion bis zu Wasser, Schatten, Spuren und Gras:
       »Open world« in `recipes.md`, mit einer ganzen Seite, die auch im Guide steht
 - [ ] **M** Release
@@ -114,8 +115,8 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
       `Scatter` ist dort zum Teil punktsymmetrisch; gemessen (Dichte gegenüberliegender Punkte korreliert mit 0,35),
       im Bild nicht aufgefallen. Der Fix ändert jede bestehende Welt und gehört in ein Release, das es ansagt;
       `foldHash()` daneben mischt Wert für Wert und hat das nicht.
-- [ ] `Water.ts` der Demo gibt beim `dispose()` eine unbenutzte Textur frei und nicht die Kopien, die
-      `viewportTexture()` anlegt. Erledigt sich mit 3c.
+- [x] `Water.ts` der Demo gibt beim `dispose()` eine unbenutzte Textur frei und nicht die Kopien, die
+      `viewportTexture()` anlegt. Mit 3c erledigt: `Water.ts` ist weg.
 - [x] Die Schichtentabelle in `packages/twopoint5d/docs/architecture.md` §2 kennt `meshes/`, `fields/`, `scatter/` und
       `ground-shadows/` nicht; die neuen Module der offenen Welt gehören mit hinein, am besten in einem Zug am Ende.
       Erledigt am 2026-12-28, die Reihenfolge nach den Importen der Quellen.
@@ -126,9 +127,9 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
       einer mitgedrehten Sonne: `FieldMirror#lightBy()` (`packages/twopoint5d/src/ground-shadows/FieldMirror.ts`) gibt
       `shadowLight` in Weltkoordinaten weiter, `PlanarShadow` liest es im Raum des Felds. Mit `heightAt` stimmt es.
       Behoben am 2026-12-28, gehalten von einem Spec und einem Browser-Test.
-- [ ] `Grass.ts` der Demo enthält in `#belongs()` ein wirkungsloses `from * 0`, und sein `mesh.count` wirkt nicht: An
+- [x] `Grass.ts` der Demo enthält in `#belongs()` ein wirkungsloses `from * 0`, und sein `mesh.count` wirkt nicht: An
       einer `InstancedBufferGeometry` liest three die Anzahl aus `instanceCount`, also zeichnet jeder Patch alle seine
-      Halme, und `density` lässt keinen weg. Erledigt sich mit 7c.
+      Halme, und `density` lässt keinen weg. Mit 7c erledigt: `Grass.ts` ist weg.
 - [ ] **M** Was ein `GrassField` auf einem Handy kostet, ist ungemessen; Guide und Katalog sagen das. Nach der Messung
       gehören die Zahlen in die Tabelle unter »What a grass field costs, and who disposes what« in
       `packages/twopoint5d/docs/open-world.md`.

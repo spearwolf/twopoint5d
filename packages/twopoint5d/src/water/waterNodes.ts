@@ -7,6 +7,7 @@ import {
   exp,
   Fn,
   float,
+  fwidth,
   Loop,
   length,
   max,
@@ -206,7 +207,8 @@ export function waterColor(graph: WaterGraph): N {
       .mul(0.5)
       .toVar();
     // slow clouds of silt, which also carry the foam about
-    const warp: N = mix(far, noiseAt(p.div(21).add(u.seconds.mul(0.01))), near).toVar();
+    const silt: N = noiseAt(p.div(21).add(u.seconds.mul(0.01))).toVar();
+    const warp: N = mix(far, silt, near).toVar();
     const cloud: N = mix(far.r.sub(0.5).mul(0.2), warp.r.add(broad.a.mul(0.5)).sub(0.75).mul(0.28), near);
     const rough: N = swell.yz
       // far out four sines read as the regular pattern they are: they run in groups, and die down
@@ -294,10 +296,11 @@ export function waterColor(graph: WaterGraph): N {
     const spark = smoothstep(0.9965, 0.9985, dot(reflect(view, facet), u.sun)).mul(smoothstep(0, 0.05, u.sun.y));
     tone.addAssign(u.sunColor.mul(spark.mul(sunlit).mul(1.6)));
 
-    // foam: lines that run towards the shore, a rim of it at the edge, and around those who stir the water
-    const lace: N = rippleAt(p.add(warp.rg.mul(1.6)).div(4.6).add(u.drift.mul(0.012)))
+    // foam: lines that run towards the shore, a rim of it at the edge, and around those who stir the water; no shore is
+    // straight enough to show the rows of the tiles, so what breaks its foam up is the same from afar
+    const lace: N = rippleAt(p.add(silt.rg.mul(1.6)).div(4.6).add(u.drift.mul(0.012)))
       .b.mul(0.62)
-      .add(rippleAt(p.sub(warp.gr.mul(1.2)).div(2.1)).b.mul(0.38))
+      .add(rippleAt(p.sub(silt.gr.mul(1.2)).div(2.1)).b.mul(0.38))
       .toVar();
     const thick: N = churned.mul(0.6).toVar();
     if (floor !== undefined && groundHeight !== undefined) {
@@ -305,16 +308,17 @@ export function waterColor(graph: WaterGraph): N {
       const grade: N = vec2(groundHeight(xz.add(vec2(beside, 0))), groundHeight(xz.add(vec2(0, beside)))).sub(floor);
       // the depth over the slope of the bed is the way to dry land
       const run: N = depth.div(max(length(grade).div(beside), 0.1)).toVar();
-      const beat: N = run.div(4.2).add(u.seconds.mul(0.17)).add(warp.r.mul(1.5)).fract().toVar();
+      const beat: N = run.div(4.2).add(u.seconds.mul(0.17)).add(silt.r.mul(1.5)).fract().toVar();
       const line = smoothstep(0, 0.04, beat).mul(smoothstep(0.62, 0.02, beat));
-      const surf = line.mul(smoothstep(8.5, 1.2, run)).mul(smoothstep(0.25, 0.6, warp.b.add(smoothstep(4, 0, run).mul(0.4))));
-      const rim = smoothstep(1.1, 0, run).mul(warp.a.mul(0.7).add(0.2));
+      const surf = line.mul(smoothstep(8.5, 1.2, run)).mul(smoothstep(0.25, 0.6, silt.b.add(smoothstep(4, 0, run).mul(0.4))));
+      const rim = smoothstep(1.1, 0, run).mul(silt.a.mul(0.7).add(0.2));
       // away from the shore old foam drifts in patches: a few threads, and a scum where there is much of it
       const old = smoothstep(0.55, 0.8, warp.g).mul(u.foam.mul(0.08)).mul(calm);
       thick.assign(max(thick, max(max(surf.mul(0.5), rim.mul(0.95)), old).mul(u.foam)));
     }
-    // far off the threads run into one another, and what is left of them is how much of the water they cover
-    const foam = mix(thick.mul(thick).mul(0.5), smoothstep(thick.oneMinus(), float(1.16).sub(thick), lace), near);
+    // where a pixel is wider than a thread they run into one another, and what is left is the share of the water they cover
+    const threads = smoothstep(0.35, 0.12, fwidth(p).length());
+    const foam = mix(smoothstep(0.06, 0.66, thick), smoothstep(thick.oneMinus(), float(1.16).sub(thick), lace), threads);
     tone.assign(mix(tone, light(u.foamColor, sunlit.mul(0.8).add(0.2)), foam.mul(0.92)));
 
     // the last film of water has no edge

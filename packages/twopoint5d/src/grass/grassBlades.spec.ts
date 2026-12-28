@@ -55,6 +55,26 @@ describe('the blades of a grass field', () => {
     }
   });
 
+  it('a longer seed head begins lower and is slimmer, and the stalk ends at its tip', () => {
+    const [near] = grassRings(300, 10) as [GrassRing];
+    const jointsOf = (earLength?: number) => {
+      const {head} = patchBlades(near, bladesPerCell(10), earLength).strip;
+      const joints = Array.from({length: head.count}, (_, i) => [head.getX(i), head.getY(i), head.getZ(i)] as const);
+      return {
+        foot: joints[0]![0],
+        tip: joints.at(-1)![0],
+        neck: joints.filter(([, , isHead]) => isHead === 0).at(-1)![0],
+        width: Math.max(...joints.map(([, width]) => width)),
+      };
+    };
+    expect(jointsOf()).toEqual(jointsOf(0.2));
+    expect(jointsOf(0.2).neck).toBeCloseTo(0.8);
+    expect(jointsOf(0.2).width).toBeCloseTo(0.95);
+    expect(jointsOf(0.8)).toMatchObject({foot: 0, tip: 1});
+    expect(jointsOf(0.8).neck).toBeCloseTo(0.2);
+    expect(jointsOf(0.8).width).toBeCloseTo(0.475);
+  });
+
   it('a patch has a geometry of its own over the buffers of its ring', () => {
     const blades = patchBlades(grassRings(300, 10)[2]!, bladesPerCell(10));
     const [a, b] = [patchGeometry(blades), patchGeometry(blades)];

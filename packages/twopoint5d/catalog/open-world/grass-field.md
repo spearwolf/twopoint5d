@@ -9,7 +9,7 @@ exports:
   - GrassGround
   - GrassLook
 builds: [open-world, website-visual, demo-effects]
-demos: [tall-grass]
+demos: [tall-grass, shieldmaiden-ride]
 guide:
   - open-world.md#a-meadow-of-single-blades-grassfield
   - open-world.md#a-meadow-in-the-wind
@@ -44,7 +44,7 @@ variants:
     description: "`height`, a function from a place to a node, says how high the grass grows, down to none; a texture the page writes into is a mower."
     demo: tall-grass
   - name: Withered, ripe, glowing
-    description: "`lean`, `bend`, `bladeWidth`, `ears` and a `color` that runs from root to tip make a dead lawn, wheat, reeds or a plain of light of it; `setLook()` and uniforms in `color` turn one into another while the page runs."
+    description: "`lean`, `bend`, `bladeWidth`, `ears`, `earLength` and a `color` that runs from root to tip make a dead lawn, wheat, reeds or a plain of light of it; `setLook()` and uniforms in `color` turn one into another while the page runs."
     demo: tall-grass
   - name: A bed or a roof garden
     description: "`area` keeps the grass to a rectangle; nothing is drawn beside it, and `turfNode()` shows the ground of the page there."

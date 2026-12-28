@@ -68,12 +68,12 @@ export function toonMaterial(
   material.colorNode = Fn(() => {
     const paint: N = (texel ? texel.rgb : vec3(1)).toVar();
     if (tint) paint.mulAssign(tint);
-    if (unlit) return air.haze(paint.mul(air.sunAt(positionWorld.xz).mul(0.22).add(0.78)), positionWorld);
+    if (unlit) return air.haze(paint.mul(air.sunAt(positionWorld).mul(0.22).add(0.78)), positionWorld);
     const n: N = normalize(normalWorld).toVar();
     const view: N = normalize(cameraPosition.sub(positionWorld)).toVar();
     const facing: N = dot(n, air.sun).toVar();
     const open: N = air
-      .sunAt(positionWorld.xz)
+      .sunAt(positionWorld)
       .mul(float(1).sub(air.riderShadeAt(positionWorld.add(n.mul(0.02)))))
       .toVar();
     const lit: N = smoothstep(0.03, 0.09, facing).mul(open).toVar();
@@ -92,7 +92,7 @@ export function toonMaterial(
       paint
         .mul(vec3(0.16, 0.26, 0.08))
         .mul(max(n.y.negate(), 0))
-        .mul(air.sunAt(positionWorld.xz).mul(0.7).add(0.3)),
+        .mul(air.sunAt(positionWorld).mul(0.7).add(0.3)),
     );
 
     // metal: sky above, a dark band at the horizon, the meadow below, each with a hard edge

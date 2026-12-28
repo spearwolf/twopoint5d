@@ -9,7 +9,7 @@ exports:
   - GroundArea
   - WaterLook
 builds: [open-world, strategy-2-5d, website-visual, demo-effects]
-demos: [drowned-district]
+demos: [drowned-district, shieldmaiden-ride]
 guide:
   - open-world.md#water-water
   - open-world.md#a-lake-in-a-landscape

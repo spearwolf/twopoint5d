@@ -336,6 +336,12 @@ describe('GrassField', () => {
     ],
     ['a height that answers a number', {height: () => 1}, 'new GrassField(): height must answer a TSL node, got 1'],
     ['a color that is no function', {color: '#0f0'}, 'new GrassField(): color must be a function, got "#0f0"'],
+    ['an earLength of 0', {earLength: 0}, 'new GrassField(): earLength must be a finite number above 0 and of 1 or less, got 0'],
+    [
+      'an earLength above 1',
+      {earLength: 2},
+      'new GrassField(): earLength must be a finite number above 0 and of 1 or less, got 2',
+    ],
     ['ears that are a number', {ears: 0.1}, 'new GrassField(): ears must be a function, got 0.1'],
     ['a sunAt without an answer', {sunAt: () => {}}, 'new GrassField(): sunAt must answer a TSL node, got undefined'],
     ['a light without an answer', {light: () => {}}, 'new GrassField(): light must answer a TSL node, got undefined'],

@@ -291,6 +291,15 @@ describe('grass field — blades on the ground, in the wind and under feet', fun
         earColor: '#e9c46a',
       },
     ],
+    [
+      'a meadow in seed',
+      {
+        color: (_xz, up) => mix(vec3(0.05, 0.2, 0.04), vec3(0.2, 0.4, 0.06), up),
+        ears: () => vec3(0.2).x,
+        earLength: 0.6,
+        earColor: '#e9d9a0',
+      },
+    ],
     ['a plain that glows', {lean: 0.1, density: 260, light: unlit, color: (_xz, up) => vec3(0.02, 1.2, 1.4).mul(up.mul(up))}],
   ];
   for (const [name, options] of looks) {

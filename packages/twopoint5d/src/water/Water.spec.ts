@@ -280,7 +280,24 @@ describe('Water', () => {
     });
   });
 
+  test('setSun() takes the direction of a vector of any length', () => {
+    const water = makeWater();
+    const towardsSun = new Vector3(0, 30, -40);
+    water.setSun(towardsSun);
+    expect(waterUniformsOf(water).sun.value.toArray()).toEqual([0, 0.6, -0.8]);
+    expect(towardsSun.toArray()).toEqual([0, 30, -40]);
+  });
+
   describe('raycast()', () => {
+    test('answers only between near and far of the ray', () => {
+      const water = makeWater();
+      const down = (near: number, far: number) =>
+        new Raycaster(new Vector3(0, 10, 0), new Vector3(0, -1, 0), near, far).intersectObject(water);
+      expect(down(0, 9)).toHaveLength(0);
+      expect(down(11, 100)).toHaveLength(0);
+      expect(down(0, 11)).toMatchObject([{distance: 10, object: water}]);
+    });
+
     const hits = (water: Water, x: number, y: number, z: number, down: number): Vector3[] =>
       new Raycaster(new Vector3(x, y, z), new Vector3(0, down, -1).normalize()).intersectObject(water).map(({point}) => point);
 

@@ -68,7 +68,11 @@
         "lightPatchesAt",
         "windAt",
         "Wind",
-        "bendByWind"
+        "bendByWind",
+        "GroundTracks",
+        "bendByTracks",
+        "Water",
+        "GrassField"
       ]
     },
     {
@@ -108,6 +112,7 @@
         "CameraBasedVisibility",
         "ChunkQuadTreeNode",
         "Map2D",
+        "Map2DSpatialHashGrid",
         "Map2DTileCoords",
         "Map2DTileRenderer",
         "RectangularVisibilityArea",

@@ -1,10 +1,10 @@
 # Proposal: a grass field — a meadow of single blades, as far as the eye reaches
 
-Status: **phases A and B implemented** — see [`docs/open-world.md`](../open-world.md), "A meadow of single blades:
-`GrassField`"; `src/grass/` and `packages/twopoint5d-testing/test/grass-field.test.js`. Phase C, the demo, is open. **No
+Status: **implemented** — see [`docs/open-world.md`](../open-world.md), "A meadow of single blades:
+`GrassField`"; `src/grass/` and `packages/twopoint5d-testing/test/grass-field.test.js`. **No
 phone was measured**: the costs of §7 are those of a desktop card and of a graphics unit inside a CPU, which stands for the
-laptop. The working model is `Grass.ts` of the lookbook demo `shieldmaiden-ride`, with what `Ground.ts` paints under and
-behind it. Deviations of the build from the first draft of this spec, which the sections below now state as built:
+laptop. The meadow of the lookbook demo `shieldmaiden-ride`, once built by hand and the working model, is a `GrassField`
+(`grass.ts`), and its ground takes `turfNode()` (`Ground.ts`). Deviations of the build from the first draft of this spec, which the sections below now state as built:
 
 - **All rings hold the same blades.** Shared patches with blades of their own per ring would exchange every blade of a
   patch as it changes its ring, some 30 blade heights from the eye: a pop. A patch of a coarser ring now holds the first
@@ -39,7 +39,8 @@ behind it. Deviations of the build from the first draft of this spec, which the 
 - **`turfNode()` takes a second colour, `bare`**, for where the `height` is 0 and beside the `area`, and **`turfGlowNode()`**
   hands over what of the turf is brighter than white, or the halo of a glowing plain ended with its blades.
 - **A seed head has joints of its own**, a thin stalk, a short wide head and two rows of grains drawn in the fragment
-  stage: wheat out of pale blades was yellow grass.
+  stage: wheat out of pale blades was yellow grass. **`earLength`** came with the demo: thick ears stood in its meadow as
+  white dots, where slender ones are strokes of light.
 - **What is trodden lies**: the crush lays a blade over and presses it flat instead of shortening it to a stub.
 - **`src/wind/` is read by two internals as well**: the angle of the sway, so that blades and trees swing at one pace, and
   the bytes of its noise, for the tufts.
@@ -47,7 +48,7 @@ behind it. Deviations of the build from the first draft of this spec, which the 
 ## 1. Goal
 
 Grass out of sprites stands in tufts: painted, light on the GPU, and good from a camera at some distance. A
-camera down in the meadow wants blades. The demo draws up to 800 000 of them at a time, and they read as one
+camera down in the meadow wants blades. `shieldmaiden-ride` draws up to 900 000 of them at a time, and they read as one
 soft surface through which the wind runs. Three things make that hard to rebuild: the blades have to thin out
 with the distance without anybody noticing; each must bend without growing longer; and the ground has to take
 over the look where the last blade stands.
@@ -63,7 +64,7 @@ The measures of the goal:
 - no blade pops up or vanishes at a walk, a gallop or a flight, at any `quality`;
 - nothing is uploaded while the camera moves: the blades stay on the GPU;
 - the rim of the grass is not to be found in a still;
-- `shieldmaiden-ride` stands on it and looks as it does today.
+- `shieldmaiden-ride` stands on it and looks as it did with a meadow of its own.
 
 ## 2. Concepts
 
@@ -88,8 +89,8 @@ the blades covers the cell as evenly as all of them. A patch at a distance draws
 out it has shrunk into the ground, so nothing pops.
 
 `quality`, 0 to 1, lowers the density in the same way, widening included. It is the control for slower machines,
-and it may be changed while the page runs. In the demo the matching number only leaves blades out, which makes the
-meadow bald.
+and it may be changed while the page runs. A number that only left
+blades out would make the meadow bald.
 
 ### 2.3 A blade
 
@@ -144,7 +145,8 @@ grass.quality = slow ? 0.4 : 1;
     ([`terrain.md`](terrain.md) §3) is one;
   - `height(xz)`, `color(xz, up)`: the functions of §2.4, `up` 0 at the root of a blade to 1 at its tip; full height and a
     green without them;
-  - `ears`: the share of blades that carry a seed head, a function of the place; none without it;
+  - `ears`: the share of blades that carry a seed head, a function of the place; none without it; `earLength`, 0.2, how
+    much of the stalk the head takes, a longer one slimmer by the root of its length;
   - `wind`: a `Wind` ([`wind.md`](wind.md) §3); without one the blades stand still in their own lean;
   - `tracks`: a `GroundTracks` ([`ground-tracks.md`](ground-tracks.md) §3), out of whose way they bend;
   - `sunAt`, `light`, `finish`, `sunColor`, `shade`: as `Water` has them ([`water.md`](water.md) §3), so one set of
@@ -206,7 +208,7 @@ Chosen: shared patches in rings, thinned by rank (§2.1, §2.2).
 | --- | --- | --- |
 | **A** — the blades | patches, rings, rank, `quality`, `height`, `color`, light, `wind`; on flat ground; guide section, catalog entry, specs, browser tests | a flight over the field shows no pop in a sequence of stills; frame times at three values of `quality` are measured on a desktop, a laptop and a phone and stand in the guide |
 | **B** — on the land | `ground`, `tracks`, `ears`, `turfNode()`; the guide's recipe of a meadow on hills | the rim is not to be found, and a walker leaves a lane |
-| **C** — the demo | `shieldmaiden-ride` onto it: `Grass.ts` goes, `Ground.ts` takes `turfNode()`; the agent package of §9 | the preview of the demo looks as before, and its frame time is no higher |
+| **C** — the demo, built | `shieldmaiden-ride` onto it, its ground with `turfNode()`; the agent package of §9 | the preview of the demo looks as before, and its frame time is no higher |
 
 Phase A needs `wind.md`, phase B a `ground` of any kind and `ground-tracks.md`, phase C the demo on `Terrain`,
 `Wind`, `GroundTracks` and the shadows of [`shadows-on-hills.md`](shadows-on-hills.md).
@@ -252,4 +254,4 @@ Open: a phone, and the Radeon under WebGL 2, where its driver answers no times.
 - The sizes of the rings are no options: they follow from the `reach`, and `quality` is the control for the cost.
 - `Water` keeps its `groundHeight`: a terrain goes in as `(xz) => terrain.heightNode(xz)`.
 - Patches without any grass are not found out on the CPU beyond the `area`.
-- The falloff of the density is that of the demo.
+- The falloff of the density was found by eye in the demo.

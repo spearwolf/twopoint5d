@@ -701,14 +701,18 @@ Measured with the two levels and the layer above, on noise of eleven octaves, on
 - **Pacing to and fro** costs nothing: the windows move once the point of `follow()` is a quarter of a finest tile
   away from their middle.
 - **The draw**: about 100 draw calls and 170 000 triangles from eye level, below 0.1 ms of the GPU at 1280 × 720
-  with a `MeshStandardNodeMaterial`, a tenth of that for the vertices that sink towards `fineWithin`.
+  with a `MeshStandardNodeMaterial`, a tenth of that for the vertices that sink towards `fineWithin`. With a material that
+  reads a dozen textures the calls count on WebGL 2: *the shieldmaiden's ride* draws 90 fewer with a `tileSize` of 160
+  and 128 `texels` in place of 80 and 64, the same land, and a frame took 1.5 ms less there; on WebGPU the difference
+  was lost in the noise.
 - **Memory**: 8 bytes a texel for the heights and 4 for a layer, `(view / tileSize + 1) · (texels + 3)` texels a
   side: 8 MB for the heights of the fine level and 4 for the layer, 0.5 and 2 MB for the coarse one, and half as
   much as the heights again on the CPU.
 - **Textures**: a level takes two of the 16 a fragment shader may read on every device, and one more for each layer:
-  three levels with one layer are 9, with two layers 12. A material that reads paintings and a `GroundShadowMap` as well
-  is soon at the limit, so pack what hangs on the place into the four values of one layer. Over the limit the ground is
-  not drawn, and the console says so.
+  three levels with one layer are 9, with two layers 12. The other blocks add to it: a `GroundShadowMap` three,
+  `causticsNode()` of a `Water` two, a `GroundTracks`, a `Wind` and the turf of a `GrassField` one each. A material that
+  reads them all, or paintings of its own, is soon at the limit, so pack what hangs on the place into the four values of
+  one layer. Over the limit the ground is not drawn, and the console says so.
 - **Accuracy**: `height()` and `heightNode()` agree to 2 cm for heights up to ±2000 where the finest level holds
   the place.
 
@@ -2896,7 +2900,8 @@ export const neon = () =>
 ```
 
 - **Wheat, rye, reeds** are `ears`: a thin stalk with a head of grains on top. The share of the blades that carry one is
-  seen from afar as well, in the colour of the ground.
+  seen from afar as well, in the colour of the ground. A summer meadow takes a few hundredths with an `earLength` of 0.6:
+  pale strokes between the green.
 - **From one world to the next while the page runs**: the two colours and the share of ears as uniforms that `color` and `ears`
   read, and `setLook()` for the light. Mixed by the distance to a point, the new land runs over the old one as a wave, as in
   *tall grass*, where a dead lawn turns into wheat, a wet spring and a simulation. One field does it: no shader is built anew.
@@ -2987,6 +2992,7 @@ one set of functions lights the meadow and the lake in it. The lights of the sce
 | `height` | `(xz) => node`: how high the grass grows, 0 to 1 | 1 | paths, clearings, a shore |
 | `color` | `(xz, up) => node`: the colour before any light, `up` 0 at the root to 1 at the tip | a green | always |
 | `ears` | `(xz) => node`: the share of the blades with a seed head, 0 to 1 | none | wheat, reeds |
+| `earLength` | how much of its stalk a seed head takes, above 0 to 1; the longer, the slimmer | 0.2 | 0.2 a thick ear of wheat, 0.5 a slender panicle of meadow grass, 0.8 a dry blade among green ones |
 | `wind` | a `Wind`; without one the blades stand still | none | as soon as the scene has one |
 | `tracks` | a `GroundTracks` whose presses and prints lay the blades down | none | whoever walks or drives through it |
 | `sunAt` | `(xz) => node`: how much of the sun reaches the ground, 0 to 1 | 1 | shadows that lie on the meadow |
@@ -3019,7 +3025,7 @@ nothing. `visible` and `layers` work as on any object.
 With a message that names the call, and nothing built or changed then:
 
 - `new GrassField()`: a `bladeHeight`, `bladeWidth`, `density` or `reach` that is not above 0 or not finite, a `lean`,
-  `bend` or `shine` below 0, a side of the `area` that is not above 0, with a `RangeError`; so a `density` and `reach`
+  `bend` or `shine` below 0, an `earLength` outside 0 to 1, a side of the `area` that is not above 0, with a `RangeError`; so a `density` and `reach`
   that would take more than a million blades to be kept, with their number.
 - A `ground` that is no number and has no `height()` and `heightNode()`, a function that is none or answers no node, a
   `wind` or `tracks` that is none, a colour that is none, with a `TypeError`; a disposed `wind` or `tracks` with an

@@ -26,6 +26,7 @@ import {assertAnswersNode} from '../utils/assertAnswersNode.js';
 import {assertFinite} from '../utils/assertFinite.js';
 import {assertFiniteAtLeast} from '../utils/assertFiniteAtLeast.js';
 import {assertPositiveFinite} from '../utils/assertPositiveFinite.js';
+import {assertPositiveShare} from '../utils/assertShare.js';
 import {describeThreeValue} from '../utils/describeThreeValue.js';
 import {describeValue} from '../utils/describeValue.js';
 import {type GroundArea, readGroundArea} from '../utils/GroundArea.js';
@@ -34,7 +35,7 @@ import {isRecord} from '../utils/isRecord.js';
 import {readTowardsSun} from '../utils/readTowardsSun.js';
 import {GUST_TEXELS, gustNoise} from '../wind/gustNoise.js';
 import {Wind, WindInternals} from '../wind/Wind.js';
-import {type PatchBlades, patchBlades, patchGeometry} from './grassBlades.js';
+import {EAR_LENGTH, type PatchBlades, patchBlades, patchGeometry} from './grassBlades.js';
 import {type GrassLook, type ReadGrassLook, readGrassLook, SUMMER_DAY} from './grassLook.js';
 import {type GrassGraph, type GrassUniforms, glowOf, grassBlade, grassUniforms, type N, turf} from './grassNodes.js';
 import {bladesOf, bladesPerCell, CELL, type GrassRing, grassRings, shareAt} from './grassRings.js';
@@ -95,6 +96,11 @@ export interface GrassFieldOptions extends Partial<GrassLook> {
   readonly color?: (xz: Node<'vec2'>, up: Node<'float'>) => Node<'vec3'>;
   /** The share of the blades that carry a seed head at a place, 0 to 1; none by default. */
   readonly ears?: (xz: Node<'vec2'>) => Node<'float'>;
+  /**
+   * How much of its stalk a seed head takes, above 0 to 1: 0.2 by default, a short, thick ear of wheat; 0.5 a slender
+   * panicle, as meadow grass has it; 0.8 a dry blade among green ones. The longer, the slimmer.
+   */
+  readonly earLength?: number;
   /** The wind that bends the blades and runs over them as light. Without one they stand still. It stays the caller's. */
   readonly wind?: Wind;
   /** The tracks the blades bend away from and lie down in. They stay the caller's. */
@@ -185,7 +191,7 @@ export class GrassField extends Object3D {
       throw new TypeError(`${NEW}: the options must be an object, got ${describeValue(options)}`);
     }
     const {bladeHeight = 1, bladeWidth = 0.021, density = 420, reach = 300, lean = 0.33, bend = [0.85, 2]} = options;
-    const {ground = 0, height, color, ears, wind, tracks, sunAt, light, finish} = options;
+    const {ground = 0, height, color, ears, earLength = EAR_LENGTH, wind, tracks, sunAt, light, finish} = options;
     assertPositiveFinite(bladeHeight, NEW, 'bladeHeight');
     assertPositiveFinite(bladeWidth, NEW, 'bladeWidth');
     assertPositiveFinite(density, NEW, 'density');
@@ -196,6 +202,7 @@ export class GrassField extends Object3D {
     }
     assertFiniteAtLeast(bend[0], NEW, 'bend[0]', 0);
     assertFiniteAtLeast(bend[1], NEW, 'bend[1]', 0);
+    assertPositiveShare(earLength, NEW, 'earLength');
     this.#area = options.area === undefined ? undefined : readGroundArea(options.area, NEW);
     const xz = vec2(0);
     const place = vec3(0);
@@ -234,7 +241,7 @@ export class GrassField extends Object3D {
     this.#rings = rings.map((ring) => ({
       ...ring,
       side: ring.cells * CELL * bladeHeight,
-      blades: patchBlades(ring, this.#full),
+      blades: patchBlades(ring, this.#full, earLength),
       patches: [],
       used: 0,
     }));
@@ -268,6 +275,7 @@ export class GrassField extends Object3D {
       height: height as GrassGraph['height'],
       color: (color as GrassGraph['color'] | undefined) ?? (() => vec3(green.r, green.g, green.b)),
       ears: ears as GrassGraph['ears'],
+      earLength,
       wind,
       tracks,
       sunAt: sunAt as GrassGraph['sunAt'],
@@ -296,10 +304,7 @@ export class GrassField extends Object3D {
   }
 
   set quality(quality: number) {
-    if (typeof quality !== 'number' || !(quality > 0 && quality <= 1)) {
-      throw new RangeError(`GrassField: quality must be a finite number above 0 and of 1 or less, got ${describeValue(quality)}`);
-    }
-    this.#quality = quality;
+    this.#quality = assertPositiveShare(quality, 'GrassField', 'quality');
     this.#uniforms.quality.value = quality;
   }
 

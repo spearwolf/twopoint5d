@@ -1,9 +1,9 @@
 # Proposal: terrain — a ground with hills, endless, read alike by the shader and the page
 
-Status: **phases A and B implemented** — `Terrain` and `TerrainMesh` in `src/terrain/`, documented in the
+Status: **implemented** — `Terrain` and `TerrainMesh` in `src/terrain/`, documented in the
 guide `open-world.md`, "A ground with hills: `Terrain` and `TerrainMesh`", and held by the specs beside the
-sources and by `terrain.test.js` of `packages/twopoint5d-testing`. Phase C, the lookbook demo
-`shieldmaiden-ride` on it, is open; its `Land.ts` and `Ground.ts` are the working model.
+sources and by `terrain.test.js` of `packages/twopoint5d-testing`. The lookbook demo `shieldmaiden-ride`, whose
+hand-built ground was the working model, stands on it: `land.ts` holds its levels and layers, `Ground.ts` its material.
 
 Where the build left the first draft:
 
@@ -44,7 +44,7 @@ Where the build left the first draft:
 
 The library keeps standing things on an endless ground — `Map2D`, `FieldSquares`, `Scatter` —, but the
 ground itself is the plane y = 0. A page that wants hills builds everything between its height function and
-the picture by hand: `shieldmaiden-ride` spends some 500 lines on it, and the hard part is not the drawing.
+the picture by hand: `shieldmaiden-ride` spent some 500 lines on it, and the hard part is not the drawing.
 It is that hooves, camera, grass, water and ground have to agree on one height, in the shader and on the CPU,
 while the land is worked out piece by piece around the rider.
 
@@ -62,7 +62,7 @@ The measures of the goal:
   holds the place, heights up to ±2000 m included;
 - a ride across the land never works past the milliseconds of its budget by more than one row of a tile;
 - the way back shows the same land;
-- `shieldmaiden-ride` stands on it and looks as it does today.
+- `shieldmaiden-ride` stands on it and looks as it did on its own ground.
 
 This lifts a limit the library states today: "the ground of the library is flat" (`natural-scatter.md` §10) and
 "the ground is the plane y = 0" (`scenery-effects.md` §2). `Scatter` needs no change: its `heightAt` option
@@ -98,9 +98,8 @@ the normal. One half float holds a height of 30 m to 1.6 cm, but one of 600 m on
 both, the remainder within ±8 and so to 4 mm. The shader loads the texels and mixes them in full precision: a
 sampler may filter half floats in half precision.
 
-A tape needs room for every square in view, those its rim cuts included. The demo has the page keep
-`LAND_VIEW` two tiles smaller than `LAND_WINDOW`, by hand. The terrain works the window out of its view
-instead, and therefore owns its `Map2D` (§3).
+A tape needs room for every square in view, those its rim cuts included. The terrain works the
+window out of its view, so that no page has to keep the two apart by hand, and therefore owns its `Map2D` (§3).
 
 ### 2.3 Levels
 
@@ -116,8 +115,8 @@ still being worked out shows the coarse land and never the land that lay on the 
 has none beneath it: there `heightNode()` answers what lay on the tape, `heldNode()` is 0, and `height()` asks the
 function.
 
-In the demo the far country is geometry of its own, whose heights no shader can read; the water has to treat
-every lake out there as 9 m deep. With levels the far heights are read as the near ones are.
+Were the far country geometry of its own, no shader could read its heights, and the water would have to guess the
+depth of every lake out there. With levels the far heights are read as the near ones are.
 
 ### 2.4 Layers
 
@@ -204,8 +203,8 @@ grid smooths away between its texels; a thing set a few centimetres into the gro
 - **Working a tile out.** A tile is a job in steps, as `ScatterJob` is: one step works one row of texels, with
   a rim of one texel for the normals at its border. The terrain joins the budget by its public
   `join()` ([`object-squares.md`](object-squares.md) §3; whichever of the two is built first brings it) and works
-  the tile nearest to the point of `follow()` first, coarse levels before fine ones. The demo's step is a
-  whole tile of 4 356 heights, which is more than its 2.5 ms on a slow machine.
+  the tile nearest to the point of `follow()` first, coarse levels before fine ones. A
+  whole tile of 4 356 heights in one step would be more than a budget of 2.5 ms on a slow machine.
 - **Upload.** A finished tile waits as a patch of its own until `update(renderer)` copies it onto the tape with
   `copyTextureToTexture()`, and only then its texel of the mask is set. The budget knows no renderer, so the
   two are apart. The CPU copy is written at the same moment, so the page and the shader change together.
@@ -237,13 +236,13 @@ Refused, in the words of the library's rules (`AGENTS.md`, "Error and warning me
 ## 6. Approaches considered
 
 - **The height as an option of `Map2D`.** The map would then carry a concern none of its other users has, and
-  its tile size would tie the ground to the trees. The demo runs five maps with five tile sizes, and that is
-  right.
+  its tile size would tie the ground to the trees. The demo runs three maps beside its terrain, each with a tile size of its own, and
+  that is right.
 - **`Terrain` as the factory of a `Map2D` the page builds**, as `FieldSquares` is. The tape holds only so many
   tiles, so the view of the page's map would have to fit the terrain's window, a rule nobody sees until the land
   tears. Rejected: the terrain owns its maps.
-- **Geometry per tile, worked out on the CPU.** It is what the demo does far out. The shader of the grass, of
-  the water and of the tracks cannot read it, and those are the reason for the whole thing.
+- **Geometry per tile, worked out on the CPU.** The shader of the grass, of the water and of the
+  tracks cannot read it, and those are the reason for the whole thing.
 - **A clipmap of rings that travel with the camera.** Fewer draw calls, but every ring reworks a border in
   every frame, and the tiles of a `Map2D` are what the rest of the library is laid out in.
 
@@ -253,9 +252,9 @@ Chosen: tapes in levels, filled by the squares of a `Map2D` (§2.2, §2.3).
 
 | phase | what | done when |
 | --- | --- | --- |
-| **A** — `Terrain`, built | tapes, levels, layers, the budgeted job, `height()`, `normal()`, the nodes; guide section, catalog entry, specs, browser tests | the measures of §1 hold in the specs and tests, but for the demo |
+| **A** — `Terrain`, built | tapes, levels, layers, the budgeted job, `height()`, `normal()`, the nodes; guide section, catalog entry, specs, browser tests | the measures of §1 hold in the specs and tests |
 | **B** — `TerrainMesh`, built | the grids, skirts, levels that leave out, `raycast()`; the guide's recipe of a hilly meadow with trees and a walker | a still shows no crack at any border of tiles and levels, seen from 1 m and from 200 m |
-| **C** — the demo | `shieldmaiden-ride` on `Terrain` and `TerrainMesh`; `Land.ts` goes, `Ground.ts` keeps its materials and its mountains; the agent package of §9 | the preview of the demo looks as before, and its frame time is no higher |
+| **C** — the demo, built | `shieldmaiden-ride` on `Terrain` and `TerrainMesh`; `Ground.ts` holds its material and its mountains; the agent package of §9 | the preview of the demo looks as before, and its frame time is no higher |
 
 [`water.md`](water.md), [`shadows-on-hills.md`](shadows-on-hills.md), [`object-squares.md`](object-squares.md),
 [`ground-tracks.md`](ground-tracks.md), [`wind.md`](wind.md) and [`grass-field.md`](grass-field.md) stand beside it: none needs a `Terrain`, each fits one, and each says how.
