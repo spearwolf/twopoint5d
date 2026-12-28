@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {type IDemo, loadMetadataForDemos} from '~demos/utils/loadMetadataForDemos';
 import {assetKinds} from '../site/catalogVocabulary.js';
-import {assetChips, lookbookStrip, SHOWCASE_DEMOS} from './landingData.js';
+import {assetChips, lookbookStrip, SHOWCASE_DEMOS, WORLDS} from './landingData.js';
 
 describe('the asset chips of the landing page', () => {
   it('lists the seven asset chips in the order of the page', () => {
@@ -57,5 +57,13 @@ describe('the lookbook strip of the landing page', () => {
     const strip = lookbookStrip(demos);
     expect(strip.shown.map((d) => d.previewImage)).toEqual(SHOWCASE_DEMOS.map((name) => `${name}.webp`));
     expect(strip.more).toBe(demos.length - 8);
+  });
+});
+
+describe('the worlds of the landing page', () => {
+  it('shows a demo of the lookbook for every block, each once and none of them on the wall of posters', () => {
+    const names = WORLDS.map(({demo}) => demo);
+    expect(lookbookStrip(loadMetadataForDemos().demos, names).shown).toHaveLength(7);
+    expect(new Set([...names, ...SHOWCASE_DEMOS]).size).toBe(names.length + SHOWCASE_DEMOS.length);
   });
 });
