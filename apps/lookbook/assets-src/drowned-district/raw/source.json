@@ -1,5 +1,6 @@
 {
   "about": "Curated Higgsfield results behind the art of drowned-district, made with the Higgsfield CLI (`higgsfield generate create <model> …`). `pnpm lookbook:assets` reads these files and never calls Higgsfield. Pictures are stored as WebP of quality 82, the skiff as it came, the other models with their picture scaled from 2048 to 1024 pixels.",
+  "license": "CC0-1.0",
   "generated": "2026-12-28",
   "files": [
     {

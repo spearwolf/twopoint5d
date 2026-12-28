@@ -1,5 +1,6 @@
 {
   "about": "Curated results of Higgsfield for the demo dead-mile. Made once; `pnpm lookbook:assets` reads these files and never calls a model.",
+  "license": "CC0-1.0",
   "generated": "2026-12-28",
   "tool": "higgsfield CLI 1.2.5: higgsfield generate create <model> --prompt … --image <reference> …",
   "stored": {

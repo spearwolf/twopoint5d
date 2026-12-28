@@ -533,7 +533,7 @@
       "title": "The plain, the survivor and the dead of long shadows",
       "origin": "ai",
       "license": "CC0-1.0",
-      "tools": ["Higgsfield", "GPT Image 2.6", "Nano Banana 2", "Meshy", "Blender", "Claude"],
+      "tools": ["Higgsfield", "GPT Image 2.6", "Nano Banana 2", "Multi-Image to 3D", "Blender", "Claude"],
       "files": [
         "public/assets/long-shadows/survivor.glb",
         "public/assets/long-shadows/suit.glb",
