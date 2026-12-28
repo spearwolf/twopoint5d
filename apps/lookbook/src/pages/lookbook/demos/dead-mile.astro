@@ -1,0 +1,465 @@
+---
+import '@fontsource-variable/archivo/wdth.css';
+import '@fontsource/ibm-plex-mono/latin-500.css';
+import Layout from '~layouts/VanillaDemo.astro';
+import assetsUrl from '~demos/utils/assetsUrl';
+import {description, title} from './_dead-mile.json';
+---
+
+<Layout title={title} description={description} fullscreenCanvas>
+  <demo-ui>
+    <p class="status" data-status role="status">counting the wrecks …</p>
+
+    <div class="dash" data-hud hidden>
+      <p class="speed"><b data-speed>0</b><span>km/h</span></p>
+      <p class="tank"><span>boost</span><meter data-boost min="0" max="6" value="3">3 s</meter></p>
+      <p class="loot"><b data-scrap>0</b> scrap <i>·</i> <b data-fallen>0</b> dusted</p>
+    </div>
+
+    <p class="shout" data-shout aria-live="polite"></p>
+
+    <form class="world" data-world hidden>
+      <label>world <input data-seed type="number" inputmode="numeric" min="0" max="999999" step="1" value="7" /></label>
+      <button type="submit">drive there</button>
+      <button type="button" data-dice>roll <kbd>N</kbd></button>
+      <button type="button" data-view>view <kbd>C</kbd></button>
+      <button type="button" data-toggle aria-pressed="false">field display <kbd>M</kbd></button>
+    </form>
+
+    <div class="device" data-device hidden style={`--housing: url(${assetsUrl('dead-mile/device.webp')})`}>
+      <canvas data-map width="1240" height="660" aria-label="A map of the squares around the car, as they come and go"></canvas>
+    </div>
+
+    <p class="help" data-help hidden>
+      <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> drive · <kbd>Space</kbd> handbrake · <kbd>Shift</kbd> boost ·
+      <kbd>H</kbd> horn <span class="touch">· or rest a finger on the road and steer with it</span>
+    </p>
+  </demo-ui>
+</Layout>
+
+<style>
+  body {
+    background: #b8431a;
+  }
+  canvas {
+    touch-action: none;
+  }
+  demo-ui > * {
+    --acid: #b4ff0a;
+    --bone: #ffe9c9;
+    --ink: #140a08;
+    margin: 0;
+    color: var(--bone);
+    font-family: 'Archivo Variable', sans-serif;
+    font-stretch: 125%;
+  }
+  demo-ui [hidden] {
+    display: none;
+  }
+  p {
+    margin: 0;
+  }
+  .status {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    translate: -50% -50%;
+    padding: 0.4em 0.9em;
+    background: var(--ink);
+    font-size: 1.1rem;
+    font-weight: 700;
+    pointer-events: none;
+  }
+  .dash {
+    position: fixed;
+    left: 1.5rem;
+    bottom: 1.25rem;
+    pointer-events: none;
+    text-shadow: 0 2px 0 var(--ink);
+  }
+  .speed {
+    display: flex;
+    align-items: baseline;
+    gap: 0.4rem;
+    line-height: 0.82;
+  }
+  .speed b {
+    min-width: 2.05em;
+    font-size: clamp(3.2rem, 7vw, 6rem);
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.04em;
+    color: var(--bone);
+    -webkit-text-stroke: 0.09em var(--ink);
+    paint-order: stroke fill;
+    text-shadow: 0.05em 0.05em 0 var(--ink);
+  }
+  .speed span,
+  .tank span {
+    font-weight: 800;
+    font-size: 0.8rem;
+  }
+  .tank {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-top: 0.7rem;
+  }
+  meter {
+    appearance: none;
+    width: 11rem;
+    height: 0.75rem;
+    border: 2px solid var(--ink);
+    background: rgb(20 10 8 / 70%);
+  }
+  meter::-webkit-meter-inner-element {
+    display: block;
+  }
+  meter::-webkit-meter-bar {
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+    background: rgb(20 10 8 / 70%);
+  }
+  meter::-webkit-meter-optimum-value {
+    border-radius: 0;
+    background: var(--acid);
+  }
+  meter::-moz-meter-bar {
+    background: var(--acid);
+  }
+  .loot {
+    margin-top: 0.45rem;
+    font-size: 0.95rem;
+    font-weight: 700;
+  }
+  .loot b {
+    color: var(--acid);
+    font-variant-numeric: tabular-nums;
+  }
+  .shout {
+    position: fixed;
+    top: 24%;
+    left: 50%;
+    translate: -50% 0;
+    rotate: -3deg;
+    padding: 0.1em 0.5em;
+    background: var(--ink);
+    color: var(--acid);
+    font-size: clamp(1.6rem, 4.5vw, 3.4rem);
+    font-weight: 900;
+    white-space: nowrap;
+    opacity: 0;
+    transition: opacity 0.35s;
+    pointer-events: none;
+  }
+  .shout[data-loud] {
+    opacity: 1;
+    transition-duration: 0.05s;
+  }
+  .world {
+    position: fixed;
+    top: calc(var(--demo-nav-bar-height) + 0.75rem);
+    left: 1.5rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+  .world label,
+  .world button {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    height: 2rem;
+    padding: 0 0.7rem;
+    border: 0;
+    background: rgb(20 10 8 / 82%);
+    color: var(--bone);
+    font: inherit;
+  }
+  .world button {
+    cursor: pointer;
+  }
+  .world button:hover,
+  .world button[aria-pressed='true'] {
+    background: var(--acid);
+    color: var(--ink);
+  }
+  .world :focus-visible {
+    outline: 3px solid var(--acid);
+    outline-offset: 2px;
+  }
+  .world input {
+    width: 5.2em;
+    border: 0;
+    background: none;
+    color: var(--acid);
+    font: inherit;
+    font-size: 1rem;
+    font-variant-numeric: tabular-nums;
+  }
+  /* the housing is painted with a hole in it, and the canvas lies behind the hole */
+  .device {
+    position: fixed;
+    right: 1rem;
+    bottom: 0.75rem;
+    width: min(46rem, 48vw, 100vw - 2rem);
+    aspect-ratio: 900 / 673;
+    pointer-events: none;
+    filter: drop-shadow(0 10px 14px rgb(20 10 8 / 55%));
+    transform-origin: 100% 100%;
+    animation: raise 0.28s cubic-bezier(0.2, 1.3, 0.5, 1);
+  }
+  .device canvas {
+    position: absolute;
+    left: 15.6%;
+    top: 25.8%;
+    width: 68.8%;
+    height: 48.8%;
+  }
+  .device::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--housing) center / 100% 100% no-repeat;
+  }
+  /* the glass: lines of the tube, scratches, and the light of the evening on it */
+  .device::before {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    inset: 25.8% 15.6% 25.4%;
+    background:
+      linear-gradient(
+        112deg,
+        transparent 30%,
+        rgb(255 233 201 / 10%) 31% 40%,
+        transparent 41% 46%,
+        rgb(255 233 201 / 6%) 47% 50%,
+        transparent 51%
+      ),
+      linear-gradient(27deg, transparent 62.7%, rgb(255 233 201 / 38%) 62.8% 62.95%, transparent 63.05%),
+      linear-gradient(151deg, transparent 34.8%, rgb(255 233 201 / 26%) 34.9% 35%, transparent 35.1%),
+      linear-gradient(8deg, transparent 21.9%, rgb(255 233 201 / 22%) 22% 22.2%, transparent 22.3%),
+      repeating-linear-gradient(rgb(0 0 0 / 30%) 0 1px, transparent 1px 3px),
+      radial-gradient(ellipse, transparent 55%, rgb(0 0 0 / 60%));
+  }
+  @keyframes raise {
+    from {
+      translate: 0 60%;
+      rotate: 9deg;
+    }
+  }
+  .help {
+    position: fixed;
+    bottom: 1.1rem;
+    left: 50%;
+    translate: -50% 0;
+    font-size: 0.85rem;
+    font-weight: 650;
+    font-stretch: 100%;
+    text-shadow:
+      0 1px 0 var(--ink),
+      0 0 8px var(--ink);
+    white-space: nowrap;
+    pointer-events: none;
+    transition: opacity 0.8s;
+  }
+  .help[data-quiet] {
+    opacity: 0;
+  }
+  .touch {
+    display: none;
+  }
+  kbd {
+    margin: 0 0.08em;
+    padding: 0.05em 0.42em;
+    background: var(--ink);
+    color: var(--bone);
+    font: inherit;
+    font-size: 0.9em;
+  }
+  @media (pointer: coarse) {
+    .touch {
+      display: inline;
+    }
+  }
+  @media (width < 60rem) {
+    .help {
+      bottom: auto;
+      top: calc(var(--demo-nav-bar-height) + 6rem);
+      white-space: normal;
+      width: 90vw;
+      text-align: center;
+    }
+    .device {
+      width: min(30rem, 100vw - 2rem);
+      bottom: 11rem;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .device {
+      animation: none;
+    }
+  }
+</style>
+
+<script>
+  import {on, Priority} from '@spearwolf/eventize';
+  import {CameraProjection, Display, OnDisplayRenderFrame, Stage2D, StageRenderer} from '@spearwolf/twopoint5d';
+  import {Color, PCFShadowMap, PerspectiveCamera} from 'three/webgpu';
+  import {loadDeadMile} from '~demos/dead-mile/assets';
+  import type {Command} from '~demos/dead-mile/Controls';
+  import {Controls} from '~demos/dead-mile/Controls';
+  import {DeadMile} from '~demos/dead-mile/DeadMile';
+  import {FieldMap} from '~demos/dead-mile/FieldMap';
+  import {FAR, inked, NEAR} from '~demos/dead-mile/finish';
+  import {onDemoInit} from '~demos/utils/demoInit';
+  import {DemoParts} from '~demos/utils/demoParts';
+  import {deferPreview} from '~demos/utils/demoPreview';
+  import {getFullscreenCanvas} from '~demos/utils/fullscreenCanvas';
+
+  /** the seconds without a hand on the wheel after which the car drives itself */
+  const PATIENCE = 12;
+
+  const preview = deferPreview();
+  const element = <T extends HTMLElement>(name: string): T => document.querySelector<T>(`[data-${name}]`)!;
+  const [status, hud, form, help, device, shout] = ['status', 'hud', 'world', 'help', 'device', 'shout'].map((name) =>
+    element(name),
+  ) as [HTMLElement, HTMLElement, HTMLFormElement, HTMLElement, HTMLElement, HTMLElement];
+  const [speed, scrap, fallen] = [element('speed'), element('scrap'), element('fallen')];
+  const [boost, seedField, toggle] = [element<HTMLMeterElement>('boost'), element<HTMLInputElement>('seed'), element('toggle')];
+  const query = new URLSearchParams(location.search);
+  const filmed = query.get('preview') === '1';
+
+  const canvas = getFullscreenCanvas();
+  const display = new Display(canvas, {maxPixelRatio: 1.5, antialias: true});
+  const camera = new PerspectiveCamera(56, 16 / 9, NEAR, FAR);
+  const stage = new Stage2D(new CameraProjection(camera, {fit: 'cover'}));
+  const stageRenderer = new StageRenderer(display).setClearColor(new Color('#b8431a')).add(stage);
+  const page = new AbortController();
+  display.onDispose(() => {
+    page.abort();
+    stageRenderer.dispose();
+    stage.dispose();
+  });
+
+  onDemoInit(display, 'dead-mile', async ({renderer}) => {
+    const assets = await loadDeadMile(renderer);
+    if (display.isDisposed) {
+      assets.dispose();
+      return;
+    }
+    const parts = new DemoParts(display);
+    parts.keep(assets);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = PCFShadowMap;
+
+    const seedOf = (text: string | null): number => Math.min(999_999, Math.max(0, Math.round(Number(text)) || 0));
+    const game = parts.keep(new DeadMile({scene: stage.scene, assets, seed: seedOf(query.get('seed') ?? '7')}));
+    stage.postProcess = inked(game.look);
+    const map = new FieldMap(element<HTMLCanvasElement>('map'));
+    const controls = parts.keep(new Controls(canvas));
+
+    // no film for whom motion makes ill: the car waits until it is driven
+    const still = matchMedia('(prefers-reduced-motion: reduce)');
+    const calm = () => {
+      game.calm = still.matches;
+    };
+    calm();
+    still.addEventListener('change', calm, {signal: page.signal});
+
+    let quietAt = 0;
+    const say = (line: string) => {
+      shout.textContent = line;
+      shout.toggleAttribute('data-loud', true);
+      quietAt = performance.now() + 1700;
+    };
+    game.onSiren = (woken) => {
+      if (woken > 0) say(`siren! ${woken} are awake`);
+    };
+
+    // the first picture stands before anybody sees it: the squares ahead, made with a larger budget
+    let stands = false;
+    const goTo = (seed: number) => {
+      if (stands) game.resettle(seed);
+      stands = false;
+      seedField.value = String(seed);
+      // the address names the world: whoever gets the link sees the same one
+      query.set('seed', String(seed));
+      history.replaceState(null, '', `?${query}`);
+      status.textContent = `raising world ${seed} …`;
+      status.hidden = false;
+    };
+    const showMap = (shown: boolean) => {
+      device.hidden = !shown;
+      toggle.setAttribute('aria-pressed', String(shown));
+    };
+    const commands: Record<Command, () => void> = {
+      map: () => showMap(Boolean(device.hidden)),
+      view: () => {
+        controls.touchedAt = performance.now();
+        say(`${game.camera.next()} view`);
+      },
+      world: () => goTo(Math.floor(Math.random() * 1_000_000)),
+      horn: () => {
+        game.horn();
+        say('honk');
+      },
+    };
+    controls.onCommand = (command) => commands[command]();
+    const {signal} = page;
+    element('dice').addEventListener('click', commands.world, {signal});
+    element('view').addEventListener('click', commands.view, {signal});
+    toggle.addEventListener('click', commands.map, {signal});
+    form.addEventListener(
+      'submit',
+      (event) => {
+        event.preventDefault();
+        seedField.blur();
+        goTo(seedOf(seedField.value));
+      },
+      {signal},
+    );
+    goTo(game.seed);
+    if (query.get('map') === '1') showMap(true);
+
+    // `?film=2` opens the film with that shot
+    const shot = query.get('film');
+    if (shot !== null || filmed) game.camera.film(Number(shot ?? 0) || 0);
+    let frames = 0;
+    on(display, OnDisplayRenderFrame, Priority.High, ({now, deltaTime}) => {
+      const eye = stage.camera as PerspectiveCamera;
+      if (!stands) {
+        stands = game.prepare(eye, 24);
+        if (!stands) return;
+        status.hidden = true;
+        hud.hidden = form.hidden = help.hidden = false;
+      }
+      const pedals = controls.read();
+      const resting =
+        !still.matches &&
+        (performance.now() - controls.touchedAt) / 1000 > (frames < 2 || filmed || shot !== null ? 0 : PATIENCE);
+      game.update(eye, renderer, now, Math.min(deltaTime, 0.05), resting ? undefined : pedals);
+      map.note(game.spent);
+      if (!device.hidden) map.draw(now, game.world, game.horde, game.drive, game.budget);
+
+      speed.textContent = String(Math.round(Math.hypot(game.drive.vx, game.drive.vz) * 3.6));
+      scrap.textContent = String(game.scrap);
+      fallen.textContent = String(game.horde.fallen.size);
+      boost.value = game.boost;
+      help.toggleAttribute('data-quiet', !resting && Math.abs(game.drive.speed) > 12);
+      if (quietAt > 0 && performance.now() > quietAt) {
+        shout.removeAttribute('data-loud');
+        quietAt = 0;
+      }
+      // the picture of the card: the station on the left, the road block ahead
+      if (++frames === 62) preview.ready(display);
+    });
+    Object.assign(window, {display, renderer, stage, game, ready: true});
+  });
+
+  display.start();
+</script>

@@ -1,0 +1,253 @@
+{
+  "frames": {
+    "bush-1": {
+      "frame": {
+        "x": 1121,
+        "y": 473,
+        "w": 479,
+        "h": 355
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 479,
+        "h": 355
+      },
+      "sourceSize": {
+        "w": 479,
+        "h": 355
+      }
+    },
+    "bush-2": {
+      "frame": {
+        "x": 386,
+        "y": 882,
+        "w": 352,
+        "h": 355
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 352,
+        "h": 355
+      },
+      "sourceSize": {
+        "w": 352,
+        "h": 355
+      }
+    },
+    "bush-3": {
+      "frame": {
+        "x": 6,
+        "y": 882,
+        "w": 374,
+        "h": 355
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 374,
+        "h": 355
+      },
+      "sourceSize": {
+        "w": 374,
+        "h": 355
+      }
+    },
+    "bush-4": {
+      "frame": {
+        "x": 1606,
+        "y": 473,
+        "w": 379,
+        "h": 355
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 379,
+        "h": 355
+      },
+      "sourceSize": {
+        "w": 379,
+        "h": 355
+      }
+    },
+    "tuft-1": {
+      "frame": {
+        "x": 6,
+        "y": 473,
+        "w": 402,
+        "h": 403
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 402,
+        "h": 403
+      },
+      "sourceSize": {
+        "w": 402,
+        "h": 403
+      }
+    },
+    "tuft-2": {
+      "frame": {
+        "x": 414,
+        "y": 473,
+        "w": 361,
+        "h": 403
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 361,
+        "h": 403
+      },
+      "sourceSize": {
+        "w": 361,
+        "h": 403
+      }
+    },
+    "tumbleweed": {
+      "frame": {
+        "x": 781,
+        "y": 473,
+        "w": 334,
+        "h": 403
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 334,
+        "h": 403
+      },
+      "sourceSize": {
+        "w": 334,
+        "h": 403
+      }
+    },
+    "tree": {
+      "frame": {
+        "x": 1448,
+        "y": 6,
+        "w": 460,
+        "h": 403
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 460,
+        "h": 403
+      },
+      "sourceSize": {
+        "w": 460,
+        "h": 403
+      }
+    },
+    "cactus": {
+      "frame": {
+        "x": 6,
+        "y": 6,
+        "w": 218,
+        "h": 461
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 218,
+        "h": 461
+      },
+      "sourceSize": {
+        "w": 218,
+        "h": 461
+      }
+    },
+    "rocks-1": {
+      "frame": {
+        "x": 716,
+        "y": 6,
+        "w": 438,
+        "h": 460
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 438,
+        "h": 460
+      },
+      "sourceSize": {
+        "w": 438,
+        "h": 460
+      }
+    },
+    "rocks-2": {
+      "frame": {
+        "x": 230,
+        "y": 6,
+        "w": 480,
+        "h": 460
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 480,
+        "h": 460
+      },
+      "sourceSize": {
+        "w": 480,
+        "h": 460
+      }
+    },
+    "post": {
+      "frame": {
+        "x": 1160,
+        "y": 6,
+        "w": 282,
+        "h": 459
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 282,
+        "h": 459
+      },
+      "sourceSize": {
+        "w": 282,
+        "h": 459
+      }
+    }
+  },
+  "meta": {
+    "image": "scrub.webp",
+    "format": "RGBA8888",
+    "size": {
+      "w": 2048,
+      "h": 1243
+    },
+    "scale": "1"
+  }
+}
