@@ -1,6 +1,8 @@
 import {Group, type Object3D} from 'three/webgpu';
 import type {IMap2DTileCoords, IMapTileFactory} from '../map2d/types.js';
+import {randomOfSquare} from '../scatter/hash.js';
 import {assertFinite} from '../utils/assertFinite.js';
+import {assertWholeNumber} from '../utils/assertWholeNumber.js';
 import {describeValue} from '../utils/describeValue.js';
 import {isRecord} from '../utils/isRecord.js';
 import {throwCollected} from '../utils/throwCollected.js';
@@ -15,10 +17,10 @@ const FOCUS = 'ObjectSquares#setFocus()';
 
 /**
  * A square of the ground, as {@link ObjectSquares} hands it to the function that sets down what stands
- * there. Its members may be taken apart: `({col, row, group, onFree}) => …`.
+ * there. Its members may be taken apart: `({x, z, group, random, onFree}) => …`.
  */
 export interface ObjectSquare {
-  /** The column of the square in the grid of the map: what stands in it follows from `col` and `row`. */
+  /** The column of the square in the grid of the map. With {@link row} it names the square on every visit. */
   readonly col: number;
   /** The row of the square in the grid of the map. */
   readonly row: number;
@@ -44,12 +46,28 @@ export interface ObjectSquare {
    * @throws a `TypeError` for what is no function
    */
   readonly onFree: (undo: () => void) => void;
+  /**
+   * The next random number of the square, from 0 up to but not including 1, in the place of
+   * `Math.random()`: the same numbers in the same order each time the square is made, on every machine,
+   * worked out from the {@link ObjectSquaresOptions.seed} and the place of the square. So the wreck stands
+   * where it stood when the player comes back.
+   *
+   * The order counts: a draw left out moves all that follow. Draw first, and only then ask what the player
+   * changed; and draw before an `await`, not after it.
+   */
+  readonly random: () => number;
 }
 
 /** The options of {@link ObjectSquares}. */
 export interface ObjectSquaresOptions {
   /** The milliseconds a frame shares with everything else handed the same budget; one of its own, of 3 ms, without it. */
   readonly budget?: PlantingBudget;
+  /**
+   * A whole number, 0 by default: the {@link ObjectSquare.random} numbers of every square follow from it.
+   * Another seed is another world. Two `ObjectSquares` over the same grid take a seed each, or they draw
+   * the same numbers and set their things down in the same places. Seeds equal modulo 2^32 are the same.
+   */
+  readonly seed?: number;
 }
 
 // a square the map handed in, with what to undo; undefined once it is freed
@@ -57,7 +75,7 @@ interface Square extends ObjectSquare {
   undos: (() => void)[] | undefined;
 }
 
-const squareOf = ({x: col, y: row, view}: IMap2DTileCoords): Square => {
+const squareOf = ({x: col, y: row, view}: IMap2DTileCoords, seed: number): Square => {
   const square: Square = {
     col,
     row,
@@ -71,6 +89,7 @@ const squareOf = ({x: col, y: row, view}: IMap2DTileCoords): Square => {
       if (square.undos === undefined) undo();
       else square.undos.push(undo);
     },
+    random: randomOfSquare(seed, col, row),
     undos: [],
   };
   return square;
@@ -102,19 +121,19 @@ const free = (square: Square, errors: unknown[] | undefined): unknown[] | undefi
  *
  * ```ts
  * const props = new ObjectSquares(
- *   ({col, row, group, onFree}) => {
- *     for (const {x, z, yaw, radius} of wrecksOf(col, row)) {
+ *   ({x, z, width, depth, group, random, onFree}) => {
+ *     for (let i = 0; i < 3; i++) {
  *       const wreck = model.clone();
- *       wreck.position.set(x, 0, z);
- *       wreck.rotation.y = yaw;
+ *       wreck.position.set(x + width * random(), 0, z + depth * random());
+ *       wreck.rotation.y = 2 * Math.PI * random();
  *       group.add(wreck);
  *
- *       const collider = {x, z, radius, aabb: new AABB2(x - radius, z - radius, 2 * radius, 2 * radius)};
+ *       const collider = {wreck, aabb: new AABB2(wreck.position.x - 2, wreck.position.z - 2, 4, 4)};
  *       colliders.add(collider);
  *       onFree(() => colliders.remove(collider));
  *     }
  *   },
- *   {budget},
+ *   {budget, seed: 7},
  * );
  * scene.add(props.root);
  *
@@ -133,12 +152,16 @@ const free = (square: Square, errors: unknown[] | undefined): unknown[] | undefi
  * - **Things stay where they are put.** They hang under {@link root}, which only the page moves, and not
  *   under the node of the renderer, which a `RectangularVisibilityArea` moves with the center of the map.
  *   The map itself draws nothing and need not be in the scene.
+ * - **The same world on every visit.** `random()` of a square answers the same numbers each time it is made.
+ *   What the player changed is the page's to remember, under a name made of `col` and `row`.
  * - **A frame stays short.** `createTile()` only takes note of a square; the {@link budget} makes them,
  *   one a step, nearest first. Nearest is nearest to the point of {@link setFocus} while one is set, else
  *   to the middle of the squares held: under a `RectangularVisibilityArea` the center of the map. A
  *   square taken back before its turn is never made. Freeing happens in `map.update()`.
  * - **A `make` that throws leaves nothing behind.** What it had set down is undone, the square stays empty
  *   until the map hands it in anew, and the error comes out of the budget's `update()`.
+ *   An `onFree()` function that throws in `map.update()` costs more: the map takes it for a broken update,
+ *   and its next one gives every square back and has all of them made again.
  * - **Made again**: `map.clearTiles()` has the next `map.update()` give every square back and hand them all
  *   in anew.
  *
@@ -156,6 +179,7 @@ export class ObjectSquares implements IMapTileFactory<object> {
   readonly budget: PlantingBudget;
 
   readonly #make: (square: ObjectSquare) => void;
+  readonly #seed: number;
   readonly #work: BudgetWork;
   // the squares the map holds, and those of them that wait to be made
   readonly #squares = new Set<Square>();
@@ -168,7 +192,7 @@ export class ObjectSquares implements IMapTileFactory<object> {
   /**
    * @param make sets down what stands in a square; called once for each, by the budget's `update()`
    * @throws a `TypeError` for a `make` that is no function, for options that are no object and a `budget`
-   *   that is no `PlantingBudget`
+   *   that is no `PlantingBudget`; a `RangeError` for a `seed` that is no whole number
    */
   constructor(make: (square: ObjectSquare) => void, options: ObjectSquaresOptions = {}) {
     if (typeof make !== 'function') {
@@ -177,10 +201,11 @@ export class ObjectSquares implements IMapTileFactory<object> {
     if (!isRecord(options as unknown)) {
       throw new TypeError(`${NEW}: options must be an object, got ${describeValue(options)}`);
     }
-    const {budget} = options;
+    const {budget, seed = 0} = options;
     if (budget !== undefined && !(budget instanceof PlantingBudget)) {
       throw new TypeError(`${NEW}: options.budget must be a PlantingBudget, got ${describeValue(budget)}`);
     }
+    this.#seed = assertWholeNumber(seed, NEW, 'options.seed');
     this.#make = make;
     this.budget = budget ?? new PlantingBudget();
     this.root.name = 'twopoint5d.ObjectSquares';
@@ -197,7 +222,7 @@ export class ObjectSquares implements IMapTileFactory<object> {
   /** Takes note of the square and answers it at once; the budget's `update()` has it made. `undefined` once disposed. */
   createTile(tileCoords: IMap2DTileCoords): object | undefined {
     if (this.#disposed) return undefined;
-    const square = squareOf(tileCoords);
+    const square = squareOf(tileCoords, this.#seed);
     this.#squares.add(square);
     this.#pending.add(square);
     return square;
@@ -211,7 +236,9 @@ export class ObjectSquares implements IMapTileFactory<object> {
    * {@link root}. A square not made yet is never made. Does nothing for an object that is no square of
    * this factory.
    *
-   * @throws what the functions of `onFree()` throw, once all of them have run. Several as an `AggregateError`
+   * @throws what the functions of `onFree()` throw, once all of them have run, several as an
+   *   `AggregateError`. Out of a `map.update()` it has the next one give back every square and make all of
+   *   them again
    */
   destroyTile(tile: object): void {
     const square = tile as Square;

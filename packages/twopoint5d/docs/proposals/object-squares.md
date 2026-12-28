@@ -11,6 +11,15 @@ Where the build differs from the draft, and what it settled:
 
 - **The square may be taken apart**: `({col, row, group, onFree}) => …` works, `onFree` being a function of
   the square and not a method that needs it as `this`. Every factory function a page writes does so.
+- **The square brings its dice**: `random()`, bound like `onFree`, and the option `seed`, a whole number, 0 by
+  default and never drawn, since the world would change with a reload. The draft left what stands where to the
+  page; every recipe then needed a hash of its own, and the first one written for the guide gave two seeds the
+  same world with its columns in another order. The hash mixes seed, column, row and draw one after the other
+  (`randomOfSquare()` in `src/scatter/hash.ts`). `hash2()` of the scatter is not used: it answers the same for
+  the cells (1, 1) and (−1, −1), where most worlds start. The numbers are part of a page's save game, so a spec
+  pins some of them. A sequence brings a rule along, which the guide states: draw first, then ask what changed.
+- **An `onFree()` that throws in `map.update()` costs every square**, since `Map2DTileStreamer` clears its tiles
+  after an update that threw; the guide says so. `FieldSquares` goes the same way.
 - **`x` and `z` of a square are its smaller edges**, as `left` and `top` of its tile, not its middle.
 - **`xOffset` and `yOffset` of the map stay 0**, as for `FieldSquares`: a visibilitor leaves them out of the
   `view` of a tile, so the square cannot know them. The guide says so; nothing can check it.
@@ -106,10 +115,10 @@ map.update();
 budget.update(delta);
 ```
 
-- **`new ObjectSquares(make, {budget})`**, an `IMapTileFactory` of `Map2D`. Without a `budget` it has one of
+- **`new ObjectSquares(make, {budget, seed})`**, an `IMapTileFactory` of `Map2D`. Without a `budget` it has one of
   its own, of 3 ms, as `FieldSquares` has.
 - **The square** handed to `make`: `col` and `row` in the grid of the map; `x`, `z`, `width` and `depth`, the
-  ground it covers, `x` and `z` its smaller edges; `group`, empty; `onFree(undo)`. The sizes are the map's, so
+  ground it covers, `x` and `z` its smaller edges; `group`, empty; `random()`; `onFree(undo)`. The sizes are the map's, so
   there is no size to keep in step with it.
 - **`root`**, a `Group` with the groups of the squares made. The page adds it to its scene, or to the map where
   the map itself is moved or turned: the node that travels belongs to the renderer, not to the map.
@@ -171,6 +180,7 @@ Refused, in the words of the library's rules (`AGENTS.md`, "Error and warning me
 
 - `new ObjectSquares()`: a `make` that is no function; options that are no object; a `budget` that is no
   `PlantingBudget`;
+- `new ObjectSquares()`: a `seed` that is no whole number;
 - `onFree()`: what is no function;
 - `setFocus()`: coordinates that are not finite; the focus stays as it was;
 - `PlantingBudget#join()`: what has no `step()` or no `settled` that is `true` or `false`. A work that joined
@@ -205,7 +215,8 @@ the demo becomes a level of `Terrain` (`terrain.md` §2.3) and needs no `ObjectS
 - Specs, all without a renderer: a thing keeps its world position while the center of the map moves; one square
   a step, nearest to the middle, then to a focus; a square taken back before its turn is never made; a `make`
   that throws after its second thing leaves neither; `onFree` in reverse order, all of them although one throws,
-  and at once on a square already freed; a `make` or an `onFree` that disposes the factory; `clearTiles()` makes
+  and at once on a square already freed; the numbers of `random()`, a few of them pinned, the same on a
+  return, apart for opposite squares and for two seeds; a `make` or an `onFree` that disposes the factory; `clearTiles()` makes
   every square again; a work whose step throws lets the others go on, and one that joins or leaves during
   `update()`; `settled`; every refusal of §5; no allocation of a frame in which nothing waits.
 - No browser test: it draws nothing.

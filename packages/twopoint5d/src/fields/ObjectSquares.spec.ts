@@ -181,20 +181,40 @@ describe('ObjectSquares', () => {
     expect(made).toEqual(['4,4', '2,2']);
   });
 
-  test('under a CameraBasedVisibility the things stand where they are put, the ones at the camera first', () => {
-    const {squares, made} = noting(new PlantingBudget(1), 1);
-    const camera = new PerspectiveCamera(60, 1, 0.1, 400);
-    camera.position.set(205, 20, 5);
-    camera.lookAt(205, 0, -60);
-    camera.updateMatrixWorld();
+  test('under a CameraBasedVisibility with the focus on the camera its own square comes first, and a thing stays where it is put', () => {
+    const made: string[] = [];
+    const lamp = new Object3D();
+    const squares = new ObjectSquares(
+      (square) => {
+        clock += 1;
+        made.push(key(square));
+        if (key(square) !== '4,-1') return;
+        lamp.position.set(207, 6, -10);
+        square.group.add(lamp);
+      },
+      {budget: new PlantingBudget(1)},
+    );
+    // looks straight ahead and down, so the ground at its foot is in view
+    const camera = new PerspectiveCamera(120, 1, 0.1, 400);
     const map = new Map2D();
     map.tileWidth = map.tileHeight = 50;
     map.visibilitor = new CameraBasedVisibility(camera);
     map.addTileRenderer(new Map2DTileRenderer(squares));
-    map.update();
-    squares.setFocus(camera.position.x, camera.position.z - 30);
-    squares.budget.update(0);
-    expect(made).toEqual(['4,-1']);
+    const scene = new Scene();
+    scene.add(map, squares.root);
+
+    const at = new Vector3();
+    for (const z of [-5, -8, -30]) {
+      camera.position.set(205, 20, z);
+      camera.lookAt(205, 0, z - 20);
+      camera.updateMatrixWorld();
+      map.update();
+      squares.setFocus(camera.position.x, camera.position.z);
+      squares.budget.update(0);
+      if (z === -5) expect(made).toEqual(['4,-1']);
+      scene.updateMatrixWorld(true);
+      expect(lamp.getWorldPosition(at).toArray()).toEqual([207, 6, -10]);
+    }
   });
 
   test('a square taken back before its turn is never made', () => {
@@ -282,6 +302,97 @@ describe('ObjectSquares', () => {
       const squares = new ObjectSquares(({onFree}) => onFree('gone' as unknown as () => void));
       squares.createTile(tile(0, 0));
       expectRefusal(() => squares.budget.update(0), TypeError, 'ObjectSquare#onFree(): undo must be a function, got "gone"');
+    });
+  });
+
+  test('an onFree() that throws in map.update() has the next one make every square again', () => {
+    let broken = true;
+    const made: string[] = [];
+    const squares = new ObjectSquares((square) => {
+      made.push(key(square));
+      square.onFree(() => {
+        if (broken) throw new Error('undo');
+      });
+    });
+    const {map, moveTo} = mapOf(squares);
+    moveTo(5, 5);
+    map.centerX = 15;
+    expect(() => map.update()).toThrow();
+    broken = false;
+    made.length = 0;
+    map.update();
+    expect(squares.root.children).toHaveLength(0);
+    squares.budget.update(0);
+    expect(made).toHaveLength(9);
+  });
+
+  describe('random()', () => {
+    /** The first `count` numbers of the square (col, row), drawn as a page does that takes the square apart. */
+    const draws = (col: number, row: number, options: {seed?: number} = {}, count = 3) => {
+      const numbers: number[] = [];
+      const squares = new ObjectSquares(({random}) => {
+        for (let i = 0; i < count; i++) numbers.push(random());
+      }, options);
+      squares.createTile(tile(col, row));
+      squares.budget.update(0);
+      return numbers;
+    };
+
+    test('answers these very numbers: a saved game counts on them', () => {
+      expect(draws(0, 0)).toEqual([0.5313053897116333, 0.7088603836018592, 0.8005346998106688]);
+      expect(draws(-3, 7)).toEqual([0.9116903860121965, 0.4853404168970883, 0.5898890614043921]);
+      expect(draws(1, 1, {seed: 42})).toEqual([0.12266128696501255, 0.7805941819678992, 0.4525310138706118]);
+    });
+
+    test('answers the same numbers when the square comes back', () => {
+      const drawn = new Map<string, number[]>();
+      let visits = 0;
+      const squares = new ObjectSquares(({col, row, random}) => {
+        const numbers = [random(), random(), random()];
+        const before = drawn.get(`${col},${row}`);
+        if (before !== undefined) {
+          visits++;
+          expect(numbers).toEqual(before);
+        }
+        drawn.set(`${col},${row}`, numbers);
+      });
+      const {moveTo} = mapOf(squares);
+      moveTo(5, 5);
+      moveTo(1005, 5);
+      moveTo(5, 5);
+      expect(drawn.size).toBe(18);
+      expect(visits).toBe(9);
+    });
+
+    test('tells opposite squares, neighbours and seeds apart, and stays from 0 up to 1', () => {
+      const first = new Set<number>();
+      for (let col = -20; col < 20; col++) for (let row = -20; row < 20; row++) first.add(draws(col, row, {}, 1)[0]!);
+      expect(first.size).toBe(1600);
+      for (const number of first) expect(number >= 0 && number < 1).toBe(true);
+      const mean = [...first].reduce((sum, number) => sum + number, 0) / first.size;
+      expect(Math.abs(mean - 0.5)).toBeLessThan(0.03);
+
+      expect(draws(1, 1)).not.toEqual(draws(-1, -1));
+      // a seed XORed with the column would give seed 1 the columns of seed 2 in another order
+      expect(draws(5, 1, {seed: 1})).not.toEqual(draws(5 ^ 3, 1, {seed: 2}));
+      expect(draws(5, 1, {seed: 2 ** 32 + 1})).toEqual(draws(5, 1, {seed: 1}));
+      expect(draws(5, 1, {seed: -1})).not.toEqual(draws(5, 1, {seed: 1}));
+    });
+
+    test('a seed that is no whole number is refused', () => {
+      for (const [seed, shown] of [
+        [0.5, '0.5'],
+        [Number.NaN, 'NaN'],
+        [Number.POSITIVE_INFINITY, 'Infinity'],
+        ['7', '"7"'],
+        [null, 'null'],
+      ] as const) {
+        expectRefusal(
+          () => new ObjectSquares(() => {}, {seed: seed as number}),
+          RangeError,
+          `new ObjectSquares(): options.seed must be a whole number, got ${shown}`,
+        );
+      }
     });
   });
 

@@ -27,6 +27,8 @@ combinesWith:
   - id: scatter
     why: "A `Scatter` answers where rocks, huts or crates stand from a seed, so a square that comes back is set down as it was."
 variants:
+  - name: The same world on every visit
+    description: "`random()` of the square in the place of `Math.random()`; the option `seed` picks the world."
   - name: Colliders, triggers and sounds
     description: "`onFree()` takes the way back of whatever is no object in the scene: an entry in an index, a sound that plays, a gang that was spawned."
   - name: One geometry per square
@@ -46,7 +48,8 @@ handRolled:
 them away again behind you. A function of yours says what stands in a square of the ground; it runs for the
 squares around the player, nearest first and within a few milliseconds of a frame, and everything it set
 down — objects, and whatever it registered with `onFree()` — is undone when the square falls behind, also
-after an error halfway.
+after an error halfway. The square brings its own `random()`, which answers the same numbers each time the
+player comes back.
 
 ## Good for
 
@@ -66,4 +69,4 @@ after an error halfway.
 
 A map of the loaded chunks compared with those around the player every frame, a queue that spreads their
 building over frames, a list per chunk of what to remove again, colliders and sounds that stay behind when
-their house is gone, and the half-built chunk an error leaves.
+their house is gone, and a seeded random per chunk whose seeds do not repeat each other's worlds.

@@ -491,6 +491,7 @@ import {
   Map2D,
   Map2DSpatialHashGrid,
   Map2DTileRenderer,
+  type ObjectSquare,
   ObjectSquares,
   PlantingBudget,
   RectangularVisibilityArea,
@@ -505,20 +506,7 @@ declare const heightAt: (x: number, z: number) => number; // () => 0 on a flat g
 // the parts of a .glb, loaded before the first frame
 declare const models: Record<'wreck' | 'crate' | 'station', Object3D>;
 
-const SIZE = 80; // the side of a square, in units of the world
-
-// ── 1. what stands where: worked out from the square alone, so it is the same on every visit ──
-
-/** A number from 0 up to 1, always the same for the same three whole numbers. */
-function roll(col: number, row: number, n: number): number {
-  let hash = 1; // the seed of the world
-  for (const value of [col, row, n]) {
-    hash = Math.imul(hash ^ value, 0x85ebca6b);
-    hash = Math.imul(hash ^ (hash >>> 13), 0xc2b2ae35);
-    hash ^= hash >>> 16;
-  }
-  return (hash >>> 0) / 2 ** 32;
-}
+// ── 1. what stands where: drawn from the square's own dice, so it is the same on every visit ──
 
 interface Thing {
   id: string;
@@ -529,26 +517,21 @@ interface Thing {
   radius: number;
 }
 
-function thingsOf(col: number, row: number): Thing[] {
+function thingsOf({col, row, x, z, width, depth, random}: ObjectSquare): Thing[] {
   const things: Thing[] = [];
-  const x = col * SIZE;
-  const z = row * SIZE;
   if (col === 0) {
     // the squares of the road: one thing at most in each quarter, so none stands in another
     for (let i = 0; i < 4; i++) {
-      if (roll(col, row, i) < 0.4) continue;
-      const crate = roll(col, row, 10 + i) < 0.3;
-      things.push({
-        id: `${col},${row},${i}`,
-        kind: crate ? 'crate' : 'wreck',
-        x: x + SIZE * (0.25 + 0.5 * (i & 1)) + 8 * roll(col, row, 20 + i),
-        z: z + SIZE * (0.25 + 0.5 * (i >> 1)) + 8 * roll(col, row, 30 + i),
-        yaw: 2 * Math.PI * roll(col, row, 40 + i),
-        radius: crate ? 0.8 : 2.5,
-      });
+      const id = `${col},${row},${i}`;
+      const crate = random() < 0.3;
+      const thingX = x + width * (0.25 + 0.5 * (i & 1)) + 8 * random();
+      const thingZ = z + depth * (0.25 + 0.5 * (i >> 1)) + 8 * random();
+      const yaw = 2 * Math.PI * random();
+      if (random() < 0.4) continue; // this quarter is free
+      things.push({id, kind: crate ? 'crate' : 'wreck', x: thingX, z: thingZ, yaw, radius: crate ? 0.8 : 2.5});
     }
   } else if (col === 1 && row % 8 === 0) {
-    things.push({id: `${col},${row}`, kind: 'station', x: x + SIZE / 2, z: z + SIZE / 2, yaw: 0, radius: 9});
+    things.push({id: `${col},${row}`, kind: 'station', x: x + width / 2, z: z + depth / 2, yaw: 0, radius: 9});
   }
   return things;
 }
@@ -563,9 +546,10 @@ const broken = new Set<string>(); // what the player changed; goes into the save
 
 const budget = new PlantingBudget(3); // 3 ms of a frame, shared with the fields of the scene
 const things = new ObjectSquares(
-  ({col, row, group, onFree}) => {
-    for (const thing of thingsOf(col, row)) {
-      if (broken.has(thing.id)) continue;
+  (square) => {
+    const {group, onFree} = square;
+    for (const thing of thingsOf(square)) {
+      if (broken.has(thing.id)) continue; // asked last: every number is drawn by now
       const {kind, x, z, yaw, radius} = thing;
       const model = models[kind].clone(); // shares geometry and materials with every other clone
       model.position.set(x, heightAt(x, z), z); // where it stands in the world, not in the square
@@ -577,12 +561,12 @@ const things = new ObjectSquares(
       onFree(() => colliders.remove(collider)); // and so does this
     }
   },
-  {budget},
+  {budget, seed: 7}, // another seed, another road
 );
 scene.add(things.root);
 
 const map = new Map2D(); // says which squares there are; it draws nothing and need not be in the scene
-map.tileWidth = map.tileHeight = SIZE;
+map.tileWidth = map.tileHeight = 80; // the side of a square, in units of the world
 map.visibilitor = new RectangularVisibilityArea(800, 800); // out to 400 units on every side
 map.addTileRenderer(new Map2DTileRenderer(things));
 
@@ -591,7 +575,7 @@ map.addTileRenderer(new Map2DTileRenderer(things));
 const near: Collider[] = [];
 const reach = new AABB2();
 
-/** The things whose cells of the grid lie within `radius` of the player. */
+/** The things in the cells of the grid `radius` around the player reaches: a few more than are that near. */
 function thingsNear(radius: number): Collider[] {
   return colliders.findWithin(reach.set(player.x - radius, player.z - radius, 2 * radius, 2 * radius), near);
 }
@@ -612,6 +596,7 @@ function pushOut(radius: number): void {
 export function breakCrates(): void {
   for (const thing of thingsNear(2)) {
     if (thing.kind !== 'crate') continue;
+    if (Math.hypot(player.x - thing.x, player.z - thing.z) > thing.radius + 2) continue; // out of arm's reach
     broken.add(thing.id); // the square comes back without it
     thing.model.removeFromParent(); // and it is gone now
     colliders.remove(thing);
@@ -629,10 +614,15 @@ display.onRenderFrame(({renderer, deltaTime}) => {
 });
 ```
 
-- **What stands where follows from `col` and `row`.** The function is called again each time a square
-  comes back, so everything random in it is worked out from the square — `roll()` above, or the places
-  of a [`Scatter`](sprites.md#natural-scattering-scatter), which answers them from a seed. With
-  `Math.random()` the wreck is another one after every turn around the block.
+- **`random()` in the place of `Math.random()`.** The function is called again each time a square comes back.
+  `Math.random()` would set another wreck down after every turn around the block; the square's own `random()`
+  answers the same numbers in the same order on every visit and on every machine. They follow from the
+  square and the option `seed`. Places that keep their distance from each other come from a
+  [`Scatter`](sprites.md#natural-scattering-scatter), which has a seed as well.
+- **Draw first, then ask what changed.** The numbers are a sequence, so one draw left out moves all that
+  follow. With `if (broken.has(id)) continue` ahead of the draws, every thing behind a broken crate would
+  stand somewhere else on the next visit; so would `!beaten.has(id) && random() < 0.2`. The recipe draws
+  everything in `thingsOf()` and asks `broken` afterwards. Draw before an `await`, too, not after it.
 - **What the player changed is yours to keep.** A square that goes is forgotten: `ObjectSquares` keeps
   nothing of it. So a change goes into a `Set` or a `Map` of your own under a name that follows from the
   square, as `broken` above; the function asks it before it sets anything down. A door that stands open
@@ -666,14 +656,15 @@ declare const scene: Scene;
 declare const camera: PerspectiveCamera;
 declare const budget: PlantingBudget;
 declare const facade: Material; // shared by every tower
-declare function buildTower(col: number, row: number, width: number, depth: number): BufferGeometry;
+declare function buildTower(width: number, depth: number, random: () => number): BufferGeometry;
 
 const STREET = 14;
 const lamps = new Set<Vector3>(); // where a lamp hangs, in the blocks that stand
 
 const city = new ObjectSquares(
-  ({col, row, x, z, width, depth, group, onFree}) => {
-    const geometry = buildTower(col, row, width - STREET, depth - STREET);
+  ({x, z, width, depth, group, random, onFree}) => {
+    // as many floors, setbacks and masts as the dice of the block say
+    const geometry = buildTower(width - STREET, depth - STREET, random);
     onFree(() => geometry.dispose()); // built for this block alone, so it goes with it
     const tower = new Mesh(geometry, facade);
     tower.position.set(x + width / 2, 0, z + depth / 2);
@@ -743,30 +734,32 @@ declare const budget: PlantingBudget;
 declare const listener: AudioListener;
 declare const hum: AudioBuffer; // a transformer, loaded before the first frame
 declare const triggers: Map2DSpatialHashGrid<IMap2DRenderableArea & {enter(): void}>;
-declare function roll(col: number, row: number, n: number): number; // as in the first recipe
 declare function spawnGang(x: number, z: number, onBeaten: () => void): {leave(): void};
 declare function openShop(col: number, row: number): void;
 
 const beaten = new Set<string>(); // the gangs that are not coming back
 
 const encounters = new ObjectSquares(
-  ({col, row, x, z, width, depth, group, onFree}) => {
+  ({col, row, x, z, width, depth, group, random, onFree}) => {
     const middleX = x + width / 2;
     const middleZ = z + depth / 2;
+    const isTurf = random() < 0.2;
+    const hasShop = random() < 0.1;
+    const hums = random() < 0.3;
 
     const place = `${col},${row}`;
-    if (roll(col, row, 0) < 0.2 && !beaten.has(place)) {
+    if (isTurf && !beaten.has(place)) {
       const gang = spawnGang(middleX, middleZ, () => beaten.add(place));
       onFree(() => gang.leave());
     }
 
-    if (roll(col, row, 1) < 0.1) {
+    if (hasShop) {
       const shop = {aabb: new AABB2(middleX - 2, middleZ - 2, 4, 4), enter: () => openShop(col, row)};
       triggers.add(shop);
       onFree(() => triggers.remove(shop));
     }
 
-    if (roll(col, row, 2) < 0.3) {
+    if (hums) {
       const sound = new PositionalAudio(listener);
       sound.setBuffer(hum);
       sound.setLoop(true);
@@ -780,13 +773,15 @@ const encounters = new ObjectSquares(
       });
     }
   },
-  {budget},
+  {budget, seed: 8}, // not the seed of the houses
 );
 scene.add(encounters.root); // under a Map2D of its own: gangs within 200 units, houses out to 800
 ```
 
 A second `ObjectSquares` under a map of its own, with a smaller rectangle and the same budget, keeps what
-costs time every frame close to the player while the houses reach to the horizon. An enemy that left its
+costs time every frame close to the player while the houses reach to the horizon. Give it a `seed` of its
+own: two with the same seed over the same grid draw the same numbers, and the gang stands on the wreck. An
+enemy that left its
 square on the hunt still belongs to it: have `leave()` hand it over to the chase instead of removing it,
 where the chase should go on.
 
@@ -825,12 +820,13 @@ model.
 
 ### The options of the object squares
 
-`new ObjectSquares(make, {budget})` is a factory for a `Map2DTileRenderer`:
+`new ObjectSquares(make, {budget, seed})` is a factory for a `Map2DTileRenderer`:
 
 | option | what | default | when to touch it |
 | --- | --- | --- | --- |
 | `make` | `(square) => void`, called once for every square the map hands in, by the budget's `update()` | — | |
 | `budget` | the [`PlantingBudget`](sprites.md#the-time-budget-and-the-order-of-the-squares) that has the squares made | one of its own of 3 ms, `squares.budget` | as soon as fields or a second `ObjectSquares` stand in the scene: hand all of them the same one |
+| `seed` | a whole number the `random()` of every square follows from | 0 | for another world, and for a second `ObjectSquares` over the same grid. It goes into the save game with what the player changed |
 
 The square handed to `make`; its members may be taken apart, as the recipes do:
 
@@ -840,6 +836,7 @@ The square handed to `make`; its members may be taken apart, as the recipes do:
 | `x`, `z` | where it starts, its smaller edges: `col · tileWidth` and `row · tileHeight` |
 | `width`, `depth` | its extent on X and on Z, the `tileWidth` and `tileHeight` of the map |
 | `group` | an empty `Group` at the origin of `root`, for the objects of the square |
+| `random()` | the next random number of the square, from 0 up to but not including 1: the same ones in the same order each time the square is made |
 | `onFree(undo)` | keeps `undo` for the moment the square goes; called once, the last one registered first |
 
 The members of `ObjectSquares`:
@@ -858,14 +855,17 @@ What belongs to the map:
   sets down a handful of things at once and not a hundred, small enough that the rectangle holds tens of
   squares and not thousands: 50 to 200 units for a walk or a drive.
 - **`xOffset` and `yOffset` stay 0.** They do not show in the tiles of a map, so a square cannot know them.
-- **The world made anew** — another seed, another day: `map.clearTiles()`, and the next `map.update()` takes
-  every square back and hands them all in again.
+- **Every square made again** — it is night now, and your function reads that: `map.clearTiles()`, and the next
+  `map.update()` takes every square back and hands them all in again. The numbers of `random()` stay the same.
+  Another seed is another `ObjectSquares`: `map.removeTileRenderer()` for the old one, dispose both, and add
+  the new one with a renderer of its own.
 
 ### What the object squares refuse, and when something throws
 
 | call | refused | error |
 | --- | --- | --- |
 | `new ObjectSquares()` | a `make` that is no function, options that are no object, a `budget` that is no `PlantingBudget` | `TypeError` |
+| `new ObjectSquares()` | a `seed` that is no whole number | `RangeError` |
 | `onFree()` | what is no function | `TypeError` |
 | `setFocus()` | an `x` or a `z` that is not finite; the focus stays as it was | `RangeError` |
 
@@ -873,7 +873,9 @@ What belongs to the map:
   `onFree()` alike. The error comes out of `budget.update()` once the frame's other work is done, the
   other squares go on in the next frame, and the square stays empty until the map hands it in anew.
 - **An `onFree()` function that throws keeps none of the others from running.** The error comes out of the
-  `map.update()` that took the square back, or of `dispose()`; several come as an `AggregateError`.
+  `map.update()` that took the square back, or of `dispose()`; several come as an `AggregateError`. Thrown in
+  `map.update()` it has a price: the map takes the update for a broken one, so the next takes every square
+  back and has all of them made again.
 
 ### What object squares cost, and who disposes what
 

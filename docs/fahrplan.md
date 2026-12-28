@@ -96,10 +96,12 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 - [x] Unter `RectangularVisibilityArea` wandert der Node des `Map2DTileRenderer` mit der Kartenmitte; was eine eigene
       Factory dort in Weltkoordinaten hinstellt, schwebt davon. Das fehlt im TSDoc von `IMapTileFactory#addToNode`
       (`packages/twopoint5d/src/map2d/types.ts`), in `map2d.md` und im Katalogeintrag `tile-map-parts-of-your-own`.
-- [ ] `hash2()` in `packages/twopoint5d/src/scatter/hash.ts` verknüpft Spalte und Zeile nur per XOR zweier Produkte:
-      Über 200 × 200 Zellen fallen 17 % der Zellen auf den Wert einer anderen, und zwar für jeden Salt dieselben
-      Paare — ein `Scatter` wiederholt dort also ganze Zellen. Ein Mischen Wert für Wert (wie `roll()` im Guide
-      `open-world.md`) ergab keine Dublette; es ändert aber jede bestehende Welt.
+- [ ] `hash2()` in `packages/twopoint5d/src/scatter/hash.ts` gibt den Zellen (a, b) und (−a, −b) denselben Wert, wenn
+      a und b durch dieselbe Zweierpotenz teilbar sind, bei jedem Seed und Salt: In einem Gebiet um den Ursprung
+      betrifft das ein Drittel der Zellen (33,2 % von 200 × 200), von 0 bis 199 auf beiden Achsen keine. Ein
+      `Scatter` ist dort zum Teil punktsymmetrisch; gemessen (Dichte gegenüberliegender Punkte korreliert mit 0,35),
+      im Bild nicht aufgefallen. Der Fix ändert jede bestehende Welt und gehört in ein Release, das es ansagt;
+      `foldHash()` daneben mischt Wert für Wert und hat das nicht.
 - [ ] `Water.ts` der Demo gibt beim `dispose()` eine unbenutzte Textur frei und nicht die Kopien, die
       `viewportTexture()` anlegt. Erledigt sich mit 3c.
 - [ ] Die Schichtentabelle in `packages/twopoint5d/docs/architecture.md` §2 kennt `meshes/`, `fields/`, `scatter/` und
