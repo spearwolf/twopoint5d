@@ -89,7 +89,8 @@ export const WindInternals: {
  * {@link Wind.update}, so a change of the strength moves nothing by itself: it may follow a slider or a
  * storm that comes up.
  *
- * The direction is fixed, since the fronts lie across it. A page whose wind turns fades to another `Wind`.
+ * The direction is fixed, since the fronts lie across it: turning them would sweep the whole pattern around
+ * the origin of the world.
  */
 export class Wind {
   readonly #direction: Vector2;

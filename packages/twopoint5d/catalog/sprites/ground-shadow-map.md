@@ -27,6 +27,8 @@ combinesWith:
     why: "An `ImpostorField` that `FieldSquares` plants and frees square by square as the camera travels keeps its shadows, the far map following the camera with `endless: true`."
   - id: light-patches
     why: "The shadows of the trees lie still; the patches of light drift over them, over the trees and over the ground."
+  - id: gusts
+    why: "The near shadows of a field that bends in the gusts of a `Wind` bend with it, drawn in the frames in which the wind has moved on."
 ---
 
 The shadows of your impostors on the ground and on everything standing low on it. `GroundShadowMap` draws

@@ -50,6 +50,8 @@ combinesWith:
     why: "`Glitch` listed once in `features` breaks up the near models and the far impostors in the same bands, and their shadows go with them."
   - id: field-squares
     why: "A forest without an end: `FieldSquares` plants the squares a `Map2D` hands in around the camera into an `ImpostorField`, each place as its species, and frees those behind, the hand-over between model and impostor going on as always."
+  - id: gusts
+    why: "`bendByWind(wind, {weight: 'height'})` listed once in `features` bends the near models and the far impostors in the same gusts; each species sets its own `windHeight` and `windBend`."
 variants:
   - name: Out of an instanced `.glb`
     description: "`plantFrom()` plants the copies of an `InstancedMesh`, a group of them or linked duplicates, into a species of `species` or one it adds and bakes under the name of the object, its models drawn with the `materials` given where they are lit as its impostors; a tilted copy stays tilted or is stood upright."

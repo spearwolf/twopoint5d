@@ -30,6 +30,8 @@ combinesWith:
     why: "One `windDirection` and one `time` turn the sway and the drift: the patches of light drift the way the grass leans."
   - id: wind
     why: "`windAt(strength)` answers `waveAmplitude`, `waveFrequency` and `waveSpeed` of a layer from one number: a breeze at 0, a storm at 1."
+  - id: gusts
+    why: "`wave()` sways one kind by an endless sine, `bendByWind()` bends everything in the gusts of one `Wind`; a kind takes one of the two, and `wave({weight: 'uniform'})` runs beside either."
 variants:
   - name: Sway
     description: "`wave({weight: 'top'})`: the top moves, the foot stays — grass, reeds, flowers."
@@ -55,11 +57,12 @@ the CPU writes nothing per sprite.
 - A meadow, reeds or a kelp forest of hundreds of plants in one draw call, swaying out of step
   across the field.
 - The sine scroller of a demo; a row of coins that bob.
-- Gusts of wind: the amplitude swelled now and then, one uniform for the whole field.
+- A wind that swells and fades over the whole field at once: the amplitude, one uniform.
 - Plants whose shadows sway with them: a pass draws the mesh stages of the kind.
 
 ## Not for
 
+- Gusts that travel over a land and take everything on it along: [Gusts that run over the land](../open-world/gusts.md).
 - A phase or an amplitude per sprite, or a second motion beside the first: a kind takes one wave — a
   mesh stage of one's own ([Writing a feature](writing-a-feature.md)).
 

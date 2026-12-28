@@ -1,7 +1,27 @@
 # Proposal: wind — gusts that run over the land, one for everything that bends
 
-Status: **specified** — nothing is built. The working model is `gustAt` in `atmosphere.ts` of the lookbook demo
-`shieldmaiden-ride`, which this proposal generalizes.
+Status: **phase A implemented**, phase B (the demo) open — see the guide section
+["Gusts that run over the land: `Wind`"](../open-world.md#gusts-that-run-over-the-land-wind) in `docs/open-world.md`;
+held by the specs in `src/wind/` and `GroundShadowMap.fields.spec.ts` and by `wind.test.js` in `twopoint5d-testing`. The
+agent package of §9 stands in the catalog entry `gusts`, a row of the skill's table and a step of its recipe "Open
+world". The working model is `gustAt` in `atmosphere.ts` of the lookbook demo `shieldmaiden-ride`, which this proposal
+generalizes.
+
+Where the build of phase A left the first draft, each with the section that now states it:
+
+1. **A third weight, `'hang'`** (§3). The draft held what stands; a banner, laundry or a lamp hangs from its instance
+   position and swings by its lower end. It takes `windHeight` as the length below that place.
+2. **`size` is the length of a gust, 45 units**, not that of a turn of the noise, 190 (§3). The turn is eight times as
+   long and nobody sees it; a page picks a number it can look at.
+3. **The bend is an even curl** (§4): the stem is an arc of its own length, so its length is kept exactly, and the
+   curl ends at 1.5 radians. A large `bend` therefore saturates at 0.6 of the height and folds nothing to the ground.
+4. **`windBend` is a uniform beside `windHeight`** (§3): one feature serves every species of an `ImpostorField`, and a
+   shrub gives way by less than a pine.
+5. **`'top'` needs `QuadSize`** (§5): to keep its length a sprite has to know it. It weighs the picture, so grass that
+   `bendByTracks()` treads down takes `'height'`, which weighs how high it still stands.
+6. **The options type is `WindSettings`** (§3), because `WindOptions` is the published type of `windAt()`.
+7. **The sway has a clock of its own in the wind** (§4), added up as the way of the gusts is; no `time` is written.
+8. **Out of a turning wind there is no second `Wind` to fade to** (§10): a kind bends by one.
 
 ## 1. Goal
 
@@ -81,16 +101,17 @@ cape.push(wind.x, wind.z, 1.2 + 3.4 * wind.gustAt(rider.x, rider.z));
 
 - **`new Wind(options)`**: `direction` as x and z, `[1, 0]` without it, any length above 0; `strength` 0 to 1,
   0.5 without it; `speed`, how fast the gusts travel at a breeze and at a storm, `[4, 13]` units a second;
-  `size`, the length of a front along the wind, 190 units.
+  `size`, the length of a gust along the wind, 45 units; across the wind it is 2.2 times as wide.
 - **`strength`** may be written at any time. **`direction`** is fixed; `x` and `z` answer it, of length 1.
 - **`update(seconds)`** moves the gusts on.
 - **`gustAt(x, z)`** answers the gust at a place, 0 to 1. **`gustNode(xz)`** is the same as a TSL node, in the
   vertex and the fragment stage.
 - **`directionNode`**, **`strengthNode`**: for a shader of the page's own.
-- **`bendByWind(wind, options)`**, a feature: `weight` `'top'` or `'height'` as `wave()` has them; `bend`, how
-  far the top goes at a breeze and at a storm, in units, `[0.08, 0.5]` without it, which is grass; `sway`, the
-  share of the small sine, 0.15. Its uniform `windHeight`, 1 at the start, is the height a model reaches its full
-  bend at, one per species, as `waveHeight` is.
+- **`bendByWind(wind, options)`**, a feature: `weight` `'top'` or `'height'` as `wave()` has them, or `'hang'` for
+  what hangs from its instance position; `bend`, how far the moving end goes at the crest of a gust, at a breeze
+  and at a storm, in units, `[0.08, 0.5]` without it, which is grass; `sway`, the share of the small sine, 0.15.
+  Its uniforms are `windBend`, which starts at `bend`, and, with `'height'` and `'hang'`, `windHeight`, 1 at the
+  start: the height a model reaches its full bend at, one per species, as `waveHeight` is.
 - **`dispose()`** releases the noise texture.
 
 `water.setWind(wind.x, wind.z, wind.strength)` ([`water.md`](water.md) §3) turns the swell with it, and
@@ -101,15 +122,19 @@ cape.push(wind.x, wind.z, 1.2 + 3.4 * wind.gustAt(rider.x, rider.z));
 - **The noise** is a `DataTexture` of 256 × 256 with two channels of a byte, repeating, filled in the
   constructor from the hashes of `src/scatter/`. `gustAt()` interpolates the array as the sampler does.
 - **The stage** of `bendByWind()` runs at `MeshOrder.Offset`, where `wave()` runs. It reads the gust once, at the
-  foot of the instance, so a plant bends as one. The offset is weighted by the square of the height and lowers the
-  vertex by what the bend takes, so a plant in a storm grows no longer.
-- **Prints first.** `bendByTracks()` ([`ground-tracks.md`](ground-tracks.md) §4) runs before it, and trodden
-  grass, lying low, catches little wind.
+  foot of the instance, so a plant bends as one: three tenths of the bend always, seven at the crest of a gust, and
+  the sway about both. The stem is an arc of even curl: the chord to a point of it leans by half the curl up to there
+  and is shorter by `sin(half) / half`, so the offset grows by about the square of the height, the vertex comes down,
+  and a plant in a storm grows no longer. The curl ends at 1.5 radians. The direction of the world is turned into the
+  space of the mesh.
+- **Prints first.** `bendByTracks()` ([`ground-tracks.md`](ground-tracks.md) §4) runs before it, and under
+  `'height'` trodden grass, lying low, catches little wind; `'top'` reads the picture, not where it lies.
 - **The wind belongs to nobody's kind.** Its nodes are shared by every feature and material that reads them, as
   those of a `GroundShadowMap` are, so there is no uniform to write per field.
 - **Shadows sway along.** `GroundShadowMap` draws its near map in every frame in which a field sways, and its
-  farther maps at rest; it tells by the name `wave` and by `waveAmplitude`. It treats `bendByWind()` alike and
-  asks the wind whether it has moved on.
+  farther maps at rest; it tells by the name `wave` and by `waveAmplitude`. It leaves `bendByWind()` out of the
+  farther maps by its name as well, and for the near one compares a count the wind raises with every `update()` above
+  0 seconds and every change of its strength.
 
 ## 5. Module, refusals
 
@@ -123,7 +148,7 @@ Refused, in the words of the library's rules (`AGENTS.md`, "Error and warning me
 - a write of such a `strength`, which leaves the old one; `update()` with seconds that are not finite or below 0;
 - `gustAt()` at a place that is not finite;
 - `bendByWind()`: what is no `Wind`, or a disposed one; a `weight` it does not know; a `bend` or `sway` that is
-  not finite; `'top'` on a mesh kind, as `wave()` refuses it;
+  not finite; `'top'` on a mesh kind, as `wave()` refuses it, and on a sprite kind without `QuadSize`;
 - `defineSprite()` and `defineMeshKind()`: `bendByWind()` beside `wave({weight: 'top'})` or
   `wave({weight: 'height'})`, naming the one to take out.
 
@@ -168,13 +193,17 @@ It needs none of the other proposals.
 ## 10. Not built, and why
 
 - **A wind that turns.** The fronts are longer across the wind than along it, so turning them would sweep the
-  whole pattern around the origin of the world. A page fades to another `Wind`.
+  whole pattern around the origin of the world. A wind from elsewhere is another `Wind`, for the next scene.
 - **Wind behind hills and in the lee of trees.** Nobody misses it, and it would need the shape of the land.
-- **Cloth, hair and ropes.** They take `gustAt()` as a force; how they hang is another feature.
+- **Cloth, hair and ropes.** They take `gustAt()` as a force; how they hang is another feature. A flag and a cable
+  held at both ends are a line of a page's own around `gustNode()`, which the guide shows.
 - **The shadows of clouds.** They are light, and `LightPatches` has them.
 
-## 11. Left to the builder
+## 11. What was left to the builder
 
-- whether `windAt()` helps to choose `bend`, or the pair is enough;
-- how the name of the catalog entry `wind`, which holds `windAt()` today, goes with the new class;
-- whether particles take the wind as a velocity of their own.
+- **`windAt()` does not help to choose `bend`**: the pair says it all, and `Wind` blends it by its strength. The type
+  `WindRange` of `windAt()` serves both.
+- **The catalog entry `wind` keeps its name and its `windAt()`**; the new class has the entry `gusts` in the topic
+  `open-world`, and the two name each other.
+- **Particles take no wind of their own.** A `ParticleDef` is plain data, frozen and checked; dust that drifts is
+  pushed by the page with `gustAt()`, a few lines the guide shows.

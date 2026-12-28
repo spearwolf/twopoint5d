@@ -40,6 +40,8 @@ combinesWith:
     why: "The controller judges only the frames the pacer drew, so a still screen does not push the scale up and the first draw after a silence is not a late frame."
   - id: stage-art
     why: "`art.takeChanged()` is the frame step of a `FramePacer` as it stands: a painted room that stands still costs no draw, and its strip of steam at 8 frames a second draws 8 frames a second."
+  - id: gusts
+    why: "The frame step that calls `update()` of a `Wind` answers `'steady'`, and a land in the wind is drawn at the steady rate."
 variants:
   - name: On a stage director
     description: "`drawing: 'on-demand'` on a director handed the display: it owns the pacer, `director.frames`, and draws by itself for the changes it knows of — the stack, a transition, a freeze, a texture the library loads."
