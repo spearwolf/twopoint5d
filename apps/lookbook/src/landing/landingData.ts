@@ -33,6 +33,20 @@ export const SHOWCASE_DEMOS: readonly string[] = [
 ];
 
 /**
+ * The blocks of an open world, each by the word the page has for it, beside the demo that plays it and the part of its
+ * preview image that a narrow slice of it shows (`object-position`).
+ */
+export const WORLDS: readonly {word: string; demo: string; focus: string}[] = [
+  {word: 'hills', demo: 'terrace-glider', focus: '26% 50%'},
+  {word: 'shade', demo: 'long-shadows', focus: '56% 50%'},
+  {word: 'water', demo: 'drowned-district', focus: '50% 50%'},
+  {word: 'wrecks', demo: 'dead-mile', focus: '16% 50%'},
+  {word: 'wind', demo: 'rooftop-duel', focus: '44% 50%'},
+  {word: 'grass', demo: 'tall-grass', focus: '34% 50%'},
+  {word: 'tracks', demo: 'ash-drift', focus: '60% 50%'},
+];
+
+/**
  * The page's word for each kind of art, in the order of the page, beside the id of that kind in
  * `packages/twopoint5d/catalog/kinds.yaml` — the atlas renders it as the anchor `i-have-<id>`.
  */

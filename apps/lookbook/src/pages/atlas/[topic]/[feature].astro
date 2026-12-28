@@ -7,7 +7,7 @@ import demoPreviewImageUrl from '~demos/utils/demoPreviewImageUrl';
 import {loadMetadataForDemos} from '~demos/utils/loadMetadataForDemos';
 import {makeUrl} from '~demos/utils/makeUrl';
 import SiteLayout from '~layouts/SiteLayout.astro';
-import {featureUrl, guideRefUrl, inlineMarkdown, isNew} from '../../../site/atlas';
+import {featureUrl, guideRefUrl, inlineMarkdown, isNew, leadOf, plainText} from '../../../site/atlas';
 import {topics} from '../../../site/catalogVocabulary';
 import {guideHeadingText} from '../../../site/guideHeadings';
 import {latestRelease} from '../../../site/latestRelease';
@@ -56,7 +56,13 @@ const guideSections = await Promise.all(
 );
 ---
 
-<SiteLayout title={data.title} section="atlas" twin={twinPath(featureUrl(entry.id))}>
+<SiteLayout
+  title={data.title}
+  description={plainText(leadOf(entry.body))}
+  image={demos[0] && demoPreviewImageUrl(demos[0].previewImage)}
+  section="atlas"
+  twin={twinPath(featureUrl(entry.id))}
+>
   <div slot="head" class="entry-head">
     <p class="entry-topic frak"><a href={makeUrl(`atlas/#topic-${data.topic}`)}>{topic?.title ?? data.topic}</a></p>
     <h1 class="entry-title">

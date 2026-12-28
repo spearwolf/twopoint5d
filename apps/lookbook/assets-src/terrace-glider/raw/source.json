@@ -1,5 +1,6 @@
 {
   "about": "Curated Higgsfield results behind the art of terrace-glider, made with the Higgsfield CLI (`higgsfield generate create <model> …`). `pnpm lookbook:assets` reads these files and never calls Higgsfield. Pictures are stored as WebP of quality 82 to 92, scaled down; the models are as they came, but for pilot-idle.glb.",
+  "license": "CC0-1.0",
   "generated": "2026-12-28",
   "files": [
     {

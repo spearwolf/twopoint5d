@@ -40,7 +40,7 @@ export function llmsTxt({summary, capabilities, guides, site}: LlmsTxtInput): st
     '',
     `> ${summary}`,
     '',
-    `Install it with \`${INSTALL}\`. twopoint5d is a feature set for an existing three.js project, not a three.js wrapper: lots of 2D sprites and billboards in a 3D scene.`,
+    `Install it with \`${INSTALL}\`. twopoint5d is a feature set for an existing three.js project, not a three.js wrapper: lots of 2D sprites and billboards in a 3D scene, and the blocks of an open world to set them in, from hills, wind and water to tracks and grass.`,
     '',
     'Every guide and every page of the atlas is served as Markdown as well: put `.md` in place of the last slash of its URL.',
     '',

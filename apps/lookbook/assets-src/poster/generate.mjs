@@ -308,4 +308,11 @@ export async function generate(out) {
     .composite(layers.slice(1).map(([, input]) => ({input})))
     .webp({quality: 82, alphaQuality: 88})
     .toFile(out.path('hero-still.webp'));
+
+  // what a link to the site shows elsewhere: the still on the red of the hero, as a JPEG, which every reader of links takes
+  await sharp(out.path('hero-still.webp'))
+    .flatten({background: '#ff0a3c'})
+    .resize(1200, 630, {fit: 'cover'})
+    .jpeg({quality: 84, mozjpeg: true})
+    .toFile(out.path('social.jpg'));
 }

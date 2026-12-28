@@ -13,14 +13,23 @@ import {loadMetadataForDemos} from '~demos/utils/loadMetadataForDemos';
 import {lookbookUrl, makeUrl} from '~demos/utils/makeUrl';
 import LandingLayout from '~layouts/LandingLayout.astro';
 import manifest from '../../../../packages/twopoint5d/dist/package.json';
-import {assetChips, lookbookStrip} from '../landing/landingData';
+import {assetChips, lookbookStrip, WORLDS} from '../landing/landingData';
+import {isUnreleased} from '../site/atlas';
 import {GUIDES} from '../site/guides';
 import {ORDERS, promptOf, resultOf} from '../site/sayIt';
 
 const {demos} = loadMetadataForDemos();
 const wall = lookbookStrip(demos);
+// the demo of each block of the open world, in the order of WORLDS
+const worlds = lookbookStrip(
+  demos,
+  WORLDS.map(({demo}) => demo),
+).shown.map((demo, i) => ({...WORLDS[i]!, title: demo.title, href: demo.href, image: demoPreviewImageUrl(demo.previewImage)}));
 const chips = assetChips();
-const features = (await getCollection('catalog')).length;
+const catalog = await getCollection('catalog');
+const features = catalog.length;
+// the blocks of the open world lie in main until a release takes them along
+const worldsUnreleased = catalog.some(({data}) => data.topic === 'open-world' && isUnreleased(data.since));
 
 const atlasUrl = makeUrl('atlas/');
 const docsUrl = makeUrl('docs/');
@@ -31,13 +40,13 @@ const bootLog = [
   `[INIT] twopoint5d v${manifest.version}`,
   `[OK] three.js ${manifest.peerDependencies.three}`,
   '[OK] WebGPU, WebGL 2 as the fallback',
-  `[OK] ${features} features in the atlas`,
-  `[OK] ${demos.length} demos, live`,
+  `[OK] ${features} features, ${demos.length} demos, live`,
+  '[WARN] edge of the world: not found',
   '[OK] agents welcome',
 ];
 
 const description =
-  'twopoint5d sets flat art into a real three.js scene: sprites, billboards, parallax layers, and cameras that move through them. 2.5D, staged, not faked.';
+  'twopoint5d sets flat art into a real three.js scene: sprites, billboards, parallax layers, and open worlds with hills, wind, water and grass. 2.5D, staged, not faked.';
 ---
 
 <LandingLayout title="twopoint5d — flat art, deep space" description={description}>
@@ -61,7 +70,8 @@ const description =
       <p class="hero-note hero-note-agent hand" aria-hidden="true"><span class="bar">your agent</span></p>
       <div class="hero-act">
         <p class="hero-lead">
-          Sprites, billboards, parallax layers and tile maps, set into a real three.js scene. The camera moves, the art stays art.
+          Sprites, billboards, parallax layers, tile maps, open worlds without an edge: all of it in a real three.js scene. The
+          camera moves, the art stays art.
         </p>
         <a class="slab" href={agentsUrl}>Hand it to your agent</a>
         <a class="slab slab-dark" href={lookbookUrl}>{demos.length} demos, live</a>
@@ -103,7 +113,37 @@ const description =
         A feature set for your three.js project, not a wrapper around it. Your meshes, your lights and your{' '}
         <code>Scene</code>{' '}stay where they are; the flat art moves in beside them.
       </p>
-      <PixelEdge into="var(--acid)" seed={11} />
+      <PixelEdge into="var(--violet)" seed={11} />
+    </section>
+
+    <section class="worlds" aria-labelledby="worlds-heading">
+      <h2 class="worlds-heading" id="worlds-heading">
+        <span class="wide">World without</span>{' '}
+        <span class="wide">end.</span>{' '}
+        <span class="frak">Amen.</span>
+      </h2>
+      <div class="worlds-act">
+        <p>
+          The land is a function you write. It grows ahead of whoever walks, drives or flies, and is let go behind. Hills, wind,
+          water, shadows, wrecks, tracks and grass blade by blade: each a block of its own. Take one, take all.
+          {worldsUnreleased && ' In the next release.'}
+        </p>
+        <a class="slab" href={makeUrl('docs/open-world/')}>Build a world</a>
+      </div>
+      {/* one slice per block, cut from the demo that plays it; the one the mouse is on opens */}
+      <ul class="worlds-strip" role="list">
+        {worlds.map(({word, title, href, image, focus}) => (
+          <li>
+            <a href={href}>
+              <img src={image} width="1000" height="700" loading="lazy" alt="" style={`object-position: ${focus}`} />
+              <span class="world-label">
+                <b class="tight">{word}</b> <span class="hand">{title}</span>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <PixelEdge into="var(--acid)" seed={17} />
     </section>
 
     <section class="agents" aria-labelledby="agents-heading" data-ledge="30 120">

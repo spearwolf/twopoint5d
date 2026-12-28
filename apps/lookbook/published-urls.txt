@@ -118,6 +118,7 @@
 /docs/display/#what-keeps-pixel-art-crisp
 /docs/map2d/#a-map-under-a-camera
 /docs/map2d/#defaults-and-how-they-play-together
+/docs/open-world/
 /docs/open-world/#a-ground-with-hills-terrain-and-terrainmesh
 /docs/open-world/#a-meadow-of-single-blades-grassfield
 /docs/open-world/#gusts-that-run-over-the-land-wind
@@ -180,3 +181,4 @@
 /docs/textures/#the-catalog
 /docs/textures/#who-owns-the-texture
 /llms.txt
+/lookbook/

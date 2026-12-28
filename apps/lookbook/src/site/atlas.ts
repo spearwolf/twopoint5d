@@ -43,6 +43,21 @@ const inline = new Marked({
 /** A `why`, a variant's `description` or a lead as HTML: code spans and emphasis, no paragraph, no link, no raw markup. */
 export const inlineMarkdown = (text: string): string => inline.parseInline(text, {async: false});
 
+/** The first sentence of a page in Markdown: of the text between its title, if it has one, and its first `## `. */
+export const leadOf = (body = ''): string => {
+  const lead =
+    body
+      .replace(/^# .*$/m, '')
+      .split(/^## /m)[0]
+      ?.replace(/\s+/g, ' ')
+      .trim() ?? '';
+  const end = lead.indexOf('. ');
+  return end < 0 ? lead : lead.slice(0, end + 1);
+};
+
+/** A line of Markdown as plain text, for a place that knows no markup: links as their text, code and emphasis without their marks. */
+export const plainText = (markdown: string): string => markdown.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[`*]/g, '');
+
 /** Whether a feature is in `main` but on no published version yet. */
 export const isUnreleased = (since: string): boolean => since === 'unreleased';
 

@@ -1,5 +1,6 @@
 {
   "about": "The sources of ash-drift, made once with Higgsfield (CLI `higgsfield`, `higgsfield generate create <model> …`) and curated; `pnpm lookbook:assets` reads these files and never calls Higgsfield. The pictures are stored as WebP of quality 90, the models as they came. key-art.webp is the picture the scene is built after; no asset is cut out of it.",
+  "license": "CC0-1.0",
   "files": [
     {
       "file": "key-art.webp",

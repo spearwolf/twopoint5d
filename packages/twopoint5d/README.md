@@ -36,8 +36,6 @@ Thousands of textured sprites in 3D space, drawn in a single draw call.
 - **Natural scattering.** The places of a forest from a seed — groves of one kind, thickets and
   clearings, the old trees large in the middle — the same for every square of the ground, so a field
   planted square by square shows no seam.
-- **Ground shadows.** The shadows of your impostors on the ground, the grass and the folk standing low
-  on it, drawn from above into three maps that follow the camera and redraw only when something moves.
 - **Ropes, chains and lasers.** A sprite stretched between two points, with its texture
   repeating along the length instead of stretching.
 - **Animation.** Frame-based animations that loop, play once or play back and forth, with
@@ -50,8 +48,6 @@ Thousands of textured sprites in 3D space, drawn in a single draw call.
   keep their shape.
 - **Waves.** Grass and banners sway, and lines of text roll along a sine like the scrollers
   of the old Amiga demos.
-- **Gusts.** One wind for the whole scene: a gust runs over the field and bends grass, trees and
-  washing as it passes, and your own code asks how hard it blows at any place.
 - **Fade and flash.** Sprites fade in and out, or flash white or in any colour when hit.
 - **Show and hide.** A hidden sprite keeps all its values, draws nothing, casts no shadow
   and is never picked.
@@ -64,6 +60,26 @@ Thousands of textured sprites in 3D space, drawn in a single draw call.
   transparent sprites blend correctly.
 - **Growing pools.** A full pool of sprites grows on demand instead of turning sprites away.
 - **Picking.** Finds the sprite under the mouse pointer on the GPU, exactly to the pixel.
+
+### 🏔️ Open worlds
+
+A land in 3D to walk, drive or fly over, without an edge. Each block stands alone, works on level ground
+too, and meets the others through a plain function or a node.
+
+- **Hills without an end.** You write a function that answers how high a place lies. `Terrain` makes the
+  ground of it around the viewer, near and far, and tells your code and the shader the same height.
+- **Things that come and go.** Houses, wrecks, colliders, triggers and sounds are set down square by square
+  ahead of the player and taken back behind, the same ones on every return.
+- **Gusts.** One wind for the whole scene: a gust runs over the land and bends grass, trees and
+  washing as it passes, and your own code asks how hard it blows at any place.
+- **Water.** A lake, a sea, a harbour or a flooded street: clear over its bed, tinted by its depth, with
+  foam on the shore, the world mirrored in it, and waves your code can float a boat on.
+- **Shadows that follow the slope.** The shadows of your trees and meshes on the ground, hilly or flat, and
+  on what stands low, drawn from above into three maps that follow the camera and redraw only when something
+  moves.
+- **Tracks.** Footprints, tyre marks and craters that stay and fade, and plants that give way.
+- **Grass, blade by blade.** A meadow around the camera that bends in the wind and parts around a walker,
+  as many blades as the machine can take.
 
 ### 🗺️ Texture atlases and tilesets
 
