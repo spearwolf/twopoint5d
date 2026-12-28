@@ -1,4 +1,4 @@
-import {float, getCurrentStack, reflector, setCurrentStack, stack, vec2, vec3, viewportTexture} from 'three/tsl';
+import {float, reflector, vec2, vec3, viewportTexture} from 'three/tsl';
 import {
   Box3,
   type BufferGeometry,
@@ -18,6 +18,7 @@ import {
   Vector2,
   Vector3,
 } from 'three/webgpu';
+import {assertAnswersNode} from '../utils/assertAnswersNode.js';
 import {assertFinite} from '../utils/assertFinite.js';
 import {assertFiniteAtLeast} from '../utils/assertFiniteAtLeast.js';
 import {assertPositiveFinite} from '../utils/assertPositiveFinite.js';
@@ -200,10 +201,10 @@ export class Water extends Object3D {
     this.#area = area === undefined ? undefined : readArea(area);
     const xz = vec2(0);
     const place = vec3(0);
-    answersNode(groundHeight, 'groundHeight', xz);
-    answersNode(sunAt, 'sunAt', xz);
-    answersNode(light, 'light', place, float(1), place);
-    answersNode(finish, 'finish', place, place);
+    assertAnswersNode(groundHeight, NEW, 'groundHeight', xz);
+    assertAnswersNode(sunAt, NEW, 'sunAt', xz);
+    assertAnswersNode(light, NEW, 'light', place, float(1), place);
+    assertAnswersNode(finish, NEW, 'finish', place, place);
     const look = readLook(
       {...CLEAR_LAKE, foam: groundHeight === undefined ? 0 : 1, ...defined(options)},
       NEW,
@@ -653,22 +654,4 @@ function readArea(area: unknown): Box3 {
   const width = assertPositiveFinite(area['width'], NEW, 'area.width');
   const depth = assertPositiveFinite(area['depth'], NEW, 'area.depth');
   return new Box3(new Vector3(x - width / 2, 0, z - depth / 2), new Vector3(x + width / 2, 0, z + depth / 2));
-}
-
-/**
- * Refuses an option that is no function or answers no node. It is called once on a stack of its own, as it is while a
- * shader is built, because three.js logs what fails there and draws on without the material.
- */
-function answersNode(option: unknown, name: string, ...args: unknown[]): void {
-  if (option === undefined) return;
-  if (typeof option !== 'function') throw new TypeError(`${NEW}: ${name} must be a function, got ${describeValue(option)}`);
-  const before = getCurrentStack();
-  setCurrentStack(stack());
-  let answer: unknown;
-  try {
-    answer = option(...args);
-  } finally {
-    setCurrentStack(before);
-  }
-  if (!isNode(answer)) throw new TypeError(`${NEW}: ${name} must answer a TSL node, got ${describeValue(answer)}`);
 }
