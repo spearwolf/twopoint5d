@@ -509,6 +509,16 @@
       "demos": ["shieldmaiden-ride"]
     },
     {
+      "id": "terrace-glider",
+      "title": "The gorges, the glider and the courier of terrace glider",
+      "origin": "ai",
+      "license": "CC0-1.0",
+      "tools": ["Higgsfield", "GPT Image 2.6", "Hyper3D Low Poly", "Meshy 7.1", "Blender", "Claude"],
+      "files": ["public/assets/terrace-glider/**"],
+      "demos": ["terrace-glider"],
+      "note": "Rock, crops, walls, fronts, sky and dust painted, the courier, the trees, the farm, the tower garden and the cable car modelled from pictures, all with Higgsfield; the glider, the turbines, the mirrors and the pylons are modelled by code in Blender. The lands are three functions."
+    },
+    {
       "id": "drowned-district",
       "title": "The drowned district in three ages",
       "origin": "ai",
@@ -535,7 +545,12 @@
       ],
       "demos": ["long-shadows"],
       "note": "Figures, wreck, poster and surfaces by image and 3D models on Higgsfield; nobody drawn there exists. Code built the pylons, towers, fences and trees and taught the figures to walk.",
-      "links": [{"label": "higgsfield.ai", "url": "https://higgsfield.ai"}]
+      "links": [
+        {
+          "label": "higgsfield.ai",
+          "url": "https://higgsfield.ai"
+        }
+      ]
     },
     {
       "id": "oldschool-effects",

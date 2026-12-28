@@ -26,8 +26,8 @@ the same bytes, and their sections say by how much.
 
 Requirements: Node (the repo's), `sharp` (a devDependency of the lookbook) to decode the
 committed raw images and to resize, and for `boomer-shooter-corridor`, `stage-masks` (its
-`matte-3d` and `portal`), `camera-rig-two-rooms`, `camera-rig-into-the-map`, `stage-art-machine`, `stage-art-depth`, `stage-art-layer-files`, `particles`, `pick-targets`, `emissive-maze`, `palm-grove`, `gale-wood`, `hacker-wood`, `beast`, `gulper`, `shieldmaiden-ride`, `ash-drift`, `tall-grass`, `long-shadows` and `dead-mile` Blender on the PATH (tested with 5.2 LTS and 5.3 —
-`palm-grove`, `gale-wood`, `hacker-wood`, `shieldmaiden-ride`, `ash-drift`, `tall-grass`, `long-shadows` and `dead-mile` with 5.3 alone —, falls back to `/usr/bin/blender`), run headless with `-b --factory-startup`; for `stage-art-aseprite`,
+`matte-3d` and `portal`), `camera-rig-two-rooms`, `camera-rig-into-the-map`, `stage-art-machine`, `stage-art-depth`, `stage-art-layer-files`, `particles`, `pick-targets`, `emissive-maze`, `palm-grove`, `gale-wood`, `hacker-wood`, `beast`, `gulper`, `shieldmaiden-ride`, `terrace-glider`, `ash-drift`, `tall-grass`, `long-shadows` and `dead-mile` Blender on the PATH (tested with 5.2 LTS and 5.3 —
+`palm-grove`, `gale-wood`, `hacker-wood`, `shieldmaiden-ride`, `terrace-glider`, `ash-drift`, `tall-grass`, `long-shadows` and `dead-mile` with 5.3 alone —, falls back to `/usr/bin/blender`), run headless with `-b --factory-startup`; for `stage-art-aseprite`,
 `stage-art-depth` and `landing` Aseprite — the binary `ASEPRITE` names, else `aseprite` on the PATH (tested with 1.3.17.2), run
 headless with `-b`. No
 network, no ComfyUI, no Higgsfield: what one of them made is a curated source committed under
@@ -390,6 +390,31 @@ the share of the cycle at which each hoof comes down. The clips are `idle`, `wal
 In `COLOR_0` a metal of 0.5 is a gem and a hair of 0.5 is fur. The clips `ride_idle`, `ride_walk`, `ride_trot` and
 `ride_gallop` keep the beat of the unicorn's; `aim_draw`, `aim_hold` and `aim_release` key the upper body alone and lie over
 them. The skirt falls by Blender's cloth simulation: another version of Blender may fold it a little otherwise.
+
+## terrace-glider
+
+Three lands to fly over, the glider and its pilot, from `terrace-glider/generate.mjs`. **Higgsfield** painted the pictures and
+made the raw models, once; they lie under `terrace-glider/raw/`, and `raw/source.json` holds model, prompt, job and settings of
+each. `raw/key-art.webp` is the picture the scene is built after, the `ref-*.webp` are what the raw models were made from; no
+asset is cut out of them. No generator calls Higgsfield. The lands themselves are no asset: `src/demos/terrace-glider/lands.ts`
+are three functions.
+
+`generate.mjs` closes the pictures into tiles, their ends faded into each other over 4 % of a side, and runs two scripts in
+Blender 5.3: `blender_things.py` models the glider, the turbine, the mirror, the pylon and the wreck out of tubes and blocks with
+vertex colours, and brings the generated models to size, thins them and shrinks their pictures; `blender_pilot.py` takes the
+rigged pilot with the clip it came with, adds the second one of `pilot-idle.glb` and three poses of its own. `--skip-render`
+reuses their output in `.render-cache/`. The generator checks the nodes, the clips and the weight of each `.glb`.
+
+| file | what |
+| --- | --- |
+| `rock.webp`, `crop.webp`, `wall.webp` | 1024², tiles on both axes: orange strata, leaves from straight above, a dry-stone wall |
+| `facade.webp` | 1024², a tile of 4 × 4 bays of a house front, 16 m a side in the demo |
+| `roof.webp` | 512², one roof of 16 × 16 m with its parapet |
+| `sky.webp` | 3072 × 1280, the sky from the horizon at its lower edge up, a tile across; laid twice around |
+| `dust.webp`, `dust.json` | 512², TexturePacker hash: `dust-1` … `dust-4`, 256² each |
+| `glider.glb` | `frame` with vertex colours and `cloth`, whose uv is in metres; the nose at +z, 9.6 m from tip to tip. `Craft.ts` draws the shadow of the wing from the formulas of `edge()` and `chord()` |
+| `pilot.glb` | the courier, 1.8 m, facing +z, a picture of 1024²; the clips `idle` and `run`, and as poses `fly` (prone, the hands on the bar of the glider), `fall` and `land` |
+| `things.glb` | a node each, its foot at the origin: `turbine` and its `rotor`, `mirror`, `pylon`, `husk`, `tower`, `farm`, `pine`, `cypress`, `cabin` |
 
 ## drowned-district
 
