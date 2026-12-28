@@ -385,7 +385,8 @@ explicit instruction.
 Read a module's sources whole instead of grepping symbol by symbol: the pooled-buffer,
 signal and ownership plumbing only makes sense in one piece, and assembling it from grep
 hits is how wrong assumptions get in. Whole does not mean the whole directory, though.
-`controls`, `text` and `utils` hold about 1k lines each or less, and
+`controls`, `text` and `utils` hold about 1k lines each or less, `grass`, `ground-shadows`,
+`ground-tracks`, `meshes`, `scatter`, `terrain`, `water` and `wind` 1k to 3k with their specs, and
 `cat src/<module>/*.ts` is one cheap call. The others are far larger — `stage` about 14k
 lines, `texture` about 9k, `display`, `map2d` and `sprites` about 7k each with their
 subdirectories, `vertex-objects` about 6k, `stage-art` about 3k — and a `cat` over one of
