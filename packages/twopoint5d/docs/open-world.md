@@ -138,7 +138,7 @@ scene.add(new Mesh(new PlaneGeometry(600, 600).rotateX(-Math.PI / 2), ground));
 const timer = new Timer();
 timer.connect(document); // a tab left for a minute is no minute of wind
 renderer.setAnimationLoop((now) => {
-  timer.update(now);
+  timer.update();
   wind.strength = 0.5 + 0.5 * Math.sin(now / 20_000); // a storm that comes and goes
   wind.update(timer.getDelta()); // once per frame, before what reads the wind
   meadow.update();
@@ -150,7 +150,8 @@ renderer.setAnimationLoop((now) => {
 - **One `Wind` for the page.** Everything built with it shares its gusts and its strength; there is no
   uniform to write per field.
 - **`wind.update(seconds)`** moves the gusts on. Without it the wind stands still, which is also how a
-  paused game holds its breath.
+  paused game holds its breath. The seconds are never below 0: a difference of your own between a timestamp
+  of the loop and `performance.now()` can be, in the first frame.
 - **`extent` of a `SpriteField`** has to cover how far a plant bends, as for any sway.
 
 ### A flag and a cable: a shader of your own
@@ -303,7 +304,7 @@ alive.
 
 | `bendByWind(wind, {…})` | default | what it does, and when to touch it |
 | --- | --- | --- |
-| `weight` | `'top'` | `'top'` for sprites that stand on their foot; `'height'` for models and impostors, and for sprites on uneven footing beside them; `'hang'` for what hangs from its instance position |
+| `weight` | `'top'` | `'top'` for sprites that stand on their foot; `'height'` for models and impostors, and for any sprite that stands on its instance position; `'hang'` for what hangs from its instance position |
 | `bend` | `[0.08, 0.5]` | how far the moving end goes at the crest of a gust, in a breeze and in a storm, in units of the mesh. The default is grass; a tree of 12 units takes `[0.2, 1.4]`. A breeze of 0 stands still at strength 0 |
 | `sway` | `0.15` | the share of the bend that swings all the time; 0 for a stiff mast |
 
