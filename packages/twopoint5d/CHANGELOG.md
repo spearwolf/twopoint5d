@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- add the option `heightAt` and the method `shadeAtPoint(point)` to `GroundShadowMap`, for a ground that is not the plane y = 0 — hills, a sloping street, a roof: `heightAt(x, z)` answers the height of the ground, and `shadeAtPoint()` reads the shadow at a whole position of the world, a `vec3` node, so every shadow starts at the foot of its caster and follows the slope it falls on. The maps lie around the ground under the camera as the sun lays it onto y = 0, the far map without `endless` around the ground at the origin, and the near map grows by the height of the camera above its ground; `groundShade()` reads by the height of the foot on such a map, and an added field that is moved, turned or lifted as a whole casts onto y = 0 of the world. A `heightAt` that is no function is refused with a `TypeError`, one that answers no finite number with a `RangeError` in `update()`, and `shadeAtPoint()` refuses what is no TSL node and a disposed map as `shadeAt()` does. A map without `heightAt` draws and reads as before (see "Shadows on hills and roofs" in `docs/sprites.md` and "Shadows that follow the slope" in `docs/open-world.md`)
+
 ### Changed
 
 - perf: an eased move of a `CameraRig`, a `StageTransition` and `rampAt()` allocate nothing per frame on V8 14.6 (Node 26) either: it had kept the progress of every easing as a heap number, 16 to 96 bytes a call, since an easing may be a function of the caller

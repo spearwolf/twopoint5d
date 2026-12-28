@@ -4972,7 +4972,8 @@ at its foot and the folk walking under it cannot read that shadow. `GroundShadow
 of every object of an added field, the near ones included, and of meshes of your own flattened along the
 sun, into three maps seen from straight above — near the camera, around it and over the whole ground —
 and answers `shadeAt(xz)`, a number from 0 in the sun to 1 in shadow, to any material and to the feature
-`groundShade()`. The maps draw only in the frames in which something they show changed or moves.
+`groundShade()`; on hills `shadeAtPoint(position)` does. The maps draw only in the frames in which
+something they show changed or moves.
 
 ### A forest that shadows its ground and its grass
 
@@ -5075,8 +5076,9 @@ renderer.setAnimationLoop((now) => {
   holds the same direction throws the same shadow as the map. A ground reads `shadeAt()` *or* the field
   draws `shadow: true`, not both, or the ground darkens twice; the grass's `groundShade()` matches either
   when the sun has the same direction.
-- **The ground is the plane y = 0.** Impostors, grass and figures stand on it; a hill takes the shadow
-  laid onto that plane.
+- **The ground is the plane y = 0.** Impostors, grass and figures stand on it here. A ground at any other
+  height, hills and roofs among them, takes two changes: see [Shadows on hills and
+  roofs](#shadows-on-hills-and-roofs).
 
 ### An endless field and meshes of your own
 
@@ -5119,11 +5121,90 @@ shade.removeMesh(well);
   later is followed in the next `update()`, which draws every map as for a moved mesh. Adding a mesh
   twice adds it once; removing one not added does nothing.
 
+### Shadows on hills and roofs
+
+The map holds every shadow as it lies on the plane y = 0. A ground at another height finds its shadow
+there as well, shifted along the sun by that height. Two changes do it:
+
+```ts check
+import {GroundShadowMap, type ImpostorField} from '@spearwolf/twopoint5d';
+import {mix, mul, positionWorld} from 'three/tsl';
+import {Color, type Mesh, MeshStandardNodeMaterial, Vector3} from 'three/webgpu';
+
+declare const heightAt: (x: number, z: number) => number; // the height of your ground
+declare const trees: ImpostorField; // planted at y = heightAt(x, z)
+declare const pylon: Mesh; // standing at heightAt(x, z)
+
+// 1. the map is told how high its ground lies
+const shadows = new GroundShadowMap({nearHalf: 48, middleHalf: 210, farHalf: 720, endless: true, heightAt});
+shadows.setSun(new Vector3(-0.8, 0.6, -0.3));
+shadows.add(trees);
+shadows.addMesh(pylon);
+
+// 2. the ground reads it with its whole position
+const ground = new MeshStandardNodeMaterial({color: '#8a8a72'});
+ground.colorNode = mix(ground.color, new Color('#2a3038'), mul(shadows.shadeAtPoint(positionWorld), 0.6));
+```
+
+[Shadows that follow the slope](open-world.md#shadows-that-follow-the-slope) is a whole page of it.
+
+- **`heightAt`** is any function of the page that answers the height of the ground at a place, the one a
+  [`Scatter`](#natural-scattering-scatter) takes. `update()` asks it for the place under the camera, once a
+  frame, and without `endless` once more for the origin; the maps lie around those places as the sun lays them
+  onto y = 0.
+- **`shadeAtPoint(position)`** takes a `vec3` in the world. `shadeAt(xz)` stays the reader of a ground at
+  y = 0, and on a hill it finds the shadow beside its foot.
+- **`groundShade(shadows)`** needs no change: on a map with `heightAt` it reads with the height of the foot. A
+  figure that jumps takes the shadow that falls through the air where its foot is.
+- **Every shadow lies on y = 0 of the world.** An added field may be moved, turned and lifted as a whole; without
+  `heightAt` it casts onto the y = 0 of its own space.
+
+A flat roof, a deck, a bridge — a level ground above y = 0 — is a hill with one height. Give each level a map of
+its own and add only what stands on it:
+
+```ts check
+import {GroundShadowMap} from '@spearwolf/twopoint5d';
+import type {Mesh} from 'three/webgpu';
+
+declare const vents: Mesh[]; // the vents, antennas and billboards on the roof, not the building under it
+
+const ROOF = 64;
+const onTheRoof = new GroundShadowMap({nearHalf: 12, middleHalf: 24, farHalf: 48, heightAt: () => ROOF});
+for (const vent of vents) onTheRoof.addMesh(vent);
+```
+
+What to know before you set the sun low or the land steep:
+
+- **Too much shadow, never too little, on steep land.** The map knows on which ray of the sun a caster stands,
+  not whether it stands before the ground or behind it. Where the land falls away from the sun more steeply
+  than the sun stands, a tree in the valley shades the ridge above it as well. Counted at 42 000 places of
+  rolling land with crowns on it: none under a sun 34° high, 0.2 % at 20°, 0.5 % at 10°; on waves of 40
+  units with slopes up to 50° it was 10 % at 34°. Good for hills, dunes and streets, not for a canyon. A building
+  added to the map of its own roof shades that roof whole, for the same reason.
+- **What is sunk into the ground casts too**, towards the sun: the buried part of a wall, a wreck or a pylon
+  darkens the ground on its sunny side as far as it is deep times the shift below. Stand a mesh no deeper than
+  it needs, or hand `addMesh()` a mesh of its own that ends at the ground — it need not be in the scene.
+- **Room for the relief.** A place higher or lower than the ground under the camera reads the map beside its
+  middle, by the difference in height times the shift: in the next map out, which is coarser, and beyond the far
+  map there is no shadow. So `farHalf` is the distance you want shadows at plus the relief times the shift:
+
+  | sun above the horizon | shift for each unit of height, and the length of the shadow of a pole 1 high |
+  | --- | --- |
+  | 45° | 1 |
+  | 34° | 1.5 |
+  | 20° | 2.7 |
+  | 10° | 5.7 |
+
+- **The cost.** The reader does one multiplication and one subtraction more. The maps are drawn a little more often,
+  because their middle moves faster than the camera where it climbs. Over 2 000 units of land with slopes up to
+  30° the near map was drawn 333 times instead of 330 under a sun 34° high, 352 times at 20° and 446 times at 10°;
+  the middle and the far map went along. A still frame draws nothing and allocates nothing, as on a flat ground.
+
 ### Grass, flowers and folk in the shadow: `groundShade()`
 
 What stands low takes the shadow of the ground at its foot: `groundShade(shadows)` is a colour feature
 that darkens a sprite or a model by `shadeAt()` at the foot of each instance, after the light. A grass
-kind and the mesh kind of a figure take the same feature:
+kind and the mesh kind of a figure take the same feature, on hills as well:
 
 ```ts check
 import {
@@ -5158,8 +5239,9 @@ grassSprites.setUniform('groundShadeDarkness', 0.6);
   a shadow on its foot says nothing of its crown.
 - **One feature per map.** `groundShade(shadows)` answers the same feature every time; another map
   another one.
-- **A ground of your own.** A plain material reads the map itself with `shadeAt(xz)` and mixes its own
-  darkness: `mix(color, shadowColor, mul(shadows.shadeAt(positionWorld.xz), 0.5))`.
+- **A ground of your own.** A plain material reads the map itself with `shadeAt(xz)` — on hills with
+  `shadeAtPoint(position)` — and mixes its own darkness:
+  `mix(color, shadowColor, mul(shadows.shadeAt(positionWorld.xz), 0.5))`.
 
 ### What the map draws, and when
 
@@ -5173,7 +5255,7 @@ grassSprites.setUniform('groundShadeDarkness', 0.6);
 - **The middle map left out while covered.** Once the near map is `middleHalf` or wider, the middle map
   is neither read nor drawn; it is drawn at once when it is read again.
 - **Following the camera.** The near and the middle map — and the far one with `endless` — follow the
-  camera on their texel grid, `2 · half / mapSize`, so the shadows do not swim. A map moves once the
+  camera, on hills the ground under it laid onto y = 0 along the sun, on their texel grid, `2 · half / mapSize`, so the shadows do not swim. A map moves once the
   camera is its redraw distance from the centre it was drawn at: the near map an eighth of its half, the
   middle map `middleHalf / 8`, the endless far map `farHalf / 8`. A move or a new size draws that map. A
   camera at a position that is not finite moves no map.
@@ -5221,6 +5303,7 @@ grassSprites.setUniform('groundShadeDarkness', 0.6);
 | `farHalf` | half the side of the far map, about the origin or with `endless` around the camera; not below `middleHalf`; required | — |
 | `mapSize` | the texels along each side of every map, a power of two from 256 to 8192 | 2048 |
 | `endless` | the far map follows the camera, for a field planted square by square | `false` |
+| `heightAt` | `(x, z) => y`, the height of the ground, for one that is not the plane y = 0; read the map with `shadeAtPoint()` then | none, the plane y = 0 |
 
 `add(field)` casts the objects of an `ImpostorField` into every map from the next `update()` on, and
 `remove(field)` takes them out again. Adding a field twice adds it once; removing one not added does
@@ -5246,8 +5329,8 @@ shadows.remove(grove); // its shadows leave every map
 
 What is refused, and when:
 
-- `new GroundShadowMap()`: options that are no object and an `endless` that is no boolean, with a
-  `TypeError`; a `mapSize` that is no power of two from 256 to 8192, a half that is no finite number
+- `new GroundShadowMap()`: options that are no object, an `endless` that is no boolean and a `heightAt`
+  that is no function, with a `TypeError`; a `mapSize` that is no power of two from 256 to 8192, a half that is no finite number
   above 0, a `nearHalf` larger than `middleHalf` and a `middleHalf` larger than `farHalf`, with a
   `RangeError`. Nothing is built then.
 - `add()`: what is no `ImpostorField`, with a `TypeError`; a call once the map is disposed, with an
@@ -5258,9 +5341,11 @@ What is refused, and when:
   finite or has a length of 0, with a `RangeError`. The sun stays as it was. Once the map is disposed
   it still refuses such input and otherwise does nothing; so do `remove()` and `removeMesh()`.
 - `update()`: a camera that is no three.js `Camera` and a renderer that is no `WebGPURenderer`, with a
-  `TypeError`. Once the map is disposed it does nothing.
-- `shadeAt()`: an `xz` that is no TSL node, with a `TypeError`; a call once the map is disposed, with an
-  `Error`.
+  `TypeError`; a `heightAt` that answers no finite number, with a `RangeError`, before a map moves or draws.
+  Once the map is disposed it does nothing.
+- `shadeAt()` and `shadeAtPoint()`: an `xz` or a `point` that is no TSL node, with a `TypeError`; a call once
+  the map is disposed, with an `Error`. Whether a node is a `vec2` or a `vec3` shows only when three.js builds the
+  shader, so TypeScript tells the two apart and the call does not.
 - `groundShade()`: what is no `GroundShadowMap`, with a `TypeError`; a disposed map, with an `Error`.
 
 `dispose()` releases the three targets, the sprites that mirror the fields and the material of the mesh
@@ -5272,8 +5357,9 @@ The map lies on the ground, so a crown in the shadow of its neighbour stays in t
 the shadows of the trees in three dimensions, which impostors cannot cast into each other. The tilted
 copies `plantFrom()` keeps as they are cast nothing, as they throw no shadow of the field either. A
 uniform bound through `bindUniform()` is not followed; write it with `setUniform()` where the shadows are
-to follow it. The ground is the plane y = 0 of the world, and a hill takes the shadow laid onto that
-plane; an object off y = 0 casts its shadow shifted along the sun onto it. There is one sun, and it is a
+to follow it. The ground itself casts nothing: a slope turned away from the sun is dark by its normal, and a
+valley behind a mountain stays lit. `shadeAtPoint()` is made for the ground: a wall or a crown read with it
+would take the shadow of what stands behind it, and its own. There is one sun, and it is a
 direction: no point light, no second sun. A fading object casts a whole shadow, since blending by the
 larger value ignores the alpha; `Dissolve`, which cuts the object away, cuts its shadow with it, and
 `Glitch` breaks it up and takes it away with the object.

@@ -1,7 +1,31 @@
 # Proposal: shadows on hills — `GroundShadowMap` on a ground that is not flat
 
-Status: **specified** — nothing is built. It extends the built `GroundShadowMap`
-([`scenery-effects.md`](scenery-effects.md) §2).
+Status: **phase A implemented** — see the guide sections
+["Shadows on hills and roofs"](../sprites.md#shadows-on-hills-and-roofs) in `docs/sprites.md` and
+["Shadows that follow the slope"](../open-world.md#shadows-that-follow-the-slope) in `docs/open-world.md`; held by the
+specs in [`src/ground-shadows/`](../../src/ground-shadows/) and by
+[`ground-shadow-map.test.js`](../../../twopoint5d-testing/test/ground-shadow-map.test.js), "on hills". Phase B, the
+demo, is specified and not built. It extends `GroundShadowMap` ([`scenery-effects.md`](scenery-effects.md) §2).
+
+Where the build of phase A departs from the draft:
+
+1. **`heightAt` is asked twice an `update()` without `endless`**: once for the place under the camera and once for
+   the origin. The finite far map lies about the origin as the sun lays the ground there onto y = 0; on land 100
+   units up under a sun 10° high it would otherwise lie 567 units beside its readers. It is held within a texel of
+   that place, not within the redraw distance of a map that follows the camera, since a page sizes it to its
+   ground (§2.3).
+2. **On hills the mirror of a field projects onto y = 0 of the world.** The draft took for granted that it does
+   (§2.1), but `PlanarShadow` works in the space of the field, so a field lifted as a whole cast onto a plane at its
+   own height, and one turned cast by a sun turned with it. With `heightAt` the mirror writes `groundPlane` and
+   `shadowLight` in the space of the field; without, both stay as they were.
+3. **On hills a change is looked up at the place the foot lands on**, `(x, z) − y · k`, where §4 found the reach
+   of the caster enough. That reach grows with the height above y = 0 and not above the ground, so on a plateau every
+   far tree planted would have drawn every map.
+4. **No warning when the relief leaves the far map**: the map knows the height under the camera alone, where its
+   middle lies by construction. The guide says how `farHalf` is sized.
+5. **What a mesh has below the ground casts onto its sunny side**, as on flat ground before. The map knows the height
+   under the camera and not under every vertex, so it cannot cut a caster off; the guide says to end the mesh at the
+   ground or to add one that does.
 
 ## 1. Goal
 
@@ -27,7 +51,8 @@ The measures of the goal:
 
 The map lays every caster along the sun onto y = 0: a point `(x, y, z)` lands at `(x, z) − y · k`, with
 `k = (sun.x, sun.z) / sun.y`. That holds at any height, for the meshes of `addMesh()` and for the impostors of
-an added field, whose `PlanarShadow` projects the same way.
+an added field, whose `PlanarShadow` projects the same way once its plane and its sun are given in the space of the
+field.
 
 A point on the ground and the crown that shades it lie on one ray of the sun, so they land on the same spot. A
 ground at height y therefore reads the map at its own `(x, z) − y · k`, and nothing about the casters changes.
@@ -80,7 +105,7 @@ const Grass = defineSprite({base, features: [...PLANT, groundShade(shadows)]});
 ```
 
 - **`heightAt`**, optional: the height of the ground at a place, as `Scatter` takes it. The map asks it once per
-  `update()`, for the place under the camera. `terrain.height()` ([`terrain.md`](terrain.md) §3) fits, and so
+  `update()`, for the place under the camera, and without `endless` once more for the origin. `terrain.height()` ([`terrain.md`](terrain.md) §3) fits, and so
   does any function of the page: the map does not need a `Terrain`.
 - **`shadeAtPoint(point)`** answers the shadow at a position in the world, a `vec3` node. With `y` 0 it is
   `shadeAt(point.xz)`.
@@ -98,8 +123,8 @@ only once its shader is built, so one method could neither tell them apart nor r
 - `update()` works out the centre from `heightAt` and hands it to `follow()` of the three maps; the snapping to
   the texel grid and the redraw distances stay. Uphill the centre moves a little faster than the camera, so the
   maps are drawn a little more often.
-- Which maps see a change needs nothing new: the reach of a caster already holds its height times the slope of
-  the sun (`scenery-effects.md`, decision 10 of phase A).
+- Which maps see a change of an object is asked at the place its foot lands on. Without `heightAt` the reach of a
+  caster holds its height times the slope of the sun (`scenery-effects.md`, decision 10 of phase A).
 
 ## 5. Module, refusals
 
@@ -144,8 +169,8 @@ Phase A does not wait for `terrain.md`, and phase B works on the demo's own `Lan
 
 ## 9. Agent package
 
-- **Guide**: `sprites.md`, "Shadows on the ground: `GroundShadowMap`", gets a part on hills; its two sentences
-  that a hill takes the shadow laid onto the plane go.
+- **Guide**: `sprites.md`, "Shadows on the ground: `GroundShadowMap`", has the part "Shadows on hills and roofs";
+  `open-world.md` has the scenario with a whole page of code.
 - **Catalog**: the entry `ground-shadow-map` names hills, and "Not for" a canyon or a cliff.
 - **Skill**: the recipe "An open world with hills" (`terrain.md` §9) reads its ground with `shadeAtPoint()`.
 
@@ -158,8 +183,3 @@ Phase A does not wait for `terrain.md`, and phase B works on the demo's own `Lan
   before a wall from one behind it, and a crown would shade itself.
 - **`ImpostorField({shadow: true})` and `PlanarShadow` on hills.** They draw the shadow as a sprite on one plane
   and stay there. On hills the field leaves `shadow` off and a `GroundShadowMap` casts.
-
-## 11. Left to the builder
-
-- whether the far map without `endless`, which lies about the origin, is shifted by the height there;
-- whether a page is warned when the relief under the camera carries its readers beyond the far map.
