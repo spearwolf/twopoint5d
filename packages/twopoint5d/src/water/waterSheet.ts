@@ -1,21 +1,31 @@
 import {BufferAttribute, BufferGeometry} from 'three/webgpu';
 
-/** The cells of the sheet near the eye, in metres; beyond `EVEN` each is a little wider than the one before. */
+/** The cells of the sheet near the eye, in metres. */
 export const CELL = 0.6;
-const EVEN = 40;
+/** Beyond `EVEN` each cell is a little wider than the one before, and beyond `ROUGH`, where no wave is left, much wider. */
+export const EVEN = 40;
+const ROUGH = 135;
+/** How much wider a cell is per metre of the way out, up to `ROUGH`. */
+export const GROWTH = 0.04;
 const REACH = 3000;
 /** the outermost cells run on to here, past the far plane of any camera */
 const RIM = 200_000;
 
-/** A square sheet on the ground plane, fine around its middle and ever coarser towards its rim, in units of the scene. */
-export function waterSheet(metre: number): BufferGeometry {
+/** Where the vertices lie along a side, from the middle to the rim, in metres. */
+export function halfLine(): number[] {
   const half = [0];
   for (let at = 0, step = CELL; at < REACH; ) {
     at += step;
     half.push(at);
-    if (at > EVEN) step *= 1.15;
+    if (at > EVEN) step *= at < ROUGH ? 1 + GROWTH : 1.15;
   }
   half.push(RIM);
+  return half;
+}
+
+/** A square sheet on the ground plane, fine around its middle and ever coarser towards its rim, in units of the scene. */
+export function waterSheet(metre: number): BufferGeometry {
+  const half = halfLine();
   const line = [
     ...half
       .slice(1)

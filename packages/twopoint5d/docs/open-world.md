@@ -706,7 +706,7 @@ And what is called:
 | call | what it does |
 | --- | --- |
 | `update(camera, seconds)` | once per frame, after the camera has moved |
-| `height(x, z)` | the drawn surface at a place, in open water |
+| `height(x, z)` | the drawn surface at a place, in open water; far from the camera, where no wave is drawn any more, it is the level |
 | `stir(x, z, strength)` | rings and foam around a place, for the next `update()` alone; a splash is a `stir()` whose strength you let fade |
 | `setSun(towardsSun)` | the direction the sparks come from; by default `normalize(-0.4, 1, -0.3)`, as for a `GroundShadowMap`; below the horizon there are none |
 | `setWind(x, z, strength)` | the way the waves run and how high; 0.5 leaves them as the look has them. The strength may change in every frame; a turn of the wind is seen, so set the direction while nobody looks |
@@ -717,9 +717,35 @@ And what is called:
 The shadows of a [`GroundShadowMap`](sprites.md#shadows-on-the-ground-groundshadowmap) lie on the water
 through `sunAt`; at y = 0 they fall where `shadeAt()` says, at another level where `shadeAtPoint()` does:
 
-```ts
-new Water({level: 0, sunAt: (xz) => shadows.shadeAt(xz).oneMinus()});
-new Water({level: -7, sunAt: (xz) => shadows.shadeAtPoint(vec3(xz.x, -7, xz.y)).oneMinus()});
+```ts check
+import {type GroundShadowMap, Water} from '@spearwolf/twopoint5d';
+import {vec3} from 'three/tsl';
+
+declare const shadows: GroundShadowMap;
+
+export const lake = new Water({level: 0, sunAt: (xz) => shadows.shadeAt(xz).oneMinus()});
+export const tarn = new Water({
+  level: 41,
+  sunAt: (xz) => shadows.shadeAtPoint(vec3(xz.x, 41, xz.y)).oneMinus(),
+});
+```
+
+One [`Wind`](#gusts-that-run-over-the-land-wind) moves the grass and the lake. Its direction is fixed, and its
+strength may rise in any frame:
+
+```ts check
+import type {Water, Wind} from '@spearwolf/twopoint5d';
+import type {PerspectiveCamera} from 'three/webgpu';
+
+declare const wind: Wind;
+declare const lake: Water;
+declare const camera: PerspectiveCamera;
+
+export function frame(delta: number, seconds: number) {
+  wind.update(delta);
+  lake.setWind(wind.x, wind.z, wind.strength);
+  lake.update(camera, seconds);
+}
 ```
 
 ### What the water refuses
@@ -742,7 +768,8 @@ new Water({level: -7, sunAt: (xz) => shadows.shadeAtPoint(vec3(xz.x, -7, xz.y)).
 `dispose()` releases the sheet, its material, the copies of the picture and the mirror, and with the last
 water the textures they share. It gives the objects of `inFront()` their drawing order back and takes the
 water out of its scene; the objects, the ground and the sun stay yours. A second call does nothing.
-Afterwards `update()` draws nothing, and `causticsNode()` throws.
+Afterwards `update()` draws nothing, and `causticsNode()` throws. A node it answered before is 0 from then on, so
+the light on the bed goes out, but the material still reads the textures of the water: take the node out of it.
 
 ### What the water costs
 
@@ -752,17 +779,17 @@ the GPU per frame as the median of 100 frames of each case, taken in turns:
 
 | | GeForce RTX 4070 Ti | Radeon 610M, a graphics unit inside a CPU |
 | --- | --- | --- |
-| the scene without water | 0.92 | 22.3 |
-| with `mirror: false` | 1.09 | 26.2 |
-| … of which the copy | 0.07 | 0.4 |
-| with the mirror at 0.5 | 1.27 | 28.4 |
-| with the mirror at 1 | 1.39 | 31.8 |
+| the scene without water | 0.65 | 22.2 |
+| with `mirror: false` | 0.79 | 26.6 |
+| … of which the copy | 0.04 | 0.4 |
+| with the mirror at 0.5 | 0.91 | 28.5 |
+| with the mirror at 1 | 1.01 | 31.9 |
 
 - **The copy is cheap, the mirror is as dear as your scene.** Every mesh in it is a second draw call: here the
-  CPU went from 1.3 to 2.6 ms a frame.
+  CPU went from 1.3 to 2.4 ms a frame.
 - **Take the heavy things out of the mirror.** With 400 000 blades of grass on the shore, the frame took
-  2.5 ms on the GeForce with `mirror: false` and 3.8 ms with the grass in the mirror; with
-  `unmirrored(grass)` it took no longer than without a mirror.
+  3.5 ms on the GeForce with `mirror: false`, 5.4 ms with the grass in the mirror and 3.7 ms with
+  `unmirrored(grass)`.
 - **`mirror: false`** and a good `sky` colour are close for a rough sea and seen from high above, where the
   mirror shows little.
 - **`groundHeight` runs up to five times a pixel**, so read a texture there rather than ten octaves of noise.
@@ -775,6 +802,9 @@ the GPU per frame as the median of 100 frames of each case, taken in turns:
 - It is seen from above. A camera below the surface sees none of it, and there is no picture of the depths.
 - It takes a `PerspectiveCamera`; a scene under an orthographic one mirrors its sprites with
   [the passes of the sprites](sprites.md#passes-shadows-and-reflections).
+- A renderer with `reversedDepthBuffer: true` draws the mirror wrong: the shore is missing from it. The clip
+  plane of three.js's mirror is not made for that depth. Use `logarithmicDepthBuffer: true` for a large world,
+  or `mirror: false`, which both work.
 - The waves do not break, and nothing pushes the water aside. A boat gets its height from `height()`; how it
   tips and drifts is yours.
 - `inFront()` and the drawing order work within a `Group`: a `Group` with a `renderOrder` of its own above 0 is

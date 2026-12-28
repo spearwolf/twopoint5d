@@ -21,6 +21,8 @@ guide:
   - open-world.md#what-the-water-costs
   - open-world.md#what-the-water-does-not-do
 combinesWith:
+  - id: gusts
+    why: "`setWind(wind.x, wind.z, wind.strength)` hands one `Wind` to the lake: the waves run the way the grass on its shore bends, and rise with the same storm."
   - id: ground-shadow-map
     why: "The shadows of a `GroundShadowMap` lie on the water as well: `sunAt` of the water reads them, and what lies in the shade has no sparks of the sun."
   - id: bloom

@@ -1,4 +1,5 @@
 import type {Vector4} from 'three/webgpu';
+import {CELL, EVEN, GROWTH} from './waterSheet.js';
 
 /** The waves of the swell: the angle to the wind in radians, the length and the height of each, in metres. */
 const WAVES = [
@@ -13,8 +14,14 @@ export const WAVE_COUNT = WAVES.length;
 /** How high the waves of a swell of 1 may add up, in metres. */
 export const WAVE_REACH = WAVES.reduce((sum, [, , height]) => sum + height, 0);
 
-/** Between these distances from the eye, in metres, the swell dies down: farther out the sheet is too coarse for it. */
-export const SWELL_FADE = [150, 40] as const;
+/**
+ * Where each wave has died down and up to where it is whole, as distances from the eye in metres: the cells of the sheet
+ * grow with the distance, and a wave goes before they are a quarter of its length.
+ */
+export const FADES = WAVES.map(([, length]) => {
+  const reachOf = (cell: number): number => EVEN + Math.max(0, cell - CELL) / GROWTH;
+  return [reachOf(length / 4), Math.min(reachOf(length / 8), reachOf(length / 4) - 8)] as const;
+});
 
 /** a wave runs slower than one of its length does on deep water, so that it looks larger than it is */
 const PACE = 0.55;
@@ -24,6 +31,8 @@ const COS = Float64Array.from(WAVES, ([turn]) => Math.cos(turn));
 const SIN = Float64Array.from(WAVES, ([turn]) => Math.sin(turn));
 const NUMBER = Float64Array.from(WAVES, ([, length]) => (Math.PI * 2) / length);
 const HEIGHT = Float64Array.from(WAVES, ([, , height]) => height);
+const GONE = Float64Array.from(FADES, ([gone]) => gone);
+const WHOLE = Float64Array.from(FADES, ([, whole]) => whole);
 
 /**
  * Writes the waves as shader and CPU read them, each as `(kx, kz, phase, height)` in units of the scene: its surface is
@@ -51,19 +60,13 @@ export function setWaves(
   }
 }
 
-/** How far the waves of {@link setWaves} lift the surface at a place. */
-export function heightOfWaves(waves: readonly Vector4[], x: number, z: number): number {
+/** How far the waves of {@link setWaves} lift the surface at a place, `metres` from the eye: the CPU twin of the shader. */
+export function heightOfWaves(waves: readonly Vector4[], x: number, z: number, metres: number): number {
   let sum = 0;
   for (let i = 0; i < waves.length; i++) {
     const wave = waves[i]!;
-    sum += wave.w * Math.sin(wave.x * x + wave.y * z - wave.z);
+    const t = Math.min(1, Math.max(0, (metres - GONE[i]!) / (WHOLE[i]! - GONE[i]!)));
+    sum += t * t * (3 - 2 * t) * wave.w * Math.sin(wave.x * x + wave.y * z - wave.z);
   }
   return sum;
-}
-
-/** The share of the swell left at a distance from the eye, in metres: the CPU twin of the shader's `smoothstep`. */
-export function swellLeftAt(metres: number): number {
-  const [none, full] = SWELL_FADE;
-  const t = Math.min(1, Math.max(0, (metres - none) / (full - none)));
-  return t * t * (3 - 2 * t);
 }

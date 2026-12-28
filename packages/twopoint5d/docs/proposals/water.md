@@ -30,9 +30,16 @@ Where the build left the first draft, each with the section that now states it:
     towards the eye as in a wet street, and the half resolution of the mirror does not show.
 12. **The ripples are sums of 56 sines, not a value noise** (§4): their slopes have no grid in them.
 13. **`foam` above 1 drifts away from the shore as well** (§3): a scum in a basin whose floor is flat.
+14. **The far water has a pattern of its own** (§4): from a height the small tiles stood in rows, the crests of four sines
+    crossed in a lattice, and the sun was one white disc. Between 30 and 130 metres two broad reads of each texture, turned
+    against each other, take over, and the facets of the sparks keep the slopes they have near by.
+15. **Each wave dies down by its own length** (§2.5), and `height()` with it. One fade for all left the coarse sheet up to
+    0.7 metres off what `height()` said, in a storm at 80 metres; now it keeps within 0.1.
+16. **Copy and mirror are read by the viewport** (§4), so a split screen drawn onto one canvas is right.
+17. **`causticsNode()` answers 0 once the water is disposed** (§3), since the material that reads it is the page's.
 
 What the draft left to the builder: the numbers of the `renderOrder` are fixed; the waters share the two textures, made by the
-first and released with the last; the swell fades between 40 and 150 metres from the eye, `height()` with it;
+first and released with the last; the swell fades out between 40 and 131 metres from the eye, `height()` with it;
 `unmirrored()` works in the `updateBefore()` of the reflector; the swell has four sines, which a page does not set.
 
 ## 1. Goal
@@ -251,7 +258,7 @@ calmer than the demo's: it hands in its own `shallow` `'#1fc3b6'`, `deep` `'#166
 `[0.5, 0.115, 0.085]` and a `foam` of about 1.5, its light through `light` and its haze through `finish`.
 
 Settled: every effect runs under WebGL 2 as under WebGPU, in Chromium, Firefox and WebKit. The mirror over a field of
-400 000 blades cost 1.3 ms at 1080p on a GeForce RTX 4070 Ti, and nothing with the field `unmirrored()`. Unverified:
+400 000 blades cost 1.9 ms at 1080p on a GeForce RTX 4070 Ti, and 0.2 with the field `unmirrored()`. Unverified:
 what the copy costs on a GPU that draws in tiles, where it ends a pass and begins another.
 
 ## 8. Tests
@@ -281,6 +288,8 @@ what the copy costs on a GPU that draws in tiles, where it ends a pass and begin
   course and a flow, which is a feature of its own.
 - **The view from under water.** The surface from below, the fog and the light shafts share nothing with the
   sheet but its waves.
+- **A reversed depth buffer.** three's reflector writes its oblique clip plane for the usual depth; a cure would mean
+  working the projection out anew inside its draw.
 - **An orthographic camera.** The bending divides by the distance to the eye, and the clip plane of three's
   mirror is worked out for a perspective.
 - **Waves that break, and water that things push aside.** The swell is a function of place and time, which is

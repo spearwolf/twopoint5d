@@ -28,7 +28,7 @@ import {isFiniteNumber} from '../utils/isFiniteNumber.js';
 import {isObject3D} from '../utils/isObject3D.js';
 import {isRecord} from '../utils/isRecord.js';
 import {InFront, WATER_ORDER} from './InFront.js';
-import {heightOfWaves, setWaves, swellLeftAt, WAVE_REACH} from './swell.js';
+import {heightOfWaves, setWaves, WAVE_REACH} from './swell.js';
 import {CLEAR_LAKE, type ReadLook, readLook, type WaterLook} from './waterLook.js';
 import {
   causticsAt,
@@ -220,7 +220,6 @@ export class Water extends Object3D {
     }
 
     this.#mirror = this.#mirrorScale > 0 ? this.#makeMirror() : undefined;
-    const {uvNode} = this.#mirror ?? {};
     this.#graph = {
       uniforms: this.#uniforms,
       textures: borrowWaterTextures(),
@@ -232,7 +231,7 @@ export class Water extends Object3D {
       light: light as ((color: N, sunlit: N, position: N) => N) | undefined,
       finish: finish as ((color: N, position: N) => N) | undefined,
       behind: (uv) => this.#behind.sample(uv),
-      mirror: this.#mirror && ((shift) => (this.#mirror as N).sample((uvNode as N).add(shift)).rgb),
+      mirror: this.#mirror && ((uv) => (this.#mirror as N).sample(uv).rgb),
     };
     const material = new MeshBasicNodeMaterial({fog: finish === undefined});
     material.name = 'Water';
@@ -422,13 +421,13 @@ export class Water extends Object3D {
     const {x: eyeX, y: eyeY, z: eyeZ} = this.#eye;
     const level = this.level;
     const away = Math.sqrt((x - eyeX) ** 2 + (level - eyeY) ** 2 + (z - eyeZ) ** 2);
-    return level + heightOfWaves(this.#waves, x, z) * swellLeftAt(away / this.#metre);
+    return level + heightOfWaves(this.#waves, x, z, away / this.#metre);
   }
 
   /**
    * The net of light the waves gather under water, for the material of the ground, a hull or a rock: 0 above the level and
    * outside the `area`, up to 1 on a thread of the net, fading with the depth. Add it to the colour, times the colour of
-   * the sun.
+   * the sun. Once the water is disposed it answers 0, and still reads the textures: take it out of the material then.
    *
    * @param position a point of the world, as a rule `positionWorld`
    * @throws a `TypeError` for what is no TSL node; an `Error` once disposed
@@ -461,6 +460,8 @@ export class Water extends Object3D {
   override dispose(): void {
     if (this.#disposed) return;
     this.#disposed = true;
+    // what still reads the net of light finds none
+    this.#uniforms.lit.value = 0;
     super.dispose();
     this.removeFromParent();
     this.#sheet.visible = false;

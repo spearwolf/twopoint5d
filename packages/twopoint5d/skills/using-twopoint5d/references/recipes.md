@@ -116,7 +116,7 @@ declare function groundHeight(xz: Node<'vec2'>): Node<'float'>;
 
 const lake = new Water({level: 0, groundHeight, shallow: '#2fa79a', deep: '#125a86'});
 lake.setSun(new Vector3(-0.5, 0.6, -0.6));
-lake.setWind(0.86, 0.51, 0.5);
+lake.setWind(0.86, 0.51, 0.5); // with a `Wind` in the scene: (wind.x, wind.z, wind.strength), in every frame
 lake.unmirrored(meadow); // what nobody would miss in the mirror is not drawn twice
 scene.add(lake);
 

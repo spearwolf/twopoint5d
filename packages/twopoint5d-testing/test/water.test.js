@@ -25,6 +25,7 @@ import {
 } from 'three/webgpu';
 import {
   countColor,
+  countLit,
   diffPixels,
   disposeDisplay,
   disposeKept,
@@ -359,6 +360,21 @@ describe('Water', () => {
     expect(outside).to.equal(0);
   });
 
+  it('leaves no light on the bed once it is disposed', async () => {
+    const camera = look([0, 20, 0.01], [0, 0, 0]);
+    const water = makeWater();
+    water.update(camera, 4);
+    makeBox(
+      /** @type {Node<'vec3'>} */ (vec3(water.causticsNode(/** @type {Node<'vec3'>} */ (positionWorld)))),
+      [30, 0.1, 30],
+      [0, -1, 0],
+    );
+    water.visible = false;
+    expect(countLit(await draw(camera)), 'lit pixels before').to.be.greaterThan(100);
+    water.dispose();
+    expect(countLit(await draw(camera)), 'lit pixels after').to.equal(0);
+  });
+
   describe('the mirror', () => {
     // a red post from the surface to 4 above it, seen from 2 above: its mirror image reaches as far down
     const makeShore = () => {
@@ -417,6 +433,59 @@ describe('Water', () => {
       expect(image[1], 'the image is green by now').to.be.greaterThan(200);
       expect(image[0]).to.be.lessThan(8);
     });
+
+    for (const [name, columns, rows] of /** @type {const} */ ([
+      ['side by side', 2, 1],
+      ['one above the other', 1, 2],
+    ])) {
+      it(`belongs to its own view in a split screen, ${name}`, async () => {
+        const {camera: left} = makeShore();
+        makeStripedBed();
+        const right = look([4, 3, 8], [1.5, 0, -4]);
+        const water = makeWater({mirror: {scale: 1}, reflectivity: 0.6, depth: 2, ripples: 0.5});
+        const split = keep(new RenderTarget(SIZE * columns, SIZE * rows));
+        const views = [left, right];
+        /** @type {Uint8Array[]} */
+        const alone = [];
+        for (const camera of views) {
+          water.update(camera, 0);
+          alone.push(await draw(camera));
+        }
+
+        split.scissorTest = true;
+        renderer.setClearColor(0x000000, 1);
+        renderer.setRenderTarget(split);
+        views.forEach((camera, i) => {
+          const [x, y] = columns === 2 ? [i * SIZE, 0] : [0, i * SIZE];
+          split.viewport.set(x, y, SIZE, SIZE);
+          split.scissor.set(x, y, SIZE, SIZE);
+          water.update(camera, 0);
+          renderer.autoClear = i === 0;
+          renderer.render(scene, camera);
+        });
+        renderer.autoClear = true;
+        renderer.setRenderTarget(null);
+        const pixels = await readTargetPixels(renderer, split);
+
+        const width = SIZE * columns;
+        const height = SIZE * rows;
+        views.forEach((_, i) => {
+          const [x0, y0] = columns === 2 ? [i * SIZE, 0] : [0, i * SIZE];
+          const view = alone[i];
+          assert.exists(view);
+          let differing = 0;
+          for (let y = 0; y < SIZE; y++) {
+            for (let x = 0; x < SIZE; x++) {
+              // the rows of a read-back run from the top or from the bottom, the viewport counts from the top
+              const row = topDown ? y0 + y : height - 1 - (y0 + y);
+              const same = rgbAt(view, SIZE, x, topDown ? y : SIZE - 1 - y);
+              if (!isNearColor(rgbAt(pixels, width, x0 + x, row), same, 24)) differing++;
+            }
+          }
+          expect(differing, `pixels of view ${i} that differ from the view alone`).to.be.lessThan(SIZE * SIZE * 0.03);
+        });
+      });
+    }
 
     it('has the size of the picture drawn, times its scale, whatever the canvas', async () => {
       const {camera} = makeShore();
