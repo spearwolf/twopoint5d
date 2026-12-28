@@ -85,7 +85,7 @@ another world:
 ```ts check
 import {on} from '@spearwolf/eventize';
 import {
-  bakeImpostor, bendByWind, CameraProjection, Display, FieldSquares, GrassField, GroundShadowMap, GroundTracks, ImpostorField, lightOf,
+  bakeImpostor, bendByWind, Display, FieldSquares, GrassField, GroundShadowMap, GroundTracks, ImpostorField, lightOf,
   ObjectSquares, OnStageUpdateFrame, PlantingBudget, Scatter, SquareWindow, Stage2D, StageRenderer, Terrain, TerrainMesh, Water, Wind,
 } from '@spearwolf/twopoint5d';
 import {color, mix, positionWorld, smoothstep, vec3} from 'three/tsl';
@@ -97,11 +97,17 @@ import {
 const scene = new Scene();
 scene.background = new Color('#b8c8d0');
 scene.fog = new Fog('#b8c8d0', 150, 1400);
-const camera = new PerspectiveCamera(55, 16 / 9, 0.1, 2000);
+const camera = new PerspectiveCamera(55, 1, 0.1, 2000);
 
-// the canvas, its size and its frames; the stage looks through the camera of the page
+// <canvas resize-to="window">: the display sees to its size and its frames
 const display = new Display(document.querySelector('canvas')!, {antialias: true});
-const stage = new Stage2D(new CameraProjection(camera, {fit: 'cover'}), scene);
+// the stage draws with this very camera, the one every block is handed below: no projection, which would draw with a copy
+const stage = new Stage2D(undefined, scene);
+stage.camera = camera;
+display.onResize(({width, height}) => {
+  camera.aspect = width / height;
+  camera.updateProjectionMatrix();
+});
 new StageRenderer(display).add(stage);
 await display.start();
 const renderer = display.renderer!;
@@ -253,11 +259,15 @@ on(stage, OnStageUpdateFrame, ({deltaTime}) => frame(Math.min(deltaTime, 0.1)));
 ```
 
 - **`Display` and the blocks.** The blocks ask for a renderer after its `init()` and for a camera, and `display.renderer` is
-  one. The `Display` keeps the canvas at the size of its element and stops while the tab is hidden; the stage draws your
-  scene through your camera. A sign, a crate or grass that glows takes one line more,
+  one. The `Display` keeps the canvas at the size of the window, or of the element it was built in, and stops while the tab
+  is hidden. A sign, a crate or grass that glows takes one line more,
   `stage.postProcess = createEmissiveBloom()` ([stages](stages.md#glow-only-where-it-says-so)). A page with a
   `WebGPURenderer` and a loop of its own calls `frame()` and then `renderer.render(scene, camera)`.
-- **The numbers of the camera** are those of `camera`, not of the stage: hand it to every `update()`.
+- **One camera for the blocks and the picture.** Water, grass, shadows and the ground lay out what the camera they are handed
+  sees, so it has to be the one the stage draws with. A stage with a projection draws with a camera of its own: hand the
+  blocks `stage.camera` there. A `CameraProjection` copies yours before `OnStageUpdateFrame`, so one that `frame()` moves is
+  drawn a frame late, and in a window of another shape with another `fov`; move that one
+  before the stages take their turn, in `on(display, OnDisplayRenderFrame, Priority.High, …)`.
 
 On a desktop with a GeForce RTX 4070 Ti at 1920 × 1080 the land stands after about a second, and a frame then takes
 2.6 ms under WebGPU and 3.5 under WebGL 2, processor and GPU together, at 5.7 million triangles, most of them grass. For a
@@ -1370,12 +1380,20 @@ calls.
 clones of a model share them: the first square left behind would take them from all the others. What was
 built for one square alone goes through its `onFree()`.
 
-**A long drive holds no more than a short one.** three.js keeps the uniform buffers of a mesh it once drew until the mesh
+**What the renderer keeps of what is gone.** three.js keeps the uniform buffers of a mesh it once drew until the mesh
 or its material says it is gone. Leaving the scene is not enough, and neither is a disposed geometry: a world of clones
 would grow by some hundred buffers a minute, which `renderer.info.memory.uniformBuffers` shows. `ObjectSquares` says it for
 every object that is still in the group as its square goes. For one that you take out of the scene yourself, a crate the
 player has opened, you say it: `crate.traverse((part) => part.dispose())` — `dispose()` of a mesh leaves its geometry and
-its material alone.
+its material alone. With that, a long drive among clones holds no more than a short one.
+
+- **Two kinds hold more, and hold it for themselves**, a texture or a buffer that piles up square by square until you let go
+  of it: `onFree(() => walker.skeleton.dispose())` for a `SkinnedMesh` whose skeleton is its own, as
+  `SkeletonUtils.clone()` of three.js makes it, and `onFree(() => stones.dispose())` for an `InstancedMesh`.
+- **The last of a kind takes its shaders along.** Where nothing is left that is drawn with a shader, three.js throws it away,
+  and the next of its kind has it built again, on the road: 2 to 3 ms for a simple material, and frames of more than 50 in *dead mile* until it kept what it had drawn. So warm up
+  the model itself, as `warmUp()` does above, and neither dispose it nor what you drew behind the loading screen while the
+  world stands.
 
 The budget and the window stay yours:
 

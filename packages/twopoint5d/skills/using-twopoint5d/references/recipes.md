@@ -99,8 +99,8 @@ a function or a node. The whole page below has all of them together; start from 
    - What else hangs on the place, a road or moisture, is a layer: `layers: {land: {fill(x, z, height, out) {…}}}`, read with `terrain.layerNode('land', positionWorld.xz)`.
    - Guide: [the land](https://twopoint5d.dev/docs/open-world/#a-ground-with-hills-terrain-and-terrainmesh).
 
-2. [Endless fields](https://twopoint5d.dev/atlas/sprites/field-squares/) — what stands there by the hundred of a kind: trees, rocks, bushes, lanterns. A [`Scatter`](https://twopoint5d.dev/atlas/sprites/scatter/) with `heightAt` says where, an [`ImpostorField`](https://twopoint5d.dev/atlas/sprites/impostor-field/) (your models) or a [`SpriteField`](https://twopoint5d.dev/atlas/sprites/sprite-field/) (your pictures) draws it, `FieldSquares` under a `Map2D` plants it around the viewer.
-   - The tiles of the map are the `chunkSize` of the field; the center of the map is the viewer's x and z.
+2. [Endless fields](https://twopoint5d.dev/atlas/sprites/field-squares/) — what stands there by the hundred of a kind: trees, rocks, bushes, lanterns. A [`Scatter`](https://twopoint5d.dev/atlas/sprites/scatter/) with `heightAt` says where, an [`ImpostorField`](https://twopoint5d.dev/atlas/sprites/impostor-field/) (your models) or a [`SpriteField`](https://twopoint5d.dev/atlas/sprites/sprite-field/) (your pictures) draws it, `FieldSquares` under a `SquareWindow` plants it around the viewer.
+   - The `tileSize` of the window is the `chunkSize` of the field; `follow(x, z)` takes the viewer's x and z.
    - Hand the same `PlantingBudget` to these, to the terrain and to step 3.
    - Guide: the recipe "Standing scenery over a wide ground" below.
 
@@ -108,10 +108,10 @@ a function or a node. The whole page below has all of them together; start from 
    - The function runs again on every return, so draw from the square's `random()`, never from `Math.random()`. Draw first, then ask what the player changed: a draw left out moves all that follow.
    - Objects go into `group`, in coordinates of the world; everything else gets its way back through `onFree()`.
    - A second `ObjectSquares` over the same grid takes a `seed` of its own. A wire or a fence that ends in the next square asks `randomOf(col, row + 1)` for that square's numbers.
-   - What renders goes with the square, geometry built for it with `onFree(() => geometry.dispose())`. A thing the player takes away leaves by itself: `crate.removeFromParent(); crate.traverse((part) => part.dispose())`, or the renderer keeps what it built for it.
+   - What renders goes with the square, geometry built for it with `onFree(() => geometry.dispose())`. A thing the player takes away leaves by itself: `crate.removeFromParent(); crate.traverse((part) => part.dispose())`, or the renderer keeps what it built for it. Two kinds hold more for themselves: `onFree(() => walker.skeleton.dispose())` for a `SkinnedMesh` with a skeleton of its own, `onFree(() => stones.dispose())` for an `InstancedMesh`.
    - A wall at an angle is a box turned by its yaw, a floor in a meadow a layer of the `Terrain` that `growth` of the grass reads: both are in the guide.
    - No light in a `group`: each one that comes or goes has three.js build every lit material anew, a hitch of up to nearly a second. A fixed number of lights moves to the nearest lamps, or `renderer.lighting` is a `DynamicLighting` of three.js.
-   - Warm a model up with `renderer.compileAsync(model, camera, scene)` before the first square: the first draw costs more than the clone.
+   - Warm a model up with `renderer.compileAsync(model, camera, scene)` before the first square: the first draw costs more than the clone. Do not dispose that model, nor what was drawn behind the loading screen, while the world stands: with the last of a kind go its shaders, and the next one has them built again on the road.
    - Guide: [colliders that push back, a neon city, triggers and sounds, power lines](https://twopoint5d.dev/docs/open-world/#things-in-an-endless-world-objectsquares).
 
    ```ts check
@@ -255,7 +255,7 @@ lines of the blocks you do not have.
 ```ts check
 import {on} from '@spearwolf/eventize';
 import {
-  bakeImpostor, bendByWind, CameraProjection, Display, FieldSquares, GrassField, GroundShadowMap, GroundTracks, ImpostorField, lightOf,
+  bakeImpostor, bendByWind, Display, FieldSquares, GrassField, GroundShadowMap, GroundTracks, ImpostorField, lightOf,
   ObjectSquares, OnStageUpdateFrame, PlantingBudget, Scatter, SquareWindow, Stage2D, StageRenderer, Terrain, TerrainMesh, Water, Wind,
 } from '@spearwolf/twopoint5d';
 import {color, mix, positionWorld, smoothstep, vec3} from 'three/tsl';
@@ -267,11 +267,17 @@ import {
 const scene = new Scene();
 scene.background = new Color('#b8c8d0');
 scene.fog = new Fog('#b8c8d0', 150, 1400);
-const camera = new PerspectiveCamera(55, 16 / 9, 0.1, 2000);
+const camera = new PerspectiveCamera(55, 1, 0.1, 2000);
 
-// the canvas, its size and its frames; the stage looks through the camera of the page
+// <canvas resize-to="window">: the display sees to its size and its frames
 const display = new Display(document.querySelector('canvas')!, {antialias: true});
-const stage = new Stage2D(new CameraProjection(camera, {fit: 'cover'}), scene);
+// the stage draws with this very camera, the one every block is handed below: no projection, which would draw with a copy
+const stage = new Stage2D(undefined, scene);
+stage.camera = camera;
+display.onResize(({width, height}) => {
+  camera.aspect = width / height;
+  camera.updateProjectionMatrix();
+});
 new StageRenderer(display).add(stage);
 await display.start();
 const renderer = display.renderer!;
@@ -942,7 +948,7 @@ It fits where
 4. [Ground shadows](https://twopoint5d.dev/atlas/sprites/ground-shadow-map/) — of the models on the ground (`shadeAt()`; on hills `heightAt` and `shadeAtPoint()`) and on the grass (`groundShade()`). For the ground alone, `shadow: true` on the field is enough; never both, or the ground darkens twice.
 5. [Waves](https://twopoint5d.dev/atlas/sprite-features/waves/) and [wind](https://twopoint5d.dev/atlas/sprite-features/wind/) — `weight: 'height'` for models, `'top'` for pictures, one strength for both layers; what does not sway leaves `wave()` out of its features. For gusts that are seen crossing the field, `bendByWind()` of a [`Wind`](https://twopoint5d.dev/atlas/open-world/gusts/) takes the place of `wave()` in both. [Light patches](https://twopoint5d.dev/atlas/sprite-features/light-patches/) drift cloud shadow over all of it.
 6. [Dissolve](https://twopoint5d.dev/atlas/sprite-features/dissolve/) or [glitch](https://twopoint5d.dev/atlas/sprite-features/glitch/) — an object that comes or goes, near or far. `dissolveScale` counts per unit of the model and per quad of the impostor, so set it per `form`, as below, or the grain jumps at the hand-over.
-7. [Endless fields](https://twopoint5d.dev/atlas/sprites/field-squares/) — a camera without a border: `FieldSquares` under a `Map2D` plants the squares around it and frees those behind, a `PlantingBudget` keeping each frame within its milliseconds. Same scatters, same fields; `plant()` goes, and the shadow map takes `endless: true`.
+7. [Endless fields](https://twopoint5d.dev/atlas/sprites/field-squares/) — a camera without a border: `FieldSquares` under a `SquareWindow` plants the squares around it and frees those behind, a `PlantingBudget` keeping each frame within its milliseconds. Same scatters, same fields; `plant()` goes, and the shadow map takes `endless: true`.
 
 - `update()` once per frame, before the render: maps and budget first, then the fields, then the `GroundShadowMap`, which reads what the fields report.
 - The foot of a model lies at `(0, 0, 0)` of its root.
