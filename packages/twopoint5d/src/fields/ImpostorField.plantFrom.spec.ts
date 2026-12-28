@@ -20,6 +20,8 @@ import {FeatureMeshes} from '../meshes/FeatureMeshes.js';
 import {bakeImpostor} from '../sprites/impostor/bakeImpostor.js';
 import {Dissolve} from '../sprites/features/Dissolve.js';
 import {wave} from '../sprites/features/Wave.js';
+import {bendByWind} from '../wind/bendByWind.js';
+import {Wind} from '../wind/Wind.js';
 import {ImpostorSheet} from '../sprites/impostor/ImpostorSheet.js';
 import {ImpostorField, type PlantFromOptions} from './ImpostorField.js';
 import type {ImpostorSpeciesOptions} from './ImpostorField.js';
@@ -183,6 +185,13 @@ describe('ImpostorField#plantFrom() into a species added before', () => {
     expect(warn).toHaveBeenCalledWith(
       'ImpostorField: 3 copies of "oaks" are tilted and stay as they are — no sway, no dissolve, no shadow, no handle; plantFrom(…, {straighten: true}) stands them upright in the field, {straighten: false} keeps them tilted without this warning',
     );
+  });
+
+  test('the warning says no sway for a field that bends in a wind', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const field = oakField({features: [bendByWind(new Wind(), {weight: 'height'})]} as never);
+    await plantFrom(field, instancedOaks([tiltedCopy(0, 0)]), {species: 'oak'});
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('is tilted and stays as it is — no sway, no handle;'));
   });
 
   test('the warning comes once per field', async () => {

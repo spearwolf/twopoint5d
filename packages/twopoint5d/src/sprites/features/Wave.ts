@@ -30,6 +30,10 @@ const AXES: readonly string[] = ['x', 'y', 'z', 'wind'];
 
 // one feature per set of options, as flatPlacement() keeps its placements
 const waves = new Map<string, SpriteFeature>();
+const weights = new WeakMap<SpriteFeature, WaveOptions['weight']>();
+
+/** The weight `feature` was built with by {@link wave}; `undefined` for any other feature. @internal */
+export const waveWeightOf = (feature: SpriteFeature): WaveOptions['weight'] | undefined => weights.get(feature);
 
 /**
  * Moves the placed vertex along an axis of the mesh by a sine of time and of the instance position,
@@ -132,6 +136,7 @@ export function wave(options: WaveOptions): SpriteFeature {
       },
     });
     waves.set(key, feature);
+    weights.set(feature, weight);
   }
   return feature;
 }

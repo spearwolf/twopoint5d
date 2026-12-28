@@ -15,4 +15,5 @@ export * from './meshes/public-api.js';
 export * from './fields/public-api.js';
 export * from './scatter/public-api.js';
 export * from './ground-shadows/public-api.js';
+export * from './wind/public-api.js';
 export * from './water/public-api.js';

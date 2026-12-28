@@ -91,6 +91,7 @@ export default defineConfig({
         'src/text/**': {statements: 98, branches: 98, functions: 98, lines: 98},
         'src/texture/**': {statements: 92, branches: 85, functions: 93, lines: 94},
         'src/utils/**': {statements: 88, branches: 89, functions: 83, lines: 87},
+        'src/wind/**': {statements: 98, branches: 98, functions: 98, lines: 98},
         'src/vertex-objects/**': {statements: 94, branches: 90, functions: 90, lines: 95},
         // the shader graph is built by the renderer alone: `packages/twopoint5d-testing/test/water.test.js` holds it
         'src/water/**': {statements: 83, branches: 82, functions: 85, lines: 83},

@@ -22,6 +22,8 @@ combinesWith:
     why: "Under `wave({weight: 'top'})` every row line of `gridBase({columns: 1, rows: n})` moves by its own weight: the stem bends where the quad would only shear."
   - id: nine-slice
     why: "`NineSlice` moves the inner lines of `gridBase({columns: 3, rows: 3})` to the border of the frame: a panel whose border keeps its pixels."
+  - id: gusts
+    why: "On `gridBase({columns: 1, rows: n})` a blade curls in the gusts of a `Wind`, where the quad only shears."
 variants:
   - name: Grass that bends
     description: "`gridBase({columns: 1, rows: 8})` under a `wave()`: every row line moves by its own weight, and the stem curves where on the quad it would only shear."

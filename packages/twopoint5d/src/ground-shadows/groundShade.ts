@@ -14,6 +14,9 @@ const features = new WeakMap<GroundShadowMap, SpriteFeature>();
  * rgb = rgb · (1 − groundShadeDarkness · map.shadeAt(foot)),  foot = (modelWorldMatrix · instancePosition).xz
  * ```
  *
+ * On a map with `heightAt` it is `map.shadeAtPoint(foot)` with the whole position of the foot, so what stands
+ * on a hill takes the shadow that falls there.
+ *
  * `groundShadeDarkness` is a uniform that starts at 0.4. The same stage serves a sprite kind and a mesh
  * kind, since it reads neither frame nor uv. A tree takes none: a shadow on its foot says nothing of its crown.
  *
@@ -35,8 +38,8 @@ export function groundShade(map: GroundShadowMap): SpriteFeature {
     color: {
       order: ColorOrder.Light + 10,
       transform: (color, {attribute, uniform}) => {
-        const foot = mul(modelWorldMatrix, vec4(attribute<'vec3'>('instancePosition'), 1)).xz;
-        const shade = map.shadeAt(foot);
+        const foot = mul(modelWorldMatrix, vec4(attribute<'vec3'>('instancePosition'), 1));
+        const shade = GroundShadowMapInternals.onHills(map) ? map.shadeAtPoint(foot.xyz) : map.shadeAt(foot.xz);
         const keep = shade.mul(uniform<'float'>('groundShadeDarkness')).oneMinus();
         return vec4(mul(color.rgb, keep), color.a);
       },

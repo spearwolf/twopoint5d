@@ -1,5 +1,5 @@
 import {on, type UnsubscribeFunc} from '@spearwolf/eventize';
-import {Group, Vector3, type Vector4} from 'three/webgpu';
+import {Group, Matrix4, type Vector2, Vector3, type Vector4} from 'three/webgpu';
 import {type ImpostorFieldChange, OnFieldChange} from '../events.js';
 import {
   type ImpostorField,
@@ -14,6 +14,8 @@ import {ImpostorShadowPass} from '../sprites/impostor/ImpostorShadowPass.js';
 import {definePass, type SpritePass} from '../sprites/passes/definePass.js';
 import type {VO} from '../vertex-objects/types.js';
 import {VOUtils} from '../vertex-objects/VOUtils.js';
+import {windOf} from '../wind/bendByWind.js';
+import {type Wind, WindInternals} from '../wind/Wind.js';
 import {RUNS_WITH_TIME} from './runsWithTime.js';
 import {BLEND_BY_MAX} from './ShadeMap.js';
 
@@ -31,7 +33,7 @@ const SHOWN_FROM = 0.5;
 // of light, which change no coverage and would turn a windDirection write into an every-map redraw
 const LEFT_OUT = ['impostorView', 'fieldNear', 'groundShade', 'lightPatches'] as const;
 // left out of the rest pass as well: the middle and far maps show the trees at rest
-const NEAR_ONLY = 'wave';
+const NEAR_ONLY: readonly string[] = ['wave', 'bendByWind'];
 
 // what a change of a followed uniform draws: nothing by itself, the near map, every map
 const TIME = 0;
@@ -76,6 +78,13 @@ export interface FieldMirrorHost {
   changedEverywhere(nearOnly: boolean): void;
   /** hypot(sun.x, sun.z) / sun.y; NaN at or below the horizon, where changedAt is not called. */
   readonly sunSlope: number;
+  /**
+   * The map was given the height of its ground: a shadow lies on y = 0 of the world, wherever the field stands.
+   * Without it, on y = 0 of the field.
+   */
+  readonly onHills: boolean;
+  /** The shift along x and z of a point laid onto y = 0, per unit of its height; written in place. */
+  readonly sunShift: Vector2;
   /** The field's three.js dispose event: the map removes it. */
   fieldDisposed(field: ImpostorField<never, object>): void;
 }
@@ -108,6 +117,11 @@ export class FieldMirror {
   readonly #followed: readonly Followed[];
   // the index of waveAmplitude in the followed list, -1 for a kind without wave
   readonly #amplitudeAt: number;
+  // the index of windBend in the followed list, -1 for a kind without bendByWind
+  readonly #bendAt: number;
+  // the wind the kind bends by, and its revision at the last sync(): it keeps no uniform in the field
+  readonly #wind: Wind | undefined;
+  #windRevision = -1;
   // the entries of RUNS_WITH_TIME whose attribute the kind holds
   readonly #runs: readonly (readonly [string, (value: number) => boolean])[];
   readonly #species = new Map<string, MirroredSpecies>();
@@ -115,6 +129,8 @@ export class FieldMirror {
   readonly #speciesList: MirroredSpecies[] = [];
   // set by the map's setSun() right after the constructor
   readonly #towardsSun = new Vector3();
+  readonly #light = new Vector3();
+  readonly #toField = new Matrix4();
   readonly #motion = {timeAdvanced: false, swaying: false, running: false};
   readonly #unsubscribe: UnsubscribeFunc;
   // the largest scale of the field's world matrix: a shadow reaches as far scaled
@@ -128,7 +144,7 @@ export class FieldMirror {
     this.#kind = spriteKind;
     const held = new Set(spriteKind.features.map(({name}) => name));
     const leftOut: readonly string[] = LEFT_OUT.filter((name) => held.has(name));
-    const restLeftOut = held.has(NEAR_ONLY) ? [...leftOut, NEAR_ONLY] : leftOut;
+    const restLeftOut = [...leftOut, ...NEAR_ONLY.filter((name) => held.has(name))];
     this.#passes = [groundShadowPass('groundShadowNear', leftOut), groundShadowPass('groundShadowRest', restLeftOut)];
 
     const drawn = features.filter(({name}) => !leftOut.includes(name));
@@ -142,7 +158,9 @@ export class FieldMirror {
       }
     }
     this.#followed = followed;
-    this.#amplitudeAt = held.has(NEAR_ONLY) ? followed.findIndex(({name}) => name === 'waveAmplitude') : -1;
+    this.#amplitudeAt = held.has('wave') ? followed.findIndex(({name}) => name === 'waveAmplitude') : -1;
+    this.#bendAt = followed.findIndex(({name}) => name === 'windBend');
+    this.#wind = drawn.map(windOf).find((wind) => wind !== undefined);
     const attributes = spriteKind.description.attributes;
     this.#runs = [...RUNS_WITH_TIME].filter(([name]) => Object.hasOwn(attributes, name));
 
@@ -165,6 +183,7 @@ export class FieldMirror {
       group.matrix.copy(field.matrixWorld);
       group.matrixWorldNeedsUpdate = true;
       this.#worldScale = field.matrixWorld.getMaxScaleOnAxis();
+      if (this.#host.onHills) this.setSun(this.#towardsSun);
       this.#host.changedEverywhere(false);
     }
     const motion = this.#motion;
@@ -173,6 +192,7 @@ export class FieldMirror {
     motion.running = false;
     const followed = this.#followed;
     const list = this.#speciesList;
+    let bends = false;
     for (let i = 0; i < list.length; i++) {
       const species = list[i]!;
       const uniforms = ImpostorFieldInternals.spriteUniformsOf(field, species.name)!;
@@ -184,6 +204,15 @@ export class FieldMirror {
       }
       if (species.runningCount > 0) motion.running = true;
       if (this.#amplitudeAt >= 0 && species.values[this.#amplitudeAt]![0] !== 0) motion.swaying = true;
+      if (this.#bendAt >= 0) {
+        const bend = species.values[this.#bendAt]!;
+        if (bend[0] !== 0 || bend[1] !== 0) bends = true;
+      }
+    }
+    if (this.#wind !== undefined) {
+      const revision = WindInternals.revision(this.#wind);
+      if (bends && revision !== this.#windRevision) this.#host.changedEverywhere(true);
+      this.#windRevision = revision;
     }
     return motion;
   }
@@ -340,12 +369,16 @@ export class FieldMirror {
     const e = this.#field.matrixWorld.elements;
     // a foot off y = 0 shifts its shadow along the sun by its height times the slope
     const worldY = e[1]! * x + e[5]! * y + e[9]! * z + e[13]!;
-    this.#host.changedAt(
-      e[0]! * x + e[4]! * y + e[8]! * z + e[12]!,
-      e[2]! * x + e[6]! * y + e[10]! * z + e[14]!,
-      species.size * scale * this.#worldScale * (1 + slope) + Math.abs(worldY) * slope,
-      throttled,
-    );
+    const worldX = e[0]! * x + e[4]! * y + e[8]! * z + e[12]!;
+    const worldZ = e[2]! * x + e[6]! * y + e[10]! * z + e[14]!;
+    const reach = species.size * scale * this.#worldScale * (1 + slope);
+    if (this.#host.onHills) {
+      // where the foot lands, not a reach that holds it: high up, that would draw every map for a far tree
+      const {x: shiftX, y: shiftZ} = this.#host.sunShift;
+      this.#host.changedAt(worldX - worldY * shiftX, worldZ - worldY * shiftZ, reach, throttled);
+      return;
+    }
+    this.#host.changedAt(worldX, worldZ, reach + Math.abs(worldY) * slope, throttled);
   }
 
   // the mirror of a species, built with its first object
@@ -396,8 +429,15 @@ export class FieldMirror {
   }
 
   #lightBy(sprites: FeatureSprites<object>): void {
-    const {x, y, z} = this.#towardsSun;
-    sprites.setUniform('shadowLight', x, y, z, 0);
+    const light = this.#light.copy(this.#towardsSun);
+    if (this.#host.onHills) {
+      // the sun and y = 0 of the world in the space of the field, where the shadow is projected
+      const {matrix} = this.group;
+      const e = matrix.elements;
+      sprites.setUniform('groundPlane', e[1]!, e[5]!, e[9]!, -e[13]!);
+      light.transformDirection(this.#toField.copy(matrix).invert());
+    }
+    sprites.setUniform('shadowLight', light.x, light.y, light.z, 0);
   }
 
   // writes the mirror's uniform `name` where the field's value differs from the last one; answers whether it did

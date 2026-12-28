@@ -28,6 +28,7 @@
 /atlas/masks-and-post-process/post-processing/
 /atlas/masks-and-post-process/stage-masks/
 /atlas/masks-and-post-process/stage-post-process/
+/atlas/open-world/gusts/
 /atlas/open-world/water/
 /atlas/sprite-features/anchor/
 /atlas/sprite-features/animated-frames/
@@ -113,6 +114,8 @@
 /docs/display/#what-keeps-pixel-art-crisp
 /docs/map2d/#a-map-under-a-camera
 /docs/map2d/#defaults-and-how-they-play-together
+/docs/open-world/#gusts-that-run-over-the-land-wind
+/docs/open-world/#shadows-that-follow-the-slope
 /docs/open-world/#the-options-of-the-water
 /docs/open-world/#water-water
 /docs/resource-lifecycle/#1-ownership

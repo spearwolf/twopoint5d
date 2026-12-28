@@ -50,6 +50,8 @@ Thousands of textured sprites in 3D space, drawn in a single draw call.
   keep their shape.
 - **Waves.** Grass and banners sway, and lines of text roll along a sine like the scrollers
   of the old Amiga demos.
+- **Gusts.** One wind for the whole scene: a gust runs over the field and bends grass, trees and
+  washing as it passes, and your own code asks how hard it blows at any place.
 - **Fade and flash.** Sprites fade in and out, or flash white or in any colour when hit.
 - **Show and hide.** A hidden sprite keeps all its values, draws nothing, casts no shadow
   and is never picked.
