@@ -135,15 +135,13 @@ export class Water extends Mesh<BufferGeometry, MeshBasicNodeMaterial> {
     this.#mirror.target.rotation.x = -Math.PI / 2;
     this.add(this.#mirror.target);
 
+    const wind: N = air.wind.directionNode;
     /** the swell at a place: its height and its slope along x and z */
     const swellAt = (xz: N): N => {
       let sum: N = vec3(0);
       for (const [turn, long, high] of SWELL) {
         const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
-        const way: N = vec2(
-          air.windDirection.x.mul(cos).sub(air.windDirection.y.mul(sin)),
-          air.windDirection.x.mul(sin).add(air.windDirection.y.mul(cos)),
-        );
+        const way: N = vec2(wind.x.mul(cos).sub(wind.y.mul(sin)), wind.x.mul(sin).add(wind.y.mul(cos)));
         const k = (Math.PI * 2) / long;
         const phase = dot(xz, way)
           .mul(k)
@@ -179,7 +177,7 @@ export class Water extends Mesh<BufferGeometry, MeshBasicNodeMaterial> {
 
       // the surface: the swell, two sheets of ripples that cross, and the rings around a wader
       const swell: N = swellAt(xz).toVar();
-      const drift: N = air.windDirection.mul(time);
+      const drift: N = wind.mul(time);
       const ripples: N = air
         .ripplesAt(xz.sub(drift.mul(0.55)).div(13))
         .rg.add(air.ripplesAt(xz.yx.add(drift.mul(0.4)).div(5.3)).gr)

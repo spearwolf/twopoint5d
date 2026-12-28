@@ -206,7 +206,7 @@ function groundMaterial(air: Atmosphere, trail: Trail): MeshBasicNodeMaterial {
       .mul(exp(depth.max(0).mul(-0.22)));
     tone.addAssign(vec3(0.62, 0.64, 0.5).mul(net).mul(lit.mul(0.85).add(0.1)));
     // the gusts run on beyond the last blade
-    const wave = air.gustAt(xz).mul(covered).mul(float(1).sub(path)).mul(lit.mul(0.75).add(0.12));
+    const wave = air.wind.gustNode(xz).mul(covered).mul(float(1).sub(path)).mul(lit.mul(0.75).add(0.12));
     tone.addAssign(vec3(0.34, 0.4, 0.16).mul(wave).mul(0.62));
     // seed heads read as a pale bloom from afar
     tone.assign(mix(tone, air.light(color(PALETTE.seed), lit), soil.g.mul(covered).mul(0.16)));

@@ -1,11 +1,11 @@
 # Proposal: wind — gusts that run over the land, one for everything that bends
 
-Status: **phase A implemented**, phase B (the demo) open — see the guide section
+Status: **implemented** — see the guide section
 ["Gusts that run over the land: `Wind`"](../open-world.md#gusts-that-run-over-the-land-wind) in `docs/open-world.md`;
 held by the specs in `src/wind/` and `GroundShadowMap.fields.spec.ts` and by `wind.test.js` in `twopoint5d-testing`. The
 agent package of §9 stands in the catalog entry `gusts`, a row of the skill's table and a step of its recipe "Open
-world". The working model is `gustAt` in `atmosphere.ts` of the lookbook demo `shieldmaiden-ride`, which this proposal
-generalizes.
+world". The gusts of the lookbook demo `shieldmaiden-ride` were the working model; its blades, flowers, trees, hair and
+capes feel one `Wind` now.
 
 Where the build of phase A left the first draft, each with the section that now states it:
 
@@ -37,8 +37,8 @@ number at their place, and that number travels.
 The library cannot do that yet. `wave()` moves every sprite by one endless sine, and its phase hangs on
 `x + z`: the wave runs along that diagonal whatever `windDirection` says, which turns only the way things lean.
 `windAt()` turns a strength into the uniforms of that sine, for the whole field at once. Both suit a breeze in a
-wood; neither has a gust that is *here* and not yet *there*. In the demo itself the trees sway by `wave()` and
-miss the gusts that pass under them.
+wood; neither has a gust that is *here* and not yet *there*. A tree
+that sways by `wave()` above such a meadow misses the gusts that pass under it.
 
 `Wind` is that number: how hard it blows at a place, the same for the shader and the page.
 
@@ -68,7 +68,7 @@ noise worked out per vertex.
 
 ### 2.2 The way it has come, not the time
 
-The demo places the noise at `time · speed`, as `wave()` places its phase at `waveSpeed · time`. Change the
+The obvious way is to place the noise at `time · speed`, as `wave()` places its phase at `waveSpeed · time`. Change the
 speed after ten minutes, and the whole field jumps by ten minutes of difference. `Wind` adds up the way instead:
 each `update()` moves the drift on by the speed of that moment. The strength can follow a slider or a storm that
 comes up.
@@ -176,7 +176,7 @@ Chosen: a texture that travels, with its bytes on both sides (§2.1).
 | phase | what | done when |
 | --- | --- | --- |
 | **A** — the wind | `Wind`, `bendByWind()`, `GroundShadowMap` beside it; guide section, catalog entry, skill, specs, browser tests | the measures of §1 hold in the specs and tests |
-| **B** — the demo | `shieldmaiden-ride` onto it: `gustAt` goes from `atmosphere.ts` and its copy for the CPU from `Prairie.ts`; the trees bend by `bendByWind()` | the gust that bends the grass bends the trees above it, and the look of the meadow is unchanged |
+| **B** — the demo, built | `shieldmaiden-ride` onto it: blades, ground, flowers, trees, hair and manes read one `Wind`; flowers and trees bend by `bendByWind()` | the gust that bends the grass bends the trees above it, and the look of the meadow is unchanged |
 
 It needs none of the other proposals.
 

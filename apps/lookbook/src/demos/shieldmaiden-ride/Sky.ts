@@ -14,8 +14,9 @@ export class Sky extends Mesh<SphereGeometry, MeshBasicNodeMaterial> {
       const towards: N = max(dot(way, air.sun), 0).toVar();
       // cirrus lies on a plane high above, so that it flattens towards the horizon
       const plane: N = way.xz.div(up.add(0.12)).toVar();
-      const along = dot(plane, air.windDirection);
-      const across = dot(plane, vec2(air.windDirection.y.negate(), air.windDirection.x));
+      const wind: N = air.wind.directionNode;
+      const along = dot(plane, wind);
+      const across = dot(plane, vec2(wind.y.negate(), wind.x));
       const comb = air.noiseAt(vec2(across.mul(0.12), along.mul(0.022).sub(air.time.mul(0.0006)))).a;
       const veil = air.noiseAt(plane.mul(0.07).sub(air.time.mul(0.0008))).r;
       const cirrus = smoothstep(0.5, 0.95, comb.mul(0.55).add(veil.mul(0.62))).mul(smoothstep(0.05, 0.3, up));

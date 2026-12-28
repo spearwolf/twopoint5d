@@ -57,8 +57,9 @@ function driftingSeeds(air: Atmosphere): Mesh<InstancedBufferGeometry, MeshBasic
   const seed: N = attribute('seed', 'vec4');
   const shine: N = varyingProperty('float', 'moteShine');
   material.vertexNode = Fn(() => {
-    const drift = vec3(air.windDirection.x, 0, air.windDirection.y).mul(
-      air.time.mul(air.wind.mul(5).add(1.4)).mul(seed.w.mul(0.6).add(0.7)),
+    const {directionNode, strengthNode}: {directionNode: N; strengthNode: N} = air.wind;
+    const drift = vec3(directionNode.x, 0, directionNode.y).mul(
+      air.time.mul(strengthNode.mul(5).add(1.4)).mul(seed.w.mul(0.6).add(0.7)),
     );
     const bob = vec3(
       sin(air.time.mul(0.9).add(seed.x.mul(40))),

@@ -265,19 +265,20 @@ function grassMaterial(air: Atmosphere, trail: Trail, ring: Ring, base: number):
       .toVar();
 
     // the wind: a lean of rest, the gust, a sway in the calm between, the flutter of the tip
-    const gust: N = air.gustAt(root).toVar();
+    const gust: N = air.wind.gustNode(root).toVar();
+    const strength: N = air.wind.strengthNode;
     const phase = look.z.mul(6.28);
-    const sway = air.time.mul(1.7).add(dot(root, air.windDirection).mul(-0.35)).add(phase.mul(0.35)).sin();
+    const sway = air.time.mul(1.7).add(dot(root, air.wind.directionNode).mul(-0.35)).add(phase.mul(0.35)).sin();
     const flutter = air.time.mul(look.w.mul(5).add(9)).add(phase).sin();
-    const push = air.wind
+    const push = strength
       .mul(0.35)
       .add(0.3)
-      .add(gust.mul(air.wind.mul(0.75).add(0.55)))
+      .add(gust.mul(strength.mul(0.75).add(0.55)))
       .add(sway.mul(0.09))
       .add(flutter.mul(gust.mul(0.1).add(0.025)));
     const own = vec2(phase.cos(), phase.sin()).mul(look.y.mul(0.42).add(0.12));
     const trodden = tread.xy.mul(1.75);
-    const bend: N = air.windDirection
+    const bend: N = (air.wind.directionNode as N)
       .mul(push)
       .mul(float(1).sub(crush.mul(0.6)))
       .add(own)

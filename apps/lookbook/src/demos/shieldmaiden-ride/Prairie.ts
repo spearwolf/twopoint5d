@@ -13,7 +13,7 @@ import {
 } from 'three/webgpu';
 import {Arrows} from './Arrows';
 import {loadPrairie, type PrairieAssets} from './assets';
-import {Atmosphere, WIND} from './atmosphere';
+import {Atmosphere} from './atmosphere';
 import {Autopilot} from './Autopilot';
 import {Clouds} from './Clouds';
 import {Controls} from './Controls';
@@ -27,7 +27,7 @@ import {createLand} from './land';
 import {Meadow} from './Meadow';
 import {Motes} from './Motes';
 import {START, WATER_LEVEL} from './landscape';
-import {fbm, smoothstep} from './noise';
+import {smoothstep} from './noise';
 import {Obstacles} from './Obstacles';
 import {Ride} from './Ride';
 import {RideCamera} from './RideCamera';
@@ -234,15 +234,13 @@ export class Prairie {
   /** One frame: `resting` while nobody holds the reins, and the unicorn finds its own way before the film cameras. */
   update(camera: PerspectiveCamera, renderer: WebGPURenderer, time: number, delta: number, resting: boolean): void {
     this.air.time.value = time;
+    this.air.wind.update(delta);
     if (resting && !this.#resting) this.#autopilot.resume();
     this.#resting = resting;
     const look = this.controls.takeLook();
     const reins = resting ? this.#autopilot.steer(this.ride, delta) : this.controls.read();
     const {position} = this.ride;
-    // the gust at the rider, near enough to the one the shader blows
-    const along = position.x * WIND.x + position.z * WIND.y;
-    const gust = smoothstep(0.42, 0.7, fbm((along - time * 8.5) / 47, 3.7, 2, 301));
-    this.ride.update(delta, time, reins, resting ? this.ride.yaw : this.camera.yaw, gust);
+    this.ride.update(delta, time, reins, resting ? this.ride.yaw : this.camera.yaw);
     this.camera.update(camera, this.ride, delta, look, resting);
     camera.updateMatrixWorld();
 
@@ -264,7 +262,7 @@ export class Prairie {
     this.#clouds.update(camera.position, time);
     this.grass.update(camera);
     this.#meadow.field.update();
-    this.#woods.update(camera, renderer, time, this.air.wind.value);
+    this.#woods.update(camera, renderer);
     this.#trail.render(renderer, position.x, position.z);
     this.#shadow.render(renderer, this.#scene, this.ride.heart(heart).setY(position.y + 1.4));
   }

@@ -5,7 +5,7 @@ topic: open-world
 since: unreleased
 exports: [Wind, WindSettings, bendByWind, BendByWindOptions]
 builds: [open-world, strategy-2-5d, website-visual]
-demos: [rooftop-duel]
+demos: [rooftop-duel, shieldmaiden-ride]
 guide:
   - open-world.md#gusts-that-run-over-the-land-wind
   - open-world.md#grass-and-washing-in-one-wind

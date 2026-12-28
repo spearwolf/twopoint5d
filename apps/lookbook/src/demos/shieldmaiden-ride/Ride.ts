@@ -2,7 +2,6 @@ import type {Terrain} from '@spearwolf/twopoint5d';
 import type {GLTF} from 'three/addons/loaders/GLTFLoader.js';
 import {type Bone, Group, type Material, MathUtils, type Object3D, Quaternion, Vector3} from 'three/webgpu';
 import type {Atmosphere} from './atmosphere';
-import {WIND} from './atmosphere';
 import type {Reins} from './Controls';
 import {ClipBlend, dress} from './figures';
 import {speedOfDraw} from './flight';
@@ -65,6 +64,7 @@ export class Ride {
 
   readonly #tilt = new Group();
   readonly #land: Terrain;
+  readonly #air: Atmosphere;
   readonly #trail: Trail;
   readonly #obstacles: Obstacles;
   readonly #gaits: Gaits;
@@ -98,6 +98,7 @@ export class Ride {
     {land, air, trail, obstacles}: {land: Terrain; air: Atmosphere; trail: Trail; obstacles: Obstacles},
   ) {
     this.#land = land;
+    this.#air = air;
     this.#trail = trail;
     this.#obstacles = obstacles;
     this.#gaits = gaits;
@@ -159,7 +160,7 @@ export class Ride {
   }
 
   /** `viewYaw` is the way the camera looks, which the reins and the bow go by. */
-  update(delta: number, time: number, reins: Reins, viewYaw: number, gust: number): void {
+  update(delta: number, time: number, reins: Reins, viewYaw: number): void {
     this.#steer(delta, reins, viewYaw);
     this.#stand(1 - Math.exp(-delta * 9));
     this.#bow(delta, reins.draw, viewYaw);
@@ -167,7 +168,7 @@ export class Ride {
     this.root.updateMatrixWorld(true);
 
     // the air the strands feel: the wind over the land and the ride against it
-    apparent.set(WIND.x, 0, WIND.y).multiplyScalar(1.2 + 3.4 * gust);
+    this.#air.airAt(this.position.x, this.position.z, apparent);
     apparent.x -= Math.sin(this.yaw) * this.speed * 0.95;
     apparent.z -= Math.cos(this.yaw) * this.speed * 0.95;
     this.#springs.update(delta, time, apparent);

@@ -1,6 +1,7 @@
 import {
   AtlasFrame,
   AxisBillboardPlacement,
+  bendByWind,
   ColorOrder,
   defineFeature,
   defineSprite,
@@ -17,7 +18,7 @@ import {
   type TextureAtlas,
   TextureColor,
 } from '@spearwolf/twopoint5d';
-import {clamp, distance, cameraPosition, float, positionWorld, sin, smoothstep, vec3, vec4} from 'three/tsl';
+import {clamp, distance, cameraPosition, float, positionWorld, smoothstep, vec3, vec4} from 'three/tsl';
 import type {Texture, Vector3} from 'three/webgpu';
 import {atlasFrame} from '../utils/atlasFrame';
 import type {Atmosphere, N} from './atmosphere';
@@ -49,18 +50,16 @@ export class Meadow {
   readonly #tiles;
 
   constructor(air: Atmosphere, trail: Trail, atlas: TextureAtlas, texture: Texture, budget: PlantingBudget) {
-    const Bend = defineFeature({
-      name: 'meadowBend',
+    const Tread = defineFeature({
+      name: 'meadowTread',
       requires: ['instancePosition'],
       mesh: {
         order: MeshOrder.Offset,
         transform: (position: N, {attribute}: N) => {
           const foot: N = attribute('instancePosition');
           const rise = position.y.sub(foot.y).max(0);
-          const gust = air.gustAt(foot.xz);
           const tread: N = trail.at(foot.xz);
-          const sway = sin(air.time.mul(1.9).add(foot.x.mul(0.7)).add(foot.z.mul(0.4))).mul(0.06);
-          const push = air.windDirection.mul(air.wind.mul(0.12).add(gust.mul(0.42)).add(sway)).add(tread.xy.mul(0.9));
+          const push = tread.xy.mul(0.9);
           // the farther up, the farther out, and lower by what the bend takes
           const bent = push.mul(rise).mul(rise.mul(0.75).add(0.35));
           const drop = bent
@@ -88,7 +87,16 @@ export class Meadow {
     } as never);
     const Plant = defineSprite({
       base: gridBase({columns: 1, rows: 4}),
-      features: [InstancePosition, AxisBillboardPlacement, QuadSize, AtlasFrame, TextureColor, Bend, Light],
+      features: [
+        InstancePosition,
+        AxisBillboardPlacement,
+        QuadSize,
+        AtlasFrame,
+        TextureColor,
+        Tread,
+        bendByWind(air.wind, {weight: 'height', bend: [0.1, 0.95]}),
+        Light,
+      ],
     });
     const field = new SpriteField(Plant, {
       chunkSize: FLOWER_SQUARE,
@@ -121,6 +129,8 @@ export class Meadow {
     this.#map.tileWidth = this.#map.tileHeight = FLOWER_SQUARE;
     this.#map.visibilitor = new RectangularVisibilityArea(FLOWER_VIEW, FLOWER_VIEW);
     this.#map.addTileRenderer(this.#tiles);
+    // the height at which a flower bends in full
+    field.setUniform('windHeight', 1.15);
     this.field = field;
   }
 

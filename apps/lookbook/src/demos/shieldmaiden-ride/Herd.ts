@@ -4,7 +4,7 @@ import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {color} from 'three/tsl';
 import {Color, Group, type Material, MathUtils, type Object3D, Vector3} from 'three/webgpu';
 import {SeededRandom} from '../utils/seededRandom';
-import {type Atmosphere, WIND} from './atmosphere';
+import type {Atmosphere} from './atmosphere';
 import {ClipBlend, dress, INK} from './figures';
 import {type Gaits, gaitsAt} from './gait';
 import {pathDistance, WATER_LEVEL} from './landscape';
@@ -58,6 +58,7 @@ export class Herd {
   readonly #horses: Horse[] = [];
   readonly #materials: Material[] = [];
   readonly #land: Terrain;
+  readonly #air: Atmosphere;
   readonly #trail: Trail;
   readonly #gaits: Gaits;
   readonly #obstacles: Obstacles;
@@ -71,6 +72,7 @@ export class Herd {
     {scene, land, air, trail, obstacles}: {scene: Object3D; land: Terrain; air: Atmosphere; trail: Trail; obstacles: Obstacles},
   ) {
     this.#land = land;
+    this.#air = air;
     this.#trail = trail;
     this.#gaits = gaits;
     this.#obstacles = obstacles;
@@ -219,7 +221,7 @@ export class Herd {
     clips.apply();
     root.updateMatrixWorld(true);
     if (seen < 90) {
-      wind.set(WIND.x, 0, WIND.y).multiplyScalar(3);
+      this.#air.airAt(position.x, position.z, wind);
       wind.x -= Math.sin(horse.yaw) * horse.speed * 0.5;
       wind.z -= Math.cos(horse.yaw) * horse.speed * 0.5;
       horse.springs.update(delta, time, wind);
