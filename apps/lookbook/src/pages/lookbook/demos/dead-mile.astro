@@ -384,7 +384,8 @@ import {description, title} from './_dead-mile.json';
     // the first picture stands before anybody sees it: the squares ahead, made with a larger budget
     let stands = false;
     const goTo = (seed: number) => {
-      if (stands) game.resettle(seed);
+      // a world still being raised makes way as well, or the address would name another one than stands
+      if (stands || seed !== game.seed) game.resettle(seed);
       stands = false;
       seedField.value = String(seed);
       // the address names the world: whoever gets the link sees the same one

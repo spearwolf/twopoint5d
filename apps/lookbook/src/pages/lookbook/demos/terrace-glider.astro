@@ -241,10 +241,10 @@ import {description, title} from './_terrace-glider.json';
     const parts = new DemoParts(display);
     const assets = await loadAssets(renderer);
     if (display.isDisposed) {
-      assets.store.dispose();
+      assets.dispose();
       return;
     }
-    parts.keep(assets.store);
+    parts.keep(assets);
     const controls = parts.keep(new Controls(canvas, buttons));
     // `?land=city`, `?film=2` a shot of the film to begin with, `?skip=40` the seconds flown before
     const query = new URLSearchParams(location.search);
@@ -256,7 +256,7 @@ import {description, title} from './_terrace-glider.json';
       assets,
       controls,
       finish,
-      land: land in LANDS ? (land as LandName) : 'terraces',
+      land: Object.hasOwn(LANDS, land) ? (land as LandName) : 'terraces',
     });
     if (display.isDisposed) {
       courier.dispose();

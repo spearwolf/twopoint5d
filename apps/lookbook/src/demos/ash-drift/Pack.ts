@@ -19,7 +19,6 @@ export class Pack {
   /** how many went down so far */
   downed = 0;
   onThrown: ((hunter: Hunter) => void) | undefined;
-  onStep: ((x: number, z: number) => void) | undefined;
   readonly #tracks: GroundTracks<PrintName>;
   readonly #presses = new Map<Foot, GroundPress>();
   readonly #hips: readonly Vector3[];
@@ -81,7 +80,6 @@ export class Pack {
   #stepped(hunter: Hunter, {x, z, ahead}: Foot, ground: GroundName, floorAt: FloorAt): void {
     if (floorAt(x, z) > 0) return;
     this.#tracks.leave(`${ground}-claw`, {x, z, yaw: hunter.yaw, scale: ahead > 0 ? 1 : 0.85});
-    this.onStep?.(x, z);
   }
 
   #pose(hunter: Hunter, i: number, floorAt: FloorAt): void {

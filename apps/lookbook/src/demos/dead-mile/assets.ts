@@ -1,15 +1,8 @@
 import {type TextureAtlas, TextureStore, type TextureStoreData} from '@spearwolf/twopoint5d';
 import {type GLTF, GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {
-  type AnimationClip,
-  Mesh,
-  type MeshStandardMaterial,
-  type Object3D,
-  type Texture,
-  type WebGPURenderer,
-} from 'three/webgpu';
+import type {AnimationClip, Object3D, Texture, WebGPURenderer} from 'three/webgpu';
 import assetsUrl from '../utils/assetsUrl';
-import {disposeMaterial} from '../utils/disposeMaterial';
+import {freeModel} from '../utils/freeModel';
 import type {CarParts} from './Car';
 
 const file = (name: string): string => assetsUrl(`dead-mile/${name}`);
@@ -82,14 +75,4 @@ export async function loadDeadMile(renderer: WebGPURenderer): Promise<DeadMileAs
     store.dispose();
     throw error;
   }
-}
-
-/** Lets go of the geometries, materials and pictures of a model. */
-function freeModel(model: Object3D): void {
-  model.traverse((part) => {
-    if (!(part instanceof Mesh)) return;
-    part.geometry.dispose();
-    for (const material of [part.material].flat() as MeshStandardMaterial[]) material.map?.dispose();
-    disposeMaterial(part.material);
-  });
 }

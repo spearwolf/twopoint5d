@@ -2,6 +2,7 @@ import {type TextureAtlas, TextureStore} from '@spearwolf/twopoint5d';
 import {type GLTF, GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RepeatWrapping, type Texture, type WebGPURenderer} from 'three/webgpu';
 import assetsUrl from '../utils/assetsUrl';
+import {freeModel} from '../utils/freeModel';
 
 const file = (name: string): string => assetsUrl(`terrace-glider/${name}`);
 
@@ -9,13 +10,13 @@ const PAINTINGS = ['rock', 'crop', 'wall', 'facade', 'roof', 'sky'] as const;
 export type Paintings = Record<(typeof PAINTINGS)[number], Texture>;
 
 export interface GliderAssets {
-  store: TextureStore;
   paintings: Paintings;
   dust: {atlas: TextureAtlas; texture: Texture};
   glider: GLTF;
   pilot: GLTF;
   /** what stands on the lands: a node each */
   things: GLTF;
+  dispose(): void;
 }
 
 /** Loads the paintings of the ground and the sky, and the models. */
@@ -39,7 +40,11 @@ export async function loadAssets(renderer: WebGPURenderer): Promise<GliderAssets
     ]);
     for (const texture of textures) texture.wrapS = texture.wrapT = RepeatWrapping;
     const paintings = Object.fromEntries(PAINTINGS.map((name, i) => [name, textures[i]!])) as Paintings;
-    return {store, paintings, dust: {atlas, texture: dust}, glider, pilot, things};
+    const dispose = () => {
+      store.dispose();
+      for (const {scene} of [glider, pilot, things]) freeModel(scene);
+    };
+    return {paintings, dust: {atlas, texture: dust}, glider, pilot, things, dispose};
   } catch (error) {
     store.dispose();
     throw error;

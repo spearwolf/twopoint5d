@@ -30,6 +30,8 @@ export class Storm {
 
   readonly #blowsLeft = uniform(0);
   #heading: Heading = 'right';
+  /** how far its gusts had come when the wind that blows took over */
+  #before = 0;
   #next: Heading = 'right';
   #wanted = 0.2;
   #strength = 0.2;
@@ -68,7 +70,7 @@ export class Storm {
     }
     this.seconds.value += seconds;
     const {wind} = this;
-    this.drift.value += (seconds * (SPEED[0] + (SPEED[1] - SPEED[0]) * this.#strength)) / wind.x;
+    this.drift.value = (wind.drift - this.#before) / wind.x;
   }
 
   /** The gust at a place, 0 to 1. */
@@ -109,6 +111,7 @@ export class Storm {
   #blow(heading: Heading): void {
     this.#heading = heading;
     this.#blowsLeft.value = heading === 'left' ? 1 : 0;
+    this.#before = this.wind.drift;
     this.drift.value = 0;
   }
 }
