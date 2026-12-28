@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - perf: `GroundShadowMap` draws a mesh given to `addMesh()` only into those of its three maps its shadow can reach, by the `boundingSphere` of its geometry; it had drawn every mesh into every map. A mesh with `frustumCulled` off is drawn into all of them, for a geometry whose bounding sphere does not hold what it draws
+- perf: `FieldSquares` frees the objects of a square in one piece, in `destroyTile()`, a replant and `dispose()`: a row of ten squares of 1500 sprites given back takes 1.5 ms instead of 14. `onFree` is called with every object of the square first, and then all of them are freed; it had been called before each was freed, one by one
 - perf: `GroundShadowMap#update()` allocates nothing in a still frame, wherever the camera stands: it had boxed 96 bytes a call for a camera at fractional places
 - perf: an eased move of a `CameraRig`, a `StageTransition` and `rampAt()` allocate nothing per frame on V8 14.6 (Node 26) either: it had kept the progress of every easing as a heap number, 16 to 96 bytes a call, since an easing may be a function of the caller
 

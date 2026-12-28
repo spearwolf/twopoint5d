@@ -287,7 +287,7 @@ type Planted = FieldHandle<object> & {
 };
 
 /**
- * Reads of an {@link ImpostorField} for the ground shadow map and `FieldSquares`, filled in by its
+ * What the ground shadow map and `FieldSquares` read and call of an {@link ImpostorField}, filled in by its
  * `static` block. Not part of the public API.
  * @internal
  */
@@ -303,7 +303,10 @@ export const ImpostorFieldInternals: {
   isDisposed(field: ImpostorField<never, object>): boolean;
   /** The names of the species added, in the order they were added. */
   speciesNames(field: ImpostorField<never, object>): readonly string[];
+  /** `freeInstance()` of each of `handles`, none named twice, as fast as `SpriteFieldInternals.free()`. */
+  free(field: ImpostorField<never, object>, handles: readonly ImpostorFieldHandle[]): void;
 } = {
+  free: unfilledInternal('ImpostorFieldInternals.free()'),
   kindOf: unfilledInternal('ImpostorFieldInternals.kindOf()'),
   spriteUniformsOf: unfilledInternal('ImpostorFieldInternals.spriteUniformsOf()'),
   isDisposed: unfilledInternal('ImpostorFieldInternals.isDisposed()'),
@@ -357,6 +360,7 @@ export class ImpostorField<
       SpriteFieldInternals.uniformsOf(field.#speciesNamed(name, SPECIES).sprites);
     ImpostorFieldInternals.isDisposed = (field) => field.#disposed;
     ImpostorFieldInternals.speciesNames = (field) => [...field.#species.keys()];
+    ImpostorFieldInternals.free = (field, handles) => field.#freeAll(handles);
   }
 
   // the uniforms the sprite form declares: those of the shadow pass only with `shadow`
@@ -906,16 +910,8 @@ export class ImpostorField<
    * for a handle of another field.
    */
   freeInstance(handle: ImpostorFieldHandle<Api>): void {
-    const planted = handle as unknown as Planted | null | undefined;
-    const species = planted?.[speciesKey];
-    if (species === undefined || this.#speciesList[species.index] !== species || !planted!.alive) return;
-    // alive is a field anyone may write: only the handle in its own slot is this field's live object
-    if (this.#cache.handles[planted![indexKey]] !== planted) return;
-    if (planted![instanceKey] !== undefined) this.#leave(planted!);
-    species.sprites.freeInstance(planted![spriteKey]);
-    planted!.alive = false;
-    this.#freed.push(planted!);
-    this.#release(planted!);
+    const planted = this.#retire(handle);
+    planted?.[speciesKey].sprites.freeInstance(planted[spriteKey]);
   }
 
   /**
@@ -1450,6 +1446,32 @@ export class ImpostorField<
   }
 
   // the last object of the cache takes the slot of a freed one, its near flag with it
+  // frees the object of `handle` but for its sprite, which the caller frees; `undefined` for what is no live object of this field
+  #retire(handle: ImpostorFieldHandle): Planted | undefined {
+    const planted = handle as unknown as Planted | null | undefined;
+    const species = planted?.[speciesKey];
+    if (species === undefined || this.#speciesList[species.index] !== species || !planted!.alive) return undefined;
+    // alive is a field anyone may write: only the handle in its own slot is this field's live object
+    if (this.#cache.handles[planted![indexKey]] !== planted) return undefined;
+    if (planted![instanceKey] !== undefined) this.#leave(planted!);
+    planted!.alive = false;
+    this.#freed.push(planted!);
+    this.#release(planted!);
+    return planted!;
+  }
+
+  #freeAll(handles: readonly ImpostorFieldHandle[]): void {
+    const sprites = new Map<Species, Planted[typeof spriteKey][]>();
+    for (const handle of handles) {
+      const planted = this.#retire(handle);
+      if (planted === undefined) continue;
+      const list = sprites.get(planted[speciesKey]);
+      if (list === undefined) sprites.set(planted[speciesKey], [planted[spriteKey]]);
+      else list.push(planted[spriteKey]);
+    }
+    for (const [species, list] of sprites) SpriteFieldInternals.free(species.sprites, list);
+  }
+
   #release(handle: Planted): void {
     const index = handle[indexKey];
     const cache = this.#cache;

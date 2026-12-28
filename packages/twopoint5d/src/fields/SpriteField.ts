@@ -133,7 +133,7 @@ export function liveSpriteOf<Api extends object>(
 }
 
 /**
- * Reads of a {@link SpriteField}, filled in by its `static` block. Not part of the public API.
+ * What the neighbours read and call of a {@link SpriteField}, filled in by its `static` block. Not part of the public API.
  * @internal
  */
 export const SpriteFieldInternals: {
@@ -141,7 +141,13 @@ export const SpriteFieldInternals: {
   uniformsOf(field: SpriteField<object>): Readonly<Record<string, SpriteUniformNode>> | undefined;
   /** Whether `dispose()` has run on the field. */
   isDisposed(field: SpriteField<object>): boolean;
+  /**
+   * `freeInstance()` of each of `handles`, none named twice; a chunk they fill alone goes in one piece, for a tenth
+   * of the time and less.
+   */
+  free(field: SpriteField<object>, handles: readonly SpriteFieldHandle<object>[]): void;
 } = {
+  free: unfilledInternal('SpriteFieldInternals.free()'),
   uniformsOf: unfilledInternal('SpriteFieldInternals.uniformsOf()'),
   isDisposed: unfilledInternal('SpriteFieldInternals.isDisposed()'),
 };
@@ -187,6 +193,7 @@ export class SpriteField<Api extends object> extends Group {
   static {
     SpriteFieldInternals.uniformsOf = (field) => field.#reference?.uniforms;
     SpriteFieldInternals.isDisposed = (field) => field.#disposed;
+    SpriteFieldInternals.free = (field, handles) => field.#freeAll(handles);
   }
   // the handles written to since the last update(), each once: the first #writtenCount entries. A
   // Set's clear() lets go of its table, and the writes of the next frame would allocate it anew
@@ -490,10 +497,7 @@ export class SpriteField<Api extends object> extends Group {
    */
   override clear(): this {
     for (const chunk of this.#chunkList) {
-      // the values of every sprite of the chunk at once, shared by its handles
-      const pool = chunk.sprites.spritePool!;
-      const arrays = pool.buffer.toAttributeArrays(pool.buffer.attributeNames as string[], 0, pool.usedCount);
-      for (const handle of chunk.handles) this.#retire(handle, arrays, VOUtils.getIndex(handle[spriteKey]!));
+      this.#retireChunk(chunk);
       chunk.sprites.dispose();
     }
     this.#chunks.clear();
@@ -845,6 +849,30 @@ export class SpriteField<Api extends object> extends Group {
     // an entry in the list of the written handles stays until update() or clear(): update() passes over
     // a freed handle
     handle.alive = false;
+  }
+
+  // frees every handle of the chunk: the values of all its sprites are read at once and shared by them
+  #retireChunk(chunk: Chunk<Api>): void {
+    const pool = chunk.sprites.spritePool!;
+    const arrays = pool.buffer.toAttributeArrays(pool.buffer.attributeNames as string[], 0, pool.usedCount);
+    for (const handle of chunk.handles) this.#retire(handle, arrays, VOUtils.getIndex(handle[spriteKey]!));
+  }
+
+  #freeAll(handles: readonly SpriteFieldHandle<Api>[]): void {
+    // how many sprites each chunk loses: one that loses all of them moves none into a freed slot
+    const losses = new Map<Chunk<Api>, number>();
+    for (const handle of handles) {
+      if (!(handle instanceof this.#Handle) || !handle.alive) continue;
+      const chunk = handle[chunkKey]!;
+      losses.set(chunk, (losses.get(chunk) ?? 0) + 1);
+    }
+    for (const [chunk, lost] of losses) {
+      if (lost < chunk.handles.size) continue;
+      this.#retireChunk(chunk);
+      this.#dropChunk(chunk);
+    }
+    // what is left stands in a chunk that keeps some of its sprites
+    for (const handle of handles) this.freeInstance(handle);
   }
 
   #spriteOf(handle: Planted<Api>): Api & VO {
