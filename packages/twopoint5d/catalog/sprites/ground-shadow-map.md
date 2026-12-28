@@ -14,6 +14,7 @@ guide:
   - sprites.md#shadows-on-the-ground-groundshadowmap
   - sprites.md#a-forest-that-shadows-its-ground-and-its-grass
   - sprites.md#shadows-on-hills-and-roofs
+  - sprites.md#crisp-edges-shadows-for-a-cel-shader-or-in-ink
   - open-world.md#shadows-that-follow-the-slope
   - sprites.md#grass-flowers-and-folk-in-the-shadow-groundshade
   - sprites.md#an-endless-field-and-meshes-of-your-own

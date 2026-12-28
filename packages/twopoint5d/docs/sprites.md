@@ -5283,6 +5283,43 @@ What to know before you set the sun low or the land steep:
   `heightAt` too long for the JavaScript engine to inline costs the numbers handed to it and back, measured at 48
   bytes a frame with `endless` and 64 without.
 
+### Crisp edges: shadows for a cel shader or in ink
+
+A ground that mixes its colour by `shadeAt()` shows soft edges, and nobody sees the texels of the map. A look with hard
+edges does: `step(0.5, shade)` draws every texel along the edge of a near shadow as a stair. Two things make the edge
+hard and smooth. Read the map at a few places about a texel apart and take their mean, and cut that mean with
+`smoothstep()` over the width of a pixel, `fwidth()`:
+
+```ts check
+import type {GroundShadowMap} from '@spearwolf/twopoint5d';
+import {cameraPosition, clamp, distance, Fn, fwidth, max, mix, positionWorld, smoothstep, vec3} from 'three/tsl';
+import {Color, MeshStandardNodeMaterial, type Node} from 'three/webgpu';
+
+declare const shadows: GroundShadowMap; // new GroundShadowMap({mapSize, nearHalf, …})
+const [mapSize, nearHalf] = [4096, 22];
+
+const crispShade = Fn(() => {
+  // the metres a texel of the near map covers, and a pixel of the screen far off
+  const wide = max(distance(cameraPosition, positionWorld).mul(0.0011), (2.2 * nearHalf) / mapSize);
+  const tap = (x: number, z: number) => shadows.shadeAtPoint(positionWorld.add(vec3(wide.mul(x), 0, wide.mul(z))));
+  const shade = tap(0, 0).add(tap(1, 0.4)).add(tap(-0.4, 1)).add(tap(-1, -0.4)).add(tap(0.4, -1)).mul(0.2).toVar();
+  const soft = clamp(fwidth(shade).mul(0.75), 0.04, 0.4);
+  return smoothstep(soft.oneMinus().sub(0.5), soft.add(0.5), shade);
+});
+
+const ground = new MeshStandardNodeMaterial({color: '#e9dcc8'});
+ground.colorNode = mix(ground.color, new Color('#191615'), crispShade() as unknown as Node<'float'>);
+```
+
+- **A texel of the near map** covers `2 · nearHalf / mapSize`: 1 cm for a `nearHalf` of 22 m at 4096. A smaller
+  `nearHalf` sharpens what lies at the feet, a larger `mapSize` everything; the near map grows with the height of the
+  camera, and its texels with it.
+- **The impostors of a field** cast the outline of their sheet, whose texel is about `2 · radius / cellSize` across and, under a low
+  sun, as many times longer as a pole's shadow is longer than the pole. The mean of five smooths that as well.
+- **An edge that frays**, as a dry brush leaves it: move the place that is read, not the threshold. Add a noise of a few
+  centimetres to `positionWorld.xz` before the taps, as the ground of the lookbook demo `long-shadows` does (`ink.ts`).
+- **The price** is five readings of the three maps for each pixel of the ground.
+
 ### Grass, flowers and folk in the shadow: `groundShade()`
 
 What stands low takes the shadow of the ground at its foot: `groundShade(shadows)` is a colour feature

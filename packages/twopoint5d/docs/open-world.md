@@ -1317,6 +1317,9 @@ The lookbook demo `long-shadows` is this chapter as a place to walk through: pul
 without `heightAt` has them, and look at what else casts there — a crowd of walkers as an `ImpostorField`, and a
 figure with bones, whose every pose is [a geometry of its own](sprites.md#an-endless-field-and-meshes-of-your-own).
 
+A cel shader or an ink look cuts the shadow hard and then shows the texels of the map as steps: [Crisp
+edges](sprites.md#crisp-edges-shadows-for-a-cel-shader-or-in-ink) has the few lines that keep them smooth.
+
 How low the sun may stand and how steep the land may be, how to size the maps for it, and every option:
 [Shadows on hills and roofs](sprites.md#shadows-on-hills-and-roofs) in the guide of the sprites.
 
