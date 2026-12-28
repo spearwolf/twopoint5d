@@ -177,7 +177,8 @@ a demo that loads art its dialog does not credit, and on a dependency of the app
    to it.
    `shortDescription` (the text of the card), `description` (Markdown, the dialog of the
    demo page, and the card when there is no `shortDescription`), `order` (the position
-   among the cards, ascending, 0 when missing) and `tags` are optional, per the `IDemo`
+   among the cards, ascending, 0 when missing; `first-sprite` leads, the open worlds follow it and fill
+   the first bands of the wall) and `tags` are optional, per the `IDemo`
    interface in the same file. The text over a poster never scrolls, since that would hold up the
    wheel of the page: `Card.astro` shows the lines and the rows of tags that have room, those of the
    tag filter first, and counts the rest (`+7`). The JSON names no image: the card shows
@@ -261,6 +262,10 @@ Every section has its colour, on its tab as on its pages: magenta the lookbook, 
 agents. Class names of the pages must keep clear of Tailwind's utilities (`inline`, `contents`, …), which the pages with
 `global.css` load as well.
 
+`components/site/PageMeta.astro`, which all layouts write into their head, says what a page is to a search engine and
+what a link to it shows: a demo its preview image and the text of its card, a feature of the atlas its first sentence and
+the picture of its first demo, every other page the poster `public/assets/poster/social.jpg`.
+
 ## The landing page
 
 `/` is a showcase, not documentation: `src/pages/index.astro` with its own layout
@@ -277,6 +282,11 @@ them to read.
 | horde | `src/landing/horde.ts`, with `critterCrowd.ts` and `hordeTracks.ts` | critters hopping along the top edge of every element with `data-ledge="<crowd> <height>"` (critters per 1000 px of the page, the px of the highest hops, and `left` for a horde from the right), spread in packs and gaps by a noise, on a click-through canvas that scrolls with the page; a click breaks one up with the `Glitch` of the library, and it hops in anew |
 | comic panel | `src/landing/comicPanel.ts`, with `critterCrowd.ts`, `hordeTracks.ts` and `critterTimeline.ts` | a horde on the ground of the panel and the critter that speaks in front of it, both clickable; two layers of the parallax of its section |
 | beast, gulper | `src/landing/beast.ts` and `gulper.ts`, what each is in numbers, with `creature.ts`, `creatureArt.ts`, `creatureMood.ts`, `beastMood.ts` and `gulperMood.ts`, in `components/site/Creature.astro`, which holds the box and starts the scene: a page writes `<Creature who="beast" class="…" />` and no more. The class gives the box its width; the box caps it so that the creature fits the height of the screen, and the canvas follows the box | the two monsters of the posters in 2.5D: a flat body and a face of sprites on the skeleton of a glTF model. The eye follows the pointer, the camera leans after it — after a finger too —, a click makes it jump, in a link as well, which opens from the rest of its area. The beast is on the 404 as well, the gulper on the atlas |
+
+Below the layer stack, "World without end" is HTML and CSS alone: a slice for each block of an open world, cut
+from the preview image of the demo that plays it (`WORLDS` in `landingData.ts`), which opens under the mouse and
+the focus and leads to the demo. On a phone the slices lie one below the other. A demo shown there does not hang on the
+wall of posters as well.
 
 The two shelves, atlas and docs, and the section below them have a parallax in HTML: `lean.ts` writes where the mouse
 is on an element with `data-lean` into `--lean-x` and `--lean-y`, and `landing.css` slips its layers by them; the comic

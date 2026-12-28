@@ -14,6 +14,7 @@ import {lookbookUrl, makeUrl} from '~demos/utils/makeUrl';
 import LandingLayout from '~layouts/LandingLayout.astro';
 import manifest from '../../../../packages/twopoint5d/dist/package.json';
 import {assetChips, lookbookStrip, WORLDS} from '../landing/landingData';
+import {isUnreleased} from '../site/atlas';
 import {GUIDES} from '../site/guides';
 import {ORDERS, promptOf, resultOf} from '../site/sayIt';
 
@@ -25,7 +26,10 @@ const worlds = lookbookStrip(
   WORLDS.map(({demo}) => demo),
 ).shown.map((demo, i) => ({...WORLDS[i]!, title: demo.title, href: demo.href, image: demoPreviewImageUrl(demo.previewImage)}));
 const chips = assetChips();
-const features = (await getCollection('catalog')).length;
+const catalog = await getCollection('catalog');
+const features = catalog.length;
+// the blocks of the open world lie in main until a release takes them along
+const worldsUnreleased = catalog.some(({data}) => data.topic === 'open-world' && isUnreleased(data.since));
 
 const atlasUrl = makeUrl('atlas/');
 const docsUrl = makeUrl('docs/');
@@ -123,6 +127,7 @@ const description =
         <p>
           The land is a function you write. It grows ahead of whoever walks, drives or flies, and is let go behind. Hills, wind,
           water, shadows, wrecks, tracks and grass blade by blade: each a block of its own. Take one, take all.
+          {worldsUnreleased && ' In the next release.'}
         </p>
         <a class="slab" href={makeUrl('docs/open-world/')}>Build a world</a>
       </div>

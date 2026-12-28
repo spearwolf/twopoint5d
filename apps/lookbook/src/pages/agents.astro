@@ -8,9 +8,13 @@ import {makeUrl} from '~demos/utils/makeUrl';
 import SiteLayout from '~layouts/SiteLayout.astro';
 import SayIt from '~components/site/SayIt.astro';
 import {INSTALL, LINK_SKILL, SYNC_SKILL} from '../site/agentCommands';
+import {isUnreleased} from '../site/atlas';
 import {GUIDES} from '../site/guides';
 
-const features = (await getCollection('catalog')).length;
+const catalog = await getCollection('catalog');
+const features = catalog.length;
+// the blocks of the open world lie in main until a release takes them along
+const landsUnreleased = catalog.some(({data}) => data.topic === 'open-world' && isUnreleased(data.since));
 
 const reads = [
   {
@@ -28,11 +32,59 @@ const EVAL = {
   with: '3 to 5',
   record: 'https://github.com/spearwolf/twopoint5d/blob/main/docs/briefing-eval/records/2026-12-09-0.25.0-menus-recipe.md',
 };
+// the parts of an open world: what stands in a page that does without the block, and the page of the block
+const lands = [
+  {
+    word: 'hills',
+    by: 'A bent plane that ends, a queue for new tiles, and the height worked out twice.',
+    block: 'Terrain',
+    entry: 'open-world/terrain',
+  },
+  {
+    word: 'wrecks',
+    by: 'A map of loaded chunks, and a list per chunk of what to take away again.',
+    block: 'ObjectSquares',
+    entry: 'open-world/object-squares',
+  },
+  {
+    word: 'water',
+    by: 'A second camera under the ground, a copy of the picture, a twin of the waves for what floats.',
+    block: 'Water',
+    entry: 'open-world/water',
+  },
+  {
+    word: 'shade',
+    by: 'Render targets seen from above that follow the camera, and a flat copy of the forest that only casts.',
+    block: 'GroundShadowMap',
+    entry: 'sprites/ground-shadow-map',
+  },
+  {word: 'wind', by: 'A noise in the shader, and a second copy of it for the code.', block: 'Wind', entry: 'open-world/gusts'},
+  {
+    word: 'tracks',
+    by: 'A pool of decals, with a timer for every fade.',
+    block: 'GroundTracks',
+    entry: 'open-world/ground-tracks',
+  },
+  {
+    word: 'grass',
+    by: 'Patches of blades moved along with the camera, and a ground tuned until it matches them.',
+    block: 'GrassField',
+    entry: 'open-world/grass-field',
+  },
+];
+
+// the ride of the shieldmaiden before and after it moved onto the blocks: the lines of the .ts files below
+// src/demos/shieldmaiden-ride/ but for the specs, counted by wc -l at 836f0d3b and at the merge that brought the move
+const RIDE = {before: 5497, after: 4141};
+const count = (lines: number) => lines.toLocaleString('en');
+
+const LAND_LINE =
+  'The land comes from the open-world blocks of the library: read "Which block for what" at the top of node_modules/@spearwolf/twopoint5d/docs/open-world.md before you write a ground, a chunk loader, water, wind or grass of your own.';
 ---
 
 <SiteLayout
   title="Agents"
-  description="twopoint5d for coding agents: the skill in the package, llms.txt, and every page of the docs and the atlas as Markdown."
+  description="twopoint5d for coding agents: the skill in the package, llms.txt, every page of the docs and the atlas as Markdown, and what the open-world blocks save an agent from writing."
   section="agents"
   twin={makeUrl('llms.txt')}
 >
@@ -81,6 +133,32 @@ const EVAL = {
       <SayIt />
     </li>
   </ol>
+
+  <section class="lands" aria-labelledby="lands-heading">
+    <h2 id="lands-heading"><span class="wide">A whole land,</span> <span class="frak">no shovel.</span></h2>
+    <p>
+      Seven parts of an open world, what each takes when it is written by hand, and the block that has it done.
+      {landsUnreleased && ' They come with the next release.'}
+    </p>
+    <ul role="list">
+      {lands.map(({word, by, block, entry}) => (
+        <li>
+          <b class="tight">{word}</b>
+          <span>{by}</span>
+          <a class="mono" href={makeUrl(`atlas/${entry}/`)}>
+            {block}
+          </a>
+        </li>
+      ))}
+    </ul>
+    <p>
+      Tried on a demo of our own: <a href={makeUrl('lookbook/demos/shieldmaiden-ride/')}>the shieldmaiden's ride</a> had its land,
+      lakes, wind, hoof prints and grass written by hand. Moved onto the blocks it looks the same, and its{' '}
+      {count(RIDE.before)} lines are {count(RIDE.after)}.
+    </p>
+    <p class="hand">one more line for your prompt:</p>
+    <div class="step-card"><CopyBlock text={LAND_LINE} /></div>
+  </section>
 
   <section class="reads">
     <h2 class="tight">What it reads, in this order</h2>
@@ -245,6 +323,87 @@ const EVAL = {
     color: var(--ink);
   }
 
+  .lands {
+    margin: 0 calc(-1 * var(--edge-right) - var(--gutter)) 0 calc(-1 * var(--gutter));
+    padding: 4.5rem calc(var(--edge-right) + var(--gutter)) 5rem var(--gutter);
+    background: var(--violet);
+    color: var(--paper);
+  }
+
+  .lands h2 span {
+    display: block;
+  }
+
+  .lands h2 .wide {
+    font-size: clamp(2.6rem, 9.6vw, 10rem);
+  }
+
+  .lands h2 .frak {
+    margin: 0.05em 0 0 0.5em;
+    color: var(--acid);
+    font-size: clamp(4rem, 14vw, 14rem);
+  }
+
+  .lands > p {
+    max-width: 52ch;
+    margin-top: 2.2rem;
+    font-weight: 600;
+    font-size: 1.15rem;
+    line-height: 1.4;
+  }
+
+  .lands > .hand {
+    color: var(--acid);
+    font-weight: 400;
+    font-size: 1.6rem;
+    transform: rotate(-1deg);
+    transform-origin: left;
+  }
+
+  .lands ul {
+    margin-top: 2.2rem;
+    border-bottom: 4px solid var(--paper);
+  }
+
+  .lands li {
+    display: grid;
+    gap: 0.5rem 2rem;
+    padding: 1rem 0 0.9rem;
+    border-top: 4px solid var(--paper);
+  }
+
+  .lands li b {
+    font-size: 2.6rem;
+  }
+
+  .lands li span {
+    font-weight: 600;
+    font-size: 1.05rem;
+    line-height: 1.35;
+  }
+
+  .lands li a {
+    justify-self: start;
+    padding: 0.2em 0.5em;
+    background: var(--acid);
+    color: var(--ink);
+    font-weight: 700;
+  }
+
+  .lands li a:hover {
+    background: var(--paper);
+  }
+
+  .lands p a {
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+  }
+
+  .lands p a:hover {
+    background: var(--acid);
+    color: var(--ink);
+  }
+
   .reads {
     padding: 5rem 0;
   }
@@ -331,6 +490,24 @@ const EVAL = {
 
     .steps > li:nth-child(2) {
       margin-left: 18vw;
+    }
+
+    .lands li {
+      grid-template-columns: 14rem minmax(0, 1fr) auto;
+      align-items: center;
+    }
+
+    .lands li b {
+      font-size: 3.6rem;
+    }
+
+    .lands li span {
+      font-size: 1.2rem;
+    }
+
+    .lands li a {
+      justify-self: end;
+      font-size: 1.1rem;
     }
   }
 </style>
