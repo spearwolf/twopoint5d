@@ -1,0 +1,656 @@
+---
+import Layout from '~layouts/VanillaDemo.astro';
+import {description, title} from './_tall-grass.json';
+---
+
+<Layout title={title} description={description} fullscreenCanvas>
+  <demo-ui>
+    <p class="status" data-status role="status">hold still …</p>
+    <div class="deck" data-deck hidden>
+      <section class="device" data-device aria-label="field device">
+        <div class="screen">
+          <h2 data-land></h2>
+          <p data-note></p>
+          <dl>
+            <div>
+              <dt>blades</dt>
+              <dd data-blades>0</dd>
+            </div>
+            <div>
+              <dt>gpu ms</dt>
+              <dd data-frame>–</dd>
+            </div>
+          </dl>
+          <label
+            >quality <input type="range" data-quality min="5" max="100" value="100" /> <span><b data-share>100</b>%</span></label
+          >
+          <p class="line" data-line role="status"></p>
+        </div>
+        <div class="dial" title="the wind where you stand"><i data-needle></i></div>
+        <div class="lands">
+          <button type="button" data-command="dry" aria-label="1, dry lawn">1</button>
+          <button type="button" data-command="wheat" aria-label="2, wheat">2</button>
+          <button type="button" data-command="green" aria-label="3, twenty years on">3</button>
+          <button type="button" data-command="neon" aria-label="4, simulation">4</button>
+        </div>
+      </section>
+      <p class="caught" data-caught aria-live="polite" hidden></p>
+      <p class="keys" data-keys>
+        <span class="invite" data-invite>your turn. cross it.</span>
+        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk</span>
+        <span><kbd>drag</kbd> look</span>
+        <span><kbd>C</kbd> crouch</span>
+        <span><kbd>Shift</kbd> run</span>
+        <span><kbd>F</kbd> throw a bottle</span>
+        <span data-mower><kbd>E</kbd> mower</span>
+        <span><kbd>X</kbd> regrow</span>
+      </p>
+      <div class="pad" aria-label="touch controls">
+        <button type="button" data-command="throw">bottle</button>
+        <button type="button" data-command="mower">mower</button>
+        <button type="button" data-hold="ShiftLeft">run</button>
+        <button type="button" data-hold="KeyC">crouch</button>
+      </div>
+    </div>
+  </demo-ui>
+</Layout>
+
+<style define:vars={{device: `url(${import.meta.env.BASE_URL}assets/tall-grass/device.webp)`}}>
+  body {
+    background: #101a22;
+  }
+  canvas {
+    touch-action: none;
+    cursor: grab;
+  }
+  .status {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    margin: 0;
+    translate: -50% -50%;
+    color: #ff2f55;
+    font-size: 1.1rem;
+    letter-spacing: 0.08em;
+  }
+  .status[hidden],
+  .deck[hidden],
+  .caught[hidden] {
+    display: none;
+  }
+  .deck {
+    position: fixed;
+    inset: 0;
+    color: #f4e7c9;
+    font-size: 0.82rem;
+    pointer-events: none;
+  }
+  .device {
+    position: absolute;
+    bottom: 0.9rem;
+    left: 0.9rem;
+    width: clamp(15rem, 25vw, 23rem);
+    aspect-ratio: 1100 / 616;
+    background: var(--device) center / 100% 100% no-repeat;
+    container-type: inline-size;
+    rotate: -1.2deg;
+  }
+  .screen {
+    position: absolute;
+    inset: 20% 36.5% 15.5% 8%;
+    display: flex;
+    flex-direction: column;
+    color: #cfe8a0;
+    font:
+      600 3.7cqw / 1.2 ui-monospace,
+      'SF Mono',
+      Menlo,
+      Consolas,
+      monospace;
+    text-shadow: 0 0 2cqw rgb(160 230 110 / 45%);
+  }
+  .screen h2 {
+    margin: 0;
+    color: #eaffc0;
+    font: inherit;
+    font-size: 5.6cqw;
+    font-weight: 700;
+    line-height: 1.05;
+    text-transform: uppercase;
+  }
+  .screen p {
+    margin: 0;
+    opacity: 0.75;
+  }
+  .screen dl {
+    display: flex;
+    gap: 4cqw;
+    margin: 1.4cqw 0 1cqw;
+  }
+  .screen dt {
+    font-size: 3cqw;
+    opacity: 0.7;
+  }
+  .screen dd {
+    margin: 0;
+    color: #eaffc0;
+    font-size: 5.4cqw;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .screen label {
+    display: flex;
+    align-items: center;
+    gap: 1.5cqw;
+    font-size: 3.2cqw;
+  }
+  .screen span {
+    min-width: 8cqw;
+    text-align: right;
+  }
+  .screen input {
+    flex: 1;
+    min-width: 0;
+    height: 5cqw;
+    margin: 0;
+    accent-color: #cfe8a0;
+    pointer-events: auto;
+    cursor: ew-resize;
+  }
+  .screen .line {
+    margin-top: auto;
+    opacity: 1;
+  }
+  .line[data-alarm] {
+    color: #ff5d78;
+    text-shadow: 0 0 2cqw rgb(255 47 85 / 70%);
+  }
+  .dial {
+    position: absolute;
+    top: 42.2%;
+    left: 82.4%;
+    width: 0;
+    height: 0;
+  }
+  .dial i {
+    position: absolute;
+    bottom: -1.2cqw;
+    left: -0.5cqw;
+    width: 1cqw;
+    height: 9cqw;
+    border-radius: 1cqw 1cqw 0.3cqw 0.3cqw;
+    background: #c81f3f;
+    transform-origin: 50% calc(100% - 1.2cqw);
+    rotate: -120deg;
+  }
+  .lands {
+    position: absolute;
+    top: 74%;
+    left: 69.8%;
+    display: grid;
+    grid-template-columns: repeat(4, 5.6cqw);
+    gap: 0.95cqw;
+  }
+  .lands button {
+    height: 5.8cqw;
+    padding: 0;
+    border: 0;
+    border-radius: 1cqw;
+    background: transparent;
+    color: #d9cfae;
+    font:
+      800 3.6cqw / 1 ui-monospace,
+      Menlo,
+      Consolas,
+      monospace;
+    cursor: pointer;
+    pointer-events: auto;
+  }
+  .lands button:hover,
+  .lands button[aria-pressed='true'] {
+    background: rgb(255 47 85 / 78%);
+    color: #fff;
+    box-shadow: 0 0 2.4cqw rgb(255 47 85 / 80%);
+  }
+  button:focus-visible,
+  input:focus-visible {
+    outline: 2px solid #ff2f55;
+    outline-offset: 2px;
+  }
+  .keys {
+    position: absolute;
+    right: 1.25rem;
+    bottom: 1.25rem;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 0.4rem 0.95rem;
+    max-width: 52vw;
+    margin: 0;
+    text-shadow:
+      0 1px 2px #0b0a10,
+      0 0 8px #0b0a10;
+    transition: opacity 0.8s;
+  }
+  .keys[data-quiet] {
+    opacity: 0.35;
+  }
+  .keys kbd {
+    margin-right: 0.12em;
+    padding: 0.1em 0.45em;
+    border: 1px solid rgb(244 231 201 / 55%);
+    background: rgb(11 10 16 / 70%);
+    font: inherit;
+    font-weight: 800;
+  }
+  .keys [data-near] kbd {
+    border-color: #ff2f55;
+    background: #ff2f55;
+    color: #fff;
+  }
+  .invite {
+    flex-basis: 100%;
+    color: #ff4a69;
+    font-size: 1.25rem;
+    font-weight: 800;
+    text-align: right;
+  }
+  .keys[data-playing] .invite {
+    display: none;
+  }
+  .caught {
+    position: absolute;
+    top: 46%;
+    left: 50%;
+    margin: 0;
+    translate: -50% -50%;
+    color: #ff2f55;
+    font-size: clamp(1.6rem, 4.4vw, 3.6rem);
+    font-weight: 900;
+    text-align: center;
+  }
+  .pad {
+    position: absolute;
+    right: 0.9rem;
+    bottom: 0.9rem;
+    display: none;
+    grid-template-columns: 4.6rem 4.6rem;
+    gap: 0.5rem;
+  }
+  .pad button {
+    height: 3.4rem;
+    border: 1px solid rgb(244 231 201 / 45%);
+    background: rgb(11 10 16 / 65%);
+    color: inherit;
+    font: inherit;
+    font-weight: 800;
+    pointer-events: auto;
+    touch-action: none;
+    user-select: none;
+  }
+  @media (pointer: coarse) {
+    .pad {
+      display: grid;
+    }
+    .keys {
+      display: none;
+    }
+  }
+  @media (max-width: 760px) {
+    .device {
+      top: calc(var(--demo-nav-bar-height) + 0.6rem);
+      bottom: auto;
+      width: 14rem;
+    }
+    .keys span:not(.invite) {
+      display: none;
+    }
+  }
+</style>
+
+<script>
+  import {on, Priority} from '@spearwolf/eventize';
+  import {
+    CameraProjection,
+    Display,
+    GroundShadowMap,
+    GroundTracks,
+    OnDisplayRenderFrame,
+    Stage2D,
+    StageRenderer,
+    Terrain,
+    Wind,
+  } from '@spearwolf/twopoint5d';
+  import {CapsuleGeometry, Color, Mesh, PerspectiveCamera} from 'three/webgpu';
+  import {loadAssets} from '~demos/tall-grass/assets';
+  import {Bottles} from '~demos/tall-grass/Bottles';
+  import {Chaff} from '~demos/tall-grass/Chaff';
+  import type {Hunt} from '~demos/tall-grass/Comber';
+  import {Combers} from '~demos/tall-grass/Combers';
+  import {type Command, Controls} from '~demos/tall-grass/Controls';
+  import {Device} from '~demos/tall-grass/Device';
+  import {Film} from '~demos/tall-grass/Film';
+  import {dread, finish, gone} from '~demos/tall-grass/finish';
+  import {Flares} from '~demos/tall-grass/Flares';
+  import {Ground} from '~demos/tall-grass/Ground';
+  import {Lawn} from '~demos/tall-grass/Lawn';
+  import {Light, SUN} from '~demos/tall-grass/light';
+  import {LAND, LANDS, type LandName} from '~demos/tall-grass/looks';
+  import {Meadow} from '~demos/tall-grass/Meadow';
+  import {Paint} from '~demos/tall-grass/paint';
+  import {Pilot} from '~demos/tall-grass/Pilot';
+  import {doorstep, heightAt, STOPS} from '~demos/tall-grass/plan';
+  import {type PrintName, PRINTS} from '~demos/tall-grass/prints';
+  import {Scavenger} from '~demos/tall-grass/Scavenger';
+  import {Shots} from '~demos/tall-grass/Shots';
+  import {Sky} from '~demos/tall-grass/Sky';
+  import {Suburb} from '~demos/tall-grass/Suburb';
+  import {turnBetween, Walker, type Wish} from '~demos/tall-grass/Walker';
+  import {onDemoInit} from '~demos/utils/demoInit';
+  import {DemoParts} from '~demos/utils/demoParts';
+  import {deferPreview} from '~demos/utils/demoPreview';
+  import {getFullscreenCanvas} from '~demos/utils/fullscreenCanvas';
+
+  /** the seconds without a hand on it after which the scavenger goes on by themselves */
+  const PATIENCE = 14;
+  const COMBERS = 4;
+  /** the seconds from being pulled down to standing on the last porch */
+  const LOST = 2.6;
+
+  const preview = deferPreview();
+  const canvas = getFullscreenCanvas();
+  const find = (name: string) => document.querySelector<HTMLElement>(`[data-${name}]`)!;
+  const query = new URLSearchParams(location.search);
+
+  // the controller of the resolution measures the graphics card as well: the device shows its number
+  const display = new Display(canvas, {maxPixelRatio: 1.5, antialias: true, adaptiveResolution: true});
+  const stage = new Stage2D(new CameraProjection(new PerspectiveCamera(52, 16 / 9, 0.12, 5000)));
+  stage.postProcess = finish;
+  const stageRenderer = new StageRenderer(display).setClearColor(new Color('#22384a')).add(stage);
+  display.onDispose(() => {
+    stageRenderer.dispose();
+    stage.dispose();
+  });
+
+  onDemoInit(display, 'tall-grass', async ({renderer}) => {
+    const assets = await loadAssets(renderer);
+    if (display.isDisposed) {
+      assets.dispose();
+      return;
+    }
+    const parts = new DemoParts(display);
+    parts.keep(assets);
+    const {scene} = stage;
+
+    // --- the land ----------------------------------------------------------------------------------------
+    // The meadow reads five things and knows none of them: the ground it stands on, the wind, the tracks in it, the shadows on
+    // it, and a picture of how high it grows.
+    const terrain = parts.keep(
+      new Terrain({
+        heightAt,
+        levels: [
+          {tileSize: 60, view: 480, texels: 48},
+          {tileSize: 240, view: 2400, texels: 48},
+        ],
+      }),
+    );
+    const wind = parts.keep(new Wind({direction: [0.8, 0.6], strength: 0.6, size: 38, speed: [4, 14]}));
+    const tracks = parts.keep(new GroundTracks<PrintName>({size: 130, mapSize: 2048, prints: PRINTS}));
+    const shadows = parts.keep(new GroundShadowMap({nearHalf: 26, middleHalf: 90, farHalf: 380, endless: true, heightAt}));
+    shadows.setSun(SUN);
+    const lawn = parts.keep(new Lawn());
+    const light = new Light(assets);
+
+    const asked = query.get('land') as LandName;
+    let land: LandName = LANDS.includes(asked) ? asked : 'dry';
+    const meadow = parts.keep(new Meadow({terrain, wind, tracks, shadows, lawn, light}, LAND[land]));
+    const ground = parts.keep(
+      new Ground({terrain, meadow, lawn, shadows, tracks, light, asphalt: assets.asphalt, burnt: assets.burnt}),
+    );
+
+    // --- what stands and moves on it ---------------------------------------------------------------------
+    const paint = parts.keep(new Paint(light, (at) => shadows.shadeAtPoint(at)));
+    const suburb = parts.keep(new Suburb(assets.suburb, paint, shadows));
+    const combers = new Combers(COMBERS, assets.comber, paint, tracks);
+    const scavenger = parts.keep(new Scavenger(assets.scavenger, assets.suburb, paint, tracks));
+    const bottles = parts.keep(new Bottles(tracks, light));
+    const flares = parts.keep(new Flares(light));
+    const chaff = parts.keep(new Chaff(420, light));
+    const sky = parts.keep(new Sky(light));
+    scene.add(ground.mesh, meadow.grass, suburb.figure, combers.figure, scavenger.figure);
+    scene.add(bottles.figure, flares.figure, chaff.mesh, sky.mesh);
+    // the shadow map takes no bones: a plain body throws the shadow of the scavenger
+    const body = new Mesh(new CapsuleGeometry(0.26, 1.15, 3, 8).translate(0, 0.85, 0));
+    parts.keep(body.geometry);
+    shadows.addMesh(body);
+
+    // --- who plays ---------------------------------------------------------------------------------------
+    const walker = new Walker(0.6, 22);
+    Object.assign(walker.mower, {x: -2.6, z: 18.6, yaw: 2.6});
+    const pilot = new Pilot();
+    const film = new Film();
+    const shots = parts.keep(new Shots(stage));
+    const controls = parts.keep(new Controls(canvas, find('deck')));
+    const device = parts.keep(
+      new Device(find('device'), (quality) => {
+        meadow.grass.quality = quality;
+      }),
+    );
+    const still = matchMedia('(prefers-reduced-motion: reduce)');
+    const wish: Wish = {x: 0, z: 0, run: false, crouch: false};
+    let playing = still.matches;
+    let time = 0;
+    let home = {x: walker.x, z: walker.z, yaw: Math.PI};
+    let lightning = 9;
+    device.show(land);
+    // what a million blades cost a phone nobody has measured: it starts with a third of them
+    if (matchMedia('(pointer: coarse)').matches) device.quality = 0.35;
+
+    const spread = (next: LandName, atOnce = false) => {
+      land = next;
+      meadow.spread(LAND[land], walker.x, walker.z, atOnce || still.matches);
+      device.show(land);
+    };
+    const toss = (x: number, z: number) => {
+      if (walker.isDown || walker.mower.held || !scavenger.throw()) return;
+      bottles.aim(walker.x, walker.z, x, z);
+      walker.yaw = Math.atan2(x - walker.x, z - walker.z);
+    };
+    scavenger.onRelease = (from) => bottles.release(from);
+    controls.onCommand = (command: Command) => {
+      if (command === 'throw') toss(walker.x + Math.sin(controls.look) * 17, walker.z + Math.cos(controls.look) * 17);
+      else if (command === 'mower') walker.handle();
+      else if (command === 'regrow') lawn.regrow();
+      else spread(command);
+    };
+
+    const line = (away: number, moods: readonly string[], hidden: boolean): string => {
+      if (walker.isDown) return 'signal lost';
+      if (moods.includes('rush')) return 'RUN';
+      if (moods.includes('stalk')) return 'it knows. it circles.';
+      if (moods.includes('trail')) return 'it follows your lane';
+      if (moods.includes('lured')) return 'it heard the bottle';
+      if (walker.mower.held) return 'loud. stay on the cut.';
+      if (hidden) return 'nothing grows here. safe.';
+      if (away < 20) return `something moves, ${Math.round(away)} m`;
+      return flares.lit === STOPS.length ? 'every porch is lit' : `porches lit ${flares.lit} of ${STOPS.length}`;
+    };
+
+    /** One step of the world, everything but the picture. */
+    const step = (seconds: number) => {
+      time += seconds;
+      light.time.value += seconds;
+      const idle = (performance.now() - controls.touchedAt) / 1000;
+      if (!playing && idle <= 0.2) {
+        playing = true;
+        controls.crouch = walker.crouched;
+        controls.look = walker.yaw;
+        controls.tilt = 0.1;
+        shots.show('follow', 0.8);
+      } else if (playing && idle > PATIENCE && !still.matches) {
+        playing = false;
+        film.start();
+      }
+
+      wind.update(seconds);
+      const gust = wind.gustAt(walker.x, walker.z);
+      const near = combers.pack.reduce((a, b) =>
+        Math.hypot(a.x - walker.x, a.z - walker.z) < Math.hypot(b.x - walker.x, b.z - walker.z) ? a : b,
+      );
+      const away = Math.hypot(near.x - walker.x, near.z - walker.z);
+      if (playing) {
+        controls.read(wish);
+        walker.update(wish, seconds);
+        shots.look = controls.look;
+        shots.tilt = controls.tilt;
+      } else {
+        const bottle = pilot.update(walker, combers.pack, gust, seconds);
+        if (bottle) toss(bottle.x, bottle.z);
+        walker.update(pilot.wish, seconds);
+        shots.look += turnBetween(shots.look, walker.yaw) * (1 - Math.exp(-1.6 * seconds));
+        shots.tilt = 0.19;
+        const {round} = film;
+        const shot = film.update(seconds, away, near.mood === 'rush', (one) => shots.blocked(walker, one));
+        shots.show(walker.isDown ? 'follow' : shot);
+        if (film.round > round) spread(LANDS[(LANDS.indexOf(land) + 1) % LANDS.length]!);
+      }
+      if (walker.mower.held && walker.speed > 0.1) lawn.mow(walker.mower.x, walker.mower.z, 0.72);
+
+      const safe = lawn.growthAt(walker.x, walker.z) < 0.2;
+      const {x, z, vx, vz, speed, crouched} = walker;
+      const hunt: Hunt = {
+        time,
+        prey: {x, z, vx, vz, speed, crouched, safe: safe || walker.isDown, mowing: walker.mower.held && speed > 0.1},
+        lane: scavenger.lane,
+        noises: bottles.noises,
+        pack: combers.pack,
+        growthAt: (px, pz) => lawn.growthAt(px, pz),
+        gustAt: (px, pz) => wind.gustAt(px, pz),
+      };
+      if (combers.update(seconds, hunt) && !walker.isDown) {
+        walker.mower.held = false;
+        walker.down = 0;
+        find('caught').textContent = 'it had your lane.';
+      }
+      if (walker.down > LOST && walker.isDown) {
+        walker.place(home.x, home.z, home.yaw);
+        scavenger.lane.clear();
+        controls.crouch = false;
+        for (const comber of combers.pack) comber.place(comber.x, comber.z, comber.yaw, 'leave', 6);
+      }
+      scavenger.update(walker, time, seconds);
+      bottles.update(seconds);
+      const reached = flares.reach(walker.x, walker.z);
+      if (reached >= 0) {
+        const {x: hx, z: hz} = doorstep(STOPS[reached]!, 6.4);
+        home = {x: hx, z: hz, yaw: STOPS[reached]!.yaw};
+      }
+      flares.update(seconds, time, still.matches);
+
+      // sheet lightning behind the storm, twice and gone
+      lightning -= seconds;
+      if (lightning < -0.5) lightning = 11 + 9 * Math.abs(Math.sin(time * 7.7));
+      const strikes = lightning < 0 && !still.matches && meadow.land.morning < 0.5 && meadow.land.sim < 0.5;
+      light.flash.value = strikes ? Math.max(0, Math.sin(-lightning * 25)) * (lightning + 0.5) * 1.3 : 0;
+
+      const danger = walker.isDown ? 1 : near.mood === 'rush' ? 1 : near.mood === 'stalk' ? 0.55 : Math.max(0, 0.4 - away / 40);
+      dread.value += (danger - dread.value) * (1 - Math.exp(-2.5 * seconds));
+      gone.value = walker.isDown ? Math.min(1, Math.max(0, (walker.down - 0.7) * 2)) : Math.max(0, gone.value - seconds * 1.4);
+      find('caught').hidden = !walker.isDown || walker.down < 1;
+
+      meadow.update(seconds);
+      shots.calm = still.matches;
+      shots.update(walker, near, dread.value, seconds);
+      device.update(
+        {
+          blades: meadow.grass.bladeCount,
+          gpu: display.adaptiveResolution?.gpuTime,
+          gust,
+          line: line(
+            away,
+            combers.pack.map(({mood}) => mood),
+            safe,
+          ),
+          alarm: near.mood === 'rush' || near.mood === 'stalk' || walker.isDown,
+        },
+        seconds,
+      );
+      const keys = find('keys');
+      keys.toggleAttribute('data-playing', playing);
+      keys.toggleAttribute('data-quiet', playing && time > 40);
+      find('mower').toggleAttribute('data-near', walker.canTake || walker.mower.held);
+    };
+
+    // --- the first picture ---------------------------------------------------------------------------------
+    // The scavenger crouches in the street, and something is on its way already: its lane lies behind it before it has run it.
+    walker.crouched = true;
+    const [first, second, ...others] = combers.pack;
+    first!.place(4.6, 12.6, -1.25, 'stalk', 5);
+    first!.surface(3);
+    second!.place(-9, -6, 0.6, 'roam', 6);
+    others.forEach((comber, i) => comber.place(18 + i * 9, -22 - i * 14, 3, 'roam', 6));
+    for (let i = 0; i < 46; i++) {
+      const t = i / 45;
+      const at = {x: 5.4 + 14 * (1 - t) + 1.2 * Math.sin(t * 9), z: 12.6 - 30 * (1 - t) ** 1.6};
+      tracks.leave('run', {...at, yaw: Math.atan2(-14 + 10.8 * Math.cos(t * 9), 48 * (1 - t) ** 0.6), length: 0.9});
+    }
+
+    // `?at=9` opens it nine seconds in, `?hold=1` stops the world for a look at one frame, and so does the picture of the card
+    const isPreview = query.get('preview') === '1';
+    const opening = Number(query.get('at') ?? (isPreview ? 0.7 : 0.1)) || 0;
+    for (let t = 0; t < opening; t += 1 / 60) step(1 / 60);
+    const held = query.get('hold') === '1' || isPreview;
+
+    let frames = 0;
+    on(display, OnDisplayRenderFrame, Priority.High, ({deltaTime}) => {
+      const seconds = held && frames > 0 ? 0 : Math.min(deltaTime, 0.1);
+      step(seconds);
+      const camera = stage.camera as PerspectiveCamera;
+      const {eye} = shots;
+
+      // first the land, then what lies on it, and last the grass, which reads all of it
+      terrain.follow(eye.x, eye.z);
+      terrain.budget.update(seconds);
+      terrain.update(renderer);
+      lawn.update();
+      tracks.follow(walker.x, walker.z);
+      tracks.update(seconds, renderer);
+      body.position.set(walker.x, heightAt(walker.x, walker.z), walker.z);
+      body.scale.y = walker.isDown ? 0.3 : walker.crouched ? 0.62 : 1;
+      body.updateMatrixWorld();
+      shadows.update(camera, renderer);
+      ground.update(camera);
+      meadow.draw(camera);
+      chaff.update(wind, wind.gustAt(eye.x, eye.z), seconds);
+      sky.update(eye);
+
+      if (++frames === 2) {
+        find('status').hidden = true;
+        find('deck').hidden = false;
+      }
+      if (frames > 20 && terrain.settled) preview.ready(display);
+    });
+    Object.assign(window, {
+      display,
+      renderer,
+      stage,
+      scene,
+      terrain,
+      meadow,
+      lawn,
+      tracks,
+      wind,
+      shadows,
+      walker,
+      combers,
+      shots,
+      film,
+      light,
+      controls,
+    });
+    Object.assign(window, {ready: true});
+  });
+
+  display.start();
+</script>

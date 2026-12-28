@@ -90,6 +90,7 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
       eingebauten Einheit, die für den Laptop steht; auf einem Handy nicht gemessen (Phase A, nach 2a)
 - [x] 7b. Auf Hügeln, mit Spuren und dem Boden darunter (Phase B, nach 6a)
 - [ ] 7c. Die Demo auf `GrassField` (Phase C, nach 1d, 2b, 4b und 6c)
+- [x] Neue Lookbook-Demo `tall-grass`: eine zugewachsene Vorstadt, in deren Rasen etwas jagt
 
 ## Abnahme
 
