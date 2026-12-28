@@ -317,7 +317,7 @@ function grassMaterial(air: Atmosphere, trail: Trail, ring: Ring, base: number):
     const blade = normalize(cross(vec3(side.x, 0, side.y), vec3(lean.x.mul(turn.sin()), turn.cos(), lean.y.mul(turn.sin()))));
     const rounded = normalize(mix(normal, blade.mul(blade.y.sign()), 0.22));
     const sunlit: N = air
-      .sunAt(root)
+      .sunAt(ground)
       .mul(float(1).sub(air.riderShadeAt(at)))
       .toVar();
     const facingSun = smoothstep(0.02, 0.62, dot(rounded, air.sun));

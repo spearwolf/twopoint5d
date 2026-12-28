@@ -81,7 +81,7 @@ export class Meadow {
         order: ColorOrder.Light,
         transform: (paint: N, {attribute}: N) => {
           const foot: N = attribute('instancePosition');
-          const lit = air.sunAt(foot.xz).mul(float(1).sub(air.riderShadeAt(positionWorld)));
+          const lit = air.sunAt(foot).mul(float(1).sub(air.riderShadeAt(positionWorld)));
           return vec4(air.haze(air.light(paint.rgb, lit), positionWorld), paint.a);
         },
       },

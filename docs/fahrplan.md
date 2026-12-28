@@ -57,7 +57,7 @@ gilt das Proposal. **M** hei√üt: macht der Maintainer selbst oder gibt es ausdr√
 
 - [x] **M** Freigabe (2026-12-28)
 - [x] 4a. `heightAt` und `shadeAtPoint()` (Phase A)
-- [ ] 4b. Die Demo ohne den flachen Zwillingswald (Phase B)
+- [x] 4b. Die Demo ohne den flachen Zwillingswald (Phase B)
 
 ### 5. Objekte pro Kachel: `ObjectSquares`
 

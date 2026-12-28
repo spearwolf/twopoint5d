@@ -195,7 +195,7 @@ function groundMaterial(air: Atmosphere, trail: Trail): MeshBasicNodeMaterial {
     base.mulAssign(mix(1, 0.72, smoothstep(-0.42, -0.2, depth).mul(smoothstep(0.3, 0, depth))));
     const normal = air.land.normalNode(xz);
     const lit = air
-      .sunAt(xz)
+      .sunAt(at)
       .mul(float(1).sub(air.riderShadeAt(at)))
       .mul(smoothstep(0.02, 0.62, dot(normal, air.sun)))
       .toVar();

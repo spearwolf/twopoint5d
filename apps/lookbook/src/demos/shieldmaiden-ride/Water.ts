@@ -175,7 +175,7 @@ export class Water extends Mesh<BufferGeometry, MeshBasicNodeMaterial> {
       const slopes: N = air.land.normalNode(xz);
       const floor: N = vec3(air.land.heightNode(xz), slopes.x, slopes.z).toVar();
       const depth: N = mix(float(9), at.y.sub(floor.x).max(0), inside).toVar();
-      const sun: N = air.sunAt(xz).toVar();
+      const sun: N = air.sunAt(at).toVar();
 
       // the surface: the swell, two sheets of ripples that cross, and the rings around a wader
       const swell: N = swellAt(xz).toVar();

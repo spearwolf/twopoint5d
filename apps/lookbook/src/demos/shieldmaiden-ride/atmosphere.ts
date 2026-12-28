@@ -60,8 +60,8 @@ export class Atmosphere {
   readonly land: Terrain;
   readonly #noise = tilingNoise();
   readonly #ripples = tilingRipples();
-  /** the shadow of the trees at a place on the ground, 0 to 1; the forest sets it before a material is built */
-  treeShadeAt: (xz: N) => N = () => float(0);
+  /** the shadow of the trees at a point of the world, 0 to 1; the forest sets it before a material is built */
+  treeShadeAt: (position: N) => N = () => float(0);
   /** the shadow of the rider at a point of the world, 0 to 1; set before a material is built */
   riderShadeAt: (position: N) => N = () => float(0);
 
@@ -99,9 +99,9 @@ export class Atmosphere {
     return smoothstep(0.56, 0.66, cover);
   };
 
-  /** How much sun reaches the ground at a place, 1 all of it. */
-  sunAt(xz: N): N {
-    return float(1).sub(max(this.cloudShadeAt(xz).mul(0.8), this.treeShadeAt(xz)));
+  /** How much sun reaches a point of the world, 1 all of it. */
+  sunAt(position: N): N {
+    return float(1).sub(max(this.cloudShadeAt(position.xz).mul(0.8), this.treeShadeAt(position)));
   }
 
   /** The colour of the meadow before any light, out of the layer `soil`. */
