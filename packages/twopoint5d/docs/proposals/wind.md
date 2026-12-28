@@ -24,6 +24,9 @@ Where the build of phase A left the first draft, each with the section that now 
 6. **The options type is `WindSettings`** (§3), because `WindOptions` is the published type of `windAt()`.
 7. **The sway has a clock of its own in the wind** (§4), added up as the way of the gusts is; no `time` is written.
 8. **Out of a turning wind there is no second `Wind` to fade to** (§10): a kind bends by one.
+9. **The noise is read from its middle, across the wind** (§4). What stands still sees one line of the noise pass by, and
+   the line through the origin of the world, where most stages stand, was its poorest: in a storm a gust blew there for
+   8 % of the time, over the land for a third. Read half a turn aside it has as many gusts as the land.
 
 ## 1. Goal
 

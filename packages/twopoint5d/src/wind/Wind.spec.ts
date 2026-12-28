@@ -76,6 +76,25 @@ describe('Wind#strength', () => {
     expect(largest).toBeLessThan(0.01);
   });
 
+  it('gives a stage at the origin its share of the gusts, whichever way it blows', () => {
+    for (const direction of [
+      [1, 0],
+      [-1, 0],
+      [0.85, 0.53],
+    ] as const) {
+      const wind = new Wind({direction, strength: 1, size: 12, speed: [3, 10]});
+      let gusty = 0;
+      const frames = 6000;
+      for (let i = 0; i < frames; i++) {
+        wind.update(0.05);
+        if (wind.gustAt(0, 0) > 0.5) gusty++;
+      }
+      // a third of the land lies in gusts in a storm
+      expect(gusty / frames).toBeGreaterThan(0.25);
+      expect(gusty / frames).toBeLessThan(0.5);
+    }
+  });
+
   it('has more of the land in gusts the harder it blows', () => {
     const wind = new Wind();
     const shares = [0, 0.5, 1].map((strength) => {
@@ -93,7 +112,7 @@ describe('Wind#update()', () => {
   it.each(EIGHT)('carries a gust downwind, along (%f, %f)', (x, z) => {
     const wind = new Wind({direction: [x, z], strength: 0.5, speed: [10, 10]});
     // a second at 10 units a second: the gust of a place stands 10 units downwind
-    const places = Array.from({length: 400}, (_, i) => [(i % 20) * 53.1, Math.floor(i / 20) * 47.9] as const);
+    const places = Array.from({length: 3600}, (_, i) => [(i % 60) * 53.1, Math.floor(i / 60) * 47.9] as const);
     const before = places.map(([px, pz]) => wind.gustAt(px, pz));
     wind.update(1);
     const apart = (way: number) =>

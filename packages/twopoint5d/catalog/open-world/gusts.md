@@ -5,6 +5,7 @@ topic: open-world
 since: unreleased
 exports: [Wind, WindSettings, bendByWind, BendByWindOptions]
 builds: [open-world, strategy-2-5d, website-visual]
+demos: [rooftop-duel]
 guide:
   - open-world.md#gusts-that-run-over-the-land-wind
   - open-world.md#grass-and-washing-in-one-wind
@@ -41,12 +42,16 @@ combinesWith:
 variants:
   - name: On its foot
     description: "`bendByWind(wind)` for sprites, `{weight: 'height'}` for models and impostors: the foot stays, the top gives way."
+    demo: rooftop-duel
   - name: Hanging
     description: "`{weight: 'hang'}`: the instance hangs from its origin and swings by its lower end — banners, laundry, lamps on a cable."
+    demo: rooftop-duel
   - name: In a shader of your own
     description: "`gustNode()` brightens the ground under a gust, ripples a flag, swings a cable held at both ends."
+    demo: rooftop-duel
   - name: On the page
     description: "`gustAt()` answers the same gust on the CPU: a push on dust, smoke, a cape or a glider, the volume of a howl."
+    demo: rooftop-duel
 handRolled:
   - pattern: '\bgust\w*\s*(?::\s*\w+\s*)?=[^=>].*(?:\b[a-zA-Z]*[nN]oise\w*|\bfbm|\bsmoothstep|\bsin)\s*\(.*\b(?:x|z|xz|along|pos\w*|world\w*)\b'
     says: a gust out of a sine or a noise of your own

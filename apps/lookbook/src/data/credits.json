@@ -221,6 +221,22 @@
       ]
     },
     {
+      "id": "rooftop-duel",
+      "title": "Kite, Anvil and the roofs in the storm",
+      "origin": "ai",
+      "license": "CC0-1.0",
+      "tools": ["Higgsfield", "GPT Image 2.6", "Claude"],
+      "files": ["public/assets/rooftop-duel/*"],
+      "demos": ["rooftop-duel"],
+      "note": "Two fighters in 24 poses each, the city, the cloth and the sky: painted by an image model after one key picture, cut out, brought to scale and packed by code.",
+      "links": [
+        {
+          "label": "Higgsfield",
+          "url": "https://higgsfield.ai"
+        }
+      ]
+    },
+    {
       "id": "prairie-sky-and-flowers",
       "title": "Clouds and wildflowers of the prairie",
       "origin": "ai",

@@ -272,6 +272,45 @@ further right —, cuts the picture into tiles and keeps each one once. `pier.js
 `Map2D` whose rows run down from y = 0 —, and `tiles`, the ids row by row, 0 for a clear one.
 
 
+## rooftop-duel
+
+Two fighters on the roof of a skyscraper, the roofs around them and a storm, from `rooftop-duel/generate.mjs`.
+**Higgsfield** (GPT Image 2.6) painted all of it once: first the key art, then every sheet after it, so that ink, dots
+and colours belong together. The curated pictures lie under `rooftop-duel/raw/`, recorded in `raw/source.json` with
+job, prompt, reference and date. Nobody and no place in them exists. The generator needs Node and sharp alone:
+`cutouts.mjs` takes the green screen away and cuts a sheet into its drawings, `figures.mjs` builds the fighters,
+`generate.mjs` everything else.
+
+| file | format | what |
+| --- | --- | --- |
+| `kite.webp`, `kite.json`, `anvil.webp`, `anvil.json` | Aseprite hash, trimmed, 4096 × 2048 | the fighters, 24 poses each |
+| `props.webp`, `props.json` | TexturePacker hash | what stands: `tank`, `hut`, `vent`, `chimneys`, `fan`, `billboard`, `dish`, `pipes` |
+| `soft.webp`, `soft.json` | TexturePacker hash | what bends: `banner-red`, `banner-petrol`, `sheet`, `top`, `trousers`, `hoodie`, `towel`, `shirt`, `tarp` hang straight down from their upper edge; `weed-0` … `weed-4` and `mast-0` … `mast-3` stand on the lower one |
+| `fx.webp`, `fx.json` | TexturePacker hash | `star`, `spark`, `swoosh`, `streak`, `puff`, `splash`, `blot`, `paper-0` … `paper-2`, `steam-0`, `steam-1` |
+| `bolts.webp`, `bolts.json` | TexturePacker hash | `bolt-0` … `bolt-3`, from the top down |
+| `scarf.webp` | image | a ribbon, tied at its left end |
+| `coat.webp`, `flap.webp`, `banner.webp` | image | cloth, held by the upper edge |
+| `floor.webp`, `facade.webp` (1024 × 1024) | image, tiles both ways | wet tar, its puddles in one plain petrol with blue far above red, which a shader can tell by; a wall of windows |
+| `parapet.webp` (2048 wide) | image, tiles along x | the edge of the roof, from its wet lip down |
+| `gust.webp` (2048 wide) | image, tiles along x | a front of mist, its crests blown to the right |
+| `sky.webp`, `skyline-far.webp`, `skyline-near.webp` (2560 wide) | image | clouds; two rows of towers on a clear ground |
+
+Load with `["linear", "mipmaps", "srgb"]`, the tiling ones with `"repeat"` as well. The frames lie 8 pixels apart.
+
+**The fighters** stand on a canvas of 1080 × 900 and face right, red light on their back, blue on their front. The four
+sheets of a fighter were painted at slightly different scales; `figures.mjs` evens them out by the size of the head and
+holds for each pose the ground under the hips and the points cloth is tied to, both read off the drawing by eye. The
+slice `pivot` is the ground, (440, 800), in every frame; in the air it stays as far below the belt as in the guard.
+`tie-0` is the nape of Kite, and the back end of Anvil's sash, `tie-1` its front end, a key per frame.
+
+| tag | plays |
+| --- | --- |
+| `idle`, `walk` | loop; `idle` holds two drawings, between which the page squeezes the figure |
+| `jab`, `cross`, `uppercut`, `kick`, `airkick` | once; the longest frame is the blow at its farthest |
+| `rise`, `tuck`, `fall`, `dash`, `land` | once, one pose each: a jump on its way up, at its height and down |
+| `hurt`, `doubled`, `thrown`, `down`, `getup` | once: hit in the face, in the stomach, off the feet, on the back, up again |
+| `win` | once, holds its last frame |
+
 ## shieldmaiden-ride
 
 A Scandinavian prairie, what grows and stands on it, and the shieldmaiden who rides over it on a unicorn, from
