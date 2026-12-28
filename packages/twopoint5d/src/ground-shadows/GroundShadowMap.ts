@@ -132,7 +132,11 @@ export class GroundShadowMap {
   readonly #middleInUse = uniform(1);
   readonly #towardsSun = new Vector3(-0.4, 1, -0.3).normalize();
   /** How far along x and z a point shifts, per unit of its height, as it is laid onto y = 0 along the sun; 0 while the sun is down. */
+  readonly #sunShift = new Vector2();
+  /** The shift the maps are drawn with, which their readers take: `update()` writes it, so that both change together. */
   readonly #shift = uniform(new Vector2());
+  /** What `#follow()` last worked with: the camera, the heights of the ground under it and at the origin, the shift. */
+  readonly #followed = new Float64Array(7).fill(Number.NaN);
   /** Lays a point onto the plane y = 0 along the sun. */
   readonly #flatten = new Matrix4();
   readonly #proxyMaterial = new MeshBasicNodeMaterial({color: 0xffffff, side: DoubleSide, ...BLEND_BY_MAX});
@@ -206,7 +210,7 @@ export class GroundShadowMap {
         return y > 0 ? Math.hypot(x, z) / y : Number.NaN;
       },
       onHills: heightAt !== undefined,
-      sunShift: this.#shift.value,
+      sunShift: this.#sunShift,
       fieldDisposed: (field) => this.remove(field),
     };
   }
@@ -309,9 +313,9 @@ export class GroundShadowMap {
   }
 
   /**
-   * Points the shadows away from `towardsSun`, a vector to the sun, normalized; every map is drawn
-   * again. A sun at or below the horizon casts nothing. By default `normalize(−0.4, 1, −0.3)`, the light
-   * of `PlanarShadow`.
+   * Points the shadows away from `towardsSun`, a vector to the sun, normalized; the next `update()` draws
+   * every map again and turns the readers with them. A sun at or below the horizon casts nothing. By
+   * default `normalize(−0.4, 1, −0.3)`, the light of `PlanarShadow`.
    *
    * @throws a `TypeError` for what is no three.js `Vector3`; a `RangeError` for one that holds a number
    *   that is not finite or has a length of 0. The sun stays as it was. Once disposed it still refuses such
@@ -398,6 +402,7 @@ export class GroundShadowMap {
     const now = performance.now();
     camera.getWorldPosition(this.#cameraAt);
     this.#follow();
+    this.#shift.value.copy(this.#sunShift);
     this.#sync();
     this.#decide(now);
     this.#draw(renderer, now);
@@ -422,9 +427,33 @@ export class GroundShadowMap {
   #follow(): void {
     const {x, y, z} = this.#cameraAt;
     if (!(Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z))) return;
-    const ground = this.#groundAt(x, z);
-    const originGround = this.#endless ? 0 : this.#groundAt(0, 0);
-    const shift = this.#shift.value;
+    // asked here, not in a method of its own: the answer of one would be boxed in every frame
+    const heightAt = this.#heightAt;
+    const ground = heightAt === undefined ? 0 : heightAt(x, z);
+    if (!Number.isFinite(ground)) refuseHeight(ground);
+    const originGround = heightAt === undefined || this.#endless ? 0 : heightAt(0, 0);
+    if (!Number.isFinite(originGround)) refuseHeight(originGround);
+    const shift = this.#sunShift;
+    const followed = this.#followed;
+    // the same places again leave every map where it is: a still frame ends here and allocates nothing
+    if (
+      followed[0] === x &&
+      followed[1] === y &&
+      followed[2] === z &&
+      followed[3] === ground &&
+      followed[4] === originGround &&
+      followed[5] === shift.x &&
+      followed[6] === shift.y
+    ) {
+      return;
+    }
+    followed[0] = x;
+    followed[1] = y;
+    followed[2] = z;
+    followed[3] = ground;
+    followed[4] = originGround;
+    followed[5] = shift.x;
+    followed[6] = shift.y;
     const centerX = x - ground * shift.x;
     const centerZ = z - ground * shift.y;
     const half = nearHalfFor(y - ground, this.#near.half, this.#nearHalf, this.#farHalf);
@@ -436,16 +465,6 @@ export class GroundShadowMap {
     // a middle map read again is drawn at once: it was not drawn while covered
     if (inUse === 1 && this.#middleInUse.value === 0) this.#middle.dirty = true;
     this.#middleInUse.value = inUse;
-  }
-
-  #groundAt(x: number, z: number): number {
-    const heightAt = this.#heightAt;
-    if (heightAt === undefined) return 0;
-    const height = heightAt(x, z);
-    if (!Number.isFinite(height)) {
-      throw new RangeError(`${UPDATE}: heightAt must answer a finite number, got ${describeValue(height)}`);
-    }
-    return height;
   }
 
   /** Follows every field: its matrix and uniforms; a sway draws the near map, an object running with time every map, throttled. */
@@ -529,11 +548,11 @@ export class GroundShadowMap {
   /** The rows `x − (sx/sy)·y`, `0`, `z − (sz/sy)·y`: a point laid onto y = 0 along the sun, and the shift per height its readers take. */
   #setFlatten(): void {
     if (!this.#sunUp()) {
-      this.#shift.value.set(0, 0);
+      this.#sunShift.set(0, 0);
       return;
     }
     const {x, y, z} = this.#towardsSun;
-    this.#shift.value.set(x / y, z / y);
+    this.#sunShift.set(x / y, z / y);
     this.#flatten.set(1, -x / y, 0, 0, 0, 0, 0, 0, 0, -z / y, 1, 0, 0, 0, 0, 1);
   }
 
@@ -564,6 +583,10 @@ export class GroundShadowMap {
     const maps = this.#maps;
     for (let i = 0; i < maps.length; i++) maps[i]!.dirty = true;
   }
+}
+
+function refuseHeight(height: number): never {
+  throw new RangeError(`${UPDATE}: heightAt must answer a finite number, got ${describeValue(height)}`);
 }
 
 // a loop, not every(): a still frame allocates no closure

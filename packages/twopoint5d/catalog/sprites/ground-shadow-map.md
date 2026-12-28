@@ -43,13 +43,17 @@ shadows start at the foot of every tree, pylon and wreck and follow the slope th
 - A dish, a hut or a well of your own casting beside the trees, flattened into the same maps.
 - Hills, dunes, a sloping street: the long shadows of pylons, wrecks, houses and trees under a low sun, each from
   its foot.
-- A roof, a deck or a bridge to fight on, high above y = 0: a map of its own with `heightAt: () => 64`.
+- The vents, billboards and walls on a roof, a deck or a bridge high above y = 0, casting onto its floor: a map of its
+  own with `heightAt: () => 64`.
 - A field planted square by square as the camera travels, whose shadows follow it.
 
 ## Not for
 
 - The shadow of a crown on another tree, or on a sprite's crown: the real shadow maps of three.js for real
   meshes, which impostors cannot take part in.
+- The shadow a sprite or a skinned figure throws, a fighter on that roof: they take the shadow of the ground through
+  `groundShade()` and cast none into the map. Sprites cast through a [shadow pass](shadows-and-reflections.md), skinned
+  models through the shadow maps of three.js.
 - A canyon or a cliff that falls away from the sun more steeply than the sun stands, where what stands below would
   shade the edge as well, and the shadow of the land itself, a mountain over its valley: the shadow maps of
   three.js.

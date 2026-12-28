@@ -5164,14 +5164,36 @@ its own and add only what stands on it:
 
 ```ts check
 import {GroundShadowMap} from '@spearwolf/twopoint5d';
-import type {Mesh} from 'three/webgpu';
+import {mix, mul, positionWorld} from 'three/tsl';
+import {Color, type Mesh, MeshStandardNodeMaterial, type PerspectiveCamera, Vector3, type WebGPURenderer} from 'three/webgpu';
 
+declare const camera: PerspectiveCamera;
+declare const renderer: WebGPURenderer;
 declare const vents: Mesh[]; // the vents, antennas and billboards on the roof, not the building under it
 
 const ROOF = 64;
-const onTheRoof = new GroundShadowMap({nearHalf: 12, middleHalf: 24, farHalf: 48, heightAt: () => ROOF});
+const onTheRoof = new GroundShadowMap({
+  mapSize: 512,
+  nearHalf: 12,
+  middleHalf: 24,
+  farHalf: 64, // farther than the camera ever stands from a place on the roof
+  endless: true, // the maps lie around the camera, wherever in the city the roof is
+  heightAt: () => ROOF,
+});
+onTheRoof.setSun(new Vector3(-0.6, 0.7, -0.4));
 for (const vent of vents) onTheRoof.addMesh(vent);
+
+const tar = new MeshStandardNodeMaterial({color: '#4a4d55'}); // the material of the roof
+tar.colorNode = mix(tar.color, new Color('#14161f'), mul(onTheRoof.shadeAtPoint(positionWorld), 0.7));
+
+// every frame, before the scene is drawn
+onTheRoof.update(camera, renderer);
 ```
+
+- **`endless: true` on a roof as well.** Without it the far map lies about the origin of the world, not about the
+  roof, and a camera beside the roof leaves it without shadows.
+- **Each map costs memory.** It holds three targets, the near one with four samples a texel: some 30 MB at the
+  default `mapSize` of 2048, some 2 MB at 512, which is plenty for a roof.
 
 What to know before you set the sun low or the land steep:
 
@@ -5198,7 +5220,9 @@ What to know before you set the sun low or the land steep:
 - **The cost.** The reader does one multiplication and one subtraction more. The maps are drawn a little more often,
   because their middle moves faster than the camera where it climbs. Over 2 000 units of land with slopes up to
   30° the near map was drawn 333 times instead of 330 under a sun 34° high, 352 times at 20° and 446 times at 10°;
-  the middle and the far map went along. A still frame draws nothing and allocates nothing, as on a flat ground.
+  the middle and the far map went along. In a still frame the map draws nothing and allocates nothing of its own. A
+  `heightAt` too long for the JavaScript engine to inline costs the numbers handed to it and back, measured at 48
+  bytes a frame with `endless` and 64 without.
 
 ### Grass, flowers and folk in the shadow: `groundShade()`
 
@@ -5277,6 +5301,8 @@ grassSprites.setUniform('groundShadeDarkness', 0.6);
   and any other draws every map. `time` running draws the near map in every frame while the field sways —
   a `waveAmplitude` other than 0 — or an object glitches, a `glitch` between 0 and 1 held or written, and
   nothing while it is calm; the middle and far maps follow a held glitch at most four times a second.
+- **The sun turns in `update()`.** What `setSun()` was given reaches the maps and their readers together, in the
+  next `update()`.
 - **When it draws.** `setSun()`, a mesh added, removed or moved, a field added, removed, moved or
   disposed: every map at once. A plant, a free, a move or a change of `visible` in a field: every map that
   sees the object's shadow, at once — the old place and the new one for a move. A written attribute, a

@@ -26,6 +26,11 @@ Where the build of phase A departs from the draft:
 5. **What a mesh has below the ground casts onto its sunny side**, as on flat ground before. The map knows the height
    under the camera and not under every vertex, so it cannot cut a caster off; the guide says to end the mesh at the
    ground or to add one that does.
+6. **The readers turn in `update()`, not in `setSun()`** (§4): the uniform of `k` is written where the maps are drawn, so
+   a page that turns the sun after `update()`, or updates the map every few frames, never reads an old map by a new sun.
+7. **`update()` stops at the centres when nothing they hang on changed**: the camera, the two heights and `k`. That keeps
+   a still frame free of allocations at fractional places as well; a `heightAt` that V8 does not inline still costs the
+   numbers handed over in the call.
 
 ## 1. Goal
 
@@ -118,8 +123,8 @@ only once its shader is built, so one method could neither tell them apart nor r
 
 ## 4. How it works
 
-- `k` is a uniform the map writes in `setSun()`, `(0, 0)` while the sun is at or below the horizon, where
-  nothing casts. The nodes of `shadeAtPoint()` subtract `y · k` and go on as `shadeAt()` does, fades included.
+- `k` is worked out in `setSun()` and written to the uniform of the readers in `update()`, `(0, 0)` while the sun
+  is at or below the horizon, where nothing casts. The nodes of `shadeAtPoint()` subtract `y · k` and go on as `shadeAt()` does, fades included.
 - `update()` works out the centre from `heightAt` and hands it to `follow()` of the three maps; the snapping to
   the texel grid and the redraw distances stay. Uphill the centre moves a little faster than the camera, so the
   maps are drawn a little more often.
