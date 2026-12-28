@@ -267,17 +267,17 @@ import {description, title} from './_ash-drift.json';
 
     // --- the tracks ----------------------------------------------------------------------------------
     // One map for everything that touches the ground, 180 units around what the camera looks at. Each ground has kinds of its
-    // own, so ash fills up again within a minute, mud closes in seconds, and snow keeps the drawing.
+    // own, so ash fills up again in little more than a minute, mud closes in half of one, and snow keeps the drawing.
     const tracks = parts.keep(new GroundTracks<PrintName>({size: 180, mapSize: 4096, prints: PRINTS}));
 
     const wind = parts.keep(new Wind({direction: [1, 0.35], strength: 0.45, size: 26}));
     const light = new Light(assets.sky);
     const shade = parts.keep(new Shade());
 
-    // three things read them: the ground its relief, the reeds which way to give, and nobody has to know who left them
+    // two things read them, the ground for its relief and the reeds for the way to give; neither knows who left them
     const bed = parts.keep(new LakeBed(tracks, light, shade.at, assets.grounds));
     const reeds = parts.keep(new Reeds(tracks, wind, light, bed.weightsAt, assets.reeds));
-    // and two leave them: the wheels, and the feet of the hunters
+    // and two leave them: the wheels and the feet of the hunters
     const marks = new Marks(tracks);
     const paint = parts.keep(new Paint(light, shade.at));
     const pack = parts.keep(new Pack(HUNTERS, world, paint, tracks));
