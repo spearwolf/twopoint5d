@@ -1,0 +1,213 @@
+{
+  "about": "Painted once with GPT Image 2.6 through Higgsfield and curated by hand; no person, place or brand in them exists. Every picture was painted after the key art or after the model of its fighter, handed in as the reference. The originals are scaled down and saved as WebP; the build reads nothing but the files beside this one.",
+  "tool": "Higgsfield CLI, gpt_image_2_6",
+  "license": "CC0-1.0",
+  "images": {
+    "key-art.webp": {
+      "job": "f10ec08b-65bf-46c3-9ce3-568b3144dd82",
+      "date": "2026-12-28",
+      "size": "2688 x 1520",
+      "quality": "high",
+      "prompt": "Side-on 2.5D fighting game screenshot, comic-book print brought to life in 3D: two fighters face off on the flat roof of a skyscraper at night while a storm comes up. Camera low and frontal, the roof edge runs horizontally across the lower quarter of the picture, both fighters stand full-body in profile facing each other, about 40 percent of the picture height, clear empty space between them. LEFT: a wiry athletic woman in fighting stance, short black undercut hair, sleeveless cropped dark indigo jacket, bandaged forearms, wide cargo trousers tied at the shins, chunky high-top shoes, an extremely long signal-red scarf that streams horizontally in the wind to the right. RIGHT: a broad massive man in a guard stance, shaved head, short boxed beard, heavy bone-white long coat whose tails whip in the wind, dark vest, steel knuckle guards, heavy boots. The WIND is the third character: rows of torn cloth banners and laundry on lines between the rooftops all swing the same way, bent antennas, weeds in the gutter lying flat, loose sheets of paper flying, steam torn from vents, slanted rain in curtains, a visible gust front rolling across the lower neighbouring roofs behind them. Behind: neighbouring lower roofs with water tanks, laundry lines, antennas, vents, then a dense canyon of dark towers with few lit windows, storm clouds with a flash of lightning. STYLE: thick confident black ink strokes, big halftone dots in the mid-tones, slightly misregistered inks (red and cyan plates slipped by a few pixels), hard neon rim light on the edges of the figures, large black shapes, flat cel shading with real 3D volume, gritty street comic. LIMITED PALETTE: near-black indigo, petrol blue, bone white, and ONE signature colour, hot signal red-orange, used only for the scarf, neon tubes and some banners. No text, no letters, no logos, no user interface, no speech bubbles. Not cute, not rounded, no anime face."
+    },
+    "kite-model.webp": {
+      "job": "38b0af11-8b39-465c-a01d-d998118da806",
+      "date": "2026-12-28",
+      "size": "2048 x 2048",
+      "quality": "high",
+      "reference": "key-art.webp",
+      "prompt": "Take the woman fighter on the left of the reference picture and draw her alone as the character model of a fighting game: same face, same undercut black hair, same sleeveless cropped dark indigo jacket over a black top, bandaged forearms and fists, dark indigo cargo trousers tied at the shins, chunky bone-white and black high-top shoes. Side view, facing RIGHT, balanced fighting stance, knees bent, both fists up before her chin. IMPORTANT: the long scarf is gone; only a tight thick signal-red neck wrap remains around her neck, with a small knot at the nape of the neck, no loose ends, nothing streaming. STYLE exactly as in the reference: gritty street comic print with 3D volume, thick confident black ink strokes, large solid black shadow shapes, halftone dots in the mid-tones, hard rim light of hot signal red-orange along the back edge of the figure and a thin cold pale-blue rim along the front edge. No anime face, not cute, not rounded. BACKGROUND: one perfectly flat, uniform chroma green (#00B140) filling the whole picture, no floor, no shadow, no gradient, no texture, no halftone on the green, no rain, no other objects. The whole figure from head to shoes is inside the picture with generous margin."
+    },
+    "anvil-model.webp": {
+      "job": "b8c3b0cb-f772-4cac-919f-d5a8469f53d3",
+      "date": "2026-12-28",
+      "size": "2048 x 2048",
+      "quality": "high",
+      "reference": "key-art.webp",
+      "prompt": "Take the massive man on the right of the reference picture and draw him alone as the character model of a fighting game: same face, dark skin, shaved head, short boxed beard, steel knuckle guards, dark vest, dark trousers, heavy black boots. He wears a bone-white heavy coat that has been cut off at the hips: only collar, shoulders, sleeves and the chest part down to the belt, a ragged hem right at the belt, NO coat tails, nothing hanging below the belt. A wide signal-red sash is tied as a belt around his waist, knot at the back, no loose ends. Side view, facing RIGHT, broad guard stance, knees bent, both fists up. STYLE exactly as in the reference: gritty street comic print with 3D volume, thick confident black ink strokes, large solid black shadow shapes, halftone dots in the mid-tones, hard rim light of hot signal red-orange along the back edge of the figure and a thin cold pale-blue rim along the front edge. No anime face, not cute, not rounded. BACKGROUND: one perfectly flat, uniform chroma green (#00B140) filling the whole picture, no floor, no shadow, no gradient, no texture, no halftone on the green, no rain, no other objects. The whole figure from head to shoes is inside the picture with generous margin."
+    },
+    "kite-a.webp": {
+      "job": "e7f01bcb-b784-45a8-9e66-5553c1b06eaa",
+      "date": "2026-12-28",
+      "size": "3504 x 2336",
+      "quality": "high",
+      "reference": "kite-model.webp",
+      "prompt": "Sprite sheet of a fighting game: the SAME woman as in the reference picture, redrawn six times in six different poses, in a grid of 3 columns and 2 rows. Identical face, hair, clothes, bandages, shoes, proportions, and exactly the same scale in all six drawings. Everybody faces RIGHT in side view. Wide empty green gaps between the drawings, no drawing touches or overlaps another, none is cut off, no frames, no lines, no numbers, no text. The neck wrap stays tight around the neck with a small knot at the nape, no loose ends. Row 1: (1) wind-up of a straight punch, weight on the back leg, rear fist pulled far back, torso coiled; (2) the straight punch lands, rear arm fully stretched horizontally to the right at shoulder height, hips turned in, deep lunge, back leg straight; (3) wind-up of a side kick, standing on the rear leg, front knee pulled up high to the chest, arms in guard. Row 2: (4) the high side kick lands, leg fully stretched to the right at head height, torso leaning back to the left, standing leg straight; (5) a rising uppercut, whole body stretched diagonally, fist high above the head, on the toes; (6) deep crouch before a jump, knees fully bent, one hand near the ground, head up looking right. STYLE exactly as in the reference: gritty street comic print with 3D volume, thick confident black ink strokes, large solid black shadow shapes, halftone dots in the mid-tones, hard rim light of hot signal red-orange along the back edge (left side) and a thin cold pale-blue rim along the front edge (right side). Dynamic, extreme, crystal clear silhouettes like the key poses of an arcade fighting game. BACKGROUND: one perfectly flat, uniform chroma green (#00B140), no floor, no shadows, no gradient, no speed lines, no effects."
+    },
+    "kite-b.webp": {
+      "job": "12deece6-3416-4e8f-bf26-db6c31f06e52",
+      "date": "2026-12-28",
+      "size": "3504 x 2336",
+      "quality": "high",
+      "reference": "kite-model.webp",
+      "prompt": "Sprite sheet of a fighting game: the SAME woman as in the reference picture, redrawn six times in six different poses, in a grid of 3 columns and 2 rows. Identical face, hair, clothes, bandages, shoes, proportions, and exactly the same scale in all six drawings. Everybody faces RIGHT in side view. Wide empty green gaps between the drawings, no drawing touches or overlaps another, none is cut off, no frames, no lines, no numbers, no text. The neck wrap stays tight around the neck with a small knot at the nape, no loose ends. Row 1: (1) jumping up, body stretched, one knee pulled up, arms pulled down and back, feet off the ground; (2) highest point of a jump, both knees tucked to the chest, arms spread for balance; (3) falling from a jump, legs reaching down, arms up. Row 2: (4) dash to the right, body leaning far forward almost horizontal, long low running stride, one arm forward and one back; (5) hit in the face, head and torso thrown back to the left, arms flung out, stumbling backwards on one leg, grimace; (6) knocked out, lying flat on the back on the ground, head to the left, feet to the right, arms spread, side view. STYLE exactly as in the reference: gritty street comic print with 3D volume, thick confident black ink strokes, large solid black shadow shapes, halftone dots in the mid-tones, hard rim light of hot signal red-orange along the back edge (left side) and a thin cold pale-blue rim along the front edge (right side). Dynamic, extreme, crystal clear silhouettes like the key poses of an arcade fighting game. BACKGROUND: one perfectly flat, uniform chroma green (#00B140), no floor, no shadows, no gradient, no speed lines, no effects."
+    },
+    "kite-c.webp": {
+      "job": "b20b5963-c49f-46f2-ba31-7bc070ce843d",
+      "date": "2026-12-28",
+      "size": "3504 x 2336",
+      "quality": "high",
+      "reference": "kite-model.webp",
+      "prompt": "Sprite sheet of a fighting game: the SAME woman as in the reference picture, redrawn six times in six different poses, in a grid of 3 columns and 2 rows. Identical face, hair, clothes, bandages, shoes, proportions, and exactly the same scale in all six drawings. Everybody faces RIGHT in side view. Wide empty green gaps between the drawings, no drawing touches or overlaps another, none is cut off, no frames, no lines, no numbers, no text. The neck wrap stays tight around the neck with a small knot at the nape, no loose ends. Row 1, a walk to the right in fighting guard, fists up, in three phases: (1) long step, front heel strikes the ground, legs wide apart; (2) weight on the front leg, rear foot lifting; (3) legs passing each other close together, body at its tallest. Row 2: (4) the same walk, the OTHER leg swinging forward past the standing leg; (5) kneeling on one knee, one fist on the ground, breathing hard, getting up after a knock-down; (6) winner's pose, standing tall and upright, chest out, one fist raised high above the head, looking right. STYLE exactly as in the reference: gritty street comic print with 3D volume, thick confident black ink strokes, large solid black shadow shapes, halftone dots in the mid-tones, hard rim light of hot signal red-orange along the back edge (left side) and a thin cold pale-blue rim along the front edge (right side). Dynamic, extreme, crystal clear silhouettes like the key poses of an arcade fighting game. BACKGROUND: one perfectly flat, uniform chroma green (#00B140), no floor, no shadows, no gradient, no speed lines, no effects."
+    },
+    "kite-d.webp": {
+      "job": "b708ea76-52e0-43d6-ae51-82ce21e9aa67",
+      "date": "2026-12-28",
+      "size": "3504 x 2336",
+      "quality": "high",
+      "background": "transparent",
+      "reference": "kite-model.webp",
+      "prompt": "Sprite sheet of a fighting game: the SAME woman as in the reference picture, redrawn six times in six different poses, in a grid of 3 columns and 2 rows. Identical face, hair, clothes, bandages, shoes, proportions, and exactly the same scale in all six drawings. Everybody faces RIGHT in side view. Wide empty green gaps between the drawings, no drawing touches or overlaps another, none is cut off, no frames, no lines, no numbers, no text. The neck wrap stays tight around the neck with a small knot at the nape, no loose ends. Row 1: (1) fighting guard, knees softly bent, both fists up at the chin, ready; (2) the same fighting guard sunk a little deeper, knees more bent, shoulders lower, fists shifted a little; (3) a quick jab: FRONT arm fully stretched horizontally to the right, rear fist at the chin, stance as in the guard. Row 2: (4) flying side kick in the air, body tilted, one leg fully stretched to the right, the other tucked under; (5) hit in the stomach, bent double, back rounded, head pushed forward, feet sliding backwards; (6) knocked off the feet, flying backwards through the air, body nearly horizontal, head to the left, arms and legs trailing to the right. STYLE exactly as in the reference: gritty street comic print with 3D volume, thick confident black ink strokes, large solid black shadow shapes, halftone dots in the mid-tones, hard rim light of hot signal red-orange along the back edge (left side) and a thin cold pale-blue rim along the front edge (right side). Crystal clear silhouettes like the key poses of an arcade fighting game. BACKGROUND: fully transparent, nothing but the drawings, no floor, no shadows, no speed lines, no effects."
+    },
+    "anvil-a.webp": {
+      "job": "dc4b6b01-96ca-4d74-ba65-84c2e07ad7e9",
+      "date": "2026-12-28",
+      "size": "3504 x 2336",
+      "quality": "high",
+      "reference": "anvil-model.webp",
+      "prompt": "Sprite sheet of a fighting game: the SAME massive man as in the reference picture, redrawn six times in six different poses, in a grid of 3 columns and 2 rows. Identical face, beard, cropped bone-white coat that ends at the belt, red sash, steel knuckle guards, boots, proportions, and exactly the same scale in all six drawings. Everybody faces RIGHT in side view. Wide empty green gaps between the drawings, no drawing touches or overlaps another, none is cut off, no frames, no lines, no numbers, no text. No coat tails, no loose sash ends. Row 1: (1) wind-up of a straight punch, weight on the back leg, rear fist pulled far back, torso coiled; (2) the straight punch lands, rear arm fully stretched horizontally to the right at shoulder height, hips turned in, deep lunge, back leg straight; (3) wind-up of a side kick, standing on the rear leg, front knee pulled up high to the chest, arms in guard. Row 2: (4) the high side kick lands, leg fully stretched to the right at head height, torso leaning back to the left, standing leg straight; (5) a rising uppercut, whole body stretched diagonally, fist high above the head, on the toes; (6) deep crouch before a jump, knees fully bent, one hand near the ground, head up looking right. STYLE exactly as in the reference: gritty street comic print with 3D volume, thick confident black ink strokes, large solid black shadow shapes, halftone dots in the mid-tones, hard rim light of hot signal red-orange along the back edge (left side) and a thin cold pale-blue rim along the front edge (right side). Dynamic, extreme, crystal clear silhouettes like the key poses of an arcade fighting game. BACKGROUND: one perfectly flat, uniform chroma green (#00B140), no floor, no shadows, no gradient, no speed lines, no effects."
+    },
+    "anvil-b.webp": {
+      "job": "95e49370-ca2c-4c38-8998-475f7fd32db1",
+      "date": "2026-12-28",
+      "size": "3504 x 2336",
+      "quality": "high",
+      "reference": "anvil-model.webp",
+      "prompt": "Sprite sheet of a fighting game: the SAME massive man as in the reference picture, redrawn six times in six different poses, in a grid of 3 columns and 2 rows. Identical face, beard, cropped bone-white coat that ends at the belt, red sash, steel knuckle guards, boots, proportions, and exactly the same scale in all six drawings. Everybody faces RIGHT in side view. Wide empty green gaps between the drawings, no drawing touches or overlaps another, none is cut off, no frames, no lines, no numbers, no text. No coat tails, no loose sash ends. Row 1: (1) jumping up, body stretched, one knee pulled up, arms pulled down and back, feet off the ground; (2) highest point of a jump, both knees tucked to the chest, arms spread for balance; (3) falling from a jump, legs reaching down, arms up. Row 2: (4) dash to the right, body leaning far forward almost horizontal, long low running stride, one arm forward and one back; (5) hit in the face, head and torso thrown back to the left, arms flung out, stumbling backwards on one leg, grimace; (6) knocked out, lying flat on the back on the ground, head to the left, feet to the right, arms spread, side view. STYLE exactly as in the reference: gritty street comic print with 3D volume, thick confident black ink strokes, large solid black shadow shapes, halftone dots in the mid-tones, hard rim light of hot signal red-orange along the back edge (left side) and a thin cold pale-blue rim along the front edge (right side). Dynamic, extreme, crystal clear silhouettes like the key poses of an arcade fighting game. BACKGROUND: one perfectly flat, uniform chroma green (#00B140), no floor, no shadows, no gradient, no speed lines, no effects."
+    },
+    "anvil-c.webp": {
+      "job": "1f330c12-a4ab-47c9-badf-aae6a6561dd3",
+      "date": "2026-12-28",
+      "size": "3504 x 2336",
+      "quality": "high",
+      "reference": "anvil-model.webp",
+      "prompt": "Sprite sheet of a fighting game: the SAME massive man as in the reference picture, redrawn six times in six different poses, in a grid of 3 columns and 2 rows. Identical face, beard, cropped bone-white coat that ends at the belt, red sash, steel knuckle guards, boots, proportions, and exactly the same scale in all six drawings. Everybody faces RIGHT in side view. Wide empty green gaps between the drawings, no drawing touches or overlaps another, none is cut off, no frames, no lines, no numbers, no text. No coat tails, no loose sash ends. Row 1, a walk to the right in fighting guard, fists up, in three phases: (1) long step, front heel strikes the ground, legs wide apart; (2) weight on the front leg, rear foot lifting; (3) legs passing each other close together, body at its tallest. Row 2: (4) the same walk, the OTHER leg swinging forward past the standing leg; (5) kneeling on one knee, one fist on the ground, breathing hard, getting up after a knock-down; (6) winner's pose, standing tall and upright, chest out, one fist raised high above the head, looking right. STYLE exactly as in the reference: gritty street comic print with 3D volume, thick confident black ink strokes, large solid black shadow shapes, halftone dots in the mid-tones, hard rim light of hot signal red-orange along the back edge (left side) and a thin cold pale-blue rim along the front edge (right side). Dynamic, extreme, crystal clear silhouettes like the key poses of an arcade fighting game. BACKGROUND: one perfectly flat, uniform chroma green (#00B140), no floor, no shadows, no gradient, no speed lines, no effects."
+    },
+    "anvil-d.webp": {
+      "job": "33240453-c087-4033-9d14-32eb854f689e",
+      "date": "2026-12-28",
+      "size": "3504 x 2336",
+      "quality": "high",
+      "background": "transparent",
+      "reference": "anvil-model.webp",
+      "prompt": "Sprite sheet of a fighting game: the SAME massive man as in the reference picture, redrawn six times in six different poses, in a grid of 3 columns and 2 rows. Identical face, beard, cropped bone-white coat that ends at the belt, red sash, steel knuckle guards, boots, proportions, and exactly the same scale in all six drawings. Everybody faces RIGHT in side view. Wide empty green gaps between the drawings, no drawing touches or overlaps another, none is cut off, no frames, no lines, no numbers, no text. No coat tails, no loose sash ends. Row 1: (1) fighting guard, knees softly bent, both fists up at the chin, ready; (2) the same fighting guard sunk a little deeper, knees more bent, shoulders lower, fists shifted a little; (3) a quick jab: FRONT arm fully stretched horizontally to the right, rear fist at the chin, stance as in the guard. Row 2: (4) flying side kick in the air, body tilted, one leg fully stretched to the right, the other tucked under; (5) hit in the stomach, bent double, back rounded, head pushed forward, feet sliding backwards; (6) knocked off the feet, flying backwards through the air, body nearly horizontal, head to the left, arms and legs trailing to the right. STYLE exactly as in the reference: gritty street comic print with 3D volume, thick confident black ink strokes, large solid black shadow shapes, halftone dots in the mid-tones, hard rim light of hot signal red-orange along the back edge (left side) and a thin cold pale-blue rim along the front edge (right side). Crystal clear silhouettes like the key poses of an arcade fighting game. BACKGROUND: fully transparent, nothing but the drawings, no floor, no shadows, no speed lines, no effects."
+    },
+    "props.webp": {
+      "job": "b7aec03f-cc11-4cf8-a559-224e234a9385",
+      "date": "2026-12-28",
+      "size": "3504 x 2336",
+      "quality": "high",
+      "background": "transparent",
+      "reference": "key-art.webp",
+      "prompt": "Sheet of rooftop props for a 2.5D game, each drawn strictly from the FRONT at eye level (no view from above, no perspective), standing upright, in a grid of 4 columns and 2 rows, wide empty gaps, nothing touches or overlaps, nothing is cut off. Row 1: (1) old wooden rooftop water tank on a steel trestle; (2) rooftop stair house of weathered concrete with a steel door, a barred window and one glowing horizontal red-orange neon tube under its flat roof; (3) boxy air conditioning unit with louvres and a rusty curved vent pipe beside it; (4) cluster of three brick chimneys with tin caps and pipes. Row 2: (5) wide low ventilation box with a big round fan grille; (6) steel frame of an empty rooftop billboard seen from the front, dark blank panel, torn paper remains, two lamps; (7) big satellite dish on a tripod; (8) row of tangled vertical pipes with valves and a small electric box. STYLE exactly as the reference picture: gritty comic-book print, thick black ink strokes, large solid black shadow shapes, halftone dots in the mid-tones. LIMITED PALETTE: near-black indigo, petrol blue, slate, bone white, and hot signal red-orange only for neon tubes and red cloth. No text, no letters, no logos, no people. BACKGROUND: fully transparent."
+    },
+    "cloth.webp": {
+      "job": "1c69aa89-4003-414d-888e-6de884247b47",
+      "date": "2026-12-28",
+      "size": "3504 x 2336",
+      "quality": "high",
+      "background": "transparent",
+      "reference": "key-art.webp",
+      "prompt": "Sheet of hanging cloth for a 2.5D game, each piece hangs perfectly straight down in still air, seen flat from the front, its upper edge a straight horizontal line, in a grid of 5 columns and 2 rows, wide empty gaps, nothing touches, nothing is cut off. No ropes, no poles, no people. Row 1: (1) long narrow torn signal-red banner with a ragged swallow-tail end; (2) bone-white bed sheet with a few folds and one patch; (3) worn bone-white tank top held by two clothes pegs; (4) dark indigo work trousers held by two pegs; (5) slate-blue hooded sweatshirt held by two pegs. Row 2: (6) long narrow torn dark petrol banner with one broad bone-white diagonal stripe, ragged lower end; (7) signal-red bath towel, frayed; (8) bone-white long banner with one big solid red-orange circle, torn lower end; (9) striped slate and bone t-shirt held by two pegs; (10) small torn tarpaulin, petrol, ragged. STYLE exactly as the reference picture: gritty comic-book print, thick black ink strokes, large solid black shadow shapes, halftone dots in the mid-tones. LIMITED PALETTE: near-black indigo, petrol blue, slate, bone white, and hot signal red-orange only for neon tubes and red cloth. No text, no letters, no logos, no people. BACKGROUND: fully transparent."
+    },
+    "plants.webp": {
+      "job": "037ed47e-9ebe-47c1-b3c1-d82555000328",
+      "date": "2026-12-28",
+      "size": "3504 x 2336",
+      "quality": "high",
+      "background": "transparent",
+      "reference": "key-art.webp",
+      "prompt": "Sheet of thin things that bend in the wind on a rooftop, for a 2.5D game, each standing perfectly upright in still air, seen from the front, in a grid of 5 columns and 2 rows, wide empty gaps, nothing touches, nothing is cut off. Row 1: (1) dense tuft of tall dry weeds, blades thin and pointed; (2) sparse tuft of long grass; (3) thistle-like dead weed with a few stalks; (4) low broad tuft of wild grass; (5) single tall reed-like stalks. Row 2: (6) tall thin old television antenna on a slim mast with many horizontal rods; (7) thin whip antenna with a small red-orange light at its tip and a cable; (8) slim mast with a fishbone antenna, leaning cables; (9) thin leaning wooden pole with cross-arms and insulators; (10) slim lightning rod with a ring. STYLE exactly as the reference picture: gritty comic-book print, thick black ink strokes, large solid black shadow shapes, halftone dots in the mid-tones. LIMITED PALETTE: near-black indigo, petrol blue, slate, bone white, and hot signal red-orange only for neon tubes and red cloth. No text, no letters, no logos, no people. The weeds are dry bone-yellow with heavy black ink. All masts are very thin. BACKGROUND: fully transparent."
+    },
+    "fx.webp": {
+      "job": "dfcc16bc-289f-4570-bdbe-0952743645a8",
+      "date": "2026-12-28",
+      "size": "3312 x 2480",
+      "quality": "high",
+      "background": "transparent",
+      "reference": "key-art.webp",
+      "prompt": "Sheet of comic-book effect shapes for an arcade fighting game, in a grid of 4 columns and 3 rows, wide empty gaps, nothing touches, nothing is cut off. Flat cut-out shapes with thick black ink contour. Row 1: (1) big explosive impact star with long uneven spikes, bone-white core, signal red-orange ring, black ink splatter outline; (2) smaller sharper impact star, four long spikes, bone white and red-orange; (3) crescent-shaped swoosh arc of dry brush strokes, bone white, thick at the front and torn at the tail; (4) straight horizontal speed streak of dry brush strokes, bone white, pointed to the right. Row 2: (5) low puff of dust and water spray kicked up from a wet floor, slate and bone; (6) crown-shaped water splash, pale blue and bone; (7) ink splatter blot, black; (8) small sheet of crumpled bone-white paper with illegible scribble lines, tilted. Row 3: (9) another sheet of paper, bent in the middle, seen from a flat angle; (10) torn scrap of red-orange poster; (11) round cloud of steam with ink contour and halftone shading, pale slate; (12) torn wisp of steam, horizontal, ragged ends, pale slate. STYLE exactly as the reference picture: gritty comic-book print, thick black ink strokes, large solid black shadow shapes, halftone dots in the mid-tones. LIMITED PALETTE: near-black indigo, petrol blue, slate, bone white, and hot signal red-orange only for neon tubes and red cloth. No text, no letters, no logos, no people. BACKGROUND: fully transparent."
+    },
+    "sky.webp": {
+      "job": "33434b45-b67c-4207-ae96-7d699137592f",
+      "date": "2026-12-28",
+      "size": "3840 x 1648",
+      "quality": "high",
+      "background": "opaque",
+      "reference": "key-art.webp",
+      "prompt": "Only the night sky of the reference picture as a wide panorama backdrop: heavy rolling storm clouds from edge to edge, big inked cloud shapes, dark indigo at the top, brighter petrol-blue glow towards the horizon at the bottom, halftone dots. No buildings, no lightning, no rain, no ground, nothing else. STYLE exactly as the reference picture: gritty comic-book print, thick black ink strokes, large solid black shadow shapes, halftone dots in the mid-tones. LIMITED PALETTE: near-black indigo, petrol blue, slate, bone white, and hot signal red-orange only where named. No text, no letters, no logos, no people."
+    },
+    "skyline-far.webp": {
+      "job": "28efcfc2-7e14-438d-bca7-b0f8cef7329e",
+      "date": "2026-12-28",
+      "size": "3840 x 1648",
+      "quality": "high",
+      "background": "transparent",
+      "reference": "key-art.webp",
+      "prompt": "Wide strip of a distant city skyline at night as a cut-out layer for a parallax backdrop: dense crowd of narrow gloomy towers with spires, antennas and sky bridges, hazy petrol-blue mid-dark silhouettes with little detail, very few small bone-white lit windows, uneven roofline that rises on the left and on the right and dips in the middle. The towers reach down to the lower edge of the picture. Seen from the front, no perspective, no street. STYLE exactly as the reference picture: gritty comic-book print, thick black ink strokes, large solid black shadow shapes, halftone dots in the mid-tones. LIMITED PALETTE: near-black indigo, petrol blue, slate, bone white, and hot signal red-orange only where named. No text, no letters, no logos, no people. BACKGROUND above the towers: fully transparent, no sky, no clouds."
+    },
+    "skyline-near.webp": {
+      "job": "4845c579-f874-4847-86f9-ca9a83e54eee",
+      "date": "2026-12-28",
+      "size": "3840 x 1648",
+      "quality": "high",
+      "background": "transparent",
+      "reference": "key-art.webp",
+      "prompt": "Wide strip of a nearer row of big dark city towers at night as a cut-out layer for a parallax backdrop: separate massive near-black indigo tower blocks with ink texture, wide gaps between them, some water tanks and masts on top, some lit bone-white windows in small groups, a thin red-orange neon tube on two of them. The towers reach down to the lower edge of the picture. Seen from the front, no perspective, no street. STYLE exactly as the reference picture: gritty comic-book print, thick black ink strokes, large solid black shadow shapes, halftone dots in the mid-tones. LIMITED PALETTE: near-black indigo, petrol blue, slate, bone white, and hot signal red-orange only where named. No text, no letters, no logos, no people. BACKGROUND above and between the towers: fully transparent, no sky, no clouds."
+    },
+    "gust.webp": {
+      "job": "e5d6e51f-6d71-4778-8e57-29c15dcb8a1b",
+      "date": "2026-12-28",
+      "size": "3840 x 1648",
+      "quality": "high",
+      "background": "transparent",
+      "reference": "key-art.webp",
+      "prompt": "Only the long rolling front of storm mist and spray from the middle of the reference picture, as a cut-out layer: a horizontal wave of wind-torn mist seen from the side, breaking crests like surf, long streaming strokes that all lean and tear towards the RIGHT, bone-white and pale petrol highlights with inked contour strokes, thinning out in halftone dots and dry brush towards the lower edge. Fills the whole width of the picture, uniform height, left and right edge fit together seamlessly. STYLE exactly as the reference picture: gritty comic-book print, thick black ink strokes, large solid black shadow shapes, halftone dots in the mid-tones. LIMITED PALETTE: near-black indigo, petrol blue, slate, bone white, and hot signal red-orange only where named. No text, no letters, no logos, no people. BACKGROUND above the crests: fully transparent. No buildings, no sky, no rain."
+    },
+    "floor.webp": {
+      "job": "c31322bb-4b82-4bca-b214-fea0e6a34ff0",
+      "date": "2026-12-28",
+      "size": "2048 x 2048",
+      "quality": "high",
+      "background": "opaque",
+      "reference": "key-art.webp",
+      "prompt": "Seamless tileable texture, seen exactly from straight above: a very DARK, CALM, wet flat rooftop of near-black tar paper in long wide sheets with thin seams, only a few small cracks and patches, soft halftone in the mid-tones, low contrast, near-black indigo and dark slate. Three or four irregular shallow puddles, each filled with one plain flat petrol blue without any detail. No red, no white, no torn paper. Even light, no perspective, no objects, no shadows of objects. STYLE exactly as the reference picture: gritty comic-book print, thick black ink strokes, large solid black shadow shapes, halftone dots in the mid-tones. LIMITED PALETTE: near-black indigo, petrol blue, slate, bone white. No text, no letters, no logos, no people."
+    },
+    "facade.webp": {
+      "job": "5bb2bf08-7ead-4b44-bcef-d247ba2e3115",
+      "date": "2026-12-28",
+      "size": "2048 x 2048",
+      "quality": "high",
+      "background": "opaque",
+      "reference": "key-art.webp",
+      "prompt": "Seamless tileable texture, seen exactly from the front: old dark brick and concrete wall of a high city building at night with a regular grid of tall narrow windows, 6 windows per row and 5 rows, most windows black, five of them lit in bone white with blinds, thin ledges, streaks of soot and rain running down. Even light, no perspective, no sky, no ground, no neon. STYLE exactly as the reference picture: gritty comic-book print, thick black ink strokes, large solid black shadow shapes, halftone dots in the mid-tones. LIMITED PALETTE: near-black indigo, petrol blue, slate, bone white, and hot signal red-orange only where named. No text, no letters, no logos, no people."
+    },
+    "parapet.webp": {
+      "job": "217c73e0-4dbd-4215-8c6a-510f53baaadd",
+      "date": "2026-12-28",
+      "size": "2688 x 1152",
+      "quality": "high",
+      "background": "opaque",
+      "reference": "key-art.webp",
+      "prompt": "Horizontally seamless strip of the front edge of a flat concrete roof exactly as at the lower edge of the reference picture: a thick wet concrete slab seen from the front, bright wet upper lip, a horizontal joint, water and soot streaks running down, chipped spots with black cracks. Fills the whole picture, seen exactly from the front, no perspective, no floor above, no sky, no plants, no pipes. STYLE exactly as the reference picture: gritty comic-book print, thick black ink strokes, large solid black shadow shapes, halftone dots in the mid-tones. LIMITED PALETTE: near-black indigo, petrol blue, slate, bone white, and hot signal red-orange only where named. No text, no letters, no logos, no people."
+    },
+    "wear.webp": {
+      "job": "4ee2ae96-3712-41c8-8635-68eab76fb375",
+      "date": "2026-12-28",
+      "size": "3504 x 2336",
+      "quality": "high",
+      "background": "transparent",
+      "reference": "key-art.webp",
+      "prompt": "Three separate pieces of torn heavy cloth for a 2.5D game, laid flat, straight and evenly lit, seen exactly from above, wide gaps between them, nothing touches, nothing cut off, all in the material of the reference picture: (1) at the top: a very long narrow horizontal signal-red scarf, its left end cut straight, long ink folds along its length, its right end badly torn into three long pointed tatters, a few holes near the end; (2) lower left: the tail of the big man's bone-white heavy coat as one tall panel, straight upper edge, long vertical ink folds, one centre slit from below, ragged torn hem; (3) lower right: a second narrower panel of the same coat, straight upper edge, ragged torn hem, a row of two dark buttons along its left edge. STYLE exactly as the reference picture: gritty comic-book print, thick black ink strokes, large solid black shadow shapes, halftone dots in the mid-tones. LIMITED PALETTE: near-black indigo, petrol blue, slate, bone white, and hot signal red-orange only where named. No text, no letters, no logos, no people. BACKGROUND: fully transparent."
+    },
+    "bolts.webp": {
+      "job": "1541e7d9-f956-4def-b900-689e33874316",
+      "date": "2026-12-28",
+      "size": "2048 x 1360",
+      "quality": "high",
+      "background": "transparent",
+      "reference": "key-art.webp",
+      "prompt": "Four separate lightning bolts for a comic, each running from the top downwards, standing side by side with wide gaps, nothing touches: branched, jagged, brilliant bone-white core with a thin pale petrol-blue halftone glow, black ink splinters along the edges. (1) one tall main bolt with many branches, (2) a tall thin crooked bolt, (3) a bolt that forks in two halfway, (4) a short dense one. STYLE exactly as the reference picture: gritty comic-book print, thick black ink strokes, large solid black shadow shapes, halftone dots in the mid-tones. LIMITED PALETTE: near-black indigo, petrol blue, slate, bone white, and hot signal red-orange only where named. No text, no letters, no logos, no people. BACKGROUND: fully transparent."
+    }
+  }
+}
