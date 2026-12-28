@@ -107,4 +107,6 @@ export const SALT = {
   /** The two channels of the noise a wind reads its gusts from. */
   gustFronts: 113,
   gustRipples: 114,
+  /** The look of a blade of a grass field: its tone, height, width and the way it turns. */
+  bladeLook: 115,
 } as const;

@@ -79,6 +79,8 @@ export default defineConfig({
         'src/controls/**': {statements: 90, branches: 74, functions: 89, lines: 92},
         'src/display/**': {statements: 82, branches: 73, functions: 81, lines: 84},
         'src/fields/**': {statements: 95, branches: 88, functions: 98, lines: 96},
+        // the shader graph is built by the renderer alone: `packages/twopoint5d-testing/test/grass-field.test.js` holds it
+        'src/grass/**': {statements: 72, branches: 73, functions: 64, lines: 70},
         'src/ground-shadows/**': {statements: 95, branches: 88, functions: 98, lines: 96},
         'src/ground-tracks/**': {statements: 98, branches: 98, functions: 98, lines: 98},
         'src/scatter/**': {statements: 95, branches: 90, functions: 100, lines: 96},

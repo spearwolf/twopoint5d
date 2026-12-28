@@ -37,6 +37,8 @@ combinesWith:
     why: "Both answer a node at a place of the ground, so one ground material reads the shadows and the prints, and one grass kind takes `groundShade()` and `bendByTracks()`."
   - id: gusts
     why: "The near shadows of a field that bends in the gusts of a `Wind` bend with it, drawn in the frames in which the wind has moved on."
+  - id: grass-field
+    why: "`sunAt` of a `GrassField` reads `shadeAtPoint()`, so the shadow of a tree lies on the blades and on the ground between them as one."
 ---
 
 The shadows of your impostors on the ground and on everything standing low on it. `GroundShadowMap` draws

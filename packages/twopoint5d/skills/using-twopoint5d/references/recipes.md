@@ -317,7 +317,42 @@ alone, works on a flat ground too, and meets the others through a function or a 
    }
    ```
 
-<!-- step: grass-field -->
+8. [Grass field](https://twopoint5d.dev/atlas/open-world/grass-field/) — a meadow of single blades around the camera, on the terrain of step 1, in the `Wind` of step 6 and out of the way of the `GroundTracks` of step 7. The ground reads `turfNode(positionWorld)` in a `MeshBasicNodeMaterial`, since that colour is lit already; without it the meadow ends in a ring. All lengths but `area` count in blade heights: set `bladeHeight` first (0.12 a lawn, 1 a meadow, 2.6 maize) and leave `reach` and `density` alone. `update(camera)` comes after the camera has moved. On a graphics unit inside a CPU start with `quality` at 0.25. Guide: [grass](https://twopoint5d.dev/docs/open-world/#a-meadow-of-single-blades-grassfield).
+
+   ```ts check
+   import {GrassField, type GroundTracks, type Terrain, TerrainMesh, type Wind} from '@spearwolf/twopoint5d';
+   import {color, mix, positionWorld, smoothstep} from 'three/tsl';
+   import {MeshBasicNodeMaterial, type Node, type PerspectiveCamera, type Scene, Vector3} from 'three/webgpu';
+
+   declare const scene: Scene;
+   declare const terrain: Terrain; // flat ground: leave `ground` out, or hand in its height
+   declare const wind: Wind;
+   declare const tracks: GroundTracks;
+
+   // where it grows: a layer of the terrain that says where the road runs, 1 in its middle
+   const grows = (xz: Node<'vec2'>) => smoothstep(0.55, 0.4, terrain.layerNode('land', xz).r);
+
+   export const grass = new GrassField({
+     ground: terrain,
+     wind,
+     tracks,
+     bladeHeight: 0.8,
+     height: grows,
+     color: (_xz, up) => mix(color('#5d6a34'), color('#b3ab5e'), up), // from the root of a blade to its tip
+   });
+   grass.setSun(new Vector3(-0.5, 0.6, -0.4));
+   scene.add(grass);
+
+   const soil = new MeshBasicNodeMaterial();
+   soil.colorNode = mix(color('#6b5a45'), grass.turfNode(positionWorld), grows(positionWorld.xz));
+   export const ground = new TerrainMesh(terrain, soil);
+   scene.add(ground);
+
+   export function layOut(camera: PerspectiveCamera) {
+     ground.update(camera);
+     grass.update(camera); // after wind, tracks and camera, before the draw
+   }
+   ```
 
 ## Parallax scroller
 
