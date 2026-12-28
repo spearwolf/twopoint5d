@@ -49,8 +49,9 @@ const MORPH_FROM = 0.6;
 export interface TerrainMeshOptions {
   /**
    * How far from the camera a tile is drawn with every sample, in cells of its level: beyond it every fourth
-   * sample is drawn, and over the last two fifths of the way the others sink onto what is left. 160 by default — 200 units on a level with a sample every 1.25. More for a silhouette
-   * of sharp rocks, less for soft dunes and slow devices.
+   * sample is drawn, and over the last two fifths of the way the others sink onto what is left. 160 by default — 200
+   * units on a level with a sample every 1.25. More for a silhouette of sharp rocks and for steps, less for soft dunes and
+   * slow devices. The `spacing` a height function is told is that of all samples, not that of those drawn beyond.
    */
   readonly fineWithin?: number;
 }

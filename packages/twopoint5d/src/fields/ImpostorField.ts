@@ -1445,7 +1445,6 @@ export class ImpostorField<
     return usable;
   }
 
-  // the last object of the cache takes the slot of a freed one, its near flag with it
   // frees the object of `handle` but for its sprite, which the caller frees; `undefined` for what is no live object of this field
   #retire(handle: ImpostorFieldHandle): Planted | undefined {
     const planted = handle as unknown as Planted | null | undefined;
@@ -1472,6 +1471,7 @@ export class ImpostorField<
     for (const [species, list] of sprites) SpriteFieldInternals.free(species.sprites, list);
   }
 
+  // the last object of the cache takes the slot of a freed one, its near flag with it
   #release(handle: Planted): void {
     const index = handle[indexKey];
     const cache = this.#cache;

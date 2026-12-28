@@ -139,3 +139,10 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
       Argument, der Abstand der Samples, ließe die Funktion fern weglassen, was dort nicht hineinpasst. Gebaut am 2026-12-28
       als `spacing`. In `terrace-glider` probiert und nicht übernommen: Der Unterschied war im Bild kaum zu sehen, vermutlich
       weil dort das Material die Terrassen aus einem Layer malt.
+- [x] three gibt die Uniform-Puffer eines Meshes erst frei, wenn das Mesh oder sein Material `dispose` meldet; aus der Szene
+      genommene Klone behielten sie. In `dead-mile` wuchsen sie auf einer Fahrt hin und zurück um rund 2000 je Runde. Behoben
+      am 2026-12-28 in `ObjectSquares`, gehalten von `open-world-memory.test.js`. Alle anderen Bausteine waren dicht.
+- [ ] `FieldSquares` gibt ein Quadrat nur dann in einem Stück frei, wenn es seinen Chunk allein füllt; sonst Sprite für
+      Sprite (zehn Quadrate zu 1500: 10,3 statt 2,2 ms). Changelog und Guide nennen die Bedingung.
+- [ ] **M** Beim Release: `since: unreleased` im Katalog und »unreleased« in `CAPABILITIES.md` müssen die Version nennen, sonst
+      hält ein Agent die Bausteine der offenen Welt für nicht vorhanden.

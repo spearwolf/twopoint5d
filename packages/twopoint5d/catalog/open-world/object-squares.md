@@ -3,11 +3,12 @@ id: object-squares
 title: Things in an endless world — houses, city blocks, wrecks and colliders, set down around the player, taken away behind
 topic: open-world
 since: unreleased
-exports: [ObjectSquares, ObjectSquare, ObjectSquaresOptions]
+exports: [ObjectSquares, ObjectSquare, ObjectSquaresOptions, SquareWindow, SquareWindowOptions]
 assets: [gltf-model]
 builds: [open-world]
 demos: [dead-mile, shieldmaiden-ride]
 guide:
+  - open-world.md#the-squares-around-whoever-moves-squarewindow
   - open-world.md#things-in-an-endless-world-objectsquares
   - open-world.md#a-road-of-wrecks-without-an-end
   - open-world.md#the-blocks-of-a-neon-city-and-their-lamps
@@ -25,7 +26,7 @@ combinesWith:
   - id: spatial-hash-grid
     why: "What blocks the way: a square adds its colliders to the grid and takes them out through `onFree()`, and `findWithin()` answers those near the player, however far the world reaches."
   - id: tile-map
-    why: "`ObjectSquares` is the factory of a `Map2DTileRenderer` for things that are no tiles: the map's visibilitor decides which squares exist, and the function sets down what stands in each."
+    why: "`ObjectSquares` is a factory for things that are no tiles: a `SquareWindow`, or the visibilitor of a `Map2D` of your own, decides which squares exist, and the function sets down what stands in each."
   - id: tile-map-parts-of-your-own
     why: "`ObjectSquares` is an `IMapTileFactory` with the work done: the objects stay out of the node that travels with the map, and one function takes the place of the six methods."
   - id: scatter
@@ -59,7 +60,8 @@ them away again behind you. A function of yours says what stands in a square of 
 squares around the player, nearest first and within a few milliseconds of a frame, and everything it set
 down — objects, and whatever it registered with `onFree()` — is undone when the square falls behind, also
 after an error halfway. The square brings its own `random()`, which answers the same numbers each time the
-player comes back.
+player comes back. A `SquareWindow` says which squares there are: `follow(x, z)` once per frame moves them along with
+the player, for the plants of a `FieldSquares` as well.
 
 ## Good for
 

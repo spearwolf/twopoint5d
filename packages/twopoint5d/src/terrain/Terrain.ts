@@ -66,7 +66,9 @@ export interface TerrainOptions {
    *
    * `spacing` is the distance between two samples of the level the height is worked out for, in units. What is finer
    * than that cannot be drawn there and turns into teeth: a function may soften its steps or leave out its finest
-   * noise by it. A function of two parameters never notices. It is `undefined` where no level is worked out — in
+   * noise by it. A `TerrainMesh` draws every sample only within its `fineWithin` and every fourth beyond, so what the
+   * function leaves in shows its teeth there, unless `fineWithin` covers the `view` of the level. A function of two
+   * parameters never notices. It is `undefined` where no level is worked out — in
    * {@link Terrain.height} and {@link Terrain.normal} at a place no level holds, and for whoever else takes the
    * function, a `Scatter` or a `GroundShadowMap` —, so give it a default: `(x, z, spacing = 0) => …`.
    */

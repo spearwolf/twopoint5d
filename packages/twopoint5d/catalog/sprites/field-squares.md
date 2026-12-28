@@ -47,7 +47,7 @@ variants:
 ---
 
 A field that grows around the camera and frees what lies behind: `FieldSquares` plants the squares a
-`Map2D` hands in into a `SpriteField` or an `ImpostorField`, from a function of yours that answers the
+`SquareWindow` around the camera — or a `Map2D` of your own — hands in into a `SpriteField` or an `ImpostorField`, from a function of yours that answers the
 places of a square, and frees the objects of the squares the map takes back. A `PlantingBudget` plants
 them within a few milliseconds of every frame, nearest first, shared by every layer handed the same
 budget — and by work of your own, a `BudgetWork` that joins it.
@@ -55,7 +55,7 @@ budget — and by work of your own, a `BudgetWork` that joins it.
 ## Good for
 
 - A forest or a meadow under a camera that flies or walks without an end, the trees out to the haze and
-  the grass close around the camera, each layer over a map of its own.
+  the grass close around the camera, each layer in a window of its own.
 - A world whose scenery comes back the same wherever the camera returns, from a function of places such
   as a `Scatter`'s squares.
 - A page that works something out of its own beside the plants, a path-finding or a mesh, and wants one

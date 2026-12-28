@@ -1,12 +1,4 @@
-import {
-  Map2D,
-  Map2DTileRenderer,
-  type ObjectSquare,
-  ObjectSquares,
-  type PlantingBudget,
-  RectangularVisibilityArea,
-  type Water,
-} from '@spearwolf/twopoint5d';
+import {type ObjectSquare, ObjectSquares, type PlantingBudget, type Water, SquareWindow} from '@spearwolf/twopoint5d';
 import {mix, texture, uniform, vec3, vec4} from 'three/tsl';
 import {type Material, Mesh, MeshBasicNodeMaterial, type Object3D, type Texture, Vector3} from 'three/webgpu';
 import type {Disc} from './Arrows';
@@ -29,14 +21,13 @@ const FIND_VIEW = 1100;
  */
 export class Finds {
   readonly #squares: ObjectSquares;
-  readonly #map = new Map2D();
+  readonly #window: SquareWindow;
   /** the targets an arrow can hit now */
   readonly discs = new Set<Disc>();
   readonly #models: Object3D;
   readonly #obstacles: Obstacles;
   readonly #materials: Material[];
   readonly #ships = new Set<Object3D>();
-  readonly #tiles: Map2DTileRenderer;
   /** the breath of the light in the runes, 0 to 1 */
   readonly #glow = uniform(0);
 
@@ -58,10 +49,7 @@ export class Finds {
       this.#materials.push(light);
     }
     this.#squares = new ObjectSquares((square) => this.#setDown(square), {budget});
-    this.#tiles = new Map2DTileRenderer(this.#squares);
-    this.#map.tileWidth = this.#map.tileHeight = FIND_SQUARE;
-    this.#map.visibilitor = new RectangularVisibilityArea(FIND_VIEW, FIND_VIEW);
-    this.#map.addTileRenderer(this.#tiles);
+    this.#window = new SquareWindow(this.#squares, {tileSize: FIND_SQUARE, view: FIND_VIEW});
   }
 
   /** holds everything that stands */
@@ -99,9 +87,7 @@ export class Finds {
 
   /** Lays the squares out around the rider; before the update of the budget. */
   follow({x, z}: Readonly<Vector3>): void {
-    this.#map.centerX = x;
-    this.#map.centerY = z;
-    this.#map.update();
+    this.#window.follow(x, z);
   }
 
   /** Lays the ships on the waves of `water` and breathes in the runes; after the update of the water. */
@@ -120,8 +106,7 @@ export class Finds {
 
   dispose(): void {
     this.#squares.dispose();
-    this.#tiles.dispose();
-    this.#map.dispose();
+    this.#window.dispose();
     for (const material of this.#materials) material.dispose();
   }
 }

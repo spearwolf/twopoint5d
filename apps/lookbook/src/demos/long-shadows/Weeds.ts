@@ -10,16 +10,14 @@ import {
   type GroundShadowMap,
   gridBase,
   InstancePosition,
-  Map2D,
-  Map2DTileRenderer,
   type PlantingBudget,
   QuadSize,
-  RectangularVisibilityArea,
   Scatter,
   SpriteField,
   type TextureAtlas,
   TextureColor,
   type Wind,
+  SquareWindow,
 } from '@spearwolf/twopoint5d';
 import {cameraPosition, color, float, mix, modelWorldMatrix, positionWorld, smoothstep, vec3, vec4} from 'three/tsl';
 import type {Texture, Vector3} from 'three/webgpu';
@@ -62,9 +60,8 @@ export const pasture = new Scatter({
 /** Dead grass, standing: ink drawings on their foot, bent by the wind and dark where a shadow lies at their root. */
 export class Weeds {
   readonly field;
-  readonly #map = new Map2D();
+  readonly #window: SquareWindow;
   readonly #squares;
-  readonly #tiles;
 
   constructor(
     ink: Ink,
@@ -149,23 +146,17 @@ export class Weeds {
         },
       },
     );
-    this.#tiles = new Map2DTileRenderer(this.#squares);
-    this.#map.tileWidth = this.#map.tileHeight = SQUARE;
-    this.#map.visibilitor = new RectangularVisibilityArea(VIEW, VIEW);
-    this.#map.addTileRenderer(this.#tiles);
+    this.#window = new SquareWindow(this.#squares, {tileSize: SQUARE, view: VIEW});
   }
 
   /** Lays the squares out around the eye; before the update of the budget. */
   follow({x, z}: Readonly<Vector3>): void {
-    this.#map.centerX = x;
-    this.#map.centerY = z;
-    this.#map.update();
+    this.#window.follow(x, z);
   }
 
   dispose(): void {
     this.#squares.dispose();
-    this.#tiles.dispose();
-    this.#map.dispose();
+    this.#window.dispose();
     this.field.dispose();
   }
 }

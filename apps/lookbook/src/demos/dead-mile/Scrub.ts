@@ -7,16 +7,14 @@ import {
   FieldSquares,
   Flip,
   InstancePosition,
-  Map2D,
-  Map2DTileRenderer,
   type PlantingBudget,
   QuadBase,
   QuadSize,
-  RectangularVisibilityArea,
   Scatter,
   ShadowPass,
   SpriteField,
   TextureColor,
+  SquareWindow,
 } from '@spearwolf/twopoint5d';
 import {cameraPosition, mix, normalize, positionWorld, smoothstep, uv, vec4} from 'three/tsl';
 import {atlasFrame} from '../utils/atlasFrame';
@@ -49,9 +47,8 @@ const PLANTS: Readonly<Record<string, readonly [height: number, share: number]>>
  */
 export class Scrub {
   readonly field;
-  readonly #map = new Map2D();
+  readonly #window: SquareWindow;
   readonly #squares;
-  readonly #tiles;
 
   constructor(look: Look, {atlas, texture}: Picture, budget: PlantingBudget, seed: number) {
     const Dusk = defineFeature({
@@ -105,22 +102,16 @@ export class Scrub {
         },
       },
     );
-    this.#tiles = new Map2DTileRenderer(this.#squares);
-    this.#map.tileWidth = this.#map.tileHeight = SQUARE;
-    this.#map.visibilitor = new RectangularVisibilityArea(VIEW, VIEW);
-    this.#map.addTileRenderer(this.#tiles);
+    this.#window = new SquareWindow(this.#squares, {tileSize: SQUARE, view: VIEW});
   }
 
   follow(x: number, z: number): void {
-    this.#map.centerX = x;
-    this.#map.centerY = z;
-    this.#map.update();
+    this.#window.follow(x, z);
   }
 
   dispose(): void {
     this.#squares.dispose();
-    this.#tiles.dispose();
-    this.#map.dispose();
+    this.#window.dispose();
     this.field.removeFromParent();
     this.field.dispose();
   }

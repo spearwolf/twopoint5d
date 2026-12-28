@@ -10,16 +10,14 @@ import {
   gridBase,
   type GroundTracks,
   InstancePosition,
-  Map2D,
-  Map2DTileRenderer,
   PlantingBudget,
   QuadSize,
-  RectangularVisibilityArea,
   SpriteField,
   type TextureAtlas,
   TextureColor,
   Tint,
   type Wind,
+  SquareWindow,
 } from '@spearwolf/twopoint5d';
 import {
   cameraPosition,
@@ -59,9 +57,8 @@ export class Reeds {
   /** the metres before the eye the middle of the picture is kept clear of reeds, so that they frame what they would hide */
   readonly clear = uniform(3);
   readonly #budget = new PlantingBudget(3);
-  readonly #map = new Map2D();
+  readonly #window: SquareWindow;
   readonly #squares;
-  readonly #tiles;
 
   constructor(
     tracks: GroundTracks,
@@ -129,10 +126,7 @@ export class Reeds {
         sprite.setColorValues(tone, tone, tone, 1);
       },
     });
-    this.#tiles = new Map2DTileRenderer(this.#squares);
-    this.#map.tileWidth = this.#map.tileHeight = REED_SQUARE;
-    this.#map.visibilitor = new RectangularVisibilityArea(VIEW, VIEW);
-    this.#map.addTileRenderer(this.#tiles);
+    this.#window = new SquareWindow(this.#squares, {tileSize: REED_SQUARE, view: VIEW});
   }
 
   /** Whether every square around the bike is planted. */
@@ -141,17 +135,14 @@ export class Reeds {
   }
 
   update(seconds: number, x: number, z: number): void {
-    this.#map.centerX = x;
-    this.#map.centerY = z;
-    this.#map.update();
+    this.#window.follow(x, z);
     this.#budget.update(seconds);
     this.field.update();
   }
 
   dispose(): void {
     this.#squares.dispose();
-    this.#tiles.dispose();
-    this.#map.dispose();
+    this.#window.dispose();
     this.field.removeFromParent();
     this.field.dispose();
   }

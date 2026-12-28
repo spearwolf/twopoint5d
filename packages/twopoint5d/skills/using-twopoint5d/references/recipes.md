@@ -108,12 +108,14 @@ a function or a node. The whole page below has all of them together; start from 
    - The function runs again on every return, so draw from the square's `random()`, never from `Math.random()`. Draw first, then ask what the player changed: a draw left out moves all that follow.
    - Objects go into `group`, in coordinates of the world; everything else gets its way back through `onFree()`.
    - A second `ObjectSquares` over the same grid takes a `seed` of its own. A wire or a fence that ends in the next square asks `randomOf(col, row + 1)` for that square's numbers.
+   - What renders goes with the square, geometry built for it with `onFree(() => geometry.dispose())`. A thing the player takes away leaves by itself: `crate.removeFromParent(); crate.traverse((part) => part.dispose())`, or the renderer keeps what it built for it.
+   - A wall at an angle is a box turned by its yaw, a floor in a meadow a layer of the `Terrain` that `growth` of the grass reads: both are in the guide.
    - No light in a `group`: each one that comes or goes has three.js build every lit material anew, a hitch of up to nearly a second. A fixed number of lights moves to the nearest lamps, or `renderer.lighting` is a `DynamicLighting` of three.js.
    - Warm a model up with `renderer.compileAsync(model, camera, scene)` before the first square: the first draw costs more than the clone.
    - Guide: [colliders that push back, a neon city, triggers and sounds, power lines](https://twopoint5d.dev/docs/open-world/#things-in-an-endless-world-objectsquares).
 
    ```ts check
-   import {AABB2, Map2D, Map2DSpatialHashGrid, Map2DTileRenderer, ObjectSquares, type PlantingBudget, RectangularVisibilityArea} from '@spearwolf/twopoint5d';
+   import {AABB2, Map2DSpatialHashGrid, ObjectSquares, type PlantingBudget, SquareWindow} from '@spearwolf/twopoint5d';
    import type {Object3D, Scene} from 'three/webgpu';
 
    declare const scene: Scene;
@@ -144,15 +146,11 @@ a function or a node. The whole page below has all of them together; start from 
    );
    scene.add(wrecks.root);
 
-   const map = new Map2D(); // need not be in the scene
-   map.tileWidth = map.tileHeight = 80;
-   map.visibilitor = new RectangularVisibilityArea(800, 800);
-   map.addTileRenderer(new Map2DTileRenderer(wrecks));
+   // the squares that stand: 80 units a side, 400 units on every side of the player
+   const squares = new SquareWindow(wrecks, {tileSize: 80, view: 800});
 
    export function frame(player: {x: number; z: number}, deltaTime: number) {
-     map.centerX = player.x;
-     map.centerY = player.z;
-     map.update();
+     squares.follow(player.x, player.z);
      budget.update(deltaTime);
    }
    ```
@@ -255,23 +253,28 @@ The whole page, all eight steps in one scene. Cones, boxes and a capsule stand i
 lines of the blocks you do not have.
 
 ```ts check
+import {on} from '@spearwolf/eventize';
 import {
-  bakeImpostor, bendByWind, FieldSquares, GrassField, GroundShadowMap, GroundTracks, ImpostorField, type IMapTileFactory, lightOf,
-  Map2D, Map2DTileRenderer, ObjectSquares, PlantingBudget, RectangularVisibilityArea, Scatter, Terrain, TerrainMesh, Water, Wind,
+  bakeImpostor, bendByWind, CameraProjection, Display, FieldSquares, GrassField, GroundShadowMap, GroundTracks, ImpostorField, lightOf,
+  ObjectSquares, OnStageUpdateFrame, PlantingBudget, Scatter, SquareWindow, Stage2D, StageRenderer, Terrain, TerrainMesh, Water, Wind,
 } from '@spearwolf/twopoint5d';
 import {color, mix, positionWorld, smoothstep, vec3} from 'three/tsl';
 import {
   BoxGeometry, CapsuleGeometry, Color, ConeGeometry, DirectionalLight, Fog, HemisphereLight, Mesh, MeshBasicNodeMaterial,
-  MeshStandardMaterial, type Node, PerspectiveCamera, Scene, Timer, Vector3, WebGPURenderer,
+  MeshStandardMaterial, type Node, PerspectiveCamera, Scene, Vector3,
 } from 'three/webgpu';
 
-const renderer = new WebGPURenderer({canvas: document.querySelector('canvas')!, antialias: true});
-renderer.setSize(innerWidth, innerHeight);
-await renderer.init();
 const scene = new Scene();
 scene.background = new Color('#b8c8d0');
 scene.fog = new Fog('#b8c8d0', 150, 1400);
-const camera = new PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 2000);
+const camera = new PerspectiveCamera(55, 16 / 9, 0.1, 2000);
+
+// the canvas, its size and its frames; the stage looks through the camera of the page
+const display = new Display(document.querySelector('canvas')!, {antialias: true});
+const stage = new Stage2D(new CameraProjection(camera, {fit: 'cover'}), scene);
+new StageRenderer(display).add(stage);
+await display.start();
+const renderer = display.renderer!;
 
 // ── what the blocks share: one land, one sun, one wind, one budget ──
 const heightAt = (x: number, z: number) => 14 * Math.sin(x / 90) * Math.cos(z / 70) + 3 * Math.sin(x / 31 + z / 23);
@@ -362,13 +365,8 @@ const blocks = new ObjectSquares(
 );
 scene.add(trees, blocks.root);
 
-const maps = [new FieldSquares(trees, {scatter: woods}, {budget}), blocks].map((factory: IMapTileFactory<object>) => {
-  const map = new Map2D(); // says which squares there are; it draws nothing and is in no scene
-  map.tileWidth = map.tileHeight = 80; // the chunkSize of the field
-  map.visibilitor = new RectangularVisibilityArea(900, 900);
-  map.addTileRenderer(new Map2DTileRenderer(factory));
-  return map;
-});
+// the squares of both that stand: 450 units on every side of the walker, as large as the chunkSize of the field
+const squares = new SquareWindow([new FieldSquares(trees, {scatter: woods}, {budget}), blocks], {tileSize: 80, view: 900});
 
 const walker = new Mesh(new CapsuleGeometry(0.4, 1).translate(0, 0.9, 0), new MeshStandardMaterial({color: '#c8502e'}));
 walker.position.set(-200, 0, 95);
@@ -385,11 +383,7 @@ function frame(seconds: number) {
   wind.update(seconds);
   // 2. what is wanted around the walker
   terrain.follow(at.x, at.z);
-  for (const map of maps) {
-    map.centerX = at.x;
-    map.centerY = at.z;
-    map.update();
-  }
+  squares.follow(at.x, at.z);
   // 3. the work on it
   budget.update(seconds);
   // 4. the land it made
@@ -414,7 +408,6 @@ function frame(seconds: number) {
   // 10. what is laid out for this camera
   ground.update(camera);
   grass.update(camera);
-  renderer.render(scene, camera);
 }
 
 // behind the loading screen: the land and all that stands on it, before anybody moves
@@ -425,12 +418,8 @@ do {
 } while (!terrain.settled || !budget.settled);
 budget.ms = 3;
 
-const timer = new Timer();
-timer.connect(document);
-renderer.setAnimationLoop(() => {
-  timer.update();
-  frame(Math.min(timer.getDelta(), 0.1));
-});
+// in every frame, right before the stage is drawn
+on(stage, OnStageUpdateFrame, ({deltaTime}) => frame(Math.min(deltaTime, 0.1)));
 ```
 
 ## Parallax scroller

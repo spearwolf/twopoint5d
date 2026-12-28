@@ -20,4 +20,5 @@ export {
 } from './ImpostorField.js';
 export {type ObjectSquare, ObjectSquares, type ObjectSquaresOptions} from './ObjectSquares.js';
 export {type BudgetWork, PlantingBudget} from './PlantingBudget.js';
+export {SquareWindow, type SquareWindowOptions} from './SquareWindow.js';
 export {SpriteField, type SpriteFieldHandle, type SpriteFieldOptions, type SpriteFieldPlace} from './SpriteField.js';

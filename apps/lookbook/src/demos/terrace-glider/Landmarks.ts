@@ -1,12 +1,4 @@
-import {
-  type GroundShadowMap,
-  Map2D,
-  Map2DTileRenderer,
-  ObjectSquares,
-  type ObjectSquare,
-  type PlantingBudget,
-  RectangularVisibilityArea,
-} from '@spearwolf/twopoint5d';
+import {type GroundShadowMap, ObjectSquares, type ObjectSquare, type PlantingBudget, SquareWindow} from '@spearwolf/twopoint5d';
 import {vec4, positionWorld, vec3} from 'three/tsl';
 import {CatmullRomCurve3, type Material, Mesh, MeshBasicNodeMaterial, type Object3D, TubeGeometry, Vector3} from 'three/webgpu';
 import type {Daylight, N} from './daylight';
@@ -48,8 +40,7 @@ interface Cabin {
  */
 export class Landmarks {
   readonly squares: ObjectSquares;
-  readonly #map = new Map2D();
-  readonly #tiles: Map2DTileRenderer;
+  readonly #window: SquareWindow;
   readonly #models: Record<Thing, Mesh>;
   readonly #materials: Material[] = [];
   readonly posts = new Set<Post>();
@@ -85,10 +76,7 @@ export class Landmarks {
 
     const make = {terraces: this.#farmland, city: this.#town, badland: this.#ruins}[name];
     this.squares = new ObjectSquares(make, {budget, seed: 5});
-    this.#tiles = new Map2DTileRenderer(this.squares);
-    this.#map.tileWidth = this.#map.tileHeight = SQUARE;
-    this.#map.visibilitor = new RectangularVisibilityArea(VIEW, VIEW);
-    this.#map.addTileRenderer(this.#tiles);
+    this.#window = new SquareWindow(this.squares, {tileSize: SQUARE, view: VIEW});
   }
 
   #stand(
@@ -233,9 +221,7 @@ export class Landmarks {
   };
 
   follow(x: number, z: number): void {
-    this.#map.centerX = x;
-    this.#map.centerY = z;
-    this.#map.update();
+    this.#window.follow(x, z);
   }
 
   update(seconds: number, time: number): void {
@@ -250,8 +236,7 @@ export class Landmarks {
 
   dispose(): void {
     this.squares.dispose();
-    this.#tiles.dispose();
-    this.#map.dispose();
+    this.#window.dispose();
     for (const material of this.#materials) material.dispose();
   }
 }

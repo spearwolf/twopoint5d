@@ -9,15 +9,13 @@ import {
   FieldSquares,
   gridBase,
   InstancePosition,
-  Map2D,
-  Map2DTileRenderer,
   MeshOrder,
   type PlantingBudget,
   QuadSize,
-  RectangularVisibilityArea,
   SpriteField,
   type TextureAtlas,
   TextureColor,
+  SquareWindow,
 } from '@spearwolf/twopoint5d';
 import {distance, cameraPosition, float, positionWorld, smoothstep, vec3, vec4} from 'three/tsl';
 import type {Texture, Vector3} from 'three/webgpu';
@@ -46,9 +44,8 @@ const FLOWER_VIEW = 460;
  */
 export class Meadow {
   readonly field;
-  readonly #map = new Map2D();
+  readonly #window: SquareWindow;
   readonly #squares;
-  readonly #tiles;
 
   constructor(air: Atmosphere, tracks: Tracks, atlas: TextureAtlas, texture: Texture, budget: PlantingBudget) {
     const Rim = defineFeature({
@@ -118,10 +115,7 @@ export class Meadow {
         plant.setSize((height * frame.coords.width) / frame.coords.height, height);
       },
     });
-    this.#tiles = new Map2DTileRenderer(this.#squares);
-    this.#map.tileWidth = this.#map.tileHeight = FLOWER_SQUARE;
-    this.#map.visibilitor = new RectangularVisibilityArea(FLOWER_VIEW, FLOWER_VIEW);
-    this.#map.addTileRenderer(this.#tiles);
+    this.#window = new SquareWindow(this.#squares, {tileSize: FLOWER_SQUARE, view: FLOWER_VIEW});
     // the height at which a flower bends in full
     field.setUniform('windHeight', 1.15);
     this.field = field;
@@ -129,15 +123,12 @@ export class Meadow {
 
   /** Lays the squares of the flowers out around the rider; before the update of the budget. */
   follow({x, z}: Readonly<Vector3>): void {
-    this.#map.centerX = x;
-    this.#map.centerY = z;
-    this.#map.update();
+    this.#window.follow(x, z);
   }
 
   dispose(): void {
     this.#squares.dispose();
-    this.#tiles.dispose();
-    this.#map.dispose();
+    this.#window.dispose();
     this.field.dispose();
   }
 }

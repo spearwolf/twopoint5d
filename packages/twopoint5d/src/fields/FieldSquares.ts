@@ -153,7 +153,7 @@ function placesSourceOf(places: unknown, where: string): PlacesSource {
 }
 
 /**
- * The factory of a `Map2D` that makes a field endless: it plants the squares the map hands in into a
+ * The factory of a `SquareWindow`, or of any `Map2D`, that makes a field endless: it plants the squares the map hands in into a
  * `SpriteField` or an `ImpostorField` and frees the objects of the squares the map takes back. A
  * square handed in is planted later, by the {@link budget}, nearest first and in steps, within the
  * milliseconds of a frame; `createTile()` only takes note of it, and never answers `noTileCapacity`.
@@ -323,7 +323,7 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
   updateTile(_tile: object, _tileCoords: IMap2DTileCoords): void {}
 
   /**
-   * Frees the objects planted for the square, `onFree` called before each, at once also while they
+   * Frees the objects planted for the square, `onFree` called with each of them before the first is freed, at once also while they
    * dissolve out for a replant; a square not planted yet is never planted. An object the page freed
    * already is passed over. Does nothing for an object that is no square of this factory.
    *
@@ -469,7 +469,7 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
   removeFromNode(_node: Object3D): void {}
 
   /**
-   * Frees every object the factory planted, `onFree` called before each, drops the squares not
+   * Frees every object the factory planted, `onFree` called with each of a square before the first of it is freed, drops the squares not
    * planted yet and the dissolves running, and leaves the budget. The field and the budget stay the
    * caller's. A second call does nothing; `replant()` throws afterwards.
    *

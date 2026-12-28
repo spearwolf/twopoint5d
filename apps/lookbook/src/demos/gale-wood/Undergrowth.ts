@@ -7,16 +7,14 @@ import {
   Dissolve,
   Emissive,
   FieldSquares,
+  type IMapTileFactory,
   type GroundShadowMap,
   gridBase,
   groundShade,
   InstancePosition,
   LightPatches,
-  Map2D,
-  Map2DTileRenderer,
   type PlantingBudget,
   QuadSize,
-  RectangularVisibilityArea,
   type Scatter,
   type ScatterPlace,
   SpriteField,
@@ -28,6 +26,7 @@ import {
   TextureColor,
   type WindValues,
   wave,
+  SquareWindow,
 } from '@spearwolf/twopoint5d';
 import {vec3, vec4} from 'three/tsl';
 import type {Camera, Node, Scene, Texture, Vector3} from 'three/webgpu';
@@ -120,11 +119,10 @@ function plantKinds(shadows: GroundShadowMap) {
 
 type PlantApi = SpriteKindApiOf<ReturnType<typeof plantKinds>['plant']>;
 
-/** One kind of plant: its field, the squares that plant it and the tile renderer the map lays them out with. */
+/** One kind of plant: its field and the squares that plant it. */
 interface Layer {
   readonly field: Pick<SpriteField<object>, 'setUniform' | 'update' | 'dispose'>;
-  readonly squares: Pick<FieldSquares<SpriteField<object>>, 'replant' | 'dispose'>;
-  readonly tiles: Map2DTileRenderer;
+  readonly squares: IMapTileFactory<object> & Pick<FieldSquares<SpriteField<object>>, 'replant' | 'dispose'>;
 }
 
 export interface UndergrowthOptions {
@@ -144,14 +142,14 @@ export interface UndergrowthOptions {
 
 /**
  * What grows under the trees: tufts of grass, strange flowers and lanterns that glow in the shade, one
- * `SpriteField` each, planted endlessly around the camera through one `Map2D` of three `FieldSquares`
+ * `SpriteField` each, planted endlessly around the camera through one `SquareWindow` of three `FieldSquares`
  * under the page's budget, each from a `Scatter` of its own that follows the trees'. They grow in by
  * dissolving, are bent by the same wind along the same direction as the trees, so one gust front runs
  * through trees and grass alike, lie in the shadows of the trees and under their patches of light, and are
  * replanted with the trees.
  */
 export class Undergrowth {
-  readonly #map = new Map2D();
+  readonly #window: SquareWindow;
   readonly #layers: Record<Kind, Layer>;
   readonly #counts = {grass: 0, flowers: 0, lanterns: 0};
   readonly #windDirection: readonly [number, number];
@@ -166,8 +164,6 @@ export class Undergrowth {
     );
     const kinds = plantKinds(shadows);
     const scatters = undergrowthScatters(trees);
-    this.#map.tileWidth = this.#map.tileHeight = UNDERGROWTH_SQUARE;
-    this.#map.visibilitor = new RectangularVisibilityArea(UNDERGROWTH_AREA, UNDERGROWTH_AREA);
 
     const layer = <Api extends PlantApi>(
       kind: Kind,
@@ -206,15 +202,17 @@ export class Undergrowth {
           onFree: () => this.#counts[kind]--,
         },
       );
-      const tiles = new Map2DTileRenderer(squares);
-      this.#map.addTileRenderer(tiles);
-      return {field, squares, tiles};
+      return {field, squares};
     };
     this.#layers = {
       grass: layer('grass', kinds.plant),
       flowers: layer('flowers', kinds.plant),
       lanterns: layer('lanterns', kinds.lantern, (lantern) => lantern.setEmission(...LANTERN_GLOW)),
     };
+    this.#window = new SquareWindow(
+      Object.values(this.#layers).map(({squares}) => squares),
+      {tileSize: UNDERGROWTH_SQUARE, view: UNDERGROWTH_AREA},
+    );
   }
 
   /** how many plants of each kind grow now */
@@ -224,9 +222,7 @@ export class Undergrowth {
 
   /** Lays the squares of the plants out around `camera`; before the budget's update. */
   follow(camera: Camera): void {
-    this.#map.centerX = camera.position.x;
-    this.#map.centerY = camera.position.z;
-    this.#map.update();
+    this.#window.follow(camera.position.x, camera.position.z);
   }
 
   /**
@@ -260,15 +256,14 @@ export class Undergrowth {
   }
 
   /**
-   * Releases what the undergrowth built: the squares before their tile renderers, the map and the fields,
+   * Releases what the undergrowth built: the squares, their window and the fields after them,
    * so that no square pending or dissolving reaches a disposed field. The atlas and its texture stay the
    * caller's.
    */
   dispose(): void {
     const layers = Object.values(this.#layers);
     for (const {squares} of layers) squares.dispose();
-    for (const {tiles} of layers) tiles.dispose();
-    this.#map.dispose();
+    this.#window.dispose();
     for (const {field} of layers) field.dispose();
   }
 }

@@ -16,6 +16,7 @@ refuses and what it costs.
 | a ground with hills and no end, one height for the shader and for your code | `Terrain`, `TerrainMesh` | [A ground with hills](#a-ground-with-hills-terrain-and-terrainmesh) |
 | trees, rocks, bushes, lanterns by the hundred of a kind, square by square around the camera | `Scatter`, `FieldSquares` with an `ImpostorField` or a `SpriteField` | [Endless fields](sprites.md#endless-fields-fieldsquares), [natural scattering](sprites.md#natural-scattering-scatter), [your own models](sprites.md#fields-of-your-own-models-impostorfield), [your own pictures](sprites.md#fields-standing-sprites-in-chunks-spritefield) |
 | houses, city blocks, wrecks, colliders, triggers and sounds in ones and twos, gone again behind you | `ObjectSquares` | [Things in an endless world](#things-in-an-endless-world-objectsquares) |
+| the squares of all these around whoever moves | `SquareWindow` | [The squares around whoever moves](#the-squares-around-whoever-moves-squarewindow) |
 | a lake, a sea, a harbour, a wet or a flooded street that mirrors its lights | `Water` | [Water](#water-water) |
 | the shadows of all that on the ground, on hills and on roofs, under a high or a low sun | `GroundShadowMap` | [Shadows that follow the slope](#shadows-that-follow-the-slope) |
 | gusts that bend grass, trees and washing, and push dust, a cape or a glider | `Wind`, `bendByWind()` | [Gusts that run over the land](#gusts-that-run-over-the-land-wind) |
@@ -62,7 +63,7 @@ you do not have.
 | | call | why there |
 | --- | --- | --- |
 | 1 | your own moves: x and z of whoever moves; `wind.strength`, `wind.update(seconds)` | everything below asks where the player is and how it blows |
-| 2 | `terrain.follow(x, z)`; `centerX`, `centerY` and `update()` of each `Map2D` | they say which land, plants and things are wanted |
+| 2 | `terrain.follow(x, z)`; `follow(x, z)` of each `SquareWindow` | they say which land, plants and things are wanted |
 | 3 | `budget.update(seconds)` | works on them, for its milliseconds |
 | 4 | `terrain.update(renderer)` | hands the new land to the shader and to `terrain.height()` |
 | 5 | heights by `terrain.height()`, then the camera | both stand on the land as it is drawn |
@@ -82,23 +83,28 @@ end. Cones, boxes and a capsule stand in for your models; exchange `heightAt`, t
 another world:
 
 ```ts check
+import {on} from '@spearwolf/eventize';
 import {
-  bakeImpostor, bendByWind, FieldSquares, GrassField, GroundShadowMap, GroundTracks, ImpostorField, type IMapTileFactory, lightOf,
-  Map2D, Map2DTileRenderer, ObjectSquares, PlantingBudget, RectangularVisibilityArea, Scatter, Terrain, TerrainMesh, Water, Wind,
+  bakeImpostor, bendByWind, CameraProjection, Display, FieldSquares, GrassField, GroundShadowMap, GroundTracks, ImpostorField, lightOf,
+  ObjectSquares, OnStageUpdateFrame, PlantingBudget, Scatter, SquareWindow, Stage2D, StageRenderer, Terrain, TerrainMesh, Water, Wind,
 } from '@spearwolf/twopoint5d';
 import {color, mix, positionWorld, smoothstep, vec3} from 'three/tsl';
 import {
   BoxGeometry, CapsuleGeometry, Color, ConeGeometry, DirectionalLight, Fog, HemisphereLight, Mesh, MeshBasicNodeMaterial,
-  MeshStandardMaterial, type Node, PerspectiveCamera, Scene, Timer, Vector3, WebGPURenderer,
+  MeshStandardMaterial, type Node, PerspectiveCamera, Scene, Vector3,
 } from 'three/webgpu';
 
-const renderer = new WebGPURenderer({canvas: document.querySelector('canvas')!, antialias: true});
-renderer.setSize(innerWidth, innerHeight);
-await renderer.init();
 const scene = new Scene();
 scene.background = new Color('#b8c8d0');
 scene.fog = new Fog('#b8c8d0', 150, 1400);
-const camera = new PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 2000);
+const camera = new PerspectiveCamera(55, 16 / 9, 0.1, 2000);
+
+// the canvas, its size and its frames; the stage looks through the camera of the page
+const display = new Display(document.querySelector('canvas')!, {antialias: true});
+const stage = new Stage2D(new CameraProjection(camera, {fit: 'cover'}), scene);
+new StageRenderer(display).add(stage);
+await display.start();
+const renderer = display.renderer!;
 
 // ── what the blocks share: one land, one sun, one wind, one budget ──
 const heightAt = (x: number, z: number) => 14 * Math.sin(x / 90) * Math.cos(z / 70) + 3 * Math.sin(x / 31 + z / 23);
@@ -189,13 +195,8 @@ const blocks = new ObjectSquares(
 );
 scene.add(trees, blocks.root);
 
-const maps = [new FieldSquares(trees, {scatter: woods}, {budget}), blocks].map((factory: IMapTileFactory<object>) => {
-  const map = new Map2D(); // says which squares there are; it draws nothing and is in no scene
-  map.tileWidth = map.tileHeight = 80; // the chunkSize of the field
-  map.visibilitor = new RectangularVisibilityArea(900, 900);
-  map.addTileRenderer(new Map2DTileRenderer(factory));
-  return map;
-});
+// the squares of both that stand: 450 units on every side of the walker, as large as the chunkSize of the field
+const squares = new SquareWindow([new FieldSquares(trees, {scatter: woods}, {budget}), blocks], {tileSize: 80, view: 900});
 
 const walker = new Mesh(new CapsuleGeometry(0.4, 1).translate(0, 0.9, 0), new MeshStandardMaterial({color: '#c8502e'}));
 walker.position.set(-200, 0, 95);
@@ -212,11 +213,7 @@ function frame(seconds: number) {
   wind.update(seconds);
   // 2. what is wanted around the walker
   terrain.follow(at.x, at.z);
-  for (const map of maps) {
-    map.centerX = at.x;
-    map.centerY = at.z;
-    map.update();
-  }
+  squares.follow(at.x, at.z);
   // 3. the work on it
   budget.update(seconds);
   // 4. the land it made
@@ -241,7 +238,6 @@ function frame(seconds: number) {
   // 10. what is laid out for this camera
   ground.update(camera);
   grass.update(camera);
-  renderer.render(scene, camera);
 }
 
 // behind the loading screen: the land and all that stands on it, before anybody moves
@@ -252,17 +248,58 @@ do {
 } while (!terrain.settled || !budget.settled);
 budget.ms = 3;
 
-const timer = new Timer();
-timer.connect(document);
-renderer.setAnimationLoop(() => {
-  timer.update();
-  frame(Math.min(timer.getDelta(), 0.1));
-});
+// in every frame, right before the stage is drawn
+on(stage, OnStageUpdateFrame, ({deltaTime}) => frame(Math.min(deltaTime, 0.1)));
 ```
+
+- **`Display` and the blocks.** The blocks ask for a renderer after its `init()` and for a camera, and `display.renderer` is
+  one. The `Display` keeps the canvas at the size of its element and stops while the tab is hidden; the stage draws your
+  scene through your camera. A sign, a crate or grass that glows takes one line more,
+  `stage.postProcess = createEmissiveBloom()` ([stages](stages.md#glow-only-where-it-says-so)). A page with a
+  `WebGPURenderer` and a loop of its own calls `frame()` and then `renderer.render(scene, camera)`.
+- **The numbers of the camera** are those of `camera`, not of the stage: hand it to every `update()`.
 
 On a desktop with a GeForce RTX 4070 Ti at 1920 × 1080 the land stands after about a second, and a frame then takes
 2.6 ms under WebGPU and 3.5 under WebGL 2, processor and GPU together, at 5.7 million triangles, most of them grass. For a
 graphics unit inside a CPU begin with `grass.quality = 0.25` and a `Water` with `mirror: false`.
+
+## The squares around whoever moves: `SquareWindow`
+
+An endless world is cut into squares, and only those around the player stand. `FieldSquares` plants the trees of a square,
+`ObjectSquares` sets down its houses; a `SquareWindow` tells them which squares there are. Hand it the factories, the side
+of a square and how far they reach, and call `follow()` once a frame:
+
+```ts check
+import {type FieldSquares, type ImpostorField, type ObjectSquares, type PlantingBudget, SquareWindow} from '@spearwolf/twopoint5d';
+
+declare const forest: FieldSquares<ImpostorField>; // over a field with a chunkSize of 80
+declare const houses: ObjectSquares;
+declare const enemies: ObjectSquares; // they cost time in every frame, so they come close by
+declare const budget: PlantingBudget;
+
+const land = new SquareWindow([forest, houses], {tileSize: 80, view: 900}); // 450 units on every side
+const danger = new SquareWindow(enemies, {tileSize: 80, view: 240});
+
+export function frame(player: {x: number; z: number}, seconds: number) {
+  land.follow(player.x, player.z); // takes back what fell behind, hands in what lies ahead
+  danger.follow(player.x, player.z);
+  budget.update(seconds); // plants it and sets it down, nearest first
+}
+
+export function leave() {
+  land.dispose(); // every square goes back; the factories stay yours
+  danger.dispose();
+}
+```
+
+- **One window for all that share a grid and a reach**, another for each that does not. Plants want the `chunkSize` of
+  their field as `tileSize`.
+- **Keep the rim out of sight**: a `view` a square or two larger than what the camera sees, or one that ends in the haze.
+- **`land.map`** is the `Map2D` behind it. `land.map.clearTiles()` has every square made again with the next `follow()`. A
+  window that should follow what a camera sees on the ground instead of a square around a point is a
+  [`Map2D` with a `CameraBasedVisibility`](map2d.md) of your own.
+- **It refuses** what is no factory with a `TypeError`, a `tileSize` or a `view` that is not above 0 and a place that is not
+  finite with a `RangeError`. A `view` of more than 10 000 squares throws in `follow()`.
 
 ## A ground with hills: `Terrain` and `TerrainMesh`
 
@@ -538,8 +575,10 @@ does not fit. Here the steps give way to the slope they were cut from, as high a
 rises or sinks where one level runs into the next:
 
 ```ts check
-import {Terrain} from '@spearwolf/twopoint5d';
+import {Terrain, TerrainMesh} from '@spearwolf/twopoint5d';
+import type {NodeMaterial} from 'three/webgpu';
 
+declare const material: NodeMaterial;
 declare const slope: (x: number, z: number) => number;
 declare const noise: (x: number, z: number) => number; // 0 to 1, a cell a unit
 
@@ -566,7 +605,16 @@ export const terrain = new Terrain({
     {tileSize: 160, view: 2240, texels: 32}, // and with one of 5
   ],
 });
+// every sample out to the rim of the level with the steps: 280 units are 450 of its cells, and the last two fifths sink
+export const ground = new TerrainMesh(terrain, material, {fineWithin: 750});
 ```
+
+- **`spacing` is the distance of the samples, not of those that are drawn.** Beyond `fineWithin`, 160 cells by default, a
+  `TerrainMesh` draws every fourth: at 0.625 units a cell the steps above would be drawn every 2.5 units from a hundred
+  units on, and have their teeth back. So `fineWithin` covers the half of the `view` of every level that keeps its steps,
+  with the two fifths on top over which samples sink. Here that draws 650 000 triangles in place of 200 000; on a
+  GeForce RTX 4070 Ti the ground still took less than 3 ms at 1280 × 720. On a small GPU soften the steps from a smaller
+  `spacing` on instead.
 
 - **Give it a default.** Only a level says its `spacing`. `terrain.height()` at a place no level holds, a `Scatter` and a
   `GroundShadowMap` ask with x and z alone, and are to hear of the land in full.
@@ -715,7 +763,9 @@ Measured with the two levels and the layer above, on noise of eleven octaves, on
   three levels with one layer are 9, with two layers 12. The other blocks add to it: a `GroundShadowMap` three,
   `causticsNode()` of a `Water` two, a `GroundTracks`, a `Wind` and the turf of a `GrassField` one each. A material that
   reads them all, or paintings of its own, is soon at the limit, so pack what hangs on the place into the four values of
-  one layer. Over the limit the ground is not drawn, and the console says so.
+  one layer. **One too many, and the mesh is missing**, with no error thrown: on WebGPU the ground is simply not
+  there, and the console says `The number of sampled textures (17) in the Fragment stage exceeds the maximum per-stage limit
+  (16)`, followed by `Render pipeline creation failed`. If a material worked until you added a layer, look there first.
 - **Accuracy**: `height()` and `heightNode()` agree to 2 cm for heights up to ±2000 where the finest level holds
   the place.
 
@@ -751,13 +801,11 @@ import {
   AABB2,
   type Display,
   type IMap2DRenderableArea,
-  Map2D,
   Map2DSpatialHashGrid,
-  Map2DTileRenderer,
   type ObjectSquare,
   ObjectSquares,
   PlantingBudget,
-  RectangularVisibilityArea,
+  SquareWindow,
 } from '@spearwolf/twopoint5d';
 import type {Object3D, PerspectiveCamera, Scene} from 'three/webgpu';
 
@@ -828,10 +876,8 @@ const things = new ObjectSquares(
 );
 scene.add(things.root);
 
-const map = new Map2D(); // says which squares there are; it draws nothing and need not be in the scene
-map.tileWidth = map.tileHeight = 80; // the side of a square, in units of the world
-map.visibilitor = new RectangularVisibilityArea(800, 800); // out to 400 units on every side
-map.addTileRenderer(new Map2DTileRenderer(things));
+// which squares there are: 80 units a side, out to 400 units on every side of the player
+const squares = new SquareWindow(things, {tileSize: 80, view: 800});
 
 // ── 3. the game: pushed out of what blocks the way, and a crate that breaks ──
 
@@ -862,6 +908,7 @@ export function breakCrates(): void {
     if (Math.hypot(player.x - thing.x, player.z - thing.z) > thing.radius + 2) continue; // out of arm's reach
     broken.add(thing.id); // the square comes back without it
     thing.model.removeFromParent(); // and it is gone now
+    thing.model.traverse((part) => part.dispose()); // the renderer lets go of it; its square no longer can
     colliders.remove(thing);
   }
 }
@@ -869,9 +916,7 @@ export function breakCrates(): void {
 display.onRenderFrame(({renderer, deltaTime}) => {
   // … the player moves
   pushOut(0.5);
-  map.centerX = player.x;
-  map.centerY = player.z;
-  map.update(); // hands in the squares ahead, takes back those behind
+  squares.follow(player.x, player.z); // hands in the squares ahead, takes back those behind
   budget.update(deltaTime); // sets things down, nearest square first
   renderer.render(scene, camera);
 });
@@ -904,6 +949,62 @@ display.onRenderFrame(({renderer, deltaTime}) => {
   a square or two larger than what the camera sees, or end it in the haze, and nobody sees one come or go.
 
 ![The squares around the player: those within the rectangle are made nearest first and those behind are undone; things under root stay where they are put, while the node of the tile renderer travels with the center of the map](images/open-world/object-squares.svg)
+
+### Walls one cannot walk through
+
+A circle is enough for a wreck; a house has walls, and they stand at an angle. The same grid finds them by the box around
+them, and the way out is worked out in the wall's own axes, where it is a plain rectangle:
+
+```ts check
+import {AABB2, type IMap2DRenderableArea, Map2DSpatialHashGrid} from '@spearwolf/twopoint5d';
+
+/** A wall as a box on the ground: its middle, half its sides, and the `rotation.y` of its mesh. */
+interface Wall extends IMap2DRenderableArea {
+  x: number;
+  z: number;
+  halfX: number;
+  halfZ: number;
+  yaw: number;
+}
+
+export const walls = new Map2DSpatialHashGrid<Wall>(16, 16);
+
+/** In the function of an `ObjectSquares`: `onFree(addWall(x, z, 4, 0.2, yaw))`. */
+export function addWall(x: number, z: number, halfX: number, halfZ: number, yaw: number): () => void {
+  const reach = Math.hypot(halfX, halfZ); // whichever way it is turned
+  const wall: Wall = {x, z, halfX, halfZ, yaw, aabb: new AABB2(x - reach, z - reach, 2 * reach, 2 * reach)};
+  walls.add(wall);
+  return () => walls.remove(wall);
+}
+
+const around = new AABB2();
+const near: Wall[] = [];
+
+/** Pushes whoever stands at `who`, `radius` wide, out of every wall, the shortest way. */
+export function pushOutOfWalls(who: {x: number; z: number}, radius: number): void {
+  for (const wall of walls.findWithin(around.set(who.x - radius, who.z - radius, 2 * radius, 2 * radius), near)) {
+    const [cos, sin] = [Math.cos(wall.yaw), Math.sin(wall.yaw)];
+    const [dx, dz] = [who.x - wall.x, who.z - wall.z];
+    let [x, z] = [dx * cos - dz * sin, dx * sin + dz * cos]; // as the wall sees it
+    // the nearest place of the wall
+    const [px, pz] = [Math.max(-wall.halfX, Math.min(wall.halfX, x)), Math.max(-wall.halfZ, Math.min(wall.halfZ, z))];
+    const away = Math.hypot(x - px, z - pz);
+    if (away >= radius) continue;
+    if (away > 0) {
+      [x, z] = [px + ((x - px) / away) * radius, pz + ((z - pz) / away) * radius];
+    } else if (wall.halfX - Math.abs(x) < wall.halfZ - Math.abs(z)) {
+      x = Math.sign(x || 1) * (wall.halfX + radius); // inside already: out through the nearer side
+    } else {
+      z = Math.sign(z || 1) * (wall.halfZ + radius);
+    }
+    who.x = wall.x + x * cos + z * sin;
+    who.z = wall.z - x * sin + z * cos;
+  }
+}
+```
+
+Call it after every move. One who moves farther in a frame than a wall is thick is through before anybody asks: move in
+steps no longer than that. A door is a gap between two walls.
 
 ### The blocks of a neon city, and their lamps
 
@@ -939,7 +1040,7 @@ const city = new ObjectSquares(
   },
   {budget},
 );
-scene.add(city.root); // and a Map2D over it, as in the first recipe
+scene.add(city.root); // and a SquareWindow over it, as in the first recipe
 
 // eight lights from the first frame to the last: they move to the nearest lamps, and none comes or goes
 const lights = Array.from({length: 8}, () => new PointLight('#ff3ea5', 0, 40));
@@ -1038,10 +1139,10 @@ const encounters = new ObjectSquares(
   },
   {budget, seed: 8}, // not the seed of the houses
 );
-scene.add(encounters.root); // under a Map2D of its own: gangs within 200 units, houses out to 800
+scene.add(encounters.root); // under a SquareWindow of its own: gangs within 200 units, houses out to 800
 ```
 
-A second `ObjectSquares` under a map of its own, with a smaller rectangle and the same budget, keeps what
+A second `ObjectSquares` under a window of its own, with a smaller `view` and the same budget, keeps what
 costs time every frame close to the player while the houses reach to the horizon. Give it a `seed` of its
 own: two with the same seed over the same grid draw the same numbers, and the gang stands on the wreck. An
 enemy that left its
@@ -1097,7 +1198,7 @@ const line = new ObjectSquares(
   },
   {budget, seed: 3},
 );
-scene.add(line.root); // and a Map2D over it, as in the first recipe
+scene.add(line.root); // and a SquareWindow over it, as in the first recipe
 ```
 
 Each square hangs the wire to the pole after it, so every wire is there once. A fence, a pipeline, a row of
@@ -1142,7 +1243,8 @@ colliders, the dead under a map and a seed of their own, power lines from square
 
 ### The options of object squares
 
-`new ObjectSquares(make, {budget, seed})` is a factory for a `Map2DTileRenderer`:
+`new ObjectSquares(make, {budget, seed})` is a factory for a [`SquareWindow`](#the-squares-around-whoever-moves-squarewindow),
+or for the `Map2DTileRenderer` of a `Map2D` of your own:
 
 | option | what it is | default | when to touch it |
 | --- | --- | --- | --- |
@@ -1156,7 +1258,7 @@ The square handed to `make`; its members may be taken apart, as the recipes do:
 | --- | --- |
 | `col`, `row` | the place of the square in the grid of the map |
 | `x`, `z` | where it starts, its smaller edges: `col · tileWidth` and `row · tileHeight` |
-| `width`, `depth` | its extent on X and on Z, the `tileWidth` and `tileHeight` of the map |
+| `width`, `depth` | its extent on X and on Z, the `tileSize` of the window, or `tileWidth` and `tileHeight` of the map |
 | `group` | an empty `Group` at the origin of `root`, for the objects of the square |
 | `random()` | the next random number of the square, from 0 up to but not including 1: the same ones in the same order each time the square is made |
 | `onFree(undo)` | keeps `undo` for the moment the square goes; called once, the last one registered first |
@@ -1174,14 +1276,13 @@ The members of `ObjectSquares`:
 
 What belongs to the map:
 
-- **The size of a square** is `tileWidth` × `tileHeight`; the two may differ. Large enough that a frame
+- **The size of a square** is the `tileSize` of the window; in a `Map2D` of your own `tileWidth` and `tileHeight` may differ. Large enough that a frame
   sets down a handful of things at once and not a hundred, small enough that the rectangle holds tens of
   squares and not thousands: 50 to 200 units for a walk or a drive.
 - **`xOffset` and `yOffset` stay 0.** They do not show in the tiles of a map, so a square cannot know them.
-- **Every square made again** — it is night now, and your function reads that: `map.clearTiles()`, and the next
-  `map.update()` takes every square back and hands them all in again. The numbers of `random()` stay the same.
-  Another seed is another `ObjectSquares`: `map.removeTileRenderer()` for the old one, dispose both, and add
-  the new one with a renderer of its own.
+- **Every square made again** — it is night now, and your function reads that: `squares.map.clearTiles()`, and the
+  next `follow()` takes every square back and hands them all in again. The numbers of `random()` stay the same.
+  Another seed is another `ObjectSquares` in another window: dispose the old two.
 
 ### What object squares refuse, and when something throws
 
@@ -1197,8 +1298,8 @@ What belongs to the map:
   `onFree()` alike. The error comes out of `budget.update()` once the frame's other work is done, the
   other squares go on in the next frame, and the square stays empty until the map hands it in anew.
 - **An `onFree()` function that throws keeps none of the others from running.** The error comes out of the
-  `map.update()` that took the square back, or of `dispose()`; several come as an `AggregateError`. Thrown in
-  `map.update()` it has a price: the map takes the update for a broken one, so the next takes every square
+  `follow()` that took the square back, or of `dispose()`; several come as an `AggregateError`. Thrown in
+  `follow()` it has a price: the map takes the update for a broken one, so the next takes every square
   back and has all of them made again.
 
 ### What object squares cost, and who disposes what
@@ -1210,7 +1311,7 @@ colliders:
 | --- | --- |
 | a square made | 0.14 ms, nearly all of it `clone()`: about 20 squares fit into the 3 ms of a frame |
 | a frame in which no square comes or goes | under 0.001 ms, and nothing allocated |
-| every square of 121 taken back and 121 new ones noted, in one `map.update()` | 0.6 ms |
+| every square of 121 taken back and 121 new ones noted, in one `follow()` | 0.6 ms |
 | the search for the nearest square, per square made, among 3 700 held | 0.02 ms |
 
 **A new clone costs most when it is first drawn**, not when it is made: for a mesh three.js has not seen, it sets up its
@@ -1251,7 +1352,10 @@ const spare: Object3D[] = [];
 export function wreckFor({group, onFree}: ObjectSquare): Object3D {
   const model = spare.pop() ?? wreck.clone();
   group.add(model);
-  onFree(() => spare.push(model));
+  onFree(() => {
+    group.remove(model); // out of the group, so that what the renderer built for it is kept as well
+    spare.push(model);
+  });
   return model; // the caller writes its whole placement: it still has the last one
 }
 ```
@@ -1264,18 +1368,25 @@ calls.
 
 `ObjectSquares` owns `root` and the groups. It disposes no geometry, no material and no texture, since the
 clones of a model share them: the first square left behind would take them from all the others. What was
-built for one square alone goes through its `onFree()`. The budget, the map and its renderer stay yours:
+built for one square alone goes through its `onFree()`.
+
+**A long drive holds no more than a short one.** three.js keeps the uniform buffers of a mesh it once drew until the mesh
+or its material says it is gone. Leaving the scene is not enough, and neither is a disposed geometry: a world of clones
+would grow by some hundred buffers a minute, which `renderer.info.memory.uniformBuffers` shows. `ObjectSquares` says it for
+every object that is still in the group as its square goes. For one that you take out of the scene yourself, a crate the
+player has opened, you say it: `crate.traverse((part) => part.dispose())` — `dispose()` of a mesh leaves its geometry and
+its material alone.
+
+The budget and the window stay yours:
 
 ```ts check
-import type {Map2D, Map2DTileRenderer, ObjectSquares} from '@spearwolf/twopoint5d';
+import type {ObjectSquares, SquareWindow} from '@spearwolf/twopoint5d';
 
-declare const map: Map2D;
-declare const renderer: Map2DTileRenderer;
+declare const squares: SquareWindow;
 declare const things: ObjectSquares;
 
 things.dispose(); // undoes every square; afterwards every call does nothing
-renderer.dispose();
-map.dispose();
+squares.dispose();
 // then the models the clones were made of: their geometries, materials and textures
 ```
 
@@ -2173,6 +2284,9 @@ export function plantWood(wind: Wind, pine: {sheet: ImpostorSheet; parts: Object
 }
 ```
 
+What must not bend, a rock or a crate among the trees of the same field, takes a bend of nothing:
+`field.addSpecies('rock', rock).setUniform('windBend', 0, 0)`.
+
 - **Shadows bend along.** A [`GroundShadowMap`](sprites.md#shadows-on-the-ground-groundshadowmap) with
   this field added draws its near map in every frame in which the wind has moved on, and its farther maps
   at rest; the shadow and reflection passes of sprites draw the bend as well. The map knows `bendByWind()`; a mesh stage
@@ -2832,6 +2946,69 @@ renderer.setAnimationLoop(() => {
   `GroundTracks` alone, and never leaves the high grass.
 - **Tracks** lay the blades down and push them aside. The field takes them as they are; it needs no
   `bendByTracks()`.
+
+### A house in the meadow
+
+A floor laid into a meadow has the grass growing through it. Where the houses stand follows from the numbers of their
+squares, so the land can work it out as well: a layer of the `Terrain` says where something is built, and `growth` reads it:
+
+```ts check
+import {GrassField, ObjectSquares, type PlantingBudget, Terrain} from '@spearwolf/twopoint5d';
+import {color, positionWorld} from 'three/tsl';
+import {type Mesh, MeshBasicNodeMaterial} from 'three/webgpu';
+
+declare const budget: PlantingBudget;
+declare const house: Mesh; // 8 by 6 units, its middle at the origin
+declare const heightAt: (x: number, z: number) => number;
+
+const SIDE = 80;
+const squareOf = (at: number) => Math.floor(at / SIDE);
+/** The house of a square, out of the first numbers the square draws. */
+const houseOf = (col: number, row: number, random: () => number) => ({
+  x: (col + 0.2 + 0.6 * random()) * SIDE,
+  z: (row + 0.2 + 0.6 * random()) * SIDE,
+  yaw: Math.PI * random(),
+});
+
+export const houses = new ObjectSquares(
+  ({col, row, group, random}) => {
+    const {x, z, yaw} = houseOf(col, row, random);
+    const model = house.clone();
+    model.position.set(x, heightAt(x, z), z);
+    model.rotation.y = yaw;
+    group.add(model);
+  },
+  {budget, seed: 4},
+);
+
+let last = {col: Number.NaN, row: Number.NaN, x: 0, z: 0, yaw: 0}; // the terrain asks for one square many times over
+const terrain = new Terrain({
+  heightAt,
+  budget,
+  layers: {
+    built: {
+      texels: 128, // on tiles of 80 units a value every 0.6, which draws the edge of a floor
+      fill(x, z, _height, out) {
+        const [col, row] = [squareOf(x), squareOf(z)];
+        if (col !== last.col || row !== last.row) last = {col, row, ...houseOf(col, row, houses.randomOf(col, row))};
+        const [dx, dz, cos, sin] = [x - last.x, z - last.z, Math.cos(last.yaw), Math.sin(last.yaw)];
+        out[0] = Math.abs(dx * cos - dz * sin) < 4 && Math.abs(dx * sin + dz * cos) < 3 ? 1 : 0;
+      },
+    },
+  },
+});
+
+export const grass = new GrassField({
+  ground: terrain,
+  growth: (xz) => terrain.layerNode('built', xz).r.smoothstep(0.5, 0.1), // none on a floor, all of it beside
+});
+export const soil = new MeshBasicNodeMaterial();
+soil.colorNode = grass.turfNode(positionWorld, color('#6a5a40')); // trodden earth where no grass grows
+```
+
+It holds as far as the grass is seen. A house that reaches into the next square is asked for in that one too. A `press` of
+the `GroundTracks` is not made for this: it is round, leaves stubble standing and ends with the map of the tracks. The layer
+has room for three more values: a road, a yard, how dry it is.
 
 ### Withered, ripe, glowing: grass for other worlds
 

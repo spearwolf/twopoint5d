@@ -6,10 +6,8 @@ import {
   type ImpostorShade,
   type ImpostorSheet,
   impostorLight,
-  Map2D,
-  Map2DTileRenderer,
   type PlantingBudget,
-  RectangularVisibilityArea,
+  SquareWindow,
 } from '@spearwolf/twopoint5d';
 import {positionWorld} from 'three/tsl';
 import {type Material, Mesh, type Object3D, type PerspectiveCamera, type WebGPURenderer} from 'three/webgpu';
@@ -51,8 +49,7 @@ export class Growth {
   readonly field: ImpostorField;
   readonly shadows: GroundShadowMap;
   readonly #squares: FieldSquares<ImpostorField>;
-  readonly #tiles: Map2DTileRenderer;
-  readonly #map = new Map2D();
+  readonly #window: SquareWindow;
   readonly #materials: Material[] = [];
 
   constructor(
@@ -81,16 +78,11 @@ export class Growth {
     this.shadows.add(this.field);
 
     this.#squares = new FieldSquares(this.field, planting, {budget});
-    this.#tiles = new Map2DTileRenderer(this.#squares);
-    this.#map.tileWidth = this.#map.tileHeight = SQUARE;
-    this.#map.visibilitor = new RectangularVisibilityArea(VIEW, VIEW);
-    this.#map.addTileRenderer(this.#tiles);
+    this.#window = new SquareWindow(this.#squares, {tileSize: SQUARE, view: VIEW});
   }
 
   follow(x: number, z: number): void {
-    this.#map.centerX = x;
-    this.#map.centerY = z;
-    this.#map.update();
+    this.#window.follow(x, z);
   }
 
   /** How deep a place lies in the shadow of what stands around it, 0 to 1. */
@@ -103,8 +95,7 @@ export class Growth {
 
   dispose(): void {
     this.#squares.dispose();
-    this.#tiles.dispose();
-    this.#map.dispose();
+    this.#window.dispose();
     this.shadows.dispose();
     this.field.removeFromParent();
     this.field.dispose();

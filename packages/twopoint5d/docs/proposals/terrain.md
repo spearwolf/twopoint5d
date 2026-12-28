@@ -31,6 +31,8 @@ Where the build left the first draft:
 - **Heights end at ±32 768** (§5), beyond which the two half floats of a height lose whole units.
 - **A tile that comes grows** (§2.3): the corners of the mask rise over a second, so the land around them stands
   after half of it, in the shader and in `height()`, which read the same bytes. A tile that goes, goes at once.
+- **`spacing` is told by the samples of a level, not by what is drawn of them.** Beyond `fineWithin` every fourth is drawn, so
+  a function that keeps its steps up to a sample every unit needs a `fineWithin` over the whole window of that level (§3).
 - **The two grids of a level morph** (§2.5): from 0.6 of `fineWithin` on, the vertices a far tile leaves out sink onto
   the triangles of the others, by their distance to the eye handed to `TerrainMesh#update()` — a uniform, since the
   camera of a shadow pass is the sun. Only the vertices in that ring read the four samples it takes. On ridged land

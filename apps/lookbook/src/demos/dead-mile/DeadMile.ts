@@ -199,6 +199,7 @@ export class DeadMile {
     if (this.#rehearsal.frames-- > 0 || !this.budget.settled) return false;
     this.#rehearsal.parade.traverse((part) => {
       if (part instanceof SkinnedMesh) part.skeleton.dispose();
+      part.dispose();
     });
     this.#rehearsal.parade.removeFromParent();
     return true;
@@ -219,7 +220,7 @@ export class DeadMile {
     this.#meet();
     this.#listen();
 
-    // the squares: the maps say which, the budget has them made
+    // the squares: the windows say which, the budget has them made
     const before = performance.now();
     world.follow(drive.x, drive.z);
     this.#scrub.follow(drive.x, drive.z);

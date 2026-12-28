@@ -1,13 +1,11 @@
 import {
   AABB2,
   type IMap2DRenderableArea,
-  Map2D,
   Map2DSpatialHashGrid,
-  Map2DTileRenderer,
   type ObjectSquare,
   ObjectSquares,
   type PlantingBudget,
-  RectangularVisibilityArea,
+  SquareWindow,
 } from '@spearwolf/twopoint5d';
 import {Mesh, type MeshBasicNodeMaterial, type Object3D} from 'three/webgpu';
 import {type Block, reachOf} from './crash';
@@ -47,8 +45,8 @@ export interface WastelandOptions {
 }
 
 /**
- * The world, square by square: two `ObjectSquares`, one for the things and a closer one for the dead, each the factory
- * of a `Map2D` around the car. What a square sets down it says once, and beside each line stands the way back.
+ * The world, square by square: two `ObjectSquares`, one for the things and a closer one for the dead, each in a
+ * `SquareWindow` around the car. What a square sets down it says once, and beside each line stands the way back.
  */
 export class Wasteland {
   /** what blocks the way, what can be taken */
@@ -62,7 +60,7 @@ export class Wasteland {
 
   readonly #options: WastelandOptions;
   readonly #wire: MeshBasicNodeMaterial = wireMaterial();
-  readonly #maps: {map: Map2D; tiles: Map2DTileRenderer}[];
+  readonly #windows: readonly SquareWindow[];
 
   constructor(options: WastelandOptions) {
     this.#options = options;
@@ -73,17 +71,16 @@ export class Wasteland {
     this.things = new ObjectSquares((square) => this.#setDown(square), {budget, seed});
     this.dead = new ObjectSquares((square) => this.#raise(square), {budget, seed: seed + 1});
 
-    // 2. two maps that say which squares there are. They draw nothing and are in no scene
-    this.#maps = [mapOf(this.things, VIEW), mapOf(this.dead, DEAD_VIEW)];
+    // 2. two windows that say which squares there are
+    this.#windows = [
+      new SquareWindow(this.things, {tileSize: SQUARE, view: VIEW}),
+      new SquareWindow(this.dead, {tileSize: SQUARE, view: DEAD_VIEW}),
+    ];
   }
 
   /** The squares around the car, once a frame; the `update()` of the budget makes them. */
   follow(x: number, z: number): void {
-    for (const {map} of this.#maps) {
-      map.centerX = x;
-      map.centerY = z;
-      map.update();
-    }
+    for (const window of this.#windows) window.follow(x, z);
   }
 
   /** What stands in a square. Called once for each, nearest first, and again when the car comes back. */
@@ -163,6 +160,7 @@ export class Wasteland {
   /** Takes a thing out of the world that stands now; whoever calls it writes its `id` down, so that it stays away. */
   remove({thing, model}: Solid): void {
     model.removeFromParent();
+    model.traverse((part) => part.dispose()); // out of its group, so the square no longer has the renderer let go of it
     const near = this.solids.findWithin(new AABB2(thing.x - 1, thing.z - 1, 2, 2), []);
     for (const solid of near) if (solid.thing === thing) this.solids.remove(solid); // the square finds it gone, and that is fine
   }
@@ -170,21 +168,9 @@ export class Wasteland {
   dispose(): void {
     this.things.dispose(); // runs every onFree(): nothing is left in the grid, among the lamps or in the horde
     this.dead.dispose();
-    for (const {map, tiles} of this.#maps) {
-      tiles.dispose();
-      map.dispose();
-    }
+    for (const window of this.#windows) window.dispose();
     this.#wire.dispose();
   }
-}
-
-function mapOf(squares: ObjectSquares, view: number): {map: Map2D; tiles: Map2DTileRenderer} {
-  const map = new Map2D();
-  const tiles = new Map2DTileRenderer(squares);
-  map.tileWidth = map.tileHeight = SQUARE;
-  map.visibilitor = new RectangularVisibilityArea(view, view);
-  map.addTileRenderer(tiles);
-  return {map, tiles};
 }
 
 /** A clone of `model` where the thing stands. It never moves again, so its matrix is worked out once. */

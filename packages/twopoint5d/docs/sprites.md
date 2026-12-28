@@ -4695,7 +4695,7 @@ squares are planted within a few milliseconds of every frame, nearest first.
 ### An endless forest around the camera
 
 Oaks and firs out to about 700 units around the camera, and a meadow of grass out to 200, each layer
-over a map of its own, both planted under one budget of 3 ms a frame:
+in a window of its own, both planted under one budget of 3 ms a frame:
 
 ```ts check
 import {
@@ -4703,12 +4703,10 @@ import {
   FieldSquares,
   ImpostorField,
   type ImpostorSheet,
-  Map2D,
-  Map2DTileRenderer,
   PlantingBudget,
-  RectangularVisibilityArea,
   type Scatter,
   type SpriteField,
+  SquareWindow,
 } from '@spearwolf/twopoint5d';
 import type {Object3D, PerspectiveCamera, Scene} from 'three/webgpu';
 
@@ -4730,33 +4728,27 @@ scene.add(forest, grass);
 
 const budget = new PlantingBudget(3); // 3 ms of every frame, shared by both layers
 
-// one cell of a map is one square of its field
-const treeMap = new Map2D();
-treeMap.tileWidth = treeMap.tileHeight = forest.chunkSize;
-treeMap.visibilitor = new RectangularVisibilityArea(1400, 1400); // trees out to about 700 units
-treeMap.addTileRenderer(new Map2DTileRenderer(new FieldSquares(forest, {scatter: trees}, {budget})));
-
-const meadow = new Map2D();
-meadow.tileWidth = meadow.tileHeight = grass.chunkSize;
-meadow.visibilitor = new RectangularVisibilityArea(400, 400); // grass out to about 200 units
-meadow.addTileRenderer(
-  new Map2DTileRenderer(new FieldSquares(grass, {scatter: undergrowth, species: ['grass', 'flower']}, {budget})),
+// a square of a window is a square of its field: trees out to about 700 units, grass out to about 200
+const woods = new SquareWindow(new FieldSquares(forest, {scatter: trees}, {budget}), {tileSize: forest.chunkSize, view: 1400});
+const meadow = new SquareWindow(
+  new FieldSquares(grass, {scatter: undergrowth, species: ['grass', 'flower']}, {budget}),
+  {tileSize: grass.chunkSize, view: 400},
 );
 
 display.onRenderFrame(({renderer, deltaTime}) => {
-  // the maps around the camera, in the local space of the fields
-  for (const map of [treeMap, meadow]) {
-    map.centerX = camera.position.x;
-    map.centerY = camera.position.z;
-    map.update();
-  }
-  budget.update(deltaTime); // plants what the maps handed in, within 3 ms
+  // the windows around the camera, in the local space of the fields
+  const {x, z} = camera.position;
+  woods.follow(x, z);
+  meadow.follow(x, z);
+  budget.update(deltaTime); // plants what the windows handed in, within 3 ms
   forest.update(camera, renderer);
   grass.update();
   renderer.render(scene, camera);
 });
 ```
 
+- **A `SquareWindow` is a `Map2D`** with a `RectangularVisibilityArea` and a `Map2DTileRenderer`, and `map` hands it out. What
+  follows holds for a map you build yourself as well, for a `CameraBasedVisibility`, say.
 - **The grid is the field's.** `tileWidth` and `tileHeight` of the map are the field's `chunkSize`, and
   `xOffset` and `yOffset` stay 0, so that a cell of the map is a square of the field. `createTile()`
   refuses a tile of another size; the offsets do not show in the tiles, and nothing checks them.
@@ -4776,8 +4768,9 @@ display.onRenderFrame(({renderer, deltaTime}) => {
   focus set to the camera every frame (see "Nearest first" below).
 - **A freed square is gone.** Once the map takes a square back, its objects are freed, and what you
   wrote to them with it: the square comes back as your function plants it. A handle of a freed square
-  says so, `handle.alive` is `false`, and `onFree(handle)` is called before each object is freed, so a
-  page that keeps handles lets go of them there.
+  says so, `handle.alive` is `false`, and `onFree(handle)` is called with every object of the square before the first is
+  freed, so a page that keeps handles lets go of them there. One it holds on to keeps the last values of its whole chunk in
+  memory, not only its own.
 - **Objects planted outside are left alone.** The field may hold objects you planted with `plant()`
   besides the map's; `FieldSquares` frees only what it planted, and an object goes with the square it
   was planted for, wherever you moved it since.
@@ -4945,7 +4938,7 @@ button.addEventListener('click', () => {
 | option | | default |
 | --- | --- | --- |
 | `field` | a `SpriteField` or an `ImpostorField`; it stays yours | — |
-| `places` | `(col, row) => places`: the places of the square from `col · chunkSize` to `(col + 1) · chunkSize` on X and from `row · chunkSize` to `(row + 1) · chunkSize` on Z, in the local space of the field; a place of an `ImpostorField` names its `species`. Or `{scatter, species?}`: the places of a `Scatter` worked in steps, `species` a list of names that keeps the places of those species, and `init` handed the `ScatterPlace` | — |
+| `places` | `(col, row) => places`: the places of the square from `col · chunkSize` to `(col + 1) · chunkSize` on X and from `row · chunkSize` to `(row + 1) · chunkSize` on Z, in the local space of the field; a place of an `ImpostorField` names its `species`. Or `{scatter, species?}`: the places of a `Scatter` worked in steps, `species` a list of names that keeps the places of those species, and `init` handed the `ScatterPlace`. The `yaw` and the `scale` of each place are those the objects of an `ImpostorField` stand with; a `SpriteField` has neither, so its `init` reads them | — |
 | `budget` | the `PlantingBudget` shared with other factories | one of its own of 3 ms |
 | `init` | `(handle, place) => void`, called with each object planted and its place, in the order of the places of its square | — |
 | `onFree` | `(handle) => void`, called with each object before it is freed, while its handle is alive | — |

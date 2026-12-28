@@ -7,10 +7,8 @@ import {
   type ImpostorShade,
   type ImpostorSheet,
   impostorLight,
-  Map2D,
-  Map2DTileRenderer,
   type PlantingBudget,
-  RectangularVisibilityArea,
+  SquareWindow,
 } from '@spearwolf/twopoint5d';
 import {
   dot,
@@ -96,9 +94,8 @@ export class Woods {
   readonly root = new Group();
   readonly #field: ImpostorField;
   readonly #shadows: GroundShadowMap;
-  readonly #map = new Map2D();
+  #window: SquareWindow | undefined;
   #squares: {dispose(): void} | undefined;
-  #tiles: Map2DTileRenderer | undefined;
   readonly #sheets: ImpostorSheet[] = [];
   readonly #materials: Material[] = [];
 
@@ -173,7 +170,7 @@ export class Woods {
     species.setUniform('windBend', height * GIVE[tree] * 0.1, height * GIVE[tree]);
   }
 
-  /** Hands the field to a `Map2D`, whose squares it plants and frees as the rider moves on. */
+  /** Plants the squares around the rider and frees those she leaves behind. */
   #layOut(budget: PlantingBudget, obstacles: Obstacles): void {
     const standing = new WeakMap<object, Circle>();
     const squares = new FieldSquares(this.#field, treesOf, {
@@ -187,10 +184,7 @@ export class Woods {
       },
     });
     this.#squares = squares;
-    this.#tiles = new Map2DTileRenderer(squares);
-    this.#map.tileWidth = this.#map.tileHeight = TREE_SQUARE;
-    this.#map.visibilitor = new RectangularVisibilityArea(TREE_VIEW, TREE_VIEW);
-    this.#map.addTileRenderer(this.#tiles);
+    this.#window = new SquareWindow(squares, {tileSize: TREE_SQUARE, view: TREE_VIEW});
   }
 
   #lit(air: Atmosphere, source: MeshStandardMaterial): Material {
@@ -210,9 +204,7 @@ export class Woods {
 
   /** Lays the squares of the trees out around the rider; before the update of the budget. */
   follow({x, z}: Readonly<Vector3>): void {
-    this.#map.centerX = x;
-    this.#map.centerY = z;
-    this.#map.update();
+    this.#window?.follow(x, z);
   }
 
   /** How deep a point on the ground lies in the shadow of the trees, 0 to 1. */
@@ -226,8 +218,7 @@ export class Woods {
 
   dispose(): void {
     this.#squares?.dispose();
-    this.#tiles?.dispose();
-    this.#map.dispose();
+    this.#window?.dispose();
     this.#shadows.dispose();
     this.#field.dispose();
     for (const sheet of this.#sheets) sheet.dispose();

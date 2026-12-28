@@ -39,6 +39,16 @@ Where the build differs from the draft, and what it settled:
   anew: 80 to 850 ms for the frame, against 4 to 5 ms for a light that moves. The guide shows a fixed set of
   lights that travel to the nearest lamps, and names the `DynamicLighting` of three.js as the other way.
 
+- **The renderer lets go of what stood in a square.** three.js 0.188 keeps the render object of a mesh, with its uniform
+  buffers, until the material or the mesh fires `dispose`; removed from the scene and with a disposed geometry it stays. A
+  drive to and fro over the same land grew by some 2 000 buffers a lap in `dead-mile`. So the event is sent to every object
+  still in the group once the `onFree()` functions have run: the event alone, since `dispose()` of an `InstancedMesh` would
+  release what the page may use again. A clone kept for the next square is taken out of the group in `onFree()` and keeps
+  its buffers. `open-world-memory.test.js` walks to and fro over every block and holds the counts.
+- **`SquareWindow`** takes the scaffold every page wrote around it and around `FieldSquares`: a `Map2D`, a square
+  `RectangularVisibilityArea`, a `Map2DTileRenderer` for each factory. It is named by the words of a level of a `Terrain`,
+  `tileSize`, `view` and `follow(x, z)`, owns the map and not the factories, and hands the map out.
+
 ## 1. Goal
 
 `FieldSquares` plants an endless field: hundreds of sprites or impostors of one kind to a square. What else
@@ -105,15 +115,10 @@ const finds = new ObjectSquares(
 );
 scene.add(finds.root);
 
-const map = new Map2D();
-map.tileWidth = map.tileHeight = 160;
-map.visibilitor = new RectangularVisibilityArea(1100, 1100);
-map.addTileRenderer(new Map2DTileRenderer(finds));
+const squares = new SquareWindow(finds, {tileSize: 160, view: 1100});
 
 // once per frame
-map.centerX = rider.x;
-map.centerY = rider.z;
-map.update();
+squares.follow(rider.x, rider.z);
 budget.update(delta);
 ```
 

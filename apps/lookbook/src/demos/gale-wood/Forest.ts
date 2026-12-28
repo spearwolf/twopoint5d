@@ -7,13 +7,11 @@ import {
   impostorLight,
   LightPatches,
   lightPatchesAt,
-  Map2D,
-  Map2DTileRenderer,
   type PlantingBudget,
-  RectangularVisibilityArea,
   type Scatter,
   type WindValues,
   wave,
+  SquareWindow,
 } from '@spearwolf/twopoint5d';
 import {
   cameraWorldMatrix,
@@ -151,7 +149,7 @@ export interface ForestOptions {
 /**
  * The forest of the wood: the trees as an `ImpostorField` — each species an impostor far off and its
  * model near the camera, the same sway and dissolve on both — planted endlessly around the camera
- * through a `Map2D` of `FieldSquares` under the page's `PlantingBudget`, growing in by dissolving;
+ * through a `SquareWindow` of `FieldSquares` under the page's `PlantingBudget`, growing in by dissolving;
  * and the forest floor, the sky and the haze. Everything is lit by `woodShade` and swayed by one wind.
  */
 export class Forest {
@@ -167,8 +165,7 @@ export class Forest {
   readonly #scene: Scene;
   readonly #group = new Group();
   readonly #squares: FieldSquares<TreeField>;
-  readonly #tiles: Map2DTileRenderer;
-  readonly #map = new Map2D();
+  readonly #window: SquareWindow;
   readonly #sky: Mesh;
   /** the forest floor, under the camera wherever it goes: its texture, shadows and patches read the world position */
   readonly #floor: Mesh;
@@ -222,10 +219,7 @@ export class Forest {
       {scatter: this.#scatter},
       {budget, growIn: GROW_IN, init: () => this.#count++, onFree: () => this.#count--},
     );
-    this.#tiles = new Map2DTileRenderer(this.#squares);
-    this.#map.tileWidth = this.#map.tileHeight = TREE_SQUARE;
-    this.#map.visibilitor = new RectangularVisibilityArea(TREE_AREA, TREE_AREA);
-    this.#map.addTileRenderer(this.#tiles);
+    this.#window = new SquareWindow(this.#squares, {tileSize: TREE_SQUARE, view: TREE_AREA});
 
     // --- the world: ground, sky, haze ---------------------------------------------------------------
     ground.colorSpace = SRGBColorSpace;
@@ -290,9 +284,7 @@ export class Forest {
 
   /** Lays the squares of the trees out around `camera` and moves the floor and the sky with it; before the budget's update. */
   follow(camera: Camera): void {
-    this.#map.centerX = camera.position.x;
-    this.#map.centerY = camera.position.z;
-    this.#map.update();
+    this.#window.follow(camera.position.x, camera.position.z);
     this.#floor.position.set(camera.position.x, 0, camera.position.z);
     this.#sky.position.copy(camera.position);
   }
@@ -367,15 +359,14 @@ export class Forest {
   }
 
   /**
-   * Releases what the forest built: the squares before their tile renderer, the map, the shadows and the
+   * Releases what the forest built: the squares before their window, the shadows and the
    * field, so that no square pending or dissolving reaches a disposed field and the shadows let go of the
    * field before it goes; the lit materials after the field that draws them. The sheets, the glb and the
    * textures stay the caller's.
    */
   dispose(): void {
     this.#squares.dispose();
-    this.#tiles.dispose();
-    this.#map.dispose();
+    this.#window.dispose();
     this.shadows.dispose();
     this.field.dispose();
     this.#group.removeFromParent();
