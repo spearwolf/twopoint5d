@@ -128,7 +128,7 @@ const plane = new Plane(new Vector3(0, 1, 0));
  * scene.add(water);
  *
  * // in every frame, before the draw
- * water.update(camera, seconds);
+ * water.update(camera, deltaTime);
  * boat.position.y = water.height(boat.position.x, boat.position.z);
  * ```
  *
@@ -161,13 +161,16 @@ export class Water extends Object3D {
   readonly #unmirrored = new Set<Object3D>();
   /** What the mirror hides while it is drawn. */
   readonly #hidden: Object3D[] = [];
-  /** Those who stirred the water since the last update: x, z and strength. */
+  /** Those who stir the water: x, z and strength. */
   readonly #stirs: Vector3[] = [];
+  /** How many have since the last update, and how many are drawn after it. */
   #stirred = 0;
+  #stirring = 0;
   readonly #eye = new Vector3();
   #windX = 1;
   #windZ = 0;
   #windStrength = 0.5;
+  /** The seconds handed to update() so far. */
   #seconds = 0;
   #swell = 1;
   #ripples = 1;
@@ -350,8 +353,8 @@ export class Water extends Object3D {
 
   /**
    * Sends rings out from a place in the world, and foam with a strong one: a wader, a keel, a drop, a splash whose strength
-   * the page lets fade. It holds for the next {@link update} alone, so call it before that in every frame. Of more than
-   * `stirrers` places those nearest to the camera are drawn.
+   * the page lets fade. It holds for the next {@link update} alone and for the other views of that moment, so call it before
+   * that in every frame. Of more than `stirrers` places those nearest to the camera are drawn.
    *
    * @param strength 0 nothing to 1 a wild splash
    * @throws a `RangeError` for a number that is not finite and a strength below 0
@@ -367,11 +370,14 @@ export class Water extends Object3D {
   }
 
   /**
-   * Moves the water on: the waves to the time `seconds`, the sheet along with the camera. It also tells whether any of it
-   * is in sight, and draws none otherwise. Call it once per frame, after the camera has moved and before the draw; for a
-   * second view of the scene, once more with its camera before that is drawn. Once disposed it does nothing.
+   * Moves the water on: the waves, the ripples and the foam by `seconds`, the sheet along with the camera. It also tells
+   * whether any of it is in sight, and draws none otherwise. Call it once per frame, after the camera has moved and before
+   * the draw; for a second view of the scene, once more with its camera and 0 seconds before that is drawn. Once disposed
+   * it does nothing.
    *
-   * @throws a `TypeError` for a camera that is no `PerspectiveCamera`; a `RangeError` for seconds that are not finite
+   * @param seconds the time since the last frame
+   * @throws a `TypeError` for a camera that is no `PerspectiveCamera`; a `RangeError` for seconds that are not finite or
+   *   below 0
    */
   update(camera: PerspectiveCamera, seconds: number): void {
     if ((camera as {isPerspectiveCamera?: unknown} | null | undefined)?.isPerspectiveCamera !== true) {
@@ -379,19 +385,20 @@ export class Water extends Object3D {
         `Water#update(): the camera must be a three.js PerspectiveCamera, got ${describeThreeValue(camera, 'isObject3D')}`,
       );
     }
-    assertFinite(seconds, 'Water#update()', 'seconds');
+    assertFiniteAtLeast(seconds, 'Water#update()', 'seconds', 0);
     if (this.#disposed) return;
     const u = this.#uniforms;
-    setWaves(this.#waves, this.#windX, this.#windZ, seconds, this.#gain, this.#metre);
-    const passed = (seconds - this.#seconds) * 2 * this.#windStrength;
+    this.#seconds += seconds;
+    setWaves(this.#waves, this.#windX, this.#windZ, this.#seconds, this.#gain, this.#metre);
+    const passed = seconds * 2 * this.#windStrength;
     u.drift.value.x += this.#windX * passed;
     u.drift.value.y += this.#windZ * passed;
-    u.seconds.value = this.#seconds = seconds;
+    u.seconds.value = this.#seconds;
 
     camera.updateWorldMatrix(true, false);
     this.#eye.setFromMatrixPosition(camera.matrixWorld);
     this.#layDown();
-    this.#takeStirs();
+    this.#takeStirs(seconds);
     this.#sheet.layers.mask = this.layers.mask;
     this.#sheet.visible = this.#isInSight(camera);
   }
@@ -510,12 +517,15 @@ export class Water extends Object3D {
   }
 
   /** Hands the shader the places stirred since the last update, those nearest to the eye where there are too many. */
-  #takeStirs(): void {
+  #takeStirs(seconds: number): void {
     const drawn = this.#uniforms.stirs?.array as Vector3[] | undefined;
     if (drawn === undefined) return;
     const {x, z} = this.#eye;
     const stirs = this.#stirs;
-    let count = this.#stirred;
+    // another view of the same moment shows the rings of the first
+    if (seconds > 0 || this.#stirred > 0) this.#stirring = this.#stirred;
+    this.#stirred = 0;
+    let count = this.#stirring;
     // the farthest go until the rest fits
     for (; count > drawn.length; count--) {
       let farthest = 0;
@@ -532,7 +542,6 @@ export class Water extends Object3D {
     }
     for (let i = 0; i < count; i++) drawn[i]!.copy(stirs[i]!);
     this.#uniforms.stirred.value = count;
-    this.#stirred = 0;
   }
 
   #isInSight(camera: PerspectiveCamera): boolean {

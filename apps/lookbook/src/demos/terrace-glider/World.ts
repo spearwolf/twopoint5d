@@ -169,7 +169,7 @@ export class World implements GroundUnderfoot {
     this.#landmarks.update(seconds, time);
     this.#ground.look(camera);
     this.#growth.update(camera, renderer);
-    this.#water.update(camera, time);
+    this.#water.update(camera, seconds);
   }
 
   dispose(): void {

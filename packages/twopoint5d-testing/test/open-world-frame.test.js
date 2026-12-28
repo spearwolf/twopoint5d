@@ -190,7 +190,7 @@ describe('a frame of an open world', function () {
         camera.updateMatrixWorld();
       },
       water() {
-        lake.update(camera, time);
+        lake.update(camera, seconds);
         boat.position.y = lake.height(boat.position.x, boat.position.z);
       },
       tracks() {

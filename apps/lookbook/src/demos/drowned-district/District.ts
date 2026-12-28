@@ -95,6 +95,8 @@ export class District {
     this.#patrol = new Patrol(scene, models.airship, this.sweep, this.#light);
     this.#flotsam = new Flotsam(scene, {barrel: pictures.barrel, walls: art.walls}, this.sweep, this.#light);
     this.skiff = new Skiff(scene, {hull: models.skiff, pilot: models.pilot}, this.sweep, this.#light);
+    // where the first camera looks, before the water has moved for the first time
+    this.skiff.y = now.level;
     this.#weather = new Weather(scene, art.particles, calm);
     this.#spray = new Spray(scene, art.splash);
     this.#casters = [...this.#city.casters];
@@ -205,12 +207,10 @@ export class District {
     if (lift.carries && this.onLift) drive(course, wish, Number.POSITIVE_INFINITY, seconds, this.#held);
     else drive(course, wish, water.level, seconds);
     lift.update(water.level, seconds);
-    this.skiff.update(course, this.heightAt, seconds, now);
 
     const speed = Math.max(0, headway(course)) / TOP_SPEED;
     this.#churn(speed, seconds);
     this.#flotsam.shove(course.x, course.z, course.vx, course.vz);
-    this.#flotsam.update(sweep, (x, z) => water.height(x, z), seconds, now);
     for (const {x, z, vx, vz} of this.#flotsam.things) {
       if ((x - course.x) ** 2 + (z - course.z) ** 2 < 300) water.stir(x, z, 0.12 + Math.min(0.5, Math.hypot(vx, vz) * 0.15));
     }
@@ -232,12 +232,15 @@ export class District {
     water.setSun(this.#towardsLight);
     this.lift.water.setSun(this.#towardsLight);
     const share = this.lift.carries ? 0 : this.#calm ? 0.4 : 1;
-    this.#spray.update(this.course, sweep.around, this.heightAt, this.skiff.neon, share, camera.position, seconds);
     this.#sky.update(camera.position, sweep);
     this.#weather.update(sweep, camera, water, seconds);
     this.#sun.update(renderer, this.#casters);
-    water.update(camera, now);
-    this.lift.draw(camera, now);
+    water.update(camera, seconds);
+    this.lift.draw(camera, seconds);
+    // what floats asks for the water once it has moved on, or it would ride the waves of the last frame
+    this.skiff.update(this.course, this.heightAt, seconds, now);
+    this.#flotsam.update(sweep, (x, z) => water.height(x, z), seconds, now);
+    this.#spray.update(this.course, sweep.around, this.heightAt, this.skiff.neon, share, camera.position, seconds);
   }
 
   dispose(): void {

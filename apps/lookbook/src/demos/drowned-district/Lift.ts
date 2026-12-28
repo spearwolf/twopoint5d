@@ -113,8 +113,8 @@ export class Lift {
   }
 
   /** Before the draw, once the camera stands. */
-  draw(camera: PerspectiveCamera, now: number): void {
-    if (this.carries) this.water.update(camera, now);
+  draw(camera: PerspectiveCamera, seconds: number): void {
+    if (this.carries) this.water.update(camera, seconds);
   }
 
   dispose(): void {

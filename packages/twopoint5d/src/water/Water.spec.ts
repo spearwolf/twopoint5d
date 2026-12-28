@@ -67,8 +67,21 @@ describe('Water', () => {
       const water = makeWater({level: 41});
       water.update(lookOut(0, 45), 12.5);
       expect(water.height(8, -5)).toBeCloseTo(41 + wavesAt(8, -5, 12.5), 6);
-      water.update(lookOut(0, 45), 13);
+      water.update(lookOut(0, 45), 0.5);
       expect(water.height(8, -5)).toBeCloseTo(41 + wavesAt(8, -5, 13), 6);
+    });
+
+    test('takes the seconds of the frame, as the wind and the tracks do, and a second view of the moment takes none', () => {
+      const water = makeWater();
+      for (let i = 0; i < 300; i++) water.update(lookOut(), 1 / 60);
+      const height = water.height(3, 4);
+      expect(height).toBeCloseTo(wavesAt(3, 4, 5), 6);
+      const u = waterUniformsOf(water);
+      const [seconds, drift] = [u.seconds.value, u.drift.value.x];
+      expect([seconds, drift]).toEqual([expect.closeTo(5), expect.closeTo(5)]);
+      water.update(lookOut(1), 0);
+      expect(water.height(3, 4)).toBe(height);
+      expect([u.seconds.value, u.drift.value.x]).toEqual([seconds, drift]);
     });
 
     test('answers the level alone with a swell of 0, and far from the eye, where no wave is drawn', () => {
@@ -87,7 +100,7 @@ describe('Water', () => {
       const storm = water.height(5, 5);
       expect(storm).toBeCloseTo(wavesAt(5, 5, 2) * 1.75, 6);
       water.setLook({swell: 2});
-      water.update(lookOut(), 2);
+      water.update(lookOut(), 0);
       expect(water.height(5, 5)).toBeCloseTo(storm * 2, 6);
     });
   });
@@ -196,11 +209,14 @@ describe('Water', () => {
       return {count, places: (stirs!.array as Vector3[]).slice(0, count).map((at) => at.toArray())};
     };
 
-    test('is drawn after the next update and forgotten with the one after', () => {
+    test('is drawn after the next update, for every view of the moment, and forgotten with the one after', () => {
       const water = makeWater();
       water.stir(1, 2, 0.5);
       expect(drawn(water).count).toBe(0);
       water.update(lookOut(), 0);
+      expect(drawn(water).places).toEqual([[1, 2, 0.5]]);
+      // another view of the same moment
+      water.update(lookOut(5), 0);
       expect(drawn(water).places).toEqual([[1, 2, 0.5]]);
       water.update(lookOut(), 0.1);
       expect(drawn(water).count).toBe(0);
@@ -383,7 +399,14 @@ describe('Water', () => {
       expect(() => water.stir(Number.NaN, 0, 1)).toThrow('Water#stir(): x must be a finite number, got NaN');
       expect(() => water.stir(0, 0, -1)).toThrow('Water#stir(): strength must be a finite number of 0 or more, got -1');
       expect(() => water.height(0, bad('1'))).toThrow('Water#height(): z must be a finite number, got "1"');
-      expect(() => water.update(lookOut(), Number.NaN)).toThrow('Water#update(): seconds must be a finite number, got NaN');
+      for (const [seconds, written] of [
+        [Number.NaN, 'NaN'],
+        [-0.1, '-0.1'],
+      ] as const) {
+        expect(() => water.update(lookOut(), seconds)).toThrow(
+          `Water#update(): seconds must be a finite number of 0 or more, got ${written}`,
+        );
+      }
       expect(() => water.update(bad(new OrthographicCamera()), 0)).toThrow(
         'Water#update(): the camera must be a three.js PerspectiveCamera, got OrthographicCamera',
       );

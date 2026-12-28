@@ -377,9 +377,7 @@ shadows.addMesh(walker);
 const legs = tracks.press({radius: 0.6, push: 1, crush: 0.5});
 
 // ── one frame ──
-let time = 0;
 function frame(seconds: number) {
-  time += seconds;
   // 1. who moves, and the wind
   const at = walker.position;
   const way = 3 * seconds;
@@ -402,7 +400,7 @@ function frame(seconds: number) {
   camera.lookAt(at.x + 6, at.y + 1, at.z - 6);
   // 6. the water
   lake.setWind(wind.x, wind.z, wind.strength);
-  lake.update(camera, time);
+  lake.update(camera, seconds);
   // 7. the tracks
   if (way > 0) tracks.leave('lane', {x: at.x, z: at.z, yaw: Math.PI / 2, length: way});
   legs.x = at.x;

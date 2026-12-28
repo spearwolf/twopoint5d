@@ -278,7 +278,7 @@ export class Prairie {
     if (deep > 0) water.forget(root);
     else water.inFront(root);
     water.stir(position.x, position.z, this.#stir);
-    water.update(camera, time);
+    water.update(camera, delta);
     this.#finds.update(time, water);
   }
 

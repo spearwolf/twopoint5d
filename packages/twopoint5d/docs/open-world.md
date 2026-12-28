@@ -61,7 +61,7 @@ you do not have.
 | 3 | `budget.update(seconds)` | works on them, for its milliseconds |
 | 4 | `terrain.update(renderer)` | hands the new land to the shader and to `terrain.height()` |
 | 5 | heights by `terrain.height()`, then the camera | both stand on the land as it is drawn |
-| 6 | `water.setWind()`, `water.stir()`, `water.update(camera, time)`, then `water.height()` for what floats | after the camera; the time is the sum of the seconds |
+| 6 | `water.setWind()`, `water.stir()`, `water.update(camera, seconds)`, then `water.height()` for what floats | after the camera, which tells what of the water is in sight |
 | 7 | prints and presses, `tracks.follow(x, z)`, `tracks.update(seconds, renderer)` | after whoever treads has moved |
 | 8 | `update()` of the fields and meshes: `ImpostorField`, `SpriteField`, `FeatureMeshes` | after the camera, which picks the near models |
 | 9 | `shadows.update(camera, renderer)` | after the wind and the fields: it draws what has moved |
@@ -199,9 +199,7 @@ shadows.addMesh(walker);
 const legs = tracks.press({radius: 0.6, push: 1, crush: 0.5});
 
 // ── one frame ──
-let time = 0;
 function frame(seconds: number) {
-  time += seconds;
   // 1. who moves, and the wind
   const at = walker.position;
   const way = 3 * seconds;
@@ -224,7 +222,7 @@ function frame(seconds: number) {
   camera.lookAt(at.x + 6, at.y + 1, at.z - 6);
   // 6. the water
   lake.setWind(wind.x, wind.z, wind.strength);
-  lake.update(camera, time);
+  lake.update(camera, seconds);
   // 7. the tracks
   if (way > 0) tracks.leave('lane', {x: at.x, z: at.z, yaw: Math.PI / 2, length: way});
   legs.x = at.x;
@@ -1304,6 +1302,7 @@ import {
   PerspectiveCamera,
   PlaneGeometry,
   Scene,
+  Timer,
   Vector3,
   WebGPURenderer,
 } from 'three/webgpu';
@@ -1345,11 +1344,13 @@ const boat = new Mesh(new BoxGeometry(1.6, 0.7, 4), new MeshStandardMaterial({co
 boat.position.set(-60, 0, -70);
 scene.add(boat);
 
-renderer.setAnimationLoop((now) => {
-  const seconds = now / 1000;
-  camera.position.set(-60 + Math.sin(seconds * 0.1) * 24, 4, -70 + Math.cos(seconds * 0.1) * 24);
+const timer = new Timer();
+renderer.setAnimationLoop(() => {
+  timer.update();
+  const around = timer.getElapsed() * 0.1;
+  camera.position.set(-60 + Math.sin(around) * 24, 4, -70 + Math.cos(around) * 24);
   camera.lookAt(boat.position);
-  water.update(camera, seconds); // after the camera has moved, before the draw
+  water.update(camera, timer.getDelta()); // after the camera has moved, before the draw
   boat.position.y = water.height(boat.position.x, boat.position.z);
   renderer.render(scene, camera);
 });
@@ -1365,9 +1366,9 @@ it](images/open-world/water-section.svg)
   the slope of the bed come its colour, the foam and the way the waves die down at the beach. It is a
   function from the `xz` of a place to a height, in TSL nodes: `heightNode` of a terrain, a texture you
   read, or arithmetic as above.
-- **`update()` once per frame**, after the camera has moved. It moves the waves to the time you hand it,
-  lays the sheet around the eye and finds out whether any water is in sight. A second view calls it again
-  with its own camera, right before that view is drawn; what `stir()`s the water is told again.
+- **`update()` once per frame**, after the camera has moved, with the seconds since the last frame, as the wind
+  and the tracks take them. It moves the waves on, lays the sheet around the eye and finds out whether any water is
+  in sight. A second view calls it again with its own camera and 0 seconds, right before that view is drawn.
 - **`height(x, z)`** answers the surface that is drawn, in open water: what floats takes its `y` from there.
 - **`causticsNode(position)`** belongs into the material of the ground, a rock or a hull, since that is
   yours: 0 above the level, up to 1 on a thread of light, fading with the depth.
@@ -1604,8 +1605,8 @@ declare const wind: Wind;
 declare const lake: Water;
 declare const camera: PerspectiveCamera;
 
-export function frame(delta: number, seconds: number) {
-  wind.update(delta);
+export function frame(seconds: number) {
+  wind.update(seconds);
   lake.setWind(wind.x, wind.z, wind.strength);
   lake.update(camera, seconds);
 }
@@ -1716,7 +1717,7 @@ The look, in the options and through `setLook()` at any time:
 
 | call | what it does |
 | --- | --- |
-| `update(camera, seconds)` | once per frame, after the camera has moved |
+| `update(camera, seconds)` | once per frame, after the camera has moved, with the seconds since the last one; for a second view once more, with its camera and 0 |
 | `height(x, z)` | the drawn surface at a place, in open water; far from the camera, where no wave is drawn any more, it is the level |
 | `stir(x, z, strength)` | rings and foam around a place, for the next `update()` alone; a splash is a `stir()` whose strength you let fade |
 | `setSun(towardsSun)` | the direction the sparks come from; by default `normalize(-0.4, 1, -0.3)`, as for a `GroundShadowMap`; below the horizon there are none |
@@ -1735,7 +1736,7 @@ The look, in the options and through `setLook()` at any time:
   `mirror` that is neither an object nor `false`, with a `TypeError`; a `level` or a middle of the `area` that
   is not finite, sides, a `depth` or `unitsPerMetre` that are not above 0, a `mirror.scale` outside 0 to 1,
   `stirrers` that is no whole number of 0 or more, with a `RangeError`.
-- `level`, `height()`, `stir()`, `update()`: numbers that are not finite, a strength below 0; `setWind()`: a
+- `level`, `height()`, `stir()`, `update()`: numbers that are not finite, a strength or seconds below 0; `setWind()`: a
   direction of length 0 as well, and a strength outside 0 to 1. A `RangeError`, and what was set stays.
 - `setSun()`: what is no three.js `Vector3`, with a `TypeError`; one without a length, with a `RangeError`.
 - `update()`: a camera that is no `PerspectiveCamera`, with a `TypeError`.

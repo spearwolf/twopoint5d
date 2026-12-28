@@ -191,7 +191,7 @@ describe('Water', () => {
       expect(diffPixels(dry, still, 6).differing, 'pixels a still surface changes').to.equal(0);
 
       water.setLook({swell: 2, ripples: 1.5});
-      water.update(camera, 1);
+      water.update(camera, 0);
       const moved = await draw(camera);
       const {differing} = diffPixels(dry, moved, 60);
       expect(differing, 'pixels a moving surface shifts').to.be.greaterThan(200);
@@ -271,13 +271,14 @@ describe('Water', () => {
     const ground = makeBox(0x000000, [80, 0.1, 60], [0, 0, 0]);
     ground.rotation.z = -Math.atan(0.25);
     const water = makeWater({groundHeight: (xz) => xz.x.mul(-0.25), foam: 1, foamColor: '#ffffff', shallow: 0, deep: 0});
+    water.update(look([6, 26, 0.01], [6, 0, 0]), 3);
     /** @param {number} height */
     const foamFrom = async (height) => {
       const camera = look([6, height, 0.01], [6, 0, 0]);
       // the same 24 units of the shore, however high the eye
       camera.fov = (Math.atan(12 / height) * 360) / Math.PI;
       camera.updateProjectionMatrix();
-      water.update(camera, 3);
+      water.update(camera, 0);
       const pixels = await draw(camera);
       let count = 0;
       for (let i = 0; i < SIZE * SIZE; i++) if (rgbAt(pixels, SIZE, i % SIZE, Math.floor(i / SIZE))[1] > 128) count++;
@@ -294,14 +295,16 @@ describe('Water', () => {
     water.update(camera, 1);
     const still = await draw(camera);
     water.stir(0, 0, 1);
-    water.update(camera, 1);
+    water.update(camera, 0);
     const stirred = await draw(camera);
     expect(diffPixels(still, stirred, 60).differing).to.be.greaterThan(100);
     let foam = 0;
     for (let i = 0; i < SIZE * SIZE; i++) if (rgbAt(stirred, SIZE, i % SIZE, Math.floor(i / SIZE))[1] > 100) foam++;
     expect(foam, 'pixels of foam around the place').to.be.greaterThan(4);
-    water.update(camera, 1);
-    expect(diffPixels(still, await draw(camera)).differing, 'pixels left of it a frame later').to.equal(0);
+    water.update(camera, 0);
+    expect(diffPixels(stirred, await draw(camera)).differing, 'pixels another view of the moment lacks').to.equal(0);
+    water.update(camera, 0.001);
+    expect(diffPixels(still, await draw(camera), 60).differing, 'pixels left of it a frame later').to.equal(0);
   });
 
   it('leaves no ghost of an object beside it once that is in front', async () => {

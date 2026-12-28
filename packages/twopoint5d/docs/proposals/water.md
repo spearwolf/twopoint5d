@@ -168,7 +168,9 @@ boat.position.y = water.height(boat.position.x, boat.position.z);
   the scene. `sunAt(xz)` says where the sun reaches it. `light(color, sunlit, position)` replaces how a colour is
   lit, for a page with a cel shader or a painted palette, and `finish(color, position)` has the last word, for a
   haze of one's own; with it the scene's fog is left out. The lights of three.js are not read.
-- **`update(camera, seconds)`** moves the sheet, sets the time and decides whether the water is drawn at all.
+- **`update(camera, seconds)`** moves the sheet, moves the waves on by the seconds since the last frame, as `Wind`,
+  `GroundTracks` and `PlantingBudget` take them, and decides whether the water is drawn at all. A second view of the
+  same moment passes 0 and shows the same waves and rings.
 - **`height(x, z)`** answers the surface in open water after the last `update()`. It knows nothing of the shore,
   where the shader calms the waves.
 - **`causticsNode(position)`** is the light the waves gather at a point of the world, 0 above the level and
@@ -228,7 +230,7 @@ Refused, in the words of the library's rules (`AGENTS.md`, "Error and warning me
 - `setSun()`: as `GroundShadowMap#setSun()`; `setWind()`: numbers that are not finite, a direction of length 0,
   a strength outside 0 to 1;
 - `setLook()`: as the constructor for the same options; `level`: a number that is not finite;
-- `stir()`, `height()`, `update()`: numbers that are not finite, a strength below 0, and a camera that is no
+- `stir()`, `height()`, `update()`: numbers that are not finite, a strength or seconds below 0, and a camera that is no
   perspective camera;
 - `inFront()` and `unmirrored()`: what is no `Object3D`, and the water itself or an object that holds it.
 
