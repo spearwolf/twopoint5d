@@ -27,6 +27,9 @@ const MAX_HEIGHT = 2048 * HEIGHT_STEP;
 /** The share of a tile over which a level blends into the next coarser one at its rim. */
 const BLEND_SHARE = 0.5;
 
+/** The milliseconds a corner of the tiles takes to its full weight; at BLEND_SHARE of them the land around it stands. */
+const RISE = 1000;
+
 /** A square of ground of one level. */
 export interface TerrainTile {
   readonly level: TerrainLevel;
@@ -165,9 +168,12 @@ export class TerrainLevel {
   // the heights for the CPU, laid out as the tape is
   readonly #heights: Float32Array;
   // one texel for each corner of the tiles, 255 where the four tiles around it are held: read between
-  // the corners it falls to 0 exactly at the border of every tile that is not
+  // the corners it falls to 0 exactly at the border of every tile that is not. A corner rises to its 255
+  // over RISE and falls at once: a tile that comes grows out of the coarse land
   readonly #corners: DataTexture;
   readonly #cornerData: Uint8Array;
+  // the slots of the corners that rise
+  readonly #rising = new Set<number>();
   // the columns and rows the tiles held reach over, first and last
   readonly #first = uniform(new Vector2(1, 1));
   readonly #last = uniform(new Vector2(0, 0));
@@ -349,10 +355,31 @@ export class TerrainLevel {
           this.tileAt(c, r - 1) !== undefined &&
           this.tileAt(c - 1, r) !== undefined &&
           this.tileAt(c, r) !== undefined;
-        this.#cornerData[this.#slot(c, r)] = inside ? 255 : 0;
+        const slot = this.#slot(c, r);
+        if (inside) this.#rising.add(slot);
+        else {
+          this.#rising.delete(slot);
+          this.#cornerData[slot] = 0;
+        }
       }
     }
     this.#changed = true;
+  }
+
+  /** Whether a tile still grows out of the coarse land. */
+  get rising(): boolean {
+    return this.#rising.size > 0;
+  }
+
+  /** Lets the corners rise by the `elapsed` ms. */
+  rise(elapsed: number): void {
+    const by = Math.ceil((255 * elapsed) / RISE);
+    for (const slot of this.#rising) {
+      const value = Math.min(255, this.#cornerData[slot]! + by);
+      this.#cornerData[slot] = value;
+      if (value === 255) this.#rising.delete(slot);
+      this.#corners.needsUpdate = true;
+    }
   }
 
   /** Hands the shader which tiles are held, where that changed. */

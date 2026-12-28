@@ -26,11 +26,19 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** Follows and works everything out: the clock stands still, so the budget never ends. */
+/** Updates until the tiles that came have grown to their full weight. */
+const grow = (terrain: Terrain): void => {
+  for (let i = 0; i < 12; i++) {
+    clock += 100;
+    terrain.update(renderer);
+  }
+};
+
+/** Follows and works everything out: the clock stands still meanwhile, so the budget never ends. */
 const settle = (terrain: Terrain, x: number, z: number): void => {
   terrain.follow(x, z);
   terrain.budget.update(0);
-  terrain.update(renderer);
+  grow(terrain);
 };
 
 const errorOf = (fn: () => unknown): Error => {
@@ -150,34 +158,69 @@ describe('Terrain', () => {
     });
   });
 
-  test('the window holds every tile of its view, wherever the point lies', () => {
+  test('the window holds every place of its view but the quarter tile it lags behind, wherever the point lies', () => {
     for (const [tileSize, view] of [
       [8, 40],
       [10, 35],
       [0.1, 0.7],
       [3.3, 9.9],
     ] as const) {
-      let tiles = 0;
-      const terrain = new Terrain({heightAt: () => 0, levels: [{tileSize, view, texels: 4}]});
-      terrain.onTile = (_box, arrived) => {
-        tiles += arrived ? 1 : -1;
-      };
+      const heightAt = vi.fn(() => 0);
+      const terrain = new Terrain({heightAt, levels: [{tileSize, view, texels: 4}]});
+      const reach = view / 2 - tileSize / 4 - 1e-6 * tileSize;
       for (let k = 0; k < 60; k++) {
         const x = k * 0.137 * tileSize - 5 * tileSize;
         const z = -k * 0.093 * tileSize;
         settle(terrain, x, z);
-        const across = (at: number) => Math.floor((at + view / 2) / tileSize) - Math.floor((at - view / 2) / tileSize) + 1;
-        // a border of the view on a border of a tile may count it or not
-        expect(tiles).toBeGreaterThanOrEqual((across(x) - 1) * (across(z) - 1));
-        for (const dx of [-0.49, 0, 0.49]) {
-          const spy = vi.fn(() => 7);
-          expect(terrain.height(x + dx * view, z), `${tileSize} ${view} ${k}`).toBe(0);
-          expect(spy).not.toHaveBeenCalled();
-        }
+        heightAt.mockClear();
+        for (const dx of [-reach, 0, reach]) for (const dz of [-reach, 0, reach]) terrain.height(x + dx, z + dz);
+        // a place that is not held asks the function
+        expect(heightAt, `tiles of ${tileSize}, a view of ${view}, step ${k}`).not.toHaveBeenCalled();
       }
       terrain.dispose();
-      expect(tiles).toBe(0);
     }
+  });
+
+  test('pacing to and fro over the border of a tile works nothing out anew', () => {
+    const heightAt = vi.fn(() => 0);
+    const terrain = new Terrain({heightAt, levels: [{tileSize: 8, view: 40, texels: 4}]});
+    settle(terrain, 3.5, 4);
+    heightAt.mockClear();
+    for (let i = 0; i < 10; i++) settle(terrain, i % 2 === 0 ? 4.5 : 3.5, 4);
+    expect(heightAt).not.toHaveBeenCalled();
+    settle(terrain, 5.6, 4);
+    expect(heightAt).toHaveBeenCalled();
+    terrain.dispose();
+  });
+
+  test('a tile that comes grows out of the coarse land over half a second, and one that goes, goes at once', () => {
+    // the fine level sees the bump between two samples of the coarse one, 4 apart
+    const heightAt = (x: number) => (Math.abs(x % 4) === 2 ? 1 : 0);
+    const terrain = new Terrain({heightAt, levels: TWO_LEVELS});
+    settle(terrain, 4, 4);
+    expect(terrain.height(26, 4)).toBe(0);
+    terrain.follow(28, 4);
+    terrain.budget.update(0);
+    const heights: number[] = [];
+    for (let i = 0; i < 11; i++) {
+      clock += 100;
+      terrain.update(renderer);
+      heights.push(terrain.height(26, 4));
+    }
+    // the first step is that of a frame
+    expect(heights[0]).toBeLessThan(0.05);
+    expect(heights.every((height, i) => i === 0 || height >= heights[i - 1]!)).toBe(true);
+    expect(heights[2]).toBeCloseTo(0.44, 1);
+    expect(heights[5]).toBe(1);
+    // a pause counts as a tenth of a second at most
+    terrain.follow(100, 4);
+    terrain.budget.update(0);
+    expect(terrain.height(26, 4)).toBe(0);
+    terrain.update(renderer);
+    clock += 60_000;
+    terrain.update(renderer);
+    expect(terrain.height(98, 4)).toBeCloseTo(0.24, 1);
+    terrain.dispose();
   });
 
   describe('the work', () => {
@@ -190,10 +233,9 @@ describe('Terrain', () => {
       const terrain = new Terrain({heightAt, levels: [{tileSize: 8, view: 40, texels}]});
       terrain.follow(4, 4);
       const row = (texels + 3) * 0.1;
-      while (!terrain.settled) {
+      while (!terrain.budget.settled) {
         const start = clock;
         terrain.budget.update(0);
-        terrain.update(renderer);
         expect(clock - start).toBeLessThanOrEqual(3 + row + 1e-6);
       }
       expect(heightAt).toHaveBeenCalledTimes(25 * (texels + 3) ** 2);
@@ -211,7 +253,7 @@ describe('Terrain', () => {
       const arrived: string[] = [];
       terrain.onTile = ({min, max}) => arrived.push(`${max.x - min.x}: ${min.x}, ${min.z}`);
       terrain.follow(3, 3);
-      while (!terrain.settled) {
+      while (!terrain.budget.settled) {
         terrain.budget.update(0);
         terrain.update(renderer);
       }
@@ -222,7 +264,7 @@ describe('Terrain', () => {
       terrain.dispose();
     });
 
-    test('settled is false until every tile is worked out and uploaded', () => {
+    test('settled is false until every tile is worked out, uploaded and grown', () => {
       const terrain = new Terrain({heightAt: hills, levels: TWO_LEVELS});
       expect(terrain.settled).toBe(true);
       terrain.follow(0, 0);
@@ -231,6 +273,8 @@ describe('Terrain', () => {
       expect(terrain.budget.settled).toBe(true);
       expect(terrain.settled).toBe(false);
       terrain.update(renderer);
+      expect(terrain.settled).toBe(false);
+      grow(terrain);
       expect(terrain.settled).toBe(true);
       terrain.dispose();
     });
@@ -255,7 +299,7 @@ describe('Terrain', () => {
       expect(error).toBeInstanceOf(RangeError);
       expect(error.message).toBe('Terrain: heightAt must answer a finite number from -32768 to 32768, got NaN');
       expect(() => terrain.budget.update(0)).not.toThrow();
-      terrain.update(renderer);
+      grow(terrain);
       expect(terrain.settled).toBe(true);
       expect(terrain.height(9, 9)).toBe(1);
       expect(() => terrain.height(4, 4)).toThrow('Terrain: heightAt must answer a finite number');
@@ -283,7 +327,7 @@ describe('Terrain', () => {
       };
       expect(() => terrain.update(broken)).toThrow('not initialized');
       expect(terrain.settled).toBe(false);
-      terrain.update(renderer);
+      grow(terrain);
       expect(terrain.settled).toBe(true);
       expect(terrain.height(3, 3)).toBeCloseTo(hills(3, 3), 5);
       terrain.dispose();
@@ -304,7 +348,7 @@ describe('Terrain', () => {
       terrain.update(renderer);
       expect(renderer.copyTextureToTexture).not.toHaveBeenCalled();
       expect(onTile).not.toHaveBeenCalled();
-      while (!terrain.settled) {
+      while (!terrain.budget.settled) {
         terrain.budget.update(0);
         terrain.update(renderer);
       }
@@ -378,6 +422,36 @@ describe('Terrain', () => {
       expect(boxes.size).toBe(0);
     });
 
+    test('a function set late is told of every tile held, and undefined ends it', () => {
+      const terrain = new Terrain({heightAt: hills, levels: TWO_LEVELS});
+      const first = vi.fn();
+      terrain.onTile = first;
+      settle(terrain, 4, 4);
+      const boxes = first.mock.calls.map(([box]) => box as Box3);
+      expect(boxes).toHaveLength(25 + 36);
+      const late = vi.fn();
+      terrain.onTile = late;
+      expect(terrain.onTile).toBe(late);
+      expect(new Set(late.mock.calls.map(([box]) => box as Box3))).toEqual(new Set(boxes));
+      expect(late.mock.calls.every(([, arrived]) => arrived === true)).toBe(true);
+      expect(first).toHaveBeenCalledTimes(boxes.length);
+      terrain.onTile = late;
+      expect(late).toHaveBeenCalledTimes(boxes.length);
+      terrain.onTile = undefined;
+      settle(terrain, 400, 4);
+      expect(late).toHaveBeenCalledTimes(boxes.length);
+      expect(() => {
+        terrain.onTile = 3 as never;
+      }).toThrow('Terrain#onTile: must be a function (box, arrived) or undefined, got 3');
+      expect(() => {
+        terrain.onTile = () => {
+          throw new Error('boom');
+        };
+      }).toThrow('Terrain#onTile: more than one onTile threw');
+      terrain.onTile = undefined;
+      terrain.dispose();
+    });
+
     test('what it throws comes out once the terrain is in order', () => {
       const terrain = new Terrain({heightAt: hills, levels: [{tileSize: 8, view: 24, texels: 4}]});
       terrain.onTile = () => {
@@ -388,6 +462,7 @@ describe('Terrain', () => {
       const error = errorOf(() => terrain.update(renderer));
       expect(error).toBeInstanceOf(AggregateError);
       expect(error.message).toBe('Terrain#update(): more than one onTile threw');
+      grow(terrain);
       expect(terrain.settled).toBe(true);
       expect(() => terrain.follow(400, 4)).toThrow('Terrain#follow(): more than one onTile threw');
       terrain.onTile = undefined;

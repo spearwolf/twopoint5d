@@ -134,15 +134,7 @@ export class Terrain {
   /** The budget the tiles are worked out under: the one handed in, or one of the terrain's own of 3 ms. */
   readonly budget: PlantingBudget;
 
-  /**
-   * Called with the box of a tile of any level as it arrives in {@link update}, `arrived` `true`, and with
-   * the same box, `arrived` `false`, as it goes, in {@link follow} or {@link dispose}. `box.min.y` and
-   * `box.max.y` are the lowest and the highest ground of the tile — so the tiles with ground below a level of
-   * water are those that show it. Set it before the first {@link update}: the tiles held already are not told
-   * again. What it throws comes out of the call once the terrain is in order.
-   */
-  onTile: ((box: Box3, arrived: boolean) => void) | undefined;
-
+  #onTile: ((box: Box3, arrived: boolean) => void) | undefined;
   readonly #heightAt: (x: number, z: number) => number;
   readonly #levels: readonly TerrainLevel[];
   readonly #maps: readonly Map2D[];
@@ -156,8 +148,12 @@ export class Terrain {
   readonly #work: BudgetWork;
   // a place and what is read there
   readonly #probe = new Float64Array(PROBE_LENGTH);
-  #x = 0;
-  #z = 0;
+  // the point of follow() the maps are laid out around
+  #centerX = Number.NaN;
+  #centerZ = Number.NaN;
+  // whether tiles grew in the last update(), and when that was, a time of performance.now()
+  #growing = false;
+  #updatedAt = 0;
   #serial = 0;
   #errors: unknown[] | undefined;
   #disposed = false;
@@ -212,17 +208,42 @@ export class Terrain {
   }
 
   /**
-   * Whether the ground stands: every tile {@link follow} asked for is worked out and uploaded — for a
-   * loading screen, read after {@link update}. `true` as well before the first `follow()`.
+   * Called with the box of a tile of any level as it arrives in {@link update}, `arrived` `true`, and with
+   * the same box, `arrived` `false`, as it goes, in {@link follow} or {@link dispose}. `box.min.y` and
+   * `box.max.y` are the lowest and the highest ground of the tile — so the tiles with ground below a level of
+   * water are those that show it. A function set is told of every tile held at once, so it may come late; the
+   * one it takes the place of hears no more. What it throws comes out of the call once the terrain is in order.
+   *
+   * @throws a `TypeError` for what is no function and not `undefined`; `onTile` keeps what it held
+   */
+  get onTile(): ((box: Box3, arrived: boolean) => void) | undefined {
+    return this.#onTile;
+  }
+
+  set onTile(onTile: ((box: Box3, arrived: boolean) => void) | undefined) {
+    if (onTile !== undefined && typeof onTile !== 'function') {
+      throw new TypeError(`Terrain#onTile: must be a function (box, arrived) or undefined, got ${describeValue(onTile)}`);
+    }
+    if (onTile === this.#onTile) return;
+    this.#onTile = onTile;
+    for (const {held} of this.#levels) for (const tile of held) if (tile !== undefined) this.#tell(tile, true);
+    this.#throwErrors('onTile');
+  }
+
+  /**
+   * Whether the ground stands: every tile {@link follow} asked for is worked out, uploaded and grown to its
+   * full weight, so that {@link height} answers at a place what it will go on answering — for a loading
+   * screen, read after {@link update}. `true` as well before the first `follow()`.
    */
   get settled(): boolean {
-    return this.#waiting.length === 0 && this.#work.settled;
+    return this.#waiting.length === 0 && this.#work.settled && !this.#anyRising();
   }
 
   /**
    * Lays the windows of every level out around `(x, z)`, the place of a walker, a car or the camera: the
    * tiles left behind go at once, the new ones wait for the {@link budget}, the nearest to this point first.
-   * Call it once per frame, before the budget's `update()`.
+   * The windows move once the point is a quarter of a finest tile away from their middle, so pacing to and fro
+   * over the border of a tile works nothing out anew. Call it once per frame, before the budget's `update()`.
    *
    * @throws a `RangeError` for an `x` or a `z` that is not finite; the windows stay where they were
    */
@@ -230,8 +251,11 @@ export class Terrain {
     // checked inline and not through `assertFinite()`: a double handed to a call the compiler does not inline is boxed
     if (!(Number.isFinite(x) && Number.isFinite(z))) refusePlace('Terrain#follow()', x, z);
     if (this.#disposed) return;
-    this.#x = x;
-    this.#z = z;
+    const slack = this.#levels[0]!.tileSize / 4;
+    // NaN before the first call: no distance to it is small
+    if (Math.abs(x - this.#centerX) <= slack && Math.abs(z - this.#centerZ) <= slack) return;
+    this.#centerX = x;
+    this.#centerZ = z;
     for (let i = 0; i < this.#maps.length; i++) {
       const map = this.#maps[i]!;
       map.centerX = x;
@@ -243,7 +267,8 @@ export class Terrain {
 
   /**
    * Uploads the tiles worked out since the last call, and hands them to {@link height} at the same moment. A
-   * call with nothing new does nothing. Call it once per frame, after the budget's `update()` and before what
+   * tile grows out of the coarser land beneath it over about half a second, for the shader and for `height()`
+   * alike; a call with nothing new and nothing growing does nothing. Call it once per frame, after the budget's `update()` and before what
    * reads the ground: a walker, `TerrainMesh#update()`, the draw.
    *
    * @param renderer the one that draws the ground, initialized
@@ -263,6 +288,14 @@ export class Terrain {
       this.#serial++;
       this.#tell(tile, true);
     }
+    if (this.#anyRising()) {
+      const now = performance.now();
+      // the first step is that of a frame, and a page that paused goes on where it was
+      const elapsed = this.#growing ? Math.min(now - this.#updatedAt, 100) : 1000 / 60;
+      this.#updatedAt = now;
+      this.#growing = true;
+      for (const level of this.#levels) level.rise(elapsed);
+    } else this.#growing = false;
     for (let i = 0; i < this.#levels.length; i++) this.#levels[i]!.flush();
     this.#throwErrors('update()');
   }
@@ -303,7 +336,9 @@ export class Terrain {
 
   /**
    * The height of the ground at `xz`, a place of the world, in the vertex and in the fragment stage. Beyond
-   * the coarsest level the ground goes on as high as it ends there; {@link heldNode} tells the two apart.
+   * the coarsest level the ground goes on as high as it ends there. On a tile of that level that is not worked
+   * out yet — at the start, for a moment after a jump — it answers what lay in its place before, or 0, while
+   * {@link height} asks `heightAt`: fade by {@link heldNode}, which is 0 in both cases.
    *
    * @throws a `TypeError` for an `xz` that is no TSL node; an `Error` once disposed
    */
@@ -408,9 +443,9 @@ export class Terrain {
   }
 
   #tell({box}: TerrainTile, arrived: boolean): void {
-    if (this.onTile === undefined) return;
+    if (this.#onTile === undefined) return;
     try {
-      this.onTile(box, arrived);
+      this.#onTile(box, arrived);
     } catch (error) {
       // the terrain and its maps finish first: a tile half taken back would come back twice
       (this.#errors ??= []).push(error);
@@ -422,6 +457,11 @@ export class Terrain {
     if (errors === undefined) return;
     this.#errors = undefined;
     throwCollected(errors, `Terrain#${call}: more than one onTile threw`);
+  }
+
+  #anyRising(): boolean {
+    for (let i = 0; i < this.#levels.length; i++) if (this.#levels[i]!.rising) return true;
+    return false;
   }
 
   #nothingPending(): boolean {
@@ -456,8 +496,8 @@ export class Terrain {
       let nearest: TerrainTile | undefined;
       let best = Number.POSITIVE_INFINITY;
       for (const tile of this.#pending[i]!) {
-        const dx = (tile.col + 0.5) * tileSize - this.#x;
-        const dz = (tile.row + 0.5) * tileSize - this.#z;
+        const dx = (tile.col + 0.5) * tileSize - this.#centerX;
+        const dz = (tile.row + 0.5) * tileSize - this.#centerZ;
         const distance = dx * dx + dz * dz;
         if (distance < best) {
           best = distance;

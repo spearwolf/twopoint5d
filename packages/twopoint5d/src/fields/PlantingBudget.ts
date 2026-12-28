@@ -204,13 +204,15 @@ export class PlantingBudget {
         const work = works[i]!;
         if (this.#works.includes(work)) errors = work.advance(seconds, errors);
       }
-      const deadline = performance.now() + this.#ms;
-      const first = this.#first;
-      this.#first = (first + 1) % count;
-      for (let i = 0; i < count; i++) {
-        const work = works[(first + i) % count]!;
-        // a settled work is not asked: the deadline handed to it would be boxed in every still frame
-        if (this.#works.includes(work) && !work.settled()) errors = work.plant(deadline, errors);
+      // a still frame reads no clock: its answer is a number on the heap wherever the call is not inlined
+      if (!this.settled) {
+        const deadline = performance.now() + this.#ms;
+        const first = this.#first;
+        this.#first = (first + 1) % count;
+        for (let i = 0; i < count; i++) {
+          const work = works[(first + i) % count]!;
+          if (this.#works.includes(work) && !work.settled()) errors = work.plant(deadline, errors);
+        }
       }
     } finally {
       if (!nested) {

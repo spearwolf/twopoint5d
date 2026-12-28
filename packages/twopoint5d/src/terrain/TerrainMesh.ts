@@ -1,4 +1,22 @@
-import {Fn, modelWorldMatrix, normalLocal, positionGeometry, positionWorld, transformNormalToView, vec3, vec4} from 'three/tsl';
+import {
+  clamp,
+  distance,
+  Fn,
+  floor,
+  If,
+  mix,
+  modelWorldMatrix,
+  normalLocal,
+  positionGeometry,
+  positionWorld,
+  round,
+  step,
+  transformNormalToView,
+  uniform,
+  vec2,
+  vec3,
+  vec4,
+} from 'three/tsl';
 import {
   Box3,
   type BufferGeometry,
@@ -25,10 +43,13 @@ const NEW = 'new TerrainMesh()';
 /** A tile far off is drawn with every fourth sample. */
 const COARSE_STRIDE = 4;
 
+/** The share of `fineWithin` from which the samples a far tile leaves out sink onto its triangles. */
+const MORPH_FROM = 0.6;
+
 export interface TerrainMeshOptions {
   /**
    * How far from the camera a tile is drawn with every sample, in cells of its level: beyond it every fourth
-   * sample is drawn. 160 by default — 200 units on a level with a sample every 1.25. More for a silhouette
+   * sample is drawn, and over the last two fifths of the way the others sink onto what is left. 160 by default — 200 units on a level with a sample every 1.25. More for a silhouette
    * of sharp rocks, less for soft dunes and slow devices.
    */
   readonly fineWithin?: number;
@@ -37,6 +58,8 @@ export interface TerrainMeshOptions {
 /** The mesh of one tile. It is used again for another once its tile is gone. */
 class TileMesh extends Mesh<BufferGeometry, NodeMaterial> {
   tile: TerrainTile | undefined;
+  /** Around the ground of the tile, the coarser ground it may blend into included. */
+  readonly ground = new Box3();
   /** What three's culling reads in place of the sphere of the shared geometry. */
   readonly boundingSphere = new Sphere();
   /** Which tiles of the finer level lie over this one, by block; empty on the finest level. */
@@ -90,6 +113,8 @@ interface LevelGrids {
  *   the ground is where `heightAt` says it is.
  * - **It takes `positionNode` and `normalNode`** of the material, a `normalNode` of the page's own excepted.
  *   The geometry has no `uv`: a texture is laid out by `positionWorld.xz`.
+ * - **It is the ground of `terrain.height()`** near the camera. From three fifths of `fineWithin` on, samples are
+ *   left out bit by bit, and the ground drawn is off by what they held; {@link raycast} goes on answering `height()`.
  * - **`castShadow`, `receiveShadow` and `layers`** of the group are those of its tiles from the next
  *   {@link update} on.
  *
@@ -111,7 +136,8 @@ export class TerrainMesh extends Group {
   readonly #normalNode: Node<'vec3'> | undefined;
   /** Around every tile shown. */
   readonly #bounds = new Box3();
-  readonly #eye = new Vector3();
+  // where update() was told the camera is, for the shader too: in a shadow pass its own is the sun
+  readonly #eye = uniform(new Vector3());
   #serial = -1;
   #disposed = false;
 
@@ -142,7 +168,7 @@ export class TerrainMesh extends Group {
     const levels = TerrainInternals.levels(terrain);
     this.#grids = levels.map((level, i) => gridsOf(level, i === 0 ? 0 : Math.round(level.tileSize / levels[i - 1]!.tileSize)));
 
-    this.#positionNode = positionNodeOf(terrain);
+    this.#positionNode = positionNodeOf(terrain, this.#eye as unknown as Node<'vec3'>, this.#fineWithin);
     material.positionNode = this.#positionNode;
     if (material.normalNode === null) {
       this.#normalNode = transformNormalToView(terrain.normalNode(positionWorld.xz)) as unknown as Node<'vec3'>;
@@ -154,7 +180,8 @@ export class TerrainMesh extends Group {
   /**
    * Shows the tiles the terrain holds and picks how finely each is drawn from its distance to `camera`; a
    * coarse tile leaves out what a finer level holds. A still frame allocates nothing. Call it once per frame,
-   * after `terrain.update()`. Once disposed it does nothing.
+   * after `terrain.update()`, and before each draw where several cameras share the mesh. Once disposed it does
+   * nothing.
    *
    * @throws a `TypeError` for a camera that is no three.js `Camera`
    */
@@ -170,15 +197,15 @@ export class TerrainMesh extends Group {
       this.#serial = serial;
       this.#sync();
     }
-    camera.getWorldPosition(this.#eye);
+    const eye = camera.getWorldPosition(this.#eye.value);
     for (let i = 0; i < this.#shown.length; i++) {
       const mesh = this.#shown[i]!;
       mesh.castShadow = this.castShadow;
       mesh.receiveShadow = this.receiveShadow;
       mesh.layers.mask = this.layers.mask;
       if (mesh.coveredCount > 0) continue;
-      const {box, level} = mesh.tile!;
-      const near = box.distanceToPoint(this.#eye) <= this.#fineWithin * level.texel;
+      const {level} = mesh.tile!;
+      const near = mesh.ground.distanceToPoint(eye) <= this.#fineWithin * level.texel;
       const grids = this.#grids[level.index]!;
       mesh.geometry = near ? grids.fine : grids.coarse;
     }
@@ -318,6 +345,8 @@ export class TerrainMesh extends Group {
       bottom = Math.min(bottom, under.box.min.y);
       top = Math.max(top, under.box.max.y);
     }
+    mesh.ground.min.set(box.min.x, bottom, box.min.z);
+    mesh.ground.max.set(box.max.x, top, box.max.z);
     mesh.matrix.makeTranslation(box.min.x, bottom, box.min.z);
     mesh.matrixWorldNeedsUpdate = true;
     const half = level.tileSize / 2;
@@ -371,16 +400,50 @@ function gridsOf(level: TerrainLevel, blocks: number): LevelGrids {
   return {level, blocks, attributes, fine: whole(1), coarse: whole(COARSE_STRIDE), spare: []};
 }
 
-/** The vertex of a tile: its height, or 0 — where its mesh stands — at the foot of a skirt. */
-function positionNodeOf(terrain: Terrain): Node<'vec3'> {
+/**
+ * The vertex of a tile: its height, or 0 — where its mesh stands — at the foot of a skirt. Towards the distance
+ * at which the tile drops to every fourth sample, a vertex sinks onto the triangle those samples make: by then
+ * the two grids lie on each other, and the switch from one to the other moves nothing.
+ */
+function positionNodeOf(terrain: Terrain, eye: Node<'vec3'>, fineWithin: number): Node<'vec3'> {
   return Fn(() => {
-    const xz = modelWorldMatrix.mul(vec4(positionGeometry.x, 0, positionGeometry.z, 1)).xz as unknown as Node<'vec2'>;
+    const inWorld = (x: Node<'float'>, z: Node<'float'>) => modelWorldMatrix.mul(vec4(x, 0, z, 1)).xz as unknown as Node<'vec2'>;
+    const xz = inWorld(positionGeometry.x, positionGeometry.z).toVar() as unknown as Node<'vec2'>;
     const size = TerrainInternals.levels(terrain)[0]!.tileSize;
     // half a tile of the finest level into the tile, which lies in one tile of every level
-    const origin = modelWorldMatrix.mul(vec4(size / 2, 0, size / 2, 1)).xyz;
-    const ground = TerrainInternals.groundNode(terrain, xz, origin.xz as unknown as Node<'vec2'>).toVar();
+    const origin = modelWorldMatrix.mul(vec4(size / 2, 0, size / 2, 1)).xyz.toVar();
+    const inside = origin.xz as unknown as Node<'vec2'>;
+    const ground = TerrainInternals.groundNode(terrain, xz, inside).toVar();
     // for the materials that shade by the normal of the vertex; the others take the normalNode
     normalLocal.assign(normalOf(ground.yz as unknown as Node<'vec2'>));
-    return vec3(positionGeometry.x, ground.x.sub(origin.y).mul(positionGeometry.y.add(1)), positionGeometry.z);
+
+    const height = ground.x.toVar();
+    const cell = positionGeometry.y.abs();
+    const block = cell.mul(COARSE_STRIDE);
+    // the block of cells the vertex lies in, and where in it: 0, 1/4, 1/2 or 3/4, freed of what rounding left
+    const at = round(positionGeometry.xz.div(cell)).div(COARSE_STRIDE);
+    const first = floor(at).toVar();
+    const f = at.sub(first).toVar();
+    const reach = cell.mul(fineWithin);
+    const far = distance(vec3(xz.x, height, xz.y), eye).div(reach);
+    const sunk = clamp(far.sub(MORPH_FROM).div(1 - MORPH_FROM), 0, 1).toVar();
+    // the four samples cost as much again each, so only the vertices that sink read them
+    If(sunk.greaterThan(0).and(f.x.add(f.y).greaterThan(0)), () => {
+      const corner = (i: number, j: number) => {
+        const from = first.add(vec2(i, j)).mul(block);
+        return TerrainInternals.groundNode(terrain, inWorld(from.x as never, from.y as never), inside).x;
+      };
+      const [right, below] = [corner(1, 0).toVar(), corner(0, 1).toVar()];
+      const lower = step(1, f.x.add(f.y));
+      // the third corner of the triangle the vertex lies on
+      const third = corner(0, 0).toVar();
+      If(lower.greaterThan(0), () => {
+        third.assign(corner(1, 1));
+      });
+      const [u, v] = [mix(f.x, f.y.oneMinus(), lower), mix(f.y, f.x.oneMinus(), lower)];
+      const triangle = third.add(right.sub(third).mul(u), below.sub(third).mul(v));
+      height.assign(mix(height, triangle, sunk));
+    });
+    return vec3(positionGeometry.x, height.sub(origin.y).mul(step(0, positionGeometry.y)), positionGeometry.z);
   })() as unknown as Node<'vec3'>;
 }

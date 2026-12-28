@@ -101,8 +101,10 @@ renderer.setAnimationLoop((now) => {
   and comes back as it was. It is asked a million times for the first view: keep it to arithmetic.
 - **The ground stands at the origin.** `heightAt` is asked in the coordinates of the world; leave the
   `TerrainMesh` unmoved and unturned.
-- **The land arrives.** In the first second it grows out of nothing, near first. A page that would rather show
-  it whole raises the budget behind its loading screen until `settled`:
+- **The land arrives.** At the start it builds up in about a second, near first, and later every tile that
+  comes into view grows out of the coarser land beneath it over half a second, for `height()` as for the
+  picture. A page that would rather show the land whole raises the budget behind its loading screen until
+  `settled`, which a jump to another place asks for as well:
 
 ```ts
 terrain.budget.ms = 12;
@@ -164,6 +166,7 @@ export const terrain = new Terrain({
   ],
   layers: {
     land: {
+      texels: 64, // a value every 5 units on the far level too, so that a road 12 wide stays one
       fill: (x, z, _height, out) => {
         out[0] = 1 - Math.abs(x - roadX(z)) / 12; // the road: 1 in its middle, 0.5 at its edge
         out[1] = noise(x / 120 + 7, z / 120); // from fresh to parched
@@ -184,12 +187,16 @@ ground.receiveShadow = true;
 scene.add(ground);
 ```
 
-- **Coarse first, then fine.** The far level is worked out before the near one, within a fifth of a second for
+- **Coarse first, then fine.** The far level is worked out before the near one, within half a second for
   this land; what is not finished yet shows as the coarse land, never as a hole.
 - **A layer lies on every level**, so one material paints the ground at your feet and the hills on the horizon.
   Its values run from 0 to 1 and are mixed between its cells: store a distance and draw the edge in the shader
-  with `smoothstep()`, as the road does, and the edge stays sharp. What is narrower than a cell of the far level
-  breaks up into beads there; give the layer more `texels`, or work a road out in the shader.
+  with `smoothstep()`, as the road does, and the edge stays sharp. The `texels` of a layer hold on every level:
+  a narrow band needs a value at every half of its width, on the large tiles far off as well, or it breaks up into
+  blots there.
+- **From the air, three levels.** High up the ground around the rim of the fine level is in full view, rough on
+  one side and smooth on the other. A level between the two takes the edge away:
+  `{tileSize: 160, view: 1920, texels: 32}`.
 - **Fade what is beyond.** `terrain.heldNode(xz)` is 1 on the ground and falls to 0 at the rim of the coarsest
   level. Fog that closes before `view / 2` hides the rim altogether.
 
@@ -316,13 +323,31 @@ export function groundUnderPointer(): Vector3 | undefined {
 
 - **`heightAt` for what is planted, `terrain.height()` for what moves.** The first answers everywhere and always
   the same, the second answers the ground that is drawn, a triangle between three samples. The two differ by what
-  a cell rounds off: sink a tree in by a few centimetres. Beyond `fineWithin` the mesh leaves samples out, and
-  what stands there may hover or sink a little more, too far off to tell.
-- **Water** takes the ground as a node, `(xz) => terrain.heightNode(xz)`. `terrain.onTile` tells which tiles lie
-  low enough to be flooded: it is called with a `Box3` around the ground of each tile as it arrives, and with the
-  same box as it goes.
+  a cell rounds off: sink a tree in by a few centimetres.
+- **Rules that must come out the same everywhere ask `heightAt`**: a server, a replay, a walker out of view. Under
+  a place far off, `terrain.height()` changes when the fine tile arrives there.
+- **Far off the mesh is simpler than `height()`.** Up to 96 cells from the camera, 120 units at cells of 1.25, it
+  is drawn as `height()`, `heightNode()` and a click answer it. Beyond, three samples in four sink onto the
+  triangles of the rest, until at `fineWithin` they are gone: what stands there is off by 3 cm in the middle and
+  35 at most on the hills above, by up to 3 units on sharp ridges and 4 on terraces of 6.
+- **Many walkers and steep slopes.** `height()` and `normal()` for 200 walkers take 0.04 ms a frame. Too steep to
+  climb is one comparison before a step is taken:
+
+  ```ts
+  const STEEPEST = Math.cos((40 * Math.PI) / 180);
+  if (terrain.normal(x + dx, z + dz, normal).y < STEEPEST && heightAt(x + dx, z + dz) > heightAt(x, z)) return; // no way up
+  ```
+
+- **Water** takes the ground as a node, `(xz) => terrain.heightNode(xz)`. Where the coarsest level is not worked
+  out yet, at the start and for a moment after a jump, that node answers what lay there before: whatever reads it
+  fades by `terrain.heldNode(xz)`, which is 0 there. `terrain.onTile` tells which tiles lie low enough to be
+  flooded: it is called with a `Box3` around the ground of each tile as it arrives, for the tiles held already as
+  it is set, and with the same box as a tile goes.
 - **A flight** follows the camera or a point ahead of it. High above, the mesh drops to every fourth sample by
   itself, since distance is measured through the air.
+- **Several cameras and players.** One mesh drawn by two cameras takes `ground.update(camera)` before each draw.
+  Two scenes over one land take a `TerrainMesh` each, with a material each. Two players far apart take a `Terrain`
+  each, both on one budget. A terrain lives on the one renderer that is handed to its `update()`.
 
 ### The options of a terrain and what is refused
 
@@ -340,16 +365,16 @@ export function groundUnderPointer(): Vector3 | undefined {
 | `new TerrainMesh(terrain, material, {…})` | what it is | default | when to touch it |
 | --- | --- | --- | --- |
 | `material` | any node material without a `positionNode`; its `normalNode` is set where it has none | — | — |
-| `fineWithin` | how far, in cells of its level, a tile is drawn with every sample; beyond it every fourth | 160, which is 200 units at cells of 1.25 | more for jagged silhouettes, less for a phone |
+| `fineWithin` | how far, in cells of its level, a tile is drawn with every sample; beyond it every fourth, and over the last two fifths of the way the others sink onto what is left | 160, which is 200 units at cells of 1.25 | more for jagged silhouettes, less for a phone |
 
 | member | answers |
 | --- | --- |
 | `terrain.follow(x, z)`, `terrain.update(renderer)` | nothing: once per frame, `budget.update()` between the two |
 | `terrain.height(x, z)`, `terrain.normal(x, z, target)` | the ground as it is drawn; from `heightAt` where no level holds the place |
-| `terrain.heightNode(xz)`, `terrain.normalNode(xz)`, `terrain.layerNode(name, xz)` | the same in the shader, vertex and fragment stage; beyond the ground it goes on as high as it ends |
+| `terrain.heightNode(xz)`, `terrain.normalNode(xz)`, `terrain.layerNode(name, xz)` | the same in the shader, vertex and fragment stage; beyond the ground it goes on as high as it ends, and on land not worked out yet it is not to be used, see `heldNode()` |
 | `terrain.heldNode(xz)` | 1 on the ground, falling to 0 over the outer half tile of the coarsest level |
-| `terrain.settled` | `true` once everything asked for is worked out and uploaded |
-| `terrain.onTile` | set it before the first `update()`: `(box, arrived) => …` for every tile that comes and goes |
+| `terrain.settled` | `true` once everything asked for is worked out, uploaded and grown |
+| `terrain.onTile` | set it at any time: `(box, arrived) => …` for every tile held, and from then on for every tile that comes and goes |
 | `ground.update(camera)` | nothing: once per frame, after `terrain.update()` |
 
 Several levels fit into each other: from one to the next the tiles are a whole multiple, the view grows and so
@@ -360,6 +385,7 @@ does the distance between two samples. For a world in other units, scale `tileSi
 | `new Terrain()` | a `heightAt` or a `fill` that is no function, `levels` that are no list of one or more, a `budget` that is no `PlantingBudget` | `TypeError` |
 | `new Terrain()` | a `tileSize` or `view` that is no finite number above 0, `texels` that are no multiple of 4, levels that do not fit into each other, a level or a layer whose texture would be wider than 8192 texels, with the numbers that make it so | `RangeError` |
 | `budget.update()` | a `heightAt` that answers no finite number or one beyond ±32 768, a `fill` that writes `NaN`; the tile stays out, the others go on | `RangeError` |
+| `terrain.onTile = …` | what is no function and not `undefined` | `TypeError` |
 | `follow()`, `height()`, `normal()` | an `x` or a `z` that is not finite | `RangeError` |
 | `terrain.update()`, `ground.update()` | what is no renderer, what is no camera | `TypeError` |
 | the calls that answer a node | an `xz` that is no TSL node, a layer there is not, with the names that are | `TypeError`, `Error` |
@@ -374,15 +400,19 @@ stand on the ground. Digging a hole while the game runs is not either; a land th
 Measured with the two levels and the layer above, on noise of eleven octaves, on a desktop with a GeForce RTX
 4070 Ti, WebGPU and WebGL 2 alike:
 
-- **The start**, 1.1 million heights at 3 ms a frame: the coarse land after 0.2 seconds, all of it after one.
-- **A ride** of 12 seconds at 30 and at 120 units a second: `budget.update()` never above 3.1 ms, `follow()`,
-  `terrain.update()` and `ground.update()` each below 1.5 ms in their worst frame and below 0.1 ms in most, no
-  frame dropped. A frame runs over its budget by one row of a tile at most. A still frame uploads and allocates
-  nothing.
-- **The draw**: about 100 draw calls and 170 000 triangles from eye level, 0.6 ms of the GPU at 1280 × 720 with
-  a `MeshStandardNodeMaterial`.
+- **The start**, 1.1 million heights and 1.6 million values of the layer at 3 ms a frame: the coarse land within
+  half a second, all of it after 1.3, the last tile grown after 2.3.
+- **A ride** of 12 seconds at 30 and at 120 units a second: `budget.update()` never above 3.2 ms, `follow()`,
+  `terrain.update()` and `ground.update()` each below 1 ms in their worst frame and at 0.1 ms or less in most, no
+  frame dropped. A frame runs over its budget by one row of a tile at most. Once the last tile has grown, a still
+  frame uploads and allocates nothing.
+- **Pacing to and fro** costs nothing: the windows move once the point of `follow()` is a quarter of a finest tile
+  away from their middle.
+- **The draw**: about 100 draw calls and 170 000 triangles from eye level, below 0.1 ms of the GPU at 1280 × 720
+  with a `MeshStandardNodeMaterial`, a tenth of that for the vertices that sink towards `fineWithin`.
 - **Memory**: 8 bytes a texel for the heights and 4 for a layer, `(view / tileSize + 1) · (texels + 3)` texels a
-  side: 8 MB for the fine level, 0.5 MB for the coarse one, half as much again on the CPU.
+  side: 8 MB for the heights of the fine level and 4 for the layer, 0.5 and 2 MB for the coarse one, and half as
+  much as the heights again on the CPU.
 - **Accuracy**: `height()` and `heightNode()` agree to 2 cm for heights up to ±2000 where the finest level holds
   the place.
 

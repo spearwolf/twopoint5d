@@ -26,6 +26,15 @@ Where the build left the first draft:
 - **A skirt hangs down to the lowest ground of its tile** (§2.5), so no height function is too steep for it.
 - **The meshes of the tiles are used again** (§4): a material that lives on keeps the state of each mesh it drew.
 - **Heights end at ±32 768** (§5), beyond which the two half floats of a height lose whole units.
+- **A tile that comes grows** (§2.3): the corners of the mask rise over a second, so the land around them stands
+  after half of it, in the shader and in `height()`, which read the same bytes. A tile that goes, goes at once.
+- **The two grids of a level morph** (§2.5): from 0.6 of `fineWithin` on, the vertices a far tile leaves out sink onto
+  the triangles of the others, by their distance to the eye handed to `TerrainMesh#update()` — a uniform, since the
+  camera of a shadow pass is the sun. Only the vertices in that ring read the four samples it takes. On ridged land
+  the worst frame of a flight changes 41 pixels instead of 1 386.
+- **`onTile` may be set late** (§3): it is told of every tile held.
+- **The windows lag** (§4) by up to a quarter of a finest tile behind the point of `follow()`, so that pacing over a
+  border works nothing out anew.
 - **`terrain.budget`** is public, as that of `FieldSquares`: the page calls the `update()` of one it did not make.
 
 ## 1. Goal
@@ -100,7 +109,9 @@ function.
 Which tiles of a level are worked out is held in a small mask texture, one texel for each corner of the tiles: 1
 where the four tiles around it are held. Read between the corners it falls to 0 exactly at the border of every
 tile that is not, and a reader blends by it into the next coarser level, over half a tile. So a tile that is
-still being worked out shows the coarse land and never the land that lay on the tape before.
+still being worked out shows the coarse land and never the land that lay on the tape before. The coarsest level
+has none beneath it: there `heightNode()` answers what lay on the tape, `heldNode()` is 0, and `height()` asks the
+function.
 
 In the demo the far country is geometry of its own, whose heights no shader can read; the water has to treat
 every lake out there as 9 m deep. With levels the far heights are read as the near ones are.

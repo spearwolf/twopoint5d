@@ -7,8 +7,9 @@ export interface GridAttributes {
 }
 
 /**
- * The points of a tile of `cells` × `cells` cells: `y` is 0 for a point of the ground and −1 for its twin at
- * the foot of a skirt, which hangs down from every edge the ground ends at.
+ * The points of a tile of `cells` × `cells` cells: `y` is the width of a cell for a point of the ground, and
+ * that width negated for its twin at the foot of a skirt, which hangs down from every edge the ground ends at.
+ * The height of a point is the shader's to find, so its `y` is free to tell the two apart and the levels too.
  */
 export function gridAttributes(cells: number, tileSize: number): GridAttributes {
   const side = cells + 1;
@@ -17,7 +18,7 @@ export function gridAttributes(cells: number, tileSize: number): GridAttributes 
   const normal = new Float32Array(count * 2 * 3);
   for (let k = 0; k < count * 2; k++) {
     position[k * 3] = ((k % side) / cells) * tileSize;
-    position[k * 3 + 1] = k < count ? 0 : -1;
+    position[k * 3 + 1] = ((k < count ? 1 : -1) * tileSize) / cells;
     position[k * 3 + 2] = ((Math.floor(k / side) % side) / cells) * tileSize;
     normal[k * 3 + 1] = 1;
   }

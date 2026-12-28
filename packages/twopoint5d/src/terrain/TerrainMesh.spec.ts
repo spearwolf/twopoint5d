@@ -22,14 +22,20 @@ const LEVELS = [
   {tileSize: 32, view: 160, texels: 8},
 ] as const;
 
+let clock = 0;
+
 beforeEach(() => {
-  vi.spyOn(performance, 'now').mockReturnValue(0);
+  clock = 0;
+  vi.spyOn(performance, 'now').mockImplementation(() => clock);
 });
 
 const settle = (terrain: Terrain, x: number, z: number): void => {
   terrain.follow(x, z);
   terrain.budget.update(0);
-  terrain.update(renderer);
+  for (let i = 0; i < 12; i++) {
+    clock += 100;
+    terrain.update(renderer);
+  }
 };
 
 const cameraAt = (x: number, y: number, z: number): PerspectiveCamera => {
@@ -57,7 +63,7 @@ const areaOf = (mesh: Mesh<BufferGeometry>): number => {
   let area = 0;
   for (let k = 0; k < Math.min(geometry.drawRange.count, index.count); k += 3) {
     const [a, b, c] = [index.getX(k), index.getX(k + 1), index.getX(k + 2)];
-    if (position.getY(a) + position.getY(b) + position.getY(c) < 0) continue;
+    if (Math.min(position.getY(a), position.getY(b), position.getY(c)) < 0) continue;
     const ux = position.getX(b) - position.getX(a);
     const uz = position.getZ(b) - position.getZ(a);
     const vx = position.getX(c) - position.getX(a);

@@ -19,6 +19,7 @@ const makeTerrain = (): Terrain => {
       {tileSize: 32, view: 160, texels: 8},
     ],
   });
+  // real time passes until the tiles have grown
   terrain.follow(4, 4);
   while (!terrain.settled) {
     terrain.budget.update(0);

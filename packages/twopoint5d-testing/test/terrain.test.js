@@ -61,12 +61,13 @@ describe('terrain — one height for the shader and the page', function () {
   });
 
   /** Works everything around `(x, z)` out. @param {Terrain} terrain @param {number} x @param {number} z */
-  function settle(terrain, x, z) {
+  async function settle(terrain, x, z) {
     terrain.budget.ms = 1000;
     terrain.follow(x, z);
     while (!terrain.settled) {
       terrain.budget.update(0);
       terrain.update(renderer);
+      await new Promise(requestAnimationFrame);
     }
   }
 
@@ -167,7 +168,7 @@ describe('terrain — one height for the shader and the page', function () {
   ])) {
     it(`heightNode() and height() agree within 2 cm where the finest level holds the place, ${name}`, async () => {
       const terrain = keep(new Terrain({heightAt: hills, levels: LEVELS}));
-      settle(terrain, cx, cz);
+      await settle(terrain, cx, cz);
       // the finest level blends out over the last 20 units of its window of 280 and more
       expect(await worstHeight(terrain, placesAround(cx, cz, 118))).to.be.below(0.02);
     });
@@ -178,7 +179,7 @@ describe('terrain — one height for the shader and the page', function () {
     const alps = (x, z) => 2000 * Math.sin(x / 3000 + 1.2) * Math.cos(z / 2500) + hills(x, z) * 0.5;
     const terrain = keep(new Terrain({heightAt: alps, levels: LEVELS}));
     for (const x of [1200, -8300]) {
-      settle(terrain, x, 90);
+      await settle(terrain, x, 90);
       expect(Math.abs(terrain.height(x, 90))).to.be.above(1500);
       expect(await worstHeight(terrain, placesAround(x, 90, 118))).to.be.below(0.02);
     }
@@ -186,7 +187,7 @@ describe('terrain — one height for the shader and the page', function () {
 
   it('agree over the rim where the levels blend, and on the coarse level as its cells allow', async () => {
     const terrain = keep(new Terrain({heightAt: hills, levels: LEVELS}));
-    settle(terrain, 3, -7);
+    await settle(terrain, 3, -7);
     expect(await worstHeight(terrain, placesAround(3, -7, 540))).to.be.below(0.06);
   });
 
@@ -207,7 +208,7 @@ describe('terrain — one height for the shader and the page', function () {
         },
       }),
     );
-    settle(terrain, 3, -7);
+    await settle(terrain, 3, -7);
     const places = placesAround(3, -7, 500);
     const normals = await probe(places, (xz) => terrain.normalNode(xz));
     const bands = await probe(places, (xz) => terrain.layerNode('band', xz).xyz);
@@ -269,6 +270,24 @@ describe('terrain — one height for the shader and the page', function () {
     expect(off).to.be.within(0.5, 12);
   });
 
+  it('a tile that comes grows out of the coarse land in the shader as height() does', async () => {
+    const terrain = keep(new Terrain({heightAt: hills, levels: LEVELS}));
+    await settle(terrain, 0, 0);
+    terrain.follow(100, 0);
+    while (!terrain.budget.settled) terrain.budget.update(0);
+    terrain.update(renderer);
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    terrain.update(renderer);
+    expect(terrain.settled).to.equal(false);
+    // the land that came lies beyond x = 160
+    const places = placesAround(200, 0, 38);
+    expect(await worstHeight(terrain, places)).to.be.below(0.06);
+    const growing = places.map(([x, z]) => terrain.height(x, z));
+    await settle(terrain, 100, 0);
+    const grown = places.map(([x, z]) => terrain.height(x, z));
+    expect(Math.max(...grown.map((height, i) => Math.abs(height - valueAt(growing, i))))).to.be.above(0.3);
+  });
+
   describe('TerrainMesh', () => {
     const WIDTH = 320;
     const HEIGHT = 200;
@@ -295,7 +314,7 @@ describe('terrain — one height for the shader and the page', function () {
     it('stands where height() says, and raycast() answers the place of the picture', async () => {
       const terrain = keep(new Terrain({heightAt: hills, levels: LEVELS}));
       const {ground, scene} = makeGround(terrain, 10_000);
-      settle(terrain, 3, -7);
+      await settle(terrain, 3, -7);
       const camera = cameraFrom(new Vector3(0, 90, 0), new Vector3(60, 0, 50));
       ground.update(camera);
       const pixels = await drawFloats(scene, camera, WIDTH, HEIGHT);
@@ -335,7 +354,7 @@ describe('terrain — one height for the shader and the page', function () {
         const heightAt = (x, z) => hills(x, z) + (x > 0 ? 9 * Math.floor(hills(z, x) / 9) : 0);
         const terrain = keep(new Terrain({heightAt, levels: LEVELS}));
         const {ground, scene} = makeGround(terrain, fineWithin);
-        settle(terrain, 3, -7);
+        await settle(terrain, 3, -7);
         // corners of four tiles, the rim of the fine level at x = -160 and x = 160, and a place in the coarse one
         for (const [x, z] of /** @type {const} */ ([
           [0, 0],
@@ -372,6 +391,45 @@ describe('terrain — one height for the shader and the page', function () {
       });
     }
 
+    it('a tile that drops samples as the camera leaves moves nothing', async () => {
+      const terrain = keep(new Terrain({heightAt: hills, levels: LEVELS}));
+      const {ground, scene} = makeGround(terrain, 40); // every sample within 50 units
+      await settle(terrain, 0, 0);
+      // straight above the tiles from 0 to 80, so that a pixel stands for a place whatever moves
+      const above = new OrthographicCamera(-40, 40, 25, -25, 0.1, 400);
+      above.position.set(40, 200, 0);
+      above.up.set(0, 0, -1);
+      above.lookAt(40, 0, 0);
+      above.updateMatrixWorld();
+      const eye = new PerspectiveCamera();
+      /** @type {Float32Array | undefined} */
+      let last;
+      /** @type {number[]} */
+      let lastCounts = [];
+      let switched = 0;
+      let worst = 0;
+      let off = 0;
+      for (let x = 20; x > -60; x -= 1) {
+        eye.position.set(x, 20, 0);
+        eye.updateMatrixWorld();
+        ground.update(eye);
+        const counts = ground.children.map((mesh) => /** @type {Mesh} */ (mesh).geometry.index?.count ?? 0);
+        const pixels = await drawFloats(scene, above, 80, 50);
+        for (let k = 0; k < pixels.length; k += 4) {
+          const [px, y, z] = [valueAt(pixels, k), valueAt(pixels, k + 1), valueAt(pixels, k + 2)];
+          if (last !== undefined) worst = Math.max(worst, Math.abs(y - valueAt(last, k + 1)));
+          off = Math.max(off, Math.abs(y - terrain.height(px, z)));
+        }
+        if (last !== undefined) switched += counts.filter((count, i) => count !== lastCounts[i]).length;
+        lastCounts = counts;
+        last = pixels;
+      }
+      expect(switched).to.be.above(4);
+      // what the samples left out hold goes bit by bit over 20 units of the way
+      expect(off).to.be.above(0.6);
+      expect(worst).to.be.below(0.06);
+    });
+
     it('gives a material that shades by the vertex the normal of the ground', async () => {
       const terrain = keep(new Terrain({heightAt: (x, z) => 0.5 * x - 0.25 * z, levels: LEVELS}));
       const material = keep(new MeshBasicNodeMaterial());
@@ -379,7 +437,7 @@ describe('terrain — one height for the shader and the page', function () {
       const ground = keep(new TerrainMesh(terrain, material));
       const scene = new Scene();
       scene.add(ground);
-      settle(terrain, 0, 0);
+      await settle(terrain, 0, 0);
       const camera = cameraFrom(new Vector3(0, 60, 0), new Vector3(1, 0, 1));
       ground.update(camera);
       const pixels = await drawFloats(scene, camera, WIDTH, HEIGHT);
