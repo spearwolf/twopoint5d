@@ -22,6 +22,7 @@ const DEMOS = [
   'shieldmaiden-ride',
   'ash-drift',
   'tall-grass',
+  'long-shadows',
   'rope-bridge',
   'swaying-grass',
   'ui-panels',

@@ -40,27 +40,46 @@ export const placeOf = (k: number): [x: number, z: number] => [
   scrambled(sobol(k), 0x1b873593) * UNIT,
 ];
 
-/** Where the joints of a stalk with a seed head lie, by the pieces of the blade: they leave as much of the head to see in every ring. */
-const HEAD_JOINTS: Readonly<Record<number, readonly number[]>> = {
-  5: [0, 0.32, 0.58, 0.79, 0.935, 1],
-  3: [0, 0.62, 0.86, 1],
+/**
+ * The joints of a stalk with a seed head, by the pieces of the blade: the height, half the width as a share of that of a
+ * blade, and whether it is head, 1, or stalk, 0. The head covers as much of the picture with three pieces as with five.
+ */
+const HEAD_JOINTS: Readonly<Record<number, readonly (readonly [up: number, width: number, head: number])[]>> = {
+  5: [
+    [0, 0.2, 0],
+    [0.45, 0.17, 0],
+    [0.8, 0.17, 0],
+    [0.84, 0.95, 1],
+    [0.965, 0.7, 1],
+    [1, 0, 1],
+  ],
+  3: [
+    [0, 0.2, 0],
+    [0.79, 0.17, 0],
+    [0.88, 1.2, 1],
+    [1, 0, 1],
+  ],
 };
 
-/** The strip of one blade: x from −1 to 1 across it, y from 0 at the root to 1 at the tip, which is a point; z is the y of a stalk with a seed head. */
-function bladeStrip(pieces: number): {position: BufferAttribute; index: BufferAttribute} {
+/** The strip of one blade: x from −1 to 1 across it, y from 0 at the root to 1 at the tip, which is a point; `head` is a joint of a stalk with a seed head. */
+function bladeStrip(pieces: number): {position: BufferAttribute; head: BufferAttribute; index: BufferAttribute} {
   const position: number[] = [];
+  const head: number[] = [];
   const index: number[] = [];
-  // a ring of blades in 2 pieces has no heads
-  const joints = HEAD_JOINTS[pieces] ?? [0, 0, 1];
   for (let i = 0; i < pieces; i++) {
-    position.push(-1, i / pieces, joints[i]!, 1, i / pieces, joints[i]!);
+    position.push(-1, i / pieces, 0, 1, i / pieces, 0);
+    // a ring of blades in 2 pieces has no heads
+    const joint = HEAD_JOINTS[pieces]?.[i] ?? [0, 0, 0];
+    head.push(...joint, ...joint);
     const a = i * 2;
     index.push(a, a + 1, a + 2);
     if (i < pieces - 1) index.push(a + 2, a + 1, a + 3);
   }
-  position.push(0, 1, 1);
+  position.push(0, 1, 0);
+  head.push(1, 0, 1);
   return {
     position: new BufferAttribute(new Float32Array(position), 3),
+    head: new BufferAttribute(new Float32Array(head), 3),
     index: new BufferAttribute(new Uint16Array(index), 1),
   };
 }
@@ -110,6 +129,7 @@ export function patchGeometry({strip, place, look}: PatchBlades): InstancedBuffe
   const geometry = new InstancedBufferGeometry();
   geometry.setIndex(strip.index);
   geometry.setAttribute('position', strip.position);
+  geometry.setAttribute('bladeHead', strip.head);
   geometry.setAttribute('bladePlace', place);
   geometry.setAttribute('bladeLook', look);
   return geometry;

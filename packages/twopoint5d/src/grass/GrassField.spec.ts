@@ -204,9 +204,9 @@ describe('GrassField', () => {
     for (let i = 0; i < 40; i++) grass.update(cameraAt(i * 80, 2, i * -240, [i * 80 + Math.sin(i), 0, i * -240 + Math.cos(i)]));
     expect(grass.children.length).toBeLessThanOrEqual(meshes + 8);
     expect([...buffers].map((attribute) => (attribute as {version: number}).version)).toEqual(versions);
-    // a strip and two buffers for each of the three rings
-    expect(buffers.size % 3).toBe(0);
-    expect(buffers.size).toBeLessThanOrEqual(9);
+    // the strip, its heads and two buffers for each of the three rings
+    expect(buffers.size % 4).toBe(0);
+    expect(buffers.size).toBeLessThanOrEqual(12);
     grass.dispose();
   });
 
@@ -248,10 +248,16 @@ describe('GrassField', () => {
     grass.dispose();
   });
 
-  it('answers a node for the ground, and refuses what is none', () => {
+  it('answers the colour and the glow of the ground as nodes, and refuses what is none', () => {
     const grass = new GrassField({density: DENSITY});
-    expect((grass.turfNode(vec3(0)) as unknown as {isNode: boolean}).isNode).toBe(true);
-    expect(() => grass.turfNode(1 as never)).toThrow(new TypeError('GrassField#turfNode(): position must be a TSL node, got 1'));
+    const isNode = (node: unknown) => (node as {isNode?: boolean}).isNode === true;
+    expect(isNode(grass.turfNode(vec3(0)))).toBe(true);
+    expect(isNode(grass.turfNode(vec3(0), vec3(1)))).toBe(true);
+    expect(isNode(grass.turfGlowNode(vec3(0)))).toBe(true);
+    const refusal = 'must be a TSL node, got 1';
+    expect(() => grass.turfNode(1 as never)).toThrow(new TypeError(`GrassField#turfNode(): position ${refusal}`));
+    expect(() => grass.turfNode(vec3(0), 1 as never)).toThrow(new TypeError(`GrassField#turfNode(): bare ${refusal}`));
+    expect(() => grass.turfGlowNode(1 as never)).toThrow(new TypeError(`GrassField#turfGlowNode(): position ${refusal}`));
     grass.dispose();
   });
 
@@ -274,6 +280,7 @@ describe('GrassField', () => {
     grass.update(cameraAt(0, 2, 0, [0, 0, -30]));
     expect(grass.children).toEqual([]);
     expect(() => grass.turfNode(vec3(0))).toThrow(new Error('GrassField#turfNode(): the field is disposed'));
+    expect(() => grass.turfGlowNode(vec3(0))).toThrow(new Error('GrassField#turfGlowNode(): the field is disposed'));
     expect(tracks.isDisposed).toBe(false);
     expect(() => new GrassField({density: DENSITY, wind, tracks}).dispose()).not.toThrow();
     tracks.dispose();

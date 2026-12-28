@@ -1,4 +1,4 @@
-import {float, vec2, vec3} from 'three/tsl';
+import {float, mix, vec2, vec3} from 'three/tsl';
 import {
   Box3,
   Color,
@@ -33,12 +33,13 @@ import {GUST_TEXELS, gustNoise} from '../wind/gustNoise.js';
 import {Wind, WindInternals} from '../wind/Wind.js';
 import {type PatchBlades, patchBlades, patchGeometry} from './grassBlades.js';
 import {type GrassLook, type ReadGrassLook, readGrassLook, SUMMER_DAY} from './grassLook.js';
-import {type GrassGraph, type GrassUniforms, grassBlade, grassUniforms, type N, splitAtWhite, turfColor} from './grassNodes.js';
+import {type GrassGraph, type GrassUniforms, glowOf, grassBlade, grassUniforms, type N, turf} from './grassNodes.js';
 import {bladesOf, bladesPerCell, CELL, type GrassRing, grassRings, shareAt} from './grassRings.js';
 
 const NEW = 'new GrassField()';
 const UPDATE = 'GrassField#update()';
 const TURF_NODE = 'GrassField#turfNode()';
+const TURF_GLOW_NODE = 'GrassField#turfGlowNode()';
 
 const MAX_BLADES = 1_000_000;
 
@@ -172,6 +173,7 @@ export class GrassField extends Object3D {
   readonly #material: MeshBasicNodeMaterial;
   readonly #noise: DataTexture;
   readonly #eye = new Vector3();
+  readonly #turf = new WeakMap<Node<'vec3'>, N>();
   #quality = 1;
   #bladeCount = 0;
   #disposed = false;
@@ -282,11 +284,11 @@ export class GrassField extends Object3D {
     this.#material = new MeshBasicNodeMaterial({side: DoubleSide, fog: finish === undefined});
     this.#material.name = 'GrassField';
     const {position, tone} = grassBlade(this.#graph);
-    const {color: shown, emissive} = splitAtWhite(tone);
+    const glow = glowOf(tone);
     this.#material.positionNode = position;
-    this.#material.colorNode = shown;
+    this.#material.colorNode = tone.sub(glow);
     // three reads the emission of every node material; its types name it on the lit ones alone
-    (this.#material as {emissiveNode?: N}).emissiveNode = emissive;
+    (this.#material as {emissiveNode?: N}).emissiveNode = glow;
   }
 
   /**
@@ -387,20 +389,42 @@ export class GrassField extends Object3D {
   /**
    * The colour of the ground under the grass and beyond the last blade: dark soil between near blades, the meadow itself,
    * with its gusts, where they thin out. It is lit already, so it belongs into the `colorNode` of a material without lights,
-   * `MeshBasicNodeMaterial`; mix it with what the ground shows where no grass grows. The `finish` of the field is not in
-   * it: the page applies its own to the whole ground, or leaves both to the fog of the scene.
+   * `MeshBasicNodeMaterial`. The `finish` of the field is not in it: the page applies its own to the whole ground, or
+   * leaves both to the fog of the scene.
    *
    * It reads the functions of the field once a pixel. Take it out of the material before {@link dispose}.
    *
    * @param position a point of the ground in the world, as a rule `positionWorld`
+   * @param bare the lit colour of the ground where no grass grows: where `height` answers 0, and beyond the `area`.
+   *   Without it the answer is grass everywhere, and the page mixes its own ground in
    * @throws a `TypeError` for what is no TSL node; an `Error` once disposed
    */
-  turfNode(position: Node<'vec3'>): Node<'vec3'> {
-    if (this.#disposed) throw new Error(`${TURF_NODE}: the field is disposed`);
-    if ((position as {isNode?: unknown} | null | undefined)?.isNode !== true) {
-      throw new TypeError(`${TURF_NODE}: position must be a TSL node, got ${describeThreeValue(position, 'isNode')}`);
+  turfNode(position: Node<'vec3'>, bare?: Node<'vec3'> | Node<'color'>): Node<'vec3'> {
+    const ground = this.#turfAt(position, TURF_NODE);
+    if (bare === undefined) return ground.xyz;
+    if (!isNode(bare)) {
+      throw new TypeError(`${TURF_NODE}: bare must be a TSL node, got ${describeThreeValue(bare, 'isNode')}`);
     }
-    return turfColor(this.#graph, position);
+    return mix(bare as Node<'vec3'>, ground.xyz, ground.w) as Node<'vec3'>;
+  }
+
+  /**
+   * The part of {@link turfNode} that is brighter than white, for the `emissiveNode` of the ground: with it a field that
+   * glows under a bloom of what the materials emit glows on beyond its last blade. Take it off the colour, or it counts
+   * twice. It is 0 where no grass grows.
+   *
+   * ```ts
+   * const glow = grass.turfGlowNode(positionWorld);
+   * soil.colorNode = grass.turfNode(positionWorld).sub(glow);
+   * soil.emissiveNode = glow;
+   * ```
+   *
+   * @param position a point of the ground in the world, as a rule `positionWorld`
+   * @throws a `TypeError` for what is no TSL node; an `Error` once disposed
+   */
+  turfGlowNode(position: Node<'vec3'>): Node<'vec3'> {
+    const ground = this.#turfAt(position, TURF_GLOW_NODE);
+    return glowOf(ground.xyz).mul(ground.w);
   }
 
   /** Releases the geometries, the material and the texture and leaves the scene. A second call does nothing. */
@@ -425,6 +449,17 @@ export class GrassField extends Object3D {
     if (shade !== undefined) u.shade.value.copy(shade);
     if (earColor !== undefined) u.earColor.value.copy(earColor);
     if (shine !== undefined) u.shine.value = shine;
+  }
+
+  /** The turf at a point, one node for its colour and its glow, so that a material which reads both works it out once. */
+  #turfAt(position: Node<'vec3'>, subject: string): N {
+    if (this.#disposed) throw new Error(`${subject}: the field is disposed`);
+    if (!isNode(position)) {
+      throw new TypeError(`${subject}: position must be a TSL node, got ${describeThreeValue(position, 'isNode')}`);
+    }
+    let node = this.#turf.get(position);
+    if (node === undefined) this.#turf.set(position, (node = turf(this.#graph, position)));
+    return node;
   }
 
   /** Draws the patch at `(column, row)` of a ring if it is in sight, or, where it lies too near for the ring or mostly outside the area, the nine patches of the finer ring it consists of. */
@@ -514,6 +549,8 @@ export class GrassField extends Object3D {
     return patch;
   }
 }
+
+const isNode = (value: unknown): boolean => (value as {isNode?: unknown} | null | undefined)?.isNode === true;
 
 function checkGround(ground: unknown, xz: Node<'vec2'>): void {
   if (typeof ground === 'number') {

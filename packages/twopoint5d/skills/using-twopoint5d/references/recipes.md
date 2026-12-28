@@ -317,7 +317,7 @@ alone, works on a flat ground too, and meets the others through a function or a 
    }
    ```
 
-8. [Grass field](https://twopoint5d.dev/atlas/open-world/grass-field/) — a meadow of single blades around the camera, on the terrain of step 1, in the `Wind` of step 6 and out of the way of the `GroundTracks` of step 7. The ground reads `turfNode(positionWorld)` in a `MeshBasicNodeMaterial`, since that colour is lit already; without it the meadow ends in a ring. All lengths but `area` count in blade heights: set `bladeHeight` first (0.12 a lawn, 1 a meadow, 2.6 maize) and leave `reach` and `density` alone. `update(camera)` comes after the camera has moved. On a graphics unit inside a CPU start with `quality` at 0.25. Guide: [grass](https://twopoint5d.dev/docs/open-world/#a-meadow-of-single-blades-grassfield).
+8. [Grass field](https://twopoint5d.dev/atlas/open-world/grass-field/) — a meadow of single blades around the camera, on the terrain of step 1, in the `Wind` of step 6 and out of the way of the `GroundTracks` of step 7. The ground reads `turfNode(positionWorld)` in a `MeshBasicNodeMaterial`, since that colour is lit already; without it the meadow ends in a ring. All lengths but `area` count in blade heights: set `bladeHeight` first (0.12 a lawn, 1 a meadow, 2.6 maize) and leave `reach` and `density` alone. `update(camera)` comes in every frame after the camera has moved; without it nothing is drawn. A field that glows hands the glow of its ground over in `turfGlowNode()`. On a graphics unit inside a CPU start with `quality` at 0.25. Guide: [grass](https://twopoint5d.dev/docs/open-world/#a-meadow-of-single-blades-grassfield).
 
    ```ts check
    import {GrassField, type GroundTracks, type Terrain, TerrainMesh, type Wind} from '@spearwolf/twopoint5d';
@@ -344,7 +344,7 @@ alone, works on a flat ground too, and meets the others through a function or a 
    scene.add(grass);
 
    const soil = new MeshBasicNodeMaterial();
-   soil.colorNode = mix(color('#6b5a45'), grass.turfNode(positionWorld), grows(positionWorld.xz));
+   soil.colorNode = grass.turfNode(positionWorld, color('#6b5a45')); // the second colour, lit, where no grass grows
    export const ground = new TerrainMesh(terrain, soil);
    scene.add(ground);
 
