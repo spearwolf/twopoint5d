@@ -365,10 +365,11 @@ import {description, title} from './_ash-drift.json';
     const opening = still.matches ? 0 : Number(query.get('at') ?? (query.get('preview') === '1' ? 2.2 : 0.5)) || 0;
     for (let t = 0; t < opening; t += 1 / 60) step(1 / 60);
 
+    // `?hold=1` stops the world, for a look at one frame, and so does the picture of the card
+    const held = query.get('hold') === '1' || query.get('preview') === '1';
     let frames = 0;
     on(display, OnDisplayRenderFrame, Priority.High, ({now, deltaTime}) => {
-      // `?hold=1` stops the world, for a look at one frame
-      const seconds = query.get('hold') === '1' && frames > 0 ? 0 : Math.min(deltaTime, 0.1);
+      const seconds = held && frames > 0 ? 0 : Math.min(deltaTime, 0.1);
       step(seconds);
 
       // the map goes where the camera looks, then ages and is drawn, before anything that reads it
