@@ -232,16 +232,21 @@ not blown about.
 
 ### Strength, speed and size for your scene
 
-`size` is how long a gust is along the wind; `speed` how fast it travels, in a breeze and in a storm.
-Both are in units of the scene, and their ratio is how long a gust lasts for who stands still: the
-defaults, 45 units at 4 to 13 a second, blow over a figure for some five seconds.
+`size` is about how far the gusts follow each other along the wind — a gust itself is some half as long,
+shorter in a breeze and longer in a storm —, `speed` how fast they travel, in a breeze and in a storm. Both
+are in units of the scene, and their ratio is how often a gust comes by: with the defaults, at a strength of
+0.5, one reaches a figure every five seconds or so and blows over it for one to two and a half.
 
 | scene | `size` | `speed` | why |
 | --- | --- | --- | --- |
 | a survivor on foot between dead fields, in metres | 45, the default | `[4, 13]`, the default | gusts are seen coming over the field |
-| a brawl on a roof, a street canyon | 8 to 12 | `[3, 9]` | the stage is 20 units wide: one gust crosses it at a time |
+| a brawl on a roof, a street canyon | 8 to 12 | `[3, 9]` | the stage is 20 units wide: one or two gusts are on it at a time |
 | a racer, a flight over solar farms | 100 to 150 | `[12, 35]` | from afar and at speed small gusts turn to noise |
-| a side view in pixels, 48 to the metre | 400 | `[200, 600]` | the same wind in another unit |
+| a side view in pixels, 48 to the metre | 400 | `[200, 600]` | the wind of the roof in another unit; the bend as well: `bend: [4, 24]` for grass |
+
+`bend` and `windHeight` count in units too. In a world of pixels the defaults move a tuft by half a pixel:
+`bend: [4, 24]` is grass at 48 pixels to the metre, and under `'height'` and `'hang'` `windHeight` is the height
+or the length in pixels.
 
 A side view whose art stands in the plane of x and y works as it is, with the wind along x:
 `direction: [1, 0]` or `[-1, 0]`.
@@ -271,7 +276,9 @@ export function plantWood(wind: Wind, pine: {sheet: ImpostorSheet; parts: Object
 
 - **Shadows bend along.** A [`GroundShadowMap`](sprites.md#shadows-on-the-ground-groundshadowmap) with
   this field added draws its near map in every frame in which the wind has moved on, and its farther maps
-  at rest; the shadow and reflection passes of sprites draw the bend as well.
+  at rest; the shadow and reflection passes of sprites draw the bend as well. The map knows `bendByWind()`; a mesh stage
+  of your own that reads `gustNode()` moves the object, but its near shadow stands until something else
+  redraws the map.
 - **Light that drifts with it.** `LightPatches` has a uniform of its own:
   `wood.setUniform('windDirection', wind.x, wind.z)`.
 
@@ -291,7 +298,7 @@ alive.
 | `direction` | `[1, 0]` | where the wind blows to, x and z of the world, any length above 0. Fixed for the life of the wind |
 | `strength` | `0.5` | 0 a breeze, 1 a storm: more gusts, faster, a farther bend. Written at any time through `wind.strength` |
 | `speed` | `[4, 13]` | units a second the gusts travel in a breeze and in a storm |
-| `size` | `45` | units a gust is long along the wind; across it, it is about twice as wide |
+| `size` | `45` | about how many units the gusts lie apart along the wind; a gust is some half as long, and twice as wide as it is long |
 
 | on a `Wind` | what it answers |
 | --- | --- |
@@ -306,7 +313,7 @@ alive.
 | --- | --- | --- |
 | `weight` | `'top'` | `'top'` for sprites that stand on their foot; `'height'` for models and impostors, and for any sprite that stands on its instance position; `'hang'` for what hangs from its instance position |
 | `bend` | `[0.08, 0.5]` | how far the moving end goes at the crest of a gust, in a breeze and in a storm, in units of the mesh. The default is grass; a tree of 12 units takes `[0.2, 1.4]`. A breeze of 0 stands still at strength 0 |
-| `sway` | `0.15` | the share of the bend that swings all the time; 0 for a stiff mast |
+| `sway` | `0.15` | the share of the bend that swings all the time; 0 for a stiff mast, and for what travels |
 
 | uniform of the kind | starts at | what it is |
 | --- | --- | --- |
@@ -315,8 +322,11 @@ alive.
 
 - **A shorter plant of a species** bends less under `'height'`, as it reaches less far up; `'top'` bends
   every sprite by the full amount, whatever its size.
-- **Grass that gives way to feet** takes `'height'` as well: what has been trodden down lies low and
-  catches little wind, where `'top'` reads the picture and not where it lies.
+- **Grass that gives way to feet** takes `'height'`, with `windHeight` at the height of the plant: what has
+  been trodden down lies low and catches little wind. `'top'` reads the picture and not where it lies, and is
+  refused beside `bendByTracks()`.
+- **What travels** — a banner on a car, a walking figure's cape as a sprite — takes `sway: 0`: the step of
+  the sway hangs on the place, and at speed it turns into a shake.
 - **On the quad a sprite shears**, on `gridBase({columns: 1, rows: 4})` it bends; a model needs rows of
   vertices along its height in the same way.
 - **The wind blows in the world.** A mesh that is moved or turned bends the same way as its neighbour;
@@ -335,7 +345,7 @@ alive.
 - `bendByWind()`: what is no `Wind`, a weight it does not know, a `bend` that is no pair, with a
   `TypeError`; a `bend` or a `sway` that is not finite, with a `RangeError`.
 - `defineSprite()` and `defineMeshKind()`: a second `bendByWind()`, a `wave()` that sways the kind as
-  well, `'top'` on a model or on a sprite without `QuadSize`.
+  well, `'top'` on a model, on a sprite without `QuadSize` and beside `bendByTracks()`.
 
 ### What a wind costs, and what it does not do
 

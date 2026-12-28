@@ -102,7 +102,7 @@ alone, works on a flat ground too, and meets the others through a function or a 
 
 <!-- step: shadows -->
 
-6. [Gusts that run over the land](https://twopoint5d.dev/atlas/open-world/gusts/) — one `Wind` for all that stands, hangs or flies in it: `bendByWind(wind)` for sprites on their foot, `{weight: 'height'}` for models and impostors with `windHeight` set to their height, `{weight: 'hang'}` for banners and laundry; `gustNode()` for the ground and a flag, `gustAt()` for dust, a cape, a glider. `size` is the length of a gust in units: 45 for a land in metres, about 10 for a roof or a street. Guide: [gusts](https://twopoint5d.dev/docs/open-world/#gusts-that-run-over-the-land-wind).
+6. [Gusts that run over the land](https://twopoint5d.dev/atlas/open-world/gusts/) — one `Wind` for all that stands, hangs or flies in it: `bendByWind(wind)` for sprites on their foot, `{weight: 'height'}` for models and impostors with `windHeight` set to their height, `{weight: 'hang'}` for banners and laundry; `gustNode()` for the ground and a flag, `gustAt()` for dust, a cape, a glider. `size` is about how far the gusts lie apart in units: 45 for a land in metres, about 10 for a roof or a street; in a world of pixels `bend` grows with it. Grass that also takes `bendByTracks()` needs `{weight: 'height'}`; what travels takes `sway: 0`. Guide: [gusts](https://twopoint5d.dev/docs/open-world/#gusts-that-run-over-the-land-wind).
 
    ```ts check
    import {bendByWind, defineMeshKind, FeatureMeshes, InstancePosition, Wind, Yaw} from '@spearwolf/twopoint5d';

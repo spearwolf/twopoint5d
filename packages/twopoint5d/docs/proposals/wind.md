@@ -11,14 +11,16 @@ Where the build of phase A left the first draft, each with the section that now 
 
 1. **A third weight, `'hang'`** (§3). The draft held what stands; a banner, laundry or a lamp hangs from its instance
    position and swings by its lower end. It takes `windHeight` as the length below that place.
-2. **`size` is the length of a gust, 45 units**, not that of a turn of the noise, 190 (§3). The turn is eight times as
-   long and nobody sees it; a page picks a number it can look at.
+2. **`size` is about how far the gusts lie apart, 45 units**, not the length of a turn of the noise, 190 (§3). The
+   turn is eight times as long and nobody sees it; a page picks a number it can look at. Measured along the wind, a
+   gust begins every 54 to 61 units and is 17 units long in a breeze, 24 at half strength and 35 in a storm.
 3. **The bend is an even curl** (§4): the stem is an arc of its own length, so its length is kept exactly, and the
    curl ends at 1.5 radians. A large `bend` therefore saturates at 0.6 of the height and folds nothing to the ground.
 4. **`windBend` is a uniform beside `windHeight`** (§3): one feature serves every species of an `ImpostorField`, and a
    shrub gives way by less than a pine.
 5. **`'top'` needs `QuadSize`** (§5): to keep its length a sprite has to know it. It weighs the picture, so grass that
-   `bendByTracks()` treads down takes `'height'`, which weighs how high it still stands.
+   `bendByTracks()` treads down would come down through the ground: the pair is refused, and that grass takes
+   `'height'`, which weighs how high it still stands.
 6. **The options type is `WindSettings`** (§3), because `WindOptions` is the published type of `windAt()`.
 7. **The sway has a clock of its own in the wind** (§4), added up as the way of the gusts is; no `time` is written.
 8. **Out of a turning wind there is no second `Wind` to fade to** (§10): a kind bends by one.
@@ -101,7 +103,8 @@ cape.push(wind.x, wind.z, 1.2 + 3.4 * wind.gustAt(rider.x, rider.z));
 
 - **`new Wind(options)`**: `direction` as x and z, `[1, 0]` without it, any length above 0; `strength` 0 to 1,
   0.5 without it; `speed`, how fast the gusts travel at a breeze and at a storm, `[4, 13]` units a second;
-  `size`, the length of a gust along the wind, 45 units; across the wind it is 2.2 times as wide.
+  `size`, about how far the gusts lie apart along the wind, 45 units; a gust is about half as long and twice as wide
+  as it is long.
 - **`strength`** may be written at any time. **`direction`** is fixed; `x` and `z` answer it, of length 1.
 - **`update(seconds)`** moves the gusts on.
 - **`gustAt(x, z)`** answers the gust at a place, 0 to 1. **`gustNode(xz)`** is the same as a TSL node, in the
@@ -128,13 +131,13 @@ cape.push(wind.x, wind.z, 1.2 + 3.4 * wind.gustAt(rider.x, rider.z));
   and a plant in a storm grows no longer. The curl ends at 1.5 radians. The direction of the world is turned into the
   space of the mesh.
 - **Prints first.** `bendByTracks()` ([`ground-tracks.md`](ground-tracks.md) §4) runs before it, and under
-  `'height'` trodden grass, lying low, catches little wind; `'top'` reads the picture, not where it lies.
+  `'height'` trodden grass, lying low, catches little wind; `'top'` reads the picture, not where it lies, and is refused there (§5).
 - **The wind belongs to nobody's kind.** Its nodes are shared by every feature and material that reads them, as
   those of a `GroundShadowMap` are, so there is no uniform to write per field.
 - **Shadows sway along.** `GroundShadowMap` draws its near map in every frame in which a field sways, and its
   farther maps at rest; it tells by the name `wave` and by `waveAmplitude`. It leaves `bendByWind()` out of the
   farther maps by its name as well, and for the near one compares a count the wind raises with every `update()` above
-  0 seconds and every change of its strength.
+  0 seconds and every change of its strength, unless `windBend` is zero in every species.
 
 ## 5. Module, refusals
 
@@ -148,7 +151,8 @@ Refused, in the words of the library's rules (`AGENTS.md`, "Error and warning me
 - a write of such a `strength`, which leaves the old one; `update()` with seconds that are not finite or below 0;
 - `gustAt()` at a place that is not finite;
 - `bendByWind()`: what is no `Wind`, or a disposed one; a `weight` it does not know; a `bend` or `sway` that is
-  not finite; `'top'` on a mesh kind, as `wave()` refuses it, and on a sprite kind without `QuadSize`;
+  not finite; `'top'` on a mesh kind, as `wave()` refuses it, on a sprite kind without `QuadSize`, and beside a
+  feature named `bendByTracks`, naming `'height'` and `windHeight`;
 - `defineSprite()` and `defineMeshKind()`: `bendByWind()` beside `wave({weight: 'top'})` or
   `wave({weight: 'height'})`, naming the one to take out.
 

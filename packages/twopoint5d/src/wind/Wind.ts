@@ -44,8 +44,9 @@ export interface WindSettings {
   /** How fast the gusts travel in a breeze and in a storm, in units a second; `[4, 13]` by default. */
   readonly speed?: WindRange;
   /**
-   * The length of a gust along the wind, in units; 45 by default, for a land in metres. Across the wind a
-   * gust is about twice as wide. Smaller for a small stage: 8 on a roof, 300 in a world of pixels.
+   * About how far the gusts follow each other along the wind, in units; 45 by default, for a land in metres.
+   * A gust itself is about half as long, shorter in a breeze and longer in a storm, and twice as wide as it
+   * is long. Fit it to the stage: 10 on a roof, 400 in a side view of pixels.
    */
   readonly size?: number;
 }

@@ -110,6 +110,8 @@ export class FieldMirror {
   readonly #followed: readonly Followed[];
   // the index of waveAmplitude in the followed list, -1 for a kind without wave
   readonly #amplitudeAt: number;
+  // the index of windBend in the followed list, -1 for a kind without bendByWind
+  readonly #bendAt: number;
   // the wind the kind bends by, and its revision at the last sync(): it keeps no uniform in the field
   readonly #wind: Wind | undefined;
   #windRevision = -1;
@@ -148,6 +150,7 @@ export class FieldMirror {
     }
     this.#followed = followed;
     this.#amplitudeAt = held.has('wave') ? followed.findIndex(({name}) => name === 'waveAmplitude') : -1;
+    this.#bendAt = followed.findIndex(({name}) => name === 'windBend');
     this.#wind = drawn.map(windOf).find((wind) => wind !== undefined);
     const attributes = spriteKind.description.attributes;
     this.#runs = [...RUNS_WITH_TIME].filter(([name]) => Object.hasOwn(attributes, name));
@@ -173,18 +176,13 @@ export class FieldMirror {
       this.#worldScale = field.matrixWorld.getMaxScaleOnAxis();
       this.#host.changedEverywhere(false);
     }
-    const wind = this.#wind;
-    if (wind !== undefined) {
-      const revision = WindInternals.revision(wind);
-      if (revision !== this.#windRevision) this.#host.changedEverywhere(true);
-      this.#windRevision = revision;
-    }
     const motion = this.#motion;
     motion.timeAdvanced = false;
     motion.swaying = false;
     motion.running = false;
     const followed = this.#followed;
     const list = this.#speciesList;
+    let bends = false;
     for (let i = 0; i < list.length; i++) {
       const species = list[i]!;
       const uniforms = ImpostorFieldInternals.spriteUniformsOf(field, species.name)!;
@@ -196,6 +194,15 @@ export class FieldMirror {
       }
       if (species.runningCount > 0) motion.running = true;
       if (this.#amplitudeAt >= 0 && species.values[this.#amplitudeAt]![0] !== 0) motion.swaying = true;
+      if (this.#bendAt >= 0) {
+        const bend = species.values[this.#bendAt]!;
+        if (bend[0] !== 0 || bend[1] !== 0) bends = true;
+      }
+    }
+    if (this.#wind !== undefined) {
+      const revision = WindInternals.revision(this.#wind);
+      if (bends && revision !== this.#windRevision) this.#host.changedEverywhere(true);
+      this.#windRevision = revision;
     }
     return motion;
   }

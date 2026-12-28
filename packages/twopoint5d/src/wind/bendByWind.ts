@@ -47,7 +47,8 @@ export interface BendByWindOptions {
    * What stays put and what gives way:
    *
    * - `'top'`, the default: the foot of the image stays, its top moves; for sprites, whose size it reads
-   *   from `QuadSize`. On `gridBase()` the sprite bends where the quad shears.
+   *   from `QuadSize`. On `gridBase()` the sprite bends where the quad shears. Not beside `bendByTracks()`:
+   *   grass that gives way to feet takes `'height'`.
    * - `'height'`: weighs by the height above the instance position, `windHeight` the height of the full
    *   bend; for models and impostors, and for sprites that stand on their instance position.
    * - `'hang'`: weighs by the depth below the instance position, `windHeight` the depth of the full bend:
@@ -59,7 +60,7 @@ export interface BendByWindOptions {
    * mesh; `[0.08, 0.5]` by default, which is grass. The start value of the uniform `windBend`.
    */
   readonly bend?: WindRange;
-  /** The share of the bend that swings to and fro all the time, out of step with the neighbours; 0.15 by default. */
+  /** The share of the bend that swings to and fro all the time, out of step with the neighbours; 0.15 by default. 0 for what travels: its step hangs on the place. */
   readonly sway?: number;
 }
 
@@ -95,7 +96,7 @@ export const windOf = (feature: SpriteFeature): Wind | undefined => winds.get(fe
  *   and a `bend` that is no pair; a `RangeError` for a `bend` or a `sway` that is not finite; an `Error`
  *   for a disposed wind
  * @throws from `defineSprite()` and `defineMeshKind()` for a second feature that sways the kind, and for
- *   `'top'` on a mesh kind or without `QuadSize`
+ *   `'top'` on a mesh kind, without `QuadSize` or beside `bendByTracks()`
  */
 export function bendByWind(wind: Wind, options: BendByWindOptions = {}): SpriteFeature {
   if (!(wind instanceof Wind)) throw new TypeError(`${WHERE}: the wind must be a Wind, got ${describeValue(wind)}`);
@@ -146,6 +147,12 @@ function defineBend(wind: Wind, weight: NonNullable<BendByWindOptions['weight']>
       }
       if (!features.some(({name}) => name === 'quadSize')) {
         throw new Error("the weight 'top' reads the height of the sprite from QuadSize — list it, or take the weight 'height'");
+      }
+      // 'top' takes a plant for as high as its picture: one trodden flat would come down through the ground
+      if (features.some(({name}) => name === 'bendByTracks')) {
+        throw new Error(
+          "the weight 'top' does not see how low bendByTracks() has laid the sprite — take bendByWind(wind, {weight: 'height'}) and set windHeight to the height of the plant",
+        );
       }
     },
     uniforms: {windBend: bend, ...(weight !== 'top' && {windHeight: 1})},

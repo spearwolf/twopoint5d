@@ -8,7 +8,7 @@ import {InstancePosition} from '../sprites/features/InstancePosition.js';
 import {QuadSize} from '../sprites/features/QuadSize.js';
 import {wave} from '../sprites/features/Wave.js';
 import {QuadBase} from '../sprites/SpriteBase.js';
-import {MeshOrder, type SpriteFeature} from '../sprites/SpriteFeature.js';
+import {defineFeature, MeshOrder, type SpriteFeature} from '../sprites/SpriteFeature.js';
 import {evaluateNode, stubShaderContext} from '../testing/spriteGraph.js';
 import {type BendByWindOptions, bendByWind, windOf} from './bendByWind.js';
 import {Wind} from './Wind.js';
@@ -154,6 +154,14 @@ describe('bendByWind() in a kind', () => {
     );
   });
 
+  it("refuses 'top' beside bendByTracks(), which lays a plant flat, and takes 'height'", () => {
+    const tracks = defineFeature({name: 'bendByTracks'});
+    const message = "take bendByWind(wind, {weight: 'height'}) and set windHeight to the height of the plant";
+    expect(sprite(QuadSize, tracks, bendByWind(wind))).toThrow(message);
+    expect(sprite(QuadSize, bendByWind(wind), tracks)).toThrow(message);
+    expect(sprite(QuadSize, tracks, bendByWind(wind, {weight: 'height'}))).not.toThrow();
+  });
+
   it("refuses 'top' on a mesh kind and without QuadSize", () => {
     expect(() => defineMeshKind({features: [InstancePosition, bendByWind(wind)]})).toThrow(
       "take bendByWind(wind, {weight: 'height'})",
@@ -288,6 +296,19 @@ describe('the bend', () => {
     expect(span(here)).toBeCloseTo(0.4, 1);
     expect(span(there)).toBeCloseTo(0.4, 1);
     expect(here.indexOf(Math.max(...here))).not.toBe(there.indexOf(Math.max(...there)));
+  });
+
+  it('moves by a hair when the strength does, after an hour of wind', () => {
+    const wind = new Wind({strength: 0.5});
+    for (let i = 0; i < 3600; i++) wind.update(1);
+    const feature = bendByWind(wind, {weight: 'height', bend: [1, 1], sway: 0.5});
+    const tops = () => {
+      const xs = Array.from({length: 40}, (_, i) => i * 13);
+      return xs.map((x) => bent(feature, [x, 10, 0], {instancePosition: [x, 0, 0], windHeight: 10})[0]! - x);
+    };
+    const before = tops();
+    wind.strength = 0.501;
+    tops().forEach((top, i) => expect(Math.abs(top - before[i]!)).toBeLessThan(0.01));
   });
 
   it('follows windBend, and stands still at a windHeight or a size of 0', () => {

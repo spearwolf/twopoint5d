@@ -278,6 +278,18 @@ describe('GroundShadowMap with impostor fields', () => {
     w.field.species('birch').setUniform('windHeight', 12);
     expect(w.frame()).toEqual([16]);
     expect(w.mirrorOf(w.birch)!.uniforms!['windHeight']!.value).toBe(12);
+
+    // one species that bends is enough; none, and the wind blows for nothing
+    w.field.species('birch').setUniform('windBend', 0, 0);
+    expect(w.frame()).toEqual([16]);
+    wind.update(0.1);
+    expect(w.frame()).toEqual([16]);
+    w.field.setUniform('windBend', 0, 0);
+    expect(w.frame()).toEqual([16]);
+    wind.update(0.1);
+    expect(w.frame()).toEqual([]);
+    w.field.setUniform('windBend', 0, 1);
+    expect(w.frame()).toEqual([16]);
   });
 
   it('an object planted near the camera redraws every map, one far off the far map alone', () => {
