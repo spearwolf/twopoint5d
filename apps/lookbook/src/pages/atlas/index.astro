@@ -4,19 +4,12 @@ import {getCollection} from 'astro:content';
 import NewTag from '~components/site/NewTag.astro';
 import {makeUrl} from '~demos/utils/makeUrl';
 import SiteLayout from '~layouts/SiteLayout.astro';
-import {featureUrl, groupByKind, groupByTopic, inlineMarkdown, isNew, isUnreleased} from '../../site/atlas';
+import {featureUrl, groupByKind, groupByTopic, inlineMarkdown, isNew, isUnreleased, leadOf} from '../../site/atlas';
 import {assetKinds, buildKinds, topics} from '../../site/catalogVocabulary';
 import {latestRelease} from '../../site/latestRelease';
 
 const entries = await getCollection('catalog');
 const latest = await latestRelease();
-
-// the first sentence of an entry's lead, the text before its first `## `
-const leadOf = (body: string | undefined): string => {
-  const lead = (body ?? '').split(/^## /m)[0]?.replace(/\s+/g, ' ').trim() ?? '';
-  const end = lead.indexOf('. ');
-  return end < 0 ? lead : lead.slice(0, end + 1);
-};
 
 const features = entries.map((entry) => ({
   ...entry,

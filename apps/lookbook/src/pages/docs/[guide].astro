@@ -2,6 +2,7 @@
 import {getCollection, render} from 'astro:content';
 import {makeUrl} from '~demos/utils/makeUrl';
 import SiteLayout from '~layouts/SiteLayout.astro';
+import {leadOf, plainText} from '../../site/atlas';
 import {GUIDES} from '../../site/guides';
 import {twinPath} from '../../site/markdownTwin';
 
@@ -23,7 +24,12 @@ const [name = title, about] = title.split(/:\s+/, 2);
 const next = GUIDES[(index + 1) % GUIDES.length]!;
 ---
 
-<SiteLayout title={title} section="docs" twin={twinPath(makeUrl(`docs/${entry.id}/`))}>
+<SiteLayout
+  title={title}
+  description={plainText(leadOf(entry.body))}
+  section="docs"
+  twin={twinPath(makeUrl(`docs/${entry.id}/`))}
+>
   {/* the h1 is the one of the guide itself, which pages.css keeps for a reader of the outline */}
   <div slot="head" class="guide-head" aria-hidden="true">
     <span class="guide-number frak">{index + 1}</span>

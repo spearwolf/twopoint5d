@@ -1,0 +1,24 @@
+---
+// What a page says of itself in its head: to a search engine, and as the card a link to it becomes in a chat or a feed.
+import assetsUrl from '~demos/utils/assetsUrl';
+
+export interface Props {
+  title: string;
+  /** one line of plain text */
+  description?: string;
+  /** the URL of the picture of the card; without one it is the poster of the front page */
+  image?: string;
+}
+
+const {title, description, image = assetsUrl('poster/social.jpg')} = Astro.props;
+const absolute = (url: string) => new URL(url, Astro.site).href;
+---
+
+{description && <meta name="description" content={description} />}
+<meta property="og:site_name" content="twopoint5d" />
+<meta property="og:type" content="website" />
+<meta property="og:url" content={absolute(Astro.url.pathname)} />
+<meta property="og:title" content={title} />
+{description && <meta property="og:description" content={description} />}
+<meta property="og:image" content={absolute(image)} />
+<meta name="twitter:card" content="summary_large_image" />

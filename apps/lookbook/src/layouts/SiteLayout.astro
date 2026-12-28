@@ -4,6 +4,7 @@
 // it, `aside` the contents beside the text from lg on. A page with a Markdown twin (site/markdownTwin.ts)
 // names it in its head and stamps the way there onto its poster.
 import EdgeNav from '~components/site/EdgeNav.astro';
+import PageMeta from '~components/site/PageMeta.astro';
 import SiteFooter from '~components/site/SiteFooter.astro';
 import {makeUrl} from '~demos/utils/makeUrl';
 import '../styles/global.css';
@@ -14,13 +15,15 @@ import '../styles/pages.css';
 export interface Props {
   title: string;
   description?: string;
+  /** the URL of the picture a link to the page shows, see PageMeta.astro */
+  image?: string;
   /** the 404 belongs to none */
   section?: 'docs' | 'atlas' | 'agents' | 'changelog' | 'credits';
   /** the URL of the page as Markdown, or of the /llms.txt for a page that only leads on */
   twin?: string;
 }
 
-const {title, description, section, twin} = Astro.props;
+const {title, description, image, section, twin} = Astro.props;
 
 const hasAside = Astro.slots.has('aside');
 ---
@@ -35,7 +38,7 @@ const hasAside = Astro.slots.has('aside');
     <link rel="alternate" type="text/plain" href={makeUrl('llms.txt')} title="this site for agents" />
     <meta name="generator" content={Astro.generator} />
     <title>{title} • twopoint5d</title>
-    {description && <meta name="description" content={description} />}
+    <PageMeta title={title} description={description} image={image} />
   </head>
   <body class="page antialiased" data-section={section}>
     <EdgeNav section={section} />

@@ -4,6 +4,7 @@
 // page. It loads none of the global styles the other pages share.
 import '@fontsource/bangers/latin-400.css';
 import EdgeNav from '~components/site/EdgeNav.astro';
+import PageMeta from '~components/site/PageMeta.astro';
 import SiteFooter from '~components/site/SiteFooter.astro';
 import {makeUrl} from '~demos/utils/makeUrl';
 import '../styles/landing.css';
@@ -27,7 +28,7 @@ const {title, description} = Astro.props;
     <meta name="generator" content={Astro.generator} />
     <meta name="theme-color" content="#ff0a3c" />
     <title>{title}</title>
-    <meta name="description" content={description} />
+    <PageMeta title={title} description={description} />
   </head>
   <body>
     <EdgeNav />

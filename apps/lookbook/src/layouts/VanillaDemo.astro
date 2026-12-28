@@ -1,7 +1,11 @@
 ---
 import DemoNavBar from '~components/DemoNavBar.astro';
+import PageMeta from '~components/site/PageMeta.astro';
+import demoPreviewImageUrl from '~demos/utils/demoPreviewImageUrl';
 import {FULLSCREEN_CANVAS_ID} from '~demos/utils/fullscreenCanvas';
+import {loadMetadataForDemos} from '~demos/utils/loadMetadataForDemos';
 import {makeUrl} from '~demos/utils/makeUrl';
+import {plainText} from '../site/atlas';
 import '../styles/global.css';
 import '../styles/view-transitions.css';
 // the choreography of a view transition that ends on a demo: in from the explorer
@@ -15,6 +19,9 @@ export interface Props {
 }
 
 const {title, description, fullscreenCanvas = false} = Astro.props;
+
+// the text and the picture of its card on the overview, for a link to the page
+const card = loadMetadataForDemos().demos.find(({url}) => Astro.url.pathname.includes(`${url}/`));
 
 // The layers of a demo, bottom to top: the canvas, the blur and the rainbow line of the
 // DemoNavBar, the <demo-ui> of the page, the logo and the title of the DemoNavBar, and the
@@ -31,6 +38,11 @@ const {title, description, fullscreenCanvas = false} = Astro.props;
     <link rel="icon" type="image/png" sizes="192x192" href={makeUrl('assets/landing/favicon.png')} />
     <meta name="generator" content={Astro.generator} />
     <title>2.5d lookbook &#x2022; {title} demo</title>
+    <PageMeta
+      title={`${title} — a demo of twopoint5d`}
+      description={plainText(card?.shortDescription ?? '')}
+      image={card && demoPreviewImageUrl(card.previewImage)}
+    />
     <!-- the view transition from the explorer takes its snapshot of this page once the navbar is parsed -->
     <link rel="expect" href="#lb-demo-nav" blocking="render" />
     <script is:inline>
