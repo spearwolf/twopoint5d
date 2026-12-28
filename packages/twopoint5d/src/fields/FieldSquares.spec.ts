@@ -261,11 +261,11 @@ describe('FieldSquares', () => {
       field.dispose();
     });
 
-    test('setFocus() and clearFocus() do nothing once disposed', () => {
+    test('setFocus() and clearFocus() do nothing once disposed, and a focus that is not finite is still refused', () => {
       const {field, budget, squares} = block();
       squares.dispose();
       expect(() => squares.setFocus(1, 1)).not.toThrow();
-      expect(() => squares.setFocus(Number.NaN, 1)).not.toThrow();
+      expect(() => squares.setFocus(Number.NaN, 1)).toThrow(RangeError);
       expect(() => squares.clearFocus()).not.toThrow();
       settle(budget);
       expect(calls).toHaveLength(0);

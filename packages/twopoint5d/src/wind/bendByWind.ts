@@ -100,7 +100,7 @@ export const windOf = (feature: SpriteFeature): Wind | undefined => winds.get(fe
  */
 export function bendByWind(wind: Wind, options: BendByWindOptions = {}): SpriteFeature {
   if (!(wind instanceof Wind)) throw new TypeError(`${WHERE}: the wind must be a Wind, got ${describeValue(wind)}`);
-  if (WindInternals.isDisposed(wind)) throw new Error(`${WHERE}: the wind is disposed`);
+  if (wind.isDisposed) throw new Error(`${WHERE}: the wind is disposed`);
   if (!isRecord(options as unknown)) {
     throw new TypeError(`${WHERE}: the options must be an object, got ${describeValue(options)}`);
   }

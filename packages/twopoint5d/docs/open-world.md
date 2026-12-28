@@ -48,6 +48,8 @@ Four games that share nothing, and what each of them takes:
   things, work of your own.
 - **The renderer** is the `WebGPURenderer` of three.js after its `init()`, on WebGPU or on WebGL 2.
 - **What a block cannot use, it refuses** with an error that names the call; what it was handed stays yours.
+- **`isDisposed`** tells whether `dispose()` has run. Afterwards a call with nothing left to do does nothing, one that would
+  build a node throws, and what a block cannot use it still refuses.
 - **`dispose()`** goes from the readers to what they read: ground and grass, then water, fields and things, then tracks,
   shadows and wind, the terrain last.
 

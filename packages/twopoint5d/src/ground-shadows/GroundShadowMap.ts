@@ -81,12 +81,9 @@ export type GroundShadowRenderer = Pick<
  * @internal
  */
 export const GroundShadowMapInternals: {
-  /** Whether `dispose()` has been called on the map. */
-  isDisposed(map: GroundShadowMap): boolean;
   /** Whether the map was given a `heightAt`. */
   onHills(map: GroundShadowMap): boolean;
 } = {
-  isDisposed: unfilledInternal('GroundShadowMapInternals.isDisposed()'),
   onHills: unfilledInternal('GroundShadowMapInternals.onHills()'),
 };
 
@@ -156,7 +153,6 @@ export class GroundShadowMap {
   #disposed = false;
 
   static {
-    GroundShadowMapInternals.isDisposed = (map) => map.#disposed;
     GroundShadowMapInternals.onHills = (map) => map.#heightAt !== undefined;
   }
 
@@ -216,6 +212,11 @@ export class GroundShadowMap {
       sunShift: this.#sunShift,
       fieldDisposed: (field) => this.remove(field),
     };
+  }
+
+  /** Whether {@link dispose} has been called. */
+  get isDisposed(): boolean {
+    return this.#disposed;
   }
 
   /**
@@ -386,13 +387,13 @@ export class GroundShadowMap {
    *   every map where it was
    */
   update(camera: Camera, renderer: GroundShadowRenderer): void {
-    if (this.#disposed) return;
     if ((camera as {isCamera?: unknown} | null | undefined)?.isCamera !== true) {
       throw new TypeError(`${UPDATE}: the camera is no three.js Camera, got ${describeThreeValue(camera, 'isObject3D')}`);
     }
     if (!isTargetRenderer(renderer)) {
       throw new TypeError(`${UPDATE}: the renderer must be a three.js WebGPURenderer, got ${describeValue(renderer)}`);
     }
+    if (this.#disposed) return;
     const now = performance.now();
     camera.getWorldPosition(this.#cameraAt);
     this.#follow();

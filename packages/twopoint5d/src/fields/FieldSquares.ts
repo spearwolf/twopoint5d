@@ -443,9 +443,9 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
    * @throws a `RangeError` for an `x` or a `z` that is not finite; the focus stays as it was
    */
   setFocus(x: number, z: number): void {
-    if (this.#disposed) return;
     assertFinite(x, FOCUS, 'x');
     assertFinite(z, FOCUS, 'z');
+    if (this.#disposed) return;
     this.#focusX = x;
     this.#focusZ = z;
     this.#focused = true;

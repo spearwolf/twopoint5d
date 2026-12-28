@@ -222,6 +222,11 @@ export class ObjectSquares implements IMapTileFactory<object> {
     this.budget.join(this.#work);
   }
 
+  /** Whether {@link dispose} has been called. */
+  get isDisposed(): boolean {
+    return this.#disposed;
+  }
+
   /** Takes note of the square and answers it at once; the budget's `update()` has it made. `undefined` once disposed. */
   createTile(tileCoords: IMap2DTileCoords): object | undefined {
     if (this.#disposed) return undefined;
@@ -260,9 +265,9 @@ export class ObjectSquares implements IMapTileFactory<object> {
    * @throws a `RangeError` for an `x` or a `z` that is not finite; the focus stays as it was
    */
   setFocus(x: number, z: number): void {
-    if (this.#disposed) return;
     assertFinite(x, FOCUS, 'x');
     assertFinite(z, FOCUS, 'z');
+    if (this.#disposed) return;
     this.#focusX = x;
     this.#focusZ = z;
     this.#focused = true;

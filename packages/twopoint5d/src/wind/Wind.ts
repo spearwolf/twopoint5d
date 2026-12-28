@@ -60,13 +60,11 @@ export interface WindSettings {
 
 /** The bridge from `bendByWind()` and the ground shadows to the state of a wind. @internal */
 export const WindInternals: {
-  isDisposed(wind: Wind): boolean;
   /** The angle of the sway in radians, one for all that stands in the wind. */
   swayNode(wind: Wind): Node<'float'>;
   /** A count that goes up whenever what bends in the wind stands otherwise than before. */
   revision(wind: Wind): number;
 } = {
-  isDisposed: unfilledInternal('WindInternals.isDisposed()'),
   swayNode: unfilledInternal('WindInternals.swayNode()'),
   revision: unfilledInternal('WindInternals.revision()'),
 };
@@ -122,7 +120,6 @@ export class Wind {
   #disposed = false;
 
   static {
-    WindInternals.isDisposed = (wind) => wind.#disposed;
     WindInternals.swayNode = (wind) => wind.#run.z as unknown as Node<'float'>;
     WindInternals.revision = (wind) => wind.#revision;
   }
@@ -162,6 +159,11 @@ export class Wind {
     this.#texture.wrapS = this.#texture.wrapT = RepeatWrapping;
     this.#texture.minFilter = this.#texture.magFilter = LinearFilter;
     this.#texture.needsUpdate = true;
+  }
+
+  /** Whether {@link dispose} has been called. */
+  get isDisposed(): boolean {
+    return this.#disposed;
   }
 
   /** The x of the direction, of length 1: `water.setWind(wind.x, wind.z, wind.strength)`. */

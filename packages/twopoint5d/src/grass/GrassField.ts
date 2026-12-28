@@ -34,7 +34,7 @@ import {isNode} from '../utils/isNode.js';
 import {isRecord} from '../utils/isRecord.js';
 import {readTowardsSun} from '../utils/readTowardsSun.js';
 import {GUST_TEXELS, gustNoise} from '../wind/gustNoise.js';
-import {Wind, WindInternals} from '../wind/Wind.js';
+import {Wind} from '../wind/Wind.js';
 import {EAR_LENGTH, type PatchBlades, patchBlades, patchGeometry} from './grassBlades.js';
 import {type GrassLook, type ReadGrassLook, readGrassLook, SUMMER_DAY} from './grassLook.js';
 import {type GrassGraph, type GrassUniforms, glowOf, grassBlade, grassUniforms, type N, turf} from './grassNodes.js';
@@ -223,7 +223,7 @@ export class GrassField extends Object3D {
     assertAnswersNode(finish, NEW, 'finish', place, place);
     if (wind !== undefined) {
       if (!(wind instanceof Wind)) throw new TypeError(`${NEW}: wind must be a Wind, got ${describeValue(wind)}`);
-      if (WindInternals.isDisposed(wind)) throw new Error(`${NEW}: the wind is disposed`);
+      if (wind.isDisposed) throw new Error(`${NEW}: the wind is disposed`);
     }
     if (tracks !== undefined) {
       if (!(tracks instanceof GroundTracks)) {
@@ -293,6 +293,11 @@ export class GrassField extends Object3D {
     this.#material.colorNode = tone.sub(glow);
     // three reads the emission of every node material; its types name it on the lit ones alone
     (this.#material as {emissiveNode?: N}).emissiveNode = glow;
+  }
+
+  /** Whether {@link dispose} has been called. */
+  get isDisposed(): boolean {
+    return this.#disposed;
   }
 
   /**

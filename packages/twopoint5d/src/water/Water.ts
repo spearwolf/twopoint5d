@@ -257,6 +257,11 @@ export class Water extends Object3D {
     this.level = level;
   }
 
+  /** Whether {@link dispose} has been called. */
+  get isDisposed(): boolean {
+    return this.#disposed;
+  }
+
   /** The height of the still surface, in units of the scene; write it to let the water rise or fall. A number that is not finite throws. */
   get level(): number {
     return this.#uniforms.level.value;

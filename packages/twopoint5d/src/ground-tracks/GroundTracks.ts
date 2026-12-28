@@ -272,7 +272,7 @@ export class GroundTracks<Kind extends string = string> {
     this.#pressMesh = this.#meshOf(this.#pressGeometry, this.#pressMaterial);
   }
 
-  /** `true` once {@link dispose} has run. */
+  /** Whether {@link dispose} has been called. */
   get isDisposed(): boolean {
     return this.#disposed;
   }
@@ -375,11 +375,11 @@ export class GroundTracks<Kind extends string = string> {
    *   lacks a call of {@link GroundTracksRenderer}
    */
   update(seconds: number, renderer: GroundTracksRenderer): void {
-    if (this.#disposed) return;
     assertFiniteAtLeast(seconds, UPDATE, 'seconds', 0);
     if (!isTargetRenderer(renderer)) {
       throw new TypeError(`${UPDATE}: the renderer must be a three.js WebGPURenderer, got ${describeValue(renderer)}`);
     }
+    if (this.#disposed) return;
     this.#now += seconds;
     const {x, y: z} = this.#center.value;
     if (this.#dirty || x !== this.#followedX || z !== this.#followedZ || this.#fades()) this.#draw(renderer);

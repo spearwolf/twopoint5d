@@ -28,7 +28,7 @@ export function groundShade(map: GroundShadowMap): SpriteFeature {
   if (!(map instanceof GroundShadowMap)) {
     throw new TypeError(`groundShade: the map must be a GroundShadowMap, got ${describeValue(map)}`);
   }
-  if (GroundShadowMapInternals.isDisposed(map)) throw new Error('groundShade: the map is disposed');
+  if (map.isDisposed) throw new Error('groundShade: the map is disposed');
   const known = features.get(map);
   if (known !== undefined) return known;
   const feature = defineFeature({

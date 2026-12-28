@@ -624,7 +624,7 @@ describe('ObjectSquares', () => {
     // afterwards every call does nothing
     expect(squares.createTile(tile(2, 0))).toBeUndefined();
     squares.destroyTile(made);
-    squares.setFocus(Number.NaN, 0);
+    squares.setFocus(1, 0);
     squares.clearFocus();
     squares.update();
     budget.update(0);

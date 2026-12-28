@@ -177,6 +177,11 @@ export class TerrainMesh extends Group {
     material.needsUpdate = true;
   }
 
+  /** Whether {@link dispose} has been called. */
+  get isDisposed(): boolean {
+    return this.#disposed;
+  }
+
   /**
    * Shows the tiles the terrain holds and picks how finely each is drawn from its distance to `camera`; a
    * coarse tile leaves out what a finer level holds. A still frame allocates nothing. Call it once per frame,
