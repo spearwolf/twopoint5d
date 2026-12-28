@@ -1,5 +1,6 @@
+import {ObjectSquares} from '@spearwolf/twopoint5d';
 import {describe, expect, it} from 'vitest';
-import {crossroadAt, highwayAt, isCrossroad, isHighway, offRoad, POLE_EVERY, poleAt, SQUARE} from './highways';
+import {crossroadAt, highwayAt, isCrossroad, isHighway, offRoad, POLE_EVERY, polesOf, SQUARE} from './highways';
 
 describe('highways', () => {
   it('runs a highway through the middle of every eighth column, in both directions without an end', () => {
@@ -21,15 +22,21 @@ describe('highways', () => {
   });
 });
 
-describe('poleAt()', () => {
-  it('answers a pole by its number alone, so that both squares of a wire agree on it', () => {
-    expect(poleAt(7, 40, 12)).toEqual(poleAt(7, 40, 12));
-    expect(poleAt(7, 40, 12)).not.toEqual(poleAt(8, 40, 12));
-    expect(poleAt(7, 40, 3).z - poleAt(7, 40, 2).z).toBe(POLE_EVERY);
+describe('polesOf()', () => {
+  const things = new ObjectSquares(() => {}, {seed: 7});
+
+  it('goes on evenly from square to square, and answers the same poles whoever asks', () => {
+    const asked = (row: number) => polesOf(40, row, things.randomOf(0, row));
+    const line = [...asked(-1), ...asked(0), ...asked(1)];
+    line.slice(1).forEach(({z}, i) => expect(z - line[i]!.z).toBe(POLE_EVERY));
+    expect(asked(1)).toEqual(line.slice(4));
+    expect(asked(1)[0]!.leanX).not.toBe(asked(0)[0]!.leanX);
   });
 
   it('has some of them lean hard, and none of them lie down', () => {
-    const leans = Array.from({length: 400}, (_, i) => Math.abs(poleAt(7, 40, i).leanX));
+    const leans = Array.from({length: 200}, (_, row) => polesOf(40, row, things.randomOf(0, row)))
+      .flat()
+      .map(({leanX}) => Math.abs(leanX));
     expect(Math.max(...leans)).toBeLessThan(0.26);
     expect(leans.filter((lean) => lean > 0.15).length).toBeGreaterThan(20);
   });

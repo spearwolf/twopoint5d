@@ -41,24 +41,19 @@ export interface Pole {
   leanZ: number;
 }
 
-/** a random number of a pole and a wire, from 0 up to 1, worked out from its place alone */
-function hash(seed: number, x: number, index: number): number {
-  let h = Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(Math.round(x), 0xc2b2ae35) ^ Math.imul(index, 0x27d4eb2f);
-  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
-  h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
-  return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
-}
-
 /**
- * The pole number `index` of the line along the highway at `highway`. A wire hangs between two poles that may stand in
- * two squares, and either may be made first: so a pole follows from its number and not from the dice of its square.
+ * The poles of a square along the highway at `highway`, out of the dice of that square. A wire hangs between two poles
+ * that may stand in two squares, and either may be made first: so the other square's poles are asked for the same way,
+ * with `ObjectSquares#randomOf()`.
  */
-export function poleAt(seed: number, highway: number, index: number): Pole {
-  const lean = hash(seed, highway, index * 3);
-  return {
-    x: highway + POLE_ASIDE + 0.8 * (hash(seed, highway, index * 3 + 1) - 0.5),
-    z: (index + 0.5) * POLE_EVERY,
-    leanX: (lean - 0.5) * (lean > 0.8 ? 0.5 : 0.14),
-    leanZ: (hash(seed, highway, index * 3 + 2) - 0.5) * 0.12,
-  };
+export function polesOf(highway: number, row: number, random: () => number): Pole[] {
+  return Array.from({length: SQUARE / POLE_EVERY}, (_, i) => {
+    const lean = random();
+    return {
+      x: highway + POLE_ASIDE + 0.8 * (random() - 0.5),
+      z: row * SQUARE + (i + 0.5) * POLE_EVERY,
+      leanX: (lean - 0.5) * (lean > 0.8 ? 0.5 : 0.14),
+      leanZ: (random() - 0.5) * 0.12,
+    };
+  });
 }

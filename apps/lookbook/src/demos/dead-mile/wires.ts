@@ -1,6 +1,6 @@
 import {attribute, cameraPosition, color, cross, normalize, positionGeometry} from 'three/tsl';
 import {BufferAttribute, BufferGeometry, DoubleSide, Euler, MeshBasicNodeMaterial, Vector3} from 'three/webgpu';
-import {type Pole, poleAt} from './highways';
+import type {Pole} from './highways';
 import {type N, PALETTE} from './look';
 
 /** where the wires are tied to a pole, measured from its foot */
@@ -18,13 +18,13 @@ const tieOf = (pole: Pole, tie: Vector3, out: Vector3): Vector3 =>
     .add(new Vector3(pole.x, 0, pole.z));
 
 /**
- * The wires from each of the poles `indices` to the one behind it, which stands in the next square where the pole is the
- * last of its own. Some are torn, and hang down from their pole. Built for one square: whoever builds it disposes it.
+ * The wires from each of the poles to the one after it, the last of which stands in the next square and starts none.
+ * Some are torn, and hang down from their pole. Built for one square: whoever builds it disposes it.
  */
-export function wireGeometry(seed: number, highway: number, indices: readonly number[]): BufferGeometry {
+export function wireGeometry(poles: readonly Pole[]): BufferGeometry {
   const [places, ways, sides, corners]: [number[], number[], number[], number[]] = [[], [], [], []];
-  for (const index of indices) {
-    const [pole, next] = [poleAt(seed, highway, index), poleAt(seed, highway, index + 1)];
+  for (let n = 1; n < poles.length; n++) {
+    const [pole, next] = [poles[n - 1]!, poles[n]!];
     TIES.forEach((tie, k) => {
       tieOf(pole, tie, from);
       tieOf(next, tie, to);

@@ -12,7 +12,7 @@ import {
 import {Mesh, type MeshBasicNodeMaterial, type Object3D} from 'three/webgpu';
 import {type Block, reachOf} from './crash';
 import type {Horde} from './Horde';
-import {isHighway, POLE_EVERY, poleAt, SQUARE} from './highways';
+import {isHighway, polesOf, SQUARE} from './highways';
 import type {Lamp} from './Lamps';
 import {deadOf, FOOTPRINTS, type Kind, type Thing, thingsOf} from './places';
 import {wireGeometry, wireMaterial} from './wires';
@@ -133,20 +133,22 @@ export class Wasteland {
   }
 
   /** The poles of a square and the wires from each to the next: the last one ends on a pole of the next square, whether it stands yet or not. */
-  #hangWires({row, x, group, onFree}: ObjectSquare): void {
-    const {models, seed} = this.#options;
+  #hangWires({col, row, x, group, onFree}: ObjectSquare): void {
+    const {models} = this.#options;
     const highway = x + SQUARE / 2;
-    const indices = [0, 1].map((i) => (row * SQUARE) / POLE_EVERY + i);
-    for (const index of indices) {
-      const {leanX, leanZ, ...place} = poleAt(seed, highway, index);
-      const thing: Thing = {id: `pole ${highway},${index}`, kind: 'pole', ...place, yaw: 0, roll: 0, poster: 0};
+    // from the first number of each square on, which its wrecks have drawn as well: nobody sees that a pole leans by the
+    // number of a wreck
+    const poles = polesOf(highway, row, this.things.randomOf(col, row));
+    const [next] = polesOf(highway, row + 1, this.things.randomOf(col, row + 1));
+    for (const {leanX, leanZ, x: poleX, z: poleZ} of poles) {
+      const thing: Thing = {id: `pole ${highway},${poleZ}`, kind: 'pole', x: poleX, z: poleZ, yaw: 0, roll: 0, poster: 0};
       const pole = stand(models[thing.kind]!, thing);
       pole.rotation.set(leanZ, 0, leanX);
       pole.updateMatrix();
       group.add(pole);
       this.#block(thing, pole, onFree);
     }
-    const geometry = wireGeometry(seed, highway, indices);
+    const geometry = wireGeometry([...poles, next!]);
     onFree(() => geometry.dispose()); // built for this square alone, so it goes with it
     group.add(new Mesh(geometry, this.#wire));
   }
