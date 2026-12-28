@@ -53,7 +53,21 @@ export interface IMap2DTileCoords {
 }
 
 export interface IMapTileFactory<T = unknown> {
+  /**
+   * Hands over the {@link IMap2DTileRenderer.node} of the renderer the factory serves, once, as the
+   * renderer is built: the place for what the factory draws its tiles with, laid out by the
+   * coordinates in the `view` of each tile.
+   *
+   * **The node does not stand still.** Every update cycle places it at the `offset` of the visible
+   * tiles, which is minus the center of the map: under a `RectangularVisibilityArea` whose center
+   * follows the camera, the node travels with every step, and brings the point of the map at the center
+   * to the origin of the map node. What is put into it in world coordinates floats off. Things that
+   * stand in a world go into a group of the factory's own instead, added to the scene, with this method
+   * left empty — `ObjectSquares` is that factory for houses, props and colliders, `FieldSquares` the
+   * one for plants.
+   */
   addToNode(node: Object3D): void;
+  /** Takes back what {@link addToNode} put into the node; called once, as the renderer is disposed. */
   removeFromNode(node: Object3D): void;
 
   /**

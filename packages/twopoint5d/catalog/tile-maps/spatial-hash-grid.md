@@ -12,6 +12,8 @@ guide:
 combinesWith:
   - id: tile-map
     why: "The map draws the ground, the grid finds what stands on it: the pickups in the rectangle of the view, drawn as sprites of their own."
+  - id: object-squares
+    why: "What blocks the way: a square adds its colliders to the grid and takes them out through `onFree()`, and `findWithin()` answers those near the player, however far the world reaches."
 variants:
   - name: A query per frame
     description: "`grid.findWithin()` fills an array kept across frames with what lies in the cells of the rectangle, each renderable once."

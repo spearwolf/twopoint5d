@@ -96,7 +96,66 @@ alone, works on a flat ground too, and meets the others through a function or a 
 
 <!-- step: plants -->
 
-<!-- step: object-squares -->
+**Houses, wrecks, colliders, triggers** — [Things in an endless world](https://twopoint5d.dev/atlas/open-world/object-squares/):
+one function says what stands in a square of the ground, `ObjectSquares` calls it for the squares around the
+player and undoes them behind. Everything hangs on four rules:
+
+- What stands where follows from `col` and `row`, never from `Math.random()`: the function runs again on every return.
+- Positions are those of the world; the objects go into `group`, everything else gets its way back through `onFree()`.
+- What the player changed — a door opened, a crate broken — is kept by you in a `Set` under a name made of `col`, `row` and an index, and asked before anything is set down.
+- No light in a `group`: each one that comes or goes has three.js build every lit material anew, a hitch of a tenth of a second to nearly a second. A fixed number of lights moves to the nearest lamps, or `renderer.lighting` is a `DynamicLighting` of three.js.
+
+```ts check
+import {
+  AABB2,
+  Map2D,
+  Map2DSpatialHashGrid,
+  Map2DTileRenderer,
+  ObjectSquares,
+  type PlantingBudget,
+  RectangularVisibilityArea,
+} from '@spearwolf/twopoint5d';
+import type {Object3D, Scene} from 'three/webgpu';
+
+declare const scene: Scene;
+declare const budget: PlantingBudget; // the one the plants are under, or a new one
+declare const model: Object3D; // the wreck, loaded before the first frame
+declare function wrecksOf(col: number, row: number): {id: string; x: number; z: number; radius: number}[];
+
+const colliders = new Map2DSpatialHashGrid<{x: number; z: number; radius: number; aabb: AABB2}>(16, 16);
+const cleared = new Set<string>(); // the wrecks the player has removed
+
+const wrecks = new ObjectSquares(
+  ({col, row, group, onFree}) => {
+    for (const {id, x, z, radius} of wrecksOf(col, row)) {
+      if (cleared.has(id)) continue;
+      const wreck = model.clone();
+      wreck.position.set(x, 0, z);
+      group.add(wreck);
+      const collider = {x, z, radius, aabb: new AABB2(x - radius, z - radius, 2 * radius, 2 * radius)};
+      colliders.add(collider);
+      onFree(() => colliders.remove(collider));
+    }
+  },
+  {budget},
+);
+scene.add(wrecks.root);
+
+const map = new Map2D(); // need not be in the scene
+map.tileWidth = map.tileHeight = 80;
+map.visibilitor = new RectangularVisibilityArea(800, 800);
+map.addTileRenderer(new Map2DTileRenderer(wrecks));
+
+export function frame(player: {x: number; z: number}, deltaTime: number) {
+  map.centerX = player.x;
+  map.centerY = player.z;
+  map.update();
+  budget.update(deltaTime);
+}
+```
+
+Pushing the player out of the colliders, a neon city, triggers and sounds:
+[the guide](https://twopoint5d.dev/docs/open-world/#things-in-an-endless-world-objectsquares).
 
 <!-- step: water -->
 

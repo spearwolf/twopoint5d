@@ -63,7 +63,7 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 [`object-squares.md`](../packages/twopoint5d/docs/proposals/object-squares.md) · braucht 1a
 
 - [x] **M** Freigabe (2026-12-28)
-- [ ] 5a. `ObjectSquares` (Phase B)
+- [x] 5a. `ObjectSquares` (Phase B)
 - [ ] 5b. `Finds.ts` der Demo darauf (Phase C)
 
 ### 6. Spuren im Boden: `GroundTracks`
@@ -93,9 +93,13 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 
 ## Funde
 
-- [ ] Unter `RectangularVisibilityArea` wandert der Node des `Map2DTileRenderer` mit der Kartenmitte; was eine eigene
+- [x] Unter `RectangularVisibilityArea` wandert der Node des `Map2DTileRenderer` mit der Kartenmitte; was eine eigene
       Factory dort in Weltkoordinaten hinstellt, schwebt davon. Das fehlt im TSDoc von `IMapTileFactory#addToNode`
       (`packages/twopoint5d/src/map2d/types.ts`), in `map2d.md` und im Katalogeintrag `tile-map-parts-of-your-own`.
+- [ ] `hash2()` in `packages/twopoint5d/src/scatter/hash.ts` verknüpft Spalte und Zeile nur per XOR zweier Produkte:
+      Über 200 × 200 Zellen fallen 17 % der Zellen auf den Wert einer anderen, und zwar für jeden Salt dieselben
+      Paare — ein `Scatter` wiederholt dort also ganze Zellen. Ein Mischen Wert für Wert (wie `roll()` im Guide
+      `open-world.md`) ergab keine Dublette; es ändert aber jede bestehende Welt.
 - [ ] `Water.ts` der Demo gibt beim `dispose()` eine unbenutzte Textur frei und nicht die Kopien, die
       `viewportTexture()` anlegt. Erledigt sich mit 3c.
 - [ ] `Grass.ts` der Demo enthält in `#belongs()` ein wirkungsloses `from * 0`. Erledigt sich mit 7c.
