@@ -18,8 +18,8 @@ import {description, title} from './_tall-grass.json';
               <dd data-blades>0</dd>
             </div>
             <div>
-              <dt>gpu ms</dt>
-              <dd data-frame>–</dd>
+              <dt data-clock>frame ms</dt>
+              <dd data-frame>0</dd>
             </div>
           </dl>
           <label
@@ -444,6 +444,8 @@ import {description, title} from './_tall-grass.json';
     let time = 0;
     let home = {x: walker.x, z: walker.z, yaw: Math.PI};
     let lightning = 9;
+    /** what the device says besides the numbers */
+    let told = {gust: 0, line: '', alarm: false};
     device.show(land);
     // what a million blades cost a phone nobody has measured: it starts with a third of them
     if (matchMedia('(pointer: coarse)').matches) device.quality = 0.35;
@@ -563,20 +565,15 @@ import {description, title} from './_tall-grass.json';
       meadow.update(seconds);
       shots.calm = still.matches;
       shots.update(walker, near, dread.value, seconds);
-      device.update(
-        {
-          blades: meadow.grass.bladeCount,
-          gpu: display.adaptiveResolution?.gpuTime,
-          gust,
-          line: line(
-            away,
-            combers.pack.map(({mood}) => mood),
-            safe,
-          ),
-          alarm: near.mood === 'rush' || near.mood === 'stalk' || walker.isDown,
-        },
-        seconds,
-      );
+      told = {
+        gust,
+        line: line(
+          away,
+          combers.pack.map(({mood}) => mood),
+          safe,
+        ),
+        alarm: near.mood === 'rush' || near.mood === 'stalk' || walker.isDown,
+      };
       const keys = find('keys');
       keys.toggleAttribute('data-playing', playing);
       keys.toggleAttribute('data-quiet', playing && time > 40);
@@ -623,6 +620,9 @@ import {description, title} from './_tall-grass.json';
       shadows.update(camera, renderer);
       ground.update(camera);
       meadow.draw(camera);
+      // the blades are counted now; the time is that of the graphics card, or of the whole frame where it does not say
+      const gpu = display.adaptiveResolution?.gpuTime;
+      device.update({...told, blades: meadow.grass.bladeCount, gpu, frame: deltaTime * 1000}, deltaTime);
       chaff.update(wind, wind.gustAt(eye.x, eye.z), seconds);
       sky.update(eye);
 
