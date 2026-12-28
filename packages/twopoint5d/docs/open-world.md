@@ -1403,6 +1403,7 @@ import {
   PerspectiveCamera,
   PlaneGeometry,
   Scene,
+  Timer,
   WebGPURenderer,
 } from 'three/webgpu';
 
@@ -1465,11 +1466,11 @@ const RING = 8; // the radius of the round the walker makes
 const STRIDE = 0.7; // from one foot to the next
 let way = 0;
 let steps = 0;
-let then = performance.now();
+const timer = new Timer();
 
 renderer.setAnimationLoop((now) => {
-  const seconds = Math.min((now - then) / 1000, 0.1);
-  then = now;
+  timer.update();
+  const seconds = Math.min(timer.getDelta(), 0.1);
   way += 1.6 * seconds;
 
   const angle = way / RING;

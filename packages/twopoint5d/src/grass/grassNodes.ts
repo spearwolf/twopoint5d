@@ -178,7 +178,7 @@ export function grassBlade(graph: GrassGraph): {position: N; tone: N} {
       .mul(mix(0.72, 1.16, look.y))
       .mul(mix(0.74, 1.2, tufts.y))
       .mul(mix(1, 1.3, eared))
-      .mul(float(1).sub(crush.mul(0.84)))
+      .mul(float(1).sub(crush.mul(0.3)))
       .toVar();
     // none grows out to the horizon, and none stands right before the eye
     const before = length(vec3(eye.x, max(eye.y.sub(upright), 0), eye.z));
@@ -190,7 +190,7 @@ export function grassBlade(graph: GrassGraph): {position: N; tone: N} {
 
     // how far it goes over, in radians along x and z: its own lean, the wind and what treads on it
     const phase: N = look.z.mul(2 * Math.PI).toVar();
-    const bend: N = vec2(phase.cos(), phase.sin()).mul(look.y.mul(1.2).add(0.4)).mul(graph.lean).toVar();
+    const bend: N = vec2(phase.cos(), phase.sin()).mul(look.y.mul(1.2).add(0.4)).mul(crush.mul(1.8).add(graph.lean)).toVar();
     const gust: N = float(0).toVar();
     if (wind !== undefined) {
       gust.assign(wind.gustNode(root));
@@ -223,7 +223,12 @@ export function grassBlade(graph: GrassGraph): {position: N; tone: N} {
     // an arc of the length of the blade: the farther it goes over the lower its tip, and it never stretches
     const turn: N = angle.mul(t).toVar();
     const out = float(1).sub(turn.cos()).div(angle).mul(tall);
-    const up = turn.sin().div(angle).mul(tall);
+    // what was trodden on lies on the ground, however it bends
+    const up = turn
+      .sin()
+      .div(angle)
+      .mul(tall)
+      .mul(float(1).sub(crush.mul(0.75)));
 
     // half its own way, half towards the camera: none is seen on its edge
     const toEye = normalize(eye.xz.add(1e-4));
@@ -272,13 +277,13 @@ export function grassBlade(graph: GrassGraph): {position: N; tone: N} {
     }
     // against the sun the tips glow through
     const view = normalize(at.sub(cameraPosition));
-    tone.addAssign(pale.mul(u.sunColor).mul(throughAt(graph, view)).mul(sunlit).mul(t.mul(0.5)));
+    tone.addAssign(light(pale, sunlit).mul(throughAt(graph, view)).mul(sunlit).mul(t.mul(0.5)));
     if (graph.ears !== undefined) {
       const head = u.earColor.mul(mix(0.55, 1.1, smoothstep(0.6, 0.95, t)).mul(mix(0.8, 1.1, look.z)));
       tone.assign(mix(tone, light(head, lit), smoothstep(0.55, 0.72, t).mul(eared).mul(0.9)));
     }
     // trodden grass lies in its own shade
-    tone.mulAssign(float(1).sub(crush.mul(0.36)));
+    tone.mulAssign(float(1).sub(crush.mul(0.25)));
     if (graph.finish !== undefined) tone.assign(graph.finish(tone, at));
     return from;
   })();
@@ -339,7 +344,7 @@ export function turfColor(graph: GrassGraph, position: N): N {
       );
     }
     // against the sun it glows as the tips do
-    tone.addAssign(paleOf(albedo).mul(u.sunColor).mul(throughAt(graph, view)).mul(sunlit).mul(covered.mul(full).mul(0.25)));
+    tone.addAssign(light(paleOf(albedo), sunlit).mul(throughAt(graph, view)).mul(sunlit).mul(covered.mul(full).mul(0.25)));
     return tone;
   })();
 }
