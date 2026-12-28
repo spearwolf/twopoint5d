@@ -46,8 +46,8 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 [`water.md`](../packages/twopoint5d/docs/proposals/water.md) · 3a und 3b brauchen nichts
 
 - [x] **M** Freigabe, samt Umfang: keine Flüsse mit Gefälle, keine Wasserfälle, keine Sicht unter Wasser (2026-12-28)
-- [ ] 3a. Klares Wasser: Wellen, Durchsicht, Tiefe, Gischt (Phase A)
-- [ ] 3b. Spiegelung (Phase B)
+- [x] 3a. Klares Wasser: Wellen, Durchsicht, Tiefe, Gischt (Phase A)
+- [x] 3b. Spiegelung (Phase B)
 - [ ] 3c. Die Demo auf `Water` (Phase C, nach 1d)
 
 ### 4. Schatten auf Hügeln: `GroundShadowMap`

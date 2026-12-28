@@ -19,6 +19,8 @@ guide:
   - sprites.md#the-options-of-a-ground-shadow-map-and-what-is-refused
   - sprites.md#what-a-ground-shadow-map-does-not-do
 combinesWith:
+  - id: water
+    why: "The shadows lie on a lake as on the ground: the `sunAt` of a `Water` reads the map."
   - id: impostor-field
     why: "Every object of an added `ImpostorField` casts into the map, the near ones included, swaying and dissolving as the field draws them, so a shadow on the ground never jumps at the hand-over."
   - id: sprite-field

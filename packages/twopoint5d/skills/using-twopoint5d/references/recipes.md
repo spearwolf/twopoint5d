@@ -98,7 +98,40 @@ alone, works on a flat ground too, and meets the others through a function or a 
 
 <!-- step: object-squares -->
 
-<!-- step: water -->
+**Water.** [Water](https://twopoint5d.dev/atlas/open-world/water/) — one sheet the ground rises through. Hand it
+the height of the ground as nodes, tell it the sun and the wind, and move it once a frame. By its look it is a lake, a
+sea, a black street that mirrors its neon or a basin of sludge; nothing in the scene needs a `renderOrder`:
+
+```ts check
+import {Water} from '@spearwolf/twopoint5d';
+import {type Node, type Object3D, type PerspectiveCamera, type Scene, Vector3} from 'three/webgpu';
+
+declare const scene: Scene;
+declare const camera: PerspectiveCamera;
+declare const boat: Object3D;
+declare const wader: Object3D;
+declare const meadow: Object3D;
+/** The height of the ground at a place, as nodes. */
+declare function groundHeight(xz: Node<'vec2'>): Node<'float'>;
+
+const lake = new Water({level: 0, groundHeight, shallow: '#2fa79a', deep: '#125a86'});
+lake.setSun(new Vector3(-0.5, 0.6, -0.6));
+lake.setWind(0.86, 0.51, 0.5);
+lake.unmirrored(meadow); // what nobody would miss in the mirror is not drawn twice
+scene.add(lake);
+
+export function frame(seconds: number) {
+  lake.stir(wader.position.x, wader.position.z, 0.6); // told anew in every frame
+  lake.update(camera, seconds); // after the camera has moved, before the draw
+  boat.position.y = lake.height(boat.position.x, boat.position.z);
+}
+```
+
+- Without a slope — a harbour, a tank — leave `groundHeight` out and give a `depth`; an `area` holds a pond in its place.
+- The mirror costs what the scene costs: `mirror: false` with a `sky` colour for a puddle or a slow GPU.
+- A sign brighter than white glows in the water too, under `createEmissiveBloom()`.
+
+Guide: [water](https://twopoint5d.dev/docs/open-world/#water-water), [its options](https://twopoint5d.dev/docs/open-world/#the-options-of-the-water).
 
 <!-- step: shadows -->
 

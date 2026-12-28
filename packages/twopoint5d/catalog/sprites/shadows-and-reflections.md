@@ -25,6 +25,8 @@ guide:
   - sprites.md#binding-uniforms-to-the-scene-graph
   - sprites.md#segments-ropes-chains-lasers
 combinesWith:
+  - id: water
+    why: "`Water` mirrors a whole scene in a level surface seen through a perspective camera; the reflection passes mirror the sprites of one kind, in any plane and under any camera."
   - id: impostor-field
     why: "An `ImpostorField` with `shadow: true` gives every chunk an `ImpostorShadowPass`, and a near object keeps throwing the shadow of its impostor while its model is drawn."
   - id: uniform-bindings
@@ -95,6 +97,7 @@ frame the sprite shows.
 - The reflection of [impostors](impostors.md): no ready-made pass mirrors one yet, and
   `ReflectionPass` and `BillboardReflectionPass` refuse them. Their shadow is `ImpostorShadowPass`; `ShadowPass` and
   `SegmentShadowPass` refuse them.
+- A lake or a wet street that mirrors everything around it: [Water](../open-world/water.md).
 
 ## Saves you from
 

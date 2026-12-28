@@ -32,6 +32,8 @@ guide:
   - sprites.md#who-owns-what-in-an-impostor-field-and-what-it-costs
   - sprites.md#what-an-impostor-field-does-not-do
 combinesWith:
+  - id: water
+    why: "A forest stands on its head in the lake before it, and `unmirrored()` of the `Water` leaves out a field too large to be drawn twice."
   - id: sprite-field
     why: "The impostors of each species are a `SpriteField` of the field's `chunkSize`: only the squares in view are drawn, and only the squares written to are uploaded."
   - id: feature-meshes
