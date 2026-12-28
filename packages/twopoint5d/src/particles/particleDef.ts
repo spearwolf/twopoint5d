@@ -47,7 +47,13 @@ export interface ParticleDef {
   opacity?: number;
   /** Shares of the life faded in and faded out, each 0 … 1, together 1 at most; default `[0, 0]`. */
   fade?: readonly [fadeIn: number, fadeOut: number];
-  /** `'#rgb'` or `'#rrggbb'`; default white. */
+  /**
+   * `'#rgb'` or `'#rrggbb'`; default white. It multiplies the picture as **linear** light, its digits taken as
+   * they are and not decoded from sRGB, so a color picked by eye comes out paler: `'#808080'` halves the light,
+   * which the screen shows at about 0.74 of the brightness. For the color as you see it in a picker, write
+   * `` `#${new Color('#ff8a3c').getHexString(LinearSRGBColorSpace)}` ``, with `Color` and `LinearSRGBColorSpace`
+   * of three.js. The colors of {@link emission} are taken the same way.
+   */
   tint?: string;
   /**
    * The glow over the life of a particle, as stops `[t, color, intensity]`: `t` is the share of the

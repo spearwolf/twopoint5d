@@ -80,7 +80,11 @@ export interface WaterOptions extends Partial<WaterLook> {
    * out in metres, so this one number fits them to a scene in centimetres or in pixels.
    */
   readonly unitsPerMetre?: number;
-  /** How much of the sun reaches the water at a place, 0 to 1: the shadows that lie on it. All of it by default. */
+  /**
+   * How much of the sun reaches the water at a place, 0 to 1: the shadows that lie on it. All of it by default. It is
+   * called while the water is built, so it cannot ask this water for its {@link Water.causticsNode}; a light of the page
+   * that wants both is written after the water, out of the same function of the sun.
+   */
   readonly sunAt?: (xz: Node<'vec2'>) => Node<'float'>;
   /**
    * How a colour of the water is lit, `sunlit` 1 in the sun to 0 in the shade; for a page with a palette or a cel shader

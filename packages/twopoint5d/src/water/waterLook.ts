@@ -23,7 +23,10 @@ export interface WaterLook {
   readonly swell: number;
   /** A factor on the ripples that turn the light; 0 is glass. */
   readonly ripples: number;
-  /** How much foam lies along the shore; 0 is none. Above 0 it needs a `groundHeight`. */
+  /**
+   * How much foam lies along the shore; 0 is none. Above 0 it needs a `groundHeight`, so a look shared with a water that
+   * has none is handed to that one with a `foam` of 0: `{...look, foam: 0}`.
+   */
   readonly foam: number;
   /** The colour of the foam. */
   readonly foamColor: ColorRepresentation;

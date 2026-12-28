@@ -171,6 +171,34 @@ describe('Wind#update()', () => {
   });
 });
 
+describe('Wind#drift', () => {
+  it('is the way the gusts have come, whatever the strength was on it', () => {
+    const wind = new Wind({direction: [3, 4], strength: 0, speed: [2, 8], size: 100});
+    expect(wind.drift).toBe(0);
+    wind.update(3);
+    expect(wind.drift).toBeCloseTo(6, 12);
+    wind.strength = 1;
+    expect(wind.drift).toBeCloseTo(6, 12);
+    wind.update(0.5);
+    expect(wind.drift).toBeCloseTo(10, 12);
+
+    // as far in one go at one speed: the same gusts
+    const straight = new Wind({direction: [3, 4], strength: 1, speed: [10, 10], size: 100});
+    straight.update(1);
+    for (let i = 0; i < 50; i++) expect(wind.gustAt(i * 31, i * 17)).toBeCloseTo(straight.gustAt(i * 31, i * 17), 10);
+  });
+
+  it('goes on where the noise begins anew', () => {
+    // the fronts repeat after eight times the size
+    const wind = new Wind({speed: [10, 10], size: 10});
+    wind.update(20);
+    expect(wind.drift).toBeCloseTo(200, 10);
+    wind.dispose();
+    wind.update(1);
+    expect(wind.drift).toBeCloseTo(210, 10);
+  });
+});
+
 describe('Wind#gustAt()', () => {
   it('answers 0 to 1, smoothly, across the seam of the noise too', () => {
     const wind = new Wind({size: 10, strength: 1});

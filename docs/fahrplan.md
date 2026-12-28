@@ -100,7 +100,8 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 - [x] `shieldmaiden-ride` sieht aus wie heute und ist nicht langsamer; von Hand gebaut sind nur noch Figuren, Himmel,
       Berge und der Inhalt der Welt (2026-12-28: auf einer RTX 4070 Ti bei 1080p unter WebGPU in jeder Szene schneller,
       ein Ritt im Mittel 10,6 statt 15,0 ms, unter WebGL 2 gleichauf)
-- [x] Das Skill-Rezept »An open world with hills« führt von der Höhenfunktion bis zu Wasser, Schatten, Spuren und Gras
+- [x] Das Skill-Rezept »An open world with hills« führt von der Höhenfunktion bis zu Wasser, Schatten, Spuren und Gras:
+      »Open world« in `recipes.md`, mit einer ganzen Seite, die auch im Guide steht
 - [ ] **M** Release
 
 ## Funde
@@ -116,22 +117,25 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
       `foldHash()` daneben mischt Wert für Wert und hat das nicht.
 - [x] `Water.ts` der Demo gibt beim `dispose()` eine unbenutzte Textur frei und nicht die Kopien, die
       `viewportTexture()` anlegt. Mit 3c erledigt: `Water.ts` ist weg.
-- [ ] Die Schichtentabelle in `packages/twopoint5d/docs/architecture.md` §2 kennt `meshes/`, `fields/`, `scatter/` und
+- [x] Die Schichtentabelle in `packages/twopoint5d/docs/architecture.md` §2 kennt `meshes/`, `fields/`, `scatter/` und
       `ground-shadows/` nicht; die neuen Module der offenen Welt gehören mit hinein, am besten in einem Zug am Ende.
+      Erledigt am 2026-12-28, die Reihenfolge nach den Importen der Quellen.
 - [ ] Die Prüfung, ob ein Renderer alle benötigten Aufrufe hat, und das Sichern von Target und Clear-State stehen
       in `GroundShadowMap` und `GroundTracks` je einmal. Kommt ein dritter Baustein dazu, lohnt ein Helfer in
       `src/utils/`.
-- [ ] Ein als Ganzes gedrehtes `ImpostorField` wirft in einer `GroundShadowMap` ohne `heightAt` seinen Schatten entlang
+- [x] Ein als Ganzes gedrehtes `ImpostorField` wirft in einer `GroundShadowMap` ohne `heightAt` seinen Schatten entlang
       einer mitgedrehten Sonne: `FieldMirror#lightBy()` (`packages/twopoint5d/src/ground-shadows/FieldMirror.ts`) gibt
-      `shadowLight` in Weltkoordinaten weiter, `PlanarShadow` liest es im Raum des Felds. Mit `heightAt` stimmt es. Auf
-      flachem Boden ändert der Fix sichtbares Verhalten.
+      `shadowLight` in Weltkoordinaten weiter, `PlanarShadow` liest es im Raum des Felds. Mit `heightAt` stimmt es.
+      Behoben am 2026-12-28, gehalten von einem Spec und einem Browser-Test.
 - [x] `Grass.ts` der Demo enthält in `#belongs()` ein wirkungsloses `from * 0`, und sein `mesh.count` wirkt nicht: An
       einer `InstancedBufferGeometry` liest three die Anzahl aus `instanceCount`, also zeichnet jeder Patch alle seine
       Halme, und `density` lässt keinen weg. Mit 7c erledigt: `Grass.ts` ist weg.
 - [ ] **M** Was ein `GrassField` auf einem Handy kostet, ist ungemessen; Guide und Katalog sagen das. Nach der Messung
-      gehören die Zahlen in die Tabelle unter »How much grass a machine can take« in
+      gehören die Zahlen in die Tabelle unter »What a grass field costs, and who disposes what« in
       `packages/twopoint5d/docs/open-world.md`.
-- [ ] `heightAt` eines `Terrain` erfährt nicht, wie weit die Samples der Ebene auseinanderliegen, für die es gefragt wird.
+- [x] `heightAt` eines `Terrain` erfährt nicht, wie weit die Samples der Ebene auseinanderliegen, für die es gefragt wird.
       Steile Terrassen, deren Stufen feiner sind als eine grobe Zelle, werden fern zu einem Zickzack, und die Seite kann nur
       `fineWithin` und `texels` hochdrehen (`terrace-glider`: 480 und 128, 2,5 Millionen Dreiecke statt 1). Ein drittes
-      Argument, der Abstand der Samples, ließe die Funktion fern weglassen, was dort nicht hineinpasst.
+      Argument, der Abstand der Samples, ließe die Funktion fern weglassen, was dort nicht hineinpasst. Gebaut am 2026-12-28
+      als `spacing`. In `terrace-glider` probiert und nicht übernommen: Der Unterschied war im Bild kaum zu sehen, vermutlich
+      weil dort das Material die Terrassen aus einem Layer malt.

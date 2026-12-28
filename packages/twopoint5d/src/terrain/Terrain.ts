@@ -62,8 +62,14 @@ export interface TerrainOptions {
   /**
    * The height of the ground at a place, from −32 768 to 32 768: a pure function, so that a place looks the
    * same on every visit. Noise, a painted picture sampled, terraces — whatever answers a number.
+   *
+   * `spacing` is the distance between two samples of the level the height is worked out for, in units. What is finer
+   * than that cannot be drawn there and turns into teeth: a function may soften its steps or leave out its finest
+   * noise by it. A function of two parameters never notices. It is `undefined` where no level is worked out — in
+   * {@link Terrain.height} and {@link Terrain.normal} at a place no level holds, and for whoever else takes the
+   * function, a `Scatter` or a `GroundShadowMap` —, so give it a default: `(x, z, spacing = 0) => …`.
    */
-  readonly heightAt: (x: number, z: number) => number;
+  readonly heightAt: (x: number, z: number, spacing?: number) => number;
   /** From fine to coarse; one level of 64 cells to a tile of 80 over 1120 without it. */
   readonly levels?: readonly TerrainLevelOptions[];
   /** By name, read with `layerNode()`. */
@@ -135,7 +141,7 @@ export class Terrain {
   readonly budget: PlantingBudget;
 
   #onTile: ((box: Box3, arrived: boolean) => void) | undefined;
-  readonly #heightAt: (x: number, z: number) => number;
+  readonly #heightAt: TerrainOptions['heightAt'];
   readonly #levels: readonly TerrainLevel[];
   readonly #maps: readonly Map2D[];
   readonly #layerNames: readonly string[];

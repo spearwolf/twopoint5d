@@ -27,6 +27,8 @@ Where the build of phase A left the first draft, each with the section that now 
 9. **The noise is read from its middle, across the wind** (§4). What stands still sees one line of the noise pass by, and
    the line through the origin of the world, where most stages stand, was its poorest: in a storm a gust blew there for
    8 % of the time, over the land for a third. Read half a turn aside it has as many gusts as the land.
+10. **`drift` says how far the gusts have come** (§3), in units and not wrapped: the first page built on the wind added
+    the same way up a second time, from the same speeds, to have its painted mist travel with the gusts.
 
 ## 1. Goal
 
@@ -113,6 +115,7 @@ cape.push(wind.x, wind.z, 1.2 + 3.4 * wind.gustAt(rider.x, rider.z));
 - **`gustAt(x, z)`** answers the gust at a place, 0 to 1. **`gustNode(xz)`** is the same as a TSL node, in the
   vertex and the fragment stage.
 - **`directionNode`**, **`strengthNode`**: for a shader of the page's own.
+- **`drift`**: how far the gusts have come along the direction, in units, for what travels with them as a whole.
 - **`bendByWind(wind, options)`**, a feature: `weight` `'top'` or `'height'` as `wave()` has them, or `'hang'` for
   what hangs from its instance position; `bend`, how far the moving end goes at the crest of a gust, at a breeze
   and at a storm, in units, `[0.08, 0.5]` without it, which is grass; `sway`, the share of the small sine, 0.15.

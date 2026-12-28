@@ -1,6 +1,17 @@
-import {BoxGeometry, DataTexture, Group, Mesh, MeshBasicNodeMaterial, RenderTarget, Vector3} from 'three/webgpu';
+import {on} from '@spearwolf/eventize';
+import {
+  BoxGeometry,
+  DataTexture,
+  Group,
+  Mesh,
+  MeshBasicNodeMaterial,
+  PerspectiveCamera,
+  RenderTarget,
+  Vector3,
+} from 'three/webgpu';
 import {afterEach, beforeEach, describe, expect, expectTypeOf, test, vi} from 'vitest';
 
+import {OnFieldChange} from '../events.js';
 import {AABB2} from '../map2d/AABB2.js';
 import {noTileCapacity} from '../map2d/constants.js';
 import {Map2D} from '../map2d/Map2D.js';
@@ -9,6 +20,7 @@ import {Map2DTileRenderer} from '../map2d/Map2DTileRenderer.js';
 import {RectangularVisibilityArea} from '../map2d/RectangularVisibilityArea.js';
 import type {ScatterPlace} from '../scatter/Scatter.js';
 import {defineSprite} from '../sprites/defineSprite.js';
+import {FeatureSprites} from '../sprites/FeatureSprites/FeatureSprites.js';
 import {BillboardPlacement} from '../sprites/features/BillboardPlacement.js';
 import {Dissolve} from '../sprites/features/Dissolve.js';
 import {InstancePosition} from '../sprites/features/InstancePosition.js';
@@ -408,6 +420,77 @@ describe('FieldSquares', () => {
     expect(onFree).toHaveBeenCalledTimes(3);
     expect(onFree).not.toHaveBeenCalledWith(handles[1]);
     expect(field.chunks).toHaveLength(0);
+    field.dispose();
+  });
+
+  test('a square goes in one piece: no sprite moves into a freed slot, and every handle keeps its last values', () => {
+    const field = makeField();
+    const handles: Handle[] = [];
+    const squares = new FieldSquares(field, placesOf, {
+      init: (handle) => {
+        handle.setSize(handles.length + 1, 2);
+        handles.push(handle);
+      },
+    });
+    const square = squares.createTile(tile(0, 0))!;
+    settle(squares.budget);
+    const freeSprite = vi.spyOn(FeatureSprites.prototype, 'freeSprite');
+
+    squares.destroyTile(square);
+    expect(freeSprite).not.toHaveBeenCalled();
+    expect(field.chunks).toHaveLength(0);
+    expect(positionsOf(handles)).toEqual(latticeOf(0, 0));
+    expect(handles.map(({width}) => width)).toEqual([1, 2, 3, 4]);
+    expect(() => handles[0]!.setSize(1, 1)).toThrow('the handle was freed');
+    field.dispose();
+  });
+
+  test('a square that shares its chunk with a sprite of the page leaves that one standing', () => {
+    const field = makeField();
+    const squares = new FieldSquares(field, placesOf);
+    const square = squares.createTile(tile(0, 0))!;
+    settle(squares.budget);
+    const [own] = field.plant([{x: 5, y: 1, z: 6}]);
+
+    squares.destroyTile(square);
+    expect(spritesIn(field)).toBe(1);
+    expect(own!.alive).toBe(true);
+    expect(positionsOf([own!])).toEqual([{x: 5, y: 1, z: 6}]);
+    field.dispose();
+  });
+
+  test('a square of an impostor field goes with the near models of its objects, and the field tells of each', () => {
+    const field = forestField();
+    const camera = new PerspectiveCamera(50, 1, 0.1, 100);
+    camera.position.set(5, 3, 5);
+    camera.updateMatrixWorld();
+    const handles: ImpostorFieldHandle[] = [];
+    const species = ['oak', 'oak', 'fir', 'oak'];
+    const squares = new FieldSquares(
+      field,
+      (col, row) => latticeOf(col, row).map((place, i) => ({...place, species: species[i]!})),
+      {
+        init: (handle) => handles.push(handle),
+      },
+    );
+    const square = squares.createTile(tile(0, 0))!;
+    const other = squares.createTile(tile(1, 0))!;
+    settle(squares.budget);
+    field.update(camera);
+    let near = 0;
+    field.forEachNear(() => near++);
+    expect(near).toBe(4);
+
+    const freed: unknown[] = [];
+    on(field, OnFieldChange, (change) => freed.push(...change.freed));
+    squares.destroyTile(square);
+    field.update(camera);
+    expect(freed).toHaveLength(4);
+    expect(handles.filter(({alive}) => alive)).toHaveLength(4);
+    expect(objectsIn(field)).toBe(4);
+    field.forEachNear((handle) => expect(handle.alive).toBe(true));
+    squares.destroyTile(other);
+    expect(objectsIn(field)).toBe(0);
     field.dispose();
   });
 

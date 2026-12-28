@@ -396,6 +396,52 @@ describe('ObjectSquares', () => {
     });
   });
 
+  describe('randomOf()', () => {
+    test('answers what random() answers in that square, from its first number on, on every call', () => {
+      const drawn = new Map<string, number[]>();
+      const squares = new ObjectSquares(
+        ({col, row, random}) => {
+          drawn.set(`${col},${row}`, [random(), random(), random()]);
+        },
+        {seed: 7},
+      );
+      const ahead = squares.randomOf(1, -1);
+      const first = ahead(); // before the square is made
+      mapOf(squares).moveTo(5, 5);
+      expect(drawn.size).toBe(9);
+      for (const [name, numbers] of drawn) {
+        const [col, row] = name.split(',').map(Number) as [number, number];
+        const random = squares.randomOf(col, row);
+        expect([random(), random(), random()]).toEqual(numbers);
+      }
+      expect([first, ahead()]).toEqual(drawn.get('1,-1')!.slice(0, 2));
+    });
+
+    test('has two squares agree on what stands at their border, whichever is made', () => {
+      const ends = new Map<number, [here: number, next: number]>();
+      const line = new ObjectSquares(({col, row, random}) => {
+        if (col === 0) ends.set(row, [random(), line.randomOf(col, row + 1)()]);
+      });
+      mapOf(line).moveTo(5, 5);
+      expect([...ends.keys()].sort()).toEqual([-1, 0, 1].sort());
+      expect(ends.get(-1)![1]).toBe(ends.get(0)![0]);
+      expect(ends.get(0)![1]).toBe(ends.get(1)![0]);
+    });
+
+    test('goes on answering once disposed, and refuses what is no whole number', () => {
+      const squares = new ObjectSquares(() => {});
+      const before = squares.randomOf(3, 4)();
+      squares.dispose();
+      expect(squares.randomOf(3, 4)()).toBe(before);
+      expectRefusal(() => squares.randomOf(0.5, 0), RangeError, 'ObjectSquares#randomOf(): col must be a whole number, got 0.5');
+      expectRefusal(
+        () => squares.randomOf(0, Number.NaN),
+        RangeError,
+        'ObjectSquares#randomOf(): row must be a whole number, got NaN',
+      );
+    });
+  });
+
   describe('a make() that throws', () => {
     test('leaves neither of the two things it had set down, and the square stays empty', () => {
       const colliders = new Set<number>();

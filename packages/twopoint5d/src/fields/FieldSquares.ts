@@ -58,7 +58,7 @@ export interface FieldSquaresOptions<Field, Place = FieldSquaresPlace<Field>> {
   readonly budget?: PlantingBudget;
   /** Called with each object planted and its place, in the order of the places of its square. */
   readonly init?: (handle: FieldSquaresHandle<Field>, place: Place) => void;
-  /** Called with each object of a square before it is freed, while its handle is still alive. */
+  /** Called with each object of a square before any of them is freed, while its handle is still alive. */
   readonly onFree?: (handle: FieldSquaresHandle<Field>) => void;
   /**
    * The seconds a new object dissolves in over: its `dissolve` is set to 1 before `init` and run
@@ -725,22 +725,26 @@ export class FieldSquares<Field extends SpriteField<any> | ImpostorField<never, 
     return handles as unknown as Handle[];
   }
 
-  // frees the objects of a square, onFree before each; one the page freed is passed over
+  // frees the objects of a square in one piece, onFree called with each before; one the page freed is passed over
   #free(square: Square, errors: unknown[] | undefined): unknown[] | undefined {
-    const field = this.field as {freeInstance(handle: Handle): void};
+    const {handles} = square;
+    square.handles = [];
     const onFree = this.#onFree;
-    for (const handle of square.handles) {
-      if (!handle.alive) continue;
-      if (onFree !== undefined) {
+    if (onFree !== undefined) {
+      for (const handle of handles) {
+        if (!handle.alive) continue;
         try {
           onFree(handle);
         } catch (error) {
           (errors ??= []).push(error);
         }
       }
-      field.freeInstance(handle);
     }
-    square.handles = [];
+    if (this.#impostors) {
+      ImpostorFieldInternals.free(this.field as ImpostorField<never, object>, handles as unknown as ImpostorFieldHandle[]);
+    } else {
+      SpriteFieldInternals.free(this.field as SpriteField<object>, handles as unknown as SpriteFieldHandle<object>[]);
+    }
     return errors;
   }
 }

@@ -19,9 +19,12 @@ guide:
   - open-world.md#out-to-the-horizon-painted-by-place
   - open-world.md#a-painted-height-map-or-a-real-mountain
   - open-world.md#terraces-blocks-and-ledges
+  - open-world.md#steps-and-terraces-far-off
   - open-world.md#what-stands-on-it-drives-over-it-and-clicks-on-it
-  - open-world.md#the-options-of-a-terrain-and-what-is-refused
-  - open-world.md#what-a-terrain-costs-and-who-releases-what
+  - open-world.md#the-options-of-a-terrain
+  - open-world.md#what-a-terrain-refuses
+  - open-world.md#what-a-terrain-costs-and-who-disposes-what
+  - open-world.md#what-a-terrain-does-not-do
 combinesWith:
   - id: water
     why: "A `Water` takes `heightNode()` of the `Terrain` as its ground, so the shallows, the foam and the depth follow the shore, and `onTile` tells which tiles lie low enough to be flooded."
@@ -47,6 +50,8 @@ variants:
   - name: Terraces and blocks
     description: "A `heightAt` that rounds the hills to storeys: gardens on a slope, the plinths of a city, a quarry."
     demo: terrace-glider
+  - name: Simpler far off
+    description: "`heightAt` hears as its third argument how far apart the samples of its level lie, and leaves steps and fine noise out where they would turn into teeth."
   - name: Without a mesh of the library
     description: "`heightNode()` and `normalNode()` in a shader of your own: snow, dust or blades that follow the ground."
 handRolled:

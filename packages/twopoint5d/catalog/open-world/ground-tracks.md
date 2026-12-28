@@ -21,8 +21,10 @@ guide:
   - open-world.md#tyre-marks-one-line-at-any-speed
   - open-world.md#a-landing-a-horde-and-what-the-ground-is-made-of
   - open-world.md#what-gives-way-bendbytracks
-  - open-world.md#the-options-of-ground-tracks-and-what-is-refused
-  - open-world.md#what-the-tracks-cost-and-who-releases-what
+  - open-world.md#the-options-of-ground-tracks
+  - open-world.md#what-ground-tracks-refuse
+  - open-world.md#what-ground-tracks-cost-and-who-disposes-what
+  - open-world.md#what-ground-tracks-do-not-do
 combinesWith:
   - id: sprite-field
     why: "A `SpriteField` of a kind with `bendByTracks()` is a meadow that parts around a walker and stays trodden down where they went."

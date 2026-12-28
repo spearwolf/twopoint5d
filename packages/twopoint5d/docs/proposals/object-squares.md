@@ -18,6 +18,9 @@ Where the build differs from the draft, and what it settled:
   (`randomOfSquare()` in `src/scatter/hash.ts`). `hash2()` of the scatter is not used: it answers the same for
   the cells (1, 1) and (−1, −1), where most worlds start. The numbers are part of a page's save game, so a spec
   pins some of them. A sequence brings a rule along, which the guide states: draw first, then ask what changed.
+- **`randomOf(col, row)` answers the dice of any square.** What two squares share, a wire, a fence, a river, has to
+  come out alike on both sides, while the other square may not be made yet. The first page with a line of poles
+  wrote a hash of its own for it. It stands on the factory and not on the square: a page also asks from outside.
 - **An `onFree()` that throws in `map.update()` costs every square**, since `Map2DTileStreamer` clears its tiles
   after an update that threw; the guide says so. `FieldSquares` goes the same way.
 - **`x` and `z` of a square are its smaller edges**, as `left` and `top` of its tile, not its middle.

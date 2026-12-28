@@ -340,7 +340,8 @@ export class GrassField extends Object3D {
 
   /**
    * Where the sun stands, as a vector towards it. Below the horizon it leaves the grass in the shade. By default
-   * `normalize(−0.4, 1, −0.3)`, the light of `GroundShadowMap`.
+   * `normalize(−0.4, 1, −0.3)`, the light of `GroundShadowMap`. Level ground takes all of its light from about 38° above
+   * the horizon on, half of it at 19°: under a lower sun the field lies mostly in its `shade`.
    *
    * @throws a `TypeError` for what is no three.js `Vector3`; a `RangeError` for one that holds a number that is not finite
    *   or has a length of 0. The sun stays as it was

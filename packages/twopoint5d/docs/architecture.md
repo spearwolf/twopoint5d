@@ -42,8 +42,16 @@ The stack is strictly bottom-up. A lower layer never imports from a higher one.
 
 ```
 controls/         input: the pan control
+grass/            a meadow of single blades around the camera
+water/            a sheet of water with its mirror
 terrain/          an endless ground from a height function, over the maps and the budget of the fields
+ground-shadows/   the shadows of fields and meshes in maps seen from above
+ground-tracks/    prints and presses in a map seen from above, and what bends by them
+fields/           standing sprites, models and things on a wide ground, planted square by square
+wind/             gusts that travel over the ground, and what bends in them
+scatter/          where things stand: places out of a seed, and the integer hashes behind every noise
 map2d/            Tiled-style streaming maps
+meshes/           models drawn many times, with the features of the sprites
 stage-art/        the layers of a painted scene as sprites, posed in artwork pixels
 text/             bitmap fonts, text laid out into sprites
 picking/          what lies under a point of the screen: pick targets of the stages
@@ -58,7 +66,7 @@ utils/            helpers without rendering state
 
 `utils/` lies under every other layer: any of them may take its helpers from there, and
 it imports no other module of the library. `src/events.ts` stands beside the stack: it
-names the events of `display/`, `stage/`, `controls/` and `picking/` and types their
+names the events of `display/`, `stage/`, `controls/`, `picking/` and `fields/` and types their
 payloads against those modules through `import type` alone.
 
 ### `vertex-objects/` — the performance core
@@ -415,6 +423,27 @@ imports `sprites/`, `texture/`, `vertex-objects/` and `utils/`, and from `stage/
 `src/stage-art/hot-path-allocations.stage-art.spec.ts` holds its hot paths free of allocations. The
 guide is [`docs/stage-art.md`](./stage-art.md).
 
+### `meshes/`
+
+Models of one's own drawn many times, as `sprites/` draws pictures. `defineMeshKind()` merges the same features into a
+kind that holds only what a model can use, and refuses the rest; `FeatureMeshes` is a `Group` with one instanced mesh
+per part of the model and one pool for all of them, so a handle writes once for every part. `resolveParts.ts` reads the
+parts out of an `Object3D`, each with its matrix baked into a copy of its geometry; `toNodeMaterial.ts` makes the node
+material the stages are folded into, `meshMaterial.ts` folds them, and `instanceAttributeNames.ts` keeps an instance
+attribute from the name of a vertex attribute of the model. The module imports `sprites/`, `vertex-objects/` and `utils/`.
+`src/meshes/hot-path-allocations.spec.ts` holds `update()` free of allocations. The guide is the section
+[Features on models of your own](./sprites.md#features-on-models-of-your-own-featuremeshes) of `docs/sprites.md`.
+
+### `scatter/`
+
+Where things stand on a ground without an edge. A `Scatter` answers the places of any rectangle from its seed alone, the
+same ones whatever was asked before: `groves.ts` lays the species out, `ScatterJob.ts` makes the candidates of a rectangle
+row by row under a deadline and thins them by their distance. `hash.ts` holds the integer hashes, on which every engine
+answers the same bits, with one list of the salts that tell their uses apart; the noise of `wind/`, `water/` and
+`grass/` and the numbers of a square of `ObjectSquares` come from it too, so a change there changes the worlds of the
+pages. The module imports `utils/` alone. The guide is the section [Natural
+scattering](./sprites.md#natural-scattering-scatter) of `docs/sprites.md`.
+
 ### `wind/`
 
 Gusts that travel over the ground. `Wind` keeps the bytes of a tiling noise (`gustNoise.ts`, out of the
@@ -450,6 +479,56 @@ a standing view costs no pass over the tiles. `Map2DTileCoords`, `Map2DTileCoord
 and code that invents a second spelling reintroduces duplicate tiles. `chunk-quad-tree/`
 and `Map2DSpatialHashGrid` are the spatial indexes tile providers query; both empty an `out`
 array before they fill it. The guide is [`docs/map2d.md`](./map2d.md).
+
+### `fields/`
+
+What stands on a wide ground. `SpriteField` cuts the sprites of one kind into chunks, a `FeatureSprites` each, so that
+three.js culls them. `ImpostorField` holds, per species, such a field of impostors and a `FeatureMeshes` for the objects
+near the camera; the sprite is the truth, and the hand-over copies its attributes into the model by the plan of
+`impostorFieldKinds.ts`. Every write to a field goes out as `OnFieldChange`, which `ground-shadows/` follows. Two factories
+of a `Map2D` fill the ground around a camera that travels: `FieldSquares` plants a field by a `Scatter` or a function of
+places, `ObjectSquares` has the page set things down and undoes them. Both note a square in `createTile()` and work in
+`PlantingBudget#update()`, which gives everything that joined its turns within the milliseconds of a frame; the terrain
+and work of the page join the same way. The module imports `map2d/`, `scatter/`, `meshes/`, `sprites/`,
+`vertex-objects/` and `utils/`. `src/fields/hot-path-allocations.spec.ts` holds its frames free of allocations. The guides are
+[Fields](./sprites.md#fields-standing-sprites-in-chunks-spritefield) and [Endless
+fields](./sprites.md#endless-fields-fieldsquares) of `docs/sprites.md` and [Things in an endless
+world](./open-world.md#things-in-an-endless-world-objectsquares) of `docs/open-world.md`.
+
+### `terrain/`
+
+An endless ground from a height function. A `Terrain` keeps a `Map2D` per level, whose tiles it works out row by row as
+work of a `PlantingBudget`, and `terrain.update()` copies those that are whole onto the tape of their level: a texture
+addressed round and round, of which only the tile that arrived is uploaded, with the same heights in an array for the CPU
+(`TerrainLevel.ts`). `height()` and `heightNode()` read one triangle out of the two, blended into the next coarser level at
+the rim and while a tile rises. `TerrainMesh` draws one mesh per tile over the shared grids of `terrainGrid.ts`, whose index
+leaves out what a finer level covers and hangs skirts from the rest; it reaches the levels through `TerrainInternals`. The
+module imports `fields/`, `map2d/` and `utils/`. `src/terrain/hot-path-allocations.spec.ts` holds a still frame free of
+allocations. The guide is the section [A ground with hills](./open-world.md#a-ground-with-hills-terrain-and-terrainmesh) of
+`docs/open-world.md`.
+
+### `ground-tracks/`
+
+What marks the ground, drawn from straight above into one map around the viewer. `PrintRing.ts` keeps the prints of a kind in
+a ring of slots written once, whose age the shader works out; `Press.ts` is what stands there now; `markMaterial.ts` draws
+both, a push, a crush and a depth into the channels of a half-float target. `GroundTracks#update()` draws only when something
+in the map changed. `bendByTracks()` is a feature whose stage runs before those of `wave()` and `bendByWind()`. The
+module imports `sprites/`, `vertex-objects/` and `utils/`. `src/ground-tracks/hot-path-allocations.spec.ts` holds
+a still frame and a write to a press free of allocations. The guide is the section [Tracks in the
+ground](./open-world.md#tracks-in-the-ground-groundtracks) of `docs/open-world.md`.
+
+### `ground-shadows/`
+
+The shadows of a wide ground, drawn along the sun onto y = 0 of the world into three maps seen from above (`ShadeMap.ts`).
+A `FieldMirror` keeps a copy of the objects of an `ImpostorField` in the scene of the map: it follows `OnFieldChange` for the
+objects and compares the uniforms once an update, and its sprites draw the shadow pass of the impostors in white. What it
+reports as changed decides which of the three maps is drawn; `runsWithTime.ts` names the attributes that change a shadow by
+themselves, and the revision of a `Wind` tells of a gust. On hills a reader shifts its place along the sun by its height
+instead of the map holding heights. `groundShade()` is the feature for what stands low. The module imports
+`fields/`, `sprites/`, `vertex-objects/`, `wind/` and `utils/`. `src/ground-shadows/hot-path-allocations.ground-shadows.spec.ts`
+holds a still frame free of allocations. The guides are [Shadows on the
+ground](./sprites.md#shadows-on-the-ground-groundshadowmap) of `docs/sprites.md` and [Shadows that follow the
+slope](./open-world.md#shadows-that-follow-the-slope) of `docs/open-world.md`.
 
 ### `water/`
 

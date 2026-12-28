@@ -2860,7 +2860,7 @@ sets `capacity` to `capacityOf(def)` times the bursts alive at once.
 | `gravity` | units a second²; a number is along +y | 0 |
 | `spin` | radians a second, drawn in ±`spin`, with a start angle in a full turn | 0: upright |
 | `opacity`, `fade` | the alpha, and the shares of the life faded in and out | 1, `[0, 0]` |
-| `tint` | `'#rgb'` or `'#rrggbb'` | white |
+| `tint` | `'#rgb'` or `'#rrggbb'`, multiplied as linear light as [`Tint`](#built-in-features) does: a color picked by eye comes out paler. For the color of the picker write `` `#${new Color('#ff8a3c').getHexString(LinearSRGBColorSpace)}` `` | white |
 | `emission` | the glow over the life, stops `[t, color, intensity]`: `t` 0 … 1 and never below the one before, a `'#rgb'` or `'#rrggbb'` color, an intensity of 0 or more; linear between stops, the first held before and the last after, one stop constant | none: no glow |
 | `frame`, `frames`, `fps` | a frame of the atlas, or frames stepped at `fps` — without `fps` spread once over the life | the first frame of the atlas, the whole texture without one |
 | `splash: {drop, count, size, life, speed, frame?}` | droplets where a particle has fallen `drop` along the gravity | — |
@@ -4829,7 +4829,8 @@ fields' `update()`.
   settled, and a disposed factory has left the budget. A work that joined counts by its own `settled`.
   Read it after `budget.update(delta)`.
 - **Freeing is not budgeted.** The map takes a square back in `map.update()`, and its objects are freed
-  in that call.
+  in that call, each square in one piece: a row of ten squares of 1500 sprites takes 1.5 ms (Node on a
+  desktop), a quarter of what planting them took.
 
 A work of the page beside the fields, a flood of distances over a grid of streets, 200 cells a step:
 

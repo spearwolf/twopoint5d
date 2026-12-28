@@ -11,7 +11,8 @@ export const [NEAR_VIEW, FAR_VIEW] = [1120, 3300];
  */
 export const createLand = (budget: PlantingBudget): Terrain =>
   new Terrain({
-    heightAt,
+    // not handed over as it is: the third argument of heightAt() is the way to the path, a terrain passes its spacing there
+    heightAt: (x, z) => heightAt(x, z),
     budget,
     // large tiles: the material of the ground is a rich one, and WebGL 2 pays for every draw call of it
     levels: [

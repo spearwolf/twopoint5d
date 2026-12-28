@@ -1,42 +1,265 @@
 # Open worlds
 
-An open world is a ground without an edge and everything that makes it one: hills, wind, water, shadows
-that follow the slope, houses and walls that come and go with the squares of a map, tracks, grass. Each
-of these is a block of its own. None asks for another, each fits the others through a plain function or
-a node, and all of them work on a flat ground as well — for a racer, a brawler on a roof, a strategy
-map or a walk through a valley alike.
+An open world is a ground without an edge and everything that makes it one: hills, houses and walls that come
+and go, water, shadows that follow the slope, wind, tracks, grass. Each of these is a block of its own. None asks
+for another, each meets the others through a plain function or a node, and all of them work on level ground as
+well — for a racer, a brawler on a roof, a strategy map or a walk through a valley alike.
 
-This guide starts with what you want to do, one block at a time, each with a recipe that runs, goes on
-to a cheat sheet of the options, and ends with the reference.
+This guide starts with the choice of blocks, shows how they meet in one frame and on one page, and then takes them
+one at a time: what a block takes off your hands, a recipe that runs, variations for other scenes, its options, what it
+refuses and what it costs.
 
-The plants and models that stand in the world have their chapters in the guide of the sprites:
-[fields of sprites](sprites.md#fields-standing-sprites-in-chunks-spritefield) and
-[of models](sprites.md#fields-of-your-own-models-impostorfield), [natural
-scattering](sprites.md#natural-scattering-scatter) and [endless
-fields](sprites.md#endless-fields-fieldsquares).
+## Which block for what
 
-- [A ground with hills: `Terrain` and `TerrainMesh`](#a-ground-with-hills-terrain-and-terrainmesh) — an endless
-  land from a height function, one height for the shader and for your code
+| you need | block | read |
+| --- | --- | --- |
+| a ground with hills and no end, one height for the shader and for your code | `Terrain`, `TerrainMesh` | [A ground with hills](#a-ground-with-hills-terrain-and-terrainmesh) |
+| trees, rocks, bushes, lanterns by the hundred of a kind, square by square around the camera | `Scatter`, `FieldSquares` with an `ImpostorField` or a `SpriteField` | [Endless fields](sprites.md#endless-fields-fieldsquares), [natural scattering](sprites.md#natural-scattering-scatter), [your own models](sprites.md#fields-of-your-own-models-impostorfield), [your own pictures](sprites.md#fields-standing-sprites-in-chunks-spritefield) |
+| houses, city blocks, wrecks, colliders, triggers and sounds in ones and twos, gone again behind you | `ObjectSquares` | [Things in an endless world](#things-in-an-endless-world-objectsquares) |
+| a lake, a sea, a harbour, a wet or a flooded street that mirrors its lights | `Water` | [Water](#water-water) |
+| the shadows of all that on the ground, on hills and on roofs, under a high or a low sun | `GroundShadowMap` | [Shadows that follow the slope](#shadows-that-follow-the-slope) |
+| gusts that bend grass, trees and washing, and push dust, a cape or a glider | `Wind`, `bendByWind()` | [Gusts that run over the land](#gusts-that-run-over-the-land-wind) |
+| footprints, tyre marks, the shock ring of a landing, plants that give way | `GroundTracks`, `bendByTracks()` | [Tracks in the ground](#tracks-in-the-ground-groundtracks) |
+| a meadow, a dead lawn, wheat or glowing blades around the camera | `GrassField` | [A meadow of single blades](#a-meadow-of-single-blades-grassfield) |
 
-- [Gusts that run over the land: `Wind`](#gusts-that-run-over-the-land-wind) — grass, trees, washing, flags and
-  dust in one wind
+Four games that share nothing, and what each of them takes:
 
-- **[Water](#water-water)** — a lake, a sea, a flooded street: clear over its bed, tinted by its depth, with foam on
-  the shore and the world mirrored in it. [A lake in a landscape](#a-lake-in-a-landscape), [a flooded
-  street](#a-flooded-street-that-mirrors-its-neon), [sludge](#sludge-in-a-ruined-basin), [a harbour and a second
-  water](#a-harbour-and-a-tarn-above-a-sea), [all options](#the-options-of-the-water), [the
-  cost](#what-the-water-costs)
+| scene | blocks |
+| --- | --- |
+| a street racer in a city at night, in the rain | `ObjectSquares` for [the blocks and their lamps](#the-blocks-of-a-neon-city-and-their-lamps); `Water` for [the wet street](#a-flooded-street-that-mirrors-its-neon) with a `stir()` where a drop falls; `GroundTracks` for [the skids](#tyre-marks-one-line-at-any-speed); a `ParticleEmitter` for the [rain and the spray](sprites.md#particles) |
+| a walk through ruins | `Terrain`; `ObjectSquares` for [wrecks and what blocks the way](#a-road-of-wrecks-without-an-end); `FieldSquares` for dead trees; `GrassField` for [lawns nobody mows](#withered-ripe-glowing-grass-for-other-worlds); `GroundShadowMap` under [a low sun](#a-wasteland-under-a-low-sun); `GroundTracks` for [the prints of a horde](#a-landing-a-horde-and-what-the-ground-is-made-of) |
+| a glider over farmed hills | `Terrain` with [terraces](#terraces-blocks-and-ledges) and [two or three levels](#out-to-the-horizon-painted-by-place); `Wind`, whose [`gustAt()` pushes the wing](#dust-smoke-and-a-cape-the-gust-on-the-page); `Water` in the valleys; `FieldSquares` for trees and solar masts |
+| a brawl on a windy roof | `Wind` with [a `size` for a small stage](#strength-speed-and-size-for-your-scene), washing and banners by `bendByWind()`; `GroundShadowMap` with `heightAt: () => 30`; `Water` for the puddles; `GrassField` with an `area` for [the roof garden](#a-roof-garden-and-a-plain-that-glows). No `Terrain`, no squares |
 
-- [Shadows that follow the slope](#shadows-that-follow-the-slope) — trees, pylons and wrecks on hills, under a high or a low sun
+## What all blocks have in common
 
-- [Things in an endless world: `ObjectSquares`](#things-in-an-endless-world-objectsquares) — houses, wrecks,
-  colliders, triggers and sounds that come with the squares ahead and go with those behind
+- **The ground is x and z, up is y**, in units of your scene; most defaults suit one unit to the metre, and each chapter
+  says which options carry another scale. `xz` is a place of the world, two numbers in your code and a TSL node, such as
+  `positionWorld.xz`, in a shader.
+- **One height function**, `(x, z) => height`, goes to everything that has to know the land: `Terrain`, `Scatter`,
+  `GroundShadowMap`, your own code. What stands is planted by it; what moves asks `terrain.height()`, the ground as it is
+  drawn.
+- **One sun**: a `Vector3` towards it, handed to the `setSun()` of the shadows, the water and the grass, and to the light
+  of the scene.
+- **One `PlantingBudget`**, 3 ms of a frame by default, for everything worked out around a moving viewer: land, plants,
+  things, work of your own.
+- **The renderer** is the `WebGPURenderer` of three.js after its `init()`, on WebGPU or on WebGL 2.
+- **What a block cannot use, it refuses** with an error that names the call; what it was handed stays yours.
+- **`dispose()`** goes from the readers to what they read: ground and grass, then water, fields and things, then tracks,
+  shadows and wind, the terrain last.
 
-- [Tracks in the ground: `GroundTracks`](#tracks-in-the-ground-groundtracks) — footsteps, tyre marks and landings
-  that stay and fade, and grass that bends out of the way
+## One frame, in order
 
-- [A meadow of single blades: `GrassField`](#a-meadow-of-single-blades-grassfield) — grass, wheat, reeds or glowing
-  blades around the camera, that bend in the wind, part around a walker and never end
+Every block has one call per frame, and some read what another has just written. In this order each of them draws the
+frame it is called in; a block called before what it reads lags one frame behind it. Leave out the lines of the blocks
+you do not have.
+
+| | call | why there |
+| --- | --- | --- |
+| 1 | your own moves: x and z of whoever moves; `wind.strength`, `wind.update(seconds)` | everything below asks where the player is and how it blows |
+| 2 | `terrain.follow(x, z)`; `centerX`, `centerY` and `update()` of each `Map2D` | they say which land, plants and things are wanted |
+| 3 | `budget.update(seconds)` | works on them, for its milliseconds |
+| 4 | `terrain.update(renderer)` | hands the new land to the shader and to `terrain.height()` |
+| 5 | heights by `terrain.height()`, then the camera | both stand on the land as it is drawn |
+| 6 | `water.setWind()`, `water.stir()`, `water.update(camera, time)`, then `water.height()` for what floats | after the camera; the time is the sum of the seconds |
+| 7 | prints and presses, `tracks.follow(x, z)`, `tracks.update(seconds, renderer)` | after whoever treads has moved |
+| 8 | `update()` of the fields and meshes: `ImpostorField`, `SpriteField`, `FeatureMeshes` | after the camera, which picks the near models |
+| 9 | `shadows.update(camera, renderer)` | after the wind and the fields: it draws what has moved |
+| 10 | `ground.update(camera)`, `grass.update(camera)` | lay tiles and blades out for this camera |
+| 11 | `renderer.render(scene, camera)` | |
+
+A second view repeats steps 6 to 10 with its own camera and no seconds, right before it is drawn.
+
+## A whole page
+
+A walker in rolling country with a lake, trees, a few buildings, shadows, wind, tracks and grass, all of it without an
+end. Cones, boxes and a capsule stand in for your models; exchange `heightAt`, the colours and the models, and it is
+another world:
+
+```ts check
+import {
+  bakeImpostor, bendByWind, FieldSquares, GrassField, GroundShadowMap, GroundTracks, ImpostorField, type IMapTileFactory, lightOf,
+  Map2D, Map2DTileRenderer, ObjectSquares, PlantingBudget, RectangularVisibilityArea, Scatter, Terrain, TerrainMesh, Water, Wind,
+} from '@spearwolf/twopoint5d';
+import {color, mix, positionWorld, smoothstep, vec3} from 'three/tsl';
+import {
+  BoxGeometry, CapsuleGeometry, Color, ConeGeometry, DirectionalLight, Fog, HemisphereLight, Mesh, MeshBasicNodeMaterial,
+  MeshStandardMaterial, type Node, PerspectiveCamera, Scene, Timer, Vector3, WebGPURenderer,
+} from 'three/webgpu';
+
+const renderer = new WebGPURenderer({canvas: document.querySelector('canvas')!, antialias: true});
+renderer.setSize(innerWidth, innerHeight);
+await renderer.init();
+const scene = new Scene();
+scene.background = new Color('#b8c8d0');
+scene.fog = new Fog('#b8c8d0', 150, 1400);
+const camera = new PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 2000);
+
+// ── what the blocks share: one land, one sun, one wind, one budget ──
+const heightAt = (x: number, z: number) => 14 * Math.sin(x / 90) * Math.cos(z / 70) + 3 * Math.sin(x / 31 + z / 23);
+const LEVEL = -6; // of the water
+const towardsSun = new Vector3(0.6, 0.5, 0.7);
+const wind = new Wind({direction: [0.8, 0.6], strength: 0.4});
+const budget = new PlantingBudget(3); // the milliseconds a frame spends on new land, plants and things
+const sun = new DirectionalLight('#fff0d0', 3);
+sun.position.copy(towardsSun);
+const sky = new HemisphereLight('#cfe0f0', '#5b5a48', 1.2);
+scene.add(sun, sky);
+
+// ── the land, what is drawn onto it from above, and what covers it ──
+const terrain = new Terrain({
+  heightAt,
+  budget,
+  levels: [
+    {tileSize: 80, view: 1120, texels: 64}, // fine around the walker
+    {tileSize: 320, view: 3200, texels: 20}, // coarse, out to the haze
+  ],
+});
+const shadows = new GroundShadowMap({nearHalf: 24, middleHalf: 160, farHalf: 720, endless: true, heightAt});
+shadows.setSun(towardsSun);
+const sunlit = (at: Node<'vec3'>) => shadows.shadeAtPoint(at).oneMinus();
+const tracks = new GroundTracks({size: 80, prints: {lane: {life: 40, radius: 0.5, push: 0.4, crush: 1, depth: 0.6}}});
+
+const grass = new GrassField({
+  ground: terrain,
+  wind,
+  tracks,
+  bladeHeight: 0.8,
+  height: (xz) => smoothstep(LEVEL + 0.5, LEVEL + 2, terrain.heightNode(xz)), // none on the shore
+  color: (_xz, up) => mix(color('#5f6b36'), color('#a9a85c'), up),
+  sunAt: (xz) => sunlit(vec3(xz.x, terrain.heightNode(xz), xz.y)),
+});
+grass.setSun(towardsSun);
+
+const lake = new Water({
+  level: LEVEL,
+  groundHeight: (xz) => terrain.heightNode(xz),
+  sunAt: (xz) => sunlit(vec3(xz.x, LEVEL, xz.y)),
+});
+lake.setSun(towardsSun);
+lake.unmirrored(grass); // nobody would miss it there
+const wet = (lake.wet = new Set()); // the tiles of the land: no water in sight, no water drawn
+terrain.onTile = (box, arrived) => (arrived ? wet.add(box) : wet.delete(box));
+
+const light = mix(vec3(0.4, 0.45, 0.55), vec3(1.1, 1, 0.85), sunlit(positionWorld)).add(lake.causticsNode(positionWorld).mul(0.5));
+const bare = mix(vec3(0.42, 0.36, 0.26), vec3(0.2, 0.16, 0.12), tracks.at(positionWorld.xz).w).mul(light);
+const soil = new MeshBasicNodeMaterial();
+soil.colorNode = grass.turfNode(positionWorld, bare); // the turf is lit already, and so is what shows without it
+const ground = new TerrainMesh(terrain, soil);
+scene.add(ground, grass, lake);
+
+// ── what stands on it: trees by the hundred, blocks in ones and twos; stand-ins for the models of a .glb ──
+const above = (x: number, z: number) => heightAt(x, z) > LEVEL + 2;
+const tree = new Mesh(new ConeGeometry(2.2, 9, 7).translate(0, 4.5, 0), new MeshStandardMaterial({color: '#4c5a34'}));
+const trees = new ImpostorField({features: [bendByWind(wind, {weight: 'height', bend: [0.1, 0.8]})], chunkSize: 80, nearLimit: 60});
+trees.addSpecies('tree', {sheet: await bakeImpostor(renderer, tree), parts: tree}).setUniform('windHeight', 9);
+trees.bindUniform('impostorSun', lightOf(sun));
+const lit = (name: string, {r, g, b}: Color, share: number) => trees.setUniform(name, r * share, g * share, b * share);
+lit('impostorSunColor', sun.color, sun.intensity / Math.PI); // the light of the scene, for the trees far off as well
+lit('impostorSkyColor', sky.color, sky.intensity / Math.PI);
+lit('impostorGroundColor', sky.groundColor, sky.intensity / Math.PI);
+const woods = new Scatter({
+  seed: 7,
+  spacing: [7, 22],
+  species: {tree: 1},
+  heightAt,
+  density: {scale: 150, clearings: 0.4, fn: (x, z, density) => (above(x, z) ? density : 0)},
+});
+shadows.add(trees);
+
+const wall = new BoxGeometry(6, 5, 9).translate(0, 2, 0);
+const concrete = new MeshStandardMaterial({color: '#8d8a84'});
+const blocks = new ObjectSquares(
+  ({x, z, width, depth, group, random, onFree}) => {
+    const block = new Mesh(wall, concrete);
+    const [blockX, blockZ, yaw] = [x + width * random(), z + depth * random(), 2 * Math.PI * random()];
+    if (random() < 0.4 || !above(blockX, blockZ)) return;
+    block.position.set(blockX, heightAt(blockX, blockZ), blockZ);
+    block.rotation.y = yaw;
+    group.add(block);
+    shadows.addMesh(block);
+    onFree(() => shadows.removeMesh(block));
+  },
+  {budget, seed: 7},
+);
+scene.add(trees, blocks.root);
+
+const maps = [new FieldSquares(trees, {scatter: woods}, {budget}), blocks].map((factory: IMapTileFactory<object>) => {
+  const map = new Map2D(); // says which squares there are; it draws nothing and is in no scene
+  map.tileWidth = map.tileHeight = 80; // the chunkSize of the field
+  map.visibilitor = new RectangularVisibilityArea(900, 900);
+  map.addTileRenderer(new Map2DTileRenderer(factory));
+  return map;
+});
+
+const walker = new Mesh(new CapsuleGeometry(0.4, 1).translate(0, 0.9, 0), new MeshStandardMaterial({color: '#c8502e'}));
+walker.position.set(-200, 0, 95);
+scene.add(walker);
+shadows.addMesh(walker);
+const legs = tracks.press({radius: 0.6, push: 1, crush: 0.5});
+
+// ── one frame ──
+let time = 0;
+function frame(seconds: number) {
+  time += seconds;
+  // 1. who moves, and the wind
+  const at = walker.position;
+  const way = 3 * seconds;
+  at.x += way;
+  wind.update(seconds);
+  // 2. what is wanted around the walker
+  terrain.follow(at.x, at.z);
+  for (const map of maps) {
+    map.centerX = at.x;
+    map.centerY = at.z;
+    map.update();
+  }
+  // 3. the work on it
+  budget.update(seconds);
+  // 4. the land it made
+  terrain.update(renderer);
+  // 5. who stands on it, and the camera
+  at.y = terrain.height(at.x, at.z);
+  camera.position.set(at.x - 9, Math.max(LEVEL + 1, terrain.height(at.x - 9, at.z + 6)) + 4, at.z + 6);
+  camera.lookAt(at.x + 6, at.y + 1, at.z - 6);
+  // 6. the water
+  lake.setWind(wind.x, wind.z, wind.strength);
+  lake.update(camera, time);
+  // 7. the tracks
+  if (way > 0) tracks.leave('lane', {x: at.x, z: at.z, yaw: Math.PI / 2, length: way});
+  legs.x = at.x;
+  legs.z = at.z;
+  tracks.follow(at.x, at.z);
+  tracks.update(seconds, renderer);
+  // 8. the fields
+  trees.update(camera, renderer);
+  // 9. the shadows they throw
+  shadows.update(camera, renderer);
+  // 10. what is laid out for this camera
+  ground.update(camera);
+  grass.update(camera);
+  renderer.render(scene, camera);
+}
+
+// behind the loading screen: the land and all that stands on it, before anybody moves
+budget.ms = 12;
+do {
+  frame(0);
+  await new Promise(requestAnimationFrame);
+} while (!terrain.settled || !budget.settled);
+budget.ms = 3;
+
+const timer = new Timer();
+timer.connect(document);
+renderer.setAnimationLoop(() => {
+  timer.update();
+  frame(Math.min(timer.getDelta(), 0.1));
+});
+```
+
+On a desktop with a GeForce RTX 4070 Ti at 1920 × 1080 the land stands after about a second, and a frame then takes
+2.6 ms under WebGPU and 3.5 under WebGL 2, processor and GPU together, at 5.7 million triangles, most of them grass. For a
+graphics unit inside a CPU begin with `grass.quality = 0.25` and a `Water` with `mirror: false`.
 
 ## A ground with hills: `Terrain` and `TerrainMesh`
 
@@ -101,8 +324,9 @@ renderer.setAnimationLoop((now) => {
 });
 ```
 
-- **The order counts**: `follow()`, `budget.update()`, `terrain.update()`, then whatever reads the ground, then
-  `ground.update()` and the draw. `height()` and the picture change in `terrain.update()`, both at once.
+- **The order counts**: `height()` and the picture change in `terrain.update()`, both at once, so whatever stands on
+  the ground comes after it (see [One frame, in order](#one-frame-in-order)). The seconds of `budget.update()` drive the
+  dissolves of `FieldSquares`; a terrain alone hands it 0.
 - **The function is pure.** The same place answers the same height every time, so land left behind is let go
   and comes back as it was. It is asked a million times for the first view: keep it to arithmetic.
 - **The ground stands at the origin.** `heightAt` is asked in the coordinates of the world; leave the
@@ -303,6 +527,52 @@ export const terrain = new Terrain({
   const place = fract(atan(layer.g.sub(0.5), layer.r.sub(0.5)).div(2 * Math.PI).add(1));
   ```
 
+### Steps and terraces far off
+
+A step finer than the distance between two samples cannot be drawn: on a coarse level the walls of the terraces above
+come out as rows of teeth. So `heightAt` is told that distance, `spacing`, as its third argument, and leaves out what
+does not fit. Here the steps give way to the slope they were cut from, as high as they are on average, so that nothing
+rises or sinks where one level runs into the next:
+
+```ts check
+import {Terrain} from '@spearwolf/twopoint5d';
+
+declare const slope: (x: number, z: number) => number;
+declare const noise: (x: number, z: number) => number; // 0 to 1, a cell a unit
+
+const STOREY = 6;
+const WALL = 0.12;
+
+const heightAt = (x: number, z: number, spacing = 0) => {
+  let height = slope(x, z);
+  // rough ground: octaves of noise down to a cell of 2 units, on a coarse level only those of two samples and more
+  for (let size = 128; size >= Math.max(2, 2 * spacing); size /= 2) height += (size / 40) * (noise(x / size, z / size) - 0.5);
+
+  const storeys = height / STOREY;
+  const floor = Math.floor(storeys);
+  const steps = STOREY * (floor + Math.max(0, (storeys - floor - 1 + WALL) / WALL));
+  const mean = height - (STOREY * (1 - WALL)) / 2; // a floor lies below its slope
+  const away = Math.min(1, Math.max(0, (spacing - 1) / 3)); // whole steps up to a sample every unit, none from 4 on
+  return steps + (mean - steps) * away;
+};
+
+export const terrain = new Terrain({
+  heightAt,
+  levels: [
+    {tileSize: 40, view: 560, texels: 64}, // asks with a spacing of 0.625
+    {tileSize: 160, view: 2240, texels: 32}, // and with one of 5
+  ],
+});
+```
+
+- **Give it a default.** Only a level says its `spacing`. `terrain.height()` at a place no level holds, a `Scatter` and a
+  `GroundShadowMap` ask with x and z alone, and are to hear of the land in full.
+- **A function that ignores it** answers as ever. One of yours whose third parameter is something else, the octaves of a
+  noise, goes in wrapped: `heightAt: (x, z) => noise(x, z)`.
+- **What stands far off** is planted by the function in full, on ground that is drawn without its steps: it hovers or
+  sinks by what you left out, half a storey here. Keep that below what one sees at the distance.
+- **The terraces stay in sight** where the material paints their edges out of a layer, as above.
+
 ### What stands on it, drives over it and clicks on it
 
 ```ts check
@@ -369,11 +639,14 @@ export function groundUnderPointer(): Vector3 | undefined {
   Two scenes over one land take a `TerrainMesh` each, with a material each. Two players far apart take a `Terrain`
   each, both on one budget. A terrain lives on the one renderer that is handed to its `update()`.
 
-### The options of a terrain and what is refused
+The lookbook demo *terrace glider* flies over three lands that are nothing but height functions, farmed terraces, a badland of
+craters and a city whose houses are steps of the ground, and shows the tiles of the terrain with **X**.
+
+### The options of a terrain
 
 | `new Terrain({…})` | what it is | default | when to touch it |
 | --- | --- | --- | --- |
-| `heightAt` | `(x, z) => height`, from −32 768 to 32 768 | — | always |
+| `heightAt` | `(x, z, spacing) => height`, from −32 768 to 32 768; `spacing` is the distance between two samples of the level that asks, `undefined` where none does | — | always |
 | `levels` | windows of ground, from fine to coarse | one: `{tileSize: 80, view: 1120, texels: 64}` | a horizon farther than 560 units, a world of another scale |
 | `levels[i].tileSize` | the side of a tile; a whole multiple of the finer level's | — | smaller for less work in one piece |
 | `levels[i].view` | the side of the square of ground around the viewer | — | twice as far as the level should reach |
@@ -400,6 +673,8 @@ export function groundUnderPointer(): Vector3 | undefined {
 Several levels fit into each other: from one to the next the tiles are a whole multiple, the view grows and so
 does the distance between two samples. For a world in other units, scale `tileSize` and `view` alike.
 
+### What a terrain refuses
+
 | call | refused | error |
 | --- | --- | --- |
 | `new Terrain()` | a `heightAt` or a `fill` that is no function, `levels` that are no list of one or more, a `budget` that is no `PlantingBudget` | `TypeError` |
@@ -412,10 +687,7 @@ does the distance between two samples. For a world in other units, scale `tileSi
 | `new TerrainMesh()` | a material that is no node material, options that are no object | `TypeError` |
 | `new TerrainMesh()` | a disposed terrain, a material with a `positionNode` | `Error` |
 
-Not to be had from a function with one height for a place: caves, overhangs, bridges. They are meshes that
-stand on the ground. Digging a hole while the game runs is not either; a land that changes is a new `Terrain`.
-
-### What a terrain costs, and who releases what
+### What a terrain costs, and who disposes what
 
 Measured with the two levels and the layer above, on noise of eleven octaves, on a desktop with a GeForce RTX
 4070 Ti, WebGPU and WebGL 2 alike:
@@ -448,911 +720,17 @@ Measured with the two levels and the layer above, on noise of eleven octaves, on
 scene, releases its geometries and gives the material its nodes back. Dispose the ground first. The material,
 the budget and your functions stay yours.
 
-## Gusts that run over the land: `Wind`
-
-A gust crosses the field, bends the grass, takes the washing on the line along, lifts the dust off the
-road and is gone. That reads as wind because everything feels the *same* gust, at the same place and at
-the same time. `Wind` is that gust: a number from 0, calm, to 1, its crest, at every place of the ground,
-the same for the shader and for the page.
-
-- **What stands or hangs in it** — grass, trees, masts, banners, laundry — takes the feature
-  `bendByWind(wind)`, on sprites, impostors and models alike. A
-  [`GrassField`](#a-meadow-of-single-blades-grassfield) takes the wind as an option.
-- **A material of your own** — the ground that brightens under a gust, a flag, a cable — reads
-  `wind.gustNode(xz)`.
-- **What the page moves** — smoke, dust, a cape, a glider, the volume of a howl — asks `wind.gustAt(x, z)`.
-
-You write no noise, no phase and no second copy of it for the CPU, and a strength that follows a slider
-or a storm coming up never makes the field jump.
-
-![Three fields seen from above, the wind blowing to the right: at strength 0 a few gusts stand on the
-land, at 0.5 more of them, at 1 a third of it lies in gusts](images/open-world/wind-gusts.svg)
-
-A single plant that sways, a row of coins that bob or the glyphs of a scroller need no gusts: that is
-[`wave()`](sprites.md#waves-sway-and-scroller).
-
-### Grass and washing in one wind
-
-A meadow of sprites, a line of laundry and the bare ground, all in the same gusts:
-
-```ts check
-import {
-  Anchor,
-  AxisBillboardPlacement,
-  bendByWind,
-  defineMeshKind,
-  defineSprite,
-  FeatureMeshes,
-  gridBase,
-  InstancePosition,
-  QuadSize,
-  SpriteField,
-  TextureColor,
-  TextureFactory,
-  Wind,
-} from '@spearwolf/twopoint5d';
-import {color, mix, positionWorld} from 'three/tsl';
-import {
-  Color,
-  DoubleSide,
-  Mesh,
-  MeshBasicMaterial,
-  MeshBasicNodeMaterial,
-  PerspectiveCamera,
-  PlaneGeometry,
-  Scene,
-  Timer,
-  WebGPURenderer,
-} from 'three/webgpu';
-
-const renderer = new WebGPURenderer({canvas: document.querySelector('canvas')!, antialias: true});
-await renderer.init();
-const scene = new Scene();
-scene.background = new Color('#cfd8d2');
-const camera = new PerspectiveCamera(50, 16 / 9, 0.1, 600);
-camera.position.set(0, 5, 18);
-camera.lookAt(0, 2, 0);
-
-// one wind for the whole page: where it blows to over the ground as [x, z], and how hard
-const wind = new Wind({direction: [0.4, -1], strength: 0.4});
-
-// grass: the grid lets a blade bend, the default bend is that of grass one unit high
-const Grass = defineSprite({
-  base: gridBase({columns: 1, rows: 4}),
-  features: [InstancePosition, AxisBillboardPlacement, QuadSize, Anchor, TextureColor, bendByWind(wind)],
-});
-const colorMap = await new TextureFactory(renderer, ['linear', 'mipmaps', 'srgb']).loadAsync('/assets/tuft.png');
-const meadow = new SpriteField(Grass, {chunkSize: 40, extent: 2, textures: {colorMap}, alphaTest: 0.5});
-meadow.plant(
-  Array.from({length: 20_000}, () => ({x: (Math.random() - 0.5) * 160, y: 0, z: (Math.random() - 0.5) * 160})),
-  (tuft) => {
-    tuft.setSize(0.8, 0.7 + Math.random() * 0.6);
-    tuft.setAnchor(0.5, 1); // it stands on its foot
-  },
-);
-scene.add(meadow);
-
-// laundry: a sheet hangs down from its origin, so 'hang' holds its upper edge and swings the lower one
-const Laundry = defineMeshKind({features: [InstancePosition, bendByWind(wind, {weight: 'hang', bend: [0.15, 1.1]})]});
-const washing = new FeatureMeshes(Laundry, {
-  parts: [
-    {
-      geometry: new PlaneGeometry(1, 1.6, 1, 8).translate(0, -0.8, 0),
-      material: new MeshBasicMaterial({color: '#d8452e', side: DoubleSide}),
-    },
-  ],
-  capacity: 12,
-  uniforms: {windHeight: 1.6}, // its length: how far below the line the bend is full
-});
-for (let i = 0; i < 12; i++) washing.createInstance()?.setPosition(i * 1.2 - 6.6, 3.4, 0);
-scene.add(washing);
-
-// the ground brightens where a gust passes, beyond the last blade too
-const ground = new MeshBasicNodeMaterial();
-ground.colorNode = mix(color('#4b5a35'), color('#8e9a5a'), wind.gustNode(positionWorld.xz).mul(0.6));
-scene.add(new Mesh(new PlaneGeometry(600, 600).rotateX(-Math.PI / 2), ground));
-
-const timer = new Timer();
-timer.connect(document); // a tab left for a minute is no minute of wind
-renderer.setAnimationLoop((now) => {
-  timer.update();
-  wind.strength = 0.5 + 0.5 * Math.sin(now / 20_000); // a storm that comes and goes
-  wind.update(timer.getDelta()); // once per frame, before what reads the wind
-  meadow.update();
-  washing.update();
-  renderer.render(scene, camera);
-});
-```
-
-- **One `Wind` for the page.** Everything built with it shares its gusts and its strength; there is no
-  uniform to write per field.
-- **`wind.update(seconds)`** moves the gusts on. Without it the wind stands still, which is also how a
-  paused game holds its breath. The seconds are never below 0: a difference of your own between a timestamp
-  of the loop and `performance.now()` can be, in the first frame.
-- **`extent` of a `SpriteField`** has to cover how far a plant bends, as for any sway.
-
-### A flag and a cable: a shader of your own
-
-A flag flutters across the wind, and a cable is held at both ends: neither is a bend from one end, so
-each gets a line of its own around `gustNode()`. Read the gust at one place per object, not per vertex,
-and the object moves as one:
-
-```ts check
-import {Wind} from '@spearwolf/twopoint5d';
-import {positionLocal, sin, uniform, uv, vec2, vec3} from 'three/tsl';
-import {BoxGeometry, DoubleSide, Mesh, MeshBasicNodeMaterial, PlaneGeometry, Scene} from 'three/webgpu';
-
-const scene = new Scene();
-const wind = new Wind({direction: [1, 0.3], strength: 0.6, size: 12, speed: [3, 9]});
-
-// the flag of a rooftop: its pole at x = 0, its cloth along +x, turned to where the wind blows
-const flag = new Mesh(new PlaneGeometry(3, 1.8, 24, 4).translate(1.5, 0, 0), new MeshBasicNodeMaterial({side: DoubleSide}));
-flag.position.set(-4, 9, 2);
-flag.rotation.y = -Math.atan2(wind.z, wind.x);
-const flap = uniform(0);
-const gustAtPole = wind.gustNode(vec2(flag.position.x, flag.position.z));
-const ripple = sin(uv().x.mul(9).sub(flap)).mul(uv().x).mul(gustAtPole.mul(0.25).add(0.1));
-const droop = uv().x.mul(uv().x).mul(gustAtPole.oneMinus()).mul(-0.7);
-flag.material.positionNode = positionLocal.add(vec3(0, droop, ripple));
-
-// a cable between two towers along x, 20 units long: the gust in its middle swings it out along the wind
-const cable = new Mesh(new BoxGeometry(20, 0.08, 0.08, 40, 1, 1), new MeshBasicNodeMaterial({color: '#1c1f26'}));
-cable.position.set(10, 14, 0);
-const held = sin(uv().x.mul(Math.PI)); // 0 at both ends, 1 in the middle
-const out = held.mul(wind.gustNode(vec2(10, 0)).mul(1.4).add(0.2)).mul(wind.strengthNode);
-cable.material.positionNode = positionLocal.add(vec3(wind.directionNode.x.mul(out), held.mul(-1.5), wind.directionNode.y.mul(out)));
-
-scene.add(flag, cable);
-
-export function onFrame(deltaTime: number) {
-  wind.update(deltaTime);
-  // it flaps faster in a gust: added up, so a gust that passes makes it jump nowhere
-  flap.value += deltaTime * (4 + 10 * wind.gustAt(flag.position.x, flag.position.z));
-}
-```
-
-### Dust, smoke and a cape: the gust on the page
-
-`gustAt(x, z)` answers on the CPU what the shader draws, so whatever a loop of yours moves can be pushed
-by the gust that bends the grass around it:
-
-```ts check
-import {type FeatureSprites, type InstancePositionApi, Wind} from '@spearwolf/twopoint5d';
-
-interface Puff {
-  sprite: InstancePositionApi;
-  age: number;
-}
-
-/** Dust over a road, smoke out of a chimney: it drifts with the wind and is torn along by a gust. */
-export function driftPuffs(puffs: Puff[], sprites: FeatureSprites, wind: Wind, deltaTime: number) {
-  for (const puff of puffs) {
-    const {x, y, z} = puff.sprite;
-    const speed = 0.5 + 2 * wind.strength + 7 * wind.gustAt(x, z);
-    const rise = 0.6 * deltaTime;
-    puff.sprite.setPosition(x + wind.x * speed * deltaTime, y + rise, z + wind.z * speed * deltaTime);
-    puff.age += deltaTime;
-  }
-  sprites.update();
-}
-
-/** The push on a cape, a kite or a glider, as a force along x and z for the page's own cloth or flight. */
-export function pushOf(wind: Wind, x: number, z: number): [x: number, z: number] {
-  const force = 1.2 + 3.4 * wind.gustAt(x, z);
-  return [wind.x * force, wind.z * force];
-}
-```
-
-A car that is shoved on a bridge, a howl whose volume follows the gust at the listener, embers that a
-gust drives over a street: the same line. A `ParticleEmitter` flies by the plain data of its def and is
-not blown about.
-
-The lookbook demo *rooftop duel* is a fight in one wind: washing, masts and weeds bend by `bendByWind()`, the wet
-roofs, the mist and the rain read `gustNode()`, and `gustAt()` drives a scarf, a coat and loose paper, carries a
-jump over the street, makes a kick hit harder and tells upwind of the fighters which gust comes next.
-
-### Strength, speed and size for your scene
-
-`size` is about how far the gusts follow each other along the wind — a gust itself is some half as long,
-shorter in a breeze and longer in a storm —, `speed` how fast they travel, in a breeze and in a storm. Both
-are in units of the scene, and their ratio is how often a gust comes by: with the defaults, at a strength of
-0.5, one reaches a figure every five seconds or so and blows over it for one to two and a half.
-
-| scene | `size` | `speed` | why |
-| --- | --- | --- | --- |
-| a survivor on foot between dead fields, in metres | 45, the default | `[4, 13]`, the default | gusts are seen coming over the field |
-| a brawl on a roof, a street canyon | 8 to 12 | `[3, 9]` | the stage is 20 units wide: one or two gusts are on it at a time |
-| a racer, a flight over solar farms | 100 to 150 | `[12, 35]` | from afar and at speed small gusts turn to noise |
-| a side view in pixels, 48 to the metre | 400 | `[200, 600]` | the wind of the roof in another unit; the bend as well: `bend: [4, 24]` for grass |
-
-`bend` and `windHeight` count in units too. In a world of pixels the defaults move a tuft by half a pixel:
-`bend: [4, 24]` is grass at 48 pixels to the metre, and under `'height'` and `'hang'` `windHeight` is the height
-or the length in pixels.
-
-A side view whose art stands in the plane of x and y works as it is, with the wind along x:
-`direction: [1, 0]` or `[-1, 0]`.
-
-### Trees, masts and what stands near them
-
-A field of models and impostors lists `bendByWind()` once in `features`, and both forms bend alike. How
-tall a species is, and how far it gives way, are uniforms of the species:
-
-```ts check
-import {bendByWind, ImpostorField, type ImpostorSheet, Wind} from '@spearwolf/twopoint5d';
-import type {Object3D} from 'three/webgpu';
-
-export function plantWood(wind: Wind, pine: {sheet: ImpostorSheet; parts: Object3D}, shrub: {sheet: ImpostorSheet; parts: Object3D}) {
-  const wood = new ImpostorField({
-    features: [bendByWind(wind, {weight: 'height', bend: [0.2, 1.4]})],
-    chunkSize: 80,
-    nearLimit: 60,
-  });
-  wood.addSpecies('pine', pine).setUniform('windHeight', 12); // full bend at 12 units
-  const shrubs = wood.addSpecies('shrub', shrub);
-  shrubs.setUniform('windHeight', 1.5);
-  shrubs.setUniform('windBend', 0.05, 0.4); // a breeze, a storm
-  return wood;
-}
-```
-
-- **Shadows bend along.** A [`GroundShadowMap`](sprites.md#shadows-on-the-ground-groundshadowmap) with
-  this field added draws its near map in every frame in which the wind has moved on, and its farther maps
-  at rest; the shadow and reflection passes of sprites draw the bend as well. The map knows `bendByWind()`; a mesh stage
-  of your own that reads `gustNode()` moves the object, but its near shadow stands until something else
-  redraws the map.
-- **Light that drifts with it.** `LightPatches` has a uniform of its own:
-  `wood.setUniform('windDirection', wind.x, wind.z)`.
-
-### What stays and what gives way
-
-![Three stems in the wind: under 'top' and 'height' the foot stays and the top gives way, under 'hang' the
-upper end stays and the lower one swings; the stem keeps its length](images/open-world/wind-weights.svg)
-
-What bends curls evenly from the end that stays, comes down as it goes sideways, and so keeps its length
-in the strongest storm. However large `bend` is, it gives way by 0.6 of its height at most and never
-folds to the ground. It leans by three tenths of the bend all the time, the gust presses it the rest of
-the way, and a small sway of its own, out of step with its neighbours, keeps the calm between two gusts
-alive.
-
-| `new Wind({…})` | default | what it does, and when to touch it |
-| --- | --- | --- |
-| `direction` | `[1, 0]` | where the wind blows to, x and z of the world, any length above 0. Fixed for the life of the wind |
-| `strength` | `0.5` | 0 a breeze, 1 a storm: more gusts, faster, a farther bend. Written at any time through `wind.strength` |
-| `speed` | `[4, 13]` | units a second the gusts travel in a breeze and in a storm |
-| `size` | `45` | about how many units the gusts lie apart along the wind; a gust is some half as long, and twice as wide as it is long |
-
-| on a `Wind` | what it answers |
-| --- | --- |
-| `update(seconds)` | moves the gusts on; once per frame |
-| `gustAt(x, z)` | the gust at a place, 0 to 1, on the CPU |
-| `gustNode(xz)` | the same as a TSL node, in the vertex and the fragment stage |
-| `x`, `z`, `strength` | the direction, of length 1, and the strength |
-| `directionNode`, `strengthNode` | the same as nodes |
-| `dispose()` | releases the texture of the noise |
-
-| `bendByWind(wind, {…})` | default | what it does, and when to touch it |
-| --- | --- | --- |
-| `weight` | `'top'` | `'top'` for sprites that stand on their foot; `'height'` for models and impostors, and for any sprite that stands on its instance position; `'hang'` for what hangs from its instance position |
-| `bend` | `[0.08, 0.5]` | how far the moving end goes at the crest of a gust, in a breeze and in a storm, in units of the mesh. The default is grass; a tree of 12 units takes `[0.2, 1.4]`. A breeze of 0 stands still at strength 0 |
-| `sway` | `0.15` | the share of the bend that swings all the time; 0 for a stiff mast, and for what travels |
-
-| uniform of the kind | starts at | what it is |
-| --- | --- | --- |
-| `windBend` | the option `bend` | breeze and storm as a `vec2`, per field or per species |
-| `windHeight` | `1` | with `'height'` and `'hang'`: how far from the fixed end the bend is full — the height of the model, the length of the banner. Leave it at 1 and a tree bends in its lowest metre |
-
-- **A shorter plant of a species** bends less under `'height'`, as it reaches less far up; `'top'` bends
-  every sprite by the full amount, whatever its size.
-- **Grass that gives way to feet** takes `'height'`, with `windHeight` at the height of the plant: what has
-  been trodden down lies low and catches little wind. `'top'` reads the picture and not where it lies, and is
-  refused beside `bendByTracks()`.
-- **What travels** — a banner on a car, a walking figure's cape as a sprite — takes `sway: 0`: the step of
-  the sway hangs on the place, and at speed it turns into a shake.
-- **On the quad a sprite shears**, on `gridBase({columns: 1, rows: 4})` it bends; a model needs rows of
-  vertices along its height in the same way.
-- **The wind blows in the world.** A mesh that is moved or turned bends the same way as its neighbour;
-  up is the +y of the mesh, and `bend` and `windHeight` count in its units.
-- **Beside `wave()`.** A kind sways by one or the other: `wave({weight: 'top'})` and
-  `wave({weight: 'height'})` are refused beside `bendByWind()`, `wave({weight: 'uniform'})` is welcome.
-
-### What a wind refuses
-
-- `new Wind()`: options that are no object, a `direction` or a `speed` that is no pair, with a
-  `TypeError`; a `direction` that is not finite or of length 0, a `strength` outside 0 to 1, a `speed`
-  below 0, a `size` that is not above 0, with a `RangeError`.
-- `wind.strength = …` outside 0 to 1: a `RangeError`, and the old strength stays.
-- `update()` with seconds below 0, and `gustAt()` at a place that is not finite: a `RangeError`.
-- `gustNode()` with what is no node: a `TypeError`.
-- `bendByWind()`: what is no `Wind`, a weight it does not know, a `bend` that is no pair, with a
-  `TypeError`; a `bend` or a `sway` that is not finite, with a `RangeError`.
-- `defineSprite()` and `defineMeshKind()`: a second `bendByWind()`, a `wave()` that sways the kind as
-  well, `'top'` on a model, on a sprite without `QuadSize` and beside `bendByTracks()`.
-
-### What a wind costs, and what it does not do
-
-- **On the CPU** the first `Wind` of a page works out its noise in about 17 ms — build it while the page
-  loads —, every further one shares it. `gustAt()` takes about 30 ns, `update()` next to nothing, and
-  neither builds an object. (Node on a desktop.)
-- **On the GPU** the gust is two reads of a texture of 256 × 256 texels, 128 KB. 200 000 sprites of ten
-  vertices with `bendByWind()` took 0.38 ms a frame on a GeForce RTX 4070 Ti, with `wave()` 0.37 ms.
-  Phones are not measured.
-- **Drawing on demand.** The wind reports no motion by itself: the frame step that calls `wind.update()`
-  answers `'steady'`, see [an animation that never ends](display.md#an-animation-that-never-ends).
-- **The direction does not turn**, since the fronts lie across it: turning them would sweep the whole
-  pattern around the origin of the world. A wind from elsewhere is another `Wind`, for the next scene, or beside it: two
-  winds of the same settings, what bends once for each, and only the set of the wind that blows is drawn. With a
-  breeze of 0 in every `bend` all of it stands straight at `strength` 0, and the change falls into that lull.
-- **No lee.** Neither a hill nor a house shelters what stands behind it. A gust is flat over the ground,
-  at every height the same.
-- **Who disposes what.** The wind is yours: `wind.dispose()` once the fields and materials that read it
-  are gone. It releases its texture; `gustNode()` and `bendByWind()` refuse it from then on, the numbers
-  go on answering.
-
-## Water: `Water`
-
-A lake, a sea to the horizon, a harbour, a flooded street, a basin full of something worse: `Water` lays
-a level sheet into your scene that shows its bed bent and tinted by the depth, mirrors what stands
-around it, moves in waves and lays foam along its shore. It asks for a level and, if there is one, the
-height of the ground. It brings its own textures, and nothing in your scene needs a `renderOrder` or a
-layer for it.
-
-### A lake in a landscape
-
-Hills written by hand, a lake where they dip below 0, a boat that rides the waves:
-
-```ts check
-import {Water} from '@spearwolf/twopoint5d';
-import {mix, positionWorld, sin, vec3} from 'three/tsl';
-import {
-  BoxGeometry,
-  Color,
-  DirectionalLight,
-  Fog,
-  HemisphereLight,
-  Mesh,
-  MeshStandardMaterial,
-  MeshStandardNodeMaterial,
-  type Node,
-  PerspectiveCamera,
-  PlaneGeometry,
-  Scene,
-  Vector3,
-  WebGPURenderer,
-} from 'three/webgpu';
-
-const renderer = new WebGPURenderer({canvas: document.querySelector('canvas')!, antialias: true});
-await renderer.init();
-const scene = new Scene();
-scene.background = new Color('#a9cfe4');
-scene.fog = new Fog('#a9cfe4', 200, 1200);
-const camera = new PerspectiveCamera(50, 16 / 9, 0.1, 2000);
-
-const towardsSun = new Vector3(-0.5, 0.6, -0.6);
-const sunlight = new DirectionalLight('#fff0d0', 3);
-sunlight.position.copy(towardsSun);
-scene.add(sunlight, new HemisphereLight('#bfe0ff', '#5a6b4a', 1.5));
-
-// the ground twice: for the page, and as nodes for the water
-const heightAt = (x: number, z: number) => 9 * Math.sin(x * 0.021) + 8 * Math.sin(z * 0.027) + 1.5;
-const heightNode = (xz: Node<'vec2'>) =>
-  sin(xz.x.mul(0.021)).mul(9).add(sin(xz.y.mul(0.027)).mul(8)).add(1.5);
-
-const water = new Water({level: 0, groundHeight: heightNode});
-water.setSun(towardsSun);
-water.setWind(0.86, 0.51, 0.5); // x and z of any length, and a strength from 0 to 1
-scene.add(water);
-
-const hills = new PlaneGeometry(800, 800, 400, 400).rotateX(-Math.PI / 2);
-const corners = hills.getAttribute('position');
-for (let i = 0; i < corners.count; i++) corners.setY(i, heightAt(corners.getX(i), corners.getZ(i)));
-hills.computeVertexNormals();
-const earth = new MeshStandardNodeMaterial({roughness: 1});
-// sand below, grass above, and the net of light the waves gather on the bed
-earth.colorNode = mix(vec3(0.62, 0.5, 0.3), vec3(0.16, 0.27, 0.07), positionWorld.y.smoothstep(0.3, 1.5)).add(
-  water.causticsNode(positionWorld).mul(0.5),
-);
-scene.add(new Mesh(hills, earth));
-
-const boat = new Mesh(new BoxGeometry(1.6, 0.7, 4), new MeshStandardMaterial({color: '#c8442e'}));
-boat.position.set(-60, 0, -70);
-scene.add(boat);
-
-renderer.setAnimationLoop((now) => {
-  const seconds = now / 1000;
-  camera.position.set(-60 + Math.sin(seconds * 0.1) * 24, 4, -70 + Math.cos(seconds * 0.1) * 24);
-  camera.lookAt(boat.position);
-  water.update(camera, seconds); // after the camera has moved, before the draw
-  boat.position.y = water.height(boat.position.x, boat.position.z);
-  renderer.render(scene, camera);
-});
-```
-
-![A section through a lake. From the eye a line of sight meets the surface: one part goes on, bent, to
-the bed and turns to the colour of the water on its way, the other is thrown back to a tree on the
-shore. At the right the ground rises through the sheet: that line is the shore, and foam lies along
-it](images/open-world/water-section.svg)
-
-- **The ground cuts the water.** The sheet is larger than the lake, and the ground rises through it: that
-  line is the shore. `groundHeight` tells the water how deep it is at every place, and from the depth and
-  the slope of the bed come its colour, the foam and the way the waves die down at the beach. It is a
-  function from the `xz` of a place to a height, in TSL nodes: `heightNode` of a terrain, a texture you
-  read, or arithmetic as above.
-- **`update()` once per frame**, after the camera has moved. It moves the waves to the time you hand it,
-  lays the sheet around the eye and finds out whether any water is in sight. A split screen calls it for each
-  view, with the camera of that view, right before that view is drawn; what `stir()`s the water is told again.
-- **`height(x, z)`** answers the surface that is drawn, in open water: what floats takes its `y` from there.
-- **`causticsNode(position)`** belongs into the material of the ground, a rock or a hull, since that is
-  yours: 0 above the level, up to 1 on a thread of light, fading with the depth.
-- **The fog of the scene** lies on the water as on anything else. The lights of the scene do not reach it:
-  `sunColor` and `shade` light it, and `setSun()` says where its sparks come from.
-
-### A flooded street that mirrors its neon
-
-Black water a hand deep, no sun, no waves, and every sign stands in it upside down:
-
-```ts check
-import {Water} from '@spearwolf/twopoint5d';
-import {positionGeometry, vec3} from 'three/tsl';
-import {
-  BoxGeometry,
-  Mesh,
-  MeshStandardMaterial,
-  MeshStandardNodeMaterial,
-  type Node,
-  type PerspectiveCamera,
-  PlaneGeometry,
-  type Scene,
-  Vector3,
-} from 'three/webgpu';
-
-declare const scene: Scene;
-declare const camera: PerspectiveCamera;
-declare const car: Mesh;
-
-// a street 10 wide that sags in the middle, between two kerbs
-const streetHeight = (xz: Node<'vec2'>) => xz.x.abs().smoothstep(4.9, 5).mul(0.2).add(xz.x.mul(xz.x).mul(0.006)).sub(0.08);
-const asphalt = new MeshStandardNodeMaterial({color: '#1d1e24', roughness: 0.9});
-asphalt.positionNode = vec3(positionGeometry.x, streetHeight(positionGeometry.xz), positionGeometry.z);
-scene.add(new Mesh(new PlaneGeometry(40, 400, 400, 100).rotateX(-Math.PI / 2), asphalt));
-
-const sign = new Mesh(
-  new BoxGeometry(0.2, 3, 1),
-  // brighter than white, so that its image glows as well
-  new MeshStandardMaterial({color: 'black', emissive: '#ff2fa0', emissiveIntensity: 4}),
-);
-sign.position.set(5.5, 4, -12);
-scene.add(sign);
-
-const flood = new Water({
-  level: 0,
-  groundHeight: streetHeight,
-  shallow: '#0b0d10',
-  deep: '#030406',
-  absorption: [7, 6, 5], // per metre: the asphalt shows through where the water is a finger deep
-  reflectivity: 0.2, // an oily film: it mirrors from above as well
-  swell: 0,
-  ripples: 0.35,
-  foam: 0,
-  sunColor: '#000000',
-  shade: '#55607a',
-});
-flood.setSun(new Vector3(0, -1, 0)); // below the horizon: no sparks
-scene.add(flood);
-
-export function onFrame(seconds: number, speed: number) {
-  flood.stir(car.position.x, car.position.z, Math.min(1, speed / 20)); // the wake, told anew in every frame
-  flood.update(camera, seconds);
-}
-```
-
-What the water shows brighter than white is handed on as emission too, so a sign glows twice under
-[`createEmissiveBloom()`](sprites.md#glow-that-is-its-own-output-emissive-and-createemissivebloom): on its
-wall and in the street. A sign no brighter than white is mirrored as a plain colour and does not glow there.
-The same holds for a lamp that lies in the water.
-
-Rain is the same water with more `ripples` and a `stir()` of a small strength where a drop falls.
-
-### Sludge in a ruined basin
-
-Water that hides its bed within a hand's breadth, a scum on it, and a sun that is too warm for it:
-
-```ts check
-import {Water} from '@spearwolf/twopoint5d';
-import {float} from 'three/tsl';
-import {Color, type Scene, Vector3} from 'three/webgpu';
-
-declare const scene: Scene;
-
-const sludge = new Water({
-  level: 0,
-  area: {x: 0, z: 0, width: 30, depth: 46}, // the middle and the sides of the basin
-  groundHeight: () => float(-1.2), // its floor
-  shallow: '#86ff1f',
-  deep: '#3a8f0a',
-  absorption: [5, 2.2, 7],
-  swell: 0.25,
-  ripples: 0.45,
-  foam: 3, // far from any shore: a scum that drifts in patches
-  foamColor: '#6f7f35',
-  sunColor: new Color(1.9, 1.8, 1.2), // a `Color` may be brighter than white: the sludge glows under a bloom
-  shade: new Color(0.7, 0.8, 0.5),
-});
-sludge.setSun(new Vector3(-0.6, 0.8, 0.4));
-scene.add(sludge);
-
-/** The valve is open: the basin fills, and the sludge turns to clear water. */
-export function rinse(done: number) {
-  sludge.level = done * 2;
-  sludge.setLook({absorption: [5 - 4.6 * done, 2.2 - 2.1 * done, 7 - 6.9 * done], foam: 3 * (1 - done)});
-}
-```
-
-`level` and everything about the look may change while the water lies in the scene, without a new shader:
-a tide, a cellar that fills, a storm that rises with `setLook({swell: 3})`, a dusk.
-
-### A harbour, and a tarn above a sea
-
-Between straight walls the water needs no ground: without a `groundHeight` it has the same `depth`
-everywhere, no foam and no shore, and the walls cut it. An `area` holds a water inside a rectangle, so a
-scene may have several at different levels:
-
-```ts check
-import {Water} from '@spearwolf/twopoint5d';
-import type {PerspectiveCamera, Scene} from 'three/webgpu';
-
-declare const scene: Scene;
-declare const camera: PerspectiveCamera;
-
-// a sea without an edge: it goes along with the camera, to the horizon
-const harbour = new Water({
-  level: 0,
-  depth: 6,
-  shallow: '#2f7f73',
-  deep: '#143f4c',
-  absorption: [0.9, 0.45, 0.5],
-  swell: 1.3,
-});
-// a tarn in the rocks above it, too far off to be worth a mirror
-const tarn = new Water({
-  level: 41,
-  area: {x: 300, z: -80, width: 60, depth: 40},
-  depth: 4,
-  mirror: false,
-  sky: '#c4d8e2',
-  swell: 0.3,
-});
-scene.add(harbour, tarn);
-
-export function onFrame(seconds: number) {
-  harbour.update(camera, seconds);
-  tarn.update(camera, seconds);
-}
-```
-
-Each water has a copy of the picture and a mirror of its own, and the higher one is drawn after the lower.
-
-**Units.** The waves, the ripples, the foam and `absorption` are laid out in metres. A scene that counts
-otherwise says how many of its units make one: `new Water({level: 0, unitsPerMetre: 100})` for centimetres,
-or a number of your choice for a toy pond with waves to its size.
-
-### What stands before the water, and what the mirror leaves out
-
-The water is drawn after every other opaque object, so whatever lies in it shows through it by itself. What
-stands *before* it as you see it — a figure on the shore, a railing, the edge of a quay — may be bent into
-it as a faint ghost beside its own outline. `inFront()` draws such an object after the water, and the ghost
-is gone. The part of it that lies under water then no longer shows, so do not name what wades.
-
-The mirror draws the scene a second time. `unmirrored()` leaves an object out of it: a
-[`GrassField`](#a-meadow-of-single-blades-grassfield) nobody would miss in the lake, dust, the far side of a town.
-
-```ts check
-import type {Water} from '@spearwolf/twopoint5d';
-import type {Group, Object3D} from 'three/webgpu';
-
-declare const water: Water;
-declare const quay: Group;
-declare const meadow: Object3D;
-
-water.inFront(quay); // with all that is hung into it, now and later
-water.unmirrored(meadow);
-
-water.forget(quay); // takes both back
-```
-
-### Water that is out of sight
-
-A water nobody sees costs neither a copy nor a mirror. `update()` finds out by the `area`, by the horizon
-and, for a water without an edge, by `wet`: a set of boxes around the parts of your ground. The water is
-drawn only while a box that reaches below its level is in sight, so a camera in the hills draws none.
-Tell it about all your ground — boxes that stay above the level are passed over, and come in by themselves
-when the water rises. An empty set is dry land.
-
-```ts check
-import type {Water} from '@spearwolf/twopoint5d';
-import {Box3, Vector3} from 'three/webgpu';
-
-declare const water: Water;
-/** The lowest and the highest ground of a square of your land. */
-declare function heightsOf(col: number, row: number): {low: number; high: number};
-
-const SIDE = 80;
-water.wet = new Set();
-for (let col = -4; col < 4; col++) {
-  for (let row = -4; row < 4; row++) {
-    const {low, high} = heightsOf(col, row);
-    water.wet.add(new Box3(new Vector3(col * SIDE, low, row * SIDE), new Vector3((col + 1) * SIDE, high, (row + 1) * SIDE)));
-  }
-}
-
-console.log(water.inSight); // what the last update() found
-```
-
-A land that comes and goes in tiles adds a box with each tile and deletes it with the tile. A
-[`Terrain`](#a-ground-with-hills-terrain-and-terrainmesh) says both by itself, and tells of the tiles it holds
-already:
-
-```ts check
-import type {Terrain, Water} from '@spearwolf/twopoint5d';
-
-declare const water: Water;
-declare const terrain: Terrain;
-
-const wet = (water.wet = new Set());
-terrain.onTile = (box, arrived) => {
-  if (arrived) wet.add(box);
-  else wet.delete(box);
-};
-```
-
-### The options of the water
-
-`new Water(options)`:
-
-| option | what it says | default | when to touch it |
-| --- | --- | --- | --- |
-| `level` | the height of the still surface; `water.level` changes it later | required | — |
-| `groundHeight` | the height of the ground at a place, as nodes | none | whenever the ground slopes into the water |
-| `depth` | how deep the water is without a `groundHeight` | 3 m | a tank, a harbour |
-| `area` | `{x, z, width, depth}`: a rectangle around a middle the water keeps to | to the horizon | a pond, a pool, a second water |
-| `mirror` | `{scale}`, the pixels of the mirror along a side against those of the picture, above 0 to 1, or `false` | `{scale: 0.5}` | `false` for a puddle and a slow GPU, `{scale: 1}` for glass |
-| `stirrers` | how many `stir()` of a frame are drawn, nearest to the camera first | 8 | a herd that wades |
-| `unitsPerMetre` | the units of your scene to a metre | 1 | a scene that does not count in metres |
-| `sunAt` | how much sun reaches a place, 1 to 0, as a node | 1 | shadows that lie on the water |
-| `light` | `(color, sunlit, position)`: how a colour is lit | `shade` to `sunColor` | a cel shader, a painted palette |
-| `finish` | `(color, position)`: the last word on the colour; the fog of the scene is left out then | none | a haze of your own |
-
-The look, in the options and through `setLook()` at any time:
-
-| option | what it says | default | when to touch it |
-| --- | --- | --- | --- |
-| `shallow`, `deep` | the colour the water puts in place of the light it takes, near the surface and far down | `'#2fa79a'`, `'#125a86'` | always: they are the character of the water |
-| `absorption` | how fast the light goes, per metre and as red, green, blue | `[0.4, 0.09, 0.07]` | 0.1 and less is glass, 5 and more hides the bed at once |
-| `reflectivity` | how much it mirrors seen from straight above, 0 to 1; at a flat glance it mirrors nearly all | 0.03 | oil, a wet street, quicksilver |
-| `sky` | what lies on the water with `mirror: false` | `'#a4cfe6'` | the colour of your sky |
-| `swell` | a factor on the height of the waves, up to 17 cm at 1 | 1 | 0 a pond, 3 and more a rough sea |
-| `ripples` | a factor on the ripples that turn the light | 1 | 0 glass, 0.3 a sheltered street |
-| `foam` | a factor on the foam along the shore; from 2 on it drifts in patches as well | 1 with a `groundHeight`, else 0 | surf, scum |
-| `foamColor` | its colour | `'#e4edfd'` | scum, blossom, oil |
-| `sunColor`, `shade` | the light in the sun and in the shade | a warm white, a cool blue | the time of day |
-
-And what is called:
-
-| call | what it does |
-| --- | --- |
-| `update(camera, seconds)` | once per frame, after the camera has moved |
-| `height(x, z)` | the drawn surface at a place, in open water; far from the camera, where no wave is drawn any more, it is the level |
-| `stir(x, z, strength)` | rings and foam around a place, for the next `update()` alone; a splash is a `stir()` whose strength you let fade |
-| `setSun(towardsSun)` | the direction the sparks come from; by default `normalize(-0.4, 1, -0.3)`, as for a `GroundShadowMap`; below the horizon there are none |
-| `setWind(x, z, strength)` | the way the waves run and how high; 0.5 leaves them as the look has them. The strength may change in every frame; a turn of the wind is seen, so set the direction while nobody looks |
-| `causticsNode(position)` | the net of light on the bed, for your materials |
-| `inFront(object)`, `unmirrored(object)`, `forget(object)` | see above |
-| `raycast()` | three's `Raycaster` finds the still surface, so a click on a lake answers its place |
-
-The shadows of a [`GroundShadowMap`](sprites.md#shadows-on-the-ground-groundshadowmap) lie on the water
-through `sunAt`; at y = 0 they fall where `shadeAt()` says, at another level where `shadeAtPoint()` does:
-
-```ts check
-import {type GroundShadowMap, Water} from '@spearwolf/twopoint5d';
-import {vec3} from 'three/tsl';
-
-declare const shadows: GroundShadowMap;
-
-export const lake = new Water({level: 0, sunAt: (xz) => shadows.shadeAt(xz).oneMinus()});
-export const tarn = new Water({
-  level: 41,
-  sunAt: (xz) => shadows.shadeAtPoint(vec3(xz.x, 41, xz.y)).oneMinus(),
-});
-```
-
-One [`Wind`](#gusts-that-run-over-the-land-wind) moves the grass and the lake. Its direction is fixed, and its
-strength may rise in any frame:
-
-```ts check
-import type {Water, Wind} from '@spearwolf/twopoint5d';
-import type {PerspectiveCamera} from 'three/webgpu';
-
-declare const wind: Wind;
-declare const lake: Water;
-declare const camera: PerspectiveCamera;
-
-export function frame(delta: number, seconds: number) {
-  wind.update(delta);
-  lake.setWind(wind.x, wind.z, wind.strength);
-  lake.update(camera, seconds);
-}
-```
-
-### What the water refuses
-
-- `new Water()` and `setLook()`: a colour that is none and options that are no object, with a `TypeError`;
-  a `swell`, `ripples` or `foam` below 0, a `foam` above 0 without a `groundHeight`, a `reflectivity` outside
-  0 to 1 and an `absorption` without three finite rates of 0 or more, with a `RangeError`. The look stays as
-  it was.
-- `new Water()`: a `groundHeight`, `sunAt`, `light` or `finish` that is no function or answers no node, a
-  `mirror` that is neither an object nor `false`, with a `TypeError`; a `level` or a middle of the `area` that
-  is not finite, sides, a `depth` or `unitsPerMetre` that are not above 0, a `mirror.scale` outside 0 to 1,
-  `stirrers` that is no whole number of 0 or more, with a `RangeError`.
-- `level`, `height()`, `stir()`, `update()`: numbers that are not finite, a strength below 0; `setWind()`: a
-  direction of length 0 as well, and a strength outside 0 to 1. A `RangeError`, and what was set stays.
-- `setSun()`: what is no three.js `Vector3`, with a `TypeError`; one without a length, with a `RangeError`.
-- `update()`: a camera that is no `PerspectiveCamera`, with a `TypeError`.
-- `inFront()` and `unmirrored()`: what is no `Object3D`, with a `TypeError`; the water itself or an object
-  that holds it, with an `Error`.
-
-`dispose()` releases the sheet, its material, the copies of the picture and the mirror, and with the last
-water the textures they share. It gives the objects of `inFront()` their drawing order back and takes the
-water out of its scene; the objects, the ground and the sun stay yours. A second call does nothing.
-Afterwards `update()` draws nothing, and `causticsNode()` throws. A node it answered before is 0 from then on, so
-the light on the bed goes out, but the material still reads the textures of the water: take the node out of it.
-
-### What the water costs
-
-A water in sight copies the picture once and draws the scene once more, from below. Measured in Chromium
-under WebGPU at 1920 × 1080, in a scene of a lake among some 440 trees of two meshes each, the milliseconds of
-the GPU per frame as the median of 100 frames of each case, taken in turns:
-
-| | GeForce RTX 4070 Ti | Radeon 610M, a graphics unit inside a CPU |
-| --- | --- | --- |
-| the scene without water | 0.65 | 22.2 |
-| with `mirror: false` | 0.79 | 26.6 |
-| … of which the copy | 0.04 | 0.4 |
-| with the mirror at 0.5 | 0.91 | 28.5 |
-| with the mirror at 1 | 1.01 | 31.9 |
-
-- **The copy is cheap, the mirror is as dear as your scene.** Every mesh in it is a second draw call: here the
-  CPU went from 1.3 to 2.4 ms a frame.
-- **Take the heavy things out of the mirror.** With 400 000 blades of grass on the shore, the frame took
-  3.5 ms on the GeForce with `mirror: false`, 5.4 ms with the grass in the mirror and 3.7 ms with
-  `unmirrored(grass)`.
-- **`mirror: false`** and a good `sky` colour are close for a rough sea and seen from high above, where the
-  mirror shows little.
-- **`groundHeight` runs up to five times a pixel**, so read a texture there rather than ten octaves of noise.
-- **The first water makes the two textures all waters share**, which took 0.2 s on the machine of the
-  GeForce. Build it while the scene loads.
-
-### What the water does not do
-
-- It is level: no river with a slope, no waterfall.
-- It is seen from above. A camera below the surface sees none of it, and there is no picture of the depths.
-- It takes a `PerspectiveCamera`; a scene under an orthographic one mirrors its sprites with
-  [the passes of the sprites](sprites.md#passes-shadows-and-reflections).
-- A renderer with `reversedDepthBuffer: true` draws the mirror wrong: the shore is missing from it. The clip
-  plane of three.js's mirror is not made for that depth. Use `logarithmicDepthBuffer: true` for a large world,
-  or `mirror: false`, which both work.
-- The waves do not break, and nothing pushes the water aside. A boat gets its height from `height()`; how it
-  tips and drifts is yours.
-- `inFront()` and the drawing order work within a `Group`: a `Group` with a `renderOrder` of its own above 0 is
-  drawn after the water as a whole, and what lies in it does not show through.
-
-## Shadows that follow the slope
-
-A `GroundShadowMap` draws the shadows of trees, houses, pylons and wrecks from above into three maps around
-the camera, and any material reads them. On hills it takes two things more: the height of the ground,
-`heightAt`, and a reader that hands over the whole position, `shadeAtPoint(positionWorld)`. Then every
-shadow starts at the foot of what throws it and runs up or down the slope it falls on.
-
-![A pole on a slope under a sun from the right: read by x and z alone, the ground is dark some way beside
-the pole; read with its height, from the foot of the pole down the
-slope](images/open-world/shadows-on-a-slope.svg)
-
-A wasteland under a low sun: a line of pylons and a few wrecks over rolling ground, their shadows several
-times as long as they are high.
-
-```ts check
-import {GroundShadowMap} from '@spearwolf/twopoint5d';
-import {mix, mul, positionWorld} from 'three/tsl';
-import {
-  BoxGeometry,
-  Color,
-  DirectionalLight,
-  Fog,
-  HemisphereLight,
-  Mesh,
-  MeshStandardNodeMaterial,
-  PerspectiveCamera,
-  PlaneGeometry,
-  Scene,
-  Vector3,
-  WebGPURenderer,
-} from 'three/webgpu';
-
-const renderer = new WebGPURenderer({canvas: document.querySelector('canvas')!, antialias: true});
-await renderer.init();
-const scene = new Scene();
-scene.background = new Color('#d9b48c');
-scene.fog = new Fog('#d9b48c', 100, 600);
-const camera = new PerspectiveCamera(55, 16 / 9, 0.3, 900);
-
-// the land: any function of x and z that answers a height
-const heightAt = (x: number, z: number) => 9 * Math.sin(x / 60) + 6 * Math.sin(z / 45 + 1);
-
-// towards the sun, 14° above the horizon
-const towardsSun = new Vector3(-0.9, 0.25, -0.35);
-const sun = new DirectionalLight('#ffd2a0', 3);
-sun.position.copy(towardsSun);
-scene.add(sun, new HemisphereLight('#c8d4e8', '#5a4632', 1.2));
-
-// 1. the map knows the height of the ground
-const shadows = new GroundShadowMap({nearHalf: 24, middleHalf: 160, farHalf: 720, endless: true, heightAt});
-shadows.setSun(towardsSun);
-
-// 2. what stands there casts from where it stands: planted fields through add(), single meshes through addMesh()
-const steel = new MeshStandardNodeMaterial({color: '#54483f', roughness: 0.8});
-const pylon = new BoxGeometry(0.9, 18, 0.9).translate(0, 9, 0); // the foot at the origin
-const wreck = new BoxGeometry(1.9, 1.5, 4.4).translate(0, 0.75, 0);
-const stand = (geometry: BoxGeometry, x: number, z: number) => {
-  const mesh = new Mesh(geometry, steel);
-  mesh.position.set(x, heightAt(x, z), z);
-  scene.add(mesh);
-  shadows.addMesh(mesh);
-  return mesh;
-};
-for (let i = -8; i <= 8; i++) stand(pylon, i * 40, 14 * Math.sin(i));
-for (let i = -12; i <= 12; i++) {
-  const [x, z] = [i * 23, -8 + 5 * Math.sin(i * 7)];
-  const [aheadX, aheadZ] = [x + Math.sin(i), z + Math.cos(i)];
-  stand(wreck, x, z).lookAt(aheadX, heightAt(aheadX, aheadZ), aheadZ); // pitched as the slope is
-}
-
-// 3. the ground reads the map with its whole position, not with x and z alone
-const earth = new MeshStandardNodeMaterial({color: '#a98a62', roughness: 1});
-earth.colorNode = mix(earth.color, new Color('#3b3340'), mul(shadows.shadeAtPoint(positionWorld), 0.7));
-const land = new PlaneGeometry(1400, 1400, 350, 350).rotateX(-Math.PI / 2);
-const points = land.getAttribute('position');
-for (let i = 0; i < points.count; i++) points.setY(i, heightAt(points.getX(i), points.getZ(i)));
-land.computeVertexNormals();
-scene.add(new Mesh(land, earth));
-
-renderer.setAnimationLoop((now) => {
-  const x = -200 + ((now / 1000) * 4) % 400;
-  camera.position.set(x, heightAt(x, -20) + 3, -20);
-  camera.lookAt(x + 30, heightAt(x + 30, 0) + 2, 0);
-  shadows.update(camera, renderer); // before the scene is drawn, after the update() of the fields
-  renderer.render(scene, camera);
-});
-```
-
-Trees and houses of an [`ImpostorField`](sprites.md#fields-of-your-own-models-impostorfield) go in through
-`shadows.add(field)`, planted at the heights of the ground. Grass, folk and whatever else stands low takes the
-feature `groundShade(shadows)`, which reads with the height of its foot by itself. A roof, a deck or any other
-level ground above y = 0 works the same way, with a function that answers one height.
-
-The lookbook demo `long-shadows` is this chapter as a place to walk through: pull the sun down to 5° above the horizon, let the shadows slip off their feet with **F**, as a map
-without `heightAt` has them, and look at what else casts there — a crowd of walkers as an `ImpostorField`, and a
-figure with bones, whose every pose is [a geometry of its own](sprites.md#an-endless-field-and-meshes-of-your-own).
-
-A cel shader or an ink look cuts the shadow hard and then shows the texels of the map as steps: [Crisp
-edges](sprites.md#crisp-edges-shadows-for-a-cel-shader-or-in-ink) has the few lines that keep them smooth.
-
-How low the sun may stand and how steep the land may be, how to size the maps for it, and every option:
-[Shadows on hills and roofs](sprites.md#shadows-on-hills-and-roofs) in the guide of the sprites.
+### What a terrain does not do
+
+- **One height for a place.** Caves, overhangs and bridges are meshes that stand on the ground.
+- **It does not change.** Digging a hole while the game runs is not to be had; a land that changes is a new
+  `Terrain`.
 
 ## Things in an endless world: `ObjectSquares`
 
-How do I spawn and despawn things in a world without an end, and leak none of them? With one function
-that says what stands in a square of the ground. `ObjectSquares` calls it for the squares around the
-player, a few milliseconds a frame, nearest first, and when a square falls behind it takes back
-everything the function set down there: the models, and whatever else you registered beside them — a
+You write one function that says what stands in a square of the ground. `ObjectSquares` calls it
+for the squares around the player, a few milliseconds a frame, nearest first, and when a square falls behind it
+takes back everything the function set down there: the models, and whatever else you registered beside them — a
 collider, a trigger, a sound, an entry in a list of yours.
 
 It is for what comes in ones and twos: houses, wrecks, petrol stations, street lamps, spawn points.
@@ -1667,6 +1045,62 @@ enemy that left its
 square on the hunt still belongs to it: have `leave()` hand it over to the chase instead of removing it,
 where the chase should go on.
 
+### Poles whose wires run from square to square
+
+A wire hangs between two poles, and the second one stands in the next square: made later, perhaps never. So nobody
+is asked for it, it is worked out: `randomOf(col, row)` answers the numbers another square draws, from the first
+one on. Draw what the neighbour has to know first, in every square alike:
+
+```ts check
+import {ObjectSquares, type PlantingBudget} from '@spearwolf/twopoint5d';
+import {type BufferGeometry, CatmullRomCurve3, type Material, Mesh, type Object3D, type Scene, TubeGeometry, Vector3} from 'three/webgpu';
+
+declare const scene: Scene;
+declare const budget: PlantingBudget;
+declare const pole: Object3D; // its foot at the origin, 8 units high
+declare const wire: Material;
+declare const heightAt: (x: number, z: number) => number;
+
+const SIDE = 80; // the side of a square
+
+/** The foot of the one pole of a square, out of the first two numbers the square draws. */
+const footOf = (row: number, random: () => number) => {
+  const x = 9 + 2 * random();
+  const z = (row + 0.3 + 0.4 * random()) * SIDE;
+  return new Vector3(x, heightAt(x, z), z);
+};
+
+const wireBetween = (from: Vector3, to: Vector3): BufferGeometry => {
+  const middle = from.clone().lerp(to, 0.5);
+  middle.y -= 1.5; // it sags
+  const ends = [from, middle, to].map(({x, y, z}) => new Vector3(x, y + 7.8, z));
+  return new TubeGeometry(new CatmullRomCurve3(ends), 12, 0.03, 4);
+};
+
+const line = new ObjectSquares(
+  ({col, row, group, random, onFree}) => {
+    if (col !== 0) return; // one line along z
+    const here = footOf(row, random);
+    const next = footOf(row + 1, line.randomOf(col, row + 1));
+
+    const model = pole.clone();
+    model.position.copy(here);
+    model.rotation.y = 0.2 * random(); // what is no business of the neighbour comes after
+    group.add(model);
+
+    const geometry = wireBetween(here, next);
+    group.add(new Mesh(geometry, wire));
+    onFree(() => geometry.dispose());
+  },
+  {budget, seed: 3},
+);
+scene.add(line.root); // and a Map2D over it, as in the first recipe
+```
+
+Each square hangs the wire to the pole after it, so every wire is there once. A fence, a pipeline, a row of
+lanterns go the same way, and a river or a road that crosses a border at a place both squares know: that is the
+first number of the square on the other side.
+
 ### A model that is loaded on demand
 
 Best load what the first squares need before they are made. A landmark the player may never reach can
@@ -1700,19 +1134,22 @@ export const landmarks = new ObjectSquares(
 The budget counts a square as made when the function returns, so `budget.settled` does not wait for the
 model.
 
-### The options of the object squares
+The lookbook demo *dead mile* is a highway without an end built this way: wrecks, road blocks and lamps with their
+colliders, the dead under a map and a seed of their own, power lines from square to square, and crates that stay taken.
+
+### The options of object squares
 
 `new ObjectSquares(make, {budget, seed})` is a factory for a `Map2DTileRenderer`:
 
-| option | what | default | when to touch it |
+| option | what it is | default | when to touch it |
 | --- | --- | --- | --- |
-| `make` | `(square) => void`, called once for every square the map hands in, by the budget's `update()` | — | |
+| `make` | `(square) => void`, called once for every square the map hands in, by the budget's `update()` | — | always |
 | `budget` | the [`PlantingBudget`](sprites.md#the-time-budget-and-the-order-of-the-squares) that has the squares made | one of its own of 3 ms, `squares.budget` | as soon as fields or a second `ObjectSquares` stand in the scene: hand all of them the same one |
 | `seed` | a whole number the `random()` of every square follows from | 0 | for another world, and for a second `ObjectSquares` over the same grid. It goes into the save game with what the player changed |
 
 The square handed to `make`; its members may be taken apart, as the recipes do:
 
-| member | |
+| member | what it is |
 | --- | --- |
 | `col`, `row` | the place of the square in the grid of the map |
 | `x`, `z` | where it starts, its smaller edges: `col · tileWidth` and `row · tileHeight` |
@@ -1723,10 +1160,11 @@ The square handed to `make`; its members may be taken apart, as the recipes do:
 
 The members of `ObjectSquares`:
 
-| member | |
+| member | what it is |
 | --- | --- |
 | `root` | the `Group` with the squares made; add it to the scene. Moved or turned, it moves the world, and the center of the map is in its space. A `Map2D` that is itself moved or turned takes it as a child |
 | `budget` | the budget the squares are made under; one of its own wants its `update()` called by you |
+| `randomOf(col, row)` | the random numbers of any square, held or not: a function that answers what `random()` answers there, from the first one on. For what two squares share |
 | `setFocus(x, z)` | the point nearest is measured from, in the space of `root`. A rectangle around the player needs none. Under `CameraBasedVisibility` call it every frame with the camera's `x` and `z`; its squares reach to the horizon, and without a focus those in the middle of the view come first |
 | `clearFocus()` | back to the middle of the squares held |
 | `dispose()` | undoes every square, takes `root` out of the scene and leaves the budget |
@@ -1742,7 +1180,7 @@ What belongs to the map:
   Another seed is another `ObjectSquares`: `map.removeTileRenderer()` for the old one, dispose both, and add
   the new one with a renderer of its own.
 
-### What the object squares refuse, and when something throws
+### What object squares refuse, and when something throws
 
 | call | refused | error |
 | --- | --- | --- |
@@ -1750,6 +1188,7 @@ What belongs to the map:
 | `new ObjectSquares()` | a `seed` that is no whole number | `RangeError` |
 | `onFree()` | what is no function | `TypeError` |
 | `setFocus()` | an `x` or a `z` that is not finite; the focus stays as it was | `RangeError` |
+| `randomOf()` | a `col` or a `row` that is no whole number | `RangeError` |
 
 - **A `make` that throws leaves nothing behind.** What it had set down up to there is undone, objects and
   `onFree()` alike. The error comes out of `budget.update()` once the frame's other work is done, the
@@ -1770,6 +1209,49 @@ colliders:
 | a frame in which no square comes or goes | under 0.001 ms, and nothing allocated |
 | every square of 121 taken back and 121 new ones noted, in one `map.update()` | 0.6 ms |
 | the search for the nearest square, per square made, among 3 700 held | 0.02 ms |
+
+**A new clone costs most when it is first drawn**, not when it is made: for a mesh three.js has not seen, it sets up its
+bindings in `render()`, in the frame the square comes into view, and no budget spreads that. Fifty clones of six
+meshes each that came into view at once, in Chromium on a desktop with a GeForce RTX 4070 Ti, the milliseconds of
+`render()` on the CPU, medians of twelve rows:
+
+| the frame | WebGPU | WebGL 2 |
+| --- | --- | --- |
+| nothing new | 2.9 | 3.1 |
+| 50 new clones, made in 0.9 ms | 10.5 | 10.3 |
+| 50 clones that stood somewhere else before | 5.4 | 6.0 |
+| the first 50 ever, until the GPU is done | 134 | 81 |
+| the first 50 ever after a `compileAsync()` of the model | 17 | 5 |
+
+So: draw every model once behind the loading screen, keep the clones a square gives back, and let a model have few
+meshes, since each counts — `mergeGeometries()` of three.js makes one out of the parts that share a material.
+
+```ts check
+import type {ObjectSquare} from '@spearwolf/twopoint5d';
+import type {Object3D, PerspectiveCamera, Scene, WebGPURenderer} from 'three/webgpu';
+
+declare const renderer: WebGPURenderer;
+declare const scene: Scene; // with all its lights: they are built into the materials
+declare const camera: PerspectiveCamera;
+declare const wreck: Object3D;
+
+// once, before the first square: the shaders of the model are there when it comes into view
+export async function warmUp() {
+  scene.add(wreck);
+  await renderer.compileAsync(wreck, camera, scene);
+  wreck.removeFromParent();
+}
+
+const spare: Object3D[] = [];
+
+/** A wreck for the square, out of those behind the player if there is one. */
+export function wreckFor({group, onFree}: ObjectSquare): Object3D {
+  const model = spare.pop() ?? wreck.clone();
+  group.add(model);
+  onFree(() => spare.push(model));
+  return model; // the caller writes its whole placement: it still has the last one
+}
+```
 
 What stands costs what three.js takes for it: it walks every object of the scene in every frame, 0.3 ms for
 the 4 200 of those 121 squares and 9 ms for the 33 000 of 961, and draws each mesh in a call of its own.
@@ -1793,6 +1275,1006 @@ renderer.dispose();
 map.dispose();
 // then the models the clones were made of: their geometries, materials and textures
 ```
+
+## Water: `Water`
+
+A lake, a sea to the horizon, a harbour, a flooded street, a basin full of something worse: `Water` lays
+a level sheet into your scene that shows its bed bent and tinted by the depth, mirrors what stands
+around it, moves in waves and lays foam along its shore. It asks for a level and, if there is one, the
+height of the ground. It brings its own textures, and nothing in your scene needs a `renderOrder` or a
+layer for it.
+
+### A lake in a landscape
+
+Hills written by hand, a lake where they dip below 0, a boat that rides the waves:
+
+```ts check
+import {Water} from '@spearwolf/twopoint5d';
+import {mix, positionWorld, sin, vec3} from 'three/tsl';
+import {
+  BoxGeometry,
+  Color,
+  DirectionalLight,
+  Fog,
+  HemisphereLight,
+  Mesh,
+  MeshStandardMaterial,
+  MeshStandardNodeMaterial,
+  type Node,
+  PerspectiveCamera,
+  PlaneGeometry,
+  Scene,
+  Vector3,
+  WebGPURenderer,
+} from 'three/webgpu';
+
+const renderer = new WebGPURenderer({canvas: document.querySelector('canvas')!, antialias: true});
+await renderer.init();
+const scene = new Scene();
+scene.background = new Color('#a9cfe4');
+scene.fog = new Fog('#a9cfe4', 200, 1200);
+const camera = new PerspectiveCamera(50, 16 / 9, 0.1, 2000);
+
+const towardsSun = new Vector3(-0.5, 0.6, -0.6);
+const sunlight = new DirectionalLight('#fff0d0', 3);
+sunlight.position.copy(towardsSun);
+scene.add(sunlight, new HemisphereLight('#bfe0ff', '#5a6b4a', 1.5));
+
+// the ground twice: for the page, and as nodes for the water
+const heightAt = (x: number, z: number) => 9 * Math.sin(x * 0.021) + 8 * Math.sin(z * 0.027) + 1.5;
+const heightNode = (xz: Node<'vec2'>) =>
+  sin(xz.x.mul(0.021)).mul(9).add(sin(xz.y.mul(0.027)).mul(8)).add(1.5);
+
+const water = new Water({level: 0, groundHeight: heightNode});
+water.setSun(towardsSun);
+water.setWind(0.86, 0.51, 0.5); // x and z of any length, and a strength from 0 to 1
+scene.add(water);
+
+const hills = new PlaneGeometry(800, 800, 400, 400).rotateX(-Math.PI / 2);
+const corners = hills.getAttribute('position');
+for (let i = 0; i < corners.count; i++) corners.setY(i, heightAt(corners.getX(i), corners.getZ(i)));
+hills.computeVertexNormals();
+const earth = new MeshStandardNodeMaterial({roughness: 1});
+// sand below, grass above, and the net of light the waves gather on the bed
+earth.colorNode = mix(vec3(0.62, 0.5, 0.3), vec3(0.16, 0.27, 0.07), positionWorld.y.smoothstep(0.3, 1.5)).add(
+  water.causticsNode(positionWorld).mul(0.5),
+);
+scene.add(new Mesh(hills, earth));
+
+const boat = new Mesh(new BoxGeometry(1.6, 0.7, 4), new MeshStandardMaterial({color: '#c8442e'}));
+boat.position.set(-60, 0, -70);
+scene.add(boat);
+
+renderer.setAnimationLoop((now) => {
+  const seconds = now / 1000;
+  camera.position.set(-60 + Math.sin(seconds * 0.1) * 24, 4, -70 + Math.cos(seconds * 0.1) * 24);
+  camera.lookAt(boat.position);
+  water.update(camera, seconds); // after the camera has moved, before the draw
+  boat.position.y = water.height(boat.position.x, boat.position.z);
+  renderer.render(scene, camera);
+});
+```
+
+![A section through a lake. From the eye a line of sight meets the surface: one part goes on, bent, to
+the bed and turns to the colour of the water on its way, the other is thrown back to a tree on the
+shore. At the right the ground rises through the sheet: that line is the shore, and foam lies along
+it](images/open-world/water-section.svg)
+
+- **The ground cuts the water.** The sheet is larger than the lake, and the ground rises through it: that
+  line is the shore. `groundHeight` tells the water how deep it is at every place, and from the depth and
+  the slope of the bed come its colour, the foam and the way the waves die down at the beach. It is a
+  function from the `xz` of a place to a height, in TSL nodes: `heightNode` of a terrain, a texture you
+  read, or arithmetic as above.
+- **`update()` once per frame**, after the camera has moved. It moves the waves to the time you hand it,
+  lays the sheet around the eye and finds out whether any water is in sight. A second view calls it again
+  with its own camera, right before that view is drawn; what `stir()`s the water is told again.
+- **`height(x, z)`** answers the surface that is drawn, in open water: what floats takes its `y` from there.
+- **`causticsNode(position)`** belongs into the material of the ground, a rock or a hull, since that is
+  yours: 0 above the level, up to 1 on a thread of light, fading with the depth.
+- **The fog of the scene** lies on the water as on anything else. The lights of the scene do not reach it:
+  `sunColor` and `shade` light it, and `setSun()` says where its sparks come from.
+
+### A flooded street that mirrors its neon
+
+Black water a hand deep, no sun, no waves, and every sign stands in it upside down:
+
+```ts check
+import {Water} from '@spearwolf/twopoint5d';
+import {positionGeometry, vec3} from 'three/tsl';
+import {
+  BoxGeometry,
+  Mesh,
+  MeshStandardMaterial,
+  MeshStandardNodeMaterial,
+  type Node,
+  type PerspectiveCamera,
+  PlaneGeometry,
+  type Scene,
+  Vector3,
+} from 'three/webgpu';
+
+declare const scene: Scene;
+declare const camera: PerspectiveCamera;
+declare const car: Mesh;
+
+// a street 10 wide that sags in the middle, between two kerbs
+const streetHeight = (xz: Node<'vec2'>) => xz.x.abs().smoothstep(4.9, 5).mul(0.2).add(xz.x.mul(xz.x).mul(0.006)).sub(0.08);
+const asphalt = new MeshStandardNodeMaterial({color: '#1d1e24', roughness: 0.9});
+asphalt.positionNode = vec3(positionGeometry.x, streetHeight(positionGeometry.xz), positionGeometry.z);
+scene.add(new Mesh(new PlaneGeometry(40, 400, 400, 100).rotateX(-Math.PI / 2), asphalt));
+
+const sign = new Mesh(
+  new BoxGeometry(0.2, 3, 1),
+  // brighter than white, so that its image glows as well
+  new MeshStandardMaterial({color: 'black', emissive: '#ff2fa0', emissiveIntensity: 4}),
+);
+sign.position.set(5.5, 4, -12);
+scene.add(sign);
+
+const flood = new Water({
+  level: 0,
+  groundHeight: streetHeight,
+  shallow: '#0b0d10',
+  deep: '#030406',
+  absorption: [7, 6, 5], // per metre: the asphalt shows through where the water is a finger deep
+  reflectivity: 0.2, // an oily film: it mirrors from above as well
+  swell: 0,
+  ripples: 0.35,
+  foam: 0,
+  sunColor: '#000000',
+  shade: '#55607a',
+});
+flood.setSun(new Vector3(0, -1, 0)); // below the horizon: no sparks
+scene.add(flood);
+
+export function onFrame(seconds: number, speed: number) {
+  flood.stir(car.position.x, car.position.z, Math.min(1, speed / 20)); // the wake, told anew in every frame
+  flood.update(camera, seconds);
+}
+```
+
+What the water shows brighter than white is handed on as emission too, so a sign glows twice under
+[`createEmissiveBloom()`](sprites.md#glow-that-is-its-own-output-emissive-and-createemissivebloom): on its
+wall and in the street. A sign no brighter than white is mirrored as a plain colour and does not glow there.
+The same holds for a lamp that lies in the water.
+
+Rain is the same water with more `ripples` and a `stir()` of a small strength where a drop falls.
+
+### Sludge in a ruined basin
+
+Water that hides its bed within a hand's breadth, a scum on it, and a sun that is too warm for it:
+
+```ts check
+import {Water} from '@spearwolf/twopoint5d';
+import {float} from 'three/tsl';
+import {Color, type Scene, Vector3} from 'three/webgpu';
+
+declare const scene: Scene;
+
+const sludge = new Water({
+  level: 0,
+  area: {x: 0, z: 0, width: 30, depth: 46}, // the middle and the sides of the basin
+  groundHeight: () => float(-1.2), // its floor
+  shallow: '#86ff1f',
+  deep: '#3a8f0a',
+  absorption: [5, 2.2, 7],
+  swell: 0.25,
+  ripples: 0.45,
+  foam: 3, // far from any shore: a scum that drifts in patches
+  foamColor: '#6f7f35',
+  sunColor: new Color(1.9, 1.8, 1.2), // a `Color` may be brighter than white: the sludge glows under a bloom
+  shade: new Color(0.7, 0.8, 0.5),
+});
+sludge.setSun(new Vector3(-0.6, 0.8, 0.4));
+scene.add(sludge);
+
+/** The valve is open: the basin fills, and the sludge turns to clear water. */
+export function rinse(done: number) {
+  sludge.level = done * 2;
+  sludge.setLook({absorption: [5 - 4.6 * done, 2.2 - 2.1 * done, 7 - 6.9 * done], foam: 3 * (1 - done)});
+}
+```
+
+`level` and everything about the look may change while the water lies in the scene, without a new shader:
+a tide, a cellar that fills, a storm that rises with `setLook({swell: 3})`, a dusk.
+
+### A harbour, and a tarn above a sea
+
+Between straight walls the water needs no ground: without a `groundHeight` it has the same `depth`
+everywhere, no foam and no shore, and the walls cut it. An `area` holds a water inside a rectangle, so a
+scene may have several at different levels:
+
+```ts check
+import {Water} from '@spearwolf/twopoint5d';
+import type {PerspectiveCamera, Scene} from 'three/webgpu';
+
+declare const scene: Scene;
+declare const camera: PerspectiveCamera;
+
+// a sea without an edge: it goes along with the camera, to the horizon
+const harbour = new Water({
+  level: 0,
+  depth: 6,
+  shallow: '#2f7f73',
+  deep: '#143f4c',
+  absorption: [0.9, 0.45, 0.5],
+  swell: 1.3,
+});
+// a tarn in the rocks above it, too far off to be worth a mirror
+const tarn = new Water({
+  level: 41,
+  area: {x: 300, z: -80, width: 60, depth: 40},
+  depth: 4,
+  mirror: false,
+  sky: '#c4d8e2',
+  swell: 0.3,
+});
+scene.add(harbour, tarn);
+
+export function onFrame(seconds: number) {
+  harbour.update(camera, seconds);
+  tarn.update(camera, seconds);
+}
+```
+
+Each water has a copy of the picture and a mirror of its own, and the higher one is drawn after the lower.
+
+**One look for both.** A look is a plain object, so two waters take the same one, at the start and through
+`setLook()`. All of it fits every water but the `foam`: a water without a `groundHeight` knows no shore to lay it
+along and refuses a `foam` above 0. Keep it out of what they share, or put a 0 behind it:
+
+```ts check
+import {Water, type WaterLook} from '@spearwolf/twopoint5d';
+import type {Node} from 'three/webgpu';
+
+declare function groundHeight(xz: Node<'vec2'>): Node<'float'>;
+
+const clear: Partial<WaterLook> = {shallow: '#2f8f86', deep: '#0f4a5c', absorption: [0.5, 0.15, 0.12], foam: 1};
+const spill: Partial<WaterLook> = {shallow: '#9fd62a', deep: '#3f7f12', absorption: [4, 2, 6], foam: 2.4};
+
+const canal = new Water({level: 0, groundHeight, ...clear});
+const lock = new Water({level: 5, area: {x: 0, z: -60, width: 12, depth: 30}, depth: 4, ...clear, foam: 0});
+
+export function poison() {
+  canal.setLook(spill);
+  lock.setLook({...spill, foam: 0});
+}
+```
+
+**Units.** The waves, the ripples, the foam and `absorption` are laid out in metres. A scene that counts
+otherwise says how many of its units make one: `new Water({level: 0, unitsPerMetre: 100})` for centimetres,
+or a number of your choice for a toy pond with waves to its size.
+
+### Shadows, sun and wind on the water
+
+The shadows of a [`GroundShadowMap`](sprites.md#shadows-on-the-ground-groundshadowmap) lie on the water
+through `sunAt`; at y = 0 they fall where `shadeAt()` says, at another level where `shadeAtPoint()` does:
+
+```ts check
+import {type GroundShadowMap, Water} from '@spearwolf/twopoint5d';
+import {vec3} from 'three/tsl';
+
+declare const shadows: GroundShadowMap;
+
+export const lake = new Water({level: 0, sunAt: (xz) => shadows.shadeAt(xz).oneMinus()});
+export const tarn = new Water({
+  level: 41,
+  sunAt: (xz) => shadows.shadeAtPoint(vec3(xz.x, 41, xz.y)).oneMinus(),
+});
+```
+
+**Shadows on the water, the water's light on the bed.** The two seem to need each other: `sunAt` is called while the
+water is built, and the light of the ground under it wants `causticsNode()` of the finished water. They do not, once
+the sun is a function of its own that knows nothing of the water. The water reads it, and the light on the ground
+is written after the water, out of both:
+
+```ts check
+import {type GroundShadowMap, Water} from '@spearwolf/twopoint5d';
+import {mix, positionWorld, vec3} from 'three/tsl';
+import {MeshBasicNodeMaterial, type Node} from 'three/webgpu';
+
+declare const shadows: GroundShadowMap;
+declare function groundHeight(xz: Node<'vec2'>): Node<'float'>;
+
+const LEVEL = 2;
+// 1. the sun: what the shadows leave of it at a place
+const sunlit = (at: Node<'vec3'>) => shadows.shadeAtPoint(at).oneMinus();
+// 2. the water reads it at its own height
+export const lagoon = new Water({level: LEVEL, groundHeight, sunAt: (xz) => sunlit(vec3(xz.x, LEVEL, xz.y))});
+// 3. the light of the page's own materials: the sun, and the net of light the finished water throws
+const lightAt = (at: Node<'vec3'>) => {
+  const sun = sunlit(at);
+  return mix(vec3(0.1, 0.16, 0.24), vec3(1, 0.88, 0.67), sun).add(lagoon.causticsNode(at).mul(sun).mul(0.6));
+};
+
+export const bed = new MeshBasicNodeMaterial();
+bed.colorNode = vec3(0.38, 0.27, 0.13).mul(lightAt(positionWorld));
+```
+
+A material that has to exist earlier gets its `colorNode` later: three.js reads it with the first draw.
+
+One [`Wind`](#gusts-that-run-over-the-land-wind) moves the grass and the lake. Its direction is fixed, and its
+strength may rise in any frame:
+
+```ts check
+import type {Water, Wind} from '@spearwolf/twopoint5d';
+import type {PerspectiveCamera} from 'three/webgpu';
+
+declare const wind: Wind;
+declare const lake: Water;
+declare const camera: PerspectiveCamera;
+
+export function frame(delta: number, seconds: number) {
+  wind.update(delta);
+  lake.setWind(wind.x, wind.z, wind.strength);
+  lake.update(camera, seconds);
+}
+```
+
+### What stands before the water, and what the mirror leaves out
+
+The water is drawn after every other opaque object, so whatever lies in it shows through it by itself. What
+stands *before* it as you see it — a figure on the shore, a railing, the edge of a quay — may be bent into
+it as a faint ghost beside its own outline. `inFront()` draws such an object after the water, and the ghost
+is gone. The part of it that lies under water then no longer shows, so do not name what wades.
+
+The mirror draws the scene a second time. `unmirrored()` leaves an object out of it: a
+[`GrassField`](#a-meadow-of-single-blades-grassfield) nobody would miss in the lake, dust, the far side of a town.
+
+```ts check
+import type {Water} from '@spearwolf/twopoint5d';
+import type {Group, Object3D} from 'three/webgpu';
+
+declare const water: Water;
+declare const quay: Group;
+declare const meadow: Object3D;
+
+water.inFront(quay); // with all that is hung into it, now and later
+water.unmirrored(meadow);
+
+water.forget(quay); // takes both back
+```
+
+### Water that is out of sight
+
+A water nobody sees costs neither a copy nor a mirror. `update()` finds out by the `area`, by the horizon
+and, for a water without an edge, by `wet`: a set of boxes around the parts of your ground. The water is
+drawn only while a box that reaches below its level is in sight, so a camera in the hills draws none.
+Tell it about all your ground — boxes that stay above the level are passed over, and come in by themselves
+when the water rises. An empty set is dry land.
+
+```ts check
+import type {Water} from '@spearwolf/twopoint5d';
+import {Box3, Vector3} from 'three/webgpu';
+
+declare const water: Water;
+/** The lowest and the highest ground of a square of your land. */
+declare function heightsOf(col: number, row: number): {low: number; high: number};
+
+const SIDE = 80;
+water.wet = new Set();
+for (let col = -4; col < 4; col++) {
+  for (let row = -4; row < 4; row++) {
+    const {low, high} = heightsOf(col, row);
+    water.wet.add(new Box3(new Vector3(col * SIDE, low, row * SIDE), new Vector3((col + 1) * SIDE, high, (row + 1) * SIDE)));
+  }
+}
+
+console.log(water.inSight); // what the last update() found
+```
+
+A land that comes and goes in tiles adds a box with each tile and deletes it with the tile. A
+[`Terrain`](#a-ground-with-hills-terrain-and-terrainmesh) says both by itself, and tells of the tiles it holds
+already:
+
+```ts check
+import type {Terrain, Water} from '@spearwolf/twopoint5d';
+
+declare const water: Water;
+declare const terrain: Terrain;
+
+const wet = (water.wet = new Set());
+terrain.onTile = (box, arrived) => {
+  if (arrived) wet.add(box);
+  else wet.delete(box);
+};
+```
+
+The lookbook demo *drowned district* takes one `Water` through three ages, from a neon flood over sludge to a clear
+lagoon, by `setLook()` and `level` alone, and has a second one rise in a boat lift.
+
+### The options of the water
+
+`new Water(options)`:
+
+| option | what it is | default | when to touch it |
+| --- | --- | --- | --- |
+| `level` | the height of the still surface; `water.level` changes it later | required | — |
+| `groundHeight` | the height of the ground at a place, as nodes | none | whenever the ground slopes into the water |
+| `depth` | how deep the water is without a `groundHeight` | 3 m | a tank, a harbour |
+| `area` | `{x, z, width, depth}`: a rectangle around a middle the water keeps to | to the horizon | a pond, a pool, a second water |
+| `mirror` | `{scale}`, the pixels of the mirror along a side against those of the picture, above 0 to 1, or `false` | `{scale: 0.5}` | `false` for a puddle and a slow GPU, `{scale: 1}` for glass |
+| `stirrers` | how many `stir()` of a frame are drawn, nearest to the camera first | 8 | a herd that wades |
+| `unitsPerMetre` | the units of your scene to a metre | 1 | a scene that does not count in metres |
+| `sunAt` | how much sun reaches a place, 1 to 0, as a node | 1 | shadows that lie on the water |
+| `light` | `(color, sunlit, position)`: how a colour is lit | `shade` to `sunColor` | a cel shader, a painted palette |
+| `finish` | `(color, position)`: the last word on the colour; the fog of the scene is left out then | none | a haze of your own |
+
+The look, in the options and through `setLook()` at any time:
+
+| option | what it is | default | when to touch it |
+| --- | --- | --- | --- |
+| `shallow`, `deep` | the colour the water puts in place of the light it takes, near the surface and far down | `'#2fa79a'`, `'#125a86'` | always: they are the character of the water |
+| `absorption` | how fast the light goes, per metre and as red, green, blue | `[0.4, 0.09, 0.07]` | 0.1 and less is glass, 5 and more hides the bed at once |
+| `reflectivity` | how much it mirrors seen from straight above, 0 to 1; at a flat glance it mirrors nearly all | 0.03 | oil, a wet street, quicksilver |
+| `sky` | what lies on the water with `mirror: false` | `'#a4cfe6'` | the colour of your sky |
+| `swell` | a factor on the height of the waves, up to 17 cm at 1 | 1 | 0 a pond, 3 and more a rough sea |
+| `ripples` | a factor on the ripples that turn the light | 1 | 0 glass, 0.3 a sheltered street |
+| `foam` | a factor on the foam along the shore; from 2 on it drifts in patches as well | 1 with a `groundHeight`, else 0 | surf, scum |
+| `foamColor` | its colour | `'#e4edfd'` | scum, blossom, oil |
+| `sunColor`, `shade` | the light in the sun and in the shade | a warm white, a cool blue | the time of day |
+
+| call | what it does |
+| --- | --- |
+| `update(camera, seconds)` | once per frame, after the camera has moved |
+| `height(x, z)` | the drawn surface at a place, in open water; far from the camera, where no wave is drawn any more, it is the level |
+| `stir(x, z, strength)` | rings and foam around a place, for the next `update()` alone; a splash is a `stir()` whose strength you let fade |
+| `setSun(towardsSun)` | the direction the sparks come from; by default `normalize(-0.4, 1, -0.3)`, as for a `GroundShadowMap`; below the horizon there are none |
+| `setWind(x, z, strength)` | the way the waves run and how high; 0.5 leaves them as the look has them. The strength may change in every frame; a turn of the wind is seen, so set the direction while nobody looks |
+| `causticsNode(position)` | the net of light on the bed, for your materials |
+| `inFront(object)`, `unmirrored(object)`, `forget(object)` | see above |
+| `raycast()` | three's `Raycaster` finds the still surface, so a click on a lake answers its place |
+
+### What the water refuses
+
+- `new Water()` and `setLook()`: a colour that is none and options that are no object, with a `TypeError`;
+  a `swell`, `ripples` or `foam` below 0, a `foam` above 0 without a `groundHeight`, a `reflectivity` outside
+  0 to 1 and an `absorption` without three finite rates of 0 or more, with a `RangeError`. The look stays as
+  it was.
+- `new Water()`: a `groundHeight`, `sunAt`, `light` or `finish` that is no function or answers no node, a
+  `mirror` that is neither an object nor `false`, with a `TypeError`; a `level` or a middle of the `area` that
+  is not finite, sides, a `depth` or `unitsPerMetre` that are not above 0, a `mirror.scale` outside 0 to 1,
+  `stirrers` that is no whole number of 0 or more, with a `RangeError`.
+- `level`, `height()`, `stir()`, `update()`: numbers that are not finite, a strength below 0; `setWind()`: a
+  direction of length 0 as well, and a strength outside 0 to 1. A `RangeError`, and what was set stays.
+- `setSun()`: what is no three.js `Vector3`, with a `TypeError`; one without a length, with a `RangeError`.
+- `update()`: a camera that is no `PerspectiveCamera`, with a `TypeError`.
+- `inFront()` and `unmirrored()`: what is no `Object3D`, with a `TypeError`; the water itself or an object
+  that holds it, with an `Error`.
+
+### What the water costs, and who disposes what
+
+A water in sight copies the picture once and draws the scene once more, from below. Measured in Chromium
+under WebGPU at 1920 × 1080, in a scene of a lake among some 440 trees of two meshes each, the milliseconds of
+the GPU per frame as the median of 100 frames of each case, taken in turns:
+
+| | GeForce RTX 4070 Ti | Radeon 610M, a graphics unit inside a CPU |
+| --- | --- | --- |
+| the scene without water | 0.65 | 22.2 |
+| with `mirror: false` | 0.79 | 26.6 |
+| … of which the copy | 0.04 | 0.4 |
+| with the mirror at 0.5 | 0.91 | 28.5 |
+| with the mirror at 1 | 1.01 | 31.9 |
+
+- **The copy is cheap, the mirror is as dear as your scene.** Every mesh in it is a second draw call: here the
+  CPU went from 1.3 to 2.4 ms a frame.
+- **Take the heavy things out of the mirror.** With 400 000 blades of grass on the shore, the frame took
+  3.5 ms on the GeForce with `mirror: false`, 5.4 ms with the grass in the mirror and 3.7 ms with
+  `unmirrored(grass)`.
+- **`mirror: false`** and a good `sky` colour are close for a rough sea and seen from high above, where the
+  mirror shows little.
+- **`groundHeight` runs up to five times a pixel**, so read a texture there rather than ten octaves of noise.
+- **The first water makes the two textures all waters share**, which took 0.2 s on the machine of the
+  GeForce. Build it while the scene loads.
+
+`dispose()` releases the sheet, its material, the copies of the picture and the mirror, and with the last
+water the textures they share. It gives the objects of `inFront()` their drawing order back and takes the
+water out of its scene; the objects, the ground and the sun stay yours. A second call does nothing.
+Afterwards `update()` draws nothing, and `causticsNode()` throws. A node it answered before is 0 from then on, so
+the light on the bed goes out, but the material still reads the textures of the water: take the node out of it.
+
+### What the water does not do
+
+- It is level: no river with a slope, no waterfall.
+- It is seen from above. A camera below the surface sees none of it, and there is no picture of the depths.
+- It takes a `PerspectiveCamera`; a scene under an orthographic one mirrors its sprites with
+  [the passes of the sprites](sprites.md#passes-shadows-and-reflections).
+- A renderer with `reversedDepthBuffer: true` draws the mirror wrong: the shore is missing from it. The clip
+  plane of three.js's mirror is not made for that depth. Use `logarithmicDepthBuffer: true` for a large world,
+  or `mirror: false`, which both work.
+- The waves do not break, and nothing pushes the water aside. A boat gets its height from `height()`; how it
+  tips and drifts is yours.
+- `inFront()` and the drawing order work within a `Group`: a `Group` with a `renderOrder` of its own above 0 is
+  drawn after the water as a whole, and what lies in it does not show through.
+
+## Shadows that follow the slope
+
+A `GroundShadowMap` draws the shadows of trees, houses, pylons and wrecks from above into three maps around
+the camera, and any material reads them. On hills it takes two things more: the height of the ground,
+`heightAt`, and a reader that hands over the whole position, `shadeAtPoint(positionWorld)`. Then every
+shadow starts at the foot of what throws it and runs up or down the slope it falls on.
+
+![A pole on a slope under a sun from the right: read by x and z alone, the ground is dark some way beside
+the pole; read with its height, from the foot of the pole down the
+slope](images/open-world/shadows-on-a-slope.svg)
+
+### A wasteland under a low sun
+
+A line of pylons and a few wrecks over rolling ground, their shadows several
+times as long as they are high.
+
+```ts check
+import {GroundShadowMap} from '@spearwolf/twopoint5d';
+import {mix, mul, positionWorld} from 'three/tsl';
+import {
+  BoxGeometry,
+  Color,
+  DirectionalLight,
+  Fog,
+  HemisphereLight,
+  Mesh,
+  MeshStandardNodeMaterial,
+  PerspectiveCamera,
+  PlaneGeometry,
+  Scene,
+  Vector3,
+  WebGPURenderer,
+} from 'three/webgpu';
+
+const renderer = new WebGPURenderer({canvas: document.querySelector('canvas')!, antialias: true});
+await renderer.init();
+const scene = new Scene();
+scene.background = new Color('#d9b48c');
+scene.fog = new Fog('#d9b48c', 100, 600);
+const camera = new PerspectiveCamera(55, 16 / 9, 0.3, 900);
+
+// the land: any function of x and z that answers a height
+const heightAt = (x: number, z: number) => 9 * Math.sin(x / 60) + 6 * Math.sin(z / 45 + 1);
+
+// towards the sun, 14° above the horizon
+const towardsSun = new Vector3(-0.9, 0.25, -0.35);
+const sun = new DirectionalLight('#ffd2a0', 3);
+sun.position.copy(towardsSun);
+scene.add(sun, new HemisphereLight('#c8d4e8', '#5a4632', 1.2));
+
+// 1. the map knows the height of the ground
+const shadows = new GroundShadowMap({nearHalf: 24, middleHalf: 160, farHalf: 720, endless: true, heightAt});
+shadows.setSun(towardsSun);
+
+// 2. what stands there casts from where it stands: planted fields through add(), single meshes through addMesh()
+const steel = new MeshStandardNodeMaterial({color: '#54483f', roughness: 0.8});
+const pylon = new BoxGeometry(0.9, 18, 0.9).translate(0, 9, 0); // the foot at the origin
+const wreck = new BoxGeometry(1.9, 1.5, 4.4).translate(0, 0.75, 0);
+const stand = (geometry: BoxGeometry, x: number, z: number) => {
+  const mesh = new Mesh(geometry, steel);
+  mesh.position.set(x, heightAt(x, z), z);
+  scene.add(mesh);
+  shadows.addMesh(mesh);
+  return mesh;
+};
+for (let i = -8; i <= 8; i++) stand(pylon, i * 40, 14 * Math.sin(i));
+for (let i = -12; i <= 12; i++) {
+  const [x, z] = [i * 23, -8 + 5 * Math.sin(i * 7)];
+  const [aheadX, aheadZ] = [x + Math.sin(i), z + Math.cos(i)];
+  stand(wreck, x, z).lookAt(aheadX, heightAt(aheadX, aheadZ), aheadZ); // pitched as the slope is
+}
+
+// 3. the ground reads the map with its whole position, not with x and z alone
+const earth = new MeshStandardNodeMaterial({color: '#a98a62', roughness: 1});
+earth.colorNode = mix(earth.color, new Color('#3b3340'), mul(shadows.shadeAtPoint(positionWorld), 0.7));
+const land = new PlaneGeometry(1400, 1400, 350, 350).rotateX(-Math.PI / 2);
+const points = land.getAttribute('position');
+for (let i = 0; i < points.count; i++) points.setY(i, heightAt(points.getX(i), points.getZ(i)));
+land.computeVertexNormals();
+scene.add(new Mesh(land, earth));
+
+renderer.setAnimationLoop((now) => {
+  const x = -200 + ((now / 1000) * 4) % 400;
+  camera.position.set(x, heightAt(x, -20) + 3, -20);
+  camera.lookAt(x + 30, heightAt(x + 30, 0) + 2, 0);
+  shadows.update(camera, renderer); // after the update() of the fields, before the draw
+  renderer.render(scene, camera);
+});
+```
+
+### What else casts and what else reads
+
+Trees and houses of an [`ImpostorField`](sprites.md#fields-of-your-own-models-impostorfield) go in through
+`shadows.add(field)`, planted at the heights of the ground. Grass, folk and whatever else stands low takes the
+feature `groundShade(shadows)`, which reads with the height of its foot by itself. A roof, a deck or any other
+level ground above y = 0 works the same way, with a function that answers one height.
+
+The lookbook demo *long shadows* is this chapter as a place to walk through: pull the sun down to 5° above the
+horizon, let the shadows slip off their feet with **F**, as a map without `heightAt` has them, and look at what else
+casts there — a crowd of walkers as an `ImpostorField`, and a figure with bones, whose every pose is [a geometry of its
+own](sprites.md#an-endless-field-and-meshes-of-your-own).
+
+A cel shader or an ink look cuts the shadow hard and then shows the texels of the map as steps: [Crisp
+edges](sprites.md#crisp-edges-shadows-for-a-cel-shader-or-in-ink) has the few lines that keep them smooth.
+
+**The options, the refusals and the cost** stand with the block in the guide of the sprites: how low the sun may stand and
+how steep the land may be, and how to size the maps for it, under [Shadows on hills and
+roofs](sprites.md#shadows-on-hills-and-roofs), the rest under [Shadows on the
+ground](sprites.md#shadows-on-the-ground-groundshadowmap).
+
+## Gusts that run over the land: `Wind`
+
+A gust crosses the field, bends the grass, takes the washing on the line along, lifts the dust off the
+road and is gone. That reads as wind because everything feels the *same* gust, at the same place and at
+the same time. `Wind` is that gust: a number from 0, calm, to 1, its crest, at every place of the ground,
+the same for the shader and for the page.
+
+- **What stands or hangs in it** — grass, trees, masts, banners, laundry — takes the feature
+  `bendByWind(wind)`, on sprites, impostors and models alike. A
+  [`GrassField`](#a-meadow-of-single-blades-grassfield) takes the wind as an option.
+- **A material of your own** — the ground that brightens under a gust, a flag, a cable — reads
+  `wind.gustNode(xz)`.
+- **What the page moves** — smoke, dust, a cape, a glider, the volume of a howl — asks `wind.gustAt(x, z)`.
+
+You write no noise, no phase and no second copy of it for the CPU, and a strength that follows a slider
+or a storm coming up never makes the field jump.
+
+![Three fields seen from above, the wind blowing to the right: at strength 0 a few gusts stand on the
+land, at 0.5 more of them, at 1 a third of it lies in gusts](images/open-world/wind-gusts.svg)
+
+A single plant that sways, a row of coins that bob or the glyphs of a scroller need no gusts: that is
+[`wave()`](sprites.md#waves-sway-and-scroller).
+
+### Grass and washing in one wind
+
+A meadow of sprites, a line of laundry and the bare ground, all in the same gusts:
+
+```ts check
+import {
+  Anchor,
+  AxisBillboardPlacement,
+  bendByWind,
+  defineMeshKind,
+  defineSprite,
+  FeatureMeshes,
+  gridBase,
+  InstancePosition,
+  QuadSize,
+  SpriteField,
+  TextureColor,
+  TextureFactory,
+  Wind,
+} from '@spearwolf/twopoint5d';
+import {color, mix, positionWorld} from 'three/tsl';
+import {
+  Color,
+  DoubleSide,
+  Mesh,
+  MeshBasicMaterial,
+  MeshBasicNodeMaterial,
+  PerspectiveCamera,
+  PlaneGeometry,
+  Scene,
+  Timer,
+  WebGPURenderer,
+} from 'three/webgpu';
+
+const renderer = new WebGPURenderer({canvas: document.querySelector('canvas')!, antialias: true});
+await renderer.init();
+const scene = new Scene();
+scene.background = new Color('#cfd8d2');
+const camera = new PerspectiveCamera(50, 16 / 9, 0.1, 600);
+camera.position.set(0, 5, 18);
+camera.lookAt(0, 2, 0);
+
+// one wind for the whole page: where it blows to over the ground as [x, z], and how hard
+const wind = new Wind({direction: [0.4, -1], strength: 0.4});
+
+// grass: the grid lets a blade bend, the default bend is that of grass one unit high
+const Grass = defineSprite({
+  base: gridBase({columns: 1, rows: 4}),
+  features: [InstancePosition, AxisBillboardPlacement, QuadSize, Anchor, TextureColor, bendByWind(wind)],
+});
+const colorMap = await new TextureFactory(renderer, ['linear', 'mipmaps', 'srgb']).loadAsync('/assets/tuft.png');
+const meadow = new SpriteField(Grass, {chunkSize: 40, extent: 2, textures: {colorMap}, alphaTest: 0.5});
+meadow.plant(
+  Array.from({length: 20_000}, () => ({x: (Math.random() - 0.5) * 160, y: 0, z: (Math.random() - 0.5) * 160})),
+  (tuft) => {
+    tuft.setSize(0.8, 0.7 + Math.random() * 0.6);
+    tuft.setAnchor(0.5, 1); // it stands on its foot
+  },
+);
+scene.add(meadow);
+
+// laundry: a sheet hangs down from its origin, so 'hang' holds its upper edge and swings the lower one
+const Laundry = defineMeshKind({features: [InstancePosition, bendByWind(wind, {weight: 'hang', bend: [0.15, 1.1]})]});
+const washing = new FeatureMeshes(Laundry, {
+  parts: [
+    {
+      geometry: new PlaneGeometry(1, 1.6, 1, 8).translate(0, -0.8, 0),
+      material: new MeshBasicMaterial({color: '#d8452e', side: DoubleSide}),
+    },
+  ],
+  capacity: 12,
+  uniforms: {windHeight: 1.6}, // its length: how far below the line the bend is full
+});
+for (let i = 0; i < 12; i++) washing.createInstance()?.setPosition(i * 1.2 - 6.6, 3.4, 0);
+scene.add(washing);
+
+// the ground brightens where a gust passes, beyond the last blade too
+const ground = new MeshBasicNodeMaterial();
+ground.colorNode = mix(color('#4b5a35'), color('#8e9a5a'), wind.gustNode(positionWorld.xz).mul(0.6));
+scene.add(new Mesh(new PlaneGeometry(600, 600).rotateX(-Math.PI / 2), ground));
+
+const timer = new Timer();
+timer.connect(document); // a tab left for a minute is no minute of wind
+renderer.setAnimationLoop((now) => {
+  timer.update();
+  wind.strength = 0.5 + 0.5 * Math.sin(now / 20_000); // a storm that comes and goes
+  wind.update(timer.getDelta()); // once per frame, before what reads the wind
+  meadow.update();
+  washing.update();
+  renderer.render(scene, camera);
+});
+```
+
+- **One `Wind` for the page.** Everything built with it shares its gusts and its strength; there is no
+  uniform to write per field.
+- **`wind.update(seconds)`** moves the gusts on. Without it the wind stands still, which is also how a
+  paused game holds its breath. The seconds are never below 0: a difference of your own between a timestamp
+  of the loop and `performance.now()` can be, in the first frame.
+- **`extent` of a `SpriteField`** has to cover how far a plant bends, as for any sway.
+
+### A flag and a cable: a shader of your own
+
+A flag flutters across the wind, and a cable is held at both ends: neither is a bend from one end, so
+each gets a line of its own around `gustNode()`. Read the gust at one place per object, not per vertex,
+and the object moves as one:
+
+```ts check
+import {Wind} from '@spearwolf/twopoint5d';
+import {positionLocal, sin, uniform, uv, vec2, vec3} from 'three/tsl';
+import {BoxGeometry, DoubleSide, Mesh, MeshBasicNodeMaterial, PlaneGeometry, Scene} from 'three/webgpu';
+
+const scene = new Scene();
+const wind = new Wind({direction: [1, 0.3], strength: 0.6, size: 12, speed: [3, 9]});
+
+// the flag of a rooftop: its pole at x = 0, its cloth along +x, turned to where the wind blows
+const flag = new Mesh(new PlaneGeometry(3, 1.8, 24, 4).translate(1.5, 0, 0), new MeshBasicNodeMaterial({side: DoubleSide}));
+flag.position.set(-4, 9, 2);
+flag.rotation.y = -Math.atan2(wind.z, wind.x);
+const flap = uniform(0);
+const gustAtPole = wind.gustNode(vec2(flag.position.x, flag.position.z));
+const ripple = sin(uv().x.mul(9).sub(flap)).mul(uv().x).mul(gustAtPole.mul(0.25).add(0.1));
+const droop = uv().x.mul(uv().x).mul(gustAtPole.oneMinus()).mul(-0.7);
+flag.material.positionNode = positionLocal.add(vec3(0, droop, ripple));
+
+// a cable between two towers along x, 20 units long: the gust in its middle swings it out along the wind
+const cable = new Mesh(new BoxGeometry(20, 0.08, 0.08, 40, 1, 1), new MeshBasicNodeMaterial({color: '#1c1f26'}));
+cable.position.set(10, 14, 0);
+const held = sin(uv().x.mul(Math.PI)); // 0 at both ends, 1 in the middle
+const out = held.mul(wind.gustNode(vec2(10, 0)).mul(1.4).add(0.2)).mul(wind.strengthNode);
+cable.material.positionNode = positionLocal.add(vec3(wind.directionNode.x.mul(out), held.mul(-1.5), wind.directionNode.y.mul(out)));
+
+scene.add(flag, cable);
+
+export function onFrame(deltaTime: number) {
+  wind.update(deltaTime);
+  // it flaps faster in a gust: added up, so a gust that passes makes it jump nowhere
+  flap.value += deltaTime * (4 + 10 * wind.gustAt(flag.position.x, flag.position.z));
+}
+```
+
+### Dust, smoke and a cape: the gust on the page
+
+`gustAt(x, z)` answers on the CPU what the shader draws, so whatever a loop of yours moves can be pushed
+by the gust that bends the grass around it:
+
+```ts check
+import {type FeatureSprites, type InstancePositionApi, Wind} from '@spearwolf/twopoint5d';
+
+interface Puff {
+  sprite: InstancePositionApi;
+  age: number;
+}
+
+/** Dust over a road, smoke out of a chimney: it drifts with the wind and is torn along by a gust. */
+export function driftPuffs(puffs: Puff[], sprites: FeatureSprites, wind: Wind, deltaTime: number) {
+  for (const puff of puffs) {
+    const {x, y, z} = puff.sprite;
+    const speed = 0.5 + 2 * wind.strength + 7 * wind.gustAt(x, z);
+    const rise = 0.6 * deltaTime;
+    puff.sprite.setPosition(x + wind.x * speed * deltaTime, y + rise, z + wind.z * speed * deltaTime);
+    puff.age += deltaTime;
+  }
+  sprites.update();
+}
+
+/** The push on a cape, a kite or a glider, as a force along x and z for the page's own cloth or flight. */
+export function pushOf(wind: Wind, x: number, z: number): [x: number, z: number] {
+  const force = 1.2 + 3.4 * wind.gustAt(x, z);
+  return [wind.x * force, wind.z * force];
+}
+```
+
+A car that is shoved on a bridge, a howl whose volume follows the gust at the listener, embers that a
+gust drives over a street: the same line. A `ParticleEmitter` flies by the plain data of its def and is
+not blown about.
+
+What is no thing with a place but a picture that travels as a whole — a bank of mist, the shadows of clouds, dust
+painted on a street — takes `wind.drift`, how far the gusts have come so far, in units. A front in the mist then
+stays under the gust that carries it:
+
+```ts check
+import type {Wind} from '@spearwolf/twopoint5d';
+import {positionWorld, texture, uniform} from 'three/tsl';
+import {Color, MeshBasicNodeMaterial, type Texture, Vector2} from 'three/webgpu';
+
+const TILE = 60; // the picture repeats after 60 units, its texture with `wrapS` and `wrapT` on `RepeatWrapping`
+
+/** A sheet of mist over the ground that runs along with the gusts, thicker where one passes. */
+export function mistIn(wind: Wind, picture: Texture) {
+  const come = uniform(new Vector2()); // how far it has come, in pictures
+  const mist = new MeshBasicNodeMaterial({transparent: true, depthWrite: false, color: new Color('#c9d3d6')});
+  const xz = positionWorld.xz;
+  mist.opacityNode = texture(picture, xz.div(TILE).sub(come)).r.mul(wind.gustNode(xz).mul(0.7).add(0.1));
+
+  const wrapped = (way: number) => (way / TILE) % 1; // a small number stays exact on the GPU, however long it blows
+  const onFrame = () => {
+    come.value.set(wrapped(wind.x * wind.drift), wrapped(wind.z * wind.drift)); // after wind.update()
+  };
+  return {mist, onFrame};
+}
+```
+
+Clouds high above lag behind with a share of it, `0.3 * wind.drift`. A picture that stands upright along x, a wall of
+dust in a side view, is crossed by the fronts at `wind.drift / wind.x` where the wind blows at a slant.
+
+The lookbook demo *rooftop duel* is a fight in one wind: washing, masts and weeds bend by `bendByWind()`, the wet
+roofs, the mist and the rain read `gustNode()`, and `gustAt()` drives a scarf, a coat and loose paper, carries a
+jump over the street, makes a kick hit harder and tells upwind of the fighters which gust comes next.
+
+### Strength, speed and size for your scene
+
+`size` is about how far the gusts follow each other along the wind — a gust itself is some half as long,
+shorter in a breeze and longer in a storm —, `speed` how fast they travel, in a breeze and in a storm. Both
+are in units of the scene, and their ratio is how often a gust comes by: with the defaults, at a strength of
+0.5, one reaches a figure every five seconds or so and blows over it for one to two and a half.
+
+| scene | `size` | `speed` | why |
+| --- | --- | --- | --- |
+| a survivor on foot between dead fields, in metres | 45, the default | `[4, 13]`, the default | gusts are seen coming over the field |
+| a brawl on a roof, a street canyon | 8 to 12 | `[3, 9]` | the stage is 20 units wide: one or two gusts are on it at a time |
+| a racer, a flight over solar farms | 100 to 150 | `[12, 35]` | from afar and at speed small gusts turn to noise |
+| a side view in pixels, 48 to the metre | 400 | `[200, 600]` | the wind of the roof in another unit; the bend as well: `bend: [4, 24]` for grass |
+
+`bend` and `windHeight` count in units too. In a world of pixels the defaults move a tuft by half a pixel:
+`bend: [4, 24]` is grass at 48 pixels to the metre, and under `'height'` and `'hang'` `windHeight` is the height
+or the length in pixels.
+
+A side view whose art stands in the plane of x and y works as it is, with the wind along x:
+`direction: [1, 0]` or `[-1, 0]`.
+
+### Trees, masts and what stands near them
+
+A field of models and impostors lists `bendByWind()` once in `features`, and both forms bend alike. How
+tall a species is, and how far it gives way, are uniforms of the species:
+
+```ts check
+import {bendByWind, ImpostorField, type ImpostorSheet, Wind} from '@spearwolf/twopoint5d';
+import type {Object3D} from 'three/webgpu';
+
+export function plantWood(wind: Wind, pine: {sheet: ImpostorSheet; parts: Object3D}, shrub: {sheet: ImpostorSheet; parts: Object3D}) {
+  const wood = new ImpostorField({
+    features: [bendByWind(wind, {weight: 'height', bend: [0.2, 1.4]})],
+    chunkSize: 80,
+    nearLimit: 60,
+  });
+  wood.addSpecies('pine', pine).setUniform('windHeight', 12); // full bend at 12 units
+  const shrubs = wood.addSpecies('shrub', shrub);
+  shrubs.setUniform('windHeight', 1.5);
+  shrubs.setUniform('windBend', 0.05, 0.4); // a breeze, a storm
+  return wood;
+}
+```
+
+- **Shadows bend along.** A [`GroundShadowMap`](sprites.md#shadows-on-the-ground-groundshadowmap) with
+  this field added draws its near map in every frame in which the wind has moved on, and its farther maps
+  at rest; the shadow and reflection passes of sprites draw the bend as well. The map knows `bendByWind()`; a mesh stage
+  of your own that reads `gustNode()` moves the object, but its near shadow stands until something else
+  redraws the map.
+- **Light that drifts with it.** `LightPatches` has a uniform of its own:
+  `wood.setUniform('windDirection', wind.x, wind.z)`.
+
+### What stays and what gives way
+
+![Three stems in the wind: under 'top' and 'height' the foot stays and the top gives way, under 'hang' the
+upper end stays and the lower one swings; the stem keeps its length](images/open-world/wind-weights.svg)
+
+What bends curls evenly from the end that stays, comes down as it goes sideways, and so keeps its length
+in the strongest storm. However large `bend` is, it gives way by 0.6 of its height at most and never
+folds to the ground. It leans by three tenths of the bend all the time, the gust presses it the rest of
+the way, and a small sway of its own, out of step with its neighbours, keeps the calm between two gusts
+alive.
+
+### The options of a wind
+
+| `new Wind({…})` | what it is | default | when to touch it |
+| --- | --- | --- | --- |
+| `direction` | where the wind blows to, x and z of the world, any length above 0. Fixed for the life of the wind | `[1, 0]` | always: it is what one sees first |
+| `strength` | 0 a breeze, 1 a storm: more gusts, faster, a farther bend. Written at any time through `wind.strength` | `0.5` | the weather, a storm that comes up |
+| `speed` | units a second the gusts travel in a breeze and in a storm | `[4, 13]` | with `size`: their ratio is how often a gust comes by |
+| `size` | about how many units the gusts lie apart along the wind; a gust is some half as long, and twice as wide as it is long | `45` | a small stage, a world of another scale |
+
+| member | what it is |
+| --- | --- |
+| `update(seconds)` | moves the gusts on; once per frame |
+| `gustAt(x, z)` | the gust at a place, 0 to 1, on the CPU |
+| `gustNode(xz)` | the same as a TSL node, in the vertex and the fragment stage |
+| `x`, `z`, `strength` | the direction, of length 1, and the strength |
+| `drift` | how far the gusts have come along the direction since the wind was built, in units; it keeps growing |
+| `directionNode`, `strengthNode` | the same as nodes |
+| `dispose()` | releases the texture of the noise |
+
+| `bendByWind(wind, {…})` | what it is | default | when to touch it |
+| --- | --- | --- | --- |
+| `weight` | which end stays: `'top'` for sprites that stand on their foot; `'height'` for models and impostors, and for any sprite that stands on its instance position; `'hang'` for what hangs from its instance position | `'top'` | for models, impostors and whatever hangs |
+| `bend` | how far the moving end goes at the crest of a gust, in a breeze and in a storm, in units of the mesh. A breeze of 0 stands still at strength 0 | `[0.08, 0.5]`, which is grass | a tree of 12 units takes `[0.2, 1.4]` |
+| `sway` | the share of the bend that swings all the time | `0.15` | 0 for a stiff mast, and for what travels |
+
+| uniform of the kind | starts at | what it is |
+| --- | --- | --- |
+| `windBend` | the option `bend` | breeze and storm as a `vec2`, per field or per species |
+| `windHeight` | `1` | with `'height'` and `'hang'`: how far from the fixed end the bend is full — the height of the model, the length of the banner. Leave it at 1 and a tree bends in its lowest metre |
+
+- **A shorter plant of a species** bends less under `'height'`, as it reaches less far up; `'top'` bends
+  every sprite by the full amount, whatever its size.
+- **Grass that gives way to feet** takes `'height'`, with `windHeight` at the height of the plant: what has
+  been trodden down lies low and catches little wind. `'top'` reads the picture and not where it lies, and is
+  refused beside `bendByTracks()`.
+- **What travels** — a banner on a car, a walking figure's cape as a sprite — takes `sway: 0`: the step of
+  the sway hangs on the place, and at speed it turns into a shake.
+- **On the quad a sprite shears**, on `gridBase({columns: 1, rows: 4})` it bends; a model needs rows of
+  vertices along its height in the same way.
+- **The wind blows in the world.** A mesh that is moved or turned bends the same way as its neighbour;
+  up is the +y of the mesh, and `bend` and `windHeight` count in its units.
+- **Beside `wave()`.** A kind sways by one or the other: `wave({weight: 'top'})` and
+  `wave({weight: 'height'})` are refused beside `bendByWind()`, `wave({weight: 'uniform'})` is welcome.
+
+### What a wind refuses
+
+- `new Wind()`: options that are no object, a `direction` or a `speed` that is no pair, with a
+  `TypeError`; a `direction` that is not finite or of length 0, a `strength` outside 0 to 1, a `speed`
+  below 0, a `size` that is not above 0, with a `RangeError`.
+- `wind.strength = …` outside 0 to 1: a `RangeError`, and the old strength stays.
+- `update()` with seconds below 0, and `gustAt()` at a place that is not finite: a `RangeError`.
+- `gustNode()` with what is no node: a `TypeError`.
+- `bendByWind()`: what is no `Wind`, a weight it does not know, a `bend` that is no pair, with a
+  `TypeError`; a `bend` or a `sway` that is not finite, with a `RangeError`.
+- `defineSprite()` and `defineMeshKind()`: a second `bendByWind()`, a `wave()` that sways the kind as
+  well, `'top'` on a model, on a sprite without `QuadSize` and beside `bendByTracks()`.
+
+### What a wind costs, and who disposes what
+
+- **On the CPU** the first `Wind` of a page works out its noise in about 17 ms — build it while the page
+  loads —, every further one shares it. `gustAt()` takes about 30 ns, `update()` next to nothing, and
+  neither builds an object. (Node on a desktop.)
+- **On the GPU** the gust is two reads of a texture of 256 × 256 texels, 128 KB. 200 000 sprites of ten
+  vertices with `bendByWind()` took 0.38 ms a frame on a GeForce RTX 4070 Ti, with `wave()` 0.37 ms.
+  Phones are not measured.
+- **Drawing on demand.** The wind reports no motion by itself: the frame step that calls `wind.update()`
+  answers `'steady'`, see [an animation that never ends](display.md#an-animation-that-never-ends).
+- **Who disposes what.** The wind is yours: `wind.dispose()` once the fields and materials that read it
+  are gone. It releases its texture; `gustNode()` and `bendByWind()` refuse it from then on, the numbers
+  go on answering.
+
+### What a wind does not do
+
+- **The direction does not turn**, since the fronts lie across it: turning them would sweep the whole
+  pattern around the origin of the world. A wind from elsewhere is another `Wind`, for the next scene, or beside it: two
+  winds of the same settings, what bends once for each, and only the set of the wind that blows is drawn. With a
+  breeze of 0 in every `bend` all of it stands straight at `strength` 0, and the change falls into that lull.
+- **It comes round again.** The fronts repeat after eight times the `size` along the wind: with the defaults a place
+  sees the same row of them every 42 seconds at a strength of 0.5 and every 28 in a storm, on a roof with a `size` of
+  10 and `[3, 9]` every 13. The ripples over them run at another speed, so no round looks like the last; a
+  larger `size` or a slower `speed` makes it longer.
+- **No lee.** Neither a hill nor a house shelters what stands behind it. A gust is flat over the ground,
+  at every height the same.
 
 ## Tracks in the ground: `GroundTracks`
 
@@ -2088,11 +2570,11 @@ push, down by the crush, and never farther from the foot than it was, so nothing
 - **A shader of your own** reads the same map: `tracks.at(xz)` works in the vertex and the fragment stage. A node read
   more than once goes into a `toVar()`.
 
-### The options of ground tracks and what is refused
+### The options of ground tracks
 
 `new GroundTracks({size, mapSize, prints})`:
 
-| option | | default | when to touch it |
+| option | what it is | default | when to touch it |
 | --- | --- | --- | --- |
 | `size` | the side of the square around the viewer whose tracks are seen, in units; required | — | as far as a print is still seen; beyond, the outer 3 % fade out |
 | `mapSize` | the texels along each side, a power of two from 256 to 8192 | 2048 | a print wants six texels across: `size / mapSize` at most a third of its radius |
@@ -2100,7 +2582,7 @@ push, down by the crush, and never farther from the foot than it was, so nothing
 
 A kind of `prints`:
 
-| option | | default | when to touch it |
+| option | what it is | default | when to touch it |
 | --- | --- | --- | --- |
 | `life` | the seconds a print lasts: whole for 35 % of them, fading over the rest; required | — | 8 for wet sand, minutes for snow |
 | `capacity` | the prints there are at a time; the oldest makes room | 512 | `life` times the prints a second |
@@ -2112,7 +2594,7 @@ A kind of `prints`:
 
 `leave(kind, {x, z, …})`:
 
-| option | | default |
+| option | what it is | default |
 | --- | --- | --- |
 | `x`, `z` | the place, in units of the world; required | — |
 | `yaw` | the way it points, as `rotation.y` of a figure that looks along +z: `Math.atan2(dx, dz)` | 0 |
@@ -2125,7 +2607,7 @@ A kind of `prints`:
 written at any time, and `alive`, `false` once `freePress(press)` took it off the ground. There is no limit to the
 number of presses.
 
-| call | |
+| call | what it does |
 | --- | --- |
 | `follow(x, z)` | moves the map, in steps of a texel |
 | `update(seconds, renderer)` | ages the prints and draws the map if something changed; once per frame, before the scene |
@@ -2133,7 +2615,7 @@ number of presses.
 | `clear()` | takes every print away; presses stay |
 | `dispose()`, `isDisposed` | see below |
 
-What is refused, with a message that names the call:
+### What ground tracks refuse
 
 - `new GroundTracks()`: options, `prints` or a kind that are no object and a `shape` that is no function, with a
   `TypeError`; every number outside what the tables say, with a `RangeError`. Nothing is built then.
@@ -2147,7 +2629,7 @@ What is refused, with a message that names the call:
 Two things that are no error: a full ring, which gives up its oldest print, and a print outside the map, which is seen
 once the map gets there.
 
-### What the tracks cost, and who releases what
+### What ground tracks cost, and who disposes what
 
 - **When it draws.** On a print left, a press put down, freed or written to another value, a step of `follow()` onto
   another texel, and in 64 steps over the fade of a print: every 0.4 seconds for a `life` of 40. A print at full
@@ -2160,7 +2642,7 @@ once the map gets there.
 - **Memory.** 8 bytes a texel: 8 MB at 1024, 32 MB at 2048, 128 MB at 4096. For sharp prints right at the viewer *and*
   a lane seen far off, two `GroundTracks` of 1024 — one with `size: 20` for the boots, one with `size: 160` for the
   lanes — take half the memory of one at 2048. The ground reads both, the grass bends by the second.
-- **Split screen** takes one `GroundTracks`: before the scene of each view call `follow()` with its viewer and
+- **A second view** takes one `GroundTracks`: before the scene of each view call `follow()` with its viewer and
   `update(0, renderer)`, and hand the seconds of the frame to one of the two updates only.
 - **`dispose()`** releases the map, its geometries and materials and frees every press; the renderer stays yours. Dispose
   the materials that read `at()` and the kinds with `bendByTracks()` along with it. Afterwards `leave()`,
@@ -2480,6 +2962,10 @@ soil.emissiveNode = glow;
 one set of functions lights the meadow and the lake in it. The lights of the scene do not reach the grass.
 
 - **`setSun(towardsSun)`** turns the light with the day. Below the horizon the grass lies in the `shade`.
+- **A low sun leaves level grass mostly in the `shade`.** It is lit by how squarely the sun meets the ground: in full
+  from 38° above the horizon on, by four fifths at 27°, by half at 19° and by an eighth at 9°. For an evening that still
+  glows, hand `setSun()` a sun of about 27° and paint the one in the sky lower, or keep the true sun and give the
+  `shade` a brighter, warmer colour through `setLook()`.
 - **`setLook({sunColor, shade, earColor, shine})`** changes the colours of the light while the field stands: a
   dusk, a storm, a flash of lightning. Every frame if you like, it writes uniforms.
 - **`light(color, sunlit, position)`** replaces the formula of the light, for a palette or a cel shader. A lamp or
@@ -2489,7 +2975,66 @@ one set of functions lights the meadow and the lake in it. The lights of the sce
 - **`shine`** is how much a gust brightens what it bends. That the two go together is what makes a wind
   visible from afar; 0 turns it off, 2 suits a night.
 
-### How much grass a machine can take
+### The options of a grass field
+
+`new GrassField(options)`, all of them optional:
+
+| option | what it is | default | when to touch it |
+| --- | --- | --- | --- |
+| `bladeHeight` | the height of a full-grown blade in units | 1 | first of all: the one number that fits the field to the scale of the scene |
+| `bladeWidth` | the width of a blade near the camera, in blade heights | 0.021 | 0.012 for stalks, 0.034 for leaves |
+| `density` | the blades on a square of one blade height, at the feet of the camera | 420 | 100 to 300 for dry or tall growth |
+| `reach` | how far blades grow, in blade heights | 300 | hardly: see what it costs |
+| `lean` | how far a blade goes over by itself, in radians from root to tip | 0.33 | 0 a rod, 0.8 withered |
+| `bend` | how far a gust bends it, in a breeze and in a storm, in the same radians. No blade goes over farther than 1.75 | `[0.85, 2]` | less for stiff stalks |
+| `area` | a rectangle `{x, z, width, depth}` that the grass keeps to, in units, the one length here that is not in blade heights; the turf keeps to it with `bare` | none | a bed, a roof garden |
+| `ground` | a height for level ground, or an object with `height(x, z)`, `heightNode(xz)` and, if it has one, `normalNode(xz)` | 0 | hills: the `Terrain` itself |
+| `height` | `(xz) => node`: how high the grass grows, 0 to 1 | 1 | paths, clearings, a shore |
+| `color` | `(xz, up) => node`: the colour before any light, `up` 0 at the root to 1 at the tip | a green | always |
+| `ears` | `(xz) => node`: the share of the blades with a seed head, 0 to 1 | none | wheat, reeds |
+| `earLength` | 0.2 | how much of its stalk a seed head takes, above 0 to 1: 0.2 a thick ear of wheat, 0.5 a slender panicle of meadow grass, 0.8 a dry blade among green ones. The longer, the slimmer |
+| `wind` | a `Wind`; without one the blades stand still | none | as soon as the scene has one |
+| `tracks` | a `GroundTracks` whose presses and prints lay the blades down | none | whoever walks or drives through it |
+| `sunAt` | `(xz) => node`: how much of the sun reaches the ground, 0 to 1 | 1 | shadows that lie on the meadow |
+| `light` | `(color, sunlit, position) => node`: how a colour is lit | the colour times a mix of `shade` and `sunColor` | a palette, a cel shader, a lamp |
+| `finish` | `(color, position) => node`: the last word on the blades, in place of the fog | none | a haze of your own |
+| `sunColor` | the light of the sun; a `Color` may be brighter than white | `Color(1.16, 1.08, 0.86)` | the time of day |
+| `shade` | the light that is left in the shade | `Color(0.38, 0.56, 0.72)` | the time of day |
+| `earColor` | the colour of the seed heads | `'#fbf3cf'` | with `ears` |
+| `shine` | how much a gust brightens what it bends | 1 | 0 turns it off, 2 suits a night |
+
+`xz` is the x and z of the world; a node of it is read in the vertex stage of the blades and in the fragment stage of
+the ground.
+
+| call | what it does |
+| --- | --- |
+| `update(camera)` | lays the patches out; once per frame after the camera has moved, and once more before the draw of a second view |
+| `turfNode(position, bare)` | the lit colour of the ground, `positionWorld` as a rule; `bare`, a lit colour, shows where the `height` is 0 and beside the `area` |
+| `turfGlowNode(position)` | the part of it brighter than white, for the `emissiveNode` of the ground |
+| `quality` | above 0 to 1, written at any time |
+| `bladeCount` | the blades of the last `update()` |
+| `setSun(towardsSun)` | a `Vector3` of any length; `(−0.4, 1, −0.3)` at first, as for shadows and water |
+| `setLook(look)` | `sunColor`, `shade`, `earColor` and `shine` anew; what is left out stays |
+| `dispose()` | releases the geometries, the material and a texture |
+
+The field stands in the world, wherever in the scene graph it hangs: a transform on it or on its parents moves
+nothing. `visible` and `layers` work as on any object.
+
+### What a grass field refuses
+
+With a message that names the call, and nothing built or changed then:
+
+- `new GrassField()`: a `bladeHeight`, `bladeWidth`, `density` or `reach` that is not above 0 or not finite, a `lean`,
+  `bend` or `shine` below 0, an `earLength` outside 0 to 1, a side of the `area` that is not above 0, with a `RangeError`; so a `density` and `reach`
+  that would take more than a million blades to be kept, with their number.
+- A `ground` that is no number and has no `height()` and `heightNode()`, a function that is none or answers no node, a
+  `wind` or `tracks` that is none, a colour that is none, with a `TypeError`; a disposed `wind` or `tracks` with an
+  `Error`. The functions are called once for it, so a mistake throws here and not as a black material later.
+- `quality`: what is not above 0 up to 1, with a `RangeError`.
+- `update()`: a camera that is no `PerspectiveCamera`. `turfNode()` and `turfGlowNode()`:
+  what is no TSL node, and a disposed field.
+
+### What a grass field costs, and who disposes what
 
 `quality`, above 0 to 1, is the number of blades. The fewer they are, the wider each is, so the meadow stays
 closed: at 0.25 the blades near the camera are visibly broader, farther off the difference is hard to find. Set it once for the
@@ -2520,77 +3065,17 @@ without a graphics card: start there at 0.25. No phone was measured; take a lowe
 frame time on the device itself.
 
 - **Vertices are what it costs**, not pixels: the blades are opaque, without an alpha test, and hide what lies behind
-  them. At 1280 × 720 the Radeon still takes 22 ms at a `quality` of 1. The
-  `quality` is the control, it counts nearly in proportion.
+  them. At 1280 × 720 the Radeon still takes 22 ms at a `quality` of 1. The `quality` is the control, it counts
+  nearly in proportion.
 - **`reach`** cuts the far patches off, which are thin already: half of it saves a quarter of the blades and a tenth of
-  the time. The blades take on the colour of
-  the ground between a fifth and three fifths of the `reach`, so below about 150 blade heights those not far from the camera
-  already look flat.
+  the time. The blades take on the colour of the ground between a fifth and three fifths of the `reach`, so below about
+  150 blade heights those not far from the camera already look flat.
 - **A long lens** brings far grass near, so the field thickens there and costs more: a scope of 8° draws a third
   more blades.
 - **`bladeCount`** says how many blades the last `update()` handed over.
 - **Memory**: 16 bytes for each of some 190 000 blades that all patches share, 3 MB, laid out in about 10 ms as the
   field is built. Nothing is uploaded while the camera moves.
 - **In the mirror** of a `Water` the field is drawn once more: `water.unmirrored(grass)` leaves it out.
-
-### The options of a grass field
-
-`new GrassField(options)`, all of them optional:
-
-| option | default | what it is, and when to touch it |
-| --- | --- | --- |
-| `bladeHeight` | 1 | the height of a full-grown blade in units. The one number that fits the field to the scale of the scene |
-| `bladeWidth` | 0.021 | the width of a blade near the camera, in blade heights: 0.012 for stalks, 0.034 for leaves |
-| `density` | 420 | the blades on a square of one blade height, at the feet of the camera. 100 to 300 for dry or tall growth |
-| `reach` | 300 | how far blades grow, in blade heights |
-| `lean` | 0.33 | how far a blade goes over by itself, in radians from root to tip: 0 a rod, 0.8 withered |
-| `bend` | `[0.85, 2]` | how far a gust bends it, in a breeze and in a storm, in the same radians; less for stiff stalks. No blade goes over farther than 1.75 |
-| `area` | none | a rectangle `{x, z, width, depth}` that the grass keeps to, in units, the one length here that is not in blade heights; the turf keeps to it with `bare` |
-| `ground` | 0 | a height for level ground, or an object with `height(x, z)`, `heightNode(xz)` and, if it has one, `normalNode(xz)` |
-| `height` | 1 | `(xz) => node`: how high the grass grows, 0 to 1 |
-| `color` | a green | `(xz, up) => node`: the colour before any light, `up` 0 at the root to 1 at the tip |
-| `ears` | none | `(xz) => node`: the share of the blades with a seed head, 0 to 1 |
-| `earLength` | 0.2 | how much of its stalk a seed head takes, above 0 to 1: 0.2 a thick ear of wheat, 0.5 a slender panicle of meadow grass, 0.8 a dry blade among green ones. The longer, the slimmer |
-| `wind` | none | a `Wind`; without one the blades stand still |
-| `tracks` | none | a `GroundTracks` whose presses and prints lay the blades down |
-| `sunAt` | 1 | `(xz) => node`: how much of the sun reaches the ground, 0 to 1 |
-| `light` | the formula | `(color, sunlit, position) => node`: by default the colour times a mix of `shade` and `sunColor` |
-| `finish` | none | `(color, position) => node`: the last word on the blades, in place of the fog |
-| `sunColor` | `Color(1.16, 1.08, 0.86)` | the light of the sun; a `Color` may be brighter than white |
-| `shade` | `Color(0.38, 0.56, 0.72)` | the light that is left in the shade |
-| `earColor` | `'#fbf3cf'` | the colour of the seed heads |
-| `shine` | 1 | how much a gust brightens what it bends |
-
-`xz` is the x and z of the world; a node of it is read in the vertex stage of the blades and in the fragment stage of
-the ground.
-
-| call | |
-| --- | --- |
-| `update(camera)` | lays the patches out; once per frame after the camera has moved, and once more before the draw of a second view |
-| `turfNode(position, bare)` | the lit colour of the ground, `positionWorld` as a rule; `bare`, a lit colour, shows where the `height` is 0 and beside the `area` |
-| `turfGlowNode(position)` | the part of it brighter than white, for the `emissiveNode` of the ground |
-| `quality` | above 0 to 1, written at any time |
-| `bladeCount` | the blades of the last `update()` |
-| `setSun(towardsSun)` | a `Vector3` of any length; `(−0.4, 1, −0.3)` at first, as for shadows and water |
-| `setLook(look)` | `sunColor`, `shade`, `earColor` and `shine` anew; what is left out stays |
-| `dispose()` | releases the geometries, the material and a texture |
-
-The field stands in the world, wherever in the scene graph it hangs: a transform on it or on its parents moves
-nothing. `visible` and `layers` work as on any object.
-
-### What a grass field refuses
-
-With a message that names the call, and nothing built or changed then:
-
-- `new GrassField()`: a `bladeHeight`, `bladeWidth`, `density` or `reach` that is not above 0 or not finite, a `lean`,
-  `bend` or `shine` below 0, an `earLength` outside 0 to 1, a side of the `area` that is not above 0, with a `RangeError`; so a `density` and `reach`
-  that would take more than a million blades to be kept, with their number.
-- A `ground` that is no number and has no `height()` and `heightNode()`, a function that is none or answers no node, a
-  `wind` or `tracks` that is none, a colour that is none, with a `TypeError`; a disposed `wind` or `tracks` with an
-  `Error`. The functions are called once for it, so a mistake throws here and not as a black material later.
-- `quality`: what is not above 0 up to 1, with a `RangeError`.
-- `update()`: a camera that is no `PerspectiveCamera`. `turfNode()` and `turfGlowNode()`:
-  what is no TSL node, and a disposed field.
 
 `dispose()` leaves the ground, the wind and the tracks to you. Take the turf out of the material of the ground, or
 dispose that along with it. Afterwards `update()` does nothing.

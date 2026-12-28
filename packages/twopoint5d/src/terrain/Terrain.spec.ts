@@ -91,6 +91,23 @@ describe('Terrain', () => {
       terrain.dispose();
     });
 
+    test('tells the function how far apart the samples of its level lie, and nothing where no level is worked out', () => {
+      const heightAt = vi.fn((_x: number, _z: number, spacing = 0) => spacing);
+      const terrain = new Terrain({heightAt, levels: TWO_LEVELS});
+      expect(terrain.height(3, 4)).toBe(0);
+      expect(heightAt).toHaveBeenLastCalledWith(3, 4);
+      settle(terrain, 0, 0);
+      expect(new Set(heightAt.mock.calls.slice(1).map((call) => call[2]))).toEqual(new Set([1, 4]));
+      // the fine level near by, the coarse one beyond it
+      expect(terrain.height(3, 4)).toBe(1);
+      expect(terrain.height(60, 4)).toBe(4);
+      expect(terrain.height(500, 4)).toBe(0);
+      heightAt.mockClear();
+      terrain.normal(500, 4, new Vector3());
+      expect(heightAt.mock.calls.every((call) => call.length === 2)).toBe(true);
+      terrain.dispose();
+    });
+
     test('a place left and visited again answers the same bits', () => {
       const terrain = new Terrain({heightAt: hills, levels: TWO_LEVELS});
       const places = [

@@ -1,6 +1,6 @@
 ---
 id: object-squares
-title: Things in an endless world — set down around the player, taken away behind
+title: Things in an endless world — houses, city blocks, wrecks and colliders, set down around the player, taken away behind
 topic: open-world
 since: unreleased
 exports: [ObjectSquares, ObjectSquare, ObjectSquaresOptions]
@@ -12,9 +12,10 @@ guide:
   - open-world.md#a-road-of-wrecks-without-an-end
   - open-world.md#the-blocks-of-a-neon-city-and-their-lamps
   - open-world.md#triggers-spawn-points-and-sounds
+  - open-world.md#poles-whose-wires-run-from-square-to-square
   - open-world.md#a-model-that-is-loaded-on-demand
-  - open-world.md#the-options-of-the-object-squares
-  - open-world.md#what-the-object-squares-refuse-and-when-something-throws
+  - open-world.md#the-options-of-object-squares
+  - open-world.md#what-object-squares-refuse-and-when-something-throws
   - open-world.md#what-object-squares-cost-and-who-disposes-what
 combinesWith:
   - id: terrain
@@ -32,6 +33,9 @@ combinesWith:
 variants:
   - name: The same world on every visit
     description: "`random()` of the square in the place of `Math.random()`; the option `seed` picks the world."
+    demo: dead-mile
+  - name: From square to square
+    description: "`randomOf(col, row)` answers the numbers of the square next door, made or not: wires between poles, a fence, a river that crosses the border."
     demo: dead-mile
   - name: Colliders, triggers and sounds
     description: "`onFree()` takes the way back of whatever is no object in the scene: an entry in an index, a sound that plays, a gang that was spawned."
@@ -63,6 +67,7 @@ player comes back.
   stops the car.
 - The blocks of a city that stand around the player and nowhere else.
 - What nobody sees: triggers, spawn points of enemies, sound sources, the entries of a minimap.
+- Power lines, fences and pipelines that run on from square to square.
 - A world that is the same on every visit but for what the player changed in it.
 
 ## Not for

@@ -32,7 +32,7 @@ builds:
     description: A tile map that scrolls without an end
   - id: open-world
     title: Open world
-    description: A land in 3D to walk, drive or fly over, with hills, weather and no edge
+    description: A land or a city in 3D to walk, drive, fly or fight through, with hills, water, wind and no edge
   - id: parallax-scroller
     title: Parallax scroller
     description: Layers that move at different speeds behind the action

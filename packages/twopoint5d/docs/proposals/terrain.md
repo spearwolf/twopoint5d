@@ -7,6 +7,9 @@ hand-built ground was the working model, stands on it: `land.ts` holds its level
 
 Where the build left the first draft:
 
+- **`heightAt` hears the distance between two samples** of the level that asks, as a third argument (§3). Terraces finer
+  than a coarse cell came out as teeth, and a page could only raise the number of samples and triangles against it. Only a
+  level says it: the readers that take the page's function by itself ask for the land in full.
 - **A tile lies on the tape with the samples of both its ends and a gutter** (§2.2), not half a texel off its
   border. A tile is read without its neighbours, so land from the other end of the window never bleeds in, and a
   vertex of the mesh lies on a sample.
@@ -170,7 +173,8 @@ mesh.update(camera);
 rider.y = terrain.height(rider.x, rider.z);
 ```
 
-- **`new Terrain(options)`**: `heightAt` required. `levels` from fine to coarse, one of 80 m tiles over
+- **`new Terrain(options)`**: `heightAt` required, `(x, z, spacing?) => height`, `spacing` the distance between two
+  samples of the level that asks. `levels` from fine to coarse, one of 80 m tiles over
   1120 m without it; `view` is the side of the square around the viewer, `texels` those along a tile.
   `layers` lie on every level, with the `texels` of the level or their own.
 - **`follow(x, z)`** lays the squares of every level out around a point.
