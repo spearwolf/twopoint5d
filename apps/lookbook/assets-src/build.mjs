@@ -23,6 +23,7 @@ const DEMOS = [
   'drowned-district',
   'ash-drift',
   'long-shadows',
+  'dead-mile',
   'rope-bridge',
   'swaying-grass',
   'ui-panels',

@@ -48,17 +48,22 @@ function blender() {
 }
 
 /**
- * Runs a Blender script headless, with the cache directory as its one argument; gale-wood runs its
+ * Runs a Blender script headless, with the cache directory as its first argument; other demos run their
  * scripts through it too.
  * @param {string} script the path of the script
  * @param {string} cache
+ * @param {string[]} more what else the script takes
  */
-export function runBlender(script, cache) {
+export function runBlender(script, cache, ...more) {
   // without --python-exit-code Blender answers 0 for a script that threw
-  const run = spawnSync(blender(), ['-b', '--factory-startup', '--python-exit-code', '1', '--python', script, '--', cache], {
-    encoding: 'utf8',
-    maxBuffer: 64 * 1024 * 1024,
-  });
+  const run = spawnSync(
+    blender(),
+    ['-b', '--factory-startup', '--python-exit-code', '1', '--python', script, '--', cache, ...more],
+    {
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+    },
+  );
   if (run.status !== 0)
     throw new Error(`blender failed (${run.status}):\n${run.stdout.slice(-2000)}\n${run.stderr.slice(-2000)}`);
 }
