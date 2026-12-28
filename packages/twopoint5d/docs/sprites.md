@@ -5164,6 +5164,15 @@ shade.removeMesh(well);
 
 - **A plain `Mesh` only.** The map flattens one geometry at one world matrix; an `InstancedMesh`, a
   `BatchedMesh` and a `SkinnedMesh` are refused, since their instances, batches and bones are not that.
+- **A figure with bones** casts by its poses: work each out once, before the start, as a geometry of its own
+  through `SkinnedMesh#getVertexAttribute('position', i, target)`, which answers a vertex as the bones hold it,
+  draw a plain `Mesh` instead and give it the geometry of the pose of the moment. The map follows. Every pose
+  drawn redraws every map, as a moved mesh does. The lookbook demo `long-shadows` walks that way
+  (`poses.ts`), sixteen drawings to a turn of the walk.
+- **Only where it reaches.** A map leaves out a mesh whose shadow lies beyond it, by the `boundingSphere` of its
+  geometry: a hundred pylons over a wide land cost the near map only those around the camera. Call
+  `computeBoundingSphere()` after you wrote into the positions, as for any mesh of three.js, or set
+  `frustumCulled = false` to have it drawn into every map.
 - **Its silhouette, whatever its look.** The shadow is the geometry laid flat, drawn in white: the
   material, its transparent parts and the mesh's `visible` play no part. A mesh casts while it is added.
 - **Still yours.** The map draws a proxy of its own over your geometry; the mesh, its geometry and its
