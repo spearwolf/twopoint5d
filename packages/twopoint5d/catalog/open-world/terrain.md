@@ -44,7 +44,7 @@ variants:
   - name: Without a mesh of the library
     description: "`heightNode()` and `normalNode()` in a shader of your own: snow, dust or blades that follow the ground."
 handRolled:
-  - pattern: '\b(?:terrain|hills?|landscape)\w*\s*=\s*new\s+(?:THREE\.)?(?:Plane|Buffer)Geometry\b'
+  - pattern: '\b(?:terrain|landscape)\w*\s*=\s*new\s+(?:THREE\.)?(?:Plane|Buffer)Geometry\b'
     says: a terrain as one bent plane of your own
     hit: 'const terrainGeometry = new THREE.PlaneGeometry(1000, 1000, 256, 256);'
     miss: 'const wallGeometry = new THREE.PlaneGeometry(4, 3);'
