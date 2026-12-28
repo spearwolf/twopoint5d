@@ -10,6 +10,7 @@ import {
   type MeshStandardMaterial,
   type MeshToonNodeMaterial,
   type Object3D,
+  SkinnedMesh,
   Vector3,
 } from 'three/webgpu';
 import {type Contact, touches} from './crash';
@@ -235,7 +236,12 @@ export class Horde {
   dispose(): void {
     for (const walker of [...this.walkers]) this.#leave(walker);
     this.root.removeFromParent();
-    for (const {mixer} of this.#idle) mixer.uncacheRoot(mixer.getRoot());
+    for (const {mixer, root} of this.#idle) {
+      mixer.uncacheRoot(root);
+      root.traverse((part) => {
+        if (part instanceof SkinnedMesh) part.skeleton.dispose();
+      });
+    }
     for (const skin of this.#skins) skin.dispose();
   }
 }

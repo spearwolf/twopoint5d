@@ -630,8 +630,7 @@
           "label": "github.com",
           "url": "https://github.com/Omnibus-Type/Archivo"
         }
-      ],
-      "demos": ["dead-mile"]
+      ]
     },
     {
       "id": "bangers",
@@ -659,8 +658,7 @@
           "label": "github.com",
           "url": "https://github.com/IBM/plex"
         }
-      ],
-      "demos": ["dead-mile"]
+      ]
     },
     {
       "id": "jacquard-24",

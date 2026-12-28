@@ -37,6 +37,9 @@ export class ChaseCamera {
   view: View = 'chase';
   /** 0 for whom shaking pictures make ill */
   unrest = 1;
+  /** 1 while something covers the right of the picture: the car moves over to the left of it */
+  aside = 0;
+  #aside = 0;
   #yaw = Math.PI;
   #fov = 58;
   #away = 6.6;
@@ -63,6 +66,11 @@ export class ChaseCamera {
     this.#filming = false;
   }
 
+  /** On to the next shot: something came between the camera and the car. */
+  cut(): void {
+    if (this.#shotTime > 0.4) this.#shotTime = Number.POSITIVE_INFINITY;
+  }
+
   /** Behind the car at once, after a new world. */
   settle(drive: Drive): void {
     this.#yaw = drive.yaw;
@@ -79,6 +87,8 @@ export class ChaseCamera {
     camera.position.x += Math.sin(time * 61) * shaken;
     camera.position.y += Math.sin(time * 73 + 1) * shaken;
     camera.lookAt(target);
+    this.#aside = MathUtils.damp(this.#aside, this.aside, 6, delta);
+    camera.rotateY(-0.2 * this.#aside);
     camera.rotateZ(Math.sin(time * 53 + 2) * shaken * 0.12 - (filming ? 0 : drive.spin * 0.018 * this.unrest));
     if (Math.abs(camera.fov - this.#fov) > 0.01) {
       camera.fov = this.#fov;

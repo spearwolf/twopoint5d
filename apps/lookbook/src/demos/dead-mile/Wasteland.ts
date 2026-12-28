@@ -89,63 +89,66 @@ export class Wasteland {
   /** What stands in a square. Called once for each, nearest first, and again when the car comes back. */
   #setDown(square: ObjectSquare): void {
     const {col, row, group, onFree} = square;
-    const {models, gone, seed, horde} = this.#options;
-    const before = group.children.length;
+    const {models, gone} = this.#options;
 
     for (const thing of thingsOf(square)) {
       if (gone.has(thing.id)) continue; // asked last: thingsOf() has thrown its dice by now, whatever is gone
       const model = stand(models[thing.kind]!, thing);
       group.add(model); // leaves with the square
+      this.#block(thing, model, onFree);
 
       if (thing.kind === 'billboard') group.add(stand(models[`poster_${thing.poster}`]!, thing));
-
-      for (const solid of solidsOf(thing, model)) {
-        this.solids.add(solid);
-        onFree(() => this.solids.remove(solid)); // and so does this
-      }
 
       const lamp = lampOf(thing);
       if (lamp) {
         this.lamps.add(lamp);
-        onFree(() => this.lamps.delete(lamp));
+        onFree(() => this.lamps.delete(lamp)); // whatever is no object in the group says itself how it goes
       }
-
-      if (thing.kind === 'siren') {
-        this.sirens.add(thing);
-        onFree(() => this.sirens.delete(thing));
-        // they gather below it and wait
-        for (let i = 0; i < 9; i++) {
-          const [angle, away] = [6.28 * square.random(), 7 + 15 * square.random()];
-          const place = {x: thing.x + Math.sin(angle) * away, z: thing.z + Math.cos(angle) * away, yaw: 6.28 * square.random()};
-          onFree(horde.spawn(`${thing.id},${i}`, place));
-        }
-      }
+      if (thing.kind === 'siren') this.#gather(thing, square);
     }
+    if (isHighway(col)) this.#hangWires(square);
 
-    if (isHighway(col)) {
-      const highway = square.x + SQUARE / 2;
-      const indices = [0, 1].map((i) => (row * SQUARE) / POLE_EVERY + i);
-      for (const index of indices) {
-        const {x, z, leanX, leanZ} = poleAt(seed, highway, index);
-        const thing: Thing = {id: `pole ${highway},${index}`, kind: 'pole', x, z, yaw: 0, roll: 0, poster: 0};
-        const pole = stand(models[thing.kind]!, thing);
-        pole.rotation.set(leanZ, 0, leanX);
-        pole.updateMatrix();
-        group.add(pole);
-        for (const solid of solidsOf(thing, pole)) {
-          this.solids.add(solid);
-          onFree(() => this.solids.remove(solid));
-        }
-      }
-      // the last wire of the square ends on a pole of the next, whether that one stands yet or not
-      const geometry = wireGeometry(seed, highway, indices);
-      onFree(() => geometry.dispose()); // built for this square alone, so it goes with it
-      group.add(new Mesh(geometry, this.#wire));
-    }
-
-    const standing = {col, row, count: group.children.length - before};
+    const standing = {col, row, count: group.children.length};
     this.standing.add(standing);
     onFree(() => this.standing.delete(standing));
+  }
+
+  /** Has a thing block the way as long as its square stands. */
+  #block(thing: Thing, model: Object3D, onFree: ObjectSquare['onFree']): void {
+    for (const solid of solidsOf(thing, model)) {
+      this.solids.add(solid);
+      onFree(() => this.solids.remove(solid));
+    }
+  }
+
+  /** A siren, and those who stand below it and wait. */
+  #gather(siren: Thing, {random, onFree}: ObjectSquare): void {
+    this.sirens.add(siren);
+    onFree(() => this.sirens.delete(siren));
+    for (let i = 0; i < 9; i++) {
+      const [angle, away] = [2 * Math.PI * random(), 7 + 15 * random()];
+      const place = {x: siren.x + Math.sin(angle) * away, z: siren.z + Math.cos(angle) * away, yaw: 2 * Math.PI * random()};
+      onFree(this.#options.horde.spawn(`${siren.id},${i}`, place));
+    }
+  }
+
+  /** The poles of a square and the wires from each to the next: the last one ends on a pole of the next square, whether it stands yet or not. */
+  #hangWires({row, x, group, onFree}: ObjectSquare): void {
+    const {models, seed} = this.#options;
+    const highway = x + SQUARE / 2;
+    const indices = [0, 1].map((i) => (row * SQUARE) / POLE_EVERY + i);
+    for (const index of indices) {
+      const {leanX, leanZ, ...place} = poleAt(seed, highway, index);
+      const thing: Thing = {id: `pole ${highway},${index}`, kind: 'pole', ...place, yaw: 0, roll: 0, poster: 0};
+      const pole = stand(models[thing.kind]!, thing);
+      pole.rotation.set(leanZ, 0, leanX);
+      pole.updateMatrix();
+      group.add(pole);
+      this.#block(thing, pole, onFree);
+    }
+    const geometry = wireGeometry(seed, highway, indices);
+    onFree(() => geometry.dispose()); // built for this square alone, so it goes with it
+    group.add(new Mesh(geometry, this.#wire));
   }
 
   /** The dead of a square; `spawn()` answers the function that takes one back, which is all `onFree()` wants. */
@@ -204,7 +207,7 @@ function solidsOf(thing: Thing, model: Object3D): Solid[] {
 /** where the light of a thing comes from, above its foot, and what it is like */
 const LAMPS: Partial<Record<Kind, {at: readonly [x: number, y: number, z: number]; light: Omit<Lamp, 'x' | 'y' | 'z'>}>> = {
   station: {at: [0, 3.9, 1], light: {color: '#b8ff2a', power: 85, reach: 30, flicker: 0.75}},
-  motel_sign: {at: [0, 4.6, 2.2], light: {color: '#b8ff2a', power: 70, reach: 26, flicker: 0.4}},
+  motel_sign: {at: [0, 4.6, 2.2], light: {color: '#b8ff2a', power: 26, reach: 26, flicker: 0.4}},
   lamp: {at: [0, 7.3, 2.6], light: {color: '#ffd9a0', power: 42, reach: 24, flicker: 0.15}},
   drum: {at: [0, 1.7, 0], light: {color: '#ff8a2a', power: 15, reach: 15, flicker: 0.5}},
 };

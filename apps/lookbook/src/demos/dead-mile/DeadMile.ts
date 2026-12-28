@@ -9,6 +9,7 @@ import {
   type Object3D,
   type PerspectiveCamera,
   type Scene,
+  SkinnedMesh,
   Vector3,
   type WebGPURenderer,
 } from 'three/webgpu';
@@ -196,6 +197,9 @@ export class DeadMile {
     if (this.#rehearsal === undefined) this.#rehearsal = {parade: this.#parade(), frames: 4};
     this.#dust.update(0.01, camera, 1);
     if (this.#rehearsal.frames-- > 0 || !this.budget.settled) return false;
+    this.#rehearsal.parade.traverse((part) => {
+      if (part instanceof SkinnedMesh) part.skeleton.dispose();
+    });
     this.#rehearsal.parade.removeFromParent();
     return true;
   }
@@ -226,6 +230,7 @@ export class DeadMile {
     this.horde.update(delta, drive, world.solids);
     this.#car.update(drive, delta, time, feet.throttle < 0 || feet.handbrake, onAsphalt ? 0.25 : 1);
     this.camera.update(camera, drive, delta, time, filming, boosting);
+    if (filming && this.#isHidden(camera)) this.camera.cut();
     this.look.follow(drive.x + Math.sin(drive.yaw) * 45, drive.z + Math.cos(drive.yaw) * 45);
     this.#horizon.follow(camera.position);
     this.#neon.value = flickerAt(time, 0.4, 0.8 * this.#lamps.unrest);
@@ -237,6 +242,20 @@ export class DeadMile {
       Math.min(1, (speed / 30) * (onAsphalt ? 0.22 + drive.slip * 1.3 : 0.9) + (boosting ? 0.3 : 0)),
     );
     this.#ground.update(renderer, drive, delta, Math.min(1, drive.slip * 1.6 + (feet.handbrake && speed > 4 ? 0.7 : 0)));
+  }
+
+  /** Whether something as large as a bus stands between the camera of the film and the car. */
+  #isHidden({position}: PerspectiveCamera): boolean {
+    if (position.y > 4) return false;
+    const [dx, dz] = [this.drive.x - position.x, this.drive.z - position.z];
+    // from the camera most of the way to the car: what stands right beside the car hides nothing
+    for (const t of [0, 0.25, 0.5, 0.7]) {
+      const [x, z] = [position.x + dx * t, position.z + dz * t];
+      for (const solid of this.world.solids.findWithin(reach.set(x - 1, z - 1, 2, 2), this.#near)) {
+        if (Math.max(solid.halfX, solid.halfZ) > 1.8 && touches(solid, x, z, 0.8, contact)) return true;
+      }
+    }
+    return false;
   }
 
   /** What the car runs into: `solids` answers a handful of things near it, however large the world is. */

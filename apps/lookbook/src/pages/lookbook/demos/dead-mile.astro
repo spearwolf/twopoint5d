@@ -205,7 +205,7 @@ import {description, title} from './_dead-mile.json';
     position: fixed;
     right: 1rem;
     bottom: 0.75rem;
-    width: min(46rem, 48vw, 100vw - 2rem);
+    width: min(44rem, 44vw, 100vw - 2rem);
     aspect-ratio: 900 / 673;
     pointer-events: none;
     filter: drop-shadow(0 10px 14px rgb(20 10 8 / 55%));
@@ -378,7 +378,7 @@ import {description, title} from './_dead-mile.json';
       quietAt = performance.now() + 1700;
     };
     game.onSiren = (woken) => {
-      if (woken > 0) say(`siren! ${woken} are awake`);
+      if (woken > 0) say(`siren! ${woken} ${woken === 1 ? 'is' : 'are'} awake`);
     };
 
     // the first picture stands before anybody sees it: the squares ahead, made with a larger budget
@@ -395,6 +395,7 @@ import {description, title} from './_dead-mile.json';
     };
     const showMap = (shown: boolean) => {
       device.hidden = !shown;
+      game.camera.aside = shown && innerWidth > innerHeight ? 1 : 0;
       toggle.setAttribute('aria-pressed', String(shown));
     };
     const commands: Record<Command, () => void> = {
@@ -456,7 +457,7 @@ import {description, title} from './_dead-mile.json';
         quietAt = 0;
       }
       // the picture of the card: the station on the left, the road block ahead
-      if (++frames === 62) preview.ready(display);
+      if (++frames === 76) preview.ready(display);
     });
     Object.assign(window, {display, renderer, stage, game, ready: true});
   });
