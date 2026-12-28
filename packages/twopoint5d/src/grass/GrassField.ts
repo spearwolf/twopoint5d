@@ -23,13 +23,13 @@ import {
 import {GroundTracks} from '../ground-tracks/GroundTracks.js';
 import type {WindRange} from '../sprites/features/windAt.js';
 import {assertAnswersNode} from '../utils/assertAnswersNode.js';
-import {assertFinite} from '../utils/assertFinite.js';
 import {assertFiniteAtLeast} from '../utils/assertFiniteAtLeast.js';
 import {assertPositiveFinite} from '../utils/assertPositiveFinite.js';
 import {assertPositiveShare} from '../utils/assertShare.js';
 import {describeThreeValue} from '../utils/describeThreeValue.js';
 import {describeValue} from '../utils/describeValue.js';
 import {type GroundArea, readGroundArea} from '../utils/GroundArea.js';
+import {type GroundHeight, readGroundHeight} from '../utils/GroundHeight.js';
 import {isNode} from '../utils/isNode.js';
 import {isRecord} from '../utils/isRecord.js';
 import {readTowardsSun} from '../utils/readTowardsSun.js';
@@ -45,6 +45,9 @@ const UPDATE = 'GrassField#update()';
 const TURF_NODE = 'GrassField#turfNode()';
 const TURF_GLOW_NODE = 'GrassField#turfGlowNode()';
 
+/** What the grass calls on its ground. */
+const GROUND_CALLS = {height: 'height(x, z)', heightNode: 'heightNode(xz)'};
+
 const MAX_BLADES = 1_000_000;
 
 /** How far a blade may reach beyond its root, in blade heights: the tallest with a seed head, blown over. */
@@ -53,12 +56,10 @@ const OVERHANG = 1.9;
 /** Half the picture a camera of 50° sees at a distance of 1: a longer lens brings the grass nearer. */
 const PLAIN_LENS = Math.tan((25 * Math.PI) / 180);
 
-/** What a {@link GrassField} asks of the ground it grows on: a `Terrain`, or two functions of a page. */
-export interface GrassGround {
+/** What a {@link GrassField} asks of the ground it grows on: a `Terrain`, or two functions of a page that answer the same height. */
+export interface GrassGround extends GroundHeight {
   /** The height of the ground at `(x, z)`: which patches are in sight and how far they lie away. */
   height(x: number, z: number): number;
-  /** The same height as a TSL node, read once a vertex. */
-  heightNode(xz: Node<'vec2'>): Node<'float'>;
   /** The normal of the ground, of length 1; worked out from two more reads of `heightNode` without it. */
   normalNode?(xz: Node<'vec2'>): Node<'vec3'>;
 }
@@ -88,7 +89,7 @@ export interface GrassFieldOptions extends Partial<GrassLook> {
   /** What the grass grows on: a height for level ground, 0 by default, or an object such as a `Terrain`. */
   readonly ground?: number | GrassGround;
   /** How high it grows at a place, from 0, nothing, to 1, full: roads, clearings, tufts. 1 everywhere by default. */
-  readonly height?: (xz: Node<'vec2'>) => Node<'float'>;
+  readonly growth?: (xz: Node<'vec2'>) => Node<'float'>;
   /**
    * The colour before any light, at a place and at a height on the blade, `up` from 0 at its root to 1 at its tip. A
    * green by default. The dark between the roots, tufts of their own tone and the light come on top.
@@ -105,8 +106,11 @@ export interface GrassFieldOptions extends Partial<GrassLook> {
   readonly wind?: Wind;
   /** The tracks the blades bend away from and lie down in. They stay the caller's. */
   readonly tracks?: GroundTracks;
-  /** How much of the sun reaches the ground at a place, 0 to 1: the shadows that lie on it. All of it by default. */
-  readonly sunAt?: (xz: Node<'vec2'>) => Node<'float'>;
+  /**
+   * How much of the sun reaches a point of the ground, 0 to 1: the shadows that lie on it, as
+   * `(position) => shadows.shadeAtPoint(position).oneMinus()` of a `GroundShadowMap`. All of it by default.
+   */
+  readonly sunAt?: (position: Node<'vec3'>) => Node<'float'>;
   /**
    * How a colour is lit, `sunlit` 1 in the sun to 0 in the shade; for a page with a palette or a cel shader of its own, or
    * for grass that glows. By default the colour times a mix of `shade` and `sunColor`.
@@ -148,7 +152,7 @@ const box = new Box3();
  * grass.update(camera);
  * ```
  *
- * What grows where is told by functions from a place to a TSL node: `height`, `color`, `ears`, `sunAt`. They run for
+ * What grows where is told by functions from a place to a TSL node: `growth`, `color`, `ears`, `sunAt`. They run for
  * every vertex of the blades, so keep them to a few reads. The blades themselves lie on the GPU for good; a frame hands
  * over which patches are in sight.
  *
@@ -191,7 +195,7 @@ export class GrassField extends Object3D {
       throw new TypeError(`${NEW}: the options must be an object, got ${describeValue(options)}`);
     }
     const {bladeHeight = 1, bladeWidth = 0.021, density = 420, reach = 300, lean = 0.33, bend = [0.85, 2]} = options;
-    const {ground = 0, height, color, ears, earLength = EAR_LENGTH, wind, tracks, sunAt, light, finish} = options;
+    const {ground = 0, growth, color, ears, earLength = EAR_LENGTH, wind, tracks, sunAt, light, finish} = options;
     assertPositiveFinite(bladeHeight, NEW, 'bladeHeight');
     assertPositiveFinite(bladeWidth, NEW, 'bladeWidth');
     assertPositiveFinite(density, NEW, 'density');
@@ -206,11 +210,15 @@ export class GrassField extends Object3D {
     this.#area = options.area === undefined ? undefined : readGroundArea(options.area, NEW);
     const xz = vec2(0);
     const place = vec3(0);
-    checkGround(ground, xz);
-    assertAnswersNode(height, NEW, 'height', xz);
+    const groundHeight = readGroundHeight(ground, NEW, GROUND_CALLS);
+    const {normalNode} = ground as Partial<GrassGround>;
+    // called as a method of the ground, which may read its own fields
+    const groundNormal = typeof normalNode === 'function' ? normalNode.bind(ground) : normalNode;
+    assertAnswersNode(groundNormal, NEW, 'ground.normalNode', xz);
+    assertAnswersNode(growth, NEW, 'growth', xz);
     assertAnswersNode(color, NEW, 'color', xz, float(1));
     assertAnswersNode(ears, NEW, 'ears', xz);
-    assertAnswersNode(sunAt, NEW, 'sunAt', xz);
+    assertAnswersNode(sunAt, NEW, 'sunAt', place);
     assertAnswersNode(light, NEW, 'light', place, float(1), place);
     assertAnswersNode(finish, NEW, 'finish', place, place);
     if (wind !== undefined) {
@@ -265,14 +273,9 @@ export class GrassField extends Object3D {
       lean,
       bend,
       area: this.#area && new Vector4(this.#area.min.x, this.#area.min.z, this.#area.max.x, this.#area.max.z),
-      groundHeight: typeof ground === 'number' ? () => float(ground) : (at) => ground.heightNode(at),
-      groundNormal:
-        typeof ground === 'number'
-          ? () => vec3(0, 1, 0)
-          : typeof ground.normalNode === 'function'
-            ? (at) => ground.normalNode!(at)
-            : undefined,
-      height: height as GrassGraph['height'],
+      groundHeight,
+      groundNormal: typeof ground === 'number' ? () => vec3(0, 1, 0) : groundNormal,
+      growth: growth as GrassGraph['growth'],
       color: (color as GrassGraph['color'] | undefined) ?? (() => vec3(green.r, green.g, green.b)),
       ears: ears as GrassGraph['ears'],
       earLength,
@@ -385,7 +388,7 @@ export class GrassField extends Object3D {
    * It reads the functions of the field once a pixel. Take it out of the material before {@link dispose}.
    *
    * @param position a point of the ground in the world, as a rule `positionWorld`
-   * @param bare the lit colour of the ground where no grass grows: where `height` answers 0, and beyond the `area`.
+   * @param bare the lit colour of the ground where no grass grows: where `growth` answers 0, and beyond the `area`.
    *   Without it the answer is grass everywhere, and the page mixes its own ground in
    * @throws a `TypeError` for what is no TSL node; an `Error` once disposed
    */
@@ -539,20 +542,3 @@ export class GrassField extends Object3D {
     return patch;
   }
 }
-
-function checkGround(ground: unknown, xz: Node<'vec2'>): void {
-  if (typeof ground === 'number') {
-    assertFinite(ground, NEW, 'ground');
-    return;
-  }
-  const {height, heightNode, normalNode} = (ground ?? {}) as Partial<Record<keyof GrassGround, unknown>>;
-  if (typeof height !== 'function' || typeof heightNode !== 'function') {
-    throw new TypeError(
-      `${NEW}: ground must be a height or an object with height(x, z) and heightNode(xz), such as a Terrain, got ${describeValue(ground)}`,
-    );
-  }
-  assertAnswersNode(heightNode.bind(ground), NEW, 'ground.heightNode', xz);
-  assertAnswersNode(normalNode === undefined ? undefined : bound(normalNode, ground), NEW, 'ground.normalNode', xz);
-}
-
-const bound = (method: unknown, of: unknown): unknown => (typeof method === 'function' ? method.bind(of) : method);

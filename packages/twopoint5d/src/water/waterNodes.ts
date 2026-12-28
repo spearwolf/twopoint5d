@@ -87,7 +87,7 @@ export interface WaterGraph {
   /** The depth of a water that knows no ground, in units. */
   readonly depth: number;
   readonly groundHeight: ((xz: N) => N) | undefined;
-  readonly sunAt: ((xz: N) => N) | undefined;
+  readonly sunAt: ((position: N) => N) | undefined;
   readonly light: ((color: N, sunlit: N, position: N) => N) | undefined;
   readonly finish: ((color: N, position: N) => N) | undefined;
   /** The picture drawn so far, at a place of the screen. */
@@ -182,7 +182,7 @@ export function waterColor(graph: WaterGraph): N {
     const away: N = distance(cameraPosition, at).toVar();
     const metres: N = away.div(metre).toVar();
     const view: N = normalize(at.sub(cameraPosition)).toVar();
-    const sunlit: N = (graph.sunAt?.(xz) ?? float(1)).toVar();
+    const sunlit: N = (graph.sunAt?.(at) ?? float(1)).toVar();
     const light = (albedo: N, lit: N): N => graph.light?.(albedo, lit, at) ?? albedo.mul(mix(u.shade, u.sunColor, lit));
 
     // the ground below, straight down, and how steep it is

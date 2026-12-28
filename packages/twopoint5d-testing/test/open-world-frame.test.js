@@ -111,10 +111,10 @@ describe('a frame of an open world', function () {
         density: 40,
         bladeWidth: 0.07,
         reach: 30,
-        sunAt: (xz) => sunlit(vec3(xz.x, terrain.heightNode(xz), xz.y)),
+        sunAt: sunlit,
       }),
     );
-    const lake = keep(new Water({level: LEVEL, groundHeight: (xz) => terrain.heightNode(xz)}));
+    const lake = keep(new Water({level: LEVEL, ground: terrain}));
 
     lake.unmirrored(grass);
 

@@ -94,14 +94,14 @@ export interface GrassGraph {
   readonly area: Vector4 | undefined;
   readonly groundHeight: (xz: N) => N;
   readonly groundNormal: ((xz: N) => N) | undefined;
-  readonly height: ((xz: N) => N) | undefined;
+  readonly growth: ((xz: N) => N) | undefined;
   readonly color: (xz: N, up: N) => N;
   readonly ears: ((xz: N) => N) | undefined;
   /** The share of its stalk a seed head takes. */
   readonly earLength: number;
   readonly wind: Wind | undefined;
   readonly tracks: GroundTracks | undefined;
-  readonly sunAt: ((xz: N) => N) | undefined;
+  readonly sunAt: ((position: N) => N) | undefined;
   readonly light: ((color: N, sunlit: N, position: N) => N) | undefined;
   readonly finish: ((color: N, position: N) => N) | undefined;
 }
@@ -330,7 +330,7 @@ export function grassBlade(graph: GrassGraph): {position: N; tone: N} {
     const one = asOne(flat);
     const flank = cross(vec3(side.x, 0, side.y), vec3(lean.x.mul(turn.sin()), turn.cos(), lean.y.mul(turn.sin())));
     const rounded = normalize(mix(normal, normalize(flank).mul(select(flank.y.lessThan(0), -1, 1)), far.oneMinus().mul(0.22)));
-    const sunlit: N = float(graph.sunAt?.(root) ?? 1).toVar();
+    const sunlit: N = float(graph.sunAt?.(vec3(root.x, ground, root.y)) ?? 1).toVar();
     const lit: N = sunlit.mul(facingSun(graph, rounded)).toVar();
     const albedo: N = vec3(graph.color(root, mix(t, one.up, far)))
       .mul(mix(0.76, 1.24, tufts.x))
@@ -366,9 +366,9 @@ export function grassBlade(graph: GrassGraph): {position: N; tone: N} {
   return {position, tone: graph.ears === undefined ? tone : tone.mul(grainsAt(onHead))};
 }
 
-/** How much grass stands at a place, 0 to 1: the page's `height`, and nothing beyond the area. */
-const fullAt = ({height, area}: GrassGraph, xz: N): N => {
-  const full: N = clamp(height?.(xz) ?? 1, 0, 1);
+/** How much grass stands at a place, 0 to 1: the page's `growth`, and nothing beyond the area. */
+const fullAt = ({growth, area}: GrassGraph, xz: N): N => {
+  const full: N = clamp(growth?.(xz) ?? 1, 0, 1);
   if (area === undefined) return full;
   const {xy: least, zw: most} = uniform(area) as N;
   return select(xz.greaterThanEqual(least).all().and(xz.lessThanEqual(most).all()), full, 0);
@@ -382,7 +382,7 @@ function turfAt(graph: GrassGraph, at: N): N {
   const away: N = distance(cameraPosition, at).div(graph.bladeHeight).toVar();
   const light = lightOf(graph, at);
   const tufts: N = tuftsAt(graph, xz, (uv) => texture(graph.noise, uv)).toVar();
-  const sunlit: N = float(graph.sunAt?.(xz) ?? 1).toVar();
+  const sunlit: N = float(graph.sunAt?.(at) ?? 1).toVar();
   const normal: N = vec3(normalAt(graph, xz, float(graph.groundHeight(xz)))).toVar();
   const lit: N = sunlit.mul(facingSun(graph, normal)).toVar();
   const view: N = normalize(at.sub(cameraPosition)).toVar();

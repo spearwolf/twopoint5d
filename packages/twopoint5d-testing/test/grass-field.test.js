@@ -153,12 +153,12 @@ describe('grass field — blades on the ground, in the wind and under feet', fun
     expect((await extent(bent, above)) / length, 'its way to the side').to.be.closeTo(0.63, 0.07);
   });
 
-  it('grows nothing where the height is 0 and beyond the area', async () => {
+  it('grows nothing where the growth is 0 and beyond the area', async () => {
     const across = 12;
-    const grass = makeField({density: 200, height: ({x}) => step(0, x), area: {x: 0, z: 0, width: 20, depth: 6}, lean: 1});
+    const grass = makeField({density: 200, growth: ({x}) => step(0, x), area: {x: 0, z: 0, width: 20, depth: 6}, lean: 1});
     const {mean} = await draw(grass, lookAt([0, 0, 0], [0, 1, 0], across), across);
-    expect(mean(-3.5, 0, 4), 'the side of height 0').to.equal(0);
-    expect(mean(3, 0, 4), 'the side of height 1').to.be.above(20);
+    expect(mean(-3.5, 0, 4), 'the side of growth 0').to.equal(0);
+    expect(mean(3, 0, 4), 'the side of growth 1').to.be.above(20);
     expect(mean(3, 5.2, 1), 'beside the area').to.equal(0);
     expect(mean(3, -5.2, 1), 'beside the area').to.equal(0);
   });
@@ -179,6 +179,25 @@ describe('grass field — blades on the ground, in the wind and under feet', fun
       expect(bottom, `the feet at x = ${x}`).to.be.closeTo(x / 2, 0.12);
       expect(top - bottom, `the height at x = ${x}`).to.be.within(0.2, 0.8);
     }
+  });
+
+  it('hands `sunAt` the point of the ground the shadow lies on, for the blades and the turf alike', async () => {
+    const across = 12;
+    const ground = {height: (/** @type {number} */ x) => x / 2, heightNode: (/** @type {Node<'vec2'>} */ {x}) => x.mul(0.5)};
+    // the lower half of the slope lies in the sun
+    const sunAt = (/** @type {Node<'vec3'>} */ {y}) => step(y, 0);
+    const grass = makeField({density: 300, bladeHeight: 0.5, ground, sunAt, light: (color, sunlit) => color.mul(sunlit)});
+    const slope = new Mesh(keep(new PlaneGeometry(20, 20).rotateX(-Math.PI / 2)), keep(new MeshBasicNodeMaterial()));
+    slope.material.colorNode = grass.turfNode(positionWorld);
+    slope.rotation.z = Math.atan(0.5);
+    const camera = lookAt([0, 0, 0], [0, 1, 0], across);
+    const lit = await draw(grass, camera, across, [slope]);
+    expect(lit.mean(-3, 0, 3), 'the lower half').to.be.above(20);
+    expect(lit.mean(3, 0, 3), 'the upper half').to.equal(0);
+    grass.quality = 0.001;
+    const bare = await draw(grass, camera, across, [slope]);
+    expect(bare.mean(-3, 0, 3), 'the turf of the lower half').to.be.above(4);
+    expect(bare.mean(3, 0, 3), 'the turf of the upper half').to.equal(0);
   });
 
   it('draws every blade that shows: a patch that draws all it holds makes the same picture', async () => {

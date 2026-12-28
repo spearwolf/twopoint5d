@@ -8,6 +8,7 @@ exports:
   - WaterOptions
   - GroundArea
   - WaterLook
+  - GroundHeight
 builds: [open-world, strategy-2-5d, website-visual, demo-effects]
 demos: [drowned-district, shieldmaiden-ride]
 guide:
@@ -25,7 +26,7 @@ guide:
   - open-world.md#what-the-water-does-not-do
 combinesWith:
   - id: terrain
-    why: "A `Water` takes `heightNode()` of the `Terrain` as its ground, so the shallows, the foam and the depth follow the shore, and `onTile` tells which tiles lie low enough to be flooded."
+    why: "A `Water` takes the `Terrain` as its `ground`, so the shallows, the foam and the depth follow the shore, and `onTile` tells which tiles lie low enough to be flooded."
   - id: gusts
     why: "`setWind(wind.x, wind.z, wind.strength)` hands one `Wind` to the lake: the waves run the way the grass on its shore bends, and rise with the same storm."
   - id: ground-shadow-map
@@ -40,9 +41,9 @@ combinesWith:
     why: "`sunAt`, `light` and `finish` mean the same for a `GrassField` and a `Water`, so one set of functions lights the shore and the lake; `unmirrored()` keeps the blades out of its mirror."
 variants:
   - name: A lake with a shore
-    description: "`groundHeight`, the height of the ground as nodes: the water turns from clear to its deep colour, and foam runs along the line where the ground rises out of it."
+    description: "`ground: terrain`, or an object with a `heightNode(xz)`: the water turns from clear to its deep colour, and foam runs along the line where the ground rises out of it."
   - name: A basin without a shore
-    description: "`depth` and an `area` in place of the ground: a tank, a pool, a harbour between straight walls."
+    description: "`depth` and an `area` in place of a `ground`: a tank, a pool, a harbour between straight walls."
   - name: Without a mirror
     description: "`mirror: false`: the `sky` colour lies on the water, and the scene is drawn once."
   - name: A water that changes

@@ -64,7 +64,7 @@ export class Meadow {
       density: 400,
       lean: 0.42,
       bend: [0.35, 1.35],
-      height: (xz) => (lawn.growthNode(xz) as N).mul(standing(xz)),
+      growth: (xz) => (lawn.growthNode(xz) as N).mul(standing(xz)),
       color: (xz, up) => {
         const here: N = arrived(xz).toVar();
         const foot: N = mix(this.#old.foot, this.#new.foot, here);
@@ -77,7 +77,7 @@ export class Meadow {
       },
       ears: (xz) => mix(this.#old.ears, this.#new.ears, arrived(xz)) as unknown as Node<'float'>,
       // the shadows on the land lie on the blades as well
-      sunAt: (xz) => (shadows.shadeAtPoint(vec3(xz.x, terrain.heightNode(xz), xz.y)) as N).mul(0.94).oneMinus(),
+      sunAt: (position) => (shadows.shadeAtPoint(position) as N).mul(0.94).oneMinus(),
       finish: (tone, position) => light.finish(tone, position),
     });
     this.grass.setSun(SUN);
@@ -96,7 +96,7 @@ export class Meadow {
     to.ears.value = ears;
   }
 
-  /** Lets another land spread from a place; at once with `seconds` of 0. */
+  /** Lets another land spread from a place, or be there `atOnce`. */
   spread(land: Land, x: number, z: number, atOnce = false): void {
     if (land === this.#land) return;
     this.#before = this.#land;

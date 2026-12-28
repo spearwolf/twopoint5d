@@ -1,4 +1,4 @@
-import {float, reflector, vec2, vec3, viewportTexture} from 'three/tsl';
+import {float, reflector, vec3, viewportTexture} from 'three/tsl';
 import {
   Box3,
   type BufferGeometry,
@@ -27,6 +27,7 @@ import {assertWholeNumber} from '../utils/assertWholeNumber.js';
 import {describeThreeValue} from '../utils/describeThreeValue.js';
 import {describeValue} from '../utils/describeValue.js';
 import {type GroundArea, readGroundArea} from '../utils/GroundArea.js';
+import {type GroundHeight, readGroundHeight} from '../utils/GroundHeight.js';
 import {isNode} from '../utils/isNode.js';
 import {isObject3D} from '../utils/isObject3D.js';
 import {isRecord} from '../utils/isRecord.js';
@@ -55,11 +56,12 @@ export interface WaterOptions extends Partial<WaterLook> {
   /** The rectangle the water keeps to; without one it reaches to the horizon, wherever the camera goes. */
   readonly area?: GroundArea;
   /**
-   * The height of the ground at a place, as TSL nodes: `xz` is the x and z of the world. It is read in the vertex and in
-   * the fragment stage, up to five times a pixel. Without it the water is `depth` deep everywhere and has no shore.
+   * What lies under the water: a height for a level bed, or an object that answers its height as TSL nodes — a `Terrain`
+   * as it is, `{heightNode: (xz) => …}` for a ground of the page's own. It is read in the vertex and in the fragment stage,
+   * up to five times a pixel. Without it the water is `depth` deep everywhere and has no shore.
    */
-  readonly groundHeight?: (xz: Node<'vec2'>) => Node<'float'>;
-  /** How deep the water is without a `groundHeight`, in units of the scene; 3 metres by default. */
+  readonly ground?: number | GroundHeight;
+  /** How deep the water is without a `ground`, whatever its level, in units of the scene; 3 metres by default. */
   readonly depth?: number;
   /**
    * The mirror: the scene drawn once more from below, at `scale` times the pixels of the picture along each side, 0.5 by
@@ -74,11 +76,12 @@ export interface WaterOptions extends Partial<WaterLook> {
    */
   readonly unitsPerMetre?: number;
   /**
-   * How much of the sun reaches the water at a place, 0 to 1: the shadows that lie on it. All of it by default. It is
-   * called while the water is built, so it cannot ask this water for its {@link Water.causticsNode}; a light of the page
-   * that wants both is written after the water, out of the same function of the sun.
+   * How much of the sun reaches a point of the surface, 0 to 1: the shadows that lie on it, as
+   * `(position) => shadows.shadeAtPoint(position).oneMinus()` of a `GroundShadowMap`. All of it by default. It is called
+   * while the water is built, so it cannot ask this water for its {@link Water.causticsNode}; a light of the page that
+   * wants both is written after the water, out of the same function of the sun.
    */
-  readonly sunAt?: (xz: Node<'vec2'>) => Node<'float'>;
+  readonly sunAt?: (position: Node<'vec3'>) => Node<'float'>;
   /**
    * How a colour of the water is lit, `sunlit` 1 in the sun to 0 in the shade; for a page with a palette or a cel shader
    * of its own. By default the colour times a mix of `shade` and `sunColor`.
@@ -123,7 +126,7 @@ const plane = new Plane(new Vector3(0, 1, 0));
  * without a `renderOrder` or a layer of its own, because the water is drawn after it.
  *
  * ```ts
- * const water = new Water({level: 0, groundHeight: (xz) => xz.x.mul(-0.2)});
+ * const water = new Water({level: 0, ground: {heightNode: (xz) => xz.x.mul(-0.2)}});
  * water.setSun(new Vector3(-0.4, 1, -0.3));
  * scene.add(water);
  *
@@ -180,33 +183,33 @@ export class Water extends Object3D {
   #disposed = false;
 
   /**
-   * @throws a `TypeError` for options that are no object, a colour that is none, and a `groundHeight`, `sunAt`, `light` or
-   *   `finish` that is no function or answers no node; a `RangeError` for a `level` that is not finite, an `area` with a
-   *   middle that is not finite or a side that is not positive and finite, a `depth` or `unitsPerMetre` that is not
-   *   positive and finite, a `mirror.scale` outside 0 (excluded) to 1, `stirrers` that is no whole number of 0 or more, a
-   *   `swell`, `ripples` or `foam` below 0, a `foam` above 0 without a `groundHeight`, a `reflectivity` outside 0 to 1,
-   *   and an `absorption` without three finite rates of 0 or more
+   * @throws a `TypeError` for options that are no object, a colour that is none, a `ground` that is no number and has no
+   *   `heightNode()`, and a `sunAt`, `light` or `finish` that is no function or answers no node; a `RangeError` for a
+   *   `level` or a `ground` that is not finite, an `area` with a middle that is not finite or a side that is not positive
+   *   and finite, a `depth` or `unitsPerMetre` that is not positive and finite, a `mirror.scale` outside 0 (excluded) to 1,
+   *   `stirrers` that is no whole number of 0 or more, a `swell`, `ripples` or `foam` below 0, a `foam` above 0 without a
+   *   `ground`, a `reflectivity` outside 0 to 1, and an `absorption` without three finite rates of 0 or more
    */
   constructor(options: WaterOptions) {
     super();
     if (!isRecord(options as unknown)) {
       throw new TypeError(`${NEW}: the options must be an object {level, …}, got ${describeValue(options)}`);
     }
-    const {level, area, groundHeight, mirror = {}, stirrers = 8, unitsPerMetre: metre = 1, sunAt, light, finish} = options;
+    const {level, area, ground, mirror = {}, stirrers = 8, unitsPerMetre: metre = 1, sunAt, light, finish} = options;
     assertFinite(level, NEW, 'level');
     assertPositiveFinite(metre, NEW, 'unitsPerMetre');
     const depth = assertPositiveFinite(options.depth ?? 3 * metre, NEW, 'depth');
     assertWholeNumber(stirrers, NEW, 'stirrers', 0);
     this.#mirrorScale = readMirror(mirror);
     this.#area = area === undefined ? undefined : readGroundArea(area, NEW);
-    const xz = vec2(0);
+    const groundHeight = ground === undefined ? undefined : readGroundHeight(ground, NEW);
     const place = vec3(0);
-    assertAnswersNode(groundHeight, NEW, 'groundHeight', xz);
-    assertAnswersNode(sunAt, NEW, 'sunAt', xz);
+    assertAnswersNode(sunAt, NEW, 'sunAt', place);
     assertAnswersNode(light, NEW, 'light', place, float(1), place);
     assertAnswersNode(finish, NEW, 'finish', place, place);
     const look = readLook(
-      {...CLEAR_LAKE, foam: groundHeight === undefined ? 0 : 1, ...defined(options)},
+      // a level bed has no shore to lay it along
+      {...CLEAR_LAKE, foam: typeof ground === 'object' ? 1 : 0, ...defined(options)},
       NEW,
       groundHeight !== undefined,
     );
@@ -227,7 +230,7 @@ export class Water extends Object3D {
       metre,
       depth,
       hasArea: this.#area !== undefined,
-      groundHeight: groundHeight as ((at: N) => N) | undefined,
+      groundHeight,
       sunAt: sunAt as ((at: N) => N) | undefined,
       light: light as ((color: N, sunlit: N, position: N) => N) | undefined,
       finish: finish as ((color: N, position: N) => N) | undefined,

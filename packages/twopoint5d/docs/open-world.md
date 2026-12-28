@@ -39,6 +39,9 @@ Four games that share nothing, and what each of them takes:
 - **One height function**, `(x, z) => height`, goes to everything that has to know the land: `Terrain`, `Scatter`,
   `GroundShadowMap`, your own code. What stands is planted by it; what moves asks `terrain.height()`, the ground as it is
   drawn.
+- **One word for the ground**: `ground` of the water and the grass takes the `Terrain` as it is, a number for level ground,
+  or an object of yours with `heightNode(xz)` — and `height(x, z)`, for the grass. What reads the land in your code alone
+  takes the function itself, as `heightAt`.
 - **One sun**: a `Vector3` towards it, handed to the `setSun()` of the shadows, the water and the grass, and to the light
   of the scene.
 - **One `PlantingBudget`**, 3 ms of a frame by default, for everything worked out around a moving viewer: land, plants,
@@ -125,16 +128,16 @@ const grass = new GrassField({
   wind,
   tracks,
   bladeHeight: 0.8,
-  height: (xz) => smoothstep(LEVEL + 0.5, LEVEL + 2, terrain.heightNode(xz)), // none on the shore
+  growth: (xz) => smoothstep(LEVEL + 0.5, LEVEL + 2, terrain.heightNode(xz)), // none on the shore
   color: (_xz, up) => mix(color('#5f6b36'), color('#a9a85c'), up),
-  sunAt: (xz) => sunlit(vec3(xz.x, terrain.heightNode(xz), xz.y)),
+  sunAt: sunlit,
 });
 grass.setSun(towardsSun);
 
 const lake = new Water({
   level: LEVEL,
-  groundHeight: (xz) => terrain.heightNode(xz),
-  sunAt: (xz) => sunlit(vec3(xz.x, LEVEL, xz.y)),
+  ground: terrain,
+  sunAt: sunlit,
 });
 lake.setSun(towardsSun);
 lake.unmirrored(grass); // nobody would miss it there
@@ -1324,7 +1327,7 @@ const heightAt = (x: number, z: number) => 9 * Math.sin(x * 0.021) + 8 * Math.si
 const heightNode = (xz: Node<'vec2'>) =>
   sin(xz.x.mul(0.021)).mul(9).add(sin(xz.y.mul(0.027)).mul(8)).add(1.5);
 
-const water = new Water({level: 0, groundHeight: heightNode});
+const water = new Water({level: 0, ground: {heightNode}});
 water.setSun(towardsSun);
 water.setWind(0.86, 0.51, 0.5); // x and z of any length, and a strength from 0 to 1
 scene.add(water);
@@ -1362,10 +1365,11 @@ shore. At the right the ground rises through the sheet: that line is the shore, 
 it](images/open-world/water-section.svg)
 
 - **The ground cuts the water.** The sheet is larger than the lake, and the ground rises through it: that
-  line is the shore. `groundHeight` tells the water how deep it is at every place, and from the depth and
+  line is the shore. `ground` tells the water how deep it is at every place, and from the depth and
   the slope of the bed come its colour, the foam and the way the waves die down at the beach. It is a
-  function from the `xz` of a place to a height, in TSL nodes: `heightNode` of a terrain, a texture you
-  read, or arithmetic as above.
+  `Terrain` as it is, a number for a level bed, or an object whose `heightNode` goes from the `xz` of a place to a
+  height, in TSL nodes: a texture you read, or arithmetic as above. A shore that falls away along x is one line,
+  `ground: {heightNode: (xz) => xz.x.mul(-0.2)}`.
 - **`update()` once per frame**, after the camera has moved, with the seconds since the last frame, as the wind
   and the tracks take them. It moves the waves on, lays the sheet around the eye and finds out whether any water is
   in sight. A second view calls it again with its own camera and 0 seconds, right before that view is drawn.
@@ -1414,7 +1418,7 @@ scene.add(sign);
 
 const flood = new Water({
   level: 0,
-  groundHeight: streetHeight,
+  ground: {heightNode: streetHeight},
   shallow: '#0b0d10',
   deep: '#030406',
   absorption: [7, 6, 5], // per metre: the asphalt shows through where the water is a finger deep
@@ -1447,7 +1451,6 @@ Water that hides its bed within a hand's breadth, a scum on it, and a sun that i
 
 ```ts check
 import {Water} from '@spearwolf/twopoint5d';
-import {float} from 'three/tsl';
 import {Color, type Scene, Vector3} from 'three/webgpu';
 
 declare const scene: Scene;
@@ -1455,7 +1458,7 @@ declare const scene: Scene;
 const sludge = new Water({
   level: 0,
   area: {x: 0, z: 0, width: 30, depth: 46}, // the middle and the sides of the basin
-  groundHeight: () => float(-1.2), // its floor
+  ground: -1.2, // its floor
   shallow: '#86ff1f',
   deep: '#3a8f0a',
   absorption: [5, 2.2, 7],
@@ -1481,8 +1484,8 @@ a tide, a cellar that fills, a storm that rises with `setLook({swell: 3})`, a du
 
 ### A harbour, and a tarn above a sea
 
-Between straight walls the water needs no ground: without a `groundHeight` it has the same `depth`
-everywhere, no foam and no shore, and the walls cut it. An `area` holds a water inside a rectangle, so a
+Between straight walls the water needs no ground: without one it has the same `depth` everywhere, whatever its
+`level`, no foam and no shore, and the walls cut it. An `area` holds a water inside a rectangle, so a
 scene may have several at different levels:
 
 ```ts check
@@ -1521,19 +1524,18 @@ export function onFrame(seconds: number) {
 Each water has a copy of the picture and a mirror of its own, and the higher one is drawn after the lower.
 
 **One look for both.** A look is a plain object, so two waters take the same one, at the start and through
-`setLook()`. All of it fits every water but the `foam`: a water without a `groundHeight` knows no shore to lay it
+`setLook()`. All of it fits every water but the `foam`: a water without a `ground` knows no shore to lay it
 along and refuses a `foam` above 0. Keep it out of what they share, or put a 0 behind it:
 
 ```ts check
-import {Water, type WaterLook} from '@spearwolf/twopoint5d';
-import type {Node} from 'three/webgpu';
+import {type Terrain, Water, type WaterLook} from '@spearwolf/twopoint5d';
 
-declare function groundHeight(xz: Node<'vec2'>): Node<'float'>;
+declare const terrain: Terrain;
 
 const clear: Partial<WaterLook> = {shallow: '#2f8f86', deep: '#0f4a5c', absorption: [0.5, 0.15, 0.12], foam: 1};
 const spill: Partial<WaterLook> = {shallow: '#9fd62a', deep: '#3f7f12', absorption: [4, 2, 6], foam: 2.4};
 
-const canal = new Water({level: 0, groundHeight, ...clear});
+const canal = new Water({level: 0, ground: terrain, ...clear});
 const lock = new Water({level: 5, area: {x: 0, z: -60, width: 12, depth: 30}, depth: 4, ...clear, foam: 0});
 
 export function poison() {
@@ -1549,19 +1551,15 @@ or a number of your choice for a toy pond with waves to its size.
 ### Shadows, sun and wind on the water
 
 The shadows of a [`GroundShadowMap`](sprites.md#shadows-on-the-ground-groundshadowmap) lie on the water
-through `sunAt`; at y = 0 they fall where `shadeAt()` says, at another level where `shadeAtPoint()` does:
+through `sunAt`. It is handed the point of the surface, so `shadeAtPoint()` finds the shadow at any level — for a water at y = 0 `shadeAt(position.xz)` is
+enough —, and the sun that is left is the rest of the shade:
 
 ```ts check
 import {type GroundShadowMap, Water} from '@spearwolf/twopoint5d';
-import {vec3} from 'three/tsl';
 
 declare const shadows: GroundShadowMap;
 
-export const lake = new Water({level: 0, sunAt: (xz) => shadows.shadeAt(xz).oneMinus()});
-export const tarn = new Water({
-  level: 41,
-  sunAt: (xz) => shadows.shadeAtPoint(vec3(xz.x, 41, xz.y)).oneMinus(),
-});
+export const tarn = new Water({level: 41, sunAt: (position) => shadows.shadeAtPoint(position).oneMinus()});
 ```
 
 **Shadows on the water, the water's light on the bed.** The two seem to need each other: `sunAt` is called while the
@@ -1570,18 +1568,17 @@ the sun is a function of its own that knows nothing of the water. The water read
 is written after the water, out of both:
 
 ```ts check
-import {type GroundShadowMap, Water} from '@spearwolf/twopoint5d';
+import {type GroundShadowMap, type Terrain, Water} from '@spearwolf/twopoint5d';
 import {mix, positionWorld, vec3} from 'three/tsl';
 import {MeshBasicNodeMaterial, type Node} from 'three/webgpu';
 
 declare const shadows: GroundShadowMap;
-declare function groundHeight(xz: Node<'vec2'>): Node<'float'>;
+declare const terrain: Terrain;
 
-const LEVEL = 2;
-// 1. the sun: what the shadows leave of it at a place
+// 1. the sun: what the shadows leave of it at a point
 const sunlit = (at: Node<'vec3'>) => shadows.shadeAtPoint(at).oneMinus();
-// 2. the water reads it at its own height
-export const lagoon = new Water({level: LEVEL, groundHeight, sunAt: (xz) => sunlit(vec3(xz.x, LEVEL, xz.y))});
+// 2. the water reads it at its surface
+export const lagoon = new Water({level: 2, ground: terrain, sunAt: sunlit});
 // 3. the light of the page's own materials: the sun, and the net of light the finished water throws
 const lightAt = (at: Node<'vec3'>) => {
   const sun = sunlit(at);
@@ -1691,13 +1688,13 @@ lagoon, by `setLook()` and `level` alone, and has a second one rise in a boat li
 | option | what it is | default | when to touch it |
 | --- | --- | --- | --- |
 | `level` | the height of the still surface; `water.level` changes it later | required | — |
-| `groundHeight` | the height of the ground at a place, as nodes | none | whenever the ground slopes into the water |
-| `depth` | how deep the water is without a `groundHeight` | 3 m | a tank, a harbour |
+| `ground` | what lies under the water: a height for a level bed, or an object with `heightNode(xz)`, such as a `Terrain` | none | whenever the ground slopes into the water, and for a bed that stays where it is while the water rises |
+| `depth` | how deep the water is without a `ground`, whatever its `level` | 3 m | a harbour, a tank that is lifted |
 | `area` | `{x, z, width, depth}`: a rectangle around a middle the water keeps to | to the horizon | a pond, a pool, a second water |
 | `mirror` | `{scale}`, the pixels of the mirror along a side against those of the picture, above 0 to 1, or `false` | `{scale: 0.5}` | `false` for a puddle and a slow GPU, `{scale: 1}` for glass |
 | `stirrers` | how many `stir()` of a frame are drawn, nearest to the camera first | 8 | a herd that wades |
 | `unitsPerMetre` | the units of your scene to a metre | 1 | a scene that does not count in metres |
-| `sunAt` | how much sun reaches a place, 1 to 0, as a node | 1 | shadows that lie on the water |
+| `sunAt` | `(position) => node`: how much of the sun reaches a point of the surface, 0 to 1 | 1 | shadows that lie on the water |
 | `light` | `(color, sunlit, position)`: how a colour is lit | `shade` to `sunColor` | a cel shader, a painted palette |
 | `finish` | `(color, position)`: the last word on the colour; the fog of the scene is left out then | none | a haze of your own |
 
@@ -1711,7 +1708,7 @@ The look, in the options and through `setLook()` at any time:
 | `sky` | what lies on the water with `mirror: false` | `'#a4cfe6'` | the colour of your sky |
 | `swell` | a factor on the height of the waves, up to 17 cm at 1 | 1 | 0 a pond, 3 and more a rough sea |
 | `ripples` | a factor on the ripples that turn the light | 1 | 0 glass, 0.3 a sheltered street |
-| `foam` | a factor on the foam along the shore; from 2 on it drifts in patches as well | 1 with a `groundHeight`, else 0 | surf, scum |
+| `foam` | a factor on the foam along the shore; from 2 on it drifts in patches as well | 1 over a ground with a shore, else 0 | surf, scum |
 | `foamColor` | its colour | `'#e4edfd'` | scum, blossom, oil |
 | `sunColor`, `shade` | the light in the sun and in the shade | a warm white, a cool blue | the time of day |
 
@@ -1729,12 +1726,12 @@ The look, in the options and through `setLook()` at any time:
 ### What the water refuses
 
 - `new Water()` and `setLook()`: a colour that is none and options that are no object, with a `TypeError`;
-  a `swell`, `ripples` or `foam` below 0, a `foam` above 0 without a `groundHeight`, a `reflectivity` outside
+  a `swell`, `ripples` or `foam` below 0, a `foam` above 0 without a `ground`, a `reflectivity` outside
   0 to 1 and an `absorption` without three finite rates of 0 or more, with a `RangeError`. The look stays as
   it was.
-- `new Water()`: a `groundHeight`, `sunAt`, `light` or `finish` that is no function or answers no node, a
-  `mirror` that is neither an object nor `false`, with a `TypeError`; a `level` or a middle of the `area` that
-  is not finite, sides, a `depth` or `unitsPerMetre` that are not above 0, a `mirror.scale` outside 0 to 1,
+- `new Water()`: a `ground` that is no number and has no `heightNode()`, a `sunAt`, `light` or `finish` that is no
+  function or answers no node, a `mirror` that is neither an object nor `false`, with a `TypeError`; a `level`, a
+  `ground` or a middle of the `area` that is not finite, sides, a `depth` or `unitsPerMetre` that are not above 0, a `mirror.scale` outside 0 to 1,
   `stirrers` that is no whole number of 0 or more, with a `RangeError`.
 - `level`, `height()`, `stir()`, `update()`: numbers that are not finite, a strength or seconds below 0; `setWind()`: a
   direction of length 0 as well, and a strength outside 0 to 1. A `RangeError`, and what was set stays.
@@ -1764,7 +1761,7 @@ the GPU per frame as the median of 100 frames of each case, taken in turns:
   `unmirrored(grass)`.
 - **`mirror: false`** and a good `sky` colour are close for a rough sea and seen from high above, where the
   mirror shows little.
-- **`groundHeight` runs up to five times a pixel**, so read a texture there rather than ten octaves of noise.
+- **The `heightNode()` of the `ground` runs up to five times a pixel**, so read a texture there rather than ten octaves of noise.
 - **The first water makes the two textures all waters share**, which took 0.2 s on the machine of the
   GeForce. Build it while the scene loads.
 
@@ -2769,13 +2766,13 @@ const grass = new GrassField({
   wind,
   tracks,
   bladeHeight: 0.8,
-  height: beside, // none on the path
+  growth: beside, // none on the path
   color: (_xz, up) => mix(color('#7a6a35'), color('#c9ad62'), up),
   ears: () => float(0.02),
   earColor: '#d9c489',
   shade: '#7d7a6c',
   // the shadows on the land lie on the blades as well
-  sunAt: (xz) => shadows.shadeAtPoint(vec3(xz.x, terrain.heightNode(xz), xz.y)).oneMinus(),
+  sunAt: (position) => shadows.shadeAtPoint(position).oneMinus(),
 });
 grass.setSun(towardsSun);
 scene.add(grass);
@@ -2825,9 +2822,9 @@ renderer.setAnimationLoop(() => {
 - **Without a `Terrain`** the ground is any object with `height(x, z)` and `heightNode(xz)`, and `normalNode(xz)` if it
   has one: the field works the normal out by itself without it. Both have to answer the same height, or patches are
   taken for out of sight that are not. Level ground at another height is a number: `ground: 30` for a roof.
-- **`height`** is how high the grass grows at a place, from 0 to 1. `turfNode(position, bare)` goes by it as well and shows
+- **`growth`** is how high the grass grows at a place, from 0 to 1. `turfNode(position, bare)` goes by it as well and shows
   `bare` where it answers 0, so blades and ground never part. `bare` is a lit colour, like the turf. In a large world it is a layer: `terrain.layerNode('land', xz).r`.
-- **A mown lane, a burnt patch** is a picture of the land from above that the page writes into: a `DataTexture` that `height`
+- **A mown lane, a burnt patch** is a picture of the land from above that the page writes into: a `DataTexture` that `growth`
   reads, its texels set low where the mower goes, then `needsUpdate`. The same bytes tell your code where nobody can hide. The
   lookbook demo *tall grass* mows so, in a suburb whose lawns have closed over fences and cars; what hunts there is seen by its
   `GroundTracks` alone, and never leaves the high grass.
@@ -2855,7 +2852,7 @@ export const suburb = () =>
     density: 260,
     lean: 0.8,
     bend: [0.4, 1.2],
-    height: (xz) => smoothstep(0.25, 0.6, noise(xz, 7)),
+    growth: (xz) => smoothstep(0.25, 0.6, noise(xz, 7)),
     color: (xz, up) => mix(color('#6d5527'), color('#c9a55c'), up.mul(0.7).add(noise(xz, 9).mul(0.4))),
     sunColor: new Color(1.15, 0.95, 0.7),
     shade: '#8a7a70',
@@ -2906,9 +2903,9 @@ export const neon = () =>
 - **From one world to the next while the page runs**: the two colours and the share of ears as uniforms that `color` and `ears`
   read, and `setLook()` for the light. Mixed by the distance to a point, the new land runs over the old one as a wave, as in
   *tall grass*, where a dead lawn turns into wheat, a wet spring and a simulation. One field does it: no shader is built anew.
-- **Tufts on a dune, a verge, moss between slabs** are a `height` that is 0 for most places. A blade of height 0
+- **Tufts on a dune, a verge, moss between slabs** are a `growth` that is 0 for most places. A blade that does not grow
   shows nothing but costs its vertices: for a bed or a roof garden take the `area`.
-- **The functions run for every vertex** of every blade, and `color`, `height`, `ears`, `sunAt` once more for every
+- **The functions run for every vertex** of every blade, and `color`, `growth`, `ears`, `sunAt` once more for every
   pixel of the ground. Two reads of a texture are nothing, four octaves of noise are felt on a small GPU: bake
   them into a texture.
 - **Several kinds.** Two fields over one ground work; reeds and flowers between the blades are
@@ -2990,13 +2987,13 @@ one set of functions lights the meadow and the lake in it. The lights of the sce
 | `bend` | how far a gust bends it, in a breeze and in a storm, in the same radians. No blade goes over farther than 1.75 | `[0.85, 2]` | less for stiff stalks |
 | `area` | a rectangle `{x, z, width, depth}` that the grass keeps to, in units, the one length here that is not in blade heights; the turf keeps to it with `bare` | none | a bed, a roof garden |
 | `ground` | a height for level ground, or an object with `height(x, z)`, `heightNode(xz)` and, if it has one, `normalNode(xz)` | 0 | hills: the `Terrain` itself |
-| `height` | `(xz) => node`: how high the grass grows, 0 to 1 | 1 | paths, clearings, a shore |
+| `growth` | `(xz) => node`: how high the grass grows, 0 to 1 | 1 | paths, clearings, a shore |
 | `color` | `(xz, up) => node`: the colour before any light, `up` 0 at the root to 1 at the tip | a green | always |
 | `ears` | `(xz) => node`: the share of the blades with a seed head, 0 to 1 | none | wheat, reeds |
 | `earLength` | how much of its stalk a seed head takes, above 0 to 1; the longer, the slimmer | 0.2 | 0.2 a thick ear of wheat, 0.5 a slender panicle of meadow grass, 0.8 a dry blade among green ones |
 | `wind` | a `Wind`; without one the blades stand still | none | as soon as the scene has one |
 | `tracks` | a `GroundTracks` whose presses and prints lay the blades down | none | whoever walks or drives through it |
-| `sunAt` | `(xz) => node`: how much of the sun reaches the ground, 0 to 1 | 1 | shadows that lie on the meadow |
+| `sunAt` | `(position) => node`: how much of the sun reaches a point of the ground, 0 to 1 | 1 | shadows that lie on the meadow |
 | `light` | `(color, sunlit, position) => node`: how a colour is lit | the colour times a mix of `shade` and `sunColor` | a palette, a cel shader, a lamp |
 | `finish` | `(color, position) => node`: the last word on the blades, in place of the fog | none | a haze of your own |
 | `sunColor` | the light of the sun; a `Color` may be brighter than white | `Color(1.16, 1.08, 0.86)` | the time of day |
@@ -3010,7 +3007,7 @@ the ground.
 | call | what it does |
 | --- | --- |
 | `update(camera)` | lays the patches out; once per frame after the camera has moved, and once more before the draw of a second view |
-| `turfNode(position, bare)` | the lit colour of the ground, `positionWorld` as a rule; `bare`, a lit colour, shows where the `height` is 0 and beside the `area` |
+| `turfNode(position, bare)` | the lit colour of the ground, `positionWorld` as a rule; `bare`, a lit colour, shows where the `growth` is 0 and beside the `area` |
 | `turfGlowNode(position)` | the part of it brighter than white, for the `emissiveNode` of the ground |
 | `quality` | above 0 to 1, written at any time |
 | `bladeCount` | the blades of the last `update()` |
@@ -3026,8 +3023,8 @@ nothing. `visible` and `layers` work as on any object.
 With a message that names the call, and nothing built or changed then:
 
 - `new GrassField()`: a `bladeHeight`, `bladeWidth`, `density` or `reach` that is not above 0 or not finite, a `lean`,
-  `bend` or `shine` below 0, an `earLength` outside 0 to 1, a side of the `area` that is not above 0, with a `RangeError`; so a `density` and `reach`
-  that would take more than a million blades to be kept, with their number.
+  `bend` or `shine` below 0, an `earLength` that is not above 0 or beyond 1, a side of the `area` that is not above 0, with a `RangeError`; so a
+  `density` and `reach` that would take more than a million blades to be kept, with their number.
 - A `ground` that is no number and has no `height()` and `heightNode()`, a function that is none or answers no node, a
   `wind` or `tracks` that is none, a colour that is none, with a `TypeError`; a disposed `wind` or `tracks` with an
   `Error`. The functions are called once for it, so a mistake throws here and not as a black material later.
@@ -3083,7 +3080,7 @@ dispose that along with it. Afterwards `update()` does nothing.
 
 ### What a grass field does not do
 
-- **It holds no single blade.** None can be picked, cut or counted. A mown lane is a texture the `height` reads, a
+- **It holds no single blade.** None can be picked, cut or counted. A mown lane is a texture the `growth` reads, a
   trodden one a `GroundTracks`.
 - **It casts no shadow.** The dark feet of the blades and `turfNode()` stand in for it.
 - **Blades grow along y.** On a steep slope they stand upright, and walls and ceilings stay bare.

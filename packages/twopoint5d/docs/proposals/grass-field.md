@@ -18,9 +18,12 @@ laptop. The meadow of the lookbook demo `shieldmaiden-ride`, once built by hand 
   difference between the worlds the field is for.
 - **`bladeWidth`, `lean` and `bend`** shape a blade. Without them wheat, a rod of light and a withered lawn were the same
   plant in another colour.
-- **`area`**, as `Water` has it, for a bed, a pitch or a roof garden: a `height` of 0 costs its vertices. Patches of which
+- **`area`**, as `Water` has it, for a bed, a pitch or a roof garden: a `growth` of 0 costs its vertices. Patches of which
   less than a quarter lies in the area are split up.
 - **`ground` may be a number**, the height of level ground, for a roof.
+- **`growth`, not `height`**, says how high it grows: `height()` of a ground is how high the land lies, and the two meet in one
+  call.
+- **`sunAt` is handed the point of the ground**, whose height the blade has read by then, so a page on hills reads it no second time.
 - **`setLook()`** with `sunColor`, `shade`, `earColor` and `shine`, since a dusk must not build a new shader. `shine` is how
   much a gust brightens.
 - **A normal is worked out** from two more reads of `heightNode()` where the ground has none.
@@ -36,7 +39,7 @@ laptop. The meadow of the lookbook demo `shieldmaiden-ride`, once built by hand 
 - **The colour is interpolated within the blade** (`centroid`). Under multisampling a pixel is shaded whose middle lies
   beside a blade thinner than it, and the colour ran on beyond root and tip into white sparks at the rim. three's
   `varyingProperty()` has no setter for it, so the module has a node of its own.
-- **`turfNode()` takes a second colour, `bare`**, for where the `height` is 0 and beside the `area`, and **`turfGlowNode()`**
+- **`turfNode()` takes a second colour, `bare`**, for where the `growth` is 0 and beside the `area`, and **`turfGlowNode()`**
   hands over what of the turf is brighter than white, or the halo of a glowing plain ended with its blades.
 - **A seed head has joints of its own**, a thin stalk, a short wide head and two rows of grains drawn in the fragment
   stage: wheat out of pale blades was yellow grass. **`earLength`** came with the demo: thick ears stood in its meadow as
@@ -118,9 +121,9 @@ const meadow = (xz) => terrain.layerNode('meadow', xz);
 
 const grass = new GrassField({
   ground: terrain, // flat at y = 0 without it
-  height: (xz) => meadow(xz).a, // 0 none … 1 full: no grass on the path and in the lake
+  growth: (xz) => meadow(xz).a, // 0 none … 1 full: no grass on the path and in the lake
   color: (xz, up) => mix(cool, warm, meadow(xz).r).mul(up.mul(0.4).add(0.6)),
-  sunAt: (xz) => shadows.shadeAtPoint(vec3(xz.x, terrain.heightNode(xz), xz.y)).oneMinus(),
+  sunAt: (position) => shadows.shadeAtPoint(position).oneMinus(),
   wind,
   tracks,
 });
@@ -143,7 +146,7 @@ grass.quality = slow ? 0.4 : 1;
   - `area`: a rectangle `{x, z, width, depth}` in units that the grass keeps to;
   - `ground`: the height of level ground, 0 by default, or an object with `height(x, z)`, `heightNode(xz)` and, if it has one, `normalNode(xz)`. A `Terrain`
     ([`terrain.md`](terrain.md) §3) is one;
-  - `height(xz)`, `color(xz, up)`: the functions of §2.4, `up` 0 at the root of a blade to 1 at its tip; full height and a
+  - `growth(xz)`, `color(xz, up)`: the functions of §2.4, `up` 0 at the root of a blade to 1 at its tip; full height and a
     green without them;
   - `ears`: the share of blades that carry a seed head, a function of the place; none without it; `earLength`, 0.2, how
     much of the stalk the head takes, a longer one slimmer by the root of its length;
@@ -164,7 +167,7 @@ grass.quality = slow ? 0.4 : 1;
   them. The `count` of a mesh would do the same, but three then builds the shader anew for every mesh. One draw call a patch
   in sight; patches are kept for the next frame.
 - **Out of sight.** `update()` asks `ground.height()` at nine places of a patch, takes the box around them, with half their
-  range to spare, against the frustum, and counts the blades by the nearest place of that box. A patch where `height` is 0 everywhere cannot be told on the CPU; its blades shrink to
+  range to spare, against the frustum, and counts the blades by the nearest place of that box. A patch where `growth` is 0 everywhere cannot be told on the CPU; its blades shrink to
   nothing in the vertex stage and cost their vertices.
 - **Per vertex.** Place, bend and colour are worked out in the vertex stage; the fragment stage writes the colour
   it is handed, and draws the grains of a seed head. There is no alpha test, so the depth test takes its full use.
@@ -206,7 +209,7 @@ Chosen: shared patches in rings, thinned by rank (§2.1, §2.2).
 
 | phase | what | done when |
 | --- | --- | --- |
-| **A** — the blades | patches, rings, rank, `quality`, `height`, `color`, light, `wind`; on flat ground; guide section, catalog entry, specs, browser tests | a flight over the field shows no pop in a sequence of stills; frame times at three values of `quality` are measured on a desktop, a laptop and a phone and stand in the guide |
+| **A** — the blades | patches, rings, rank, `quality`, `growth`, `color`, light, `wind`; on flat ground; guide section, catalog entry, specs, browser tests | a flight over the field shows no pop in a sequence of stills; frame times at three values of `quality` are measured on a desktop, a laptop and a phone and stand in the guide |
 | **B** — on the land | `ground`, `tracks`, `ears`, `turfNode()`; the guide's recipe of a meadow on hills | the rim is not to be found, and a walker leaves a lane |
 | **C** — the demo, built | `shieldmaiden-ride` onto it, its ground with `turfNode()`; the agent package of §9 | the preview of the demo looks as before, and its frame time is no higher |
 
@@ -230,7 +233,7 @@ Open: a phone, and the Radeon under WebGL 2, where its driver answers no times.
   patch of one ring, for cameras at many offsets; a blade has shrunk to nothing before its rank is left out, for any
   `quality`; `bladeCount` falls with `quality` and the height of the camera; every refusal of §5; no upload and no
   allocation of an `update()` once the patches stand.
-- Browser tests, under WebGPU and WebGL 2: the length of a blade at its strongest bend; no blade where `height`
+- Browser tests, under WebGPU and WebGL 2: the length of a blade at its strongest bend; no blade where `growth`
   answers 0; feet on a sloping `ground`; the colour of the field against `turfNode()` at the rim; blades part around
   a press; the brightness of a gust travels with the wind.
 
@@ -244,7 +247,7 @@ Open: a phone, and the Radeon under WebGL 2, where its driver answers no times.
 ## 10. Not built, and why
 
 - **Blades that can be picked, cut or counted.** A blade is a rank in a shared patch and no object. A mown lane is
-  a layer the `height` function reads.
+  a layer the `growth` function reads.
 - **Several kinds of blade in one field.** Flowers and reeds are sprites beside it; two fields over one ground work.
 - **Shadows of blades.** The dark foot of a blade and `turfNode()` stand in for them.
 - **Grass on walls and slopes beyond the upright.** The blades grow along y.
@@ -252,6 +255,6 @@ Open: a phone, and the Radeon under WebGL 2, where its driver answers no times.
 ## 11. Decided by the build
 
 - The sizes of the rings are no options: they follow from the `reach`, and `quality` is the control for the cost.
-- `Water` keeps its `groundHeight`: a terrain goes in as `(xz) => terrain.heightNode(xz)`.
+- `Water` and the grass take the ground under one word, `ground`, and a `Terrain` as it is.
 - Patches without any grass are not found out on the CPU beyond the `area`.
 - The falloff of the density was found by eye in the demo.

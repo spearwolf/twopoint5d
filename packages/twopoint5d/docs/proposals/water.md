@@ -39,6 +39,12 @@ Where the build left the first draft, each with the section that now states it:
     0.7 metres off what `height()` said, in a storm at 80 metres; now it keeps within 0.1.
 16. **Copy and mirror are read by the viewport** (§4), so a split screen drawn onto one canvas is right.
 17. **`causticsNode()` answers 0 once the water is disposed** (§3), since the material that reads it is the page's.
+18. **The ground is `ground`, as for a `GrassField`** (§2.2): a `Terrain` as it is, an object with `heightNode(xz)`, or a
+    number for a level bed. The draft had a function of nodes under a name of its own, so a scene with both told them the
+    same land in two ways. A level bed has no foam unless it is asked for, since it has no shore. `depth` stays beside it: a
+    trough that is lifted takes its bed along.
+19. **`sunAt` is handed the point of the surface**, not its x and z, so that `shadeAtPoint()` of a `GroundShadowMap` fits
+    as it is; `sunAt` of a `GrassField` alike.
 
 What the draft left to the builder: the numbers of the `renderOrder` are fixed; the waters share the two textures, made by the
 first and released with the last; the swell fades out between 40 and 131 metres from the eye, `height()` with it;
@@ -81,15 +87,15 @@ are held inside that rectangle: a mountain lake above the sea, a pond in a garde
 
 ### 2.2 What the ground tells
 
-`groundHeight` is a function from a place to the height of the ground there, as TSL nodes. `terrain.heightNode`
-([`terrain.md`](terrain.md) §3) is one; a page without a terrain writes its own. From it come:
+`ground` answers the height of the ground at a place, as TSL nodes: a `Terrain` ([`terrain.md`](terrain.md) §3), or
+an object of the page with a `heightNode(xz)`. A number is a level bed. From it come:
 
 - the **depth** straight down, which stays the same from wherever one looks;
 - the **shore**: the depth over the slope of the bed is the distance to dry land, and foam runs along it. The
-  slope comes out of two more reads of `groundHeight` beside the place, so a page hands in one function, not two;
+  slope comes out of two more reads of the height beside the place, so a page hands in one function, not two;
 - the calming of the swell in the shallows, and the check that keeps dry land out of the bent picture.
 
-Without `groundHeight` the water has the constant `depth` of its options everywhere. It bends, mirrors and
+Without a `ground` the water has the constant `depth` of its options everywhere. It bends, mirrors and
 swells, but has no foam line, and its edge is the hard line where the ground cuts it. That suits a harbour
 basin or a tank with straight walls.
 
@@ -137,9 +143,9 @@ The names are those of the proposal; the build may sharpen them, and the guide s
 ```ts
 const water = new Water({
   level: -7,
-  groundHeight: (xz) => terrain.heightNode(xz),
-  // 1 in the sun, for the shadows that lie on it; on flat ground at y = 0 shadeAt(xz) does (shadows-on-hills.md §3)
-  sunAt: (xz) => shadows.shadeAtPoint(vec3(xz.x, -7, xz.y)).oneMinus(),
+  ground: terrain,
+  // 1 in the sun, for the shadows that lie on it; at y = 0 shadeAt(position.xz) does (shadows-on-hills.md §3)
+  sunAt: (position) => shadows.shadeAtPoint(position).oneMinus(),
   finish: (color, position) => haze(color, position), // the page's own haze
 });
 water.setSun(towardsSun);
@@ -159,13 +165,13 @@ water.update(camera, seconds);
 boat.position.y = water.height(boat.position.x, boat.position.z);
 ```
 
-- **`new Water(options)`**: `level` required. `area`, `groundHeight`, `depth` (3 without a ground), `mirror`
+- **`new Water(options)`**: `level` required. `area`, `ground`, `depth` (3 without a ground), `mirror`
   (`{scale: 0.5}` or `false`), `stirrers`, `unitsPerMetre`, and the look: `shallow`, `deep`, `absorption`, `sky`,
   `reflectivity`, `swell` (a factor on the height of the waves, 0 for a still pond), `ripples`, `foam`, `foamColor`,
   `sunColor`, `shade`.
 - **`setLook(look)`** changes any part of the look later, and `level` may be written.
 - **The light of the page.** By default the water is lit by its own `sunColor` and `shade` and takes the fog of
-  the scene. `sunAt(xz)` says where the sun reaches it. `light(color, sunlit, position)` replaces how a colour is
+  the scene. `sunAt(position)` says where the sun reaches it. `light(color, sunlit, position)` replaces how a colour is
   lit, for a page with a cel shader or a painted palette, and `finish(color, position)` has the last word, for a
   haze of one's own; with it the scene's fog is left out. The lights of three.js are not read.
 - **`update(camera, seconds)`** moves the sheet, moves the waves on by the seconds since the last frame, as `Wind`,
@@ -225,8 +231,9 @@ Refused, in the words of the library's rules (`AGENTS.md`, "Error and warning me
 - `new Water()`: a `level` that is not finite; an `area` whose sides are not positive and finite; `depth` that
   is not positive; `mirror.scale` outside 0 (excluded) to 1; `swell` or `foam` below 0; `stirrers` that is no
   whole number of 0 or more; a `reflectivity` outside 0 to 1; a `unitsPerMetre` that is not positive; an
-  `absorption` without three finite rates of 0 or more; `groundHeight`, `sunAt`, `light` or `finish` that is
-  no function, or answers no node; `foam` above 0 without a `groundHeight`;
+  `absorption` without three finite rates of 0 or more; a `ground` that is no number and has no
+  `heightNode()`; a `sunAt`, `light` or `finish` that is no function, or answers no node; `foam` above 0 without a
+  `ground`;
 - `setSun()`: as `GroundShadowMap#setSun()`; `setWind()`: numbers that are not finite, a direction of length 0,
   a strength outside 0 to 1;
 - `setLook()`: as the constructor for the same options; `level`: a number that is not finite;
@@ -238,7 +245,7 @@ Refused, in the words of the library's rules (`AGENTS.md`, "Error and warning me
 
 - **three's `WaterMesh` or `Water2Mesh` as they are.** They lack the depth, and everything that makes this lake
   hangs on it. Their mirror is the same `reflector()`.
-- **The depth out of the depth buffer** instead of `groundHeight`. It needs no ground function, but measures along
+- **The depth out of the depth buffer** instead of a `ground`. It needs no ground function, but measures along
   the eye, so a shore moves its foam as the camera tilts, and it costs a second copy. Left for a page without a
   ground function as an idea, not built.
 - **What is under water named by the page**. What is forgotten vanishes from the lake; under the
@@ -255,7 +262,7 @@ Refused, in the words of the library's rules (`AGENTS.md`, "Error and warning me
 | **B** — the mirror | `mirror`, `unmirrored()`, the sky colour without one, the mirror in a pause, two waters that see each other | the shore stands on its head at the right place in both renderers; the cost of copy and mirror is measured and stands in the guide |
 | **C** — the demo, built | `shieldmaiden-ride` on `Water`, its ships on `height()`; the agent package of §9 | the preview of the demo looks as before, and its frame time is no higher |
 
-Phase A needs nothing of `terrain.md`; the demo hands in the `heightNode()` of its `Terrain`. The defaults of the look are
+Phase A needs nothing of `terrain.md`; the demo hands in its `Terrain`. The defaults of the look are
 calmer than the demo's: it hands in its own `shallow` `'#1fc3b6'`, `deep` `'#1668ad'`, `absorption`
 `[0.5, 0.115, 0.085]` and a `foam` of 1.25, its light through `light` and its haze through `finish`.
 
@@ -271,7 +278,7 @@ what the copy costs on a GPU that draws in tiles, where it ends a pass and begin
   and `forget()` and `dispose()` give the old order back; every refusal of §5; no allocation in a still frame.
 - Browser tests, under WebGPU and WebGL 2: a striped bed shows through and is shifted by a tilted surface; it
   turns from its own colour to `deep` with the depth; foam lies on the shore and nowhere without a
-  `groundHeight`; an object beside the water leaves no ghost once it is `inFront()`; a red post stands on its
+  `ground`; an object beside the water leaves no ghost once it is `inFront()`; a red post stands on its
   head in the mirror, and an unmirrored one does not; the same picture through a plain stage, a stage with
   `createEmissiveBloom()` and a layer of a `StageDirector`, multisampled and not; no copy and no mirror pass
   while nothing is in sight; two waters.

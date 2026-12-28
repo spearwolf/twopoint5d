@@ -45,7 +45,7 @@
 <text x="300" y="78" class="t green b">mirrored, the more</text><text x="300" y="94" class="t green small">the flatter the glance</text>
 <path class="green" d="M676 26 L700 84 L652 84 Z"/><rect class="s-green" x="673" y="84" width="6" height="40" fill="none" stroke-width="2"/>
 <g class="foam" fill="none" stroke-width="2.2" stroke-linecap="round"><path d="M556 146 q5 -6 10 0 q5 -6 10 0 q5 -6 10 0 q5 -6 10 0"/><path d="M516 148 q5 -5 10 0 q5 -5 10 0"/></g>
-<line class="s-red" x1="606" y1="152" x2="606" y2="196" stroke-width="1.4"/><text x="606" y="212" class="t red b" text-anchor="middle">the shore</text><text x="606" y="228" class="t red small" text-anchor="middle">where groundHeight = level</text>
+<line class="s-red" x1="606" y1="152" x2="606" y2="196" stroke-width="1.4"/><text x="606" y="212" class="t red b" text-anchor="middle">the shore</text><text x="606" y="228" class="t red small" text-anchor="middle">where the ground = level</text>
 <line class="s-muted" x1="440" y1="152" x2="440" y2="213" stroke-width="1.4" marker-end="none"/><path class="s-muted" d="M436 160 L440 152 L444 160 M436 205 L440 213 L444 205" fill="none" stroke-width="1.4"/>
 <text x="448" y="180" class="t muted small">the depth</text>
 <text x="20" y="314" class="t muted small">Everything opaque is drawn first and copied; the water reads the copy where the bent ray strikes the bed,</text>

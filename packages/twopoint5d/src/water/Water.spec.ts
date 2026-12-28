@@ -350,13 +350,23 @@ describe('Water', () => {
       ['half a stirrer', {stirrers: 1.5}, 'stirrers must be a whole number of 0 or more, got 1.5'],
       ['a swell below 0', {swell: -1}, 'swell must be a finite number of 0 or more, got -1'],
       ['ripples below 0', {ripples: -1}, 'ripples must be a finite number of 0 or more, got -1'],
-      ['foam without a ground', {foam: 1}, 'foam above 0 needs a groundHeight'],
+      ['foam without a ground', {foam: 1}, 'foam above 0 needs a ground'],
       ['a reflectivity above 1', {reflectivity: 1.5}, 'reflectivity must be a finite number from 0 to 1, got 1.5'],
       ['two rates', {absorption: [1, 2]}, 'absorption must be three finite numbers of 0 or more, [red, green, blue], got [1, 2]'],
       ['a rate below 0', {absorption: [1, 2, -1]}, 'absorption must be three finite numbers of 0 or more'],
       ['a colour that is none', {deep: {}}, 'deep must be a color'],
-      ['a ground that is no function', {groundHeight: 3}, 'groundHeight must be a function, got 3'],
-      ['a ground that answers a number', {groundHeight: () => 3}, 'groundHeight must answer a TSL node, got 3'],
+      ['a ground that is not finite', {ground: Number.NaN}, 'ground must be a finite number, got NaN'],
+      [
+        'a ground without heightNode()',
+        {ground: {height: () => 3}},
+        'ground must be a height or an object with heightNode(xz), such as a Terrain, got ',
+      ],
+      [
+        'a ground of null',
+        {ground: null},
+        'ground must be a height or an object with heightNode(xz), such as a Terrain, got null',
+      ],
+      ['a ground that answers a number', {ground: {heightNode: () => 3}}, 'ground.heightNode must answer a TSL node, got 3'],
       ['a sunAt that answers nothing', {sunAt: () => undefined}, 'sunAt must answer a TSL node, got undefined'],
       ['a light that is no function', {light: 'sun'}, 'light must be a function, got "sun"'],
       ['a finish that answers a colour', {finish: () => 'red'}, 'finish must answer a TSL node, got "red"'],
@@ -395,7 +405,7 @@ describe('Water', () => {
       expect(() => water.setWind(Number.NaN, 0, 0.5)).toThrow('got NaN and 0');
       expect(() => water.setWind(1, 0, 2)).toThrow('Water#setWind(): strength must be a finite number from 0 to 1, got 2');
       expect(() => water.setLook(bad(7))).toThrow('Water#setLook(): the look must be an object, got 7');
-      expect(() => water.setLook({swell: 3, foam: 1})).toThrow('Water#setLook(): foam above 0 needs a groundHeight');
+      expect(() => water.setLook({swell: 3, foam: 1})).toThrow('Water#setLook(): foam above 0 needs a ground');
       expect(() => water.stir(Number.NaN, 0, 1)).toThrow('Water#stir(): x must be a finite number, got NaN');
       expect(() => water.stir(0, 0, -1)).toThrow('Water#stir(): strength must be a finite number of 0 or more, got -1');
       expect(() => water.height(0, bad('1'))).toThrow('Water#height(): z must be a finite number, got "1"');
@@ -433,7 +443,7 @@ describe('Water', () => {
 
   describe('setLook()', () => {
     test('writes what is named and leaves the rest', () => {
-      const water = makeWater({groundHeight: () => float(-3), deep: '#000011'});
+      const water = makeWater({ground: -3, deep: '#000011'});
       const u = waterUniformsOf(water);
       const shallow = (u.shallow.value as Color).getHex();
       water.setLook({deep: new Color(2, 0, 0), absorption: [1, 2, 3], reflectivity: 0.5, foam: 0} satisfies Partial<WaterLook>);
@@ -443,17 +453,26 @@ describe('Water', () => {
       expect((u.shallow.value as Color).getHex()).toBe(shallow);
     });
 
-    test('foam starts at 1 where the ground is known and at 0 elsewhere', () => {
-      expect(waterUniformsOf(makeWater({groundHeight: () => float(-3)})).foam.value).toBe(1);
+    test('foam starts at 1 over a ground with a shore and at 0 elsewhere; a level bed takes one that is asked for', () => {
+      expect(waterUniformsOf(makeWater({ground: {heightNode: () => float(-3)}})).foam.value).toBe(1);
+      expect(waterUniformsOf(makeWater({ground: -3})).foam.value).toBe(0);
+      expect(waterUniformsOf(makeWater({ground: -3, foam: 3})).foam.value).toBe(3);
       expect(waterUniformsOf(makeWater({swell: undefined} as unknown as WaterOptions)).foam.value).toBe(0);
     });
   });
 
   test('hands the page functions nodes, and takes what they answer', () => {
-    const groundHeight = vi.fn((xz) => xz.x.mul(-0.2));
+    const slope = {
+      fall: -0.2,
+      heightNode: vi.fn(function (this: {fall: number}, xz) {
+        return xz.x.mul(this.fall);
+      }),
+    };
     const light = vi.fn((color, sunlit) => color.mul(sunlit));
-    const water = makeWater({groundHeight, light, sunAt: () => float(1), finish: (color) => color});
-    expect(groundHeight).toHaveBeenCalled();
+    const sunAt = vi.fn((position) => position.y);
+    const water = makeWater({ground: slope, light, sunAt, finish: (color) => color});
+    expect(slope.heightNode).toHaveBeenCalled();
+    expect(sunAt).toHaveBeenCalled();
     expect(light).toHaveBeenCalled();
     expect((sheetOf(water).material as MeshBasicMaterial).fog).toBe(false);
     expect((sheetOf(makeWater()).material as MeshBasicMaterial).fog).toBe(true);

@@ -26,7 +26,7 @@ export interface WaterLook {
   /** A factor on the ripples that turn the light; 0 is glass. */
   readonly ripples: number;
   /**
-   * How much foam lies along the shore; 0 is none. Above 0 it needs a `groundHeight`, so a look shared with a water that
+   * How much foam lies along the shore; 0 is none. Above 0 it needs a `ground`, so a look shared with a water that
    * has none is handed to that one with a `foam` of 0: `{...look, foam: 0}`.
    */
   readonly foam: number;
@@ -38,7 +38,7 @@ export interface WaterLook {
   readonly shade: ColorRepresentation;
 }
 
-/** A clear lake under a summer sky; `foam` is 1 where the ground is known. */
+/** A clear lake under a summer sky; `foam` is 1 over a ground that is not level. */
 export const CLEAR_LAKE: Omit<WaterLook, 'foam'> = {
   shallow: '#2fa79a',
   deep: '#125a86',
@@ -64,9 +64,7 @@ export function readLook(look: Partial<WaterLook>, subject: string, knowsGround:
   for (const name of COLORS) if (look[name] !== undefined) read[name] = readColor(look[name], subject, name);
   for (const name of FACTORS) if (look[name] !== undefined) read[name] = assertFiniteAtLeast(look[name], subject, name, 0);
   if (read.foam !== undefined && read.foam > 0 && !knowsGround) {
-    throw new RangeError(
-      `${subject}: foam above 0 needs a groundHeight, which tells the water where its shore is, got ${read.foam}`,
-    );
+    throw new RangeError(`${subject}: foam above 0 needs a ground, which tells the water where its shore is, got ${read.foam}`);
   }
   const {reflectivity, absorption} = look;
   if (reflectivity !== undefined) {

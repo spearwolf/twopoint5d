@@ -84,7 +84,7 @@ export class World implements GroundUnderfoot {
 
     this.#water = new Water({
       level: 0,
-      groundHeight: (xz) => ground.terrain.heightNode(xz),
+      ground: ground.terrain,
       mirror: false,
       sky: name === 'badland' ? '#e0b060' : '#bfe3dc',
       swell: 0.6,

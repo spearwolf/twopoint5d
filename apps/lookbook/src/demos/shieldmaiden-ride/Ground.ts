@@ -37,8 +37,8 @@ import {TREE_VIEW} from './Woods';
 const createWater = (air: Atmosphere): Water => {
   const water = new Water({
     level: WATER_LEVEL,
-    groundHeight: (xz) => air.land.heightNode(xz),
-    sunAt: (xz: N) => air.sunAt(vec3(xz.x, WATER_LEVEL, xz.y)),
+    ground: air.land,
+    sunAt: (position) => air.sunAt(position),
     light: air.light,
     finish: air.haze,
     shallow: '#1fc3b6',

@@ -41,7 +41,7 @@ variants:
     description: "`ground` takes a `Terrain` or an object that answers its height to the code and to the shader."
     demo: tall-grass
   - name: A path, a mown lane, tufts
-    description: "`height`, a function from a place to a node, says how high the grass grows, down to none; a texture the page writes into is a mower."
+    description: "`growth`, a function from a place to a node, says how high the grass grows, down to none; a texture the page writes into is a mower."
     demo: tall-grass
   - name: Withered, ripe, glowing
     description: "`lean`, `bend`, `bladeWidth`, `ears`, `earLength` and a `color` that runs from root to tip make a dead lawn, wheat, reeds or a plain of light of it; `setLook()` and uniforms in `color` turn one into another while the page runs."

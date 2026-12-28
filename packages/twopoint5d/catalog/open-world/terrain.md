@@ -27,7 +27,7 @@ guide:
   - open-world.md#what-a-terrain-does-not-do
 combinesWith:
   - id: water
-    why: "A `Water` takes `heightNode()` of the `Terrain` as its ground, so the shallows, the foam and the depth follow the shore, and `onTile` tells which tiles lie low enough to be flooded."
+    why: "A `Water` takes the `Terrain` as its `ground`, so the shallows, the foam and the depth follow the shore, and `onTile` tells which tiles lie low enough to be flooded."
   - id: object-squares
     why: "Houses, lamps and colliders of `ObjectSquares` stand on the land by the height function the `Terrain` draws, both worked out within one `PlantingBudget`."
   - id: scatter

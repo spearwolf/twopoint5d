@@ -158,14 +158,14 @@ a function or a node. The whole page below has all of them together; start from 
    ```
 
 4. [Water](https://twopoint5d.dev/atlas/open-world/water/) — one level sheet the ground rises through. By its look it is a lake, a sea, a wet or flooded street that mirrors its neon, or a basin of sludge; nothing in the scene needs a `renderOrder`.
-   - Hand it the height of the ground as a node, `groundHeight: (xz) => terrain.heightNode(xz)`. Without a slope — a harbour, a tank — give a `depth` instead; an `area` holds a pond in its place.
+   - Hand it the land as it is, `ground: terrain`, a number for a level bed, or a height of your own in one line, `ground: {heightNode: (xz) => xz.x.mul(-0.2)}`. Between straight walls — a harbour, a tank — give a `depth` instead; an `area` holds a pond in its place.
    - `height(x, z)` stands a boat on the waves, `stir(x, z, strength)` sends rings out around a wader or under a drop of rain, told anew in every frame.
    - The mirror costs what the scene costs: `unmirrored(object)` for what nobody would miss in it, `mirror: false` with a `sky` colour for a puddle or a slow GPU.
    - A sign brighter than white glows in the water too, under `createEmissiveBloom()`.
    - Guide: [water](https://twopoint5d.dev/docs/open-world/#water-water), [its options](https://twopoint5d.dev/docs/open-world/#the-options-of-the-water).
 
 5. [Shadows that follow the slope](https://twopoint5d.dev/atlas/sprites/ground-shadow-map/) — of all that stands on the ground. `new GroundShadowMap({nearHalf, middleHalf, farHalf, endless: true, heightAt})`, `setSun()` towards the sun, `add()` for the fields and `addMesh()` for a pylon, a wreck, a wall.
-   - The ground reads `shadeAtPoint(positionWorld)`, never `shadeAt(positionWorld.xz)`, which finds the shadow beside the foot on a hill; sprites and figures take the feature `groundShade(shadows)`; water and grass read it through `sunAt`.
+   - The ground reads `shadeAtPoint(positionWorld)`, never `shadeAt(positionWorld.xz)`, which finds the shadow beside the foot on a hill; sprites and figures take the feature `groundShade(shadows)`; water and grass read it through `sunAt: (position) => shadows.shadeAtPoint(position).oneMinus()`.
    - The lower the sun, the larger `farHalf`. A roof is a `heightAt` that answers one number; a world at y = 0 leaves it out and reads `shadeAt()`.
    - Guide: [shadows](https://twopoint5d.dev/docs/open-world/#shadows-that-follow-the-slope).
 
@@ -303,16 +303,16 @@ const grass = new GrassField({
   wind,
   tracks,
   bladeHeight: 0.8,
-  height: (xz) => smoothstep(LEVEL + 0.5, LEVEL + 2, terrain.heightNode(xz)), // none on the shore
+  growth: (xz) => smoothstep(LEVEL + 0.5, LEVEL + 2, terrain.heightNode(xz)), // none on the shore
   color: (_xz, up) => mix(color('#5f6b36'), color('#a9a85c'), up),
-  sunAt: (xz) => sunlit(vec3(xz.x, terrain.heightNode(xz), xz.y)),
+  sunAt: sunlit,
 });
 grass.setSun(towardsSun);
 
 const lake = new Water({
   level: LEVEL,
-  groundHeight: (xz) => terrain.heightNode(xz),
-  sunAt: (xz) => sunlit(vec3(xz.x, LEVEL, xz.y)),
+  ground: terrain,
+  sunAt: sunlit,
 });
 lake.setSun(towardsSun);
 lake.unmirrored(grass); // nobody would miss it there

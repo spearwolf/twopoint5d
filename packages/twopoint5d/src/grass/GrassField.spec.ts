@@ -334,7 +334,7 @@ describe('GrassField', () => {
       {ground: {height: () => 0, heightNode: () => float(0), normalNode: 1}},
       'new GrassField(): ground.normalNode must be a function, got 1',
     ],
-    ['a height that answers a number', {height: () => 1}, 'new GrassField(): height must answer a TSL node, got 1'],
+    ['a growth that answers a number', {growth: () => 1}, 'new GrassField(): growth must answer a TSL node, got 1'],
     ['a color that is no function', {color: '#0f0'}, 'new GrassField(): color must be a function, got "#0f0"'],
     ['an earLength of 0', {earLength: 0}, 'new GrassField(): earLength must be a finite number above 0 and of 1 or less, got 0'],
     [

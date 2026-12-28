@@ -14,7 +14,7 @@ export function createGrass(air: Atmosphere, tracks: Tracks): GrassField {
     ground: land,
     wind,
     tracks,
-    height: (xz) => {
+    growth: (xz) => {
       const meadow: N = land.layerNode('meadow', xz);
       const offPath = smoothstep(PATH_EDGE + 0.045, PATH_EDGE - 0.1, meadow.b);
       const ashore = smoothstep(WATER_LEVEL + 0.4, WATER_LEVEL + 3, land.heightNode(xz));
@@ -39,7 +39,7 @@ export function createGrass(air: Atmosphere, tracks: Tracks): GrassField {
     ears: (xz) => float(0.5).sub(land.layerNode('meadow', xz).g).max(0).mul(0.09).add(0.003),
     earLength: 0.6,
     earColor: PALETTE.seed,
-    sunAt: (xz: N) => air.sunAt(vec3(xz.x, land.heightNode(xz), xz.y)),
+    sunAt: (position) => air.sunAt(position),
     light: (tone, sunlit, position) => air.light(tone, float(1).sub(air.riderShadeAt(position)).mul(sunlit)),
     finish: air.haze,
   });

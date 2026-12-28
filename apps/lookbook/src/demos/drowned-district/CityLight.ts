@@ -151,8 +151,7 @@ export class CityLight {
   }
 
   /** For `sunAt` of the water: the sun between the towers by day, the spot of the searchlight at night. */
-  onWater(xz: N, level: N = this.level): N {
-    const at = vec3(xz.x, level, xz.y);
+  onWater(at: N): N {
     const ages: N = this.#sweep.weights(at);
     return mix(this.#sun.litAt(at), this.coneAt(at), ages.x);
   }

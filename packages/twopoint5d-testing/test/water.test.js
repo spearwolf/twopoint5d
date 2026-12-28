@@ -207,7 +207,7 @@ describe('Water', () => {
       const slope = makeBox(0xffffff, [80, 0.1, 40], [0, 0, 0]);
       slope.rotation.z = -Math.atan(0.5);
       const water = makeWater({
-        groundHeight: (xz) => xz.x.mul(-0.5),
+        ground: {heightNode: (xz) => xz.x.mul(-0.5)},
         absorption: [0.6, 0.5, 0.4],
         shallow: '#00ff00',
         deep: '#0000ff',
@@ -230,7 +230,7 @@ describe('Water', () => {
       const camera = look([3, 14, 6], [3, 0, 0]);
       const ground = makeBox(mix(vec3(0, 0, 0), vec3(1, 0, 0), positionWorld.y.step(0)), [40, 0.1, 40], [0, 0, 0]);
       ground.rotation.z = -Math.atan(0.5);
-      const water = makeWater({groundHeight: (xz) => xz.x.mul(-0.5).add(0.05), swell: 0, ripples: 3});
+      const water = makeWater({ground: {heightNode: (xz) => xz.x.mul(-0.5).add(0.05)}, swell: 0, ripples: 3});
       water.update(camera, 2);
       const pixels = await draw(camera);
       expectColor(colorAt(pixels, camera, [-1, 0.5, 0]), RED, 'the shore');
@@ -244,7 +244,7 @@ describe('Water', () => {
     const camera = look([6, 26, 0.01], [6, 0, 0]);
     const ground = makeBox(0x000000, [80, 0.1, 60], [0, 0, 0]);
     ground.rotation.z = -Math.atan(0.25);
-    const known = makeWater({groundHeight: (xz) => xz.x.mul(-0.25), foam: 1, foamColor: '#ffffff', shallow: 0, deep: 0});
+    const known = makeWater({ground: {heightNode: (xz) => xz.x.mul(-0.25)}, foam: 1, foamColor: '#ffffff', shallow: 0, deep: 0});
     known.update(camera, 3);
     const pixels = await draw(camera);
     let [near, far] = [0, 0];
@@ -270,7 +270,7 @@ describe('Water', () => {
   it('keeps the foam of the shore white from high above', async () => {
     const ground = makeBox(0x000000, [80, 0.1, 60], [0, 0, 0]);
     ground.rotation.z = -Math.atan(0.25);
-    const water = makeWater({groundHeight: (xz) => xz.x.mul(-0.25), foam: 1, foamColor: '#ffffff', shallow: 0, deep: 0});
+    const water = makeWater({ground: {heightNode: (xz) => xz.x.mul(-0.25)}, foam: 1, foamColor: '#ffffff', shallow: 0, deep: 0});
     water.update(look([6, 26, 0.01], [6, 0, 0]), 3);
     /** @param {number} height */
     const foamFrom = async (height) => {

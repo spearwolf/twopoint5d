@@ -74,14 +74,14 @@ export class District {
     this.water = new Water({
       ...now.water,
       level: now.level,
-      groundHeight: bedNode,
+      ground: {heightNode: bedNode},
       // the towers stand on their heads in it, and in the first age that is the picture: half the pixels of the screen
       // are the least that keeps the signs sharp
       mirror: {scale: 0.5},
       // the rings of the rain, the wake, and what drifts close by
       stirrers: 34,
       // what lies in the light: the sun between the towers, and at night the spot of the searchlight
-      sunAt: (xz) => this.#light.onWater(xz),
+      sunAt: (position) => this.#light.onWater(position),
     });
     this.#light.shineThrough(this.water);
     this.lift = new Lift(scene, now.water, art.walls, this.sweep, this.#light);

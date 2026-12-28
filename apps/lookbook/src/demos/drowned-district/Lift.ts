@@ -1,5 +1,5 @@
 import {Water, type WaterLook} from '@spearwolf/twopoint5d';
-import {normalWorld, positionWorld, texture, uniform, uv, vec4} from 'three/tsl';
+import {normalWorld, positionWorld, texture, uv, vec4} from 'three/tsl';
 import {Group, Mesh, MeshBasicNodeMaterial, type PerspectiveCamera, type Scene, type Texture, Vector3} from 'three/webgpu';
 import type {CityLight} from './CityLight';
 import {ALWAYS, cell, Kit} from './Kit';
@@ -24,8 +24,6 @@ export class Lift {
   raised = false;
   /** How far it has risen, 0 to 1. */
   progress = 0;
-  /** The level of its water, for the light on it. */
-  readonly #level = uniform(0);
   readonly #trough = new Group();
   readonly #frame: Mesh;
   readonly #shell: Mesh;
@@ -41,7 +39,7 @@ export class Lift {
       depth: DEPTH,
       foam: 0,
       stirrers: 4,
-      sunAt: (xz) => light.onWater(xz, this.#level),
+      sunAt: (position) => light.onWater(position),
       // the boat fills most of it, and it is in sight for the ride alone: a third of the pixels does for its mirror
       mirror: {scale: 0.33},
     });
@@ -109,7 +107,7 @@ export class Lift {
     // down in the street the water of the street stands in it
     this.water.visible = this.carries;
     this.#ground.visible = this.carries;
-    this.water.level = this.#level.value = level + (this.carries ? 0.02 : 0);
+    this.water.level = level + (this.carries ? 0.02 : 0);
   }
 
   /** Before the draw, once the camera stands. */
