@@ -14,6 +14,8 @@ import {ImpostorShadowPass} from '../sprites/impostor/ImpostorShadowPass.js';
 import {definePass, type SpritePass} from '../sprites/passes/definePass.js';
 import type {VO} from '../vertex-objects/types.js';
 import {VOUtils} from '../vertex-objects/VOUtils.js';
+import {windOf} from '../wind/bendByWind.js';
+import {type Wind, WindInternals} from '../wind/Wind.js';
 import {RUNS_WITH_TIME} from './runsWithTime.js';
 import {BLEND_BY_MAX} from './ShadeMap.js';
 
@@ -31,7 +33,7 @@ const SHOWN_FROM = 0.5;
 // of light, which change no coverage and would turn a windDirection write into an every-map redraw
 const LEFT_OUT = ['impostorView', 'fieldNear', 'groundShade', 'lightPatches'] as const;
 // left out of the rest pass as well: the middle and far maps show the trees at rest
-const NEAR_ONLY = 'wave';
+const NEAR_ONLY: readonly string[] = ['wave', 'bendByWind'];
 
 // what a change of a followed uniform draws: nothing by itself, the near map, every map
 const TIME = 0;
@@ -108,6 +110,9 @@ export class FieldMirror {
   readonly #followed: readonly Followed[];
   // the index of waveAmplitude in the followed list, -1 for a kind without wave
   readonly #amplitudeAt: number;
+  // the wind the kind bends by, and its revision at the last sync(): it keeps no uniform in the field
+  readonly #wind: Wind | undefined;
+  #windRevision = -1;
   // the entries of RUNS_WITH_TIME whose attribute the kind holds
   readonly #runs: readonly (readonly [string, (value: number) => boolean])[];
   readonly #species = new Map<string, MirroredSpecies>();
@@ -128,7 +133,7 @@ export class FieldMirror {
     this.#kind = spriteKind;
     const held = new Set(spriteKind.features.map(({name}) => name));
     const leftOut: readonly string[] = LEFT_OUT.filter((name) => held.has(name));
-    const restLeftOut = held.has(NEAR_ONLY) ? [...leftOut, NEAR_ONLY] : leftOut;
+    const restLeftOut = [...leftOut, ...NEAR_ONLY.filter((name) => held.has(name))];
     this.#passes = [groundShadowPass('groundShadowNear', leftOut), groundShadowPass('groundShadowRest', restLeftOut)];
 
     const drawn = features.filter(({name}) => !leftOut.includes(name));
@@ -142,7 +147,8 @@ export class FieldMirror {
       }
     }
     this.#followed = followed;
-    this.#amplitudeAt = held.has(NEAR_ONLY) ? followed.findIndex(({name}) => name === 'waveAmplitude') : -1;
+    this.#amplitudeAt = held.has('wave') ? followed.findIndex(({name}) => name === 'waveAmplitude') : -1;
+    this.#wind = drawn.map(windOf).find((wind) => wind !== undefined);
     const attributes = spriteKind.description.attributes;
     this.#runs = [...RUNS_WITH_TIME].filter(([name]) => Object.hasOwn(attributes, name));
 
@@ -166,6 +172,12 @@ export class FieldMirror {
       group.matrixWorldNeedsUpdate = true;
       this.#worldScale = field.matrixWorld.getMaxScaleOnAxis();
       this.#host.changedEverywhere(false);
+    }
+    const wind = this.#wind;
+    if (wind !== undefined) {
+      const revision = WindInternals.revision(wind);
+      if (revision !== this.#windRevision) this.#host.changedEverywhere(true);
+      this.#windRevision = revision;
     }
     const motion = this.#motion;
     motion.timeAdvanced = false;

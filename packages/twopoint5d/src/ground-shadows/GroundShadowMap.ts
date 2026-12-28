@@ -179,7 +179,7 @@ export class GroundShadowMap {
    * impostors — near ones included —, and keeps them in step through the field's change events: a
    * plant, a free, a move or a hide draws every map that sees the object at once; a written attribute —
    * a dissolve — the near map at once and the middle and far maps at most four times a second. The near
-   * map sways with the field's `wave`; the middle and far maps show the trees at rest. Uniforms set
+   * map sways with the field's `wave` or `bendByWind`; the middle and far maps show the trees at rest. Uniforms set
    * through the field's and a species' `setUniform()` are followed. A field disposed leaves the map.
    * Adding a field added does nothing.
    *
