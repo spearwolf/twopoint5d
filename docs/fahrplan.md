@@ -31,7 +31,7 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
       ([`object-squares.md`](../packages/twopoint5d/docs/proposals/object-squares.md) §7, Phase A)
 - [x] 1b. `Terrain`: Höhen für Shader und CPU, nah und fern (Phase A)
 - [x] 1c. `TerrainMesh`: der sichtbare Boden, auch für Klicks (Phase B, nach 1b)
-- [ ] 1d. Die Demo auf `Terrain` (Phase C, nach 1c)
+- [x] 1d. Die Demo auf `Terrain` (Phase C, nach 1c)
 
 ### 2. Wind: `Wind`
 

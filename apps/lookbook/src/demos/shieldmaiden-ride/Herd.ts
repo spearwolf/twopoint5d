@@ -1,3 +1,4 @@
+import type {Terrain} from '@spearwolf/twopoint5d';
 import type {GLTF} from 'three/addons/loaders/GLTFLoader.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {color} from 'three/tsl';
@@ -6,7 +7,6 @@ import {SeededRandom} from '../utils/seededRandom';
 import {type Atmosphere, WIND} from './atmosphere';
 import {ClipBlend, dress, INK} from './figures';
 import {type Gaits, gaitsAt} from './gait';
-import type {Land} from './Land';
 import {pathDistance, WATER_LEVEL} from './landscape';
 import {type Obstacles, turnBetween} from './Ride';
 import {SpringBones} from './SpringBones';
@@ -57,7 +57,7 @@ export class Herd {
   readonly #group = new Group();
   readonly #horses: Horse[] = [];
   readonly #materials: Material[] = [];
-  readonly #land: Land;
+  readonly #land: Terrain;
   readonly #trail: Trail;
   readonly #gaits: Gaits;
   readonly #obstacles: Obstacles;
@@ -68,7 +68,7 @@ export class Herd {
   constructor(
     unicorn: GLTF,
     gaits: Gaits,
-    {scene, land, air, trail, obstacles}: {scene: Object3D; land: Land; air: Atmosphere; trail: Trail; obstacles: Obstacles},
+    {scene, land, air, trail, obstacles}: {scene: Object3D; land: Terrain; air: Atmosphere; trail: Trail; obstacles: Obstacles},
   ) {
     this.#land = land;
     this.#trail = trail;

@@ -1,5 +1,5 @@
+import type {Terrain} from '@spearwolf/twopoint5d';
 import {MathUtils, type PerspectiveCamera, Vector3} from 'three/webgpu';
-import type {Land} from './Land';
 import {type Ride, turnBetween} from './Ride';
 
 /** metres between the camera and the rider */
@@ -39,7 +39,7 @@ export class RideCamera {
   /** up is positive */
   pitch = -0.1;
   distance = 6;
-  readonly #land: Land;
+  readonly #land: Terrain;
   readonly #look = new Vector3();
   #fov = 50;
   #shoulder = 0;
@@ -48,7 +48,7 @@ export class RideCamera {
   #shotTime = 0;
   #filming = false;
 
-  constructor(land: Land) {
+  constructor(land: Terrain) {
     this.#land = land;
   }
 

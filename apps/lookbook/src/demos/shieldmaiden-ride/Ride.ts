@@ -1,3 +1,4 @@
+import type {Terrain} from '@spearwolf/twopoint5d';
 import type {GLTF} from 'three/addons/loaders/GLTFLoader.js';
 import {type Bone, Group, type Material, MathUtils, type Object3D, Quaternion, Vector3} from 'three/webgpu';
 import type {Atmosphere} from './atmosphere';
@@ -6,7 +7,6 @@ import type {Reins} from './Controls';
 import {ClipBlend, dress} from './figures';
 import {speedOfDraw} from './flight';
 import {type Gaits, type GaitMix, gaitsAt, type Hoof, HOOVES, landingsBetween} from './gait';
-import type {Land} from './Land';
 import {WATER_LEVEL} from './landscape';
 import {type SpringBall, SpringBones, type SpringSettings} from './SpringBones';
 import type {Trail} from './Trail';
@@ -64,7 +64,7 @@ export class Ride {
   mix: GaitMix;
 
   readonly #tilt = new Group();
-  readonly #land: Land;
+  readonly #land: Terrain;
   readonly #trail: Trail;
   readonly #obstacles: Obstacles;
   readonly #gaits: Gaits;
@@ -95,7 +95,7 @@ export class Ride {
 
   constructor(
     {unicorn, maiden, gaits}: {unicorn: GLTF; maiden: GLTF | undefined; gaits: Gaits},
-    {land, air, trail, obstacles}: {land: Land; air: Atmosphere; trail: Trail; obstacles: Obstacles},
+    {land, air, trail, obstacles}: {land: Terrain; air: Atmosphere; trail: Trail; obstacles: Obstacles},
   ) {
     this.#land = land;
     this.#trail = trail;

@@ -125,8 +125,7 @@ export class Water extends Mesh<BufferGeometry, MeshBasicNodeMaterial> {
   /** who wades: x, z and how strongly it stirs the water, 0 to 1 */
   readonly #wader = uniform(new Vector3());
 
-  /** `insideAt` says where the heights of the land are held in its maps, 0 to 1; behind them every lake counts as deep. */
-  constructor(air: Atmosphere, reach: number, insideAt: (xz: N) => N) {
+  constructor(air: Atmosphere, reach: number) {
     super(sheet(reach), new MeshBasicNodeMaterial({fog: false}));
     this.renderOrder = WATER;
     this.frustumCulled = false;
@@ -157,7 +156,7 @@ export class Water extends Mesh<BufferGeometry, MeshBasicNodeMaterial> {
 
     const place: N = (modelWorldMatrix as N).mul(vec4(positionGeometry, 1)).xz;
     const near = smoothstep(150, 40, distance(cameraPosition.xz, place));
-    const open = smoothstep(0, 3, float(WATER_LEVEL).sub(air.landAt(place).x));
+    const open = smoothstep(0, 3, float(WATER_LEVEL).sub(air.land.heightNode(place)));
     // at the shore the swell dies down, and the whole edge creeps up the sand and back
     const swash = air.time
       .mul(0.85)
@@ -172,8 +171,9 @@ export class Water extends Mesh<BufferGeometry, MeshBasicNodeMaterial> {
       const {time} = air;
       const away: N = distance(cameraPosition, at).toVar();
       const view: N = normalize(at.sub(cameraPosition)).toVar();
-      const inside: N = insideAt(xz).toVar();
-      const floor: N = air.landAt(xz).toVar();
+      const inside: N = air.land.heldNode(xz).toVar();
+      const slopes: N = air.land.normalNode(xz);
+      const floor: N = vec3(air.land.heightNode(xz), slopes.x, slopes.z).toVar();
       const depth: N = mix(float(9), at.y.sub(floor.x).max(0), inside).toVar();
       const sun: N = air.sunAt(xz).toVar();
 
@@ -204,7 +204,7 @@ export class Water extends Mesh<BufferGeometry, MeshBasicNodeMaterial> {
       const right: N = vec2((cameraViewMatrix as N)[0].x, (cameraViewMatrix as N)[2].x);
       const tilt: N = vec2(normal.x.mul(right.x).add(normal.z.mul(right.y)), normal.z.mul(right.x).sub(normal.x.mul(right.y)));
       const aside = min(depth, 2.6).mul(1.1);
-      const bent = air.landAt(xz.add(normal.xz.mul(aside))).x;
+      const bent = air.land.heightNode(xz.add(normal.xz.mul(aside)));
       const shift = tilt
         .mul(aside)
         .div(away)

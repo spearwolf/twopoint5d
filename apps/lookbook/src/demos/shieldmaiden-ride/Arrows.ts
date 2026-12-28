@@ -1,3 +1,4 @@
+import type {Terrain} from '@spearwolf/twopoint5d';
 import {attribute, color, float, Fn, smoothstep, uniform, uv, vec3, vec4} from 'three/tsl';
 import {
   AdditiveBlending,
@@ -16,7 +17,6 @@ import {
 } from 'three/webgpu';
 import type {Atmosphere, N} from './atmosphere';
 import {type ArrowStart, arrowAt, landingTime} from './flight';
-import type {Land} from './Land';
 
 /** the arrows on the land at a time; the oldest is picked up for the next shot */
 const QUIVER = 40;
@@ -112,7 +112,7 @@ class Ribbon {
  * come down, in the ground or in a target, and the arc is shown while the bow is drawn.
  */
 export class Arrows extends Group {
-  readonly #land: Land;
+  readonly #land: Terrain;
   readonly #model: Object3D;
   readonly #flying: Flying[] = [];
   readonly #tails: Ribbon[] = [];
@@ -125,7 +125,7 @@ export class Arrows extends Group {
   /** called where an arrow comes down; `disc` is the target it hit and `ring` how near the middle, 1 the very middle */
   onStrike: ((at: Vector3, disc: Disc | undefined, ring: number) => void) | undefined;
 
-  constructor(land: Land, air: Atmosphere, model: Object3D, discs: ReadonlySet<Disc>) {
+  constructor(land: Terrain, air: Atmosphere, model: Object3D, discs: ReadonlySet<Disc>) {
     super();
     this.#land = land;
     this.#model = model;

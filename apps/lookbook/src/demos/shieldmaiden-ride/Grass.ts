@@ -1,3 +1,4 @@
+import type {Terrain} from '@spearwolf/twopoint5d';
 import {
   attribute,
   cameraPosition,
@@ -39,8 +40,7 @@ import {
   Vector3,
 } from 'three/webgpu';
 import {type Atmosphere, type N, PALETTE} from './atmosphere';
-import type {Land} from './Land';
-import {WATER_LEVEL} from './landscape';
+import {PATH_EDGE, WATER_LEVEL} from './landscape';
 import type {Trail} from './Trail';
 import {SeededRandom} from '../utils/seededRandom';
 
@@ -125,7 +125,7 @@ function patchGeometry({patch, blades, segments}: Ring, seed: number): Instanced
  * Patches are laid out anew around the camera in every frame; their blades never leave the GPU.
  */
 export class Grass extends Group {
-  readonly #land: Land;
+  readonly #land: Terrain;
   readonly #patches: {ring: Ring; base: number; geometry: BufferGeometry; pool: Mesh[]}[] = [];
   readonly #materials: MeshBasicNodeMaterial[] = [];
   readonly #frustum = new Frustum();
@@ -136,9 +136,9 @@ export class Grass extends Group {
   /** the blades handed to the GPU for this frame */
   bladeCount = 0;
 
-  constructor(land: Land, atmosphere: Atmosphere, trail: Trail) {
+  constructor(atmosphere: Atmosphere, trail: Trail) {
     super();
-    this.#land = land;
+    this.#land = atmosphere.land;
     RINGS.forEach((ring, i) => {
       const base = i === 0 ? 1 : ring.blades / (DENSITY * ring.patch * ring.patch);
       const material = grassMaterial(atmosphere, trail, ring, base);
@@ -237,10 +237,11 @@ function grassMaterial(air: Atmosphere, trail: Trail, ring: Ring, base: number):
     const offset = place.xy.mul(vec2(mirrorX, mirrorZ));
     const root: N = origin.xz.add(mix(offset, offset.yx, swap)).toVar();
 
-    const land: N = air.landAt(root).toVar();
-    const meadow: N = air.meadowAt(root).toVar();
+    const height: N = air.land.heightNode(root).toVar();
+    const soil: N = air.land.layerNode('soil', root).toVar();
+    const growth: N = air.land.layerNode('growth', root).toVar();
     const tread: N = trail.at(root).toVar();
-    const ground: N = vec3(root.x, land.x, root.y).toVar();
+    const ground: N = vec3(root.x, height, root.y).toVar();
     const away: N = distance(cameraPosition, ground).toVar();
 
     // the thinning: a blade stands while its rank lies within the density of its distance
@@ -250,10 +251,12 @@ function grassMaterial(air: Atmosphere, trail: Trail, ring: Ring, base: number):
     const rim = smoothstep(GRASS_REACH, GRASS_REACH * 0.72, away).mul(smoothstep(0.7, 2.4, away));
 
     // clumps share a height, and one blade in some is the stalk of a seed head
-    const seedy: N = step(look.x, meadow.g.mul(0.045).add(0.003)).toVar();
+    const seedy: N = step(look.x, soil.g.mul(0.045).add(0.003)).toVar();
     const crush: N = clamp(tread.z, 0, 1).toVar();
-    const tall: N = land.w
-      .mul(mix(0.62, 1.08, meadow.a))
+    const tall: N = growth.r
+      .mul(smoothstep(PATH_EDGE + 0.045, PATH_EDGE - 0.1, soil.b))
+      .mul(smoothstep(WATER_LEVEL + 0.4, WATER_LEVEL + 3, height))
+      .mul(mix(0.62, 1.08, growth.g))
       .mul(mix(0.72, 1.18, look.y))
       .mul(mix(1, 1.5, seedy))
       .mul(stands.mul(rim))
@@ -305,12 +308,12 @@ function grassMaterial(air: Atmosphere, trail: Trail, ring: Ring, base: number):
 
     const at: N = vec3(
       root.x.add(lean.x.mul(out)).add(side.x.mul(across).mul(half)),
-      land.x.add(up).sub(0.02),
+      height.add(up).sub(0.02),
       root.y.add(lean.y.mul(out)).add(side.y.mul(across).mul(half)),
     ).toVar();
 
     // --- the colour, worked out per vertex: a blade is too thin to need more ----------------------------
-    const normal: N = air.normalOf(land).toVar();
+    const normal: N = air.land.normalNode(root).toVar();
     const blade = normalize(cross(vec3(side.x, 0, side.y), vec3(lean.x.mul(turn.sin()), turn.cos(), lean.y.mul(turn.sin()))));
     const rounded = normalize(mix(normal, blade.mul(blade.y.sign()), 0.22));
     const sunlit: N = air
@@ -319,7 +322,7 @@ function grassMaterial(air: Atmosphere, trail: Trail, ring: Ring, base: number):
       .toVar();
     const facingSun = smoothstep(0.02, 0.62, dot(rounded, air.sun));
     const lit: N = sunlit.mul(facingSun).toVar();
-    const albedo: N = air.meadowColor(meadow).toVar();
+    const albedo: N = air.meadowColor(soil).toVar();
     // tufts of their own tone every few metres, and every blade a little beside its tuft
     const tuft = air.noiseAt(root.div(38)).level(0).b;
     albedo.mulAssign(mix(0.74, 1.16, tuft).mul(mix(0.84, 1.14, look.z)));

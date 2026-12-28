@@ -79,38 +79,29 @@ export const heightAt = (x: number, z: number, distance = pathDistance(x, z)): n
   return WATER_LEVEL + over * (0.3 + 0.7 * smoothstep(0, over > 0 ? 4 : 5, Math.abs(over)));
 };
 
-/** What the grass and the ground read of a place, beside its height. */
-export interface MeadowPlace {
-  /** how high the grass stands, 0 none to 1 full */
-  grass: number;
-  /** from the lush blue-green of the hollows (0) to the sunny yellow-green of the crests (1) */
-  warmth: number;
-  /** how thick the seed heads stand, 0 to 1 */
-  seeds: number;
-  /** the nearness of the path, see {@link pathAt}; the shore counts as path */
-  path: number;
-}
-
-/** From the cool hollows (0) to the warm crests (1). */
-export const warmthAt = (x: number, z: number): number =>
+/** From the lush blue-green of the hollows (0) to the sunny yellow-green of the crests (1). */
+const warmthAt = (x: number, z: number): number =>
   smoothstep(0.26, 0.74, fbm(x / 120 + 40, z / 120, 3, 55) * 0.62 + fbm(x / 19, z / 19 + 9, 2, 33) * 0.38);
-
-/** What grows at a place `height` high. */
-export const meadowAt = (x: number, z: number, height = heightAt(x, z)): MeadowPlace => {
-  const path = pathAt(x, z);
-  const shore = smoothstep(WATER_LEVEL + 0.4, WATER_LEVEL + 3, height);
-  const tall = 0.58 + 0.42 * smoothstep(0.3, 0.7, fbm(x / 34, z / 34, 3, 91));
-  return {
-    grass: tall * shore * (1 - smoothstep(PATH_EDGE - 0.16, PATH_EDGE + 0.02, path)),
-    warmth: warmthAt(x, z),
-    seeds: smoothstep(0.5, 0.72, fbm(x / 70 - 20, z / 70 + 60, 3, 131)),
-    path: Math.max(path, 1 - shore),
-  };
-};
 
 /** How wooded the country around a place is: 0 open prairie, 1 wood. Most of the land is prairie. */
 export const woodedAt = (x: number, z: number): number => {
   const country = fbm(x / 520 - 9.4, z / 520 + 21.7, 3, 733);
   const open = smoothstep(150, 420, Math.hypot(x - START.x, z - START.z));
   return smoothstep(0.52, 0.7, country) * open;
+};
+
+/** What the shaders read of a place beside its height, two layers of the `Terrain`: up to four shares, each 0 to 1. */
+export const MEADOW = {
+  /** warmth, how thick the seed heads stand, the nearness of the path, see {@link pathAt} */
+  soil: (x: number, z: number, _height: number, out: Float32Array): void => {
+    out[0] = warmthAt(x, z);
+    out[1] = smoothstep(0.5, 0.72, fbm(x / 70 - 20, z / 70 + 60, 3, 131));
+    out[2] = pathAt(x, z);
+  },
+  /** how high the grass stands, its clumps, how wooded the country is */
+  growth: (x: number, z: number, _height: number, out: Float32Array): void => {
+    out[0] = 0.58 + 0.42 * smoothstep(0.3, 0.7, fbm(x / 34, z / 34, 3, 91));
+    out[1] = valueNoise(x / 4, z / 4, 201);
+    out[2] = woodedAt(x, z);
+  },
 };

@@ -52,7 +52,7 @@ import {type Place, TREE_SQUARE, TREES, treesOf, type Tree, TRUNKS} from './plac
 const BAKE = {views: 12, cellSize: 128} as const;
 
 /** the side of the square around the rider trees stand in, in metres; beyond it the far country shows its woods by their colour */
-const TREE_VIEW = 1360;
+export const TREE_VIEW = 1360;
 
 /** the trees drawn as models at a time */
 const NEAR_LIMIT = 60;

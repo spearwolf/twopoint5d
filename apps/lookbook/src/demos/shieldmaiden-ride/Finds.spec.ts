@@ -1,8 +1,9 @@
+import {PlantingBudget} from '@spearwolf/twopoint5d';
 import {Group, Object3D, Vector3} from 'three/webgpu';
 import {describe, expect, it} from 'vitest';
 import {Atmosphere} from './atmosphere';
 import {Finds} from './Finds';
-import {Land} from './Land';
+import {createLand} from './land';
 import {heightAt, WATER_LEVEL} from './landscape';
 import {Obstacles} from './Obstacles';
 
@@ -20,7 +21,7 @@ describe('Finds', () => {
   it('leaves everything standing on the ground wherever she rides', () => {
     const models = new Group();
     for (const name of NAMES) models.add(Object.assign(new Object3D(), {name}));
-    const finds = new Finds(models, new Atmosphere(new Land()), new Obstacles());
+    const finds = new Finds(models, new Atmosphere(createLand(new PlantingBudget())), new Obstacles());
     for (const [x, z] of [
       [3, -14],
       [40, -260],

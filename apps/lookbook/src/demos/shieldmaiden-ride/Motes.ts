@@ -68,7 +68,7 @@ function driftingSeeds(air: Atmosphere): Mesh<InstancedBufferGeometry, MeshBasic
     const home: N = seed.xyz.mul(BOX).add(drift).add(bob);
     const local: N = home.sub(cameraPosition).div(BOX).fract().sub(0.5).mul(BOX).toVar();
     const at: N = cameraPosition.add(local).toVar();
-    const ground = air.landAt(at.xz).x;
+    const ground = air.land.heightNode(at.xz);
     // the box is as high as it is wide, the seeds stay in its lowest metres above the grass
     at.y.assign(ground.add(seed.y.mul(seed.y).mul(6.5)).add(0.5).add(bob.y));
     const away = local.length();

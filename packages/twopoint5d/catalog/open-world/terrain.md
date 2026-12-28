@@ -12,6 +12,7 @@ exports:
   - TerrainMeshOptions
   - TerrainRenderer
 builds: [open-world, demo-effects, website-visual]
+demos: [shieldmaiden-ride]
 guide:
   - open-world.md#a-ground-with-hills-terrain-and-terrainmesh
   - open-world.md#a-land-to-travel-over

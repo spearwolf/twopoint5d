@@ -1,4 +1,4 @@
-import {Map2D, Map2DTileRenderer, PlantingBudget, RectangularVisibilityArea} from '@spearwolf/twopoint5d';
+import {PlantingBudget, type Terrain} from '@spearwolf/twopoint5d';
 import {
   Group,
   type Material,
@@ -23,7 +23,7 @@ import {type ArrowStart, loftOf, speedOfDraw} from './flight';
 import {Grass} from './Grass';
 import {Ground} from './Ground';
 import {Herd} from './Herd';
-import {LAND_TILE, LAND_VIEW, Land} from './Land';
+import {createLand} from './land';
 import {Meadow} from './Meadow';
 import {Motes} from './Motes';
 import {START, WATER_LEVEL} from './landscape';
@@ -44,8 +44,8 @@ export interface PrairieOptions {
   say(line: string): Promise<boolean>;
 }
 
-/** the milliseconds of a frame new land is worked out in, new country and new plants each, while she rides */
-const [LAND_MS, COUNTRY_MS, PLANT_MS] = [2.5, 1.5, 2.5];
+/** the milliseconds of a frame in which new land is worked out and planted, while she rides */
+const GROW_MS = 4;
 
 const heart = new Vector3();
 const start: ArrowStart = {x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0};
@@ -61,7 +61,7 @@ export class Prairie {
   onHit: ((ring: number) => void) | undefined;
 
   readonly #parts: {dispose(): void}[];
-  readonly #land: Land;
+  readonly #land: Terrain;
   readonly #scene: Scene;
   readonly #sky: Sky;
   readonly #ground: Ground;
@@ -75,7 +75,6 @@ export class Prairie {
   readonly #meadow: Meadow;
   readonly #finds: Finds;
   readonly #budget: PlantingBudget;
-  readonly #landMap = new Map2D();
   readonly #autopilot = new Autopilot();
   #resting = false;
   /** how strongly she stirs the water, 0 to 1 */
@@ -100,12 +99,12 @@ export class Prairie {
         release();
         return undefined;
       }
-      const land = keep(new Land());
-      const air = new Atmosphere(land);
+      const budget = new PlantingBudget(GROW_MS);
+      const land = keep(createLand(budget));
+      const air = keep(new Atmosphere(land));
       const shadow = keep(new FigureShadow());
       air.riderShadeAt = shadow.at;
       let here = true;
-      const budget = new PlantingBudget(PLANT_MS);
       const obstacles = new Obstacles();
       const woods = keep(
         await Woods.grow(renderer, scene, air, assets.trees.scene, {budget, obstacles}, async (tree) => {
@@ -142,7 +141,7 @@ export class Prairie {
       budget,
       obstacles,
     }: {
-      land: Land;
+      land: Terrain;
       air: Atmosphere;
       shadow: FigureShadow;
       woods: Woods;
@@ -164,25 +163,13 @@ export class Prairie {
     this.#budget = budget;
     this.#trail = keep(new Trail(air));
     this.#sky = keep(new Sky(air));
-    this.#ground = keep(new Ground(land, air, this.#trail));
-    this.grass = keep(new Grass(land, air, this.#trail));
+    this.#ground = keep(new Ground(air, this.#trail));
+    this.grass = keep(new Grass(air, this.#trail));
     this.#clouds = keep(new Clouds(assets.clouds.atlas, assets.clouds.texture));
     this.#meadow = keep(new Meadow(air, this.#trail, assets.flowers.atlas, assets.flowers.texture, budget));
     this.#motes = keep(new Motes(air));
 
     this.#finds = keep(new Finds(assets.props.scene, air, obstacles));
-
-    // the map that hands the tiles of the land in and takes them back
-    const tiles = new Map2DTileRenderer(land);
-    this.#landMap.tileWidth = this.#landMap.tileHeight = LAND_TILE;
-    this.#landMap.visibilitor = new RectangularVisibilityArea(LAND_VIEW, LAND_VIEW);
-    this.#landMap.addTileRenderer(tiles);
-    parts.push({
-      dispose: () => {
-        tiles.dispose();
-        this.#landMap.dispose();
-      },
-    });
 
     const arrow = assets.maiden.scene.getObjectByName('arrow');
     if (arrow === undefined) throw new Error('maiden.glb has no node named arrow');
@@ -259,10 +246,10 @@ export class Prairie {
     this.camera.update(camera, this.ride, delta, look, resting);
     camera.updateMatrixWorld();
 
-    this.#follow(renderer, LAND_MS, COUNTRY_MS);
+    this.#grow(renderer, delta);
     this.#finds.follow(position, time);
+    this.#ground.update(camera);
     this.#wade(camera, delta);
-    this.#budget.update(delta);
     this.#herd.update(delta, time, position, this.ride.yaw, camera.position);
     const drawn = this.ride.drawn;
     if (drawn > 0 && !resting) {
@@ -293,25 +280,22 @@ export class Prairie {
     this.#ground.flood(camera, position, this.#stir);
   }
 
-  /** Has every map lay out its squares around the rider, and works out what of the land and the far country is new. */
-  #follow(renderer: WebGPURenderer, landMs: number, countryMs: number): void {
+  /** Has the land and what grows on it follow the rider, and works out what is new, no longer than the budget allows. */
+  #grow(renderer: WebGPURenderer, delta: number): void {
     const {position} = this.ride;
-    this.#landMap.centerX = position.x;
-    this.#landMap.centerY = position.z;
-    this.#landMap.update();
-    this.#land.work(renderer, position.x, position.z, landMs);
-    this.#ground.update(position, countryMs);
+    this.#land.follow(position.x, position.z);
     this.#woods.follow(position);
     this.#meadow.follow(position);
+    this.#budget.update(delta);
+    this.#land.update(renderer);
   }
 
-  /** One step of the first planting, a tenth of a second long; answers whether everything stands. */
+  /** One step of the first planting; answers whether everything stands. */
   #growAll(renderer: WebGPURenderer): boolean {
-    this.#follow(renderer, 50, 30);
-    this.#budget.ms = 40;
-    this.#budget.update(0);
-    this.#budget.ms = PLANT_MS;
-    return this.#land.settled && this.#ground.settled && this.#budget.settled;
+    this.#budget.ms = 80;
+    this.#grow(renderer, 0);
+    this.#budget.ms = GROW_MS;
+    return this.#land.settled && this.#budget.settled;
   }
 
   dispose(): void {

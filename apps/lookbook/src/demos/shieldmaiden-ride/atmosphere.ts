@@ -12,14 +12,14 @@ import {
   normalize,
   pow,
   smoothstep,
-  sqrt,
   texture,
   uniform,
   vec2,
   vec3,
 } from 'three/tsl';
-import {Color, type Texture, Vector2, Vector3} from 'three/webgpu';
-import {LAND_WINDOW, type Land} from './Land';
+import type {Terrain} from '@spearwolf/twopoint5d';
+import {Color, Vector2, Vector3} from 'three/webgpu';
+import {tilingNoise, tilingRipples} from './brushes';
 
 /** TSL chains lose their type at every swizzle; the shaders of this demo name their nodes plainly */
 export type N = any;
@@ -56,39 +56,26 @@ export class Atmosphere {
   readonly wind = uniform(0.5);
   readonly sun = uniform(SUN.clone());
   readonly windDirection = uniform(WIND.clone());
-  readonly #land: Land;
+  /** the ground: its height, its normal and what grows on it, at every place */
+  readonly land: Terrain;
+  readonly #noise = tilingNoise();
+  readonly #ripples = tilingRipples();
   /** the shadow of the trees at a place on the ground, 0 to 1; the forest sets it before a material is built */
   treeShadeAt: (xz: N) => N = () => float(0);
   /** the shadow of the rider at a point of the world, 0 to 1; set before a material is built */
   riderShadeAt: (position: N) => N = () => float(0);
 
-  constructor(land: Land) {
-    this.#land = land;
-  }
-
-  /** the texture of heights at a place: height, normal x, normal z, height of the grass */
-  landAt(xz: N): N {
-    return texture(this.#land.heights, landUv(xz)).level(float(0));
-  }
-
-  /** the texture of the meadow at a place: warmth, seeds, path, clumps */
-  meadowAt(xz: N): N {
-    return texture(this.#land.meadow, landUv(xz)).level(float(0));
+  constructor(land: Terrain) {
+    this.land = land;
   }
 
   noiseAt(uv: N): N {
-    return texture(this.#land.noise as Texture, uv);
+    return texture(this.#noise, uv);
   }
 
   /** the ripples of water: slope along x and z, 0.5 none; a net of threads; height. A tile holds nine meshes of the net */
   ripplesAt(uv: N): N {
-    return texture(this.#land.ripples as Texture, uv);
-  }
-
-  /** The normal of the ground out of {@link landAt}. */
-  normalOf(land: N): N {
-    const n = land.yz;
-    return vec3(n.x, sqrt(max(float(1).sub(dot(n, n)), 0.01)), n.y);
+    return texture(this.#ripples, uv);
   }
 
   /**
@@ -117,10 +104,10 @@ export class Atmosphere {
     return float(1).sub(max(this.cloudShadeAt(xz).mul(0.8), this.treeShadeAt(xz)));
   }
 
-  /** The colour of the meadow before any light, out of {@link meadowAt}. */
-  meadowColor(meadow: N): N {
-    const cool = mix(color(PALETTE.coolGrass), color(PALETTE.lushGrass), smoothstep(0, 0.5, meadow.r));
-    return mix(cool, color(PALETTE.warmGrass), smoothstep(0.45, 1, meadow.r));
+  /** The colour of the meadow before any light, out of the layer `soil`. */
+  meadowColor(soil: N): N {
+    const cool = mix(color(PALETTE.coolGrass), color(PALETTE.lushGrass), smoothstep(0, 0.5, soil.r));
+    return mix(cool, color(PALETTE.warmGrass), smoothstep(0.45, 1, soil.r));
   }
 
   /**
@@ -139,10 +126,12 @@ export class Atmosphere {
     const towards = pow(max(dot(normalize(position.sub(cameraPosition)), this.sun), 0), 6);
     return mix(shade, mix(color(PALETTE.haze), color(PALETTE.sunGlow), towards.mul(0.55)), amount);
   };
-}
 
-// the maps are read round and round: a place lies in them at its coordinates modulo the window
-const landUv = (xz: N): N => xz.div(LAND_WINDOW);
+  dispose(): void {
+    this.#noise.dispose();
+    this.#ripples.dispose();
+  }
+}
 
 /** a colour of the palette in linear space, for what is worked out off the GPU */
 export const linear = (hex: string): Color => new Color(hex);
