@@ -1,6 +1,6 @@
 ---
 id: object-squares
-title: Things in an endless world — set down around the player, taken away behind
+title: Things in an endless world — houses, city blocks, wrecks and colliders, set down around the player, taken away behind
 topic: open-world
 since: unreleased
 exports: [ObjectSquares, ObjectSquare, ObjectSquaresOptions]
@@ -14,8 +14,8 @@ guide:
   - open-world.md#triggers-spawn-points-and-sounds
   - open-world.md#poles-whose-wires-run-from-square-to-square
   - open-world.md#a-model-that-is-loaded-on-demand
-  - open-world.md#the-options-of-the-object-squares
-  - open-world.md#what-the-object-squares-refuse-and-when-something-throws
+  - open-world.md#the-options-of-object-squares
+  - open-world.md#what-object-squares-refuse-and-when-something-throws
   - open-world.md#what-object-squares-cost-and-who-disposes-what
 combinesWith:
   - id: terrain

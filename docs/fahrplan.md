@@ -98,7 +98,8 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 
 - [ ] `shieldmaiden-ride` sieht aus wie heute und ist nicht langsamer; von Hand gebaut sind nur noch Figuren, Himmel,
       Berge und der Inhalt der Welt
-- [ ] Das Skill-Rezept »An open world with hills« führt von der Höhenfunktion bis zu Wasser, Schatten, Spuren und Gras
+- [x] Das Skill-Rezept »An open world with hills« führt von der Höhenfunktion bis zu Wasser, Schatten, Spuren und Gras:
+      »Open world« in `recipes.md`, mit einer ganzen Seite, die auch im Guide steht
 - [ ] **M** Release
 
 ## Funde
@@ -128,7 +129,7 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
       einer `InstancedBufferGeometry` liest three die Anzahl aus `instanceCount`, also zeichnet jeder Patch alle seine
       Halme, und `density` lässt keinen weg. Erledigt sich mit 7c.
 - [ ] **M** Was ein `GrassField` auf einem Handy kostet, ist ungemessen; Guide und Katalog sagen das. Nach der Messung
-      gehören die Zahlen in die Tabelle unter »How much grass a machine can take« in
+      gehören die Zahlen in die Tabelle unter »What a grass field costs, and who disposes what« in
       `packages/twopoint5d/docs/open-world.md`.
 - [x] `heightAt` eines `Terrain` erfährt nicht, wie weit die Samples der Ebene auseinanderliegen, für die es gefragt wird.
       Steile Terrassen, deren Stufen feiner sind als eine grobe Zelle, werden fern zu einem Zickzack, und die Seite kann nur

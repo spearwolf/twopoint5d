@@ -21,8 +21,10 @@ guide:
   - open-world.md#terraces-blocks-and-ledges
   - open-world.md#steps-and-terraces-far-off
   - open-world.md#what-stands-on-it-drives-over-it-and-clicks-on-it
-  - open-world.md#the-options-of-a-terrain-and-what-is-refused
-  - open-world.md#what-a-terrain-costs-and-who-releases-what
+  - open-world.md#the-options-of-a-terrain
+  - open-world.md#what-a-terrain-refuses
+  - open-world.md#what-a-terrain-costs-and-who-disposes-what
+  - open-world.md#what-a-terrain-does-not-do
 combinesWith:
   - id: water
     why: "A `Water` takes `heightNode()` of the `Terrain` as its ground, so the shallows, the foam and the depth follow the shore, and `onTile` tells which tiles lie low enough to be flooded."

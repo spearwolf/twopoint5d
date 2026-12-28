@@ -17,9 +17,9 @@ guide:
   - open-world.md#withered-ripe-glowing-grass-for-other-worlds
   - open-world.md#a-roof-garden-and-a-plain-that-glows
   - open-world.md#light-dusk-and-haze
-  - open-world.md#how-much-grass-a-machine-can-take
   - open-world.md#the-options-of-a-grass-field
   - open-world.md#what-a-grass-field-refuses
+  - open-world.md#what-a-grass-field-costs-and-who-disposes-what
   - open-world.md#what-a-grass-field-does-not-do
 combinesWith:
   - id: gusts

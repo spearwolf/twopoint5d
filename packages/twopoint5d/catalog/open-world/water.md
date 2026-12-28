@@ -1,6 +1,6 @@
 ---
 id: water
-title: Water — a lake, a sea, a harbour, a flooded street
+title: Water — a lake, a sea, a harbour, a wet or a flooded street
 topic: open-world
 since: unreleased
 exports:
@@ -16,10 +16,12 @@ guide:
   - open-world.md#a-flooded-street-that-mirrors-its-neon
   - open-world.md#sludge-in-a-ruined-basin
   - open-world.md#a-harbour-and-a-tarn-above-a-sea
+  - open-world.md#shadows-sun-and-wind-on-the-water
   - open-world.md#what-stands-before-the-water-and-what-the-mirror-leaves-out
   - open-world.md#water-that-is-out-of-sight
   - open-world.md#the-options-of-the-water
-  - open-world.md#what-the-water-costs
+  - open-world.md#what-the-water-refuses
+  - open-world.md#what-the-water-costs-and-who-disposes-what
   - open-world.md#what-the-water-does-not-do
 combinesWith:
   - id: terrain
@@ -46,8 +48,8 @@ variants:
   - name: A water that changes
     description: "`setLook()` and `level` while it lies in the scene: a storm, a spill, a cellar that fills."
     demo: drowned-district
-  - name: Something floats, something wades
-    description: "`height()` answers the wave under a boat, `stir()` sends rings and foam out around a wader."
+  - name: Something floats, something wades, rain falls
+    description: "`height()` answers the wave under a boat, `stir()` sends rings and foam out around a wader and a ring from every drop."
     demo: drowned-district
 handRolled:
   - pattern: '\breflector\s*\('
@@ -68,6 +70,7 @@ sludge.
 ## Good for
 
 - A lake in the hills, a sea to the horizon, a pond in a garden, several at different levels in one scene.
+- A wet street in the rain: puddles that mirror the neon, a ring where each drop falls.
 - A street under water at night that stands every neon sign on its head.
 - A cellar, a subway or a ruined basin that fills while one plays, with whatever has leaked into it.
 - A boat that rides the waves one sees, and a figure that wades and leaves rings.

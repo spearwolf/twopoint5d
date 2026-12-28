@@ -1,10 +1,10 @@
 ---
 id: gusts
-title: Gusts that run over the land — one wind for grass, trees, washing and your own code
+title: Gusts that run over the land — one wind for grass, trees, washing, banners and your own code
 topic: open-world
 since: unreleased
 exports: [Wind, WindSettings, bendByWind, BendByWindOptions]
-builds: [open-world, strategy-2-5d, website-visual]
+builds: [open-world, character-in-a-level, strategy-2-5d, website-visual]
 demos: [rooftop-duel]
 guide:
   - open-world.md#gusts-that-run-over-the-land-wind
@@ -14,8 +14,10 @@ guide:
   - open-world.md#strength-speed-and-size-for-your-scene
   - open-world.md#trees-masts-and-what-stands-near-them
   - open-world.md#what-stays-and-what-gives-way
+  - open-world.md#the-options-of-a-wind
   - open-world.md#what-a-wind-refuses
-  - open-world.md#what-a-wind-costs-and-what-it-does-not-do
+  - open-world.md#what-a-wind-costs-and-who-disposes-what
+  - open-world.md#what-a-wind-does-not-do
 combinesWith:
   - id: water
     why: "`setWind(wind.x, wind.z, wind.strength)` hands one `Wind` to the lake: the waves run the way the grass on its shore bends, and rise with the same storm."
@@ -71,8 +73,8 @@ at the same place. `bendByWind()` is the feature that bends sprites, impostors a
 
 - A field a gust is seen crossing, and everything on it bending as it passes: grass, dead trees, solar
   masts, the ground between them.
-- Streets and roofs: banners, laundry and signs that swing, a cable between two towers, a flag that
-  flutters harder in a gust.
+- Streets and roofs, a fight on one of them: banners, laundry and signs that swing, a cable between two towers, a
+  flag that flutters harder in a gust, a gust that carries a jump. In a side view the wind runs along x.
 - What the CPU moves in the same weather: dust over a road, smoke, a cape, a glider, a car shoved on a bridge.
 - Mist, rain and clouds that travel with the gusts at their speed.
 - A storm that comes up: the strength follows a slider or the story, and nothing jumps.
