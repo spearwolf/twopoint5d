@@ -6,6 +6,7 @@ since: unreleased
 exports: [ObjectSquares, ObjectSquare, ObjectSquaresOptions]
 assets: [gltf-model]
 builds: [open-world]
+demos: [dead-mile]
 guide:
   - open-world.md#things-in-an-endless-world-objectsquares
   - open-world.md#a-road-of-wrecks-without-an-end
@@ -32,12 +33,16 @@ combinesWith:
 variants:
   - name: The same world on every visit
     description: "`random()` of the square in the place of `Math.random()`; the option `seed` picks the world."
+    demo: dead-mile
   - name: From square to square
     description: "`randomOf(col, row)` answers the numbers of the square next door, made or not: wires between poles, a fence, a river that crosses the border."
+    demo: dead-mile
   - name: Colliders, triggers and sounds
     description: "`onFree()` takes the way back of whatever is no object in the scene: an entry in an index, a sound that plays, a gang that was spawned."
+    demo: dead-mile
   - name: One geometry per square
     description: "A square builds a city block of its own and hands `geometry.dispose()` to `onFree()`."
+    demo: dead-mile
   - name: A model that loads late
     description: "`onFree()` on a square that is gone already runs its function at once, so a model that arrives too late is disposed without a check."
   - name: From the camera outwards

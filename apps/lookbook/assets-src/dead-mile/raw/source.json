@@ -1,0 +1,321 @@
+{
+  "about": "Curated results of Higgsfield for the demo dead-mile. Made once; `pnpm lookbook:assets` reads these files and never calls a model.",
+  "generated": "2026-12-28",
+  "tool": "higgsfield CLI 1.2.5: higgsfield generate create <model> --prompt … --image <reference> …",
+  "stored": {
+    "pictures": "WebP, quality 86 to 93, the concepts 1400 pixels wide, device.webp at half its size",
+    "models": "welded, turned, scaled to metres, thinned out and reduced to their colour by blender_reduce.py; the files of the jobs have 1.5 million triangles and 65 MB each"
+  },
+  "files": [
+    {
+      "file": "key-art.webp",
+      "model": "gpt_image_2_6",
+      "job": "bd169e40-d9c8-434a-a8d8-d8883699e430",
+      "date": "2026-12-28",
+      "settings": {
+        "aspect_ratio": "16:9",
+        "resolution": "2k",
+        "quality": "high"
+      },
+      "prompt": "Key art for a post-apocalyptic road-movie video game, graphic novel style: hard black ink shapes, crisp brush-ink outlines, flat cel shading in two tones with rough dry-brush edges, limited palette of burnt orange, rust, bone white and near-black, and ONE toxic signature colour: acid chartreuse green (#c6ff1a). Low three-quarter chase view from behind and slightly left, about 2.5 metres above the cracked asphalt of a dead straight desert highway that runs to the horizon. In the foreground a battered armoured muscle car of original design seen from behind: wide low fastback, matte rust-brown and bone panels, welded steel plates over the rear window, exposed supercharger on the hood, fat rear tyres, roof rack with spare wheel and jerry cans, one hand-painted acid-green stripe over its whole length, red tail lights, dust plumes behind the wheels. Along the road: a pile-up of rusted wrecks, a road block of two graffiti-sprayed buses, a derelict petrol station with a big flickering acid-green sign reading \"GASP\", a tall rusted water tower, a half-torn billboard reading \"TOMORROW LAND ESTATES\", a line of leaning wooden telephone poles with sagging wires running to the vanishing point. A few gaunt ragged silhouettes of the wandering dead stand between the wrecks, backlit. A gigantic low burning sun half sunk behind flat-topped mesas, burnt-orange sky with hard-edged banded clouds in ink, very long black shadows reaching towards the viewer over ochre dirt. Dramatic rim light on every edge. Sharp, high contrast, strong silhouettes, cinematic composition, no blur, no gore, no real brands, no UI."
+    },
+    {
+      "file": "concept-car-front.webp",
+      "model": "gpt_image_2_6",
+      "job": "aa400b92-9869-4549-8e23-12db7840c9ab",
+      "date": "2026-12-28",
+      "references": ["key-art.webp"],
+      "settings": {
+        "aspect_ratio": "4:3",
+        "resolution": "2k",
+        "quality": "high"
+      },
+      "prompt": "Design sheet picture for 3D modelling: the battered armoured muscle car of the reference picture, alone, ONE view: three-quarter front view from slightly above, whole car in frame with margin, on a plain flat light grey background, no ground shadow, no dust, no text. Same car as in the reference: wide low fastback, matte rust-brown and bone panels, welded steel plates over windows, exposed supercharger on the hood, fat rear tyres, roof rack with one spare wheel and jerry cans, side exhaust pipes, riveted fender flares, front ram bumper with steel spikes bars, round headlights behind wire mesh, one hand-painted acid-green stripe over hood, roof and tail. Neutral even studio light, no strong cast shadows, no orange light. Graphic novel art style exactly like the reference picture: hard black ink shapes, crisp brush-ink outlines, flat two-tone cel shading with dry-brush edges, limited palette of rust brown, burnt orange, bone white and near-black, acid chartreuse green (#c6ff1a) as the only signature colour. No real brands."
+    },
+    {
+      "file": "concept-car-side.webp",
+      "model": "gpt_image_2_6",
+      "job": "7444ba71-a154-4606-b7c0-717948caeea2",
+      "date": "2026-12-28",
+      "references": ["concept-car-front.webp"],
+      "settings": {
+        "aspect_ratio": "4:3",
+        "resolution": "2k",
+        "quality": "high"
+      },
+      "prompt": "The same car as in the reference picture, identical design, panels, colours and equipment, drawn for 3D modelling on a plain flat light grey background, whole car in frame with margin, no ground, no shadow, no text, neutral even light, graphic novel ink and cel style as in the reference. View: exact side view from its left side, orthographic, wheels fully visible."
+    },
+    {
+      "file": "concept-car-rear.webp",
+      "model": "gpt_image_2_6",
+      "job": "59d1aa3c-e2b2-4de6-8085-5aa89a0cb22d",
+      "date": "2026-12-28",
+      "references": ["concept-car-front.webp", "key-art.webp"],
+      "settings": {
+        "aspect_ratio": "4:3",
+        "resolution": "2k",
+        "quality": "high"
+      },
+      "prompt": "The same car as in the reference picture, identical design, panels, colours and equipment, drawn for 3D modelling on a plain flat light grey background, whole car in frame with margin, no ground, no shadow, no text, neutral even light, graphic novel ink and cel style as in the reference. View: three-quarter REAR view from slightly above, opposite corner: fastback with riveted steel plates over the rear window, acid-green stripe running down over the tail, red rectangular tail lights, steel bumper, two exhaust pipes, two tow shackles, wide rear tyres."
+    },
+    {
+      "file": "concept-sedan.webp",
+      "model": "gpt_image_2_6",
+      "job": "be65abb1-cfee-4ad9-970d-3e4291b78323",
+      "date": "2026-12-28",
+      "references": ["key-art.webp"],
+      "settings": {
+        "aspect_ratio": "4:3",
+        "resolution": "2k",
+        "quality": "high"
+      },
+      "prompt": "Design picture for 3D modelling: a burnt-out rusted wreck of a 1960s-like four-door sedan of invented design, stripped, no glass, flat tyres on bare rims, sagging, crumpled hood half open, one door missing, holes in the sheet metal, bone-white paint remains flaking. ONE view: three-quarter front view from slightly above, whole object in frame with margin, on a plain flat light grey background, no ground, no shadow, no text. Neutral even light. Graphic novel art style exactly like the reference picture: hard black ink shapes, crisp brush-ink outlines, flat two-tone cel shading with dry-brush edges, limited palette of rust brown, burnt orange, bone white and near-black, acid chartreuse green (#c6ff1a) as the only signature colour. No real brands, no green."
+    },
+    {
+      "file": "concept-pickup.webp",
+      "model": "gpt_image_2_6",
+      "job": "a146d6ed-4b4f-4b25-8a0b-c9ed20e748b3",
+      "date": "2026-12-28",
+      "references": ["key-art.webp"],
+      "settings": {
+        "aspect_ratio": "4:3",
+        "resolution": "2k",
+        "quality": "high"
+      },
+      "prompt": "Design picture for 3D modelling: a rusted wreck of an old boxy pick-up truck of invented design, no glass, no front wheels so its nose lies on the ground, bed full of scrap and oil drums, crushed cab roof, flaking bone-white and rust paint, a crude acid-green X sprayed on the door. ONE view: three-quarter front view from slightly above, whole object in frame with margin, on a plain flat light grey background, no ground, no shadow, no text. Neutral even light. Graphic novel art style exactly like the reference picture: hard black ink shapes, crisp brush-ink outlines, flat two-tone cel shading with dry-brush edges, limited palette of rust brown, burnt orange, bone white and near-black, acid chartreuse green (#c6ff1a) as the only signature colour. No real brands."
+    },
+    {
+      "file": "(not kept: the bus with another picture sprayed on it, which concept-bus.webp was edited from)",
+      "model": "gpt_image_2_6",
+      "job": "ab6af8b4-b97b-4556-af38-c0d3a90ce8e2",
+      "date": "2026-12-28",
+      "references": ["key-art.webp"],
+      "settings": {
+        "aspect_ratio": "4:3",
+        "resolution": "2k",
+        "quality": "high"
+      },
+      "prompt": "Design picture for 3D modelling: a derelict old city bus of invented design with rounded roof corners, turned into a road block: rusted bone and rust-brown body, windows boarded with sheet steel and planks, barbed wire on the roof, flat tyres, spiked beams along the lower side, a crude acid-green skull and tally marks sprayed on its long side. ONE view: three-quarter front view from slightly above showing the full long side, whole object in frame with margin, on a plain flat light grey background, no ground, no shadow, no text. Neutral even light. Graphic novel art style exactly like the reference picture: hard black ink shapes, crisp brush-ink outlines, flat two-tone cel shading with dry-brush edges, limited palette of rust brown, burnt orange, bone white and near-black, acid chartreuse green (#c6ff1a) as the only signature colour. No real brands."
+    },
+    {
+      "file": "concept-bus.webp",
+      "model": "gpt_image_2_6",
+      "job": "9e0d86ed-244c-410e-8c21-0332d5553c6b",
+      "date": "2026-12-28",
+      "references": ["the first picture of the bus, below"],
+      "settings": {
+        "aspect_ratio": "4:3",
+        "resolution": "2k",
+        "quality": "high"
+      },
+      "prompt": "Edit the picture: replace the acid-green skull on the side of the bus by the hand-sprayed words \"TURN BACK\" in large rough dripping acid-green capitals, keep the tally marks, remove nothing else, keep everything else identical."
+    },
+    {
+      "file": "concept-dead.webp",
+      "model": "gpt_image_2_6",
+      "job": "216f5c4e-f9d6-414a-a848-1d564aee17fa",
+      "date": "2026-12-28",
+      "references": ["key-art.webp"],
+      "settings": {
+        "aspect_ratio": "3:4",
+        "resolution": "2k",
+        "quality": "high"
+      },
+      "prompt": "Character design picture for 3D modelling: a gaunt wandering dead man, full body, front view, standing upright in an A-pose with arms spread 40 degrees away from the body and legs apart, empty hands, tall and thin with long arms, ragged dust-coloured work coat torn into strips above the knees, torn trousers, bare feet wrapped in rags, sunken face with hollow black eyes, matted short hair, ash-grey skin. Eerie, dignified, no blood, no wounds, no gore. On a plain flat light grey background, no ground, no shadow, no text. Neutral even light. Graphic novel art style exactly like the reference picture: hard black ink shapes, crisp brush-ink outlines, flat two-tone cel shading with dry-brush edges, limited palette of rust brown, burnt orange, bone white and near-black, acid chartreuse green (#c6ff1a) as the only signature colour. No green."
+    },
+    {
+      "file": "walls.webp",
+      "model": "gpt_image_2_6",
+      "job": "7dc8c5db-cf9f-486e-8039-01aef4bd305e",
+      "date": "2026-12-28",
+      "references": ["key-art.webp"],
+      "settings": {
+        "aspect_ratio": "1:1",
+        "resolution": "2k",
+        "quality": "high"
+      },
+      "prompt": "Texture sheet for a video game: a perfectly regular 3 by 3 grid of nine square material swatches filling the whole square picture edge to edge, no gaps, no borders, no labels, every swatch seen flat from the front and evenly lit. Row 1: rusted corrugated sheet metal with vertical ribs; bone-white plaster wall flaking off over brick; weathered grey-brown vertical wooden planks. Row 2: bare stained concrete with cracks; riveted rusty steel plates; rust-brown painted steel with bone paint remains. Row 3: black broken window panes in a rusty steel frame of 3 by 3 panes; closed roller shutter of rusted horizontal slats; dark tar roofing with patches. Graphic novel art exactly in the style of the reference picture: hard black ink shapes, crisp brush-ink lines, flat two-tone cel shading with dry-brush edges, limited palette of rust brown, burnt orange, bone white and near-black. No green, no text."
+    },
+    {
+      "file": "posters.webp",
+      "model": "gpt_image_2_6",
+      "job": "79408021-17bc-47f9-816c-dae68fe1111a",
+      "date": "2026-12-28",
+      "references": ["key-art.webp"],
+      "settings": {
+        "aspect_ratio": "4:3",
+        "resolution": "4k",
+        "quality": "high"
+      },
+      "prompt": "Sheet of six old roadside billboard posters for a video game, arranged in a perfectly regular grid of 2 columns and 3 rows filling the whole picture edge to edge, each poster exactly the same size, flat front view, thin plain black gaps between them. Faded 1960s advertising art, sun-bleached, stained, partly torn so that bare rusty steel shows in the holes. All brands invented. Poster 1: a smiling faceless suit in front of a suburban home, text \"TOMORROW LAND ESTATES\". Poster 2: a giant soda bottle, text \"FIZZ-O KEEPS YOU GOING\". Poster 3: a gas mask on a pin-up style silhouette, text \"BREATHE EASY WITH AIRCO-RITE\". Poster 4: a huge hamburger with a bite taken, text \"BIG LOU'S - NEXT EXIT 12 MILES\". Poster 5: a rocket over a desert, text \"SEE THE LAUNCH! BRING THE KIDS\". Poster 6: a bank vault, text \"YOUR FUTURE IS SAFE WITH US\", crossed out by acid-green spray paint reading \"LIARS\". Graphic novel art exactly in the style of the reference picture: hard black ink shapes, crisp brush-ink lines, flat two-tone cel shading with dry-brush edges, limited palette of rust brown, burnt orange, bone white and near-black. Acid chartreuse green only for the spray paint."
+    },
+    {
+      "file": "signs.webp",
+      "model": "gpt_image_2_6",
+      "job": "9bee99fd-196e-47ec-997d-7020f5e703a6",
+      "date": "2026-12-28",
+      "references": ["key-art.webp"],
+      "settings": {
+        "aspect_ratio": "1:1",
+        "resolution": "2k",
+        "quality": "high"
+      },
+      "prompt": "Sheet of four signs for a video game on a plain pure black background, flat front view, strict 2 by 2 grid, each sign centred in its quarter with margin, no perspective. Top left: a wide black steel petrol station sign with the word \"GASP\" in dripping hand-painted glowing acid-green letters. Top right: a tall 1960s motel sign, bone white and rust, arrow shaped, with glowing acid-green neon tubes reading \"MOTEL\" and a small line \"SLEEP WITH ONE EYE OPEN\". Bottom left: a small neon sign, glowing acid-green tubes, reading \"NO VACANCY\". Bottom right: a dented bone-white rusty highway shield road sign with the number \"66\" replaced by a skull-free plain text \"0\" and below it a plate \"NEXT GAS 0 MILES\". Graphic novel art exactly in the style of the reference picture: hard black ink shapes, crisp brush-ink lines, flat two-tone cel shading with dry-brush edges, limited palette of rust brown, burnt orange, bone white and near-black."
+    },
+    {
+      "file": "dirt.webp",
+      "model": "gpt_image_2_6",
+      "job": "ee594400-38df-4c97-ba10-e9ec5a745c19",
+      "date": "2026-12-28",
+      "references": ["key-art.webp"],
+      "settings": {
+        "aspect_ratio": "1:1",
+        "resolution": "2k",
+        "quality": "high"
+      },
+      "prompt": "Seamless tileable game ground texture, seen exactly from straight above, orthographic, evenly lit, no shadows from outside, no horizon: dry cracked desert dirt in flat ochre and burnt orange tones, a few fine ink cracks, dry-brush streaks, sparse small pebbles with tiny ink outlines. Low contrast, calm, even density over the whole square, no large features. Graphic novel art exactly in the style of the reference picture: hard black ink shapes, crisp brush-ink lines, flat two-tone cel shading with dry-brush edges, limited palette of rust brown, burnt orange, bone white and near-black."
+    },
+    {
+      "file": "asphalt.webp",
+      "model": "gpt_image_2_6",
+      "job": "fac41ef4-8306-4320-8eb0-5b14cf7295e8",
+      "date": "2026-12-28",
+      "references": ["key-art.webp"],
+      "settings": {
+        "aspect_ratio": "1:1",
+        "resolution": "2k",
+        "quality": "high"
+      },
+      "prompt": "Seamless tileable game texture of old desert highway asphalt, seen exactly from straight above, orthographic, evenly lit: dark warm grey-brown surface with ink-black jagged cracks, tar repair lines, fine dry-brush grain, dust in the cracks. No road markings, no lines, no objects. Even density over the whole square. Graphic novel art exactly in the style of the reference picture: hard black ink shapes, crisp brush-ink lines, flat two-tone cel shading with dry-brush edges, limited palette of rust brown, burnt orange, bone white and near-black."
+    },
+    {
+      "file": "clouds.webp",
+      "model": "gpt_image_2_6",
+      "job": "997cd7d9-aec3-40d8-bf02-fb10cd61f21b",
+      "date": "2026-12-28",
+      "references": ["key-art.webp"],
+      "settings": {
+        "aspect_ratio": "1:1",
+        "resolution": "2k",
+        "quality": "high",
+        "background": "transparent"
+      },
+      "prompt": "Sheet of eight separate long flat evening clouds for a video game on a fully transparent background, arranged in 2 columns and 4 rows with wide empty margins, nothing touching: hard-edged ragged horizontal streaks like brush strokes in ink, five of them near-black brown with a thin burnt-orange lower rim, three of them bone white with an ochre underside. Graphic novel art exactly in the style of the reference picture: hard black ink shapes, crisp brush-ink lines, flat two-tone cel shading with dry-brush edges, limited palette of rust brown, burnt orange, bone white and near-black. Only clouds, no sky, no sun."
+    },
+    {
+      "file": "mesas.webp",
+      "model": "gpt_image_2_6",
+      "job": "ceffaf23-7ff2-41d6-81e8-5876dfe7cb5d",
+      "date": "2026-12-28",
+      "references": ["key-art.webp"],
+      "settings": {
+        "aspect_ratio": "3:2",
+        "resolution": "2k",
+        "quality": "high",
+        "background": "transparent"
+      },
+      "prompt": "Sheet of six separate desert rock formations for a video game on a fully transparent background, arranged in 2 columns and 3 rows with wide empty margins, nothing touching, each with a flat straight bottom edge: a wide flat-topped mesa, a tall double butte, a single rock needle, a long low table mountain, a stepped butte with rubble slopes, a natural rock arch. Lit from behind by a low sun: dark rust-red faces, near-black ink shadows, thin bright orange rim light along the upper edges. Graphic novel art exactly in the style of the reference picture: hard black ink shapes, crisp brush-ink lines, flat two-tone cel shading with dry-brush edges, limited palette of rust brown, burnt orange, bone white and near-black. Only the rocks, no ground, no sky."
+    },
+    {
+      "file": "scrub.webp",
+      "model": "gpt_image_2_6",
+      "job": "d28f9599-77bd-49cc-aca8-1beb77069ac7",
+      "date": "2026-12-28",
+      "references": ["key-art.webp"],
+      "settings": {
+        "aspect_ratio": "4:3",
+        "resolution": "2k",
+        "quality": "high",
+        "background": "transparent"
+      },
+      "prompt": "Sheet of twelve separate desert plants and stones for a video game on a fully transparent background, arranged in a regular grid of 4 columns and 3 rows with wide empty margins, nothing touching, each seen from the side standing upright: four dry thorny desert bushes of different shape, two tufts of dead yellow grass, one tumbleweed ball, one leafless twisted dead tree, one tall broken saguaro-like cactus stump, two groups of angular dark rocks, one bent rusty road marker post with a rag. Graphic novel art exactly in the style of the reference picture: hard black ink shapes, crisp brush-ink lines, flat two-tone cel shading with dry-brush edges, limited palette of rust brown, burnt orange, bone white and near-black. Backlit with thin orange rims. No ground, no shadows."
+    },
+    {
+      "file": "dust.webp",
+      "model": "gpt_image_2_6",
+      "job": "32831975-075f-47ba-a05e-095e09983104",
+      "date": "2026-12-28",
+      "references": ["key-art.webp"],
+      "settings": {
+        "aspect_ratio": "3:2",
+        "resolution": "2k",
+        "quality": "high",
+        "background": "transparent"
+      },
+      "prompt": "Sheet of eight separate dust and smoke puffs for a video game on a fully transparent background, arranged in 4 columns and 2 rows with wide empty margins, nothing touching: billowing cartoon dust clouds of a speeding car, angular ragged brush shapes, bone-white and pale ochre in two flat tones with rust-brown ink hatching inside, no outline all around, edges torn and dry-brushed. Graphic novel art exactly in the style of the reference picture: hard black ink shapes, crisp brush-ink lines, flat two-tone cel shading with dry-brush edges, limited palette of rust brown, burnt orange, bone white and near-black."
+    },
+    {
+      "file": "device.webp",
+      "model": "gpt_image_2_6",
+      "job": "43db39da-fcab-459d-864b-584bc91ac7b1",
+      "date": "2026-12-28",
+      "references": ["key-art.webp"],
+      "settings": {
+        "aspect_ratio": "4:3",
+        "resolution": "2k",
+        "quality": "high",
+        "background": "transparent"
+      },
+      "prompt": "A rugged military field display device seen exactly from the front, flat orthographic view, on a fully transparent background, landscape format: a thick scratched olive-brown steel housing with bolts, worn edges, a strip of tape with scribbled tally marks, a stubby antenna mount at the top right, three chunky knobs and two toggle switches along the bottom, a cracked rubber bumper on the corners. In the middle a big rectangular screen opening filled with plain pure magenta #ff00ff, sharp straight edges, taking about 75 percent of the width and 70 percent of the height. Graphic novel art exactly in the style of the reference picture: hard black ink shapes, crisp brush-ink lines, flat two-tone cel shading with dry-brush edges, limited palette of rust brown, burnt orange, bone white and near-black. No text, no green."
+    },
+    {
+      "file": "car.glb",
+      "model": "multi_image_to_3d",
+      "job": "256e8d94-a9d9-4d8e-8969-4862b0a2eda7",
+      "date": "2026-12-28",
+      "references": ["concept-car-front.webp", "concept-car-side.webp", "concept-car-rear.webp"],
+      "settings": {
+        "should_texture": "true",
+        "target_polycount": "40000",
+        "topology": "triangle",
+        "should_remesh": "true",
+        "symmetry_mode": "on"
+      },
+      "reduced": "blender_reduce.py -- <job.glb> raw/car.glb -x 4.85 length 26000"
+    },
+    {
+      "file": "sedan.glb",
+      "model": "tripo_h3_1_image_to_3d",
+      "job": "a5f03238-8c6c-49b8-a0c8-5fe6c00b2352",
+      "date": "2026-12-28",
+      "references": ["concept-sedan.webp"],
+      "settings": {
+        "texture_quality": "detailed"
+      },
+      "reduced": "blender_reduce.py -- <job.glb> raw/sedan.glb +x 4.8 length 7000"
+    },
+    {
+      "file": "pickup.glb",
+      "model": "tripo_h3_1_image_to_3d",
+      "job": "43e075df-5b06-4216-8abe-675a7e7becae",
+      "date": "2026-12-28",
+      "references": ["concept-pickup.webp"],
+      "settings": {
+        "texture_quality": "detailed"
+      },
+      "reduced": "blender_reduce.py -- <job.glb> raw/pickup.glb +x 5.2 length 8000"
+    },
+    {
+      "file": "bus.glb",
+      "model": "tripo_h3_1_image_to_3d",
+      "job": "41082dc1-73d8-47b1-bc11-217549b37c4f",
+      "date": "2026-12-28",
+      "references": ["concept-bus.webp"],
+      "settings": {
+        "texture_quality": "detailed"
+      },
+      "reduced": "blender_reduce.py -- <job.glb> raw/bus.glb +x 10.8 length 10000"
+    },
+    {
+      "file": "dead.glb",
+      "model": "tripo_h3_1_image_to_3d",
+      "job": "44077d6b-63a6-421e-964b-fabb658ae7ce",
+      "date": "2026-12-28",
+      "references": ["concept-dead.webp"],
+      "settings": {
+        "texture_quality": "detailed"
+      },
+      "reduced": "blender_reduce.py -- <job.glb> raw/dead.glb +x 1.88 height 6000"
+    }
+  ]
+}
