@@ -49,7 +49,7 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 - [x] **M** Freigabe, samt Umfang: keine Flüsse mit Gefälle, keine Wasserfälle, keine Sicht unter Wasser (2026-12-28)
 - [x] 3a. Klares Wasser: Wellen, Durchsicht, Tiefe, Gischt (Phase A)
 - [x] 3b. Spiegelung (Phase B)
-- [ ] 3c. Die Demo auf `Water` (Phase C, nach 1d)
+- [x] 3c. Die Demo auf `Water` (Phase C, nach 1d)
 
 ### 4. Schatten auf Hügeln: `GroundShadowMap`
 
@@ -104,8 +104,8 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
       `Scatter` ist dort zum Teil punktsymmetrisch; gemessen (Dichte gegenüberliegender Punkte korreliert mit 0,35),
       im Bild nicht aufgefallen. Der Fix ändert jede bestehende Welt und gehört in ein Release, das es ansagt;
       `foldHash()` daneben mischt Wert für Wert und hat das nicht.
-- [ ] `Water.ts` der Demo gibt beim `dispose()` eine unbenutzte Textur frei und nicht die Kopien, die
-      `viewportTexture()` anlegt. Erledigt sich mit 3c.
+- [x] `Water.ts` der Demo gibt beim `dispose()` eine unbenutzte Textur frei und nicht die Kopien, die
+      `viewportTexture()` anlegt. Mit 3c erledigt: `Water.ts` ist weg.
 - [ ] Die Schichtentabelle in `packages/twopoint5d/docs/architecture.md` §2 kennt `meshes/`, `fields/`, `scatter/` und
       `ground-shadows/` nicht; die neuen Module der offenen Welt gehören mit hinein, am besten in einem Zug am Ende.
 - [ ] Die Prüfung, ob ein Renderer alle benötigten Aufrufe hat, und das Sichern von Target und Clear-State stehen

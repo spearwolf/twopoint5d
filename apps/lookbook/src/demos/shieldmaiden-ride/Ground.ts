@@ -1,10 +1,9 @@
-import {TerrainMesh} from '@spearwolf/twopoint5d';
+import {TerrainMesh, Water} from '@spearwolf/twopoint5d';
 import {
   cameraPosition,
   color,
   distance,
   dot,
-  exp,
   float,
   Fn,
   max,
@@ -21,25 +20,38 @@ import {
   type Box3,
   BufferAttribute,
   BufferGeometry,
-  Frustum,
+  Color,
   Group,
-  Matrix4,
   Mesh,
   MeshBasicNodeMaterial,
   type PerspectiveCamera,
-  type Vector3,
 } from 'three/webgpu';
-import {type Atmosphere, type N, PALETTE} from './atmosphere';
+import {type Atmosphere, type N, PALETTE, SUN} from './atmosphere';
 import {GRASS_REACH} from './Grass';
 import {NEAR_VIEW} from './land';
 import {PATH_EDGE, WATER_LEVEL} from './landscape';
 import {fbm, smoothstep as step01} from './noise';
 import type {Tracks} from './tracks';
-import {causticsAt, UNDER_WATER, Water} from './Water';
 import {TREE_VIEW} from './Woods';
 
-const sight = new Frustum();
-const seen = new Matrix4();
+/** The lakes: clear over pale sand, turquoise and then blue with the depth, in the light and the haze of the prairie. */
+const createWater = (air: Atmosphere): Water => {
+  const water = new Water({
+    level: WATER_LEVEL,
+    groundHeight: (xz) => air.land.heightNode(xz),
+    sunAt: (xz: N) => air.sunAt(vec3(xz.x, WATER_LEVEL, xz.y)),
+    light: air.light,
+    finish: air.haze,
+    shallow: '#1fc3b6',
+    deep: '#1668ad',
+    absorption: [0.5, 0.115, 0.085],
+    foam: 1.25,
+    sunColor: new Color(0.95, 0.9, 0.7),
+  });
+  water.setSun(SUN);
+  water.setWind(air.wind.x, air.wind.z, air.wind.strength);
+  return water;
+};
 
 /** A crest where a noise passes its middle, 0 to 1, rounded at its very top so that no ring of the fan cuts a spike out of it. */
 const crest = (noise: number): number => 1 - Math.sqrt((noise * 2 - 1) ** 2 + 0.006);
@@ -91,24 +103,22 @@ export class Ground extends Group {
   readonly #air: Atmosphere;
   readonly #land: TerrainMesh;
   readonly #mountains: Mesh<BufferGeometry, MeshBasicNodeMaterial>;
-  /** the tiles of the land with a lake in them */
-  readonly #wet = new Set<Box3>();
 
   constructor(air: Atmosphere, tracks: Tracks) {
     super();
     this.#air = air;
-    this.#land = new TerrainMesh(air.land, groundMaterial(air, tracks));
-    this.#land.renderOrder = UNDER_WATER;
+    this.water = createWater(air);
+    this.#land = new TerrainMesh(air.land, groundMaterial(air, tracks, this.water));
+    // a lake is drawn, with its mirror and what shimmers through it, while a tile that reaches below it is in sight
+    const wet = new Set<Box3>();
+    this.water.wet = wet;
     air.land.onTile = (box, arrived) => {
-      if (arrived && box.min.y < WATER_LEVEL) this.#wet.add(box);
-      else this.#wet.delete(box);
+      if (arrived) wet.add(box);
+      else wet.delete(box);
     };
 
     this.#mountains = new Mesh(mountainGeometry(), mountainMaterial(air));
-    this.#mountains.renderOrder = UNDER_WATER;
     this.#mountains.frustumCulled = false;
-    this.water = new Water(air, HORIZON / 2);
-    this.water.mirrored.push(this);
     this.add(this.#land, this.#mountains, this.water);
   }
 
@@ -116,16 +126,6 @@ export class Ground extends Group {
   update(camera: PerspectiveCamera): void {
     this.#land.update(camera);
     this.#mountains.position.set(camera.position.x, 0, camera.position.z);
-  }
-
-  /** Draws the lakes, their mirror and what shimmers through them, if one of them is in the picture. Called before every frame, after {@link update}. */
-  flood(camera: PerspectiveCamera, rider: Vector3, wading: number): void {
-    sight.setFromProjectionMatrix(
-      seen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
-      camera.coordinateSystem,
-    );
-    this.water.visible = [...this.#wet].some((box) => sight.intersectsBox(box));
-    if (this.water.visible) this.water.follow(camera, rider, wading);
   }
 
   override dispose(): void {
@@ -140,7 +140,7 @@ export class Ground extends Group {
 }
 
 /** The land in one material: near by it lies dark under the blades, farther out it is the grass, the paths and the woods itself. */
-function groundMaterial(air: Atmosphere, tracks: Tracks): MeshBasicNodeMaterial {
+function groundMaterial(air: Atmosphere, tracks: Tracks, water: Water): MeshBasicNodeMaterial {
   const material = new MeshBasicNodeMaterial({fog: false});
   material.colorNode = Fn(() => {
     const at: N = positionWorld;
@@ -201,9 +201,7 @@ function groundMaterial(air: Atmosphere, tracks: Tracks): MeshBasicNodeMaterial 
       .toVar();
     const tone: N = air.light(base, lit).toVar();
     // the net of light under the waves, strongest in the shallows
-    const net = causticsAt(air, xz)
-      .mul(smoothstep(0.05, 0.6, depth))
-      .mul(exp(depth.max(0).mul(-0.22)));
+    const net = water.causticsNode(at);
     tone.addAssign(vec3(0.62, 0.64, 0.5).mul(net).mul(lit.mul(0.85).add(0.1)));
     // the gusts run on beyond the last blade
     const wave = air.wind.gustNode(xz).mul(covered).mul(float(1).sub(path)).mul(lit.mul(0.75).add(0.12));

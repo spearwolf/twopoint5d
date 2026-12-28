@@ -18,7 +18,7 @@ import {
 } from 'three/tsl';
 import {type Terrain, Wind} from '@spearwolf/twopoint5d';
 import {Color, Vector3} from 'three/webgpu';
-import {tilingNoise, tilingRipples} from './brushes';
+import {tilingNoise} from './brushes';
 
 /** TSL chains lose their type at every swizzle; the shaders of this demo name their nodes plainly */
 export type N = any;
@@ -54,7 +54,6 @@ export class Atmosphere {
   /** the ground: its height, its normal and what grows on it, at every place */
   readonly land: Terrain;
   readonly #noise = tilingNoise();
-  readonly #ripples = tilingRipples();
   /** the shadow of the trees at a point of the world, 0 to 1; the forest sets it before a material is built */
   treeShadeAt: (position: N) => N = () => float(0);
   /** the shadow of the rider at a point of the world, 0 to 1; set before a material is built */
@@ -66,11 +65,6 @@ export class Atmosphere {
 
   noiseAt(uv: N): N {
     return texture(this.#noise, uv);
-  }
-
-  /** the ripples of water: slope along x and z, 0.5 none; a net of threads; height. A tile holds nine meshes of the net */
-  ripplesAt(uv: N): N {
-    return texture(this.#ripples, uv);
   }
 
   /** The way the air moves over the ground at a place, in metres a second: harder in a gust, as the grass around bends. */
@@ -117,7 +111,6 @@ export class Atmosphere {
   dispose(): void {
     this.wind.dispose();
     this.#noise.dispose();
-    this.#ripples.dispose();
   }
 }
 

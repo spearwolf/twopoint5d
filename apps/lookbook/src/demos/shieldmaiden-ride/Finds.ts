@@ -5,6 +5,7 @@ import {
   ObjectSquares,
   type PlantingBudget,
   RectangularVisibilityArea,
+  type Water,
 } from '@spearwolf/twopoint5d';
 import {mix, texture, uniform, vec3, vec4} from 'three/tsl';
 import {type Material, Mesh, MeshBasicNodeMaterial, type Object3D, type Texture, Vector3} from 'three/webgpu';
@@ -14,10 +15,11 @@ import {dress} from './figures';
 import {WATER_LEVEL} from './landscape';
 import type {Obstacles} from './Obstacles';
 import {DRAUGHT, FIND_SQUARE, findsOf, footOf} from './places';
-import {UNDER_WATER} from './Water';
 
 /** the middle of the straw of a target, against its foot, and its radius, in metres (`props.glb`) */
 const BOSS = {height: 1.08, ahead: 0.17, radius: 0.58};
+/** half the length and half the breadth of a longship where the water carries it, in metres */
+const [KEEL, BEAM] = [5, 1.6];
 /** the side of the square around the rider the things stand in, in metres */
 const FIND_VIEW = 1100;
 
@@ -48,10 +50,6 @@ export class Finds {
     });
     const carved = runes[0]?.material as (Material & {map: Texture}) | undefined;
     this.#materials = dress(models, air, {ink: false, culled: true});
-    // the hull of a ship shows through the water
-    models.traverse((part) => {
-      part.renderOrder = UNDER_WATER;
-    });
     if (carved) {
       const light = new MeshBasicNodeMaterial({alphaTest: 0.4, fog: false});
       const texel = texture(carved.map);
@@ -106,13 +104,17 @@ export class Finds {
     this.#map.update();
   }
 
-  /** Rocks the ships on the swell and breathes in the runes. */
-  update(time: number): void {
+  /** Lays the ships on the waves of `water` and breathes in the runes; after the update of the water. */
+  update(time: number, water: Water): void {
     this.#glow.value = 0.5 + 0.5 * Math.sin(time * 1.3);
-    for (const ship of this.#ships) {
-      ship.position.y = WATER_LEVEL - DRAUGHT + 0.12 * Math.sin(time * 0.8);
-      ship.rotation.x = 0.035 * Math.sin(time * 0.62);
-      ship.rotation.z = 0.02 * Math.sin(time * 0.91);
+    for (const {position, rotation} of this.#ships) {
+      const {x, z} = position;
+      const [sin, cos] = [Math.sin(rotation.y), Math.cos(rotation.y)];
+      const [bow, stern] = [water.height(x + sin * KEEL, z + cos * KEEL), water.height(x - sin * KEEL, z - cos * KEEL)];
+      const [port, starboard] = [water.height(x + cos * BEAM, z - sin * BEAM), water.height(x - cos * BEAM, z + sin * BEAM)];
+      position.y = (bow + stern) / 2 - DRAUGHT;
+      rotation.x = Math.atan2(stern - bow, KEEL * 2);
+      rotation.z = Math.atan2(port - starboard, BEAM * 2);
     }
   }
 

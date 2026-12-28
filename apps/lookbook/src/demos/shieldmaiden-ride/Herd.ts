@@ -56,7 +56,7 @@ const wind = new Vector3();
 
 /** Wild horses that graze on the prairie, lift their heads and gallop off together as the unicorn comes near. */
 export class Herd {
-  readonly #group = new Group();
+  readonly root = new Group();
   readonly #horses: Horse[] = [];
   readonly #materials: Material[] = [];
   readonly #land: Terrain;
@@ -120,9 +120,9 @@ export class Herd {
         graze: random.next(),
       };
       this.#horses.push(horse);
-      this.#group.add(root);
+      this.root.add(root);
     });
-    scene.add(this.#group);
+    scene.add(this.root);
   }
 
   update(delta: number, time: number, rider: Readonly<Vector3>, heading: number, eye: Readonly<Vector3>): void {
@@ -240,6 +240,6 @@ export class Herd {
   dispose(): void {
     for (const {clips} of this.#horses) clips.dispose();
     for (const material of this.#materials) material.dispose();
-    this.#group.removeFromParent();
+    this.root.removeFromParent();
   }
 }

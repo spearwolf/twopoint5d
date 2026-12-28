@@ -9,6 +9,7 @@ exports:
   - WaterArea
   - WaterLook
 builds: [open-world, strategy-2-5d, website-visual, demo-effects]
+demos: [shieldmaiden-ride]
 guide:
   - open-world.md#water-water
   - open-world.md#a-lake-in-a-landscape

@@ -33,7 +33,6 @@ import {Ride} from './Ride';
 import {RideCamera} from './RideCamera';
 import {Sky} from './Sky';
 import {createTracks, type Tracks} from './tracks';
-import {UNDER_WATER} from './Water';
 import {Woods} from './Woods';
 
 export interface PrairieOptions {
@@ -191,7 +190,10 @@ export class Prairie {
       this.#arrows,
     );
 
-    this.#ground.water.mirrored.push(this.#sky, this.#clouds.sprites, this.#woods.root, this.#finds.root, this.ride.root);
+    // blades, trees and riders stand before the lake, not in it; what is small or many is not missed in its mirror
+    const {water} = this.#ground;
+    for (const part of [this.grass, this.#meadow.field, this.#woods.root, this.#herd.root, this.ride.root]) water.inFront(part);
+    for (const part of [this.grass, this.#meadow.field, this.#herd.root, this.#motes, this.#arrows]) water.unmirrored(part);
 
     this.controls = keep(new Controls(canvas));
     this.controls.onRear = () => this.ride.rear();
@@ -245,9 +247,8 @@ export class Prairie {
     camera.updateMatrixWorld();
 
     this.#grow(renderer, delta);
-    this.#finds.update(time);
     this.#ground.update(camera);
-    this.#wade(camera, delta);
+    this.#wade(camera, time, delta);
     this.#herd.update(delta, time, position, this.ride.yaw, camera.position);
     const drawn = this.ride.drawn;
     if (drawn > 0 && !resting) {
@@ -268,15 +269,17 @@ export class Prairie {
     this.#shadow.render(renderer, this.#scene, this.ride.heart(heart).setY(position.y + 1.4));
   }
 
-  /** Has the lakes know how deep she stands in them. The legs of a wader show through the water, everybody else stands before it. */
-  #wade(camera: PerspectiveCamera, delta: number): void {
+  /** Moves the lakes on and has them know how deep she stands in them. The legs of a wader show through the water. */
+  #wade(camera: PerspectiveCamera, time: number, delta: number): void {
+    const {water} = this.#ground;
     const {position, root, speed} = this.ride;
     const deep = smoothstep(0, 0.4, WATER_LEVEL - position.y);
     this.#stir = MathUtils.damp(this.#stir, deep * (0.35 + 0.65 * Math.min(1, speed / 2)), 4, delta);
-    root.traverse((part) => {
-      part.renderOrder = deep > 0 ? UNDER_WATER : 0;
-    });
-    this.#ground.flood(camera, position, this.#stir);
+    if (deep > 0) water.forget(root);
+    else water.inFront(root);
+    water.stir(position.x, position.z, this.#stir);
+    water.update(camera, time);
+    this.#finds.update(time, water);
   }
 
   /** Has the land and what grows on it follow the rider, and works out what is new, no longer than the budget allows. */

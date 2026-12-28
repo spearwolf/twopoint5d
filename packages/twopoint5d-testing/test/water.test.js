@@ -267,6 +267,26 @@ describe('Water', () => {
     for (const x of [1, 2, 4, 9]) expectColor(colorAt(bare, camera, [x, 0, 0]), BLACK, `the water at ${x}`);
   });
 
+  it('keeps the foam of the shore white from high above', async () => {
+    const ground = makeBox(0x000000, [80, 0.1, 60], [0, 0, 0]);
+    ground.rotation.z = -Math.atan(0.25);
+    const water = makeWater({groundHeight: (xz) => xz.x.mul(-0.25), foam: 1, foamColor: '#ffffff', shallow: 0, deep: 0});
+    /** @param {number} height */
+    const foamFrom = async (height) => {
+      const camera = look([6, height, 0.01], [6, 0, 0]);
+      // the same 24 units of the shore, however high the eye
+      camera.fov = (Math.atan(12 / height) * 360) / Math.PI;
+      camera.updateProjectionMatrix();
+      water.update(camera, 3);
+      const pixels = await draw(camera);
+      let count = 0;
+      for (let i = 0; i < SIZE * SIZE; i++) if (rgbAt(pixels, SIZE, i % SIZE, Math.floor(i / SIZE))[1] > 128) count++;
+      return count;
+    };
+    const near = await foamFrom(26);
+    expect(await foamFrom(160), 'pixels of foam from high above').to.be.within(near * 0.7, near * 1.4);
+  });
+
   it('sends rings and foam out where it is stirred', async () => {
     const camera = look([0, 9, 1], [0, 0, 0]);
     makeStripedBed();

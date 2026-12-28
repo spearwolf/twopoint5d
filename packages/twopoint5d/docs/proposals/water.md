@@ -1,10 +1,10 @@
 # Proposal: water — a lake that shows its bed, mirrors its shore and runs up the beach
 
-Status: **phases A and B implemented**, phase C (the demo) open — see the guide section
+Status: **implemented** — see the guide section
 ["Water: `Water`"](../open-world.md#water-water) in `docs/open-world.md`; held by the specs in `src/water/` and by
 `water.test.js` in `twopoint5d-testing`. The agent package of §9 stands in the catalog entry `water`, a row of the
-skill's table and a step of its recipe "Open world". The working model is the lookbook demo `shieldmaiden-ride`
-(`Water.ts`, and the lake bed in `Ground.ts`), whose parts this proposal generalizes. What it says of three.js was read
+skill's table and a step of its recipe "Open world". The lakes of the lookbook demo `shieldmaiden-ride`,
+once a sheet of its own and the working model, are a `Water` (`Ground.ts`). What it says of three.js was read
 in the sources of 0.188.
 
 Where the build left the first draft, each with the section that now states it:
@@ -32,7 +32,9 @@ Where the build left the first draft, each with the section that now states it:
 13. **`foam` above 1 drifts away from the shore as well** (§3): a scum in a basin whose floor is flat.
 14. **The far water has a pattern of its own** (§4): from a height the small tiles stood in rows, the crests of four sines
     crossed in a lattice, and the sun was one white disc. Between 30 and 130 metres two broad reads of each texture, turned
-    against each other, take over, and the facets of the sparks keep the slopes they have near by.
+    against each other, take over, and the facets of the sparks keep the slopes they have near by. The foam of a
+    shore keeps its own pattern at any distance, since no shore is straight enough to show the rows; where a pixel is wider
+    than its threads, it turns into the share of the water they cover.
 15. **Each wave dies down by its own length** (§2.5), and `height()` with it. One fade for all left the coarse sheet up to
     0.7 metres off what `height()` said, in a storm at 80 metres; now it keeps within 0.1.
 16. **Copy and mirror are read by the viewport** (§4), so a split screen drawn onto one canvas is right.
@@ -66,7 +68,7 @@ The measures of the goal:
 - two waters at different levels stand in one scene;
 - a frame with no water in sight copies nothing and mirrors nothing;
 - a boat that asks for the height of the water rides the waves that are drawn;
-- `shieldmaiden-ride` stands on it and looks as it does today.
+- the lakes of `shieldmaiden-ride` are made of it and look as they did with a sheet of their own.
 
 ## 2. Concepts
 
@@ -97,9 +99,8 @@ The picture drawn so far is copied, and the water reads the copy a little beside
 ray strikes the bed aside. On the way through, the light loses its red first, then green (`absorption`, a rate
 per metre and channel), and a `shallow` and a `deep` colour take its place.
 
-So the water has to come after everything that lies in it. The demo turns this round: whatever is under water
-gets a low `renderOrder` by hand, and what was forgotten is missing from the lake. The library makes the
-opposite the rule: **the water is drawn after every other opaque object**. Forgetting something costs at most a
+So the water has to come after everything that lies in it. Were whatever is under water given a low
+`renderOrder` by hand, what was forgotten would be missing from the lake. The library makes the opposite the rule: **the water is drawn after every other opaque object**. Forgetting something costs at most a
 faint ghost of a tree on the shore, bent into the water beside its outline. `inFront(object)` has such an
 object drawn after the water, and the ghost is gone.
 
@@ -118,16 +119,15 @@ The meadow of the demo is one, 800 000 blades nobody would miss in the lake.
 ### 2.5 The swell
 
 Four sine waves move the sheet, their direction spread around the wind. They are plain arithmetic, so the same
-function runs on the CPU: `height(x, z)` answers the surface as it is drawn. The demo's ships rock on sines of
-their own, beside the waves under them.
+function runs on the CPU: `height(x, z)` answers the surface as it is drawn. A ship lies on the
+waves that are drawn under it, bow, stern and both sides asked for by themselves.
 
 Finer ripples only turn the light. They come out of one of two small tiling textures the module makes; the other is a
 noise that carries foam and silt about.
 
 ### 2.6 What stirs it
 
-Whoever wades sends rings out. The demo has one uniform for one rider; the library takes several, told anew in
-every frame: `stir(x, z, strength)`. The shader sums up `stirrers` of them, 8 by default. Beyond that, those
+Whoever wades sends rings out. There may be several, told anew in every frame: `stir(x, z, strength)`. The shader sums up `stirrers` of them, 8 by default. Beyond that, those
 nearest to the eye are kept, which the guide says. A splash is a stir whose strength the page lets fade.
 
 ## 3. API
@@ -239,10 +239,10 @@ Refused, in the words of the library's rules (`AGENTS.md`, "Error and warning me
 - **The depth out of the depth buffer** instead of `groundHeight`. It needs no ground function, but measures along
   the eye, so a shore moves its foam as the camera tilts, and it costs a second copy. Left for a page without a
   ground function as an idea, not built.
-- **What is under water named by the page**, as in the demo. What is forgotten vanishes from the lake; under the
+- **What is under water named by the page**. What is forgotten vanishes from the lake; under the
   rule of §2.3 it leaves a faint ghost at worst.
-- **A layer for the mirror**, as in the demo. The layer is a number the page may use already, and the demo walks
-  all mirrored objects in every frame, because fields add meshes. A hidden object hides its children by itself.
+- **A layer for the mirror.** The layer is a number the page may use already, and all mirrored objects would have to
+  be walked in every frame, because fields add meshes. A hidden object hides its children by itself.
 - **Water as a feature of `TerrainMesh`.** One mesh less, but no water without a terrain and one level for all.
 
 ## 7. Phases
@@ -251,11 +251,11 @@ Refused, in the words of the library's rules (`AGENTS.md`, "Error and warning me
 | --- | --- | --- |
 | **A** — the clear water | sheet, `area`, swell, `height()`, ripple textures, refraction, absorption, foam, `causticsNode()`, `stir()`, `inFront()`, `wet`; guide section, catalog entry, specs, browser tests | the measures of §1 hold but for mirror and demo; WebGPU and WebGL 2 show the same lake |
 | **B** — the mirror | `mirror`, `unmirrored()`, the sky colour without one, the mirror in a pause, two waters that see each other | the shore stands on its head at the right place in both renderers; the cost of copy and mirror is measured and stands in the guide |
-| **C** — the demo | `shieldmaiden-ride` on `Water`; `Water.ts` and the numbers `UNDER_WATER` and `WATER` go; the agent package of §9 | the preview of the demo looks as before, and its frame time is no higher |
+| **C** — the demo, built | `shieldmaiden-ride` on `Water`, its ships on `height()`; the agent package of §9 | the preview of the demo looks as before, and its frame time is no higher |
 
-Phase A needs nothing of `terrain.md`. Phase C comes after the demo stands on `Terrain`. The defaults of the look are
+Phase A needs nothing of `terrain.md`; the demo hands in the `heightNode()` of its `Terrain`. The defaults of the look are
 calmer than the demo's: it hands in its own `shallow` `'#1fc3b6'`, `deep` `'#1668ad'`, `absorption`
-`[0.5, 0.115, 0.085]` and a `foam` of about 1.5, its light through `light` and its haze through `finish`.
+`[0.5, 0.115, 0.085]` and a `foam` of 1.25, its light through `light` and its haze through `finish`.
 
 Settled: every effect runs under WebGL 2 as under WebGPU, in Chromium, Firefox and WebKit. The mirror over a field of
 400 000 blades cost 1.9 ms at 1080p on a GeForce RTX 4070 Ti, and 0.2 with the field `unmirrored()`. Unverified:
