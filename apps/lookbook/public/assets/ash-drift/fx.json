@@ -1,0 +1,253 @@
+{
+  "frames": {
+    "dust-0": {
+      "frame": {
+        "x": 1494,
+        "y": 314,
+        "w": 366,
+        "h": 198
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 366,
+        "h": 198
+      },
+      "sourceSize": {
+        "w": 366,
+        "h": 198
+      }
+    },
+    "dust-1": {
+      "frame": {
+        "x": 6,
+        "y": 6,
+        "w": 362,
+        "h": 302
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 362,
+        "h": 302
+      },
+      "sourceSize": {
+        "w": 362,
+        "h": 302
+      }
+    },
+    "dust-2": {
+      "frame": {
+        "x": 6,
+        "y": 314,
+        "w": 371,
+        "h": 241
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 371,
+        "h": 241
+      },
+      "sourceSize": {
+        "w": 371,
+        "h": 241
+      }
+    },
+    "dust-3": {
+      "frame": {
+        "x": 374,
+        "y": 6,
+        "w": 366,
+        "h": 286
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 366,
+        "h": 286
+      },
+      "sourceSize": {
+        "w": 366,
+        "h": 286
+      }
+    },
+    "dust-4": {
+      "frame": {
+        "x": 1044,
+        "y": 6,
+        "w": 368,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 368,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 368,
+        "h": 256
+      }
+    },
+    "dust-5": {
+      "frame": {
+        "x": 763,
+        "y": 314,
+        "w": 373,
+        "h": 213
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 373,
+        "h": 213
+      },
+      "sourceSize": {
+        "w": 373,
+        "h": 213
+      }
+    },
+    "dust-6": {
+      "frame": {
+        "x": 1418,
+        "y": 6,
+        "w": 372,
+        "h": 255
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 372,
+        "h": 255
+      },
+      "sourceSize": {
+        "w": 372,
+        "h": 255
+      }
+    },
+    "dust-7": {
+      "frame": {
+        "x": 383,
+        "y": 314,
+        "w": 374,
+        "h": 231
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 374,
+        "h": 231
+      },
+      "sourceSize": {
+        "w": 374,
+        "h": 231
+      }
+    },
+    "clod": {
+      "frame": {
+        "x": 6,
+        "y": 561,
+        "w": 242,
+        "h": 180
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 242,
+        "h": 180
+      },
+      "sourceSize": {
+        "w": 242,
+        "h": 180
+      }
+    },
+    "shard": {
+      "frame": {
+        "x": 254,
+        "y": 561,
+        "w": 104,
+        "h": 83
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 104,
+        "h": 83
+      },
+      "sourceSize": {
+        "w": 104,
+        "h": 83
+      }
+    },
+    "drop": {
+      "frame": {
+        "x": 1142,
+        "y": 314,
+        "w": 346,
+        "h": 205
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 346,
+        "h": 205
+      },
+      "sourceSize": {
+        "w": 346,
+        "h": 205
+      }
+    },
+    "spark": {
+      "frame": {
+        "x": 746,
+        "y": 6,
+        "w": 292,
+        "h": 266
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 292,
+        "h": 266
+      },
+      "sourceSize": {
+        "w": 292,
+        "h": 266
+      }
+    }
+  },
+  "meta": {
+    "image": "fx.webp",
+    "format": "RGBA8888",
+    "size": {
+      "w": 2048,
+      "h": 747
+    },
+    "scale": "1"
+  }
+}
