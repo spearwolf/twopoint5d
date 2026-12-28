@@ -1894,6 +1894,49 @@ colliders:
 | every square of 121 taken back and 121 new ones noted, in one `map.update()` | 0.6 ms |
 | the search for the nearest square, per square made, among 3 700 held | 0.02 ms |
 
+**A new clone costs most when it is first drawn**, not when it is made: for a mesh three.js has not seen, it sets up its
+bindings in `render()`, in the frame the square comes into view, and no budget spreads that. Fifty clones of six
+meshes each that came into view at once, in Chromium on a desktop with a GeForce RTX 4070 Ti, the milliseconds of
+`render()` on the CPU, medians of twelve rows:
+
+| the frame | WebGPU | WebGL 2 |
+| --- | --- | --- |
+| nothing new | 2.9 | 3.1 |
+| 50 new clones, made in 0.9 ms | 10.5 | 10.3 |
+| 50 clones that stood somewhere else before | 5.4 | 6.0 |
+| the first 50 ever, until the GPU is done | 134 | 81 |
+| the first 50 ever after a `compileAsync()` of the model | 17 | 5 |
+
+So: draw every model once behind the loading screen, keep the clones a square gives back, and let a model have few
+meshes, since each counts — `mergeGeometries()` of three.js makes one out of the parts that share a material.
+
+```ts check
+import type {ObjectSquare} from '@spearwolf/twopoint5d';
+import type {Object3D, PerspectiveCamera, Scene, WebGPURenderer} from 'three/webgpu';
+
+declare const renderer: WebGPURenderer;
+declare const scene: Scene; // with all its lights: they are built into the materials
+declare const camera: PerspectiveCamera;
+declare const wreck: Object3D;
+
+// once, before the first square: the shaders of the model are there when it comes into view
+export async function warmUp() {
+  scene.add(wreck);
+  await renderer.compileAsync(wreck, camera, scene);
+  wreck.removeFromParent();
+}
+
+const spare: Object3D[] = [];
+
+/** A wreck for the square, out of those behind the player if there is one. */
+export function wreckFor({group, onFree}: ObjectSquare): Object3D {
+  const model = spare.pop() ?? wreck.clone();
+  group.add(model);
+  onFree(() => spare.push(model));
+  return model; // the caller writes its whole placement: it still has the last one
+}
+```
+
 What stands costs what three.js takes for it: it walks every object of the scene in every frame, 0.3 ms for
 the 4 200 of those 121 squares and 9 ms for the 33 000 of 961, and draws each mesh in a call of its own.
 Where the same model stands in the hundreds, an
