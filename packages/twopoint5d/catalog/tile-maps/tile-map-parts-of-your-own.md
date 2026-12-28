@@ -30,6 +30,7 @@ builds: [endless-2d-map]
 demos: [map2d-tile-sprites]
 guide:
   - map2d.md#tile-maps
+  - map2d.md#a-map-in-a-rectangle
   - map2d.md#changing-a-map-while-it-runs
   - resource-lifecycle.md#1-ownership
 combinesWith:
@@ -37,6 +38,8 @@ combinesWith:
     why: "A part of one's own goes where the built-in one goes — the `tileDataProvider` of a `TileSpritesFactory`, the factory of a `Map2DTileRenderer`, the `visibilitor` of a `Map2D` — and the map streams around it as before."
   - id: chunk-quad-tree
     why: "`getTileIdAt()` of a data provider answered out of the chunks of a Tiled layer: `findChunksAt(x, y, target)[0]?.readDataIdAt(x, y)`."
+  - id: object-squares
+    why: "`ObjectSquares` is an `IMapTileFactory` with the work done: the objects stay out of the node that travels with the map, and one function takes the place of the six methods."
 variants:
   - name: Tile data of one's own
     description: "An object with `getTileIdAt()` and `getTileIdsWithin()`, handed to a `TileSpritesFactory` as its data, and a `contentSerial` that moves when its ids change."
@@ -44,7 +47,7 @@ variants:
     description: "A `Map2DTileRenderer` without a map: `beginUpdatingTiles()`, an `addTile(new Map2DTileCoords(x, y, aabb))` per tile, `endUpdatingTiles()`."
     demo: map2d-tile-sprites
   - name: Tiles that are no sprites
-    description: "A factory of one's own builds anything per tile in `createTile()`, answers `undefined` for a cell without one and `noTileCapacity` while it is full, and gets each tile back through `destroyTile()`."
+    description: "A factory of one's own builds anything per tile in `createTile()`, answers `undefined` for a cell without one and `noTileCapacity` while it is full, and gets each tile back through `destroyTile()`. The node it is handed in `addToNode()` travels with the center of the map under a `RectangularVisibilityArea`, so what stands in a world goes into a group of its own."
   - name: A view of one's own
     description: "A visibilitor answers the visible tiles held against the last ones — to create, to reuse, to remove — and the same `serial` for a result that stands."
   - name: A recomputation only on a change
@@ -62,8 +65,8 @@ result was worked out from have changed.
 
 - The ids of a level out of a Tiled map, a noise generator or a server, laid out by the tile sprites
   of the map.
-- Something other than a sprite per cell — a mesh of its own, a chunk of terrain — that comes and
-  goes with the view.
+- Something other than a sprite per cell that comes and goes with the view, and that no factory of the
+  library makes — a chunk of a terrain.
 - A view of one's own: the cells in a radius around the player, or those the fog of war has lifted.
 - A visibilitor or a layout of one's own that recomputes only when its inputs changed —
   `Dependencies`, as the built-in visibilitors do.
@@ -72,6 +75,8 @@ result was worked out from have changed.
 
 ## Not for
 
+- Houses, props, colliders and triggers that stand in an endless world: [Things in an endless
+  world](../open-world/object-squares.md), a factory that takes one function.
 - A pattern of ids repeated without an end, tiles in view of a camera or a rectangle: the built-in
   parts of [Tile maps](tile-map.md).
 

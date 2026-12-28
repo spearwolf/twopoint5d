@@ -29,6 +29,8 @@ combinesWith:
     why: "A meadow, a field of rocks or of lanterns planted from `placesWithin()` grows in thickets and clearings instead of an even spread — or as the undergrowth of a forest, thick in its clearings and gathered at its trunks —, and each place goes to `SpriteField#plant()` as it is."
   - id: impostor-field
     why: "A place carries the `species` of its grove, its `yaw` and its `scale`, so a forest of your own models is planted species by species, and the field's `forEachWithin()` is the `isFree` of `findPlace()`."
+  - id: object-squares
+    why: "A `Scatter` answers where rocks, huts or crates stand from a seed, so a square that comes back is set down as it was."
 variants:
   - name: Groves
     description: "`groves` gives each cell of a Voronoi diagram one species, mixed within `mix` of a border, and `scale.byAge` makes the trees in its middle large."

@@ -133,7 +133,18 @@ in its middle, no more than `maxVisibleTiles`, and warns once.
 A rectangle around the camera is also how a field of standing sprites or models becomes endless:
 `FieldSquares` is a factory of the library that plants the squares a map hands in into a
 `SpriteField` or an `ImpostorField` and frees those it takes back, on a grid of the field's
-`chunkSize` — see [sprites: endless fields](sprites.md#endless-fields-fieldsquares).
+`chunkSize` — see [sprites: endless fields](sprites.md#endless-fields-fieldsquares). For houses, lamps,
+colliders and whatever else comes in ones and twos, `ObjectSquares` is the factory: a function of yours
+sets down what stands in a square — see [things in an endless
+world](open-world.md#things-in-an-endless-world-objectsquares).
+
+**The node of the renderer travels with the center.** To show the point `(centerX, centerY)` at the origin
+of the map node, a `Map2DTileRenderer` moves its `node` to minus that point on every `update()`. That is
+right for tiles, whose picture scrolls. It is a trap for a tile factory of your own that puts objects into
+that node through `addToNode()` and sets them down in world coordinates: with a center that follows the
+camera they float off, at the pace of the camera. Keep them in a group of your own in the scene and leave
+`addToNode()` empty, as `ObjectSquares` and `FieldSquares` do. Under a `CameraBasedVisibility` with the
+center left at `(0, 0)` the node stands still.
 
 The two visibilitors meet their limit in different ways. `CameraBasedVisibility` keeps the tiles
 nearest to the camera and warns once; `RectangularVisibilityArea` throws by default, and

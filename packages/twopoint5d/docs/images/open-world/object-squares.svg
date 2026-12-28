@@ -1,0 +1,159 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="362" viewBox="0 0 760 362" role="img" aria-labelledby="title">
+<title id="title">Squares come and go around the player, and what stands in them stays where it was put</title>
+<style>
+  .bg { fill: #ffffff; }
+  .ink { fill: #1f2328; }
+  .muted { fill: #59636e; }
+  .line { stroke: #1f2328; }
+  .grid { stroke: #d0d7de; }
+  .panel { fill: #f6f8fa; stroke: #d0d7de; }
+  .blue { fill: #0969da; } .s-blue { stroke: #0969da; }
+  .amber { fill: #9a6700; } .s-amber { stroke: #9a6700; }
+  .green { fill: #1a7f37; } .s-green { stroke: #1a7f37; }
+  .purple { fill: #8250df; } .s-purple { stroke: #8250df; }
+  .purple2 { fill: #d8b9ff; }
+  .red { fill: #cf222e; } .s-red { stroke: #cf222e; }
+  .t { font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 13px; }
+  .small { font-size: 11.5px; }
+  .b { font-weight: 600; }
+  .h { font-size: 15px; font-weight: 600; }
+  .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+  @media (prefers-color-scheme: dark) {
+    .bg { fill: #0d1117; }
+    .ink { fill: #e6edf3; }
+    .muted { fill: #9198a1; }
+    .line { stroke: #e6edf3; }
+    .grid { stroke: #3d444d; }
+    .panel { fill: #151b23; stroke: #3d444d; }
+    .blue { fill: #4493f8; } .s-blue { stroke: #4493f8; }
+    .amber { fill: #d29922; } .s-amber { stroke: #d29922; }
+    .green { fill: #3fb950; } .s-green { stroke: #3fb950; }
+    .purple { fill: #ab7df8; } .s-purple { stroke: #ab7df8; }
+    .purple2 { fill: #4c2889; }
+    .red { fill: #f85149; } .s-red { stroke: #f85149; }
+  }
+</style>
+<rect class="bg" width="760" height="362" rx="8"/>
+<text x="20" y="30" class="t ink h" text-anchor="start">Squares come and go around the player</text>
+<rect class="grid" x="21" y="77" width="36" height="36" rx="4" fill="none" stroke-width="1" stroke-opacity="0.6"/>
+<rect class="grid" x="59" y="77" width="36" height="36" rx="4" fill="none" stroke-width="1" stroke-opacity="0.6"/>
+<rect class="panel" x="97" y="77" width="36" height="36" rx="4"/>
+<path class="s-red" d="M110.0 90.0l10 10m0 -10l-10 10" stroke-width="1.6" fill="none"/>
+<rect class="s-amber" x="137" y="79" width="32" height="32" rx="4" fill="none" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="153.0" y="99.0" class="t small muted" text-anchor="middle">22</text>
+<rect class="s-amber" x="175" y="79" width="32" height="32" rx="4" fill="none" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="191.0" y="99.0" class="t small muted" text-anchor="middle">14</text>
+<rect class="s-amber" x="213" y="79" width="32" height="32" rx="4" fill="none" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="229.0" y="99.0" class="t small muted" text-anchor="middle">10</text>
+<rect class="s-amber" x="251" y="79" width="32" height="32" rx="4" fill="none" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="267.0" y="99.0" class="t small muted" text-anchor="middle">15</text>
+<rect class="s-amber" x="289" y="79" width="32" height="32" rx="4" fill="none" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="305.0" y="99.0" class="t small muted" text-anchor="middle">23</text>
+<rect class="grid" x="325" y="77" width="36" height="36" rx="4" fill="none" stroke-width="1" stroke-opacity="0.6"/>
+<rect class="grid" x="21" y="115" width="36" height="36" rx="4" fill="none" stroke-width="1" stroke-opacity="0.6"/>
+<rect class="grid" x="59" y="115" width="36" height="36" rx="4" fill="none" stroke-width="1" stroke-opacity="0.6"/>
+<rect class="panel" x="97" y="115" width="36" height="36" rx="4"/>
+<path class="s-red" d="M110.0 128.0l10 10m0 -10l-10 10" stroke-width="1.6" fill="none"/>
+<rect class="s-amber" x="137" y="117" width="32" height="32" rx="4" fill="none" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="153.0" y="137.0" class="t small muted" text-anchor="middle">16</text>
+<rect class="green" x="173" y="115" width="36" height="36" rx="4" fill-opacity="0.22"/>
+<text x="191.0" y="137.0" class="t small ink b" text-anchor="middle">6</text>
+<rect class="green" x="211" y="115" width="36" height="36" rx="4" fill-opacity="0.22"/>
+<text x="229.0" y="137.0" class="t small ink b" text-anchor="middle">2</text>
+<rect class="green" x="249" y="115" width="36" height="36" rx="4" fill-opacity="0.22"/>
+<text x="267.0" y="137.0" class="t small ink b" text-anchor="middle">7</text>
+<rect class="s-amber" x="289" y="117" width="32" height="32" rx="4" fill="none" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="305.0" y="137.0" class="t small muted" text-anchor="middle">17</text>
+<rect class="grid" x="325" y="115" width="36" height="36" rx="4" fill="none" stroke-width="1" stroke-opacity="0.6"/>
+<rect class="grid" x="21" y="153" width="36" height="36" rx="4" fill="none" stroke-width="1" stroke-opacity="0.6"/>
+<rect class="grid" x="59" y="153" width="36" height="36" rx="4" fill="none" stroke-width="1" stroke-opacity="0.6"/>
+<rect class="panel" x="97" y="153" width="36" height="36" rx="4"/>
+<path class="s-red" d="M110.0 166.0l10 10m0 -10l-10 10" stroke-width="1.6" fill="none"/>
+<rect class="s-amber" x="137" y="155" width="32" height="32" rx="4" fill="none" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="153.0" y="175.0" class="t small muted" text-anchor="middle">11</text>
+<rect class="green" x="173" y="153" width="36" height="36" rx="4" fill-opacity="0.22"/>
+<text x="191.0" y="175.0" class="t small ink b" text-anchor="middle">3</text>
+<rect class="green" x="211" y="153" width="36" height="36" rx="4" fill-opacity="0.22"/>
+<text x="229.0" y="175.0" class="t small ink b" text-anchor="middle">1</text>
+<rect class="green" x="249" y="153" width="36" height="36" rx="4" fill-opacity="0.22"/>
+<text x="267.0" y="175.0" class="t small ink b" text-anchor="middle">4</text>
+<rect class="s-amber" x="289" y="155" width="32" height="32" rx="4" fill="none" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="305.0" y="175.0" class="t small muted" text-anchor="middle">12</text>
+<rect class="grid" x="325" y="153" width="36" height="36" rx="4" fill="none" stroke-width="1" stroke-opacity="0.6"/>
+<rect class="grid" x="21" y="191" width="36" height="36" rx="4" fill="none" stroke-width="1" stroke-opacity="0.6"/>
+<rect class="grid" x="59" y="191" width="36" height="36" rx="4" fill="none" stroke-width="1" stroke-opacity="0.6"/>
+<rect class="panel" x="97" y="191" width="36" height="36" rx="4"/>
+<path class="s-red" d="M110.0 204.0l10 10m0 -10l-10 10" stroke-width="1.6" fill="none"/>
+<rect class="s-amber" x="137" y="193" width="32" height="32" rx="4" fill="none" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="153.0" y="213.0" class="t small muted" text-anchor="middle">18</text>
+<rect class="green" x="173" y="191" width="36" height="36" rx="4" fill-opacity="0.22"/>
+<text x="191.0" y="213.0" class="t small ink b" text-anchor="middle">8</text>
+<rect class="green" x="211" y="191" width="36" height="36" rx="4" fill-opacity="0.22"/>
+<text x="229.0" y="213.0" class="t small ink b" text-anchor="middle">5</text>
+<rect class="green" x="249" y="191" width="36" height="36" rx="4" fill-opacity="0.22"/>
+<text x="267.0" y="213.0" class="t small ink b" text-anchor="middle">9</text>
+<rect class="s-amber" x="289" y="193" width="32" height="32" rx="4" fill="none" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="305.0" y="213.0" class="t small muted" text-anchor="middle">19</text>
+<rect class="grid" x="325" y="191" width="36" height="36" rx="4" fill="none" stroke-width="1" stroke-opacity="0.6"/>
+<rect class="grid" x="21" y="229" width="36" height="36" rx="4" fill="none" stroke-width="1" stroke-opacity="0.6"/>
+<rect class="grid" x="59" y="229" width="36" height="36" rx="4" fill="none" stroke-width="1" stroke-opacity="0.6"/>
+<rect class="panel" x="97" y="229" width="36" height="36" rx="4"/>
+<path class="s-red" d="M110.0 242.0l10 10m0 -10l-10 10" stroke-width="1.6" fill="none"/>
+<rect class="s-amber" x="137" y="231" width="32" height="32" rx="4" fill="none" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="153.0" y="251.0" class="t small muted" text-anchor="middle">24</text>
+<rect class="s-amber" x="175" y="231" width="32" height="32" rx="4" fill="none" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="191.0" y="251.0" class="t small muted" text-anchor="middle">20</text>
+<rect class="s-amber" x="213" y="231" width="32" height="32" rx="4" fill="none" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="229.0" y="251.0" class="t small muted" text-anchor="middle">13</text>
+<rect class="s-amber" x="251" y="231" width="32" height="32" rx="4" fill="none" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="267.0" y="251.0" class="t small muted" text-anchor="middle">21</text>
+<rect class="s-amber" x="289" y="231" width="32" height="32" rx="4" fill="none" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="305.0" y="251.0" class="t small muted" text-anchor="middle">25</text>
+<rect class="grid" x="325" y="229" width="36" height="36" rx="4" fill="none" stroke-width="1" stroke-opacity="0.6"/>
+<rect class="s-blue" x="133" y="75" width="192" height="192" rx="6" fill="none" stroke-width="2"/>
+<text x="134" y="66" class="t small blue" text-anchor="start">the rectangle travels with the player</text>
+<path class="s-blue" d="M332 171.0h20m-7 -5l7 5l-7 5" stroke-width="2" fill="none"/>
+<rect class="green" x="20" y="283" width="14" height="14" rx="3" fill-opacity="0.3"/>
+<text x="42" y="294" class="t small ink" text-anchor="start">made, nearest square first</text>
+<rect class="s-amber" x="21" y="306" width="12" height="12" rx="3" fill="none" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="42" y="316" class="t small ink" text-anchor="start">noted, its turn comes in the next frames</text>
+<path class="s-red" d="M22 329l10 10m0 -10l-10 10" stroke-width="1.6" fill="none"/>
+<text x="42" y="338" class="t small ink" text-anchor="start">left behind: undone, the last thing first</text>
+<text x="430" y="30" class="t ink h" text-anchor="start">Things stay under root</text>
+<text x="430" y="78" class="t ink small" text-anchor="start">the player and the center of the map at 0</text>
+<line class="grid" x1="430" x2="740" y1="136" y2="136" stroke-width="1.5"/>
+<line class="grid" x1="450" x2="450" y1="136" y2="141" stroke-width="1.5"/>
+<text x="450" y="154" class="t small muted" text-anchor="middle">0</text>
+<line class="grid" x1="510" x2="510" y1="136" y2="141" stroke-width="1.5"/>
+<text x="510" y="154" class="t small muted" text-anchor="middle">60</text>
+<line class="grid" x1="570" x2="570" y1="136" y2="141" stroke-width="1.5"/>
+<text x="570" y="154" class="t small muted" text-anchor="middle">120</text>
+<line class="grid" x1="630" x2="630" y1="136" y2="141" stroke-width="1.5"/>
+<text x="630" y="154" class="t small muted" text-anchor="middle">180</text>
+<line class="grid" x1="690" x2="690" y1="136" y2="141" stroke-width="1.5"/>
+<text x="690" y="154" class="t small muted" text-anchor="middle">240</text>
+<path class="green s-green" d="M617 136v-18l13 -12l13 12v18z" fill-opacity="0.3" stroke-width="1.5"/>
+<circle class="blue" cx="450" cy="129" r="6"/>
+<text x="430" y="178" class="t ink small" text-anchor="start">both have moved on to 60</text>
+<line class="grid" x1="430" x2="740" y1="236" y2="236" stroke-width="1.5"/>
+<line class="grid" x1="450" x2="450" y1="236" y2="241" stroke-width="1.5"/>
+<text x="450" y="254" class="t small muted" text-anchor="middle">0</text>
+<line class="grid" x1="510" x2="510" y1="236" y2="241" stroke-width="1.5"/>
+<text x="510" y="254" class="t small muted" text-anchor="middle">60</text>
+<line class="grid" x1="570" x2="570" y1="236" y2="241" stroke-width="1.5"/>
+<text x="570" y="254" class="t small muted" text-anchor="middle">120</text>
+<line class="grid" x1="630" x2="630" y1="236" y2="241" stroke-width="1.5"/>
+<text x="630" y="254" class="t small muted" text-anchor="middle">180</text>
+<line class="grid" x1="690" x2="690" y1="236" y2="241" stroke-width="1.5"/>
+<text x="690" y="254" class="t small muted" text-anchor="middle">240</text>
+<path class="green s-green" d="M617 236v-18l13 -12l13 12v18z" fill-opacity="0.3" stroke-width="1.5"/>
+<path class="s-red" d="M557 236v-18l13 -12l13 12v18z" fill="none" stroke-dasharray="4 3" stroke-width="1.5"/>
+<path class="s-red" d="M610 198h-20m7 -5l-7 5l7 5" fill="none" stroke-width="1.5"/>
+<circle class="blue" cx="510" cy="229" r="6"/>
+<circle class="blue" cx="437" cy="290" r="6"/>
+<text x="452" y="294" class="t small ink" text-anchor="start">the player</text>
+<rect class="green s-green" x="430" y="305" width="14" height="14" rx="3" fill-opacity="0.3"/>
+<text x="452" y="316" class="t small ink" text-anchor="start">a house at 180, under root</text>
+<rect class="s-red" x="431" y="328" width="12" height="12" rx="3" fill="none" stroke-width="1.4" stroke-dasharray="4 3"/>
+<text x="452" y="338" class="t small ink" text-anchor="start">the same house under the node of the renderer</text>
+</svg>
