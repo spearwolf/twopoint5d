@@ -414,6 +414,18 @@ imports `sprites/`, `texture/`, `vertex-objects/` and `utils/`, and from `stage/
 `src/stage-art/hot-path-allocations.stage-art.spec.ts` holds its hot paths free of allocations. The
 guide is [`docs/stage-art.md`](./stage-art.md).
 
+### `wind/`
+
+Gusts that travel over the ground. `Wind` keeps the bytes of a tiling noise (`gustNoise.ts`, out of the
+integer hashes of `scatter/`, worked out once per page) and a texture of the same bytes, so `gustAt()` on the
+CPU and `gustNode()` in the shader read one thing; `update()` adds up how far the noise has drifted, wrapped to
+one turn of it. `bendByWind()` is a feature per wind and set of options that holds the nodes of the wind itself,
+no uniform per kind. `WindInternals` hands `bendByWind()` the angle of the sway, and `ground-shadows/` a count of
+the changes of a wind, by which the near shadow map knows that a field has moved. The module imports `sprites/`,
+`scatter/` and `utils/`. `src/wind/hot-path-allocations.spec.ts` holds `update()` and `gustAt()` free of
+allocations. The guide is the section [Gusts that run over the
+land](./open-world.md#gusts-that-run-over-the-land-wind) of `docs/open-world.md`.
+
 ### `map2d/`
 
 Tiled-map integration on top of the sprite layer. `Map2D` holds a `Map2DTileStreamer` and

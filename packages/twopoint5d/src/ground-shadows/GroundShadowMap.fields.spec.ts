@@ -22,6 +22,10 @@ import {LightPatches} from '../sprites/impostor/LightPatches.js';
 import {ImpostorSheet} from '../sprites/impostor/ImpostorSheet.js';
 import {defineFeature, type SpriteFeature} from '../sprites/SpriteFeature.js';
 import {recordingRenderer} from '../testing/recordingRenderer.js';
+import {bendByTracks} from '../ground-tracks/bendByTracks.js';
+import {GroundTracks} from '../ground-tracks/GroundTracks.js';
+import {bendByWind} from '../wind/bendByWind.js';
+import {Wind} from '../wind/Wind.js';
 import {GroundShadowMap} from './GroundShadowMap.js';
 import {groundShade} from './groundShade.js';
 import {RUNS_WITH_TIME} from './runsWithTime.js';
@@ -218,6 +222,13 @@ describe('GroundShadowMap with impostor fields', () => {
     for (const pass of Object.values(w.mirrorOf(w.oak)!.passes)) expect(pass.pass.without).toContain('groundShade');
   });
 
+  it('a field that bends out of the way of tracks is mirrored upright', () => {
+    const tracks = new GroundTracks({size: 32, mapSize: 256});
+    const w = settled([bendByTracks(tracks)]);
+    for (const pass of Object.values(w.mirrorOf(w.oak)!.passes)) expect(pass.pass.without).toContain('bendByTracks');
+    tracks.dispose();
+  });
+
   it('a still frame draws nothing', () => {
     const w = settled();
     expect(w.frame()).toEqual([]);
@@ -257,6 +268,39 @@ describe('GroundShadowMap with impostor fields', () => {
     expect(w.mirrorOf(w.oak)!.uniforms!['waveHeight']!.value).toBe(1);
   });
 
+  it('a field that bends in a wind draws the near map alone, whenever the wind has moved on', () => {
+    const wind = new Wind();
+    const w = settled([bendByWind(wind, {weight: 'height'}), Dissolve]);
+    const {groundShadowNear: near, groundShadowRest: rest} = w.mirrorOf(w.oak)!.passes;
+    expect(near!.pass.without).not.toContain('bendByWind');
+    expect(rest!.pass.without).toContain('bendByWind');
+    expect(w.frame()).toEqual([]);
+
+    wind.update(0.1);
+    expect(w.frame()).toEqual([16]);
+    expect(w.frame()).toEqual([]);
+    wind.strength = 0.9;
+    expect(w.frame()).toEqual([16]);
+    wind.update(0);
+    expect(w.frame()).toEqual([]);
+
+    w.field.species('birch').setUniform('windHeight', 12);
+    expect(w.frame()).toEqual([16]);
+    expect(w.mirrorOf(w.birch)!.uniforms!['windHeight']!.value).toBe(12);
+
+    // one species that bends is enough; none, and the wind blows for nothing
+    w.field.species('birch').setUniform('windBend', 0, 0);
+    expect(w.frame()).toEqual([16]);
+    wind.update(0.1);
+    expect(w.frame()).toEqual([16]);
+    w.field.setUniform('windBend', 0, 0);
+    expect(w.frame()).toEqual([16]);
+    wind.update(0.1);
+    expect(w.frame()).toEqual([]);
+    w.field.setUniform('windBend', 0, 1);
+    expect(w.frame()).toEqual([16]);
+  });
+
   it('an object planted near the camera redraws every map, one far off the far map alone', () => {
     const w = settled();
     w.plant('oak', 3, 3);
@@ -271,6 +315,49 @@ describe('GroundShadowMap with impostor fields', () => {
     // at y = 60 the shadow shifts by (24, 18): from a foot outside the near map into it
     w.field.plant('oak', [{x: -30, y: 60, z: -10}]);
     expect(w.frame()).toEqual(ALL);
+  });
+
+  it('on hills an object high up redraws the maps its shadow falls into, and no other', () => {
+    const w = world(FEATURES, new GroundShadowMap({...HALVES, heightAt: () => 0}));
+    w.plant('oak', 3, 3);
+    w.map.add(w.field);
+    w.frame(-1000);
+    w.field.plant('oak', [{x: -30, y: 60, z: -10}]);
+    expect(w.frame()).toEqual(ALL);
+    // at y = 600 the shadow shifts by (240, 180), far from the foot, which lies beside the camera
+    w.field.plant('oak', [{x: 0, y: 600, z: 0}]);
+    expect(w.frame()).toEqual([512]);
+    w.field.plant('oak', [{x: -240, y: 600, z: -180}]);
+    expect(w.frame()).toEqual(ALL);
+  });
+
+  it('on hills a field moved and turned casts onto y = 0 of the world, in its own space', () => {
+    const w = world(FEATURES, new GroundShadowMap({...HALVES, heightAt: () => 0}));
+    w.plant('oak', 3, 3);
+    w.map.add(w.field);
+    w.map.setSun(new Vector3(1, 1, 0));
+    w.frame(-1000);
+    const {groundPlane, shadowLight} = w.mirrorOf(w.oak)!.uniforms!;
+    expect((groundPlane!.value as Vector4).toArray()).toEqual([0, 1, 0, -0]);
+
+    w.field.position.y = 20;
+    w.field.rotation.y = Math.PI / 2;
+    expect(w.frame()).toEqual(ALL);
+    // world +x lies along +z of a field turned by a quarter
+    const half = Math.SQRT1_2;
+    const closeTo = (values: number[]) => values.map((value) => expect.closeTo(value, 6) as unknown as number);
+    expect((groundPlane!.value as Vector4).toArray()).toEqual(closeTo([0, 1, 0, -20]));
+    expect((shadowLight!.value as Vector4).toArray()).toEqual(closeTo([0, half, half, 0]));
+
+    w.map.setSun(new Vector3(0, 1, 0));
+    expect((shadowLight!.value as Vector4).toArray()).toEqual(closeTo([0, 1, 0, 0]));
+  });
+
+  it('without heightAt a field moved up casts onto y = 0 of its own', () => {
+    const w = settled();
+    w.field.position.y = 20;
+    expect(w.frame()).toEqual(ALL);
+    expect((w.mirrorOf(w.oak)!.uniforms!['groundPlane']!.value as Vector4).toArray()).toEqual([0, 1, 0, 0]);
   });
 
   it('a freed object redraws the maps that saw it', () => {

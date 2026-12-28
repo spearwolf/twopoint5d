@@ -75,15 +75,15 @@ export class ShadeMap {
     return this.#centerZ;
   }
 
-  /** Moves onto the texel grid once (x, z) is `redraw` from the centre; at once for another `half`. Sets dirty when it moves or resizes. */
+  /** Moves onto the texel grid once (x, z) is `redraw`, and a texel at least, from the centre; at once for another `half`. Sets dirty when it moves or resizes. */
   follow(x: number, z: number, half: number, redraw: number): void {
     if (half !== this.half) {
       this.#resize(half);
       this.#placed = false;
     }
-    // the camera's distance, not that of its snapped place: a texel short of the redraw distance stays
-    if (this.#placed && Math.hypot(x - this.#centerX, z - this.#centerZ) < redraw) return;
     const texel = (2 * half) / this.#mapSize;
+    // the distance of (x, z), not that of its snapped place: a texel short of the redraw distance stays
+    if (this.#placed && Math.hypot(x - this.#centerX, z - this.#centerZ) < Math.max(redraw, texel)) return;
     this.#placeAt(Math.round(x / texel) * texel, Math.round(z / texel) * texel);
   }
 

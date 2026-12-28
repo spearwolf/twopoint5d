@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="300" viewBox="0 0 760 300" role="img" aria-labelledby="title">
+<title id="title">What stays and what moves under the three weights of bendByWind()</title>
+<style>
+  .bg { fill: #ffffff; }
+  .ink { fill: #1f2328; } .s-ink { stroke: #1f2328; }
+  .muted { fill: #59636e; } .s-muted { stroke: #59636e; }
+  .panel { fill: #f6f8fa; stroke: #d0d7de; }
+  .s-calm { stroke: #afb8c1; }
+  .s-blue { stroke: #0969da; } .blue { fill: #0969da; }
+  .s-green { stroke: #1a7f37; } .green { fill: #1a7f37; }
+  .red { fill: #cf222e; }
+  .t { font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 13px; }
+  .small { font-size: 11.5px; }
+  .b { font-weight: 600; }
+  .m { text-anchor: middle; }
+  .h { font-size: 15px; font-weight: 600; }
+  @media (prefers-color-scheme: dark) {
+    .bg { fill: #0d1117; }
+    .ink { fill: #e6edf3; } .s-ink { stroke: #e6edf3; }
+    .muted { fill: #9198a1; } .s-muted { stroke: #9198a1; }
+    .panel { fill: #151b23; stroke: #3d444d; }
+    .s-calm { stroke: #484f58; }
+    .s-blue { stroke: #4493f8; } .blue { fill: #4493f8; }
+    .s-green { stroke: #3fb950; } .green { fill: #3fb950; }
+    .red { fill: #f85149; }
+  }
+</style>
+<rect class="bg" width="760" height="300" rx="8"/>
+<text x="20" y="28" class="t ink h">The red end stays, the other gives way, the length is kept</text>
+<path class="s-ink" d="M600 24h120m-9 -6l9 6l-9 6" fill="none" stroke-width="1.8"/><text x="590" y="28" class="t ink" text-anchor="end">wind</text>
+<path class="s-muted" d="M40 232H480" fill="none" stroke-width="1.5"/><path class="s-muted" d="M530 96H740" fill="none" stroke-width="1.5"/>
+<text x="130" y="72" class="t ink b m">weight: 'top'</text><path class="s-calm" d="M130 232L130 219L130 206L130 193L130 180L130 167L130 154L130 141L130 128L130 115L130 102" fill="none" stroke-width="7" stroke-linecap="round"/><path class="s-green" d="M130 232L130.4 219L131.4 206.1L133.2 193.2L135.7 180.4L138.9 167.8L142.8 155.4L147.3 143.2L152.5 131.3L158.4 119.7L164.9 108.5" fill="none" stroke-width="7" stroke-linecap="round" stroke-opacity="0.45"/><path class="s-green" d="M130 232L130.7 219L133 206.2L136.7 193.8L141.8 181.8L148.2 170.5L155.9 160L164.7 150.5L174.6 142.1L185.3 134.8L196.9 128.8" fill="none" stroke-width="7" stroke-linecap="round"/><circle class="red" cx="130" cy="232" r="5.5"/><text x="130" y="266" class="t muted small m">a sprite on its foot:</text><text x="130" y="284" class="t muted small m">grass, a painted sapling</text>
+<text x="370" y="72" class="t ink b m">weight: 'height'</text><path class="s-calm" d="M370 232L370 219L370 206L370 193L370 180L370 167L370 154L370 141L370 128L370 115L370 102" fill="none" stroke-width="7" stroke-linecap="round"/><path class="s-green" d="M370 232L370.4 219L371.4 206.1L373.2 193.2L375.7 180.4L378.9 167.8L382.8 155.4L387.3 143.2L392.5 131.3L398.4 119.7L404.9 108.5" fill="none" stroke-width="7" stroke-linecap="round" stroke-opacity="0.45"/><path class="s-green" d="M370 232L370.7 219L373 206.2L376.7 193.8L381.8 181.8L388.2 170.5L395.9 160L404.7 150.5L414.6 142.1L425.3 134.8L436.9 128.8" fill="none" stroke-width="7" stroke-linecap="round"/><circle class="red" cx="370" cy="232" r="5.5"/><text x="370" y="266" class="t muted small m">a model or an impostor:</text><text x="370" y="284" class="t muted small m">a tree, a mast, a lamp post</text>
+<text x="610" y="72" class="t ink b m">weight: 'hang'</text><path class="s-calm" d="M610 96L610 109L610 122L610 135L610 148L610 161L610 174L610 187L610 200L610 213L610 226" fill="none" stroke-width="7" stroke-linecap="round"/><path class="s-green" d="M610 96L610.4 109L611.4 121.9L613.2 134.8L615.7 147.6L618.9 160.2L622.8 172.6L627.3 184.8L632.5 196.7L638.4 208.3L644.9 219.5" fill="none" stroke-width="7" stroke-linecap="round" stroke-opacity="0.45"/><path class="s-green" d="M610 96L610.7 109L613 121.8L616.7 134.2L621.8 146.2L628.2 157.5L635.9 168L644.7 177.5L654.6 185.9L665.3 193.2L676.9 199.2" fill="none" stroke-width="7" stroke-linecap="round"/><circle class="red" cx="610" cy="96" r="5.5"/><text x="610" y="266" class="t muted small m">its origin where it hangs:</text><text x="610" y="284" class="t muted small m">a banner, laundry, a cable end</text>
+</svg>

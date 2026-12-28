@@ -1254,7 +1254,7 @@ export class ImpostorField<
   #warnTilted(name: string, count: number): void {
     if (this.#warnedTilted) return;
     this.#warnedTilted = true;
-    const lacks = this.#features.map((feature) => (feature.name === 'wave' ? 'sway' : feature.name));
+    const lacks = this.#features.map(({name}) => (name === 'wave' || name === 'bendByWind' ? 'sway' : name));
     if (this.#shadow) lacks.push('shadow');
     lacks.push('handle');
     const no = lacks.map((word) => `no ${word}`).join(', ');

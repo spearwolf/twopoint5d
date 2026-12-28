@@ -28,6 +28,8 @@
 /atlas/masks-and-post-process/post-processing/
 /atlas/masks-and-post-process/stage-masks/
 /atlas/masks-and-post-process/stage-post-process/
+/atlas/open-world/ground-tracks/
+/atlas/open-world/gusts/
 /atlas/open-world/object-squares/
 /atlas/sprite-features/anchor/
 /atlas/sprite-features/animated-frames/
@@ -113,7 +115,10 @@
 /docs/display/#what-keeps-pixel-art-crisp
 /docs/map2d/#a-map-under-a-camera
 /docs/map2d/#defaults-and-how-they-play-together
+/docs/open-world/#gusts-that-run-over-the-land-wind
+/docs/open-world/#shadows-that-follow-the-slope
 /docs/open-world/#things-in-an-endless-world-objectsquares
+/docs/open-world/#tracks-in-the-ground-groundtracks
 /docs/resource-lifecycle/#1-ownership
 /docs/resource-lifecycle/#2-idempotence
 /docs/sprites/#a-character-in-a-level

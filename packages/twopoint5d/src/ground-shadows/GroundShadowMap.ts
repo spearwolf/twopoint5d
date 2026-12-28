@@ -1,4 +1,4 @@
-import {mix, mul, uniform} from 'three/tsl';
+import {mix, mul, sub, uniform} from 'three/tsl';
 import {
   type Camera,
   Color,
@@ -8,6 +8,7 @@ import {
   MeshBasicNodeMaterial,
   type Node,
   Scene,
+  Vector2,
   Vector3,
   type WebGPURenderer,
 } from 'three/webgpu';
@@ -27,6 +28,7 @@ const ADD_MESH = 'GroundShadowMap#addMesh()';
 const SET_SUN = 'GroundShadowMap#setSun()';
 const UPDATE = 'GroundShadowMap#update()';
 const SHADE_AT = 'GroundShadowMap#shadeAt()';
+const SHADE_AT_POINT = 'GroundShadowMap#shadeAtPoint()';
 
 const MIN_MAP_SIZE = 256;
 const MAX_MAP_SIZE = 8192;
@@ -56,6 +58,12 @@ export interface GroundShadowMapOptions {
   readonly farHalf: number;
   /** The far map follows the camera, for a field planted square by square; false by default. */
   readonly endless?: boolean;
+  /**
+   * The height of the ground at a place of the world, for a ground that is not the plane y = 0: read the map
+   * with `shadeAtPoint()` then. `update()` asks it for the place under the camera and, without `endless`, for
+   * the origin; it must answer a finite number at both.
+   */
+  readonly heightAt?: (x: number, z: number) => number;
 }
 
 /** What `GroundShadowMap#update()` calls on its renderer: a `WebGPURenderer` has it all. */
@@ -72,16 +80,34 @@ export type GroundShadowRenderer = Pick<
 export const GroundShadowMapInternals: {
   /** Whether `dispose()` has been called on the map. */
   isDisposed(map: GroundShadowMap): boolean;
+  /** Whether the map was given a `heightAt`. */
+  onHills(map: GroundShadowMap): boolean;
 } = {
   isDisposed: unfilledInternal('GroundShadowMapInternals.isDisposed()'),
+  onHills: unfilledInternal('GroundShadowMapInternals.onHills()'),
 };
 
 /**
- * The shadows on the ground — the plane y = 0 of the world — in three maps seen from straight above,
+ * The shadows on the ground — the plane y = 0 of the world, or hills — in three maps seen from straight above,
  * 1 in shadow and 0 in the sun: the near map around the camera, as wide as the camera is high and at
  * least `nearHalf`, with four samples a pixel; the middle map of `middleHalf` around the camera; the far
  * map of `farHalf` about the origin, or around the camera with `endless`. The near and middle maps fade
  * out over 0.7 → 0.95 of their half into the next map out, the far map into the sun over its outer 5 %.
+ *
+ * On a ground that is not flat, give the map the height of the ground, `heightAt`, and read it with the
+ * whole position, `shadeAtPoint()`: every shadow starts at the foot of its caster and follows the slope it
+ * falls on.
+ *
+ * ```ts
+ * const shadows = new GroundShadowMap({nearHalf: 48, middleHalf: 210, farHalf: 720, endless: true, heightAt});
+ * shadows.setSun(sun.position); // towards the sun
+ * shadows.add(trees); // an ImpostorField, planted at the heights of the ground
+ * shadows.addMesh(pylon); // a mesh of one's own
+ * ground.colorNode = mix(lit, shade, shadows.shadeAtPoint(positionWorld));
+ *
+ * // every frame, after the update() of the fields and before the scene is drawn
+ * shadows.update(camera, renderer);
+ * ```
  *
  * The objects of an added `ImpostorField` cast as the light sees their impostors, kept in step by the
  * field's change events; meshes of one's own cast flattened onto the ground along the sun. `update()`
@@ -95,6 +121,7 @@ export class GroundShadowMap {
   readonly #middleHalf: number;
   readonly #farHalf: number;
   readonly #endless: boolean;
+  readonly #heightAt: ((x: number, z: number) => number) | undefined;
   readonly #far: ShadeMap;
   readonly #middle: ShadeMap;
   readonly #near: ShadeMap;
@@ -104,7 +131,13 @@ export class GroundShadowMap {
   /** 1 while the middle map is wider than the near map, 0 once the near map covers it. */
   readonly #middleInUse = uniform(1);
   readonly #towardsSun = new Vector3(-0.4, 1, -0.3).normalize();
-  /** Lays a point onto the ground along the sun. */
+  /** How far along x and z a point shifts, per unit of its height, as it is laid onto y = 0 along the sun; 0 while the sun is down. */
+  readonly #sunShift = new Vector2();
+  /** The shift the maps are drawn with, which their readers take: `update()` writes it, so that both change together. */
+  readonly #shift = uniform(new Vector2());
+  /** What `#follow()` last worked with: the camera, the heights of the ground under it and at the origin, the shift. */
+  readonly #followed = new Float64Array(7).fill(Number.NaN);
+  /** Lays a point onto the plane y = 0 along the sun. */
   readonly #flatten = new Matrix4();
   readonly #proxyMaterial = new MeshBasicNodeMaterial({color: 0xffffff, side: DoubleSide, ...BLEND_BY_MAX});
   readonly #proxyOf = new Map<Mesh, Mesh>();
@@ -121,18 +154,20 @@ export class GroundShadowMap {
 
   static {
     GroundShadowMapInternals.isDisposed = (map) => map.#disposed;
+    GroundShadowMapInternals.onHills = (map) => map.#heightAt !== undefined;
   }
 
   /**
-   * @throws a `TypeError` for options that are no object and an `endless` that is no boolean; a
-   *   `RangeError` for a `mapSize` that is no power of two from 256 to 8192, a half that is no finite
-   *   number above 0, a `nearHalf` larger than `middleHalf` and a `middleHalf` larger than `farHalf`
+   * @throws a `TypeError` for options that are no object, an `endless` that is no boolean and a `heightAt`
+   *   that is no function; a `RangeError` for a `mapSize` that is no power of two from 256 to 8192, a half
+   *   that is no finite number above 0, a `nearHalf` larger than `middleHalf` and a `middleHalf` larger
+   *   than `farHalf`
    */
   constructor(options: GroundShadowMapOptions) {
     if (!isRecord(options as unknown)) {
       throw new TypeError(`${NEW}: the options must be an object {nearHalf, middleHalf, farHalf}, got ${describeValue(options)}`);
     }
-    const {mapSize = 2048, nearHalf, middleHalf, farHalf, endless = false} = options;
+    const {mapSize = 2048, nearHalf, middleHalf, farHalf, endless = false, heightAt} = options;
     if (typeof mapSize !== 'number' || !isPowerOf2(mapSize) || mapSize < MIN_MAP_SIZE || mapSize > MAX_MAP_SIZE) {
       throw new RangeError(
         `${NEW}: mapSize must be a power of two from ${MIN_MAP_SIZE} to ${MAX_MAP_SIZE}, got ${describeValue(mapSize)}`,
@@ -150,10 +185,14 @@ export class GroundShadowMap {
     if (typeof endless !== 'boolean') {
       throw new TypeError(`${NEW}: endless must be true or false, got ${describeValue(endless)}`);
     }
+    if (heightAt !== undefined && typeof heightAt !== 'function') {
+      throw new TypeError(`${NEW}: heightAt must be a function, got ${describeValue(heightAt)}`);
+    }
     this.#nearHalf = nearHalf;
     this.#middleHalf = middleHalf;
     this.#farHalf = farHalf;
     this.#endless = endless;
+    this.#heightAt = heightAt;
     this.#far = new ShadeMap(mapSize, farHalf, 0);
     this.#middle = new ShadeMap(mapSize, middleHalf, 0);
     this.#near = new ShadeMap(mapSize, nearHalf, 4);
@@ -170,6 +209,8 @@ export class GroundShadowMap {
         const {x, y, z} = map.#towardsSun;
         return y > 0 ? Math.hypot(x, z) / y : Number.NaN;
       },
+      onHills: heightAt !== undefined,
+      sunShift: this.#sunShift,
       fieldDisposed: (field) => this.remove(field),
     };
   }
@@ -179,7 +220,7 @@ export class GroundShadowMap {
    * impostors — near ones included —, and keeps them in step through the field's change events: a
    * plant, a free, a move or a hide draws every map that sees the object at once; a written attribute —
    * a dissolve — the near map at once and the middle and far maps at most four times a second. The near
-   * map sways with the field's `wave`; the middle and far maps show the trees at rest. Uniforms set
+   * map sways with the field's `wave` or `bendByWind`; the middle and far maps show the trees at rest. Uniforms set
    * through the field's and a species' `setUniform()` are followed. A field disposed leaves the map.
    * Adding a field added does nothing.
    *
@@ -272,9 +313,9 @@ export class GroundShadowMap {
   }
 
   /**
-   * Points the shadows away from `towardsSun`, a vector to the sun, normalized; every map is drawn
-   * again. A sun at or below the horizon casts nothing. By default `normalize(−0.4, 1, −0.3)`, the light
-   * of `PlanarShadow`.
+   * Points the shadows away from `towardsSun`, a vector to the sun, normalized; the next `update()` draws
+   * every map again and turns the readers with them. A sun at or below the horizon casts nothing. By
+   * default `normalize(−0.4, 1, −0.3)`, the light of `PlanarShadow`.
    *
    * @throws a `TypeError` for what is no three.js `Vector3`; a `RangeError` for one that holds a number
    *   that is not finite or has a length of 0. The sun stays as it was. Once disposed it still refuses such
@@ -299,9 +340,9 @@ export class GroundShadowMap {
   }
 
   /**
-   * How deep in shadow the ground is at `xz`, a world position on the ground: 0 in the sun, 1 in
-   * shadow. The near map fades into the middle one, the middle one into the far one, and the far one into
-   * the sun, each inside its own square.
+   * How deep in shadow the ground is at `xz`, a world position on the plane y = 0: 0 in the sun, 1 in
+   * shadow; a ground at any other height is read with {@link shadeAtPoint}. The near map fades into the
+   * middle one, the middle one into the far one, and the far one into the sun, each inside its own square.
    *
    * @throws a `TypeError` for an `xz` that is no TSL node; an `Error` once disposed
    */
@@ -310,6 +351,30 @@ export class GroundShadowMap {
     if ((xz as {isNode?: unknown} | null | undefined)?.isNode !== true) {
       throw new TypeError(`${SHADE_AT}: xz must be a TSL node, got ${describeThreeValue(xz, 'isNode')}`);
     }
+    return this.#read(xz);
+  }
+
+  /**
+   * How deep in shadow the ground is at `point`, a world position on it at any height — `positionWorld` in the
+   * material of a terrain: 0 in the sun, 1 in shadow. At a `y` of 0 it is `shadeAt(point.xz)`. Made for a map
+   * with `heightAt`, whose squares lie where such a ground reads them.
+   *
+   * The map knows the ray of the sun a caster stands on, not whether it stands before or behind the point: where
+   * the land falls away from the sun more steeply than the sun stands, a caster farther down shades the
+   * point as well.
+   *
+   * @throws a `TypeError` for a `point` that is no TSL node; an `Error` once disposed
+   */
+  shadeAtPoint(point: Node<'vec3'>): Node<'float'> {
+    if (this.#disposed) throw new Error(`${SHADE_AT_POINT}: the map is disposed`);
+    if ((point as {isNode?: unknown} | null | undefined)?.isNode !== true) {
+      throw new TypeError(`${SHADE_AT_POINT}: point must be a TSL node, got ${describeThreeValue(point, 'isNode')}`);
+    }
+    // a caster and the ground it shades lie on one ray of the sun, so both land on the same spot of y = 0
+    return this.#read(sub(point.xz, mul(this.#shift, point.y)));
+  }
+
+  #read(xz: Node<'vec2'>): Node<'float'> {
     const far = mul(this.#far.read(xz), this.#far.weight(xz, 0.95, 1));
     const middle = mix(far, this.#middle.read(xz), mul(this.#middle.weight(xz, 0.7, 0.95), this.#middleInUse));
     return mix(middle, this.#near.read(xz), this.#near.weight(xz, 0.7, 0.95)) as unknown as Node<'float'>;
@@ -323,7 +388,8 @@ export class GroundShadowMap {
    * disposed it does nothing.
    *
    * @throws a `TypeError` for a camera that is no three.js `Camera` and a renderer that lacks a call of
-   *   {@link GroundShadowRenderer}
+   *   {@link GroundShadowRenderer}; a `RangeError` for a `heightAt` that answers no finite number, with
+   *   every map where it was
    */
   update(camera: Camera, renderer: GroundShadowRenderer): void {
     if (this.#disposed) return;
@@ -335,6 +401,8 @@ export class GroundShadowMap {
     }
     const now = performance.now();
     camera.getWorldPosition(this.#cameraAt);
+    this.#follow();
+    this.#shift.value.copy(this.#sunShift);
     this.#sync();
     this.#decide(now);
     this.#draw(renderer, now);
@@ -355,6 +423,50 @@ export class GroundShadowMap {
     this.#proxies.length = 0;
   }
 
+  /** Centres the maps on the ground under the camera, laid onto y = 0 as its readers are, and sizes the near map by the camera's height above it. */
+  #follow(): void {
+    const {x, y, z} = this.#cameraAt;
+    if (!(Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z))) return;
+    // asked here, not in a method of its own: the answer of one would be boxed in every frame
+    const heightAt = this.#heightAt;
+    const ground = heightAt === undefined ? 0 : heightAt(x, z);
+    if (!Number.isFinite(ground)) refuseHeight(ground);
+    const originGround = heightAt === undefined || this.#endless ? 0 : heightAt(0, 0);
+    if (!Number.isFinite(originGround)) refuseHeight(originGround);
+    const shift = this.#sunShift;
+    const followed = this.#followed;
+    // the same places again leave every map where it is: a still frame ends here and allocates nothing
+    if (
+      followed[0] === x &&
+      followed[1] === y &&
+      followed[2] === z &&
+      followed[3] === ground &&
+      followed[4] === originGround &&
+      followed[5] === shift.x &&
+      followed[6] === shift.y
+    ) {
+      return;
+    }
+    followed[0] = x;
+    followed[1] = y;
+    followed[2] = z;
+    followed[3] = ground;
+    followed[4] = originGround;
+    followed[5] = shift.x;
+    followed[6] = shift.y;
+    const centerX = x - ground * shift.x;
+    const centerZ = z - ground * shift.y;
+    const half = nearHalfFor(y - ground, this.#near.half, this.#nearHalf, this.#farHalf);
+    this.#near.follow(centerX, centerZ, half, half / 8);
+    this.#middle.follow(centerX, centerZ, this.#middleHalf, this.#middleHalf / 8);
+    if (this.#endless) this.#far.follow(centerX, centerZ, this.#farHalf, this.#farHalf / 8);
+    else this.#far.follow(-originGround * shift.x, -originGround * shift.y, this.#farHalf, 0);
+    const inUse = half < this.#middleHalf ? 1 : 0;
+    // a middle map read again is drawn at once: it was not drawn while covered
+    if (inUse === 1 && this.#middleInUse.value === 0) this.#middle.dirty = true;
+    this.#middleInUse.value = inUse;
+  }
+
   /** Follows every field: its matrix and uniforms; a sway draws the near map, an object running with time every map, throttled. */
   #sync(): void {
     const mirrors = this.#mirrors;
@@ -370,19 +482,8 @@ export class GroundShadowMap {
     }
   }
 
-  /** Sets `dirty` per map from the camera's move, the near map's size, the meshes and the pending delay. */
+  /** Sets `dirty` per map from the meshes and the pending delay. */
   #decide(now: number): void {
-    const {x, y, z} = this.#cameraAt;
-    if (Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z)) {
-      const half = nearHalfFor(y, this.#near.half, this.#nearHalf, this.#farHalf);
-      this.#near.follow(x, z, half, half / 8);
-      this.#middle.follow(x, z, this.#middleHalf, this.#middleHalf / 8);
-      if (this.#endless) this.#far.follow(x, z, this.#farHalf, this.#farHalf / 8);
-      const inUse = half < this.#middleHalf ? 1 : 0;
-      // a middle map read again is drawn at once: it was not drawn while covered
-      if (inUse === 1 && this.#middleInUse.value === 0) this.#middle.dirty = true;
-      this.#middleInUse.value = inUse;
-    }
     if (this.#sunUp()) {
       const meshes = this.#meshes;
       for (let i = 0; i < meshes.length; i++) {
@@ -425,29 +526,38 @@ export class GroundShadowMap {
     renderer.getClearColor(this.#clearColor);
     const clearAlpha = renderer.getClearAlpha();
     renderer.setClearColor(0x000000, 0);
-    for (let i = 0; i < maps.length; i++) {
-      const map = maps[i]!;
-      // a middle map the near map covers is not read, and drawn only once it is read again
-      if (!map.dirty || (!middleInUse && map === this.#middle)) continue;
-      map.dirty = false;
-      map.pending = false;
-      map.drawnAt = now;
-      renderer.setRenderTarget(map.target);
-      renderer.clear();
-      renderer.render(this.#scene, map.camera);
+    try {
+      for (let i = 0; i < maps.length; i++) {
+        const map = maps[i]!;
+        // a middle map the near map covers is not read, and drawn only once it is read again
+        if (!map.dirty || (!middleInUse && map === this.#middle)) continue;
+        renderer.setRenderTarget(map.target);
+        renderer.clear();
+        renderer.render(this.#scene, map.camera);
+        // once it is drawn: a renderer that throws leaves it to the next update()
+        map.dirty = false;
+        map.pending = false;
+        map.drawnAt = now;
+      }
+    } finally {
+      // three throws before its init() is through, and a page that goes on would draw its scene into a map
+      renderer.setRenderTarget(target);
+      renderer.setClearColor(this.#clearColor, clearAlpha);
     }
-    renderer.setRenderTarget(target);
-    renderer.setClearColor(this.#clearColor, clearAlpha);
   }
 
   #sunUp(): boolean {
     return this.#towardsSun.y > 0;
   }
 
-  /** The rows `x − (sx/sy)·y`, `0`, `z − (sz/sy)·y`: a point laid onto the ground along the sun. */
+  /** The rows `x − (sx/sy)·y`, `0`, `z − (sz/sy)·y`: a point laid onto y = 0 along the sun, and the shift per height its readers take. */
   #setFlatten(): void {
-    if (!this.#sunUp()) return;
+    if (!this.#sunUp()) {
+      this.#sunShift.set(0, 0);
+      return;
+    }
     const {x, y, z} = this.#towardsSun;
+    this.#sunShift.set(x / y, z / y);
     this.#flatten.set(1, -x / y, 0, 0, 0, 0, 0, 0, 0, -z / y, 1, 0, 0, 0, 0, 1);
   }
 
@@ -478,6 +588,10 @@ export class GroundShadowMap {
     const maps = this.#maps;
     for (let i = 0; i < maps.length; i++) maps[i]!.dirty = true;
   }
+}
+
+function refuseHeight(height: number): never {
+  throw new RangeError(`${UPDATE}: heightAt must answer a finite number, got ${describeValue(height)}`);
 }
 
 // a loop, not every(): a still frame allocates no closure

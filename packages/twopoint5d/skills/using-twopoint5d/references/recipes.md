@@ -159,11 +159,76 @@ Pushing the player out of the colliders, a neon city, triggers and sounds:
 
 <!-- step: water -->
 
-<!-- step: shadows -->
+5. [Shadows that follow the slope](https://twopoint5d.dev/atlas/sprites/ground-shadow-map/) — `new GroundShadowMap({nearHalf, middleHalf, farHalf, endless: true, heightAt})` with the height function of your land, `setSun()` towards the sun, `add()` for the fields planted on it and `addMesh()` for a pylon, a wreck, a wall. The ground reads `shadeAtPoint(positionWorld)`, never `shadeAt(positionWorld.xz)`, which finds the shadow beside the foot on a hill; grass and folk take `groundShade(shadows)` and read by their height themselves. The lower the sun, the larger `farHalf`. A flat world leaves `heightAt` out and reads `shadeAt()`. [Shadows that follow the slope](https://twopoint5d.dev/docs/open-world/#shadows-that-follow-the-slope) is the whole page.
 
-<!-- step: wind -->
+6. [Gusts that run over the land](https://twopoint5d.dev/atlas/open-world/gusts/) — one `Wind` for all that stands, hangs or flies in it: `bendByWind(wind)` for sprites on their foot, `{weight: 'height'}` for models and impostors with `windHeight` set to their height, `{weight: 'hang'}` for banners and laundry; `gustNode()` for the ground and a flag, `gustAt()` for dust, a cape, a glider. `size` is about how far the gusts lie apart in units: 45 for a land in metres, about 10 for a roof or a street; in a world of pixels `bend` grows with it. Grass that also takes `bendByTracks()` needs `{weight: 'height'}`; what travels takes `sway: 0`. Guide: [gusts](https://twopoint5d.dev/docs/open-world/#gusts-that-run-over-the-land-wind).
 
-<!-- step: ground-tracks -->
+   ```ts check
+   import {bendByWind, defineMeshKind, FeatureMeshes, InstancePosition, Wind, Yaw} from '@spearwolf/twopoint5d';
+   import {BoxGeometry, MeshStandardMaterial} from 'three/webgpu';
+
+   const wind = new Wind({direction: [0.8, 0.6], strength: 0.3});
+
+   // masts that give way in a gust, their foot at y = 0; rows of vertices along the height let them bend
+   const Mast = defineMeshKind({features: [InstancePosition, Yaw, bendByWind(wind, {weight: 'height', bend: [0.05, 0.6]})]});
+   const geometry = new BoxGeometry(0.2, 9, 0.2, 1, 12, 1).translate(0, 4.5, 0);
+   export const masts = new FeatureMeshes(Mast, {
+     parts: [{geometry, material: new MeshStandardMaterial({color: '#c8d0d4'})}],
+     capacity: 200,
+     uniforms: {windHeight: 9},
+   });
+
+   export function step(deltaTime: number, storm: number, glider: {x: number; z: number; push(x: number, z: number): void}) {
+     wind.strength = storm; // 0 a breeze, 1 a storm
+     wind.update(deltaTime); // once per frame, before what reads it
+     const gust = wind.gustAt(glider.x, glider.z); // the same gust the masts bend in
+     glider.push(wind.x * gust, wind.z * gust);
+     masts.update();
+   }
+   ```
+
+7. [Ground tracks](https://twopoint5d.dev/atlas/open-world/ground-tracks/) — prints that stay and fade, grass that bends out of the way. Name the kinds of prints once, leave one as a foot lands, and draw a wheel's out by the way it travelled, or its line breaks up into dots. With the `Wind` of step 6 the grass takes `bendByWind(wind, {weight: 'height'})` in place of the `wave()` here. Guide: [tracks](https://twopoint5d.dev/docs/open-world/#tracks-in-the-ground-groundtracks).
+
+   ```ts check
+   import {bendByTracks, defineSprite, GroundTracks, gridBase, AxisBillboardPlacement, InstancePosition, QuadSize, TextureColor, wave} from '@spearwolf/twopoint5d';
+   import {color, mix, positionWorld} from 'three/tsl';
+   import type {MeshStandardNodeMaterial, WebGPURenderer} from 'three/webgpu';
+
+   declare const renderer: WebGPURenderer;
+   declare const ground: MeshStandardNodeMaterial;
+   declare const hero: {x: number; z: number; yaw: number; footLanded: boolean};
+   declare const wheel: {x: number; z: number; lastX: number; lastZ: number};
+
+   const tracks = new GroundTracks({
+     size: 80,
+     prints: {
+       boot: {life: 60, radius: 0.16, depth: 1, push: 0.3},
+       tyre: {life: 40, capacity: 3200, /* life · 40 units a second / 0.5 */ radius: 0.12, depth: 0.9, push: 0.3},
+     },
+   });
+
+   // the ground shows the prints, the grass gives way
+   ground.colorNode = mix(color('#8a8f7a'), color('#3d3a33'), tracks.at(positionWorld.xz).w);
+   export const Grass = defineSprite({
+     base: gridBase({columns: 1, rows: 4}),
+     features: [InstancePosition, AxisBillboardPlacement, QuadSize, TextureColor, bendByTracks(tracks), wave({weight: 'height'})],
+   });
+
+   export function frame(seconds: number) {
+     if (hero.footLanded) tracks.leave('boot', {x: hero.x, z: hero.z, yaw: hero.yaw});
+
+     const [dx, dz] = [wheel.x - wheel.lastX, wheel.z - wheel.lastZ];
+     const way = Math.hypot(dx, dz);
+     // the direction and the length of the way since the last print; after a jump or a respawn set lastX and lastZ first
+     if (way > 0.5) {
+       tracks.leave('tyre', {x: wheel.x, z: wheel.z, yaw: Math.atan2(dx, dz), length: way});
+       [wheel.lastX, wheel.lastZ] = [wheel.x, wheel.z];
+     }
+
+     tracks.follow(hero.x, hero.z);
+     tracks.update(seconds, renderer); // before the scene is drawn; a still frame draws nothing
+   }
+   ```
 
 <!-- step: grass-field -->
 
@@ -684,8 +749,8 @@ It fits where
 1. The places — a list of `{x, y, z, yaw?, scale?}`, from wherever the page has it: the grid of a city, a level file, a formula. For what grows or lies about, [natural scattering](https://twopoint5d.dev/atlas/sprites/scatter/): one `Scatter` for the trees, a second that follows it for the undergrowth; `placesWithin()` answers a rectangle, the same every time.
 2. [Impostor fields](https://twopoint5d.dev/atlas/sprites/impostor-field/) — your own models, trees or houses alike: near the camera as the model, far off as an [impostor](https://twopoint5d.dev/atlas/sprites/impostors/) baked at load, one handle either way. `addSpecies()` and `plant()` per species; a wood laid out in Blender as GPU instances comes in with `plantFrom()`, without a `Scatter`.
 3. [Sprite fields](https://twopoint5d.dev/atlas/sprites/sprite-field/) — your pictures: grass, flowers, bushes, lanterns, signs as billboards in chunks of the ground.
-4. [Ground shadows](https://twopoint5d.dev/atlas/sprites/ground-shadow-map/) — of the models on the ground (`shadeAt()`) and on the grass (`groundShade()`). For the ground alone, `shadow: true` on the field is enough; never both, or the ground darkens twice.
-5. [Waves](https://twopoint5d.dev/atlas/sprite-features/waves/) and [wind](https://twopoint5d.dev/atlas/sprite-features/wind/) — `weight: 'height'` for models, `'top'` for pictures, one strength for both layers; what does not sway leaves `wave()` out of its features. [Light patches](https://twopoint5d.dev/atlas/sprite-features/light-patches/) drift cloud shadow over all of it.
+4. [Ground shadows](https://twopoint5d.dev/atlas/sprites/ground-shadow-map/) — of the models on the ground (`shadeAt()`; on hills `heightAt` and `shadeAtPoint()`) and on the grass (`groundShade()`). For the ground alone, `shadow: true` on the field is enough; never both, or the ground darkens twice.
+5. [Waves](https://twopoint5d.dev/atlas/sprite-features/waves/) and [wind](https://twopoint5d.dev/atlas/sprite-features/wind/) — `weight: 'height'` for models, `'top'` for pictures, one strength for both layers; what does not sway leaves `wave()` out of its features. For gusts that are seen crossing the field, `bendByWind()` of a [`Wind`](https://twopoint5d.dev/atlas/open-world/gusts/) takes the place of `wave()` in both. [Light patches](https://twopoint5d.dev/atlas/sprite-features/light-patches/) drift cloud shadow over all of it.
 6. [Dissolve](https://twopoint5d.dev/atlas/sprite-features/dissolve/) or [glitch](https://twopoint5d.dev/atlas/sprite-features/glitch/) — an object that comes or goes, near or far. `dissolveScale` counts per unit of the model and per quad of the impostor, so set it per `form`, as below, or the grain jumps at the hand-over.
 7. [Endless fields](https://twopoint5d.dev/atlas/sprites/field-squares/) — a camera without a border: `FieldSquares` under a `Map2D` plants the squares around it and frees those behind, a `PlantingBudget` keeping each frame within its milliseconds. Same scatters, same fields; `plant()` goes, and the shadow map takes `endless: true`.
 

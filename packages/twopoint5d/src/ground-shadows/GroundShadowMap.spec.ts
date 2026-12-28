@@ -1,4 +1,4 @@
-import {vec2} from 'three/tsl';
+import {vec2, vec3} from 'three/tsl';
 import {
   BatchedMesh,
   BoxGeometry,
@@ -12,11 +12,12 @@ import {
   PerspectiveCamera,
   RenderTarget,
   SkinnedMesh,
+  Vector2,
   Vector3,
 } from 'three/webgpu';
 import {describe, expect, it, vi} from 'vitest';
 import {recordingRenderer} from '../testing/recordingRenderer.js';
-import {textureNodesOf} from '../testing/spriteGraph.js';
+import {graphSignature, nodesOf, textureNodesOf} from '../testing/spriteGraph.js';
 import {GroundShadowMap, type GroundShadowMapOptions} from './GroundShadowMap.js';
 
 const HALVES = {mapSize: 256, nearHalf: 16, middleHalf: 64, farHalf: 512};
@@ -85,6 +86,35 @@ describe('GroundShadowMap', () => {
       expect(() => make({endless: 'yes' as unknown as boolean})).toThrow(
         new TypeError('new GroundShadowMap(): endless must be true or false, got "yes"'),
       );
+    });
+
+    it('a heightAt that is no function', () => {
+      expect(() => make({heightAt: 20 as unknown as () => number})).toThrow(
+        new TypeError('new GroundShadowMap(): heightAt must be a function, got 20'),
+      );
+    });
+
+    it('a heightAt that answers no finite number; every map stays where it was', () => {
+      let height: unknown = 0;
+      const {map, camera, renderer} = drawn({heightAt: () => height as number});
+      const near = camera.position.clone();
+      camera.position.x = 300;
+      for (const [answer, told] of [
+        [Number.NaN, 'NaN'],
+        [undefined, 'undefined'],
+        ['12', '"12"'],
+      ] as const) {
+        height = answer;
+        expect(() => map.update(camera, renderer)).toThrow(
+          new RangeError(`GroundShadowMap#update(): heightAt must answer a finite number, got ${told}`),
+        );
+      }
+      expect(renderer.halvesDrawn()).toEqual([]);
+
+      height = 0;
+      camera.position.copy(near);
+      map.update(camera, renderer);
+      expect(renderer.halvesDrawn()).toEqual([]);
     });
 
     it('addMesh of what is no Mesh', () => {
@@ -157,6 +187,12 @@ describe('GroundShadowMap', () => {
         new TypeError('GroundShadowMap#shadeAt(): xz must be a TSL node, got 3'),
       );
     });
+
+    it('shadeAtPoint of what is no node', () => {
+      expect(() => make().shadeAtPoint(new Vector3() as unknown as Node<'vec3'>)).toThrow(
+        /^GroundShadowMap#shadeAtPoint\(\): point must be a TSL node, got /,
+      );
+    });
   });
 
   it('the first update draws the far, the middle and the near map', () => {
@@ -181,6 +217,24 @@ describe('GroundShadowMap', () => {
     const {map, camera, renderer} = drawn();
     map.update(camera, renderer);
     expect(renderer.halvesDrawn()).toEqual([]);
+  });
+
+  it.each(['clear', 'render'] as const)('a renderer whose %s() throws gets its state back, and the next update draws', (call) => {
+    const map = make();
+    const renderer = recordingRenderer();
+    const target = new RenderTarget(4, 4);
+    renderer.setRenderTarget(target);
+    renderer.setClearColor(0x336699, 0.25);
+    vi.spyOn(renderer, call).mockImplementationOnce(() => {
+      throw new Error('not initialized');
+    });
+    const camera = cameraAt(0, 5, 0);
+    expect(() => map.update(camera, renderer)).toThrow('not initialized');
+    expect(renderer.getRenderTarget()).toBe(target);
+    expect(renderer.getClearColor(new Color() as never).getHex()).toBe(0x336699);
+    expect(renderer.getClearAlpha()).toBe(0.25);
+    map.update(camera, renderer);
+    expect(renderer.halvesDrawn()).toEqual([512, 64, 16]);
   });
 
   it('the near map follows after an eighth of its half, the middle map after a sixteenth of its side', () => {
@@ -460,6 +514,159 @@ describe('GroundShadowMap', () => {
     expect(() => map.shadeAt(vec2(0, 0) as unknown as Node<'vec2'>)).toThrow(
       new Error('GroundShadowMap#shadeAt(): the map is disposed'),
     );
+    expect(() => map.shadeAtPoint(vec3(0, 0, 0) as unknown as Node<'vec3'>)).toThrow(
+      new Error('GroundShadowMap#shadeAtPoint(): the map is disposed'),
+    );
+  });
+
+  describe('on hills', () => {
+    // 1 unit of height shifts a point 2 along -x and 1 along -z: every centre below is a whole number
+    const SUN = new Vector3(2, 1, 1);
+
+    /** The centres of the maps by their halves, after the first update of a map in SUN. */
+    const centresOf = (map: GroundShadowMap, camera: PerspectiveCamera, sun = SUN) => {
+      const renderer = recordingRenderer();
+      map.setSun(sun);
+      map.update(camera, renderer);
+      const halves = renderer.halvesDrawn();
+      return Object.fromEntries(renderer.draws.map(({camera: {position}}, i) => [halves[i], [position.x, position.z]]));
+    };
+
+    it('the maps lie around the ground under the camera, laid onto y = 0 along the sun', () => {
+      const asked: number[][] = [];
+      const map = make({
+        endless: true,
+        heightAt: (x, z) => {
+          asked.push([x, z]);
+          return 20;
+        },
+      });
+      expect(centresOf(map, cameraAt(100, 25, 60))).toEqual({512: [60, 40], 64: [60, 40], 16: [60, 40]});
+      expect(asked).toEqual([[100, 60]]);
+    });
+
+    it('the ground below y = 0 shifts them the other way', () => {
+      const map = make({endless: true, heightAt: () => -20});
+      expect(centresOf(map, cameraAt(100, -15, 60))).toEqual({512: [140, 80], 64: [140, 80], 16: [140, 80]});
+    });
+
+    it('the near map takes the height of the camera above its ground', () => {
+      const {map, camera, renderer} = drawn({heightAt: () => 200});
+      expect(renderer.halvesDrawn()).toEqual([]);
+      camera.position.y = 210;
+      map.update(camera, renderer);
+      expect(renderer.halvesDrawn()).toEqual([]);
+      camera.position.y = 220;
+      map.update(camera, renderer);
+      expect(renderer.halvesDrawn()).toEqual([32]);
+    });
+
+    it('the finite far map lies about the origin, laid onto y = 0 from the height there', () => {
+      const map = make({heightAt: (x) => (x === 0 ? 8 : 20)});
+      const camera = cameraAt(100, 25, 60);
+      expect(centresOf(map, camera)).toEqual({512: [-16, -8], 64: [60, 40], 16: [60, 40]});
+
+      const renderer = recordingRenderer();
+      camera.position.x = 1000;
+      map.update(camera, renderer);
+      expect(renderer.halvesDrawn()).toEqual([64, 16]);
+    });
+
+    it('a ground climbed under a camera that stays at its x and z moves the maps', () => {
+      let height = 0;
+      const {map, camera, renderer} = drawn({heightAt: () => height, endless: true});
+      map.setSun(SUN);
+      map.update(camera, renderer);
+      renderer.reset();
+      height = 1;
+      map.update(camera, renderer);
+      expect(renderer.halvesDrawn()).toEqual([16]);
+      height = 5;
+      renderer.reset();
+      map.update(camera, renderer);
+      expect(renderer.halvesDrawn()).toEqual([64, 16]);
+    });
+
+    it('a sun at or below the horizon shifts nothing', () => {
+      const map = make({heightAt: () => 20, endless: true});
+      expect(centresOf(map, cameraAt(100, 25, 60), new Vector3(1, 0, 0))).toEqual({512: [100, 60], 64: [100, 60], 16: [100, 60]});
+    });
+
+    it('a roof far from the origin lies in the far map with endless, seen from beside it', () => {
+      const sun = new Vector3(-0.4, 1, -0.3);
+      const roof = {nearHalf: 12, middleHalf: 24, farHalf: 48, heightAt: () => 64};
+      // the middle of the roof at (300, 64, 200) reads y = 0 at (325.6, 219.2)
+      const holds = (endless: boolean) => {
+        const [x, z] = centresOf(make({...roof, endless}), cameraAt(300, 70, 240), sun)[48]!;
+        return Math.max(Math.abs(325.6 - x!), Math.abs(219.2 - z!)) < 0.95 * 48;
+      };
+      expect(holds(true)).toBe(true);
+      expect(holds(false)).toBe(false);
+    });
+
+    it('without heightAt the maps lie around the camera, whatever the sun', () => {
+      const map = make({endless: true});
+      expect(centresOf(map, cameraAt(100, 5, 60))).toEqual({512: [100, 60], 64: [100, 60], 16: [100, 60]});
+    });
+
+    it('shadeAtPoint reads the three maps, shifted by the height of the point', () => {
+      const map = make({heightAt: () => 0});
+      const renderer = recordingRenderer();
+      map.update(cameraAt(0, 5, 0), renderer);
+      const node = map.shadeAtPoint(vec3(1, 2, 3) as unknown as Node<'vec3'>);
+      expect(node.isNode).toBe(true);
+      const textures = new Set(textureNodesOf(node).map((texture) => texture.value));
+      for (const {target} of renderer.draws) expect(textures).toContain(target!.texture);
+
+      const shiftIn = (root: Node) => {
+        const flat = new Set(nodesOf(map.shadeAt(vec2(0, 0) as unknown as Node<'vec2'>)));
+        const added = [...nodesOf(root)].filter((it) => !flat.has(it));
+        const values = added.map((it) => (it as unknown as {value?: unknown}).value);
+        return values.filter((value): value is Vector2 => value instanceof Vector2);
+      };
+      // of the uniforms, the shift alone is one shadeAt() does not read
+      const shifts = () => shiftIn(node).map((shift) => shift.toArray());
+      map.setSun(SUN);
+      map.update(cameraAt(0, 5, 0), renderer);
+      expect(shifts()).toEqual([[expect.closeTo(2, 12), expect.closeTo(1, 12)]]);
+
+      // the readers turn with the maps: a map not drawn yet for the new sun is read by the old one
+      map.setSun(new Vector3(1, 1, 0));
+      expect(shifts()).toEqual([[expect.closeTo(2, 12), expect.closeTo(1, 12)]]);
+      // a camera nowhere moves no map, but the maps are drawn for the new sun
+      renderer.reset();
+      map.update(cameraAt(Number.NaN, 5, 0), renderer);
+      expect(renderer.halvesDrawn()).toEqual([512, 64, 16]);
+      expect(shifts()).toEqual([[expect.closeTo(1, 12), 0]]);
+
+      map.setSun(new Vector3(1, -1, 0));
+      map.update(cameraAt(0, 5, 0), renderer);
+      expect(shifts()).toEqual([[0, 0]]);
+    });
+
+    it('an update that throws leaves the readers with the maps', () => {
+      let height = 20;
+      const map = make({heightAt: () => height});
+      const renderer = recordingRenderer();
+      const camera = cameraAt(0, 25, 0);
+      map.setSun(SUN);
+      map.update(camera, renderer);
+      const uniforms = () =>
+        [...nodesOf(map.shadeAtPoint(vec3(0, 0, 0) as unknown as Node<'vec3'>))]
+          .map((node) => (node as unknown as {value?: unknown}).value)
+          .filter((value): value is Vector2 => value instanceof Vector2)
+          .map((value) => value.toArray());
+      const before = uniforms();
+      map.setSun(new Vector3(1, 1, 0));
+      height = Number.NaN;
+      expect(() => map.update(camera, renderer)).toThrow(RangeError);
+      expect(uniforms()).toEqual(before);
+    });
+
+    it('shadeAt reads as on a flat ground', () => {
+      const at = () => vec2(1, 2) as unknown as Node<'vec2'>;
+      expect(graphSignature(make({heightAt: () => 20}).shadeAt(at()))).toBe(graphSignature(make().shadeAt(at())));
+    });
   });
 });
 
