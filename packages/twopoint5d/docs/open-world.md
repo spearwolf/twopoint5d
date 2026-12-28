@@ -230,6 +230,10 @@ A car that is shoved on a bridge, a howl whose volume follows the gust at the li
 gust drives over a street: the same line. A `ParticleEmitter` flies by the plain data of its def and is
 not blown about.
 
+The lookbook demo *rooftop duel* is a fight in one wind: washing, masts and weeds bend by `bendByWind()`, the wet
+roofs, the mist and the rain read `gustNode()`, and `gustAt()` drives a scarf, a coat and loose paper, carries a
+jump over the street, makes a kick hit harder and tells upwind of the fighters which gust comes next.
+
 ### Strength, speed and size for your scene
 
 `size` is about how far the gusts follow each other along the wind — a gust itself is some half as long,
@@ -358,7 +362,9 @@ alive.
 - **Drawing on demand.** The wind reports no motion by itself: the frame step that calls `wind.update()`
   answers `'steady'`, see [an animation that never ends](display.md#an-animation-that-never-ends).
 - **The direction does not turn**, since the fronts lie across it: turning them would sweep the whole
-  pattern around the origin of the world. A wind from elsewhere is another `Wind`, for the next scene.
+  pattern around the origin of the world. A wind from elsewhere is another `Wind`, for the next scene, or beside it: two
+  winds of the same settings, what bends once for each, and only the set of the wind that blows is drawn. With a
+  breeze of 0 in every `bend` all of it stands straight at `strength` 0, and the change falls into that lull.
 - **No lee.** Neither a hill nor a house shelters what stands behind it. A gust is flat over the ground,
   at every height the same.
 - **Who disposes what.** The wind is yours: `wind.dispose()` once the fields and materials that read it
