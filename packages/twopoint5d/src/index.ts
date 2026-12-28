@@ -17,3 +17,4 @@ export * from './scatter/public-api.js';
 export * from './ground-shadows/public-api.js';
 export * from './ground-tracks/public-api.js';
 export * from './wind/public-api.js';
+export * from './grass/public-api.js';
