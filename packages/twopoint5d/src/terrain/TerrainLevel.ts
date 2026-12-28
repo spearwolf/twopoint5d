@@ -19,6 +19,9 @@ import {describeValue} from '../utils/describeValue.js';
 /** What `Terrain#update()` calls on its renderer: a `WebGPURenderer` has it. */
 export type TerrainRenderer = Pick<WebGPURenderer, 'copyTextureToTexture'>;
 
+/** The page's function, asked with the distance between two samples of the level. */
+type HeightAt = (x: number, z: number, spacing: number) => number;
+
 /** A height splits into a multiple of this and a rest of at most half of it, each a half float of its own. */
 const HEIGHT_STEP = 16;
 /** Up to 2048 steps a half float holds every whole number. */
@@ -224,7 +227,7 @@ export class TerrainLevel {
   }
 
   /** Works one row of `tile` out — of its heights, then of each layer, then of what goes to the tape —, and answers whether it was the last. */
-  step(tile: TerrainTile, heightAt: (x: number, z: number) => number): boolean {
+  step(tile: TerrainTile, heightAt: HeightAt): boolean {
     const work = tile.work!;
     const {side} = this.#heightTape;
     let row = work.row++;
@@ -245,15 +248,15 @@ export class TerrainLevel {
     return row === side - 1;
   }
 
-  #workHeights(tile: TerrainTile, heights: Float32Array, row: number, heightAt: (x: number, z: number) => number): void {
-    const {texels, tileSize} = this;
+  #workHeights(tile: TerrainTile, heights: Float32Array, row: number, heightAt: HeightAt): void {
+    const {texels, tileSize, texel} = this;
     const {side} = this.#heightTape;
     // counted from the origin and not from the tile: two tiles ask for the samples they share at the same place
     const z = ((tile.row * texels + row - GUTTER) * tileSize) / texels;
     let min = Number.POSITIVE_INFINITY;
     let max = Number.NEGATIVE_INFINITY;
     for (let i = 0; i < side; i++) {
-      const height = checkHeight(heightAt(((tile.col * texels + i - GUTTER) * tileSize) / texels, z));
+      const height = checkHeight(heightAt(((tile.col * texels + i - GUTTER) * tileSize) / texels, z, texel));
       heights[row * side + i] = height;
       if (i < GUTTER || i > texels + GUTTER) continue;
       if (height < min) min = height;

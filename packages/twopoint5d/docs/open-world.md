@@ -303,6 +303,52 @@ export const terrain = new Terrain({
   const place = fract(atan(layer.g.sub(0.5), layer.r.sub(0.5)).div(2 * Math.PI).add(1));
   ```
 
+### Steps and terraces far off
+
+A step finer than the distance between two samples cannot be drawn: on a coarse level the walls of the terraces above
+come out as rows of teeth. So `heightAt` is told that distance, `spacing`, as its third argument, and leaves out what
+does not fit. Here the steps give way to the slope they were cut from, as high as they are on average, so that nothing
+rises or sinks where one level runs into the next:
+
+```ts check
+import {Terrain} from '@spearwolf/twopoint5d';
+
+declare const slope: (x: number, z: number) => number;
+declare const noise: (x: number, z: number) => number; // 0 to 1, a cell a unit
+
+const STOREY = 6;
+const WALL = 0.12;
+
+const heightAt = (x: number, z: number, spacing = 0) => {
+  let height = slope(x, z);
+  // rough ground: octaves of noise down to a cell of 2 units, on a coarse level only those of two samples and more
+  for (let size = 128; size >= Math.max(2, 2 * spacing); size /= 2) height += (size / 40) * (noise(x / size, z / size) - 0.5);
+
+  const storeys = height / STOREY;
+  const floor = Math.floor(storeys);
+  const steps = STOREY * (floor + Math.max(0, (storeys - floor - 1 + WALL) / WALL));
+  const mean = height - (STOREY * (1 - WALL)) / 2; // a floor lies below its slope
+  const away = Math.min(1, Math.max(0, (spacing - 1) / 3)); // whole steps up to a sample every unit, none from 4 on
+  return steps + (mean - steps) * away;
+};
+
+export const terrain = new Terrain({
+  heightAt,
+  levels: [
+    {tileSize: 40, view: 560, texels: 64}, // asks with a spacing of 0.625
+    {tileSize: 160, view: 2240, texels: 32}, // and with one of 5
+  ],
+});
+```
+
+- **Give it a default.** Only a level says its `spacing`. `terrain.height()` at a place no level holds, a `Scatter` and a
+  `GroundShadowMap` ask with x and z alone, and are to hear of the land in full.
+- **A function that ignores it** answers as ever. One of yours whose third parameter is something else, the octaves of a
+  noise, goes in wrapped: `heightAt: (x, z) => noise(x, z)`.
+- **What stands far off** is planted by the function in full, on ground that is drawn without its steps: it hovers or
+  sinks by what you left out, half a storey here. Keep that below what one sees at the distance.
+- **The terraces stay in sight** where the material paints their edges out of a layer, as above.
+
 ### What stands on it, drives over it and clicks on it
 
 ```ts check
@@ -373,7 +419,7 @@ export function groundUnderPointer(): Vector3 | undefined {
 
 | `new Terrain({…})` | what it is | default | when to touch it |
 | --- | --- | --- | --- |
-| `heightAt` | `(x, z) => height`, from −32 768 to 32 768 | — | always |
+| `heightAt` | `(x, z, spacing) => height`, from −32 768 to 32 768; `spacing` is the distance between two samples of the level that asks, `undefined` where none does | — | always |
 | `levels` | windows of ground, from fine to coarse | one: `{tileSize: 80, view: 1120, texels: 64}` | a horizon farther than 560 units, a world of another scale |
 | `levels[i].tileSize` | the side of a tile; a whole multiple of the finer level's | — | smaller for less work in one piece |
 | `levels[i].view` | the side of the square of ground around the viewer | — | twice as far as the level should reach |
