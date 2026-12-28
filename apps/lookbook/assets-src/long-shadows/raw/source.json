@@ -1,0 +1,272 @@
+{
+  "service": "Higgsfield (higgsfield.ai), CLI `higgsfield`",
+  "date": "2026-12-28",
+  "license": "CC0-1.0",
+  "notes": [
+    "The pictures are scaled down and stored as WebP.",
+    "`multi_image_to_3d` answers one GLB with its picture inside: the model lies here without it, the picture beside it as WebP at quality 92.",
+    "The three dead were cut out of the two line-ups, one by one, before they became models; the drawn shadow between their feet was painted over."
+  ],
+  "pictures": [
+    {
+      "file": "key-art.webp",
+      "model": "gpt_image_2_6 (GPT Image 2.6)",
+      "job": "64a99f52-17c9-4c43-91a8-6dde958b99a9",
+      "prompt": "Wide cinematic establishing shot, graphic novel ink illustration, nearly monochrome: bone-white paper, warm ash greys, deep solid blacks, heavy brush ink, dry-brush texture, hard light. One single accent colour in the whole picture: a burnt vermilion orange. Post-apocalyptic rolling plain of dead grass and dust, wave after wave of low hills to the horizon, last hour of the day. A huge flat vermilion sun disc sits low at the upper left just above the hills. In the middle distance a line of leaning steel lattice power pylons with torn hanging cables marches over the ridges, a water tower on stilts, a gutted empty billboard frame, two wrecked cars, bare dead trees. In the foreground on a ridge a lone survivor seen from behind, long torn coat, big backpack, a small vermilion scarf, walking. Every object throws an enormous long solid-black ink shadow towards the lower right that runs down one slope and up the next, following the curve of the ground, hundreds of metres long. On the crest at the left dozens of tiny shambling thin human silhouettes come over the hill against the light, their long thin shadows crawling down the slope ahead of them toward the survivor. Vast empty pale sky with a few dry-brush cloud strokes. Strong composition, great depth, atmospheric perspective fading to bone. No text, no lettering, no logo, no border, no gore.",
+      "settings": {
+        "aspect_ratio": "16:9",
+        "quality": "high",
+        "resolution": "2k"
+      }
+    },
+    {
+      "file": "survivor-front.webp",
+      "model": "nano_banana_flash (Nano Banana 2)",
+      "job": "95aa4edf-7684-401d-89f3-8573827b6d96",
+      "prompt": "Character model sheet, exact FRONT view, full body, standing upright in a relaxed A-pose: arms straight and held 40 degrees away from the body, legs slightly apart, both feet flat. The lone survivor of this picture: gaunt weathered person in their thirties, black tousled hair, a big vermilion-orange torn scarf wrapped around the neck and hanging down the back, long torn dark leather coat to the shins closed at the front, wrapped forearms, patched trousers, heavy laced boots, big patched backpack with a bedroll. The scarf is the only colour. Graphic novel ink illustration, nearly monochrome bone-white, warm ash greys and deep solid blacks, heavy brush ink, dry-brush texture, clean readable shapes. Plain flat light grey background, no ground shadow, soft even lighting, no cast light, no text.",
+      "settings": {
+        "aspect_ratio": "3:4",
+        "resolution": "2k"
+      },
+      "references": ["key-art.webp"]
+    },
+    {
+      "file": "survivor-back.webp",
+      "model": "nano_banana_flash (Nano Banana 2)",
+      "job": "88968a2e-24d4-4a47-9050-a5633f79ee97",
+      "prompt": "The exact same character in the exact same A-pose, now seen from directly BEHIND: back of the black tousled hair, the vermilion scarf around the neck with two long torn ends hanging down over the pack, the big patched canvas backpack with straps and pockets, the bedroll strapped under it, the long torn coat split at the back, boots from behind. Same ink drawing style, same scale, same plain flat light grey background, no ground shadow, no text.",
+      "settings": {
+        "aspect_ratio": "3:4",
+        "resolution": "2k"
+      },
+      "references": ["survivor-front.webp"]
+    },
+    {
+      "file": "dead-front.webp",
+      "model": "nano_banana_flash (Nano Banana 2)",
+      "job": "788dc2a9-bc49-48e2-9460-452c8ea5b822",
+      "prompt": "Character lineup of three different walking dead, full body, each exact FRONT view standing in an A-pose with the arms straight and held 40 degrees away from the body and the legs slightly apart, wide gaps between the three, all the same scale. Left: a tall emaciated old man in a ragged suit jacket and torn trousers, bald, one shoulder higher. Middle: a thin woman with long matted hair over the face, a torn long dress and a cardigan. Right: a broad hunched worker in a ripped boiler suit and a hood. Skin like dry bark and paper, sunken black eyes, dusty torn clothes, silhouettes thin and jagged. Purely grey, bone and black, no colour at all, no blood, no wounds, no gore. Graphic novel ink illustration, nearly monochrome bone-white, warm ash greys and deep solid blacks, heavy brush ink, dry-brush texture, clean readable shapes. Plain flat light grey background, no ground shadow, soft even lighting, no cast light, no text.",
+      "settings": {
+        "aspect_ratio": "4:3",
+        "resolution": "2k"
+      },
+      "references": ["key-art.webp"]
+    },
+    {
+      "file": "dead-back.webp",
+      "model": "nano_banana_flash (Nano Banana 2)",
+      "job": "35393720-af31-4cfb-aef9-e96c02937fa5",
+      "prompt": "The exact same three characters in the exact same A-pose, same order left to right mirrored as if the camera walked around them, now all seen from directly BEHIND: the backs of the ragged suit jacket, of the matted long hair with cardigan and torn dress, of the hooded boiler suit. Same ink drawing style, same scale, same plain flat light grey background, no ground shadow, no text.",
+      "settings": {
+        "aspect_ratio": "4:3",
+        "resolution": "2k"
+      },
+      "references": ["dead-front.webp"]
+    },
+    {
+      "file": "car-front.webp",
+      "model": "gpt_image_2_6 (GPT Image 2.6)",
+      "job": "1e4fd999-14d2-41a6-9451-64fcd08ec05d",
+      "prompt": "Concept picture of a single wrecked four-door sedan from the 1970s, burnt out and stripped, no glass, one door hanging open, flat tyres, dented roof, rust streaks and soot, three-quarter front view from slightly above, whole car in frame. Generic design, no brand, no badge. Graphic novel ink illustration, nearly monochrome bone-white, warm ash greys and deep solid blacks, heavy brush ink, dry-brush texture, clean readable shapes. Plain flat light grey background, no ground shadow, soft even lighting, no cast light, no text.",
+      "settings": {
+        "aspect_ratio": "4:3",
+        "quality": "medium",
+        "resolution": "1k"
+      },
+      "references": ["key-art.webp"]
+    },
+    {
+      "file": "car-side.webp",
+      "model": "gpt_image_2_6 (GPT Image 2.6)",
+      "job": "c23b2525-4484-4a38-95c5-5b7720a25f16",
+      "prompt": "The same wrecked car, exact same damage, now in exact side view, the open door towards the camera, the whole car in frame. Same ink drawing style, same scale, same plain flat light grey background, no ground shadow, no text.",
+      "settings": {
+        "aspect_ratio": "3:2",
+        "quality": "medium",
+        "resolution": "1k"
+      },
+      "references": ["car-front.webp"]
+    },
+    {
+      "file": "car-rear.webp",
+      "model": "gpt_image_2_6 (GPT Image 2.6)",
+      "job": "b1f7524d-4172-4ece-84d0-5617e5fefa82",
+      "prompt": "The same wrecked car, exact same damage and colours, now in three-quarter REAR view from the opposite side, slightly from above, boot lid sprung open, the whole car in frame. Same ink drawing style, same scale, same plain flat light grey background, no ground shadow, no text.",
+      "settings": {
+        "aspect_ratio": "4:3",
+        "quality": "medium",
+        "resolution": "1k"
+      },
+      "references": ["car-front.webp"]
+    },
+    {
+      "file": "ground.webp",
+      "model": "gpt_image_2_6 (GPT Image 2.6)",
+      "job": "3f8a135d-7343-40f5-ac5d-77a5811d3705",
+      "prompt": "Seamless tileable texture, straight top-down orthographic view of dry dead ground: short flattened dead grass, straw, dust, small cracks and pebbles, drawn as a graphic novel ink illustration with dry-brush strokes on bone-white paper, ash grey wash, sparse black ink ticks. Even density, no large features, no shadows, no perspective, flat even light. Only bone, warm grey and black.",
+      "settings": {
+        "aspect_ratio": "1:1",
+        "quality": "medium",
+        "resolution": "2k"
+      }
+    },
+    {
+      "file": "road.webp",
+      "model": "gpt_image_2_6 (GPT Image 2.6)",
+      "job": "77e67b9b-5703-4a4d-a446-df7f834e7b25",
+      "prompt": "Seamless tileable texture, straight top-down orthographic view of an old cracked asphalt surface half covered by blown dust, drawn as a graphic novel ink illustration with dry-brush strokes, ash grey wash, black ink cracks, bone-white dust drifts. Even density, no road markings, no shadows, no perspective, flat even light. Only bone, warm grey and black.",
+      "settings": {
+        "aspect_ratio": "1:1",
+        "quality": "medium",
+        "resolution": "1k"
+      }
+    },
+    {
+      "file": "brush.webp",
+      "model": "gpt_image_2_6 (GPT Image 2.6)",
+      "job": "a400c423-a404-4afc-8382-68fabf10bc58",
+      "prompt": "Seamless tileable texture of dense horizontal dry-brush ink strokes: black Chinese ink dragged with a nearly dry wide bristle brush across rough white paper, long parallel horizontal streaks with broken bristle gaps, about half black and half white, even density over the whole square, pure black on pure white.",
+      "settings": {
+        "aspect_ratio": "1:1",
+        "quality": "medium",
+        "resolution": "1k"
+      }
+    },
+    {
+      "file": "clouds.webp",
+      "model": "gpt_image_2_6 (GPT Image 2.6)",
+      "job": "840fffe5-9ad0-4b0e-9ce2-6055efd16203",
+      "prompt": "Wide sky panorama for a graphic novel: a few long torn dry-brush cloud strokes in warm grey ink wash on empty bone-white paper, swept by wind in one direction, most of the sky empty, clouds thinning towards the bottom, no sun, no land, no horizon line, no birds, no text.",
+      "settings": {
+        "aspect_ratio": "21:9",
+        "quality": "medium",
+        "resolution": "2k"
+      }
+    },
+    {
+      "file": "tufts.webp",
+      "model": "gpt_image_2_6 (GPT Image 2.6)",
+      "job": "ec9ac197-d406-4d45-85c2-c23de2d8d811",
+      "prompt": "Sprite sheet of eight separate tufts of dead dry grass and weeds in two rows of four with wide empty gaps between them, side view, each rooted at its flat bottom, tall thin bent blades and seed heads blown to the right, dry thistle, broken reeds; graphic novel ink illustration: bone-white blades with black ink outlines and dry-brush ash shade at the roots. Transparent background, no ground, no shadow, no text.",
+      "settings": {
+        "aspect_ratio": "3:2",
+        "background": "transparent",
+        "quality": "medium",
+        "resolution": "2k"
+      }
+    },
+    {
+      "file": "clumps.webp",
+      "model": "gpt_image_2_6 (GPT Image 2.6)",
+      "job": "b40a81e8-93c2-4062-899e-7f6e08c725be",
+      "prompt": "Sprite sheet of six separate wide dense clumps of tall dead prairie grass in two rows of three with empty gaps between them, side view, each clump about as wide as tall and rooted along its flat bottom edge, hundreds of thin long blades densely packed at the root and fanning out, tips and seed heads all blown to the right by the wind; graphic novel ink illustration: bone-white and pale ash blades drawn with thin black ink outlines, solid black ink between the blades near the root. Transparent background, no ground, no shadow, no text.",
+      "settings": {
+        "aspect_ratio": "3:2",
+        "background": "transparent",
+        "quality": "high",
+        "resolution": "2k"
+      }
+    },
+    {
+      "file": "poster.webp",
+      "model": "gpt_image_2_6 (GPT Image 2.6)",
+      "job": "86e0d2af-2799-45cb-8c2c-22f0dccd0d93",
+      "prompt": "A sun-bleached torn roadside billboard poster from the 1970s, front view, flat, fills the whole picture edge to edge: a huge flat vermilion-orange sun setting behind a row of identical little suburban houses, large faded headline reading \"GOLDEN HOUR ESTATES\", small line under it reading \"EVERY HOME A SUNSET\". Paper peeling off in strips, about a third of the sheet torn away showing pure black behind it, stains, cracks. Graphic novel ink illustration, bone-white, ash grey and black, the sun is the only colour. No logo.",
+      "settings": {
+        "aspect_ratio": "21:9",
+        "quality": "high",
+        "resolution": "1k"
+      }
+    }
+  ],
+  "models": [
+    {
+      "files": ["survivor.glb", "survivor.webp"],
+      "model": "multi_image_to_3d (Meshy, Multi-Image to 3D)",
+      "job": "d1a8a66f-2018-425c-97bb-2825881e4be6",
+      "references": ["survivor-front.webp", "survivor-back.webp"],
+      "settings": {
+        "enable_animation": false,
+        "enable_pbr": false,
+        "enable_rigging": true,
+        "pose_mode": "a-pose",
+        "rigging_height_meters": 1.8,
+        "should_remesh": true,
+        "should_texture": true,
+        "symmetry_mode": "off",
+        "target_polycount": 20000,
+        "topology": "triangle"
+      }
+    },
+    {
+      "files": ["suit.glb", "suit.webp"],
+      "model": "multi_image_to_3d (Meshy, Multi-Image to 3D)",
+      "job": "808b9555-367c-4809-9c8a-dca6b8b5350d",
+      "references": ["dead-front.webp", "dead-back.webp"],
+      "settings": {
+        "enable_animation": false,
+        "enable_pbr": false,
+        "enable_rigging": true,
+        "pose_mode": "a-pose",
+        "rigging_height_meters": 1.8,
+        "should_remesh": true,
+        "should_texture": true,
+        "symmetry_mode": "off",
+        "target_polycount": 10000,
+        "topology": "triangle"
+      }
+    },
+    {
+      "files": ["dress.glb", "dress.webp"],
+      "model": "multi_image_to_3d (Meshy, Multi-Image to 3D)",
+      "job": "233158f5-ac93-470c-be68-2fa3b1aea99b",
+      "references": ["dead-front.webp", "dead-back.webp"],
+      "settings": {
+        "enable_animation": false,
+        "enable_pbr": false,
+        "enable_rigging": true,
+        "pose_mode": "a-pose",
+        "rigging_height_meters": 1.8,
+        "should_remesh": true,
+        "should_texture": true,
+        "symmetry_mode": "off",
+        "target_polycount": 10000,
+        "topology": "triangle"
+      }
+    },
+    {
+      "files": ["hood.glb", "hood.webp"],
+      "model": "multi_image_to_3d (Meshy, Multi-Image to 3D)",
+      "job": "9537ff22-f222-4947-ae76-829df9b86f75",
+      "references": ["dead-front.webp", "dead-back.webp"],
+      "settings": {
+        "enable_animation": false,
+        "enable_pbr": false,
+        "enable_rigging": true,
+        "pose_mode": "a-pose",
+        "rigging_height_meters": 1.8,
+        "should_remesh": true,
+        "should_texture": true,
+        "symmetry_mode": "off",
+        "target_polycount": 10000,
+        "topology": "triangle"
+      }
+    },
+    {
+      "files": ["car.glb", "car.webp"],
+      "model": "multi_image_to_3d (Meshy, Multi-Image to 3D)",
+      "job": "950b53fc-43e4-4140-b158-3d33663220b7",
+      "references": ["car-front.webp", "car-side.webp", "car-rear.webp"],
+      "settings": {
+        "enable_animation": false,
+        "enable_pbr": false,
+        "enable_rigging": false,
+        "should_remesh": true,
+        "should_texture": true,
+        "symmetry_mode": "off",
+        "target_polycount": 14000,
+        "topology": "triangle"
+      }
+    }
+  ]
+}

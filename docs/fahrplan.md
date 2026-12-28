@@ -57,6 +57,8 @@ gilt das Proposal. **M** hei√üt: macht der Maintainer selbst oder gibt es ausdr√
 
 - [x] **M** Freigabe (2026-12-28)
 - [x] 4a. `heightAt` und `shadeAtPoint()` (Phase A)
+- [x] Neue Demo `long-shadows`: Endzeit-Ebene in Tusche, die Sonne zieht der Besucher, im Schatten verlieren die Toten
+      seine Spur
 - [ ] 4b. Die Demo ohne den flachen Zwillingswald (Phase B)
 
 ### 5. Objekte pro Kachel: `ObjectSquares`

@@ -9,7 +9,7 @@ exports:
   - GroundShadowRenderer
   - groundShade
 builds: [open-world, strategy-2-5d, website-visual]
-demos: [gale-wood, hacker-wood]
+demos: [long-shadows, gale-wood, hacker-wood]
 guide:
   - sprites.md#shadows-on-the-ground-groundshadowmap
   - sprites.md#a-forest-that-shadows-its-ground-and-its-grass
@@ -61,7 +61,7 @@ shadows start at the foot of every tree, pylon and wreck and follow the slope th
   meshes, which impostors cannot take part in.
 - The shadow a sprite or a skinned figure throws, a fighter on that roof: they take the shadow of the ground through
   `groundShade()` and cast none into the map. Sprites cast through a [shadow pass](shadows-and-reflections.md), skinned
-  models through the shadow maps of three.js.
+  models through the shadow maps of three.js, or as plain meshes that are given the geometry of a pose after another.
 - A canyon or a cliff that falls away from the sun more steeply than the sun stands, where what stands below would
   shade the edge as well, and the shadow of the land itself, a mountain over its valley: the shadow maps of
   three.js.

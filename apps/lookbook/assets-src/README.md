@@ -26,12 +26,12 @@ the same bytes, and their sections say by how much.
 
 Requirements: Node (the repo's), `sharp` (a devDependency of the lookbook) to decode the
 committed raw images and to resize, and for `boomer-shooter-corridor`, `stage-masks` (its
-`matte-3d` and `portal`), `camera-rig-two-rooms`, `camera-rig-into-the-map`, `stage-art-machine`, `stage-art-depth`, `stage-art-layer-files`, `particles`, `pick-targets`, `emissive-maze`, `palm-grove`, `gale-wood`, `hacker-wood`, `beast`, `gulper` and `shieldmaiden-ride` Blender on the PATH (tested with 5.2 LTS and 5.3 —
-`palm-grove`, `gale-wood`, `hacker-wood` and `shieldmaiden-ride` with 5.3 alone —, falls back to `/usr/bin/blender`), run headless with `-b --factory-startup`; for `stage-art-aseprite`,
+`matte-3d` and `portal`), `camera-rig-two-rooms`, `camera-rig-into-the-map`, `stage-art-machine`, `stage-art-depth`, `stage-art-layer-files`, `particles`, `pick-targets`, `emissive-maze`, `palm-grove`, `gale-wood`, `hacker-wood`, `beast`, `gulper`, `shieldmaiden-ride` and `long-shadows` Blender on the PATH (tested with 5.2 LTS and 5.3 —
+`palm-grove`, `gale-wood`, `hacker-wood`, `shieldmaiden-ride` and `long-shadows` with 5.3 alone —, falls back to `/usr/bin/blender`), run headless with `-b --factory-startup`; for `stage-art-aseprite`,
 `stage-art-depth` and `landing` Aseprite — the binary `ASEPRITE` names, else `aseprite` on the PATH (tested with 1.3.17.2), run
 headless with `-b`. No
-network, no ComfyUI: images painted with ComfyUI are curated sources committed under
-`<demo>/raw/` next to a `source.json` that records prompt, seed, workflow and settings.
+network, no ComfyUI, no Higgsfield: images and raw models made with either are curated sources committed under
+`<demo>/raw/` next to a `source.json` that records prompt, seed or job, workflow and settings.
 
 `pnpm typecheck` checks the generators as JavaScript (`checkJs`, `assets-src/tsconfig.json`,
 the lookbook's `assets:check`), and `pnpm lint` formats and lints them like every other file.
@@ -390,6 +390,48 @@ the share of the cycle at which each hoof comes down. The clips are `idle`, `wal
 In `COLOR_0` a metal of 0.5 is a gem and a hair of 0.5 is fur. The clips `ride_idle`, `ride_walk`, `ride_trot` and
 `ride_gallop` keep the beat of the unicorn's; `aim_draw`, `aim_hold` and `aim_release` key the upper body alone and lie over
 them. The skirt falls by Blender's cloth simulation: another version of Blender may fold it a little otherwise.
+
+## long-shadows
+
+A plain at the last hour of the day, what people left standing on it, somebody who still walks there and the dead who
+follow, from `long-shadows/generate.mjs`. **Higgsfield** made the pictures and the raw models once — GPT Image 2.6 the
+key art, the wreck, the poster and the surfaces, Nano Banana 2 the figures, Meshy's `multi_image_to_3d` the five models
+with their bones —; they lie under `long-shadows/raw/` with prompts, jobs and settings in `source.json`.
+`raw/key-art.webp` is the picture the page was built towards. The generator needs Node, sharp and Blender 5.3: `paint.mjs`
+takes the colour out, `blender_structures.py` builds the structures, `blender_figures.py` teaches the figures to walk.
+
+Nothing carries a light or a cast shadow. The pictures are greys, 0 ink to 1 paper; what is redder than it is blue is
+the accent, which the page paints in its own vermilion. Units are metres, y up.
+
+| file | what |
+| --- | --- |
+| `ground.webp` (1024²), `road.webp` (512²) | tile both ways: dead grass from above; asphalt without its large patches, which would show how often it comes again |
+| `brush.webp` (1024²) | tiles both ways: the strokes of a nearly dry brush along u. The page frays the edge of every shadow with it |
+| `clouds.webp` | tiles along u: torn clouds as ink on paper |
+| `plants.webp`, `plants.json` | TexturePacker hash: `grass-1` … `grass-6`, 440 px high, `thistle`, `reed`, `umbel`, `dock` and `teasel`, 360 px; the foot in the middle of the bottom edge |
+| `structures.glb` | everything that stands, see below |
+| `survivor.glb`, `suit.glb`, `dress.glb`, `hood.glb` | the figures, see below |
+
+**The structures.** Every hole light falls through is geometry, since a `GroundShadowMap` lays the mesh flat whatever its
+material: the lattices are single struts, and the poster is left out where its paper is torn. Each node stands at its own origin
+with its foot on y = 0. The materials `steel`, `sheet`, `bark` and `rock` are bare names the page dresses in ink, with
+`COLOR_0` as the lightness of a part; `poster` (`MASK`) and `car` carry their pictures.
+
+| node | height | what |
+| --- | --- | --- |
+| `pylon` | 26.5 | the arms along x, the whole leaning towards +x; `tips` in its extras are the four places a wire hangs from, x, y and z of each |
+| `tower` | 25.2 | the water tower, its tank stove in |
+| `billboard` | 10.8 | 15 m wide, reads towards +z |
+| `windpump`, `windwheel` | 10.8, 4.1 | the wheel lies about its hub, which sits at (0, 9.8, 0.55) of the pump, and turns about z |
+| `fence` | 1.4 | six posts over 10 m along x and what is left of the wires, its middle at the origin: a piece for every 12 m |
+| `car` | 1.4 | 4.3 m along x |
+| `tree_a`, `tree_b`, `tree_c` | 12.6, 7.6, 4.1 | dead wood |
+| `rock_a`, `rock_b` | 1.0, 0.5 | cut faces |
+
+**The figures** face +z, 1.8 m tall, their soles on y = 0 in every pose. The clips are keyed at 24 a second, one key a
+pose: `stand` (16 poses), `walk` (16) and `run` (12) of the survivor, `shamble` (10) of the others. The extras of the
+figure hold `<clip>_stride`, how far the soles carry it in one turn. The page takes the poses out one by one and shows each
+as a mesh of its own (`src/demos/long-shadows/poses.ts`).
 
 ## rope-bridge
 

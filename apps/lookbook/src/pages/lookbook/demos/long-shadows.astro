@@ -1,0 +1,546 @@
+---
+import '@fontsource/ibm-plex-mono/latin-700.css';
+import {TIMES} from '~demos/long-shadows/sun';
+import Layout from '~layouts/VanillaDemo.astro';
+import {description, title} from './_long-shadows.json';
+---
+
+<Layout title={title} description={description} fullscreenCanvas>
+  <demo-ui>
+    <p class="caption state" data-state role="status">the ink is drying …</p>
+    <div class="sky" data-sky hidden>
+      <svg viewBox="-4 0 128 66" aria-hidden="true">
+        <path d="M6 60 A54 54 0 0 1 114 60" />
+        <line x1="0" y1="60" x2="120" y2="60" />
+        <circle r="8" data-disc />
+      </svg>
+      <p><strong data-hour></strong> <span data-length></span></p>
+      <div class="times" role="group" aria-label="Time of day">
+        {TIMES.map(({key, name, height}) => (
+          <button type="button" data-height={height}>
+            <kbd>{key}</kbd> {name}
+          </button>
+        ))}
+      </div>
+      <button type="button" data-flat aria-pressed="false"><kbd>F</kbd> read it as a flat map</button>
+    </div>
+    <p class="help" data-help>
+      <span><kbd>drag</kbd> the sun</span>
+      <span><kbd>click</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk</span>
+      <span><kbd>Shift</kbd> run</span>
+      <span><kbd>Q</kbd><kbd>E</kbd> look around</span>
+    </p>
+    <div class="blot" data-blot aria-hidden="true"></div>
+  </demo-ui>
+</Layout>
+
+<style>
+  body {
+    background: #ecdfce;
+  }
+  canvas {
+    touch-action: none;
+    cursor: crosshair;
+  }
+  demo-ui {
+    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-weight: 700;
+    color: #191615;
+  }
+  .caption,
+  .sky,
+  .help {
+    position: fixed;
+    margin: 0;
+    background: #f4ebdd;
+    border: 2px solid #191615;
+  }
+  .state {
+    top: calc(var(--demo-nav-bar-height) + 1.1rem);
+    left: 1.25rem;
+    padding: 0.45rem 0.8rem;
+    max-width: min(30rem, calc(100vw - 2.5rem));
+    font-size: 0.95rem;
+    box-shadow: 5px 5px 0 #191615;
+    pointer-events: none;
+  }
+  .state[data-lit='true'] {
+    background: #ee4a17;
+  }
+  .sky {
+    right: 1.25rem;
+    bottom: 1.25rem;
+    width: 16rem;
+    padding: 0.7rem 0.8rem 0.8rem;
+    font-size: 0.75rem;
+    box-shadow: 5px 5px 0 #191615;
+  }
+  .sky[hidden] {
+    display: none;
+  }
+  .sky svg {
+    display: block;
+    width: 100%;
+    fill: none;
+    stroke: #191615;
+    stroke-width: 1.5;
+  }
+  .sky path {
+    stroke-dasharray: 2 4;
+  }
+  .sky circle {
+    fill: #ee4a17;
+    stroke: none;
+  }
+  .sky p {
+    margin: 0.3rem 0 0.55rem;
+  }
+  .sky strong {
+    font-size: 1.15rem;
+  }
+  .times {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.3rem;
+    margin-bottom: 0.3rem;
+  }
+  button {
+    padding: 0.32rem 0.35rem;
+    white-space: nowrap;
+    border: 2px solid #191615;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .sky > button {
+    width: 100%;
+  }
+  button:hover {
+    background: #dccdb9;
+  }
+  button:focus-visible {
+    outline: 3px solid #ee4a17;
+    outline-offset: 1px;
+  }
+  button[aria-pressed='true'] {
+    background: #191615;
+    color: #f4ebdd;
+  }
+  .help {
+    left: 1.25rem;
+    bottom: 1.25rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 1rem;
+    padding: 0.45rem 0.8rem;
+    max-width: calc(100vw - 19rem);
+    font-size: 0.75rem;
+    pointer-events: none;
+    transition: opacity 0.8s;
+  }
+  .help[data-quiet] {
+    opacity: 0;
+  }
+  kbd {
+    padding: 0 0.3em;
+    border: 1.5px solid currentcolor;
+    font: inherit;
+  }
+  .blot {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: #191615;
+    clip-path: circle(0 at 50% 60%);
+    pointer-events: none;
+    transition: clip-path 0.55s cubic-bezier(0.7, 0, 0.9, 0.4);
+  }
+  .blot[data-spilt] {
+    clip-path: circle(120vmax at 50% 60%);
+  }
+  @media (max-width: 700px) {
+    .state {
+      font-size: 0.8rem;
+    }
+    /* a finger needs the picture: the panel is a bar along the bottom, without its arc and its keys */
+    .sky {
+      left: 0.75rem;
+      right: 0.75rem;
+      bottom: 0.75rem;
+      width: auto;
+      padding: 0.5rem 0.6rem 0.6rem;
+      font-size: 0.7rem;
+    }
+    .sky svg,
+    .sky kbd,
+    .help {
+      display: none;
+    }
+    .sky p {
+      margin-top: 0;
+    }
+    .times {
+      grid-template-columns: repeat(4, auto);
+    }
+    button {
+      padding: 0.55rem 0.3rem;
+      text-align: center;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .blot {
+      clip-path: none;
+      opacity: 0;
+      transition: opacity 0.4s;
+    }
+    .blot[data-spilt] {
+      clip-path: none;
+      opacity: 1;
+    }
+  }
+</style>
+
+<script>
+  import {on, Priority} from '@spearwolf/eventize';
+  import {
+    CameraProjection,
+    Display,
+    GroundShadowMap,
+    OnDisplayRenderFrame,
+    PlantingBudget,
+    Stage2D,
+    StageRenderer,
+    Wind,
+  } from '@spearwolf/twopoint5d';
+  import {Color, MathUtils, PerspectiveCamera, Raycaster, Vector2, Vector3} from 'three/webgpu';
+  import {Ash} from '~demos/long-shadows/Ash';
+  import {loadPlain} from '~demos/long-shadows/assets';
+  import {Controls} from '~demos/long-shadows/Controls';
+  import {Dead} from '~demos/long-shadows/Dead';
+  import {Eye} from '~demos/long-shadows/Eye';
+  import {finish} from '~demos/long-shadows/finish';
+  import {Ground} from '~demos/long-shadows/Ground';
+  import {Ink} from '~demos/long-shadows/ink';
+  import {heightAt, nearest, roadZ} from '~demos/long-shadows/land';
+  import {Sky} from '~demos/long-shadows/Sky';
+  import {Structures} from '~demos/long-shadows/Structures';
+  import {clampHeight, duskAt, hourAt, shadowOf, type SunPlace, TIMES, towards} from '~demos/long-shadows/sun';
+  import {Survivor} from '~demos/long-shadows/Survivor';
+  import {Weeds} from '~demos/long-shadows/Weeds';
+  import {onDemoInit} from '~demos/utils/demoInit';
+  import {DemoParts} from '~demos/utils/demoParts';
+  import {deferPreview} from '~demos/utils/demoPreview';
+  import {getFullscreenCanvas} from '~demos/utils/fullscreenCanvas';
+
+  /** the seconds without a hand on anything after which the film runs */
+  const PATIENCE = 18;
+  const CROWD = 150;
+
+  const preview = deferPreview();
+  const canvas = getFullscreenCanvas();
+  const element = <T extends Element = HTMLElement>(name: string): T => document.querySelector<T>(`[data-${name}]`)!;
+  const state = element('state');
+  const query = new URLSearchParams(location.search);
+
+  const handheld = matchMedia('(pointer: coarse)').matches;
+  const display = new Display(canvas, {maxPixelRatio: handheld ? 1 : 1.5, antialias: true});
+  const camera = new PerspectiveCamera(46, 16 / 9, 0.15, 2600);
+  const stage = new Stage2D(new CameraProjection(camera, {fit: 'cover'}));
+  stage.postProcess = finish;
+  const stageRenderer = new StageRenderer(display).setClearColor(new Color('#ecdfce')).add(stage);
+  display.onDispose(() => {
+    stageRenderer.dispose();
+    stage.dispose();
+  });
+
+  onDemoInit(display, 'long-shadows', async ({renderer}) => {
+    const {scene} = stage;
+    const parts = new DemoParts(display);
+    const assets = await loadPlain(renderer);
+    if (display.isDisposed) {
+      assets.dispose();
+      return;
+    }
+    parts.keep(assets);
+
+    // 1. The map of the shadows is told how high its ground lies. A sun 5° above the horizon shifts a shadow by eleven
+    //    metres for every metre of height, so the far map reaches as far as one sees and by the relief times that shift.
+    const shadows = parts.keep(
+      new GroundShadowMap({
+        mapSize: handheld ? 2048 : 4096,
+        nearHalf: 26,
+        middleHalf: 150,
+        farHalf: 640,
+        endless: true,
+        heightAt,
+      }),
+    );
+
+    const ink = new Ink(assets.brush);
+    const wind = parts.keep(new Wind({direction: [0.9, 0.42], strength: 0.45}));
+    const budget = new PlantingBudget(3);
+
+    // 2. What casts: single meshes through addMesh() — the wrecks and pylons, and the survivor, whose every pose is a
+    //    geometry of its own —, a crowd of impostors through add().
+    const structures = parts.keep(new Structures(ink, shadows, assets.structures, assets.grass));
+    const survivor = parts.keep(new Survivor(ink, shadows, assets.gaits, assets.coat));
+    // between two of them the page breathes; a page left meanwhile bakes no more
+    const breathe = () =>
+      display.nextFrame().then(
+        () => true,
+        () => false,
+      );
+    const dead = await Dead.rise(renderer, ink, assets.cast, breathe);
+    if (display.isDisposed) {
+      dead.dispose();
+      return;
+    }
+    parts.keep(dead);
+    dead.pushOut = (at, girth) => {
+      structures.pushOut(at, girth);
+      // nobody walks through the eye
+      const [dx, dz] = [at.x - camera.position.x, at.z - camera.position.z];
+      const away = Math.hypot(dx, dz);
+      if (away > 2.5 || away === 0) return;
+      at.x += (dx / away) * (2.5 - away);
+      at.z += (dz / away) * (2.5 - away);
+    };
+    shadows.add(dead.field);
+
+    // 3. What reads: the ground with shadeAtPoint(positionWorld), the grass at its root.
+    const ground = parts.keep(new Ground(ink, shadows, {budget, wind, grass: assets.grass, asphalt: assets.asphalt}));
+    const weeds = parts.keep(new Weeds(ink, shadows, {...assets.plants, budget, wind}));
+    const sky = parts.keep(new Sky(ink, assets.clouds));
+    const ash = parts.keep(new Ash(ink, wind));
+    scene.add(sky.mesh, ground.mesh, structures.root, survivor.mesh, dead.field, weeds.field, ash.sprites);
+
+    // The sun. It follows the hand, and by itself it sinks.
+    const sun: SunPlace = {height: 6.6, way: -26};
+    const wanted: SunPlace = {...sun};
+    const towardsSun = new Vector3();
+    const turnSun = () => {
+      towards(sun, towardsSun);
+      shadows.setSun(towardsSun);
+      dead.field.setUniform('impostorSun', towardsSun.x, towardsSun.y, towardsSun.z, 0);
+      ink.sun.value.copy(towardsSun);
+      ink.dusk.value = duskAt(sun.height);
+      const [hour, length, disc] = [element('hour'), element('length'), element<SVGCircleElement>('disc')];
+      hour.textContent = hourAt(sun.height);
+      length.textContent = `1 m throws ${shadowOf(sun.height).toFixed(1)} m`;
+      const along = MathUtils.degToRad(180 - sun.height);
+      disc.setAttribute('cx', String(60 - 54 * Math.cos(along)));
+      disc.setAttribute('cy', String(60 - 54 * Math.sin(along)));
+    };
+    turnSun();
+
+    const eye = new Eye();
+    const controls = parts.keep(new Controls(canvas));
+    let flat = query.get('flat') === '1';
+    let target: Vector3 | undefined;
+    const raycaster = new Raycaster();
+    const pointer = new Vector2();
+    controls.onSun = (way, height) => {
+      // the drag goes the way the eye looks: into the sun or with it in the back
+      const facing = Math.sin(eye.yaw) * towardsSun.x + Math.cos(eye.yaw) * towardsSun.z;
+      wanted.way += facing >= 0 ? way : -way;
+      wanted.height = clampHeight(wanted.height + height);
+    };
+    controls.onLook = (turn, lift) => eye.turn(turn, lift);
+    controls.onZoom = (factor) => eye.zoom(factor);
+    controls.onTap = (x, y) => {
+      const box = canvas.getBoundingClientRect();
+      pointer.set(((x - box.left) / box.width) * 2 - 1, 1 - ((y - box.top) / box.height) * 2);
+      raycaster.setFromCamera(pointer, camera);
+      target = raycaster.intersectObject(ground.mesh, false)[0]?.point;
+    };
+    const flatButton = element('flat');
+    const setFlat = (on: boolean) => {
+      flat = on;
+      flatButton.setAttribute('aria-pressed', String(on));
+    };
+    setFlat(flat);
+    const listeners = new AbortController();
+    parts.onDispose(() => listeners.abort());
+    const press = (button: HTMLElement, does: () => void) => {
+      button.addEventListener(
+        'click',
+        () => {
+          controls.touchedAt = performance.now();
+          does();
+        },
+        listeners,
+      );
+    };
+    press(flatButton, () => setFlat(!flat));
+    const buttons = [...document.querySelectorAll<HTMLElement>('[data-height]')];
+    for (const button of buttons) press(button, () => void (wanted.height = Number(button.dataset['height'])));
+    controls.onKey = (code) => {
+      if (code === 'KeyF') setFlat(!flat);
+      const time = TIMES.find(({key}) => code === `Digit${key}`);
+      if (time) wanted.height = time.height;
+    };
+
+    // Who hides in a shadow is not seen. The map lives on the GPU; whether something stands between somebody and the
+    // sun, the page asks with a ray.
+    let asked = 0;
+    let hidden = false;
+    const chest = new Vector3();
+    const slope = new Vector3();
+    const inShadow = (): boolean => {
+      const {x, y, z} = survivor.position;
+      if (ground.terrain.normal(x, z, slope).dot(towardsSun) < 0) return true;
+      let covered = 0;
+      for (const height of [0.5, 1.1, 1.65]) {
+        raycaster.set(chest.set(x, y + height, z), towardsSun);
+        if (structures.covers(raycaster)) covered++;
+      }
+      return covered >= 2;
+    };
+
+    /** The verge of the road at `x`, of the copy of it that is nearest. */
+    const verge = (x: number) => nearest(roadZ(x) + 9, survivor.position.z);
+    const begin = (x: number, z: number) => {
+      survivor.place(x, z, Math.PI / 2);
+      target = undefined;
+    };
+    begin(Number(query.get('x') ?? 30), Number(query.get('z') ?? verge(30)));
+    const sunAngle = () => MathUtils.degToRad(sun.way);
+    const prey = {at: survivor.position, seen: true};
+    dead.gather(CROWD, prey, sunAngle());
+
+    const blot = element('blot');
+    let caughtAt = Number.NEGATIVE_INFINITY;
+    const caught = () => {
+      caughtAt = performance.now();
+      blot.setAttribute('data-spilt', '');
+    };
+
+    const still = matchMedia('(prefers-reduced-motion: reduce)');
+    eye.film(Number(query.get('film') ?? 0));
+    const help = element('help');
+    let said = '';
+    const say = (line: string, lit: boolean) => {
+      if (line === said) return;
+      said = line;
+      state.textContent = line;
+      state.dataset['lit'] = String(lit);
+    };
+
+    let playing = 0;
+    let frames = 0;
+    let drawn = 0;
+    on(display, OnDisplayRenderFrame, Priority.High, ({now, deltaTime}) => {
+      const seconds = Math.min(deltaTime, 0.1);
+      const idle = (performance.now() - controls.touchedAt) / 1000;
+      const filming = idle > PATIENCE;
+
+      // the hand, or the film; the line with the keys goes once they are known
+      playing = filming ? 0 : playing + seconds;
+      eye.turn(controls.turn * seconds * 1.8);
+      let heading: number | undefined;
+      const [aside, ahead] = [controls.aside, controls.ahead];
+      if (aside !== 0 || ahead !== 0) {
+        heading = eye.yaw - Math.atan2(aside, ahead);
+        target = undefined;
+      } else if (target !== undefined) {
+        const [dx, dz] = [target.x - survivor.position.x, target.z - survivor.position.z];
+        if (Math.hypot(dx, dz) > 0.5) heading = Math.atan2(dx, dz);
+        else target = undefined;
+      } else if (filming && !still.matches) {
+        // by itself the figure follows the road, a few metres beside it
+        const x = survivor.position.x + 6;
+        const way = new Vector3(1, 0, (verge(x) - survivor.position.z) / 6).normalize();
+        dead.shun(survivor.position, way);
+        structures.shun(survivor.position, way);
+        heading = Math.atan2(way.x, way.z);
+      }
+      if (filming && !still.matches) {
+        wanted.height = 10 - 3.4 * Math.cos(now * 0.07);
+        wanted.way += seconds * 0.35;
+      }
+      const spilt = (performance.now() - caughtAt) / 1000;
+      if (spilt > 0.7 && blot.hasAttribute('data-spilt')) {
+        blot.removeAttribute('data-spilt');
+        begin(survivor.position.x + 90, verge(survivor.position.x + 90));
+        dead.scatter(prey, sunAngle());
+      }
+      survivor.update(seconds, spilt < 0.7 ? undefined : heading, controls.runs || (filming && dead.closest < 6), (at, girth) =>
+        structures.pushOut(at, girth),
+      );
+
+      // the sun glides to where it was pulled
+      if (Math.abs(wanted.height - sun.height) + Math.abs(wanted.way - sun.way) > 0.001) {
+        const near = 1 - Math.exp(-seconds * 6);
+        sun.height += (wanted.height - sun.height) * near;
+        sun.way += (wanted.way - sun.way) * near;
+        turnSun();
+        for (const button of buttons) {
+          button.setAttribute('aria-pressed', String(Math.abs(wanted.height - Number(button.dataset['height'])) < 1));
+        }
+      }
+
+      // who sees whom
+      asked -= seconds;
+      if (asked <= 0) {
+        asked = 0.12;
+        hidden = inShadow();
+      }
+      survivor.cover.value = MathUtils.damp(survivor.cover.value, hidden ? 1 : 0, 9, seconds);
+      prey.seen = !hidden;
+      if (dead.update(prey, seconds, sunAngle()) && spilt > 3 && !filming) caught();
+      const hunting = dead.hunting;
+      if (spilt < 3) say('They had you. Again, a little farther on.', false);
+      else if (flat) say('No heightAt: every shadow has slipped off its feet.', false);
+      else if (hidden) say('In the shadow. They lose you.', false);
+      else if (hunting > 0) say(`In the light. ${hunting} of them ${hunting === 1 ? 'has' : 'have'} seen you.`, true);
+      else say('In the light. Watch the hills for shadows.', false);
+      help.toggleAttribute('data-quiet', !filming && playing > 8);
+
+      // the land and what grows on it, within the milliseconds of the budget
+      eye.update(camera, survivor, Math.atan2(towardsSun.x, towardsSun.z), seconds, filming);
+      wind.update(seconds);
+      structures.update(survivor.position, seconds, (x, z) => wind.gustAt(x, z));
+      ground.follow(camera.position);
+      weeds.follow(camera.position);
+      budget.update(seconds);
+      ground.update(renderer);
+      ground.draw(camera);
+      weeds.field.update();
+      sky.update(camera.position, seconds);
+      if (!still.matches) ash.update(camera.position, seconds);
+      dead.field.update(camera, renderer);
+
+      // 4. Once a frame, after the fields and before the scene is drawn. The switch lets the shadows down to y = 0.
+      ink.grounded.value = MathUtils.damp(ink.grounded.value, flat ? 0 : 1, 5, seconds);
+      shadows.update(camera, renderer);
+
+      if (frames++ === 0) {
+        element('sky').hidden = false;
+        // from here on the line counts, and nobody wants every number read out
+        state.removeAttribute('role');
+      }
+      // the picture of the card, once the land is there
+      if (budget.settled) drawn++;
+      if (drawn === 90) preview.ready(display);
+    });
+    Object.assign(window, {
+      display,
+      renderer,
+      stage,
+      shadows,
+      survivor,
+      dead,
+      eye,
+      sun,
+      wanted,
+      controls,
+      ground,
+      structures,
+      ready: true,
+    });
+  });
+
+  display.start();
+</script>
