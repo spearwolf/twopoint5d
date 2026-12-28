@@ -9,11 +9,12 @@ exports:
   - GroundShadowRenderer
   - groundShade
 builds: [open-world, strategy-2-5d, website-visual]
-demos: [gale-wood, hacker-wood, shieldmaiden-ride]
+demos: [long-shadows, gale-wood, hacker-wood, shieldmaiden-ride]
 guide:
   - sprites.md#shadows-on-the-ground-groundshadowmap
   - sprites.md#a-forest-that-shadows-its-ground-and-its-grass
   - sprites.md#shadows-on-hills-and-roofs
+  - sprites.md#crisp-edges-shadows-for-a-cel-shader-or-in-ink
   - open-world.md#shadows-that-follow-the-slope
   - sprites.md#grass-flowers-and-folk-in-the-shadow-groundshade
   - sprites.md#an-endless-field-and-meshes-of-your-own
@@ -37,6 +38,8 @@ combinesWith:
     why: "Both answer a node at a place of the ground, so one ground material reads the shadows and the prints, and one grass kind takes `groundShade()` and `bendByTracks()`."
   - id: gusts
     why: "The near shadows of a field that bends in the gusts of a `Wind` bend with it, drawn in the frames in which the wind has moved on."
+  - id: grass-field
+    why: "`sunAt` of a `GrassField` reads `shadeAtPoint()`, so the shadow of a tree lies on the blades and on the ground between them as one."
 ---
 
 The shadows of your impostors on the ground and on everything standing low on it. `GroundShadowMap` draws
@@ -61,7 +64,7 @@ shadows start at the foot of every tree, pylon and wreck and follow the slope th
   meshes, which impostors cannot take part in.
 - The shadow a sprite or a skinned figure throws, a fighter on that roof: they take the shadow of the ground through
   `groundShade()` and cast none into the map. Sprites cast through a [shadow pass](shadows-and-reflections.md), skinned
-  models through the shadow maps of three.js.
+  models through the shadow maps of three.js, or as plain meshes that are given the geometry of a pose after another.
 - A canyon or a cliff that falls away from the sun more steeply than the sun stands, where what stands below would
   shade the edge as well, and the shadow of the land itself, a mountain over its valley: the shadow maps of
   three.js.

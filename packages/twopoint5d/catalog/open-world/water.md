@@ -34,6 +34,8 @@ combinesWith:
     why: "A forest of an `ImpostorField` stands on its head in the lake before it, and `unmirrored()` leaves out a field too large to be drawn twice."
   - id: shadows-and-reflections
     why: "`Water` mirrors a whole scene in a level surface seen through a perspective camera; the reflection passes mirror the sprites of one kind, in any plane and under any camera."
+  - id: grass-field
+    why: "`sunAt`, `light` and `finish` mean the same for a `GrassField` and a `Water`, so one set of functions lights the shore and the lake; `unmirrored()` keeps the blades out of its mirror."
 variants:
   - name: A lake with a shore
     description: "`groundHeight`, the height of the ground as nodes: the water turns from clear to its deep colour, and foam runs along the line where the ground rises out of it."

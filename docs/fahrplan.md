@@ -57,6 +57,8 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 
 - [x] **M** Freigabe (2026-12-28)
 - [x] 4a. `heightAt` und `shadeAtPoint()` (Phase A)
+- [x] Neue Demo `long-shadows`: Endzeit-Ebene in Tusche, die Sonne zieht der Besucher, im Schatten verlieren die Toten
+      seine Spur
 - [x] 4b. Die Demo ohne den flachen Zwillingswald (Phase B)
 
 ### 5. Objekte pro Kachel: `ObjectSquares`
@@ -82,8 +84,9 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 [`grass-field.md`](../packages/twopoint5d/docs/proposals/grass-field.md) · nutzt fast alles davor, darum zuletzt
 
 - [x] **M** Freigabe (2026-12-28)
-- [ ] 7a. Halme im Wind auf flachem Boden, Kosten auf Desktop, Laptop und Handy gemessen (Phase A, nach 2a)
-- [ ] 7b. Auf Hügeln, mit Spuren und dem Boden darunter (Phase B, nach 6a)
+- [x] 7a. Halme im Wind auf flachem Boden, Kosten gemessen auf einer Desktop-Grafikkarte und einer in den Prozessor
+      eingebauten Einheit, die für den Laptop steht; auf einem Handy nicht gemessen (Phase A, nach 2a)
+- [x] 7b. Auf Hügeln, mit Spuren und dem Boden darunter (Phase B, nach 6a)
 - [ ] 7c. Die Demo auf `GrassField` (Phase C, nach 1d, 2b, 4b und 6c)
 
 ## Abnahme
@@ -115,4 +118,9 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
       einer mitgedrehten Sonne: `FieldMirror#lightBy()` (`packages/twopoint5d/src/ground-shadows/FieldMirror.ts`) gibt
       `shadowLight` in Weltkoordinaten weiter, `PlanarShadow` liest es im Raum des Felds. Mit `heightAt` stimmt es. Auf
       flachem Boden ändert der Fix sichtbares Verhalten.
-- [ ] `Grass.ts` der Demo enthält in `#belongs()` ein wirkungsloses `from * 0`. Erledigt sich mit 7c.
+- [ ] `Grass.ts` der Demo enthält in `#belongs()` ein wirkungsloses `from * 0`, und sein `mesh.count` wirkt nicht: An
+      einer `InstancedBufferGeometry` liest three die Anzahl aus `instanceCount`, also zeichnet jeder Patch alle seine
+      Halme, und `density` lässt keinen weg. Erledigt sich mit 7c.
+- [ ] **M** Was ein `GrassField` auf einem Handy kostet, ist ungemessen; Guide und Katalog sagen das. Nach der Messung
+      gehören die Zahlen in die Tabelle unter »How much grass a machine can take« in
+      `packages/twopoint5d/docs/open-world.md`.

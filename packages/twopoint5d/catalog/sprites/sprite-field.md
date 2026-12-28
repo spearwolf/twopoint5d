@@ -39,6 +39,8 @@ combinesWith:
     why: "A `SpriteField` of a kind with `bendByTracks()` is a meadow that parts around a walker and stays trodden down where they went."
   - id: gusts
     why: "A meadow with `bendByWind()` stands in the gusts of one `Wind`, every chunk alike, with no uniform to write per frame."
+  - id: grass-field
+    why: "Flowers, reeds and thistles of a `SpriteField` stand between the blades of a `GrassField`, each a thing one can count and move, in the same wind."
 variants:
   - name: Planted at once
     description: "`plant()` sees every place before it builds, so each chunk is built at the size of its square."
@@ -71,6 +73,7 @@ sprite moves into another square.
   or [Particles](particles.md).
 - A handful of sprites that all fit in the view: one [FeatureSprites](feature-sprites.md) is one
   draw call.
+- A meadow of single blades with the camera down in it: a [Grass field](../open-world/grass-field.md).
 
 ## Saves you from
 
