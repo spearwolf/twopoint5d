@@ -26,8 +26,8 @@ the same bytes, and their sections say by how much.
 
 Requirements: Node (the repo's), `sharp` (a devDependency of the lookbook) to decode the
 committed raw images and to resize, and for `boomer-shooter-corridor`, `stage-masks` (its
-`matte-3d` and `portal`), `camera-rig-two-rooms`, `camera-rig-into-the-map`, `stage-art-machine`, `stage-art-depth`, `stage-art-layer-files`, `particles`, `pick-targets`, `emissive-maze`, `palm-grove`, `gale-wood`, `hacker-wood`, `beast`, `gulper`, `shieldmaiden-ride`, `ash-drift`, `tall-grass` and `long-shadows` Blender on the PATH (tested with 5.2 LTS and 5.3 —
-`palm-grove`, `gale-wood`, `hacker-wood`, `shieldmaiden-ride`, `ash-drift`, `tall-grass` and `long-shadows` with 5.3 alone —, falls back to `/usr/bin/blender`), run headless with `-b --factory-startup`; for `stage-art-aseprite`,
+`matte-3d` and `portal`), `camera-rig-two-rooms`, `camera-rig-into-the-map`, `stage-art-machine`, `stage-art-depth`, `stage-art-layer-files`, `particles`, `pick-targets`, `emissive-maze`, `palm-grove`, `gale-wood`, `hacker-wood`, `beast`, `gulper`, `shieldmaiden-ride`, `ash-drift`, `tall-grass`, `long-shadows` and `dead-mile` Blender on the PATH (tested with 5.2 LTS and 5.3 —
+`palm-grove`, `gale-wood`, `hacker-wood`, `shieldmaiden-ride`, `ash-drift`, `tall-grass`, `long-shadows` and `dead-mile` with 5.3 alone —, falls back to `/usr/bin/blender`), run headless with `-b --factory-startup`; for `stage-art-aseprite`,
 `stage-art-depth` and `landing` Aseprite — the binary `ASEPRITE` names, else `aseprite` on the PATH (tested with 1.3.17.2), run
 headless with `-b`. No
 network, no ComfyUI, no Higgsfield: what one of them made is a curated source committed under
@@ -533,6 +533,54 @@ with its foot on y = 0. The materials `steel`, `sheet`, `bark` and `rock` are ba
 pose: `stand` (16 poses), `walk` (16) and `run` (12) of the survivor, `shamble` (10) of the others. The extras of the
 figure hold `<clip>_stride`, how far the soles carry it in one turn. The page takes the poses out one by one and shows each
 as a mesh of its own (`src/demos/long-shadows/poses.ts`).
+
+## dead-mile
+
+An endless highway through a dead country, from `dead-mile/generate.mjs`: a car, wrecks and the dead out of models by
+Higgsfield, everything else along the road modelled by code and dressed in painted sheets, two grounds, and painted
+cut-outs. Three steps:
+
+- **Higgsfield**, once and never in the build: `raw/key-art.webp`, the picture the scene works towards and the
+  reference of all others, the design pictures `raw/concept-*.webp`, the painted sheets, and the five models, which
+  `blender_reduce.py` welded, turned, scaled to metres and thinned out from 1.5 million triangles to `raw/*.glb`. Model,
+  prompt, references, settings and job of each are in `raw/source.json`.
+- **`paint.mjs`** packs walls, posters and signs into the two sheets of the props and has the grounds repeat;
+  **`cutouts.mjs`** finds the things on the painted sheets, cuts them out and packs them.
+- **Blender** builds the props on those sheets (`blender_props.py`) and works on the models (`blender_vehicles.py`): it
+  takes the wheels off the car, paints the smeared slogan on the far side of the bus over, and puts the dead on a
+  skeleton with two clips. `--skip-render` reuses what lies in `dead-mile/.render-cache/`.
+
+Units are metres, y up; every prop stands with its foot at its own origin and faces +z. No colour carries the sun.
+
+| file | what |
+| --- | --- |
+| `car.glb` | `body` and `wheel_fl`, `wheel_fr`, `wheel_rl`, `wheel_rr`, each about its hub, which is the place of its node; the nose along +z |
+| `wrecks.glb` | `sedan`, `pickup`, `bus`, the nose along +z; the slogan of the bus on its +x side |
+| `dead.glb` | `rig` with the skinned mesh `dead`, 1.88 m, and the clips `stand` (4 s) and `shamble` (1.6 s, a pace of 0.72 m/s) |
+| `props.glb` | the props below; materials `walls` (opaque), `prints` and `neon` (`MASK`, one picture), `glow` (no picture) |
+| `dirt.webp`, `asphalt.webp` | 1024², tiles on both axes; the page takes the green of the one and the red of the other for the pattern and colours it itself |
+| `scrub.webp`, `scrub.json` | TexturePacker hash: `bush-1` … `bush-4`, `tuft-1`, `tuft-2`, `tumbleweed`, `tree`, `cactus`, `rocks-1`, `rocks-2`, `post`, the foot at the bottom edge |
+| `horizon.webp`, `horizon.json` | TexturePacker hash: the clouds `dark-1` … `dark-5` and `pale-1` … `pale-3`, the rocks `mesa`, `buttes`, `needle`, `table`, `steps`, `arch` |
+| `dust.webp`, `dust.json` | TexturePacker hash: `dust-1` … `dust-8`, the odd ones low and wide, the even ones tall |
+| `device.webp` | 900 × 673, the housing of the field display; its screen is a hole from (145, 177), 609 × 322 |
+
+`COLOR_0` of a prop is a tint per part and the shade at its foot and below its edges. `neon` is for what glows by its
+green, `glow` for what shines all over.
+
+| node | width × height × depth | what |
+| --- | --- | --- |
+| `station` | 16.3 × 10.7 × 16.4 | the roof over two pumps about the origin, the shop behind it at z = −8.4, the sign on top |
+| `motel` | 30.1 × 6.9 × 9.3 | two floors behind a gallery, the stairs at +x |
+| `motel_sign` | 5.7 × 8.9 × 0.7 | |
+| `water_tower` | 8.9 × 22.3 × 9.1 | |
+| `billboard` | 12.8 × 11.3 × 4.5 | the frame; `poster_0` … `poster_5` are the pictures for it, set down at the same place |
+| `pole` | 2.5 × 9.5 × 0.4 | a telephone pole; its wires are tied at (±1.05, 8.77, 0.14) and (0, 9.49, 0) |
+| `siren` | 2.2 × 10.2 × 2.9 | |
+| `lamp` | 0.5 × 8.1 × 3.3 | the arm along +z |
+| `road_sign` | 1.7 × 3.8 × 0.1 | |
+| `shack` | 6.3 × 5.5 × 5.2 | |
+| `rock_a`, `rock_b`, `rock_c` | up to 6.5 × 4.5 × 4.6 | blocks with pieces cut off, few and large faces |
+| `barrier`, `barrels`, `drum`, `tyres`, `crate`, `fuel` | up to 3.2 wide | |
 
 ## rope-bridge
 

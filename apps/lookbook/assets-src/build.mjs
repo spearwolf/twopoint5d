@@ -24,6 +24,7 @@ const DEMOS = [
   'ash-drift',
   'tall-grass',
   'long-shadows',
+  'dead-mile',
   'rope-bridge',
   'swaying-grass',
   'ui-panels',

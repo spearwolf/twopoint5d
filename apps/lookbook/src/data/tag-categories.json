@@ -57,6 +57,7 @@
         "ImpostorField",
         "SpriteField",
         "FieldSquares",
+        "ObjectSquares",
         "PlantingBudget",
         "Scatter",
         "GroundShadowMap",

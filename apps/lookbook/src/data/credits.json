@@ -307,6 +307,16 @@
       ]
     },
     {
+      "id": "dead-mile",
+      "title": "The dead mile: car, wrecks, the dead and what stands along the road",
+      "origin": "ai",
+      "license": "CC0-1.0",
+      "tools": ["Higgsfield", "GPT Image 2.6", "Multi-Image to 3D", "Tripo H3.1", "Blender", "Claude"],
+      "files": ["public/assets/dead-mile/**"],
+      "demos": ["dead-mile"],
+      "note": "Pictures and raw models by image models; thinned out, taken apart and rigged by code, which also built the buildings and laid the painted sheets on them. Every brand is invented."
+    },
+    {
       "id": "street-fight",
       "title": "The street fight: fighter, bots, neon city",
       "origin": "ai",
