@@ -73,11 +73,6 @@ const lands = [
   },
 ];
 
-// the ride of the shieldmaiden before and after it moved onto the blocks: the lines of the .ts files below
-// src/demos/shieldmaiden-ride/ but for the specs, counted by wc -l at 836f0d3b and at the merge that brought the move
-const RIDE = {before: 5497, after: 4141};
-const count = (lines: number) => lines.toLocaleString('en');
-
 const LAND_LINE =
   'The land comes from the open-world blocks of the library: read "Which block for what" at the top of node_modules/@spearwolf/twopoint5d/docs/open-world.md before you write a ground, a chunk loader, water, wind or grass of your own.';
 ---
@@ -152,9 +147,10 @@ const LAND_LINE =
       ))}
     </ul>
     <p>
+      {/* the .ts files below src/demos/shieldmaiden-ride/ without the specs: 5497 lines at 836f0d3b, 4141 on the blocks */}
       Tried on a demo of our own: <a href={makeUrl('lookbook/demos/shieldmaiden-ride/')}>the shieldmaiden's ride</a> had its land,
-      lakes, wind, hoof prints and grass written by hand. Moved onto the blocks it looks the same, and its{' '}
-      {count(RIDE.before)} lines are {count(RIDE.after)}.
+      lakes, wind, hoof prints and grass written by hand. On the blocks it looks the same with a quarter fewer lines, 4,100 in
+      place of 5,500.
     </p>
     <p class="hand">one more line for your prompt:</p>
     <div class="step-card"><CopyBlock text={LAND_LINE} /></div>
