@@ -1,0 +1,298 @@
+---
+import '@fontsource-variable/archivo/wdth.css';
+import Layout from '~layouts/VanillaDemo.astro';
+import {description, title} from './_terrace-glider.json';
+---
+
+<Layout title={title} description={description} fullscreenCanvas>
+  <demo-ui>
+    <p class="status" data-status role="status">working out the land …</p>
+    <p class="shout" data-shout aria-live="polite" hidden></p>
+    <div class="dials" data-dials hidden>
+      <p class="speed"><b data-speed>0</b> km/h</p>
+      <p class="low" data-low><b data-clearance>0</b> m over the ground</p>
+      <p class="charge" aria-hidden="true"><i data-charge></i></p>
+    </div>
+    <div class="panel" data-panel hidden>
+      <p class="lands">
+        <button type="button" data-order="terraces"><kbd>1</kbd> terraces</button>
+        <button type="button" data-order="badland"><kbd>2</kbd> badland</button>
+        <button type="button" data-order="city"><kbd>3</kbd> stepped city</button>
+      </p>
+      <p>
+        <button type="button" data-order="open"><kbd>X</kbd> <span data-open>show the tiles</span></button>
+        <button type="button" data-order="foot"><kbd>F</kbd> <span data-foot>drop out and walk</span></button>
+        <button type="button" data-order="boost" class="motor"><kbd>Shift</kbd> <span data-boost>motor</span></button>
+      </p>
+      <p class="help" data-help>
+        <kbd>W</kbd> dive · <kbd>S</kbd> climb · <kbd>A</kbd><kbd>D</kbd> bank · low flight charges the motor · <kbd>click</kbd> a
+        hillside to be sent there
+      </p>
+    </div>
+  </demo-ui>
+</Layout>
+
+<style>
+  body {
+    background: #8fd0cb;
+  }
+  canvas {
+    touch-action: none;
+  }
+  .status,
+  .shout,
+  .dials,
+  .panel {
+    position: fixed;
+    margin: 0;
+    color: #fff8e6;
+    font-family: 'Archivo Variable', system-ui, sans-serif;
+    pointer-events: none;
+  }
+  p {
+    margin: 0;
+  }
+  .status {
+    top: 50%;
+    left: 50%;
+    translate: -50% -50%;
+    padding: 0.4em 0.9em;
+    background: #10201d;
+    font-weight: 700;
+    transform: skewX(-9deg);
+  }
+  .shout {
+    top: calc(var(--demo-nav-bar-height) + 1.2rem);
+    left: 50%;
+    translate: -50% 0;
+    padding: 0.15em 0.7em;
+    background: #ff1f7d;
+    font-size: 1.7rem;
+    font-weight: 900;
+    font-style: italic;
+    transform: skewX(-9deg);
+  }
+  .dials {
+    bottom: 1.4rem;
+    left: 1.6rem;
+    text-shadow: 0 2px 0 rgb(8 24 22 / 70%);
+    font-size: 0.85rem;
+    font-weight: 600;
+    line-height: 1.25;
+  }
+  .dials b {
+    font-variant-numeric: tabular-nums;
+  }
+  .speed b {
+    font-size: 3.1rem;
+    font-weight: 900;
+    font-style: italic;
+    line-height: 0.95;
+  }
+  .low[data-close] {
+    color: #ffd23c;
+  }
+  .charge {
+    width: 11rem;
+    height: 0.5rem;
+    margin-top: 0.45rem;
+    background: rgb(8 24 22 / 65%);
+    transform: skewX(-24deg);
+  }
+  .charge i {
+    display: block;
+    height: 100%;
+    background: #ff1f7d;
+    transform-origin: left;
+  }
+  .panel {
+    right: 1.6rem;
+    bottom: 1.4rem;
+    display: grid;
+    justify-items: end;
+    gap: 0.4rem;
+    font-size: 0.8rem;
+  }
+  .panel p {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: end;
+    align-items: baseline;
+    gap: 0.35rem;
+  }
+  .panel button {
+    padding: 0.3em 0.7em;
+    border: 0;
+    background: rgb(12 32 29 / 82%);
+    color: inherit;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+    pointer-events: auto;
+    transform: skewX(-9deg);
+    touch-action: manipulation;
+  }
+  .panel button:hover,
+  .panel button:focus-visible {
+    background: #10201d;
+    outline: 2px solid #fff8e6;
+  }
+  .panel button[aria-pressed='true'] {
+    background: #fff8e6;
+    color: #10201d;
+  }
+  .help {
+    text-shadow: 0 1px 3px rgb(8 24 22 / 90%);
+    transition: opacity 0.8s;
+  }
+  .help[data-quiet] {
+    opacity: 0;
+  }
+  kbd {
+    font: inherit;
+    font-weight: 900;
+    opacity: 0.75;
+  }
+  .motor {
+    user-select: none;
+  }
+  .status[hidden],
+  .shout[hidden],
+  .dials[hidden],
+  .panel[hidden] {
+    display: none;
+  }
+  @media (max-width: 760px) {
+    .panel {
+      left: 1rem;
+      right: 1rem;
+      bottom: 0.8rem;
+    }
+    .dials {
+      top: calc(var(--demo-nav-bar-height) + 0.8rem);
+      bottom: auto;
+      left: 1rem;
+    }
+    .panel button {
+      padding: 0.7em 0.9em;
+    }
+  }
+</style>
+
+<script>
+  import {CameraProjection, Display, Stage2D, StageRenderer} from '@spearwolf/twopoint5d';
+  import {Color, PerspectiveCamera} from 'three/webgpu';
+  import {loadAssets} from '~demos/terrace-glider/assets';
+  import {Controls} from '~demos/terrace-glider/Controls';
+  import {Courier, type Readings} from '~demos/terrace-glider/Courier';
+  import {Finish, LENS} from '~demos/terrace-glider/finish';
+  import {LANDS, type LandName} from '~demos/terrace-glider/lands';
+  import {onDemoInit} from '~demos/utils/demoInit';
+  import {DemoParts} from '~demos/utils/demoParts';
+  import {deferPreview} from '~demos/utils/demoPreview';
+  import {getFullscreenCanvas} from '~demos/utils/fullscreenCanvas';
+
+  /** the seconds without a hand on the stick after which the glider flies by itself */
+  const PATIENCE = 12;
+
+  const preview = deferPreview();
+  const canvas = getFullscreenCanvas();
+  const part = (name: string) => document.querySelector<HTMLElement>(`[data-${name}]`)!;
+  const [status, shout, dials, panel, help] = ['status', 'shout', 'dials', 'panel', 'help'].map(part) as [
+    HTMLElement,
+    HTMLElement,
+    HTMLElement,
+    HTMLElement,
+    HTMLElement,
+  ];
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-order]')];
+
+  const display = new Display(canvas, {maxPixelRatio: 1, antialias: true});
+  const stage = new Stage2D(new CameraProjection(new PerspectiveCamera(62, 16 / 9, LENS.near, LENS.far), {fit: 'cover'}));
+  const finish = new Finish();
+  stage.postProcess = finish;
+  const stageRenderer = new StageRenderer(display).setClearColor(new Color('#8fd0cb')).add(stage);
+  display.onDispose(() => {
+    stageRenderer.dispose();
+    stage.dispose();
+  });
+
+  const write = (name: string, text: string) => {
+    const element = part(name);
+    if (element.textContent !== text) element.textContent = text;
+  };
+  function show({land, onFoot, open, speed, clearance, charge, film}: Readings) {
+    write('speed', String(Math.round(speed * 3.6)));
+    write('clearance', String(Math.max(0, Math.round(clearance))));
+    part('low').toggleAttribute('data-close', !onFoot && clearance < 12);
+    part('charge').style.transform = `scaleX(${charge.toFixed(3)})`;
+    write('open', ['show the tiles', 'and from above', 'back to the paint'][open]!);
+    write('foot', onFoot ? 'take off' : 'drop out and walk');
+    write('boost', onFoot ? 'jump' : 'motor');
+    help.toggleAttribute('data-quiet', !film && speed > 5);
+    for (const button of buttons) {
+      const {order} = button.dataset as {order: string};
+      if (order in LANDS) button.setAttribute('aria-pressed', String(order === land));
+      else if (order === 'open') button.setAttribute('aria-pressed', String(open > 0));
+    }
+  }
+
+  onDemoInit(display, 'terrace-glider', async ({renderer}) => {
+    const parts = new DemoParts(display);
+    const assets = await loadAssets(renderer);
+    if (display.isDisposed) {
+      assets.store.dispose();
+      return;
+    }
+    parts.keep(assets.store);
+    const controls = parts.keep(new Controls(canvas, buttons));
+    // `?land=city`, `?film=2` a shot of the film to begin with, `?skip=40` the seconds flown before
+    const query = new URLSearchParams(location.search);
+    const ask = (name: string, otherwise = 0) => Number(query.get(name) ?? otherwise) || 0;
+    const land = query.get('land') ?? '';
+    const courier = await Courier.start({
+      scene: stage.scene,
+      renderer,
+      assets,
+      controls,
+      finish,
+      land: land in LANDS ? (land as LandName) : 'terraces',
+    });
+    if (display.isDisposed) {
+      courier.dispose();
+      return;
+    }
+    parts.keep(courier);
+
+    const inPreview = query.get('preview') === '1';
+    courier.begin(0, 0, ask('skip', 17));
+    courier.film.start(ask('film', 1));
+    let shoutUntil = 0;
+    courier.onDelivery = (count) => {
+      shout.hidden = false;
+      shout.textContent = count === 1 ? 'delivered!' : `delivered! × ${count}`;
+      shoutUntil = performance.now() + 2200;
+    };
+
+    const still = matchMedia('(prefers-reduced-motion: reduce)');
+    let started = 0;
+    display.onRenderFrame(({deltaTime}) => {
+      courier.calm = still.matches;
+      const idle = (performance.now() - controls.touchedAt) / 1000 > PATIENCE;
+      // the land is worked out before the glider moves over it
+      courier.update(stage.camera as PerspectiveCamera, started ? Math.min(deltaTime, 0.1) : 0, idle);
+      if (started) {
+        show(courier.readings);
+        if (!shout.hidden && performance.now() > shoutUntil) shout.hidden = true;
+        if (++started === 62 && inPreview) preview.ready(display);
+      } else if (courier.settled) {
+        started = 1;
+        status.hidden = true;
+        dials.hidden = panel.hidden = false;
+        Object.assign(window, {courier, flight: courier.flight, display, renderer, stage, loaded: performance.now()});
+      }
+    });
+  });
+
+  display.start();
+</script>

@@ -289,6 +289,19 @@ export const terrain = new Terrain({
   its own on the terrace.
 - **Lay steps onto the samples.** A straight edge that runs along x or z at a multiple of `tileSize / texels`
   is drawn straight; one across the grid shows the teeth of its cells.
+- **Paint the edge finer than the mesh.** Where terraces follow a slope, keep the place within the storey in a layer
+  and draw wall, kerb and furrows from it: they run smooth, whatever the cells below them do. The value jumps from 1
+  to 0 at every step, and a jump cannot be mixed between two cells, so store it as an angle:
+
+  ```ts
+  fill: (x, z, _height, out) => {
+    const turn = (2 * Math.PI * hills(x, z)) / STOREY;
+    out[0] = 0.5 + 0.5 * Math.cos(turn);
+    out[1] = 0.5 + 0.5 * Math.sin(turn);
+  },
+  // in the material: 0 at the outer edge of a terrace, 1 at the top of the next wall
+  const place = fract(atan(layer.g.sub(0.5), layer.r.sub(0.5)).div(2 * Math.PI).add(1));
+  ```
 
 ### What stands on it, drives over it and clicks on it
 
@@ -420,6 +433,10 @@ Measured with the two levels and the layer above, on noise of eleven octaves, on
 - **Memory**: 8 bytes a texel for the heights and 4 for a layer, `(view / tileSize + 1) · (texels + 3)` texels a
   side: 8 MB for the heights of the fine level and 4 for the layer, 0.5 and 2 MB for the coarse one, and half as
   much as the heights again on the CPU.
+- **Textures**: a level takes two of the 16 a fragment shader may read on every device, and one more for each layer:
+  three levels with one layer are 9, with two layers 12. A material that reads paintings and a `GroundShadowMap` as well
+  is soon at the limit, so pack what hangs on the place into the four values of one layer. Over the limit the ground is
+  not drawn, and the console says so.
 - **Accuracy**: `height()` and `heightNode()` agree to 2 cm for heights up to ±2000 where the finest level holds
   the place.
 

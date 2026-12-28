@@ -1,0 +1,368 @@
+{
+  "about": "Curated Higgsfield results behind the art of terrace-glider, made with the Higgsfield CLI (`higgsfield generate create <model> …`). `pnpm lookbook:assets` reads these files and never calls Higgsfield. Pictures are stored as WebP of quality 82 to 92, scaled down; the models are as they came, but for pilot-idle.glb.",
+  "generated": "2026-12-28",
+  "files": [
+    {
+      "file": "key-art.webp",
+      "use": "the key picture the demo was built towards, and the reference of every other one; not loaded",
+      "model": "gpt_image_2_6",
+      "job": "f25de0ea-3b64-4643-b291-b8f18d294b04",
+      "date": "2026-12-28T20:18:32.116127Z",
+      "prompt": "Wide 16:9 key art for an action game, crisp graphic-novel illustration with screen-printed flat light: late-morning sun, hard-edged shadows, long depth in five clean haze layers. A lone courier flies a powered wing-glider very low over a colossal canyon land: steep, sharp-crested ridges and canyon walls, whose slopes people have cut into hundreds of narrow stepped farm terraces following the contour lines, each terrace with crisp dark stone riser and saturated green crop rows; burnt-orange rock strata above and below; a narrow turquoise river deep in the canyon floor. On the heights: slender white three-blade wind turbines, white tower gardens (tall angular high-rise frames with planted balconies), fields of tilted mirror heliostats flashing in the sun, a cable-car line spanning the valley with a small white cabin. The glider: wingspan nine metres, swept angular bat-like wing, black carbon struts, taut TRANSLUCENT HOT MAGENTA solar cloth with a fine cell grid glowing as the sun shines through it, pilot lying prone beneath in white and black flight suit with helmet, two thin magenta wingtip trails, speed lines, dust kicked up from the terrace just below, the glider's hard shadow racing on the ground. Seen from behind and slightly above, banking hard left, dynamic tilted horizon, dramatic perspective, sense of dangerous speed. Limited complementary palette: deep green, burnt orange, off-white structures, pale teal sky haze, signature hot magenta only on the glider. Bold ink accents on ridges and terrace edges, sharp angular shapes, subtle halftone in the shadows. Solarpunk with edge, not idyllic, not cute, no fantasy, no text, no logo, no frame.",
+      "settings": {
+        "aspect_ratio": "16:9",
+        "output_format": "png",
+        "quality": "low",
+        "remove_bg": false,
+        "resolution": "2k"
+      }
+    },
+    {
+      "file": "rock.webp",
+      "use": "the rock of the gorges, a tile",
+      "model": "gpt_image_2_6",
+      "job": "f1da9179-029e-48e4-a424-934311e9c735",
+      "date": "2026-12-28T20:21:05.907215Z",
+      "prompt": "Seamless tileable texture, straight-on flat view of a burnt-orange canyon rock wall filling the whole square edge to edge: layered horizontal strata of cracked angular sandstone blocks, faceted planes, thin ledges, vertical ink cracks. Even lighting, no vignette, no shadows of other things, no plants, no sky, tiles perfectly on all four sides. Graphic novel art exactly in the style of the reference picture: hard black brush-ink accents, crisp flat two-tone cel shading, limited palette. Burnt orange, rust, deep brown ink.",
+      "settings": {
+        "aspect_ratio": "1:1",
+        "output_format": "png",
+        "quality": "high",
+        "remove_bg": false,
+        "resolution": "2k"
+      },
+      "references": ["key-art.webp"]
+    },
+    {
+      "file": "crop.webp",
+      "use": "the crops, the ivy and the grass, a tile",
+      "model": "gpt_image_2_6",
+      "job": "a5bda6ed-8d4e-4525-aff2-89306bbfecaa",
+      "date": "2026-12-28T20:21:07.973887Z",
+      "prompt": "Seamless tileable texture, seen from straight above: a dense closed canopy of low leafy crop plants filling the whole square edge to edge, angular pointed leaves in clumps, no soil visible, no rows, evenly spread. Even lighting, no vignette, tiles perfectly on all four sides. Graphic novel art exactly in the style of the reference picture: hard black brush-ink accents, crisp flat two-tone cel shading, limited palette. Saturated deep green and lime green with black-green ink gaps between leaves.",
+      "settings": {
+        "aspect_ratio": "1:1",
+        "output_format": "png",
+        "quality": "high",
+        "remove_bg": false,
+        "resolution": "2k"
+      },
+      "references": ["key-art.webp"]
+    },
+    {
+      "file": "wall.webp",
+      "use": "the dry-stone walls, a tile",
+      "model": "gpt_image_2_6",
+      "job": "06ed6479-cd1a-416a-84b9-a4ab0bf14729",
+      "date": "2026-12-28T20:21:07.229916Z",
+      "prompt": "Seamless tileable texture, straight-on flat view of a dry-stone retaining wall of a farm terrace filling the whole square edge to edge: fitted angular dark basalt blocks in uneven courses, tufts of moss in a few joints. Even lighting, no vignette, tiles perfectly on all four sides. Graphic novel art exactly in the style of the reference picture: hard black brush-ink accents, crisp flat two-tone cel shading, limited palette. Dark slate brown, warm grey highlights, black ink joints.",
+      "settings": {
+        "aspect_ratio": "1:1",
+        "output_format": "png",
+        "quality": "high",
+        "remove_bg": false,
+        "resolution": "2k"
+      },
+      "references": ["key-art.webp"]
+    },
+    {
+      "file": "facade.webp",
+      "use": "the fronts of the stepped city, four storeys and four bays a tile",
+      "model": "gpt_image_2_6",
+      "job": "3ed78903-6027-42cc-8fbd-bf9e4dd6ea5d",
+      "date": "2026-12-28T20:23:20.605429Z",
+      "prompt": "Seamless tileable texture, straight-on flat orthographic view of a dense modern off-white concrete housing facade filling the whole square edge to edge: exactly four equal storeys high and exactly four equal bays wide, dark windows, deep balconies with hanging green plants, a few burnt-orange awnings and shutters, laundry, small air units, thin ink joints. Even light, no sky, no ground, no text, tiles perfectly on all four sides. Graphic novel art exactly in the style of the reference picture: hard black brush-ink accents, crisp flat two-tone cel shading, limited palette. Off-white, dark teal windows, deep green, burnt orange.",
+      "settings": {
+        "aspect_ratio": "1:1",
+        "output_format": "png",
+        "quality": "high",
+        "remove_bg": false,
+        "resolution": "2k"
+      },
+      "references": ["key-art.webp"]
+    },
+    {
+      "file": "roof.webp",
+      "use": "the roof of a house of the city",
+      "model": "gpt_image_2_6",
+      "job": "8b8090c9-5a06-40e1-9ce5-d57366b5009e",
+      "date": "2026-12-28T20:23:23.145087Z",
+      "prompt": "Texture seen from straight above: a flat square city rooftop filling the whole square edge to edge, off-white parapet running along all four edges, inside it planting beds with deep green crops, a row of dark blue solar panels, a burnt-orange sun sail, a water tank, a hatch. Even light, no surroundings, no people, no text. Graphic novel art exactly in the style of the reference picture: hard black brush-ink accents, crisp flat two-tone cel shading, limited palette.",
+      "settings": {
+        "aspect_ratio": "1:1",
+        "output_format": "png",
+        "quality": "high",
+        "remove_bg": false,
+        "resolution": "2k"
+      },
+      "references": ["key-art.webp"]
+    },
+    {
+      "file": "sky.webp",
+      "use": "the sky",
+      "model": "gpt_image_2_6",
+      "job": "0b8dbc18-1e31-44ab-9f81-751633bc0113",
+      "date": "2026-12-28T20:21:07.692242Z",
+      "prompt": "Panoramic sky backdrop for a game, horizon at the very bottom edge: a clear pale teal late-morning sky, deeper teal towards the top, with long sharp wind-torn streaks of cirrus and a few angular flat-bottomed cloud banks in off-white with pale teal shade and thin ink accents, clouds only in the lower two thirds, thinning out upward to plain sky. No sun, no land, no mountains, no birds, no aircraft. Graphic novel art exactly in the style of the reference picture: hard black brush-ink accents, crisp flat two-tone cel shading, limited palette. Pale teal, off-white, a touch of warm cream near the horizon.",
+      "settings": {
+        "aspect_ratio": "21:9",
+        "output_format": "png",
+        "quality": "high",
+        "remove_bg": false,
+        "resolution": "2k"
+      },
+      "references": ["key-art.webp"]
+    },
+    {
+      "file": "dust.webp",
+      "use": "four puffs of dust",
+      "model": "gpt_image_2_6",
+      "job": "9c2e1573-d690-4222-92b1-6cf90b643208",
+      "date": "2026-12-28T20:35:30.120278Z",
+      "prompt": "Sheet of four separate dust puffs for a video game on a fully transparent background, arranged in 2 columns and 2 rows, each alone in its quarter with wide empty margins, nothing touching: angular ragged clouds of dry earth kicked up by a fast machine, torn brush edges, pale warm sand in two flat tones with a few rust-brown ink strokes inside, no outline all around. Graphic novel art exactly in the style of the reference picture, hard shapes, nothing round or soft.",
+      "settings": {
+        "aspect_ratio": "1:1",
+        "background": "transparent",
+        "output_format": "png",
+        "quality": "high",
+        "remove_bg": false,
+        "resolution": "1k"
+      },
+      "references": ["key-art.webp"]
+    },
+    {
+      "file": "ref-pilot.webp",
+      "use": "the pilot, for `pilot.glb`; not loaded",
+      "model": "gpt_image_2_6",
+      "job": "6e6f7205-5f53-428a-a358-311e7b84d316",
+      "date": "2026-12-28T20:23:13.338463Z",
+      "prompt": "Full-body character reference of the courier pilot of the reference picture for 3D modelling, front view, whole figure from helmet to boots inside the frame, standing upright in a strict A-pose, arms straight and 45 degrees away from the body, legs slightly apart, empty open hands, plain flat light grey background, even flat light. Lean athletic adult, realistic heroic proportions, off-white and black flight suit with angular panels, black harness with straps and buckles, off-white full-face helmet with a black visor and one hot magenta stripe, black boots, black gloves. Graphic novel art exactly in the style of the reference picture: hard black brush-ink accents, crisp flat two-tone cel shading, limited palette. No glider, no scenery.",
+      "settings": {
+        "aspect_ratio": "3:4",
+        "output_format": "png",
+        "quality": "high",
+        "remove_bg": false,
+        "resolution": "2k"
+      },
+      "references": ["key-art.webp"]
+    },
+    {
+      "file": "ref-tower.webp",
+      "use": "the tower garden, for `tower.glb`; not loaded",
+      "model": "gpt_image_2_6",
+      "job": "2030a5e2-8222-41d6-bafe-8edb1b2975ab",
+      "date": "2026-12-28T20:23:16.062342Z",
+      "prompt": "Single object reference for 3D modelling, whole object in frame, three-quarter view from slightly above, isolated on a plain flat light grey background, even light, no cast shadow, no ground, no people, no text, no logo. The tall white tower garden of the reference picture: a slender angular off-white concrete high-rise frame, open between its columns, about eight storeys, each with hanging dark green planting and glass, a heavy slanted crown, a small stepped plinth. Strong simple silhouette, chunky solid parts. Graphic novel art exactly in the style of the reference picture: hard black brush-ink accents, crisp flat two-tone cel shading, limited palette.",
+      "settings": {
+        "aspect_ratio": "3:4",
+        "output_format": "png",
+        "quality": "high",
+        "remove_bg": false,
+        "resolution": "2k"
+      },
+      "references": ["key-art.webp"]
+    },
+    {
+      "file": "ref-pine.webp",
+      "use": "the pine, for `pine.glb`; not loaded",
+      "model": "gpt_image_2_6",
+      "job": "4e12b042-4464-4de3-918d-45f2356a1caf",
+      "date": "2026-12-28T20:23:19.599366Z",
+      "prompt": "Single object reference for 3D modelling, whole object in frame, three-quarter view from slightly above, isolated on a plain flat light grey background, even light, no cast shadow, no ground, no people, no text, no logo. One wind-bent mountain pine with a leaning dark trunk with two bends and four flat angular horizontal foliage plates like slabs, jagged pointed edges, solid closed foliage masses. Aggressive angular silhouette, nothing round. Graphic novel art exactly in the style of the reference picture: hard black brush-ink accents, crisp flat two-tone cel shading, limited palette. Deep green, black-green shade, rust-brown trunk.",
+      "settings": {
+        "aspect_ratio": "3:4",
+        "output_format": "png",
+        "quality": "high",
+        "remove_bg": false,
+        "resolution": "2k"
+      },
+      "references": ["key-art.webp"]
+    },
+    {
+      "file": "ref-cypress.webp",
+      "use": "the cypress, for `cypress.glb`; not loaded",
+      "model": "gpt_image_2_6",
+      "job": "d3ae2aec-d297-4bfe-b38a-78a802e85e1a",
+      "date": "2026-12-28T20:23:18.031017Z",
+      "prompt": "Single object reference for 3D modelling, whole object in frame, three-quarter view from slightly above, isolated on a plain flat light grey background, even light, no cast shadow, no ground, no people, no text, no logo. One tall narrow cypress tree like a blade: a slim pointed spear of solid closed dark green foliage built of angular faceted upward flames, short dark trunk. Aggressive pointed silhouette, nothing round. Graphic novel art exactly in the style of the reference picture: hard black brush-ink accents, crisp flat two-tone cel shading, limited palette.",
+      "settings": {
+        "aspect_ratio": "3:4",
+        "output_format": "png",
+        "quality": "high",
+        "remove_bg": false,
+        "resolution": "2k"
+      },
+      "references": ["key-art.webp"]
+    },
+    {
+      "file": "ref-cabin.webp",
+      "use": "the cable car, for `cabin.glb`; not loaded",
+      "model": "gpt_image_2_6",
+      "job": "50a3e0a8-1705-4c84-b3c2-5785933b13b6",
+      "date": "2026-12-28T20:23:19.153544Z",
+      "prompt": "Single object reference for 3D modelling, whole object in frame, three-quarter view from slightly above, isolated on a plain flat light grey background, even light, no cast shadow, no ground, no people, no text, no logo. The cable car cabin of the reference picture: an angular off-white cabin with a band of dark windows, orange stripe, roof hatch, and above it a sturdy black hanger arm with a wheel carriage. Graphic novel art exactly in the style of the reference picture: hard black brush-ink accents, crisp flat two-tone cel shading, limited palette.",
+      "settings": {
+        "aspect_ratio": "1:1",
+        "output_format": "png",
+        "quality": "high",
+        "remove_bg": false,
+        "resolution": "2k"
+      },
+      "references": ["key-art.webp"]
+    },
+    {
+      "file": "ref-farm.webp",
+      "use": "the farm, for `farm.glb`; not loaded",
+      "model": "gpt_image_2_6",
+      "job": "8f7c830b-72a8-4f7d-98a8-d3a741ed553f",
+      "date": "2026-12-28T20:23:23.609881Z",
+      "prompt": "Single object reference for 3D modelling, whole object in frame, three-quarter view from slightly above, isolated on a plain flat light grey background, even light, no cast shadow, no ground, no people, no text, no logo. A terrace farm house of a solarpunk mountain culture: two stacked angular off-white concrete volumes on a dark basalt plinth, a slanted roof fully covered by dark blue solar panels, burnt-orange awning over an open workshop, a water tank and an antenna mast. Strong simple silhouette. Graphic novel art exactly in the style of the reference picture: hard black brush-ink accents, crisp flat two-tone cel shading, limited palette.",
+      "settings": {
+        "aspect_ratio": "1:1",
+        "output_format": "png",
+        "quality": "high",
+        "remove_bg": false,
+        "resolution": "2k"
+      },
+      "references": ["key-art.webp"]
+    },
+    {
+      "file": "tower.glb",
+      "use": "the tower garden",
+      "model": "hyper3d_lowpoly_image_to_3d",
+      "job": "6f2c80af-b91e-4aed-92a0-235f14492a2c",
+      "date": "2026-12-28T20:28:25.827199Z",
+      "settings": {
+        "face_count": 5000,
+        "image_labels": ["FR"],
+        "material": "Shaded",
+        "mesh_mode": "Quad",
+        "resolution": "Basic",
+        "rigging": false,
+        "texture_mode": "high",
+        "uhd_texture": false
+      },
+      "references": ["ref-tower.webp"]
+    },
+    {
+      "file": "pine.glb",
+      "use": "the pine",
+      "model": "hyper3d_lowpoly_image_to_3d",
+      "job": "4ebcf522-c6ee-4789-b49a-0d7c26faf1bf",
+      "date": "2026-12-28T20:28:26.625731Z",
+      "settings": {
+        "face_count": 4000,
+        "image_labels": ["F"],
+        "material": "Shaded",
+        "mesh_mode": "Quad",
+        "resolution": "Basic",
+        "rigging": false,
+        "texture_mode": "medium",
+        "uhd_texture": false
+      },
+      "references": ["ref-pine.webp"]
+    },
+    {
+      "file": "cypress.glb",
+      "use": "the cypress",
+      "model": "hyper3d_lowpoly_image_to_3d",
+      "job": "ee8c434a-c6f3-4b60-8ab6-f2f3ef901646",
+      "date": "2026-12-28T20:28:22.601198Z",
+      "settings": {
+        "face_count": 1500,
+        "image_labels": ["F"],
+        "material": "Shaded",
+        "mesh_mode": "Quad",
+        "resolution": "Basic",
+        "rigging": false,
+        "texture_mode": "medium",
+        "uhd_texture": false
+      },
+      "references": ["ref-cypress.webp"]
+    },
+    {
+      "file": "cabin.glb",
+      "use": "the cabin of the cable car",
+      "model": "hyper3d_lowpoly_image_to_3d",
+      "job": "9a0522e0-cbd0-40bf-8445-91920a33a27e",
+      "date": "2026-12-28T20:28:23.571809Z",
+      "settings": {
+        "face_count": 4000,
+        "image_labels": ["FR"],
+        "material": "Shaded",
+        "mesh_mode": "Quad",
+        "resolution": "Basic",
+        "rigging": false,
+        "texture_mode": "medium",
+        "uhd_texture": false
+      },
+      "references": ["ref-cabin.webp"]
+    },
+    {
+      "file": "farm.glb",
+      "use": "the farm",
+      "model": "hyper3d_lowpoly_image_to_3d",
+      "job": "143aa54b-1bb3-41e4-8c73-0206769c7d3a",
+      "date": "2026-12-28T20:28:27.125762Z",
+      "settings": {
+        "face_count": 6000,
+        "image_labels": ["FR"],
+        "material": "Shaded",
+        "mesh_mode": "Quad",
+        "resolution": "Basic",
+        "rigging": false,
+        "texture_mode": "high",
+        "uhd_texture": false
+      },
+      "references": ["ref-farm.webp"]
+    },
+    {
+      "use": "the pilot, modelled, painted and rigged; the two files below were moved from it",
+      "model": "meshy_v7_1_image_to_3d",
+      "job": "0d000933-258a-4a44-a366-65e598f1e5e7",
+      "date": "2026-12-28T20:27:17.206859Z",
+      "settings": {
+        "animation_action_id": 92,
+        "enable_animation": false,
+        "enable_pbr": false,
+        "enable_rigging": true,
+        "geometry_resolution": "standard",
+        "include_fingers": false,
+        "pose_mode": "a-pose",
+        "rigging_height_meters": 1.8,
+        "should_remesh": true,
+        "should_texture": true,
+        "symmetry_mode": "auto",
+        "target_polycount": 14000,
+        "topology": "triangle"
+      },
+      "references": ["ref-pilot.webp"]
+    },
+    {
+      "file": "pilot.glb",
+      "use": "the pilot with the clip `run` (action 14, Run_02)",
+      "model": "3d_rigging",
+      "job": "74f49840-cd80-462b-83a4-f53955ab209d",
+      "date": "2026-12-28T20:32:43.486343Z",
+      "settings": {
+        "animation_action_id": 14,
+        "enable_animation": true,
+        "height_meters": 1.8
+      },
+      "input": "the job of the rigged pilot above"
+    },
+    {
+      "file": "pilot-idle.glb",
+      "use": "the clip `idle` (action 11, Idle_02) and its rig alone: body and picture, the same as in pilot.glb, were taken out",
+      "model": "meshy_multi_animation",
+      "job": "ca594928-0168-4e7e-aa8d-10ae7db18e4b",
+      "date": "2026-12-28T20:30:44.471894Z",
+      "settings": {
+        "animation_action_ids": [11, 14, 502, 506],
+        "height_meters": 1.8,
+        "include_fingers": false
+      },
+      "input": "the job of the rigged pilot above"
+    }
+  ]
+}
