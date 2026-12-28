@@ -13,10 +13,11 @@ export const createLand = (budget: PlantingBudget): Terrain =>
   new Terrain({
     heightAt,
     budget,
+    // large tiles: the material of the ground is a rich one, and WebGL 2 pays for every draw call of it
     levels: [
-      {tileSize: 80, view: NEAR_VIEW, texels: 64},
+      {tileSize: 160, view: NEAR_VIEW, texels: 128},
       {tileSize: 320, view: FAR_VIEW, texels: 20},
     ],
     // one layer, since the ground reads much else: WebGPU takes 16 textures in a stage, and each layer is one on every level
-    layers: {meadow: {texels: 32, fill: fillMeadow}},
+    layers: {meadow: {texels: 64, fill: fillMeadow}},
   });

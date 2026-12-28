@@ -429,7 +429,10 @@ Measured with the two levels and the layer above, on noise of eleven octaves, on
 - **Pacing to and fro** costs nothing: the windows move once the point of `follow()` is a quarter of a finest tile
   away from their middle.
 - **The draw**: about 100 draw calls and 170 000 triangles from eye level, below 0.1 ms of the GPU at 1280 × 720
-  with a `MeshStandardNodeMaterial`, a tenth of that for the vertices that sink towards `fineWithin`.
+  with a `MeshStandardNodeMaterial`, a tenth of that for the vertices that sink towards `fineWithin`. With a material that
+  reads a dozen textures the calls count on WebGL 2: *the shieldmaiden's ride* draws 90 fewer with a `tileSize` of 160
+  and 128 `texels` in place of 80 and 64, the same land, and a frame took 1.5 ms less there; on WebGPU the difference
+  was lost in the noise.
 - **Memory**: 8 bytes a texel for the heights and 4 for a layer, `(view / tileSize + 1) · (texels + 3)` texels a
   side: 8 MB for the heights of the fine level and 4 for the layer, 0.5 and 2 MB for the coarse one, and half as
   much as the heights again on the CPU.

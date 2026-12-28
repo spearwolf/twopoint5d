@@ -165,7 +165,7 @@ function groundMaterial(air: Atmosphere, tracks: Tracks, grass: GrassField, wate
 
     // behind the last trees that stand the woods are a colour of the land
     const crowns = air.noiseAt(xz.div(150)).toVar();
-    const wooded = smoothstep(0.25, 0.7, meadow.g.add(crowns.g.sub(0.5).mul(0.5)));
+    const wooded = smoothstep(0.25, 0.7, meadow.g.mul(2).sub(1).add(crowns.g.sub(0.5).mul(0.5)));
     const woods = mix(color('#2f7a52'), color('#4c9350'), crowns.b);
     const normal = air.land.normalNode(xz);
     const lit = air

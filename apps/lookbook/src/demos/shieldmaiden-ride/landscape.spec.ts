@@ -38,7 +38,7 @@ describe('landscape', () => {
     expect(pathAt(START.x + 40, START.z)).toBe(0);
   });
 
-  it('keeps every share of the meadow between 0 and 1', () => {
+  it('keeps every share of the meadow within a layer, which cuts off what is above 1', () => {
     const out = new Float32Array(4);
     for (const [x, z] of spots(500)) {
       fillMeadow(x, z, 0, out);

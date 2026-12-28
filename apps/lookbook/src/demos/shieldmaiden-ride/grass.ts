@@ -36,10 +36,7 @@ export function createGrass(air: Atmosphere, tracks: Tracks): GrassField {
       return air.meadowColor(land.layerNode('meadow', xz)).mul(tone);
     },
     // dry panicles stand in drifts, pale strokes between the green
-    ears: (xz) =>
-      smoothstep(0.5, 0.72, air.noiseAt(xz.div(280)).level(0).r)
-        .mul(0.045)
-        .add(0.004),
+    ears: (xz) => float(0.5).sub(land.layerNode('meadow', xz).g).max(0).mul(0.09).add(0.003),
     earLength: 0.6,
     earColor: PALETTE.seed,
     sunAt: (xz: N) => air.sunAt(vec3(xz.x, land.heightNode(xz), xz.y)),

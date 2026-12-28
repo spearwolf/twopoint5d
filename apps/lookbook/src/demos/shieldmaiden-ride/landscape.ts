@@ -90,10 +90,15 @@ export const woodedAt = (x: number, z: number): number => {
   return smoothstep(0.52, 0.7, country) * open;
 };
 
+/** How thick the dry panicles stand among the blades, 0 to 1: in drifts, with green meadow between them. */
+const drynessAt = (x: number, z: number): number => smoothstep(0.5, 0.72, fbm(x / 70 - 20, z / 70 + 60, 3, 131));
+
 /** What the shaders read of a place beside its height, the one layer of the `Terrain`: four shares, each 0 to 1. */
 export const fillMeadow = (x: number, z: number, _height: number, out: Float32Array): void => {
   out[0] = warmthAt(x, z);
-  out[1] = woodedAt(x, z);
+  // two in one, since none grows where the other does: woods above the middle, dry panicles below it
+  const wooded = woodedAt(x, z);
+  out[1] = 0.5 + 0.5 * (wooded - drynessAt(x, z) * (1 - wooded));
   out[2] = pathAt(x, z);
   // how high the grass stands: in broad swathes, and in clumps within them
   out[3] = (0.58 + 0.42 * smoothstep(0.3, 0.7, fbm(x / 34, z / 34, 3, 91))) * (0.62 + 0.46 * valueNoise(x / 4, z / 4, 201));
