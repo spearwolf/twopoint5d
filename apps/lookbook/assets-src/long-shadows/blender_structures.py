@@ -189,7 +189,7 @@ def pylon():
             # the insulator: a string of bells
             end = tip + Vector((0, 0, -droop))
             beads = 11
-            b.tube([tip.lerp(end, i / beads) for i in range(beads + 1)], [0.13 if i % 2 else 0.05 for i in range(beads + 1)], 6, 0.75)
+            b.tube([tip.lerp(end, i / beads) for i in range(beads + 1)], [0.12 if i % 2 else 0.09 for i in range(beads + 1)], 6, 0.75)
     # what is left of the wires that tore: they hang from the arms
     for x, z, length in ((-7.2, 17.35, 9.5), (5.0, 21.6, 12.0), (-5.0, 21.6, 5.5)):
         for k in range(2):

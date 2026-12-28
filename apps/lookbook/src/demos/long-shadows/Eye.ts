@@ -21,7 +21,7 @@ export const SHOTS: readonly Shot[] = [
   {seconds: 14, by: 'shadow', around: [-0.5, -0.32], distance: [6.6, 5.4], height: [1.9, 1.75], at: 2.15, fov: 46},
   {seconds: 10, by: 'shadow', around: [1.75, 1.45], distance: [15, 13], height: [4.4, 3.6], at: 1.2, fov: 42},
   // the sun in the back: what comes over the hill behind shows on the ground before it shows itself
-  {seconds: 11, by: 'shadow', around: [2.75, 3.05], distance: [9, 7.5], height: [2.9, 2.5], at: 0.9, fov: 50},
+  {seconds: 11, by: 'shadow', around: [2.65, 2.95], distance: [9, 7.5], height: [2.9, 2.5], at: 0.9, fov: 50},
   {seconds: 9, by: 'shadow', around: [-0.12, 0.1], distance: [12, 8.5], height: [0.8, 1.0], at: 1.8, fov: 34},
   {seconds: 12, by: 'shadow', around: [2.5, 2.1], distance: [52, 60], height: [27, 35], at: 0, fov: 44},
   {seconds: 9, by: 'walk', around: [0.35, -0.25], distance: [5.4, 5], height: [2.4, 2.1], at: 1.5, fov: 50},

@@ -267,10 +267,11 @@ import {description, title} from './_long-shadows.json';
 
     // 1. The map of the shadows is told how high its ground lies. A sun 5° above the horizon shifts a shadow by eleven
     //    metres for every metre of height, so the far map reaches as far as one sees and by the relief times that shift.
+    const [mapSize, nearHalf] = [handheld ? 2048 : 4096, 22];
     const shadows = parts.keep(
       new GroundShadowMap({
-        mapSize: handheld ? 2048 : 4096,
-        nearHalf: 26,
+        mapSize,
+        nearHalf,
         middleHalf: 150,
         farHalf: 640,
         endless: true,
@@ -310,7 +311,15 @@ import {description, title} from './_long-shadows.json';
     shadows.add(dead.field);
 
     // 3. What reads: the ground with shadeAtPoint(positionWorld), the grass at its root.
-    const ground = parts.keep(new Ground(ink, shadows, {budget, wind, grass: assets.grass, asphalt: assets.asphalt}));
+    const ground = parts.keep(
+      new Ground(ink, shadows, {
+        budget,
+        wind,
+        grass: assets.grass,
+        asphalt: assets.asphalt,
+        shadowTexel: (2 * nearHalf) / mapSize,
+      }),
+    );
     const weeds = parts.keep(new Weeds(ink, shadows, {...assets.plants, budget, wind}));
     const sky = parts.keep(new Sky(ink, assets.clouds));
     const ash = parts.keep(new Ash(ink, wind));

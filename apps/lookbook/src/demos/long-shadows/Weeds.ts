@@ -6,6 +6,7 @@ import {
   defineFeature,
   defineSprite,
   FieldSquares,
+  Flip,
   type GroundShadowMap,
   gridBase,
   InstancePosition,
@@ -42,6 +43,21 @@ const PLANTS: Readonly<Record<string, readonly [tall: number, weight: number]>> 
 };
 /** the side of a square of the field, and of the ground around the eye that has any */
 const [SQUARE, VIEW] = [25, 200];
+
+/** Where the grass grows: in patches, never on the road. The ground asks it as well, to be dark between the stalks. */
+export const pasture = new Scatter({
+  seed: 5,
+  density: {
+    scale: 26,
+    octaves: 3,
+    clearings: 0.34,
+    fn: (x, z, density) => density * Math.min(1, Math.max(0, (fromRoad(x, z) - 3) / 4)),
+  },
+  spacing: [0.26, 1.8],
+  scale: {range: [0.4, 1.4]},
+  species: Object.fromEntries(Object.entries(PLANTS).map(([name, [, weight]]) => [name, weight])),
+  heightAt,
+});
 
 /** Dead grass, standing: ink drawings on their foot, bent by the wind and dark where a shadow lies at their root. */
 export class Weeds {
@@ -95,7 +111,17 @@ export class Weeds {
     } as never);
     const Tufts = defineSprite({
       base: gridBase({columns: 1, rows: 4}),
-      features: [InstancePosition, AxisBillboardPlacement, QuadSize, AtlasFrame, TextureColor, bendByWind(wind), Sink, Inked],
+      features: [
+        InstancePosition,
+        AxisBillboardPlacement,
+        QuadSize,
+        AtlasFrame,
+        Flip,
+        TextureColor,
+        bendByWind(wind),
+        Sink,
+        Inked,
+      ],
     });
     this.field = new SpriteField(Tufts, {
       chunkSize: SQUARE,
@@ -105,22 +131,9 @@ export class Weeds {
       alphaTest: 0.42,
     });
     const frames = new Map(Object.keys(PLANTS).map((name) => [name, atlasFrame(atlas, 'Weeds', name)]));
-    const scatter = new Scatter({
-      seed: 5,
-      density: {
-        scale: 26,
-        octaves: 3,
-        clearings: 0.34,
-        fn: (x, z, density) => density * Math.min(1, Math.max(0, (fromRoad(x, z) - 3) / 4)),
-      },
-      spacing: [0.3, 1.9],
-      scale: {range: [0.4, 1.25]},
-      species: Object.fromEntries(Object.entries(PLANTS).map(([name, [, weight]]) => [name, weight])),
-      heightAt,
-    });
     this.#squares = new FieldSquares(
       this.field,
-      {scatter},
+      {scatter: pasture},
       {
         budget,
         init: (tuft, place) => {
@@ -128,8 +141,11 @@ export class Weeds {
           const frame = frames.get(species!)!;
           const height = PLANTS[species!]![0] * scale;
           tuft.setFrame(frame);
-          tuft.setSize((height * frame.coords.width) / frame.coords.height, height);
-          tuft.y -= 0.05;
+          // no two alike: some look the other way, some are squat, some lanky
+          const chance = Math.abs(Math.sin(place.x * 12.9898 + place.z * 78.233) * 43758.5453) % 1;
+          tuft.setFlip(chance < 0.36 ? 1 : 0, 0);
+          tuft.setSize(((height * frame.coords.width) / frame.coords.height) * (0.75 + ((chance * 7) % 1) * 0.65), height);
+          tuft.y -= 0.07 * height;
         },
       },
     );

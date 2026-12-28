@@ -4,7 +4,7 @@ import path from 'node:path';
 import sharp from 'sharp';
 import {bleed} from '../gale-wood/paint-world.mjs';
 import {texturePackerHash} from '../lib/formats.mjs';
-import {Img} from '../lib/image.mjs';
+import {Img, Rng} from '../lib/image.mjs';
 import {ASSETS_SRC, check} from '../lib/output.mjs';
 import {pack} from '../lib/pack.mjs';
 
@@ -176,6 +176,18 @@ export async function paintSurfaces(out) {
 }
 
 /**
+ * Gives the pixels that are nearly clear the colour of the drawing beside them, for the smaller pictures of a mipmap.
+ * What can be seen, the soft edge of a blade too, keeps its own.
+ * @param {Img} img
+ */
+function bleedClear(img) {
+  const solid = new Img(img.width, img.height, new Uint8Array(img.data));
+  for (let i = 3; i < solid.data.length; i += 4) solid.data[i] = solid.data[i] < 80 ? 0 : 255;
+  bleed(solid);
+  for (let i = 0; i < img.data.length; i += 4) if (img.data[i + 3] < 80) img.data.set(solid.data.subarray(i, i + 3), i);
+}
+
+/**
  * One plant out of its sheet, its foot in the middle of the bottom edge.
  * @param {Img} sheet @param {string} name @param {{ox: number, oy: number, w: number, h: number}} cell @param {number} height
  */
@@ -191,14 +203,29 @@ async function plant(sheet, name, {ox, oy, w, h}, height) {
     }
   }
   check(right > left && bottom > top, `the plant ${name} is empty`);
-  // no scythe cut it: the blades end in the ground at heights of their own
+  // no scythe cut it: a clump is round, so its rim stands higher in the picture than its middle, and every stalk goes
+  // into the ground at a height of its own
+  let [from, to] = [w, 0];
   for (let x = left; x <= right; x++) {
-    const up = Math.round((bottom - top) * 0.05 * (0.5 + 0.3 * Math.sin(x * 0.9) + 0.2 * Math.sin(x * 2.3 + 1)));
-    for (let y = bottom - up; y <= bottom; y++) sheet.data[((oy + y) * sheet.width + ox + x) * 4 + 3] = 0;
+    if (sheet.alpha(ox + x, oy + bottom - Math.round((bottom - top) * 0.04)) < 128) continue;
+    from = Math.min(from, x);
+    to = Math.max(to, x);
+  }
+  const rng = new Rng(name.length * 977 + name.charCodeAt(name.length - 1));
+  for (let x = left; x <= right; ) {
+    const wide = rng.int(3, 8);
+    const root = rng.next() ** 1.5 * 0.13;
+    for (let k = 0; k < wide && x <= right; k++, x++) {
+      const side = Math.min(1, Math.abs(x - (from + to) / 2) / Math.max(1, (to - from) / 2));
+      // a stalk ends in a point
+      const point = Math.abs(k / wide - 0.5) * 0.05;
+      const up = Math.round((bottom - top) * (0.1 * side ** 2.5 + root + point));
+      for (let y = bottom - up; y <= bottom; y++) sheet.data[((oy + y) * sheet.width + ox + x) * 4 + 3] = 0;
+    }
   }
   // the foot: the middle of the ink in the lowest part
   let [sum, weight] = [0, 0];
-  for (let y = Math.floor(bottom - (bottom - top) * 0.12); y <= bottom; y++) {
+  for (let y = Math.floor(bottom - (bottom - top) * 0.16); y <= bottom; y++) {
     for (let x = left; x <= right; x++) {
       sum += x * sheet.alpha(ox + x, oy + y);
       weight += sheet.alpha(ox + x, oy + y);
@@ -213,7 +240,7 @@ async function plant(sheet, name, {ox, oy, w, h}, height) {
     .raw()
     .toBuffer({resolveWithObject: true});
   const img = new Img(info.width, info.height, new Uint8Array(data.buffer, data.byteOffset, data.length));
-  bleed(img);
+  bleedClear(img);
   return {name, img};
 }
 
@@ -223,7 +250,7 @@ export async function paintPlants(out) {
   for (const {file, columns, rows, names, height} of SHEETS) {
     const sheet = ink(await read(file, {}), {black: 24, white: 232, gamma: 0.9});
     // the model left a veil between the blades: what is not nearly solid is air
-    for (let i = 3; i < sheet.data.length; i += 4) sheet.data[i] = Math.round(255 * smoothstep(0.5, 0.92, sheet.data[i] / 255));
+    for (let i = 3; i < sheet.data.length; i += 4) sheet.data[i] = Math.round(255 * smoothstep(0.35, 0.85, sheet.data[i] / 255));
     const [w, h] = [Math.floor(sheet.width / columns), Math.floor(sheet.height / rows)];
     for (const [k, name] of names.entries()) {
       if (name === '') continue;

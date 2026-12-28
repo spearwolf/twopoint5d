@@ -7,6 +7,7 @@ import {
   dot,
   exp,
   float,
+  fwidth,
   length,
   max,
   mix,
@@ -65,10 +66,19 @@ export class Ink {
       .mul(0.55)
       .add(this.streaks(vec2(xz.x.add(xz.y.mul(0.35)), xz.y).mul(1 / 2.3)).mul(0.45));
 
-  /** Turns a soft shade of 0 to 1 into ink: solid within, frayed along the edge. */
-  frayed = (shade: N, streaks: N): N => {
-    const edge = shade.add(streaks.sub(0.5).mul(0.62));
-    return smoothstep(0.4, 0.56, edge).mul(smoothstep(0.02, 0.2, shade));
+  /**
+   * The shadow on the ground at `at` as a brush would lay it: `shadeAt` is asked at five places a texel or a pixel
+   * apart, whichever is wider, and their mean cut at a half. One reading alone, cut hard, shows the texels of the map
+   * as steps along every edge. The streaks push the edge to and fro, so that it frays where the brush ran dry.
+   */
+  inked = (at: N, shadeAt: (point: N) => N, texel: number, streaks: N): N => {
+    const from = length(at.sub(cameraPosition));
+    const wide = max(from.mul(0.0011), texel * 1.1);
+    const pushed = at.xz.add(streaks.sub(0.5).mul(from.mul(0.0016).add(0.014)));
+    const tap = (x: number, z: number): N => shadeAt(vec3(pushed.x.add(wide.mul(x)), at.y, pushed.y.add(wide.mul(z))));
+    const shade: N = tap(0, 0).add(tap(1, 0.4)).add(tap(-0.4, 1)).add(tap(-1, -0.4)).add(tap(0.4, -1)).mul(0.2).toVar();
+    const soft = clamp(fwidth(shade).mul(0.75), 0.04, 0.4);
+    return smoothstep(float(0.48).sub(soft), float(0.48).add(soft), shade);
   };
 
   /** The paper above the horizon in the direction `way`, warm where the sun goes down. */

@@ -17,6 +17,7 @@ import {
 import {type Camera, MeshBasicNodeMaterial, type Texture, type Vector3, type WebGPURenderer} from 'three/webgpu';
 import {type Ink, type N, PALETTE} from './ink';
 import {fromRoad, heightAt} from './land';
+import {pasture} from './Weeds';
 
 /** The plain underfoot: a `Terrain` drawn in ink, which reads the shadows of all that stands on it. */
 export class Ground {
@@ -27,7 +28,20 @@ export class Ground {
   constructor(
     ink: Ink,
     shadows: GroundShadowMap,
-    {budget, wind, grass, asphalt}: {budget: PlantingBudget; wind: Wind; grass: Texture; asphalt: Texture},
+    {
+      budget,
+      wind,
+      grass,
+      asphalt,
+      shadowTexel,
+    }: {
+      budget: PlantingBudget;
+      wind: Wind;
+      grass: Texture;
+      asphalt: Texture;
+      /** the metres a texel of the near map covers */
+      shadowTexel: number;
+    },
   ) {
     this.terrain = new Terrain({
       heightAt,
@@ -36,8 +50,15 @@ export class Ground {
         {tileSize: 64, view: 512, texels: 64},
         {tileSize: 256, view: 1792, texels: 32},
       ],
-      // the road as a distance: 1 in its middle to 0 at 12 m, its edge drawn by the shader
-      layers: {road: {fill: (x, z, _height, out) => void (out[0] = 1 - fromRoad(x, z) / 12)}},
+      layers: {
+        land: {
+          fill: (x, z, _height, out) => {
+            out[0] = 1 - fromRoad(x, z) / 12; // the road as a distance, its edge drawn by the shader
+            out[1] = pasture.densityAt(x, z); // how thick the grass stands
+          },
+          texels: 32,
+        },
+      },
     });
     this.#material.colorNode = Fn(() => {
       const at: N = positionWorld;
@@ -48,8 +69,8 @@ export class Ground {
       const straw: N = texture(grass, at.xz.mul(1 / 5.2)).r;
       const wide: N = texture(grass, at.xz.mul(1 / 37)).r;
       const tone: N = mix(straw, wide, 0.4).toVar();
-      const road: N = this.terrain.layerNode('road', at.xz).r;
-      const onRoad = smoothstep(0.66, 0.72, road.add(streaks.sub(0.5).mul(0.12)));
+      const land: N = this.terrain.layerNode('land', at.xz).toVar();
+      const onRoad = smoothstep(0.66, 0.72, land.r.add(streaks.sub(0.5).mul(0.12)));
       // what the wind blew over it lies in drifts
       const dust = smoothstep(
         0.5,
@@ -69,13 +90,16 @@ export class Ground {
       const paint: N = mix(dark, washed, awake).toVar();
       // blades and cracks stay ink wherever they are
       paint.mulAssign(mix(0.42, 1, smoothstep(0.1, 0.45, tone)));
+      // between the stalks it is dark: where the grass stands thick its tufts close into one mass
+      const thicket = smoothstep(0.3, 0.62, land.g.add(streaks.sub(0.5).mul(0.35)).add(tone.sub(0.5).mul(0.3)));
+      paint.assign(mix(paint, mix(color(PALETTE.ink), ink.ash, smoothstep(0.25, 0.95, tone).mul(0.85)), thicket.mul(0.78)));
       // a gust lays the grass over and the light runs along with it
       paint.assign(mix(paint, ink.bone, wind.gustNode(at.xz).mul(light).mul(0.2).mul(float(1).sub(onRoad))));
 
-      // the shadows. `grounded` at 1 is `shadows.shadeAtPoint(positionWorld)`, all a page needs; at 0 the height is
-      // left out, and they lie where a flat map has them
-      const shade: N = shadows.shadeAtPoint(vec3(at.x, at.y.mul(ink.grounded), at.z));
-      paint.assign(mix(paint, color(PALETTE.ink), ink.frayed(shade, streaks).mul(0.99)));
+      // the shadows. `shadows.shadeAtPoint(positionWorld)` is all a page needs; `grounded` at 0 leaves the height out,
+      // and they lie where a flat map has them
+      const shadeAt = (point: N): N => shadows.shadeAtPoint((vec3 as N)(point.x, point.y.mul(ink.grounded), point.z));
+      paint.assign(mix(paint, color(PALETTE.ink), ink.inked(at, shadeAt, shadowTexel, streaks).mul(0.99)));
 
       // where the land bends out of sight a line is drawn
       const view = normalize(cameraPosition.sub(at));

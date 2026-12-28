@@ -408,7 +408,7 @@ the accent, which the page paints in its own vermilion. Units are metres, y up.
 | `ground.webp` (1024²), `road.webp` (512²) | tile both ways: dead grass from above; asphalt without its large patches, which would show how often it comes again |
 | `brush.webp` (1024²) | tiles both ways: the strokes of a nearly dry brush along u. The page frays the edge of every shadow with it |
 | `clouds.webp` | tiles along u: torn clouds as ink on paper |
-| `plants.webp`, `plants.json` | TexturePacker hash: `grass-1` … `grass-6`, 440 px high, `thistle`, `reed`, `umbel`, `dock` and `teasel`, 360 px; the foot in the middle of the bottom edge |
+| `plants.webp`, `plants.json` | TexturePacker hash: `grass-1` … `grass-6`, 440 px high, `thistle`, `reed`, `umbel`, `dock` and `teasel`, 360 px; the foot in the middle of the bottom edge, the stalks ending at heights of their own |
 | `structures.glb` | everything that stands, see below |
 | `survivor.glb`, `suit.glb`, `dress.glb`, `hood.glb` | the figures, see below |
 
