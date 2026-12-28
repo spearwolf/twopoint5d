@@ -420,6 +420,10 @@ Measured with the two levels and the layer above, on noise of eleven octaves, on
 - **Memory**: 8 bytes a texel for the heights and 4 for a layer, `(view / tileSize + 1) · (texels + 3)` texels a
   side: 8 MB for the heights of the fine level and 4 for the layer, 0.5 and 2 MB for the coarse one, and half as
   much as the heights again on the CPU.
+- **Textures**: WebGPU takes 16 in one stage of a material. A terrain reads two for each level, less one, and one for each
+  layer on each level. A `GroundShadowMap` reads three, `causticsNode()` of a `Water` two, a `GroundTracks`, a `Wind` and the
+  turf of a `GrassField` one each, and the ground of a whole open world reads them all. So put up to four values into one
+  layer before you add a second. With a 17th the ground is not drawn, and the console says that a render pipeline failed.
 - **Accuracy**: `height()` and `heightNode()` agree to 2 cm for heights up to ±2000 where the finest level holds
   the place.
 
@@ -2393,7 +2397,8 @@ export const neon = () =>
 ```
 
 - **Wheat, rye, reeds** are `ears`: a thin stalk with a head of grains on top. The share of the blades that carry one is
-  seen from afar as well, in the colour of the ground.
+  seen from afar as well, in the colour of the ground. A summer meadow takes a few hundredths with an `earLength` of 0.6:
+  pale strokes between the green.
 - **Tufts on a dune, a verge, moss between slabs** are a `height` that is 0 for most places. A blade of height 0
   shows nothing but costs its vertices: for a bed or a roof garden take the `area`.
 - **The functions run for every vertex** of every blade, and `color`, `height`, `ears`, `sunAt` once more for every
@@ -2521,6 +2526,7 @@ frame time on the device itself.
 | `height` | 1 | `(xz) => node`: how high the grass grows, 0 to 1 |
 | `color` | a green | `(xz, up) => node`: the colour before any light, `up` 0 at the root to 1 at the tip |
 | `ears` | none | `(xz) => node`: the share of the blades with a seed head, 0 to 1 |
+| `earLength` | 0.2 | how much of its stalk a seed head takes, above 0 to 1: 0.2 a thick ear of wheat, 0.5 a slender panicle of meadow grass, 0.8 a dry blade among green ones. The longer, the slimmer |
 | `wind` | none | a `Wind`; without one the blades stand still |
 | `tracks` | none | a `GroundTracks` whose presses and prints lay the blades down |
 | `sunAt` | 1 | `(xz) => node`: how much of the sun reaches the ground, 0 to 1 |
@@ -2553,7 +2559,7 @@ nothing. `visible` and `layers` work as on any object.
 With a message that names the call, and nothing built or changed then:
 
 - `new GrassField()`: a `bladeHeight`, `bladeWidth`, `density` or `reach` that is not above 0 or not finite, a `lean`,
-  `bend` or `shine` below 0, a side of the `area` that is not above 0, with a `RangeError`; so a `density` and `reach`
+  `bend` or `shine` below 0, an `earLength` outside 0 to 1, a side of the `area` that is not above 0, with a `RangeError`; so a `density` and `reach`
   that would take more than a million blades to be kept, with their number.
 - A `ground` that is no number and has no `height()` and `heightNode()`, a function that is none or answers no node, a
   `wind` or `tracks` that is none, a colour that is none, with a `TypeError`; a disposed `wind` or `tracks` with an

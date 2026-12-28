@@ -1,5 +1,5 @@
 import {type PlantingBudget, Terrain} from '@spearwolf/twopoint5d';
-import {heightAt, MEADOW} from './landscape';
+import {fillMeadow, heightAt} from './landscape';
 
 /** how far around the rider the land is held fine, and how far it reaches at all, the sides of the squares in metres */
 export const [NEAR_VIEW, FAR_VIEW] = [1120, 3300];
@@ -17,8 +17,6 @@ export const createLand = (budget: PlantingBudget): Terrain =>
       {tileSize: 80, view: NEAR_VIEW, texels: 64},
       {tileSize: 320, view: FAR_VIEW, texels: 20},
     ],
-    layers: {
-      soil: {texels: 32, fill: MEADOW.soil},
-      growth: {texels: 32, fill: MEADOW.growth},
-    },
+    // one layer, since the ground reads much else: WebGPU takes 16 textures in a stage, and each layer is one on every level
+    layers: {meadow: {texels: 32, fill: fillMeadow}},
   });

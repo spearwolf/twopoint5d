@@ -42,6 +42,7 @@ import type {GroundTracks} from '../ground-tracks/GroundTracks.js';
 import {cellHash} from '../sprites/features/valueNoise.js';
 import type {WindRange} from '../sprites/features/windAt.js';
 import {type Wind, WindInternals} from '../wind/Wind.js';
+import {EAR_LENGTH} from './grassBlades.js';
 import {CELL, FALL, POWER} from './grassRings.js';
 
 /** The types of three's nodes are lost at every swizzle; the graph below names its nodes plainly. */
@@ -96,6 +97,8 @@ export interface GrassGraph {
   readonly height: ((xz: N) => N) | undefined;
   readonly color: (xz: N, up: N) => N;
   readonly ears: ((xz: N) => N) | undefined;
+  /** The share of its stalk a seed head takes. */
+  readonly earLength: number;
   readonly wind: Wind | undefined;
   readonly tracks: GroundTracks | undefined;
   readonly sunAt: ((xz: N) => N) | undefined;
@@ -161,8 +164,14 @@ const asOne = (flat: N) => ({
   through: 0.25,
 });
 
-/** The share of the picture the seed heads cover from far: they stand above the rest, so at a flat glance a few are all one sees. */
-const headsSeen = (ears: N, flat: N): N => mix(ears.mul(0.4), ears.oneMinus().pow(2).oneMinus().mul(0.8), flat);
+/**
+ * The share of the picture the seed heads cover from far: they stand above the rest, so at a flat glance a few are all one
+ * sees. A longer head is slimmer, and covers more all the same.
+ */
+const headsSeen = ({earLength}: GrassGraph, ears: N, flat: N): N => {
+  const share: N = ears.mul(Math.sqrt(earLength / EAR_LENGTH)).min(1);
+  return mix(share.mul(0.4), share.oneMinus().pow(2).oneMinus().mul(0.8), flat);
+};
 
 /** The grains of a seed head, in two rows that lean to its tip: how bright they are. Where they are finer than a pixel their mean is left. */
 const grainsAt = (onHead: N): N => {
@@ -328,8 +337,10 @@ export function grassBlade(graph: GrassGraph): {position: N; tone: N} {
       .toVar();
     if (graph.ears !== undefined) {
       const isHead: N = head.z.mul(eared).toVar();
-      const ripe = u.earColor.mul(mix(mix(0.6, 1.05, smoothstep(0.8, 0.95, t)), mix(0.8, 1, flat), far));
-      albedo.assign(mix(albedo, ripe, mix(isHead, headsSeen(ears, flat), far)));
+      const ripe = u.earColor.mul(
+        mix(mix(0.6, 1.05, smoothstep(1 - graph.earLength, 1 - graph.earLength / 4, t)), mix(0.8, 1, flat), far),
+      );
+      albedo.assign(mix(albedo, ripe, mix(isHead, headsSeen(graph, ears, flat), far)));
       onHead.assign(vec3(across, t, isHead.mul(far.oneMinus())));
     }
     albedo.mulAssign(mix(0.85, 1.15, look.z));
@@ -385,7 +396,7 @@ function turfAt(graph: GrassGraph, at: N): N {
     .mul(mix(0.76, 1.24, tufts.x))
     .toVar();
   if (graph.ears !== undefined) {
-    const seen = headsSeen(clamp(graph.ears(xz), 0, 1), flat).mul(covered);
+    const seen = headsSeen(graph, clamp(graph.ears(xz), 0, 1), flat).mul(covered);
     albedo.assign(mix(albedo, u.earColor.mul(mix(0.8, 1, flat)), seen));
   }
   const tone: N = mix(light(albedo.mul(FOOT), lit.mul(0.6)), light(albedo, lit).mul(one.gain), open).toVar();

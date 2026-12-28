@@ -85,10 +85,10 @@ export class Atmosphere {
     return float(1).sub(max(this.cloudShadeAt(position.xz).mul(0.8), this.treeShadeAt(position)));
   }
 
-  /** The colour of the meadow before any light, out of the layer `soil`. */
-  meadowColor(soil: N): N {
-    const cool = mix(color(PALETTE.coolGrass), color(PALETTE.lushGrass), smoothstep(0, 0.5, soil.r));
-    return mix(cool, color(PALETTE.warmGrass), smoothstep(0.45, 1, soil.r));
+  /** The colour of the meadow before any light, out of the layer `meadow`. */
+  meadowColor(meadow: N): N {
+    const cool = mix(color(PALETTE.coolGrass), color(PALETTE.lushGrass), smoothstep(0, 0.5, meadow.r));
+    return mix(cool, color(PALETTE.warmGrass), smoothstep(0.45, 1, meadow.r));
   }
 
   /**

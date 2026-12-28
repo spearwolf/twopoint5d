@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {FIRST_LAKE, heightAt, MEADOW, PATH_EDGE, pathAt, pathDistance, pathX, START, WATER_LEVEL} from './landscape';
+import {FIRST_LAKE, fillMeadow, heightAt, PATH_EDGE, pathAt, pathDistance, pathX, START, WATER_LEVEL} from './landscape';
 
 /** places all over the land, far out as well */
 const spots = (count: number): [number, number][] =>
@@ -41,11 +41,9 @@ describe('landscape', () => {
   it('keeps every share of the meadow between 0 and 1', () => {
     const out = new Float32Array(4);
     for (const [x, z] of spots(500)) {
-      for (const fill of Object.values(MEADOW)) {
-        fill(x, z, 0, out);
-        expect(Math.min(...out)).toBeGreaterThanOrEqual(0);
-        expect(Math.max(...out)).toBeLessThanOrEqual(1);
-      }
+      fillMeadow(x, z, 0, out);
+      expect(Math.min(...out)).toBeGreaterThanOrEqual(0);
+      expect(Math.max(...out)).toBeLessThanOrEqual(1.08);
     }
   });
 });

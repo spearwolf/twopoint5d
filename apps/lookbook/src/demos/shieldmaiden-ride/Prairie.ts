@@ -1,4 +1,4 @@
-import {PlantingBudget, type Terrain} from '@spearwolf/twopoint5d';
+import {type GrassField, PlantingBudget, type Terrain} from '@spearwolf/twopoint5d';
 import {
   Group,
   type Material,
@@ -20,7 +20,7 @@ import {Controls} from './Controls';
 import {FigureShadow} from './FigureShadow';
 import {Finds} from './Finds';
 import {type ArrowStart, loftOf, speedOfDraw} from './flight';
-import {Grass} from './Grass';
+import {createGrass} from './grass';
 import {Ground} from './Ground';
 import {Herd} from './Herd';
 import {createLand} from './land';
@@ -52,7 +52,7 @@ const start: ArrowStart = {x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0};
 /** The whole prairie: the land and what grows, stands and rides on it, built once and moved on by {@link update}. */
 export class Prairie {
   readonly air: Atmosphere;
-  readonly grass: Grass;
+  readonly grass: GrassField;
   readonly ride: Ride;
   readonly camera: RideCamera;
   readonly controls: Controls;
@@ -162,8 +162,8 @@ export class Prairie {
     this.#budget = budget;
     this.#tracks = keep(createTracks());
     this.#sky = keep(new Sky(air));
-    this.#ground = keep(new Ground(air, this.#tracks));
-    this.grass = keep(new Grass(air, this.#tracks));
+    this.grass = keep(createGrass(air, this.#tracks));
+    this.#ground = keep(new Ground(air, this.#tracks, this.grass));
     this.#clouds = keep(new Clouds(assets.clouds.atlas, assets.clouds.texture));
     this.#meadow = keep(new Meadow(air, this.#tracks, assets.flowers.atlas, assets.flowers.texture, budget));
     this.#motes = keep(new Motes(air));

@@ -1,4 +1,4 @@
-import {TerrainMesh, Water} from '@spearwolf/twopoint5d';
+import {type GrassField, TerrainMesh, Water} from '@spearwolf/twopoint5d';
 import {
   cameraPosition,
   color,
@@ -27,7 +27,6 @@ import {
   type PerspectiveCamera,
 } from 'three/webgpu';
 import {type Atmosphere, type N, PALETTE, SUN} from './atmosphere';
-import {GRASS_REACH} from './Grass';
 import {NEAR_VIEW} from './land';
 import {PATH_EDGE, WATER_LEVEL} from './landscape';
 import {fbm, smoothstep as step01} from './noise';
@@ -104,11 +103,11 @@ export class Ground extends Group {
   readonly #land: TerrainMesh;
   readonly #mountains: Mesh<BufferGeometry, MeshBasicNodeMaterial>;
 
-  constructor(air: Atmosphere, tracks: Tracks) {
+  constructor(air: Atmosphere, tracks: Tracks, grass: GrassField) {
     super();
     this.#air = air;
     this.water = createWater(air);
-    this.#land = new TerrainMesh(air.land, groundMaterial(air, tracks, this.water));
+    this.#land = new TerrainMesh(air.land, groundMaterial(air, tracks, grass, this.water));
     // a lake is drawn, with its mirror and what shimmers through it, while a tile that reaches below it is in sight
     const wet = new Set<Box3>();
     this.water.wet = wet;
@@ -139,23 +138,21 @@ export class Ground extends Group {
   }
 }
 
-/** The land in one material: near by it lies dark under the blades, farther out it is the grass, the paths and the woods itself. */
-function groundMaterial(air: Atmosphere, tracks: Tracks, water: Water): MeshBasicNodeMaterial {
+/** The land in one material: the turf of the grass, the paths through it, the woods from afar and the bed of the lakes. */
+function groundMaterial(air: Atmosphere, tracks: Tracks, grass: GrassField, water: Water): MeshBasicNodeMaterial {
   const material = new MeshBasicNodeMaterial({fog: false});
   material.colorNode = Fn(() => {
     const at: N = positionWorld;
     const xz: N = at.xz;
     const height: N = air.land.heightNode(xz).toVar();
-    const soil: N = air.land.layerNode('soil', xz).toVar();
-    const hoofed: N = tracks.at(xz).w;
+    const meadow: N = air.land.layerNode('meadow', xz).toVar();
     const away: N = distance(cameraPosition, at).toVar();
     const grain: N = air.noiseAt(xz.div(7)).toVar();
-    const strokes: N = air.noiseAt(xz.div(23)).a;
 
     // the path: packed sand with darker patches, pebbles and a worn rim where the grass begins
-    const fray = grain.b.sub(0.5).mul(0.09);
+    const fray = grain.b.sub(0.5).mul(0.06);
     // the shore is as bare; where the land is held coarsely a path would break up into blots
-    const worn = soil.b.mul(smoothstep(NEAR_VIEW * 0.46, NEAR_VIEW * 0.38, away));
+    const worn = meadow.b.mul(smoothstep(NEAR_VIEW * 0.46, NEAR_VIEW * 0.38, away));
     const bare = max(worn, smoothstep(WATER_LEVEL + 3, WATER_LEVEL + 0.4, height));
     const path = smoothstep(PATH_EDGE - 0.02, PATH_EDGE + 0.015, bare.add(fray));
     const sand = mix(
@@ -166,24 +163,22 @@ function groundMaterial(air: Atmosphere, tracks: Tracks, water: Water): MeshBasi
     const pebbles = smoothstep(0.8, 0.86, air.noiseAt(xz.div(3.1)).b);
     const packed = mix(sand, vec3(0.62, 0.57, 0.5), pebbles.mul(0.55));
 
-    const albedo: N = air.meadowColor(soil).toVar();
-    // near the eye the blades cover the soil and leave the ground dark between them; far off the ground is the grass
-    const covered = smoothstep(GRASS_REACH * 0.16, GRASS_REACH * 0.8, away);
-    const under = albedo.mul(vec3(0.42, 0.54, 0.46));
-    const top = albedo.mul(mix(0.9, 1.1, strokes)).mul(1.06);
     // behind the last trees that stand the woods are a colour of the land
     const crowns = air.noiseAt(xz.div(150)).toVar();
-    const wooded = smoothstep(0.25, 0.7, air.land.layerNode('growth', xz).b.add(crowns.g.sub(0.5).mul(0.5)));
+    const wooded = smoothstep(0.25, 0.7, meadow.g.add(crowns.g.sub(0.5).mul(0.5)));
     const woods = mix(color('#2f7a52'), color('#4c9350'), crowns.b);
-    const green: N = mix(
-      mix(under, top, covered),
-      woods,
-      wooded.mul(smoothstep(TREE_VIEW * 0.36, TREE_VIEW * 0.48, away)),
-    ).toVar();
-    const base: N = mix(green, packed, path).toVar();
+    const normal = air.land.normalNode(xz);
+    const lit = air
+      .sunAt(at)
+      .mul(float(1).sub(air.riderShadeAt(at)))
+      .mul(smoothstep(0.02, 0.62, dot(normal, air.sun)))
+      .toVar();
+    const far = smoothstep(TREE_VIEW * 0.36, TREE_VIEW * 0.48, away);
+    const green = mix(grass.turfNode(at), air.light(woods, lit), wooded.mul(far));
+    const tone: N = mix(green, air.light(packed, lit), path).toVar();
     // the prints of the hooves: soil laid bare, its rim in the light
-    const print = smoothstep(0.12, 0.6, hoofed);
-    base.assign(mix(base, mix(color(PALETTE.soil), packed.mul(0.62), path), print.mul(0.85)));
+    const print = smoothstep(0.12, 0.6, tracks.at(xz).w);
+    tone.assign(mix(tone, air.light(mix(color(PALETTE.soil), packed.mul(0.62), path), lit), print.mul(0.85)));
 
     // the bed of the lakes: pale sand in ripples with dark weed on it, and the strip the water has just left
     const depth: N = float(WATER_LEVEL).sub(height).toVar();
@@ -191,23 +186,11 @@ function groundMaterial(air: Atmosphere, tracks: Tracks, water: Water): MeshBasi
     const combed = air.noiseAt(vec2(xz.x.add(xz.y.mul(0.4)).div(6), xz.y.div(9)).add(grain.r.mul(0.12))).a;
     const weed = smoothstep(0.56, 0.7, air.noiseAt(xz.div(37)).g.mul(0.7).add(grain.b.mul(0.3))).mul(smoothstep(0.7, 2.2, depth));
     const silt = mix(mix(color('#e6cf9c'), color('#c9a873'), combed), vec3(0.6, 0.58, 0.52), pebbles.mul(0.7));
-    base.assign(mix(base, mix(silt, color('#2f7455'), weed.mul(0.75)), drowned));
-    base.mulAssign(mix(1, 0.72, smoothstep(-0.42, -0.2, depth).mul(smoothstep(0.3, 0, depth))));
-    const normal = air.land.normalNode(xz);
-    const lit = air
-      .sunAt(at)
-      .mul(float(1).sub(air.riderShadeAt(at)))
-      .mul(smoothstep(0.02, 0.62, dot(normal, air.sun)))
-      .toVar();
-    const tone: N = air.light(base, lit).toVar();
+    tone.assign(mix(tone, air.light(mix(silt, color('#2f7455'), weed.mul(0.75)), lit), drowned));
+    tone.mulAssign(mix(1, 0.72, smoothstep(-0.42, -0.2, depth).mul(smoothstep(0.3, 0, depth))));
     // the net of light under the waves, strongest in the shallows
     const net = water.causticsNode(at);
     tone.addAssign(vec3(0.62, 0.64, 0.5).mul(net).mul(lit.mul(0.85).add(0.1)));
-    // the gusts run on beyond the last blade
-    const wave = air.wind.gustNode(xz).mul(covered).mul(float(1).sub(path)).mul(lit.mul(0.75).add(0.12));
-    tone.addAssign(vec3(0.34, 0.4, 0.16).mul(wave).mul(0.62));
-    // seed heads read as a pale bloom from afar
-    tone.assign(mix(tone, air.light(color(PALETTE.seed), lit), soil.g.mul(covered).mul(0.16)));
     return air.haze(tone, at);
   })() as never;
   return material;

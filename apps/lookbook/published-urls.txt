@@ -125,6 +125,7 @@
 /docs/open-world/#things-in-an-endless-world-objectsquares
 /docs/open-world/#tracks-in-the-ground-groundtracks
 /docs/open-world/#water-water
+/docs/open-world/#what-a-terrain-costs-and-who-releases-what
 /docs/resource-lifecycle/#1-ownership
 /docs/resource-lifecycle/#2-idempotence
 /docs/sprites/#a-character-in-a-level

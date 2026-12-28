@@ -10,6 +10,7 @@ exports:
   - GrassArea
   - GrassLook
 builds: [open-world, website-visual, demo-effects]
+demos: [shieldmaiden-ride]
 guide:
   - open-world.md#a-meadow-of-single-blades-grassfield
   - open-world.md#a-meadow-in-the-wind
@@ -42,7 +43,7 @@ variants:
   - name: A path, a clearing, tufts
     description: "`height`, a function from a place to a node, says how high the grass grows, down to none."
   - name: Withered, ripe, glowing
-    description: "`lean`, `bend`, `bladeWidth`, `ears` and a `color` that runs from root to tip make a dead lawn, wheat, reeds or a plain of light of it."
+    description: "`lean`, `bend`, `bladeWidth`, `ears`, `earLength` and a `color` that runs from root to tip make a dead lawn, wheat, reeds or a plain of light of it."
   - name: A bed or a roof garden
     description: "`area` keeps the grass to a rectangle; nothing is drawn beside it, and `turfNode()` shows the ground of the page there."
   - name: For a slower machine
