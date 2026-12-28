@@ -15,7 +15,7 @@ held by the specs in [`src/ground-shadows/`](../../src/ground-shadows/), in
 Where the build of phase A left the first draft, each stated now in the section named:
 
 1. **A module of its own, `src/ground-shadows/`**: the map reads `src/fields/`, which imports `src/sprites/impostor/`, so it cannot live there; its coverage threshold is that of `src/fields/**` (§6).
-2. **The ground is the plane y = 0 of the world**: the maps look straight down, `groundPlane` stays `[0, 1, 0, 0]`, and a shadow is projected onto that plane along the sun (§2.1). Reading it on hills is proposed in [`shadows-on-hills.md`](shadows-on-hills.md).
+2. **The ground is the plane y = 0 of the world**: the maps look straight down, `groundPlane` stays `[0, 1, 0, 0]`, and a shadow is projected onto that plane along the sun (§2.1). Hills came later, with `heightAt` and `shadeAtPoint()`: [`shadows-on-hills.md`](shadows-on-hills.md).
 3. **Options**: `nearHalf`, `middleHalf` and `farHalf` are required, as `chunkSize` and `extent` of a field are; `mapSize` is 2048 and `endless` `false` by default; a `middleHalf` larger than `farHalf` is refused as well, the far map being the outermost (§2.3, §6).
 4. **The far map**: without `endless` the square of half `farHalf` about the origin, never moving; with `endless: true` it follows the camera; its read fades to the sun over its outer 5 % (§2.1).
 5. **The near map's half** is `nearHalf · 2^k`, the least `k` that reaches the camera's height, at most `farHalf`; it shrinks a step once the camera is below 0.85 of it; the middle map is neither read nor drawn while the near half is `middleHalf` or more (§2.1).

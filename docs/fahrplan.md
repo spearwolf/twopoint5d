@@ -55,7 +55,7 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 [`shadows-on-hills.md`](../packages/twopoint5d/docs/proposals/shadows-on-hills.md) · braucht nichts
 
 - [x] **M** Freigabe (2026-12-28)
-- [ ] 4a. `heightAt` und `shadeAtPoint()` (Phase A)
+- [x] 4a. `heightAt` und `shadeAtPoint()` (Phase A)
 - [ ] 4b. Die Demo ohne den flachen Zwillingswald (Phase B)
 
 ### 5. Objekte pro Kachel: `ObjectSquares`
@@ -103,4 +103,8 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 - [ ] Die Prüfung, ob ein Renderer alle benötigten Aufrufe hat, und das Sichern von Target und Clear-State stehen
       in `GroundShadowMap` und `GroundTracks` je einmal. Kommt ein dritter Baustein dazu, lohnt ein Helfer in
       `src/utils/`.
+- [ ] Ein als Ganzes gedrehtes `ImpostorField` wirft in einer `GroundShadowMap` ohne `heightAt` seinen Schatten entlang
+      einer mitgedrehten Sonne: `FieldMirror#lightBy()` (`packages/twopoint5d/src/ground-shadows/FieldMirror.ts`) gibt
+      `shadowLight` in Weltkoordinaten weiter, `PlanarShadow` liest es im Raum des Felds. Mit `heightAt` stimmt es. Auf
+      flachem Boden ändert der Fix sichtbares Verhalten.
 - [ ] `Grass.ts` der Demo enthält in `#belongs()` ein wirkungsloses `from * 0`. Erledigt sich mit 7c.

@@ -282,6 +282,49 @@ describe('GroundShadowMap with impostor fields', () => {
     expect(w.frame()).toEqual(ALL);
   });
 
+  it('on hills an object high up redraws the maps its shadow falls into, and no other', () => {
+    const w = world(FEATURES, new GroundShadowMap({...HALVES, heightAt: () => 0}));
+    w.plant('oak', 3, 3);
+    w.map.add(w.field);
+    w.frame(-1000);
+    w.field.plant('oak', [{x: -30, y: 60, z: -10}]);
+    expect(w.frame()).toEqual(ALL);
+    // at y = 600 the shadow shifts by (240, 180), far from the foot, which lies beside the camera
+    w.field.plant('oak', [{x: 0, y: 600, z: 0}]);
+    expect(w.frame()).toEqual([512]);
+    w.field.plant('oak', [{x: -240, y: 600, z: -180}]);
+    expect(w.frame()).toEqual(ALL);
+  });
+
+  it('on hills a field moved and turned casts onto y = 0 of the world, in its own space', () => {
+    const w = world(FEATURES, new GroundShadowMap({...HALVES, heightAt: () => 0}));
+    w.plant('oak', 3, 3);
+    w.map.add(w.field);
+    w.map.setSun(new Vector3(1, 1, 0));
+    w.frame(-1000);
+    const {groundPlane, shadowLight} = w.mirrorOf(w.oak)!.uniforms!;
+    expect((groundPlane!.value as Vector4).toArray()).toEqual([0, 1, 0, -0]);
+
+    w.field.position.y = 20;
+    w.field.rotation.y = Math.PI / 2;
+    expect(w.frame()).toEqual(ALL);
+    // world +x lies along +z of a field turned by a quarter
+    const half = Math.SQRT1_2;
+    const closeTo = (values: number[]) => values.map((value) => expect.closeTo(value, 6) as unknown as number);
+    expect((groundPlane!.value as Vector4).toArray()).toEqual(closeTo([0, 1, 0, -20]));
+    expect((shadowLight!.value as Vector4).toArray()).toEqual(closeTo([0, half, half, 0]));
+
+    w.map.setSun(new Vector3(0, 1, 0));
+    expect((shadowLight!.value as Vector4).toArray()).toEqual(closeTo([0, 1, 0, 0]));
+  });
+
+  it('without heightAt a field moved up casts onto y = 0 of its own', () => {
+    const w = settled();
+    w.field.position.y = 20;
+    expect(w.frame()).toEqual(ALL);
+    expect((w.mirrorOf(w.oak)!.uniforms!['groundPlane']!.value as Vector4).toArray()).toEqual([0, 1, 0, 0]);
+  });
+
   it('a freed object redraws the maps that saw it', () => {
     const w = settled();
     w.field.freeInstance(w.tree as never);
