@@ -1044,6 +1044,28 @@ export function onFrame(seconds: number) {
 
 Each water has a copy of the picture and a mirror of its own, and the higher one is drawn after the lower.
 
+**One look for both.** A look is a plain object, so two waters take the same one, at the start and through
+`setLook()`. All of it fits every water but the `foam`: a water without a `groundHeight` knows no shore to lay it
+along and refuses a `foam` above 0. Keep it out of what they share, or put a 0 behind it:
+
+```ts check
+import {Water, type WaterLook} from '@spearwolf/twopoint5d';
+import type {Node} from 'three/webgpu';
+
+declare function groundHeight(xz: Node<'vec2'>): Node<'float'>;
+
+const clear: Partial<WaterLook> = {shallow: '#2f8f86', deep: '#0f4a5c', absorption: [0.5, 0.15, 0.12], foam: 1};
+const spill: Partial<WaterLook> = {shallow: '#9fd62a', deep: '#3f7f12', absorption: [4, 2, 6], foam: 2.4};
+
+const canal = new Water({level: 0, groundHeight, ...clear});
+const lock = new Water({level: 5, area: {x: 0, z: -60, width: 12, depth: 30}, depth: 4, ...clear, foam: 0});
+
+export function poison() {
+  canal.setLook(spill);
+  lock.setLook({...spill, foam: 0});
+}
+```
+
 **Units.** The waves, the ripples, the foam and `absorption` are laid out in metres. A scene that counts
 otherwise says how many of its units make one: `new Water({level: 0, unitsPerMetre: 100})` for centimetres,
 or a number of your choice for a toy pond with waves to its size.
@@ -1176,6 +1198,36 @@ export const tarn = new Water({
   sunAt: (xz) => shadows.shadeAtPoint(vec3(xz.x, 41, xz.y)).oneMinus(),
 });
 ```
+
+**Shadows on the water, the water's light on the bed.** The two seem to need each other: `sunAt` is called while the
+water is built, and the light of the ground under it wants `causticsNode()` of the finished water. They do not, once
+the sun is a function of its own that knows nothing of the water. The water reads it, and the light on the ground
+is written after the water, out of both:
+
+```ts check
+import {type GroundShadowMap, Water} from '@spearwolf/twopoint5d';
+import {mix, positionWorld, vec3} from 'three/tsl';
+import {MeshBasicNodeMaterial, type Node} from 'three/webgpu';
+
+declare const shadows: GroundShadowMap;
+declare function groundHeight(xz: Node<'vec2'>): Node<'float'>;
+
+const LEVEL = 2;
+// 1. the sun: what the shadows leave of it at a place
+const sunlit = (at: Node<'vec3'>) => shadows.shadeAtPoint(at).oneMinus();
+// 2. the water reads it at its own height
+export const lagoon = new Water({level: LEVEL, groundHeight, sunAt: (xz) => sunlit(vec3(xz.x, LEVEL, xz.y))});
+// 3. the light of the page's own materials: the sun, and the net of light the finished water throws
+const lightAt = (at: Node<'vec3'>) => {
+  const sun = sunlit(at);
+  return mix(vec3(0.1, 0.16, 0.24), vec3(1, 0.88, 0.67), sun).add(lagoon.causticsNode(at).mul(sun).mul(0.6));
+};
+
+export const bed = new MeshBasicNodeMaterial();
+bed.colorNode = vec3(0.38, 0.27, 0.13).mul(lightAt(positionWorld));
+```
+
+A material that has to exist earlier gets its `colorNode` later: three.js reads it with the first draw.
 
 One [`Wind`](#gusts-that-run-over-the-land-wind) moves the grass and the lake. Its direction is fixed, and its
 strength may rise in any frame:
