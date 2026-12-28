@@ -35,6 +35,10 @@ combinesWith:
     why: "A meadow lies under drifting light: `LightPatches` listed once in `features` darkens each tuft, and its ground reads `lightPatchesAt(positionWorld, field.uniforms!)`, which follows every `setUniform()`."
   - id: field-squares
     why: "A meadow without an end: `FieldSquares` plants the squares a `Map2D` hands in around the camera into a `SpriteField` from a function of places, and frees those behind, their chunks with them."
+  - id: ground-tracks
+    why: "A `SpriteField` of a kind with `bendByTracks()` is a meadow that parts around a walker and stays trodden down where they went."
+  - id: gusts
+    why: "A meadow with `bendByWind()` stands in the gusts of one `Wind`, every chunk alike, with no uniform to write per frame."
 variants:
   - name: Planted at once
     description: "`plant()` sees every place before it builds, so each chunk is built at the size of its square."

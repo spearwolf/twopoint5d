@@ -30,6 +30,7 @@ import {
   OrthographicCamera,
   PerspectiveCamera,
   PlaneGeometry,
+  Raycaster,
   RenderTarget,
   Scene,
   Vector3,
@@ -92,18 +93,19 @@ function nearCount(field) {
 }
 
 /**
- * A camera straight above `(x, z)`, looking down, 8 units across: the world point `(x + dx, 0, z + dz)`
- * lands at `(dx, -dz)` of the view.
+ * A camera straight above `(x, z)`, 20 units over a ground at `y`, looking down, 8 units across: the
+ * world point `(x + dx, y, z + dz)` lands at `(dx, -dz)` of the view.
  *
  * @param {number} x
  * @param {number} z
+ * @param {number} [y]
  */
-function cameraAbove(x, z) {
+function cameraAbove(x, z, y = 0) {
   const half = ACROSS / 2;
   const camera = new OrthographicCamera(-half, half, half, -half, 0.1, 100);
-  camera.position.set(x, 20, z);
+  camera.position.set(x, y + 20, z);
   camera.up.set(0, 0, -1);
-  camera.lookAt(x, 0, z);
+  camera.lookAt(x, y, z);
   camera.updateMatrixWorld();
   return camera;
 }
@@ -192,11 +194,12 @@ describe('ground shadows — the shadows of the trees on the ground and the gras
    * @param {Object3D[]} objects
    * @param {number} x
    * @param {number} z
+   * @param {number} [y]
    */
-  function picture(objects, x, z) {
+  function picture(objects, x, z, y = 0) {
     const scene = new Scene();
     for (const object of objects) scene.add(object);
-    return renderToPixels(renderer, scene, cameraAbove(x, z), target);
+    return renderToPixels(renderer, scene, cameraAbove(x, z, y), target);
   }
 
   /**
@@ -403,5 +406,205 @@ describe('ground shadows — the shadows of the trees on the ground and the gras
     map.removeMesh(mesh);
     map.update(viewer, renderer);
     expect(countDark(await picture([ground], 2, 0)), 'the dark pixels after removeMesh()').to.equal(0);
+  });
+
+  describe('on hills', () => {
+    const SUN = new Vector3(0.5, 1, 0.3);
+    // 10° above the horizon: a pole casts nearly six times its height
+    const LOW_SUN = new Vector3(Math.cos(Math.PI / 18), Math.sin(Math.PI / 18), 0);
+
+    /** @typedef {(x: number, z: number) => number} HeightAt */
+
+    /** A ground at `height` at the origin, rising by `slope` per unit of x. @type {(height: number, slope: number) => HeightAt} */
+    const slopeAt = (height, slope) => (x) => height + slope * x;
+
+    /** @param {HeightAt} heightAt @param {Vector3} sun */
+    function makeHillMap(heightAt, sun) {
+      const map = keep(new GroundShadowMap({mapSize: 1024, nearHalf: 8, middleHalf: 32, farHalf: 256, heightAt}));
+      map.setSun(sun);
+      return map;
+    }
+
+    /** An even slope, white in the sun and black in the shadow of `map`. @param {GroundShadowMap} map @param {HeightAt} heightAt */
+    function makeHill(map, heightAt) {
+      const geometry = keep(new PlaneGeometry(200, 200).rotateX(-Math.PI / 2));
+      const positions = geometry.getAttribute('position');
+      for (let i = 0; i < positions.count; i++) positions.setY(i, heightAt(positions.getX(i), positions.getZ(i)));
+      const material = keep(new MeshBasicNodeMaterial());
+      material.colorNode = vec4(vec3(sub(1, map.shadeAtPoint(positionWorld))), 1);
+      return new Mesh(geometry, material);
+    }
+
+    /** The viewer 4 units over the ground at the origin. @param {HeightAt} heightAt */
+    function viewerOver(heightAt) {
+      const above = viewer.clone();
+      above.position.set(0, heightAt(0, 0) + 4, 0);
+      above.updateMatrixWorld();
+      return above;
+    }
+
+    /**
+     * Holds a picture of the ground against the shadow worked out by a ray from each place towards the sun: the
+     * share of the places that differ, of those that lie `margin` and more from the rim of the shadow.
+     *
+     * @param {ArrayLike<number>} pixels a picture straight above `(x, 0)`
+     * @param {number} x
+     * @param {HeightAt} heightAt
+     * @param {Vector3} sun
+     * @param {Object3D} caster
+     * @param {number} margin
+     */
+    function againstRays(pixels, x, heightAt, sun, caster, margin) {
+      caster.updateMatrixWorld(true);
+      const raycaster = new Raycaster();
+      const towardsSun = sun.clone().normalize();
+      const from = new Vector3();
+      /** @param {number} wx @param {number} wz */
+      const inShadow = (wx, wz) => {
+        raycaster.set(from.set(wx, heightAt(wx, wz), wz), towardsSun);
+        return raycaster.intersectObject(caster, true).length > 0;
+      };
+      let shaded = 0;
+      let compared = 0;
+      let differing = 0;
+      for (let wz = -3.45; wz < 3.5; wz += 0.1) {
+        for (let wx = x - 3.45; wx < x + 3.5; wx += 0.1) {
+          const dark = inShadow(wx, wz);
+          const rim = [
+            [margin, 0],
+            [-margin, 0],
+            [0, margin],
+            [0, -margin],
+          ].some(([dx = 0, dz = 0]) => inShadow(wx + dx, wz + dz) !== dark);
+          if (rim) continue;
+          compared++;
+          if (dark) shaded++;
+          if (isLitAt(pixels, offsetOf(wx, wz, x, 0)) === dark) differing++;
+        }
+      }
+      return {shaded, share: differing / compared};
+    }
+
+    for (const height of [0, 20, -20]) {
+      for (const slope of [0.3, -0.3]) {
+        const where = `${slope > 0 ? 'uphill' : 'downhill'} towards the sun, ${height} units up`;
+
+        it(`a box on a slope shades the ground its rays reach: ${where}`, async () => {
+          const heightAt = slopeAt(height, slope);
+          const map = makeHillMap(heightAt, SUN);
+          const box = new Mesh(keep(new BoxGeometry(0.5, 2, 0.5)), keep(new MeshBasicMaterial()));
+          box.position.set(1, heightAt(1, 0) + 1 + 0.3 * 0.25, 0); // its lower edge on the ground
+          map.addMesh(box);
+          map.update(viewerOver(heightAt), renderer);
+
+          const pixels = await picture([makeHill(map, heightAt)], 0, 0, height);
+          const {shaded, share} = againstRays(pixels, 0, heightAt, SUN, box, 0.06);
+          expect(shaded, 'the places in the shadow of the box').to.be.above(30);
+          expect(share, 'the share of the places that differ from the rays').to.equal(0);
+        });
+
+        it(`a tree on a slope shades the ground its rays reach: ${where}`, async () => {
+          const heightAt = slopeAt(height, slope);
+          const map = makeHillMap(heightAt, SUN);
+          const field = makeField(NEVER_NEAR);
+          field.createInstance('tree', {x: 0.5, y: heightAt(0.5, 0), z: 0});
+          map.add(field);
+          const above = viewerOver(heightAt);
+          field.update(above);
+          map.update(above, renderer);
+
+          const pixels = await picture([makeHill(map, heightAt)], 0, 0, height);
+          const standing = tree.clone();
+          standing.position.set(0.5, heightAt(0.5, 0), 0);
+          const {shaded, share} = againstRays(pixels, 0, heightAt, SUN, standing, 0.15);
+          expect(shaded, 'the places in the shadow of the tree').to.be.above(100);
+          expect(share, 'the share of the places that differ from the rays').to.be.below(0.005);
+        });
+      }
+    }
+
+    it('a field moved up and turned casts as one planted there', async () => {
+      const heightAt = slopeAt(20, 0.3);
+      const above = viewerOver(heightAt);
+      /** @type {Uint8Array[]} */
+      const pictures = [];
+      for (const moved of [false, true]) {
+        const map = makeHillMap(heightAt, SUN);
+        const field = makeField(NEVER_NEAR);
+        if (moved) {
+          field.position.set(0.5, 20, 0);
+          field.rotation.y = Math.PI / 2;
+        }
+        const y = heightAt(0.5, 0);
+        field.createInstance('tree', moved ? {x: 0, y: y - 20, z: 0, yaw: -Math.PI / 2} : {x: 0.5, y, z: 0});
+        map.add(field);
+        field.update(above);
+        map.update(above, renderer);
+        pictures.push(await picture([makeHill(map, heightAt)], 0, 0, 20));
+      }
+      const [planted, moved] = pictures;
+      assert.exists(planted);
+      assert.exists(moved);
+      expect(countDark(planted), 'the dark pixels under the tree').to.be.above(1000);
+      expect(diffPixels(planted, moved).differing, 'the pixels that differ').to.be.at.most(0.005 * SIZE * SIZE);
+    });
+
+    it('under a low sun a pole throws its long shadow up a slope, from its foot to its tip', async () => {
+      const heightAt = slopeAt(20, -0.1);
+      const map = makeHillMap(heightAt, LOW_SUN);
+      const pole = new Mesh(keep(new BoxGeometry(0.4, 3, 0.4)), keep(new MeshBasicMaterial()));
+      pole.position.set(0, heightAt(0, 0) + 1.5 + 0.02, 0);
+      map.addMesh(pole);
+      map.update(viewerOver(heightAt), renderer);
+
+      const hill = makeHill(map, heightAt);
+      // the ground rises towards the shadow: 3 of height over a sun of 0.176 and a slope of 0.1 reach 11 units far
+      for (const x of [0, -5.5, -11]) {
+        const pixels = await picture([hill], x, 0, heightAt(x, 0));
+        const {shaded, share} = againstRays(pixels, x, heightAt, LOW_SUN, pole, 0.12);
+        expect(shaded, `the places in the shadow of the pole about x = ${x}`).to.be.above(20);
+        expect(share, `the share of the places about x = ${x} that differ from the rays`).to.be.below(0.005);
+      }
+    });
+
+    it('what stands low on a slope takes the shadow at its foot', async () => {
+      const heightAt = slopeAt(20, 0.3);
+      const map = makeHillMap(heightAt, SUN);
+      const wall = new Mesh(keep(new BoxGeometry(0.5, 2, 2)), keep(new MeshBasicMaterial()));
+      wall.position.set(1.5, heightAt(1.5, 0) + 1, 0);
+      map.addMesh(wall);
+      map.update(viewerOver(heightAt), renderer);
+
+      const Figure = defineMeshKind({features: [InstancePosition, groundShade(map)]});
+      const geometry = keep(new BoxGeometry(0.4, 0.05, 0.4));
+      const material = keep(new MeshBasicMaterial({color: 0xffffff}));
+      const figures = keep(new FeatureMeshes(Figure, {parts: [{geometry, material}], capacity: 2}));
+      figures.setUniform('groundShadeDarkness', 1);
+      // the wall ends at x 1.25 and casts towards -x: one figure right behind it, one in the sun before it
+      for (const x of [0.9, 2.5]) {
+        const figure = figures.createInstance();
+        assert.exists(figure, 'an instance of the figures with room left');
+        figure.setPosition(x, heightAt(x, 0), 0);
+      }
+      figures.update();
+      const pixels = await picture([figures], 0, 0, 20);
+      expect(meanRed(pixels, 0.9, 0, 0.12, 0, 0), 'the mean red of the figure in the shadow').to.be.below(30);
+      expect(meanRed(pixels, 2.5, 0, 0.12, 0, 0), 'the mean red of the figure in the sun').to.be.above(200);
+    });
+
+    it('at y = 0 shadeAtPoint() draws what shadeAt() draws', async () => {
+      const map = makeHillMap(() => 0, SUN);
+      const field = makeField(NEVER_NEAR);
+      field.createInstance('tree', {x: 0, y: 0, z: 0});
+      map.add(field);
+      updateAll([field], map);
+      const byPoint = keep(new MeshBasicNodeMaterial());
+      byPoint.colorNode = vec4(vec3(sub(1, map.shadeAtPoint(vec3(positionWorld.x, 0, positionWorld.z)))), 1);
+      const ground = makeGround(map);
+      const flat = await picture([ground], 0, 0);
+      const pointed = await picture([new Mesh(ground.geometry, byPoint)], 0, 0);
+      expect(countDark(flat), 'the dark pixels of the ground').to.be.above(1500);
+      expect(diffPixels(flat, pointed).differing, 'the pixels that differ').to.equal(0);
+    });
   });
 });

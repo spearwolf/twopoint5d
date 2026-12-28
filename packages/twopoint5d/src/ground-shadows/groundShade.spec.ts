@@ -1,4 +1,5 @@
-import {vec2, vec4} from 'three/tsl';
+import {modelWorldMatrix, mul, vec2, vec4} from 'three/tsl';
+import type {Node} from 'three/webgpu';
 import {describe, expect, it} from 'vitest';
 import {defineMeshKind} from '../meshes/defineMeshKind.js';
 import {defineSprite} from '../sprites/defineSprite.js';
@@ -8,7 +9,7 @@ import {QuadSize} from '../sprites/features/QuadSize.js';
 import {TextureColor} from '../sprites/features/TextureColor.js';
 import {QuadBase} from '../sprites/SpriteBase.js';
 import {ColorOrder} from '../sprites/SpriteFeature.js';
-import {attributeNamesOf, stubShaderContext, textureNodesOf} from '../testing/spriteGraph.js';
+import {attributeNamesOf, graphSignature, stubShaderContext, textureNodesOf} from '../testing/spriteGraph.js';
 import {GroundShadowMap} from './GroundShadowMap.js';
 import {groundShade} from './groundShade.js';
 
@@ -54,6 +55,30 @@ describe('groundShade', () => {
     expect(expected.size).toBeGreaterThan(0);
     expect(sampled).toEqual(expected);
     map.dispose();
+  });
+
+  it('reads by the height of the foot on a map with heightAt, and by x and z without', () => {
+    const color = () => vec4(0.2, 0.4, 0.6, 0.8) as never;
+    const signatureOf = (map: GroundShadowMap, read: (foot: Node<'vec4'>) => Node<'float'>) => {
+      const ctx = stubShaderContext();
+      const foot = mul(modelWorldMatrix, vec4(ctx.attribute<'vec3'>('instancePosition'), 1)) as unknown as Node<'vec4'>;
+      const keep = read(foot).mul(ctx.uniform<'float'>('groundShadeDarkness')).oneMinus();
+      const from = color() as Node<'vec4'>;
+      return {
+        built: graphSignature(groundShade(map).color!.transform(color(), ctx)),
+        expected: graphSignature(vec4(mul(from.rgb, keep), from.a)),
+      };
+    };
+    const flat = make();
+    const hilly = new GroundShadowMap({mapSize: 256, nearHalf: 16, middleHalf: 64, farHalf: 512, heightAt: () => 20});
+
+    const onFlat = signatureOf(flat, (foot) => flat.shadeAt(foot.xz));
+    expect(onFlat.built).toBe(onFlat.expected);
+    const onHills = signatureOf(hilly, (foot) => hilly.shadeAtPoint(foot.xyz));
+    expect(onHills.built).toBe(onHills.expected);
+    expect(onHills.built).not.toBe(onFlat.built);
+    flat.dispose();
+    hilly.dispose();
   });
 
   it('refuses what is no map', () => {

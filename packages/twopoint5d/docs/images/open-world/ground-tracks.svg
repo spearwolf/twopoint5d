@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="330" viewBox="0 0 760 330" role="img" aria-labelledby="title">
+<title id="title">What a print and a press do to the ground, and how the prints of a wheel join into one line</title>
+<style>
+  .bg { fill: #ffffff; }
+  .ink { fill: #1f2328; }
+  .muted { fill: #59636e; }
+  .line { stroke: #1f2328; }
+  .panel { fill: #f6f8fa; stroke: #d0d7de; }
+  .blue { fill: #0969da; } .s-blue { stroke: #0969da; }
+  .green { fill: #1a7f37; } .s-green { stroke: #1a7f37; }
+  .purple { fill: #8250df; } .s-purple { stroke: #8250df; }
+  .red { fill: #cf222e; } .s-red { stroke: #cf222e; }
+  .t { font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 13px; }
+  .small { font-size: 11.5px; }
+  .b { font-weight: 600; }
+  .h { font-size: 15px; font-weight: 600; }
+  .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+  @media (prefers-color-scheme: dark) {
+    .bg { fill: #0d1117; }
+    .ink { fill: #e6edf3; }
+    .muted { fill: #9198a1; }
+    .line { stroke: #e6edf3; }
+    .panel { fill: #151b23; stroke: #3d444d; }
+    .blue { fill: #4493f8; } .s-blue { stroke: #4493f8; }
+    .green { fill: #3fb950; } .s-green { stroke: #3fb950; }
+    .purple { fill: #ab7df8; } .s-purple { stroke: #ab7df8; }
+    .red { fill: #f85149; } .s-red { stroke: #f85149; }
+  }
+</style>
+<rect class="bg" width="760" height="330" rx="8"/>
+<text x="20" y="30" class="t ink h">The ground from straight above</text>
+<rect class="panel" x="20" y="70" width="220" height="200"/>
+<text x="20" y="60" class="t ink b">a print: left behind, fades</text>
+<circle class="s-blue" cx="130" cy="170" r="84" fill="none" stroke-width="1" stroke-dasharray="4 4"/>
+<circle class="green" cx="130" cy="170" r="37.8" fill-opacity="0.25"/>
+<line class="s-blue" x1="171.4" y1="187.1" x2="190.8" y2="195.2" stroke-width="1.6"/>
+<polygon class="blue" points="197.3,197.9 189.5,198.4 192.1,191.9"/>
+<line class="s-blue" x1="147.1" y1="211.4" x2="155.2" y2="230.8" stroke-width="1.6"/>
+<polygon class="blue" points="157.9,237.3 151.9,232.1 158.4,229.5"/>
+<line class="s-blue" x1="112.9" y1="211.4" x2="104.8" y2="230.8" stroke-width="1.6"/>
+<polygon class="blue" points="102.1,237.3 101.6,229.5 108.1,232.1"/>
+<line class="s-blue" x1="88.6" y1="187.1" x2="69.2" y2="195.2" stroke-width="1.6"/>
+<polygon class="blue" points="62.7,197.9 67.9,191.9 70.5,198.4"/>
+<line class="s-blue" x1="88.6" y1="152.9" x2="69.2" y2="144.8" stroke-width="1.6"/>
+<polygon class="blue" points="62.7,142.1 70.5,141.6 67.9,148.1"/>
+<line class="s-blue" x1="112.9" y1="128.6" x2="104.8" y2="109.2" stroke-width="1.6"/>
+<polygon class="blue" points="102.1,102.7 108.1,107.9 101.6,110.5"/>
+<line class="s-blue" x1="147.1" y1="128.6" x2="155.2" y2="109.2" stroke-width="1.6"/>
+<polygon class="blue" points="157.9,102.7 158.4,110.5 151.9,107.9"/>
+<line class="s-blue" x1="171.4" y1="152.9" x2="190.8" y2="144.8" stroke-width="1.6"/>
+<polygon class="blue" points="197.3,142.1 192.1,148.1 189.5,141.6"/>
+<ellipse class="purple" cx="130" cy="160" rx="11" ry="15"/><ellipse class="purple" cx="130" cy="186" rx="9" ry="7"/>
+<rect class="panel" x="260" y="70" width="220" height="200"/>
+<text x="260" y="60" class="t ink b">a press: there until freed</text>
+<circle class="s-blue" cx="370" cy="170" r="84" fill="none" stroke-width="1" stroke-dasharray="4 4"/>
+<circle class="green" cx="370" cy="170" r="37.8" fill-opacity="0.25"/>
+<line class="s-blue" x1="411.4" y1="187.1" x2="430.8" y2="195.2" stroke-width="1.6"/>
+<polygon class="blue" points="437.3,197.9 429.5,198.4 432.1,191.9"/>
+<line class="s-blue" x1="387.1" y1="211.4" x2="395.2" y2="230.8" stroke-width="1.6"/>
+<polygon class="blue" points="397.9,237.3 391.9,232.1 398.4,229.5"/>
+<line class="s-blue" x1="352.9" y1="211.4" x2="344.8" y2="230.8" stroke-width="1.6"/>
+<polygon class="blue" points="342.1,237.3 341.6,229.5 348.1,232.1"/>
+<line class="s-blue" x1="328.6" y1="187.1" x2="309.2" y2="195.2" stroke-width="1.6"/>
+<polygon class="blue" points="302.7,197.9 307.9,191.9 310.5,198.4"/>
+<line class="s-blue" x1="328.6" y1="152.9" x2="309.2" y2="144.8" stroke-width="1.6"/>
+<polygon class="blue" points="302.7,142.1 310.5,141.6 307.9,148.1"/>
+<line class="s-blue" x1="352.9" y1="128.6" x2="344.8" y2="109.2" stroke-width="1.6"/>
+<polygon class="blue" points="342.1,102.7 348.1,107.9 341.6,110.5"/>
+<line class="s-blue" x1="387.1" y1="128.6" x2="395.2" y2="109.2" stroke-width="1.6"/>
+<polygon class="blue" points="397.9,102.7 398.4,110.5 391.9,107.9"/>
+<line class="s-blue" x1="411.4" y1="152.9" x2="430.8" y2="144.8" stroke-width="1.6"/>
+<polygon class="blue" points="437.3,142.1 432.1,148.1 429.5,141.6"/>
+<circle class="line" cx="370" cy="170" r="14" fill="none" stroke-width="2"/>
+<text x="370" y="174" class="t ink small" text-anchor="middle">leg</text>
+<rect class="panel" x="500" y="70" width="240" height="200"/>
+<text x="500" y="60" class="t ink b">a wheel: drawn out by the way</text>
+<rect class="green" x="520" y="156" width="196" height="28" fill-opacity="0.25"/>
+<rect class="purple" x="520" y="162" width="196" height="16"/>
+<circle class="red" cx="566" cy="170" r="4"/>
+<line class="s-red" x1="566" y1="196" x2="566" y2="212" stroke-width="1.2"/>
+<line class="s-red" x1="520" y1="204" x2="566" y2="204" stroke-width="1.2"/>
+<circle class="red" cx="600" cy="170" r="4"/>
+<line class="s-red" x1="600" y1="196" x2="600" y2="212" stroke-width="1.2"/>
+<line class="s-red" x1="566" y1="204" x2="600" y2="204" stroke-width="1.2"/>
+<circle class="red" cx="664" cy="170" r="4"/>
+<line class="s-red" x1="664" y1="196" x2="664" y2="212" stroke-width="1.2"/>
+<line class="s-red" x1="600" y1="204" x2="664" y2="204" stroke-width="1.2"/>
+<circle class="red" cx="716" cy="170" r="4"/>
+<line class="s-red" x1="716" y1="196" x2="716" y2="212" stroke-width="1.2"/>
+<line class="s-red" x1="664" y1="204" x2="716" y2="204" stroke-width="1.2"/>
+<line class="s-red" x1="520" y1="196" x2="520" y2="212" stroke-width="1.2"/>
+<text x="618" y="230" class="t red code" text-anchor="middle">length</text>
+<text x="618" y="118" class="t red small" text-anchor="middle">x, z of each print</text>
+<line class="s-red" x1="566" y1="126" x2="566" y2="150" stroke-width="1" stroke-dasharray="3 3"/>
+<line class="s-red" x1="600" y1="126" x2="600" y2="150" stroke-width="1" stroke-dasharray="3 3"/>
+<line class="s-red" x1="664" y1="126" x2="664" y2="150" stroke-width="1" stroke-dasharray="3 3"/>
+<line class="s-red" x1="716" y1="126" x2="716" y2="150" stroke-width="1" stroke-dasharray="3 3"/>
+<rect class="purple" x="20" y="288" width="12" height="12" fill-opacity="1"/>
+<text x="38" y="298" class="t ink"><tspan class="code">depth</tspan><tspan class="muted small" dx="6">in the ground, within the radius</tspan></text>
+<rect class="green" x="268" y="288" width="12" height="12" fill-opacity="0.4"/>
+<text x="286" y="298" class="t ink"><tspan class="code">crush</tspan><tspan class="muted small" dx="6">what grows lies flat</tspan></text>
+<rect class="blue" x="500" y="288" width="12" height="12" fill-opacity="1"/>
+<text x="518" y="298" class="t ink"><tspan class="code">push</tspan><tspan class="muted small" dx="6">it leans away, up to 3 radii</tspan></text>
+</svg>

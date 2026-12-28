@@ -29,7 +29,8 @@ export function hashUnit(ix: number, iz: number, seed: number, salt: number): nu
   return hash2(ix, iz, seed, salt) / TWO_POW_32;
 }
 
-const fade = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
+/** The quintic fade of a value noise: 0 to 1 with a flat start and end. */
+export const fade = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
 
 function valueNoise(x: number, z: number, seed: number, salt: number): number {
   const ix = Math.floor(x);
@@ -81,4 +82,7 @@ export const SALT = {
   mix: 111,
   /** The species drawn at a place where there are no groves. */
   placeSpecies: 112,
+  /** The two channels of the noise a wind reads its gusts from. */
+  gustFronts: 113,
+  gustRipples: 114,
 } as const;
