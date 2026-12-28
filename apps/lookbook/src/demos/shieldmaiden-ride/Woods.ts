@@ -45,7 +45,7 @@ import {
   type WebGPURenderer,
 } from 'three/webgpu';
 import {type Atmosphere, type N, SUN} from './atmosphere';
-import type {Obstacles} from './Obstacles';
+import type {Circle, Obstacles} from './Obstacles';
 import {TREE_SQUARE, TREES, treesOf, type Tree, TRUNKS} from './places';
 
 /** the pictures of a sheet along each side, and the texels of each; six sheets take some 150 MB */
@@ -175,17 +175,15 @@ export class Woods {
 
   /** Hands the field to a `Map2D`, whose squares it plants and frees as the rider moves on. */
   #layOut(budget: PlantingBudget, obstacles: Obstacles): void {
-    const standing = new WeakMap<object, [number, number, number]>();
+    const standing = new WeakMap<object, Circle>();
     const squares = new FieldSquares(this.#field, treesOf, {
       budget,
       init: (tree, {x, z, species, scale = 1}) => {
-        const circle: [number, number, number] = [x, z, TRUNKS[species as Tree] * scale];
-        standing.set(tree, circle);
-        obstacles.add(...circle);
+        standing.set(tree, obstacles.add(x, z, TRUNKS[species as Tree] * scale));
       },
       onFree: (tree) => {
         const circle = standing.get(tree);
-        if (circle) obstacles.remove(...circle);
+        if (circle) obstacles.remove(circle);
       },
     });
     this.#squares = squares;

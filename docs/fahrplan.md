@@ -65,7 +65,7 @@ gilt das Proposal. **M** hei√üt: macht der Maintainer selbst oder gibt es ausdr√
 
 - [x] **M** Freigabe (2026-12-28)
 - [x] 5a. `ObjectSquares` (Phase B)
-- [ ] 5b. `Finds.ts` der Demo darauf (Phase C)
+- [x] 5b. `Finds.ts` der Demo darauf (Phase C)
 
 ### 6. Spuren im Boden: `GroundTracks`
 

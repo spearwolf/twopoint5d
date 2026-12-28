@@ -107,6 +107,7 @@
         "CameraBasedVisibility",
         "ChunkQuadTreeNode",
         "Map2D",
+        "Map2DSpatialHashGrid",
         "Map2DTileCoords",
         "Map2DTileRenderer",
         "RectangularVisibilityArea",
@@ -116,6 +117,7 @@
         "TileSpritesMaterial",
         "map2d",
         "NumberDataChunk2D",
+        "ObjectSquares",
         "PanControl2D",
         "RectangularVisibilityAreaHelpers",
         "TileSpritesFactory"

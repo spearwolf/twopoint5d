@@ -1,12 +1,13 @@
 import {
-  type IMap2DTileCoords,
-  type IMapTileFactory,
   Map2D,
   Map2DTileRenderer,
+  type ObjectSquare,
+  ObjectSquares,
+  type PlantingBudget,
   RectangularVisibilityArea,
 } from '@spearwolf/twopoint5d';
 import {mix, texture, uniform, vec3, vec4} from 'three/tsl';
-import {Group, type Material, Mesh, MeshBasicNodeMaterial, type Object3D, type Texture, Vector3} from 'three/webgpu';
+import {type Material, Mesh, MeshBasicNodeMaterial, type Object3D, type Texture, Vector3} from 'three/webgpu';
 import type {Disc} from './Arrows';
 import type {Atmosphere} from './atmosphere';
 import {dress} from './figures';
@@ -20,22 +21,12 @@ const BOSS = {height: 1.08, ahead: 0.17, radius: 0.58};
 /** the side of the square around the rider the things stand in, in metres */
 const FIND_VIEW = 1100;
 
-/** What stands in a square: its models, the circles that block the way, the targets and the ship. */
-interface Square {
-  readonly group: Group;
-  readonly circles: readonly [number, number, number][];
-  readonly discs: readonly Disc[];
-  readonly ships: readonly Object3D[];
-}
-
 /**
- * The stones, targets, fences, longhouses and ships as the tiles of a `Map2D`: {@link findsOf} says what stands in a
- * square, and the map which squares there are. A square is a few clones of models that share their geometry, so it is
- * set down at once, without a budget.
+ * The stones, targets, fences, longhouses and ships: {@link findsOf} says what stands in a square, `ObjectSquares` sets
+ * it down as the square comes near and takes it back, with all it was entered in, as the square falls behind.
  */
-export class Finds implements IMapTileFactory<Square> {
-  /** holds the squares where they are; the node of the renderer moves with the center of the map */
-  readonly root = new Group();
+export class Finds {
+  readonly #squares: ObjectSquares;
   readonly #map = new Map2D();
   /** the targets an arrow can hit now */
   readonly discs = new Set<Disc>();
@@ -47,7 +38,7 @@ export class Finds implements IMapTileFactory<Square> {
   /** the breath of the light in the runes, 0 to 1 */
   readonly #glow = uniform(0);
 
-  constructor(models: Object3D, air: Atmosphere, obstacles: Obstacles) {
+  constructor(models: Object3D, air: Atmosphere, obstacles: Obstacles, budget: PlantingBudget) {
     this.#models = models;
     this.#obstacles = obstacles;
     // the runes glow; dress() below takes every other material over
@@ -68,61 +59,55 @@ export class Finds implements IMapTileFactory<Square> {
       for (const part of runes) part.material = light;
       this.#materials.push(light);
     }
-    this.#tiles = new Map2DTileRenderer(this);
+    this.#squares = new ObjectSquares((square) => this.#setDown(square), {budget});
+    this.#tiles = new Map2DTileRenderer(this.#squares);
     this.#map.tileWidth = this.#map.tileHeight = FIND_SQUARE;
     this.#map.visibilitor = new RectangularVisibilityArea(FIND_VIEW, FIND_VIEW);
     this.#map.addTileRenderer(this.#tiles);
   }
 
-  addToNode(_node: Object3D): void {}
-  removeFromNode(_node: Object3D): void {}
-  updateTile(): void {}
-  update(): void {}
+  /** holds everything that stands */
+  get root(): Object3D {
+    return this.#squares.root;
+  }
 
-  createTile({view}: IMap2DTileCoords): Square | undefined {
-    const finds = findsOf(Math.round(view.left / FIND_SQUARE), Math.round(view.top / FIND_SQUARE));
-    if (finds.length === 0) return undefined;
-    const group = new Group();
-    const circles: [number, number, number][] = [];
-    const discs: Disc[] = [];
-    const ships: Object3D[] = [];
-    for (const find of finds) {
+  #setDown({col, row, group, onFree}: ObjectSquare): void {
+    for (const find of findsOf(col, row)) {
       const {name, x, z, yaw, scale, radius} = find;
       const model = this.#models.getObjectByName(name);
       if (model === undefined) throw new Error(`props.glb has no node named ${name}`);
       const copy = model.clone(true);
       const y = name === 'longship' ? WATER_LEVEL - DRAUGHT : footOf(find);
-      copy.position.set(x - view.left, y, z - view.top);
+      copy.position.set(x, y, z);
       copy.rotation.set(0, yaw, 0, 'YXZ');
       copy.scale.setScalar(scale);
       group.add(copy);
-      if (radius > 0) circles.push([x, z, radius]);
-      if (name === 'longship') ships.push(copy);
+      if (radius > 0) {
+        const circle = this.#obstacles.add(x, z, radius);
+        onFree(() => this.#obstacles.remove(circle));
+      }
+      if (name === 'longship') {
+        this.#ships.add(copy);
+        onFree(() => this.#ships.delete(copy));
+      }
       if (name === 'target') {
         const center = new Vector3(x + Math.sin(yaw) * BOSS.ahead, y + BOSS.height, z + Math.cos(yaw) * BOSS.ahead);
-        discs.push({center, yaw, radius: BOSS.radius});
+        const disc = {center, yaw, radius: BOSS.radius};
+        this.discs.add(disc);
+        onFree(() => this.discs.delete(disc));
       }
     }
-    for (const circle of circles) this.#obstacles.add(...circle);
-    for (const disc of discs) this.discs.add(disc);
-    for (const ship of ships) this.#ships.add(ship);
-    group.position.set(view.left, 0, view.top);
-    this.root.add(group);
-    return {group, circles, discs, ships};
   }
 
-  destroyTile({group, circles, discs, ships}: Square): void {
-    group.removeFromParent();
-    for (const circle of circles) this.#obstacles.remove(...circle);
-    for (const disc of discs) this.discs.delete(disc);
-    for (const ship of ships) this.#ships.delete(ship);
-  }
-
-  /** Lays the squares out around the rider, rocks the ships on the swell and breathes in the runes. */
-  follow({x, z}: Readonly<Vector3>, time: number): void {
+  /** Lays the squares out around the rider; before the update of the budget. */
+  follow({x, z}: Readonly<Vector3>): void {
     this.#map.centerX = x;
     this.#map.centerY = z;
     this.#map.update();
+  }
+
+  /** Rocks the ships on the swell and breathes in the runes. */
+  update(time: number): void {
     this.#glow.value = 0.5 + 0.5 * Math.sin(time * 1.3);
     for (const ship of this.#ships) {
       ship.position.y = WATER_LEVEL - DRAUGHT + 0.12 * Math.sin(time * 0.8);
@@ -132,9 +117,9 @@ export class Finds implements IMapTileFactory<Square> {
   }
 
   dispose(): void {
+    this.#squares.dispose();
     this.#tiles.dispose();
     this.#map.dispose();
     for (const material of this.#materials) material.dispose();
-    this.root.removeFromParent();
   }
 }

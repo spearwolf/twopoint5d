@@ -25,9 +25,9 @@ describe('Obstacles', () => {
 
   it('forgets a circle once its square is gone', () => {
     const wood = new Obstacles();
-    wood.add(3, 3, 1);
+    const felled = wood.add(3, 3, 1);
     wood.add(5, 3, 1);
-    wood.remove(3, 3, 1);
+    wood.remove(felled);
     expect(wood.pushOut({x: 3, z: 2.9}, 0.5)).toBe(false);
     expect(wood.pushOut({x: 5, z: 2.9}, 0.5)).toBe(true);
   });

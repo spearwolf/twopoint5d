@@ -169,7 +169,7 @@ export class Prairie {
     this.#meadow = keep(new Meadow(air, this.#trail, assets.flowers.atlas, assets.flowers.texture, budget));
     this.#motes = keep(new Motes(air));
 
-    this.#finds = keep(new Finds(assets.props.scene, air, obstacles));
+    this.#finds = keep(new Finds(assets.props.scene, air, obstacles, budget));
 
     const arrow = assets.maiden.scene.getObjectByName('arrow');
     if (arrow === undefined) throw new Error('maiden.glb has no node named arrow');
@@ -245,7 +245,7 @@ export class Prairie {
     camera.updateMatrixWorld();
 
     this.#grow(renderer, delta);
-    this.#finds.follow(position, time);
+    this.#finds.update(time);
     this.#ground.update(camera);
     this.#wade(camera, delta);
     this.#herd.update(delta, time, position, this.ride.yaw, camera.position);
@@ -284,6 +284,7 @@ export class Prairie {
     this.#land.follow(position.x, position.z);
     this.#woods.follow(position);
     this.#meadow.follow(position);
+    this.#finds.follow(position);
     this.#budget.update(delta);
     this.#land.update(renderer);
   }

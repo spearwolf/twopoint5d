@@ -21,14 +21,16 @@ describe('Finds', () => {
   it('leaves everything standing on the ground wherever she rides', () => {
     const models = new Group();
     for (const name of NAMES) models.add(Object.assign(new Object3D(), {name}));
-    const finds = new Finds(models, new Atmosphere(createLand(new PlantingBudget())), new Obstacles());
+    const budget = new PlantingBudget();
+    const finds = new Finds(models, new Atmosphere(createLand(new PlantingBudget())), new Obstacles(), budget);
     for (const [x, z] of [
       [3, -14],
       [40, -260],
       [330, -700],
       [-905, 1210],
     ] as const) {
-      finds.follow(new Vector3(x, 0, z), 0);
+      finds.follow(new Vector3(x, 0, z));
+      while (!budget.settled) budget.update(0);
       const things = standing(finds);
       expect(things.length).toBeGreaterThan(20);
       for (const {name, at} of things) {

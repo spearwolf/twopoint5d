@@ -6,6 +6,7 @@ since: unreleased
 exports: [ObjectSquares, ObjectSquare, ObjectSquaresOptions]
 assets: [gltf-model]
 builds: [open-world]
+demos: [shieldmaiden-ride]
 guide:
   - open-world.md#things-in-an-endless-world-objectsquares
   - open-world.md#a-road-of-wrecks-without-an-end
