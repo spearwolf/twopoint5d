@@ -184,7 +184,7 @@ export class FieldMirror {
       group.matrix.copy(field.matrixWorld);
       group.matrixWorldNeedsUpdate = true;
       this.#worldScale = field.matrixWorld.getMaxScaleOnAxis();
-      if (this.#host.onHills) this.setSun(this.#towardsSun);
+      this.setSun(this.#towardsSun);
       this.#host.changedEverywhere(false);
     }
     const motion = this.#motion;
@@ -429,15 +429,14 @@ export class FieldMirror {
     return species;
   }
 
+  // the shadow is projected in the space of the field, so the sun is told in it, and on hills the plane y = 0 of the world
   #lightBy(sprites: FeatureSprites<object>): void {
-    const light = this.#light.copy(this.#towardsSun);
+    const {matrix} = this.group;
     if (this.#host.onHills) {
-      // the sun and y = 0 of the world in the space of the field, where the shadow is projected
-      const {matrix} = this.group;
       const e = matrix.elements;
       sprites.setUniform('groundPlane', e[1]!, e[5]!, e[9]!, -e[13]!);
-      light.transformDirection(this.#toField.copy(matrix).invert());
     }
+    const light = this.#light.copy(this.#towardsSun).transformDirection(this.#toField.copy(matrix).invert());
     sprites.setUniform('shadowLight', light.x, light.y, light.z, 0);
   }
 

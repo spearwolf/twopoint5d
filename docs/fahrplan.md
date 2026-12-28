@@ -116,10 +116,10 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 - [ ] Die Prüfung, ob ein Renderer alle benötigten Aufrufe hat, und das Sichern von Target und Clear-State stehen
       in `GroundShadowMap` und `GroundTracks` je einmal. Kommt ein dritter Baustein dazu, lohnt ein Helfer in
       `src/utils/`.
-- [ ] Ein als Ganzes gedrehtes `ImpostorField` wirft in einer `GroundShadowMap` ohne `heightAt` seinen Schatten entlang
+- [x] Ein als Ganzes gedrehtes `ImpostorField` wirft in einer `GroundShadowMap` ohne `heightAt` seinen Schatten entlang
       einer mitgedrehten Sonne: `FieldMirror#lightBy()` (`packages/twopoint5d/src/ground-shadows/FieldMirror.ts`) gibt
-      `shadowLight` in Weltkoordinaten weiter, `PlanarShadow` liest es im Raum des Felds. Mit `heightAt` stimmt es. Auf
-      flachem Boden ändert der Fix sichtbares Verhalten.
+      `shadowLight` in Weltkoordinaten weiter, `PlanarShadow` liest es im Raum des Felds. Mit `heightAt` stimmt es.
+      Behoben am 2026-12-28, gehalten von einem Spec und einem Browser-Test.
 - [ ] `Grass.ts` der Demo enthält in `#belongs()` ein wirkungsloses `from * 0`, und sein `mesh.count` wirkt nicht: An
       einer `InstancedBufferGeometry` liest three die Anzahl aus `instanceCount`, also zeichnet jeder Patch alle seine
       Halme, und `density` lässt keinen weg. Erledigt sich mit 7c.

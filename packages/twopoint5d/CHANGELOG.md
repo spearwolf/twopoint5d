@@ -33,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- an `ImpostorField` turned as a whole casts along the sun of the world in a `GroundShadowMap` without `heightAt`, as one planted unturned does; its shadows had been turned along with the field. A page that turned the direction of `setSun()` back to make up for it leaves that out
 - `GroundShadowMap#update()` hands the renderer back with its target and clear state when the renderer throws, as three does before its `init()` is through, and draws the maps with the next call
 
 ## [0.29.0] - 2026-12-25

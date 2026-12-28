@@ -368,6 +368,26 @@ describe('ground shadows — the shadows of the trees on the ground and the gras
     expect(differing, 'the pixels the grounds under the near and the far tree differ in').to.be.at.most(0.005 * SIZE * SIZE);
   });
 
+  it('a field turned as a whole casts as one planted there', async () => {
+    /** @type {Uint8Array[]} */
+    const pictures = [];
+    for (const turned of [false, true]) {
+      const field = makeField(NEVER_NEAR);
+      if (turned) field.rotation.y = 2;
+      // the tree itself faces the same way in both: turned back by as much
+      field.createInstance('tree', {x: 0, y: 0, z: 0, yaw: turned ? -2 : 0});
+      const map = makeMap();
+      map.add(field);
+      updateAll([field], map);
+      pictures.push(await picture([makeGround(map)], 0, 0));
+    }
+    const [planted, turned] = pictures;
+    assert.exists(planted);
+    assert.exists(turned);
+    expect(countDark(planted), 'the dark pixels under the tree').to.be.above(1500);
+    expect(diffPixels(planted, turned).differing, 'the pixels that differ').to.be.at.most(0.005 * SIZE * SIZE);
+  });
+
   it('the near, the middle and the far map each cast', async () => {
     // under a viewer 4 units up the near map has a half of 8 and is read alone to 5.6, the middle map
     // alone from 7.6 to 22.4, the far map alone from 30.4 on: one tree within each

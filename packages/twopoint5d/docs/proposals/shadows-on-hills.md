@@ -16,8 +16,9 @@ Where the build of phase A departs from the draft:
    ground (§2.3).
 2. **On hills the mirror of a field projects onto y = 0 of the world.** The draft took for granted that it does
    (§2.1), but `PlanarShadow` works in the space of the field, so a field lifted as a whole cast onto a plane at its
-   own height, and one turned cast by a sun turned with it. With `heightAt` the mirror writes `groundPlane` and
-   `shadowLight` in the space of the field; without, both stay as they were.
+   own height, and one turned cast by a sun turned with it. The mirror writes `shadowLight` in the space of the
+   field, on flat ground too, and with `heightAt` the `groundPlane` as well; without it a field lifted as a whole casts
+   onto the y = 0 of its own space.
 3. **On hills a change is looked up at the place the foot lands on**, `(x, z) − y · k`, where §4 found the reach
    of the caster enough. That reach grows with the height above y = 0 and not above the ground, so on a plateau every
    far tree planted would have drawn every map.

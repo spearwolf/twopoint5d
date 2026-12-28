@@ -353,6 +353,18 @@ describe('GroundShadowMap with impostor fields', () => {
     expect((shadowLight!.value as Vector4).toArray()).toEqual(closeTo([0, 1, 0, 0]));
   });
 
+  it('without heightAt a field turned casts along the sun of the world', () => {
+    const w = settled();
+    w.map.setSun(new Vector3(1, 1, 0));
+    w.field.rotation.y = Math.PI / 2;
+    expect(w.frame()).toEqual(ALL);
+    // world +x lies along +z of a field turned by a quarter
+    const {groundPlane, shadowLight} = w.mirrorOf(w.oak)!.uniforms!;
+    const light = (shadowLight!.value as Vector4).toArray();
+    [0, Math.SQRT1_2, Math.SQRT1_2, 0].forEach((value, i) => expect(light[i]).toBeCloseTo(value, 6));
+    expect((groundPlane!.value as Vector4).toArray()).toEqual([0, 1, 0, 0]);
+  });
+
   it('without heightAt a field moved up casts onto y = 0 of its own', () => {
     const w = settled();
     w.field.position.y = 20;
