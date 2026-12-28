@@ -62,8 +62,6 @@
         "GroundShadowMap",
         "Terrain",
         "TerrainMesh",
-        "Wind",
-        "bendByWind",
         "groundShade",
         "LightPatches",
         "lightPatchesAt",
