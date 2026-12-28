@@ -19,6 +19,8 @@ combinesWith:
     why: "A meadow of a `SpriteField` lies under drifting light: its ground reads `lightPatchesAt(positionWorld, field.uniforms!)` and follows every `setUniform()`."
   - id: ground-shadow-map
     why: "The shadows of the trees lie still; the patches of light drift over them, over the trees and over the ground."
+  - id: gusts
+    why: "One `setUniform('windDirection', wind.x, wind.z)` lets the patches of light drift the way the gusts of a `Wind` run."
 ---
 
 Light that moves over a still scene: slow patches of cloud and leaf shadow drift over the ground with the

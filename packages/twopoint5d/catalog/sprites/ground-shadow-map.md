@@ -31,6 +31,8 @@ combinesWith:
     why: "The shadows of the trees lie still; the patches of light drift over them, over the trees and over the ground."
   - id: ground-tracks
     why: "Both answer a node at a place of the ground, so one ground material reads the shadows and the prints, and one grass kind takes `groundShade()` and `bendByTracks()`."
+  - id: gusts
+    why: "The near shadows of a field that bends in the gusts of a `Wind` bend with it, drawn in the frames in which the wind has moved on."
 ---
 
 The shadows of your impostors on the ground and on everything standing low on it. `GroundShadowMap` draws

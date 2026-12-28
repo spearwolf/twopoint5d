@@ -9,6 +9,8 @@ import {TextureColor} from '../sprites/features/TextureColor.js';
 import {wave} from '../sprites/features/Wave.js';
 import {QuadBase} from '../sprites/SpriteBase.js';
 import {attributeNamesOf, stubShaderContext, textureNodesOf} from '../testing/spriteGraph.js';
+import {bendByWind} from '../wind/bendByWind.js';
+import {Wind} from '../wind/Wind.js';
 import {bendByTracks} from './bendByTracks.js';
 import {GroundTracks} from './GroundTracks.js';
 
@@ -40,6 +42,11 @@ describe('bendByTracks', () => {
     });
     const mesh = defineMeshKind({features: [InstancePosition, sway, feature]});
     for (const kind of [sprite, mesh]) expect(kind.pipeline.mesh.map(({name}) => name)).toEqual(['bendByTracks', 'wave']);
+  });
+
+  it('stands beside bendByWind() with the weight height, and runs before it', () => {
+    const kind = defineMeshKind({features: [InstancePosition, bendByWind(new Wind(), {weight: 'height'}), bendByTracks(make())]});
+    expect(kind.pipeline.mesh.map(({name}) => name)).toEqual(['bendByTracks', 'bendByWind']);
   });
 
   it('the stage reads the map at the foot', () => {

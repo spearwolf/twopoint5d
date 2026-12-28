@@ -31,6 +31,8 @@ combinesWith:
     why: "`bendByTracks()` runs before `wave()`, so with `wave({weight: 'height'})` trodden grass hardly sways and the grass beside it goes on."
   - id: ground-shadow-map
     why: "Both answer a node at a place of the ground, so one ground material reads the shadows and the prints, and one grass kind takes `groundShade()` and `bendByTracks()`."
+  - id: gusts
+    why: "Before the gusts come the tracks: grass with `bendByTracks()` and `bendByWind(wind, {weight: 'height'})` lies where something trod and catches little wind there."
 variants:
   - name: Footprints
     description: "`leave()` with a `yaw` as a foot lands, `mirrored` for the other foot of the pair, the outline a function in TSL or a painted sole."

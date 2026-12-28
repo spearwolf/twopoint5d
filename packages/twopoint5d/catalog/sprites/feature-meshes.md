@@ -41,6 +41,8 @@ combinesWith:
     why: "One `Glitch` feature drives a mesh kind and a sprite kind alike: a model of one's own and its sprite stand-in slip in the same bands by the same attribute."
   - id: ground-tracks
     why: "`bendByTracks()` serves a mesh kind as well: bushes, reeds and litter of your own models lean out of the way like the grass around them."
+  - id: gusts
+    why: "A model of your own bends from its foot by `'height'` or swings from where it hangs by `'hang'` in the gusts of a `Wind`: masts and lamp posts, banners and laundry."
 handRolled:
   - pattern: '\bnew\s+(?:THREE\.)?InstancedMesh\b'
     says: instanced models of your own

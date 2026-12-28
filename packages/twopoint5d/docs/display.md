@@ -948,7 +948,7 @@ answers `'steady'`, and the pacer draws it at 30 frames a second while nothing a
 
 ```ts
 frames.onFrame(({now}) => {
-  fire.setUniform('time', now); // AnimatedFrames and wave() play by this uniform
+  fire.setUniform('time', now); // AnimatedFrames and wave() play by this uniform, bendByWind() by wind.update()
   return 'steady';
 });
 ```
@@ -1084,7 +1084,7 @@ These are the places where that happens.
   write to a uniform changes the picture without moving anything on the CPU. The step that writes
   `time` answers `'steady'` — or `true`, for the full frame rate. Without it the sprites freeze
   on the frame they were drawn with last. The library does not report for a `time` it does not
-  write: whether one runs is the app's decision.
+  write: whether one runs is the app's decision. The same holds for `bendByWind()` and the `update()` of its `Wind`.
 - **A post-process that reads the frame before** — a temporal anti-aliasing, a feedback, a motion
   blur — needs the frames in a row. Give its stage a frame step that answers `'steady'` while the
   effect is on, or `hold()` the pacer while the effect settles.

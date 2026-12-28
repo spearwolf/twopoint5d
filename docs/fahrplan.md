@@ -38,7 +38,7 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 [`wind.md`](../packages/twopoint5d/docs/proposals/wind.md) · braucht nichts
 
 - [x] **M** Freigabe (2026-12-28)
-- [ ] 2a. `Wind` und `bendByWind()` (Phase A)
+- [x] 2a. `Wind` und `bendByWind()` (Phase A)
 - [ ] 2b. Die Demo auf `Wind`; die Bäume folgen den Böen (Phase B)
 
 ### 3. Wasser: `Water`

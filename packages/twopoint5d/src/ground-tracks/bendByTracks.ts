@@ -23,8 +23,8 @@ const features = new WeakMap<GroundTracks, SpriteFeature>();
  * vertex = foot + height · (lean, √(1 − |lean|²) · (1 − 0.9 · t.z))
  * ```
  *
- * No vertex ends up farther from the foot than it was, so nothing is stretched. The stage runs before
- * `wave()`, whose weight `'height'` then finds a trodden plant low and hardly sways it. The push is a direction
+ * No vertex ends up farther from the foot than it was, so nothing is stretched. The stage runs before `wave()`
+ * and `bendByWind()`: give them the weight `'height'`, which finds a trodden plant low and hardly sways it. The push is a direction
  * of the world and is turned into the space of the mesh, which may be moved, turned about its up axis and scaled
  * evenly. The same stage serves a sprite kind and a mesh kind. `tracksStrength` is a uniform that starts at 1;
  * a stiff bush takes less.
