@@ -119,9 +119,9 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 - [x] Die Schichtentabelle in `packages/twopoint5d/docs/architecture.md` §2 kennt `meshes/`, `fields/`, `scatter/` und
       `ground-shadows/` nicht; die neuen Module der offenen Welt gehören mit hinein, am besten in einem Zug am Ende.
       Erledigt am 2026-12-28, die Reihenfolge nach den Importen der Quellen.
-- [ ] Die Prüfung, ob ein Renderer alle benötigten Aufrufe hat, und das Sichern von Target und Clear-State stehen
-      in `GroundShadowMap` und `GroundTracks` je einmal. Kommt ein dritter Baustein dazu, lohnt ein Helfer in
-      `src/utils/`.
+- [ ] Das Sichern von Target und Clear-State des Renderers steht in `GroundShadowMap` und `GroundTracks` je einmal.
+      Kommt ein dritter Baustein dazu, lohnt ein Helfer in `src/utils/`; die Prüfung der Aufrufe hat ihn schon
+      (`isTargetRenderer()`).
 - [x] Ein als Ganzes gedrehtes `ImpostorField` wirft in einer `GroundShadowMap` ohne `heightAt` seinen Schatten entlang
       einer mitgedrehten Sonne: `FieldMirror#lightBy()` (`packages/twopoint5d/src/ground-shadows/FieldMirror.ts`) gibt
       `shadowLight` in Weltkoordinaten weiter, `PlanarShadow` liest es im Raum des Felds. Mit `heightAt` stimmt es.

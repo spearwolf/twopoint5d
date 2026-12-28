@@ -28,7 +28,10 @@ import {assertFiniteAtLeast} from '../utils/assertFiniteAtLeast.js';
 import {assertPositiveFinite} from '../utils/assertPositiveFinite.js';
 import {describeThreeValue} from '../utils/describeThreeValue.js';
 import {describeValue} from '../utils/describeValue.js';
+import {type GroundArea, readGroundArea} from '../utils/GroundArea.js';
+import {isNode} from '../utils/isNode.js';
 import {isRecord} from '../utils/isRecord.js';
+import {readTowardsSun} from '../utils/readTowardsSun.js';
 import {GUST_TEXELS, gustNoise} from '../wind/gustNoise.js';
 import {Wind, WindInternals} from '../wind/Wind.js';
 import {type PatchBlades, patchBlades, patchGeometry} from './grassBlades.js';
@@ -59,16 +62,6 @@ export interface GrassGround {
   normalNode?(xz: Node<'vec2'>): Node<'vec3'>;
 }
 
-/** A rectangle on the ground: its middle and its sides along x and z. */
-export interface GrassArea {
-  readonly x: number;
-  readonly z: number;
-  /** The side along x. */
-  readonly width: number;
-  /** The side along z. */
-  readonly depth: number;
-}
-
 export interface GrassFieldOptions extends Partial<GrassLook> {
   /**
    * The height of a full-grown blade in units of the scene, 1 by default; some stand a little higher, some lower. Every
@@ -90,7 +83,7 @@ export interface GrassFieldOptions extends Partial<GrassLook> {
    */
   readonly bend?: WindRange;
   /** The rectangle the grass keeps to: a roof garden, a verge, a pitch. Without one it grows wherever the camera goes. */
-  readonly area?: GrassArea;
+  readonly area?: GroundArea;
   /** What the grass grows on: a height for level ground, 0 by default, or an object such as a `Terrain`. */
   readonly ground?: number | GrassGround;
   /** How high it grows at a place, from 0, nothing, to 1, full: roads, clearings, tufts. 1 everywhere by default. */
@@ -203,7 +196,7 @@ export class GrassField extends Object3D {
     }
     assertFiniteAtLeast(bend[0], NEW, 'bend[0]', 0);
     assertFiniteAtLeast(bend[1], NEW, 'bend[1]', 0);
-    this.#area = options.area === undefined ? undefined : readArea(options.area);
+    this.#area = options.area === undefined ? undefined : readGroundArea(options.area, NEW);
     const xz = vec2(0);
     const place = vec3(0);
     checkGround(ground, xz);
@@ -337,16 +330,7 @@ export class GrassField extends Object3D {
    *   or has a length of 0. The sun stays as it was
    */
   setSun(towardsSun: Vector3): void {
-    if ((towardsSun as {isVector3?: unknown} | null | undefined)?.isVector3 !== true) {
-      throw new TypeError(`GrassField#setSun(): towardsSun must be a three.js Vector3, got ${describeValue(towardsSun)}`);
-    }
-    const length = towardsSun.length();
-    if (!(length > 0 && Number.isFinite(length))) {
-      throw new RangeError(
-        `GrassField#setSun(): towardsSun must hold finite numbers and have a length above 0, got ${describeValue(towardsSun.toArray())}`,
-      );
-    }
-    this.#uniforms.sun.value.copy(towardsSun).divideScalar(length);
+    readTowardsSun(towardsSun, 'GrassField#setSun()', this.#uniforms.sun.value);
   }
 
   /**
@@ -551,8 +535,6 @@ export class GrassField extends Object3D {
   }
 }
 
-const isNode = (value: unknown): boolean => (value as {isNode?: unknown} | null | undefined)?.isNode === true;
-
 function checkGround(ground: unknown, xz: Node<'vec2'>): void {
   if (typeof ground === 'number') {
     assertFinite(ground, NEW, 'ground');
@@ -569,12 +551,3 @@ function checkGround(ground: unknown, xz: Node<'vec2'>): void {
 }
 
 const bound = (method: unknown, of: unknown): unknown => (typeof method === 'function' ? method.bind(of) : method);
-
-function readArea(area: unknown): Box3 {
-  if (!isRecord(area)) throw new TypeError(`${NEW}: area must be an object {x, z, width, depth}, got ${describeValue(area)}`);
-  const x = assertFinite(area['x'], NEW, 'area.x');
-  const z = assertFinite(area['z'], NEW, 'area.z');
-  const width = assertPositiveFinite(area['width'], NEW, 'area.width');
-  const depth = assertPositiveFinite(area['depth'], NEW, 'area.depth');
-  return new Box3(new Vector3(x - width / 2, 0, z - depth / 2), new Vector3(x + width / 2, 0, z + depth / 2));
-}

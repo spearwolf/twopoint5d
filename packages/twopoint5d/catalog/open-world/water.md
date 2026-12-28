@@ -6,7 +6,7 @@ since: unreleased
 exports:
   - Water
   - WaterOptions
-  - WaterArea
+  - GroundArea
   - WaterLook
 builds: [open-world, strategy-2-5d, website-visual, demo-effects]
 demos: [drowned-district]

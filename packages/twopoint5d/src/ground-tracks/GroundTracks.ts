@@ -32,11 +32,14 @@ import {
 import {assertFinite} from '../utils/assertFinite.js';
 import {assertFiniteAtLeast} from '../utils/assertFiniteAtLeast.js';
 import {assertPositiveFinite} from '../utils/assertPositiveFinite.js';
+import {assertShare} from '../utils/assertShare.js';
 import {assertWholeNumber} from '../utils/assertWholeNumber.js';
 import {describeThreeValue} from '../utils/describeThreeValue.js';
 import {describeValue} from '../utils/describeValue.js';
+import {isNode} from '../utils/isNode.js';
 import {isPowerOf2} from '../utils/isPowerOf2.js';
 import {isRecord} from '../utils/isRecord.js';
+import {isTargetRenderer} from '../utils/isTargetRenderer.js';
 import {InstancedVertexObjectGeometry} from '../vertex-objects/InstancedVertexObjectGeometry.js';
 import type {VO} from '../vertex-objects/types.js';
 import {markMaterial, type MarkNodes, softDisc} from './markMaterial.js';
@@ -55,17 +58,6 @@ const MAX_MAP_SIZE = 8192;
 
 /** The presses the pool starts with room for; it doubles from there. */
 const PRESSES = 16;
-
-/** The calls `update()` makes on its renderer. */
-const RENDERER_CALLS = [
-  'getRenderTarget',
-  'setRenderTarget',
-  'getClearColor',
-  'getClearAlpha',
-  'setClearColor',
-  'clear',
-  'render',
-] as const;
 
 /** What `GroundTracks#update()` calls on its renderer: a `WebGPURenderer` has it all. */
 export type GroundTracksRenderer = Pick<
@@ -385,7 +377,7 @@ export class GroundTracks<Kind extends string = string> {
   update(seconds: number, renderer: GroundTracksRenderer): void {
     if (this.#disposed) return;
     assertFiniteAtLeast(seconds, UPDATE, 'seconds', 0);
-    if (!isGroundTracksRenderer(renderer)) {
+    if (!isTargetRenderer(renderer)) {
       throw new TypeError(`${UPDATE}: the renderer must be a three.js WebGPURenderer, got ${describeValue(renderer)}`);
     }
     this.#now += seconds;
@@ -415,7 +407,7 @@ export class GroundTracks<Kind extends string = string> {
    */
   at(xz: Node<'vec2'>): Node<'vec4'> {
     if (this.#disposed) throw new Error(`${AT}: the tracks are disposed`);
-    if ((xz as {isNode?: unknown} | null | undefined)?.isNode !== true) {
+    if (!isNode(xz)) {
       throw new TypeError(`${AT}: xz must be a TSL node, got ${describeThreeValue(xz, 'isNode')}`);
     }
     const off = div(sub(xz, this.#center), this.size).toVar();
@@ -540,13 +532,6 @@ export class GroundTracks<Kind extends string = string> {
   }
 }
 
-function assertShare(value: unknown, subject: string, name: string): number {
-  if (typeof value !== 'number' || !(value >= 0 && value <= 1)) {
-    throw new RangeError(`${subject}: ${name} must be a number from 0 to 1, got ${describeValue(value)}`);
-  }
-  return value;
-}
-
 /** What a kind and a press have in common, checked, with the defaults; `of` names the kind in a message. */
 function checkedEffect({radius = 0.25, push = 0, crush = 1}: GroundPressOptions | GroundPrintKind, subject: string, of: string) {
   return {
@@ -568,13 +553,4 @@ function checkedKind(name: string, kind: unknown): Required<GroundPrintKind> {
     depth: assertShare(depth, NEW, `${of}.depth`),
     shape,
   };
-}
-
-// a loop, not every(): a still frame allocates no closure
-function isGroundTracksRenderer(renderer: unknown): renderer is GroundTracksRenderer {
-  if (!isRecord(renderer)) return false;
-  for (let i = 0; i < RENDERER_CALLS.length; i++) {
-    if (typeof renderer[RENDERER_CALLS[i]!] !== 'function') return false;
-  }
-  return true;
 }

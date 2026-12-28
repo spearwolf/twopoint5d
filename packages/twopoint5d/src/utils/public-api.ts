@@ -14,5 +14,6 @@ export {
 export type {Easing} from './easing.js';
 export {findNextPowerOf2} from './findNextPowerOf2.js';
 export {findRootNode} from './findRootNode.js';
+export type {GroundArea} from './GroundArea.js';
 export {isPowerOf2} from './isPowerOf2.js';
 export {unpick} from './unpick.js';

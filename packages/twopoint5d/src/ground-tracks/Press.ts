@@ -106,7 +106,7 @@ export class Press implements GroundPress {
   }
   set crush(value: number) {
     const vo = this.#live();
-    if (!(Number.isFinite(value) && value >= 0 && value <= 1)) refuse('crush', 'a number from 0 to 1', value);
+    if (!(Number.isFinite(value) && value >= 0 && value <= 1)) refuse('crush', 'a finite number from 0 to 1', value);
     if (value === this.#crush) return;
     this.#crush = value;
     this.#write(vo);

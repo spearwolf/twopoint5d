@@ -96,8 +96,8 @@ describe('GroundTracks', () => {
       expect(kind({life: 1, capacity: 0})).toBe(`RangeError: ${NEW}.capacity must be a whole number of 1 or more, got 0`);
       expect(kind({life: 1, radius: 0})).toBe(`RangeError: ${NEW}.radius must be a finite number above 0, got 0`);
       expect(kind({life: 1, push: -1})).toBe(`RangeError: ${NEW}.push must be a finite number of 0 or more, got -1`);
-      expect(kind({life: 1, crush: 1.1})).toBe(`RangeError: ${NEW}.crush must be a number from 0 to 1, got 1.1`);
-      expect(kind({life: 1, depth: NaN})).toBe(`RangeError: ${NEW}.depth must be a number from 0 to 1, got NaN`);
+      expect(kind({life: 1, crush: 1.1})).toBe(`RangeError: ${NEW}.crush must be a finite number from 0 to 1, got 1.1`);
+      expect(kind({life: 1, depth: NaN})).toBe(`RangeError: ${NEW}.depth must be a finite number from 0 to 1, got NaN`);
       expect(kind({life: 1, shape: 'sole'})).toBe(`TypeError: ${NEW}.shape must be a function, got "sole"`);
     });
 
@@ -112,7 +112,7 @@ describe('GroundTracks', () => {
       expect(leave({x: 0, z: 0, yaw: NaN})).toBe(`RangeError: ${LEAVE} yaw must be a finite number, got NaN`);
       expect(leave({x: 0, z: 0, length: -1})).toBe(`RangeError: ${LEAVE} length must be a finite number of 0 or more, got -1`);
       expect(leave({x: 0, z: 0, scale: 0})).toBe(`RangeError: ${LEAVE} scale must be a finite number above 0, got 0`);
-      expect(leave({x: 0, z: 0, strength: 2})).toBe(`RangeError: ${LEAVE} strength must be a number from 0 to 1, got 2`);
+      expect(leave({x: 0, z: 0, strength: 2})).toBe(`RangeError: ${LEAVE} strength must be a finite number from 0 to 1, got 2`);
       expect(leave({x: 0, z: 0, mirrored: 1})).toBe(`TypeError: ${LEAVE} mirrored must be true or false, got 1`);
       expect(frame()).toBe(0);
       expect(refusal(() => new GroundTracks({size: 1}).leave('boot', {x: 0, z: 0}))).toContain('there are none');
@@ -126,7 +126,7 @@ describe('GroundTracks', () => {
       expect(press({x: NaN})).toBe(`RangeError: ${PRESS} x must be a finite number, got NaN`);
       expect(press({z: '1'})).toBe(`RangeError: ${PRESS} z must be a finite number, got "1"`);
       expect(press({radius: -1})).toBe(`RangeError: ${PRESS} radius must be a finite number above 0, got -1`);
-      expect(press({crush: 2})).toBe(`RangeError: ${PRESS} crush must be a number from 0 to 1, got 2`);
+      expect(press({crush: 2})).toBe(`RangeError: ${PRESS} crush must be a finite number from 0 to 1, got 2`);
 
       const leg = tracks.press({x: 1, z: 2, radius: 3, push: 4, crush: 0.5});
       frame();
@@ -138,9 +138,9 @@ describe('GroundTracks', () => {
       expect(write('z', Infinity)).toBe('RangeError: GroundPress: z must be a finite number, got Infinity');
       expect(write('radius', 0)).toBe('RangeError: GroundPress: radius must be a finite number above 0, got 0');
       expect(write('push', -1)).toBe('RangeError: GroundPress: push must be a finite number of 0 or more, got -1');
-      expect(write('crush', 1.5)).toBe('RangeError: GroundPress: crush must be a number from 0 to 1, got 1.5');
+      expect(write('crush', 1.5)).toBe('RangeError: GroundPress: crush must be a finite number from 0 to 1, got 1.5');
       expect(write('crush', '0.2' as unknown as number)).toBe(
-        'RangeError: GroundPress: crush must be a number from 0 to 1, got "0.2"',
+        'RangeError: GroundPress: crush must be a finite number from 0 to 1, got "0.2"',
       );
       expect(leg).toMatchObject({x: 1, z: 2, radius: 3, push: 4, crush: 0.5, alive: true});
       expect(frame()).toBe(0);

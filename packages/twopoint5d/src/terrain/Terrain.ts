@@ -10,6 +10,7 @@ import {assertWholeNumber} from '../utils/assertWholeNumber.js';
 import {describeThreeValue} from '../utils/describeThreeValue.js';
 import {describeValue} from '../utils/describeValue.js';
 import {isFiniteNumber} from '../utils/isFiniteNumber.js';
+import {isNode} from '../utils/isNode.js';
 import {isRecord} from '../utils/isRecord.js';
 import {throwCollected} from '../utils/throwCollected.js';
 import {unfilledInternal} from '../utils/unfilledInternal.js';
@@ -600,7 +601,7 @@ export class Terrain {
 
   #checkNode(call: string, xz: Node<'vec2'>): void {
     if (this.#disposed) throw new Error(`Terrain#${call}(): the terrain is disposed`);
-    if ((xz as {isNode?: unknown} | null | undefined)?.isNode !== true) {
+    if (!isNode(xz)) {
       throw new TypeError(`Terrain#${call}(): xz must be a TSL node, got ${describeThreeValue(xz, 'isNode')}`);
     }
   }

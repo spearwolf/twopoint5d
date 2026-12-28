@@ -4,8 +4,10 @@ import type {WindRange} from '../sprites/features/windAt.js';
 import {assertFinite} from '../utils/assertFinite.js';
 import {assertFiniteAtLeast} from '../utils/assertFiniteAtLeast.js';
 import {assertPositiveFinite} from '../utils/assertPositiveFinite.js';
+import {assertShare} from '../utils/assertShare.js';
 import {describeThreeValue} from '../utils/describeThreeValue.js';
 import {describeValue} from '../utils/describeValue.js';
+import {isNode} from '../utils/isNode.js';
 import {isRecord} from '../utils/isRecord.js';
 import {unfilledInternal} from '../utils/unfilledInternal.js';
 import {GUST_CELLS, GUST_TEXELS, gustNoise, sampleGustNoise} from './gustNoise.js';
@@ -146,7 +148,7 @@ export class Wind {
     assertPair(speed, 'speed', '[breeze, storm]');
     this.#speed = [assertFiniteAtLeast(speed[0], NEW, 'speed[0]', 0), assertFiniteAtLeast(speed[1], NEW, 'speed[1]', 0)];
     assertPositiveFinite(size, NEW, 'size');
-    this.#strength.value = assertStrength(strength, NEW);
+    this.#strength.value = assertShare(strength, NEW, 'strength');
 
     this.#direction = new Vector2(x / length, z / length);
     this.#directionNode = uniform(this.#direction) as unknown as Node<'vec2'>;
@@ -185,7 +187,7 @@ export class Wind {
 
   set strength(strength: number) {
     if (strength === this.#strength.value) return;
-    this.#strength.value = assertStrength(strength, 'Wind');
+    this.#strength.value = assertShare(strength, 'Wind', 'strength');
     this.#revision++;
   }
 
@@ -261,7 +263,7 @@ export class Wind {
    */
   gustNode(xz: Node<'vec2'>): Node<'float'> {
     if (this.#disposed) throw new Error(`${GUST_NODE}: the wind is disposed`);
-    if ((xz as {isNode?: unknown} | null | undefined)?.isNode !== true) {
+    if (!isNode(xz)) {
       throw new TypeError(`${GUST_NODE}: xz must be a TSL node, got ${describeThreeValue(xz, 'isNode')}`);
     }
     const direction = this.#directionNode;
@@ -294,11 +296,4 @@ function assertPair(value: unknown, name: string, shape: string): void {
   if (!Array.isArray(value) || value.length !== 2) {
     throw new TypeError(`${NEW}: ${name} must be a pair ${shape} of numbers, got ${describeValue(value)}`);
   }
-}
-
-function assertStrength(value: unknown, subject: string): number {
-  if (typeof value !== 'number' || !(value >= 0 && value <= 1)) {
-    throw new RangeError(`${subject}: strength must be a finite number from 0 to 1, got ${describeValue(value)}`);
-  }
-  return value;
 }

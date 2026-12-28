@@ -22,12 +22,16 @@ import {assertAnswersNode} from '../utils/assertAnswersNode.js';
 import {assertFinite} from '../utils/assertFinite.js';
 import {assertFiniteAtLeast} from '../utils/assertFiniteAtLeast.js';
 import {assertPositiveFinite} from '../utils/assertPositiveFinite.js';
+import {assertShare} from '../utils/assertShare.js';
 import {assertWholeNumber} from '../utils/assertWholeNumber.js';
 import {describeThreeValue} from '../utils/describeThreeValue.js';
 import {describeValue} from '../utils/describeValue.js';
+import {type GroundArea, readGroundArea} from '../utils/GroundArea.js';
 import {isFiniteNumber} from '../utils/isFiniteNumber.js';
+import {isNode} from '../utils/isNode.js';
 import {isObject3D} from '../utils/isObject3D.js';
 import {isRecord} from '../utils/isRecord.js';
+import {readTowardsSun} from '../utils/readTowardsSun.js';
 import {InFront, WATER_ORDER} from './InFront.js';
 import {heightOfWaves, setWaves, WAVE_REACH} from './swell.js';
 import {CLEAR_LAKE, type ReadLook, readLook, type WaterLook} from './waterLook.js';
@@ -46,21 +50,11 @@ import {borrowWaterTextures, returnWaterTextures} from './waterTextures.js';
 
 const NEW = 'new Water()';
 
-/** A rectangle on the ground: its middle and its sides along x and z. */
-export interface WaterArea {
-  readonly x: number;
-  readonly z: number;
-  /** The side along x. */
-  readonly width: number;
-  /** The side along z. */
-  readonly depth: number;
-}
-
 export interface WaterOptions extends Partial<WaterLook> {
   /** The height of the still surface, in units of the scene. */
   readonly level: number;
   /** The rectangle the water keeps to; without one it reaches to the horizon, wherever the camera goes. */
-  readonly area?: WaterArea;
+  readonly area?: GroundArea;
   /**
    * The height of the ground at a place, as TSL nodes: `xz` is the x and z of the world. It is read in the vertex and in
    * the fragment stage, up to five times a pixel. Without it the water is `depth` deep everywhere and has no shore.
@@ -202,7 +196,7 @@ export class Water extends Object3D {
     const depth = assertPositiveFinite(options.depth ?? 3 * metre, NEW, 'depth');
     assertWholeNumber(stirrers, NEW, 'stirrers', 0);
     this.#mirrorScale = readMirror(mirror);
-    this.#area = area === undefined ? undefined : readArea(area);
+    this.#area = area === undefined ? undefined : readGroundArea(area, NEW);
     const xz = vec2(0);
     const place = vec3(0);
     assertAnswersNode(groundHeight, NEW, 'groundHeight', xz);
@@ -296,16 +290,7 @@ export class Water extends Object3D {
    *   or has a length of 0. The sun stays as it was
    */
   setSun(towardsSun: Vector3): void {
-    if ((towardsSun as {isVector3?: unknown} | null | undefined)?.isVector3 !== true) {
-      throw new TypeError(`Water#setSun(): towardsSun must be a three.js Vector3, got ${describeValue(towardsSun)}`);
-    }
-    const length = towardsSun.length();
-    if (!(length > 0 && Number.isFinite(length))) {
-      throw new RangeError(
-        `Water#setSun(): towardsSun must hold finite numbers and have a length above 0, got ${describeValue(towardsSun.toArray())}`,
-      );
-    }
-    this.#uniforms.sun.value.copy(towardsSun).divideScalar(length);
+    readTowardsSun(towardsSun, 'Water#setSun()', this.#uniforms.sun.value);
   }
 
   /**
@@ -323,9 +308,7 @@ export class Water extends Object3D {
         `Water#setWind(): x and z must be finite numbers and not both 0, got ${describeValue(x)} and ${describeValue(z)}`,
       );
     }
-    if (!isFiniteNumber(strength) || strength < 0 || strength > 1) {
-      throw new RangeError(`Water#setWind(): strength must be a finite number from 0 to 1, got ${describeValue(strength)}`);
-    }
+    assertShare(strength, 'Water#setWind()', 'strength');
     this.#windX = x / length;
     this.#windZ = z / length;
     this.#windStrength = strength;
@@ -631,8 +614,6 @@ export class Water extends Object3D {
   };
 }
 
-const isNode = (value: unknown): boolean => (value as {isNode?: unknown} | null | undefined)?.isNode === true;
-
 const overlaps = (a: Box3, b: Box3): boolean =>
   a.min.x <= b.max.x && a.max.x >= b.min.x && a.min.z <= b.max.z && a.max.z >= b.min.z;
 
@@ -649,13 +630,4 @@ function readMirror(mirror: unknown): number {
     throw new RangeError(`${NEW}: mirror.scale must be a finite number above 0 and of 1 or less, got ${describeValue(scale)}`);
   }
   return scale;
-}
-
-function readArea(area: unknown): Box3 {
-  if (!isRecord(area)) throw new TypeError(`${NEW}: area must be an object {x, z, width, depth}, got ${describeValue(area)}`);
-  const x = assertFinite(area['x'], NEW, 'area.x');
-  const z = assertFinite(area['z'], NEW, 'area.z');
-  const width = assertPositiveFinite(area['width'], NEW, 'area.width');
-  const depth = assertPositiveFinite(area['depth'], NEW, 'area.depth');
-  return new Box3(new Vector3(x - width / 2, 0, z - depth / 2), new Vector3(x + width / 2, 0, z + depth / 2));
 }

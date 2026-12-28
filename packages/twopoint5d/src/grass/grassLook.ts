@@ -1,6 +1,7 @@
-import {Color, type ColorRepresentation} from 'three/webgpu';
+import type {Color, ColorRepresentation} from 'three/webgpu';
 import {assertFiniteAtLeast} from '../utils/assertFiniteAtLeast.js';
 import {readColor} from '../utils/readColor.js';
+import {SUMMER_SHADE, SUMMER_SUNLIGHT} from '../utils/summerDay.js';
 
 /** How the grass is lit: what may change while the field stands in the scene, through `GrassField#setLook()`. */
 export interface GrassLook {
@@ -16,8 +17,8 @@ export interface GrassLook {
 
 /** A clear summer day, the light of a `Water` by default. */
 export const SUMMER_DAY: GrassLook = {
-  sunColor: new Color(1.16, 1.08, 0.86),
-  shade: new Color(0.38, 0.56, 0.72),
+  sunColor: SUMMER_SUNLIGHT,
+  shade: SUMMER_SHADE,
   earColor: '#fbf3cf',
   shine: 1,
 };

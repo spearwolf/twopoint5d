@@ -7,7 +7,6 @@ exports:
   - GrassField
   - GrassFieldOptions
   - GrassGround
-  - GrassArea
   - GrassLook
 builds: [open-world, website-visual, demo-effects]
 demos: [tall-grass]

@@ -33,6 +33,7 @@ import {
   viewportUV,
 } from 'three/tsl';
 import {Color, Vector2, Vector3, Vector4} from 'three/webgpu';
+import {SUMMER_SUN} from '../utils/summerDay.js';
 import {FADES, WAVE_COUNT} from './swell.js';
 import type {WaterTextures} from './waterTextures.js';
 
@@ -56,7 +57,7 @@ export const waterUniforms = (stirrers: number) => ({
   reach: uniform(1),
   ripples: uniform(1),
   /** Towards the sun. */
-  sun: uniform(new Vector3(-0.4, 1, -0.3).normalize()),
+  sun: uniform(SUMMER_SUN.clone()),
   /** The area as its least x and z and its greatest. */
   area: uniform(new Vector4()),
   shallow: uniform(new Color()),

@@ -1,8 +1,10 @@
-import {Color, type ColorRepresentation} from 'three/webgpu';
+import type {Color, ColorRepresentation} from 'three/webgpu';
 import {assertFiniteAtLeast} from '../utils/assertFiniteAtLeast.js';
+import {assertShare} from '../utils/assertShare.js';
 import {describeValue} from '../utils/describeValue.js';
 import {isFiniteNumber} from '../utils/isFiniteNumber.js';
 import {readColor} from '../utils/readColor.js';
+import {SUMMER_SHADE, SUMMER_SUNLIGHT} from '../utils/summerDay.js';
 
 /** How a `Water` looks: what may change while it lies in the scene, through `Water#setLook()`. */
 export interface WaterLook {
@@ -46,8 +48,8 @@ export const CLEAR_LAKE: Omit<WaterLook, 'foam'> = {
   swell: 1,
   ripples: 1,
   foamColor: '#e4edfd',
-  sunColor: new Color(1.16, 1.08, 0.86),
-  shade: new Color(0.38, 0.56, 0.72),
+  sunColor: SUMMER_SUNLIGHT,
+  shade: SUMMER_SHADE,
 };
 
 const COLORS = ['shallow', 'deep', 'sky', 'foamColor', 'sunColor', 'shade'] as const;
@@ -68,10 +70,7 @@ export function readLook(look: Partial<WaterLook>, subject: string, knowsGround:
   }
   const {reflectivity, absorption} = look;
   if (reflectivity !== undefined) {
-    if (!isFiniteNumber(reflectivity) || reflectivity < 0 || reflectivity > 1) {
-      throw new RangeError(`${subject}: reflectivity must be a finite number from 0 to 1, got ${describeValue(reflectivity)}`);
-    }
-    read.reflectivity = reflectivity;
+    read.reflectivity = assertShare(reflectivity, subject, 'reflectivity');
   }
   if (absorption !== undefined) {
     if (!Array.isArray(absorption) || absorption.length !== 3 || !absorption.every((rate) => isFiniteNumber(rate) && rate >= 0)) {

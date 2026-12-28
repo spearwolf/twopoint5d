@@ -17,8 +17,12 @@ import {ImpostorField} from '../fields/ImpostorField.js';
 import {assertPositiveFinite} from '../utils/assertPositiveFinite.js';
 import {describeThreeValue} from '../utils/describeThreeValue.js';
 import {describeValue} from '../utils/describeValue.js';
+import {isNode} from '../utils/isNode.js';
 import {isPowerOf2} from '../utils/isPowerOf2.js';
 import {isRecord} from '../utils/isRecord.js';
+import {isTargetRenderer} from '../utils/isTargetRenderer.js';
+import {readTowardsSun} from '../utils/readTowardsSun.js';
+import {SUMMER_SUN} from '../utils/summerDay.js';
 import {unfilledInternal} from '../utils/unfilledInternal.js';
 import {FieldMirror, type FieldMirrorHost, NEAR_LAYER, REST_LAYER} from './FieldMirror.js';
 import {BLEND_BY_MAX, nearHalfFor, ShadeMap} from './ShadeMap.js';
@@ -45,17 +49,6 @@ const FLAT_REACH = Math.sqrt(3);
 
 /** A mesh in the scene of the map, with a sphere of its own for three.js to cull it by. */
 type Proxy = Mesh & {boundingSphere: Sphere};
-
-/** The calls `update()` makes on its renderer. */
-const RENDERER_CALLS = [
-  'getRenderTarget',
-  'setRenderTarget',
-  'getClearColor',
-  'getClearAlpha',
-  'setClearColor',
-  'clear',
-  'render',
-] as const;
 
 export interface GroundShadowMapOptions {
   /** Texels along each side of every map: a power of two from 256 to 8192; 2048 by default. */
@@ -140,7 +133,7 @@ export class GroundShadowMap {
   readonly #scene = new Scene();
   /** 1 while the middle map is wider than the near map, 0 once the near map covers it. */
   readonly #middleInUse = uniform(1);
-  readonly #towardsSun = new Vector3(-0.4, 1, -0.3).normalize();
+  readonly #towardsSun = SUMMER_SUN.clone();
   /** How far along x and z a point shifts, per unit of its height, as it is laid onto y = 0 along the sun; 0 while the sun is down. */
   readonly #sunShift = new Vector2();
   /** The shift the maps are drawn with, which their readers take: `update()` writes it, so that both change together. */
@@ -332,16 +325,7 @@ export class GroundShadowMap {
    *   input, still takes the sun it is given, but draws nothing
    */
   setSun(towardsSun: Vector3): void {
-    if ((towardsSun as {isVector3?: unknown} | null | undefined)?.isVector3 !== true) {
-      throw new TypeError(`${SET_SUN}: towardsSun must be a three.js Vector3, got ${describeValue(towardsSun)}`);
-    }
-    const length = towardsSun.length();
-    if (!(length > 0 && Number.isFinite(length))) {
-      throw new RangeError(
-        `${SET_SUN}: towardsSun must hold finite numbers and have a length above 0, got ${describeValue(towardsSun.toArray())}`,
-      );
-    }
-    this.#towardsSun.copy(towardsSun).divideScalar(length);
+    readTowardsSun(towardsSun, SET_SUN, this.#towardsSun);
     this.#setFlatten();
     const up = this.#sunUp();
     for (const proxy of this.#proxies) proxy.visible = up;
@@ -358,7 +342,7 @@ export class GroundShadowMap {
    */
   shadeAt(xz: Node<'vec2'>): Node<'float'> {
     if (this.#disposed) throw new Error(`${SHADE_AT}: the map is disposed`);
-    if ((xz as {isNode?: unknown} | null | undefined)?.isNode !== true) {
+    if (!isNode(xz)) {
       throw new TypeError(`${SHADE_AT}: xz must be a TSL node, got ${describeThreeValue(xz, 'isNode')}`);
     }
     return this.#read(xz);
@@ -377,7 +361,7 @@ export class GroundShadowMap {
    */
   shadeAtPoint(point: Node<'vec3'>): Node<'float'> {
     if (this.#disposed) throw new Error(`${SHADE_AT_POINT}: the map is disposed`);
-    if ((point as {isNode?: unknown} | null | undefined)?.isNode !== true) {
+    if (!isNode(point)) {
       throw new TypeError(`${SHADE_AT_POINT}: point must be a TSL node, got ${describeThreeValue(point, 'isNode')}`);
     }
     // a caster and the ground it shades lie on one ray of the sun, so both land on the same spot of y = 0
@@ -406,7 +390,7 @@ export class GroundShadowMap {
     if ((camera as {isCamera?: unknown} | null | undefined)?.isCamera !== true) {
       throw new TypeError(`${UPDATE}: the camera is no three.js Camera, got ${describeThreeValue(camera, 'isObject3D')}`);
     }
-    if (!isGroundShadowRenderer(renderer)) {
+    if (!isTargetRenderer(renderer)) {
       throw new TypeError(`${UPDATE}: the renderer must be a three.js WebGPURenderer, got ${describeValue(renderer)}`);
     }
     const now = performance.now();
@@ -616,13 +600,4 @@ export class GroundShadowMap {
 
 function refuseHeight(height: number): never {
   throw new RangeError(`${UPDATE}: heightAt must answer a finite number, got ${describeValue(height)}`);
-}
-
-// a loop, not every(): a still frame allocates no closure
-function isGroundShadowRenderer(renderer: unknown): renderer is GroundShadowRenderer {
-  if (!isRecord(renderer)) return false;
-  for (let i = 0; i < RENDERER_CALLS.length; i++) {
-    if (typeof renderer[RENDERER_CALLS[i]!] !== 'function') return false;
-  }
-  return true;
 }

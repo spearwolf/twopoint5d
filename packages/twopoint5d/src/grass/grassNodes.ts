@@ -35,12 +35,12 @@ import {
   InterpolationSamplingType,
   type NodeBuilder,
   PropertyNode,
-  Vector3,
   type Vector4,
 } from 'three/webgpu';
 import type {GroundTracks} from '../ground-tracks/GroundTracks.js';
 import {cellHash} from '../sprites/features/valueNoise.js';
 import type {WindRange} from '../sprites/features/windAt.js';
+import {SUMMER_SUN} from '../utils/summerDay.js';
 import {type Wind, WindInternals} from '../wind/Wind.js';
 import {CELL, FALL, POWER} from './grassRings.js';
 
@@ -70,7 +70,7 @@ export const grassUniforms = () => ({
   /** The distances shrink by it under a long lens, which shows far grass as large as near grass. */
   lens: uniform(1),
   /** Towards the sun. */
-  sun: uniform(new Vector3(-0.4, 1, -0.3).normalize()),
+  sun: uniform(SUMMER_SUN.clone()),
   sunColor: uniform(new Color()),
   shade: uniform(new Color()),
   earColor: uniform(new Color()),
