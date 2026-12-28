@@ -205,6 +205,34 @@
       "note": "Photographs nobody took: no person, uniform or place in them exists. Code cut the frames and built the pier."
     },
     {
+      "id": "tall-grass-suburb",
+      "title": "The suburb, the scavenger and the combers",
+      "origin": "ai",
+      "license": "CC0-1.0",
+      "tools": [
+        "Higgsfield",
+        "GPT Image 2.6",
+        "Nano Banana 2",
+        "Meshy 7.1 Image to 3D",
+        "Multi-Image to 3D",
+        "Blender",
+        "Claude"
+      ],
+      "files": ["public/assets/tall-grass/*.glb"],
+      "demos": ["tall-grass"],
+      "note": "Designs and raw models by image models; the walk of the scavenger, the relief of the combers and the dead tree, poles, fences and swings made by code in Blender."
+    },
+    {
+      "id": "tall-grass-paintings",
+      "title": "Two skies, a street, burnt ground and a field device",
+      "origin": "ai",
+      "license": "CC0-1.0",
+      "tools": ["Higgsfield", "GPT Image 2.6", "Claude"],
+      "files": ["public/assets/tall-grass/*.webp"],
+      "demos": ["tall-grass"],
+      "note": "Painted by an image model; joined into rings, made seamless and scaled by code."
+    },
+    {
       "id": "ash-drift-courier",
       "title": "The courier, the hunters and the barge",
       "origin": "ai",
@@ -277,6 +305,16 @@
           "url": "https://civitai.com/models/3042737"
         }
       ]
+    },
+    {
+      "id": "dead-mile",
+      "title": "The dead mile: car, wrecks, the dead and what stands along the road",
+      "origin": "ai",
+      "license": "CC0-1.0",
+      "tools": ["Higgsfield", "GPT Image 2.6", "Multi-Image to 3D", "Tripo H3.1", "Blender", "Claude"],
+      "files": ["public/assets/dead-mile/**"],
+      "demos": ["dead-mile"],
+      "note": "Pictures and raw models by image models; thinned out, taken apart and rigged by code, which also built the buildings and laid the painted sheets on them. Every brand is invented."
     },
     {
       "id": "street-fight",
@@ -441,7 +479,7 @@
       "tools": ["Blender", "Claude"],
       "files": ["public/assets/particles/**"],
       "image": "public/images/demo-preview/particles.webp",
-      "demos": ["drawing-on-demand", "particles"]
+      "demos": ["drawing-on-demand", "drowned-district", "particles"]
     },
     {
       "id": "specimen-room",
@@ -471,6 +509,26 @@
       "demos": ["shieldmaiden-ride"]
     },
     {
+      "id": "terrace-glider",
+      "title": "The gorges, the glider and the courier of terrace glider",
+      "origin": "ai",
+      "license": "CC0-1.0",
+      "tools": ["Higgsfield", "GPT Image 2.6", "Hyper3D Low Poly", "Meshy 7.1", "Blender", "Claude"],
+      "files": ["public/assets/terrace-glider/**"],
+      "demos": ["terrace-glider"],
+      "note": "Rock, crops, walls, fronts, sky and dust painted, the courier, the trees, the farm, the tower garden and the cable car modelled from pictures, all with Higgsfield; the glider, the turbines, the mirrors and the pylons are modelled by code in Blender. The lands are three functions."
+    },
+    {
+      "id": "drowned-district",
+      "title": "The drowned district in three ages",
+      "origin": "ai",
+      "license": "CC0-1.0",
+      "tools": ["Higgsfield", "GPT Image 2.6", "Nano Banana 2", "Multi-Image to 3D", "Meshy 7.1", "Claude"],
+      "files": ["public/assets/drowned-district/**"],
+      "demos": ["drowned-district"],
+      "note": "Walls, skies, signs, holograms and plants painted, the skiff, its pilot, the car and the airship modelled from pictures, all with Higgsfield; the towers are built by code. The diver is nobody, and the signs say nothing."
+    },
+    {
       "id": "long-shadows",
       "title": "The plain, the survivor and the dead of long shadows",
       "origin": "ai",
@@ -487,7 +545,12 @@
       ],
       "demos": ["long-shadows"],
       "note": "Figures, wreck, poster and surfaces by image and 3D models on Higgsfield; nobody drawn there exists. Code built the pylons, towers, fences and trees and taught the figures to walk.",
-      "links": [{"label": "higgsfield.ai", "url": "https://higgsfield.ai"}]
+      "links": [
+        {
+          "label": "higgsfield.ai",
+          "url": "https://higgsfield.ai"
+        }
+      ]
     },
     {
       "id": "oldschool-effects",

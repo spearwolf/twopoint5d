@@ -10,7 +10,7 @@ exports:
   - GrassArea
   - GrassLook
 builds: [open-world, website-visual, demo-effects]
-demos: [shieldmaiden-ride]
+demos: [tall-grass, shieldmaiden-ride]
 guide:
   - open-world.md#a-meadow-of-single-blades-grassfield
   - open-world.md#a-meadow-in-the-wind
@@ -40,14 +40,18 @@ combinesWith:
 variants:
   - name: On hills
     description: "`ground` takes a `Terrain` or an object that answers its height to the code and to the shader."
-  - name: A path, a clearing, tufts
-    description: "`height`, a function from a place to a node, says how high the grass grows, down to none."
+    demo: tall-grass
+  - name: A path, a mown lane, tufts
+    description: "`height`, a function from a place to a node, says how high the grass grows, down to none; a texture the page writes into is a mower."
+    demo: tall-grass
   - name: Withered, ripe, glowing
-    description: "`lean`, `bend`, `bladeWidth`, `ears`, `earLength` and a `color` that runs from root to tip make a dead lawn, wheat, reeds or a plain of light of it."
+    description: "`lean`, `bend`, `bladeWidth`, `ears`, `earLength` and a `color` that runs from root to tip make a dead lawn, wheat, reeds or a plain of light of it; `setLook()` and uniforms in `color` turn one into another while the page runs."
+    demo: tall-grass
   - name: A bed or a roof garden
     description: "`area` keeps the grass to a rectangle; nothing is drawn beside it, and `turfNode()` shows the ground of the page there."
   - name: For a slower machine
     description: "`quality` takes blades away and widens the rest, while the page runs."
+    demo: tall-grass
 handRolled:
   - pattern: '\bnew\s+(?:THREE\.)?InstancedMesh\s*\(\s*(?:this\.)?#?\w*(?:[bB]lade|[gG]rass)\w*'
     says: a meadow as one instanced mesh of blades of your own

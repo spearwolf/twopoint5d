@@ -32,6 +32,8 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 - [x] 1b. `Terrain`: Höhen für Shader und CPU, nah und fern (Phase A)
 - [x] 1c. `TerrainMesh`: der sichtbare Boden, auch für Klicks (Phase B, nach 1b)
 - [x] 1d. Die Demo auf `Terrain` (Phase C, nach 1c)
+- [x] Neue Lookbook-Demo `terrace-glider`: im Gleiter über Terrassenfelder, eine Kraterwüste und eine gestufte Stadt, drei
+      Höhenfunktionen über derselben Schlucht, dazu die Kacheln offengelegt und der Pilot zu Fuß (2026-12-28)
 
 ### 2. Wind: `Wind`
 
@@ -50,6 +52,8 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 - [x] 3a. Klares Wasser: Wellen, Durchsicht, Tiefe, Gischt (Phase A)
 - [x] 3b. Spiegelung (Phase B)
 - [x] 3c. Die Demo auf `Water` (Phase C, nach 1d)
+- [x] Neue Lookbook-Demo `drowned-district`: eine geflutete Straße in drei Zeitaltern, ein `Water`, das per
+      `setLook()` und `level` von der Neonflut über das tote Wasser zur Solarlagune wechselt, und ein zweites im Bootslift
 
 ### 4. Schatten auf Hügeln: `GroundShadowMap`
 
@@ -67,6 +71,7 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 
 - [x] **M** Freigabe (2026-12-28)
 - [x] 5a. `ObjectSquares` (Phase B)
+- [x] Neue Lookbook-Demo `dead-mile`: ein Highway ohne Ende, dessen Welt aus zwei `ObjectSquares` kommt
 - [x] 5b. `Finds.ts` der Demo darauf (Phase C)
 
 ### 6. Spuren im Boden: `GroundTracks`
@@ -88,6 +93,7 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
       eingebauten Einheit, die für den Laptop steht; auf einem Handy nicht gemessen (Phase A, nach 2a)
 - [x] 7b. Auf Hügeln, mit Spuren und dem Boden darunter (Phase B, nach 6a)
 - [x] 7c. Die Demo auf `GrassField` (Phase C, nach 1d, 2b, 4b und 6c)
+- [x] Neue Lookbook-Demo `tall-grass`: eine zugewachsene Vorstadt, in deren Rasen etwas jagt
 
 ## Abnahme
 
@@ -124,3 +130,7 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 - [ ] **M** Was ein `GrassField` auf einem Handy kostet, ist ungemessen; Guide und Katalog sagen das. Nach der Messung
       gehören die Zahlen in die Tabelle unter »How much grass a machine can take« in
       `packages/twopoint5d/docs/open-world.md`.
+- [ ] `heightAt` eines `Terrain` erfährt nicht, wie weit die Samples der Ebene auseinanderliegen, für die es gefragt wird.
+      Steile Terrassen, deren Stufen feiner sind als eine grobe Zelle, werden fern zu einem Zickzack, und die Seite kann nur
+      `fineWithin` und `texels` hochdrehen (`terrace-glider`: 480 und 128, 2,5 Millionen Dreiecke statt 1). Ein drittes
+      Argument, der Abstand der Samples, ließe die Funktion fern weglassen, was dort nicht hineinpasst.

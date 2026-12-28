@@ -26,8 +26,8 @@ the same bytes, and their sections say by how much.
 
 Requirements: Node (the repo's), `sharp` (a devDependency of the lookbook) to decode the
 committed raw images and to resize, and for `boomer-shooter-corridor`, `stage-masks` (its
-`matte-3d` and `portal`), `camera-rig-two-rooms`, `camera-rig-into-the-map`, `stage-art-machine`, `stage-art-depth`, `stage-art-layer-files`, `particles`, `pick-targets`, `emissive-maze`, `palm-grove`, `gale-wood`, `hacker-wood`, `beast`, `gulper`, `shieldmaiden-ride`, `ash-drift` and `long-shadows` Blender on the PATH (tested with 5.2 LTS and 5.3 —
-`palm-grove`, `gale-wood`, `hacker-wood`, `shieldmaiden-ride`, `ash-drift` and `long-shadows` with 5.3 alone —, falls back to `/usr/bin/blender`), run headless with `-b --factory-startup`; for `stage-art-aseprite`,
+`matte-3d` and `portal`), `camera-rig-two-rooms`, `camera-rig-into-the-map`, `stage-art-machine`, `stage-art-depth`, `stage-art-layer-files`, `particles`, `pick-targets`, `emissive-maze`, `palm-grove`, `gale-wood`, `hacker-wood`, `beast`, `gulper`, `shieldmaiden-ride`, `terrace-glider`, `ash-drift`, `tall-grass`, `long-shadows` and `dead-mile` Blender on the PATH (tested with 5.2 LTS and 5.3 —
+`palm-grove`, `gale-wood`, `hacker-wood`, `shieldmaiden-ride`, `terrace-glider`, `ash-drift`, `tall-grass`, `long-shadows` and `dead-mile` with 5.3 alone —, falls back to `/usr/bin/blender`), run headless with `-b --factory-startup`; for `stage-art-aseprite`,
 `stage-art-depth` and `landing` Aseprite — the binary `ASEPRITE` names, else `aseprite` on the PATH (tested with 1.3.17.2), run
 headless with `-b`. No
 network, no ComfyUI, no Higgsfield: what one of them made is a curated source committed under
@@ -391,6 +391,97 @@ In `COLOR_0` a metal of 0.5 is a gem and a hair of 0.5 is fur. The clips `ride_i
 `ride_gallop` keep the beat of the unicorn's; `aim_draw`, `aim_hold` and `aim_release` key the upper body alone and lie over
 them. The skirt falls by Blender's cloth simulation: another version of Blender may fold it a little otherwise.
 
+## terrace-glider
+
+Three lands to fly over, the glider and its pilot, from `terrace-glider/generate.mjs`. **Higgsfield** painted the pictures and
+made the raw models, once; they lie under `terrace-glider/raw/`, and `raw/source.json` holds model, prompt, job and settings of
+each. `raw/key-art.webp` is the picture the scene is built after, the `ref-*.webp` are what the raw models were made from; no
+asset is cut out of them. No generator calls Higgsfield. The lands themselves are no asset: `src/demos/terrace-glider/lands.ts`
+are three functions.
+
+`generate.mjs` closes the pictures into tiles, their ends faded into each other over 4 % of a side, and runs two scripts in
+Blender 5.3: `blender_things.py` models the glider, the turbine, the mirror, the pylon and the wreck out of tubes and blocks with
+vertex colours, and brings the generated models to size, thins them and shrinks their pictures; `blender_pilot.py` takes the
+rigged pilot with the clip it came with, adds the second one of `pilot-idle.glb` and three poses of its own. `--skip-render`
+reuses their output in `.render-cache/`. The generator checks the nodes, the clips and the weight of each `.glb`.
+
+| file | what |
+| --- | --- |
+| `rock.webp`, `crop.webp`, `wall.webp` | 1024², tiles on both axes: orange strata, leaves from straight above, a dry-stone wall |
+| `facade.webp` | 1024², a tile of 4 × 4 bays of a house front, 16 m a side in the demo |
+| `roof.webp` | 512², one roof of 16 × 16 m with its parapet |
+| `sky.webp` | 3072 × 1280, the sky from the horizon at its lower edge up, a tile across; laid twice around |
+| `dust.webp`, `dust.json` | 512², TexturePacker hash: `dust-1` … `dust-4`, 256² each |
+| `glider.glb` | `frame` with vertex colours and `cloth`, whose uv is in metres; the nose at +z, 9.6 m from tip to tip. `Craft.ts` draws the shadow of the wing from the formulas of `edge()` and `chord()` |
+| `pilot.glb` | the courier, 1.8 m, facing +z, a picture of 1024²; the clips `idle` and `run`, and as poses `fly` (prone, the hands on the bar of the glider), `fall` and `land` |
+| `things.glb` | a node each, its foot at the origin: `turbine` and its `rotor`, `mirror`, `pylon`, `husk`, `tower`, `farm`, `pine`, `cypress`, `cabin` |
+
+## drowned-district
+
+One flooded street in three ages, from `drowned-district/generate.mjs`. Every picture and every model comes from
+**Higgsfield**, made once; the curated results lie under `drowned-district/raw/` beside a `source.json` with the model,
+the prompt, the settings and the job of each. The generator scales them, closes the ground into tiles, cuts the plants
+off their paper and the splashes off their black, and shrinks the pictures inside the models; it calls neither Higgsfield nor Blender. The towers are no
+asset: `src/demos/drowned-district/City.ts` builds them. `key-neon`, `key-dead` and `key-solar` in `raw/` are the key
+pictures the demo was built towards; the page does not load them.
+
+| file | size | what |
+| --- | --- | --- |
+| `walls-neon.webp`, `walls-dead.webp`, `walls-solar.webp` | 2048 × 2048 | 4 × 4 cells of 3 × 3 m of a wall, seen straight on; the same cells in each age |
+| `sky-neon.webp`, `sky-dead.webp`, `sky-solar.webp` | 3072 × 1180 | the skyline and its clouds, the same towers in each age; repeats along x, the horizon is the lower edge |
+| `signs.webp` | 1536 × 1020 | eight neon signs side by side on black, invented shapes; `SIGN_COLUMNS` in `City.ts` holds their edges |
+| `diver.webp`, `oarfish.webp` | 1024 wide | two holograms, light on black, to be added to the picture |
+| `plants.webp` | 2048 × 1365 | 4 × 2 plants with alpha: above ivy, blossom, succulents and moss, which hang from the upper edge of their cell; below palm, fern, hibiscus and reeds, which stand on the lower one |
+| `bed.webp`, `sand.webp` | 1024 × 1024 | tiles: cracked asphalt under drifts of sand, 7 m a tile, and the beach, 6 m |
+| `sail.webp` | 1024 × 1024 | solar glass, painted in the lower left triangle |
+| `barrel.webp` | 1024 × 512 | the side of a barrel, unrolled |
+| `splash.webp`, `splash.json` | 1024 wide | TexturePacker hash, greys for a tint, each picture lying on its side, the foot at the left and the tips at the right: `sheet-1` … `sheet-4` and `jet-1`, `jet-2` of torn water, `drops`, `crown`, and `slime-1` … `slime-4`, which keep their ink |
+| `skiff.glb` | 40 000 triangles, picture 2048 | the boat, its bow at −x, 1.9 units long |
+| `pilot.glb` | 14 000 triangles, picture 1024 | the smuggler, facing +z, 1.9 units high, both hands before them |
+| `car.glb` | 9000 triangles, picture 1024 | the wreck, its front at −x, 1.9 units long |
+| `airship.glb` | 16 000 triangles, picture 1024 | the patrol, its bow at −x, 1.9 units long |
+
+The cells of the walls, from the upper left: four lit windows, four dark ones, then concrete, pipes, ribbed metal, tiles,
+louvres, posters, fuse boxes and paint. In every window the glass begins 12 % in from the left and 13.5 % up, and is
+78 % wide and 73.5 % high; the demo sets it back in its frame.
+
+## tall-grass
+
+A suburb whose lawns nobody has mown for ten years, a scavenger who crosses it and the combers, which live in the grass, from
+`tall-grass/generate.mjs`. **Higgsfield** painted the pictures and made the raw models, once; they lie under `tall-grass/raw/`,
+and `raw/source.json` holds model, prompt, job, references and settings of each. `raw/key-art.webp` is the picture the scene is
+built after; no asset is cut out of it, nor of the pictures of the houses, the wagon, the mower and the scavenger, which only the
+raw models were made from. No generator calls Higgsfield. The models go through Blender 5.3: `blender_suburb.py`,
+`blender_scavenger.py` and `blender_comber.py`, which take what they share from `relief.py` and the `kit.py` of `ash-drift`; the
+pictures through sharp alone.
+
+Units are metres, y up, ahead is +z. The page lights everything; the names of the materials tell it how: `plain` wears the vertex
+colours, every other its picture.
+
+| file | what |
+| --- | --- |
+| `sky-storm.webp` (6144 × 1092) | the ring of the horizon under the storm, all the way round: the last sun, 170° of it from the left edge on, the storm around the rest. The lower edge lies 1.6° below the horizon, the upper one 62.4° above it; the sun stands at 0.236 of the width |
+| `sky-morning.webp` (3072 × 546) | the same ring on the morning after, one picture twice around |
+| `asphalt.webp`, `burnt.webp` (1024 × 1024) | the broken street and burnt ground from straight above, without seams and without a light direction |
+| `device.webp` (1100 × 616) | the case of the field device, with alpha: a blank screen, a dial without a needle, four blank buttons |
+| `suburb.glb` | what stands out of the grass |
+| `scavenger.glb` | the figure with its clips |
+| `comber.glb` | the comber |
+
+**The suburb.** Every node stands on y = 0 at the origin. `cottage`, `burnt-house` and `wagon` are raw models, turned to look
+along +z, brought to their height and thinned; each has a far form, `cottage-far` and so on, with a sixth of the triangles.
+`mower` has none. `tree` is a relief of its drawing whose branches lean ahead and back. `pole`, `fence` (2.5 along x), `swing`,
+`hoop` and `letterbox` are built by the script.
+
+**The scavenger** has the skeleton the model came with. The clips are worked out by the script as paths of the hands and feet.
+The name of each ends in the metres of two steps, by which the page plays it as fast as the ground goes by, 0 on the spot: `idle@0`,
+`walk@1.5`, `run@2.7`, `crouch@0`, `creep@1.05`, `push@1.2` with the hands on the bar of the mower, `throw@0`, `down@0`.
+
+**The comber** is a relief of `raw/comber.webp`, 3.5 long and as narrow as a hand is long: the farther a place lies from the
+outline, the thicker. Its shader moves it, by what the mesh carries: the red of `COLOR_0` is the stride of a leg, 0 at the hip to 1
+at the foot, the green its beat in the gait, the blue how far up its quill a place lies; `TEXCOORD_1` is the hip the leg swings
+about, ahead and up, in metres.
+
 ## ash-drift
 
 A courier on a heavy electric motorcycle on a dead lake bed outside a neon city, from `ash-drift/generate.mjs`. **Higgsfield**
@@ -467,6 +558,54 @@ with its foot on y = 0. The materials `steel`, `sheet`, `bark` and `rock` are ba
 pose: `stand` (16 poses), `walk` (16) and `run` (12) of the survivor, `shamble` (10) of the others. The extras of the
 figure hold `<clip>_stride`, how far the soles carry it in one turn. The page takes the poses out one by one and shows each
 as a mesh of its own (`src/demos/long-shadows/poses.ts`).
+
+## dead-mile
+
+An endless highway through a dead country, from `dead-mile/generate.mjs`: a car, wrecks and the dead out of models by
+Higgsfield, everything else along the road modelled by code and dressed in painted sheets, two grounds, and painted
+cut-outs. Three steps:
+
+- **Higgsfield**, once and never in the build: `raw/key-art.webp`, the picture the scene works towards and the
+  reference of all others, the design pictures `raw/concept-*.webp`, the painted sheets, and the five models, which
+  `blender_reduce.py` welded, turned, scaled to metres and thinned out from 1.5 million triangles to `raw/*.glb`. Model,
+  prompt, references, settings and job of each are in `raw/source.json`.
+- **`paint.mjs`** packs walls, posters and signs into the two sheets of the props and has the grounds repeat;
+  **`cutouts.mjs`** finds the things on the painted sheets, cuts them out and packs them.
+- **Blender** builds the props on those sheets (`blender_props.py`) and works on the models (`blender_vehicles.py`): it
+  takes the wheels off the car, paints the smeared slogan on the far side of the bus over, and puts the dead on a
+  skeleton with two clips. `--skip-render` reuses what lies in `dead-mile/.render-cache/`.
+
+Units are metres, y up; every prop stands with its foot at its own origin and faces +z. No colour carries the sun.
+
+| file | what |
+| --- | --- |
+| `car.glb` | `body` and `wheel_fl`, `wheel_fr`, `wheel_rl`, `wheel_rr`, each about its hub, which is the place of its node; the nose along +z |
+| `wrecks.glb` | `sedan`, `pickup`, `bus`, the nose along +z; the slogan of the bus on its +x side |
+| `dead.glb` | `rig` with the skinned mesh `dead`, 1.88 m, and the clips `stand` (4 s) and `shamble` (1.6 s, a pace of 0.72 m/s) |
+| `props.glb` | the props below; materials `walls` (opaque), `prints` and `neon` (`MASK`, one picture), `glow` (no picture) |
+| `dirt.webp`, `asphalt.webp` | 1024², tiles on both axes; the page takes the green of the one and the red of the other for the pattern and colours it itself |
+| `scrub.webp`, `scrub.json` | TexturePacker hash: `bush-1` … `bush-4`, `tuft-1`, `tuft-2`, `tumbleweed`, `tree`, `cactus`, `rocks-1`, `rocks-2`, `post`, the foot at the bottom edge |
+| `horizon.webp`, `horizon.json` | TexturePacker hash: the clouds `dark-1` … `dark-5` and `pale-1` … `pale-3`, the rocks `mesa`, `buttes`, `needle`, `table`, `steps`, `arch` |
+| `dust.webp`, `dust.json` | TexturePacker hash: `dust-1` … `dust-8`, the odd ones low and wide, the even ones tall |
+| `device.webp` | 900 × 673, the housing of the field display; its screen is a hole from (145, 177), 609 × 322 |
+
+`COLOR_0` of a prop is a tint per part and the shade at its foot and below its edges. `neon` is for what glows by its
+green, `glow` for what shines all over.
+
+| node | width × height × depth | what |
+| --- | --- | --- |
+| `station` | 16.3 × 10.7 × 16.4 | the roof over two pumps about the origin, the shop behind it at z = −8.4, the sign on top |
+| `motel` | 30.1 × 6.9 × 9.3 | two floors behind a gallery, the stairs at +x |
+| `motel_sign` | 5.7 × 8.9 × 0.7 | |
+| `water_tower` | 8.9 × 22.3 × 9.1 | |
+| `billboard` | 12.8 × 11.3 × 4.5 | the frame; `poster_0` … `poster_5` are the pictures for it, set down at the same place |
+| `pole` | 2.5 × 9.5 × 0.4 | a telephone pole; its wires are tied at (±1.05, 8.77, 0.14) and (0, 9.49, 0) |
+| `siren` | 2.2 × 10.2 × 2.9 | |
+| `lamp` | 0.5 × 8.1 × 3.3 | the arm along +z |
+| `road_sign` | 1.7 × 3.8 × 0.1 | |
+| `shack` | 6.3 × 5.5 × 5.2 | |
+| `rock_a`, `rock_b`, `rock_c` | up to 6.5 × 4.5 × 4.6 | blocks with pieces cut off, few and large faces |
+| `barrier`, `barrels`, `drum`, `tyres`, `crate`, `fuel` | up to 3.2 wide | |
 
 ## rope-bridge
 

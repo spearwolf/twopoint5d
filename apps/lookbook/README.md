@@ -1,6 +1,6 @@
 # twopoint5d lookbook
 
-The living documentation of `@spearwolf/twopoint5d`: 61 runnable demos, each linked to its
+The living documentation of `@spearwolf/twopoint5d`: 65 runnable demos, each linked to its
 own source, searchable by tags.
 
 ## Running it
@@ -50,8 +50,8 @@ demo and runs the demo live on a click, one at a time.
 ## What's in `src/`
 
 - `pages/lookbook/index.astro` — the overview page, the only page using `Layout.astro`
-- `pages/lookbook/demos/<name>.astro` — 60 demo pages, all built on `VanillaDemo.astro`
-- `pages/lookbook/demos/_<name>.json` — 60 metadata files, one per demo page
+- `pages/lookbook/demos/<name>.astro` — 65 demo pages, all built on `VanillaDemo.astro`
+- `pages/lookbook/demos/_<name>.json` — 65 metadata files, one per demo page
 - `pages/docs/` — the guides of the library under `/docs/`
 - `pages/atlas/` — the feature catalog under `/atlas/`
 - `pages/agents.astro` — the agents page; its commands are those of `site/agentCommands.ts`, which the landing page shows too
@@ -72,7 +72,7 @@ demo and runs the demo live on a click, one at a time.
 - `styles/`
 
 Three path aliases resolve into `src/`: `~components/*`, `~layouts/*` and `~demos/*`,
-declared in `tsconfig.json`. All 60 demo pages import through them.
+declared in `tsconfig.json`. All 65 demo pages import through them.
 
 ## Generated assets
 
@@ -391,7 +391,7 @@ running dev server); its docs, catalog and changelog need no build.
 
 `pnpm nx test lookbook` runs the specs of the logic helpers under `src/demos/` — the
 seeded random, the json checks, the loading of the files, the rigs and the clocks of the
-stage mask demos, the scatter, the hand-over, the near shadow map and the panel's counts and cells of the palm grove — with Vitest, under Node without a DOM; the demo pages themselves are
+stage mask demos, the world, the car and the autopilot of the dead mile, the scatter, the hand-over, the near shadow map and the panel's counts and cells of the palm grove — with Vitest, under Node without a DOM; the demo pages themselves are
 left to the preview generator. `pnpm nx run lookbook:coverage` runs them once with
 coverage, held to the thresholds in `vitest.config.ts`, and is part of the gate through
 `pnpm test:coverage`. The thresholds count only the modules that `coverage.include` names

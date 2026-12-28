@@ -289,6 +289,19 @@ export const terrain = new Terrain({
   its own on the terrace.
 - **Lay steps onto the samples.** A straight edge that runs along x or z at a multiple of `tileSize / texels`
   is drawn straight; one across the grid shows the teeth of its cells.
+- **Paint the edge finer than the mesh.** Where terraces follow a slope, keep the place within the storey in a layer
+  and draw wall, kerb and furrows from it: they run smooth, whatever the cells below them do. The value jumps from 1
+  to 0 at every step, and a jump cannot be mixed between two cells, so store it as an angle:
+
+  ```ts
+  fill: (x, z, _height, out) => {
+    const turn = (2 * Math.PI * hills(x, z)) / STOREY;
+    out[0] = 0.5 + 0.5 * Math.cos(turn);
+    out[1] = 0.5 + 0.5 * Math.sin(turn);
+  },
+  // in the material: 0 at the outer edge of a terrace, 1 at the top of the next wall
+  const place = fract(atan(layer.g.sub(0.5), layer.r.sub(0.5)).div(2 * Math.PI).add(1));
+  ```
 
 ### What stands on it, drives over it and clicks on it
 
@@ -420,10 +433,11 @@ Measured with the two levels and the layer above, on noise of eleven octaves, on
 - **Memory**: 8 bytes a texel for the heights and 4 for a layer, `(view / tileSize + 1) · (texels + 3)` texels a
   side: 8 MB for the heights of the fine level and 4 for the layer, 0.5 and 2 MB for the coarse one, and half as
   much as the heights again on the CPU.
-- **Textures**: WebGPU takes 16 in one stage of a material. A terrain reads two for each level, less one, and one for each
-  layer on each level. A `GroundShadowMap` reads three, `causticsNode()` of a `Water` two, a `GroundTracks`, a `Wind` and the
-  turf of a `GrassField` one each, and the ground of a whole open world reads them all. So put up to four values into one
-  layer before you add a second. With a 17th the ground is not drawn, and the console says that a render pipeline failed.
+- **Textures**: a level takes two of the 16 a fragment shader may read on every device, and one more for each layer:
+  three levels with one layer are 9, with two layers 12. The other blocks add to it: a `GroundShadowMap` three,
+  `causticsNode()` of a `Water` two, a `GroundTracks`, a `Wind` and the turf of a `GrassField` one each. A material that
+  reads them all, or paintings of its own, is soon at the limit, so pack what hangs on the place into the four values of
+  one layer. Over the limit the ground is not drawn, and the console says so.
 - **Accuracy**: `height()` and `heightNode()` agree to 2 cm for heights up to ±2000 where the finest level holds
   the place.
 
@@ -2327,6 +2341,10 @@ renderer.setAnimationLoop(() => {
   taken for out of sight that are not. Level ground at another height is a number: `ground: 30` for a roof.
 - **`height`** is how high the grass grows at a place, from 0 to 1. `turfNode(position, bare)` goes by it as well and shows
   `bare` where it answers 0, so blades and ground never part. `bare` is a lit colour, like the turf. In a large world it is a layer: `terrain.layerNode('land', xz).r`.
+- **A mown lane, a burnt patch** is a picture of the land from above that the page writes into: a `DataTexture` that `height`
+  reads, its texels set low where the mower goes, then `needsUpdate`. The same bytes tell your code where nobody can hide. The
+  lookbook demo *tall grass* mows so, in a suburb whose lawns have closed over fences and cars; what hunts there is seen by its
+  `GroundTracks` alone, and never leaves the high grass.
 - **Tracks** lay the blades down and push them aside. The field takes them as they are; it needs no
   `bendByTracks()`.
 
@@ -2399,6 +2417,9 @@ export const neon = () =>
 - **Wheat, rye, reeds** are `ears`: a thin stalk with a head of grains on top. The share of the blades that carry one is
   seen from afar as well, in the colour of the ground. A summer meadow takes a few hundredths with an `earLength` of 0.6:
   pale strokes between the green.
+- **From one world to the next while the page runs**: the two colours and the share of ears as uniforms that `color` and `ears`
+  read, and `setLook()` for the light. Mixed by the distance to a point, the new land runs over the old one as a wave, as in
+  *tall grass*, where a dead lawn turns into wheat, a wet spring and a simulation. One field does it: no shader is built anew.
 - **Tufts on a dune, a verge, moss between slabs** are a `height` that is 0 for most places. A blade of height 0
   shows nothing but costs its vertices: for a bed or a roof garden take the `area`.
 - **The functions run for every vertex** of every blade, and `color`, `height`, `ears`, `sunAt` once more for every

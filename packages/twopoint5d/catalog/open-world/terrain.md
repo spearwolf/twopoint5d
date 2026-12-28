@@ -12,7 +12,7 @@ exports:
   - TerrainMeshOptions
   - TerrainRenderer
 builds: [open-world, demo-effects, website-visual]
-demos: [shieldmaiden-ride]
+demos: [terrace-glider, shieldmaiden-ride]
 guide:
   - open-world.md#a-ground-with-hills-terrain-and-terrainmesh
   - open-world.md#a-land-to-travel-over
@@ -38,12 +38,15 @@ combinesWith:
 variants:
   - name: Out to the horizon
     description: "Several `levels`, fine tiles around the viewer inside coarse ones out to the haze, each run into the next without a crack."
+    demo: terrace-glider
   - name: Painted by place
     description: "`layers` keep up to four values by place beside the heights — a road, moisture, snow —, read in the material with `layerNode()`."
+    demo: terrace-glider
   - name: A painted height map or a real mountain
     description: "A `heightAt` that samples a picture or a tile of an elevation service."
   - name: Terraces and blocks
     description: "A `heightAt` that rounds the hills to storeys: gardens on a slope, the plinths of a city, a quarry."
+    demo: terrace-glider
   - name: Without a mesh of the library
     description: "`heightNode()` and `normalNode()` in a shader of your own: snow, dust or blades that follow the ground."
 handRolled:
