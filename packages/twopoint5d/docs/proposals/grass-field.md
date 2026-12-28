@@ -1,6 +1,6 @@
 # Proposal: a grass field — a meadow of single blades, as far as the eye reaches
 
-Status: **proposed** — nothing is built. The working model is `Grass.ts` of the lookbook demo
+Status: **specified** — nothing is built. The working model is `Grass.ts` of the lookbook demo
 `shieldmaiden-ride`, with what `Ground.ts` paints under and behind it.
 
 ## 1. Goal

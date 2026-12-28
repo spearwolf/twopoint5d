@@ -1,6 +1,6 @@
 # Proposal: wind — gusts that run over the land, one for everything that bends
 
-Status: **proposed** — nothing is built. The working model is `gustAt` in `atmosphere.ts` of the lookbook demo
+Status: **specified** — nothing is built. The working model is `gustAt` in `atmosphere.ts` of the lookbook demo
 `shieldmaiden-ride`, which this proposal generalizes.
 
 ## 1. Goal

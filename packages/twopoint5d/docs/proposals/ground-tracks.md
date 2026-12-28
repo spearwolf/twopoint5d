@@ -1,6 +1,6 @@
 # Proposal: ground tracks — prints in the soil and grass that gives way
 
-Status: **proposed** — nothing is built. The working model is `Trail.ts` of the lookbook demo
+Status: **specified** — nothing is built. The working model is `Trail.ts` of the lookbook demo
 `shieldmaiden-ride`, which this proposal generalizes.
 
 ## 1. Goal

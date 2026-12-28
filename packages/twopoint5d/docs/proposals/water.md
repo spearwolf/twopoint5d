@@ -1,6 +1,6 @@
 # Proposal: water — a lake that shows its bed, mirrors its shore and runs up the beach
 
-Status: **proposed** — nothing is built. The working model is the lookbook demo `shieldmaiden-ride`
+Status: **specified** — nothing is built. The working model is the lookbook demo `shieldmaiden-ride`
 (`Water.ts`, and the lake bed in `Ground.ts`), whose parts this proposal generalizes. What it says of three.js
 was read in the sources of 0.188.
 

@@ -1,6 +1,6 @@
 # Proposal: shadows on hills — `GroundShadowMap` on a ground that is not flat
 
-Status: **proposed** — nothing is built. It extends the built `GroundShadowMap`
+Status: **specified** — nothing is built. It extends the built `GroundShadowMap`
 ([`scenery-effects.md`](scenery-effects.md) §2).
 
 ## 1. Goal

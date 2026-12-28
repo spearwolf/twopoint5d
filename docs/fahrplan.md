@@ -28,8 +28,7 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 
 - [x] **M** Freigabe: Der Boden darf Hügel haben (2026-12-28)
 - [ ] 1a. `PlantingBudget#join()`: eigene Arbeit im Zeitbudget
-      ([`object-squares.md`](../packages/twopoint5d/docs/proposals/object-squares.md) §7, Phase A); mit `Terrain`
-      freigegeben, das darauf aufbaut
+      ([`object-squares.md`](../packages/twopoint5d/docs/proposals/object-squares.md) §7, Phase A)
 - [ ] 1b. `Terrain`: Höhen für Shader und CPU, nah und fern (Phase A)
 - [ ] 1c. `TerrainMesh`: der sichtbare Boden, auch für Klicks (Phase B, nach 1b)
 - [ ] 1d. Die Demo auf `Terrain` (Phase C, nach 1c)
@@ -38,7 +37,7 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 
 [`wind.md`](../packages/twopoint5d/docs/proposals/wind.md) · braucht nichts
 
-- [ ] **M** Freigabe
+- [x] **M** Freigabe (2026-12-28)
 - [ ] 2a. `Wind` und `bendByWind()` (Phase A)
 - [ ] 2b. Die Demo auf `Wind`; die Bäume folgen den Böen (Phase B)
 
@@ -46,7 +45,7 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 
 [`water.md`](../packages/twopoint5d/docs/proposals/water.md) · 3a und 3b brauchen nichts
 
-- [ ] **M** Freigabe, samt Umfang: keine Flüsse mit Gefälle, keine Wasserfälle, keine Sicht unter Wasser
+- [x] **M** Freigabe, samt Umfang: keine Flüsse mit Gefälle, keine Wasserfälle, keine Sicht unter Wasser (2026-12-28)
 - [ ] 3a. Klares Wasser: Wellen, Durchsicht, Tiefe, Gischt (Phase A)
 - [ ] 3b. Spiegelung (Phase B)
 - [ ] 3c. Die Demo auf `Water` (Phase C, nach 1d)
@@ -55,7 +54,7 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 
 [`shadows-on-hills.md`](../packages/twopoint5d/docs/proposals/shadows-on-hills.md) · braucht nichts
 
-- [ ] **M** Freigabe
+- [x] **M** Freigabe (2026-12-28)
 - [ ] 4a. `heightAt` und `shadeAtPoint()` (Phase A)
 - [ ] 4b. Die Demo ohne den flachen Zwillingswald (Phase B)
 
@@ -63,7 +62,7 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 
 [`object-squares.md`](../packages/twopoint5d/docs/proposals/object-squares.md) · braucht 1a
 
-- [ ] **M** Freigabe
+- [x] **M** Freigabe (2026-12-28)
 - [ ] 5a. `ObjectSquares` (Phase B)
 - [ ] 5b. `Finds.ts` der Demo darauf (Phase C)
 
@@ -71,7 +70,7 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 
 [`ground-tracks.md`](../packages/twopoint5d/docs/proposals/ground-tracks.md) · braucht nichts
 
-- [ ] **M** Freigabe
+- [x] **M** Freigabe (2026-12-28)
 - [ ] 6a. `GroundTracks`: Abdrücke und was gerade dort steht (Phase A)
 - [ ] 6b. `bendByTracks()`: Pflanzen weichen aus (Phase B)
 - [ ] 6c. Die Demo auf `GroundTracks` (Phase C)
@@ -80,7 +79,7 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 
 [`grass-field.md`](../packages/twopoint5d/docs/proposals/grass-field.md) · nutzt fast alles davor, darum zuletzt
 
-- [ ] **M** Freigabe
+- [x] **M** Freigabe (2026-12-28)
 - [ ] 7a. Halme im Wind auf flachem Boden, Kosten auf Desktop, Laptop und Handy gemessen (Phase A, nach 2a)
 - [ ] 7b. Auf Hügeln, mit Spuren und dem Boden darunter (Phase B, nach 6a)
 - [ ] 7c. Die Demo auf `GrassField` (Phase C, nach 1d, 2b, 4b und 6c)

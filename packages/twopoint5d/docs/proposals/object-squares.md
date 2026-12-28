@@ -1,6 +1,6 @@
 # Proposal: object squares — things that stand on an endless ground, a few to a square
 
-Status: **proposed** — nothing is built. The working model is the lookbook demo `shieldmaiden-ride`
+Status: **specified** — nothing is built. The working model is the lookbook demo `shieldmaiden-ride`
 (`Finds.ts`: stones, targets, fences, longhouses and ships as the tiles of a `Map2D`).
 
 ## 1. Goal
