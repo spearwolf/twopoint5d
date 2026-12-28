@@ -21,6 +21,7 @@ const DEMOS = [
   'boardwalk-brawl',
   'shieldmaiden-ride',
   'ash-drift',
+  'tall-grass',
   'rope-bridge',
   'swaying-grass',
   'ui-panels',
