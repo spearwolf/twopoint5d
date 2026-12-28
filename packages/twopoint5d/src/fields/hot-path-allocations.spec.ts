@@ -28,6 +28,7 @@ import {VertexObjectPool} from '../vertex-objects/VertexObjectPool.js';
 import {createHandleClass, type HandleHost} from './fieldHandle.js';
 import {FieldSquares} from './FieldSquares.js';
 import {ImpostorField} from './ImpostorField.js';
+import {ObjectSquares} from './ObjectSquares.js';
 import {PlantingBudget} from './PlantingBudget.js';
 import {SpriteField} from './SpriteField.js';
 
@@ -270,5 +271,21 @@ describe('PlantingBudget on the hot path', () => {
     const bytesPerCall = bytesPerRound / CALLS;
 
     expect(bytesPerCall, `${bytesPerCall.toFixed(2)} bytes per call`).toBeLessThan(BYTES_PER_CALL_LIMIT);
+  });
+
+  test('ObjectSquares#setFocus() and an idle update() of its budget allocate nothing', async () => {
+    const squares = new ObjectSquares(() => {});
+
+    // whole numbers from the counter alone: a fraction worked out here would be boxed by the round
+    const bytesPerRound = await measureSettledBytes(() => {
+      for (let i = 0; i < CALLS; i++) {
+        squares.setFocus(i, i & 7);
+        squares.budget.update(0);
+      }
+    });
+    const bytesPerCall = bytesPerRound / CALLS;
+
+    expect(bytesPerCall, `${bytesPerCall.toFixed(2)} bytes per call`).toBeLessThan(BYTES_PER_CALL_LIMIT);
+    squares.dispose();
   });
 });

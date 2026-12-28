@@ -33,6 +33,8 @@ combinesWith:
     why: "A forest planted square by square under a moving camera keeps its shadows: the `GroundShadowMap` mirrors what `FieldSquares` plants and frees, and `endless: true` lets its far map follow the camera."
   - id: tile-map
     why: "`FieldSquares` is the factory of a `Map2DTileRenderer` that makes a field endless: the map's visibilitor decides which squares exist, on a grid of the field's `chunkSize`, and the factory plants and frees them."
+  - id: object-squares
+    why: "One `PlantingBudget` for the houses and the plants: `ObjectSquares` sets down what comes in ones and twos, `FieldSquares` plants what comes in hundreds, and they take turns within the same milliseconds of a frame."
 variants:
   - name: Places from a Scatter, in steps
     description: "`{scatter, species?}` in place of the function of places: the factory works the `squareJob()` of each square row by row within the frame's milliseconds, one job at a time, nearest square first."
@@ -63,6 +65,8 @@ budget — and by work of your own, a `BudgetWork` that joins it.
 
 ## Not for
 
+- Houses, lamps and colliders that come in ones and twos: [Things in an endless
+  world](../open-world/object-squares.md), under the same budget.
 - A level of known size: plant it once with `plant()` of a [Sprite field](sprite-field.md) or an
   [Impostor field](impostor-field.md).
 

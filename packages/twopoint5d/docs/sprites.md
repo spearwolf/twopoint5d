@@ -4809,7 +4809,9 @@ fields' `update()`.
   back to the middle of the squares held.
 - **One budget for several maps.** Factories handed the same `PlantingBudget` share its milliseconds,
   whichever map they serve, and take turns going first, one further each frame, so the forest does not
-  starve the grass. A factory handed no budget works under one of its own of 3 ms, `squares.budget`,
+  starve the grass. The houses, lamps and colliders between the plants join in the same way: hand the
+  budget to an [`ObjectSquares`](open-world.md#things-in-an-endless-world-objectsquares). A factory handed
+  no budget works under one of its own of 3 ms, `squares.budget`,
   and that one's `update()` is yours to call.
 - **The ground shares it as well.** A
   [`Terrain`](open-world.md#a-ground-with-hills-terrain-and-terrainmesh) handed the budget works its hills out

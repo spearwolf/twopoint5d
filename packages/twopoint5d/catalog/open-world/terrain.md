@@ -22,6 +22,10 @@ guide:
   - open-world.md#the-options-of-a-terrain-and-what-is-refused
   - open-world.md#what-a-terrain-costs-and-who-releases-what
 combinesWith:
+  - id: water
+    why: "A `Water` takes `heightNode()` of the `Terrain` as its ground, so the shallows, the foam and the depth follow the shore, and `onTile` tells which tiles lie low enough to be flooded."
+  - id: object-squares
+    why: "Houses, lamps and colliders of `ObjectSquares` stand on the land by the height function the `Terrain` draws, both worked out within one `PlantingBudget`."
   - id: scatter
     why: "One height function for both: a `Scatter` takes it as `heightAt`, so its trees stand on the hills the `Terrain` draws, wherever they are asked for."
   - id: field-squares
@@ -44,7 +48,7 @@ handRolled:
     says: a terrain as one bent plane of your own
     hit: 'const terrainGeometry = new THREE.PlaneGeometry(1000, 1000, 256, 256);'
     miss: 'const wallGeometry = new THREE.PlaneGeometry(4, 3);'
-  - pattern: '\bpos(?:itions?)?\.set[YZ]\([^,]+,\s*[\w.]*(?:[hH]eight|[nN]oise|fbm)\w*\('
+  - pattern: '\bpos(?:itions?)?\.set[YZ]\([^,]+,\s*[\w.]*(?:get[hH]eight|[nN]oise|fbm)\w*\('
     says: the vertices of a ground lifted one by one
     hit: 'pos.setZ(i, getHeight(pos.getX(i), pos.getY(i)));'
     miss: 'pos.setZ(i, 0);'

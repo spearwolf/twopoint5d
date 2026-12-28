@@ -23,6 +23,8 @@ guide:
 combinesWith:
   - id: terrain
     why: "The material of a `TerrainMesh` is the page's own, so the ground reads the shadows of the trees on it from the `GroundShadowMap` as any ground does."
+  - id: water
+    why: "The shadows lie on a lake as on the ground: the `sunAt` of a `Water` reads the map."
   - id: impostor-field
     why: "Every object of an added `ImpostorField` casts into the map, the near ones included, swaying and dissolving as the field draws them, so a shadow on the ground never jumps at the hand-over."
   - id: sprite-field
