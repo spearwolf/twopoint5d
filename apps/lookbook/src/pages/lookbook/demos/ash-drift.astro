@@ -1,0 +1,425 @@
+---
+import Layout from '~layouts/VanillaDemo.astro';
+import {description, title} from './_ash-drift.json';
+---
+
+<Layout title={title} description={description} fullscreenCanvas>
+  <demo-ui>
+    <p class="status" data-status role="status">the ash is settling …</p>
+    <div class="deck" data-deck hidden>
+      <section class="ground" aria-label="the ground">
+        <h2 data-ground>ash</h2>
+        <code data-print></code>
+        <div class="row">
+          <button type="button" data-command="ash"><kbd>1</kbd> ash</button>
+          <button type="button" data-command="mud"><kbd>2</kbd> mud</button>
+          <button type="button" data-command="snow"><kbd>3</kbd> snow</button>
+        </div>
+        <div class="row">
+          <button type="button" data-command="top"><kbd>T</kbd> see the drawing</button>
+          <button type="button" data-command="wipe"><kbd>X</kbd> wipe it</button>
+        </div>
+      </section>
+      <p class="downed" data-downed aria-live="polite" hidden></p>
+      <p class="keys" data-keys>
+        <span class="invite" data-invite>take the handlebars</span>
+        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ride</span>
+        <span><kbd>Space</kbd> drift</span>
+        <span><kbd>Shift</kbd> boost</span>
+        <span><kbd>E</kbd> jump</span>
+      </p>
+      <div class="pad" aria-label="touch controls">
+        <button type="button" data-hold="KeyE">jump</button>
+        <button type="button" data-hold="ShiftLeft">boost</button>
+        <button type="button" data-hold="Space">drift</button>
+      </div>
+    </div>
+  </demo-ui>
+</Layout>
+
+<style>
+  body {
+    background: #0b1c26;
+  }
+  canvas {
+    touch-action: none;
+  }
+  .status {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    margin: 0;
+    translate: -50% -50%;
+    color: #d2ff14;
+    font-size: 1.1rem;
+    letter-spacing: 0.08em;
+  }
+  .status[hidden],
+  .deck[hidden],
+  .downed[hidden] {
+    display: none;
+  }
+  .deck {
+    position: fixed;
+    inset: 0;
+    color: #f3e9f2;
+    font-size: 0.82rem;
+    pointer-events: none;
+  }
+  .ground {
+    position: absolute;
+    bottom: 1.25rem;
+    left: 1.25rem;
+    padding: 0.75rem 1rem 0.85rem;
+    border-left: 5px solid #d2ff14;
+    background: rgb(12 8 18 / 72%);
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%);
+  }
+  .ground h2 {
+    margin: 0;
+    color: #d2ff14;
+    font-size: 2.6rem;
+    font-weight: 900;
+    font-style: italic;
+    line-height: 0.95;
+    text-transform: uppercase;
+  }
+  .ground code {
+    display: block;
+    margin: 0.35rem 0 0.6rem;
+    color: #ff9aa0;
+    font-size: 0.74rem;
+  }
+  .row {
+    display: flex;
+    gap: 0.35rem;
+    margin-top: 0.35rem;
+  }
+  button {
+    padding: 0.35rem 0.6rem;
+    border: 1px solid rgb(243 233 242 / 35%);
+    background: rgb(40 28 48 / 70%);
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    pointer-events: auto;
+    user-select: none;
+  }
+  button:hover,
+  button[aria-pressed='true'] {
+    border-color: #d2ff14;
+    background: #d2ff14;
+    color: #120a18;
+  }
+  button:focus-visible {
+    outline: 2px solid #d2ff14;
+    outline-offset: 2px;
+  }
+  kbd {
+    font: inherit;
+    font-weight: 800;
+  }
+  .keys {
+    position: absolute;
+    right: 1.25rem;
+    bottom: 1.25rem;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 0.4rem 1rem;
+    max-width: 60vw;
+    margin: 0;
+    text-shadow: 0 1px 5px #120a18;
+    transition: opacity 0.8s;
+  }
+  .keys[data-quiet] {
+    opacity: 0.25;
+  }
+  .keys kbd {
+    margin-right: 0.12em;
+    padding: 0.1em 0.45em;
+    border: 1px solid rgb(243 233 242 / 50%);
+    background: rgb(12 8 18 / 60%);
+  }
+  .invite {
+    flex-basis: 100%;
+    color: #d2ff14;
+    font-size: 1.15rem;
+    font-weight: 800;
+    font-style: italic;
+    text-align: right;
+  }
+  .keys[data-riding] .invite {
+    display: none;
+  }
+  .downed {
+    position: absolute;
+    top: calc(var(--demo-nav-bar-height) + 1rem);
+    right: 1.25rem;
+    margin: 0;
+    color: #ff5f6c;
+    font-size: 1.5rem;
+    font-weight: 900;
+    font-style: italic;
+    text-shadow: 0 1px 6px #120a18;
+  }
+  .pad {
+    position: absolute;
+    right: 1rem;
+    bottom: 1rem;
+    display: none;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+  .pad button {
+    width: 5.2rem;
+    height: 3.6rem;
+    font-weight: 800;
+    touch-action: none;
+  }
+  @media (pointer: coarse) {
+    .pad {
+      display: flex;
+    }
+    .keys {
+      display: none;
+    }
+  }
+  @media (max-width: 700px) {
+    .keys {
+      display: none;
+    }
+    .ground h2 {
+      font-size: 1.7rem;
+    }
+    .ground code {
+      display: none;
+    }
+  }
+</style>
+
+<script>
+  import {on, Priority} from '@spearwolf/eventize';
+  import {
+    CameraProjection,
+    Display,
+    GroundTracks,
+    OnDisplayRenderFrame,
+    Stage2D,
+    StageRenderer,
+    Wind,
+  } from '@spearwolf/twopoint5d';
+  import {Color, PerspectiveCamera} from 'three/webgpu';
+  import {loadAssets} from '~demos/ash-drift/assets';
+  import {Barges} from '~demos/ash-drift/Barges';
+  import {Bike} from '~demos/ash-drift/Bike';
+  import {Controls} from '~demos/ash-drift/Controls';
+  import {Courier} from '~demos/ash-drift/Courier';
+  import {Dust} from '~demos/ash-drift/Dust';
+  import {beat, finish, rush} from '~demos/ash-drift/finish';
+  import {GROUND, type GroundName, GROUNDS, type PrintName, PRINTS} from '~demos/ash-drift/grounds';
+  import {LakeBed} from '~demos/ash-drift/LakeBed';
+  import {Light} from '~demos/ash-drift/light';
+  import {LightTrail} from '~demos/ash-drift/LightTrail';
+  import {Marks} from '~demos/ash-drift/Marks';
+  import {Pack} from '~demos/ash-drift/Pack';
+  import {Paint} from '~demos/ash-drift/paint';
+  import {Reeds} from '~demos/ash-drift/Reeds';
+  import {Shade} from '~demos/ash-drift/Shade';
+  import {Shots} from '~demos/ash-drift/Shots';
+  import {Showreel} from '~demos/ash-drift/Showreel';
+  import {Sky} from '~demos/ash-drift/Sky';
+  import {onDemoInit} from '~demos/utils/demoInit';
+  import {DemoParts} from '~demos/utils/demoParts';
+  import {deferPreview} from '~demos/utils/demoPreview';
+  import {getFullscreenCanvas} from '~demos/utils/fullscreenCanvas';
+
+  /** the seconds without a hand on the bike after which it writes its signature by itself */
+  const PATIENCE = 14;
+  const HUNTERS = 5;
+
+  const preview = deferPreview();
+  const canvas = getFullscreenCanvas();
+  const find = (name: string) => document.querySelector<HTMLElement>(`[data-${name}]`)!;
+  const query = new URLSearchParams(location.search);
+
+  const display = new Display(canvas, {maxPixelRatio: 1.5, antialias: true});
+  const stage = new Stage2D(new CameraProjection(new PerspectiveCamera(56, 16 / 9, 0.15, 7000)));
+  stage.postProcess = finish;
+  const stageRenderer = new StageRenderer(display).setClearColor(new Color('#0b1c26')).add(stage);
+  display.onDispose(() => {
+    stageRenderer.dispose();
+    stage.dispose();
+  });
+
+  onDemoInit(display, 'ash-drift', async ({renderer}) => {
+    const assets = await loadAssets(renderer);
+    if (display.isDisposed) {
+      assets.store.dispose();
+      return;
+    }
+    const parts = new DemoParts(display);
+    parts.keep(assets.store);
+    parts.keep(assets.sky);
+    const {scene} = stage;
+    const {bike: bikeModel, rider, world} = assets;
+
+    // --- the tracks ----------------------------------------------------------------------------------
+    // One map for everything that touches the ground, 180 units around what the camera looks at. Each ground has kinds of its
+    // own, so ash fills up again in little more than a minute, mud closes in half of one, and snow keeps the drawing.
+    const tracks = parts.keep(new GroundTracks<PrintName>({size: 180, mapSize: 4096, prints: PRINTS}));
+
+    const wind = parts.keep(new Wind({direction: [1, 0.35], strength: 0.45, size: 26}));
+    const light = new Light(assets.sky);
+    const shade = parts.keep(new Shade());
+
+    // two things read them, the ground for its relief and the reeds for the way to give; neither knows who left them
+    const bed = parts.keep(new LakeBed(tracks, light, shade.at, assets.grounds));
+    const reeds = parts.keep(new Reeds(tracks, wind, light, bed.weightsAt, assets.reeds));
+    // and two leave them: the wheels and the feet of the hunters
+    const marks = new Marks(tracks);
+    const paint = parts.keep(new Paint(light, shade.at));
+    const pack = parts.keep(new Pack(HUNTERS, world, paint, tracks));
+
+    const sky = parts.keep(new Sky(light));
+    const barges = parts.keep(new Barges(world, paint));
+    const courier = parts.keep(new Courier(bikeModel, rider, paint));
+    const dust = parts.keep(new Dust(assets.fx.texture, assets.fx.atlas));
+    const trail = parts.keep(new LightTrail());
+    scene.add(sky.mesh, bed.mesh, reeds.field, barges.figure, courier.figure, pack.figure, dust.figure, trail.sprites);
+    shade.add(courier.figure);
+    shade.add(pack.figure);
+
+    // --- the ride --------------------------------------------------------------------------------------
+    const bike = new Bike();
+    const shots = parts.keep(new Shots(stage));
+    const controls = parts.keep(new Controls(canvas, find('deck')));
+    const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+    const showGround = () => {
+      const {life, depth = 0} = GROUND[bed.ground].prints.tyre;
+      find('ground').textContent = bed.ground;
+      find('print').textContent = `tyre: {life: ${life}, depth: ${depth.toFixed(2)}}`;
+      for (const name of GROUNDS)
+        document.querySelector(`[data-command="${name}"]`)?.setAttribute('aria-pressed', String(name === bed.ground));
+    };
+    const spread = (ground: GroundName) => {
+      bed.spread(ground, bike.x, bike.z);
+      showGround();
+    };
+    const showreel = new Showreel(bike, shots, spread);
+    let fromAbove = false;
+    controls.onCommand = (command) => {
+      if (command === 'wipe') tracks.clear();
+      else if (command === 'top') {
+        fromAbove = !fromAbove;
+        if (!showreel.playing) shots.show(fromAbove ? 'top' : 'chase', bike, 1.1);
+      } else spread(command);
+    };
+    pack.onThrown = ({x, y, z}) => {
+      dust.spark(x, y, z);
+      const downed = find('downed');
+      downed.hidden = false;
+      downed.textContent = `${pack.downed} hunter${pack.downed === 1 ? '' : 's'} down`;
+    };
+
+    /** One step of the world, everything but the picture. */
+    const step = (seconds: number) => {
+      const grip = controls.read();
+      const idle = (performance.now() - controls.touchedAt) / 1000;
+      // whoever wants less motion gets no film: the bike waits until it is ridden
+      if (idle > PATIENCE && !showreel.playing && !still.matches) {
+        fromAbove = false;
+        showreel.start();
+      } else if (idle <= 0.2 && showreel.playing) showreel.stop();
+      if (showreel.playing) showreel.update(seconds);
+      else bike.ride(grip, seconds, barges.floorAt);
+
+      barges.update(bike.x, bike.z);
+      marks.update(bike, bed.ground, seconds);
+      pack.update(seconds, bike, shots.eye, bed.ground, barges.floorAt);
+      if (bike.landed > 3) dust.land(bike.x, bike.y, bike.z, bed.ground);
+      courier.update(bike, grip.steer, seconds);
+      trail.update(
+        courier.lamps,
+        (shots.shot === 'chase' ? 0.6 : 1) * (0.55 + 0.45 * Math.min(bike.speed / 20, 1) + bike.boost * 0.6),
+        seconds,
+      );
+      shots.calm = still.matches;
+      shots.aspect = display.width / Math.max(display.height, 1);
+      dust.share = still.matches ? 0.5 : 1;
+      shots.update(bike, seconds);
+      bed.update(seconds, shots.focus.x, shots.focus.z);
+      wind.update(seconds);
+      if (stage.camera) dust.update(bike, bed.ground, seconds, stage.camera);
+    };
+
+    // the film is on when the page opens; `?at=9` opens it nine seconds in, `?ground=mud` on another ground
+    const asked = query.get('ground') as GroundName;
+    if (GROUNDS.includes(asked)) spread(asked);
+    showGround();
+    bike.z = 30;
+    bike.vz = still.matches ? 0 : -16;
+    shots.settle(bike);
+    const opening = still.matches ? 0 : Number(query.get('at') ?? (query.get('preview') === '1' ? 2.2 : 0.5)) || 0;
+    for (let t = 0; t < opening; t += 1 / 60) step(1 / 60);
+
+    // `?hold=1` stops the world, for a look at one frame, and so does the picture of the card
+    const held = query.get('hold') === '1' || query.get('preview') === '1';
+    let frames = 0;
+    on(display, OnDisplayRenderFrame, Priority.High, ({now, deltaTime}) => {
+      const seconds = held && frames > 0 ? 0 : Math.min(deltaTime, 0.1);
+      step(seconds);
+
+      // the map goes where the camera looks, then ages and is drawn, before anything that reads it
+      tracks.follow(shots.focus.x, shots.focus.z);
+      tracks.update(seconds, renderer);
+      reeds.update(Math.min(deltaTime, 0.1), shots.focus.x, shots.focus.z);
+
+      light.time.value += seconds;
+      light.reveal.value += ((shots.shot === 'top' ? 1 : 0) - light.reveal.value) * (1 - Math.exp(-3.5 * deltaTime));
+      light.lampAt.value.set(bike.x + Math.sin(bike.yaw) * 1.3, bike.z + Math.cos(bike.yaw) * 1.3);
+      light.lampTo.value.set(Math.sin(bike.yaw), Math.cos(bike.yaw));
+      light.lamp.value = bike.airborne ? 0.4 : 1;
+      rush.value = still.matches || shots.shot === 'top' ? 0 : Math.max(bike.boost, (bike.speed - 20) / 24);
+      beat.value = Math.floor(now * 14) % 97;
+      if (stage.camera) {
+        const {position} = stage.camera;
+        sky.update(position);
+        reeds.clear.value = Math.max(3, Math.hypot(position.x - bike.x, position.z - bike.z) - 1.5);
+      }
+      shade.render(renderer, scene, bike.x, bike.z);
+
+      const keys = find('keys');
+      keys.toggleAttribute('data-riding', !showreel.playing);
+      keys.toggleAttribute('data-quiet', !showreel.playing && bike.speed > 8);
+      if (++frames === 2) {
+        find('status').hidden = true;
+        find('deck').hidden = false;
+      }
+      if (frames > 20 && reeds.settled) preview.ready(display);
+    });
+    Object.assign(window, {
+      display,
+      renderer,
+      stage,
+      scene,
+      tracks,
+      bike,
+      bed,
+      reeds,
+      pack,
+      shots,
+      showreel,
+      light,
+      wind,
+      dust,
+      courier,
+      trail,
+      ready: true,
+    });
+  });
+
+  display.start();
+</script>

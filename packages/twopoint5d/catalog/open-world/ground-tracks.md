@@ -14,6 +14,7 @@ exports:
   - GroundPressOptions
   - bendByTracks
 builds: [open-world, character-in-a-level, strategy-2-5d, demo-effects]
+demos: [ash-drift]
 guide:
   - open-world.md#tracks-in-the-ground-groundtracks
   - open-world.md#a-walker-who-leaves-prints-and-parts-the-grass
@@ -38,8 +39,10 @@ variants:
     description: "`leave()` with a `yaw` as a foot lands, `mirrored` for the other foot of the pair, the outline a function in TSL or a painted sole."
   - name: Tyre marks and skids
     description: "`length`, the way travelled since the last print, joins the prints of a wheel into one even line at any speed."
+    demo: ash-drift
   - name: What stands there now
     description: "`press()` for a leg, a wheel or the wave of a landing: moved every frame, gone once freed."
+    demo: ash-drift
 handRolled:
   - pattern: '\b(?:[fF]oot[pP]rints?|[hH]oof[pP]rints?|[sS]kid(?:s|[mM]arks?)|[tT][iy]re(?:[mM]arks?|[tT]racks?))\.(?:push|shift|splice|unshift)\('
     says: a list of footprints or skid marks of your own, each a decal pushed on and shifted off

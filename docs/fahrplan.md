@@ -40,6 +40,7 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 - [x] **M** Freigabe (2026-12-28)
 - [x] 2a. `Wind` und `bendByWind()` (Phase A)
 - [ ] 2b. Die Demo auf `Wind`; die Bäume folgen den Böen (Phase B)
+- [x] Neue Lookbook-Demo `rooftop-duel`: ein Duell auf dem Dach, alles in einem Wind (2026-12-28)
 
 ### 3. Wasser: `Water`
 
@@ -74,6 +75,7 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 - [x] 6a. `GroundTracks`: Abdrücke und was gerade dort steht (Phase A)
 - [x] 6b. `bendByTracks()`: Pflanzen weichen aus (Phase B)
 - [ ] 6c. Die Demo auf `GroundTracks` (Phase C)
+- [x] Neue Lookbook-Demo `ash-drift`: ein Motorrad zeichnet in Asche, Matsch und Schnee
 
 ### 7. Gras aus einzelnen Halmen: `GrassField`
 
