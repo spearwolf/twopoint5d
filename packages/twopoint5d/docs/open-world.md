@@ -1680,6 +1680,62 @@ enemy that left its
 square on the hunt still belongs to it: have `leave()` hand it over to the chase instead of removing it,
 where the chase should go on.
 
+### Poles whose wires run from square to square
+
+A wire hangs between two poles, and the second one stands in the next square: made later, perhaps never. So nobody
+is asked for it, it is worked out: `randomOf(col, row)` answers the numbers another square draws, from the first
+one on. Draw what the neighbour has to know first, in every square alike:
+
+```ts check
+import {ObjectSquares, type PlantingBudget} from '@spearwolf/twopoint5d';
+import {type BufferGeometry, CatmullRomCurve3, type Material, Mesh, type Object3D, type Scene, TubeGeometry, Vector3} from 'three/webgpu';
+
+declare const scene: Scene;
+declare const budget: PlantingBudget;
+declare const pole: Object3D; // its foot at the origin, 8 units high
+declare const wire: Material;
+declare const heightAt: (x: number, z: number) => number;
+
+const SIDE = 80; // the side of a square
+
+/** The foot of the one pole of a square, out of the first two numbers the square draws. */
+const footOf = (row: number, random: () => number) => {
+  const x = 9 + 2 * random();
+  const z = (row + 0.3 + 0.4 * random()) * SIDE;
+  return new Vector3(x, heightAt(x, z), z);
+};
+
+const wireBetween = (from: Vector3, to: Vector3): BufferGeometry => {
+  const middle = from.clone().lerp(to, 0.5);
+  middle.y -= 1.5; // it sags
+  const ends = [from, middle, to].map(({x, y, z}) => new Vector3(x, y + 7.8, z));
+  return new TubeGeometry(new CatmullRomCurve3(ends), 12, 0.03, 4);
+};
+
+const line = new ObjectSquares(
+  ({col, row, group, random, onFree}) => {
+    if (col !== 0) return; // one line along z
+    const here = footOf(row, random);
+    const next = footOf(row + 1, line.randomOf(col, row + 1));
+
+    const model = pole.clone();
+    model.position.copy(here);
+    model.rotation.y = 0.2 * random(); // what is no business of the neighbour comes after
+    group.add(model);
+
+    const geometry = wireBetween(here, next);
+    group.add(new Mesh(geometry, wire));
+    onFree(() => geometry.dispose());
+  },
+  {budget, seed: 3},
+);
+scene.add(line.root); // and a Map2D over it, as in the first recipe
+```
+
+Each square hangs the wire to the pole after it, so every wire is there once. A fence, a pipeline, a row of
+lanterns go the same way, and a river or a road that crosses a border at a place both squares know: that is the
+first number of the square on the other side.
+
 ### A model that is loaded on demand
 
 Best load what the first squares need before they are made. A landmark the player may never reach can
@@ -1740,6 +1796,7 @@ The members of `ObjectSquares`:
 | --- | --- |
 | `root` | the `Group` with the squares made; add it to the scene. Moved or turned, it moves the world, and the center of the map is in its space. A `Map2D` that is itself moved or turned takes it as a child |
 | `budget` | the budget the squares are made under; one of its own wants its `update()` called by you |
+| `randomOf(col, row)` | the random numbers of any square, held or not: a function that answers what `random()` answers there, from the first one on. For what two squares share |
 | `setFocus(x, z)` | the point nearest is measured from, in the space of `root`. A rectangle around the player needs none. Under `CameraBasedVisibility` call it every frame with the camera's `x` and `z`; its squares reach to the horizon, and without a focus those in the middle of the view come first |
 | `clearFocus()` | back to the middle of the squares held |
 | `dispose()` | undoes every square, takes `root` out of the scene and leaves the budget |
@@ -1763,6 +1820,7 @@ What belongs to the map:
 | `new ObjectSquares()` | a `seed` that is no whole number | `RangeError` |
 | `onFree()` | what is no function | `TypeError` |
 | `setFocus()` | an `x` or a `z` that is not finite; the focus stays as it was | `RangeError` |
+| `randomOf()` | a `col` or a `row` that is no whole number | `RangeError` |
 
 - **A `make` that throws leaves nothing behind.** What it had set down up to there is undone, objects and
   `onFree()` alike. The error comes out of `budget.update()` once the frame's other work is done, the

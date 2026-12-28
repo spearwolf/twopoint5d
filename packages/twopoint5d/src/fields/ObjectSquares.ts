@@ -14,6 +14,7 @@ const ON_FREE = 'ObjectSquare#onFree()';
 const DESTROY = 'ObjectSquares#destroyTile()';
 const DISPOSE = 'ObjectSquares#dispose()';
 const FOCUS = 'ObjectSquares#setFocus()';
+const RANDOM_OF = 'ObjectSquares#randomOf()';
 
 /**
  * A square of the ground, as {@link ObjectSquares} hands it to the function that sets down what stands
@@ -53,7 +54,8 @@ export interface ObjectSquare {
    * where it stood when the player comes back.
    *
    * The order counts: a draw left out moves all that follow. Draw first, and only then ask what the player
-   * changed; and draw before an `await`, not after it.
+   * changed; and draw before an `await`, not after it. What the square next door draws answers
+   * {@link ObjectSquares.randomOf}.
    */
   readonly random: () => number;
 }
@@ -153,7 +155,8 @@ const free = (square: Square, errors: unknown[] | undefined): unknown[] | undefi
  *   under the node of the renderer, which a `RectangularVisibilityArea` moves with the center of the map.
  *   The map itself draws nothing and need not be in the scene.
  * - **The same world on every visit.** `random()` of a square answers the same numbers each time it is made.
- *   What the player changed is the page's to remember, under a name made of `col` and `row`.
+ *   What the player changed is the page's to remember, under a name made of `col` and `row`. {@link randomOf}
+ *   answers the numbers of any other square, for what crosses the border.
  * - **A frame stays short.** `createTile()` only takes note of a square; the {@link budget} makes them,
  *   one a step, nearest first. Nearest is nearest to the point of {@link setFocus} while one is set, else
  *   to the middle of the squares held: under a `RectangularVisibilityArea` the center of the map. A
@@ -263,6 +266,30 @@ export class ObjectSquares implements IMapTileFactory<object> {
     this.#focusX = x;
     this.#focusZ = z;
     this.#focused = true;
+  }
+
+  /**
+   * The random numbers of any square of the grid, held or not, from the first one on: a function that answers
+   * what {@link ObjectSquare.random} answers there, call by call. For what two squares share — a wire from pole
+   * to pole, a fence, a pipe, a river —, since the square next door may be made later or not at all:
+   *
+   * ```ts
+   * const poleOf = (row: number, random: () => number) => new Vector3(9 + random(), 8, (row + random()) * 80);
+   *
+   * const line = new ObjectSquares(({col, row, group, random}) => {
+   *   if (col !== 0) return;
+   *   const here = poleOf(row, random); // the first thing drawn, in every square
+   *   const next = poleOf(row + 1, line.randomOf(col, row + 1));
+   *   group.add(wireBetween(here, next));
+   * });
+   * ```
+   *
+   * It draws from numbers alone, so it goes on answering after {@link dispose}.
+   *
+   * @throws a `RangeError` for a `col` or a `row` that is no whole number
+   */
+  randomOf(col: number, row: number): () => number {
+    return randomOfSquare(this.#seed, assertWholeNumber(col, RANDOM_OF, 'col'), assertWholeNumber(row, RANDOM_OF, 'row'));
   }
 
   /** Clears the point of {@link setFocus}: the squares are made from the middle of those held again. */
