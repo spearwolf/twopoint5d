@@ -2860,7 +2860,7 @@ sets `capacity` to `capacityOf(def)` times the bursts alive at once.
 | `gravity` | units a second²; a number is along +y | 0 |
 | `spin` | radians a second, drawn in ±`spin`, with a start angle in a full turn | 0: upright |
 | `opacity`, `fade` | the alpha, and the shares of the life faded in and out | 1, `[0, 0]` |
-| `tint` | `'#rgb'` or `'#rrggbb'` | white |
+| `tint` | `'#rgb'` or `'#rrggbb'`, multiplied as linear light as [`Tint`](#built-in-features) does: a color picked by eye comes out paler. For the color of the picker write `` `#${new Color('#ff8a3c').getHexString(LinearSRGBColorSpace)}` `` | white |
 | `emission` | the glow over the life, stops `[t, color, intensity]`: `t` 0 … 1 and never below the one before, a `'#rgb'` or `'#rrggbb'` color, an intensity of 0 or more; linear between stops, the first held before and the last after, one stop constant | none: no glow |
 | `frame`, `frames`, `fps` | a frame of the atlas, or frames stepped at `fps` — without `fps` spread once over the life | the first frame of the atlas, the whole texture without one |
 | `splash: {drop, count, size, life, speed, frame?}` | droplets where a particle has fallen `drop` along the gravity | — |
