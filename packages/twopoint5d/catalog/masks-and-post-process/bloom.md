@@ -17,6 +17,8 @@ guide:
   - sprites.md#glow-emissive-sprites-with-bloom
   - display.md#pipelines
 combinesWith:
+  - id: water
+    why: "Under `createEmissiveBloom()` a sign brighter than white glows a second time in the water that mirrors it, and so do the sparks of the sun."
   - id: tint
     why: "With `threshold: 1` only what is brighter than white blooms: a tint above 1 makes a neon sign or a saber glow, and everything at or below white stays sharp."
   - id: fade-and-flash

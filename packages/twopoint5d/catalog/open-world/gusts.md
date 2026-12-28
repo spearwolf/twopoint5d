@@ -16,6 +16,8 @@ guide:
   - open-world.md#what-a-wind-refuses
   - open-world.md#what-a-wind-costs-and-what-it-does-not-do
 combinesWith:
+  - id: water
+    why: "`setWind(wind.x, wind.z, wind.strength)` hands one `Wind` to the lake: the waves run the way the grass on its shore bends, and rise with the same storm."
   - id: waves
     why: "`wave()` sways one kind by an endless sine, `bendByWind()` bends everything in the gusts of one `Wind`; a kind takes one of the two, and `wave({weight: 'uniform'})` runs beside either."
   - id: wind

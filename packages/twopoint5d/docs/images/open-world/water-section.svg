@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="340" viewBox="0 0 760 340" role="img" aria-labelledby="title">
+<title id="title">A section through a lake: what the eye sees through the surface, what it sees mirrored, and where the shore lies</title>
+<style>
+  .bg { fill: #ffffff; }
+  .ink { fill: #1f2328; } .s-ink { stroke: #1f2328; }
+  .muted { fill: #59636e; } .s-muted { stroke: #59636e; }
+  .earth { fill: #eadfc8; } .s-earth { stroke: #9a6700; }
+  .water-top { stop-color: #7fd1c4; } .water-deep { stop-color: #2f6f9f; }
+  .blue { fill: #0969da; } .s-blue { stroke: #0969da; }
+  .green { fill: #1a7f37; } .s-green { stroke: #1a7f37; }
+  .red { fill: #cf222e; } .s-red { stroke: #cf222e; }
+  .foam { stroke: #59636e; }
+  .t { font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 13px; }
+  .small { font-size: 11.5px; }
+  .b { font-weight: 600; }
+  .h { font-size: 15px; font-weight: 600; }
+  @media (prefers-color-scheme: dark) {
+    .bg { fill: #0d1117; }
+    .ink { fill: #e6edf3; } .s-ink { stroke: #e6edf3; }
+    .muted { fill: #9198a1; } .s-muted { stroke: #9198a1; }
+    .earth { fill: #2d2618; } .s-earth { stroke: #d29922; }
+    .water-top { stop-color: #1f6f68; } .water-deep { stop-color: #123a5c; }
+    .blue { fill: #4493f8; } .s-blue { stroke: #4493f8; }
+    .green { fill: #3fb950; } .s-green { stroke: #3fb950; }
+    .red { fill: #f85149; } .s-red { stroke: #f85149; }
+    .foam { stroke: #e6edf3; }
+  }
+</style>
+<defs>
+  <linearGradient id="depth" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="water-top"/><stop offset="1" class="water-deep"/></linearGradient>
+  <clipPath id="above"><path d="M20 262 Q120 270 190.0 266.0 Q260 262 320.0 249.0 Q380 236 430.0 218.0 Q480 200 520.0 184.0 Q560 168 584.0 159.0 Q608 150 644.0 136.0 Q680 122 710.0 115.0 L740 108 L740 0 L20 0 Z"/></clipPath>
+</defs>
+<rect class="bg" width="760" height="340" rx="8"/>
+<text x="20" y="28" class="t ink h">What a pixel of the water shows</text>
+<g clip-path="url(#above)"><polygon points="20,151.2 26,148.8 32,147.2 38,147.3 44,149.2 50,151.6 56,152.9 62,152.5 68,150.4 74,148.1 80,147.0 86,147.8 92,150.0 98,152.2 104,153.0 110,151.9 116,149.6 122,147.5 128,147.1 134,148.4 140,150.8 146,152.7 152,152.8 158,151.2 164,148.8 170,147.2 176,147.3 182,149.2 188,151.6 194,152.9 200,152.5 206,150.4 212,148.1 218,147.0 224,147.8 230,150.0 236,152.2 242,153.0 248,151.9 254,149.6 260,147.5 266,147.1 272,148.4 278,150.8 284,152.7 290,152.8 296,151.2 302,148.8 308,147.2 314,147.3 320,149.2 326,151.6 332,152.9 338,152.5 344,150.4 350,148.1 356,147.0 362,147.8 368,150.0 374,152.2 380,153.0 386,151.9 392,149.6 398,147.5 404,147.1 410,148.4 416,150.8 422,152.7 428,152.8 434,151.2 440,148.8 446,147.2 452,147.3 458,149.2 464,151.6 470,152.9 476,152.5 482,150.4 488,148.1 494,147.0 500,147.8 506,150.0 512,152.2 518,153.0 524,151.9 530,149.6 536,147.5 542,147.1 548,148.4 554,150.8 560,152.7 566,152.8 572,151.2 578,148.8 584,147.2 590,147.3 596,149.2 602,151.6 608,152.9 614,152.5 620,150.4 626,148.1 632,147.0 638,147.8 644,150.0 650,152.2 656,153.0 662,151.9 668,149.6 674,147.5 680,147.1 686,148.4 692,150.8 698,152.7 704,152.8 710,151.2 716,148.8 722,147.2 728,147.3 734,149.2 740,151.6 740,280 20,280" fill="url(#depth)" fill-opacity="0.55"/>
+<polyline points="20,151.2 26,148.8 32,147.2 38,147.3 44,149.2 50,151.6 56,152.9 62,152.5 68,150.4 74,148.1 80,147.0 86,147.8 92,150.0 98,152.2 104,153.0 110,151.9 116,149.6 122,147.5 128,147.1 134,148.4 140,150.8 146,152.7 152,152.8 158,151.2 164,148.8 170,147.2 176,147.3 182,149.2 188,151.6 194,152.9 200,152.5 206,150.4 212,148.1 218,147.0 224,147.8 230,150.0 236,152.2 242,153.0 248,151.9 254,149.6 260,147.5 266,147.1 272,148.4 278,150.8 284,152.7 290,152.8 296,151.2 302,148.8 308,147.2 314,147.3 320,149.2 326,151.6 332,152.9 338,152.5 344,150.4 350,148.1 356,147.0 362,147.8 368,150.0 374,152.2 380,153.0 386,151.9 392,149.6 398,147.5 404,147.1 410,148.4 416,150.8 422,152.7 428,152.8 434,151.2 440,148.8 446,147.2 452,147.3 458,149.2 464,151.6 470,152.9 476,152.5 482,150.4 488,148.1 494,147.0 500,147.8 506,150.0 512,152.2 518,153.0 524,151.9 530,149.6 536,147.5 542,147.1 548,148.4 554,150.8 560,152.7 566,152.8 572,151.2 578,148.8 584,147.2 590,147.3 596,149.2 602,151.6 608,152.9 614,152.5 620,150.4 626,148.1 632,147.0 638,147.8 644,150.0 650,152.2 656,153.0 662,151.9 668,149.6 674,147.5 680,147.1 686,148.4 692,150.8 698,152.7 704,152.8 710,151.2 716,148.8 722,147.2 728,147.3 734,149.2 740,151.6" class="s-blue" fill="none" stroke-width="2"/></g>
+<path class="earth" d="M20 262 Q120 270 190.0 266.0 Q260 262 320.0 249.0 Q380 236 430.0 218.0 Q480 200 520.0 184.0 Q560 168 584.0 159.0 Q608 150 644.0 136.0 Q680 122 710.0 115.0 L740 108 L740 290 L20 290 Z"/><path class="s-earth" d="M20 262 Q120 270 190.0 266.0 Q260 262 320.0 249.0 Q380 236 430.0 218.0 Q480 200 520.0 184.0 Q560 168 584.0 159.0 Q608 150 644.0 136.0 Q680 122 710.0 115.0 L740 108" fill="none" stroke-width="2"/>
+<g class="s-ink" fill="none" stroke-width="2"><path d="M52 76 q16 -14 32 0 q-16 14 -32 0 Z"/></g><circle class="ink" cx="68" cy="76" r="4"/>
+<text x="46" y="58" class="t ink b">the eye</text>
+<line class="s-ink" x1="88" y1="82" x2="250" y2="150" stroke-width="1.8"/>
+<line class="s-blue" x1="250" y1="150" x2="342" y2="244" stroke-width="2.4"/><line class="s-muted" x1="250" y1="150" x2="420" y2="221" stroke-width="1.2" stroke-dasharray="4 4"/>
+<circle class="blue" cx="342" cy="245" r="4"/>
+<text x="150" y="212" class="t blue b">bent, and tinted</text><text x="150" y="228" class="t blue small">by the way it goes</text>
+<line class="s-green" x1="250" y1="150" x2="655" y2="52" stroke-width="1.8" stroke-dasharray="7 4"/>
+<text x="300" y="78" class="t green b">mirrored, the more</text><text x="300" y="94" class="t green small">the flatter the glance</text>
+<path class="green" d="M676 26 L700 84 L652 84 Z"/><rect class="s-green" x="673" y="84" width="6" height="40" fill="none" stroke-width="2"/>
+<g class="foam" fill="none" stroke-width="2.2" stroke-linecap="round"><path d="M556 146 q5 -6 10 0 q5 -6 10 0 q5 -6 10 0 q5 -6 10 0"/><path d="M516 148 q5 -5 10 0 q5 -5 10 0"/></g>
+<line class="s-red" x1="606" y1="152" x2="606" y2="196" stroke-width="1.4"/><text x="606" y="212" class="t red b" text-anchor="middle">the shore</text><text x="606" y="228" class="t red small" text-anchor="middle">where groundHeight = level</text>
+<line class="s-muted" x1="440" y1="152" x2="440" y2="213" stroke-width="1.4" marker-end="none"/><path class="s-muted" d="M436 160 L440 152 L444 160 M436 205 L440 213 L444 205" fill="none" stroke-width="1.4"/>
+<text x="448" y="180" class="t muted small">the depth</text>
+<text x="20" y="314" class="t muted small">Everything opaque is drawn first and copied; the water reads the copy where the bent ray strikes the bed,</text>
+<text x="20" y="330" class="t muted small">and the mirror, the scene drawn once more from below, where the other ray goes.</text>
+</svg>
