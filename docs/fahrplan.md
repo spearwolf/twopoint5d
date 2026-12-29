@@ -111,6 +111,7 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
       die sein Schatten nicht erreicht (`#decide()` in `packages/twopoint5d/src/ground-shadows/GroundShadowMap.ts`): Eine
       gehende Figur kostete in `tall-grass` über tausend Draw Calls je Bild. Das Demo rechnet ihren Schatten jetzt im
       Shader; besser zeichnete die Karte nur, was der alte oder neue Schatten berührt.
+      Issue: [#80](https://github.com/spearwolf/twopoint5d/issues/80).
 - [x] `tall-grass`: Wer übernahm, während die Figur geduckt war, blieb geduckt, und Umschalt ließ sie nicht rennen,
       sondern schleichen. Behoben am 2026-12-29: Umschalt richtet sie auf, gehalten von `Controls.spec.ts`.
 - [x] Unter `RectangularVisibilityArea` wandert der Node des `Map2DTileRenderer` mit der Kartenmitte; was eine eigene
@@ -121,15 +122,16 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
       betrifft das ein Drittel der Zellen (33,2 % von 200 × 200), von 0 bis 199 auf beiden Achsen keine. Ein
       `Scatter` ist dort zum Teil punktsymmetrisch; gemessen (Dichte gegenüberliegender Punkte korreliert mit 0,35),
       im Bild nicht aufgefallen. Der Fix ändert jede bestehende Welt und gehört in ein Release, das es ansagt;
-      `foldHash()` daneben mischt Wert für Wert und hat das nicht.
+      `foldHash()` daneben mischt Wert für Wert und hat das nicht. Issue: [#81](https://github.com/spearwolf/twopoint5d/issues/81).
 - [x] `Water.ts` der Demo gibt beim `dispose()` eine unbenutzte Textur frei und nicht die Kopien, die
       `viewportTexture()` anlegt. Mit 3c erledigt: `Water.ts` ist weg.
 - [x] Die Schichtentabelle in `packages/twopoint5d/docs/architecture.md` §2 kennt `meshes/`, `fields/`, `scatter/` und
       `ground-shadows/` nicht; die neuen Module der offenen Welt gehören mit hinein, am besten in einem Zug am Ende.
       Erledigt am 2026-12-28, die Reihenfolge nach den Importen der Quellen.
 - [ ] Das Sichern von Target und Clear-State des Renderers steht in `GroundShadowMap` und `GroundTracks` je einmal.
-      Kommt ein dritter Baustein dazu, lohnt ein Helfer in `src/utils/`; die Prüfung der Aufrufe hat ihn schon
-      (`isTargetRenderer()`).
+      `SpritePicker`, `bakeImpostor` und `DirectorShapeCache` tun es ebenfalls, jeder in anderem Umfang: Ein Helfer in
+      `src/utils/` lohnt; die Prüfung der Aufrufe hat ihn schon (`isTargetRenderer()`).
+      Issue: [#82](https://github.com/spearwolf/twopoint5d/issues/82).
 - [x] Ein als Ganzes gedrehtes `ImpostorField` wirft in einer `GroundShadowMap` ohne `heightAt` seinen Schatten entlang
       einer mitgedrehten Sonne: `FieldMirror#lightBy()` (`packages/twopoint5d/src/ground-shadows/FieldMirror.ts`) gibt
       `shadowLight` in Weltkoordinaten weiter, `PlanarShadow` liest es im Raum des Felds. Mit `heightAt` stimmt es.
@@ -151,5 +153,6 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
       am 2026-12-28 in `ObjectSquares`, gehalten von `open-world-memory.test.js`. Alle anderen Bausteine waren dicht.
 - [ ] `FieldSquares` gibt ein Quadrat nur dann in einem Stück frei, wenn es seinen Chunk allein füllt; sonst Sprite für
       Sprite (zehn Quadrate zu 1500: 10,3 statt 2,2 ms). Changelog und Guide nennen die Bedingung.
+      Issue: [#83](https://github.com/spearwolf/twopoint5d/issues/83).
 - [ ] **M** Beim Release: `since: unreleased` im Katalog und »unreleased« in `CAPABILITIES.md` müssen die Version nennen, sonst
       hält ein Agent die Bausteine der offenen Welt für nicht vorhanden.

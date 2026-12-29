@@ -4822,8 +4822,11 @@ fields' `update()`.
   settled, and a disposed factory has left the budget. A work that joined counts by its own `settled`.
   Read it after `budget.update(delta)`.
 - **Freeing is not budgeted.** The map takes a square back in `map.update()`, and its objects are freed
-  in that call, each square in one piece: a row of ten squares of 1500 sprites takes 1.5 ms (Node on a
-  desktop), a quarter of what planting them took.
+  in that call. A square that fills its chunk alone goes in one piece: a row of ten squares of 1500
+  sprites takes 1.5 ms (Node on a desktop), a quarter of what planting them took. One that shares its
+  chunk — with sprites you planted into the field yourself, or with another `FieldSquares` over the
+  same field — is freed sprite by sprite, which takes several times as long. Give each `FieldSquares`
+  a field of its own, and put what you plant by hand into another one.
 
 A work of the page beside the fields, a flood of distances over a grid of streets, 200 cells a step:
 
