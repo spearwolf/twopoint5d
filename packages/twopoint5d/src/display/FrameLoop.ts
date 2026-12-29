@@ -18,6 +18,10 @@ const MEASURE_FPS_AFTER_NTH_FRAME = 30;
 const NO_LOOP_ERROR = Symbol('no loop error');
 const MEASURE_COLLECTION_SIZE = 10;
 
+// WebKit hands out rAF timestamps in whole milliseconds, so a frame may come up to 1 ms ahead of
+// its slot on the maxFps grid
+const EMIT_TOLERANCE_MS = 1.1;
+
 // `let`, because a WeakMap cannot be emptied — only replaced. See FrameLoop.resetRAF().
 let rafUniqueInstances: WeakMap<object, RAF> = new WeakMap();
 let rafUniqueInstance: RAF | null = null;
@@ -335,7 +339,10 @@ export class FrameLoop {
     assertFiniteAtLeast(maxFps, 'FrameLoop#setFps()', 'maxFps', 0);
     this.#maxFps = maxFps;
     this.#nextEmitAt = 0;
-    this.#emitTolerance = this.#maxFps > 0 ? (1000 / this.#maxFps) * 0.02 : 0;
+    const interval = this.#maxFps > 0 ? 1000 / this.#maxFps : 0;
+    // half the interval bounds the tolerance where maxFps is above 450; the mean rate is held by
+    // the grid, not by the tolerance
+    this.#emitTolerance = Math.min(Math.max(interval * 0.02, EMIT_TOLERANCE_MS), interval / 2);
   }
 
   /**

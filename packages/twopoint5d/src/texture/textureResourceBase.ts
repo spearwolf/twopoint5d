@@ -346,6 +346,10 @@ export interface TextureResource extends EventizedObject {}
  *   the `imageUrl`, the `imageCoords`, the `texture` — released —, the `atlas` and the
  *   `frameBasedAnimations`, as a cleared `imageUrl` does on an image or a tile set resource; an
  *   `atlasJson` written from outside has no url and stays.
+ * - An atlas resource whose new `atlasUrl` cannot be fetched, or answers no atlas json, takes back
+ *   what the json of another url built, as a cleared `atlasUrl` does, before the `error` event goes
+ *   out. A failure of the url the values came from leaves them standing, and so does an `atlasJson`
+ *   written from outside.
  * - A tile set resource takes its `tileSet`, `atlas` and `frameBasedAnimations` back while its
  *   `tileSetOptions` are cleared or refused by `TileSet`. The texture stays.
  * - An atlas resource takes its `atlas` and `frameBasedAnimations` back while its `atlasJson` is
@@ -353,6 +357,11 @@ export interface TextureResource extends EventizedObject {}
  * - A tile set resource takes its `frameBasedAnimations` back while its `frameBasedAnimationsData`
  *   is cleared, and an atlas resource while that data is cleared and its atlas adapter read no
  *   animations out of the json.
+ *
+ * A `dispose` listener of a texture released this way may write new values or dispose the resource. A
+ * failure these leave behind is neither recorded nor sent as an `error` event. A new `atlasUrl` does
+ * not leave the failure of an `atlasJson` written from outside behind: that json stays until the one of
+ * the url is there, so its `error` goes out.
  *
  * **Without a texture factory:**
  *
@@ -900,7 +909,8 @@ export abstract class TextureResource {
           return;
         }
 
-        let aborted = false;
+        // aborted by the cleanup of this run: by the next one, or by dispose()
+        const run = new AbortController();
 
         // one lease per run, given back by the cleanup of exactly this run: a source that is
         // swapped in between cannot make this run give back what it never took
@@ -913,15 +923,15 @@ export abstract class TextureResource {
         // catches a dispose listener that throws
         (lease?.image ?? loadStandalone(url)).then(
           (image) => {
-            if (aborted) return;
-            if (factory) this.#publishImageWithTexture(url, image, factory, classes);
-            else this.#publishImageWithoutTexture(url, image);
+            if (run.signal.aborted) return;
+            if (factory) this.#publishImageWithTexture(url, image, factory, classes, run.signal);
+            else this.#publishImageWithoutTexture(url, image, run.signal);
           },
           (error) => {
             // the second parameter of .then() sees exactly the rejection of the image load
             // this promise wraps — the one case an `{source: 'image', url}` describes
-            if (aborted) return;
-            this.#failImage(url, {source: 'image', url, error});
+            if (run.signal.aborted) return;
+            this.#failImage(url, {source: 'image', url, error}, run.signal);
           },
         );
 
@@ -929,7 +939,7 @@ export abstract class TextureResource {
           // a texture that reached the signal outlives this run and is released by the run
           // that replaces it, or by dispose() — freeing it here would leave the signal
           // pointing at a texture that is already gone
-          aborted = true;
+          run.abort();
           lease?.release();
         };
       },
@@ -946,6 +956,7 @@ export abstract class TextureResource {
     image: HTMLImageElement,
     factory: TextureFactory,
     classes: readonly TextureOptionClasses[] | undefined,
+    run: AbortSignal,
   ): void {
     // the coordinates first, so a throw there leaves no texture behind that nobody
     // releases. There is no failed url to name here, so the resource is reported
@@ -955,7 +966,7 @@ export abstract class TextureResource {
       coords = new TextureCoords(0, 0, image.width, image.height);
       texture = factory.create(image, ...(classes ?? []));
     } catch (error) {
-      this.#failImage(url, {source: 'texture', id: this.id, error});
+      this.#failImage(url, {source: 'texture', id: this.id, error}, run);
       return;
     }
     texture.name = this.id;
@@ -1003,12 +1014,12 @@ export abstract class TextureResource {
   // something that is no longer there and is taken back, in the same batch and released after it,
   // as #takeBackImage() does; one built from this very image stays — a factory that is cleared, or
   // texture classes that change without one, take nothing away
-  #publishImageWithoutTexture(url: string, image: HTMLImageElement): void {
+  #publishImageWithoutTexture(url: string, image: HTMLImageElement, run: AbortSignal): void {
     let coords: TextureCoords;
     try {
       coords = new TextureCoords(0, 0, image.width, image.height);
     } catch (error) {
-      this.#failImage(url, {source: 'texture', id: this.id, error});
+      this.#failImage(url, {source: 'texture', id: this.id, error}, run);
       return;
     }
     const stale = this.#ownTextureUrl === url ? undefined : this.#ownTexture;
@@ -1062,9 +1073,12 @@ export abstract class TextureResource {
   // the coordinates, the texture, released, and with the coordinates the tile set, its atlas and the
   // animations —, so nothing on the resource describes a file `imageUrl` no longer names. A failure of
   // the image they were built from, in a run for other texture classes or another factory, leaves them
-  // standing. Taken back before the event goes out: an error listener reads the resource as it stays
-  #failImage(url: string, failure: TextureResourceLoadFailure): void {
+  // standing. Taken back before the event goes out: an error listener reads the resource as it stays.
+  // The release calls the dispose listeners of the texture, and one that starts the next run or
+  // disposes the resource leaves this failure behind: it is neither recorded nor reported
+  #failImage(url: string, failure: TextureResourceLoadFailure, run: AbortSignal): void {
     if (url !== this.#imageUrlOfCoords.value) this.#takeBackImage();
+    if (run.aborted) return;
     this.#fail('image', failure);
   }
 

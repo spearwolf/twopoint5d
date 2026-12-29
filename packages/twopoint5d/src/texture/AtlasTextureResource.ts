@@ -2,7 +2,7 @@ import {batch, createEffect, createSignal, touch} from '@spearwolf/signalize';
 import {describeValue} from '../utils/describeValue.js';
 import {isObject} from '../utils/isObject.js';
 import {type AnimationPlayback, FrameBasedAnimations} from './FrameBasedAnimations.js';
-import {type AtlasJsonFetch, fetchAtlasJson} from './fetchAtlasJson.js';
+import {fetchAtlasJson} from './fetchAtlasJson.js';
 import {type AtlasAdapter, builtInAtlasAdapters, pickAtlasAdapter} from './atlasAdapters.js';
 import {atlasAdapterPicker, shapeContext} from './internals.js';
 import type {AtlasJsonResponse} from './isAtlasJsonResponse.js';
@@ -119,9 +119,9 @@ export class AtlasTextureResource extends TextureResource {
   readonly #fetchedAtlasJson = createSignal<FetchedAtlasJson | undefined>(undefined, {attach: this});
   readonly #overrideImageUrl = createSignal<string | undefined>(undefined, {attach: this});
 
-  // the atlas fetch under way, if there is one: the run of the fetch effect that started it
-  // sets it and lets go of it when the fetch is over; that run's cleanup and the `atlasJson`
-  // setter cut it short
+  // the atlas fetch of the current run of the fetch effect, under way or answered: that run sets
+  // it and its cleanup lets go of it; the cleanup and the `atlasJson` setter cut the run short,
+  // also while it takes the values of the url before back
   #atlasFetch?: AbortController;
 
   // whether activate() starts the fetch of `atlasUrl`: a url that changes makes it due, and an
@@ -144,6 +144,11 @@ export class AtlasTextureResource extends TextureResource {
    * `imageCoords`, the `texture` — released —, the `atlas` and the `frameBasedAnimations`, as a
    * cleared `imageUrl` does on an image or a tile set resource; an `atlasJson` written from outside
    * has no url and stays.
+   *
+   * A new url that cannot be fetched, or answers no atlas json, takes back the same, before the
+   * `error` event goes out; while its fetch runs, the old values stay. A failure of the url the
+   * values came from leaves them standing. Write `resource.atlasJson = resource.atlasJson` before a
+   * new url to keep them whatever becomes of it.
    *
    * Answers `undefined` once {@link TextureResource.dispose} has run; a write afterwards does nothing.
    */
@@ -302,22 +307,26 @@ export class AtlasTextureResource extends TextureResource {
     const atlasAdapterSignal = this.#atlasAdapter;
     const playbackSignal = this.#playback;
 
+    // The fetched json goes back together with `atlasJson` and `imageUrl`, and with it what is
+    // built from them: the image effect takes the coordinates and the texture back and releases the
+    // texture, the atlas effect the atlas and the animations
+    const takeBackFetched = () => {
+      batch(() => {
+        fetchedAtlasJsonSignal.set(undefined);
+        atlasJsonSignal.set(undefined);
+        context.imageUrl.set(undefined);
+      });
+    };
+
     createEffect(
       () => {
         context.clearFailure('atlasFetch');
         const atlasUrl = this.atlasUrl;
         if (!atlasUrl) {
           // A cleared url takes the json fetched from it back, and with it what is built from it, as
-          // a cleared `imageUrl` does: the image effect takes the coordinates and the texture back
-          // and releases the texture, the atlas effect the atlas and the animations. A json written
-          // from outside has no url and stays — its setter has let go of the fetched one
-          if (fetchedAtlasJsonSignal.value !== undefined) {
-            batch(() => {
-              fetchedAtlasJsonSignal.set(undefined);
-              atlasJsonSignal.set(undefined);
-              context.imageUrl.set(undefined);
-            });
-          }
+          // a cleared `imageUrl` does. A json written from outside has no url and stays — its setter
+          // has let go of the fetched one
+          if (fetchedAtlasJsonSignal.value !== undefined) takeBackFetched();
           return;
         }
         const ac = new AbortController();
@@ -329,18 +338,21 @@ export class AtlasTextureResource extends TextureResource {
           // the fetch alone: writing the json publishes whatever it brings — with its image already
           // there, the atlas within this very call — and a subscriber that throws there is no
           // failure of the fetch
-          let result: AtlasJsonFetch | undefined;
-          try {
-            result = await fetchAtlasJson(atlasUrl, ac.signal);
-          } finally {
-            if (this.#atlasFetch === ac) this.#atlasFetch = undefined;
-          }
+          const result = await fetchAtlasJson(atlasUrl, ac.signal);
           // cut short: by the cleanup of this run, by an `atlasJson` written meanwhile, or by dispose().
           // fetchAtlasJson() looks at the signal last before its own return, and this continuation runs
           // at least one microtask later: an `atlasJson` written in that window aborts the fetch after
           // its answer has arrived, so the signal is read again here
           if (!result || ac.signal.aborted) return;
           if ('failure' in result) {
+            // the json of another url goes back before the error goes out; a failure of the same url
+            // leaves what that url has delivered, and a json from outside has no url. While the fetch
+            // runs, the old values stay, as they do for an image
+            const fetched = fetchedAtlasJsonSignal.value;
+            if (fetched !== undefined && fetched.url !== atlasUrl) takeBackFetched();
+            // the release calls the dispose listeners of the texture, and one that writes another
+            // url or an `atlasJson`, or disposes the resource, leaves this failure behind
+            if (ac.signal.aborted) return;
             context.fail('atlasFetch', result.failure);
             return;
           }
@@ -361,8 +373,19 @@ export class AtlasTextureResource extends TextureResource {
       {attach: this},
     );
 
+    // The two effects below take values back within their own run, and the release calls the dispose
+    // listeners of the texture. A listener that writes an input of the effect runs it again right
+    // there, inside the run that released: no cleanup of that run exists yet, so each effect counts
+    // its runs and one that is no longer the last leaves its failure behind — the run that overtook
+    // it has reported its own. A listener that disposes the resource runs neither effect again, so
+    // each asks for that as well
+    let atlasImageRuns = 0;
+    let atlasJsonRuns = 0;
+
     createEffect(
       () => {
+        const run = ++atlasImageRuns;
+        const atlasFetch = this.#atlasFetch;
         context.clearFailure('atlasImage');
         const fetched = fetchedAtlasJsonSignal.value;
         if (!fetched) return;
@@ -379,6 +402,9 @@ export class AtlasTextureResource extends TextureResource {
             atlasJsonSignal.set(undefined);
             context.imageUrl.set(undefined);
           });
+          // a new `atlasUrl` starts its fetch without running this effect again: the json that failed
+          // is taken back already, and the resource is on its way to another
+          if (run !== atlasImageRuns || context.isDisposed() || this.#atlasFetch !== atlasFetch) return;
           context.fail('atlasImage', {
             source: 'atlas',
             url,
@@ -406,12 +432,17 @@ export class AtlasTextureResource extends TextureResource {
     // same json again
     createEffect(
       () => {
+        const run = ++atlasJsonRuns;
         context.clearFailure('atlasJson');
         const atlasJson = this.atlasJson;
         if (atlasJson) {
           // straight onto the signal: on this shape of resource `imageUrl` is what the
           // json says, and has no setter
           context.imageUrl.set(this.overrideImageUrl ?? imageNamedBy(atlasJson));
+          // a new `atlasUrl` alone leaves the failure standing: a json written from outside stays on
+          // the resource until the one of that url is there, which may never come. A fetched json
+          // has no failure here — it is published with a `meta` that names its image
+          if (run !== atlasJsonRuns || context.isDisposed()) return;
           const error = unreadableAtlasJsonError(this.id, atlasJson, this.overrideImageUrl);
           if (error) context.fail('atlasJson', {source: 'texture', id: this.id, error});
         }

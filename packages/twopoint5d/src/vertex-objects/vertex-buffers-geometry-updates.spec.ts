@@ -686,6 +686,45 @@ describe('vertex-buffers-geometry-updates', () => {
       expect(updateRangesOf(geometry, 'position')).toEqual([{start: 5 * 4 * 3, count: 4 * 3}]);
     });
 
+    const staticPairDesc = new VertexObjectDescriptor({
+      vertexCount: 4,
+
+      attributes: {
+        position: {components: ['x', 'y', 'z'], type: 'float32'},
+        tex: {components: ['s', 't'], type: 'float32'},
+      },
+    });
+
+    // the floats one object takes in the buffer of the two attributes
+    const floatsPerObject = 4 * 5;
+
+    test.each([
+      ['a write of usedCount', (geometry: VertexObjectGeometry<MyBaseVO>) => void (geometry.pool.usedCount = 2)],
+      [
+        'fromBuffersData()',
+        (geometry: VertexObjectGeometry<MyBaseVO>) =>
+          geometry.pool.fromBuffersData({...geometry.pool.toBuffersData(), usedCount: 2}),
+      ],
+    ])('raising usedCount after %s set it to 2 uploads the slots it takes in, static buffers included', (_name, setCount) => {
+      const geometry = new VertexObjectGeometry<MyBaseVO>(staticPairDesc, 8);
+      setCount(geometry);
+      geometry.update();
+      uploaded(geometry, 'position');
+
+      // written while the slots above the count are not in use
+      const data = Float32Array.from({length: 8 * floatsPerObject}, (_, i) => i);
+      geometry.pool.buffer.copyArray(data, 'static_float32');
+      geometry.update();
+      uploaded(geometry, 'position');
+      const version = bufferInSlot(geometry, 'position')!.version;
+
+      geometry.pool.usedCount = 8;
+      geometry.update();
+
+      expect(bufferInSlot(geometry, 'position')!.version).toBeGreaterThan(version);
+      expect(updateRangesOf(geometry, 'position')).toEqual([{start: 2 * floatsPerObject, count: 6 * floatsPerObject}]);
+    });
+
     test('freeing an object in the middle uploads the slot that took its place', () => {
       const [geometry, objects] = settledQuadGeometry(5);
 

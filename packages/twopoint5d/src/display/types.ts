@@ -212,6 +212,9 @@ export interface DisplayParameters extends DisplayRendererParameters {
    * By default, a `THREE.WebGPURenderer` is created for you.
    * But you can create your own renderer instance using this callback.
    *
+   * Answer a new renderer on every call: the constructor refuses one a display holds or has
+   * released.
+   *
    * @returns The return value here is expected to be a `THREE.WebGPURenderer` instance.
    */
   createRenderer?: (params: CreateRendererParameters) => WebGPURenderer;

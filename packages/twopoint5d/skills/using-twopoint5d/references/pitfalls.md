@@ -75,7 +75,8 @@ WebGL 2
 
 A browser grants a page only so many live GPU contexts, and a page with many live canvases loses
 some of them. Each `Display` holds one renderer and its context: build one per canvas you really
-draw, and `dispose()` a display whose canvas leaves the page. Under WebGL a canvas has one context
+draw, and `dispose()` a display whose canvas leaves the page. Each display takes a renderer of its
+own: the constructor refuses one a display holds or has released. Under WebGL a canvas has one context
 for good — the release leaves it lost but restorable, and only a new `Display` on that canvas brings
 it back; a `WebGPURenderer` or `getContext('webgl2')` of your own on it, without a display around it,
 gets the lost context

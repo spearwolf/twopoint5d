@@ -133,6 +133,9 @@ export class VOBufferPool {
    * further read or write through it throws an `Error` that names the accessor. The data in
    * the buffer stays where it is.
    *
+   * A higher value takes the slots it gains into use with the data that stands in the buffer, and
+   * marks them for upload in every buffer, static ones included.
+   *
    * A write falls through on a disposed pool, which has no slot left to count: the getter
    * goes on answering `0`.
    */
@@ -146,6 +149,10 @@ export class VOBufferPool {
     this.#usedCount = Math.max(0, Math.min(value, this.capacity));
     if (this.#usedCount < previous) {
       this.onUsedCountShrunk(previous, this.#usedCount);
+    } else if (this.#usedCount > previous) {
+      // what was written into these slots while they were out of use has been cut off at usedCount
+      // by pickUpDirtyRanges(), and the serial counts as seen all the same
+      this.#buffer.touch(previous, this.#usedCount - 1);
     }
   }
 

@@ -568,6 +568,11 @@ atlas and the animations —: no subscriber goes on with a picture `imageUrl` no
 [Errors](#errors) sets out. A failure of the same image again, in a run for other texture classes or
 another renderer, leaves its values standing.
 
+A new `atlasUrl` whose json cannot be fetched or read does the same, and takes back the image,
+the texture, the atlas and the animations built from the json of the url before it. To keep the old
+atlas until the new one is there, write `resource.atlasJson = resource.atlasJson` first: a json
+written from outside has no url and stays.
+
 An item cannot change its type: a catalog that turns an image item into an atlas item is refused
 whole with a `TypeError`, before anything is written. A resource whose item is missing from a later
 catalog stays, unless `evictMissing` releases it.

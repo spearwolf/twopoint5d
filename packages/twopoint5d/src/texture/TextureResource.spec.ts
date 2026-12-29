@@ -1871,6 +1871,328 @@ describe('TextureResource', () => {
       fetchMock.mockRestore();
     });
 
+    test.each([
+      ['a response of 404', () => new Response('gone', {status: 404}), 404],
+      ['a response that is no atlas json', () => new Response(JSON.stringify({hello: 'world'})), undefined],
+    ])(
+      'a new atlasUrl with %s takes back what the json of the url before it built, before the error goes out',
+      async (_name, answer, status) => {
+        const {resource, errors, fetchMock} = await loadedAtlasResource();
+        const texture = asStub(resource.texture)!;
+        fetchMock.mockImplementation(async () => answer());
+
+        const seenByListener: unknown[] = [];
+        on(resource, 'error', () => {
+          seenByListener.push(resource.atlasJson, resource.imageUrl, resource.texture, resource.atlas);
+        });
+
+        resource.atlasUrl = 'missing.json';
+        await flushMicrotasks();
+        await flushMicrotasks();
+
+        expect(resource.atlasJson).toBeUndefined();
+        expect(resource.imageUrl).toBeUndefined();
+        expect(resource.imageCoords).toBeUndefined();
+        expect(resource.texture).toBeUndefined();
+        expect(resource.atlas).toBeUndefined();
+        expect(resource.frameBasedAnimations).toBeUndefined();
+        expect(texture.disposed).toBe(true);
+        expect(errors).toHaveLength(1);
+        expect(errors[0]).toMatchObject({source: 'atlas', url: 'missing.json'});
+        expect((errors[0] as {status?: number}).status).toBe(status);
+        expect(seenByListener).toEqual([undefined, undefined, undefined, undefined]);
+
+        // and a url that loads builds atlas and texture again
+        fetchMock.mockImplementation(
+          async () => new Response(JSON.stringify({...atlasJson, meta: {...atlasJson.meta, image: 'third.png'}})),
+        );
+        resource.atlasUrl = 'third.json';
+        await flushMicrotasks();
+        await flushMicrotasks();
+
+        expect(resource.atlas).toBeDefined();
+        expect(asStub(resource.texture)!.tag).toBe('third.png');
+
+        resource.dispose();
+        fetchMock.mockRestore();
+      },
+    );
+
+    // runs `write` out of the dispose listener of the texture the failure of `gone.json` releases
+    const failWithListener = async (write: (resource: AtlasTextureResource) => void) => {
+      const loaded = await loadedAtlasResource();
+      const {resource, fetchMock} = loaded;
+      fetchMock.mockImplementation(async (url) =>
+        String(url) === 'gone.json'
+          ? new Response('gone', {status: 404})
+          : new Response(JSON.stringify({...atlasJson, meta: {...atlasJson.meta, image: 'next.png'}})),
+      );
+      const texture = asStub(resource.texture)!;
+      texture.dispose = () => {
+        texture.disposed = true;
+        write(resource);
+      };
+
+      resource.atlasUrl = 'gone.json';
+      await flushMicrotasks();
+      await flushMicrotasks();
+      await flushMicrotasks();
+
+      return loaded;
+    };
+
+    test.each([
+      [
+        'a new atlasUrl',
+        (resource: AtlasTextureResource) => {
+          resource.atlasUrl = 'next.json';
+        },
+      ],
+      [
+        'an atlasJson of its own',
+        (resource: AtlasTextureResource) => {
+          resource.atlasJson = {...atlasJson, meta: {...atlasJson.meta, image: 'next.png'}} as never;
+        },
+      ],
+    ])('a dispose listener that writes %s while the old values are taken back keeps the failure out', async (_name, write) => {
+      const {resource, errors, fetchMock} = await failWithListener(write);
+
+      expect(errors).toEqual([]);
+      expect(resource[loadFailureFor](['texture', 'atlas'])).toBeUndefined();
+      expect(asStub(resource.texture)!.tag).toBe('next.png');
+      expect(resource.atlas).toBeDefined();
+
+      resource.dispose();
+      fetchMock.mockRestore();
+    });
+
+    test('a dispose listener that disposes the resource while the old values are taken back keeps the failure out', async () => {
+      // dispose() takes the listeners off, so the one here goes on after it
+      const late = vi.fn();
+      const {resource, fetchMock} = await failWithListener((resource) => {
+        resource.dispose();
+        on(resource, 'error', late);
+      });
+
+      expect(resource.atlasUrl).toBeUndefined();
+      expect(late).not.toHaveBeenCalled();
+
+      fetchMock.mockRestore();
+    });
+
+    describe.each<{
+      step: string;
+      arrange?: (resource: AtlasTextureResource) => void;
+      act: (resource: AtlasTextureResource) => void;
+    }>([
+      {
+        step: 'a fetched json without an image',
+        act: (resource) => {
+          resource.atlasUrl = 'bare.json';
+        },
+      },
+      {
+        step: 'a cleared overrideImageUrl beside a fetched json without an image',
+        arrange: (resource) => {
+          resource.overrideImageUrl = 'hero.png';
+          resource.atlasUrl = 'bare.json';
+        },
+        act: (resource) => {
+          resource.overrideImageUrl = undefined;
+        },
+      },
+      {
+        step: 'an atlasJson without a meta',
+        act: (resource) => {
+          resource.atlasJson = {...atlasJson, meta: undefined} as never;
+        },
+      },
+    ])('a dispose listener of the texture released by $step', ({step, arrange, act}) => {
+      // runs `write` out of the dispose listener of the texture the step releases
+      const releaseWithListener = async (write: (resource: AtlasTextureResource) => void) => {
+        const loaded = await loadedAtlasResource();
+        const {resource, errors, fetchMock} = loaded;
+        fetchMock.mockImplementation(async (url) => {
+          const image = String(url) === 'bare.json' ? undefined : 'next.png';
+          return new Response(JSON.stringify({...atlasJson, meta: {...atlasJson.meta, image}}));
+        });
+        arrange?.(resource);
+        await flushMicrotasks();
+        await flushMicrotasks();
+        expect(errors).toEqual([]);
+
+        const texture = asStub(resource.texture)!;
+        const listener = vi.fn(() => {
+          texture.disposed = true;
+          write(resource);
+        });
+        texture.dispose = listener;
+
+        act(resource);
+        await flushMicrotasks();
+        await flushMicrotasks();
+        await flushMicrotasks();
+
+        expect(listener).toHaveBeenCalledOnce();
+        return loaded;
+      };
+
+      // a json written from outside stays until the json of a new url is there, and its failure with it;
+      // a fetched json goes back at once
+      const fromOutside = step === 'an atlasJson without a meta';
+
+      test.each([
+        {
+          input: 'a new atlasUrl',
+          write: (resource: AtlasTextureResource) => {
+            resource.atlasUrl = 'next.json';
+          },
+          failures: fromOutside ? 1 : 0,
+          outcome: fromOutside ? 'has the failure go out once, its record gone with the new json' : 'keeps the failure out',
+        },
+        {
+          input: 'an atlasJson of its own',
+          write: (resource: AtlasTextureResource) => {
+            resource.atlasJson = {...atlasJson, meta: {...atlasJson.meta, image: 'next.png'}} as never;
+          },
+          failures: 0,
+          outcome: 'keeps the failure out',
+        },
+      ])('that writes $input $outcome', async ({write, failures}) => {
+        const {resource, errors, fetchMock} = await releaseWithListener(write);
+
+        expect(errors).toHaveLength(failures);
+        if (failures > 0) expect(errors[0]).toMatchObject({source: 'texture', id: 'sprites', error: expect.any(TypeError)});
+        expect(resource[loadFailureFor](['texture', 'atlas'])).toBeUndefined();
+        expect(resource.atlasJson!.meta.image).toBe('next.png');
+        expect(resource.imageUrl).toBe('next.png');
+        expect(asStub(resource.texture)!.tag).toBe('next.png');
+        expect(resource.atlas).toBeDefined();
+
+        resource.dispose();
+        fetchMock.mockRestore();
+      });
+
+      // an override names the image of a json without one, and gives a json without a meta none
+      const readable = !fromOutside;
+
+      test(`that writes an overrideImageUrl ${readable ? 'keeps the failure out' : 'has the failure go out once'}`, async () => {
+        const {resource, errors, fetchMock} = await releaseWithListener((resource) => {
+          resource.overrideImageUrl = 'next.png';
+        });
+
+        expect(errors).toHaveLength(readable ? 0 : 1);
+        expect(resource[loadFailureFor](['atlas']) === undefined).toBe(readable);
+        expect(resource.imageUrl).toBe('next.png');
+        expect(asStub(resource.texture)!.tag).toBe('next.png');
+        expect(resource.atlas !== undefined).toBe(readable);
+
+        resource.dispose();
+        fetchMock.mockRestore();
+      });
+
+      test('that disposes the resource keeps the failure out', async () => {
+        // dispose() takes the listeners off, so the one here goes on after it
+        const late = vi.fn();
+        const {resource, fetchMock} = await releaseWithListener((resource) => {
+          resource.dispose();
+          on(resource, 'error', late);
+        });
+
+        expect(resource.atlasUrl).toBeUndefined();
+        expect(late).not.toHaveBeenCalled();
+
+        fetchMock.mockRestore();
+      });
+    });
+
+    test('a dispose listener that clears the atlasUrl leaves the failure of an atlasJson written from outside standing', async () => {
+      const {resource, errors, fetchMock} = await loadedAtlasResource();
+      resource.overrideImageUrl = 'hero.png';
+      resource.atlasJson = {...atlasJson, meta: {...atlasJson.meta, image: 42}} as never;
+      await flushMicrotasks();
+      expect(errors).toEqual([]);
+
+      // a fetch that is still under way as the override goes
+      fetchMock.mockImplementation(() => new Promise(() => {}));
+      resource.atlasUrl = 'slow.json';
+      asStub(resource.texture)!.dispose = () => {
+        resource.atlasUrl = undefined;
+      };
+      resource.overrideImageUrl = undefined;
+
+      expect(resource.atlasUrl).toBeUndefined();
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toMatchObject({source: 'texture', id: 'sprites'});
+      expect(resource[loadFailureFor](['atlas'])).toBeDefined();
+
+      resource.dispose();
+      fetchMock.mockRestore();
+    });
+
+    test('a dispose listener that writes an atlasUrl that fails leaves the failure of an atlasJson written from outside standing', async () => {
+      const {resource, errors, fetchMock} = await loadedAtlasResource();
+      fetchMock.mockImplementation(async () => new Response('gone', {status: 404}));
+      asStub(resource.texture)!.dispose = () => {
+        resource.atlasUrl = 'gone.json';
+      };
+
+      resource.atlasJson = {...atlasJson, meta: undefined} as never;
+      await flushMicrotasks();
+      await flushMicrotasks();
+
+      expect(errors).toHaveLength(2);
+      expect(errors[0]).toMatchObject({source: 'texture', id: 'sprites', error: expect.any(TypeError)});
+      expect(errors[1]).toMatchObject({source: 'atlas', url: 'gone.json', status: 404});
+
+      // the cleared url takes the failure of its fetch along, and that of the json stays
+      resource.atlasUrl = undefined;
+      expect(resource.atlasJson).toBeDefined();
+      expect(resource[loadFailureFor](['atlas'])).toMatchObject({source: 'texture', id: 'sprites'});
+
+      resource.dispose();
+      fetchMock.mockRestore();
+    });
+
+    test('a fetch that fails for the url the values came from leaves them standing', async () => {
+      const {resource, errors, fetchMock} = await loadedAtlasResource();
+      const {atlas, texture} = resource;
+      fetchMock.mockImplementation(async () => new Response('gone', {status: 404}));
+
+      resource.atlasUrl = 'other.json';
+      resource.atlasUrl = 'atlas.json';
+      await flushMicrotasks();
+      await flushMicrotasks();
+
+      expect(errors).toHaveLength(1);
+      expect(resource.atlas).toBe(atlas);
+      expect(resource.texture).toBe(texture);
+      expect(resource.atlasJson).toBeDefined();
+
+      resource.dispose();
+      fetchMock.mockRestore();
+    });
+
+    test('a new atlasUrl that fails leaves an atlasJson written from outside standing', async () => {
+      const {resource, errors, fetchMock} = await loadedAtlasResource();
+      const {atlas, texture, frameBasedAnimations} = resource;
+      fetchMock.mockImplementation(async () => new Response('gone', {status: 404}));
+
+      resource.atlasJson = resource.atlasJson!;
+      resource.atlasUrl = 'missing.json';
+      await flushMicrotasks();
+      await flushMicrotasks();
+
+      expect(errors).toHaveLength(1);
+      expect(resource.atlas).toBe(atlas);
+      expect(resource.texture).toBe(texture);
+      expect(resource.frameBasedAnimations).toBe(frameBasedAnimations);
+      expect(resource.imageUrl).toBeDefined();
+
+      resource.dispose();
+      fetchMock.mockRestore();
+    });
+
     test('clearing the atlasJson takes the atlas and its animations back and keeps the texture', async () => {
       const {resource, errors, fetchMock} = await loadedAtlasResource();
       const texture = resource.texture;
@@ -3304,6 +3626,88 @@ describe('TextureResource', () => {
 
       resource.dispose();
     });
+
+    // the three runs that end in a failure of the image step, each of them for `gone.png`: the load
+    // rejects, the factory throws, and the coordinates of an image cannot be read without a factory
+    const failingRuns = [
+      ['a load that rejects', 'image'],
+      ['a factory that throws', 'create'],
+      ['an image without a size, and no factory', 'coords'],
+    ] as const;
+
+    const failWithListener = async (run: (typeof failingRuns)[number][1], write: (resource: ImageTextureResource) => void) => {
+      vi.spyOn(ImageLoader.prototype, 'loadAsync').mockImplementation(async (url: string) => {
+        if (url === 'gone.png' && run === 'image') throw new Error(`no such file: ${url}`);
+        if (url === 'gone.png' && run === 'coords') {
+          return {
+            get width(): number {
+              throw new Error('no size');
+            },
+          } as unknown as HTMLImageElement;
+        }
+        return {width: 16, height: 16, tag: url} as unknown as HTMLImageElement;
+      });
+      const {factory} = makeTextureFactory();
+      const throwing = {
+        create(image: StubImage) {
+          if (image.tag === 'gone.png') throw new Error('no texture');
+          return (factory as {create(image: StubImage): StubTexture}).create(image);
+        },
+      } as never;
+
+      const resource = TextureResource.fromImage('hero', 'hero.png');
+      const errors = collectErrors(resource);
+      resource.textureFactory = run === 'create' ? throwing : factory;
+      resource.activate();
+      await flushMicrotasks();
+      // the texture of the first image stays while no factory is there
+      if (run === 'coords') resource.textureFactory = undefined;
+      await flushMicrotasks();
+
+      const texture = asStub(resource.texture)!;
+      texture.dispose = () => {
+        texture.disposed = true;
+        write(resource);
+      };
+
+      resource.imageUrl = 'gone.png';
+      await flushMicrotasks();
+      await flushMicrotasks();
+
+      return {resource, errors, factory};
+    };
+
+    test.each(failingRuns)(
+      'a dispose listener that writes a new imageUrl while the values are taken back keeps the failure of %s out',
+      async (_name, run) => {
+        const {resource, errors, factory} = await failWithListener(run, (resource) => {
+          resource.imageUrl = 'next.png';
+        });
+        resource.textureFactory = factory;
+        await flushMicrotasks();
+
+        expect(errors).toEqual([]);
+        expect(resource[loadFailureFor](['texture', 'imageCoords'])).toBeUndefined();
+        expect(asStub(resource.texture)!.tag).toBe('next.png');
+
+        resource.dispose();
+      },
+    );
+
+    test.each(failingRuns)(
+      'a dispose listener that disposes the resource while the values are taken back keeps the failure of %s out',
+      async (_name, run) => {
+        // dispose() takes the listeners off, so the one here goes on after it
+        const late = vi.fn();
+        const {resource} = await failWithListener(run, (resource) => {
+          resource.dispose();
+          on(resource, 'error', late);
+        });
+
+        expect(resource.imageUrl).toBeUndefined();
+        expect(late).not.toHaveBeenCalled();
+      },
+    );
 
     test('an error listener of the failure reads the resource without the values of the image before', async () => {
       loadOrFail();

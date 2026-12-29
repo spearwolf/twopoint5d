@@ -181,10 +181,12 @@ first call copies nothing and switches the atlas over: from then on `add()`, `re
 every noted cell, its extruded edges included, into a staging canvas, marks the staging texture and
 hands both to `renderer.copyTextureToTexture()`, which uploads the staging texture and copies the
 cell to its place. The staging canvas and its `CanvasTexture` carry the settings of the table above
-— the same GPU format, so the copy is texel for texel —; the canvas grows to the largest cell that
-changed and keeps its size. Where the copies would cover half the atlas or more (cells × staging
-area ≥ half of `width × height`), `upload()` marks the whole texture instead: one transfer is
-cheaper than a submit per cell. `clear()` marks the whole texture either way, and an `upload()` that
+— the same GPU format, so the copy is texel for texel —. Three uploads the whole staging canvas for
+every cell, so the canvas is sized by the call: it grows to the largest cell that changed, stays
+while it is at most four times the area the call needs and its copies would not cover half the atlas,
+and is built at the size needed otherwise. Where the copies would cover half the atlas or more even
+at that size (cells × area needed ≥ half of `width × height`), `upload()` marks the whole texture
+instead: one transfer is cheaper than a submit per cell. `clear()` marks the whole texture either way, and an `upload()` that
 throws — while it builds the staging canvas or in a copy — marks it as well, so no change is lost,
 before the error goes on to the caller.
 
@@ -231,7 +233,8 @@ frame is untrimmed (no `spriteSourceSize`), so `setFrame()` covers the whole qua
 
 - **A draw callback** needs the `size`. The callback runs with the context saved, clipped to the
   frame, translated to its top left, and with the cell cleared; it gets the width and height of the
-  frame. The context is restored afterwards, whatever the callback left in it.
+  frame. The context is restored afterwards, whatever the callback left in it: a `save()` it leaves
+  open is taken back, and a `restore()` without a `save()` of its own does nothing.
 - **An image** — `ImageBitmap`, `HTMLImageElement`, `HTMLCanvasElement`, `OffscreenCanvas` — is
   drawn at its own size (`naturalWidth`/`naturalHeight` of an image element, `width`/`height` of the
   rest), or scaled to `size` when one is given; scaling follows `context.imageSmoothingEnabled`.

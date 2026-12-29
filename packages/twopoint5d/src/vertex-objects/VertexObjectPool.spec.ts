@@ -683,6 +683,22 @@ describe('VertexObjectPool', () => {
       expect(pool.availableCount).toBe(pool.capacity);
     });
 
+    test('createVO() marks each buffer once, a count that stays or goes down marks nothing', () => {
+      const pool = new VertexObjectPool<MyVertexObject>(descriptor, 10);
+      pool.createVO();
+      const records = [...pool.buffer.buffers.values()];
+      const serials = () => records.map((record) => record.serial);
+
+      const before = serials();
+      pool.createVO();
+      expect(serials()).toEqual(before.map((serial) => serial + 1));
+
+      const after = serials();
+      pool.usedCount = 2;
+      pool.usedCount = 1;
+      expect(serials()).toEqual(after);
+    });
+
     test('fromBuffersData() writes through the clamp', () => {
       const pool = new VOBufferPool(descriptor, 4);
       const buffersData = pool.toBuffersData();

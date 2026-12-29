@@ -1,7 +1,7 @@
 import {expect} from 'chai';
 import {Display} from '@spearwolf/twopoint5d';
 import {PerspectiveCamera, Scene, WebGPURenderer} from 'three/webgpu';
-import {disposeDisplay, whenPageAnimates, whenReleased} from './helpers/fixtures.js';
+import {disposeDisplay, makeContainer, whenPageAnimates, whenReleased} from './helpers/fixtures.js';
 
 describe('Display — the constructor that adopts a renderer', function () {
   /** @type {Display | undefined} */
@@ -86,5 +86,44 @@ describe('Display — the constructor that adopts a renderer', function () {
     await released;
 
     expect(await whenPageAnimates(), 'the animation frames of the page after the release').to.equal('frames');
+  });
+
+  it('refuses a renderer another display holds, and that display goes on drawing', async () => {
+    display = new Display(renderer);
+    await display.start();
+
+    expect(() => new Display(renderer)).to.throw('belongs to another display');
+
+    expect(display.isRunning, 'isRunning').to.be.true;
+    await display.nextFrame();
+  });
+
+  it('refuses a renderer a display has released, right after dispose() and after the release', async () => {
+    display = new Display(renderer);
+    await display.start();
+
+    const released = whenReleased(renderer);
+    display.dispose();
+
+    expect(() => new Display(renderer), 'right after dispose()').to.throw('has been released');
+
+    await released;
+
+    expect(() => new Display(renderer), 'after the release').to.throw('has been released');
+  });
+
+  it('refuses a renderer createRenderer answers a second time, and takes its container back out of the host', async () => {
+    const host = makeContainer();
+    const createRenderer = () => renderer;
+    display = new Display(host, {createRenderer});
+    await display.start();
+
+    const released = whenReleased(renderer);
+    display.dispose();
+    await released;
+
+    expect(() => new Display(host, {createRenderer})).to.throw('createRenderer answered has been released');
+    expect(host.children.length, 'children of the host').to.equal(0);
+    host.remove();
   });
 });

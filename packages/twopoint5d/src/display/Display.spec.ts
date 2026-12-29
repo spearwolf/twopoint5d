@@ -2420,6 +2420,64 @@ describe('Display', () => {
 
       expect(renderer.dispose).toHaveBeenCalledTimes(1);
     });
+
+    it('refuses a renderer another display holds, and that display goes on', async () => {
+      const made = makeRenderer();
+      const {display} = makeDisplayOn(made);
+      await display.start();
+
+      expect(() => new Display(made.renderer as unknown as WebGPURenderer)).toThrow(
+        new Error(
+          'new Display(): the renderer handed in belongs to another display, which releases it in its dispose() — ' +
+            'build one for each display: new WebGPURenderer({canvas})',
+        ),
+      );
+      expect(display.isRunning).toBe(true);
+      expect(made.renderer.init).toHaveBeenCalledTimes(1);
+    });
+
+    it('refuses a renderer a display has released', async () => {
+      const made = makeRenderer();
+      const {display} = makeDisplayOn(made);
+      display.dispose();
+
+      const released = new Error(
+        'new Display(): the renderer handed in has been released by the dispose() of its display — ' +
+          'build a new one: new WebGPURenderer({canvas})',
+      );
+      expect(() => new Display(made.renderer as unknown as WebGPURenderer)).toThrow(released);
+
+      await settle();
+
+      expect(() => new Display(made.renderer as unknown as WebGPURenderer)).toThrow(released);
+      expect(made.renderer.dispose).toHaveBeenCalledTimes(1);
+    });
+
+    it('a constructor that fails after taking the renderer over leaves it released', () => {
+      const made = makeRenderer();
+      const failure = new Error('the resizeTo callback fails on purpose');
+
+      expect(
+        () =>
+          new Display(made.renderer as unknown as WebGPURenderer, {
+            resizeTo: () => {
+              throw failure;
+            },
+          }),
+      ).toThrow(failure);
+
+      expect(() => new Display(made.renderer as unknown as WebGPURenderer)).toThrow(
+        'has been released by the dispose() of its display',
+      );
+    });
+
+    it('a constructor that refuses its options has not taken the renderer', () => {
+      const made = makeRenderer();
+
+      expect(() => new Display(made.renderer as unknown as WebGPURenderer, {maxFps: -1})).toThrow(RangeError);
+
+      expect(() => makeDisplayOn(made)).not.toThrow();
+    });
   });
 
   describe('adaptiveResolution', () => {

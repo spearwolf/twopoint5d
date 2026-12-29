@@ -36,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - perf: `FieldSquares` frees the objects of a square in one piece, in `destroyTile()`, a replant and `dispose()`: a row of ten squares of 1500 sprites given back takes 1.5 ms instead of 14. That holds for a square that fills its chunk alone: one that shares it with sprites of the page, or with another `FieldSquares` over the same field, is freed sprite by sprite as before. `onFree` is called with every object of the square first, and then all of them are freed; it had been called before each was freed, one by one
 - perf: `GroundShadowMap#update()` allocates nothing in a still frame, wherever the camera stands: it had boxed 96 bytes a call for a camera at fractional places
 - perf: an eased move of a `CameraRig`, a `StageTransition` and `rampAt()` allocate nothing per frame on V8 14.6 (Node 26) either: it had kept the progress of every easing as a heap number, 16 to 96 bytes a call, since an easing may be a function of the caller
+- perf: `DynamicAtlas#upload()` sizes its staging canvas by the cells the call copies, so a small change goes up as a small upload also after a large frame; a canvas of up to four times the area a call needs is kept
 
 ### Fixed
 
@@ -55,6 +56,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `pixelate()` fills the blocks at the edge that reach past the picture by more than half: they take the last pixel of the picture
 - the passes of a composing `StageRenderer` — a `RootRenderPipeline` or a `buildOutputNode` — clear to transparent black, whatever the clear color of the `WebGPURenderer` is, also with `alpha: false`: it tints none of the stages, and a `Stage2D` with a `postProcess` stays transparent where it draws nothing (see "Composed: one pass per stage, `buildOutputNode`" in `docs/stages.md`) (**BREAKING**). See the Migration Guide
 - a `StageDirector` lets go of a shape, one `precompile()` compiled included, once a `StageMask` its effect names is disposed, so a `matte()` per level leaves neither a pipeline nor the scene of its mask behind. The shape drawn last goes with the next draw, one that still compiles once it is through, and what an effect throws from `dispose()` comes out of `dispose()` of the mask (see "No hitch: `precompile()` with masks" in `docs/stages.md`)
+- a `FrameLoop` with a `maxFps` at the rate of the screen emits every frame where the rAF timestamps come in whole milliseconds, as in WebKit
+- `FixedFrameLoop#reset()`, a write of `fps` and `dispose()` from a listener of `OnTick` keep `alpha`, `tickTime` and `tickNo` right: after `reset()` or `dispose()` the running tick does not count, `reset()` sends `OnRender` with all three at 0 and `dispose()` sends nothing more, and a new `fps` applies from the next tick on
+- `new Display()` refuses a `WebGPURenderer` that another display holds or a display has released, one answered by `createRenderer` included (**BREAKING**). See the Migration Guide
+- a new `AtlasTextureResource#atlasUrl` whose json cannot be fetched or read takes back the `atlasJson`, `imageUrl`, `imageCoords`, `texture`, `atlas` and `frameBasedAnimations` of the url before it, before the `error` event goes out; a failure of the url the values came from leaves them, and so does an `atlasJson` written from outside (see "Reloading and swapping" in `docs/textures.md`) (**BREAKING**). See the Migration Guide
+- a `dispose` listener of the texture that a failed image, a failed `atlasUrl`, an atlas json without an image or an unreadable `atlasJson` releases may write another `imageUrl`, `atlasUrl`, `atlasJson` or `overrideImageUrl`, or dispose the `TextureResource`: the failure it leaves behind is neither recorded nor sent as an `error` event. A new `atlasUrl` does not leave the failure of an `atlasJson` written from outside behind: that json stays until the one of the url is there, and its `error` goes out
+- `DynamicAtlas#add()` and `redraw()` take back a `save()` a draw callback leaves open, and ignore a `restore()` without a `save()` of its own, so no later frame is clipped to the cell of that one
+- raising `VOBufferPool#usedCount` marks the slots it takes into use for upload in every buffer, static ones included, so what was written into them through the buffer reaches the GPU
 
 ### Migration Guide
 
@@ -113,6 +121,39 @@ root.pipeline = new RootRenderPipeline(display.renderer!);
 ```
 
 A `StageDirector` composes its layers over a color of its own instead: `director.setClearColor(new Color('#203040'))`.
+
+#### A `WebGPURenderer` for each `Display`
+
+**Before**
+
+```ts
+const next = new Display(renderer); // the renderer of an earlier display
+```
+
+**After**
+
+```ts
+const next = new Display(new WebGPURenderer({canvas: renderer.domElement}));
+```
+
+A renderer belongs to one display for good; the canvas carries the next one.
+
+#### A new `atlasUrl` that fails
+
+**Before**
+
+```ts
+resource.atlasUrl = next; // the atlas of before stayed when it failed
+```
+
+**After**
+
+```ts
+resource.atlasJson = resource.atlasJson;
+resource.atlasUrl = next;
+```
+
+A json written from outside has no url and stays until the new one is there.
 
 ## [0.29.0] - 2026-12-25
 

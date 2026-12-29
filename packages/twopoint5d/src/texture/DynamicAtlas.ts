@@ -107,6 +107,9 @@ const WHERE = 'DynamicAtlas';
 // transfer, and no submit for each cell
 const WHOLE_UPLOAD_SHARE = 0.5;
 
+// how many times the area a call needs a staging canvas may have and still serve it
+const STAGING_SLACK = 4;
+
 function assertFilter(filter: unknown): asserts filter is DynamicAtlasFilter {
   if (filter !== 'linear' && filter !== 'nearest') {
     throw new TypeError(`${WHERE}: the filter ${describeValue(filter)} is neither 'linear' nor 'nearest'`);
@@ -130,6 +133,15 @@ const buildCanvas = (width: number, height: number): HTMLCanvasElement | Offscre
     `${WHERE}: there is no OffscreenCanvas and no document to build a canvas — hand one in: new DynamicAtlas({canvas})`,
   );
 };
+
+// the context gets back the own property it had, and without one its method from the prototype
+function giveBackMethod(context: DynamicAtlasContext, name: 'save' | 'restore', own: PropertyDescriptor | undefined): void {
+  if (own !== undefined) {
+    Object.defineProperty(context, name, own);
+  } else {
+    Reflect.deleteProperty(context, name);
+  }
+}
 
 // a cell taken on a shelf: its top left corner, its extruded edges included, and the way to give it back
 interface Cell {
@@ -423,7 +435,8 @@ export class DynamicAtlas {
    * `{frame: {x, y, w, h}}`.
    *
    * A draw callback needs the `size`; it runs clipped to the frame and moved to its top left, the cell
-   * cleared, and the context is restored afterwards. An image is drawn at its own size — the natural
+   * cleared, and the context is restored afterwards: a `save()` the callback leaves open is taken back,
+   * and a `restore()` without a `save()` of its own does nothing. An image is drawn at its own size — the natural
    * size of an image element — or scaled to `size`; an image element that has loaded without a natural
    * size, an SVG without `width` and `height`, needs the `size`. A size is rounded up to whole texels.
    *
@@ -583,12 +596,22 @@ export class DynamicAtlas {
       needW = Math.max(needW, rect.w + 2 * e);
       needH = Math.max(needH, rect.h + 2 * e);
     }
-    const stageW = Math.max(needW, this.#staging?.canvas.width ?? 0);
-    const stageH = Math.max(needH, this.#staging?.canvas.height ?? 0);
-    if (dirty.size * stageW * stageH >= WHOLE_UPLOAD_SHARE * this.width * this.height) {
+    const wholeUpload = WHOLE_UPLOAD_SHARE * this.width * this.height;
+    if (dirty.size * needW * needH >= wholeUpload) {
       this.#markTextures();
       dirty.clear();
       return;
+    }
+
+    // three uploads the whole staging canvas for every cell, so its area is what counts. A canvas up
+    // to STAGING_SLACK times the area needed stays, so that changing sizes do not build a new one at
+    // each call — unless its copies would cover what the whole upload costs
+    let stageW = Math.max(needW, this.#staging?.canvas.width ?? 0);
+    let stageH = Math.max(needH, this.#staging?.canvas.height ?? 0);
+    const stageArea = stageW * stageH;
+    if (stageArea > STAGING_SLACK * needW * needH || dirty.size * stageArea >= wholeUpload) {
+      stageW = needW;
+      stageH = needH;
     }
 
     try {
@@ -798,12 +821,12 @@ export class DynamicAtlas {
     }
   }
 
-  // The staging canvas and texture, built anew where the ones there are smaller than `width` × `height`.
+  // The staging canvas and texture, built anew where the ones there are not `width` × `height`.
   // They carry the settings of the atlas texture, so both get the same GPU format and the copy stays texel
   // for texel
   #ensureStaging(width: number, height: number): Staging {
     const staging = this.#staging;
-    if (staging !== undefined && staging.canvas.width >= width && staging.canvas.height >= height) return staging;
+    if (staging !== undefined && staging.canvas.width === width && staging.canvas.height === height) return staging;
     this.#dropStaging();
     const canvas = buildCanvas(width, height);
     // the union of both canvas types has no getContext() that TypeScript can call with '2d'
@@ -847,12 +870,42 @@ export class DynamicAtlas {
       context.clip();
       context.translate(x, y);
       if (typeof source === 'function') {
-        source(context, w, h);
+        this.#runDraw(source, w, h);
       } else {
         context.drawImage(source, 0, 0, w, h);
       }
     });
     this.#extrudeEdges(rect);
+  }
+
+  // Runs a draw callback with save() and restore() counted. The clip to the cell lies below the
+  // save() calls of the callback: were one of them left open, the restore() of #inCanvasPixels()
+  // would give back the state of the callback alone, and everything drawn later would land in this
+  // one cell. A restore() without a save() of the callback would take the clip and the translation
+  // of the cell from under it
+  #runDraw(draw: DynamicAtlasDraw, width: number, height: number): void {
+    const context = this.#context;
+    const {save, restore} = context;
+    // own descriptors are there where a callback adds a frame itself
+    const ownSave = Object.getOwnPropertyDescriptor(context, 'save');
+    const ownRestore = Object.getOwnPropertyDescriptor(context, 'restore');
+    let open = 0;
+    context.save = () => {
+      save.call(context);
+      open++;
+    };
+    context.restore = () => {
+      if (open === 0) return;
+      open--;
+      restore.call(context);
+    };
+    try {
+      draw(context, width, height);
+    } finally {
+      giveBackMethod(context, 'save', ownSave);
+      giveBackMethod(context, 'restore', ownRestore);
+      for (; open > 0; open--) restore.call(context);
+    }
   }
 
   // the outermost rows and columns copied outwards, the canvas drawn onto itself: left and right first,

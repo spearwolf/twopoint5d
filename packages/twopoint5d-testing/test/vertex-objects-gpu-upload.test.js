@@ -223,6 +223,43 @@ describe('vertex-objects — gpu upload', function () {
     expect(onTheGpu.slice(5 * 12, 6 * 12), 'an object that nobody touched').to.deep.equal(quadAt(5));
   });
 
+  it('a quad written beyond usedCount is on the gpu once usedCount is raised over it', async function () {
+    /** @type {VertexObjectGeometry<QuadVO>} */
+    const geometry = new VertexObjectGeometry(staticQuadDescription, 64);
+    const mesh = new VertexObjects(geometry, new MeshBasicMaterial());
+    scene.add(mesh);
+
+    for (let i = 0; i < 4; i++) {
+      spawnVO(geometry.pool).setPosition(quadAt(i));
+    }
+
+    // as above: the first pass uploads the whole buffer, the spawn after it brings the pool into
+    // its steady state
+    mesh.update();
+    renderer.render(scene, camera);
+    await display.nextFrame();
+    spawnVO(geometry.pool).setPosition(quadAt(100));
+    mesh.update();
+    renderer.render(scene, camera);
+    await display.nextFrame();
+
+    const position = geometry.getAttribute('position');
+
+    geometry.pool.buffer.copyArray(new Float32Array(quadAt(300)), 'static_float32', 9);
+    mesh.update();
+    renderer.render(scene, camera);
+    await display.nextFrame();
+
+    geometry.pool.usedCount = 10;
+    mesh.update();
+    renderer.render(scene, camera);
+    await display.nextFrame();
+
+    const onTheGpu = await readBack(renderer, position);
+
+    expect(onTheGpu.slice(9 * 12, 10 * 12), 'the quad written beyond usedCount').to.deep.equal(quadAt(300));
+  });
+
   it('freeing an object in the middle and spawning one uploads both slots and nothing between them', async function () {
     /** @type {VertexObjectGeometry<QuadVO>} */
     const geometry = new VertexObjectGeometry(staticQuadDescription, 64);

@@ -278,6 +278,84 @@ describe('FixedFrameLoop', () => {
     expect(sim.alpha).toBe(0);
   });
 
+  describe('a listener of OnTick that changes the loop', () => {
+    // the loop of the beforeEach above runs at 60 fps; its recording listeners stand in front
+
+    it('reset() ends the frame with that tick, which does not count', () => {
+      sim.onTick(() => {
+        if (ticks.length === 2) sim.reset();
+      });
+
+      emit(display, OnDisplayRenderFrame, makeFrame(3.5 / 60));
+
+      expect(ticks).toHaveLength(2);
+      expect(renders).toHaveLength(1);
+      expect(renders[0]!.alpha).toBe(0);
+      expect(renders[0]!.tickNo).toBe(0);
+      expect(renders[0]!.tickTime).toBe(0);
+
+      emit(display, OnDisplayRenderFrame, makeFrame(1 / 60));
+
+      expect(ticks).toHaveLength(3);
+      expect(ticks[2]!.tickNo).toBe(0);
+    });
+
+    it('a new fps counts the running tick with the step it went out with', () => {
+      sim.onTick(() => {
+        sim.fps = 20;
+      });
+
+      emit(display, OnDisplayRenderFrame, makeFrame(1 / 60));
+
+      expect(renders[0]!.alpha).toBeCloseTo(0);
+      expect(renders[0]!.tickTime).toBeCloseTo(1 / 60);
+    });
+
+    it('a higher fps runs the following ticks of the frame with the new step', () => {
+      sim.fps = 20;
+      sim.onTick(() => {
+        sim.fps = 100;
+      });
+
+      emit(display, OnDisplayRenderFrame, makeFrame(0.065));
+
+      expect(ticks).toHaveLength(2);
+      expect(renders[0]!.tickTime).toBeCloseTo(0.06);
+      expect(renders[0]!.alpha).toBeCloseTo(0.5);
+    });
+
+    it('dispose() leaves that tick uncounted and sends nothing more', () => {
+      sim.onTick(() => {
+        if (ticks.length === 2) sim.dispose();
+      });
+
+      emit(display, OnDisplayRenderFrame, makeFrame(3.5 / 60));
+
+      expect(ticks).toHaveLength(2);
+      expect(renders).toHaveLength(0);
+      expect(sim.tickNo).toBe(1);
+      expect(sim.tickTime).toBeCloseTo(1 / 60);
+    });
+
+    it('the error of a listener that calls dispose() and then throws comes out of the frame unchanged', () => {
+      const failure = new Error('tick');
+      sim.onTick(() => {
+        sim.dispose();
+        throw failure;
+      });
+
+      let thrown: unknown;
+      try {
+        emit(display, OnDisplayRenderFrame, makeFrame(1 / 60));
+      } catch (error) {
+        thrown = error;
+      }
+
+      expect(thrown).toBe(failure);
+      expect(renders).toHaveLength(0);
+    });
+  });
+
   describe('default statics the loop cannot run with', () => {
     // the statics are global: a value left behind would spoil every following test of the file
     const shippedFps = FixedFrameLoop.DefaultFps;

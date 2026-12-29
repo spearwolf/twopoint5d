@@ -160,6 +160,33 @@ const canvasReleases = new WeakMap<HTMLCanvasElement, Promise<void>>();
 // would be exactly the kind of leftover a release must not leave behind
 const lostContexts = new WeakMap<HTMLCanvasElement, LostContext>();
 
+// Which renderer a display has taken. There is no way back: a display takes the renderer, and its
+// dispose() releases it. Weak, so an entry holds no renderer
+const rendererStates = new WeakMap<WebGPURenderer, 'held' | 'released'>();
+
+/**
+ * Refuses a renderer a display holds or has released. `subject` names the renderer in the
+ * message, `advice` how the caller builds a new one.
+ *
+ * @throws {Error} for a renderer {@link holdRenderer} or {@link releaseRenderer} has seen.
+ */
+export function assertRendererIsFree(renderer: WebGPURenderer, subject: string, advice: string): void {
+  const state = rendererStates.get(renderer);
+  if (state === 'held') {
+    throw new Error(
+      `new Display(): ${subject} belongs to another display, which releases it in its dispose() — build one for each display: ${advice}`,
+    );
+  }
+  if (state === 'released') {
+    throw new Error(`new Display(): ${subject} has been released by the dispose() of its display — build a new one: ${advice}`);
+  }
+}
+
+/** Marks the renderer as taken by a display, until {@link releaseRenderer} releases it. */
+export function holdRenderer(renderer: WebGPURenderer): void {
+  rendererStates.set(renderer, 'held');
+}
+
 // The WebGL context of a renderer under the WebGL backend, while it is live, and the extension
 // that gives it up — fetched before renderer.dispose(): a lost context answers getExtension() with
 // null. Without the extension there is no loss to cause, and nothing to restore
@@ -382,6 +409,8 @@ export function waitForCanvas(canvas: HTMLCanvasElement): Promise<void> | undefi
  * back
  */
 export function releaseRenderer(renderer: WebGPURenderer, {init, handBack}: {init: Promise<unknown>; handBack: boolean}): void {
+  // before the release waits: no display takes the renderer from here on
+  rendererStates.set(renderer, 'released');
   const canvas = renderer.domElement;
   const released: Promise<void> = init
     .then(

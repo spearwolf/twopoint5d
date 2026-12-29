@@ -250,6 +250,42 @@ describe('texture — DynamicAtlas', function () {
     expect(isNearColor(colorAt(-3, 0), BLUE), `left: ${colorAt(-3, 0)}`).to.be.true;
   });
 
+  it('draws the frames after a callback that threw with a save() still open', async () => {
+    const topDown = await readsTopDown(renderer, target);
+    const fill =
+      (/** @type {number[]} */ color) =>
+      (/** @type {DynamicAtlasContext} */ ctx, /** @type {number} */ w, /** @type {number} */ h) => {
+        ctx.fillStyle = `rgb(${color.join(',')})`;
+        ctx.fillRect(0, 0, w, h);
+      };
+
+    atlas = new DynamicAtlas({width: 32, height: 16, filter: 'nearest'});
+    const boom = atlas;
+    expect(() =>
+      boom.add(
+        'boom',
+        (ctx) => {
+          ctx.save();
+          throw new Error('boom');
+        },
+        {width: 4, height: 4},
+      ),
+    ).to.throw('boom');
+
+    // two frames: the first one gets the cell that was given back, which a leftover clip would fit
+    const first = atlas.add('first', fill(RED), {width: 4, height: 4});
+    const second = atlas.add('second', fill(GREEN), {width: 4, height: 4});
+
+    sprites = new FeatureSprites(TexturedSpriteKind, {capacity: 2, textures: {colorMap: atlas.texture}});
+    sprites.frustumCulled = false;
+    showFrame(first, -3);
+    showFrame(second, 3);
+
+    const colorAt = await render(topDown);
+    expect(isNearColor(colorAt(-3, 0), RED), `first: ${colorAt(-3, 0)}`).to.be.true;
+    expect(isNearColor(colorAt(3, 0), GREEN), `second: ${colorAt(3, 0)}`).to.be.true;
+  });
+
   it('reads one canvas through a nearest and a linear texture, and a redraw after upload() reaches both', async () => {
     const topDown = await readsTopDown(renderer, target);
 

@@ -1509,7 +1509,7 @@ throws — the controller of the adaptive resolution judges such a frame as well
 that throws holds up neither the frame nor the size: the new one is retained, and a listener that
 subscribes later gets it. The error comes out of `renderFrame()` or `resize()` after every listener
 has had the event, several of them as an `AggregateError`. Out of the frame loop the browser
-reports it on the console, and the other displays on the same renderer draw their frame.
+reports it on the console, and the other displays of the page draw their frame.
 
 ### The canvas after `dispose()`
 
@@ -1540,6 +1540,11 @@ export {second};
 Under WebGL a canvas has one context for good, and the release leaves it lost but restorable.
 Only a `Display` brings it back: a `WebGPURenderer` or a `getContext('webgl2')` of your own on
 that canvas, without a display around it, gets the lost context.
+
+The renderer goes with its display, the canvas does not. `new Display()` refuses a renderer a
+display holds or has released, so one you keep around — a memoized one under React StrictMode,
+which mounts, unmounts and mounts again — is refused at the second mount. Build a new
+`WebGPURenderer({canvas})` for each mount, or hand in the canvas itself.
 
 ### Pipelines
 

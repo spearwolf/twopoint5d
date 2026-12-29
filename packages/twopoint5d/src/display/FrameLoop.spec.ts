@@ -134,12 +134,12 @@ describe('FrameLoop', () => {
     const loop = new FrameLoop(30, renderer);
     const {events} = subscribe(loop);
 
-    // 60Hz incoming stream; 30fps target (interval ≈ 33.33ms, tolerance ≈ 0.667ms)
+    // 60Hz incoming stream; 30fps target (interval ≈ 33.33ms, tolerance 1.1ms)
     renderer.tick(0); //  emit (initial), nextEmitAt = 33.33
-    renderer.tick(16); //  16  < 32.67 → throttled
-    renderer.tick(33); //  33  ≥ 32.67 → emit, nextEmitAt = 66.67
-    renderer.tick(50); //  50  < 66.00 → throttled
-    renderer.tick(66); //  66  ≥ 66.00 → emit
+    renderer.tick(16); //  16  < 32.23 → throttled
+    renderer.tick(33); //  33  ≥ 32.23 → emit, nextEmitAt = 66.67
+    renderer.tick(50); //  50  < 65.57 → throttled
+    renderer.tick(66); //  66  ≥ 65.57 → emit
     expect(events).toHaveLength(3);
   });
 
@@ -170,14 +170,44 @@ describe('FrameLoop', () => {
 
   it('maxFps tolerates rAF ticks arriving slightly early (jitter tolerance)', () => {
     const renderer = makeFakeRenderer();
-    const loop = new FrameLoop(60, renderer); // interval 16.67, tolerance ≈ 0.333
+    const loop = new FrameLoop(60, renderer); // interval 16.67, tolerance 1.1
     const {events} = subscribe(loop);
 
     renderer.tick(0); //  emit, nextEmitAt = 16.67
-    renderer.tick(16.5); //  16.5 ≥ 16.34 (within tolerance) → emit
-    renderer.tick(33.0); //  33.0 ≥ 33.0 (16.67 + 16.67 - 0.33) → emit
+    renderer.tick(16.5); //  16.5 ≥ 15.57 (within tolerance) → emit
+    renderer.tick(33.0); //  33.0 ≥ 32.23 (16.67 + 16.67 - 1.1) → emit
 
     expect(events).toHaveLength(3);
+  });
+
+  it.each([60, 120])(
+    'a maxFps of %i on a screen of that rate emits every frame, also with timestamps in whole milliseconds',
+    (hz) => {
+      // WebKit hands out rAF timestamps in whole milliseconds, at any phase against the grid
+      for (const toWholeMs of [Math.floor, Math.round]) {
+        for (let p = 0; p < 40; p++) {
+          const renderer = makeFakeRenderer();
+          const loop = new FrameLoop(hz, renderer);
+          const {events} = subscribe(loop);
+
+          for (let i = 0; i < 600; i++) renderer.tick(toWholeMs(1000 + p / 40 + (i * 1000) / hz));
+
+          expect(events.length, `${toWholeMs.name}, phase ${p / 40} ms`).toBe(600);
+          loop.clear();
+        }
+      }
+    },
+  );
+
+  it('a maxFps of 60 on a screen of 144 Hz stays at 60 frames per second with timestamps in whole milliseconds', () => {
+    const renderer = makeFakeRenderer();
+    const loop = new FrameLoop(60, renderer);
+    const {events} = subscribe(loop);
+
+    for (let i = 0; i < 1440; i++) renderer.tick(Math.round(1000 + (i * 1000) / 144));
+
+    expect(events.length).toBeGreaterThanOrEqual(599);
+    expect(events.length).toBeLessThanOrEqual(601);
   });
 
   it('after a long pause the schedule snaps forward — no catch-up burst', () => {
@@ -210,7 +240,7 @@ describe('FrameLoop', () => {
     loop.setFps(120); // interval 8.33ms; schedule reset
     renderer.tick(40); //  first emission after setFps, nextEmitAt = 48.33
     renderer.tick(45); //  too soon
-    renderer.tick(49); //  emit (>= 48.0)
+    renderer.tick(49); //  emit (>= 47.23)
 
     expect(events).toHaveLength(4);
   });
@@ -422,7 +452,7 @@ describe('FrameLoop', () => {
 
   it('lays the maxFps grid anew with the first frame after the loop has lost its last subscriber and got one again', () => {
     const renderer = makeFakeRenderer();
-    const loop = new FrameLoop(30, renderer); // interval 33.33, tolerance 0.667
+    const loop = new FrameLoop(30, renderer); // interval 33.33, tolerance 1.1
     const {events, target} = subscribe(loop);
 
     renderer.tick(0); //  emit, nextEmitAt = 33.33
@@ -431,7 +461,7 @@ describe('FrameLoop', () => {
     loop.start(target);
 
     renderer.tick(20); //  the first frame after the restart emits, nextEmitAt = 53.33
-    renderer.tick(50); //  50 < 52.67 → throttled
+    renderer.tick(50); //  50 < 52.23 → throttled
     renderer.tick(54); //  emit
 
     expect(events.map((e) => e.now * 1000)).toEqual([0, 20, 54]);
@@ -466,7 +496,7 @@ describe('FrameLoop', () => {
     it('is the longest gap between the animation frames since the frame emitted before, across the ticks maxFps holds back', () => {
       const VSYNC = 1000 / 60;
       const renderer = makeFakeRenderer();
-      const loop = new FrameLoop(50, renderer); // interval 20, tolerance 0.4
+      const loop = new FrameLoop(50, renderer); // interval 20, tolerance 1.1
       const {frames} = record(loop);
 
       // the grid of 50 frames on 60 Hz: the tick at 16.7 is held back, every fifth frame comes

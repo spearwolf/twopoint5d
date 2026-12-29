@@ -526,6 +526,78 @@ describe('DynamicAtlas', () => {
       expect(context.fillStyle).toBe('#000');
     });
 
+    // the save() calls a context has not restored
+    const depthOf = (context: FakeCanvas['context']) => context.callsOf('save').length - context.callsOf('restore').length;
+
+    // the draw callback hands out a context typed as a real one; the specs need save and restore alone
+    type Ctx = {save(): void; restore(): void; fillRect(...args: number[]): void};
+
+    const hasOwnStack = (context: object) => Object.hasOwn(context, 'save') || Object.hasOwn(context, 'restore');
+
+    test('takes back the save() calls a callback that throws leaves open', () => {
+      const {atlas, context} = atlasOn(32, 32);
+      const failure = new Error('draw');
+      expect(() =>
+        atlas.add(
+          'a',
+          (ctx) => {
+            (ctx as unknown as Ctx).save();
+            (ctx as unknown as Ctx).save();
+            throw failure;
+          },
+          {width: 4, height: 4},
+        ),
+      ).toThrow(failure);
+
+      expect(depthOf(context)).toBe(0);
+      expect(hasOwnStack(context)).toBe(false);
+    });
+
+    test('takes back a save() a callback leaves open when it returns, at add() and at redraw()', () => {
+      const {atlas, context} = atlasOn(32, 32);
+      const draw = (ctx: unknown) => (ctx as Ctx).save();
+
+      atlas.add('a', draw, {width: 4, height: 4});
+      expect(depthOf(context)).toBe(0);
+
+      atlas.redraw('a', draw);
+      expect(depthOf(context)).toBe(0);
+      expect(hasOwnStack(context)).toBe(false);
+    });
+
+    test('ignores a restore() without a save() of the callback, which goes on drawing in its cell', () => {
+      const {atlas, context} = atlasOn(32, 32);
+
+      atlas.add(
+        'a',
+        (ctx) => {
+          (ctx as unknown as Ctx).restore();
+          (ctx as unknown as Ctx).restore();
+          (ctx as unknown as Ctx).fillRect(0, 0, 4, 4);
+        },
+        {width: 4, height: 4},
+      );
+
+      expect(context.callsOf('fillRect')).toMatchObject([{translation: [1, 1]}]);
+      expect(depthOf(context)).toBe(0);
+    });
+
+    test('a callback that adds a frame itself leaves the context as it was', () => {
+      const {atlas, context} = atlasOn(32, 32);
+
+      atlas.add(
+        'outer',
+        (ctx) => {
+          (ctx as unknown as Ctx).save();
+          atlas.add('inner', (inner) => (inner as unknown as Ctx).save(), {width: 4, height: 4});
+        },
+        {width: 4, height: 4},
+      );
+
+      expect(depthOf(context)).toBe(0);
+      expect(hasOwnStack(context)).toBe(false);
+    });
+
     test('rounds a size up to whole texels', () => {
       const {atlas} = atlasOn(64, 32);
       const draw = vi.fn();
@@ -1028,6 +1100,74 @@ describe('DynamicAtlas', () => {
       expect(second).not.toBe(first);
       expect(second.image.width).toBeGreaterThanOrEqual(10);
       expect(second.image.height).toBeGreaterThanOrEqual(8);
+    });
+
+    // a renderer that notes the size of the staging canvas at each copy, and the staging textures
+    const stagingRenderer = () => {
+      const sizes: [number, number][] = [];
+      const textures: unknown[] = [];
+      const {renderer, copyTextureToTexture} = fakeRenderer();
+      copyTextureToTexture.mockImplementation((staging: CanvasTexture<FakeCanvas>) => {
+        sizes.push([staging.image.width, staging.image.height]);
+        textures.push(staging);
+      });
+      return {renderer, sizes, textures};
+    };
+
+    test('shrinks the staging canvas again after a large frame, so small cells do not upload the whole texture', () => {
+      const {atlas} = atlasOn(2048, 2048);
+      const {renderer, sizes} = stagingRenderer();
+      atlas.upload(renderer);
+      const small = ['a', 'b', 'c', 'd'];
+      for (const name of small) atlas.add(name, noop, {width: 64, height: 16});
+      atlas.upload(renderer);
+
+      atlas.redraw('a', noop);
+      atlas.upload(renderer);
+      expect(sizes.at(-1)).toEqual([64, 16]);
+
+      atlas.add('large', noop, {width: 1024, height: 512});
+      atlas.upload(renderer);
+      expect(sizes.at(-1)).toEqual([1024, 512]);
+
+      const version = atlas.texture.version;
+      for (const name of small) atlas.redraw(name, noop);
+      atlas.upload(renderer);
+      expect(sizes.at(-1)).toEqual([64, 16]);
+      expect(atlas.texture.version).toBe(version);
+    });
+
+    test('keeps a staging canvas of up to four times the area a call needs', () => {
+      const {atlas} = atlasOn(256, 256);
+      const {renderer, sizes, textures} = stagingRenderer();
+      atlas.upload(renderer);
+      atlas.add('wide', noop, {width: 64, height: 16});
+      atlas.add('tall', noop, {width: 16, height: 64});
+      atlas.upload(renderer);
+
+      for (const name of ['wide', 'tall', 'wide', 'tall', 'wide']) {
+        atlas.redraw(name, noop);
+        atlas.upload(renderer);
+      }
+
+      expect(sizes.at(-1)).toEqual([64, 64]);
+      expect(new Set(textures.slice(-4)).size).toBe(1);
+    });
+
+    test('shrinks a kept staging canvas where its copies would cover half the atlas', () => {
+      const {atlas} = atlasOn(64, 64);
+      const {renderer, sizes} = stagingRenderer();
+      atlas.upload(renderer);
+      atlas.add('wide', noop, {width: 32, height: 16});
+      atlas.upload(renderer);
+
+      for (const name of ['a', 'b', 'c', 'd', 'e']) atlas.add(name, noop, {width: 16, height: 16});
+      const version = atlas.texture.version;
+      atlas.upload(renderer);
+
+      expect(sizes.at(-1)).toEqual([16, 16]);
+      expect(sizes).toHaveLength(6);
+      expect(atlas.texture.version).toBe(version);
     });
 
     test('an upload that throws marks the whole texture, so no change is lost, and the error goes on', () => {

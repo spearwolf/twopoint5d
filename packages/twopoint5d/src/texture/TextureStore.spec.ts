@@ -2051,6 +2051,46 @@ describe('TextureStore', () => {
       fetchMock.mockRestore();
     });
 
+    test('a parse() with an atlasUrl that fails leaves getAsync() no atlas of the url before, and on() waits', async () => {
+      const atlasJson = {
+        frames: {f0: {frame: {x: 0, y: 0, w: 10, h: 10}}},
+        meta: {image: 'first.png', size: {w: 100, h: 50}},
+      };
+      const fetchMock = vi
+        .spyOn(globalThis, 'fetch')
+        .mockImplementation(async (url) =>
+          String(url) === 'gone.json' ? new Response('gone', {status: 404}) : new Response(JSON.stringify(atlasJson)),
+        );
+      const loadSpy = vi
+        .spyOn(ImageLoader.prototype, 'loadAsync')
+        .mockImplementation(async () => ({width: 100, height: 50}) as unknown as HTMLImageElement);
+
+      const store = new TextureStore();
+      store.parse({items: {a: {atlasUrl: 'a.json'}}});
+      await store.getAsync('a', 'atlas');
+
+      store.parse({items: {a: {atlasUrl: 'gone.json'}}});
+      await flushMicrotasks();
+      await flushMicrotasks();
+
+      expect(await settleWithin(store.getAsync('a', 'atlas'))).toBeInstanceOf(Error);
+      expect(await settleWithin(store.getAsync('a', 'imageCoords'))).toBeInstanceOf(Error);
+
+      const heard = vi.fn();
+      store.on('a', 'atlas', heard);
+      expect(heard).not.toHaveBeenCalled();
+
+      store.parse({items: {a: {atlasUrl: 'b.json'}}});
+      await flushMicrotasks();
+      await flushMicrotasks();
+
+      expect(heard).toHaveBeenCalledTimes(1);
+
+      store.dispose();
+      loadSpy.mockRestore();
+      fetchMock.mockRestore();
+    });
+
     test('an atlas resource refuses to be pointed at another image directly', async () => {
       const atlasJson = {
         frames: {f0: {frame: {x: 0, y: 0, w: 10, h: 10}}},

@@ -142,6 +142,8 @@ export class FixedFrameLoop {
   #tickNo = 0;
   #alpha = 0;
   #disposed = false;
+  // counts the calls of reset(), so a frame can tell that a listener of OnTick has called it
+  #resets = 0;
 
   // the loop puts a listener on a Display it does not own, so it keeps the handle that takes
   // that listener off again — the Display outlives the loop and would carry it forever
@@ -175,6 +177,9 @@ export class FixedFrameLoop {
    * A finite number above 0. Anything else throws a `RangeError`, and the loop keeps the rate it
    * has; the constructor throws for such an option, or for such a `DefaultFps` where no option
    * stands in for it.
+   *
+   * A rate written from a listener of `OnTick` applies from the next tick on; the running one
+   * counts with the `fixedDelta` it went out with.
    */
   get fps(): number {
     return this.#fps;
@@ -277,23 +282,29 @@ export class FixedFrameLoop {
     let errors: unknown[] | undefined;
     let steps = 0;
     while (this.#accumulator >= this.#fixedDelta && steps < this.#maxStepsPerFrame) {
+      const fixedDelta = this.#fixedDelta;
+      const resets = this.#resets;
       try {
         // every listener hears the tick, also behind one that throws: a listener left out would
         // fall a step behind the others and behind tickNo.
         // A new object per tick on purpose: a listener may keep the props, and an object used
         // again would change under it
         emitStrict(this, OnTick, {
-          fixedDelta: this.#fixedDelta,
+          fixedDelta,
           tickTime: this.#tickTime,
           tickNo: this.#tickNo,
         });
       } catch (error) {
         (errors ??= []).push(error);
       }
+      // a listener may change the loop inside the tick: after reset() and dispose() the tick is no
+      // longer part of the numbers of the loop, and after a new fps it counts with the step it
+      // went out with
+      if (this.#disposed || this.#resets !== resets) break;
       // the tick counts whatever its listeners throw, or the next frame would bring the same
       // tick (the same tickNo) again
-      this.#accumulator -= this.#fixedDelta;
-      this.#tickTime += this.#fixedDelta;
+      this.#accumulator -= fixedDelta;
+      this.#tickTime += fixedDelta;
       this.#tickNo += 1;
       steps += 1;
     }
@@ -303,19 +314,22 @@ export class FixedFrameLoop {
       this.#accumulator = 0;
     }
 
-    this.#alpha = this.#accumulator / this.#fixedDelta;
+    // a loop disposed by a listener of the frame sends nothing more and keeps the alpha it had
+    if (!this.#disposed) {
+      this.#alpha = this.#accumulator / this.#fixedDelta;
 
-    try {
-      // a new object per frame on purpose, for the same reason as the tick props above
-      emit(this, OnRender, {
-        ...props,
-        alpha: this.#alpha,
-        tickTime: this.#tickTime,
-        tickNo: this.#tickNo,
-      });
-    } catch (error) {
-      if (!errors) throw error;
-      errors.push(error);
+      try {
+        // a new object per frame on purpose, for the same reason as the tick props above
+        emit(this, OnRender, {
+          ...props,
+          alpha: this.#alpha,
+          tickTime: this.#tickTime,
+          tickNo: this.#tickNo,
+        });
+      } catch (error) {
+        if (!errors) throw error;
+        errors.push(error);
+      }
     }
 
     if (errors) {
@@ -329,12 +343,16 @@ export class FixedFrameLoop {
    * after a long external pause where the simulation history should be
    * discarded rather than caught up.
    *
+   * Called from a listener of `OnTick`, the frame ends with that tick, which does not count, and
+   * `OnRender` goes out with an `alpha`, `tickTime` and `tickNo` of `0`.
+   *
    * Does nothing once {@link dispose} has run: a disposed loop keeps the
    * values it was left with.
    */
   reset(): void {
     if (this.#disposed) return;
 
+    this.#resets += 1;
     this.#accumulator = 0;
     this.#tickTime = 0;
     this.#tickNo = 0;
@@ -348,7 +366,8 @@ export class FixedFrameLoop {
    *
    * Afterwards `isDisposed` is `true` and no further `OnTick` or `OnRender` is emitted — a
    * handler subscribed through {@link onTick} or {@link onRender} after this call is never
-   * reached. `display`, `tickTime`, `tickNo` and `alpha` keep the values the loop was left
+   * reached. Called from a listener of `OnTick`, the running tick does not count and the frame
+   * sends nothing more. `display`, `tickTime`, `tickNo` and `alpha` keep the values the loop was left
    * with; nothing behind them was released. {@link reset} and a further `dispose()` do
    * nothing. `fps` and `maxStepsPerFrame` stay writable and keep their values until someone
    * writes them: a write the setter accepts lands, one it refuses throws as on a live loop,

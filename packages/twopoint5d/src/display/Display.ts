@@ -26,7 +26,15 @@ import {
 import {AdaptiveResolution, adaptiveResolutionOf} from './AdaptiveResolution.js';
 import {AnimationLoopHold} from './AnimationLoopHold.js';
 import {Chronometer} from './Chronometer.js';
-import {type CanvasState, readCanvasState, releaseRenderer, restoreCanvasState, waitForCanvas} from './canvasHandover.js';
+import {
+  assertRendererIsFree,
+  type CanvasState,
+  holdRenderer,
+  readCanvasState,
+  releaseRenderer,
+  restoreCanvasState,
+  waitForCanvas,
+} from './canvasHandover.js';
 import {DisplayFullscreen} from './DisplayFullscreen.js';
 import {DisplaySizer} from './DisplaySizer.js';
 import {DisplayStateMachine} from './DisplayStateMachine.js';
@@ -704,7 +712,9 @@ export class Display {
    * hidden page holds the release until it is visible again. A renderer that has to outlive this
    * display therefore does not belong in here. Its `domElement` stays where the caller put it
    * and keeps what the display wrote on it, and after the release it carries a new display —
-   * built around a new `WebGPURenderer` on it — as a canvas handed in does.
+   * built around a new `WebGPURenderer` on it — as a canvas handed in does. A renderer belongs to
+   * one display for good: one a display holds or has released is refused, and so is one
+   * `createRenderer` answers a second time.
    *
    * If a display disposed before this one is still releasing the renderer it had on the canvas
    * of this one — a canvas handed in, or the `domElement` of an adopted renderer —, or left its
@@ -719,6 +729,12 @@ export class Display {
    *
    * @param domElementOrRenderer a `<canvas>`, any other `HTMLElement` to host a canvas, or a
    *   ready-made `WebGPURenderer`
+   * @throws {Error} for a renderer another display holds or a display has released, handed in or
+   *   answered by `createRenderer`.
+   * @throws {TypeError} for a first argument that is neither a `WebGPURenderer` nor an HTML element,
+   *   a `WebGLRenderer` among them.
+   * @throws {RangeError} for a `maxFps` that is no finite number of 0 or more, and for an option of
+   *   `adaptiveResolution` the controller refuses.
    */
   constructor(domElementOrRenderer: HTMLElement | WebGPURenderer, options?: DisplayParameters) {
     eventize(this);
@@ -776,6 +792,7 @@ export class Display {
     }
 
     if (isWebGPURenderer(domElementOrRenderer)) {
+      assertRendererIsFree(domElementOrRenderer, 'the renderer handed in', 'new WebGPURenderer({canvas})');
       this.#renderer = domElementOrRenderer;
       this.resizeToElement = domElementOrRenderer.domElement;
       // the renderer is the display's from here on, its canvas stays the caller's
@@ -821,6 +838,8 @@ export class Display {
           powerPreference: 'high-performance',
           ...rendererOptions,
         } as CreateRendererParameters);
+        // inside the try, so that a refused answer takes the container out again as well
+        assertRendererIsFree(this.#renderer, 'the renderer createRenderer answered', 'new WebGPURenderer(params)');
       } catch (error) {
         // the container went into the host a few lines up, and a constructor that throws leaves
         // no instance behind whose dispose() could take it back out again
@@ -851,6 +870,10 @@ export class Display {
     this.#waitForRenderer = canvasTaken != null ? canvasTaken.then(() => renderer.init()) : renderer.init();
 
     this.#frameLoop = new FrameLoop(maxFps ?? 0, this.#renderer);
+
+    // from here on a failure releases the renderer through dispose(); before this line the display
+    // has not taken it
+    holdRenderer(renderer);
 
     // From here on a throw takes down what the constructor has built, as dispose() does: it
     // releases the renderer, gives a canvas handed in back and takes its own container out.

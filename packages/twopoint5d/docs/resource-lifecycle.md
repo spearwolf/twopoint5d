@@ -242,6 +242,8 @@ instance refuses it, with an error naming the call and the state. Otherwise it b
 something that looks alive and does nothing — a
 [`VOBufferGeometry`](../src/vertex-objects/VOBufferGeometry.ts) over a disposed pool is
 a geometry without attributes, and no frame says so until one comes out empty.
+[`Display`](../src/display/Display.ts) is a second case: it refuses a `WebGPURenderer` a display
+has released, and one a display holds as well, because it takes the renderer over.
 
 ## 4. Signals, effects and events
 

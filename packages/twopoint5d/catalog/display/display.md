@@ -121,8 +121,8 @@ pixel art at its own resolution.
   loop](fixed-timestep-loop.md).
 - A title screen or a room that stands still for minutes: [Drawing on demand](drawing-on-demand.md);
   the display alone draws every frame.
-- A `WebGPURenderer` that other code still needs: the display adopts and disposes the renderer it
-  is handed; drive a `StageRenderer` from your own loop through [a host of your
+- A `WebGPURenderer` that other code still needs, a second display included: the display adopts and
+  disposes the renderer it is handed, and refuses one a display holds or has released; drive a `StageRenderer` from your own loop through [a host of your
   own](../stages/stage-renderer-host.md).
 - An app on the classic `WebGLRenderer`: nothing in the library draws through one; `forceWebGL` on
   the display gives WebGL 2 through a `WebGPURenderer`.

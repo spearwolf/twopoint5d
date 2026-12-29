@@ -761,10 +761,6 @@ export class VertexObjectPool<VOType> extends VOBufferPool {
       // would write over it without marking anything for upload
       if (initialize) {
         vo[voInitialize]?.();
-        // the slot arrives carrying whatever stood in it before, and the draw range has just grown
-        // over it, so its vertices have to reach the gpu — marked while this buffer is the one that
-        // holds it: what the onCreateVO hook writes is read at the next upload either way
-        this.buffer.touch(idx, idx);
       }
       if (this.onCreateVO == null) return vo;
       const hooked = this.onCreateVO(vo) ?? vo;
