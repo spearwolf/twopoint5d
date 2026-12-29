@@ -112,7 +112,12 @@ export interface StageShowOptions extends StageTransitionOptions {
 
 /** The options of `StageDirector#push()`. */
 export interface StagePushOptions extends StageShowOptions {
-  /** What the layer below the new one does while the new one is on top. Default `'run'`. */
+  /**
+   * What the layer below the new one does while the new one is on top. With `'freeze'` it runs again
+   * as a `pop()` begins — unless a transition with `outgoing: 'freeze'` is taking it away, which keeps
+   * it frozen until its own end —, and stands still again once `reverse()` or `cancel()` has taken that
+   * `pop()` back. Default `'run'`.
+   */
   below?: StageLayerMode;
 }
 
@@ -261,8 +266,9 @@ function parseOptions(subject: string, options: StageTransitionOptions | undefin
  * transition between two sources: a layer and a layer, a layer and nothing, nothing and a layer.
  *
  * The director composes, always: it builds one `RootRenderPipeline` per shape of its stack and owns
- * them. It keeps the shapes `precompile()` compiled and the 16 it drew last, and builds them again
- * when it draws or precompiles with another renderer. `pipeline`, `buildOutputNode` and
+ * them. It keeps the shapes `precompile()` compiled and the 16 it drew last, builds them again when it
+ * draws or precompiles with another renderer, and lets go of a shape once a mask its effect names is
+ * disposed. `pipeline`, `buildOutputNode` and
  * `renderOrder` are its own — a write to any of them throws, until `dispose()`. `add()` shows a
  * stage on top, without a transition; `remove()` takes it out of the stack, at once.
  */
@@ -312,8 +318,13 @@ export class StageDirector extends StageRenderer {
   readonly #layers = new Map<IStage, Layer>();
   readonly #byRenderer = new Map<IStage, Layer>();
 
-  /** > 0 while the director calls `add()` or `remove()` of its base itself. */
-  #internalCall = 0;
+  /**
+   * The stages whose renderer the base takes in right now, each with that renderer. A listener of that
+   * join calls back into a director that has no layer for the stage yet: `add()` and `remove()` write
+   * into `wanted` whether the stage is to stay, the last call counts, and `#join()` acts on it once the
+   * base is done — in the middle of the move the base may not have the renderer yet.
+   */
+  readonly #joining = new Map<IStage, {readonly renderer: StageRenderer; wanted: boolean}>();
 
   /**
    * > 0 while `setStack()` or `dispose()` replace the whole stack: a change a listener asks for in
@@ -535,7 +546,8 @@ export class StageDirector extends StageRenderer {
    *
    * When a listener of an end this call causes has put `stage` into the stack, the call is refused
    * with an error and gives back what it held. A listener that disposes the director makes it
-   * answer a cancelled transition.
+   * answer a cancelled transition, and so does one that takes `stage` — or a mask stage of the
+   * effect — out again while it joins: `stage` is not in the stack then.
    *
    * After `dispose()` — and while `setStack()` or `dispose()` end the running transitions — it
    * answers a cancelled transition and changes nothing; its arguments are checked all the same.
@@ -609,9 +621,19 @@ export class StageDirector extends StageRenderer {
         // only now: a run that ended with nothing has taken its slot out, and `at` counts the stack
         // as it stands after the runs this call ended
         at = this.#slotIndexAt(subject, opts?.at);
-        return this.#join(subject, stage, errors);
+        const joined = this.#join(subject, stage, errors);
+        if (joined) {
+          this.#masks.refuseDriven(subject, effectMasks);
+          // the slot is not in the stack yet: a listener of the join that took the mask stage out has
+          // not reached it
+          this.#masks.forgetLostMask(slot);
+        }
+        return joined;
       },
-      (collected) => this.#masks.unmaskSlot(slot, collected),
+      (collected) => {
+        this.#masks.unmaskSlot(slot, collected);
+        this.#releaseUnused(this.#layers.get(stage), collected);
+      },
     );
     if (!layer) return this.#cancelledHandle(undefined, stage);
     this.#slots.splice(Math.min(at, this.#slots.length), 0, slot);
@@ -640,7 +662,8 @@ export class StageDirector extends StageRenderer {
   /**
    * {@link hide} under the name of its caller, which `pop()` shares. With `runBelow` the layer a
    * push() froze below the slot runs again — only once every refusal is behind, so that a refused
-   * call leaves it frozen.
+   * call leaves it frozen. The slot keeps the layer in mind: `#endRun()` freezes it again when the
+   * transition is taken back.
    */
   #hide(subject: string, stage: IStage, options: ParsedOptions, runBelow: boolean): StageTransition {
     const slot = this.#slotWithEnd(stage);
@@ -663,10 +686,7 @@ export class StageDirector extends StageRenderer {
       return slot;
     });
     if (!kept) return this.#cancelledHandle(stage, undefined);
-    if (runBelow && slot.frozeBelow) {
-      slot.frozeBelow.frozen = false;
-      slot.frozeBelow = undefined;
-    }
+    if (runBelow) this.#setBelowFrozen(slot, false);
     const transition = this.#begin(slot, slot.layer, undefined, options, effectMasks, errors);
     throwCollected(errors, changeThrew(subject));
     return transition;
@@ -676,8 +696,10 @@ export class StageDirector extends StageRenderer {
    * Puts `to` into the slot of `from`: `from` turns into `to` through a transition, or at once.
    *
    * When a listener of an end this call causes has changed the slot of `from` or put `to` into the
-   * stack, the call is refused with an error and gives back what it held. A listener that disposes
-   * the director makes it answer a cancelled transition.
+   * stack, the call is refused with an error and gives back what it held; so it is when a listener of
+   * the join of `to` has changed the slot of `from`. A listener that disposes the director makes it
+   * answer a cancelled transition, and so does one that takes `to` — or a mask stage of the effect —
+   * out again while it joins: `from` keeps its slot then.
    *
    * After `dispose()` — and while `setStack()` or `dispose()` end the running transitions — it
    * answers a cancelled transition and changes nothing; its arguments are checked all the same.
@@ -700,24 +722,37 @@ export class StageDirector extends StageRenderer {
     const effectMasks = this.#masks.checkEffectMasks(subject, options, to, (t) => t === running || t.from === to || t.to === to);
     this.#masks.checkScales(subject, effectMasks);
 
-    // the mask stages join first, so a mask the ending run used stays and is not joined again
-    const errors: unknown[] = [];
-    const toLayer = this.#changeUnderMasks(subject, 'a change that was refused', effectMasks, false, errors, () => {
-      if (slot.run) this.#endRun(slot, 'to', 'finished', errors);
-      this.#finishRunsWith(to, errors);
-      // a listener of an end that disposed the director leaves nothing to change: `to` does not join
-      if (this.#ignoresChanges()) return undefined;
+    // asked twice: the ends of the runs and the join of `to` both run listeners
+    const refuseChanged = (by: string): void => {
       if (!this.#slots.includes(slot) || slot.layer?.stage !== from) {
-        throw new Error(
-          `${subject} cannot replace the stage ${describeValue(from.name)}: a listener of OnStageTransitionEnd changed its slot`,
-        );
+        throw new Error(`${subject} cannot replace the stage ${describeValue(from.name)}: a listener of ${by} changed its slot`);
       }
       if (this.#slotWithEnd(to)) {
         throw new Error(`${subject} cannot take the stage ${describeValue(to.name)}: that stage is in the stack already`);
       }
       this.#masks.refuseDriven(subject, effectMasks);
-      return this.#join(subject, to, errors);
-    });
+    };
+
+    // the mask stages join first, so a mask the ending run used stays and is not joined again
+    const errors: unknown[] = [];
+    const toLayer = this.#changeUnderMasks(
+      subject,
+      'a change that was refused',
+      effectMasks,
+      false,
+      errors,
+      () => {
+        if (slot.run) this.#endRun(slot, 'to', 'finished', errors);
+        this.#finishRunsWith(to, errors);
+        // a listener of an end that disposed the director leaves nothing to change: `to` does not join
+        if (this.#ignoresChanges()) return undefined;
+        refuseChanged('OnStageTransitionEnd');
+        const joined = this.#join(subject, to, errors);
+        if (joined) refuseChanged('the join');
+        return joined;
+      },
+      (collected) => this.#releaseUnused(this.#layers.get(to), collected),
+    );
     if (!toLayer) return this.#cancelledHandle(from, to);
     const transition = this.#begin(slot, slot.layer, toLayer, options, effectMasks, errors);
     throwCollected(errors, changeThrew(subject));
@@ -728,7 +763,8 @@ export class StageDirector extends StageRenderer {
    * Shows `stage` on top, as {@link show} does; `opts.below` decides what the layer below it does
    * while it is on top — with `'freeze'` it keeps its last picture until the new layer goes. A
    * listener of an end this call causes that disposes the director makes it answer a cancelled
-   * transition.
+   * transition, and so does one that takes `stage` — or a mask stage of the effect — out again while
+   * it joins: the layer below is not frozen then.
    *
    * After `dispose()` — and while `setStack()` or `dispose()` end the running transitions — it
    * answers a cancelled transition and changes nothing; its arguments are checked all the same.
@@ -779,6 +815,9 @@ export class StageDirector extends StageRenderer {
       const slot = this.#slotOfLayer(this.#layers.get(stage));
       if (slot && this.#slotOfLayer(belowLayer)) {
         belowLayer.frozen = true;
+        // a slot above that still pops keeps the layer in mind to freeze it again: from here on it
+        // stands still for the new slot, and the end of that pop() does not let it run
+        for (const other of this.#slots) if (other.frozeBelow === belowLayer) other.frozeBelow = undefined;
         slot.frozeBelow = belowLayer;
       }
     }
@@ -818,7 +857,11 @@ export class StageDirector extends StageRenderer {
   }
 
   /**
-   * Takes the top layer out of the stack, as {@link hide} does; the layer below it runs again.
+   * Takes the top layer out of the stack, as {@link hide} does; a layer a `push()` with
+   * `below: 'freeze'` froze below it runs again as the call begins, unless a transition with
+   * `outgoing: 'freeze'` is taking that layer away: it stays frozen until the end of that one. When
+   * `reverse()` or `cancel()` takes the transition of the `pop()` back, the layer below is frozen again
+   * with its end — unless {@link freeze} or {@link run} has set it by hand in the meantime.
    *
    * After `dispose()` — and while `setStack()` or `dispose()` end the running transitions — it
    * answers a cancelled transition and changes nothing; its arguments are checked all the same.
@@ -840,8 +883,9 @@ export class StageDirector extends StageRenderer {
    *
    * While it ends the running transitions, a call a listener makes changes nothing: the methods that
    * answer a `StageTransition` answer a cancelled one. `remove()` still takes a stage out, and that
-   * stage stays out of the new stack. A listener of a stage that joins and disposes the director
-   * ends the call: the director answers, and changes nothing more.
+   * stage stays out of the new stack, as does one that a listener of its own join takes out again. A
+   * listener of a stage that joins and disposes the director ends the call: the director answers, and
+   * changes nothing more.
    *
    * After `dispose()` — and while `setStack()` or `dispose()` end the running transitions — it
    * answers the director and changes nothing; its arguments are checked all the same.
@@ -861,25 +905,20 @@ export class StageDirector extends StageRenderer {
     // the layers first: a stage that refuses them leaves the stack as it was
     const errors: unknown[] = [];
     const joined: Layer[] = [];
-    const layers: Layer[] = [];
     const threw = `${subject}: more than one listener of OnStageTransitionEnd, OnStageAdded, OnStageRemoved, OnAddToParent and OnRemoveFromParent threw`;
     try {
       for (const stage of stages) {
-        const known = this.#layers.get(stage);
-        const layer = known ?? this.#join(subject, stage, errors);
+        const known = this.#layers.has(stage);
+        // also for a stage the director holds: a listener of an earlier join may have made it a mask,
+        // and #join() refuses that
+        const layer = this.#join(subject, stage, errors);
         // a listener of a join that disposed the director: its dispose() has let go of every layer
-        if (!layer) break;
-        if (!known) joined.push(layer);
-        layers.push(layer);
+        if (this.isDisposed) break;
+        if (layer && !known) joined.push(layer);
       }
     } catch (error) {
-      for (const layer of joined) {
-        try {
-          this.#release(layer);
-        } catch (releaseError) {
-          errors.push(releaseError);
-        }
-      }
+      // a layer a listener of a later join has shown stays under its slot
+      for (const layer of joined) this.#releaseUnused(layer, errors);
       // the original error stays the first of what is thrown
       throwCollected([error, ...errors], `${subject}: more than one error on the way back from a stage that refused to join`);
     }
@@ -888,15 +927,21 @@ export class StageDirector extends StageRenderer {
       return this;
     }
 
+    // the layers of `stages` as the director holds them now, not as they joined: a stage a listener
+    // took out — in its own join, in a later one or below — stays out of the new stack, and one it took
+    // out and showed again has another layer
+    const layersNow = (): Layer[] =>
+      stages.map((stage) => this.#layers.get(stage)).filter((layer): layer is Layer => layer?.role === 'layer');
+
     this.#stackLocked++;
     try {
       // the layers of the new stack stay, whichever source of a run they are
+      const layers = layersNow();
       for (const slot of this.#slots.slice()) {
         if (slot.run) this.#endRun(slot, 'from', 'cancelled', errors, layers);
       }
-      // a stage a listener removed in this window stays out: no slot is made of a layer that was let go of
-      const kept = layers.filter((layer) => this.#layers.get(layer.stage) === layer);
-      for (const slot of this.#slots) if (slot.frozeBelow) slot.frozeBelow.frozen = false;
+      const kept = layersNow();
+      for (const slot of this.#slots) this.#setBelowFrozen(slot, false);
       // new slots, without masks: the masks of the stages that stay are not carried over
       const previous = this.#slots;
       this.#slots = kept.map((layer) => ({layer}));
@@ -922,7 +967,9 @@ export class StageDirector extends StageRenderer {
    * stage of the mask draws. `undefined` takes the mask off. The mask belongs to the slot —
    * `replace()` keeps it, and it goes with the slot. One mask stage serves every slot it masks, and
    * is drawn once per frame, after every layer. A listener of the stage of the mask as it joins that
-   * disposes the director ends the call: the director answers, and changes nothing more.
+   * disposes the director ends the call: the director answers, and changes nothing more. One that takes
+   * the stage of the mask out again leaves the slot as it was, and one that takes `stage` out of its
+   * slot takes the mask along.
    *
    * After `dispose()` — and while `setStack()` or `dispose()` end the running transitions — it
    * answers the director and changes nothing; its arguments are checked all the same.
@@ -938,6 +985,8 @@ export class StageDirector extends StageRenderer {
     this.#masks.checkScales(subject, [mask]);
     const errors: unknown[] = [];
     this.#masks.maskSlot(subject, slot, mask, errors);
+    // a listener of the join of the mask stage took the slot out of the stack: the mask goes with it
+    if (!this.#slots.includes(slot)) this.#masks.unmaskSlot(slot, errors);
     throwCollected(
       errors,
       `${subject}: more than one listener of OnStageAdded, OnStageRemoved, OnAddToParent and OnRemoveFromParent threw`,
@@ -1002,11 +1051,22 @@ export class StageDirector extends StageRenderer {
 
   /**
    * Shows `stage` on top of the stack, at once — the move of `new StageRenderer(director)` and of
-   * `child.parent = director` as well. A stage in the stack already stays where it is. After
-   * `dispose()` it does nothing.
+   * `child.parent = director` as well. A stage in the stack already stays where it is, and so does
+   * one that is joining it right now: there the call takes back a {@link remove} that came before it
+   * in the same join, and nothing else. A child `StageRenderer` that a listener of `OnStageAdded` or
+   * `OnAddToParent` has taken out in another way — through its `detach()`, or into another holder —
+   * stays out for this join, and the `show()` that brings it answers a cancelled transition.
+   *
+   * Called from a listener of `OnStageAdded`, `OnStageRemoved`, `OnAddToParent` or
+   * `OnRemoveFromParent` it changes the stack all the same. After `dispose()` it does nothing.
    */
   override add(stage: IStage & IRenderable): this {
-    if (this.#internalCall > 0 || this.isDisposed) return super.add(stage);
+    if (this.isDisposed) return super.add(stage);
+    const joining = this.#joining.get(stage);
+    if (joining) {
+      joining.wanted = true;
+      return this;
+    }
     if (!this.#slotWithEnd(stage)) this.show(stage);
     return this;
   }
@@ -1014,12 +1074,23 @@ export class StageDirector extends StageRenderer {
   /**
    * Takes `stage` out of the stack at once, wherever it is: a transition that has it as a source ends
    * as cancelled, with the other source in its slot. A mask stage comes off every slot it masks.
+   * Called from a listener of `OnStageAdded`, `OnStageRemoved`, `OnAddToParent` or
+   * `OnRemoveFromParent` it changes the stack all the same. A stage that is joining it right now does
+   * not get in, whichever event of the join — the resize of the stage included — the call comes from:
+   * it leaves as soon as the join is through, unless an {@link add} behind it takes the call back.
    * After `dispose()` it does nothing: the director holds no stage any more.
    */
   override remove(stage: IStage): this {
-    if (this.#internalCall > 0) return super.remove(stage);
     const layer = this.#layers.get(stage) ?? this.#byRenderer.get(stage);
-    if (!layer) return super.remove(stage);
+    if (!layer) {
+      const joining = this.#joining.get(stage);
+      if (!joining) return super.remove(stage);
+      joining.wanted = false;
+      // a child that has left by itself — disposed, or on its way to another holder — goes at once, and
+      // so does one of a director that is disposed; any other one goes when #join() finds the wish
+      if (this.isDisposed || joining.renderer.parent !== this) super.remove(joining.renderer);
+      return this;
+    }
     const errors: unknown[] = [];
     if (layer.role === 'mask') this.#masks.drop(layer, errors);
     else this.#dropLayer(layer, errors);
@@ -1154,6 +1225,11 @@ export class StageDirector extends StageRenderer {
       }
     }
 
+    // a renderer that holds this director and draws on demand has to draw this frame, also with a
+    // progress the app sets by hand. The base method, not the override: the pacer of this director
+    // knows of its transitions from #isRunning(), and the report is for the holder alone
+    if (count > 0) super.pictureChanged();
+
     let errors: unknown[] | undefined;
     for (let i = 0; i < count; i++) {
       const slot = advancing[i];
@@ -1268,8 +1344,8 @@ export class StageDirector extends StageRenderer {
    * by the next call; the shapes compile one after the other, and the frames between them go on.
    * A render pipeline that draws without going through `renderer.render()` compiles nothing: the
    * call rejects with an `Error` that says so, and the next call builds that shape again.
-   * What `precompile()` compiles stays until `dispose()`, or until the director draws or precompiles
-   * with another renderer. A transition without an `effect` cannot be named ahead of time: to
+   * What `precompile()` compiles stays until `dispose()`, until the director draws or precompiles with
+   * another renderer, or until a mask its effect names is disposed. A transition without an `effect` cannot be named ahead of time: to
    * compile it ahead, give it an effect of its own. A disposed director checks the arguments and
    * resolves at once; one disposed while the call runs ends the work, and the promise resolves —
    * also when a compile it waits for fails after the dispose. A `renderer` that is no
@@ -1491,10 +1567,11 @@ export class StageDirector extends StageRenderer {
    * not go on. The uses are taken first, unless `usesHeld` says the caller has taken them. A `change`
    * that throws refuses the call: `undo` runs, the uses go back, and its error is thrown first, the
    * errors of listeners in `errors` behind it, as `<subject>: more than one error on the way back
-   * from <wayBack>`. A `change` that answers `undefined` has met a director a listener disposed:
-   * `undo` runs and the uses go back as well, `errors` are thrown as the errors of listeners of the
-   * change, and the answer is `undefined`, for the caller to answer a cancelled transition. Otherwise
-   * the answer is the one of `change`, and the uses stay with the transition the caller begins.
+   * from <wayBack>`. The answer `undefined` says that the call ends as cancelled: a listener disposed
+   * the director, or took out the stage that joins — `change` answers `undefined` for both — or a
+   * stage of `effectMasks`. `undo` runs and the uses go back as well, and `errors` are thrown as the
+   * errors of listeners of the change. Otherwise the answer is the one of `change`, and the uses stay
+   * with the transition the caller begins.
    */
   #changeUnderMasks<T>(
     subject: string,
@@ -1508,11 +1585,10 @@ export class StageDirector extends StageRenderer {
     let usesMasks = usesHeld;
     let result: T | undefined;
     try {
-      if (!usesMasks) {
-        this.#masks.use(subject, effectMasks, errors);
-        usesMasks = true;
-      }
-      result = change();
+      if (!usesMasks) usesMasks = this.#masks.use(subject, effectMasks, errors);
+      if (usesMasks) result = change();
+      // a listener on the way took a mask stage out: no transition runs through the effect without it
+      if (!this.#masks.holds(effectMasks)) result = undefined;
     } catch (error) {
       // the original error stays the first of what is thrown: the listeners that threw on the way back are not lost
       const collected = [error, ...errors];
@@ -1521,7 +1597,7 @@ export class StageDirector extends StageRenderer {
       throwCollected(collected, `${subject}: more than one error on the way back from ${wayBack}`);
     }
     if (result === undefined) {
-      // the call ends as one that met a disposed director: what it held goes back
+      // the call ends as cancelled: what it held goes back
       undo?.(errors);
       if (usesMasks) this.#masks.unuse(effectMasks, errors);
       throwCollected(errors, changeThrew(subject));
@@ -1533,9 +1609,9 @@ export class StageDirector extends StageRenderer {
    * The layer of `stage` in `role`, made and added to the base if it is none yet. A mask stage
    * draws into a pass target of the share `scale` of the full size; the callers have checked the
    * scale against the stage with `DirectorMasks#checkScales()`. The errors of listeners of the add
-   * go into `errors`; the layer joins all the same — unless one of them disposed the director: then
-   * no layer joins, and the answer is `undefined`. A director that is disposed when the call comes
-   * answers `undefined` as well.
+   * go into `errors`; the layer joins all the same. The answer `undefined` says that there is no layer:
+   * the director is disposed — before the call, or by one of these listeners —, or one of them took
+   * the stage out again.
    */
   #join(
     subject: string,
@@ -1562,6 +1638,11 @@ export class StageDirector extends StageRenderer {
       }
       return known;
     }
+    if (this.#joining.has(stage)) {
+      throw new Error(
+        `${subject} cannot take the stage ${describeValue(stage.name)}: that stage is joining this director right now`,
+      );
+    }
     if (role === 'layer') this.#refuseMaskStageAsLayer(subject, stage);
     this.#refuseStage(subject, stage);
 
@@ -1577,7 +1658,8 @@ export class StageDirector extends StageRenderer {
       }
     }
 
-    this.#internalCall++;
+    const joining = {renderer, wanted: true};
+    this.#joining.set(stage, joining);
     try {
       super.add(renderer);
     } catch (error) {
@@ -1590,12 +1672,18 @@ export class StageDirector extends StageRenderer {
       }
       errors.push(error);
     } finally {
-      this.#internalCall--;
+      this.#joining.delete(stage);
     }
     // a listener of the add that disposed the director: its dispose() has taken the renderer out of
     // the base, and the stage joins no layer of a director that is gone
     if (this.isDisposed) {
       if (wrapped) renderer.dispose();
+      return undefined;
+    }
+    // a listener of the add took the stage out again: through remove(), by giving the renderer another
+    // holder or disposing it, or by disposing a wrapped stage, which has left its wrapper
+    if (!joining.wanted || !this.hasStage(renderer) || (wrapped && !renderer.hasStage(stage))) {
+      this.#leaveBase(renderer, wrapped, errors);
       return undefined;
     }
 
@@ -1649,31 +1737,44 @@ export class StageDirector extends StageRenderer {
     }
     this.#orderDirty = true;
     layer.unsubscribe?.();
-    // what listeners throw as the layer leaves — on the remove from the base, on the dispose of a
-    // wrapper — comes out once the layer is gone, the error of the remove first
+    // a StageRenderer of the caller leaves with the full size of its pass target it came with. Before
+    // the listeners hear of the leave: one of them may make the renderer a mask at a scale again
+    if (!layer.wrapped && layer.scale !== 1) StageRendererInternals.setPassTargetScale(layer.renderer, 1);
+    // what listeners throw as the layer leaves comes out once the layer is gone
     const errors: unknown[] = [];
-    this.#internalCall++;
-    try {
-      super.remove(layer.renderer);
-    } catch (error) {
-      errors.push(error);
-    } finally {
-      this.#internalCall--;
-    }
-    if (layer.wrapped) {
-      try {
-        layer.renderer.dispose();
-      } catch (error) {
-        errors.push(error);
-      }
-    } else if (layer.scale !== 1) {
-      // a StageRenderer of the caller leaves with the full size of its pass target it came with
-      StageRendererInternals.setPassTargetScale(layer.renderer, 1);
-    }
+    this.#leaveBase(layer.renderer, layer.wrapped, errors);
     throwCollected(
       errors,
       `StageDirector: more than one listener of OnStageRemoved, OnRemoveFromParent and OnStageDispose threw as the director let go of the stage ${describeValue(layer.stage.name)}`,
     );
+  }
+
+  /**
+   * Takes `renderer` out of the base, and disposes it if it is a wrapper the director made. What
+   * listeners throw on the way goes into `errors`, the error of the remove first.
+   */
+  #leaveBase(renderer: StageRenderer, wrapped: boolean, errors: unknown[]): void {
+    try {
+      super.remove(renderer);
+    } catch (error) {
+      errors.push(error);
+    }
+    if (!wrapped) return;
+    try {
+      renderer.dispose();
+    } catch (error) {
+      errors.push(error);
+    }
+  }
+
+  /** Lets go of `layer`, if there is one, unless a slot shows it or a mask uses it; what listeners throw goes into `errors`. */
+  #releaseUnused(layer: Layer | undefined, errors: unknown[]): void {
+    if (!layer || this.#isReferenced(layer)) return;
+    try {
+      this.#release(layer);
+    } catch (error) {
+      errors.push(error);
+    }
   }
 
   /** Takes `layer` out of every slot; a transition that has it as a source ends as cancelled. */
@@ -1686,23 +1787,32 @@ export class StageDirector extends StageRenderer {
       if (slot.layer === layer) this.#removeSlot(slot, errors);
       if (slot.frozeBelow === layer) slot.frozeBelow = undefined;
     }
-    try {
-      this.#release(layer);
-    } catch (error) {
-      errors.push(error);
-    }
+    // a listener on the way may have shown the stage again: its layer stays under that slot
+    this.#releaseUnused(layer, errors);
     this.#slotsChanged();
   }
 
   #removeSlot(slot: Slot, errors: unknown[]): void {
     const index = this.#slots.indexOf(slot);
     if (index !== -1) this.#slots.splice(index, 1);
-    if (slot.frozeBelow) {
-      slot.frozeBelow.frozen = false;
-      slot.frozeBelow = undefined;
-    }
+    this.#setBelowFrozen(slot, false);
+    slot.frozeBelow = undefined;
     this.#masks.unmaskSlot(slot, errors);
     this.#slotsChanged();
+  }
+
+  /**
+   * Freezes the layer a push() froze below `slot`, or lets it run; without one it does nothing. While
+   * a transition leaves that layer, its end gives the layer back in this state as well; one with
+   * `outgoing: 'freeze'` has frozen the layer for itself, and only its end changes that.
+   */
+  #setBelowFrozen(slot: Slot, frozen: boolean): void {
+    const below = slot.frozeBelow;
+    if (!below) return;
+    const run = this.#slotOfLayer(below)?.run;
+    const leaving = run?.from === below ? run : undefined;
+    if (leaving) leaving.fromWasFrozen = frozen;
+    if (!leaving?.fromFrozenByRun) below.frozen = frozen;
   }
 
   #slotsChanged(): void {
@@ -1749,13 +1859,7 @@ export class StageDirector extends StageRenderer {
       // an instant change drives no mask: the progress of a mask the effect names stays as it was
       slot.layer = to;
       if (!to) this.#removeSlot(slot, errors);
-      if (from && !this.#isReferenced(from)) {
-        try {
-          this.#release(from);
-        } catch (error) {
-          errors.push(error);
-        }
-      }
+      this.#releaseUnused(from, errors);
       this.#slotsChanged();
       StageTransitionInternals.advance(transition, 0);
       this.#emitInto(OnStageTransitionStart, transition, errors);
@@ -1765,13 +1869,23 @@ export class StageDirector extends StageRenderer {
     }
 
     slot.layer = undefined;
-    slot.run = {transition, from, to, fromWasFrozen: from?.frozen === true, fromByHand: false, toByHand: false, masks};
+    const fromFrozenByRun = options.outgoing === 'freeze';
+    slot.run = {
+      transition,
+      from,
+      to,
+      fromWasFrozen: from?.frozen === true,
+      fromFrozenByRun,
+      fromByHand: false,
+      toByHand: false,
+      masks,
+    };
     // a new transition starts its masks at 0, before its first frame
     for (const mask of masks) {
       StageMaskInternals.setDrivenBy(mask, transition);
       StageMaskInternals.setProgress(mask, 0);
     }
-    if (from && options.outgoing === 'freeze') from.frozen = true;
+    if (from && fromFrozenByRun) from.frozen = true;
     if (to) {
       to.frozen = options.incoming === 'freeze';
       to.needsPicture = true;
@@ -1809,13 +1923,10 @@ export class StageDirector extends StageRenderer {
 
     slot.layer = kept;
     if (!kept) this.#removeSlot(slot, errors);
-    if (left && !leftStays && !this.#isReferenced(left)) {
-      try {
-        this.#release(left);
-      } catch (error) {
-        errors.push(error);
-      }
-    }
+    // a pop() let the layer below run as it began; taken back, it has that layer stand still again.
+    // Below a hide() or a replace() the layer is frozen all along
+    else if (keep === 'from') this.#setBelowFrozen(slot, true);
+    if (!leftStays) this.#releaseUnused(left, errors);
     this.#masks.unuse(run.masks, errors);
     this.#slotsChanged();
 

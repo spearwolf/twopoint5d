@@ -370,6 +370,13 @@ await director.precompile(renderer, [
 
 A slot of a shape is `'layer'`, an effect, or `{effect?, mask}` for a masked slot.
 
+A shape goes with the masks its effects name: the director refuses an effect with a disposed mask
+wherever it is taken, so no stack has that shape again, and it would hold its pipeline, the mask and
+the scene of its stage until the director is disposed. It leaves with the `dispose()` of the mask —
+the shape drawn last with the next draw, one that still compiles with the end of its compile, one
+compiled for a mask disposed before the call at once. The mask of a slot counts by its options, and
+its shape stays.
+
 ### 4.5 What a mask costs
 
 | | full-screen draws | targets of the size of the drawing buffer |

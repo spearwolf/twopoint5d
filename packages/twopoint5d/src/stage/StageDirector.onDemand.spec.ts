@@ -154,6 +154,56 @@ describe('StageDirector drawing on demand', () => {
     expect(drawsIn(3)).toBe(0);
   });
 
+  describe('a running transition of a director inside', () => {
+    let inner: StageDirector;
+
+    beforeEach(() => {
+      inner = new StageDirector();
+      inner.setStack([a]);
+    });
+
+    it.each([
+      ['as a layer', () => inner],
+      [
+        'in a StageRenderer that is a layer',
+        () => {
+          const room = new StageRenderer();
+          room.add(inner);
+          return room;
+        },
+      ],
+    ])('draws every frame, the frame it ends in included: %s', (_place, layer) => {
+      idle((d) => d.show(layer()));
+      inner.replace(a, b, {duration: 0.08, easing: 'linear'});
+      let frames = 0;
+      while (inner.transitions.length > 0 && frames < 20) {
+        expect(drawsIn(1), `frame ${frames}`).toBe(1);
+        frames++;
+      }
+      expect(inner.transitions).toHaveLength(0);
+      expect(frames).toBeGreaterThanOrEqual(5);
+      expect(drawsIn(3)).toBe(0);
+    });
+
+    it('draws every frame while a manual one runs', () => {
+      idle((d) => d.show(inner));
+      const t = inner.replace(a, b, {manual: true});
+      expect(drawsIn(6)).toBe(6);
+      t.complete();
+      host.frame();
+      expect(drawsIn(3)).toBe(0);
+    });
+
+    it('draws nothing while the director inside is frozen', () => {
+      idle((d) => d.show(inner));
+      inner.replace(a, b, {duration: 1});
+      expect(drawsIn(3)).toBe(3);
+      director.freeze(inner);
+      host.frame();
+      expect(drawsIn(3)).toBe(0);
+    });
+  });
+
   describe('a change of the stack draws the next frame', () => {
     const c = () => fakeStage('c');
     it.each<[string, (d: StageDirector, x: {a: FakeStage; b: FakeStage}) => void]>([

@@ -229,7 +229,9 @@ pause menu continues on the very frame it was frozen at.
 first finishes a transition that still has the pushed stage — the pause menu pushed back while a
 `pop()` still fades it out — and a transition that runs in the slot below; a slot that such an end
 leaves without a layer goes, and the next one down is the slot below. A pause menu that a player
-opens and closes and opens again within the fade lies over a frozen level every time.
+opens and closes and opens again within the fade lies over a frozen level every time. A `pop()` that
+`reverse()` or `cancel()` takes back leaves the menu in its slot and freezes the level again with the
+end of the transition, unless `freeze()` or `run()` has set the level by hand since.
 
 `director.freeze(stage)` and `director.run(stage)` set it by hand, for a slot that no transition
 touches. A frozen layer whose size changes is drawn once at the new size, without an
@@ -496,10 +498,10 @@ output, no XR — and its quad puts on the vertex node it draws with, so the nod
 a frame would see and the first frame of the shape finds its material built. The target is the
 director's `outputRenderTarget`, or else the renderer's current one, the canvas outside of a frame.
 The shapes compile one after the other and the frames between them go on; a shape the director
-holds is skipped, what `precompile()` compiles stays until `dispose()`, or until the director draws
-or precompiles with another renderer, and a disposed director resolves at once. A transition
-without an `effect` cannot be named ahead; a game that wants it compiled gives it an effect of its
-own.
+holds is skipped, what `precompile()` compiles stays until `dispose()`, until the director draws or
+precompiles with another renderer, or until a mask its effect names is disposed (§4.4 of the masks
+proposal), and a disposed director resolves at once. A transition without an `effect` cannot be named
+ahead; a game that wants it compiled gives it an effect of its own.
 
 The shapes cover the composition of the director. The materials and pipelines of a layer build on
 its first draw, and a bloom of a layer builds its passes only in a draw — a compile never reaches

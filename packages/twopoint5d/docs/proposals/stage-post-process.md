@@ -211,9 +211,9 @@ None of the three allocates: the previous clear colour waits in a `Color` of the
 
 With a post-process, `asPassNode(renderer)` answers the output node, built on the first call. The
 pipeline of the stage is not used on this path: the node is a part of the graph of the composing
-renderer, which transforms once at its end. The pass of the build clears with the clear colour the
-renderer has while the composing pipeline runs, as the pass of a stage without a post-process
-does.
+renderer, which transforms once at its end. The pass of the build clears to transparent black, as
+the pass of a stage without a post-process does: the composing renderer sets that clear colour while
+its pipeline runs, whatever colour the renderer has.
 
 A composing `StageRenderer` asks its stages for their nodes in the frame after one of them
 announced a change, and keeps asking while a stage throws from `asPassNode()`: a `build()` that

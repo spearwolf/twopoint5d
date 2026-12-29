@@ -1345,7 +1345,10 @@ root.add(world);
 has one holder, a host such as a `Display` or a parent renderer: `add()` to another renderer, or
 `attach(host)`, takes it out of the one it was in; `detach()` lets go of the holder. A renderer
 takes neither itself nor a renderer that holds it — `add()` and `parent` throw there, before
-anything has moved.
+anything has moved. When a listener hangs the outer renderer into the inner one while the inner one
+joins, the `add()` of the listener succeeds, and the outer call is refused: its caller gets the
+error. After a listener of the resize the inner renderer still has its previous holder, after one of
+`OnRemoveFromParent` it has none.
 
 A `StageRenderer` hands its size and the pixel ratio of its host on to every stage, nested
 renderers included: `resize(width, height, pixelRatio)`. `root.width`, `root.height` and
@@ -1361,6 +1364,11 @@ refuses the size when its `resize()` throws:
 - in `attach(host)` or `parent = host` on a `Display` that already has a size, the renderer joins
   first and takes the size after: a stage that refuses it makes the call throw once the renderer
   has joined; the renderer keeps the size it had, and the next resize of the display asks again.
+
+A listener may call `resize()` of the renderer while its stages take a size: the later call counts,
+every stage ends at its size, and so does a stage that is joining through `add()` at that moment —
+unless a stage refuses the later size: the renderer then goes on with the one before, and a stage
+that took the later one keeps it until the next `resize()`, as above.
 
 What the stage itself keeps depends on where the throw comes from. A `Stage2D` whose projection
 throws keeps its previous container, view and camera. A `Stage2D` whose projection took the size
@@ -1552,6 +1560,11 @@ What the passes are:
 - a nested `StageRenderer` gives a `texture()` node of a target of its own, which the parent
   clears and draws the child into before its pipeline runs.
 
+Every pass clears to transparent black, whatever clear color the renderer of the display has: a
+stage covers only what it draws, and the clear color shows behind none of them. For a color behind
+all stages, set `scene.background` of the lowest one, or show them through a
+[`StageDirector`](#stage-transitions), which composes its layers over its own `setClearColor()`.
+
 `buildOutputNode` runs again on the next frame after a stage was added or removed, after a change
 of `renderOrder`, after a stage was renamed while `renderOrder` lists names, after a new
 `pipeline` or `buildOutputNode`, after a new `postProcess` of a `Stage2D`, after a stage of your
@@ -1608,7 +1621,9 @@ root.pipeline = new RootRenderPipeline(display.renderer!);
 ```
 
 A `buildOutputNode` you set still wins over the additive default; the composition itself is
-`RootRenderPipeline.buildOutputNode(passes)`, for a callback of your own to build on.
+`RootRenderPipeline.buildOutputNode(passes)`, for a callback of your own to build on. What is added
+up is the stages alone, without a clear color — for a color behind them, see
+[what the passes are](#composed-one-pass-per-stage-buildoutputnode).
 
 ### An effect on one stage
 
@@ -2072,7 +2087,8 @@ director tells shapes apart by their effect objects —, and `{effect?, mask}` f
 [mask](#no-hitch-precompile-with-masks). A shape the director holds is skipped — once its compile is
 through, when another `precompile()` still compiles it —, a shape whose compile failed is built and
 compiled again by the next call, and what `precompile()` compiles stays until the director is
-disposed, or until it draws or precompiles with another renderer. A transition without an `effect`
+disposed, until it draws or precompiles with another renderer, or until a
+[mask](#no-hitch-precompile-with-masks) its effect names is disposed. A transition without an `effect`
 cannot be named ahead: give it an effect of its own to compile it ahead.
 
 `precompile()` takes a `WebGPURenderer`, under either backend; a `WebGLRenderer`, and anything else
@@ -2184,8 +2200,11 @@ with last.
 
 `push()` with `below: 'freeze'` freezes the layer that stays below the new slot: a pause menu
 pushed back while its `pop()` still fades it out comes back over a frozen level. The layer runs
-again as `pop()` begins; `hide()`, `remove()` and `setStack()` let it run once the pushed slot has
-left the stack — `hide()` at the end of its transition.
+again as `pop()` begins — unless a transition with `outgoing: 'freeze'` is taking it away: its last
+picture goes, whatever the `pop()` does. `hide()`, `remove()` and `setStack()` let it run once the pushed slot has
+left the stack — `hide()` at the end of its transition. When `reverse()` or `cancel()` takes the
+`pop()` back, the pushed slot stays, and the layer below it stands still again once that transition
+has ended — unless you have set it by hand in the meantime.
 
 `director.freeze(stage)` and `director.run(stage)` set it by hand; `director.isFrozen(stage)` asks.
 A state set by hand is yours: the end of a transition with the layer as a source, and the `pop()`
@@ -2259,6 +2278,15 @@ nothing — its arguments are checked all the same, and an invalid one is refuse
 `remove()` still takes a stage out. A call whose listener disposes the director — one of
 an end, or one of `OnStageAdded` or `OnAddToParent` as a stage joins — changes nothing more: it
 answers a cancelled `StageTransition`, and `setStack()` and `setMask()` answer the director.
+
+The same holds for a listener of `OnStageAdded`, `OnStageRemoved`, `OnAddToParent` and
+`OnRemoveFromParent`, which run while a stage joins the director or leaves it: `add()`, `remove()`
+and the `dispose()` of a stage change the stack there as anywhere, as if they came right after the
+join. A stage that is taken out while it joins, from a listener of its resize as well, does not get
+in — `show()`, `replace()` and `push()` answer a cancelled `StageTransition`, `setStack()` goes on
+without it —, and a transition whose effect loses a mask stage that way is a cancelled one as well.
+Of a `remove()` and an `add()` of the stage that is joining the last one counts; `show()` refuses it
+with an error.
 
 ### Effects
 
@@ -2340,7 +2368,8 @@ A shape the stack has not had before builds a shader on its first frame; every l
 swaps textures and builds nothing. [`precompile()`](#no-hitch-on-the-first-transition) moves that
 build to the start. The director keeps the shapes `precompile()` compiled and the 16 it drew last;
 an older one builds again on its next visit, and a draw or a `precompile()` with another renderer
-builds them all again. A transition without an `effect` takes the shared crossfade, so that all of
+builds them all again. The shape of an effect that names a mask goes with the `dispose()` of that
+mask, precompiled or not. A transition without an `effect` takes the shared crossfade, so that all of
 them share one shape.
 
 ### A director that draws on demand
@@ -2385,7 +2414,7 @@ these by itself:
 | a new `clear`, `clearColor`, `clearAlpha`, `clearColorBuffer`, `clearDepthBuffer`, `clearStencilBuffer`, `pipeline`, `buildOutputNode`, `renderOrder` or `outputRenderTarget` of a `StageRenderer` among the layers, and its `invalidateOutputNode()` | the next frame |
 | a `resize()` to another size | the next frame |
 | a new camera, scene or `postProcess` of a stage, and the placement of a `CameraProjection` | the next frame |
-| any of the above inside a `StageRenderer` that is a layer | the next frame: the renderer passes it up to the director |
+| any of the above inside a `StageRenderer` that is a layer | the next frame: the renderer passes it up to the director; a running transition of a `StageDirector` in there draws every frame |
 | the restart of the host after a pause, a new renderer | that frame |
 | a texture the library loads — `TextureStore`, `TextureResource`, `TextureFactory#load()` and `loadAsync()` | the frame after it arrived |
 | `display.renderFrame()` of your own, for a screenshot | that frame |
@@ -3100,6 +3129,11 @@ await director.precompile(
 The shader holds what a mask reads: its `source`, its `invert`, and which of the slots share a mask
 stage. Another `StageMask` finds the shape compiled when the same slots share a mask stage and the
 source and the `invert` are the same — a mask, unlike an effect, goes by its options, not by its object.
+
+A mask that an effect names is part of that effect: once it is disposed, the director refuses the
+effect and lets go of every shape compiled with it, so a `matte()` per level leaves no pipeline
+behind when the level goes. A shape drawn last stays until the next draw, one that still compiles
+until its compile is through. The mask of a slot takes no shape along.
 
 ### What a mask costs
 

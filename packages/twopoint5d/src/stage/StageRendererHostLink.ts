@@ -107,7 +107,10 @@ export class StageRendererHostLink {
         errors.push(error);
       }
 
-      if (StageRendererDrawInternals.isStageRenderer(holder)) {
+      // a holder that has let go already — its remove() is what brought the renderer here, or a
+      // listener of that remove() has the renderer join again — is not asked a second time: a remove()
+      // that reaches a holder is always one that has something to take out, or one of the caller
+      if (StageRendererDrawInternals.isStageRenderer(holder) && holder.hasStage(this.#owner)) {
         try {
           holder.remove(this.#owner);
         } catch (error) {

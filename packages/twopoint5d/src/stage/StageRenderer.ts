@@ -52,6 +52,9 @@ function disposedError(member: string): Error {
 const ADD_THREW =
   'StageRenderer#add(): more than one listener of OnRemoveFromParent, OnStageRemoved, OnStageAdded and OnAddToParent or unsubscribe of the previous host threw';
 
+const ADD_REFUSED =
+  'StageRenderer#add(): more than one error on the way back from a stage that was refused after it left its holder';
+
 /**
  * One stage of a `StageRenderer` and the size it carries — the record `resize()` keeps of which
  * size each stage has taken. Read-only: the renderer writes it in `add()` and `resize()`, and
@@ -474,6 +477,11 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
    * whenever its `resize()` throws — a {@link Stage2D} also throws once it has taken the size, when
    * a listener of its camera change or resize threw.
    *
+   * A listener of a stage's resize may give this renderer another size: that call reaches every
+   * stage, and this one ends there and hands its own size to none of the stages behind. When a stage
+   * has refused the older size by then, its error comes out all the same, and the renderer keeps the
+   * later size.
+   *
    * `errors` of the `AggregateError` stands in the order in which the stages were added, the
    * error of a render target first.
    *
@@ -516,6 +524,8 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
     this.#pixelRatio = ratio;
     if (prevWidth !== width || prevHeight !== height || prevPixelRatio !== ratio) this.pictureChanged();
 
+    const isCurrent = (): boolean => this.#width === width && this.#height === height && this.#pixelRatio === ratio;
+
     const refusedByRenderTarget: unknown[] = [];
 
     try {
@@ -537,6 +547,10 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
       } catch (error) {
         refusedByStages.push(error);
       }
+      // a listener of that resize gave this renderer another size, and the call that did has asked
+      // every stage: the size of this one is out of date. A later call that was refused has put the
+      // size of this one back, and the loop goes on
+      if (!isCurrent()) break;
     }
 
     const refused = [...refusedByRenderTarget, ...refusedByStages];
@@ -544,10 +558,13 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
     if (refused.length > 0) {
       // while a stage refuses the size, this renderer keeps the one it carried into the call, so
       // the very same call goes through again as soon as that stage fits — written through, it
-      // would fall out of the size guard above and never reach the stage a second time
-      this.#width = prevWidth;
-      this.#height = prevHeight;
-      this.#pixelRatio = prevPixelRatio;
+      // would fall out of the size guard above and never reach the stage a second time. A size a
+      // later call has set since is not this call's to take back
+      if (isCurrent()) {
+        this.#width = prevWidth;
+        this.#height = prevHeight;
+        this.#pixelRatio = prevPixelRatio;
+      }
 
       if (refused.length === 1) throw refused[0];
 
@@ -565,7 +582,8 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
 
   /**
    * Hands width, height and pixel ratio to the stage of the item, unless the item carries them
-   * already, and writes them into the item as soon as the stage has taken them. {@link resize}
+   * already, and writes them into the item; one whose stage refuses them gets back what it carried.
+   * {@link resize}
    * calls it for every stage, {@link add} for the new stage before it is in {@link stages}. An
    * override that throws counts as the stage refusing the size (see `resize()`).
    *
@@ -576,13 +594,24 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
     // every item is a record this renderer built in add(); `readonly` keeps callers outside of it
     // from writing, and this is where the renderer writes
     const record: StageItemRecord = stageItem;
-    if (record.width !== width || record.height !== height || record.pixelRatio !== pixelRatio) {
-      // the size a stage refuses is not the size it shows: the item keeps the one it had, so the
-      // next resize() asks that stage again instead of taking it for done
+    const {width: prevWidth, height: prevHeight, pixelRatio: prevPixelRatio} = record;
+    if (prevWidth === width && prevHeight === height && prevPixelRatio === pixelRatio) return;
+    // written before the stage is asked: a listener of its resize may hand it another size through
+    // this method, which has to see the size the stage is taking now and has the last word
+    record.width = width;
+    record.height = height;
+    record.pixelRatio = pixelRatio;
+    try {
       record.stage.resize(width, height, pixelRatio);
-      record.width = width;
-      record.height = height;
-      record.pixelRatio = pixelRatio;
+    } catch (error) {
+      // the size a stage refuses is not the size it shows: the item gets back the one it had, so the
+      // next resize() asks that stage again instead of taking it for done
+      if (record.width === width && record.height === height && record.pixelRatio === pixelRatio) {
+        record.width = prevWidth;
+        record.height = prevHeight;
+        record.pixelRatio = prevPixelRatio;
+      }
+      throw error;
     }
   }
 
@@ -1104,7 +1133,7 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
   /**
    * Draws the stage of the item into the current target of the renderer; called for every stage
    * of the order in the plain mode and in the whole-picture mode. The composed mode takes
-   * the `asPassNode()` of every stage and call this hook for none of them — an override that
+   * the `asPassNode()` of every stage and calls this hook for none of them — an override that
    * draws differently has no effect there.
    */
   protected renderStage(stageItem: StageItem, renderer: WebGPURenderer): void {
@@ -1149,6 +1178,46 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
   }
 
   /**
+   * Whether `stage` can still join this renderer: neither of the two is disposed, and the renderer
+   * does not hold it. Asked again after the `resize()` of a stage and after a child has left its
+   * holder: both run listeners, and a listener can change either.
+   */
+  #canTakeIn(stage: IStage): boolean {
+    return !this.#disposed && !this.hasStage(stage) && (stage as {isDisposed?: unknown}).isDisposed !== true;
+  }
+
+  /**
+   * Refuses a stage this renderer cannot hold: this renderer itself, one that holds it further up,
+   * and, while it composes, a stage without a pass node. Asked again after listeners have run, as
+   * {@link #canTakeIn} is.
+   */
+  #refuseUnfit(stage: IStage): void {
+    // a renderer that is this one, or holds it further up, would draw itself without end: every
+    // resize(), updateFrame() and renderTo() would go round in a circle
+    if (stage instanceof StageRenderer) {
+      for (
+        let holder: StageRendererParentType | undefined = this;
+        holder instanceof StageRenderer;
+        holder = holder.#hostLink.holder
+      ) {
+        if (holder === stage) {
+          throw new Error(
+            holder === this
+              ? `StageRenderer#add() cannot take the stage ${describeValue(stage.name)}: that stage is this renderer`
+              : `StageRenderer#add() cannot take the stage ${describeValue(stage.name)}: that stage holds this renderer`,
+          );
+        }
+      }
+    }
+
+    // every stage of a composing renderer hands in its pass node: refused here, the stage would
+    // make every frame throw from the rebuild of the output node
+    if (this.#renderMode() === 'composed' && !hasAsPassNode(stage)) {
+      throw new TypeError(`StageRenderer#add() cannot take the stage ${describeValue(stage.name)}: that stage ${NO_PASS_NODE}`);
+    }
+  }
+
+  /**
    * Add a stage. The stage must implement both {@link IStage} and
    * {@link IRenderable}. Returns `this` for chaining.
    *
@@ -1170,7 +1239,8 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
    * A `StageRenderer` added here becomes the child of this renderer, the same
    * as `child.parent = this`: it leaves the host or the renderer that held
    * it, `parent` answers this renderer, and it gets its `OnAddToParent` after
-   * `OnStageAdded` went out here. A renderer has one holder.
+   * `OnStageAdded` went out here — unless a listener of that event has taken it
+   * out again. A renderer has one holder.
    *
    * A listener that throws does not cut the call short — one of
    * `OnRemoveFromParent` at a child and of `OnStageRemoved` at its previous
@@ -1185,6 +1255,15 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
    * another holder, while the child leaves its previous one ends the call there:
    * the child is not added. What came before stays: the child has taken the size
    * of this renderer and has left its previous holder.
+   *
+   * A listener of the `resize()` that disposes this renderer or the stage, or
+   * adds the stage itself, ends the call: it is not taken in a second time, and
+   * a child keeps the holder it has then. One that gives this renderer another
+   * size has the stage take that size before it joins; so does a listener of the
+   * move of a child out of its previous holder. A stage that refuses that size,
+   * a child that holds this renderer by then and a stage without `asPassNode()`
+   * under a renderer that composes by then are refused as above: after its
+   * `resize()` a child keeps its holder, after the move it has none.
    *
    * On an eventized stage — every `Stage2D` and every `StageRenderer` — it
    * listens for `OnStageAfterCameraChanged` and `OnStageAfterSceneChanged`
@@ -1207,46 +1286,52 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
       throw new Error(`StageRenderer#add() cannot take the stage ${describeValue(stage.name)}: that stage has been disposed`);
     }
 
-    // a renderer that is this one, or holds it further up, would draw itself without end: every
-    // resize(), updateFrame() and renderTo() would go round in a circle
-    if (stage instanceof StageRenderer) {
-      for (
-        let holder: StageRendererParentType | undefined = this;
-        holder instanceof StageRenderer;
-        holder = holder.#hostLink.holder
-      ) {
-        if (holder === stage) {
-          throw new Error(
-            holder === this
-              ? `StageRenderer#add() cannot take the stage ${describeValue(stage.name)}: that stage is this renderer`
-              : `StageRenderer#add() cannot take the stage ${describeValue(stage.name)}: that stage holds this renderer`,
-          );
-        }
-      }
-      // a renderer that takes no parent renderer refuses here, before it leaves its holder
-      stage.#hostLink.parentGuard?.(this);
-    }
-
-    // every stage of a composing renderer hands in its pass node: refused here, the stage would
-    // make every frame throw from the rebuild of the output node
-    if (this.#renderMode() === 'composed' && !hasAsPassNode(stage)) {
-      throw new TypeError(`StageRenderer#add() cannot take the stage ${describeValue(stage.name)}: that stage ${NO_PASS_NODE}`);
-    }
+    const child = stage instanceof StageRenderer ? stage : undefined;
+    this.#refuseUnfit(stage);
+    // a renderer that takes no parent renderer refuses here, before it leaves its holder
+    if (child) child.#hostLink.parentGuard?.(this);
 
     const item: StageItemRecord = {stage, width: 0, height: 0, pixelRatio: 1};
 
     // the size first: a stage that refuses it leaves with its error before anything here, on the
     // stage or at the previous holder of a child renderer has changed
-    this.resizeStage(item, this.width, this.height, this.pixelRatio);
+    let {width, height, pixelRatio} = this;
+    this.resizeStage(item, width, height, pixelRatio);
+
+    // whether the stage still joins, asked each time listeners have run: throws for a stage this
+    // renderer refuses by now. A listener may have resized this renderer, which does not reach a stage
+    // that has not joined yet: the stage gets that size here. Once, not in a loop: a listener that
+    // changes the size every time would never let it end. Compared with the size handed on, not with
+    // the item, which an override that leaves out super.resizeStage() never writes
+    const stillJoins = (): boolean => {
+      if (!this.#canTakeIn(stage)) return false;
+      this.#refuseUnfit(stage);
+      if (this.width === width && this.height === height && this.pixelRatio === pixelRatio) return true;
+      ({width, height, pixelRatio} = this);
+      this.resizeStage(item, width, height, pixelRatio);
+      if (!this.#canTakeIn(stage)) return false;
+      this.#refuseUnfit(stage);
+      return true;
+    };
+
+    // before a child leaves its holder: it does not give that up for a join that does not come
+    if (!stillJoins()) return this;
 
     const errors: unknown[] = [];
 
-    const child = stage instanceof StageRenderer ? stage : undefined;
     if (child) {
       // a renderer has one holder: a child leaves its host or the renderer that held it. A listener
-      // of the move out can have disposed either renderer or given the child another holder: this
-      // renderer does not take the child in then
-      if (!child.#hostLink.leave(errors) || this.#disposed) {
+      // of the move out, or of the size the child takes after it, can have disposed either renderer,
+      // given the child another holder or added it here itself: this renderer does not take the child
+      // in then
+      let joins = false;
+      try {
+        joins = child.#hostLink.leave(errors) && stillJoins() && child.#hostLink.holder === undefined;
+      } catch (error) {
+        // the refusal comes first, the listeners that threw on the way are not lost
+        throwCollected([error, ...errors], ADD_REFUSED);
+      }
+      if (!joins) {
         throwCollected(errors, ADD_THREW);
         return this;
       }
@@ -1295,7 +1380,9 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
     } catch (error) {
       errors.push(error);
     }
-    if (child) child.#hostLink.announceJoin(errors);
+    // a listener of OnStageAdded may have taken the child out again; one that then added it anew has
+    // had its OnAddToParent sent by that call, under another item
+    if (child && this.#stages.includes(item)) child.#hostLink.announceJoin(errors);
 
     throwCollected(errors, ADD_THREW);
     return this;
@@ -1343,8 +1430,9 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
       // another parent built from them stays valid; three.js allocates the memory again on the next draw.
       this.#releasePassMemoryOf(stage);
       // the child still names this renderer as its holder; letting go is a move both sides make,
-      // whichever of them started it
-      if (stage instanceof StageRenderer && stage.parent === this) stage.#hostLink.leave(errors);
+      // whichever of them started it. A listener of OnStageRemoved may have added the child again: it
+      // stays then, and its place among the stages is the one it has now
+      if (stage instanceof StageRenderer && stage.parent === this && !this.hasStage(stage)) stage.#hostLink.leave(errors);
       throwCollected(errors, 'StageRenderer#remove(): more than one listener of OnStageRemoved and OnRemoveFromParent threw');
     }
     return this;

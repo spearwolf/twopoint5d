@@ -42,7 +42,17 @@ export interface Run {
   readonly transition: StageTransition;
   readonly from: Layer | undefined;
   readonly to: Layer | undefined;
-  readonly fromWasFrozen: boolean;
+  /**
+   * Whether `from` was frozen before the transition: a transition that leaves it in its slot gives it
+   * back in this state. A `pop()` above the slot, and one that is taken back, write it when they
+   * thaw or freeze `from`.
+   */
+  fromWasFrozen: boolean;
+  /**
+   * Whether the transition froze `from` itself, by `outgoing: 'freeze'`: `from` then stands still
+   * until its end, whatever a `pop()` above the slot does.
+   */
+  readonly fromFrozenByRun: boolean;
   /**
    * Whether a `freeze()` or `run()` reached `from` while the transition ran: its state is then the
    * caller's, and the end of the transition leaves it as it is.
@@ -62,10 +72,15 @@ export interface Slot {
   /** What the slot shows while no transition runs in it. */
   layer?: Layer;
   run?: Run;
-  /** The layer a push() froze below this one, which runs again when this slot goes. */
+  /**
+   * The layer a `push()` froze below this one, which runs again when this slot goes, and as a `pop()`
+   * begins; a `pop()` taken back freezes it again.
+   */
   frozeBelow?: Layer;
   /** The mask of the slot: it stays through replace() and goes with the slot. */
   mask?: StageMask;
+  /** The mask stage `mask` took a use of. */
+  maskLayer?: Layer;
 }
 
 /**

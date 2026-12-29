@@ -25,6 +25,7 @@ import {
   OnStageAfterSceneChanged,
   OnStageDispose,
   OnStageRemoved,
+  OnStageResize,
 } from '../events.js';
 import type {DisplayEventProps} from '../display/types.js';
 import type {IRenderable} from './IRenderable.js';
@@ -32,12 +33,13 @@ import type {IStage} from './IStage.js';
 import type {IStageRendererHost, StageRendererHostUnsubscribe} from './IStageRendererHost.js';
 import {ClearStage} from './ClearStage.js';
 import {createBloomOutputNodeBuilder} from './outputNodeBuilders.js';
+import {OrthographicProjection} from './OrthographicProjection.js';
 import {ParallaxProjection} from './ParallaxProjection.js';
 import {RootRenderPipeline} from './RootRenderPipeline.js';
 import {Stage2D} from './Stage2D.js';
 import {StageRenderer} from './StageRenderer.js';
 import {StageRenderTargetPool} from './StageRenderTargetPool.js';
-import {emit, eventize, getSubscriptionCount, on, retain} from '@spearwolf/eventize';
+import {emit, eventize, getSubscriptionCount, on, once, retain} from '@spearwolf/eventize';
 
 // the BloomNodes reachable from `root`, found through Node#getChildren()
 function findBlooms(root: Node): BloomNode[] {
@@ -631,6 +633,258 @@ describe('StageRenderer', () => {
       sr.add(fakeStage('a'));
       expect(warn).not.toHaveBeenCalled();
       warn.mockRestore();
+    });
+
+    describe('a listener that steps in while a stage joins or leaves', () => {
+      let sr: StageRenderer;
+      let stage: Stage2D;
+      let added: Mock;
+
+      beforeEach(() => {
+        sr = new StageRenderer();
+        sr.resize(64, 64);
+        stage = new Stage2D(new OrthographicProjection('xy|bottom-left'));
+        added = vi.fn();
+        on(sr, OnStageAdded, added);
+      });
+
+      it('add() does not take in a stage a listener of its resize disposes', () => {
+        once(stage, OnStageResize, () => stage.dispose());
+        expect(sr.add(stage)).toBe(sr);
+        expect(sr.stages).toHaveLength(0);
+        expect(added).not.toHaveBeenCalled();
+      });
+
+      it('add() takes nothing into a renderer a listener of the resize disposes', () => {
+        once(stage, OnStageResize, () => sr.dispose());
+        sr.add(stage);
+        expect(sr.stages).toHaveLength(0);
+        expect(getSubscriptionCount(stage)).toBe(0);
+      });
+
+      it('add() takes a stage in once that a listener of its resize has added', () => {
+        once(stage, OnStageResize, () => sr.add(stage));
+        sr.add(stage);
+        expect(sr.stages).toHaveLength(1);
+        expect(added).toHaveBeenCalledTimes(1);
+        sr.remove(stage);
+        expect(sr.stages).toHaveLength(0);
+      });
+
+      it('add() leaves a child at its holder when a listener of its resize disposes the renderer', () => {
+        const p = new StageRenderer();
+        const child = new StageRenderer(p);
+        child.add(stage);
+        once(stage, OnStageResize, () => sr.dispose());
+        sr.add(child);
+        expect(child.parent).toBe(p);
+        expect(p.hasStage(child)).toBe(true);
+        expect(sr.stages).toHaveLength(0);
+      });
+
+      it('add() hands a stage the size a listener of its resize gave the renderer', () => {
+        once(stage, OnStageResize, () => sr.resize(32, 32));
+        sr.add(stage);
+        expect(stage.width).toBe(32);
+        expect(stage.height).toBe(32);
+        expect(sr.stages[0]).toMatchObject({stage, width: 32, height: 32});
+      });
+
+      it('add() hands the size on once more only, however often a listener changes it', () => {
+        let size = 64;
+        on(stage, OnStageResize, () => sr.resize(--size, size));
+        sr.add(stage);
+        expect(sr.stages).toHaveLength(1);
+        expect(size).toBe(62);
+      });
+
+      describe('at a child', () => {
+        let p: StageRenderer;
+        let child: StageRenderer;
+
+        beforeEach(() => {
+          p = new StageRenderer();
+          child = new StageRenderer(p);
+          child.name = 'child';
+          child.add(stage);
+        });
+
+        it('add() hands a child the size a listener of its leave gave the renderer', () => {
+          once(child, OnRemoveFromParent, () => sr.resize(32, 32));
+          sr.add(child);
+          expect([child.width, child.height]).toEqual([32, 32]);
+          expect(stage.width).toBe(32);
+          expect(sr.stages[0]).toMatchObject({stage: child, width: 32, height: 32});
+        });
+
+        it('add() hands that size on once, however often a listener changes it', () => {
+          let size = 64;
+          once(child, OnRemoveFromParent, () => {
+            on(stage, OnStageResize, () => sr.resize(--size, size));
+            sr.resize(--size, size);
+          });
+          sr.add(child);
+          expect(child.parent).toBe(sr);
+          expect(size).toBe(62);
+        });
+
+        it('add() leaves a child to the holder a listener of that resize gives it', () => {
+          const other = new StageRenderer();
+          once(child, OnRemoveFromParent, () => {
+            once(stage, OnStageResize, () => other.add(child));
+            sr.resize(32, 32);
+          });
+          sr.add(child);
+          expect(child.parent).toBe(other);
+          expect(sr.stages).toHaveLength(0);
+          expect(other.stages).toHaveLength(1);
+        });
+
+        it('add() does not take in a child that refuses that size, and its error comes before those of the listeners', () => {
+          const refusal = new Error('stage refused the size');
+          const failure = new Error('the listener failed');
+          const picky = fakeStage('picky');
+          picky.resize.mockImplementation((width: number) => {
+            if (width === 32) throw refusal;
+          });
+          child.add(picky);
+          once(child, OnRemoveFromParent, () => {
+            sr.resize(32, 32);
+            throw failure;
+          });
+          const error = thrownBy(() => sr.add(child)) as AggregateError;
+          expect(error).toBeInstanceOf(AggregateError);
+          expect(error.errors).toEqual([refusal, failure]);
+          expect(sr.stages).toHaveLength(0);
+          expect(child.parent).toBeUndefined();
+        });
+
+        it('add() refuses a child that holds the renderer since a listener of its resize, and leaves it at its holder', () => {
+          once(stage, OnStageResize, () => child.add(sr));
+          expect(() => sr.add(child)).toThrow(
+            new Error('StageRenderer#add() cannot take the stage "child": that stage holds this renderer'),
+          );
+          expect(sr.stages).toHaveLength(0);
+          expect(child.parent).toBe(p);
+          expect(sr.parent).toBe(child);
+        });
+
+        it('add() refuses a child that holds the renderer since a listener of its leave', () => {
+          once(child, OnRemoveFromParent, () => child.add(sr));
+          expect(() => sr.add(child)).toThrow(
+            new Error('StageRenderer#add() cannot take the stage "child": that stage holds this renderer'),
+          );
+          expect(sr.stages).toHaveLength(0);
+          expect(child.parent).toBeUndefined();
+          expect(sr.parent).toBe(child);
+        });
+
+        it('add() sends no OnAddToParent from a child a listener of OnStageAdded takes out', () => {
+          const log: [string, unknown][] = [];
+          on(child, OnAddToParent, () => log.push(['joined', child.parent]));
+          p.remove(child);
+          on(child, OnRemoveFromParent, () => log.push(['left', child.parent]));
+          once(sr, OnStageAdded, () => sr.remove(child));
+          sr.add(child);
+          expect(log).toEqual([['left', undefined]]);
+        });
+
+        it('add() sends one OnAddToParent from a child a listener of OnStageAdded takes out and in again', () => {
+          const joined = vi.fn();
+          on(child, OnAddToParent, joined);
+          // a flag, not once(): the add() in here sends OnStageAdded again while the listener runs
+          let first = true;
+          on(sr, OnStageAdded, () => {
+            if (!first) return;
+            first = false;
+            sr.remove(child).add(child);
+          });
+          sr.add(child);
+          expect(child.parent).toBe(sr);
+          expect(joined).toHaveBeenCalledTimes(1);
+        });
+      });
+
+      it('add() refuses a stage without asPassNode() when its resize made the renderer compose', () => {
+        const bare = fakeStage('bare');
+        bare.resize.mockImplementation(() => {
+          sr.pipeline = fakeRootPipeline() as any;
+        });
+        expect(() => sr.add(bare)).toThrow(TypeError);
+        expect(sr.stages).toHaveLength(0);
+      });
+
+      describe('resize() within resize()', () => {
+        let a: Stage2D;
+        let b: Stage2D;
+
+        const sizes = () => [sr.width, a.width, b.width, ...sr.stages.map((item) => item.width)];
+
+        beforeEach(() => {
+          a = stage;
+          b = new Stage2D(new OrthographicProjection('xy|bottom-left'));
+          sr.add(a).add(b);
+        });
+
+        it('leaves every stage at the size of the later call, and hands none of them the older one after it', () => {
+          const seen: number[] = [];
+          on(b, OnStageResize, () => seen.push(b.width));
+          once(a, OnStageResize, () => sr.resize(32, 32));
+          sr.resize(100, 100);
+          expect(sizes()).toEqual([32, 32, 32, 32, 32]);
+          expect(seen).toEqual([32]);
+        });
+
+        it('reaches the stage whose listener gives the renderer the size it had', () => {
+          once(a, OnStageResize, () => sr.resize(64, 64));
+          sr.resize(100, 100);
+          expect(sizes()).toEqual([64, 64, 64, 64, 64]);
+        });
+
+        it('keeps the size of the later call when a stage refuses the older one', () => {
+          const refusal = new Error('stage refused the size');
+          const picky = fakeStage('picky');
+          picky.resize.mockImplementation((width: number) => {
+            if (width === 100) throw refusal;
+          });
+          sr = new StageRenderer();
+          sr.resize(64, 64);
+          sr.add(picky).add(a).add(b);
+          once(a, OnStageResize, () => sr.resize(32, 32));
+          expect(thrownBy(() => sr.resize(100, 100))).toBe(refusal);
+          expect(sizes()).toEqual([32, 32, 32, 32, 32, 32]);
+        });
+
+        it('goes on with its own size when the later call is refused, and the next call brings the stages that took it along', () => {
+          const refusal = new Error('stage refused the size');
+          const picky = fakeStage('picky');
+          picky.resize.mockImplementation((width: number) => {
+            if (width === 32) throw refusal;
+          });
+          sr.add(picky);
+          let caught: unknown;
+          once(b, OnStageResize, () => {
+            caught = thrownBy(() => sr.resize(32, 32));
+          });
+          sr.resize(100, 100);
+          expect(caught).toBe(refusal);
+          expect(sr.width).toBe(100);
+          expect(sr.stages[2]).toMatchObject({stage: picky, width: 100});
+          // a and b took the size of the refused call and keep it until the renderer is resized again
+          expect([a.width, b.width, sr.stages[0]?.width, sr.stages[1]?.width]).toEqual([32, 32, 32, 32]);
+          sr.resize(100, 100);
+          expect(sizes()).toEqual([100, 100, 100, 100, 100, 100]);
+        });
+      });
+
+      it('remove() leaves a child in that a listener of OnStageRemoved adds again', () => {
+        const child = new StageRenderer();
+        sr.add(child);
+        on(sr, OnStageRemoved, () => sr.add(child));
+        sr.remove(child);
+        expect(sr.stages.map((item) => item.stage)).toEqual([child]);
+        expect(child.parent).toBe(sr);
+      });
     });
 
     describe('the pixel ratio', () => {
@@ -3039,6 +3293,33 @@ describe('StageRenderer', () => {
       expect(pipeline.needsUpdate, 'the first frame builds').toBe(true);
       pipeline.needsUpdate = false;
     };
+
+    it('the pipeline runs with a transparent black clear color, and the renderer has its own back afterwards', () => {
+      const sr = new StageRenderer();
+      sr.resize(100, 100);
+      sr.add(new Stage2D(new ParallaxProjection('xy|bottom-left', {fit: 'contain', width: 100})));
+      const pipeline = fakeRootPipeline();
+      sr.pipeline = pipeline as any;
+      renderer.setClearColor(new Color(0x336699), 1);
+
+      const during: [number, number][] = [];
+      const failure = new Error('the draw failed');
+      let throws = false;
+      pipeline.render.mockImplementation(() => {
+        during.push([renderer.__clearColor.getHex(), renderer.__clearAlpha]);
+        if (throws) throw failure;
+      });
+
+      sr.renderTo(renderer as any);
+      expect([renderer.__clearColor.getHex(), renderer.__clearAlpha]).toEqual([0x336699, 1]);
+      throws = true;
+      expect(thrownBy(() => sr.renderTo(renderer as any))).toBe(failure);
+      expect([renderer.__clearColor.getHex(), renderer.__clearAlpha]).toEqual([0x336699, 1]);
+      expect(during).toEqual([
+        [0x000000, 0],
+        [0x000000, 0],
+      ]);
+    });
 
     it('swapping the projection of a Stage2D after the first render keeps the output node', () => {
       const {sr, stage, buildOutputNode, pipeline} = makeComposedSetup();

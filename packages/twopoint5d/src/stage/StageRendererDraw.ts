@@ -91,6 +91,9 @@ export class StageRendererDraw {
   #callerToneMapping: WebGPURenderer['toneMapping'] = NoToneMapping;
   #callerOutputColorSpace: WebGPURenderer['outputColorSpace'] = ColorManagement.workingColorSpace;
 
+  readonly #callerClearColor = new Color(0x000000);
+  #callerClearAlpha = 1;
+
   constructor(owner: StageRenderer) {
     this.#owner = owner;
   }
@@ -212,18 +215,30 @@ export class StageRendererDraw {
   }
 
   /**
-   * Clears color and depth of the current target to transparent black. The color is set
-   * along with the alpha: with `renderer.alpha === false` a WebGPU clear keeps the RGB of the
-   * clear color at alpha 0, and an additive composition would add that tint once per child.
+   * Makes transparent black the clear color of the renderer until `endTransparentClear()`. The color
+   * is set along with the alpha: with `renderer.alpha === false` a WebGPU clear keeps the RGB of the
+   * clear color at alpha 0, and an additive composition would add that tint once per layer.
+   *
+   * The values of the caller wait in fields, as those of `beginLinearOutput()` do.
    */
-  clearToTransparentBlack(renderer: WebGPURenderer): void {
-    const oldClearAlpha = renderer.getClearAlpha();
-    renderer.getClearColor(this.#oldClearColor);
+  beginTransparentClear(renderer: WebGPURenderer): void {
+    renderer.getClearColor(this.#callerClearColor);
+    this.#callerClearAlpha = renderer.getClearAlpha();
     renderer.setClearColor(TRANSPARENT_BLACK, 0);
+  }
+
+  /** Gives the renderer back the clear color and alpha `beginTransparentClear()` took from it. */
+  endTransparentClear(renderer: WebGPURenderer): void {
+    renderer.setClearColor(this.#callerClearColor, this.#callerClearAlpha);
+  }
+
+  /** Clears color and depth of the current target to transparent black, see `beginTransparentClear()`. */
+  clearToTransparentBlack(renderer: WebGPURenderer): void {
+    this.beginTransparentClear(renderer);
     try {
       renderer.clear(true, true, false);
     } finally {
-      renderer.setClearColor(this.#oldClearColor, oldClearAlpha);
+      this.endTransparentClear(renderer);
     }
   }
 

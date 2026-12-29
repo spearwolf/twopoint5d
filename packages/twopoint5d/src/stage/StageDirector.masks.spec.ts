@@ -10,6 +10,7 @@ import {Stage2D} from './Stage2D.js';
 import {StageDirector} from './StageDirector.js';
 import {StageMask} from './StageMask.js';
 import {StageRenderer} from './StageRenderer.js';
+import {StageRendererInternals} from './StageRendererTargets.js';
 import {crossfade, matte, type StageTransitionEffect, type StageTransitionInput} from './transitionEffects.js';
 
 describe('StageDirector masks', () => {
@@ -1479,6 +1480,92 @@ describe('StageDirector masks', () => {
       director.setMask(level, other);
       director.dispose();
       expect(() => other.dispose()).not.toThrow();
+    });
+  });
+
+  describe('a listener that takes a stage out while a mask joins', () => {
+    /** Runs `act` when the director takes in the renderer it draws `stage` with. */
+    const onJoinOf = (stage: IStage, act: () => void) => {
+      on(director, OnStageAdded, ({stage: joined}: {stage: IStage}) => {
+        if ((joined as StageRenderer).stages[0]?.stage === stage) act();
+      });
+    };
+
+    it('setMask() lets go of the mask stage when a listener of its join hides the masked stage', () => {
+      director.setStack([level]);
+      onJoinOf(fogStage, () => director.hide(level));
+      expect(director.setMask(level, fog)).toBe(director);
+      expect(names(director.stack)).toEqual([]);
+      expect(director.stages).toHaveLength(0);
+    });
+
+    it('setMask() lets go of the mask a listener of the join put on the slot', () => {
+      const other = new StageMask(fakeStage('other'));
+      director.setStack([level]);
+      onJoinOf(fogStage, () => director.setMask(level, other));
+      director.setMask(level, fog);
+      expect(director.maskOf(level)).toBe(fog);
+      expect(ordered()).toEqual(['level', 'fog']);
+      expect(director.stages).toHaveLength(2);
+    });
+
+    it('show() with a mask shows the stage unmasked when a listener of its join removes the mask stage', () => {
+      onJoinOf(level, () => director.remove(fogStage));
+      expect(director.show(level, {mask: fog}).state).toBe('finished');
+      expect(names(director.stack)).toEqual(['level']);
+      expect(director.maskOf(level)).toBeUndefined();
+      expect(ordered()).toEqual(['level']);
+      expect(director.stages).toHaveLength(1);
+    });
+
+    it('replace() through a matte answers a cancelled transition when a listener of a join removes its mask stage', () => {
+      for (const joining of [nextLevel, fogStage]) {
+        director = new StageDirector();
+        director.resize(64, 64);
+        director.setStack([stars, level]);
+        onJoinOf(joining, () => director.remove(fogStage));
+        const t = director.replace(level, nextLevel, {effect: matte({mask: fog}), duration: 1});
+        expect(t.state).toBe('cancelled');
+        expect(director.transitions).toHaveLength(0);
+        expect(names(director.stack)).toEqual(['stars', 'level']);
+        expect(ordered()).toEqual(['stars', 'level']);
+        expect(director.stages).toHaveLength(2);
+      }
+    });
+
+    it('a mask a listener takes out and puts on another slot belongs to that slot alone', () => {
+      const moveFog = () => {
+        director.remove(fogStage);
+        director.setMask(stars, fog);
+      };
+      director.setStack([stars, level]);
+      onJoinOf(nextLevel, moveFog);
+      const t = director.replace(level, nextLevel, {effect: matte({mask: fog}), duration: 1});
+      expect(t.state).toBe('cancelled');
+      expect(names(director.stack)).toEqual(['stars', 'level']);
+      expect(director.maskOf(stars)).toBe(fog);
+      expect(ordered()).toEqual(['stars', 'level', 'fog']);
+
+      director.setMask(stars, undefined);
+      director.show(nextLevel, {mask: fog});
+      expect(director.maskOf(nextLevel)).toBeUndefined();
+      expect(director.maskOf(stars)).toBe(fog);
+      director.hide(nextLevel);
+      expect(ordered()).toEqual(['stars', 'level', 'fog']);
+      expect(director.stages).toHaveLength(3);
+    });
+
+    it('a mask stage at a scale that a listener of its leave takes in again keeps that scale', () => {
+      const own = new StageRenderer();
+      const half = new StageMask(own, {scale: 0.5});
+      director.setStack([level]);
+      director.setMask(level, half);
+      once(director, OnStageRemoved, () => director.setMask(level, half));
+      const setScale = vi.spyOn(StageRendererInternals, 'setPassTargetScale');
+      director.setMask(level, undefined);
+      expect(director.maskOf(level)).toBe(half);
+      expect(setScale.mock.calls.at(-1)).toEqual([own, 0.5]);
+      setScale.mockRestore();
     });
   });
 

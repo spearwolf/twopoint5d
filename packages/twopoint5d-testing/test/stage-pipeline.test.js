@@ -782,6 +782,81 @@ describe('StageRenderer — pipeline integration', () => {
     expect(isNearColor(rgb, [0, 0, 0]), `where no stage draws, got ${rgb}`).to.be.true;
   });
 
+  for (const alpha of [true, false]) {
+    describe(`an opaque clear color of the renderer, ${alpha ? 'with' : 'without'} alpha`, () => {
+      /**
+       * A display whose renderer clears to opaque red, and `count` stages of the size of a target of
+       * 64 x 64 pixels, each with a green square left of the middle.
+       *
+       * @param {number} count
+       */
+      async function makeSquares(count) {
+        host = makeContainer({width: 64, height: 64});
+        display = alpha ? new Display(host) : new Display(host, {alpha: false});
+        await display.start();
+        assert.exists(display.renderer, 'the renderer of the display after start()');
+        const renderer = display.renderer;
+        renderer.setClearColor(new Color('#f00'), 1);
+
+        const target = keep(new RenderTarget(64, 64));
+        const geometry = keep(new PlaneGeometry(16, 16));
+        const material = keep(new MeshBasicMaterial({color: new Color('#0f0')}));
+        const stages = Array.from({length: count}, () => {
+          const stage = keep(new Stage2D(new OrthographicProjection('xy|bottom-left')));
+          const mesh = new Mesh(geometry, material);
+          mesh.position.x = -16;
+          stage.scene.add(mesh);
+          return stage;
+        });
+
+        /** Draws the stages through a renderer of their own, composed or not, and reads the target back. */
+        const draw = async (/** @type {{composed: boolean}} */ {composed}) => {
+          const root = new StageRenderer();
+          if (composed) {
+            const pipeline = keep(new RootRenderPipeline(renderer));
+            // without the output transform the pipeline hands the RGB of the passes through as it is
+            pipeline.outputColorTransform = false;
+            root.pipeline = pipeline;
+          }
+          // the renderer lets go first
+          keep(root);
+          for (const stage of stages) root.add(stage);
+          root.outputRenderTarget = target;
+          root.resize(64, 64);
+          root.renderTo(renderer);
+          return readTargetPixels(renderer, target);
+        };
+        return {stages, draw};
+      }
+
+      /** @param {ArrayLike<number>} pixels */
+      const expectSquareOnNothing = (pixels) => {
+        expect(isNearColor(rgbAt(pixels, 64, 16, 32), [0, 255, 0]), `the square, got ${rgbAt(pixels, 64, 16, 32)}`).to.be.true;
+        const rgb = rgbAt(pixels, 64, 48, 32);
+        expect(isNearColor(rgb, [0, 0, 0]), `where no stage draws, got ${rgb}`).to.be.true;
+      };
+      const alphaAt = (/** @type {ArrayLike<number>} */ pixels, /** @type {number} */ x, /** @type {number} */ y) =>
+        valueAt(pixels, (y * 64 + x) * 4 + 3);
+
+      it('composed mode: leaves no tint behind the stages of a RootRenderPipeline', async () => {
+        const {draw} = await makeSquares(2);
+        expectSquareOnNothing(await draw({composed: true}));
+      });
+
+      it('composed mode: leaves a stage with a post-process as transparent as without a pipeline', async () => {
+        const {stages, draw} = await makeSquares(1);
+        const stage = valueAt(stages, 0);
+        stage.postProcess = {build: ({pass}) => pass};
+        for (const composed of [true, false]) {
+          const pixels = await draw({composed});
+          expectSquareOnNothing(pixels);
+          if (alpha)
+            expect(alphaAt(pixels, 48, 32), `the alpha where the stage draws nothing, composed: ${composed}`).to.equal(0);
+        }
+      });
+    });
+  }
+
   it('whole-picture mode with a clear that leaves out the color buffer shows only the content of the current frame', async () => {
     host = makeContainer({width: 64, height: 64});
     display = new Display(host);

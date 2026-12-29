@@ -12,6 +12,7 @@ import {
   dissolve,
   fade,
   lumaMask,
+  pixelate,
   slide,
   wipe,
 } from '@spearwolf/twopoint5d';
@@ -176,6 +177,28 @@ describe('StageDirector — transitions on the GPU', () => {
       const share = switched / (SIZE * SIZE);
       expect(share, `the green share at scale ${scale}`).to.be.within(0.4, 0.6);
       t.cancel();
+    }
+  });
+
+  it('pixelate() fills the blocks that reach past the edge of the picture', async () => {
+    const red = layer('red', '#f00');
+    const green = layer('green', '#0f0');
+    director.setStack([red.stage]);
+    // two blocks per axis on 64 pixels: the second one runs from 48 to 96, and its middle lies outside
+    const t = director.replace(red.stage, green.stage, {effect: pixelate({maxBlockSize: 48}), manual: true});
+    t.progress = 0.5;
+    const pixels = await draw();
+    const half = srgb(0.5);
+    // rows at both ends: the order of the rows of a read-back depends on the backend
+    for (const [x, y] of /** @type {const} */ ([
+      [32, 32],
+      [60, 32],
+      [32, 60],
+      [32, 3],
+      [60, 60],
+    ])) {
+      const rgb = rgbAt(pixels, SIZE, x, y);
+      expect(isNearColor(rgb, [half, half, 0], 3), `the pixel (${x}, ${y}), got ${rgb}`).to.be.true;
     }
   });
 

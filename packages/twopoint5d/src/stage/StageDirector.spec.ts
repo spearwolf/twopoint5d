@@ -8,12 +8,14 @@ import {
   OnStageAfterPostProcessChanged,
   OnStageDispose,
   OnStageRemoved,
+  OnStageResize,
   OnStageTransitionEnd,
   OnStageTransitionStart,
   type StageTransitionProps,
 } from '../events.js';
 import {createRendererMock, type FakeStage, fakeStage, names} from '../testing/stageFixtures.js';
 import {ClearStage} from './ClearStage.js';
+import {OrthographicProjection} from './OrthographicProjection.js';
 import {Stage2D} from './Stage2D.js';
 import {StageDirector} from './StageDirector.js';
 import {StageMask} from './StageMask.js';
@@ -461,6 +463,181 @@ describe('StageDirector', () => {
       director.freeze(a);
       director.setStack([a, b]);
       expect(director.isFrozen(a)).toBe(true);
+    });
+
+    describe('a pop() that is taken back', () => {
+      let game: FakeStage;
+      let menu: FakeStage;
+
+      /** Whether a frame updates `stage`. */
+      const updates = (stage: FakeStage) => {
+        const before = stage.updateFrame.mock.calls.length;
+        frame(0);
+        return stage.updateFrame.mock.calls.length > before;
+      };
+
+      beforeEach(() => {
+        game = fakeStage('game');
+        menu = fakeStage('menu');
+        director.setStack([game]);
+        director.push(menu, {below: 'freeze'});
+      });
+
+      it('through reverse() freezes the layer below again, and the next pop() lets it run', () => {
+        const t = director.pop({duration: 1});
+        frame();
+        frame();
+        expect(director.isFrozen(game), 'while it pops').toBe(false);
+        t.reverse();
+        while (!t.isOver) frame();
+        expect(names(director.stack)).toEqual(['game', 'menu']);
+        expect(director.isFrozen(game)).toBe(true);
+        expect(updates(game)).toBe(false);
+
+        director.pop();
+        expect(director.isFrozen(game)).toBe(false);
+        expect(updates(game)).toBe(true);
+      });
+
+      it('through cancel() freezes the layer below again', () => {
+        director.pop({duration: 1}).cancel();
+        expect(names(director.stack)).toEqual(['game', 'menu']);
+        expect(director.isFrozen(game)).toBe(true);
+        expect(updates(game)).toBe(false);
+      });
+
+      it("not through complete() nor cancel('end'): the layer below runs on", () => {
+        director.pop({duration: 1}).complete();
+        expect(director.isFrozen(game)).toBe(false);
+
+        director.push(menu, {below: 'freeze'});
+        director.pop({duration: 1}).cancel('end');
+        expect(names(director.stack)).toEqual(['game']);
+        expect(director.isFrozen(game)).toBe(false);
+      });
+
+      it('leaves a state that run() or freeze() set while it popped', () => {
+        const running = director.pop({duration: 1});
+        director.run(game);
+        running.cancel();
+        expect(director.isFrozen(game)).toBe(false);
+        // set by hand, the state is the caller's: this pop() leaves it alone as well
+        director.freeze(game);
+        director.pop({duration: 1}).cancel('end');
+        expect(director.isFrozen(game)).toBe(true);
+
+        director.run(game);
+        director.push(menu, {below: 'freeze'});
+        const frozen = director.pop({duration: 1});
+        director.freeze(game);
+        frozen.cancel('end');
+        expect(director.isFrozen(game)).toBe(true);
+      });
+
+      it('freezes nothing once the layer below has left the stack', () => {
+        const t = director.pop({duration: 1});
+        director.remove(game);
+        expect(() => t.cancel()).not.toThrow();
+        expect(names(director.stack)).toEqual(['menu']);
+        expect(director.isFrozen(menu)).toBe(false);
+      });
+
+      describe("under a transition of the layer below with outgoing 'freeze'", () => {
+        let title: FakeStage;
+
+        const leave = {
+          'replace()': () => director.replace(game, title, {duration: 1, outgoing: 'freeze'}),
+          'hide()': () => director.hide(game, {duration: 1, outgoing: 'freeze'}),
+        };
+        const calls = Object.keys(leave) as (keyof typeof leave)[];
+
+        beforeEach(() => {
+          title = fakeStage('title');
+        });
+
+        it.each(calls)('%s after the pop() began keeps the layer frozen past its end, and a cancel lets it run', (call) => {
+          const popping = director.pop({duration: 0.3});
+          const leaving = leave[call]();
+          for (let i = 0; i < 5; i++) frame(0.1);
+          expect(popping.state).toBe('finished');
+          expect(leaving.state).toBe('running');
+          expect(director.isFrozen(game)).toBe(true);
+          expect(game.updateFrame).not.toHaveBeenCalled();
+          leaving.cancel();
+          expect(director.isFrozen(game)).toBe(false);
+        });
+
+        it.each(calls)('%s before the pop() keeps the layer frozen, and a cancel lets it run', (call) => {
+          const leaving = leave[call]();
+          const popping = director.pop({duration: 0.3});
+          expect(director.isFrozen(game)).toBe(true);
+          popping.complete();
+          expect(director.isFrozen(game)).toBe(true);
+          leaving.cancel();
+          expect(director.isFrozen(game)).toBe(false);
+        });
+
+        it.each(calls)('%s gives the layer back frozen once the pop() is taken back', (call) => {
+          const popping = director.pop({duration: 0.3});
+          const leaving = leave[call]();
+          popping.cancel();
+          expect(director.isFrozen(game)).toBe(true);
+          leaving.cancel();
+          expect(names(director.stack)).toEqual(['game', 'menu']);
+          expect(director.isFrozen(game)).toBe(true);
+        });
+
+        it.each(calls)('%s leaves a run() by hand in force', (call) => {
+          const popping = director.pop({duration: 0.3});
+          const leaving = leave[call]();
+          director.run(game);
+          popping.cancel();
+          expect(director.isFrozen(game)).toBe(false);
+          leaving.cancel();
+          expect(director.isFrozen(game)).toBe(false);
+        });
+
+        it.each(calls)('%s ended by setStack() gives the layer back running', (call) => {
+          director.pop({duration: 0.3});
+          leave[call]();
+          director.setStack([game]);
+          expect(director.isFrozen(game)).toBe(false);
+        });
+      });
+
+      it('is over for a layer that a push() between the two freezes: it stands still past the end of the pop()', () => {
+        const hud = fakeStage('hud');
+        const popping = director.pop({duration: 1});
+        director.push(hud, {at: 1, below: 'freeze'});
+        popping.complete();
+        expect(names(director.stack)).toEqual(['game', 'hud']);
+        expect(director.isFrozen(game)).toBe(true);
+        director.pop();
+        expect(director.isFrozen(game)).toBe(false);
+      });
+
+      it('through setStack() lets the layer below run: no slot of the new stack froze it', () => {
+        director.pop({duration: 1});
+        director.setStack([game, menu]);
+        expect(director.isFrozen(game)).toBe(false);
+      });
+
+      it('leaves the layer below in the state of the pop() when a transition of that layer is cancelled', () => {
+        const hiding = director.hide(game, {duration: 1});
+        director.pop();
+        hiding.cancel();
+        expect(names(director.stack)).toEqual(['game']);
+        expect(director.isFrozen(game)).toBe(false);
+      });
+
+      it('freezes the layer below past the cancel of a transition of that layer', () => {
+        const popping = director.pop({duration: 1});
+        const hiding = director.hide(game, {duration: 1});
+        popping.cancel();
+        hiding.cancel();
+        expect(names(director.stack)).toEqual(['game', 'menu']);
+        expect(director.isFrozen(game)).toBe(true);
+      });
     });
 
     it('a frozen layer draws once, then keeps its picture until it is resized', () => {
@@ -1284,6 +1461,254 @@ describe('StageDirector', () => {
       );
       expect(director.isFrozen(a)).toBe(true);
       expect(names(director.stack)).toEqual(['a', 'c']);
+    });
+
+    describe('while a stage joins or leaves', () => {
+      let x: Stage2D;
+      let y: Stage2D;
+      let z: Stage2D;
+
+      const stage2D = (name: string) => {
+        const stage = new Stage2D(new OrthographicProjection('xy|bottom-left'));
+        stage.name = name;
+        return stage;
+      };
+
+      /** The stack, the renderers of the base and the order name the same layers: none is left over in one of them. */
+      const expectStack = (...expected: string[]) => {
+        expect(names(director.stack)).toEqual(expected);
+        expect(director.stages).toHaveLength(expected.length);
+        expect(director.orderedStages).toHaveLength(expected.length);
+      };
+
+      beforeEach(() => {
+        x = stage2D('x');
+        y = stage2D('y');
+        z = stage2D('z');
+      });
+
+      it('a listener of OnStageAdded that disposes another stage takes it out of the stack', () => {
+        director.setStack([x]);
+        once(director, OnStageAdded, () => x.dispose());
+        expect(director.show(y).state).toBe('finished');
+        expectStack('y');
+      });
+
+      it('a listener of OnStageRemoved that disposes another stage takes it out of the stack', () => {
+        director.setStack([x, y]);
+        once(director, OnStageRemoved, () => x.dispose());
+        director.hide(y);
+        expectStack();
+      });
+
+      it('add() from a listener of OnStageAdded puts a stage into the stack', () => {
+        director.setStack([x]);
+        once(director, OnStageAdded, () => director.add(z));
+        director.show(y);
+        expectStack('x', 'y', 'z');
+      });
+
+      it('add() from a listener of OnStageRemoved puts a stage into the stack', () => {
+        director.setStack([x, y]);
+        once(director, OnStageRemoved, () => director.add(z));
+        director.hide(y);
+        expectStack('x', 'z');
+      });
+
+      it('remove() from a listener of OnStageAdded takes another stage out of the stack', () => {
+        director.setStack([x]);
+        once(director, OnStageAdded, () => director.remove(x));
+        director.show(y);
+        expectStack('y');
+      });
+
+      it('show() answers a cancelled transition when a listener of OnStageAdded disposes its stage', () => {
+        once(director, OnStageAdded, () => y.dispose());
+        expect(director.show(y).state).toBe('cancelled');
+        expectStack();
+      });
+
+      it('show() answers a cancelled transition when a listener of OnStageAdded removes its stage', () => {
+        const own = new StageRenderer();
+        for (const stage of [y, own]) {
+          once(director, OnStageAdded, () => director.remove(stage));
+          expect(director.show(stage, {duration: 1}).state).toBe('cancelled');
+          expectStack();
+        }
+        expect(own.parent).toBeUndefined();
+        expect(own.isDisposed).toBe(false);
+        // nothing of the refused join is left: the next one stands
+        director.show(own);
+        director.show(y);
+        expect(director.stages).toHaveLength(2);
+      });
+
+      it('show() answers a cancelled transition when a listener of its resize disposes its stage', () => {
+        once(y, OnStageResize, () => y.dispose());
+        expect(director.show(y).state).toBe('cancelled');
+        expectStack();
+      });
+
+      it('add() from a listener of OnStageAdded leaves the stage that joins where it goes', () => {
+        once(director, OnStageAdded, () => director.add(y));
+        expect(director.show(y).state).toBe('finished');
+        expectStack('y');
+      });
+
+      it('show() of the stage that joins is refused, and the error comes out of the call that brings it', () => {
+        on(director, OnStageAdded, () => director.show(y));
+        expect(() => director.show(y)).toThrow(
+          new Error('StageDirector#show() cannot take the stage "y": that stage is joining this director right now'),
+        );
+        expectStack('y');
+      });
+
+      it('add() from a listener of OnStageRemoved puts the stage that leaves back into the stack', () => {
+        const own = new StageRenderer();
+        own.name = 'own';
+        director.setStack([own]);
+        on(director, OnStageRemoved, () => director.add(own));
+        director.hide(own);
+        expectStack('own');
+        expect(own.parent).toBe(director);
+      });
+
+      describe('remove() of the stage that joins', () => {
+        /** A `StageRenderer` with another holder and a `Stage2D` inside, whose resize a listener hears. */
+        const childOf = (holder: StageRenderer) => {
+          const child = new StageRenderer(holder);
+          child.name = 'child';
+          child.add(z);
+          return child;
+        };
+
+        const cases: [string, () => [stage: Stage2D | StageRenderer, listen: (act: () => void) => void]][] = [
+          ['OnStageResize of a Stage2D', () => [y, (act) => once(y, OnStageResize, act)]],
+          ['OnStageAdded of a Stage2D', () => [y, (act) => once(director, OnStageAdded, act)]],
+          ['OnStageResize inside a StageRenderer', () => [childOf(new StageRenderer()), (act) => once(z, OnStageResize, act)]],
+          [
+            'OnRemoveFromParent of a StageRenderer',
+            () => {
+              const child = childOf(new StageRenderer());
+              return [child, (act) => once(child, OnRemoveFromParent, act)];
+            },
+          ],
+          ['OnStageAdded of a StageRenderer', () => [childOf(new StageRenderer()), (act) => once(director, OnStageAdded, act)]],
+          [
+            'OnAddToParent of a StageRenderer',
+            () => {
+              const child = childOf(new StageRenderer());
+              return [child, (act) => once(child, OnAddToParent, act)];
+            },
+          ],
+        ];
+
+        it.each(cases)('from %s makes show() answer a cancelled transition', (_event, make) => {
+          const [stage, listen] = make();
+          const act = vi.fn(() => director.remove(stage));
+          listen(act);
+          expect(director.show(stage).state).toBe('cancelled');
+          expect(act).toHaveBeenCalledTimes(1);
+          expectStack();
+          if (stage instanceof StageRenderer) expect(stage.parent).toBeUndefined();
+        });
+
+        it.each(cases)('from %s is taken back by an add() behind it', (_event, make) => {
+          const [stage, listen] = make();
+          listen(() => director.remove(stage).add(stage));
+          expect(director.show(stage).state).toBe('finished');
+          expectStack(stage.name);
+          if (stage instanceof StageRenderer) expect(stage.parent).toBe(director);
+        });
+
+        it('leaves it to the holder a listener gives it afterwards', () => {
+          const child = childOf(new StageRenderer());
+          const other = new StageRenderer();
+          once(director, OnStageAdded, () => {
+            director.remove(child);
+            other.add(child);
+          });
+          expect(director.show(child).state).toBe('cancelled');
+          expectStack();
+          expect(child.parent).toBe(other);
+        });
+
+        it.each<[string, (child: StageRenderer, other: StageRenderer) => void, boolean]>([
+          ['detach()', (child) => child.detach(), false],
+          ['add() of another holder', (child, other) => other.add(child), true],
+        ])('is what an add() takes back: a child that left through %s stays out', (_way, leave, moves) => {
+          const child = childOf(new StageRenderer());
+          const other = new StageRenderer();
+          once(director, OnStageAdded, () => {
+            leave(child, other);
+            director.add(child);
+          });
+          expect(director.show(child).state).toBe('cancelled');
+          expectStack();
+          expect(child.parent).toBe(moves ? other : undefined);
+        });
+
+        it('takes a stage out again that a listener of its leave shows', () => {
+          const child = childOf(director);
+          // a flag, not once(): the remove() in here sends OnStageRemoved again while the listener runs
+          let first = true;
+          on(director, OnStageRemoved, () => {
+            if (!first) return;
+            first = false;
+            once(child, OnRemoveFromParent, () => director.remove(child));
+            director.add(child);
+          });
+          director.hide(child);
+          expectStack();
+          expect(child.parent).toBeUndefined();
+        });
+      });
+
+      it('setStack() keeps a stage that a listener of a later join takes out and shows again', () => {
+        let joins = 0;
+        on(director, OnStageAdded, () => {
+          if (++joins !== 2) return;
+          director.remove(y);
+          director.show(y);
+        });
+        director.setStack([y, z]);
+        expectStack('y', 'z');
+      });
+
+      it('replace() refuses a slot a listener of the join took out, and nothing of the new stage stays', () => {
+        for (const opts of [undefined, {duration: 1}]) {
+          director.setStack([x]);
+          once(director, OnStageAdded, () => director.hide(x));
+          expect(() => director.replace(x, y, opts)).toThrow(
+            new Error('StageDirector#replace() cannot replace the stage "x": a listener of the join changed its slot'),
+          );
+          expectStack();
+          expect(director.transitions).toHaveLength(0);
+        }
+      });
+
+      it('setStack() leaves out a stage that a listener of its join disposes, and goes on with the next', () => {
+        once(director, OnStageAdded, () => y.dispose());
+        director.setStack([y, z]);
+        expectStack('z');
+      });
+
+      it('setStack() that refuses a stage keeps one that a listener of a join has shown', () => {
+        director.setStack([x]);
+        const mask = stage2D('mask');
+        // the second join shows the stage of the first and makes the third one a mask
+        let joins = 0;
+        on(director, OnStageAdded, () => {
+          if (++joins !== 2) return;
+          director.show(y);
+          director.setMask(x, new StageMask(mask));
+        });
+        expect(() => director.setStack([y, z, mask])).toThrow('that stage is a mask of this director');
+        expect(names(director.stack)).toEqual(['x', 'y']);
+        // x, y and the mask stage
+        expect(director.stages).toHaveLength(3);
+        expect(director.orderedStages).toHaveLength(3);
+      });
     });
 
     it('a listener of OnStageAdded that throws keeps the stage from neither the stack nor the order', () => {

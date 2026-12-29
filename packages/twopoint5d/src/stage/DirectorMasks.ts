@@ -50,6 +50,12 @@ export class DirectorMasks {
    * through its `#slotsChanged()`.
    */
   readonly #watches = new Map<StageMask, () => void>();
+  /**
+   * The mask stages `use()` took a use of, by the list of masks it was called with. Kept as layers,
+   * not looked up by their stage: a listener may take a mask stage out and the same stage in again for
+   * another slot, and the use of the first is none of the second.
+   */
+  readonly #used = new WeakMap<readonly StageMask[], Layer[]>();
 
   constructor(director: StageDirector, host: DirectorMasksHost) {
     this.#director = director;
@@ -144,58 +150,93 @@ export class DirectorMasks {
 
   /**
    * One use for every stage among `masks`, each stage once: a stage that is no mask of the
-   * director yet joins. A stage that refuses to join gives back the uses taken before it, and the
-   * errors of listeners this call put into `errors` are thrown behind the refusal. A listener of a
-   * join that disposes the director ends the call; the caller finds the director disposed.
+   * director yet joins. Answers whether every stage is in; where a listener of a join disposed the
+   * director or took the stage out again, the uses taken before go back and the answer is `false`. A
+   * stage that refuses to join gives them back as well, and the errors of listeners this call put into
+   * `errors` are thrown behind the refusal.
    */
-  use(subject: string, masks: readonly StageMask[], errors: unknown[]): void {
+  use(subject: string, masks: readonly StageMask[], errors: unknown[]): boolean {
+    if (masks.length === 0) return true;
     const before = errors.length;
-    let i = 0;
+    const used: Layer[] = [];
+    this.#used.set(masks, used);
     try {
-      for (; i < masks.length; i++) {
+      for (let i = 0; i < masks.length; i++) {
         if (!firstOnItsStage(masks, i)) continue;
         const layer = this.#host.joinMask(subject, masks[i]!.stage, errors, masks[i]!.scale);
-        if (!layer) return;
+        if (!layer) {
+          this.unuse(masks, errors);
+          return false;
+        }
         layer.uses++;
+        used.push(layer);
       }
+      return true;
     } catch (error) {
       const collected = [error, ...errors.splice(before)];
-      this.unuse(masks.slice(0, i), collected);
+      this.unuse(masks, collected);
       throwCollected(collected, `${subject}: more than one error on the way back from a mask stage that refused to join`);
+      return false; // never reached: `collected` holds the refusal at least
     }
+  }
+
+  /** Whether the director still holds every mask stage `use()` took for `masks`. */
+  holds(masks: readonly StageMask[]): boolean {
+    const used = this.#used.get(masks);
+    if (!used) return true;
+    for (let i = 0; i < used.length; i++) if (!this.#isHeld(used[i]!)) return false;
+    return true;
+  }
+
+  #isHeld(layer: Layer): boolean {
+    return this.#host.layerOf(layer.stage) === layer;
   }
 
   /** Gives back the uses `use()` took for `masks`. */
   unuse(masks: readonly StageMask[], errors: unknown[]): void {
-    for (let i = 0; i < masks.length; i++) {
-      if (firstOnItsStage(masks, i)) this.#unuseMask(masks[i]!, errors);
-    }
+    const used = this.#used.get(masks);
+    if (!used) return;
+    this.#used.delete(masks);
+    for (const layer of used) this.#unuseLayer(layer, errors);
   }
 
   /**
    * Puts `mask` on `slot`: the stage of the new mask joins first, then the stage of the old one leaves
-   * if nothing uses it any more. A listener of the join that disposes the director leaves the slot as
-   * it was; the caller finds the director disposed.
+   * if nothing uses it any more. A listener of the join that disposes the director or takes the stage
+   * out again leaves the slot as it was.
    */
   maskSlot(subject: string, slot: Slot, mask: StageMask | undefined, errors: unknown[]): void {
-    const old = slot.mask;
-    if (old === mask) return;
+    if (slot.mask === mask) return;
+    let layer: Layer | undefined;
     if (mask) {
-      const layer = this.#host.joinMask(subject, mask.stage, errors, mask.scale);
+      layer = this.#host.joinMask(subject, mask.stage, errors, mask.scale);
       if (!layer) return;
       layer.uses++;
     }
+    // read only now: a listener of the join may have put another mask on the slot
+    const old = slot.maskLayer;
     slot.mask = mask;
-    if (old) this.#unuseMask(old, errors);
+    slot.maskLayer = layer;
+    if (old) this.#unuseLayer(old, errors);
     this.#host.slotsChanged();
+  }
+
+  /**
+   * Takes the mask off `slot` when a listener has taken its stage out: `drop()` does not reach a slot
+   * that is not in the stack yet.
+   */
+  forgetLostMask(slot: Slot): void {
+    if (!slot.maskLayer || this.#isHeld(slot.maskLayer)) return;
+    slot.mask = undefined;
+    slot.maskLayer = undefined;
   }
 
   /** Takes the mask off `slot`, a slot that goes or makes way for a new one. */
   unmaskSlot(slot: Slot, errors: unknown[]): void {
-    const mask = slot.mask;
-    if (!mask) return;
+    const layer = slot.maskLayer;
     slot.mask = undefined;
-    this.#unuseMask(mask, errors);
+    slot.maskLayer = undefined;
+    if (layer) this.#unuseLayer(layer, errors);
   }
 
   /**
@@ -207,6 +248,7 @@ export class DirectorMasks {
     for (const slot of this.#host.slots().slice()) {
       if (slot.mask?.stage === layer.stage) {
         slot.mask = undefined;
+        slot.maskLayer = undefined;
         layer.uses--;
       }
     }
@@ -284,10 +326,9 @@ export class DirectorMasks {
     }
   }
 
-  /** One use of the stage of `mask` less; with the last one the stage leaves the director. */
-  #unuseMask(mask: StageMask, errors: unknown[]): void {
-    const layer = this.#host.layerOf(mask.stage);
-    if (layer?.role !== 'mask') return;
+  /** One use of the mask stage `layer` less; with the last one the stage leaves the director. */
+  #unuseLayer(layer: Layer, errors: unknown[]): void {
+    if (!this.#isHeld(layer)) return;
     layer.uses--;
     if (layer.uses > 0) return;
     try {

@@ -46,6 +46,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - a `ParticleEmitter` with `puffs` keeps the interval `every` across `hold(false)` and `hold(true)`: held again within it, it puffs at its end, and after it at once, so the particles alive never outgrow `capacityOf(def)`. The interval counts on in `step()`, and `busy` is `true` until it has run out, so a host that steps only while `busy` keeps it as well (see "Breath at a door" and "Drawing on demand" in `docs/sprites.md`) (**BREAKING**). See the Migration Guide
 - `ParticleEmitter#busy` is `true` after a `clearParticles()` that took particles, until the next `step()` has taken them off the mesh, so a host that steps only while `busy` shows none of them any longer (see "Drawing on demand" in `docs/sprites.md`)
 - `tableFrame({views})` picks the view by the direction of an orthographic camera, as `ImpostorView` does: sprites of one `yaw` show one view, wherever they stand (see "Frames out of a table: `tableFrame()`" in `docs/sprites.md`)
+- `StageRenderer#add()` looks at the stage and at itself again after every event of the join. A listener of the `resize()` of the stage that disposes the stage or the renderer keeps the stage out of `stages`, and one that adds the stage itself does not bring it in twice; a child `StageRenderer` keeps its holder then. A listener of that resize, or of the move of a child out of its holder, that gives the renderer another size has the stage take that size before it joins; one that hangs the renderer into the child, or makes the renderer compose while the stage has no `asPassNode()`, has the call refuse the stage with the error it throws up front. `OnAddToParent` goes out only from a child the renderer still holds after `OnStageAdded`
+- a listener of `OnStageRemoved` may `add()` the child `StageRenderer` that `StageRenderer#remove()` takes out again: the child stays, once, with the renderer as its `parent`
+- `StageRenderer#resize()` called by a listener while the renderer hands on another size has the last word: every stage and its `StageItem` end at the size of the later call, also when a stage refuses the older one — unless a stage refuses the later size: the renderer then goes on with the one before, and a stage that took the later one keeps it until the next `resize()` (see "Nested renderers" in `docs/stages.md`)
+- a listener of `OnStageAdded`, `OnStageRemoved`, `OnAddToParent` or `OnRemoveFromParent` that calls `add()` or `remove()` of a `StageDirector`, or disposes one of its stages, changes the stack: the stage of an `add()` is a layer and drawn, a disposed or removed one leaves `stack` and `stages` alike. A stage taken out while it joins, from a listener of its resize as well, does not get in: `show()`, `replace()` and `push()` answer a cancelled `StageTransition`, `setStack()` goes on without it; of a `remove()` and an `add()` of that stage the last one counts. `replace()` whose listener of the join changes the slot of `from` is refused with an error, and `to` leaves the director (see "The transition" in `docs/stages.md`)
+- a `StageDirector` with `drawing: 'on-demand'` draws every frame of a transition that runs in a director among its layers, directly or inside a `StageRenderer`, a `manual` one included (see "A director that draws on demand" in `docs/stages.md`)
+- a `StageDirector#pop()` taken back by `reverse()` or `cancel()` freezes the layer below a `push()` with `below: 'freeze'` again, unless `run()` or `freeze()` has set it by hand meanwhile. A cancelled `hide()` or `replace()` of that layer gives it back running once a `pop()` has let it run, and one with `outgoing: 'freeze'` keeps it frozen until its own end, whatever the `pop()` does (see "Run and freeze" in `docs/stages.md`)
+- `pixelate()` fills the blocks at the edge that reach past the picture by more than half: they take the last pixel of the picture
+- the passes of a composing `StageRenderer` — a `RootRenderPipeline` or a `buildOutputNode` — clear to transparent black, whatever the clear color of the `WebGPURenderer` is, also with `alpha: false`: it tints none of the stages, and a `Stage2D` with a `postProcess` stays transparent where it draws nothing (see "Composed: one pass per stage, `buildOutputNode`" in `docs/stages.md`) (**BREAKING**). See the Migration Guide
+- a `StageDirector` lets go of a shape, one `precompile()` compiled included, once a `StageMask` its effect names is disposed, so a `matte()` per level leaves neither a pipeline nor the scene of its mask behind. The shape drawn last goes with the next draw, one that still compiles once it is through, and what an effect throws from `dispose()` comes out of `dispose()` of the mask (see "No hitch: `precompile()` with masks" in `docs/stages.md`)
 
 ### Migration Guide
 
@@ -86,6 +95,24 @@ breath.hold(false); // the first report fires no burst; from here on each change
 ```
 
 A burst does not repeat while the hold stays `true`.
+
+#### The clear color of the renderer under a composing pipeline
+
+**Before**
+
+```ts
+display.renderer!.setClearColor(new Color('#203040'), 1);
+root.pipeline = new RootRenderPipeline(display.renderer!);
+```
+
+**After**
+
+```ts
+backdrop.scene.background = new Color('#203040'); // the lowest stage of `root`
+root.pipeline = new RootRenderPipeline(display.renderer!);
+```
+
+A `StageDirector` composes its layers over a color of its own instead: `director.setClearColor(new Color('#203040'))`.
 
 ## [0.29.0] - 2026-12-25
 

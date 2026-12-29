@@ -8,6 +8,7 @@ import {
   length,
   luminance,
   max,
+  min,
   mix,
   screenSize,
   select,
@@ -420,7 +421,10 @@ export function pixelate(options?: PixelateOptions): StageTransitionEffect {
     build: ({from, to, progress, uv, resolution}) => {
       // 1 pixel at either end, so progress 0 and 1 sample the sources at their own pixels
       const block = mix(float(1), float(maxBlockSize), float(1).sub(abs(progress.mul(2).sub(1))));
-      const grid = floor(uv.mul(resolution).div(block)).add(0.5).mul(block).div(resolution);
+      const middle = floor(uv.mul(resolution).div(block)).add(0.5).mul(block).div(resolution);
+      // a block at the edge that reaches past the picture may have its middle outside, where a source
+      // shows nothing: it takes the last pixel of the picture instead
+      const grid = min(middle, vec2(1, 1).sub(vec2(0.5, 0.5).div(resolution)));
       return mix(from.sample(grid), to.sample(grid), smoothstep(0.4, 0.6, progress));
     },
   };

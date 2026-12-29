@@ -1,8 +1,9 @@
 // Builds, holds and compiles the shapes of the stack of a `StageDirector`: the graphs of its
 // composition, their `RootRenderPipeline`s and the placeholders their texture nodes sample, the 16
-// shapes it drew last beside those `precompile()` pinned. The director keeps its stack, its layers
-// and its transitions, and asks the cache for the shape of the stack before each draw. This module is
-// not in `public-api.ts`: only `StageDirector.ts` reaches it.
+// shapes it drew last beside those `precompile()` pinned, none of them past the masks its effects
+// name. The director keeps its stack, its layers and its transitions, and asks the cache for the
+// shape of the stack before each draw. This module is not in `public-api.ts`: only
+// `StageDirector.ts` reaches it.
 
 import {texture, uniform, uv} from 'three/tsl';
 import {
@@ -20,12 +21,13 @@ import {
 } from 'three/webgpu';
 import {describeValue} from '../utils/describeValue.js';
 import {isRecord} from '../utils/isRecord.js';
+import {throwCollected} from '../utils/throwCollected.js';
 import {type OrderRef, NO_MASKS, masksOf, type Slot} from './directorSlots.js';
 import type {IStage} from './IStage.js';
 import {RootRenderPipeline} from './RootRenderPipeline.js';
 import {maskCoverage, maskSource} from './maskNodes.js';
 import type {StageDirector} from './StageDirector.js';
-import {StageMask, type StageMaskCoverageSource} from './StageMask.js';
+import {StageMask, type StageMaskCoverageSource, StageMaskInternals} from './StageMask.js';
 import {StageTransitionInternals} from './StageTransition.js';
 import {over, type StageTransitionEffect, textureSource} from './transitionEffects.js';
 
@@ -52,9 +54,13 @@ export interface Shape {
 
 interface CachedShape {
   readonly shape: Shape;
+  /** The masks the effects of the shape name; the shape goes once one of them is disposed. */
+  readonly effectMasks: readonly StageMask[];
+  /** Ends the watch on the `dispose()` of each of the `effectMasks`. */
+  readonly unwatch: readonly (() => void)[];
   /**
-   * Compiled by `precompile()`: it stays until `dispose()`, or until the director draws or
-   * precompiles with another renderer.
+   * Compiled by `precompile()`: it stays until `dispose()`, until the director draws or precompiles
+   * with another renderer, or until a mask its effect names is disposed.
    */
   pinned: boolean;
   /**
@@ -247,8 +253,8 @@ export class DirectorShapeCache {
   /** The renderer the shapes and the placeholders are built for. */
   #renderer?: WebGPURenderer;
   /**
-   * Errors from `dispose()` of effects while a draw lets go of shapes; made only when one is let
-   * go of, so that a frame without a change of shape allocates nothing.
+   * Errors from `dispose()` of effects while a draw lets go of shapes; made only by a draw that
+   * changes the shape or the renderer, so that a frame without such a change allocates nothing.
    */
   #lettingGoErrors?: unknown[];
 
@@ -300,12 +306,13 @@ export class DirectorShapeCache {
         this.#shapes.delete(key);
         this.#shapes.set(key, entry);
       } else {
-        entry = {shape: this.#buildShape(renderer, kinds), pinned: false};
-        this.#shapes.set(key, entry);
+        entry = this.#addShape(renderer, kinds, key, false);
         this.#evictShapes(entry);
       }
       this.#key = key;
       this.#shape = entry.shape;
+      // the shape drawn before this one stays past the dispose() of its mask, for its pipeline
+      this.#releaseUnreachable((this.#lettingGoErrors ??= []));
     }
     return this.#shape;
   }
@@ -369,7 +376,7 @@ export class DirectorShapeCache {
   bindTo(renderer: WebGPURenderer, errors: unknown[]): void {
     if (renderer === this.#renderer) return;
     if (this.#renderer !== undefined) {
-      for (const entry of this.#shapes.values()) this.#disposeShape(entry.shape, errors);
+      for (const entry of this.#shapes.values()) this.#disposeShape(entry, errors);
       this.#shapes.clear();
       this.#shape = undefined;
       this.#key = undefined;
@@ -428,8 +435,7 @@ export class DirectorShapeCache {
     errors: unknown[],
     stopped: () => boolean,
   ): Promise<boolean> {
-    const entry: CachedShape = {shape: this.#buildShape(renderer, kinds), pinned: true};
-    this.#shapes.set(key, entry);
+    const entry = this.#addShape(renderer, kinds, key, true);
     const compiling = this.#compileShape(renderer, entry.shape, nestedTarget());
     entry.compiling = compiling;
     try {
@@ -441,7 +447,48 @@ export class DirectorShapeCache {
       if (stopped()) return false;
       throw error;
     }
+    // a mask disposed before the call or while the shape compiled
+    this.#releaseUnreachable(errors);
     return true;
+  }
+
+  /**
+   * Builds the shape of `kinds`, puts it under `key` and watches the masks its effects name. A
+   * closure per mask: a mask keeps its listeners in a set, and one function shared among shapes would
+   * end the watch of all of them with the first one that goes.
+   */
+  #addShape(renderer: WebGPURenderer, kinds: readonly ShapeKind[], key: string, pinned: boolean): CachedShape {
+    const shape = this.#buildShape(renderer, kinds);
+    const effectMasks = kinds.flatMap((kind) => kind.effectMasks);
+    const unwatch = effectMasks.map((mask) => StageMaskInternals.onDispose(mask, () => this.#maskDisposed()));
+    const entry: CachedShape = {shape, effectMasks, unwatch, pinned};
+    this.#shapes.set(key, entry);
+    return entry;
+  }
+
+  /** A mask an effect of a shape names was disposed; what effects throw reaches the caller of its `dispose()`. */
+  #maskDisposed(): void {
+    const errors: unknown[] = [];
+    this.#releaseUnreachable(errors);
+    throwCollected(
+      errors,
+      'StageDirector: more than one effect threw from dispose() as the director let go of the shapes of a disposed mask',
+    );
+  }
+
+  /**
+   * Lets go of every shape with an effect that names a disposed mask: the director refuses that
+   * effect wherever it is taken, so no stack has such a shape again, and it would hold its pipeline,
+   * the mask and the scene of its stage until `dispose()`. Two of them wait: the one drawn last, whose
+   * pipeline the director holds until its next draw, and one that still compiles.
+   */
+  #releaseUnreachable(errors: unknown[]): void {
+    for (const [key, entry] of this.#shapes) {
+      if (entry.compiling !== undefined || entry.shape === this.#shape) continue;
+      if (!entry.effectMasks.some((mask) => mask.isDisposed)) continue;
+      this.#shapes.delete(key);
+      this.#disposeShape(entry, errors);
+    }
   }
 
   /** Answers what effects threw from `dispose()` as a draw let go of shapes, and forgets it. */
@@ -456,7 +503,7 @@ export class DirectorShapeCache {
    * a draw let go of shapes before, without a draw since to throw it — goes into `errors`.
    */
   dispose(errors: unknown[]): void {
-    for (const entry of this.#shapes.values()) this.#disposeShape(entry.shape, errors);
+    for (const entry of this.#shapes.values()) this.#disposeShape(entry, errors);
     this.#shapes.clear();
     this.#shape = undefined;
     this.#key = undefined;
@@ -502,7 +549,7 @@ export class DirectorShapeCache {
       if (entry.pinned || entry === newest) continue;
       this.#shapes.delete(key);
       unpinned--;
-      this.#disposeShape(entry.shape, (this.#lettingGoErrors ??= []));
+      this.#disposeShape(entry, (this.#lettingGoErrors ??= []));
     }
   }
 
@@ -520,11 +567,15 @@ export class DirectorShapeCache {
       return;
     }
     this.#shapes.delete(key);
-    this.#disposeShape(entry.shape, errors);
+    this.#disposeShape(entry, errors);
   }
 
-  /** Disposes the pipeline of `shape` and the nodes its effects built; a call that throws holds up none of the others. */
-  #disposeShape(shape: Shape, errors: unknown[]): void {
+  /**
+   * Ends the watch on the masks of `entry`, so that none of them keeps the director, and disposes its
+   * pipeline and the nodes its effects built; a call that throws holds up none of the others.
+   */
+  #disposeShape({shape, unwatch}: CachedShape, errors: unknown[]): void {
+    for (const end of unwatch) end();
     try {
       shape.pipeline.dispose();
     } catch (error) {

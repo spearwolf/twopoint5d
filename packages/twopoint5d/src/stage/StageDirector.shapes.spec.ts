@@ -3,7 +3,8 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {createRendererMock, type FakeStage, fakeStage} from '../testing/stageFixtures.js';
 import {RootRenderPipeline} from './RootRenderPipeline.js';
 import {StageDirector} from './StageDirector.js';
-import {crossfade, type StageTransitionEffect, type StageTransitionInput} from './transitionEffects.js';
+import {StageMask} from './StageMask.js';
+import {crossfade, matte, type StageTransitionEffect, type StageTransitionInput} from './transitionEffects.js';
 
 /** A crossfade of its own, whose `build()` and `dispose()` are mocks. */
 function spiedEffect(name: string) {
@@ -272,5 +273,111 @@ describe('StageDirector shapes', () => {
     expect(second.dispose).toHaveBeenCalledTimes(1);
     expect(pipelineDispose).toHaveBeenCalledTimes(2);
     expect(director.isDisposed).toBe(true);
+  });
+
+  describe('the shape of an effect whose mask is disposed', () => {
+    /** A spied effect that names `mask`. */
+    const maskedEffect = (name: string, mask: StageMask) => ({...spiedEffect(name), masks: [mask]});
+
+    const pipelineDisposals = () => vi.spyOn(RootRenderPipeline.prototype, 'dispose');
+
+    it('leaves with the mask, however many precompile() compiled', async () => {
+      const disposals = pipelineDisposals();
+      for (let i = 0; i < 40; i++) {
+        const mask = new StageMask(fakeStage(`mask ${i}`));
+        await director.precompile(renderer as any, [[matte({mask})]]);
+        mask.dispose();
+      }
+      expect(disposals).toHaveBeenCalledTimes(40);
+    });
+
+    it('takes no other shape along: neither one of another mask nor one with the mask on a slot', async () => {
+      const mask = new StageMask(fakeStage('mask'));
+      const kept = maskedEffect('kept', new StageMask(fakeStage('other')));
+      const gone = maskedEffect('gone', mask);
+      await director.precompile(renderer as any, [[kept], [gone], [{mask}]]);
+      const disposals = pipelineDisposals();
+      renderer.compileAsync.mockClear();
+      mask.dispose();
+      expect(disposals).toHaveBeenCalledTimes(1);
+      expect(gone.dispose).toHaveBeenCalledTimes(1);
+      expect(kept.dispose).not.toHaveBeenCalled();
+
+      // a masked slot counts by the options of its mask: another mask with the same finds the shape
+      await director.precompile(renderer as any, [[kept], [{mask: new StageMask(fakeStage('next'))}]]);
+      expect(renderer.compileAsync).not.toHaveBeenCalled();
+    });
+
+    it('stays while it is the shape drawn last, and leaves with the next draw', () => {
+      const mask = new StageMask(fakeStage('mask'));
+      const effect = maskedEffect('running', mask);
+      director.setStack([a]);
+      const t = director.replace(a, b, {effect, manual: true});
+      draw();
+      const pipeline = director.pipeline;
+      const disposals = pipelineDisposals();
+      mask.dispose();
+      expect(t.state).toBe('cancelled');
+      expect(disposals).not.toHaveBeenCalled();
+      expect(director.pipeline).toBe(pipeline);
+      draw();
+      expect(disposals.mock.contexts).toEqual([pipeline]);
+      expect(director.pipeline).not.toBe(pipeline);
+      expect(effect.dispose).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays while it compiles, and leaves once the compile is through', async () => {
+      const mask = new StageMask(fakeStage('mask'));
+      let open = () => {};
+      renderer.compileAsync.mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            open = resolve;
+          }),
+      );
+      const disposals = pipelineDisposals();
+      const precompiled = director.precompile(renderer as any, [[matte({mask})]]);
+      await Promise.resolve();
+      expect(renderer.compileAsync).toHaveBeenCalledTimes(1);
+      mask.dispose();
+      expect(disposals).not.toHaveBeenCalled();
+      open();
+      await expect(precompiled).resolves.toBeUndefined();
+      expect(disposals).toHaveBeenCalledTimes(1);
+    });
+
+    it('compiles for a mask disposed before the call, and does not stay', async () => {
+      const mask = new StageMask(fakeStage('mask'));
+      const effect = matte({mask});
+      mask.dispose();
+      const disposals = pipelineDisposals();
+      await expect(director.precompile(renderer as any, [[effect]])).resolves.toBeUndefined();
+      expect(renderer.compileAsync).toHaveBeenCalledTimes(1);
+      expect(disposals).toHaveBeenCalledTimes(1);
+    });
+
+    it('hands the error of an effect whose dispose() throws to the caller of dispose() of the mask', async () => {
+      const mask = new StageMask(fakeStage('mask'));
+      const effect = maskedEffect('fails', mask);
+      const error = new Error('dispose failed');
+      effect.dispose.mockImplementation(() => {
+        throw error;
+      });
+      await director.precompile(renderer as any, [[effect]]);
+      expect(() => mask.dispose()).toThrow(error);
+      expect(mask.isDisposed).toBe(true);
+    });
+
+    it('is gone with the director: the mask disposes nothing after it', async () => {
+      const mask = new StageMask(fakeStage('mask'));
+      const effect = maskedEffect('gone', mask);
+      await director.precompile(renderer as any, [[effect]]);
+      director.dispose();
+      expect(effect.dispose).toHaveBeenCalledTimes(1);
+      const disposals = pipelineDisposals();
+      mask.dispose();
+      expect(effect.dispose).toHaveBeenCalledTimes(1);
+      expect(disposals).not.toHaveBeenCalled();
+    });
   });
 });

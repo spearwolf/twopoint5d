@@ -68,7 +68,8 @@ export class StageRendererComposition {
    * The composed mode, nested renderers with pipelines of their own included: for each stage, get
    * its pass node; pre-render nested `StageRenderer` children into their pass-targets first, with
    * linear output (see `StageRendererDraw#beginLinearOutput()`). Then run the pipeline with
-   * `buildOutputNode(passes)` as `outputNode`; it applies the output transform of the caller.
+   * `buildOutputNode(passes)` as `outputNode`, with every pass on transparent black; it applies the
+   * output transform of the caller.
    * Without a stage it draws its own clear and neither builds an output node nor runs the pipeline.
    */
   draw(renderer: WebGPURenderer, stages: ReadonlyArray<StageItem>): void {
@@ -88,8 +89,16 @@ export class StageRendererComposition {
       if (changed) this.#outputDirty = true;
     }
     if (this.#outputDirty) this.#rebuildComposedOutputNode(renderer, stages);
+    // the own clear takes the clear color of the caller, so it comes first
     this.#draw.clearBeforePipeline(renderer);
-    this.#owner.pipeline!.render();
+    // every pass node of the graph clears its target to the clear color of the renderer: an opaque one
+    // would make each layer cover the whole picture, and an additive composition add its tint per layer
+    this.#draw.beginTransparentClear(renderer);
+    try {
+      this.#owner.pipeline!.render();
+    } finally {
+      this.#draw.endTransparentClear(renderer);
+    }
   }
 
   /** Has the next composing frame build the output node anew. */
