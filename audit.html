@@ -11,7 +11,7 @@
     "generator": "js-ts-project-audit",
     "lang": "de",
     "templateVersion": "2.3.0",
-    "generatedAt": "2026-12-29T10:19:31.229Z"
+    "generatedAt": "2026-12-29T15:07:50.122Z"
   },
   "summary": {
     "project": "twopoint5d",
@@ -341,38 +341,37 @@
     "domains": {
       "code": {
         "executiveSummary": "Drei Befunde treffen realistische Pfade hart: Ein Raycast auf ein `TerrainMesh` ohne gezeigte Kachel friert den Tab ein, `FeatureMeshes` zerstört quantisierte Modelle (gltfpack) ohne Meldung, und ein verschachtelter `StageDirector` springt durch seine Transition, wenn der äußere auf Anforderung zeichnet. Darunter liegen vor allem Randbedingungen: Listener, die mitten in einem Aufruf entsorgen, zurücksetzen oder umhängen, ein Wechsel der `atlasUrl`, der scheitert, und `maxFps` unter WebKit, das nach Messung bis auf rund 50 statt 60 fps fällt. In den neuen Landschafts-Bausteinen fehlen an einigen Stellen die Zusagen, die der ältere Code schon hält — nach `dispose()` nichts mehr sammeln, `isDisposed`, Listener loslassen. Die Struktur trägt: keine Import-Zyklen, keine Abhängigkeit gegen die dokumentierte Schichtung.",
-        "score": 86,
-        "penalty": 72.5,
+        "score": 96,
+        "penalty": 21.5,
         "bySeverity": {
           "critical": 0,
-          "high": 3,
-          "medium": 20,
+          "high": 0,
+          "medium": 2,
           "low": 35,
           "info": 0
         },
         "byCategory": {
-          "correctness": 30,
-          "resources": 10,
           "api": 4,
           "async": 2,
-          "performance": 2,
+          "resources": 8,
+          "correctness": 13,
           "consistency": 10
         }
       },
       "harness": {
         "executiveSummary": "Das Gerüst ist dicht: alle fünf CI-Jobs sind auf `main` Pflicht, Actions sind per SHA gepinnt, `pnpm audit` meldet nichts außer den begründeten Ausnahmen. Der einzige mittlere Befund betrifft das neue Pages-Deployment, das nach einem langsamen oder wiederholten CI-Lauf einen überholten Stand von `main` veröffentlichen kann. Der Rest sind kleine Lücken in dem, was die Prüfungen sehen: eine handgepflegte Coverage-Liste im Lookbook, Konfigurationsdateien ohne Typprüfung und eine Assertion, die sich selbst vergleicht.",
-        "score": 94,
-        "penalty": 4,
+        "score": 93,
+        "penalty": 4.5,
         "bySeverity": {
           "critical": 0,
           "high": 0,
           "medium": 1,
-          "low": 4,
+          "low": 5,
           "info": 0
         },
         "byCategory": {
           "build": 2,
-          "testing": 2,
+          "testing": 3,
           "types": 1
         }
       }
@@ -382,8 +381,8 @@
         "name": "@spearwolf/twopoint5d",
         "path": "packages/twopoint5d",
         "reviewedLoc": 57488,
-        "findings": 60,
-        "score": 92
+        "findings": 39,
+        "score": 97
       },
       {
         "name": "workspace",
@@ -396,8 +395,8 @@
         "name": "twopoint5d-testing",
         "path": "packages/twopoint5d-testing",
         "reviewedLoc": 0,
-        "findings": 0,
-        "score": 100
+        "findings": 1,
+        "score": 99.5
       },
       {
         "name": "lookbook",
@@ -408,9 +407,9 @@
       }
     ],
     "previousDate": "2026-12-10",
-    "resolvedCount": 0,
+    "resolvedCount": 21,
     "scoreModel": 2,
-    "score": 90,
+    "score": 94,
     "scoring": {
       "model": 2,
       "weights": {
@@ -426,47 +425,51 @@
     },
     "bySeverity": {
       "critical": 0,
-      "high": 3,
-      "medium": 21,
-      "low": 39,
+      "high": 0,
+      "medium": 3,
+      "low": 40,
       "info": 0
     },
     "byCategory": {
-      "correctness": 30,
-      "resources": 10,
       "api": 4,
       "async": 2,
-      "performance": 2,
       "build": 2,
+      "resources": 8,
+      "correctness": 13,
       "consistency": 10,
-      "testing": 2,
+      "testing": 3,
       "types": 1
     },
     "byComponent": {
-      "ground": 2,
-      "sprites": 5,
-      "stage-director": 6,
-      "fields": 7,
-      "landscape": 9,
-      "particles": 2,
-      "stage": 5,
-      "texture": 7,
-      "display": 5,
-      "vertex-objects": 2,
+      "sprites": 3,
+      "texture": 4,
+      "fields": 6,
+      "landscape": 7,
+      "particles": 1,
       "picking": 4,
-      "map2d": 1
+      "stage-director": 1,
+      "stage": 3,
+      "display": 2,
+      "map2d": 1,
+      "vertex-objects": 1,
+      "ground": 1
     },
     "counts": {
-      "findings": 63,
+      "findings": 43,
       "improvements": 9,
       "byStatus": {
-        "new": 63
+        "new": 43
       }
     },
     "deltaBreakdown": {
       "code": 35,
       "coverage": 28,
       "unknown": 0
+    },
+    "lastRun": {
+      "source": "remediation",
+      "date": "2026-12-29",
+      "ref": "2026-12-29"
     }
   },
   "portrait": {
@@ -789,133 +792,6 @@
   },
   "findings": [
     {
-      "category": "correctness",
-      "domain": "code",
-      "severity": "high",
-      "title": "TerrainMesh#raycast() ohne gezeigte Kachel abbrechen (Endlosschleife)",
-      "location": "packages/twopoint5d/src/terrain/TerrainMesh.ts:230",
-      "locations": [
-        "packages/twopoint5d/src/terrain/TerrainMesh.ts:246",
-        "packages/twopoint5d/src/terrain/TerrainMesh.ts:317",
-        "packages/twopoint5d/src/terrain/TerrainMesh.spec.ts:210"
-      ],
-      "description": "Solange keine Kachel gezeigt wird (vor dem ersten update(), bevor terrain.update() die erste Kachel übernommen hat, nachdem alle Kacheln gefallen sind und nach dispose()), ist #bounds eine leere Box3 (min=+Inf, max=-Inf). Der Slab-Test verwirft damit nicht, sondern liefert from=near und to=far (beim Raycaster Infinity). Für einen Strahl mit x- und z-Anteil, der nicht auf den Boden herunterkommt (z. B. Maus über dem Himmel), läuft die t-Schleife endlos und friert den Tab ein; ein abwärts gerichteter Strahl liefert einen Treffer auf einem Mesh, das nichts zeigt. Der vorhandene Test »hits nothing before the first tile is shown« schießt nur senkrecht und nimmt den frühen Ausstieg bei direction.x === 0.",
-      "evidence": "Node-Probe gegen dist (10:51, neuer als der letzte Commit an src/terrain): Raycaster von (0,10,0) Richtung normalize(0.5,0.5,0.5) → in allen drei Zuständen (vor update, update ohne Kachel, nach dispose) mehr als 2.000.000 terrain.height()-Aufrufe, Abbruch nur durch die eingebaute Zählsperre. TSDoc Zeile 221 verspricht Treffer nur auf dem Boden, den das Mesh zeigt.",
-      "recommendation": "Am Anfang von raycast() `if (this.#bounds.isEmpty()) return;` (deckt disposed mit ab) und den Test um einen schrägen, aufwärts gerichteten Strahl vor der ersten Kachel und nach dispose() ergänzen.",
-      "effort": "S",
-      "id": "BUG-001",
-      "component": "ground",
-      "package": "@spearwolf/twopoint5d",
-      "status": "new"
-    },
-    {
-      "category": "correctness",
-      "domain": "code",
-      "severity": "high",
-      "title": "Quantisierte Modellgeometrien vor dem Einbacken der Matrix nach Float32 wandeln",
-      "location": "packages/twopoint5d/src/meshes/resolveParts.ts:119",
-      "locations": [
-        "packages/twopoint5d/src/meshes/resolveParts.ts:122"
-      ],
-      "description": "`bakedCopy()` klont die Geometrie und ruft `applyMatrix4()` darauf. Bei ganzzahligen `position`-Attributen (KHR_mesh_quantization, etwa nach gltfpack; dort steckt die Dekodierung gerade in der Node-Transformation) schreibt three das Ergebnis in das Int-Array zurück: Werte außerhalb des Bereichs laufen über, kleine werden auf 0 abgeschnitten. `FeatureMeshes` zeichnet dann ohne jede Meldung ein zerstörtes Modell.",
-      "evidence": "Belegskript gegen `dist/lib`: normalisiertes Int16-`position`, `mesh.scale = 10` → Vertex `-0.000305` statt `10`; `Int16Array` mit Maßstab 0.001 → alle Werte 0.",
-      "recommendation": "In `bakedCopy()` vor `applyMatrix4()` jedes Attribut, das die Matrix verändert (`position`, `normal`, `tangent`), in ein nicht normalisiertes `Float32`-`BufferAttribute` umkopieren, sofern sein Array kein `Float32Array` ist (auch interleaved); Spec mit quantisierter Geometrie ergänzen.",
-      "effort": "S",
-      "id": "BUG-002",
-      "component": "sprites",
-      "package": "@spearwolf/twopoint5d",
-      "status": "new"
-    },
-    {
-      "category": "correctness",
-      "domain": "code",
-      "severity": "high",
-      "title": "Laufende Transition eines verschachtelten Directors an den on-demand zeichnenden äußeren melden",
-      "location": "packages/twopoint5d/src/stage/StageDirector.ts:1127",
-      "locations": [
-        "packages/twopoint5d/src/stage/StageDirector.ts:1068",
-        "packages/twopoint5d/src/stage/StageDirector.ts:1158"
-      ],
-      "description": "Ein Director mit `drawing: 'on-demand'` hält einen Frame nur dann für »busy«, wenn in seinen eigenen Slots ein Run steht. Ein Layer, der selbst ein StageDirector ist, bringt seine Transition in updateFrame() voran, ruft dabei aber kein pictureChanged(); nur Beginn und Ende melden sich über #slotsChanged(). Der äußere Director zeichnet deshalb das erste und das letzte Bild, alles dazwischen fällt aus: Die Blende springt. docs/stages.md empfiehlt genau diese Verschachtelung (»One scene into another, as a whole«) und sagt in der Tabelle »A director that draws on demand« zu, dass eine laufende Transition jeden Frame zeichnet und alles Genannte auch innerhalb eines StageRenderer-Layers gilt. Mit dem gebauten Paket nachgestellt: ohne Verschachtelung 12 Draws für eine Transition von 1 s bei deltaTime 0,1, verschachtelt 2.",
-      "evidence": "`#isRunning()` liest nur `this.#slots`; `busy = onDemand && (!this.#isLoopFrame(frame) || frame.renderer !== this.#drawnRenderer || this.#isRunning())`",
-      "recommendation": "In updateFrame() super.pictureChanged() rufen, solange ein Run läuft (allokationsfrei, wandert bis zum obersten Director hoch), auch bei manuellem progress. Dazu ein Test in StageDirector.onDemand.spec.ts: kontinuierlicher innerer Director unter einem on-demand zeichnenden äußeren.",
-      "effort": "S",
-      "id": "BUG-003",
-      "component": "stage-director",
-      "package": "@spearwolf/twopoint5d",
-      "status": "new"
-    },
-    {
-      "category": "correctness",
-      "domain": "code",
-      "severity": "medium",
-      "title": "plantFrom(): Kinder eines InstancedMesh ablehnen statt still aus der Szene zu nehmen",
-      "location": "packages/twopoint5d/src/fields/copiesOf.ts:61",
-      "locations": [
-        "packages/twopoint5d/src/fields/copiesOf.ts:67",
-        "packages/twopoint5d/src/fields/ImpostorField.ts:902"
-      ],
-      "description": "copiesOf() prüft nur bei verlinkten Duplikaten, dass ein Kind selbst keine Kinder hat. Trägt ein InstancedMesh eigene Kinder, werden sie weder gepflanzt noch abgelehnt; object.removeFromParent() nimmt sie danach samt dem Objekt aus der Szene. Der GLTFLoader von three hängt Kindknoten eines EXT_mesh_gpu_instancing-Knotens genau dort ein (node.add(children[i])), der Fall entsteht also beim Laden. Mit einem Skript gegen dist nachgestellt: zwei Kopien gepflanzt, das Kind »lantern« ist aus der Szene verschwunden, ohne Meldung. Das widerspricht der Hausregel »nothing is passed over without a word«. Der Blender-Exporter schreibt solche Knoten nicht, andere Exporteure und Handarbeit können es.",
-      "evidence": "`if (isInstanced(object)) { if (object.count \u003c 1) return refuse(); …` gegenüber `children.every((child) => isPlainMesh(child) && child.children.length === 0)`",
-      "recommendation": "In beiden InstancedMesh-Zweigen Kinder an den InstancedMeshes mit einer Meldung ablehnen, die das Kind nennt, und TSDoc, Guide und copiesOf.spec.ts um den Fall ergänzen.",
-      "effort": "S",
-      "id": "BUG-004",
-      "component": "fields",
-      "package": "@spearwolf/twopoint5d",
-      "status": "new"
-    },
-    {
-      "category": "resources",
-      "domain": "code",
-      "severity": "medium",
-      "title": "Water#stir(): nach dispose() nichts mehr sammeln und die Liste ohne update() begrenzen",
-      "location": "packages/twopoint5d/src/water/Water.ts:370",
-      "locations": [
-        "packages/twopoint5d/src/water/Water.ts:528"
-      ],
-      "description": "stir() prüft #disposed nicht und legt bei jedem Aufruf einen weiteren Vector3 in #stirs ab; geleert wird #stirred nur in #takeStirs(), also in update(). Nach dispose() kehrt update() vorher zurück, die Liste wächst dann mit jedem Frame weiter, in dem die Seite noch umrührt. Dasselbe geschieht an einem lebenden Wasser, dessen update() ausgesetzt ist. Kommt update() danach wieder, wählt #takeStirs() die nächsten Stellen in O(n·(n−stirrers)) aus. Das widerspricht resource-lifecycle.md §3: eine ändernde Methode ohne Gegenstand ist ein stilles No-op.",
-      "evidence": "`const at = this.#stirred++; if (at === this.#stirs.length) this.#stirs.push(new Vector3());` — nachgemessen mit dist/lib: 500 000 stir() nach dispose() halten 52,7 MB, ohne update() ebenso 52,6 MB; ein update() nach 20 000 gesammelten stir() dauert 260 ms.",
-      "recommendation": "In stir() nach der Prüfung der Argumente bei `this.#disposed` zurückkehren und das Verhalten im TSDoc nennen. Für das lebende Wasser die gesammelten Stellen deckeln, etwa auf ein festes Vielfaches von `stirrers`, und dafür einen Spec ergänzen.",
-      "effort": "S",
-      "id": "RES-001",
-      "component": "landscape",
-      "package": "@spearwolf/twopoint5d",
-      "status": "new"
-    },
-    {
-      "category": "correctness",
-      "domain": "code",
-      "severity": "medium",
-      "title": "capacityOf(): erneutes hold(true) eines puffs-Emitters in die Kapazität einrechnen",
-      "location": "packages/twopoint5d/src/particles/ParticleEmitter.ts:304",
-      "locations": [
-        "packages/twopoint5d/src/particles/capacityOf.ts:9"
-      ],
-      "description": "hold(true) nach hold(false) setzt #nextPuff auf 0, der nächste step() stößt also sofort wieder einen vollen Puff aus. births() rechnet dagegen damit, dass zwischen zwei Puffs mindestens everyMin Sekunden liegen. Geht die Bedingung innerhalb der Lebensdauer aus und wieder an, passt der neue Puff nicht in den Pool: Partikel fallen weg, und die Konsole rät zu einer größeren capacity. TSDoc und docs/sprites.md (»The capacity«) sagen zu, dass die Vorgabe reicht und Verluste nur bei überlagerten Bursts oder einer zu kleinen capacity vorkommen; das Überlappungsproblem ist dort nur für Bursts beschrieben.",
-      "evidence": "Nachgestellt mit `{puffs: {count: 5, every: 2}, life: 1}`: capacityOf = 5; hold(true), step(0.1), hold(false), step(0.1), hold(true), step(0.1) → »a particle found no room in the capacity of 5 and was dropped«, alive bleibt 5 statt 10.",
-      "recommendation": "Beim Wiederanschalten den Rest des laufenden Intervalls weiterführen: die Zeit bis zum nächsten Puff läuft auch ohne Hold ab, und ein neuer Puff kommt frühestens nach everyMin. Damit stimmt die Rechnung von capacityOf() wieder. Einen Spec für das schnelle Aus- und Anschalten ergänzen, dazu TSDoc von hold() und den Guide-Abschnitt.",
-      "effort": "S",
-      "decision": {
-        "question": "Soll ein puffs-Emitter beim Wiederanschalten sofort puffen dürfen?",
-        "options": [
-          {
-            "label": "Intervall einhalten: kein Puff vor Ablauf von everyMin",
-            "effect": "capacityOf() stimmt für jede Folge von hold(); ein schnelles Aus und An zeigt nicht sofort einen Puff"
-          },
-          {
-            "label": "Sofort puffen wie heute und die Grenze dokumentieren",
-            "effect": "Jedes Anschalten zeigt gleich einen Puff; wer schnell umschaltet, muss capacity selbst vervielfachen"
-          }
-        ],
-        "recommended": 0,
-        "hinge": "Ob Seiten sich darauf verlassen, dass jedes hold(true) sofort einen Puff zeigt — ParticleDef.puffs sagt »at once when the emitter is held« zu"
-      },
-      "id": "BUG-005",
-      "component": "particles",
-      "package": "@spearwolf/twopoint5d",
-      "status": "new"
-    },
-    {
       "category": "api",
       "domain": "code",
       "severity": "medium",
@@ -930,148 +806,6 @@
       "effort": "S",
       "id": "API-001",
       "component": "sprites",
-      "package": "@spearwolf/twopoint5d",
-      "status": "new"
-    },
-    {
-      "category": "correctness",
-      "domain": "code",
-      "severity": "medium",
-      "title": "Blickrichtung von tableFrame({views}) unter orthografischer Kamera aus der Kamerarichtung bestimmen",
-      "location": "packages/twopoint5d/src/sprites/features/TableFrame.ts:125",
-      "locations": [
-        "packages/twopoint5d/src/sprites/features/TableFrame.ts:49",
-        "packages/twopoint5d/src/sprites/impostor/impostorNodes.ts:126"
-      ],
-      "description": "viewOf() bildet den Winkel aus cameraPositionLocal() − instancePosition, auch unter einer orthografischen Kamera. Dort sieht man alle Sprites aus derselben Richtung; seitlich versetzte Sprites wählen trotzdem eine andere Ansicht. Beispiel: Kamera bei (0,10,10), Sprite bei x = 8 ergibt −38,7° statt 0° und damit bei 8 Ansichten das Nachbarbild. ImpostorView unterscheidet den Fall über cameraEyeLocal() und nimmt die Richtung. Die Doku beschreibt die Ausrichtung zur Kameraposition nur für Billboards, für die Bildwahl der Tabelle nicht.",
-      "evidence": "`const view = viewOf(views, attribute\u003c'vec3'>('instancePosition'), attribute\u003c'float'>('yaw'), cameraPositionLocal());`",
-      "recommendation": "viewOf() wie den Impostor mit cameraEyeLocal() speisen: toCamera = eye.xyz − instancePosition · eye.w; dazu ein Browser-Test mit orthografischer Kamera und versetztem Sprite.",
-      "effort": "S",
-      "decision": {
-        "question": "Soll die Bildwahl unter orthografischer Kamera der Blickrichtung folgen oder, wie die Billboards, der Kameraposition?",
-        "options": [
-          {
-            "label": "Blickrichtung",
-            "effect": "Alle Sprites gleichen yaws zeigen dieselbe Ansicht, wie bei den Impostors."
-          },
-          {
-            "label": "Kameraposition beibehalten",
-            "effect": "Verhalten bleibt wie bei den Billboards; TSDoc und docs/sprites.md müssen es für tableFrame benennen."
-          }
-        ],
-        "recommended": 0,
-        "hinge": "Ob die Abweichung zur Kameraposition für Richtungs-Sprites gewollt ist (Perspektiv-Anmutung unter Ortho-Kamera)."
-      },
-      "id": "BUG-006",
-      "component": "sprites",
-      "package": "@spearwolf/twopoint5d",
-      "status": "new"
-    },
-    {
-      "category": "correctness",
-      "domain": "code",
-      "severity": "medium",
-      "title": "remove() und add() eines Listeners während eines internen Joins über den Stack führen",
-      "location": "packages/twopoint5d/src/stage/StageDirector.ts:1020",
-      "locations": [
-        "packages/twopoint5d/src/stage/StageDirector.ts:1009",
-        "packages/twopoint5d/src/stage/StageDirector.ts:1580",
-        "packages/twopoint5d/src/stage/StageDirector.ts:1655",
-        "packages/twopoint5d/src/stage/StageDirector.ts:1608"
-      ],
-      "description": "#internalCall steht auch dann über 0, während super.add() und super.remove() ihre Events ausliefern. Ruft ein Listener von OnStageAdded, OnStageRemoved, OnAddToParent oder OnRemoveFromParent in diesem Moment remove() oder add(), landet der Aufruf ungefiltert in der Basisklasse und am Stack vorbei. Dasselbe passiert, wenn der Listener eine andere Stage2D des Stacks disposed: Der Dispose-Listener des Directors ruft remove(), die Basis kennt nur den Wrapper, nichts geschieht, und das Ereignis kommt nie wieder. Übrig bleibt ein Geister-Layer: director.stack und has() führen eine entsorgte Stage, ihr Wrapper ist leer. Umgekehrt landet eine per add() gegebene Stage in stages, aber nie im Stack und wird nie gezeichnet; show() im selben Listener funktioniert dagegen. Mit dem gebauten Paket für alle drei Fälle nachgestellt.",
-      "evidence": "`if (this.#internalCall > 0) return super.remove(stage);`",
-      "recommendation": "Statt des Zählers den konkreten Renderer merken, den der Director gerade selbst hinzufügt oder entfernt, und nur für diesen an die Basis durchreichen; jeder andere Aufruf geht den normalen Weg über show() und #dropLayer(). Tests: dispose() einer zweiten Stage2D und add() einer weiteren Stage aus OnStageAdded und OnStageRemoved.",
-      "effort": "S",
-      "id": "BUG-007",
-      "component": "stage-director",
-      "package": "@spearwolf/twopoint5d",
-      "status": "new"
-    },
-    {
-      "category": "correctness",
-      "domain": "code",
-      "severity": "medium",
-      "title": "Freeze unter einem push() wiederherstellen, wenn das pop() zurückgenommen wird",
-      "location": "packages/twopoint5d/src/stage/StageDirector.ts:666",
-      "locations": [
-        "packages/twopoint5d/src/stage/StageDirector.ts:1787"
-      ],
-      "description": "pop() taut den per `below: 'freeze'` eingefrorenen Layer sofort auf und verwirft slot.frozeBelow. Wird die Transition danach mit reverse() oder cancel() zurückgenommen, bleibt der gepushte Layer im Stack, der Layer darunter läuft aber weiter: Das Pausenmenü steht wieder voll im Bild, das Spiel darunter spielt. Die Option verspricht, dass der untere Layer steht, solange der neue oben liegt, und docs/proposals/stage-transitions.md nennt reverse() ausdrücklich als Weg zurück aus der Mitte einer Transition. Für `from` stellt #endRun() den Zustand von vorher her, für frozeBelow nicht. Nachgestellt: Nach pop() + reverse() ist der Stack [game, menu], isFrozen(game) false, und game bekommt weiter updateFrame().",
-      "evidence": "`slot.frozeBelow.frozen = false; slot.frozeBelow = undefined;`",
-      "recommendation": "Den aufgetauten Layer am Run festhalten und in #endRun() bei keep === 'from' wieder einfrieren und als frozeBelow eintragen, sofern er noch im Stack steht und nicht zwischendurch von Hand mit freeze() oder run() gesetzt wurde. Verhalten bei reverse() und cancel() in docs/stages.md unter »Run and freeze« festhalten.",
-      "effort": "S",
-      "id": "BUG-008",
-      "component": "stage-director",
-      "package": "@spearwolf/twopoint5d",
-      "status": "new"
-    },
-    {
-      "category": "correctness",
-      "domain": "code",
-      "severity": "medium",
-      "title": "Blockmitte in pixelate() auf das Bild begrenzen",
-      "location": "packages/twopoint5d/src/stage/transitionEffects.ts:423",
-      "description": "pixelate() tastet beide Quellen in der Mitte jedes Blocks ab. Passt die Blockgröße nicht glatt in die Auflösung und ragt der letzte Block um mehr als die Hälfte über das Bild, liegt seine Mitte bei uv > 1; textureSource() liefert dort transparentes Schwarz. Am rechten und unteren Rand erscheint dann ein leerer Streifen, durch den die Clear-Farbe oder der Slot darunter scheint. Weil die Blockgröße mit dem Fortschritt stetig wächst und schrumpft, flackert der Streifen. Die Formel nachgerechnet mit maxBlockSize 32: bei 1080 Pixeln Kantenlänge 54 von 119 Zwischenschritten betroffen, bis 14 Pixel breit; bei 1920 ebenfalls 54, bis 13 Pixel.",
-      "evidence": "`floor(uv.mul(resolution).div(block)).add(0.5).mul(block).div(resolution)` zusammen mit `step(at, vec2(1, 1))` in textureSource()",
-      "recommendation": "Das Ergebnis per min() auf die Mitte des letzten Pixels begrenzen (1 − 0,5 / resolution). Browser-Test unter WebGPU und WebGL 2: zwei deckende Layer, ein progress mit angeschnittenem Randblock, Randpixel ohne Clear-Farbe.",
-      "effort": "S",
-      "id": "BUG-009",
-      "component": "stage-director",
-      "package": "@spearwolf/twopoint5d",
-      "status": "new"
-    },
-    {
-      "category": "resources",
-      "domain": "code",
-      "severity": "medium",
-      "title": "Shapes freigeben, deren Effekt eine entsorgte Maske nennt",
-      "location": "packages/twopoint5d/src/stage/DirectorShapeCache.ts:500",
-      "locations": [
-        "packages/twopoint5d/src/stage/DirectorMasks.ts:305"
-      ],
-      "description": "Von precompile() gebaute Shapes sind gepinnt und werden nie verdrängt. Eine Shape hält ihren Effekt, ein matte() hält seine StageMask, und die hält ihre Stage samt Szene. Nach StageMask#dispose() weist der Director diesen Effekt überall ab, die Shape ist also unerreichbar und bleibt trotzdem mit Pipeline und Szenengraph bis zum dispose() des Directors stehen. Wer je Level ein matte() mit eigener Maske vorkompiliert, sammelt pro Level eine Pipeline und eine Szene an. Nachgestellt: 40 Runden aus precompile() und mask.dispose() geben 0 Pipelines frei, erst director.dispose() alle 40. Dass Vorkompiliertes bis dispose() bleibt, ist dokumentiert; für nachweislich tote Shapes nützt es niemandem.",
-      "evidence": "`if (entry.pinned || entry === newest) continue;`",
-      "recommendation": "Shapes, deren effectMasks eine entsorgte Maske enthalten, aus dem Cache nehmen und über #disposeShape() freigeben: über StageMaskInternals.onDispose() für die Masken gecachter Effekte oder mindestens per Durchgang beim nächsten precompile() und Shape-Wechsel. Eine Shape, die gerade gezeichnet oder kompiliert wird, erst danach.",
-      "effort": "M",
-      "id": "RES-002",
-      "component": "stage-director",
-      "package": "@spearwolf/twopoint5d",
-      "status": "new"
-    },
-    {
-      "category": "correctness",
-      "domain": "code",
-      "severity": "medium",
-      "title": "Pass-Nodes im komponierten Modus auf transparentes Schwarz clearen",
-      "location": "packages/twopoint5d/src/stage/StageRendererComposition.ts:92",
-      "locations": [
-        "packages/twopoint5d/src/stage/StagePostProcess.ts:156"
-      ],
-      "description": "Im komponierten Modus zeichnet jeder `Stage2D`-Pass innerhalb von `pipeline.render()` mit der Clear-Color, die gerade am `WebGPURenderer` steht (three: `PassNode#updateBefore()` setzt `autoClear = true`, `Background#update()` nimmt `renderer._clearColor`). Ist sie nicht transparent-schwarz — nach `display.renderer.setClearColor(farbe)` oder bei `alpha: false`, wo three mit Alpha 1 startet —, ist jeder Pass flächig deckend: `RootRenderPipeline` addiert den Farbton einmal pro Stage, und eine Stage mit `postProcess` wird unter einem komponierenden Renderer opak, während dieselbe Stage über `renderTo()` transparent bleibt. `docs/stages.md` sagt für Post-Process-Stages ohne Einschränkung zu, dass der Pass auf transparentes Schwarz cleart. Verschachtelte Renderer, das interne Target und `StagePostProcessRun#render()` schützen sich ausdrücklich gegen genau diese Tönung, der Weg über `asPassNode()` nicht. Belegt am three-Quelltext (0.188.0), nicht durch einen Browserlauf.",
-      "evidence": "`this.#draw.clearBeforePipeline(renderer); this.#owner.pipeline!.render();` ohne `setClearColor(TRANSPARENT_BLACK, 0)`; dagegen StagePostProcess.ts:186 und StageRendererDraw.ts:222",
-      "recommendation": "In `StageRendererComposition#draw()` nach `clearBeforePipeline()` die Clear-Color des Aufrufers sichern, für `pipeline.render()` auf transparentes Schwarz setzen und in `finally` zurückgeben, am besten über einen gemeinsamen Helper in `StageRendererDraw`. Dazu ein Browsertest mit zwei Stages unter `RootRenderPipeline` und einer Stage mit `postProcess`, jeweils mit deckender Renderer-Clear-Color und mit `alpha: false`.",
-      "effort": "S",
-      "id": "BUG-010",
-      "component": "stage",
-      "package": "@spearwolf/twopoint5d",
-      "status": "new"
-    },
-    {
-      "category": "correctness",
-      "domain": "code",
-      "severity": "medium",
-      "title": "In `StageRenderer#add()` nach dem Resize der Stage den Zustand erneut prüfen",
-      "location": "packages/twopoint5d/src/stage/StageRenderer.ts:1240",
-      "locations": [
-        "packages/twopoint5d/src/stage/StageRenderer.ts:1255"
-      ],
-      "description": "`add()` prüft `isDisposed` und `hasStage()` vor `resizeStage()`, danach nur noch für Kind-Renderer, ob dieser Renderer inzwischen disposed ist. `resize()` einer `Stage2D` feuert aber `OnStageAfterCameraChanged`, `OnStageCameraPlaced` und `OnStageResize` synchron. Entsorgt ein Listener dabei die Stage, landet sie trotzdem in der Liste; ihr `OnStageDispose` ist schon vorbei, also bleibt sie für immer drin, und im komponierten Modus wirft jeder Frame. Entsorgt er den Renderer, hält der disposed Renderer entgegen seinem TSDoc wieder eine Stage samt Subscriptions. Ruft er `add()` für dieselbe Stage auf, steht sie doppelt in der Liste und ein `remove()` lässt eine Kopie zurück. Alle drei Fälle mit einem Skript gegen `dist/` nachgestellt.",
-      "evidence": "Skriptausgabe: `{ disposed: true, listed: true, n: 1 }`, `{ rDisposed: true, n: 1 }`, `{ listedTwice: 2, afterRemove: 1 }`; danach `Stage2D#asPassNode() is not available: this stage has been disposed`",
-      "recommendation": "Direkt vor `this.#stages.push(item)` für jede Stage erneut prüfen: Renderer disposed, Stage disposed oder Stage schon enthalten beendet den Aufruf, bereits gesammelte Fehler gehen vorher über `throwCollected()` hinaus. Je Fall ein Spec, TSDoc von `add()` ergänzen.",
-      "effort": "S",
-      "id": "BUG-011",
-      "component": "stage",
       "package": "@spearwolf/twopoint5d",
       "status": "new"
     },
@@ -1095,162 +829,6 @@
       "status": "new"
     },
     {
-      "category": "correctness",
-      "domain": "code",
-      "severity": "medium",
-      "title": "Nach gescheitertem Fetch einer neuen atlasUrl nicht den alten Atlas als aktuellen ausliefern",
-      "location": "packages/twopoint5d/src/texture/AtlasTextureResource.ts:343",
-      "locations": [
-        "packages/twopoint5d/src/texture/TextureStoreSubscriptions.ts:192"
-      ],
-      "description": "Scheitert der Fetch einer neuen atlasUrl, bleiben atlasJson, imageUrl, Textur, Atlas und Animationen der vorigen URL veröffentlicht. Ein späteres getAsync() löst mit dem alten Atlas auf, obwohl die Ressource die neue URL nennt und einen Fehler vermerkt hat, der laut SUBTYPES_HELD_BACK_BY_STEP alle Werte zurückhält: der gemerkte Event gewinnt, weil zuerst abonniert wird. Beim Bild ist es umgekehrt geregelt und dokumentiert: ein neues Bild, das nicht lädt, nimmt die Werte des alten zurück. Der Aufrufer erfährt vom Fehlschlag nur über den error-Event der Ressource.",
-      "evidence": "Probe gegen src: a.json geladen, dann parse() mit atlasUrl missing.json (404) → resource.atlasUrl = missing.json, atlasJson.meta.image = http://x/a.png, getAsync('h','atlas') → resolved. Vergleich: #failImage() ruft #takeBackImage() (textureResourceBase.ts:1066-1069).",
-      "recommendation": "Bei einer Fetch-Failure das von einer anderen URL geholte JSON zurücknehmen wie beim Leeren der atlasUrl (fetchedAtlasJson, atlasJson und imageUrl in einem batch), bevor der error-Event hinausgeht; TSDoc von TextureResource und docs/textures.md um den Fall ergänzen.",
-      "effort": "S",
-      "decision": {
-        "question": "Soll ein gescheiterter Wechsel der atlasUrl die alten Werte zurücknehmen oder stehen lassen?",
-        "options": [
-          {
-            "label": "Zurücknehmen",
-            "effect": "Gleiches Verhalten wie bei einem neuen Bild, das nicht lädt; getAsync() lehnt ab, on() wartet auf den nächsten Atlas."
-          },
-          {
-            "label": "Stehen lassen und dokumentieren",
-            "effect": "Die Szene zeigt nach einem Netzfehler weiter den alten Atlas; getAsync() liefert Werte einer URL, die die Ressource nicht mehr nennt."
-          }
-        ],
-        "recommended": 0,
-        "hinge": "Ob Anwendungen sich darauf verlassen, dass der alte Atlas einen gescheiterten Wechsel übersteht."
-      },
-      "id": "BUG-012",
-      "component": "texture",
-      "package": "@spearwolf/twopoint5d",
-      "status": "new"
-    },
-    {
-      "category": "correctness",
-      "domain": "code",
-      "severity": "medium",
-      "title": "Offene save()-Aufrufe einer Draw-Callback in DynamicAtlas auffangen",
-      "location": "packages/twopoint5d/src/texture/DynamicAtlas.ts:779",
-      "locations": [
-        "packages/twopoint5d/src/texture/DynamicAtlas.ts:844"
-      ],
-      "description": "#inCanvasPixels() klammert die Callback mit genau einem save()/restore(). Ruft die Callback selbst save() auf und wirft vor ihrem restore() (oder vergisst es), holt das restore() der Klasse nur den Zustand der Callback zurück. Der Clip auf die Zelle dieses Frames bleibt dauerhaft auf dem Kontext, denn setTransform() hebt ihn nicht auf. Alle folgenden add(), redraw(), remove() und clear() zeichnen und löschen dann nur noch innerhalb dieser Zelle: neue Frames bleiben ohne Fehlermeldung leer. Das TSDoc von add() verspricht, eine werfende Callback lasse den Atlas, wie er war; das Proposal sagt, der Kontext werde wiederhergestellt, »whatever the callback left in it«.",
-      "evidence": "Probe mit einem Kontext, der den Save-Stack mitführt: nach add('boom', c => { c.save(); throw … }) ist der Clip noch aktiv und ein Eintrag liegt auf dem Stack. Die Specs prüfen nur Callbacks ohne eigenes save().",
-      "recommendation": "Während der Callback die Stack-Tiefe mitzählen (save/restore am Kontextobjekt für die Dauer des Aufrufs überlagern) und danach überzählige save() per restore() abräumen, sowie ein restore() unter die eigene Klammer hinaus abfangen. Spec mit offenem save(), mit und ohne Wurf, und einem danach gezeichneten Frame.",
-      "effort": "S",
-      "id": "BUG-013",
-      "component": "texture",
-      "package": "@spearwolf/twopoint5d",
-      "status": "new"
-    },
-    {
-      "category": "performance",
-      "domain": "code",
-      "severity": "medium",
-      "title": "Staging-Canvas von DynamicAtlas.upload() nach einem großen Frame wieder verkleinern",
-      "location": "packages/twopoint5d/src/texture/DynamicAtlas.ts:586",
-      "locations": [
-        "packages/twopoint5d/src/texture/DynamicAtlas.ts:588"
-      ],
-      "description": "Das Staging-Canvas wächst auf die größte je geänderte Zelle und schrumpft nie. three lädt es für jede kopierte Zelle vollständig hoch, und die Schwelle für den Voll-Upload rechnet mit seiner Fläche statt mit der Fläche der geänderten Zellen. Ein einziger großer Frame verteuert damit alle späteren kleinen Änderungen auf Dauer: Zähler und Labels, für die upload() laut TSDoc da ist, laden dann wieder den ganzen Atlas hoch.",
-      "evidence": "Probe, Atlas 2048 × 2048: vor dem Porträt kopiert ein Zähler von 64 × 16 aus einem Staging von 64 × 16; nach einem Frame von 1024 × 512 aus einem von 1024 × 512 (2 MiB statt 4 KiB). Vier Zähler in einem Frame lösen den Voll-Upload von 16 MiB aus (4 · 1024 · 512 ≥ 0,5 · 2048²), obwohl nur 4096 Texel geändert sind.",
-      "recommendation": "Schwelle und Größe am Bedarf dieses Aufrufs (needW × needH) bemessen und das Staging neu bauen, wenn es deutlich größer ist als nötig, etwa ab dem Vierfachen der Fläche, damit wechselnde Größen nicht bei jedem Aufruf neu allokieren. Den Absatz im Proposal (»cells × staging area«) mitziehen.",
-      "effort": "S",
-      "id": "PERF-001",
-      "component": "texture",
-      "package": "@spearwolf/twopoint5d",
-      "status": "new"
-    },
-    {
-      "category": "correctness",
-      "domain": "code",
-      "severity": "medium",
-      "title": "maxFps-Raster gegen auf ganze Millisekunden gerundete rAF-Zeitstempel (WebKit) absichern",
-      "location": "packages/twopoint5d/src/display/FrameLoop.ts:338",
-      "locations": [
-        "packages/twopoint5d/src/display/FrameLoop.ts:404"
-      ],
-      "description": "Der Throttle lässt einen Frame durch, wenn `now` höchstens 2 % des Intervalls vor dem Rasterplatz liegt – bei 60 fps sind das 0,33 ms. WebKit liefert rAF-Zeitstempel in ganzen Millisekunden, sie liegen also bis zu 1 ms vor dem Raster. Ist `maxFps` so hoch wie die Bildwiederholrate (60 auf 60 Hz, rechnerisch ebenso 120 auf 120 Hz), hält die Loop deshalb regelmäßig Frames zurück, die sie zeigen müsste. Gemessen mit rAF-Zeitstempeln aus Playwright-WebKit (60,00 Hz), abgespielt gegen die echte `FrameLoop`: 27 von 40 Startzeitpunkten landen bei rund 50 statt 60 fps, abhängig von der Phase des ersten Frames; Firefox kommt auf 58,6–60, Chromium auf 59,9. Das widerspricht dem TSDoc von `DisplayParameters.maxFps` (»only as many frames as the display supports will be rendered«). Ohne `maxFps` und bei 30 auf 60 Hz tritt es nicht auf.",
-      "evidence": "`this.#emitTolerance = this.#maxFps > 0 ? (1000 / this.#maxFps) * 0.02 : 0;` – gemessene WebKit-Zeitstempel: 841, 857, 874, 891, 907, 924",
-      "recommendation": "Der Toleranz eine absolute Untergrenze knapp über 1 ms geben, etwa `Math.max(interval * 0.02, 1.1)`, bei sehr hohem `maxFps` auf einen Bruchteil des Intervalls begrenzt. Mit 1,1 ms liefen dieselben Messreihen in allen drei Engines durchgehend mit rund 60 fps. Dazu ein Spec mit gerundeten 60-Hz-Zeitstempeln über mehrere Startphasen.",
-      "effort": "S",
-      "id": "BUG-014",
-      "component": "display",
-      "package": "@spearwolf/twopoint5d",
-      "status": "new"
-    },
-    {
-      "category": "correctness",
-      "domain": "code",
-      "severity": "medium",
-      "title": "FixedFrameLoop: reset(), fps und dispose() aus einem OnTick-Listener korrekt behandeln",
-      "location": "packages/twopoint5d/src/display/FixedFrameLoop.ts:295",
-      "locations": [
-        "packages/twopoint5d/src/display/FixedFrameLoop.ts:335",
-        "packages/twopoint5d/src/display/FixedFrameLoop.ts:183",
-        "packages/twopoint5d/src/display/FixedFrameLoop.ts:357"
-      ],
-      "description": "Nach dem Dispatch eines Ticks zieht die Schleife `#fixedDelta` ab und zählt `#tickTime` und `#tickNo` hoch, ohne zu prüfen, was der Listener an der Loop geändert hat. Ruft ein Tick-Listener `reset()` auf – der naheliegende Ort für einen Szenenwechsel, den das TSDoc als Zweck nennt –, geht der Akkumulator auf minus einen Schritt: `OnRender` bekommt `alpha: -1` statt eines Werts in `[0, 1)`, `tickNo` steht auf 1 statt 0, und die Simulation hängt einen Tick zurück. Eine Interpolation mit `alpha` springt in diesem Frame. Ein `fps`-Wechsel im Tick zieht das neue statt des alten Deltas ab (gemessen: `alpha` −0,67 beim Wechsel von 60 auf 20). Nach `dispose()` im Tick zählt die Schleife weiter (gemessen: `tickNo` 3), obwohl das TSDoc die Werte des Dispose-Zeitpunkts zusagt.",
-      "evidence": "`this.#accumulator -= this.#fixedDelta; this.#tickTime += this.#fixedDelta; this.#tickNo += 1;` nach `emitStrict(this, OnTick, …)`; Skriptausgabe: `render { alpha: -1, tickNo: 1, tickTime: 0.0166… }`",
-      "recommendation": "Das Delta des Ticks vor dem Dispatch festhalten und nach dem Dispatch erkennen, ob `reset()` oder `dispose()` gelaufen ist (etwa über einen Epochenzähler): dann weder abziehen noch zählen und die Schleife verlassen, nach `dispose()` auch kein `OnRender` senden. Specs für alle drei Aufrufe aus einem Tick-Listener ergänzen.",
-      "effort": "S",
-      "id": "BUG-015",
-      "component": "display",
-      "package": "@spearwolf/twopoint5d",
-      "status": "new"
-    },
-    {
-      "category": "correctness",
-      "domain": "code",
-      "severity": "medium",
-      "title": "Display: einen Renderer ablehnen, den ein anderes Display hält oder schon freigegeben hat",
-      "location": "packages/twopoint5d/src/display/Display.ts:778",
-      "description": "Der Konstruktor übernimmt jeden `WebGPURenderer`, auch einen, den ein früheres Display mit seinem `dispose()` freigegeben hat. `renderer.init()` löst dort trotzdem auf, `start()` gelingt, `isRunning` ist `true` und die Frames laufen – die Canvas bleibt aber leer, ohne Fehlermeldung der Library. In Chromium unter WebGL nachgestellt: ein frischer Renderer auf derselben Canvas liefert den Testpixel [255,0,0,255], der wiederverwendete [0,0,0,0]. Realistisch ist das bei einem memoisierten Renderer unter React StrictMode (mount, unmount, mount). Verwandt: zwei lebende Displays auf einem Renderer werden angenommen, und das `dispose()` des ersten nimmt dem zweiten den WebGL-Kontext, während dessen `isRunning` `true` bleibt. `resource-lifecycle.md` §3 verlangt, dass ein Konstruktor eine bereits disposte Instanz mit einem Fehler ablehnt, damit nichts entsteht, das lebendig aussieht und nichts tut.",
-      "evidence": "`if (isWebGPURenderer(domElementOrRenderer)) { this.#renderer = domElementOrRenderer; …` ohne Prüfung; Skriptausgabe: `sameRenderer: [0,0,0,0], running: true`, `sharedRunning: true, sharedLost: true`",
-      "recommendation": "Übernommene Renderer in einem modulweiten `WeakSet` führen und im Konstruktor vor jeder Übernahme mit einem Fehler ablehnen, der Aufruf und Zustand nennt und auf einen neuen `WebGPURenderer({canvas})` verweist. Den Satz in `docs/display.md` über »the other displays on the same renderer« daran anpassen.",
-      "effort": "S",
-      "decision": {
-        "question": "Soll ein Renderer nur nach der Freigabe abgelehnt werden oder auch, solange ein anderes Display ihn hält?",
-        "options": [
-          {
-            "label": "Beides ablehnen",
-            "effect": "Ein Renderer gehört genau einem Display; auch das stille Sterben des zweiten Displays entfällt. Wer heute zwei Displays auf einem Renderer betreibt, bekommt einen Fehler."
-          },
-          {
-            "label": "Nur freigegebene ablehnen",
-            "effect": "Geteilte Renderer bleiben möglich, das Dispose des ersten Displays legt das zweite weiterhin still."
-          }
-        ],
-        "recommended": 0,
-        "hinge": "Ob es Anwendungen gibt, die bewusst mehrere Displays auf einem Renderer betreiben; docs/display.md:1509 erwähnt den Fall."
-      },
-      "id": "BUG-016",
-      "component": "display",
-      "package": "@spearwolf/twopoint5d",
-      "status": "new"
-    },
-    {
-      "category": "correctness",
-      "domain": "code",
-      "severity": "medium",
-      "title": "Beim Anheben von usedCount die neu sichtbaren Slots zum Upload markieren",
-      "location": "packages/twopoint5d/src/vertex-objects/VOBufferPool.ts:146",
-      "locations": [
-        "packages/twopoint5d/src/vertex-objects/GeometryRoutes.ts:210",
-        "packages/twopoint5d/src/vertex-objects/VertexObjectBuffer.ts:366"
-      ],
-      "description": "Daten, die nach dem ersten Upload in Slots oberhalb von usedCount geschrieben werden (etwa per pool.buffer.copyArray() als Vorbefüllung), werden beim nächsten update() auf usedCount gekappt, der Buffer-Serial gilt trotzdem als gesehen. Hebt der Aufrufer usedCount später an, um die Objekte einzublenden, markiert der Setter nichts: Attribute ohne autoTouch (statische Buffer) zeigen auf der GPU den alten Inhalt, ohne Fehler. Dasselbe gilt für fromBuffersData() mit kleinerem usedCount und anschließendem Anheben.",
-      "evidence": "Belegskript gegen dist: Pool mit 8 Slots, usedCount=2, update(); copyArray() aller 8 Werte, update() → updateRanges [{start:0,count:2}]; dann usedCount=8, update() → updateRanges [] und attribute.version unverändert.",
-      "recommendation": "Im usedCount-Setter beim Anstieg die Slots previous … usedCount-1 mit buffer.touch() als geschrieben buchen (Gegenstück zu onUsedCountShrunk), und einen Spec für »vorbefüllen, update, anheben, update« ergänzen. touch() allokiert nichts, der Hot Path bleibt frei.",
-      "effort": "S",
-      "id": "BUG-017",
-      "component": "vertex-objects",
-      "package": "@spearwolf/twopoint5d",
-      "status": "new"
-    },
-    {
       "category": "build",
       "domain": "harness",
       "severity": "medium",
@@ -1266,24 +844,6 @@
       "effort": "S",
       "id": "BUILD-001",
       "package": "workspace",
-      "status": "new"
-    },
-    {
-      "category": "performance",
-      "domain": "code",
-      "severity": "medium",
-      "effort": "M",
-      "title": "GroundShadowMap: bei einem bewegten Mesh nur die betroffenen Karten neu zeichnen",
-      "location": "packages/twopoint5d/src/ground-shadows/GroundShadowMap.ts:499",
-      "locations": [
-        "packages/twopoint5d/src/ground-shadows/GroundShadowMap.ts:492"
-      ],
-      "description": "Ändert sich die Matrix eines einzigen Mesh, ruft `#decide()` für alle drei Karten `#redrawAll()`, auch für die, die sein Schatten nicht erreicht. Eine gehende Figur kostete laut `docs/fahrplan.md` in der Demo `tall-grass` über tausend Draw Calls je Bild; die Demo umgeht die Karte seither. Bereits als [Issue #80](https://github.com/spearwolf/twopoint5d/issues/80) festgehalten.",
-      "evidence": "`if (this.#matrix.equals(proxy.matrix)) continue; … this.#redrawAll();`",
-      "recommendation": "Den alten und den neuen Schattenumriss des Mesh gegen den Ausschnitt jeder Karte prüfen und nur die berührten als `dirty` markieren.",
-      "id": "PERF-002",
-      "component": "landscape",
-      "package": "@spearwolf/twopoint5d",
       "status": "new"
     },
     {
@@ -2181,6 +1741,27 @@
       "component": "stage",
       "package": "@spearwolf/twopoint5d",
       "status": "new"
+    },
+    {
+      "category": "testing",
+      "domain": "harness",
+      "severity": "low",
+      "title": "Debug-Modus eines Watch-Laufs: die Firefox-Seite immer im sichtbaren Browser öffnen",
+      "location": "packages/twopoint5d-testing/web-test-runner.config.js:55",
+      "locations": [
+        "packages/twopoint5d-testing/web-test-runner.config.js:33"
+      ],
+      "description": "onePagePerBrowser() gibt jeder gleichzeitigen Firefox-Seite einen eigenen Prozess und nimmt einen Browser erst wieder, wenn sein Context geschlossen ist. Im Debug-Modus eines Watch-Laufs schließt der Launcher den Context nie. Ab dem zweiten Debuggen in derselben Sitzung landet die Seite deshalb in einem unsichtbaren Browser. Kein Script des Repos startet einen Watch-Lauf, das Gate ist nicht betroffen; der Kommentar über den Pools nennt den sichtbaren Browser ohne diese Einschränkung. Aufgefallen in Remediation-Lauf vom 2026-12-29.",
+      "evidence": "Urteil des Reviewers zum Umbau von `createBrowserContext` für Firefox (e6a59451), am Code gelesen.",
+      "recommendation": "Im Debug-Browser jede Seite ohne Pool öffnen, also `browser.newContext()` direkt zurückgeben, und den Kommentar daran anpassen.",
+      "effort": "S",
+      "id": "TEST-003",
+      "package": "twopoint5d-testing",
+      "status": "new",
+      "origin": {
+        "kind": "induced",
+        "run": "2026-12-29"
+      }
     }
   ],
   "openQuestions": [
@@ -2198,7 +1779,8 @@
       "Gleiche Ausschlüsse wie im Vorlauf. Der Nenner wuchs von 77 759 auf 98 926 Zeilen; weil das über 60 kLOC liegt, wurde ausgewählt statt alles gelesen.",
       "Über Slices hinweg zusammengeführt: der Teardown gegen werfende `dispose`-Listener (Felder, Sprites, Meshes), sieben Notizen zu ungeprüften Eingaben aus vier Slices und zwei zu unlesbaren Fehlermeldungen. Eine von mittel auf niedrig gesetzt: die entsorgte Geometrie im Konstruktor von `FeatureSprites`, weil sie Fehlbedienung voraussetzt.",
       "Die drei hohen Befunde sind am Quelltext gegengelesen. Vier Punkte standen schon als GitHub-Issues #80 bis #83 offen; sie sind hier aufgenommen, damit das Backlog vollständig ist, und verweisen auf ihr Issue.",
-      "Die Fix-Bilanz ist heuristisch über `git blame` der Hauptfundstelle: Kein Befund geht auf einen Fix des Laufs vom 2026-12-10 zurück; die fünf Treffer auf seine Commits sind verschobener oder umgebauter Code, dessen Verhalten schon vorher so war."
+      "Die Fix-Bilanz ist heuristisch über `git blame` der Hauptfundstelle: Kein Befund geht auf einen Fix des Laufs vom 2026-12-10 zurück; die fünf Treffer auf seine Commits sind verschobener oder umgebauter Code, dessen Verhalten schon vorher so war.",
+      "Nachgeführt nach dem Remediation-Lauf vom 2026-12-29: 4 Commits (379e7b37 bis e6a59451) schließen alle 21 Befunde mit Schweregrad hoch oder mittel aus Korrektheit, Performance und Ressourcen, jeder mit Reviewer-Urteil und Fundstelle belegt. Mangels Beleg blieb keiner offen. API-001, ASYNC-001 und BUILD-001 sowie alles mit niedrigem Schweregrad lagen außerhalb des Scopes. Der Code wurde seit dem Audit nicht neu geprüft; Zeilenangaben offener Befunde können sich verschoben haben."
     ]
   },
   "acknowledged": [
@@ -2376,17 +1958,6 @@
     }
   ],
   "scoreHistory": [
-    {
-      "date": "2026-09-25",
-      "score": 73,
-      "source": "remediation",
-      "scoreModel": 2,
-      "domains": {
-        "code": 77,
-        "harness": 70
-      },
-      "coverage": 1
-    },
     {
       "date": "2026-09-26",
       "score": 78,
@@ -2595,19 +2166,20 @@
         "harness": 94
       },
       "coverage": 0.581
+    },
+    {
+      "date": "2026-12-29",
+      "score": 94,
+      "source": "remediation",
+      "scoreModel": 2,
+      "domains": {
+        "code": 96,
+        "harness": 93
+      },
+      "coverage": 0.581
     }
   ],
   "fixHistory": [
-    {
-      "date": "2026-09-27",
-      "source": "remediation",
-      "ref": "2026-09-27",
-      "fixed": 12,
-      "inducedFixed": 7,
-      "inducedOpen": 6,
-      "discovered": 11,
-      "attribution": "reviewed"
-    },
     {
       "date": "2026-09-28",
       "source": "remediation",
@@ -2797,6 +2369,16 @@
       "inducedOpen": 0,
       "discovered": 44,
       "attribution": "heuristic"
+    },
+    {
+      "date": "2026-12-29",
+      "source": "remediation",
+      "ref": "2026-12-29",
+      "fixed": 21,
+      "inducedFixed": 10,
+      "inducedOpen": 1,
+      "discovered": 16,
+      "attribution": "reviewed"
     }
   ]
 }</script>
