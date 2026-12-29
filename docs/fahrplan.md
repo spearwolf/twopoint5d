@@ -111,8 +111,8 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
       die sein Schatten nicht erreicht (`#decide()` in `packages/twopoint5d/src/ground-shadows/GroundShadowMap.ts`): Eine
       gehende Figur kostete in `tall-grass` über tausend Draw Calls je Bild. Das Demo rechnet ihren Schatten jetzt im
       Shader; besser zeichnete die Karte nur, was der alte oder neue Schatten berührt.
-- [ ] `tall-grass`: Wer übernimmt, während die Figur geduckt ist, bleibt geduckt, und Umschalt lässt sie nicht rennen,
-      sondern schleichen (`Walker#update()`, `controls.crouch = walker.crouched` in der Seite). Rennen könnte aufrichten.
+- [x] `tall-grass`: Wer übernahm, während die Figur geduckt war, blieb geduckt, und Umschalt ließ sie nicht rennen,
+      sondern schleichen. Behoben am 2026-12-29: Umschalt richtet sie auf, gehalten von `Controls.spec.ts`.
 - [x] Unter `RectangularVisibilityArea` wandert der Node des `Map2DTileRenderer` mit der Kartenmitte; was eine eigene
       Factory dort in Weltkoordinaten hinstellt, schwebt davon. Das fehlt im TSDoc von `IMapTileFactory#addToNode`
       (`packages/twopoint5d/src/map2d/types.ts`), in `map2d.md` und im Katalogeintrag `tile-map-parts-of-your-own`.

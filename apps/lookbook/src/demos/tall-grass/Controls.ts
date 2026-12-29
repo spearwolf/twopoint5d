@@ -29,6 +29,8 @@ export class Controls {
     const press = (code: string) => {
       touched();
       if (code === 'KeyC' || code === 'Space') this.#crouch = !this.#crouch;
+      // whoever wants to run gets up for it
+      if (code.startsWith('Shift')) this.#crouch = false;
       this.#keys.add(code);
     };
     window.addEventListener(
@@ -128,8 +130,13 @@ export class Controls {
     return this.#crouch;
   }
 
+  /** Turned on while the key to run is held, one stays up: that key may be the one the player takes over with. */
   set crouch(on: boolean) {
-    this.#crouch = on;
+    this.#crouch = on && !this.#runs;
+  }
+
+  get #runs(): boolean {
+    return this.#keys.has('ShiftLeft') || this.#keys.has('ShiftRight');
   }
 
   /** The way that is asked for, over the ground and by where one looks. */
@@ -146,7 +153,7 @@ export class Controls {
     const [sin, cos] = [Math.sin(this.look), Math.cos(this.look)];
     wish.x = (sin * ahead - cos * right) / long;
     wish.z = (cos * ahead + sin * right) / long;
-    wish.run = held('ShiftLeft', 'ShiftRight') === 1;
+    wish.run = this.#runs;
     wish.crouch = this.#crouch;
   }
 
