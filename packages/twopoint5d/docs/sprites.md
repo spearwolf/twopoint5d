@@ -5153,9 +5153,9 @@ declare const wellMaterial: MeshStandardNodeMaterial;
 
 const well = new Mesh(wellGeometry, wellMaterial);
 scene.add(well);
-shade.addMesh(well); // its shadow lies in every map from the next update() on
+shade.addMesh(well); // its shadow appears in the next update()
 
-well.position.x = 12; // the map reads the world matrix in every update() and draws every map again
+well.position.x = 12; // update() follows the world matrix and clears the old shadow
 shade.removeMesh(well);
 ```
 
@@ -5163,19 +5163,20 @@ shade.removeMesh(well);
   `BatchedMesh` and a `SkinnedMesh` are refused, since their instances, batches and bones are not that.
 - **A figure with bones** casts by its poses: work each out once, before the start, as a geometry of its own
   through `SkinnedMesh#getVertexAttribute('position', i, target)`, which answers a vertex as the bones hold it,
-  draw a plain `Mesh` instead and give it the geometry of the pose of the moment. The map follows. Every pose
-  drawn redraws every map, as a moved mesh does. The lookbook demo `long-shadows` walks that way
+  draw a plain `Mesh` instead and give it the geometry of the pose of the moment. The map follows each
+  change of pose just as it follows a move. The lookbook demo `long-shadows` walks that way
   (`poses.ts`), sixteen drawings to a turn of the walk.
 - **Only where it reaches.** A map leaves out a mesh whose shadow lies beyond it, by the `boundingSphere` of its
-  geometry: a hundred pylons over a wide land cost the near map only those around the camera. Call
-  `computeBoundingSphere()` after you wrote into the positions, as for any mesh of three.js, or set
-  `frustumCulled = false` to have it drawn into every map.
+  geometry. A mesh moving far away can redraw the far map alone. When it leaves that map, one last draw
+  clears its shadow. Near the camera the shadow can reach all three maps and all three redraw at once.
+  Call `computeBoundingSphere()` after writing into the positions, as for any mesh of three.js, or set
+  `frustumCulled = false` to have it drawn in every map, with every map redrawn when it moves.
 - **Its silhouette, whatever its look.** The shadow is the geometry laid flat, drawn in white: the
   material, its transparent parts and the mesh's `visible` play no part. A mesh casts while it is added.
 - **Still yours.** The map draws a proxy of its own over your geometry; the mesh, its geometry and its
   material stay yours, and `dispose()` of the map leaves them as they are. A geometry you give the mesh
-  later is followed in the next `update()`, which draws every map as for a moved mesh. Adding a mesh
-  twice adds it once; removing one not added does nothing.
+  later is followed in the next `update()`. Adding a mesh twice adds it once. Removing one you never
+  added does nothing.
 
 ### Shadows on hills and roofs
 
@@ -5398,10 +5399,11 @@ grassSprites.setUniform('groundShadeDarkness', 0.6);
   that bends in a `Wind` draws the near map whenever that wind has moved on or changed its strength.
 - **The sun turns in `update()`.** What `setSun()` was given reaches the maps and their readers together, in the
   next `update()`.
-- **When it draws.** `setSun()`, a mesh added, removed or moved, a field added, removed, moved or
-  disposed: every map at once. A plant, a free, a move or a change of `visible` in a field: every map that
-  sees the object's shadow, at once — the old place and the new one for a move. A written attribute, a
-  dissolve, a running glitch: the near map at once, the middle and far maps at most four times a
+- **When it draws.** `setSun()` and adding, removing, moving or disposing a whole field redraw every map
+  at once. Adding, removing or moving a mesh, or giving it another geometry, redraws only the maps the
+  old or new shadow can reach, at once. The same goes for a plant, a free, a move or a change of
+  `visible` in a field. A written attribute, a dissolve or a running glitch redraws the near map at
+  once, the middle and far maps at most four times a
   second, and the last step within 250 ms though nothing is written after it. A sun at or below the
   horizon casts nothing — every map is drawn once, empty, and nothing a field or a mesh does draws until
   the sun is up again. A still frame draws nothing and leaves the renderer untouched; a frame that draws

@@ -37,7 +37,7 @@ Where the build of phase A left the first draft, each stated now in the section 
 21. **What casts none**: the tilted copies of `plantFrom()`; a fading object casts a whole shadow, since blending by the larger value ignores the alpha (§2.1).
 22. A map's redraw distance is measured from the camera to the centre placed last, not from the camera's snapped place (§2.1).
 23. A camera at a position that is not finite moves no map and draws nothing for it — no refusal, a camera is a per-frame measure (§2.3).
-24. A mesh given another geometry after `addMesh()` casts the new one, every map redrawn (§2.3).
+24. A mesh given another geometry after `addMesh()` casts the new one. As for a move, the flattened spheres of the old and the new pose each mark the maps they reach for an immediate redraw (§2.3).
 25. While the sun is at or below the horizon, adding, removing or moving a mesh draws nothing (§2.1).
 26. An `InstancedMesh`, a `BatchedMesh` or a `SkinnedMesh` is refused by its flags, since three.js gives an `InstancedMesh` the `type` `Mesh` (§6).
 27. A species sways when its `waveAmplitude` uniform is not 0 — read by that name (§2.1).

@@ -149,6 +149,7 @@ export class GroundShadowMap {
   readonly #host: FieldMirrorHost;
   readonly #cameraAt = new Vector3();
   readonly #matrix = new Matrix4();
+  readonly #shadow = new Sphere();
   readonly #clearColor = new Color();
   #disposed = false;
 
@@ -256,10 +257,10 @@ export class GroundShadowMap {
   }
 
   /**
-   * Casts the shadow of `mesh` into every map from the next `update()` on, flattened onto the ground
-   * along the sun at the mesh's world matrix, whatever its `visible`. Adding a mesh added does nothing. A map
-   * leaves out what lies beyond it, by the `boundingSphere` of the geometry; a mesh with `frustumCulled` off is
-   * drawn into every map.
+   * Casts the shadow of `mesh` from the next `update()` on, flattened onto the ground along the sun at the
+   * mesh's world matrix, whatever its `visible`. A move or a change of geometry redraws each map the old
+   * or new shadow can reach, by the `boundingSphere` of the geometry. With `frustumCulled` off the mesh
+   * draws in every map. Adding the same mesh twice has no further effect.
    *
    * @param mesh stays the caller's, with its geometry and material
    * @throws a `TypeError` for what is no three.js `Mesh` and for an `InstancedMesh`, a `BatchedMesh` and
@@ -295,7 +296,6 @@ export class GroundShadowMap {
     this.#meshes.push(mesh);
     this.#proxies.push(proxy);
     this.#scene.add(proxy);
-    this.#meshChanged();
   }
 
   /**
@@ -306,6 +306,7 @@ export class GroundShadowMap {
   removeMesh(mesh: Mesh): void {
     const proxy = this.#proxyOf.get(mesh);
     if (proxy === undefined) return;
+    if (this.#sunUp()) this.#shadowChanged(proxy);
     this.#proxyOf.delete(mesh);
     const at = this.#proxies.indexOf(proxy);
     this.#meshes.splice(at, 1);
@@ -313,7 +314,6 @@ export class GroundShadowMap {
     proxy.removeFromParent();
     // the renderer holds one render object per proxy, geometry included, until the proxy says it is gone
     proxy.dispatchEvent({type: 'dispose'});
-    this.#meshChanged();
   }
 
   /**
@@ -377,8 +377,9 @@ export class GroundShadowMap {
 
   /**
    * Moves the maps along with `camera` and draws, far, middle and near, each whose sun, objects, meshes
-   * or place changed since its last draw, or that shows a field swaying or dissolving; a still frame
-   * draws nothing. Call it after the fields' `update()`. The renderer is handed back with the target
+   * or place changed since its last draw, or that shows a field swaying or dissolving. Mesh changes
+   * redraw all maps their old or new shadows reach without delay. A still frame draws nothing.
+   * Call it after the fields' `update()`. The renderer is handed back with the target
    * and the clear colour and alpha it had. A camera at a position that is not finite moves no map. Once
    * disposed it does nothing.
    *
@@ -482,21 +483,7 @@ export class GroundShadowMap {
     if (this.#sunUp()) {
       const meshes = this.#meshes;
       for (let i = 0; i < meshes.length; i++) {
-        const mesh = meshes[i]!;
-        const proxy = this.#proxies[i]!;
-        // a geometry given to the mesh after addMesh() is followed, and drawn as a moved mesh is
-        if (proxy.geometry !== mesh.geometry) {
-          // the render objects built on the old geometry go; the caller's geometry stays theirs
-          proxy.dispatchEvent({type: 'dispose'});
-          proxy.geometry = mesh.geometry;
-          this.#redrawAll();
-        }
-        mesh.updateWorldMatrix(true, false);
-        this.#matrix.multiplyMatrices(this.#flatten, mesh.matrixWorld);
-        if (this.#matrix.equals(proxy.matrix)) continue;
-        proxy.matrix.copy(this.#matrix);
-        proxy.matrixWorldNeedsUpdate = true;
-        this.#redrawAll();
+        this.#syncMesh(meshes[i]!, this.#proxies[i]!);
       }
     }
     const maps = this.#maps;
@@ -517,7 +504,6 @@ export class GroundShadowMap {
     if (!drawing) return;
     const mirrors = this.#mirrors;
     for (let i = 0; i < mirrors.length; i++) mirrors[i]!.updateSprites();
-    this.#boundProxies();
     const target = renderer.getRenderTarget();
     renderer.getClearColor(this.#clearColor);
     const clearAlpha = renderer.getClearAlpha();
@@ -542,17 +528,40 @@ export class GroundShadowMap {
     }
   }
 
-  /** Has every map draw only the meshes whose shadow can reach it. A mesh its owner does not have culled is always drawn. */
-  #boundProxies(): void {
-    const meshes = this.#meshes;
-    for (let i = 0; i < meshes.length; i++) {
-      const {geometry, frustumCulled} = meshes[i]!;
-      const proxy = this.#proxies[i]!;
-      proxy.frustumCulled = frustumCulled;
-      if (!frustumCulled) continue;
-      if (geometry.boundingSphere === null) geometry.computeBoundingSphere();
-      proxy.boundingSphere.copy(geometry.boundingSphere!).radius *= FLAT_REACH;
+  /** Mark the old shadow before replacing the matrix or bounds, even when the new one lies off every map. */
+  #syncMesh(mesh: Mesh, proxy: Proxy): void {
+    mesh.updateWorldMatrix(true, false);
+    this.#matrix.multiplyMatrices(this.#flatten, mesh.matrixWorld);
+    const {geometry, frustumCulled} = mesh;
+    if (frustumCulled && geometry.boundingSphere === null) geometry.computeBoundingSphere();
+    const sphere = frustumCulled ? geometry.boundingSphere : null;
+    const bounds = proxy.boundingSphere;
+    const sameBounds = sphere === null || (bounds.radius === sphere.radius * FLAT_REACH && bounds.center.equals(sphere.center));
+    const sameGeometry = proxy.geometry === geometry;
+    if (sameGeometry && sameBounds && proxy.frustumCulled === frustumCulled && proxy.matrix.equals(this.#matrix)) return;
+
+    this.#shadowChanged(proxy);
+    if (!sameGeometry) {
+      // the render objects built on the old geometry go; the caller's geometry stays theirs
+      proxy.dispatchEvent({type: 'dispose'});
+      proxy.geometry = geometry;
     }
+    proxy.matrix.copy(this.#matrix);
+    proxy.matrixWorldNeedsUpdate = true;
+    proxy.frustumCulled = frustumCulled;
+    if (sphere !== null) bounds.copy(sphere).radius *= FLAT_REACH;
+    this.#shadowChanged(proxy);
+  }
+
+  /** The same sphere three.js culls by, laid flat. Before the first update the proxy has no old shadow. */
+  #shadowChanged(proxy: Proxy): void {
+    if (!proxy.frustumCulled) {
+      this.#redrawAll();
+      return;
+    }
+    if (proxy.boundingSphere.isEmpty()) return;
+    const {center, radius} = this.#shadow.copy(proxy.boundingSphere).applyMatrix4(proxy.matrix);
+    this.#changedAt(center.x, center.z, radius, false);
   }
 
   #sunUp(): boolean {
@@ -570,12 +579,7 @@ export class GroundShadowMap {
     this.#flatten.set(1, -x / y, 0, 0, 0, 0, 0, 0, 0, -z / y, 1, 0, 0, 0, 0, 1);
   }
 
-  /** A mesh added, removed or moved draws every map while the sun is up; nothing casts while it is down. */
-  #meshChanged(): void {
-    if (this.#sunUp()) this.#redrawAll();
-  }
-
-  /** An object of a field changed at (x, z): every map that sees its shadow draws, at once or — the middle and far maps of a written attribute — throttled. */
+  /** Every map that sees the shadow draws at once, except the middle and far maps of a written field attribute. */
   #changedAt(x: number, z: number, reach: number, throttled: boolean): void {
     const maps = this.#maps;
     for (let i = 0; i < maps.length; i++) {
