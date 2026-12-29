@@ -6,7 +6,7 @@ since: unreleased
 exports: [ObjectSquares, ObjectSquare, ObjectSquaresOptions, SquareWindow, SquareWindowOptions]
 assets: [gltf-model]
 builds: [open-world]
-demos: [dead-mile, shieldmaiden-ride]
+demos: [dead-mile, tall-grass, shieldmaiden-ride]
 guide:
   - open-world.md#the-squares-around-whoever-moves-squarewindow
   - open-world.md#things-in-an-endless-world-objectsquares

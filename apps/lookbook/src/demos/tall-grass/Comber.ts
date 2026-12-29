@@ -50,6 +50,8 @@ const WARM = 38;
 /** how far off it stays while it circles, from where it jumps, and how near is caught */
 const [RING, LEAP, CATCH] = [8.5, 4.6, 1.15];
 const LEAP_SECONDS = 0.75;
+/** one that is farther off than this has been outrun, and another one of them is met so far ahead */
+const [OUTRUN, AHEAD] = [80, 46];
 /** the turns it tries when bare ground lies ahead, the smallest first */
 const DODGES = [0, 0.45, -0.45, 0.9, -0.9, 1.4, -1.4, 2, -2, 2.7, -2.7, Math.PI];
 
@@ -130,12 +132,21 @@ export class Comber {
     this.#time += seconds;
     this.#patience -= seconds;
     const {prey} = hunt;
+    if (hypot(prey.x - this.x, prey.z - this.z) > OUTRUN) this.#meet(hunt);
     const away = hypot(prey.x - this.x, prey.z - this.z);
     if (this.leap === 0) this.#decide(hunt, away);
     this.#aim(hunt, away);
     this.#run(seconds, hunt);
     this.#show(seconds, away);
     return this.leap > 0.25 && !prey.safe && hypot(prey.x - this.x, prey.z - this.z) < CATCH;
+  }
+
+  /** The land has no end, and there is something in every lawn: whoever outruns this one comes towards the next. */
+  #meet({prey, growthAt}: Hunt): void {
+    const way = (prey.speed > 0.1 ? atan2(prey.vx, prey.vz) : this.yaw) + this.#dice.range(-1, 1);
+    const [x, z] = [prey.x + sin(way) * AHEAD, prey.z + cos(way) * AHEAD];
+    // not on a street or in a house; it is asked again in the next step
+    if (growthAt(x, z) > 0.5) this.place(x, z, way + PI, 'roam', 0);
   }
 
   #turn(mood: Mood, patience: number): void {

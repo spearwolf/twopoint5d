@@ -1,5 +1,5 @@
 import {MathUtils} from 'three/webgpu';
-import {BOUNDS, keepOut} from './plan';
+import {keepOut} from './plan';
 
 /** What the hand on the keys, a thumb or the pilot wants. */
 export interface Wish {
@@ -93,8 +93,8 @@ export class Walker {
     const ease = push ? 4 : 9;
     this.vx = damp(this.vx, sin(this.yaw) * pace, ease, seconds);
     this.vz = damp(this.vz, cos(this.yaw) * pace, ease, seconds);
-    this.x = clamp(this.x + this.vx * seconds, BOUNDS.left, BOUNDS.right);
-    this.z = clamp(this.z + this.vz * seconds, BOUNDS.far, BOUNDS.near);
+    this.x += this.vx * seconds;
+    this.z += this.vz * seconds;
     keepOut(this, 0.4);
     if (push) {
       const [x, z] = [this.x + sin(this.yaw) * HANDLE, this.z + cos(this.yaw) * HANDLE];

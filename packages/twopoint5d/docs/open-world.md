@@ -2961,7 +2961,9 @@ renderer.setAnimationLoop(() => {
 - **A mown lane, a burnt patch** is a picture of the land from above that the page writes into: a `DataTexture` that `growth`
   reads, its texels set low where the mower goes, then `needsUpdate`. The same bytes tell your code where nobody can hide. The
   lookbook demo *tall grass* mows so, in a suburb whose lawns have closed over fences and cars; what hunts there is seen by its
-  `GroundTracks` alone, and never leaves the high grass.
+  `GroundTracks` alone, and never leaves the high grass. That suburb has no end, and its picture has 256 metres: with
+  `RepeatWrapping` every place has its texel for good, an `ObjectSquares` in a `SquareWindow` of less than the picture writes
+  the squares that come near over those that fell behind, and the page keeps the bytes of a square somebody has mown in.
 - **Tracks** lay the blades down and push them aside. The field takes them as they are; it needs no
   `bendByTracks()`.
 

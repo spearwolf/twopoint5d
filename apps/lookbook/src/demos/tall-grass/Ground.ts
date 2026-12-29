@@ -26,7 +26,7 @@ export class Ground {
     const xz: N = at.xz;
     const soil: N = lawn.soilNode(xz);
     const bare: N = Meadow.bare(lawn.growthNode(xz) as N);
-    const sun: N = (shadows.shadeAtPoint(at) as N).oneMinus();
+    const sun: N = (shadows.shadeAtPoint(at) as N).max(light.walkerShade(at)).oneMinus();
     const street: N = texture(asphalt, xz.div(4.2)).rgb;
     const ash: N = texture(burnt, xz.div(3.4)).rgb.mul(1.5);
     // soles press into the ash, and dust the street

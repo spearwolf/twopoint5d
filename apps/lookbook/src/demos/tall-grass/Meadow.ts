@@ -77,7 +77,7 @@ export class Meadow {
       },
       ears: (xz) => mix(this.#old.ears, this.#new.ears, arrived(xz)) as unknown as Node<'float'>,
       // the shadows on the land lie on the blades as well
-      sunAt: (position) => (shadows.shadeAtPoint(position) as N).mul(0.94).oneMinus(),
+      sunAt: (position) => (shadows.shadeAtPoint(position) as N).max(light.walkerShade(position)).mul(0.94).oneMinus(),
       finish: (tone, position) => light.finish(tone, position),
     });
     this.grass.setSun(SUN);

@@ -93,7 +93,8 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
       eingebauten Einheit, die für den Laptop steht; auf einem Handy nicht gemessen (Phase A, nach 2a)
 - [x] 7b. Auf Hügeln, mit Spuren und dem Boden darunter (Phase B, nach 6a)
 - [x] 7c. Die Demo auf `GrassField` (Phase C, nach 1d, 2b, 4b und 6c)
-- [x] Neue Lookbook-Demo `tall-grass`: eine zugewachsene Vorstadt, in deren Rasen etwas jagt
+- [x] Neue Lookbook-Demo `tall-grass`: eine zugewachsene Vorstadt, in deren Rasen etwas jagt; seit dem 2026-12-29 ohne Ende
+      in jede Richtung, vorher hielt eine unsichtbare Grenze die Figur auf
 
 ## Abnahme
 
@@ -106,6 +107,12 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 
 ## Funde
 
+- [ ] Ein Mesh, das sich in einer `GroundShadowMap` bewegt, lässt alle drei Karten mit allem darin neu zeichnen, auch die,
+      die sein Schatten nicht erreicht (`#decide()` in `packages/twopoint5d/src/ground-shadows/GroundShadowMap.ts`): Eine
+      gehende Figur kostete in `tall-grass` über tausend Draw Calls je Bild. Das Demo rechnet ihren Schatten jetzt im
+      Shader; besser zeichnete die Karte nur, was der alte oder neue Schatten berührt.
+- [ ] `tall-grass`: Wer übernimmt, während die Figur geduckt ist, bleibt geduckt, und Umschalt lässt sie nicht rennen,
+      sondern schleichen (`Walker#update()`, `controls.crouch = walker.crouched` in der Seite). Rennen könnte aufrichten.
 - [x] Unter `RectangularVisibilityArea` wandert der Node des `Map2DTileRenderer` mit der Kartenmitte; was eine eigene
       Factory dort in Weltkoordinaten hinstellt, schwebt davon. Das fehlt im TSDoc von `IMapTileFactory#addToNode`
       (`packages/twopoint5d/src/map2d/types.ts`), in `map2d.md` und im Katalogeintrag `tile-map-parts-of-your-own`.

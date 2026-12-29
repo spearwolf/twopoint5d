@@ -20,13 +20,15 @@ import {
   vec2,
 } from 'three/tsl';
 import {Color, type Texture, Vector3, Vector4} from 'three/webgpu';
-import {STOPS} from './plan';
 
 /** TSL chains lose their type at every swizzle; the shaders of this demo name their nodes plainly */
 export type N = any;
 
 /** the one colour of the scavenger: the jacket, the flares, the rag on the mower */
 export const FLARE = new Color('#ff2f55');
+
+/** as many flares light what stands around them, the nearest ones */
+const FLARES = 5;
 
 /** towards the sun, over the houses to the left and a little ahead; it is painted lower than it shines */
 export const SUN = new Vector3(-0.84, 0.47, -0.34).normalize();
@@ -52,8 +54,10 @@ export class Light {
   /** the same two colours `GrassField#setLook()` takes */
   readonly sunColor = uniform(new Color());
   readonly shade = uniform(new Color());
-  /** the flares on the porches: their places, and how bright each burns */
-  readonly flares: readonly Vector4[] = STOPS.map(() => new Vector4());
+  /** the flares on the porches around: their places, and how bright each burns */
+  readonly flares: readonly Vector4[] = Array.from({length: FLARES}, () => new Vector4(0, 0, 0, 0));
+  /** who walks there: the place of their feet, and how tall they stand */
+  readonly walker = uniform(new Vector4(0, 0, 0, 1.7));
   readonly #flares = uniformArray(this.flares as Vector4[], 'vec4');
   readonly #skies: Skies;
 
@@ -118,6 +122,20 @@ export class Light {
     const flashed: N = tone.mul(this.flash.mul(1.1).add(1)).add(color('#8fb2d8').mul(luminance(tone)).mul(this.flash));
     // nothing glows here but the simulation: what is brighter than white would bloom
     return this.haze(this.flareOn(flashed, at), at).min(this.sim.mul(3).add(1));
+  };
+
+  /**
+   * The shadow of the scavenger on a place of the ground or a blade, 0 to 1: a line of soft edges from their feet away from the
+   * sun. Whatever moves in a `GroundShadowMap` has every map drawn anew, and a whole suburb with it; one figure costs this.
+   */
+  walkerShade = (at: N): N => {
+    const {x, y, z} = SUN;
+    const shift: N = vec2(x / y, z / y);
+    const feet: N = this.walker;
+    const from: N = at.xz.sub(shift.mul(at.y.sub(feet.y))).sub(feet.xz);
+    const along: N = shift.mul(feet.w).negate();
+    const share: N = clamp(dot(from, along).div(dot(along, along)), 0, 1);
+    return smoothstep(0.42, 0.2, from.sub(along.mul(share)).length());
   };
 
   /** Flat, inked light on a painted thing in three tones, and the sun along its edges. `dark` is the shadow that lies on it. */

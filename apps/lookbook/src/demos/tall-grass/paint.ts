@@ -5,6 +5,7 @@ import {
   distance,
   float,
   min,
+  modelWorldMatrix,
   mx_noise_float,
   normalize,
   normalLocal,
@@ -17,6 +18,7 @@ import {
   uniform,
   uv,
   vec3,
+  vec4,
 } from 'three/tsl';
 import {
   BackSide,
@@ -32,6 +34,7 @@ import {
   type Texture,
 } from 'three/webgpu';
 import type {Light, N} from './light';
+import {SQUARE, VIEW} from './plan';
 
 type Glowing = MeshBasicNodeMaterial & {emissiveNode: Node | null};
 
@@ -49,6 +52,9 @@ export interface Feet {
   y: number;
   z: number;
 }
+
+/** the metres from the camera over which what stands in the land comes up out of the ground: the last ones before its square goes */
+const RISES = [VIEW / 2 - 3 * SQUARE - 25, VIEW / 2 - SQUARE - 25] as const;
 
 /** A number out of the `userData` of the mesh that is drawn. */
 const own = (name: keyof Gait): N =>
@@ -130,6 +136,12 @@ export class Paint {
         .add(color('#ff2fa0').mul(this.#light.sim).mul(paint.r).mul(0.8));
     } else {
       material.emissiveNode = vec3(0, 0, 0);
+      if (!moves) {
+        // the squares of the land come and go out there in the haze: a roof grows over the grass, and none of them pops up
+        const at: N = modelWorldMatrix.mul(vec4(positionLocal, 1)).xyz;
+        const sunk: N = smoothstep(RISES[0], RISES[1], at.xz.distance(cameraPosition.xz));
+        material.positionNode = (positionLocal as N).sub(vec3(0, sunk.mul(12), 0));
+      }
     }
     return material;
   }

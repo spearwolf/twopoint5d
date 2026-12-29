@@ -323,7 +323,7 @@ import {description, title} from './_tall-grass.json';
     Terrain,
     Wind,
   } from '@spearwolf/twopoint5d';
-  import {CapsuleGeometry, Color, Mesh, PerspectiveCamera} from 'three/webgpu';
+  import {Color, PerspectiveCamera} from 'three/webgpu';
   import {loadAssets} from '~demos/tall-grass/assets';
   import {Bottles} from '~demos/tall-grass/Bottles';
   import {Chaff} from '~demos/tall-grass/Chaff';
@@ -341,12 +341,12 @@ import {description, title} from './_tall-grass.json';
   import {Meadow} from '~demos/tall-grass/Meadow';
   import {Paint} from '~demos/tall-grass/paint';
   import {Pilot} from '~demos/tall-grass/Pilot';
-  import {doorstep, heightAt, STOPS} from '~demos/tall-grass/plan';
+  import {doorstep, heightAt, houseNear} from '~demos/tall-grass/plan';
   import {type PrintName, PRINTS} from '~demos/tall-grass/prints';
   import {Scavenger} from '~demos/tall-grass/Scavenger';
   import {Shots} from '~demos/tall-grass/Shots';
   import {Sky} from '~demos/tall-grass/Sky';
-  import {Suburb} from '~demos/tall-grass/Suburb';
+  import {SHADOWS, Suburb} from '~demos/tall-grass/Suburb';
   import {turnBetween, Walker, type Wish} from '~demos/tall-grass/Walker';
   import {onDemoInit} from '~demos/utils/demoInit';
   import {DemoParts} from '~demos/utils/demoParts';
@@ -398,9 +398,12 @@ import {description, title} from './_tall-grass.json';
     );
     const wind = parts.keep(new Wind({direction: [0.8, 0.6], strength: 0.6, size: 38, speed: [4, 14]}));
     const tracks = parts.keep(new GroundTracks<PrintName>({size: 130, mapSize: 2048, prints: PRINTS}));
-    const shadows = parts.keep(new GroundShadowMap({nearHalf: 26, middleHalf: 90, farHalf: 380, endless: true, heightAt}));
+    const shadows = parts.keep(
+      new GroundShadowMap({nearHalf: 26, middleHalf: 90, farHalf: SHADOWS / 2 - 20, endless: true, heightAt}),
+    );
     shadows.setSun(SUN);
-    const lawn = parts.keep(new Lawn());
+    const {budget} = terrain;
+    const lawn = parts.keep(new Lawn(budget));
     const light = new Light(assets);
 
     const asked = query.get('land') as LandName;
@@ -412,7 +415,7 @@ import {description, title} from './_tall-grass.json';
 
     // --- what stands and moves on it ---------------------------------------------------------------------
     const paint = parts.keep(new Paint(light, (at) => shadows.shadeAtPoint(at)));
-    const suburb = parts.keep(new Suburb(assets.suburb, paint, shadows));
+    const suburb = parts.keep(new Suburb(assets.suburb, paint, shadows, budget));
     const combers = new Combers(COMBERS, assets.comber, paint, tracks);
     const scavenger = parts.keep(new Scavenger(assets.scavenger, assets.suburb, paint, tracks));
     const bottles = parts.keep(new Bottles(tracks, light));
@@ -421,15 +424,11 @@ import {description, title} from './_tall-grass.json';
     const sky = parts.keep(new Sky(light));
     scene.add(ground.mesh, meadow.grass, suburb.figure, combers.figure, scavenger.figure);
     scene.add(bottles.figure, flares.figure, chaff.mesh, sky.mesh);
-    // the shadow map takes no bones: a plain body throws the shadow of the scavenger
-    const body = new Mesh(new CapsuleGeometry(0.26, 1.15, 3, 8).translate(0, 0.85, 0));
-    parts.keep(body.geometry);
-    shadows.addMesh(body);
 
     // --- who plays ---------------------------------------------------------------------------------------
     const walker = new Walker(0.6, 22);
     Object.assign(walker.mower, {x: -2.6, z: 18.6, yaw: 2.6});
-    const pilot = new Pilot();
+    const pilot = new Pilot(walker);
     const film = new Film();
     const shots = parts.keep(new Shots(stage));
     const controls = parts.keep(new Controls(canvas, find('deck')));
@@ -442,7 +441,6 @@ import {description, title} from './_tall-grass.json';
     const wish: Wish = {x: 0, z: 0, run: false, crouch: false};
     let playing = still.matches;
     let time = 0;
-    let home = {x: walker.x, z: walker.z, yaw: Math.PI};
     let lightning = 9;
     /** what the device says besides the numbers */
     let told = {gust: 0, line: '', alarm: false};
@@ -477,7 +475,7 @@ import {description, title} from './_tall-grass.json';
       if (walker.mower.held) return 'loud. stay on the cut.';
       if (hidden) return 'nothing grows here. safe.';
       if (away < 20) return `something moves, ${Math.round(away)} m`;
-      return flares.lit === STOPS.length ? 'every porch is lit' : `porches lit ${flares.lit} of ${STOPS.length}`;
+      return `porches lit ${flares.lit}`;
     };
 
     /** One step of the world, everything but the picture. */
@@ -493,6 +491,7 @@ import {description, title} from './_tall-grass.json';
         shots.show('follow', 0.8);
       } else if (playing && idle > PATIENCE && !still.matches) {
         playing = false;
+        pilot.start(walker);
         film.start();
       }
 
@@ -537,19 +536,18 @@ import {description, title} from './_tall-grass.json';
         find('caught').textContent = 'it had your lane.';
       }
       if (walker.down > LOST && walker.isDown) {
-        walker.place(home.x, home.z, home.yaw);
+        // it lets go of them at the nearest porch, wherever in the land that is
+        const house = houseNear(walker.x, walker.z);
+        const {x: hx, z: hz} = doorstep(house, 6.4);
+        walker.place(hx, hz, house.yaw);
         scavenger.lane.clear();
         controls.crouch = false;
         for (const comber of combers.pack) comber.place(comber.x, comber.z, comber.yaw, 'leave', 6);
       }
       scavenger.update(walker, time, seconds);
       bottles.update(seconds);
-      const reached = flares.reach(walker.x, walker.z);
-      if (reached >= 0) {
-        const {x: hx, z: hz} = doorstep(STOPS[reached]!, 6.4);
-        home = {x: hx, z: hz, yaw: STOPS[reached]!.yaw};
-      }
-      flares.update(seconds, time, still.matches);
+      flares.reach(walker.x, walker.z);
+      flares.update(walker.x, walker.z, seconds, time, still.matches);
 
       // sheet lightning behind the storm, twice and gone
       lightning -= seconds;
@@ -600,6 +598,11 @@ import {description, title} from './_tall-grass.json';
     for (let t = 0; t < opening; t += 1 / 60) step(1 / 60);
     const held = query.get('hold') === '1' || isPreview;
 
+    // what stands around the first picture is there at once; from then on the squares ahead come bit by bit
+    suburb.follow(walker.x, walker.z);
+    lawn.follow(walker.x, walker.z);
+    while (!budget.settled) budget.update(0);
+
     let frames = 0;
     on(display, OnDisplayRenderFrame, Priority.High, ({deltaTime}) => {
       const seconds = held && frames > 0 ? 0 : Math.min(deltaTime, 0.1);
@@ -609,14 +612,15 @@ import {description, title} from './_tall-grass.json';
 
       // first the land, then what lies on it, and last the grass, which reads all of it
       terrain.follow(eye.x, eye.z);
-      terrain.budget.update(seconds);
+      suburb.follow(walker.x, walker.z);
+      lawn.follow(walker.x, walker.z);
+      budget.update(seconds);
       terrain.update(renderer);
       lawn.update();
       tracks.follow(walker.x, walker.z);
       tracks.update(seconds, renderer);
-      body.position.set(walker.x, heightAt(walker.x, walker.z), walker.z);
-      body.scale.y = walker.isDown ? 0.3 : walker.crouched ? 0.62 : 1;
-      body.updateMatrixWorld();
+      const tall = walker.isDown ? 0.4 : walker.crouched ? 1 : 1.7;
+      light.walker.value.set(walker.x, heightAt(walker.x, walker.z), walker.z, tall);
       shadows.update(camera, renderer);
       ground.update(camera);
       meadow.draw(camera);

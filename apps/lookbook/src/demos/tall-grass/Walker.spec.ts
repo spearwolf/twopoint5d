@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {WAGONS} from './plan';
+import {plotAt} from './plan';
 import {HANDLE, turnBetween, Walker} from './Walker';
 
 const still = {x: 0, z: 0, run: false, crouch: false};
@@ -24,7 +24,7 @@ describe('Walker', () => {
   });
 
   it('goes around a wagon, not through it', () => {
-    const wagon = WAGONS[1]!;
+    const wagon = plotAt(0, -2).wagons[0]!;
     const walker = new Walker(wagon.x + 0.3, wagon.z + 8);
     for (let t = 0; t < 8; t += 1 / 60) {
       walker.update({...still, z: -1}, 1 / 60);
