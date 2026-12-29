@@ -3,7 +3,6 @@ import type {GLTF} from 'three/addons/loaders/GLTFLoader.js';
 import {BoxGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, type Object3D} from 'three/webgpu';
 import {describe, expect, it, vi} from 'vitest';
 import type {Comber} from './Comber';
-import {Lawn} from './Lawn';
 import type {Paint} from './paint';
 import {Pilot} from './Pilot';
 import {doorstep, heightAt, houseNear, isBlocked} from './plan';
@@ -98,18 +97,17 @@ describe('the land without end', () => {
     }
   });
 
+  // the lawn has the same held in its own spec, with a mower in it: here it would only sow millions of texels
   it('holds as much after kilometres as at the start', () => {
     const budget = new PlantingBudget(1000);
     const shadows = new GroundShadowMap({nearHalf: 26, middleHalf: 90, farHalf: 380, endless: true, heightAt});
     const cast = vi.spyOn(shadows, 'addMesh');
     const taken = vi.spyOn(shadows, 'removeMesh');
     const suburb = new Suburb(models(), paint, shadows, budget);
-    const lawn = new Lawn(budget);
     const counts: {parts: number; casters: number}[] = [];
     let built = 0;
     const visit = (x: number, z: number) => {
       suburb.follow(x, z);
-      lawn.follow(x, z);
       while (!budget.settled) budget.update(0);
       counts.push({parts: partsOf(suburb.figure), casters: cast.mock.calls.length - taken.mock.calls.length});
     };
@@ -126,10 +124,8 @@ describe('the land without end', () => {
     // the same land on the way back
     expect(counts.at(-1)).toEqual(first);
     expect(built).toBeGreaterThan(first!.casters * 3);
-    expect(lawn.kept).toBe(0);
 
     suburb.dispose();
-    lawn.dispose();
     expect(cast.mock.calls.length).toBe(taken.mock.calls.length);
     shadows.dispose();
     vi.restoreAllMocks();
