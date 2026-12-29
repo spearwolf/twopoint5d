@@ -1,3 +1,4 @@
+import {availableParallelism, constants, setPriority} from 'node:os';
 import {configDefaults, defineConfig} from 'vitest/config';
 
 // The allocation specs measure heap bytes over tens of thousands of hot-path calls. Under V8
@@ -7,8 +8,14 @@ import {configDefaults, defineConfig} from 'vitest/config';
 // a measurement needs; their bytes stay a gate of their own (`pnpm test:allocations`).
 const allocationSpecs = 'src/**/hot-path-allocations*.spec.ts';
 
+// The run gives way to the desktop and to everything else on the machine; its workers inherit it.
+setPriority(constants.priority.PRIORITY_BELOW_NORMAL);
+
 export default defineConfig({
   test: {
+    // more workers than this finish no sooner — the longest specs set the time — and only take the
+    // cores and the memory from whoever works on the machine meanwhile
+    maxWorkers: Math.min(8, Math.max(1, availableParallelism() - 1)),
     // the allocation specs call gc() before every measurement (`src/testing/measureAllocatedBytes.ts`),
     // and without this flag the function does not exist
     execArgv: ['--expose-gc'],

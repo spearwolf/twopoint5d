@@ -251,8 +251,8 @@ $ pnpm exec playwright install chromium firefox webkit
 
 ### 2. Build and test everything
 
-`pnpm run ci` is the gate every commit has to pass, the same one CI runs on every push;
-`pnpm cbt` — clean, build, test — is its short name.
+`pnpm run ci` is the gate a finished piece of work has to pass before it goes onto `main`, the
+same one CI runs on every push; `pnpm cbt` — clean, build, test — is its short name.
 
 ```sh
 # clean, lint, build, type-check, check the package types and that every published
@@ -262,7 +262,8 @@ $ pnpm cbt
 ```
 
 It takes several minutes and starts Chromium, Firefox and WebKit, so no Git hook runs it:
-run it yourself before you commit. The pre-commit hook checks only the lint and format of
+run it yourself once your work is done. Until then the tests of what you change will do
+("Which tests, and when" in [AGENTS.md](AGENTS.md)). The pre-commit hook checks only the lint and format of
 the staged files; `pnpm install` sets it up through the `prepare` script, unless the
 checkout sets another local hooks path. One gate runs at a time in a checkout — a second
 one refuses while the first holds `.nx/ci-gate.lock` —, and a `git worktree` has a lock of

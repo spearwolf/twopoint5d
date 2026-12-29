@@ -1,10 +1,19 @@
 import fs from 'node:fs';
+import {availableParallelism, constants, setPriority} from 'node:os';
 import path from 'node:path';
 import {esbuildPlugin} from '@web/dev-server-esbuild';
 import {defaultReporter} from '@web/test-runner';
 import {playwrightLauncher} from '@web/test-runner-playwright';
 
 /** @typedef {'WebGPU' | 'WebGL2'} Backend */
+
+// The run gives way to the desktop and to everything else on the machine; the browsers inherit it.
+setPriority(constants.priority.PRIORITY_BELOW_NORMAL);
+
+// A test file spends most of its time waiting — for its page, its modules, its frames —, so all
+// four browsers with two pages each keep some five cores busy and take half the time of two
+// browsers with one page. A machine with fewer cores, the CI runner among them, stays at that.
+const ROOMY = availableParallelism() >= 12;
 
 /**
  * A Playwright launcher whose pages render under `backend`, named after both — the reporter
@@ -17,7 +26,7 @@ import {playwrightLauncher} from '@web/test-runner-playwright';
 function backendLauncher(product, backend, launchOptions) {
   const launcher = playwrightLauncher({
     product,
-    concurrency: 1,
+    concurrency: ROOMY ? 2 : 1,
     launchOptions,
     async createPage({context}) {
       await context.addInitScript(pinBackend, {product, backend});
@@ -335,6 +344,7 @@ export default {
   // the group of the files above runs on its own browsers, the same launcher objects: the runner
   // starts each launcher once, whatever number of groups names it
   groups: [{name: 'renderer-free', files: RENDERER_FREE_FILES, browsers: [chromiumWebGPU, firefoxWebGL2, webkitWebGL2]}],
+  concurrentBrowsers: ROOMY ? 4 : 2,
   testFramework: {
     config: {
       ui: 'bdd',

@@ -7,7 +7,8 @@ layout and the rules that are not visible in the code. Gemini reads the same fil
 
 Two things hold even if you read nothing else:
 
-- `pnpm run ci` is the gate every commit has to pass, run by hand before committing; the
-  `pre-commit` hook checks only lint and format of the staged files.
+- While you work, run only the tests of what you change; `pnpm run ci` is the gate, run by hand
+  once when the work is done, before it goes onto `main` ("Which tests, and when" in
+  `AGENTS.md`). The `pre-commit` hook checks only lint and format of the staged files.
 - Never run `pnpm publishNpmPkg` or `scripts/publishNpmPkg.mjs` without an explicit
   instruction.

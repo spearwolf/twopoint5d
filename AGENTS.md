@@ -52,7 +52,8 @@ All from the repo root. Node `^24.16.0 || >=26.3.0` (no 25.x), pnpm `>=10.22.0` 
   `skills/using-twopoint5d/` (`scripts/makeAgentPackage.mjs`). `astro build` of the lookbook
   fails on a broken URL contract, see "The agent package and the URL contract" below
 - `pnpm test` — everything; `pnpm test:ci` — Vitest only, no browser;
-  `pnpm test:browser` — Playwright only; `pnpm test:affected` — Nx affected graph
+  `pnpm test:browser` — Playwright only, all four launchers; `pnpm test:browser:quick` — the
+  same tests under Chromium with WebGPU alone; `pnpm test:affected` — Nx affected graph
 - `pnpm test:coverage` — the library's Vitest suite once with coverage, held to the
   thresholds in `packages/twopoint5d/vite.config.ts`, without the allocation specs, and
   the specs of the lookbook's logic helpers, held to those in
@@ -112,7 +113,10 @@ All from the repo root. Node `^24.16.0 || >=26.3.0` (no 25.x), pnpm `>=10.22.0` 
   is an input of its Vitest targets, and one that holds the publish script to Node's
   built-ins; the Nx project `scripts` has no `test` target, so `pnpm test` leaves them out
 - one Vitest file: `pnpm nx test twopoint5d -- src/path/to/file.spec.ts`, in the lookbook
-  `pnpm nx test lookbook -- src/demos/utils/checkJson.spec.ts`
+  `pnpm nx test lookbook -- src/demos/utils/checkJson.spec.ts`; every spec that reaches an
+  uncommitted change: `pnpm nx test twopoint5d -- --changed`; one browser test file:
+  `pnpm test:browser:quick --files test/stage-art.test.js` — the thirteen files that render
+  nothing run along, in some three seconds
 - `pnpm typecheck` — the library *including* its specs, which `pnpm build` skips, plus
   the lookbook's `.ts` and `.astro` files, the browser tests, the scripts under
   `scripts/` and the asset generators under `apps/lookbook/assets-src/`, the last three as
@@ -145,11 +149,28 @@ All from the repo root. Node `^24.16.0 || >=26.3.0` (no 25.x), pnpm `>=10.22.0` 
   protocol is in `apps/lookbook/README.md`, "Landing page stills"
 - `pnpm run ci` (alias `pnpm cbt`) — the full gate: clean, then `ci:checks` (lint,
   build, typecheck, checkPkgTypes, checkNameableTypes, lintPkg, test:scripts), then
-  test:coverage, test:allocations, test:browser. Run it before committing; the pre-commit
-  hook checks only lint and format of the staged files. CI runs the
+  the coverage and the allocation specs side by side, then test:browser. When to run it stands
+  in "Which tests, and when"; the pre-commit hook checks only lint and format of the staged
+  files. CI runs the
   four parts as parallel jobs, `ci:checks` once on Node 24 and once on Node 26. Locally
   it runs the chain `ci:gate` under the lock `.nx/ci-gate.lock`
   (`scripts/ci/runExclusive.mjs`) and refuses while another run holds it in this checkout.
+
+### Which tests, and when
+
+The gate loads the machine for minutes, and someone may be working on it. So it runs once per
+piece of work, not once per edit:
+
+1. **While you work** — the specs of what you change, by file or with `--changed`, and for
+   rendering or GPU-buffer code the browser test files it touches, under
+   `pnpm test:browser:quick --files …`.
+2. **Before an intermediate commit on a branch** — the same, plus `pnpm typecheck`.
+3. **Once, when the work is done**, before it goes onto `main` — `pnpm run ci`, with all four
+   launchers. Firefox, WebKit and Chromium under WebGL 2 are first seen here, so work on
+   shaders, on the backend or on input events runs `pnpm test:browser --files …` earlier.
+
+Nothing is left out for good: CI runs the whole gate on every push. Never start two suites side by
+side by hand; the gate and the configs already run in parallel what gains from it.
 
 Never run `pnpm publishNpmPkg` or anything in `scripts/publishNpmPkg.mjs` without an
 explicit instruction.

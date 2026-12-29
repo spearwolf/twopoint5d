@@ -13,6 +13,7 @@
   "type": "module",
   "scripts": {
     "test": "pnpm web-test-runner",
+    "quick": "pnpm web-test-runner --config web-test-runner.quick.config.js",
     "typecheck": "pnpm tsc -p tsconfig.json && node ../../scripts/checkDocSnippets.mjs"
   },
   "dependencies": {

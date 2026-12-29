@@ -1,8 +1,12 @@
+import {availableParallelism, constants, setPriority} from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {defineConfig} from 'vitest/config';
 
 // the aliases of tsconfig.json, which Astro resolves for the pages and Vitest does not read
 const alias = (dir: string): string => fileURLToPath(new URL(`./src/${dir}`, import.meta.url));
+
+// The run gives way to the desktop and to everything else on the machine; its workers inherit it.
+setPriority(constants.priority.PRIORITY_BELOW_NORMAL);
 
 export default defineConfig({
   resolve: {
@@ -13,6 +17,9 @@ export default defineConfig({
     // the preview generator
     include: ['src/**/*.spec.ts'],
     environment: 'node',
+    // more workers than this finish no sooner — the longest specs set the time — and only take the
+    // cores and the memory from whoever works on the machine meanwhile
+    maxWorkers: Math.min(8, Math.max(1, availableParallelism() - 1)),
     // the specs that plant a wood pass the default of 5 s under coverage on a busy CI runner
     testTimeout: 30_000,
     // a beforeAll() that works out a land for its specs is as slow there; the default is 10 s

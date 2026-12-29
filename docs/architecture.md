@@ -110,9 +110,22 @@ included — change any of it and the library rebuilds).
 `pnpm run ci` (alias `pnpm cbt`) chains:
 
 ```
-clean → ci:checks → test:coverage → test:allocations → test:browser
+clean → ci:checks → coverage + allocations → test:browser
 ci:checks = lint → build → typecheck → checkPkgTypes → checkNameableTypes → lintPkg → test:scripts
 ```
+
+Coverage and allocation specs run side by side in one Nx call: the verdict of the allocation
+specs does not hang on the load of the machine (§2). The browser tests wait for them, because
+theirs — frames, timeouts, the graphics card — can.
+
+The suites leave room for whoever works on the machine. The Vitest configs start eight workers at
+most: the longest specs set the time, and on 24 cores, 24 workers took as long as eight, for a third
+more CPU time and twice the memory. The browser tests run all four launchers with two pages each
+from twelve cores on, and two launchers with one page below that, on the CI runner too. All three
+configs lower the priority of their process, which the workers inherit. That holds for the CPU
+alone: Firefox and WebKit draw on the graphics card where there is one, Chromium under WebGPU on
+SwiftShader, that is on the CPU. `twopoint5d-testing:quick` (`pnpm test:browser:quick`) runs
+Chromium under WebGPU alone and serves the time of development; it is no part of the gate.
 
 The chain is the script `ci:gate`; `pnpm run ci` runs it through
 `scripts/ci/runExclusive.mjs`, which holds the lock `.nx/ci-gate.lock` while the gate
