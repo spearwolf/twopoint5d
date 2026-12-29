@@ -2,13 +2,14 @@ import {getEffectsCount, getSignalsCount} from '@spearwolf/signalize';
 import {
   BatchedMesh,
   Box3,
-  type BufferAttribute,
+  BufferAttribute,
   BoxGeometry,
   BufferGeometry,
   Float32BufferAttribute,
   Group,
   InstancedMesh,
-  type InterleavedBufferAttribute,
+  InterleavedBuffer,
+  InterleavedBufferAttribute,
   type Material,
   Mesh,
   MeshBasicMaterial,
@@ -115,6 +116,103 @@ describe('FeatureMeshes', () => {
     child.geometry.computeBoundingBox();
     expect(child.geometry.boundingBox!.getCenter(new Vector3()).toArray()).toEqual([0, 0, 0]);
     fm.dispose();
+  });
+
+  describe('bakes the matrix of a part with quantized geometry into floats', () => {
+    const FULL = 32767;
+    const bakedFrom = (attributes: Record<string, BufferAttribute | InterleavedBufferAttribute>, place: (mesh: Mesh) => void) => {
+      const geometry = new BufferGeometry();
+      for (const [name, attribute] of Object.entries(attributes)) geometry.setAttribute(name, attribute);
+      const mesh = new Mesh(geometry, new MeshStandardMaterial());
+      place(mesh);
+      const root = new Object3D();
+      root.add(mesh);
+      const fm = new FeatureMeshes(Tree, {parts: root, capacity: 1});
+      const baked = partGeometry(fm);
+      fm.dispose();
+      return {geometry, baked};
+    };
+    const valuesOf = (attribute: BufferAttribute | InterleavedBufferAttribute, i: number) =>
+      Array.from({length: attribute.itemSize}, (_, c) => attribute.getComponent(i, c));
+    const near = (...values: number[]) => values.map((value) => expect.closeTo(value, 6));
+
+    test('a normalized position grows past the range of its integers', () => {
+      const {baked} = bakedFrom(
+        {position: new BufferAttribute(new Int16Array([FULL, 0, 0, 0, FULL, 0, 0, 0, -FULL]), 3, true)},
+        (mesh) => mesh.scale.setScalar(10),
+      );
+      const position = baked.getAttribute('position');
+      expect([0, 1, 2].map((i) => valuesOf(position, i))).toEqual([near(10, 0, 0), near(0, 10, 0), near(0, 0, -10)]);
+    });
+
+    test('a position of plain integers shrinks to fractions', () => {
+      const {baked} = bakedFrom({position: new BufferAttribute(new Int16Array([100, 0, 0, 0, 100, 0, 0, 0, 100]), 3)}, (mesh) =>
+        mesh.scale.setScalar(0.001),
+      );
+      const position = baked.getAttribute('position');
+      expect([0, 1, 2].map((i) => valuesOf(position, i))).toEqual([near(0.1, 0, 0), near(0, 0.1, 0), near(0, 0, 0.1)]);
+    });
+
+    test.each([
+      ['normalized', true, 10, FULL, 10],
+      ['plain', false, 0.001, 100, 0.1],
+    ] as const)('position and normal of one interleaved buffer: %s', (_label, normalized, scale, stored, expected) => {
+      // position and normal, each padded to four components
+      const buffer = new InterleavedBuffer(
+        new Int16Array([stored, 0, 0, 0, 0, FULL, 0, 0, 0, stored, 0, 0, 0, FULL, 0, 0, 0, 0, stored, 0, 0, FULL, 0, 0]),
+        8,
+      );
+      const {baked} = bakedFrom(
+        {
+          position: new InterleavedBufferAttribute(buffer, 3, 0, normalized),
+          normal: new InterleavedBufferAttribute(buffer, 3, 4, true),
+        },
+        (mesh) => mesh.scale.setScalar(scale),
+      );
+      const [position, normal] = [baked.getAttribute('position'), baked.getAttribute('normal')];
+      expect([0, 1, 2].map((i) => valuesOf(position, i))).toEqual([
+        near(expected, 0, 0),
+        near(0, expected, 0),
+        near(0, 0, expected),
+      ]);
+      for (let i = 0; i < 3; i++) expect(valuesOf(normal, i)).toEqual(near(0, 1, 0));
+    });
+
+    test('a normal and a tangent of bytes turn, and the tangent keeps its w', () => {
+      // off the axes, where a direction written back into bytes is rounded
+      const length = Math.hypot(100, 50, 25);
+      const {baked} = bakedFrom(
+        {
+          position: new BufferAttribute(new Float32Array(9), 3),
+          normal: new BufferAttribute(new Int8Array([100, 50, 25, 100, 50, 25, 100, 50, 25]), 3, true),
+          tangent: new BufferAttribute(new Int8Array([100, 50, 25, -127, 100, 50, 25, 127, 100, 50, 25, -127]), 4, true),
+        },
+        (mesh) => {
+          mesh.rotation.y = Math.PI / 2;
+        },
+      );
+      const turned = near(25 / length, 50 / length, -100 / length);
+      for (let i = 0; i < 3; i++) {
+        expect(valuesOf(baked.getAttribute('normal'), i)).toEqual(turned);
+        expect(valuesOf(baked.getAttribute('tangent'), i)).toEqual([...turned, i === 1 ? 1 : -1]);
+      }
+    });
+
+    test('the geometry of the caller and what no matrix changes stay as they are', () => {
+      const {geometry, baked} = bakedFrom(
+        {
+          position: new BufferAttribute(new Int16Array([FULL, 0, 0, 0, FULL, 0, 0, 0, FULL]), 3, true),
+          uv: new BufferAttribute(new Uint16Array([0, 0, 65535, 0, 0, 65535]), 2, true),
+        },
+        (mesh) => mesh.scale.setScalar(10),
+      );
+      const position = geometry.getAttribute('position');
+      expect(position.array).toEqual(new Int16Array([FULL, 0, 0, 0, FULL, 0, 0, 0, FULL]));
+      expect(position.normalized).toBe(true);
+      const uv = baked.getAttribute('uv');
+      expect(uv.array).toEqual(new Uint16Array([0, 0, 65535, 0, 0, 65535]));
+      expect(uv.normalized).toBe(true);
+    });
   });
 
   test('keeps the winding of a mirrored part', () => {

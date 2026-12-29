@@ -19,7 +19,7 @@ import {
   TextureCoords,
   Yaw,
 } from '@spearwolf/twopoint5d';
-import {OrthographicCamera, RenderTarget, Scene} from 'three/webgpu';
+import {OrthographicCamera, PerspectiveCamera, RenderTarget, Scene, Vector3} from 'three/webgpu';
 import {
   diffPixels,
   disposeDisplay,
@@ -307,6 +307,33 @@ describe('sprites — tableFrame()', function () {
       expect(isNearColor(rgb, valueAt(COLORS, k)), `camera ${k} · 45° from the front: ${rgb}`).to.be.true;
     }
   });
+
+  for (const {kind, camera, view} of [
+    {kind: 'an orthographic camera by its direction', camera: new OrthographicCamera(-12, 12, 12, -12, 0.1, 100), view: 0},
+    // from (0, 10, 10) a sprite at x = 8 is seen 38.7° from its left
+    {kind: 'a perspective camera by its place', camera: new PerspectiveCamera(90, 1, 0.1, 100), view: 7},
+  ]) {
+    it(`a sprite off to the side is seen by ${kind}`, async () => {
+      const textures = colourTable();
+      const sprites = keep(new FeatureSprites(ViewKind, {capacity: 1, textures}));
+      const sprite = spawnSprite(sprites);
+      sprite.setSize(4, 4);
+      sprite.setPosition(8, 0, 0);
+      sprites.update();
+      const scene = new Scene();
+      scene.add(sprites);
+      camera.position.set(0, 10, 10);
+      camera.lookAt(0, 0, 0);
+      camera.updateMatrixWorld();
+
+      const pixels = await renderToPixels(renderer, scene, camera, target);
+      scene.remove(sprites);
+      // the sprite lies at the height of the origin, so on the middle row, whichever way round it is read back
+      const at = new Vector3(8, 0, 0).project(camera);
+      const rgb = rgbAt(pixels, TARGET_SIZE, Math.floor(((at.x + 1) / 2) * TARGET_SIZE), TARGET_SIZE / 2);
+      expect(isNearColor(rgb, valueAt(COLORS, view)), `view ${view}: ${rgb}`).to.be.true;
+    });
+  }
 
   it('straight above the sprite the camera sees the front view, whatever the yaw', async () => {
     const textures = colourTable();

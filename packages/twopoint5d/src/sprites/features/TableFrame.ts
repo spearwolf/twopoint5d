@@ -3,7 +3,7 @@ import type {Node} from 'three/webgpu';
 import {roundHalfUp} from '../../texture/roundHalfUp.js';
 import {describeValue} from '../../utils/describeValue.js';
 import {isObject} from '../../utils/isObject.js';
-import {cameraPositionLocal} from '../cameraNodes.js';
+import {cameraEyeLocal} from '../cameraNodes.js';
 import {texCoordsFromIndex} from '../node-utils.js';
 import {defineFeature, type SpriteFeature} from '../SpriteFeature.js';
 
@@ -44,15 +44,11 @@ const MAX_VIEWS = 64;
  * The view the camera sees the sprite from, `0` to `views − 1`: the angle of the camera about +y of the
  * mesh, counted from +z as `Object3D.rotation.y` turns, less the `yaw` of the sprite, in steps of
  * `2π / views`. View `k` is the camera `k` steps counter-clockwise, seen from above, from the sprite's
- * front. Floored modulo: any yaw, either sign, and the same in WGSL and GLSL.
+ * front. `eye` is the camera as `cameraEyeLocal()` answers it: with a `w` of 0 a direction, the same for
+ * every sprite. Floored modulo: any yaw, either sign, and the same in WGSL and GLSL.
  */
-const viewOf = (
-  views: number,
-  instancePosition: Node<'vec3'>,
-  yaw: Node<'float'>,
-  cameraPosition: Node<'vec3'>,
-): Node<'float'> => {
-  const toCamera = sub(cameraPosition, instancePosition);
+const viewOf = (views: number, instancePosition: Node<'vec3'>, yaw: Node<'float'>, eye: Node<'vec4'>): Node<'float'> => {
+  const toCamera = sub(eye.xyz, mul(instancePosition, eye.w));
   // straight above or below the sprite the angle is undefined — atan(0, 0) is undefined in GLSL — and
   // the front view is taken: there z counts as 1, which makes atan() 0, and the yaw is added, which makes
   // the view 0. step(edge, x) is 1 for x ≥ edge, so no branch
@@ -79,7 +75,8 @@ const viewOf = (
  * `tableFrame({views: n})` requires `instancePosition` and `yaw`: the `n` views of a frame are `n`
  * consecutive entries of the table, view 0 first, so that frame `f` seen in view `v` is entry `f · n + v`.
  * View `k` is the camera `k · 360° / n` counter-clockwise, seen from above, from the front of the sprite —
- * which faces `(sin yaw, 0, cos yaw)` in the local space of the mesh, as `Yaw` turns it. The angle lies in
+ * which faces `(sin yaw, 0, cos yaw)` in the local space of the mesh, as `Yaw` turns it. An orthographic
+ * camera counts by its direction, not by its place: sprites of one yaw show one view. The angle lies in
  * the xz plane of the mesh: right for `axisBillboardPlacement()`, `BillboardPlacement` and
  * `flatPlacement({orientation: 'yaw'})`.
  *
@@ -122,7 +119,7 @@ export function tableFrame(options?: TableFrameOptions): SpriteFeature<TableFram
           const frames = div(add(entries, 0.5), views).floor();
           // a frame outside the table shows its first or its last frame, in the view the camera sees
           const frame = clamp(frameIndex, float(0), max(sub(frames, 1), float(0)));
-          const view = viewOf(views, attribute<'vec3'>('instancePosition'), attribute<'float'>('yaw'), cameraPositionLocal());
+          const view = viewOf(views, attribute<'vec3'>('instancePosition'), attribute<'float'>('yaw'), cameraEyeLocal());
           index = add(mul(frame, views), view);
         }
         // an entry outside the table shows its first or its last frame; with views this covers only a

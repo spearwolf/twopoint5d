@@ -1,4 +1,14 @@
-import {cameraPosition, modelViewMatrix, modelWorldMatrixInverse, mul, normalize, vec3, vec4} from 'three/tsl';
+import {
+  cameraPosition,
+  cameraProjectionMatrix,
+  modelViewMatrix,
+  modelWorldMatrixInverse,
+  mul,
+  normalize,
+  select,
+  vec3,
+  vec4,
+} from 'three/tsl';
 import type {Node} from 'three/webgpu';
 
 import {matrixColumn} from './matrixColumn.js';
@@ -25,3 +35,13 @@ export const cameraUpLocal = (): Node<'vec3'> => cameraAxisLocal('y');
 
 /** The back axis of the camera — away from where it looks — in the local space of the mesh, a unit vector. @internal */
 export const cameraBackLocal = (): Node<'vec3'> => cameraAxisLocal('z');
+
+/**
+ * The camera as an eye in the local space of the mesh: its position and a 1, or for an orthographic
+ * camera the direction towards it and a 0.
+ *
+ * @internal
+ */
+export const cameraEyeLocal = (): Node<'vec4'> =>
+  // the last element of a projection matrix is 1 for an orthographic camera and 0 for a perspective one
+  select(matrixColumn(cameraProjectionMatrix, 3).w.lessThan(0.5), vec4(cameraPositionLocal(), 1), vec4(cameraBackLocal(), 0));

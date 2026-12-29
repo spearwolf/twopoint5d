@@ -137,6 +137,95 @@ describe('ParticleEmitter', () => {
       steps(emitter, 30, 0.1);
       expect(emitter.alive).toBe(6);
     });
+
+    test('held again within the interval, it puffs at its end, within the capacity', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const emitter = make({puffs: {count: 5, every: 2}, life: 1, size: 1});
+      emitter.hold(true);
+      emitter.step(0.1);
+      emitter.hold(false);
+      emitter.step(0.1);
+      emitter.hold(true);
+      emitter.step(0.1);
+      expect(emitter.alive).toBe(5);
+      expect(warn).not.toHaveBeenCalled();
+      // the first puff fell at 0, so the second is due at 2
+      steps(emitter, 16, 0.1);
+      expect(emitter.alive).toBe(0);
+      steps(emitter, 2, 0.1);
+      expect(emitter.alive).toBe(5);
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    test('let go for longer than the interval, it puffs at once when held again', () => {
+      const emitter = make({puffs: {count: 5, every: 2}, life: 1, size: 1});
+      emitter.hold(true);
+      emitter.step(0.1);
+      emitter.hold(false);
+      steps(emitter, 30, 0.1);
+      expect(emitter.alive).toBe(0);
+      emitter.hold(true);
+      emitter.step(0.1);
+      expect(emitter.alive).toBe(5);
+    });
+
+    test('the first puff comes at once, whatever was stepped before the first hold', () => {
+      const emitter = make({puffs: {count: 5, every: 2}, life: 1, size: 1});
+      steps(emitter, 7, 0.1);
+      expect(emitter.alive).toBe(0);
+      emitter.hold(true);
+      emitter.step(0.1);
+      expect(emitter.alive).toBe(5);
+    });
+
+    test('busy while the interval of a let go emitter runs, and no longer', () => {
+      const emitter = make({puffs: {count: 5, every: 2}, life: 1, size: 1});
+      expect(emitter.busy).toBe(false);
+      emitter.hold(true);
+      emitter.step(0.1);
+      emitter.hold(false);
+      steps(emitter, 18, 0.1);
+      expect(emitter.alive).toBe(0);
+      expect(emitter.busy).toBe(true);
+      // tenths do not add up to 2 in floats: what is left of the interval is gone one step later at the latest
+      steps(emitter, 2, 0.1);
+      expect(emitter.busy).toBe(false);
+      emitter.hold(true);
+      emitter.step(0.1);
+      emitter.hold(false);
+      emitter.dispose();
+      expect(emitter.busy).toBe(false);
+    });
+
+    test('a host that steps it only while it is busy gets the puff at once after a pause', () => {
+      const emitter = make({puffs: {count: 5, every: 4}, life: 1, size: 1});
+      const run = (count: number) => {
+        for (let i = 0; i < count; i++) if (emitter.busy) emitter.step(0.1);
+      };
+      emitter.hold(true);
+      run(1);
+      emitter.hold(false);
+      run(200);
+      expect(emitter.alive).toBe(0);
+      expect(emitter.busy).toBe(false);
+      emitter.hold(true);
+      run(1);
+      expect(emitter.alive).toBe(5);
+    });
+
+    test('a hold that goes on and off never overfills the capacity', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const emitter = make({puffs: {count: 5, every: [0.5, 1]}, life: 1.2, size: 1}, {seed: 7});
+      let on = false;
+      for (let i = 0; i < 400; i++) {
+        if (i % 3 === 0) {
+          on = !on;
+          emitter.hold(on);
+        }
+        emitter.step(0.05);
+      }
+      expect(warn).not.toHaveBeenCalled();
+    });
   });
 
   describe('a burst', () => {
@@ -199,6 +288,36 @@ describe('ParticleEmitter', () => {
       emitter.clearParticles();
       expect(emitter.alive).toBe(0);
       expect(emitter.step(0.1)).toBe(true);
+      expect(emitter.step(0.1)).toBe(false);
+    });
+
+    test('a host that steps it only while it is busy takes cleared particles off the mesh', () => {
+      const emitter = make({rate: 50, life: 10, size: 1});
+      emitter.hold(true);
+      steps(emitter, 5, 0.1);
+      emitter.hold(false);
+      const shown = emitter.mesh.spritePool!;
+      expect(shown.usedCount).toBeGreaterThan(0);
+      emitter.clearParticles();
+      expect(emitter.alive).toBe(0);
+      expect(emitter.busy).toBe(true);
+      const answers: unknown[] = [];
+      for (let i = 0; i < 3; i++) if (emitter.busy) answers.push(emitter.step(0.1));
+      expect(answers).toEqual([true]);
+      expect(shown.usedCount).toBe(0);
+      expect(emitter.busy).toBe(false);
+      // nothing was there to take: no step is due
+      emitter.clearParticles();
+      expect(emitter.busy).toBe(false);
+    });
+
+    test('not busy once disposed, with cleared particles still on the mesh', () => {
+      const emitter = make({burst: {count: 2}, life: 10, size: 1});
+      emitter.fire();
+      emitter.step(0.1);
+      emitter.clearParticles();
+      emitter.dispose();
+      expect(emitter.busy).toBe(false);
       expect(emitter.step(0.1)).toBe(false);
     });
 

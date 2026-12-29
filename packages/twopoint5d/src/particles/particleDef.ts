@@ -20,7 +20,10 @@ export type ParticleVec3 = readonly [x: number, y: number, z: number];
 export interface ParticleDef {
   /** Particles a second, evenly, while the emitter is held. */
   rate?: number;
-  /** `count` particles at once when the emitter is held, then one puff after each interval of `every` seconds. */
+  /**
+   * `count` particles at once when the emitter is held, then one puff after each interval of `every` seconds. An
+   * interval begun runs on while the emitter is let go, and the next puff waits for its end.
+   */
   puffs?: {count: number; every: ParticleRange};
   /** `count` particles spread over `seconds` (default 0), `delay` seconds (default 0) after a rising edge of the hold or a `fire()`. */
   burst?: {count: number; seconds?: number; delay?: number};

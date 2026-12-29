@@ -1,6 +1,7 @@
 import {vec3} from 'three/tsl';
 import {
   type BufferGeometry,
+  type Intersection,
   Mesh,
   MeshBasicMaterial,
   MeshStandardNodeMaterial,
@@ -207,10 +208,31 @@ describe('TerrainMesh', () => {
       terrain.dispose();
     });
 
-    test('hits nothing before the first tile is shown', () => {
+    test.each([
+      ['straight down', new Vector3(0, 50, 0), new Vector3(0, 0, 0)],
+      ['up at an angle', new Vector3(0, 10, 0), new Vector3(10, 20, 10)],
+      ['down at an angle', new Vector3(0, 10, 0), new Vector3(10, 0, 10)],
+    ])('hits nothing while no tile is shown, nor once disposed: %s', (_label, from, to) => {
       const {terrain, ground} = make();
-      expect(cast(ground, new Vector3(0, 50, 0), new Vector3(0, 0, 0))).toHaveLength(0);
+      const heightOf = terrain.height.bind(terrain);
+      // a ray walked without an end throws here in place of hanging the run
+      const height = vi.spyOn(terrain, 'height').mockImplementation((x, z) => {
+        if (height.mock.calls.length > 10_000) throw new Error('the ray is walked without an end');
+        return heightOf(x, z);
+      });
+      expect(cast(ground, from, to)).toHaveLength(0);
+      ground.update(cameraAt(0, 10, 0));
+      expect(cast(ground, from, to)).toHaveLength(0);
+
+      settle(terrain, 4, 4);
+      ground.update(cameraAt(0, 10, 0));
+      expect(visible(ground).length).toBeGreaterThan(0);
+      height.mockClear();
       ground.dispose();
+      const hits: Intersection[] = [];
+      ground.raycast(new Raycaster(from, to.clone().sub(from).normalize()), hits);
+      expect(hits).toHaveLength(0);
+      expect(height).not.toHaveBeenCalled();
       terrain.dispose();
     });
   });

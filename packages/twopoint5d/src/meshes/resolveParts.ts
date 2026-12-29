@@ -1,5 +1,6 @@
 import {
   type BatchedMesh,
+  BufferAttribute,
   type BufferGeometry,
   type InstancedMesh,
   type Material,
@@ -33,8 +34,9 @@ export function checkMaterial(material: unknown, refusal: string): asserts mater
  * The parts of a model as `FeatureMeshes` draws them, checked: from an `Object3D`, every visible
  * `Mesh` its `traverseVisible()` finds — the root included; an invisible object and what lies under it
  * is no part —, each with a copy of its geometry that its matrix relative to the root is baked into,
- * the winding of its triangles kept where that matrix mirrors; a list of parts as it is. A geometry
- * handed in is never changed. @internal
+ * the winding of its triangles kept where that matrix mirrors, its quantized positions, normals and
+ * tangents (`KHR_mesh_quantization`) turned into floats; a list of parts as it is. A geometry handed in is
+ * never changed. @internal
  *
  * @throws a `TypeError` in the words of `where` for parts that are neither an `Object3D` nor a list,
  *   for a `SkinnedMesh`, an `InstancedMesh` or a `BatchedMesh` under the `Object3D`, for a part whose
@@ -116,11 +118,29 @@ function refuseMesh(mesh: Mesh, i: number, where: string): Mesh {
 // a copy of the geometry of `mesh`, moved, turned and scaled to where the mesh stands relative to the root
 function bakedCopy(mesh: Mesh, rootInverse: Matrix4): BufferGeometry {
   const matrix = new Matrix4().multiplyMatrices(rootInverse, mesh.matrixWorld);
-  const copy = mesh.geometry.clone().applyMatrix4(matrix);
+  const copy = mesh.geometry.clone();
+  toFloats(copy);
+  copy.applyMatrix4(matrix);
   // three turns a mirrored mesh's front face as it draws it; baked into the vertices, the mirror would
   // turn every triangle inside out, so the copy takes their other winding
   if (matrix.determinant() < 0) flipWinding(copy);
   return copy;
+}
+
+// turns the attributes a matrix changes into floats. three writes what the matrix makes of them back into
+// their array, and in one of integers, as KHR_mesh_quantization brings it, that runs over or is cut off
+function toFloats(geometry: BufferGeometry): void {
+  for (const name of ['position', 'normal', 'tangent']) {
+    const attribute = geometry.attributes[name];
+    if (attribute === undefined || attribute.array instanceof Float32Array) continue;
+    const {count, itemSize} = attribute;
+    const floats = new BufferAttribute(new Float32Array(count * itemSize), itemSize);
+    // getComponent() decodes a normalized value and reads an interleaved one
+    for (let i = 0; i < count; i++) {
+      for (let c = 0; c < itemSize; c++) floats.setComponent(i, c, attribute.getComponent(i, c));
+    }
+    geometry.setAttribute(name, floats);
+  }
 }
 
 // swaps the second and the third corner of every triangle: in the index, or in every attribute of a

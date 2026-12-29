@@ -25,7 +25,7 @@ import {readTowardsSun} from '../utils/readTowardsSun.js';
 import {SUMMER_SUN} from '../utils/summerDay.js';
 import {unfilledInternal} from '../utils/unfilledInternal.js';
 import {FieldMirror, type FieldMirrorHost, NEAR_LAYER, REST_LAYER} from './FieldMirror.js';
-import {BLEND_BY_MAX, nearHalfFor, ShadeMap} from './ShadeMap.js';
+import {BLEND_BY_MAX, nearHalfFor, READ_ALONE, ShadeMap} from './ShadeMap.js';
 
 const NEW = 'new GroundShadowMap()';
 const ADD = 'GroundShadowMap#add()';
@@ -49,6 +49,9 @@ const FLAT_REACH = Math.sqrt(3);
 
 /** A mesh in the scene of the map, with a sphere of its own for three.js to cull it by. */
 type Proxy = Mesh & {boundingSphere: Sphere};
+
+// the sphere of a proxy where it lies on the ground, while #redrawAround() asks the maps about it
+const shadow = new Sphere();
 
 export interface GroundShadowMapOptions {
   /** Texels along each side of every map: a power of two from 256 to 8192; 2048 by default. */
@@ -112,9 +115,10 @@ export const GroundShadowMapInternals: {
  * The objects of an added `ImpostorField` cast as the light sees their impostors, kept in step by the
  * field's change events; meshes of one's own cast flattened onto the ground along the sun. `update()`
  * draws a map only when what it shows changed or moves: the sun, an object or a mesh, or its place,
- * which follows the camera on the map's texel grid. The map owns its targets, the sprites that mirror its
- * fields and the proxies of its meshes; a field, its sheets, a mesh, its geometry and its material stay
- * the caller's.
+ * which follows the camera on the map's texel grid. A figure that walks beside the camera costs the near
+ * map in every frame, the wider ones only as the camera goes on. The map owns its targets, the sprites
+ * that mirror its fields and the proxies of its meshes; a field, its sheets, a mesh, its geometry and its
+ * material stay the caller's.
  */
 export class GroundShadowMap {
   readonly #nearHalf: number;
@@ -256,10 +260,13 @@ export class GroundShadowMap {
   }
 
   /**
-   * Casts the shadow of `mesh` into every map from the next `update()` on, flattened onto the ground
-   * along the sun at the mesh's world matrix, whatever its `visible`. Adding a mesh added does nothing. A map
-   * leaves out what lies beyond it, by the `boundingSphere` of the geometry; a mesh with `frustumCulled` off is
-   * drawn into every map.
+   * Casts the shadow of `mesh` from the next `update()` on, flattened onto the ground along the sun at the
+   * mesh's world matrix, whatever its `visible`. Adding a mesh added does nothing. A map leaves out what lies
+   * beyond it, by the `boundingSphere` of the geometry; a mesh with `frustumCulled` off is drawn into every
+   * map. A mesh added, moved or given another geometry draws the maps that show its shadow, where it lay and
+   * where it lies: beside the camera the near map alone, as the wider ones are not read there; they take it in
+   * once the camera has gone on. A `boundingSphere` computed anew after a write into the positions counts as
+   * another geometry. With `frustumCulled` off it draws every map.
    *
    * @param mesh stays the caller's, with its geometry and material
    * @throws a `TypeError` for what is no three.js `Mesh` and for an `InstancedMesh`, a `BatchedMesh` and
@@ -295,17 +302,19 @@ export class GroundShadowMap {
     this.#meshes.push(mesh);
     this.#proxies.push(proxy);
     this.#scene.add(proxy);
-    this.#meshChanged();
+    // the next update() places the proxy, as it does a moved one, and draws the maps that show it
   }
 
   /**
-   * Takes the shadow of `mesh` out of every map and frees the renderer's state of its proxy; a mesh not
-   * added does nothing, and once disposed nothing happens either. The mesh, its geometry and its material
-   * stay the caller's.
+   * Takes the shadow of `mesh` out of every map and frees the renderer's state of its proxy; the next
+   * `update()` draws the maps that show the shadow, as {@link addMesh} says. A mesh not added does nothing, and
+   * once disposed nothing happens either. The mesh, its geometry and its material stay the caller's.
    */
   removeMesh(mesh: Mesh): void {
     const proxy = this.#proxyOf.get(mesh);
     if (proxy === undefined) return;
+    // nothing casts while the sun is down
+    if (this.#sunUp()) this.#redrawAround(proxy);
     this.#proxyOf.delete(mesh);
     const at = this.#proxies.indexOf(proxy);
     this.#meshes.splice(at, 1);
@@ -313,7 +322,6 @@ export class GroundShadowMap {
     proxy.removeFromParent();
     // the renderer holds one render object per proxy, geometry included, until the proxy says it is gone
     proxy.dispatchEvent({type: 'dispose'});
-    this.#meshChanged();
   }
 
   /**
@@ -371,14 +379,15 @@ export class GroundShadowMap {
 
   #read(xz: Node<'vec2'>): Node<'float'> {
     const far = mul(this.#far.read(xz), this.#far.weight(xz, 0.95, 1));
-    const middle = mix(far, this.#middle.read(xz), mul(this.#middle.weight(xz, 0.7, 0.95), this.#middleInUse));
-    return mix(middle, this.#near.read(xz), this.#near.weight(xz, 0.7, 0.95)) as unknown as Node<'float'>;
+    const middle = mix(far, this.#middle.read(xz), mul(this.#middle.weight(xz, READ_ALONE, 0.95), this.#middleInUse));
+    return mix(middle, this.#near.read(xz), this.#near.weight(xz, READ_ALONE, 0.95)) as unknown as Node<'float'>;
   }
 
   /**
    * Moves the maps along with `camera` and draws, far, middle and near, each whose sun, objects, meshes
    * or place changed since its last draw, or that shows a field swaying or dissolving; a still frame
-   * draws nothing. Call it after the fields' `update()`. The renderer is handed back with the target
+   * draws nothing. A mesh that changed where the next map in is read alone leaves a map as it is until that one
+   * moves on. Call it after the fields' `update()`. The renderer is handed back with the target
    * and the clear colour and alpha it had. A camera at a position that is not finite moves no map. Once
    * disposed it does nothing.
    *
@@ -452,13 +461,17 @@ export class GroundShadowMap {
     const centerX = x - ground * shift.x;
     const centerZ = z - ground * shift.y;
     const half = nearHalfFor(y - ground, this.#near.half, this.#nearHalf, this.#farHalf);
-    this.#near.follow(centerX, centerZ, half, half / 8);
-    this.#middle.follow(centerX, centerZ, this.#middleHalf, this.#middleHalf / 8);
+    const nearMoved = this.#near.follow(centerX, centerZ, half, half / 8);
+    const middleMoved = this.#middle.follow(centerX, centerZ, this.#middleHalf, this.#middleHalf / 8);
     if (this.#endless) this.#far.follow(centerX, centerZ, this.#farHalf, this.#farHalf / 8);
     else this.#far.follow(-originGround * shift.x, -originGround * shift.y, this.#farHalf, 0);
     const inUse = half < this.#middleHalf ? 1 : 0;
+    const toggled = inUse !== this.#middleInUse.value;
     // a middle map read again is drawn at once: it was not drawn while covered
-    if (inUse === 1 && this.#middleInUse.value === 0) this.#middle.dirty = true;
+    if (inUse === 1 && toggled) this.#middle.dirty = true;
+    // what a map left undrawn under the next one in may show once that one has moved
+    if (nearMoved && this.#middle.stale) this.#middle.dirty = true;
+    if (this.#far.stale && (toggled || (inUse === 1 ? middleMoved : nearMoved))) this.#far.dirty = true;
     this.#middleInUse.value = inUse;
   }
 
@@ -484,19 +497,23 @@ export class GroundShadowMap {
       for (let i = 0; i < meshes.length; i++) {
         const mesh = meshes[i]!;
         const proxy = this.#proxies[i]!;
-        // a geometry given to the mesh after addMesh() is followed, and drawn as a moved mesh is
-        if (proxy.geometry !== mesh.geometry) {
+        mesh.updateWorldMatrix(true, false);
+        this.#matrix.multiplyMatrices(this.#flatten, mesh.matrixWorld);
+        const sameGeometry = proxy.geometry === mesh.geometry;
+        if (sameGeometry && this.#matrix.equals(proxy.matrix) && this.#isBound(mesh, proxy)) continue;
+        // the shadow goes from where it lay — the proxy keeps that outline until here, since a map may still show it …
+        this.#redrawAround(proxy);
+        // a geometry given to the mesh after addMesh() is followed
+        if (!sameGeometry) {
           // the render objects built on the old geometry go; the caller's geometry stays theirs
           proxy.dispatchEvent({type: 'dispose'});
           proxy.geometry = mesh.geometry;
-          this.#redrawAll();
         }
-        mesh.updateWorldMatrix(true, false);
-        this.#matrix.multiplyMatrices(this.#flatten, mesh.matrixWorld);
-        if (this.#matrix.equals(proxy.matrix)) continue;
         proxy.matrix.copy(this.#matrix);
         proxy.matrixWorldNeedsUpdate = true;
-        this.#redrawAll();
+        // … to where it lies
+        this.#bound(mesh, proxy);
+        this.#redrawAround(proxy);
       }
     }
     const maps = this.#maps;
@@ -517,7 +534,6 @@ export class GroundShadowMap {
     if (!drawing) return;
     const mirrors = this.#mirrors;
     for (let i = 0; i < mirrors.length; i++) mirrors[i]!.updateSprites();
-    this.#boundProxies();
     const target = renderer.getRenderTarget();
     renderer.getClearColor(this.#clearColor);
     const clearAlpha = renderer.getClearAlpha();
@@ -533,6 +549,7 @@ export class GroundShadowMap {
         // once it is drawn: a renderer that throws leaves it to the next update()
         map.dirty = false;
         map.pending = false;
+        map.stale = false;
         map.drawnAt = now;
       }
     } finally {
@@ -542,16 +559,45 @@ export class GroundShadowMap {
     }
   }
 
-  /** Has every map draw only the meshes whose shadow can reach it. A mesh its owner does not have culled is always drawn. */
-  #boundProxies(): void {
-    const meshes = this.#meshes;
-    for (let i = 0; i < meshes.length; i++) {
-      const {geometry, frustumCulled} = meshes[i]!;
-      const proxy = this.#proxies[i]!;
-      proxy.frustumCulled = frustumCulled;
-      if (!frustumCulled) continue;
-      if (geometry.boundingSphere === null) geometry.computeBoundingSphere();
-      proxy.boundingSphere.copy(geometry.boundingSphere!).radius *= FLAT_REACH;
+  /** Whether `proxy` is culled as `mesh` is now: by the sphere of its geometry, or not at all. */
+  #isBound({geometry, frustumCulled}: Mesh, {boundingSphere, frustumCulled: culled}: Proxy): boolean {
+    if (frustumCulled !== culled) return false;
+    if (!frustumCulled) return true;
+    if (geometry.boundingSphere === null) geometry.computeBoundingSphere();
+    const {center, radius} = geometry.boundingSphere!;
+    return boundingSphere.center.equals(center) && boundingSphere.radius === radius * FLAT_REACH;
+  }
+
+  /** Has every map draw the shadow of `mesh` only where it can reach it. A mesh its owner does not have culled is always drawn. */
+  #bound({geometry, frustumCulled}: Mesh, proxy: Proxy): void {
+    proxy.frustumCulled = frustumCulled;
+    if (!frustumCulled) return;
+    if (geometry.boundingSphere === null) geometry.computeBoundingSphere();
+    proxy.boundingSphere.copy(geometry.boundingSphere!).radius *= FLAT_REACH;
+  }
+
+  /**
+   * Has the maps drawn that show the shadow of `proxy` where it lies: by the sphere three.js culls it by, so that a
+   * map drawn with it is a map marked. One whose next map in is read alone there is only `stale`: the squares lie
+   * within each other, and without this a figure beside the camera would draw all three in every frame.
+   */
+  #redrawAround(proxy: Proxy): void {
+    if (!proxy.frustumCulled) {
+      this.#redrawAll();
+      return;
+    }
+    // not placed yet: no map has drawn it
+    if (proxy.boundingSphere.isEmpty()) return;
+    const {center, radius} = shadow.copy(proxy.boundingSphere).applyMatrix4(proxy.matrix);
+    const near = this.#near;
+    const middle = this.#middle;
+    const maps = this.#maps;
+    for (let i = 0; i < maps.length; i++) {
+      const map = maps[i]!;
+      if (!map.sees(center.x, center.z, radius)) continue;
+      const inner = map === this.#far && this.#middleInUse.value === 1 ? middle : near;
+      if (map !== near && inner.covers(center.x, center.z, radius)) map.stale = true;
+      else map.dirty = true;
     }
   }
 
@@ -568,11 +614,6 @@ export class GroundShadowMap {
     const {x, y, z} = this.#towardsSun;
     this.#sunShift.set(x / y, z / y);
     this.#flatten.set(1, -x / y, 0, 0, 0, 0, 0, 0, 0, -z / y, 1, 0, 0, 0, 0, 1);
-  }
-
-  /** A mesh added, removed or moved draws every map while the sun is up; nothing casts while it is down. */
-  #meshChanged(): void {
-    if (this.#sunUp()) this.#redrawAll();
   }
 
   /** An object of a field changed at (x, z): every map that sees its shadow draws, at once or — the middle and far maps of a written attribute — throttled. */

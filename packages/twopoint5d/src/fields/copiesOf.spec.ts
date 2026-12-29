@@ -181,6 +181,22 @@ describe('copiesOf', () => {
       expect(() => copiesOf(make(), WHERE)).toThrow(noCopies);
     });
 
+    test.each([
+      ['alone', (lamps: InstancedMesh) => lamps],
+      ['as a mesh of a group', (lamps: InstancedMesh) => new Group().add(instanced(2), lamps)],
+    ])('an InstancedMesh with a child of its own is refused: %s', (_label, make) => {
+      const lamps = instanced(2);
+      lamps.name = 'lamps';
+      const lantern = new Mesh(box, material);
+      lantern.name = 'lantern';
+      lamps.add(lantern);
+      expect(() => copiesOf(make(lamps), WHERE)).toThrow(
+        new TypeError(
+          'ImpostorField#plantFrom(): the InstancedMesh "lamps" has a child, Mesh "lantern", which would leave the scene with it — move it to another parent first',
+        ),
+      );
+    });
+
     test('a mesh of a group not at its origin is refused', () => {
       const group = new Group();
       group.name = 'oaks';

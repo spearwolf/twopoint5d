@@ -44,7 +44,17 @@ const instanceMatrices = (mesh: InstancedLike, base: Matrix4, count: number): Ma
   return copies;
 };
 
-/** @throws TypeError for an object in none of the three forms, Error for a group mesh not at the group's origin, RangeError for a matrix that is not finite @internal */
+// the GLTFLoader hangs the child nodes of an instanced node into its InstancedMesh: no copy holds them, and
+// they would leave the scene with it
+const refuseChildrenOf = (mesh: InstancedLike, where: string): void => {
+  const child = mesh.children[0];
+  if (child === undefined) return;
+  throw new TypeError(
+    `${where}: the InstancedMesh ${describeValue(mesh.name)} has a child, ${describeThreeValue(child, 'isObject3D')} ${describeValue(child.name)}, which would leave the scene with it — move it to another parent first`,
+  );
+};
+
+/** @throws TypeError for an object in none of the three forms and for an `InstancedMesh` with children of its own, Error for a group mesh not at the group's origin, RangeError for a matrix that is not finite @internal */
 export function copiesOf(object: unknown, where: string): FieldCopies {
   const refuse = (): never => {
     throw new TypeError(
@@ -60,6 +70,7 @@ export function copiesOf(object: unknown, where: string): FieldCopies {
 
   if (isInstanced(object)) {
     if (object.count < 1) return refuse();
+    refuseChildrenOf(object, where);
     parts = [{geometry: object.geometry as BufferGeometry, material: object.material as Material}];
     matrices = instanceMatrices(object, object.matrixWorld, object.count);
   } else if (isPlainMesh(object) || children.length === 0) {
@@ -69,6 +80,7 @@ export function copiesOf(object: unknown, where: string): FieldCopies {
     const first = meshes[0] as InstancedLike;
     const count = first.count;
     if (count < 1 || meshes.some((mesh) => mesh.count !== count)) return refuse();
+    for (const mesh of meshes) refuseChildrenOf(mesh, where);
     meshes.forEach((mesh, i) => {
       if (!mesh.matrix.equals(IDENTITY)) {
         throw new Error(

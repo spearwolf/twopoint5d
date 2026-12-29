@@ -80,7 +80,7 @@ A def names exactly one way to emit:
 | field | emits |
 | --- | --- |
 | `rate` | `rate` particles a second, evenly, while the emitter is held; the fraction of a frame carries over to the next |
-| `puffs: {count, every}` | `count` particles at once, the first the moment the emitter is held, then one puff after each interval drawn from `every` |
+| `puffs: {count, every}` | `count` particles at once, the first the moment the emitter is held, then one puff after each interval drawn from `every`; the interval runs on while the emitter is let go, so two puffs are never closer than it and `capacityOf()` holds |
 | `burst: {count, seconds, delay?}` | `count` particles spread evenly over `seconds`, starting `delay` seconds after a rising edge of the hold or a `fire()` |
 
 `hold(on)` says whether the condition of the emitter holds. The emitter starts with the condition
@@ -167,7 +167,7 @@ class ParticleEmitter extends Group {
   readonly mesh: FeatureSprites<ParticleSpriteApi>; // the emitter owns it
   readonly capacity: number; // capacityOf(def) or the option
   readonly alive: number; // the particles alive
-  readonly busy: boolean; // alive, held with rate or puffs, or a burst still to come
+  readonly busy: boolean; // whether step() has anything to do, see §3.3
   readonly isDisposed: boolean;
 
   origin: Object3D | undefined; // where particles are born (§2.4)
@@ -263,8 +263,9 @@ stage)`. An idle emitter costs nothing: its mesh has no particles and draws noth
 answers `false`.
 
 `busy` answers whether the emitter is doing anything or is about to: particles alive, a `rate` or
-`puffs` emitter held, or a burst whose particles are still to come. A host that pauses while
-nothing happens reads it.
+`puffs` emitter held, a burst whose particles are still to come, the interval after the last puff of an
+emitter let go, which counts on in `step()` alone, or particles taken by `clearParticles()` that the
+next `step()` takes off the mesh. A host that pauses while nothing happens reads it.
 
 ### 3.4 `share`
 
@@ -444,6 +445,7 @@ its preview image.
 - `rate`: the fraction carries over — 2.5 a second over steps of 0.1 s spawns 1 particle by 0.4 s
   and 5 by 2 s, whatever the step size;
 - `puffs`: the first puff on the hold, the next after an interval of `every`, none while not held;
+  held again within the interval, the next at its end, after it at once;
 - `burst`: on a rising edge only; none on a first `hold(true)`; one on `fire()` whatever the hold;
   `seconds` and `delay` spread and defer the births;
 - motion: gravity as a number and as a triple, `velocity` and `spread`, `area`, `spin`; size over
@@ -455,7 +457,7 @@ its preview image.
 - `share`: thinning of a rate, of counts, never to 0; the refusal of 0 and of 1.5;
 - `capacityOf()` for every way of emitting and with a splash; a drop beyond the capacity, warned
   once;
-- `step()` answers `'steady'`, `true` and `false` as §3.3 says; `busy`;
+- `step()` answers `'steady'`, `true` and `false` as §3.3 says; `busy`, and a host that steps only while it is `true`;
 - the draw order with a camera, back to front, and without, by birth;
 - determinism: two emitters with one seed write the same buffers;
 - every refusal of §8; dispose.

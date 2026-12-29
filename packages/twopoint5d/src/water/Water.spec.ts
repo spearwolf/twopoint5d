@@ -256,6 +256,33 @@ describe('Water', () => {
         calm.update(lookOut(), 0);
       }).not.toThrow();
     });
+
+    test.each([
+      [1023, 0],
+      [1024, 50],
+    ])('keeps the last 1024 places without an update: %i after the nearest', (others, nearest) => {
+      const water = makeWater({stirrers: 1});
+      water.stir(0, 0, 1);
+      for (let i = 0; i < others; i++) water.stir(50 + i, 0, 1);
+      water.update(lookOut(), 0);
+      expect(drawn(water).places).toEqual([[nearest, 0, 1]]);
+    });
+
+    test('keeps four times the stirrers where that is more', () => {
+      const water = makeWater({stirrers: 300});
+      for (let i = 0; i < 1201; i++) water.stir(i, 0, 1);
+      water.update(lookOut(), 0);
+      const xs = drawn(water).places.map(([x]) => x!);
+      // the first of 1201 has made room for the last
+      expect([xs.length, Math.min(...xs), Math.max(...xs)]).toEqual([300, 1, 300]);
+    });
+
+    test('once disposed it does nothing, and still refuses what is no number', () => {
+      const water = makeWater();
+      water.dispose();
+      expect(() => water.stir(1, 2, 1)).not.toThrow();
+      expect(() => water.stir(Number.NaN, 0, 1)).toThrow(RangeError);
+    });
   });
 
   describe('inFront()', () => {

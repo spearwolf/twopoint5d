@@ -25,13 +25,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - add `Wind#drift`, how far the gusts have come along the direction since the wind was built, in units: what a page wants to travel with them as a whole — mist, the shadows of clouds, a texture that scrolls — moves by `wind.x * wind.drift` and `wind.z * wind.drift` (see "Dust, smoke and a cape: the gust on the page" in `docs/open-world.md`)
 - add the feature `bendByWind(wind, options)` and its type `BendByWindOptions`, for sprites, impostors and models alike: what stands or hangs in the wind leans, is pressed by the gust at its foot and sways a little in between, curls evenly from the end that stays and keeps its length however hard it blows. `weight` is `'top'` (the default, sprites with `QuadSize`), `'height'` (models and impostors) or `'hang'` (banners and laundry, from their instance position down), `bend` how far the moving end goes in a breeze and in a storm (`[0.08, 0.5]`), `sway` the share that swings (0.15); its uniforms are `windBend` and, with `'height'` and `'hang'`, `windHeight` (1). `defineSprite()` and `defineMeshKind()` refuse a second one and a `wave()` of the weight `'top'` or `'height'` beside it, and `'top'` on a mesh kind, without `QuadSize` and beside `bendByTracks()`, where grass that gives way to feet takes `'height'`; a `GroundShadowMap` draws its near map with the bend in the frames in which the wind has moved on
 - add `Water` with the types `WaterOptions`, `WaterLook`, `GroundArea` and `GroundHeight`: a level sheet of water for a lake, a sea to the horizon, a harbour, a flooded street or a basin of sludge, `new Water({level, ground, …})`, drawn after every other opaque object of the scene without a `renderOrder` or a layer on any of them. It shows the bed bent and turns it into the colours `shallow` and `deep` by the `absorption` per metre and channel, lays foam along the line where its `ground` — a `Terrain`, an object with `heightNode(xz)` in TSL nodes, or a number for a level bed — rises out of it, and mirrors the scene at `mirror: {scale: 0.5}`, or shows its `sky` colour with `mirror: false`; without a `ground` it is `depth` deep everywhere and has no shore. An `area` keeps it inside a rectangle, `unitsPerMetre` fits its waves to a scene that does not count in metres, `sunAt(position)`, `light` and `finish` hand its light and its haze to the page. What it shows brighter than white is written into the emission as well and glows under `createEmissiveBloom()`. Its lighting reads no light of the scene, it needs a `PerspectiveCamera`, and it is seen from above alone; an option it cannot use throws. `dispose()` releases all it built and leaves the scene (see "Water" in `docs/open-world.md`)
-- add `Water#update(camera, seconds)`, which moves the waves on by the seconds since the last frame — 0 for a second view of the same moment, which shows the same waves and rings — and finds out whether the water is in sight — by its `area`, by the horizon, or by `Water#wet`, a set of boxes of the ground —, so that a water nobody sees copies and mirrors nothing (`Water#inSight` answers what it found); `Water#height(x, z)`, the surface as it is drawn, for what floats; `Water#stir(x, z, strength)`, rings and foam around a place for one frame; `Water#causticsNode(position)`, the net of light on the bed for the materials of the page; `Water#setSun()`, `Water#setWind()`, `Water#setLook()` and a writable `Water#level`, which change it while it lies in the scene without a new shader; and `Water#raycast()`, so that a `Raycaster` finds the still surface
+- add `Water#update(camera, seconds)`, which moves the waves on by the seconds since the last frame — 0 for a second view of the same moment, which shows the same waves and rings — and finds out whether the water is in sight — by its `area`, by the horizon, or by `Water#wet`, a set of boxes of the ground —, so that a water nobody sees copies and mirrors nothing (`Water#inSight` answers what it found); `Water#height(x, z)`, the surface as it is drawn, for what floats; `Water#stir(x, z, strength)`, rings and foam around a place for one frame, of which the last 1024, or four times `stirrers` where that is more, are kept without an `update()`; `Water#causticsNode(position)`, the net of light on the bed for the materials of the page; `Water#setSun()`, `Water#setWind()`, `Water#setLook()` and a writable `Water#level`, which change it while it lies in the scene without a new shader; and `Water#raycast()`, so that a `Raycaster` finds the still surface
 - add `Water#inFront(object)`, which draws the opaque meshes of an object, those hung into it later included, after the water, so that no ghost of it is bent into the water beside its outline; `Water#unmirrored(object)`, which leaves an object out of the mirror; and `Water#forget(object)`, which takes both back
 
 ### Changed
 
 - `GroundShadowMap#update()` and `FieldSquares#setFocus()` refuse a camera, a renderer or a place they cannot use after `dispose()` as they do before it; they had passed it over. What they can use they still pass over then
 - perf: `GroundShadowMap` draws a mesh given to `addMesh()` only into those of its three maps its shadow can reach, by the `boundingSphere` of its geometry; it had drawn every mesh into every map. A mesh with `frustumCulled` off is drawn into all of them, for a geometry whose bounding sphere does not hold what it draws
+- perf: `GroundShadowMap` draws, for a mesh added, removed, moved, given another geometry or a new `boundingSphere`, only the maps that show its shadow, where it lay and where it lies: beside the camera the near map alone, the middle and the far map once the next map in has moved on. A mesh with `frustumCulled` off draws every map (see "What the map draws, and when" in `docs/sprites.md`)
 - perf: `FieldSquares` frees the objects of a square in one piece, in `destroyTile()`, a replant and `dispose()`: a row of ten squares of 1500 sprites given back takes 1.5 ms instead of 14. That holds for a square that fills its chunk alone: one that shares it with sprites of the page, or with another `FieldSquares` over the same field, is freed sprite by sprite as before. `onFree` is called with every object of the square first, and then all of them are freed; it had been called before each was freed, one by one
 - perf: `GroundShadowMap#update()` allocates nothing in a still frame, wherever the camera stands: it had boxed 96 bytes a call for a camera at fractional places
 - perf: an eased move of a `CameraRig`, a `StageTransition` and `rampAt()` allocate nothing per frame on V8 14.6 (Node 26) either: it had kept the progress of every easing as a heap number, 16 to 96 bytes a call, since an easing may be a function of the caller
@@ -40,6 +41,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - an `ImpostorField` turned as a whole casts along the sun of the world in a `GroundShadowMap` without `heightAt`, as one planted unturned does; its shadows had been turned along with the field. A page that turned the direction of `setSun()` back to make up for it leaves that out
 - `GroundShadowMap#update()` hands the renderer back with its target and clear state when the renderer throws, as three does before its `init()` is through, and draws the maps with the next call
+- `FeatureMeshes` draws a model with quantized geometry (`KHR_mesh_quantization`, as `gltfpack` writes it) where and as large as it stands: `position`, `normal` and `tangent` of its copy are floats before the matrix of the mesh is baked in; the species of an `ImpostorField` built from such an `Object3D` too (see "A forest of your own models" in `docs/sprites.md`)
+- `ImpostorField#plantFrom()` refuses an `InstancedMesh` with children of its own, alone or in a group, with a `TypeError` that names the first child: the `GLTFLoader` hangs the child nodes of an instanced node there, and they would leave the scene with the object (see "A wood out of Blender: `plantFrom()`" in `docs/sprites.md`) (**BREAKING**). See the Migration Guide
+- a `ParticleEmitter` with `puffs` keeps the interval `every` across `hold(false)` and `hold(true)`: held again within it, it puffs at its end, and after it at once, so the particles alive never outgrow `capacityOf(def)`. The interval counts on in `step()`, and `busy` is `true` until it has run out, so a host that steps only while `busy` keeps it as well (see "Breath at a door" and "Drawing on demand" in `docs/sprites.md`) (**BREAKING**). See the Migration Guide
+- `ParticleEmitter#busy` is `true` after a `clearParticles()` that took particles, until the next `step()` has taken them off the mesh, so a host that steps only while `busy` shows none of them any longer (see "Drawing on demand" in `docs/sprites.md`)
+- `tableFrame({views})` picks the view by the direction of an orthographic camera, as `ImpostorView` does: sprites of one `yaw` show one view, wherever they stand (see "Frames out of a table: `tableFrame()`" in `docs/sprites.md`)
+
+### Migration Guide
+
+#### `ImpostorField#plantFrom()` and the children of an `InstancedMesh`
+
+**Before**
+
+```ts
+await forest.plantFrom(renderer, lamps);
+```
+
+**After**
+
+```ts
+for (const child of [...lamps.children]) scene.attach(child);
+await forest.plantFrom(renderer, lamps);
+```
+
+`attach()` leaves each child where it stands in the world. Where `lamps` is a `Group` of `InstancedMesh`es, do so for the children of each of them.
+
+#### `ParticleEmitter#hold()` with `puffs`
+
+A `hold(true)` within the interval `every` of the last puff waits for its end. An emitter that is to puff with every change of the hold to `true` takes a def with `burst`, which fires with each change from `false` to `true` and with `fire()`, and a `capacity` for the bursts alive at once:
+
+**Before**
+
+```ts
+const def: ParticleDef = {puffs: {count: 5, every: 2}, life: 1, size: 1};
+const breath = new ParticleEmitter(def, {texture});
+```
+
+**After**
+
+```ts
+const def: ParticleDef = {burst: {count: 5}, life: 1, size: 1};
+const breath = new ParticleEmitter(def, {texture, capacity: 3 * capacityOf(def)});
+breath.hold(false); // the first report fires no burst; from here on each change from false to true does
+```
+
+A burst does not repeat while the hold stays `true`.
 
 ## [0.29.0] - 2026-12-25
 

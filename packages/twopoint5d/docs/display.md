@@ -938,8 +938,11 @@ draws at the steady rate for the second its puff lives, and not at all in betwee
 frames.onFrame(({deltaTime}) => breath.step(deltaTime, stage.camera), stage);
 ```
 
-`emitter.busy` says whether anything is alive, a held rate or puffs emit, or a burst is still to
-come — for a host that sleeps while nothing happens.
+`emitter.busy` says whether anything is alive, a held rate or puffs emit, a burst is still to come,
+the interval after the last puff of an emitter let go still runs, or particles taken by
+`clearParticles()` still stand in the mesh — for a host that sleeps while nothing happens: it calls
+`step()` as long as `busy` is `true`. While only the interval runs, `step()` answers `false` and asks
+for no draw; the step after `clearParticles()` empties the mesh and answers `true`.
 
 ### An animation that never ends
 

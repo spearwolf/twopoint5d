@@ -428,6 +428,43 @@ describe('ground shadows — the shadows of the trees on the ground and the gras
     expect(countDark(await picture([ground], 2, 0)), 'the dark pixels after removeMesh()').to.equal(0);
   });
 
+  it('a mesh moved beside the camera lies where a map built there shows it, once the camera has gone on', async () => {
+    const map = makeMap();
+    const mesh = new Mesh(keep(new BoxGeometry(0.5, 0.5, 0.5)), keep(new MeshBasicMaterial()));
+    // the near map of half 8 is read alone up to 5.6, and it alone is drawn while the mesh moves there
+    const [x, from, to] = [-4.2, -2, 2];
+    mesh.position.set(x, 0.25, from);
+    map.addMesh(mesh);
+    map.update(viewer, renderer);
+    const home = viewer.position.clone();
+    try {
+      for (let step = 1; step <= 10; step++) {
+        mesh.position.z = from + ((to - from) * step) / 10;
+        map.update(viewer, renderer);
+      }
+      // the near map comes along and ends at x = -3.7, the middle one stays and is read at both places
+      viewer.position.x = 3.9;
+      map.update(viewer, renderer);
+      const fresh = makeMap();
+      fresh.addMesh(mesh);
+      fresh.update(viewer, renderer);
+
+      const [ground, freshGround] = [makeGround(map), makeGround(fresh)];
+      const newPlace = await picture([ground], x, to + 2);
+      const freshNewPlace = await picture([freshGround], x, to + 2);
+      expect(countDark(freshNewPlace), 'the dark pixels where the mesh stands').to.be.above(100);
+      expect(diffPixels(newPlace, freshNewPlace).differing, 'the pixels that differ where the mesh stands').to.equal(0);
+      // the picture ends short of the shadow at the new place
+      const oldPlace = await picture([ground], x, from - 2);
+      const freshOldPlace = await picture([freshGround], x, from - 2);
+      expect(countDark(freshOldPlace), 'the dark pixels where the mesh stood').to.equal(0);
+      expect(diffPixels(oldPlace, freshOldPlace).differing, 'the pixels that differ where the mesh stood').to.equal(0);
+    } finally {
+      viewer.position.copy(home);
+      viewer.updateMatrixWorld();
+    }
+  });
+
   describe('on hills', () => {
     const SUN = new Vector3(0.5, 1, 0.3);
     // 10° above the horizon: a pole casts nearly six times its height

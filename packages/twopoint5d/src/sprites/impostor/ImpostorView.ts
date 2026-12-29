@@ -1,5 +1,6 @@
 import {defineFeature} from '../SpriteFeature.js';
-import {cameraEyeLocal, IMPOSTOR_UNIFORMS, impostorFrame} from './impostorNodes.js';
+import {cameraEyeLocal} from '../cameraNodes.js';
+import {IMPOSTOR_UNIFORMS, impostorFrame} from './impostorNodes.js';
 
 /**
  * The frame of an impostor as the camera sees it: the three pictures of the sheet around the

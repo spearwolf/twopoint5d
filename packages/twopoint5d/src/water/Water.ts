@@ -50,6 +50,12 @@ import {borrowWaterTextures, returnWaterTextures} from './waterTextures.js';
 
 const NEW = 'new Water()';
 
+/**
+ * How many places stirred are kept between two updates, at least: far more than a frame of any scene stirs, so
+ * only a page that goes on stirring without an update() loses any, and then the oldest, where nobody wades any more.
+ */
+const KEPT_STIRS = 1024;
+
 export interface WaterOptions extends Partial<WaterLook> {
   /** The height of the still surface, in units of the scene. */
   readonly level: number;
@@ -166,6 +172,8 @@ export class Water extends Object3D {
   readonly #hidden: Object3D[] = [];
   /** Those who stir the water: x, z and strength. */
   readonly #stirs: Vector3[] = [];
+  /** How many places are kept; past them the next one takes the slot of the oldest. */
+  readonly #keptStirs: number;
   /** How many have since the last update, and how many are drawn after it. */
   #stirred = 0;
   #stirring = 0;
@@ -216,6 +224,7 @@ export class Water extends Object3D {
 
     this.#metre = metre;
     this.#uniforms = waterUniforms(stirrers);
+    this.#keptStirs = Math.max(KEPT_STIRS, 4 * stirrers);
     this.#waves = this.#uniforms.waves.map(({value}) => value);
     this.#applyLook(look);
     if (this.#area !== undefined) {
@@ -362,7 +371,9 @@ export class Water extends Object3D {
   /**
    * Sends rings out from a place in the world, and foam with a strong one: a wader, a keel, a drop, a splash whose strength
    * the page lets fade. It holds for the next {@link update} alone and for the other views of that moment, so call it before
-   * that in every frame. Of more than `stirrers` places those nearest to the camera are drawn.
+   * that in every frame. Of more than `stirrers` places those nearest to the camera are drawn. Without an `update()` in
+   * between, the last 1024 places are kept, or four times `stirrers` where that is more. Once disposed it still refuses such
+   * input and does nothing.
    *
    * @param strength 0 nothing to 1 a wild splash
    * @throws a `RangeError` for a number that is not finite and a strength below 0
@@ -371,8 +382,8 @@ export class Water extends Object3D {
     assertFinite(x, 'Water#stir()', 'x');
     assertFinite(z, 'Water#stir()', 'z');
     assertFiniteAtLeast(strength, 'Water#stir()', 'strength', 0);
-    if (strength === 0 || this.#uniforms.stirs === undefined) return;
-    const at = this.#stirred++;
+    if (this.#disposed || strength === 0 || this.#uniforms.stirs === undefined) return;
+    const at = this.#stirred++ % this.#keptStirs;
     if (at === this.#stirs.length) this.#stirs.push(new Vector3());
     this.#stirs[at]!.set(x, z, strength);
   }
@@ -471,6 +482,7 @@ export class Water extends Object3D {
     for (const inFront of this.#inFront.values()) inFront.release();
     this.#inFront.clear();
     this.#unmirrored.clear();
+    this.#stirs.length = 0;
     this.#sheet.geometry.dispose();
     this.#sheet.material.dispose();
     this.#mirror?.dispose();
@@ -531,7 +543,7 @@ export class Water extends Object3D {
     const {x, z} = this.#eye;
     const stirs = this.#stirs;
     // another view of the same moment shows the rings of the first
-    if (seconds > 0 || this.#stirred > 0) this.#stirring = this.#stirred;
+    if (seconds > 0 || this.#stirred > 0) this.#stirring = Math.min(this.#stirred, this.#keptStirs);
     this.#stirred = 0;
     let count = this.#stirring;
     // the farthest go until the rest fits

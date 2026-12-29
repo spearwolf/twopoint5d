@@ -59,7 +59,8 @@ goblins.setUniform('paletteShift', 3); // colour cycling
   one's own: at most 341 frames, the selection by a list of names, a `RegExp` or every frame.
 - `Yaw` is data alone, a turn about +Y in the sense of `Object3D.rotation.y`: a sprite of
   `flatPlacement({orientation: 'yaw'})` faces `(sin yaw, 0, cos yaw)`.
-  `cameraPositionLocal()` (`cameraNodes.ts`) is the camera position in the local space of the mesh.
+  `cameraEyeLocal()` (`cameraNodes.ts`) is the camera in the local space of the mesh: its position, or
+  for an orthographic camera the direction towards it.
 - `ColorOrder` has `Tint 100, Mask 150, Fade 200, Flash 300, Pass 1000`; a color stage of the kind
   runs after the color source.
 - No stage context offers a texture's filters, so a feature cannot warn about them itself
@@ -176,7 +177,8 @@ itself — a frame stage runs after the frame is resolved and could not change t
 proposal §7.6):
 
 ```
-toCamera = cameraPositionLocal() − instancePosition          // in the local space of the mesh
+eye      = cameraEyeLocal()                                  // [position, 1], orthographic [direction to the camera, 0]
+toCamera = eye.xyz − instancePosition · eye.w                // in the local space of the mesh
 angle    = atan(toCamera.x, toCamera.z)                       // atan2: 0 along +z, π/2 along +x
 step     = round((angle − yaw) / (2π / n))
 view     = step − n · floor((step + 0.5) / n)                 // 0 … n−1, for any yaw

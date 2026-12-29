@@ -841,7 +841,9 @@ objects of the field:
   `EXT_mesh_gpu_instancing` (`three/examples/jsm/loaders/GLTFLoader.js`, the extension's
   `createNodeMesh()`); a `Group` of such meshes of one count, which `GLTFLoader` makes for a node of
   several materials — each mesh a part; or an `Object3D` whose children are `Mesh`es sharing one
-  geometry and material, as linked duplicates arrive without the extension — each child a copy.
+  geometry and material, as linked duplicates arrive without the extension — each child a copy. An
+  `InstancedMesh` with children of its own is refused: `GLTFLoader` hangs the child nodes of an instanced
+  node there, no copy holds them, and they would leave the scene with the object.
 - **The species.** `options.species` names a species added before; without it `plantFrom()` adds one
   under the name of the object, its parts the geometry and material of the meshes, its sheet baked
   with `bakeImpostor(renderer, …)` and `options.bake`. That makes it async.
@@ -1008,8 +1010,8 @@ Refused, in the words of the library's rules (`AGENTS.md`, "Error and warning me
 - `addSpecies()`: a name taken; parts `FeatureMeshes` refuses, with its message;
 - `plant()`, `createInstance()`: a place whose coordinates are not finite; a species not added, naming
   the species and listing those that are;
-- `plantFrom()`: an object that holds no copies in any of the three forms of §3.3; a `species` not
-  added; copies whose parts differ from the parts of the named species;
+- `plantFrom()`: an object that holds no copies in any of the three forms of §3.3; an `InstancedMesh`
+  with children of its own; a `species` not added; copies whose parts differ from the parts of the named species;
 - `pick()`: a ray that is no `Ray` or holds a coordinate that is not finite;
 - `FieldSquares`: a grid of the map other than the chunk grid of the field; a place of an impostor field
   that names no species added; a budget that is not positive and finite; `replant()` seconds that are

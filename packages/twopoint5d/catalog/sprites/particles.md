@@ -21,7 +21,7 @@ combinesWith:
     why: "`step()` answers `'steady'` while particles are alive and `true` as the last goes, so an emitter is a frame step as it stands and an idle effect costs no draw."
 variants:
   - name: Puffs while a condition holds
-    description: "`puffs` with `hold(true)`: a breath in the cold every few seconds, born at the mouth of a figure."
+    description: "`puffs` with `hold(true)`: a breath in the cold every few seconds, born at the mouth of a figure; a condition that flickers puffs no faster than `every`."
     demo: particles
   - name: A burst on a click
     description: "`fire()` starts a burst at once; additive sparks need no camera for their order, and clicks that come faster than the sparks burn out need a `capacity` of a multiple of `capacityOf(def)`."

@@ -220,9 +220,12 @@ export class TerrainMesh extends Group {
   /**
    * Answers the place where the ray first comes down onto the ground the mesh shows, in steps of a cell: its
    * `point`, `distance` and `normal`, with the mesh as `object`. A ray that starts below the ground hits
-   * nothing before it has come out of it.
+   * nothing before it has come out of it. While no tile is shown, and once disposed, it hits nothing.
    */
   override raycast({ray, near, far}: Raycaster, intersects: Intersection[]): void {
+    // an empty box holds infinities the wrong way round: every ray passes the test against its sides below,
+    // and the way walked has no end
+    if (this.#bounds.isEmpty()) return;
     const {terrain} = this;
     const {origin, direction} = ray;
     let from = near;

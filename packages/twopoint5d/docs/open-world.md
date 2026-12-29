@@ -1847,7 +1847,7 @@ The look, in the options and through `setLook()` at any time:
 | --- | --- |
 | `update(camera, seconds)` | once per frame, after the camera has moved, with the seconds since the last one; for a second view once more, with its camera and 0 |
 | `height(x, z)` | the drawn surface at a place, in open water; far from the camera, where no wave is drawn any more, it is the level |
-| `stir(x, z, strength)` | rings and foam around a place, for the next `update()` alone; a splash is a `stir()` whose strength you let fade |
+| `stir(x, z, strength)` | rings and foam around a place, for the next `update()` alone; a splash is a `stir()` whose strength you let fade. Without an `update()` the last 1024 places are kept, or four times `stirrers` where that is more |
 | `setSun(towardsSun)` | the direction the sparks come from; by default `normalize(-0.4, 1, -0.3)`, as for a `GroundShadowMap`; below the horizon there are none |
 | `setWind(x, z, strength)` | the way the waves run and how high; 0.5 leaves them as the look has them. The strength may change in every frame; a turn of the wind is seen, so set the direction while nobody looks |
 | `causticsNode(position)` | the net of light on the bed, for your materials |

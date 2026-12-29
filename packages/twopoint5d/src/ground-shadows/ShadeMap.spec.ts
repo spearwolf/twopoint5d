@@ -59,6 +59,25 @@ describe('ShadeMap', () => {
     expect(map.sees(0, -19.5, 3)).toBe(false);
   });
 
+  it('covers answers by the part of the square read alone and the reach', () => {
+    const map = new ShadeMap(256, 16, 0);
+    map.follow(10, 0, 16, 0);
+    // 0.7 of 16 is 11.2
+    expect(map.covers(20, 0, 1)).toBe(true);
+    expect(map.covers(20, 0, 1.3)).toBe(false);
+    expect(map.covers(10, -10, 1)).toBe(true);
+    expect(map.covers(10, -11, 1)).toBe(false);
+    expect(map.covers(0, 0, 1.3)).toBe(false);
+  });
+
+  it('follow answers whether the map moved or changed its size', () => {
+    const map = new ShadeMap(256, 16, 0);
+    expect(map.follow(1.9, 0, 16, 2)).toBe(false);
+    expect(map.follow(2.1, 0, 16, 2)).toBe(true);
+    expect(map.follow(2.1, 0, 32, 2)).toBe(true);
+    expect(map.follow(2.1, 0, 32, 2)).toBe(false);
+  });
+
   it('the targets are made for their map', () => {
     const plain = new ShadeMap(64, 16, 0).target;
     expect(plain.texture.generateMipmaps).toBe(true);

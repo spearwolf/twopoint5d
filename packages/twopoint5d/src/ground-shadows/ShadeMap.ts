@@ -29,6 +29,9 @@ export const BLEND_BY_MAX = {
 /** A camera sunk below this share of a step shrinks the near map; hovering at a step does not redraw it in full. */
 const SHRINK_BELOW = 0.85;
 
+/** The share of its half up to which the near and the middle map are read alone; from there they fade into the next map out. */
+export const READ_ALONE = 0.7;
+
 /** One map of the shadows: a square of ground seen from straight above, 1 in shadow, 0 in the sun. */
 export class ShadeMap {
   readonly target: RenderTarget;
@@ -37,6 +40,8 @@ export class ShadeMap {
   dirty = true;
   /** Draw once 250 ms have passed since `drawnAt`. */
   pending = false;
+  /** Something changed where the next map in is read alone: draw once that one moves. */
+  stale = false;
   drawnAt = Number.NEGATIVE_INFINITY;
   readonly #mapSize: number;
   readonly #center = uniform(new Vector2());
@@ -75,22 +80,28 @@ export class ShadeMap {
     return this.#centerZ;
   }
 
-  /** Moves onto the texel grid once (x, z) is `redraw`, and a texel at least, from the centre; at once for another `half`. Sets dirty when it moves or resizes. */
-  follow(x: number, z: number, half: number, redraw: number): void {
+  /** Moves onto the texel grid once (x, z) is `redraw`, and a texel at least, from the centre; at once for another `half`. Sets dirty when it moves or resizes, and answers whether it did. */
+  follow(x: number, z: number, half: number, redraw: number): boolean {
     if (half !== this.half) {
       this.#resize(half);
       this.#placed = false;
     }
     const texel = (2 * half) / this.#mapSize;
     // the distance of (x, z), not that of its snapped place: a texel short of the redraw distance stays
-    if (this.#placed && Math.hypot(x - this.#centerX, z - this.#centerZ) < Math.max(redraw, texel)) return;
+    if (this.#placed && Math.hypot(x - this.#centerX, z - this.#centerZ) < Math.max(redraw, texel)) return false;
     this.#placeAt(Math.round(x / texel) * texel, Math.round(z / texel) * texel);
+    return true;
   }
 
   /** Whether a shadow within `reach` of (x, z) touches the square. */
   sees(x: number, z: number, reach: number): boolean {
     const span = this.half + reach;
     return Math.abs(x - this.#centerX) <= span && Math.abs(z - this.#centerZ) <= span;
+  }
+
+  /** Whether a shadow within `reach` of (x, z) lies where this map is read alone, so that no map further out shows it. */
+  covers(x: number, z: number, reach: number): boolean {
+    return Math.max(Math.abs(x - this.#centerX), Math.abs(z - this.#centerZ)) + reach <= READ_ALONE * this.half;
   }
 
   /** The map at `xz`, a world position on the ground; v of the texture runs along +z, as the camera's down. */

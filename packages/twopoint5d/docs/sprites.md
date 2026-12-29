@@ -809,7 +809,9 @@ export function frame(time: number) {
   the sprite: view 0 its front, for eight views view 2 its left side and view 6 its right. The front
   is where `Yaw` turns it, `(sin yaw, 0, cos yaw)` in the local space of the mesh —
   `Object3D.rotation.y` — and the angle of the camera is measured the same way:
-  `view = round((atan2(toCamera.x, toCamera.z) − yaw) / (2π / n)) mod n`. The lookbook's `stalker`
+  `view = round((atan2(toCamera.x, toCamera.z) − yaw) / (2π / n)) mod n`. Under an orthographic camera
+  `toCamera` is the direction towards the camera, one for every sprite: sprites of one yaw show one view,
+  wherever they stand. The lookbook's `stalker`
   is rendered in that order and its json lists every frame's eight views in a row, so
   `FrameTable.fromAtlas(atlas, /^stalker_walk_/)` is the table as it is. A sheet that counts its
   views clockwise is reordered by its names, view `k` there being view `(n − k) mod n` here:
@@ -2727,7 +2729,9 @@ frame(1 / 60);
   takes the dead, births the new, and writes the living into the mesh. With a camera they are drawn
   back to front as it sees them, which transparent puffs need.
 - `hold(true)` says that the condition of the emitter holds. A def with `puffs` or `rate` emits while
-  it holds and stops with `hold(false)`; the particles alive live their life out.
+  it holds and stops with `hold(false)`; the particles alive live their life out. The interval between two
+  puffs runs on in `step()` while the emitter is let go: held again within it, it puffs at its end, and
+  after it at once.
 
 ### A dripping pipe with a splash
 
@@ -2833,8 +2837,10 @@ apply();
 
 `step()` answers like a frame step of a `FramePacer`: `'steady'` while particles are alive, `true` in
 the step the last of them went, `false` while nothing is alive — so an idle emitter costs no draw.
-`busy` says whether anything is alive or about to come. [Particles](display.md#particles) in the
-guide of the display has the line.
+`busy` says whether anything is alive or about to come, the interval after a puff still runs, which
+counts on in `step()` alone, or particles taken by `clearParticles()` still stand in the mesh, which
+the next `step()` empties: a host that leaves `step()` out does so while `busy` is `false`.
+[Particles](display.md#particles) in the guide of the display has the line.
 
 ### The capacity
 
@@ -2850,7 +2856,7 @@ sets `capacity` to `capacityOf(def)` times the bursts alive at once.
 | field | what it does | default |
 | --- | --- | --- |
 | `rate` | particles a second while held, the fraction carried from step to step | — |
-| `puffs: {count, every}` | `count` at once when held, then one puff after each interval of `every` | — |
+| `puffs: {count, every}` | `count` at once when held, then one puff after each interval of `every`, which a `hold(false)` in between does not cut short | — |
 | `burst: {count, seconds?, delay?}` | `count` spread over `seconds`, `delay` after a rising hold or `fire()` | `seconds` 0, `delay` 0 |
 | `life` | seconds | required |
 | `size` | the height in units; the width follows the aspect of the frame | required |
@@ -3451,7 +3457,9 @@ renderer.setAnimationLoop((now) => {
 - **`parts` takes an `Object3D` as well**: `parts: gltf.scene.getObjectByName('oak')!` makes every
   visible `Mesh` under it a part, each where it sits relative to that root — a crown on a trunk,
   three apples in the crown; a mirrored one keeps its faces outward. The root's own place in its
-  scene does not count, and an invisible object, with what lies under it, is no part.
+  scene does not count, and an invisible object, with what lies under it, is no part. A `.glb` with
+  quantized positions (`KHR_mesh_quantization`, as `gltfpack` writes it) goes in as it is: its copy holds
+  them as floats.
 - **`yaw` turns the model about +Y, its normals included**, so a turned tree is lit from the same
   side as an unturned one. `scale` is one number for every axis. There is no other turn.
 - **`yaw`, `scale`, `visible` and the tint are static**, the position is dynamic, as on a sprite
@@ -3956,7 +3964,10 @@ console.log(`${handles.length} oaks planted`);
   `GLTFLoader` builds one for a node with `EXT_mesh_gpu_instancing`; a `Group` of `InstancedMesh`es of one
   count, which is what a node of several materials becomes — each mesh a part of the model, the copies
   read off the first; or an `Object3D` whose children are `Mesh`es of one geometry and one material,
-  linked duplicates without the extension — each child a copy. Any other object is refused.
+  linked duplicates without the extension — each child a copy. Any other object is refused, and so is an
+  `InstancedMesh` with children of its own, where the `GLTFLoader` hangs the child nodes of an instanced
+  node: no copy holds them, and they would leave the scene with the object. `scene.attach(child)` before
+  `plantFrom()` leaves such a child where it stands.
 - **A normal map on GPU instances** comes in upside down where the mesh carries no tangents: the
   `GLTFLoader` of three r188 flips `normalScale.y` for the mesh and once more for the `InstancedMesh` it
   makes of it. Write `material.normalScale.y *= -1` once per material after the load, before
@@ -4214,16 +4225,17 @@ What is refused, and when:
   then. Once disposed, `plant()` plants nothing and answers an empty list, `createInstance()` throws.
 - `plantFrom()`, which rejects and never throws: `options` that are no object, a `species` that is no
   string, a `straighten` that is no boolean, a `bake` or `materials` beside `species`, `materials` that are
-  no material or list of materials — a list entry named as `materials[1]` — and an object that is none of the three
-  forms, with a `TypeError`; a mesh of a group that is moved, turned or scaled within it, with an
-  `Error`; a copy whose matrix is not finite and a list of `materials` of another length than the parts
-  of the object, with a `RangeError`; a species not added, listing
-  those that are, and parts that differ from the species' — named by what differs, as in `2 parts
-  against 1`, `part 0 holds 24 vertices against 8` or `part 0 holds no position`, parts counted from 0
-  —, with an `Error`; without `species` an object without a name and a name that is a species already,
-  with an `Error`, both before the bake; what `bakeImpostor()` and `addSpecies()` refuse, in their words;
-  and what `plant()` refuses. Nothing is planted then, the object stays in its parent, and a baked sheet
-  is disposed; a species added stays where only `plant()` refused the places.
+  no material or list of materials — a list entry named as `materials[1]` —, an object that is none of the three
+  forms and an `InstancedMesh` with children of its own, naming the first of them, with a `TypeError`; a
+  mesh of a group that is moved, turned or scaled within it, with an `Error`; a copy whose matrix is
+  not finite and a list of `materials` of another length than the parts of the object, with a
+  `RangeError`; a species not added, listing those that are, and parts that differ from the species' —
+  named by what differs, as in `2 parts against 1`, `part 0 holds 24 vertices against 8` or `part 0
+  holds no position`, parts counted from 0 —, with an `Error`; without `species` an object without a
+  name and a name that is a species already, with an `Error`, both before the bake; what
+  `bakeImpostor()` and `addSpecies()` refuse, in their words; and what `plant()` refuses. Nothing is
+  planted then, the object stays in its parent, and a baked sheet is disposed; a species added stays
+  where only `plant()` refused the places.
 - `pick()`: a `ray` that is no three.js `Ray`, with a `TypeError`; a ray with a coordinate that is not a
   finite number, and a direction of length 0, with a `RangeError`. Once disposed it answers `undefined`.
 - `species()`: a name not added, listing those that are.
@@ -5153,9 +5165,9 @@ declare const wellMaterial: MeshStandardNodeMaterial;
 
 const well = new Mesh(wellGeometry, wellMaterial);
 scene.add(well);
-shade.addMesh(well); // its shadow lies in every map from the next update() on
+shade.addMesh(well); // it casts from the next update() on, which draws the maps that show its shadow
 
-well.position.x = 12; // the map reads the world matrix in every update() and draws every map again
+well.position.x = 12; // the map reads the world matrix in every update() and draws the maps that show the shadow
 shade.removeMesh(well);
 ```
 
@@ -5164,17 +5176,22 @@ shade.removeMesh(well);
 - **A figure with bones** casts by its poses: work each out once, before the start, as a geometry of its own
   through `SkinnedMesh#getVertexAttribute('position', i, target)`, which answers a vertex as the bones hold it,
   draw a plain `Mesh` instead and give it the geometry of the pose of the moment. The map follows. Every pose
-  drawn redraws every map, as a moved mesh does. The lookbook demo `long-shadows` walks that way
+  draws the maps that show the figure, as a moved mesh does. The lookbook demo `long-shadows` walks that way
   (`poses.ts`), sixteen drawings to a turn of the walk.
 - **Only where it reaches.** A map leaves out a mesh whose shadow lies beyond it, by the `boundingSphere` of its
   geometry: a hundred pylons over a wide land cost the near map only those around the camera. Call
-  `computeBoundingSphere()` after you wrote into the positions, as for any mesh of three.js, or set
-  `frustumCulled = false` to have it drawn into every map.
+  `computeBoundingSphere()` after you wrote into the positions, as for any mesh of three.js: the next `update()`
+  takes a sphere that changed as it takes a moved mesh. Or set `frustumCulled = false` to have it drawn into
+  every map.
+- **What a figure beside the camera costs.** Each frame in which it moves draws the near map, with all that
+  stands around the camera in it. The middle map is drawn with each step the near map takes after the camera,
+  the far map with each step of the middle one. A mesh farther off draws the map that shows it there, near
+  the rim of one the next one out as well.
 - **Its silhouette, whatever its look.** The shadow is the geometry laid flat, drawn in white: the
   material, its transparent parts and the mesh's `visible` play no part. A mesh casts while it is added.
 - **Still yours.** The map draws a proxy of its own over your geometry; the mesh, its geometry and its
   material stay yours, and `dispose()` of the map leaves them as they are. A geometry you give the mesh
-  later is followed in the next `update()`, which draws every map as for a moved mesh. Adding a mesh
+  later is followed in the next `update()`, which draws the maps a moved mesh draws. Adding a mesh
   twice adds it once; removing one not added does nothing.
 
 ### Shadows on hills and roofs
@@ -5398,10 +5415,12 @@ grassSprites.setUniform('groundShadeDarkness', 0.6);
   that bends in a `Wind` draws the near map whenever that wind has moved on or changed its strength.
 - **The sun turns in `update()`.** What `setSun()` was given reaches the maps and their readers together, in the
   next `update()`.
-- **When it draws.** `setSun()`, a mesh added, removed or moved, a field added, removed, moved or
-  disposed: every map at once. A plant, a free, a move or a change of `visible` in a field: every map that
-  sees the object's shadow, at once — the old place and the new one for a move. A written attribute, a
-  dissolve, a running glitch: the near map at once, the middle and far maps at most four times a
+- **When it draws.** `setSun()`, a field added, removed, moved or disposed: every map at once. A mesh added,
+  removed, moved or given another geometry: the maps that show its shadow, where it lay and where it lies.
+  Where the next map in hides a map, up to 0.7 of the half of that one, nobody reads it: it is drawn only once
+  that map has moved on. A mesh with `frustumCulled` off draws every map. A plant, a free, a move or a change of
+  `visible` in a field: every map that sees the object's shadow, at once — the old place and the new one for
+  a move. A written attribute, a dissolve, a running glitch: the near map at once, the middle and far maps at most four times a
   second, and the last step within 250 ms though nothing is written after it. A sun at or below the
   horizon casts nothing — every map is drawn once, empty, and nothing a field or a mesh does draws until
   the sun is up again. A still frame draws nothing and leaves the renderer untouched; a frame that draws

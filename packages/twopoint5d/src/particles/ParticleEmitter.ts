@@ -244,10 +244,14 @@ export class ParticleEmitter extends Group {
     return this.#count;
   }
 
-  /** Whether anything is alive, a held `rate` or `puffs` emitter emits, or a burst is still to come. */
+  /**
+   * Whether {@link step} has anything to do: something is alive, a held `rate` or `puffs` emitter emits, a burst is
+   * still to come, the interval after the last puff of an emitter let go still runs, or particles taken by
+   * {@link clearParticles} still stand in the mesh. A host may leave `step()` out while it is `false`.
+   */
   get busy(): boolean {
     if (this.#disposed) return false;
-    if (this.#count > 0 || this.#burstLeft > 0) return true;
+    if (this.#count > 0 || this.#cleared || this.#burstLeft > 0 || this.#nextPuff > 0) return true;
     return this.#hold === HOLD_ON && this.#def.mode !== 'burst';
   }
 
@@ -290,7 +294,8 @@ export class ParticleEmitter extends Group {
    * `burst` fires on a change from `false` to `true`. The first report makes the condition known
    * without a change, so it fires no burst — the state was restored, the burst happened before. A
    * burst that fires while the particles of the last one still live needs the room of both: see the
-   * option `capacity`.
+   * option `capacity`. The interval between two puffs runs on in `step()` while the emitter is let go:
+   * held again within it, it puffs at its end, and after it at once.
    */
   hold(on: boolean): void {
     if (typeof on !== 'boolean') {
@@ -301,7 +306,6 @@ export class ParticleEmitter extends Group {
     this.#hold = on ? HOLD_ON : HOLD_OFF;
     if (!on || before === HOLD_ON) return;
     this.#rateCarry = 0;
-    this.#nextPuff = 0;
     if (before === HOLD_OFF && this.#def.mode === 'burst') this.fire();
   }
 
@@ -319,7 +323,8 @@ export class ParticleEmitter extends Group {
 
   /**
    * Takes every particle and drops a pending burst; the hold and the time of the next puff stay. The
-   * next step draws once more. (`clear()` is three's, and takes the children of the emitter — its mesh.)
+   * next step takes them off the mesh and draws once more; `busy` is `true` until then. (`clear()` is three's, and
+   * takes the children of the emitter — its mesh.)
    */
   clearParticles(): void {
     if (this.#disposed) return;
@@ -527,7 +532,11 @@ export class ParticleEmitter extends Group {
       }
       this.#rateCarry = total - births;
     } else if (def.mode === 'puffs') {
-      if (this.#hold !== HOLD_ON) return;
+      if (this.#hold !== HOLD_ON) {
+        // two puffs are never closer than everyMin, whatever the hold does between them: capacityOf() counts on it
+        this.#nextPuff = Math.max(0, this.#nextPuff - dt);
+        return;
+      }
       this.#nextPuff -= dt;
       while (this.#nextPuff <= 0) {
         const age = -this.#nextPuff;

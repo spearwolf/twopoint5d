@@ -22,8 +22,9 @@ import {
 import {beforeEach, describe, expect, test, vi} from 'vitest';
 
 import {evaluateNode, stubShaderContext} from '../../testing/spriteGraph.js';
+import {cameraEyeLocal} from '../cameraNodes.js';
 import type {ImpostorFrameNodes} from './impostorNodes.js';
-import {cameraEyeLocal, flat, impostorFrame} from './impostorNodes.js';
+import {flat, impostorFrame} from './impostorNodes.js';
 import {triangleIndex, viewTriangle} from './octahedron.js';
 
 // what three fills in while it renders, as uniforms a spec writes

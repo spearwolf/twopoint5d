@@ -138,6 +138,7 @@ noise that carries foam and silt about.
 
 Whoever wades sends rings out. There may be several, told anew in every frame: `stir(x, z, strength)`. The shader sums up `stirrers` of them, 8 by default. Beyond that, those
 nearest to the eye are kept, which the guide says. A splash is a stir whose strength the page lets fade.
+Without an `update()` the last 1024 places are kept, or four times `stirrers` where that is more: the oldest go, where nobody wades any more.
 
 ## 3. API
 

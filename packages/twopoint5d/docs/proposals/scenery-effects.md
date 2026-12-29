@@ -24,12 +24,12 @@ Where the build of phase A left the first draft, each stated now in the section 
 8. **The mirror** of a species is one `FeatureSprites` of the field's own kind, sprites hidden, drawing two copies of `ImpostorShadowPass` in white — `groundShadowNear` and `groundShadowRest` (without `wave`) — told apart by layers (§2.1).
 9. **Keeping in step**: `add()` mirrors what `forEach()` reads; `OnFieldChange` copies planted, moved and hidden objects, frees the freed, compares the species written; the field's `dispose` event removes it (§2.1).
 10. **The maps that see an object**: its shadow lies within a `reach` of its foot, and a map sees it when its square plus `reach` holds the foot, the reach including the foot's height times the sun's slope; a move asks for the old place and the new one (§2.1).
-11. **At once or throttled**: plants, frees, moves, hides, `setSun()`, mesh changes and the uniforms the rest pass draws — every map that sees it, at once; a written attribute — the near map at once, the middle and far maps at most every 250 ms, the last step included (§2.1).
+11. **At once or throttled**: plants, frees, moves, hides, `setSun()` and the uniforms the rest pass draws — every map that sees it, at once; a written attribute — the near map at once, the middle and far maps at most every 250 ms, the last step included (§2.1). A mesh that changes marks the maps point 16 names.
 12. **Motion**: `time` alone draws nothing; the near map draws while a `waveAmplitude` other than 0 or an object that runs sways, and the other maps go pending when an object runs, field-wide (§2.1).
 13. **The hook for `Glitch`**: `RUNS_WITH_TIME`, a table from attribute name to the test of a value that changes its shadow by itself, empty in phase A (§5.2).
 14. **Uniforms followed**: the uniforms of the field's features, read per species from what `setUniform()` wrote; one only the near pass draws draws the near map, `time` nothing, any other every map; `bindUniform()` is not followed (§2.1).
 15. **The sun** is `normalize(-0.4, 1, -0.3)` by default; `setSun()` normalizes and refuses what is no `Vector3`, not finite or of length 0; a sun at or below the horizon casts nothing (§2.3, §6).
-16. **`addMesh()`** takes a plain `Mesh`, drawn as a flattened proxy over the caller's geometry with one white double-sided material, its matrix read in every `update()`; it casts while added, whatever its `visible` (§2.3). Each map draws only the meshes whose shadow can reach it, by the `boundingSphere` of the geometry, widened by √3 for the flattening; a mesh whose `frustumCulled` is off is drawn into every map.
+16. **`addMesh()`** takes a plain `Mesh`, drawn as a flattened proxy over the caller's geometry with one white double-sided material, its matrix read in every `update()`; it casts while added, whatever its `visible` (§2.3). Each map draws only the meshes whose shadow can reach it, by the `boundingSphere` of the geometry, widened by √3 for the flattening; a mesh whose `frustumCulled` is off is drawn into every map. A mesh added, removed or moved draws the maps that see its shadow by that sphere, at the old place and at the new one; the near square lies within the middle one and that within the far one, so a map whose place the next map in answers alone — within 0.7 of its half — is only noted as stale and drawn once that map moves, resizes or goes in or out of use. A mesh whose `frustumCulled` is off draws every map.
 17. **Idempotent, and after `dispose()`**: adding what is added and removing what is not do nothing; a disposed map's `update()` does nothing, and `add()`, `addMesh()`, `shadeAt()` and `groundShade()` throw (§2.3, §6). `isDisposed` is public, and what is refused before is refused after.
 18. **`groundShade(map)`** is one feature per map, `requires: ['instancePosition']`, with the uniform `groundShadeDarkness` (0.4), a colour stage after the light that darkens by `shadeAt()` at the instance's foot, on a sprite kind and a mesh kind alike (§2.2, §11).
 19. **`update(camera, renderer)`** takes a `GroundShadowRenderer`, draws far, middle, near and hands the renderer back with its target and clear colour and alpha; it follows the fields' `update()` (§2.3).
@@ -37,7 +37,7 @@ Where the build of phase A left the first draft, each stated now in the section 
 21. **What casts none**: the tilted copies of `plantFrom()`; a fading object casts a whole shadow, since blending by the larger value ignores the alpha (§2.1).
 22. A map's redraw distance is measured from the camera to the centre placed last, not from the camera's snapped place (§2.1).
 23. A camera at a position that is not finite moves no map and draws nothing for it — no refusal, a camera is a per-frame measure (§2.3).
-24. A mesh given another geometry after `addMesh()` casts the new one, every map redrawn (§2.3).
+24. A mesh given another geometry after `addMesh()` casts the new one, the maps drawn as for a moved mesh (point 16, §2.3); so does one whose geometry was written in place and given a new `boundingSphere`.
 25. While the sun is at or below the horizon, adding, removing or moving a mesh draws nothing (§2.1).
 26. An `InstancedMesh`, a `BatchedMesh` or a `SkinnedMesh` is refused by its flags, since three.js gives an `InstancedMesh` the `type` `Mesh` (§6).
 27. A species sways when its `waveAmplitude` uniform is not 0 — read by that name (§2.1).
@@ -310,10 +310,12 @@ and before its phases D to G, whose demos use them.
 
 - Specs: the maps follow the camera on their texel grid; a still frame draws nothing; a swaying one
   draws the near map alone; an object planted, freed, moved or hidden redraws the maps that see it; a
-  running dissolve redraws the middle and far maps at most four times a second; `windAt()` at its ends and in between,
+  mesh moved beside the camera redraws the near map alone, and a map it left stale is drawn once the next one in
+  moves; a running dissolve redraws the middle and far maps at most four times a second; `windAt()` at its ends and in between,
   clamped beyond; `Glitch` adds its attribute and stages to a sprite kind and to a mesh kind; every
   refusal of §6.
-- Browser tests under WebGPU and WebGL 2: the shadows of §8 A, the patches of §8 B, the three states of
+- Browser tests under WebGPU and WebGL 2: the shadows of §8 A, the ground after a mesh and then the camera have
+  moved against that of a map built there, the patches of §8 B, the three states of
   §8 D.
 
 ## 10. Not built, and why

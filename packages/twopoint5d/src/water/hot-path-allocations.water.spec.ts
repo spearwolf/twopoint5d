@@ -31,4 +31,20 @@ describe('Water on the hot path', () => {
     expect(bytesPerCall, `${bytesPerCall.toFixed(2)} bytes per call`).toBeLessThan(BYTES_PER_CALL_LIMIT);
     water.dispose();
   });
+
+  test.each([
+    ['once disposed', true],
+    ['without an update()', false],
+  ])('stir() allocates nothing %s', async (_label, disposed) => {
+    const water = new Water({level: 0, stirrers: 2});
+    if (disposed) water.dispose();
+
+    const bytesPerRound = await measureSettledBytes(() => {
+      for (let i = 0; i < CALLS; i++) water.stir(i, 2, 1);
+    });
+    const bytesPerCall = bytesPerRound / CALLS;
+
+    expect(bytesPerCall, `${bytesPerCall.toFixed(2)} bytes per call`).toBeLessThan(BYTES_PER_CALL_LIMIT);
+    water.dispose();
+  });
 });

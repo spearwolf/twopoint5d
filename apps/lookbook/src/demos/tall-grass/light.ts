@@ -126,7 +126,8 @@ export class Light {
 
   /**
    * The shadow of the scavenger on a place of the ground or a blade, 0 to 1: a line of soft edges from their feet away from the
-   * sun. Whatever moves in a `GroundShadowMap` has every map drawn anew, and a whole suburb with it; one figure costs this.
+   * sun. A figure that walks has the near map of a `GroundShadowMap` drawn in every frame, with all that stands around it;
+   * one figure costs this.
    */
   walkerShade = (at: N): N => {
     const {x, y, z} = SUN;

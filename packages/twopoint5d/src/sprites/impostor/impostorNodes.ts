@@ -20,7 +20,6 @@ import {
   vec4,
 } from 'three/tsl';
 import type {Node} from 'three/webgpu';
-import {cameraBackLocal, cameraPositionLocal} from '../cameraNodes.js';
 import {matrixColumn} from '../matrixColumn.js';
 import type {SpriteFrameContext, SpriteFrameNodes} from '../SpriteFeature.js';
 import {viewRightNode, viewTriangleNode} from './octahedron.js';
@@ -116,16 +115,6 @@ export const impostorIn = (frame: SpriteFrameNodes, subject: string): ImpostorFr
 /** `v` turned about +Y, the turn given as cosine and sine. @internal */
 export const turnedAboutY = (v: Node<'vec3'>, turn: Node<'vec2'>): Node<'vec3'> =>
   vec3(add(mul(turn.x, v.x), mul(turn.y, v.z)), v.y, sub(mul(turn.x, v.z), mul(turn.y, v.x)));
-
-/**
- * The camera as an eye in the local space of the mesh: its position and a 1, or for an orthographic
- * camera the direction towards it and a 0.
- *
- * @internal
- */
-export const cameraEyeLocal = (): Node<'vec4'> =>
-  // the last element of a projection matrix is 1 for an orthographic camera and 0 for a perspective one
-  select(matrixColumn(cameraProjectionMatrix, 3).w.lessThan(0.5), vec4(cameraPositionLocal(), 1), vec4(cameraBackLocal(), 0));
 
 // the height, in pixels, of an upright edge of `size` at `center`, both in the local space of the mesh.
 // A centre at or behind the camera counts as close to it, which gives a height without bounds

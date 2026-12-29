@@ -107,11 +107,12 @@ gilt das Proposal. **M** heißt: macht der Maintainer selbst oder gibt es ausdr�
 
 ## Funde
 
-- [ ] Ein Mesh, das sich in einer `GroundShadowMap` bewegt, lässt alle drei Karten mit allem darin neu zeichnen, auch die,
+- [x] Ein Mesh, das sich in einer `GroundShadowMap` bewegt, lässt alle drei Karten mit allem darin neu zeichnen, auch die,
       die sein Schatten nicht erreicht (`#decide()` in `packages/twopoint5d/src/ground-shadows/GroundShadowMap.ts`): Eine
       gehende Figur kostete in `tall-grass` über tausend Draw Calls je Bild. Das Demo rechnet ihren Schatten jetzt im
       Shader; besser zeichnete die Karte nur, was der alte oder neue Schatten berührt.
-      Issue: [#80](https://github.com/spearwolf/twopoint5d/issues/80).
+      Issue: [#80](https://github.com/spearwolf/twopoint5d/issues/80). Behoben am 2026-12-29, gehalten von Specs und
+      einem Browser-Test.
 - [x] `tall-grass`: Wer übernahm, während die Figur geduckt war, blieb geduckt, und Umschalt ließ sie nicht rennen,
       sondern schleichen. Behoben am 2026-12-29: Umschalt richtet sie auf, gehalten von `Controls.spec.ts`.
 - [x] Unter `RectangularVisibilityArea` wandert der Node des `Map2DTileRenderer` mit der Kartenmitte; was eine eigene

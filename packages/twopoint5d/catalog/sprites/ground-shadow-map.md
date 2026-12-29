@@ -52,6 +52,8 @@ shadows start at the foot of every tree, pylon and wreck and follow the slope th
 
 - The shadows of a forest on its ground, on the grass at its foot and on the folk walking under it.
 - A dish, a hut or a well of your own casting beside the trees, flattened into the same maps.
+- A figure of plain meshes that walks beside the camera: its shadow draws the near map in every frame, the wide
+  ones only as the camera goes on.
 - Hills, dunes, a sloping street: the long shadows of pylons, wrecks, houses and trees under a low sun, each from
   its foot.
 - The vents, billboards and walls on a roof, a deck or a bridge high above y = 0, casting onto its floor: a map of its
