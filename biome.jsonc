@@ -22,8 +22,9 @@
       // their builds; see apps/lookbook/made-by-agents/README.md
       "!apps/lookbook/made-by-agents/*",
       "!apps/lookbook/public/made-by-agents",
-      // report artifact, rewritten wholesale by its generator
+      // report artifacts, rewritten wholesale by their generator
       "!audit.html",
+      "!audit.json",
       // image assets, exported by the tools that drew them
       "!**/*.svg",
       // Aseprite sheet data in the formatting Aseprite writes, see its README
