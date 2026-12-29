@@ -428,6 +428,23 @@ describe('ground shadows — the shadows of the trees on the ground and the gras
     expect(countDark(await picture([ground], 2, 0)), 'the dark pixels after removeMesh()').to.equal(0);
   });
 
+  it('a moving mesh leaves no shadow in the maps it has left', async () => {
+    const map = makeMap();
+    const ground = makeGround(map);
+    const mesh = new Mesh(keep(new BoxGeometry(2, 2, 2)), keep(new MeshBasicMaterial()));
+    map.addMesh(mesh);
+
+    // The ground reads the near, middle and far map alone at these three places, in turn.
+    for (const x of [2, 20, 100]) {
+      mesh.position.set(x, 1, 0);
+      map.update(viewer, renderer);
+      expect(countDark(await picture([ground], x, 0)), `the shadow at ${x}`).to.be.above(0);
+      mesh.position.x = 300;
+      map.update(viewer, renderer);
+      expect(countDark(await picture([ground], x, 0)), `the ground left at ${x}`).to.equal(0);
+    }
+  });
+
   describe('on hills', () => {
     const SUN = new Vector3(0.5, 1, 0.3);
     // 10° above the horizon: a pole casts nearly six times its height

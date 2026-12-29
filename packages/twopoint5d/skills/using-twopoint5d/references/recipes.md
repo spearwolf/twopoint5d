@@ -163,6 +163,7 @@ a function or a node. The whole page below has all of them together; start from 
    - Guide: [water](https://twopoint5d.dev/docs/open-world/#water-water), [its options](https://twopoint5d.dev/docs/open-world/#the-options-of-the-water).
 
 5. [Shadows that follow the slope](https://twopoint5d.dev/atlas/sprites/ground-shadow-map/) — of all that stands on the ground. `new GroundShadowMap({nearHalf, middleHalf, farHalf, endless: true, heightAt})`, `setSun()` towards the sun, `add()` for the fields and `addMesh()` for a pylon, a wreck, a wall.
+   - Move a mesh or swap its geometry before `update()`. Keep its bounding sphere current so only the maps its old or new shadow reaches have to redraw. With `frustumCulled` off it redraws every map.
    - The ground reads `shadeAtPoint(positionWorld)`, never `shadeAt(positionWorld.xz)`, which finds the shadow beside the foot on a hill; sprites and figures take the feature `groundShade(shadows)`; water and grass read it through `sunAt: (position) => shadows.shadeAtPoint(position).oneMinus()`.
    - The lower the sun, the larger `farHalf`. A roof is a `heightAt` that answers one number; a world at y = 0 leaves it out and reads `shadeAt()`.
    - Guide: [shadows](https://twopoint5d.dev/docs/open-world/#shadows-that-follow-the-slope).

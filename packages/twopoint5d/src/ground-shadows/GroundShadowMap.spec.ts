@@ -40,7 +40,12 @@ const drawn = (options: Partial<GroundShadowMapOptions> = {}) => {
   const renderer = recordingRenderer();
   map.update(camera, renderer);
   renderer.reset();
-  return {map, camera, renderer};
+  const redrawn = () => {
+    renderer.reset();
+    map.update(camera, renderer);
+    return renderer.halvesDrawn();
+  };
+  return {map, camera, renderer, redrawn};
 };
 
 const box = () => new Mesh(new BoxGeometry(), new MeshBasicMaterial());
@@ -346,14 +351,9 @@ describe('GroundShadowMap', () => {
     expect(renderer.halvesDrawn()).toEqual([512, 64, 16]);
   });
 
-  it('addMesh casts, a moved mesh and removeMesh redraw every map', () => {
-    const {map, camera, renderer} = drawn();
+  it('adding, moving and removing a mesh near the camera redraw every map at once', () => {
+    const {map, renderer, redrawn} = drawn();
     const caster = box();
-    const redrawn = () => {
-      renderer.reset();
-      map.update(camera, renderer);
-      return renderer.halvesDrawn();
-    };
 
     map.addMesh(caster);
     expect(redrawn()).toEqual([512, 64, 16]);
@@ -379,6 +379,102 @@ describe('GroundShadowMap', () => {
     map.removeMesh(caster);
     expect(redrawn()).toEqual([512, 64, 16]);
     expect(scene.children).toHaveLength(0);
+    map.removeMesh(caster);
+    expect(redrawn()).toEqual([]);
+  });
+
+  it('a mesh redraws only the maps its old or new shadow reaches', () => {
+    const {map, redrawn} = drawn();
+    const caster = box();
+    caster.position.x = 100;
+    map.addMesh(caster);
+    expect(redrawn()).toEqual([512]);
+
+    caster.position.x = 101;
+    expect(redrawn()).toEqual([512]);
+    caster.position.x = 30;
+    expect(redrawn()).toEqual([512, 64]);
+    caster.position.x = 600;
+    expect(redrawn()).toEqual([512, 64]); // clear both maps it left
+    caster.position.x = 601;
+    expect(redrawn()).toEqual([]);
+
+    caster.position.x = 100;
+    expect(redrawn()).toEqual([512]);
+    map.removeMesh(caster);
+    expect(redrawn()).toEqual([512]);
+    expect(redrawn()).toEqual([]);
+  });
+
+  it('a mesh by the camera beyond the fixed far map redraws the near and middle maps alone', () => {
+    const {map, camera, redrawn} = drawn();
+    camera.position.x = 800;
+    redrawn();
+    const caster = box();
+    caster.position.x = 800;
+    map.addMesh(caster);
+    expect(redrawn()).toEqual([64, 16]);
+    caster.position.x = 100;
+    expect(redrawn()).toEqual([512, 64, 16]);
+  });
+
+  it('a change of geometry alone redraws the maps of both poses', () => {
+    const {map, redrawn} = drawn();
+    const caster = box();
+    caster.position.x = 100;
+    map.addMesh(caster);
+    redrawn();
+
+    caster.geometry = new BoxGeometry().translate(-70, 0, 0);
+    expect(redrawn()).toEqual([512, 64]);
+    caster.geometry = new BoxGeometry();
+    expect(redrawn()).toEqual([512, 64]);
+    expect(redrawn()).toEqual([]);
+  });
+
+  it('a bounding sphere recomputed in place leaves the old shadow to clear', () => {
+    const {map, redrawn} = drawn();
+    const caster = box();
+    map.addMesh(caster);
+    redrawn();
+
+    caster.geometry.translate(100, 0, 0);
+    expect(redrawn()).toEqual([512, 64, 16]);
+    map.removeMesh(caster);
+    expect(redrawn()).toEqual([512]);
+  });
+
+  it('a mesh removed before its first update has no shadow to clear', () => {
+    const {map, redrawn} = drawn();
+    const caster = box();
+    map.addMesh(caster);
+    map.removeMesh(caster);
+    expect(redrawn()).toEqual([]);
+  });
+
+  it('the shadow counts at its flattened centre and with its scaled reach', () => {
+    const {map, redrawn} = drawn();
+    map.setSun(new Vector3(2, 1, 0));
+    redrawn();
+    const caster = box();
+    caster.position.set(120, 50, 0); // the centre falls at x = 20
+    map.addMesh(caster);
+    expect(redrawn()).toEqual([512, 64]);
+    caster.scale.x = 10;
+    expect(redrawn()).toEqual([512, 64, 16]);
+  });
+
+  it('a mesh without culling redraws every map even beyond the far one', () => {
+    const {map, redrawn} = drawn();
+    const caster = box();
+    caster.position.x = 600;
+    caster.frustumCulled = false;
+    map.addMesh(caster);
+    expect(redrawn()).toEqual([512, 64, 16]);
+    caster.position.x++;
+    expect(redrawn()).toEqual([512, 64, 16]);
+    caster.frustumCulled = true;
+    expect(redrawn()).toEqual([512, 64, 16]);
     map.removeMesh(caster);
     expect(redrawn()).toEqual([]);
   });
@@ -431,7 +527,10 @@ describe('GroundShadowMap', () => {
     };
 
     it('drawn where its shadow reaches, near, middle and far', () => {
-      const {map, camera, renderer} = drawn();
+      // Start with all three maps due for their first draw to check each camera's frustum.
+      const map = make();
+      const camera = cameraAt(0, 5, 0);
+      const renderer = recordingRenderer();
       const caster = box();
       caster.position.set(100, 0, 0); // beyond the middle map of 64, within the far one of 512
       map.addMesh(caster);
