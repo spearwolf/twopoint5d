@@ -23,7 +23,6 @@
       "!apps/lookbook/made-by-agents/*",
       "!apps/lookbook/public/made-by-agents",
       // report artifacts, rewritten wholesale by their generator
-      "!audit.html",
       "!audit.json",
       // image assets, exported by the tools that drew them
       "!**/*.svg",

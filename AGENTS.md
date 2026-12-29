@@ -22,7 +22,7 @@ Nx tags select projects in the root scripts: `twopoint5d` (library + browser har
 check of `scripts/`). A project without tags silently drops out of every
 `--projects=tag:…` run.
 
-The repo root also carries large generated files — `audit.html`, `audit.json`, `audit.md`, `remediation-plan.md`.
+The repo root also carries large generated files — `audit.json`, `audit.md`, `remediation-plan.md`.
 Do not read them unless the task is about them.
 
 ## Commands
