@@ -193,8 +193,8 @@ A 3D model in glTF or GLB format.
   `FeatureMeshes`: the same node and foot, how many copies at most (`capacity` is fixed), and whether
   the model is skinned or has morph targets — both are refused, every copy would stand in the base pose.
   For a forest: whether it is laid out in the file or to be scattered, how large a tree is in units of the
-  scene, and whether copies lean — a field draws upright ones, and `straighten` says what becomes of the
-  others.
+  scene, whether the trees have bones — `plantFrom()` refuses a `SkinnedMesh` —, and whether copies lean —
+  a field draws upright ones, and `straighten` says what becomes of the others.
 
 ## Bitmap font
 

@@ -1367,8 +1367,9 @@ refuses the size when its `resize()` throws:
 
 A listener may call `resize()` of the renderer while its stages take a size: the later call counts,
 every stage ends at its size, and so does a stage that is joining through `add()` at that moment —
-unless a stage refuses the later size: the renderer then goes on with the one before, and a stage
-that took the later one keeps it until the next `resize()`, as above.
+unless a stage refuses the later size: the renderer then goes on with the one before. The stages up
+to the one whose listener made the later call keep the later size, where they took it, until the next
+`resize()`, as above; those behind end at the size of the older call.
 
 What the stage itself keeps depends on where the throw comes from. A `Stage2D` whose projection
 throws keeps its previous container, view and camera. A `Stage2D` whose projection took the size

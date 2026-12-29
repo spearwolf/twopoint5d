@@ -12,6 +12,7 @@ import {
   PlaneGeometry,
   Quaternion,
   RenderTarget,
+  SkinnedMesh,
   Vector3,
 } from 'three/webgpu';
 import {afterEach, beforeEach, describe, expect, expectTypeOf, test, vi} from 'vitest';
@@ -352,6 +353,14 @@ describe('ImpostorField#plantFrom() refusals', () => {
       TypeError,
       /^ImpostorField#plantFrom\(\): the options must be an object/,
     );
+  });
+
+  test('a group of SkinnedMeshes', async () => {
+    const geometry = treeGeometry();
+    const material = new MeshBasicNodeMaterial();
+    const statues = new Group().add(new SkinnedMesh(geometry, material), new SkinnedMesh(geometry, material));
+    statues.name = 'statues';
+    await refused({species: 'oak'}, statues, TypeError, /child 0 of "statues" is a SkinnedMesh/);
   });
 
   test('a species that is no string', async () => {

@@ -480,7 +480,10 @@ export class StageRenderer implements IStage, IRenderable, IPassProvider {
    * A listener of a stage's resize may give this renderer another size: that call reaches every
    * stage, and this one ends there and hands its own size to none of the stages behind. When a stage
    * has refused the older size by then, its error comes out all the same, and the renderer keeps the
-   * later size.
+   * later size. A later size that a stage refuses does not stay: that call throws and gives this
+   * renderer the size of this one back, and this one goes on with the stages behind. The stages up
+   * to the one whose listener made the later call keep the later size, where they took it, until the
+   * next call; those behind end at the size of this one.
    *
    * `errors` of the `AggregateError` stands in the order in which the stages were added, the
    * error of a render target first.

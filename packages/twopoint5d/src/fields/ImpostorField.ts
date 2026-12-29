@@ -822,12 +822,13 @@ export class ImpostorField<
    *   a `straighten` that is no boolean, a `bake` or `materials` beside `species`, `materials` that are no
    *   material or list of them, and an object that is none of the three forms — an `InstancedMesh`, a group
    *   of them of one count, `Mesh`es sharing one geometry and material —, or that holds an `InstancedMesh`
-   *   with children of its own; a `RangeError` for a copy whose matrix is not finite and a list of
-   *   `materials` of another length than the parts; an `Error` for a mesh of a group that is moved, turned or
-   *   scaled within it, for a species not added, for parts that differ from the species' — their count, the
-   *   vertices or the indices of a part —, for an object without a name or one whose name is a species already;
-   *   what `bakeImpostor()` and `addSpecies()` refuse; and what `plant()` refuses. Nothing is planted then, the
-   *   object stays in its parent; a species added stays where only `plant()` refused
+   *   with children of its own, a `SkinnedMesh` or a `BatchedMesh`; a `RangeError` for a copy whose matrix is
+   *   not finite and a list of `materials` of another length than the parts; an `Error` for a mesh of a group
+   *   that is moved, turned or scaled within it, for a species not added, for parts that differ from the
+   *   species' — their count, the vertices or the indices of a part —, for an object without a name or one
+   *   whose name is a species already; what `bakeImpostor()` and `addSpecies()` refuse; and what `plant()`
+   *   refuses. Nothing is planted then, the object stays in its parent; a species added stays where only
+   *   `plant()` refused
    */
   async plantFrom(
     renderer: WebGPURenderer,

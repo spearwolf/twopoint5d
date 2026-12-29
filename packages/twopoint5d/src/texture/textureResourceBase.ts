@@ -105,8 +105,10 @@ export type TextureResourceErrorEvent =
  *       reject on it;
  *     - a tile set that `TileSet` refuses, whether the image arrives or the `tileSetOptions`
  *       change. The write that changed them does not throw;
- *     - an `atlasJson` that its atlas adapter cannot read — a `meta` that is no object among it —,
- *       as soon as the image it names is there. The write that set it does not throw either.
+ *     - an `atlasJson` that its atlas adapter cannot read, as soon as the image it names is there;
+ *     - an `atlasJson` whose `meta` is no object, beside an `overrideImageUrl` as well, or whose
+ *       `meta.image` is set but is no string while no `overrideImageUrl` takes its place, once it is
+ *       written: it names no image to wait for. The write of neither throws.
  *   - `{source: 'frameBasedAnimations', id, animation, error}` — an animation entry that is skipped.
  *     Every other entry of the same map is registered all the same. An entry is skipped
  *     - whose data is no object or does not fit this kind of resource;

@@ -3967,7 +3967,9 @@ console.log(`${handles.length} oaks planted`);
   linked duplicates without the extension — each child a copy. Any other object is refused, and so is an
   `InstancedMesh` with children of its own, where the `GLTFLoader` hangs the child nodes of an instanced
   node: no copy holds them, and they would leave the scene with the object. `scene.attach(child)` before
-  `plantFrom()` leaves such a child where it stands.
+  `plantFrom()` leaves such a child where it stands. A `SkinnedMesh` and a `BatchedMesh` among the children
+  are refused too: every copy of the one would stand in its bind pose, and the other holds several
+  geometries; bake the pose into a geometry before you plant.
 - **A normal map on GPU instances** comes in upside down where the mesh carries no tangents: the
   `GLTFLoader` of three r188 flips `normalScale.y` for the mesh and once more for the `InstancedMesh` it
   makes of it. Write `material.normalScale.y *= -1` once per material after the load, before
@@ -4226,7 +4228,8 @@ What is refused, and when:
 - `plantFrom()`, which rejects and never throws: `options` that are no object, a `species` that is no
   string, a `straighten` that is no boolean, a `bake` or `materials` beside `species`, `materials` that are
   no material or list of materials — a list entry named as `materials[1]` —, an object that is none of the three
-  forms and an `InstancedMesh` with children of its own, naming the first of them, with a `TypeError`; a
+  forms, an `InstancedMesh` with children of its own, naming the first of them, and a `SkinnedMesh` or a
+  `BatchedMesh` among the children, naming its place, with a `TypeError`; a
   mesh of a group that is moved, turned or scaled within it, with an `Error`; a copy whose matrix is
   not finite and a list of `materials` of another length than the parts of the object, with a
   `RangeError`; a species not added, listing those that are, and parts that differ from the species' —

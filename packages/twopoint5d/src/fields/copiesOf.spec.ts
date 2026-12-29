@@ -1,4 +1,6 @@
 import {
+  BatchedMesh,
+  Bone,
   BoxGeometry,
   Euler,
   Group,
@@ -8,6 +10,7 @@ import {
   MeshBasicMaterial,
   Object3D,
   Quaternion,
+  SkinnedMesh,
   Vector3,
 } from 'three/webgpu';
 import {describe, expect, test} from 'vitest';
@@ -176,9 +179,33 @@ describe('copiesOf', () => {
       ['children of two geometries', () => new Object3D().add(new Mesh(box, material), new Mesh(new BoxGeometry(), material))],
       ['children of two materials', () => new Object3D().add(new Mesh(box, material), new Mesh(box, new MeshBasicMaterial()))],
       ['a child with children', () => new Object3D().add(new Mesh(box, material).add(new Object3D()))],
+      [
+        'a SkinnedMesh with Mesh children',
+        () => new SkinnedMesh(box, material).add(new Mesh(box, material), new Mesh(box, material)),
+      ],
     ])('%s is refused with a TypeError', (_name, make) => {
       expect(() => copiesOf(make(), WHERE)).toThrow(TypeError);
       expect(() => copiesOf(make(), WHERE)).toThrow(noCopies);
+    });
+
+    const skinned = () => new SkinnedMesh(box, material);
+    const posed = 'a SkinnedMesh, whose copies would all stand in its bind pose — bake its pose into a geometry first';
+
+    test.each([
+      ['two SkinnedMeshes', () => [skinned(), skinned()], `child 0 of "statues" is ${posed}`],
+      ['a SkinnedMesh with its Bone as its child', () => [skinned().add(new Bone())], `child 0 of "statues" is ${posed}`],
+      ['a Bone beside a SkinnedMesh', () => [new Bone(), skinned()], `child 1 of "statues" is ${posed}`],
+      ['an InstancedMesh beside a SkinnedMesh', () => [instanced(2), skinned()], `child 1 of "statues" is ${posed}`],
+      [
+        'a BatchedMesh',
+        () => [new BatchedMesh(2, 100, 100, material)],
+        'child 0 of "statues" is a BatchedMesh, whose geometries cannot be planted as one part — make an InstancedMesh of each of them',
+      ],
+    ])('a mesh whose geometry is not what it draws is refused: %s', (_label, children, message) => {
+      const statues = new Group();
+      statues.name = 'statues';
+      statues.add(...children());
+      expect(() => copiesOf(statues, WHERE)).toThrow(new TypeError(`${WHERE}: ${message}`));
     });
 
     test.each([

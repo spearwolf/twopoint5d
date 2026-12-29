@@ -875,6 +875,25 @@ describe('StageRenderer', () => {
           sr.resize(100, 100);
           expect(sizes()).toEqual([100, 100, 100, 100, 100, 100]);
         });
+
+        it('hands its own size to the stages behind the calling listener, one that took the refused later size included', () => {
+          const c = new Stage2D(new OrthographicProjection('xy|bottom-left'));
+          const d = fakeStage('d');
+          d.resize.mockImplementation((width: number) => {
+            if (width === 32) throw new Error('stage refused the size');
+          });
+          sr.add(c).add(d);
+          const seen: number[] = [];
+          on(c, OnStageResize, () => seen.push(c.width));
+          once(b, OnStageResize, () => {
+            thrownBy(() => sr.resize(32, 32));
+          });
+          sr.resize(100, 100);
+          expect(seen).toEqual([32, 100]);
+          expect(sr.stages.map((item) => item.width)).toEqual([32, 32, 100, 100]);
+          sr.resize(100, 100);
+          expect([sr.width, a.width, b.width, c.width, ...sr.stages.map((item) => item.width)]).toEqual(Array(8).fill(100));
+        });
       });
 
       it('remove() leaves a child in that a listener of OnStageRemoved adds again', () => {

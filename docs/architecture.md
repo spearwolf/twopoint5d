@@ -121,11 +121,12 @@ theirs — frames, timeouts, the graphics card — can.
 The suites leave room for whoever works on the machine. The Vitest configs start eight workers at
 most: the longest specs set the time, and on 24 cores, 24 workers took as long as eight, for a third
 more CPU time and twice the memory. The browser tests run all four launchers with two pages each
-from twelve cores on, and two launchers with one page below that, on the CI runner too. All three
-configs lower the priority of their process, which the workers inherit. That holds for the CPU
-alone: Firefox and WebKit draw on the graphics card where there is one, Chromium under WebGPU on
-SwiftShader, that is on the CPU. `twopoint5d-testing:quick` (`pnpm test:browser:quick`) runs
-Chromium under WebGPU alone and serves the time of development; it is no part of the gate.
+from twelve cores on, Firefox in two processes of one page each, and two launchers with one page
+below that, on the CI runner too. All three configs lower the priority of their process, which the
+workers inherit. That holds for the CPU alone: Firefox and WebKit draw on the graphics card where
+there is one, Chromium under WebGPU on SwiftShader, that is on the CPU. `twopoint5d-testing:quick`
+(`pnpm test:browser:quick`) runs Chromium under WebGPU alone and serves the time of development; it
+is no part of the gate.
 
 The chain is the script `ci:gate`; `pnpm run ci` runs it through
 `scripts/ci/runExclusive.mjs`, which holds the lock `.nx/ci-gate.lock` while the gate
@@ -328,7 +329,10 @@ that skip on purpose; a skip that the list does not name, or a listed test that 
 longer exists, fails the run, and a new `this.skip()` needs its entry there. The Native
 tests of `test/display-fullscreen.test.js` have to run in every launcher: their
 `beforeEach` asserts `document.fullscreenEnabled`, so a launcher without the Fullscreen
-API fails there instead of passing the native path by unseen.
+API fails there instead of passing the native path by unseen. Firefox grants fullscreen only in
+the active window of its process, and another page of the same process takes that away with a click
+or by opening, so `onePagePerBrowser()` in the config gives each of the two pages a browser of its
+own.
 
 The runner puts a logger into every page that writes each unhandled rejection into the
 "Browser logs" as "An error was thrown in a Promise outside a test", with its stack,

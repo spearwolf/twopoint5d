@@ -1,5 +1,5 @@
 import {Matrix4, Quaternion, Vector3} from 'three/webgpu';
-import type {BufferGeometry, Material, Mesh, Object3D} from 'three/webgpu';
+import type {BatchedMesh, BufferGeometry, Material, Mesh, Object3D, SkinnedMesh} from 'three/webgpu';
 
 import type {FeatureMeshesPart} from '../meshes/FeatureMeshes.js';
 import {describeValue} from '../utils/describeValue.js';
@@ -32,7 +32,7 @@ interface InstancedLike extends Mesh {
 
 const isObject3D = (value: unknown): value is Object3D => (value as Object3D | undefined)?.isObject3D === true;
 const isInstanced = (object: Object3D): object is InstancedLike => (object as Partial<InstancedLike>).isInstancedMesh === true;
-const isPlainMesh = (object: Object3D): object is Mesh => (object as Partial<Mesh>).isMesh === true && !isInstanced(object);
+const isUninstancedMesh = (object: Object3D): object is Mesh => (object as Partial<Mesh>).isMesh === true && !isInstanced(object);
 
 const instanceMatrices = (mesh: InstancedLike, base: Matrix4, count: number): Matrix4[] => {
   const copies: Matrix4[] = [];
@@ -54,7 +54,24 @@ const refuseChildrenOf = (mesh: InstancedLike, where: string): void => {
   );
 };
 
-/** @throws TypeError for an object in none of the three forms and for an `InstancedMesh` with children of its own, Error for a group mesh not at the group's origin, RangeError for a matrix that is not finite @internal */
+// a SkinnedMesh and a BatchedMesh are Meshes too, but neither draws its geometry as it stands: planted, they would
+// come out wrong without a word
+const refuseKindOf = (child: Object3D, i: number, name: string, where: string): void => {
+  const {isSkinnedMesh, isBatchedMesh} = child as Partial<SkinnedMesh & BatchedMesh>;
+  const the = `${where}: child ${i} of ${describeValue(name)} is a`;
+  if (isSkinnedMesh === true) {
+    throw new TypeError(
+      `${the} SkinnedMesh, whose copies would all stand in its bind pose — bake its pose into a geometry first`,
+    );
+  }
+  if (isBatchedMesh === true) {
+    throw new TypeError(
+      `${the} BatchedMesh, whose geometries cannot be planted as one part — make an InstancedMesh of each of them`,
+    );
+  }
+};
+
+/** @throws TypeError for an object in none of the three forms, for an `InstancedMesh` with children of its own and for a `SkinnedMesh` or a `BatchedMesh` among the children, Error for a group mesh not at the group's origin, RangeError for a matrix that is not finite @internal */
 export function copiesOf(object: unknown, where: string): FieldCopies {
   const refuse = (): never => {
     throw new TypeError(
@@ -73,7 +90,7 @@ export function copiesOf(object: unknown, where: string): FieldCopies {
     refuseChildrenOf(object, where);
     parts = [{geometry: object.geometry as BufferGeometry, material: object.material as Material}];
     matrices = instanceMatrices(object, object.matrixWorld, object.count);
-  } else if (isPlainMesh(object) || children.length === 0) {
+  } else if (isUninstancedMesh(object) || children.length === 0) {
     return refuse();
   } else if (children.every(isInstanced)) {
     const meshes = children as InstancedLike[];
@@ -90,14 +107,14 @@ export function copiesOf(object: unknown, where: string): FieldCopies {
     });
     parts = meshes.map((mesh) => ({geometry: mesh.geometry as BufferGeometry, material: mesh.material as Material}));
     matrices = instanceMatrices(first, object.matrixWorld, count);
-  } else if (children.every((child) => isPlainMesh(child) && child.children.length === 0)) {
+  } else {
+    children.forEach((child, i) => refuseKindOf(child, i, object.name, where));
+    if (!children.every((child) => isUninstancedMesh(child) && child.children.length === 0)) return refuse();
     const meshes = children as Mesh[];
     const {geometry, material} = meshes[0] as Mesh;
     if (meshes.some((mesh) => mesh.geometry !== geometry || mesh.material !== material)) return refuse();
     parts = [{geometry, material: material as Material}];
     matrices = meshes.map((mesh) => mesh.matrixWorld.clone());
-  } else {
-    return refuse();
   }
 
   matrices.forEach((matrix, i) => {

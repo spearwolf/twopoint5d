@@ -4,6 +4,7 @@ import path from 'node:path';
 import {esbuildPlugin} from '@web/dev-server-esbuild';
 import {defaultReporter} from '@web/test-runner';
 import {playwrightLauncher} from '@web/test-runner-playwright';
+import {firefox} from 'playwright';
 
 /** @typedef {'WebGPU' | 'WebGL2'} Backend */
 
@@ -13,7 +14,56 @@ setPriority(constants.priority.PRIORITY_BELOW_NORMAL);
 // A test file spends most of its time waiting — for its page, its modules, its frames —, so all
 // four browsers with two pages each keep some five cores busy and take half the time of two
 // browsers with one page. A machine with fewer cores, the CI runner among them, stays at that.
+// Firefox has its two pages in two processes, see onePagePerBrowser().
 const ROOMY = availableParallelism() >= 12;
+
+/**
+ * The `createBrowserContext` of a launcher whose pages must not share a browser. A Firefox process
+ * has one active window and grants `requestFullscreen()` only to a page in it; a second page of the
+ * same process takes that away between a request and its grant as soon as it clicks or opens. So
+ * the first page goes into the browser of the launcher, one running at the same time into another
+ * one, which later pages use again.
+ *
+ * @param {import('playwright').BrowserType} browserType
+ * @param {import('playwright').LaunchOptions} launchOptions
+ */
+function onePagePerBrowser(browserType, launchOptions) {
+  /**
+   * Per browser of the launcher — the one of the run, the visible one of the debug mode —: the
+   * browsers free for a page, and those started here.
+   *
+   * @type {WeakMap<import('playwright').Browser, Record<'idle' | 'started', import('playwright').Browser[]>>}
+   */
+  const pools = new WeakMap();
+  /** @param {{browser: import('playwright').Browser}} args */
+  return async ({browser}) => {
+    let pool = pools.get(browser);
+    if (pool === undefined) {
+      /** @type {import('playwright').Browser[]} */
+      const started = [];
+      pool = {idle: [browser], started};
+      pools.set(browser, pool);
+      // the launcher closes its own browser once its last file is done; the ones started here go with it
+      browser.once('disconnected', () => {
+        for (const own of started) own.close();
+      });
+    }
+    const {idle, started} = pool;
+    // taken before the first await: the runner starts two sessions in one go, and browser.contexts()
+    // would still be empty for both. A browser that died is back in the list, through the `close`
+    // of its context
+    let own = idle.pop();
+    while (own !== undefined && !own.isConnected()) own = idle.pop();
+    if (own === undefined) {
+      own = await browserType.launch(launchOptions);
+      started.push(own);
+    }
+    const free = own;
+    const context = await free.newContext();
+    context.once('close', () => idle.push(free));
+    return context;
+  };
+}
 
 /**
  * A Playwright launcher whose pages render under `backend`, named after both — the reporter
@@ -28,6 +78,8 @@ function backendLauncher(product, backend, launchOptions) {
     product,
     concurrency: ROOMY ? 2 : 1,
     launchOptions,
+    // undefined takes the launcher's own: all pages as contexts of one browser
+    createBrowserContext: product === 'firefox' ? onePagePerBrowser(firefox, launchOptions) : undefined,
     async createPage({context}) {
       await context.addInitScript(pinBackend, {product, backend});
       await context.addInitScript(takeExpectedRejections);
@@ -326,7 +378,7 @@ function skippedTestsReporter() {
 
 export default {
   nodeResolve: true,
-  // in a monorepo you need to set set the root dir to resolve modules
+  // in a monorepo you need to set the root dir to resolve modules
   rootDir: '../../',
   files: ['test/**/*.test.js', ...RENDERER_FREE_FILES.map((file) => `!${file}`)],
   // The progress report is the only sign of life in a run of two minutes and more: under Nx the
