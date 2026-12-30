@@ -82,17 +82,18 @@ or CHANGELOG leaves them in the cache, and a changed `dist/` does not.
 `twopoint5d-testing:typecheck` is the one consumer that also reads Markdown, so for it a
 Markdown file is an input. It checks the browser tests through the package's own
 `tsconfig.json` (`checkJs` under the strict root config, `noImplicitAny` and
-`strictNullChecks` included), and every code block marked `ts check` through
+`strictNullChecks` included), the test runner configs (`web-test-runner*.config.js`) as a
+program of their own, `tsconfig.node.json`, and every code block marked `ts check` through
 `scripts/checkDocSnippets.mjs`, all against the library's build output. Its inputs are
-that build output, the tests, the package's tsconfig,
+that build output, the tests, the package's tsconfigs and test runner configs,
 `package.json`, the modules of the check, the tsconfig reader it shares with
 `checkNameableTypes` and every Markdown file git tracks: a marked block can sit in any
 tracked Markdown file, and one that stops compiling has to turn the target red.
-`project.json` names those files by the directories that hold tracked docs, and the three
-at the root by name, so an untracked note — which the check never reads — does not
-invalidate the cache. `scripts/checkDocSnippets/typecheckInputs.test.mjs` asks Nx for the
-inputs it resolves and fails on a tracked `*.md` outside them; a doc in a new place gets
-its glob there.
+`project.json` names those files by the directories that hold tracked docs, and the four
+at the root by name — `audit.md`, which `pnpm audit:md` writes, among them —, so an
+untracked note — which the check never reads — does not invalidate the cache.
+`scripts/checkDocSnippets/typecheckInputs.test.mjs` asks Nx for the inputs it resolves and
+fails on a tracked `*.md` outside them; a doc in a new place gets its glob there.
 
 The inputs of `test`, `coverage` and `allocations` are `vitestDefaults` and every file
 under `src/`, not only its `.ts` files: specs read fixtures at runtime — bitmap fonts,
@@ -100,6 +101,18 @@ atlas JSON, images and the graphs of `presetGraphs.spec.ts` under `src/**/fixtur
 and a changed fixture has to run them again.
 `scripts/nxInputs/libraryVitestInputs.test.mjs` asks Nx for the inputs it resolves for the
 three targets and fails on a tracked file under `src/` outside them.
+
+Specs read files at runtime that no import names. The lookbook's `test` and `coverage`
+therefore name the `.json` and `.fnt` files under `public/assets/`, and, as external
+dependencies, `marked` and `yaml`, which modules under `src/site/` import and
+`vitestDefaults` does not list. The browser tests load images and atlases of the lookbook
+by URL: `twopoint5d-testing:test` and `:quick` name those files one pattern at a time, not
+the whole directory, so that a change to other art does not start the suite anew.
+`scripts/nxInputs/browserTestAssets.test.mjs` holds them to the files the tests name.
+
+`scripts/nxInputs/typecheckPrograms.test.mjs` asks TypeScript for the files of every
+program a `typecheck` target compiles and holds the inputs of the target to the tracked
+ones among them.
 
 Named inputs worth knowing: `sharedTsconfigs` (root + project tsconfig),
 `makePackageJson` (everything that feeds the publish manifest, the root `package.json`
@@ -178,7 +191,9 @@ without `.githooks/` no hook runs at all, the `pre-push` of LFS included.
   a release that formats differently turns `lint` red, so a bump comes with its
   reformatting in the same commit.
 - `typecheck` covers the library including its specs, the lookbook — its `.ts` files and
-  its `.astro` pages, via `astro check` — the browser tests of `twopoint5d-testing`, and
+  its `.astro` pages, via `astro check` — the browser tests of `twopoint5d-testing`, the
+  configs of the library's Vitest (`tsconfig.typecheck.json`), of the lookbook's Vitest
+  and Astro (`astro check`) and of the test runner (`tsconfig.node.json`), and
   every code block marked `ts check` in the tracked Markdown files. The tests and the
   blocks are checked against the built library. The scripts under `scripts/` are checked
   as JavaScript (`checkJs` under the strict root config, `noImplicitAny` and
@@ -220,14 +235,16 @@ without `.githooks/` no hook runs at all, the `pre-push` of LFS included.
   directory under `packages/twopoint5d/src/` has a threshold of its own or stands in
   `coverage.exclude` (`src/testing/`), held by
   `scripts/coverage/libraryCoverageThresholds.test.mjs`.
-  `test:coverage` runs the specs of the lookbook as well, against the thresholds in
-  `apps/lookbook/vitest.config.ts`, set by the same rule.
   `src/sprites/**` is the exception and stands at 100 % for statements, branches,
   functions and lines: complete coverage is a requirement of the sprite module, so a line
   without a test there is a regression, not noise.
   `src/display/Stylesheets.ts` is not counted: it writes into a real `CSSStyleSheet`,
   which the specs, run under Node without a DOM, do not have, and the browser suite
   covers it.
+  `test:coverage` runs the specs of the lookbook as well, against the thresholds in
+  `apps/lookbook/vitest.config.ts`, set by the same rule. Its `coverage.include` names
+  the measured modules one by one, and `scripts/coverage/lookbookCoverageModules.test.mjs`
+  holds it to every module with a spec of its own name beside it.
 - `test:allocations` runs the Vitest project `allocations` (§2) without coverage: the
   heap bytes a hot-path call puts on the V8 heap, each against its limit in the spec.
 
@@ -332,7 +349,7 @@ tests of `test/display-fullscreen.test.js` have to run in every launcher: their
 API fails there instead of passing the native path by unseen. Firefox grants fullscreen only in
 the active window of its process, and another page of the same process takes that away with a click
 or by opening, so `onePagePerBrowser()` in the config gives each of the two pages a browser of its
-own.
+own; in the debug mode of a watch run every page of Firefox opens in the visible browser.
 
 The runner puts a logger into every page that writes each unhandled rejection into the
 "Browser logs" as "An error was thrown in a Promise outside a test", with its stack,
@@ -514,11 +531,20 @@ it — a version bump whose deploy waits behind another would never be published
 `.github/workflows/pages.yml` puts the site on GitHub Pages, after every successful CI run on
 `main`, whether or not `deploy.yml` publishes a version; `workflow_dispatch` on `main` builds
 its tip by hand. The same condition as in `deploy.yml` lets only a push to this repository
-name the commit, `head_sha`. The runs share the concurrency group `pages` with the default
+name the commit. The site shows the newest commit on `main` whose CI run is green, which need
+not be `head_sha`: CI runs do not end in the order of their commits, and a slow or repeated
+run of an older commit would otherwise put the site back. Such a run builds the newer commit
+rather than skipping itself, because the group may have replaced the waiting run of that
+commit by this one. Where the CI run of the tip is red, the site shows the newest green commit
+before it. The runs share the concurrency group `pages` with the default
 queue: a running deployment is never cut off, and of the waiting runs the newest replaces the
 others, since the site has one state and no version to miss.
 
-- `build` holds no right but reading the repository. It installs the whole workspace and runs
+- `commit` holds `actions: read` alone, checks nothing out and installs nothing. After a CI
+  run it asks the API for a green run of a later push to `main` (a higher `run_number`) and
+  answers with its commit, else with `head_sha`; by hand it answers with the tip.
+- `build` holds no right but reading the repository. It checks out that commit, installs the
+  whole workspace and runs
   `pnpm nx run lookbook:build` from source, without the Nx cache of the CI workflow; that
   build fails on a URL of `apps/lookbook/published-urls.txt` that leads nowhere. It hands
   `apps/lookbook/dist` on as the Pages artifact.
@@ -565,22 +591,24 @@ them, and every major update but those of `typescript` and `@types/node`, which 
 (see below), comes as a pull request by itself, to be reviewed on its own. `playwright`
 stays out of the group as well: each of its updates brings the Chromium, Firefox and
 WebKit the browser suite runs on, so it comes as a pull request of its own.
-`.github/workflows/dependabot-auto-merge.yml` turns on auto-merge for every minor and patch
-update, security updates included, and GitHub squashes it in once the five jobs of the CI
-gate — the required checks of `main` — are green. Majors, the four peers and the three
-actions the publish job runs with its OIDC token (`actions/checkout`, `actions/setup-node`,
-`actions/download-artifact`) wait for review. The workflow cannot tell the severity of an
-advisory — that takes a token with access to the Dependabot alerts — so a security fix that
-needs a major waits as well. Overrides live
-in `pnpm-workspace.yaml`. Each one carries a comment that names the advisory it answers
-and says when the entry can go. An advisory that no update and no override can answer — no
-release fixes it, or the package that depends on it cannot take the release that does —
-goes into `auditConfig.ignoreGhsas` in the same file, with a comment that says why it
-cannot reach the workspace and when the entry can go; `pnpm audit` leaves it out, and so
-do the audit step of CI (§3) and the audit filter of the deploy (§4); both act on a `high`
-or `critical` advisory alone, so an entry of lower severity quiets a plain `pnpm audit`
-and changes nothing there. A `pnpm patch` answers none of them: `pnpm audit` judges a
-package by its version, and a patched release keeps it.
+`.github/workflows/dependabot-auto-merge.yml` turns on auto-merge for every minor and
+patch update, security updates included, and GitHub squashes it in once the five jobs of
+the CI gate — the required checks of `main` — are green. Majors, the four peers and the
+three actions the publish job runs with its OIDC token (`actions/checkout`,
+`actions/setup-node`, `actions/download-artifact`) wait for review. The workflow cannot
+tell the severity of an advisory — that takes a token with access to the Dependabot alerts
+— so a security fix that needs a major waits as well. Overrides live in
+`pnpm-workspace.yaml`. Each one carries a comment that names the advisory it answers and
+says when the entry can go. Its value is a range from the fixed version on, no exact pin,
+so that an update of the lockfile takes the next fix. An advisory that no update and no
+override can answer — no release fixes it, or the package that depends on it cannot take
+the release that does — goes into `auditConfig.ignoreGhsas` in the same file, with a
+comment that says why it cannot reach the workspace and when the entry can go; `pnpm
+audit` leaves it out, and so do the audit step of CI (§3) and the audit filter of the
+deploy (§4); both act on a `high` or `critical` advisory alone, so an entry of lower
+severity quiets a plain `pnpm audit` and changes nothing there. A `pnpm patch` answers
+none of them: `pnpm audit` judges a package by its version, and a patched release keeps
+it.
 
 The catalog ranges of `three` and `@types/three` land verbatim as peer ranges in the
 published manifest. They stay a tilde on exactly one minor: a 0.x minor of `three` breaks,
@@ -769,7 +797,17 @@ briefing eval and the preview generator of the lookbook run under `node --test`
   inputs of `lookbook:build` and `lookbook:typecheck` to the tracked guides and catalog
   files, those of `build` to the README and the changelog the URL contract reads, and
   those of `test` and `coverage` to the files the modules under `src/site/` import from
-  outside the app.
+  outside the app and to the tracked `.json` and `.fnt` files under `public/assets/`.
+- `scripts/nxInputs/typecheckPrograms.test.mjs` compiles the programs of the four
+  `typecheck` targets and holds the inputs of each target to their tracked files and
+  tsconfig files.
+- `scripts/nxInputs/browserTestAssets.test.mjs` reads the URLs the browser tests name and
+  holds them to tracked files that are inputs of `twopoint5d-testing:test` and `:quick`.
+- `scripts/coverage/lookbookCoverageModules.test.mjs` imports
+  `apps/lookbook/vitest.config.ts` and holds `coverage.include` to the modules with a spec
+  of their own name beside them, and every entry of it to a tracked file.
+- `scripts/browserTests/firefoxDebugPages.test.mjs` imports
+  `web-test-runner.config.js` and holds every debug page of Firefox to the visible browser.
 
 Some specs of `pnpm test:scripts` start a script itself, as a child process:
 `makePackageJson.mjs` in a throwaway project directory, `checkPeerDependenciesOnly.mjs`

@@ -4,8 +4,12 @@
   // A separate file rather than a `--noEmit` in the script: `tsconfig.json` carries
   // `noEmit: false` and an `outDir` of `dist/lib`, so a forgotten flag would write the compiled
   // specs into the published output.
+  // The Vitest config is checked here too, and not in `tsconfig.json`: `tsconfig.build.json` inherits
+  // that one's `include` and `rootDir`, and would compile the config into the package.
   "extends": "./tsconfig.json",
+  "include": ["src", "vite.config.ts"],
   "compilerOptions": {
+    "rootDir": ".",
     "noEmit": true
   }
 }

@@ -1,3 +1,4 @@
+// @ts-check
 import {fileURLToPath} from 'node:url';
 import {satteri} from '@astrojs/markdown-satteri';
 import tailwindcss from '@tailwindcss/vite';
@@ -5,7 +6,7 @@ import {defineConfig} from 'astro/config';
 import {siteLinks} from './src/site/siteLinks.js';
 import {urlContract} from './src/site/urlContractIntegration.js';
 
-process.env.ASTRO_TELEMETRY_DISABLED = '1';
+process.env['ASTRO_TELEMETRY_DISABLED'] = '1';
 
 /** @type {import('./src/site/siteLinks.js').SiteRoots} */
 const siteRoots = {

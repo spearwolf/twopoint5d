@@ -6,14 +6,11 @@
 
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {createRequire} from 'node:module';
 import path from 'node:path';
 import {it} from 'node:test';
+import {targetInputs} from './targetInputs.mjs';
 
 const repoRoot = path.resolve(import.meta.dirname, '../..');
-// resolves through the `./bin/*.js` export of nx to its CLI; started with this node, it
-// needs no shell and no pnpm shim on any platform
-const nxBin = createRequire(path.join(repoRoot, 'package.json')).resolve('nx/bin/nx.js');
 
 const tracked = execFileSync('git', ['ls-files', '-z', '--', 'packages/twopoint5d/src'], {
   cwd: repoRoot,
@@ -24,15 +21,7 @@ const tracked = execFileSync('git', ['ls-files', '-z', '--', 'packages/twopoint5
 
 for (const target of ['test', 'coverage', 'allocations']) {
   it(`every tracked file under packages/twopoint5d/src is an input of twopoint5d:${target}`, () => {
-    const {files} = JSON.parse(
-      execFileSync(process.execPath, [nxBin, 'show', 'target', 'inputs', `twopoint5d:${target}`, '--json'], {
-        cwd: repoRoot,
-        encoding: 'utf8',
-        // a spec starts no background daemon
-        env: {...process.env, NX_DAEMON: 'false'},
-      }),
-    );
-    const inputs = new Set(files);
+    const inputs = new Set(targetInputs(`twopoint5d:${target}`));
     assert.deepEqual(
       tracked.filter((file) => !inputs.has(file)),
       [],

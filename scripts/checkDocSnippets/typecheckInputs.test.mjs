@@ -5,28 +5,16 @@
 // the typecheck target's cache.
 
 import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
-import {createRequire} from 'node:module';
 import path from 'node:path';
 import {it} from 'node:test';
+import {targetInputs} from '../nxInputs/targetInputs.mjs';
 import {trackedMarkdownFiles} from './trackedMarkdownFiles.mjs';
 
 const repoRoot = path.resolve(import.meta.dirname, '../..');
-// resolves through the `./bin/*.js` export of nx to its CLI; started with this node, it
-// needs no shell and no pnpm shim on any platform
-const nxBin = createRequire(path.join(repoRoot, 'package.json')).resolve('nx/bin/nx.js');
 
 it('every tracked Markdown file is an input of twopoint5d-testing:typecheck', () => {
   const tracked = trackedMarkdownFiles(repoRoot);
-  const {files} = JSON.parse(
-    execFileSync(process.execPath, [nxBin, 'show', 'target', 'inputs', 'twopoint5d-testing:typecheck', '--json'], {
-      cwd: repoRoot,
-      encoding: 'utf8',
-      // a spec starts no background daemon
-      env: {...process.env, NX_DAEMON: 'false'},
-    }),
-  );
-  const inputs = new Set(files);
+  const inputs = new Set(targetInputs('twopoint5d-testing:typecheck'));
   assert.deepEqual(
     tracked.filter((file) => !inputs.has(file)),
     [],

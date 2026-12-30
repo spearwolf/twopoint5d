@@ -55,8 +55,9 @@ Ein eigener Workflow, kein Job in `deploy.yml`: Die Site geht nach jeder grünen
 keine neue Version erscheint.
 
 - [x] `.github/workflows/pages.yml` anlegen
-  - Auslöser und Schutz wie in `deploy.yml`: `workflow_run` der CI auf `main`, nur Erfolg, nur Push aus diesem
-    Repo, Checkout von `head_sha`; dazu `workflow_dispatch` für den ersten Lauf
+  - Auslöser und Schutz wie in `deploy.yml`: `workflow_run` der CI auf `main`, nur Erfolg, nur Push aus diesem Repo;
+    ausgecheckt wird der neueste Commit auf `main` mit grüner CI; dazu `workflow_dispatch` für den ersten Lauf
+  - Job `commit`, nur `actions: read`: ermittelt diesen Commit
   - Job `build`, nur Leserechte: `pnpm install --frozen-lockfile`, `pnpm nx run lookbook:build`,
     `actions/upload-pages-artifact` mit `apps/lookbook/dist`
   - Job `deploy`: Environment `github-pages`, Rechte `pages: write` und `id-token: write`, sonst nichts

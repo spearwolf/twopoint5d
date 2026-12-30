@@ -14,7 +14,7 @@
   "scripts": {
     "test": "pnpm web-test-runner",
     "quick": "pnpm web-test-runner --config web-test-runner.quick.config.js",
-    "typecheck": "pnpm tsc -p tsconfig.json && node ../../scripts/checkDocSnippets.mjs"
+    "typecheck": "pnpm tsc -p tsconfig.json && pnpm tsc -p tsconfig.node.json && node ../../scripts/checkDocSnippets.mjs"
   },
   "dependencies": {
     "@spearwolf/eventize": "catalog:",
@@ -25,6 +25,7 @@
   "devDependencies": {
     "@types/chai": "^5.2.3",
     "@types/mocha": "^10.0.10",
+    "@types/node": "catalog:",
     "@types/three": "catalog:",
     "@web/dev-server-esbuild": "^2.0.1",
     "@web/test-runner": "^1.0.1",

@@ -29,8 +29,7 @@ const ROOMY = availableParallelism() >= 12;
  */
 function onePagePerBrowser(browserType, launchOptions) {
   /**
-   * Per browser of the launcher — the one of the run, the visible one of the debug mode —: the
-   * browsers free for a page, and those started here.
+   * Per browser of the run: the browsers free for a page, and those started here.
    *
    * @type {WeakMap<import('playwright').Browser, Record<'idle' | 'started', import('playwright').Browser[]>>}
    */
@@ -74,12 +73,19 @@ function onePagePerBrowser(browserType, launchOptions) {
  * @param {import('playwright').LaunchOptions} launchOptions
  */
 function backendLauncher(product, backend, launchOptions) {
+  const pooled = product === 'firefox' ? onePagePerBrowser(firefox, launchOptions) : undefined;
   const launcher = playwrightLauncher({
     product,
     concurrency: ROOMY ? 2 : 1,
     launchOptions,
-    // undefined takes the launcher's own: all pages as contexts of one browser
-    createBrowserContext: product === 'firefox' ? onePagePerBrowser(firefox, launchOptions) : undefined,
+    // `undefined` takes the launcher's own: all pages as contexts of one browser.
+    //
+    // For the pool of Firefox: the launcher never closes the context of a page of the debug mode, so the pool would not take
+    // the visible browser back and would give the next such page an invisible one: a debug page opens
+    // in the visible browser itself. `debugBrowser` is private in the types of the launcher, hence
+    // the brackets.
+    createBrowserContext:
+      pooled && ((args) => (args.browser === launcher['debugBrowser'] ? args.browser.newContext() : pooled(args))),
     async createPage({context}) {
       await context.addInitScript(pinBackend, {product, backend});
       await context.addInitScript(takeExpectedRejections);
@@ -107,7 +113,7 @@ function pinBackend({product, backend}) {
   Object.defineProperty(globalThis, 'twopoint5dTestBrowser', {
     value: Object.freeze({product, offersWebGPU: 'gpu' in Navigator.prototype}),
   });
-  if (backend === 'WebGL2') delete Navigator.prototype.gpu;
+  if (backend === 'WebGL2') Reflect.deleteProperty(Navigator.prototype, 'gpu');
 }
 
 /**
@@ -124,7 +130,10 @@ function takeExpectedRejections() {
   /** @type {Map<unknown, () => void>} */
   const expected = new Map();
   Object.defineProperty(globalThis, 'twopoint5dExpectRejection', {
-    /** @param {unknown} reason */
+    /**
+     * @param {unknown} reason
+     * @returns {Promise<void>}
+     */
     value: (reason) =>
       new Promise((resolve) => {
         expected.set(reason, resolve);
@@ -172,7 +181,7 @@ const RENDERER_FREE_FILES = [
 
 // The launchers are built once and shared by name: the runner starts a launcher once however many
 // groups list the same object.
-const chromiumWebGPU = backendLauncher('chromium', 'WebGPU', {
+export const chromiumWebGPU = backendLauncher('chromium', 'WebGPU', {
   // the first two flags as for Chromium WebGL2 below, for the heap samples.
   // --enable-unsafe-webgpu: headless Chromium offers no adapter without it.
   // --use-webgpu-adapter=swiftshader: the software adapter Chromium ships, so a machine
@@ -263,7 +272,7 @@ function scatterStillsPlugin() {
     name: 'scatter-stills',
     executeCommand({command, payload}) {
       if (command !== 'write-scatter-still') return undefined;
-      if (process.env.TWOPOINT5D_WRITE_STILLS !== '1') return false;
+      if (process.env['TWOPOINT5D_WRITE_STILLS'] !== '1') return false;
       const {name, png} = /** @type {{name: keyof typeof SCATTER_STILLS, png: string}} */ (payload);
       const file = SCATTER_STILLS[name];
       if (file === undefined) throw new Error(`write-scatter-still: no still named ${JSON.stringify(name)}`);
@@ -337,6 +346,7 @@ function skippedTestsReporter() {
         // undefined when the file did not load
         if (session.testResults === undefined) continue;
         const file = path.relative(process.cwd(), session.testFile);
+        /** @type {string[]} */
         const found = [];
         collect(session.testResults, [file], found);
         skipped.push(...found);
@@ -376,7 +386,8 @@ function skippedTestsReporter() {
   };
 }
 
-export default {
+/** @satisfies {import('@web/test-runner').TestRunnerConfig} */
+const config = {
   nodeResolve: true,
   // in a monorepo you need to set the root dir to resolve modules
   rootDir: '../../',
@@ -384,7 +395,7 @@ export default {
   // The progress report is the only sign of life in a run of two minutes and more: under Nx the
   // runner has no terminal of its own and prints it as a static block every 10 seconds. On CI
   // (`CI` is set by GitHub Actions) those blocks would only lengthen the log.
-  reporters: [defaultReporter({reportTestResults: true, reportTestProgress: !process.env.CI}), skippedTestsReporter()],
+  reporters: [defaultReporter({reportTestResults: true, reportTestProgress: !process.env['CI']}), skippedTestsReporter()],
   filterBrowserLogs: ({type, args}) => !(type === 'warn' && args[0] === WEBGL2_FALLBACK_WARNING),
   plugins: [esbuildPlugin({target: 'auto'}), pageScreenshotPlugin(), scatterStillsPlugin()],
   // Every test file that renders runs under all four launchers; the files of RENDERER_FREE_FILES
@@ -434,3 +445,5 @@ export default {
       </body>
     </html>`,
 };
+
+export default config;

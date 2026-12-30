@@ -1,7 +1,8 @@
 name: Pages
 
 # the site twopoint5d.dev, built from apps/lookbook. It follows every green CI run on main,
-# with a new version of the package or without one; by hand it builds the tip of main
+# with a new version of the package or without one, and shows the newest commit on main whose CI
+# run is green; by hand it builds the tip of main
 on:
   workflow_run:
     workflows: [Continuous Integration]
@@ -19,16 +20,46 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
-    name: Build the site
+  commit:
+    name: Find the commit of the site
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 5
     # only a push to this repository, or a run by hand on main, may name the commit of the site
     if: >-
       ${{ (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
       || (github.event.workflow_run.conclusion == 'success'
       && github.event.workflow_run.event == 'push'
       && github.event.workflow_run.head_repository.full_name == github.repository) }}
+    # lists the runs of the CI workflow; checks nothing out and installs nothing
+    permissions:
+      actions: read
+    outputs:
+      sha: ${{ steps.newest.outputs.sha }}
+    steps:
+      # CI runs do not end in the order of their commits, and a slow or repeated run of an older
+      # commit must not put the site back. The run builds the newer commit itself instead of skipping:
+      # the group pages may have replaced the waiting run of that commit by this one. `run_number`
+      # follows the order of the pushes and stays the same when a run is repeated.
+      - name: Look for a newer green commit on main
+        id: newest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_run ]; then
+            newer=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=100" \
+              --jq "[.workflow_runs[] | select(.run_number > $RUN_NUMBER)] | max_by(.run_number) | .head_sha // empty")
+            SHA=${newer:-$SHA}
+          fi
+          echo "building $SHA"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build the site
+    needs: commit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     # reads the repository and holds no other right: the dependencies and their install
     # scripts run in this job, away from the right to deploy
     env:
@@ -37,8 +68,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # the commit the CI run tested; by hand there is none, and main it is
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          # the newest green commit on main; by hand the tip of main
+          ref: ${{ needs.commit.outputs.sha }}
           persist-credentials: false
 
       # installs the pnpm that packageManager in package.json names

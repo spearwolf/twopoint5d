@@ -1,0 +1,15 @@
+// The test runner configs, checked as JavaScript. They run under Node and the tests in the browser,
+// so the package has two programs with two sets of globals. `declaration` is off: with it, the type
+// of a default export would have to be nameable (TS2883), and nothing here emits declarations.
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "declaration": false,
+    "declarationMap": false,
+    "types": ["node"]
+  },
+  "include": ["*.config.js"]
+}

@@ -3,7 +3,8 @@
 // `noUncheckedIndexedAccess` included. A fixture variable that a `beforeEach` assigns
 // carries its type at the declaration; a value that may be missing is narrowed through
 // chai's `assert.exists()`, an index into pixels or texels goes through `valueAt()` of the
-// fixtures. `types: ["mocha"]` keeps Node globals out of code that runs in the browser.
+// fixtures. `types: ["mocha"]` keeps Node globals out of code that runs in the browser; the test
+// runner configs run under Node and are a program of their own, `tsconfig.node.json`.
 {
   "extends": "../../tsconfig.json",
   "compilerOptions": {

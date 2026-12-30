@@ -19,6 +19,7 @@
       "inputs": [
         "{projectRoot}/src/**/*.ts",
         "{projectRoot}/tsconfig.typecheck.json",
+        "{projectRoot}/vite.config.ts",
         "{projectRoot}/package.json",
         "sharedTsconfigs"
       ]

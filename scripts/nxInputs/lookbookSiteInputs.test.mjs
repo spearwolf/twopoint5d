@@ -4,20 +4,17 @@
 // the same, so this spec holds those inputs to the changelog and to every file git tracks in the two
 // directories (the proposals left out, which the site does not render): a changed guide or entry
 // builds the site again. It holds the same for the files the modules and pages of the app import, and keeps
-// the texts of the site off the dist/ of the library.
+// the texts of the site off the dist/ of the library. The specs of the app read the data files of its
+// assets from disk, so the inputs of `test` and `coverage` hold those too.
 
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
-import {createRequire} from 'node:module';
-import os from 'node:os';
 import path from 'node:path';
 import {it} from 'node:test';
+import {targetInputs} from './targetInputs.mjs';
 
 const repoRoot = path.resolve(import.meta.dirname, '../..');
-// resolves through the `./bin/*.js` export of nx to its CLI; started with this node, it
-// needs no shell and no pnpm shim on any platform
-const nxBin = createRequire(path.join(repoRoot, 'package.json')).resolve('nx/bin/nx.js');
 
 const tracked = execFileSync(
   'git',
@@ -34,30 +31,6 @@ const tracked = execFileSync(
 )
   .split('\0')
   .filter(Boolean);
-
-/**
- * The files `nx show target inputs` lists for a target. Nx ends its process without waiting for a pipe to
- * drain, and the list of the lookbook is longer than a pipe holds: it goes through a file.
- * @param {string} target
- * @returns {string[]}
- */
-const targetInputs = (target) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nx-inputs-'));
-  const file = path.join(dir, 'inputs.json');
-  const out = fs.openSync(file, 'w');
-  try {
-    execFileSync(process.execPath, [nxBin, 'show', 'target', 'inputs', target, '--json'], {
-      cwd: repoRoot,
-      stdio: ['ignore', out, 'inherit'],
-      // a spec starts no background daemon
-      env: {...process.env, NX_DAEMON: 'false'},
-    });
-    return JSON.parse(fs.readFileSync(file, 'utf8')).files;
-  } finally {
-    fs.closeSync(out);
-    fs.rmSync(dir, {recursive: true, force: true});
-  }
-};
 
 for (const target of ['build', 'typecheck']) {
   it(`every tracked file of the guides and the catalog, and the changelog, is an input of lookbook:${target}`, () => {
@@ -149,6 +122,27 @@ for (const target of ['test', 'coverage']) {
       imported.filter((file) => !inputs.has(file)),
       [],
       `the specs read these files but they are no input of lookbook:${target}, so a change to them replays an old spec run from the Nx cache; add them to the inputs of the target in apps/lookbook/project.json`,
+    );
+  });
+}
+
+// Specs of the demos and of the landing page read atlases, layouts and bitmap fonts under
+// `public/assets/` with `readFileSync()`, which no import names.
+const assetData = execFileSync('git', ['ls-files', '-z', '--', 'apps/lookbook/public/assets'], {
+  cwd: repoRoot,
+  encoding: 'utf8',
+})
+  .split('\0')
+  .filter((file) => /\.(json|fnt)$/.test(file));
+
+for (const target of ['test', 'coverage']) {
+  it(`every data file of the assets is an input of lookbook:${target}`, () => {
+    assert.ok(assetData.length > 0);
+    const inputs = new Set(targetInputs(`lookbook:${target}`));
+    assert.deepEqual(
+      assetData.filter((file) => !inputs.has(file)),
+      [],
+      `specs read these files but they are no input of lookbook:${target}, so a change to them replays an old spec run from the Nx cache; widen the inputs of the target in apps/lookbook/project.json`,
     );
   });
 }

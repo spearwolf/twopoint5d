@@ -6,13 +6,12 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
-import {createRequire} from 'node:module';
 import path from 'node:path';
 import {it} from 'node:test';
 import {GUIDE_FILES} from '../shared/guideFiles.mjs';
+import {targetInputs} from './targetInputs.mjs';
 
 const repoRoot = path.resolve(import.meta.dirname, '../..');
-const nxBin = createRequire(path.join(repoRoot, 'package.json')).resolve('nx/bin/nx.js');
 
 /** @param {string[]} pathspecs @returns {string[]} the tracked files */
 const tracked = (pathspecs) =>
@@ -20,16 +19,7 @@ const tracked = (pathspecs) =>
     .split('\0')
     .filter(Boolean);
 
-const buildInputs = new Set(
-  JSON.parse(
-    execFileSync(process.execPath, [nxBin, 'show', 'target', 'inputs', 'twopoint5d:build', '--json'], {
-      cwd: repoRoot,
-      encoding: 'utf8',
-      // a spec starts no background daemon
-      env: {...process.env, NX_DAEMON: 'false'},
-    }),
-  ).files,
-);
+const buildInputs = new Set(targetInputs('twopoint5d:build'));
 
 it('every file of the catalog, the skills, the guides and their images is an input of twopoint5d:build', () => {
   const files = [

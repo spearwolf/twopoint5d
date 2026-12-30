@@ -29,7 +29,9 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       // the modules a spec holds, named one by one: a glob over src/demos would count the shader code
-      // of every scene, which no spec reaches, and pull the thresholds down with it
+      // of every scene, which no spec reaches, and pull the thresholds down with it.
+      // `scripts/coverage/lookbookCoverageModules.test.mjs` holds every module with a spec of its own
+      // name to this list
       include: [
         'src/components/countFittingTags.ts',
         'src/demos/utils/atlasFrame.ts',
@@ -46,6 +48,11 @@ export default defineConfig({
         'src/demos/boardwalk-brawl/Body.ts',
         'src/demos/boardwalk-brawl/boxes.ts',
         'src/demos/boardwalk-brawl/PierLevel.ts',
+        'src/demos/gale-wood/folkSchedule.ts',
+        'src/demos/gale-wood/lane.ts',
+        'src/demos/gale-wood/Leaves.ts',
+        'src/demos/gale-wood/places.ts',
+        'src/demos/gale-wood/trunks.ts',
         'src/demos/long-shadows/land.ts',
         'src/demos/long-shadows/poses.ts',
         'src/demos/long-shadows/sun.ts',
@@ -56,6 +63,7 @@ export default defineConfig({
         'src/demos/dead-mile/Lamps.ts',
         'src/demos/dead-mile/places.ts',
         'src/demos/dead-mile/Wasteland.ts',
+        'src/demos/shieldmaiden-ride/Finds.ts',
         'src/demos/shieldmaiden-ride/flight.ts',
         'src/demos/shieldmaiden-ride/gait.ts',
         'src/demos/shieldmaiden-ride/landscape.ts',
@@ -74,11 +82,13 @@ export default defineConfig({
         'src/demos/rooftop-duel/rounds.ts',
         'src/demos/rooftop-duel/Storm.ts',
         'src/demos/tall-grass/Comber.ts',
+        'src/demos/tall-grass/Controls.ts',
         'src/demos/tall-grass/Film.ts',
         'src/demos/tall-grass/Lane.ts',
         'src/demos/tall-grass/Lawn.ts',
         'src/demos/tall-grass/Pilot.ts',
         'src/demos/tall-grass/plan.ts',
+        'src/demos/tall-grass/Suburb.ts',
         'src/demos/tall-grass/Walker.ts',
         'src/demos/terrace-glider/Autopilot.ts',
         'src/demos/terrace-glider/Flight.ts',
@@ -100,6 +110,7 @@ export default defineConfig({
         'src/demos/stage-masks/helpers.ts',
         'src/demos/stage-masks/SeanceClock.ts',
         'src/demos/stage-masks/TransitionCycler.ts',
+        'src/landing/creatureMood.ts',
         'src/landing/hordeTracks.ts',
         'src/landing/landingData.ts',
         'src/landing/sceneHost.ts',
@@ -108,9 +119,11 @@ export default defineConfig({
         'src/landing/shardGeometry.ts',
         'src/landing/stackFraming.ts',
         'src/landing/stackPose.ts',
+        'src/site/agentCommands.ts',
         'src/site/atlas.ts',
         'src/site/changelog.ts',
         'src/site/credits.ts',
+        'src/site/llmsTxt.ts',
         'src/site/markdownTwin.ts',
         'src/site/siteLinks.ts',
         'src/site/urlContract.ts',
@@ -119,7 +132,7 @@ export default defineConfig({
       // two points under the level measured when they were set — the measured percentage rounded
       // down, minus two —, as in packages/twopoint5d/vite.config.ts: a regression turns the gate
       // red, a line that moves does not
-      thresholds: {statements: 75, branches: 66, functions: 74, lines: 76},
+      thresholds: {statements: 92, branches: 86, functions: 91, lines: 93},
     },
   },
 });

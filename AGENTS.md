@@ -57,7 +57,9 @@ All from the repo root. Node `^24.16.0 || >=26.3.0` (no 25.x), pnpm `>=10.22.0` 
 - `pnpm test:coverage` — the library's Vitest suite once with coverage, held to the
   thresholds in `packages/twopoint5d/vite.config.ts`, without the allocation specs, and
   the specs of the lookbook's logic helpers, held to those in
-  `apps/lookbook/vitest.config.ts`; `pnpm test`, `pnpm test:ci` and a single-file run
+  `apps/lookbook/vitest.config.ts`, whose list of measured modules
+  `scripts/coverage/lookbookCoverageModules.test.mjs` holds to every module with a spec of
+  its own name; `pnpm test`, `pnpm test:ci` and a single-file run
   measure nothing. Every directory under the library's `src/` has a threshold of its own
   or is taken out of the measurement, held by
   `scripts/coverage/libraryCoverageThresholds.test.mjs`
@@ -95,7 +97,11 @@ All from the repo root. Node `^24.16.0 || >=26.3.0` (no 25.x), pnpm `>=10.22.0` 
   and the origin of the site's config to the one the package links (`siteBase.test.mjs`),
   one that holds the links and tables of the guides, one that asks Nx whether the site's
   build sees every guide and catalog file and the changelog, one that asks Nx whether the
-  lookbook's test and coverage targets see the out-of-app files its site modules import,
+  lookbook's test and coverage targets see the out-of-app files its site modules import and
+  the data files of its assets, one that asks Nx whether each type check sees every file of
+  its programs, one that asks Nx whether the browser tests' targets see the files the tests
+  load, one that holds the lookbook's coverage list to its specs, one that holds the debug
+  pages of the Firefox launcher to the visible browser,
   one that holds the feature catalog under `packages/twopoint5d/catalog/` to the library's
   exports, the lookbook demos, the guides and the changelog, one that holds its
   hand-rolled patterns off the code of the guides and the skill, one that builds the capability map from
@@ -124,7 +130,8 @@ All from the repo root. Node `^24.16.0 || >=26.3.0` (no 25.x), pnpm `>=10.22.0` 
   the checker cannot infer carries a JSDoc type; the generators without
   `noUncheckedIndexedAccess`, the reason stands in their `tsconfig.json`), and every code
   block marked `ts check` in the Markdown files; the tests and the blocks are checked
-  against the built library
+  against the built library; the configs of Vitest, Astro and the test runner are type-checked
+  too
 - `pnpm lookbook` — Astro dev server of the site at <http://localhost:4321/> (the root
   is the landing page, the lookbook lives at `/lookbook/`) and on every network interface
   (`server.host: true`). Run it once and pass on every URL it prints,

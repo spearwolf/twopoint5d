@@ -7,6 +7,12 @@
       "inputs": [
         "default",
         "{workspaceRoot}/packages/twopoint5d/src/**/fixtures/**/*",
+        "{workspaceRoot}/apps/lookbook/public/assets/ball-patterns.*",
+        "{workspaceRoot}/apps/lookbook/public/assets/fire-particles.*",
+        "{workspaceRoot}/apps/lookbook/public/assets/nobinger-anim-sheet.png",
+        "{workspaceRoot}/apps/lookbook/public/assets/skinball-256.png",
+        "{workspaceRoot}/apps/lookbook/public/assets/platformer/bot*.png",
+        "{workspaceRoot}/apps/lookbook/public/assets/sine-scroller/chrome-32*",
         {"dependentTasksOutputFiles": "**/*", "transitive": true}
       ]
     },
@@ -16,6 +22,12 @@
       "inputs": [
         "default",
         "{workspaceRoot}/packages/twopoint5d/src/**/fixtures/**/*",
+        "{workspaceRoot}/apps/lookbook/public/assets/ball-patterns.*",
+        "{workspaceRoot}/apps/lookbook/public/assets/fire-particles.*",
+        "{workspaceRoot}/apps/lookbook/public/assets/nobinger-anim-sheet.png",
+        "{workspaceRoot}/apps/lookbook/public/assets/skinball-256.png",
+        "{workspaceRoot}/apps/lookbook/public/assets/platformer/bot*.png",
+        "{workspaceRoot}/apps/lookbook/public/assets/sine-scroller/chrome-32*",
         {"dependentTasksOutputFiles": "**/*", "transitive": true}
       ]
     },
@@ -23,11 +35,14 @@
       "dependsOn": ["^build"],
       "inputs": [
         "{projectRoot}/test/**/*.js",
+        "{projectRoot}/*.config.js",
+        "{projectRoot}/tsconfig.node.json",
         "{projectRoot}/package.json",
         "sharedTsconfigs",
         "{workspaceRoot}/AGENTS.md",
         "{workspaceRoot}/CLAUDE.md",
         "{workspaceRoot}/README.md",
+        "{workspaceRoot}/audit.md",
         "{workspaceRoot}/.claude/skills/**/*.md",
         "{workspaceRoot}/apps/lookbook/**/*.md",
         "{workspaceRoot}/docs/*.md",

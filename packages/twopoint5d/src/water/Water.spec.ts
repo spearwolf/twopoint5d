@@ -592,6 +592,7 @@ describe('Water', () => {
     test('afterwards an update draws nothing, causticsNode() throws and the rest does no harm', () => {
       const water = makeWater();
       water.update(lookOut(), 1);
+      const height = water.height(5, 5);
       water.dispose();
       water.update(lookOut(), 2);
       expect(water.inSight).toBe(false);
@@ -599,10 +600,19 @@ describe('Water', () => {
       const mesh = makeMesh();
       water.inFront(mesh);
       water.unmirrored(mesh);
-      water.setWind(1, 1, 0);
-      water.setLook({swell: 1});
+      water.setWind(1, 1, 1);
+      water.setLook({swell: 3});
+      // height() answers from the waves of the last update(), so only a further one would show the new wind and swell
+      water.update(lookOut(), 2);
       expect(mesh.renderOrder).toBe(0);
-      expect(water.height(0, 0)).toBeCloseTo(water.height(0, 0));
+      expect(water.height(5, 5)).toBe(height);
+      // a water that lives moves under the same calls, so the height above holds for dispose() alone
+      const living = makeWater();
+      living.update(lookOut(), 1);
+      living.setWind(1, 1, 1);
+      living.setLook({swell: 3});
+      living.update(lookOut(), 2);
+      expect(living.height(5, 5)).not.toBeCloseTo(height);
     });
 
     test('leaves what it was handed alone', () => {
