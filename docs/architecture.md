@@ -60,7 +60,10 @@ the coverage still stays above every threshold. The lookbook's runs through
 `vitestDefaults` knows only `vite.config.*`, the lookbook's `test` and `coverage` name the
 file as an input themselves —, measures the logic modules its `coverage.include` names one
 by one and hangs on the library's build output through `^build`, as its specs import
-`@spearwolf/twopoint5d` from `dist/`. The CI workflow does not archive its output.
+`@spearwolf/twopoint5d` from `dist/`. Its config turns `fsModuleCache` off: Vitest's cache of
+transformed modules keeps the file an import resolved to, so after a change to the `exports`
+of the library the specs would run against the old one. The CI workflow does not archive its
+output.
 
 The library also adds the target `allocations`, the project `allocations` without
 coverage, cached with the inputs of `test`.
@@ -76,17 +79,24 @@ do not invalidate a build, which is also why `pnpm build` alone never type-check
 tests and `pnpm typecheck` exists separately.
 
 The consumers of the library — `test`, `quick` and `typecheck` of `twopoint5d-testing`,
-`build`, `typecheck`, `test` and `coverage` of `lookbook` — take its build output as input
-(`{"dependentTasksOutputFiles": "**/*", "transitive": true}`), not its sources. They
-import its code only as `@spearwolf/twopoint5d`, that is from `dist/`, so a change to a
-spec of the library leaves them in the cache, and a changed `dist/` does not. `dist/`
-holds the agent package beside the code (§4), so a change to a guide, a catalog entry or
-the skill runs every one of them again, the browser tests included. What a consumer reads
-from the library's directory outside `dist/`, its inputs name: `twopoint5d-testing:test`
-and `:quick` the fixtures under `src/**/fixtures/`, `lookbook:build` and
-`lookbook:typecheck` the guides, the catalog, the changelog and the `package.json`,
-`lookbook:build` `README-pkg.md` as well, `lookbook:test` and `:coverage` the few files the
-modules and specs of the site import.
+`build`, `typecheck`, `test` and `coverage` of `lookbook` — take its build output as input,
+not its sources. They import its code only as `@spearwolf/twopoint5d`, that is from `dist/`,
+so a change to a spec of the library leaves them in the cache, and a changed `dist/lib/`
+does not. `dist/` holds the agent package beside the code (§4), and only `lookbook:build`
+reads that, for the URL contract: it takes the whole of `dist/`
+(`{"dependentTasksOutputFiles": "**/*", "transitive": true}`). The others take the named input
+`builtLibrary`: `dist/lib/`, `dist/package.json` and the `package.json` of
+`packages/twopoint5d/`, whose `exports` lead a workspace package to `dist/lib/`. So a change
+to a guide, a catalog entry or the skill leaves the browser tests in the cache.
+`scripts/nxInputs/builtLibraryInputs.test.mjs` asks Nx for the inputs it resolves and holds
+the targets to exactly these files.
+
+What a consumer reads from the library's directory beside that, its inputs name:
+`twopoint5d-testing:test` and `:quick` the fixtures under `src/**/fixtures/`,
+`lookbook:build` and `lookbook:typecheck` the guides, the catalog, the changelog and the
+`package.json`, which a page of the site imports, `lookbook:build` `README-pkg.md` as
+well, `lookbook:test` and `:coverage` the few files the modules and specs of the site
+import.
 
 `twopoint5d-testing:typecheck` reads every Markdown file git tracks, so each of them is an
 input. It checks the browser tests through the package's own
@@ -94,11 +104,12 @@ input. It checks the browser tests through the package's own
 `strictNullChecks` included), the test runner configs (`web-test-runner*.config.js`) as a
 program of their own, `tsconfig.node.json`, and every code block marked `ts check` through
 `scripts/checkDocSnippets.mjs`, all against the library's build output. Its inputs are
-that build output, the tests, the tsconfigs of the package and of the root, the test runner
-configs, `package.json`, the modules of the check, those under `scripts/shared/` — the
-tsconfig reader it shares with `checkNameableTypes` and the fence reader it shares with the
-checks of the guides among them — and every Markdown file git tracks: a marked block can
-sit in any tracked Markdown file, and one that stops compiling has to turn the target red.
+`builtLibrary`, the tests, the tsconfigs of the package and of the root, the test runner
+configs, the `package.json` of the package, the modules of the check, those under
+`scripts/shared/` — the tsconfig reader it shares with `checkNameableTypes` and the fence
+reader it shares with the checks of the guides among them — and every Markdown file git
+tracks: a marked block can sit in any tracked Markdown file, and one that stops compiling
+has to turn the target red.
 `project.json` names those files by the directories that hold tracked docs, and the five at
 the root by name: `AGENTS.md`, `CLAUDE.md`, `README.md`, `audit.md`, which `pnpm audit:md`
 writes, and `remediation-plan.md`. So an untracked note in any other place — which the
@@ -131,6 +142,7 @@ program a `typecheck` target compiles and holds the inputs of the target to the 
 ones among them.
 
 Named inputs worth knowing: `sharedTsconfigs` (root + project tsconfig),
+`builtLibrary` (what a consumer reads of the built library, above),
 `makePackageJson` (everything that feeds the publish manifest, the root `package.json`
 included) and `agentPackage` (the catalog, the Markdown files right under `docs/`, their
 `guides.json` and their images, the skill, and the scripts that write them into `dist/`) —
@@ -837,6 +849,10 @@ briefing eval and the preview generator of the lookbook run under `node --test`
 - `scripts/nxInputs/agentPackageInputs.test.mjs` runs git and Nx: it holds the inputs of
   `twopoint5d:build` to every file the agent package is made of, so that the Nx cache
   replays no outdated package.
+- `scripts/nxInputs/builtLibraryInputs.test.mjs` runs Nx: it holds the inputs of the tests
+  and type checks that run against the built library to its code and its manifests, without
+  the rest of its `dist/`, and those of `lookbook:build` to the whole of it (§2). It is the
+  one spec of this run that needs the library built, and it says so when `dist/` is missing.
 - `scripts/nxInputs/lookbookSiteInputs.test.mjs` runs git and Nx as well: it holds the
   inputs of `lookbook:build` and `lookbook:typecheck` to the tracked guides and catalog
   files, the changelog and every source file the site imports from outside the app, those

@@ -108,13 +108,15 @@ All from the repo root. Node `^24.16.0 || >=26.3.0` (no 25.x), pnpm `>=10.22.0` 
   the catalog, one that rewrites the links of the guides that leave the shipped set, one
   that writes the agent package into a directory, one that holds the skill's links to its
   folder, the site's absolute URLs and the catalog, one that asks Nx whether the library's
-  build sees every file the agent package is made of, one that asks Nx whether the site's
-  build sees the README and the changelog the URL contract reads, one that holds the
-  preview images of the lookbook to its demos, ids and card size, one that holds the
-  credits of the site to the files it ships and the art its demos load, one that holds the
-  stills of the landing page to the size of their `<img>`, one that holds the
-  view-transition names of the lookbook's navbar to its two pages and the stylesheets to
-  those names, one that asks Nx whether every tracked Markdown file is an input of the
+  build sees every file the agent package is made of, one that asks Nx whether the tests and
+  type checks that run against the built library see its code and manifests and nothing else
+  of its `dist/` — the one that needs `pnpm build:twopoint5d` first —, one that asks Nx
+  whether the site's build sees the README and the changelog the URL contract reads,
+  one that holds the preview images of the lookbook to its demos, ids and card size, one
+  that holds the credits of the site to the files it ships and the art its demos load, one
+  that holds the stills of the landing page to the size of their `<img>`, one that holds
+  the view-transition names of the lookbook's navbar to its two pages and the stylesheets
+  to those names, one that asks Nx whether every tracked Markdown file is an input of the
   docs' type check, one that asks Nx whether every tracked file under the library's `src/`
   is an input of its Vitest targets, and one that holds the publish script to Node's
   built-ins; the Nx project `scripts` has no `test` target, so `pnpm test` leaves them out

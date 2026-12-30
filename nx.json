@@ -56,6 +56,11 @@
   },
   "namedInputs": {
     "sharedTsconfigs": ["{projectRoot}/tsconfig.json", "{workspaceRoot}/tsconfig.json"],
+    "builtLibrary": [
+      "{workspaceRoot}/packages/twopoint5d/package.json",
+      {"dependentTasksOutputFiles": "**/dist/package.json", "transitive": true},
+      {"dependentTasksOutputFiles": "**/dist/lib/**/*", "transitive": true}
+    ],
     "makePackageJson": [
       "{projectRoot}/package.json",
       "{projectRoot}/package.override.json",

@@ -35,7 +35,7 @@
         "{workspaceRoot}/scripts/catalog/readCatalog.mjs",
         "{workspaceRoot}/scripts/shared/markdownFences.mjs",
         "{workspaceRoot}/scripts/shared/markdownLinks.mjs",
-        {"dependentTasksOutputFiles": "**/*", "transitive": true}
+        "builtLibrary"
       ]
     },
     "build": {
@@ -72,7 +72,7 @@
         "{workspaceRoot}/pnpm-workspace.yaml",
         "{workspaceRoot}/scripts/shared/markdownFences.mjs",
         "{workspaceRoot}/scripts/shared/markdownLinks.mjs",
-        {"dependentTasksOutputFiles": "**/*", "transitive": true}
+        "builtLibrary"
       ]
     },
     "coverage": {
@@ -94,7 +94,7 @@
         "{workspaceRoot}/pnpm-workspace.yaml",
         "{workspaceRoot}/scripts/shared/markdownFences.mjs",
         "{workspaceRoot}/scripts/shared/markdownLinks.mjs",
-        {"dependentTasksOutputFiles": "**/*", "transitive": true}
+        "builtLibrary"
       ],
       "outputs": ["{projectRoot}/coverage"]
     }

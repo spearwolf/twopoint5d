@@ -3,9 +3,9 @@
 // at /changelog/, all read at build time from outside the app. Nx replays a cached build and type check as long as their inputs hash
 // the same, so this spec holds those inputs to the changelog and to every file git tracks in the two
 // directories (the proposals left out, which the site does not render): a changed guide or entry
-// builds the site again. It holds the same for the files the modules and pages of the app import, and keeps
-// the texts of the site off the dist/ of the library. The specs of the app read the data files of its
-// assets from disk, so the inputs of `test` and `coverage` hold those too.
+// builds the site again. It holds the same for the files the modules and pages of the app import, and
+// fails on an import of a text of the library from its dist/. The specs of the app read the data
+// files of its assets from disk, so the inputs of `test` and `coverage` hold those too.
 
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
@@ -92,8 +92,10 @@ const importedByTheSite = importedFromOutsideTheApp(filesIn(path.join(appDir, 's
 
 // The dist/ of the library is as old as its last build, and the dev server builds it only once, as it
 // starts: a text read from there is a second copy that lags behind its source. The manifest is the
-// exception, because only its built form has the peer ranges resolved.
-it('the site takes no text of the library from its dist/', () => {
+// exception, because only its built form has the peer ranges resolved. A file read by its path goes
+// unseen here, and one module reads the Markdown files of dist/ that way on purpose: the URL contract
+// holds the links of the package as it ships.
+it('no module or page of the site imports a text of the library from its dist/', () => {
   assert.ok(importedByTheSite.length > 0, 'the import resolver found nothing, so it is broken');
   assert.deepEqual(
     importedByTheSite.filter((file) => file.startsWith(LIBRARY_DIST) && file !== `${LIBRARY_DIST}package.json`),

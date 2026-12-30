@@ -13,7 +13,7 @@
         "{workspaceRoot}/apps/lookbook/public/assets/skinball-256.png",
         "{workspaceRoot}/apps/lookbook/public/assets/platformer/bot*.png",
         "{workspaceRoot}/apps/lookbook/public/assets/sine-scroller/chrome-32*",
-        {"dependentTasksOutputFiles": "**/*", "transitive": true}
+        "builtLibrary"
       ]
     },
     "quick": {
@@ -28,7 +28,7 @@
         "{workspaceRoot}/apps/lookbook/public/assets/skinball-256.png",
         "{workspaceRoot}/apps/lookbook/public/assets/platformer/bot*.png",
         "{workspaceRoot}/apps/lookbook/public/assets/sine-scroller/chrome-32*",
-        {"dependentTasksOutputFiles": "**/*", "transitive": true}
+        "builtLibrary"
       ]
     },
     "typecheck": {
@@ -57,7 +57,7 @@
         "!{workspaceRoot}/scripts/checkDocSnippets/*.test.mjs",
         "{workspaceRoot}/scripts/shared/*.mjs",
         "!{workspaceRoot}/scripts/shared/*.test.mjs",
-        {"dependentTasksOutputFiles": "**/*", "transitive": true}
+        "builtLibrary"
       ]
     }
   }

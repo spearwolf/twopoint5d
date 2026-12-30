@@ -17,6 +17,9 @@ export default defineConfig({
     // the demo pages themselves are left to the preview generator
     include: ['src/**/*.spec.ts'],
     environment: 'node',
+    // the cache would keep the file `@spearwolf/twopoint5d` resolved to: a changed `exports` in the
+    // manifest of the library leaves the text of a spec as it is, and with it the cached module
+    fsModuleCache: false,
     // more workers than this finish no sooner — the longest specs set the time — and only take the
     // cores and the memory from whoever works on the machine meanwhile
     maxWorkers: Math.min(8, Math.max(1, availableParallelism() - 1)),
