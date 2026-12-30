@@ -4,13 +4,13 @@
 
 | Health-Score | Code &amp; Laufzeit | Projekt-Harness | Prüfumfang |
 | --- | --- | --- | --- |
-| **94** | 96 | 93 | 58 %, 57,5 von 98,9 kLOC gelesen |
-| █████████░ | █████████░ | █████████░ | ██████░░░░ |
+| **98** | 96 | 100 | 58 %, 57,5 von 98,9 kLOC gelesen |
+| █████████░ | █████████░ | ██████████ | ██████░░░░ |
 
 Die TypeScript-Bibliothek `@spearwolf/twopoint5d` rendert 2.5D-Echtzeitgrafik auf three.js mit `WebGPURenderer` und TSL: sehr viele Sprites, Billboards, Bitmap-Text und Tile-Karten, die per Instanced Rendering in wenigen Draw Calls auf die GPU gehen. Kern ist das Vertex-Object-Modell, dessen generierte Accessoren direkt in gepoolte Typed Arrays schreiben; darauf setzen Sprite-Kinds aus kombinierbaren Features, ein referenzgezählter `TextureStore`, ein `Display` mit Frame-Loop und ein `StageRenderer`, den der `StageDirector` zu einem Stapel von Layern mit Transitions erweitert. Seit dem letzten Audit kamen die Bausteine einer offenen Landschaft dazu: Felder aus Sprites, Impostors und Modellen, `Terrain`, `Scatter`, `Wind`, `Water`, `GrassField`, Bodenschatten und Spuren. Das Nx/pnpm-Monorepo enthält außerdem eine Browsersuite unter WebGPU und WebGL 2, die Skripte der Publish-Pipeline und die Astro-Site twopoint5d.dev.
 
-🔁 Seit dem Audit vom 10.12.2026: 21 behoben · 43 neu  
-🔁 Nachgeführt durch den Remediation-Lauf vom 29.12.2026
+🔁 Seit dem Audit vom 10.12.2026: 27 behoben · 37 neu  
+🔁 Nachgeführt durch den Remediation-Lauf vom 30.12.2026
 
 ## Tech-Stack
 
@@ -29,15 +29,15 @@ Die TypeScript-Bibliothek `@spearwolf/twopoint5d` rendert 2.5D-Echtzeitgrafik au
 | Bereich | 🔴 Kritisch | 🟠 Hoch | 🟡 Mittel | 🔵 Niedrig | ⚪ Info |
 | --- | --- | --- | --- | --- | --- |
 | Code &amp; Laufzeit | · | · | 2 | 35 | · |
-| Projekt-Harness | · | · | 1 | 5 | · |
+| Projekt-Harness | · | · | · | · | · |
 
 ### Code &amp; Laufzeit: 96
 
 Drei Befunde treffen realistische Pfade hart: Ein Raycast auf ein `TerrainMesh` ohne gezeigte Kachel friert den Tab ein, `FeatureMeshes` zerstört quantisierte Modelle (gltfpack) ohne Meldung, und ein verschachtelter `StageDirector` springt durch seine Transition, wenn der äußere auf Anforderung zeichnet. Darunter liegen vor allem Randbedingungen: Listener, die mitten in einem Aufruf entsorgen, zurücksetzen oder umhängen, ein Wechsel der `atlasUrl`, der scheitert, und `maxFps` unter WebKit, das nach Messung bis auf rund 50 statt 60 fps fällt. In den neuen Landschafts-Bausteinen fehlen an einigen Stellen die Zusagen, die der ältere Code schon hält — nach `dispose()` nichts mehr sammeln, `isDisposed`, Listener loslassen. Die Struktur trägt: keine Import-Zyklen, keine Abhängigkeit gegen die dokumentierte Schichtung.
 
-### Projekt-Harness: 93
+### Projekt-Harness: 100
 
-Das Gerüst ist dicht: alle fünf CI-Jobs sind auf `main` Pflicht, Actions sind per SHA gepinnt, `pnpm audit` meldet nichts außer den begründeten Ausnahmen. Der einzige mittlere Befund betrifft das neue Pages-Deployment, das nach einem langsamen oder wiederholten CI-Lauf einen überholten Stand von `main` veröffentlichen kann. Der Rest sind kleine Lücken in dem, was die Prüfungen sehen: eine handgepflegte Coverage-Liste im Lookbook, Konfigurationsdateien ohne Typprüfung und eine Assertion, die sich selbst vergleicht.
+Das Gerüst ist dicht: alle fünf CI-Jobs sind auf `main` Pflicht, Actions sind per SHA gepinnt, `pnpm audit` meldet nichts außer den begründeten Ausnahmen. Die sechs Befunde des Audits, der mittlere zum Pages-Deployment darunter, sind im Remediation-Lauf vom 2026-12-30 behoben; offen ist in diesem Bereich keiner. Der Pages-Workflow ist in seiner neuen Form noch nicht auf GitHub gelaufen.
 
 ```mermaid
 pie showData title Kategorien
@@ -45,18 +45,17 @@ pie showData title Kategorien
   "Konsistenz" : 10
   "Memory Leaks & Ressourcen" : 8
   "Öffentliche API" : 4
-  "Testabdeckung & Teststrategie" : 3
-  "Weiteres" : 5
+  "Async & Concurrency" : 2
 ```
 
 ### 📦 Packages
 
 | Package | Health-Score | Findings |
 | --- | --- | --- |
-| **@spearwolf/twopoint5d** `packages/twopoint5d` | █████████░ 97 | 39 |
-| **workspace** `.` | █████████░ 98 | 1 |
-| **twopoint5d-testing** `packages/twopoint5d-testing` | █████████░ 99,5 | 1 |
-| **lookbook** `apps/lookbook` | █████████░ 99 | 2 |
+| **@spearwolf/twopoint5d** `packages/twopoint5d` | █████████░ 98 | 37 |
+| **workspace** `.` | ██████████ 100 | 0 |
+| **twopoint5d-testing** `packages/twopoint5d-testing` | ██████████ 100 | 0 |
+| **lookbook** `apps/lookbook` | ██████████ 100 | 0 |
 
 ## Architektur & Belastung
 
@@ -105,7 +104,7 @@ flowchart TB
   class n_map2d mild
   class n_stage_art unread
   class n_sprites warm
-  class n_stage mild
+  class n_stage warm
   class n_texture warm
   class n_display mild
   class n_vertex_objects mild
@@ -115,53 +114,53 @@ Module der Library von oben nach unten in Importrichtung, ermittelt aus den rela
 
 | Feature | Belastung | Findings |  |
 | --- | --- | --- | --- |
-| 🌡️ **Wasser, Gras &amp; Bodenschatten** | ███████░░░░░ | 🔵 7 | Neu: Water mit Wellen, Durchsicht und Spiegelung, GrassField aus einzelnen Halmen und GroundShadowMap für die Schatten von Feldern und Meshes auf dem Boden. |
-| 🌡️ **Texturen &amp; Atlanten** | ███████░░░░░ | 🟡 1 🔵 3 | TextureAtlas, TileSet, Loader für TexturePacker, free-tex-packer und Aseprite, FrameTable, DynamicAtlas, der referenzgezählte TextureStore mit seinen Ressourcen und FrameBasedAnimations. |
-| 🌡️ **Fields** | ██████░░░░░░ | 🔵 6 | Neu: SpriteField und ImpostorField halten tausende stehende Objekte in Bodenkacheln; FieldSquares und ObjectSquares bepflanzen eine endlose Landschaft Quadrat für Quadrat, PlantingBudget begrenzt die Arbeit je Frame. |
-| 🌡️ **Sprites, Impostors &amp; Meshes** | ██████░░░░░░ | 🟡 1 🔵 2 | Sprite-Kinds aus kombinierbaren Features, Passes für Schatten und Spiegelung, gebackene Oktaeder-Impostors, GPU-Picking — und FeatureMeshes, die 3D-Modelle mit denselben Features tausendfach zeichnen. |
-| 🌡️ **Pick-Targets** | ████░░░░░░░░ | 🔵 4 | PickRegistry — die Pick-Targets der Stages einer Seite samt Occludern und die Antwort darauf, was unter einem Bildschirmpunkt liegt, für Maus und Touch. |
-| 🌱 **Stages &amp; Render-Pipeline** | ███░░░░░░░░░ | 🔵 3 | Stage2D mit Orthographic- und ParallaxProjection, Stage2D#postProcess, Canvas2DStage, der RenderTarget-Pool und der StageRenderer, der Stages direkt, über interne RenderTargets oder als Pass-Nodes einer RenderPipeline komponiert. |
-| 🌱 **Display &amp; Frame-Loop** | ██░░░░░░░░░░ | 🔵 2 | Canvas, WebGPURenderer, Resize-Modell mit Pixel-Ratio-Schranke, Pixel-Zoom, AdaptiveResolution, Stylesheets, Frame-Loops samt Chronometer, DisplayFullscreen und der FramePacer für das Zeichnen auf Anforderung. |
-| 🌱 **Boden, Streuung &amp; Wind** | █░░░░░░░░░░░ | 🔵 1 | Neu: Terrain und TerrainMesh aus einer Höhenfunktion für Shader und CPU, Scatter für natürliche Verteilung, GroundTracks für Abdrücke im Boden und Wind. |
-| 🌱 **Map2D** | █░░░░░░░░░░░ | 🔵 1 | Streaming von Tile-Karten: Sichtbarkeit per Kamera-Frustum oder Rechteck, Tile-Streamer und -Renderer, TileSprites und räumliche Indizes. |
-| 🌱 **Partikel** | █░░░░░░░░░░░ | 🔵 1 | ParticleEmitter — CPU-Partikel eines ParticleDef in einem eigenen FeatureSprites, tiefensortiert, mit Bursts und capacityOf(). |
-| 🌱 **Stage-Director &amp; Masken** | █░░░░░░░░░░░ | 🔵 1 | StageDirector als Stapel von Stage-Layern mit Transitions (push/pop/replace/show, freeze, precompile), neu mit Zeichnen auf Anforderung und Verify-Modus, die Effekte von crossfade() bis matte(), StageMask samt inWorldOf() und der Shape-Cache. |
-| 🌱 **Vertex Objects** | █░░░░░░░░░░░ | 🔵 1 | Deskriptoren, gepoolte Typed Arrays mit generierten Accessoren, Sortierung und Adoption von Pools und die (instanzierten) BufferGeometries, die den Pool in einem Draw Call an three.js geben. |
+| 🌡️ **Wasser, Gras &amp; Bodenschatten** | ████████████ | 🔵 7 | Neu: Water mit Wellen, Durchsicht und Spiegelung, GrassField aus einzelnen Halmen und GroundShadowMap für die Schatten von Feldern und Meshes auf dem Boden. |
+| 🌡️ **Texturen &amp; Atlanten** | ████████████ | 🟡 1 🔵 3 | TextureAtlas, TileSet, Loader für TexturePacker, free-tex-packer und Aseprite, FrameTable, DynamicAtlas, der referenzgezählte TextureStore mit seinen Ressourcen und FrameBasedAnimations. |
+| 🌡️ **Fields** | ██████████░░ | 🔵 6 | Neu: SpriteField und ImpostorField halten tausende stehende Objekte in Bodenkacheln; FieldSquares und ObjectSquares bepflanzen eine endlose Landschaft Quadrat für Quadrat, PlantingBudget begrenzt die Arbeit je Frame. |
+| 🌡️ **Sprites, Impostors &amp; Meshes** | ██████████░░ | 🟡 1 🔵 2 | Sprite-Kinds aus kombinierbaren Features, Passes für Schatten und Spiegelung, gebackene Oktaeder-Impostors, GPU-Picking — und FeatureMeshes, die 3D-Modelle mit denselben Features tausendfach zeichnen. |
+| 🌡️ **Pick-Targets** | ███████░░░░░ | 🔵 4 | PickRegistry — die Pick-Targets der Stages einer Seite samt Occludern und die Antwort darauf, was unter einem Bildschirmpunkt liegt, für Maus und Touch. |
+| 🌡️ **Stages &amp; Render-Pipeline** | █████░░░░░░░ | 🔵 3 | Stage2D mit Orthographic- und ParallaxProjection, Stage2D#postProcess, Canvas2DStage, der RenderTarget-Pool und der StageRenderer, der Stages direkt, über interne RenderTargets oder als Pass-Nodes einer RenderPipeline komponiert. |
+| 🌱 **Display &amp; Frame-Loop** | ███░░░░░░░░░ | 🔵 2 | Canvas, WebGPURenderer, Resize-Modell mit Pixel-Ratio-Schranke, Pixel-Zoom, AdaptiveResolution, Stylesheets, Frame-Loops samt Chronometer, DisplayFullscreen und der FramePacer für das Zeichnen auf Anforderung. |
+| 🌱 **Boden, Streuung &amp; Wind** | ██░░░░░░░░░░ | 🔵 1 | Neu: Terrain und TerrainMesh aus einer Höhenfunktion für Shader und CPU, Scatter für natürliche Verteilung, GroundTracks für Abdrücke im Boden und Wind. |
+| 🌱 **Map2D** | ██░░░░░░░░░░ | 🔵 1 | Streaming von Tile-Karten: Sichtbarkeit per Kamera-Frustum oder Rechteck, Tile-Streamer und -Renderer, TileSprites und räumliche Indizes. |
+| 🌱 **Partikel** | ██░░░░░░░░░░ | 🔵 1 | ParticleEmitter — CPU-Partikel eines ParticleDef in einem eigenen FeatureSprites, tiefensortiert, mit Bursts und capacityOf(). |
+| 🌱 **Stage-Director &amp; Masken** | ██░░░░░░░░░░ | 🔵 1 | StageDirector als Stapel von Stage-Layern mit Transitions (push/pop/replace/show, freeze, precompile), neu mit Zeichnen auf Anforderung und Verify-Modus, die Effekte von crossfade() bis matte(), StageMask samt inWorldOf() und der Shape-Cache. |
+| 🌱 **Vertex Objects** | ██░░░░░░░░░░ | 🔵 1 | Deskriptoren, gepoolte Typed Arrays mit generierten Accessoren, Sortierung und Adoption von Pools und die (instanzierten) BufferGeometries, die den Pool in einem Draw Call an three.js geben. |
 | 🌫️ **Bitmap-Text** | ░░░░░░░░░░░░ | nicht gelesen | BitmapFont liest AngelCode BMFont als Text, XML und JSON; layoutText() setzt Kerning, Ausrichtung und Umbruch, writeText() legt je Glyphe ein Sprite an. |
 | 🌫️ **Camera-Rig** | ░░░░░░░░░░░░ | nicht gelesen | CameraRig bewegt die Kamera einer Stage2D über ihre Projektion — Shots, Tracks mit lerp() und Clips, Flights mit Dolly-Zoom beim Linsenwechsel, Lock-on auf Object3Ds —, dazu CameraProjection, framing() und der Camera-Driver-Hook von Stage2D. |
 | 🌫️ **Input-Controls** | ░░░░░░░░░░░░ | nicht gelesen | PanControl2D für Maus-, Touch- und Tastatur-Panning auf Basis von InputControlBase. |
 | 🌫️ **Lookbook: Stage-Demos** | ░░░░░░░░░░░░ | nicht gelesen | Die Astro-Demos der Stage-Masken und Transitions — Szenen-Klassen und Demo-Seiten, die als lebende Doku des StageDirector dienen; in diesem Lauf nicht gelesen. |
 | 🌫️ **Stage Art** | ░░░░░░░░░░░░ | nicht gelesen | Gemalte Szenen aus Aseprite-Dateien, Layer-PNGs oder gepackten Atlanten — jeder Layer ein Quad in der Ebene einer Stage, bewegt über Posen und artTrack(), alle Layer einer Art als ein FeatureSprites in einem Draw Call. |
-| 🔥 **projektweit** | ████████████ | 🟡 1 🔵 8 | Findings, die mehrere Features oder keines betreffen. |
+| 🌡️ **projektweit** | █████░░░░░░░ | 🔵 3 | Findings, die mehrere Features oder keines betreffen. |
 
 ## 🔥 Hotspot-Dateien
 
 | Fundstelle | Belastung | Findings |
 | --- | --- | --- |
 | `packages/twopoint5d/src/picking/PickRegistry.ts` | ████████████ | 4 |
-| `.github/workflows/pages.yml` | ████████████ | 1 |
 | `packages/twopoint5d/src/sprites/FeatureSprites/FeatureSpritesMaterial.ts` | ████████████ | 1 |
 | `packages/twopoint5d/src/texture/AtlasTextureResource.ts` | ████████████ | 1 |
 | `packages/twopoint5d/src/fields/FieldSquares.ts` | █████████░░░ | 3 |
 | `packages/twopoint5d/src/water/Water.ts` | █████████░░░ | 3 |
 | `packages/twopoint5d/src/fields/ImpostorField.ts` | ██████░░░░░░ | 2 |
 | `packages/twopoint5d/src/fields/SpriteField.ts` | ██████░░░░░░ | 2 |
+| `packages/twopoint5d/src/ground-shadows/GroundShadowMap.ts` | ██████░░░░░░ | 2 |
 
 ## Verlauf
 
-78 → 69 → 70 → 72 → 78 → 100 → 79 → 88 → 100 → 85 → 100 → 100 → 87 → 100 → 94 → 100 → 94 → 100 → 90 → 94
+69 → 70 → 72 → 78 → 100 → 79 → 88 → 100 → 85 → 100 → 100 → 87 → 100 → 94 → 100 → 94 → 100 → 90 → 94 → 98
 
 ```mermaid
 xychart-beta
   title "Health-Score"
-  x-axis ["26.09.", "26.09. (2)", "27.09.", "28.09.", "29.09.", "30.09.", "21.10.", "21.10. (2)", "22.10.", "23.10.", "24.10.", "25.10.", "31.10.", "01.11.", "17.11.", "18.11.", "10.12.", "10.12. (2)", "29.12.", "29.12. (2)"]
+  x-axis ["26.09.", "27.09.", "28.09.", "29.09.", "30.09.", "21.10.", "21.10. (2)", "22.10.", "23.10.", "24.10.", "25.10.", "31.10.", "01.11.", "17.11.", "18.11.", "10.12.", "10.12. (2)", "29.12.", "29.12. (2)", "30.12."]
   y-axis "Health-Score" 0 --> 100
-  line [78, 69, 70, 72, 78, 100, 79, 88, 100, 85, 100, 100, 87, 100, 94, 100, 94, 100, 90, 94]
+  line [69, 70, 72, 78, 100, 79, 88, 100, 85, 100, 100, 87, 100, 94, 100, 94, 100, 90, 94, 98]
 ```
 
 ## Issues
 
-### 🟡 Mittel (3)
+### 🟡 Mittel (2)
 
 <details id="api-001">
 <summary><b>API-001</b> <code>material.alphaTest</code> nach dem Bau wirken lassen</summary>
@@ -193,22 +192,7 @@ Eine neue atlasUrl löscht nur den Fehlervermerk 'atlasFetch'. Die Vermerke der 
 
 </details>
 
-<details id="build-001">
-<summary><b>BUILD-001</b> Pages-Deployment eines überholten Commits verhindern</summary>
-
-🏗️ Projektaufbau &amp; Build · projektweit · Aufwand S · 📦 workspace · neu
-
-**Fundstellen:** `.github/workflows/pages.yml:41`, `.github/workflows/pages.yml:19`, `.github/workflows/ci.yml:23`
-
-Pages baut den head_sha des auslösenden CI-Laufs, ohne zu prüfen, ob er noch die Spitze von main ist. Auf main hat jeder Commit eine eigene Concurrency-Gruppe; endet der CI-Lauf eines älteren Commits nach dem eines neueren (langsamer Runner, »Re-run failed jobs«), löst er ein späteres Deployment aus und die Site fällt auf den alten Stand zurück, bis zum nächsten Push.
-
-**Beleg:** `ref: ${{ github.event.workflow_run.head_sha || github.sha }}`; docs/architecture.md beschreibt nur, dass von den wartenden Läufen der neueste bleibt — »neu« meint dabei den Auslösezeitpunkt, nicht die Commit-Reihenfolge.
-
-**Empfehlung:** Im build-Job vor dem Checkout die Spitze von main abfragen (gh api repos/$GITHUB_REPOSITORY/commits/main) und Build samt Deploy überspringen, wenn head_sha nicht mehr die Spitze ist; alternativ bei workflow_run immer die Spitze bauen, sofern deren CI grün ist.
-
-</details>
-
-### 🔵 Niedrig (40)
+### 🔵 Niedrig (35)
 
 <details id="api-002">
 <summary><b>API-002</b> places.species gegen die Species des Scatter prüfen</summary>
@@ -462,21 +446,6 @@ Der `resizeTo`-Callback bekommt das Display und ist fremder Code. Disposed er es
 **Beleg:** `settled: () => this.#pending === 0 && this.#runs.length === 0`
 
 **Empfehlung:** In settled() auch #fieldDisposed() gelten lassen und einen Test dafür ergänzen.
-
-</details>
-
-<details id="build-002">
-<summary><b>BUILD-002</b> vitest.config.ts in die Nx-Inputs des Lookbook-Typechecks aufnehmen</summary>
-
-🏗️ Projektaufbau &amp; Build · projektweit · Aufwand S · 📦 lookbook · neu
-
-**Fundstelle:** `apps/lookbook/project.json:17`
-
-astro check prüft apps/lookbook/vitest.config.ts mit (tsconfig.json schließt sie nicht aus), die Input-Liste des typecheck-Targets nennt sie aber nicht. Eine Änderung nur an dieser Datei spielt das gecachte grüne Ergebnis zurück.
-
-**Beleg:** inputs: src/**, assets-src/**, astro.config.mjs, package.json, sharedTsconfigs, … — kein vitest.config.ts
-
-**Empfehlung:** `{projectRoot}/vitest.config.ts` zu den Inputs von typecheck hinzufügen.
 
 </details>
 
@@ -769,64 +738,6 @@ ImpostorField ist eventized, dispose() ruft aber kein off(this); nachgemessen bl
 
 </details>
 
-<details id="test-001">
-<summary><b>TEST-001</b> Coverage-Liste des Lookbooks an die Specs binden</summary>
-
-🧪 Testabdeckung &amp; Teststrategie · projektweit · Aufwand S · 📦 lookbook · neu
-
-**Fundstelle:** `apps/lookbook/vitest.config.ts:33`
-
-Die gemessenen Module sind von Hand aufgezählt, und nichts hält die Liste vollständig. Mehrere Module mit eigener Spec fehlen (creatureMood, llmsTxt, agentCommands, tall-grass/Controls, gale-wood/folkSchedule, lane, places, trunks, shieldmaiden-ride/Finds); ein Rückgang ihrer Abdeckung lässt das Gate grün.
-
-**Beleg:** Abgleich `src/**/*.spec.ts` gegen `coverage.include`: 9 Module mit gleichnamiger Spec nicht gelistet.
-
-**Empfehlung:** Die fehlenden Module eintragen, Schwellen neu messen und wie bei scripts/coverage/libraryCoverageThresholds.test.mjs einen Spec ergänzen, der für jede `X.spec.ts` mit `X.ts` den Eintrag (oder eine begründete Ausnahme) verlangt.
-
-</details>
-
-<details id="test-002">
-<summary><b>TEST-002</b> Tautologische Assertion nach dispose() in Water.spec ersetzen</summary>
-
-🧪 Testabdeckung &amp; Teststrategie · projektweit · Aufwand S · 📦 @spearwolf/twopoint5d · neu
-
-**Fundstelle:** `packages/twopoint5d/src/water/Water.spec.ts:578`
-
-Der Test vergleicht water.height(0, 0) mit sich selbst und prüft damit nur, dass der Wert endlich ist, nicht dass setWind()/setLook() nach dispose() wirkungslos bleiben.
-
-**Beleg:** `expect(water.height(0, 0)).toBeCloseTo(water.height(0, 0));`
-
-**Empfehlung:** Die Höhe vor setWind()/setLook() merken und danach damit vergleichen.
-
-</details>
-
-<details id="test-003">
-<summary><b>TEST-003</b> Debug-Modus eines Watch-Laufs: die Firefox-Seite immer im sichtbaren Browser öffnen</summary>
-
-🧪 Testabdeckung &amp; Teststrategie · projektweit · Aufwand S · 📦 twopoint5d-testing · neu
-
-**Fundstellen:** `packages/twopoint5d-testing/web-test-runner.config.js:55`, `packages/twopoint5d-testing/web-test-runner.config.js:33`
-
-onePagePerBrowser() gibt jeder gleichzeitigen Firefox-Seite einen eigenen Prozess und nimmt einen Browser erst wieder, wenn sein Context geschlossen ist. Im Debug-Modus eines Watch-Laufs schließt der Launcher den Context nie. Ab dem zweiten Debuggen in derselben Sitzung landet die Seite deshalb in einem unsichtbaren Browser. Kein Script des Repos startet einen Watch-Lauf, das Gate ist nicht betroffen; der Kommentar über den Pools nennt den sichtbaren Browser ohne diese Einschränkung. Aufgefallen in Remediation-Lauf vom 2026-12-29.
-
-**Beleg:** Urteil des Reviewers zum Umbau von `createBrowserContext` für Firefox (e6a59451), am Code gelesen.
-
-**Empfehlung:** Im Debug-Browser jede Seite ohne Pool öffnen, also `browser.newContext()` direkt zurückgeben, und den Kommentar daran anpassen.
-
-</details>
-
-<details id="type-001">
-<summary><b>TYPE-001</b> Test- und Build-Konfigurationen typprüfen</summary>
-
-🏷️ Typsicherheit (TS) · projektweit · Aufwand S · 📦 @spearwolf/twopoint5d · neu
-
-**Fundstellen:** `packages/twopoint5d/tsconfig.json:2`, `packages/twopoint5d-testing/tsconfig.json:15`, `packages/twopoint5d/vite.config.ts:1`, `packages/twopoint5d-testing/web-test-runner.config.js:1`
-
-vite.config.ts der Library liegt außerhalb von `include: ["src"]`, web-test-runner.config.js außerhalb von `include: ["test"]`. Beide tragen Typen bzw. JSDoc, die kein Lauf prüft; ein falsch geschriebener Optionsschlüssel (etwa bei Coverage-Schwellen oder Launchern) bleibt still wirkungslos.
-
-**Empfehlung:** Beide Dateien in die Typecheck-Konfigurationen (tsconfig.typecheck.json mit angepasstem rootDir bzw. tsconfig.json des Testpakets mit Node-Typen) und in die Nx-Inputs aufnehmen.
-
-</details>
-
 ### ❓ Offene Frage (4)
 
 <details id="q-001">
@@ -1008,6 +919,7 @@ Gesamt:           √(Code · Harness)
 - Die drei hohen Befunde sind am Quelltext gegengelesen. Vier Punkte standen schon als GitHub-Issues #80 bis #83 offen; sie sind hier aufgenommen, damit das Backlog vollständig ist, und verweisen auf ihr Issue.
 - Die Fix-Bilanz ist heuristisch über `git blame` der Hauptfundstelle: Kein Befund geht auf einen Fix des Laufs vom 2026-12-10 zurück; die fünf Treffer auf seine Commits sind verschobener oder umgebauter Code, dessen Verhalten schon vorher so war.
 - Nachgeführt nach dem Remediation-Lauf vom 2026-12-29: 4 Commits (379e7b37 bis e6a59451) schließen alle 21 Befunde mit Schweregrad hoch oder mittel aus Korrektheit, Performance und Ressourcen, jeder mit Reviewer-Urteil und Fundstelle belegt. Mangels Beleg blieb keiner offen. API-001, ASYNC-001 und BUILD-001 sowie alles mit niedrigem Schweregrad lagen außerhalb des Scopes. Der Code wurde seit dem Audit nicht neu geprüft; Zeilenangaben offener Befunde können sich verschoben haben.
+- Nachgeführt nach dem Remediation-Lauf vom 2026-12-30: 4 Commits (995c1319 bis 4e35076b) schließen alle 6 Befunde des Bereichs Project-Harness, jeder mit Reviewer-Urteil und Fundstelle belegt; mangels Beleg blieb keiner offen. Dazu 48 vorbestehende Stellen, die das Audit nicht kannte, 27 davon Aussagen in `docs/architecture.md`, `AGENTS.md` und einem Kommentar. Der Bereich Code lag außerhalb des Scopes. Der Pages-Workflow ist nur mit actionlint und dem Shell-Schritt gegen die GitHub-API geprüft, nicht als Lauf auf GitHub. Der Code wurde seit dem Audit nicht neu geprüft; Zeilenangaben offener Befunde können sich verschoben haben.
 
 </details>
 

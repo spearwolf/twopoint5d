@@ -4,7 +4,7 @@
     "generator": "js-ts-project-audit",
     "lang": "de",
     "templateVersion": "3.0.0",
-    "generatedAt": "2026-12-29T15:07:50.122Z"
+    "generatedAt": "2026-12-30T11:46:14.540Z"
   },
   "summary": {
     "project": "twopoint5d",
@@ -352,21 +352,17 @@
         }
       },
       "harness": {
-        "executiveSummary": "Das Gerüst ist dicht: alle fünf CI-Jobs sind auf `main` Pflicht, Actions sind per SHA gepinnt, `pnpm audit` meldet nichts außer den begründeten Ausnahmen. Der einzige mittlere Befund betrifft das neue Pages-Deployment, das nach einem langsamen oder wiederholten CI-Lauf einen überholten Stand von `main` veröffentlichen kann. Der Rest sind kleine Lücken in dem, was die Prüfungen sehen: eine handgepflegte Coverage-Liste im Lookbook, Konfigurationsdateien ohne Typprüfung und eine Assertion, die sich selbst vergleicht.",
-        "score": 93,
-        "penalty": 4.5,
+        "executiveSummary": "Das Gerüst ist dicht: alle fünf CI-Jobs sind auf `main` Pflicht, Actions sind per SHA gepinnt, `pnpm audit` meldet nichts außer den begründeten Ausnahmen. Die sechs Befunde des Audits, der mittlere zum Pages-Deployment darunter, sind im Remediation-Lauf vom 2026-12-30 behoben; offen ist in diesem Bereich keiner. Der Pages-Workflow ist in seiner neuen Form noch nicht auf GitHub gelaufen.",
+        "score": 100,
+        "penalty": 0,
         "bySeverity": {
           "critical": 0,
           "high": 0,
-          "medium": 1,
-          "low": 5,
+          "medium": 0,
+          "low": 0,
           "info": 0
         },
-        "byCategory": {
-          "build": 2,
-          "testing": 3,
-          "types": 1
-        }
+        "byCategory": {}
       }
     },
     "packages": [
@@ -374,35 +370,35 @@
         "name": "@spearwolf/twopoint5d",
         "path": "packages/twopoint5d",
         "reviewedLoc": 57488,
-        "findings": 39,
-        "score": 97
+        "findings": 37,
+        "score": 98
       },
       {
         "name": "workspace",
         "path": ".",
         "reviewedLoc": 0,
-        "findings": 1,
-        "score": 98
+        "findings": 0,
+        "score": 100
       },
       {
         "name": "twopoint5d-testing",
         "path": "packages/twopoint5d-testing",
         "reviewedLoc": 0,
-        "findings": 1,
-        "score": 99.5
+        "findings": 0,
+        "score": 100
       },
       {
         "name": "lookbook",
         "path": "apps/lookbook",
         "reviewedLoc": 0,
-        "findings": 2,
-        "score": 99
+        "findings": 0,
+        "score": 100
       }
     ],
     "previousDate": "2026-12-10",
-    "resolvedCount": 21,
+    "resolvedCount": 27,
     "scoreModel": 2,
-    "score": 94,
+    "score": 98,
     "scoring": {
       "model": 2,
       "weights": {
@@ -419,19 +415,16 @@
     "bySeverity": {
       "critical": 0,
       "high": 0,
-      "medium": 3,
-      "low": 40,
+      "medium": 2,
+      "low": 35,
       "info": 0
     },
     "byCategory": {
       "api": 4,
       "async": 2,
-      "build": 2,
       "resources": 8,
       "correctness": 13,
-      "consistency": 10,
-      "testing": 3,
-      "types": 1
+      "consistency": 10
     },
     "byComponent": {
       "sprites": 3,
@@ -448,10 +441,10 @@
       "ground": 1
     },
     "counts": {
-      "findings": 43,
+      "findings": 37,
       "improvements": 9,
       "byStatus": {
-        "new": 43
+        "new": 37
       },
       "questions": 4
     },
@@ -462,8 +455,8 @@
     },
     "lastRun": {
       "source": "remediation",
-      "date": "2026-12-29",
-      "ref": "2026-12-29"
+      "date": "2026-12-30",
+      "ref": "2026-12-30"
     }
   },
   "portrait": {
@@ -820,24 +813,6 @@
       "id": "ASYNC-001",
       "component": "texture",
       "package": "@spearwolf/twopoint5d",
-      "status": "new"
-    },
-    {
-      "category": "build",
-      "domain": "harness",
-      "severity": "medium",
-      "title": "Pages-Deployment eines überholten Commits verhindern",
-      "location": ".github/workflows/pages.yml:41",
-      "locations": [
-        ".github/workflows/pages.yml:19",
-        ".github/workflows/ci.yml:23"
-      ],
-      "description": "Pages baut den head_sha des auslösenden CI-Laufs, ohne zu prüfen, ob er noch die Spitze von main ist. Auf main hat jeder Commit eine eigene Concurrency-Gruppe; endet der CI-Lauf eines älteren Commits nach dem eines neueren (langsamer Runner, »Re-run failed jobs«), löst er ein späteres Deployment aus und die Site fällt auf den alten Stand zurück, bis zum nächsten Push.",
-      "evidence": "`ref: ${{ github.event.workflow_run.head_sha || github.sha }}`; docs/architecture.md beschreibt nur, dass von den wartenden Läufen der neueste bleibt — »neu« meint dabei den Auslösezeitpunkt, nicht die Commit-Reihenfolge.",
-      "recommendation": "Im build-Job vor dem Checkout die Spitze von main abfragen (gh api repos/$GITHUB_REPOSITORY/commits/main) und Build samt Deploy überspringen, wenn head_sha nicht mehr die Spitze ist; alternativ bei workflow_run immer die Spitze bauen, sofern deren CI grün ist.",
-      "effort": "S",
-      "id": "BUILD-001",
-      "package": "workspace",
       "status": "new"
     },
     {
@@ -1504,66 +1479,6 @@
       "status": "new"
     },
     {
-      "category": "testing",
-      "domain": "harness",
-      "severity": "low",
-      "title": "Coverage-Liste des Lookbooks an die Specs binden",
-      "location": "apps/lookbook/vitest.config.ts:33",
-      "description": "Die gemessenen Module sind von Hand aufgezählt, und nichts hält die Liste vollständig. Mehrere Module mit eigener Spec fehlen (creatureMood, llmsTxt, agentCommands, tall-grass/Controls, gale-wood/folkSchedule, lane, places, trunks, shieldmaiden-ride/Finds); ein Rückgang ihrer Abdeckung lässt das Gate grün.",
-      "evidence": "Abgleich `src/**/*.spec.ts` gegen `coverage.include`: 9 Module mit gleichnamiger Spec nicht gelistet.",
-      "recommendation": "Die fehlenden Module eintragen, Schwellen neu messen und wie bei scripts/coverage/libraryCoverageThresholds.test.mjs einen Spec ergänzen, der für jede `X.spec.ts` mit `X.ts` den Eintrag (oder eine begründete Ausnahme) verlangt.",
-      "effort": "S",
-      "id": "TEST-001",
-      "package": "lookbook",
-      "status": "new"
-    },
-    {
-      "category": "build",
-      "domain": "harness",
-      "severity": "low",
-      "title": "vitest.config.ts in die Nx-Inputs des Lookbook-Typechecks aufnehmen",
-      "location": "apps/lookbook/project.json:17",
-      "description": "astro check prüft apps/lookbook/vitest.config.ts mit (tsconfig.json schließt sie nicht aus), die Input-Liste des typecheck-Targets nennt sie aber nicht. Eine Änderung nur an dieser Datei spielt das gecachte grüne Ergebnis zurück.",
-      "evidence": "inputs: src/**, assets-src/**, astro.config.mjs, package.json, sharedTsconfigs, … — kein vitest.config.ts",
-      "recommendation": "`{projectRoot}/vitest.config.ts` zu den Inputs von typecheck hinzufügen.",
-      "effort": "S",
-      "id": "BUILD-002",
-      "package": "lookbook",
-      "status": "new"
-    },
-    {
-      "category": "types",
-      "domain": "harness",
-      "severity": "low",
-      "title": "Test- und Build-Konfigurationen typprüfen",
-      "location": "packages/twopoint5d/tsconfig.json:2",
-      "locations": [
-        "packages/twopoint5d-testing/tsconfig.json:15",
-        "packages/twopoint5d/vite.config.ts:1",
-        "packages/twopoint5d-testing/web-test-runner.config.js:1"
-      ],
-      "description": "vite.config.ts der Library liegt außerhalb von `include: [\"src\"]`, web-test-runner.config.js außerhalb von `include: [\"test\"]`. Beide tragen Typen bzw. JSDoc, die kein Lauf prüft; ein falsch geschriebener Optionsschlüssel (etwa bei Coverage-Schwellen oder Launchern) bleibt still wirkungslos.",
-      "recommendation": "Beide Dateien in die Typecheck-Konfigurationen (tsconfig.typecheck.json mit angepasstem rootDir bzw. tsconfig.json des Testpakets mit Node-Typen) und in die Nx-Inputs aufnehmen.",
-      "effort": "S",
-      "id": "TYPE-001",
-      "package": "@spearwolf/twopoint5d",
-      "status": "new"
-    },
-    {
-      "category": "testing",
-      "domain": "harness",
-      "severity": "low",
-      "title": "Tautologische Assertion nach dispose() in Water.spec ersetzen",
-      "location": "packages/twopoint5d/src/water/Water.spec.ts:578",
-      "description": "Der Test vergleicht water.height(0, 0) mit sich selbst und prüft damit nur, dass der Wert endlich ist, nicht dass setWind()/setLook() nach dispose() wirkungslos bleiben.",
-      "evidence": "`expect(water.height(0, 0)).toBeCloseTo(water.height(0, 0));`",
-      "recommendation": "Die Höhe vor setWind()/setLook() merken und danach damit vergleichen.",
-      "effort": "S",
-      "id": "TEST-002",
-      "package": "@spearwolf/twopoint5d",
-      "status": "new"
-    },
-    {
       "category": "correctness",
       "domain": "code",
       "severity": "low",
@@ -1735,27 +1650,6 @@
       "component": "stage",
       "package": "@spearwolf/twopoint5d",
       "status": "new"
-    },
-    {
-      "category": "testing",
-      "domain": "harness",
-      "severity": "low",
-      "title": "Debug-Modus eines Watch-Laufs: die Firefox-Seite immer im sichtbaren Browser öffnen",
-      "location": "packages/twopoint5d-testing/web-test-runner.config.js:55",
-      "locations": [
-        "packages/twopoint5d-testing/web-test-runner.config.js:33"
-      ],
-      "description": "onePagePerBrowser() gibt jeder gleichzeitigen Firefox-Seite einen eigenen Prozess und nimmt einen Browser erst wieder, wenn sein Context geschlossen ist. Im Debug-Modus eines Watch-Laufs schließt der Launcher den Context nie. Ab dem zweiten Debuggen in derselben Sitzung landet die Seite deshalb in einem unsichtbaren Browser. Kein Script des Repos startet einen Watch-Lauf, das Gate ist nicht betroffen; der Kommentar über den Pools nennt den sichtbaren Browser ohne diese Einschränkung. Aufgefallen in Remediation-Lauf vom 2026-12-29.",
-      "evidence": "Urteil des Reviewers zum Umbau von `createBrowserContext` für Firefox (e6a59451), am Code gelesen.",
-      "recommendation": "Im Debug-Browser jede Seite ohne Pool öffnen, also `browser.newContext()` direkt zurückgeben, und den Kommentar daran anpassen.",
-      "effort": "S",
-      "id": "TEST-003",
-      "package": "twopoint5d-testing",
-      "status": "new",
-      "origin": {
-        "kind": "induced",
-        "run": "2026-12-29"
-      }
     }
   ],
   "openQuestions": [
@@ -1790,7 +1684,8 @@
       "Über Slices hinweg zusammengeführt: der Teardown gegen werfende `dispose`-Listener (Felder, Sprites, Meshes), sieben Notizen zu ungeprüften Eingaben aus vier Slices und zwei zu unlesbaren Fehlermeldungen. Eine von mittel auf niedrig gesetzt: die entsorgte Geometrie im Konstruktor von `FeatureSprites`, weil sie Fehlbedienung voraussetzt.",
       "Die drei hohen Befunde sind am Quelltext gegengelesen. Vier Punkte standen schon als GitHub-Issues #80 bis #83 offen; sie sind hier aufgenommen, damit das Backlog vollständig ist, und verweisen auf ihr Issue.",
       "Die Fix-Bilanz ist heuristisch über `git blame` der Hauptfundstelle: Kein Befund geht auf einen Fix des Laufs vom 2026-12-10 zurück; die fünf Treffer auf seine Commits sind verschobener oder umgebauter Code, dessen Verhalten schon vorher so war.",
-      "Nachgeführt nach dem Remediation-Lauf vom 2026-12-29: 4 Commits (379e7b37 bis e6a59451) schließen alle 21 Befunde mit Schweregrad hoch oder mittel aus Korrektheit, Performance und Ressourcen, jeder mit Reviewer-Urteil und Fundstelle belegt. Mangels Beleg blieb keiner offen. API-001, ASYNC-001 und BUILD-001 sowie alles mit niedrigem Schweregrad lagen außerhalb des Scopes. Der Code wurde seit dem Audit nicht neu geprüft; Zeilenangaben offener Befunde können sich verschoben haben."
+      "Nachgeführt nach dem Remediation-Lauf vom 2026-12-29: 4 Commits (379e7b37 bis e6a59451) schließen alle 21 Befunde mit Schweregrad hoch oder mittel aus Korrektheit, Performance und Ressourcen, jeder mit Reviewer-Urteil und Fundstelle belegt. Mangels Beleg blieb keiner offen. API-001, ASYNC-001 und BUILD-001 sowie alles mit niedrigem Schweregrad lagen außerhalb des Scopes. Der Code wurde seit dem Audit nicht neu geprüft; Zeilenangaben offener Befunde können sich verschoben haben.",
+      "Nachgeführt nach dem Remediation-Lauf vom 2026-12-30: 4 Commits (995c1319 bis 4e35076b) schließen alle 6 Befunde des Bereichs Project-Harness, jeder mit Reviewer-Urteil und Fundstelle belegt; mangels Beleg blieb keiner offen. Dazu 48 vorbestehende Stellen, die das Audit nicht kannte, 27 davon Aussagen in `docs/architecture.md`, `AGENTS.md` und einem Kommentar. Der Bereich Code lag außerhalb des Scopes. Der Pages-Workflow ist nur mit actionlint und dem Shell-Schritt gegen die GitHub-API geprüft, nicht als Lauf auf GitHub. Der Code wurde seit dem Audit nicht neu geprüft; Zeilenangaben offener Befunde können sich verschoben haben."
     ]
   },
   "acknowledged": [
@@ -1968,17 +1863,6 @@
     }
   ],
   "scoreHistory": [
-    {
-      "date": "2026-09-26",
-      "score": 78,
-      "source": "remediation",
-      "scoreModel": 2,
-      "domains": {
-        "code": 85,
-        "harness": 72
-      },
-      "coverage": 1
-    },
     {
       "date": "2026-09-26",
       "score": 69,
@@ -2187,19 +2071,20 @@
         "harness": 93
       },
       "coverage": 0.581
+    },
+    {
+      "date": "2026-12-30",
+      "score": 98,
+      "source": "remediation",
+      "scoreModel": 2,
+      "domains": {
+        "code": 96,
+        "harness": 100
+      },
+      "coverage": 0.581
     }
   ],
   "fixHistory": [
-    {
-      "date": "2026-09-28",
-      "source": "remediation",
-      "ref": "2026-09-28",
-      "fixed": 26,
-      "inducedFixed": 18,
-      "inducedOpen": 9,
-      "discovered": 24,
-      "attribution": "reviewed"
-    },
     {
       "date": "2026-09-29",
       "source": "remediation",
@@ -2388,6 +2273,16 @@
       "inducedFixed": 10,
       "inducedOpen": 1,
       "discovered": 16,
+      "attribution": "reviewed"
+    },
+    {
+      "date": "2026-12-30",
+      "source": "remediation",
+      "ref": "2026-12-30",
+      "fixed": 6,
+      "inducedFixed": 6,
+      "inducedOpen": 0,
+      "discovered": 48,
       "attribution": "reviewed"
     }
   ]
