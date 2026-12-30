@@ -89,9 +89,13 @@ that build output, the tests, the package's tsconfigs and test runner configs,
 `package.json`, the modules of the check, the tsconfig reader it shares with
 `checkNameableTypes` and every Markdown file git tracks: a marked block can sit in any
 tracked Markdown file, and one that stops compiling has to turn the target red.
-`project.json` names those files by the directories that hold tracked docs, and the four
-at the root by name — `audit.md`, which `pnpm audit:md` writes, among them —, so an
-untracked note — which the check never reads — does not invalidate the cache.
+`project.json` names those files by the directories that hold tracked docs, and the five
+at the root by name: `AGENTS.md`, `CLAUDE.md`, `README.md`, `audit.md`, which
+`pnpm audit:md` writes, and `remediation-plan.md`. So an untracked note in any other
+place — which the check never reads — does not invalidate the cache. The plan of a
+remediation run and its files under `docs/remediation/` are inputs although they are
+untracked while the run lasts: its last step commits them, and the gate has to hold on
+that commit.
 `scripts/checkDocSnippets/typecheckInputs.test.mjs` asks Nx for the inputs it resolves and
 fails on a tracked `*.md` outside them; a doc in a new place gets its glob there.
 
@@ -242,9 +246,10 @@ without `.githooks/` no hook runs at all, the `pre-push` of LFS included.
   which the specs, run under Node without a DOM, do not have, and the browser suite
   covers it.
   `test:coverage` runs the specs of the lookbook as well, against the thresholds in
-  `apps/lookbook/vitest.config.ts`, set by the same rule. Its `coverage.include` names
-  the measured modules one by one, and `scripts/coverage/lookbookCoverageModules.test.mjs`
-  holds it to every module with a spec of its own name beside it.
+  `apps/lookbook/vitest.config.ts`, which sit two points under the measured percentage,
+  rounded down, as well. Its `coverage.include` names the measured modules one by one, and
+  `scripts/coverage/lookbookCoverageModules.test.mjs` holds it to every module with a spec
+  of its own name beside it.
 - `test:allocations` runs the Vitest project `allocations` (§2) without coverage: the
   heap bytes a hot-path call puts on the V8 heap, each against its limit in the spec.
 
@@ -587,8 +592,8 @@ The minor and patch updates of the toolchain arrive as one pull request, the gro
 `toolchain`. The four peer entries of the catalog stay out of it (the tool entries belong
 to the group): a jump of `three` moves the peer range of the library and is a release of
 its own, because the catalog range lands verbatim in the published manifest. So each of
-them, and every major update but those of `typescript` and `@types/node`, which it ignores
-(see below), comes as a pull request by itself, to be reviewed on its own. `playwright`
+them, and every major update but those of `@types/node`, which it ignores (see below),
+comes as a pull request by itself, to be reviewed on its own. `playwright`
 stays out of the group as well: each of its updates brings the Chromium, Firefox and
 WebKit the browser suite runs on, so it comes as a pull request of its own.
 `.github/workflows/dependabot-auto-merge.yml` turns on auto-merge for every minor and
@@ -603,9 +608,9 @@ says when the entry can go. Its value is a range from the fixed version on, no e
 so that an update of the lockfile takes the next fix. An advisory that no update and no
 override can answer — no release fixes it, or the package that depends on it cannot take
 the release that does — goes into `auditConfig.ignoreGhsas` in the same file, with a
-comment that says why it cannot reach the workspace and when the entry can go; `pnpm
-audit` leaves it out, and so do the audit step of CI (§3) and the audit filter of the
-deploy (§4); both act on a `high` or `critical` advisory alone, so an entry of lower
+comment that says why it cannot reach the workspace and when the entry can go;
+`pnpm audit` leaves it out, and so do the audit step of CI (§3) and the audit filter of
+the deploy (§4); both act on a `high` or `critical` advisory alone, so an entry of lower
 severity quiets a plain `pnpm audit` and changes nothing there. A `pnpm patch` answers
 none of them: `pnpm audit` judges a package by its version, and a patched release keeps
 it.
@@ -649,24 +654,28 @@ or by hand, a catalog entry in `pnpm-workspace.yaml`.
 
 The repo runs two TypeScripts. The catalog's `typescript` is 7.x, the native compiler —
 the root, the library and the browser tests reference it: its `tsc` builds the library and
-runs every type check but the lookbook's. TypeScript 7 exports no compiler API under
-`typescript` (only `typescript/unstable/*`, whose shape may still change), so the scripts
-that need one —
-`scripts/checkNameableTypes/findUnnameableTypes.mjs`,
-`scripts/shared/readCompilerOptions.mjs`,
-`scripts/checkDocSnippets/compileSnippets.mjs`,
-`scripts/checkPeerDependenciesOnly/findUndeclaredImports.mjs` and three specs — import
-the classic API from `@typescript/typescript6`, the package Microsoft publishes for
-exactly that. The code block check therefore compiles the marked blocks with 6.x,
-against declarations 7.x emitted. The lookbook keeps a TypeScript 6.x of its own:
-`@astrojs/check` declares `typescript ^5.0.0 || ^6.0.0` as its peer and drives the
-classic compiler API, which TypeScript 7 does not ship, and `astro check` type-checks the
-`.ts` files and `.astro` pages of the lookbook through it. The lookbook's `package.json`
-therefore names `typescript` as an alias, `npm:@typescript/typescript6`, which satisfies
-that peer; its `assets:check` runs `tsc6`, the binary of that package. Under its own
-package name the 6.x line stays out of every update of `typescript`, so Dependabot and
-`pnpm up` move the catalog's `typescript` across majors without touching the lookbook.
-The alias goes once `@astrojs/check` runs on TypeScript 7.
+runs every type check but the lookbook's. Its compiler API — `typescript/sync`,
+`typescript/async`, `typescript/ast` — is another one than the classic API of 6.x, and
+`typescript` itself exports no more than its version. The scripts and specs that drive the
+classic API (`createProgram()`, `createSourceFile()`) import it from
+`@typescript/typescript6`, the package Microsoft publishes for exactly that;
+`git grep -l typescript6 -- 'scripts/*.mjs'` lists them. The code block check therefore
+compiles the marked blocks with 6.x, against declarations 7.x emitted. The lookbook keeps
+a TypeScript 6.x of its own: `@astrojs/check` declares `typescript ^5.0.0 || ^6.0.0` as
+its peer and drives the classic compiler API, which TypeScript 7 does not ship, and
+`astro check` type-checks the `.ts` files and `.astro` pages of the lookbook through it.
+The lookbook's `package.json` therefore names `typescript` as an alias,
+`npm:@typescript/typescript6`, which satisfies that peer; its `assets:check` runs `tsc6`,
+the binary of that package. Under its own package name the 6.x line stays out of every
+update of `typescript`, so Dependabot and `pnpm up` move the catalog's `typescript` across
+majors without touching the lookbook. The alias goes once `@astrojs/check` runs on
+TypeScript 7.
+
+`nx` names `typescript ^5.9.0 || ^6.0.0` as an optional peer, but drives the API of 7.1
+where it finds one. `peerDependencyRules.allowedVersions` in `pnpm-workspace.yaml` lets
+it take `^7.1.0`, so `pnpm install` stays quiet about this one and reports every other
+peer conflict. An entry there carries a comment that says why it holds and when it can
+go, as an override does.
 
 Node and pnpm versions come from `engines` in the root `package.json`: Node
 `^24.16.0 || >=26.3.0` — the 25.x line is out — and pnpm `>=10.22.0`. The exact pnpm
@@ -784,9 +793,17 @@ briefing eval and the preview generator of the lookbook run under `node --test`
 - `scripts/docs/guideLinks.test.mjs` and `scripts/docs/guideTables.test.mjs` test their
   checkers and hold the guides under `packages/twopoint5d/docs/` to their links and to the
   cells of their tables; neither Biome nor a build reads Markdown for that.
+- `scripts/docs/wholePage.test.mjs` holds the whole page of an open world in
+  `packages/twopoint5d/docs/open-world.md` to its copy in the recipes of the skill
+  `using-twopoint5d`: the skill is installed as a folder of its own, so the page stands
+  in both.
 - `scripts/lookbook/siteBase.test.mjs` holds the pages and URLs of the lookbook to a site
   served from the root, and the origin of the site's config to the one the package links;
   a path written by hand builds fine and breaks only where it is followed.
+- `scripts/lookbook/assetCredits.test.mjs` holds the credits of the site
+  (`apps/lookbook/src/data/credits.json`) to the files the site ships, each covered by
+  exactly one entry, to the art each demo loads and to the licenses in the manifests of
+  the packages the app depends on.
 - `scripts/lookbook/landingStills.test.mjs` holds the stills of the landing page to the
   `<img>` elements that show them, each at `STILL_SCALE` times the CSS size of its
   `<img>`, and tests the helpers of their generator.

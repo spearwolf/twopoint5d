@@ -62,6 +62,15 @@ overrides:
   # adapter of its own. Drop this entry once svgo asks for css-select >=7.
   'svgo>css-select': ^7.0.0
 
+# Peer ranges that lag behind what the package runs with. Each entry says why it holds and when it
+# can go; pnpm install reports every other conflict.
+peerDependencyRules:
+  allowedVersions:
+    # nx 24.2.1 asks for typescript ^5.9.0 || ^6.0.0, but drives the API of 7.1 where it finds one
+    # (dist/src/plugins/js/utils/typescript-backend.js in nx). It refuses 7.0, so the range starts at
+    # 7.1. Drop this entry once the nx in package.json names typescript 7 in its peer range.
+    'nx>typescript': ^7.1.0
+
 # Advisories that no update and no override can answer. pnpm audit leaves them out, and with it
 # the audit step of CI and the audit filter of the deploy (docs/architecture.md §5). Each entry
 # says why it cannot reach this workspace and when it can go.

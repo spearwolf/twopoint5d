@@ -80,10 +80,10 @@ function backendLauncher(product, backend, launchOptions) {
     launchOptions,
     // `undefined` takes the launcher's own: all pages as contexts of one browser.
     //
-    // For the pool of Firefox: the launcher never closes the context of a page of the debug mode, so the pool would not take
-    // the visible browser back and would give the next such page an invisible one: a debug page opens
-    // in the visible browser itself. `debugBrowser` is private in the types of the launcher, hence
-    // the brackets.
+    // For the pool of Firefox: the launcher never closes the context of a page of the debug mode,
+    // so the pool would not take the visible browser back and would give the next such page an
+    // invisible one: a debug page opens in the visible browser itself. `debugBrowser` is private
+    // in the types of the launcher, hence the brackets.
     createBrowserContext:
       pooled && ((args) => (args.browser === launcher['debugBrowser'] ? args.browser.newContext() : pooled(args))),
     async createPage({context}) {

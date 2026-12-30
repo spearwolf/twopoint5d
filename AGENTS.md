@@ -95,7 +95,8 @@ All from the repo root. Node `^24.16.0 || >=26.3.0` (no 25.x), pnpm `>=10.22.0` 
   of the lookbook's demo metadata to the library's exports and the tags of what a page
   constructs, one that holds the lookbook's pages and URLs to a site served from the root
   and the origin of the site's config to the one the package links (`siteBase.test.mjs`),
-  one that holds the links and tables of the guides, one that asks Nx whether the site's
+  one that holds the links and tables of the guides, one that holds the whole page of an
+  open world in its guide to the copy in the skill, one that asks Nx whether the site's
   build sees every guide and catalog file and the changelog, one that asks Nx whether the
   lookbook's test and coverage targets see the out-of-app files its site modules import and
   the data files of its assets, one that asks Nx whether each type check sees every file of
@@ -274,12 +275,12 @@ explicit instruction.
   the root's `node_modules` as long as the root has it, so a missing entry shows only in a
   filtered install like the deploy's.
 - **Two TypeScripts.** `tsc` is TypeScript 7 — it builds the library and runs every type
-  check outside the lookbook. TypeScript 7 exports no compiler API under `typescript`, so
-  a script that needs one imports the classic API from `@typescript/typescript6`, never
-  from `typescript`. The lookbook keeps its own TypeScript 6 for `astro check`, whose
-  peer range ends at 6: `typescript` there is the alias `npm:@typescript/typescript6`,
-  so an update of the catalog's `typescript` never reaches it, and its binary is `tsc6`,
-  not `tsc` ([monorepo architecture
+  check outside the lookbook. Its compiler API (`typescript/sync`, `typescript/ast`) is
+  not the classic one, so a script that needs `createProgram()` and its kin imports the
+  classic API from `@typescript/typescript6`, never from `typescript`. The lookbook keeps
+  its own TypeScript 6 for `astro check`, whose peer range ends at 6: `typescript` there
+  is the alias `npm:@typescript/typescript6`, so an update of the catalog's `typescript`
+  never reaches it, and its binary is `tsc6`, not `tsc` ([monorepo architecture
   §5](docs/architecture.md#5-shared-dependency-versions)).
 - **`apps/lookbook/public/js/rainbow-line-v0.6.0.js`** is the web component behind every
   `RainbowLine` from `@spearwolf/astro-rainbow-line`. That component emits
