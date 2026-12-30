@@ -21,7 +21,16 @@
 
 </div>
 
-![twopoint5d cover](cover.png)
+<p align="center">
+  <b><a href="https://twopoint5d.dev/">twopoint5d.dev</a></b><br>
+  <a href="https://twopoint5d.dev/lookbook/">Lookbook</a> &bull;
+  <a href="https://twopoint5d.dev/docs/">Guides</a> &bull;
+  <a href="https://twopoint5d.dev/atlas/">Atlas</a> &bull;
+  <a href="https://twopoint5d.dev/agents/">For coding agents</a> &bull;
+  <a href="https://twopoint5d.dev/changelog/">Changelog</a>
+</p>
+
+[![twopoint5d cover](cover.png)](https://twopoint5d.dev/)
 
 ## Introduction
 
@@ -78,7 +87,7 @@ library makes an endless ground of it around whoever walks, drives or flies: `Te
 hills, `Wind` for the gusts, `Water` for lakes and flooded streets, `GroundShadowMap` for shadows
 that follow the slope, `ObjectSquares` for houses and wrecks that come and go, `GroundTracks` for
 footprints and tyre marks, and `GrassField` for a meadow of single blades. Each is a block of its
-own and works alone, on level ground too. [Open worlds](packages/twopoint5d/docs/open-world.md) is
+own and works alone, on level ground too. [Open worlds](https://twopoint5d.dev/docs/open-world/) is
 the guide, and every block has a demo to play with:
 
 <table>
@@ -108,8 +117,8 @@ _twopoint5d_ is a pnpm + Nx monorepo:
   published; it relies on [three.js](https://threejs.org/) as its rendering framework
 - [packages/twopoint5d-testing](packages/twopoint5d-testing) — the browser integration
   tests, which render under WebGPU and under WebGL 2 in real browsers (`pnpm test:browser`)
-- [apps/lookbook](apps/lookbook) — an Astro showcase of the library and its live
-  documentation (`pnpm lookbook`)
+- [apps/lookbook](apps/lookbook) — the Astro site [twopoint5d.dev](https://twopoint5d.dev/): the
+  showcase of the library and its live documentation (`pnpm lookbook`)
 - [scripts](scripts) — the Node scripts of the publish pipeline, of CI and of the checks of
   the repo (`pnpm test:scripts`)
 
@@ -179,19 +188,18 @@ await display.start();
 ```
 
 `#canvas` is a `<canvas>` on the page, or an element the display puts a canvas into. The
-same sprite, its image loaded through the catalog of a `TextureStore`, is the first
-demo of the [lookbook](apps/lookbook/) — [its
-source](apps/lookbook/src/pages/lookbook/demos/first-sprite.astro); in a clone of this
-repository, `pnpm lookbook` serves it at
-<http://localhost:4321/lookbook/demos/first-sprite>. `TexturedSpriteKind` is one of the
-sprite presets; [Sprites](packages/twopoint5d/docs/sprites.md) shows how to compose a
-kind of your own from features. From there:
+same sprite, its image loaded through the catalog of a `TextureStore`, is the [first
+demo](https://twopoint5d.dev/lookbook/demos/first-sprite/) of the
+[lookbook](https://twopoint5d.dev/lookbook/) — [its
+source](apps/lookbook/src/pages/lookbook/demos/first-sprite.astro). `TexturedSpriteKind` is
+one of the sprite presets; [Sprites](https://twopoint5d.dev/docs/sprites/) shows how to
+compose a kind of your own from features. From there:
 
-- [Stages](packages/twopoint5d/docs/stages.md) — projections, several stages in one
+- [Stages](https://twopoint5d.dev/docs/stages/) — projections, several stages in one
   frame, post-processing, transitions between stages and stage masks
 - [Vertex objects](packages/twopoint5d/src/vertex-objects/README.md) — what a vertex
   object description declares, for sprites of your own
-- [Resource lifecycle](packages/twopoint5d/docs/resource-lifecycle.md) — what
+- [Resource lifecycle](https://twopoint5d.dev/docs/resource-lifecycle/) — what
   `dispose()` releases and what stays yours
 
 ## 📖 Documentation
@@ -199,28 +207,30 @@ kind of your own from features. From there:
 Some features have been around for a long time and are stable, others are in flux and
 highly experimental. The written documentation:
 
-- the guides for users of the library — [sprites](packages/twopoint5d/docs/sprites.md),
-  [text](packages/twopoint5d/docs/text.md), [tile
-  maps](packages/twopoint5d/docs/map2d.md), [display: resolution and frame
-  rate](packages/twopoint5d/docs/display.md), [textures: texture
-  classes](packages/twopoint5d/docs/textures.md), [stages: projections, layers and
-  post-processing](packages/twopoint5d/docs/stages.md), [stage
-  art](packages/twopoint5d/docs/stage-art.md), [open
-  worlds](packages/twopoint5d/docs/open-world.md)
+- [the guides](https://twopoint5d.dev/docs/) for users of the library —
+  [sprites](https://twopoint5d.dev/docs/sprites/), [text](https://twopoint5d.dev/docs/text/),
+  [tile maps](https://twopoint5d.dev/docs/map2d/), [display: resolution and frame
+  rate](https://twopoint5d.dev/docs/display/), [textures: texture
+  classes](https://twopoint5d.dev/docs/textures/), [stages: projections, layers and
+  post-processing](https://twopoint5d.dev/docs/stages/), [stage
+  art](https://twopoint5d.dev/docs/stage-art/), [open
+  worlds](https://twopoint5d.dev/docs/open-world/), [resource
+  lifecycle](https://twopoint5d.dev/docs/resource-lifecycle/); their sources are in
+  [packages/twopoint5d/docs](packages/twopoint5d/docs)
+- [the atlas](https://twopoint5d.dev/atlas/) — every feature of the library, by topic
 - [Vertex objects](packages/twopoint5d/src/vertex-objects/README.md)
-- [Resource lifecycle](packages/twopoint5d/docs/resource-lifecycle.md)
 - [Library architecture](packages/twopoint5d/docs/architecture.md) and
   [Monorepo architecture](docs/architecture.md) — Nx, the build, the publish pipeline and
   the CI gate
 - [Proposals](packages/twopoint5d/docs/proposals/README.md) — for the developers of the
   library
-- [CHANGELOG](packages/twopoint5d/CHANGELOG.md) — with a migration guide for every
+- [Changelog](https://twopoint5d.dev/changelog/) — with a migration guide for every
   breaking change
 
-Beside them there is a LOOKBOOK app with lots of code examples, all of which can be used
+Beside them there is the [LOOKBOOK](https://twopoint5d.dev/lookbook/) with lots of code examples, all of which can be used
 as a starting point for new projects or as documentation for one or the other feature.
 
-> :rocket: The LOOKBOOK app can easily be started locally using `pnpm lookbook`. See
+> :rocket: The LOOKBOOK can easily be started locally using `pnpm lookbook`. See the
 > next section [Development Setup](#development-setup) for details.
 
 
@@ -275,6 +285,9 @@ its own.
 ```sh
 $ pnpm lookbook
 ```
+
+It serves the whole site at <http://localhost:4321/>, the first demo at
+<http://localhost:4321/lookbook/demos/first-sprite>.
 
 ## Getting involved
 
