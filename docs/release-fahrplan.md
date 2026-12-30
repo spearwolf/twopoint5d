@@ -64,9 +64,9 @@ keine neue Version erscheint.
   - Actions per Commit-SHA pinnen wie in den anderen Workflows; `concurrency`-Gruppe `pages`
 - [x] Eine `404.html` im Look der Site (`apps/lookbook/src/pages/404.astro`)
 - [x] `docs/architecture.md` §4 beschreibt den Workflow
-- [ ] **M** Settings → Pages → Source: »GitHub Actions«, und zwar vor dem Push: Solange Pages aus ist, scheitert der
+- [x] **M** Settings → Pages → Source: »GitHub Actions«, und zwar vor dem Push: Solange Pages aus ist, scheitert der
       Job `deploy`
-- [ ] **M** Push; der erste Lauf ist grün
+- [x] **M** Push; der erste Lauf ist grün
 
 **Größe:** Das Artefakt hat rund 78 MB in 891 Dateien. Pages erlaubt 1 GB pro Site, empfiehlt höchstens 100 GB
 Traffic im Monat und bricht ein Deployment nach 10 Minuten ab.
@@ -77,7 +77,7 @@ Etappe 3a mit `curl --resolve`.
 
 **Abnahme**
 
-- [ ] Der Workflow ist grün, das Artefakt enthält `llms.txt`, `agents/index.html` und `404.html`
+- [x] Der Workflow ist grün, das Artefakt enthält `llms.txt`, `agents/index.html` und `404.html`
 
 ## Etappe 3: DNS für `twopoint5d.dev`
 
@@ -86,9 +86,9 @@ seine Pages-Site hängen.
 
 **3a. Bei GitHub**
 
-- [ ] **M** Profil → Settings → Pages → »Add a domain«: `twopoint5d.dev` verifizieren. GitHub nennt einen TXT-Record
+- [x] **M** Profil → Settings → Pages → »Add a domain«: `twopoint5d.dev` verifizieren. GitHub nennt einen TXT-Record
       `_github-pages-challenge-spearwolf.twopoint5d.dev`; er bleibt für immer stehen
-- [ ] **M** Repo → Settings → Pages → Custom domain: `twopoint5d.dev`. Eine `CNAME`-Datei braucht es mit einem
+- [x] **M** Repo → Settings → Pages → Custom domain: `twopoint5d.dev`. Eine `CNAME`-Datei braucht es mit einem
       eigenen Workflow nicht
 
 **3b. Vor dem Umschalten testen**, solange der alte Record noch gilt:
@@ -99,8 +99,8 @@ curl -sI --resolve twopoint5d.dev:80:185.199.108.153 http://twopoint5d.dev/llms.
 
 **3c. Bei Hetzner DNS**
 
-- [ ] **M** Die TTL der alten Records einen Tag vorher auf 300 s senken
-- [ ] **M** Den A-Record `128.140.81.195` für `@` und den für `www` ersetzen:
+- [x] **M** Die TTL der alten Records einen Tag vorher auf 300 s senken
+- [x] **M** Den A-Record `128.140.81.195` für `@` und den für `www` ersetzen:
 
 | Name | Typ | Wert |
 | --- | --- | --- |
@@ -123,10 +123,10 @@ curl -sI --resolve twopoint5d.dev:80:185.199.108.153 http://twopoint5d.dev/llms.
 
 **Abnahme**
 
-- [ ] `dig +short twopoint5d.dev A` zeigt die vier GitHub-Adressen, `www` leitet auf den Apex um
-- [ ] `/`, `/agents/`, `/llms.txt`, `/docs/sprites.md`, `/atlas/` und eine Demo antworten mit 200, eine erfundene
+- [x] `dig +short twopoint5d.dev A` zeigt die vier GitHub-Adressen, `www` leitet auf den Apex um
+- [x] `/`, `/agents/`, `/llms.txt`, `/docs/sprites.md`, `/atlas/` und eine Demo antworten mit 200, eine erfundene
       URL mit der eigenen 404
-- [ ] Jede URL aus `apps/lookbook/published-urls.txt` antwortet mit 200
+- [x] Jede URL aus `apps/lookbook/published-urls.txt` antwortet mit 200
 - [ ] Der Prompt von `/agents/` funktioniert mit dem Starter-Kit in einem frischen Projekt, ohne Repo daneben
 
 ## Danach
