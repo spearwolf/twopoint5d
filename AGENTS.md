@@ -147,6 +147,11 @@ All from the repo root. Node `^24.16.0 || >=26.3.0` (no 25.x), pnpm `>=10.22.0` 
   stand in their boxes while a scene loads or cannot run, through Playwright's Chromium against
   `astro preview`; `--only=<name>,…` for some. Not part of `pnpm run ci`, for the same reasons. The
   protocol is in `apps/lookbook/README.md`, "Landing page stills"
+- `pnpm audit:md` — writes `audit.md` anew from `audit.json`; `pnpm audit:html` — serves the
+  same report as an interactive page, rendered live from `audit.json`, until it is stopped, and
+  prints its URL. Both call the renderer of the `js-ts-project-audit` skill under
+  `~/.claude/skills/`, so they run only where that skill is installed. `audit.json` and
+  `audit.md` are committed, an `audit.html` is ignored by Git
 - `pnpm run ci` (alias `pnpm cbt`) — the full gate: clean, then `ci:checks` (lint,
   build, typecheck, checkPkgTypes, checkNameableTypes, lintPkg, test:scripts), then
   the coverage and the allocation specs side by side, then test:browser. When to run it stands

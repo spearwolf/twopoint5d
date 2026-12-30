@@ -26,6 +26,8 @@ node_modules
 
 # misc
 /connect.lock
+# rendered from audit.json on demand, see `pnpm audit:html`
+/audit.html
 /coverage
 packages/*/coverage
 apps/*/coverage

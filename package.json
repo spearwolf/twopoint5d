@@ -24,6 +24,8 @@
     "test:twopoint5d": "pnpm nx run-many -t test --projects=tag:twopoint5d",
     "test:affected": "pnpm nx affected -t test",
     "bench": "pnpm nx run-many -t bench",
+    "audit:md": "node ~/.claude/skills/js-ts-project-audit/scripts/build-report.mjs build ./audit.json --out ./audit.md",
+    "audit:html": "node ~/.claude/skills/js-ts-project-audit/scripts/build-report.mjs serve ./audit.json",
     "prepare": "node scripts/ci/installGitHooks.mjs",
     "lint": "biome ci --error-on-warnings .",
     "format": "biome check --write .",
