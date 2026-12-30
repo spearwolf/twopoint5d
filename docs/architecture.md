@@ -33,9 +33,10 @@ at least one tag.
   binaries themselves, and the packages that specs and tested code load at runtime:
   `three`, `@spearwolf/eventize`, `@spearwolf/signalize`), and the Node
   version (`{"runtime": "node --version"}`): the allocation specs measure what V8
-  allocates, and another V8 inlines differently. A spec that imports
-  a package outside that list adds it there; otherwise a bump of that package leaves an
-  old result standing in the cache. `test` measures no coverage, so a run over a single
+  allocates, and another V8 inlines differently. A spec that loads a
+  package outside that list adds it there, or to the inputs of its own targets, as the
+  lookbook does with `marked` and `yaml`; otherwise a bump of that package leaves an old
+  result standing in the cache. `test` measures no coverage, so a run over a single
   spec is not held to thresholds meant for the whole suite.
 - `typecheck` — cached, runs the project's own `typecheck` script. `scripts` has no
   manifest: its `project.json` calls `tsc` through `nx:run-commands` and names its
@@ -43,12 +44,13 @@ at least one tag.
 - `checkPkgTypes`, `checkNameableTypes`, `lintPkg`, `publishNpmPkg` — all depend on
   `build` and are deliberately uncached, since they inspect build output.
 
-The library's Vitest config splits its specs into two projects: `allocations`, the
-allocation specs (`src/**/hot-path-allocations*.spec.ts`) with 30 seconds per test, and
+The library's Vitest config splits its specs into two projects, each with 30 seconds per
+test: `allocations`, the allocation specs (`src/**/hot-path-allocations*.spec.ts`), and
 `specs`, everything else. `test` runs both. The allocation specs measure heap bytes over
 tens of thousands of hot-path calls; under V8 coverage those calls run some five times
-slower, and on a shared CI runner a single test took anywhere from 3.5 to 6 seconds, so
-the default timeout of 5 seconds decided the verdict instead of the bytes.
+slower, and on a shared CI runner a single test takes anywhere from 3.5 to 6 seconds, so
+under Vitest's default timeout of 5 seconds the clock would decide the verdict instead of
+the bytes.
 
 The library and the lookbook each add a target `coverage`. The library's runs the project
 `specs` with `--coverage`, cached with the inputs of `test`. Its output is
@@ -60,8 +62,8 @@ file as an input themselves —, measures the logic modules its `coverage.includ
 by one and hangs on the library's build output through `^build`, as its specs import
 `@spearwolf/twopoint5d` from `dist/`. The CI workflow does not archive its output.
 
-It adds the target `allocations`, the project `allocations` without coverage, cached with
-the same inputs.
+The library also adds the target `allocations`, the project `allocations` without
+coverage, cached with the inputs of `test`.
 
 It also adds the target `bench`: `vitest bench` over `src/**/*.bench.ts`, uncached, since
 a timing is never a cache hit. Its output is `{projectRoot}/bench-results/results.json`,
@@ -73,46 +75,56 @@ excludes `*.spec.ts`, `*.bench.ts` and `src/testing/` — tests, benches and the
 do not invalidate a build, which is also why `pnpm build` alone never type-checks the
 tests and `pnpm typecheck` exists separately.
 
-The consumers of the library — `twopoint5d-testing:test`, `lookbook:build` and
-`lookbook:typecheck` — take its build output as input (`{"dependentTasksOutputFiles":
-"**/*", "transitive": true}`), not its sources. They import it only as
-`@spearwolf/twopoint5d`, that is from `dist/`, so a change to the library's specs, docs
-or CHANGELOG leaves them in the cache, and a changed `dist/` does not.
+The consumers of the library — `test`, `quick` and `typecheck` of `twopoint5d-testing`,
+`build`, `typecheck`, `test` and `coverage` of `lookbook` — take its build output as input
+(`{"dependentTasksOutputFiles": "**/*", "transitive": true}`), not its sources. They
+import its code only as `@spearwolf/twopoint5d`, that is from `dist/`, so a change to a
+spec of the library leaves them in the cache, and a changed `dist/` does not. `dist/`
+holds the agent package beside the code (§4), so a change to a guide, a catalog entry or
+the skill runs every one of them again, the browser tests included. What a consumer reads
+from the library's directory outside `dist/`, its inputs name: `twopoint5d-testing:test`
+and `:quick` the fixtures under `src/**/fixtures/`, `lookbook:build` and
+`lookbook:typecheck` the guides, the catalog, the changelog and the `package.json`,
+`lookbook:build` `README-pkg.md` as well, `lookbook:test` and `:coverage` the few files the
+modules and specs of the site import.
 
-`twopoint5d-testing:typecheck` is the one consumer that also reads Markdown, so for it a
-Markdown file is an input. It checks the browser tests through the package's own
+`twopoint5d-testing:typecheck` reads every Markdown file git tracks, so each of them is an
+input. It checks the browser tests through the package's own
 `tsconfig.json` (`checkJs` under the strict root config, `noImplicitAny` and
 `strictNullChecks` included), the test runner configs (`web-test-runner*.config.js`) as a
 program of their own, `tsconfig.node.json`, and every code block marked `ts check` through
 `scripts/checkDocSnippets.mjs`, all against the library's build output. Its inputs are
-that build output, the tests, the package's tsconfigs and test runner configs,
-`package.json`, the modules of the check, the tsconfig reader it shares with
-`checkNameableTypes` and every Markdown file git tracks: a marked block can sit in any
-tracked Markdown file, and one that stops compiling has to turn the target red.
-`project.json` names those files by the directories that hold tracked docs, and the five
-at the root by name: `AGENTS.md`, `CLAUDE.md`, `README.md`, `audit.md`, which
-`pnpm audit:md` writes, and `remediation-plan.md`. So an untracked note in any other
-place — which the check never reads — does not invalidate the cache. The plan of a
-remediation run and its files under `docs/remediation/` are inputs although they are
-untracked while the run lasts: its last step commits them, and the gate has to hold on
-that commit.
+that build output, the tests, the tsconfigs of the package and of the root, the test runner
+configs, `package.json`, the modules of the check, those under `scripts/shared/` — the
+tsconfig reader it shares with `checkNameableTypes` and the fence reader it shares with the
+checks of the guides among them — and every Markdown file git tracks: a marked block can
+sit in any tracked Markdown file, and one that stops compiling has to turn the target red.
+`project.json` names those files by the directories that hold tracked docs, and the five at
+the root by name: `AGENTS.md`, `CLAUDE.md`, `README.md`, `audit.md`, which `pnpm audit:md`
+writes, and `remediation-plan.md`. So an untracked note in any other place — which the
+check never reads — does not invalidate the cache. The plan of a remediation run and its
+files under `docs/remediation/` are inputs although they are untracked while the run lasts:
+its last step commits them, and the gate has to hold on that commit.
 `scripts/checkDocSnippets/typecheckInputs.test.mjs` asks Nx for the inputs it resolves and
 fails on a tracked `*.md` outside them; a doc in a new place gets its glob there.
 
-The inputs of `test`, `coverage` and `allocations` are `vitestDefaults` and every file
-under `src/`, not only its `.ts` files: specs read fixtures at runtime — bitmap fonts,
-atlas JSON, images and the graphs of `presetGraphs.spec.ts` under `src/**/fixtures/` —,
-and a changed fixture has to run them again.
+The inputs of the library's `test`, `coverage` and `allocations` are `vitestDefaults` and
+every file under `src/`, not only its `.ts` files: specs read fixtures at runtime — bitmap
+fonts, atlas JSON, images and the graphs of `presetGraphs.spec.ts` under `src/**/fixtures/`
+—, and a changed fixture has to run them again.
 `scripts/nxInputs/libraryVitestInputs.test.mjs` asks Nx for the inputs it resolves for the
 three targets and fails on a tracked file under `src/` outside them.
 
-Specs read files at runtime that no import names. The lookbook's `test` and `coverage`
-therefore name the `.json` and `.fnt` files under `public/assets/`, and, as external
-dependencies, `marked` and `yaml`, which modules under `src/site/` import and
-`vitestDefaults` does not list. The browser tests load images and atlases of the lookbook
-by URL: `twopoint5d-testing:test` and `:quick` name those files one pattern at a time, not
-the whole directory, so that a change to other art does not start the suite anew.
-`scripts/nxInputs/browserTestAssets.test.mjs` holds them to the files the tests name.
+Specs read files at runtime that no import names, and an import alone makes no file an
+input. The lookbook's `test` and `coverage` therefore name the `.json` and `.fnt` files
+under `public/assets/`, one by one the files outside the app that the modules and specs
+under `src/site/` import, and, as external dependencies, `marked` and `yaml`, which
+modules under `src/site/` import and `vitestDefaults` does not list. The browser tests
+load fixtures of the library and images and atlases of the lookbook by URL:
+`twopoint5d-testing:test` and `:quick` name the fixtures as a whole and the files of the
+lookbook one pattern at a time, not the whole directory, so that a change to other art
+does not start the suite anew. `scripts/nxInputs/browserTestAssets.test.mjs` holds them to
+the files the tests name.
 
 `scripts/nxInputs/typecheckPrograms.test.mjs` asks TypeScript for the files of every
 program a `typecheck` target compiles and holds the inputs of the target to the tracked
@@ -120,7 +132,9 @@ ones among them.
 
 Named inputs worth knowing: `sharedTsconfigs` (root + project tsconfig),
 `makePackageJson` (everything that feeds the publish manifest, the root `package.json`
-included — change any of it and the library rebuilds).
+included) and `agentPackage` (the catalog, the Markdown files right under `docs/`, their
+`guides.json` and their images, the skill, and the scripts that write them into `dist/`) —
+change anything in the last two and the library rebuilds.
 
 ## 3. The CI gate
 
@@ -268,7 +282,7 @@ filter: Markdown is an input of `twopoint5d-testing:typecheck` (§2), so a push 
 changes nothing but docs runs the gate as well, and the Nx cache answers every target
 whose inputs the push leaves alone. Every action is pinned to a full commit SHA with a `#
 vX.Y.Z` comment naming the release, so a moved tag cannot swap the code that runs. The
-workflow reads `contents` only. Every checkout, here and in `deploy.yml`, sets
+workflow reads `contents` only. Every checkout, in every workflow, sets
 `persist-credentials: false`: no job pushes from a checkout — the `tag` job of
 `deploy.yml` writes its ref through the REST API (§4) — so no token lies in `.git/config`
 for an install script to find. The concurrency group of the workflow is the ref: the
@@ -389,13 +403,14 @@ to every later step. Each job keeps a cache of its own — `actions/cache` resto
 directory under `nx-<os>-<job>-node<line>-<hash of pnpm-lock.yaml>-<commit sha>`, falling
 back to the newest entry of the same job and lockfile and then to the newest entry of the
 job at all. Five jobs of one commit would otherwise race for one key, and only the first
-save would count. The Node line stands in the key because the Nx hash of a task leaves it
-out: the Node 26 job would otherwise replay the results of the Node 24 job and check
-nothing. The server touches every entry it serves. After a green run the job deletes each
-entry older than the server start — what this run neither used nor wrote — and saves the
-directory under the commit's key, so each saved state holds exactly the results of one
-green job of one commit and does not grow from run to run. A red job saves nothing, and
-its next run restores the last green state.
+save would count. The Node line stands in the key because the Nx hash of the build
+and of the type checks leaves it out — the Vitest targets alone count it (§2) —: the Node 26
+job would otherwise replay the results of the Node 24 job and check nothing. The server
+touches every entry it serves. After a green run the job deletes each entry older than the
+server start — what this run neither used nor wrote — and saves the directory under the
+commit's key, so each saved state holds exactly the results of one green job of one commit
+and does not grow from run to run. A red job saves nothing, and its next run restores the
+last green state.
 
 The server refuses a hash of more than 128 characters with 400 and an entry of more than
 512 MiB (`MAX_ENTRY_BYTES`, judged by the declared `Content-Length` before any body is
@@ -414,11 +429,13 @@ nothing. `deploy.yml` does not use it and builds the published package from sour
 
 ## 4. Build and publish pipeline
 
-`packages/twopoint5d`'s `build` is `tsc -p tsconfig.build.json` into `dist/lib/`,
-followed by `scripts/makePackageJson.mjs`. The build writes neither declaration maps nor
-source maps, because both would point at `src/`, which the package does not contain. In
-the workspace, "Go to definition" from the lookbook or the testing package into the
-library lands in `dist/lib/*.d.ts`, and the browser shows its `.js`.
+`packages/twopoint5d`'s `build` is `tsc -p tsconfig.build.json` into `dist/lib/`, followed
+by `scripts/makePackageJson.mjs` and `scripts/makeAgentPackage.mjs`. The last one writes
+the agent package beside `lib/`: `CAPABILITIES.md` from the catalog, `catalog/`, `docs/`
+with the guides and their images, and `skills/using-twopoint5d/`. The build writes neither
+declaration maps nor source maps, because both would point at `src/`, which the package
+does not contain. In the workspace, "Go to definition" from the lookbook or the testing
+package into the library lands in `dist/lib/*.d.ts`, and the browser shows its `.js`.
 
 `makePackageJson.mjs` synthesizes the publish-time manifest from the source `package.json`
 merged with `package.override.json`. The override file's `null` entries strip
@@ -448,15 +465,16 @@ names and the version ranges and patterns of `typesVersions` are no file paths; 
 The rewrite runs after `package.override.json` is merged in, so a path the override brings
 loses its `dist/` as well.
 
-The logic of both scripts lives in `scripts/makePackageJson/` and
-`scripts/publishNpmPkg/`, next to its `node --test` specs; the scripts themselves only
-wire it up. Which of skip, publish and fail an answer of `npm show` means is
-`decidePublish()` in `scripts/publishNpmPkg/publishDecision.mjs`, whose spec goes through
-every answer; the arguments of `npm publish`, the dist-tag included, are
-`publishArguments()` in the same file, and its spec covers them; no spec starts the
-publish script itself. The refusal of those specifiers, `findUnpublishableSpecifiers`,
-lies in `scripts/publishNpmPkg/`, because the publish script holds it itself and imports
-nothing but Node's built-ins; `makePackageJson.mjs` imports it from there.
+The logic of `makePackageJson.mjs`, `makeAgentPackage.mjs` and `publishNpmPkg.mjs` lives in
+`scripts/makePackageJson/`, `scripts/agentPackage/` and `scripts/publishNpmPkg/`, next to
+its `node --test` specs; the scripts themselves only wire it up. Which of skip, publish and
+fail an answer of `npm show` means is `decidePublish()` in
+`scripts/publishNpmPkg/publishDecision.mjs`, whose spec goes through every answer; the
+arguments of `npm publish`, the dist-tag included, are `publishArguments()` in the same
+file, and its spec covers them; no spec starts the publish script itself. The refusal of
+those specifiers, `findUnpublishableSpecifiers`, lies in `scripts/publishNpmPkg/`, because
+the publish script holds it itself and imports nothing but Node's built-ins;
+`makePackageJson.mjs` imports it from there.
 
 The publishable artifact is therefore `dist/`, not the source package directory.
 `publishNpmPkg` runs `checkPkgTypes`, `lintPkg` and `checkNameableTypes` first and then
@@ -488,12 +506,12 @@ stands on a command line. npm runs without a shell; on Windows, where `npm` is a
 `npm.cmd` that Node starts only through `cmd.exe`, it runs as a single string of literals,
 and an argument with any character besides letters, digits and `_ @ . / -` is refused on
 every platform. Every failure — a manifest that is unreadable, has no `name` or `version`
-or carries a specifier the build refuses, one of those three files that is missing, an npm
-that is missing or fails — ends with one line and exit code 1, and what `npm publish`
-itself prints goes straight to the console. `publishNpmPkg.mjs` exits 0 when `npm publish`
-succeeds, a `--dry-run` included, and when it publishes nothing: for a `-dev` version and
-for one the registry lists already. Never publish from `packages/twopoint5d/` and never
-run these scripts without being asked to.
+or carries a specifier the build refuses, one of those three files or a file of the agent
+package that is missing, an npm that is missing or fails — ends with one line and exit code
+1, and what `npm publish` itself prints goes straight to the console. `publishNpmPkg.mjs`
+exits 0 when `npm publish` succeeds, a `--dry-run` included, and when it publishes nothing:
+for a `-dev` version and for one the registry lists already. Never publish from
+`packages/twopoint5d/` and never run these scripts without being asked to.
 
 `.github/workflows/deploy.yml` runs after every successful CI run on `main`, in four
 jobs. Each works on `github.event.workflow_run.head_sha`, the commit that CI run tested:
@@ -561,21 +579,27 @@ The site is built for the root of `https://twopoint5d.dev`, `base: '/'`: under
 the repository; a deployment through a workflow reads no `CNAME` file.
 `apps/lookbook/src/pages/404.astro` is what Pages answers for a URL the site does not have.
 
-Changes under `scripts/` are changes to the publish pipeline. Treat them accordingly.
-The exception is `scripts/ci/`: the cache server of the CI workflow, the lock of the
-local gate and the setup of the Git hooks (§3), the audit filter of the deploy's `build`
-job and the comparison of the benchmark reports, none of which publishes anything.
+Changes to what builds, checks or publishes the package are changes to the publish
+pipeline: `scripts/makePackageJson*`, `scripts/makeAgentPackage.mjs` with
+`scripts/agentPackage/`, `scripts/checkNameableTypes*`,
+`scripts/checkPeerDependenciesOnly*`, `scripts/publishNpmPkg*` and what these import from
+`scripts/catalog/` and `scripts/shared/`. Treat them accordingly. Nothing else under
+`scripts/` publishes anything: `scripts/ci/` holds the cache server of the CI workflow, the
+lock of the local gate and the setup of the Git hooks (§3), the audit filter of the
+deploy's `build` job and the comparison of the benchmark reports; the rest is the check of
+the docs' code blocks, the specs that hold the repo to itself with their checkers, the
+briefing eval and the image generators of the lookbook.
 
 ## 5. Shared dependency versions
 
 `three`, `@types/three`, `@spearwolf/eventize` and `@spearwolf/signalize` are pinned in
 the `catalog:` block of `pnpm-workspace.yaml`, and so is every tool that more than one
-manifest names: `typescript` (7), `rimraf`, `@types/node`, `playwright`, `vitest` and
-`@vitest/coverage-v8`. Individual `package.json` files reference them as `"catalog:"`, so
-a version bump happens in exactly one place and stays consistent across library, test
-harness and lookbook. In the library
-the first four are `peerDependencies`; `@types/three` is an optional peer
-(`peerDependenciesMeta`), because only a TypeScript consumer needs it.
+manifest names: `typescript` (7), `rimraf`, `@types/node`, `playwright`, `vitest`,
+`@vitest/coverage-v8` and `yaml`. Individual `package.json` files reference them as
+`"catalog:"`, so a version bump happens in exactly one place and stays consistent across
+library, test harness and lookbook. In the library the first four are `peerDependencies`;
+`@types/three` is an optional peer (`peerDependenciesMeta`), because only a TypeScript
+consumer needs it.
 
 Each package declares what it uses. A workspace package lists every tool its scripts call
 and every package its code, specs, tests and configs import — type packages included — in
@@ -592,10 +616,13 @@ The minor and patch updates of the toolchain arrive as one pull request, the gro
 `toolchain`. The four peer entries of the catalog stay out of it (the tool entries belong
 to the group): a jump of `three` moves the peer range of the library and is a release of
 its own, because the catalog range lands verbatim in the published manifest. So each of
-them, and every major update but those of `@types/node`, which it ignores (see below),
-comes as a pull request by itself, to be reviewed on its own. `playwright`
+them, and every major update from npm but those of `@types/node`, which it ignores (see
+below), comes as a pull request by itself, to be reviewed on its own. `playwright`
 stays out of the group as well: each of its updates brings the Chromium, Firefox and
 WebKit the browser suite runs on, so it comes as a pull request of its own.
+The actions of the workflows arrive as the group `actions`, majors included, and their
+version updates wait three days (`cooldown`); the three the publish job runs, named below,
+stay out of the group and come one by one.
 `.github/workflows/dependabot-auto-merge.yml` turns on auto-merge for every minor and
 patch update, security updates included, and GitHub squashes it in once the five jobs of
 the CI gate — the required checks of `main` — are green. Majors, the four peers and the
@@ -679,21 +706,21 @@ go, as an override does.
 
 Node and pnpm versions come from `engines` in the root `package.json`: Node
 `^24.16.0 || >=26.3.0` — the 25.x line is out — and pnpm `>=10.22.0`. The exact pnpm
-is `packageManager` in the root `package.json`; `pnpm/action-setup` in both workflows
-reads it from there and names no version of its own. `.nvmrc`, `mise.toml` and the
-`node-version` of the CI workflows name a plain `24`, and the job `ci:checks` of `ci.yml`
-runs on a plain `26` as well (§3), so that the second branch of the range is covered by a
-run too. Such a plain major answers which version to
-install, not which ones are allowed, and none of them understands an alternative like
-`||`; a `24` picks the newest 24.x the tool can get and lands inside the range, while a
-narrower `24.16` would pin the minor line and cut the repo off from later 24.x releases.
-`@types/node` stays on the 24 line, the lowest `engines` allows and the one every workflow
-runs on: the types of a later line would let a script or a spec call an API Node 24 lacks,
-and only a run on 24 would notice. `.github/dependabot.yml` therefore ignores its major
-updates; they move with the `node-version` of the workflows. The catalog holds it for the
-root (the scripts), the library (its specs) and the lookbook, where it keeps the peers of
-astro, vite and sharp from resolving `@types/node` to the newest line. All three move
-together when the Node line changes.
+is `packageManager` in the root `package.json`; `pnpm/action-setup`
+reads it from there in every workflow that installs and names no version of its own.
+`.nvmrc`, `mise.toml` and the `node-version` of the CI workflows name a plain `24`, and the
+job `ci:checks` of `ci.yml` runs on a plain `26` as well (§3), so that the second branch of
+the range is covered by a run too. Such a plain major answers which version to install, not
+which ones are allowed, and none of them understands an alternative like `||`; a `24` picks
+the newest 24.x the tool can get and lands inside the range, while a narrower `24.16` would
+pin the minor line and cut the repo off from later 24.x releases. `@types/node` stays on
+the 24 line, the lowest `engines` allows and the one every workflow runs on: the types of a
+later line would let a script or a spec call an API Node 24 lacks, and only a run on 24
+would notice. `.github/dependabot.yml` therefore ignores its major updates; they move with
+the `node-version` of the workflows. The catalog holds it for the root (the scripts), the
+library (its specs), the browser tests (their runner configs) and the lookbook, where it
+keeps the peers of astro, vite and sharp from resolving `@types/node` to the newest line.
+All four move together when the Node line changes.
 
 ## 6. Test surfaces
 
@@ -701,9 +728,9 @@ Two runners, deliberately in separate packages:
 
 - Vitest in `packages/twopoint5d` (tag `ci`) — unit and logic tests as `*.spec.ts` next
   to the source. No browser dependencies in the library package.
-- Vitest in `apps/lookbook` (tag `ci`) — the logic helpers of the demos as `*.spec.ts`
-  next to their module, under Node without a DOM. The demo pages themselves are left to
-  the preview generator.
+- Vitest in `apps/lookbook` (tag `ci`) — the logic of the demos, the landing page, the
+  site modules and the components as `*.spec.ts` next to its module, under Node without a
+  DOM. The demo pages themselves are left to the preview generator.
 - `@web/test-runner` with Playwright Chromium, Firefox and WebKit in
   `packages/twopoint5d-testing` (tag `browser`) — `*.test.js` under `test/`, for anything
   that needs a real GPU context, every file that renders under WebGPU in Chromium and
@@ -812,9 +839,12 @@ briefing eval and the preview generator of the lookbook run under `node --test`
   replays no outdated package.
 - `scripts/nxInputs/lookbookSiteInputs.test.mjs` runs git and Nx as well: it holds the
   inputs of `lookbook:build` and `lookbook:typecheck` to the tracked guides and catalog
-  files, those of `build` to the README and the changelog the URL contract reads, and
-  those of `test` and `coverage` to the files the modules under `src/site/` import from
-  outside the app and to the tracked `.json` and `.fnt` files under `public/assets/`.
+  files, the changelog and every source file the site imports from outside the app, those
+  of `build` to the README the URL contract reads as well, and those of `test` and
+  `coverage` to the files the modules under `src/site/` import from outside the app and to
+  the tracked `.json` and `.fnt` files under `public/assets/`. It also keeps the site from
+  importing a text of the library from its `dist/`, which is as old as its last build; only
+  the manifest may be imported from there.
 - `scripts/nxInputs/typecheckPrograms.test.mjs` compiles the programs of the four
   `typecheck` targets and holds the inputs of each target to their tracked files and
   tsconfig files.

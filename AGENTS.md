@@ -56,12 +56,11 @@ All from the repo root. Node `^24.16.0 || >=26.3.0` (no 25.x), pnpm `>=10.22.0` 
   same tests under Chromium with WebGPU alone; `pnpm test:affected` — Nx affected graph
 - `pnpm test:coverage` — the library's Vitest suite once with coverage, held to the
   thresholds in `packages/twopoint5d/vite.config.ts`, without the allocation specs, and
-  the specs of the lookbook's logic helpers, held to those in
-  `apps/lookbook/vitest.config.ts`, whose list of measured modules
-  `scripts/coverage/lookbookCoverageModules.test.mjs` holds to every module with a spec of
-  its own name; `pnpm test`, `pnpm test:ci` and a single-file run
-  measure nothing. Every directory under the library's `src/` has a threshold of its own
-  or is taken out of the measurement, held by
+  the specs of the lookbook, held to those in `apps/lookbook/vitest.config.ts`, whose list
+  of measured modules `scripts/coverage/lookbookCoverageModules.test.mjs` holds to every
+  module with a spec of its own name; `pnpm test`, `pnpm test:ci` and a single-file run
+  measure nothing. Every directory under the library's `src/` has a threshold of its own or
+  is taken out of the measurement, held by
   `scripts/coverage/libraryCoverageThresholds.test.mjs`
 - `pnpm test:allocations` — the allocation specs (`src/**/hot-path-allocations*.spec.ts`)
   alone, without coverage: the Vitest project `allocations` in
@@ -217,29 +216,30 @@ explicit instruction.
   (`FeatureSprites "hud": …`). The subject is followed by a colon and what is wrong, or a
   sentence goes on from it (`StageRenderer#add() cannot take …`). A number check goes
   through the helpers in `src/utils/` — `assertFinite()`, `assertPositiveFinite()`,
-  `assertFiniteAtLeast()`, `assertWholeNumber()`, `assertWholeNumberOrInfinity()` —, which
-  write `Subject: name must be a finite number …, got …` or `… a whole number …, got …`, a
-  lower bound as `of 1 or more` and a limit that `Infinity` turns off with
-  `, or Infinity`. A check whose message says more — an upper bound, the place of the
-  value in a list, a hint after it — writes its own in the same words; one on a hot path
-  stays inline, with a comment that says why. A refused value is quoted through
-  `describeValue()` in `src/utils/`, never through `String()`, `JSON.stringify()`,
-  `toString()` or an interpolation, bare or in quotes of its own: it writes a string in
-  double quotes, with a quote, a backslash, a control char, a line or paragraph separator
-  and a lone surrogate escaped as in a JSON string, a symbol as `Symbol(a)`, a BigInt as
-  `1n`, and an array or a plain object by its content, and it throws for no value. Every
-  name a message writes goes through it as well, typed as a string or a symbol — of a
-  feature, a stage, a frame, a resource, a url —: the one that tells instances apart
-  (`FeatureSprites "hud": …`), the one a look-up did not find, and each of a list of the
-  names that are known (`its tags are: "idle", "run"`); and so does each argument of a
-  call a message writes out (`getAsync("hero", ["atlas", "texture"])`). A message quotes
-  no interpolation by hand: a `"${name}"` would leave a quote, a backslash or a line break
-  in the name unescaped. The words of the library's own vocabulary — the keys of its
-  options, the choices it lists from a constant, the names of its exports — are text of
-  the message, not names. A three.js object refused for its class is named by its `type`,
-  through `describeThreeValue()` in `src/utils/`. A failure of `expectDefined()` reports a
-  broken invariant of the library, not a refusal, and names no subject; the refusals a
-  feature's `checkKind` throws get theirs from `defineSprite()`.
+  `assertFiniteAtLeast()`, `assertShare()`, `assertPositiveShare()`, `assertWholeNumber()`,
+  `assertWholeNumberOrInfinity()` —, which write
+  `Subject: name must be a finite number …, got …` or `… a whole number …, got …`, a lower
+  bound as `of 1 or more` and a limit that `Infinity` turns off with
+  `, or Infinity`. A check whose message says more — an upper bound other than the 1 of a
+  share, the place of the value in a list, a hint after it — writes its own in the same
+  words; one on a hot path stays inline, with a comment that says why. A refused value is
+  quoted through `describeValue()` in `src/utils/`, never through `String()`,
+  `JSON.stringify()`, `toString()` or an interpolation, bare or in quotes of its own: it
+  writes a string in double quotes, with a quote, a backslash, a control char, a line or
+  paragraph separator and a lone surrogate escaped as in a JSON string, a symbol as
+  `Symbol(a)`, a BigInt as `1n`, and an array or a plain object by its content, and it
+  throws for no value. Every name a message writes goes through it as well, typed as a
+  string or a symbol — of a feature, a stage, a frame, a resource, a url —: the one that
+  tells instances apart (`FeatureSprites "hud": …`), the one a look-up did not find, and
+  each of a list of the names that are known (`its tags are: "idle", "run"`); and so does
+  each argument of a call a message writes out (`getAsync("hero", ["atlas", "texture"])`).
+  A message quotes no interpolation by hand: a `"${name}"` would leave a quote, a backslash
+  or a line break in the name unescaped. The words of the library's own vocabulary — the
+  keys of its options, the choices it lists from a constant, the names of its exports — are
+  text of the message, not names. A three.js object refused for its class is named by its
+  `type`, through `describeThreeValue()` in `src/utils/`. A failure of `expectDefined()`
+  reports a broken invariant of the library, not a refusal, and names no subject; the
+  refusals a feature's `checkKind` throws get theirs from `defineSprite()`.
 - **Invalid input is refused.** A value a public call or setter cannot use throws, in the
   words of the rule above, and the object keeps what it held; nothing is passed over or
   replaced without a word. The one exception are the measures a layout may hand in anew
@@ -260,7 +260,7 @@ explicit instruction.
   `@spearwolf/signalize` are pinned in the `catalog:` block of `pnpm-workspace.yaml`.
   Bump them there, never in an individual `package.json`. The catalog also holds every
   tool that more than one manifest names — `typescript` (7), `rimraf`, `@types/node`,
-  `playwright`, `vitest`, `@vitest/coverage-v8` —, likewise to be raised only there.
+  `playwright`, `vitest`, `@vitest/coverage-v8`, `yaml` —, likewise to be raised only there.
   `three`, `@spearwolf/eventize` and `@spearwolf/signalize` are peer dependencies of the
   library; `@types/three` is an optional one (only a TypeScript consumer needs it). The
   catalog range lands verbatim in the published manifest, and a 0.x minor of `three`
@@ -320,11 +320,11 @@ explicit instruction.
   to the changelog, the code blocks of guides, skill and recipes type-checked — but not the
   meaning of the text; step 6 of the `updating-changelog` skill walks through it.
 - **Publishing** happens from the generated `dist/`, never from `packages/twopoint5d/`.
-  `scripts/` is the publish pipeline — changes there can break the published package.
-  `scripts/ci/` and `scripts/checkDocSnippets*` are the exceptions: the Nx cache server
-  of the CI workflow, the lock of the local gate, the setup of the Git hooks, the audit
-  filter of the deploy's build job, the comparison of the benchmark reports, and the check
-  of the docs' code blocks, none of which publishes anything.
+  `scripts/makePackageJson*`, `scripts/makeAgentPackage.mjs` with `scripts/agentPackage/`,
+  `scripts/checkNameableTypes*`, `scripts/checkPeerDependenciesOnly*`,
+  `scripts/publishNpmPkg*` and what these import from `scripts/catalog/` and
+  `scripts/shared/` are the publish pipeline — changes there can break the published
+  package. Nothing else under `scripts/` publishes anything.
   `scripts/publishNpmPkg.mjs` and `scripts/publishNpmPkg/` import nothing but Node's
   built-ins (`node:`) and each other, because the publish job of the deploy installs
   nothing; `builtinImportsOnly.test.mjs` fails on anything else.
@@ -343,8 +343,8 @@ explicit instruction.
   rules](packages/twopoint5d/docs/resource-lifecycle.md). They are binding, not
   advisory.
 - **Two test surfaces.** `*.spec.ts` next to the source (Vitest, logic) — in the library
-  and under `apps/lookbook/src/demos/`, where they hold the logic helpers of the lookbook
-  (the demo pages are left to the preview generator) — and `*.test.js` in
+  and under `apps/lookbook/src/`, where they hold the logic of the demos, the landing page
+  and the site (the demo pages are left to the preview generator) — and `*.test.js` in
   `packages/twopoint5d-testing/test/` (real browsers, visual, every file that renders
   under WebGPU and under WebGL 2; a file none of whose tests renders runs once per engine
   and goes into `RENDERER_FREE_FILES` in `web-test-runner.config.js`). A change to
@@ -419,16 +419,17 @@ explicit instruction.
 Read a module's sources whole instead of grepping symbol by symbol: the pooled-buffer,
 signal and ownership plumbing only makes sense in one piece, and assembling it from grep
 hits is how wrong assumptions get in. Whole does not mean the whole directory, though.
-`controls`, `text` and `utils` hold about 1k lines each or less, `grass`, `ground-shadows`,
-`ground-tracks`, `meshes`, `scatter`, `terrain`, `water` and `wind` 1k to 3k with their specs, and
-`cat src/<module>/*.ts` is one cheap call. The others are far larger — `stage` about 14k
-lines, `texture` about 9k, `display`, `map2d` and `sprites` about 7k each with their
-subdirectories, `vertex-objects` about 6k, `stage-art` about 3k — and a `cat` over one of
-them buries the part you need. Read those one area at a time: a class together with the
-files beside it that it imports — in `stage` the camera rig, the director, the renderer, or
-`Stage2D` with its projections; in `texture` the store, a resource, the atlas loaders, or
-the frame-based animations; in `stage-art` `StageArt` with its layout and its poses, or the
-readers of its sources.
+`controls`, `text` and `utils` hold about 1k lines each or less without their specs,
+`grass`, `ground-shadows`, `ground-tracks`, `meshes`, `particles`, `picking`, `scatter`,
+`terrain`, `water` and `wind` 1k to 3k with their specs, and `cat src/<module>/*.ts` is one
+cheap call. The others are far larger, their specs not counted — `stage` about 16k lines,
+`texture` about 9k, `display` about 7k, `sprites` about 10k and `map2d` about 7k with their
+subdirectories, `vertex-objects` about 6k, `fields` about 5k, `stage-art` about 4k — and a
+`cat` over one of them buries the part you need. Read those one area at a time: a class
+together with the files beside it that it imports — in `stage` the camera rig, the
+director, the renderer, or `Stage2D` with its projections; in `texture` the store, a
+resource, the atlas loaders, or the frame-based animations; in `stage-art` `StageArt` with
+its layout and its poses, or the readers of its sources.
 
 `@spearwolf/eventize` and `@spearwolf/signalize` are used heavily. The `using-eventize`
 and `using-signalize` skills carry the semantics that differ from other event and signal

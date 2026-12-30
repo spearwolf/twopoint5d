@@ -13,8 +13,8 @@ export default defineConfig({
     alias: {'~components': alias('components'), '~demos': alias('demos'), '~layouts': alias('layouts')},
   },
   test: {
-    // the specs of the logic helpers, next to their modules; the demo pages themselves are left to
-    // the preview generator
+    // the specs of the demos, the landing page, the site and the components, next to their modules;
+    // the demo pages themselves are left to the preview generator
     include: ['src/**/*.spec.ts'],
     environment: 'node',
     // more workers than this finish no sooner — the longest specs set the time — and only take the
