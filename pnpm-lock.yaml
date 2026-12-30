@@ -97,8 +97,8 @@ importers:
         specifier: ^5.3.1
         version: 5.3.1
       '@fontsource/ibm-plex-mono':
-        specifier: ^5.3.2
-        version: 5.3.2
+        specifier: ^6.0.1
+        version: 6.0.1
       '@fontsource/jacquard-24':
         specifier: ^5.3.1
         version: 5.3.1
@@ -775,8 +775,8 @@ packages:
   '@fontsource/bangers@5.3.1':
     resolution: {integrity: sha512-L1n8Io4bVm2JwEMvjq3wjlkR40faOhC1/LH7A/3aIKVG8+6j/ynoCKjIoWN8riIP2cHdi4oMZ0Z8nvMD/AWIkg==}
 
-  '@fontsource/ibm-plex-mono@5.3.2':
-    resolution: {integrity: sha512-FTiS2Eikv25AeMo5qslJhEAV4VWzREQE37VzgXCd3ekccNCGaegEhJdj+rPTvAIxNbshImF1GzOcLFQR9d6T/w==}
+  '@fontsource/ibm-plex-mono@6.0.1':
+    resolution: {integrity: sha512-toZqdB27XPNgxVFgI9Tb+plJW+bYpppIKFObbFZCG31Vf5RC3e5xvRK1n7vxTTVGf3Z7qfHvFmTZ/GaawWpY5w==}
 
   '@fontsource/jacquard-24@5.3.1':
     resolution: {integrity: sha512-hXSn00wV8t1VZhkXlNKu8hnDNIn2q4XWVy2YTAI4iXbWnmzImXV+LHW3ZYSXVT4D64dl4vXldBT1SWKxNGRqWA==}
@@ -4749,7 +4749,7 @@ snapshots:
 
   '@fontsource/bangers@5.3.1': {}
 
-  '@fontsource/ibm-plex-mono@5.3.2': {}
+  '@fontsource/ibm-plex-mono@6.0.1': {}
 
   '@fontsource/jacquard-24@5.3.1': {}
 
