@@ -21,7 +21,7 @@
     "@fontsource/bangers": "^5.3.1",
     "@fontsource/ibm-plex-mono": "^5.3.2",
     "@fontsource/jacquard-24": "^5.3.1",
-    "@fontsource/permanent-marker": "^5.3.1",
+    "@fontsource/permanent-marker": "^6.0.0",
     "@spearwolf/astro-rainbow-line": "^2.1.0",
     "@spearwolf/eventize": "catalog:",
     "@spearwolf/signalize": "catalog:",

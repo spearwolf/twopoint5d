@@ -103,8 +103,8 @@ importers:
         specifier: ^5.3.1
         version: 5.3.1
       '@fontsource/permanent-marker':
-        specifier: ^5.3.1
-        version: 5.3.1
+        specifier: ^6.0.0
+        version: 6.0.0
       '@spearwolf/astro-rainbow-line':
         specifier: ^2.1.0
         version: 2.1.0(astro@7.5.3(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -781,8 +781,8 @@ packages:
   '@fontsource/jacquard-24@5.3.1':
     resolution: {integrity: sha512-hXSn00wV8t1VZhkXlNKu8hnDNIn2q4XWVy2YTAI4iXbWnmzImXV+LHW3ZYSXVT4D64dl4vXldBT1SWKxNGRqWA==}
 
-  '@fontsource/permanent-marker@5.3.1':
-    resolution: {integrity: sha512-SFmKIu0K0K5kV1nXKgkQy/xvWv9bxaTu4+Dtylo9tbE0PQZYgyR2L1Q5au0jX8oou+YK81hpwILA9z7/fgSy5w==}
+  '@fontsource/permanent-marker@6.0.0':
+    resolution: {integrity: sha512-2meK1nC2V1ibe1adZoaxQMtqJkQbJ/QdUjUEyq+l2vRwbm7jKfNUWmhqfjuiWgS0JPsiqZ7lZvdHG0aQPwQdFQ==}
 
   '@hapi/bourne@3.0.0':
     resolution: {integrity: sha512-Waj1cwPXJDucOib4a3bAISsKJVb15MKi9IvmTI/7ssVEm6sywXGjVJDhl6/umt1pK1ZS7PacXU3A1PmFKHEZ2w==}
@@ -4753,7 +4753,7 @@ snapshots:
 
   '@fontsource/jacquard-24@5.3.1': {}
 
-  '@fontsource/permanent-marker@5.3.1': {}
+  '@fontsource/permanent-marker@6.0.0': {}
 
   '@hapi/bourne@3.0.0': {}
 
