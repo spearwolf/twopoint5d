@@ -114,7 +114,7 @@ curl -sI --resolve twopoint5d.dev:80:185.199.108.153 http://twopoint5d.dev/llms.
 | `@` | AAAA | `2606:50c0:8003::153` |
 | `www` | CNAME | `spearwolf.github.io.` |
 
-- [ ] **M** »Enforce HTTPS« einschalten, sobald GitHub es anbietet. `.dev` erzwingt HTTPS im Browser: Bis das
+- [x] **M** »Enforce HTTPS« einschalten, sobald GitHub es anbietet. `.dev` erzwingt HTTPS im Browser: Bis das
       Zertifikat da ist, meist innerhalb einer Stunde, höchstens 24, zeigt der Browser einen Fehler. Kommt es
       nicht, die Custom Domain entfernen und neu eintragen. Einen CAA-Record gibt es nicht; kommt je einer dazu, muss er
       `letsencrypt.org` erlauben
